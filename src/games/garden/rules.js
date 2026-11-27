@@ -21,17 +21,19 @@ export const SWITCHES = {
   size: { values: [4, 5], normal: 5 }, // the bed's radius: 61 or 91 cells, the pond in the middle
   sowing: { values: ["beds", "rim"], normal: "beds" }, // beds: your three home beds; rim: any empty cell on the edge
   reach: { values: [2, 3, 4], normal: 3 }, // how far a shift may go
-  bonus: { values: [true, false], normal: true }, // a shift that makes a new link earns a free sow
+  span: { values: [3, 4, 5, 10], normal: 10 }, // how far apart two plants may stand and still link: 10 is any length on these beds
+  bonus: { values: [true, "any", false], normal: true }, // a shift that makes a new link earns a free sow; with "any", a sow that makes one does too (but not the free sow itself)
   overgrow: { values: ["pouch", "removed", "off"], normal: "pouch" }, // what happens to an overgrown plant
   limit: { values: [16, 24, 32, 40, 60], normal: 40 }, // turns each
   score: { values: ["links", "points"], normal: "links" }, // at the limit: links standing, or 1 a link standing and 2 an overgrowth
   swap: { values: [true, false], normal: true }, // the second gardener may take the first sow as their own
   called: { values: [true, false], normal: true }, // the game says when a gardener can close the ring with one move
+  hedge: { values: [false, true], normal: false }, // a link grows a hedge: the rival may not sow on the cells between its plants, or shift onto or through them
 };
 const normal = () => Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal]));
 const SETS = {
   classic: () => normal(),
-  ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points" }),
+  ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points", bonus: "any", hedge: true }), // tuned by bot series: see tools/garden.mjs
 };
 
 // ---- the bed: cells, lines, the pond, the rim, home beds and the six parts round the pond ----
@@ -59,7 +61,17 @@ export function bedOf(radius) {
     }
     return NONE;
   });
-  const made = Object.freeze({ radius, size: b.size, cells: b.cells, near: b.near, corners: b.corners, ring, step, pond, rim, turn, home, sector });
+  // the lines of the bed along the three axes, each cut by the pond: a link only ever joins two plants next to each other on one of these
+  const segs = [], segOf = [0, 1, 2].map(() => b.cells.map(() => NONE));
+  for (let d = 0; d < 3; d++) for (let c = 0; c < b.size; c++) {
+    if (pond[c] || segOf[d][c] !== NONE) continue;
+    let s = c;
+    for (let x = step[s][d + 3]; x !== NONE && !pond[x]; x = step[s][d + 3]) s = x; // back to the start of the line
+    const line = [];
+    for (let x = s; x !== NONE && !pond[x]; x = step[x][d]) { segOf[d][x] = segs.length; line.push(x); }
+    segs.push({ d, cells: line });
+  }
+  const made = Object.freeze({ radius, size: b.size, cells: b.cells, near: b.near, corners: b.corners, ring, step, pond, rim, turn, home, sector, segs, segOf });
   beds.set(radius, made);
   return made;
 }
@@ -67,24 +79,29 @@ export const boardOf = (p) => bedOf(p.rule.size);
 export const nameOf = (p, i) => { const [q, r] = boardOf(p).cells[i], R = p.rule.size; return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
 
 // ---- links, chains and the ring ----
-/** A gardener's links: [a, b, direction], each once. Two of their plants on one line, nothing between, of linking kinds. */
-export function linksOf(p, seat) {
-  const g = boardOf(p), out = [];
-  for (let c = 0; c < p.owner.length; c++) {
-    if (p.owner[c] !== seat) continue;
-    for (let d = 0; d < 3; d++) {
-      let x = g.step[c][d];
-      while (x !== NONE && !g.pond[x] && p.owner[x] === NONE) x = g.step[x][d];
-      if (x !== NONE && p.owner[x] === seat && linking(p.kind[c], p.kind[x])) out.push([c, x, d]);
-    }
+/** The links on one line of the bed: two plants of one gardener next to each other on it, of linking kinds, no further apart than the span. */
+function linksOn(p, seat, seg, out) {
+  const cells = seg.cells, span = p.rule.span;
+  let last = NONE, at = 0;
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i];
+    if (p.owner[c] === NONE) continue;
+    if (last !== NONE && p.owner[c] === seat && p.owner[last] === seat && i - at <= span && linking(p.kind[c], p.kind[last])) out.push([last, c, seg.d]);
+    last = c; at = i;
   }
+  return out;
+}
+/** A gardener's links: [a, b, direction], each once. Two of their plants on one line with nothing between, of linking kinds. */
+export function linksOf(p, seat) {
+  const out = [];
+  for (const seg of boardOf(p).segs) linksOn(p, seat, seg, out);
   return out;
 }
 /**
  * Does a link cross the line from a point inside the pond, (1/2, 1/4) in the bed's own coordinates, going on in the first
  * direction? Counted in quarters, so in whole numbers. A chain that closes round the pond crosses it an odd number of times.
  */
-function crosses(g, a, b) {
+export function crosses(g, a, b) {
   const [qa, ra] = g.cells[a], [qb, rb] = g.cells[b];
   if ((ra <= 0) === (rb <= 0)) return 0;
   const x1 = 4 * qa, y1 = 4 * ra, x2 = 4 * qb, y2 = 4 * rb, d = y2 - y1, n = x1 * d + (x2 - x1) * (1 - y1) - 2 * d;
@@ -139,19 +156,26 @@ export const scoreOf = (p, seat) => linksOf(p, seat).length + (p.rule.score === 
 
 // ---- moves ----
 /** The empty cells a gardener may sow on. */
-export function sowable(p, seat) {
-  const g = boardOf(p), out = [];
-  for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === NONE && !g.pond[c] && (p.rule.sowing === "rim" ? g.rim[c] : g.home[seat][c])) out.push(c);
+export function sowable(p, seat, hedged = hedgesOf(p, 1 - seat)) {
+  const g = boardOf(p), out = [], open = p.rule.swap && p.done === 0; // with the swap on, the first sow of the game may go on any cell: the opening is a choice worth swapping for, or not
+  for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === NONE && !g.pond[c] && !hedged[c] && (open || (p.rule.sowing === "rim" ? g.rim[c] : g.home[seat][c]))) out.push(c);
+  return out;
+}
+/** The cells under a gardener's hedges, when hedges are on: the empty cells between two plants they have linked. Their rival may not sow there or shift onto or through them. */
+export function hedgesOf(p, seat) {
+  const g = boardOf(p), out = new Uint8Array(p.owner.length);
+  if (!p.rule.hedge) return out;
+  for (const [a, b, d] of linksOf(p, seat)) for (let x = g.step[a][d]; x !== b; x = g.step[x][d]) out[x] = 1;
   return out;
 }
 /** Where a plant may shift: along a line through empty cells, up to the reach; the last may hold a rival plant it overgrows. */
-export function shiftsFrom(p, c) {
+export function shiftsFrom(p, c, hedged = hedgesOf(p, 1 - p.owner[c])) {
   const g = boardOf(p), out = [], seat = p.owner[c];
   for (let d = 0; d < 6; d++) {
     let x = c;
     for (let n = 0; n < p.rule.reach; n++) {
       x = g.step[x][d];
-      if (x === NONE || g.pond[x]) break;
+      if (x === NONE || g.pond[x] || hedged[x]) break;
       if (p.owner[x] === NONE) { out.push(x); continue; }
       if (p.owner[x] !== seat && p.rule.overgrow !== "off" && overgrows(p.kind[c], p.kind[x])) out.push(x);
       break;
@@ -162,19 +186,50 @@ export function shiftsFrom(p, c) {
 /** Every sow and shift open to a gardener, whether or not it is their turn. */
 export function movesFor(p, seat, { sow = true, shift = true } = {}) {
   const out = [];
+  const hedged = hedgesOf(p, 1 - seat);
   if (sow) {
-    const cells = sowable(p, seat);
+    const cells = sowable(p, seat, hedged);
     for (let k = 0; k < KINDS; k++) if (p.pouch[seat][k] > 0) for (const to of cells) out.push({ do: "sow", kind: k, to });
   }
-  if (shift) for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === seat) for (const to of shiftsFrom(p, c)) out.push({ do: "shift", from: c, to });
+  if (shift) for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === seat) for (const to of shiftsFrom(p, c, hedged)) out.push({ do: "shift", from: c, to });
   return out;
+}
+/**
+ * Would this sow or shift close a ring for the gardener? Only the lines through the cells it changes are read again, on the
+ * bed itself, which is put back as it was before this returns. `base` is the gardener's links as they stand.
+ */
+function ringsAfter(p, seat, m, base) {
+  const g = boardOf(p), cells = m.do === "sow" ? [m.to] : [m.from, m.to], was = cells.map((c) => [p.owner[c], p.kind[c]]);
+  if (m.do === "sow") { p.owner[m.to] = seat; p.kind[m.to] = m.kind; } else { p.owner[m.to] = seat; p.kind[m.to] = p.kind[m.from]; p.owner[m.from] = NONE; p.kind[m.from] = NONE; }
+  const hit = new Set();
+  for (const c of cells) for (let d = 0; d < 3; d++) if (g.segOf[d][c] !== NONE) hit.add(g.segOf[d][c]);
+  const links = base.filter(([a, , d]) => !hit.has(g.segOf[d][a]));
+  for (const k of hit) linksOn(p, seat, g.segs[k], links);
+  const ring = ringOf(p, seat, links);
+  cells.forEach((c, i) => { [p.owner[c], p.kind[c]] = was[i]; });
+  return !!ring;
 }
 /** The moves that would close a ring for a gardener at once, if it were their turn. With `one`, stop at the first. */
 export function closers(p, seat, one = false) {
-  const out = [], q = { ...p, seat, free: false, offer: false };
+  const out = [];
   if (plantsOf(p, seat) + (pouchOf(p, seat) ? 1 : 0) < 4) return out; // the shortest ring has four plants
+  const q = { ...p, owner: [...p.owner], kind: [...p.kind], seat }, base = linksOf(q, seat), g = boardOf(p), span = p.rule.span, ends = new Map();
+  /** The kinds of the gardener's plants a plant sown on a cell would meet first along its six ways, within the span. */
+  const near = (c) => {
+    if (ends.has(c)) return ends.get(c);
+    const kinds = [];
+    for (let d = 0; d < 6; d++) {
+      let x = g.step[c][d], n = 1;
+      while (x !== NONE && !g.pond[x] && q.owner[x] === NONE) { x = g.step[x][d]; n++; }
+      if (x !== NONE && q.owner[x] === seat && n <= span) kinds.push(q.kind[x]);
+    }
+    ends.set(c, kinds);
+    return kinds;
+  };
   for (const m of movesFor(q, seat)) {
-    if (ringOf(place(q, m).position, seat)) { out.push(m); if (one) break; }
+    // a sow closes a ring only through the new plant, so it must link twice there
+    if (m.do === "sow" && near(m.to).filter((k) => linking(k, m.kind)).length < 2) continue;
+    if (ringsAfter(q, seat, m, base)) { out.push(m); if (one) break; }
   }
   return out;
 }
@@ -188,7 +243,9 @@ function place(before, m) {
   if (m.do === "sow") {
     p.owner[m.to] = s; p.kind[m.to] = m.kind; p.pouch[s][m.kind] -= 1;
     events.push({ kind: "sow", seat: s, plant: m.kind, at: m.to });
-    return { position: p, events, fresh: 0 };
+    const fresh = linksOf(p, s).filter(([a, b]) => a === m.to || b === m.to).length; // every link of the new plant is new
+    if (fresh) { p.made[s] += fresh; events.push({ kind: "link", seat: s, n: fresh }); }
+    return { position: p, events, fresh };
   }
   const had = new Set(linksOf(before, s).map(([a, b]) => key(a === m.from ? m.to : a, b === m.from ? m.to : b))), plant = p.kind[m.from];
   if (p.owner[m.to] !== NONE) {
@@ -233,13 +290,13 @@ export function step(before, m, call = false) {
     finish(p, [w], "closed a ring round the pond", events);
     return { position: p, events };
   }
-  if (m.do === "shift" && fresh && p.rule.bonus && pouchOf(p, s) && sowable(p, s).length) {
+  if (fresh && (m.do === "shift" ? p.rule.bonus : p.rule.bonus === "any" && !before.free) && pouchOf(p, s) && sowable(p, s).length) {
     p.free = true;
     events.push({ kind: "free", seat: s });
     return { position: p, events };
   }
   p.free = false;
-  p.done += 1;
+  if (m.do !== "swap") p.done += 1; // a swap is not counted among the turns: the first gardener, now on the other side, still has the last move
   if (p.done >= 2 * p.rounds) {
     const a = scoreOf(p, 0), b = scoreOf(p, 1), what = p.rule.score === "points" ? "points" : "links";
     finish(p, a === b ? [0, 1] : [a > b ? 0 : 1], a === b ? `had as many ${what} at the end` : `had the most ${what} at the end`, events);
@@ -247,7 +304,7 @@ export function step(before, m, call = false) {
   }
   p.seat = 1 - s;
   p.round = Math.floor(p.done / 2) + 1;
-  p.offer = p.rule.swap && p.done === 1;
+  p.offer = p.rule.swap && p.done === 1 && m.do !== "swap";
   if (call && p.rule.called) {
     for (const x of [p.seat, 1 - p.seat]) {
       const now = closers(p, x, true).length > 0;
@@ -259,7 +316,7 @@ export function step(before, m, call = false) {
 }
 
 export const garden = {
-  id: "garden", version: "1",
+  id: "garden", version: "2",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "ours" }, seats: { values: [2], normal: 2 }, rounds: { values: [16, 24, 32], normal: 24 },
     ...SWITCHES,

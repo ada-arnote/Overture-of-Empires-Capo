@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game on the table (early): choose a plant from your pouch or one on the bed, then where it goes.
 // Not on the front page or the list of games yet: reached only by its own address, play/garden.html.
-import { KINDS, NONE, PLANTS, SWITCHES, boardOf, garden, linksOf, meterOf, nameOf, pouchOf, scoreOf, shiftsFrom } from "../src/games/garden/rules.js";
-import { choose, thinking } from "../src/games/garden/bot.js";
+// The board stands on the shared 3D layer where the device can draw it (site/garden3d.js), flat otherwise (site/gardenboard.js).
+// A first game is taught by the coach (site/coach.js); Hint shows the hard bot's move for you and says why.
+import { chance, seedState } from "../src/core/index.js";
+import { KINDS, NONE, PLANTS, SWITCHES, boardOf, garden, hedgesOf, linksOf, meterOf, nameOf, pouchOf, scoreOf, shiftsFrom } from "../src/games/garden/rules.js";
+import { choose, explain, thinking } from "../src/games/garden/bot.js";
 import { $, NAMES, createTable, el, radio, toast } from "./table.js";
-import { gardenBoard, plantMark } from "./gardenboard.js";
+import { plantMark } from "./gardenboard.js";
+import { gardenTable } from "./garden3d.js";
 
 let source = null, where = null; // source: "k2" a kind from the pouch, "c17" a plant on the bed; where: the aimed cell
+let hints = { match: null, n: 0, at: -1, busy: false }; // hints taken in this game, counted and shown, never held against you
 const legal = (T) => (T.ready() ? T.match.legal() : []);
 const from = (m) => (m.do === "sow" ? `k${m.kind}` : m.do === "shift" ? `c${m.from}` : m.do);
 const options = (T) => legal(T).filter((m) => from(m) === source);
@@ -25,6 +30,7 @@ function tap(T, i) {
   if (p.owner[i] === p.seat) return toast(p.free ? "This is the free sow: choose a plant from your pouch." : `That ${PLANTS[p.kind[i]]} has nowhere to shift.`);
   if (p.owner[i] !== NONE) return toast(`${NAMES[p.owner[i]]}'s ${PLANTS[p.kind[i]]}. ${next(p.kind[i], -2)} overgrows it.`);
   if (boardOf(p).pond[i]) return undefined;
+  if (hedgesOf(p, 1 - p.seat)[i]) return toast(`That cell is under ${NAMES[1 - p.seat]}'s hedge: nothing of yours may be sown there or shift onto or across it.`);
   return toast(source?.[0] === "c" ? "A plant shifts in a straight line through empty cells." : p.rule.sowing === "rim" ? "Sow on an empty cell of the rim." : "Sow on an empty cell of your home beds.");
 }
 
@@ -48,23 +54,75 @@ function dial(k) {
   return svg;
 }
 
+/** The hard bot's move for the gardener to move, read a little at a time so the page stays live. It is shown and chosen, never played for you. */
+function hint(T) {
+  if (!T.ready() || hints.busy) return;
+  const m0 = T.match, len = m0.list.length, p = m0.position, t = thinking(p, chance(seedState(`hint/${m0.seed}/${len}`)), "hard"), b = $("hint");
+  if (hints.match !== m0) hints = { match: m0, n: 0, at: -1, busy: false };
+  hints.busy = true; b.disabled = true; b.textContent = "Thinking";
+  const stop = () => { hints.busy = false; b.disabled = false; b.textContent = "Hint"; };
+  const run = () => {
+    if (T.match !== m0 || m0.list.length !== len || !T.ready()) { stop(); return; }
+    for (let k = 0; k < 3; k++) {
+      const s = t.next();
+      if (!s.done) continue;
+      const m = s.value;
+      stop();
+      hints.n += 1; hints.at = len;
+      if (m.do === "sow") { source = `k${m.kind}`; where = m.to; } else if (m.do === "shift") { source = `c${m.from}`; where = m.to; }
+      T.refresh();
+      toast(`Hint ${hints.n}: ${explain(p, m)}${m.do === "swap" ? " Press Swap sides." : m.do === "skip" ? " Press Let the free sow go." : m.do === "pass" ? "" : " It is chosen: press the button to play it."}`);
+      return;
+    }
+    setTimeout(run, 0);
+  };
+  setTimeout(run, 30);
+}
+
+// ---- the lesson: a short guided game against the gentle bot (it overgrows nothing and lets rings be) ----
+const pos = (T) => T.match.position, has = (ev, ...k) => ev.some((e) => k.includes(e.kind)), mid = (T) => boardOf(pos(T)).cells.findIndex(([q, r]) => q === 0 && r === 0);
+const LESSON = {
+  seed: "lesson 1", kinds: ["you", "gentle"],
+  options: { style: "custom", size: 4, sowing: "rim", reach: 2, span: 10, bonus: "any", overgrow: "pouch", limit: 16, score: "points", swap: false, called: true, hedge: true },
+  steps: [
+    { at: () => $("sources"), or: () => $("sources"), done: (T, ev) => has(ev, "sow"),
+      say: "Sow your first plant: choose a kind from your pouch, then an empty cell on the rim of the bed (the light dots), and press the button." },
+    { at: () => $("wheel"), or: () => $("sources"), done: (T, ev) => has(ev, "link"),
+      say: "Plants link when they stand on one straight line with nothing between, and their kinds sit side by side on the wheel (the dial). Sow a kind that links with your first plant, on a line with it." },
+    { when: (T) => pos(T).free, at: () => $("sources"), or: () => $("sources"), done: (T, ev) => !has(ev, "free") && has(ev, "sow", "skip"), // the sow that earned it is not the free sow
+      say: "A new link earns a free sow: sow one more plant now, or let it go." },
+    { at: () => $("status"), next: true,
+      say: "Your link is a hedge: the bot may not sow between your linked plants or shift across them. Only overgrowing a plant at either end can break it." },
+    { at: () => $("sources"), or: () => $("sources"), next: (T) => !legal(T).some((m) => m.do === "shift"), done: (T, ev) => has(ev, "shift"),
+      say: (T) => `Shift: choose one of your plants on the bed, then a cell up to ${pos(T).rule.reach} steps away in a straight line. ${legal(T).some((m) => m.do === "shift") ? "" : "None of yours can shift just now: press Next."}` },
+    { at: () => $("wheel"), or: () => $("sources"), next: (T) => !legal(T).some((m) => m.do === "shift" && pos(T).owner[m.to] !== NONE), done: (T, ev) => has(ev, "overgrow"),
+      say: (T) => `Each kind overgrows the kind two steps on round the wheel (the dashed arrow). Shift onto a rival plant yours overgrows: it goes back to its pouch and you score 2. ${legal(T).some((m) => m.do === "shift" && pos(T).owner[m.to] !== NONE) ? "The ringed plants can be overgrown now." : "Nothing can be overgrown just now: press Next."}` },
+    { at: (T) => mid(T), or: () => $("land"), next: true,
+      say: "The six stones in the pond show how far round each gardener's best chain reaches. Close a chain of links right round the pond, a ring, and you win at once. The game says when either of you can close one in a move." },
+    { at: () => $("round"), next: true,
+      say: (T) => `If nobody closes a ring, after ${pos(T).rounds} turns each the points decide: 1 for each link standing and 2 for each plant you overgrew. Hint shows a good move and why. That is the lesson; play on.` },
+  ],
+};
+
 const T = createTable({
   game: garden, key: "garden", title: "The Garden", won: "The garden is yours.", outOf: () => false, seats: [2], normal: 2,
   lengths: [[16, "Short"], [24, "Normal"], [32, "Long"]], quick: { style: "ours", rounds: 24 }, pace: () => 520, hard: true,
-  unit: "Pond", landText: (c) => `${c}/6`, cellsOf: (p, s) => meterOf(p, s).parts, goalOf: () => 6, landOf: () => 12, placeOf: scoreOf, nameOf, choose, thinking,
+  unit: "Pond", landText: (c) => `${c}/6`, cellsOf: (p, s) => meterOf(p, s).parts, goalOf: () => 6, landOf: () => 12, placeOf: scoreOf, nameOf, choose, thinking, lesson: LESSON,
   roundText: (p) => (p.over ? null : `Round ${p.round} of ${p.rounds}`),
   // our own game in its genre: its family is named in plain words only
   family: "The Garden is our own abstract game for two: plants on a wheel of kinds, linked along lines, and a ring round a pond. Early: a first playable version, so its rules, looks and name will change. The rules text, names and pictures are our own.",
   about: {
-    classic: "Traditional: the genre as remembered.\nA wide bed of 91 cells round the pond. Sow from your three home beds, shift up to three cells, and close a ring of links round the pond; after 40 turns each, the most links wins. The second gardener may swap sides after the first sow.",
-    ours: "Capo: our own quick game.\nA bed of 61 cells. Sow on any empty rim cell, shift up to two cells, and close a ring round the pond; at the turn limit, 1 point a link standing and 2 for each plant you overgrew. About ten to fifteen minutes.",
-    custom: "Custom: your own rules.\nSet every rule yourself: the bed's size, where you sow, how far a plant shifts, the free sow, overgrowth, the turn limit, the count at the end, the swap, and whether a ring in one move is called out.",
+    classic: "Traditional: the genre as remembered.\nA wide bed of 91 cells round the pond. Sow from your three home beds, shift up to three cells, and close a ring of links round the pond; after 40 turns each, the most links wins. The first plant may go anywhere, and the second gardener may then swap sides.",
+    ours: "Capo: our own quick game.\nA bed of 61 cells. Sow on any empty rim cell, shift up to two cells, and close a ring round the pond. Any new link earns a free sow, and a link is a hedge your rival cannot sow into or cross. At the turn limit, 1 point a link standing and 2 for each plant you overgrew. About ten to fifteen minutes.",
+    custom: "Custom: your own rules.\nSet every rule yourself: the bed's size, where you sow, how far a plant shifts, how far a link reaches, the free sow, hedges, overgrowth, the turn limit, the count at the end, the swap, and whether a ring in one move is called out.",
   },
   switches: [
     { key: "size", label: "Bed", normal: SWITCHES.size.normal, values: [[4, "61 cells"], [5, "91 cells"]] },
     { key: "sowing", label: "Sow on", normal: SWITCHES.sowing.normal, values: [["beds", "Your home beds"], ["rim", "Any rim cell"]] },
     { key: "reach", label: "A shift goes", normal: SWITCHES.reach.normal, values: SWITCHES.reach.values.map((v) => [v, `Up to ${v} cells`]) },
-    { key: "bonus", label: "Free sow on a new link", normal: true, values: [[true, "On"], [false, "Off"]] },
+    { key: "span", label: "A link reaches", normal: SWITCHES.span.normal, values: SWITCHES.span.values.map((v) => [v, v >= 10 ? "Any length" : `Up to ${v} cells`]) },
+    { key: "bonus", label: "Free sow on a new link", normal: SWITCHES.bonus.normal, values: [[true, "After a shift"], ["any", "After any move"], [false, "Off"]] },
+    { key: "hedge", label: "Hedges", normal: SWITCHES.hedge.normal, values: [[false, "Off"], [true, "On: a link cannot be blocked"]] },
     { key: "overgrow", label: "An overgrown plant", normal: SWITCHES.overgrow.normal, values: [["pouch", "Goes back to its pouch"], ["removed", "Is gone"], ["off", "No overgrowing"]] },
     { key: "limit", label: "Turns each", normal: SWITCHES.limit.normal, values: SWITCHES.limit.values.map((v) => [v, String(v)]) },
     { key: "score", label: "At the limit", normal: SWITCHES.score.normal, values: [["links", "Most links"], ["points", "Points: links and overgrowths"]] },
@@ -92,7 +150,7 @@ const T = createTable({
     return "";
   },
   order: (events) => events.flatMap((e) => (e.kind === "sow" || e.kind === "shift" ? [e.at] : [])),
-  board: (T, stage) => gardenBoard(T, stage, { tap: (i) => tap(T, i), can: (i) => T.match.position.owner[i] === T.match.turn || (!!source && options(T).some((m) => m.to === i)) }),
+  board: (T, stage) => gardenTable(T, stage, { tap: (i) => tap(T, i), can: (i) => T.match.position.owner[i] === T.match.turn || (!!source && options(T).some((m) => m.to === i)) }),
   panel(T) {
     const p = T.match.position, all = legal(T), s = p.seat, kinds = [...new Set(all.filter((m) => m.do === "sow").map((m) => m.kind))].sort((a, b) => a - b);
     const plants = [...new Set(all.filter((m) => m.do === "shift").map((m) => m.from))];
@@ -102,7 +160,7 @@ const T = createTable({
     const list = source ? options(T).sort((a, b) => (p.owner[b.to] !== NONE) - (p.owner[a.to] !== NONE) || (nameOf(p, a.to) < nameOf(p, b.to) ? -1 : 1)) : []; // overgrowths first, then by name
     if (!list.some((m) => m.to === where)) where = null;
     const threat = p.rule.called ? [s, 1 - s].filter((x) => p.warned[x]) : [];
-    const say = p.free ? "A new link: sow one more plant free, or let it go." : p.offer ? `You may swap sides and take ${NAMES[1 - s]}'s first plant as your own, or play on.` : "Sow a plant from your pouch, or shift one of yours in a straight line.";
+    const say = p.free ? "A new link: sow one more plant free, or let it go." : p.done === 0 && p.rule.swap ? "Open: sow your first plant on any empty cell. Your rival may then take it as their own." : p.offer ? `You may swap sides and take ${NAMES[1 - s]}'s first plant as your own, or play on.` : "Sow a plant from your pouch, or shift one of yours in a straight line.";
     $("status").textContent = `${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}. ${say}${threat.length ? ` ${threat.map((x) => (x === s ? "You can close the ring now!" : `${NAMES[x]} can close the ring next turn.`)).join(" ")}` : ""}`;
     $("sources").hidden = !sources.length;
     radio($("sources"), sources.map((v) => {
@@ -122,28 +180,38 @@ const T = createTable({
     $("end").hidden = !extra;
     $("end").textContent = p.free ? "Let the free sow go" : "Swap sides";
     $("end").onclick = () => { if (T.ready() && extra) T.play(extra); };
+    if (hints.match !== T.match) hints = { match: T.match, n: 0, at: -1, busy: false };
+    $("hint").hidden = !!T.link || only;
+    $("hint").textContent = hints.busy ? "Thinking" : hints.n ? `Hint (${hints.n})` : "Hint";
+    $("hint").onclick = () => hint(T);
     T.board.light(list.filter((x) => p.owner[x.to] !== NONE).map((x) => x.to), { ring: source?.[0] === "c" ? Number(source.slice(1)) : -1, aim: where ?? -1, dots: list.filter((x) => p.owner[x.to] === NONE).map((x) => x.to) });
   },
   listing: (T) => { const p = T.match.position; return { head: ["Cell", "What grows there"], rows: boardOf(p).cells.map((_, i) => i).filter((i) => p.owner[i] !== NONE).map((i) => [nameOf(p, i), whatAt(p, i)]) }; },
   changed: () => { where = null; source = null; },
   keys(T, k, e) {
     if (k === "e" && !$("end").hidden) $("end").click();
+    else if (k === "h" && !$("hint").hidden) hint(T);
     else if (k === "escape") { source = null; where = null; T.refresh(); } else if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.id !== "do")) { e.preventDefault(); $("do").click(); }
   },
-  rules: (classic, p) => [
-    "Two gardeners share a bed of hex cells round a pond. Nothing grows in the pond, and no line crosses it.",
-    `Each gardener has a pouch of ${KINDS * 3} plants: three each of ${PLANTS.join(", ")}. The five kinds stand on one wheel, shown in the move panel.`,
-    "On the wheel, a kind links with the kinds either side of it, overgrows the kind two steps on, and is overgrown by the kind two steps back. Reed links with Fern and Clover and overgrows Sedge.",
-    `A turn is one of two things. Sow: put a plant from your pouch on an empty ${(p ? p.rule.sowing === "rim" : !classic) ? "cell of the rim" : "cell of your home beds (the edged cells at your three corners)"}. Or shift: move one of your plants in a straight line through empty cells, up to ${p ? p.rule.reach : classic ? 3 : 2} cells.`,
-    p?.rule.overgrow === "off" ? "Overgrowing is off in this game: plants never take each other." : `A shift may end on a rival plant that yours overgrows. That plant ${p?.rule.overgrow === "removed" ? "is gone" : "goes back to its owner's pouch"}.`,
-    "Two of your plants on one line, with nothing between them, of kinds that link, are linked: a line joins them on the bed.",
-    p && !p.rule.bonus ? "There is no free sow in this game." : "A shift that makes a new link earns one free sow straight after. You may let it go.",
-    "Win by closing a chain of your links right round the pond. The six stones in the pond show how far round each gardener's best chain reaches.",
-    (p ? p.rule.score === "points" : !classic) ? `Otherwise, after ${p ? p.rule.limit : 24} turns each, count points: 1 for each of your links standing and 2 for each plant you overgrew. Equal points share the garden.` : `Otherwise, after ${p ? p.rule.limit : 40} turns each, the most links standing wins. Equal links share the garden.`,
-    (p ? p.rule.swap : true) ? "After the first sow, the second gardener may swap sides: the bed turns a sixth so that plant stands on their side, and it becomes theirs." : "There is no swap in this game.",
-    (p ? p.rule.called : true) ? "When a gardener could close the ring with one move, the game says so to both." : "Rings in one move are not called out in this game.",
-    "The first gardener stands on round bases, the second on square ones, and each kind has its own outline, so colour is never the only sign.",
-    "Keys: Tab and arrows choose, Enter acts, E swaps or lets a free sow go, Escape lets go, U takes back.",
-    "Early: this is a first playable version. Its rules, looks and name will change.",
-  ],
+  rules: (classic, p) => {
+    const r = p?.rule ?? garden.setup({ style: classic ? "classic" : "ours", rounds: 24 }).rule; // the rule set's own switches when no game is open
+    return [
+      "Two gardeners share a bed of hex cells round a pond. Nothing grows in the pond, and no line crosses it.",
+      `Each gardener has a pouch of ${KINDS * 3} plants: three each of ${PLANTS.join(", ")}. The five kinds stand on one wheel, shown in the move panel.`,
+      "On the wheel, a kind links with the kinds either side of it, overgrows the kind two steps on, and is overgrown by the kind two steps back. Reed links with Fern and Clover and overgrows Sedge.",
+      `A turn is one of two things. Sow: put a plant from your pouch on an empty ${r.sowing === "rim" ? "cell of the rim" : "cell of your home beds (the edged cells at your three corners)"}. Or shift: move one of your plants in a straight line through empty cells, up to ${r.reach} cells.`,
+      r.overgrow === "off" ? "Overgrowing is off in this game: plants never take each other." : `A shift may end on a rival plant that yours overgrows. That plant ${r.overgrow === "removed" ? "is gone" : "goes back to its owner's pouch"}.`,
+      `Two of your plants on one line, with nothing between them, of kinds that link, are linked: a line joins them on the bed.${r.span < 10 ? ` They must stand no more than ${r.span} cells apart.` : ""}`,
+      r.hedge ? "A link is a hedge: your rival may not sow on the empty cells between your linked plants, or shift onto or across them. Only overgrowing a plant at either end breaks it." : "A rival plant sown or shifted between two of your linked plants cuts the link.",
+      !r.bonus ? "There is no free sow in this game." : r.bonus === "any" ? "A move that makes a new link earns one free sow straight after (the free sow itself earns none). You may let it go." : "A shift that makes a new link earns one free sow straight after. You may let it go.",
+      "Win by closing a chain of your links right round the pond. The six stones in the pond show how far round each gardener's best chain reaches.",
+      r.score === "points" ? `Otherwise, after ${r.limit} turns each, count points: 1 for each of your links standing and 2 for each plant you overgrew. Equal points share the garden.` : `Otherwise, after ${r.limit} turns each, the most links standing wins. Equal links share the garden.`,
+      r.swap ? "The opening: the first plant of the game may be sown on any empty cell of the bed. Then the second gardener may swap sides: the bed turns a sixth so that plant stands on their side, and it becomes theirs. The swap is not counted among the turns, and the first gardener moves next. So open with a plant you would be content to play against." : "There is no swap in this game.",
+      r.called ? "When a gardener could close the ring with one move, the game says so to both." : "Rings in one move are not called out in this game.",
+      "The first gardener stands on round bases, the second on square ones (eight-sided on the tilted board), and each kind has its own outline, so colour is never the only sign.",
+      "Hint shows the hard bot's move for you and says why; hints are counted, never held against you. Against a bot, a move can always be taken back.",
+      "Keys: Tab and arrows choose, Enter acts, E swaps or lets a free sow go, H asks for a hint, Escape lets go, U takes back.",
+      "Early: this is a first playable version. Its rules, looks and name will change.",
+    ];
+  },
 });
