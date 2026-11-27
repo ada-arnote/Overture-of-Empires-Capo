@@ -176,6 +176,12 @@ test("at the limit the count decides: links in Traditional, points in Capo, and 
   const links = structuredClone(tie);
   links.rule.score = "links";
   assert.match(step(links, { do: "pass" }).position.over.why, /links/);
+  // Traditional: the first gardener adds 1 at the count, as the second has the last move, so equal links go to the first
+  assert.equal(start("classic").position.rule.first, 1);
+  assert.equal(start("ours").position.rule.first, 0);
+  links.rule.first = 1;
+  assert.equal(scoreOf(links, 0), 2);
+  assert.deepEqual(step(links, { do: "pass" }).position.over.winners, [0]);
 });
 
 test("the rules are whole numbers and the same every time: a seed and the move list replay to the same garden", () => {
@@ -320,7 +326,7 @@ test("the swap follows the book: the bot swaps an opening that favours its maker
 });
 
 test("the lesson: its rules are a real Custom game, and the gentle bot takes nothing and never swaps", () => {
-  const options = { style: "custom", size: 4, sowing: "rim", reach: 2, span: 10, bonus: "any", overgrow: "pouch", limit: 16, score: "points", swap: false, called: true, hedge: true };
+  const options = { style: "custom", size: 4, sowing: "rim", reach: 2, span: 10, bonus: "any", overgrow: "pouch", limit: 16, score: "points", swap: false, called: true, hedge: true, first: 0 };
   const m = createMatch(garden, { seed: "lesson 1", options });
   // the learner sows the first kind it can on the first cell it can, and shifts when it cannot
   while (m.turn !== null) {

@@ -98,7 +98,7 @@ export function openingOf(p, c) {
   return 10 * (g.radius - g.ring[c]) + Math.min(Math.abs(q), Math.abs(r), Math.abs(q + r)); // on Capo's rim: 0 a corner, then 1, 2 along the edge; 10 a corner one ring in
 }
 /** The book: for each rule set and each opening, the first gardener's share of wins in hundredths, from bot games with the swap off. */
-export const BOOK = { ours: { 0: 42, 1: 31, 2: 57, 10: 33, 11: 75, 20: 57, 21: 54 } }; // node tools/garden.mjs --style custom --set <Capo's switches>,swap=false --open <k>
+export const BOOK = { ours: { 0: 42, 1: 31, 2: 57, 10: 33, 11: 75, 20: 57, 21: 54 } }; // Traditional has none: its home beds make openings of one kind unlike, so its swap is a toss-up // node tools/garden.mjs --style custom --set <Capo's switches>,swap=false --open <k>
 const bookOf = (p) => (p.style === "custom" ? null : BOOK[p.style]);
 
 /** The first sow: on the opening the book finds nearest even, any kind (they are alike on the wheel at the start). */
@@ -201,6 +201,7 @@ export function explain(p, m) {
   if (m.do === "skip") return "Let the free sow go: no sow helps just now.";
   if (m.do === "pass") return "There is no move: pass.";
   if (wins(q, me)) return "This closes the ring round the pond and wins.";
+  if (p.done === 0 && p.rule.swap && m.do === "sow") return `Sow ${PLANTS[m.kind]}: by the bots' book an opening here is near even, so your rival gains little by swapping.`;
   const before = closers(p, them, true).length > 0, after = !q.over && closers(settle(q, me), them, true).length > 0;
   if (before && !after) return "This stops the ring your rival could close next.";
   const what = m.do === "sow" ? `Sow ${PLANTS[m.kind]}` : p.owner[m.to] !== NONE ? `${name(m.from)} overgrows ${PLANTS[p.kind[m.to]]}` : `Shift ${name(m.from)}`;

@@ -28,12 +28,13 @@ export const SWITCHES = {
   score: { values: ["links", "points"], normal: "links" }, // at the limit: links standing, or 1 a link standing and 2 an overgrowth
   swap: { values: [true, false], normal: true }, // the second gardener may take the first sow as their own
   called: { values: [true, false], normal: true }, // the game says when a gardener can close the ring with one move
+  first: { values: [0, 1, 2], normal: 1 }, // at the count, the first gardener adds this much, as the second has the last move
   hedge: { values: [false, true], normal: false }, // a link grows a hedge: the rival may not sow on the cells between its plants, or shift onto or through them
 };
 const normal = () => Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal]));
 const SETS = {
   classic: () => normal(),
-  ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points", bonus: "any", hedge: true }), // tuned by bot series: see tools/garden.mjs
+  ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points", bonus: "any", hedge: true, first: 0 }), // tuned by bot series: see tools/garden.mjs
 };
 
 // ---- the bed: cells, lines, the pond, the rim, home beds and the six parts round the pond ----
@@ -152,7 +153,7 @@ export function meterOf(p, seat, links = linksOf(p, seat)) {
 export const plantsOf = (p, seat) => p.owner.reduce((n, o) => n + (o === seat ? 1 : 0), 0);
 export const pouchOf = (p, seat) => p.pouch[seat].reduce((n, k) => n + k, 0);
 /** What the count at the limit counts: links standing, and in points 2 for each overgrowth as well. */
-export const scoreOf = (p, seat) => linksOf(p, seat).length + (p.rule.score === "points" ? 2 * p.took[seat] : 0);
+export const scoreOf = (p, seat) => linksOf(p, seat).length + (p.rule.score === "points" ? 2 * p.took[seat] : 0) + (seat === 0 ? p.rule.first ?? 0 : 0);
 
 // ---- moves ----
 /** The empty cells a gardener may sow on. */

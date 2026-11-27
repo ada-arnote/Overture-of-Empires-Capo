@@ -2,7 +2,8 @@
 // The garden game's board on the shared 3D layer (src/map/board.js), early: the bed as tilted tiles round a sunk pond, the plants
 // as models on their gardeners' bases, links as low bars in the gardener's colour (a closed ring in gold), and the pond meter as
 // stones in the pond. Where the device cannot draw it, or the player chooses Flat, the flat board (site/gardenboard.js) stands
-// instead; it answers the table the same way, so the page never knows which it has.
+// instead; it answers the table the same way, so the page never knows which it has. The plants join the board's models by its
+// `add` (the stacking hook in src/map/board.js), so the shared layer needs nothing of its own for this game.
 import { LOOKS, canDraw, createBoard } from "../src/map/board.js";
 import { STYLES, STYLE_KEY } from "../src/map/style.js";
 import { gardenModels } from "../src/map/garden.js";
@@ -53,8 +54,9 @@ export function gardenTable(T, stage, o) {
     stage.replaceChildren();
     const p = T.match?.position, g = bedOf(p), probe = !LOOKS[kept] && !weak;
     try {
-      b = createBoard(stage, { cells: g.cells, rough: [], sea: g.pond, ground: (i) => (g.pond[i] ? WATER : bedCell(p, g, i) ? BED : SOIL[(i * 7 + (i >> 2)) % 3]), seats: RGB, icons: ICONS, style: get(STYLE_KEY) || "war", wood: "textures/walnut.webp", probe, look, extra: gardenModels() }); // garden hook: extra
+      b = createBoard(stage, { cells: g.cells, rough: [], sea: g.pond, ground: (i) => (g.pond[i] ? WATER : bedCell(p, g, i) ? BED : SOIL[(i * 7 + (i >> 2)) % 3]), seats: RGB, icons: ICONS, style: get(STYLE_KEY) || "war", wood: "textures/walnut.webp", probe, look });
     } catch (e) { console.warn("The moving garden did not start:", e); toFlat(); return; }
+    if (!b.add(gardenModels())) { toFlat(); return; } // the plants are models: a board that draws none gives way to the flat one
     b.setLight(lamp());
     b.patterns(pat); b.motion(motion);
     b.on("slow", () => { try { localStorage.setItem(SLOW, "1"); } catch { /* timed again next time */ } toFlat(); });

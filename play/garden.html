@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9Jk1wwpYnTqQxgyaFMAUtMo453HkdnB/e4H1ABJEFUQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ptTbosyKJPByWY168WyxptqAkNWQJSzs4TSan3+35U0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The Garden (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1138,12 +1138,13 @@ const SWITCHES = {
   score: { values: ["links", "points"], normal: "links" }, // at the limit: links standing, or 1 a link standing and 2 an overgrowth
   swap: { values: [true, false], normal: true }, // the second gardener may take the first sow as their own
   called: { values: [true, false], normal: true }, // the game says when a gardener can close the ring with one move
+  first: { values: [0, 1, 2], normal: 1 }, // at the count, the first gardener adds this much, as the second has the last move
   hedge: { values: [false, true], normal: false }, // a link grows a hedge: the rival may not sow on the cells between its plants, or shift onto or through them
 };
 const normal = () => Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal]));
 const SETS = {
   classic: () => normal(),
-  ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points", bonus: "any", hedge: true }), // tuned by bot series: see tools/garden.mjs
+  ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points", bonus: "any", hedge: true, first: 0 }), // tuned by bot series: see tools/garden.mjs
 };
 
 // ---- the bed: cells, lines, the pond, the rim, home beds and the six parts round the pond ----
@@ -1262,7 +1263,7 @@ function meterOf(p, seat, links = linksOf(p, seat)) {
 const plantsOf = (p, seat) => p.owner.reduce((n, o) => n + (o === seat ? 1 : 0), 0);
 const pouchOf = (p, seat) => p.pouch[seat].reduce((n, k) => n + k, 0);
 /** What the count at the limit counts: links standing, and in points 2 for each overgrowth as well. */
-const scoreOf = (p, seat) => linksOf(p, seat).length + (p.rule.score === "points" ? 2 * p.took[seat] : 0);
+const scoreOf = (p, seat) => linksOf(p, seat).length + (p.rule.score === "points" ? 2 * p.took[seat] : 0) + (seat === 0 ? p.rule.first ?? 0 : 0);
 
 // ---- moves ----
 /** The empty cells a gardener may sow on. */
@@ -1558,7 +1559,7 @@ function openingOf(p, c) {
   return 10 * (g.radius - g.ring[c]) + Math.min(Math.abs(q), Math.abs(r), Math.abs(q + r)); // on Capo's rim: 0 a corner, then 1, 2 along the edge; 10 a corner one ring in
 }
 /** The book: for each rule set and each opening, the first gardener's share of wins in hundredths, from bot games with the swap off. */
-const BOOK = { ours: { 0: 42, 1: 31, 2: 57, 10: 33, 11: 75, 20: 57, 21: 54 } }; // node tools/garden.mjs --style custom --set <Capo's switches>,swap=false --open <k>
+const BOOK = { ours: { 0: 42, 1: 31, 2: 57, 10: 33, 11: 75, 20: 57, 21: 54 } }; // Traditional has none: its home beds make openings of one kind unlike, so its swap is a toss-up // node tools/garden.mjs --style custom --set <Capo's switches>,swap=false --open <k>
 const bookOf = (p) => (p.style === "custom" ? null : BOOK[p.style]);
 
 /** The first sow: on the opening the book finds nearest even, any kind (they are alike on the wheel at the start). */
@@ -1661,6 +1662,7 @@ function explain(p, m) {
   if (m.do === "skip") return "Let the free sow go: no sow helps just now.";
   if (m.do === "pass") return "There is no move: pass.";
   if (wins(q, me)) return "This closes the ring round the pond and wins.";
+  if (p.done === 0 && p.rule.swap && m.do === "sow") return `Sow ${PLANTS[m.kind]}: by the bots' book an opening here is near even, so your rival gains little by swapping.`;
   const before = closers(p, them, true).length > 0, after = !q.over && closers(settle(q, me), them, true).length > 0;
   if (before && !after) return "This stops the ring your rival could close next.";
   const what = m.do === "sow" ? `Sow ${PLANTS[m.kind]}` : p.owner[m.to] !== NONE ? `${name(m.from)} overgrows ${PLANTS[p.kind[m.to]]}` : `Shift ${name(m.from)}`;
@@ -3034,7 +3036,7 @@ function canDraw() {
  * reading (p10-reading): goods(i) the good a cell yields (its symbol is drawn on it), colours the goods' own colours (for a port's plate),
  * places [{ at, text }] names printed where there is room, rim: an owner's colour as each tile's rim and sides rather than a flood.
  */
-function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null, extra = null /* garden hook: a game's own models (src/map/garden.js) */ }) {
+function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null }) {
   const under = host.appendChild(document.createElement("canvas")), over = host.appendChild(document.createElement("canvas")), ctx = over.getContext("2d");
   for (const c of [under, over]) c.className = "board-layer";
   over.style.pointerEvents = "none";
@@ -3048,7 +3050,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   let light = "day", look3 = wear(style, light), styleName = STYLES[style] ? style : "war"; // styles hook: worn in daylight or lamplight
   const lift = () => 9 * L.rise;
   let meshes = null, staged = false;
-  try { meshes = new Meshes(painter.g, { ...models(look3.kit), ...linkModels(), ...extra /* garden hook */ }); } catch (e) { console.warn("The models did not start; the drawn pieces stay:", e); } // reading hook (p10-reading): the links between hexes
+  try { meshes = new Meshes(painter.g, { ...models(look3.kit), ...linkModels() }); } catch (e) { console.warn("The models did not start; the drawn pieces stay:", e); } // reading hook (p10-reading): the links between hexes
   const fig = figures(era, shelf, (got) => { if (meshes && alive) { meshes.add(got); staged = false; redraw(); } }); // figures hook: sculpted pieces, fetched when first shown in 3D
   const solid = () => L.rise > 0 && !!meshes;
   /** Pieces on a map of small cells are made larger, so that they read when the whole board is in view (they still grow as you zoom in). */
@@ -3493,7 +3495,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.6";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "8b04d461";
+const BUILD = "780924a1";
 // guide hook (ruling 153.8): each AI service's own pages, for links in the Choose an AI guide (site/aiguide.js). A player
 // follows them in a new tab; the page never fetches them, and its rule does not reach them. Kept above the list of services
 // the page may call, because the gate reads every address after that list's name as one the page calls.
@@ -6180,7 +6182,8 @@ $m[39] = (($x) => {
 // The garden game's board on the shared 3D layer (src/map/board.js), early: the bed as tilted tiles round a sunk pond, the plants
 // as models on their gardeners' bases, links as low bars in the gardener's colour (a closed ring in gold), and the pond meter as
 // stones in the pond. Where the device cannot draw it, or the player chooses Flat, the flat board (site/gardenboard.js) stands
-// instead; it answers the table the same way, so the page never knows which it has.
+// instead; it answers the table the same way, so the page never knows which it has. The plants join the board's models by its
+// `add` (the stacking hook in src/map/board.js), so the shared layer needs nothing of its own for this game.
 const { LOOKS, canDraw, createBoard } = $m[12];
 const { STYLES, STYLE_KEY } = $m[18];
 const { gardenModels } = $m[40];
@@ -6231,8 +6234,9 @@ function gardenTable(T, stage, o) {
     stage.replaceChildren();
     const p = T.match?.position, g = bedOf(p), probe = !LOOKS[kept] && !weak;
     try {
-      b = createBoard(stage, { cells: g.cells, rough: [], sea: g.pond, ground: (i) => (g.pond[i] ? WATER : bedCell(p, g, i) ? BED : SOIL[(i * 7 + (i >> 2)) % 3]), seats: RGB, icons: ICONS, style: get(STYLE_KEY) || "war", wood: "../site/textures/walnut.webp", probe, look, extra: gardenModels() }); // garden hook: extra
+      b = createBoard(stage, { cells: g.cells, rough: [], sea: g.pond, ground: (i) => (g.pond[i] ? WATER : bedCell(p, g, i) ? BED : SOIL[(i * 7 + (i >> 2)) % 3]), seats: RGB, icons: ICONS, style: get(STYLE_KEY) || "war", wood: "../site/textures/walnut.webp", probe, look });
     } catch (e) { console.warn("The moving garden did not start:", e); toFlat(); return; }
+    if (!b.add(gardenModels())) { toFlat(); return; } // the plants are models: a board that draws none gives way to the flat one
     b.setLight(lamp());
     b.patterns(pat); b.motion(motion);
     b.on("slow", () => { try { localStorage.setItem(SLOW, "1"); } catch { /* timed again next time */ } toFlat(); });
@@ -6350,7 +6354,7 @@ function hint(T) {
       hints.n += 1; hints.at = len;
       if (m.do === "sow") { source = `k${m.kind}`; where = m.to; } else if (m.do === "shift") { source = `c${m.from}`; where = m.to; }
       T.refresh();
-      toast(`Hint ${hints.n}: ${explain(p, m)}${m.do === "swap" ? " Press Swap sides." : m.do === "skip" ? " Press Let the free sow go." : m.do === "pass" ? "" : " It is chosen: press the button to play it."}`);
+      toast(`Hint ${hints.n}: ${explain(p, m)}${m.do === "swap" ? " Press Swap sides." : m.do === "skip" ? " Press Let the free sow go." : m.do === "pass" ? "" : " Chosen: press the button to play it."}`);
       return;
     }
     setTimeout(run, 0);
@@ -6362,7 +6366,7 @@ function hint(T) {
 const pos = (T) => T.match.position, has = (ev, ...k) => ev.some((e) => k.includes(e.kind)), mid = (T) => boardOf(pos(T)).cells.findIndex(([q, r]) => q === 0 && r === 0);
 const LESSON = {
   seed: "lesson 1", kinds: ["you", "gentle"],
-  options: { style: "custom", size: 4, sowing: "rim", reach: 2, span: 10, bonus: "any", overgrow: "pouch", limit: 16, score: "points", swap: false, called: true, hedge: true },
+  options: { style: "custom", size: 4, sowing: "rim", reach: 2, span: 10, bonus: "any", overgrow: "pouch", limit: 16, score: "points", swap: false, called: true, hedge: true, first: 0 },
   steps: [
     { at: () => $("sources"), or: () => $("sources"), done: (T, ev) => has(ev, "sow"),
       say: "Sow your first plant: choose a kind from your pouch, then an empty cell on the rim of the bed (the light dots), and press the button." },
@@ -6391,7 +6395,7 @@ const T = createTable({
   // our own game in its genre: its family is named in plain words only
   family: "The Garden is our own abstract game for two: plants on a wheel of kinds, linked along lines, and a ring round a pond. Early: a first playable version, so its rules, looks and name will change. The rules text, names and pictures are our own.",
   about: {
-    classic: "Traditional: the genre as remembered.\nA wide bed of 91 cells round the pond. Sow from your three home beds, shift up to three cells, and close a ring of links round the pond; after 40 turns each, the most links wins. The first plant may go anywhere, and the second gardener may then swap sides.",
+    classic: "Traditional: the genre as remembered.\nA wide bed of 91 cells round the pond. Sow from your three home beds, shift up to three cells, and close a ring of links round the pond; after 40 turns each, the most links wins, the first gardener adding 1 as the second has the last move. The first plant may go anywhere, and the second gardener may then swap sides.",
     ours: "Capo: our own quick game.\nA bed of 61 cells. Sow on any empty rim cell, shift up to two cells, and close a ring round the pond. Any new link earns a free sow, and a link is a hedge your rival cannot sow into or cross. At the turn limit, 1 point a link standing and 2 for each plant you overgrew. About ten to fifteen minutes.",
     custom: "Custom: your own rules.\nSet every rule yourself: the bed's size, where you sow, how far a plant shifts, how far a link reaches, the free sow, hedges, overgrowth, the turn limit, the count at the end, the swap, and whether a ring in one move is called out.",
   },
@@ -6401,6 +6405,7 @@ const T = createTable({
     { key: "reach", label: "A shift goes", normal: SWITCHES.reach.normal, values: SWITCHES.reach.values.map((v) => [v, `Up to ${v} cells`]) },
     { key: "span", label: "A link reaches", normal: SWITCHES.span.normal, values: SWITCHES.span.values.map((v) => [v, v >= 10 ? "Any length" : `Up to ${v} cells`]) },
     { key: "bonus", label: "Free sow on a new link", normal: SWITCHES.bonus.normal, values: [[true, "After a shift"], ["any", "After any move"], [false, "Off"]] },
+    { key: "first", label: "At the count, the first gardener adds", normal: SWITCHES.first.normal, values: SWITCHES.first.values.map((v) => [v, String(v)]) },
     { key: "hedge", label: "Hedges", normal: SWITCHES.hedge.normal, values: [[false, "Off"], [true, "On: a link cannot be blocked"]] },
     { key: "overgrow", label: "An overgrown plant", normal: SWITCHES.overgrow.normal, values: [["pouch", "Goes back to its pouch"], ["removed", "Is gone"], ["off", "No overgrowing"]] },
     { key: "limit", label: "Turns each", normal: SWITCHES.limit.normal, values: SWITCHES.limit.values.map((v) => [v, String(v)]) },
@@ -6411,7 +6416,7 @@ const T = createTable({
   stats: (p, s) => [["Links", linksOf(p, s).length], ["Pouch", pouchOf(p, s)], ...(p.rule.score === "points" ? [["Points", scoreOf(p, s)]] : [])],
   summary(T) {
     const r = T.match.result, p = T.match.position, why = String(r.why);
-    const count = p.rule.score === "points" ? `Points ${scoreOf(p, 0)} to ${scoreOf(p, 1)}` : `Links ${linksOf(p, 0).length} to ${linksOf(p, 1).length}`;
+    const count = `${p.rule.score === "points" ? "Points" : "Links"} ${scoreOf(p, 0)} to ${scoreOf(p, 1)}${p.rule.first ? `, the first gardener's ${p.rule.first} added` : ""}`;
     return `${r.winners.length > 1 ? `They ${why}` : `${why[0].toUpperCase()}${why.slice(1)}`}, in round ${Math.min(p.round, p.rounds)}. ${count}.`;
   },
   line(e, p) {
@@ -6484,7 +6489,7 @@ const T = createTable({
       r.hedge ? "A link is a hedge: your rival may not sow on the empty cells between your linked plants, or shift onto or across them. Only overgrowing a plant at either end breaks it." : "A rival plant sown or shifted between two of your linked plants cuts the link.",
       !r.bonus ? "There is no free sow in this game." : r.bonus === "any" ? "A move that makes a new link earns one free sow straight after (the free sow itself earns none). You may let it go." : "A shift that makes a new link earns one free sow straight after. You may let it go.",
       "Win by closing a chain of your links right round the pond. The six stones in the pond show how far round each gardener's best chain reaches.",
-      r.score === "points" ? `Otherwise, after ${r.limit} turns each, count points: 1 for each of your links standing and 2 for each plant you overgrew. Equal points share the garden.` : `Otherwise, after ${r.limit} turns each, the most links standing wins. Equal links share the garden.`,
+      (r.score === "points" ? `Otherwise, after ${r.limit} turns each, count points: 1 for each of your links standing and 2 for each plant you overgrew. Equal points share the garden.` : `Otherwise, after ${r.limit} turns each, the most links standing wins. Equal links share the garden.`) + (r.first ? ` The first gardener adds ${r.first} to their count, as the second has the last move.` : ""),
       r.swap ? "The opening: the first plant of the game may be sown on any empty cell of the bed. Then the second gardener may swap sides: the bed turns a sixth so that plant stands on their side, and it becomes theirs. The swap is not counted among the turns, and the first gardener moves next. So open with a plant you would be content to play against." : "There is no swap in this game.",
       r.called ? "When a gardener could close the ring with one move, the game says so to both." : "Rings in one move are not called out in this game.",
       "The first gardener stands on round bases, the second on square ones (eight-sided on the tilted board), and each kind has its own outline, so colour is never the only sign.",
