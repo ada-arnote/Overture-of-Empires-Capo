@@ -2,6 +2,30 @@
 
 What changed in each tagged version of Overture of Empires: Capo, newest first. Each version is a git tag (`v0.5.0`); `git show v0.5.0` has the full detail. How a version is made: `RELEASING.md`.
 
+## Unreleased
+
+### Hedge and Highway, early: fair seats, a lesson, the trap warning, meadows you can read, a hard bot that says why, and a table in 3D
+
+**Players**
+- **Fair to every seat (rules version 2).** Every player now lays as many tiles as every other: the bags hold whole rounds (five players lay 15 tiles each from 75 in Traditional; Capo's shorter bags are 36, 45, 52 and 55), a tile that fits nowhere is set aside and replaced from a few hidden spares, and in Capo each season ends with a full round and is started by whoever is furthest behind. The countryside now starts from a plain lane, so the first player no longer has a town to close on the first turn. Before this, in bot games the first player won 58% of Capo duels and 57% of three-player Capo games, and the fifth seat of five lost a turn. Games saved or linked under version 1 do not open under version 2 (the game says which version they need).
+- **A first-game lesson.** "New here? Learn by playing" on the title card (and Teach me again in the menu) plays a short guided game against the gentle bot, with no meadows: where a tile fits, turning it, sending a steward, how lanes and towns finish and score, sharing or taking a feature by joining it, the trap warning, and the end.
+- **The trap warning.** Before you lay a tile, the panel warns you when it would leave a steward of yours in a lane, town or well that no tile left can ever finish, so it would stay to the end (or to the season's end in Capo). It is shown only when that is certain: every gap the feature needs is checked against every tile still to come.
+- **Show meadows** (or M), in games with meadows: each meadow tinted a colour of its own, lanes and towns left clear, with a plate giving what it is worth now and who leads it.
+- **A hard bot**, offered with the others, and **Suggest a move** (or H): the hard bot's choice for your tile, put together in the panel for you to lay or change, with one sentence on why. Every bot move in the log now says why too ("It finishes a town for 8 points, and its steward comes home.").
+- **Today's board**, on the title card: one countryside a day, the same tiles in the same order for everyone, Traditional rules against the hard bot. The end gives both scores and your best today, kept in this browser.
+- **The tabletop look.** Where the device can draw in 3D, the countryside stands on a table: every tile a model of its own (meadow slabs, cobbled lanes, walled towns with roofed houses, wells, market flags, trees), stewards as enamel pawns (lying down in a meadow), soft shadows, the tile in hand held above its place and the newest tile dropping into it. Flat, the painted board, is one choice away in Settings, and is what a device that cannot draw in 3D (or says it is weak) gets.
+
+**Contributors**
+- Fairness, `node tools/fair.mjs tile --order`, 1,000 normal-bot games a row. `--order` (new) counts wins by place in the turn order, for a game that draws its first seat: by seat the table is even by construction and says nothing. Version 1, then version 2: FAIR_TABLE
+- Other measures, version 2, 200 normal-bot games a seat count: STATS
+- Bot ladder, two seats, seats swapped each game: LADDER
+- `src/games/tile/rules.js` (version 2): `SPARE` (6 hidden spares, shuffled after the bag, so a seed deals the same bag as before), the round-end season with the trailing seat to start (`lead` counts turns in the season; the `season` event names `next`). `src/games/tile/tiles.js`: `START` is the straight lane; `LENGTHS` are whole rounds.
+- `src/games/tile/hints.js` (new): `leftOf` (bag, row and spares), `openCells`, `touching`, `stuck` (a feature can never be finished: a gap beside the countryside that no tile still to come fits, or more gaps than tiles; a gap that touches nothing yet proves nothing), `traps` (what a move would trap for its mover) and `meadows` (the overlay's map). Changes no rule.
+- `src/games/tile/bot.js`: the `hard` tier (each claimed feature's chance to be finished, from how many tiles still to come fit each gap it needs, memoised by the four edges round a gap; a stuck feature is worth only its end score; meadows valued by the open towns beside them) and `explain(p, move, names, you)`, one sentence on a move's outcome, about a bot or to the player. `gentle`, the lesson's bot, plays as easy.
+- `src/map/tilemodels.js` (new, tile hook): the tabletop's models from the geometry kit, one per tile kind, built from the kinds passed in as data (the 3D layer still imports no game), with the steward standing and lying, the frames and the table; `spotOf`, `shapesOf`. `site/tiletable.js` (new, tile hook): the tabletop on the shared camera and mesh layer (its lamp, shadows, daylight and lamplight), with pan, zoom and tap, the meadows overlay on a flat layer above, and `tileBoard`, which picks the tabletop or the flat board and switches between them.
+- `site/squareboard.js`: the meadows overlay (`TINTS`, `wedges`, `plate`) and `at(cell)` for the coach (`cellCode`, `cellOf`). `site/tile.js`, `site/tile.html`: the lesson, the trap warning, Show meadows, Suggest a move, Today's board, the bots' reasons in the log, How to play brought up to date. Marked "tile hook" lines: `tools/fair.mjs`, `site/tile.js`, `site/squareboard.js`.
+- `test/tile.test.mjs` (TESTS tests): whole-round bags, the spare that replaces a tile set aside, seasons that end with the round and start with the seat furthest behind (every seat lays as many tiles at 2 to 5 seats), the trap warning by hand and never wrong over bot games (SIGHTINGS sightings of a stuck feature, none finished), the meadows map against the features, a reason for every bot move in both voices, hard-bot games, and the tabletop's models.
+
 ## v0.10.6 (2026-11-27): real land and real cities on Capo's map
 
 ### The real world's land cover and cities on Capo's map (ruling 157)
