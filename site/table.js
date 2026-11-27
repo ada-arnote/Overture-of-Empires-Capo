@@ -664,6 +664,7 @@ export function createTable(G) {
     for (const id of ["bar", "seats", "act"]) $(id).hidden = true;
     $("toast").classList.remove("on");
     resumeButton();
+    if (G.quickText && $("preset").firstChild) $("preset").firstChild.textContent = G.quickText(); // fable first hook: Play's rivals may have changed
     attract();
   }
   /** The end: the winner large, every player's place and figures, land over time, and the next step in fixed places. Win and loss share one layout. */
@@ -951,11 +952,11 @@ export function createTable(G) {
   $("start").onclick = () => { const who = G.kindsOf?.(chosen()) || setup.who.slice(0, setup.seats), go = () => launch(chosen(), chosen(true), who, passField.value.trim()); if (who.includes("away")) go(); else replacing(go); }; // a game by link is kept apart
   // Play: one press starts a short game, you against bots, on the game's own preset (G.quick) or Traditional at the fewest seats and the shortest length
   const quick = { style: "classic", seats: Math.min(...many), ...(G.lengths[0] ? { rounds: G.lengths[0][0] } : {}), ...G.quick }, them = (G.kindsOf?.(quick) || Array(quick.seats)).length - 1;
-  const fast = () => launch(quick, quick, G.kindsOf?.(quick) || ["you", ...Array(them).fill("normal")]);
+  const fast = () => launch(quick, quick, G.kindsOf?.(quick) || G.quickKinds?.() || ["you", ...Array(them).fill("normal")]); // fable first hook: a game may name Play's rivals
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
   $("quick").onclick = () => lesson?.first(fast) || replacing(fast);
-  $("preset").replaceChildren(...[`${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x)));
+  $("preset").replaceChildren(...[G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x)));
   linkButton.onclick = linkSheet;
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };

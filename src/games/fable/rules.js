@@ -233,18 +233,41 @@ function after(p, stop, dice, events) {
   return undefined;
 }
 
-/** Every land hex belongs to someone, the same number each, and every territory starts with a little money. */
+/** The coin every side but the second starts with on top, of two or three seats: the second seat strikes first after the
+ * truce (of two, it moves last in round 1 and first in round 2, twice in a row). Measured: see the changelog for rules 9. */
+export const EDGE = 6;
+/** Every land hex belongs to someone, the same number each, and every side starts with the same coin, shared out among its
+ * territories by their land. The coin is what the deal used to give on average (2 a hex of a territory, up to 10 a territory),
+ * so it no longer depends on how broken up a side's land happens to be. */
 function deal(p, b, dice) {
   const land = dice.shuffle(b.cells.map((_, i) => i).filter((i) => !p.water[i])), even = land.length - (land.length % p.seats);
   land.slice(0, even).forEach((c, i) => { p.owner[c] = i % p.seats; });
-  for (let s = 0; s < p.seats; s++) {
-    settle(p, s);
-    for (const t of territories(p, s)) p.purse[t.hall] = Math.min(t.cells.length * 2, 10) + (p.seats < 4 && s !== 1 ? 2 : 0); // the second seat strikes first after the truce: of two or three, the others start 2 coins richer a village (rules 7, 1,000 games: 46.8/53.2 and 30.7/35.6/33.7)
+  const all = Array.from({ length: p.seats }, (_, s) => { settle(p, s); return territories(p, s); });
+  const coin = Math.floor(all.reduce((n, ts) => n + ts.reduce((k, t) => k + Math.min(t.cells.length * 2, 10), 0), 0) / p.seats);
+  all.forEach((ts, s) => {
+    const total = coin + (p.seats < 4 && s !== 1 ? EDGE : 0), held = ts.reduce((n, t) => n + t.cells.length, 0);
+    if (!held) return;
+    let left = total;
+    for (const t of ts) { const n = Math.floor((total * t.cells.length) / held); p.purse[t.hall] = n; left -= n; }
+    p.purse[ts.reduce((a, t) => (t.cells.length > a.cells.length ? t : a)).hall] += left; // the rest to the largest, the first of equals
+  });
+}
+
+/** fable first hook: the seats that play the next `n` turns after this one, as `after` will pass them (live seats only), with
+ * the round of each. A rival that has both of the next two moves twice in a row; the page warns of it. Changes nothing. */
+export function upcoming(p, n = 2) {
+  const live = Array.from({ length: p.seats }, (_, s) => s).filter((s) => cellsOf(p, s) > 0), out = [];
+  if (p.over || live.length < 2) return out;
+  for (let step = p.step, round = p.round; out.length < n;) {
+    if (++step === p.seats) { step = 0; round++; }
+    const s = (step + (p.rule.order === "rotate" ? round - 1 : 0)) % p.seats;
+    if (live.includes(s)) out.push({ seat: s, round });
   }
+  return out;
 }
 
 export const fable = {
-  id: "fable", version: "8",
+  id: "fable", version: "9",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 3 }, rounds: { values: [10, 14, 18], normal: 14 },
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
