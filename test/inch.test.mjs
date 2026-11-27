@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Refusal, canon, chance, createMatch, fingerprint, openSave, packGame, seedState, unpackGame } from "../src/core/index.js";
 import { NONE, SWITCHES, boardOf, cellsOf, goalOf, inch, liveBoardFor } from "../src/games/inch/rules.js";
-import { AGE_AT, CARDS, ageOf, DRIES, INKS, LIVE_MAPS, MARKS, NONE as N, PACT, PCTS, PLACES, RIVALS, SAFE, agesOf, apart, bordersOf, cityPrice, costOf, driedOf, dryRank, gainOf, goalOf as liveGoalOf, goalPercent, held, landingPrice, landings, liveAllows, liveApply, liveMoves, maxOf, pactOn, pactWhy, rangeOf, recallLoss, recallable, wetAt, wetOf } from "../src/games/inch/live.js";
+import { AGE_AT, ARC, CARDS, ageOf, DRIES, INKS, LIVE_MAPS, MARKS, NONE as N, PACT, PCTS, PLACES, RIVALS, SAFE, agesOf, apart, bordersOf, cityPrice, costOf, driedOf, dryRank, gainOf, goalOf as liveGoalOf, goalPercent, held, landingPrice, leaderOf, sealed, landings, liveAllows, liveApply, liveMoves, maxOf, pactOn, pactWhy, rangeOf, recallLoss, recallable, wetAt, wetOf } from "../src/games/inch/live.js";
 import { TIERS, choose } from "../src/games/inch/bot.js";
 import { SLOW, botGame, direct, ended, inList, passive, refused, refusedListed, replays, same, sameEachStep } from "./fixtures/bots.js";
 
@@ -585,4 +585,60 @@ test("truce: one neighbour at a time, kept by the rules for its span; attacks be
   strong.troops[o] = PACT.most * strong.troops[0] + 1;
   assert.equal(pactWhy(strong, b, o), "strong", "a neighbour more than twice as strong will not take one");
   assert.equal(liveAllows(strong, b, { do: "pact", to: o }), false);
+});
+
+// ---- version 13: the arc (ARC in live.js; tools/inchtiers.mjs measures its length, its early leaders and its fairness) ----
+test("arc: empty land costs ARC.empty, growth from land and from saving is a whole square root, and The Ink Dries keeps its own numbers", () => {
+  const { p: q, b } = ticked({}, 4, "arc"), p = mutable(q), empty = b.dry.find((i) => p.owner[i] === N && !b.hill[i]);
+  p.ink[0] = INKS.findIndex((k) => k.id === "sepia");
+  assert.equal(costOf(p, b, empty, 0), ARC.empty);
+  const root = (n) => { let r = 0; while ((r + 1) * (r + 1) <= n) r++; return r; };
+  for (const [land, troops] of [[1, 0], [9, 30], [100, 440], [1600, 6440], [2000, 100000]]) {
+    const x = { ...p, land: p.land.map((v, s) => (s ? v : land)), troops: p.troops.map((v, s) => (s ? v : troops)), places: [], mark: p.mark.map(() => N), wind: p.wind.map(() => 0) };
+    assert.equal(gainOf(x, 0), 1 + Math.floor(root(land * ARC.root) / 10) + Math.floor(root(troops * ARC.save) / 10), `${land} cells, ${troops} strength`);
+    assert.equal(gainOf({ ...x, dries: true }, 0), 1 + Math.floor(land / 10) + Math.floor(troops / 60), "The Ink Dries grows as it did");
+  }
+  assert.equal(costOf({ ...p, dries: true, cap: p.troops.map(() => N) }, b, empty, 0), 2, "The Ink Dries' empty land still costs 2");
+});
+test("arc: the seal: before Age III the goal wins nothing; from it the goal wins; the last one left wins at any time; Custom without ages has no seal", () => {
+  const { p: q, b, d } = ticked({}, 6, "seal"), at = agesOf(q)[2];
+  const grab = (tick, more = {}) => { const p = mutable({ ...q, ...more }); p.tick = tick; p.attacks = []; for (const i of b.dry) if (p.owner[i] === N && p.land[0] < liveGoalOf(p) + 5) { p.owner[i] = 0; p.land[0]++; } return liveApply(p, b, { do: "tick", n: 1 }, d).position; };
+  assert.equal(sealed({ ...q, tick: at - 1 }), true);
+  assert.equal(sealed({ ...q, tick: at }), false);
+  assert.equal(grab(at - 10).over, null, "held before the seal: the game goes on");
+  assert.deepEqual(grab(at).over, { winners: [0], why: "held most of the map" });
+  assert.deepEqual(grab(10, { ages: false }).over?.winners, [0], "no ages, no seal");
+  assert.equal(sealed({ ...q, dries: true, ages: false }), false);
+});
+test("arc: soaking gives up at most ARC.soak cells a tick, the first in the game's own order", () => {
+  const { p: q, b, d } = ticked({ rivals: "even" }, 2, "soak cap"), p = mutable(q);
+  const inner = (i) => b.near[i].length === 6 && b.near[i].every((m) => b.land[m]), free = (i) => p.owner[i] === N && b.near[i].every((x) => p.owner[x] === N);
+  const mid = b.dry.find((i) => inner(i) && b.near[i].every((m) => inner(m) && b.near[m].every((x) => inner(x) && free(x))) && free(i));
+  const pocket = [mid, ...b.near[mid]], wall = [...new Set(pocket.flatMap((m) => b.near[m]))].filter((x) => !pocket.includes(x));
+  for (const x of wall) { p.owner[x] = 0; p.land[0]++; }
+  p.attacks = [];
+  const r = liveApply(p, b, { do: "tick", n: 1 }, d).position, took = b.near[mid].filter((m) => r.owner[m] === 0);
+  assert.equal(took.length, Math.min(ARC.soak, 6));
+  assert.deepEqual(took.sort((x, y) => p.order[x] - p.order[y]), [...b.near[mid]].sort((x, y) => p.order[x] - p.order[y]).slice(0, ARC.soak));
+});
+test("arc: the bots band against a nation holding ARC.lead hundredths of the land, never in the last age, never in The Ink Dries", () => {
+  const { p: q, b } = ticked({}, 6, "band"), p = mutable(q);
+  assert.equal(leaderOf(p), N, "nobody leads at the start");
+  for (const i of b.dry) if (p.owner[i] === N && p.land[3] * 100 < wetOf(p) * ARC.lead) { p.owner[i] = 3; p.land[3]++; }
+  assert.equal(leaderOf(p), 3);
+  assert.equal(leaderOf({ ...p, tick: agesOf(p)[2] }), N);
+  assert.equal(leaderOf({ ...p, dries: true }), N);
+});
+test("fronts: each attack between two nations is drawn along the border it is fought over, attacker's cell then defender's, yours first, thinned", async () => {
+  const { frontsOf } = await import("../site/inchfronts.js");
+  const { p, b } = ticked({ rivals: "hard" }, 300, "fronts");
+  const list = frontsOf(p, b, 0), wars = p.attacks.filter((a) => a.to !== N && p.land[a.by] && p.land[a.to]);
+  assert.ok(wars.length > 0, "some war under way");
+  assert.equal(list.length, wars.length);
+  for (const f of list) {
+    assert.ok(f.pairs.length > 0 && f.pairs.length <= 280);
+    for (let j = 0; j < f.pairs.length; j += 2) { assert.equal(p.owner[f.pairs[j]], f.by); assert.equal(p.owner[f.pairs[j + 1]], f.to); assert.ok(b.near[f.pairs[j]].includes(f.pairs[j + 1])); }
+  }
+  const mine = list.findIndex((f) => f.by === 0 || f.to === 0);
+  if (mine >= 0) assert.ok(list.slice(0, mine).every((f) => f.by === 0 || f.to === 0), "yours first");
 });

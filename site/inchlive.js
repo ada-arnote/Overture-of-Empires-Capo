@@ -6,7 +6,7 @@
 // to send to, and a button, so the game is played the same with a keyboard or a screen reader.
 // Beside them: the attacks under way, yours to call back and a rival's to answer; Find me, which shows and says where your land is;
 // five tips that follow your first minute; and, at the end, your figures and every leading nation's share over the game, read back from the moves.
-import { CARDS, DRIES, INKS, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } from "../src/games/inch/live.js";
+import { ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, sealed, shores, wetAt, wetOf } from "../src/games/inch/live.js";
 import { inch, liveBoardFor } from "../src/games/inch/rules.js";
 import { createMatch } from "../src/core/index.js";
 import { $, RGB, el, radio, sheet, toast } from "./table.js";
@@ -14,6 +14,7 @@ import { settings } from "./shell.js";
 import { hexBoard } from "./hexboard.js";
 import { areaPicture } from "../src/map/areas.js";
 import { ledger, note, title } from "./ledger.js";
+import { clearFronts, frontsOf, showFronts } from "./inchfronts.js"; // inch arc hook: the fronts as moving edges
 
 const SEA = [64, 104, 128], DRY = [238, 232, 216], LAND = [[214, 204, 170], [206, 198, 162], [220, 210, 178]], HILL = [178, 160, 128], GLYPH = ["well", "quay", "watch", "archive"];
 const SPEEDS = [0.5, 1, 2, 4], STEPS = [[0.25, "A quarter of the way to the goal"], [0.5, "Halfway to the goal"], [0.75, "Three quarters of the way to the goal"], [0.9, "Nearly at the goal"]];
@@ -284,6 +285,7 @@ function front(p, b, to, from) {
  *  where the next share would go while the panel has the keyboard or the pointer; and, when asked, how far your boats reach. */
 function mark(T) {
   const p = pos(T), b = liveBoardFor(p), slot = slotOf(b), h = p.human, now = box && (box.contains(document.activeElement) || box.matches(":hover"));
+  lines(T, p, b, slot);
   let glow = [], ring = -1, at = -1, arrow = null;
   if (p.phase === "spawn") { const s = Number(home); if (home && b.land[s]) { glow = [s, ...b.near[s]].filter((c) => b.land[c]); at = s; } }
   else if (p.alive[h] && p.land[h]) {
@@ -309,6 +311,15 @@ function mark(T) {
   if (glow.length && sig === drawn) return; // a glow pulses when it is drawn, so it is drawn again only when it changes
   drawn = sig;
   T.board?.light(glow.map(put), { ring: put(ring), aim: put(at), arrow: arrow && arrow[0] >= 0 && arrow[1] >= 0 ? arrow.map(put) : null });
+}
+
+/** inch arc hook: every front on the map, in the attacker's colour, worked out once a position (site/inchfronts.js). */
+const frontMemo = new WeakMap();
+function lines(T, p, b, slot) {
+  if (p.phase !== "play" || p.over || !T.board?.moving) { clearFronts(); return; }
+  if (!frontMemo.has(p)) frontMemo.set(p, frontsOf(p, b, p.human));
+  const shared = !!p.people && !!net && !net.alone;
+  showFronts(T.board.moving, $("stage"), frontMemo.get(p), { slot, rgb: colours(p), names: p.names, h: p.human, paused: (shared ? net.paused() : paused) || waiting(T) });
 }
 
 /** A nation's card: its ink, its mark and its card, opened from the leaderboard. */
@@ -551,7 +562,7 @@ export function panel(T) {
   if (framed !== T.match && !T.demo && p.land[s]) { framed = T.match; if (innerWidth <= 820) requestAnimationFrame(() => { if (T.match?.position.live) frame(T, pos(T), b, centre(pos(T), b), 13); }); }
   const page = p.dries ? (p.tick < DRIES.from ? `The page dries from ${clockOf(DRIES.from)}. ` : `${Math.round((100 * wetOf(p)) / p.total)}% of the page is still wet. `) : "";
   const strength = have > top ? `Strength ${have}, over your limit of ${top}, so it falls back slowly.` : `Strength ${have} of a limit of ${top}, +${gainOf(p, s)} every half second.`;
-  c.querySelector(".live-info").textContent = out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${mine.name ? `${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`;
+  c.querySelector(".live-info").textContent = out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${sealed(p) ? `The map can be won from ${clockOf(agesOf(p)[2])}, in Age III. ` : ""}${mine.name ? `${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`;
   if (!out) {
     const list = targetsOf(p, b);
     if (!list.some((x) => x.value === aim)) aim = list[0]?.value ?? "";
@@ -585,17 +596,18 @@ export function summary(T) {
   queueMicrotask(() => figures(T)); // the end sheet is built around these words; the figures join it once it stands
   return `${p.names[r.winners[0]]} ${r.why}, after ${m < 1 ? "less than a minute" : `${m} ${m === 1 ? "minute" : "minutes"}`} of game time${who(r.winners[0]) ? `, with ${who(r.winners[0])}` : ""}.`;
 }
-/** After a quick win against gentle rivals (under three minutes of game time), the end screen suggests Normal, with a button that
+/** After a quick win against gentle rivals (soon after the map opens to be won), the end screen suggests Normal, with a button that
  *  starts the same game against normal rivals. */
 export function nudge(T) {
   const m = T.match, p = m.position;
-  if (!p.live || p.people || T.demo || T.kinds[0] !== "you" || p.rivals !== "gentle" || !p.over || p.over.winners[0] !== p.human || p.tick >= QUICK) return null;
+  if (!p.live || p.people || T.demo || T.kinds[0] !== "you" || p.rivals !== "gentle" || !p.over || p.over.winners[0] !== p.human || p.tick >= quick(p)) return null;
   const wrap = el("section", undefined, "stack"), go = button("Try Normal rivals", "quiet");
   go.onclick = () => { $("sheet").close(); T.begin(createMatch(inch, { seed: [...crypto.getRandomValues(new Uint32Array(2))].map((v) => v.toString(36)).join(""), options: { ...m.options, rivals: "even" } }), [...T.kinds]); };
   wrap.append(el("p", `A win in ${clockOf(p.tick)}: gentle rivals may be too easy for you now. Normal rivals leave you alone for ${span(RIVALS.even.truce)}, then up to ${RIVALS.even.pile} attack you at once.`, "live-info"), go);
   return wrap;
 }
-const QUICK = 360; // three minutes, in ticks
+/** inch arc hook: a quick win is one within a minute and a half of the map opening to be won (Age III), or three minutes without ages. */
+const quick = (p) => (p.ages ? agesOf(p)[2] + 180 : 360);
 /** The figures on the end table: strength, and each nation's ink and mark where the game has them. */
 export const stats = (p, s) => (p.over ? [["Strength", p.troops[s]], ...(p.ink.some((k) => k >= 0) ? [["Ink", inkOf(p, s).name || "none"]] : []), ...(p.ages ? [["Mark", markOf(p, s).name || "none"]] : [])] : [["Strength", p.troops[s]], ["Nations left", p.alive.filter(Boolean).length]]);
 /** The end, in figures: the game is played again from its seed and moves, a little at a time, and what you did is counted on the way:
@@ -680,12 +692,12 @@ function attacked(e, p) {
   const key = e.kind === "soaked" ? `s${e.by}` : e.by, last = told.get(key);
   if (last !== undefined && last <= p.tick && p.tick - last < 60) return "";
   told.set(key, p.tick);
-  return e.kind === "soaked" ? `${p.names[e.by]} has your land surrounded: it soaks in a ring every half second.` : `${p.names[e.by]} attacks you.`;
+  return e.kind === "soaked" ? `${p.names[e.by]} has a piece of your land surrounded: it soaks in from the edge, up to ${ARC.soak} cells every half second, until you break the ring.` : `${p.names[e.by]} attacks you.`;
 }
 /** inchlive hook: in a game for two, the other person's own doings are told by name, or not at all. */
 const OWN = new Set(["pact", "pactend", "recall", "city", "boat", "mark", "card"]);
 export const lineOf = (e, p) => (p?.people && e.seat !== undefined && e.seat !== p.human && OWN.has(e.kind) ? (e.kind === "pact" ? `${p.names[e.seat]} keeps a truce with ${p.names[e.to]}.` : "") : oneLine(e, p));
-const oneLine = (e, p) => (e.kind === "dries" ? "The page begins to dry from its edges." : e.kind === "capital" ? (e.seat === p.human ? "Your capital is lost: it moves to your largest land, and a quarter of your strength goes with it." : "") : e.kind === "out" ? (e.seat === p.human ? (e.by >= 0 ? `You are out: ${p.names[e.by]} took your last land.` : "You are out.") : e.by === p.human ? `You finish ${p.names[e.seat]}.` : `${p.names[e.seat]} is gone.`) : e.kind === "attacked" || e.kind === "soaked" ? attacked(e, p) : e.kind === "pact" ? `You and ${p.names[e.to]} keep a truce for ${span(PACT.long)}: neither of you can attack the other.` : e.kind === "pactend" ? `Your truce with ${p.names[e.to]} is over.` : e.kind === "recall" ? `You call your attack back: ${e.back} come home, ${e.lost} are lost.` : e.kind === "city" ? "You build a city." : e.kind === "boat" ? (e.landed ? "Your boats land." : `Your boats are thrown back. They lose ${e.lost ?? 0}; the rest come home.`) : e.kind === "age" ? (e.age === 2 ? "Age II, Ink: choose your mark." : "Age III, Seal: your card is ready, and the goal begins to ease.") : e.kind === "mark" || e.kind === "card" ? `You take ${[...MARKS, ...CARDS].find((k) => k.id === e[e.kind]).name}.` : "");
+const oneLine = (e, p) => (e.kind === "dries" ? "The page begins to dry from its edges." : e.kind === "capital" ? (e.seat === p.human ? "Your capital is lost: it moves to your largest land, and a quarter of your strength goes with it." : "") : e.kind === "out" ? (e.seat === p.human ? (e.by >= 0 ? `You are out: ${p.names[e.by]} took your last land.` : "You are out.") : e.by === p.human ? `You finish ${p.names[e.seat]}.` : `${p.names[e.seat]} is gone.`) : e.kind === "attacked" || e.kind === "soaked" ? attacked(e, p) : e.kind === "pact" ? `You and ${p.names[e.to]} keep a truce for ${span(PACT.long)}: neither of you can attack the other.` : e.kind === "pactend" ? `Your truce with ${p.names[e.to]} is over.` : e.kind === "recall" ? `You call your attack back: ${e.back} come home, ${e.lost} are lost.` : e.kind === "city" ? "You build a city." : e.kind === "boat" ? (e.landed ? "Your boats land." : `Your boats are thrown back. They lose ${e.lost ?? 0}; the rest come home.`) : e.kind === "age" ? (e.age === 2 ? "Age II, Ink: choose your mark." : "Age III, Seal: the map can be won now. Your card is ready, the goal begins to ease, and the bots no longer band together.") : e.kind === "mark" || e.kind === "card" ? `You take ${[...MARKS, ...CARDS].find((k) => k.id === e[e.kind]).name}.` : "");
 /** When you lose your last cell the game goes on without you: watch it to the end, or start again. The open sheet holds the clock.
  *  When a game you played ends, the ledger notes it. */
 export function seen(T, events) {
@@ -707,6 +719,7 @@ export const hold = (T) => { const m = T.match; if (m?.position.live && m.positi
 /** The Continue button's words for a kept real-time game: where it stands, and that it opens paused. */
 export const continueText = (p) => (p.live && p.phase === "play" && !p.over ? `Continue, paused at ${time(p)}` : null);
 export const leave = () => {
+  clearFronts(); // inch arc hook
   if (box) { box.hidden = true; box.list.dataset.keys = ""; box.pause.textContent = "Pause"; }
   for (const id of ["targets", "shares"]) $(id).hidden = false;
   $("pour").parentElement.hidden = false;
@@ -782,13 +795,15 @@ export function rules(p, dries = false) {
     "Choose a share with the slider, then a neighbour or empty land beside yours, in the list or on the map. That share of your strength goes, and the border creeps forward until it is spent. An arrow on the map points at your biggest attack.",
     "Call an attack back from the list under the button: a quarter of what is left of it is lost, and the rest comes home. A Flood cannot be called back.",
     TRUCE,
-    "Each cell costs 2, 3 more on hills, and more where the owner holds much strength on little land. Taking a cell costs its owner some strength too.",
+    `Empty land costs ${ARC.empty} a cell, 3 more on hills. A rival's cell costs 2, 3 more on hills, and more where the owner holds much strength on little land; taking it costs its owner some strength too. Land grows your strength less for each cell the more you hold, so a big nation is not out of reach.`,
     ...(inks ? ["Every nation has an ink with one rule. Choose a nation in the list to see its ink.", ...INKS.map((k) => `${k.name}: ${k.line}`)] : []),
     ...(places ? ["Places on the map help whoever holds them. Take the cell to take the place; tap one to read it.", ...PLACES.map((k) => `${k.name}: ${k.line}`)] : []),
     ...(ages ? [`Three ages. At ${clockOf(at[1])} choose a mark: ${MARKS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. At ${clockOf(at[2])} you get one card to play when you like: ${CARDS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. A choice waits in gold; the game never stops for it.`] : []),
-    `Win by holding 80% of the land, or by being the last one left. Your chip shows your land and the goal.${ease ? ` From ${clockOf(at[2])} the goal eases a point every 30 seconds, down to 66%.` : ""}`,
+    `Win by holding 80% of the land, or by being the last one left. Your chip shows your land and the goal.${ages ? ` The map can be won only in Age III, from ${clockOf(at[2])}: before then, holding the goal wins nothing yet.` : ""}${ease ? ` From ${clockOf(at[2])} the goal eases a point every ${span(EASE)}, down to ${LOW}%.` : ""}`,
+    `${ages ? "Before Age III, once" : "Once"} a nation holds ${ARC.lead === 25 ? "a quarter" : `${ARC.lead}%`} of the land, the bots beside it band against it: they push at it before anyone else.${ages ? " In Age III it is every nation for itself." : ""}`,
+    "Fronts: where one nation attacks another, chevrons in the attacker's colour march into the defender's land along the border they fight over, bolder for more strength. An attack on you also shows an arrow and the attacker's name and strength.",
     limit ? `If nobody has after ${Math.floor(limit / 120)} minutes${limit % 120 ? ` ${(limit % 120) / 2} seconds` : ""}, the biggest nation wins.` : "There is no time limit.",
-    "Land wholly inside one nation, with no sea beside it, soaks into that nation a ring every half second. A landing on the ring breaks the circle.",
+    `Land wholly inside one nation, with no sea beside it, soaks into that nation from its edge, up to ${ARC.soak} cells every half second. A landing on the ring breaks the circle.`,
     "If you lose all your land you are out: watch the others play on to the end, or start again.",
     rivalsLine(p),
     ...(p?.building ? ["Cities: tap Build a city, then one of your cells. A city holds more and grows faster; each costs more than the last."] : []),
