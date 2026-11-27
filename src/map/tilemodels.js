@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// tile hook: the tile game's models for the tabletop look, made in code with the geometry kit (our own work). Each tile
+// kind is one model: a bevelled slab of meadow with its lanes as raised cobbled strips, its towns as walled plateaus with
+// roofed houses, wells of stone, flags for markets and a few trees. Side 1, middle at (0, 0), +y toward the player, z up.
+// Stewards: an enamel pawn on a pewter ring, standing, or lying down for a meadow. Looks only: no rule reads a model.
+// The kinds come in as data (the game's tile list: edges, ports, features), so the 3D layer knows no game.
+import { bake, box, lathe, move, prism } from "./kit.js";
+
+/** The palette the tabletop paints with, by slot. */
+export const TILE_PAL = [
+  [118, 148, 78], [96, 128, 64], [226, 212, 176], [160, 140, 106], [218, 196, 156], [148, 124, 96], [164, 74, 52], [72, 66, 60],
+  [58, 102, 132], [170, 166, 156], [50, 92, 58], [104, 76, 52], [48, 92, 164], [70, 48, 34], [255, 232, 160], [128, 104, 74],
+];
+const S = { meadow: 0, grass: 1, lane: 2, cobble: 3, plaster: 4, wall: 5, roof: 6, dark: 7, water: 8, stone: 9, pine: 10, trunk: 11, flag: 12, table: 13, light: 14, earth: 15 };
+const c = (slot, shade = 128) => [S[slot], shade, 0], UP = Math.PI / 2;
+/** The slab's top: everything on a tile stands on it. */
+export const TOP = 0.08;
+
+const MID = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]], CORNER = [[0, 0], [1, 0], [1, 1], [0, 1]];
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const bend = ([a, b]) => ((a - b + 4) % 2 === 0 ? [0.5, 0.5] : mix([0.5, 0.5], CORNER[(a + 1) % 4 === b ? b : a], 0.4));
+const curve = (a, m, b, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [u * u * a[0] + 2 * u * t * m[0] + t * t * b[0], u * u * a[1] + 2 * u * t * m[1] + t * t * b[1]]; });
+const run = (edges) => { if (edges.length === 4) return [0, 4]; for (let s = 0; s < 4; s++) if (edges.every((e) => (e - s + 4) % 4 < edges.length)) return [s, edges.length]; return null; };
+/** The outline of a town on a tile, as points (the same shape as the flat board's). */
+function townOutline(edges) {
+  const r = run(edges);
+  if (!r) {
+    const horizontal = edges[0] % 2 === 1;
+    return horizontal ? [[1, 0], ...curve([1, 1], [0.5, 0.62], [0, 1], 8).slice(0, -1), [0, 1], ...curve([0, 0], [0.5, 0.38], [1, 0], 8).slice(0, -1)]
+      : [[0, 0], ...curve([1, 0], [0.62, 0.5], [1, 1], 8).slice(0, -1), [1, 1], ...curve([0, 1], [0.38, 0.5], [0, 0], 8).slice(0, -1)];
+  }
+  const [s, n] = r, pts = [];
+  for (let i = 0; i <= n; i++) pts.push(CORNER[(s + i) % 4]);
+  if (n === 4) return pts.slice(0, 4);
+  const towards = n === 1 ? MID[s] : n === 2 ? CORNER[(s + 1) % 4] : MID[(s + 3) % 4], k = n === 3 ? -0.16 : n === 2 ? -0.08 : -0.14;
+  pts.push(...curve(CORNER[(s + n) % 4], [0.5 + (towards[0] - 0.5) * k * 2, 0.5 + (towards[1] - 0.5) * k * 2], CORNER[s], 10).slice(1, -1));
+  return pts;
+}
+/** Where a feature's piece stands on the tile, unturned, from 0 to 1 (the flat board's rule). */
+function anchor(K, f) {
+  const F = K.feats[f];
+  if (F.kind === "well") return [0.5, 0.5];
+  if (F.kind === "town") { const r = run(F.edges); if (!r || r[1] >= 3) return [0.5, 0.5]; return r[1] === 1 ? mix(MID[r[0]], [0.5, 0.5], 0.28) : mix(CORNER[(r[0] + 1) % 4], [0.5, 0.5], 0.42); }
+  if (F.kind === "lane") { if (F.edges.length === 1) return mix(MID[F.edges[0]], [0.5, 0.5], 0.42); const [a, b] = F.edges.map((e) => MID[e]), m = bend(F.edges); return [0.25 * a[0] + 0.5 * m[0] + 0.25 * b[0], 0.25 * a[1] + 0.5 * m[1] + 0.25 * b[1]]; }
+  return null;
+}
+/** A strip along a line of points, w wide, raised from z0 to z1. */
+function strip(o, line, w, z0, z1, col) {
+  const left = [], right = [];
+  line.forEach((p, i) => {
+    const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    left.push([p[0] + nx * w / 2, p[1] + ny * w / 2]); right.push([p[0] - nx * w / 2, p[1] - ny * w / 2]);
+  });
+  return prism(o, [...left, ...right.reverse()], z0, z1, col);
+}
+/** A gable roof over a box 2w by 2d, ridge along y. */
+const gable = (o, w, d, z, rise, col) => move(o, prism([], [[-w, 0], [w, 0], [0, rise]], -d, d, col), 0, 0, z, 1, 0, UP);
+function house(o, x, y, s = 1, turn = 0) {
+  const p = [];
+  box(p, -0.06, -0.05, 0, 0.06, 0.05, 0.07, c("plaster", 150));
+  gable(p, 0.068, 0.058, 0.07, 0.06, c("roof"));
+  return move(o, p, x, y, TOP + 0.04, s, turn);
+}
+const tree = (o, x, y, s = 1) => { const p = lathe([], [[0.018, 0], [0.016, 0.05]], 5, c("trunk"), 0, true); lathe(p, [[0.07, 0.04], [0.05, 0.1], [0, 0.2]], 7, c("pine"), 0, true, 0.3); return move(o, p, x, y, TOP, s); };
+
+/** One tile kind's model. */
+function tileModel(K, k) {
+  const o = [], at = ([x, y]) => [x - 0.5, y - 0.5];
+  box(o, -0.49, -0.49, 0, 0.49, 0.49, TOP, c("meadow"), 0, 0.012);
+  box(o, -0.47, -0.47, -0.02, 0.47, 0.47, 0.002, c("earth")); // the underside, a little in from the edge
+  // grass tufts, the same on every tile of a kind
+  for (let i = 0; i < 6; i++) { const a = ((k * 7 + i * 13) % 17) / 17, b = ((k * 5 + i * 11) % 19) / 19; box(o, -0.4 + a * 0.8, -0.4 + b * 0.8, TOP - 0.002, -0.37 + a * 0.8, -0.39 + b * 0.8, TOP + 0.01, c("grass")); }
+  for (const F of K.feats) {
+    if (F.kind !== "lane") continue;
+    const line = F.edges.length === 2 ? curve(MID[F.edges[0]], bend(F.edges), MID[F.edges[1]], 12) : [MID[F.edges[0]], F.gate >= 0 ? mix([0.5, 0.5], MID[K.feats[F.gate].edges[0]], 0.5) : [0.5, 0.5]];
+    const pts = line.map(at);
+    strip(o, pts, 0.17, TOP - 0.004, TOP + 0.012, c("cobble"));
+    strip(o, pts, 0.11, TOP - 0.004, TOP + 0.018, c("lane"));
+  }
+  const ends = K.feats.filter((F) => F.kind === "lane" && F.edges.length === 1 && F.gate < 0).length, well = K.feats.some((F) => F.kind === "well");
+  if (ends >= 2 && !well) house(o, 0, 0, 1.1, 0.4);
+  K.feats.forEach((F, f) => {
+    if (F.kind !== "town") return;
+    const outline = townOutline(F.edges).map(at);
+    prism(o, outline, TOP - 0.004, TOP + 0.05, c("wall"), 0, 0.012);
+    prism(o, outline, TOP + 0.04, TOP + 0.052, c("plaster"), 0, 0.045);
+    const [ax, ay] = at(anchor(K, f)), many = F.edges.length;
+    house(o, ax - 0.1, ay - 0.02, 1, 0.2);
+    house(o, ax + 0.1, ay - 0.04, 0.9, -0.3);
+    if (many >= 2) house(o, ax, ay + 0.1, 1, 1.4);
+    if (many >= 3) { house(o, ax - 0.16, ay + 0.16, 0.9, 0.9); house(o, ax + 0.18, ay + 0.14, 1, -1.1); }
+    if (F.market) {
+      move(o, lathe([], [[0.008, 0], [0.008, 0.2], [0, 0.21]], 5, c("dark")), ax + 0.02, ay + 0.02, TOP + 0.05);
+      move(o, prism([], [[0, 0], [0.11, -0.01], [0.09, -0.04], [0.11, -0.07], [0, -0.075]], -0.005, 0.005, c("flag")), ax + 0.02, ay + 0.02, TOP + 0.25, 1, 0, UP);
+    }
+  });
+  if (well) {
+    lathe(o, [[0.11, TOP], [0.11, TOP + 0.06], [0.08, TOP + 0.06], [0.08, TOP + 0.03], [0, TOP + 0.03]], 12, c("stone"));
+    lathe(o, [[0.078, TOP + 0.031], [0, TOP + 0.031]], 12, c("water"));
+  }
+  // trees in meadow corners: where both halves either side of a corner are meadow
+  const meadowHalf = (h) => { const port = (h >> 1) * 3 + (h & 1 ? 2 : 0), f = K.port[port]; return f >= 0 && K.feats[f].kind === "meadow"; };
+  [[7, 0, [0.14, 0.14]], [1, 2, [0.86, 0.14]], [3, 4, [0.86, 0.86]], [5, 6, [0.14, 0.86]]].forEach(([a, b, p], i) => {
+    if (!meadowHalf(a) || !meadowHalf(b) || (k + i) % 3 === 0) return;
+    tree(o, p[0] - 0.5, p[1] - 0.5, 0.9 + ((k + i) % 3) * 0.12);
+  });
+  return o;
+}
+/** A steward: a pewter ring, an enamel body (the owner's colour), a head. Standing about 0.3 high. */
+function steward() {
+  const o = [];
+  lathe(o, [[0.085, 0], [0.09, 0.012], [0.08, 0.024], [0, 0.024]], 12, c("stone"), 2);
+  lathe(o, [[0.075, 0.024], [0.07, 0.04], [0.045, 0.07], [0.03, 0.16], [0.045, 0.18], [0.03, 0.19]], 12, c("plaster"), 1);
+  lathe(o, [[0.03, 0.19], [0.05, 0.21], [0.055, 0.24], [0.045, 0.27], [0, 0.285]], 10, c("plaster"), 1);
+  return o;
+}
+/** A thin frame round a cell, lying on the table: where a tile may go. */
+function frame(w = 0.04) {
+  const o = [], a = 0.46;
+  box(o, -a, -a, 0, a, -a + w, 0.012, c("light"));
+  box(o, -a, a - w, 0, a, a, 0.012, c("light"));
+  box(o, -a, -a + w, 0, -a + w, a - w, 0.012, c("light"));
+  box(o, a - w, -a + w, 0, a, a - w, 0.012, c("light"));
+  return o;
+}
+
+/** Every model the tabletop uses, baked, for a list of kinds: tile0 to tileN, the steward (standing and lying), the frames, and the table. */
+export function tileModels(kinds) {
+  const out = {};
+  kinds.forEach((K, k) => { out[`tile${k}`] = bake(tileModel(K, k)); });
+  const man = steward();
+  out.steward = bake(man);
+  out.lying = bake(move([], man, 0, -0.14, 0.088, 1, 0, -UP));
+  out.frame = bake(frame());
+  out.mark = bake(frame(0.025));
+  out.table = bake(box([], -0.5, -0.5, -0.00004, 0.5, 0.5, -0.00001, c("table"))); // drawn very large: kept thin, so it lies just under the tiles
+  return out;
+}
+/** The lanes (as lines) and towns (as outlines) of a kind, unturned, from 0 to 1: what the meadows overlay keeps clear of. */
+export function shapesOf(K) {
+  return {
+    lanes: K.feats.filter((F) => F.kind === "lane").map((F) => (F.edges.length === 2 ? curve(MID[F.edges[0]], bend(F.edges), MID[F.edges[1]], 8) : [MID[F.edges[0]], F.gate >= 0 ? mix([0.5, 0.5], MID[K.feats[F.gate].edges[0]], 0.5) : [0.5, 0.5]])),
+    towns: K.feats.filter((F) => F.kind === "town").map((F) => townOutline(F.edges)),
+  };
+}
+/** Where a feature's piece stands, from the tile's middle, on a tile of side 1 turned r times. */
+export function spotOf(K, f, r) {
+  const F = K.feats[f];
+  let p = anchor(K, f);
+  if (!p) { // a meadow: the middle of its halves, kept off the middle of the tile
+    const HALF = [[0.25, 0.14], [0.75, 0.14], [0.86, 0.25], [0.86, 0.75], [0.75, 0.86], [0.25, 0.86], [0.14, 0.75], [0.14, 0.25]], pts = F.halves.map((h) => HALF[h]);
+    const avg = [pts.reduce((n, q) => n + q[0], 0) / pts.length, pts.reduce((n, q) => n + q[1], 0) / pts.length], apart = pts.length === 2 && Math.abs(F.halves[0] - F.halves[1]) > 1 && Math.abs(F.halves[0] - F.halves[1]) < 7;
+    p = Math.abs(avg[0] - 0.5) + Math.abs(avg[1] - 0.5) < 0.2 || apart ? pts[0] : avg;
+  }
+  let [x, y] = p;
+  for (let i = 0; i < r; i++) [x, y] = [1 - y, x];
+  return [x - 0.5, y - 0.5];
+}

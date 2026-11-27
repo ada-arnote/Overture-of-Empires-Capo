@@ -5,6 +5,9 @@
 // Traditional: draw one tile, meadows on, six stewards, one bag. Capo: three tiles face up, no meadows, four stewards,
 // three seasons that each end with half scores and every steward home. Custom: every switch by hand.
 // Everything is in whole numbers and comes from the seed: the bag is shuffled once, at the start.
+// Version 2 (fairness): every seat lays as many tiles as every other. Bags hold a whole number of rounds; a tile set aside
+// is replaced from a few hidden spare tiles; a season ends at the end of a round, and the next is started by the seat
+// furthest behind (the last of them in turn order if several are level).
 import { KINDS, LENGTHS, ORDER, ROTS, START, edgeOf, featAt } from "./tiles.js";
 
 export const NONE = -1;
@@ -155,7 +158,8 @@ function tally(p, how, events, when) {
   p.men = [];
   p.home = Array(p.seats).fill(p.rule.stewards);
 }
-/** Fill the row of tiles to choose from; a tile that fits nowhere is set aside and another drawn. */
+/** Fill the row of tiles to choose from; a tile that fits nowhere is set aside and a spare takes its place (or, with
+ *  no spare left, the next from the bag), so that the bag still gives every seat the same number of turns. */
 function refill(p, events) {
   for (;;) {
     while (p.row.length < p.rule.choice && p.bag.length) p.row.push(p.bag.pop());
@@ -164,20 +168,23 @@ function refill(p, events) {
     const [k] = p.row.splice(bad, 1);
     p.gone.push(k);
     events.push({ kind: "discard", tile: k });
+    if (p.spare.length) p.row.push(p.spare.pop());
   }
 }
+/** Hidden tiles that replace tiles set aside. */
+export const SPARE = 6;
 export const tilesLeft = (p) => p.bag.length + p.row.length;
 export const pointsOf = (p, s) => p.score[s];
-const used = (p) => p.laid.length - 1 + p.gone.length;
 
 export const tile = {
-  id: "tile", version: "1",
+  id: "tile", version: "2",
   options: { style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5], normal: 2 }, ...SWITCHES },
   setup(o, dice) {
     const rule = SETS[o.style] ? { ...SETS[o.style] } : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]]));
     const total = LENGTHS[rule.length][o.seats - 2], first = dice.below(o.seats);
-    const p = { style: o.style, classic: o.style !== "ours", rule, seats: o.seats, total, bag: dice.shuffle(Array.from({ length: total }, (_, i) => ORDER[i % ORDER.length])), row: [], laid: [[0, 0, START, 0]], men: [],
-      score: Array(o.seats).fill(0), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, gone: [], last: null, over: null };
+    const bag = dice.shuffle(Array.from({ length: total }, (_, i) => ORDER[i % ORDER.length])), spare = dice.shuffle(Array.from({ length: SPARE }, (_, i) => ORDER[(total + i) % ORDER.length]));
+    const p = { style: o.style, classic: o.style !== "ours", rule, seats: o.seats, total, bag, spare, row: [], laid: [[0, 0, START, 0]], men: [],
+      score: Array(o.seats).fill(0), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
     refill(p, []);
     return p;
   },
@@ -204,20 +211,25 @@ export const tile = {
   },
   apply(before, m) {
     const s = before.seat, k = before.row[m.pick], events = [];
-    const p = { ...before, row: before.row.filter((_, i) => i !== m.pick), laid: [...before.laid, [m.at[0], m.at[1], k, m.rot]], men: before.men.map((x) => [...x]), score: [...before.score], home: [...before.home], bag: [...before.bag], gone: [...before.gone], last: [m.at[0], m.at[1]] };
+    const p = { ...before, row: before.row.filter((_, i) => i !== m.pick), laid: [...before.laid, [m.at[0], m.at[1], k, m.rot]], men: before.men.map((x) => [...x]), score: [...before.score], home: [...before.home], bag: [...before.bag], spare: [...before.spare], gone: [...before.gone], last: [m.at[0], m.at[1]] };
     const t = p.laid.length - 1;
     if (m.put >= 0) { p.men.push([t, m.put, s]); p.home[s]--; }
     events.push({ kind: "lay", seat: s, at: [m.at[0], m.at[1]], tile: k, rot: m.rot, put: m.put, what: m.put >= 0 ? KINDS[k].feats[m.put].kind : "" });
     close(p, t, events);
     p.seat = (s + 1) % p.seats;
     p.turns++;
+    p.lead++;
     p.round = Math.floor(p.turns / p.seats) + 1;
     refill(p, events);
-    // a season ends when its share of the bag is used: what is claimed scores at half, and every steward comes home
-    while (p.season < p.rule.seasons && used(p) * p.rule.seasons >= p.total * p.season) {
-      events.push({ kind: "season", n: p.season });
+    // a season ends at the end of the round in which its share of the bag is laid: what is claimed scores at half, every
+    // steward comes home, and the seat furthest behind starts the next season (the last of them in turn order on a tie)
+    if (p.season < p.rule.seasons && (p.laid.length - 1) * p.rule.seasons >= p.total * p.season && p.lead % p.seats === 0) {
       tally(p, "half", events, "season");
+      const low = Math.min(...p.score), order = Array.from({ length: p.seats }, (_, i) => (p.seat + i) % p.seats);
+      p.seat = order.filter((x) => p.score[x] === low).pop();
+      events.push({ kind: "season", n: p.season, next: p.seat });
       p.season++;
+      p.lead = 0;
     }
     if (!p.row.length) {
       tally(p, p.rule.rest, events, "end");
