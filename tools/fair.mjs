@@ -23,11 +23,13 @@ import { glass } from "../src/games/glass/rules.js";
 import { choose as glassBot } from "../src/games/glass/bot.js";
 import { inch } from "../src/games/inch/rules.js";
 import { choose as inchBot } from "../src/games/inch/bot.js";
+import { margins } from "../src/games/margins/rules.js"; // margins hook: early and unlisted, but measured like the others
+import { choose as marginsBot } from "../src/games/margins/bot.js";
 // tile hook: Hedge and Highway in the seat table
 import { tile } from "../src/games/tile/rules.js";
 import { choose as tileBot } from "../src/games/tile/bot.js";
 
-export const GAMES = { banners: [banners, bannersBot], fable: [fable, fableBot], glass: [glass, glassBot], inch: [inch, inchBot], tile: [tile, tileBot] }; // tile hook
+export const GAMES = { banners: [banners, bannersBot], fable: [fable, fableBot], glass: [glass, glassBot], inch: [inch, inchBot], margins: [margins, marginsBot], tile: [tile, tileBot] }; // tile hook
 export const STYLES = { classic: "Traditional", ours: "Capo" };
 export const LINE = 10; // points between the best and worst seat
 const CAP = 20000, CHUNK = 20;
