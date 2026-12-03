@@ -6,15 +6,18 @@
 // Under root:
 //   versions/<v>.partial/   a version being staged (kept on failure, so the next try resumes)
 //   versions/<v>/           a staged and checked version; .depot/ inside holds its head, signature, manifest
-//   current                 the pointer: { version, previous, tries, bad }, written by temp file and rename
-//   keys.json               public keys learned from signed heads (key rotation)
+//   current                 the pointer: { version, previous, tries, bad, issued }, written by temp file and rename
+//   keys.json               rotation records: the signed heads that named a next key, checked on every read
+//   install.lock            held while an install runs: { pid, time, token }
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
-import { CHUNK, checkChunk, checkDigest, checkHead, checkManifest, chunkLength, isVersion } from "./verify.js";
+import { CHUNK, checkChunk, checkDigest, checkHead, checkManifest, chunkLength, isVersion, parseTime, rotatedKeys } from "./verify.js";
 
 export const TRIES = 2;
+/** A lock older than this is stale, even if its process still runs. */
+export const LOCK_STALE = 60 * 60 * 1000;
 const META = ".depot";
 
 const no = (why) => ({ ok: false, why });
@@ -24,6 +27,7 @@ export const versionDir = (root, v) => path.join(versionsDir(root), v);
 const partialDir = (root, v) => path.join(versionsDir(root), `${v}.partial`);
 const pointer = (root) => path.join(root, "current");
 const keysFile = (root) => path.join(root, "keys.json");
+const lockFile = (root) => path.join(root, "install.lock");
 const under = (dir, p) => path.join(dir, ...p.split("/"));
 
 async function exists(p) {
@@ -74,25 +78,98 @@ export async function readCurrent(root) {
     previous: isVersion(c.previous) ? c.previous : null,
     tries: Number.isInteger(c.tries) && c.tries >= 0 ? c.tries : 0,
     bad: Array.isArray(c.bad) ? c.bad.filter(isVersion) : [],
+    issued: parseTime(c.issued) === null ? null : c.issued,
   };
 }
 
 const writeCurrent = (root, c) => writeAtomic(pointer(root), JSON.stringify(c, null, 2) + "\n");
 
-/** Keys learned from signed heads. The shipped keys are the caller's; these only add to them. */
-export async function readLearnedKeys(root) {
+async function readRotations(root) {
   try {
     const k = JSON.parse(await readFile(keysFile(root), "utf8"));
-    return Array.isArray(k.learned) ? k.learned.filter((x) => typeof x === "string") : [];
+    return Array.isArray(k.rotations) ? k.rotations : [];
   } catch {
     return [];
   }
 }
 
-async function learnKey(root, hex) {
-  const learned = await readLearnedKeys(root);
-  if (learned.includes(hex)) return;
-  await writeAtomic(keysFile(root), JSON.stringify({ learned: [...learned, hex] }, null, 2) + "\n");
+/**
+ * Keys learned by rotation, each checked again back to a shipped key on every read. keys.json holds the
+ * signed heads that named them, not bare keys, so writing to it cannot add a key. Broken entries are ignored.
+ */
+export async function readLearnedKeys(root, shippedKeys) {
+  return rotatedKeys(await readRotations(root), shippedKeys);
+}
+
+async function learnRotation(root, headBytes, sigBytes) {
+  const head = Buffer.from(headBytes).toString("base64");
+  const sig = Buffer.from(sigBytes).toString("base64");
+  const rotations = await readRotations(root);
+  if (rotations.some((r) => r && r.head === head && r.sig === sig)) return;
+  await writeAtomic(keysFile(root), JSON.stringify({ rotations: [...rotations, { head, sig }] }, null, 2) + "\n");
+}
+
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === "EPERM";
+  }
+}
+
+/** Is this lock stale: too old, its process gone, or unreadable for more than a few seconds? */
+async function staleLock(file) {
+  let text;
+  let mtime;
+  try {
+    text = await readFile(file, "utf8");
+    mtime = (await stat(file)).mtimeMs;
+  } catch {
+    return true;
+  }
+  let l = null;
+  try {
+    l = JSON.parse(text);
+  } catch {}
+  if (!l || !Number.isInteger(l.pid) || !Number.isFinite(l.time)) return Date.now() - mtime > 5000;
+  return Date.now() - l.time > LOCK_STALE || !alive(l.pid);
+}
+
+/**
+ * Take the install lock: create the file only if it is not there. A stale lock is removed and taken once.
+ * Returns { ok, why, token }.
+ */
+async function lock(root) {
+  const file = lockFile(root);
+  const token = randomBytes(8).toString("hex");
+  await mkdir(root, { recursive: true });
+  for (let n = 0; n < 2; n++) {
+    try {
+      await writeFile(file, JSON.stringify({ pid: process.pid, time: Date.now(), token }) + "\n", { flag: "wx" });
+      return { ok: true, why: "", token };
+    } catch (err) {
+      if (err.code !== "EEXIST") throw err;
+    }
+    if (n > 0 || !(await staleLock(file))) break;
+    await rm(file, { force: true });
+  }
+  let held = "";
+  try {
+    const l = JSON.parse(await readFile(file, "utf8"));
+    held = ` (process ${l.pid}, since ${new Date(l.time).toISOString()})`;
+  } catch {}
+  return no(`another install is running${held}`);
+}
+
+/** Let go of the lock, if it is still ours. */
+async function unlock(root, token) {
+  try {
+    if (JSON.parse(await readFile(lockFile(root), "utf8")).token !== token) return;
+  } catch {
+    return;
+  }
+  await rm(lockFile(root), { force: true });
 }
 
 async function readAt(fh, offset, length) {
@@ -177,18 +254,35 @@ async function stageFile(entry, dest, old, fetchChunk, head, count) {
 /**
  * Check a head and its manifest, stage the version, check every file, rename the folder, switch the pointer.
  * The pointer is the last thing written: if anything fails before it, the old version stays current.
+ * Only one install runs at a time: a second is refused while the lock is held.
  * opts: headBytes, sigBytes, manifestBytes, keys (shipped public keys), channel, shell, fetchChunk,
+ * now (optional; the time in milliseconds, this computer's clock if left out),
  * onStep (optional; called with "staged", "checked", "renamed", "switched").
- * Returns { ok, why, version, fetched, reused, kept }.
+ * Returns { ok, why, version, fetched, reused, kept }. A refusal leaves the installed version as it was.
  */
 export async function install(root, opts) {
+  const l = await lock(root);
+  if (!l.ok) return l;
+  try {
+    return await installLocked(root, opts);
+  } finally {
+    await unlock(root, l.token);
+  }
+}
+
+/** The newer of two issued times; either may be null. */
+const later = (a, b) => (a === null ? b : b === null ? a : parseTime(a) >= parseTime(b) ? a : b);
+
+async function installLocked(root, opts) {
   const step = opts.onStep ?? (() => {});
   const cur = await readCurrent(root);
-  const keys = [...(opts.keys ?? []), ...(await readLearnedKeys(root))];
+  const keys = [...(opts.keys ?? []), ...(await readLearnedKeys(root, opts.keys ?? []))];
   const h = checkHead(opts.headBytes, opts.sigBytes, keys, {
     channel: opts.channel,
     shell: opts.shell,
     installed: cur?.version ?? null,
+    now: opts.now ?? Date.now(),
+    lastIssued: cur?.issued ?? null,
   });
   if (!h.ok) return h;
   const head = h.head;
@@ -196,7 +290,12 @@ export async function install(root, opts) {
   if (cur?.bad.includes(v)) return no(`version ${v} failed to start twice here; it will not be installed again`);
   const m = checkManifest(opts.manifestBytes, head);
   if (!m.ok) return m;
-  if (cur?.version === v) return { ok: true, why: `version ${v} is already current`, version: v, fetched: 0, reused: 0, kept: 0 };
+  const issued = later(cur?.issued ?? null, head.issued);
+  if (cur?.version === v) {
+    if (issued !== cur.issued) await writeCurrent(root, { ...cur, issued });
+    if (head.nextKey) await learnRotation(root, opts.headBytes, opts.sigBytes);
+    return { ok: true, why: `version ${v} is already current`, version: v, fetched: 0, reused: 0, kept: 0 };
+  }
 
   const count = { fetched: 0, reused: 0, kept: 0 };
   const part = partialDir(root, v);
@@ -226,12 +325,12 @@ export async function install(root, opts) {
     await rename(part, final);
     await step("renamed");
 
-    await writeCurrent(root, { version: v, previous: cur?.version ?? null, tries: 0, bad: cur?.bad ?? [] });
+    await writeCurrent(root, { version: v, previous: cur?.version ?? null, tries: 0, bad: cur?.bad ?? [], issued });
     await step("switched");
   } catch (err) {
     return no(err.refusal ? err.message : `staging stopped: ${err.message}`);
   }
-  if (head.nextKey) await learnKey(root, head.nextKey);
+  if (head.nextKey) await learnRotation(root, opts.headBytes, opts.sigBytes);
   return { ok: true, why: "", version: v, ...count };
 }
 
@@ -249,6 +348,7 @@ export async function noteStart(root) {
       previous: null,
       tries: 1,
       bad: [...cur.bad, cur.version],
+      issued: cur.issued,
     });
     return { version: cur.previous, rolledBack: true, from: cur.version };
   }

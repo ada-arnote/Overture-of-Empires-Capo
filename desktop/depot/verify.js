@@ -12,6 +12,13 @@ const VERSION = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
 const CHANNEL = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 const BAD_CHAR = /[\x00-\x1f\x7f<>:"|?*\\]/;
+const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+const DAY = 24 * 60 * 60 * 1000;
+/** A head lives at most this long from issued to expires. The owner signs a fresh head before it runs out. */
+export const LIFE = 30 * DAY;
+/** How far ahead of this computer's clock a head's issued time may be. */
+export const SKEW = DAY;
 
 const no = (why) => ({ ok: false, why });
 
@@ -28,6 +35,17 @@ export function compareVersions(a, b) {
 }
 
 export const isVersion = (v) => typeof v === "string" && VERSION.test(v);
+
+/** A UTC time written "2026-12-03T10:00:00Z", as milliseconds; null if it is not one. */
+export function parseTime(t) {
+  if (typeof t !== "string" || !TIME.test(t)) return null;
+  const ms = Date.parse(t);
+  if (!Number.isFinite(ms) || timeText(ms) !== t) return null;
+  return ms;
+}
+
+/** Milliseconds as "2026-12-03T10:00:00Z". */
+export const timeText = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 function keyObject(hex) {
   if (typeof hex !== "string" || !HEX64.test(hex)) return null;
@@ -52,7 +70,9 @@ function parse(bytes) {
  * Is this head signed by one of our keys, and well formed?
  * publicKeys: Ed25519 public keys, 64 hex characters each (the raw 32 bytes).
  * opts (all optional): channel (must match), installed (version now current: refuse going down unless
- * the head allows it), shell (this shell's version: refuse if below the head's minShell).
+ * the head allows it), shell (this shell's version: refuse if below the head's minShell), now (the time,
+ * in milliseconds: refuse a head that has expired or that claims to be issued in the future),
+ * lastIssued (the issued time of the newest head already accepted: refuse a head issued before it).
  * On success: { ok: true, why: "", head, key } where key is the public key that signed it.
  */
 export function checkHead(headBytes, sigBytes, publicKeys, opts = {}) {
@@ -84,6 +104,12 @@ export function checkHead(headBytes, sigBytes, publicKeys, opts = {}) {
   if (typeof head.manifest !== "string" || !HEX64.test(head.manifest)) return no("head manifest is not a SHA-256");
   if ("allowDown" in head && typeof head.allowDown !== "boolean") return no("head allowDown is not true or false");
   if ("nextKey" in head && !keyObject(head.nextKey)) return no("head nextKey is not an Ed25519 public key");
+  const issued = parseTime(head.issued);
+  const expires = parseTime(head.expires);
+  if (issued === null) return no("head issued is not a UTC time");
+  if (expires === null) return no("head expires is not a UTC time");
+  if (expires <= issued) return no("head expires before it is issued");
+  if (expires - issued > LIFE) return no(`head lives longer than ${LIFE / DAY} days`);
   if (opts.channel !== undefined && head.channel !== opts.channel)
     return no(`head is for channel ${head.channel}, not ${opts.channel}`);
   if (opts.shell !== undefined) {
@@ -96,7 +122,44 @@ export function checkHead(headBytes, sigBytes, publicKeys, opts = {}) {
     if (compareVersions(head.version, opts.installed) < 0 && head.allowDown !== true)
       return no(`version would go down from ${opts.installed} to ${head.version}, and the head does not allow it`);
   }
+  if (opts.now !== undefined) {
+    if (!Number.isFinite(opts.now)) return no("now is not a time in milliseconds");
+    if (opts.now >= expires) return no(`head expired at ${head.expires}`);
+    if (issued > opts.now + SKEW) return no(`head is issued at ${head.issued}, ahead of this computer's clock`);
+  }
+  if (opts.lastIssued !== undefined && opts.lastIssued !== null) {
+    const last = parseTime(opts.lastIssued);
+    if (last === null) return no("last issued time is not a UTC time");
+    if (issued < last)
+      return no(`head was issued at ${head.issued}, before the newest head already accepted (${opts.lastIssued})`);
+  }
   return { ok: true, why: "", head, key: signer };
+}
+
+/**
+ * The keys that rotation records vouch for, back to the shipped keys. A record is { head, sig }: the bytes of
+ * a head that names nextKey and its signature, both in base64. A record counts only if its head is signed by
+ * a shipped key or by a key an earlier record vouched for. Bare keys and broken records are ignored.
+ * Time is not checked: a rotation stays good after its head expires. Returns the learned keys, in order.
+ */
+export function rotatedKeys(records, shippedKeys) {
+  const trusted = Array.isArray(shippedKeys) ? shippedKeys.filter((k) => keyObject(k)) : [];
+  const learned = [];
+  if (!Array.isArray(records) || trusted.length === 0) return learned;
+  const left = records.filter((r) => r && typeof r.head === "string" && typeof r.sig === "string");
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (let i = 0; i < left.length; i++) {
+      const h = checkHead(Buffer.from(left[i].head, "base64"), Buffer.from(left[i].sig, "base64"), trusted);
+      if (!h.ok || !h.head.nextKey) continue;
+      left.splice(i--, 1);
+      if (trusted.includes(h.head.nextKey)) continue;
+      trusted.push(h.head.nextKey);
+      learned.push(h.head.nextKey);
+      grew = true;
+    }
+  }
+  return learned;
 }
 
 /**

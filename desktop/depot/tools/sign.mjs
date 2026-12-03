@@ -7,13 +7,14 @@
 //   node desktop/depot/tools/sign.mjs manifest <folder> <version> <out.json>
 //       Lists every file in the folder with its size, SHA-256 and 4 MB chunk hashes.
 //   node desktop/depot/tools/sign.mjs head <private-key-path> <manifest.json> <out-folder>
-//       --channel <name> --min-shell <a.b.c> [--allow-down] [--next-key <hex>]
-//       Writes head.json and head.json.sig (64 raw bytes) into the out folder.
+//       --channel <name> --min-shell <a.b.c> [--days <n>] [--allow-down] [--next-key <hex>]
+//       Writes head.json and head.json.sig (64 raw bytes) into the out folder. The head is issued now and
+//       expires in --days days (30 by default, and at most 30). Sign a fresh head before the old one runs out.
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
 import { open, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHUNK, FORMAT, checkHead, isVersion, safePath } from "../verify.js";
+import { CHUNK, FORMAT, LIFE, checkHead, isVersion, safePath, timeText } from "../verify.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -87,15 +88,22 @@ export async function buildManifest(folder, version) {
   return Buffer.from(JSON.stringify({ format: FORMAT, version, chunkSize: CHUNK, files }, null, 2) + "\n");
 }
 
-/** Build the head bytes for a manifest. fields: channel, minShell, allowDown?, nextKey?. */
+/**
+ * Build the head bytes for a manifest. fields: channel, minShell, allowDown?, nextKey?,
+ * now? (issued time in milliseconds; this computer's clock if left out), days? (life in days; 30 if left out).
+ */
 export function makeHead(manifestBytes, fields) {
   const manifest = JSON.parse(Buffer.from(manifestBytes).toString("utf8"));
+  const issued = Math.floor((fields.now ?? Date.now()) / 1000) * 1000;
+  const life = fields.days === undefined ? LIFE : Number(fields.days) * 24 * 60 * 60 * 1000;
   const head = {
     format: FORMAT,
     channel: fields.channel,
     version: manifest.version,
     minShell: fields.minShell,
     manifest: createHash("sha256").update(manifestBytes).digest("hex"),
+    issued: timeText(issued),
+    expires: timeText(issued + life),
   };
   if (fields.allowDown) head.allowDown = true;
   if (fields.nextKey) head.nextKey = fields.nextKey;
@@ -116,6 +124,7 @@ function flags(args) {
     else if (a === "--channel") out.channel = args[++i];
     else if (a === "--min-shell") out.minShell = args[++i];
     else if (a === "--next-key") out.nextKey = args[++i];
+    else if (a === "--days") out.days = args[++i];
     else out._.push(a);
   }
   return out;
@@ -134,7 +143,7 @@ async function main(argv) {
     const manifestBytes = await readFile(f._[1]);
     const headBytes = makeHead(manifestBytes, f);
     const sig = signHead(headBytes, pem);
-    const check = checkHead(headBytes, sig, [publicHex(createPrivateKey(pem))]);
+    const check = checkHead(headBytes, sig, [publicHex(createPrivateKey(pem))], { now: Date.now() });
     if (!check.ok) throw new Error(`the head would be refused: ${check.why}`);
     await writeFile(path.join(f._[2], "head.json"), headBytes, { flag: "wx" });
     await writeFile(path.join(f._[2], "head.json.sig"), sig, { flag: "wx" });
@@ -142,7 +151,7 @@ async function main(argv) {
   } else {
     console.error("usage: sign.mjs keys <private-key-path>");
     console.error("       sign.mjs manifest <folder> <version> <out.json>");
-    console.error("       sign.mjs head <private-key-path> <manifest.json> <out-folder> --channel <name> --min-shell <a.b.c> [--allow-down] [--next-key <hex>]");
+    console.error("       sign.mjs head <private-key-path> <manifest.json> <out-folder> --channel <name> --min-shell <a.b.c> [--days <n>] [--allow-down] [--next-key <hex>]");
     process.exitCode = 2;
   }
 }
