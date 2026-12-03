@@ -145,8 +145,12 @@ test("Remove's first press is put back by time running out or by any other press
   const { b, calls } = fakeApp(ENTRIES), doc = fakeDoc(), env = fakeEnv();
   const view = await savesList({ kind: "table", b, doc, env, open: () => {}, elsewhere: () => {} });
   const gone = buttons(rows(view)[0])[1];
-  await gone.press(); env.timers.pop()();
+  await gone.press();
+  assert.equal(gone.attrs["aria-label"], "Remove: press again, banners-12", "the name holds the words on the button");
+  env.timers.pop()();
   assert.equal(gone.textContent, "Remove");
+  assert.equal(gone.attrs["aria-label"], "Remove banners-12");
+  assert.equal(rows(view)[0].kids.at(-1).textContent, "Not removed.", "putting it back is said");
   await gone.press(); env.on.keydown({ target: {} });
   assert.equal(gone.textContent, "Remove");
   await gone.press();

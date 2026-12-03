@@ -54,11 +54,13 @@ export async function savesList(o) {
     }, "main");
     go.setAttribute("aria-label", `Open ${e.name}`);
     // Remove asks for a second press, as Concede does in fable.js: a few seconds, and any other press or key puts it back
+    // the name holds what the button shows, armed or not; putting it back is said, so it never changes in silence
     let armed = false, stop = () => {};
+    const unarm = () => { armed = false; gone.textContent = "Remove"; gone.setAttribute("aria-label", `Remove ${e.name}`); };
     const gone = button("Remove", async () => {
       if (!armed) {
-        armed = true; gone.textContent = "Remove: press again"; show("Press Remove again to move this save to the app's bin.");
-        const off = (ev) => { if (ev?.target === gone) return; stop(); if (armed) { armed = false; gone.textContent = "Remove"; show(""); } };
+        armed = true; gone.textContent = "Remove: press again"; gone.setAttribute("aria-label", `Remove: press again, ${e.name}`); show("Press Remove again to move this save to the app's bin.");
+        const off = (ev) => { if (ev?.target === gone) return; stop(); if (armed) { unarm(); show("Not removed."); } };
         const t = env.setTimeout(off, 4000);
         stop = () => { env.clearTimeout?.(t); for (const k of ["pointerdown", "keydown", "wheel"]) env.removeEventListener?.(k, off, true); };
         for (const k of ["pointerdown", "keydown", "wheel"]) env.addEventListener?.(k, off, true);
@@ -67,14 +69,14 @@ export async function savesList(o) {
       stop(); armed = false;
       let r;
       try { r = await b.saves.remove(e.id); } catch { r = null; }
-      if (!r?.ok && r?.error !== "not found") { gone.textContent = "Remove"; return show("Not removed: the app refused it."); }
+      if (!r?.ok && r?.error !== "not found") { unarm(); return show("Not removed: the app refused it."); }
       const next = li.nextSibling || li.previousSibling;
       li.remove();
       count();
       said.textContent = `${e.name} moved to the app's bin.`;
       (next?.querySelector?.("button") || other).focus();
     }, "quiet danger");
-    gone.setAttribute("aria-label", `Remove ${e.name}`);
+    unarm();
     row.append(go, gone);
     li.append(name, about, row, note);
     ul.append(li);

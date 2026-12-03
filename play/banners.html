@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nXlQLVICUeRULY8bWtnUzETRq0z5kgdaIwuMJFZecq0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Mf7vN6Z+tJgf7Vp9EV7GJUxW8P8wlexPkrsrawmE4bg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Brass and Banners · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -75,7 +75,7 @@ dialog.panel { background: var(--slate); border-color: var(--edge); box-shadow: 
 .main, button.go { background: linear-gradient(#f8fafc, #d6dee7 55%, #b4c1cf); border-color: #6f7f93; color: #0f1a2a; font-weight: 700; box-shadow: 0 2px 0 rgba(0, 0, 0, .4), inset 0 1px 0 #fff }
 .main { flex: 1 }
 .main:hover, button.go:hover { filter: brightness(1.07) } .main:active, button.go:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3) }
-.main:disabled, button.go:disabled { background: none; border: 1px dashed var(--edge); color: var(--text-3); box-shadow: none; filter: none; transform: none; cursor: default; font-weight: 400 }
+.main:disabled, .main[aria-disabled=true], button.go:disabled { background: none; border: 1px dashed var(--edge); color: var(--text-3); box-shadow: none; filter: none; transform: none; cursor: default; font-weight: 400 }
 .main small { font-weight: 400; opacity: .8 }
 .quiet, button.plain, .pick button { background: var(--raise); color: var(--text) } .quiet:hover, button.plain:hover, .pick button:hover:not(:disabled) { background: var(--accent-wash) }
 .quiet:disabled { opacity: .45; cursor: default }
@@ -193,6 +193,7 @@ dialog hr { border: 0; border-top: 1px solid var(--edge); margin: 6px 0 } #sheet
 /* since your last turn: a dispatch. One line until it is opened, so it never takes the board */
 #news { position: relative; margin-bottom: 10px; padding: 0 44px 0 12px; border-radius: var(--r-1); font-size: var(--fs-2); box-shadow: var(--lift-1) }
 #news.none { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%) } #news.none > button { display: none } /* empty, but its spoken part stays in place so the next summary is said */
+.gate-why:empty { margin: 0 } /* the gate's line waits in the page, empty, until it is written */
 #news .head { display: block; width: 100%; min-height: var(--tap); padding: 0; border: 0; background: none; text-align: left; font: 700 var(--fs-1)/1.3 var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--accent) } #news .head::after { content: " \25BE"; content: " \25BE" / "" } #news .head[aria-expanded=true]::after { content: " \25B4"; content: " \25B4" / "" } /* the arrows are seen, not read: the button says open or shut */
 #news ul { padding: 0 0 10px 18px; max-height: 26vh; overflow-y: auto; font-family: var(--serif); font-size: 15px } #news small { display: block; margin: -4px 0 10px; color: var(--text-3) }
 #news:not(.open) :is(li + li, small) { display: none } #news:not(.open) ul { list-style: none; padding-left: 0 } #news:not(.open) li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
@@ -4338,7 +4339,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "ccd790d0";
+const BUILD = "c75bbf3c";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4653,11 +4654,13 @@ async function savesList(o) {
     }, "main");
     go.setAttribute("aria-label", `Open ${e.name}`);
     // Remove asks for a second press, as Concede does in fable.js: a few seconds, and any other press or key puts it back
+    // the name holds what the button shows, armed or not; putting it back is said, so it never changes in silence
     let armed = false, stop = () => {};
+    const unarm = () => { armed = false; gone.textContent = "Remove"; gone.setAttribute("aria-label", `Remove ${e.name}`); };
     const gone = button("Remove", async () => {
       if (!armed) {
-        armed = true; gone.textContent = "Remove: press again"; show("Press Remove again to move this save to the app's bin.");
-        const off = (ev) => { if (ev?.target === gone) return; stop(); if (armed) { armed = false; gone.textContent = "Remove"; show(""); } };
+        armed = true; gone.textContent = "Remove: press again"; gone.setAttribute("aria-label", `Remove: press again, ${e.name}`); show("Press Remove again to move this save to the app's bin.");
+        const off = (ev) => { if (ev?.target === gone) return; stop(); if (armed) { unarm(); show("Not removed."); } };
         const t = env.setTimeout(off, 4000);
         stop = () => { env.clearTimeout?.(t); for (const k of ["pointerdown", "keydown", "wheel"]) env.removeEventListener?.(k, off, true); };
         for (const k of ["pointerdown", "keydown", "wheel"]) env.addEventListener?.(k, off, true);
@@ -4666,14 +4669,14 @@ async function savesList(o) {
       stop(); armed = false;
       let r;
       try { r = await b.saves.remove(e.id); } catch { r = null; }
-      if (!r?.ok && r?.error !== "not found") { gone.textContent = "Remove"; return show("Not removed: the app refused it."); }
+      if (!r?.ok && r?.error !== "not found") { unarm(); return show("Not removed: the app refused it."); }
       const next = li.nextSibling || li.previousSibling;
       li.remove();
       count();
       said.textContent = `${e.name} moved to the app's bin.`;
       (next?.querySelector?.("button") || other).focus();
     }, "quiet danger");
-    gone.setAttribute("aria-label", `Remove ${e.name}`);
+    unarm();
     row.append(go, gone);
     li.append(name, about, row, note);
     ul.append(li);
@@ -6448,7 +6451,10 @@ function sheet(title, body, close = "Close", kind = "") {
   $("sheet-close").parentNode.hidden = !close;
   $("sheet-close").textContent = close;
   $("sheet-close").className = close === "Close" || close === "Resume" ? "main" : "quiet";
-  if (!$("sheet").open) { opener ||= document.activeElement; $("sheet").showModal(); }
+  const was = $("sheet").open;
+  if (!was) { opener ||= document.activeElement; $("sheet").showModal(); }
+  // a new body in an open sheet: what had the keyboard went with the old one, so the title takes it and is said (a caller may move it on)
+  else if (fresh && !$("sheet").contains(document.activeElement)) { $("sheet-title").tabIndex = -1; $("sheet-title").focus({ preventScroll: true }); }
   // a sheet opens at its top: showModal, and a caller's focus on a button below, would scroll it down to that button
   if (fresh) { $("sheet").scrollTop = 0; requestAnimationFrame(() => { $("sheet").scrollTop = 0; }); }
 }
@@ -6596,8 +6602,11 @@ function createTable(G) {
   const offer = () => offerOf(target, G.game.id), exps = () => (G.expansions || []).filter((c) => offer().expansion(c.key));
   const may = (o, how) => judge(target, G.game.id, o, how);
   const gateLine = el("p", "", "gate-why");
-  gateLine.id = "gate-why"; gateLine.hidden = true; gateLine.setAttribute("role", "status"); // said once to a screen reader when it is written
+  gateLine.id = "gate-why"; gateLine.tabIndex = -1; gateLine.setAttribute("role", "status"); // said once to a screen reader when it is written
   news.before(gateLine);
+  // the line stays in the page, empty, and is written a moment later, so a screen reader hears the change; land: the keyboard goes to it too (a page opened from a link)
+  let gateSoon = 0, presetKids = null;
+  const gateSay = (why, land = false) => { clearTimeout(gateSoon); gateLine.textContent = ""; if (why) gateSoon = setTimeout(() => { gateLine.textContent = why; if (land) gateLine.focus(); }, 50); };
   /** A new game outside the target: nothing is started, and the line says why. */
   const refuse = (why) => { sheet("Not on this site", el("p", why)); };
   const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
@@ -6880,7 +6889,7 @@ function createTable(G) {
       const { match: m, roles, look, needs } = got, link = { id: l.id, roles, pass: l.locked ? pass : "", floor: m.list.length, needs };
       // gate hook: a table outside this page's target opens as a replay to watch; a link game kept here goes on
       const said = linkOpens(target, G.game.id, got, !!mine, purpose);
-      if (!said.ok) { closeSheet(); return begin(m, seatsFor(roles, -1), null, 0, look, said.why); }
+      if (!said.ok) { closeSheet(); return begin(m, seatsFor(roles, -1), null, 0, look, said.why, purpose === "link"); }
       if (mine) {
         const old = openSave(mine.save, [G.game]).match, how = compareGames(old, m);
         if (how === "other") throw new Refusal("other", "this link tells the game differently from the one you have, so it was not opened");
@@ -6967,7 +6976,7 @@ function createTable(G) {
     next();
   }
   /** why: the gate's line, for a table outside the target, opened as a replay to watch: no seat is yours, and nothing is kept. */
-  function begin(m, k, link = null, from = -1, look = T.look, why = "") {
+  function begin(m, k, link = null, from = -1, look = T.look, why = "", land = false) {
     run++;
     T.look = look;
     T.hurry = false;
@@ -6975,7 +6984,7 @@ function createTable(G) {
     ready = null;
     skip.hidden = true;
     Object.assign(T, { demo: false, busy: false, catching: false, match: m, kinds: k, link, watching: !!why });
-    gateLine.hidden = !why; gateLine.textContent = why; // gate hook: shown first, then written, so a screen reader says it
+    gateSay(why, land); // gate hook: written a moment after, so a screen reader says it
     live.begun(); // livelink hook
     real = null; storyN = 0;
     G.fresh?.(T);
@@ -7013,7 +7022,7 @@ function createTable(G) {
     dress(setup.look);
     run++;
     real = null; storyN = 0;
-    gateLine.hidden = true; gateLine.textContent = "";
+    gateSay("");
     Object.assign(T, { demo: true, busy: false, watching: false, link: null, hurry: false, kinds: Array(Math.max(...many)).fill("easy"), match: createMatch(G.game, { seed: "title " + (run % 9), options: { ...chosen(), seats: Math.max(...many) } }) });
     G.changed?.(T);
     makeBoard();
@@ -7027,7 +7036,7 @@ function createTable(G) {
     for (const id of ["bar", "seats", "act"]) $(id).hidden = true;
     $("toast").classList.remove("on");
     resumeButton();
-    if (G.quickText && $("preset").firstChild) $("preset").firstChild.textContent = G.quickText(); // fable first hook: Play's rivals may have changed
+    if (G.quickText && presetKids) presetKids[0].textContent = G.quickText(); // fable first hook: Play's rivals may have changed
     attract();
   }
   /** The end: the winner large, every player's place and figures, land over time, and the next step in fixed places. Win and loss share one layout. */
@@ -7221,7 +7230,9 @@ function createTable(G) {
     const soon = setup.style === "coda";
     $("about").replaceChildren(...(none ? [WHY] : G.about[setup.style].split("\n")).map((x) => el("span", x))); // gate hook: a game the target leaves out says why
     for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || none || !!G.alone?.(setup.style, setup.extra);
-    $("quick").disabled = none;
+    // gate hook: a game the target leaves out keeps Play in reach, marked unavailable, and says why under it
+    if (none) { $("quick").setAttribute("aria-disabled", "true"); $("quick").setAttribute("aria-describedby", "preset"); } else { $("quick").removeAttribute("aria-disabled"); $("quick").removeAttribute("aria-describedby"); }
+    if (presetKids) $("preset").replaceChildren(...(none ? [el("span", WHY)] : presetKids));
     $("start").disabled = soon || none;
     $("start").textContent = soon ? "Coming soon" : "Begin";
     $("length-line").hidden = setup.style !== "ours" || !G.lengths.length;
@@ -7320,8 +7331,9 @@ function createTable(G) {
   const fast = () => launch(quick, quick, G.kindsOf?.(quick) || G.quickKinds?.() || ["you", ...Array(them).fill("normal")]); // fable first hook: a game may name Play's rivals
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
-  $("quick").onclick = () => lesson?.first(fast) || replacing(fast);
-  $("preset").replaceChildren(...[G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x)));
+  $("quick").onclick = () => { if (offer().none) return; lesson?.first(fast) || replacing(fast); };
+  presetKids = [G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x));
+  $("preset").replaceChildren(...presetKids);
   linkButton.onclick = linkSheet;
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };
@@ -7926,7 +7938,7 @@ function fresh(box) {
       const c = keep(beginCampaign(LEGACY, { id, length: form.length, seats: form.seats, who: form.who.slice(0, form.seats) }));
       play(c);
     }, "main"),
-    button("Open a campaign file", () => $("campaign-file").click()));
+    button("Open a campaign file", openCampaign)); // in the app, its campaign saves are listed even with none kept here
   sheet("Campaign (early)", box, "Close", "wide");
 }
 
@@ -7972,8 +7984,12 @@ function after(n) {
   sheet(S.title, box, "Close", "wide");
 }
 
-/** Open a campaign: in the app, its campaign saves first, and "from elsewhere" the file picker (desktop hook p14-open). */
-const openCampaign = () => pickSave({ kind: "campaign", show: (v) => { sheet("Open a campaign", v); }, open: (data) => opened(JSON.stringify(data)), elsewhere: () => { hub(); $("campaign-file").click(); } });
+/** Open a campaign: in the app, its campaign saves first, and "from elsewhere" the file picker (desktop hook p14-open).
+ *  On the website the picker opens at once, over the sheet as it stands. */
+function openCampaign() {
+  let listed = false;
+  return pickSave({ kind: "campaign", show: (v) => { listed = true; sheet("Open a campaign", v); }, open: (data) => opened(JSON.stringify(data)), elsewhere: () => { if (listed) hub(); $("campaign-file").click(); } });
+}
 
 /** Opening a campaign file, as text: checked and replayed; it takes the place of the one kept here, asked first if they differ. */
 function opened(text) {

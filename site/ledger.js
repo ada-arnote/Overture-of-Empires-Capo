@@ -67,7 +67,16 @@ export function ledger(again) {
   // desktop hook (p14-open): in the app, the ledgers saved in the app are listed here first, with Back to the record
   take.onclick = () => pickSave({
     kind: "ledger",
-    show: (v) => { const back = el("button", "Back", "quiet"); back.type = "button"; back.onclick = again; v.append(back); box.replaceChildren(el("b", "Import a ledger"), v, file); v.querySelector("button")?.focus(); },
+    show: (v) => {
+      const back = el("button", "Back", "quiet"), head = el("h3", "Import a ledger");
+      back.type = "button"; back.onclick = again; v.append(back);
+      // in the sheet, the sheet's title says it; the heading takes the keyboard, so a screen reader says where it is
+      const title = box.closest?.("#sheet")?.querySelector("#sheet-title");
+      if (title) title.textContent = "Import a ledger";
+      head.tabIndex = -1;
+      box.replaceChildren(head, v, file);
+      head.focus();
+    },
     open: (list) => (merge(list) ? undefined : "This save is not a ledger."),
     elsewhere: () => file.click(),
   });

@@ -95,7 +95,7 @@ test("desktop: every set, expansion, option and link is as before", () => {
 test("the hooks are in place: new, join, link, live and continue", async () => {
   const table = await source("site/table.js"), live = await source("site/livelink.js");
   assert.match(table, /const launch = \(o, all, who, words = ""\) => \{ const said = may\(o, \{ purpose: "new"/, "launch asks first");
-  assert.match(table, /const said = linkOpens\(target, G\.game\.id, got, !!mine, purpose\);\s*if \(!said\.ok\) \{ closeSheet\(\); return begin\(m, seatsFor\(roles, -1\), null, 0, look, said\.why\); \}/, "openLink opens a replay with the line");
+  assert.match(table, /const said = linkOpens\(target, G\.game\.id, got, !!mine, purpose\);\s*if \(!said\.ok\) \{ closeSheet\(\); return begin\(m, seatsFor\(roles, -1\), null, 0, look, said\.why, purpose === "link"\); \}/, "openLink opens a replay with the line");
   assert.match(table, /openLink\(text, undefined, "link"\)/, "arrive opens with purpose link");
   assert.match(table, /may\(m\.options, \{ needs, purpose: "continue" \}\)/, "openSaved continues");
   assert.match(table, /may\(k\.m\.options, \{ purpose: "continue" \}\)/, "Continue continues");
