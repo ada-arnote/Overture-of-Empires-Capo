@@ -15,6 +15,10 @@ const ourWorld = () => (mapOnce ||= fetch("../maps/world.json").then((r) => { if
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const names = (list) => (list.length ? list.join(", ") : "none");
 const frame = () => new Promise((r) => setTimeout(r, 30)); // lets the page show "Reading" before the slow match
+/** The keyboard to x a moment after a status line was written, so a screen reader says the line before the new place. */
+const land = (x) => { if (!/^(BUTTON|INPUT|TEXTAREA|SELECT)$/.test(x.tagName)) x.tabIndex = -1; setTimeout(() => x.focus({ preventScroll: false }), 50); };
+/** A disclosure's line, tall enough to press (44 px). */
+const tall = (x) => { Object.assign(x.style, { minHeight: "44px", boxSizing: "border-box", paddingBlock: "10px", cursor: "pointer" }); return x; };
 
 /**
  * The import screen. o: {el, button, toast, back(), save(scenario) -> Promise, ai: {ask(prompt) -> Promise<text>} or null}.
@@ -78,10 +82,11 @@ export function importView(o) {
 
     const lists = el("div");
     const list = (title, items, open = false) => {
+      if (!items.length) { lists.append(el("p", `${title}: none.`)); return; } // nothing to open, so a plain line
       const d = el("details"), u = el("ul");
-      d.open = open; d.append(el("summary", `${title}: ${items.length}`));
+      d.open = open; d.append(tall(el("summary", `${title}: ${items.length}`)));
       for (const t of items) u.append(el("li", t));
-      if (items.length) d.append(u);
+      d.append(u);
       lists.append(d);
     };
     const drawLists = (rewritten = [], kept = null) => {
@@ -105,13 +110,15 @@ export function importView(o) {
       if (!o.ai) { aiBox.append(el("p", "No AI is connected, so the blurb, opening and house rules are cut to length and marked not rewritten. Connect an AI in the Game menu to rewrite them.", "note")); return; }
       if (calls) { aiBox.append(el("p", `Your AI was asked ${plural(calls, "time")}.`, "note")); return; }
       const go = button("Rewrite the text with your AI", async () => {
-        go.disabled = true; say.textContent = `Asking your AI. This takes ${plural(most, "call")} at most.`;
+        if (go.getAttribute("aria-disabled") === "true") return; // asked already: kept in place, so the keyboard stays on it
+        go.setAttribute("aria-disabled", "true"); say.textContent = `Asking your AI. This takes ${plural(most, "call")} at most.`;
         const out = await rewrite(s, r.form, map, (p) => o.ai.ask(p));
         calls = out.calls;
         if (out.ok) { s = out.scenario; title.value = s.title; blurb.value = s.blurb; }
         drawLists(out.rewritten, out.kept);
         say.textContent = out.ok ? (out.why ? `The AI stopped: ${out.why} The cut text stands where it did not answer.` : "Rewritten. Check the text, then save.") : `The rewrite was refused: ${out.why} The cut text stands.`;
         drawAI();
+        land(aiBox.querySelector("button") || aiBox.lastChild); // the button went with the old box: the new line has the keyboard
       });
       aiBox.append(el("p", `Your AI can rewrite the blurb, the opening and the house rules in its own words. That is ${plural(most, "call")} at most. Only the text goes to it, never who holds what, the dates or the credit.`, "note"), go);
     };
@@ -126,7 +133,7 @@ export function importView(o) {
     const saveRow = el("div", undefined, "row");
     saveRow.append(button("Save the scenario", async () => {
       const t = title.value.replace(/\s+/g, " ").trim();
-      if (!t) { say.textContent = "Give the scenario a title."; title.focus(); return; }
+      if (!needTitle(t, title)) return;
       const done = finish({ ...s, title: t, blurb: blurb.value.replace(/\s+/g, " ").trim() }, map);
       if (!done.ok) { say.textContent = done.why; return; }
       say.textContent = "Saving.";
@@ -135,7 +142,16 @@ export function importView(o) {
 
     shown.replaceChildren(el("h3", "Report card"), card, verdict, ...(who ? [who] : []), el("h3", "What came across"), lists,
       el("h3", "Whose work it is"), credit, licence, aiBox, el("h3", "Title and blurb"), tl, title, bl, blurb, saveRow);
-    const head = shown.querySelector("h3"); head.tabIndex = -1; head.focus({ preventScroll: false }); // the keyboard and a screen reader land on the receipt
+    land(shown.querySelector("h3")); // the keyboard and a screen reader land on the receipt
+  }
+  /** An empty title: the field is marked and points at the line that says why. True when there is a title. */
+  function needTitle(t, title) {
+    say.id ||= "import-say";
+    if (t) { title.removeAttribute("aria-invalid"); title.removeAttribute("aria-describedby"); return true; }
+    say.textContent = "Give the scenario a title.";
+    title.setAttribute("aria-invalid", "true"); title.setAttribute("aria-describedby", say.id);
+    title.focus();
+    return false;
   }
   // ---- your own text: the form, then a receipt like the bundle's ----
   const field = (label, id, tag, n, hint) => {
@@ -172,11 +188,11 @@ export function importView(o) {
     if (r.kind === "world") u.append(el("li", `An invented world, drawn from its recipe with the seed ${s.world.seed}. Its countries are made on the map; your list shaped them.`));
     else for (const c of r.countries) u.append(el("li", c.how === "ours" ? `${c.name}: ours.` : c.how === "renamed" ? `${c.name}: our ${map.countries[c.code]}, renamed (from ${c.by}).` : `${c.name}: not on our map, so it holds no land. It is kept as a fact.`));
     if (r.kind === "map" && !r.countries.length) u.append(el("li", "No countries listed: the map stands as it is."));
-    const list = (t, items) => { if (!items.length) return; const d = el("details"), x = el("ul"); d.open = true; d.append(el("summary", `${t}: ${items.length}`)); for (const i of items) x.append(el("li", i)); d.append(x); lists.append(d); };
+    const list = (t, items) => { if (!items.length) return; const d = el("details"), x = el("ul"); d.open = true; d.append(tall(el("summary", `${t}: ${items.length}`))); for (const i of items) x.append(el("li", i)); d.append(x); lists.append(d); };
     list("Kept", r.receipt.kept); list("Rewritten by your AI", r.receipt.rewritten); list("Not rewritten", r.receipt.notRewritten.map((t) => `${t}: cut to length, not rewritten`)); list("Trimmed", r.receipt.trimmed);
     const asked = el("p", r.calls ? `Your AI was asked ${plural(r.calls, "time")}.` : "No AI was asked.", "note");
     shown.replaceChildren(el("h3", "Countries"), u, el("h3", "What came across"), lists, asked, el("p", "It is your own work: yours to share.", "note"), ...saveBox(s, map));
-    const head = shown.querySelector("h3"); head.tabIndex = -1; head.focus({ preventScroll: false });
+    land(shown.querySelector("h3"));
   }
   /** The title and blurb, the player's to edit, and Save: the last gate is finish() again. */
   function saveBox(s, map) {
@@ -188,7 +204,7 @@ export function importView(o) {
     const saveRow = el("div", undefined, "row");
     saveRow.append(button("Save the scenario", async () => {
       const t = title.value.replace(/\s+/g, " ").trim();
-      if (!t) { say.textContent = "Give the scenario a title."; title.focus(); return; }
+      if (!needTitle(t, title)) return;
       const done = finish({ ...s, title: t, blurb: blurb.value.replace(/\s+/g, " ").trim() }, map);
       if (!done.ok) { say.textContent = done.why; return; }
       say.textContent = "Saving.";

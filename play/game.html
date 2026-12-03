@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Q59qg+jXfIwSyvIob6eGlTUydWDwvzD6TxkIwYCiDZQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3+zAVj6ns/5Tq6KW3dwWY6lgInBx1E19rMznbMMFHJE='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -75,7 +75,7 @@ dialog.panel { background: var(--slate); border-color: var(--edge); box-shadow: 
 .main, button.go { background: linear-gradient(#f8fafc, #d6dee7 55%, #b4c1cf); border-color: #6f7f93; color: #0f1a2a; font-weight: 700; box-shadow: 0 2px 0 rgba(0, 0, 0, .4), inset 0 1px 0 #fff }
 .main { flex: 1 }
 .main:hover, button.go:hover { filter: brightness(1.07) } .main:active, button.go:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3) }
-.main:disabled, button.go:disabled { background: none; border: 1px dashed var(--edge); color: var(--text-3); box-shadow: none; filter: none; transform: none; cursor: default; font-weight: 400 }
+.main:disabled, .main[aria-disabled=true], button.go:disabled { background: none; border: 1px dashed var(--edge); color: var(--text-3); box-shadow: none; filter: none; transform: none; cursor: default; font-weight: 400 }
 .main small { font-weight: 400; opacity: .8 }
 .quiet, button.plain, .pick button { background: var(--raise); color: var(--text) } .quiet:hover, button.plain:hover, .pick button:hover:not(:disabled) { background: var(--accent-wash) }
 .quiet:disabled { opacity: .45; cursor: default }
@@ -193,6 +193,7 @@ dialog hr { border: 0; border-top: 1px solid var(--edge); margin: 6px 0 } #sheet
 /* since your last turn: a dispatch. One line until it is opened, so it never takes the board */
 #news { position: relative; margin-bottom: 10px; padding: 0 44px 0 12px; border-radius: var(--r-1); font-size: var(--fs-2); box-shadow: var(--lift-1) }
 #news.none { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%) } #news.none > button { display: none } /* empty, but its spoken part stays in place so the next summary is said */
+.gate-why:empty { margin: 0 } /* the gate's line waits in the page, empty, until it is written */
 #news .head { display: block; width: 100%; min-height: var(--tap); padding: 0; border: 0; background: none; text-align: left; font: 700 var(--fs-1)/1.3 var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--accent) } #news .head::after { content: " \25BE"; content: " \25BE" / "" } #news .head[aria-expanded=true]::after { content: " \25B4"; content: " \25B4" / "" } /* the arrows are seen, not read: the button says open or shut */
 #news ul { padding: 0 0 10px 18px; max-height: 26vh; overflow-y: auto; font-family: var(--serif); font-size: 15px } #news small { display: block; margin: -4px 0 10px; color: var(--text-3) }
 #news:not(.open) :is(li + li, small) { display: none } #news:not(.open) ul { list-style: none; padding-left: 0 } #news:not(.open) li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
@@ -8392,7 +8393,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "c27fd379";
+const BUILD = "a53f7b2b";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -10224,11 +10225,13 @@ async function savesList(o) {
     }, "main");
     go.setAttribute("aria-label", `Open ${e.name}`);
     // Remove asks for a second press, as Concede does in fable.js: a few seconds, and any other press or key puts it back
+    // the name holds what the button shows, armed or not; putting it back is said, so it never changes in silence
     let armed = false, stop = () => {};
+    const unarm = () => { armed = false; gone.textContent = "Remove"; gone.setAttribute("aria-label", `Remove ${e.name}`); };
     const gone = button("Remove", async () => {
       if (!armed) {
-        armed = true; gone.textContent = "Remove: press again"; show("Press Remove again to move this save to the app's bin.");
-        const off = (ev) => { if (ev?.target === gone) return; stop(); if (armed) { armed = false; gone.textContent = "Remove"; show(""); } };
+        armed = true; gone.textContent = "Remove: press again"; gone.setAttribute("aria-label", `Remove: press again, ${e.name}`); show("Press Remove again to move this save to the app's bin.");
+        const off = (ev) => { if (ev?.target === gone) return; stop(); if (armed) { unarm(); show("Not removed."); } };
         const t = env.setTimeout(off, 4000);
         stop = () => { env.clearTimeout?.(t); for (const k of ["pointerdown", "keydown", "wheel"]) env.removeEventListener?.(k, off, true); };
         for (const k of ["pointerdown", "keydown", "wheel"]) env.addEventListener?.(k, off, true);
@@ -10237,14 +10240,14 @@ async function savesList(o) {
       stop(); armed = false;
       let r;
       try { r = await b.saves.remove(e.id); } catch { r = null; }
-      if (!r?.ok && r?.error !== "not found") { gone.textContent = "Remove"; return show("Not removed: the app refused it."); }
+      if (!r?.ok && r?.error !== "not found") { unarm(); return show("Not removed: the app refused it."); }
       const next = li.nextSibling || li.previousSibling;
       li.remove();
       count();
       said.textContent = `${e.name} moved to the app's bin.`;
       (next?.querySelector?.("button") || other).focus();
     }, "quiet danger");
-    gone.setAttribute("aria-label", `Remove ${e.name}`);
+    unarm();
     row.append(go, gone);
     li.append(name, about, row, note);
     ul.append(li);
@@ -12345,6 +12348,10 @@ const ourWorld = () => (mapOnce ||= fetch("../maps/world.json").then((r) => { if
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const names = (list) => (list.length ? list.join(", ") : "none");
 const frame = () => new Promise((r) => setTimeout(r, 30)); // lets the page show "Reading" before the slow match
+/** The keyboard to x a moment after a status line was written, so a screen reader says the line before the new place. */
+const land = (x) => { if (!/^(BUTTON|INPUT|TEXTAREA|SELECT)$/.test(x.tagName)) x.tabIndex = -1; setTimeout(() => x.focus({ preventScroll: false }), 50); };
+/** A disclosure's line, tall enough to press (44 px). */
+const tall = (x) => { Object.assign(x.style, { minHeight: "44px", boxSizing: "border-box", paddingBlock: "10px", cursor: "pointer" }); return x; };
 
 /**
  * The import screen. o: {el, button, toast, back(), save(scenario) -> Promise, ai: {ask(prompt) -> Promise<text>} or null}.
@@ -12408,10 +12415,11 @@ function importView(o) {
 
     const lists = el("div");
     const list = (title, items, open = false) => {
+      if (!items.length) { lists.append(el("p", `${title}: none.`)); return; } // nothing to open, so a plain line
       const d = el("details"), u = el("ul");
-      d.open = open; d.append(el("summary", `${title}: ${items.length}`));
+      d.open = open; d.append(tall(el("summary", `${title}: ${items.length}`)));
       for (const t of items) u.append(el("li", t));
-      if (items.length) d.append(u);
+      d.append(u);
       lists.append(d);
     };
     const drawLists = (rewritten = [], kept = null) => {
@@ -12435,13 +12443,15 @@ function importView(o) {
       if (!o.ai) { aiBox.append(el("p", "No AI is connected, so the blurb, opening and house rules are cut to length and marked not rewritten. Connect an AI in the Game menu to rewrite them.", "note")); return; }
       if (calls) { aiBox.append(el("p", `Your AI was asked ${plural(calls, "time")}.`, "note")); return; }
       const go = button("Rewrite the text with your AI", async () => {
-        go.disabled = true; say.textContent = `Asking your AI. This takes ${plural(most, "call")} at most.`;
+        if (go.getAttribute("aria-disabled") === "true") return; // asked already: kept in place, so the keyboard stays on it
+        go.setAttribute("aria-disabled", "true"); say.textContent = `Asking your AI. This takes ${plural(most, "call")} at most.`;
         const out = await rewrite(s, r.form, map, (p) => o.ai.ask(p));
         calls = out.calls;
         if (out.ok) { s = out.scenario; title.value = s.title; blurb.value = s.blurb; }
         drawLists(out.rewritten, out.kept);
         say.textContent = out.ok ? (out.why ? `The AI stopped: ${out.why} The cut text stands where it did not answer.` : "Rewritten. Check the text, then save.") : `The rewrite was refused: ${out.why} The cut text stands.`;
         drawAI();
+        land(aiBox.querySelector("button") || aiBox.lastChild); // the button went with the old box: the new line has the keyboard
       });
       aiBox.append(el("p", `Your AI can rewrite the blurb, the opening and the house rules in its own words. That is ${plural(most, "call")} at most. Only the text goes to it, never who holds what, the dates or the credit.`, "note"), go);
     };
@@ -12456,7 +12466,7 @@ function importView(o) {
     const saveRow = el("div", undefined, "row");
     saveRow.append(button("Save the scenario", async () => {
       const t = title.value.replace(/\s+/g, " ").trim();
-      if (!t) { say.textContent = "Give the scenario a title."; title.focus(); return; }
+      if (!needTitle(t, title)) return;
       const done = finish({ ...s, title: t, blurb: blurb.value.replace(/\s+/g, " ").trim() }, map);
       if (!done.ok) { say.textContent = done.why; return; }
       say.textContent = "Saving.";
@@ -12465,7 +12475,16 @@ function importView(o) {
 
     shown.replaceChildren(el("h3", "Report card"), card, verdict, ...(who ? [who] : []), el("h3", "What came across"), lists,
       el("h3", "Whose work it is"), credit, licence, aiBox, el("h3", "Title and blurb"), tl, title, bl, blurb, saveRow);
-    const head = shown.querySelector("h3"); head.tabIndex = -1; head.focus({ preventScroll: false }); // the keyboard and a screen reader land on the receipt
+    land(shown.querySelector("h3")); // the keyboard and a screen reader land on the receipt
+  }
+  /** An empty title: the field is marked and points at the line that says why. True when there is a title. */
+  function needTitle(t, title) {
+    say.id ||= "import-say";
+    if (t) { title.removeAttribute("aria-invalid"); title.removeAttribute("aria-describedby"); return true; }
+    say.textContent = "Give the scenario a title.";
+    title.setAttribute("aria-invalid", "true"); title.setAttribute("aria-describedby", say.id);
+    title.focus();
+    return false;
   }
   // ---- your own text: the form, then a receipt like the bundle's ----
   const field = (label, id, tag, n, hint) => {
@@ -12502,11 +12521,11 @@ function importView(o) {
     if (r.kind === "world") u.append(el("li", `An invented world, drawn from its recipe with the seed ${s.world.seed}. Its countries are made on the map; your list shaped them.`));
     else for (const c of r.countries) u.append(el("li", c.how === "ours" ? `${c.name}: ours.` : c.how === "renamed" ? `${c.name}: our ${map.countries[c.code]}, renamed (from ${c.by}).` : `${c.name}: not on our map, so it holds no land. It is kept as a fact.`));
     if (r.kind === "map" && !r.countries.length) u.append(el("li", "No countries listed: the map stands as it is."));
-    const list = (t, items) => { if (!items.length) return; const d = el("details"), x = el("ul"); d.open = true; d.append(el("summary", `${t}: ${items.length}`)); for (const i of items) x.append(el("li", i)); d.append(x); lists.append(d); };
+    const list = (t, items) => { if (!items.length) return; const d = el("details"), x = el("ul"); d.open = true; d.append(tall(el("summary", `${t}: ${items.length}`))); for (const i of items) x.append(el("li", i)); d.append(x); lists.append(d); };
     list("Kept", r.receipt.kept); list("Rewritten by your AI", r.receipt.rewritten); list("Not rewritten", r.receipt.notRewritten.map((t) => `${t}: cut to length, not rewritten`)); list("Trimmed", r.receipt.trimmed);
     const asked = el("p", r.calls ? `Your AI was asked ${plural(r.calls, "time")}.` : "No AI was asked.", "note");
     shown.replaceChildren(el("h3", "Countries"), u, el("h3", "What came across"), lists, asked, el("p", "It is your own work: yours to share.", "note"), ...saveBox(s, map));
-    const head = shown.querySelector("h3"); head.tabIndex = -1; head.focus({ preventScroll: false });
+    land(shown.querySelector("h3"));
   }
   /** The title and blurb, the player's to edit, and Save: the last gate is finish() again. */
   function saveBox(s, map) {
@@ -12518,7 +12537,7 @@ function importView(o) {
     const saveRow = el("div", undefined, "row");
     saveRow.append(button("Save the scenario", async () => {
       const t = title.value.replace(/\s+/g, " ").trim();
-      if (!t) { say.textContent = "Give the scenario a title."; title.focus(); return; }
+      if (!needTitle(t, title)) return;
       const done = finish({ ...s, title: t, blurb: blurb.value.replace(/\s+/g, " ").trim() }, map);
       if (!done.ok) { say.textContent = done.why; return; }
       say.textContent = "Saving.";

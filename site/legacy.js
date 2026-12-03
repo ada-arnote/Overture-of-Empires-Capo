@@ -119,7 +119,7 @@ function fresh(box) {
       const c = keep(beginCampaign(LEGACY, { id, length: form.length, seats: form.seats, who: form.who.slice(0, form.seats) }));
       play(c);
     }, "main"),
-    button("Open a campaign file", () => $("campaign-file").click()));
+    button("Open a campaign file", openCampaign)); // in the app, its campaign saves are listed even with none kept here
   sheet("Campaign (early)", box, "Close", "wide");
 }
 
@@ -165,8 +165,12 @@ function after(n) {
   sheet(S.title, box, "Close", "wide");
 }
 
-/** Open a campaign: in the app, its campaign saves first, and "from elsewhere" the file picker (desktop hook p14-open). */
-const openCampaign = () => pickSave({ kind: "campaign", show: (v) => { sheet("Open a campaign", v); }, open: (data) => opened(JSON.stringify(data)), elsewhere: () => { hub(); $("campaign-file").click(); } });
+/** Open a campaign: in the app, its campaign saves first, and "from elsewhere" the file picker (desktop hook p14-open).
+ *  On the website the picker opens at once, over the sheet as it stands. */
+function openCampaign() {
+  let listed = false;
+  return pickSave({ kind: "campaign", show: (v) => { listed = true; sheet("Open a campaign", v); }, open: (data) => opened(JSON.stringify(data)), elsewhere: () => { if (listed) hub(); $("campaign-file").click(); } });
+}
 
 /** Opening a campaign file, as text: checked and replayed; it takes the place of the one kept here, asked first if they differ. */
 function opened(text) {

@@ -126,7 +126,10 @@ export function sheet(title, body, close = "Close", kind = "") {
   $("sheet-close").parentNode.hidden = !close;
   $("sheet-close").textContent = close;
   $("sheet-close").className = close === "Close" || close === "Resume" ? "main" : "quiet";
-  if (!$("sheet").open) { opener ||= document.activeElement; $("sheet").showModal(); }
+  const was = $("sheet").open;
+  if (!was) { opener ||= document.activeElement; $("sheet").showModal(); }
+  // a new body in an open sheet: what had the keyboard went with the old one, so the title takes it and is said (a caller may move it on)
+  else if (fresh && !$("sheet").contains(document.activeElement)) { $("sheet-title").tabIndex = -1; $("sheet-title").focus({ preventScroll: true }); }
   // a sheet opens at its top: showModal, and a caller's focus on a button below, would scroll it down to that button
   if (fresh) { $("sheet").scrollTop = 0; requestAnimationFrame(() => { $("sheet").scrollTop = 0; }); }
 }
@@ -274,8 +277,11 @@ export function createTable(G) {
   const offer = () => offerOf(target, G.game.id), exps = () => (G.expansions || []).filter((c) => offer().expansion(c.key));
   const may = (o, how) => judge(target, G.game.id, o, how);
   const gateLine = el("p", "", "gate-why");
-  gateLine.id = "gate-why"; gateLine.hidden = true; gateLine.setAttribute("role", "status"); // said once to a screen reader when it is written
+  gateLine.id = "gate-why"; gateLine.tabIndex = -1; gateLine.setAttribute("role", "status"); // said once to a screen reader when it is written
   news.before(gateLine);
+  // the line stays in the page, empty, and is written a moment later, so a screen reader hears the change; land: the keyboard goes to it too (a page opened from a link)
+  let gateSoon = 0, presetKids = null;
+  const gateSay = (why, land = false) => { clearTimeout(gateSoon); gateLine.textContent = ""; if (why) gateSoon = setTimeout(() => { gateLine.textContent = why; if (land) gateLine.focus(); }, 50); };
   /** A new game outside the target: nothing is started, and the line says why. */
   const refuse = (why) => { sheet("Not on this site", el("p", why)); };
   const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
@@ -558,7 +564,7 @@ export function createTable(G) {
       const { match: m, roles, look, needs } = got, link = { id: l.id, roles, pass: l.locked ? pass : "", floor: m.list.length, needs };
       // gate hook: a table outside this page's target opens as a replay to watch; a link game kept here goes on
       const said = linkOpens(target, G.game.id, got, !!mine, purpose);
-      if (!said.ok) { closeSheet(); return begin(m, seatsFor(roles, -1), null, 0, look, said.why); }
+      if (!said.ok) { closeSheet(); return begin(m, seatsFor(roles, -1), null, 0, look, said.why, purpose === "link"); }
       if (mine) {
         const old = openSave(mine.save, [G.game]).match, how = compareGames(old, m);
         if (how === "other") throw new Refusal("other", "this link tells the game differently from the one you have, so it was not opened");
@@ -645,7 +651,7 @@ export function createTable(G) {
     next();
   }
   /** why: the gate's line, for a table outside the target, opened as a replay to watch: no seat is yours, and nothing is kept. */
-  function begin(m, k, link = null, from = -1, look = T.look, why = "") {
+  function begin(m, k, link = null, from = -1, look = T.look, why = "", land = false) {
     run++;
     T.look = look;
     T.hurry = false;
@@ -653,7 +659,7 @@ export function createTable(G) {
     ready = null;
     skip.hidden = true;
     Object.assign(T, { demo: false, busy: false, catching: false, match: m, kinds: k, link, watching: !!why });
-    gateLine.hidden = !why; gateLine.textContent = why; // gate hook: shown first, then written, so a screen reader says it
+    gateSay(why, land); // gate hook: written a moment after, so a screen reader says it
     live.begun(); // livelink hook
     real = null; storyN = 0;
     G.fresh?.(T);
@@ -691,7 +697,7 @@ export function createTable(G) {
     dress(setup.look);
     run++;
     real = null; storyN = 0;
-    gateLine.hidden = true; gateLine.textContent = "";
+    gateSay("");
     Object.assign(T, { demo: true, busy: false, watching: false, link: null, hurry: false, kinds: Array(Math.max(...many)).fill("easy"), match: createMatch(G.game, { seed: "title " + (run % 9), options: { ...chosen(), seats: Math.max(...many) } }) });
     G.changed?.(T);
     makeBoard();
@@ -705,7 +711,7 @@ export function createTable(G) {
     for (const id of ["bar", "seats", "act"]) $(id).hidden = true;
     $("toast").classList.remove("on");
     resumeButton();
-    if (G.quickText && $("preset").firstChild) $("preset").firstChild.textContent = G.quickText(); // fable first hook: Play's rivals may have changed
+    if (G.quickText && presetKids) presetKids[0].textContent = G.quickText(); // fable first hook: Play's rivals may have changed
     attract();
   }
   /** The end: the winner large, every player's place and figures, land over time, and the next step in fixed places. Win and loss share one layout. */
@@ -899,7 +905,9 @@ export function createTable(G) {
     const soon = setup.style === "coda";
     $("about").replaceChildren(...(none ? [WHY] : G.about[setup.style].split("\n")).map((x) => el("span", x))); // gate hook: a game the target leaves out says why
     for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || none || !!G.alone?.(setup.style, setup.extra);
-    $("quick").disabled = none;
+    // gate hook: a game the target leaves out keeps Play in reach, marked unavailable, and says why under it
+    if (none) { $("quick").setAttribute("aria-disabled", "true"); $("quick").setAttribute("aria-describedby", "preset"); } else { $("quick").removeAttribute("aria-disabled"); $("quick").removeAttribute("aria-describedby"); }
+    if (presetKids) $("preset").replaceChildren(...(none ? [el("span", WHY)] : presetKids));
     $("start").disabled = soon || none;
     $("start").textContent = soon ? "Coming soon" : "Begin";
     $("length-line").hidden = setup.style !== "ours" || !G.lengths.length;
@@ -998,8 +1006,9 @@ export function createTable(G) {
   const fast = () => launch(quick, quick, G.kindsOf?.(quick) || G.quickKinds?.() || ["you", ...Array(them).fill("normal")]); // fable first hook: a game may name Play's rivals
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
-  $("quick").onclick = () => lesson?.first(fast) || replacing(fast);
-  $("preset").replaceChildren(...[G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x)));
+  $("quick").onclick = () => { if (offer().none) return; lesson?.first(fast) || replacing(fast); };
+  presetKids = [G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x));
+  $("preset").replaceChildren(...presetKids);
   linkButton.onclick = linkSheet;
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };
