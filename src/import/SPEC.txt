@@ -1,0 +1,150 @@
+# The importer: bundle to capo-scenario (phase 0)
+
+Source note: the bundle format is Open Historia's, an open-source game. This spec is written from our own notes on that
+format, not from its code. Where the notes are silent, this spec says so under "Open questions".
+
+Phase 0 is plain code only: no AI step, no page, no zip reading. Files: `bundle.js` (reader and writer),
+`matcher.js` (the area matcher). Tests: `test/import.test.mjs`, on invented data only.
+
+## 1. Format detection
+
+- A bundle is one JSON object: `{schema, version, mode, exportedAt, license, hubOrigin, scenario, data, assets}`.
+- The only gate is `schema`. Any lower-case name, then `-scenario-bundle`, then an optional `/2`, is read.
+  Anything else is refused: "not a scenario bundle this importer reads".
+- `/2` is format 2: owners are country names. No suffix is format 1: owners are three-letter codes.
+  The owners are checked too: if every country key is three capital letters (and `ownerSchema` is not 4), they are read as codes.
+  A mismatch is noted on the receipt.
+- `version` and `mode` are not read.
+
+## 2. Untrusted file
+
+- The parsed object is copied before anything reads it.
+- Refused key names: `__proto__`, `constructor`, `prototype`. They are left out and noted. Nothing is polluted.
+- Caps: all text 64 million characters and 12 million values, or the file is refused as too big.
+  One string 4 million characters, one list 50,000 items, nesting 48 deep: longer is cut and noted.
+  Regions 20,000 and points 3 million on the map; countries 2,000; pairs 5,000; beats 200.
+- Wrong types are read as empty, never thrown on. Non-finite numbers become null.
+
+## 3. Fields by kind
+
+Plain code (now):
+
+| Theirs | Ours |
+|---|---|
+| `scenario.name` (else `heroTitle`, else "Imported scenario") | `title`, cut to 60 |
+| `data.game.startDate` (else `gameDate`) | `start`. A date before year 0 is refused with a reason |
+| `data.game.country` | the player's country, on the report card (v1 has no field for it) |
+| `assets.regionsGeojson` + `world.regionOwnershipOverrides` | `owners`, through the matcher (section 4) |
+| no `regionsGeojson`, or `mode: "default"` | the stock world: our map's borders, never an empty map |
+| `world.polityOverrides`, `ownerCodes`, `assets.colors` | countries: ours by code or name, else the scenario's own |
+| `world.regionClaimants` | `alt.disputes.add` |
+| relations, treaties, wars (section 5) | `rel`, `treaties`, `wars`, leftover treaties as `facts` |
+| military power in `world.countryStats` | `might` by rank (section 6) |
+| `features.worldDirection.scriptedEvents` | `beats` (section 7) |
+| `license`, `hubOrigin`, `world.author`, `world.mapCredit` | `credit` (section 9) |
+
+Rewritten by the player's AI later (cut to length now, marked "not rewritten"):
+`scenario.description` / `subtitle` to `blurb` (200); `world.startingTimelineText` to `opening` (1,000);
+`world.simulationRules` and `priorityRules` to facts (400 each); country notes; `data.prompts` guidance.
+
+Dropped, and listed on the receipt: music, language packs, feature toggles, accent colour, units and structures,
+fronts, puppets, groups, institutions, espionage, stat sheets (all but military power), flags, tags, cover,
+basemaps and background, cities, terrain and climate, pre-history, chats, actions, campaign events, hub review data.
+
+## 4. The matcher
+
+- In: our provinces as polygons on our plane (Miller, 4,000 units wide, as `tools/provinces.py` draws it);
+  their regions as polygons with an owner, in their coordinates; a `project(x, y)` function to our plane.
+- `miller(lon, lat)` serves true longitude and latitude. Laid-out Web Mercator metres go through `unmercator` first.
+  Other laid-out projections need their own inverse (open question).
+- Method: points are rounded to an eighth of a map unit. Each province is sampled on a whole-number grid,
+  about 400 points. Each point is tested against the regions by even-odd crossings, whole numbers only.
+  A point inside two overlapping regions counts once, for the first in file order.
+- The owner with the most points takes the province. Equal counts go to the owner that sorts first (plain order).
+- A second owner with 25% or more makes the province disputed. Disputes list every owner at or above that share.
+- Unknown owners (not on our map) are reported; owners that win no province are reported as dropped.
+- Score: points won by winners over all points sampled, 0 to 100. Below 60 the map is too far from ours.
+
+## 5. Relations, treaties, wars
+
+- Relations: their score, -100 to 100, in seven bands, to ours by a fixed table. Band 0 writes nothing.
+
+| Their score | Ours |
+|---|---|
+| -100 to -72 | -3 |
+| -71 to -43 | -2 |
+| -42 to -15 | -1 |
+| -14 to 14 | 0 |
+| 15 to 42 | 1 |
+| 43 to 71 | 2 |
+| 72 to 100 | 3 |
+
+- Treaties: their ten types fold into our three by words in the type name, in this order:
+  "aggression" is never folded (a fact); trade, commerce, economic, customs, tariff, market: `trade`;
+  defence, guarantee, protection, mutual, security: `defence`; alliance, allied, union, pact: `alliance`.
+  The rest become a fact: "A and B hold a treaty of the kind ...".
+- Wars: each pair becomes a war. Pairs naming a country that holds no land are left out.
+
+## 6. Might
+
+Rank by military power, strongest first. Might = 10 - floor(rank x 9 / (n - 1)); equal power, equal might;
+a single country gets 10. With no power figures, our default stands.
+
+## 7. Beats
+
+Each dated line, "YYYY-MM-DD text" (any dash or colon between), or `{date, text}`. Lines starting `#` are skipped.
+Beats dated before the start are left out. Up to 12 are kept. The text keeps its date: "2000-03-01: ...".
+`from` is the month count from the start, plus one, read as turns. Conditions and outcomes are dropped.
+
+## 8. Custom countries
+
+Owners we do not know become countries of the scenario's own, in `alt.lands`: name (40), colour if given.
+The code is three letters from the name, not one the map or the scenario uses: the first three letters,
+then the first letter and two consonants, then the first and last two, then the first letter and AA to ZZ.
+Countries that hold no province after matching are dropped and listed on the report card.
+On a matched map, our countries left with no province go in `alt.gone`.
+
+## 9. Credit
+
+Every import writes a `credit` block:
+`{title, author, map, source, post, licence: {id, name, url} | null, changes: "Changes were made by import."}`.
+URLs are kept only when they start with `https://`. `keepCredit` checks a block read back from a file.
+A licence of CC BY 4.0 or CC0 lets the scenario go on the shelf. No licence: for the player's own use only.
+
+## 10. The report card
+
+`{stock, provinces, matched, split, unmatched, score, pass, custom, dropped, player, shareable, notRewritten, says}`.
+`says` is one plain sentence: matched and split counts, or that the map is too far from ours and a map pack
+(desktop) or an invented world fits it better.
+
+## 11. The middle form
+
+`readBundle(raw, {countries})` gives `{ok, form, receipt}`. The form:
+`{family, format, ownersAre, title, start, player, blurb, opening, rules, priority, polities, codeOf, custom,
+regions (null on the stock world), projection {type, laidOut}, claims, relations, treaties, wars, power, beats,
+credit, notes}`. The receipt: `{kept, rewrite, dropped, trimmed}`.
+`toScenario(form, match, {countries, home})` gives `{ok, scenario, report}`. The scenario passes `checkScenario`.
+
+## Open questions
+
+1. **Does capo-scenario v1 keep an unknown `credit` field on re-export?** Answered in code: no.
+   `checkScenario` rebuilds the scenario from known fields only, so `credit` is dropped on open,
+   and `scenarioFrom` never writes it. The format must gain the field (read with `keepCredit`, written by
+   `scenarioFrom`, and carried through games and the shelf) before the importer ships. Phase 0 leaves
+   `src/story` untouched; the test pins today's behaviour.
+2. The seven band edges are ours, not theirs. The notes give the range and the count, not the edges.
+3. The ten treaty type names are not in the notes. Folding goes by words until they are.
+4. Where relations, treaties and wars sit in a bundle is not in the notes. Phase 0 reads `world.relations`
+   (list of `{a, b, score}` or `{"A|B": n}`), `world.agreements` or `world.treaties` (`{type, parties}`) and
+   `world.wars` (`{a, b}` or `{sides}`). To check on real bundles.
+5. Where the military power figure sits is not in the notes. Phase 0 reads `countryStats[name].militaryPower`
+   or `.military.power`.
+6. Laid-out projections other than Web Mercator need an inverse each. Which ones occur in real bundles?
+7. A beat's `from` assumes a month a turn. Our turn length may differ: check against the turn code.
+8. Format 1 codes that are also our codes are read as ours. A code reused for another country
+   (their registry giving a different name) is not caught yet.
+9. A start before year 0 cannot be held by v1. Refused for now.
+10. The shelf refuses URLs; the credit's `source` and licence `url` are URLs. Keep them as plain text,
+    or let the shelf allow them inside `credit` only.
+11. A crosswalk table for their stock world (region id to province id) needs the boundary set's terms read first.
+12. Zip bundles and base64 maps over 4 million characters need the zip path (later).
