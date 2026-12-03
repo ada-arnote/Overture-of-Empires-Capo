@@ -7,8 +7,9 @@
 // Lodestone wins. Thirty quiet turns each, or two hundred turns each, end in a draw.
 // Traditional: 61 cells, twelve stones a side, a set opening drawn from three (or free placement), and a count after 40 turns
 // each, as in Capo, with 1 added for the first player (version 3: between strong players the trap alone drew nearly every game). Capo: the quick set,
-// 37 cells, nine stones a side, a set opening drawn from three, and after 30 turns each the higher count of tiers topped wins
-// (the first player adds 2, as the second player has the last move; a tie goes to the side holding more stones).
+// 37 cells, nine stones a side, a set opening drawn from three, and the higher count of tiers topped wins after the first
+// player's 31st turn and the second's 30th (version 4: the first player has the last move too, and adds 1; it added 2 to a
+// count after 30 turns each, and the second player won 57% of normal-bot games). A tie goes to the side holding more stones.
 // Custom: size, opening, swap, the count, drops and an extra Pebble for the second player. After the first move of play
 // the second player may swap sides.
 import { hexBoard } from "../hex.js";
@@ -20,10 +21,15 @@ export const COUNT = [1, 1, 2, 2, 6], SMALL = [1, 1, 2, 1, 4];
 export const RADIUS = 4, TALLEST = 3, LODE_TOP = 2;
 /** Plies with no strike and no topple before a draw, and the longest game in plies. */
 export const QUIET = 60, LONGEST = 400;
-/** At the count, the first player adds this to their tiers topped, as the second player has the last move: 1 on the large board, 2 on the small.
- *  A tie goes to the side holding more stones. */
-export const FIRST = { 4: 1, 3: 2 };
+/** At the count, the first player adds this to their tiers topped: 1 on the large board, where the second player has the
+ *  last move, and 1 on the small. A tie goes to the side holding more stones. */
+export const FIRST = { 4: 1, 3: 1 };
 export const firstOf = (p) => FIRST[sizeOf(p)];
+/** Extra turns for the first player before the count: none on the large board, one on the small, so it has the last move. */
+export const LAST = { 4: 0, 3: 1 };
+export const lastOf = (p) => LAST[sizeOf(p)];
+/** The turns each side has before the count, first player and second. */
+export const turnsOf = (p) => [p.rule.limit + lastOf(p), p.rule.limit];
 /** In free placement a side places at least this many stones before it may stop; the rest wait in its pouch. */
 export const PLACE_LEAST = 8;
 /** The six ways out of a cell, in turn round it: east, north-east, north-west, west, south-west, south-east. Opposite: +3. */
@@ -260,7 +266,7 @@ function puzzleOk(v, size = 3) {
 
 export const stacking = {
   id: "stacking",
-  version: "3",
+  version: "4",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, // Traditional, Capo (the quick small set), Custom
     seats: { values: [2], normal: 2 },
@@ -300,9 +306,9 @@ export const stacking = {
     if (!hasMove(p)) finish(p, [1 - p.seat], threatened(p, p.seat) ? "the rival Lodestone is trapped" : "the rival has no legal move", events);
     else if (p.goal && p.seat === p.goal.seat && played >= p.goal.turns * 2) finish(p, [1 - p.goal.seat], `the Lodestone was not trapped within ${p.goal.turns} turn${p.goal.turns > 1 ? "s" : ""}`, events);
     else if (p.quiet >= QUIET) finish(p, [0, 1], `${QUIET / 2} turns each passed without a strike or a topple`, events);
-    else if (p.rule.limit && played >= p.rule.limit * 2) {
+    else if (p.rule.limit && played >= p.rule.limit * 2 + lastOf(p)) {
       const a = countOf(p, 0) + firstOf(p), b = countOf(p, 1), held = stonesOf(p, 0) - stonesOf(p, 1), lead = a - b || held;
-      finish(p, lead ? [lead > 0 ? 0 : 1] : [0, 1], `after ${p.rule.limit} turns each, tiers topped ${a} to ${b} with the first player's ${firstOf(p)}${a === b ? held ? ", and more stones held" : ", and stones held level" : ""}`, events);
+      finish(p, lead ? [lead > 0 ? 0 : 1] : [0, 1], `after ${lastOf(p) ? `${p.rule.limit + lastOf(p)} turns to ${p.rule.limit}` : `${p.rule.limit} turns each`}, tiers topped ${a} to ${b} with the first player's ${firstOf(p)}${a === b ? held ? ", and more stones held" : ", and stones held level" : ""}`, events);
     } else if (played >= LONGEST) finish(p, [0, 1], `the game reached its longest, ${LONGEST / 2} turns each`, events);
     return { position: p, events };
   },

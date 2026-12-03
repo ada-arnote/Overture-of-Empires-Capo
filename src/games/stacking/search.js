@@ -3,7 +3,7 @@
 // same moves as rules.js (the tests compare them on many positions), and an alpha-beta search held to a count of
 // positions looked at, never to time, so the same position and seed give the same move on any device, in a worker or not.
 // Whole numbers only. A move here is a number: kind of move (3 bits), from, to, and a stone kind or a direction.
-import { FIRST, FORWARD, LODE, LONGEST, QUIET, WARDEN, COURIER, SLINGER, PEBBLE, stepsOf } from "./rules.js";
+import { FIRST, LAST, FORWARD, LODE, LONGEST, QUIET, WARDEN, COURIER, SLINGER, PEBBLE, stepsOf } from "./rules.js";
 
 export const MOVE = 0, STRIKE = 1, SLING = 2, TOPPLE = 3, DROP = 4, SWAP = 5;
 const code = (t, from, to, x = 0) => t | (from << 3) | (to << 10) | (x << 17);
@@ -245,7 +245,7 @@ export function evaluate(f) {
   for (let k = 1; k < 5; k++) v += (f.pouch[s * 5 + k] - f.pouch[(1 - s) * 5 + k]) * ((WORTH[k] * 4) / 5 | 0);
   for (let t = 0; t < 2; t++) v += (t === s ? 1 : -1) * guard(f, t);
   if (f.limit) { // the count at the limit: tiers topped, worth more as it nears
-    const left = f.limit * 2 - (f.ply - f.began);
+    const left = f.limit * 2 + LAST[f.size] - (f.ply - f.began);
     let c = s === 0 ? FIRST[f.size] : -FIRST[f.size];
     for (let i = 0; i < N; i++) if (f.h[i]) c += (own(top(f, i)) === s ? 1 : -1) * f.h[i];
     v += c * (left < 12 ? 24 : left < 30 ? 10 : 4);
@@ -290,7 +290,7 @@ function ended(f) {
   const played = f.ply - f.began;
   if (f.goal && f.seat === f.goal[0] && played >= f.goal[1] * 2) return -WIN + 500;
   if (f.quiet >= QUIET) return 0;
-  if (f.limit && played >= f.limit * 2) {
+  if (f.limit && played >= f.limit * 2 + LAST[f.size]) {
     let c = f.seat === 0 ? FIRST[f.size] : -FIRST[f.size], held = 0; // the first player's addition; a tie goes to the side holding more stones
     for (let i = 0; i < f.n; i++) { if (f.h[i]) c += (own(top(f, i)) === f.seat ? 1 : -1) * f.h[i]; for (let k = 0; k < f.h[i]; k++) held += own(f.st[i * 3 + k]) === f.seat ? 1 : -1; }
     for (let k = 0; k < 5; k++) held += f.pouch[f.seat * 5 + k] - f.pouch[(1 - f.seat) * 5 + k];

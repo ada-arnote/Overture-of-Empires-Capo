@@ -97,6 +97,21 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 **Known problem**
 - On the continents map, about one bots-only game in ten still runs past 25 minutes (nine tenths: 26:10). The world and islands maps end by 12 minutes nine times in ten.
 
+### The stacking game: Capo's count made fair (still early and unlisted)
+
+**Players**
+- **Capo: the first player moves last too.** The count now comes after 31 turns for the first player and 30 for the second, and the first player adds 1 to their tiers topped (it was 2, after 30 turns each). A tie still goes to the side holding more stones. Custom games on the small board count the same way. Traditional is unchanged.
+
+**Contributors**
+- `src/games/stacking/rules.js` is version 4 (saves and links of version 3 do not open): `FIRST` is 1 on both boards, and the new `LAST` and `lastOf` (0 on 61 cells, 1 on 37) and `turnsOf`. `src/games/stacking/search.js` counts at the same ply. `site/stacking.js`: the rules text and the turn line ("Turn 12 of 31").
+- Fairness, `node tools/fair.mjs stacking`, normal bot against normal bot, the swap on, wins by seat:
+  - **Before**, Capo, 1,000 games: 38.1% / 57.0%, ties 4.9%, spread 18.9 (fail). Most counts ended level or one apart once the 2 was added; the tie-break by stones held mostly went to the second player.
+  - **Tried** (300 games each): a tie in tiers a draw: 38.3% / 35.0%, ties 26.7% (too many draws). A tie by stacks topped: 38.7% / 55.3%. A tie with stones held level to the first player: 44.7% / 55.3%, spread 10.7. A Pebble in the first player's pouch: 70.7% / 29.3% (66.3% with 1 added). The swap off: 95.0% / 0.7%. The first player's 31st turn with 0, 1 or 2 added: 40.3% / 58.3%, 47.3% / 51.0%, 64.0% / 33.3%.
+  - **After**, Capo, 1,000 games: 44.6% / 53.8%, ties 1.6%, spread 9.2 (pass, near the line), median 31 turns.
+  - **Traditional**, 1,000 games, again: 44.3% / 49.4%, ties 6.3%, spread 5.1 (pass), the same games move for move.
+- Ladder, Capo, version 4, 200 games each, half each way round: Hard beat Bot 67.5% (1 tie); Bot beat Easy 99.0% (1 tie).
+- `test/stacking.test.mjs`: 29 tests, adding the count after the first player's extra turn. `test/replays/stacking-classic.json` and `stacking-ours.json` made again under version 4 (`node tools/replays.mjs stacking-classic stacking-ours`; the same moves, a new version).
+
 ### The garden game: balance, a lesson, a stronger bot and a 3D board (still early and unlisted)
 
 **Players**

@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canon, chance, createMatch, openSave, seedState } from "../src/core/index.js";
-import { COUNT, COURIER, LAYOUTS, LAYOUTS_SMALL, LODE, LONGEST, PEBBLE, PLACE_LEAST, QUIET, SLINGER, SMALL, WARDEN, boardOf, cellAt, countOf, firstOf, hasMove, legalOf, lodeOf, make as makeRule, nameOf, stacking, stoneOf, stonesOf, threatened } from "../src/games/stacking/rules.js";
+import { COUNT, COURIER, LAYOUTS, LAYOUTS_SMALL, LODE, LONGEST, PEBBLE, PLACE_LEAST, QUIET, SLINGER, SMALL, WARDEN, boardOf, cellAt, countOf, firstOf, hasMove, legalOf, lodeOf, make as makeRule, nameOf, stacking, stoneOf, stonesOf, threatened, turnsOf } from "../src/games/stacking/rules.js";
 import { STEPS, TIERS, choose, deciding, drain, hinting, reviewing, why } from "../src/games/stacking/bot.js";
 import { evaluate, flat, legal, make, moveOf, think, unmake } from "../src/games/stacking/search.js";
 import { PUZZLES, optionOf } from "../src/games/stacking/puzzles.js";
@@ -227,7 +227,8 @@ test("the Capo set: 37 cells, nine stones a side in three home rows, mirrored, d
     p.cells.forEach((c, j) => { const [q, r] = b.cells[j], o = p.cells[cellAt(-q, -r, 3)]; assert.equal(c.length, o.length); if (c.length) assert.equal(c[0] % 5, o[0] % 5); });
     assert.ok(!threatened(p, 0) && !threatened(p, 1));
     assert.deepEqual(p.rule, { size: 3, opening: "set", swap: true, limit: 30, drops: true, topple: true, extra: false });
-    assert.equal(firstOf(p), 2, "2 added for the first player on the small board");
+    assert.equal(firstOf(p), 1, "version 4: 1 added for the first player on the small board");
+    assert.deepEqual(turnsOf(p), [31, 30], "version 4: and one more turn, so the first player moves last");
   }
   assert.equal(seen.size, LAYOUTS_SMALL.length);
   assert.equal(nameOf(start("n", { style: "ours" }).position, cellAt(0, -3, 3)), "A1");
@@ -256,6 +257,16 @@ test("the count at a turn limit: each stack a side tops counts its height", () =
   assert.deepEqual(end(tie({ pouch: [[0, 0, 0, 0, 1], [0, 0, 0, 0, 0]] })), { winners: [0, 1], why: "after 3 turns each, tiers topped 3 to 3 with the first player's 1, and stones held level" });
   const t = bare([...LODES, [1, PEBBLE, 2, -2], [1, PEBBLE, 2, -2], [1, PEBBLE, 2, -2], [1, PEBBLE, 1, -1], [1, PEBBLE, 0, -1]], { rule: p.rule, ply: 5, began: 0 }); // 1 + 2 against 6
   assert.deepEqual(end(t).winners, [1]);
+});
+
+test("Capo's count comes after the first player's extra turn, the last move", () => {
+  let p = structuredClone(start("last", { style: "ours" }).position);
+  p.rule.limit = 2;
+  for (let n = 0; n < 4; n++) p = stacking.apply(p, legalOf(p).find((m) => m.do === "move")).position;
+  assert.equal(p.over, null, "after 2 turns each, the first player has one more");
+  assert.equal(p.seat, 0);
+  p = stacking.apply(p, legalOf(p).find((m) => m.do === "move")).position;
+  assert.match(p.over.why, /^after 3 turns to 2, tiers topped \d+ to \d+ with the first player's 1/);
 });
 
 test("free placement: the Lodestone first, home rows only, a stop after eight, the rest to the pouch", () => {
