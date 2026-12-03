@@ -12,9 +12,11 @@ import { createKeys } from "./keys.js";
 import { createAi, keyed } from "./ai.js";
 import { createAibridge } from "./aibridge.js";
 import { createWinstate, MIN, restore, settle } from "./winstate.js";
-import { about, LICENCE_URL, menu } from "./menu.js";
+import { about, LICENCE_URL, menu, shortcuts } from "./menu.js";
+import { createUpdates } from "./updates.js";
+import { UPDATE_KEYS } from "./keys/update-keys.js";
 import { createQuit } from "./quit.js";
-import { SOURCE_URL } from "../site/config.js";
+import { SOURCE_URL, VERSION } from "../site/config.js";
 import { createServer } from "node:http";
 import { loadTokens, makeBridge } from "../tools/capo-mcp.mjs";
 
@@ -65,17 +67,43 @@ const external = (url) => { try { return ["https:", "mailto:"].includes(new URL(
 const HOME = `${ORIGIN}/site/index.html`;
 const DEV = process.env.OVERTURE_DEV === "1" && !app.isPackaged;
 
-// The About box: the app's name, versions, maker, licence and source. Credits are the home page's own.
+// Opens the home page's Credits, scrolls to it and moves the focus to its summary, so a keyboard or screen reader
+// user lands where the eye does.
+const CREDITS = 'const d = document.querySelector("details.credits"); if (d) { d.open = true; d.scrollIntoView(); '
+  + 'const s = d.querySelector("summary"); if (s) s.focus({ preventScroll: true }); }';
+
+// The update check (updates.js): off until the owner sets a channel and a key. Its words show in the About box.
+let updates = null;
+async function askUpdate(version) {
+  if (!win || win.isDestroyed()) return false;
+  const { response } = await dialog.showMessageBox(win, { type: "question", title: "Install update", message: `Install version ${version}?`,
+    detail: "It downloads now and is used from the next start. You can keep playing while it downloads.",
+    buttons: ["Install", "Not now"], defaultId: 0, cancelId: 1, noLink: true });
+  return response === 0;
+}
+async function applyUpdate() {
+  const r = await updates.apply(askUpdate);
+  if (r.why && !/said no/.test(r.why) && win && !win.isDestroyed())
+    dialog.showMessageBox(win, { type: r.ok ? "info" : "warning", title: "Update", message: r.ok ? "Update installed" : "Update not installed", detail: r.why, buttons: ["Close"], noLink: true }).catch(() => {});
+  return r;
+}
+
+// The About box: the app's name, versions, maker, licence, source and the update check's words. Credits are the home page's own.
 async function showAbout() {
   if (!win || win.isDestroyed()) return;
-  const a = about({ shell: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome });
+  const a = about({ shell: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome }, updates?.status());
   const { response } = await dialog.showMessageBox(win, { type: "info", ...a, defaultId: 0, cancelId: 0, noLink: true });
   if (response === 1) shell.openExternal(SOURCE_URL);
   if (response === 2 && !win.isDestroyed()) {
-    win.webContents.once("did-finish-load", () => win.webContents.executeJavaScript(
-      'const d = document.querySelector("details.credits"); if (d) { d.open = true; d.scrollIntoView(); }').catch(() => {}));
+    win.webContents.once("did-finish-load", () => win.webContents.executeJavaScript(CREDITS).catch(() => {}));
     win.loadURL(HOME);
   }
+  if (response === 3) applyUpdate();
+}
+
+async function showShortcuts(template) {
+  if (!win || win.isDestroyed()) return;
+  await dialog.showMessageBox(win, { type: "info", ...shortcuts(template), defaultId: 0, cancelId: 0, noLink: true });
 }
 
 async function open(winstate) {
@@ -101,6 +129,8 @@ async function open(winstate) {
     const saved = quit.track(winstate.save(settle(at, { ...w.getNormalBounds(), maximized: w.isMaximized() })));
     Promise.race([saved, new Promise((ok) => setTimeout(ok, 500))]).finally(() => { letGo = true; if (!w.isDestroyed()) w.close(); });
   });
+  // The first page that loads is a good start (depot/FORMAT.md, Failed starts); then the update check runs, in the background.
+  win.webContents.once("did-finish-load", () => { updates.started().then(() => updates.check()); });
   win.loadURL(HOME);
 }
 
@@ -129,6 +159,7 @@ app.whenReady().then(() => {
     return fn(...args);
   });
   const data = app.getPath("userData"), saves = createSaves(data);
+  updates = createUpdates({ root: path.join(data, "depot"), keys: UPDATE_KEYS, shell: app.getVersion(), shipped: VERSION, fetch: globalThis.fetch });
   // Keys are encrypted by the system (DPAPI on Windows). On Linux, "basic_text" is a fixed password, not a keychain:
   // treated as no encryption, so no key is kept.
   const crypt = {
@@ -139,7 +170,7 @@ app.whenReady().then(() => {
   const keys = createKeys(data, keyed(), crypt), ai = createAi({ root: data, keys, fetch: globalThis.fetch });
   handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(),
     can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress", "ai.models", "ai.usage",
-      "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel"] }));
+      "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel", "update.status", "update.apply"] }));
   handle("bridge:saves.write", (kind, name, data) => quit.track(saves.write(kind, name, data)));
   handle("bridge:saves.list", (kind) => saves.list(kind));
   handle("bridge:saves.read", (id) => saves.read(id));
@@ -181,6 +212,9 @@ app.whenReady().then(() => {
       .finally(() => { relays.delete(id); if (!wc.isDestroyed()) { wc.off("destroyed", drop); wc.off("did-navigate", drop); } });
   });
   handle("bridge:aibridge.cancel", (id) => { relays.get(id)?.abort(); return true; });
+  // Updates: status says what the last check found; apply asks the player in a native box first, and installs only on yes.
+  handle("bridge:update.status", () => updates.status());
+  handle("bridge:update.apply", () => applyUpdate());
   // Once will-quit has run, Node stops: a save still being written was dropped. So the quit waits (briefly) for
   // saves being written and stops the bridge with its open connections, then exits; Chromium's own shutdown follows.
   // A save cut off at the deadline leaves the old file whole (saves.js).
@@ -190,12 +224,16 @@ app.whenReady().then(() => {
     quit.leave([() => aibridge.stop()]);
   });
 
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menu({
+  const template = menu({
     home: () => { if (win && !win.isDestroyed()) win.loadURL(HOME); },
     about: () => { showAbout(); },
+    shortcuts: () => { showShortcuts(template); },
     source: () => { shell.openExternal(SOURCE_URL); },
     licence: () => { shell.openExternal(LICENCE_URL); },
-  }, { dev: DEV })));
+  }, { dev: DEV });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  // Counted as a start before the window opens; never waited for, so a slow disk does not hold play.
+  updates.starting();
   open(createWinstate(data));
 });
 

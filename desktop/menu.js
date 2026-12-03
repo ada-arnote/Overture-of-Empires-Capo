@@ -9,36 +9,73 @@ export const MAKER = "Arnote Studios";
 export const LICENCE_URL = `${SOURCE_URL}/blob/main/LICENSE`;
 
 /**
- * The menu template. on: { home, about, source, licence }, each a function of no arguments.
+ * The menu template. on: { home, about, shortcuts, source, licence }, each a function of no arguments.
  * dev: true adds the developer tools (OVERTURE_DEV=1 only). Roles are Electron's own: they act on the focused window.
+ * Every item has a mnemonic (&) and every shortcut is written out, so the Keyboard shortcuts box can list them.
  */
 export function menu(on, { dev = false } = {}) {
   return [
     { label: "&Game", submenu: [
-      { label: "Home", accelerator: "Alt+Home", click: () => on.home() },
-      { label: "Reload", role: "reload" },
+      { label: "&Home", accelerator: "Alt+Home", click: () => on.home() },
+      { label: "&Reload", role: "reload", accelerator: "CommandOrControl+R" },
       { type: "separator" },
-      { label: "Quit", role: "quit" },
+      { label: "&Quit", role: "quit", accelerator: "CommandOrControl+Q" },
     ] },
     { label: "&View", submenu: [
-      { label: "Full screen", role: "togglefullscreen" },
+      { label: "&Full screen", role: "togglefullscreen", accelerator: "F11" },
       { type: "separator" },
-      { label: "Zoom in", role: "zoomIn" },
-      { label: "Zoom out", role: "zoomOut" },
-      { label: "Actual size", role: "resetZoom" },
-      ...(dev ? [{ type: "separator" }, { label: "Developer tools", role: "toggleDevTools" }] : []),
+      { label: "Zoom &in", role: "zoomIn", accelerator: "CommandOrControl+Plus" },
+      // Plus needs Shift on many layouts: the same item, hidden, so Ctrl+= zooms in too.
+      { label: "Zoom in", role: "zoomIn", accelerator: "CommandOrControl+=", visible: false, acceleratorWorksWhenHidden: true },
+      { label: "Zoom &out", role: "zoomOut", accelerator: "CommandOrControl+-" },
+      { label: "&Actual size", role: "resetZoom", accelerator: "CommandOrControl+0" },
+      ...(dev ? [{ type: "separator" }, { label: "&Developer tools", role: "toggleDevTools", accelerator: "CommandOrControl+Shift+I" }] : []),
     ] },
     { label: "&Help", submenu: [
-      { label: `About ${NAME}`, click: () => on.about() },
+      { label: `&About ${NAME}`, click: () => on.about() },
+      { label: "&Keyboard shortcuts", click: () => on.shortcuts() },
       { type: "separator" },
-      { label: "Source code", click: () => on.source() },
-      { label: "Licence", click: () => on.licence() },
+      { label: "&Source code", click: () => on.source() },
+      { label: "&Licence", click: () => on.licence() },
     ] },
   ];
 }
 
-/** The About box's words. v: { shell (the app's version), electron, chrome }. */
-export function about(v = {}) {
+/** A shortcut as the player reads it: "CommandOrControl+Plus" is "Ctrl+Plus" (Cmd on a Mac). */
+export function keyText(accelerator, platform = process.platform) {
+  return accelerator.split("+").map((k) => (k === "CommandOrControl" ? (platform === "darwin" ? "Cmd" : "Ctrl") : k)).join("+");
+}
+
+/** The Keyboard shortcuts box's words, from the menu template itself, so the list cannot drift from the menu. */
+export function shortcuts(template, platform = process.platform) {
+  const lines = [];
+  for (const m of template) {
+    for (const i of m.submenu) {
+      if (i.type === "separator" || !i.accelerator) continue;
+      const name = i.label.replace("&", ""), keys = keyText(i.accelerator, platform);
+      const same = lines.find((l) => l.name === name);
+      if (same) same.keys.push(keys); else lines.push({ name, keys: [keys] });
+    }
+  }
+  return {
+    title: "Keyboard shortcuts",
+    message: "Keyboard shortcuts",
+    detail: [
+      ...lines.map((l) => `${l.name}: ${l.keys.join(" or ")}`),
+      "",
+      "Alt opens the menu. Alt and an underlined letter picks an item.",
+      ...(platform === "darwin" ? [] : ["Alt+F4 closes the window."]),
+    ].join("\n"),
+    buttons: ["Close"],
+  };
+}
+
+/**
+ * The About box's words. v: { shell (the app's version), electron, chrome }.
+ * update (optional): the update check's status (updates.js). Its words are shown; when a version is ready,
+ * an Install update button is added (the fourth, index 3).
+ */
+export function about(v = {}, update = null) {
   return {
     title: `About ${NAME}`,
     message: NAME,
@@ -52,7 +89,8 @@ export function about(v = {}) {
       "Credits for the type, icons, maps and models are on the home page, under Credits.",
       "",
       `Electron ${v.electron || "?"}. Chromium ${v.chrome || "?"}.`,
+      ...(update?.why ? ["", update.why] : []),
     ].join("\n"),
-    buttons: ["Close", "Source code", "Credits"],
+    buttons: ["Close", "Source code", "Credits", ...(update?.available ? ["Install update"] : [])],
   };
 }

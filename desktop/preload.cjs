@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The only thing a page gets from the shell: the bridge (docs/plans/bridge.md). The spike carries info, saves, keys, ai and aibridge.
+// The only thing a page gets from the shell: the bridge (docs/plans/bridge.md). The spike carries info, saves, keys, ai, aibridge and update.
 // Sandboxed preloads must be CommonJS, hence .cjs.
 const { contextBridge, ipcRenderer } = require("electron");
 
@@ -54,5 +54,11 @@ contextBridge.exposeInMainWorld("bridge", Object.freeze({
     status: () => ipcRenderer.invoke("bridge:aibridge.status"),
     call: relay,
     cancel: (id) => ipcRenderer.invoke("bridge:aibridge.cancel", id),
+  }),
+  // Signed updates (phase 2). status: { off, available, version, installed, why }. apply: the shell asks the player
+  // in its own box first and installs only on yes; answers { ok, why, version }.
+  update: Object.freeze({
+    status: () => ipcRenderer.invoke("bridge:update.status"),
+    apply: () => ipcRenderer.invoke("bridge:update.apply"),
   }),
 }));
