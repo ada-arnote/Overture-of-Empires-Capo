@@ -4,17 +4,26 @@
 // What an update carries: the game, never the shell. A version folder holds the folders the app serves
 // (src, site, play, maps, shelf: main.js's SHIPPED line) and tools/capo-mcp.mjs, the script an AI app runs for the
 // Capo bridge. The shell's own code (desktop/), its keys and Electron are not in it: they come only with a new
-// installer. Where the shell itself imports a game file (site/config.js, tools/capo-mcp.mjs), it keeps the copy it
-// shipped with.
+// installer.
 //
-// The base is chosen once, as the app starts, after depot/stage.js's noteStart (which may roll back):
-// the depot's current version if `current` names one that is fully staged, signed by a trusted key, made for
-// this shell or an older one, not marked bad, and not past its failed starts; else the shipped copy (ROOT).
-// Every file served from a version is checked against its manifest's SHA-256 as it is read.
+// Code the shell runs in its own process always comes from the shipped copy, by design, even where it is a game
+// file: site/config.js, site/ai.js, src/story/wire.js, and the in-process bridge (tools/capo-mcp.mjs with
+// src/story/bridge.js). That process has Node's full rights; an update is code for the sandboxed pages only, so
+// running an update's file there would widen what an update can do. Two kinds of value must still agree:
+//   - Values the player sees, such as VERSION: the shell reads them from the served copy as text, through the
+//     manifest check, and never runs it (servedVersion below; About shows it).
+//   - What the pages and the shell's own code must agree on (the bridge's /capo/ calls, the AI request shapes): an
+//     update that changes them needs this shell's code too, so its head must name a newer minShell: it then waits
+//     for a new installer. A shell older than minShell keeps the shipped copy.
+//
+// The base is chosen once, as the app starts, after depot/stage.js's noteStart (which counts the start and, on the
+// third start after two failed ones, falls back): the depot's current version if `current` names one that is
+// fully staged, signed by a trusted key, made for this shell or an older one, and not marked bad; else the
+// shipped copy (ROOT). Every file served from a version is checked against its manifest's SHA-256 as it is read.
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { checkHead, checkManifest, sha256 } from "./depot/verify.js";
-import { readCurrent, readLearnedKeys, TRIES, versionDir } from "./depot/stage.js";
+import { readCurrent, readLearnedKeys, versionDir } from "./depot/stage.js";
 
 /** The one file outside the served folders that an update carries: the AI app bridge's script. */
 export const BRIDGE_SCRIPT = "tools/capo-mcp.mjs";
@@ -40,11 +49,10 @@ export async function chooseGame(o) {
   const { depot, root, keys = [], shell, channel } = o;
   let cur;
   try { cur = await readCurrent(depot); } catch { cur = null; }
-  if (!cur) return shippedCopy(root, NO_UPDATE);
+  // No version current: none was installed, or the only one failed twice (noteStart said so in words).
+  if (!cur?.version) return shippedCopy(root, NO_UPDATE);
   const v = cur.version;
   if (cur.bad.includes(v)) return shippedCopy(root, `Version ${v} is marked bad.`);
-  // noteStart has counted this start. More than TRIES means TRIES starts failed and there was no previous version.
-  if (cur.tries > TRIES) return shippedCopy(root, `Version ${v} did not start ${TRIES} times.`);
   try {
     const dir = versionDir(depot, v), meta = path.join(dir, ".depot");
     const [headBytes, sigBytes, manifestBytes] = await Promise.all(["head.json", "head.json.sig", "manifest.json"].map((f) => readFile(path.join(meta, f))));
@@ -96,4 +104,18 @@ export function createServe(game, shipped, types) {
     return { bytes, type: types[path.extname(full).toLowerCase()] };
   }
   return { resolve, read, broken: () => bad };
+}
+
+/**
+ * The game version the served copy states: VERSION in its site/config.js, read as text through serve (so a version's
+ * file is checked against its manifest) and never run. Answers fallback (the shipped VERSION) if it cannot be read.
+ */
+export async function servedVersion(serve, fallback) {
+  try {
+    const f = await serve.read("/site/config.js");
+    const m = f && /^export const VERSION = "(\d{1,9}\.\d{1,9}\.\d{1,9})";\s*$/m.exec(f.bytes.toString("utf8"));
+    return m ? m[1] : fallback;
+  } catch {
+    return fallback;
+  }
 }

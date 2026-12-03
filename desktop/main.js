@@ -13,7 +13,7 @@ import { createAibridge } from "./aibridge.js";
 import { createWinstate, MIN, restore, settle } from "./winstate.js";
 import { about, LICENCE_URL, menu, shortcuts } from "./menu.js";
 import { CHANNEL, createUpdates } from "./updates.js";
-import { BRIDGE_SCRIPT, chooseGame, createServe, NO_UPDATE } from "./game.js";
+import { BRIDGE_SCRIPT, chooseGame, createServe, NO_UPDATE, servedVersion } from "./game.js";
 import { UPDATE_KEYS } from "./keys/update-keys.js";
 import { createQuit } from "./quit.js";
 import { SOURCE_URL, VERSION } from "../site/config.js";
@@ -78,6 +78,9 @@ async function applyUpdate() {
 async function showAbout() {
   if (!win || win.isDestroyed()) return;
   const a = about({ shell: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome }, updates?.status());
+  // The game's version is the served copy's (game.js, servedVersion), which an installed update may change.
+  const v = serve ? await servedVersion(serve, VERSION) : VERSION;
+  if (v !== VERSION) a.detail = a.detail.replace(`Version ${VERSION}.`, `Version ${v}, from an update. The app came with ${VERSION}.`);
   const { response } = await dialog.showMessageBox(win, { type: "info", ...a, defaultId: 0, cancelId: 0, noLink: true });
   if (response === 1) shell.openExternal(SOURCE_URL);
   if (response === 2 && !win.isDestroyed()) {

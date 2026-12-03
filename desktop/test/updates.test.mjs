@@ -175,6 +175,41 @@ test("two failed starts roll back to the previous version, and say so", async (t
   await u.started();
 });
 
+test("two failed starts with no version before go back to the app's own copy, and say so", async (t) => {
+  const { dir, ch, make, up } = await setup(t);
+  const root = `${dir}/depot`;
+  const broken = await make("1.2.0");
+  ch.serve(broken);
+  assert.equal((await up().apply(async () => true)).ok, true);
+  // Start 1 and start 2 run 1.2.0 and never reach a loaded page; start 3 goes back.
+  assert.deepEqual(await up().starting(), { version: "1.2.0", rolledBack: false });
+  assert.deepEqual(await up().starting(), { version: "1.2.0", rolledBack: false });
+  let u = up();
+  assert.deepEqual(await u.starting(), { version: null, rolledBack: true, from: "1.2.0" });
+  const said = "The update to version 1.2.0 did not start twice, so the app went back to its own copy.";
+  assert.equal(u.status().why, `${said} Updates have not been checked yet.`);
+  const cur = await readCurrent(root);
+  assert.equal(cur.version, null);
+  assert.deepEqual(cur.bad, ["1.2.0"]);
+  // The check says the shipped copy is what runs, and the broken version is not offered again.
+  let s = await u.check();
+  assert.equal(s.installed, "1.0.0");
+  assert.equal(s.available, false);
+  assert.equal(s.why, `${said} Version 1.2.0 failed to start here before. It will not be installed again.`);
+  assert.doesNotMatch(s.why, /newest version/);
+  // A later, newer version still installs.
+  ch.serve(await make("1.3.0"));
+  u = up();
+  await u.starting();
+  s = await u.check();
+  assert.equal(s.installed, "1.0.0");
+  assert.equal(s.available, true);
+  const r = await u.apply(async () => true);
+  assert.equal(r.ok, true, r.why);
+  assert.equal((await readCurrent(root)).version, "1.3.0");
+  assert.deepEqual((await readCurrent(root)).bad, ["1.2.0"]);
+});
+
 test("a start count that cannot be written does not stop the app", async (t) => {
   const dir = await tempDir(t);
   const u = createUpdates({ root: `${dir}/nul\0bad`, url: URL0, keys: ["ab".repeat(32)], shell: "0.1.0", shipped: "1.0.0", fetch: async () => { throw new Error("offline"); } });
