@@ -85,6 +85,18 @@ const freePort = () => new Promise((ok, no) => {
   const s = createServer().once("error", no).listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); });
 });
 
+/** One DevTools call over Node's WebSocket. */
+async function cdp(url, method, params = {}) {
+  const ws = new WebSocket(url);
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  try {
+    return await new Promise((ok) => {
+      ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === 1) ok(d); };
+      ws.send(JSON.stringify({ id: 1, method, params }));
+    });
+  } finally { ws.close(); }
+}
+
 /**
  * Start the app once on a profile, wait until it is up and About has been written (after the start is counted and
  * the update check has run), read the page, then stop it. Answers { href, title, about, status, current }.
@@ -95,6 +107,7 @@ export async function run(exe, profile) {
     env: { ...process.env, OVERTURE_E2E_OUT: out }, stdio: "ignore",
   });
   const gone = new Promise((ok) => child.once("exit", ok));
+  let helpers = [];
   try {
     let about = null;
     for (let i = 0; i < 300 && !about; i++) {
@@ -102,25 +115,19 @@ export async function run(exe, profile) {
       if (existsSync(out)) about = JSON.parse(readFileSync(out, "utf8").split("\n")[0]);
     }
     if (!about) throw new Error("the app did not come up in 30 seconds");
-    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-    const page = list.find((t) => t.type === "page" && t.url.startsWith("overture://app/"));
+    const at = `http://127.0.0.1:${port}`;
+    // The app's own processes, so a helper that outlives the tree kill is stopped too.
+    const { webSocketDebuggerUrl: browser } = await (await fetch(`${at}/json/version`)).json();
+    helpers = ((await cdp(browser, "SystemInfo.getProcessInfo")).result?.processInfo ?? []).map((p) => p.id);
+    const page = (await (await fetch(`${at}/json/list`)).json()).find((t) => t.type === "page" && t.url.startsWith("overture://app/"));
     if (!page) throw new Error("no app page to read");
-    const ws = new WebSocket(page.webSocketDebuggerUrl);
-    await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
-    const ask = (expression) => new Promise((ok) => {
-      const id = Math.floor(Math.random() * 1e9);
-      ws.addEventListener("message", function on(m) {
-        const d = JSON.parse(m.data);
-        if (d.id === id) { ws.removeEventListener("message", on); ok(d.result?.result?.value); }
-      });
-      ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
-    });
-    const seen = await ask("(async () => ({ href: location.href, title: document.title, status: window.bridge ? await window.bridge.update.status() : null }))()");
-    ws.close();
+    const expression = "(async () => ({ href: location.href, title: document.title, status: window.bridge ? await window.bridge.update.status() : null }))()";
+    const seen = (await cdp(page.webSocketDebuggerUrl, "Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
     return { ...seen, about, current: current(profile) };
   } finally {
-    if (child.exitCode === null) execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    try { execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch { /* gone already, or part of the tree was */ }
     await gone;
+    for (const id of helpers) { try { process.kill(id); } catch { /* gone already */ } }
     await sleep(500); // let the profile's files go
   }
 }
