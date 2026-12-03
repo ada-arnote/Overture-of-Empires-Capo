@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import a scenario from another game: the story game's screen for it. The steps are plain code in src/import/flow.js;
-// this page shows them. Pick a bundle file, see the receipt (what matched, what was kept, rewritten or dropped, and
-// whose work it is), optionally have the player's AI rewrite the prose, edit the title and blurb, then save.
+// this page shows them. Pick a bundle file (.json, or a .zip holding one), see the receipt (what matched, what was kept,
+// rewritten or dropped, and whose work it is), optionally have the player's AI rewrite the prose, edit the title and
+// blurb, then save. Or write your own: a title, a date, a world, house rules and countries (src/import/owntext.js).
 // The file is read in this page and sent nowhere. With an AI, only the prose goes to it.
 import { FILE_MOST, finish, importBundle, ourMap, rewrite, rewriteParts } from "../src/import/flow.js";
+import { bundleFromZip, isZip } from "../src/import/zip.js";
+import { OWN, OWN_CALLS, ownText } from "../src/import/owntext.js";
 import { creditLine, creditWhere } from "../src/story/scenarios.js";
 
 let mapOnce = null;
@@ -20,13 +23,14 @@ const frame = () => new Promise((r) => setTimeout(r, 30)); // lets the page show
 export function importView(o) {
   const { el, button } = o, box = el("div", undefined, "importer"), say = el("p", "", "note");
   say.setAttribute("role", "status");
-  const file = el("input"); file.type = "file"; file.accept = ".json,application/json"; file.hidden = true;
+  const file = el("input"); file.type = "file"; file.accept = ".json,.zip,application/json,application/zip"; file.hidden = true;
   file.setAttribute("aria-label", "Bundle file");
   const pick = button("Choose a bundle file", () => file.click(), "go"), backRow = el("div", undefined, "row");
-  backRow.append(pick, button("Back", o.back), file);
+  backRow.append(pick, button("Write your own", () => ownForm()), button("Back", o.back), file);
   const shown = el("div");
   box.append(el("h2", "Import a scenario from another game"),
-    el("p", "Choose a scenario bundle saved by another game, as a .json file. Zip files come later. The file is read here and sent nowhere.", "note"),
+    el("p", "Choose a scenario bundle saved by another game, as a .json file or a .zip holding one. The file is read here and sent nowhere.", "note"),
+    el("p", "Or write your own: a title, a start date, the world, your house rules and a list of countries. This reads no other game's files.", "note"),
     backRow, say, shown);
 
   file.onchange = async () => {
@@ -36,7 +40,15 @@ export function importView(o) {
     if (f.size > FILE_MOST) { say.textContent = "That file is too big to read."; return; }
     say.textContent = "Reading the bundle and matching its map to ours. This can take a few seconds.";
     let raw, map;
-    try { raw = JSON.parse(await f.text()); } catch { say.textContent = "That file is not JSON, so it is not a bundle this importer reads."; return; }
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    if (isZip(bytes) || /\.zip$/i.test(f.name)) {
+      let z;
+      try { z = await bundleFromZip(bytes); } catch { z = { ok: false, why: "That zip could not be read." }; }
+      if (!z.ok) { say.textContent = z.why; return; }
+      raw = z.raw;
+    } else {
+      try { raw = JSON.parse(new TextDecoder().decode(bytes)); } catch { say.textContent = "That file is not JSON, so it is not a bundle this importer reads."; return; }
+    }
     try { map = await ourWorld(); } catch (e) { say.textContent = e.message; return; }
     await frame();
     let r;
@@ -124,6 +136,65 @@ export function importView(o) {
     shown.replaceChildren(el("h3", "Report card"), card, verdict, ...(who ? [who] : []), el("h3", "What came across"), lists,
       el("h3", "Whose work it is"), credit, licence, aiBox, el("h3", "Title and blurb"), tl, title, bl, blurb, saveRow);
     const head = shown.querySelector("h3"); head.tabIndex = -1; head.focus({ preventScroll: false }); // the keyboard and a screen reader land on the receipt
+  }
+  // ---- your own text: the form, then a receipt like the bundle's ----
+  const field = (label, id, tag, n, hint) => {
+    const l = el("label", label), f = el(tag, undefined, "plain");
+    l.htmlFor = id; Object.assign(f, { id, maxLength: n }); if (tag === "textarea") f.rows = 4; else f.type = "text";
+    if (hint) f.placeholder = hint;
+    return [l, f];
+  };
+  function ownForm() {
+    const [tl, title] = field("Title", "own-title", "input", OWN.title, "The Long Peace");
+    const [dl, start] = field("Start date", "own-start", "input", OWN.date, "1 March 1914");
+    const [wl, world] = field("The world as the story begins", "own-world", "textarea", OWN.world);
+    const [rl, rules] = field("House rules, one to a line", "own-rules", "textarea", OWN.rules);
+    const [cl, countries] = field("Countries, one to a line: Name: a note. Write Name = one of ours to rename one of our countries.", "own-countries", "textarea", OWN.list, "France: tired of war\nAlbion = United Kingdom: proud and broke");
+    const inv = el("input"), il = el("label");
+    inv.type = "checkbox"; inv.id = "own-invented"; il.htmlFor = "own-invented"; il.append(inv, " The world is invented, not ours");
+    const useAI = el("input"), al = el("label");
+    useAI.type = "checkbox"; useAI.id = "own-ai"; useAI.checked = !!o.ai; al.htmlFor = "own-ai"; al.append(useAI, ` Let your AI shape it (${OWN_CALLS} calls at most)`);
+    const row = el("div", undefined, "row");
+    row.append(button("Make the scenario", async () => {
+      say.textContent = useAI.checked && o.ai ? `Asking your AI. This takes ${plural(OWN_CALLS, "call")} at most.` : "Making the scenario.";
+      let map;
+      try { map = await ourWorld(); } catch (e) { say.textContent = e.message; return; }
+      const r = await ownText({ title: title.value, start: start.value, world: world.value, rules: rules.value, countries: countries.value, invented: inv.checked }, map, useAI.checked && o.ai ? (p) => o.ai.ask(p) : null);
+      if (!r.ok) { say.textContent = r.why; return; }
+      say.textContent = r.why ? `The AI stopped: ${r.why} Your text, cut to length, stands where it did not answer.` : `Made: ${r.scenario.title}. Check the receipt, then save.`;
+      ownReceipt(r, map);
+    }, "go"), button("Back", o.back));
+    shown.replaceChildren(el("h3", "Your own text"), tl, title, dl, start, wl, world, rl, rules, cl, countries, il, ...(o.ai ? [al] : [el("p", "No AI is connected, so your text is cut to length and marked not rewritten. Countries are matched to ours by name.", "note")]), row);
+    title.focus();
+  }
+  function ownReceipt(r, map) {
+    const s = r.scenario, u = el("ul"), lists = el("div");
+    if (r.kind === "world") u.append(el("li", `An invented world, drawn from its recipe with the seed ${s.world.seed}. Its countries are made on the map; your list shaped them.`));
+    else for (const c of r.countries) u.append(el("li", c.how === "ours" ? `${c.name}: ours.` : c.how === "renamed" ? `${c.name}: our ${map.countries[c.code]}, renamed (from ${c.by}).` : `${c.name}: not on our map, so it holds no land. It is kept as a fact.`));
+    if (r.kind === "map" && !r.countries.length) u.append(el("li", "No countries listed: the map stands as it is."));
+    const list = (t, items) => { if (!items.length) return; const d = el("details"), x = el("ul"); d.open = true; d.append(el("summary", `${t}: ${items.length}`)); for (const i of items) x.append(el("li", i)); d.append(x); lists.append(d); };
+    list("Kept", r.receipt.kept); list("Rewritten by your AI", r.receipt.rewritten); list("Not rewritten", r.receipt.notRewritten.map((t) => `${t}: cut to length, not rewritten`)); list("Trimmed", r.receipt.trimmed);
+    const asked = el("p", r.calls ? `Your AI was asked ${plural(r.calls, "time")}.` : "No AI was asked.", "note");
+    shown.replaceChildren(el("h3", "Countries"), u, el("h3", "What came across"), lists, asked, el("p", "It is your own work: yours to share.", "note"), ...saveBox(s, map));
+    const head = shown.querySelector("h3"); head.tabIndex = -1; head.focus({ preventScroll: false });
+  }
+  /** The title and blurb, the player's to edit, and Save: the last gate is finish() again. */
+  function saveBox(s, map) {
+    const title = el("input", undefined, "plain"), blurb = el("textarea", undefined, "plain");
+    Object.assign(title, { type: "text", maxLength: 60, value: s.title, id: "import-title" });
+    Object.assign(blurb, { maxLength: 200, rows: 3, value: s.blurb, id: "import-blurb" });
+    const tl = el("label", "Title"), bl = el("label", "Blurb, up to 200 characters");
+    tl.htmlFor = "import-title"; bl.htmlFor = "import-blurb";
+    const saveRow = el("div", undefined, "row");
+    saveRow.append(button("Save the scenario", async () => {
+      const t = title.value.replace(/\s+/g, " ").trim();
+      if (!t) { say.textContent = "Give the scenario a title."; title.focus(); return; }
+      const done = finish({ ...s, title: t, blurb: blurb.value.replace(/\s+/g, " ").trim() }, map);
+      if (!done.ok) { say.textContent = done.why; return; }
+      say.textContent = "Saving.";
+      await o.save(done.scenario);
+    }, "go"), button("Back", o.back));
+    return [el("h3", "Title and blurb"), tl, title, bl, blurb, saveRow];
   }
   return box;
 }
