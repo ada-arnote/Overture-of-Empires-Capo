@@ -2,7 +2,8 @@
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
-// its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address.
+// its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address
+// (one exception, behind CREDIT_LINKS_ON_SHELF: the two addresses in a scenario's credit).
 import { crosses } from "./line.js";
 
 export const KIND = "capo-shelf", INDEX = "capo-shelf-index";
@@ -19,6 +20,29 @@ const ID = /^[a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])$/, DATE = /^\d{4}-\d{2}-\d{2}$/
 const ADDRESS = /\b[a-z][a-z0-9+.-]*:\/\/|\b(?:mailto|javascript):|\bwww\d?\.|\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|gg|xyz|info|app|dev|tv|uk|ru|cn|link|site|online|club|shop|live|onion|ly)\b/i;
 const MAIL = /[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/i;
 const line = (v, n) => (typeof v === "string" ? v.replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim() : "").slice(0, n);
+
+// ---- the one exception (import hook): a Capo scenario's or story's credit may name where the work and its licence are ----
+/**
+ * The owner's switch. While true, a scenario or story entry may hold a web address in exactly two places, its data's
+ * credit.source and credit.licenceUrl, each https, with no spaces, quotes or @, and under its cap. Every other text in
+ * the entry is checked as before. Set to false and those two addresses are refused like any other.
+ * Approved by the owner (ruling 162): on.
+ */
+export const CREDIT_LINKS_ON_SHELF = true;
+/** A web address a credit may hold: https, then only the characters an address is made of (no quote, no @). */
+export const CREDIT_LINK = /^https:\/\/[A-Za-z0-9\-._~:/?#[\]!$&()*+,;=%]+$/;
+/** The longest each credit address may be, in characters. */
+export const CREDIT_LINK_MOST = { source: 300, licenceUrl: 120 };
+/** Whether this credit address passes the exception. */
+export const creditLinkOk = (k, v) => CREDIT_LINKS_ON_SHELF && Object.hasOwn(CREDIT_LINK_MOST, k) && typeof v === "string" && v.length <= CREDIT_LINK_MOST[k] && CREDIT_LINK.test(v);
+/** The entry as the text check reads it: the credit addresses that pass the exception are left out, nothing else. */
+function withoutCreditLinks(e) {
+  const c = e.data?.credit;
+  if (!CREDIT_LINKS_ON_SHELF || e.game !== "capo" || !["scenario", "story"].includes(e.type) || !c || typeof c !== "object" || Array.isArray(c)) return e;
+  const out = { ...c };
+  for (const k of Object.keys(CREDIT_LINK_MOST)) if (creditLinkOk(k, c[k])) out[k] = "";
+  return { ...e, data: { ...e.data, credit: out } };
+}
 const fail = (why) => ({ ok: false, why });
 
 /** Every piece of text in a value, keys included, however deep. */
@@ -72,7 +96,7 @@ export function checkEntry(e) {
     if (!resultOk(e.result) || e.result.moves !== d.moves.length) return fail("A replay must say how many moves it has and who won.");
   } else if (e.result !== undefined) return fail("Only a replay carries a result.");
   let texts;
-  try { texts = textsOf(e); } catch { return fail("The entry is nested too deep."); }
+  try { texts = textsOf(withoutCreditLinks(e)); } catch { return fail("The entry is nested too deep."); }
   for (const t of texts) { const why = refused(t); if (why) return fail(`Refused: ${why}.`); }
   return { ok: true, entry: e };
 }

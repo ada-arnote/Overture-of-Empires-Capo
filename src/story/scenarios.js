@@ -10,6 +10,8 @@ import { altText, checkAlt } from "./overlay.js";
 import { keepScript } from "./beats.js";
 // round 3 hook: a scenario saved from a game carries the countries founded in it
 import { keepLands } from "./polity.js";
+// import hook: the credit's two web addresses follow the shelf's rule for them
+import { CREDIT_LINK, CREDIT_LINK_MOST, refused } from "./shelf.js";
 
 export const SCENARIOS = [
   {
@@ -63,6 +65,31 @@ export const FICTION = "Fiction: a starting point for a story game. Not news and
 const LIMIT = { title: 60, blurb: 200, opening: 1000, owners: 3000, wars: 60, treaties: 120, facts: 20, fact: 400, history: 500 };
 const text = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 
+// ---- the credit: who made the work a scenario came from, under what licence, and that it was changed ----
+/** Caps for each part of a credit, in characters. */
+export const CREDIT = { author: 80, title: 120, source: CREDIT_LINK_MOST.source, licence: 40, licenceUrl: CREDIT_LINK_MOST.licenceUrl, changes: 200 };
+const one = (v, n) => (typeof v === "string" ? v.replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "");
+/**
+ * A credit read from a file, or null. Plain text, cut to its caps. Only `source` and `licenceUrl` may hold a web
+ * address: https, no spaces, under the cap, else left empty. Any other part naming an address or an email is left
+ * empty. A credit that crosses the hard line is not kept at all.
+ */
+export function checkCredit(c) {
+  if (!c || typeof c !== "object" || Array.isArray(c)) return null;
+  const link = (k) => (typeof c[k] === "string" && c[k].length <= CREDIT[k] && CREDIT_LINK.test(c[k]) ? c[k] : "");
+  const words = (k) => { const t = one(c[k], CREDIT[k]); return refused(t) ? "" : t; };
+  if (["author", "title", "licence", "changes", "source", "licenceUrl"].some((k) => crosses(one(c[k], 400)))) return null;
+  const out = { author: words("author"), title: words("title"), source: link("source"), licence: words("licence"), licenceUrl: link("licenceUrl"), changes: words("changes") };
+  return out.author || out.title || out.licence ? out : null;
+}
+/** The credit as one short line of plain text: "From <title> by <author>, <licence>. Changed by import." */
+export function creditLine(c) {
+  if (!c) return "";
+  return `From ${c.title || "an untitled work"}${c.author ? ` by ${c.author}` : ""}, ${c.licence || "no licence given"}.${c.changes ? ` ${c.changes}` : ""}`;
+}
+/** Where the work and its licence are, as plain text to read, never a link. */
+export const creditWhere = (c) => [c?.source && `Source: ${c.source}`, c?.licenceUrl && `Licence: ${c.licenceUrl}`].filter(Boolean).join(". ");
+
 /** The world as it stands in a game, as a scenario others can start from. */
 export function scenarioFrom(g, meta) {
   return {
@@ -72,6 +99,7 @@ export function scenarioFrom(g, meta) {
     facts: (g.facts || []).map((f) => ({ text: f.text })), might: { ...(g.might || {}) }, custom: g.custom ? { ...g.custom } : null, ...(g.world ? { world: g.world } : {}),
     ...(Object.keys(g.lands || {}).length ? { lands: structuredClone(g.lands) } : {}), // round 3 hook
     ...(meta.beats?.length ? { beats: keepScript(meta.beats).map(({ text, when, from }) => ({ text, when, from })) } : {}), // features hook
+    ...(checkCredit(g.credit) ? { credit: checkCredit(g.credit) } : {}), // import hook: the work it came from stays credited
   };
 }
 
@@ -103,8 +131,8 @@ export function checkScenario(s, isCountry, isProvince) {
   // where pairs of countries stand as the story opens, -3 to 3 (authored starts): a war or a treaty speaks for itself
   const rel = Object.fromEntries(Object.entries(s.rel && typeof s.rel === "object" ? s.rel : {}).filter(([p, n]) => pairOk(p) && Number.isInteger(n) && n >= -3 && n <= 3 && n !== 0).slice(0, 200).map(([p, n]) => [p.split("|").sort().join("|"), n]));
   if (custom && !Object.values(owners).includes(custom.code)) return { ok: false, why: "The scenario's own country holds no land." };
-  return { ok: true, scenario: { kind: "capo-scenario", v: 1, id: text(s.id, 80) || `file-${title}`, title, blurb: text(s.blurb, LIMIT.blurb), opening: text(s.opening, LIMIT.opening), start: s.start, owners, wars, treaties, facts, might, rel, custom, ...(world ? { world } : {}), ...(alt ? { alt, balance: text(s.balance, 500) } : {}), ...(keepScript(s.beats).length ? { beats: keepScript(s.beats) } : {}), ...(Object.keys(made).length ? { lands: made } : {}) } }; // features hook: beats; round 3 hook: lands
+  return { ok: true, scenario: { kind: "capo-scenario", v: 1, id: text(s.id, 80) || `file-${title}`, title, blurb: text(s.blurb, LIMIT.blurb), opening: text(s.opening, LIMIT.opening), start: s.start, owners, wars, treaties, facts, might, rel, custom, ...(world ? { world } : {}), ...(alt ? { alt, balance: text(s.balance, 500) } : {}), ...(keepScript(s.beats).length ? { beats: keepScript(s.beats) } : {}), ...(Object.keys(made).length ? { lands: made } : {}), ...(checkCredit(s.credit) ? { credit: checkCredit(s.credit) } : {}) } }; // features hook: beats; round 3 hook: lands; import hook: credit
 }
 
 /** Every piece of text in a scenario, for the hard-line check. */
-export const scenarioText = (s) => [s.title, s.blurb, s.opening, s.custom?.name, s.custom?.history, ...s.facts.map((f) => f.text), s.balance, ...altText(s.alt), ...(s.beats || []).map((b) => b.text), ...Object.values(s.lands || {}).map((l) => l.name)].filter(Boolean);
+export const scenarioText = (s) => [s.title, s.blurb, s.opening, s.custom?.name, s.custom?.history, ...s.facts.map((f) => f.text), s.balance, ...altText(s.alt), ...(s.beats || []).map((b) => b.text), ...Object.values(s.lands || {}).map((l) => l.name), s.credit?.author, s.credit?.title, s.credit?.licence, s.credit?.changes].filter(Boolean);
