@@ -3,7 +3,7 @@
 // Opens the existing pages from an app-only origin (overture://app), offline, with the shell's rules from the
 // plan (3.5): context isolation, a sandboxed page, one narrow bridge, no other network, every permission refused
 // unless a feature needs it.
-import { app, BrowserWindow, ipcMain, protocol, safeStorage, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, safeStorage, screen, session, shell } from "electron";
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,9 @@ import { createSaves } from "./saves.js";
 import { createKeys } from "./keys.js";
 import { createAi, keyed } from "./ai.js";
 import { createAibridge } from "./aibridge.js";
+import { createWinstate, MIN, restore, settle } from "./winstate.js";
+import { about, LICENCE_URL, menu } from "./menu.js";
+import { SOURCE_URL } from "../site/config.js";
 import { createServer } from "node:http";
 import { loadTokens, makeBridge } from "../tools/capo-mcp.mjs";
 
@@ -42,22 +45,61 @@ async function resolve(p) {
 
 protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
 
+// One copy of the app at a time: a second launch hands over to the first, which comes to the front, and quits.
+const first = app.requestSingleInstanceLock();
+if (!first) app.quit();
+let win = null;
+app.on("second-instance", () => {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+});
+
 const fromApp = (url) => typeof url === "string" && url.startsWith(ORIGIN + "/");
 const external = (url) => { try { return ["https:", "mailto:"].includes(new URL(url).protocol); } catch { return false; } };
 
-function open() {
-  const win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 800, minHeight: 600, backgroundColor: "#1b1a17", title: "Overture of Empires",
+const HOME = `${ORIGIN}/site/index.html`;
+const DEV = process.env.OVERTURE_DEV === "1" && !app.isPackaged;
+
+// The About box: the app's name, versions, maker, licence and source. Credits are the home page's own.
+async function showAbout() {
+  if (!win || win.isDestroyed()) return;
+  const a = about({ shell: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome });
+  const { response } = await dialog.showMessageBox(win, { type: "info", ...a, defaultId: 0, cancelId: 0, noLink: true });
+  if (response === 1) shell.openExternal(SOURCE_URL);
+  if (response === 2 && !win.isDestroyed()) {
+    win.webContents.once("did-finish-load", () => win.webContents.executeJavaScript(
+      'const d = document.querySelector("details.credits"); if (d) { d.open = true; d.scrollIntoView(); }').catch(() => {}));
+    win.loadURL(HOME);
+  }
+}
+
+async function open(winstate) {
+  // The size, place and maximised state of the last run; the place only if it is still on a connected display.
+  const at = restore(await winstate.load(), screen.getAllDisplays().map((d) => d.workArea));
+  win = new BrowserWindow({
+    width: at.width, height: at.height, ...(at.x !== undefined && { x: at.x, y: at.y }), minWidth: MIN.width, minHeight: MIN.height,
+    show: false, backgroundColor: "#1b1a17", title: "Overture of Empires",
     webPreferences: { preload: path.join(HERE, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, spellcheck: false },
   });
-  win.removeMenu();
+  if (at.maximized) win.maximize();
+  win.show();
   // Leaving the app origin: web and mail links go to the system browser, everything else is dropped.
   win.webContents.on("will-navigate", (e, url) => { if (!fromApp(url)) { e.preventDefault(); if (external(url)) shell.openExternal(url); } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (external(url)) shell.openExternal(url); return { action: "deny" }; });
-  win.loadURL(`${ORIGIN}/site/index.html`);
+  // The state is written before the window goes: the close waits for it once, then goes on (the page may still stop it).
+  let letGo = false;
+  win.on("close", (e) => {
+    if (letGo) { letGo = false; return; }
+    e.preventDefault();
+    const w = win;
+    winstate.save(settle(at, { ...w.getNormalBounds(), maximized: w.isMaximized() })).finally(() => { letGo = true; if (!w.isDestroyed()) w.close(); });
+  });
+  win.loadURL(HOME);
 }
 
 app.whenReady().then(() => {
+  if (!first) return;
   protocol.handle(SCHEME, async (req) => {
     const u = new URL(req.url);
     if (u.host !== "app" || req.method !== "GET") return new Response("Not found", { status: 404 });
@@ -90,7 +132,7 @@ app.whenReady().then(() => {
   };
   const keys = createKeys(data, keyed(), crypt), ai = createAi({ root: data, keys, fetch: globalThis.fetch });
   handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(),
-    can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress",
+    can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress", "ai.models",
       "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel"] }));
   handle("bridge:saves.write", (kind, name, data) => saves.write(kind, name, data));
   handle("bridge:saves.list", (kind) => saves.list(kind));
@@ -112,6 +154,7 @@ app.whenReady().then(() => {
   });
   handle("bridge:ai.cancel", (askId) => ai.cancel(askId));
   handle("bridge:ai.setAddress", (preset, base) => ai.setAddress(preset, base));
+  handle("bridge:ai.models", (preset) => ai.models(preset));
 
   // The Capo bridge, in this process on 127.0.0.1 (aibridge.js). The page reaches it only through call(): the shell
   // adds the page token, which never reaches a page. A streamed answer comes back as bridge:aibridge.line events.
@@ -133,7 +176,13 @@ app.whenReady().then(() => {
   handle("bridge:aibridge.cancel", (id) => { relays.get(id)?.abort(); return true; });
   app.on("will-quit", () => { aibridge.stop(); });
 
-  open();
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menu({
+    home: () => { if (win && !win.isDestroyed()) win.loadURL(HOME); },
+    about: () => { showAbout(); },
+    source: () => { shell.openExternal(SOURCE_URL); },
+    licence: () => { shell.openExternal(LICENCE_URL); },
+  }, { dev: DEV })));
+  open(createWinstate(data));
 });
 
 app.on("window-all-closed", () => app.quit());

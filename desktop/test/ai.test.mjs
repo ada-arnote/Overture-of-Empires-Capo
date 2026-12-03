@@ -168,3 +168,56 @@ test("a rate refusal carries the wait the service asked for", async (t) => {
   const got = await ai.ask({ preset: "groq" }, "x");
   assert.deepEqual([got.kind, got.wait], ["rate", 7000]);
 });
+
+// ---- models: the list behind Check connection ----
+async function lister(t, { keys = {}, answer } = {}) {
+  const root = await mkdtemp(path.join(tmpdir(), "oe-ai-models-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const calls = [];
+  const fetch = async (url, init) => { calls.push({ url, init }); return answer(url, init); };
+  return { calls, ai: createAi({ root, keys: fakeKeys(keys), fetch }) };
+}
+
+test("models: the service's list, by the same request the page makes, with the key added by the shell", async (t) => {
+  const { ai, calls } = await lister(t, { keys: { openai: KEY }, answer: () => reply({ data: [{ id: "gpt-5-mini" }, { id: "gpt-5" }, { id: "gpt-5" }, { id: 7 }, { id: "bad\nname" }] }) });
+  assert.deepEqual(await ai.models("openai"), { models: ["gpt-5-mini", "gpt-5"] });
+  assert.equal(calls[0].url, "https://api.openai.com/v1/models");
+  assert.equal(calls[0].init.method, "GET");
+  assert.equal(calls[0].init.body, undefined);
+  assert.equal(calls[0].init.redirect, "error");
+  assert.equal(calls[0].init.headers.Authorization, `Bearer ${KEY}`);
+  const g = await lister(t, { keys: { gemini: KEY }, answer: () => reply({ models: [{ name: "models/gemini-2.5-flash", supportedGenerationMethods: ["generateContent"] }, { name: "models/embed", supportedGenerationMethods: ["embedContent"] }] }) });
+  assert.deepEqual(await g.ai.models("gemini"), { models: ["gemini-2.5-flash"] });
+  assert.equal(g.calls[0].init.headers["x-goog-api-key"], KEY);
+  assert.ok(!g.calls[0].url.includes(KEY), "the key is never in the address");
+});
+
+test("models: no key, a refused key, nothing answering, and a service that lists nothing", async (t) => {
+  const none = await lister(t, { answer: () => reply({ data: [] }) });
+  assert.equal((await none.ai.models("openai")).kind, "key");
+  assert.equal(none.calls.length, 0, "no call without a key");
+  const bad = await lister(t, { keys: { groq: KEY }, answer: () => reply({ error: { message: `Invalid API key: ${KEY}` } }, 401) });
+  const got = await bad.ai.models("groq");
+  assert.equal(got.kind, "key");
+  assert.ok(!JSON.stringify(got).includes(KEY), "the key is taken out of the error");
+  const off = await lister(t, { answer: () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }); } });
+  const local = await off.ai.models("ollama");
+  assert.equal(local.kind, "blocked");
+  assert.match(local.error, /ECONNREFUSED/);
+  const empty = await lister(t, { keys: { groq: KEY }, answer: () => reply("nope", 404) });
+  assert.deepEqual(await empty.ai.models("groq"), { models: [] });
+  const junk = await lister(t, { keys: { groq: KEY }, answer: () => reply("<html>") });
+  assert.deepEqual(await junk.ai.models("groq"), { models: [] });
+  await assert.rejects(() => empty.ai.models("nope"), /refused/);
+  await assert.rejects(() => empty.ai.models({ preset: "groq" }), /refused/);
+});
+
+test("models: the custom preset lists only from the address saved in the shell", async (t) => {
+  const { ai, calls } = await lister(t, { keys: { custom: KEY }, answer: () => reply({ data: [{ id: "local-model" }] }) });
+  assert.equal((await ai.models("custom")).kind, "address");
+  assert.equal(calls.length, 0);
+  await ai.setAddress("custom", "127.0.0.1:8000/v1");
+  assert.deepEqual(await ai.models("custom"), { models: ["local-model"] });
+  assert.equal(calls[0].url, "http://127.0.0.1:8000/v1/models");
+  assert.equal(calls[0].init.headers.Authorization, `Bearer ${KEY}`);
+});

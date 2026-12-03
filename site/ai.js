@@ -292,8 +292,16 @@ export async function ask(r, prompt, signal, o = {}) {
 export async function check(r, signal) {
   const p = presetOf(r), base = baseOf(r), key = keyOf(r), t0 = Date.now();
   let models = [];
-  if (await viaShell()) await keying; // the app lists no models: it makes only the one-word call below
-  else if (reachable(base) && (key || p.local || p.custom)) {
+  if (await viaShell()) {
+    await keying;
+    if (shell.ai.models && (await can()).includes("ai.models") && !p.plugin && reachable(base)) { // the shell lists them and adds the key
+      await shellAddress(p, base);
+      let got;
+      try { got = await shell.ai.models(p.id); } catch { got = null; } // refused: no list, and the one-word call below says why
+      if (got?.error && ["key", "credit", "denied", "blocked"].includes(got.kind)) throw fail(got.kind, scrub(String(got.error)));
+      if (Array.isArray(got?.models)) models = got.models.filter((m) => typeof m === "string").slice(0, 200);
+    }
+  } else if (reachable(base) && (key || p.local || p.custom)) {
     let res;
     try { res = await fetch(`${base}/models`, { signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", headers: SHAPES[p.shape].head(key) }); }
     catch { throw signal?.aborted ? stopped("stop") : unreachable(p, base); }

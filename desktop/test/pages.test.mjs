@@ -37,18 +37,18 @@ async function app(t, { answers = [], can } = {}) {
   const root = await mkdtemp(path.join(tmpdir(), "oe-pages-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const calls = [], queue = [...answers];
-  const fetch = async (url, init) => { calls.push({ url: String(url), headers: init.headers, body: JSON.parse(init.body) }); const a = queue.length > 1 ? queue.shift() : queue[0]; return typeof a === "function" ? a(url, init) : a.clone(); };
+  const fetch = async (url, init) => { calls.push({ url: String(url), method: init.method, headers: init.headers, body: init.body ? JSON.parse(init.body) : null }); const a = queue.length > 1 ? queue.shift() : queue[0]; return typeof a === "function" ? a(url, init) : a.clone(); };
   const keys = createKeys(root, keyed(), crypt), ai = createAi({ root, keys, fetch });
   const ab = createAibridge({ root, makeBridge, loadTokens, createServer, fetch: globalThis.fetch, script: SCRIPT, runner: { command: "node", env: {} }, port: 0 });
   t.after(() => ab.stop());
   const relays = new Map();
   const shell = {
-    info: async () => ({ kind: "desktop", version: "0.0.0", can: can || ["info", "keys.set", "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress", "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel"] }),
+    info: async () => ({ kind: "desktop", version: "0.0.0", can: can || ["info", "keys.set", "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress", "ai.models", "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel"] }),
     saves: {},
     keys: { set: async (p, k) => clone(await keys.set(clone(p), clone(k))), has: async (p) => keys.has(clone(p)), forget: async (p) => clone(await keys.forget(clone(p))) },
     ai: {
       ask: async (route, prompt, opts) => { const { onText, ...rest } = opts || {}; return clone(await ai.ask(clone(route), prompt, clone({ ...rest, ...(onText && { stream: true }) }), onText ? (p) => onText(clone(p)) : null)); },
-      cancel: async (id) => ai.cancel(id), setAddress: async (p, b) => ai.setAddress(p, b),
+      cancel: async (id) => ai.cancel(id), setAddress: async (p, b) => ai.setAddress(p, b), models: async (p) => clone(await ai.models(clone(p))),
     },
     aibridge: {
       start: async () => clone(await ab.start()), stop: async () => ab.stop(), status: async () => clone(ab.status()), cancel: async (id) => { relays.get(id)?.abort(); return true; },
@@ -153,13 +153,15 @@ test("Stop reaches the shell, which stops the call; check connects the custom se
   assert.equal((await asked.catch((x) => x)).kind, "stop");
   assert.equal(calls.length, 1);
   // The custom server: its address goes to the shell, which keeps only one on this computer.
-  const { calls: c2 } = await app(t, { answers: [json({ choices: [{ message: { content: "READY" }, finish_reason: "stop" }] })] });
+  const { calls: c2 } = await app(t, { answers: [json({ data: [{ id: "here-model" }] }), json({ choices: [{ message: { content: "READY" }, finish_reason: "stop" }] })] });
   const custom = routeOf("custom", { base: "localhost:8000/v1", route: "none" }); await setKey(custom, KEY);
   const got = await check(custom);
   assert.equal(got.said, "READY");
-  assert.deepEqual(got.models, []);
-  assert.equal(c2[0].url, "http://localhost:8000/v1/chat/completions");
-  assert.equal(c2[0].headers.Authorization, `Bearer ${KEY}`);
+  assert.deepEqual(got.models, ["here-model"], "the shell lists the server's models");
+  assert.equal(c2[0].url, "http://localhost:8000/v1/models");
+  assert.equal(c2[1].url, "http://localhost:8000/v1/chat/completions");
+  assert.equal(c2[1].body.model, "here-model", "no model given: the first one listed");
+  for (const c of c2) assert.equal(c.headers.Authorization, `Bearer ${KEY}`);
   const far = routeOf("custom", { base: "https://api.openai.com/v1" });
   assert.equal((await ask(far, "x", undefined, noWait).catch((x) => x)).kind, "address");
 });
@@ -190,4 +192,30 @@ test("the MCP bridge in the app: started by the shell, no pasted token, a whole 
   await new Promise((ok) => setTimeout(ok, 50));
   stop.abort("stop");
   assert.equal((await second.catch((x) => x)).kind, "stop");
+});
+
+test("Check connection in the app lists the service's models through the shell, which adds the key", async (t) => {
+  fresh();
+  const { calls, said } = await app(t, { answers: [json({ data: [{ id: "llama-3.3-70b-versatile" }, { id: "qwen-big" }] }), json({ choices: [{ message: { content: "READY" }, finish_reason: "stop" }] })] });
+  const r = routeOf("groq"); await setKey(r, KEY);
+  const got = await check(r);
+  assert.deepEqual(got.models, ["llama-3.3-70b-versatile", "qwen-big"]);
+  assert.equal(got.said, "READY");
+  assert.equal(calls[0].url, "https://api.groq.com/openai/v1/models");
+  assert.equal(calls[0].method, "GET");
+  assert.equal(calls[0].headers.Authorization, `Bearer ${KEY}`);
+  assert.ok(!said().includes(KEY), "the page keeps no key");
+  // A refused key stops the check with the service's own words, the key taken out.
+  const { calls: c2 } = await app(t, { answers: [json({ error: { message: `Invalid API key ${KEY}` } }, 401)] });
+  const r2 = routeOf("groq"); await setKey(r2, KEY);
+  const e = await check(r2).catch((x) => x);
+  assert.equal(e.kind, "key");
+  assert.ok(!e.message.includes(KEY));
+  assert.equal(c2.length, 1, "no one-word call after a refused key");
+  // A shell without models: the one-word call alone, as before.
+  const { calls: c3 } = await app(t, { answers: [json({ choices: [{ message: { content: "READY" }, finish_reason: "stop" }] })], can: ["info", "keys.set", "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress"] });
+  const r3 = routeOf("groq"); await setKey(r3, KEY);
+  assert.deepEqual((await check(r3)).models, []);
+  assert.equal(c3.length, 1);
+  assert.match(c3[0].url, /chat\/completions$/);
 });
