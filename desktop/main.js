@@ -3,11 +3,13 @@
 // Opens the existing pages from an app-only origin (overture://app), offline, with the shell's rules from the
 // plan (3.5): context isolation, a sandboxed page, one narrow bridge, no other network, every permission refused
 // unless a feature needs it.
-import { app, BrowserWindow, ipcMain, protocol, session, shell } from "electron";
+import { app, BrowserWindow, ipcMain, protocol, safeStorage, session, shell } from "electron";
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createSaves } from "./saves.js";
+import { createKeys } from "./keys.js";
+import { createAi, keyed } from "./ai.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE); // the repository: the same files the website ships
@@ -62,24 +64,41 @@ app.whenReady().then(() => {
     return new Response(await readFile(file), { headers: { "Content-Type": TYPES[path.extname(file).toLowerCase()], "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });
   });
 
-  // Offline in the spike: no page request leaves this computer. AI calls come back in phase 1, made by the shell.
+  // No page request leaves this computer. AI calls are made by the shell (bridge.ai.ask) with Node's fetch in this
+  // process, which this rule does not see: it covers only the pages' own requests.
   session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] }, (_d, done) => done({ cancel: true }));
   // Every permission refused except copying to the clipboard and full screen.
   const allowed = new Set(["clipboard-sanitized-write", "fullscreen"]);
   session.defaultSession.setPermissionRequestHandler((_wc, perm, done) => done(allowed.has(perm)));
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => allowed.has(perm));
 
-  // Every bridge call checks that it comes from the app origin. saves.js checks the arguments.
+  // Every bridge call checks that it comes from the app origin. saves.js, keys.js and ai.js check the arguments.
   const handle = (channel, fn) => ipcMain.handle(channel, (e, ...args) => {
     if (!fromApp(e.senderFrame?.url)) throw new Error("refused");
     return fn(...args);
   });
-  const saves = createSaves(app.getPath("userData"));
-  handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(), can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove"] }));
+  const data = app.getPath("userData"), saves = createSaves(data);
+  // Keys are encrypted by the system (DPAPI on Windows). On Linux, "basic_text" is a fixed password, not a keychain:
+  // treated as no encryption, so no key is kept.
+  const crypt = {
+    available: () => safeStorage.isEncryptionAvailable() && !(process.platform === "linux" && safeStorage.getSelectedStorageBackend?.() === "basic_text"),
+    encrypt: (text) => safeStorage.encryptString(text),
+    decrypt: (buf) => safeStorage.decryptString(buf),
+  };
+  const keys = createKeys(data, keyed(), crypt), ai = createAi({ root: data, keys, fetch: globalThis.fetch });
+  handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(),
+    can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress"] }));
   handle("bridge:saves.write", (kind, name, data) => saves.write(kind, name, data));
   handle("bridge:saves.list", (kind) => saves.list(kind));
   handle("bridge:saves.read", (id) => saves.read(id));
   handle("bridge:saves.remove", (id) => saves.remove(id));
+  // keys.reveal is not here: no call hands a key back to a page.
+  handle("bridge:keys.set", (preset, key) => keys.set(preset, key));
+  handle("bridge:keys.has", (preset) => keys.has(preset));
+  handle("bridge:keys.forget", (preset) => keys.forget(preset));
+  handle("bridge:ai.ask", (route, prompt, opts) => ai.ask(route, prompt, opts));
+  handle("bridge:ai.cancel", (askId) => ai.cancel(askId));
+  handle("bridge:ai.setAddress", (preset, base) => ai.setAddress(preset, base));
 
   open();
 });
