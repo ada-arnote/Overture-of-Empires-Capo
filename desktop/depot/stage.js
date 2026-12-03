@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The depot on disk: stage a version, check every file, switch one pointer last, fall back after two
-// failed starts. FORMAT.md is the spec. Plain node:fs, no Electron, no network: the caller hands in
+// failed starts (a version gets two starts; if neither reaches noteGoodStart, the third start falls back). FORMAT.md is the spec. Plain node:fs, no Electron, no network: the caller hands in
 // fetchChunk(entry, i, head), which returns the bytes of one chunk from wherever it gets them.
 //
 // Under root:
 //   versions/<v>.partial/   a version being staged (kept on failure, so the next try resumes)
 //   versions/<v>/           a staged and checked version; .depot/ inside holds its head, signature, manifest
-//   current                 the pointer: { version, previous, tries, bad, issued }, written by temp file and rename
+//   current                 the pointer: { version, previous, tries, bad, issued }, written by temp file and rename.
+//                           version null: no version is current and the shipped copy runs, but bad and issued are
+//                           kept (a version that failed twice with none before it to go back to).
 //   keys.json               rotation records: the signed heads that named a next key, checked on every read
 //   install.lock            held while an install runs: { pid, time, token }
 import { createHash, randomBytes } from "node:crypto";
@@ -15,6 +17,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 import { CHUNK, checkChunk, checkDigest, checkHead, checkManifest, chunkLength, isVersion, parseTime, rotatedKeys } from "./verify.js";
 
+/** Failed starts a version gets: after this many, the next start falls back. */
 export const TRIES = 2;
 /** A lock older than this is stale, even if its process still runs. */
 export const LOCK_STALE = 60 * 60 * 1000;
@@ -64,7 +67,10 @@ export async function writeAtomic(file, data) {
   }
 }
 
-/** The pointer, or null if nothing is installed (or the pointer cannot be read). */
+/**
+ * The pointer, or null if nothing was ever installed (or the pointer cannot be read). A pointer whose version is
+ * null (the only version failed twice) answers version null with its bad list and issued time.
+ */
 export async function readCurrent(root) {
   let c;
   try {
@@ -72,11 +78,12 @@ export async function readCurrent(root) {
   } catch {
     return null;
   }
-  if (!c || !isVersion(c.version)) return null;
+  if (!c || (c.version !== null && !isVersion(c.version))) return null;
+  const none = c.version === null;
   return {
     version: c.version,
-    previous: isVersion(c.previous) ? c.previous : null,
-    tries: Number.isInteger(c.tries) && c.tries >= 0 ? c.tries : 0,
+    previous: !none && isVersion(c.previous) ? c.previous : null,
+    tries: !none && Number.isInteger(c.tries) && c.tries >= 0 ? c.tries : 0,
     bad: Array.isArray(c.bad) ? c.bad.filter(isVersion) : [],
     issued: parseTime(c.issued) === null ? null : c.issued,
   };
@@ -299,7 +306,7 @@ async function installLocked(root, opts) {
 
   const count = { fetched: 0, reused: 0, kept: 0 };
   const part = partialDir(root, v);
-  const oldDir = cur ? versionDir(root, cur.version) : null;
+  const oldDir = cur?.version ? versionDir(root, cur.version) : null;
   try {
     await mkdir(part, { recursive: true });
     for (const e of m.manifest.files)
@@ -336,21 +343,24 @@ async function installLocked(root, opts) {
 
 /**
  * Call when the app starts, before it loads the current version. Counts the start.
- * If the last TRIES starts never reached noteGoodStart, the pointer goes back to the previous version
- * and the failed one is marked bad. Returns { version, rolledBack, from? } (version null if none).
+ * tries is the number of this version's starts that never reached noteGoodStart. Once it is TRIES (two failed
+ * starts), this start (the third) falls back: the failed version is marked bad and the pointer goes to the previous
+ * version, or, if there is none on disk, to no version (version null: the shipped copy runs).
+ * Returns { version, rolledBack, from? } (version null if none).
  */
 export async function noteStart(root) {
   const cur = await readCurrent(root);
-  if (!cur) return { version: null, rolledBack: false };
-  if (cur.tries >= TRIES && cur.previous && (await exists(versionDir(root, cur.previous)))) {
+  if (!cur?.version) return { version: null, rolledBack: false };
+  if (cur.tries >= TRIES) {
+    const back = cur.previous && (await exists(versionDir(root, cur.previous))) ? cur.previous : null;
     await writeCurrent(root, {
-      version: cur.previous,
+      version: back,
       previous: null,
-      tries: 1,
+      tries: back ? 1 : 0,
       bad: [...cur.bad, cur.version],
       issued: cur.issued,
     });
-    return { version: cur.previous, rolledBack: true, from: cur.version };
+    return { version: back, rolledBack: true, from: cur.version };
   }
   await writeCurrent(root, { ...cur, tries: cur.tries + 1 });
   return { version: cur.version, rolledBack: false };
@@ -359,7 +369,7 @@ export async function noteStart(root) {
 /** Call once the app has started well. Clears the count of failed starts. */
 export async function noteGoodStart(root) {
   const cur = await readCurrent(root);
-  if (!cur || cur.tries === 0) return;
+  if (!cur?.version || cur.tries === 0) return;
   await writeCurrent(root, { ...cur, tries: 0 });
 }
 

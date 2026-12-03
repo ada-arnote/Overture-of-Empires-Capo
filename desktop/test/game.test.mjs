@@ -7,7 +7,7 @@ import { mkdir, readFile, rename, rm, symlink, truncate, writeFile } from "node:
 import path from "node:path";
 import { fetcher, keyPair, release, tempDir } from "../depot/test/fixtures.mjs";
 import { install, noteGoodStart, noteStart, readCurrent, versionDir, writeAtomic } from "../depot/stage.js";
-import { BRIDGE_SCRIPT, chooseGame, createServe, NO_UPDATE, servable } from "../game.js";
+import { BRIDGE_SCRIPT, chooseGame, createServe, NO_UPDATE, servable, servedVersion } from "../game.js";
 import { carried, signPack } from "../tools/build.mjs";
 
 const SHIPPED = new Set(["src", "site", "play", "maps", "shelf"]);
@@ -173,26 +173,57 @@ test("two failed starts return to the previous version, or to the shipped copy",
   assert.equal(await s.title(await s.choose()), "One");
   await noteGoodStart(s.depot);
 
-  // With no version before it, the shipped copy is next.
-  await noteStart(s.depot); // fails
+  // With no version before it, the shipped copy is next: starts 1 and 2 serve the version, start 3 does not.
+  assert.deepEqual(await noteStart(s.depot), { version: "1.0.0", rolledBack: false }); // start 1 fails
   assert.equal(await s.title(await s.choose()), "One");
-  await noteStart(s.depot); // fails again
+  assert.deepEqual(await noteStart(s.depot), { version: "1.0.0", rolledBack: false }); // start 2 fails
   assert.equal(await s.title(await s.choose()), "One");
-  await noteStart(s.depot);
+  assert.deepEqual(await noteStart(s.depot), { version: null, rolledBack: true, from: "1.0.0" }); // start 3
   const g = await s.choose();
   assert.equal(g.fromDepot, false);
-  assert.match(g.why, /did not start 2 times/);
+  assert.equal(g.why, NO_UPDATE); // updates.js says why, once
   assert.equal(await s.title(g), "Shipped");
+  const cur = await readCurrent(s.depot);
+  assert.equal(cur.version, null);
+  assert.deepEqual(cur.bad, ["1.0.0"]);
+  await noteStart(s.depot);
+  assert.equal(await s.title(await s.choose()), "Shipped");
 
-  // A newer version installs over it; when that one fails twice, the previous one comes back.
+  // A newer version installs over it and is served.
   await s.put("1.1.0", "Two");
   await noteStart(s.depot);
   assert.equal(await s.title(await s.choose()), "Two");
+  await noteGoodStart(s.depot);
+
+  // When a newer one fails twice, the version before it comes back.
+  await s.put("1.2.0", "Three");
   await noteStart(s.depot);
-  assert.equal((await noteStart(s.depot)).rolledBack, true);
-  // 1.0.0 is back as current, with this start counted: it is served again.
-  assert.equal(await s.title(await s.choose()), "One");
-  assert.deepEqual((await readCurrent(s.depot)).bad, ["1.1.0"]);
+  assert.equal(await s.title(await s.choose()), "Three");
+  await noteStart(s.depot);
+  assert.equal(await s.title(await s.choose()), "Three");
+  assert.deepEqual(await noteStart(s.depot), { version: "1.1.0", rolledBack: true, from: "1.2.0" });
+  // 1.1.0 is back as current, with this start counted: it is served again.
+  assert.equal(await s.title(await s.choose()), "Two");
+  assert.deepEqual((await readCurrent(s.depot)).bad, ["1.0.0", "1.2.0"]);
+});
+
+test("the served version is read from the served copy's config, as text, and checked", async (t) => {
+  const s = await setup(t);
+  const config = (v) => Buffer.from(`export const SOURCE_URL = "x";\nexport const VERSION = "${v}";\nexport const BUILD = "dev";\n`);
+  await writeFile(path.join(s.root, "site", "config.js"), config("0.9.0"));
+  const shipped = createServe(await s.choose(), SHIPPED, TYPES);
+  assert.equal(await servedVersion(shipped, "0.9.0"), "0.9.0");
+  await s.put("1.0.0", "One", { fileMap: { ...game("One"), "site/config.js": config("0.9.1") } });
+  const g = await s.choose();
+  assert.equal(await servedVersion(createServe(g, SHIPPED, TYPES), "0.9.0"), "0.9.1");
+  // A file that no longer matches its manifest is not read: the shipped version is said.
+  await writeFile(path.join(g.base, "site", "config.js"), config("9.9.9"));
+  const serve = createServe(g, SHIPPED, TYPES);
+  assert.equal(await servedVersion(serve, "0.9.0"), "0.9.0");
+  assert.equal(serve.broken(), true);
+  // No config, or no VERSION line in it: the fallback.
+  await rm(path.join(s.root, "site", "config.js"));
+  assert.equal(await servedVersion(createServe(await s.choose({ keys: [] }), SHIPPED, TYPES), "0.9.0"), "0.9.0");
 });
 
 test("an update pack carries the game folders and the bridge script, never the shell", async (t) => {

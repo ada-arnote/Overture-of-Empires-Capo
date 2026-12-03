@@ -71,7 +71,8 @@ export function createUpdates(o) {
 
   function status() {
     if (off) return { off: true, available: false, version: null, installed: null, why: note ? `${note} ${off}` : off };
-    return last ?? { off: false, available: false, version: null, installed: null, why: "Updates have not been checked yet." };
+    const why = "Updates have not been checked yet.";
+    return last ?? { off: false, available: false, version: null, installed: null, why: note ? `${note} ${why}` : why };
   }
 
   /** Read the channel's head and check it. Never throws. */
@@ -131,13 +132,18 @@ export function createUpdates(o) {
     return applying;
   }
 
-  /** Call as the app starts. Two starts that never reached started() roll back to the previous version. Never throws. */
+  /**
+   * Call as the app starts. After two starts of a version that never reached started(), this one (the third) goes back
+   * to the previous version, or to the app's own copy if there is none. Never throws.
+   */
   let begun = null;
   function starting() {
     begun ??= (async () => {
       try {
         const r = await noteStart(root);
-        if (r.rolledBack) note = `Version ${r.from} did not start twice, so the app went back to version ${r.version}.`;
+        if (r.rolledBack) note = r.version
+          ? `Version ${r.from} did not start twice, so the app went back to version ${r.version}.`
+          : `The update to version ${r.from} did not start twice, so the app went back to its own copy.`;
         return r;
       } catch { return { version: null, rolledBack: false }; }
     })();

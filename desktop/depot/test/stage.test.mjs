@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { LOCK_STALE, install, noteGoodStart, noteStart, prune, readCurrent, readLearnedKeys, versionDir } from "../stage.js";
 import { CHUNK } from "../verify.js";
@@ -194,10 +194,46 @@ test("one failed start, then a good one, does not roll back", async (t) => {
   assert.deepEqual(await noteStart(root), { version: "1.1.0", rolledBack: false });
 });
 
-test("with no previous version, failed starts keep the only version", async (t) => {
-  const { root, a, v1 } = await setup(t);
+test("with no previous version, two failed starts point to no version and mark it bad", async (t) => {
+  const { dir, root, a, v1 } = await setup(t);
   await put(root, v1, a);
-  for (let i = 0; i < 4; i++) assert.equal((await noteStart(root)).version, "1.0.0");
+  // A version gets exactly two starts; the third falls back.
+  assert.deepEqual(await noteStart(root), { version: "1.0.0", rolledBack: false }); // fails
+  assert.deepEqual(await noteStart(root), { version: "1.0.0", rolledBack: false }); // fails again
+  assert.deepEqual(await noteStart(root), { version: null, rolledBack: true, from: "1.0.0" });
+  assert.deepEqual(await readCurrent(root), { version: null, previous: null, tries: 0, bad: ["1.0.0"], issued: issuedOf(v1) });
+  // Later starts and good starts leave it as it is.
+  assert.deepEqual(await noteStart(root), { version: null, rolledBack: false });
+  await noteGoodStart(root);
+  assert.deepEqual(await readCurrent(root), { version: null, previous: null, tries: 0, bad: ["1.0.0"], issued: issuedOf(v1) });
+  // Not installed again; a newer version is, with nothing before it to go back to.
+  assert.match((await put(root, v1, a)).why, /failed to start twice/);
+  const v2 = await release(dir, { version: "1.1.0", key: a, fileMap: files(2) });
+  const r = await put(root, v2, a);
+  assert.equal(r.ok, true, r.why);
+  assert.deepEqual(await readCurrent(root), { version: "1.1.0", previous: null, tries: 0, bad: ["1.0.0"], issued: issuedOf(v2) });
+  assert.deepEqual(await prune(root), ["1.0.0"]);
+});
+
+test("a previous version no longer on disk falls back to no version", async (t) => {
+  const { dir, root, a, v1 } = await setup(t);
+  await put(root, v1, a);
+  const v2 = await release(dir, { version: "1.1.0", key: a, fileMap: files(2) });
+  await put(root, v2, a);
+  await rm(versionDir(root, "1.0.0"), { recursive: true });
+  await noteStart(root);
+  await noteStart(root);
+  assert.deepEqual(await noteStart(root), { version: null, rolledBack: true, from: "1.1.0" });
+  assert.deepEqual((await readCurrent(root)).bad, ["1.1.0"]);
+});
+
+test("a pointer with a version that is not one is nothing installed", async (t) => {
+  const { root } = await setup(t);
+  await mkdir(root, { recursive: true });
+  await writeFile(path.join(root, "current"), JSON.stringify({ version: "x", bad: ["1.0.0"] }));
+  assert.equal(await readCurrent(root), null);
+  await writeFile(path.join(root, "current"), JSON.stringify({ version: null, previous: "1.0.0", tries: 5, bad: ["1.0.0", "y"] }));
+  assert.deepEqual(await readCurrent(root), { version: null, previous: null, tries: 0, bad: ["1.0.0"], issued: null });
 });
 
 const DAY = 24 * 60 * 60 * 1000;
