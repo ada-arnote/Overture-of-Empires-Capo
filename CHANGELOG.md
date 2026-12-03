@@ -2,6 +2,10 @@
 
 What changed in each tagged version of Overture of Empires: Capo, newest first. Each version is a git tag (`v0.5.0`); `git show v0.5.0` has the full detail. How a version is made: `RELEASING.md`.
 
+## Unreleased
+
+- **Contributors:** `src/core/targets.js` lists what the website and the desktop app offer, and `src/core/gate.js` judges a table against it (Traditional only on the web; saves always continue). Nothing calls the gate yet. Tests: `test/gate.test.mjs`.
+
 ## v0.10.13 (2026-11-27): the front page's road map and news, brought up to date
 
 **Players**
