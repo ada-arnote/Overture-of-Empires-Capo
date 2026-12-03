@@ -83,7 +83,7 @@ function hint(T) {
 const pos = (T) => T.match.position, has = (ev, ...k) => ev.some((e) => k.includes(e.kind)), mid = (T) => boardOf(pos(T)).cells.findIndex(([q, r]) => q === 0 && r === 0);
 const LESSON = {
   seed: "lesson 1", kinds: ["you", "gentle"],
-  options: { style: "custom", size: 4, sowing: "rim", reach: 2, span: 10, bonus: "any", overgrow: "pouch", limit: 16, score: "points", swap: false, called: true, hedge: true, first: 0 },
+  options: { style: "custom", size: 4, sowing: "rim", reach: 2, span: 10, bonus: "any", overgrow: "pouch", limit: 16, score: "points", swap: false, called: true, hedge: true, first: 0, tie: "shared" },
   steps: [
     { at: () => $("sources"), or: () => $("sources"), done: (T, ev) => has(ev, "sow"),
       say: "Sow your first plant: choose a kind from your pouch, then an empty cell on the rim of the bed (the light dots), and press the button." },
@@ -112,7 +112,7 @@ const T = createTable({
   // our own game in its genre: its family is named in plain words only
   family: "The Garden is our own abstract game for two: plants on a wheel of kinds, linked along lines, and a ring round a pond. Early: a first playable version, so its rules, looks and name will change. The rules text, names and pictures are our own.",
   about: {
-    classic: "Traditional: the genre as remembered.\nA wide bed of 91 cells round the pond. Sow from your three home beds, shift up to three cells, and close a ring of links round the pond; after 40 turns each, the most links wins, the first gardener adding 1 as the second has the last move. The first plant may go anywhere, and the second gardener may then swap sides.",
+    classic: "Traditional: the genre as remembered.\nA wide bed of 91 cells round the pond. Sow from your three home beds, shift up to three cells, and close a ring of links round the pond; after 40 turns each, the most links wins, the first gardener adding 1 as the second has the last move, and equal counts going to the second. The first plant may go anywhere, and the second gardener may then swap sides.",
     ours: "Capo: our own quick game.\nA bed of 61 cells. Sow on any empty rim cell, shift up to two cells, and close a ring round the pond. Any new link earns a free sow, and a link is a hedge your rival cannot sow into or cross. At the turn limit, 1 point a link standing and 2 for each plant you overgrew. About ten to fifteen minutes.",
     custom: "Custom: your own rules.\nSet every rule yourself: the bed's size, where you sow, how far a plant shifts, how far a link reaches, the free sow, hedges, overgrowth, the turn limit, the count at the end, the swap, and whether a ring in one move is called out.",
   },
@@ -123,6 +123,7 @@ const T = createTable({
     { key: "span", label: "A link reaches", normal: SWITCHES.span.normal, values: SWITCHES.span.values.map((v) => [v, v >= 10 ? "Any length" : `Up to ${v} cells`]) },
     { key: "bonus", label: "Free sow on a new link", normal: SWITCHES.bonus.normal, values: [[true, "After a shift"], ["any", "After any move"], [false, "Off"]] },
     { key: "first", label: "At the count, the first gardener adds", normal: SWITCHES.first.normal, values: SWITCHES.first.values.map((v) => [v, String(v)]) },
+    { key: "tie", label: "Equal counts", normal: SWITCHES.tie.normal, values: [["second", "Go to the second gardener"], ["shared", "Share the garden"]] },
     { key: "hedge", label: "Hedges", normal: SWITCHES.hedge.normal, values: [[false, "Off"], [true, "On: a link cannot be blocked"]] },
     { key: "overgrow", label: "An overgrown plant", normal: SWITCHES.overgrow.normal, values: [["pouch", "Goes back to its pouch"], ["removed", "Is gone"], ["off", "No overgrowing"]] },
     { key: "limit", label: "Turns each", normal: SWITCHES.limit.normal, values: SWITCHES.limit.values.map((v) => [v, String(v)]) },
@@ -206,7 +207,7 @@ const T = createTable({
       r.hedge ? "A link is a hedge: your rival may not sow on the empty cells between your linked plants, or shift onto or across them. Only overgrowing a plant at either end breaks it." : "A rival plant sown or shifted between two of your linked plants cuts the link.",
       !r.bonus ? "There is no free sow in this game." : r.bonus === "any" ? "A move that makes a new link earns one free sow straight after (the free sow itself earns none). You may let it go." : "A shift that makes a new link earns one free sow straight after. You may let it go.",
       "Win by closing a chain of your links right round the pond. The six stones in the pond show how far round each gardener's best chain reaches.",
-      (r.score === "points" ? `Otherwise, after ${r.limit} turns each, count points: 1 for each of your links standing and 2 for each plant you overgrew. Equal points share the garden.` : `Otherwise, after ${r.limit} turns each, the most links standing wins. Equal links share the garden.`) + (r.first ? ` The first gardener adds ${r.first} to their count, as the second has the last move.` : ""),
+      (r.score === "points" ? `Otherwise, after ${r.limit} turns each, count points: 1 for each of your links standing and 2 for each plant you overgrew. Equal points ${r.tie === "second" ? "go to the second gardener" : "share the garden"}.` : `Otherwise, after ${r.limit} turns each, the most links standing wins. Equal links ${r.tie === "second" ? "go to the second gardener" : "share the garden"}.`) + (r.first ? ` The first gardener adds ${r.first} to their count, as the second has the last move.` : ""),
       r.swap ? "The opening: the first plant of the game may be sown on any empty cell of the bed. Then the second gardener may swap sides: the bed turns a sixth so that plant stands on their side, and it becomes theirs. The swap is not counted among the turns, and the first gardener moves next. So open with a plant you would be content to play against." : "There is no swap in this game.",
       r.called ? "When a gardener could close the ring with one move, the game says so to both." : "Rings in one move are not called out in this game.",
       "The first gardener stands on round bases, the second on square ones (eight-sided on the tilted board), and each kind has its own outline, so colour is never the only sign.",

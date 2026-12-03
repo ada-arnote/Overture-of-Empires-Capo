@@ -29,12 +29,13 @@ export const SWITCHES = {
   swap: { values: [true, false], normal: true }, // the second gardener may take the first sow as their own
   called: { values: [true, false], normal: true }, // the game says when a gardener can close the ring with one move
   first: { values: [0, 1, 2], normal: 1 }, // at the count, the first gardener adds this much, as the second has the last move
+  tie: { values: ["shared", "second"], normal: "second" }, // equal counts: the garden is shared, or goes to the second gardener (with first 1, the first's half link)
   hedge: { values: [false, true], normal: false }, // a link grows a hedge: the rival may not sow on the cells between its plants, or shift onto or through them
 };
 const normal = () => Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal]));
 const SETS = {
   classic: () => normal(),
-  ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points", bonus: "any", hedge: true, first: 0 }), // tuned by bot series: see tools/garden.mjs
+  ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points", bonus: "any", hedge: true, first: 0, tie: "shared" }), // tuned by bot series: see tools/garden.mjs
 };
 
 // ---- the bed: cells, lines, the pond, the rim, home beds and the six parts round the pond ----
@@ -300,7 +301,8 @@ export function step(before, m, call = false) {
   if (m.do !== "swap") p.done += 1; // a swap is not counted among the turns: the first gardener, now on the other side, still has the last move
   if (p.done >= 2 * p.rounds) {
     const a = scoreOf(p, 0), b = scoreOf(p, 1), what = p.rule.score === "points" ? "points" : "links";
-    finish(p, a === b ? [0, 1] : [a > b ? 0 : 1], a === b ? `had as many ${what} at the end` : `had the most ${what} at the end`, events);
+    const shared = a === b && p.rule.tie !== "second";
+    finish(p, shared ? [0, 1] : [a > b ? 0 : 1], shared ? `had as many ${what} at the end` : a === b ? `had as many ${what} at the end, and equal counts go to the second gardener` : `had the most ${what} at the end`, events);
     return { position: p, events };
   }
   p.seat = 1 - s;
