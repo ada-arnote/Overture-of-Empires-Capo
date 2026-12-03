@@ -145,3 +145,84 @@ test("calls nobody asked for: a daily cap, said once, and an off switch; calls a
   assert.equal(await ask(r, "q", null, { kind: "chat", unasked: true }), "ok");
   onHeld(null);
 });
+
+// ---- the desk as a screen reader and a narrow screen meet it (WCAG 2.2 AA audit) ----
+class N {
+  constructor(tag) { this.tag = tag; this.kids = []; this.attrs = {}; this.dataset = {}; this.style = {}; this.className = ""; this.textContent = ""; }
+  append(...k) { this.kids.push(...k); } replaceChildren(...k) { this.kids = k; }
+  setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return this.attrs[k] ?? null; } removeAttribute(k) { delete this.attrs[k]; }
+  get all() { return [this, ...this.kids.flatMap((k) => (k instanceof N ? k.all : []))]; }
+  get text() { return [this.textContent, ...this.kids.map((k) => (k instanceof N ? k.text : String(k)))].join(" "); }
+}
+function desk(r) {
+  const { deskPart } = globalThis.__aimore;
+  const said = [], drew = [];
+  const ui = { status: () => { const p = new N("p"); p.className = "note"; p.setAttribute("role", "status"); return p; }, line: (label, input, k) => { const l = new N("label"); l.className = "note field"; input.dataset.k = k; l.append(label, input); return l; }, keep() {}, draw: (k) => drew.push(k), done: (t) => said.push(t) };
+  return { box: deskPart(r, ui), said, drew };
+}
+test("the desk: each backup is a named group that stacks, Move up lands on a field and says so, the cap says what it takes", async () => {
+  globalThis.document = { createElement: (t) => new N(t) };
+  globalThis.Option = class { constructor(t, v) { this.text = t; this.value = v; } };
+  globalThis.__aimore = await import("../site/aimore.js");
+  try {
+    fresh();
+    const r = route({ backups: [{ preset: "groq" }, { preset: "openai" }, { preset: "mistral" }, { preset: "openrouter" }] });
+    const { box, said, drew } = desk(r), all = box.all;
+    const rows = all.filter((n) => n.tag === "li");
+    assert.equal(rows.length, 4);
+    rows.forEach((li, i) => {
+      assert.equal(li.className, "stack", "a backup stacks its fields: no row wider than the sheet");
+      assert.equal(li.getAttribute("role"), "group");
+      const name = li.kids[0];
+      assert.equal(name.textContent, `Backup ${i + 1}`);
+      assert.equal(li.getAttribute("aria-labelledby"), name.id);
+    });
+    assert.equal(new Set(rows.map((li) => li.kids[0].id)).size, 4, "ids are unique");
+    const up = rows[1].all.find((n) => n.tag === "button" && n.textContent === "Move up");
+    up.onclick();
+    assert.deepEqual(r.backups.map((b) => b.preset), ["openai", "groq", "mistral", "openrouter"]);
+    assert.deepEqual(drew, ["backup-0"], "focus goes to the moved row's Service field");
+    assert.equal(rows[0].all.find((n) => n.tag === "select").dataset.k, "backup-0");
+    assert.deepEqual(said, ["Backup 2 moved up."]);
+    const most = all.find((n) => n.dataset.k === "unasked-cap"), wrong = all.find((n) => n.id === most.getAttribute("aria-describedby"));
+    const before = r.cap;
+    most.value = "500"; most.onchange();
+    assert.equal(most.getAttribute("aria-invalid"), "true");
+    assert.equal(wrong.textContent, `Choose 0 to ${CAP.most}.`); assert.equal(wrong.getAttribute("role"), "status");
+    assert.equal(r.cap, before, "an out-of-range limit is not kept");
+    most.value = "12"; most.onchange();
+    assert.equal(most.getAttribute("aria-invalid"), null); assert.equal(wrong.textContent, ""); assert.equal(r.cap, 12);
+    const today = all.find((n) => /^Today: \d+ of /.test(n.textContent));
+    assert.equal(today.getAttribute("role"), "status");
+    assert.equal(today.textContent, "Today: 0 of 12.");
+  } finally { delete globalThis.document; delete globalThis.Option; delete globalThis.__aimore; }
+});
+test("the cost tables: each scroller is a named region the keyboard reaches; Refresh says what it found; an import has its word", async () => {
+  globalThis.document = { createElement: (t) => new N(t) };
+  globalThis.Option = class { constructor(t, v) { this.text = t; this.value = v; } };
+  globalThis.__aimore = await import("../site/aimore.js");
+  try {
+    fresh();
+    serve({ "*": [OK("ok")] });
+    const r = route();
+    await ask(r, "q", null, { kind: "import" });
+    const { box } = desk(r);
+    const show = box.all.find((n) => n.dataset.k === "costs");
+    await show.onclick();
+    const all = box.all, scrollers = all.filter((n) => n.getAttribute("role") === "region");
+    assert.ok(scrollers.length >= 2);
+    for (const s of scrollers) { assert.equal(s.tabIndex, 0); assert.equal(s.getAttribute("aria-label"), s.kids[0].kids[0].textContent, "named by its caption"); }
+    assert.ok(all.some((n) => n.tag === "td" && n.textContent === "Import"), "the Task column says Import");
+    await all.find((n) => n.tag === "button" && n.textContent === "Refresh").onclick();
+    assert.ok(box.all.some((n) => n.getAttribute("role") === "status" && /^Refreshed: 1 call today\.$/.test(n.textContent)));
+  } finally { delete globalThis.document; delete globalThis.Option; delete globalThis.__aimore; }
+});
+test("the game's dialogs carry a name, and the desk's checkbox labels and backup rows are styled for touch and reflow", async () => {
+  const { readFileSync } = await import("node:fs");
+  const game = readFileSync(new URL("../site/game.js", import.meta.url), "utf8"), html = readFileSync(new URL("../site/game.html", import.meta.url), "utf8");
+  assert.match(game, /d\.append\(nameBy\(d, el\("p", text\)\), r\)/, "sure() is named by its question");
+  assert.match(game, /d\.append\(nameBy\(d, el\("h2", title\)\), view, r\)/, "the saves dialog is named by its heading");
+  assert.match(game, /setAttribute\("aria-labelledby", e\.id\)/);
+  assert.match(html, /\.aipanel label:has\(> input\[type="checkbox"\]\) \{ display: flex; align-items: center; gap: 8px; min-height: var\(--tap\) \}/);
+  assert.match(html, /\.list li\.stack \{ display: grid/);
+});
