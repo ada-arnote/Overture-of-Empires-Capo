@@ -49,8 +49,16 @@ const SITES = [
   { where: "legacy.js campaign", kind: "campaign", name: SAVE_NAMES.campaign(record), data: campaignText, file: "banners-campaign-k3f9-2-of-5.json", text: campaignText },
   { where: "ledger.js Export", kind: "ledger", name: SAVE_NAMES.ledger(), data: [{ seed: 1 }], file: "inch-ledger.json", text: '[{"seed":1}]' },
   { where: "table.js Save", kind: "table", name: SAVE_NAMES.table("banners", 12), data: tableText, file: "banners-12.json", text: tableText },
-  { where: "community.js shelf file", kind: "scenario", name: SAVE_NAMES.shelf(entry), data: shelfText, file: "capo-scenario-andean-war-x1y2.json", text: shelfText },
 ];
+
+test("community.js shelf file is always a download, even beside the app's bridge: it is for uploading", async () => {
+  const w = fakeWeb();
+  w.env.bridge = fakeShell().host.bridge; // the desktop app's bridge is there, and the shelf file ignores it
+  await webBridge(w.env).saves.write("shelf", SAVE_NAMES.shelf(entry), shelfText);
+  assert.equal(w.clicks.length, 1);
+  assert.equal(w.clicks[0].download, "capo-scenario-andean-war-x1y2.json");
+  assert.equal(await w.blobs.get(w.clicks[0].href).text(), shelfText);
+});
 
 test("scenario names keep today's fallback for a title with no letters", () => {
   assert.equal(SAVE_NAMES.scenario({ title: "!!!" }), "capo-scenario-untitled");

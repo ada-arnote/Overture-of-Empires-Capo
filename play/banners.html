@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7OqQaEicS0Iz5HRCFKR3Xip6F8Z8xxBekFRTqEIXulI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ml9xsERDBzbXz7SorkpQyfFTtosDfU0QpE0JA07Io9o='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Brass and Banners · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4262,7 +4262,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "006387b9";
+const BUILD = "1c6f5e4f";
 // guide hook (ruling 153.8): each AI service's own pages, for links in the Choose an AI guide (site/aiguide.js). A player
 // follows them in a new tab; the page never fetches them, and its rule does not reach them. Kept above the list of services
 // the page may call, because the gate reads every address after that list's name as one the page calls.
@@ -5811,14 +5811,13 @@ $m[41] = (($x) => {
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
 const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[42];
 const { SOURCE_URL } = $m[31];
-const { SAVE_NAMES, saveTo } = $m[34];
+const { SAVE_NAMES, webBridge } = $m[34];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text, on, cls = "quiet") => { const b = el("button", text, cls); b.type = "button"; b.onclick = on; return b; };
 const dateOf = (iso) => { const d = new Date(`${iso}T00:00:00Z`); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }); };
 const SHORT = { "CC-BY-4.0": "CC BY 4.0", "CC0-1.0": "CC0" };
-const SHELF_KINDS = { scenario: "scenario", story: "story", replay: "table" }; // the bridge's kind of save for each type of shelf file
 const asFile = () => location.protocol === "file:";
 
 /** Fetch one file of the shelf, as text no longer than `most`. */
@@ -5919,7 +5918,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
     const r = checkEntry(entry), text = JSON.stringify(entry, null, 1);
     if (!r.ok) { say.textContent = r.why; return; }
     if (text.length > LIMIT.file[type]) { say.textContent = `That is larger than the shelf takes (${Math.round(text.length / 1000)} of ${LIMIT.file[type] / 1000} thousand characters).`; return; }
-    saveTo(SHELF_KINDS[type], SAVE_NAMES.shelf(entry), text, (t) => { say.textContent = t; });
+    webBridge().saves.write("shelf", SAVE_NAMES.shelf(entry), text); // always a real file, even in the desktop app: it is for uploading
     say.textContent = `Saved as ${entry.id}.json.`;
     offer(entry);
   }, "main");
