@@ -134,11 +134,12 @@ export function ambitionChip(x) {
   const g = x.g(), p = progress(g, x.geo()), b = x.el("button", undefined, "amb");
   b.type = "button"; b.onclick = () => x.open("realm");
   if (g.over) { b.append("Ended"); b.title = "This country's story has ended"; b.onclick = () => endScreen(x, "lost"); return b; }
-  if (!p) { b.append(x.el("span", g.done?.length ? "Choose your next ambition" : "Choose an ambition", "long"), x.el("span", "Goal?", "short")); b.classList.add("ask"); b.setAttribute("aria-label", "Choose an ambition"); return b; }
+  // its name is the words it shows (long, or short on a narrow screen); the title says the rest
+  if (!p) { const ask = g.done?.length ? "Choose your next ambition" : "Choose an ambition"; b.append(x.el("span", ask, "long"), x.el("span", "Goal?", "short")); b.classList.add("ask"); b.title = ask; return b; }
   const bar = x.el("span", undefined, "meter"), fill = x.el("i");
   fill.style.width = `${Math.round((100 * p.have) / p.need)}%`; bar.append(fill);
   b.append(x.el("span", `${p.title} ${p.have}/${p.need}`, "long"), x.el("span", `Goal ${p.have}/${p.need}`, "short"), bar);
-  b.title = `Your ambition: ${p.said}. ${p.have} of ${p.need}.`; b.setAttribute("aria-label", b.title);
+  b.title = `Your ambition: ${p.said}. ${p.have} of ${p.need}.`;
   return b;
 }
 

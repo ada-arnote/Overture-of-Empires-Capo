@@ -5,6 +5,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 ## Unreleased
 
 - Desktop app Home: Continue on a table game in progress resumes it at the same move. The page takes `#continue` in its address and resumes the kept game the way its own Continue button does, then drops the hash; with no game kept, the title page shows. `#t=` links and `#open=` saves are read as before.
+- Accessibility, from the second audit: Grain and Glass says how many goods are left to choose at a 7, and its trade and spoilage buttons are 44 px tall. Capo: Back from Import puts the keyboard on the first screen's heading; the country suggestions are 44 px tall and the chosen country is read out; the Menu button says whether it is open; the ambition button's name is the word it shows, and at 641 to 800 px it reads Goal? so the length select keeps its words; Escape keeps your text at "Discard your text?". About: Install update says what happened and holds the keyboard; its links are 44 px tall; opened at #keys on the website, it puts the keyboard on Keyboard shortcuts. The table games' not-affiliated line is 13 px, not 11.
 
 ## v0.11.0 (2026-12-03): go back and try another path, bring in scenarios, and fairer first games
 

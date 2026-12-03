@@ -97,7 +97,7 @@ export function show(doc, d) {
     if (u.install && d.apply) {
       const b = el(doc, "button", "Install update", "btn small");
       b.type = "button";
-      b.onclick = async () => { b.disabled = true; const r = await d.apply().catch(() => null); box.replaceChildren(el(doc, "p", r?.why || "The update was not installed.")); };
+      b.onclick = async () => { b.disabled = true; const r = await d.apply().catch(() => null); const said = el(doc, "p", r?.why || "The update was not installed."); said.tabIndex = -1; box.replaceChildren(said); said.focus(); }; // the button goes, so the keyboard lands on what happened
       box.append(b);
     }
     box.hidden = false;
@@ -126,7 +126,8 @@ if (globalThis.document?.getElementById("game-keys")) {
       if (keys) document.getElementById("keys").scrollIntoView(); else scrollTo(0, 0);
       head.focus({ preventScroll: true });
     };
-    part();
+    // on the website the browser's own jump to #keys comes at load and takes the focus away, so the heading is focused after it
+    if (document.readyState === "complete") part(); else addEventListener("load", () => setTimeout(part), { once: true });
     addEventListener("hashchange", part);
   });
 }

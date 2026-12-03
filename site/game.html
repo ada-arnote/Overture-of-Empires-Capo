@@ -95,7 +95,7 @@ dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto;
 #start label { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; color: var(--text-3); font-size: var(--fs-2) }
 /* the country step's suggestions, as you type */
 .suggest { list-style: none; margin: 4px 0 0; padding: 4px; max-height: 260px; overflow: auto; border: 1px solid var(--edge); border-radius: var(--r-1); background: var(--raise) }
-.suggest li { display: flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: var(--r-1); color: var(--text); cursor: pointer } .suggest li:hover, .suggest li[aria-selected=true] { background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent) }
+.suggest li { display: flex; align-items: center; min-height: var(--tap); padding: 0 10px; border-radius: var(--r-1); color: var(--text); cursor: pointer } .suggest li:hover, .suggest li[aria-selected=true] { background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent) }
 .modes { display: grid; gap: 6px } #start .modes label { flex-direction: row; align-items: flex-start; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid var(--edge-soft); border-radius: var(--r-1); color: var(--text); background: var(--raise) }
 #start .modes label:has(input:checked) { border-color: var(--accent); background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent) } .modes small { display: block; color: var(--text-3) } .modes input { accent-color: var(--accent) }
 
@@ -117,6 +117,7 @@ dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto;
   #top .date { flex: none } #top .date b { font-size: var(--fs-2) } #top button.go { padding: 0 14px } #top button.connect { flex: none }
 }
 @media (min-width: 641px) and (max-width: 960px) { #top button.connect { display: none } } /* Connect an AI is in the Menu too */
+@media (min-width: 641px) and (max-width: 800px) { #top { gap: 6px } #top button.go { padding: 0 10px } #top .amb { flex: none; min-width: 0 } #top .amb .long { display: none } #top .amb .short { display: inline } } /* the ambition says Goal?, as on a phone, and the gaps narrow, so the length select keeps its words */
 @media (max-width: 640px) {
   #start h1 + .row button { font-size: var(--fs-1) }
   /* two lines: who you are, the date and the menu; then how you play, the length and Advance */

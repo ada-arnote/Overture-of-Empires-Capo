@@ -1015,7 +1015,7 @@ export function createTable(G) {
   $("preset").replaceChildren(...presetKids);
   // words hook (p21-table): the line that says whose game this is not goes to the page's foot, smaller, and stays in view there
   const legal = [...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not ")), ...(G.inspired?.match(/Not affiliated[^.]*\.(?: Our own[^.]*\.)?/) || [])][0];
-  if (legal) { const at = el("span", legal, "legal"); at.id = "legal"; at.style.fontSize = ".86em"; $("foot").prepend(at); }
+  if (legal) { const at = el("span", legal, "legal"); at.id = "legal"; $("foot").prepend(at); }
   linkButton.onclick = linkSheet;
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };
