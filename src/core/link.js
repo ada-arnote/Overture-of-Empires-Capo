@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A whole game as a few hundred bytes, small enough for one chat message. Each move is stored as its place in the
 // list of legal moves, so a link cannot hold a move that is not allowed.
+import { readNeeds } from "./needs.js";
 import { canon } from "./canon.js";
 import { fingerprint } from "./digest.js";
 import { Refusal, createMatch } from "./match.js";
@@ -37,10 +38,12 @@ function check(match, roles) {
   return Array.from({ length: CHECK }, (_, i) => parseInt(f.slice(i * 2, i * 2 + 2), 16));
 }
 
-/** roles: for each seat "host", "friend", "normal" or "easy". look: for each seat the numbers of its colour and icon (a longer list is cut to the seats). */
-export function packGame(match, roles, look) {
+/** roles: for each seat "host", "friend", "normal" or "easy". look: for each seat the numbers of its colour and icon (a longer list is cut to the seats).
+ *  needs: the desktop-only features the table uses (needs.js); left out of the link when there are none. */
+export function packGame(match, roles, look, needs = []) {
+  if (readNeeds(needs) === null) throw new TypeError("needs: up to 8 short lower-case names");
   const salts = match.salts, salted = salts.some(Boolean); // a game played live keeps the salts of its dice (layout 3)
-  const head = new TextEncoder().encode(canon({ g: match.game.id, v: match.game.version, o: match.options, s: match.seed, r: roles, l: look.slice(0, match.options.seats) })), out = [salted ? SALTED : LAYOUT];
+  const head = new TextEncoder().encode(canon({ g: match.game.id, v: match.game.version, o: match.options, s: match.seed, r: roles, l: look.slice(0, match.options.seats), ...(needs.length ? { n: needs } : {}) })), out = [salted ? SALTED : LAYOUT];
   put(out, head.length);
   out.push(...head);
   const list = match.list, again = createMatch(match.game, { options: match.options, seed: match.seed, salts });
@@ -60,7 +63,7 @@ export function packGame(match, roles, look) {
   return Uint8Array.from(out);
 }
 
-/** Returns { match, roles }, or refuses. */
+/** Returns { match, roles, look, needs }, or refuses. */
 export function unpackGame(bytes, games) {
   if (bytes.length > MOST_BYTES) throw broken();
   const r = reader(bytes);
@@ -68,7 +71,7 @@ export function unpackGame(bytes, games) {
   if (layout !== LAYOUT && layout !== SALTED) throw new Refusal("link", "that link was made by a different version of these games");
   let h;
   try { h = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(r.take(r.number()))); } catch { throw broken(); }
-  if (!h || typeof h !== "object" || Object.keys(h).sort().join() !== "g,l,o,r,s,v" || typeof h.s !== "string" || !h.o || typeof h.o !== "object" || Array.isArray(h.o)) throw broken();
+  if (!h || typeof h !== "object" || !["g,l,o,r,s,v", "g,l,n,o,r,s,v"].includes(Object.keys(h).sort().join()) || (h.n !== undefined && !readNeeds(h.n)) || typeof h.s !== "string" || !h.o || typeof h.o !== "object" || Array.isArray(h.o)) throw broken();
   const game = games.find((g) => g.id === h.g);
   if (!game) throw new Refusal("game", "that link is for another game. Open it from that game's page");
   if (game.version !== h.v) throw new Refusal("version", "that link was made by a different version of this game");
@@ -93,7 +96,7 @@ export function unpackGame(bytes, games) {
     match.play(m);
   }
   if (canon([...r.take(CHECK)]) !== canon(check(match, h.r)) || !r.done()) throw broken();
-  return { match, roles: h.r, look: h.l };
+  return { match, roles: h.r, look: h.l, needs: h.n ?? [] };
 }
 
 /** How a game that arrives stands to the one already here: "new" (it goes on from ours), "old" (ours goes further), or "other". */

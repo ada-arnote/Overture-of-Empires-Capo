@@ -14,6 +14,7 @@
 //   allows(position, move) optional: a quick yes or no, for games whose list of moves is long
 //   draws(move)          optional: true when the move shows something hidden without throwing dice (a card from a
 //                        deck shuffled at setup). Such a move counts as rolled, so take back stops at it.
+import { readNeeds } from "./needs.js";
 import { canon, deepFreeze } from "./canon.js";
 import { fingerprint } from "./digest.js";
 import { chance, seedState } from "./random.js";
@@ -123,8 +124,10 @@ export function createMatch(game, { options = {}, seed = "", salts = [] } = {}) 
       if (!Number.isInteger(n) || n < 0 || n >= steps.length) throw new RangeError("no such moment");
       return steps[n].position;
     },
-    save() {
-      return canon({ format: FORMAT, game: game.id, version: game.version, options: chosen, seed: theSeed, moves: played, ...(mixed.some(Boolean) ? { salts: mixed } : {}), end: this.fingerprint() });
+    /** needs: the desktop-only features the game uses (needs.js); left out of the file when there are none. */
+    save(needs = []) {
+      if (readNeeds(needs) === null) throw new TypeError("needs: up to 8 short lower-case names");
+      return canon({ format: FORMAT, game: game.id, version: game.version, options: chosen, seed: theSeed, moves: played, ...(mixed.some(Boolean) ? { salts: mixed } : {}), ...(needs.length ? { needs } : {}), end: this.fingerprint() });
     },
   };
 }
@@ -148,7 +151,9 @@ export function openSave(text, games) {
   if (typeof text !== "string" || text.length > MAX_FILE) throw new Refusal("file", "that file is too large or not text");
   let f;
   try { f = JSON.parse(text); } catch { throw notASave(); }
-  if (!f || typeof f !== "object" || Array.isArray(f) || Object.keys(f).filter((k) => k !== "salts").sort().join() !== FIELDS.join()) throw notASave();
+  if (!f || typeof f !== "object" || Array.isArray(f) || Object.keys(f).filter((k) => k !== "salts" && k !== "needs").sort().join() !== FIELDS.join()) throw notASave();
+  if (f.needs !== undefined && !readNeeds(f.needs)) throw notASave();
+  const needs = f.needs ?? []; // desktop-only features the game uses (needs.js); carried, judged only by the gate
   if (f.salts !== undefined && (!Array.isArray(f.salts) || !Array.isArray(f.moves) || f.salts.length !== f.moves.length || !f.salts.every((s) => s === "" || SALT.test(s)))) throw notASave();
   if (f.format !== FORMAT) throw new Refusal("format", "this save was made by a different version of these games");
   if (!Array.isArray(f.moves) || f.moves.length > MAX_MOVES || typeof f.seed !== "string" || typeof f.end !== "string") throw notASave();
@@ -159,7 +164,7 @@ export function openSave(text, games) {
 
   const match = createMatch(game, { options: f.options, seed: f.seed, salts: f.salts || [] }), total = f.moves.length;
   const fail = (code, index, message) => {
-    if (whenReplayFails({ code, index, total }) === "keep") return { match, warning: `${message}. Kept ${index} of ${total} moves.` };
+    if (whenReplayFails({ code, index, total }) === "keep") return { match, needs, warning: `${message}. Kept ${index} of ${total} moves.` };
     throw new Refusal(code, message);
   };
   for (let i = 0; i < total; i++) {
@@ -169,5 +174,5 @@ export function openSave(text, games) {
     }
   }
   if (match.fingerprint() !== f.end) return fail("end", total, "the moves lead to a different position than the file says");
-  return { match, warning: "" };
+  return { match, needs, warning: "" };
 }
