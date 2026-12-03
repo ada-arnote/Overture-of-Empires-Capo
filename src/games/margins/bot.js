@@ -227,11 +227,11 @@ export function talkOf(p, seat, tier = "normal") {
   });
 }
 
-/** Does a bot accept the bargain `from` offers it? Not from the rival it presses, unless its character breaks its word when it pays. */
+/** Does a bot accept the bargain `from` offers it? Never from the rival it presses: it would only tie its own hands. */
 export function accepts(p, seat, from, tier = "normal") {
   if (tier === "easy" || !bargains(p, seat, from)) return false;
-  const who = characterOf(p, seat).id, { give, ask } = offerOf(p, from, seat);
-  if (victimOf(p, seat) === from) return who === "gambler" || who === "herald";
+  const { give, ask } = offerOf(p, from, seat);
+  if (victimOf(p, seat) === from) return false;
   const gain = give.reduce((n, f) => n + (f.form === "back-move" || f.form === "back-hold" ? 2 : 1), 0), cost = ask.filter((f) => f.form !== "no-strike" && f.form !== "back-move").length;
   return gain >= cost;
 }
