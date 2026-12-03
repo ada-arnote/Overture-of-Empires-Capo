@@ -8,6 +8,7 @@ import { footer } from "./footer.js";
 import { canLock, linkGames, makeLink, newId, readLink } from "./link.js";
 import { BUILD, SOURCE_URL, VERSION } from "./config.js";
 import { SAVE_NAMES, saveTo } from "./bridge.js";
+import { pickSave } from "./savelist.js";
 import { coach } from "./coach.js";
 // figures hook
 import { shelfCredits } from "./shelf.js";
@@ -1017,7 +1018,8 @@ export function createTable(G) {
   addEventListener("pagehide", () => { if (T.match && !T.demo && !T.catching && !T.busy) keep(); });
   $("sheet").onclick = (e) => { if (e.target === $("sheet")) closeSheet(); };
   $("look").onclick = () => menu("settings"); // the looks, all in view, with the other settings
-  $("open").onclick = () => $("file").click();
+  // desktop hook (p14-open): in the app, this game's saves in the app come first; the file picker is "from elsewhere"
+  $("open").onclick = () => pickSave({ kind: "table", only: (e) => e.name.startsWith(`${G.key}-`) && /^\d+$/.test(e.name.slice(G.key.length + 1)), show: (v) => { sheet("Open a saved game", v); return closeSheet; }, open: (data) => openSaved(JSON.stringify(data)), elsewhere: () => $("file").click() });
   $("file").onchange = async () => {
     const f = $("file").files[0];
     $("file").value = "";

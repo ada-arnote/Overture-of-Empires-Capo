@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
+// "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
+// is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
+import { bridge } from "./bridge.js";
+
+const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
+
+/** Whether this bridge can list saves. Once known it is a plain true or false, so a press on the web opens the picker
+ *  at once, inside the press, as browsers ask. */
+export function listable(b = bridge) {
+  if (known.has(b)) return known.get(b);
+  const p = Promise.resolve().then(() => b.info()).then((i) => !!i?.can?.includes("saves.list"), () => false).then((v) => { known.set(b, v); return v; });
+  known.set(b, p);
+  return p;
+}
+listable(); // asked when the page loads
+
+export const sizeWords = (n) => (n < 1024 ? `${n} bytes` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+export const whenWords = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+/** What saves.read gave back when it could not read: { error } and nothing else. */
+const failed = (r) => !r || typeof r !== "object" || (!Array.isArray(r) && typeof r.error === "string" && Object.keys(r).length === 1);
+const WHY = { "not found": "This save is no longer there." };
+
+/**
+ * The list, as an element for the page's own dialog.
+ * o: { kind, open(data, entry) -> maybe a sentence to show on that row, elsewhere(), only(entry) -> keep it?, b, doc, env }
+ */
+export async function savesList(o) {
+  const b = o.b || bridge, doc = o.doc || globalThis.document, env = o.env || globalThis;
+  const el = (tag, text, cls) => { const e = doc.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+  const button = (text, on, cls = "quiet") => { const x = el("button", text, cls); x.type = "button"; x.onclick = on; x.style.minHeight = "44px"; return x; };
+  let all;
+  try { all = (await b.saves.list(o.kind)).filter((e) => !o.only || o.only(e)); } catch { all = null; }
+  const box = el("div", undefined, "stack"), head = el("p"), said = el("p"), ul = el("ul");
+  said.setAttribute("role", "status");
+  ul.setAttribute("aria-label", "Saves in the app");
+  Object.assign(ul.style, { listStyle: "none", padding: "0", margin: "0", display: "grid", gap: "8px" });
+  const other = button("Open a file from elsewhere", () => o.elsewhere());
+  const count = () => { head.textContent = all === null ? "The app's saves could not be listed." : ul.children.length ? "Saves in the app, newest first." : "No saves here in the app yet."; };
+  for (const e of all || []) {
+    const li = el("li"), name = el("b", e.name), about = el("span", `${whenWords(e.when)}, ${sizeWords(e.size)}.`), note = el("span"), row = el("div");
+    Object.assign(li.style, { display: "grid", gap: "4px" });
+    Object.assign(row.style, { display: "flex", flexWrap: "wrap", gap: "8px" });
+    note.setAttribute("role", "status");
+    const show = (t) => { note.textContent = t || ""; };
+    const go = button("Open", async () => {
+      let r;
+      try { r = await b.saves.read(e.id); } catch { r = null; }
+      if (failed(r)) return show(WHY[r?.error] || "This save is damaged.");
+      show("");
+      const back = await o.open(r, e);
+      if (typeof back === "string") show(back);
+    }, "main");
+    go.setAttribute("aria-label", `Open ${e.name}`);
+    // Remove asks for a second press, as Concede does in fable.js: a few seconds, and any other press or key puts it back
+    let armed = false, stop = () => {};
+    const gone = button("Remove", async () => {
+      if (!armed) {
+        armed = true; gone.textContent = "Remove: press again"; show("Press Remove again to move this save to the app's bin.");
+        const off = (ev) => { if (ev?.target === gone) return; stop(); if (armed) { armed = false; gone.textContent = "Remove"; show(""); } };
+        const t = env.setTimeout(off, 4000);
+        stop = () => { env.clearTimeout?.(t); for (const k of ["pointerdown", "keydown", "wheel"]) env.removeEventListener?.(k, off, true); };
+        for (const k of ["pointerdown", "keydown", "wheel"]) env.addEventListener?.(k, off, true);
+        return;
+      }
+      stop(); armed = false;
+      let r;
+      try { r = await b.saves.remove(e.id); } catch { r = null; }
+      if (!r?.ok && r?.error !== "not found") { gone.textContent = "Remove"; return show("Not removed: the app refused it."); }
+      const next = li.nextSibling || li.previousSibling;
+      li.remove();
+      count();
+      said.textContent = `${e.name} moved to the app's bin.`;
+      (next?.querySelector?.("button") || other).focus();
+    }, "quiet danger");
+    gone.setAttribute("aria-label", `Remove ${e.name}`);
+    row.append(go, gone);
+    li.append(name, about, row, note);
+    ul.append(li);
+  }
+  count();
+  box.append(head, ul, said, other);
+  return box;
+}
+
+/**
+ * A page's "open a saved file": the app's list when the bridge can list, else o.elsewhere() at once.
+ * o: savesList's, and show(element) -> a function that closes what show opened (or nothing, for a list shown in place).
+ * The list is closed before o.open runs, so a sentence o.open gives back shows only on a list shown in place.
+ */
+export function pickSave(o) {
+  const b = o.b || bridge, can = listable(b);
+  const go = async (yes) => {
+    if (!yes) return o.elsewhere();
+    let shut = null;
+    const view = await savesList({
+      ...o, b,
+      open: (data, e) => { shut?.(); return o.open(data, e); }, // closed first: what opens may open a dialog of its own
+      elsewhere: () => { shut?.(); o.elsewhere(); },
+    });
+    shut = o.show(view) || null;
+    return view;
+  };
+  return typeof can === "boolean" ? go(can) : can.then(go);
+}
