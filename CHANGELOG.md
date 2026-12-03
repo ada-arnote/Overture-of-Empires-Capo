@@ -5,6 +5,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 ## Unreleased
 
 - **Contributors:** `src/core/targets.js` lists what the website and the desktop app offer, and `src/core/gate.js` judges a table against it (Traditional only on the web; saves always continue). Nothing calls the gate yet. Tests: `test/gate.test.mjs`.
+- **Contributors:** the shared line, phase 0. `node tools/manifest.mjs` prints each game's rules version and the SHA-256 of every file its rules read, plus src/core; `--check file` names any file that changed. `test/replays/` holds 16 short seeded bot games (two per game, made by `node tools/replays.mjs`) that must replay to their fingerprints in Node (`test/replays.test.mjs`) and in a browser (`test/replays.html`; `node tools/browsers.mjs --replays`).
 
 ### The Island Fable: a first game a newcomer can win
 
