@@ -43,6 +43,8 @@ import { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } from "./accep
 // shelf hook: the community shelf, to browse and open scenarios and stories and to share your own (site/community.js, ruling 155)
 import { shareView, shelfView } from "./community.js";
 import { storyOf } from "../src/story/shelf.js";
+// import hook: a scenario from another game's bundle (site/importer.js, src/import/)
+import { importView } from "./importer.js";
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
 import { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } from "./keyless.js";
 
@@ -340,6 +342,15 @@ function shelfSheet(box) {
   box.append(el("h2", "Share to the shelf"), sharing ? shareView(sharing) : el("p", "Nothing to share.", "note"), back);
 }
 // ---- end of the shelf hook ----
+// ---- import hook: a scenario from another game's bundle, read, matched to our map and checked (src/import/flow.js) ----
+/** The import screen, in place of the first screen's wizard. Saved: into the app, or as a download, then opened beside the others. */
+function importStart() {
+  const box = $("start-box"), ai = connected(route) ? { ask: (p) => ask(route, p, new AbortController().signal, { kind: "import" }) } : null;
+  const save = async (s) => { await saveTo("scenario", SAVE_NAMES.scenario(s), s, toast); return takeScenario(s); };
+  box.replaceChildren(el("p", "Overture of Empires", "eyebrow"), importView({ el, button, toast, ai, save, back: startScreen }));
+  land(box.querySelector("h2"));
+}
+// ---- end of the import hook ----
 
 // ---- the first screen: a wizard, as in the original: scenario, country, you, begin ----
 const PALETTE = ["#c9553f", "#d9a43a", "#4f9a6b", "#3f7fb5", "#8a5fb5", "#c46a9a", "#5fb3b0", "#b07a43", "#6f8f3a", "#a33f5f", "#4a5fa8", "#d07f50"];
@@ -401,7 +412,7 @@ function stepScenario(box) {
     if (raw?.kind === "capo-setting") { const c = checkSetting(raw); if (!c.ok) return toast(c.why); raw = { ...settingScenario(c.setting, "first"), kind: "capo-scenario", v: 1, id: `file-${c.setting.id}` }; }
     return takeScenario(raw); // shelf hook: the same way in as a scenario from the shelf
   };
-  const openRow = el("div", undefined, "row"); openRow.append(button("Open a scenario file", () => pickSave({ kind: "scenario", show: (v) => savesDialog("Open a scenario", v), open: scenarioIn, elsewhere: () => file.click() })), button("Community shelf", shelfStart), file); // shelf hook
+  const openRow = el("div", undefined, "row"); openRow.append(button("Open a scenario file", () => pickSave({ kind: "scenario", show: (v) => savesDialog("Open a scenario", v), open: scenarioIn, elsewhere: () => file.click() })), button("Community shelf", shelfStart), button("Import from another game", importStart), file); // shelf hook; import hook
   for (const [title, what] of SOON) { const l = el("label"), t = el("span"); l.style.opacity = ".55"; t.append(el("b", `${title}: coming soon`), el("small", what)); l.append(t); list.append(l); }
   const sa = scen(), about = el("div");
   if (sa.credit) about.append(el("p", [creditLine(sa.credit), creditWhere(sa.credit)].filter(Boolean).join(" ") + (creditWhere(sa.credit) ? "." : ""), "note")); // import hook: plain text, never a link
