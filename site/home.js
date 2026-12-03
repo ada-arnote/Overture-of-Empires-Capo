@@ -7,12 +7,13 @@
 // checks the id and opens it the way its own list of saves does (site/savelist.js openHanded). Only the id goes in the
 // address, never the save itself.
 // Games in progress: each page keeps its game in this browser's storage, under the same origin as this page. The story game
-// keeps one under STORY_KEY and opens it on its own; each table game keeps one under capo-<key>-2 (site/table.js) and offers
-// it on its first screen as Continue. Home only reads them: it never writes or removes one.
+// keeps one under STORY_KEY and opens it on its own; each table game keeps one under capo-<key>-2 (site/table.js), and its
+// row links with "#continue", which resumes it as the page's own Continue does (site/savelist.js continueHanded).
+// Home only reads them: it never writes or removes one.
 import { makeBridge } from "./bridge.js";
 import { VERSION } from "./config.js";
 import { guard } from "./guard.js";
-import { SAVE_ID, whenWords } from "./savelist.js";
+import { CONTINUE, SAVE_ID, whenWords } from "./savelist.js";
 
 const PLAY = "../play/";
 
@@ -111,7 +112,7 @@ export function going(store) {
     try { f = JSON.parse(k.save); } catch { continue; }
     if (!f || f.game === undefined || !Array.isArray(f.moves)) continue;
     const n = f.moves.length;
-    out.push({ key: g.key, game: g.name, who: null, line: n ? `${plural(n, "move")} in.` : "Just begun.", page: pageOf(g.key) });
+    out.push({ key: g.key, game: g.name, who: null, line: n ? `${plural(n, "move")} in.` : "Just begun.", page: `${pageOf(g.key)}${CONTINUE}` });
   }
   return out;
 }
@@ -122,13 +123,12 @@ export function storyLine(s, countries = {}) {
   return `${who}, turn ${s.turn}${s.date && dateWords(s.date) ? `, ${dateWords(s.date)}` : ""}.`;
 }
 
-/** One game in progress under Continue. The story game opens it on its own; a table game shows it as Continue on its first screen. */
+/** One game in progress under Continue. The story game opens it on its own; a table game's link (#continue) resumes it. */
 export function goingRow(g) {
-  const story = g.key === "game";
   return h("li", { class: "h-save h-going" },
     h("h3", {}, g.game),
-    h("p", {}, story ? g.line : `${g.line} Open it, then press Continue.`),
-    h("a", { class: "btn small", href: g.page }, story ? "Continue" : "Open", h("span", { class: "vh" }, `: ${g.game}`)));
+    h("p", {}, g.line),
+    h("a", { class: "btn small", href: g.page }, "Continue", h("span", { class: "vh" }, `: ${g.game}`)));
 }
 
 /** One row under Continue. */

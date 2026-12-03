@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Db40dUkjBrsijt/dC+CE3t5/4FtWyVQcN09N7Spwakc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-D4wEqgp1IVAx4wGLoyqvWPVCXstoYIDO3BgYeJBN0Nw='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Brass and Banners · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4344,7 +4344,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "79a67691";
+const BUILD = "4bdf73dd";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4779,6 +4779,22 @@ function pickSave(o) {
   return typeof can === "boolean" ? go(can) : can.then(go);
 }
 
+// ---- the game a page keeps, resumed from its address: "#continue" (site/home.js's Continue, in the app) ----
+// No data comes with it. The page resumes its kept game the way its own Continue button does, or shows its title page.
+
+const CONTINUE = "#continue";
+
+/**
+ * Takes "#continue" off the page's address and calls resume(), the page's own Continue. Any other hash is left alone.
+ * o: { resume(), loc, hist }. Answers what resume() answered, or null when the hash was not "#continue".
+ */
+function continueHanded(o) {
+  const loc = o.loc || globalThis.location, hist = o.hist || globalThis.history;
+  if (loc?.hash !== CONTINUE) return null;
+  hist.replaceState(null, "", loc.pathname + loc.search);
+  return o.resume();
+}
+
 // ---- a save handed to a page in its address: "#open=<kind>/<file>.json" (site/home.js's Continue, in the app) ----
 // Only an id comes in the address, never data. The shell checks the id again (desktop/saves.js parseId).
 
@@ -4822,7 +4838,7 @@ async function openHanded(o) {
   return "opened";
 }
 
-$x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
+$x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
 $m[40] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -6449,7 +6465,7 @@ const { footer } = $m[33];
 const { canLock, linkGames, makeLink, newId, readLink } = $m[36];
 const { BUILD, SOURCE_URL, VERSION } = $m[34];
 const { SAVE_NAMES, saveTo } = $m[38];
-const { openHanded, pickSave, wayIn } = $m[39];
+const { continueHanded, openHanded, pickSave, wayIn } = $m[39];
 const { coach } = $m[40];
 // figures hook
 const { shelfCredits } = $m[41];
@@ -7461,7 +7477,9 @@ function createTable(G) {
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };
   skip.onclick = () => { T.catching = false; };
-  $("resume").onclick = () => { const k = kept(); if (k && may(k.m.options, { purpose: "continue" }).ok) begin(k.m, k.kinds, null, -1, k.look); }; // gate hook: Continue is always allowed
+  // the page's own Continue; Home's Continue in the app comes here too, by #continue (see arrive below). True when the game resumed.
+  const resume = () => { const k = kept(); if (!k || !may(k.m.options, { purpose: "continue" }).ok) return false; begin(k.m, k.kinds, null, -1, k.look); return true; }; // gate hook: Continue is always allowed
+  $("resume").onclick = resume;
   $("menu").onclick = () => menu("game"); // the menu always opens on its first tab
   setButton.onclick = () => menu("settings");
   // sound wakes on a press that starts a game, or when it is turned on; every button then ticks
@@ -7549,7 +7567,8 @@ function createTable(G) {
   apply();
   titleCard();
   resumeButton();
-  const arrive = () => { if (live.arrive(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return; } if (!location.hash.startsWith("#t=")) return; const text = location.hash; history.replaceState(null, "", location.pathname + location.search); openLink(text, undefined, "link"); }; // gate hook: purpose "link" // livelink hook: a reply for live play, or an invitation kept for later
+  // desktop hook (p23-resume): #continue resumes the kept game as Continue does, or leaves the title page; it carries no data, so it goes first
+  const arrive = () => { if (continueHanded({ resume }) !== null) return; if (live.arrive(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return; } if (!location.hash.startsWith("#t=")) return; const text = location.hash; history.replaceState(null, "", location.pathname + location.search); openLink(text, undefined, "link"); }; // gate hook: purpose "link" // livelink hook: a reply for live play, or an invitation kept for later
   addEventListener("hashchange", arrive);
   attract();
   arrive();

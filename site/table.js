@@ -8,7 +8,7 @@ import { footer } from "./footer.js";
 import { canLock, linkGames, makeLink, newId, readLink } from "./link.js";
 import { BUILD, SOURCE_URL, VERSION } from "./config.js";
 import { SAVE_NAMES, saveTo } from "./bridge.js";
-import { openHanded, pickSave, wayIn } from "./savelist.js";
+import { continueHanded, openHanded, pickSave, wayIn } from "./savelist.js";
 import { coach } from "./coach.js";
 // figures hook
 import { shelfCredits } from "./shelf.js";
@@ -1020,7 +1020,9 @@ export function createTable(G) {
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };
   skip.onclick = () => { T.catching = false; };
-  $("resume").onclick = () => { const k = kept(); if (k && may(k.m.options, { purpose: "continue" }).ok) begin(k.m, k.kinds, null, -1, k.look); }; // gate hook: Continue is always allowed
+  // the page's own Continue; Home's Continue in the app comes here too, by #continue (see arrive below). True when the game resumed.
+  const resume = () => { const k = kept(); if (!k || !may(k.m.options, { purpose: "continue" }).ok) return false; begin(k.m, k.kinds, null, -1, k.look); return true; }; // gate hook: Continue is always allowed
+  $("resume").onclick = resume;
   $("menu").onclick = () => menu("game"); // the menu always opens on its first tab
   setButton.onclick = () => menu("settings");
   // sound wakes on a press that starts a game, or when it is turned on; every button then ticks
@@ -1108,7 +1110,8 @@ export function createTable(G) {
   apply();
   titleCard();
   resumeButton();
-  const arrive = () => { if (live.arrive(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return; } if (!location.hash.startsWith("#t=")) return; const text = location.hash; history.replaceState(null, "", location.pathname + location.search); openLink(text, undefined, "link"); }; // gate hook: purpose "link" // livelink hook: a reply for live play, or an invitation kept for later
+  // desktop hook (p23-resume): #continue resumes the kept game as Continue does, or leaves the title page; it carries no data, so it goes first
+  const arrive = () => { if (continueHanded({ resume }) !== null) return; if (live.arrive(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return; } if (!location.hash.startsWith("#t=")) return; const text = location.hash; history.replaceState(null, "", location.pathname + location.search); openLink(text, undefined, "link"); }; // gate hook: purpose "link" // livelink hook: a reply for live play, or an invitation kept for later
   addEventListener("hashchange", arrive);
   attract();
   arrive();

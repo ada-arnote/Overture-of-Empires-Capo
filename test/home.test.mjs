@@ -135,7 +135,7 @@ test("Continue finds the games in progress: the story game first, then the table
   const story = JSON.stringify({ state: { player: "POL", turn: 12, date: "1937-03-04", log: [] }, past: [] });
   const g = going(storeOf({ [STORY_KEY]: story, [tableKey("glass")]: tableSave("glass", 1), [tableKey("banners")]: tableSave("banners", 42), [tableKey("garden")]: tableSave("garden", 0) }));
   assert.deepEqual(g.map((x) => x.key), ["game", "banners", "glass", "garden"]);
-  assert.deepEqual(g.map((x) => x.page), ["../play/game.html", "../play/banners.html", "../play/glass.html", "../play/garden.html"]);
+  assert.deepEqual(g.map((x) => x.page), ["../play/game.html", "../play/banners.html#continue", "../play/glass.html#continue", "../play/garden.html#continue"], "a table game resumes straight in");
   assert.deepEqual(g.slice(1).map((x) => x.line), ["42 moves in.", "1 move in.", "Just begun."]);
   assert.equal(g[0].who, "POL");
   assert.match(storyLine(g[0], { POL: "Poland" }), /^Poland, turn 12, .*1937\.$/);
@@ -149,13 +149,14 @@ test("Continue finds the games in progress: the story game first, then the table
   assert.deepEqual(going({ getItem: () => { throw new Error("off"); } }), []);
 });
 
-test("a game in progress opens its page: the story game continues, a table game shows Continue on its first screen", () => {
+test("a game in progress opens its page and continues: the story game on its own, a table game by #continue", () => {
   const s = goingRow({ key: "game", game: "Capo, the story game", line: "Poland, turn 12.", page: "../play/game.html" });
   assert.equal(find(s, "a")[0][1].href, "../play/game.html");
   assert.equal(text(find(s, "a")[0]), "Continue: Capo, the story game");
-  const t = goingRow({ key: "banners", game: "Brass and Banners", line: "42 moves in.", page: "../play/banners.html" });
-  assert.equal(text(find(t, "a")[0]), "Open: Brass and Banners");
-  assert.match(text(t), /42 moves in\. Open it, then press Continue\./);
+  const t = goingRow({ key: "banners", game: "Brass and Banners", line: "42 moves in.", page: "../play/banners.html#continue" });
+  assert.equal(find(t, "a")[0][1].href, "../play/banners.html#continue");
+  assert.equal(text(find(t, "a")[0]), "Continue: Brass and Banners");
+  assert.doesNotMatch(text(t), /Open it/);
 });
 
 test("gather names the story game's country, fetching the map's names only when it must", async () => {
