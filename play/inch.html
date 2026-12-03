@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JhG7H1syQmCmH9eF5RlH3Uzc4NxdHbnRPur2l7D7hlc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-R28SzVJiTQFfdxvnHC532pHQhnfbxOHWbMtajOP1eV8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1212,11 +1212,21 @@ const NONE = -1, PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], TICK_MS = 500
 const LIVE_MAPS = ["world", "continents", "islands"];
 const START = 30, GOAL = 80, RANGE = 9, DEAL = 12, SPREAD = 14, EVEN = 12;
 /** The ages start at these ticks, by map, each set at a share of how long its games run (the world's longest, continents' shortest),
- *  so that nearly every game sees Age II and the longer ones Age III. The world's Age III comes at 4:00 (version 12; it was 5:00),
- *  so a newcomer's Gentle game, won in a median of about four minutes, reaches it. In the last the goal eases a point every EASE ticks down to LOW.
+ *  so that nearly every game sees Age II and the longer ones Age III. Since version 13 the world's Age III comes at 7:00 (it was 4:00),
+ *  and the goal can be reached only then (the seal). In the last age the goal eases a point every EASE ticks (10 seconds; it was 30)
+ *  down to LOW (half the land; it was 66%), so a long last age ends by 12 minutes or so.
  *  SAFE: the safety end, 30 minutes. WIND: how long Second wind lasts. */
-const AGE_AT = { world: [0, 240, 480], continents: [0, 150, 300], islands: [0, 180, 420] }, EASE = 60, LOW = 66, SAFE = 3600, WIND = 120;
+const AGE_AT = { world: [0, 360, 840], continents: [0, 300, 600], islands: [0, 330, 660] }, EASE = 20, LOW = 50, SAFE = 3600, WIND = 120;
 const agesOf = (p) => AGE_AT[p.map] || AGE_AT.world;
+/** The arc of a game (version 13), for every real-time game but The Ink Dries, which keeps its own short rules.
+ *  empty: what a cell of empty land costs (it was 2), so the land rush lasts long enough to read the tips; root: growth from land is the
+ *  whole square root of land times this, in tenths (it was a tenth of the land), so a big nation grows slower for its size and the start
+ *  does not decide the game; front: an attack takes a cell a tick for this many cells of its front (it was 4); soak: the most cells an
+ *  encircled piece gives up a tick (it was its whole outer ring); lead: once a nation holds this share of the land (in hundredths) the
+ *  bots beside it see it as the one to stop, and look on its strength as mob tenths of what it is. */
+const ARC = { empty: 6, hold: 5, root: 100, save: 9, front: 8, soak: 4, lead: 25, mob: 6 };
+/** The whole square root, in whole numbers only (no Math.sqrt, which may differ between machines): Newton's steps down from above. */
+const iroot = (n) => { if (n < 2) return n; let x = 1; while (x * x < n) x *= 2; for (let y = Math.floor((x + Math.floor(n / x)) / 2); y < x; y = Math.floor((x + Math.floor(n / x)) / 2)) x = y; return x; };
 /** The Ink Dries. nations: how many; from: the tick the page starts to dry; span: ticks to dry it all, though a tenth (core) stays wet;
  *  goal: the share of the wet land that wins; fade: ticks before land cut off from its capital fades; wall: what the capital and its ring cost, times. */
 const DRIES = { nations: 12, from: 120, span: 600, core: 10, goal: 65, fade: 20, wall: 3 };
@@ -1253,14 +1263,14 @@ function pactWhy(p, b, o) {
 
 // ---- the one table of attributes: read by the rules, the bots and the rules sheet. Whole numbers, or [top, bottom] fractions ----
 /** Inks. empty: one empty cell in this many costs you 1 less; guard: what your land costs others more; reach: cells more a tick for each attack;
- *  land: a landing's price as a fraction of the cell; sail: sea cells more for boats; top: your limit as a fraction; each: growth per place. */
+ *  land: a landing's price as a fraction of the cell; sail: sea cells more for boats; top: your limit as a fraction; each: growth per place, or a fraction of the places held. */
 const INKS = [
   { id: "lampblack", name: "Lampblack", rgb: [44, 44, 48], empty: 5, line: "Every fifth cell of empty land you take costs 1 less." },
   { id: "irongall", name: "Iron gall", rgb: [86, 98, 118], guard: 1, line: "Your land costs others 1 more to take." },
   { id: "vermilion", name: "Vermilion", rgb: [212, 70, 46], reach: 1, line: "Each of your attacks takes 1 more cell a tick." },
-  { id: "indigo", name: "Indigo", rgb: [58, 66, 158], land: [1, 1], sail: 6, top: [11, 10], line: "Landings cost only the cell, not double; your boats reach 6 cells further; your limit is a tenth higher." },
+  { id: "indigo", name: "Indigo", rgb: [58, 66, 158], land: [1, 1], sail: 6, top: [6, 5], line: "Landings cost only the cell, not double; your boats reach 6 cells further; your limit is a fifth higher." },
   { id: "sepia", name: "Sepia", rgb: [132, 92, 56], top: [6, 5], line: "Your limit is a fifth higher." },
-  { id: "gold", name: "Gold leaf", rgb: [216, 174, 60], each: 1, line: "+1 growth for each place you hold." },
+  { id: "gold", name: "Gold leaf", rgb: [216, 174, 60], each: [1, 2], line: "+1 growth for every two places you hold." },
 ];
 /** Places, dealt by the seed, one per `rate` land cells, never within 6 cells of a bot's start. */
 const PLACES = [
@@ -1397,20 +1407,23 @@ const part = (x, f) => (f ? Math.floor((x * f[0]) / f[1]) : x);
 /** The most strength a nation can hold: land, cities and archives, then its ink and its mark. */
 const maxOf = (p, s) => part(part(40 + 4 * p.land[s] + 80 * cities(p, s) + PLACES[3].top * held(p, s, 3), inkOf(p, s).top), markOf(p, s).top);
 /** Growth each half second: land, saving, cities, wells, gold leaf and Full pot; doubled while Second wind blows. */
-const gainOf = (p, s) => (1 + Math.floor(p.land[s] / 10) + Math.floor(p.troops[s] / 60) + cities(p, s) + PLACES[0].grow * held(p, s, 0) + (inkOf(p, s).each || 0) * held(p, s) + (markOf(p, s).grow || 0)) * (p.wind?.[s] > p.tick ? 2 : 1);
+const gainOf = (p, s) => (1 + (p.dries ? Math.floor(p.land[s] / 10) + Math.floor(p.troops[s] / 60) : Math.floor(iroot(p.land[s] * ARC.root) / 10) + Math.floor(iroot(p.troops[s] * ARC.save) / 10)) + cities(p, s) + PLACES[0].grow * held(p, s, 0) + (Array.isArray(inkOf(p, s).each) ? part(held(p, s), inkOf(p, s).each) : (inkOf(p, s).each || 0) * held(p, s)) + (markOf(p, s).grow || 0)) * (p.wind?.[s] > p.tick ? 2 : 1);
 /** What a cell costs `by` to take: more for hills, more where the owner holds much strength on little land, and the owner's guards.
  *  k: how many cells the attack has taken so far; for lampblack one empty cell in every `empty` costs 1 less. */
 function costOf(p, b, i, by, k = 0) {
   const o = p.owner[i], hill = b.hill[i] ? 3 : 0;
   const e = inkOf(p, by).empty;
-  if (o === NONE) return 2 + hill - (e && (k + 1) % e === 0 ? 1 : 0);
+  if (o === NONE) return (p.dries ? 2 : ARC.empty) + hill - (e && (k + 1) % e === 0 ? 1 : 0);
   let tower = 0;
   for (const [at, k] of p.places) if (k === 2 && p.owner[at] === o && (at === i || b.near[at].includes(i))) { tower = PLACES[2].guard; break; }
-  const price = 2 + hill + Math.floor(p.troops[o] / Math.max(1, p.land[o])) + (inkOf(p, o).guard || 0) + tower, c = p.cap ? p.cap[o] : NONE;
+  const price = (p.dries ? 2 : ARC.hold) + hill + Math.floor(p.troops[o] / Math.max(1, p.land[o])) + (inkOf(p, o).guard || 0) + tower, c = p.cap ? p.cap[o] : NONE;
   return c >= 0 && (c === i || b.near[c].includes(i)) ? price * DRIES.wall : price;
 }
-/** The share of the land that wins: 80%, easing a point every 30 seconds of the last age, down to 66%. */
+/** The share of the land that wins: 80%, easing a point every 10 seconds of the last age, down to 50%. */
 const goalPercent = (p) => { if (p.dries) return DRIES.goal; const at = agesOf(p)[2]; return p.ease && p.tick > at ? Math.max(LOW, GOAL - Math.floor((p.tick - at) / EASE)) : GOAL; };
+/** The seal (version 13): with the ages on, the goal can be reached only in the last age; before it the most land wins nothing yet.
+ *  Being the last one left still wins at any time. */
+const sealed = (p) => !!p.ages && !p.dries && p.tick < agesOf(p)[2];
 const goalOf = (p) => Math.ceil((wetOf(p) * goalPercent(p)) / 100);
 
 /** Who borders whom: for each nation, the set of owners beside its land (NONE for empty land). */
@@ -1456,7 +1469,7 @@ function spared(p, s, h = p.human) {
 
 /** The bots: each has a temper drawn at the start, and leans the way its ink pulls. They act now and then, never on every tick. */
 function think(p, b, dice, borders, events) {
-  const t = tier(p);
+  const t = tier(p), lead = leaderOf(p);
   for (let s = 0; s < p.troops.length; s++) {
     if (person(p, s) || !p.land[s] || dice.below(t.every)) continue;
     const ink = inkOf(p, s), top = maxOf(p, s), card = p.ages && p.tick >= agesOf(p)[2] && p.card[s] < 0;
@@ -1466,21 +1479,29 @@ function think(p, b, dice, borders, events) {
     const near = [...borders[s]], amount = Math.floor((p.troops[s] * (30 + p.temper[s] * 10)) / 100);
     // how strong a rival looks: you may look stronger than you are, and during the truce you are left alone; gold leaf and sepia see a rival with a place near as weaker
     const rivals = near.filter((o) => o !== NONE && !(person(p, o) && spared(p, s, o))), greedy = ink.each || ink.id === "sepia";
-    const looks = (o) => { const x = person(p, o) ? Math.floor((p.troops[o] * t.you) / 10) : p.troops[o]; return greedy && p.places.length && placeNear(p, b, s, o) ? Math.floor((x * 9) / 10) : x; };
+    const looks = (o) => { let x = person(p, o) ? Math.floor((p.troops[o] * t.you) / 10) : p.troops[o]; if (o === lead) x = Math.floor((x * ARC.mob) / 10); return greedy && p.places.length && placeNear(p, b, s, o) ? Math.floor((x * 9) / 10) : x; };
     if (near.includes(NONE) && (!rivals.length || dice.below(ink.empty ? 6 : 3))) { send(p, s, NONE, amount, events); continue; }
-    const weak = rivals.length ? rivals.reduce((x, y) => (looks(y) * Math.max(1, p.land[x]) < looks(x) * Math.max(1, p.land[y]) ? y : x)) : null;
-    const edge = (p.temper[s] > 2 ? t.bold : t.dare) - (ink.reach || ink.guard ? 1 : 0); // vermilion and iron gall dare with a tenth less
-    if (weak !== null && p.troops[s] * 10 > looks(weak) * edge) {
+    // the nation running away with the map is the one to stop: a bot beside it with strength to spare pushes at it before anyone else
+    const weak = rivals.includes(lead) && p.troops[s] * 10 >= top * 5 ? lead : rivals.length ? rivals.reduce((x, y) => (looks(y) * Math.max(1, p.land[x]) < looks(x) * Math.max(1, p.land[y]) ? y : x)) : null;
+    const edge = (p.temper[s] > 2 ? t.bold : t.dare) - (ink.guard ? 1 : 0); // iron gall dares with a tenth less (vermilion did too before version 13, and lost by it)
+    if (weak !== null && (weak === lead ? p.troops[s] * 10 > Math.floor(looks(weak) / Math.max(1, p.land[weak])) * edge * 4 : p.troops[s] * 10 > looks(weak) * edge)) {
       if (card && p.card[s] < 0) { p.card[s] = 0; p.armed[s] = 1; } // Flood goes at the weakest neighbour
       send(p, s, weak, amount, events);
       continue;
     }
     // nothing on foot worth taking: once full (indigo sooner), take to the boats, or else push at the weakest anyway
-    if (!full && !ink.sail) continue;
+    if (!full && !(ink.sail && p.troops[s] * 2 >= top)) continue; // indigo sails sooner: from half its limit (since version 13; before, at any strength)
     if (p.boats && !near.includes(NONE) && sail(p, b, s, events)) continue;
     if (!full) continue;
     if (weak !== null && !(t.spare && person(p, weak))) send(p, s, weak, amount, events);
   }
+}
+
+/** The nation the bots band against: the one holding the most land, once that is ARC.lead hundredths of the land still counted. Never in The Ink Dries. */
+function leaderOf(p) {
+  if (p.dries || p.phase !== "play" || (p.ages && p.tick >= agesOf(p)[2])) return NONE; // in the last age it is every nation for itself
+  const top = p.land.reduce((x, v, s) => (v > p.land[x] ? s : x), 0);
+  return p.land[top] * 100 >= wetOf(p) * ARC.lead ? top : NONE;
 }
 
 /** A bot sends half its strength by boat to the nearest coast it can take. Changes p. Returns whether it sailed. */
@@ -1511,7 +1532,8 @@ function land(p, b, s, at, troops, events) {
 }
 
 /** Encircled land soaks through: a region of one owner, or of empty land, whose every neighbour is one nation's land (no sea,
- *  no edge of the map) passes its outer ring to that nation, one ring a tick. A landing on the ring breaks the circle; your land does not soak during the truce. Changes p. */
+ *  no edge of the map) passes its outer ring to that nation, one ring a tick (since version 13 at most ARC.soak cells of it a tick, the
+ *  first in the game's own order, but in The Ink Dries). A landing on the ring breaks the circle; your land does not soak during the truce. Changes p. */
 function soak(p, b, fell, events) {
   const seen = new Uint8Array(b.n), ring = [], rank = dryRank(b), k = driedOf(p);
   for (const i of b.dry) {
@@ -1528,7 +1550,10 @@ function soak(p, b, fell, events) {
         if (x === o) { if (!seen[m]) { seen[m] = 1; list.push(m); } } else if (by === -2) by = x; else if (by !== x) by = -3;
       }
     }
-    if (by >= 0 && !(person(p, o) && (p.tick < tier(p).truce || by === pactOn(p, o))) && !(person(p, by) && o !== NONE && o === pactOn(p, by))) for (const c of list) if (b.near[c].some((m) => p.owner[m] === by)) ring.push(c, by);
+    if (by < 0 || (person(p, o) && (p.tick < tier(p).truce || by === pactOn(p, o))) || (person(p, by) && o !== NONE && o === pactOn(p, by))) continue;
+    const outer = list.filter((c) => b.near[c].some((m) => p.owner[m] === by));
+    if (!p.dries && outer.length > ARC.soak) outer.sort((x, y) => p.order[x] - p.order[y]).length = ARC.soak;
+    for (const c of outer) ring.push(c, by);
   }
   const closing = new Map(); // who is soaking up a person's land this tick
   for (let k = 0; k < ring.length; k += 2) {
@@ -1618,7 +1643,7 @@ function tick(p, b, dice, events) {
   }
   const done = [], fell = new Map(); // who last took land from each nation this tick
   p.attacks.forEach((a, k) => {
-    const list = [...new Set(front[k])].sort((x, y) => p.order[x] - p.order[y]), many = Math.max(2, Math.ceil(list.length / 4)) + (inkOf(p, a.by).reach || 0) + (markOf(p, a.by).reach || 0);
+    const list = [...new Set(front[k])].sort((x, y) => p.order[x] - p.order[y]), many = Math.max(2, Math.ceil(list.length / (p.dries ? 4 : ARC.front))) + (inkOf(p, a.by).reach || 0) + (markOf(p, a.by).reach || 0);
     let taken = 0;
     for (const i of list) {
       if (taken >= many || p.owner[i] !== a.to) continue;
@@ -1639,7 +1664,7 @@ function tick(p, b, dice, events) {
   for (let s = 0; s < p.troops.length; s++) if (!p.land[s] && p.alive[s]) { p.alive[s] = 0; p.attacks = p.attacks.filter((a) => a.by !== s && a.to !== s); events.push({ kind: "out", seat: s, by: fell.has(s) ? fell.get(s) : NONE }); }
   // losing all your land does not end the game: you are out, and the others play on
   const top = p.land.reduce((x, v, s) => (v > p.land[x] ? s : x), 0);
-  if (p.land[top] >= goalOf(p)) return finish(p, [top], "held most of the map", events);
+  if (p.land[top] >= goalOf(p) && !sealed(p)) return finish(p, [top], "held most of the map", events);
   if (p.alive.filter(Boolean).length === 1) return finish(p, [top], "the only one left", events);
   if (p.limit && p.tick >= p.limit) return finish(p, [top], "held the most land when time ran out", events);
   return undefined;
@@ -1856,7 +1881,7 @@ function ownApply(before, b, m, dice) {
   return { position: p, events };
 }
 
-$x.NONE = NONE; $x.PCTS = PCTS; $x.TICK_MS = TICK_MS; $x.LIVE_MAPS = LIVE_MAPS; $x.AGE_AT = AGE_AT; $x.EASE = EASE; $x.LOW = LOW; $x.SAFE = SAFE; $x.WIND = WIND; $x.agesOf = agesOf; $x.DRIES = DRIES; $x.RIVALS = RIVALS; $x.PACT = PACT; $x.person = person; $x.peopleOf = peopleOf; $x.pactIn = pactIn; $x.pactOn = pactOn; $x.pactWhy = pactWhy; $x.INKS = INKS; $x.PLACES = PLACES; $x.PLACE_RATE = PLACE_RATE; $x.MARKS = MARKS; $x.CARDS = CARDS; $x.inkOf = inkOf; $x.markOf = markOf; $x.held = held; $x.ageOf = ageOf; $x.apart = apart; $x.liveBoard = liveBoard; $x.dryRank = dryRank; $x.driedOf = driedOf; $x.wetOf = wetOf; $x.wetAt = wetAt; $x.landOf = landOf; $x.maxOf = maxOf; $x.gainOf = gainOf; $x.costOf = costOf; $x.goalPercent = goalPercent; $x.goalOf = goalOf; $x.bordersOf = bordersOf; $x.recallLoss = recallLoss; $x.recallable = recallable; $x.tier = tier; $x.rangeOf = rangeOf; $x.shores = shores; $x.landings = landings; $x.landingPrice = landingPrice; $x.liveBoardOf = liveBoardOf; $x.liveSetup = liveSetup; $x.deal = deal; $x.liveMoves = liveMoves; $x.liveMovesOf = liveMovesOf; $x.cityPrice = cityPrice; $x.markDue = markDue; $x.cardDue = cardDue; $x.liveAllows = liveAllows; $x.liveApply = liveApply;
+$x.NONE = NONE; $x.PCTS = PCTS; $x.TICK_MS = TICK_MS; $x.LIVE_MAPS = LIVE_MAPS; $x.AGE_AT = AGE_AT; $x.EASE = EASE; $x.LOW = LOW; $x.SAFE = SAFE; $x.WIND = WIND; $x.agesOf = agesOf; $x.ARC = ARC; $x.DRIES = DRIES; $x.RIVALS = RIVALS; $x.PACT = PACT; $x.person = person; $x.peopleOf = peopleOf; $x.pactIn = pactIn; $x.pactOn = pactOn; $x.pactWhy = pactWhy; $x.INKS = INKS; $x.PLACES = PLACES; $x.PLACE_RATE = PLACE_RATE; $x.MARKS = MARKS; $x.CARDS = CARDS; $x.inkOf = inkOf; $x.markOf = markOf; $x.held = held; $x.ageOf = ageOf; $x.apart = apart; $x.liveBoard = liveBoard; $x.dryRank = dryRank; $x.driedOf = driedOf; $x.wetOf = wetOf; $x.wetAt = wetAt; $x.landOf = landOf; $x.maxOf = maxOf; $x.gainOf = gainOf; $x.costOf = costOf; $x.goalPercent = goalPercent; $x.sealed = sealed; $x.goalOf = goalOf; $x.bordersOf = bordersOf; $x.recallLoss = recallLoss; $x.recallable = recallable; $x.tier = tier; $x.leaderOf = leaderOf; $x.rangeOf = rangeOf; $x.shores = shores; $x.landings = landings; $x.landingPrice = landingPrice; $x.liveBoardOf = liveBoardOf; $x.liveSetup = liveSetup; $x.deal = deal; $x.liveMoves = liveMoves; $x.liveMovesOf = liveMovesOf; $x.cityPrice = cityPrice; $x.markDue = markDue; $x.cardDue = cardDue; $x.liveAllows = liveAllows; $x.liveApply = liveApply;
 return $x; })({});
 $m[1] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -1993,7 +2018,7 @@ function advance(p, events, dice) {
 }
 
 const inch = {
-  id: "inch", version: "12",
+  id: "inch", version: "13",
   options: { style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3], normal: 2 }, map: { values: LIVE_MAPS, normal: "world" }, nations: { values: [8, 12, 20, 30, 50], normal: 20 }, cities: { values: [false, true], normal: false }, boats: { values: [false, true], normal: false }, rivals: { values: ["gentle", "even", "hard"], normal: "gentle" }, time: { values: [600, 800, 1800, 0], normal: 1800 }, ...LIVE_SWITCHES, ...SWITCHES,
     // inchlive hook: two people in one real-time game, played live between two browsers. An open option, so a game for one keeps its options and fingerprint
     people: { check: (v) => v === 1 || v === 2, normal: 1 } },
@@ -3915,7 +3940,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.6";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "49c62d06";
+const BUILD = "78455017";
 // guide hook (ruling 153.8): each AI service's own pages, for links in the Choose an AI guide (site/aiguide.js). A player
 // follows them in a new tab; the page never fetches them, and its rule does not reach them. Kept above the list of services
 // the page may call, because the gate reads every address after that list's name as one the page calls.
@@ -6691,6 +6716,140 @@ function ledger(again) {
 
 $x.title = title; $x.note = note; $x.ledger = ledger;
 return $x; })({});
+$m[44] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// An Inch of Ink: the fronts, drawn on the map as moving edges. Wherever one nation is attacking another, small chevrons in the
+// attacker's colour lie along the border they are fighting over and march into the defender's land; the more strength behind the
+// attack, the bolder they are. An attack on you also gets an arrow across its front and a plate with the attacker's name and the
+// strength still in it, so where the pressure is and who is pushing can be read off the map, the panel folded or not.
+// Looks only: it reads the position and never changes it. With motion reduced, or the clock paused, the chevrons stand still.
+const { NONE, dryRank, driedOf } = $m[10];
+
+const MOST = 140, ALL = 900; // the most chevrons drawn for one front, and in all
+let cv = null, ctx = null, fronts = [], board = null, queued = false, still = false, drawnAt = "";
+
+const calm = () => document.documentElement.classList.contains("still") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The fronts of a position, worked out once a tick: for each attack between two nations, the pairs of cells (attacker's, defender's)
+ *  along the border they share, thinned evenly to at most MOST, the attacks on and by `h` first. */
+function frontsOf(p, b, h) {
+  const rank = dryRank(b), k = driedOf(p), which = new Map(), out = [];
+  const list = p.attacks.filter((a) => a.to !== NONE && p.land[a.by] && p.land[a.to]).sort((x, y) => (y.to === h || y.by === h) - (x.to === h || x.by === h) || y.left - x.left);
+  list.forEach((a, n) => { which.set(a.by * 1000 + a.to, n); out.push({ by: a.by, to: a.to, left: a.left, pairs: [] }); });
+  if (!out.length) return out;
+  for (const i of b.dry) {
+    const o = p.owner[i];
+    if (o === NONE || rank[i] < k) continue;
+    for (const m of b.near[i]) {
+      const x = p.owner[m];
+      if (x === NONE || x === o) continue;
+      const n = which.get(x * 1000 + o);
+      if (n !== undefined) out[n].pairs.push(m, i);
+    }
+  }
+  let room = ALL;
+  for (const f of out) {
+    const pairs = f.pairs.length / 2, keep = Math.max(0, Math.min(MOST, room, pairs)), step = keep ? pairs / keep : 1, thin = [];
+    for (let j = 0; j < keep; j++) { const q = Math.floor(j * step) * 2; thin.push(f.pairs[q], f.pairs[q + 1]); }
+    f.pairs = thin;
+    room -= keep;
+  }
+  return out.filter((f) => f.pairs.length);
+}
+
+function layer(stage) {
+  if (!cv) {
+    cv = document.createElement("canvas");
+    cv.className = "board-layer inch-fronts";
+    cv.setAttribute("aria-hidden", "true");
+    cv.style.pointerEvents = "none";
+    cv.style.width = cv.style.height = "100%"; // a canvas keeps its own 300 by 150 unless told, whatever its inset
+    ctx = cv.getContext("2d");
+  }
+  if (cv.parentNode !== stage || stage.lastElementChild !== cv) stage.append(cv); // over the board's own layers, under every panel
+  return cv;
+}
+
+/** Show these fronts on the moving board `b` (the board's place(i) gives a cell's point on the screen). `slot` maps a map cell to the
+ *  board's; `rgb` the nations' colours; `names` their names; `h` your nation; `paused` holds the chevrons still. */
+function showFronts(b, stage, list, { slot, rgb, names, h, paused }) {
+  board = b;
+  still = paused;
+  if (!b || !stage) { clearFronts(); return; }
+  fronts = list.map((f) => ({ ...f, at: f.pairs.map((c) => slot.get(c) ?? -1), rgb: rgb[f.by] || [200, 190, 170], name: f.by === h ? "You" : names[f.by], mine: f.to === h || f.by === h, on: f.to === h }));
+  layer(stage);
+  drawnAt = "";
+  if (!queued) { queued = true; requestAnimationFrame(draw); }
+}
+function clearFronts() {
+  fronts = []; board = null; drawnAt = "";
+  if (cv) { cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); cv.remove(); }
+}
+
+const dark = "rgba(20,15,12,.9)";
+function draw(t) {
+  queued = false;
+  if (!cv || !board || !cv.isConnected || !fronts.length) { if (cv) cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); return; }
+  queued = true; requestAnimationFrame(draw); // while there are fronts, every frame: the camera may move under them
+  const d = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight, moving = !still && !calm();
+  if (!moving) { // standing fronts are drawn again only when the map has moved or they have changed
+    const f = fronts[0], a = board.place(f.at[0] >= 0 ? f.at[0] : 0), sig = `${W}x${H}/${a.x.toFixed(1)},${a.y.toFixed(1)},${a.r.toFixed(2)}`;
+    if (sig === drawnAt) return;
+    drawnAt = sig;
+  } else drawnAt = "";
+  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const plates = [];
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const f of fronts) {
+    const bold = Math.min(1, Math.log10(f.left + 10) / 3.4), alpha = f.mine ? 1 : 0.78; // 10 strength is thin, 2,500 and more is the boldest
+    let mid = null, sx = 0, sy = 0, n = 0;
+    for (let j = 0; j < f.at.length; j += 2) {
+      if (f.at[j] < 0 || f.at[j + 1] < 0) continue;
+      const P = board.place(f.at[j]), Q = board.place(f.at[j + 1]);
+      if (!Number.isFinite(P.x) || !Number.isFinite(Q.x)) continue;
+      const dx = Q.x - P.x, dy = Q.y - P.y, len = Math.hypot(dx, dy);
+      if (len < 2) continue;
+      const mx = (P.x + Q.x) / 2, my = (P.y + Q.y) / 2;
+      if (mx < -20 || my < -20 || mx > W + 20 || my > H + 20) continue;
+      const ux = dx / len, uy = dy / len, s = len * (0.34 + 0.16 * bold), phase = moving ? ((t / 900 + j * 0.037) % 1) - 0.5 : 0, cx = mx + ux * phase * len * 0.6, cy = my + uy * phase * len * 0.6;
+      const a = [cx - ux * s * 0.55 - uy * s * 0.7, cy - uy * s * 0.55 + ux * s * 0.7], tip = [cx + ux * s * 0.45, cy + uy * s * 0.45], c = [cx - ux * s * 0.55 + uy * s * 0.7, cy - uy * s * 0.55 - ux * s * 0.7];
+      const fade = moving ? 1 - Math.abs(phase) * 1.2 : 1;
+      ctx.globalAlpha = alpha * Math.max(0.25, fade);
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...tip); ctx.lineTo(...c);
+      ctx.lineWidth = Math.max(2.4, len * (0.2 + 0.18 * bold)) + 2; ctx.strokeStyle = dark; ctx.stroke();
+      ctx.lineWidth = Math.max(1.4, len * (0.2 + 0.18 * bold)); ctx.strokeStyle = `rgb(${f.rgb})`; ctx.stroke();
+      sx += mx; sy += my; n++;
+      if (!mid || j === (f.at.length >> 2) * 2) mid = { x: mx, y: my, ux, uy, len };
+    }
+    if (f.mine && n && mid) plates.push({ f, x: sx / n, y: sy / n, mid });
+  }
+  ctx.globalAlpha = 1;
+  // an attack on you: a bold arrow across its front, and a plate saying who is pushing and with how much; yours: a plate only
+  for (const { f, mid } of plates) {
+    if (!f.on) continue;
+    const L = Math.max(26, Math.min(60, mid.len * 4)), x0 = mid.x - mid.ux * L, y0 = mid.y - mid.uy * L, x1 = mid.x + mid.ux * L * 0.35, y1 = mid.y + mid.uy * L * 0.35, w = 4.5, g = 13, ux = mid.ux, uy = mid.uy;
+    const p = (u, v) => [x0 + ux * u - uy * v, y0 + uy * u + ux * v], e = Math.hypot(x1 - x0, y1 - y0);
+    ctx.beginPath(); [p(0, -w / 2), p(e - g, -w), p(e - g, -w * 2.3), p(e, 0), p(e - g, w * 2.3), p(e - g, w), p(0, w / 2)].forEach(([i, j], k) => (k ? ctx.lineTo(i, j) : ctx.moveTo(i, j))); ctx.closePath();
+    ctx.fillStyle = `rgb(${f.rgb})`; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = dark; ctx.stroke();
+  }
+  ctx.font = `700 ${innerWidth > 820 ? 13 : 12}px system-ui,"Segoe UI",sans-serif`; ctx.textBaseline = "middle"; ctx.textAlign = "center";
+  const laid = [];
+  for (const { f, x, y } of plates) {
+    const text = f.on ? `${f.name} pushes: ${f.left}` : `You: ${f.left}`, tw = ctx.measureText(text).width + 14, th = 20;
+    let px = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, x)), py = Math.max(th + 4, Math.min(H - 4, y - 18));
+    for (const r of laid) if (Math.abs(r.x - px) < (r.w + tw) / 2 && Math.abs(r.y - py) < th) py = r.y - th - 2; // plates never sit on each other
+    laid.push({ x: px, y: py, w: tw });
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px - tw / 2, py - th / 2, tw, th, 4) : ctx.rect(px - tw / 2, py - th / 2, tw, th);
+    ctx.fillStyle = f.on ? "rgba(32,16,14,.88)" : "rgba(15,26,42,.82)"; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = `rgb(${f.rgb})`; ctx.stroke();
+    ctx.fillStyle = "#f6f1e6"; ctx.fillText(text, px, py + 0.5);
+  }
+}
+
+$x.frontsOf = frontsOf; $x.showFronts = showFronts; $x.clearFronts = clearFronts;
+return $x; })({});
 $m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, on the table: a clock, a share to send, a click on where it goes, and a leaderboard.
@@ -6700,7 +6859,7 @@ $m[41] = (($x) => {
 // to send to, and a button, so the game is played the same with a keyboard or a screen reader.
 // Beside them: the attacks under way, yours to call back and a rival's to answer; Find me, which shows and says where your land is;
 // five tips that follow your first minute; and, at the end, your figures and every leading nation's share over the game, read back from the moves.
-const { CARDS, DRIES, INKS, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } = $m[10];
+const { ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, sealed, shores, wetAt, wetOf } = $m[10];
 const { inch, liveBoardFor } = $m[1];
 const { createMatch } = $m[3];
 const { $, RGB, el, radio, sheet, toast } = $m[13];
@@ -6708,6 +6867,8 @@ const { settings } = $m[32];
 const { hexBoard } = $m[40];
 const { areaPicture } = $m[42];
 const { ledger, note, title } = $m[43];
+// inch arc hook: the fronts as moving edges
+const { clearFronts, frontsOf, showFronts } = $m[44];
 
 const SEA = [64, 104, 128], DRY = [238, 232, 216], LAND = [[214, 204, 170], [206, 198, 162], [220, 210, 178]], HILL = [178, 160, 128], GLYPH = ["well", "quay", "watch", "archive"];
 const SPEEDS = [0.5, 1, 2, 4], STEPS = [[0.25, "A quarter of the way to the goal"], [0.5, "Halfway to the goal"], [0.75, "Three quarters of the way to the goal"], [0.9, "Nearly at the goal"]];
@@ -6978,6 +7139,7 @@ function front(p, b, to, from) {
  *  where the next share would go while the panel has the keyboard or the pointer; and, when asked, how far your boats reach. */
 function mark(T) {
   const p = pos(T), b = liveBoardFor(p), slot = slotOf(b), h = p.human, now = box && (box.contains(document.activeElement) || box.matches(":hover"));
+  lines(T, p, b, slot);
   let glow = [], ring = -1, at = -1, arrow = null;
   if (p.phase === "spawn") { const s = Number(home); if (home && b.land[s]) { glow = [s, ...b.near[s]].filter((c) => b.land[c]); at = s; } }
   else if (p.alive[h] && p.land[h]) {
@@ -7003,6 +7165,15 @@ function mark(T) {
   if (glow.length && sig === drawn) return; // a glow pulses when it is drawn, so it is drawn again only when it changes
   drawn = sig;
   T.board?.light(glow.map(put), { ring: put(ring), aim: put(at), arrow: arrow && arrow[0] >= 0 && arrow[1] >= 0 ? arrow.map(put) : null });
+}
+
+/** inch arc hook: every front on the map, in the attacker's colour, worked out once a position (site/inchfronts.js). */
+const frontMemo = new WeakMap();
+function lines(T, p, b, slot) {
+  if (p.phase !== "play" || p.over || !T.board?.moving) { clearFronts(); return; }
+  if (!frontMemo.has(p)) frontMemo.set(p, frontsOf(p, b, p.human));
+  const shared = !!p.people && !!net && !net.alone;
+  showFronts(T.board.moving, $("stage"), frontMemo.get(p), { slot, rgb: colours(p), names: p.names, h: p.human, paused: (shared ? net.paused() : paused) || waiting(T) });
 }
 
 /** A nation's card: its ink, its mark and its card, opened from the leaderboard. */
@@ -7245,7 +7416,7 @@ function panel(T) {
   if (framed !== T.match && !T.demo && p.land[s]) { framed = T.match; if (innerWidth <= 820) requestAnimationFrame(() => { if (T.match?.position.live) frame(T, pos(T), b, centre(pos(T), b), 13); }); }
   const page = p.dries ? (p.tick < DRIES.from ? `The page dries from ${clockOf(DRIES.from)}. ` : `${Math.round((100 * wetOf(p)) / p.total)}% of the page is still wet. `) : "";
   const strength = have > top ? `Strength ${have}, over your limit of ${top}, so it falls back slowly.` : `Strength ${have} of a limit of ${top}, +${gainOf(p, s)} every half second.`;
-  c.querySelector(".live-info").textContent = out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${mine.name ? `${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`;
+  c.querySelector(".live-info").textContent = out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${sealed(p) ? `The map can be won from ${clockOf(agesOf(p)[2])}, in Age III. ` : ""}${mine.name ? `${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`;
   if (!out) {
     const list = targetsOf(p, b);
     if (!list.some((x) => x.value === aim)) aim = list[0]?.value ?? "";
@@ -7279,17 +7450,18 @@ function summary(T) {
   queueMicrotask(() => figures(T)); // the end sheet is built around these words; the figures join it once it stands
   return `${p.names[r.winners[0]]} ${r.why}, after ${m < 1 ? "less than a minute" : `${m} ${m === 1 ? "minute" : "minutes"}`} of game time${who(r.winners[0]) ? `, with ${who(r.winners[0])}` : ""}.`;
 }
-/** After a quick win against gentle rivals (under three minutes of game time), the end screen suggests Normal, with a button that
+/** After a quick win against gentle rivals (soon after the map opens to be won), the end screen suggests Normal, with a button that
  *  starts the same game against normal rivals. */
 function nudge(T) {
   const m = T.match, p = m.position;
-  if (!p.live || p.people || T.demo || T.kinds[0] !== "you" || p.rivals !== "gentle" || !p.over || p.over.winners[0] !== p.human || p.tick >= QUICK) return null;
+  if (!p.live || p.people || T.demo || T.kinds[0] !== "you" || p.rivals !== "gentle" || !p.over || p.over.winners[0] !== p.human || p.tick >= quick(p)) return null;
   const wrap = el("section", undefined, "stack"), go = button("Try Normal rivals", "quiet");
   go.onclick = () => { $("sheet").close(); T.begin(createMatch(inch, { seed: [...crypto.getRandomValues(new Uint32Array(2))].map((v) => v.toString(36)).join(""), options: { ...m.options, rivals: "even" } }), [...T.kinds]); };
   wrap.append(el("p", `A win in ${clockOf(p.tick)}: gentle rivals may be too easy for you now. Normal rivals leave you alone for ${span(RIVALS.even.truce)}, then up to ${RIVALS.even.pile} attack you at once.`, "live-info"), go);
   return wrap;
 }
-const QUICK = 360; // three minutes, in ticks
+/** inch arc hook: a quick win is one within a minute and a half of the map opening to be won (Age III), or three minutes without ages. */
+const quick = (p) => (p.ages ? agesOf(p)[2] + 180 : 360);
 /** The figures on the end table: strength, and each nation's ink and mark where the game has them. */
 const stats = (p, s) => (p.over ? [["Strength", p.troops[s]], ...(p.ink.some((k) => k >= 0) ? [["Ink", inkOf(p, s).name || "none"]] : []), ...(p.ages ? [["Mark", markOf(p, s).name || "none"]] : [])] : [["Strength", p.troops[s]], ["Nations left", p.alive.filter(Boolean).length]]);
 /** The end, in figures: the game is played again from its seed and moves, a little at a time, and what you did is counted on the way:
@@ -7374,12 +7546,12 @@ function attacked(e, p) {
   const key = e.kind === "soaked" ? `s${e.by}` : e.by, last = told.get(key);
   if (last !== undefined && last <= p.tick && p.tick - last < 60) return "";
   told.set(key, p.tick);
-  return e.kind === "soaked" ? `${p.names[e.by]} has your land surrounded: it soaks in a ring every half second.` : `${p.names[e.by]} attacks you.`;
+  return e.kind === "soaked" ? `${p.names[e.by]} surrounds a piece of your land: it soaks in until you break the ring.` : `${p.names[e.by]} attacks you.`;
 }
 /** inchlive hook: in a game for two, the other person's own doings are told by name, or not at all. */
 const OWN = new Set(["pact", "pactend", "recall", "city", "boat", "mark", "card"]);
 const lineOf = (e, p) => (p?.people && e.seat !== undefined && e.seat !== p.human && OWN.has(e.kind) ? (e.kind === "pact" ? `${p.names[e.seat]} keeps a truce with ${p.names[e.to]}.` : "") : oneLine(e, p));
-const oneLine = (e, p) => (e.kind === "dries" ? "The page begins to dry from its edges." : e.kind === "capital" ? (e.seat === p.human ? "Your capital is lost: it moves to your largest land, and a quarter of your strength goes with it." : "") : e.kind === "out" ? (e.seat === p.human ? (e.by >= 0 ? `You are out: ${p.names[e.by]} took your last land.` : "You are out.") : e.by === p.human ? `You finish ${p.names[e.seat]}.` : `${p.names[e.seat]} is gone.`) : e.kind === "attacked" || e.kind === "soaked" ? attacked(e, p) : e.kind === "pact" ? `You and ${p.names[e.to]} keep a truce for ${span(PACT.long)}: neither of you can attack the other.` : e.kind === "pactend" ? `Your truce with ${p.names[e.to]} is over.` : e.kind === "recall" ? `You call your attack back: ${e.back} come home, ${e.lost} are lost.` : e.kind === "city" ? "You build a city." : e.kind === "boat" ? (e.landed ? "Your boats land." : `Your boats are thrown back. They lose ${e.lost ?? 0}; the rest come home.`) : e.kind === "age" ? (e.age === 2 ? "Age II, Ink: choose your mark." : "Age III, Seal: your card is ready, and the goal begins to ease.") : e.kind === "mark" || e.kind === "card" ? `You take ${[...MARKS, ...CARDS].find((k) => k.id === e[e.kind]).name}.` : "");
+const oneLine = (e, p) => (e.kind === "dries" ? "The page begins to dry from its edges." : e.kind === "capital" ? (e.seat === p.human ? "Your capital is lost: it moves to your largest land, and a quarter of your strength goes with it." : "") : e.kind === "out" ? (e.seat === p.human ? (e.by >= 0 ? `You are out: ${p.names[e.by]} took your last land.` : "You are out.") : e.by === p.human ? `You finish ${p.names[e.seat]}.` : `${p.names[e.seat]} is gone.`) : e.kind === "attacked" || e.kind === "soaked" ? attacked(e, p) : e.kind === "pact" ? `You and ${p.names[e.to]} keep a truce for ${span(PACT.long)}: neither of you can attack the other.` : e.kind === "pactend" ? `Your truce with ${p.names[e.to]} is over.` : e.kind === "recall" ? `You call your attack back: ${e.back} come home, ${e.lost} are lost.` : e.kind === "city" ? "You build a city." : e.kind === "boat" ? (e.landed ? "Your boats land." : `Your boats are thrown back. They lose ${e.lost ?? 0}; the rest come home.`) : e.kind === "age" ? (e.age === 2 ? "Age II, Ink: choose your mark." : "Age III, Seal: the map can be won now. Your card is ready, the goal begins to ease, and the bots no longer band together.") : e.kind === "mark" || e.kind === "card" ? `You take ${[...MARKS, ...CARDS].find((k) => k.id === e[e.kind]).name}.` : "");
 /** When you lose your last cell the game goes on without you: watch it to the end, or start again. The open sheet holds the clock.
  *  When a game you played ends, the ledger notes it. */
 function seen(T, events) {
@@ -7401,6 +7573,7 @@ const hold = (T) => { const m = T.match; if (m?.position.live && m.position.phas
 /** The Continue button's words for a kept real-time game: where it stands, and that it opens paused. */
 const continueText = (p) => (p.live && p.phase === "play" && !p.over ? `Continue, paused at ${time(p)}` : null);
 const leave = () => {
+  clearFronts(); // inch arc hook
   if (box) { box.hidden = true; box.list.dataset.keys = ""; box.pause.textContent = "Pause"; }
   for (const id of ["targets", "shares"]) $(id).hidden = false;
   $("pour").parentElement.hidden = false;
@@ -7476,13 +7649,15 @@ function rules(p, dries = false) {
     "Choose a share with the slider, then a neighbour or empty land beside yours, in the list or on the map. That share of your strength goes, and the border creeps forward until it is spent. An arrow on the map points at your biggest attack.",
     "Call an attack back from the list under the button: a quarter of what is left of it is lost, and the rest comes home. A Flood cannot be called back.",
     TRUCE,
-    "Each cell costs 2, 3 more on hills, and more where the owner holds much strength on little land. Taking a cell costs its owner some strength too.",
+    `Empty land costs ${ARC.empty} a cell, 3 more on hills. A rival's cell costs ${ARC.hold}, 3 more on hills, and more where the owner holds much strength on little land; taking it costs its owner some strength too. Land grows your strength less for each cell the more you hold, so a big nation is not out of reach.`,
     ...(inks ? ["Every nation has an ink with one rule. Choose a nation in the list to see its ink.", ...INKS.map((k) => `${k.name}: ${k.line}`)] : []),
     ...(places ? ["Places on the map help whoever holds them. Take the cell to take the place; tap one to read it.", ...PLACES.map((k) => `${k.name}: ${k.line}`)] : []),
     ...(ages ? [`Three ages. At ${clockOf(at[1])} choose a mark: ${MARKS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. At ${clockOf(at[2])} you get one card to play when you like: ${CARDS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. A choice waits in gold; the game never stops for it.`] : []),
-    `Win by holding 80% of the land, or by being the last one left. Your chip shows your land and the goal.${ease ? ` From ${clockOf(at[2])} the goal eases a point every 30 seconds, down to 66%.` : ""}`,
+    `Win by holding 80% of the land, or by being the last one left. Your chip shows your land and the goal.${ages ? ` The map can be won only in Age III, from ${clockOf(at[2])}: before then, holding the goal wins nothing yet.` : ""}${ease ? ` From ${clockOf(at[2])} the goal eases a point every ${span(EASE)}, down to ${LOW}%.` : ""}`,
+    `${ages ? "Before Age III, once" : "Once"} a nation holds ${ARC.lead === 25 ? "a quarter" : `${ARC.lead}%`} of the land, the bots beside it band against it: they push at it before anyone else.${ages ? " In Age III it is every nation for itself." : ""}`,
+    "Fronts: where one nation attacks another, chevrons in the attacker's colour march into the defender's land along the border they fight over, bolder for more strength. An attack on you also shows an arrow and the attacker's name and strength.",
     limit ? `If nobody has after ${Math.floor(limit / 120)} minutes${limit % 120 ? ` ${(limit % 120) / 2} seconds` : ""}, the biggest nation wins.` : "There is no time limit.",
-    "Land wholly inside one nation, with no sea beside it, soaks into that nation a ring every half second. A landing on the ring breaks the circle.",
+    `Land wholly inside one nation, with no sea beside it, soaks into that nation from its edge, up to ${ARC.soak} cells every half second. A landing on the ring breaks the circle.`,
     "If you lose all your land you are out: watch the others play on to the end, or start again.",
     rivalsLine(p),
     ...(p?.building ? ["Cities: tap Build a city, then one of your cells. A city holds more and grows faster; each costs more than the last."] : []),
@@ -7494,7 +7669,7 @@ function rules(p, dries = false) {
 
 $x.useNet = useNet; $x.useInviter = useInviter; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.rules = rules;
 return $x; })({});
-$m[45] = (($x) => {
+$m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A real-time game played live between two browsers, in lockstep, over any channel that carries plain messages in order
 // (site/inchplay.js uses the live link's WebRTC). Turn games use session.js; a game on a clock needs a different exchange.
@@ -7739,7 +7914,7 @@ function createLockstep({ side, secret, game, options, match, play, clock, tick 
 
 $x.FRAME_MS = FRAME_MS; $x.DELAY = DELAY; $x.TICK = TICK; $x.SUM = SUM; $x.quickSum = quickSum; $x.createLockstep = createLockstep;
 return $x; })({});
-$m[44] = (($x) => {
+$m[45] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, live between two browsers (ruling 155; the servers paper's real-time lockstep). Two people share one
 // map and the bots fill the other nations, played the same on both sides. The invitation and the reply are the live link's
@@ -7748,7 +7923,7 @@ $m[44] = (($x) => {
 // orders in frames four times a second, a short input delay, the clock in game ticks, dice from both browsers' secrets, a check
 // every second, a pause both see, and joining again after a drop. If no direct path is found, the page says so and nothing is lost.
 const { Refusal, canon, createMatch, openSave, readOptions } = $m[3];
-const { DELAY, FRAME_MS, createLockstep } = $m[45];
+const { DELAY, FRAME_MS, createLockstep } = $m[46];
 const { DEALT } = $m[9];
 const { inch } = $m[1];
 const { LIVE_ADDRESSES } = $m[27];
@@ -8061,10 +8236,11 @@ $m[0] = (($x) => {
 // An Inch of Ink on the table: where to pour and how much.
 const { NONE, boardOf, cellsOf, goalOf, growth, inch, liveBoardFor, poolLimit, sharesOf } = $m[1];
 const { choose, thinking } = $m[12];
+const { LOW } = $m[10];
 const { $, NAMES, PAPER, RGB, createTable, radio, toast } = $m[13];
 const { hexBoard } = $m[40];
 const { board: liveBoard, continueText, ending: liveEnding, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[41];
-const { begun: liveBegun, inchPlay } = $m[44];
+const { begun: liveBegun, inchPlay } = $m[45];
 
 const SHARE = { quarter: "Quarter", third: "A third", half: "Half", most: "Most", all: "All" }, HILL = [201, 178, 140];
 const cells = (n) => `${n} ${n === 1 ? "cell" : "cells"}`, place = (to) => (to === NONE ? "empty land" : NAMES[to]);
@@ -8115,7 +8291,7 @@ const table = createTable({
     { key: "inks", label: "Inks", normal: "chosen", only: ["custom"], when: CUSTOM, values: [["chosen", "You choose yours"], ["drawn", "Drawn for everyone"], ["off", "Off"]] },
     { key: "places", label: "Places", normal: "normal", only: ["custom"], when: CUSTOM, values: [["none", "None"], ["few", "Few"], ["normal", "Normal"], ["many", "Many"]] },
     { key: "ages", label: "Ages and marks", normal: true, only: ["custom"], when: CUSTOM, values: [[true, "On"], [false, "Off"]] },
-    { key: "ease", label: "Goal in the last age", normal: true, only: ["custom"], when: CUSTOM, values: [[true, "Eases to 66%"], [false, "Stays at 80%"]] },
+    { key: "ease", label: "Goal in the last age", normal: true, only: ["custom"], when: CUSTOM, values: [[true, `Eases to ${LOW}%`], [false, "Stays at 80%"]] },
     { key: "time", label: "Time limit", normal: 1800, only: ["custom"], when: CUSTOM, values: [[1800, "30 minutes"], [800, "13 minutes 20 seconds"], [600, "10 minutes"], [0, "None"]] },
     // the turn game's switches
     { key: "size", label: "Map", normal: 4, only: ["custom"], when: (style, extra) => !extra.live, values: [[4, "61 cells"], [5, "91 cells"]] },

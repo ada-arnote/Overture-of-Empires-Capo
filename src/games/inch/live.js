@@ -12,10 +12,11 @@ export const NONE = -1, PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], TICK_M
 export const LIVE_MAPS = ["world", "continents", "islands"];
 const START = 30, GOAL = 80, RANGE = 9, DEAL = 12, SPREAD = 14, EVEN = 12;
 /** The ages start at these ticks, by map, each set at a share of how long its games run (the world's longest, continents' shortest),
- *  so that nearly every game sees Age II and the longer ones Age III. The world's Age III comes at 4:00 (version 12; it was 5:00),
- *  so a newcomer's Gentle game, won in a median of about four minutes, reaches it. In the last the goal eases a point every EASE ticks down to LOW.
+ *  so that nearly every game sees Age II and the longer ones Age III. Since version 13 the world's Age III comes at 7:00 (it was 4:00),
+ *  and the goal can be reached only then (the seal). In the last age the goal eases a point every EASE ticks (10 seconds; it was 30)
+ *  down to LOW (half the land; it was 66%), so a long last age ends by 12 minutes or so.
  *  SAFE: the safety end, 30 minutes. WIND: how long Second wind lasts. */
-export const AGE_AT = { world: [0, 360, 840], continents: [0, 300, 600], islands: [0, 330, 660] }, EASE = 60, LOW = 66, SAFE = 3600, WIND = 120;
+export const AGE_AT = { world: [0, 360, 840], continents: [0, 300, 600], islands: [0, 330, 660] }, EASE = 20, LOW = 50, SAFE = 3600, WIND = 120;
 export const agesOf = (p) => AGE_AT[p.map] || AGE_AT.world;
 /** The arc of a game (version 13), for every real-time game but The Ink Dries, which keeps its own short rules.
  *  empty: what a cell of empty land costs (it was 2), so the land rush lasts long enough to read the tips; root: growth from land is the
@@ -24,7 +25,8 @@ export const agesOf = (p) => AGE_AT[p.map] || AGE_AT.world;
  *  encircled piece gives up a tick (it was its whole outer ring); lead: once a nation holds this share of the land (in hundredths) the
  *  bots beside it see it as the one to stop, and look on its strength as mob tenths of what it is. */
 export const ARC = { empty: 6, hold: 5, root: 100, save: 9, front: 8, soak: 4, lead: 25, mob: 6 };
-const iroot = (n) => { let r = Math.floor(Math.sqrt(n)); while (r * r > n) r--; while ((r + 1) * (r + 1) <= n) r++; return r; };
+/** The whole square root, in whole numbers only (no Math.sqrt, which may differ between machines): Newton's steps down from above. */
+const iroot = (n) => { if (n < 2) return n; let x = 1; while (x * x < n) x *= 2; for (let y = Math.floor((x + Math.floor(n / x)) / 2); y < x; y = Math.floor((x + Math.floor(n / x)) / 2)) x = y; return x; };
 /** The Ink Dries. nations: how many; from: the tick the page starts to dry; span: ticks to dry it all, though a tenth (core) stays wet;
  *  goal: the share of the wet land that wins; fade: ticks before land cut off from its capital fades; wall: what the capital and its ring cost, times. */
 export const DRIES = { nations: 12, from: 120, span: 600, core: 10, goal: 65, fade: 20, wall: 3 };
@@ -61,14 +63,14 @@ export function pactWhy(p, b, o) {
 
 // ---- the one table of attributes: read by the rules, the bots and the rules sheet. Whole numbers, or [top, bottom] fractions ----
 /** Inks. empty: one empty cell in this many costs you 1 less; guard: what your land costs others more; reach: cells more a tick for each attack;
- *  land: a landing's price as a fraction of the cell; sail: sea cells more for boats; top: your limit as a fraction; each: growth per place. */
+ *  land: a landing's price as a fraction of the cell; sail: sea cells more for boats; top: your limit as a fraction; each: growth per place, or a fraction of the places held. */
 export const INKS = [
   { id: "lampblack", name: "Lampblack", rgb: [44, 44, 48], empty: 5, line: "Every fifth cell of empty land you take costs 1 less." },
   { id: "irongall", name: "Iron gall", rgb: [86, 98, 118], guard: 1, line: "Your land costs others 1 more to take." },
   { id: "vermilion", name: "Vermilion", rgb: [212, 70, 46], reach: 1, line: "Each of your attacks takes 1 more cell a tick." },
-  { id: "indigo", name: "Indigo", rgb: [58, 66, 158], land: [1, 1], sail: 6, top: [11, 10], line: "Landings cost only the cell, not double; your boats reach 6 cells further; your limit is a tenth higher." },
+  { id: "indigo", name: "Indigo", rgb: [58, 66, 158], land: [1, 1], sail: 6, top: [6, 5], line: "Landings cost only the cell, not double; your boats reach 6 cells further; your limit is a fifth higher." },
   { id: "sepia", name: "Sepia", rgb: [132, 92, 56], top: [6, 5], line: "Your limit is a fifth higher." },
-  { id: "gold", name: "Gold leaf", rgb: [216, 174, 60], each: 1, line: "+1 growth for each place you hold." },
+  { id: "gold", name: "Gold leaf", rgb: [216, 174, 60], each: [1, 2], line: "+1 growth for every two places you hold." },
 ];
 /** Places, dealt by the seed, one per `rate` land cells, never within 6 cells of a bot's start. */
 export const PLACES = [
@@ -217,7 +219,7 @@ export function costOf(p, b, i, by, k = 0) {
   const price = (p.dries ? 2 : ARC.hold) + hill + Math.floor(p.troops[o] / Math.max(1, p.land[o])) + (inkOf(p, o).guard || 0) + tower, c = p.cap ? p.cap[o] : NONE;
   return c >= 0 && (c === i || b.near[c].includes(i)) ? price * DRIES.wall : price;
 }
-/** The share of the land that wins: 80%, easing a point every 30 seconds of the last age, down to 66%. */
+/** The share of the land that wins: 80%, easing a point every 10 seconds of the last age, down to 50%. */
 export const goalPercent = (p) => { if (p.dries) return DRIES.goal; const at = agesOf(p)[2]; return p.ease && p.tick > at ? Math.max(LOW, GOAL - Math.floor((p.tick - at) / EASE)) : GOAL; };
 /** The seal (version 13): with the ages on, the goal can be reached only in the last age; before it the most land wins nothing yet.
  *  Being the last one left still wins at any time. */
@@ -281,7 +283,7 @@ function think(p, b, dice, borders, events) {
     if (near.includes(NONE) && (!rivals.length || dice.below(ink.empty ? 6 : 3))) { send(p, s, NONE, amount, events); continue; }
     // the nation running away with the map is the one to stop: a bot beside it with strength to spare pushes at it before anyone else
     const weak = rivals.includes(lead) && p.troops[s] * 10 >= top * 5 ? lead : rivals.length ? rivals.reduce((x, y) => (looks(y) * Math.max(1, p.land[x]) < looks(x) * Math.max(1, p.land[y]) ? y : x)) : null;
-    const edge = (p.temper[s] > 2 ? t.bold : t.dare) - (ink.reach || ink.guard ? 1 : 0); // vermilion and iron gall dare with a tenth less
+    const edge = (p.temper[s] > 2 ? t.bold : t.dare) - (ink.guard ? 1 : 0); // iron gall dares with a tenth less (vermilion did too before version 13, and lost by it)
     if (weak !== null && (weak === lead ? p.troops[s] * 10 > Math.floor(looks(weak) / Math.max(1, p.land[weak])) * edge * 4 : p.troops[s] * 10 > looks(weak) * edge)) {
       if (card && p.card[s] < 0) { p.card[s] = 0; p.armed[s] = 1; } // Flood goes at the weakest neighbour
       send(p, s, weak, amount, events);

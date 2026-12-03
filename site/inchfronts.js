@@ -44,6 +44,7 @@ function layer(stage) {
     cv.className = "board-layer inch-fronts";
     cv.setAttribute("aria-hidden", "true");
     cv.style.pointerEvents = "none";
+    cv.style.width = cv.style.height = "100%"; // a canvas keeps its own 300 by 150 unless told, whatever its inset
     ctx = cv.getContext("2d");
   }
   if (cv.parentNode !== stage || stage.lastElementChild !== cv) stage.append(cv); // over the board's own layers, under every panel

@@ -14,7 +14,8 @@ import { settings } from "./shell.js";
 import { hexBoard } from "./hexboard.js";
 import { areaPicture } from "../src/map/areas.js";
 import { ledger, note, title } from "./ledger.js";
-import { clearFronts, frontsOf, showFronts } from "./inchfronts.js"; // inch arc hook: the fronts as moving edges
+// inch arc hook: the fronts as moving edges
+import { clearFronts, frontsOf, showFronts } from "./inchfronts.js";
 
 const SEA = [64, 104, 128], DRY = [238, 232, 216], LAND = [[214, 204, 170], [206, 198, 162], [220, 210, 178]], HILL = [178, 160, 128], GLYPH = ["well", "quay", "watch", "archive"];
 const SPEEDS = [0.5, 1, 2, 4], STEPS = [[0.25, "A quarter of the way to the goal"], [0.5, "Halfway to the goal"], [0.75, "Three quarters of the way to the goal"], [0.9, "Nearly at the goal"]];
@@ -692,7 +693,7 @@ function attacked(e, p) {
   const key = e.kind === "soaked" ? `s${e.by}` : e.by, last = told.get(key);
   if (last !== undefined && last <= p.tick && p.tick - last < 60) return "";
   told.set(key, p.tick);
-  return e.kind === "soaked" ? `${p.names[e.by]} has a piece of your land surrounded: it soaks in from the edge, up to ${ARC.soak} cells every half second, until you break the ring.` : `${p.names[e.by]} attacks you.`;
+  return e.kind === "soaked" ? `${p.names[e.by]} surrounds a piece of your land: it soaks in until you break the ring.` : `${p.names[e.by]} attacks you.`;
 }
 /** inchlive hook: in a game for two, the other person's own doings are told by name, or not at all. */
 const OWN = new Set(["pact", "pactend", "recall", "city", "boat", "mark", "card"]);
@@ -795,7 +796,7 @@ export function rules(p, dries = false) {
     "Choose a share with the slider, then a neighbour or empty land beside yours, in the list or on the map. That share of your strength goes, and the border creeps forward until it is spent. An arrow on the map points at your biggest attack.",
     "Call an attack back from the list under the button: a quarter of what is left of it is lost, and the rest comes home. A Flood cannot be called back.",
     TRUCE,
-    `Empty land costs ${ARC.empty} a cell, 3 more on hills. A rival's cell costs 2, 3 more on hills, and more where the owner holds much strength on little land; taking it costs its owner some strength too. Land grows your strength less for each cell the more you hold, so a big nation is not out of reach.`,
+    `Empty land costs ${ARC.empty} a cell, 3 more on hills. A rival's cell costs ${ARC.hold}, 3 more on hills, and more where the owner holds much strength on little land; taking it costs its owner some strength too. Land grows your strength less for each cell the more you hold, so a big nation is not out of reach.`,
     ...(inks ? ["Every nation has an ink with one rule. Choose a nation in the list to see its ink.", ...INKS.map((k) => `${k.name}: ${k.line}`)] : []),
     ...(places ? ["Places on the map help whoever holds them. Take the cell to take the place; tap one to read it.", ...PLACES.map((k) => `${k.name}: ${k.line}`)] : []),
     ...(ages ? [`Three ages. At ${clockOf(at[1])} choose a mark: ${MARKS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. At ${clockOf(at[2])} you get one card to play when you like: ${CARDS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. A choice waits in gold; the game never stops for it.`] : []),

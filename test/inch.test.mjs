@@ -242,20 +242,20 @@ function ticked(more, ticks, seed = "v7") {
 }
 const mutable = (p) => structuredClone(p);
 
-test("version 12: saves from version 11 are refused with a plain message", () => {
+test("version 13: saves from version 12 are refused with a plain message", () => {
   const m = live({}, "old");
   m.play(m.legal()[0]);
   const old = JSON.parse(m.save());
-  old.version = "11";
-  assert.throws(() => openSave(JSON.stringify(old), [inch]), (e) => e instanceof Refusal && e.code === "version" && /version 11/.test(e.message));
-  assert.equal(inch.version, "12");
+  old.version = "12";
+  assert.throws(() => openSave(JSON.stringify(old), [inch]), (e) => e instanceof Refusal && e.code === "version" && /version 12/.test(e.message));
+  assert.equal(inch.version, "13");
 });
-test("version 12: the world's third age comes at 4:00, and a game that sees it still replays from its seed and moves", () => {
-  assert.deepEqual(AGE_AT.world, [0, 240, 480]);
+test("version 13: the world's ages come at 3:00 and 7:00, and a game that sees them still replays from its seed and moves", () => {
+  assert.deepEqual(AGE_AT.world, [0, 360, 840]);
   const m = live({}, "age three"), ages = [];
   m.play(m.legal()[0]);
-  while (!m.position.over && m.position.tick < 480) for (const e of m.play({ do: "tick", n: 4 })) if (e.kind === "age") ages.push([e.age, m.position.tick]);
-  assert.deepEqual(ages, [[2, 240], [3, 480]]);
+  while (!m.position.over && m.position.tick < 840) for (const e of m.play({ do: "tick", n: 4 })) if (e.kind === "age") ages.push([e.age, m.position.tick]);
+  assert.deepEqual(ages, [[2, 360], [3, 840]]);
   assert.equal(ageOf(m.position), 3);
   assert.equal(openSave(m.save(), [inch]).match.fingerprint(), m.fingerprint());
 });
@@ -276,16 +276,23 @@ test("inks: each changes its one number", () => {
   const { p: q, b } = ticked({}, 4, "fx"), p = mutable(q), set = (s, id) => { p.ink[s] = INKS.findIndex((k) => k.id === id); };
   const empty = b.dry.find((i) => p.owner[i] === N && !b.hill[i]), theirs = b.dry.find((i) => p.owner[i] === 1 && !b.hill[i] && !p.places.some(([at]) => at === i || b.near[at].includes(i)));
   set(0, "irongall"); set(1, "vermilion");
-  assert.equal(costOf(p, b, empty, 0), 2);
+  const e = ARC.empty; // since version 13 empty land costs 6, not 2
+  assert.equal(costOf(p, b, empty, 0), e);
   set(0, "lampblack");
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => costOf(p, b, empty, 0, k)), [2, 2, 2, 2, 1, 2, 2, 2, 2, 1], "every fifth empty cell costs 1 less");
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => costOf(p, b, empty, 0, k)), [e, e, e, e, e - 1, e, e, e, e, e - 1], "every fifth empty cell costs 1 less");
   const was = costOf(p, b, theirs, 0);
   set(1, "irongall");
   assert.equal(costOf(p, b, theirs, 0), was + 1);
   set(0, "vermilion"); const top = maxOf(p, 0);
   set(0, "sepia"); assert.equal(maxOf(p, 0), Math.floor((top * 6) / 5));
-  set(0, "indigo"); assert.equal(rangeOf(p, b, 0), b.range + 6); assert.equal(landingPrice(p, b, empty, 0), 2);
-  set(0, "vermilion"); assert.equal(landingPrice(p, b, empty, 0), 4);
+  set(0, "indigo"); assert.equal(rangeOf(p, b, 0), b.range + 6); assert.equal(landingPrice(p, b, empty, 0), e);
+  assert.equal(maxOf(p, 0), Math.floor((top * 6) / 5), "indigo's limit is a fifth higher (version 13; it was a tenth)");
+  set(0, "vermilion"); assert.equal(landingPrice(p, b, empty, 0), 2 * e);
+  // gold leaf: +1 growth for every two places held (version 13; it was +1 for each)
+  const spots = p.places.filter(([at]) => p.owner[at] === N).slice(0, 3).map(([at]) => at), plain = gainOf(p, 0);
+  set(0, "gold");
+  const grows = spots.map((at) => { p.owner[at] = 0; return gainOf(p, 0) - plain - PLACES[0].grow * held(p, 0, 0); });
+  assert.deepEqual(grows, [0, 1, 1]);
 });
 test("places: dealt by the seed, about one per 120 land cells, away from bots' starts, never inside your start, and each helps its holder", () => {
   const m = live({}, "places"), p = m.position, b = liveBoardFor(p);
@@ -295,17 +302,19 @@ test("places: dealt by the seed, about one per 120 land cells, away from bots' s
   const q = mutable(ticked({}, 4, "places").p), kind = (k) => q.places.find(([at, x]) => x === k && q.owner[at] === N)[0];
   q.ink[0] = INKS.findIndex((k) => k.id === "vermilion");
   const take = (at) => { q.owner[at] = 0; q.land[0]++; };
-  const well = kind(0), archive = kind(3), quay = kind(1), tower = kind(2);
+  const give = (at) => { q.owner[at] = N; q.land[0]--; };
+  const well = kind(0), archive = kind(3), quay = kind(1), tower = kind(2), bare = b.dry.find((i) => q.owner[i] === N && !q.places.some(([at]) => at === i));
   take(well);
   const grow = gainOf(q, 0);
-  q.owner[well] = N; q.land[0]--;
-  assert.equal(grow - gainOf(q, 0) - (Math.floor((q.land[0] + 1) / 10) - Math.floor(q.land[0] / 10)), 2, "a well grows 2");
+  give(well); take(bare); // the same land without the well, so that growth from land is the same
+  assert.equal(grow - gainOf(q, 0), 2, "a well grows 2");
+  give(bare);
   const top = maxOf(q, 0); take(archive); assert.equal(maxOf(q, 0), top + 4 + 60, "an archive holds 60 more");
   const reach = rangeOf(q, b, 0); take(quay); assert.equal(rangeOf(q, b, 0), reach + 3, "a quay sails 3 further");
   const ring = b.near[tower].find((m) => b.land[m] && q.owner[m] === N && !q.places.some(([at]) => at === m));
-  take(ring);
+  take(ring); take(bare);
   const before = costOf(q, b, ring, 1);
-  take(tower);
+  give(bare); take(tower); // the same land with the tower, so that strength for land is the same
   assert.ok(costOf(q, b, ring, 1) >= before + 3, "a tower guards its ring");
   assert.equal(held(q, 0), 3, "archive, quay and tower");
 });
@@ -339,7 +348,8 @@ test("the goal eases in the last age only where easing is on; Traditional ends a
   const p = live({}, "ease").position, AGES = agesOf(p);
   assert.equal(p.limit, SAFE);
   const at = (tick, more = {}) => goalPercent({ ...p, ...more, tick });
-  assert.deepEqual([at(0), at(AGES[2]), at(AGES[2] + 60), at(AGES[2] + 600), at(AGES[2] + 14 * 60), at(SAFE)], [80, 80, 79, 70, 66, 66]);
+  // version 13: a point every 10 seconds (it was 30), down to 50% (it was 66%)
+  assert.deepEqual([at(0), at(AGES[2]), at(AGES[2] + 60), at(AGES[2] + 200), at(AGES[2] + 600), at(SAFE)], [80, 80, 77, 70, 50, 50]);
   assert.equal(at(SAFE, { ease: false }), 80);
   const c = live({ style: "custom", live: true, ages: false, ease: false, time: 600 }, "plain").position;
   assert.deepEqual([c.ages, c.ease, c.limit], [false, false, 1200]);
@@ -349,7 +359,7 @@ test("the goal eases in the last age only where easing is on; Traditional ends a
   assert.equal(live({ cities: true }, "c").position.building, false, "cities are Custom only");
   assert.equal(live({ style: "custom", live: true, places: "none" }, "c").position.places.length, 0);
 });
-test("soaking: land wholly inside one nation passes to it a ring a tick; a pocket open to the sea does not", () => {
+test("soaking: land wholly inside one nation passes to it from the edge in; a pocket open to the sea does not", () => {
   const { p: q, b, d } = ticked({ rivals: "even" }, 2, "soak"), p = mutable(q);
   const inner = (i) => b.near[i].length === 6 && b.near[i].every((m) => b.land[m]);
   const free = (i) => p.owner[i] === N && b.near[i].every((x) => p.owner[x] === N);
@@ -359,10 +369,11 @@ test("soaking: land wholly inside one nation passes to it a ring a tick; a pocke
   for (const x of wall) { p.owner[x] = 0; p.land[0]++; }
   p.attacks = [];
   let r = liveApply(p, b, { do: "tick", n: 1 }, d).position;
-  assert.ok(b.near[mid].every((m) => r.owner[m] === 0), "the outer ring soaks first");
-  assert.equal(r.owner[mid], N, "one ring a tick");
+  assert.equal(b.near[mid].filter((m) => r.owner[m] === 0).length, ARC.soak, "the outer ring soaks first, ARC.soak cells a tick (version 13)");
+  assert.equal(r.owner[mid], N, "the middle waits");
   r = liveApply(r, b, { do: "tick", n: 1 }, d).position;
-  assert.equal(r.owner[mid], 0);
+  assert.ok(b.near[mid].every((m) => r.owner[m] === 0), "the rest of the ring");
+  assert.equal(r.owner[mid], 0, "and the middle, now on the edge too");
   const coast = b.dry.find((i) => b.near[i].some((m) => !b.land[m]) && free(i));
   const open = mutable(q);
   for (const x of b.near[coast]) if (b.land[x]) { open.owner[x] = 0; open.land[0]++; }
@@ -526,10 +537,13 @@ test("tiers: no rival attacks you during its tier's truce (Hard's is 20 seconds)
   for (const rivals of ["gentle", "even", "hard"]) {
     const m = live({ rivals }, "pile " + rivals), b = liveBoardFor(m.position), d = chance(seedState("pile " + rivals)), t = RIVALS[rivals];
     let p = liveApply(m.position, b, m.legal()[0], d).position, first = -1, most = 0;
-    while (!p.over && p.alive[0] && p.tick < t.truce + 400) {
-      p = liveApply(p, b, { do: "tick", n: 1 }, d).position;
+    // version 13: the land rush is slower (empty land costs 6), so the bots come for an idle player later; a landing that is
+    // spent in its own tick counts too
+    while (!p.over && p.alive[0] && p.tick < t.truce + 1600) {
+      const r = liveApply(p, b, { do: "tick", n: 1 }, d);
+      p = r.position;
       const on = p.attacks.filter((a) => a.to === 0).length;
-      if (on && first < 0) first = p.tick;
+      if ((on || r.events.some((e) => e.kind === "attacked" && e.to === 0)) && first < 0) first = p.tick;
       most = Math.max(most, on);
     }
     assert.ok(first < 0 || first >= t.truce, `${rivals}: attacked at tick ${first}, truce ${t.truce}`);
