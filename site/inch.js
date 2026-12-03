@@ -2,6 +2,7 @@
 // An Inch of Ink on the table: where to pour and how much.
 import { NONE, boardOf, cellsOf, goalOf, growth, inch, liveBoardFor, poolLimit, sharesOf } from "../src/games/inch/rules.js";
 import { choose, thinking } from "../src/games/inch/bot.js";
+import { LOW } from "../src/games/inch/live.js";
 import { $, NAMES, PAPER, RGB, createTable, radio, toast } from "./table.js";
 import { hexBoard } from "./hexboard.js";
 import { board as liveBoard, continueText, ending as liveEnding, hold as liveHold, key as liveKey, leave as liveLeave, lineOf as liveLine, liveGoal, liveLand, nudge, panel as livePanel, record, rules as liveRules, seen as liveSeen, stats as liveStats, summary as liveSummary, time as liveTime, view } from "./inchlive.js";
@@ -56,7 +57,7 @@ const table = createTable({
     { key: "inks", label: "Inks", normal: "chosen", only: ["custom"], when: CUSTOM, values: [["chosen", "You choose yours"], ["drawn", "Drawn for everyone"], ["off", "Off"]] },
     { key: "places", label: "Places", normal: "normal", only: ["custom"], when: CUSTOM, values: [["none", "None"], ["few", "Few"], ["normal", "Normal"], ["many", "Many"]] },
     { key: "ages", label: "Ages and marks", normal: true, only: ["custom"], when: CUSTOM, values: [[true, "On"], [false, "Off"]] },
-    { key: "ease", label: "Goal in the last age", normal: true, only: ["custom"], when: CUSTOM, values: [[true, "Eases to 66%"], [false, "Stays at 80%"]] },
+    { key: "ease", label: "Goal in the last age", normal: true, only: ["custom"], when: CUSTOM, values: [[true, `Eases to ${LOW}%`], [false, "Stays at 80%"]] },
     { key: "time", label: "Time limit", normal: 1800, only: ["custom"], when: CUSTOM, values: [[1800, "30 minutes"], [800, "13 minutes 20 seconds"], [600, "10 minutes"], [0, "None"]] },
     // the turn game's switches
     { key: "size", label: "Map", normal: 4, only: ["custom"], when: (style, extra) => !extra.live, values: [[4, "61 cells"], [5, "91 cells"]] },

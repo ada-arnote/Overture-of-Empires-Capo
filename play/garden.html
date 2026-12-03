@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7acApOHvvBahYiclVLZCK1Ou7dsqPU5P3qJUS09NZgc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5jTA5Xo8xsNcIH/jGhow7SkT7CURS8F11lr0apb9evU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The Garden (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -248,7 +248,7 @@ h1 { font-size: clamp(2.6rem, 1.1rem + 5vw, 5.5rem); line-height: 1; letter-spac
 .ranks th, .ranks td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--edge-soft) } .ranks tr:first-child th { color: var(--text-3) }
 .ranks th[scope=row] { font: 400 19px var(--display) } .ranks canvas { width: 24px; height: 24px; vertical-align: -6px; margin-right: 8px } .ranks .won { color: var(--tone) } .ranks small { color: var(--text-3); font: var(--fs-1) var(--sans) }
 #chart { display: block; width: 100%; height: 120px; margin-bottom: 14px; border-radius: var(--r-1); background: var(--raise) } .end #chart { height: auto; aspect-ratio: 880 / 280 }
-.end .ends { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: var(--sp-2); padding: 10px 0; background: inherit } .end .minor { position: static; justify-content: center; gap: 28px }
+.end .ends { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: var(--sp-2); padding: 10px 0; background: var(--slate); box-shadow: 0 -10px 12px -6px var(--slate); z-index: 1 } /* the sticky row is solid: nothing in the sheet shows through it */ .end .minor { position: static; justify-content: center; gap: 28px }
 
 /* seat patterns on the score bar, for telling seats apart without colour */
 .patterns #land { height: 14px }
@@ -310,6 +310,11 @@ h1 { font-size: clamp(2.6rem, 1.1rem + 5vw, 5.5rem); line-height: 1; letter-spac
   #sheet.tabbed { height: calc(90vh / var(--ui-scale)) }
   dialog, #sheet.wide, #sheet.end { width: calc(100vw / var(--ui-scale)); max-width: none; margin: auto 0 0; max-height: calc(90vh / var(--ui-scale)); padding: 18px 16px; border-radius: var(--r-3) var(--r-3) 0 0; border-width: 1px 0 0 } dialog > .go { margin: 0 -16px -18px; padding: 10px 16px max(14px, env(safe-area-inset-bottom)) !important } dialog .go { bottom: -18px }
   .end .ends { grid-template-columns: 1fr 1fr } .end .ends .main { grid-column: 1 / -1; grid-row: 1 } .hero canvas { width: 60px; height: 60px }
+  /* layout hook (p12-layout): held upright, the sheet has a set height (--act, from table.js) and floats over the foot of the screen; the
+     board keeps the rest. The zoom row and the toasts share the band just above the sheet, side by side, and follow a folded sheet down */
+  body:not(.side) #act { max-height: calc(var(--act, 40vh) / var(--ui-scale)) }
+  body:not(.side) #toast, body:not(.side) #toast.on { left: 8px; transform: none; max-width: calc(100vw - 3 * var(--tap) - 44px); text-align: left }
+  body.shut:not(.side) :is(.zoom, #toast) { bottom: calc(var(--tray, 120px) + 8px) }
   #coach { padding: 10px 12px 12px } #coach p + p { font-size: 16px; line-height: 1.4; margin-bottom: var(--sp-2) } #coach .main, #coach .quiet { min-height: var(--tap) }
   #act #coach { top: -12px; margin: 0 0 10px }
 }
@@ -1017,6 +1022,8 @@ $m[9] = (($x) => {
 //   apply(position, move, dice) -> { position, events }
 //   result(position)     { winners: [seat], why } when over, else null
 //   allows(position, move) optional: a quick yes or no, for games whose list of moves is long
+//   draws(move)          optional: true when the move shows something hidden without throwing dice (a card from a
+//                        deck shuffled at setup). Such a move counts as rolled, so take back stops at it.
 const { canon, deepFreeze } = $m[6];
 const { fingerprint } = $m[8];
 const { chance, seedState } = $m[10];
@@ -1111,8 +1118,8 @@ function createMatch(game, { options = {}, seed = "", salts = [] } = {}) {
       mixed.push(used ? salt : "");
       return now().events;
     },
-    /** Whether the last move rolled any dice. In a game between people such a move is not taken back. */
-    get rolled() { const n = steps.length; return n > 1 && steps[n - 1].dice.join() !== steps[n - 2].dice.join(); },
+    /** Whether the last move rolled any dice, or drew something hidden (game.draws). In a game between people such a move is not taken back. */
+    get rolled() { const n = steps.length; return n > 1 && (steps[n - 1].dice.join() !== steps[n - 2].dice.join() || !!game.draws?.(played[n - 2])); },
     /** Take back the last move. Playing it again rolls the same dice. */
     undo() {
       if (!played.length) return false;
@@ -2905,14 +2912,15 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     queued = false;
     if (!alive) return;
     let moving = t < until;
-    if (holds.length) { for (const h of holds.filter((x) => t >= x.until)) { holds.splice(holds.indexOf(h), 1); spots = spots.concat(h.list.filter((x) => !spots.some((y) => y.at === x.at && y.kind === x.kind))); staged = false; } moving = true; } // motion hook
+    if (holds.length) { for (const h of holds.filter((x) => t >= x.until)) { holds.splice(holds.indexOf(h), 1); spots = spots.concat(h.list.filter((x) => !spots.some((y) => y.at === x.at && y.kind === x.kind))); staged = false; } } // motion hook; p12: a timer brings a held piece back (hold), so the board is not drawn every frame meanwhile
     if (timed && L.rise) { // the first frames, timed: a device that drags is told so, and the page can open flat instead
       timed.push(t);
       if (timed.length < 16 && !document.hidden) moving = true;
       else { const d = timed.slice(4).map((v, i) => v - timed[i + 3]).sort((a, b) => a - b); if (timed.length > 15 && d[d.length >> 2] > 24) (listeners.slow || []).forEach((f) => f()); timed = null; } // the quickest quarter is judged, so a busy moment on the page is not taken for a slow graphics card
     }
     show.forEach((c, i) => {
-      if (c.start || c.ends) {
+      if (c.start > t) { /* motion hook p12: a change waiting for the dice is not drawn until it starts (show's timer) */ }
+      else if (c.start || c.ends) {
         const k = t <= c.start ? 0 : t >= c.ends ? 1 : (t - c.start) / (c.ends - c.start);
         c.rgb = mix(c.from, c.to, ease(k));
         c.top = c.topFrom + (c.topTo - c.topFrom) * ease(k) + Math.sin(k * Math.PI) * c.hop;
@@ -2923,13 +2931,19 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       }
       tops[i + 1] = c.top;
     });
-    if (swing && zoom !== 1) { zoom = 1; }
+    if (swing && zoom !== 1 && !swing.keep) { zoom = 1; }
     if (swing) {
       const k = Math.min(1, (t - swing.t) / 420), e = ease(k);
       cam.set({ tilt: swing.a.tilt + (L.tilt - swing.a.tilt) * e, yaw: swing.a.yaw + (L.yaw - swing.a.yaw) * e, q: swing.a.q + (near() - swing.a.q) * e });
       cam.fit(ends, 14);
       base = cam.s;
-      if (k >= 1) { swing = null; layout(asked); } else moving = true; // shell hook (p8-shell): a new look settles at the home zoom, not the whole board
+      if (swing.keep) { cam.s = base * swing.keep.zoom; cam.cx = swing.keep.cx; cam.cy = swing.keep.cy; } // layout hook (p12-layout): a change of look keeps the view
+      if (k >= 1) { const keep = swing.keep; swing = null; layout(asked); restore(keep); } else moving = true; // shell hook (p8-shell): a new look settles at the home zoom, not the whole board
+    }
+    if (glide) { // layout hook (p12-layout): the camera on its way to a place, gently
+      const k = Math.max(0, Math.min(1, (t - glide.t) / 650)), e = ease(k);
+      cam.cx = glide.from[0] + (glide.to[0] - glide.from[0]) * e; cam.cy = glide.from[1] + (glide.to[1] - glide.from[1]) * e;
+      if (k >= 1) glide = null; else moving = true;
     }
     const beat = calm() || !lit ? 0 : Math.max(0, 1.5 - (t - lit) / 1000); // a preview pulses briefly, then the board is still
     if (beat > 0) moving = true;
@@ -3143,31 +3157,83 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   }
 
   const near = () => L.near / Math.max(cam.H, cam.W * 0.8);
-  // shell hook (site/table.js, p8-shell): `rest` is the zoom the board opens at and goes home to (the home button, the 0 key, a resize).
-  // free.fill asks for a wide map to open as tall as the free part of the screen, but no wider than a quarter more than the whole stage;
-  // free.at is a cell to centre at that zoom (the player's own land).
-  let rest = 1, asked = {};
+  // layout hook (p12-layout): one camera policy for every table game (site/table.js gives the free part of the screen).
+  // 1. Home (the opening view, the home button, the 0 key, a new size): the whole board, fitted to the free part of the screen.
+  //    Where a place would then be under `least` pixels across (a phone), the view comes in until it is not, centred on `at`, your land.
+  // 2. Your turn starts: come(at) glides to your land when it is out of the middle of the view; never at the whole-board view and
+  //    never within HAND ms of your own pan, drag, wheel, pinch or zoom button. The motion layer follows a rival only when zoomed (ruling 154).
+  // 3. A change of look keeps the view; a change of the panels' size keeps a zoomed view's middle; anything else stays where you put it.
+  const HAND = 6000;
+  let rest = 1, asked = {}, hand = -1e9, glide = null, apart = 0;
+  /** How far apart neighbouring places are, in the board's own units: a hex across, or the usual gap between provinces' middles. */
+  function spacing() {
+    if (apart) return apart;
+    if (!picture) return (apart = Math.sqrt(3) * m.R);
+    const pts = m.mid.filter((p) => p && Number.isFinite(p[0])), step = Math.max(1, Math.floor(pts.length / 120)), gaps = [];
+    for (let k = 0; k < pts.length; k += step) { let d = Infinity; for (const q of pts) { const e = Math.hypot(q[0] - pts[k][0], q[1] - pts[k][1]); if (e > 1e-6 && e < d) d = e; } if (d < Infinity) gaps.push(d); }
+    gaps.sort((a, b) => a - b);
+    return (apart = gaps[gaps.length >> 1] || m.R * 2);
+  }
   function layout(free = {}) {
-    const { fill = false, at = -1, ...room } = (asked = free);
+    const { least = 0, tall = false, at = -1, phone, ...room } = (asked = free); // phone: the shell's word to a game's own board, not the camera's
     const kept = zoom > 1 && zoom !== rest ? [cam.cx, cam.cy] : null; // hook (Inch lane, p8): a view zoomed away from its opening keeps its middle when the panels change size
     cam.set({ W: host.clientWidth || 1, H: host.clientHeight || 1, left: 0, right: 0, top: 0, bottom: 0, ...room });
     cam.set({ tilt: L.tilt, yaw: L.yaw, q: near() });
     cam.fit(ends, 14);
     base = cam.s; staged = false;
-    const tall = (cam.H - cam.top - cam.bottom) / (m.h * cam.s), was = rest; // a wide map on a narrow screen starts closer in
-    rest = fill ? Math.max(1, Math.min(3, tall / Math.max(0.3, cam.ct), (1.25 * cam.W) / (m.w * cam.s))) : picture && cam.W < 821 && tall > 1.6 ? Math.min(2.6, tall) : 1;
+    const was = rest, fx = cam.cx, fy = cam.cy, clamp = (z) => Math.max(1, Math.min(7, z));
+    rest = 1;
+    if (least > 0) { // measured on the screen as the tilt and the perspective draw it, at the far edge of the view, and tried again until it holds
+      let z = clamp(least / (spacing() * cam.s));
+      for (let k = 0; k < 3; k++) { cam.s = base * z; if (at >= 0 && at < m.mid.length) [cam.cx, cam.cy] = aim(at); const px = across(); if (!(px > 0)) break; z = clamp(z * least / px); }
+      rest = z;
+    } else if (tall) { const b = extent(); rest = clamp(Math.min(3, (cam.H - cam.top - cam.bottom) / Math.max(1, b.bottom - b.top))); } // a map of fine cells: as tall as the free part
+    cam.s = base; cam.cx = fx; cam.cy = fy;
     zoomed(zoom === 1 || zoom === was ? rest : zoom);
     if (zoom === rest) centre(at); else if (kept) { cam.cx = kept[0]; cam.cy = kept[1]; }
     under.style.width = over.style.width = cam.W + "px";
     under.style.height = over.style.height = cam.H + "px";
     redraw();
   }
+  /** How many pixels apart two neighbouring places are drawn at the far (top) edge of the free part, where they are smallest. */
+  function across() {
+    cam.unprojectTo(cam.left + (cam.W - cam.left - cam.right) / 2, cam.top, 0);
+    const x = cam.ox, y = cam.oy, h = spacing() / 2;
+    cam.projectTo(x - h, y, 0); const ax = cam.px, ay = cam.py; cam.projectTo(x + h, y, 0);
+    return Math.hypot(cam.px - ax, cam.py - ay);
+  }
+  /** Where the whole board lies on the screen, at the camera as it is. */
+  function extent() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of ends) { cam.projectTo(x, y, 0); x0 = Math.min(x0, cam.px); x1 = Math.max(x1, cam.px); y0 = Math.min(y0, cam.py); y1 = Math.max(y1, cam.py); }
+    return { left: x0, right: x1, top: y0, bottom: y1 };
+  }
+  /** Where the camera's middle goes to put a cell in the middle of the free part of the screen, as far as the map's edges allow. */
+  function aim(i) {
+    const hw = (cam.W - cam.left - cam.right) / 2 / cam.s, hh = (cam.H - cam.top - cam.bottom) / 2 / cam.s / Math.max(0.3, cam.ct), keep = (v, h, n) => (n > 2 * h ? Math.max(h, Math.min(n - h, v)) : n / 2);
+    return [keep(m.mid[i][0], hw, m.w), keep(m.mid[i][1], hh, m.h)];
+  }
   /** shell hook (p8-shell): put a cell in the middle of the free part of the screen, as far as the map's edges allow, when zoomed in. */
   function centre(i) {
     if (!(i >= 0 && i < m.mid.length) || zoom <= 1) return;
-    const hw = (cam.W - cam.left - cam.right) / 2 / cam.s, hh = (cam.H - cam.top - cam.bottom) / 2 / cam.s / Math.max(0.3, cam.ct), keep = (v, h, n) => (n > 2 * h ? Math.max(h, Math.min(n - h, v)) : n / 2);
-    cam.cx = keep(m.mid[i][0], hw, m.w); cam.cy = keep(m.mid[i][1], hh, m.h); redraw();
+    glide = null;
+    [cam.cx, cam.cy] = aim(i); redraw();
   }
+  /** layout hook (p12-layout): rule 2, the camera comes back to a cell (your land) at the start of your turn. True if it moves. */
+  function come(i) {
+    if (!(i >= 0 && i < m.mid.length) || zoom <= 1 || swing || performance.now() - hand < HAND) return false;
+    cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit());
+    const w = cam.W - cam.left - cam.right, h = cam.H - cam.top - cam.bottom;
+    if (Math.abs(cam.px - cam.mx) < w * 0.3 && Math.abs(cam.py - cam.my) < h * 0.3) return false; // in the comfortable middle already
+    const to = aim(i);
+    if (calm()) { glide = null; [cam.cx, cam.cy] = to; redraw(); return true; } // reduced motion: there at once, without travel
+    glide = { t: performance.now(), from: [cam.cx, cam.cy], to }; redraw();
+    return true;
+  }
+  /** The player's own hand on the map: it stops a glide, and holds off the next for a while. */
+  const touched = () => { hand = performance.now(); glide = null; };
+  /** A change of look puts back the zoom and middle it had (rule 3). */
+  function restore(keep) { if (!keep) return; zoomed(keep.zoom); cam.cx = keep.cx; cam.cy = keep.cy; redraw(); }
   // Zoom with the wheel or two fingers, then drag. At the widest the whole board is in view.
   let base = 1, zoom = 1, dragged = false;
   const fingers = new Map();
@@ -3184,7 +3250,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   function slide(dx, dy) { cam.cx = Math.max(0, Math.min(m.w, cam.cx + dx)); cam.cy = Math.max(0, Math.min(m.h, cam.cy + dy)); redraw(); }
   const spot = (e) => { const r = under.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   under.style.touchAction = "none";
-  under.addEventListener("wheel", (e) => { e.preventDefault(); zoomed(zoom * Math.exp(-e.deltaY * 0.0016), ...spot(e)); }, { passive: false });
+  under.addEventListener("wheel", (e) => { e.preventDefault(); touched(); zoomed(zoom * Math.exp(-e.deltaY * 0.0016), ...spot(e)); }, { passive: false });
   under.addEventListener("pointerdown", (e) => { if (!fingers.size) dragged = false; fingers.set(e.pointerId, spot(e)); });
   addEventListener("pointerup", (e) => fingers.delete(e.pointerId));
   addEventListener("pointercancel", (e) => fingers.delete(e.pointerId));
@@ -3193,12 +3259,12 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     if (!was) return;
     if (fingers.size === 2) {
       const other = [...fingers].find(([k]) => k !== e.pointerId)[1], d = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
-      dragged = true;
+      dragged = true; touched();
       zoomed((zoom * d(now)) / d(was), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
     } else {
       if (!dragged && Math.hypot(now[0] - was[0], now[1] - was[1]) < 6) return; // a tap may wobble
       if (zoom === 1) return;
-      dragged = true;
+      dragged = true; touched();
       cam.unprojectTo(...was, 0);
       const x = cam.ox, y = cam.oy;
       cam.unprojectTo(...now, 0);
@@ -3220,9 +3286,10 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   return {
     layout, get look() { return lookName; },
     /** Zoom and move without a wheel, a pinch or a drag: by a factor about the middle (0 shows the whole board), by a share of the board. */
-    zoom(f) { zoomed(f ? zoom * f : rest); if (!f) centre(asked.at ?? -1); }, pan(dx, dy) { if (zoom > 1) slide((dx * m.w) / zoom, (dy * m.h) / zoom); }, on(what, f) { (listeners[what] ||= []).push(f); },
-    centre,
-    setLook(name) { if (!LOOKS[name]) return; const a = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q }; lookName = name; L = LOOKS[name]; if (calm()) { layout(asked); for (const c of [under, over]) c.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return; } swing = { t: performance.now(), a }; redraw(); },
+    zoom(f) { touched(); zoomed(f ? zoom * f : rest); if (!f) centre(asked.at ?? -1); }, pan(dx, dy) { touched(); if (zoom > 1) slide((dx * m.w) / zoom, (dy * m.h) / zoom); }, on(what, f) { (listeners[what] ||= []).push(f); },
+    centre, come, // layout hook (p12-layout): rule 2 of the camera policy; bounds, where the whole board lies on the screen now
+    get bounds() { return extent(); },
+    setLook(name) { if (!LOOKS[name]) return; const a = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q }, keep = zoom > 1 ? { zoom, cx: cam.cx, cy: cam.cy } : null; lookName = name; L = LOOKS[name]; glide = null; if (calm()) { layout(asked); restore(keep); for (const c of [under, over]) c.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return; } swing = { t: performance.now(), a, keep }; redraw(); }, // layout hook (p12-layout): keep, the view it had
     /** Seat patterns over owned land, so colour is never the only sign of whose it is. */
     patterns(on) { pat = !!on; redraw(); },
     /** "system" (the default) follows the system's reduced-motion wish, "reduced" and "full" override it. */
@@ -3232,7 +3299,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
      * Show a position. owner[i] is a seat or -1. `order` lists cells that change first to last, so ink spreads.
      * Returns how long the change takes, in milliseconds.
      */
-    show(owner, { pieces = [], order = [], quick = false, names = null } = {}) {
+    show(owner, { pieces = [], order = [], quick = false, names = null, after = 0 } = {}) { // motion hook p12: after, ms the cells in `order` wait (the dice that take them land first)
       if (names) labels = names;
       const homes = new Set(pieces.filter((p) => p.kind === "tower").map((p) => p.at)), held = new Set(pieces.map((p) => p.at));
       const t = performance.now(), slow = !quick && !calm(), fade = !quick && !slow, step = Math.min(90, 900 / Math.max(1, order.length)), place = new Map(order.map((c, i) => [c, i]));
@@ -3240,17 +3307,21 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       owner.forEach((o, i) => {
         const c = show[i], to = o < 0 || reading.rim ? ground(i) : mix(seats[o], ground(i), rough[i] ? 0.1 : 0), tall = sea[i] ? 0.2 : (homes.has(i) ? 1.5 : o < 0 ? 0.75 : 1.2) + (c.kind === 7 ? 0.3 : 0); // hills stand a little above the plain
         if (c.owner === o && c.topTo === tall) return;
-        const wait = slow && place.has(i) ? place.get(i) * step : 0, long = slow ? 320 : fade ? 200 : 1; // reduced motion: all at once, a quick fade, no hop
+        const wait = slow && place.has(i) ? place.get(i) * step + after : 0, long = slow ? 320 : fade ? 200 : 1; // reduced motion: all at once, a quick fade, no hop
         Object.assign(c, { from: c.rgb, to, topFrom: slow ? c.top : tall, topTo: tall, hop: slow ? 0.5 : 0, start: t + wait, ends: t + wait + long, soak: slow && o >= 0 && c.owner !== o });
         c.owner = o;
         last = Math.max(last, wait + long);
         marks[i] = o < 0 ? null : { seat: o, seen: 1, home: held.has(i) };
       });
       owner.forEach((o, i) => { if (marks[i]) marks[i].home = held.has(i); });
-      spots = spots.filter((s) => s.kind === "dot" || s.kind === "ring").concat(pieces);
-      holds = []; // motion hook: a new position puts every piece where it stands
+      // motion hook: a new position puts every piece where it stands; p12: except one still on its way (a person may move on while a fight is thrown), which takes its new count
+      const now = performance.now(), away = (p) => holds.some((h) => h.list.some((x) => x.at === p.at && x.kind === p.kind));
+      holds = holds.filter((h) => h.until > now);
+      for (const h of holds) h.list = h.list.map((x) => pieces.find((p) => p.at === x.at && p.kind === x.kind)).filter(Boolean);
+      spots = spots.filter((s) => s.kind === "dot" || s.kind === "ring").concat(pieces.filter((p) => !away(p)));
       staged = false;
-      until = t + last;
+      until = t + last - (last > after ? after : 0); // p12: the wait itself is not drawn frame by frame
+      if (after > 0 && last > after) setTimeout(redraw, after);
       dirty = true;
       redraw();
       return last;
@@ -3266,7 +3337,8 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       redraw();
     },
     // motion hook (src/map/motion.js): a piece held back for `ms` (it is on its way), a point by a cell in pieces' own units with the size of a piece there, and a pan by screen pixels
-    hold(cells, ms, kinds) { const list = spots.filter((x) => cells.includes(x.at) && kinds.includes(x.kind)); if (!list.length) return; spots = spots.filter((x) => !list.includes(x)); holds.push({ until: performance.now() + ms, list }); staged = false; redraw(); },
+    hold(cells, ms, kinds) { const list = spots.filter((x) => cells.includes(x.at) && kinds.includes(x.kind)); if (!list.length) return; spots = spots.filter((x) => !list.includes(x)); holds.push({ until: performance.now() + ms, list }); staged = false; redraw(); setTimeout(redraw, ms + 20); }, // p12: the timer brings it back
+    release() { const t = performance.now(); for (const h of holds) h.until = Math.min(h.until, t); redraw(); }, // motion hook p12: every held piece back at once (a new fight replaces the last one's)
     place(i, dx = 0, dy = 0) { const k = m.R * grown(); cam.projectTo(m.mid[i][0] + dx * k, m.mid[i][1] + dy * k, show[i].top * unit()); return { x: cam.px, y: cam.py, r: k * cam.s * cam.pk }; },
     nudge(dx, dy) { if (zoom <= 1) return; cam.unprojectTo(cam.mx, cam.my, 0); const x = cam.ox, y = cam.oy; cam.unprojectTo(cam.mx + dx, cam.my + dy, 0); slide(x - cam.ox, y - cam.oy); },
     get zoomed() { return zoom > 1; }, get middle() { return { x: cam.mx, y: cam.my, w: cam.W - cam.left - cam.right, h: cam.H - cam.top - cam.bottom }; },
@@ -3275,6 +3347,8 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     get solid() { return solid(); },
     /** A style's pack of sculpted models, once fetched: they take the place of the code-made ones of the same names. */
     pack(buffer) { if (meshes) { meshes.add(unpack(buffer)); staged = false; redraw(); } },
+    /** stacking hook: models of a game's own, made in code (src/map/stones.js); false when this board draws no models. */
+    add(more) { if (!meshes) return false; meshes.add(more); staged = false; redraw(); return true; },
     get style() { return look3; }, get styleName() { return styleName; },
     /** Another style: the same board and pieces, in other materials. */
     setStyle(name) { if (!STYLES[name]) return; const kit = models(look3.kit); styleName = name; look3 = wear(name, light); if (meshes && models(look3.kit) !== kit) meshes.add(models(look3.kit)); staged = false; dirty = true; redraw(); },
@@ -3295,9 +3369,9 @@ $m[25] = (($x) => {
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 // Where the games can be opened. Links made from a page opened as a file use it.
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
-const VERSION = "0.10.6";
+const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "d961b62a";
+const BUILD = "55b9018e";
 // guide hook (ruling 153.8): each AI service's own pages, for links in the Choose an AI guide (site/aiguide.js). A player
 // follows them in a new tab; the page never fetches them, and its rule does not reach them. Kept above the list of services
 // the page may call, because the gate reads every address after that list's name as one the page calls.
@@ -3462,6 +3536,88 @@ $x.canLock = canLock; $x.newId = newId; $x.makeLink = makeLink; $x.readLink = re
 return $x; })({});
 $m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
+// and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
+// a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
+// it asks info().can. Keys and AI calls come later; nothing here touches them.
+const { VERSION } = $m[25];
+
+/** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
+function webBridge(env = globalThis) {
+  // the download, as the pages wrote it before: same file name, same JSON, the address let go after two seconds
+  function write(kind, name, data) {
+    const text = typeof data === "string" ? data : JSON.stringify(data), file = `${name}.json`;
+    const a = env.document.createElement("a");
+    a.href = env.URL.createObjectURL(new env.Blob([text], { type: "application/json" }));
+    a.download = file;
+    a.click();
+    env.setTimeout(() => env.URL.revokeObjectURL(a.href), 2000);
+    return Promise.resolve({ id: file });
+  }
+  // a file picker; the chosen file's JSON, or null if the player chose nothing. The id is not used on the web.
+  function read() {
+    return new Promise((done, fail) => {
+      const input = env.document.createElement("input");
+      Object.assign(input, { type: "file", accept: ".json,application/json", hidden: true });
+      input.onchange = async () => {
+        const f = input.files?.[0];
+        if (!f) return done(null);
+        try { done(JSON.parse(await f.text())); } catch { fail(new Error("not a JSON file")); }
+      };
+      input.addEventListener?.("cancel", () => done(null));
+      input.click();
+    });
+  }
+  return Object.freeze({
+    info: async () => ({ kind: "web", version: VERSION, can: ["info", "saves.write", "saves.read"] }),
+    saves: Object.freeze({ write, read }),
+  });
+}
+
+/** The bridge a page uses: the shell's when there is one, else the web's.
+ *  saves.write takes data, or JSON text already written (as some saves are); the web writes that text as it is,
+ *  and the app is given it parsed, since the shell takes plain JSON values. */
+function makeBridge(host = globalThis) {
+  const shell = host.bridge;
+  if (!shell) return webBridge(host);
+  return Object.freeze({
+    info: () => shell.info(),
+    saves: Object.freeze({
+      write: (kind, name, data) => shell.saves.write(kind, name, typeof data === "string" ? JSON.parse(data) : data),
+      list: (kind) => shell.saves.list(kind),
+      read: (id) => shell.saves.read(id),
+      remove: (id) => shell.saves.remove(id),
+    }),
+  });
+}
+
+const bridge = makeBridge();
+
+/** The names each page gives its saves, without ".json". The web adds it; the app keeps letters, digits and dashes. */
+const SAVE_NAMES = {
+  story: (state) => `capo-${state.player}-turn-${state.turn}`,
+  scenario: (s) => `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}`,
+  campaign: (record) => `banners-campaign-${record.id}-${record.games.length}-of-${record.length}`,
+  ledger: () => "inch-ledger",
+  table: (key, moves) => `${key}-${moves}`,
+  shelf: (entry) => entry.id,
+};
+
+/** Saves through the bridge. When the save went into the app's own list (the bridge can list saves), say() is told so;
+ *  a download says nothing more than the page did before. A refusal from the app is said too. */
+function saveTo(kind, name, data, say, b = bridge) {
+  return b.saves.write(kind, name, data).then(async (r) => {
+    let listed = false;
+    try { listed = (await b.info()).can.includes("saves.list"); } catch { /* no answer: say nothing */ }
+    if (listed) say("Saved in the app.");
+    return r;
+  }, () => { say("Not saved: the app refused it."); return null; });
+}
+
+$x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
+return $x; })({});
+$m[29] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
 // that only tells). It can be ended at any time; once finished or ended it is not offered again, and the menu teaches again.
@@ -3602,7 +3758,7 @@ function coach(T, L, key, go) {
 
 $x.coach = coach;
 return $x; })({});
-$m[29] = (($x) => {
+$m[30] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
@@ -3631,7 +3787,7 @@ function shelfCredits() {
 
 $x.shelf = shelf; $x.shelfCredits = shelfCredits;
 return $x; })({});
-$m[30] = (($x) => {
+$m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -3647,8 +3803,8 @@ const CHOICES = {
 };
 // seat patterns are on unless a player turns them off (accessibility): settings kept before they were (no `v`) do not carry the old "off"
 const DEFAULTS = { sound: "on", volume: 60, speed: "normal", motion: "system", patterns: "on", text: "normal", keys: "on" }, SETTINGS_V = 2;
-/** How long bots wait, as a share of their usual pace; and how much bigger the words are. */
-const PACE = { normal: 1, fast: 0.3, instant: 0 }, SCALE = { normal: 1, large: 1.15, larger: 1.3 };
+/** How long bots wait, as a share of their usual pace; and how much bigger the words are. Normal is unhurried, so each bot action can be followed (p12). */
+const PACE = { normal: 1.6, fast: 0.3, instant: 0 }, SCALE = { normal: 1, large: 1.15, larger: 1.3 };
 
 /** Settings from what was kept: anything missing or strange falls back to its default. */
 function parseSettings(text) {
@@ -3733,7 +3889,7 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[32] = (($x) => {
+$m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
@@ -3749,11 +3905,11 @@ const INK = "#1a1411", CREAM = "#fdf6e4", GOLD = [226, 184, 92];
  * One canvas over the whole window, drawn only while an effect runs; then it is cleared and the loop stops.
  * An effect is { ms, draw(c, k, t), end() }, with k from 0 to 1. Frame gaps are kept while it runs, to judge smoothness.
  */
-function createMotion(parent = document.body) {
+function createMotion(parent = document.body, { z = 1 } = {}) {
   const cv = document.createElement("canvas"), c = cv.getContext("2d"), own = parent !== document.body; // own: inside a box of the page, not over the window
   cv.className = "motion-layer";
   cv.setAttribute("aria-hidden", "true");
-  Object.assign(cv.style, { position: own ? "absolute" : "fixed", inset: "0", width: "100%", height: "100%", zIndex: "1", pointerEvents: "none" });
+  Object.assign(cv.style, { position: own ? "absolute" : "fixed", inset: "0", width: "100%", height: "100%", zIndex: String(z), pointerEvents: "none" }); // z: p12, the table's layer sits over the score cards (goods reach them) and under the move panel
   parent.append(cv);
   let list = [], queued = false, prev = 0, wiped = true;
   const gaps = [], work = [];
@@ -3781,6 +3937,8 @@ function createMotion(parent = document.body) {
     /** Start an effect after `delay` ms. */
     add(e, delay = 0) { e.t0 = performance.now() + delay; list.push(e); kick(); return e; },
     clear() { list = []; if (!wiped) kick(); },
+    /** End at once every effect added with this tag (a new fight replaces the last one's). */
+    drop(tag) { list = list.filter((e) => e.tag !== tag); if (!wiped) kick(); },
     get busy() { return list.length > 0; },
     /** While something moved, in ms: the gaps between frames (the whole page), and this layer's own work in each frame. Each: how many, the middle one, the slowest in twenty, the slowest. */
     frames() { const sum = (list) => { const s = [...list].sort((a, b) => a - b); return s.length ? { n: s.length, median: +s[s.length >> 1].toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2), worst: +s[s.length - 1].toFixed(2) } : null; }; return { gaps: sum(gaps), work: sum(work) }; },
@@ -3803,8 +3961,23 @@ function die(c, x, y, s, face, rgb, turn, alpha) {
   c.restore();
 }
 function shadow(c, x, y, rx, a) { c.beginPath(); c.ellipse(x, y, rx, rx * 0.42, 0, 0, 7); c.fillStyle = `rgba(12,9,7,${a})`; c.fill(); }
-/** A piece on its way: a disc with its number (an army), or a standing pawn with its rank (a unit). */
+/** A piece on its way: a disc with its number (an army), a standing pawn with its rank (a unit), a crate of goods, or the toll gate. */
 function token(c, x, y, r, rgb, label, kind) {
+  if (kind === "good") {
+    c.beginPath(); c.roundRect(x - r, y - r * 0.8, r * 2, r * 1.6, r * 0.32);
+    const g = c.createLinearGradient(x, y - r, x, y + r); g.addColorStop(0, shade(rgb, 1.18, 18)); g.addColorStop(1, shade(rgb, 0.74));
+    c.fillStyle = g; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+    c.beginPath(); c.moveTo(x - r * 0.7, y - r * 0.1); c.lineTo(x + r * 0.7, y - r * 0.1); c.lineWidth = 1.2; c.strokeStyle = "rgba(26,20,17,.45)"; c.stroke();
+    if (label) { c.font = `800 ${Math.round(r * 1.05)}px system-ui,"Segoe UI",sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 3; c.strokeStyle = CREAM; c.strokeText(String(label), x, y + r * 0.12); c.fillStyle = INK; c.fillText(String(label), x, y + r * 0.12); }
+    return;
+  }
+  if (kind === "gate") {
+    c.lineWidth = 2; c.strokeStyle = INK;
+    for (const u of [-1, 1]) { c.beginPath(); c.rect(x + u * r * 0.9 - r * 0.16, y - r * 0.9, r * 0.32, r * 1.5); c.fillStyle = "#5b4636"; c.fill(); c.stroke(); }
+    c.beginPath(); c.rect(x - r * 1.25, y - r * 0.62, r * 2.5, r * 0.42); c.fillStyle = "#c0392b"; c.fill(); c.stroke();
+    c.fillStyle = CREAM; for (const u of [-0.7, 0, 0.7]) { c.beginPath(); c.rect(x + u * r - r * 0.13, y - r * 0.6, r * 0.26, r * 0.38); c.fill(); }
+    return;
+  }
   if (kind === "unit") {
     c.save(); c.translate(x, y + r * 0.9); c.scale(r * 1.6, r * 1.6);
     c.beginPath(); c.moveTo(-0.27, 0); c.quadraticCurveTo(-0.25, -0.34, -0.17, -0.58); c.lineTo(-0.1, -0.62); c.arc(0, -0.8, 0.19, 2.1, 7.32); c.lineTo(0.17, -0.58); c.quadraticCurveTo(0.25, -0.34, 0.27, 0); c.closePath();
@@ -3841,25 +4014,103 @@ function travel(where, from, to, { rgb, label = "", kind = "army", ms = 420 }) {
   };
 }
 
+/** A rounded label: a number held under the dice, or a chip of goods gained or lost. */
+function pill(c, x, y, text, px, fill, ink = CREAM, sub = "") {
+  c.font = `800 ${Math.round(px)}px system-ui,"Segoe UI",sans-serif`;
+  const w1 = c.measureText(text).width, sp = sub ? px * 0.46 : 0;
+  c.font = `700 ${Math.round(sp || 1)}px system-ui,"Segoe UI",sans-serif`;
+  const w2 = sub ? c.measureText(sub).width + px * 0.35 : 0, w = w1 + w2 + px * 0.8, h = px * 1.3;
+  c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h / 2); c.fillStyle = fill; c.fill(); c.lineWidth = Math.max(2, px * 0.08); c.strokeStyle = INK; c.stroke();
+  c.textBaseline = "middle"; c.textAlign = "left"; c.fillStyle = ink;
+  c.font = `800 ${Math.round(px)}px system-ui,"Segoe UI",sans-serif`; c.fillText(text, x - w / 2 + px * 0.4, y + px * 0.04);
+  if (sub) { c.font = `700 ${Math.round(sp)}px system-ui,"Segoe UI",sans-serif`; c.fillText(sub, x - w / 2 + px * 0.4 + w1 + px * 0.35, y + px * 0.06); }
+}
+
 /**
  * Dice thrown from one place to where they come to rest: they tumble and bounce, show changing faces, then settle on the real
  * ones; the losing dice dim. sets: [{ from: () => point, land: [() => point], faces, rgb, lose: [bool] }]. linger: ms they stay.
+ * total: { text, sub, red } held under the dice once they settle (the number thrown, and what it means).
  */
-function dice(sets, { roll = 640, linger = 1000, size = 22 }) {
-  const ms = roll + linger, spin = sets.map((s) => s.faces.map((_, i) => (i % 2 ? -1 : 1) * (5 + ((s.faces[i] * 7 + i * 3) % 5))));
+function dice(sets, { roll = 640, linger = 1000, size = 22, total = null, fadeMs = 260 }) {
+  const ms = roll + linger, spin = sets.map((s) => s.faces.map((_, i) => (i % 2 ? -1 : 1) * (5 + ((s.faces[i] * 7 + i * 3) % 5)))), jump = clamp(size * 1.9, 46, 150);
   return {
     ms,
     draw(c, k, now) {
-      const t = k * ms, f = Math.min(1, t / roll), fade = t > ms - 260 ? (ms - t) / 260 : 1;
+      const t = k * ms, f = Math.min(1, t / roll), fade = t > ms - fadeMs ? (ms - t) / fadeMs : 1, land = (t - roll) / 160, thump = f >= 1 && land < 1 ? 1 + Math.sin(Math.PI * land) * 0.08 : 1;
+      let lx = 0, ly = -1e9, n = 0;
       sets.forEach((s, j) => {
         const a = s.from();
         s.faces.forEach((face, i) => {
-          const b = s.land[i](), x = lerp(a.x, b.x, out3(f)), y = lerp(a.y, b.y, out3(f)), hop = Math.abs(Math.sin(Math.PI * f * 2.6)) * (1 - f) ** 1.6 * 46;
+          const b = s.land[i](), x = lerp(a.x, b.x, out3(f)), y = lerp(a.y, b.y, out3(f)), hop = Math.abs(Math.sin(Math.PI * f * 2.6)) * (1 - f) ** 1.6 * jump;
           const shown = f < 0.82 ? 1 + ((Math.floor(now / 70) * 5 + i * 3 + j * 2 + face) % 6) : face, dim = f >= 1 && s.lose?.[i] ? Math.max(0.45, 1 - (t - roll - 120) / 300 * 0.55) : 1;
-          shadow(c, x + 2, y + size * 0.42, size * 0.5 * (1 - hop / 120), 0.3 * fade);
-          die(c, x, y - hop, size * (1 + hop / 300), shown, s.rgb, spin[j][i] * (1 - f) ** 2 + (face - 3.5) * 0.06, fade * Math.min(1, dim));
+          shadow(c, x + size * 0.08, y + size * 0.42, size * 0.5 * (1 - hop / (jump * 2.6)), 0.3 * fade);
+          die(c, x, y - hop, size * (1 + hop / (jump * 6.5)) * thump, shown, s.rgb, spin[j][i] * (1 - f) ** 2 + (face - 3.5) * 0.06, fade * Math.min(1, dim));
+          lx += b.x; ly = Math.max(ly, b.y); n++;
         });
       });
+      if (total && f >= 1 && n) {
+        const q = clamp((t - roll - 60) / 200, 0, 1), px = clamp(size * 0.62, 16, 52);
+        c.globalAlpha = fade * q; c.save(); c.translate(lx / n, ly + size * 0.62 + px * 0.9); c.scale(0.7 + out3(q) * 0.3, 0.7 + out3(q) * 0.3);
+        pill(c, 0, 0, total.text, px, total.red ? "#a3271b" : "rgba(26,20,17,.88)", CREAM, total.sub || "");
+        c.restore();
+      }
+    },
+  };
+}
+
+/** Something carried through the air between two places (a good to a player, a good taken): a low arc, a pop as it lands. */
+function fly(from, to, { rgb, label = "", kind = "good", ms = 700, size = 13, end }) {
+  return {
+    ms, end,
+    draw(c, k) {
+      const a = from(), b = to(), e = smooth(k), long = Math.hypot(b.x - a.x, b.y - a.y), lift = Math.sin(Math.PI * e) * clamp(long * 0.28, 20, 140);
+      const s = size * (k < 0.15 ? 0.5 + out3(k / 0.15) * 0.6 : k > 0.85 ? 1.1 - (k - 0.85) / 0.15 * 0.5 : 1.1);
+      c.globalAlpha = Math.min(1, k * 10, (1 - k) * 12);
+      token(c, lerp(a.x, b.x, e), lerp(a.y, b.y, e) - lift, s, rgb, label, kind);
+    },
+  };
+}
+
+/** A chip that rises a little and fades by a place: "+2 Grain", "-1". at() gives the point. */
+function chip(at, { text, rgb = GOLD, ms = 1300, red = false, px = 17, rise = 34 }) {
+  return {
+    ms,
+    draw(c, k) {
+      const p = at(), q = clamp(k / 0.12, 0, 1);
+      c.globalAlpha = Math.min(q, k > 0.7 ? (1 - k) / 0.3 : 1);
+      pill(c, p.x, p.y - out3(k) * rise, text, px * (0.8 + 0.2 * out3(q)), red ? "#a3271b" : shade(rgb, 0.9), red ? CREAM : INK);
+    },
+  };
+}
+
+/**
+ * The strength standing on a cell while a fight is thrown, counting down as it falls: steps [[ms, n]] says when it changes to what.
+ * It shakes as each loss lands.
+ */
+function tally(where, at, { rgb, start, steps = [], ms }) {
+  return {
+    ms,
+    draw(c, k) {
+      const t = k * ms, p = where(at), r = clamp(p.r * 0.36, 11, 22);
+      let n = start, hit = 1e9;
+      for (const [when, v] of steps) if (t >= when) { if (v !== n) hit = t - when; n = v; }
+      const shake = hit < 260 ? Math.sin(hit / 22) * (1 - hit / 260) * r * 0.35 : 0;
+      c.globalAlpha = Math.min(1, k * 20, (1 - k) * 25);
+      shadow(c, p.x, p.y + r * 0.3, r, 0.34);
+      token(c, p.x + shake, p.y - r * 0.35, r * (hit < 160 ? 1 + 0.15 * (1 - hit / 160) : 1), rgb, n, "army");
+    },
+  };
+}
+
+/** A raid: the edges of the window darken to red and ease back, once. */
+function raid({ ms = 1100 } = {}) {
+  return {
+    ms,
+    draw(c, k) {
+      const W = c.canvas.width / (c.getTransform().a || 1), H = c.canvas.height / (c.getTransform().d || 1), a = Math.sin(Math.PI * Math.min(1, k * 1.4)) * 0.55;
+      const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+      g.addColorStop(0, "rgba(120,16,10,0)"); g.addColorStop(1, `rgba(120,16,10,${a})`);
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
     },
   };
 }
@@ -3946,13 +4197,13 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
   };
 }
 
-$x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
+$x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[33] = (($x) => {
+$m[34] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
 // player's sound switch and volume (site/shell.js), and silent until a press has woken them.
-const { audio, settings } = $m[30];
+const { audio, settings } = $m[31];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -3981,9 +4232,14 @@ const CUES = {
   truceEnd: (a, b, t) => { tone(a, b, 784, t, 0.4, 0.12); tone(a, b, 523, t + 0.13, 0.55, 0.12); },
   age: (a, b, t) => { [392, 494, 587, 784].forEach((hz, i) => tone(a, b, hz, t + i * 0.05, 1.5, i === 3 ? 0.04 : 0.09)); },
   out: (a, b, t) => { tone(a, b, 220, t, 0.7, 0.24, "triangle", 140); tone(a, b, 110, t + 0.05, 0.8, 0.14); },
+  // p12: a second throw in a run is a shorter rattle; a raid is a drum and a falling horn; a theft a swish and a clink; goods arriving a soft knock
+  rethrow: (a, b, t) => { [0, 0.06, 0.14].forEach((at, i) => noise(a, b, t + at + Math.random() * 0.015, 0.035, 1500 + Math.random() * 1500, 3.5, 0.7 - i * 0.15)); },
+  raid: (a, b, t) => { [0, 0.11, 0.2].forEach((at, i) => { noise(a, b, t + at, 0.12, 140, 0.9, 0.9 - i * 0.2, "lowpass"); tone(a, b, 82, t + at, 0.2, 0.3 - i * 0.07, "triangle", 55); }); tone(a, b, 330, t + 0.3, 0.6, 0.12, "sawtooth", 220); },
+  steal: (a, b, t) => { noise(a, b, t, 0.22, 2400, 0.7, 0.35, "highpass"); tone(a, b, 1568, t + 0.24, 0.25, 0.09); tone(a, b, 2093, t + 0.29, 0.3, 0.05); },
+  gather: (a, b, t) => { noise(a, b, t, 0.03, 900, 5, 0.8); tone(a, b, 880, t + 0.02, 0.25, 0.06); tone(a, b, 1320, t + 0.08, 0.3, 0.04); },
 };
 /** How long a cue waits before it may sound again, so a busy moment is not a din. */
-const GAP = { dice: 0.25, march: 0.35, capture: 0.3, build: 0.3, attacked: 1.5, finished: 0.5, truce: 0.5, truceEnd: 0.5, age: 2, out: 2 };
+const GAP = { dice: 0.25, march: 0.35, capture: 0.3, build: 0.3, attacked: 1.5, finished: 0.5, truce: 0.5, truceEnd: 0.5, age: 2, out: 2, rethrow: 0.2, raid: 1, steal: 0.5, gather: 0.3 };
 
 /** Play a cue `later` seconds from now. */
 function play(name, later = 0) {
@@ -4002,14 +4258,15 @@ function play(name, later = 0) {
 
 /**
  * The cues a move makes, by game and by what happened in it. moving: motion is shown, so a capture waits for the piece to arrive.
+ * at: when the motion puts each moment, in seconds (throws: a run of throws; capture, gather, steal, raid), so the sound lands with it.
  * Returns the names played, for tests and checks.
  */
-function cuesOf(key, events, move, p) {
-  const out = [], add = (n, at = 0) => out.push([n, at]), has = (k) => events.some((e) => e.kind === k);
+function cuesOf(key, events, move, p, at = {}) {
+  const out = [], add = (n, when = 0) => out.push([n, when]), has = (k) => events.some((e) => e.kind === k);
   const me = p?.human;
   if (key === "banners") {
-    if (has("fight")) add("dice");
-    if (has("take")) add("capture", 0.75);
+    if (has("fight")) { add("dice"); for (const t of at.throws?.slice(1) || []) add("rethrow", t); }
+    if (has("take")) add("capture", at.capture ?? 0.75);
     if (has("move") || has("occupy")) add("march");
     if (has("fort")) add("build");
   } else if (key === "fable") {
@@ -4018,6 +4275,9 @@ function cuesOf(key, events, move, p) {
     if (has("fort") || has("farm")) add("build");
   } else if (key === "glass") {
     if (has("roll")) add("dice");
+    if (events.some((e) => e.kind === "roll" && e.raid)) add("raid", at.raid ?? 0.6);
+    if (events.some((e) => e.kind === "harvest" && e.got?.some((g) => g.some((v) => v)))) add("gather", at.gather ?? 0.9);
+    if (events.some((e) => e.kind === "toll" && e.from >= 0)) add("steal", at.steal ?? 0.1);
     if (events.some((e) => ["depot", "town", "harbour", "route"].includes(e.kind))) add("build");
   } else if (key === "inch") {
     if (p?.live) {
@@ -4036,26 +4296,42 @@ function cuesOf(key, events, move, p) {
   }
   return out;
 }
-function voice(key, events, move, p, moving) {
-  for (const [n, at] of cuesOf(key, events, move, p)) play(n, moving ? at : Math.min(at, 0.15));
+function voice(key, events, move, p, moving, at = {}) {
+  for (const [n, when] of cuesOf(key, events, move, p, moving ? at : {})) play(n, moving ? when : Math.min(when, 0.15));
 }
 
 $x.CUES = CUES; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
-$m[31] = (($x) => {
+$m[32] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion and sound for the table games: what each game's events look like as they happen, played over the board.
-// The rules have already moved when this is called, and the board already shows where things stand: nothing here waits for an
-// animation, holds up a move or changes a position. With motion reduced (the setting, or the system's wish) nothing moves;
-// with the sound off nothing sounds. The camera follows a rival's move only while the player has not moved the map lately.
-const { build, capture, createMotion, dice, pennants, pulse, sweep, travel } = $m[32];
-const { settings } = $m[30];
-const { voice } = $m[33];
+// The rules have already moved when this is called, and the panel already shows where things stand: nothing here holds up a
+// person's move or changes a position. The board may wait to recolour a cell until the dice that took it have landed (the
+// person can act meanwhile), and a bot waits for the moment to be told (stageLeft) before its next move. With motion reduced
+// (the setting, or the system's wish) nothing moves; with the sound off nothing sounds. The camera follows a rival's move only
+// while the player has not moved the map lately.
+const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[33];
+const { settings } = $m[31];
+const { voice } = $m[34];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
-const PALE = [206, 196, 170], GOODS = [[226, 196, 96], [176, 208, 216], [196, 120, 82], [228, 226, 214]];
+let ends = 0, run = null, walkIn = 0, gate = { m: null, at: -1 }; // p12: when the moment being told is over; the fight being thrown, and when its army walks in; where the toll gate stood
+const PALE = [206, 196, 170], GOODS = [[226, 196, 96], [176, 208, 216], [196, 120, 82], [228, 226, 214]], GOLD = [226, 184, 92];
 const still = () => document.documentElement.classList.contains("still");
 const rgbOf = (s) => (s >= 0 && RGB[s]) || PALE;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const mark = (ms) => { ends = Math.max(ends, performance.now() + ms); };
+/** Dice as big as the free part of the board allows: a share of its shorter side, within bounds. */
+const big = (b, k, lo, hi) => clamp(Math.min(b.middle.w, b.middle.h) * k, lo, hi);
+/** The part of the board the player can see now: the board's free middle, less the score strip above and a move sheet risen from below (a phone). */
+function room(b) {
+  const v = b.middle, rect = (id) => document.getElementById(id)?.getBoundingClientRect(), act = rect("act"), seats = rect("seats");
+  let top = v.y - v.h / 2, bottom = v.y + v.h / 2;
+  if (act?.width > innerWidth * 0.8 && act.top > innerHeight * 0.3) bottom = Math.min(bottom, act.top);
+  if (seats?.width > innerWidth * 0.6 && seats.bottom < innerHeight * 0.4) top = Math.max(top, seats.bottom);
+  if (bottom - top < 120) { top = v.y - v.h / 2; bottom = v.y + v.h / 2; }
+  return { x: v.x, y: (top + bottom) / 2, w: v.w, h: bottom - top };
+}
 
 /** Will motion play for a move? Not with motion reduced, not behind the title, not when bots are hurried or set to instant. */
 function moving(T, person = T.human?.()) {
@@ -4066,7 +4342,7 @@ function moving(T, person = T.human?.()) {
 const pace = (person) => (!person && settings.speed === "fast" ? 0.6 : 1);
 function ready() {
   if (layer) return layer;
-  layer = createMotion();
+  layer = createMotion(document.body, { z: 2 });
   // the player's own hand on the map (a drag, a wheel, a zoom button, a map key) stops the camera following for a while
   const mine = () => { touched = performance.now(); glide = null; };
   addEventListener("wheel", mine, { capture: true, passive: true });
@@ -4076,18 +4352,20 @@ function ready() {
 }
 /** Frame gaps while motion played (ms): for checking smoothness on a slow phone. */
 const frames = () => layer?.frames() || null;
+/** How long the moment on the board still needs to be told, in ms: a bot at normal speed waits this long before its next move. */
+const stageLeft = () => Math.max(0, ends - performance.now());
 
 /**
  * The camera drifts to a rival's move, gently, if that place is out of the comfortable middle of the view; never while the
  * player is touching the map or has moved it in the last few seconds, and never at the whole-board zoom.
  */
-function follow(b, at) {
+function follow(b, at, T) {
   if (at < 0 || performance.now() - touched < 6000 || !b.zoomed) return;
   const v = b.middle, p = b.place(at);
   if (Math.abs(p.x - v.x) < v.w * 0.3 && Math.abs(p.y - v.y) < v.h * 0.3) return;
   const mine = glide = { at, t: performance.now() };
   layer.add({ ms: 1100, draw(c, k, now) {
-    if (glide !== mine) return;
+    if (glide !== mine || T?.human?.()) { if (glide === mine) glide = null; return; } // p12: once a person's turn begins, the board's own come-home glide has the camera
     const q = b.place(at), dx = v.x - q.x, dy = v.y - q.y, dt = Math.min(50, now - mine.t);
     mine.t = now;
     if (Math.hypot(dx, dy) < 2) { glide = null; return; }
@@ -4096,49 +4374,113 @@ function follow(b, at) {
   } });
 }
 
-/** Dice thrown on the table: from one place, landing at points beside another. sets: [{ faces, rgb, lose }]; land(set, i) -> point. Returns the time they take to settle. */
-function throwDice(T, from, sets, land, { person = T.human?.(), hold = -1 } = {}) {
+/**
+ * Dice thrown on the table: from one place, landing at points beside another. sets: [{ faces, rgb, lose }]; land(set, i) -> point.
+ * size: a die's side in pixels; total: the number held under them. Returns the time they take to settle.
+ */
+function throwDice(T, from, sets, land, { person = T.human?.(), hold = -1, size = 22, total = null, roll = 640, linger = 1100, tag } = {}) {
   if (!moving(T, person)) return 0;
-  const b = T.board.moving, size = (p) => Math.max(12, Math.min(26, p.r * 0.4)), f = pace(person), roll = Math.round(640 * f);
-  const solid = b.solid, linger = solid && hold >= 0 ? 220 : Math.round(1100 * f);
-  const s = size(land(0, 0));
-  ready().add(dice(sets.map((x, j) => ({ ...x, from: () => from(), land: x.faces.map((_, i) => () => land(j, i)) })), { roll, linger, size: s }));
-  // the dice that lie on the table as models wait until the thrown ones come down on their places
-  if (solid && hold >= 0) queueMicrotask(() => b.hold([hold], roll, ["model"]));
-  return roll;
+  const b = T.board.moving, f = pace(person), r = Math.round(roll * f);
+  if (tag) ready().drop(tag); // a new throw takes the last one's place
+  ready().add(Object.assign(dice(sets.map((x, j) => ({ ...x, from: () => from(), land: x.faces.map((_, i) => () => land(j, i)) })), { roll: r, linger: Math.round(linger * f), size, total }), { tag }));
+  // the dice that lie on the table as models wait until the thrown ones are gone
+  if (b.solid && hold >= 0) queueMicrotask(() => b.hold([hold], r + linger * f, ["model"]));
+  return r;
 }
 
-/** Banners: a fight's dice from the attacker to the dice's place beside the defender (where the board lays them as models). */
+/** Each throw's losses, [attacker, defender], made to add up to what the fight cost each side (a leader, fort or capital can shift a die). */
+function losses(e, tieBoth) {
+  const per = e.rolls.map(([A, D]) => { let a = 0, d = 0; for (let i = 0; i < Math.min(A.length, D.length); i++) { if (A[i] > D[i]) d++; else { a++; if (A[i] === D[i] && tieBoth) d++; } } return [a, d]; });
+  for (const [k, sum] of [[0, e.lost.attacker], [1, e.lost.defender]]) {
+    let left = sum;
+    per.forEach((x, j) => { x[k] = j === per.length - 1 ? Math.max(0, left) : Math.min(x[k], Math.max(0, left)); left -= x[k]; });
+  }
+  return per;
+}
+
+/**
+ * Banners: a fight thrown on the table, every throw of it (the last eight of a long one), as a quick run: big dice between the
+ * two provinces, the losers dimmed, each side's strength counting down as its losses fall, the last throw held for a beat.
+ * The capture follows (PLANS.banners). Returns whether it plays; the panel's own dice show it either way.
+ */
 function bannersDice(T, e, tieBoth) {
-  const b = T.board?.moving;
+  const b = T.board?.moving, person = T.human?.();
   RGB = T.RGB || RGB;
-  if (!b) return false;
-  const [A, D] = e.rolls[e.rolls.length - 1], lose = (mine, theirs, tie) => mine.map((n, i) => i < theirs.length && (n < theirs[i] || (n === theirs[i] && tie)));
-  const sets = [{ faces: A, rgb: rgbOf(e.seat), lose: lose(A, D, true) }, { faces: D, rgb: rgbOf(e.was), lose: lose(D, A, tieBoth) }];
-  return throwDice(T, () => b.place(e.from), sets, (k, i) => b.place(e.to, (i - 1) * 0.5 + k * 0.2, 0.95 + k * 0.5), { hold: e.to }) > 0;
+  run = null;
+  if (!b || !moving(T, person)) return false;
+  ready().drop("fight");
+  b.release?.();
+  const f = pace(person), p = T.match.position, per = losses(e, tieBoth), n = e.rolls.length, first = Math.max(0, n - 8), m = n - first;
+  const aRgb = rgbOf(e.seat), dRgb = rgbOf(e.was), S = big(b, 0.075, 30, 58);
+  let a = p.str[e.from] + e.lost.attacker + (e.won ? 1 : 0), d = e.won ? e.lost.defender : p.str[e.to] + e.lost.defender;
+  for (let j = 0; j < first; j++) { a -= per[j][0]; d -= per[j][1]; }
+  const a0 = a, d0 = d, roll0 = 620 * f, step = m > 1 ? clamp(2600 / m, 330, 560) * f : 0, rollK = Math.min(step * 0.7, 340 * f);
+  const start = (j) => (j ? roll0 + 160 * f + (j - 1) * step : 0), landAt = (j) => start(j) + (j ? rollK : roll0), E = landAt(m - 1);
+  const seen = room(b), mid = () => { const x = b.place(e.from), y = b.place(e.to), v = seen; return { x: clamp(lerp(x.x, y.x, 0.62), v.x - v.w / 2 + S * 2.2, v.x + v.w / 2 - S * 2.2), y: clamp(lerp(x.y, y.y, 0.62) - S * 1.1, v.y - v.h / 2 + S * 1.6, v.y + v.h / 2 - S * 1.6) }; };
+  const lay = (k, cnt) => (_, i) => () => { const c = mid(); return { x: c.x + (i - (cnt - 1) / 2) * S * 1.18, y: c.y + (k ? 0.62 : -0.62) * S }; };
+  const lose = (mine, theirs, tie) => mine.map((v, i) => i < theirs.length && (v < theirs[i] || (v === theirs[i] && tie)));
+  const above = (cell) => () => { const q = b.place(cell); return { x: q.x, y: q.y - clamp(q.r * 0.36, 11, 22) * 1.9 }; };
+  const go = E + 250 * f, tail = e.won ? go : E + 600 * f, aSteps = [], dSteps = [], times = [];
+  for (let j = 0; j < m; j++) {
+    const [A, D] = e.rolls[first + j], [la, ld] = per[first + j], last = j === m - 1, t0 = start(j), t1 = landAt(j);
+    const fx = dice([{ from: () => b.place(e.from), land: A.map(lay(0, A.length)), faces: A, rgb: aRgb, lose: lose(A, D, true) }, { from: () => b.place(e.to), land: D.map(lay(1, D.length)), faces: D, rgb: dRgb, lose: lose(D, A, tieBoth) }],
+      { roll: t1 - t0, linger: last ? 1000 * f : Math.max(60, start(j + 1) - t1), size: S, fadeMs: last ? 260 : 60, total: last && e.won ? { text: "Taken" } : null });
+    fx.tag = "fight";
+    layer.add(fx, t0);
+    times.push(t0 / 1000);
+    a -= la; d -= ld;
+    if (la) { aSteps.push([t1, a]); layer.add(Object.assign(chip(above(e.from), { text: `−${la}`, red: true, ms: 900 }), { tag: "fight" }), t1); }
+    if (ld) { dSteps.push([t1, d]); layer.add(Object.assign(chip(above(e.to), { text: `−${ld}`, red: true, ms: 900 }), { tag: "fight" }), t1); }
+  }
+  // the strength on each side, counting down, stands in for the board's own counters until the run is over
+  layer.add(Object.assign(tally((i) => b.place(i), e.from, { rgb: aRgb, start: a0, steps: aSteps, ms: tail }), { tag: "fight" }));
+  layer.add(Object.assign(tally((i) => b.place(i), e.to, { rgb: dRgb, start: d0, steps: dSteps, ms: tail }), { tag: "fight" }));
+  queueMicrotask(() => { b.hold([e.from], tail, ["army"]); b.hold([e.to], e.won ? go + 440 * f : tail, ["army"]); if (b.solid) b.hold([e.to], E + 1000 * f, ["model"]); });
+  run = { to: e.to, go, times, f };
+  mark(e.won ? go + 440 * f + 500 : tail + 300); // a capture holds the game half a second more before a bot moves on
+  return true;
+}
+
+/** A seat's card on the screen (the score cards), or the top of the board when it is folded away. side: a point beside it, for a chip. */
+function card(b, s, side = false) {
+  return () => {
+    const li = document.querySelectorAll("#seats > li")[s], r = li?.getBoundingClientRect();
+    if (!r || !r.width) { const v = b.middle; return { x: v.x, y: v.y - v.h * 0.42 }; }
+    if (!side) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    return r.right < innerWidth * 0.4 && r.height > 40 ? { x: r.right + 46, y: r.top + r.height / 2 } : { x: r.left + r.width / 2, y: r.bottom + 22 };
+  };
+}
+/** The card answers when goods reach it: a short glow. */
+function glow(s) {
+  document.querySelectorAll("#seats > li")[s]?.animate?.([{ boxShadow: "0 0 0 0 rgba(255,226,150,0)" }, { boxShadow: "0 0 0 5px rgba(255,226,150,.9)", offset: 0.3 }, { boxShadow: "0 0 0 0 rgba(255,226,150,0)" }], { duration: 650, easing: "ease-out" });
 }
 
 const PLANS = {
-  banners(T, events, move, b, where, f, person) {
+  banners(T, events, move, b, where, f, person, told) {
     const p = T.match.position;
     let focus = -1;
     for (const e of events) {
       if (e.kind === "fight") {
         fight = e; focus = e.to;
+        const staged = run?.to === e.to ? run : null;
+        if (staged) told.at.throws = staged.times;
         if (!e.won) continue;
-        const go = Math.round(360 * f), ms = Math.round(440 * f);
-        layer.add(travel(where, e.from, e.to, { rgb: rgbOf(e.seat), label: p.str[e.to], ms }), go);
-        queueMicrotask(() => b.hold([e.to], go + ms, ["army"]));
-        layer.add(capture(where, e.to, { rgb: rgbOf(e.seat), icon: ICONS[e.seat] ?? -1 }), go + ms - 40);
+        const go = staged ? staged.go : Math.round(360 * f), ms = Math.round(440 * f);
+        layer.add(Object.assign(travel(where, e.from, e.to, { rgb: rgbOf(e.seat), label: p.str[e.to], ms }), { tag: "fight" }), go);
+        if (!staged) queueMicrotask(() => b.hold([e.to], go + ms, ["army"]));
+        layer.add(Object.assign(capture(where, e.to, { rgb: rgbOf(e.seat), icon: ICONS[e.seat] ?? -1, ms: 900 }), { tag: "fight" }), go + ms - 40);
+        told.at.capture = (go + ms) / 1000;
+        walkIn = performance.now() + go + ms;
+        if (staged) told.after = go + ms - 40; // the province takes its new colour as the army walks in, not before the dice land
       } else if (e.kind === "move" || (e.kind === "occupy" && fight?.to === e.to)) {
-        const from = e.kind === "move" ? e.from : fight.from, ms = Math.round(420 * f);
-        layer.add(travel(where, from, e.to, { rgb: rgbOf(e.seat), label: e.kind === "occupy" && move?.n !== undefined ? move.n : e.n, ms })); // what moves in, not the total
-        queueMicrotask(() => b.hold([e.to], ms, ["army"]));
+        const from = e.kind === "move" ? e.from : fight.from, ms = Math.round(420 * f), wait = e.kind === "occupy" ? Math.round(Math.max(0, walkIn - performance.now())) : 0;
+        layer.add(travel(where, from, e.to, { rgb: rgbOf(e.seat), label: e.kind === "occupy" && move?.n !== undefined ? move.n : e.n, ms }), wait); // what moves in, not the total
+        queueMicrotask(() => b.hold([e.to], wait + ms, ["army"]));
         focus = e.to;
       } else if (e.kind === "place" || e.kind === "claim") { layer.add(pulse(where, e.at, { rgb: rgbOf(e.seat) })); } // placing is followed by the camera only when it comes to a fight
       else if (e.kind === "fort") { layer.add(build(where, e.at, {})); focus = e.at; }
     }
-    if (!person) follow(b, focus);
+    if (!person) follow(b, focus, T);
   },
   fable(T, events, move, b, where, f, person) {
     const p = T.match.position, to = move?.to ?? -1;
@@ -4148,39 +4490,87 @@ const PLANS = {
       layer.add(travel(where, move.from, to, { rgb: rgbOf(p.owner[to]), label: p.unit[to], kind: "unit", ms }));
       queueMicrotask(() => b.hold([to], ms, ["unit"]));
       if (took) layer.add(took.was >= 0 ? capture(where, to, { rgb: rgbOf(took.seat), icon: ICONS[took.seat] ?? -1, ms: 560 }) : pulse(where, to, { rgb: rgbOf(took.seat), out: true }), ms - 30);
+      mark(ms + (took ? 300 : 0));
     } else if (move?.do === "raise") {
       layer.add(took?.was >= 0 ? capture(where, to, { rgb: rgbOf(took.seat), icon: ICONS[took.seat] ?? -1, ms: 560 }) : build(where, to, { rgb: rgbOf(p.owner[to]), small: true, ms: 520 }));
     } else if (move?.do === "fort" || move?.do === "farm") layer.add(build(where, to, {}));
     for (const e of events) if (e.kind === "starve") for (const c of e.cells) layer.add(pulse(where, c, { rgb: [70, 62, 56], out: true, ms: 520 }));
-    if (!person) follow(b, to);
+    if (!person) follow(b, to, T);
   },
-  glass(T, events, move, b, where, f, person) {
+  glass(T, events, move, b, where, f, person, told) {
+    const p = T.match.position, hint = T.motionHints || {}, tile = hint.tile || GOODS, names = hint.goods || [];
+    const sum = (g, sign) => g.flatMap((v, k) => (v ? [`${sign}${v}${names[k] ? ` ${names[k]}` : ""}`] : [])).join(" ");
     let wait = 0, focus = -1;
     for (const e of events) {
       if (e.kind === "roll") {
-        // two dice come in from the near edge of the board and settle in its middle, then the yielding hexes answer
-        const v = () => b.middle, rgb = rgbOf(e.seat);
-        wait = throwDice(T, () => ({ x: v().x - v().w * 0.18, y: v().y + v().h * 0.36, r: 40 }), [{ faces: e.dice, rgb }], (_, i) => ({ x: v().x + (i ? 22 : -22), y: v().y + (i ? 6 : -4), r: 50 }), { person });
-      } else if (e.kind === "harvest") e.hexes.forEach((at, i) => layer.add(build(where, at, { rgb: GOODS[T.match.position.good[at]] || [230, 210, 150], small: true, ms: 640 }), wait + 80 + i * 60));
-      else if (["depot", "town", "harbour"].includes(e.kind)) { layer.add(build(where, e.at, { rgb: rgbOf(e.seat) })); focus = e.at; }
+        // two big dice come in from the near edge of the board, settle in its middle and hold the number thrown; a raid darkens the edges
+        const seen = room(b), v = () => seen, S = clamp(Math.min(seen.w, seen.h) * 0.11, 48, 84);
+        wait = throwDice(T, () => ({ x: v().x - v().w * 0.2, y: v().y + v().h * 0.42, r: 40 }), [{ faces: e.dice, rgb: rgbOf(e.seat) }], (_, i) => ({ x: v().x + (i ? 0.62 : -0.62) * S, y: v().y + (i ? 0.08 : -0.06) * S, r: 50 }),
+          { person, size: S, roll: 700, linger: 1100, tag: "roll", total: { text: String(e.n), sub: e.raid ? "raid" : "", red: e.raid } });
+        if (e.raid) { layer.add(raid({ ms: Math.round(1300 * f) }), wait); told.at.raid = wait / 1000; }
+        mark(wait + 900 * f);
+      } else if (e.kind === "harvest") {
+        e.hexes.forEach((at, i) => layer.add(build(where, at, { rgb: tile[p.good[at]] || [230, 210, 150], small: true, ms: 640 }), wait + 80 + i * 60));
+        // goods fly from each yielding hex to the cards of the players who gather them (one crate a hex and player, with its count)
+        const near = hint.near, flights = [];
+        if (near) for (const at of e.hexes) {
+          const by = new Map();
+          for (const c of [at, ...near(at)]) if (p.depot[c] >= 0) by.set(p.depot[c], (by.get(p.depot[c]) || 0) + (p.town[c] ? 2 : 1));
+          for (const [s, k] of by) flights.push({ at, s, k });
+        }
+        const ms = Math.round(760 * f), last = new Map();
+        flights.slice(0, 16).forEach((x, i) => {
+          const t = wait + 320 * f + i * 80 * f;
+          layer.add(fly(() => where(x.at), card(b, x.s), { rgb: tile[p.good[x.at]] || GOLD, label: x.k > 1 ? x.k : "", size: clamp(big(b, 0.022, 11, 17), 11, 17), ms, end: () => glow(x.s) }), t);
+          last.set(x.s, t + ms);
+        });
+        for (const [s, t] of last) if (e.got[s]?.some((n) => n)) layer.add(chip(card(b, s, true), { text: sum(e.got[s], "+"), rgb: GOLD, ms: 1500 }), t - 60);
+        if (flights.length) { told.at.gather = (wait + 320 * f + ms) / 1000; mark(wait + 320 * f + ms + Math.min(15, flights.length) * 80 * f); }
+      } else if (e.kind === "toll") {
+        // the gate is carried to its new hex, then the good it takes passes from one player's card to the other's
+        const was = gate.m === T.match && gate.at >= 0 && gate.at !== e.at ? gate.at : -1, ms = Math.round(700 * f), r = () => clamp(where(e.at).r * 0.32, 10, 20);
+        const from = was >= 0 ? () => where(was) : () => { const q = where(e.at); return { x: q.x, y: q.y - 140 }; };
+        layer.add(fly(from, () => where(e.at), { rgb: PALE, kind: "gate", size: r(), ms }));
+        queueMicrotask(() => b.hold([e.at], ms, ["gate"]));
+        layer.add(pulse(where, e.at, { rgb: [192, 57, 43], out: true, ms: 520 }), ms - 40);
+        focus = e.at;
+        if (e.from >= 0 && e.good >= 0) {
+          const t = ms + 140 * f, long = Math.round(950 * f), name = names[e.good] ? ` ${names[e.good]}` : "";
+          layer.add(chip(card(b, e.from, true), { text: `−1${name}`, red: true, ms: 1500 }), t);
+          layer.add(fly(card(b, e.from), card(b, e.seat), { rgb: tile[e.good] || GOLD, size: 16, ms: long, end: () => glow(e.seat) }), t);
+          layer.add(chip(card(b, e.seat, true), { text: `+1${name}`, rgb: GOLD, ms: 1500 }), t + long - 60);
+          told.at.steal = t / 1000;
+          mark(t + long + 400);
+        } else mark(ms + 300);
+      } else if (e.kind === "spoil") {
+        const name = names[e.good] ? ` ${names[e.good]}` : "";
+        layer.add(chip(card(b, e.seat, true), { text: `−1${name}`, red: true, ms: 1100 }));
+      } else if (["depot", "town", "harbour"].includes(e.kind)) { layer.add(build(where, e.at, { rgb: rgbOf(e.seat) })); focus = e.at; }
       else if (e.kind === "route") { layer.add(pulse(where, e.at, { rgb: rgbOf(e.seat), out: true, ms: 420 })); focus = e.at; }
     }
-    if (!person) follow(b, focus);
+    if (!person) follow(b, focus, T);
   },
   inch(T, events) {
     if (events.some((e) => e.kind === "age")) layer.add(sweep());
   },
 };
 
-/** After a move is shown: its sound, then its motion. G.key names the game; move is what was played; person: the seat to move was a person's. */
+/**
+ * After a move is shown: its motion, then its sound (timed to the motion). G.key names the game; move is what was played;
+ * person: the seat to move was a person's. Returns how long the board may wait before recolouring what the move took (ms).
+ */
 function stir(T, key, events, move, person, speed, icons = ICONS) {
   RGB = T.RGB || RGB; ICONS = icons;
-  const go = moving(T, person);
-  if (!T.demo && !T.hurry && speed === "normal") voice(key, events, move, T.match.position, go);
-  if (!go || !PLANS[key]) return;
-  ready();
-  const b = T.board.moving;
-  try { PLANS[key](T, events, move, b, (i, dx, dy) => b.place(i, dx, dy), pace(person), person); } catch (e) { console.warn("A moment of motion was skipped:", e); }
+  const go = moving(T, person), told = { after: 0, at: {} };
+  if (go && PLANS[key]) {
+    ready();
+    const b = T.board.moving;
+    try { PLANS[key](T, events, move, b, (i, dx, dy) => b.place(i, dx, dy), pace(person), person, told); } catch (e) { console.warn("A moment of motion was skipped:", e); }
+  }
+  if (!T.demo && !T.hurry && speed === "normal") voice(key, events, move, T.match.position, go, told.at);
+  if (key === "glass") gate = { m: T.match, at: T.match.position.gate ?? -1 };
+  run = null;
+  return told.after;
 }
 
 /** The end: pennants fall across the winner's card, in the winners' colours. Nothing with motion reduced, or for a loss. */
@@ -4192,9 +4582,9 @@ function hail(box, colours) {
   box.querySelector(".arms")?.animate?.([{ transform: "scale(.6) rotate(-8deg)", opacity: 0 }, { transform: "scale(1.08)", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 1 }], { duration: 620, easing: "ease-out" });
 }
 
-$x.moving = moving; $x.frames = frames; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
+$x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
 return $x; })({});
-$m[34] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
@@ -4472,7 +4862,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send }) {
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[37] = (($x) => {
+$m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -4505,13 +4895,13 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[36] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address.
-const { crosses } = $m[37];
+const { crosses } = $m[38];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -4624,14 +5014,15 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[35] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[36];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[37];
 const { SOURCE_URL } = $m[25];
+const { SAVE_NAMES, webBridge } = $m[28];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -4738,11 +5129,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
     const r = checkEntry(entry), text = JSON.stringify(entry, null, 1);
     if (!r.ok) { say.textContent = r.why; return; }
     if (text.length > LIMIT.file[type]) { say.textContent = `That is larger than the shelf takes (${Math.round(text.length / 1000)} of ${LIMIT.file[type] / 1000} thousand characters).`; return; }
-    const a = el("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    a.download = `${entry.id}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    webBridge().saves.write("shelf", SAVE_NAMES.shelf(entry), text); // always a real file, even in the desktop app: it is for uploading
     say.textContent = `Saved as ${entry.id}.json.`;
     offer(entry);
   }, "main");
@@ -4779,16 +5166,17 @@ const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[18];
 const { footer } = $m[24];
 const { canLock, linkGames, makeLink, newId, readLink } = $m[27];
 const { BUILD, SOURCE_URL, VERSION } = $m[25];
-const { coach } = $m[28];
+const { SAVE_NAMES, saveTo } = $m[28];
+const { coach } = $m[29];
 // figures hook
-const { shelfCredits } = $m[29];
-const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[30];
+const { shelfCredits } = $m[30];
+const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[31];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, stir } = $m[31];
+const { hail, stageLeft, stir } = $m[32];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[34];
+const { liveLink } = $m[35];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[35];
+const { shareView, shelfView } = $m[36];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -4809,9 +5197,9 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const THEME = "capo-tent-theme";
-const KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"], ["away", "A friend, by link"]];
+const KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"], ["master", "Strongest bot"], ["away", "A friend, by link"]]; // stacking hook: master, only where G.master
 // gentle is the lessons' bot, not offered in the setup
-const WORDS = { you: "A person", normal: "Bot", easy: "Easy bot", hard: "Hard bot", gentle: "Gentle bot", away: "By link" }, STYLES = { classic: "Traditional", custom: "Custom", ours: "Capo", coda: "Coda" };
+const WORDS = { you: "A person", normal: "Bot", easy: "Easy bot", hard: "Hard bot", master: "Strongest bot", gentle: "Gentle bot", away: "By link" }, STYLES = { classic: "Traditional", custom: "Custom", ours: "Capo", coda: "Coda" };
 // what each table game grew from, named by its family of games only: no titles, characters or art of anyone else's
 const FAMILY = {
   banners: "classic world-conquest board games, where armies spread over a map and battles are fought with dice",
@@ -4888,12 +5276,15 @@ function toast(t, spoken = true) { const b = $("toast"); b.setAttribute("aria-li
 /** One sheet at a time. `kind` widens it (the menu, the end); no `close` leaves the closing to the sheet's own buttons and Escape. */
 function sheet(title, body, close = "Close", kind = "") {
   $("sheet").className = kind === "paper" ? kind : `panel ${kind}`; // paper for what is read, lacquer for the rest
+  const fresh = !$("sheet").open || $("sheet-body").firstChild !== body;
   $("sheet-title").textContent = title;
   $("sheet-body").replaceChildren(body);
   $("sheet-close").parentNode.hidden = !close;
   $("sheet-close").textContent = close;
   $("sheet-close").className = close === "Close" || close === "Resume" ? "main" : "quiet";
   if (!$("sheet").open) { opener ||= document.activeElement; $("sheet").showModal(); }
+  // a sheet opens at its top: showModal, and a caller's focus on a button below, would scroll it down to that button
+  if (fresh) { $("sheet").scrollTop = 0; requestAnimationFrame(() => { $("sheet").scrollTop = 0; }); }
 }
 /** What had the keyboard when the first of a run of sheets opened: given back when the last one closes. */
 let opener = null;
@@ -5022,7 +5413,6 @@ function createTable(G) {
   document.body.append(banner, say);
   $("title").querySelector(".links").append(setButton);
   const KEY = `capo-${G.key}-2`, LOOK = `capo-${G.key}-look`, many = G.seats || [2, 3], setup = { seats: G.normal || 2, style: G.style || "classic" /* stacking hook: a game with one rule set names it */, rounds: G.lengths[1]?.[0], who: ["you", "normal", "normal", "normal", "normal", "normal"], look: LOOK0.map((x) => [...x]), extra: Object.fromEntries([...(G.choices || []), ...(G.switches || [])].map((c) => [c.key, c.normal])), on: {} };
-  let fitted = 0; // where the phone's tray began when the board was last fitted
   let resting = false; // the title's board was held still
   let sureEnd = 0, log = [], land = [], board = null, run = 0, mark = 0, drawn = -1, fell = [], heralded = "", tab = "game";
   const T = {
@@ -5033,6 +5423,7 @@ function createTable(G) {
     ready: () => !T.demo && T.human() && !T.busy,
     solo: () => T.kinds.filter((k) => k === "you" || k === "away").length === 1 || (!!T.link && T.kinds.filter((k) => k === "you").length === 1),
     play, refresh: panel, realtime: () => realtime(), begin: (m, kinds) => begin(m, kinds), // begin: a game's own ladder starts its next step
+    replacing: (go, what) => replacing(go, what), // a game's own ladder asks first, as Play does, before it replaces a game in progress
   };
   const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send }); // livelink hook: sets T.live
   /** Is this game played on a clock? Then there are no turns: no turn keys, no taking back, no turn banner. */
@@ -5052,6 +5443,10 @@ function createTable(G) {
    * Narrow, a phone held upright: the seats in a strip on top, the move panel a tray below.
    */
   const side = () => innerWidth > innerHeight * 1.15 && (innerHeight < 600 || innerWidth <= 1100);
+  // layout hook (p12-layout): a phone, either way up, asks the board for places it can read at the opening view. Held upright, the
+  // move sheet has a set height and floats over the foot of the screen: the board keeps at least BOARD of the height above it, with a
+  // band for the zoom row and the toasts, and is never moved or resized by what the sheet holds, by a selection or by folding it.
+  const phone = () => Math.min(innerWidth, innerHeight) <= 500, BOARD = 0.56, BAND = 54;
   let room = "", homed = false; // homed: a wide map has been centred on your own land
   const place = () => {
     document.body.classList.toggle("side", side());
@@ -5062,16 +5457,22 @@ function createTable(G) {
     if (T.demo) free = wide ? { left: Math.min(innerWidth / 2, $("title").querySelector(".card").getBoundingClientRect().right), right: 0, top: 20, bottom: 20 } : { left: 0, right: 0, top: 10, bottom: innerHeight * 0.5 };
     // the move panel (with the lesson and the news in it) keeps a column of its own, so nothing floats on the board
     else if (side()) free = { left: 0, right: innerWidth - r("act").left + 4, top: r("seats").bottom + 2, bottom: 2 };
-    // a wide map opens as tall as the screen allows, centred on your own land; the panels float over its far edges
-    else if (wide && atlas) free = { left: 372 * z, right: dock.hidden || list.hidden ? 16 : 360 * z, top: r("seats").bottom + 2, bottom: 4 };
+    // layout hook (p12-layout): a wide map opens whole, right of the move panel; the record of what happened floats above it (below)
+    else if (wide && atlas) free = { left: 372 * z, right: 16, top: r("seats").bottom + 2, bottom: 4 };
     else if (wide) free = { left: 232 * z, right: 372 * z, top: 12 + 74 * z, bottom: 6 };
-    else { fitted = r("act").top; document.body.style.setProperty("--act", `${innerHeight - fitted}px`); free = { left: 0, right: 0, top: r("seats").bottom + 2, bottom: innerHeight - fitted + 34 }; }
-    if (atlas && !T.demo) Object.assign(free, { fill: wide || side(), at: focus() }); // a phone held upright keeps the board's own closer opening
+    else { const top = r("seats").bottom + 2, sheet = Math.round(Math.max(innerHeight * 0.26, innerHeight - top - innerHeight * BOARD)); document.body.style.setProperty("--act", `${sheet}px`); free = { left: 0, right: 0, top, bottom: sheet + BAND }; }
+    if (!T.demo) Object.assign(free, { at: focus(), phone: phone() }); // the opening view centres on your land when it is zoomed in
     // the same room as last time is left alone, so a summary opening or a tray settling does not move a board you have moved
-    const key = JSON.stringify([innerWidth, innerHeight, free.left, free.right, free.top, free.bottom, !!free.fill, T.demo]);
+    const key = JSON.stringify([innerWidth, innerHeight, free.left, free.right, free.top, free.bottom, !!free.phone, T.demo, wide && atlas && !dock.hidden && !list.hidden]);
     if (key === room) return;
     room = key;
     board.layout(free);
+    // the record, open beside a wide map, keeps to the table above the map; where there is too little room there it takes a column
+    if (wide && atlas && !T.demo && !dock.hidden && !list.hidden) {
+      const b = board.bounds, above = b ? b.top - dock.getBoundingClientRect().top - 10 : 0;
+      if (above >= 150) dock.style.maxHeight = `${Math.round(above / z)}px`;
+      else { dock.style.maxHeight = ""; board.layout({ ...free, right: 360 * z }); }
+    } else dock.style.maxHeight = "";
     homed = free.at >= 0;
   };
   function makeBoard() {
@@ -5161,6 +5562,7 @@ function createTable(G) {
     const p = T.match.position, s = T.match.turn, k = T.demo || T.catching || !T.human() || realtime(p) ? "" : turnKey(T.match.seed, p.round, s, T.solo());
     if (!k || k === heralded) return;
     heralded = k;
+    board?.come?.(focus()); // layout hook (p12-layout): the camera comes back to your land, gently, unless you moved the map just now
     say.textContent = `${T.solo() ? "Your turn" : `${NAMES[s]}, your turn`}. Round ${p.round}.`;
     sfx("turn");
     if (settings.speed !== "normal") return;
@@ -5186,6 +5588,12 @@ function createTable(G) {
     if (resting && T.demo && !still()) next();
   }
   const tally = (p) => Array.from({ length: T.kinds.length }, (_, s) => G.cellsOf(p, s));
+  /** The log written again from the moves, in the seats' names as they are now: a change of seat colours renames the seats, and the log follows. */
+  const relog = () => {
+    const again = createMatch(G.game, { seed: T.match.seed, options: T.match.options, salts: T.match.salts }), out = [];
+    for (const mv of T.match.list) out.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean));
+    if (out.length === log.length) { log = out; drawn = -1; }
+  };
   const keep = () => { if (T.link && !T.demo) linkGames.put(T.link.id, { game: G.key, save: T.match.save(), kinds: T.kinds, look: T.look, roles: T.link.roles, pass: T.link.pass, floor: T.link.floor, when: Date.now() }); else if (!T.demo && !lesson?.owns()) store(KEY, T.match.turn === null ? null : JSON.stringify({ save: T.match.save(), kinds: T.kinds, look: T.look })); };
 
   /** A tick of a real-time game: played at once, drawn without waiting, saved now and then. */
@@ -5221,11 +5629,12 @@ function createTable(G) {
     keep();
     if (!T.demo) { score(); panel(); }
     G.seen?.(T, events);
-    stir(T, G.key, events, move, person, speed, ICONS); // motion hook: its sound (as the old cue, by game) and its motion
-    const rush = T.hurry || speed === "instant", took = board.show(G.order(events), rush);
+    const after = stir(T, G.key, events, move, person, speed, ICONS) || 0; // motion hook: its sound (as the old cue, by game) and its motion; p12: how long the board waits for the dice
+    const rush = T.hurry || speed === "instant", took = board.show(G.order(events), rush, after);
     if (!T.demo && !rush && words.length && (!person || T.match.turn !== seat)) toast(words.slice(0, 2).join(" "), person);
     if (T.human()) T.hurry = false;
-    await sleep(T.hurry || speed === "instant" ? 0 : T.demo ? Math.max(G.pace(T.match.position), took + 120) : speed === "fast" ? Math.max(90, took / 2) : Math.max(160, took + 60));
+    const own = person ? Math.max(0, took - after) : took; // motion hook p12: a person is never kept waiting for the dice
+    await sleep(T.hurry || speed === "instant" ? 0 : T.demo ? Math.max(G.pace(T.match.position), took + 120) : speed === "fast" ? Math.max(90, own / 2) : Math.max(160, own + 60));
     if (mine !== run) return;
     T.busy = false;
     G.changed?.(T);
@@ -5251,9 +5660,10 @@ function createTable(G) {
       for (let slice = performance.now(); ;) {
         const s = t.next();
         if (s.done) { move = s.value; break; }
+        if (typeof s.value?.then === "function") { await s.value; if (mine !== run) return; slice = performance.now(); continue; } // stacking hook: a bot thinking in a worker hands over a promise
         if (performance.now() - slice > 7) { await sleep(0); if (mine !== run) return; slice = performance.now(); }
       }
-      if (!T.hurry) await sleep(Math.max(0, G.pace(T.match.position) * PACE[settings.speed] - (performance.now() - from)));
+      if (!T.hurry) await sleep(Math.max(0, G.pace(T.match.position) * PACE[settings.speed] - (performance.now() - from), settings.speed === "normal" ? Math.min(3500, stageLeft()) : 0)); // motion hook p12: at normal speed a bot waits for the dice, the raid or the capture to be seen
     }
     if (mine === run) play(move);
   }
@@ -5436,6 +5846,7 @@ function createTable(G) {
     for (const id of ["bar", "seats", "act"]) $(id).hidden = true;
     $("toast").classList.remove("on");
     resumeButton();
+    if (G.quickText && $("preset").firstChild) $("preset").firstChild.textContent = G.quickText(); // fable first hook: Play's rivals may have changed
     attract();
   }
   /** The end: the winner large, every player's place and figures, land over time, and the next step in fixed places. Win and loss share one layout. */
@@ -5528,11 +5939,7 @@ function createTable(G) {
     toast("Taken back.");
   }
   function save() {
-    const a = el("a");
-    a.href = URL.createObjectURL(new Blob([T.match.save()], { type: "application/json" }));
-    a.download = `${G.key}-${T.match.list.length}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    saveTo("table", SAVE_NAMES.table(G.key, T.match.list.length), T.match.save(), toast);
   }
   function showLog() { const o = el("ol"); o.id = "log"; o.reversed = true; o.append(...log.slice().reverse().map((t) => el("li", t))); sheet("What happened", log.length ? o : el("p", "Nothing yet."), "Close", "paper"); }
   function rules() {
@@ -5595,7 +6002,7 @@ function createTable(G) {
     if (!clock) row("Bot speed", ...bind("speed"), CHOICES.speed);
     row("Motion", ...bind("motion"), CHOICES.motion);
     if (board?.looks.length) row("Board look", () => board.look, (v) => { store(LOOK, v); board.setLook(v); }, board.looks);
-    const reseat = () => { dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) score(); }; // styles hook: seat colours follow the style until chosen
+    const reseat = () => { dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); } }; // styles hook: seat colours follow the style until chosen
     if (board?.styles?.length) row("Board style", () => board.style, (v) => { board.setStyle(v); reseat(); }, board.styles); // 3D hook: styles are data (src/map/style.js)
     for (const s of G.settings || []) { row(s.label, s.get, s.set, s.values); if (s.note) box.append(el("p", s.note, "about")); } // era hook: a game's own looks (Banners' era)
     row("Seat colours", () => seatSet(read(SEATS_KEY), read(STYLE_KEY)), (v) => { store(SEATS_KEY, v); reseat(); }, Object.entries(SEATS).map(([k, v]) => [k, v.name]));
@@ -5653,7 +6060,7 @@ function createTable(G) {
     radio($("length"), G.lengths.map(([value, label]) => ({ value, label })), setup.rounds, (v) => { setup.rounds = v; titleCard(); });
     $("who").replaceChildren(...Array.from({ length: setup.seats }, (_, s) => {
       const li = el("li"), k = el("select");
-      k.append(...KINDS.filter(([v]) => (v !== "hard" || G.hard) && (v !== "away" || G.links !== false)).map(([v, t]) => new Option(t, v))); // a hard bot only where the game has one; links hook: no friend by link where links: false
+      k.append(...KINDS.filter(([v]) => (v !== "hard" || G.hard) && (v !== "master" || G.master) && (v !== "away" || G.links !== false)).map(([v, t]) => new Option(t, v))); // a hard bot only where the game has one; links hook: no friend by link where links: false; stacking hook: master
       k.value = setup.who[s];
       k.setAttribute("aria-label", NAMES[s]);
       k.onchange = () => { setup.who[s] = k.value; passLine(); };
@@ -5723,11 +6130,11 @@ function createTable(G) {
   $("start").onclick = () => { const who = G.kindsOf?.(chosen()) || setup.who.slice(0, setup.seats), go = () => launch(chosen(), chosen(true), who, passField.value.trim()); if (who.includes("away")) go(); else replacing(go); }; // a game by link is kept apart
   // Play: one press starts a short game, you against bots, on the game's own preset (G.quick) or Traditional at the fewest seats and the shortest length
   const quick = { style: "classic", seats: Math.min(...many), ...(G.lengths[0] ? { rounds: G.lengths[0][0] } : {}), ...G.quick }, them = (G.kindsOf?.(quick) || Array(quick.seats)).length - 1;
-  const fast = () => launch(quick, quick, G.kindsOf?.(quick) || ["you", ...Array(them).fill("normal")]);
+  const fast = () => launch(quick, quick, G.kindsOf?.(quick) || G.quickKinds?.() || ["you", ...Array(them).fill("normal")]); // fable first hook: a game may name Play's rivals
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
   $("quick").onclick = () => lesson?.first(fast) || replacing(fast);
-  $("preset").replaceChildren(...[`${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x)));
+  $("preset").replaceChildren(...[G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x)));
   linkButton.onclick = linkSheet;
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };
@@ -5749,8 +6156,8 @@ function createTable(G) {
   logs.onclick = showLog;
   list.hidden = read("capo-log") === "shut";
   fold.onclick = () => { list.hidden = !list.hidden; store("capo-log", list.hidden ? "shut" : null); drawn = -1; place(); };
-  // on a phone the board is fitted again when the tray grows or shrinks by more than a little, so the tray never sits on it and small changes do not make it jump
-  new ResizeObserver(() => { document.body.style.setProperty("--ah", `${$("act").offsetHeight}px`); if (innerWidth <= 820 && !$("act").hidden && Math.abs($("act").getBoundingClientRect().top - fitted) > 16) place(); }).observe($("act"));
+  // layout hook (p12-layout): on a phone held upright the sheet keeps a set height (place) and the board does not follow it
+  new ResizeObserver(() => { document.body.style.setProperty("--ah", `${$("act").offsetHeight}px`); document.body.style.setProperty("--tray", `${Math.round($("act").getBoundingClientRect().height)}px`); }).observe($("act"));
   // shell hook p10: the bar's foot, so the seats under it follow it down when the round takes two lines at larger text (table.css --bar-b)
   new ResizeObserver(() => { const r = $("bar").getBoundingClientRect(); if (!r.height) return; document.body.style.setProperty("--bar-b", `${Math.round(r.bottom)}px`); place(); }).observe($("bar"));
   $("how").onclick = rules;
@@ -5817,7 +6224,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[38] = (($x) => {
+$m[39] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game's flat board: soil tiles round a pond, plants drawn in code, links as lines, and the pond meter.
 // Each kind has its own outline and each gardener their own base (a round one, a square one), so colour is never the only sign.
@@ -5932,7 +6339,7 @@ $m[0] = (($x) => {
 const { KINDS, NONE, PLANTS, SWITCHES, boardOf, garden, linksOf, meterOf, nameOf, pouchOf, scoreOf, shiftsFrom } = $m[1];
 const { choose, thinking } = $m[3];
 const { $, NAMES, createTable, el, radio, toast } = $m[4];
-const { gardenBoard, plantMark } = $m[38];
+const { gardenBoard, plantMark } = $m[39];
 
 let source = null, where = null; // source: "k2" a kind from the pouch, "c17" a plant on the bed; where: the aimed cell
 const legal = (T) => (T.ready() ? T.match.legal() : []);

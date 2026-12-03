@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Overture of Empires, desktop shell: phase 0 spike.
+// Opens the existing pages from an app-only origin (overture://app), offline, with the shell's rules from the
+// plan (3.5): context isolation, a sandboxed page, one narrow bridge, no other network, every permission refused
+// unless a feature needs it.
+import { app, BrowserWindow, ipcMain, protocol, safeStorage, session, shell } from "electron";
+import { readFile, realpath, stat } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createSaves } from "./saves.js";
+import { createKeys } from "./keys.js";
+import { createAi, keyed } from "./ai.js";
+import { createAibridge } from "./aibridge.js";
+import { createServer } from "node:http";
+import { loadTokens, makeBridge } from "../tools/capo-mcp.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.dirname(HERE); // the repository: the same files the website ships
+const SCHEME = "overture", ORIGIN = `${SCHEME}://app`;
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".ogg": "audio/ogg", ".mp3": "audio/mpeg", ".csv": "text/csv; charset=utf-8", ".bin": "application/octet-stream", ".rl": "application/octet-stream" };
+
+// Which paths the app origin may serve. Takes the decoded URL path ("/site/index.html") and answers true or false.
+// It runs before the file system is touched; the realpath check in resolve() still runs after it.
+// Only the folders the shipped game reads: never docs, tests, tools, labs or anything hidden.
+const SHIPPED = new Set(["src", "site", "play", "maps", "shelf"]);
+// For work on the app only: OVERTURE_DEV=1 also serves test/, so the replay runner (test/replays.html) can run here.
+if (process.env.OVERTURE_DEV === "1" && !app.isPackaged) SHIPPED.add("test");
+function servable(p) {
+  if (/[\0\\:]|(^|\/)\./.test(p)) return false; // no null bytes, back slashes, drive letters, dotfiles or ..
+  return SHIPPED.has(p.split("/")[1]);
+}
+
+async function resolve(p) {
+  if (p.endsWith("/")) p += "index.html";
+  if (!servable(p) || !TYPES[path.extname(p).toLowerCase()]) return null;
+  try {
+    const base = await realpath(ROOT), full = await realpath(path.join(base, p));
+    if (!full.startsWith(base + path.sep) || !(await stat(full)).isFile()) return null; // no way out by links or ..
+    return full;
+  } catch { return null; }
+}
+
+protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
+
+const fromApp = (url) => typeof url === "string" && url.startsWith(ORIGIN + "/");
+const external = (url) => { try { return ["https:", "mailto:"].includes(new URL(url).protocol); } catch { return false; } };
+
+function open() {
+  const win = new BrowserWindow({
+    width: 1440, height: 900, minWidth: 800, minHeight: 600, backgroundColor: "#1b1a17", title: "Overture of Empires",
+    webPreferences: { preload: path.join(HERE, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, spellcheck: false },
+  });
+  win.removeMenu();
+  // Leaving the app origin: web and mail links go to the system browser, everything else is dropped.
+  win.webContents.on("will-navigate", (e, url) => { if (!fromApp(url)) { e.preventDefault(); if (external(url)) shell.openExternal(url); } });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (external(url)) shell.openExternal(url); return { action: "deny" }; });
+  win.loadURL(`${ORIGIN}/site/index.html`);
+}
+
+app.whenReady().then(() => {
+  protocol.handle(SCHEME, async (req) => {
+    const u = new URL(req.url);
+    if (u.host !== "app" || req.method !== "GET") return new Response("Not found", { status: 404 });
+    let p; try { p = decodeURIComponent(u.pathname); } catch { return new Response("Not found", { status: 404 }); }
+    const file = await resolve(p);
+    if (!file) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
+    return new Response(await readFile(file), { headers: { "Content-Type": TYPES[path.extname(file).toLowerCase()], "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });
+  });
+
+  // No page request leaves this computer. AI calls are made by the shell (bridge.ai.ask) with Node's fetch in this
+  // process, which this rule does not see: it covers only the pages' own requests.
+  session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] }, (_d, done) => done({ cancel: true }));
+  // Every permission refused except copying to the clipboard and full screen.
+  const allowed = new Set(["clipboard-sanitized-write", "fullscreen"]);
+  session.defaultSession.setPermissionRequestHandler((_wc, perm, done) => done(allowed.has(perm)));
+  session.defaultSession.setPermissionCheckHandler((_wc, perm) => allowed.has(perm));
+
+  // Every bridge call checks that it comes from the app origin. saves.js, keys.js and ai.js check the arguments.
+  const handle = (channel, fn) => ipcMain.handle(channel, (e, ...args) => {
+    if (!fromApp(e.senderFrame?.url)) throw new Error("refused");
+    return fn(...args);
+  });
+  const data = app.getPath("userData"), saves = createSaves(data);
+  // Keys are encrypted by the system (DPAPI on Windows). On Linux, "basic_text" is a fixed password, not a keychain:
+  // treated as no encryption, so no key is kept.
+  const crypt = {
+    available: () => safeStorage.isEncryptionAvailable() && !(process.platform === "linux" && safeStorage.getSelectedStorageBackend?.() === "basic_text"),
+    encrypt: (text) => safeStorage.encryptString(text),
+    decrypt: (buf) => safeStorage.decryptString(buf),
+  };
+  const keys = createKeys(data, keyed(), crypt), ai = createAi({ root: data, keys, fetch: globalThis.fetch });
+  handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(),
+    can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress",
+      "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel"] }));
+  handle("bridge:saves.write", (kind, name, data) => saves.write(kind, name, data));
+  handle("bridge:saves.list", (kind) => saves.list(kind));
+  handle("bridge:saves.read", (id) => saves.read(id));
+  handle("bridge:saves.remove", (id) => saves.remove(id));
+  // keys.reveal is not here: no call hands a key back to a page.
+  handle("bridge:keys.set", (preset, key) => keys.set(preset, key));
+  handle("bridge:keys.has", (preset) => keys.has(preset));
+  handle("bridge:keys.forget", (preset) => keys.forget(preset));
+  handle("bridge:ai.ask", (route, prompt, opts) => ai.ask(route, prompt, opts));
+  handle("bridge:ai.cancel", (askId) => ai.cancel(askId));
+  handle("bridge:ai.setAddress", (preset, base) => ai.setAddress(preset, base));
+
+  // The Capo bridge, in this process on 127.0.0.1 (aibridge.js). The page reaches it only through call(): the shell
+  // adds the page token, which never reaches a page. A streamed answer comes back as bridge:aibridge.line events.
+  // An AI app that starts the bridge itself runs this app as Node (ELECTRON_RUN_AS_NODE), as there is no node.exe.
+  const aibridge = createAibridge({ root: data, makeBridge, loadTokens, createServer, fetch: globalThis.fetch,
+    script: path.join(ROOT, "tools", "capo-mcp.mjs"), runner: { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: "1" } } });
+  const relays = new Map(); // call id -> AbortController
+  handle("bridge:aibridge.start", () => aibridge.start());
+  handle("bridge:aibridge.stop", () => aibridge.stop());
+  handle("bridge:aibridge.status", () => aibridge.status());
+  ipcMain.handle("bridge:aibridge.call", (e, id, at, body) => {
+    if (!fromApp(e.senderFrame?.url)) throw new Error("refused");
+    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || relays.has(id)) throw new Error("refused: bad call id");
+    const ctl = new AbortController(), wc = e.sender, drop = () => ctl.abort();
+    relays.set(id, ctl); wc.once("destroyed", drop); wc.once("did-navigate", drop); // a page that goes takes its calls with it
+    return aibridge.call(at, body, { signal: ctl.signal, onLine: (d) => { if (!wc.isDestroyed()) wc.send("bridge:aibridge.line", id, d); } })
+      .finally(() => { relays.delete(id); if (!wc.isDestroyed()) { wc.off("destroyed", drop); wc.off("did-navigate", drop); } });
+  });
+  handle("bridge:aibridge.cancel", (id) => { relays.get(id)?.abort(); return true; });
+  app.on("will-quit", () => { aibridge.stop(); });
+
+  open();
+});
+
+app.on("window-all-closed", () => app.quit());

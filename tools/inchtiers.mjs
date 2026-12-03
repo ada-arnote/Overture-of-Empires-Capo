@@ -19,7 +19,7 @@ import { availableParallelism } from "node:os";
 import { pathToFileURL } from "node:url";
 import { chance, seedState } from "../src/core/index.js";
 import { inch, liveBoardFor } from "../src/games/inch/rules.js";
-import { INKS, NONE, PCTS, RIVALS, bordersOf, landings, landingPrice, maxOf, liveMoves } from "../src/games/inch/live.js";
+import { AGE_AT, ARC, INKS, NONE, PCTS, RIVALS, agesOf, bordersOf, landings, landingPrice, maxOf, liveMoves, wetOf } from "../src/games/inch/live.js";
 
 const roll = (text) => chance(seedState(text));
 const apply = (p, m, dice) => inch.apply(p, m, dice).position;
@@ -65,13 +65,27 @@ function boat(p, b, pct) {
   return best ? { do: "boat", at: best.at, pct } : null;
 }
 
+/** The arc of a game, watched tick by tick: who led the land at 1:00 and 2:00, and how far the biggest nation was from the goal as
+ *  each age came. `open` at an age: nobody held more than two fifths of the land still counted. */
+function arc() {
+  const a = { lead60: -1, lead120: -1, top2: -1, top3: -1 }, top = (p) => p.land.reduce((x, v, s) => (v > p.land[x] ? s : x), 0);
+  a.see = (p) => {
+    if (p.tick === 120) a.lead60 = top(p);
+    if (p.tick === 240) a.lead120 = top(p);
+    const ages = agesOf(p);
+    if (p.ages && (p.tick === ages[1] || p.tick === ages[2])) a[p.tick === ages[1] ? "top2" : "top3"] = Math.round((100 * p.land[top(p)]) / wetOf(p));
+  };
+  a.done = (p) => ({ lead60: a.lead60 === p.over.winners[0], lead120: a.lead120 === p.over.winners[0], top2: a.top2, top3: a.top3 });
+  return a;
+}
+
 /** One game for a scripted player. Returns whether it won, when it ended or went out, and how it stood at 30 and 60 seconds. */
 export function playOne({ who, rivals, map = "world", i }) {
   const seed = `tiers ${who} ${rivals} ${map} ${i}`, rules = roll(`rules/${seed}`), mine = roll(`player/${seed}`), P = PLAYERS[who];
   let p = inch.setup({ ...defaults(), style: "classic", rivals, map }, roll(`setup/${seed}`));
   const b = liveBoardFor(p), list = liveMoves(p, b), at = list.find((m) => m.at === p.starts[0]) ? p.starts[0] : list[0].at;
   p = apply(p, { do: "spawn", at, ink: INKS[p.ink[0]].id }, rules);
-  const h = p.human, out = { won: false, end: 0, outAt: -1, land30: 0, open30: false, land60: 0, alive60: false, lost: 0, best: 0, attacked: -1 };
+  const h = p.human, out = { won: false, end: 0, outAt: -1, land30: 0, open30: false, land60: 0, alive60: false, lost: 0, best: 0, attacked: -1 }, w = arc();
   let wait = P.every(mine);
   while (!p.over) {
     if (p.alive[h] && --wait <= 0) {
@@ -87,10 +101,12 @@ export function playOne({ who, rivals, map = "world", i }) {
     if (p.tick === 60) { out.land30 = p.land[h]; out.open30 = bordersOf(p, b)[h].has(NONE); }
     if (p.tick === 120) { out.land60 = p.land[h]; out.alive60 = !!p.alive[h]; }
     if (out.outAt < 0 && !p.alive[h]) out.outAt = p.tick;
+    w.see(p);
   }
   out.won = p.over.winners[0] === h;
   out.end = p.tick;
-  return out;
+  out.why = p.over.why;
+  return { ...out, ...w.done(p) };
 }
 const defaults = () => Object.fromEntries(Object.entries(inch.options).map(([k, o]) => [k, o.normal]));
 
@@ -100,13 +116,21 @@ export function inkGame({ map, rivals, i, nations = 20 }) {
   let p = inch.setup({ ...defaults(), style: "custom", live: true, inks: "drawn", nations, rivals, map }, roll(`setup/${seed}`));
   const b = liveBoardFor(p), list = liveMoves(p, b), at = list.find((m) => m.at === p.starts[0]) ? p.starts[0] : list[0].at;
   p = { ...apply(p, { do: "spawn", at }, rules), human: -1 }; // the rules then play seat 0 as one more bot
-  while (!p.over) p = apply(p, { do: "tick", n: 4 }, rules);
-  return { ink: p.ink[p.over.winners[0]], inks: p.ink, end: p.tick, why: p.over.why };
+  const w = arc();
+  while (!p.over) { p = apply(p, { do: "tick", n: 1 }, rules); w.see(p); }
+  return { ink: p.ink[p.over.winners[0]], inks: p.ink, end: p.tick, why: p.over.why, ...w.done(p) };
 }
 
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 const clock = (t) => `${Math.floor(t / 120)}:${String(Math.floor((t / 2) % 60)).padStart(2, "0")}`;
 const pc = (n, d) => `${Math.round((100 * n) / Math.max(1, d))}%`;
+const at = (xs, f) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * f))] : 0; };
+/** The arc in one line: game length (tenth, quarter, half, three quarters, nine tenths), the leader at 1:00 and 2:00 winning, and the
+ *  biggest nation's share of the land as Age II and Age III came (median), with how often the game was still open then (under 40%). */
+const arcLine = (rs) => {
+  const ends = rs.map((r) => r.end), a2 = rs.filter((r) => r.top2 >= 0), a3 = rs.filter((r) => r.top3 >= 0);
+  return `length ${[0.1, 0.25, 0.5, 0.75, 0.9].map((f) => clock(at(ends, f))).join(" / ")}; in 8 to 12 min ${pc(ends.filter((t) => t >= 960 && t <= 1440).length, rs.length)}; leader at 1:00 wins ${pc(rs.filter((r) => r.lead60).length, rs.length)}, at 2:00 ${pc(rs.filter((r) => r.lead120).length, rs.length)}; Age II reached ${pc(a2.length, rs.length)} (top ${median(a2.map((r) => r.top2))}%, open ${pc(a2.filter((r) => r.top2 < 40).length, rs.length)}), Age III ${pc(a3.length, rs.length)} (top ${median(a3.map((r) => r.top3))}%, open ${pc(a3.filter((r) => r.top3 < 40).length, rs.length)})`;
+};
 
 async function pool(jobs, workers) {
   const out = Array(jobs.length);
@@ -120,27 +144,31 @@ async function pool(jobs, workers) {
   return out;
 }
 
-// --tune '{"gentle":{"grow":9}}' tries other numbers for a tier without changing the rules file
-const tune = (t) => { for (const [k, v] of Object.entries(t || {})) Object.assign(RIVALS[k], v); };
+// --tune '{"gentle":{"grow":9},"arc":{"empty":3},"ink":{"vermilion":{"reach":2}}}' tries other numbers for a tier, the arc or an ink, without changing the rules file
+const tune = (t) => { for (const [k, v] of Object.entries(t || {})) { if (k === "ink") for (const [id, x] of Object.entries(v)) Object.assign(INKS.find((i) => i.id === id), x); else Object.assign(k === "arc" ? ARC : k === "ages" ? AGE_AT : RIVALS[k], v); } };
 if (!isMainThread) parentPort.on("message", (job) => { tune(job.tune); parentPort.postMessage(job.kind === "inks" ? inkGame(job) : playOne(job)); });
 else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const argv = process.argv.slice(2), arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d), mode = argv[0] || "players";
   const games = Number(arg("--games", mode === "inks" ? 300 : 100)), workers = Number(arg("--workers", Math.max(1, Math.floor(availableParallelism() / 2)))), t0 = Date.now(), tuned = JSON.parse(arg("--tune", "{}"));
   if (mode === "players") {
-    const tiers = arg("--tiers", "gentle,even,hard").split(","), whos = arg("--who", "newcomer,regular").split(","), map = arg("--map", "world");
+    const tiers = arg("--tiers", "gentle,even,hard").split(","), whos = arg("--who", "newcomer,steady,regular").split(","), map = arg("--map", "world"), arcs = [];
     console.log(`| Player | Rivals | Games | Won | Median end (won) | Out | Median out | Alive at 1:00 | Land at 0:30 | Empty land beside at 0:30 | First attacked (median) | Lost any land |`);
     console.log("|---|---|---|---|---|---|---|---|---|---|---|---|");
     for (const who of whos) for (const rivals of tiers) {
       const rs = await pool(Array.from({ length: games }, (_, i) => ({ who, rivals, map, i, tune: tuned })), workers), won = rs.filter((r) => r.won), outs = rs.filter((r) => r.outAt >= 0), hit = rs.filter((r) => r.attacked >= 0);
+      arcs.push(`${who} ${rivals}: ${arcLine(rs)}`);
       console.log(`| ${who} | ${rivals} | ${games} | ${pc(won.length, games)} | ${won.length ? clock(median(won.map((r) => r.end))) : "-"} | ${pc(outs.length, games)} | ${outs.length ? clock(median(outs.map((r) => r.outAt))) : "-"} | ${pc(rs.filter((r) => r.alive60).length, games)} | ${median(rs.map((r) => r.land30))} | ${pc(rs.filter((r) => r.open30).length, games)} | ${hit.length ? clock(median(hit.map((r) => r.attacked))) : "-"} | ${pc(rs.filter((r) => r.lost > 0).length, games)} |`);
     }
+    console.log("");
+    for (const l of arcs) console.log(l);
   } else {
     const maps = arg("--maps", "world,continents,islands").split(","), rivals = arg("--rivals", "even");
     for (const map of maps) {
       const rs = await pool(Array.from({ length: games }, (_, i) => ({ kind: "inks", map, rivals, i, tune: tuned })), workers), held = INKS.map(() => 0), wins = INKS.map(() => 0), seats = rs.reduce((n, r) => n + r.inks.length, 0);
       for (const r of rs) { r.inks.forEach((k) => { held[k]++; }); wins[r.ink]++; }
       const ratio = INKS.map((_, k) => (wins[k] / games) / (held[k] / seats)), bad = ratio.filter((x) => x < 0.5 || x > 1.5).length;
-      console.log(`${map}, ${rivals}, ${games} games, median ${clock(median(rs.map((r) => r.end)))}: ${INKS.map((k, j) => `${k.id} ${ratio[j].toFixed(2)}`).join(", ")}; range ${Math.min(...ratio).toFixed(2)} to ${Math.max(...ratio).toFixed(2)}${bad ? `, ${bad} OUTSIDE 0.5 to 1.5` : ", all inside 0.5 to 1.5"}`);
+      console.log(`${map}, ${rivals}, ${games} games: ${arcLine(rs)}`);
+      console.log(`  inks: ${INKS.map((k, j) => `${k.id} ${ratio[j].toFixed(2)}`).join(", ")}; range ${Math.min(...ratio).toFixed(2)} to ${Math.max(...ratio).toFixed(2)}${bad ? `, ${bad} OUTSIDE 0.5 to 1.5` : ", all inside 0.5 to 1.5"}`);
     }
   }
   console.error(`${Math.round((Date.now() - t0) / 1000)} s`);

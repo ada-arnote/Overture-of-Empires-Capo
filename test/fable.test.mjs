@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chance, createMatch, packGame, seedState, unpackGame } from "../src/core/index.js";
-import { CAIRN, EXPANSIONS, NONE, SAFETY, SWITCHES, WOOD, act, beats, boardOf, cellsOf, defence, fable, goalOf, groupsOf, raiseOf, territories, topOf, upkeepOf } from "../src/games/fable/rules.js";
+import { CAIRN, EDGE, EXPANSIONS, NONE, SAFETY, SWITCHES, WOOD, act, beats, boardOf, cellsOf, defence, edgeOf, fable, goalOf, groupsOf, raiseOf, territories, topOf, upcoming, upkeepOf } from "../src/games/fable/rules.js";
 import { TIERS, choose, hopeless, keen, value } from "../src/games/fable/bot.js";
 import { villageName } from "../src/games/fable/names.js";
 import { ISLANDS, island, open, step, stepOf } from "../src/games/fable/ladder.js";
@@ -315,4 +315,39 @@ test("the voyage deals an early step kindly and a late one evenly: of six island
 test("a game by link may seat a hard bot", () => {
   const m = createMatch(fable, { seed: "link", options: { seats: 2, style: "ours" } }), look = [[0, 0], [4, 1]];
   assert.deepEqual(unpackGame(packGame(m, ["host", "hard"], look), [fable]).roles, ["host", "hard"]);
+});
+
+// fable first hook (rules 9): the first game a newcomer plays
+test("a dealt island gives every side the same coin, shared by land; of two or three all but the second, of four or five the first, start a little richer", () => {
+  assert.deepEqual([2, 3, 4, 5, 6].map((n) => Array.from({ length: n }, (_, s) => edgeOf(n, s))), [[EDGE, 0], [EDGE, 0, EDGE], [EDGE, 0, 0, 0], [3, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]);
+  for (const style of ["classic", "custom"]) for (const seats of [2, 3, 4, 5, 6]) for (const seed of ["a", "b", "c"]) {
+    const p = createMatch(fable, { seed, options: { style, seats, size: seats > 3 ? "large" : "medium" } }).position, coin = [];
+    for (let s = 0; s < seats; s++) {
+      const ts = territories(p, s), paid = s === p.seat ? ts.reduce((n, t) => n + t.net, 0) : 0, held = ts.reduce((n, t) => n + t.cells.length, 0);
+      coin.push(ts.reduce((n, t) => n + t.purse, 0) - paid - edgeOf(seats, s));
+      const big = ts.reduce((a, t) => (t.cells.length > a.cells.length ? t : a)), total = coin[s] + edgeOf(seats, s) + paid;
+      for (const t of ts) if (t !== big) assert.equal(t.purse - (s === p.seat ? t.net : 0), Math.floor((total - paid) * t.cells.length / held), "shared by land");
+    }
+    assert.ok(coin.every((c) => c === coin[0] && c > 0), `${style} ${seats} ${seed}: ${coin}`);
+  }
+});
+test("upcoming names who plays next: of two with the first seat turning, a rival moves twice in a row at a round's end", () => {
+  const m = createMatch(fable, { seed: "u", options: { style: "classic", seats: 2 } });
+  assert.deepEqual(upcoming(m.position, 3), [{ seat: 1, round: 1 }, { seat: 1, round: 2 }, { seat: 0, round: 2 }]);
+  m.play({ do: "end" });
+  m.play({ do: "end" });
+  assert.equal(m.position.seat, 1);
+  m.play({ do: "end" });
+  assert.deepEqual(upcoming(m.position, 2), [{ seat: 0, round: 3 }, { seat: 1, round: 3 }], "then the first seat has two running");
+  const same = createMatch(fable, { seed: "u", options: { style: "custom", order: "fixed", seats: 2 } }).position;
+  assert.deepEqual(upcoming(same, 2), [{ seat: 1, round: 1 }, { seat: 0, round: 2 }]);
+  const three = createMatch(fable, { seed: "u", options: { style: "classic", seats: 3 } }).position;
+  assert.deepEqual(upcoming(three, 3).map((x) => x.seat), [1, 2, 1], "of three, nobody moves twice running");
+  assert.equal(upcoming(three, 2).length, 2); assert.deepEqual(three, createMatch(fable, { seed: "u", options: { style: "classic", seats: 3 } }).position, "it changes nothing");
+});
+test("Play's first game, a person against an easy bot, replays from its seed and moves", () => {
+  const m = botGame(fable, choose, { seed: "first game", options: { style: "classic", seats: 2, rounds: 10 }, tiers: ["normal", "easy"], each: sound });
+  ended(m, 2);
+  replays(m, [fable]);
+  sameEachStep(m);
 });
