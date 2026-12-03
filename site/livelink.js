@@ -5,6 +5,7 @@
 // reached only after a player asks for live play. If no direct path is found, nothing is lost: the game goes on by links.
 // The rules of the exchange (dealing, salted dice, checks, catching up) are in src/core/session.js.
 import { Refusal, createMatch, createSession, openSave, packGame } from "../src/core/index.js";
+import { DIFFERENT } from "../src/core/line.js";
 import { LIVE_ADDRESSES } from "./config.js";
 import { makeLink, readLink } from "./link.js";
 
@@ -84,9 +85,10 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
   }
   /** No live table: say why, and carry on by links. */
   function fallback(why) {
-    const box = el("div", undefined, "stack");
-    box.append(el("p", why), el("p", "The game goes on by links, as before: when it is your friend's turn, the move panel offers the link to send."));
-    sheet("Playing by links", box);
+    const box = el("div", undefined, "stack"), apart = why.startsWith(DIFFERENT); // different rules: links between the two would not open either
+    box.append(el("p", why));
+    if (!apart) box.append(el("p", "The game goes on by links, as before: when it is your friend's turn, the move panel offers the link to send."));
+    sheet(apart ? "Different versions" : "Playing by links", box);
     if (T.link && !T.demo) begin(T.match, T.kinds, T.link); // the table picks up link play where it stands
   }
   function dropped() {
