@@ -21,6 +21,8 @@ import { liveLink } from "./livelink.js";
 import { shareView, shelfView } from "./community.js";
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
 import { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } from "./target.js";
+// words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
+import { wording, wordingReady } from "./words.js";
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -52,7 +54,7 @@ const FAMILY = {
   inch: "real-time territory games played in a browser, where borders creep across a map as strength grows",
 };
 /** The save promise, said beside the save controls. */
-const SAVED = "Your games are kept only in this browser and are never sent anywhere. Save to a file to keep a copy or move it.";
+const SAVED = () => `Your games are kept only ${wording().here} and are never sent anywhere. Save to a file to keep a copy or move it.`;
 const familyLine = (key) => FAMILY[key] && `Inspired by the family of games such as ${FAMILY[key]}. Not affiliated with or endorsed by the makers of any of them: the rules text, names and art are our own.`;
 const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* files still work */ } };
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -283,7 +285,7 @@ export function createTable(G) {
   let gateSoon = 0, presetKids = null;
   const gateSay = (why, land = false) => { clearTimeout(gateSoon); gateLine.textContent = ""; if (why) gateSoon = setTimeout(() => { gateLine.textContent = why; if (land) gateLine.focus(); }, 50); };
   /** A new game outside the target: nothing is started, and the line says why. */
-  const refuse = (why) => { sheet("Not on this site", el("p", why)); };
+  const refuse = (why) => { sheet(`Not in ${wording().site}`, el("p", why)); };
   const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
   /** Is this game played on a clock? Then there are no turns: no turn keys, no taking back, no turn banner. */
   function realtime(p = T.match?.position) {
@@ -651,7 +653,7 @@ export function createTable(G) {
     next();
   }
   /** why: the gate's line, for a table outside the target, opened as a replay to watch: no seat is yours, and nothing is kept. */
-  function begin(m, k, link = null, from = -1, look = T.look, why = "", land = false) {
+  function begin(m, k, link = null, from = -1, look = T.look, why = "", landOn = false) {
     run++;
     T.look = look;
     T.hurry = false;
@@ -659,7 +661,7 @@ export function createTable(G) {
     ready = null;
     skip.hidden = true;
     Object.assign(T, { demo: false, busy: false, catching: false, match: m, kinds: k, link, watching: !!why });
-    gateSay(why, land); // gate hook: written a moment after, so a screen reader says it
+    gateSay(why, landOn); // gate hook: written a moment after, so a screen reader says it
     live.begun(); // livelink hook
     real = null; storyN = 0;
     G.fresh?.(T);
@@ -696,7 +698,7 @@ export function createTable(G) {
   function attract() {
     dress(setup.look);
     run++;
-    real = null; storyN = 0;
+    real = null; storyN = 0; land = [];
     gateSay("");
     Object.assign(T, { demo: true, busy: false, watching: false, link: null, hurry: false, kinds: Array(Math.max(...many)).fill("easy"), match: createMatch(G.game, { seed: "title " + (run % 9), options: { ...chosen(), seats: Math.max(...many) } }) });
     G.changed?.(T);
@@ -723,9 +725,11 @@ export function createTable(G) {
     // land over time, each band marked with its emblem and name where it is widest, so the colours are not needed to read it
     c.id = "chart"; c.width = 880; c.height = 280;
     const x = c.getContext("2d"), px = (i) => (land.length < 2 ? 0 : (i / (land.length - 1)) * c.width), py = (v) => c.height - (v / n) * c.height;
-    let base = land.map(() => 0);
-    const marks = land[0].map((_, s) => {
-      const up = land.map((l, i) => base[i] + l[s]), wide = up.reduce((b, v, i) => (v - base[i] > up[b] - base[b] ? i : b), 0);
+    // only the seats that played: the list is cut to them, whatever was kept before the game began
+    const seats = names ? names.length : T.kinds.length, played = land.map((l) => l.slice(0, seats));
+    let base = played.map(() => 0);
+    const marks = played[0].map((_, s) => {
+      const up = played.map((l, i) => base[i] + l[s]), wide = up.reduce((b, v, i) => (v - base[i] > up[b] - base[b] ? i : b), 0);
       x.beginPath(); up.forEach((v, i) => (i ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v)))); for (let i = land.length - 1; i >= 0; i--) x.lineTo(px(i), py(base[i])); x.closePath();
       x.fillStyle = `rgb(${RGB[s]})`; x.fill(); x.strokeStyle = "#0d1623"; x.lineWidth = 2; x.stroke();
       const mark = { s, at: Math.min(c.width - 150, Math.max(8, px(wide) - 40)), y: (py(up[wide]) + py(base[wide])) / 2, room: py(base[wide]) - py(up[wide]) };
@@ -760,7 +764,7 @@ export function createTable(G) {
     // what next: the same three in the same places every time, then two smaller ones
     const go = el("div", undefined, "go ends"), all = el("a", "All games", "quiet"), change = el("button", "Change setup", "quiet"), again = el("button", "Rematch", "main");
     const minor = el("div", undefined, "go minor"), look = el("button", "See the board", "text"), steps = el("button", "Step through the game", "text"), copyIt = el("button", "Copy result", "text"), text = resultText(G.title, rows);
-    all.href = "./";
+    all.href = wording().home; // words hook: the app's Home, or the website's front page
     change.type = again.type = look.type = steps.type = copyIt.type = "button";
     steps.onclick = () => { closeSheet(); panel(); moment(0); storyRange.focus(); };
     again.onclick = () => { closeSheet(); restart(); };
@@ -840,12 +844,12 @@ export function createTable(G) {
     add("Save to a file", save);
     add("Community shelf", shelf); // shelf hook
     if (T.match.list.length) add("Share to the shelf", share); // shelf hook
-    box.append(el("p", SAVED, "about"), el("hr"));
+    box.append(el("p", SAVED(), "about"), el("hr"));
     sure("Start again with the same players", restart);
     sure("Leave to the title", home);
     return box;
   }
-  /** Each setting is kept in this browser and takes effect at once. */
+  /** Each setting is kept in this browser (or the app) and takes effect at once. */
   function settingsTab() {
     const box = el("div", undefined, "set"), vol = el("input"), volLine = el("label", undefined, "line");
     const row = (label, get, set, items) => {
@@ -885,7 +889,7 @@ export function createTable(G) {
     const box = el("div", undefined, "stack"), src = el("a", "Read the source code"), where = el("p", /^https:\/\//.test(SOURCE_URL) ? undefined : "The source address is not set in this copy yet.");
     src.href = SOURCE_URL;
     box.append(
-      el("p", `${G.title}, one of the table games of Overture of Empires: Capo, made by Arnote Studios. Version ${VERSION}, build ${BUILD}.`),
+      el("p", `${G.title}, one of the table games of ${wording().brand}, made by Arnote Studios. Version ${VERSION}, build ${BUILD}.`),
       ...(G.family || familyLine(G.key) ? [el("p", G.family || familyLine(G.key))] : []),
       where,
       el("p", "Free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later): you may read, change and share it, and a changed copy that others use over a network must offer them its source."),
@@ -996,7 +1000,7 @@ export function createTable(G) {
     back.type = fresh.type = "button";
     back.onclick = () => { closeSheet(); begin(k.m, k.kinds, null, -1, k.look); };
     fresh.onclick = () => { closeSheet(); go(); };
-    box.append(el("p", `You have a game in progress: ${when}. This browser keeps one game at a time, so ${what.toLowerCase()} takes its place and that game is lost.`), back, fresh);
+    box.append(el("p", `You have a game in progress: ${when}. ${wording().keeper} keeps one game at a time, so ${what.toLowerCase()} takes its place and that game is lost.`), back, fresh);
     sheet("Replace your game?", box, "Back");
     back.focus();
   }
@@ -1007,8 +1011,11 @@ export function createTable(G) {
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
   $("quick").onclick = () => { if (offer().none) return; lesson?.first(fast) || replacing(fast); };
-  presetKids = [G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x));
+  presetKids = [el("span", G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`)];
   $("preset").replaceChildren(...presetKids);
+  // words hook (p21-table): the line that says whose game this is not goes to the page's foot, smaller, and stays in view there
+  const legal = [...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not ")), ...(G.inspired?.match(/Not affiliated[^.]*\.(?: Our own[^.]*\.)?/) || [])][0];
+  if (legal) { const at = el("span", legal, "legal"); at.id = "legal"; at.style.fontSize = ".86em"; $("foot").prepend(at); }
   linkButton.onclick = linkSheet;
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };
@@ -1089,6 +1096,15 @@ export function createTable(G) {
   });
   addEventListener("resize", place);
   footer();
+  // words hook (p21-table): in the app the title says Overture of Empires and All games goes to the app's Home; on the website, as before
+  const brandWords = () => {
+    const w = wording(), top = $("title").querySelector(".eyebrow")?.firstChild;
+    if (top?.nodeType === 3) top.nodeValue = top.nodeValue.replace(/Overture of Empires(: Capo)?/, w.brand);
+    document.title = document.title.replace(/Overture of Empires(: Capo)?$/, w.brand);
+    for (const a of $("title").querySelectorAll(".links a")) if (/^(\.\/|home\.html)$/.test(a.getAttribute("href"))) a.href = w.home;
+  };
+  brandWords();
+  wordingReady().then(brandWords);
   apply();
   titleCard();
   resumeButton();

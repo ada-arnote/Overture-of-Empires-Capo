@@ -16,7 +16,7 @@ test("the gate's line stays in the page, is written a moment later, and takes th
   const t = await source("site/table.js");
   assert.doesNotMatch(t, /gateLine\.hidden/, "never hidden: an empty line in place is what a screen reader watches");
   assert.match(t, /gateSoon = setTimeout\(\(\) => \{ gateLine\.textContent = why; if \(land\) gateLine\.focus\(\); \}, 50\)/);
-  assert.match(t, /gateSay\(why, land\)/);
+  assert.match(t, /gateSay\(why, landOn\)/); // begin calls it landOn: a parameter named land hid the end chart's list (p21-table)
   assert.match(t, /look, said\.why, purpose === "link"\)/);
 });
 

@@ -4,6 +4,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- Table games: All games at the end goes to Home in the app (the front page on the website); the end chart shows only the seats that played; the app says "in the app", click and scroll (a touch screen keeps tap and pinch); title pages read Overture of Empires in the app, with the not-affiliated line moved to the page foot; Island Fable lists name the border a hex is on.
 - Fairness sweep, 3 December 2026, after the engine changes (needs, line, gate): `node tools/fair.mjs banners` and `glass`, 1,000 normal-bot games a row, wins by seat in %, spread in points. Every row passes the 10-point line; rows of 8 or more are near it. The replay corpus passes unchanged.
 
   | Game | Rules | 2 | 3 | 4 | 5 | 6 | Spreads |

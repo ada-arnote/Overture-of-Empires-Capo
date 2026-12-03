@@ -7,6 +7,8 @@ import { ISLANDS, SEAS, island, open, step, stepOf } from "../src/games/fable/la
 import { createMatch } from "../src/core/index.js";
 import { $, NAMES, PAPER, RGB, createTable, el, radio, sheet, toast } from "./table.js";
 import { hexBoard } from "./hexboard.js";
+// words hook (p21-table): click or tap, the app or this browser (site/words.js)
+import { wording } from "./words.js";
 
 const SEA = [72, 110, 122], SHALLOW = [98, 138, 146], GRASS = [[150, 186, 104], [142, 180, 98], [158, 190, 112]], RANK = ["", "Scout", "Guard", "Captain", "Marshal"];
 let source = null, where = null, build = "raise", give = null, sure = false; // source: "h12" a hall, "u7" a unit; give: the concede button, sure: tapped once
@@ -27,6 +29,12 @@ const weight = { Take: 0, Claim: 1, Clear: 2, Join: 3, Stand: 4, "Fort at": 5, "
 const worth = (p, m) => weight[verb(p, m)] * 100 - (p.hall[m.to] ? 60 : 0) - (p.owner[m.to] !== NONE && p.owner[m.to] !== p.seat ? p.unit[m.to] * 10 : 0);
 /** A hex in words: whose it is and what stands on it. */
 const whatAt = (p, i) => [p.owner[i] === NONE ? "No one's" : p.owner[i] === p.seat ? "Yours" : NAMES[p.owner[i]], p.hall[i] ? "village" : p.unit[i] ? RANK[p.unit[i]].toLowerCase() : p.fort[i] ? "fort" : p.farm[i] ? "farm" : p.tree[i] ? (p.tree[i] === WOOD ? "wood" : "cairn") : ""].filter(Boolean).join(", ");
+/** Which border a hex of yours, or no one's, is on: "on the border with Rust", or "" inland. A plain hint beside its grid code. */
+const borderOf = (p, i) => {
+  if (p.owner[i] !== NONE && p.owner[i] !== p.seat) return "";
+  const them = [...new Set(boardOf(p).near[i].map((m) => p.owner[m]))].filter((o) => o !== NONE && o !== p.seat && o >= 0).sort((a, b) => a - b);
+  return them.length ? `on the border with ${them.map((o) => NAMES[o]).join(" and ")}` : "";
+};
 /** What guards a hex best, and from where: a unit, a fort or a village on it or beside it. */
 function guardOf(p, c) {
   let n = 0, at = -1;
@@ -378,12 +386,12 @@ const T = createTable({
     radio($("sources"), sources.map((s) => {
       const c = Number(s.slice(1));
       if (s[0] === "h") { const x = ts.find((y) => y.hall === c); return { value: s, label: villageName(p, c), note: `${nameOf(p, c)}: ${x.purse} coin, ${x.net >= 0 ? "+" : ""}${x.net} a turn` }; }
-      return { value: s, label: `${RANK[p.unit[c]]} ${nameOf(p, c)}`, note: `costs ${upkeepOf(p, p.unit[c])} a turn` };
+      return { value: s, label: `${RANK[p.unit[c]]} ${nameOf(p, c)}`, note: [`costs ${upkeepOf(p, p.unit[c])} a turn`, borderOf(p, c)].filter(Boolean).join(", ") };
     }), source, (v) => { source = source === v ? null : v; where = null; T.refresh(); });
     $("builds").hidden = kinds.length < 2;
     radio($("builds"), kinds.map((k) => ({ value: k, label: { raise: "Scout", fort: "Fort", farm: "Farm" }[k], note: String(costOf(p, { do: k }, t || { cells: [] })) })), build, (v) => { build = v; where = null; T.refresh(); });
     $("wheres").hidden = !list.length;
-    radio($("wheres"), list.map((m) => ({ value: m.to, label: `${verb(p, m)} ${nameOf(p, m.to)}${m.sea ? " by boat" : ""}`, note: `${whatAt(p, m.to)}${p.owner[m.to] !== p.seat && guardOf(p, m.to).n ? `, guard ${guardOf(p, m.to).n}` : ""}`, rgb: p.owner[m.to] === NONE ? PAPER[0] : RGB[p.owner[m.to]] })), where, (v) => { where = v; T.refresh(); });
+    radio($("wheres"), list.map((m) => ({ value: m.to, label: `${verb(p, m)} ${nameOf(p, m.to)}${m.sea ? " by boat" : ""}`, note: [whatAt(p, m.to), p.owner[m.to] !== p.seat && guardOf(p, m.to).n ? `guard ${guardOf(p, m.to).n}` : "", borderOf(p, m.to)].filter(Boolean).join(", "), rgb: p.owner[m.to] === NONE ? PAPER[0] : RGB[p.owner[m.to]] })), where, (v) => { where = v; T.refresh(); });
     const m = list.find((x) => x.to === where);
     $("do").disabled = !m;
     $("do").replaceChildren(m ? `${verb(p, m)} ${nameOf(p, m.to)}` : source && list.length ? "Choose where" : sources.length ? "Choose a village or unit" : "Nothing to do");
@@ -413,13 +421,13 @@ const T = createTable({
     "Land that is joined up is a territory. Each has one village and its own purse, the number on the tower.",
     ...((p ? p.rule.start === "dealt" : classic) ? [`Every side starts with the same coin, shared among its villages by their land. Of two or three players, all but the second start ${EDGE} richer, because the second strikes first after the truce. Of four, the first starts ${startEdge(4, 0)} richer, and of five ${startEdge(5, 0)}, because it moves last in round 2. Each side is paid at the start of its own turn, so your purses look fuller than a rival's while it waits.`] : []),
     `Every turn a territory earns 1 coin for each hex without a wood${p?.farms ? ", and 3 for each farm" : ""}, and pays its units: ${[1, 2, 3, 4].slice(0, p ? p.rule.ranks : 4).map((r) => `${upkeepOf(p || { rule: { wages: SWITCHES.wages.normal } }, r)} for a ${RANK[r].toLowerCase()}`).join(", ")}. If it cannot pay, all its units disband and leave a cairn, which grows into a wood.`,
-    `${p && p.rule.actions < 99 ? `You have ${p.rule.actions} actions a turn.` : "Act as often as you like, then end your turn."} Tap a village to raise a scout for ${p ? raiseOf(p) : 8}${p?.rule.fort ? ` or build a fort for ${p.rule.fort}` : ""}, or tap a unit to move it, then tap where.`,
+    `${p && p.rule.actions < 99 ? `You have ${p.rule.actions} actions a turn.` : "Act as often as you like, then end your turn."} ${wording().Tap} a village to raise a scout for ${p ? raiseOf(p) : 8}${p?.rule.fort ? ` or build a fort for ${p.rule.fort}` : ""}, or ${wording().tap} a unit to move it, then ${wording().tap} where.`,
     "A unit moves anywhere in its territory, or takes a hex beside it. Two units on one hex join: scout and scout make a guard, and so on up to the top rank.",
     (p ? p.rule.walk === "free" : classic) ? "Moving inside your own land does not use a unit up, so two units can join and still strike. Taking land or clearing a wood ends its turn; a new scout can act at once." : "Each unit moves once a turn.",
     "A unit guards its own hex and every hex beside it. A village guards like a scout and a fort like a guard. You need a higher rank to take guarded land; a marshal can take anything.",
     "Woods earn nothing and spread over empty land. A unit that steps in clears them, and its move is done.",
     "Cut a rival's land in two, and the part without the village starts with no money. Take a village, and its purse is lost.",
-    "With a village or unit chosen, each guarded rival hex beside its land shows its guard as a number: red where that village or unit cannot take it. Tapping one says what guards it and what rank it takes.",
+    `With a village or unit chosen, each guarded rival hex beside its land shows its guard as a number: red where that village or unit cannot take it. ${wording().Tapping} one says what guards it and what rank it takes.`,
     "The move panel shows the chosen village's purse, what it earns and pays, and what the move you are aiming would leave, before you pay for it. A purse turning red on the map cannot pay next turn, and End turn names such a village once before it goes on.",
     "The voyage, on the title card, is a ladder of 24 islands in four seas against rivals that grow in number and skill. The menu's count so far shows what each player has taken, lost, raised and starved.",
     (p ? p.rule.goal === "last" : classic) ? `Win by being the last one standing. You may concede instead; a computer player concedes when one rival holds half the island and three times its land. ${p?.rule.limit ? "After the last round" : `After ${SAFETY} rounds`}, the most land wins.` : "Reach the bright mark on the bar to win, or hold the most land after the last round.",

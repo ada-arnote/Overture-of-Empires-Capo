@@ -14,6 +14,8 @@ import { makeLink, newId, readLink } from "./link.js";
 import { PARTS, PRIVACY, canLive } from "./livelink.js";
 import { $, el, sheet, toast } from "./table.js";
 import { useInviter, useNet } from "./inchlive.js";
+// words hook (p21-table): click or tap, the app or this browser (site/words.js)
+import { wording } from "./words.js";
 
 const { GATHER, HAND, OPEN, blobOf, gathered, secret, squeeze, unsqueeze } = PARTS;
 const V = 1, INVITE = "capo-inch-live-invite", SIDE_KEY = "capo-inch-live", MOST = 400000;
@@ -43,7 +45,7 @@ function lockFor(g) {
       if (canon(m.options) !== canon(g.options) || !m.seed.startsWith(DEALT)) throw new Refusal("live", "the other browser sent another game");
       g.seed = m.seed; g.m = m; keepSide(m.seed, g.side);
       T.begin(m, ["you"]);
-      toast("Your browser took the game from your friend's, where it stands now.");
+      toast(`${wording().keeper} took the game from your friend's, where it stands now.`);
     },
     paused: (on, who) => { toast(on ? (who === g.side ? "You paused the clock for you both." : "Your friend paused the clock.") : who === g.side ? "The clock runs again." : "Your friend started the clock again."); T.refresh(); },
     stop: (text) => { end(); stopped(text); },
@@ -117,7 +119,7 @@ function alone() {
 function noPath() {
   end();
   const box = el("div", undefined, "stack");
-  box.append(el("p", "No direct path was found between the two browsers. About one pair of networks in five needs a relay, which this site does not have yet."));
+  box.append(el("p", `No direct path was found between the two of you. About one pair of networks in five needs a relay, which ${wording().site} does not have yet.`));
   if (game?.seed && T.match?.seed === game.seed) box.append(el("p", "The game waits here as it stands. Try again, or play on alone."), button("Try again", "main", () => invite()), button("Play on alone", "quiet", () => { closeSheet(); alone(); }));
   else box.append(el("p", "Play on your own instead, or try again from another network."));
   sheet("Not joined", box);
@@ -175,7 +177,7 @@ function copyRow(url, what) {
 
 /** Invite a friend: to a new game on these rules (from a game of your own not yet begun), or back into the live game after a drop. */
 async function invite() {
-  if (!canLive()) { toast("This browser cannot play live."); return; }
+  if (!canLive()) { toast(`${wording().keeper} cannot play live.`); return; }
   const p = T.match?.position;
   if (!p?.live) return;
   if (!p.people) game = { id: newId(), side: "host", seat: 0, options: { ...T.match.options, people: 2 }, seed: null, m: null, lock: null, alone: false };
@@ -191,7 +193,7 @@ async function invite() {
     await gathered(pc);
     const terms = new TextEncoder().encode(canon({ v: V, options: g.options, seed: g.seed, side: g.side }));
     url = `${(await makeLink("inch", g.id, terms)).replace("#t=", "#i=")}&o=${blobOf(await makeLink("inch", g.id, await squeeze(pc.localDescription.sdp)))}`;
-  } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : "This browser could not make an invitation for live play."; } return; }
+  } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : `${wording().keeper} could not make an invitation for live play.`; } return; }
   if (wire !== w) return;
   w.waiting = true;
   const reply = el("textarea"), named = el("label", undefined, "stack"), status = el("p", "", "line");
@@ -252,7 +254,7 @@ async function arrive(hash) {
   ask(inv);
 }
 function ask(inv) {
-  if (!canLive()) { sheet("Play live", el("p", "This browser cannot play live.")); return; }
+  if (!canLive()) { sheet("Play live", el("p", `${wording().keeper} cannot play live.`)); return; }
   const back = !!inv.seed, box = el("div", undefined, "stack");
   box.append(el("p", back ? "Your friend asks you back into your live game of An Inch of Ink." : `Your friend asks you to play An Inch of Ink live with them, in real time: ${about(inv.options)} You each play a nation; the bots play the rest.`), el("small", PRIVACY), el("small", FAIR_RT));
   const row = el("div", undefined, "go"), go = button(back ? "Join again" : "Play live", "main", () => reply(inv, box));
@@ -275,7 +277,7 @@ async function reply(inv, box) {
     await pc.setLocalDescription(await pc.createAnswer());
     await gathered(pc);
     url = (await makeLink("inch", g.id, await squeeze(pc.localDescription.sdp))).replace("#t=", "#a=");
-  } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : "This browser could not answer the invitation."; } return; }
+  } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : `${wording().keeper} could not answer the invitation.`; } return; }
   if (wire !== w) return;
   say.textContent = "Send this reply to your friend. You are joined as soon as they open it.";
   box.append(...copyRow(url, "reply"), el("p", "Waiting for your friend...", "line"), button("Not now", "quiet", () => { end(); closeSheet(); }));
