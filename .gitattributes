@@ -1,0 +1,5 @@
+# The pages carry hashes of their scripts, so text files here must keep the same bytes on every computer.
+# text=auto: binary files (fonts, models, pictures) are found and left alone.
+src/** text=auto eol=lf
+site/** text=auto eol=lf
+play/** text=auto eol=lf
