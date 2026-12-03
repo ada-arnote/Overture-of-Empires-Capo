@@ -3,7 +3,7 @@
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
 // A table outside the target opens as a replay to watch, with the line in WHY.
 //
-// Where the hooks will go (phase 3; nothing calls this yet):
+// Where it is called (site/target.js picks the target; WEB_TRIM in site/config.js keeps the website whole until release):
 //   new       site/table.js: launch(), reached from Start and from Play (quick), before createMatch.
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
