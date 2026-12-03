@@ -149,5 +149,10 @@ export function createUpdates(o) {
     try { await noteGoodStart(root); } catch { /* a start is not stopped by its count */ }
   }
 
-  return { status, check, apply, starting, started };
+  /** Add a sentence for the player to what status() says, such as why the app runs the copy it came with. */
+  function notice(text) {
+    if (typeof text === "string" && text) note = note ? `${note} ${text}` : text;
+  }
+
+  return { status, check, apply, starting, started, notice };
 }

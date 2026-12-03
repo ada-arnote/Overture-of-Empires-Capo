@@ -2,11 +2,17 @@
 // A private Windows build of the desktop app, made by copying: Electron's own files, renamed, with the app beside
 // them in resources/app. No download, no packager, no signing (ruling 159).
 // node desktop/tools/build.mjs [--out folder] [--electron folder]
+// node desktop/tools/build.mjs --update-pack <out> --version <a.b.c> [--min-shell <a.b.c>]
+//   For tests only: an update (the game folders and the bridge script, never the shell) signed with a throwaway key.
 // The out folder defaults to desktop/build/Overture of Empires (out of dist/, which the website pack keeps to itself); Electron's files to desktop/node_modules/electron/dist.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { BRIDGE_SCRIPT } from "../game.js";
+import { CHUNK } from "../depot/verify.js";
+import { buildManifest, makeHead, makeKeys, signHead } from "../depot/tools/sign.mjs";
 
 export const NAME = "Overture of Empires";
 
@@ -122,9 +128,68 @@ function build({ root, out, electron }) {
   return { out, files: files.length, bytes: size(out) };
 }
 
+/** What an update carries, as repository paths: the served folders' files and the bridge script. Never the shell. */
+export function carried(files, shipped) {
+  const served = new Set(shipped);
+  return files.filter((f) => {
+    const parts = f.split("/");
+    if (parts.some((p) => p.startsWith(".") || p === "")) return false;
+    return f === BRIDGE_SCRIPT || (served.has(parts[0]) && parts.length > 1);
+  }).sort();
+}
+
+/** Copy what an update carries from the repository into dir (a version folder). Answers the paths copied. */
+export function packFiles(root, dir) {
+  if (existsSync(dir)) throw new Error(`${dir} is there already; move it away first`);
+  const shipped = shippedOf(readFileSync(path.join(root, "desktop", "main.js"), "utf8"));
+  const files = carried(git(root, "ls-files", "-z").split("\0").filter(Boolean), shipped).filter((f) => existsSync(path.join(root, f)));
+  for (const f of files) {
+    mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    cpSync(path.join(root, f), path.join(dir, f));
+  }
+  return files;
+}
+
+/**
+ * Sign a version folder as a channel, for tests: out/channel holds head.json, head.json.sig, manifest.json and
+ * chunks/<sha256>. key: { pem } or left out, and a throwaway pair is made in out (key.pem, key.pub).
+ * Answers { channel, pub, version }.
+ */
+export async function signPack(dir, out, { version, minShell, channel = "stable", key, days } = {}) {
+  const channelDir = path.join(out, "channel");
+  await mkdir(path.join(channelDir, "chunks"), { recursive: true });
+  let pem = key?.pem, pub = key?.pub;
+  if (!pem) {
+    pub = await makeKeys(path.join(out, "key.pem"));
+    pem = await readFile(path.join(out, "key.pem"), "utf8");
+    await writeFile(path.join(out, "key.pub"), `${pub}\n`);
+  }
+  const manifestBytes = await buildManifest(dir, version);
+  const headBytes = makeHead(manifestBytes, { channel, minShell, days });
+  await writeFile(path.join(channelDir, "manifest.json"), manifestBytes);
+  await writeFile(path.join(channelDir, "head.json"), headBytes);
+  await writeFile(path.join(channelDir, "head.json.sig"), signHead(headBytes, pem));
+  for (const e of JSON.parse(manifestBytes).files) {
+    const bytes = await readFile(path.join(dir, ...e.path.split("/")));
+    e.chunks.forEach((c, i) => writeFileSync(path.join(channelDir, "chunks", c), bytes.subarray(i * CHUNK, (i + 1) * CHUNK)));
+  }
+  return { channel: channelDir, pub, version };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
   const arg = (name, d) => { const i = process.argv.indexOf(name); return i > 0 && process.argv[i + 1] ? path.resolve(process.argv[i + 1]) : d; };
+  const word = (name, d) => { const i = process.argv.indexOf(name); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
+  const pack = arg("--update-pack", null);
+  if (pack) {
+    const shellVersion = JSON.parse(readFileSync(path.join(root, "desktop", "package.json"), "utf8")).version;
+    const version = word("--version", null);
+    if (!version) throw new Error("--update-pack needs --version <a.b.c>");
+    const files = packFiles(root, path.join(pack, "game"));
+    const r = await signPack(path.join(pack, "game"), pack, { version, minShell: word("--min-shell", shellVersion) });
+    console.log(`Packed version ${version}: ${files.length} files in ${path.join(pack, "game")}, a channel in ${r.channel}, signed by the throwaway key ${r.pub}. For tests only.`);
+    process.exit(0);
+  }
   const out = arg("--out", path.join(root, "desktop", "build", NAME));
   const electron = arg("--electron", path.join(root, "desktop", "node_modules", "electron", "dist"));
   const r = build({ root, out, electron });
