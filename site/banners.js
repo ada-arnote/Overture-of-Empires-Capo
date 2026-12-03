@@ -238,7 +238,7 @@ const LESSON = {
       say: "The bar shows each side's share of the provinces, and the bright mark is the goal: all of them. That is the lesson; play on." },
   ],
 };
-const NICE = { forts: ["Forts", "Spend 4 of what you muster to build one. It throws one more die in defence."], leaders: ["Leaders", "Each player has one. It adds 1 to your best die where it stands, and comes back two rounds after it is lost."], capitals: ["Capitals", "Hold more than half of them at the start of your turn and you win. They add 1 to the defender's best die."], secrets: ["Secret goals", "Each player is dealt one. It counts at the start of your turn."], events: ["Seasons", "Some rounds bring a harvest, a storm that closes the crossings, or unrest."] };
+const NICE = { forts: ["Forts", "Spend 4 of what you muster to build one. It throws one more die in defence."], leaders: ["Leaders", "Each player has one. It adds 1 to your best die where it stands, and comes back two rounds after it is lost."], capitals: ["Capitals", "Hold more than half of them at the start of your turn and you win. They add 1 to the defender's best die."], secrets: ["Secret goals", "Each player is dealt one. It counts at the start of your turn."], events: ["Seasons", "Each turn may bring a harvest or a storm that closes the crossings, for the side moving only. Unrest comes at the start of a round."] };
 
 const T = createTable({
   game: banners, key: "banners", title: "Brass and Banners", won: "The land is yours.", outOf: (p, s) => p.round > 1 && cellsOf(p, s) === 0, seats: [2, 3, 4, 5, 6], normal: 4, lengths: [], hard: true, nameOf,
@@ -294,7 +294,7 @@ const T = createTable({
     if (e.kind === "leader") return `${who}'s leader returns at ${at(e.at)}.`;
     if (e.kind === "leaderlost") return `${who}'s leader is driven off.`;
     if (e.kind === "ready") return "Everything is in place.";
-    if (e.kind === "event") return e.what === "harvest" ? "A good harvest: 2 more for everyone this round." : e.what === "storm" ? "Storms: nobody crosses water this round." : `Unrest: ${at(e.at)} leaves ${who}.`;
+    if (e.kind === "event") return e.what === "harvest" ? "A good harvest: 2 more for the side whose turn it is." : e.what === "storm" ? "Storms: the side whose turn it is cannot cross water this turn." : `Unrest: ${at(e.at)} leaves ${who}.`;
     if (e.kind === "move") return `${who} moves ${e.n} from ${at(e.from)} to ${at(e.to)}.`;
     if (e.kind === "done") return `${who} ends the turn.`;
     if (e.kind === "score") return e.last ? `${who} scores ${e.n} at the end: ${e.all} points.` : `${who} scores ${e.n}: ${e.all} points.`;

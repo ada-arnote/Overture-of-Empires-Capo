@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TTUtG/6I6x8Y8cEzifGr0XQ6V9eaXKENXORYVkxN4k4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-l/WnaiJ6/NZXGrmAPlYCE435Cl7PYQ3xBK5J3WKTHRs='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Brass and Banners · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -909,9 +909,9 @@ return $x; })({});
 $m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "0ba4da11dea86ea512523751d5d22a8428552d98281c5f91c1b09a8f846f0621";
+const LINE = "dbf2343f28df6cb87c6875522f33f607615e92b3ae6e5d971e893b2c517a6003";
 const RULES = {
-  banners: { version: "8", hash: "a3357e9cbd8fdf70d486c367cb66e225d5392357aa40788514abc0bf5c92d26c" },
+  banners: { version: "9", hash: "be5992d354b163bc7529bc97c0cea3349ad0ce444827ff4a7e31401433513e6c" },
   fable: { version: "9", hash: "7d504fc7b146f930b717024cb58267cb92d2af255b3c4ef07add12506fcfbf9d" },
   garden: { version: "2", hash: "0da1492027d5e5e3dc5116bf1cb7a5e5fe0b2f22d80e07bf19319bec7a39cffd" },
   glass: { version: "6", hash: "9219cd3a73a25035952dd5fad4c0fd839633365337bc95e69766797649fb067a" },
@@ -1843,10 +1843,13 @@ function settle(p, events) {
   else if (cellsOf(p, s) >= goalOf(p)) finish(p, [s], "held enough of the land", events);
 }
 
-/** A new round: the weather, if it is being played with. Changes p. */
-function weather(p, dice, events) {
+/** A new turn: the weather, if it is being played with. It changes every turn, so a storm closes the water to the seat
+ * that moves in it and to nobody else (version 9: it lasted a round, and at two seats the first seat won 55 games in 100).
+ * Unrest comes only with the first turn of a round, as often as it did. Changes p. */
+function weather(p, dice, events, fresh) {
   if (p.event === undefined) return;
   p.event = dice.pick(["calm", "calm", "calm", "harvest", "storm", "unrest"]);
+  if (p.event === "unrest" && !fresh) p.event = "calm";
   if (p.event === "unrest") {
     const live = living(p), most = live.reduce((a, b) => (cellsOf(p, b) > cellsOf(p, a) ? b : a)), mine = mineOf(p, most);
     if (mine.length > 3) {
@@ -1872,6 +1875,7 @@ const SAFETY = 100;
 /** Pass the turn: seats in a fixed order, or with the first seat moving on each round when the rules say so. Changes p. */
 function pass(p, dice, events) {
   const live = living(p);
+  let fresh = false;
   if (p.took && p.rule.cards !== "none") {
     const c = draw(p, dice);
     if (c !== null) { p.hands[p.seat].push(c); events.push({ kind: "card", seat: p.seat, card: c }); }
@@ -1885,10 +1889,11 @@ function pass(p, dice, events) {
         const most = Math.max(...live.map((s) => cellsOf(p, s)));
         return finish(p, live.filter((s) => cellsOf(p, s) === most), p.rounds ? "held the most land at the end" : "held the most land when the long war was called off", events);
       }
-      weather(p, dice, events);
+      fresh = true;
     }
     p.seat = (p.step + (p.rule.order === "rotate" ? p.round - 1 : 0)) % p.seats;
   } while (!p.owner.includes(p.seat));
+  if (p.round > 1) weather(p, dice, events, fresh);
   begin(p, events);
   return undefined;
 }
@@ -1977,7 +1982,7 @@ function fight(p, m, dice, events) {
 const amounts = (n) => Array.from({ length: Math.max(0, n) }, (_, i) => i + 1);
 
 const banners = {
-  id: "banners", version: "8",
+  id: "banners", version: "9",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 4 }, map: { values: MAPS, normal: "world" },
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
@@ -4339,7 +4344,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "e4a0e09c";
+const BUILD = "c5e52488";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -8380,7 +8385,7 @@ const LESSON = {
       say: "The bar shows each side's share of the provinces, and the bright mark is the goal: all of them. That is the lesson; play on." },
   ],
 };
-const NICE = { forts: ["Forts", "Spend 4 of what you muster to build one. It throws one more die in defence."], leaders: ["Leaders", "Each player has one. It adds 1 to your best die where it stands, and comes back two rounds after it is lost."], capitals: ["Capitals", "Hold more than half of them at the start of your turn and you win. They add 1 to the defender's best die."], secrets: ["Secret goals", "Each player is dealt one. It counts at the start of your turn."], events: ["Seasons", "Some rounds bring a harvest, a storm that closes the crossings, or unrest."] };
+const NICE = { forts: ["Forts", "Spend 4 of what you muster to build one. It throws one more die in defence."], leaders: ["Leaders", "Each player has one. It adds 1 to your best die where it stands, and comes back two rounds after it is lost."], capitals: ["Capitals", "Hold more than half of them at the start of your turn and you win. They add 1 to the defender's best die."], secrets: ["Secret goals", "Each player is dealt one. It counts at the start of your turn."], events: ["Seasons", "Each turn may bring a harvest or a storm that closes the crossings, for the side moving only. Unrest comes at the start of a round."] };
 
 const T = createTable({
   game: banners, key: "banners", title: "Brass and Banners", won: "The land is yours.", outOf: (p, s) => p.round > 1 && cellsOf(p, s) === 0, seats: [2, 3, 4, 5, 6], normal: 4, lengths: [], hard: true, nameOf,
@@ -8436,7 +8441,7 @@ const T = createTable({
     if (e.kind === "leader") return `${who}'s leader returns at ${at(e.at)}.`;
     if (e.kind === "leaderlost") return `${who}'s leader is driven off.`;
     if (e.kind === "ready") return "Everything is in place.";
-    if (e.kind === "event") return e.what === "harvest" ? "A good harvest: 2 more for everyone this round." : e.what === "storm" ? "Storms: nobody crosses water this round." : `Unrest: ${at(e.at)} leaves ${who}.`;
+    if (e.kind === "event") return e.what === "harvest" ? "A good harvest: 2 more for the side whose turn it is." : e.what === "storm" ? "Storms: the side whose turn it is cannot cross water this turn." : `Unrest: ${at(e.at)} leaves ${who}.`;
     if (e.kind === "move") return `${who} moves ${e.n} from ${at(e.from)} to ${at(e.to)}.`;
     if (e.kind === "done") return `${who} ends the turn.`;
     if (e.kind === "score") return e.last ? `${who} scores ${e.n} at the end: ${e.all} points.` : `${who} scores ${e.n}: ${e.all} points.`;

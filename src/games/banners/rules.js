@@ -153,10 +153,13 @@ function settle(p, events) {
   else if (cellsOf(p, s) >= goalOf(p)) finish(p, [s], "held enough of the land", events);
 }
 
-/** A new round: the weather, if it is being played with. Changes p. */
-function weather(p, dice, events) {
+/** A new turn: the weather, if it is being played with. It changes every turn, so a storm closes the water to the seat
+ * that moves in it and to nobody else (version 9: it lasted a round, and at two seats the first seat won 55 games in 100).
+ * Unrest comes only with the first turn of a round, as often as it did. Changes p. */
+function weather(p, dice, events, fresh) {
   if (p.event === undefined) return;
   p.event = dice.pick(["calm", "calm", "calm", "harvest", "storm", "unrest"]);
+  if (p.event === "unrest" && !fresh) p.event = "calm";
   if (p.event === "unrest") {
     const live = living(p), most = live.reduce((a, b) => (cellsOf(p, b) > cellsOf(p, a) ? b : a)), mine = mineOf(p, most);
     if (mine.length > 3) {
@@ -182,6 +185,7 @@ export const SAFETY = 100;
 /** Pass the turn: seats in a fixed order, or with the first seat moving on each round when the rules say so. Changes p. */
 function pass(p, dice, events) {
   const live = living(p);
+  let fresh = false;
   if (p.took && p.rule.cards !== "none") {
     const c = draw(p, dice);
     if (c !== null) { p.hands[p.seat].push(c); events.push({ kind: "card", seat: p.seat, card: c }); }
@@ -195,10 +199,11 @@ function pass(p, dice, events) {
         const most = Math.max(...live.map((s) => cellsOf(p, s)));
         return finish(p, live.filter((s) => cellsOf(p, s) === most), p.rounds ? "held the most land at the end" : "held the most land when the long war was called off", events);
       }
-      weather(p, dice, events);
+      fresh = true;
     }
     p.seat = (p.step + (p.rule.order === "rotate" ? p.round - 1 : 0)) % p.seats;
   } while (!p.owner.includes(p.seat));
+  if (p.round > 1) weather(p, dice, events, fresh);
   begin(p, events);
   return undefined;
 }
@@ -287,7 +292,7 @@ function fight(p, m, dice, events) {
 export const amounts = (n) => Array.from({ length: Math.max(0, n) }, (_, i) => i + 1);
 
 export const banners = {
-  id: "banners", version: "8",
+  id: "banners", version: "9",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 4 }, map: { values: MAPS, normal: "world" },
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
