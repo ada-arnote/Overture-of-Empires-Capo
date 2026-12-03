@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The desktop app's home (home.html), on the front page's tokens, type and buttons (front.css). */
+.h-main { display: grid; gap: 48px; padding-block: 32px 64px }
+.h-main h1 { font-size: clamp(2.2rem, 1.6rem + 2.4vw, 3.4rem); line-height: 1.05 }
+.h-main section { display: grid; gap: 16px; min-width: 0 }
+#app { display: grid; gap: 56px }
+#app[hidden], .h-web[hidden] { display: none }
+.h-main section > p, .h-early-box > p { color: var(--soft); max-width: 40em }
+.h-web { gap: 20px }
+
+/* the listed games: a picture, a name, a line and Play; the whole card opens the game */
+.h-games { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr) }
+@media (min-width: 640px) { .h-games { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (min-width: 1100px) { .h-games { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+.h-game { position: relative; display: grid; grid-template-rows: auto 1fr; height: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--raised) }
+.h-game:hover { border-color: var(--line-2) }
+.h-game:has(.btn:focus-visible) { border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass), 0 0 0 6px var(--halo) }
+.h-pic { overflow: hidden; background: var(--sea); aspect-ratio: 16 / 9 }
+.h-pic img { width: 100%; height: 100%; object-fit: cover }
+.g-banners .h-pic img { transform: scale(1.45) } /* the wide world board stands closer, past the table's edge, as on the front page */
+.h-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px }
+.h-body > p:not(.kind) { color: var(--soft) }
+.h-body .btn { margin-top: auto; translate: none }
+.h-body .btn::after { content: ""; position: absolute; inset: 0 }
+
+/* the early games: smaller, no pictures, marked early */
+.h-early-box { display: grid; gap: 12px; margin-top: 16px; padding-top: 20px; border-top: 1px solid var(--line-2) }
+.h-earlies { display: grid; gap: 4px 24px; grid-template-columns: minmax(0, 1fr) }
+@media (min-width: 640px) { .h-earlies { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+.h-early { padding-block: 4px 8px; border-bottom: 1px solid var(--line) }
+.h-early a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700 }
+.h-early p { color: var(--soft); font-size: .9375rem }
+.h-tag { margin-left: .35em; font-weight: 400; color: var(--soft) }
+
+/* Continue: the newest saves, each with where to open it */
+.h-saves { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) }
+@media (min-width: 800px) { .h-saves { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+.h-save { display: grid; gap: 6px; align-content: start; padding: 16px 20px; border: 1px solid var(--line); border-left: 3px solid var(--brass); border-radius: 4px; background: var(--raised) }
+.h-save h3 { font-size: 1.25rem }
+.h-save p { color: var(--soft); overflow-wrap: anywhere }
+.h-save .btn { justify-self: start; margin-top: 6px; translate: none }
+
+/* the app: plain lines */
+.h-facts { display: grid; gap: 8px; color: var(--soft); max-width: 44em }
+.h-facts li { padding-left: 16px; border-left: 1px solid var(--line-2) }

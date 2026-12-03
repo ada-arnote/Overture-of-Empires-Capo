@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The desktop app's home (site/home.js): cards from data, the newest saves over all kinds, and only the calls can names.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { EARLY, GAMES, KINDS, build, card, early, gather, newest, pageOf, saveRow, show, where } from "../site/home.js";
+import { KINDS as SHELL_KINDS } from "../desktop/saves.js";
+
+const at = (p) => new URL(`../${p}`, import.meta.url);
+const text = (t) => (typeof t === "string" ? t : t.slice(2).map(text).join(""));
+const find = (t, tag) => (typeof t === "string" ? [] : [...(t[0] === tag ? [t] : []), ...t.slice(2).flatMap((k) => find(k, tag))]);
+
+test("the listed games are cards built from data, each with its picture and its page", () => {
+  assert.deepEqual(GAMES.map((g) => g.name), ["Brass and Banners", "The Island Fable", "Grain and Glass", "An Inch of Ink", "Capo, the story game"]);
+  for (const g of GAMES) {
+    const c = card(g), [img] = find(c, "img"), [a] = find(c, "a"), [h3] = find(c, "h3");
+    assert.equal(c[0], "li");
+    assert.equal(text(h3), g.name);
+    assert.ok(existsSync(at(`site/${img[1].src}`)), `${img[1].src} is one of the site's pictures`);
+    assert.ok(img[1].alt.length > 10, "the picture is described");
+    assert.equal(a[1].href, pageOf(g.key));
+    assert.ok(existsSync(at(`play/${g.key}.html`)), `${g.key} has a built page`);
+    assert.equal(text(a), `Play ${g.name}`, "Play, and the game's name for a screen reader");
+  }
+});
+
+test("the early games are a smaller group, each marked early", () => {
+  assert.deepEqual(EARLY.map((g) => g.key), ["margins", "stacking", "tile", "garden"]);
+  for (const g of EARLY) {
+    const row = early(g), [a] = find(row, "a");
+    assert.equal(find(row, "img").length, 0, "no picture");
+    assert.match(text(a), /\(early\)$/);
+    assert.ok(existsSync(at(`play/${g.key}.html`)));
+  }
+});
+
+test("the home page asks for every kind of save the shell keeps", () => {
+  assert.deepEqual([...KINDS].sort(), [...SHELL_KINDS].sort());
+});
+
+test("each save goes to the page that opens it, with where its list is", () => {
+  const e = (id, when = 1) => ({ id, name: id.split("/")[1].replace(/\.json$/, ""), when, size: 10 });
+  assert.equal(where(e("table/fable-12.json")).page, "../play/fable.html");
+  assert.equal(where(e("table/fable-12.json")).game, "The Island Fable");
+  assert.match(where(e("table/tile-3.json")).how, /Open a saved game/);
+  assert.equal(where(e("story/capo-poland-turn-4.json")).page, "../play/game.html");
+  assert.match(where(e("story/capo-poland-turn-4.json")).how, /Open a file/);
+  assert.match(where(e("scenario/capo-scenario-x.json")).how, /Open a scenario file/);
+  assert.equal(where(e("campaign/banners-campaign-a-1-of-5.json")).page, "../play/banners.html");
+  assert.equal(where(e("ledger/inch-ledger.json")).page, "../play/inch.html");
+  assert.equal(where(e("table/nosuchgame-4.json")), null, "a table no page plays is left out");
+  assert.equal(where(e("table/banners-x.json")), null);
+  assert.equal(where({ id: "other/a.json", name: "a" }), null);
+  assert.equal(where(null), null);
+});
+
+test("Continue shows the newest saves over all kinds, newest first, at most six", () => {
+  const e = (id, when) => ({ id, name: id.split("/")[1].replace(/\.json$/, ""), when, size: 1 });
+  const lists = [
+    [e("table/banners-30.json", 50), e("table/glass-8.json", 10), e("table/zzz-1.json", 99)],
+    [e("story/capo-a-turn-2.json", 70)],
+    [],
+    [e("ledger/inch-ledger.json", 20)],
+    [e("scenario/capo-scenario-b.json", 60), e("scenario/capo-scenario-a.json", 60), e("campaign/banners-campaign-c-0-of-5.json", 5), e("table/inch-4.json", 40)],
+  ];
+  const got = newest(lists);
+  assert.deepEqual(got.map((s) => s.name), ["capo-a-turn-2", "capo-scenario-a", "capo-scenario-b", "banners-30", "inch-4", "inch-ledger"]);
+  assert.equal(newest(lists, 2).length, 2);
+  assert.deepEqual(newest([[], []]), []);
+  const row = saveRow(got[0], () => "3 Dec 2026, 10:00");
+  assert.equal(find(row, "a")[0][1].href, "../play/game.html");
+  assert.match(text(row), /capo-a-turn-2\. Saved 3 Dec 2026, 10:00\./);
+  assert.match(text(find(row, "a")[0]), /^Go to the game: Capo, the story game, capo-a-turn-2$/, "each link is told apart by its name");
+});
+
+/** A fake bridge that records each call. */
+function fake(can, { kind = "desktop", lists = {}, update = { why: "This is the newest version." } } = {}) {
+  const calls = [];
+  return {
+    calls,
+    b: { info: async () => { calls.push("info"); return { kind, version: "0.1.0", can }; }, saves: { list: async (k) => { calls.push(`list ${k}`); return lists[k] || []; } } },
+    up: { status: async () => { calls.push("update.status"); return update; } },
+  };
+}
+
+test("only the calls info().can names are made", async () => {
+  const all = ["info", "saves.list", "update.status"];
+  let f = fake(all, { lists: { table: [{ id: "table/banners-3.json", name: "banners-3", when: 5 }] } });
+  let d = await gather(f.b, f.up);
+  assert.equal(d.app, true);
+  assert.deepEqual(f.calls, ["info", ...KINDS.map((k) => `list ${k}`), "update.status"]);
+  assert.equal(d.saves.length, 1);
+  assert.equal(d.update, "This is the newest version.");
+
+  f = fake(["info"]);
+  d = await gather(f.b, f.up);
+  assert.deepEqual(f.calls, ["info"], "no saves.list, no update.status");
+  assert.equal(d.saves, null);
+  assert.equal(d.update, null);
+
+  f = fake(["info", "saves.write", "saves.read"], { kind: "web" });
+  d = await gather(f.b, f.up);
+  assert.deepEqual(d, { app: false });
+  assert.deepEqual(f.calls, ["info"], "the website makes no other call");
+
+  f = fake(all);
+  f.b.saves.list = async (k) => { if (k === "story") throw new Error("refused"); return []; };
+  f.up.status = async () => { throw new Error("gone"); };
+  d = await gather(f.b, f.up);
+  assert.deepEqual(d.saves, [], "one kind that fails does not hide the rest");
+  assert.match(d.update, /did not answer/);
+});
+
+/** A small fake page: elements with attributes, children and text; markup is never read. */
+function fakeDoc(ids) {
+  class E {
+    constructor(tag) { Object.assign(this, { tag, attrs: {}, kids: [], hidden: false, own: "" }); }
+    setAttribute(k, v) { this.attrs[k] = v; }
+    append(...xs) { this.kids.push(...xs); }
+    replaceChildren(...xs) { this.kids = xs; }
+    set textContent(t) { this.own = t; this.kids = []; }
+    get textContent() { return this.own + this.kids.map((k) => k.textContent).join(""); }
+  }
+  const doc = { els: {}, createElement: (t) => new E(t), createTextNode: (t) => ({ textContent: t, text: true }) };
+  for (const id of ids) doc.els[id] = new E("div");
+  if (doc.els.app) doc.els.app.hidden = true;
+  doc.getElementById = (id) => doc.els[id];
+  return doc;
+}
+const IDS = ["web", "app", "games", "early", "saves", "saves-say", "version", "update"];
+
+test("text from a save stays text", () => {
+  const doc = fakeDoc([]), el = build(doc, ["p", { class: "x" }, "<img src=x onerror=alert(1)>"]);
+  assert.equal(el.kids[0].text, true);
+  assert.equal(el.textContent, "<img src=x onerror=alert(1)>");
+});
+
+test("on the website the page keeps its note and shows nothing of the app", () => {
+  const doc = fakeDoc(IDS);
+  show(doc, { app: false });
+  assert.equal(doc.els.web.hidden, false);
+  assert.equal(doc.els.app.hidden, true);
+  assert.equal(doc.els.games.kids.length, 0);
+});
+
+test("in the app the page fills each part and says what it cannot do", () => {
+  let doc = fakeDoc(IDS);
+  show(doc, { app: true, version: "0.1.0", can: ["info"], saves: null, update: null });
+  assert.equal(doc.els.web.hidden, true);
+  assert.equal(doc.els.app.hidden, false);
+  assert.equal(doc.els.games.kids.length, GAMES.length);
+  assert.equal(doc.els.early.kids.length, EARLY.length);
+  assert.match(doc.els["saves-say"].textContent, /cannot list saves/);
+  assert.match(doc.els.update.textContent, /does not check for updates/);
+  assert.match(doc.els.version.textContent, /Desktop app 0\.1\.0\./);
+
+  doc = fakeDoc(IDS);
+  show(doc, { app: true, version: "0.1.0", can: ["info", "saves.list", "update.status"], saves: [], update: "Updates are off." });
+  assert.match(doc.els["saves-say"].textContent, /No saves in the app yet/);
+  assert.equal(doc.els.update.textContent, "Updates are off.");
+});
+
+test("the page is not linked from the website, and its words follow the house rules", () => {
+  const html = readFileSync(at("site/home.html"), "utf8");
+  for (const f of ["site/index.html", "site/main.js", "site/footer.js"]) assert.doesNotMatch(readFileSync(at(f), "utf8"), /home\.html/, `${f} does not link it`);
+  assert.match(html, /desktop app/);
+  assert.match(html, /<a class="btn" href="\.\/">Go to the front page<\/a>/);
+  assert.match(html, /Overture of Empires: Coda is coming later\./);
+  assert.match(html, /<h1>/);
+  assert.match(readFileSync(at("desktop/main.js"), "utf8"), /const START = `\$\{ORIGIN\}\/site\/home\.html`/);
+});

@@ -64,7 +64,8 @@ app.on("second-instance", () => {
 const fromApp = (url) => typeof url === "string" && url.startsWith(ORIGIN + "/");
 const external = (url) => { try { return ["https:", "mailto:"].includes(new URL(url).protocol); } catch { return false; } };
 
-const HOME = `${ORIGIN}/site/index.html`;
+const HOME = `${ORIGIN}/site/index.html`; // the website's front page: About, Credits opens it
+const START = `${ORIGIN}/site/home.html`; // the app's own home: the first page, and Game, Home
 const DEV = process.env.OVERTURE_DEV === "1" && !app.isPackaged;
 
 // Opens the home page's Credits, scrolls to it and moves the focus to its summary, so a keyboard or screen reader
@@ -131,7 +132,7 @@ async function open(winstate) {
   });
   // The first page that loads is a good start (depot/FORMAT.md, Failed starts); then the update check runs, in the background.
   win.webContents.once("did-finish-load", () => { updates.started().then(() => updates.check()); });
-  win.loadURL(HOME);
+  win.loadURL(START);
 }
 
 app.whenReady().then(() => {
@@ -225,7 +226,7 @@ app.whenReady().then(() => {
   });
 
   const template = menu({
-    home: () => { if (win && !win.isDestroyed()) win.loadURL(HOME); },
+    home: () => { if (win && !win.isDestroyed()) win.loadURL(START); },
     about: () => { showAbout(); },
     shortcuts: () => { showShortcuts(template); },
     source: () => { shell.openExternal(SOURCE_URL); },
