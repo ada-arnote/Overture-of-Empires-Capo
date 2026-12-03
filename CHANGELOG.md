@@ -2,6 +2,26 @@
 
 What changed in each tagged version of Overture of Empires: Capo, newest first. Each version is a git tag (`v0.5.0`); `git show v0.5.0` has the full detail. How a version is made: `RELEASING.md`.
 
+## Unreleased
+
+### The Island Fable: a first game a newcomer can win
+
+**Players**
+- **Even coin on a dealt island.** Every side starts with the same coin, shared among its villages by their land. Before, a side with its land broken into many small villages started richer. Of two or three players, all but the second start 6 richer, because the second strikes first after the truce. Of four, the first starts 6 richer, and of five 3, because it moves last in round 2. The first round's tip says what you start with and why.
+- **Warnings before a double turn.** With the first seat turning each round, the last of a round also moves first in the next. The move panel says so in red before a rival moves twice in a row, and before you do. End turn names an unguarded border once a game, before a rival's double turn.
+- **Tips** explain round 1's coin, the truce, and joining units when the border is guarded. How to play says the same.
+- **The lesson** has 10 steps. Two new ones are done on the board: join (buy a scout onto a scout) and defend (put a unit on the border).
+- **Play's first game is against an easy bot**, until you win a game against bots in this browser. Then Play is against a normal bot, as before.
+- Saved games, links and replays from rules 8 do not open under rules 9. The shelf replay was made again.
+
+**Contributors**
+- Fable rules are version 9. `deal` gives every side the same coin (what the old deal gave on average) plus `edgeOf(seats, s)`: `EDGE` (6) to all but the second of two or three seats, `EDGE` to the first of four, 3 to the first of five, none at six. `upcoming(p, n)`: who plays the next turns. Capo (homes start) is unchanged.
+- `site/fable.js`, `site/fable.html` and `site/table.js` (`quickKinds`, `quickText`): the panel warnings, tips and Play's first rival, marked "fable first hook".
+- `tools/fabletiers.mjs` (new): scripted players (newcomer, and taught as the lesson now teaches) against each bot tier on Play's game (Traditional, two seats, medium round island), and the bot-v-bot seat split.
+- First game, `node tools/fabletiers.mjs players --first 0`, 200 games a row, the player in the first seat as Play seats it, rules 8 then 9: newcomer v gentle 0.0% then 0.0%, v easy 1.0% then 0.5%, v normal 0.0% then 0.0%; taught v gentle 98.5% then 99.5%, v easy 66.5% then 63.0%, v normal 44.5% then 53.0%. The lesson's join and defend steps matter more than the coin.
+- Fairness, `node tools/fair.mjs fable`, 1,000 normal-bot games a row, wins by seat in %. Traditional: 49.0 / 51.0 (2, was 45.8 / 54.2 at rules 8), 32.1 / 32.9 / 35.0 (3, was 31.7 / 33.7 / 34.6), 27.2 / 24.1 / 26.2 / 22.5 (4), 18.2 / 19.5 / 20.8 / 23.7 / 17.8 (5), 12.9 / 17.6 / 18.2 / 19.0 / 15.7 / 16.6 (6); widest gaps 2.0, 2.9, 4.7, 5.9, 6.1. With the even coin alone, four seats failed: 17.4 / 26.9 / 31.4 / 24.3, a gap of 14.0; five passed near the line, 14.8 / 19.8 / 24.6 / 21.4 / 19.4, a gap of 9.8. The first seat's edge at four and five fixed both. Capo: 53.0 / 45.2, 31.0 / 35.2 / 33.1, 24.0 / 26.8 / 22.6 / 25.1, 19.5 / 20.5 / 17.6 / 19.5 / 20.2, 18.3 / 15.5 / 15.4 / 17.1 / 14.7 / 16.1; gaps 7.8, 4.2, 4.2, 2.9, 3.6. All within 10 points.
+- `test/fable.test.mjs`: the even coin and each seat count's edge, `upcoming`, and Play's first game replayed from its seed and moves.
+
 ## v0.10.6 (2026-11-27): real land and real cities on Capo's map
 
 ### The real world's land cover and cities on Capo's map (ruling 157)
