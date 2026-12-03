@@ -36,14 +36,14 @@
    "by": "Arnote Studios",
    "licence": "CC0-1.0",
    "made": "2026-11-27",
-   "version": "8",
+   "version": "9",
    "result": {
-    "moves": 115,
+    "moves": 113,
     "winners": [
-     0
+     2
     ]
    },
-   "size": 6773
+   "size": 6461
   }
  ]
 }
