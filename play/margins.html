@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RrqplPwa4RnPpcJbKVTNjhVAk0QDqUT0TiCRiwM3YCc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yI6mK6Y03mYTI9ZJo77pJgCLdyVZz3qX6+SP46XDwkM='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Margins of Trust · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3857,7 +3857,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "30998b63";
+const BUILD = "20b45af9";
 // guide hook (ruling 153.8): each AI service's own pages, for links in the Choose an AI guide (site/aiguide.js). A player
 // follows them in a new tab; the page never fetches them, and its rule does not reach them. Kept above the list of services
 // the page may call, because the gate reads every address after that list's name as one the page calls.
@@ -4104,6 +4104,116 @@ $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAV
 return $x; })({});
 $m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
+// "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
+// is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
+const { bridge } = $m[30];
+
+const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
+
+/** Whether this bridge can list saves. Once known it is a plain true or false, so a press on the web opens the picker
+ *  at once, inside the press, as browsers ask. */
+function listable(b = bridge) {
+  if (known.has(b)) return known.get(b);
+  const p = Promise.resolve().then(() => b.info()).then((i) => !!i?.can?.includes("saves.list"), () => false).then((v) => { known.set(b, v); return v; });
+  known.set(b, p);
+  return p;
+}
+listable(); // asked when the page loads
+
+const sizeWords = (n) => (n < 1024 ? `${n} bytes` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+const whenWords = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+/** What saves.read gave back when it could not read: { error } and nothing else. */
+const failed = (r) => !r || typeof r !== "object" || (!Array.isArray(r) && typeof r.error === "string" && Object.keys(r).length === 1);
+const WHY = { "not found": "This save is no longer there." };
+
+/**
+ * The list, as an element for the page's own dialog.
+ * o: { kind, open(data, entry) -> maybe a sentence to show on that row, elsewhere(), only(entry) -> keep it?, b, doc, env }
+ */
+async function savesList(o) {
+  const b = o.b || bridge, doc = o.doc || globalThis.document, env = o.env || globalThis;
+  const el = (tag, text, cls) => { const e = doc.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+  const button = (text, on, cls = "quiet") => { const x = el("button", text, cls); x.type = "button"; x.onclick = on; x.style.minHeight = "44px"; return x; };
+  let all;
+  try { all = (await b.saves.list(o.kind)).filter((e) => !o.only || o.only(e)); } catch { all = null; }
+  const box = el("div", undefined, "stack"), head = el("p"), said = el("p"), ul = el("ul");
+  said.setAttribute("role", "status");
+  ul.setAttribute("aria-label", "Saves in the app");
+  Object.assign(ul.style, { listStyle: "none", padding: "0", margin: "0", display: "grid", gap: "8px" });
+  const other = button("Open a file from elsewhere", () => o.elsewhere());
+  const count = () => { head.textContent = all === null ? "The app's saves could not be listed." : ul.children.length ? "Saves in the app, newest first." : "No saves here in the app yet."; };
+  for (const e of all || []) {
+    const li = el("li"), name = el("b", e.name), about = el("span", `${whenWords(e.when)}, ${sizeWords(e.size)}.`), note = el("span"), row = el("div");
+    Object.assign(li.style, { display: "grid", gap: "4px" });
+    Object.assign(row.style, { display: "flex", flexWrap: "wrap", gap: "8px" });
+    note.setAttribute("role", "status");
+    const show = (t) => { note.textContent = t || ""; };
+    const go = button("Open", async () => {
+      let r;
+      try { r = await b.saves.read(e.id); } catch { r = null; }
+      if (failed(r)) return show(WHY[r?.error] || "This save is damaged.");
+      show("");
+      const back = await o.open(r, e);
+      if (typeof back === "string") show(back);
+    }, "main");
+    go.setAttribute("aria-label", `Open ${e.name}`);
+    // Remove asks for a second press, as Concede does in fable.js: a few seconds, and any other press or key puts it back
+    let armed = false, stop = () => {};
+    const gone = button("Remove", async () => {
+      if (!armed) {
+        armed = true; gone.textContent = "Remove: press again"; show("Press Remove again to move this save to the app's bin.");
+        const off = (ev) => { if (ev?.target === gone) return; stop(); if (armed) { armed = false; gone.textContent = "Remove"; show(""); } };
+        const t = env.setTimeout(off, 4000);
+        stop = () => { env.clearTimeout?.(t); for (const k of ["pointerdown", "keydown", "wheel"]) env.removeEventListener?.(k, off, true); };
+        for (const k of ["pointerdown", "keydown", "wheel"]) env.addEventListener?.(k, off, true);
+        return;
+      }
+      stop(); armed = false;
+      let r;
+      try { r = await b.saves.remove(e.id); } catch { r = null; }
+      if (!r?.ok && r?.error !== "not found") { gone.textContent = "Remove"; return show("Not removed: the app refused it."); }
+      const next = li.nextSibling || li.previousSibling;
+      li.remove();
+      count();
+      said.textContent = `${e.name} moved to the app's bin.`;
+      (next?.querySelector?.("button") || other).focus();
+    }, "quiet danger");
+    gone.setAttribute("aria-label", `Remove ${e.name}`);
+    row.append(go, gone);
+    li.append(name, about, row, note);
+    ul.append(li);
+  }
+  count();
+  box.append(head, ul, said, other);
+  return box;
+}
+
+/**
+ * A page's "open a saved file": the app's list when the bridge can list, else o.elsewhere() at once.
+ * o: savesList's, and show(element) -> a function that closes what show opened (or nothing, for a list shown in place).
+ * The list is closed before o.open runs, so a sentence o.open gives back shows only on a list shown in place.
+ */
+function pickSave(o) {
+  const b = o.b || bridge, can = listable(b);
+  const go = async (yes) => {
+    if (!yes) return o.elsewhere();
+    let shut = null;
+    const view = await savesList({
+      ...o, b,
+      open: (data, e) => { shut?.(); return o.open(data, e); }, // closed first: what opens may open a dialog of its own
+      elsewhere: () => { shut?.(); o.elsewhere(); },
+    });
+    shut = o.show(view) || null;
+    return view;
+  };
+  return typeof can === "boolean" ? go(can) : can.then(go);
+}
+
+$x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave;
+return $x; })({});
+$m[32] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
 // that only tells). It can be ended at any time; once finished or ended it is not offered again, and the menu teaches again.
@@ -4244,7 +4354,7 @@ function coach(T, L, key, go) {
 
 $x.coach = coach;
 return $x; })({});
-$m[32] = (($x) => {
+$m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
@@ -4273,7 +4383,7 @@ function shelfCredits() {
 
 $x.shelf = shelf; $x.shelfCredits = shelfCredits;
 return $x; })({});
-$m[33] = (($x) => {
+$m[34] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -4375,7 +4485,7 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[35] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
@@ -4685,11 +4795,11 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
 
 $x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[36] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
 // player's sound switch and volume (site/shell.js), and silent until a press has woken them.
-const { audio, settings } = $m[33];
+const { audio, settings } = $m[34];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -4788,7 +4898,7 @@ function voice(key, events, move, p, moving, at = {}) {
 
 $x.CUES = CUES; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
-$m[34] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion and sound for the table games: what each game's events look like as they happen, played over the board.
 // The rules have already moved when this is called, and the panel already shows where things stand: nothing here holds up a
@@ -4796,9 +4906,9 @@ $m[34] = (($x) => {
 // person can act meanwhile), and a bot waits for the moment to be told (stageLeft) before its next move. With motion reduced
 // (the setting, or the system's wish) nothing moves; with the sound off nothing sounds. The camera follows a rival's move only
 // while the player has not moved the map lately.
-const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[35];
-const { settings } = $m[33];
-const { voice } = $m[36];
+const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[36];
+const { settings } = $m[34];
+const { voice } = $m[37];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
 let ends = 0, run = null, walkIn = 0, gate = { m: null, at: -1 }; // p12: when the moment being told is over; the fight being thrown, and when its army walks in; where the toll gate stood
@@ -5070,7 +5180,7 @@ function hail(box, colours) {
 
 $x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
 return $x; })({});
-$m[37] = (($x) => {
+$m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
@@ -5348,7 +5458,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send }) {
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[40] = (($x) => {
+$m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -5381,13 +5491,13 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[39] = (($x) => {
+$m[40] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address.
-const { crosses } = $m[40];
+const { crosses } = $m[41];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -5500,13 +5610,13 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[38] = (($x) => {
+$m[39] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[39];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[40];
 const { SOURCE_URL } = $m[27];
 const { SAVE_NAMES, webBridge } = $m[30];
 
@@ -5653,16 +5763,17 @@ const { footer } = $m[26];
 const { canLock, linkGames, makeLink, newId, readLink } = $m[29];
 const { BUILD, SOURCE_URL, VERSION } = $m[27];
 const { SAVE_NAMES, saveTo } = $m[30];
-const { coach } = $m[31];
+const { pickSave } = $m[31];
+const { coach } = $m[32];
 // figures hook
-const { shelfCredits } = $m[32];
-const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[33];
+const { shelfCredits } = $m[33];
+const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[34];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, stageLeft, stir } = $m[34];
+const { hail, stageLeft, stir } = $m[35];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[37];
+const { liveLink } = $m[38];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[38];
+const { shareView, shelfView } = $m[39];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -6662,7 +6773,8 @@ function createTable(G) {
   addEventListener("pagehide", () => { if (T.match && !T.demo && !T.catching && !T.busy) keep(); });
   $("sheet").onclick = (e) => { if (e.target === $("sheet")) closeSheet(); };
   $("look").onclick = () => menu("settings"); // the looks, all in view, with the other settings
-  $("open").onclick = () => $("file").click();
+  // desktop hook (p14-open): in the app, this game's saves in the app come first; the file picker is "from elsewhere"
+  $("open").onclick = () => pickSave({ kind: "table", only: (e) => e.name.startsWith(`${G.key}-`) && /^\d+$/.test(e.name.slice(G.key.length + 1)), show: (v) => { sheet("Open a saved game", v); return closeSheet; }, open: (data) => openSaved(JSON.stringify(data)), elsewhere: () => $("file").click() });
   $("file").onchange = async () => {
     const f = $("file").files[0];
     $("file").value = "";

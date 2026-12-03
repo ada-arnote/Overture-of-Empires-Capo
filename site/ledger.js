@@ -3,6 +3,7 @@
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
 import { el } from "./table.js";
 import { SAVE_NAMES, saveTo } from "./bridge.js";
+import { pickSave } from "./savelist.js";
 import { INKS, MARKS } from "../src/games/inch/live.js";
 
 const KEY = "capo-inch-ledger", MAPS = { world: "The world", continents: "Continents", islands: "Islands" }, TIERS = ["gentle", "even", "hard"];
@@ -55,15 +56,25 @@ export function ledger(again) {
   for (const b of [out, take, wipe]) b.type = "button";
   Object.assign(file, { type: "file", accept: ".json,application/json", hidden: true });
   out.onclick = () => saveTo("ledger", SAVE_NAMES.ledger(), load(), (t) => { out.textContent = t.replace(/\.$/, ""); });
-  take.onclick = () => file.click();
+  // a ledger read from a file or from the app: its games added, by seed, to the ones kept here. False if it is not one.
+  const merge = (list) => {
+    if (!Array.isArray(list)) return false;
+    const seen = new Set(load().map((g) => g.seed)), add = list.map(clean).filter((g) => g && !seen.has(g.seed));
+    store([...load(), ...add]);
+    again();
+    return true;
+  };
+  // desktop hook (p14-open): in the app, the ledgers saved in the app are listed here first, with Back to the record
+  take.onclick = () => pickSave({
+    kind: "ledger",
+    show: (v) => { const back = el("button", "Back", "quiet"); back.type = "button"; back.onclick = again; v.append(back); box.replaceChildren(el("b", "Import a ledger"), v, file); v.querySelector("button")?.focus(); },
+    open: (list) => (merge(list) ? undefined : "This save is not a ledger."),
+    elsewhere: () => file.click(),
+  });
   file.onchange = async () => {
-    try {
-      const list = JSON.parse(await file.files[0].text());
-      if (!Array.isArray(list)) throw new Error();
-      const seen = new Set(load().map((g) => g.seed)), add = list.map(clean).filter((g) => g && !seen.has(g.seed));
-      store([...load(), ...add]);
-      again();
-    } catch { take.textContent = "Not a ledger"; }
+    let list = null;
+    try { list = JSON.parse(await file.files[0].text()); } catch { /* not JSON: not a ledger */ }
+    if (!merge(list)) take.textContent = "Not a ledger";
   };
   wipe.onclick = () => { if (wipe.textContent === "Wipe") { wipe.textContent = "Sure?"; return; } store([]); again(); };
   row.append(out, take, wipe);

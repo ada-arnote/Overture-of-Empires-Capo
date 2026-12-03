@@ -29,6 +29,8 @@ import { guard } from "./guard.js";
 // mcp and plugins hook: orders an AI app proposes through the bridge, and scenario packs (site/aimore.js, src/story/plugins.js)
 import { aiHost } from "./aimore.js";
 import { SAVE_NAMES, saveTo } from "./bridge.js";
+// desktop hook (p14-open): in the app, opening a save lists the app's saves first
+import { pickSave } from "./savelist.js";
 import { checkPack } from "../src/story/plugins.js";
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
 import { backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } from "./realm.js";
@@ -91,6 +93,16 @@ function sure(text, yes, then) {
   d.onclick = (e) => { if (e.target === d) d.close(); };
   r.append(button(yes, () => { d.close(); then(); }, "go"), no);
   d.append(el("p", text), r); document.body.append(d); d.showModal(); no.focus();
+}
+/** The app's saves of one kind (site/savelist.js), in a dialog made as sure() makes its own. Returns what closes it.
+ *  `back` gets the keyboard when it closes: what was pressed, when a question before it has gone. */
+function savesDialog(title, view, back = document.activeElement) {
+  const d = el("dialog", undefined, "panel sure"), shut = button("Close", () => d.close()), r = el("div", undefined, "row");
+  d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); };
+  d.onclick = (e) => { if (e.target === d) d.close(); };
+  r.append(shut); d.append(el("h2", title), view, r); document.body.append(d); d.showModal();
+  (view.querySelector("ul button") || view.querySelector("button") || shut).focus();
+  return () => d.close();
 }
 function toast(t) { const b = $("toast"); b.textContent = t; b.classList.add("on"); clearTimeout(hush); hush = setTimeout(() => b.classList.remove("on"), 3400); }
 // a country still being made goes by YOU (no country on the map uses it) until it has a code of its own
@@ -380,12 +392,16 @@ function stepScenario(box) {
     const f = file.files[0]; if (!f) return;
     if (f.size > 400000) return toast("That file is too big to be a scenario.");
     let raw; try { raw = JSON.parse(await f.text()); } catch { return toast("That file is not a Capo scenario."); }
+    return scenarioIn(raw);
+  };
+  const scenarioIn = async (raw) => {
+    if (JSON.stringify(raw).length > 400000) return toast("That save is too big to be a scenario.");
     if (raw?.kind === "capo-pack") return openPack(raw); // plugins hook
     // presets hook: a setting file becomes a scenario on its own world; a scenario is checked against the world it is set on
     if (raw?.kind === "capo-setting") { const c = checkSetting(raw); if (!c.ok) return toast(c.why); raw = { ...settingScenario(c.setting, "first"), kind: "capo-scenario", v: 1, id: `file-${c.setting.id}` }; }
     return takeScenario(raw); // shelf hook: the same way in as a scenario from the shelf
   };
-  const openRow = el("div", undefined, "row"); openRow.append(button("Open a scenario file", () => file.click()), button("Community shelf", shelfStart), file); // shelf hook
+  const openRow = el("div", undefined, "row"); openRow.append(button("Open a scenario file", () => pickSave({ kind: "scenario", show: (v) => savesDialog("Open a scenario", v), open: scenarioIn, elsewhere: () => file.click() })), button("Community shelf", shelfStart), file); // shelf hook
   for (const [title, what] of SOON) { const l = el("label"), t = el("span"); l.style.opacity = ".55"; t.append(el("b", `${title}: coming soon`), el("small", what)); l.append(t); list.append(l); }
   const sa = scen(), about = el("div");
   if (sa.alt) about.append(el("h3", `${sa.title}: ${fmtDate(sa.start)}`), el("p", sa.opening, "note"), el("p", `Where history turned. ${sa.alt.turn}`, "note"), ...(sa.balance ? [el("p", `How it is balanced. ${sa.balance}`, "note")] : []),
@@ -1056,11 +1072,14 @@ function about() {
 
 function gameSheet(box) {
   const file = el("input"); file.type = "file"; file.accept = ".json,application/json"; file.hidden = true;
-  file.onchange = async () => { const f = file.files[0]; if (!f) return; try { const raw = JSON.parse(await f.text()), s = (await enter(raw?.world)) && checkSave(raw); if (!s) { await enter(state.world); throw new Error(); } state = s; past = []; save(); toast(convertNote(raw) || "Opened."); open(null); play(); } catch { toast("That file is not a Capo game."); } };
+  // a saved game, from a file or from the app's list
+  const take = async (raw, not = "That file is not a Capo game.") => { try { const s = (await enter(raw?.world)) && checkSave(raw); if (!s) { await enter(state.world); throw new Error(); } state = s; past = []; save(); toast(convertNote(raw) || "Opened."); open(null); play(); } catch { toast(not); } };
+  file.onchange = async () => { const f = file.files[0]; if (!f) return; let raw; try { raw = JSON.parse(await f.text()); } catch { return toast("That file is not a Capo game."); } return take(raw); };
   const saves = el("div", undefined, "row");
+  let opener = null;
   saves.append(button(past.length ? `Take back ${past[past.length - 1].why}` : "Take back the last turn", () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open("game"); map.refresh(); }),
     button("Save to a file", () => saveTo("story", SAVE_NAMES.story(state), state, toast)),
-    button("Open a file", () => sure("Open a saved game? It takes the place of this one. Save this one to a file first to keep it.", "Choose a file", () => file.click())),
+    opener = button("Open a file", () => sure("Open a saved game? It takes the place of this one. Save this one to a file first to keep it.", "Choose a file", () => pickSave({ kind: "story", show: (v) => savesDialog("Open a saved game", v, opener), open: (raw) => take(raw, "That save is not a Capo game."), elsewhere: () => file.click() }))),
     button("Share this story", () => { sharing = { type: "story", game: "capo", data: storyOf(state), title: `${state.custom?.name || name(state.player)}, ${fmtDate(state.date)}`, about: "", from: shelfFrom(), what: "this story, as far as it has gone (your chats with the AI and the counsel you asked for are left out)" }; open("shelf"); }), // shelf hook
     button("New game", () => sure("Leave this game? It stays saved until you begin another.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
   const sTitle = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 60, placeholder: "Title, for example: The Andean War of 2027" });
