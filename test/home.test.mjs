@@ -3,8 +3,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { EARLY, GAMES, KINDS, build, card, early, gather, newest, pageOf, saveRow, show, where } from "../site/home.js";
+import { EARLY, GAMES, KINDS, STORY_KEY, build, card, early, gather, going, goingRow, newest, pageOf, saveRow, show, storyLine, tableKey, updateWords, where } from "../site/home.js";
 import { KINDS as SHELL_KINDS } from "../desktop/saves.js";
+import { VERSION } from "../site/config.js";
 
 const at = (p) => new URL(`../${p}`, import.meta.url);
 const text = (t) => (typeof t === "string" ? t : t.slice(2).map(text).join(""));
@@ -93,7 +94,7 @@ test("only the calls info().can names are made", async () => {
   assert.equal(d.app, true);
   assert.deepEqual(f.calls, ["info", ...KINDS.map((k) => `list ${k}`), "update.status"]);
   assert.equal(d.saves.length, 1);
-  assert.equal(d.update, "This is the newest version.");
+  assert.equal(d.update, null, "nothing to act on: Home says nothing of the update check");
 
   f = fake(["info"]);
   d = await gather(f.b, f.up);
@@ -111,7 +112,61 @@ test("only the calls info().can names are made", async () => {
   f.up.status = async () => { throw new Error("gone"); };
   d = await gather(f.b, f.up);
   assert.deepEqual(d.saves, [], "one kind that fails does not hide the rest");
-  assert.match(d.update, /did not answer/);
+  assert.equal(d.update, null);
+});
+
+test("Home names only update news a player can act on", () => {
+  assert.equal(updateWords({ available: true, version: "1.2.0", why: "Version 1.2.0 is ready to install." }), "Version 1.2.0 is ready. Install it from Help, About.");
+  assert.equal(updateWords({ why: "Version 1.2.0 is installed. It is used from the next start." }), "Version 1.2.0 is installed. It is used from the next start.");
+  for (const why of ["Updates are off. No update address is set.", "Updates have not been checked yet.", "Updates could not be checked: ENOTFOUND x. The game keeps running this version.", "This is the newest version."]) assert.equal(updateWords({ off: true, why }), null, why);
+  assert.equal(updateWords(null), null);
+});
+
+/** A store as localStorage is, from a plain object. */
+const storeOf = (o) => ({ getItem: (k) => (Object.hasOwn(o, k) ? o[k] : null) });
+const tableSave = (game, moves) => JSON.stringify({ save: JSON.stringify({ format: 1, game, version: "1", options: { seats: 2 }, seed: "s", moves: Array(moves).fill({}), end: "x" }), kinds: ["you", "normal"], look: [] });
+
+test("Continue finds the games in progress: the story game first, then the table games in Home's order", () => {
+  assert.equal(STORY_KEY, "capo-game-1");
+  assert.equal(tableKey("banners"), "capo-banners-2");
+  const story = JSON.stringify({ state: { player: "POL", turn: 12, date: "1937-03-04", log: [] }, past: [] });
+  const g = going(storeOf({ [STORY_KEY]: story, [tableKey("glass")]: tableSave("glass", 1), [tableKey("banners")]: tableSave("banners", 42), [tableKey("garden")]: tableSave("garden", 0) }));
+  assert.deepEqual(g.map((x) => x.key), ["game", "banners", "glass", "garden"]);
+  assert.deepEqual(g.map((x) => x.page), ["../play/game.html", "../play/banners.html", "../play/glass.html", "../play/garden.html"]);
+  assert.deepEqual(g.slice(1).map((x) => x.line), ["42 moves in.", "1 move in.", "Just begun."]);
+  assert.equal(g[0].who, "POL");
+  assert.match(storyLine(g[0], { POL: "Poland" }), /^Poland, turn 12, .*1937\.$/);
+  assert.match(storyLine(g[0], {}), /^POL, turn 12/, "no name to hand: the code");
+  const own = going(storeOf({ [STORY_KEY]: JSON.stringify({ state: { player: "NEW", turn: 3, custom: { code: "NEW", name: "Free Isles" } } }) }));
+  assert.equal(storyLine(own[0]), "Free Isles, turn 3.");
+  // what is not a game in progress is left out, and nothing throws
+  const junk = going(storeOf({ [STORY_KEY]: "{", [tableKey("fable")]: JSON.stringify({ save: "nope", kinds: ["you"] }), [tableKey("tile")]: JSON.stringify({ save: JSON.parse(tableSave("tile", 2)).save, kinds: ["you", "away"] }), [tableKey("inch")]: "null" }));
+  assert.deepEqual(junk, []);
+  assert.deepEqual(going(null), []);
+  assert.deepEqual(going({ getItem: () => { throw new Error("off"); } }), []);
+});
+
+test("a game in progress opens its page: the story game continues, a table game shows Continue on its first screen", () => {
+  const s = goingRow({ key: "game", game: "Capo, the story game", line: "Poland, turn 12.", page: "../play/game.html" });
+  assert.equal(find(s, "a")[0][1].href, "../play/game.html");
+  assert.equal(text(find(s, "a")[0]), "Continue: Capo, the story game");
+  const t = goingRow({ key: "banners", game: "Brass and Banners", line: "42 moves in.", page: "../play/banners.html" });
+  assert.equal(text(find(t, "a")[0]), "Open: Brass and Banners");
+  assert.match(text(t), /42 moves in\. Open it, then press Continue\./);
+});
+
+test("gather names the story game's country, fetching the map's names only when it must", async () => {
+  const f = fake(["info"]), story = { state: { player: "POL", turn: 2, date: "1936-01-01" } };
+  let asked = 0;
+  const names = async () => { asked++; return { POL: "Poland" }; };
+  let d = await gather(f.b, f.up, storeOf({ [STORY_KEY]: JSON.stringify(story) }), names);
+  assert.match(d.going[0].line, /^Poland, turn 2/);
+  assert.equal(asked, 1);
+  d = await gather(f.b, f.up, storeOf({}), names);
+  assert.deepEqual(d.going, []);
+  assert.equal(asked, 1, "no story game: no map fetched");
+  d = await gather(f.b, f.up, storeOf({ [STORY_KEY]: JSON.stringify(story) }), async () => { throw new Error("gone"); });
+  assert.match(d.going[0].line, /^POL, turn 2/);
 });
 
 /** A small fake page: elements with attributes, children and text; markup is never read. */
@@ -121,16 +176,17 @@ function fakeDoc(ids) {
     setAttribute(k, v) { this.attrs[k] = v; }
     append(...xs) { this.kids.push(...xs); }
     replaceChildren(...xs) { this.kids = xs; }
+    after(x) { (doc.moved ||= []).push([this.id, x.id]); }
     set textContent(t) { this.own = t; this.kids = []; }
     get textContent() { return this.own + this.kids.map((k) => k.textContent).join(""); }
   }
   const doc = { els: {}, createElement: (t) => new E(t), createTextNode: (t) => ({ textContent: t, text: true }) };
-  for (const id of ids) doc.els[id] = new E("div");
+  for (const id of ids) { doc.els[id] = new E("div"); doc.els[id].id = id; }
   if (doc.els.app) doc.els.app.hidden = true;
   doc.getElementById = (id) => doc.els[id];
   return doc;
 }
-const IDS = ["web", "app", "games", "early", "saves", "saves-say", "version", "update"];
+const IDS = ["web", "app", "go", "play", "games", "early", "going", "saves", "saves-h", "saves-say", "version", "update"];
 
 test("text from a save stays text", () => {
   const doc = fakeDoc([]), el = build(doc, ["p", { class: "x" }, "<img src=x onerror=alert(1)>"]);
@@ -148,19 +204,38 @@ test("on the website the page keeps its note and shows nothing of the app", () =
 
 test("in the app the page fills each part and says what it cannot do", () => {
   let doc = fakeDoc(IDS);
-  show(doc, { app: true, version: "0.1.0", can: ["info"], saves: null, update: null });
+  show(doc, { app: true, version: "0.1.0", can: ["info"], saves: null, update: null, going: [] });
   assert.equal(doc.els.web.hidden, true);
   assert.equal(doc.els.app.hidden, false);
   assert.equal(doc.els.games.kids.length, GAMES.length);
   assert.equal(doc.els.early.kids.length, EARLY.length);
-  assert.match(doc.els["saves-say"].textContent, /cannot list saves/);
-  assert.match(doc.els.update.textContent, /does not check for updates/);
-  assert.match(doc.els.version.textContent, /Desktop app 0\.1\.0\./);
+  assert.equal(doc.els["saves-say"].textContent, "No game in progress or saved yet.", "one short line");
+  assert.deepEqual(doc.moved, [["play", "go"]], "nothing to continue: Play leads");
+  assert.equal(doc.els.update.hidden, true);
+  assert.equal(doc.els.version.textContent, "This is version " + VERSION + " of Overture of Empires.");
+  assert.doesNotMatch(doc.els.version.textContent, /Desktop app|build|0\.1\.0/, "no developer numbers");
 
   doc = fakeDoc(IDS);
-  show(doc, { app: true, version: "0.1.0", can: ["info", "saves.list", "update.status"], saves: [], update: "Updates are off." });
-  assert.match(doc.els["saves-say"].textContent, /No saves in the app yet/);
-  assert.equal(doc.els.update.textContent, "Updates are off.");
+  show(doc, { app: true, version: "0.1.0", can: ["info", "saves.list", "update.status"], saves: [], update: "Version 2.0.0 is ready. Install it from Help, About.", going: [] });
+  assert.match(doc.els["saves-say"].textContent, /No game in progress or saved yet/);
+  assert.equal(doc.els.update.textContent, "Version 2.0.0 is ready. Install it from Help, About.");
+  assert.equal(doc.els.update.hidden, false);
+});
+
+test("Continue leads when a game is in progress, with the saves under it", () => {
+  const doc = fakeDoc(IDS), save = where({ id: "table/fable-12.json", name: "fable-12", when: 5 });
+  show(doc, { app: true, version: "", can: ["info", "saves.list"], saves: [save], update: null, going: [{ key: "game", game: "Capo, the story game", line: "Poland, turn 12.", page: "../play/game.html" }] });
+  assert.equal(doc.moved, undefined, "Continue stays first");
+  assert.equal(doc.els.going.kids.length, 1);
+  assert.equal(doc.els.going.hidden, false);
+  assert.equal(doc.els.saves.kids.length, 1);
+  assert.equal(doc.els["saves-h"].hidden, false, "a heading tells the saves from the games in progress");
+  assert.equal(doc.els["saves-say"].hidden, true);
+  const only = fakeDoc(IDS);
+  show(only, { app: true, version: "", can: ["info", "saves.list"], saves: [save], update: null, going: [] });
+  assert.equal(only.moved, undefined);
+  assert.equal(only.els["saves-h"].hidden, true, "one list needs no heading of its own");
+  assert.equal(only.els.going.hidden, true);
 });
 
 test("the page is not linked from the website, and its words follow the house rules", () => {
@@ -170,5 +245,7 @@ test("the page is not linked from the website, and its words follow the house ru
   assert.match(html, /<a class="btn" href="\.\/">Go to the front page<\/a>/);
   assert.match(html, /Overture of Empires: Coda is coming later\./);
   assert.match(html, /<h1>/);
+  assert.match(html, /<a class="btn" href="\.\.\/play\/game\.html#import">Import a scenario<\/a>/, "Import opens Capo's import screen");
+  assert.ok(html.indexOf('id="go"') < html.indexOf('id="play"'), "Continue comes first in the page");
   assert.match(readFileSync(at("desktop/main.js"), "utf8"), /const START = `\$\{ORIGIN\}\/site\/home\.html`/);
 });

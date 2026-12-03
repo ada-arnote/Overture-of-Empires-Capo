@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Overture of Empires, desktop shell: the app menu and the About box.
-// Plain Node, no Electron: menu() gives the template that main.js hands to Menu.buildFromTemplate, and about() the
-// About box's words. The source address and the game's version are the website's own (site/config.js).
+// Overture of Empires, desktop shell: the app menu, and the words of the plain About and Keyboard shortcuts boxes.
+// Plain Node, no Electron: menu() gives the template that main.js hands to Menu.buildFromTemplate. Help opens the app's own
+// page for About and the keys (site/about.html, in a window of its own); about() and shortcuts() are the system boxes'
+// words, for a served copy without that page. The source address and the game's version are the website's own (site/config.js).
 import { SOURCE_URL, VERSION } from "../site/config.js";
 
 export const NAME = "Overture of Empires";
@@ -80,16 +81,16 @@ export function about(v = {}, update = null) {
     title: `About ${NAME}`,
     message: NAME,
     detail: [
-      `Version ${VERSION}. Desktop app ${v.shell || "?"}.`,
+      `Version ${VERSION}.`,
       `Made by ${MAKER}.`,
       "",
-      "This program is free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). You may share and change it under those terms. It comes with no warranty.",
+      "This program is free software under the GNU Affero General Public License, version 3 or later. You may share and change it under those terms. It comes with no warranty.",
       "",
       `Source code: ${SOURCE_URL}`,
-      "Credits for the type, icons, maps and models are on the home page, under Credits.",
-      "",
-      `Electron ${v.electron || "?"}. Chromium ${v.chrome || "?"}.`,
+      "Credits for the type, icons, maps and models are on the front page, under Credits.",
       ...(update?.why ? ["", update.why] : []),
+      "",
+      `Details: desktop app ${v.shell || "?"}, Electron ${v.electron || "?"}, Chromium ${v.chrome || "?"}.`,
     ].join("\n"),
     buttons: ["Close", "Source code", "Credits", ...(update?.available ? ["Install update"] : [])],
   };

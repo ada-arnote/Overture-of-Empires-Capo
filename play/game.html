@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NaNORxEDVr2i6e5ixnnG7FHLjjoLyOo2ctnCnD8mYII='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EGc/NUHH39MN2I4MuzouA2x+mv9YPCxQNXEH8uY0sjc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -8406,7 +8406,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "ebf56841";
+const BUILD = "6e99497b";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -12393,6 +12393,8 @@ $m[76] = (($x) => {
 // rewritten or dropped, and whose work it is), optionally have the player's AI rewrite the prose, edit the title and
 // blurb, then save. Or write your own: a title, a date, a world, house rules and countries (src/import/owntext.js).
 // The file is read in this page and sent nowhere. With an AI, only the prose goes to it.
+// Your own text is a draft until it is saved as a scenario: kept in this page's memory and in this browser's storage
+// (DRAFT_KEY) as it is typed, so Back and closing the page lose nothing. Only Discard, asked first, throws it away.
 const { FILE_MOST, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[77];
 const { bundleFromZip, isZip } = $m[80];
 const { OWN, OWN_CALLS, ownText } = $m[81];
@@ -12409,17 +12411,61 @@ const land = (x) => { if (!/^(BUTTON|INPUT|TEXTAREA|SELECT)$/.test(x.tagName)) x
 /** A disclosure's line, tall enough to press (44 px). */
 const tall = (x) => { Object.assign(x.style, { minHeight: "44px", boxSizing: "border-box", paddingBlock: "10px", cursor: "pointer" }); return x; };
 
+/** Where an opened scenario came from, by its id: the words the story game's list of starts shows beside it. */
+function cameFrom(id) {
+  const s = typeof id === "string" ? id : "";
+  if (s.startsWith("shelf-")) return "From the community shelf";
+  if (s.startsWith("own-")) return "Written by you";
+  if (s.startsWith("import-")) return "Imported";
+  return "From a file";
+}
+
+/** Your own text's draft: the form's fields, as typed. */
+const DRAFT_KEY = "capo-own-draft-1";
+const DRAFT_FIELDS = ["title", "start", "world", "rules", "countries"];
+let held = null; // this page's memory of the draft, for the session
+const own = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+/** A draft as it is kept, or null for one with nothing typed. Only known fields, only text, each cut to its field's length. */
+function cleanDraft(d) {
+  if (!d || typeof d !== "object") return null;
+  const most = { title: OWN.title, start: OWN.date, world: OWN.world, rules: OWN.rules, countries: OWN.list }, out = {};
+  for (const k of DRAFT_FIELDS) out[k] = typeof d[k] === "string" ? d[k].slice(0, most[k] || 4000) : "";
+  out.invented = d.invented === true;
+  if (typeof d.ai === "boolean") out.ai = d.ai;
+  return DRAFT_FIELDS.some((k) => out[k].trim()) ? out : null;
+}
+/** The draft: read, kept and dropped, in the page's memory and in store (localStorage). Storage that is off or full only loses
+ *  the copy that outlives the page. */
+function drafts(store = own()) {
+  return {
+    read() {
+      if (held) return held;
+      try { held = cleanDraft(JSON.parse(store?.getItem(DRAFT_KEY) || "null")); } catch { held = null; }
+      return held;
+    },
+    keep(d) {
+      held = cleanDraft(d);
+      try { if (held) store?.setItem(DRAFT_KEY, JSON.stringify(held)); else store?.removeItem(DRAFT_KEY); } catch { /* kept for this session only */ }
+      return held;
+    },
+    drop() { held = null; try { store?.removeItem(DRAFT_KEY); } catch { /* nothing kept to drop */ } },
+  };
+}
+
 /**
  * The import screen. o: {el, button, toast, back(), save(scenario) -> Promise, ai: {ask(prompt) -> Promise<text>} or null}.
  * Returns the element to show.
  */
 function importView(o) {
+  const draft = o.drafts || drafts();
+  /** Back to the first screen: a draft stays, and the page says so. */
+  const leave = () => { if (draft.read()) o.toast?.("Your text is kept as a draft."); o.back(); };
   const { el, button } = o, box = el("div", undefined, "importer"), say = el("p", "", "note");
   say.setAttribute("role", "status");
   const file = el("input"); file.type = "file"; file.accept = ".json,.zip,application/json,application/zip"; file.hidden = true;
   file.setAttribute("aria-label", "Bundle file");
   const pick = button("Choose a bundle file", () => file.click(), "go"), backRow = el("div", undefined, "row");
-  backRow.append(pick, button("Write your own", () => ownForm()), button("Back", o.back), file);
+  backRow.append(pick, button(draft.read() ? "Go on with your draft" : "Write your own", () => ownForm()), button("Back", leave), file);
   const shown = el("div");
   box.append(el("h2", "Import a scenario from another game"),
     el("p", "Choose a scenario bundle saved by another game, as a .json file or a .zip holding one. The file is read here and sent nowhere.", "note"),
@@ -12559,8 +12605,25 @@ function importView(o) {
     inv.type = "checkbox"; inv.id = "own-invented"; il.htmlFor = "own-invented"; il.append(inv, " The world is invented, not ours");
     const useAI = el("input"), al = el("label");
     useAI.type = "checkbox"; useAI.id = "own-ai"; useAI.checked = !!o.ai; al.htmlFor = "own-ai"; al.append(useAI, ` Let your AI shape it (${OWN_CALLS} calls at most)`);
-    const row = el("div", undefined, "row");
+    // the draft: put back as it was left, and kept as it is typed
+    const fields = { title, start, world, rules, countries }, was = draft.read();
+    if (was) { for (const k of DRAFT_FIELDS) fields[k].value = was[k]; inv.checked = was.invented; if (o.ai && typeof was.ai === "boolean") useAI.checked = was.ai; }
+    const typed = () => ({ ...Object.fromEntries(DRAFT_FIELDS.map((k) => [k, fields[k].value])), invented: inv.checked, ai: useAI.checked });
+    const keepNow = () => { draft.keep(typed()); drop.hidden = !draft.read(); };
+    for (const f of [...Object.values(fields), inv, useAI]) { f.addEventListener("input", keepNow); f.addEventListener("change", keepNow); }
+    const row = el("div", undefined, "row"), drop = button("Discard the draft", () => sureDrop(), "plain"), sure = el("div", undefined, "row");
+    drop.hidden = !was;
+    sure.hidden = true;
+    /** Discard asks first, in the page: the text cannot be brought back. */
+    const sureDrop = () => {
+      const yes = button("Discard it", () => { draft.drop(); for (const k of DRAFT_FIELDS) fields[k].value = ""; inv.checked = false; sure.hidden = true; drop.hidden = true; say.textContent = "The draft is gone."; title.focus(); }, "go");
+      const no = button("Keep it", () => { sure.hidden = true; drop.focus(); });
+      const ask = el("p", "Discard your text? It cannot be brought back.");
+      ask.setAttribute("role", "alert");
+      sure.replaceChildren(ask, yes, no); sure.hidden = false; no.focus();
+    };
     row.append(button("Make the scenario", async () => {
+      keepNow();
       say.textContent = useAI.checked && o.ai ? `Asking your AI. This takes ${plural(OWN_CALLS, "call")} at most.` : "Making the scenario.";
       let map;
       try { map = await ourWorld(); } catch (e) { say.textContent = e.message; return; }
@@ -12568,8 +12631,8 @@ function importView(o) {
       if (!r.ok) { say.textContent = r.why; return; }
       say.textContent = r.why ? `The AI stopped: ${r.why} Your text, cut to length, stands where it did not answer.` : `Made: ${r.scenario.title}. Check the receipt, then save.`;
       ownReceipt(r, map);
-    }, "go"), button("Back", o.back));
-    shown.replaceChildren(el("h3", "Your own text"), tl, title, dl, start, wl, world, rl, rules, cl, countries, il, ...(o.ai ? [al] : [el("p", "No AI is connected, so your text is cut to length and marked not rewritten. Countries are matched to ours by name.", "note")]), row);
+    }, "go"), button("Back", () => { keepNow(); leave(); }), drop);
+    shown.replaceChildren(el("h3", "Your own text"), el("p", "What you type is kept as a draft until you save the scenario.", "note"), tl, title, dl, start, wl, world, rl, rules, cl, countries, il, ...(o.ai ? [al] : [el("p", "No AI is connected, so your text is cut to length and marked not rewritten. Countries are matched to ours by name.", "note")]), row, sure);
     title.focus();
   }
   function ownReceipt(r, map) {
@@ -12598,13 +12661,14 @@ function importView(o) {
       if (!done.ok) { say.textContent = done.why; return; }
       say.textContent = "Saving.";
       await o.save(done.scenario);
-    }, "go"), button("Back", o.back));
+      draft.drop(); // saved as a scenario: the draft has done its work
+    }, "go"), button("Back to your text", () => ownForm()));
     return [el("h3", "Title and blurb"), tl, title, bl, blurb, saveRow];
   }
   return box;
 }
 
-$x.importView = importView;
+$x.cameFrom = cameFrom; $x.DRAFT_KEY = DRAFT_KEY; $x.DRAFT_FIELDS = DRAFT_FIELDS; $x.cleanDraft = cleanDraft; $x.drafts = drafts; $x.importView = importView;
 return $x; })({});
 $m[82] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -12828,7 +12892,7 @@ const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[74];
 const { shareView, shelfView } = $m[75];
 const { storyOf } = $m[34];
 // import hook: a scenario from another game's bundle (site/importer.js, src/import/)
-const { importView } = $m[76];
+const { importView, cameFrom } = $m[76];
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
 const { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[82];
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
@@ -13216,7 +13280,7 @@ function stepScenario(box) {
     if (kind !== head && (head = kind)) list.append(el("h3", kind)); // presets hook: a heading for each kind of start
     Object.assign(r, { type: "radio", name: "scenario", value: s.id, checked: s.id === draft.scenario });
     r.onchange = () => choose(s.id);
-    t.append(el("b", s.title), el("small", `${s.alt ? "Fiction. " : ""}${s.blurb || ""}${opened ? ` From ${s.id.startsWith("shelf-") ? "the community shelf" : "a file"}; starts ${fmtDate(s.start)}.` : ""}${s.credit ? ` ${creditLine(s.credit)}` : ""}`)); // shelf hook: where it came from; import hook: whose work it was
+    t.append(el("b", s.title), el("small", `${s.alt ? "Fiction. " : ""}${s.blurb || ""}${opened ? ` ${cameFrom(s.id)}; starts ${fmtDate(s.start)}.` : ""}${s.credit ? ` ${creditLine(s.credit)}` : ""}`)); // shelf hook: where it came from; import hook: whose work it was
     l.append(r, t);
     if (opened) l.append(button("Remove", () => { shelve(shelf().filter((x) => x.id !== s.id)); if (draft.scenario === s.id) return choose(firstId()); startScreen(); }));
     list.append(l);

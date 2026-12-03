@@ -44,7 +44,7 @@ import { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } from "./accep
 import { shareView, shelfView } from "./community.js";
 import { storyOf } from "../src/story/shelf.js";
 // import hook: a scenario from another game's bundle (site/importer.js, src/import/)
-import { importView } from "./importer.js";
+import { importView, cameFrom } from "./importer.js";
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
 import { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } from "./keyless.js";
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
@@ -432,7 +432,7 @@ function stepScenario(box) {
     if (kind !== head && (head = kind)) list.append(el("h3", kind)); // presets hook: a heading for each kind of start
     Object.assign(r, { type: "radio", name: "scenario", value: s.id, checked: s.id === draft.scenario });
     r.onchange = () => choose(s.id);
-    t.append(el("b", s.title), el("small", `${s.alt ? "Fiction. " : ""}${s.blurb || ""}${opened ? ` From ${s.id.startsWith("shelf-") ? "the community shelf" : "a file"}; starts ${fmtDate(s.start)}.` : ""}${s.credit ? ` ${creditLine(s.credit)}` : ""}`)); // shelf hook: where it came from; import hook: whose work it was
+    t.append(el("b", s.title), el("small", `${s.alt ? "Fiction. " : ""}${s.blurb || ""}${opened ? ` ${cameFrom(s.id)}; starts ${fmtDate(s.start)}.` : ""}${s.credit ? ` ${creditLine(s.credit)}` : ""}`)); // shelf hook: where it came from; import hook: whose work it was
     l.append(r, t);
     if (opened) l.append(button("Remove", () => { shelve(shelf().filter((x) => x.id !== s.id)); if (draft.scenario === s.id) return choose(firstId()); startScreen(); }));
     list.append(l);

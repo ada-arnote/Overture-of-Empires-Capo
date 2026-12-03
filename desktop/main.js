@@ -11,7 +11,7 @@ import { createKeys } from "./keys.js";
 import { createAi, keyed } from "./ai.js";
 import { createAibridge } from "./aibridge.js";
 import { createWinstate, MIN, restore, settle } from "./winstate.js";
-import { about, LICENCE_URL, menu, shortcuts } from "./menu.js";
+import { about, LICENCE_URL, menu, NAME, shortcuts } from "./menu.js";
 import { CHANNEL, createUpdates } from "./updates.js";
 import { BRIDGE_SCRIPT, chooseGame, createServe, NO_UPDATE, servedVersion } from "./game.js";
 import { UPDATE_KEYS } from "./keys/update-keys.js";
@@ -51,6 +51,7 @@ const external = (url) => { try { return ["https:", "mailto:"].includes(new URL(
 
 const HOME = `${ORIGIN}/site/index.html`; // the website's front page: About, Credits opens it
 const START = `${ORIGIN}/site/home.html`; // the app's own home: the first page, and Game, Home
+const ABOUT = `${ORIGIN}/site/about.html`; // Help, About and Help, Keyboard shortcuts (#keys): a page in a small window of its own
 const DEV = process.env.OVERTURE_DEV === "1" && !app.isPackaged;
 
 // Opens the home page's Credits, scrolls to it and moves the focus to its summary, so a keyboard or screen reader
@@ -93,6 +94,38 @@ async function showAbout() {
 async function showShortcuts(template) {
   if (!win || win.isDestroyed()) return;
   await dialog.showMessageBox(win, { type: "info", ...shortcuts(template), defaultId: 0, cancelId: 0, noLink: true });
+}
+
+// Help, About and Help, Keyboard shortcuts: the app's own page (site/about.html) in a small window over the game, so the
+// game stays as it was and the words take the app's look, as a system box cannot. It has the main window's rules: the same
+// sandboxed page and bridge, web and mail links to the system browser. A link to another page of the app (the front page's
+// Credits) closes it and opens in the main window. A served copy without the page gets the plain system boxes.
+let helpWin = null;
+async function showHelp(part, template) {
+  if (!win || win.isDestroyed()) return;
+  if (!serve || !(await serve.read("/site/about.html"))) return part === "keys" ? showShortcuts(template) : showAbout();
+  const url = `${ABOUT}${part === "keys" ? "#keys" : ""}`;
+  if (helpWin && !helpWin.isDestroyed()) { helpWin.loadURL(url); helpWin.show(); helpWin.focus(); return; }
+  const b = win.getBounds(), w = new BrowserWindow({
+    parent: win, width: Math.min(720, b.width), height: Math.min(820, b.height), minWidth: 360, minHeight: 320, show: false,
+    backgroundColor: "#22364f", title: part === "keys" ? "Keyboard shortcuts" : `About ${NAME}`, autoHideMenuBar: true,
+    webPreferences: { preload: path.join(HERE, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, spellcheck: false },
+  });
+  helpWin = w;
+  w.removeMenu();
+  w.once("ready-to-show", () => w.show());
+  w.on("closed", () => { if (helpWin === w) helpWin = null; });
+  w.webContents.on("will-navigate", (e, to) => {
+    if (fromApp(to) && to.startsWith(ABOUT)) return;
+    e.preventDefault();
+    if (external(to)) { shell.openExternal(to); return; }
+    if (!fromApp(to) || !win || win.isDestroyed()) return;
+    w.close();
+    if (to.startsWith(`${HOME}#credits`)) win.webContents.once("did-finish-load", () => win.webContents.executeJavaScript(CREDITS).catch(() => {}));
+    win.loadURL(to.startsWith(`${HOME}#credits`) ? HOME : to);
+  });
+  w.webContents.setWindowOpenHandler(({ url: to }) => { if (external(to)) shell.openExternal(to); return { action: "deny" }; });
+  w.loadURL(url);
 }
 
 async function open(winstate) {
@@ -230,8 +263,8 @@ app.whenReady().then(async () => {
 
   const template = menu({
     home: () => { if (win && !win.isDestroyed()) win.loadURL(START); },
-    about: () => { showAbout(); },
-    shortcuts: () => { showShortcuts(template); },
+    about: () => { showHelp("about", template); },
+    shortcuts: () => { showHelp("keys", template); },
     source: () => { shell.openExternal(SOURCE_URL); },
     licence: () => { shell.openExternal(LICENCE_URL); },
   }, { dev: DEV });
