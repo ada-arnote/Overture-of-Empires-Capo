@@ -7,6 +7,7 @@
 // The worker checks every move by the same rules; a refusal comes back as a Refusal with the worker's code and words.
 import { Refusal } from "../src/core/index.js";
 import { PLAY_ADDRESSES } from "./config.js";
+import { say } from "./words.js";
 
 export const WIRE = 1; // as server/worker/wire.js
 export const ROOM = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{6}$/;
@@ -56,7 +57,7 @@ export function roomsAt(base = workerAddress(), { fetcher = globalThis.fetch?.bi
   const keep = (r) => { seats.put(r.code, { seat: r.seat, token: r.token, game: r.game, when: Date.now() }); const { token, ...rest } = r; return rest; };
   const tokenFor = (code) => {
     const k = seats.get(code);
-    if (!k || typeof k.token !== "string") throw new Refusal("seat", "this browser holds no seat in that room");
+    if (!k || typeof k.token !== "string") throw new Refusal("seat", say("this browser holds no seat in that room"));
     return k.token;
   };
 
@@ -81,7 +82,7 @@ export function roomsAt(base = workerAddress(), { fetcher = globalThis.fetch?.bi
       const c = codeOf(code), token = tokenFor(c);
       if (!on) return call("POST", `/rooms/${c}/notice`, { sub: null }, token);
       const nav = globalThis.navigator;
-      if (!nav?.serviceWorker || !globalThis.PushManager || !globalThis.Notification) throw new Refusal("notice", "this browser cannot show notices");
+      if (!nav?.serviceWorker || !globalThis.PushManager || !globalThis.Notification) throw new Refusal("notice", say("this browser cannot show notices"));
       if ((await Notification.requestPermission()) !== "granted") throw new Refusal("notice", "notices were not allowed");
       const { key } = await call("GET", "/notice-key");
       if (!key) throw new Refusal("notice", "these rooms send no notices");

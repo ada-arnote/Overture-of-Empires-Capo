@@ -2,6 +2,8 @@
 // The content floor's last parts (road map 5, decision 9): one accept step before a first story game, "Fiction" on
 // newspapers and on anything copied out of the story, and one sentence that each AI service's own rules bind the
 // player's key. Text here is a draft for the owner's review.
+import { say as spoken } from "./words.js";
+
 const KEY = "capo-accept-1";
 let said = false;
 
@@ -28,7 +30,7 @@ export function acceptStep(x, then, back) {
     "It can be as dark as history is. One line is never crossed: nothing sexual involving minors. The game refuses it on the way in and on the way out.",
     "Your game is kept in this browser and nowhere else. What you write goes to the AI service you connect, and only there.",
     AI_RULES,
-  ]) { const li = el("li"); li.append(el("span", t)); list.append(li); }
+  ]) { const li = el("li"); li.append(el("span", spoken(t))); list.append(li); }
   const go = button("Accept and begin", () => {
     if (!tick.checked) return x.toast("Tick the box to say you are 18 or older.");
     said = true; try { localStorage.setItem(KEY, "1"); } catch { /* asked again next visit */ }

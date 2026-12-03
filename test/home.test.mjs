@@ -82,35 +82,38 @@ function fake(can, { kind = "desktop", lists = {}, update = { why: "This is the 
   const calls = [];
   return {
     calls,
-    b: { info: async () => { calls.push("info"); return { kind, version: "0.1.0", can }; }, saves: { list: async (k) => { calls.push(`list ${k}`); return lists[k] || []; } } },
-    up: { status: async () => { calls.push("update.status"); return update; } },
+    b: {
+      info: async () => { calls.push("info"); return { kind, version: "0.1.0", can }; },
+      saves: { list: async (k) => { calls.push(`list ${k}`); return lists[k] || []; } },
+      update: { status: async () => { calls.push("update.status"); return update; } },
+    },
   };
 }
 
 test("only the calls info().can names are made", async () => {
   const all = ["info", "saves.list", "update.status"];
   let f = fake(all, { lists: { table: [{ id: "table/banners-3.json", name: "banners-3", when: 5 }] } });
-  let d = await gather(f.b, f.up);
+  let d = await gather(f.b);
   assert.equal(d.app, true);
   assert.deepEqual(f.calls, ["info", ...KINDS.map((k) => `list ${k}`), "update.status"]);
   assert.equal(d.saves.length, 1);
   assert.equal(d.update, null, "nothing to act on: Home says nothing of the update check");
 
   f = fake(["info"]);
-  d = await gather(f.b, f.up);
+  d = await gather(f.b);
   assert.deepEqual(f.calls, ["info"], "no saves.list, no update.status");
   assert.equal(d.saves, null);
   assert.equal(d.update, null);
 
   f = fake(["info", "saves.write", "saves.read"], { kind: "web" });
-  d = await gather(f.b, f.up);
+  d = await gather(f.b);
   assert.deepEqual(d, { app: false });
   assert.deepEqual(f.calls, ["info"], "the website makes no other call");
 
   f = fake(all);
   f.b.saves.list = async (k) => { if (k === "story") throw new Error("refused"); return []; };
-  f.up.status = async () => { throw new Error("gone"); };
-  d = await gather(f.b, f.up);
+  f.b.update.status = async () => { throw new Error("gone"); };
+  d = await gather(f.b);
   assert.deepEqual(d.saves, [], "one kind that fails does not hide the rest");
   assert.equal(d.update, null);
 });
@@ -159,13 +162,13 @@ test("gather names the story game's country, fetching the map's names only when 
   const f = fake(["info"]), story = { state: { player: "POL", turn: 2, date: "1936-01-01" } };
   let asked = 0;
   const names = async () => { asked++; return { POL: "Poland" }; };
-  let d = await gather(f.b, f.up, storeOf({ [STORY_KEY]: JSON.stringify(story) }), names);
+  let d = await gather(f.b, storeOf({ [STORY_KEY]: JSON.stringify(story) }), names);
   assert.match(d.going[0].line, /^Poland, turn 2/);
   assert.equal(asked, 1);
-  d = await gather(f.b, f.up, storeOf({}), names);
+  d = await gather(f.b, storeOf({}), names);
   assert.deepEqual(d.going, []);
   assert.equal(asked, 1, "no story game: no map fetched");
-  d = await gather(f.b, f.up, storeOf({ [STORY_KEY]: JSON.stringify(story) }), async () => { throw new Error("gone"); });
+  d = await gather(f.b, storeOf({ [STORY_KEY]: JSON.stringify(story) }), async () => { throw new Error("gone"); });
   assert.match(d.going[0].line, /^POL, turn 2/);
 });
 

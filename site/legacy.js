@@ -8,6 +8,7 @@ import { LEGACY, LONG_MUSTER as S, chapterOf } from "../src/games/banners/legacy
 import { areaBoard } from "../src/games/areas.js";
 import { $, NAMES, el, radio, sheet, sign, toast } from "./table.js";
 import { SAVE_NAMES, saveTo } from "./bridge.js";
+import { say } from "./words.js";
 import { pickSave, wayIn } from "./savelist.js";
 
 const KEY = "capo-banners-campaign", KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"]];
@@ -91,7 +92,7 @@ function hub() {
 
 /** A new campaign: how long, how many, and who sits where. */
 function fresh(box) {
-  if (broken) box.append(el("p", `The campaign kept in this browser could not be opened: ${broken}.`), sure("Forget it", () => { store(null); hub(); }));
+  if (broken) box.append(el("p", say(`The campaign kept in this browser could not be opened: ${broken}.`)), sure("Forget it", () => { store(null); hub(); }));
   const length = el("div"), count = el("div"), who = el("ul");
   Object.assign(who.style, { listStyle: "none", padding: "0", margin: "0 0 12px", display: "grid", gap: "6px" }); // as the title card's seats
   const draw = () => {

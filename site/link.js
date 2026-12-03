@@ -3,6 +3,7 @@
 // With a password the game is locked (AES-GCM, the key made from the password by PBKDF2) before it goes in the link.
 import { Refusal } from "../src/core/index.js";
 import { SITE_URL } from "./config.js";
+import { say } from "./words.js";
 
 const ID = 6, SALT = 16, IV = 12, ROUNDS = 250000, PLACE = "capo-link-";
 const broken = () => new Refusal("link", "that link is broken or not complete");
@@ -40,7 +41,7 @@ export function readLink(text) {
   return {
     id, locked: true,
     async open(password) {
-      if (!canLock()) throw new Refusal("link", "this browser cannot open a game with a password");
+      if (!canLock()) throw new Refusal("link", say("this browser cannot open a game with a password"));
       try {
         return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: rest.subarray(SALT, SALT + IV), additionalData: name }, await keyOf(password, rest.subarray(0, SALT)), rest.subarray(SALT + IV)));
       } catch { throw new Refusal("password", "that is not the password, or the link was changed"); }

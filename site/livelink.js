@@ -8,6 +8,7 @@ import { Refusal, createMatch, createSession, openSave, packGame } from "../src/
 import { DIFFERENT } from "../src/core/line.js";
 import { LIVE_ADDRESSES } from "./config.js";
 import { makeLink, readLink } from "./link.js";
+import { say as spoken } from "./words.js";
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, HAND = "capo-live-reply", MOST = 2000000;
 export const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
@@ -22,7 +23,7 @@ async function squeeze(text) {
 }
 async function unsqueeze(b) {
   if (b[0] === 0) return new TextDecoder().decode(b.subarray(1));
-  if (b[0] !== 1 || typeof DecompressionStream !== "function") throw new Refusal("live", "this browser cannot read that invitation");
+  if (b[0] !== 1 || typeof DecompressionStream !== "function") throw new Refusal("live", spoken("this browser cannot read that invitation"));
   try { return new TextDecoder().decode(await pipe(b.subarray(1), new DecompressionStream("deflate-raw"))); } catch { throw new Refusal("live", "that invitation is broken or not complete"); }
 }
 /** Wait until the browser has found its addresses, or a few seconds: a slow or blocked STUN service only loses the outside address. */
@@ -105,7 +106,7 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
       else if (s === "disconnected") { clearTimeout(shaky); shaky = setTimeout(() => { if (wire?.pc === pc && pc.connectionState !== "connected") dropped(); }, SHAKY); }
       else if (s === "failed" || s === "closed") {
         if (wire.open) dropped();
-        else { end(); fallback("No direct path was found between the two browsers. About one pair in five needs a relay, which this site does not have yet."); }
+        else { end(); fallback(spoken("No direct path was found between the two browsers. About one pair in five needs a relay, which this site does not have yet.")); }
       }
     });
   }
@@ -128,7 +129,7 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
       const was = w.session.up();
       try {
         w.session.receive(x);
-        if (!was && w.session.up()) { toast(`Live with ${other()}: your browsers are joined directly.`); T.refresh(); } // both sides now stand at the same move
+        if (!was && w.session.up()) { toast(spoken(`Live with ${other()}: your browsers are joined directly.`)); T.refresh(); } // both sides now stand at the same move
       } catch (err) { if (!(err instanceof Refusal)) throw err; end(); fallback("The other browser sent something the rules do not allow, so live play stopped."); }
     };
     dc.onclose = () => { if (wire === w && w.open) dropped(); };
@@ -164,14 +165,14 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
       await gathered(pc);
       const pass = T.link.pass, game = await makeLink(G.key, T.link.id, packGame(T.match, T.link.roles, T.look), pass);
       url = `${game}&o=${blobOf(await makeLink(G.key, T.link.id, await squeeze(pc.localDescription.sdp), pass))}`;
-    } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${e.message}.` : "This browser could not make an invitation for live play."; } return; }
+    } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${e.message}.` : spoken("This browser could not make an invitation for live play."); } return; }
     if (wire !== w) return;
     w.waiting = true;
     const reply = el("textarea"), named = el("label", undefined, "stack"), status = el("p", "", "line");
     reply.rows = 2; reply.className = "paste"; reply.placeholder = "Paste the reply here";
     named.append(el("span", `The reply from ${other()}`), reply);
     say.textContent = `Send this invitation to ${other()}. Opening it on their side makes a reply link; when it comes back, open it or paste it here.`;
-    box.append(...copyRow(url, "invitation"), named, button("Join", "main", () => answered(reply.value, status)), status, el("small", PRIVACY));
+    box.append(...copyRow(url, "invitation"), named, button("Join", "main", () => answered(reply.value, status)), status, el("small", spoken(PRIVACY)));
     listen(status);
   }
   /** The reply has come back: join, or fall back to links if no path is found. */
@@ -188,7 +189,7 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
       await w.pc.setRemoteDescription({ type: "answer", sdp });
     } catch (e) { status.textContent = e instanceof Refusal ? `${e.message[0].toUpperCase()}${e.message.slice(1)}.` : "That reply could not be read."; return false; }
     status.textContent = "Joining...";
-    w.timer = setTimeout(() => { if (wire === w && !w.open) { end(); fallback("No direct path was found between the two browsers. About one pair in five needs a relay, which this site does not have yet."); } }, OPEN);
+    w.timer = setTimeout(() => { if (wire === w && !w.open) { end(); fallback(spoken("No direct path was found between the two browsers. About one pair in five needs a relay, which this site does not have yet.")); } }, OPEN);
     return true;
   }
   /** A reply opened in another tab of this browser is handed to the tab that is waiting for it. */
@@ -204,8 +205,8 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
     const o = offerIn;
     offerIn = null;
     const box = el("div", undefined, "stack"), say = el("p", `${other()} asks to play this game live, straight between your two browsers.`);
-    if (!canLive()) { box.append(say, el("p", "This browser cannot play live. The game goes on by links.")); sheet("Play live", box); return; }
-    box.append(say, el("small", PRIVACY), el("small", FAIR));
+    if (!canLive()) { box.append(say, el("p", spoken("This browser cannot play live. The game goes on by links."))); sheet("Play live", box); return; }
+    box.append(say, el("small", spoken(PRIVACY)), el("small", FAIR));
     const go = button("Play live", "main", () => reply(o.o, box, say)), no = button("By links instead", "quiet", () => { end(); closeSheet(); });
     const row = el("div", undefined, "go");
     row.append(no, go);
@@ -226,7 +227,7 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
       await gathered(pc);
       const at = await makeLink(G.key, T.link.id, await squeeze(pc.localDescription.sdp), T.link.pass);
       url = at.replace("#t=", "#a=");
-    } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${e.message[0].toUpperCase()}${e.message.slice(1)}.` : "This browser could not answer the invitation. The game goes on by links."; } return; }
+    } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${e.message[0].toUpperCase()}${e.message.slice(1)}.` : spoken("This browser could not answer the invitation. The game goes on by links."); } return; }
     if (wire !== w) return;
     say.textContent = `Send this reply to ${other()}. The game starts live as soon as they open it.`;
     box.append(...copyRow(url, "reply"), el("p", `Waiting for ${other()}...`, "line"), button("Play by links instead", "quiet", () => { end(); closeSheet(); }));
@@ -251,7 +252,7 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
         let took = false;
         ch.onmessage = (e) => { if (e.data?.took) { took = true; ch.close(); sheet("Reply handed over", el("p", "Your game in the other tab has the reply and is joining. You can close this tab.")); } };
         ch.postMessage({ a: hash });
-        setTimeout(() => { if (took) return; ch.close(); sheet("A reply for live play", el("p", "No game in this browser is waiting for this reply. Paste it into the game that sent the invitation, in the Play live window.")); }, 1500);
+        setTimeout(() => { if (took) return; ch.close(); sheet("A reply for live play", el("p", spoken("No game in this browser is waiting for this reply. Paste it into the game that sent the invitation, in the Play live window."))); }, 1500);
         return true;
       }
       const o = hash.match(/^#t=([\w-]{12,60000})&o=([\w-]{12,60000})/);
@@ -269,11 +270,11 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
     /** The Link play tab's part. */
     box() {
       if (!T.link || T.demo) return [];
-      if (on()) return [el("p", `Live with ${other()}: your browsers are joined directly, and every move goes across at once.`), button("Leave live play", "quiet", () => { end(); closeSheet(); fallback("You left live play."); })];
+      if (on()) return [el("p", spoken(`Live with ${other()}: your browsers are joined directly, and every move goes across at once.`)), button("Leave live play", "quiet", () => { end(); closeSheet(); fallback("You left live play."); })];
       if (!fits()) return T.realtime() ? [el("p", "Live play is for games by turns. A game on the clock goes by links for now.")] : [];
       if (!allowed()) return []; // gate hook
-      if (!canLive()) return [el("p", "This browser cannot play live.")];
-      return [el("p", `Play live: join your browser straight to ${other()}'s, so every move goes across at once. ${FAIR}`), button("Play live", "quiet", invite)];
+      if (!canLive()) return [el("p", spoken("This browser cannot play live."))];
+      return [el("p", spoken(`Play live: join your browser straight to ${other()}'s, so every move goes across at once. ${FAIR}`)), button("Play live", "quiet", invite)];
     },
   };
 }

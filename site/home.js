@@ -140,10 +140,10 @@ export function saveRow(s, when = whenWords) {
 }
 
 /**
- * What the page shows, from the bridge and the shell's own update call. Each call is made only when can names it.
+ * What the page shows, from the bridge. Each call is made only when can names it.
  * Answers { app: false } on the website, or { app: true, version, can, saves (null when not listable or it failed), update }.
  */
-export async function gather(b, up, store = null, countries = null) {
+export async function gather(b, store = null, countries = null) {
   let info;
   try { info = await b.info(); } catch { info = null; }
   if (!info || info.kind !== "desktop") return { app: false };
@@ -152,8 +152,8 @@ export async function gather(b, up, store = null, countries = null) {
   if (has("saves.list") && b.saves?.list) {
     try { saves = newest(await Promise.all(KINDS.map((k) => b.saves.list(k).catch(() => [])))); } catch { saves = null; }
   }
-  if (has("update.status") && up?.status) {
-    try { update = updateWords(await up.status()); } catch { update = null; }
+  if (has("update.status") && b.update?.status) {
+    try { update = updateWords(await b.update.status()); } catch { update = null; }
   }
   const now = going(store);
   const story = now.find((g) => g.key === "game");
@@ -209,10 +209,9 @@ export function show(doc, d) {
 
 if (globalThis.document?.getElementById("app")) {
   guard();
-  // the shell's update call is read from the shell itself: the pages' bridge (site/bridge.js) does not pass it on
   let store = null;
   try { store = globalThis.localStorage; } catch { /* storage is off: nothing in progress can be read */ }
   // the story game's country by name, from the map it is played on; only fetched when a story game is in progress
   const countries = () => fetch("../maps/world.json").then((r) => (r.ok ? r.json() : null)).then((w) => w?.countries || {});
-  gather(makeBridge(), globalThis.bridge?.update, store, countries).then((d) => show(document, d));
+  gather(makeBridge(), store, countries).then((d) => show(document, d));
 }

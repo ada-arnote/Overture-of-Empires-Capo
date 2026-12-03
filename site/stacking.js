@@ -10,6 +10,7 @@ import { createMatch } from "../src/core/index.js";
 import { $, NAMES, RGB, createTable, el, radio, toast } from "./table.js";
 import { stackBoard } from "./stackboard.js";
 import { ask, work } from "./stackhelp.js";
+import { say as spoken } from "./words.js";
 
 let from = null, pick = null, seen = -1, told = null; // from: a cell, "d1".."d4" a pouch kind to drop, "p0".."p4" a kind to place, "swap" or "stop"; pick: the chosen move's key; seen: the stack in the strip; told: a hint
 const SOLVED = "capo-stacking-puzzles";
@@ -75,7 +76,7 @@ function tower(T) {
       ol.append(li);
     }
     if (c.length) parts.push(ol);
-  } else parts.push(el("p", "Tap a stack to read it here, top first.", "cap"));
+  } else parts.push(el("p", spoken("Tap a stack to read it here, top first."), "cap"));
   const towers = towersOf(p);
   if (towers.length) {
     const d = el("details"), u = el("ul");
@@ -178,7 +179,7 @@ function review(T) {
 /** The puzzles: a list to choose from, each solved one marked. */
 function puzzles(T) {
   const box = el("div", undefined, "stack"), done = solved();
-  box.append(el("p", "Trap the rival Lodestone within the turns given; the hard bot defends. A puzzle takes the place of the game in progress in this browser.", "about"));
+  box.append(el("p", spoken("Trap the rival Lodestone within the turns given; the hard bot defends. A puzzle takes the place of the game in progress in this browser."), "about"));
   PUZZLES.forEach((z, k) => {
     const b = el("button", `${z.name}${done.has(String(k)) ? " (solved)" : ""}`, "quiet");
     b.type = "button";
@@ -209,7 +210,7 @@ const LESSON = {
     { at: () => $("sources"), next: (T) => !can(T, (m) => m.do === "move" && pos(T).cells[m.to].length), done: (T, ev) => ev.some((e) => e.kind === "move" && e.tier > 1),
       say: (T) => `Climb: a stone may move onto a stack no taller than the tier it stands on, up to three high. Height adds reach, and a stone strikes no more than one tier up. ${can(T, (m) => m.do === "move" && pos(T).cells[m.to].length) ? "Climb one of yours now." : "Nothing can climb just now: press Next."}` },
     { at: () => $("tower"), next: true,
-      say: "The tower strip, here and in the corner of the board, shows the stack you last touched, top first, with each stone's owner and tier. Tap any stack to read it. Notches on a stone count its tier." },
+      say: () => spoken("The tower strip, here and in the corner of the board, shows the stack you last touched, top first, with each stone's owner and tier. Tap any stack to read it. Notches on a stone count its tier.") },
     { at: () => $("sources"), next: (T) => !can(T, (m) => m.do === "strike" || m.do === "sling"), done: (T, ev) => has(ev, "strike", "sling"),
       say: (T) => `Strike: step onto a rival top stone no more than one tier above yours, and it goes to your pouch as yours. A Slinger strikes the first stone in a line and stays put. ${can(T, (m) => m.do === "strike" || m.do === "sling") ? "Strike now." : "Nothing to strike yet: press Next, or come close first."}` },
     { at: () => $("sources"), next: (T) => !can(T, (m) => m.do === "drop"), done: (T, ev) => has(ev, "drop"),

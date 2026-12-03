@@ -8,6 +8,7 @@ import { TIMES, keepRoster, recordOf } from "../src/story/roster.js";
 import { report } from "../src/story/missiontext.js";
 import { partsLine } from "../src/story/check.js";
 import { SEATS } from "../src/story/talk.js";
+import { say } from "./words.js";
 /** A checked game with its missions checked too: what does not fit the map is dropped, what is missing starts empty. */
 export const keepMissions = (s, known) => (s ? { ...s, roster: keepRoster(s, known), ...keepSends(s, known) } : s);
 
@@ -59,7 +60,7 @@ export function rosterRows(x) {
     li.append(el("span", `${p.name}, ${seatName(p.seat).toLowerCase()}: skill ${p.skill} of 5. ${sent ? `Ordered out this turn, to ${x.name(sent.target)}` : cap(stateWords(x, p))}.${total ? ` Missions: ${n[0]} clean, ${n[1]} costly, ${n[2]} failed, ${n[3]} held.` : ""}`));
     return li;
   }));
-  return [el("h3", "Who can be sent"), el("p", "Your council and two field agents, dealt by the rules. Tap a province of another country to send one of them to scout it, to sabotage it, or to bring home someone it holds. The odds are shown before you order. Anyone sent, hurt or held leads no attack and gives no counsel.", "note"), ul];
+  return [el("h3", "Who can be sent"), el("p", say("Your council and two field agents, dealt by the rules. Tap a province of another country to send one of them to scout it, to sabotage it, or to bring home someone it holds. The odds are shown before you order. Anyone sent, hurt or held leads no attack and gives no counsel."), "note"), ul];
 }
 
 /** The Ledger's part: each mission of a turn, step by step, told from its record with the rules' numbers beside it. */

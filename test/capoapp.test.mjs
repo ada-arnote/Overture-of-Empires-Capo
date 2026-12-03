@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chance, createMatch, seedState } from "../src/core/index.js";
 import { glass } from "../src/games/glass/rules.js";
+import { sayIn, wordsFor } from "../site/words.js";
 import { choose } from "../src/games/glass/bot.js";
 
 const src = (f) => readFileSync(new URL(`../site/${f}`, import.meta.url), "utf8");
@@ -52,8 +53,9 @@ test("Grain and Glass: the title page's points to win come from the rules", () =
 
 test("Capo: the app's Home, the import address, one Next, the ambition jump and the Game menu", () => {
   const page = src("game.js"), html = src("game.html");
-  assert.match(page, /if \(app\) b\.setAttribute\("href", "\.\.\/site\/home\.html"\)/, "Back to all games goes to the app's Home");
-  assert.match(page, /app = i\?\.kind === "desktop"/, "the app is known from bridge.info()");
+  assert.match(page, /const to = either\(null, "\.\.\/site\/home\.html"\); if \(to\) b\.setAttribute\("href", to\);/, "Back to all games goes to the app's Home");
+  assert.match(page, /import \{ known as wordsKnown, pick as either, say as said \} from "\.\/words\.js";/, "the app is known from bridge.info(), through site/words.js");
+  assert.match(page, /await wordsKnown\(\);/, "the words are known before the first screen is drawn");
   assert.match(page, /if \(location\.hash !== "#import"\) return;/);
   assert.match(page, /\n  importHash\(\); \/\/ game\.html#import/);
   assert.match(page, /nextRow\("Next: you", \(\) => \{ commitTyped\(\); return countryProblem\(\); \}, "you"\)/);
@@ -65,9 +67,8 @@ test("Capo: the app's Home, the import address, one Next, the ambition jump and 
 });
 
 test("Capo: in the app the words are the app's", () => {
-  const line = src("game.js").split("\n").find((l) => l.startsWith("const said = "));
-  const make = (app) => new Function("app", `${line}; return said;`)(app);
-  const app = make(true), web = make(false);
+  // the app with a mouse, and the website with a finger
+  const app = (t) => sayIn(wordsFor(true, false), t), web = (t) => sayIn(wordsFor(false, true), t);
   assert.equal(app("Drag to move and pinch or scroll to zoom. Tap any province."), "Drag to move and scroll to zoom. Click any province.");
   assert.equal(app("Continue the game kept in this browser"), "Continue the game kept in the app");
   assert.equal(app("This browser would not keep the scenario."), "The app would not keep the scenario.");
