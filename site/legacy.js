@@ -7,6 +7,7 @@ import { addGame, beginCampaign, foldCampaign, nameLast, nextGame, readCampaign,
 import { LEGACY, LONG_MUSTER as S, chapterOf } from "../src/games/banners/legacy.js";
 import { areaBoard } from "../src/games/areas.js";
 import { $, NAMES, el, radio, sheet, sign, toast } from "./table.js";
+import { SAVE_NAMES, saveTo } from "./bridge.js";
 
 const KEY = "capo-banners-campaign", KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"]];
 const SWITCHED = { capitals: "Capitals are on", forts: "Forts can be built", leaders: "Leaders take the field" };
@@ -67,11 +68,7 @@ function play(c) {
   toast(`${S.title}, game ${nx.n} of ${c.record.length}. ${chapterOf(nx.n)}`);
 }
 function download(record) {
-  const a = el("a");
-  a.href = URL.createObjectURL(new Blob([writeCampaign(record)], { type: "application/json" }));
-  a.download = `banners-campaign-${record.id}-${record.games.length}-of-${record.length}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  saveTo("campaign", SAVE_NAMES.campaign(record), writeCampaign(record), toast);
 }
 
 /** The campaign: where it stands, what it has changed, and what comes next. Or, with none kept here, a new one. */

@@ -7,6 +7,7 @@ import { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } from "../src/map/style.
 import { footer } from "./footer.js";
 import { canLock, linkGames, makeLink, newId, readLink } from "./link.js";
 import { BUILD, SOURCE_URL, VERSION } from "./config.js";
+import { SAVE_NAMES, saveTo } from "./bridge.js";
 import { coach } from "./coach.js";
 // figures hook
 import { shelfCredits } from "./shelf.js";
@@ -779,11 +780,7 @@ export function createTable(G) {
     toast("Taken back.");
   }
   function save() {
-    const a = el("a");
-    a.href = URL.createObjectURL(new Blob([T.match.save()], { type: "application/json" }));
-    a.download = `${G.key}-${T.match.list.length}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    saveTo("table", SAVE_NAMES.table(G.key, T.match.list.length), T.match.save(), toast);
   }
   function showLog() { const o = el("ol"); o.id = "log"; o.reversed = true; o.append(...log.slice().reverse().map((t) => el("li", t))); sheet("What happened", log.length ? o : el("p", "Nothing yet."), "Close", "paper"); }
   function rules() {

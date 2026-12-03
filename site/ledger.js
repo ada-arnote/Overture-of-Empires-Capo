@@ -2,6 +2,7 @@
 // An Inch of Ink's ledger: a record of your real-time games, kept in this browser only, and titles for what you have done.
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
 import { el } from "./table.js";
+import { SAVE_NAMES, saveTo } from "./bridge.js";
 import { INKS, MARKS } from "../src/games/inch/live.js";
 
 const KEY = "capo-inch-ledger", MAPS = { world: "The world", continents: "Continents", islands: "Islands" }, TIERS = ["gentle", "even", "hard"];
@@ -53,7 +54,7 @@ export function ledger(again) {
   const row = el("div", undefined, "go"), out = el("button", "Export", "quiet"), take = el("button", "Import", "quiet"), wipe = el("button", "Wipe", "quiet"), file = el("input");
   for (const b of [out, take, wipe]) b.type = "button";
   Object.assign(file, { type: "file", accept: ".json,application/json", hidden: true });
-  out.onclick = () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(load())], { type: "application/json" })); a.download = "inch-ledger.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  out.onclick = () => saveTo("ledger", SAVE_NAMES.ledger(), load(), (t) => { out.textContent = t.replace(/\.$/, ""); });
   take.onclick = () => file.click();
   file.onchange = async () => {
     try {

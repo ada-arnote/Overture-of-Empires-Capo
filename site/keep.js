@@ -5,6 +5,7 @@
 // x is what the game page lends: {el, button, toast}.
 import { ROOM, compact, compactNote, pressure, sizeWords } from "../src/story/keep.js";
 import { RULES } from "../src/story/check.js";
+import { SAVE_NAMES, saveTo } from "./bridge.js";
 
 const PROMISE = `The save promise: this game is saved under rules version ${RULES}. Until launch one a save may end when the rules version changes; this build brings older games up to date where it can, and says so. From launch one, a game saved under the previous rules version will always load.`;
 
@@ -17,7 +18,7 @@ export function keeper(key, x, store = own()) {
   let bar = null;
   // everything else this site keeps in this browser: other games, opened scenarios, settings
   const others = () => { let n = 0; try { for (let i = 0; i < store.length; i++) { const k = store.key(i); if (k !== key) n += k.length + (store.getItem(k) || "").length; } } catch { /* a closed store measures as empty */ } return n; };
-  const file = (state) => { const a = x.el("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: "application/json" })); a.download = `capo-${state.player}-turn-${state.turn}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); st.filed = state.turn; banner(state); };
+  const file = (state) => { saveTo("story", SAVE_NAMES.story(state), state, x.toast); st.filed = state.turn; banner(state); };
   /** A bar across the top while the game is not saved: it stays until a save works. */
   function banner(state) {
     bar?.remove(); bar = null;
