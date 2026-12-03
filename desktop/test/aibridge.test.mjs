@@ -3,7 +3,7 @@
 // 127.0.0.1. Run with: node --test "desktop/test/*.test.mjs"
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { Agent, createServer, request } from "node:http";
 import { createServer as netServer } from "node:net";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -143,4 +143,30 @@ test("a Capo bridge with our tokens already on the port is used, not stopped", a
   assert.equal((await second.call("/capo/hello")).body.bridge, "capo-bridge");
   await second.stop();
   assert.equal((await ab.call("/capo/hello")).ok, true, "the first bridge still runs");
+});
+
+test("stop closes every open connection at once: a kept-alive client, a listen it did not relay, an AI app waiting", async (t) => {
+  const { ab } = await fresh(t);
+  const { port, connect } = await ab.start();
+  const { page } = await tokensOf(ab);
+  const agent = new Agent({ keepAlive: true, keepAliveMsecs: 60000 });
+  t.after(() => agent.destroy());
+  const get = (p, keep) => new Promise((ok, no) => {
+    const req = request({ host: "127.0.0.1", port, path: p, agent, headers: { Authorization: `Bearer ${page}` } }, (res) => {
+      if (keep) { ok(res); return; }
+      res.resume(); res.on("end", () => ok(res.statusCode));
+    });
+    req.on("error", no); req.end();
+  });
+  assert.equal(await get("/capo/hello"), 200); // its socket stays open, idle, in the agent
+  const listen = await get("/capo/listen", true); // a stream the shell did not relay
+  const ended = new Promise((ok) => { listen.on("close", ok); listen.on("error", ok); listen.resume(); });
+  const waiting = mcp(connect.url, connect.token, "tools/call", { name: "capo_next", arguments: { wait: 50 } }).catch((e) => e);
+  await new Promise((r) => setTimeout(r, 50));
+  const t0 = Date.now();
+  await ab.stop();
+  await ended;
+  await waiting;
+  assert.ok(Date.now() - t0 < 1000, `stop took ${Date.now() - t0} ms`);
+  assert.equal(await canListen(port), true);
 });

@@ -256,8 +256,9 @@ async function main(argv) {
   const quit = () => { bridge.close(); server.close(); server.closeAllConnections?.(); };
   server.on("error", async (e) => {
     if (e.code !== "EADDRINUSE") { say(`The bridge could not start: ${e.message}`); process.exitCode = 1; return; }
-    // the port is taken. If it is another Capo bridge with our tokens and an AI app started us, pass the app's calls on to it
-    const at = `http://127.0.0.1:${port}`, ours = await fetch(`${at}/capo/hello`, { headers: { Authorization: `Bearer ${tokens.page}` } }).then((r) => r.ok && r.json()).then((j) => j?.bridge === "capo-bridge").catch(() => false);
+    // the port is taken. If it is another Capo bridge with our tokens and an AI app started us, pass the app's calls on to it.
+    // Something else that takes the connection and never answers is given three seconds, so the script never hangs here.
+    const at = `http://127.0.0.1:${port}`, ours = await fetch(`${at}/capo/hello`, { headers: { Authorization: `Bearer ${tokens.page}` }, signal: AbortSignal.timeout(3000) }).then((r) => r.ok && r.json()).then((j) => j?.bridge === "capo-bridge").catch(() => false);
     if (!piped || !ours) { say(ours ? `A Capo bridge is already running on port ${port}. Use that one, or stop it first.` : `Port ${port} is in use by something else. Try --port with another number, and give Capo the same number.`); process.exitCode = 1; return; }
     say(`A Capo bridge is already running on port ${port}: passing this app's calls on to it.`);
     stdio(async (m) => { const r = await fetch(`${at}/mcp`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: `Bearer ${tokens.client}` }, body: JSON.stringify(m) }); return r.status === 202 ? null : r.json(); }, process.stdin, process.stdout);
