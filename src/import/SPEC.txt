@@ -106,9 +106,10 @@ On a matched map, our countries left with no province go in `alt.gone`.
 
 ## 9. Credit
 
-Every import writes a `credit` block:
-`{title, author, map, source, post, licence: {id, name, url} | null, changes: "Changes were made by import."}`.
-URLs are kept only when they start with `https://`. `keepCredit` checks a block read back from a file.
+Every import writes the scenario's `credit` field (src/story/scenarios.js, `checkCredit`):
+`{author, title, source, licence, licenceUrl, changes: "Changes were made by import."}`. The map's credit
+joins the author; the post id is dropped. `source` and `licenceUrl` keep only `https://` addresses, shown as
+plain text. The field survives every save, pack and shelf entry.
 A licence of CC BY 4.0 or CC0 lets the scenario go on the shelf. No licence: for the player's own use only.
 
 ## 10. The report card
@@ -127,11 +128,9 @@ credit, notes}`. The receipt: `{kept, rewrite, dropped, trimmed}`.
 
 ## Open questions
 
-1. **Does capo-scenario v1 keep an unknown `credit` field on re-export?** Answered in code: no.
-   `checkScenario` rebuilds the scenario from known fields only, so `credit` is dropped on open,
-   and `scenarioFrom` never writes it. The format must gain the field (read with `keepCredit`, written by
-   `scenarioFrom`, and carried through games and the shelf) before the importer ships. Phase 0 leaves
-   `src/story` untouched; the test pins today's behaviour.
+1. **Does capo-scenario v1 keep an unknown `credit` field on re-export?** It did not. Settled: v1 gained an
+   optional `credit` field, checked by `checkCredit`, kept by `checkScenario` and `scenarioFrom`, and carried
+   through games, saves, packs and the shelf. Old readers drop it and still open the file.
 2. The seven band edges are ours, not theirs. The notes give the range and the count, not the edges.
 3. The ten treaty type names are not in the notes. Folding goes by words until they are.
 4. Where relations, treaties and wars sit in a bundle is not in the notes. Phase 0 reads `world.relations`
@@ -144,7 +143,7 @@ credit, notes}`. The receipt: `{kept, rewrite, dropped, trimmed}`.
 8. Format 1 codes that are also our codes are read as ours. A code reused for another country
    (their registry giving a different name) is not caught yet.
 9. A start before year 0 cannot be held by v1. Refused for now.
-10. The shelf refuses URLs; the credit's `source` and licence `url` are URLs. Keep them as plain text,
-    or let the shelf allow them inside `credit` only.
+10. The shelf refuses URLs. Settled (ruling 162): `https://` addresses are allowed in `credit.source` and
+    `credit.licenceUrl` only, shown as plain text; switch `CREDIT_LINKS_ON_SHELF` in src/story/shelf.js.
 11. A crosswalk table for their stock world (region id to province id) needs the boundary set's terms read first.
 12. Zip bundles and base64 maps over 4 million characters need the zip path (later).
