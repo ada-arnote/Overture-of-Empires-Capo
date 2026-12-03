@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YhpMK1C69RrGhQxPB17wMddqsBnaIEuEW2GL8M0nyA0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ydiHhkCl3EMy/7T/faDjR2zJfEpbkmG537g/qf0jbX4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The Island Fable · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3787,7 +3787,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "2a89cd42";
+const BUILD = "a2610865";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -3888,79 +3888,15 @@ function footer() {
 
 $x.footer = footer;
 return $x; })({});
-$m[33] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Games played by pasting a link. The whole game is in the part after #, which browsers do not send to the host.
-// With a password the game is locked (AES-GCM, the key made from the password by PBKDF2) before it goes in the link.
-const { Refusal } = $m[7];
-const { SITE_URL } = $m[31];
-
-const ID = 6, SALT = 16, IV = 12, ROUNDS = 250000, PLACE = "capo-link-";
-const broken = () => new Refusal("link", "that link is broken or not complete");
-const canLock = () => !!globalThis.crypto?.subtle;
-
-const to64 = (b) => btoa(Array.from(b, (x) => String.fromCharCode(x)).join("")).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-function from64(t) {
-  try { return Uint8Array.from(atob(t.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0)); } catch { throw broken(); }
-}
-const join = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
-async function keyOf(password, salt) {
-  const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(password.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: ROUNDS }, raw, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-}
-
-const newId = () => to64(crypto.getRandomValues(new Uint8Array(ID)));
-
-/** The address to paste. A page opened as a file would show a folder of this computer, so it uses the public address instead. */
-async function makeLink(page, id, bytes, password = "") {
-  const at = location.protocol === "file:" ? `${SITE_URL}${page}.html` : location.origin + location.pathname, name = from64(id);
-  if (!password) return `${at}#t=${to64(join([0], name, bytes))}`;
-  const salt = crypto.getRandomValues(new Uint8Array(SALT)), iv = crypto.getRandomValues(new Uint8Array(IV));
-  const shut = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: name }, await keyOf(password, salt), bytes));
-  return `${at}#t=${to64(join([1], name, salt, iv, shut))}`;
-}
-
-/** Read a pasted link. Returns { id, locked, open(password) -> bytes }. */
-function readLink(text) {
-  const m = String(text).trim().match(/#t=([\w-]{12,60000})/);
-  if (!m) throw new Refusal("link", "that is not a game link from Overture of Empires");
-  const b = from64(m[1]), name = b.subarray(1, 1 + ID), rest = b.subarray(1 + ID), id = to64(name);
-  if (b.length < 2 + ID || b[0] > 1) throw broken();
-  if (!b[0]) return { id, locked: false, open: async () => rest };
-  if (rest.length < SALT + IV + 17) throw broken();
-  return {
-    id, locked: true,
-    async open(password) {
-      if (!canLock()) throw new Refusal("link", "this browser cannot open a game with a password");
-      try {
-        return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: rest.subarray(SALT, SALT + IV), additionalData: name }, await keyOf(password, rest.subarray(0, SALT)), rest.subarray(SALT + IV)));
-      } catch { throw new Refusal("password", "that is not the password, or the link was changed"); }
-    },
-  };
-}
-
-/** Link games kept in this browser: { game, save, kinds, roles, pass, floor, when }. */
-const linkGames = {
-  get(id) { try { return JSON.parse(localStorage.getItem(PLACE + id) || "null"); } catch { return null; } },
-  put(id, r) { try { localStorage.setItem(PLACE + id, JSON.stringify(r)); } catch { /* the links themselves still hold the game */ } },
-  drop(id) { try { localStorage.removeItem(PLACE + id); } catch { /* nothing to remove */ } },
-  list(game) {
-    try {
-      return Object.keys(localStorage).filter((k) => k.startsWith(PLACE)).map((k) => ({ id: k.slice(PLACE.length), ...this.get(k.slice(PLACE.length)) })).filter((r) => r.game === game).sort((a, b) => (b.when || 0) - (a.when || 0));
-    } catch { return []; }
-  },
-};
-
-$x.canLock = canLock; $x.newId = newId; $x.makeLink = makeLink; $x.readLink = readLink; $x.linkGames = linkGames;
-return $x; })({});
-$m[34] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
 // a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
-// it asks info().can. In the app it also passes through keys, ai and aibridge: a key goes in and never comes back, the
-// shell makes each AI call and adds the key, and it relays the page's calls to the Capo bridge with a token the page
-// never sees. The web has none of these and its can does not name them: site/ai.js and site/aimore.js do as before.
+// it asks info().can. In the app it also passes through keys, ai, aibridge and update: a key goes in and never comes
+// back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
+// page never sees, and update tells of a newer version and installs it. The web has none of these and its can does not
+// name them: site/ai.js and site/aimore.js do as before.
 const { VERSION } = $m[31];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
@@ -4001,7 +3937,7 @@ function webBridge(env = globalThis) {
 function makeBridge(host = globalThis) {
   const shell = host.bridge;
   if (!shell) return webBridge(host);
-  const k = shell.keys, a = shell.ai, m = shell.aibridge;
+  const k = shell.keys, a = shell.ai, m = shell.aibridge, u = shell.update;
   return Object.freeze({
     info: () => shell.info(),
     saves: Object.freeze({
@@ -4016,6 +3952,8 @@ function makeBridge(host = globalThis) {
     // usage() gives the cost panel's counts: calls, tokens, times and results, never a key, a prompt or a reply.
     ...(a && { ai: Object.freeze({ ask: (route, prompt, opts) => a.ask(route, prompt, opts), cancel: (askId) => a.cancel(askId), setAddress: (preset, base) => a.setAddress(preset, base), ...(a.models && { models: (preset) => a.models(preset) }), ...(a.usage && { usage: () => a.usage() }) }) }),
     // call(at, body, { id, onLine }): one of the page's /capo/ calls; a streamed answer's lines go to onLine (true stops)
+    // the app's update check: status() is what it found, apply() installs a ready version (the shell asks first)
+    ...(u && { update: Object.freeze({ status: () => u.status(), apply: () => u.apply() }) }),
     ...(m && { aibridge: Object.freeze({ start: () => m.start(), stop: () => m.stop(), status: () => m.status(), call: (at, body, o) => m.call(at, body, o), cancel: (id) => m.cancel(id) }) }),
   });
 }
@@ -4045,12 +3983,141 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[35] = (($x) => {
+$m[34] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The words a page says differently in the app and on the website, and with a mouse or a finger.
+// The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
+// A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
+const { bridge } = $m[35];
+
+/** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
+function wordsFor(app, touch) {
+  return Object.freeze({
+    app, touch,
+    tap: touch ? "tap" : "click", Tap: touch ? "Tap" : "Click", tapping: touch ? "tapping" : "clicking", Tapping: touch ? "Tapping" : "Clicking",
+    zoom: touch ? "Pinch with two fingers to zoom, and drag the map." : "Scroll to zoom, and drag the map.",
+    here: app ? "in the app" : "in this browser", // where games and settings are kept
+    keeper: app ? "The app" : "This browser", // what keeps them, at the start of a sentence
+    site: app ? "the app" : "this site",
+    brand: app ? "Overture of Empires" : "Overture of Empires: Capo",
+    home: app ? "home.html" : "./", // All games: the app's own Home, or the website's front page
+  });
+}
+
+/** Is the main pointer a finger? */
+const touchOf = (host = globalThis) => { try { return !!host.matchMedia?.("(pointer: coarse)").matches; } catch { return false; } };
+
+let now = wordsFor(!!globalThis.bridge, touchOf());
+/** The words as best known now. */
+const wording = () => now;
+/** The words once the bridge has answered. */
+const wordingReady = (b = bridge, host = globalThis) => Promise.resolve().then(() => b.info()).then((i) => i?.kind === "desktop", () => false).then((app) => (now = wordsFor(app, touchOf(host))));
+
+// Longer lines, written in the website's words with a finger in mind, said through say(): in the app "this browser"
+// becomes "the app", and with a mouse a tap becomes a click and "pinch or scroll" just "scroll". Longer phrases go first.
+const PLACE = [
+  [/\bthis site keeps in this browser\b/g, "the app keeps"],
+  [/\bkept on this site\b/g, "kept in the app"],
+  [/\b(join|joins) your browser straight to\b/g, "$1 your game straight to"],
+  [/\byour browsers (are joined|talk)\b/g, "your games $1"],
+  [/\b([Tt])his browser\b/g, (_, t) => `${t}he app`],
+  [/\b([Tt])his site\b/g, (_, t) => `${t}he app`],
+  [/\bclosing the page\b/g, "closing the app"],
+  [/\bIf the browser\b/g, "If the app"],
+  // the app reaches a server on this computer itself: no browser asks about devices on the network
+  [/ ?(?:If your browser asks|Your browser may also ask) whether this page may reach devices on your network[:,] allow it\./g, ""],
+  [/ ?Allow the browser's question about devices on your network\./g, ""],
+];
+const HAND = [
+  [/\b(?:pinch or scroll|scroll or pinch)\b/g, "scroll"],
+  [/\bthe wheel or two fingers\b/g, "the wheel"],
+  [/\b([Tt])ap(s|ped|ping)?\b/g, (_, t, end) => `${t === "T" ? "C" : "c"}lick${{ ped: "ed", ping: "ing" }[end] ?? end ?? ""}`],
+];
+const swap = (rules, t) => rules.reduce((s, [from, to]) => s.replace(from, to), t);
+/** A line in the words w gives: the app's place words when w.app, a mouse's when not w.touch. */
+const sayIn = (w, text) => { let t = String(text); if (w.app) t = swap(PLACE, t); if (!w.touch) t = swap(HAND, t); return t; };
+/** A line in the words as best known now. */
+const say = (text) => sayIn(now, text);
+/** One of two lines: the website's, or the app's. */
+const pick = (web, inApp) => (now.app ? inApp : web);
+let asked = null;
+/** Settles once the bridge has answered (asked once): a page that draws its words at once waits for it first. */
+const known = () => (asked ??= wordingReady());
+
+$x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
+return $x; })({});
+$m[33] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Games played by pasting a link. The whole game is in the part after #, which browsers do not send to the host.
+// With a password the game is locked (AES-GCM, the key made from the password by PBKDF2) before it goes in the link.
+const { Refusal } = $m[7];
+const { SITE_URL } = $m[31];
+const { say } = $m[34];
+
+const ID = 6, SALT = 16, IV = 12, ROUNDS = 250000, PLACE = "capo-link-";
+const broken = () => new Refusal("link", "that link is broken or not complete");
+const canLock = () => !!globalThis.crypto?.subtle;
+
+const to64 = (b) => btoa(Array.from(b, (x) => String.fromCharCode(x)).join("")).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+function from64(t) {
+  try { return Uint8Array.from(atob(t.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0)); } catch { throw broken(); }
+}
+const join = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+async function keyOf(password, salt) {
+  const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(password.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: ROUNDS }, raw, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+
+const newId = () => to64(crypto.getRandomValues(new Uint8Array(ID)));
+
+/** The address to paste. A page opened as a file would show a folder of this computer, so it uses the public address instead. */
+async function makeLink(page, id, bytes, password = "") {
+  const at = location.protocol === "file:" ? `${SITE_URL}${page}.html` : location.origin + location.pathname, name = from64(id);
+  if (!password) return `${at}#t=${to64(join([0], name, bytes))}`;
+  const salt = crypto.getRandomValues(new Uint8Array(SALT)), iv = crypto.getRandomValues(new Uint8Array(IV));
+  const shut = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: name }, await keyOf(password, salt), bytes));
+  return `${at}#t=${to64(join([1], name, salt, iv, shut))}`;
+}
+
+/** Read a pasted link. Returns { id, locked, open(password) -> bytes }. */
+function readLink(text) {
+  const m = String(text).trim().match(/#t=([\w-]{12,60000})/);
+  if (!m) throw new Refusal("link", "that is not a game link from Overture of Empires");
+  const b = from64(m[1]), name = b.subarray(1, 1 + ID), rest = b.subarray(1 + ID), id = to64(name);
+  if (b.length < 2 + ID || b[0] > 1) throw broken();
+  if (!b[0]) return { id, locked: false, open: async () => rest };
+  if (rest.length < SALT + IV + 17) throw broken();
+  return {
+    id, locked: true,
+    async open(password) {
+      if (!canLock()) throw new Refusal("link", say("this browser cannot open a game with a password"));
+      try {
+        return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: rest.subarray(SALT, SALT + IV), additionalData: name }, await keyOf(password, rest.subarray(0, SALT)), rest.subarray(SALT + IV)));
+      } catch { throw new Refusal("password", "that is not the password, or the link was changed"); }
+    },
+  };
+}
+
+/** Link games kept in this browser: { game, save, kinds, roles, pass, floor, when }. */
+const linkGames = {
+  get(id) { try { return JSON.parse(localStorage.getItem(PLACE + id) || "null"); } catch { return null; } },
+  put(id, r) { try { localStorage.setItem(PLACE + id, JSON.stringify(r)); } catch { /* the links themselves still hold the game */ } },
+  drop(id) { try { localStorage.removeItem(PLACE + id); } catch { /* nothing to remove */ } },
+  list(game) {
+    try {
+      return Object.keys(localStorage).filter((k) => k.startsWith(PLACE)).map((k) => ({ id: k.slice(PLACE.length), ...this.get(k.slice(PLACE.length)) })).filter((r) => r.game === game).sort((a, b) => (b.when || 0) - (a.when || 0));
+    } catch { return []; }
+  },
+};
+
+$x.canLock = canLock; $x.newId = newId; $x.makeLink = makeLink; $x.readLink = readLink; $x.linkGames = linkGames;
+return $x; })({});
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
 // is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
-const { bridge } = $m[34];
+const { bridge } = $m[35];
 
 const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
 
@@ -4200,7 +4267,7 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[36] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
@@ -4342,7 +4409,7 @@ function coach(T, L, key, go) {
 
 $x.coach = coach;
 return $x; })({});
-$m[37] = (($x) => {
+$m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
@@ -4371,7 +4438,7 @@ function shelfCredits() {
 
 $x.shelf = shelf; $x.shelfCredits = shelfCredits;
 return $x; })({});
-$m[38] = (($x) => {
+$m[39] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -4473,7 +4540,7 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[40] = (($x) => {
+$m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
@@ -4783,11 +4850,11 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
 
 $x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[41] = (($x) => {
+$m[42] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
 // player's sound switch and volume (site/shell.js), and silent until a press has woken them.
-const { audio, settings } = $m[38];
+const { audio, settings } = $m[39];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -4886,7 +4953,7 @@ function voice(key, events, move, p, moving, at = {}) {
 
 $x.CUES = CUES; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
-$m[39] = (($x) => {
+$m[40] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion and sound for the table games: what each game's events look like as they happen, played over the board.
 // The rules have already moved when this is called, and the panel already shows where things stand: nothing here holds up a
@@ -4894,9 +4961,9 @@ $m[39] = (($x) => {
 // person can act meanwhile), and a bot waits for the moment to be told (stageLeft) before its next move. With motion reduced
 // (the setting, or the system's wish) nothing moves; with the sound off nothing sounds. The camera follows a rival's move only
 // while the player has not moved the map lately.
-const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[40];
-const { settings } = $m[38];
-const { voice } = $m[41];
+const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[41];
+const { settings } = $m[39];
+const { voice } = $m[42];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
 let ends = 0, run = null, walkIn = 0, gate = { m: null, at: -1 }; // p12: when the moment being told is over; the fight being thrown, and when its army walks in; where the toll gate stood
@@ -5168,7 +5235,7 @@ function hail(box, colours) {
 
 $x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
 return $x; })({});
-$m[42] = (($x) => {
+$m[43] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
@@ -5179,6 +5246,7 @@ const { Refusal, createMatch, createSession, openSave, packGame } = $m[7];
 const { DIFFERENT } = $m[15];
 const { LIVE_ADDRESSES } = $m[31];
 const { makeLink, readLink } = $m[33];
+const { say: spoken } = $m[34];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, HAND = "capo-live-reply", MOST = 2000000;
 const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
@@ -5193,7 +5261,7 @@ async function squeeze(text) {
 }
 async function unsqueeze(b) {
   if (b[0] === 0) return new TextDecoder().decode(b.subarray(1));
-  if (b[0] !== 1 || typeof DecompressionStream !== "function") throw new Refusal("live", "this browser cannot read that invitation");
+  if (b[0] !== 1 || typeof DecompressionStream !== "function") throw new Refusal("live", spoken("this browser cannot read that invitation"));
   try { return new TextDecoder().decode(await pipe(b.subarray(1), new DecompressionStream("deflate-raw"))); } catch { throw new Refusal("live", "that invitation is broken or not complete"); }
 }
 /** Wait until the browser has found its addresses, or a few seconds: a slow or blocked STUN service only loses the outside address. */
@@ -5276,7 +5344,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
       else if (s === "disconnected") { clearTimeout(shaky); shaky = setTimeout(() => { if (wire?.pc === pc && pc.connectionState !== "connected") dropped(); }, SHAKY); }
       else if (s === "failed" || s === "closed") {
         if (wire.open) dropped();
-        else { end(); fallback("No direct path was found between the two browsers. About one pair in five needs a relay, which this site does not have yet."); }
+        else { end(); fallback(spoken("No direct path was found between the two browsers. About one pair in five needs a relay, which this site does not have yet.")); }
       }
     });
   }
@@ -5299,7 +5367,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
       const was = w.session.up();
       try {
         w.session.receive(x);
-        if (!was && w.session.up()) { toast(`Live with ${other()}: your browsers are joined directly.`); T.refresh(); } // both sides now stand at the same move
+        if (!was && w.session.up()) { toast(spoken(`Live with ${other()}: your browsers are joined directly.`)); T.refresh(); } // both sides now stand at the same move
       } catch (err) { if (!(err instanceof Refusal)) throw err; end(); fallback("The other browser sent something the rules do not allow, so live play stopped."); }
     };
     dc.onclose = () => { if (wire === w && w.open) dropped(); };
@@ -5335,14 +5403,14 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
       await gathered(pc);
       const pass = T.link.pass, game = await makeLink(G.key, T.link.id, packGame(T.match, T.link.roles, T.look), pass);
       url = `${game}&o=${blobOf(await makeLink(G.key, T.link.id, await squeeze(pc.localDescription.sdp), pass))}`;
-    } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${e.message}.` : "This browser could not make an invitation for live play."; } return; }
+    } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${e.message}.` : spoken("This browser could not make an invitation for live play."); } return; }
     if (wire !== w) return;
     w.waiting = true;
     const reply = el("textarea"), named = el("label", undefined, "stack"), status = el("p", "", "line");
     reply.rows = 2; reply.className = "paste"; reply.placeholder = "Paste the reply here";
     named.append(el("span", `The reply from ${other()}`), reply);
     say.textContent = `Send this invitation to ${other()}. Opening it on their side makes a reply link; when it comes back, open it or paste it here.`;
-    box.append(...copyRow(url, "invitation"), named, button("Join", "main", () => answered(reply.value, status)), status, el("small", PRIVACY));
+    box.append(...copyRow(url, "invitation"), named, button("Join", "main", () => answered(reply.value, status)), status, el("small", spoken(PRIVACY)));
     listen(status);
   }
   /** The reply has come back: join, or fall back to links if no path is found. */
@@ -5359,7 +5427,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
       await w.pc.setRemoteDescription({ type: "answer", sdp });
     } catch (e) { status.textContent = e instanceof Refusal ? `${e.message[0].toUpperCase()}${e.message.slice(1)}.` : "That reply could not be read."; return false; }
     status.textContent = "Joining...";
-    w.timer = setTimeout(() => { if (wire === w && !w.open) { end(); fallback("No direct path was found between the two browsers. About one pair in five needs a relay, which this site does not have yet."); } }, OPEN);
+    w.timer = setTimeout(() => { if (wire === w && !w.open) { end(); fallback(spoken("No direct path was found between the two browsers. About one pair in five needs a relay, which this site does not have yet.")); } }, OPEN);
     return true;
   }
   /** A reply opened in another tab of this browser is handed to the tab that is waiting for it. */
@@ -5375,8 +5443,8 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
     const o = offerIn;
     offerIn = null;
     const box = el("div", undefined, "stack"), say = el("p", `${other()} asks to play this game live, straight between your two browsers.`);
-    if (!canLive()) { box.append(say, el("p", "This browser cannot play live. The game goes on by links.")); sheet("Play live", box); return; }
-    box.append(say, el("small", PRIVACY), el("small", FAIR));
+    if (!canLive()) { box.append(say, el("p", spoken("This browser cannot play live. The game goes on by links."))); sheet("Play live", box); return; }
+    box.append(say, el("small", spoken(PRIVACY)), el("small", FAIR));
     const go = button("Play live", "main", () => reply(o.o, box, say)), no = button("By links instead", "quiet", () => { end(); closeSheet(); });
     const row = el("div", undefined, "go");
     row.append(no, go);
@@ -5397,7 +5465,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
       await gathered(pc);
       const at = await makeLink(G.key, T.link.id, await squeeze(pc.localDescription.sdp), T.link.pass);
       url = at.replace("#t=", "#a=");
-    } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${e.message[0].toUpperCase()}${e.message.slice(1)}.` : "This browser could not answer the invitation. The game goes on by links."; } return; }
+    } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${e.message[0].toUpperCase()}${e.message.slice(1)}.` : spoken("This browser could not answer the invitation. The game goes on by links."); } return; }
     if (wire !== w) return;
     say.textContent = `Send this reply to ${other()}. The game starts live as soon as they open it.`;
     box.append(...copyRow(url, "reply"), el("p", `Waiting for ${other()}...`, "line"), button("Play by links instead", "quiet", () => { end(); closeSheet(); }));
@@ -5422,7 +5490,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
         let took = false;
         ch.onmessage = (e) => { if (e.data?.took) { took = true; ch.close(); sheet("Reply handed over", el("p", "Your game in the other tab has the reply and is joining. You can close this tab.")); } };
         ch.postMessage({ a: hash });
-        setTimeout(() => { if (took) return; ch.close(); sheet("A reply for live play", el("p", "No game in this browser is waiting for this reply. Paste it into the game that sent the invitation, in the Play live window.")); }, 1500);
+        setTimeout(() => { if (took) return; ch.close(); sheet("A reply for live play", el("p", spoken("No game in this browser is waiting for this reply. Paste it into the game that sent the invitation, in the Play live window."))); }, 1500);
         return true;
       }
       const o = hash.match(/^#t=([\w-]{12,60000})&o=([\w-]{12,60000})/);
@@ -5440,18 +5508,18 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
     /** The Link play tab's part. */
     box() {
       if (!T.link || T.demo) return [];
-      if (on()) return [el("p", `Live with ${other()}: your browsers are joined directly, and every move goes across at once.`), button("Leave live play", "quiet", () => { end(); closeSheet(); fallback("You left live play."); })];
+      if (on()) return [el("p", spoken(`Live with ${other()}: your browsers are joined directly, and every move goes across at once.`)), button("Leave live play", "quiet", () => { end(); closeSheet(); fallback("You left live play."); })];
       if (!fits()) return T.realtime() ? [el("p", "Live play is for games by turns. A game on the clock goes by links for now.")] : [];
       if (!allowed()) return []; // gate hook
-      if (!canLive()) return [el("p", "This browser cannot play live.")];
-      return [el("p", `Play live: join your browser straight to ${other()}'s, so every move goes across at once. ${FAIR}`), button("Play live", "quiet", invite)];
+      if (!canLive()) return [el("p", spoken("This browser cannot play live."))];
+      return [el("p", spoken(`Play live: join your browser straight to ${other()}'s, so every move goes across at once. ${FAIR}`)), button("Play live", "quiet", invite)];
     },
   };
 }
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[45] = (($x) => {
+$m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -5484,14 +5552,14 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[44] = (($x) => {
+$m[45] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address
 // (one exception, behind CREDIT_LINKS_ON_SHELF: the two addresses in a scenario's credit).
-const { crosses } = $m[45];
+const { crosses } = $m[46];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -5627,15 +5695,15 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[43] = (($x) => {
+$m[44] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[44];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[45];
 const { SOURCE_URL } = $m[31];
-const { SAVE_NAMES, webBridge } = $m[34];
+const { SAVE_NAMES, webBridge } = $m[35];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -5769,7 +5837,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[48] = (($x) => {
+$m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -5816,7 +5884,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[47] = (($x) => {
+$m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -5827,7 +5895,7 @@ $m[47] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[48];
+const { CATALOGUE, TARGETS } = $m[49];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -5863,16 +5931,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[46] = (($x) => {
+$m[47] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
 const { WEB_TRIM } = $m[31];
-const { bridge } = $m[34];
-const { WHY, gate } = $m[47];
-const { CATALOGUE, TARGETS } = $m[48];
+const { bridge } = $m[35];
+const { WHY, gate } = $m[48];
+const { CATALOGUE, TARGETS } = $m[49];
 
-$x.WHY = $m[47].WHY;
+$x.WHY = $m[48].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -5915,38 +5983,6 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
-$m[49] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// The few words a table page says differently in the app and on the website, and with a mouse or a finger.
-// The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
-// A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[34];
-
-/** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
-function wordsFor(app, touch) {
-  return Object.freeze({
-    app, touch,
-    tap: touch ? "tap" : "click", Tap: touch ? "Tap" : "Click", tapping: touch ? "tapping" : "clicking", Tapping: touch ? "Tapping" : "Clicking",
-    zoom: touch ? "Pinch with two fingers to zoom, and drag the map." : "Scroll to zoom, and drag the map.",
-    here: app ? "in the app" : "in this browser", // where games and settings are kept
-    keeper: app ? "The app" : "This browser", // what keeps them, at the start of a sentence
-    site: app ? "the app" : "this site",
-    brand: app ? "Overture of Empires" : "Overture of Empires: Capo",
-    home: app ? "home.html" : "./", // All games: the app's own Home, or the website's front page
-  });
-}
-
-/** Is the main pointer a finger? */
-const touchOf = (host = globalThis) => { try { return !!host.matchMedia?.("(pointer: coarse)").matches; } catch { return false; } };
-
-let now = wordsFor(!!globalThis.bridge, touchOf());
-/** The words as best known now. */
-const wording = () => now;
-/** The words once the bridge has answered. */
-const wordingReady = (b = bridge, host = globalThis) => Promise.resolve().then(() => b.info()).then((i) => i?.kind === "desktop", () => false).then((app) => (now = wordsFor(app, touchOf(host))));
-
-$x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady;
-return $x; })({});
 $m[17] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
@@ -5957,22 +5993,22 @@ const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[24];
 const { footer } = $m[30];
 const { canLock, linkGames, makeLink, newId, readLink } = $m[33];
 const { BUILD, SOURCE_URL, VERSION } = $m[31];
-const { SAVE_NAMES, saveTo } = $m[34];
-const { openHanded, pickSave, wayIn } = $m[35];
-const { coach } = $m[36];
+const { SAVE_NAMES, saveTo } = $m[35];
+const { openHanded, pickSave, wayIn } = $m[36];
+const { coach } = $m[37];
 // figures hook
-const { shelfCredits } = $m[37];
-const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[38];
+const { shelfCredits } = $m[38];
+const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[39];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, stageLeft, stir } = $m[39];
+const { hail, stageLeft, stir } = $m[40];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[42];
+const { liveLink } = $m[43];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[43];
+const { shareView, shelfView } = $m[44];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[46];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[47];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
-const { wording, wordingReady } = $m[49];
+const { wording, wordingReady } = $m[34];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -7082,7 +7118,7 @@ const { ICONS, RGB } = $m[17];
 // reading hook (p10-reading)
 const { legend } = $m[28];
 // figures hook
-const { shelf } = $m[37];
+const { shelf } = $m[38];
 
 /** The seats' patterns for the still board, the same six as on the moving board and the score bar: /, dots, |, x, \, -. */
 function patterns(make, f) {
@@ -7222,7 +7258,7 @@ const { createMatch } = $m[7];
 const { $, NAMES, PAPER, RGB, createTable, el, radio, sheet, toast } = $m[17];
 const { hexBoard } = $m[50];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-const { wording } = $m[49];
+const { wording } = $m[34];
 
 const SEA = [72, 110, 122], SHALLOW = [98, 138, 146], GRASS = [[150, 186, 104], [142, 180, 98], [158, 190, 112]], RANK = ["", "Scout", "Guard", "Captain", "Marshal"];
 let source = null, where = null, build = "raise", give = null, sure = false; // source: "h12" a hall, "u7" a unit; give: the concede button, sure: tapped once

@@ -28,7 +28,8 @@ import { shelfCredits } from "./shelf.js";
 import { guard } from "./guard.js";
 // mcp and plugins hook: orders an AI app proposes through the bridge, and scenario packs (site/aimore.js, src/story/plugins.js)
 import { aiHost } from "./aimore.js";
-import { SAVE_NAMES, bridge, saveTo } from "./bridge.js";
+import { SAVE_NAMES, saveTo } from "./bridge.js";
+import { known as wordsKnown, pick as either, say as said } from "./words.js";
 // desktop hook (p14-open): in the app, opening a save lists the app's saves first
 import { openHanded, pickSave, wayIn } from "./savelist.js";
 import { checkPack } from "../src/story/plugins.js";
@@ -54,11 +55,8 @@ const KEEP = "capo-game-1";
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text, on, cls = "plain") => { const b = el("button", text, cls); b.type = "button"; b.onclick = on; return b; };
-// In the app (the bridge says kind "desktop") the page speaks of the app and of clicks, not of this browser and taps.
-// The answer is in before the first screen is drawn: start() waits for it. On the website the words stay as they are.
-let app = false;
-const appKnown = Promise.resolve().then(() => bridge.info()).then((i) => { app = i?.kind === "desktop"; }, () => {});
-const said = (t) => (!app ? t : t.replace(/pinch or scroll|scroll or pinch/g, "scroll").replace(/\b([Tt])ap(s?)\b/g, (_, T, s) => `${T === "T" ? "C" : "c"}lick${s}`).replace(/in this browser/g, "in the app").replace(/This browser/g, "The app"));
+// The page writes the website's words; said() gives them in the app's words there (site/words.js). The answer is in
+// before the first screen is drawn: start() waits for it.
 const ICONS = {
   actions: "M4 20l4.5-1L19 8.5 15.5 5 5 15.5z M13.5 7l3.5 3.5",
   chats: "M4 5h11v8H9l-4 3v-3H4z M18 9h2v8h-1.5v3l-3-3H11v-2",
@@ -304,7 +302,7 @@ async function openPack(raw) {
 /** The way back to every game, when this page has one (the double-click copy does not). In the app it is the app's Home. */
 function home() {
   const a = $("homelink").querySelector("a"), p = el("p", undefined, "note");
-  if (a) { const b = a.cloneNode(true); b.textContent = "Back to all games"; if (app) b.setAttribute("href", "../site/home.html"); /* from site/ and from the built play/ copy alike */ p.append(b); }
+  if (a) { const b = a.cloneNode(true); b.textContent = "Back to all games"; const to = either(null, "../site/home.html"); if (to) b.setAttribute("href", to); /* from site/ and from the built play/ copy alike */ p.append(b); }
   return p;
 }
 
@@ -1207,7 +1205,7 @@ function gameSheet(box) {
     sharing = { type: "scenario", game: "capo", data: s, title: s.title, about: s.blurb, from: shelfFrom(), what: "this world as a scenario" }; open("shelf");
   }));
   const again = el("div", undefined, "row"); again.append(button("Show the guide", () => { open(null); guide(0); }));
-  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `${app ? "Kept in the app" : "Kept in this browser"}. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
+  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `${said("Kept in this browser")}. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
     el("h3", "Save the world as a scenario"), el("p", `A starting point others can play: today's date, who holds what, wars, treaties, story facts and might${state.custom ? `, and ${state.custom.name}` : ""}. Not your actions, chats or council.`, "note"), ...(state.credit ? [el("p", `It keeps the credit of the work this game began from. ${creditLine(state.credit)}`, "note")] : []), sTitle, sBlurb, sOpen, sRow,
     ...gameMore(X), // features hook: the scale of play, and the scenario's own beats
     aiPanel(route, toast), // how Capo reaches an AI: site/ai.js (p5-ai)
@@ -1386,8 +1384,8 @@ function attackBox(p) {
 }
 
 async function start() {
-  await appKnown; // the app's words and its Home, before anything is drawn
-  if (app) $("map").setAttribute("aria-label", said($("map").getAttribute("aria-label")));
+  await wordsKnown(); // the app's words and its Home, before anything is drawn
+  $("map").setAttribute("aria-label", said($("map").getAttribute("aria-label")));
   const kept = load();
   // presets hook: a kept game opens on its own world; anything else starts on the real one
   try { if (!(await enter(kept?.state?.world))) await enter(); } catch (e) { toast(`${e.message} Capo needs its web address, not a file opened by double-click.`); return; }

@@ -11,6 +11,7 @@ import { papers } from "../src/story/beats.js";
 import { NOTE, NOTE2 } from "../src/story/more.js";
 import { pactAnswer } from "../src/story/pacts.js";
 import { cardMore, reads, realmMore, sceneSheet } from "./court.js";
+import { say } from "./words.js";
 export { backMore, keepMore } from "../src/story/more.js";
 export { councilMore, dimBox, gameMore, knownFor, viewFill, viewTint, viewsInit } from "./court.js";
 /** The words a converted game is told, once: which round of rules it was saved before. */
@@ -57,7 +58,7 @@ export function realmSheet(box, x) {
     el("h3", "Crisis"), g.crisis ? rows(x, [crisisRow(x, "realm")]) : el("p", "None open. You can demand a province beside your own from its card. After quiet months the rules may open a crisis over land that changed hands or is in dispute.", "note"),
     el("h3", "Causes for war"), rows(x, mine, "None with your neighbours."),
     el("h3", "The press"), rows(x, papers(g, G).map(([n, s]) => `${n[0].toUpperCase()}${n.slice(1)}: ${s}.`)),
-    el("h3", "The reckoning"), rows(x, tale), button("Copy", async () => { try { await navigator.clipboard.writeText(tale.join("\n")); x.toast("Copied."); } catch { x.toast("This browser would not copy it."); } }));
+    el("h3", "The reckoning"), rows(x, tale), button("Copy", async () => { try { await navigator.clipboard.writeText(tale.join("\n")); x.toast("Copied."); } catch { x.toast(say("This browser would not copy it.")); } }));
 }
 
 /** What should be seen at the top of Actions: a converted game's note, a demand to answer, an ambition to choose. */

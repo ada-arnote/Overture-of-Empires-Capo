@@ -11,6 +11,7 @@ import { $, NAMES, createTable, el, radio, sheet, toast } from "./table.js";
 import { anchorOf, cellCode, tilePicture, turned } from "./squareboard.js";
 // tile hook: the tabletop look on the shared 3D layer, with the flat board as its fallback
 import { tileBoard } from "./tiletable.js";
+import { say } from "./words.js";
 
 const FEATURE = { lane: "lane", town: "town", meadow: "meadow", well: "well" };
 /** The placement being put together: which tile of the row, where, turned how, and a steward or none. */
@@ -86,9 +87,9 @@ const LESSON = {
   seed: "lesson 1", options: { style: "custom", seats: 2, choice: 1, meadows: false, seasons: 1, stewards: 6, length: "short", rest: "tile" }, kinds: ["you", "gentle"],
   steps: [
     { at: firstPlace, or: () => $("wheres"), done: (T, ev) => !!at || has(ev, "lay"), // a place chosen, or a tile laid some other way
-      say: "Your tile is in the panel. The lit squares are where it fits: every edge must meet its like, lane to lane, town to town, meadow to meadow. Tap one, or choose it in the Where list." },
+      say: () => say("Your tile is in the panel. The lit squares are where it fits: every edge must meet its like, lane to lane, town to town, meadow to meadow. Tap one, or choose it in the Where list.") },
     { at: () => $("spin"), next: true, done: (T, ev) => has(ev, "lay"),
-      say: "Tap the same square again, or press Turn it, to try each way it fits. Before you lay it, the panel says what it would score." },
+      say: () => say("Tap the same square again, or press Turn it, to try each way it fits. Before you lay it, the panel says what it would score.") },
     { at: () => ($("men").hidden ? $("wheres") : $("men")), done: (T, ev) => has(ev, "lay", (e) => e.put >= 0), next: (T) => !legal(T).some((m) => m.put !== NONE),
       say: "Now send a steward: choose a lane or town in the Steward list, then press Lay it. A steward claims the lane or town it stands on, if nobody holds it yet." },
     { at: () => $("seats"), next: true,
@@ -221,7 +222,7 @@ const TABLE = createTable({
   },
   rules: (_, p) => { const r = p?.rule || Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])); return [
     "Early: this is a first playable version. Where the device can draw it, the countryside stands on a table in 3D; the flat board is in Settings.",
-    `Each turn, ${r.choice > 1 ? `choose one of ${r.choice} tiles face up` : "take the tile drawn"} and lay it beside the countryside so that every edge matches the edge it meets: lane to lane, town to town, meadow to meadow. Lit places on the board show where it fits; tap one, tap it again to turn the tile, or use the list.`,
+    say(`Each turn, ${r.choice > 1 ? `choose one of ${r.choice} tiles face up` : "take the tile drawn"} and lay it beside the countryside so that every edge matches the edge it meets: lane to lane, town to town, meadow to meadow. Lit places on the board show where it fits; tap one, tap it again to turn the tile, or use the list.`),
     `Then you may send one of your stewards (${r.stewards} each) to a lane, town${r.meadows ? ", meadow" : ""} or well on the tile you laid, if nobody has one in it yet. Joining tiles later can bring two players into one feature.`,
     "A lane is finished when both its ends stop, at a junction, a well, a town's gate or by meeting itself. It scores 1 a tile, or 2 a tile when it runs between two different towns' gates.",
     "A town is finished when its wall is closed. It scores 2 a tile and 2 for each market (the blue flag).",
@@ -246,7 +247,7 @@ dailyButton.onclick = () => {
   const box = el("div", undefined, "stack"), yes = el("button", "Start today's board", "quiet danger");
   yes.type = "button";
   yes.onclick = () => { $("sheet").close(); go(); };
-  box.append(el("p", "Today's board is the same for everyone today: Traditional rules, you against the hard bot. This browser keeps one game at a time, so it takes the place of your game in progress."), yes);
+  box.append(el("p", say("Today's board is the same for everyone today: Traditional rules, you against the hard bot. This browser keeps one game at a time, so it takes the place of your game in progress.")), yes);
   sheet("Today's board", box, "Back");
 };
 $("title").querySelector(".links").append(dailyButton);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nMl2n1YtuKteYfvUp9qgRzIwa1FcP3aMPTri74bKEQ4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-D8tqkTrsFtjNDrNaqEdyKWTgxYUJzZ07bYbN0+c5Q6Y='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The world map · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3051,7 +3051,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "ddcfb515";
+const BUILD = "cfe4a824";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -3133,12 +3133,171 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
+$m[20] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
+// and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
+// a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
+// it asks info().can. In the app it also passes through keys, ai, aibridge and update: a key goes in and never comes
+// back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
+// page never sees, and update tells of a newer version and installs it. The web has none of these and its can does not
+// name them: site/ai.js and site/aimore.js do as before.
+const { VERSION } = $m[17];
+
+/** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
+function webBridge(env = globalThis) {
+  // the download, as the pages wrote it before: same file name, same JSON, the address let go after two seconds
+  function write(kind, name, data) {
+    const text = typeof data === "string" ? data : JSON.stringify(data), file = `${name}.json`;
+    const a = env.document.createElement("a");
+    a.href = env.URL.createObjectURL(new env.Blob([text], { type: "application/json" }));
+    a.download = file;
+    a.click();
+    env.setTimeout(() => env.URL.revokeObjectURL(a.href), 2000);
+    return Promise.resolve({ id: file });
+  }
+  // a file picker; the chosen file's JSON, or null if the player chose nothing. The id is not used on the web.
+  function read() {
+    return new Promise((done, fail) => {
+      const input = env.document.createElement("input");
+      Object.assign(input, { type: "file", accept: ".json,application/json", hidden: true });
+      input.onchange = async () => {
+        const f = input.files?.[0];
+        if (!f) return done(null);
+        try { done(JSON.parse(await f.text())); } catch { fail(new Error("not a JSON file")); }
+      };
+      input.addEventListener?.("cancel", () => done(null));
+      input.click();
+    });
+  }
+  return Object.freeze({
+    info: async () => ({ kind: "web", version: VERSION, can: ["info", "saves.write", "saves.read"] }),
+    saves: Object.freeze({ write, read }),
+  });
+}
+
+/** The bridge a page uses: the shell's when there is one, else the web's.
+ *  saves.write takes data, or JSON text already written (as some saves are); the web writes that text as it is,
+ *  and the app is given it parsed, since the shell takes plain JSON values. */
+function makeBridge(host = globalThis) {
+  const shell = host.bridge;
+  if (!shell) return webBridge(host);
+  const k = shell.keys, a = shell.ai, m = shell.aibridge, u = shell.update;
+  return Object.freeze({
+    info: () => shell.info(),
+    saves: Object.freeze({
+      write: (kind, name, data) => shell.saves.write(kind, name, typeof data === "string" ? JSON.parse(data) : data),
+      list: (kind) => shell.saves.list(kind),
+      read: (id) => shell.saves.read(id),
+      remove: (id) => shell.saves.remove(id),
+    }),
+    ...(k && { keys: Object.freeze({ set: (preset, key) => k.set(preset, key), has: (preset) => k.has(preset), forget: (preset) => k.forget(preset) }) }),
+    // ask's opts.onText(progress) hears a streamed reply; the shell passes on only the text, never the key.
+    // models(preset) lists a service's models for Check connection; the shell adds the key.
+    // usage() gives the cost panel's counts: calls, tokens, times and results, never a key, a prompt or a reply.
+    ...(a && { ai: Object.freeze({ ask: (route, prompt, opts) => a.ask(route, prompt, opts), cancel: (askId) => a.cancel(askId), setAddress: (preset, base) => a.setAddress(preset, base), ...(a.models && { models: (preset) => a.models(preset) }), ...(a.usage && { usage: () => a.usage() }) }) }),
+    // call(at, body, { id, onLine }): one of the page's /capo/ calls; a streamed answer's lines go to onLine (true stops)
+    // the app's update check: status() is what it found, apply() installs a ready version (the shell asks first)
+    ...(u && { update: Object.freeze({ status: () => u.status(), apply: () => u.apply() }) }),
+    ...(m && { aibridge: Object.freeze({ start: () => m.start(), stop: () => m.stop(), status: () => m.status(), call: (at, body, o) => m.call(at, body, o), cancel: (id) => m.cancel(id) }) }),
+  });
+}
+
+const bridge = makeBridge();
+
+/** The names each page gives its saves, without ".json". The web adds it; the app keeps letters, digits and dashes. */
+const SAVE_NAMES = {
+  story: (state) => `capo-${state.player}-turn-${state.turn}`,
+  scenario: (s) => `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}`,
+  campaign: (record) => `banners-campaign-${record.id}-${record.games.length}-of-${record.length}`,
+  ledger: () => "inch-ledger",
+  table: (key, moves) => `${key}-${moves}`,
+  shelf: (entry) => entry.id,
+};
+
+/** Saves through the bridge. When the save went into the app's own list (the bridge can list saves), say() is told so;
+ *  a download says nothing more than the page did before. A refusal from the app is said too. */
+function saveTo(kind, name, data, say, b = bridge) {
+  return b.saves.write(kind, name, data).then(async (r) => {
+    let listed = false;
+    try { listed = (await b.info()).can.includes("saves.list"); } catch { /* no answer: say nothing */ }
+    if (listed) say("Saved in the app.");
+    return r;
+  }, () => { say("Not saved: the app refused it."); return null; });
+}
+
+$x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
+return $x; })({});
+$m[19] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The words a page says differently in the app and on the website, and with a mouse or a finger.
+// The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
+// A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
+const { bridge } = $m[20];
+
+/** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
+function wordsFor(app, touch) {
+  return Object.freeze({
+    app, touch,
+    tap: touch ? "tap" : "click", Tap: touch ? "Tap" : "Click", tapping: touch ? "tapping" : "clicking", Tapping: touch ? "Tapping" : "Clicking",
+    zoom: touch ? "Pinch with two fingers to zoom, and drag the map." : "Scroll to zoom, and drag the map.",
+    here: app ? "in the app" : "in this browser", // where games and settings are kept
+    keeper: app ? "The app" : "This browser", // what keeps them, at the start of a sentence
+    site: app ? "the app" : "this site",
+    brand: app ? "Overture of Empires" : "Overture of Empires: Capo",
+    home: app ? "home.html" : "./", // All games: the app's own Home, or the website's front page
+  });
+}
+
+/** Is the main pointer a finger? */
+const touchOf = (host = globalThis) => { try { return !!host.matchMedia?.("(pointer: coarse)").matches; } catch { return false; } };
+
+let now = wordsFor(!!globalThis.bridge, touchOf());
+/** The words as best known now. */
+const wording = () => now;
+/** The words once the bridge has answered. */
+const wordingReady = (b = bridge, host = globalThis) => Promise.resolve().then(() => b.info()).then((i) => i?.kind === "desktop", () => false).then((app) => (now = wordsFor(app, touchOf(host))));
+
+// Longer lines, written in the website's words with a finger in mind, said through say(): in the app "this browser"
+// becomes "the app", and with a mouse a tap becomes a click and "pinch or scroll" just "scroll". Longer phrases go first.
+const PLACE = [
+  [/\bthis site keeps in this browser\b/g, "the app keeps"],
+  [/\bkept on this site\b/g, "kept in the app"],
+  [/\b(join|joins) your browser straight to\b/g, "$1 your game straight to"],
+  [/\byour browsers (are joined|talk)\b/g, "your games $1"],
+  [/\b([Tt])his browser\b/g, (_, t) => `${t}he app`],
+  [/\b([Tt])his site\b/g, (_, t) => `${t}he app`],
+  [/\bclosing the page\b/g, "closing the app"],
+  [/\bIf the browser\b/g, "If the app"],
+  // the app reaches a server on this computer itself: no browser asks about devices on the network
+  [/ ?(?:If your browser asks|Your browser may also ask) whether this page may reach devices on your network[:,] allow it\./g, ""],
+  [/ ?Allow the browser's question about devices on your network\./g, ""],
+];
+const HAND = [
+  [/\b(?:pinch or scroll|scroll or pinch)\b/g, "scroll"],
+  [/\bthe wheel or two fingers\b/g, "the wheel"],
+  [/\b([Tt])ap(s|ped|ping)?\b/g, (_, t, end) => `${t === "T" ? "C" : "c"}lick${{ ped: "ed", ping: "ing" }[end] ?? end ?? ""}`],
+];
+const swap = (rules, t) => rules.reduce((s, [from, to]) => s.replace(from, to), t);
+/** A line in the words w gives: the app's place words when w.app, a mouse's when not w.touch. */
+const sayIn = (w, text) => { let t = String(text); if (w.app) t = swap(PLACE, t); if (!w.touch) t = swap(HAND, t); return t; };
+/** A line in the words as best known now. */
+const say = (text) => sayIn(now, text);
+/** One of two lines: the website's, or the app's. */
+const pick = (web, inApp) => (now.app ? inApp : web);
+let asked = null;
+/** Settles once the bridge has answered (asked once): a page that draws its words at once waits for it first. */
+const known = () => (asked ??= wordingReady());
+
+$x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
+return $x; })({});
 $m[0] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A first look at the world province map that Capo's story worlds will be played on.
 const { loadWorld, worldMap } = $m[1];
 const { BUILD, SOURCE_URL, VERSION } = $m[17];
 const { guard } = $m[18];
+const { known, say } = $m[19];
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -3157,6 +3316,8 @@ async function start() {
     card.replaceChildren(el("h2", p.name), ...(p.disputes || []).map((a) => el("p", `${{ disputed: "Disputed", breakaway: "Breakaway", unsettled: "Unsettled" }[a.kind]}: ${a.name}. ${a.note}`)), el("p", `${world.countries[p.country] || p.country}. Id ${p.id}${p.members.length > 1 ? `, made of ${p.members.length} smaller provinces` : ""}.`), el("p", near.children.length ? "Borders by land:" : "No land borders: reached by sea."), near);
     card.style.display = "block";
   };
+  await known();
+  $("map").setAttribute("aria-label", say($("map").getAttribute("aria-label")));
   const map = worldMap($("map"), world, { owner: (id) => world.provinces.get(id).country, pick: choose, picked: () => chosen });
   $("in").onclick = () => map.zoomBy(1.6);
   $("out").onclick = () => map.zoomBy(1 / 1.6);

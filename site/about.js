@@ -14,7 +14,7 @@ export const LICENCE_URL = `${SOURCE_URL}/blob/main/LICENSE`;
 /** The app window's keys: the menu's own shortcuts (desktop/menu.js shortcuts()), as [keys, what they do]. Ctrl is Cmd on a Mac. */
 export const WINDOW_KEYS = [
   ["Alt+Home", "Home"],
-  ["Ctrl+R", "Reload the page"],
+  ["Ctrl+R", "Reload"],
   ["Ctrl+Q", "Quit"],
   ["F11", "Full screen"],
   ["Ctrl+Plus or Ctrl+=", "Zoom in"],

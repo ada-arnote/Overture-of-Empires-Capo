@@ -15,7 +15,7 @@ import { PARTS, PRIVACY, canLive } from "./livelink.js";
 import { $, el, sheet, toast } from "./table.js";
 import { useInviter, useNet } from "./inchlive.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-import { wording } from "./words.js";
+import { say as spoken, wording } from "./words.js";
 
 const { GATHER, HAND, OPEN, blobOf, gathered, secret, squeeze, unsqueeze } = PARTS;
 const V = 1, INVITE = "capo-inch-live-invite", SIDE_KEY = "capo-inch-live", MOST = 400000;
@@ -154,7 +154,7 @@ function channel(dc) {
     lockFor(g).attach((x) => { if (dc.readyState === "open") dc.send(JSON.stringify(x)); });
     closeSheet();
     drive();
-    toast("Joined: your browsers talk straight to each other.");
+    toast(spoken("Joined: your browsers talk straight to each other."));
     T.refresh();
   };
   dc.onmessage = (e) => {
@@ -200,7 +200,7 @@ async function invite() {
   reply.rows = 2; reply.className = "paste"; reply.placeholder = "Paste the reply here"; reply.id = "live-reply-in";
   named.append(el("span", "The reply from your friend"), reply);
   say.textContent = g.seed ? "Send this invitation to your friend. Opening it brings their browser back into this game; their reply joins you again." : `Send this invitation to your friend: ${about(g.options)} Opening it on their side makes a reply link; when it comes back, open it or paste it here. The map is dealt by both browsers once you are joined.`;
-  box.append(...copyRow(url, "invitation"), named, button("Join", "main", () => answered(reply.value, status)), status, el("small", PRIVACY), el("small", FAIR_RT));
+  box.append(...copyRow(url, "invitation"), named, button("Join", "main", () => answered(reply.value, status)), status, el("small", spoken(PRIVACY)), el("small", FAIR_RT));
   listen(status);
 }
 /** The reply has come back: join, or say so if no path is found. */
@@ -256,7 +256,7 @@ async function arrive(hash) {
 function ask(inv) {
   if (!canLive()) { sheet("Play live", el("p", `${wording().keeper} cannot play live.`)); return; }
   const back = !!inv.seed, box = el("div", undefined, "stack");
-  box.append(el("p", back ? "Your friend asks you back into your live game of An Inch of Ink." : `Your friend asks you to play An Inch of Ink live with them, in real time: ${about(inv.options)} You each play a nation; the bots play the rest.`), el("small", PRIVACY), el("small", FAIR_RT));
+  box.append(el("p", back ? "Your friend asks you back into your live game of An Inch of Ink." : `Your friend asks you to play An Inch of Ink live with them, in real time: ${about(inv.options)} You each play a nation; the bots play the rest.`), el("small", spoken(PRIVACY)), el("small", FAIR_RT));
   const row = el("div", undefined, "go"), go = button(back ? "Join again" : "Play live", "main", () => reply(inv, box));
   row.append(button("Not now", "quiet", () => closeSheet()), go);
   box.append(row);

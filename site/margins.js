@@ -8,6 +8,7 @@ import { formText } from "../src/games/margins/forms.js";
 import { SEA } from "../src/games/margins/map.js";
 import { resolve } from "../src/games/margins/resolve.js";
 import { $, NAMES, RGB, createTable, el, radio, sheet, sign, toast } from "./table.js";
+import { say } from "./words.js";
 
 const PAPER = [233, 221, 190], INK = "#2b2219";
 const BAD = ["lost", "held-off", "tie", "outdone", "swap", "no-transport", "cut", "void", "fell"];
@@ -233,7 +234,7 @@ function stepsOf(T, p, events, before) {
   const shown = orders.filter((o) => o.kind !== "hold"), helps = (o) => o.kind === "support" || o.kind === "transport";
   const sentence = (o) => `${NAMES[o.of]}: ${reason(o, name, who)}`, me = viewer(T);
   const steps = [
-    { title: "The sheets", say: shown.length ? "Every order at once, as written. Nothing has happened yet. Tap an arrow for its sentence." : "Every province held: nobody wrote an order.", board: before, arrows: shown.map((o) => ({ ...o })), lines: [] },
+    { title: "The sheets", say: shown.length ? say("Every order at once, as written. Nothing has happened yet. Tap an arrow for its sentence.") : "Every province held: nobody wrote an order.", board: before, arrows: shown.map((o) => ({ ...o })), lines: [] },
     { title: "Supports and transports", say: "First, an attack on a supporter or a carrier cuts it, unless it comes from where the support is aimed.", board: before, arrows: shown.map((o) => ({ ...o, failed: helps(o) && BAD.includes(o.code), lit: helps(o) })), lines: orders.filter(helps).map(sentence) },
     { title: "The moves meet", say: "Then the moves: the strongest arrival takes a province only if it beats the defence and every other arrival.", board: before, arrows: shown.map((o) => ({ ...o, failed: BAD.includes(o.code), lit: o.kind === "move" })), lines: orders.filter((o) => o.kind === "move" || (o.kind === "hold" && o.code !== "held")).map(sentence) },
     { title: "After the reveal", say: "Takers advance; whoever bounced comes home one weaker.", board: { owner: r.owner, str: r.str }, arrows: shown.filter((o) => o.code === "took" || o.code === "joined").map((o) => ({ ...o, lit: true })), lines: events.filter((e) => e.kind === "take").map((e) => `${NAMES[e.seat]} takes ${name(e.at)}${e.was >= 0 ? ` from ${NAMES[e.was]}` : ""}, and ${e.n} stand there now.`) },
@@ -334,9 +335,9 @@ const LESSON = {
     { say: "Finish the talk. Words are said only now, and nobody sees a promise made to someone else.", at: () => $("talk-done"), when: (T) => T.match.position.stage === "talk", done: (T) => T.match.position.stage !== "talk" },
     { say: "A bot offers you a bargain. Read what it promises and what it asks, then accept or decline.", at: () => $("answer").querySelector("button.main"), when: (T) => T.match.position.stage === "answer", pass: (T) => T.match.position.stage === "write", done: (T) => T.match.position.stage === "write" },
     { say: "Now the orders, in secret. Choose your home, the province with 3: on the board, or in the list.", at: (T) => (T.match.position.owner[HOME] === 0 ? HOME : undefined), or: () => $("sources"), when: (T) => T.match.position.stage === "write", done: (T) => chosen === HOME || draft.size > 0 },
-    { say: "Tap the lit empty land beside it to move there. One always stays behind.", at: () => BESIDE, or: () => $("targets"), when: (T) => T.match.position.stage === "write", done: () => [...draft.values()].some((o) => o.kind === "move") },
+    { say: () => say("Tap the lit empty land beside it to move there. One always stays behind."), at: () => BESIDE, or: () => $("targets"), when: (T) => T.match.position.stage === "write", done: () => [...draft.values()].some((o) => o.kind === "move") },
     { say: "Seal your orders. Nobody sees them until every sheet is sealed; then all are revealed at once.", at: () => $("do"), when: (T) => T.match.position.stage === "write", done: () => !!reveal },
-    { say: "Step through the reveal. Every order says what happened to it and why. Tap an arrow for its sentence.", at: () => $("replay-next"), when: () => !!reveal && !reveal.done, done: () => !!reveal && (reveal.done || reveal.steps[reveal.step].title === "The ledger") },
+    { say: () => say("Step through the reveal. Every order says what happened to it and why. Tap an arrow for its sentence."), at: () => $("replay-next"), when: () => !!reveal && !reveal.done, done: () => !!reveal && (reveal.done || reveal.steps[reveal.step].title === "The ledger") },
     { say: "The ledger marks every promise kept, broken or void, beside the orders that decided it. The game never enforces a promise: whom you trust is your call. Play on.", next: true },
   ],
 };

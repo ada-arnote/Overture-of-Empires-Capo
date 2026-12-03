@@ -3,6 +3,7 @@
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
 import { el, sheet } from "./table.js";
 import { SAVE_NAMES, saveTo } from "./bridge.js";
+import { say } from "./words.js";
 import { pickSave, wayIn } from "./savelist.js";
 import { INKS, MARKS } from "../src/games/inch/live.js";
 
@@ -54,7 +55,7 @@ const clock = (t) => `${Math.floor(t / 120)}:${String(Math.floor(t / 2) % 60).pa
 /** The ledger's sheet: the record, the titles, and export, import and wipe. */
 export function ledger(again) {
   const l = load(), box = el("div", undefined, "stack"), u = el("ul"), line = (t) => u.append(el("li", t));
-  line(l.length ? `${l.length} ${l.length === 1 ? "game" : "games"}, ${won(l).length} won. Kept in this browser only.` : "No games yet. Finish a real-time game to start your record.");
+  line(l.length ? say(`${l.length} ${l.length === 1 ? "game" : "games"}, ${won(l).length} won. Kept in this browser only.`) : "No games yet. Finish a real-time game to start your record.");
   for (const [m, name] of Object.entries(MAPS)) {
     const here = l.filter((g) => g.map === m), w = won(here), fast = Math.min(...w.map((g) => g.ticks));
     if (here.length) line(`${name}: ${here.length} played, ${w.length} won${w.length ? `, fastest ${clock(fast)}` : ""}.`);

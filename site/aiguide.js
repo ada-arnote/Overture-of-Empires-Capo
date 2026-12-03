@@ -4,6 +4,7 @@
 // links that open the service's own pages in a new tab (the page never fetches them). "Use this" fills in How Capo
 // reaches an AI; nothing is sent until the player presses Check connection there. Built from elements and text, never markup.
 import { AI_LINKS, SOURCE_URL } from "./config.js";
+import { say as spoken } from "./words.js";
 
 /** The day each service's free tier, limits and steps were read on its own pages. */
 export const CHECKED = "27 November 2026";
@@ -129,8 +130,8 @@ function routePart(x, use) {
   const d = el("details", undefined, "route"), s = el("summary"), steps = el("ol");
   s.append(el("b", x.name), el("span", ` ${x.tag}`, "note"));
   for (const t of x.steps) {
-    if (typeof t === "string") { steps.append(el("li", t)); continue; }
-    const li = el("li", t[0]), sub = el("ul"); // a step with a line for each kind of computer
+    if (typeof t === "string") { steps.append(el("li", spoken(t))); continue; }
+    const li = el("li", spoken(t[0])), sub = el("ul"); // a step with a line for each kind of computer
     for (const s of t[1]) sub.append(el("li", s));
     li.append(sub); steps.append(li);
   }
@@ -139,7 +140,7 @@ function routePart(x, use) {
   row.append(button(`Use ${short(x.name)}`, () => use(x)));
   const say = (label, text) => { const p = el("p"); p.append(el("b", `${label}: `), text); return p; };
   d.append(s, say("Cost", x.cost), el("h4", "Set it up"), steps, say("What to expect", x.expect),
-    say("Privacy", `${x.privacy ? `${x.privacy} ` : ""}${x.group === "home" ? "" : KEEP(short(x.name))}`.trim()),
+    say("Privacy", spoken(`${x.privacy ? `${x.privacy} ` : ""}${x.group === "home" ? "" : KEEP(short(x.name))}`.trim())),
     ...x.unsure.map((u) => el("p", `Not confirmed on its pages: ${u}`, "note")), links, row);
   return d;
 }
@@ -155,9 +156,9 @@ export function guideParts(use, close) {
     el("h3", "In short"), picks];
   for (const [g, title] of [["free", "Free to start"], ["home", "Free and private, on your computer"], ["paid", "Paid by use"]]) out.push(el("h3", title), ...ROUTES.filter((x) => x.group === g).map((x) => routePart(x, use)));
   const help = el("dl");
-  for (const [, said, fix] of HELP) help.append(el("dt", `When it says "${said}"`), el("dd", fix));
+  for (const [, said, fix] of HELP) help.append(el("dt", `When it says "${said}"`), el("dd", spoken(fix)));
   out.push(el("h3", "If something goes wrong"), help,
-    el("p", `Checked on each service's own pages on ${CHECKED}. Free tiers change often: the service's page has the last word. Capo itself never asks for money and keeps no key anywhere but this browser.`, "note"), closeRow(close));
+    el("p", spoken(`Checked on each service's own pages on ${CHECKED}. Free tiers change often: the service's page has the last word. Capo itself never asks for money and keeps no key anywhere but this browser.`), "note"), closeRow(close));
   return { head, parts: [closeRow(close), ...out] };
 }
 const closeRow = (close) => { const r = el("div", undefined, "row guide-close"); r.append(button("Close", close)); return r; };
