@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's saves where a page opens a saved file (site/savelist.js): listed in the app, the file picker on the web;
-// and a save handed to a page by id in its address, from the app's home.
+// a save handed to a page by id in its address, and the kept game resumed by #continue, both from the app's home.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SAVE_ID, handed, listable, openHanded, pickSave, savesList, sizeWords } from "../site/savelist.js";
+import { CONTINUE, SAVE_ID, continueHanded, handed, listable, openHanded, pickSave, savesList, sizeWords } from "../site/savelist.js";
 import { KINDS as SHELL_KINDS, MAX_NAME } from "../desktop/saves.js";
 
 /** A small fake page: enough of elements for the list, its buttons, and where the keyboard is. */
@@ -296,4 +296,45 @@ test("each page that opens saves takes a handed one, and a link's #t= still arri
   assert.match(game, /wayIn\("scenario", /);
   assert.match(game, /start\(\)\.then\(\(\) => openHanded\(\{ say: toast \}\)\);/, "the story game opens it once its map is up");
   assert.match(game, /open: \(raw\) => take\(raw, "That save is not a Capo game\."\)/, "its list opens through take() too");
+});
+
+// ---- the kept game resumed from the address (#continue), from the app's home ----
+
+/** A table page's own Continue, as table.js's resume(): it resumes only when a game is kept. */
+const page = (kept) => { const began = []; return { began, resume: () => { if (!kept) return false; began.push(kept); return true; } }; };
+
+test("#continue resumes the kept game as Continue does, and comes off the address", () => {
+  assert.equal(CONTINUE, "#continue");
+  const p = page("banners, move 7"), a = fakeAddress("#continue");
+  assert.equal(continueHanded({ resume: p.resume, ...a }), true);
+  assert.deepEqual(p.began, ["banners, move 7"]);
+  assert.deepEqual(a.hist.calls, ["/play/banners.html"], "removed, so a reload does not resume it again");
+  assert.equal(continueHanded({ resume: p.resume, ...a }), null, "a reload: nothing to take");
+  assert.equal(p.began.length, 1);
+});
+
+test("#continue with no kept game is ignored: the title page shows, and the hash still comes off", () => {
+  const p = page(null), a = fakeAddress("#continue");
+  assert.equal(continueHanded({ resume: p.resume, ...a }), false);
+  assert.deepEqual([p.began, a.hist.calls, a.loc.hash], [[], ["/play/banners.html"], ""]);
+});
+
+test("#continue leaves #t=, #a= and #open= alone, and they leave it alone", async () => {
+  for (const hash of ["#t=abcdefabcdefabcdef", "#t=abcdefabcdefabcdef&o=abcdefabcdefabcdef", "#a=abcdefabcdefabcdef", "#open=table/banners-12.json", "#continued", "#continue=1", ""]) {
+    const a = fakeAddress(hash);
+    assert.equal(continueHanded({ resume: () => assert.fail("nothing resumes"), ...a }), null, hash);
+    assert.deepEqual([a.hist.calls, a.loc.hash], [[], hash]);
+  }
+  assert.equal(handed(CONTINUE, TABLE_ONLY("banners")), null, "not a handed save");
+  const { b, calls } = fakeApp(ENTRIES), a = fakeAddress(CONTINUE);
+  assert.equal(await openHanded({ b, opens: TABLE_ONLY("banners"), say: () => assert.fail(), ...a }), "none");
+  assert.deepEqual([calls, a.hist.calls], [[], []]);
+});
+
+test("table.js reads #continue first in arrive(), through the same resume() as its Continue button", () => {
+  const table = readFileSync(new URL("../site/table.js", import.meta.url), "utf8");
+  assert.match(table, /const resume = \(\) => \{ const k = kept\(\); if \(!k \|\| !may\(k\.m\.options, \{ purpose: "continue" \}\)\.ok\) return false; begin\(k\.m, k\.kinds, null, -1, k\.look\); return true; \};/);
+  assert.match(table, /\$\("resume"\)\.onclick = resume;/, "the button and the hash share one path");
+  assert.match(table, /const arrive = \(\) => \{ if \(continueHanded\(\{ resume \}\) !== null\) return; if \(live\.arrive\(location\.hash\)\)/, "first, before a reply or a link");
+  assert.ok(table.indexOf("const resume = ") < table.indexOf("  arrive();\n"), "resume() is set before the address is read");
 });

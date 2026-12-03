@@ -4,6 +4,8 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- Desktop app Home: Continue on a table game in progress resumes it at the same move. The page takes `#continue` in its address and resumes the kept game the way its own Continue button does, then drops the hash; with no game kept, the title page shows. `#t=` links and `#open=` saves are read as before.
+
 ## v0.11.0 (2026-12-03): go back and try another path, bring in scenarios, and fairer first games
 
 **Players**

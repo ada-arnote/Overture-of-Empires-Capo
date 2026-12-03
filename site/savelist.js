@@ -107,6 +107,22 @@ export function pickSave(o) {
   return typeof can === "boolean" ? go(can) : can.then(go);
 }
 
+// ---- the game a page keeps, resumed from its address: "#continue" (site/home.js's Continue, in the app) ----
+// No data comes with it. The page resumes its kept game the way its own Continue button does, or shows its title page.
+
+export const CONTINUE = "#continue";
+
+/**
+ * Takes "#continue" off the page's address and calls resume(), the page's own Continue. Any other hash is left alone.
+ * o: { resume(), loc, hist }. Answers what resume() answered, or null when the hash was not "#continue".
+ */
+export function continueHanded(o) {
+  const loc = o.loc || globalThis.location, hist = o.hist || globalThis.history;
+  if (loc?.hash !== CONTINUE) return null;
+  hist.replaceState(null, "", loc.pathname + loc.search);
+  return o.resume();
+}
+
 // ---- a save handed to a page in its address: "#open=<kind>/<file>.json" (site/home.js's Continue, in the app) ----
 // Only an id comes in the address, never data. The shell checks the id again (desktop/saves.js parseId).
 
