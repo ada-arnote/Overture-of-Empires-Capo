@@ -2,9 +2,10 @@
 // Overture of Empires, desktop shell: the saves folder behind bridge.saves (docs/plans/bridge.md, calls 2 to 5).
 // Plain Node, no Electron, so tests can run it and another shell could reuse it.
 // Layout under the root folder: saves/<kind>/<name>.json, and removed saves in bin/saves/<kind>/.
-import { mkdir, open, readdir, readFile, rename, stat } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, stat } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
+import { renameHard } from "./files.js";
 
 // The kinds of save the pages make today. Anything else is refused.
 export const KINDS = Object.freeze(["table", "story", "campaign", "ledger", "scenario"]);
@@ -36,14 +37,6 @@ function parseId(id) {
   const m = /^([a-z]+)\/([^/\\]+)$/.exec(id);
   if (!m || !KIND_SET.has(m[1]) || !FILE.test(m[2])) refuse("bad id");
   return { kind: m[1], file: m[2] };
-}
-
-// Windows can refuse a rename for a moment while a scanner holds the file. Try a few times.
-async function renameHard(from, to) {
-  for (let i = 0; ; i++) {
-    try { return await rename(from, to); }
-    catch (e) { if (i >= 4 || !["EPERM", "EACCES", "EBUSY"].includes(e.code)) throw e; await new Promise((r) => setTimeout(r, 50 * (i + 1))); }
-  }
 }
 
 export function createSaves(root) {
