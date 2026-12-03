@@ -29,6 +29,29 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 - Fairness, `node tools/fair.mjs fable`, 1,000 normal-bot games a row, wins by seat in %. Traditional: 49.0 / 51.0 (2, was 45.8 / 54.2 at rules 8), 32.1 / 32.9 / 35.0 (3, was 31.7 / 33.7 / 34.6), 27.2 / 24.1 / 26.2 / 22.5 (4), 18.2 / 19.5 / 20.8 / 23.7 / 17.8 (5), 12.9 / 17.6 / 18.2 / 19.0 / 15.7 / 16.6 (6); widest gaps 2.0, 2.9, 4.7, 5.9, 6.1. With the even coin alone, four seats failed: 17.4 / 26.9 / 31.4 / 24.3, a gap of 14.0; five passed near the line, 14.8 / 19.8 / 24.6 / 21.4 / 19.4, a gap of 9.8. The first seat's edge at four and five fixed both. Capo: 53.0 / 45.2, 31.0 / 35.2 / 33.1, 24.0 / 26.8 / 22.6 / 25.1, 19.5 / 20.5 / 17.6 / 19.5 / 20.2, 18.3 / 15.5 / 15.4 / 17.1 / 14.7 / 16.1; gaps 7.8, 4.2, 4.2, 2.9, 3.6. All within 10 points.
 - `test/fable.test.mjs`: the even coin and each seat count's edge, `upcoming`, and Play's first game replayed from its seed and moves.
 
+### An Inch of Ink: the arc of a real-time game
+
+**Players**
+- **Longer, more open games.** Traditional and Custom on the clock now last about 8 to 12 minutes on the world map, not 3 to 6. Empty land costs 6 a cell (it was 2) and a rival's cell 5 (it was 2), so the land rush lasts long enough to read the tips. Land grows your strength less for each cell the more you hold, so a big nation is not out of reach. An attack takes a cell a tick for every 8 cells of its front (it was 4).
+- **The seal.** With the ages on, the map can be won only in Age III. The world's ages now come at 3:00 and 7:00 (they were 2:00 and 4:00); the other maps' later too. Being the last one left still wins at any time.
+- **The goal eases faster.** In Age III it eases a point every 10 seconds (it was 30), down to half the land (it was 66%), so a long game ends by about 12 minutes.
+- **Bots band together.** Before Age III, once a nation holds a quarter of the land, the bots beside it push at it before anyone else.
+- **Soaking is slower.** Encircled land soaks in at most 4 cells every half second, so there is time to break the ring. The line in What happened is shorter.
+- **Fronts on the map.** Where one nation attacks another, chevrons in the attacker's colour march into the defender's land, bolder for more strength. An attack on you also gets an arrow and a plate with the attacker's name and strength.
+- **Inks evened out.** Indigo's limit is a fifth higher (it was a tenth). Gold leaf gives +1 growth for every two places (it was every place). Vermilion bots no longer attack with less of an edge than others.
+- Saves and links from version 12 do not open under version 13. The Ink Dries plays exactly as before.
+
+**Contributors**
+- Inch rules are version 13. `ARC` in `src/games/inch/live.js` holds the arc's numbers; `sealed(p)`, `leaderOf(p)`; `EASE` 20 and `LOW` 50 (were 60 and 66). Gold leaf's `each` may be a fraction (`[1, 2]`). The square root in growth is taken in whole numbers only, as rules code must (no `Math.sqrt`). Custom's ease switch reads its label from `LOW`.
+- `site/inchfronts.js` (new): the fronts layer, hooked from `site/inchlive.js` ("inch arc hook"). It draws on the moving board only. Its canvas is now sized to the stage: without that it kept a canvas's own 300 by 150 and drew nothing visible.
+- `tools/inchtiers.mjs`: an arc line (length, early leaders, ages open) and `--tune` for `arc`, `ages` and `ink`.
+- Measured with `node tools/inchtiers.mjs inks --rivals even`, 300 bots-only games a map. World: length 8:14 / 8:36 / 9:40 / 10:38 / 11:47 (tenth, quarter, half, three quarters, nine tenths), 88% in 8 to 12 minutes, leader at 2:00 wins 25%, Age III open 85%. Before the arc: 3:01 / 3:22 / 4:00 / 4:55 / 5:51, 1% in 8 to 12 minutes, leader at 2:00 wins 54%. Inks, all within 0.5 to 1.5 of a fair share: world 0.58 to 1.39, continents 0.60 to 1.36, islands 0.68 to 1.31.
+- Tests: version 12 tests moved to version 13 (ages, costs, growth, easing, soaking, the tiers' window, inks), and the one-person fingerprints in `test/inchlive.test.mjs` taken again. The Ink Dries' fingerprint changed only by its version number.
+- Checked in headless Edge on the GPU at 1280 by 800 and 375 by 812: the fronts draw over the map and under the panels.
+
+**Known problem**
+- On the continents map, about one bots-only game in ten still runs past 25 minutes (nine tenths: 26:10). The world and islands maps end by 12 minutes nine times in ten.
+
 ## v0.10.13 (2026-11-27): the front page's road map and news, brought up to date
 
 **Players**
