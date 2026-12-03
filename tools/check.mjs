@@ -228,6 +228,20 @@ export async function styleGate(root) {
   return { bad, note };
 }
 
+/** Text files in src, site and play written with Windows line endings (CR LF). Their bytes feed the pages' script hashes. */
+export function crlf(root) {
+  const out = [], text = /\.(js|mjs|cjs|html|css|json|txt|csv|svg)$/i;
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (text.test(e.name) && readFileSync(p).includes(13)) out.push(`${path.relative(root, p).split(path.sep).join("/")} has Windows line endings (CR LF); save it with LF`);
+    }
+  };
+  for (const d of ["src", "site", "play"]) if (existsSync(path.join(root, d))) walk(path.join(root, d));
+  return out;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const at = process.argv.indexOf("--root"), root = at > 0 ? path.resolve(process.argv[at + 1]) : path.dirname(path.dirname(fileURLToPath(import.meta.url)));
   const r = check(root, { release: process.argv.includes("--release") });
@@ -240,6 +254,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     r.note.push(...shelf.note);
   }
   if (existsSync(path.join(root, "src/games"))) r.bad.push(...(await (await import("./manifest.mjs")).lineStale(root))); // the shared line: src/core/line.gen.js is current
+  r.bad.push(...crlf(root)); // the pages carry hashes of their scripts: a file with Windows line endings breaks one
   if (existsSync(path.join(root, "src/map/style.js"))) { const v = await styleGate(root); r.bad.push(...v.bad); r.note.push(...v.note); }
   for (const n of r.note) console.log("note  " + n);
   for (const b of r.bad) console.log("STOP  " + b);
