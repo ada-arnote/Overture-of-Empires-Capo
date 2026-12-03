@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1Y2KZGJ3KnGy+nReQsmRcJSJreauGTjNIh1pKGCzw0k='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Q59qg+jXfIwSyvIob6eGlTUydWDwvzD6TxkIwYCiDZQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -413,7 +413,8 @@ dialog.ending h2 { font: 400 34px/1.1 var(--display); margin: 0 0 10px; outline:
 dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto; white-space: normal } dialog.ending .stack small { color: var(--text-3) }
 
 /* AI wiring (p5-ai, site/ai.js) */
-.aipanel .field { display: grid; gap: 4px } .connectbox .aipanel { margin-top: 8px } .connectbox { scroll-margin-top: 64px } /* clear of the sheet's sticky head */ .choices { border: 0; padding: 0; display: grid; gap: 4px }
+.aipanel .field { display: grid; gap: 4px } .aipanel label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; min-height: var(--tap) }
+.list li.stack { display: grid; gap: 4px } .list li.stack > * { min-width: 0 } .aipanel .field > :is(select, input) { min-width: 0; max-width: 100% } #sheet { overflow-wrap: break-word } /* a backup route stacks its fields, and a long address breaks, so the sheet never scrolls sideways */ .connectbox .aipanel { margin-top: 8px } .connectbox { scroll-margin-top: 64px } /* clear of the sheet's sticky head */ .choices { border: 0; padding: 0; display: grid; gap: 4px }
 /* guide hook: Choose an AI (site/aiguide.js) */
 @media (min-width: 821px) { dialog.aiguide { width: min(620px, calc((100vw - 32px) / var(--ui-scale))); max-height: min(calc(88vh / var(--ui-scale)), 820px) } }
 .aiguide { overflow-wrap: anywhere } .aiguide h3 { margin: 18px 0 6px; font: 700 var(--fs-1)/1.2 var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--accent) } .aiguide h4 { margin: 10px 0 4px; font-size: var(--fs-2) }
@@ -8391,7 +8392,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "e59e3c6d";
+const BUILD = "c27fd379";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -9211,7 +9212,7 @@ function pluginPart(r, ui) {
 }
 
 // ---- 3. the desk: backup routes, calls nobody asked for, and what the calls cost ----
-const KINDS = { turn: "Turn", chat: "Chat", council: "Council", ask: "Question", character: "Character", check: "Check" };
+const KINDS = { turn: "Turn", import: "Import", chat: "Chat", council: "Council", ask: "Question", character: "Character", check: "Check" };
 const RESULTS = { ok: "answered", rate: "too many requests", busy: "busy", blocked: "not reached", time: "no answer in time", empty: "no text", key: "key refused", credit: "no credit", model: "model unknown", denied: "refused", address: "no address", offline: "offline", stop: "stopped", other: "error", cut: "cut off", filter: "filtered", limit: "allowance refused", tools: "form refused" };
 const nameOf = (id) => ai.PRESETS.find((p) => p.id === id)?.name || String(id);
 /** The desk's parts of the settings. ui: what site/ai.js lends its panel. */
@@ -9223,17 +9224,19 @@ function deskPart(r, ui) {
 function backupPart(r, ui) {
   if (!Array.isArray(r.backups)) r.backups = [];
   const list = r.backups, out = [el("h3", "Backup routes"), el("p", `When a route cannot answer (no answer, too many requests, a server error, a refused model), Capo asks the next one, in this order. A bad reply is not sent on. Up to ${ai.MAX_BACKUPS} after the main one.`, "note")];
-  const said = ui.status(), ol = el("ol", undefined, "list"), app = ai.inShell();
+  const said = ui.status(), ol = el("ol", undefined, "list"), app = ai.inShell(), tag = Math.random().toString(36).slice(2, 8);
   const offered = ai.PRESETS.filter((p) => !p.bridge && !(app && p.plugin));
   list.forEach((b, i) => {
-    const p = ai.PRESETS.find((x) => x.id === b.preset) || offered[0], n = i + 1, li = el("li"), row = el("div", undefined, "row");
+    const p = ai.PRESETS.find((x) => x.id === b.preset) || offered[0], n = i + 1, li = el("li", undefined, "stack"), row = el("div", undefined, "row");
     const pick = el("select", undefined, "plain");
     pick.append(...offered.map((x) => new Option(x.name, x.id))); pick.value = p.id;
     pick.onchange = () => { b.preset = pick.value; b.model = ""; ui.keep(); ui.draw(`backup-${i}`); };
     const model = Object.assign(el("input", undefined, "plain"), { type: "text", value: b.model || "", placeholder: p.models[0] || "The model's name", spellcheck: false }), dl = el("datalist");
-    dl.id = `ai-backup-models-${n}`; dl.append(...p.models.map((m) => new Option(m, m))); model.setAttribute("list", dl.id);
+    dl.id = `ai-backup-models-${n}-${tag}`; dl.append(...p.models.map((m) => new Option(m, m))); model.setAttribute("list", dl.id);
     model.onchange = () => { b.model = model.value.trim(); ui.keep(); };
-    li.append(el("b", `Backup ${n}`), ui.line("Service", pick, `backup-${i}`), ui.line("Model", model, `backup-model-${i}`), dl);
+    const name = el("b", `Backup ${n}`); name.id = `ai-backup-${n}-${tag}`;
+    li.setAttribute("role", "group"); li.setAttribute("aria-labelledby", name.id); // Service, Model, Key, Move up and Remove are read as this backup's
+    li.append(name, ui.line("Service", pick, `backup-${i}`), ui.line("Model", model, `backup-model-${i}`), dl);
     if (!p.local) {
       const want = `Your ${p.name} key`, key = Object.assign(el("input", undefined, "plain"), { type: "password", value: app ? "" : ai.keyOf({ ...r, preset: p.id }), placeholder: want, autocomplete: "off", spellcheck: false });
       if (app) ai.hasKey({ ...r, preset: p.id }).then((has) => { if (has) key.placeholder = "A key is kept in the app. Type a new one to replace it."; }, () => {});
@@ -9243,7 +9246,7 @@ function backupPart(r, ui) {
       };
       li.append(ui.line("Key", key, `backup-key-${i}`), el("p", "The same key as when this service is the main route.", "note"));
     }
-    const up = button("Move up", () => { list.splice(i - 1, 0, list.splice(i, 1)[0]); ui.keep(); ui.draw(`backup-up-${i - 1}`); });
+    const up = button("Move up", () => { list.splice(i - 1, 0, list.splice(i, 1)[0]); ui.keep(); ui.draw(`backup-${i - 1}`); ui.done(`Backup ${n} moved up.`); }); // focus goes to the moved row's Service, never to a disabled button
     up.dataset.k = `backup-up-${i}`; up.disabled = i === 0;
     const drop = button("Remove", () => { list.splice(i, 1); ui.keep(); ui.draw("backup-add"); ui.done(`Backup ${n} removed.`); });
     row.append(up, drop); li.append(row); ol.append(li);
@@ -9261,13 +9264,20 @@ function capPart(r, ui) {
   const on = Object.assign(el("input"), { type: "checkbox", checked: r.background !== false }), l = el("label", undefined, "note");
   on.dataset.k = "unasked-on"; l.append(on, " Let Capo make AI calls nobody asked for");
   const most = Object.assign(el("input", undefined, "plain"), { type: "number", min: 0, max: ai.CAP.most, step: 1, value: String(ai.capOf(r)), inputMode: "numeric" });
-  const now = el("p", "", "note"), tell = () => { const c = ai.capOf(r), n = ai.unaskedToday(r); now.textContent = r.background === false ? `Off. Today: ${n} made.` : `Today: ${n} of ${c || "no limit"}.`; };
+  const now = el("p", "", "note"), wrong = ui.status(), tell = () => { const c = ai.capOf(r), n = ai.unaskedToday(r); now.textContent = r.background === false ? `Off. Today: ${n} made.` : `Today: ${n} of ${c || "no limit"}.`; };
   on.onchange = () => { r.background = on.checked; ui.keep(); tell(); };
-  most.onchange = () => { const n = Number(most.value); if (Number.isInteger(n) && n >= 0 && n <= ai.CAP.most) r.cap = n; most.value = String(ai.capOf(r)); ui.keep(); tell(); };
+  now.setAttribute("role", "status");
+  wrong.id = `ai-cap-wrong-${Math.random().toString(36).slice(2, 8)}`; most.setAttribute("aria-describedby", wrong.id);
+  most.onchange = () => {
+    const n = Number(most.value), fits = most.value.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= ai.CAP.most;
+    if (!fits) { most.setAttribute("aria-invalid", "true"); wrong.className = "warn"; wrong.textContent = `Choose 0 to ${ai.CAP.most}.`; return; } // the number stays as typed, marked, until it is fixed
+    most.removeAttribute("aria-invalid"); wrong.className = "note"; wrong.textContent = "";
+    r.cap = n; most.value = String(ai.capOf(r)); ui.keep(); tell();
+  };
   tell();
   return [el("h3", "Calls nobody asked for"),
     el("p", `A daily limit on AI calls the game makes on its own, between your actions. At the limit the game goes on without them and says so once. Calls you ask for are never limited: a turn, a chat, a question, a check. For now every call Capo makes comes from something you press.`, "note"),
-    l, ui.line(`Daily limit, 0 to ${ai.CAP.most} (0 for none)`, most, "unasked-cap"), now];
+    l, ui.line(`Daily limit, 0 to ${ai.CAP.most} (0 for none)`, most, "unasked-cap"), wrong, now];
 }
 const clock = (at) => { const d = new Date(at); return Number.isFinite(d.getTime()) ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "?"; };
 const secs = (ms) => `${((Number(ms) || 0) / 1000).toFixed(1)} s`;
@@ -9309,6 +9319,7 @@ function table(k, rows) {
   for (const r of rows) { const tr = el("tr"); r.forEach((v, i) => { const c = el(i ? "td" : "th", v); if (!i) c.scope = "row"; tr.append(c); }); body.append(tr); }
   t.append(cap, thead, body);
   const wrap = el("div"); wrap.style.overflowX = "auto"; wrap.append(t);
+  wrap.setAttribute("role", "region"); wrap.setAttribute("aria-label", CAPTIONS[k]); wrap.tabIndex = 0; // a scroller the keyboard can reach has a name
   return wrap;
 }
 function costPart() {
@@ -9316,14 +9327,14 @@ function costPart() {
   said.setAttribute("role", "status"); said.setAttribute("aria-live", "polite");
   area.hidden = true; area.id = `ai-costs-${Math.random().toString(36).slice(2, 8)}`;
   let rows = null;
-  const fill = async () => {
+  const fill = async (again) => {
     said.textContent = "Reading the counts...";
     let u; try { u = await ai.usage(); } catch { u = { log: [], days: {} }; }
     rows = costRows(u);
     const kept = ai.inShell() ? "The app counts every call it makes." : "This browser counts every call this page makes.";
     area.replaceChildren(el("p", `${rows.today} call${rows.today === 1 ? "" : "s"} today, ${rows.session} this session. ${kept} Tokens are as each service reports them, or a guess when it does not.`, "note"),
       ...(rows.calls.length ? [table("calls", rows.calls), table("kinds", rows.kinds)] : [el("p", "No AI calls yet today.", "note")]), ...(rows.days.length ? [table("days", rows.days)] : []), copyRow);
-    said.textContent = "";
+    said.textContent = again === true ? `Refreshed: ${rows.today} call${rows.today === 1 ? "" : "s"} today.` : "";
   };
   const show = button("Show AI calls and cost", async () => {
     area.hidden = !area.hidden; show.setAttribute("aria-expanded", String(!area.hidden));
@@ -9337,7 +9348,7 @@ function costPart() {
     if (!rows) return;
     const text = costText(rows);
     try { await navigator.clipboard.writeText(text); said.textContent = "Copied."; shown.hidden = true; } catch { shown.textContent = text; shown.hidden = false; said.textContent = "Copying did not work here. Select the text below."; }
-  }), button("Refresh", fill), shown);
+  }), button("Refresh", () => fill(true)), shown);
   row.append(show);
   return [el("h3", "AI calls and cost"), el("p", "Every AI call today and this session: when, for what, by which route, tokens, wait and result. Counts only, never a key or a prompt.", "note"), row, said, area];
 }
@@ -12788,13 +12799,16 @@ const checkSave = (s) => { const k = checkSave0(s); return keepMissions(k, (c) =
 const keptPast = keptRecords;
 /** Move focus to a heading (or a control), so a keyboard or a screen reader is where the screen now is. */
 const land = (e) => { if (!e) return; if (e.tabIndex < 0) e.tabIndex = -1; e.focus({ preventScroll: true }); };
+let named = 0;
+/** Gives a dialog the name its heading or question carries, so a screen reader says it on opening. */
+const nameBy = (d, e) => { e.id = `dialog-name-${++named}`; d.setAttribute("aria-labelledby", e.id); return e; };
 /** A question in the page, never the browser's confirm box: `yes` names the act and runs then(); Not now, Escape or a tap outside leave things as they are. */
 function sure(text, yes, then) {
   const d = el("dialog", undefined, "panel sure"), r = el("div", undefined, "row"), back = document.activeElement, no = button("Not now", () => d.close());
   d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); };
   d.onclick = (e) => { if (e.target === d) d.close(); };
   r.append(button(yes, () => { d.close(); then(); }, "go"), no);
-  d.append(el("p", text), r); document.body.append(d); d.showModal(); no.focus();
+  d.append(nameBy(d, el("p", text)), r); document.body.append(d); d.showModal(); no.focus();
 }
 /** The app's saves of one kind (site/savelist.js), in a dialog made as sure() makes its own. Returns what closes it.
  *  `back` gets the keyboard when it closes: what was pressed, when a question before it has gone. */
@@ -12802,7 +12816,7 @@ function savesDialog(title, view, back = document.activeElement) {
   const d = el("dialog", undefined, "panel sure"), shut = button("Close", () => d.close()), r = el("div", undefined, "row");
   d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); };
   d.onclick = (e) => { if (e.target === d) d.close(); };
-  r.append(shut); d.append(el("h2", title), view, r); document.body.append(d); d.showModal();
+  r.append(shut); d.append(nameBy(d, el("h2", title)), view, r); document.body.append(d); d.showModal();
   (view.querySelector("ul button") || view.querySelector("button") || shut).focus();
   return () => d.close();
 }

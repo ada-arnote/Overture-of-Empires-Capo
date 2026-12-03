@@ -66,7 +66,8 @@ dialog.ending h2 { font: 400 34px/1.1 var(--display); margin: 0 0 10px; outline:
 dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto; white-space: normal } dialog.ending .stack small { color: var(--text-3) }
 
 /* AI wiring (p5-ai, site/ai.js) */
-.aipanel .field { display: grid; gap: 4px } .connectbox .aipanel { margin-top: 8px } .connectbox { scroll-margin-top: 64px } /* clear of the sheet's sticky head */ .choices { border: 0; padding: 0; display: grid; gap: 4px }
+.aipanel .field { display: grid; gap: 4px } .aipanel label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; min-height: var(--tap) }
+.list li.stack { display: grid; gap: 4px } .list li.stack > * { min-width: 0 } .aipanel .field > :is(select, input) { min-width: 0; max-width: 100% } #sheet { overflow-wrap: break-word } /* a backup route stacks its fields, and a long address breaks, so the sheet never scrolls sideways */ .connectbox .aipanel { margin-top: 8px } .connectbox { scroll-margin-top: 64px } /* clear of the sheet's sticky head */ .choices { border: 0; padding: 0; display: grid; gap: 4px }
 /* guide hook: Choose an AI (site/aiguide.js) */
 @media (min-width: 821px) { dialog.aiguide { width: min(620px, calc((100vw - 32px) / var(--ui-scale))); max-height: min(calc(88vh / var(--ui-scale)), 820px) } }
 .aiguide { overflow-wrap: anywhere } .aiguide h3 { margin: 18px 0 6px; font: 700 var(--fs-1)/1.2 var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--accent) } .aiguide h4 { margin: 10px 0 4px; font-size: var(--fs-2) }

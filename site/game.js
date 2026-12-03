@@ -90,13 +90,16 @@ const checkSave = (s) => { const k = checkSave0(s); return keepMissions(k, (c) =
 const keptPast = keptRecords;
 /** Move focus to a heading (or a control), so a keyboard or a screen reader is where the screen now is. */
 const land = (e) => { if (!e) return; if (e.tabIndex < 0) e.tabIndex = -1; e.focus({ preventScroll: true }); };
+let named = 0;
+/** Gives a dialog the name its heading or question carries, so a screen reader says it on opening. */
+const nameBy = (d, e) => { e.id = `dialog-name-${++named}`; d.setAttribute("aria-labelledby", e.id); return e; };
 /** A question in the page, never the browser's confirm box: `yes` names the act and runs then(); Not now, Escape or a tap outside leave things as they are. */
 function sure(text, yes, then) {
   const d = el("dialog", undefined, "panel sure"), r = el("div", undefined, "row"), back = document.activeElement, no = button("Not now", () => d.close());
   d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); };
   d.onclick = (e) => { if (e.target === d) d.close(); };
   r.append(button(yes, () => { d.close(); then(); }, "go"), no);
-  d.append(el("p", text), r); document.body.append(d); d.showModal(); no.focus();
+  d.append(nameBy(d, el("p", text)), r); document.body.append(d); d.showModal(); no.focus();
 }
 /** The app's saves of one kind (site/savelist.js), in a dialog made as sure() makes its own. Returns what closes it.
  *  `back` gets the keyboard when it closes: what was pressed, when a question before it has gone. */
@@ -104,7 +107,7 @@ function savesDialog(title, view, back = document.activeElement) {
   const d = el("dialog", undefined, "panel sure"), shut = button("Close", () => d.close()), r = el("div", undefined, "row");
   d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); };
   d.onclick = (e) => { if (e.target === d) d.close(); };
-  r.append(shut); d.append(el("h2", title), view, r); document.body.append(d); d.showModal();
+  r.append(shut); d.append(nameBy(d, el("h2", title)), view, r); document.body.append(d); d.showModal();
   (view.querySelector("ul button") || view.querySelector("button") || shut).focus();
   return () => d.close();
 }
