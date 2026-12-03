@@ -4,7 +4,10 @@
 // (ruling 142). A key is kept apart from the settings, in this tab only or on this device if
 // asked, and never goes in a save, a file, a web address, a message shown or the console, nor to another service.
 // The page parts at the end (settings, waiting box, connect box) are built from elements and text, never markup.
+// In the desktop app (the bridge's info().can names ai.ask) the page holds no key at all: a key goes to bridge.keys,
+// and every call goes through bridge.ai, where the shell adds the key. Everything else here works the same.
 import { AI_BASES } from "./config.js";
+import { bridge as pageBridge } from "./bridge.js";
 import { formatOf, linesFrom, toolOf } from "../src/story/replyform.js";
 import { SHAPES, splitEvents } from "../src/story/wire.js";
 // mcp and plugins hook: the bridge to the player's own AI app, and data-only plugins (site/aimore.js)
@@ -60,6 +63,34 @@ const get = (k, n) => { try { return JSON.parse(shelf(k)?.getItem(n) || "null");
 const put = (k, n, v) => { try { const s = shelf(k); if (!s) return false; if (v == null) s.removeItem(n); else s.setItem(n, JSON.stringify(v)); return true; } catch { return false; } };
 let held = {}; // the keys in use this visit, by service
 
+// ---- the app's shell, when there is one: it keeps the keys and makes the calls ----
+let shell = pageBridge, canNow = null, inShell = false, keying = Promise.resolve(), placed = null;
+const kept = {}; // in the app: which services have a key in the shell (the answer only, never the key)
+/** For tests: the bridge to use. */
+export function useBridge(b) { shell = b; canNow = null; inShell = false; placed = null; keying = Promise.resolve(); for (const k of Object.keys(kept)) delete kept[k]; return can(); }
+/** What the bridge can do (info().can), asked once. In the app, any key this page kept before is moved to the shell. */
+export function can() {
+  return (canNow ??= Promise.resolve().then(() => shell.info()).then((i) => (Array.isArray(i?.can) ? i.can : []), () => []).then(async (list) => {
+    inShell = list.includes("ai.ask") && !!shell.ai;
+    if (inShell) await moveKeys(list.includes("keys.set"));
+    return list;
+  }));
+}
+const viaShell = async () => (await can(), inShell);
+/** Keys this page kept before the app took them: handed to the shell (when it can keep them), then gone from the page. */
+async function moveKeys(keeps) {
+  const all = { ...get(L, KEYS), ...get(S, KEYS), ...Object.fromEntries(Object.entries(held).filter(([, v]) => v)) };
+  held = {}; put(S, KEYS, null); put(L, KEYS, null);
+  if (keeps) for (const [preset, k] of Object.entries(all)) if (presetOf({ preset }).id === preset && !presetOf({ preset }).bridge) await shell.keys.set(preset, k).catch(() => null);
+}
+/** True when there is a key for this service: the page's own, or the shell's answer. */
+export async function hasKey(r) {
+  if (!(await viaShell())) return !!keyOf(r);
+  await keying;
+  try { kept[r.preset] = !!(await shell.keys.has(r.preset)); } catch { kept[r.preset] = false; } // a service the shell does not know has no key there
+  return kept[r.preset];
+}
+
 /** Connected means a service or a server on this computer is set to answer; anything else, a saved "paste" too, is not. */
 export const connected = (r) => r?.route === "address";
 export function loadRoute() {
@@ -75,22 +106,41 @@ export function loadRoute() {
 /** Keeps the settings. Never a key, whatever the object carries. */
 export function saveRoute(r) { const { key, remember, ...plain } = r; if (put(L, PLACE, plain)) put(S, PLACE, null); else put(S, PLACE, plain); }
 const where = (keep) => (keep === "device" ? L : S);
-export const keyOf = (r) => held[r.preset] ?? get(S, KEYS)?.[r.preset] ?? get(L, KEYS)?.[r.preset] ?? "";
-/** Keeps a service's key in this tab only ("session") or on this device ("device"), never both. */
+/** The page's own key for a service. In the app there is none: the shell keeps it (hasKey asks). */
+export const keyOf = (r) => (inShell ? "" : held[r.preset] ?? get(S, KEYS)?.[r.preset] ?? get(L, KEYS)?.[r.preset] ?? "");
+/**
+ * Keeps a service's key in this tab only ("session") or on this device ("device"), never both. In the app it goes to
+ * the shell, encrypted, and the page keeps nothing. Answers a promise of { ok, error? }.
+ */
 export function setKey(r, key) {
   const k = String(key || "").trim();
+  if (inShell) {
+    const preset = r.preset;
+    const went = keying.then(() => shell.keys.set(preset, k)).then((x) => x || { ok: false }, (e) => ({ ok: false, error: /refused/.test(e?.message) ? "The app turned that key away: a key has no spaces or line breaks." : "The app could not keep the key." }));
+    keying = went.then((x) => { if (x.ok) kept[preset] = !!k; });
+    return went;
+  }
   held = { ...held, [r.preset]: k };
   for (const s of [S, L]) { const all = { ...get(s, KEYS) }; delete all[r.preset]; if (k && s === where(r.keep)) all[r.preset] = k; put(s, KEYS, Object.keys(all).length ? all : null); }
+  return Promise.resolve({ ok: true });
 }
 /** Moves every kept key to where the player now wants keys kept. */
 export function setKeep(r, keep) {
   r.keep = keep === "device" ? "device" : "session";
+  if (inShell) return saveRoute(r); // the shell keeps keys its own way
   const all = { ...get(L, KEYS), ...get(S, KEYS), ...Object.fromEntries(Object.entries(held).filter(([, v]) => v)) };
   put(where(r.keep), KEYS, Object.keys(all).length ? all : null);
   put(r.keep === "device" ? S : L, KEYS, null);
   saveRoute(r);
 }
-export function forgetKeys() { held = {}; put(S, KEYS, null); put(L, KEYS, null); }
+export function forgetKeys() {
+  held = {}; put(S, KEYS, null); put(L, KEYS, null);
+  if (!inShell) return Promise.resolve({ ok: true });
+  for (const k of Object.keys(kept)) kept[k] = false;
+  const went = keying.then(() => shell.keys.forget()).catch(() => ({ ok: false }));
+  keying = went.then(() => {});
+  return went;
+}
 /** A text with the key, and anything shaped like a key, taken out: for every message shown. */
 export const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join("[your key]") : String(text)).replace(/\b(?:sk|gsk|csk|xai|AIza)[-_A-Za-z0-9*.]{10,}/g, "[a key]");
 
@@ -169,6 +219,31 @@ async function once(c, o) {
   } finally { clearTimeout(timer); clearTimeout(cap); c.signal?.removeEventListener("abort", quit); }
 }
 
+/** One request through the app's shell, which adds the key: the same progress, errors and stops as once(). */
+let asks = 0;
+async function shellOnce(c, o, r, kind) {
+  if (c.signal?.aborted) throw stopped("stop");
+  const askId = `p${Date.now().toString(36)}${++asks}`, stop = () => Promise.resolve().then(() => shell.ai.cancel(askId)).catch(() => {});
+  c.signal?.addEventListener("abort", stop);
+  let got;
+  try {
+    got = await shell.ai.ask({ preset: c.p.id, model: c.model, think: thinks(r) }, c.prompt,
+      { kind, askId, system: c.system || "", ...(c.tool && { tool: c.tool }), ...(!c.max && { loose: true }), ...(c.stream && { onText: (a) => o.onText?.(a) }) });
+  } catch (e) { throw fail("other", scrub(`The app refused the call: ${String(e?.message || e).replace(/^.*refused: /, "").slice(0, 120)}.`)); }
+  finally { c.signal?.removeEventListener("abort", stop); }
+  if (c.signal?.aborted) throw stopped(c.signal.reason === "time" ? "time" : "stop");
+  if (!got || typeof got !== "object") throw fail("empty", `${c.p.name} sent no text back.`);
+  if (got.error) throw fail(got.kind || "other", scrub(String(got.error)), { wait: Number(got.wait) || 0 });
+  const a = { text: String(got.text || ""), args: String(got.args || ""), thinking: 0, end: got.end || "", sent: got.usage?.in || 0, got: got.usage?.out || 0 };
+  o.onText?.(a);
+  return a;
+}
+/** In the app, the custom server's address is kept by the shell, which calls only this computer. */
+async function shellAddress(p, base) {
+  if (!p.custom || placed === base) return;
+  try { await shell.ai.setAddress(p.id, base); placed = base; } catch { throw fail("address", addressWrong(base)); }
+}
+
 /**
  * Send one prompt and return the reply's text, in its own lines (a structured reply is turned back into them, and read
  * and judged like any other). o: kind (a key of BUDGET), onText(progress), onStatus(sentence) before a retry, idle, cap, sleep.
@@ -179,15 +254,18 @@ export async function ask(r, prompt, signal, o = {}) {
   if (!connected(r)) throw fail("connect", "No AI is connected yet. Connect one in Game, How Capo reaches an AI.");
   const p = presetOf(r), base = baseOf(r), key = keyOf(r), kind = o.kind || "turn", model = r.model || p.models[0] || "";
   if (p.bridge) return bridgeAsk(r, key, prompt, signal, { kind, onStatus: o.onStatus }); // mcp hook: the player's own AI app answers, through the bridge they started
+  const app = await viaShell();
+  if (app && p.plugin) throw fail("blocked", `${p.name} comes from a plugin file, and the app reaches only the services it lists. Choose one of those.`);
   if (!reachable(base)) throw fail("address", addressWrong(base));
-  if (!key && !p.local && !p.custom) throw fail("key", `Give your ${p.name} key first: Game, How Capo reaches an AI.`);
+  if (app) await shellAddress(p, base);
+  if (!(app ? await hasKey(r) : key) && !p.local && !p.custom) throw fail("key", `Give your ${p.name} key first: Game, How Capo reaches an AI.`);
   if (!model && p.shape !== "openai") throw fail("model", `Choose a model for ${p.name}.`);
   const fmt = p.tools && r.tools !== false && !r.plain?.[p.id] && kind !== "check" && formatOf(prompt), tool = fmt && toolOf(fmt);
   const c = { p, base, key, model, prompt, signal, tool, stream: !!o.onText && kind !== "check", max: r.loose?.[p.id] ? 0 : allowance(r, kind, !!tool) };
   c.system = voiceNow(kind); // plugins hook: the prose style and tone the player chose, as a system message; wording only
   let a;
   for (let tries = 0; !a;) {
-    try { a = await once(c, o); } catch (e) {
+    try { a = app ? await shellOnce(c, o, r, kind) : await once(c, o); } catch (e) {
       if (e.kind === "limit" && c.max) { c.max = 0; r.loose = { ...r.loose, [p.id]: 1 }; continue; } // ask again without the allowance, and remember
       if (e.kind === "tools" && c.tool) { c.tool = null; r.plain = { ...r.plain, [p.id]: 1 }; continue; } // ask again for plain lines, and remember
       if (!["rate", "busy"].includes(e.kind) || tries >= 3) throw e;
@@ -214,7 +292,8 @@ export async function ask(r, prompt, signal, o = {}) {
 export async function check(r, signal) {
   const p = presetOf(r), base = baseOf(r), key = keyOf(r), t0 = Date.now();
   let models = [];
-  if (reachable(base) && (key || p.local || p.custom)) {
+  if (await viaShell()) await keying; // the app lists no models: it makes only the one-word call below
+  else if (reachable(base) && (key || p.local || p.custom)) {
     let res;
     try { res = await fetch(`${base}/models`, { signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", headers: SHAPES[p.shape].head(key) }); }
     catch { throw signal?.aborted ? stopped("stop") : unreachable(p, base); }
@@ -338,7 +417,18 @@ export function aiPanel(r, done = () => {}, o = {}) {
     fill(r.seen?.[p.id] || []);
     model.onchange = () => { r.model = model.value.trim(); keep(); };
     out.push(line("Model", model, "model"), list); fields.model = model;
-    if (!p.local) {
+    if (!p.local && inShell) { // the app: the key goes to the shell, encrypted on this computer, and the field is emptied
+      const want = p.custom ? "Key, if the server needs one" : `Your ${p.name} key`, key = Object.assign(el("input", undefined, "plain"), { type: "password", value: "", placeholder: want, autocomplete: "off", spellcheck: false });
+      const shown = (has) => { key.placeholder = has ? "A key is kept in the app. Type a new one to replace it." : want; };
+      key.onchange = () => {
+        const v = key.value; key.value = "";
+        setKey(r, v).then((x) => { if (x.ok) { shown(!!v.trim()); result.className = "note"; result.textContent = v.trim() ? "The app keeps the key, encrypted on this computer." : "The key is forgotten."; } else { result.className = "warn"; result.textContent = x.error || "The app could not keep the key."; } });
+      };
+      hasKey(r).then(shown, () => {});
+      can().then((list) => { if (!list.includes("keys.set")) { key.disabled = true; key.placeholder = "This computer cannot encrypt a key, so the app keeps none"; } });
+      out.push(line("Key", key, "key"), el("p", "The app keeps the key encrypted on this computer and adds it to each call. This page never holds it.", "note"));
+      fields.key = key;
+    } else if (!p.local) {
       const key = Object.assign(el("input", undefined, "plain"), { type: "password", value: keyOf(r), placeholder: p.custom ? "Key, if the server needs one" : `Your ${p.name} key`, autocomplete: "off", spellcheck: false });
       key.oninput = () => setKey(r, key.value);
       out.push(line("Key", key, "key"), radios("Keep the key", "keep", [["session", "Only while this tab is open"], ["device", "Remember on this device"]], r.keep, (v) => { setKeep(r, v); draw(`keep-${v}`); }));
@@ -375,15 +465,18 @@ export function aiPanel(r, done = () => {}, o = {}) {
     }, "go");
     ask.dataset.k = "check";
     const row = el("div", undefined, "row");
-    row.append(ask, button("Forget my key", () => { forgetKeys(); draw("key"); done("Every key is forgotten: none is kept in this browser now."); }));
+    row.append(ask, button("Forget my key", async () => { await forgetKeys(); draw("key"); done(inShell ? "Every key is forgotten: the app keeps none now." : "Every key is forgotten: none is kept in this browser now."); }));
     if (connected(r)) row.append(button("Disconnect", () => { r.route = "none"; keep(); draw("preset"); done("Disconnected: Capo calls no AI until you connect one again."); }));
     out.push(row, result, el("p", `Today: ${r.calls || 0} calls, about ${r.sent || 0} tokens sent and ${r.got || 0} received.`, "note"));
     return [...out, ...tail()];
   }
   function tail() {
-    return [el("p", `Capo has no server: a key goes only to its service, never into a save, a file or a web address. Needing a server in between, which Capo does not ship: ${NEEDS_PROXY.join(", ")}.`, "note")];
+    return [el("p", `Capo has no server: a key goes only to its service, never into a save, a file or a web address.${inShell ? " In the app, the app itself makes each call and adds the key." : ""} Needing a server in between, which Capo does not ship: ${NEEDS_PROXY.join(", ")}.`, "note")];
   }
+  const was = inShell;
   draw();
+  can().then(() => { if (inShell !== was) draw(); }); // the app answers what it can at once; this is for a slow answer
   return box;
 }
-aiMore({ PRESETS, keyOf, setKey, setKeep }); // mcp and plugins hook: adds the bridge and any service presets kept from files
+aiMore({ PRESETS, keyOf, setKey, setKeep, can, shell: () => shell, inShell: () => inShell });
+can(); // asked at once, so the app has the key before a panel is drawn // mcp and plugins hook: adds the bridge and any service presets kept from files

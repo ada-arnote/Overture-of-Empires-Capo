@@ -4,6 +4,8 @@
 //    pastes its page token here; only then, and only when a call is made, does this page reach 127.0.0.1 on the
 //    bridge's port, which the page rule already allows. The page never starts anything. An AI app may also propose an
 //    order, if the player ticks that: the rules answer it, and it is given only when the player accepts it here.
+//    In the desktop app (the bridge's info().can names aibridge.call) the app starts the bridge itself and makes each
+//    call with the page token, which the page never sees; the player is shown what to add to their AI app instead.
 // 2. Plugins: files of data the player opens (a prose style, a tone, a service preset), checked by
 //    src/story/plugins.js like a save and kept in this browser. Never code: nothing in a plugin is run.
 // The page parts are built from elements and text, never markup.
@@ -32,7 +34,33 @@ export const BRIDGE = { id: "bridge", name: "Your AI app (MCP bridge), on this c
 export const bridgeBase = (r) => `http://127.0.0.1:${Number.isInteger(r?.bridgePort) && r.bridgePort > 0 && r.bridgePort < 65536 ? r.bridgePort : BRIDGE_PORT}`;
 const START = "Start it with: node tools/capo-mcp.mjs";
 const to = (r, token, at, more = {}) => fetch(`${bridgeBase(r)}/capo/${at}`, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", ...more, headers: { Authorization: `Bearer ${token}`, ...(more.body && { "Content-Type": "application/json" }) } });
-const post = (r, token, at, body) => to(r, token, at, { method: "POST", body: JSON.stringify(body) }).catch(() => null);
+/** In the app: the shell's bridge (bridge.aibridge), or null on the web. */
+const inApp = async () => { if (!ai?.can) return null; const list = await ai.can().catch(() => []); return list.includes("aibridge.call") && ai.shell()?.aibridge || null; };
+let relays = 0;
+/**
+ * One of the page's calls to the bridge: { ok, status, body } for a plain answer, or, when take is given, each line of
+ * a streamed answer to take (true stops) and { ok, status }. On the web this page fetches with the pasted token; in the
+ * app the shell starts the bridge if needed and makes the call. Throws when nothing answered.
+ */
+async function reach(r, token, at, { body, signal, take } = {}) {
+  const shell = await inApp();
+  if (shell) {
+    if (signal?.aborted) throw new Error("stopped");
+    const id = `p${Date.now().toString(36)}${++relays}`, stop = () => Promise.resolve().then(() => shell.cancel(id)).catch(() => {});
+    signal?.addEventListener("abort", stop, { once: true });
+    try {
+      if (!(await shell.status())?.running) await shell.start();
+      const got = await shell.call(`/capo/${at}`, body ?? null, { id, ...(take && { onLine: (d) => (d && typeof d === "object" ? take(d) === true : false) }) });
+      if (signal?.aborted || (!got?.ok && !got?.status)) throw new Error(got?.error || "stopped");
+      return { ok: !!got.ok, status: got.status, body: got.body ?? null };
+    } finally { signal?.removeEventListener("abort", stop); }
+  }
+  const res = await to(r, token, at, { signal, ...(body && { method: "POST", body: JSON.stringify(body) }) });
+  if (!res.ok || !take) return { ok: res.ok, status: res.status, body: take ? null : await res.json().catch(() => null) };
+  await lines(res, take);
+  return { ok: true, status: res.status, body: null };
+}
+const post = (r, token, at, body) => reach(r, token, at, { body }).catch(() => null);
 /** Reads a reply that stays open, one JSON object a line, handing each to take(); take returns true to stop. */
 async function lines(res, take) {
   const reader = res.body.getReader(), dec = new TextDecoder();
@@ -46,7 +74,7 @@ async function lines(res, take) {
     return false;
   } finally { reader.cancel().catch(() => {}); }
 }
-const refusal = (res) => (res.status === 401 ? fail("key", "The bridge refused the token. Paste the page token it prints (node tools/capo-mcp.mjs --tokens shows it again).")
+const refusal = (res, app) => (app ? fail("other", `The bridge the app started answered with an error (${res.status}). Stop it and start it again in Game, How Capo reaches an AI.`) : res.status === 401 ? fail("key", "The bridge refused the token. Paste the page token it prints (node tools/capo-mcp.mjs --tokens shows it again).")
   : res.status === 403 ? fail("blocked", "The bridge turned this page away: it lets in Capo's own site and this computer. Start it with --origin and this page's address, or --allow-file for a page opened by double-click.")
     : fail("other", `The bridge answered with an error (${res.status}).`));
 
@@ -55,23 +83,25 @@ const refusal = (res) => (res.status === 401 ? fail("key", "The bridge refused t
  * (capo_reply). The reply is plain lines, read and judged like any other. o: kind, onStatus(sentence).
  */
 export async function bridgeAsk(r, token, prompt, signal, o = {}) {
-  if (!token) throw fail("key", `Give the bridge's page token first: Game, How Capo reaches an AI. ${START}`);
+  const app = !!(await inApp());
+  if (!token && !app) throw fail("key", `Give the bridge's page token first: Game, How Capo reaches an AI. ${START}`);
   if (signal?.aborted) throw fail("stop", "Stopped.");
   const stopped = () => fail(signal?.reason === "time" ? "time" : "stop", "Stopped.");
-  let res;
-  try { res = await to(r, token, "ask", { method: "POST", signal, body: JSON.stringify({ kind: o.kind || "turn", prompt, note: voiceNow(o.kind), state: snapshot() }) }); }
-  catch { throw signal?.aborted ? stopped() : fail("blocked", `Nothing answered at ${bridgeBase(r)}. ${START} Your browser may also ask whether this page may reach devices on your network: allow it.`); }
-  if (!res.ok) throw refusal(res);
-  o.onStatus?.("The prompt is at the bridge. Tell your AI app: play my Capo turn.");
-  let text = null, gone = false;
+  let text = null, gone = false, at = false, res;
   try {
-    await lines(res, (d) => {
+    res = await reach(r, token, "ask", { signal, body: { kind: o.kind || "turn", prompt, note: voiceNow(o.kind), state: snapshot() }, take: (d) => {
+      if (!at) { at = true; o.onStatus?.("The prompt is at the bridge. Tell your AI app: play my Capo turn."); }
       if (d.at === "taken") o.onStatus?.("Your AI app has the prompt and is writing.");
       if (d.gone) gone = true;
       if (typeof d.text === "string") text = d.text;
       return gone || text !== null;
-    });
-  } catch { throw signal?.aborted ? stopped() : fail("blocked", "The bridge went away before a reply came. Start it again, then ask again."); }
+    } });
+  } catch {
+    if (signal?.aborted) throw stopped();
+    throw at ? fail("blocked", "The bridge went away before a reply came. Start it again, then ask again.")
+      : fail("blocked", app ? "The bridge the app started did not answer. Stop it and start it again in Game, How Capo reaches an AI." : `Nothing answered at ${bridgeBase(r)}. ${START} Your browser may also ask whether this page may reach devices on your network: allow it.`);
+  }
+  if (!res.ok) throw refusal(res, app);
   if (gone) throw fail("other", "Another prompt took this one's place at the bridge. Ask again.");
   if (text === null) throw fail("blocked", "The bridge closed before a reply came. Start it again, then ask again.");
   if (!text.trim()) throw fail("empty", "Your AI app sent no text back.");
@@ -81,11 +111,12 @@ export async function bridgeAsk(r, token, prompt, signal, o = {}) {
 }
 /** Is the bridge there, does it take the token, and has an AI app called it? Returns a sentence. */
 export async function bridgeCheck(r, token, signal) {
-  if (!token) throw fail("key", "Paste the bridge's page token first.");
+  const app = !!(await inApp());
+  if (!token && !app) throw fail("key", "Paste the bridge's page token first.");
   let res;
-  try { res = await to(r, token, "hello", { signal }); } catch { throw fail("blocked", `Nothing answered at ${bridgeBase(r)}. ${START}`); }
-  if (!res.ok) throw refusal(res);
-  const d = await res.json().catch(() => null);
+  try { res = await reach(r, token, "hello", { signal }); } catch { throw fail("blocked", app ? "The bridge the app started did not answer. Stop it and start it again." : `Nothing answered at ${bridgeBase(r)}. ${START}`); }
+  if (!res.ok) throw refusal(res, app);
+  const d = res.body;
   if (d?.bridge !== "capo-bridge") throw fail("other", `Something else answers at ${bridgeBase(r)}, not the Capo bridge. Give the bridge another port.`);
   hear();
   return `The bridge is running (version ${String(d.version).slice(0, 12)}). ${d.appSecondsAgo == null ? "No AI app has called it yet: add it to your AI app as an MCP server." : `Your AI app last called it ${d.appSecondsAgo} seconds ago.`}`;
@@ -103,14 +134,18 @@ const wanted = (r) => !!r && r.route === "address" && r.preset === "bridge" && r
 /** Listens for proposals while the player allows them. A bridge that is not there ends it quietly, until the next call or check. */
 export function hear() {
   const r = host?.route(), token = r && ai ? ai.keyOf(r) : "";
-  if (hearing || !wanted(r) || !token) return;
+  if (hearing || !wanted(r)) return;
   const ctl = hearing = new AbortController();
   (async () => {
     try {
-      const res = await to(r, token, "listen", { signal: ctl.signal });
-      if (!res.ok) return;
-      told = ""; tell(r, token);
-      await lines(res, (d) => { if (d.order) take(r, token, d.order); else tell(r, token); if (offers.length && !host.g()) { offers = []; show(); } return !!d.gone || !wanted(host.route()); }); // a game that was left takes its proposals with it
+      if (!token && !(await inApp())) return;
+      let first = true;
+      await reach(r, token, "listen", { signal: ctl.signal, take: (d) => {
+        if (first) { first = false; told = ""; tell(r, token); }
+        if (d.order) take(r, token, d.order); else tell(r, token);
+        if (offers.length && !host.g()) { offers = []; show(); } // a game that was left takes its proposals with it
+        return !!d.gone || !wanted(host.route());
+      } });
     } catch { /* the bridge is not there, or the player stopped listening */ } finally { ctl.abort(); if (hearing === ctl) hearing = null; }
   })();
 }
@@ -147,8 +182,43 @@ function show() {
 }
 export const proposals = () => offers.slice();
 
+/** What to give the player's AI app, from the shell's start() or status(): the MCP address with its app token, and the
+ *  command for an app that starts the bridge itself. Text only: the page token is not in it. */
+export function connectText(c) {
+  if (!c) return "";
+  const cmd = [c.stdio?.command, ...(c.stdio?.args || [])].map((x) => (/\s/.test(String(x)) ? `"${x}"` : String(x))).join(" ");
+  return [`MCP address: ${c.url}`, `Header: ${c.header}`, `Claude Code: ${c.http}`,
+    ...(cmd.trim() ? [`An app that starts the bridge itself: ${cmd}${Object.keys(c.stdio.env || {}).length ? `, with ${Object.entries(c.stdio.env).map(([k, v]) => `${k}=${v}`).join(" ")}` : ""}`] : [])].join("\n");
+}
+/** The bridge's part of the settings in the app: the app starts the bridge and shows what to give the AI app. */
+function appPart(r, ui, shell) {
+  const result = ui.status(), steps = el("ol", undefined, "steps"), out = el("pre", "", "note"), row = el("div", undefined, "row");
+  out.hidden = true; out.style.whiteSpace = "pre-wrap"; out.style.userSelect = "all"; out.setAttribute("aria-label", "What to add to your AI app");
+  for (const s of ["Press Start the bridge. The app runs it on this computer; nothing is installed.", "Add it to your AI app as an MCP server, with the lines shown below.", "Start a turn here, then tell your AI app: play my Capo turn."]) steps.append(el("li", s));
+  const showing = (v) => { if (v?.connect) { out.textContent = connectText(v.connect); out.hidden = false; } };
+  const start = button("Start the bridge", async () => {
+    start.disabled = true; result.className = "note"; result.textContent = "Starting the bridge...";
+    try {
+      const v = await shell.start(); showing(v);
+      result.textContent = `The bridge is running on port ${v.port}${v.shared ? ", started by your AI app" : ""}.`;
+      const said = await bridgeCheck(r, "", AbortSignal.timeout?.(8000)); result.textContent = said; ui.linked?.(said);
+    } catch (e) { result.className = "warn"; result.textContent = e?.kind ? e.message : "The app could not start the bridge."; }
+    finally { start.disabled = false; }
+  }, "go");
+  start.dataset.k = "check";
+  const may = Object.assign(el("input"), { type: "checkbox", checked: r.propose === true }), ml = el("label", undefined, "note");
+  may.dataset.k = "propose";
+  may.onchange = () => { r.propose = may.checked; ui.keep(); if (may.checked) hear(); else { unhear(); offers = []; show(); } };
+  ml.append(may, " Let my AI app propose orders (a treaty, peace, an attack). The rules answer each one, and none is given unless I accept it here.");
+  row.append(start, button("Stop the bridge", async () => { unhear(); await shell.stop().catch(() => {}); out.hidden = true; result.className = "note"; result.textContent = "The bridge is stopped."; }));
+  shell.status().then((v) => { if (v?.running) showing(v); }, () => {});
+  return [steps, ml, row, result, out,
+    el("p", "The app keeps the bridge's tokens and makes each call itself. The bridge answers only on this computer. Your AI app sees each prompt, as any AI service would, and a short summary of the game.", "note")];
+}
 /** The bridge's part of the settings: the token, the port, a check, and whether an AI app may propose orders. ui: what site/ai.js lends its panel. */
 export function bridgePart(r, ui) {
+  const app = ai.shell?.()?.aibridge;
+  if (app && ai.inShell?.()) return appPart(r, ui, app);
   const token = Object.assign(el("input", undefined, "plain"), { type: "password", value: ai.keyOf(r), placeholder: "The page token the bridge prints", autocomplete: "off", spellcheck: false });
   token.oninput = () => { ai.setKey(r, token.value); unhear(); };
   const port = Object.assign(el("input", undefined, "plain"), { type: "number", min: 1, max: 65535, value: String(new URL(bridgeBase(r)).port), inputMode: "numeric" });

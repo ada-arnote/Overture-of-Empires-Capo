@@ -2,7 +2,9 @@
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
 // a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
-// it asks info().can. Keys and AI calls come later; nothing here touches them.
+// it asks info().can. In the app it also passes through keys, ai and aibridge: a key goes in and never comes back, the
+// shell makes each AI call and adds the key, and it relays the page's calls to the Capo bridge with a token the page
+// never sees. The web has none of these and its can does not name them: site/ai.js and site/aimore.js do as before.
 import { VERSION } from "./config.js";
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
@@ -43,6 +45,7 @@ export function webBridge(env = globalThis) {
 export function makeBridge(host = globalThis) {
   const shell = host.bridge;
   if (!shell) return webBridge(host);
+  const k = shell.keys, a = shell.ai, m = shell.aibridge;
   return Object.freeze({
     info: () => shell.info(),
     saves: Object.freeze({
@@ -51,6 +54,11 @@ export function makeBridge(host = globalThis) {
       read: (id) => shell.saves.read(id),
       remove: (id) => shell.saves.remove(id),
     }),
+    ...(k && { keys: Object.freeze({ set: (preset, key) => k.set(preset, key), has: (preset) => k.has(preset), forget: (preset) => k.forget(preset) }) }),
+    // ask's opts.onText(progress) hears a streamed reply; the shell passes on only the text, never the key
+    ...(a && { ai: Object.freeze({ ask: (route, prompt, opts) => a.ask(route, prompt, opts), cancel: (askId) => a.cancel(askId), setAddress: (preset, base) => a.setAddress(preset, base) }) }),
+    // call(at, body, { id, onLine }): one of the page's /capo/ calls; a streamed answer's lines go to onLine (true stops)
+    ...(m && { aibridge: Object.freeze({ start: () => m.start(), stop: () => m.stop(), status: () => m.status(), call: (at, body, o) => m.call(at, body, o), cancel: (id) => m.cancel(id) }) }),
   });
 }
 
