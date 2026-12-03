@@ -4,6 +4,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- **Desktop:** the spike's bridge saves files: `bridge.saves.write`, `list`, `read` and `remove` keep saves in the app's data folder, written to a temp file and renamed over the old one, with removed saves moved to a bin. Tests: `desktop/test/saves.test.mjs`.
 - **Contributors:** `src/core/targets.js` lists what the website and the desktop app offer, and `src/core/gate.js` judges a table against it (Traditional only on the web; saves always continue). Nothing calls the gate yet. Tests: `test/gate.test.mjs`.
 
 ### The Island Fable: a first game a newcomer can win
