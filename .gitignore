@@ -13,3 +13,4 @@ lab/
 
 # Desktop app: installed packages
 desktop/node_modules/
+desktop/build/

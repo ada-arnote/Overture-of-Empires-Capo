@@ -2,7 +2,7 @@
 // A private Windows build of the desktop app, made by copying: Electron's own files, renamed, with the app beside
 // them in resources/app. No download, no packager, no signing (ruling 159).
 // node desktop/tools/build.mjs [--out folder] [--electron folder]
-// The out folder defaults to dist/desktop/Overture of Empires; Electron's files to desktop/node_modules/electron/dist.
+// The out folder defaults to desktop/build/Overture of Empires (out of dist/, which the website pack keeps to itself); Electron's files to desktop/node_modules/electron/dist.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -125,7 +125,7 @@ function build({ root, out, electron }) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
   const arg = (name, d) => { const i = process.argv.indexOf(name); return i > 0 && process.argv[i + 1] ? path.resolve(process.argv[i + 1]) : d; };
-  const out = arg("--out", path.join(root, "dist", "desktop", NAME));
+  const out = arg("--out", path.join(root, "desktop", "build", NAME));
   const electron = arg("--electron", path.join(root, "desktop", "node_modules", "electron", "dist"));
   const r = build({ root, out, electron });
   console.log(`Built ${r.out}: ${r.files} app files, ${(r.bytes / 1024 / 1024).toFixed(1)} MB in all. Nothing was uploaded.`);
