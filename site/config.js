@@ -6,6 +6,9 @@ export const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/p
 export const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
 export const BUILD = "dev";
+// The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
+// what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
+export const WEB_TRIM = false;
 // guide hook (ruling 153.8): each AI service's own pages, for links in the Choose an AI guide (site/aiguide.js). A player
 // follows them in a new tab; the page never fetches them, and its rule does not reach them. Kept above the list of services
 // the page may call, because the gate reads every address after that list's name as one the page calls.

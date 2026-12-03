@@ -38,10 +38,11 @@ export const PRIVACY = "Live play joins your browser straight to your friend's. 
 export const FAIR = "Every move is checked by the rules in both browsers, and nobody can peek at the dice: each roll is drawn from secrets of both browsers, shown only after the move is sent. Both browsers hold the whole game, so among friends all is well, but a changed browser could see hidden cards.";
 
 /**
- * The table's side of live play. t: { T, G, begin, sheet, closeSheet, toast, el, names, send }; send is the move panel's link box.
+ * The table's side of live play. t: { T, G, begin, sheet, closeSheet, toast, el, names, send, allowed }; send is the move panel's link box.
+ * allowed(): the gate's answer for playing this game live here (gate hook, site/target.js); without it, always yes.
  * Returns what table.js asks: arrive(hash), begun(), box(), and T.live: on(), waits(seat), salt(move, n).
  */
-export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send }) {
+export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allowed = () => true }) {
   const sessions = new Map(); // by link id: a session outlives a dropped connection, so promised secrets stay promised
   let wire = null, offerIn = null, chain = Promise.resolve(), hand = null, shaky = 0;
   const button = (text, cls, go) => { const b = el("button", text, cls); b.type = "button"; b.onclick = go; return b; };
@@ -149,7 +150,7 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
 
   /** This browser invites: the game's link with an offer added. */
   async function invite() {
-    if (!fits() || !canLive()) return;
+    if (!fits() || !canLive() || !allowed()) return;
     const box = el("div", undefined, "stack"), say = el("p", "Making the invitation...");
     box.append(say);
     sheet("Play live", box, "Not now");
@@ -258,8 +259,9 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
     /** The table has begun a game. */
     begun() {
       if (wire && wire.id !== T.link?.id) end(); // another game: the live table was for the last one
-      offer.hidden = !fits() || !canLive();
-      if (offerIn && T.link?.id === offerIn.id && !T.demo && fits()) setTimeout(answerPrompt, 0);
+      offer.hidden = !fits() || !canLive() || !allowed();
+      // gate hook: a live offer for a table outside the target is let go; the game itself was judged when its link opened
+      if (offerIn && T.link?.id === offerIn.id && !T.demo && fits() && allowed()) setTimeout(answerPrompt, 0);
       else if (offerIn && T.link?.id === offerIn.id) offerIn = null;
     },
     /** The Link play tab's part. */
@@ -267,6 +269,7 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
       if (!T.link || T.demo) return [];
       if (on()) return [el("p", `Live with ${other()}: your browsers are joined directly, and every move goes across at once.`), button("Leave live play", "quiet", () => { end(); closeSheet(); fallback("You left live play."); })];
       if (!fits()) return T.realtime() ? [el("p", "Live play is for games by turns. A game on the clock goes by links for now.")] : [];
+      if (!allowed()) return []; // gate hook
       if (!canLive()) return [el("p", "This browser cannot play live.")];
       return [el("p", `Play live: join your browser straight to ${other()}'s, so every move goes across at once. ${FAIR}`), button("Play live", "quiet", invite)];
     },

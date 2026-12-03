@@ -19,6 +19,8 @@ import { hail, stageLeft, stir } from "./motion.js";
 import { liveLink } from "./livelink.js";
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
 import { shareView, shelfView } from "./community.js";
+// gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
+import { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } from "./target.js";
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -258,7 +260,7 @@ export function createTable(G) {
   let resting = false; // the title's board was held still
   let sureEnd = 0, log = [], land = [], board = null, run = 0, mark = 0, drawn = -1, fell = [], heralded = "", tab = "game";
   const T = {
-    match: null, kinds: [], look: LOOK0, hurry: false, link: null, demo: true, busy: false, RGB, NAMES, read: () => read(LOOK),
+    match: null, kinds: [], look: LOOK0, hurry: false, link: null, demo: true, busy: false, watching: false /* a replay outside the target (gate hook) */, RGB, NAMES, read: () => read(LOOK),
     get board() { return board; },
     away: () => !!T.match && T.match.turn !== null && T.kinds[T.match.turn] === "away",
     human: () => !!T.match && T.match.turn !== null && T.kinds[T.match.turn] === "you",
@@ -267,7 +269,16 @@ export function createTable(G) {
     play, refresh: panel, realtime: () => realtime(), begin: (m, kinds) => begin(m, kinds), // begin: a game's own ladder starts its next step
     replacing: (go, what) => replacing(go, what), // a game's own ladder asks first, as Play does, before it replaces a game in progress
   };
-  const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send }); // livelink hook: sets T.live
+  // gate hook: the page's target ("desktop" in the app, and on the website until WEB_TRIM is on), and the line a replay shows
+  let target = firstTarget();
+  const offer = () => offerOf(target, G.game.id), exps = () => (G.expansions || []).filter((c) => offer().expansion(c.key));
+  const may = (o, how) => judge(target, G.game.id, o, how);
+  const gateLine = el("p", "", "gate-why");
+  gateLine.id = "gate-why"; gateLine.hidden = true; gateLine.setAttribute("role", "status"); // said once to a screen reader when it is written
+  news.before(gateLine);
+  /** A new game outside the target: nothing is started, and the line says why. */
+  const refuse = (why) => { sheet("Not on this site", el("p", why)); };
+  const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
   /** Is this game played on a clock? Then there are no turns: no turn keys, no taking back, no turn banner. */
   function realtime(p = T.match?.position) {
     if (!p) return false;
@@ -362,7 +373,7 @@ export function createTable(G) {
     story.hidden = !over || T.demo || storyN < 1;
     if (over) { $("status").textContent = ending(); board.clear(); } else if (!me) {
       // while your own move plays out the line stays as it is, so it is not blanked and said again after
-      if (!T.human()) $("status").textContent = T.away() ? `Waiting for ${NAMES[T.match.turn]}` : `${NAMES[T.match.position.seat]} is thinking`;
+      if (!T.human()) $("status").textContent = T.watching ? "A replay to watch." : T.away() ? `Waiting for ${NAMES[T.match.turn]}` : `${NAMES[T.match.position.seat]} is thinking`;
       board.clear();
     } else { back.hidden = !canUndo(); G.panel(T); refocus(); }
     lesson?.check();
@@ -436,7 +447,7 @@ export function createTable(G) {
     for (const mv of T.match.list) out.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean));
     if (out.length === log.length) { log = out; drawn = -1; }
   };
-  const keep = () => { if (T.link && !T.demo) linkGames.put(T.link.id, { game: G.key, save: T.match.save(), kinds: T.kinds, look: T.look, roles: T.link.roles, pass: T.link.pass, floor: T.link.floor, when: Date.now() }); else if (!T.demo && !lesson?.owns()) store(KEY, T.match.turn === null ? null : JSON.stringify({ save: T.match.save(), kinds: T.kinds, look: T.look })); };
+  const keep = () => { if (T.watching) return; if (T.link && !T.demo) linkGames.put(T.link.id, { game: G.key, save: T.match.save(), kinds: T.kinds, look: T.look, roles: T.link.roles, pass: T.link.pass, floor: T.link.floor, when: Date.now() }); else if (!T.demo && !lesson?.owns()) store(KEY, T.match.turn === null ? null : JSON.stringify({ save: T.match.save(), kinds: T.kinds, look: T.look })); };
 
   /** A tick of a real-time game: played at once, drawn without waiting, saved now and then. */
   function flow(move, salt) { // inchlive hook: a move played live in lockstep comes with the salt both browsers drew for its dice
@@ -490,7 +501,7 @@ export function createTable(G) {
     resting = false;
     if (T.match.turn === null) { if (T.demo) { await sleep(2500); if (mine === run && T.demo) attract(); } return; }
     if (T.human()) return;
-    if (T.away()) { panel(); return; }
+    if (T.away() || T.watching) { panel(); return; } // gate hook: a replay to watch plays no further
     if (T.live.waits(T.match.turn)) { panel(); return; } // livelink hook: the other browser plays this seat
     T.busy = true;
     if (!T.demo) panel();
@@ -537,14 +548,17 @@ export function createTable(G) {
     sent();
   }
   function seatsFor(roles, seat) { return roles.map((r, i) => (i === seat ? "you" : r === "host" || r === "friend" ? "away" : r)); }
-  /** A link has been opened or pasted. */
-  async function openLink(text, password) {
+  /** A link has been opened or pasted. purpose: "join" when pasted here, "link" when the page was opened from it (gate hook). */
+  async function openLink(text, password, purpose = "join") {
     try {
       const l = readLink(text), mine = linkGames.get(l.id), pass = password ?? mine?.pass ?? "";
-      if (l.locked && !pass) return askPassword(text, "");
+      if (l.locked && !pass) return askPassword(text, "", purpose);
       let got;
-      try { got = unpackGame(await l.open(pass), [G.game]); } catch (e) { if (e instanceof Refusal && e.code === "password") return askPassword(text, password === undefined ? "The password kept here does not open this link. Either it has another password, or the link was changed." : "That is not the password, or the link was changed."); throw e; }
-      const { match: m, roles, look } = got, link = { id: l.id, roles, pass: l.locked ? pass : "", floor: m.list.length };
+      try { got = unpackGame(await l.open(pass), [G.game]); } catch (e) { if (e instanceof Refusal && e.code === "password") return askPassword(text, password === undefined ? "The password kept here does not open this link. Either it has another password, or the link was changed." : "That is not the password, or the link was changed.", purpose); throw e; }
+      const { match: m, roles, look, needs } = got, link = { id: l.id, roles, pass: l.locked ? pass : "", floor: m.list.length, needs };
+      // gate hook: a table outside this page's target opens as a replay to watch; a link game kept here goes on
+      const said = linkOpens(target, G.game.id, got, !!mine, purpose);
+      if (!said.ok) { closeSheet(); return begin(m, seatsFor(roles, -1), null, 0, look, said.why); }
       if (mine) {
         const old = openSave(mine.save, [G.game]).match, how = compareGames(old, m);
         if (how === "other") throw new Refusal("other", "this link tells the game differently from the one you have, so it was not opened");
@@ -558,10 +572,10 @@ export function createTable(G) {
       return sheet("That link was not opened", el("p", `${e.message[0].toUpperCase()}${e.message.slice(1)}.`));
     }
   }
-  function askPassword(text, note) {
+  function askPassword(text, note, purpose) {
     const box = el("div", undefined, "stack"), f = el("input"), go = el("button", "Open", "main");
     f.type = "password"; f.autocomplete = "off"; f.className = "field"; f.setAttribute("aria-label", "Password");
-    go.type = "button"; go.onclick = () => { if (f.value) { closeSheet(); openLink(text, f.value); } };
+    go.type = "button"; go.onclick = () => { if (f.value) { closeSheet(); openLink(text, f.value, purpose); } };
     f.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go.click(); } };
     box.append(el("p", note || "This game has a password. Ask whoever sent the link."), f, go);
     sheet("A game with a password", box, "Not now");
@@ -630,14 +644,16 @@ export function createTable(G) {
     if (T.match.turn === null) finish();
     next();
   }
-  function begin(m, k, link = null, from = -1, look = T.look) {
+  /** why: the gate's line, for a table outside the target, opened as a replay to watch: no seat is yours, and nothing is kept. */
+  function begin(m, k, link = null, from = -1, look = T.look, why = "") {
     run++;
     T.look = look;
     T.hurry = false;
     dress(look);
     ready = null;
     skip.hidden = true;
-    Object.assign(T, { demo: false, busy: false, catching: false, match: m, kinds: k, link });
+    Object.assign(T, { demo: false, busy: false, catching: false, match: m, kinds: k, link, watching: !!why });
+    gateLine.hidden = !why; gateLine.textContent = why; // gate hook: shown first, then written, so a screen reader says it
     live.begun(); // livelink hook
     real = null; storyN = 0;
     G.fresh?.(T);
@@ -665,9 +681,9 @@ export function createTable(G) {
   /** The options the title screen stands at. */
   function chosen(all = false) {
     const o = { style: setup.style === "coda" ? "classic" : setup.style, seats: setup.seats, ...(setup.rounds ? { rounds: setup.rounds } : {}) };
-    for (const c of G.choices || []) if (!c.local && (!c.only || c.only.includes(o.style))) o[c.key] = setup.extra[c.key];
+    for (const c of G.choices || []) if (!c.local && offer().choice(c.key) && (!c.only || c.only.includes(o.style))) o[c.key] = setup.extra[c.key];
     if (setup.style === "custom") for (const c of G.switches) o[c.key] = setup.extra[c.key];
-    for (const c of G.expansions || []) if (!G.expansionsFor || G.expansionsFor(o.style, setup.extra)) o[c.key] = !!setup.on[c.key];
+    for (const c of exps()) if (!G.expansionsFor || G.expansionsFor(o.style, setup.extra)) o[c.key] = !!setup.on[c.key];
     if (all) for (const c of G.choices || []) if (c.local) o[c.key] = setup.extra[c.key];
     return o;
   }
@@ -675,7 +691,8 @@ export function createTable(G) {
     dress(setup.look);
     run++;
     real = null; storyN = 0;
-    Object.assign(T, { demo: true, busy: false, link: null, hurry: false, kinds: Array(Math.max(...many)).fill("easy"), match: createMatch(G.game, { seed: "title " + (run % 9), options: { ...chosen(), seats: Math.max(...many) } }) });
+    gateLine.hidden = true; gateLine.textContent = "";
+    Object.assign(T, { demo: true, busy: false, watching: false, link: null, hurry: false, kinds: Array(Math.max(...many)).fill("easy"), match: createMatch(G.game, { seed: "title " + (run % 9), options: { ...chosen(), seats: Math.max(...many) } }) });
     G.changed?.(T);
     makeBoard();
     board.show([], true);
@@ -767,7 +784,8 @@ export function createTable(G) {
     storyAt.textContent = n === storyN ? `The end, after ${storyN} move${storyN === 1 ? "" : "s"}.` : n ? `Move ${n} of ${storyN}. ${when}.` : `The start. ${when}.`;
   }
   const seed = () => [...crypto.getRandomValues(new Uint32Array(2))].map((v) => v.toString(36)).join("");
-  const restart = () => begin(createMatch(G.game, { seed: seed(), options: T.match.options }), [...T.kinds], T.link ? { id: newId(), roles: T.kinds.map((x) => (x === "you" ? "host" : x === "away" ? "friend" : x)), pass: T.link.pass, floor: 0 } : null);
+  // gate hook: Play again is a new game; a replay outside the target cannot be played again here
+  const restart = () => { const said = may(T.match.options, { purpose: "new", mode: T.link ? "link" : "bots" }); if (T.watching || !said.ok) { refuse(said.why || WHY); return; } begin(createMatch(G.game, { seed: seed(), options: T.match.options }), [...T.kinds], T.link ? { id: newId(), roles: T.kinds.map((x) => (x === "you" ? "host" : x === "away" ? "friend" : x)), pass: T.link.pass, floor: 0 } : null); };
   const floor = () => (T.link ? T.link.floor : 0);
   // take back stops where hidden things were seen: a roll, a draw or a steal, and any other seat's move (a bot's turn), so it never shows what is coming
   const undoable = () => (T.catching || T.busy || T.demo || realtime() || !T.match || T.live.on() ? "none" : takeBack(T.match, T.kinds, floor())); // livelink hook: live moves are final
@@ -873,23 +891,27 @@ export function createTable(G) {
     return box;
   }
   function titleCard() {
+    // gate hook: only the sets the target offers; a set it does not offer gives way to the first one it does
+    const sets = Object.keys(STYLES).filter((k) => G.about[k] && offer().set(k)), none = offer().none;
+    if (!sets.includes(setup.style) && sets.some((k) => k !== "coda")) setup.style = sets.find((k) => k !== "coda");
     radio($("count"), many.map((n) => ({ value: n, label: String(n) })), setup.seats, (v) => { setup.seats = v; titleCard(); });
-    radio($("style"), Object.entries(STYLES).filter(([k]) => G.about[k]).map(([value, label]) => ({ value, label, note: value === "coda" ? "coming soon" : undefined, soon: value === "coda" })), setup.style, (v) => { if (v === setup.style) return; setup.style = v; titleCard(); if (v !== "coda") attract(); });
+    radio($("style"), Object.entries(STYLES).filter(([k]) => sets.includes(k)).map(([value, label]) => ({ value, label, note: value === "coda" ? "coming soon" : undefined, soon: value === "coda" })), setup.style, (v) => { if (v === setup.style) return; setup.style = v; titleCard(); if (v !== "coda") attract(); });
     const soon = setup.style === "coda";
-    $("about").replaceChildren(...G.about[setup.style].split("\n").map((x) => el("span", x)));
-    for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || !!G.alone?.(setup.style, setup.extra);
-    $("start").disabled = soon;
+    $("about").replaceChildren(...(none ? [WHY] : G.about[setup.style].split("\n")).map((x) => el("span", x))); // gate hook: a game the target leaves out says why
+    for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || none || !!G.alone?.(setup.style, setup.extra);
+    $("quick").disabled = none;
+    $("start").disabled = soon || none;
     $("start").textContent = soon ? "Coming soon" : "Begin";
     $("length-line").hidden = setup.style !== "ours" || !G.lengths.length;
     const pickOf = (c) => { const line = el("label", undefined, "line"), k = el("select"); k.append(...c.values.map(([v, t]) => new Option(t, String(v)))); k.value = String(c.get ? c.get() : setup.extra[c.key]); k.name = c.key; k.onchange = () => { setup.extra[c.key] = c.values.find(([v]) => String(v) === k.value)[0]; c.set?.(setup.extra[c.key]); titleCard(); more.querySelector(`select[name="${c.key}"]`)?.focus(); if (!c.set) attract(); }; /* era hook: a choice the game keeps itself (get, set) changes the looks, not the game in view */ line.append(el("span", c.label), k); return line; };
-    more.replaceChildren(...(soon ? [] : (G.choices || []).filter((c) => (!c.only || c.only.includes(setup.style)) && (!c.when || c.when(setup.style, setup.extra))).map(pickOf)));
+    more.replaceChildren(...(soon || none ? [] : (G.choices || []).filter((c) => offer().choice(c.key) && (!c.only || c.only.includes(setup.style)) && (!c.when || c.when(setup.style, setup.extra))).map(pickOf)));
     if (setup.style === "custom") more.append(...G.switches.map(pickOf));
-    if (G.expansions && !soon && (!G.expansionsFor || G.expansionsFor(setup.style, setup.extra))) {
+    if (exps().length && !soon && !none && (!G.expansionsFor || G.expansionsFor(setup.style, setup.extra))) {
       // each expansion says what it adds under its own switch, on a phone too (it was only a tooltip) (shell p10)
       const box = el("div", undefined, "exps");
       box.setAttribute("role", "group");
       box.setAttribute("aria-label", "Expansions");
-      box.append(...G.expansions.map((c) => {
+      box.append(...exps().map((c) => {
         const row = el("div", undefined, "exp"), b = el("button", c.label, "plain"), says = el("p", c.note, "about");
         b.type = "button"; says.id = `exp-${c.key}`;
         b.setAttribute("aria-pressed", String(!!setup.on[c.key])); b.setAttribute("aria-describedby", says.id);
@@ -941,7 +963,7 @@ export function createTable(G) {
   function passLine() {
     const on = setup.who.slice(0, setup.seats).includes("away");
     pass.hidden = !on || !canLock();
-    $("start").disabled = setup.style === "coda" || (on && !setup.who.slice(0, setup.seats).includes("you"));
+    $("start").disabled = setup.style === "coda" || offer().none || (on && !setup.who.slice(0, setup.seats).includes("you"));
   }
   function kept() {
     try {
@@ -956,7 +978,8 @@ export function createTable(G) {
   // G.continueText: a game's own words for the button (Inch's real time says it comes back paused)
   const resumeButton = () => { const k = kept(), when = k && G.roundText?.(k.m.position); $("resume").hidden = !k; if (k) $("resume").textContent = G.continueText?.(k.m.position) || (when ? `Continue: ${when}` : `Continue, round ${k.m.position.round}`); };
 
-  const launch = (o, all, who, words = "") => begin(createMatch(G.game, { seed: G.seedOf?.(all) || seed(), options: o }), who, who.includes("away") ? { id: newId(), roles: who.map((k) => (k === "you" ? "host" : k === "away" ? "friend" : k)), pass: canLock() ? words : "", floor: 0 } : null, -1, setup.look.map((x) => [...x]));
+  // gate hook: a new game, from Begin and from Play. The setup offers only what the target offers, so this refuses only what slipped past it.
+  const launch = (o, all, who, words = "") => { const said = may(o, { purpose: "new", mode: who.includes("away") ? "link" : "bots" }); if (!said.ok) { refuse(said.why); return; } begin(createMatch(G.game, { seed: G.seedOf?.(all) || seed(), options: o }), who, who.includes("away") ? { id: newId(), roles: who.map((k) => (k === "you" ? "host" : k === "away" ? "friend" : k)), pass: canLock() ? words : "", floor: 0 } : null, -1, setup.look.map((x) => [...x])); };
   /** This browser keeps one game in progress. Starting another over it is asked first, in the page, and the old one can be gone back to. */
   function replacing(go, what = "A new game") {
     const k = kept();
@@ -981,7 +1004,7 @@ export function createTable(G) {
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };
   skip.onclick = () => { T.catching = false; };
-  $("resume").onclick = () => { const k = kept(); if (k) begin(k.m, k.kinds, null, -1, k.look); };
+  $("resume").onclick = () => { const k = kept(); if (k && may(k.m.options, { purpose: "continue" }).ok) begin(k.m, k.kinds, null, -1, k.look); }; // gate hook: Continue is always allowed
   $("menu").onclick = () => menu("game"); // the menu always opens on its first tab
   setButton.onclick = () => menu("settings");
   // sound wakes on a press that starts a game, or when it is turned on; every button then ticks
@@ -1028,7 +1051,8 @@ export function createTable(G) {
   // shelf hook: a saved file and a replay from the shelf open the same way; a finished replay is watched, its seats all bots
   function openSaved(text, watch = false) {
     try {
-      const { match: m, warning } = openSave(text, [G.game]), kinds = G.kindsOf?.(m.options) || Array.from({ length: m.options.seats }, (_, i) => (i ? "normal" : "you"));
+      const { match: m, warning, needs } = openSave(text, [G.game]), kinds = G.kindsOf?.(m.options) || Array.from({ length: m.options.seats }, (_, i) => (i ? "normal" : "you"));
+      if (!may(m.options, { needs, purpose: "continue" }).ok) return; // gate hook: a save in any set goes on, so this never stops one
       replacing(() => {
         begin(m, watch && m.turn === null ? kinds.map((k) => (k === "you" ? "normal" : k)) : kinds);
         if (warning) sheet("Opened with a warning", el("p", warning));
@@ -1058,9 +1082,11 @@ export function createTable(G) {
   apply();
   titleCard();
   resumeButton();
-  const arrive = () => { if (live.arrive(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return; } if (!location.hash.startsWith("#t=")) return; const text = location.hash; history.replaceState(null, "", location.pathname + location.search); openLink(text); }; // livelink hook: a reply for live play, or an invitation kept for later
+  const arrive = () => { if (live.arrive(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return; } if (!location.hash.startsWith("#t=")) return; const text = location.hash; history.replaceState(null, "", location.pathname + location.search); openLink(text, undefined, "link"); }; // gate hook: purpose "link" // livelink hook: a reply for live play, or an invitation kept for later
   addEventListener("hashchange", arrive);
   attract();
   arrive();
+  // gate hook: the bridge's own answer; it differs from the first guess only if a shell is there but says it is not the app
+  pageTarget().then((t) => { if (t === target) return; target = t; titleCard(); if (T.demo) attract(); });
   return T;
 }
