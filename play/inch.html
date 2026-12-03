@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3McfzjJ18meN3XfVxiwF4ssRkiiaRDWZq0yagQdgFVA='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DF5E+0cqpDfj06o+IwV4gDc5xT96P/HkZJ5X1EUB0PQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4091,7 +4091,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "b3b2f4a0";
+const BUILD = "99e1fe4d";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7517,6 +7517,69 @@ $x.hexBoard = hexBoard;
 return $x; })({});
 $m[51] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// An Inch of Ink's lesson: a short guided game in real time, and the words a newcomer meets, each with a short plain meaning.
+// Only reads positions: the lesson's game is an ordinary Custom real-time game on the same rules. The page (site/inchlesson.js)
+// adds where each step points and what it says; this file says when each step is done, and how fast the clock runs meanwhile:
+// "hold" stops it while a step is read, a number runs that many ticks a beat to skip a wait.
+const { ARC, CARDS, EASE, INKS, LOW, MARKS, NONE, PACT, PLACES, agesOf, bordersOf, cardDue, markDue } = $m[13];
+
+/** The lesson's game: a small map of continents, 8 nations, gentle rivals, inks drawn for everyone, few places, the ages on. */
+const LESSON = { seed: "inch lesson 1", options: { style: "custom", live: true, map: "continents", nations: 8, rivals: "gentle", inks: "drawn", places: "few", ages: true, ease: true, time: 1800 }, kinds: ["you"] };
+
+/** The neighbours of yours that are nations, not empty land. */
+const rivalsBeside = (p, b) => [...bordersOf(p, b)[p.human]].filter((o) => o !== NONE);
+const mine = (ev, p, f) => ev.some((e) => e.seat === p.human && f(e));
+
+/**
+ * The steps, in order. done(p, b, events): the player did it (events are what their own orders did since the last look);
+ * pace(p): the clock meanwhile; tells: a step that is only read, and goes on with Next.
+ */
+const STEPS = [
+  { id: "start", done: (p) => p.phase === "play" },
+  { id: "spread", done: (p, b, ev) => mine(ev, p, (e) => e.kind === "attack" && e.to === NONE) || p.attacks.some((a) => a.by === p.human && a.to === NONE) || p.land[p.human] > 7 },
+  { id: "meet", pace: () => 4, done: (p, b) => rivalsBeside(p, b).length > 0 },
+  { id: "attack", done: (p, b, ev) => mine(ev, p, (e) => e.kind === "attack" && e.to !== NONE) || p.attacks.some((a) => a.by === p.human && a.to !== NONE) },
+  { id: "front", tells: true, pace: () => "hold" },
+  { id: "age", pace: () => 8, done: (p) => markDue(p) || p.mark[p.human] >= 0 },
+  { id: "mark", pace: () => "hold", done: (p) => p.mark[p.human] >= 0 },
+  { id: "seal", pace: () => 8, done: (p) => cardDue(p) || p.card[p.human] >= 0 },
+  { id: "card", pace: () => "hold", done: (p) => p.card[p.human] >= 0 },
+  { id: "win", tells: true, pace: () => "hold" },
+];
+
+const clock = (tick) => `${Math.floor(tick / 120)}:${String(Math.floor((tick / 2) % 60)).padStart(2, "0")}`;
+const lower = (t) => t.toLowerCase().replace(/\.$/, "");
+/**
+ * The words on the screen, each with what it means, for How to play: [word, meaning]. With a position, only what its game has;
+ * without one, Traditional's.
+ */
+function terms(p) {
+  const ages = p ? p.ages : true, inks = p ? p.ink.some((k) => k >= 0) : true, places = p ? p.places.length > 0 : true, at = agesOf(p || { map: "world" });
+  return [
+    ["Strength", "the number in the move panel. You send a share of it to take land. It refills every half second."],
+    ["Limit", "the most strength you can hold. More land raises it."],
+    ["Saving", "strength you keep instead of sending. It makes your strength refill faster, so waiting is a move too."],
+    ["Share", "the part of your strength one order sends, set with the slider: 10% to 100%."],
+    ["Front", "a border where an attack is under way. Chevrons in the attacker's colour march into the defender's land."],
+    ["Under way", "the list of attacks going on now. Call back brings yours home, less a quarter. Answer aims at an attacker."],
+    ["Soak", `land wholly inside one nation, with no sea beside it, slowly turns into that nation's land, up to ${ARC.soak} cells every half second.`],
+    ["Truce", `a pact with one neighbour for ${PACT.long / 120 === 1 ? "a minute" : `${PACT.long / 2} seconds`}: neither of you can attack the other.`],
+    ["Goal", "the gold mark on the bar at the top. Hold that much of the land to win."],
+    ...(inks ? [["Ink", `every nation has one, with one rule: ${INKS.map((k) => k.name).join(", ")}. Choose a nation on the leaderboard to read its ink.`]] : []),
+    ...(places ? [["Places", `${PLACES.map((k) => k.name).join(", ")}. Hold the cell to get its help.`]] : []),
+    ...(ages ? [
+      ["Ages", `the game runs in three. Age I: grow. Age II, from ${clock(at[1])}: choose a mark. Age III, from ${clock(at[2])}: play a card, and the map can be won.`],
+      ["Seal", `before Age III the map is sealed: holding the goal wins nothing yet. Age III breaks the seal, and the goal eases a point every ${EASE / 2} seconds, down to ${LOW}%.`],
+      ["Mark", `a bonus you choose in Age II, kept for the rest of the game. ${MARKS.map((k) => `${k.name}: ${lower(k.line)}`).join(". ")}.`],
+      ["Card", `one you get in Age III and play once, when you like. ${CARDS.map((k) => `${k.name}: ${lower(k.line)}`).join(". ")}.`],
+    ] : []),
+  ];
+}
+
+$x.LESSON = LESSON; $x.rivalsBeside = rivalsBeside; $x.STEPS = STEPS; $x.terms = terms;
+return $x; })({});
+$m[52] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns provinces made of small hexes into what the painter needs. Borders are bent a little so they look drawn,
 // never enough to make two provinces touch that did not, or part two that did.
 const { noise } = $m[19];
@@ -7567,7 +7630,7 @@ function areaPicture(cells, of, mids, size = 26, flat = false) {
 
 $x.areaPicture = areaPicture;
 return $x; })({});
-$m[52] = (($x) => {
+$m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's ledger: a record of your real-time games, kept in this browser only, and titles for what you have done.
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
@@ -7668,7 +7731,7 @@ function ledger(again) {
 
 $x.title = title; $x.note = note; $x.ledger = ledger;
 return $x; })({});
-$m[53] = (($x) => {
+$m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink: the fronts, drawn on the map as moving edges. Wherever one nation is attacking another, small chevrons in the
 // attacker's colour lie along the border they are fighting over and march into the defender's land; the more strength behind the
@@ -7811,16 +7874,17 @@ $m[50] = (($x) => {
 // to send to, and a button, so the game is played the same with a keyboard or a screen reader.
 // Beside them: the attacks under way, yours to call back and a rival's to answer; Find me, which shows and says where your land is;
 // five tips that follow your first minute; and, at the end, your figures and every leading nation's share over the game, read back from the moves.
-const { ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, sealed, shores, wetAt, wetOf } = $m[13];
+const { ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } = $m[13];
 const { inch, liveBoardFor } = $m[1];
+const { terms } = $m[51];
 const { createMatch } = $m[3];
 const { $, RGB, el, radio, sheet, toast } = $m[16];
 const { settings } = $m[37];
 const { hexBoard } = $m[49];
-const { areaPicture } = $m[51];
-const { ledger, note, title } = $m[52];
+const { areaPicture } = $m[52];
+const { ledger, note, title } = $m[53];
 // inch arc hook: the fronts as moving edges
-const { clearFronts, frontsOf, showFronts } = $m[53];
+const { clearFronts, frontsOf, showFronts } = $m[54];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording } = $m[48];
 
@@ -7849,6 +7913,11 @@ let net = null, inviter = null;
 const useNet = (x) => { net = x; };
 /** Invite a friend to play this game live: set by site/inchplay.js. */
 const useInviter = (f) => { inviter = f; };
+// inch lesson hook: the guided first game (site/inchlesson.js). on(T): this is the lesson's game; pace(T): the clock while a step shows,
+// "hold" to stop it while a step is read, a number of ticks a beat to skip a wait, or nothing for the usual clock
+let lesson = null;
+const useLesson = (x) => { lesson = x; };
+const held2 = (T) => lesson?.pace(T) === "hold";
 const views = new WeakMap();
 /** A position as this browser's person sees it: in a game for two, their own seat is `human`. */
 const view = (p) => { if (!p?.people || !net || net.seat === p.human) return p; if (!views.has(p)) views.set(p, Object.freeze({ ...p, human: net.seat })); return views.get(p); };
@@ -7990,14 +8059,16 @@ function controls(T) {
   fast.append(el("span", "Speed"), pace);
   const board = el("ol"), due = el("div", undefined, "go"), head = el("p", "", "cap"), list = el("div", undefined, "pick list"), go = button("", "main"), mine = button("", "quiet");
   board.id = "leaders"; board.setAttribute("aria-label", "Largest nations. Choose one to read its card");
-  head.id = "live-head"; list.id = "live-list"; go.id = "live-go"; mine.id = "live-ink";
+  head.id = "live-head"; list.id = "live-list"; go.id = "live-go"; mine.id = "live-ink"; due.id = "live-due";
   list.setAttribute("role", "radiogroup"); list.setAttribute("aria-labelledby", "live-head");
   mine.onclick = () => inkSheet(T);
   for (const e of [list, go]) { e.addEventListener("focusin", () => T.ready() && mark(T)); e.addEventListener("focusout", () => setTimeout(() => T.ready() && mark(T))); }
   const heading = el("p", "", "live-title"); // what to do, in plain words that are not read out at every tick
   const link = el("p", "", "live-info"), linkGo = el("div", undefined, "go"); // inchlive hook: live play with a friend, and how it stands
   link.id = "live-net"; linkGo.id = "live-net-go";
-  box.append(heading, guide, el("p", "", "live-info"), link, linkGo, due, mine, head, list, row, go, pact, pactSay, runs, btns, fast, board);
+  const about = el("p", "", "live-info");
+  about.id = "live-about";
+  box.append(heading, guide, about, link, linkGo, due, mine, head, list, row, go, pact, pactSay, runs, btns, fast, board);
   Object.assign(box, { city, slider, due, head, list, go, ink: mine, pause, row, btns, fast, heading, runs, guide, me, help, pact, pactSay, link, linkGo });
   $("choice").append(box);
   return box;
@@ -8017,6 +8088,9 @@ function start(T) {
   clock = setInterval(() => {
     const p = T.match?.position;
     if (!p?.live || T.demo || paused || p.phase !== "play" || document.querySelector("#sheet").open || !T.ready() || waiting(T) || (p.people && !net?.alone)) return; // inchlive hook
+    const rush = lesson?.pace(T);
+    if (rush === "hold") return;
+    if (typeof rush === "number") { for (let n = rush; n > 0 && T.match?.position.phase === "play" && !T.match.position.over; n -= 4) T.flow({ do: "tick", n: Math.min(4, n) }); return; }
     if (speed < 1 && beat++ % 2) return;
     T.flow({ do: "tick", n: Math.max(1, speed) });
   }, TICK_MS);
@@ -8099,6 +8173,11 @@ function front(p, b, to, from) {
   for (let i = 0; i < b.n; i++) if (p.owner[i] === to && b.land[i] && wet[i] >= k && b.near[i].some((m) => p.owner[m] === h)) { const e = apart(b, i, from); if (e < d) { d = e; best = i; } }
   return best;
 }
+/** inch lesson hook: a cell of the map as the board's own number, for the lesson to point at; the start dealt for you; and the
+ *  cell of `to` (a nation, or NONE for empty land) on your border nearest your middle. -1 when there is none. */
+const slotIn = (T, i) => { const s = i >= 0 ? slotOf(liveBoardFor(pos(T))).get(i) : undefined; return s ?? -1; };
+const startOf = (T) => { const p = pos(T); return Number(home) >= 0 && home !== "" ? Number(home) : p.starts?.[p.human] ?? -1; };
+const frontTo = (T, to) => { const p = pos(T), b = liveBoardFor(p); return p.land[p.human] ? front(p, b, to, centre(p, b)) : -1; };
 /** The board shows what the panel says: the place chosen to start; the front of your biggest attack under way, with an arrow;
  *  where the next share would go while the panel has the keyboard or the pointer; and, when asked, how far your boats reach. */
 function mark(T) {
@@ -8137,7 +8216,7 @@ function lines(T, p, b, slot) {
   if (p.phase !== "play" || p.over || !T.board?.moving) { clearFronts(); return; }
   if (!frontMemo.has(p)) frontMemo.set(p, frontsOf(p, b, p.human));
   const shared = !!p.people && !!net && !net.alone;
-  showFronts(T.board.moving, $("stage"), frontMemo.get(p), { slot, rgb: colours(p), names: p.names, h: p.human, paused: (shared ? net.paused() : paused) || waiting(T) });
+  showFronts(T.board.moving, $("stage"), frontMemo.get(p), { slot, rgb: colours(p), names: p.names, h: p.human, paused: (shared ? net.paused() : paused) || waiting(T) || held2(T) });
 }
 
 /** A nation's card: its ink, its mark and its card, opened from the leaderboard. */
@@ -8243,7 +8322,7 @@ function answer(T, by) {
 function guide(T, p, b) {
   const h = p.human;
   let n = 0;
-  if (tips && !T.demo && !p.over && (p.phase === "spawn" || p.alive[h])) {
+  if (tips && !T.demo && !p.over && (p.phase === "spawn" || p.alive[h]) && !lesson?.on(T)) { // the lesson says its own
     if (p.phase === "spawn") n = 1;
     else {
       const near = bordersOf(p, b)[h], open = near.has(NONE), rival = near.size > (open ? 1 : 0);
@@ -8275,7 +8354,11 @@ function due(T, p) {
   d.hidden = !list.length;
   if (d.dataset.at === String(list.length && list[0][0])) return;
   d.dataset.at = String(list.length && list[0][0]);
-  d.replaceChildren(...list.map(([kind, k]) => { const b = button(k.name, "main"), n = el("small", k.line); n.style.display = "block"; b.append(n); b.style.whiteSpace = "normal"; b.onclick = () => T.ready() && act(T, { do: kind, [kind]: k.id }); return b; }));
+  // what a mark or a card is, said where it is chosen: the words on the buttons alone do not say
+  const what = !list.length ? "" : list[0][0] === "mark" ? "Age II: choose a mark. It is a bonus you keep for the rest of the game." : "Age III: your card is ready. Play it when you like. It works once.";
+  const say = el("p", what, "live-info");
+  say.style.flexBasis = "100%"; say.style.margin = "0";
+  d.replaceChildren(...(what ? [say] : []), ...list.map(([kind, k]) => { const b = button(k.name, "main"), n = el("small", k.line); n.style.display = "block"; b.append(n); b.style.whiteSpace = "normal"; b.onclick = () => T.ready() && act(T, { do: kind, [kind]: k.id }); return b; }));
 }
 /** The status line is spoken, so it changes only when the state does; the numbers sit in the plain line below it. */
 const state = (t) => { if ($("status").textContent !== t) $("status").textContent = t; };
@@ -8380,8 +8463,8 @@ function panel(T) {
   // on a phone the map comes in close on your land once you have it (and on a game brought back), not the whole world in a strip
   if (framed !== T.match && !T.demo && p.land[s]) { framed = T.match; if (innerWidth <= 820) requestAnimationFrame(() => { if (T.match?.position.live) frame(T, pos(T), b, centre(pos(T), b), 13); }); }
   const page = p.dries ? (p.tick < DRIES.from ? `The page dries from ${clockOf(DRIES.from)}. ` : `${Math.round((100 * wetOf(p)) / p.total)}% of the page is still wet. `) : "";
-  const strength = have > top ? `Strength ${have}, over your limit of ${top}, so it falls back slowly.` : `Strength ${have} of a limit of ${top}, +${gainOf(p, s)} every half second.`;
-  c.querySelector(".live-info").textContent = out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${sealed(p) ? `The map can be won from ${clockOf(agesOf(p)[2])}, in Age III. ` : ""}${mine.name ? `${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`;
+  const strength = have > top ? `Strength ${have}, over your limit of ${top}, so it falls back slowly.` : `Strength ${have} of a limit of ${top}, +${gainOf(p, s)} every half second. Land and saving make it grow faster.`;
+  c.querySelector(".live-info").textContent = out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${ageLine(p)}${mine.name ? `Your ink, ${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`;
   if (!out) {
     const list = targetsOf(p, b);
     if (!list.some((x) => x.value === aim)) aim = list[0]?.value ?? "";
@@ -8405,6 +8488,12 @@ function panel(T) {
   if (!clock) start(T);
 }
 
+/** The age in plain words, and what the next one brings: the ages and the seal, explained where they show. */
+const ageLine = (p) => {
+  if (!p.ages || p.dries) return "";
+  const [, two, three] = agesOf(p), age = ageOf(p);
+  return age === 1 ? `Age I: grow. Age II at ${clockOf(two)} brings a mark to choose. ` : age === 2 ? `Age II. The map is sealed: nobody can win before Age III, at ${clockOf(three)}. ` : "Age III: the seal is broken, so holding the goal wins. ";
+};
 const ending = (T) => {
   const p = pos(T), w = T.match.result.winners[0];
   return w === p.human ? "The map is yours." : p.alive[p.human] ? `${p.names[w]} wins.` : `You were out. ${p.names[w]} wins.`;
@@ -8440,6 +8529,9 @@ function figures(T) {
   let k = 0, last = -every;
   old.hidden = true;
   wrap.append(el("h3", "Your game"), wait);
+  // the table of nations names each one's ink and mark: what those words mean
+  const inks = p.ink.some((k) => k >= 0), words = [inks && "Ink: each nation's one rule, for the whole game.", p.ages && `Mark: the bonus chosen in Age II. ${MARKS.map((k) => `${k.name}: ${k.line.toLowerCase().replace(/\.$/, "")}`).join(". ")}.`].filter(Boolean);
+  if (words.length) wrap.append(el("p", words.join(" "), "live-info"));
   old.before(wrap);
   const step = () => {
     if (T.match !== m || !wrap.isConnected) return undefined; // another game has begun
@@ -8629,12 +8721,15 @@ function rules(p, dries = false) {
     ...(!p || p.boats ? [`Boats: choose a coast across the water, ${p ? `up to ${rangeOf(p, liveBoardFor(p), p.human)} cells of sea away` : "within the map's reach"}. Landing costs double the cell (Indigo: only the cell); boats that cannot pay it lose one cell's price, and the rest come home.`] : []),
     `Your record and titles are kept ${wording().here} only, under Your record in the menu. Nothing there changes a game.`,
     KEYS,
+    // inch lesson hook: every word on the screen, with what it means (src/games/inch/lesson.js)
+    "Words on the screen:",
+    ...terms(p).map(([w, t]) => `${w}: ${t}`),
   ];
 }
 
-$x.useNet = useNet; $x.useInviter = useInviter; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.rules = rules;
+$x.useNet = useNet; $x.useInviter = useInviter; $x.useLesson = useLesson; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.slotIn = slotIn; $x.startOf = startOf; $x.frontTo = frontTo; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.rules = rules;
 return $x; })({});
-$m[55] = (($x) => {
+$m[56] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A real-time game played live between two browsers, in lockstep, over any channel that carries plain messages in order
 // (site/inchplay.js uses the live link's WebRTC). Turn games use session.js; a game on a clock needs a different exchange.
@@ -8885,7 +8980,7 @@ function createLockstep({ side, secret, game, options, match, play, clock, tick 
 
 $x.FRAME_MS = FRAME_MS; $x.DELAY = DELAY; $x.TICK = TICK; $x.SUM = SUM; $x.quickSum = quickSum; $x.createLockstep = createLockstep;
 return $x; })({});
-$m[54] = (($x) => {
+$m[55] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, live between two browsers (ruling 155; the servers paper's real-time lockstep). Two people share one
 // map and the bots fill the other nations, played the same on both sides. The invitation and the reply are the live link's
@@ -8894,7 +8989,7 @@ $m[54] = (($x) => {
 // orders in frames four times a second, a short input delay, the clock in game ticks, dice from both browsers' secrets, a check
 // every second, a pause both see, and joining again after a drop. If no direct path is found, the page says so and nothing is lost.
 const { Refusal, canon, createMatch, openSave, readOptions } = $m[3];
-const { DELAY, FRAME_MS, createLockstep } = $m[55];
+const { DELAY, FRAME_MS, createLockstep } = $m[56];
 const { DEALT } = $m[10];
 const { inch } = $m[1];
 const { LIVE_ADDRESSES } = $m[30];
@@ -9204,6 +9299,77 @@ function begun(table) {
 
 $x.FAIR_RT = FAIR_RT; $x.inchPlay = inchPlay; $x.begun = begun;
 return $x; })({});
+$m[57] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// An Inch of Ink's lesson: "New here? Learn by playing", a short guided game in real time, taught by the coach (site/coach.js)
+// as the other table games are. Ten steps, each done on the board or in the move panel: start, spread, meet a rival, attack,
+// the front, Age II and its mark, the seal, Age III and its card, how you win. The clock stops while a step is read and runs fast
+// through the waits (src/games/inch/lesson.js says which); the move panel's own tips step aside meanwhile.
+const { CARDS, EASE, MARKS, NONE, agesOf, inkOf } = $m[13];
+const { liveBoardFor } = $m[1];
+const { LESSON: GAME, STEPS, rivalsBeside } = $m[51];
+const { $ } = $m[16];
+const { frontTo, slotIn, startOf, useLesson, view } = $m[50];
+// words hook (p21-table): click or tap, the app or this browser (site/words.js)
+const { wording } = $m[48];
+
+const pos = (T) => view(T.match.position);
+const clock = (tick) => `${Math.floor(tick / 120)}:${String(Math.floor((tick / 2) % 60)).padStart(2, "0")}`;
+const shown = (e) => (e?.getClientRects().length ? e : null);
+const named = (T) => { const p = pos(T), r = rivalsBeside(p, liveBoardFor(p)); return r.length ? p.names[r.sort((x, y) => p.troops[x] - p.troops[y])[0]] : "a rival"; };
+const weakest = (T) => { const p = pos(T), r = rivalsBeside(p, liveBoardFor(p)); return r.sort((x, y) => p.troops[x] - p.troops[y])[0] ?? NONE; };
+const gold = (k) => `${k.name}: ${k.line}`;
+
+/** What each step says and points at, by the step's id. at: a cell of the map (as the board's number) or an element; or: the element
+ *  standing in for a cell out of sight. */
+const SAY = {
+  start: { at: (T) => slotIn(T, startOf(T)), or: () => $("live-list"),
+    say: () => `Each colour on the map is a nation. Yours has no land yet. Choose where to start: a place in the list, or ${wording().tap} empty land on the map.` },
+  spread: { at: () => $("live-go"),
+    say: (T) => { const k = inkOf(pos(T), pos(T).human); return `${k.name ? `Your ink is ${k.name}. Every nation's ink has one rule; yours: ${k.line} ` : ""}Your strength is in the panel. Press Send: a share of it pours into the empty land beside you.`; } },
+  meet: { at: () => $("live-about"),
+    say: () => `Watch your border creep. Strength refills every half second, up to a limit that grows with your land. Saving pays: strength you keep makes it refill faster. Send again into empty land. The clock runs fast until a rival's border meets yours.` },
+  attack: { at: (T) => slotIn(T, frontTo(T, weakest(T))), or: () => $("live-list"), next: (T) => weakest(T) === NONE,
+    say: (T) => `${named(T)} is beside you now. Attack: choose ${named(T)} in Where to send, or ${wording().tap} their land. Set the slider to 50% or more, then press Send.` },
+  front: { at: (T) => (shown($("live-runs")) ? $("live-runs") : $("live-go")), next: true,
+    say: "That border is now a front. Chevrons in your colour march into their land until the strength you sent is spent. Under way lists your attack: Call back brings it home, less a quarter." },
+  age: { at: () => $("round"),
+    say: (T) => `The game runs in three ages. The top of the screen shows the age and the game time. Age II comes at ${clock(agesOf(pos(T))[1])}. The clock runs fast until then. Keep sending meanwhile.` },
+  mark: { at: () => shown($("live-due")) || $("round"),
+    say: `Age II: choose a mark, in gold. A mark is a bonus you keep all game. ${gold(MARKS.find((k) => k.id === "full"))} ${gold(MARKS.find((k) => k.id === "broad"))} The clock waits for you.` },
+  seal: { at: () => $("land"),
+    say: (T) => `The bar at the top shows your land, and the gold mark on it is the goal. Before Age III the map is sealed: even at the goal, nobody wins yet. Age III comes at ${clock(agesOf(pos(T))[2])} and breaks the seal. The clock runs fast until then. Keep growing.` },
+  card: { at: () => shown($("live-due")) || $("round"),
+    say: `Age III: the seal is broken. Your card is ready, in gold. Play it once, when you like. ${gold(CARDS[0])} ${gold(CARDS[1])} The clock waits for you.` },
+  win: { at: () => $("land"), next: true,
+    say: `Win by holding the goal on the bar. In Age III it eases a point every ${EASE / 2} seconds. Land you surround soaks into yours. How to play, in the menu, explains every word. That is the lesson; play on.` },
+};
+
+let now = -1; // the step the coach is showing: it asks a step where to point only while that step shows
+/** The lesson's game, for the coach: the rules' steps with the page's words. */
+const LESSON = {
+  ...GAME, kinds: [...GAME.kinds],
+  steps: STEPS.map((s, k) => {
+    const w = SAY[s.id];
+    return {
+      at: (T) => { now = k; return w.at(T); }, or: w.or, say: w.say, next: s.tells || w.next,
+      // out of the game: what is left cannot be done, so the lesson ends
+      ...(k ? { pass: (T) => { const p = pos(T); return p.phase === "play" && !p.alive[p.human]; } } : {}),
+      ...(s.done ? { done: (T, ev) => s.done(pos(T), liveBoardFor(pos(T)), ev) } : {}),
+    };
+  }),
+};
+
+/** Is this the lesson's game, with the coach on screen? */
+const on = (T) => !!T.match && !T.demo && T.match.seed === GAME.seed;
+const showing = () => { const c = document.getElementById("coach"); return !!c && !c.hidden && !!c.closest("#act"); };
+useLesson({
+  on,
+  pace: (T) => (on(T) && showing() && now >= 0 ? STEPS[now].pace?.(pos(T)) : undefined),
+});
+
+$x.LESSON = LESSON;
+return $x; })({});
 $m[0] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink on the table: where to pour and how much.
@@ -9215,7 +9381,9 @@ const { hexBoard } = $m[49];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording } = $m[48];
 const { board: liveBoard, continueText, ending: liveEnding, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[50];
-const { begun: liveBegun, inchPlay } = $m[54];
+const { begun: liveBegun, inchPlay } = $m[55];
+// inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
+const { LESSON } = $m[57];
 
 const SHARE = { quarter: "Quarter", third: "A third", half: "Half", most: "Most", all: "All" }, HILL = [201, 178, 140];
 const cells = (n) => `${n} ${n === 1 ? "cell" : "cells"}`, place = (to) => (to === NONE ? "empty land" : NAMES[to]);
@@ -9238,7 +9406,7 @@ function aim(T, i) {
 }
 
 const table = createTable({
-  game: inch, key: "inch", title: "An Inch of Ink", won: "The map is yours.", lengths: [], pace: () => 650,
+  game: inch, key: "inch", title: "An Inch of Ink", won: "The map is yours.", lengths: [], pace: () => 650, lesson: LESSON,
   // your land and the land that wins, in words: "1525/1844" read as owned of the whole map
   landText: (c, goal) => `${c}, goal ${goal}`,
   cellsOf: (p, s) => (p.live ? p.land[s] : cellsOf(p, s)), goalOf: (p) => (p.live ? liveGoal(p) : goalOf(p)), landOf: (p) => (p.live ? liveLand(p) : p.owner.length), choose, thinking,
