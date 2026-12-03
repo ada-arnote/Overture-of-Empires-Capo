@@ -112,8 +112,13 @@ If anything fails before step 5, the old version is still current. The previous 
 
 ## Failed starts
 
-- The app calls `noteStart` as it starts and `noteGoodStart` once it is up.
-- `noteStart` counts starts that never reached `noteGoodStart`. After two, `current` points back to the previous version, and the failed version is marked bad. A bad version is not installed again; a newer one is.
+- The app calls `noteStart` as it starts, before it chooses what to serve, and `noteGoodStart` after a good start.
+- A good start is the app's first page (`START`, `site/home.html`) loading whole from the installed version: that page served from the version, and no file refused for not matching its manifest by the time it has loaded. Other pages are not part of it.
+- `current.tries` counts this version's starts that never reached `noteGoodStart`. A good start sets it back to 0.
+- A version gets two starts. If neither is good, the third start falls back: the failed version is added to `bad`, and `current` points to the previous version if it is still on disk, with `tries` 1 (this start counts as its first).
+- With no earlier version, `current` becomes `{ version: null, previous: null, tries: 0, bad, issued }`, and the shipped copy is served. `issued` is kept, so an older head is still refused. The app says: "The update to version X did not start twice, so the app went back to its own copy."
+- A bad version is not installed again; a newer one is.
+- The end-to-end check, run before a release: `node desktop/test/e2e/update-start.mjs --electron <Electron's dist folder>`.
 
 ## Rollback
 
