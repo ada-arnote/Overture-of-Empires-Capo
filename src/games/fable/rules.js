@@ -236,6 +236,9 @@ function after(p, stop, dice, events) {
 /** The coin every side but the second starts with on top, of two or three seats: the second seat strikes first after the
  * truce (of two, it moves last in round 1 and first in round 2, twice in a row). Measured: see the changelog for rules 9. */
 export const EDGE = 6;
+/** What a seat starts with on top of the even coin. Of two or three, all but the second have EDGE. Of four or five, the first
+ * seat moves last in round 2, after every rival has struck: of four it has EDGE, of five half of it. Of six, nobody. */
+export const edgeOf = (seats, s) => (seats < 4 ? (s !== 1 ? EDGE : 0) : s !== 0 ? 0 : seats === 4 ? EDGE : seats === 5 ? EDGE / 2 : 0);
 /** Every land hex belongs to someone, the same number each, and every side starts with the same coin, shared out among its
  * territories by their land. The coin is what the deal used to give on average (2 a hex of a territory, up to 10 a territory),
  * so it no longer depends on how broken up a side's land happens to be. */
@@ -245,7 +248,7 @@ function deal(p, b, dice) {
   const all = Array.from({ length: p.seats }, (_, s) => { settle(p, s); return territories(p, s); });
   const coin = Math.floor(all.reduce((n, ts) => n + ts.reduce((k, t) => k + Math.min(t.cells.length * 2, 10), 0), 0) / p.seats);
   all.forEach((ts, s) => {
-    const total = coin + (p.seats < 4 && s !== 1 ? EDGE : 0), held = ts.reduce((n, t) => n + t.cells.length, 0);
+    const total = coin + edgeOf(p.seats, s), held = ts.reduce((n, t) => n + t.cells.length, 0);
     if (!held) return;
     let left = total;
     for (const t of ts) { const n = Math.floor((total * t.cells.length) / held); p.purse[t.hall] = n; left -= n; }

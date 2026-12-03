@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chance, createMatch, packGame, seedState, unpackGame } from "../src/core/index.js";
-import { CAIRN, EDGE, EXPANSIONS, NONE, SAFETY, SWITCHES, WOOD, act, beats, boardOf, cellsOf, defence, fable, goalOf, groupsOf, raiseOf, territories, topOf, upcoming, upkeepOf } from "../src/games/fable/rules.js";
+import { CAIRN, EDGE, EXPANSIONS, NONE, SAFETY, SWITCHES, WOOD, act, beats, boardOf, cellsOf, defence, edgeOf, fable, goalOf, groupsOf, raiseOf, territories, topOf, upcoming, upkeepOf } from "../src/games/fable/rules.js";
 import { TIERS, choose, hopeless, keen, value } from "../src/games/fable/bot.js";
 import { villageName } from "../src/games/fable/names.js";
 import { ISLANDS, island, open, step, stepOf } from "../src/games/fable/ladder.js";
@@ -318,13 +318,14 @@ test("a game by link may seat a hard bot", () => {
 });
 
 // fable first hook (rules 9): the first game a newcomer plays
-test("a dealt island gives every side the same coin, shared by land; of two or three, all but the second start a little richer", () => {
-  for (const style of ["classic", "custom"]) for (const seats of [2, 3, 4, 6]) for (const seed of ["a", "b", "c"]) {
+test("a dealt island gives every side the same coin, shared by land; of two or three all but the second, of four or five the first, start a little richer", () => {
+  assert.deepEqual([2, 3, 4, 5, 6].map((n) => Array.from({ length: n }, (_, s) => edgeOf(n, s))), [[EDGE, 0], [EDGE, 0, EDGE], [EDGE, 0, 0, 0], [3, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]);
+  for (const style of ["classic", "custom"]) for (const seats of [2, 3, 4, 5, 6]) for (const seed of ["a", "b", "c"]) {
     const p = createMatch(fable, { seed, options: { style, seats, size: seats > 3 ? "large" : "medium" } }).position, coin = [];
     for (let s = 0; s < seats; s++) {
       const ts = territories(p, s), paid = s === p.seat ? ts.reduce((n, t) => n + t.net, 0) : 0, held = ts.reduce((n, t) => n + t.cells.length, 0);
-      coin.push(ts.reduce((n, t) => n + t.purse, 0) - paid - (seats < 4 && s !== 1 ? EDGE : 0));
-      const big = ts.reduce((a, t) => (t.cells.length > a.cells.length ? t : a)), total = coin[s] + (seats < 4 && s !== 1 ? EDGE : 0) + paid;
+      coin.push(ts.reduce((n, t) => n + t.purse, 0) - paid - edgeOf(seats, s));
+      const big = ts.reduce((a, t) => (t.cells.length > a.cells.length ? t : a)), total = coin[s] + edgeOf(seats, s) + paid;
       for (const t of ts) if (t !== big) assert.equal(t.purse - (s === p.seat ? t.net : 0), Math.floor((total - paid) * t.cells.length / held), "shared by land");
     }
     assert.ok(coin.every((c) => c === coin[0] && c > 0), `${style} ${seats} ${seed}: ${coin}`);

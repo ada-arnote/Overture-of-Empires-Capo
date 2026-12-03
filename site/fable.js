@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Island Fable on the table: choose a hall or a unit, then what to build or where it goes.
-import { EDGE, EXPANSIONS, FORT_GUARD, NONE, SAFETY, SWITCHES, WOOD, act, beats, boardOf, cellsOf, defence, fable, farmPrice, goalOf, landOf, nameOf, raiseOf, territories, topOf, upcoming, upkeepOf } from "../src/games/fable/rules.js";
+import { EDGE, EXPANSIONS, FORT_GUARD, NONE, SAFETY, SWITCHES, WOOD, act, beats, boardOf, cellsOf, defence, edgeOf as startEdge, fable, farmPrice, goalOf, landOf, nameOf, raiseOf, territories, topOf, upcoming, upkeepOf } from "../src/games/fable/rules.js";
 import { choose, thinking } from "../src/games/fable/bot.js";
 import { villageName } from "../src/games/fable/names.js";
 import { ISLANDS, SEAS, island, open, step, stepOf } from "../src/games/fable/ladder.js";
@@ -69,7 +69,8 @@ function tip(T, p) {
   const rivals = Array.from({ length: p.seats }, (_, s) => s).filter((s) => s !== p.seat && cellsOf(p, s) > 0), why = p.rule.order === "rotate" ? `, because ${p.seat === 1 ? "you strike" : `${NAMES[1]} strikes`} first after the truce` : "";
   if (p.round === 1 && p.rule.start === "dealt") {
     const net = territories(p, p.seat).reduce((n, t) => n + t.net, 0), them = rivals.map((s) => NAMES[s]).join(" and ");
-    const edge = p.seats >= 4 ? "" : p.seat === 1 ? ` The others start ${EDGE} richer${why}.` : ` You start ${EDGE} richer${why}.`;
+    const first = startEdge(p.seats, 0), late = p.rule.order === "rotate" ? `, because ${p.seat === 0 ? "you move" : `${NAMES[0]} moves`} last in round 2` : "";
+    const edge = p.seats < 4 ? (p.seat === 1 ? ` The others start ${EDGE} richer${why}.` : ` You start ${EDGE} richer${why}.`) : !first ? "" : p.seat === 0 ? ` You start ${first} richer${late}.` : ` ${NAMES[0]} starts ${first} richer${late}.`;
     return `Your purses already hold this turn's pay (${net >= 0 ? "+" : ""}${net}); ${them} ${rivals.length === 1 ? "is" : "are"} paid when ${rivals.length === 1 ? "its" : "their"} turn begins. Every side starts with the same coin, shared among its villages by their land.${edge}`;
   }
   if (p.round === 1 && p.rule.opening === "truce") return "Round 1 is a truce: buy scouts, clear woods and guard your border. Taking a rival's land starts in round 2.";
@@ -400,7 +401,7 @@ const T = createTable({
   rules: (classic, p) => [
     (p ? p.rule.order === "rotate" : classic) ? "Whoever moves first changes every round. Of two players, the last of a round is also the first of the next, so each in turn moves twice in a row; the move panel says so in red before a rival does, and that is the time to guard your border." : "The same order every round.",
     "Land that is joined up is a territory. Each has one village and its own purse, the number on the tower.",
-    ...((p ? p.rule.start === "dealt" : classic) ? [`Every side starts with the same coin, shared among its villages by their land. Of two or three players, all but the second start ${EDGE} richer, because the second strikes first after the truce. Each side is paid at the start of its own turn, so your purses look fuller than a rival's while it waits.`] : []),
+    ...((p ? p.rule.start === "dealt" : classic) ? [`Every side starts with the same coin, shared among its villages by their land. Of two or three players, all but the second start ${EDGE} richer, because the second strikes first after the truce. Of four, the first starts ${startEdge(4, 0)} richer, and of five ${startEdge(5, 0)}, because it moves last in round 2. Each side is paid at the start of its own turn, so your purses look fuller than a rival's while it waits.`] : []),
     `Every turn a territory earns 1 coin for each hex without a wood${p?.farms ? ", and 3 for each farm" : ""}, and pays its units: ${[1, 2, 3, 4].slice(0, p ? p.rule.ranks : 4).map((r) => `${upkeepOf(p || { rule: { wages: SWITCHES.wages.normal } }, r)} for a ${RANK[r].toLowerCase()}`).join(", ")}. If it cannot pay, all its units disband and leave a cairn, which grows into a wood.`,
     `${p && p.rule.actions < 99 ? `You have ${p.rule.actions} actions a turn.` : "Act as often as you like, then end your turn."} Tap a village to raise a scout for ${p ? raiseOf(p) : 8}${p?.rule.fort ? ` or build a fort for ${p.rule.fort}` : ""}, or tap a unit to move it, then tap where.`,
     "A unit moves anywhere in its territory, or takes a hex beside it. Two units on one hex join: scout and scout make a guard, and so on up to the top rank.",
