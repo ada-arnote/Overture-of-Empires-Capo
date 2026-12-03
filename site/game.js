@@ -28,7 +28,7 @@ import { shelfCredits } from "./shelf.js";
 import { guard } from "./guard.js";
 // mcp and plugins hook: orders an AI app proposes through the bridge, and scenario packs (site/aimore.js, src/story/plugins.js)
 import { aiHost } from "./aimore.js";
-import { SAVE_NAMES, saveTo } from "./bridge.js";
+import { SAVE_NAMES, bridge, saveTo } from "./bridge.js";
 // desktop hook (p14-open): in the app, opening a save lists the app's saves first
 import { openHanded, pickSave, wayIn } from "./savelist.js";
 import { checkPack } from "../src/story/plugins.js";
@@ -54,6 +54,11 @@ const KEEP = "capo-game-1";
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text, on, cls = "plain") => { const b = el("button", text, cls); b.type = "button"; b.onclick = on; return b; };
+// In the app (the bridge says kind "desktop") the page speaks of the app and of clicks, not of this browser and taps.
+// The answer is in before the first screen is drawn: start() waits for it. On the website the words stay as they are.
+let app = false;
+const appKnown = Promise.resolve().then(() => bridge.info()).then((i) => { app = i?.kind === "desktop"; }, () => {});
+const said = (t) => (!app ? t : t.replace(/pinch or scroll|scroll or pinch/g, "scroll").replace(/\b([Tt])ap(s?)\b/g, (_, T, s) => `${T === "T" ? "C" : "c"}lick${s}`).replace(/in this browser/g, "in the app").replace(/This browser/g, "The app"));
 const ICONS = {
   actions: "M4 20l4.5-1L19 8.5 15.5 5 5 15.5z M13.5 7l3.5 3.5",
   chats: "M4 5h11v8H9l-4 3v-3H4z M18 9h2v8h-1.5v3l-3-3H11v-2",
@@ -61,6 +66,7 @@ const ICONS = {
   advisors: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3.5 20a5.5 5.5 0 0 1 11 0 M16 5.5a3 3 0 0 1 0 5.5 M17.5 14.5a5 5 0 0 1 3 5.5",
   master: "M4 4h16v16H4z M8.5 8.5h.01 M15.5 8.5h.01 M12 12h.01 M8.5 15.5h.01 M15.5 15.5h.01",
   game: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M12 3v2.5 M12 18.5V21 M3 12h2.5 M18.5 12H21 M5.6 5.6l1.8 1.8 M16.6 16.6l1.8 1.8 M5.6 18.4l1.8-1.8 M16.6 7.4l1.8-1.8",
+  menu: "M4 7h16 M4 12h16 M4 17h16",
   go: "M5 12h13 M13 6l6 6-6 6",
   close: "M6 6l12 12 M18 6L6 18",
 };
@@ -99,6 +105,7 @@ function sure(text, yes, then) {
   d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); };
   d.onclick = (e) => { if (e.target === d) d.close(); };
   r.append(button(yes, () => { d.close(); then(); }, "go"), no);
+  text = said(text);
   d.append(nameBy(d, el("p", text)), r); document.body.append(d); d.showModal(); no.focus();
 }
 /** The app's saves of one kind (site/savelist.js), in a dialog made as sure() makes its own. Returns what closes it.
@@ -111,7 +118,7 @@ function savesDialog(title, view, back = document.activeElement) {
   (view.querySelector("ul button") || view.querySelector("button") || shut).focus();
   return () => d.close();
 }
-function toast(t) { const b = $("toast"); b.textContent = t; b.classList.add("on"); clearTimeout(hush); hush = setTimeout(() => b.classList.remove("on"), 3400); }
+function toast(t) { t = said(t); const b = $("toast"); b.textContent = t; b.classList.add("on"); clearTimeout(hush); hush = setTimeout(() => b.classList.remove("on"), 3400); }
 // a country still being made goes by YOU (no country on the map uses it) until it has a code of its own
 const ownCode = () => (/^[A-Z]{3}$/.test(draft?.own.code || "") ? draft.own.code : "YOU");
 // scenarios opened from files are kept in this browser beside the built-in ones
@@ -294,12 +301,30 @@ async function openPack(raw) {
   toast(`Opened ${took.length} of ${pack.scenarios.length + pack.left} scenarios from ${pack.name}.`); choose(took[0].id);
 }
 
-/** The way back to every game, when this page has one (the double-click copy does not). */
+/** The way back to every game, when this page has one (the double-click copy does not). In the app it is the app's Home. */
 function home() {
   const a = $("homelink").querySelector("a"), p = el("p", undefined, "note");
-  if (a) { const b = a.cloneNode(true); b.textContent = "Back to all games"; p.append(b); }
+  if (a) { const b = a.cloneNode(true); b.textContent = "Back to all games"; if (app) b.setAttribute("href", "../site/home.html"); /* from site/ and from the built play/ copy alike */ p.append(b); }
   return p;
 }
+
+/**
+ * game.html#import, as the app's Home links it: the import screen at once, not the game in progress. That game stays
+ * kept and can be carried on from the first screen; only when it could not be kept (leaving would lose it) is the
+ * player asked first. A turn still being told is waited for. The hash is taken off, so a reload opens the game again.
+ */
+function importHash() {
+  if (location.hash !== "#import") return;
+  history.replaceState(null, "", location.pathname + location.search);
+  if (calling) return toast("A turn is being told. Choose Import again once it is done.");
+  const go = () => {
+    if (!state) { if (!draft || !$("start").classList.contains("open")) startScreen(); return importStart(); }
+    open(null); shutCard(); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null;
+    return enter().then(() => { map.refresh(); startScreen(); importStart(); });
+  };
+  if (state && saveFailed) sure("Import a scenario? This game could not be kept, so leaving it loses it. Save it to a file first to keep it.", "Import anyway", go); else go();
+}
+addEventListener("hashchange", importHash);
 
 // ---- map views: countries in their own colours, friends and foes of the player, or might ----
 const RELATION = { you: "#d3dbe4", alliance: "#4f9a6b", defence: "#5fa08a", trade: "#4a7fa8", war: "#c9553f", none: "#4b5354" };
@@ -374,11 +399,11 @@ function startScreen() {
     const what = draft.kind === "own" ? `${draft.own.provinces.size} of up to 12 provinces chosen. Tap provinces to add or remove them.` : draft.country ? `${name(draft.country)} chosen. Tap another to change.` : "Tap a country to choose it.";
     const r = el("div", undefined, "row");
     r.append(button("Done", () => { draft.picking = false; startScreen(); }, "go"));
-    box.replaceChildren(el("p", what, "note"), r);
+    box.replaceChildren(el("p", said(what), "note"), r);
     $("start").classList.add("open");
     return;
   }
-  STEPS.forEach(([k, t], i) => { const b = button(`${i + 1}. ${t}`, () => { if (i <= at || ready(i)) { draft.step = k; startScreen(); } }); b.setAttribute("aria-pressed", String(k === draft.step)); pills.append(b); });
+  STEPS.forEach(([k, t], i) => { const b = button(`${i + 1}. ${t}`, () => { commitTyped(); if (i <= at || ready(i)) { draft.step = k; startScreen(); } }); b.setAttribute("aria-pressed", String(k === draft.step)); pills.append(b); });
   box.replaceChildren(el("p", "Overture of Empires", "eyebrow"), el("h1", "Capo"), pills);
   ({ scenario: stepScenario, country: stepCountry, you: stepYou, begin: stepBegin })[draft.step](box);
   box.append(home(), el("p", "Fiction for adults. Not news and not a forecast. Real public figures may appear. With no AI, play by the rules alone: orders from a province's card are carried out and the world moves by rule. To have each turn told as a story, connect an AI: a service with your own key (several have free tiers) or one on your own computer.", "note"));
@@ -437,7 +462,7 @@ function stepScenario(box) {
   box.append(nextRow("Next: your country", () => "", "country"));
   // the game kept in this browser may be on another world than the one shown; it is checked on its own world when carried on
   const same = worldKey(kept?.state?.world) === on, good = kept?.state && (same ? checkSave(kept.state) : kept.state);
-  if (good) { const r = el("div", undefined, "row"); r.append(button(same ? `Continue as ${good.custom?.name || name(good.player)}, ${fmtDate(good.date)}` : "Continue the game kept in this browser", async () => { const g = (await enter(kept.state.world)) && checkSave(kept.state); if (!g) { toast("That game could not be read."); return choose(draft.scenario); } state = g; past = keptPast(kept); draft = null; $("start").classList.remove("open"); map.refresh(); play(); })); box.append(el("h3", "Or carry on"), r); }
+  if (good) { const r = el("div", undefined, "row"); r.append(button(same ? `Continue as ${good.custom?.name || name(good.player)}, ${fmtDate(good.date)}` : said("Continue the game kept in this browser"), async () => { const g = (await enter(kept.state.world)) && checkSave(kept.state); if (!g) { toast("That game could not be read."); return choose(draft.scenario); } state = g; past = keptPast(kept); draft = null; $("start").classList.remove("open"); map.refresh(); play(); })); box.append(el("h3", "Or carry on"), r); }
 }
 
 function countryProblem() {
@@ -451,7 +476,9 @@ function countryProblem() {
   return "";
 }
 
+let commitTyped = () => {}; // the country step's: takes a country typed in full but not yet chosen
 function stepCountry(box) {
+  commitTyped = () => {};
   const tabs = el("div", undefined, "row");
   for (const [k, t] of [["map", "A country on the map"], ["own", "One of your own"]]) {
     if (k === "own" && scen()?.custom) continue;
@@ -460,17 +487,40 @@ function stepCountry(box) {
   if (scen()?.custom) box.append(el("p", `This scenario has a country of its own, ${scen().custom.name}; you can play it, or any country on the map.`, "note"));
   box.append(el("h3", "Your country"), tabs);
   if (draft.kind === "map") {
-    const pick = el("input", undefined, "plain"), list = el("datalist");
-    list.id = "countries";
+    // the suggestions are the page's own list, not a datalist: the same in every browser and in the app, and a country
+    // taken from it (or typed whole) is chosen without drawing the screen again, so the Next pressed after it is not lost
+    const pick = el("input", undefined, "plain"), list = el("ul", undefined, "suggest"), about = el("p", undefined, "note");
     const byName = new Map(Object.entries(world.countries).filter(([c]) => homes.has(c)).map(([c, n]) => [n, c]));
     if (scen()?.custom) byName.set(scen().custom.name, scen().custom.code);
-    list.append(...[...byName.keys()].sort().map((n) => { const o = document.createElement("option"); o.value = n; return o; }));
-    Object.assign(pick, { type: "search", placeholder: "Type a country, or tap one on the map", value: draft.country ? name(draft.country) : "" });
-    pick.setAttribute("list", "countries"); pick.setAttribute("aria-label", "Your country");
-    pick.onchange = () => { const c = byName.get(pick.value); if (c) { draft.country = c; showCountry(c); startScreen(); } };
+    const names = [...byName.keys()].sort(), exact = (v) => names.find((n) => n.toLowerCase() === v.trim().toLowerCase());
+    let hits = [], at = -1;
+    Object.assign(list, { id: "country-hints", hidden: true }); list.setAttribute("role", "listbox"); list.setAttribute("aria-label", "Countries");
+    Object.assign(pick, { type: "search", placeholder: said("Type a country, or tap one on the map"), value: draft.country ? name(draft.country) : "", autocomplete: "off" });
+    pick.setAttribute("role", "combobox"); pick.setAttribute("aria-autocomplete", "list"); pick.setAttribute("aria-controls", list.id); pick.setAttribute("aria-expanded", "false"); pick.setAttribute("aria-label", "Your country");
+    const tell = () => { about.textContent = draft.country ? `${name(draft.country)}: ${held(draft.country).length} provinces, might ${mightOf(geo(), draft.country)} of 10.` : "Every country on the map can be played."; };
+    const shut = () => { hits = []; at = -1; list.hidden = true; list.replaceChildren(); pick.setAttribute("aria-expanded", "false"); pick.removeAttribute("aria-activedescendant"); };
+    const take = (n) => { const c = byName.get(n); if (!c) return; pick.value = n; shut(); if (draft.country !== c) { draft.country = c; showCountry(c); } tell(); };
+    const mark = () => { [...list.children].forEach((li, i) => li.setAttribute("aria-selected", String(i === at))); if (at >= 0) { pick.setAttribute("aria-activedescendant", list.children[at].id); list.children[at].scrollIntoView({ block: "nearest" }); } else pick.removeAttribute("aria-activedescendant"); };
+    const hint = () => {
+      const q = pick.value.trim().toLowerCase();
+      hits = q ? names.filter((n) => n.toLowerCase().includes(q)).sort((a, b) => (b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q)) || a.localeCompare(b)).slice(0, 8) : [];
+      if (hits.length === 1 && hits[0].toLowerCase() === q) hits = [];
+      at = -1;
+      list.replaceChildren(...hits.map((n, i) => { const li = el("li", n); li.id = `country-hint-${i}`; li.setAttribute("role", "option"); li.onmousedown = (e) => e.preventDefault(); li.onclick = () => take(n); return li; }));
+      list.hidden = !hits.length; pick.setAttribute("aria-expanded", String(!list.hidden)); mark();
+    };
+    pick.oninput = () => { hint(); const n = exact(pick.value); if (n) { const c = byName.get(n); if (draft.country !== c) { draft.country = c; showCountry(c); tell(); } } };
+    pick.onkeydown = (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!hits.length) hint(); if (!hits.length) return; e.preventDefault(); at = e.key === "ArrowDown" ? (at + 1) % hits.length : at <= 0 ? hits.length - 1 : at - 1; mark(); }
+      else if (e.key === "Enter") { const n = at >= 0 ? hits[at] : hits.length === 1 ? hits[0] : exact(pick.value); if (n) { e.preventDefault(); take(n); } }
+      else if (e.key === "Escape" && !list.hidden) { e.preventDefault(); e.stopPropagation(); shut(); }
+    };
+    pick.onblur = () => { const n = exact(pick.value); if (n) take(n); else shut(); };
+    commitTyped = () => { const n = exact(pick.value); if (n) take(n); };
     const r = el("div", undefined, "row");
     r.append(button("Choose on the map", () => { draft.picking = true; startScreen(); }));
-    box.append(pick, list, r, el("p", draft.country ? `${name(draft.country)}: ${held(draft.country).length} provinces, might ${mightOf(geo(), draft.country)} of 10.` : "Every country on the map can be played.", "note"));
+    tell();
+    box.append(pick, list, r, about);
   } else {
     const o = draft.own, field = (label, input) => { const l = el("label"); l.append(label, input); return l; };
     const nm = Object.assign(el("input", undefined, "plain"), { type: "text", value: o.name, maxLength: 40, placeholder: "For example: The Free Highlands" });
@@ -484,12 +534,12 @@ function stepCountry(box) {
     const picked = el("ul", undefined, "list");
     picked.append(...[...o.provinces].map((id) => { const p = world.provinces.get(id), li = el("li"); li.append(el("span", `${p.name}, from ${name(p.country)}`), button("Remove", () => { o.provinces.delete(id); map.refresh(); startScreen(); })); return li; }));
     box.append(field("Name", nm), field("Code", code), el("div", "Colour", "note"), swatches, field("History", story),
-      el("h3", `Starting land: ${o.provinces.size} of up to 12 provinces`), el("p", "Tap provinces on the map to add or remove them. They are taken from the countries that hold them now; no country may lose its last province.", "note"), picked);
+      el("h3", `Starting land: ${o.provinces.size} of up to 12 provinces`), el("p", said("Tap provinces on the map to add or remove them. They are taken from the countries that hold them now; no country may lose its last province."), "note"), picked);
     const r = el("div", undefined, "row");
     r.append(button("Pick provinces on the map", () => { draft.picking = true; startScreen(); }));
     box.append(r);
   }
-  box.append(nextRow("Next: you", countryProblem, "you"));
+  box.append(nextRow("Next: you", () => { commitTyped(); return countryProblem(); }, "you")); // one press: a country typed whole is taken, then on
 }
 
 /** Add or remove a province from the country being made. */
@@ -601,8 +651,11 @@ function topBar() {
   }
   const date = el("span", undefined, "date"); date.append(el("b", fmtDate(state.date)), el("small", `Turn ${state.turn}`));
   const go = button(calling ? "Waiting..." : "Advance", advance, "go"); go.append(icon("go")); go.disabled = !!calling;
-  const menu = button("", () => open(sheet === "game" ? null : "game"), "ic"); menu.append(icon("game")); menu.setAttribute("aria-label", "Game: saves, scenarios and the AI"); menu.title = "Game";
-  top.replaceChildren(who, ambitionChip(X) /* keyless hook: the ambition and how far along */, el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
+  // the Game menu says what it is: three lines and the word Menu, not a cog that looks like settings
+  const menu = button("", () => open(sheet === "game" ? null : "game"), "plain menu"); menu.append(icon("menu"), el("span", "Menu")); menu.setAttribute("aria-label", "Game menu: saves, scenarios and the AI"); menu.title = "Game menu";
+  const amb = ambitionChip(X); /* keyless hook: the ambition and how far along */
+  if (amb.classList.contains("ask")) amb.onclick = toAmbition; // straight to the choices
+  top.replaceChildren(who, amb, el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
 }
 
 const DOCK = [["actions", "Actions"], ["chats", "Chats"], ["ledger", "Ledger"], ["advisors", "Advisors"], ["master", "Game Master"]];
@@ -627,12 +680,24 @@ function open(which) {
   if (which === "ledger" && state.seen !== state.turn) { state.seen = state.turn; save(); dock(); }
   box.replaceChildren();
   ({ actions, chats, ledger, advisors, master, game: gameSheet, shelf: shelfSheet, ...moreSheets(X) }[which])(box); // shelf hook: shelfSheet // features hook: the country sheet and the scene
-  if (which === "actions") box.prepend(...notices(X), ...pressNotices(X)); // features hook: a converted game's note, a demand on you, the ambition nudge; keyless hook: a border incident, a call to arms
+  if (which === "actions") { box.prepend(...notices(X), ...pressNotices(X)); for (const b of box.querySelectorAll("button")) if (b.textContent === "Choose an ambition") b.onclick = toAmbition; } // features hook: a converted game's note, a demand on you, the ambition nudge; keyless hook: a border incident, a call to arms
   const head = el("div", undefined, "head"), title = box.querySelector("h2"), shut = button("", () => open(null), "ic");
   shut.append(icon("close")); shut.setAttribute("aria-label", "Close");
   head.append(title || el("h2", ""), shut); box.prepend(head);
   box.classList.add("open");
   if (was !== which) land(head.firstChild);
+}
+
+/** Choose an ambition: the country sheet, scrolled to its choices, with the first one in hand. */
+function toAmbition() {
+  open("realm");
+  const box = $("sheet"), head = [...box.querySelectorAll("h3")].find((h) => h.textContent === "Your ambition");
+  if (!head) return;
+  let first = null;
+  for (let n = head.nextElementSibling; n && n.tagName !== "H3" && !first; n = n.nextElementSibling) first = n.matches("button") ? n : n.querySelector("button");
+  head.style.scrollMarginTop = `${box.querySelector(".head")?.offsetHeight || 0}px`; // clear of the sheet's sticky head
+  head.scrollIntoView({ block: "start" });
+  land(first || head);
 }
 
 function actions(box) {
@@ -905,7 +970,7 @@ function master(box) {
   box.append(el("h3", "Change the world"), el("p", state.sandbox ? "This game is marked Sandbox: its facts have been changed by hand." : "Changes the rules' own facts directly. The first change marks this game Sandbox for good, so it is always clear the rules were overridden. Every change can be undone.", "note"));
 
   const place = gmPlace && world.provinces.get(gmPlace), to = countryInput("New holder"), r1 = el("div", undefined, "row");
-  r1.append(button(gmPicking ? "Tap a province on the map..." : place ? `Province: ${place.name} (${name(ownerOf(place.id))})` : "Pick a province on the map", () => { gmPicking = true; open(null); toast("Tap a province on the map."); }));
+  r1.append(button(gmPicking ? said("Tap a province on the map...") : place ? `Province: ${place.name} (${name(ownerOf(place.id))})` : "Pick a province on the map", () => { gmPicking = true; open(null); toast("Tap a province on the map."); }));
   r1.append(to.el, button("Hand it over", () => {
     const c = to.get(); if (!place) return toast("Pick a province first."); if (!c) return toast("Choose the new holder.");
     const from = ownerOf(place.id); if (from === c) return toast(`${name(c)} already holds it.`);
@@ -1142,7 +1207,7 @@ function gameSheet(box) {
     sharing = { type: "scenario", game: "capo", data: s, title: s.title, about: s.blurb, from: shelfFrom(), what: "this world as a scenario" }; open("shelf");
   }));
   const again = el("div", undefined, "row"); again.append(button("Show the guide", () => { open(null); guide(0); }));
-  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `Kept in this browser. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
+  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `${app ? "Kept in the app" : "Kept in this browser"}. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
     el("h3", "Save the world as a scenario"), el("p", `A starting point others can play: today's date, who holds what, wars, treaties, story facts and might${state.custom ? `, and ${state.custom.name}` : ""}. Not your actions, chats or council.`, "note"), ...(state.credit ? [el("p", `It keeps the credit of the work this game began from. ${creditLine(state.credit)}`, "note")] : []), sTitle, sBlurb, sOpen, sRow,
     ...gameMore(X), // features hook: the scale of play, and the scenario's own beats
     aiPanel(route, toast), // how Capo reaches an AI: site/ai.js (p5-ai)
@@ -1218,7 +1283,7 @@ const GUIDE = [
   [dockButton(2), "4. Read what happened", () => "The Ledger tells the turn: with no AI as a short gazette written by the rules, with the sums under Why; with an AI as a story, with what the rules decided beneath. The rules keep the facts either way."],
   [dockButton(3), "Your people", () => "Form a council in Advisors and choose whom you trust. In Chats, talk with any country. Words only: only actions change the world."],
   [dockButton(4), "Game Master", () => "Tell the story something true, or change the world by hand. Hand changes mark the game Sandbox, and every one can be undone."],
-  [() => $("top").querySelector("button.ic"), "That's it", () => "Saves, scenario files and how Capo reaches an AI are in the Game menu, along with this guide. Good luck."],
+  [() => $("top").querySelector("button.menu"), "That's it", () => "Saves, scenario files and how Capo reaches an AI are in the Game menu, under Menu, along with this guide. Good luck."],
 ];
 let guideAt = -1, lit = null;
 function guide(i) {
@@ -1233,7 +1298,7 @@ function guide(i) {
   if (i > 0) row.append(button("Back", () => guide(i - 1)));
   if (i < GUIDE.length - 1) row.append(button("Skip", () => guide(-1)));
   row.append(button(i === GUIDE.length - 1 ? "Done" : "Next", () => guide(i + 1 < GUIDE.length ? i + 1 : -1), "go"));
-  box.replaceChildren(el("h2", title), el("p", words()), row);
+  box.replaceChildren(el("h2", title), el("p", said(words())), row);
   box.classList.add("open");
   // beside what it points at, inside the screen; centred when it points at nothing in particular
   const w = box.offsetWidth, h = box.offsetHeight, vw = innerWidth, vh = innerHeight;
@@ -1321,6 +1386,8 @@ function attackBox(p) {
 }
 
 async function start() {
+  await appKnown; // the app's words and its Home, before anything is drawn
+  if (app) $("map").setAttribute("aria-label", said($("map").getAttribute("aria-label")));
   const kept = load();
   // presets hook: a kept game opens on its own world; anything else starts on the real one
   try { if (!(await enter(kept?.state?.world))) await enter(); } catch (e) { toast(`${e.message} Capo needs its web address, not a file opened by double-click.`); return; }
@@ -1340,6 +1407,7 @@ async function start() {
   const good = kept?.state ? checkSave(kept.state) : null;
   if (good) { state = good; past = keptPast(kept); play(); const note = convertNote(kept.state); if (note) { save(); toast(note); } }
   else { if (kept) toast("The saved game in this browser could not be read, so a new one starts. Any game saved to a file can still be opened."); startScreen(); }
+  importHash(); // game.html#import: the import screen, once the map is up
 }
 addEventListener("keydown", (e) => { if (e.key !== "Escape" || document.querySelector("dialog[open]")) return; if (guideAt >= 0) guide(-1); else if ($("card").style.display === "block") shutCard(); });
 guard();
