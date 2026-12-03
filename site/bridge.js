@@ -55,8 +55,9 @@ export function makeBridge(host = globalThis) {
       remove: (id) => shell.saves.remove(id),
     }),
     ...(k && { keys: Object.freeze({ set: (preset, key) => k.set(preset, key), has: (preset) => k.has(preset), forget: (preset) => k.forget(preset) }) }),
-    // ask's opts.onText(progress) hears a streamed reply; the shell passes on only the text, never the key
-    ...(a && { ai: Object.freeze({ ask: (route, prompt, opts) => a.ask(route, prompt, opts), cancel: (askId) => a.cancel(askId), setAddress: (preset, base) => a.setAddress(preset, base) }) }),
+    // ask's opts.onText(progress) hears a streamed reply; the shell passes on only the text, never the key.
+    // models(preset) lists a service's models for Check connection; the shell adds the key.
+    ...(a && { ai: Object.freeze({ ask: (route, prompt, opts) => a.ask(route, prompt, opts), cancel: (askId) => a.cancel(askId), setAddress: (preset, base) => a.setAddress(preset, base), ...(a.models && { models: (preset) => a.models(preset) }) }) }),
     // call(at, body, { id, onLine }): one of the page's /capo/ calls; a streamed answer's lines go to onLine (true stops)
     ...(m && { aibridge: Object.freeze({ start: () => m.start(), stop: () => m.stop(), status: () => m.status(), call: (at, body, o) => m.call(at, body, o), cancel: (id) => m.cancel(id) }) }),
   });

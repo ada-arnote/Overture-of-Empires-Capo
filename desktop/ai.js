@@ -15,7 +15,7 @@ import { writeWhole } from "./files.js";
 export const MAX_PROMPT = 200 * 1024; // bytes of prompt and system text together
 export const CAP_MS = 10 * 60 * 1000; // one call gives up after ten minutes
 export const IDLE_MS = 2 * 60 * 1000; // or when nothing arrives for two minutes, as the page's own calls do
-const MAX_MODEL = 200, MAX_BASE = 512, MAX_TOOL = 32 * 1024, PART_MS = 100;
+const MAX_MODEL = 200, MAX_BASE = 512, MAX_TOOL = 32 * 1024, PART_MS = 100, LIST_MS = 20000;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const HERE_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -186,6 +186,41 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
     } finally { clearTimeout(cap); clearTimeout(idle); live.delete(id); }
   }
 
+  /**
+   * The models a preset's service offers, for Check connection: the same GET {base}/models the page makes on the web,
+   * with the key added here. No tokens are spent. Returns { models } (empty when the service lists none) or { error, kind }.
+   */
+  async function models(preset) {
+    const p = presetBy(preset);
+    if (!p) refuse("unknown preset");
+    let key = "";
+    const fail = (k, message) => ({ error: scrub(message, key), kind: k });
+    try {
+      const base = p.custom ? (await load()).addresses[p.id] || "" : p.base; // never an address from the page
+      key = await keys.reveal(p.id);
+      if (!base) return fail("address", `No address yet for ${p.name}: save one in the shell first, like http://localhost:8000/v1.`);
+      if (!key && !p.local && !p.custom) return fail("key", `Give your ${p.name} key first.`);
+      let res;
+      try {
+        res = await fetch(`${base}/models`, { method: "GET", redirect: "error", signal: AbortSignal.timeout(LIST_MS), headers: SHAPES[p.shape].head(key) });
+      } catch (e) {
+        const why = /^E[A-Z]+$/.test(e?.cause?.code || "") ? ` (${e.cause.code})` : "";
+        return fail("blocked", p.local || p.custom ? `Nothing answered at ${base}${why}. Is it running?` : `The call to ${p.name} did not get through${why}. Check your connection.`);
+      }
+      if ([401, 402, 403].includes(res.status)) {
+        let d = null; try { d = JSON.parse(await res.text()); } catch { /* not JSON */ }
+        const x = explain(res.status, d?.error?.message || d?.message || "", { p, key });
+        return fail(x.kind, x.message);
+      }
+      if (!res.ok) return { models: [] }; // as on the web: a service that lists nothing is not an error
+      let d = {}; try { d = JSON.parse(await res.text()); } catch { d = {}; }
+      const names = SHAPES[p.shape].list(d && typeof d === "object" ? d : {});
+      return { models: [...new Set(names.filter((m) => typeof m === "string" && m && m.length <= MAX_MODEL && !/[\0-\x1f]/.test(m)))].slice(0, 200).map((m) => scrub(m, key)) };
+    } catch (e) {
+      return fail("other", `${p.name}: ${String(e?.message || e).slice(0, 200)}`);
+    }
+  }
+
   /** Stops an ask in flight. { ok: false } when no ask has that id. */
   function cancel(askId) {
     if (typeof askId !== "string" || !ID.test(askId)) refuse("bad ask id");
@@ -195,5 +230,5 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
     return { ok: true };
   }
 
-  return Object.freeze({ ask, cancel, setAddress, usage, file });
+  return Object.freeze({ ask, cancel, setAddress, models, usage, file });
 }

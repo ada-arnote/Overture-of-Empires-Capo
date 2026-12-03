@@ -38,11 +38,12 @@ contextBridge.exposeInMainWorld("bridge", Object.freeze({
     has: (preset) => ipcRenderer.invoke("bridge:keys.has", preset),
     forget: (preset) => ipcRenderer.invoke("bridge:keys.forget", preset),
   }),
-  // The shell makes the call and adds the key. setAddress keeps the custom preset's address, on this computer only.
+  // The shell makes the call and adds the key. models lists a service's models. setAddress keeps the custom preset's address, on this computer only.
   ai: Object.freeze({
     ask,
     cancel: (askId) => ipcRenderer.invoke("bridge:ai.cancel", askId),
     setAddress: (preset, base) => ipcRenderer.invoke("bridge:ai.setAddress", preset, base),
+    models: (preset) => ipcRenderer.invoke("bridge:ai.models", preset),
   }),
   // The Capo bridge for the player's own AI app, started by the shell. start and status give how to connect; the page
   // token stays in the shell, which adds it to each call (only the page's /capo/ paths).
