@@ -293,7 +293,7 @@ test("the ledger: after the reveal every promise in force is marked from the ord
   assert.deepEqual(ledgerFor(p, 2).map((e) => e.form), ["stand", "keep-out"], "Teal sees the public pledge and its own");
   assert.deepEqual(ledgerFor(p, 0).map((e) => e.form), ["stand", "no-strike", "keep-out"]);
   for (let s = 0; s < 3; s++) for (const e of ledgerFor(p, s)) assert.ok(e.to < 0 || e.by === s || e.to === s);
-  assert.deepEqual([wordOf(p, 0), wordOf(p, 1), wordOf(p, 2)], [0, 0, 0]);
+  assert.deepEqual([wordOf(p, 0), wordOf(p, 1), wordOf(p, 2)], [-1, -1, 0], "the word counts promises broken, not kept");
   assert.deepEqual(p.pledges, [], "a new season starts with no promises");
   assert.equal(formText(p.ledger[2], (i) => `P${i}`), "I will not enter P13 this season.");
   assert.equal(formText(p.ledger[2], (i) => `P${i}`, true), "Do not enter P13 this season.");
@@ -348,11 +348,30 @@ test("the end: Traditional at more than half the ports, or the most ports alone 
   while (capo.turn !== null) capo.play({ do: "done" });
   assert.deepEqual(capo.position.points, [2 * (1 + 3), 2 * (1 + 3), 2 * (1 + 3)], "1 a port, 3 for the most of a land, each winter");
   assert.deepEqual(capo.result.winners, [0, 1, 2]);
-  // level on points and ports: the better word wins
+  // level on points and ports: fewer promises broken wins; promises kept add nothing, so pledging is no free tie-break
+  const kept = start(3, "ours", "word", { years: 2 });
+  kept.play({ do: "promise", form: "stand", to: -1, at: 4 });
+  while (kept.turn !== null) kept.play({ do: "done" });
+  assert.deepEqual(kept.result.winners, [0, 1, 2]);
   const word = start(3, "ours", "word", { years: 2 });
-  word.play({ do: "promise", form: "stand", to: -1, at: 4 });
+  word.play({ do: "done" });
+  word.play({ do: "promise", form: "stand", to: -1, at: 12 });
+  word.play({ do: "done" });
+  word.play({ do: "done" });
+  word.play({ do: "done" });
+  word.play({ do: "order", at: 12, kind: "move", to: 13, n: 1 }); // Blue moves out of the home it pledged to hold
   while (word.turn !== null) word.play({ do: "done" });
-  assert.deepEqual(word.result, { winners: [0], why: "scored the most points, and kept its word better" });
+  assert.deepEqual(word.result, { winners: [0, 2], why: "share the most points, ports, word, provinces and strength" });
+  assert.deepEqual([wordOf(word.position, 0), wordOf(word.position, 1)], [0, -1]);
+  // level on all of that: more strength wins
+  const x = structuredClone(start(3, "ours", "strength", { years: 2 }).position);
+  // seats 0 and 1 lose more than their ports grow in winter; seat 2 stays at full strength
+  for (const s of [0, 1]) for (let k = 0; k < 4; k++) x.str[x.owner.findIndex((o, i) => o === s && x.str[i] > 1)]--;
+  Object.assign(x, { half: 1, year: 2, stage: "write", seat: 0, done: [false, false, false] });
+  let y = x;
+  for (let s = 0; s < 3; s++) y = margins.apply(y, { do: "done" }).position;
+  assert.ok(strengthOf(y, 2) > strengthOf(y, 0), "seat 2 is stronger after winter");
+  assert.deepEqual(y.over, { winners: [2], why: "scored the most points, and had more strength" });
 });
 
 test("forms: each promise is judged kept, broken or void from the orders", () => {

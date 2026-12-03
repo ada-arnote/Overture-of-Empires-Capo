@@ -112,6 +112,23 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 - Ladder, Capo, version 4, 200 games each, half each way round: Hard beat Bot 67.5% (1 tie); Bot beat Easy 99.0% (1 tie).
 - `test/stacking.test.mjs`: 29 tests, adding the count after the first player's extra turn. `test/replays/stacking-classic.json` and `stacking-ours.json` made again under version 4 (`node tools/replays.mjs stacking-classic stacking-ours`; the same moves, a new version).
 
+### Margins of Trust: no free tie-break for promises kept (still early and unlisted)
+
+**Players**
+- **Capo: a tie on points and ports goes to fewer promises broken.** Promises kept no longer count, so pledging what you would do anyway buys nothing. Then more provinces, then more strength. Traditional is unchanged.
+- **Bots no longer accept a bargain from the rival they are pressing.** The Gambler and the Herald did, then broke it; the rival kept its side and could not strike back.
+
+**Contributors**
+- `src/games/margins/rules.js` is version 3 (saves and links of version 2 do not open): `wordOf` is minus the promises broken; the Capo tie-break adds `strengthOf` after provinces. `bot.js`: `accepts` says no to the pressed rival for every character. `site/margins.js`: the rules text.
+- Health check, normal bots, `node tools/fair.mjs margins`, 1,000 games a row, wins by seat in %:
+  - **Before**: Traditional 25.3 / 32.4 / 29.9, 20.6 / 23.7 / 24.8 / 20.4, 16.6 / 21.2 / 19.4 / 19.0 / 16.2 (spreads 7.1, 4.4, 5.0); Capo 29.6 / 34.9 / 31.0, 23.1 / 24.1 / 27.0 / 21.3, 18.3 / 20.3 / 20.3 / 19.6 / 14.5 (5.3, 5.7, 5.8). Seats passed, but characters did not: wins by character over all 6,000 games, Traditional Steward 14.5%, Merchant 13.8%, Elder 14.0%, Climber 13.9%, Gambler 35.1%, Herald 43.4%; Capo 12.1%, 11.4%, 12.6%, 12.0%, 33.2%, 60.5%. The word decided 40 to 57% of Capo games, and the Herald's public pledge, kept every season, won it.
+  - **Tried** (300 games a row): trust lost at the first broken promise: no change. No bargain from the pressed rival: Traditional 14 to 30% by character, Capo Herald still 51%. Then the word as promises broken only: Capo 16 to 21% by character, but shared wins 25%, 37%, 26%. Then strength after provinces: shared wins 5%, 17%, 12%.
+  - **After**: Traditional 27.4 / 31.1 / 27.6, 20.9 / 21.7 / 26.7 / 19.0, 15.1 / 19.7 / 19.4 / 18.9 / 16.2 (spreads 3.7, 7.7, 4.6); Capo 31.4 / 32.9 / 30.4, 19.1 / 22.9 / 20.0 / 19.2, 15.4 / 17.0 / 19.7 / 17.5 / 18.2 (2.5, 3.8, 4.3). By character, Traditional 18.0%, 17.7%, 19.5%, 17.1%, 27.7%, 31.8%; Capo 21.4%, 21.3%, 19.2%, 21.2%, 24.1%, 24.7%. Breaking still pays in Traditional, by about 10 to 15 points.
+- Word: Steward, Merchant, Elder and Climber broke no promise in 1,000 games a row; the Gambler kept 98.3% (Traditional) and 98.8% (Capo), the Herald 97.9% and 98.4% (before 97.1%, 97.7%, 96.6%, 97.1%).
+- Length and ends, after: median 10 rounds in Traditional, 8 in Capo (the 4 years). Traditional reaches the 8-year limit in 13.9%, 11.7% and 10.7% of games (3, 4, 5 seats), always shared (before 12.4%, 10.5%, 7.6%). Capo shared wins 5.3%, 18.8%, 12.2% (before 4.5%, 4.5%, 7.0%, when the pledges split them): the rest are games where every seat holds its own march to the end.
+- Ladder, after, 200 games a row, half the seats each tier, turned each game: Normal beat Easy 83.5%, 90.5%, 99.0% (Traditional, 3 to 5 seats) and 93.5%, 65.0%, 67.0% (Capo; the rest shared); Hard beat Normal 80.0%, 94.5%, 95.5% and 64.0%, 79.0%, 80.0%.
+- `test/margins.test.mjs` (26 tests): the word counts only promises broken; a kept pledge breaks no tie; strength breaks the last tie. `test/replays/margins-classic.json` and `margins-ours.json` made again under version 3 (`node tools/replays.mjs margins-classic margins-ours`).
+
 ### The garden game: balance, a lesson, a stronger bot and a 3D board (still early and unlisted)
 
 **Players**

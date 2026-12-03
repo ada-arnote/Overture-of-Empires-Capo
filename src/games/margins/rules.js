@@ -18,13 +18,13 @@
 // Traditional: more than half the ports at a winter wins; from the third winter, so does holding more ports than
 // every other seat; when the years run out, the most ports (ties shared).
 // Capo: points at each winter (1 a port; in each land, 3 for the most provinces and 1 for the next); the most after
-// the last winter wins; ties go to more ports, then the better word (promises kept less broken), then more provinces.
+// the last winter wins; ties go to more ports, then fewer promises broken, then more provinces, then more strength.
 import { CAST, FORMS, judge } from "./forms.js";
 import { bySea, mapOf } from "./map.js";
 import { resolve } from "./resolve.js";
 
 export { mapOf, bySea } from "./map.js";
-export const VERSION = "2";
+export const VERSION = "3";
 export const NONE = -1;
 export const YEARS = { classic: 8, ours: 4 };
 export const HALVES = ["Spring", "Autumn"];
@@ -44,10 +44,10 @@ export const toWin = (p) => Math.floor(boardOf(p).ports / 2) + 1;
 /** Traditional: from this winter on, holding more ports than every other seat wins. */
 export const LEADS = 3;
 export const seasonText = (p) => `${HALVES[p.half]}, year ${p.year} of ${p.years}`;
-/** A seat's word: promises it kept, less those it broke, over the game so far. */
 /** The ledger as one seat may see it: public pledges, and private promises it made or was made. */
 export const ledgerFor = (p, s) => p.ledger.filter((e) => e.to < 0 || e.by === s || e.to === s);
-export const wordOf = (p, s) => p.ledger.reduce((n, e) => n + (e.by === s ? (e.mark === "kept" ? 1 : e.mark === "broken" ? -1 : 0) : 0), 0);
+/** A seat's word: the promises it broke, counted against it (0 or less); a promise kept adds nothing, so pledging what one does anyway buys no tie-break. */
+export const wordOf = (p, s) => p.ledger.reduce((n, e) => n - (e.by === s && e.mark === "broken" ? 1 : 0), 0);
 
 // the ledger only grows, by a new list each season, so it is shared between copies and never changed in place
 const copy = (p) => ({ ...p, owner: [...p.owner], str: [...p.str], orders: p.orders.map((l) => l.map((o) => ({ ...o }))), done: [...p.done], points: p.points && [...p.points], talk: p.talk.map((l) => l.map((w) => ({ ...w }))), replies: p.replies.map((r) => ({ ...r })), pledges: p.pledges.map((f) => ({ ...f })) });
@@ -208,14 +208,14 @@ function ending(p, winterNow) {
     return null;
   }
   if (p.year < p.years) return null;
-  // ties: more ports, then the better word, then more provinces
+  // ties: more ports, then fewer promises broken, then more provinces, then more strength
   let best = most(p, (s) => p.points[s]), why = "scored the most points";
-  for (const [f, said] of [[(s) => portsOf(p, s), "scored the most points, and held more ports"], [(s) => wordOf(p, s), "scored the most points, and kept its word better"], [(s) => mineOf(p, s).length, "scored the most points, and held more provinces"]]) {
+  for (const [f, said] of [[(s) => portsOf(p, s), "scored the most points, and held more ports"], [(s) => wordOf(p, s), "scored the most points, and broke fewer promises"], [(s) => mineOf(p, s).length, "scored the most points, and held more provinces"], [(s) => strengthOf(p, s), "scored the most points, and had more strength"]]) {
     if (best.length < 2) break;
     const top = Math.max(...best.map(f)), fewer = best.filter((s) => f(s) === top);
     if (fewer.length < best.length) { best = fewer; why = said; }
   }
-  return { winners: best, why: best.length > 1 ? "share the most points, ports, word and provinces" : why };
+  return { winners: best, why: best.length > 1 ? "share the most points, ports, word, provinces and strength" : why };
 }
 
 /** All sheets are in: reveal them, then winter after autumn, then the next season. */

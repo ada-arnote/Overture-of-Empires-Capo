@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-v83Ry2UHr1rEjVjO4sTS1JNCHBUGs3L7SQBiHb18Foo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-caAgDndH/DUwAmLdDxS5jLN3UVHK15/eb89LaTCWCJk='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Margins of Trust · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -748,13 +748,13 @@ $m[1] = (($x) => {
 // Traditional: more than half the ports at a winter wins; from the third winter, so does holding more ports than
 // every other seat; when the years run out, the most ports (ties shared).
 // Capo: points at each winter (1 a port; in each land, 3 for the most provinces and 1 for the next); the most after
-// the last winter wins; ties go to more ports, then the better word (promises kept less broken), then more provinces.
+// the last winter wins; ties go to more ports, then fewer promises broken, then more provinces, then more strength.
 const { CAST, FORMS, judge } = $m[2];
 const { bySea, mapOf } = $m[3];
 const { resolve } = $m[4];
 
 $x.mapOf = $m[3].mapOf; $x.bySea = $m[3].bySea;
-const VERSION = "2";
+const VERSION = "3";
 const NONE = -1;
 const YEARS = { classic: 8, ours: 4 };
 const HALVES = ["Spring", "Autumn"];
@@ -774,10 +774,10 @@ const toWin = (p) => Math.floor(boardOf(p).ports / 2) + 1;
 /** Traditional: from this winter on, holding more ports than every other seat wins. */
 const LEADS = 3;
 const seasonText = (p) => `${HALVES[p.half]}, year ${p.year} of ${p.years}`;
-/** A seat's word: promises it kept, less those it broke, over the game so far. */
 /** The ledger as one seat may see it: public pledges, and private promises it made or was made. */
 const ledgerFor = (p, s) => p.ledger.filter((e) => e.to < 0 || e.by === s || e.to === s);
-const wordOf = (p, s) => p.ledger.reduce((n, e) => n + (e.by === s ? (e.mark === "kept" ? 1 : e.mark === "broken" ? -1 : 0) : 0), 0);
+/** A seat's word: the promises it broke, counted against it (0 or less); a promise kept adds nothing, so pledging what one does anyway buys no tie-break. */
+const wordOf = (p, s) => p.ledger.reduce((n, e) => n - (e.by === s && e.mark === "broken" ? 1 : 0), 0);
 
 // the ledger only grows, by a new list each season, so it is shared between copies and never changed in place
 const copy = (p) => ({ ...p, owner: [...p.owner], str: [...p.str], orders: p.orders.map((l) => l.map((o) => ({ ...o }))), done: [...p.done], points: p.points && [...p.points], talk: p.talk.map((l) => l.map((w) => ({ ...w }))), replies: p.replies.map((r) => ({ ...r })), pledges: p.pledges.map((f) => ({ ...f })) });
@@ -938,14 +938,14 @@ function ending(p, winterNow) {
     return null;
   }
   if (p.year < p.years) return null;
-  // ties: more ports, then the better word, then more provinces
+  // ties: more ports, then fewer promises broken, then more provinces, then more strength
   let best = most(p, (s) => p.points[s]), why = "scored the most points";
-  for (const [f, said] of [[(s) => portsOf(p, s), "scored the most points, and held more ports"], [(s) => wordOf(p, s), "scored the most points, and kept its word better"], [(s) => mineOf(p, s).length, "scored the most points, and held more provinces"]]) {
+  for (const [f, said] of [[(s) => portsOf(p, s), "scored the most points, and held more ports"], [(s) => wordOf(p, s), "scored the most points, and broke fewer promises"], [(s) => mineOf(p, s).length, "scored the most points, and held more provinces"], [(s) => strengthOf(p, s), "scored the most points, and had more strength"]]) {
     if (best.length < 2) break;
     const top = Math.max(...best.map(f)), fewer = best.filter((s) => f(s) === top);
     if (fewer.length < best.length) { best = fewer; why = said; }
   }
-  return { winners: best, why: best.length > 1 ? "share the most points, ports, word and provinces" : why };
+  return { winners: best, why: best.length > 1 ? "share the most points, ports, word, provinces and strength" : why };
 }
 
 /** All sheets are in: reveal them, then winter after autumn, then the next season. */
@@ -1550,14 +1550,14 @@ return $x; })({});
 $m[15] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "b9650787436e1ab2c283b5fbbbc1dd0c9e5c6ae991aa9faf68b8928abe8133fe";
+const LINE = "0ba4da11dea86ea512523751d5d22a8428552d98281c5f91c1b09a8f846f0621";
 const RULES = {
   banners: { version: "8", hash: "a3357e9cbd8fdf70d486c367cb66e225d5392357aa40788514abc0bf5c92d26c" },
   fable: { version: "9", hash: "7d504fc7b146f930b717024cb58267cb92d2af255b3c4ef07add12506fcfbf9d" },
   garden: { version: "2", hash: "0da1492027d5e5e3dc5116bf1cb7a5e5fe0b2f22d80e07bf19319bec7a39cffd" },
   glass: { version: "6", hash: "9219cd3a73a25035952dd5fad4c0fd839633365337bc95e69766797649fb067a" },
   inch: { version: "13", hash: "7006cb914feb3e460ad109e694201c44e9625d20ca4221cefc8d24643756478d" },
-  margins: { version: "2", hash: "6de4c3aef2b7ec085be5f4dbb8c5d61fe55adcff838f6fc1c805ccb9aa995219" },
+  margins: { version: "3", hash: "ce7b743b6d2228c51cdc17f96abf7d4374c61a27a0f604f0a695904278c33a3c" },
   stacking: { version: "4", hash: "29957c25cb941fe98cc0d620f49f1a92151d369e458a44bf5a53f163c59e2f4c" },
   tile: { version: "3", hash: "9f9b5671538eaaf23642ad570119464adf7b841d8fccf6f07cab51867e6e01e4" },
 };
@@ -2029,11 +2029,11 @@ function talkOf(p, seat, tier = "normal") {
   });
 }
 
-/** Does a bot accept the bargain `from` offers it? Not from the rival it presses, unless its character breaks its word when it pays. */
+/** Does a bot accept the bargain `from` offers it? Never from the rival it presses: it would only tie its own hands. */
 function accepts(p, seat, from, tier = "normal") {
   if (tier === "easy" || !bargains(p, seat, from)) return false;
-  const who = characterOf(p, seat).id, { give, ask } = offerOf(p, from, seat);
-  if (victimOf(p, seat) === from) return who === "gambler" || who === "herald";
+  const { give, ask } = offerOf(p, from, seat);
+  if (victimOf(p, seat) === from) return false;
   const gain = give.reduce((n, f) => n + (f.form === "back-move" || f.form === "back-hold" ? 2 : 1), 0), cost = ask.filter((f) => f.form !== "no-strike" && f.form !== "back-move").length;
   return gain >= cost;
 }
@@ -3934,7 +3934,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "0ccd2b11";
+const BUILD = "fe52287c";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7484,7 +7484,7 @@ const table = createTable({
   report(T) { const box = el("div", undefined, "paper-note"); box.append(el("h3", "The ledger"), ledgerBody(T, true, false), el("h3", "At this table"), castBody(T)); return box; },
   about: {
     classic: `Traditional: the classic shape.\nThree to five powers round an inner sea. Before each season everyone may make promises in fixed forms, and bargain; then everyone writes an order for every province, in secret, and all are revealed at once. Every order says what happened to it and why, and a ledger marks every promise kept or broken. No dice. Hold more than half the ports at a winter, or from the ${["", "first", "second", "third", "fourth"][LEADS]} winter more ports than anyone else, to win.\nOur own game: our own map, names and rules. Early: the 3D table and play by link come later.`,
-    ours: "Capo: our own evening game.\nFour scored years. At each winter you score 1 for each port you hold, and in each land 3 for holding the most provinces there and 1 for the next most. The most points after the last winter wins; more ports, then the better word (promises kept less broken), break a tie.\nEarly: coin, depots and standing come later.",
+    ours: "Capo: our own evening game.\nFour scored years. At each winter you score 1 for each port you hold, and in each land 3 for holding the most provinces there and 1 for the next most. The most points after the last winter wins; more ports, then fewer promises broken, then more provinces and strength, break a tie.\nEarly: coin, depots and standing come later.",
   },
   choices: [{ key: "years", label: "Length", normal: 0, values: [[0, `The rules' own (${YEARS.classic} years, Capo ${YEARS.ours})`], [2, "2 years"], [3, "3 years"], [4, "4 years"], [6, "6 years"], [8, "8 years"]] }],
   stats: (p, s) => [["Provinces", mineOf(p, s).length], ["Strength", strengthOf(p, s)], ...(p.points ? [["Points", p.points[s]]] : []), ...(shell && isBot(shell, s) && shell.kinds[s] !== "easy" ? [["Bot", characterOf(p, s).name.replace(/^the /, "")]] : [])],
@@ -7576,7 +7576,7 @@ const table = createTable({
       "Who takes a province: what stays there, with its own seat's arrivals and supports, defends. The strongest arrival (the strength moved, plus supports) takes it only if it is stronger than the defence and than every other arrival. The defenders are lost, and the taker loses half of what stood there. Everyone else bounces home one weaker, or is lost if home was taken meanwhile.",
       "Two seats moving into each other's provinces by land meet head on: the weaker bounces, both when equal.",
       "Winter, after autumn: each port you hold grows 1. Your supply is 1 for each province and 2 more for each port; strength past it is lost from your strongest provinces.",
-      style === "classic" ? `To win: hold more than half the ports at a winter; or, from the ${["", "first", "second", "third", "fourth"][LEADS]} winter, hold more ports than every other seat. After ${years} years, the most ports wins, ties shared. A seat with no land is out.` : `To win: points at each winter, 1 for each port, and in each land 3 for the most provinces there and 1 for the next most. After ${years} years the most points wins; a tie goes to more ports, then the better word (promises kept less broken), then more provinces.`,
+      style === "classic" ? `To win: hold more than half the ports at a winter; or, from the ${["", "first", "second", "third", "fourth"][LEADS]} winter, hold more ports than every other seat. After ${years} years, the most ports wins, ties shared. A seat with no land is out.` : `To win: points at each winter, 1 for each port, and in each land 3 for the most provinces there and 1 for the next most. After ${years} years the most points wins; a tie goes to more ports, then fewer promises broken, then more provinces, then more strength.`,
       "Several people on one device: before each turn the panel asks for the device to be passed, and opens only when its owner says so. A save holds what was said and sealed this season, so keep it to yourself until the reveal.",
       "Keys: Tab and arrows choose, Enter acts, Escape lets go, E twice finishes your talk or seals your sheet; in the reveal, N or the right arrow steps on.",
     ];
