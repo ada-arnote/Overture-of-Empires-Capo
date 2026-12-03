@@ -7,6 +7,7 @@ import { app, BrowserWindow, ipcMain, protocol, session, shell } from "electron"
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createSaves } from "./saves.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE); // the repository: the same files the website ships
@@ -66,10 +67,17 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, perm, done) => done(allowed.has(perm)));
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => allowed.has(perm));
 
-  ipcMain.handle("bridge:info", (e) => {
+  // Every bridge call checks that it comes from the app origin. saves.js checks the arguments.
+  const handle = (channel, fn) => ipcMain.handle(channel, (e, ...args) => {
     if (!fromApp(e.senderFrame?.url)) throw new Error("refused");
-    return { kind: "desktop", version: app.getVersion(), can: ["info"] };
+    return fn(...args);
   });
+  const saves = createSaves(app.getPath("userData"));
+  handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(), can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove"] }));
+  handle("bridge:saves.write", (kind, name, data) => saves.write(kind, name, data));
+  handle("bridge:saves.list", (kind) => saves.list(kind));
+  handle("bridge:saves.read", (id) => saves.read(id));
+  handle("bridge:saves.remove", (id) => saves.remove(id));
 
   open();
 });
