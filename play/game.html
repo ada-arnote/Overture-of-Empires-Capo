@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AqO57b8SOFF5AsZP7y6aFpvufyzfJdH0zucIt6759zo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3JqCAm12LoLOcVA3MuoL+el2AHMMZeDa7vQLcscifNI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -7955,7 +7955,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "a756c4b7";
+const BUILD = "fa40fea9";
 // guide hook (ruling 153.8): each AI service's own pages, for links in the Choose an AI guide (site/aiguide.js). A player
 // follows them in a new tab; the page never fetches them, and its rule does not reach them. Kept above the list of services
 // the page may call, because the gate reads every address after that list's name as one the page calls.
@@ -8015,6 +8015,96 @@ const PLAY_ADDRESSES = [
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
 $m[56] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
+// and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
+// a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
+// it asks info().can. In the app it also passes through keys, ai and aibridge: a key goes in and never comes back, the
+// shell makes each AI call and adds the key, and it relays the page's calls to the Capo bridge with a token the page
+// never sees. The web has none of these and its can does not name them: site/ai.js and site/aimore.js do as before.
+const { VERSION } = $m[55];
+
+/** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
+function webBridge(env = globalThis) {
+  // the download, as the pages wrote it before: same file name, same JSON, the address let go after two seconds
+  function write(kind, name, data) {
+    const text = typeof data === "string" ? data : JSON.stringify(data), file = `${name}.json`;
+    const a = env.document.createElement("a");
+    a.href = env.URL.createObjectURL(new env.Blob([text], { type: "application/json" }));
+    a.download = file;
+    a.click();
+    env.setTimeout(() => env.URL.revokeObjectURL(a.href), 2000);
+    return Promise.resolve({ id: file });
+  }
+  // a file picker; the chosen file's JSON, or null if the player chose nothing. The id is not used on the web.
+  function read() {
+    return new Promise((done, fail) => {
+      const input = env.document.createElement("input");
+      Object.assign(input, { type: "file", accept: ".json,application/json", hidden: true });
+      input.onchange = async () => {
+        const f = input.files?.[0];
+        if (!f) return done(null);
+        try { done(JSON.parse(await f.text())); } catch { fail(new Error("not a JSON file")); }
+      };
+      input.addEventListener?.("cancel", () => done(null));
+      input.click();
+    });
+  }
+  return Object.freeze({
+    info: async () => ({ kind: "web", version: VERSION, can: ["info", "saves.write", "saves.read"] }),
+    saves: Object.freeze({ write, read }),
+  });
+}
+
+/** The bridge a page uses: the shell's when there is one, else the web's.
+ *  saves.write takes data, or JSON text already written (as some saves are); the web writes that text as it is,
+ *  and the app is given it parsed, since the shell takes plain JSON values. */
+function makeBridge(host = globalThis) {
+  const shell = host.bridge;
+  if (!shell) return webBridge(host);
+  const k = shell.keys, a = shell.ai, m = shell.aibridge;
+  return Object.freeze({
+    info: () => shell.info(),
+    saves: Object.freeze({
+      write: (kind, name, data) => shell.saves.write(kind, name, typeof data === "string" ? JSON.parse(data) : data),
+      list: (kind) => shell.saves.list(kind),
+      read: (id) => shell.saves.read(id),
+      remove: (id) => shell.saves.remove(id),
+    }),
+    ...(k && { keys: Object.freeze({ set: (preset, key) => k.set(preset, key), has: (preset) => k.has(preset), forget: (preset) => k.forget(preset) }) }),
+    // ask's opts.onText(progress) hears a streamed reply; the shell passes on only the text, never the key
+    ...(a && { ai: Object.freeze({ ask: (route, prompt, opts) => a.ask(route, prompt, opts), cancel: (askId) => a.cancel(askId), setAddress: (preset, base) => a.setAddress(preset, base) }) }),
+    // call(at, body, { id, onLine }): one of the page's /capo/ calls; a streamed answer's lines go to onLine (true stops)
+    ...(m && { aibridge: Object.freeze({ start: () => m.start(), stop: () => m.stop(), status: () => m.status(), call: (at, body, o) => m.call(at, body, o), cancel: (id) => m.cancel(id) }) }),
+  });
+}
+
+const bridge = makeBridge();
+
+/** The names each page gives its saves, without ".json". The web adds it; the app keeps letters, digits and dashes. */
+const SAVE_NAMES = {
+  story: (state) => `capo-${state.player}-turn-${state.turn}`,
+  scenario: (s) => `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}`,
+  campaign: (record) => `banners-campaign-${record.id}-${record.games.length}-of-${record.length}`,
+  ledger: () => "inch-ledger",
+  table: (key, moves) => `${key}-${moves}`,
+  shelf: (entry) => entry.id,
+};
+
+/** Saves through the bridge. When the save went into the app's own list (the bridge can list saves), say() is told so;
+ *  a download says nothing more than the page did before. A refusal from the app is said too. */
+function saveTo(kind, name, data, say, b = bridge) {
+  return b.saves.write(kind, name, data).then(async (r) => {
+    let listed = false;
+    try { listed = (await b.info()).can.includes("saves.list"); } catch { /* no answer: say nothing */ }
+    if (listed) say("Saved in the app.");
+    return r;
+  }, () => { say("Not saved: the app refused it."); return null; });
+}
+
+$x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
+return $x; })({});
+$m[57] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The shape of Capo's replies, apart from how they travel: a reply as a structured tool call and back to its lines,
 // and a sample turn Capo writes itself. Whatever service a reply comes from, the same reader reads its lines and the
@@ -8077,7 +8167,7 @@ function sampleReply(g, to, auto, nameOf, near) {
 
 $x.formatOf = formatOf; $x.toolOf = toolOf; $x.linesFrom = linesFrom; $x.sampleReply = sampleReply;
 return $x; })({});
-$m[57] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The three shapes AI services speak (the common chat-completions form, Anthropic's and Gemini's): where a request
 // goes, what it carries, and how a reply, or one streamed piece of it, is read into progress { text, args, thinking,
@@ -8144,7 +8234,7 @@ function splitEvents(buf, final = false) {
 
 $x.SHAPES = SHAPES; $x.splitEvents = splitEvents;
 return $x; })({});
-$m[59] = (($x) => {
+$m[60] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The pure parts the MCP bridge (tools/capo-mcp.mjs) and the page (site/aimore.js) share: the read-only digest of a
 // game an AI app may see, whether a reply has the shape its prompt asked for, and the rules' answer to an order an AI
@@ -8152,7 +8242,7 @@ $m[59] = (($x) => {
 // accept it, and the rules carry it out at the turn as they would any other.
 const { oddsLine } = $m[7];
 const { NEED, treatyAnswer, treatyName } = $m[5];
-const { formatOf } = $m[56];
+const { formatOf } = $m[57];
 const { peaceAnswer, strengthOf } = $m[8];
 const { APPROACHES, atWar, attackPlan, commanders, treatiesOf, treatyOf, warsOf } = $m[2];
 
@@ -8228,7 +8318,7 @@ const APPROACH_NAMES = Object.keys(APPROACHES);
 
 $x.BRIDGE_PORT = BRIDGE_PORT; $x.ORDER_VERBS = ORDER_VERBS; $x.digest = digest; $x.shapeOf = shapeOf; $x.judgeOrder = judgeOrder; $x.APPROACH_NAMES = APPROACH_NAMES;
 return $x; })({});
-$m[60] = (($x) => {
+$m[61] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Plugins are data, never code: JSON files the player opens, checked like a save before anything uses them. Known
 // fields only, every text flattened to one line and clipped, no web address in any text, the hard line applied, and
@@ -8364,19 +8454,21 @@ function voice(style, tone) {
 
 $x.PLUGIN_KINDS = PLUGIN_KINDS; $x.LIMITS = LIMITS; $x.DIALS = DIALS; $x.STYLES = STYLES; $x.TONES = TONES; $x.plain = plain; $x.checkStyle = checkStyle; $x.checkTone = checkTone; $x.within = within; $x.checkService = checkService; $x.checkPack = checkPack; $x.checkPlugin = checkPlugin; $x.keepPlugins = keepPlugins; $x.toneWords = toneWords; $x.voice = voice;
 return $x; })({});
-$m[58] = (($x) => {
+$m[59] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two additions to how Capo reaches an AI, kept apart from site/ai.js so its own lines stay few:
 // 1. The MCP bridge: a service called "Your AI app (MCP bridge)". The player runs tools/capo-mcp.mjs themselves and
 //    pastes its page token here; only then, and only when a call is made, does this page reach 127.0.0.1 on the
 //    bridge's port, which the page rule already allows. The page never starts anything. An AI app may also propose an
 //    order, if the player ticks that: the rules answer it, and it is given only when the player accepts it here.
+//    In the desktop app (the bridge's info().can names aibridge.call) the app starts the bridge itself and makes each
+//    call with the page token, which the page never sees; the player is shown what to add to their AI app instead.
 // 2. Plugins: files of data the player opens (a prose style, a tone, a service preset), checked by
 //    src/story/plugins.js like a save and kept in this browser. Never code: nothing in a plugin is run.
 // The page parts are built from elements and text, never markup.
 const { AI_BASES } = $m[55];
-const { BRIDGE_PORT, digest, judgeOrder } = $m[59];
-const { PLUGIN_KINDS, STYLES, TONES, checkPlugin, keepPlugins, toneWords, voice } = $m[60];
+const { BRIDGE_PORT, digest, judgeOrder } = $m[60];
+const { PLUGIN_KINDS, STYLES, TONES, checkPlugin, keepPlugins, toneWords, voice } = $m[61];
 
 const ORIGINS = [...new Set(Object.values(AI_BASES).map((b) => new URL(b).origin).filter((o) => o.startsWith("https:")))];
 const fail = (kind, message) => Object.assign(new Error(message), { kind });
@@ -8399,7 +8491,33 @@ const BRIDGE = { id: "bridge", name: "Your AI app (MCP bridge), on this computer
 const bridgeBase = (r) => `http://127.0.0.1:${Number.isInteger(r?.bridgePort) && r.bridgePort > 0 && r.bridgePort < 65536 ? r.bridgePort : BRIDGE_PORT}`;
 const START = "Start it with: node tools/capo-mcp.mjs";
 const to = (r, token, at, more = {}) => fetch(`${bridgeBase(r)}/capo/${at}`, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", ...more, headers: { Authorization: `Bearer ${token}`, ...(more.body && { "Content-Type": "application/json" }) } });
-const post = (r, token, at, body) => to(r, token, at, { method: "POST", body: JSON.stringify(body) }).catch(() => null);
+/** In the app: the shell's bridge (bridge.aibridge), or null on the web. */
+const inApp = async () => { if (!ai?.can) return null; const list = await ai.can().catch(() => []); return list.includes("aibridge.call") && ai.shell()?.aibridge || null; };
+let relays = 0;
+/**
+ * One of the page's calls to the bridge: { ok, status, body } for a plain answer, or, when take is given, each line of
+ * a streamed answer to take (true stops) and { ok, status }. On the web this page fetches with the pasted token; in the
+ * app the shell starts the bridge if needed and makes the call. Throws when nothing answered.
+ */
+async function reach(r, token, at, { body, signal, take } = {}) {
+  const shell = await inApp();
+  if (shell) {
+    if (signal?.aborted) throw new Error("stopped");
+    const id = `p${Date.now().toString(36)}${++relays}`, stop = () => Promise.resolve().then(() => shell.cancel(id)).catch(() => {});
+    signal?.addEventListener("abort", stop, { once: true });
+    try {
+      if (!(await shell.status())?.running) await shell.start();
+      const got = await shell.call(`/capo/${at}`, body ?? null, { id, ...(take && { onLine: (d) => (d && typeof d === "object" ? take(d) === true : false) }) });
+      if (signal?.aborted || (!got?.ok && !got?.status)) throw new Error(got?.error || "stopped");
+      return { ok: !!got.ok, status: got.status, body: got.body ?? null };
+    } finally { signal?.removeEventListener("abort", stop); }
+  }
+  const res = await to(r, token, at, { signal, ...(body && { method: "POST", body: JSON.stringify(body) }) });
+  if (!res.ok || !take) return { ok: res.ok, status: res.status, body: take ? null : await res.json().catch(() => null) };
+  await lines(res, take);
+  return { ok: true, status: res.status, body: null };
+}
+const post = (r, token, at, body) => reach(r, token, at, { body }).catch(() => null);
 /** Reads a reply that stays open, one JSON object a line, handing each to take(); take returns true to stop. */
 async function lines(res, take) {
   const reader = res.body.getReader(), dec = new TextDecoder();
@@ -8413,7 +8531,7 @@ async function lines(res, take) {
     return false;
   } finally { reader.cancel().catch(() => {}); }
 }
-const refusal = (res) => (res.status === 401 ? fail("key", "The bridge refused the token. Paste the page token it prints (node tools/capo-mcp.mjs --tokens shows it again).")
+const refusal = (res, app) => (app ? fail("other", `The bridge the app started answered with an error (${res.status}). Stop it and start it again in Game, How Capo reaches an AI.`) : res.status === 401 ? fail("key", "The bridge refused the token. Paste the page token it prints (node tools/capo-mcp.mjs --tokens shows it again).")
   : res.status === 403 ? fail("blocked", "The bridge turned this page away: it lets in Capo's own site and this computer. Start it with --origin and this page's address, or --allow-file for a page opened by double-click.")
     : fail("other", `The bridge answered with an error (${res.status}).`));
 
@@ -8422,23 +8540,25 @@ const refusal = (res) => (res.status === 401 ? fail("key", "The bridge refused t
  * (capo_reply). The reply is plain lines, read and judged like any other. o: kind, onStatus(sentence).
  */
 async function bridgeAsk(r, token, prompt, signal, o = {}) {
-  if (!token) throw fail("key", `Give the bridge's page token first: Game, How Capo reaches an AI. ${START}`);
+  const app = !!(await inApp());
+  if (!token && !app) throw fail("key", `Give the bridge's page token first: Game, How Capo reaches an AI. ${START}`);
   if (signal?.aborted) throw fail("stop", "Stopped.");
   const stopped = () => fail(signal?.reason === "time" ? "time" : "stop", "Stopped.");
-  let res;
-  try { res = await to(r, token, "ask", { method: "POST", signal, body: JSON.stringify({ kind: o.kind || "turn", prompt, note: voiceNow(o.kind), state: snapshot() }) }); }
-  catch { throw signal?.aborted ? stopped() : fail("blocked", `Nothing answered at ${bridgeBase(r)}. ${START} Your browser may also ask whether this page may reach devices on your network: allow it.`); }
-  if (!res.ok) throw refusal(res);
-  o.onStatus?.("The prompt is at the bridge. Tell your AI app: play my Capo turn.");
-  let text = null, gone = false;
+  let text = null, gone = false, at = false, res;
   try {
-    await lines(res, (d) => {
+    res = await reach(r, token, "ask", { signal, body: { kind: o.kind || "turn", prompt, note: voiceNow(o.kind), state: snapshot() }, take: (d) => {
+      if (!at) { at = true; o.onStatus?.("The prompt is at the bridge. Tell your AI app: play my Capo turn."); }
       if (d.at === "taken") o.onStatus?.("Your AI app has the prompt and is writing.");
       if (d.gone) gone = true;
       if (typeof d.text === "string") text = d.text;
       return gone || text !== null;
-    });
-  } catch { throw signal?.aborted ? stopped() : fail("blocked", "The bridge went away before a reply came. Start it again, then ask again."); }
+    } });
+  } catch {
+    if (signal?.aborted) throw stopped();
+    throw at ? fail("blocked", "The bridge went away before a reply came. Start it again, then ask again.")
+      : fail("blocked", app ? "The bridge the app started did not answer. Stop it and start it again in Game, How Capo reaches an AI." : `Nothing answered at ${bridgeBase(r)}. ${START} Your browser may also ask whether this page may reach devices on your network: allow it.`);
+  }
+  if (!res.ok) throw refusal(res, app);
   if (gone) throw fail("other", "Another prompt took this one's place at the bridge. Ask again.");
   if (text === null) throw fail("blocked", "The bridge closed before a reply came. Start it again, then ask again.");
   if (!text.trim()) throw fail("empty", "Your AI app sent no text back.");
@@ -8448,11 +8568,12 @@ async function bridgeAsk(r, token, prompt, signal, o = {}) {
 }
 /** Is the bridge there, does it take the token, and has an AI app called it? Returns a sentence. */
 async function bridgeCheck(r, token, signal) {
-  if (!token) throw fail("key", "Paste the bridge's page token first.");
+  const app = !!(await inApp());
+  if (!token && !app) throw fail("key", "Paste the bridge's page token first.");
   let res;
-  try { res = await to(r, token, "hello", { signal }); } catch { throw fail("blocked", `Nothing answered at ${bridgeBase(r)}. ${START}`); }
-  if (!res.ok) throw refusal(res);
-  const d = await res.json().catch(() => null);
+  try { res = await reach(r, token, "hello", { signal }); } catch { throw fail("blocked", app ? "The bridge the app started did not answer. Stop it and start it again." : `Nothing answered at ${bridgeBase(r)}. ${START}`); }
+  if (!res.ok) throw refusal(res, app);
+  const d = res.body;
   if (d?.bridge !== "capo-bridge") throw fail("other", `Something else answers at ${bridgeBase(r)}, not the Capo bridge. Give the bridge another port.`);
   hear();
   return `The bridge is running (version ${String(d.version).slice(0, 12)}). ${d.appSecondsAgo == null ? "No AI app has called it yet: add it to your AI app as an MCP server." : `Your AI app last called it ${d.appSecondsAgo} seconds ago.`}`;
@@ -8470,14 +8591,18 @@ const wanted = (r) => !!r && r.route === "address" && r.preset === "bridge" && r
 /** Listens for proposals while the player allows them. A bridge that is not there ends it quietly, until the next call or check. */
 function hear() {
   const r = host?.route(), token = r && ai ? ai.keyOf(r) : "";
-  if (hearing || !wanted(r) || !token) return;
+  if (hearing || !wanted(r)) return;
   const ctl = hearing = new AbortController();
   (async () => {
     try {
-      const res = await to(r, token, "listen", { signal: ctl.signal });
-      if (!res.ok) return;
-      told = ""; tell(r, token);
-      await lines(res, (d) => { if (d.order) take(r, token, d.order); else tell(r, token); if (offers.length && !host.g()) { offers = []; show(); } return !!d.gone || !wanted(host.route()); }); // a game that was left takes its proposals with it
+      if (!token && !(await inApp())) return;
+      let first = true;
+      await reach(r, token, "listen", { signal: ctl.signal, take: (d) => {
+        if (first) { first = false; told = ""; tell(r, token); }
+        if (d.order) take(r, token, d.order); else tell(r, token);
+        if (offers.length && !host.g()) { offers = []; show(); } // a game that was left takes its proposals with it
+        return !!d.gone || !wanted(host.route());
+      } });
     } catch { /* the bridge is not there, or the player stopped listening */ } finally { ctl.abort(); if (hearing === ctl) hearing = null; }
   })();
 }
@@ -8514,8 +8639,43 @@ function show() {
 }
 const proposals = () => offers.slice();
 
+/** What to give the player's AI app, from the shell's start() or status(): the MCP address with its app token, and the
+ *  command for an app that starts the bridge itself. Text only: the page token is not in it. */
+function connectText(c) {
+  if (!c) return "";
+  const cmd = [c.stdio?.command, ...(c.stdio?.args || [])].map((x) => (/\s/.test(String(x)) ? `"${x}"` : String(x))).join(" ");
+  return [`MCP address: ${c.url}`, `Header: ${c.header}`, `Claude Code: ${c.http}`,
+    ...(cmd.trim() ? [`An app that starts the bridge itself: ${cmd}${Object.keys(c.stdio.env || {}).length ? `, with ${Object.entries(c.stdio.env).map(([k, v]) => `${k}=${v}`).join(" ")}` : ""}`] : [])].join("\n");
+}
+/** The bridge's part of the settings in the app: the app starts the bridge and shows what to give the AI app. */
+function appPart(r, ui, shell) {
+  const result = ui.status(), steps = el("ol", undefined, "steps"), out = el("pre", "", "note"), row = el("div", undefined, "row");
+  out.hidden = true; out.style.whiteSpace = "pre-wrap"; out.style.userSelect = "all"; out.setAttribute("aria-label", "What to add to your AI app");
+  for (const s of ["Press Start the bridge. The app runs it on this computer; nothing is installed.", "Add it to your AI app as an MCP server, with the lines shown below.", "Start a turn here, then tell your AI app: play my Capo turn."]) steps.append(el("li", s));
+  const showing = (v) => { if (v?.connect) { out.textContent = connectText(v.connect); out.hidden = false; } };
+  const start = button("Start the bridge", async () => {
+    start.disabled = true; result.className = "note"; result.textContent = "Starting the bridge...";
+    try {
+      const v = await shell.start(); showing(v);
+      result.textContent = `The bridge is running on port ${v.port}${v.shared ? ", started by your AI app" : ""}.`;
+      const said = await bridgeCheck(r, "", AbortSignal.timeout?.(8000)); result.textContent = said; ui.linked?.(said);
+    } catch (e) { result.className = "warn"; result.textContent = e?.kind ? e.message : "The app could not start the bridge."; }
+    finally { start.disabled = false; }
+  }, "go");
+  start.dataset.k = "check";
+  const may = Object.assign(el("input"), { type: "checkbox", checked: r.propose === true }), ml = el("label", undefined, "note");
+  may.dataset.k = "propose";
+  may.onchange = () => { r.propose = may.checked; ui.keep(); if (may.checked) hear(); else { unhear(); offers = []; show(); } };
+  ml.append(may, " Let my AI app propose orders (a treaty, peace, an attack). The rules answer each one, and none is given unless I accept it here.");
+  row.append(start, button("Stop the bridge", async () => { unhear(); await shell.stop().catch(() => {}); out.hidden = true; result.className = "note"; result.textContent = "The bridge is stopped."; }));
+  shell.status().then((v) => { if (v?.running) showing(v); }, () => {});
+  return [steps, ml, row, result, out,
+    el("p", "The app keeps the bridge's tokens and makes each call itself. The bridge answers only on this computer. Your AI app sees each prompt, as any AI service would, and a short summary of the game.", "note")];
+}
 /** The bridge's part of the settings: the token, the port, a check, and whether an AI app may propose orders. ui: what site/ai.js lends its panel. */
 function bridgePart(r, ui) {
+  const app = ai.shell?.()?.aibridge;
+  if (app && ai.inShell?.()) return appPart(r, ui, app);
   const token = Object.assign(el("input", undefined, "plain"), { type: "password", value: ai.keyOf(r), placeholder: "The page token the bridge prints", autocomplete: "off", spellcheck: false });
   token.oninput = () => { ai.setKey(r, token.value); unhear(); };
   const port = Object.assign(el("input", undefined, "plain"), { type: "number", min: 1, max: 65535, value: String(new URL(bridgeBase(r)).port), inputMode: "numeric" });
@@ -8608,9 +8768,9 @@ function pluginPart(r, ui) {
   return box;
 }
 
-$x.aiMore = aiMore; $x.BRIDGE = BRIDGE; $x.bridgeBase = bridgeBase; $x.bridgeAsk = bridgeAsk; $x.bridgeCheck = bridgeCheck; $x.aiHost = aiHost; $x.hear = hear; $x.unhear = unhear; $x.proposals = proposals; $x.bridgePart = bridgePart; $x.openPlugin = openPlugin; $x.dropPlugin = dropPlugin; $x.choosePlugin = choosePlugin; $x.pluginsNow = pluginsNow; $x.voiceNow = voiceNow; $x.pluginPart = pluginPart;
+$x.aiMore = aiMore; $x.BRIDGE = BRIDGE; $x.bridgeBase = bridgeBase; $x.bridgeAsk = bridgeAsk; $x.bridgeCheck = bridgeCheck; $x.aiHost = aiHost; $x.hear = hear; $x.unhear = unhear; $x.proposals = proposals; $x.connectText = connectText; $x.bridgePart = bridgePart; $x.openPlugin = openPlugin; $x.dropPlugin = dropPlugin; $x.choosePlugin = choosePlugin; $x.pluginsNow = pluginsNow; $x.voiceNow = voiceNow; $x.pluginPart = pluginPart;
 return $x; })({});
-$m[61] = (($x) => {
+$m[62] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Choose an AI (ruling 153.8): a guide to the services Capo can reach, free routes first, then paid ones. Each says
 // where to get a key, what to paste where, what it costs, what to expect, and what its pages did not confirm, with
@@ -8816,13 +8976,16 @@ $m[54] = (($x) => {
 // (ruling 142). A key is kept apart from the settings, in this tab only or on this device if
 // asked, and never goes in a save, a file, a web address, a message shown or the console, nor to another service.
 // The page parts at the end (settings, waiting box, connect box) are built from elements and text, never markup.
+// In the desktop app (the bridge's info().can names ai.ask) the page holds no key at all: a key goes to bridge.keys,
+// and every call goes through bridge.ai, where the shell adds the key. Everything else here works the same.
 const { AI_BASES } = $m[55];
-const { formatOf, linesFrom, toolOf } = $m[56];
-const { SHAPES, splitEvents } = $m[57];
+const { bridge: pageBridge } = $m[56];
+const { formatOf, linesFrom, toolOf } = $m[57];
+const { SHAPES, splitEvents } = $m[58];
 // mcp and plugins hook: the bridge to the player's own AI app, and data-only plugins (site/aimore.js)
-const { aiMore, bridgeAsk, bridgePart, pluginPart, voiceNow } = $m[58];
+const { aiMore, bridgeAsk, bridgePart, pluginPart, voiceNow } = $m[59];
 // guide hook (ruling 153.8): Choose an AI, the guide to the services, free routes first (site/aiguide.js)
-const { guidePart } = $m[61];
+const { guidePart } = $m[62];
 
 /** The reply allowance in tokens for each kind of call (lane 2 review). A thinking model gets four times as much. */
 const BUDGET = { turn: 1800, chat: 400, council: 500, ask: 500, character: 300, check: 300 };
@@ -8872,6 +9035,34 @@ const get = (k, n) => { try { return JSON.parse(shelf(k)?.getItem(n) || "null");
 const put = (k, n, v) => { try { const s = shelf(k); if (!s) return false; if (v == null) s.removeItem(n); else s.setItem(n, JSON.stringify(v)); return true; } catch { return false; } };
 let held = {}; // the keys in use this visit, by service
 
+// ---- the app's shell, when there is one: it keeps the keys and makes the calls ----
+let shell = pageBridge, canNow = null, inShell = false, keying = Promise.resolve(), placed = null;
+const kept = {}; // in the app: which services have a key in the shell (the answer only, never the key)
+/** For tests: the bridge to use. */
+function useBridge(b) { shell = b; canNow = null; inShell = false; placed = null; keying = Promise.resolve(); for (const k of Object.keys(kept)) delete kept[k]; return can(); }
+/** What the bridge can do (info().can), asked once. In the app, any key this page kept before is moved to the shell. */
+function can() {
+  return (canNow ??= Promise.resolve().then(() => shell.info()).then((i) => (Array.isArray(i?.can) ? i.can : []), () => []).then(async (list) => {
+    inShell = list.includes("ai.ask") && !!shell.ai;
+    if (inShell) await moveKeys(list.includes("keys.set"));
+    return list;
+  }));
+}
+const viaShell = async () => (await can(), inShell);
+/** Keys this page kept before the app took them: handed to the shell (when it can keep them), then gone from the page. */
+async function moveKeys(keeps) {
+  const all = { ...get(L, KEYS), ...get(S, KEYS), ...Object.fromEntries(Object.entries(held).filter(([, v]) => v)) };
+  held = {}; put(S, KEYS, null); put(L, KEYS, null);
+  if (keeps) for (const [preset, k] of Object.entries(all)) if (presetOf({ preset }).id === preset && !presetOf({ preset }).bridge) await shell.keys.set(preset, k).catch(() => null);
+}
+/** True when there is a key for this service: the page's own, or the shell's answer. */
+async function hasKey(r) {
+  if (!(await viaShell())) return !!keyOf(r);
+  await keying;
+  try { kept[r.preset] = !!(await shell.keys.has(r.preset)); } catch { kept[r.preset] = false; } // a service the shell does not know has no key there
+  return kept[r.preset];
+}
+
 /** Connected means a service or a server on this computer is set to answer; anything else, a saved "paste" too, is not. */
 const connected = (r) => r?.route === "address";
 function loadRoute() {
@@ -8887,22 +9078,41 @@ function loadRoute() {
 /** Keeps the settings. Never a key, whatever the object carries. */
 function saveRoute(r) { const { key, remember, ...plain } = r; if (put(L, PLACE, plain)) put(S, PLACE, null); else put(S, PLACE, plain); }
 const where = (keep) => (keep === "device" ? L : S);
-const keyOf = (r) => held[r.preset] ?? get(S, KEYS)?.[r.preset] ?? get(L, KEYS)?.[r.preset] ?? "";
-/** Keeps a service's key in this tab only ("session") or on this device ("device"), never both. */
+/** The page's own key for a service. In the app there is none: the shell keeps it (hasKey asks). */
+const keyOf = (r) => (inShell ? "" : held[r.preset] ?? get(S, KEYS)?.[r.preset] ?? get(L, KEYS)?.[r.preset] ?? "");
+/**
+ * Keeps a service's key in this tab only ("session") or on this device ("device"), never both. In the app it goes to
+ * the shell, encrypted, and the page keeps nothing. Answers a promise of { ok, error? }.
+ */
 function setKey(r, key) {
   const k = String(key || "").trim();
+  if (inShell) {
+    const preset = r.preset;
+    const went = keying.then(() => shell.keys.set(preset, k)).then((x) => x || { ok: false }, (e) => ({ ok: false, error: /refused/.test(e?.message) ? "The app turned that key away: a key has no spaces or line breaks." : "The app could not keep the key." }));
+    keying = went.then((x) => { if (x.ok) kept[preset] = !!k; });
+    return went;
+  }
   held = { ...held, [r.preset]: k };
   for (const s of [S, L]) { const all = { ...get(s, KEYS) }; delete all[r.preset]; if (k && s === where(r.keep)) all[r.preset] = k; put(s, KEYS, Object.keys(all).length ? all : null); }
+  return Promise.resolve({ ok: true });
 }
 /** Moves every kept key to where the player now wants keys kept. */
 function setKeep(r, keep) {
   r.keep = keep === "device" ? "device" : "session";
+  if (inShell) return saveRoute(r); // the shell keeps keys its own way
   const all = { ...get(L, KEYS), ...get(S, KEYS), ...Object.fromEntries(Object.entries(held).filter(([, v]) => v)) };
   put(where(r.keep), KEYS, Object.keys(all).length ? all : null);
   put(r.keep === "device" ? S : L, KEYS, null);
   saveRoute(r);
 }
-function forgetKeys() { held = {}; put(S, KEYS, null); put(L, KEYS, null); }
+function forgetKeys() {
+  held = {}; put(S, KEYS, null); put(L, KEYS, null);
+  if (!inShell) return Promise.resolve({ ok: true });
+  for (const k of Object.keys(kept)) kept[k] = false;
+  const went = keying.then(() => shell.keys.forget()).catch(() => ({ ok: false }));
+  keying = went.then(() => {});
+  return went;
+}
 /** A text with the key, and anything shaped like a key, taken out: for every message shown. */
 const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join("[your key]") : String(text)).replace(/\b(?:sk|gsk|csk|xai|AIza)[-_A-Za-z0-9*.]{10,}/g, "[a key]");
 
@@ -8981,6 +9191,31 @@ async function once(c, o) {
   } finally { clearTimeout(timer); clearTimeout(cap); c.signal?.removeEventListener("abort", quit); }
 }
 
+/** One request through the app's shell, which adds the key: the same progress, errors and stops as once(). */
+let asks = 0;
+async function shellOnce(c, o, r, kind) {
+  if (c.signal?.aborted) throw stopped("stop");
+  const askId = `p${Date.now().toString(36)}${++asks}`, stop = () => Promise.resolve().then(() => shell.ai.cancel(askId)).catch(() => {});
+  c.signal?.addEventListener("abort", stop);
+  let got;
+  try {
+    got = await shell.ai.ask({ preset: c.p.id, model: c.model, think: thinks(r) }, c.prompt,
+      { kind, askId, system: c.system || "", ...(c.tool && { tool: c.tool }), ...(!c.max && { loose: true }), ...(c.stream && { onText: (a) => o.onText?.(a) }) });
+  } catch (e) { throw fail("other", scrub(`The app refused the call: ${String(e?.message || e).replace(/^.*refused: /, "").slice(0, 120)}.`)); }
+  finally { c.signal?.removeEventListener("abort", stop); }
+  if (c.signal?.aborted) throw stopped(c.signal.reason === "time" ? "time" : "stop");
+  if (!got || typeof got !== "object") throw fail("empty", `${c.p.name} sent no text back.`);
+  if (got.error) throw fail(got.kind || "other", scrub(String(got.error)), { wait: Number(got.wait) || 0 });
+  const a = { text: String(got.text || ""), args: String(got.args || ""), thinking: 0, end: got.end || "", sent: got.usage?.in || 0, got: got.usage?.out || 0 };
+  o.onText?.(a);
+  return a;
+}
+/** In the app, the custom server's address is kept by the shell, which calls only this computer. */
+async function shellAddress(p, base) {
+  if (!p.custom || placed === base) return;
+  try { await shell.ai.setAddress(p.id, base); placed = base; } catch { throw fail("address", addressWrong(base)); }
+}
+
 /**
  * Send one prompt and return the reply's text, in its own lines (a structured reply is turned back into them, and read
  * and judged like any other). o: kind (a key of BUDGET), onText(progress), onStatus(sentence) before a retry, idle, cap, sleep.
@@ -8991,15 +9226,18 @@ async function ask(r, prompt, signal, o = {}) {
   if (!connected(r)) throw fail("connect", "No AI is connected yet. Connect one in Game, How Capo reaches an AI.");
   const p = presetOf(r), base = baseOf(r), key = keyOf(r), kind = o.kind || "turn", model = r.model || p.models[0] || "";
   if (p.bridge) return bridgeAsk(r, key, prompt, signal, { kind, onStatus: o.onStatus }); // mcp hook: the player's own AI app answers, through the bridge they started
+  const app = await viaShell();
+  if (app && p.plugin) throw fail("blocked", `${p.name} comes from a plugin file, and the app reaches only the services it lists. Choose one of those.`);
   if (!reachable(base)) throw fail("address", addressWrong(base));
-  if (!key && !p.local && !p.custom) throw fail("key", `Give your ${p.name} key first: Game, How Capo reaches an AI.`);
+  if (app) await shellAddress(p, base);
+  if (!(app ? await hasKey(r) : key) && !p.local && !p.custom) throw fail("key", `Give your ${p.name} key first: Game, How Capo reaches an AI.`);
   if (!model && p.shape !== "openai") throw fail("model", `Choose a model for ${p.name}.`);
   const fmt = p.tools && r.tools !== false && !r.plain?.[p.id] && kind !== "check" && formatOf(prompt), tool = fmt && toolOf(fmt);
   const c = { p, base, key, model, prompt, signal, tool, stream: !!o.onText && kind !== "check", max: r.loose?.[p.id] ? 0 : allowance(r, kind, !!tool) };
   c.system = voiceNow(kind); // plugins hook: the prose style and tone the player chose, as a system message; wording only
   let a;
   for (let tries = 0; !a;) {
-    try { a = await once(c, o); } catch (e) {
+    try { a = app ? await shellOnce(c, o, r, kind) : await once(c, o); } catch (e) {
       if (e.kind === "limit" && c.max) { c.max = 0; r.loose = { ...r.loose, [p.id]: 1 }; continue; } // ask again without the allowance, and remember
       if (e.kind === "tools" && c.tool) { c.tool = null; r.plain = { ...r.plain, [p.id]: 1 }; continue; } // ask again for plain lines, and remember
       if (!["rate", "busy"].includes(e.kind) || tries >= 3) throw e;
@@ -9026,7 +9264,8 @@ async function ask(r, prompt, signal, o = {}) {
 async function check(r, signal) {
   const p = presetOf(r), base = baseOf(r), key = keyOf(r), t0 = Date.now();
   let models = [];
-  if (reachable(base) && (key || p.local || p.custom)) {
+  if (await viaShell()) await keying; // the app lists no models: it makes only the one-word call below
+  else if (reachable(base) && (key || p.local || p.custom)) {
     let res;
     try { res = await fetch(`${base}/models`, { signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", headers: SHAPES[p.shape].head(key) }); }
     catch { throw signal?.aborted ? stopped("stop") : unreachable(p, base); }
@@ -9150,7 +9389,18 @@ function aiPanel(r, done = () => {}, o = {}) {
     fill(r.seen?.[p.id] || []);
     model.onchange = () => { r.model = model.value.trim(); keep(); };
     out.push(line("Model", model, "model"), list); fields.model = model;
-    if (!p.local) {
+    if (!p.local && inShell) { // the app: the key goes to the shell, encrypted on this computer, and the field is emptied
+      const want = p.custom ? "Key, if the server needs one" : `Your ${p.name} key`, key = Object.assign(el("input", undefined, "plain"), { type: "password", value: "", placeholder: want, autocomplete: "off", spellcheck: false });
+      const shown = (has) => { key.placeholder = has ? "A key is kept in the app. Type a new one to replace it." : want; };
+      key.onchange = () => {
+        const v = key.value; key.value = "";
+        setKey(r, v).then((x) => { if (x.ok) { shown(!!v.trim()); result.className = "note"; result.textContent = v.trim() ? "The app keeps the key, encrypted on this computer." : "The key is forgotten."; } else { result.className = "warn"; result.textContent = x.error || "The app could not keep the key."; } });
+      };
+      hasKey(r).then(shown, () => {});
+      can().then((list) => { if (!list.includes("keys.set")) { key.disabled = true; key.placeholder = "This computer cannot encrypt a key, so the app keeps none"; } });
+      out.push(line("Key", key, "key"), el("p", "The app keeps the key encrypted on this computer and adds it to each call. This page never holds it.", "note"));
+      fields.key = key;
+    } else if (!p.local) {
       const key = Object.assign(el("input", undefined, "plain"), { type: "password", value: keyOf(r), placeholder: p.custom ? "Key, if the server needs one" : `Your ${p.name} key`, autocomplete: "off", spellcheck: false });
       key.oninput = () => setKey(r, key.value);
       out.push(line("Key", key, "key"), radios("Keep the key", "keep", [["session", "Only while this tab is open"], ["device", "Remember on this device"]], r.keep, (v) => { setKeep(r, v); draw(`keep-${v}`); }));
@@ -9187,22 +9437,25 @@ function aiPanel(r, done = () => {}, o = {}) {
     }, "go");
     ask.dataset.k = "check";
     const row = el("div", undefined, "row");
-    row.append(ask, button("Forget my key", () => { forgetKeys(); draw("key"); done("Every key is forgotten: none is kept in this browser now."); }));
+    row.append(ask, button("Forget my key", async () => { await forgetKeys(); draw("key"); done(inShell ? "Every key is forgotten: the app keeps none now." : "Every key is forgotten: none is kept in this browser now."); }));
     if (connected(r)) row.append(button("Disconnect", () => { r.route = "none"; keep(); draw("preset"); done("Disconnected: Capo calls no AI until you connect one again."); }));
     out.push(row, result, el("p", `Today: ${r.calls || 0} calls, about ${r.sent || 0} tokens sent and ${r.got || 0} received.`, "note"));
     return [...out, ...tail()];
   }
   function tail() {
-    return [el("p", `Capo has no server: a key goes only to its service, never into a save, a file or a web address. Needing a server in between, which Capo does not ship: ${NEEDS_PROXY.join(", ")}.`, "note")];
+    return [el("p", `Capo has no server: a key goes only to its service, never into a save, a file or a web address.${inShell ? " In the app, the app itself makes each call and adds the key." : ""} Needing a server in between, which Capo does not ship: ${NEEDS_PROXY.join(", ")}.`, "note")];
   }
+  const was = inShell;
   draw();
+  can().then(() => { if (inShell !== was) draw(); }); // the app answers what it can at once; this is for a slow answer
   return box;
 }
-aiMore({ PRESETS, keyOf, setKey, setKeep }); // mcp and plugins hook: adds the bridge and any service presets kept from files
+aiMore({ PRESETS, keyOf, setKey, setKeep, can, shell: () => shell, inShell: () => inShell });
+can(); // asked at once, so the app has the key before a panel is drawn // mcp and plugins hook: adds the bridge and any service presets kept from files
 
-$x.BUDGET = BUDGET; $x.thinks = thinks; $x.allowance = allowance; $x.PRESETS = PRESETS; $x.NEEDS_PROXY = NEEDS_PROXY; $x.WORKS = WORKS; $x.CONNECT = CONNECT; $x.reachable = reachable; $x.connected = connected; $x.loadRoute = loadRoute; $x.saveRoute = saveRoute; $x.keyOf = keyOf; $x.setKey = setKey; $x.setKeep = setKeep; $x.forgetKeys = forgetKeys; $x.scrub = scrub; $x.presetOf = presetOf; $x.baseOf = baseOf; $x.explain = explain; $x.ask = ask; $x.check = check; $x.watch = watch; $x.waitBox = waitBox; $x.connectBox = connectBox; $x.aiPanel = aiPanel;
+$x.BUDGET = BUDGET; $x.thinks = thinks; $x.allowance = allowance; $x.PRESETS = PRESETS; $x.NEEDS_PROXY = NEEDS_PROXY; $x.WORKS = WORKS; $x.CONNECT = CONNECT; $x.reachable = reachable; $x.useBridge = useBridge; $x.can = can; $x.hasKey = hasKey; $x.connected = connected; $x.loadRoute = loadRoute; $x.saveRoute = saveRoute; $x.keyOf = keyOf; $x.setKey = setKey; $x.setKeep = setKeep; $x.forgetKeys = forgetKeys; $x.scrub = scrub; $x.presetOf = presetOf; $x.baseOf = baseOf; $x.explain = explain; $x.ask = ask; $x.check = check; $x.watch = watch; $x.waitBox = waitBox; $x.connectBox = connectBox; $x.aiPanel = aiPanel;
 return $x; })({});
-$m[62] = (($x) => {
+$m[63] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
@@ -9221,88 +9474,6 @@ function guard() {
 }
 
 $x.guard = guard;
-return $x; })({});
-$m[63] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
-// and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
-// a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
-// it asks info().can. Keys and AI calls come later; nothing here touches them.
-const { VERSION } = $m[55];
-
-/** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
-function webBridge(env = globalThis) {
-  // the download, as the pages wrote it before: same file name, same JSON, the address let go after two seconds
-  function write(kind, name, data) {
-    const text = typeof data === "string" ? data : JSON.stringify(data), file = `${name}.json`;
-    const a = env.document.createElement("a");
-    a.href = env.URL.createObjectURL(new env.Blob([text], { type: "application/json" }));
-    a.download = file;
-    a.click();
-    env.setTimeout(() => env.URL.revokeObjectURL(a.href), 2000);
-    return Promise.resolve({ id: file });
-  }
-  // a file picker; the chosen file's JSON, or null if the player chose nothing. The id is not used on the web.
-  function read() {
-    return new Promise((done, fail) => {
-      const input = env.document.createElement("input");
-      Object.assign(input, { type: "file", accept: ".json,application/json", hidden: true });
-      input.onchange = async () => {
-        const f = input.files?.[0];
-        if (!f) return done(null);
-        try { done(JSON.parse(await f.text())); } catch { fail(new Error("not a JSON file")); }
-      };
-      input.addEventListener?.("cancel", () => done(null));
-      input.click();
-    });
-  }
-  return Object.freeze({
-    info: async () => ({ kind: "web", version: VERSION, can: ["info", "saves.write", "saves.read"] }),
-    saves: Object.freeze({ write, read }),
-  });
-}
-
-/** The bridge a page uses: the shell's when there is one, else the web's.
- *  saves.write takes data, or JSON text already written (as some saves are); the web writes that text as it is,
- *  and the app is given it parsed, since the shell takes plain JSON values. */
-function makeBridge(host = globalThis) {
-  const shell = host.bridge;
-  if (!shell) return webBridge(host);
-  return Object.freeze({
-    info: () => shell.info(),
-    saves: Object.freeze({
-      write: (kind, name, data) => shell.saves.write(kind, name, typeof data === "string" ? JSON.parse(data) : data),
-      list: (kind) => shell.saves.list(kind),
-      read: (id) => shell.saves.read(id),
-      remove: (id) => shell.saves.remove(id),
-    }),
-  });
-}
-
-const bridge = makeBridge();
-
-/** The names each page gives its saves, without ".json". The web adds it; the app keeps letters, digits and dashes. */
-const SAVE_NAMES = {
-  story: (state) => `capo-${state.player}-turn-${state.turn}`,
-  scenario: (s) => `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}`,
-  campaign: (record) => `banners-campaign-${record.id}-${record.games.length}-of-${record.length}`,
-  ledger: () => "inch-ledger",
-  table: (key, moves) => `${key}-${moves}`,
-  shelf: (entry) => entry.id,
-};
-
-/** Saves through the bridge. When the save went into the app's own list (the bridge can list saves), say() is told so;
- *  a download says nothing more than the page did before. A refusal from the app is said too. */
-function saveTo(kind, name, data, say, b = bridge) {
-  return b.saves.write(kind, name, data).then(async (r) => {
-    let listed = false;
-    try { listed = (await b.info()).can.includes("saves.list"); } catch { /* no answer: say nothing */ }
-    if (listed) say("Saved in the app.");
-    return r;
-  }, () => { say("Not saved: the app refused it."); return null; });
-}
-
-$x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
 $m[66] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -9898,7 +10069,7 @@ $m[68] = (($x) => {
 // x is what the game page lends: {el, button, toast}.
 const { ROOM, compact, compactNote, pressure, sizeWords } = $m[69];
 const { RULES } = $m[7];
-const { SAVE_NAMES, saveTo } = $m[63];
+const { SAVE_NAMES, saveTo } = $m[56];
 
 const PROMISE = `The save promise: this game is saved under rules version ${RULES}. Until launch one a save may end when the rules version changes; this build brings older games up to date where it can, and says so. From launch one, a game saved under the previous rules version will always load.`;
 
@@ -10230,7 +10401,7 @@ $m[72] = (($x) => {
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
 const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[73];
 const { SOURCE_URL } = $m[55];
-const { SAVE_NAMES, webBridge } = $m[63];
+const { SAVE_NAMES, webBridge } = $m[56];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -10563,15 +10734,15 @@ const { loadWorld, ownerColour, unpackWorld, worldMap } = $m[37];
 // 3D hook: what stands on the lit map
 const { mapPieces } = $m[53];
 const { aiPanel, ask, connectBox, connected, loadRoute, waitBox, watch } = $m[54];
-const { sampleReply } = $m[56];
+const { sampleReply } = $m[57];
 const { BUILD, SOURCE_URL, VERSION } = $m[55];
 // figures hook
 const { shelfCredits } = $m[52];
-const { guard } = $m[62];
+const { guard } = $m[63];
 // mcp and plugins hook: orders an AI app proposes through the bridge, and scenario packs (site/aimore.js, src/story/plugins.js)
-const { aiHost } = $m[58];
-const { SAVE_NAMES, saveTo } = $m[63];
-const { checkPack } = $m[60];
+const { aiHost } = $m[59];
+const { SAVE_NAMES, saveTo } = $m[56];
+const { checkPack } = $m[61];
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
 const { backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[64];
 // phase 4 hook: storage that says when it is full (site/keep.js), solo missions (site/missions.js), the accept step and "Fiction" (site/accept.js)

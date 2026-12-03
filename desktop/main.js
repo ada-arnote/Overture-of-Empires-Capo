@@ -100,7 +100,16 @@ app.whenReady().then(() => {
   handle("bridge:keys.set", (preset, key) => keys.set(preset, key));
   handle("bridge:keys.has", (preset) => keys.has(preset));
   handle("bridge:keys.forget", (preset) => keys.forget(preset));
-  handle("bridge:ai.ask", (route, prompt, opts) => ai.ask(route, prompt, opts));
+  // A streamed reply comes back as bridge:ai.part events, by the ask's id; a page that goes stops its asks.
+  ipcMain.handle("bridge:ai.ask", (e, route, prompt, opts) => {
+    if (!fromApp(e.senderFrame?.url)) throw new Error("refused");
+    const id = opts?.askId, wc = e.sender;
+    if (typeof id !== "string") return ai.ask(route, prompt, opts);
+    const drop = () => { try { ai.cancel(id); } catch { /* a bad id: ask refuses it */ } };
+    wc.once("destroyed", drop); wc.once("did-navigate", drop);
+    return ai.ask(route, prompt, opts, (part) => { if (!wc.isDestroyed()) wc.send("bridge:ai.part", id, part); })
+      .finally(() => { if (!wc.isDestroyed()) { wc.off("destroyed", drop); wc.off("did-navigate", drop); } });
+  });
   handle("bridge:ai.cancel", (askId) => ai.cancel(askId));
   handle("bridge:ai.setAddress", (preset, base) => ai.setAddress(preset, base));
 

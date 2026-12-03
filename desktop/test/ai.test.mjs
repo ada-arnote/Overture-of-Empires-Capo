@@ -144,3 +144,27 @@ test("an unreachable address, a missing key and bad arguments", async (t) => {
   await assert.rejects(ai.ask({ preset: "openai" }, "x", { askId: "a b" }), /refused/);
   assert.equal(calls.length, 1);
 });
+
+test("a structured reply's form, no allowance and a streamed reply, as the page asks for them", async (t) => {
+  const tool = { name: "capo_reply", description: "The reply.", parameters: { type: "object", properties: { EVENT: { type: "array" } } } };
+  const { ai, calls } = await fresh(t, { keys: { groq: KEY }, answer: () => new Response(`data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ function: { arguments: '{"EVENT":[]}' } }] }, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } }) });
+  const parts = [];
+  const got = await ai.ask({ preset: "groq" }, "x", { tool, loose: true, stream: true }, (p) => parts.push(p));
+  assert.deepEqual(calls[0].body.tools, [{ type: "function", function: tool }]);
+  assert.equal(calls[0].body.max_tokens, undefined);
+  assert.equal(calls[0].body.stream, true);
+  assert.equal(got.args, '{"EVENT":[]}');
+  assert.equal(got.end, "stop");
+  assert.equal(parts.at(-1).args, '{"EVENT":[]}');
+  // stream without the shell's own listener is not streamed; a bad form is refused
+  await ai.ask({ preset: "groq" }, "x", { stream: true });
+  assert.equal(calls[1].body.stream, undefined);
+  for (const bad of [{ name: "a b", parameters: {} }, { name: "t", parameters: [] }, "tool", { name: "t", parameters: { big: "x".repeat(40000) } }])
+    await assert.rejects(ai.ask({ preset: "groq" }, "x", { tool: bad }), /refused/);
+});
+
+test("a rate refusal carries the wait the service asked for", async (t) => {
+  const { ai } = await fresh(t, { keys: { groq: KEY }, answer: () => new Response(JSON.stringify({ error: { message: "slow down" } }), { status: 429, headers: { "retry-after": "7" } }) });
+  const got = await ai.ask({ preset: "groq" }, "x");
+  assert.deepEqual([got.kind, got.wait], ["rate", 7000]);
+});

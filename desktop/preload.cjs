@@ -12,6 +12,18 @@ function relay(at, body, o = {}) {
   return ipcRenderer.invoke("bridge:aibridge.call", id, at, body).finally(() => ipcRenderer.removeListener("bridge:aibridge.line", hear));
 }
 
+let asks = 0;
+/** One AI call, made by the shell, which adds the key. opts.onText(progress) hears a streamed reply as it comes;
+ *  it stays here, and the shell is told only to stream. opts.askId names the ask for cancel. */
+function ask(route, prompt, opts) {
+  const { onText, ...rest } = opts && typeof opts === "object" ? opts : {};
+  if (typeof onText !== "function") return ipcRenderer.invoke("bridge:ai.ask", route, prompt, opts);
+  const id = typeof rest.askId === "string" ? rest.askId : `a${Date.now().toString(36)}${++asks}`;
+  const hear = (_e, aid, part) => { if (aid === id) onText(part); };
+  ipcRenderer.on("bridge:ai.part", hear);
+  return ipcRenderer.invoke("bridge:ai.ask", route, prompt, { ...rest, askId: id, stream: true }).finally(() => ipcRenderer.removeListener("bridge:ai.part", hear));
+}
+
 contextBridge.exposeInMainWorld("bridge", Object.freeze({
   info: () => ipcRenderer.invoke("bridge:info"),
   saves: Object.freeze({
@@ -28,7 +40,7 @@ contextBridge.exposeInMainWorld("bridge", Object.freeze({
   }),
   // The shell makes the call and adds the key. setAddress keeps the custom preset's address, on this computer only.
   ai: Object.freeze({
-    ask: (route, prompt, opts) => ipcRenderer.invoke("bridge:ai.ask", route, prompt, opts),
+    ask,
     cancel: (askId) => ipcRenderer.invoke("bridge:ai.cancel", askId),
     setAddress: (preset, base) => ipcRenderer.invoke("bridge:ai.setAddress", preset, base),
   }),
