@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
+// and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
+// a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
+// it asks info().can. Keys and AI calls come later; nothing here touches them.
+import { VERSION } from "./config.js";
+
+/** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
+export function webBridge(env = globalThis) {
+  // the download, as the pages wrote it before: same file name, same JSON, the address let go after two seconds
+  function write(kind, name, data) {
+    const text = typeof data === "string" ? data : JSON.stringify(data), file = `${name}.json`;
+    const a = env.document.createElement("a");
+    a.href = env.URL.createObjectURL(new env.Blob([text], { type: "application/json" }));
+    a.download = file;
+    a.click();
+    env.setTimeout(() => env.URL.revokeObjectURL(a.href), 2000);
+    return Promise.resolve({ id: file });
+  }
+  // a file picker; the chosen file's JSON, or null if the player chose nothing. The id is not used on the web.
+  function read() {
+    return new Promise((done, fail) => {
+      const input = env.document.createElement("input");
+      Object.assign(input, { type: "file", accept: ".json,application/json", hidden: true });
+      input.onchange = async () => {
+        const f = input.files?.[0];
+        if (!f) return done(null);
+        try { done(JSON.parse(await f.text())); } catch { fail(new Error("not a JSON file")); }
+      };
+      input.addEventListener?.("cancel", () => done(null));
+      input.click();
+    });
+  }
+  return Object.freeze({
+    info: async () => ({ kind: "web", version: VERSION, can: ["info", "saves.write", "saves.read"] }),
+    saves: Object.freeze({ write, read }),
+  });
+}
+
+/** The bridge a page uses: the shell's when there is one, else the web's.
+ *  saves.write takes data, or JSON text already written (as some saves are); the web writes that text as it is,
+ *  and the app is given it parsed, since the shell takes plain JSON values. */
+export function makeBridge(host = globalThis) {
+  const shell = host.bridge;
+  if (!shell) return webBridge(host);
+  return Object.freeze({
+    info: () => shell.info(),
+    saves: Object.freeze({
+      write: (kind, name, data) => shell.saves.write(kind, name, typeof data === "string" ? JSON.parse(data) : data),
+      list: (kind) => shell.saves.list(kind),
+      read: (id) => shell.saves.read(id),
+      remove: (id) => shell.saves.remove(id),
+    }),
+  });
+}
+
+export const bridge = makeBridge();
+
+/** The names each page gives its saves, without ".json". The web adds it; the app keeps letters, digits and dashes. */
+export const SAVE_NAMES = {
+  story: (state) => `capo-${state.player}-turn-${state.turn}`,
+  scenario: (s) => `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}`,
+  campaign: (record) => `banners-campaign-${record.id}-${record.games.length}-of-${record.length}`,
+  ledger: () => "inch-ledger",
+  table: (key, moves) => `${key}-${moves}`,
+  shelf: (entry) => entry.id,
+};
+
+/** Saves through the bridge. When the save went into the app's own list (the bridge can list saves), say() is told so;
+ *  a download says nothing more than the page did before. A refusal from the app is said too. */
+export function saveTo(kind, name, data, say, b = bridge) {
+  return b.saves.write(kind, name, data).then(async (r) => {
+    let listed = false;
+    try { listed = (await b.info()).can.includes("saves.list"); } catch { /* no answer: say nothing */ }
+    if (listed) say("Saved in the app.");
+    return r;
+  }, () => { say("Not saved: the app refused it."); return null; });
+}

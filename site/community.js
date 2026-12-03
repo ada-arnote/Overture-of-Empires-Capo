@@ -5,12 +5,14 @@
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
 import { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } from "../src/story/shelf.js";
 import { SOURCE_URL } from "./config.js";
+import { SAVE_NAMES, saveTo } from "./bridge.js";
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text, on, cls = "quiet") => { const b = el("button", text, cls); b.type = "button"; b.onclick = on; return b; };
 const dateOf = (iso) => { const d = new Date(`${iso}T00:00:00Z`); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }); };
 const SHORT = { "CC-BY-4.0": "CC BY 4.0", "CC0-1.0": "CC0" };
+const SHELF_KINDS = { scenario: "scenario", story: "story", replay: "table" }; // the bridge's kind of save for each type of shelf file
 const asFile = () => location.protocol === "file:";
 
 /** Fetch one file of the shelf, as text no longer than `most`. */
@@ -111,11 +113,7 @@ export function shareView({ type, game, data, result, from, title = "", about = 
     const r = checkEntry(entry), text = JSON.stringify(entry, null, 1);
     if (!r.ok) { say.textContent = r.why; return; }
     if (text.length > LIMIT.file[type]) { say.textContent = `That is larger than the shelf takes (${Math.round(text.length / 1000)} of ${LIMIT.file[type] / 1000} thousand characters).`; return; }
-    const a = el("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    a.download = `${entry.id}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    saveTo(SHELF_KINDS[type], SAVE_NAMES.shelf(entry), text, (t) => { say.textContent = t; });
     say.textContent = `Saved as ${entry.id}.json.`;
     offer(entry);
   }, "main");

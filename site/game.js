@@ -28,6 +28,7 @@ import { shelfCredits } from "./shelf.js";
 import { guard } from "./guard.js";
 // mcp and plugins hook: orders an AI app proposes through the bridge, and scenario packs (site/aimore.js, src/story/plugins.js)
 import { aiHost } from "./aimore.js";
+import { SAVE_NAMES, saveTo } from "./bridge.js";
 import { checkPack } from "../src/story/plugins.js";
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
 import { backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } from "./realm.js";
@@ -1058,7 +1059,7 @@ function gameSheet(box) {
   file.onchange = async () => { const f = file.files[0]; if (!f) return; try { const raw = JSON.parse(await f.text()), s = (await enter(raw?.world)) && checkSave(raw); if (!s) { await enter(state.world); throw new Error(); } state = s; past = []; save(); toast(convertNote(raw) || "Opened."); open(null); play(); } catch { toast("That file is not a Capo game."); } };
   const saves = el("div", undefined, "row");
   saves.append(button(past.length ? `Take back ${past[past.length - 1].why}` : "Take back the last turn", () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open("game"); map.refresh(); }),
-    button("Save to a file", () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: "application/json" })); a.download = `capo-${state.player}-turn-${state.turn}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }),
+    button("Save to a file", () => saveTo("story", SAVE_NAMES.story(state), state, toast)),
     button("Open a file", () => sure("Open a saved game? It takes the place of this one. Save this one to a file first to keep it.", "Choose a file", () => file.click())),
     button("Share this story", () => { sharing = { type: "story", game: "capo", data: storyOf(state), title: `${state.custom?.name || name(state.player)}, ${fmtDate(state.date)}`, about: "", from: shelfFrom(), what: "this story, as far as it has gone (your chats with the AI and the counsel you asked for are left out)" }; open("shelf"); }), // shelf hook
     button("New game", () => sure("Leave this game? It stays saved until you begin another.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
@@ -1071,8 +1072,7 @@ function gameSheet(box) {
     const s = scenarioFrom(state, { title: sTitle.value, blurb: sBlurb.value, opening: sOpen.value, beats: state.script }); // features hook: beats
     if (!s.title) return toast("Give the scenario a title.");
     if (crossesLine(scenarioText(s)).length) return toast("Refused: nothing sexual involving minors.");
-    const a = el("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: "application/json" }));
-    a.download = `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    saveTo("scenario", SAVE_NAMES.scenario(s), s, toast);
     toast("Saved. Open it from the first screen, or share the file.");
   }), button("Share to the shelf", () => { // shelf hook: the same scenario, as a shelf file
     const s = scenarioFrom(state, { title: sTitle.value, blurb: sBlurb.value, opening: sOpen.value, beats: state.script });

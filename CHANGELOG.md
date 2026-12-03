@@ -4,6 +4,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- **Contributors:** `site/bridge.js`, the pages' one way to save. On the website a save is the same download as before, with the same file name and JSON; in the desktop app it goes to `bridge.saves.write` with its kind, and the page says "Saved in the app." The six save buttons (Capo game and scenario, the campaign, the Inch ledger, table games, shelf files) use it. Tests: `test/bridge.test.mjs`.
 - **Desktop:** the spike's bridge saves files: `bridge.saves.write`, `list`, `read` and `remove` keep saves in the app's data folder, written to a temp file and renamed over the old one, with removed saves moved to a bin. Tests: `desktop/test/saves.test.mjs`.
 - **Contributors:** `desktop/depot/`, the desktop app's depot: a signed head (Ed25519) names a manifest of files and 4 MB chunks; `verify.js` checks heads, manifests, chunks, files and paths; `stage.js` stages a version, checks every file and switches one pointer last, and falls back after two failed starts. `FORMAT.md` is the spec; `tools/sign.mjs` makes keys, manifests and heads. No network or Electron yet. Tests: `node --test "desktop/depot/test/*.test.mjs"`.
 - **Contributors:** `src/core/targets.js` lists what the website and the desktop app offer, and `src/core/gate.js` judges a table against it (Traditional only on the web; saves always continue). Nothing calls the gate yet. Tests: `test/gate.test.mjs`.
