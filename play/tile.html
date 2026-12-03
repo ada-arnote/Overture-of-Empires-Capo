@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DKsV/3rYDZVcnFmTvS0ae+zBYKZx5S5KHZgPfri8LeQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rN9MxYENKF3kVc2ir+1HK+G/GgWCp2KtLfq14D1yW+I='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Hedge and Highway (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -552,6 +552,8 @@ $m[2] = (($x) => {
 // Version 2 (fairness): every seat lays as many tiles as every other. Bags hold a whole number of rounds; a tile set aside
 // is replaced from a few hidden spare tiles; a season ends at the end of a round, and the next is started by the seat
 // furthest behind (the last of them in turn order if several are level).
+// Version 3 (fairness): in a game of one season, everyone but the last player in turn order starts with 3 points. The last
+// player lays the last tile and scores the end knowing it: in bot games that was worth about 3 points to them.
 const { KINDS, LENGTHS, ORDER, ROTS, START, edgeOf, featAt } = $m[1];
 
 const NONE = -1;
@@ -715,20 +717,22 @@ function refill(p, events) {
     if (p.spare.length) p.row.push(p.spare.pop());
   }
 }
+/** Points every seat but the last in turn order starts with, in a game of one season (seasons have their own fix). */
+const HEAD = 3;
 /** Hidden tiles that replace tiles set aside. */
 const SPARE = 6;
 const tilesLeft = (p) => p.bag.length + p.row.length;
 const pointsOf = (p, s) => p.score[s];
 
 const tile = {
-  id: "tile", version: "2",
+  id: "tile", version: "3",
   options: { style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5], normal: 2 }, ...SWITCHES },
   setup(o, dice) {
     const rule = SETS[o.style] ? { ...SETS[o.style] } : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]]));
     const total = LENGTHS[rule.length][o.seats - 2], first = dice.below(o.seats);
     const bag = dice.shuffle(Array.from({ length: total }, (_, i) => ORDER[i % ORDER.length])), spare = dice.shuffle(Array.from({ length: SPARE }, (_, i) => ORDER[(total + i) % ORDER.length]));
     const p = { style: o.style, classic: o.style !== "ours", rule, seats: o.seats, total, bag, spare, row: [], laid: [[0, 0, START, 0]], men: [],
-      score: Array(o.seats).fill(0), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
+      score: Array.from({ length: o.seats }, (_, s) => (rule.seasons === 1 && s !== (first + o.seats - 1) % o.seats ? HEAD : 0)), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
     refill(p, []);
     return p;
   },
@@ -786,7 +790,7 @@ const tile = {
   result: (p) => p.over,
 };
 
-$x.NONE = NONE; $x.SWITCHES = SWITCHES; $x.gridOf = gridOf; $x.tileAt = tileAt; $x.fits = fits; $x.spots = spots; $x.placements = placements; $x.shape = shape; $x.regions = regions; $x.freeOf = freeOf; $x.worth = worth; $x.SPARE = SPARE; $x.tilesLeft = tilesLeft; $x.pointsOf = pointsOf; $x.tile = tile;
+$x.NONE = NONE; $x.SWITCHES = SWITCHES; $x.gridOf = gridOf; $x.tileAt = tileAt; $x.fits = fits; $x.spots = spots; $x.placements = placements; $x.shape = shape; $x.regions = regions; $x.freeOf = freeOf; $x.worth = worth; $x.HEAD = HEAD; $x.SPARE = SPARE; $x.tilesLeft = tilesLeft; $x.pointsOf = pointsOf; $x.tile = tile;
 return $x; })({});
 $m[4] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -3553,7 +3557,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "c82a29b6";
+const BUILD = "0fe97730";
 // guide hook (ruling 153.8): each AI service's own pages, for links in the Choose an AI guide (site/aiguide.js). A player
 // follows them in a new tab; the page never fetches them, and its rule does not reach them. Kept above the list of services
 // the page may call, because the gate reads every address after that list's name as one the page calls.
@@ -7050,7 +7054,7 @@ $m[0] = (($x) => {
 // send a steward if you like, see what it would score, then lay it. Nothing is played until it is laid.
 // Reached only at play/tile.html for now: it is not on the front page or in the list of games.
 const { KINDS, ROTS } = $m[1];
-const { NONE, SWITCHES, pointsOf, shape, tile, tilesLeft, worth } = $m[2];
+const { HEAD, NONE, SWITCHES, pointsOf, shape, tile, tilesLeft, worth } = $m[2];
 const { choose, explain, thinking } = $m[3];
 const { meadows, traps } = $m[4];
 const { chance, createMatch, seedState } = $m[5];
@@ -7139,7 +7143,7 @@ const LESSON = {
     { at: () => ($("men").hidden ? $("wheres") : $("men")), done: (T, ev) => has(ev, "lay", (e) => e.put >= 0), next: (T) => !legal(T).some((m) => m.put !== NONE),
       say: "Now send a steward: choose a lane or town in the Steward list, then press Lay it. A steward claims the lane or town it stands on, if nobody holds it yet." },
     { at: () => $("seats"), next: true,
-      say: "Your steward stays until its lane or town is finished: a lane when both its ends stop, a town when its wall closes. Then it scores, and the steward comes home to be sent again." },
+      say: "Your steward stays until its lane or town is finished: a lane when both its ends stop, a town when its wall closes. Then it scores, and the steward comes home to be sent again. Whoever moves first starts with 3 points, because the other player lays the last tile." },
     { at: () => $("preview"), next: true, done: (T, ev) => has(ev, "score", (e) => e.when === "now" && e.seats.includes(T.kinds.indexOf("you"))),
       say: "Finish what you hold: a lane scores 1 a tile, a town 2 a tile and 2 for each market flag. Lay tiles that close your own lanes and towns, and watch the preview." },
     { at: () => $("men"), next: true,
@@ -7275,6 +7279,7 @@ const TABLE = createTable({
     "A well scores 1 for itself and 1 for each of the 8 tiles round it; with all 8 laid, it scores 9 at once.",
     "Whoever has most stewards in a finished feature scores it; tied players each score in full. Its stewards then come home.",
     ...(r.meadows ? ["Meadows score only at the end: 2 for each finished town the meadow touches and 1 for each well in it, to whoever has most stewards there. A steward in a meadow stays there all game."] : []),
+    ...(r.seasons === 1 ? [`Everyone but the last player in turn order starts with ${HEAD} points, because the last player lays the last tile and scores the end knowing it.`] : []),
     ...(r.seasons > 1 ? [`The bag is played in ${r.seasons} seasons, each ending with a full round. At each season's end, everything claimed scores half (rounded down), every steward comes home, and whoever is furthest behind starts the next season.`] : []),
     `At the end, unfinished lanes, towns and wells with stewards score ${r.rest === "tile" ? "1 a tile (a town also 1 for each market)" : r.rest === "half" ? "half, rounded down" : "nothing"}. The most points wins; a tie is shared.`,
     "Before you lay a tile, the panel says what it would score, for you and for everyone, and warns you when it would leave a steward of yours where no tile left can finish its feature. Suggest a move shows what the hard bot would do, and why. A tile that fits nowhere is set aside and a spare takes its place, so everyone lays as many tiles. Tiles left by kind are in the menu.",

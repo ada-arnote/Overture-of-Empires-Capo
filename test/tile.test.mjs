@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canon, createMatch } from "../src/core/index.js";
 import { KINDS, LENGTHS, MIX, ORDER, ROTS, START, edgeOf, featAt } from "../src/games/tile/tiles.js";
-import { NONE, SPARE, fits, freeOf, regions, shape, spots, tile, worth } from "../src/games/tile/rules.js";
+import { HEAD, NONE, SPARE, fits, freeOf, regions, shape, spots, tile, worth } from "../src/games/tile/rules.js";
 import { TIERS, choose } from "../src/games/tile/bot.js";
 import { SLOW, botGame, ended, inList, replays, sameEachStep } from "./fixtures/bots.js";
 
@@ -14,7 +14,7 @@ const feat = (name, kind, n = 0) => KINDS[K(name)].feats.map((F, f) => [F, f]).f
 /** A position to build by hand: a real setup, thawed, with the board, stewards and tiles given. */
 function board(laid, { men = [], row, bag = [], spare = [], seats = 2, style = "classic", seat = 0, home } = {}) {
   const p = structuredClone(createMatch(tile, { seed: "hand", options: { seats, style } }).position);
-  return Object.assign(p, { laid, men, row: row ?? p.row, bag, spare, seat, home: home ?? Array(seats).fill(p.rule.stewards) });
+  return Object.assign(p, { laid, men, row: row ?? p.row, bag, spare, seat, score: Array(seats).fill(0), home: home ?? Array(seats).fill(p.rule.stewards) });
 }
 /** The hand-built boards start from a town edge with a lane along it (the first tile until version 2). */
 const TL = K("Town edge and lane");
@@ -342,5 +342,14 @@ test("seasons end with the round, and the seat furthest behind starts the next",
     const again = createMatch(tile, { seed: m.seed, options: m.options });
     for (const mv of m.list) { per[again.position.seat]++; again.play(mv); }
     assert.ok(per.every((n) => n === per[0]), `${seats} seats: ${per.join(" / ")} tiles`);
+  }
+});
+
+test("in a game of one season, everyone but the last player in turn order starts with 3 points (version 3)", () => {
+  assert.equal(HEAD, 3);
+  for (const seats of [2, 3, 4, 5]) for (const seed of ["h1", "h2", "h3"]) {
+    const p = createMatch(tile, { seed, options: { style: "classic", seats } }).position, last = (p.first + seats - 1) % seats;
+    assert.deepEqual(p.score, Array.from({ length: seats }, (_, s) => (s === last ? 0 : HEAD)), `${seats} seats, ${seed}`);
+    assert.deepEqual(createMatch(tile, { seed, options: { style: "ours", seats } }).position.score, Array(seats).fill(0), "Capo's seasons have their own fix");
   }
 });

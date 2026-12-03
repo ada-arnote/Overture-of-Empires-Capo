@@ -8,6 +8,8 @@
 // Version 2 (fairness): every seat lays as many tiles as every other. Bags hold a whole number of rounds; a tile set aside
 // is replaced from a few hidden spare tiles; a season ends at the end of a round, and the next is started by the seat
 // furthest behind (the last of them in turn order if several are level).
+// Version 3 (fairness): in a game of one season, everyone but the last player in turn order starts with 3 points. The last
+// player lays the last tile and scores the end knowing it: in bot games that was worth about 3 points to them.
 import { KINDS, LENGTHS, ORDER, ROTS, START, edgeOf, featAt } from "./tiles.js";
 
 export const NONE = -1;
@@ -171,20 +173,22 @@ function refill(p, events) {
     if (p.spare.length) p.row.push(p.spare.pop());
   }
 }
+/** Points every seat but the last in turn order starts with, in a game of one season (seasons have their own fix). */
+export const HEAD = 3;
 /** Hidden tiles that replace tiles set aside. */
 export const SPARE = 6;
 export const tilesLeft = (p) => p.bag.length + p.row.length;
 export const pointsOf = (p, s) => p.score[s];
 
 export const tile = {
-  id: "tile", version: "2",
+  id: "tile", version: "3",
   options: { style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5], normal: 2 }, ...SWITCHES },
   setup(o, dice) {
     const rule = SETS[o.style] ? { ...SETS[o.style] } : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]]));
     const total = LENGTHS[rule.length][o.seats - 2], first = dice.below(o.seats);
     const bag = dice.shuffle(Array.from({ length: total }, (_, i) => ORDER[i % ORDER.length])), spare = dice.shuffle(Array.from({ length: SPARE }, (_, i) => ORDER[(total + i) % ORDER.length]));
     const p = { style: o.style, classic: o.style !== "ours", rule, seats: o.seats, total, bag, spare, row: [], laid: [[0, 0, START, 0]], men: [],
-      score: Array(o.seats).fill(0), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
+      score: Array.from({ length: o.seats }, (_, s) => (rule.seasons === 1 && s !== (first + o.seats - 1) % o.seats ? HEAD : 0)), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
     refill(p, []);
     return p;
   },

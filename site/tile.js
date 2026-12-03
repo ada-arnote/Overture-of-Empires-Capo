@@ -3,7 +3,7 @@
 // send a steward if you like, see what it would score, then lay it. Nothing is played until it is laid.
 // Reached only at play/tile.html for now: it is not on the front page or in the list of games.
 import { KINDS, ROTS } from "../src/games/tile/tiles.js";
-import { NONE, SWITCHES, pointsOf, shape, tile, tilesLeft, worth } from "../src/games/tile/rules.js";
+import { HEAD, NONE, SWITCHES, pointsOf, shape, tile, tilesLeft, worth } from "../src/games/tile/rules.js";
 import { choose, explain, thinking } from "../src/games/tile/bot.js";
 import { meadows, traps } from "../src/games/tile/hints.js";
 import { chance, createMatch, seedState } from "../src/core/index.js";
@@ -92,7 +92,7 @@ const LESSON = {
     { at: () => ($("men").hidden ? $("wheres") : $("men")), done: (T, ev) => has(ev, "lay", (e) => e.put >= 0), next: (T) => !legal(T).some((m) => m.put !== NONE),
       say: "Now send a steward: choose a lane or town in the Steward list, then press Lay it. A steward claims the lane or town it stands on, if nobody holds it yet." },
     { at: () => $("seats"), next: true,
-      say: "Your steward stays until its lane or town is finished: a lane when both its ends stop, a town when its wall closes. Then it scores, and the steward comes home to be sent again." },
+      say: "Your steward stays until its lane or town is finished: a lane when both its ends stop, a town when its wall closes. Then it scores, and the steward comes home to be sent again. Whoever moves first starts with 3 points, because the other player lays the last tile." },
     { at: () => $("preview"), next: true, done: (T, ev) => has(ev, "score", (e) => e.when === "now" && e.seats.includes(T.kinds.indexOf("you"))),
       say: "Finish what you hold: a lane scores 1 a tile, a town 2 a tile and 2 for each market flag. Lay tiles that close your own lanes and towns, and watch the preview." },
     { at: () => $("men"), next: true,
@@ -228,6 +228,7 @@ const TABLE = createTable({
     "A well scores 1 for itself and 1 for each of the 8 tiles round it; with all 8 laid, it scores 9 at once.",
     "Whoever has most stewards in a finished feature scores it; tied players each score in full. Its stewards then come home.",
     ...(r.meadows ? ["Meadows score only at the end: 2 for each finished town the meadow touches and 1 for each well in it, to whoever has most stewards there. A steward in a meadow stays there all game."] : []),
+    ...(r.seasons === 1 ? [`Everyone but the last player in turn order starts with ${HEAD} points, because the last player lays the last tile and scores the end knowing it.`] : []),
     ...(r.seasons > 1 ? [`The bag is played in ${r.seasons} seasons, each ending with a full round. At each season's end, everything claimed scores half (rounded down), every steward comes home, and whoever is furthest behind starts the next season.`] : []),
     `At the end, unfinished lanes, towns and wells with stewards score ${r.rest === "tile" ? "1 a tile (a town also 1 for each market)" : r.rest === "half" ? "half, rounded down" : "nothing"}. The most points wins; a tie is shared.`,
     "Before you lay a tile, the panel says what it would score, for you and for everyone, and warns you when it would leave a steward of yours where no tile left can finish its feature. Suggest a move shows what the hard bot would do, and why. A tile that fits nowhere is set aside and a spare takes its place, so everyone lays as many tiles. Tiles left by kind are in the menu.",
