@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ay2xr8lTOy+k2Em86oLbzIUbiPyGClfFSuTD+EAbYYg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NQo4Kia1/357/eEUfO5p+KE/FenCiFId670mWhmujlQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4091,7 +4091,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "c45d830a";
+const BUILD = "e432d595";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4459,7 +4459,50 @@ function pickSave(o) {
   return typeof can === "boolean" ? go(can) : can.then(go);
 }
 
-$x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave;
+// ---- a save handed to a page in its address: "#open=<kind>/<file>.json" (site/home.js's Continue, in the app) ----
+// Only an id comes in the address, never data. The shell checks the id again (desktop/saves.js parseId).
+
+/** A save id as the shell makes it: a kind, then a file of letters, digits and dashes. Nothing is decoded first. */
+const SAVE_ID = /^(table|story|campaign|ledger|scenario)\/([A-Za-z0-9-]{1,64})\.json$/;
+const HANDED = "#open=";
+/** How each kind of save opens, on the pages that load the module that opens it: kind -> { only(entry), open(data, entry) }. */
+const ways = new Map();
+const wayIn = (kind, way) => { ways.set(kind, way); };
+
+/** The save a page is handed, as { id, kind, name }, or null: an id of a kind this page opens, that its only() keeps. */
+function handed(hash, opens) {
+  if (typeof hash !== "string" || !hash.startsWith(HANDED)) return null;
+  const id = hash.slice(HANDED.length), m = SAVE_ID.exec(id), way = m && opens.get(m[1]);
+  if (!way) return null;
+  const e = { id, kind: m[1], name: m[2] };
+  return !way.only || way.only(e) ? e : null;
+}
+
+/**
+ * Opens the save handed in the page's address, in the app only (it can list and read saves), the way the page's own
+ * list opens it. The hash is taken off the address once read, so a reload does not open it again. On the web the hash
+ * is left alone and nothing opens.
+ * o: { opens: Map of kind -> way (default: ways), say(sentence), b, loc, hist }. Answers what it did:
+ * "none", "web", "refused", "failed" or "opened".
+ */
+async function openHanded(o) {
+  const b = o.b || bridge, loc = o.loc || globalThis.location, hist = o.hist || globalThis.history, hash = loc?.hash || "";
+  if (!hash.startsWith(HANDED)) return "none";
+  let can = [];
+  try { can = (await b.info())?.can || []; } catch { /* no app to ask */ }
+  if (!can.includes("saves.read") || !can.includes("saves.list")) return "web";
+  if (loc.hash === hash) hist.replaceState(null, "", loc.pathname + loc.search);
+  const e = handed(hash, o.opens || ways);
+  if (!e) { o.say("That save does not open here."); return "refused"; }
+  let r;
+  try { r = await b.saves.read(e.id); } catch { r = null; }
+  if (failed(r)) { o.say(WHY[r?.error] || "This save is damaged."); return "failed"; }
+  const back = await (o.opens || ways).get(e.kind).open(r, e);
+  if (typeof back === "string") o.say(back);
+  return "opened";
+}
+
+$x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
 $m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -6187,7 +6230,7 @@ const { footer } = $m[29];
 const { canLock, linkGames, makeLink, newId, readLink } = $m[32];
 const { BUILD, SOURCE_URL, VERSION } = $m[30];
 const { SAVE_NAMES, saveTo } = $m[33];
-const { pickSave } = $m[34];
+const { openHanded, pickSave, wayIn } = $m[34];
 const { coach } = $m[35];
 // figures hook
 const { shelfCredits } = $m[36];
@@ -7230,7 +7273,8 @@ function createTable(G) {
   $("sheet").onclick = (e) => { if (e.target === $("sheet")) closeSheet(); };
   $("look").onclick = () => menu("settings"); // the looks, all in view, with the other settings
   // desktop hook (p14-open): in the app, this game's saves in the app come first; the file picker is "from elsewhere"
-  $("open").onclick = () => pickSave({ kind: "table", only: (e) => e.name.startsWith(`${G.key}-`) && /^\d+$/.test(e.name.slice(G.key.length + 1)), show: (v) => { sheet("Open a saved game", v); return closeSheet; }, open: (data) => openSaved(JSON.stringify(data)), elsewhere: () => $("file").click() });
+  const ownSave = (e) => e.name.startsWith(`${G.key}-`) && /^\d+$/.test(e.name.slice(G.key.length + 1)); // this game's saves: <key>-<moves>
+  $("open").onclick = () => pickSave({ kind: "table", only: ownSave, show: (v) => { sheet("Open a saved game", v); return closeSheet; }, open: (data) => openSaved(JSON.stringify(data)), elsewhere: () => $("file").click() });
   $("file").onchange = async () => {
     const f = $("file").files[0];
     $("file").value = "";
@@ -7274,6 +7318,10 @@ function createTable(G) {
   addEventListener("hashchange", arrive);
   attract();
   arrive();
+  // desktop hook (p19-continue): a save handed by the app's home (#open=table/<key>-<moves>.json) opens as the list opens it;
+  // other kinds open here only if their module is on this page (legacy.js: campaigns; ledger.js: Inch's record)
+  wayIn("table", { only: ownSave, open: (data) => openSaved(JSON.stringify(data)) });
+  openHanded({ say: (t) => sheet("That save did not open", el("p", t)) });
   // gate hook: the bridge's own answer; it differs from the first guess only if a shell is there but says it is not the app
   pageTarget().then((t) => { if (t === target) return; target = t; titleCard(); if (T.demo) attract(); });
   return T;
@@ -7475,9 +7523,9 @@ $m[51] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's ledger: a record of your real-time games, kept in this browser only, and titles for what you have done.
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
-const { el } = $m[16];
+const { el, sheet } = $m[16];
 const { SAVE_NAMES, saveTo } = $m[33];
-const { pickSave } = $m[34];
+const { pickSave, wayIn } = $m[34];
 const { INKS, MARKS } = $m[13];
 
 const KEY = "capo-inch-ledger", MAPS = { world: "The world", continents: "Continents", islands: "Islands" }, TIERS = ["gentle", "even", "hard"];
@@ -7512,6 +7560,18 @@ function note(g) {
   return store(l);
 }
 
+/** A ledger read from a file or from the app: its games added, by seed, to the ones kept here. False if it is not one. */
+function mergeIn(list) {
+  if (!Array.isArray(list)) return false;
+  const seen = new Set(load().map((g) => g.seed)), add = list.map(clean).filter((g) => g && !seen.has(g.seed));
+  store([...load(), ...add]);
+  return true;
+}
+// desktop hook (p19-continue): a ledger handed by the app's home (#open=ledger/<file>.json) is imported as Import does it,
+// then the record shows
+const shown = () => sheet("Your record", ledger(shown));
+wayIn("ledger", { open: (list) => { if (!mergeIn(list)) return "This save is not a ledger."; shown(); } });
+
 const clock = (t) => `${Math.floor(t / 120)}:${String(Math.floor(t / 2) % 60).padStart(2, "0")}`;
 /** The ledger's sheet: the record, the titles, and export, import and wipe. */
 function ledger(again) {
@@ -7530,14 +7590,7 @@ function ledger(again) {
   for (const b of [out, take, wipe]) b.type = "button";
   Object.assign(file, { type: "file", accept: ".json,application/json", hidden: true });
   out.onclick = () => saveTo("ledger", SAVE_NAMES.ledger(), load(), (t) => { out.textContent = t.replace(/\.$/, ""); });
-  // a ledger read from a file or from the app: its games added, by seed, to the ones kept here. False if it is not one.
-  const merge = (list) => {
-    if (!Array.isArray(list)) return false;
-    const seen = new Set(load().map((g) => g.seed)), add = list.map(clean).filter((g) => g && !seen.has(g.seed));
-    store([...load(), ...add]);
-    again();
-    return true;
-  };
+  const merge = (list) => { if (!mergeIn(list)) return false; again(); return true; };
   // desktop hook (p14-open): in the app, the ledgers saved in the app are listed here first, with Back to the record
   take.onclick = () => pickSave({
     kind: "ledger",

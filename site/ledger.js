@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's ledger: a record of your real-time games, kept in this browser only, and titles for what you have done.
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
-import { el } from "./table.js";
+import { el, sheet } from "./table.js";
 import { SAVE_NAMES, saveTo } from "./bridge.js";
-import { pickSave } from "./savelist.js";
+import { pickSave, wayIn } from "./savelist.js";
 import { INKS, MARKS } from "../src/games/inch/live.js";
 
 const KEY = "capo-inch-ledger", MAPS = { world: "The world", continents: "Continents", islands: "Islands" }, TIERS = ["gentle", "even", "hard"];
@@ -38,6 +38,18 @@ export function note(g) {
   return store(l);
 }
 
+/** A ledger read from a file or from the app: its games added, by seed, to the ones kept here. False if it is not one. */
+function mergeIn(list) {
+  if (!Array.isArray(list)) return false;
+  const seen = new Set(load().map((g) => g.seed)), add = list.map(clean).filter((g) => g && !seen.has(g.seed));
+  store([...load(), ...add]);
+  return true;
+}
+// desktop hook (p19-continue): a ledger handed by the app's home (#open=ledger/<file>.json) is imported as Import does it,
+// then the record shows
+const shown = () => sheet("Your record", ledger(shown));
+wayIn("ledger", { open: (list) => { if (!mergeIn(list)) return "This save is not a ledger."; shown(); } });
+
 const clock = (t) => `${Math.floor(t / 120)}:${String(Math.floor(t / 2) % 60).padStart(2, "0")}`;
 /** The ledger's sheet: the record, the titles, and export, import and wipe. */
 export function ledger(again) {
@@ -56,14 +68,7 @@ export function ledger(again) {
   for (const b of [out, take, wipe]) b.type = "button";
   Object.assign(file, { type: "file", accept: ".json,application/json", hidden: true });
   out.onclick = () => saveTo("ledger", SAVE_NAMES.ledger(), load(), (t) => { out.textContent = t.replace(/\.$/, ""); });
-  // a ledger read from a file or from the app: its games added, by seed, to the ones kept here. False if it is not one.
-  const merge = (list) => {
-    if (!Array.isArray(list)) return false;
-    const seen = new Set(load().map((g) => g.seed)), add = list.map(clean).filter((g) => g && !seen.has(g.seed));
-    store([...load(), ...add]);
-    again();
-    return true;
-  };
+  const merge = (list) => { if (!mergeIn(list)) return false; again(); return true; };
   // desktop hook (p14-open): in the app, the ledgers saved in the app are listed here first, with Back to the record
   take.onclick = () => pickSave({
     kind: "ledger",

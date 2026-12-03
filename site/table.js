@@ -8,7 +8,7 @@ import { footer } from "./footer.js";
 import { canLock, linkGames, makeLink, newId, readLink } from "./link.js";
 import { BUILD, SOURCE_URL, VERSION } from "./config.js";
 import { SAVE_NAMES, saveTo } from "./bridge.js";
-import { pickSave } from "./savelist.js";
+import { openHanded, pickSave, wayIn } from "./savelist.js";
 import { coach } from "./coach.js";
 // figures hook
 import { shelfCredits } from "./shelf.js";
@@ -1051,7 +1051,8 @@ export function createTable(G) {
   $("sheet").onclick = (e) => { if (e.target === $("sheet")) closeSheet(); };
   $("look").onclick = () => menu("settings"); // the looks, all in view, with the other settings
   // desktop hook (p14-open): in the app, this game's saves in the app come first; the file picker is "from elsewhere"
-  $("open").onclick = () => pickSave({ kind: "table", only: (e) => e.name.startsWith(`${G.key}-`) && /^\d+$/.test(e.name.slice(G.key.length + 1)), show: (v) => { sheet("Open a saved game", v); return closeSheet; }, open: (data) => openSaved(JSON.stringify(data)), elsewhere: () => $("file").click() });
+  const ownSave = (e) => e.name.startsWith(`${G.key}-`) && /^\d+$/.test(e.name.slice(G.key.length + 1)); // this game's saves: <key>-<moves>
+  $("open").onclick = () => pickSave({ kind: "table", only: ownSave, show: (v) => { sheet("Open a saved game", v); return closeSheet; }, open: (data) => openSaved(JSON.stringify(data)), elsewhere: () => $("file").click() });
   $("file").onchange = async () => {
     const f = $("file").files[0];
     $("file").value = "";
@@ -1095,6 +1096,10 @@ export function createTable(G) {
   addEventListener("hashchange", arrive);
   attract();
   arrive();
+  // desktop hook (p19-continue): a save handed by the app's home (#open=table/<key>-<moves>.json) opens as the list opens it;
+  // other kinds open here only if their module is on this page (legacy.js: campaigns; ledger.js: Inch's record)
+  wayIn("table", { only: ownSave, open: (data) => openSaved(JSON.stringify(data)) });
+  openHanded({ say: (t) => sheet("That save did not open", el("p", t)) });
   // gate hook: the bridge's own answer; it differs from the first guess only if a shell is there but says it is not the app
   pageTarget().then((t) => { if (t === target) return; target = t; titleCard(); if (T.demo) attract(); });
   return T;

@@ -38,18 +38,20 @@ test("the home page asks for every kind of save the shell keeps", () => {
   assert.deepEqual([...KINDS].sort(), [...SHELL_KINDS].sort());
 });
 
-test("each save goes to the page that opens it, with where its list is", () => {
+test("each save goes to the page that opens it, handed to it by id in the hash", () => {
   const e = (id, when = 1) => ({ id, name: id.split("/")[1].replace(/\.json$/, ""), when, size: 10 });
-  assert.equal(where(e("table/fable-12.json")).page, "../play/fable.html");
+  assert.equal(where(e("table/fable-12.json")).page, "../play/fable.html#open=table/fable-12.json");
   assert.equal(where(e("table/fable-12.json")).game, "The Island Fable");
-  assert.match(where(e("table/tile-3.json")).how, /Open a saved game/);
-  assert.equal(where(e("story/capo-poland-turn-4.json")).page, "../play/game.html");
-  assert.match(where(e("story/capo-poland-turn-4.json")).how, /Open a file/);
-  assert.match(where(e("scenario/capo-scenario-x.json")).how, /Open a scenario file/);
-  assert.equal(where(e("campaign/banners-campaign-a-1-of-5.json")).page, "../play/banners.html");
-  assert.equal(where(e("ledger/inch-ledger.json")).page, "../play/inch.html");
+  assert.equal(where(e("table/tile-3.json")).page, "../play/tile.html#open=table/tile-3.json");
+  assert.equal(where(e("story/capo-poland-turn-4.json")).page, "../play/game.html#open=story/capo-poland-turn-4.json");
+  assert.equal(where(e("scenario/capo-scenario-x.json")).page, "../play/game.html#open=scenario/capo-scenario-x.json");
+  assert.equal(where(e("campaign/banners-campaign-a-1-of-5.json")).page, "../play/banners.html#open=campaign/banners-campaign-a-1-of-5.json");
+  assert.equal(where(e("ledger/inch-ledger.json")).page, "../play/inch.html#open=ledger/inch-ledger.json");
+  for (const x of [where(e("table/fable-12.json")), where(e("ledger/inch-ledger.json"))]) assert.equal(x.how, undefined, "no words on which button to press");
   assert.equal(where(e("table/nosuchgame-4.json")), null, "a table no page plays is left out");
   assert.equal(where(e("table/banners-x.json")), null);
+  assert.equal(where({ id: "story/a b.json", name: "a b" }), null, "an id the shell would not make is never put in a link");
+  assert.equal(where({ id: "story/../x.json", name: "x" }), null);
   assert.equal(where({ id: "other/a.json", name: "a" }), null);
   assert.equal(where(null), null);
 });
@@ -68,9 +70,10 @@ test("Continue shows the newest saves over all kinds, newest first, at most six"
   assert.equal(newest(lists, 2).length, 2);
   assert.deepEqual(newest([[], []]), []);
   const row = saveRow(got[0], () => "3 Dec 2026, 10:00");
-  assert.equal(find(row, "a")[0][1].href, "../play/game.html");
+  assert.equal(find(row, "a")[0][1].href, "../play/game.html#open=story/capo-a-turn-2.json");
+  assert.doesNotMatch(text(row), /There, /, "the row does not say which button to press");
   assert.match(text(row), /capo-a-turn-2\. Saved 3 Dec 2026, 10:00\./);
-  assert.match(text(find(row, "a")[0]), /^Go to the game: Capo, the story game, capo-a-turn-2$/, "each link is told apart by its name");
+  assert.match(text(find(row, "a")[0]), /^Continue: Capo, the story game, capo-a-turn-2$/, "each link is told apart by its name");
 });
 
 /** A fake bridge that records each call. */
