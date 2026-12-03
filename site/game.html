@@ -24,6 +24,7 @@ html, body { height: 100%; margin: 0; overflow: hidden }
 #top .mode.sandbox { border-color: var(--danger); color: var(--danger) }
 #top .date { margin-left: auto; display: grid; justify-items: end; line-height: 1.15 } #top .date b { font: 700 var(--fs-3)/1.2 var(--sans); color: var(--text) } #top .date small { color: var(--text-3); font-size: var(--fs-1) }
 #top button.go { min-height: var(--tap-lg); padding: 0 20px; font-size: 17px }
+#top button.menu { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px 0 10px }
 /* with no AI, a quiet way to connect one beside Advance (ruling 151) */
 button.connect { min-height: var(--tap); padding: 0 6px; border: 0; background: none; color: var(--text-2); font-size: var(--fs-2); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; white-space: nowrap } button.connect:hover { color: var(--text) }
 
@@ -92,6 +93,9 @@ dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto;
 #start .box { padding: 20px 22px; min-height: 100%; box-sizing: border-box; background: var(--slate) }
 #start h1 { margin: 6px 0 10px; font-size: clamp(48px, 8vw, 68px); line-height: 1 } #start h1 + .row { flex-wrap: nowrap } #start h1 + .row button { flex: 1 1 auto; padding: 0 6px }
 #start label { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; color: var(--text-3); font-size: var(--fs-2) }
+/* the country step's suggestions, as you type */
+.suggest { list-style: none; margin: 4px 0 0; padding: 4px; max-height: 260px; overflow: auto; border: 1px solid var(--edge); border-radius: var(--r-1); background: var(--raise) }
+.suggest li { display: flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: var(--r-1); color: var(--text); cursor: pointer } .suggest li:hover, .suggest li[aria-selected=true] { background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent) }
 .modes { display: grid; gap: 6px } #start .modes label { flex-direction: row; align-items: flex-start; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid var(--edge-soft); border-radius: var(--r-1); color: var(--text); background: var(--raise) }
 #start .modes label:has(input:checked) { border-color: var(--accent); background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent) } .modes small { display: block; color: var(--text-3) } .modes input { accent-color: var(--accent) }
 
@@ -104,6 +108,15 @@ dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto;
 
 #toast { top: 76px; z-index: 7 }
 .credit { position: fixed; right: 64px; bottom: 2px; font-size: 11px; color: var(--text-3); opacity: .7; z-index: 3 }
+/* a mid-width window keeps the top bar on one line: the long names give way first, the mode label goes, the length select narrows */
+@media (min-width: 641px) and (max-width: 1180px) {
+  #top { flex-wrap: nowrap; gap: 8px } #top > * { flex: none }
+  #top .who { flex: 0 1 auto; min-width: 96px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 20px; padding: 0 2px }
+  #top .amb { flex: 0 1 auto; min-width: 64px; max-width: 170px } #top .mode:not(.sandbox) { display: none }
+  #top select.plain { flex: 0 1 auto; min-width: 84px; max-width: 150px; text-overflow: ellipsis } #top input.plain { width: 56px !important }
+  #top .date { flex: none } #top .date b { font-size: var(--fs-2) } #top button.go { padding: 0 14px } #top button.connect { flex: none }
+}
+@media (min-width: 641px) and (max-width: 960px) { #top button.connect { display: none } } /* Connect an AI is in the Menu too */
 @media (max-width: 640px) {
   #start h1 + .row button { font-size: var(--fs-1) }
   /* two lines: who you are, the date and the menu; then how you play, the length and Advance */

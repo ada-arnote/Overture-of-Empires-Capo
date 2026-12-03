@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9OyHGYEoEBkEd1EeD3UcPtmoaOnKvILV0hYZzx2nLk8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YgKdINYoOlwE4McxOVE9BzILoXtMZ5K5o6+Hko8KgOk='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Grain and Glass · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4075,7 +4075,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "bdc9451a";
+const BUILD = "740f1356";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7457,6 +7457,7 @@ $m[0] = (($x) => {
 const { AWARD, BUSY, COST, EXPANSIONS, GOODS, NONE, SWITCHES, TERMS, WASTE, boardOf, glass, goalOf, pointsOf, rateOf, roadOf, sellPrice, total } = $m[1];
 const { choose, thinking } = $m[3];
 const { $, NAMES, RGB, createTable, el, radio, sheet, toast } = $m[16];
+const { createMatch } = $m[10];
 const { hexBoard } = $m[48];
 const { hexPicture } = $m[19];
 
@@ -7466,6 +7467,18 @@ const PLAN = { harvest: "Harvest: two each of the two goods you hold least", wor
 const AWARDS = { road: "Great Road", warden: "Toll Warden" };
 const BUILDS = { route: ["Route"], depot: ["Depot", "1 point"], town: ["Town", "2 points, on a depot"], harbour: ["Harbour", "on a depot by the sea"], plan: ["Plan"] };
 let kind = "depot", where = null;
+/** Spoilage: the goods chosen to lose, by good, played one move at a time once confirmed (spoiling while they are). */
+let lose = [0, 0, 0, 0], spoiling = false;
+/** The spoil moves for a choice of goods, in order: one { do: "spoil", good } for each good to lose. */
+const spoilMoves = (picks) => picks.flatMap((n, good) => Array(n).fill({ do: "spoil", good }));
+/** Loses every chosen good with one press: the rules take one good a move, so the moves are played in order. */
+async function spoilAll(T, picks) {
+  const s = T.match.position.seat;
+  spoiling = true;
+  try {
+    for (const m of spoilMoves(picks)) { const p = T.match.position; if (!T.ready() || p.phase !== "spoil" || p.seat !== s || !p.hands[s][m.good]) break; await T.play(m); }
+  } finally { spoiling = false; lose = [0, 0, 0, 0]; T.refresh(); }
+}
 /** The trade being put together: with whom ("bank", a seat, "any", or a list by name), which goods, and on which terms. */
 const draft = { who: "bank", give: 0, get: 1, terms: 0, back: 0, counter: 0 };
 
@@ -7536,6 +7549,7 @@ function label(p, m) {
   if (m.do === "take") return `Take ${NAMES[m.from]}'s offer: give ${m.k} ${GOODS[m.get]}, get ${m.n} ${GOODS[m.give]}`;
   if (m.do === "withdraw") return `Withdraw your offer to ${m.to === NONE ? "anyone" : NAMES[m.to]}: ${deal(m)}`;
   if (m.do === "spoil") return `Lose 1 ${GOODS[m.good]}`;
+  if (m.do === "spoils") return `Lose ${costText(m.picks)}`;
   if (m.do === "charter") return `Fill charter ${m.k + 1} for 2 points`;
   if (m.do === "use") return PLAN[m.plan];
   if (m.do === "plan") return `Draw a plan for ${costText(COST.plan)}`;
@@ -7641,9 +7655,14 @@ const LESSON = {
     { when: (T) => pos(T).round > 1 && pos(T).phase === "main", at: () => $("info"), next: true,
       say: `Awards are 2 points each, for whoever leads: the Great Road for ${AWARD.road} routes joined, the Toll Warden for ${AWARD.warden} tolls played. A plan costs ${costText(COST.plan)}: free routes, goods, a toll, or a point.` },
     { at: () => $("round"), next: true,
-      say: (T) => `The first to ${goalOf(pos(T))} points wins: a depot is 1, a town 2, an award 2, a seal 1. The lesson is a short game on a small island; a Traditional game plays to 10. The goal stays at the top of the screen. That is the lesson; play on.` },
+      say: (T) => `The first to ${goalOf(pos(T))} points wins: a depot is 1, a town 2, an award 2, a seal 1. The lesson is a short game on a small island; a Traditional game plays to ${GOALS.classic}. The goal stays at the top of the screen. That is the lesson; play on.` },
   ],
 };
+
+// The points to win, read from the rules and never written by hand: each rule set's, and the first lesson's.
+const GOALS = Object.fromEntries(["classic", "ours"].map((style) => [style, createMatch(glass, { options: { style } }).position.rule.goal]));
+const tag = document.querySelector("#title .tag");
+if (tag) tag.textContent = `A settle-and-trade game. Roll for goods, build, trade, and race to the points: ${GOALS.classic} in Traditional, ${GOALS.ours} in Capo's own rules. The short first lesson plays to ${LESSON.options.goal}.`;
 
 createTable({
   game: glass, key: "glass", title: "Grain and Glass", won: "The island's trade is yours.", outOf: () => false /* nobody is knocked out of a trading game */, seats: [2, 3, 4, 5, 6], normal: 3, lengths: [], pace: () => 420,
@@ -7788,6 +7807,14 @@ createTable({
         row(`For ${NAMES[a.from]}'s ${GOODS[a.give]}`, TERMS.map(([x, y], t) => ({ value: t, label: `Give ${y}, get ${x}`, off: !can(draft.back, t) })), draft.counter, set("counter"));
         m = counters.find((x) => x.get === draft.back && x.n === TERMS[draft.counter][0] && x.k === TERMS[draft.counter][1]) || null;
       }
+    } else if (p.phase === "spoil" && list.length) { // every good to lose chosen at once, then one press
+      const need = p.spoil[s];
+      lose = lose.map((n, g) => Math.min(n, h[g]));
+      GOODS.forEach((g, i) => { if (h[i]) row(`${g}: you hold ${h[i]}, lose`, Array.from({ length: Math.min(h[i], need) + 1 }, (_, n) => ({ value: n, label: String(n) })), lose[i], (v) => { lose[i] = v; T.refresh(); }); });
+      const chosen = lose.reduce((a, b) => a + b, 0);
+      list = [];
+      none = spoiling ? "Losing them..." : chosen < need ? `Choose ${need - chosen} more to lose` : `${chosen - need} too many: lose ${need}`;
+      if (!spoiling && chosen === need) m = { do: "spoils", picks: [...lose] };
     }
     // a place on the board is never chosen for you (it was the first in the list, often a poor one); depots are listed best first
     const values = [...list.map(keyOf), ...extra.map((x) => x.value)], places = list.some((x) => x.at !== undefined);
@@ -7802,7 +7829,7 @@ createTable({
     m ||= list.find((x) => keyOf(x) === where) || null;
     $("do").disabled = !m;
     $("do").textContent = m ? label(p, m) : none;
-    $("do").onclick = () => { if (m && T.ready()) T.play(m); };
+    $("do").onclick = () => { if (!m || !T.ready()) return; if (m.do === "spoils") spoilAll(T, m.picks); else T.play(m); };
     $("end").hidden = p.phase !== "main";
     $("end").onclick = () => { if (T.ready()) T.play({ do: "end" }); };
     T.board.light(list.filter((x) => x.at !== undefined).map((x) => x.at), { aim: m?.at ?? -1 });

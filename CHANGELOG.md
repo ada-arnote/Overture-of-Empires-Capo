@@ -4,6 +4,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- Capo and Grain and Glass in the app, 3 December 2026: Back to all games goes to the app's Home; `game.html#import` opens the import screen (the game in progress stays kept); one Next takes a typed country, with the page's own suggestions; Choose an ambition goes straight to the choices; the cog is now Menu, and the top bar fits one line from 641 to 1180 px; the app says app and click, not browser and tap. Grain and Glass loses every chosen good to spoilage with one press, and its title page gives the true points to win: 10 Traditional, 14 Capo's own, 8 in the first lesson.
 - Fairness sweep, 3 December 2026, after the engine changes (needs, line, gate): `node tools/fair.mjs banners` and `glass`, 1,000 normal-bot games a row, wins by seat in %, spread in points. Every row passes the 10-point line; rows of 8 or more are near it. The replay corpus passes unchanged.
 
   | Game | Rules | 2 | 3 | 4 | 5 | 6 | Spreads |
