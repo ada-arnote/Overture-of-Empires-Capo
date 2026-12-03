@@ -2,7 +2,7 @@
 // The depot's checks (desktop/depot/verify.js): heads, manifests, chunks, files, paths.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHUNK, checkChunk, checkFile, checkHead, checkManifest, safePath, sha256 } from "../verify.js";
+import { CHUNK, LIFE, checkChunk, checkFile, checkHead, checkManifest, parseTime, rotatedKeys, safePath, sha256 } from "../verify.js";
 import { makeHead, signHead } from "../tools/sign.mjs";
 import { keyPair, release, tempDir } from "./fixtures.mjs";
 
@@ -180,4 +180,64 @@ test("bad input never throws", () => {
     assert.equal(checkFile(x, x).ok, false);
     if (typeof x !== "string") assert.equal(safePath(x).ok, false);
   }
+});
+
+const DAY = 24 * 60 * 60 * 1000;
+
+test("a head expires: issued and expires are signed, and checked against the time given", async (t) => {
+  const { dir, a, rel } = await setup(t);
+  const head = JSON.parse(rel.headBytes);
+  const issued = parseTime(head.issued);
+  assert.equal(parseTime(head.expires) - issued, LIFE);
+  const at = (now, more = {}) => checkHead(rel.headBytes, rel.sigBytes, [a.pub], { now, ...more });
+  assert.equal(at(issued).ok, true);
+  assert.equal(at(issued + LIFE - 1).ok, true);
+  refused(at(issued + LIFE), /head expired at/);
+  refused(at(issued - 2 * DAY), /ahead of this computer's clock/);
+  assert.equal(at(issued - DAY / 2).ok, true); // a clock a little behind is fine
+  refused(at("soon"), /not a time/);
+  // The newest head already accepted: an older one is refused, the same or a newer one is not.
+  assert.equal(at(issued, { lastIssued: head.issued }).ok, true);
+  refused(at(issued, { lastIssued: new Date(issued + 1000).toISOString().replace(".000Z", "Z") }), /before the newest head/);
+  refused(at(issued, { lastIssued: "yesterday" }), /last issued/);
+  // Changing the times after signing breaks the signature.
+  const later = Buffer.from(rel.headBytes.toString("utf8").replace(head.expires, "2999-01-01T00:00:00Z"));
+  refused(checkHead(later, rel.sigBytes, [a.pub]), /signature/);
+});
+
+test("a head's times must be well formed, in order, and at most 30 days apart", async (t) => {
+  const { a, rel } = await setup(t);
+  const signed = (change) => {
+    const h = JSON.parse(rel.headBytes);
+    change(h);
+    const hb = Buffer.from(JSON.stringify(h));
+    return checkHead(hb, signHead(hb, a.pem), [a.pub]);
+  };
+  refused(signed((h) => delete h.issued), /issued is not a UTC time/);
+  refused(signed((h) => delete h.expires), /expires is not a UTC time/);
+  refused(signed((h) => (h.issued = "2026-02-30T00:00:00Z")), /issued is not/);
+  refused(signed((h) => (h.issued = "2026-12-03T00:00:00.000Z")), /issued is not/);
+  refused(signed((h) => (h.expires = h.issued)), /expires before it is issued/);
+  refused(signed((h) => (h.expires = new Date(parseTime(h.issued) + LIFE + 1000).toISOString().replace(".000Z", "Z"))), /longer than 30 days/);
+  const short = makeHead(rel.manifestBytes, { channel: "stable", minShell: "0.1.0", days: 7 });
+  const h = checkHead(short, signHead(short, a.pem), [a.pub]);
+  assert.equal(parseTime(h.head.expires) - parseTime(h.head.issued), 7 * DAY);
+});
+
+test("rotatedKeys follows signed records from a shipped key and ignores the rest", async (t) => {
+  const { dir, a, b } = await setup(t);
+  const c = await keyPair(dir, "c");
+  const rec = (r) => ({ head: r.headBytes.toString("base64"), sig: r.sigBytes.toString("base64") });
+  const ab = rec(await release(dir, { version: "1.0.0", key: a, nextKey: b.pub }));
+  const bc = rec(await release(dir, { version: "1.1.0", key: b, nextKey: c.pub }));
+  const plain = rec(await release(dir, { version: "1.2.0", key: a }));
+  // An expired rotation still counts: the key was vouched for when it was signed.
+  const old = rec(await release(dir, { version: "0.9.0", key: a, nextKey: b.pub, now: Date.now() - 90 * DAY }));
+  assert.deepEqual(rotatedKeys([bc, ab], [a.pub]), [b.pub, c.pub]);
+  assert.deepEqual(rotatedKeys([old], [a.pub]), [b.pub]);
+  assert.deepEqual(rotatedKeys([bc], [a.pub]), []);
+  assert.deepEqual(rotatedKeys([plain, ab, ab], [a.pub]), [b.pub]);
+  assert.deepEqual(rotatedKeys([b.pub, { head: 1 }, null, ab], [a.pub]), [b.pub]);
+  assert.deepEqual(rotatedKeys([ab], []), []);
+  for (const x of [undefined, null, 1, "s", {}]) assert.deepEqual(rotatedKeys(x, x), []);
 });
