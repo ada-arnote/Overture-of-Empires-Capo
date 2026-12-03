@@ -113,6 +113,19 @@ test("desktop: info and the other saves calls pass through", async () => {
   assert.deepEqual(d.calls, [["list", "ledger"], ["read", "ledger/inch-ledger.json"], ["remove", "ledger/inch-ledger.json"]]);
 });
 
+test("desktop: update passes through; without the shell's update there is none, and the web has none", async () => {
+  const d = fakeShell(["info", "saves.write", "update.status", "update.apply"]), calls = [];
+  d.host.bridge.update = { status: async () => { calls.push("status"); return { why: "This is the newest version." }; }, apply: async () => { calls.push("apply"); return { ok: false, why: "No update is ready." }; } };
+  const b = makeBridge(d.host);
+  assert.deepEqual(await b.update.status(), { why: "This is the newest version." });
+  assert.deepEqual(await b.update.apply(), { ok: false, why: "No update is ready." });
+  assert.deepEqual(calls, ["status", "apply"]);
+  assert.equal(makeBridge(fakeShell().host).update, undefined);
+  const w = webBridge(fakeWeb().env);
+  assert.equal(w.update, undefined);
+  assert.equal((await w.info()).can.some((c) => c.startsWith("update")), false);
+});
+
 test("web: info says what the browser does, and no list or remove", async () => {
   const b = webBridge(fakeWeb().env);
   assert.deepEqual(await b.info(), { kind: "web", version: VERSION, can: ["info", "saves.write", "saves.read"] });
