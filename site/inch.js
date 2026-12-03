@@ -9,6 +9,8 @@ import { hexBoard } from "./hexboard.js";
 import { wording } from "./words.js";
 import { board as liveBoard, continueText, ending as liveEnding, hold as liveHold, key as liveKey, leave as liveLeave, lineOf as liveLine, liveGoal, liveLand, nudge, panel as livePanel, record, rules as liveRules, seen as liveSeen, stats as liveStats, summary as liveSummary, time as liveTime, view } from "./inchlive.js";
 import { begun as liveBegun, inchPlay } from "./inchplay.js";
+// inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
+import { LESSON } from "./inchlesson.js";
 
 const SHARE = { quarter: "Quarter", third: "A third", half: "Half", most: "Most", all: "All" }, HILL = [201, 178, 140];
 const cells = (n) => `${n} ${n === 1 ? "cell" : "cells"}`, place = (to) => (to === NONE ? "empty land" : NAMES[to]);
@@ -31,7 +33,7 @@ function aim(T, i) {
 }
 
 const table = createTable({
-  game: inch, key: "inch", title: "An Inch of Ink", won: "The map is yours.", lengths: [], pace: () => 650,
+  game: inch, key: "inch", title: "An Inch of Ink", won: "The map is yours.", lengths: [], pace: () => 650, lesson: LESSON,
   // your land and the land that wins, in words: "1525/1844" read as owned of the whole map
   landText: (c, goal) => `${c}, goal ${goal}`,
   cellsOf: (p, s) => (p.live ? p.land[s] : cellsOf(p, s)), goalOf: (p) => (p.live ? liveGoal(p) : goalOf(p)), landOf: (p) => (p.live ? liveLand(p) : p.owner.length), choose, thinking,

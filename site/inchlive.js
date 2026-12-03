@@ -6,8 +6,9 @@
 // to send to, and a button, so the game is played the same with a keyboard or a screen reader.
 // Beside them: the attacks under way, yours to call back and a rival's to answer; Find me, which shows and says where your land is;
 // five tips that follow your first minute; and, at the end, your figures and every leading nation's share over the game, read back from the moves.
-import { ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, sealed, shores, wetAt, wetOf } from "../src/games/inch/live.js";
+import { ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } from "../src/games/inch/live.js";
 import { inch, liveBoardFor } from "../src/games/inch/rules.js";
+import { terms } from "../src/games/inch/lesson.js";
 import { createMatch } from "../src/core/index.js";
 import { $, RGB, el, radio, sheet, toast } from "./table.js";
 import { settings } from "./shell.js";
@@ -44,6 +45,11 @@ let net = null, inviter = null;
 export const useNet = (x) => { net = x; };
 /** Invite a friend to play this game live: set by site/inchplay.js. */
 export const useInviter = (f) => { inviter = f; };
+// inch lesson hook: the guided first game (site/inchlesson.js). on(T): this is the lesson's game; pace(T): the clock while a step shows,
+// "hold" to stop it while a step is read, a number of ticks a beat to skip a wait, or nothing for the usual clock
+let lesson = null;
+export const useLesson = (x) => { lesson = x; };
+const held2 = (T) => lesson?.pace(T) === "hold";
 const views = new WeakMap();
 /** A position as this browser's person sees it: in a game for two, their own seat is `human`. */
 export const view = (p) => { if (!p?.people || !net || net.seat === p.human) return p; if (!views.has(p)) views.set(p, Object.freeze({ ...p, human: net.seat })); return views.get(p); };
@@ -185,14 +191,16 @@ function controls(T) {
   fast.append(el("span", "Speed"), pace);
   const board = el("ol"), due = el("div", undefined, "go"), head = el("p", "", "cap"), list = el("div", undefined, "pick list"), go = button("", "main"), mine = button("", "quiet");
   board.id = "leaders"; board.setAttribute("aria-label", "Largest nations. Choose one to read its card");
-  head.id = "live-head"; list.id = "live-list"; go.id = "live-go"; mine.id = "live-ink";
+  head.id = "live-head"; list.id = "live-list"; go.id = "live-go"; mine.id = "live-ink"; due.id = "live-due";
   list.setAttribute("role", "radiogroup"); list.setAttribute("aria-labelledby", "live-head");
   mine.onclick = () => inkSheet(T);
   for (const e of [list, go]) { e.addEventListener("focusin", () => T.ready() && mark(T)); e.addEventListener("focusout", () => setTimeout(() => T.ready() && mark(T))); }
   const heading = el("p", "", "live-title"); // what to do, in plain words that are not read out at every tick
   const link = el("p", "", "live-info"), linkGo = el("div", undefined, "go"); // inchlive hook: live play with a friend, and how it stands
   link.id = "live-net"; linkGo.id = "live-net-go";
-  box.append(heading, guide, el("p", "", "live-info"), link, linkGo, due, mine, head, list, row, go, pact, pactSay, runs, btns, fast, board);
+  const about = el("p", "", "live-info");
+  about.id = "live-about";
+  box.append(heading, guide, about, link, linkGo, due, mine, head, list, row, go, pact, pactSay, runs, btns, fast, board);
   Object.assign(box, { city, slider, due, head, list, go, ink: mine, pause, row, btns, fast, heading, runs, guide, me, help, pact, pactSay, link, linkGo });
   $("choice").append(box);
   return box;
@@ -212,6 +220,9 @@ export function start(T) {
   clock = setInterval(() => {
     const p = T.match?.position;
     if (!p?.live || T.demo || paused || p.phase !== "play" || document.querySelector("#sheet").open || !T.ready() || waiting(T) || (p.people && !net?.alone)) return; // inchlive hook
+    const rush = lesson?.pace(T);
+    if (rush === "hold") return;
+    if (typeof rush === "number") { for (let n = rush; n > 0 && T.match?.position.phase === "play" && !T.match.position.over; n -= 4) T.flow({ do: "tick", n: Math.min(4, n) }); return; }
     if (speed < 1 && beat++ % 2) return;
     T.flow({ do: "tick", n: Math.max(1, speed) });
   }, TICK_MS);
@@ -294,6 +305,11 @@ function front(p, b, to, from) {
   for (let i = 0; i < b.n; i++) if (p.owner[i] === to && b.land[i] && wet[i] >= k && b.near[i].some((m) => p.owner[m] === h)) { const e = apart(b, i, from); if (e < d) { d = e; best = i; } }
   return best;
 }
+/** inch lesson hook: a cell of the map as the board's own number, for the lesson to point at; the start dealt for you; and the
+ *  cell of `to` (a nation, or NONE for empty land) on your border nearest your middle. -1 when there is none. */
+export const slotIn = (T, i) => { const s = i >= 0 ? slotOf(liveBoardFor(pos(T))).get(i) : undefined; return s ?? -1; };
+export const startOf = (T) => { const p = pos(T); return Number(home) >= 0 && home !== "" ? Number(home) : p.starts?.[p.human] ?? -1; };
+export const frontTo = (T, to) => { const p = pos(T), b = liveBoardFor(p); return p.land[p.human] ? front(p, b, to, centre(p, b)) : -1; };
 /** The board shows what the panel says: the place chosen to start; the front of your biggest attack under way, with an arrow;
  *  where the next share would go while the panel has the keyboard or the pointer; and, when asked, how far your boats reach. */
 function mark(T) {
@@ -332,7 +348,7 @@ function lines(T, p, b, slot) {
   if (p.phase !== "play" || p.over || !T.board?.moving) { clearFronts(); return; }
   if (!frontMemo.has(p)) frontMemo.set(p, frontsOf(p, b, p.human));
   const shared = !!p.people && !!net && !net.alone;
-  showFronts(T.board.moving, $("stage"), frontMemo.get(p), { slot, rgb: colours(p), names: p.names, h: p.human, paused: (shared ? net.paused() : paused) || waiting(T) });
+  showFronts(T.board.moving, $("stage"), frontMemo.get(p), { slot, rgb: colours(p), names: p.names, h: p.human, paused: (shared ? net.paused() : paused) || waiting(T) || held2(T) });
 }
 
 /** A nation's card: its ink, its mark and its card, opened from the leaderboard. */
@@ -438,7 +454,7 @@ function answer(T, by) {
 function guide(T, p, b) {
   const h = p.human;
   let n = 0;
-  if (tips && !T.demo && !p.over && (p.phase === "spawn" || p.alive[h])) {
+  if (tips && !T.demo && !p.over && (p.phase === "spawn" || p.alive[h]) && !lesson?.on(T)) { // the lesson says its own
     if (p.phase === "spawn") n = 1;
     else {
       const near = bordersOf(p, b)[h], open = near.has(NONE), rival = near.size > (open ? 1 : 0);
@@ -470,7 +486,11 @@ function due(T, p) {
   d.hidden = !list.length;
   if (d.dataset.at === String(list.length && list[0][0])) return;
   d.dataset.at = String(list.length && list[0][0]);
-  d.replaceChildren(...list.map(([kind, k]) => { const b = button(k.name, "main"), n = el("small", k.line); n.style.display = "block"; b.append(n); b.style.whiteSpace = "normal"; b.onclick = () => T.ready() && act(T, { do: kind, [kind]: k.id }); return b; }));
+  // what a mark or a card is, said where it is chosen: the words on the buttons alone do not say
+  const what = !list.length ? "" : list[0][0] === "mark" ? "Age II: choose a mark. It is a bonus you keep for the rest of the game." : "Age III: your card is ready. Play it when you like. It works once.";
+  const say = el("p", what, "live-info");
+  say.style.flexBasis = "100%"; say.style.margin = "0";
+  d.replaceChildren(...(what ? [say] : []), ...list.map(([kind, k]) => { const b = button(k.name, "main"), n = el("small", k.line); n.style.display = "block"; b.append(n); b.style.whiteSpace = "normal"; b.onclick = () => T.ready() && act(T, { do: kind, [kind]: k.id }); return b; }));
 }
 /** The status line is spoken, so it changes only when the state does; the numbers sit in the plain line below it. */
 const state = (t) => { if ($("status").textContent !== t) $("status").textContent = t; };
@@ -575,8 +595,8 @@ export function panel(T) {
   // on a phone the map comes in close on your land once you have it (and on a game brought back), not the whole world in a strip
   if (framed !== T.match && !T.demo && p.land[s]) { framed = T.match; if (innerWidth <= 820) requestAnimationFrame(() => { if (T.match?.position.live) frame(T, pos(T), b, centre(pos(T), b), 13); }); }
   const page = p.dries ? (p.tick < DRIES.from ? `The page dries from ${clockOf(DRIES.from)}. ` : `${Math.round((100 * wetOf(p)) / p.total)}% of the page is still wet. `) : "";
-  const strength = have > top ? `Strength ${have}, over your limit of ${top}, so it falls back slowly.` : `Strength ${have} of a limit of ${top}, +${gainOf(p, s)} every half second.`;
-  c.querySelector(".live-info").textContent = out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${sealed(p) ? `The map can be won from ${clockOf(agesOf(p)[2])}, in Age III. ` : ""}${mine.name ? `${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`;
+  const strength = have > top ? `Strength ${have}, over your limit of ${top}, so it falls back slowly.` : `Strength ${have} of a limit of ${top}, +${gainOf(p, s)} every half second. Land and saving make it grow faster.`;
+  c.querySelector(".live-info").textContent = out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${ageLine(p)}${mine.name ? `Your ink, ${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`;
   if (!out) {
     const list = targetsOf(p, b);
     if (!list.some((x) => x.value === aim)) aim = list[0]?.value ?? "";
@@ -600,6 +620,12 @@ export function panel(T) {
   if (!clock) start(T);
 }
 
+/** The age in plain words, and what the next one brings: the ages and the seal, explained where they show. */
+const ageLine = (p) => {
+  if (!p.ages || p.dries) return "";
+  const [, two, three] = agesOf(p), age = ageOf(p);
+  return age === 1 ? `Age I: grow. Age II at ${clockOf(two)} brings a mark to choose. ` : age === 2 ? `Age II. The map is sealed: nobody can win before Age III, at ${clockOf(three)}. ` : "Age III: the seal is broken, so holding the goal wins. ";
+};
 export const ending = (T) => {
   const p = pos(T), w = T.match.result.winners[0];
   return w === p.human ? "The map is yours." : p.alive[p.human] ? `${p.names[w]} wins.` : `You were out. ${p.names[w]} wins.`;
@@ -635,6 +661,9 @@ function figures(T) {
   let k = 0, last = -every;
   old.hidden = true;
   wrap.append(el("h3", "Your game"), wait);
+  // the table of nations names each one's ink and mark: what those words mean
+  const inks = p.ink.some((k) => k >= 0), words = [inks && "Ink: each nation's one rule, for the whole game.", p.ages && `Mark: the bonus chosen in Age II. ${MARKS.map((k) => `${k.name}: ${k.line.toLowerCase().replace(/\.$/, "")}`).join(". ")}.`].filter(Boolean);
+  if (words.length) wrap.append(el("p", words.join(" "), "live-info"));
   old.before(wrap);
   const step = () => {
     if (T.match !== m || !wrap.isConnected) return undefined; // another game has begun
@@ -824,5 +853,8 @@ export function rules(p, dries = false) {
     ...(!p || p.boats ? [`Boats: choose a coast across the water, ${p ? `up to ${rangeOf(p, liveBoardFor(p), p.human)} cells of sea away` : "within the map's reach"}. Landing costs double the cell (Indigo: only the cell); boats that cannot pay it lose one cell's price, and the rest come home.`] : []),
     `Your record and titles are kept ${wording().here} only, under Your record in the menu. Nothing there changes a game.`,
     KEYS,
+    // inch lesson hook: every word on the screen, with what it means (src/games/inch/lesson.js)
+    "Words on the screen:",
+    ...terms(p).map(([w, t]) => `${w}: ${t}`),
   ];
 }
