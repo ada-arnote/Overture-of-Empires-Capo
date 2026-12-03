@@ -8,6 +8,7 @@
 //    call with the page token, which the page never sees; the player is shown what to add to their AI app instead.
 // 2. Plugins: files of data the player opens (a prose style, a tone, a service preset), checked by
 //    src/story/plugins.js like a save and kept in this browser. Never code: nothing in a plugin is run.
+// 3. The desk: backup routes after the main one, the daily cap on calls nobody asked for, and the cost panel.
 // The page parts are built from elements and text, never markup.
 import { AI_BASES } from "./config.js";
 import { BRIDGE_PORT, digest, judgeOrder } from "../src/story/bridge.js";
@@ -309,4 +310,136 @@ export function pluginPart(r, ui) {
     el("p", "A style and a tone shape the wording only. The reply format, the facts and the rules stay as they are, and the rules judge every move as before.", "note"),
     row, said, ...(list.children.length ? [list] : []));
   return box;
+}
+
+// ---- 3. the desk: backup routes, calls nobody asked for, and what the calls cost ----
+const KINDS = { turn: "Turn", chat: "Chat", council: "Council", ask: "Question", character: "Character", check: "Check" };
+const RESULTS = { ok: "answered", rate: "too many requests", busy: "busy", blocked: "not reached", time: "no answer in time", empty: "no text", key: "key refused", credit: "no credit", model: "model unknown", denied: "refused", address: "no address", offline: "offline", stop: "stopped", other: "error", cut: "cut off", filter: "filtered", limit: "allowance refused", tools: "form refused" };
+const nameOf = (id) => ai.PRESETS.find((p) => p.id === id)?.name || String(id);
+/** The desk's parts of the settings. ui: what site/ai.js lends its panel. */
+export function deskPart(r, ui) {
+  const box = el("div");
+  box.append(...backupPart(r, ui), ...capPart(r, ui), ...costPart());
+  return box;
+}
+function backupPart(r, ui) {
+  if (!Array.isArray(r.backups)) r.backups = [];
+  const list = r.backups, out = [el("h3", "Backup routes"), el("p", `When a route cannot answer (no answer, too many requests, a server error, a refused model), Capo asks the next one, in this order. A bad reply is not sent on. Up to ${ai.MAX_BACKUPS} after the main one.`, "note")];
+  const said = ui.status(), ol = el("ol", undefined, "list"), app = ai.inShell();
+  const offered = ai.PRESETS.filter((p) => !p.bridge && !(app && p.plugin));
+  list.forEach((b, i) => {
+    const p = ai.PRESETS.find((x) => x.id === b.preset) || offered[0], n = i + 1, li = el("li"), row = el("div", undefined, "row");
+    const pick = el("select", undefined, "plain");
+    pick.append(...offered.map((x) => new Option(x.name, x.id))); pick.value = p.id;
+    pick.onchange = () => { b.preset = pick.value; b.model = ""; ui.keep(); ui.draw(`backup-${i}`); };
+    const model = Object.assign(el("input", undefined, "plain"), { type: "text", value: b.model || "", placeholder: p.models[0] || "The model's name", spellcheck: false }), dl = el("datalist");
+    dl.id = `ai-backup-models-${n}`; dl.append(...p.models.map((m) => new Option(m, m))); model.setAttribute("list", dl.id);
+    model.onchange = () => { b.model = model.value.trim(); ui.keep(); };
+    li.append(el("b", `Backup ${n}`), ui.line("Service", pick, `backup-${i}`), ui.line("Model", model, `backup-model-${i}`), dl);
+    if (!p.local) {
+      const want = `Your ${p.name} key`, key = Object.assign(el("input", undefined, "plain"), { type: "password", value: app ? "" : ai.keyOf({ ...r, preset: p.id }), placeholder: want, autocomplete: "off", spellcheck: false });
+      if (app) ai.hasKey({ ...r, preset: p.id }).then((has) => { if (has) key.placeholder = "A key is kept in the app. Type a new one to replace it."; }, () => {});
+      key.onchange = () => {
+        const v = key.value; if (app) key.value = "";
+        ai.setKey({ ...r, preset: p.id }, v).then((x) => { said.className = x.ok ? "note" : "warn"; said.textContent = x.ok ? (v.trim() ? `The ${p.name} key is kept.` : `The ${p.name} key is forgotten.`) : x.error || "The key could not be kept."; });
+      };
+      li.append(ui.line("Key", key, `backup-key-${i}`), el("p", "The same key as when this service is the main route.", "note"));
+    }
+    const up = button("Move up", () => { list.splice(i - 1, 0, list.splice(i, 1)[0]); ui.keep(); ui.draw(`backup-up-${i - 1}`); });
+    up.dataset.k = `backup-up-${i}`; up.disabled = i === 0;
+    const drop = button("Remove", () => { list.splice(i, 1); ui.keep(); ui.draw("backup-add"); ui.done(`Backup ${n} removed.`); });
+    row.append(up, drop); li.append(row); ol.append(li);
+  });
+  const add = button("Add a backup route", () => {
+    if (list.length >= ai.MAX_BACKUPS) return;
+    const next = offered.find((x) => x.id !== r.preset && !list.some((b) => b.preset === x.id)) || offered[0];
+    list.push({ preset: next.id, model: "" }); ui.keep(); ui.draw(`backup-${list.length - 1}`);
+  });
+  add.dataset.k = "backup-add"; add.disabled = list.length >= ai.MAX_BACKUPS;
+  const row = el("div", undefined, "row"); row.append(add);
+  return [...out, ...(list.length ? [ol] : [el("p", "No backup routes yet.", "note")]), row, said];
+}
+function capPart(r, ui) {
+  const on = Object.assign(el("input"), { type: "checkbox", checked: r.background !== false }), l = el("label", undefined, "note");
+  on.dataset.k = "unasked-on"; l.append(on, " Let Capo make AI calls nobody asked for");
+  const most = Object.assign(el("input", undefined, "plain"), { type: "number", min: 0, max: ai.CAP.most, step: 1, value: String(ai.capOf(r)), inputMode: "numeric" });
+  const now = el("p", "", "note"), tell = () => { const c = ai.capOf(r), n = ai.unaskedToday(r); now.textContent = r.background === false ? `Off. Today: ${n} made.` : `Today: ${n} of ${c || "no limit"}.`; };
+  on.onchange = () => { r.background = on.checked; ui.keep(); tell(); };
+  most.onchange = () => { const n = Number(most.value); if (Number.isInteger(n) && n >= 0 && n <= ai.CAP.most) r.cap = n; most.value = String(ai.capOf(r)); ui.keep(); tell(); };
+  tell();
+  return [el("h3", "Calls nobody asked for"),
+    el("p", `A daily limit on AI calls the game makes on its own, between your actions. At the limit the game goes on without them and says so once. Calls you ask for are never limited: a turn, a chat, a question, a check. For now every call Capo makes comes from something you press.`, "note"),
+    l, ui.line(`Daily limit, 0 to ${ai.CAP.most} (0 for none)`, most, "unasked-cap"), now];
+}
+const clock = (at) => { const d = new Date(at); return Number.isFinite(d.getTime()) ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "?"; };
+const secs = (ms) => `${((Number(ms) || 0) / 1000).toFixed(1)} s`;
+const num = (n) => String(Math.round(Number(n) || 0));
+/** The rows the cost panel shows, as plain data: also what Copy as text writes. */
+export function costRows(u) {
+  const mine = new Set([u.session, u.mine].filter(Boolean)), day = (at) => new Date(at).toISOString().slice(0, 10);
+  const calls = (u.log || []).filter((x) => x && Number.isFinite(x.at) && (day(x.at) === u.today || mine.has(x.s))).reverse().sort((a, b) => b.at - a.at); // newest first, in the log's order at a tie
+  const kinds = {};
+  for (const x of calls) {
+    const k = (kinds[x.kind] ??= { session: 0, today: 0, in: 0, out: 0, cached: 0, failed: 0 });
+    if (mine.has(x.s)) k.session++;
+    if (day(x.at) === u.today) { k.today++; k.in += x.in || 0; k.out += x.out || 0; k.cached += x.cached || 0; if (x.result !== "ok") k.failed++; }
+  }
+  const days = Object.entries(u.days || {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 14).map(([d, k]) => {
+    const t = { day: d, calls: 0, failed: 0, in: 0, out: 0, cached: 0 };
+    for (const v of Object.values(k || {})) for (const n of ["calls", "failed", "in", "out", "cached"]) t[n] += Number(v?.[n]) || 0;
+    return t;
+  });
+  return {
+    calls: calls.map((x) => [`${day(x.at) === u.today ? "" : `${day(x.at)} `}${clock(x.at)}${mine.has(x.s) ? "" : " (earlier)"}`, `${KINDS[x.kind] || x.kind}${x.unasked ? ", nobody asked" : ""}`, `${nameOf(x.preset)}${x.model ? `, ${x.model}` : ""}`, num(x.in), num(x.out), num(x.cached), secs(x.ms), RESULTS[x.result] || String(x.result)]),
+    kinds: Object.entries(kinds).map(([k, t]) => [KINDS[k] || k, num(t.session), num(t.today), num(t.failed), num(t.in), num(t.out), num(t.cached)]),
+    days: days.map((t) => [t.day, num(t.calls), num(t.failed), num(t.in), num(t.out), num(t.cached)]),
+    session: calls.filter((x) => mine.has(x.s)).length, today: calls.filter((x) => day(x.at) === u.today).length,
+  };
+}
+const HEADS = {
+  calls: ["When", "Task", "Route", "Tokens in", "Tokens out", "Cached", "Wait", "Result"],
+  kinds: ["Task", "Calls this session", "Calls today", "Failed today", "Tokens in today", "Tokens out today", "Cached today"],
+  days: ["Day", "Calls", "Failed", "Tokens in", "Tokens out", "Cached"],
+};
+const CAPTIONS = { calls: "Every call today and this session, newest first", kinds: "Totals by task", days: "Totals by day" };
+/** The cost panel as plain text: one table after another, columns split by tabs. */
+export const costText = (rows) => Object.keys(HEADS).map((k) => [CAPTIONS[k], HEADS[k].join("\t"), ...rows[k].map((r) => r.join("\t"))].join("\n")).join("\n\n");
+function table(k, rows) {
+  const t = el("table", undefined, "costs"), cap = el("caption", CAPTIONS[k]), head = el("tr"), body = el("tbody"), thead = el("thead");
+  for (const h of HEADS[k]) { const th = el("th", h); th.scope = "col"; head.append(th); }
+  thead.append(head);
+  for (const r of rows) { const tr = el("tr"); r.forEach((v, i) => { const c = el(i ? "td" : "th", v); if (!i) c.scope = "row"; tr.append(c); }); body.append(tr); }
+  t.append(cap, thead, body);
+  const wrap = el("div"); wrap.style.overflowX = "auto"; wrap.append(t);
+  return wrap;
+}
+function costPart() {
+  const area = el("div"), said = el("p", "", "note"), row = el("div", undefined, "row");
+  said.setAttribute("role", "status"); said.setAttribute("aria-live", "polite");
+  area.hidden = true; area.id = `ai-costs-${Math.random().toString(36).slice(2, 8)}`;
+  let rows = null;
+  const fill = async () => {
+    said.textContent = "Reading the counts...";
+    let u; try { u = await ai.usage(); } catch { u = { log: [], days: {} }; }
+    rows = costRows(u);
+    const kept = ai.inShell() ? "The app counts every call it makes." : "This browser counts every call this page makes.";
+    area.replaceChildren(el("p", `${rows.today} call${rows.today === 1 ? "" : "s"} today, ${rows.session} this session. ${kept} Tokens are as each service reports them, or a guess when it does not.`, "note"),
+      ...(rows.calls.length ? [table("calls", rows.calls), table("kinds", rows.kinds)] : [el("p", "No AI calls yet today.", "note")]), ...(rows.days.length ? [table("days", rows.days)] : []), copyRow);
+    said.textContent = "";
+  };
+  const show = button("Show AI calls and cost", async () => {
+    area.hidden = !area.hidden; show.setAttribute("aria-expanded", String(!area.hidden));
+    show.textContent = area.hidden ? "Show AI calls and cost" : "Hide AI calls and cost";
+    if (!area.hidden) await fill();
+  });
+  show.dataset.k = "costs"; show.setAttribute("aria-expanded", "false"); show.setAttribute("aria-controls", area.id);
+  const copyRow = el("div", undefined, "row"), shown = el("pre", "", "note");
+  shown.hidden = true; shown.style.whiteSpace = "pre-wrap"; shown.style.userSelect = "all";
+  copyRow.append(button("Copy as text", async () => {
+    if (!rows) return;
+    const text = costText(rows);
+    try { await navigator.clipboard.writeText(text); said.textContent = "Copied."; shown.hidden = true; } catch { shown.textContent = text; shown.hidden = false; said.textContent = "Copying did not work here. Select the text below."; }
+  }), button("Refresh", fill), shown);
+  row.append(show);
+  return [el("h3", "AI calls and cost"), el("p", "Every AI call today and this session: when, for what, by which route, tokens, wait and result. Counts only, never a key or a prompt.", "note"), row, said, area];
 }

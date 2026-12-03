@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VmGX5h+gPp2eYnvKrrnpj6BmZQD/34oXRUfO0q1Bg5M='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gef/ZChQ/QXvfJI2tclrc7pztNW8AL7gyiqKjYmLMuc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -8129,7 +8129,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "b6a897c2";
+const BUILD = "d0966f68";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -8251,7 +8251,8 @@ function makeBridge(host = globalThis) {
     ...(k && { keys: Object.freeze({ set: (preset, key) => k.set(preset, key), has: (preset) => k.has(preset), forget: (preset) => k.forget(preset) }) }),
     // ask's opts.onText(progress) hears a streamed reply; the shell passes on only the text, never the key.
     // models(preset) lists a service's models for Check connection; the shell adds the key.
-    ...(a && { ai: Object.freeze({ ask: (route, prompt, opts) => a.ask(route, prompt, opts), cancel: (askId) => a.cancel(askId), setAddress: (preset, base) => a.setAddress(preset, base), ...(a.models && { models: (preset) => a.models(preset) }) }) }),
+    // usage() gives the cost panel's counts: calls, tokens, times and results, never a key, a prompt or a reply.
+    ...(a && { ai: Object.freeze({ ask: (route, prompt, opts) => a.ask(route, prompt, opts), cancel: (askId) => a.cancel(askId), setAddress: (preset, base) => a.setAddress(preset, base), ...(a.models && { models: (preset) => a.models(preset) }), ...(a.usage && { usage: () => a.usage() }) }) }),
     // call(at, body, { id, onLine }): one of the page's /capo/ calls; a streamed answer's lines go to onLine (true stops)
     ...(m && { aibridge: Object.freeze({ start: () => m.start(), stop: () => m.stop(), status: () => m.status(), call: (at, body, o) => m.call(at, body, o), cancel: (id) => m.cancel(id) }) }),
   });
@@ -8643,6 +8644,7 @@ $m[60] = (($x) => {
 //    call with the page token, which the page never sees; the player is shown what to add to their AI app instead.
 // 2. Plugins: files of data the player opens (a prose style, a tone, a service preset), checked by
 //    src/story/plugins.js like a save and kept in this browser. Never code: nothing in a plugin is run.
+// 3. The desk: backup routes after the main one, the daily cap on calls nobody asked for, and the cost panel.
 // The page parts are built from elements and text, never markup.
 const { AI_BASES } = $m[56];
 const { BRIDGE_PORT, digest, judgeOrder } = $m[61];
@@ -8946,7 +8948,139 @@ function pluginPart(r, ui) {
   return box;
 }
 
-$x.aiMore = aiMore; $x.BRIDGE = BRIDGE; $x.bridgeBase = bridgeBase; $x.bridgeAsk = bridgeAsk; $x.bridgeCheck = bridgeCheck; $x.aiHost = aiHost; $x.hear = hear; $x.unhear = unhear; $x.proposals = proposals; $x.connectText = connectText; $x.bridgePart = bridgePart; $x.openPlugin = openPlugin; $x.dropPlugin = dropPlugin; $x.choosePlugin = choosePlugin; $x.pluginsNow = pluginsNow; $x.voiceNow = voiceNow; $x.pluginPart = pluginPart;
+// ---- 3. the desk: backup routes, calls nobody asked for, and what the calls cost ----
+const KINDS = { turn: "Turn", chat: "Chat", council: "Council", ask: "Question", character: "Character", check: "Check" };
+const RESULTS = { ok: "answered", rate: "too many requests", busy: "busy", blocked: "not reached", time: "no answer in time", empty: "no text", key: "key refused", credit: "no credit", model: "model unknown", denied: "refused", address: "no address", offline: "offline", stop: "stopped", other: "error", cut: "cut off", filter: "filtered", limit: "allowance refused", tools: "form refused" };
+const nameOf = (id) => ai.PRESETS.find((p) => p.id === id)?.name || String(id);
+/** The desk's parts of the settings. ui: what site/ai.js lends its panel. */
+function deskPart(r, ui) {
+  const box = el("div");
+  box.append(...backupPart(r, ui), ...capPart(r, ui), ...costPart());
+  return box;
+}
+function backupPart(r, ui) {
+  if (!Array.isArray(r.backups)) r.backups = [];
+  const list = r.backups, out = [el("h3", "Backup routes"), el("p", `When a route cannot answer (no answer, too many requests, a server error, a refused model), Capo asks the next one, in this order. A bad reply is not sent on. Up to ${ai.MAX_BACKUPS} after the main one.`, "note")];
+  const said = ui.status(), ol = el("ol", undefined, "list"), app = ai.inShell();
+  const offered = ai.PRESETS.filter((p) => !p.bridge && !(app && p.plugin));
+  list.forEach((b, i) => {
+    const p = ai.PRESETS.find((x) => x.id === b.preset) || offered[0], n = i + 1, li = el("li"), row = el("div", undefined, "row");
+    const pick = el("select", undefined, "plain");
+    pick.append(...offered.map((x) => new Option(x.name, x.id))); pick.value = p.id;
+    pick.onchange = () => { b.preset = pick.value; b.model = ""; ui.keep(); ui.draw(`backup-${i}`); };
+    const model = Object.assign(el("input", undefined, "plain"), { type: "text", value: b.model || "", placeholder: p.models[0] || "The model's name", spellcheck: false }), dl = el("datalist");
+    dl.id = `ai-backup-models-${n}`; dl.append(...p.models.map((m) => new Option(m, m))); model.setAttribute("list", dl.id);
+    model.onchange = () => { b.model = model.value.trim(); ui.keep(); };
+    li.append(el("b", `Backup ${n}`), ui.line("Service", pick, `backup-${i}`), ui.line("Model", model, `backup-model-${i}`), dl);
+    if (!p.local) {
+      const want = `Your ${p.name} key`, key = Object.assign(el("input", undefined, "plain"), { type: "password", value: app ? "" : ai.keyOf({ ...r, preset: p.id }), placeholder: want, autocomplete: "off", spellcheck: false });
+      if (app) ai.hasKey({ ...r, preset: p.id }).then((has) => { if (has) key.placeholder = "A key is kept in the app. Type a new one to replace it."; }, () => {});
+      key.onchange = () => {
+        const v = key.value; if (app) key.value = "";
+        ai.setKey({ ...r, preset: p.id }, v).then((x) => { said.className = x.ok ? "note" : "warn"; said.textContent = x.ok ? (v.trim() ? `The ${p.name} key is kept.` : `The ${p.name} key is forgotten.`) : x.error || "The key could not be kept."; });
+      };
+      li.append(ui.line("Key", key, `backup-key-${i}`), el("p", "The same key as when this service is the main route.", "note"));
+    }
+    const up = button("Move up", () => { list.splice(i - 1, 0, list.splice(i, 1)[0]); ui.keep(); ui.draw(`backup-up-${i - 1}`); });
+    up.dataset.k = `backup-up-${i}`; up.disabled = i === 0;
+    const drop = button("Remove", () => { list.splice(i, 1); ui.keep(); ui.draw("backup-add"); ui.done(`Backup ${n} removed.`); });
+    row.append(up, drop); li.append(row); ol.append(li);
+  });
+  const add = button("Add a backup route", () => {
+    if (list.length >= ai.MAX_BACKUPS) return;
+    const next = offered.find((x) => x.id !== r.preset && !list.some((b) => b.preset === x.id)) || offered[0];
+    list.push({ preset: next.id, model: "" }); ui.keep(); ui.draw(`backup-${list.length - 1}`);
+  });
+  add.dataset.k = "backup-add"; add.disabled = list.length >= ai.MAX_BACKUPS;
+  const row = el("div", undefined, "row"); row.append(add);
+  return [...out, ...(list.length ? [ol] : [el("p", "No backup routes yet.", "note")]), row, said];
+}
+function capPart(r, ui) {
+  const on = Object.assign(el("input"), { type: "checkbox", checked: r.background !== false }), l = el("label", undefined, "note");
+  on.dataset.k = "unasked-on"; l.append(on, " Let Capo make AI calls nobody asked for");
+  const most = Object.assign(el("input", undefined, "plain"), { type: "number", min: 0, max: ai.CAP.most, step: 1, value: String(ai.capOf(r)), inputMode: "numeric" });
+  const now = el("p", "", "note"), tell = () => { const c = ai.capOf(r), n = ai.unaskedToday(r); now.textContent = r.background === false ? `Off. Today: ${n} made.` : `Today: ${n} of ${c || "no limit"}.`; };
+  on.onchange = () => { r.background = on.checked; ui.keep(); tell(); };
+  most.onchange = () => { const n = Number(most.value); if (Number.isInteger(n) && n >= 0 && n <= ai.CAP.most) r.cap = n; most.value = String(ai.capOf(r)); ui.keep(); tell(); };
+  tell();
+  return [el("h3", "Calls nobody asked for"),
+    el("p", `A daily limit on AI calls the game makes on its own, between your actions. At the limit the game goes on without them and says so once. Calls you ask for are never limited: a turn, a chat, a question, a check. For now every call Capo makes comes from something you press.`, "note"),
+    l, ui.line(`Daily limit, 0 to ${ai.CAP.most} (0 for none)`, most, "unasked-cap"), now];
+}
+const clock = (at) => { const d = new Date(at); return Number.isFinite(d.getTime()) ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "?"; };
+const secs = (ms) => `${((Number(ms) || 0) / 1000).toFixed(1)} s`;
+const num = (n) => String(Math.round(Number(n) || 0));
+/** The rows the cost panel shows, as plain data: also what Copy as text writes. */
+function costRows(u) {
+  const mine = new Set([u.session, u.mine].filter(Boolean)), day = (at) => new Date(at).toISOString().slice(0, 10);
+  const calls = (u.log || []).filter((x) => x && Number.isFinite(x.at) && (day(x.at) === u.today || mine.has(x.s))).reverse().sort((a, b) => b.at - a.at); // newest first, in the log's order at a tie
+  const kinds = {};
+  for (const x of calls) {
+    const k = (kinds[x.kind] ??= { session: 0, today: 0, in: 0, out: 0, cached: 0, failed: 0 });
+    if (mine.has(x.s)) k.session++;
+    if (day(x.at) === u.today) { k.today++; k.in += x.in || 0; k.out += x.out || 0; k.cached += x.cached || 0; if (x.result !== "ok") k.failed++; }
+  }
+  const days = Object.entries(u.days || {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 14).map(([d, k]) => {
+    const t = { day: d, calls: 0, failed: 0, in: 0, out: 0, cached: 0 };
+    for (const v of Object.values(k || {})) for (const n of ["calls", "failed", "in", "out", "cached"]) t[n] += Number(v?.[n]) || 0;
+    return t;
+  });
+  return {
+    calls: calls.map((x) => [`${day(x.at) === u.today ? "" : `${day(x.at)} `}${clock(x.at)}${mine.has(x.s) ? "" : " (earlier)"}`, `${KINDS[x.kind] || x.kind}${x.unasked ? ", nobody asked" : ""}`, `${nameOf(x.preset)}${x.model ? `, ${x.model}` : ""}`, num(x.in), num(x.out), num(x.cached), secs(x.ms), RESULTS[x.result] || String(x.result)]),
+    kinds: Object.entries(kinds).map(([k, t]) => [KINDS[k] || k, num(t.session), num(t.today), num(t.failed), num(t.in), num(t.out), num(t.cached)]),
+    days: days.map((t) => [t.day, num(t.calls), num(t.failed), num(t.in), num(t.out), num(t.cached)]),
+    session: calls.filter((x) => mine.has(x.s)).length, today: calls.filter((x) => day(x.at) === u.today).length,
+  };
+}
+const HEADS = {
+  calls: ["When", "Task", "Route", "Tokens in", "Tokens out", "Cached", "Wait", "Result"],
+  kinds: ["Task", "Calls this session", "Calls today", "Failed today", "Tokens in today", "Tokens out today", "Cached today"],
+  days: ["Day", "Calls", "Failed", "Tokens in", "Tokens out", "Cached"],
+};
+const CAPTIONS = { calls: "Every call today and this session, newest first", kinds: "Totals by task", days: "Totals by day" };
+/** The cost panel as plain text: one table after another, columns split by tabs. */
+const costText = (rows) => Object.keys(HEADS).map((k) => [CAPTIONS[k], HEADS[k].join("\t"), ...rows[k].map((r) => r.join("\t"))].join("\n")).join("\n\n");
+function table(k, rows) {
+  const t = el("table", undefined, "costs"), cap = el("caption", CAPTIONS[k]), head = el("tr"), body = el("tbody"), thead = el("thead");
+  for (const h of HEADS[k]) { const th = el("th", h); th.scope = "col"; head.append(th); }
+  thead.append(head);
+  for (const r of rows) { const tr = el("tr"); r.forEach((v, i) => { const c = el(i ? "td" : "th", v); if (!i) c.scope = "row"; tr.append(c); }); body.append(tr); }
+  t.append(cap, thead, body);
+  const wrap = el("div"); wrap.style.overflowX = "auto"; wrap.append(t);
+  return wrap;
+}
+function costPart() {
+  const area = el("div"), said = el("p", "", "note"), row = el("div", undefined, "row");
+  said.setAttribute("role", "status"); said.setAttribute("aria-live", "polite");
+  area.hidden = true; area.id = `ai-costs-${Math.random().toString(36).slice(2, 8)}`;
+  let rows = null;
+  const fill = async () => {
+    said.textContent = "Reading the counts...";
+    let u; try { u = await ai.usage(); } catch { u = { log: [], days: {} }; }
+    rows = costRows(u);
+    const kept = ai.inShell() ? "The app counts every call it makes." : "This browser counts every call this page makes.";
+    area.replaceChildren(el("p", `${rows.today} call${rows.today === 1 ? "" : "s"} today, ${rows.session} this session. ${kept} Tokens are as each service reports them, or a guess when it does not.`, "note"),
+      ...(rows.calls.length ? [table("calls", rows.calls), table("kinds", rows.kinds)] : [el("p", "No AI calls yet today.", "note")]), ...(rows.days.length ? [table("days", rows.days)] : []), copyRow);
+    said.textContent = "";
+  };
+  const show = button("Show AI calls and cost", async () => {
+    area.hidden = !area.hidden; show.setAttribute("aria-expanded", String(!area.hidden));
+    show.textContent = area.hidden ? "Show AI calls and cost" : "Hide AI calls and cost";
+    if (!area.hidden) await fill();
+  });
+  show.dataset.k = "costs"; show.setAttribute("aria-expanded", "false"); show.setAttribute("aria-controls", area.id);
+  const copyRow = el("div", undefined, "row"), shown = el("pre", "", "note");
+  shown.hidden = true; shown.style.whiteSpace = "pre-wrap"; shown.style.userSelect = "all";
+  copyRow.append(button("Copy as text", async () => {
+    if (!rows) return;
+    const text = costText(rows);
+    try { await navigator.clipboard.writeText(text); said.textContent = "Copied."; shown.hidden = true; } catch { shown.textContent = text; shown.hidden = false; said.textContent = "Copying did not work here. Select the text below."; }
+  }), button("Refresh", fill), shown);
+  row.append(show);
+  return [el("h3", "AI calls and cost"), el("p", "Every AI call today and this session: when, for what, by which route, tokens, wait and result. Counts only, never a key or a prompt.", "note"), row, said, area];
+}
+
+$x.aiMore = aiMore; $x.BRIDGE = BRIDGE; $x.bridgeBase = bridgeBase; $x.bridgeAsk = bridgeAsk; $x.bridgeCheck = bridgeCheck; $x.aiHost = aiHost; $x.hear = hear; $x.unhear = unhear; $x.proposals = proposals; $x.connectText = connectText; $x.bridgePart = bridgePart; $x.openPlugin = openPlugin; $x.dropPlugin = dropPlugin; $x.choosePlugin = choosePlugin; $x.pluginsNow = pluginsNow; $x.voiceNow = voiceNow; $x.pluginPart = pluginPart; $x.deskPart = deskPart; $x.costRows = costRows; $x.costText = costText;
 return $x; })({});
 $m[63] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -9161,7 +9295,7 @@ const { bridge: pageBridge } = $m[57];
 const { formatOf, linesFrom, toolOf } = $m[58];
 const { SHAPES, splitEvents } = $m[59];
 // mcp and plugins hook: the bridge to the player's own AI app, and data-only plugins (site/aimore.js)
-const { aiMore, bridgeAsk, bridgePart, pluginPart, voiceNow } = $m[60];
+const { aiMore, bridgeAsk, bridgePart, deskPart, pluginPart, voiceNow } = $m[60];
 // guide hook (ruling 153.8): Choose an AI, the guide to the services, free routes first (site/aiguide.js)
 const { guidePart } = $m[63];
 
@@ -9169,6 +9303,8 @@ const { guidePart } = $m[63];
 const BUDGET = { turn: 1800, chat: 400, council: 500, ask: 500, character: 300, check: 300 };
 const thinks = (r) => !!r.think || /gpt-5|\bo[134]\b|o[134]-|reasoner|gemini-[23]|thinking|gpt-oss|qwen3|\br1\b/i.test(r.model || "");
 const allowance = (r, kind, tool) => Math.round((BUDGET[kind] || BUDGET.turn) * (thinks(r) ? 4 : 1) * (tool ? 1.5 : 1));
+/** Cached prompt tokens, where each shape reports them (the shared reader in wire.js does not). */
+const cachedOf = (d) => d?.usage?.prompt_tokens_details?.cached_tokens ?? d?.usage?.cache_read_input_tokens ?? d?.message?.usage?.cache_read_input_tokens ?? d?.usageMetadata?.cachedContentTokenCount ?? 0;
 
 // cors: "yes" it answers web pages; "check" not yet seen doing so; "local" on this computer, which must let this page in.
 const P = (id, name, shape, cors, models, about, more) => ({ id, name, shape, cors, tools: true, models, about, base: AI_BASES[id] || "", ...more });
@@ -9325,7 +9461,8 @@ const pause = (ms, signal) => new Promise((ok, no) => { const t = setTimeout(ok,
 
 /** One request: gives up when nothing arrives for two minutes (o.idle) or at ten in all (o.cap). */
 async function once(c, o) {
-  const shape = SHAPES[c.p.shape], ctl = new AbortController(), a = { text: "", args: "", thinking: 0, end: "", sent: 0, got: 0 };
+  const shape = SHAPES[c.p.shape], ctl = new AbortController(), a = { text: "", args: "", thinking: 0, end: "", sent: 0, got: 0, cached: 0 };
+  const take = (d) => { shape.take(d, a); a.cached = cachedOf(d) || a.cached; };
   let why = "", timer = 0;
   if (c.signal?.aborted) throw stopped("stop");
   const quit = () => { why = c.signal.reason === "time" ? "time" : "stop"; ctl.abort(); }, end = () => { why = "time"; ctl.abort(); };
@@ -9351,12 +9488,12 @@ async function once(c, o) {
         const piece = await reader.read();
         done = piece.done; buf += dec.decode(piece.value, { stream: !done }); idle();
         const got = splitEvents(buf, done);
-        buf = got.rest; for (const d of got.out) shape.take(d, a);
+        buf = got.rest; for (const d of got.out) take(d);
         o.onText?.(a);
       }
     } else {
       const raw = await res.text(); // asked to stream or not, a service may answer either way
-      for (const d of /^\s*(data|event):/.test(raw) ? splitEvents(raw, true).out : [JSON.parse(raw)]) shape.take(d, a);
+      for (const d of /^\s*(data|event):/.test(raw) ? splitEvents(raw, true).out : [JSON.parse(raw)]) take(d);
       o.onText?.(a);
     }
     return a;
@@ -9378,13 +9515,13 @@ async function shellOnce(c, o, r, kind) {
   let got;
   try {
     got = await shell.ai.ask({ preset: c.p.id, model: c.model, think: thinks(r) }, c.prompt,
-      { kind, askId, system: c.system || "", ...(c.tool && { tool: c.tool }), ...(!c.max && { loose: true }), ...(c.stream && { onText: (a) => o.onText?.(a) }) });
+      { kind, askId, system: c.system || "", ...(c.unasked && { unasked: true }), ...(c.tool && { tool: c.tool }), ...(!c.max && { loose: true }), ...(c.stream && { onText: (a) => o.onText?.(a) }) });
   } catch (e) { throw fail("other", scrub(`The app refused the call: ${String(e?.message || e).replace(/^.*refused: /, "").slice(0, 120)}.`)); }
   finally { c.signal?.removeEventListener("abort", stop); }
   if (c.signal?.aborted) throw stopped(c.signal.reason === "time" ? "time" : "stop");
   if (!got || typeof got !== "object") throw fail("empty", `${c.p.name} sent no text back.`);
   if (got.error) throw fail(got.kind || "other", scrub(String(got.error)), { wait: Number(got.wait) || 0 });
-  const a = { text: String(got.text || ""), args: String(got.args || ""), thinking: 0, end: got.end || "", sent: got.usage?.in || 0, got: got.usage?.out || 0 };
+  const a = { text: String(got.text || ""), args: String(got.args || ""), thinking: 0, end: got.end || "", sent: got.usage?.in || 0, got: got.usage?.out || 0, cached: got.usage?.cached || 0, logged: true };
   o.onText?.(a);
   return a;
 }
@@ -9394,36 +9531,123 @@ async function shellAddress(p, base) {
   try { await shell.ai.setAddress(p.id, base); placed = base; } catch { throw fail("address", addressWrong(base)); }
 }
 
+// ---- backups, the call log and the cap on calls nobody asked for ----
+/** Backup routes after the main one, at most. */
+const MAX_BACKUPS = 4;
+/** A route that fails so cannot answer, and the call falls to the next. A bad but valid reply never falls. */
+const FALLS = { rate: "said too many requests", busy: "was busy", blocked: "could not be reached", time: "sent nothing in time", empty: "sent no text", key: "refused the key", credit: "had no credit", model: "did not know the model", denied: "refused the call", address: "had no address", offline: "was offline", other: "answered with an error" };
+const who = (r) => { const p = presetOf(r); return `${p.name}${r.model ? ` (${r.model})` : ""}`; };
+/** The main route, then each backup the player added: a backup is the main route with another service and model. */
+function routesOf(r) {
+  const more = (Array.isArray(r.backups) ? r.backups : []).filter((b) => b && typeof b.preset === "string" && PRESETS.some((p) => p.id === b.preset && !p.bridge)).slice(0, MAX_BACKUPS);
+  return [r, ...more.map((b) => ({ ...r, preset: b.preset, model: typeof b.model === "string" ? b.model.trim() : "", think: !!b.think, backups: [] }))];
+}
+/** The daily cap on calls nobody asked for: 0 to 200, 0 for none, 30 unless the player chose. */
+const CAP = { start: 30, most: 200 };
+const capOf = (r) => (Number.isInteger(r?.cap) && r.cap >= 0 && r.cap <= CAP.most ? r.cap : CAP.start);
+const today = () => new Date().toISOString().slice(0, 10);
+/** How many calls nobody asked for were made today. */
+const unaskedToday = (r) => (r.uDay === today() ? r.unasked || 0 : 0);
+let heldNote = null;
+/** fn(sentence) is told, once a day, that the game goes on without the calls nobody asked for. */
+function onHeld(fn) { heldNote = fn; }
+/** Lets a call nobody asked for go, and counts it; or throws (kind "held"), saying why once a day. */
+function gate(r) {
+  const day = today(), off = r.background === false, cap = capOf(r), n = unaskedToday(r);
+  if (!off && !(cap && n >= cap)) { Object.assign(r, { uDay: day, unasked: n + 1 }); saveRoute(r); return; }
+  const why = off ? "Calls nobody asked for are off. The game goes on without them." : `Capo made ${cap} calls today that nobody asked for, its daily limit. The game goes on without them until tomorrow.`;
+  if (r.heldSaid !== day) { r.heldSaid = day; saveRoute(r); heldNote?.(why); }
+  throw fail("held", why);
+}
+
+// The page's own log of calls, for the cost panel on the web. In the app the shell keeps it (bridge.ai.usage), and the
+// page logs only the MCP bridge's calls, which the shell does not make. Counts only: never a key, a prompt or a reply.
+const LOG = "capo-ai-log", SESSION = `w${Date.now().toString(36)}`;
+function note(e) {
+  if (inShell && e.preset !== "bridge") return;
+  const d = get(L, LOG) || {}, day = e.day, since = e.at - 2 * 86400000, days = d.days && typeof d.days === "object" ? d.days : {};
+  const log = [...(Array.isArray(d.log) ? d.log : []).filter((x) => x.at >= since), { ...e, day: undefined }].slice(-400);
+  const t = ((days[day] ??= {})[e.kind] ??= { calls: 0, failed: 0, in: 0, out: 0, cached: 0 });
+  t.calls++; if (e.result !== "ok") t.failed++; t.in += e.in; t.out += e.out; t.cached += e.cached;
+  for (const k of Object.keys(days).sort().slice(0, -60)) delete days[k];
+  put(L, LOG, { log, days });
+}
+/**
+ * The cost panel's counts: { session, mine, today, log: [calls], days: { day: { kind: totals } } }. In the app, the
+ * shell's (session is its run, mine the page's own, for the MCP bridge's calls).
+ */
+async function usage() {
+  const mine = get(L, LOG) || {}, log = Array.isArray(mine.log) ? mine.log : [], days = mine.days && typeof mine.days === "object" ? mine.days : {};
+  if (!(await viaShell())) return { session: SESSION, mine: SESSION, today: today(), log, days };
+  let u = null;
+  try { if ((await can()).includes("ai.usage") && shell.ai.usage) u = await shell.ai.usage(); } catch { u = null; }
+  if (!u || !Array.isArray(u.log)) u = { session: "", today: today(), log: [], days: {} };
+  // the MCP bridge's calls, which only the page sees: in the app the page's log holds nothing else
+  u.log = [...u.log, ...log.filter((x) => x.preset === "bridge")].sort((x, y) => x.at - y.at);
+  for (const [d, k] of Object.entries(days)) for (const [kind, t] of Object.entries(k)) {
+    const to = ((u.days[d] ??= {})[kind] ??= { calls: 0, failed: 0, in: 0, out: 0, cached: 0 });
+    for (const n of ["calls", "failed", "in", "out", "cached"]) to[n] += Number(t[n]) || 0;
+  }
+  return { ...u, mine: SESSION };
+}
+
 /**
  * Send one prompt and return the reply's text, in its own lines (a structured reply is turned back into them, and read
- * and judged like any other). o: kind (a key of BUDGET), onText(progress), onStatus(sentence) before a retry, idle, cap, sleep.
+ * and judged like any other). o: kind (a key of BUDGET), onText(progress), onStatus(sentence) before a retry, idle, cap, sleep,
+ * onFall(lines) when a backup route answered (one short line for each route that could not), unasked (true for a call
+ * no player action asked for: held by the daily cap and the off switch).
+ * The main route is tried first, then each backup in turn, but only when a route cannot answer. Retries wait on the last.
  * Throws an Error with a plain sentence and a kind: key, credit, model, rate, busy, blocked, time, stop, cut, empty,
- * filter, denied, address, offline, connect, other.
+ * filter, denied, address, offline, connect, held, other.
  */
 async function ask(r, prompt, signal, o = {}) {
   if (!connected(r)) throw fail("connect", "No AI is connected yet. Connect one in Game, How Capo reaches an AI.");
+  if (o.unasked) gate(r);
+  const list = routesOf(r), falls = [];
+  for (let i = 0; ; i++) {
+    try {
+      const text = await one(r, list[i], prompt, signal, o, i === list.length - 1);
+      if (falls.length) o.onFall?.(falls);
+      return text;
+    } catch (e) {
+      const why = FALLS[e.kind];
+      if (i === list.length - 1 || !why || signal?.aborted) {
+        if (falls.length) { e.message = `${e.message} ${falls.length === 1 ? "The route before it" : `The ${falls.length} routes before it`} could not answer either.`; e.falls = falls; }
+        throw e;
+      }
+      falls.push(`Backup route: ${who(list[i])} ${why}, so ${who(list[i + 1])} was asked.`);
+      o.onStatus?.(`${who(list[i])} ${why}. Asking ${who(list[i + 1])}.`);
+    }
+  }
+}
+/** One route's call: home is the player's route object (kept, counted), r the route tried (the main one or a backup). */
+async function one(home, r, prompt, signal, o, last) {
   const p = presetOf(r), base = baseOf(r), key = keyOf(r), kind = o.kind || "turn", model = r.model || p.models[0] || "";
-  if (p.bridge) return bridgeAsk(r, key, prompt, signal, { kind, onStatus: o.onStatus }); // mcp hook: the player's own AI app answers, through the bridge they started
+  if (p.bridge) return logged({ p, model, kind, unasked: o.unasked }, () => bridgeAsk(r, key, prompt, signal, { kind, onStatus: o.onStatus })); // mcp hook: the player's own AI app answers, through the bridge they started
   const app = await viaShell();
   if (app && p.plugin) throw fail("blocked", `${p.name} comes from a plugin file, and the app reaches only the services it lists. Choose one of those.`);
   if (!reachable(base)) throw fail("address", addressWrong(base));
   if (app) await shellAddress(p, base);
   if (!(app ? await hasKey(r) : key) && !p.local && !p.custom) throw fail("key", `Give your ${p.name} key first: Game, How Capo reaches an AI.`);
   if (!model && p.shape !== "openai") throw fail("model", `Choose a model for ${p.name}.`);
-  const fmt = p.tools && r.tools !== false && !r.plain?.[p.id] && kind !== "check" && formatOf(prompt), tool = fmt && toolOf(fmt);
-  const c = { p, base, key, model, prompt, signal, tool, stream: !!o.onText && kind !== "check", max: r.loose?.[p.id] ? 0 : allowance(r, kind, !!tool) };
+  const fmt = p.tools && home.tools !== false && !home.plain?.[p.id] && kind !== "check" && formatOf(prompt), tool = fmt && toolOf(fmt);
+  const c = { p, base, key, model, prompt, signal, tool, unasked: !!o.unasked, stream: !!o.onText && kind !== "check", max: home.loose?.[p.id] ? 0 : allowance(r, kind, !!tool) };
   c.system = voiceNow(kind); // plugins hook: the prose style and tone the player chose, as a system message; wording only
   let a;
   for (let tries = 0; !a;) {
+    const t0 = Date.now();
     try { a = app ? await shellOnce(c, o, r, kind) : await once(c, o); } catch (e) {
-      if (e.kind === "limit" && c.max) { c.max = 0; r.loose = { ...r.loose, [p.id]: 1 }; continue; } // ask again without the allowance, and remember
-      if (e.kind === "tools" && c.tool) { c.tool = null; r.plain = { ...r.plain, [p.id]: 1 }; continue; } // ask again for plain lines, and remember
-      if (!["rate", "busy"].includes(e.kind) || tries >= 3) throw e;
+      note({ at: t0, day: today(), s: SESSION, kind, preset: p.id, model, in: 0, out: 0, cached: 0, ms: Date.now() - t0, result: e.kind || "other", ...(o.unasked && { unasked: true }) });
+      if (e.kind === "limit" && c.max) { c.max = 0; home.loose = { ...home.loose, [p.id]: 1 }; continue; } // ask again without the allowance, and remember
+      if (e.kind === "tools" && c.tool) { c.tool = null; home.plain = { ...home.plain, [p.id]: 1 }; continue; } // ask again for plain lines, and remember
+      if (!last || !["rate", "busy"].includes(e.kind) || tries >= 3) throw e; // with a backup to come, it is asked at once
       const ms = e.wait || [2000, 6000, 15000][tries];
       tries++;
       o.onStatus?.(`${e.message.split(" It said")[0]} Trying again in ${Math.round(ms / 1000)} seconds (${tries} of 3).`);
       await (o.sleep || pause)(ms, signal);
+      continue;
     }
+    if (!a.logged) note({ at: t0, day: today(), s: SESSION, kind, preset: p.id, model, in: a.sent || Math.ceil((prompt.length + c.system.length) / 4), out: a.got || Math.ceil((a.text || a.args).length / 4), cached: a.cached || 0, ms: Date.now() - t0, result: "ok", ...(o.unasked && { unasked: true }) });
   }
   if (a.end === "filter") throw fail("filter", `${p.name}'s safety filter stopped the reply. Ask again, or choose another model or service.`);
   const text = c.tool && a.args.trim() ? linesFrom(fmt, a.args) : a.text; // a model may answer in plain lines anyway: they are read as they are
@@ -9431,11 +9655,20 @@ async function ask(r, prompt, signal, o = {}) {
   if (text === null) throw fail("cut", "The AI's structured reply was broken or cut off. Ask again.");
   if (!text.trim()) throw a.end === "length" ? fail("cut", "The model spent its whole allowance before writing, as thinking models do. Tick Thinking model, then ask again.") : fail("empty", `${p.name} sent no text back.`);
   if (a.end === "length" && kind === "turn" && !/\bEND\b/.test(text)) throw fail("cut", "The reply was cut off before its end. Ask again, or tick Thinking model for a longer allowance.");
-  const today = new Date().toISOString().slice(0, 10);
-  if (r.day !== today) Object.assign(r, { day: today, calls: 0, sent: 0, got: 0 });
-  r.calls++; r.sent += a.sent || Math.ceil(prompt.length / 4); r.got += a.got || Math.ceil(text.length / 4);
-  saveRoute(r);
+  count(home, a.sent || Math.ceil(prompt.length / 4), a.got || Math.ceil(text.length / 4));
   return text;
+}
+/** The day's calls and tokens on the route object, as the settings show them. */
+function count(r, sent, got) {
+  if (r.day !== today()) Object.assign(r, { day: today(), calls: 0, sent: 0, got: 0 });
+  r.calls++; r.sent += sent; r.got += got;
+  saveRoute(r);
+}
+/** A call through the MCP bridge, logged by the page (no tokens are known), and counted as before. */
+async function logged(e, go) {
+  const t0 = Date.now(), base = { at: t0, day: today(), s: SESSION, kind: e.kind, preset: e.p.id, model: e.model, cached: 0, ...(e.unasked && { unasked: true }) };
+  try { const text = await go(); note({ ...base, in: 0, out: Math.ceil(text.length / 4), ms: Date.now() - t0, result: "ok" }); return text; }
+  catch (x) { note({ ...base, in: 0, out: 0, ms: Date.now() - t0, result: x.kind || "other" }); throw x; }
 }
 
 /** Check connection: lists the service's models (no tokens spent), then asks for one word. Returns { models, said, ms }. */
@@ -9458,7 +9691,7 @@ async function check(r, signal) {
     if ([401, 402, 403].includes(res.status)) { const d = await res.json().catch(() => null); throw explain(res.status, d?.error?.message || d?.message || "", { p, key }); }
     if (res.ok) models = SHAPES[p.shape].list(await res.json().catch(() => ({}))).filter((m) => typeof m === "string").slice(0, 200);
   }
-  const said = await ask({ ...r, route: "address", model: r.model || (!models.length || models.includes(p.models[0]) ? p.models[0] : models[0]) || "" }, "Reply with the single word READY.", signal, { kind: "check" });
+  const said = await ask({ ...r, backups: [], route: "address", model: r.model || (!models.length || models.includes(p.models[0]) ? p.models[0] : models[0]) || "" }, "Reply with the single word READY.", signal, { kind: "check" });
   return { models, said, ms: Date.now() - t0 };
 }
 
@@ -9539,7 +9772,7 @@ const CORS = { yes: "Works from this page.", check: "Not yet seen working from a
  */
 function aiPanel(r, done = () => {}, o = {}) {
   const box = el("section", undefined, "aipanel");
-  const draw = (focus) => { box.replaceChildren(...parts(), pluginPart(r, ui)); if (focus) box.querySelector(`[data-k="${focus}"]`)?.focus(); };
+  const draw = (focus) => { box.replaceChildren(...parts(), ...(o.onConnect ? [] : [deskPart(r, ui)]), pluginPart(r, ui)); if (focus) box.querySelector(`[data-k="${focus}"]`)?.focus(); };
   const keep = () => saveRoute(r);
   let said = ""; // what Check connection found, kept across the redraw that follows a first connection
   const line = (label, input, k) => { const l = el("label", undefined, "note field"); input.dataset.k = k; l.append(label, input); return l; };
@@ -9636,10 +9869,10 @@ function aiPanel(r, done = () => {}, o = {}) {
   can().then(() => { if (inShell !== was) draw(); }); // the app answers what it can at once; this is for a slow answer
   return box;
 }
-aiMore({ PRESETS, keyOf, setKey, setKeep, can, shell: () => shell, inShell: () => inShell });
+aiMore({ PRESETS, keyOf, setKey, setKeep, hasKey, can, usage, capOf, unaskedToday, CAP, MAX_BACKUPS, shell: () => shell, inShell: () => inShell });
 can(); // asked at once, so the app has the key before a panel is drawn // mcp and plugins hook: adds the bridge and any service presets kept from files
 
-$x.BUDGET = BUDGET; $x.thinks = thinks; $x.allowance = allowance; $x.PRESETS = PRESETS; $x.NEEDS_PROXY = NEEDS_PROXY; $x.WORKS = WORKS; $x.CONNECT = CONNECT; $x.reachable = reachable; $x.useBridge = useBridge; $x.can = can; $x.hasKey = hasKey; $x.connected = connected; $x.loadRoute = loadRoute; $x.saveRoute = saveRoute; $x.keyOf = keyOf; $x.setKey = setKey; $x.setKeep = setKeep; $x.forgetKeys = forgetKeys; $x.scrub = scrub; $x.presetOf = presetOf; $x.baseOf = baseOf; $x.explain = explain; $x.ask = ask; $x.check = check; $x.watch = watch; $x.waitBox = waitBox; $x.connectBox = connectBox; $x.aiPanel = aiPanel;
+$x.BUDGET = BUDGET; $x.thinks = thinks; $x.allowance = allowance; $x.cachedOf = cachedOf; $x.PRESETS = PRESETS; $x.NEEDS_PROXY = NEEDS_PROXY; $x.WORKS = WORKS; $x.CONNECT = CONNECT; $x.reachable = reachable; $x.useBridge = useBridge; $x.can = can; $x.hasKey = hasKey; $x.connected = connected; $x.loadRoute = loadRoute; $x.saveRoute = saveRoute; $x.keyOf = keyOf; $x.setKey = setKey; $x.setKeep = setKeep; $x.forgetKeys = forgetKeys; $x.scrub = scrub; $x.presetOf = presetOf; $x.baseOf = baseOf; $x.explain = explain; $x.MAX_BACKUPS = MAX_BACKUPS; $x.routesOf = routesOf; $x.CAP = CAP; $x.capOf = capOf; $x.unaskedToday = unaskedToday; $x.onHeld = onHeld; $x.usage = usage; $x.ask = ask; $x.check = check; $x.watch = watch; $x.waitBox = waitBox; $x.connectBox = connectBox; $x.aiPanel = aiPanel;
 return $x; })({});
 $m[64] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -10910,7 +11143,7 @@ const { FIRST, KINDS, PRESETS, checkSetting, madeWorld, settingScenario, staged,
 const { loadWorld, ownerColour, unpackWorld, worldMap } = $m[38];
 // 3D hook: what stands on the lit map
 const { mapPieces } = $m[54];
-const { aiPanel, ask, connectBox, connected, loadRoute, waitBox, watch } = $m[55];
+const { aiPanel, ask, connectBox, connected, loadRoute, onHeld, waitBox, watch } = $m[55];
 const { sampleReply } = $m[58];
 const { BUILD, SOURCE_URL, VERSION } = $m[56];
 // figures hook
@@ -11623,20 +11856,21 @@ function advance() {
   if (connected(route)) viaAddress();
 }
 // one call to an AI at a time, which can be stopped; ask() gives up when nothing arrives for two minutes
-let calling = null;
+let calling = null, fell = []; // fell: a line for each route that could not answer the last call, before a backup did
+onHeld(toast); // said once a day: the game goes on without the AI calls nobody asked for
 async function call(prompt, kind = "turn") {
   if (calling) throw new Error("Capo is already waiting for the AI.");
-  calling = new AbortController();
+  calling = new AbortController(); fell = [];
   const w = watch(route); // the waiting box's clock and the text as it arrives (p5-ai)
   topBar(); if (sheet) open(sheet);
-  try { return await ask(route, prompt, calling.signal, { kind, ...w }); }
+  try { return await ask(route, prompt, calling.signal, { kind, ...w, onFall: (lines) => { fell = lines; } }); }
   finally { w.done(); calling = null; topBar(); }
 }
 const stopCall = () => calling?.abort("stop");
 async function viaAddress() {
   if (calling) return toast("Capo is already waiting for the AI.");
   pending.error = "";
-  try { const text = await call(pending.prompt); finish(text); } catch (e) { if (pending) { pending.error = e.message; open("actions"); } toast(e.message); }
+  try { const text = await call(pending.prompt); pending.falls = fell; finish(text); } catch (e) { if (pending) { pending.error = e.message; open("actions"); } toast(e.message); }
 }
 function finish(text) {
   const r = readWorldReply(text, state, (c) => homes.has(c) || custom()?.code === c || !!founded(c) /* round 3 hook */, pending.to, pending.auto, codeOf);
@@ -11650,6 +11884,7 @@ function finish(text) {
 function settleTurn(r, note = "") {
   remember(`turn ${state.turn}`);
   const { receipt } = closeTurn(state, r, geo(), pending.actions);
+  if (pending.falls?.length) state.log[state.log.length - 1].falls = pending.falls.slice(0, 4); // the receipt names each backup route used
   pending = null; save(); topBar(); ledgerTab = "events"; open("ledger"); map.refresh();
   endings(X, state.log[state.log.length - 1]); // keyless hook: an ambition met, or the end of a country
   if (picked && $("card").style.display === "block") card(world.provinces.get(picked)); // the card as the world now stands: no stale order
@@ -11693,11 +11928,13 @@ function ledger(box) {
   box.append(el("p", last.summary, "note"), feed);
   if (last.told?.length) box.append(el("h3", "At the front, told with the result known"), ...last.told.map((x) => el("p", `${world.provinces.get(x.at)?.name || x.at}, ${x.band}: ${x.text}`)));
   if (last.advice) box.append(el("h3", `Your trusted adviser, ${last.advice.name}`), el("p", `${last.advice.word}: ${last.advice.text}`));
-  if (last.receipt?.length) {
+  const fellTo = (Array.isArray(last.falls) ? last.falls : []).filter((t) => typeof t === "string").map((t) => { const li = el("li", undefined, "news"); li.append(el("span", "•", "mark"), el("span", t)); return li; }); // a backup route answered
+  if (last.receipt?.length || fellTo.length) {
     const list = el("ul", undefined, "list");
     // a tick for what went your way, a cross for a move refused or a check failed, a dot for news of the world
     const kind = (x) => (x.offer ? "news" : !x.ok ? "no" : x.check?.band === "failed" ? "lost" : x.country === state.player && (x.check || x.fact) ? "yes" : "news");
-    list.append(...last.receipt.map((x) => { const k = kind(x), li = el("li", undefined, k); li.append(el("span", { yes: "✓", no: "✗", lost: "✗", news: "•" }[k], "mark"), ...(x.check ? [el("b", `${x.check.band}: `)] : []), el("span", `${x.text.replace(/[.!?]$/, "")}.`)); return li; }));
+    list.append(...(last.receipt || []).map((x) => { const k = kind(x), li = el("li", undefined, k); li.append(el("span", { yes: "✓", no: "✗", lost: "✗", news: "•" }[k], "mark"), ...(x.check ? [el("b", `${x.check.band}: `)] : []), el("span", `${x.text.replace(/[.!?]$/, "")}.`)); return li; }));
+    list.append(...fellTo);
     box.append(el("h3", "What the rules decided"), list, ...missionReports(last, X)); // phase 4 hook: missions step by step
   }
   if (last.dropped.length) box.append(el("p", `Left out of the reply: ${last.dropped.join("; ")}.`, "note"));
@@ -11815,7 +12052,7 @@ function askAI(prompt, take, where) {
   if (!connected(route)) { open(where); return; }
   if (calling) return toast("Capo is already waiting for the AI.");
   open(where);
-  call(prompt, where === "chats" ? "chat" : "ask").then((text) => settle(text)).catch((e) => { if (asking) { asking.error = e.message; open(where); } });
+  call(prompt, ({ chats: "chat", advisors: "council" })[where] || "ask").then((text) => { const lines = fell; settle(text); if (lines.length) toast(lines.join(" ")); }).catch((e) => { if (asking) { asking.error = e.message; open(where); } });
 }
 function settle(text) {
   const why = asking.take(text);

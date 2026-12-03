@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 class Shelf { constructor() { this.m = new Map(); } getItem(k) { return this.m.has(k) ? this.m.get(k) : null; } setItem(k, v) { this.m.set(k, String(v)); } removeItem(k) { this.m.delete(k); } clear() { this.m.clear(); } dump() { return JSON.stringify([...this.m]); } }
 for (const k of ["localStorage", "sessionStorage"]) Object.defineProperty(globalThis, k, { value: new Shelf(), configurable: true, writable: true });
 
-const { ask, check, forgetKeys, hasKey, keyOf, loadRoute, setKey, useBridge } = await import("../../site/ai.js");
+const { ask, check, forgetKeys, hasKey, keyOf, loadRoute, setKey, usage, useBridge } = await import("../../site/ai.js");
 const { aiHost, bridgeCheck, connectText } = await import("../../site/aimore.js");
 const { makeBridge: pageBridge, webBridge } = await import("../../site/bridge.js");
 const { createKeys } = await import("../keys.js");
@@ -43,12 +43,13 @@ async function app(t, { answers = [], can } = {}) {
   t.after(() => ab.stop());
   const relays = new Map();
   const shell = {
-    info: async () => ({ kind: "desktop", version: "0.0.0", can: can || ["info", "keys.set", "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress", "ai.models", "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel"] }),
+    info: async () => ({ kind: "desktop", version: "0.0.0", can: can || ["info", "keys.set", "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress", "ai.models", "ai.usage", "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel"] }),
     saves: {},
     keys: { set: async (p, k) => clone(await keys.set(clone(p), clone(k))), has: async (p) => keys.has(clone(p)), forget: async (p) => clone(await keys.forget(clone(p))) },
     ai: {
       ask: async (route, prompt, opts) => { const { onText, ...rest } = opts || {}; return clone(await ai.ask(clone(route), prompt, clone({ ...rest, ...(onText && { stream: true }) }), onText ? (p) => onText(clone(p)) : null)); },
       cancel: async (id) => ai.cancel(id), setAddress: async (p, b) => ai.setAddress(p, b), models: async (p) => clone(await ai.models(clone(p))),
+      usage: async () => clone(await ai.calls()),
     },
     aibridge: {
       start: async () => clone(await ab.start()), stop: async () => ab.stop(), status: async () => clone(ab.status()), cancel: async (id) => { relays.get(id)?.abort(); return true; },
@@ -218,4 +219,22 @@ test("Check connection in the app lists the service's models through the shell, 
   assert.deepEqual((await check(r3)).models, []);
   assert.equal(c3.length, 1);
   assert.match(c3[0].url, /chat\/completions$/);
+});
+
+test("in the app a backup route answers when the first cannot, and the cost panel reads the shell's counts", async (t) => {
+  fresh();
+  const { calls, said, bridge } = await app(t, { answers: [(url) => (String(url).includes("openrouter") ? json({ error: { message: "slow down" } }, 429) : json({ choices: [{ message: { content: "TURN: t1\nEND" }, finish_reason: "stop" }], usage: { prompt_tokens: 30, completion_tokens: 6 } }))] });
+  const r = routeOf("openrouter", { model: "openrouter/free", backups: [{ preset: "groq", model: "llama-3.1-8b-instant" }] });
+  await setKey(r, KEY); await setKey({ ...r, preset: "groq" }, KEY);
+  const fell = [];
+  assert.equal(await ask(r, "A SECRET PROMPT", null, { kind: "turn", onFall: (l) => fell.push(...l), ...noWait }), "TURN: t1\nEND");
+  assert.deepEqual(calls.map((c) => new URL(c.url).host), ["openrouter.ai", "api.groq.com"]);
+  assert.equal(fell.length, 1);
+  assert.match(fell[0], /OpenRouter \(openrouter\/free\) said too many requests, so Groq \(llama-3.1-8b-instant\) was asked/);
+  const u = await usage();
+  assert.deepEqual(u.log.map((x) => [x.kind, x.preset, x.result, x.in, x.out]), [["turn", "openrouter", "rate", 0, 0], ["turn", "groq", "ok", 30, 6]]);
+  assert.equal(u.session, u.log[0].s, "the shell's run is this session");
+  assert.ok(!said().includes("capo-ai-log"), "the page keeps no log of its own in the app");
+  const raw = JSON.stringify(await bridge.ai.usage());
+  assert.ok(!raw.includes(KEY) && !raw.includes("SECRET") && !raw.includes("TURN"), "counts only cross the bridge");
 });

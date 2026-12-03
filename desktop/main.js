@@ -132,7 +132,7 @@ app.whenReady().then(() => {
   };
   const keys = createKeys(data, keyed(), crypt), ai = createAi({ root: data, keys, fetch: globalThis.fetch });
   handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(),
-    can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress", "ai.models",
+    can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress", "ai.models", "ai.usage",
       "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel"] }));
   handle("bridge:saves.write", (kind, name, data) => saves.write(kind, name, data));
   handle("bridge:saves.list", (kind) => saves.list(kind));
@@ -155,6 +155,7 @@ app.whenReady().then(() => {
   handle("bridge:ai.cancel", (askId) => ai.cancel(askId));
   handle("bridge:ai.setAddress", (preset, base) => ai.setAddress(preset, base));
   handle("bridge:ai.models", (preset) => ai.models(preset));
+  handle("bridge:ai.usage", () => ai.calls()); // the cost panel's counts
 
   // The Capo bridge, in this process on 127.0.0.1 (aibridge.js). The page reaches it only through call(): the shell
   // adds the page token, which never reaches a page. A streamed answer comes back as bridge:aibridge.line events.
