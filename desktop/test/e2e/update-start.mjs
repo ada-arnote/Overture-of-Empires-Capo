@@ -8,7 +8,7 @@
 // WebSocket. Updates are installed with the depot's install(), from local packs signed with the throwaway key.
 // Checks:
 //   good:    an update whose home.html title differs is served, a good start is recorded, About names it; twice.
-//   missing: an update without site/home.html: starts 1 and 2 hit it, start 3 goes back to the app's own copy and
+//   missing: an update without site/home.html is never served (the app's own copy from start 1); start 3 marks it bad and
 //            says so; current is { version: null, bad: [it] }; it is not installed again; a newer one is, and served.
 //   corrupt: the same, with home.html changed on disk after the install (same size, other bytes).
 // Exits 1 on the first check that fails. The work folder is kept, to look at.
@@ -149,7 +149,8 @@ async function good(exe, work, key) {
   }
 }
 
-async function broken(exe, work, key, name, v, newer, change, damage = () => {}) {
+// atOnce: the version lacks a page the shell opens by name, so it is never served: the app's own copy from start 1.
+async function broken(exe, work, key, name, v, newer, change, damage = () => {}, atOnce = false) {
   say(`${name}: an update that never starts well, then a newer good one`);
   const profile = path.join(work, `ud-${name}`);
   check((await installPack(profile, await pack(work, key, v, change), key.pub)).ok, `${v} installs`);
@@ -157,7 +158,8 @@ async function broken(exe, work, key, name, v, newer, change, damage = () => {})
   for (const n of [1, 2]) {
     const r = await run(exe, profile);
     say(`  start ${n}: ${JSON.stringify({ title: r.title, current: r.current })}`);
-    check(r.title !== titleOf(v) && r.title !== SHIPPED_TITLE, `start ${n}: the broken home page is hit`);
+    if (atOnce) check(r.title === SHIPPED_TITLE, `start ${n}: ${v} is not served; the app's own copy is`);
+    else check(r.title !== titleOf(v) && r.title !== SHIPPED_TITLE, `start ${n}: the broken home page is hit`);
     check(r.current.version === v && r.current.tries === n, `start ${n}: counted, not good (tries ${n})`);
   }
   const r = await run(exe, profile);
@@ -184,7 +186,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const { exe, key } = await prepare(work, path.resolve(electron));
     await good(exe, work, key);
-    await broken(exe, work, key, "missing", "60.0.0", "61.0.0", (dir) => rmSync(path.join(dir, "site", "home.html")));
+    await broken(exe, work, key, "missing", "60.0.0", "61.0.0", (dir) => rmSync(path.join(dir, "site", "home.html")), () => {}, true);
     await broken(exe, work, key, "corrupt", "70.0.0", "71.0.0", () => {}, (dir) => {
       const f = path.join(dir, "site", "home.html"), b = readFileSync(f);
       b[b.length - 2] ^= 1; // same size, other bytes: chooseGame takes it, the manifest check refuses it as served

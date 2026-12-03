@@ -246,3 +246,14 @@ test("an update pack carries the game folders and the bridge script, never the s
   assert.equal(g.version, "2.0.0");
   assert.equal(await s.title(g), "Packed");
 });
+
+test("a version without a page the shell opens by name is never served", async (t) => {
+  const s = await setup(t);
+  await s.put("1.0.0", "One");
+  const ok = await s.choose({ pages: ["site/index.html"] });
+  assert.equal(ok.fromDepot, true);
+  const g = await s.choose({ pages: ["site/index.html", "site/home.html"] });
+  assert.equal(g.fromDepot, false);
+  assert.equal(g.base, s.root);
+  assert.match(g.why, /Version 1\.0\.0 has no site\/home\.html\./);
+});

@@ -161,7 +161,7 @@ app.whenReady().then(async () => {
   updates = createUpdates({ root: depot, keys: UPDATE_KEYS, shell: app.getVersion(), shipped: VERSION, fetch: globalThis.fetch });
   // Counted as a start first (two failed starts roll back), then the copy to serve is chosen, once.
   await updates.starting();
-  game = await chooseGame({ depot, root: ROOT, keys: UPDATE_KEYS, shell: app.getVersion(), channel: CHANNEL });
+  game = await chooseGame({ depot, root: ROOT, keys: UPDATE_KEYS, shell: app.getVersion(), channel: CHANNEL, pages: [START, HOME].map((u) => new URL(u).pathname.slice(1)) });
   serve = createServe(game, SHIPPED, TYPES);
   if (game.fromDepot === false && game.why !== NO_UPDATE) updates.notice(`${game.why} The app runs the copy it came with.`);
   // Keys are encrypted by the system (DPAPI on Windows). On Linux, "basic_text" is a fixed password, not a keychain:

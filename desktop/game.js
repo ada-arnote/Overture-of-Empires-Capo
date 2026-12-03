@@ -46,7 +46,8 @@ const shippedCopy = (root, why) => ({ base: root, version: null, fromDepot: fals
  * Never throws.
  */
 export async function chooseGame(o) {
-  const { depot, root, keys = [], shell, channel } = o;
+  // pages: the files the shell opens by name (its first page, the front page). A version without them is never served.
+  const { depot, root, keys = [], shell, channel, pages = [] } = o;
   let cur;
   try { cur = await readCurrent(depot); } catch { cur = null; }
   // No version current: none was installed, or the only one failed twice (noteStart said so in words).
@@ -69,6 +70,8 @@ export async function chooseGame(o) {
       if (!s.isFile() || s.size !== e.size) return shippedCopy(root, `Version ${v} is not fully staged: ${e.path}.`);
       files.set(e.path, { size: e.size, sha256: e.sha256 });
     }
+    const missing = pages.find((p) => !files.has(p));
+    if (missing) return shippedCopy(root, `Version ${v} has no ${missing}.`);
     return { base: dir, version: v, fromDepot: true, files, why: "" };
   } catch {
     return shippedCopy(root, `Version ${v} is not fully staged.`);
