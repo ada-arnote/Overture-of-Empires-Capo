@@ -10,7 +10,7 @@ import { createSaves } from "./saves.js";
 import { createKeys } from "./keys.js";
 import { createAi, keyed } from "./ai.js";
 import { createAibridge } from "./aibridge.js";
-import { createWinstate, MIN, restore, settle } from "./winstate.js";
+import { createWinstate, MIN, restore, settle, steady } from "./winstate.js";
 import { about, LICENCE_URL, menu, NAME, shortcuts } from "./menu.js";
 import { CHANNEL, createUpdates } from "./updates.js";
 import { BRIDGE_SCRIPT, chooseGame, createServe, NO_UPDATE, servedVersion } from "./game.js";
@@ -141,6 +141,13 @@ async function open(winstate) {
   // Leaving the app origin: web and mail links go to the system browser, everything else is dropped.
   win.webContents.on("will-navigate", (e, url) => { if (!fromApp(url)) { e.preventDefault(); if (external(url)) shell.openExternal(url); } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (external(url)) shell.openExternal(url); return { action: "deny" }; });
+  // The size, place and maximised state, kept in memory as they change outside full screen; nothing is re-applied,
+  // so a window manager that moves or tiles the window is never fought. Written once, on close.
+  let kept = null;
+  const now = () => ({ ...win.getNormalBounds(), maximized: win.isMaximized(), fullScreen: win.isFullScreen() });
+  const note = () => { if (!win.isDestroyed()) kept = steady(kept, now()); };
+  for (const ev of ["resize", "move", "maximize", "unmaximize", "leave-full-screen"]) win.on(ev, note);
+  note();
   // The state is written before the window goes: the close waits for it once, then goes on (the page may still stop it).
   let letGo = false;
   win.on("close", (e) => {
@@ -148,7 +155,8 @@ async function open(winstate) {
     e.preventDefault();
     const w = win;
     // A slow disk does not hold the window: it goes after half a second at most, and the quit still waits for the write.
-    const saved = quit.track(winstate.save(settle(at, { ...w.getNormalBounds(), maximized: w.isMaximized() })));
+    note();
+    const saved = quit.track(winstate.save(settle(at, kept)));
     Promise.race([saved, new Promise((ok) => setTimeout(ok, 500))]).finally(() => { letGo = true; if (!w.isDestroyed()) w.close(); });
   });
   // A good start (depot/FORMAT.md, Failed starts) is the first page loading whole from the installed version: the first

@@ -69,3 +69,16 @@ test("settle: a size or place a few pixels off what was asked (rounding on a sca
   assert.equal(settle(asked, { x: "a" }), null);
   assert.deepEqual(settle(null, { x: 1, y: 2, width: 900, height: 700 }), { x: 1, y: 2, width: 900, height: 700, maximized: false });
 });
+
+test("steady: full screen never saves as the window's own size, and keeps it maximised", async () => {
+  const { steady } = await import("../winstate.js");
+  const tiled = { x: 1038, y: 1178, width: 1030, height: 545, maximized: false };
+  assert.deepEqual(steady(null, { ...tiled, fullScreen: false }), tiled, "outside full screen: as it is");
+  const max = { ...tiled, maximized: true };
+  // Maximised, then F11: Windows says normal bounds are the screen and maximised is false.
+  assert.deepEqual(steady(max, { x: 0, y: 0, width: 3072, height: 1728, maximized: false, fullScreen: true }), max, "in full screen: the last state kept");
+  assert.deepEqual(steady(max, { ...max, fullScreen: false }), max, "back out: as it is");
+  assert.equal(steady(null, { x: 0, y: 0, width: 3072, height: 1728, fullScreen: true }), null, "nothing kept yet: nothing to save");
+  assert.deepEqual(steady(tiled, { x: "bad", fullScreen: false }), tiled, "a bad reading keeps the last");
+  assert.deepEqual(steady(tiled, null), tiled);
+});

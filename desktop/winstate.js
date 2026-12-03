@@ -58,6 +58,16 @@ export function settle(asked, now) {
   return s;
 }
 
+/**
+ * The state worth keeping, from the last one kept and the window as it is now: { x, y, width, height, maximized, fullScreen }.
+ * In full screen, and while going in or out of it, Windows reports the screen's bounds as normal and maximised as false,
+ * so the last state kept outside full screen stands. Answers a clean state, or null when there is none yet.
+ */
+export function steady(kept, now) {
+  if (now && !now.fullScreen) return clean(now) ?? clean(kept);
+  return clean(kept);
+}
+
 /** root: the data folder (absolute). load() answers the saved state or null; save(state) writes it, one write at a time. */
 export function createWinstate(root) {
   if (typeof root !== "string" || !path.isAbsolute(root)) throw new Error("winstate root must be an absolute path");
