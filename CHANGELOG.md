@@ -4,6 +4,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- **Contributors:** `desktop/depot/`, the desktop app's depot: a signed head (Ed25519) names a manifest of files and 4 MB chunks; `verify.js` checks heads, manifests, chunks, files and paths; `stage.js` stages a version, checks every file and switches one pointer last, and falls back after two failed starts. `FORMAT.md` is the spec; `tools/sign.mjs` makes keys, manifests and heads. No network or Electron yet. Tests: `node --test "desktop/depot/test/*.test.mjs"`.
 - **Contributors:** `src/core/targets.js` lists what the website and the desktop app offer, and `src/core/gate.js` judges a table against it (Traditional only on the web; saves always continue). Nothing calls the gate yet. Tests: `test/gate.test.mjs`.
 - **Contributors:** the shared line, phase 0. `node tools/manifest.mjs` prints each game's rules version and the SHA-256 of every file its rules read, plus src/core; `--check file` names any file that changed. `test/replays/` holds 16 short seeded bot games (two per game, made by `node tools/replays.mjs`) that must replay to their fingerprints in Node (`test/replays.test.mjs`) and in a browser (`test/replays.html`; `node tools/browsers.mjs --replays`).
 
