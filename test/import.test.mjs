@@ -4,7 +4,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { matchAreas, miller, unmercator, ringsOf, MATCH } from "../src/import/matcher.js";
 import { readBundle, toScenario, safeCopy, band, BANDS, foldTreaty, mightByRank, freshCode, keepCredit, shareable, CAP } from "../src/import/bundle.js";
-import { checkScenario } from "../src/story/scenarios.js";
+import { CREDIT, checkCredit, checkScenario, creditLine, creditWhere, scenarioFrom, scenarioText } from "../src/story/scenarios.js";
+import { CREDIT_LINKS_ON_SHELF, checkEntry, creditLinkOk, makeEntry, storyOf } from "../src/story/shelf.js";
+import { checkPack } from "../src/story/plugins.js";
+import { checkSave } from "../src/story/saves.js";
+import { newWorldGame } from "../src/story/turn.js";
 
 // four square provinces on our plane, 10 units a side: P1 P2 on top (Avalon's), P3 P4 below (Brindle's)
 const sq = (x0, y0, x1, y1) => [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]];
@@ -138,18 +142,97 @@ test("bundle: the scenario it makes passes checkScenario, with land, disputes, r
   assert.deepEqual(made.report.custom, ["Zembla"]); assert.equal(made.report.player, "AAA"); assert.equal(made.report.shareable, true);
 });
 
-test("bundle: the credit block rides on the scenario, and survives a file round trip; checkScenario v1 does not keep it", () => {
+test("bundle: the credit block rides on the scenario as capo-scenario's own field, and checkScenario keeps it", () => {
   const { made } = imported(), s = JSON.parse(JSON.stringify(made.scenario));
-  assert.deepEqual(s.credit, { title: "The Square Wars", author: "A. Writer", map: "", source: "https://example.org/square.zip", post: "12", licence: { id: "CC-BY-4.0", name: "Creative Commons Attribution 4.0", url: "https://creativecommons.org/licenses/by/4.0/" }, changes: "Changes were made by import." });
+  const credit = { author: "A. Writer", title: "The Square Wars", source: "https://example.org/square.zip", licence: "CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0/", changes: "Changes were made by import." };
+  assert.deepEqual(s.credit, credit);
   assert.deepEqual(keepCredit(s.credit), s.credit);
-  // the open question, answered in code: v1's checker rebuilds the scenario and leaves an unknown field out
-  assert.equal(checkScenario(s, isC, isP).scenario.credit, undefined);
+  assert.deepEqual(checkCredit(s.credit), s.credit);
+  // the open question, answered: v1's checker keeps the credit, and a second round trip changes nothing
+  const once = checkScenario(s, isC, isP).scenario;
+  assert.deepEqual(once.credit, credit);
+  assert.deepEqual(checkScenario(JSON.parse(JSON.stringify(once)), isC, isP).scenario.credit, credit);
+  assert.equal(creditLine(once.credit), "From The Square Wars by A. Writer, CC BY 4.0. Changes were made by import.");
+  assert.equal(creditWhere(once.credit), "Source: https://example.org/square.zip. Licence: https://creativecommons.org/licenses/by/4.0/");
+  assert.ok(scenarioText(once).includes("A. Writer"), "the hard-line check reads the credit too");
+  // a map credit goes with the author
+  assert.equal(keepCredit({ ...made.scenario.credit, author: "A. Writer", map: "B. Maker", licence: { id: "CC0-1.0" } }).author, "A. Writer; map: B. Maker");
   // no licence: imported for the player's own use only
   const b = bundle(); delete b.license;
   const own = imported(b).made;
-  assert.equal(own.scenario.credit.licence, null); assert.equal(own.report.shareable, false);
-  assert.equal(shareable({ licence: { id: "CC0-1.0" } }), true);
+  assert.equal(own.scenario.credit.licence, ""); assert.equal(own.scenario.credit.licenceUrl, ""); assert.equal(own.report.shareable, false);
+  assert.equal(shareable({ licence: "CC0 1.0" }), true); assert.equal(shareable({ licence: "Some other licence" }), false);
   assert.equal(keepCredit({ title: "x", source: "javascript:alert(1)" }).source, "");
+  // an old scenario with no credit still opens, with none
+  const { credit: _, ...bare } = s; void _;
+  assert.equal(checkScenario(bare, isC, isP).scenario.credit, undefined);
+});
+
+test("credit: caps, plain text, https only in its two address fields, and the hard line", () => {
+  const ok = { author: "A", title: "T", source: "https://example.org/a", licence: "CC BY 4.0", licenceUrl: "https://example.org/l", changes: "Changed by import." };
+  const long = checkCredit({ ...ok, author: "a".repeat(200), title: "t".repeat(200), licence: "l".repeat(200), changes: "c".repeat(400) });
+  assert.deepEqual([long.author.length, long.title.length, long.licence.length, long.changes.length], [CREDIT.author, CREDIT.title, CREDIT.licence, CREDIT.changes]);
+  assert.deepEqual(CREDIT, { author: 80, title: 120, source: 300, licence: 40, licenceUrl: 120, changes: 200 });
+  // an address over its cap is left out whole, never cut into another address
+  assert.equal(checkCredit({ ...ok, source: `https://example.org/${"a".repeat(300)}` }).source, "");
+  assert.equal(checkCredit({ ...ok, licenceUrl: `https://example.org/${"a".repeat(120)}` }).licenceUrl, "");
+  assert.equal(checkCredit({ ...ok, source: `https://example.org/${"a".repeat(280)}` }).source.length, 300);
+  for (const bad of ["http://example.org/a", "https://example.org/a b", "https://example.org/\"x", "https://me@example.org/", "javascript:alert(1)", "ftp://x.org", 7]) assert.equal(checkCredit({ ...ok, source: bad }).source, "", String(bad));
+  // plain text: control characters and runs of space become one space; an address or email outside the two fields is left out
+  assert.equal(checkCredit({ ...ok, author: "A\n\tWriter " }).author, "A Writer");
+  assert.equal(checkCredit({ ...ok, author: "see https://example.org" }).author, "");
+  assert.equal(checkCredit({ ...ok, title: "www.example.com" }).title, "");
+  assert.equal(checkCredit({ ...ok, changes: "write to a@b.org" }).changes, "");
+  // the hard line: a credit that crosses it is not kept at all
+  assert.equal(checkCredit({ ...ok, title: "Sexual content with a 15-year-old" }), null);
+  assert.equal(checkCredit({ ...ok, changes: "Arrange a sexual encounter with a 14 year old" }), null);
+  // nothing to credit, or not a credit
+  for (const bad of [null, "x", [], {}, { source: "https://example.org/a" }]) assert.equal(checkCredit(bad), null);
+});
+
+test("credit: kept by a game begun from the scenario, its save, a scenario saved from it, a pack, and a shelf entry", () => {
+  const s = checkScenario(JSON.parse(JSON.stringify(imported().made.scenario)), isC, isP).scenario, credit = s.credit;
+  // a game, saved and opened again, keeps it; a scenario saved from that game carries it
+  const g = checkSave(JSON.parse(JSON.stringify(newWorldGame("AAA", "nation", "seed1", { scenario: s }))), isP, isC);
+  assert.deepEqual(g.credit, credit);
+  const out = scenarioFrom(g, { title: "Later" });
+  assert.deepEqual(out.credit, credit);
+  assert.deepEqual(checkScenario(JSON.parse(JSON.stringify(out)), isC, isP).scenario.credit, credit);
+  assert.equal(checkSave({ ...g, credit: { author: "x", source: "http://bad" } }, isP, isC).credit.source, "", "a save's credit is checked as a scenario's is");
+  assert.equal(checkSave({ ...g, credit: "junk" }, isP, isC).credit, undefined);
+  // a pack: each scenario is checked as a file is, and keeps its credit
+  const pack = checkPack({ kind: "capo-pack", v: 1, name: "Imported", scenarios: [out] });
+  assert.ok(pack.ok);
+  assert.deepEqual(checkScenario(pack.scenarios[0], isC, isP).scenario.credit, credit);
+  // a shelf entry: the scenario's credit addresses pass, and the game's reader keeps the credit
+  const meta = { type: "scenario", game: "capo", title: "Later", about: "", by: "Someone", licence: "CC-BY-4.0", made: "2026-12-03", tail: "x1" };
+  const e = JSON.parse(JSON.stringify(makeEntry(meta, out)));
+  assert.equal(CREDIT_LINKS_ON_SHELF, true);
+  assert.deepEqual(checkEntry(e), { ok: true, entry: e });
+  assert.deepEqual(checkScenario(e.data, isC, isP).scenario.credit, credit);
+  // a story shared from the game carries it too
+  const story = makeEntry({ ...meta, type: "story", title: "A story" }, storyOf(g));
+  assert.equal(checkEntry(story).ok, true); assert.deepEqual(story.data.credit, credit);
+});
+
+test("credit: on the shelf, an address anywhere but the credit's source and licenceUrl is still refused", () => {
+  const s = checkScenario(JSON.parse(JSON.stringify(imported().made.scenario)), isC, isP).scenario;
+  const entry = (data, type = "scenario") => makeEntry({ type, game: "capo", title: "Later", about: "", by: "Someone", licence: "CC-BY-4.0", made: "2026-12-03", tail: "x1" }, data);
+  const refusedAs = (data, type) => { const r = checkEntry(entry(data, type)); assert.equal(r.ok, false, JSON.stringify(data.credit)); assert.match(r.why, /web address|email/); };
+  refusedAs({ ...s, blurb: "More at https://example.org" });
+  refusedAs({ ...s, facts: [{ text: "see example.org" }] });
+  refusedAs({ ...s, credit: { ...s.credit, author: "https://example.org" } });
+  refusedAs({ ...s, credit: { ...s.credit, map: "https://example.org/map" } });
+  refusedAs({ ...s, credit: { ...s.credit, source: "http://example.org/a" } });
+  refusedAs({ ...s, credit: { ...s.credit, source: "https://example.org/a b" } });
+  refusedAs({ ...s, credit: { ...s.credit, licenceUrl: `https://example.org/${"a".repeat(120)}` } });
+  refusedAs({ ...s, credit: { ...s.credit, source: "https://me@example.org/" } });
+  refusedAs({ ...s, credit: [s.credit.source] });
+  refusedAs({ ...s, extra: { source: s.credit.source } });
+  // only a Capo scenario or story has the exception: the same address elsewhere in the entry is refused
+  const r = checkEntry({ ...entry(s), about: s.credit.source });
+  assert.equal(r.ok, false);
+  assert.equal(creditLinkOk("source", s.credit.source), true); assert.equal(creditLinkOk("author", s.credit.source), false);
 });
 
 test("bundle: no map inside means the stock world, never an empty map; base64 maps read too", () => {

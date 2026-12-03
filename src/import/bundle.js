@@ -6,6 +6,7 @@
 import { crosses } from "../story/line.js";
 import { monthsApart } from "../story/relations.js";
 import { MATCH } from "./matcher.js";
+import { checkCredit } from "../story/scenarios.js";
 
 export const CAP = {
   chars: 64000000, // all the text in a bundle, counted together; more refuses it
@@ -272,22 +273,30 @@ export function mightByRank(power) {
   return out;
 }
 
-/** A credit block checked as a file holds it, or null. For readers of capo-scenario files that keep it. */
+/** The two licences the shelf takes, by their id, as the credit names them. */
+const LICENCE_NAMES = { "CC-BY-4.0": "CC BY 4.0", "CC0-1.0": "CC0 1.0" };
+/**
+ * The scenario's credit, as capo-scenario holds it: {author, title, source, licence, licenceUrl, changes}, checked by
+ * checkCredit (src/story/scenarios.js), or null. Takes the middle form's credit (licence as {id, name, url}) or one
+ * already in the scenario's shape. A map credit goes with the author.
+ */
 export function keepCredit(c) {
   if (!c || typeof c !== "object" || Array.isArray(c)) return null;
-  const url = (u) => (typeof u === "string" && /^https:\/\/[^\s"'<>]+$/.test(u) ? u.slice(0, CAP.credit) : "");
-  const l = c.licence && typeof c.licence === "object" ? { id: str(c.licence.id, 40), name: str(c.licence.name, 80), url: url(c.licence.url) } : null;
-  const out = { title: str(c.title, CAP.credit), author: str(c.author, CAP.credit), map: str(c.map, CAP.credit), source: url(c.source), post: str(c.post, 40), licence: l && (l.id || l.name) ? l : null, changes: str(c.changes, CAP.credit) };
-  return out.title || out.author || out.licence ? out : null;
+  const l = c.licence && typeof c.licence === "object" ? c.licence : null, id = str(l?.id, 40);
+  const author = str(c.author, CAP.credit), map = str(c.map, CAP.credit);
+  return checkCredit({
+    author: map && map !== author ? (author ? `${author}; map: ${map}` : `Map: ${map}`) : author, title: str(c.title, CAP.credit), source: c.source,
+    licence: l ? LICENCE_NAMES[id.toUpperCase()] || str(l.name, 80) || id : c.licence, licenceUrl: l ? l.url : c.licenceUrl, changes: str(c.changes, CAP.credit),
+  });
 }
 /** Whether a credit's licence lets the scenario go on the shelf: CC BY 4.0 or CC0. */
-export const shareable = (c) => /^(CC-BY-4\.0|CC0-1\.0)$/i.test(c?.licence?.id || "");
+export const shareable = (c) => Object.values(LICENCE_NAMES).includes(c?.licence || "");
 
 /**
  * The capo-scenario a read bundle makes. match: matchAreas' result, or null on the stock world.
  * map: {countries: {code: name}, home: {province: code}} (home: who holds each province on our map).
  * Returns {ok: false, why} or {ok: true, scenario, report}. The scenario passes checkScenario; its `credit`
- * rides beside the fields checkScenario reads.
+ * is one of capo-scenario's own fields, which checkScenario keeps.
  */
 export function toScenario(form, match, map = { countries: {} }) {
   const no = (why) => ({ ok: false, why });
