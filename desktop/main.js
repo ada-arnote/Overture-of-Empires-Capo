@@ -4,7 +4,6 @@
 // plan (3.5): context isolation, a sandboxed page, one narrow bridge, no other network, every permission refused
 // unless a feature needs it.
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, safeStorage, screen, session, shell } from "electron";
-import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createSaves } from "./saves.js";
@@ -13,7 +12,8 @@ import { createAi, keyed } from "./ai.js";
 import { createAibridge } from "./aibridge.js";
 import { createWinstate, MIN, restore, settle } from "./winstate.js";
 import { about, LICENCE_URL, menu, shortcuts } from "./menu.js";
-import { createUpdates } from "./updates.js";
+import { CHANNEL, createUpdates } from "./updates.js";
+import { BRIDGE_SCRIPT, chooseGame, createServe, NO_UPDATE } from "./game.js";
 import { UPDATE_KEYS } from "./keys/update-keys.js";
 import { createQuit } from "./quit.js";
 import { SOURCE_URL, VERSION } from "../site/config.js";
@@ -25,27 +25,12 @@ const ROOT = path.dirname(HERE); // the repository: the same files the website s
 const SCHEME = "overture", ORIGIN = `${SCHEME}://app`;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".ogg": "audio/ogg", ".mp3": "audio/mpeg", ".csv": "text/csv; charset=utf-8", ".bin": "application/octet-stream", ".rl": "application/octet-stream" };
 
-// Which paths the app origin may serve. Takes the decoded URL path ("/site/index.html") and answers true or false.
-// It runs before the file system is touched; the realpath check in resolve() still runs after it.
-// Only the folders the shipped game reads: never docs, tests, tools, labs or anything hidden.
+// Which folders the app origin may serve (game.js's servable() checks each path against them, before the file system
+// is touched; the realpath check still runs after it). Only the folders the game reads: never docs, tests, tools,
+// labs or anything hidden. They are served from the chosen copy of the game (game.js): an installed update, or ROOT.
 const SHIPPED = new Set(["src", "site", "play", "maps", "shelf"]);
 // For work on the app only: OVERTURE_DEV=1 also serves test/, so the replay runner (test/replays.html) can run here.
 if (process.env.OVERTURE_DEV === "1" && !app.isPackaged) SHIPPED.add("test");
-function servable(p) {
-  if (/[\0\\:]|(^|\/)\./.test(p)) return false; // no null bytes, back slashes, drive letters, dotfiles or ..
-  return SHIPPED.has(p.split("/")[1]);
-}
-
-async function resolve(p) {
-  if (p.endsWith("/")) p += "index.html";
-  if (!servable(p) || !TYPES[path.extname(p).toLowerCase()]) return null;
-  try {
-    const base = await realpath(ROOT), full = await realpath(path.join(base, p));
-    if (!full.startsWith(base + path.sep) || !(await stat(full)).isFile()) return null; // no way out by links or ..
-    return full;
-  } catch { return null; }
-}
-
 protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
 
 // One copy of the app at a time: a second launch hands over to the first, which comes to the front, and quits.
@@ -129,20 +114,29 @@ async function open(winstate) {
     const saved = quit.track(winstate.save(settle(at, { ...w.getNormalBounds(), maximized: w.isMaximized() })));
     Promise.race([saved, new Promise((ok) => setTimeout(ok, 500))]).finally(() => { letGo = true; if (!w.isDestroyed()) w.close(); });
   });
-  // The first page that loads is a good start (depot/FORMAT.md, Failed starts); then the update check runs, in the background.
-  win.webContents.once("did-finish-load", () => { updates.started().then(() => updates.check()); });
+  // A good start (depot/FORMAT.md, Failed starts) is the first page loading whole from the installed version: the home
+  // page served, and no file refused for not matching its manifest. Then the update check runs, in the background.
+  win.webContents.once("did-finish-load", () => {
+    const good = game.fromDepot && served.home && !serve.broken();
+    (good ? updates.started() : Promise.resolve()).then(() => updates.check());
+  });
   win.loadURL(HOME);
 }
 
-app.whenReady().then(() => {
+// The copy of the game being served (game.js), chosen once as the app starts, after the start is counted.
+let game = null, serve = null;
+const served = { home: false };
+
+app.whenReady().then(async () => {
   if (!first) return;
   protocol.handle(SCHEME, async (req) => {
     const u = new URL(req.url);
-    if (u.host !== "app" || req.method !== "GET") return new Response("Not found", { status: 404 });
+    if (!serve || u.host !== "app" || req.method !== "GET") return new Response("Not found", { status: 404 });
     let p; try { p = decodeURIComponent(u.pathname); } catch { return new Response("Not found", { status: 404 }); }
-    const file = await resolve(p);
+    const file = await serve.read(p);
     if (!file) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
-    return new Response(await readFile(file), { headers: { "Content-Type": TYPES[path.extname(file).toLowerCase()], "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });
+    if (`${ORIGIN}${u.pathname}` === HOME) served.home = true;
+    return new Response(file.bytes, { headers: { "Content-Type": file.type, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });
   });
 
   // No page request leaves this computer. AI calls are made by the shell (bridge.ai.ask) with Node's fetch in this
@@ -159,7 +153,13 @@ app.whenReady().then(() => {
     return fn(...args);
   });
   const data = app.getPath("userData"), saves = createSaves(data);
-  updates = createUpdates({ root: path.join(data, "depot"), keys: UPDATE_KEYS, shell: app.getVersion(), shipped: VERSION, fetch: globalThis.fetch });
+  const depot = path.join(data, "depot");
+  updates = createUpdates({ root: depot, keys: UPDATE_KEYS, shell: app.getVersion(), shipped: VERSION, fetch: globalThis.fetch });
+  // Counted as a start first (two failed starts roll back), then the copy to serve is chosen, once.
+  await updates.starting();
+  game = await chooseGame({ depot, root: ROOT, keys: UPDATE_KEYS, shell: app.getVersion(), channel: CHANNEL });
+  serve = createServe(game, SHIPPED, TYPES);
+  if (game.fromDepot === false && game.why !== NO_UPDATE) updates.notice(`${game.why} The app runs the copy it came with.`);
   // Keys are encrypted by the system (DPAPI on Windows). On Linux, "basic_text" is a fixed password, not a keychain:
   // treated as no encryption, so no key is kept.
   const crypt = {
@@ -198,7 +198,7 @@ app.whenReady().then(() => {
   // adds the page token, which never reaches a page. A streamed answer comes back as bridge:aibridge.line events.
   // An AI app that starts the bridge itself runs this app as Node (ELECTRON_RUN_AS_NODE), as there is no node.exe.
   const aibridge = createAibridge({ root: data, makeBridge, loadTokens, createServer, fetch: globalThis.fetch,
-    script: path.join(ROOT, "tools", "capo-mcp.mjs"), runner: { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: "1" } } });
+    script: path.join(game.files?.has(BRIDGE_SCRIPT) ? game.base : ROOT, ...BRIDGE_SCRIPT.split("/")), runner: { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: "1" } } });
   const relays = new Map(); // call id -> AbortController
   handle("bridge:aibridge.start", () => aibridge.start());
   handle("bridge:aibridge.stop", () => aibridge.stop());
@@ -232,8 +232,6 @@ app.whenReady().then(() => {
     licence: () => { shell.openExternal(LICENCE_URL); },
   }, { dev: DEV });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-  // Counted as a start before the window opens; never waited for, so a slow disk does not hold play.
-  updates.starting();
   open(createWinstate(data));
 });
 
