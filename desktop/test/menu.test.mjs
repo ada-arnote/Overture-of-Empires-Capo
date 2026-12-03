@@ -54,14 +54,21 @@ test("developer tools only when asked for", () => {
   assert.equal(all(menu(on, { dev: true })).filter((i) => i.role === "toggleDevTools").length, 1);
 });
 
-test("the About box names the app, its maker, versions, licence and source", () => {
+test("the About box leads with the app, its version, maker, licence and source; the shell's numbers are one Details line at the end", () => {
   const a = about({ shell: "0.0.1", electron: "45.6.0", chrome: "140.0.1" });
   assert.equal(a.message, "Overture of Empires");
-  for (const words of [`Version ${VERSION}`, "Desktop app 0.0.1", "Arnote Studios", "AGPL-3.0-or-later", "version 3 or later", SOURCE_URL, "Electron 45.6.0", "Chromium 140.0.1", "Credits"]) assert.ok(a.detail.includes(words), words);
+  for (const words of [`Version ${VERSION}`, "Arnote Studios", "GNU Affero General Public License", "version 3 or later", SOURCE_URL, "Credits"]) assert.ok(a.detail.includes(words), words);
+  const lines = a.detail.split("\n").filter(Boolean);
+  assert.equal(lines[0], `Version ${VERSION}.`);
+  assert.equal(lines[1], "Made by Arnote Studios.");
+  assert.match(lines[2], /^This program is free software/);
+  assert.equal(lines[3], `Source code: ${SOURCE_URL}`);
+  assert.equal(lines.at(-1), "Details: desktop app 0.0.1, Electron 45.6.0, Chromium 140.0.1.");
+  assert.equal(lines.filter((l) => /Electron|Chromium/.test(l)).length, 1, "Electron and Chromium only in Details");
   assert.deepEqual(a.buttons, ["Close", "Source code", "Credits"]);
   // The update check's words, and an Install update button only when a version is ready.
   const off = about({}, { off: true, available: false, why: "Updates are off. No update address is set." });
-  assert.ok(off.detail.endsWith("\n\nUpdates are off. No update address is set."));
+  assert.ok(off.detail.includes("\n\nUpdates are off. No update address is set.\n\nDetails: "), "the update's words, then Details");
   assert.deepEqual(off.buttons, ["Close", "Source code", "Credits"]);
   const ready = about({}, { available: true, version: "1.2.0", why: "Version 1.2.0 is ready to install." });
   assert.deepEqual(ready.buttons, ["Close", "Source code", "Credits", "Install update"]);

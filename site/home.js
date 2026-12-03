@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The desktop app's home (site/home.html): the games, the newest saves in the app, the importer, and the app itself.
+// The desktop app's home (site/home.html): Continue (the games in progress and the newest saves in the app), the games,
+// the importer, and the app itself.
 // It uses only the bridge calls that info().can names. On the website it is never linked; there the page keeps its
 // plain note that it is the app's home, with a link to the front page.
 // Saves: each row under Continue links to its game with the save's id in the hash, "#open=<kind>/<file>.json". The page
 // checks the id and opens it the way its own list of saves does (site/savelist.js openHanded). Only the id goes in the
 // address, never the save itself.
+// Games in progress: each page keeps its game in this browser's storage, under the same origin as this page. The story game
+// keeps one under STORY_KEY and opens it on its own; each table game keeps one under capo-<key>-2 (site/table.js) and offers
+// it on its first screen as Continue. Home only reads them: it never writes or removes one.
 import { makeBridge } from "./bridge.js";
 import { VERSION } from "./config.js";
 import { guard } from "./guard.js";
@@ -33,6 +37,10 @@ export const pageOf = (key) => `${PLAY}${key}.html`;
 /** The save kinds the app keeps (desktop/saves.js KINDS). */
 export const KINDS = ["table", "story", "campaign", "ledger", "scenario"];
 export const NEWEST = 6;
+/** Where the story game keeps its game in progress (site/game.js KEEP), and where a table game keeps its own (site/table.js KEY). */
+export const STORY_KEY = "capo-game-1";
+export const tableKey = (key) => `capo-${key}-2`;
+const TABLE_GAMES = [...GAMES, ...EARLY].filter((g) => g.key !== "game");
 
 /** A small element tree: [tag, attributes, ...children], children being trees or text. */
 const h = (tag, attrs, ...kids) => [tag, attrs || {}, ...kids.filter((k) => k !== null && k !== undefined && k !== false)];
@@ -80,6 +88,49 @@ export function newest(lists, n = NEWEST) {
   return lists.flat().map(where).filter(Boolean).sort((a, b) => b.when - a.when || a.name.localeCompare(b.name)).slice(0, n);
 }
 
+const reading = (store, k) => { try { return JSON.parse(store?.getItem(k) || "null"); } catch { return null; } };
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** The date as the story game writes it: 4 March 1937. */
+export const dateWords = (iso) => { const d = new Date(`${iso}T00:00:00Z`); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }); };
+
+/**
+ * The games in progress kept in this browser, the story game first, then the table games in Home's order.
+ * Each is { key, game, line, page, who }: who is the story game's country code, for its name (see named()), else null.
+ * Only what reads as a game is listed; a kept game a page would not offer is left out.
+ */
+export function going(store) {
+  const out = [], story = reading(store, STORY_KEY)?.state;
+  if (story && typeof story === "object" && Number.isInteger(story.turn) && typeof story.player === "string" && story.player) {
+    const own = story.custom?.code === story.player ? story.custom.name : story.lands?.[story.player]?.name;
+    out.push({ key: "game", game: "Capo, the story game", who: story.player, name: typeof own === "string" && own ? own : "", turn: story.turn, date: typeof story.date === "string" ? story.date : "", made: !!story.world, page: pageOf("game") });
+  }
+  for (const g of TABLE_GAMES) {
+    const k = reading(store, tableKey(g.key));
+    if (!k || typeof k.save !== "string" || !Array.isArray(k.kinds) || !k.kinds.length || k.kinds.includes("away")) continue;
+    let f;
+    try { f = JSON.parse(k.save); } catch { continue; }
+    if (!f || f.game === undefined || !Array.isArray(f.moves)) continue;
+    const n = f.moves.length;
+    out.push({ key: g.key, game: g.name, who: null, line: n ? `${plural(n, "move")} in.` : "Just begun.", page: pageOf(g.key) });
+  }
+  return out;
+}
+
+/** The story game's line, once its country has a name: "Poland, turn 12, 4 March 1937." */
+export function storyLine(s, countries = {}) {
+  const who = s.name || (Object.hasOwn(countries, s.who) && typeof countries[s.who] === "string" ? countries[s.who] : s.who);
+  return `${who}, turn ${s.turn}${s.date && dateWords(s.date) ? `, ${dateWords(s.date)}` : ""}.`;
+}
+
+/** One game in progress under Continue. The story game opens it on its own; a table game shows it as Continue on its first screen. */
+export function goingRow(g) {
+  const story = g.key === "game";
+  return h("li", { class: "h-save h-going" },
+    h("h3", {}, g.game),
+    h("p", {}, story ? g.line : `${g.line} Open it, then press Continue.`),
+    h("a", { class: "btn small", href: g.page }, story ? "Continue" : "Open", h("span", { class: "vh" }, `: ${g.game}`)));
+}
+
 /** One row under Continue. */
 export function saveRow(s, when = whenWords) {
   return h("li", { class: "h-save" },
@@ -92,7 +143,7 @@ export function saveRow(s, when = whenWords) {
  * What the page shows, from the bridge and the shell's own update call. Each call is made only when can names it.
  * Answers { app: false } on the website, or { app: true, version, can, saves (null when not listable or it failed), update }.
  */
-export async function gather(b, up) {
+export async function gather(b, up, store = null, countries = null) {
   let info;
   try { info = await b.info(); } catch { info = null; }
   if (!info || info.kind !== "desktop") return { app: false };
@@ -102,9 +153,23 @@ export async function gather(b, up) {
     try { saves = newest(await Promise.all(KINDS.map((k) => b.saves.list(k).catch(() => [])))); } catch { saves = null; }
   }
   if (has("update.status") && up?.status) {
-    try { update = (await up.status())?.why || null; } catch { update = "The update check did not answer."; }
+    try { update = updateWords(await up.status()); } catch { update = null; }
   }
-  return { app: true, version: String(info.version || ""), can, saves, update };
+  const now = going(store);
+  const story = now.find((g) => g.key === "game");
+  if (story) {
+    let names = {};
+    if (!story.name && !story.made && countries) { try { names = (await countries()) || {}; } catch { names = {}; } }
+    story.line = storyLine(story, names);
+  }
+  return { app: true, version: String(info.version || ""), can, saves, update, going: now };
+}
+
+/** The update check's words for Home: only news a player can act on. "Off", "not checked yet" and failures stay in About. */
+export function updateWords(st) {
+  if (!st || typeof st !== "object") return null;
+  if (st.available && typeof st.version === "string") return `Version ${st.version} is ready. Install it from Help, About.`;
+  return typeof st.why === "string" && /^Version \S+ is installed\./.test(st.why) ? st.why : null;
 }
 
 /** Builds a tree into real elements. Text is always text: nothing is read as markup. */
@@ -116,7 +181,8 @@ export function build(doc, t) {
   return e;
 }
 
-/** Fills the page. d is gather()'s answer. */
+/** Fills the page. d is gather()'s answer. Continue leads when there is something to go back to; when there is not, it says
+ *  so in one line, after Play. */
 export function show(doc, d) {
   const $ = (id) => doc.getElementById(id), fill = (id, trees) => $(id).replaceChildren(...trees.map((t) => build(doc, t)));
   if (!d.app) return; // the website: the note in the page stays, and nothing else shows
@@ -124,15 +190,29 @@ export function show(doc, d) {
   $("app").hidden = false;
   fill("games", GAMES.map(card));
   fill("early", EARLY.map(early));
-  if (d.saves === null) { $("saves-say").textContent = d.can.includes("saves.list") ? "The app's saves could not be listed." : "This version of the app cannot list saves."; }
-  else if (!d.saves.length) $("saves-say").textContent = "No saves in the app yet. A game you save shows here.";
-  else { $("saves-say").textContent = "Your newest saves, newest first."; fill("saves", d.saves.map((s) => saveRow(s))); }
-  $("version").textContent = `Version ${VERSION}.${d.version ? ` Desktop app ${d.version}.` : ""}`;
-  $("update").textContent = d.update || (d.can.includes("update.status") ? "No word from the update check yet." : "This version of the app does not check for updates.");
+  const now = d.going || [], saves = d.saves || [];
+  fill("going", now.map(goingRow));
+  fill("saves", saves.map((s) => saveRow(s)));
+  $("going").hidden = !now.length;
+  $("saves").hidden = !saves.length;
+  $("saves-h").hidden = !saves.length || !now.length; // a heading only to tell the two lists apart
+  const none = !now.length && !saves.length;
+  if (none) $("play").after($("go")); // nothing to continue: Play leads, and Continue is one line under it
+  $("saves-say").textContent = none
+    ? (d.saves === null && d.can.includes("saves.list") ? "No game in progress. The app's saves could not be listed." : "No game in progress or saved yet.")
+    : d.saves === null && d.can.includes("saves.list") ? "The app's saves could not be listed." : "";
+  $("saves-say").hidden = !$("saves-say").textContent;
+  $("version").textContent = `This is version ${VERSION} of Overture of Empires.`;
+  $("update").textContent = d.update || "";
+  $("update").hidden = !d.update;
 }
 
 if (globalThis.document?.getElementById("app")) {
   guard();
   // the shell's update call is read from the shell itself: the pages' bridge (site/bridge.js) does not pass it on
-  gather(makeBridge(), globalThis.bridge?.update).then((d) => show(document, d));
+  let store = null;
+  try { store = globalThis.localStorage; } catch { /* storage is off: nothing in progress can be read */ }
+  // the story game's country by name, from the map it is played on; only fetched when a story game is in progress
+  const countries = () => fetch("../maps/world.json").then((r) => (r.ok ? r.json() : null)).then((w) => w?.countries || {});
+  gather(makeBridge(), globalThis.bridge?.update, store, countries).then((d) => show(document, d));
 }

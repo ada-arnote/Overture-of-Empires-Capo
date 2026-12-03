@@ -29,7 +29,15 @@
   </section>
 
   <div id="app" hidden>
-    <section aria-labelledby="play-h">
+    <section id="go" aria-labelledby="go-h">
+      <h2 id="go-h">Continue</h2>
+      <p id="saves-say" role="status">Looking for your games.</p>
+      <ul class="h-saves" id="going" hidden></ul>
+      <h3 id="saves-h" class="h-sub" hidden>Saved in the app</h3>
+      <ul class="h-saves" id="saves" hidden></ul>
+    </section>
+
+    <section id="play" aria-labelledby="play-h">
       <h2 id="play-h">Play</h2>
       <ul class="h-games" id="games"></ul>
       <div class="h-early-box">
@@ -39,23 +47,17 @@
       </div>
     </section>
 
-    <section aria-labelledby="go-h">
-      <h2 id="go-h">Continue</h2>
-      <p id="saves-say" role="status">Looking for saves.</p>
-      <ul class="h-saves" id="saves"></ul>
-    </section>
-
     <section aria-labelledby="import-h">
       <h2 id="import-h">Import</h2>
-      <p>Bring a scenario from another game into Capo. On Capo's first screen, choose Import from another game.</p>
-      <p><a class="btn" href="../play/game.html">Go to Capo to import</a></p>
+      <p>Bring a scenario from another game into Capo, or write your own.</p>
+      <p><a class="btn" href="../play/game.html#import">Import a scenario</a></p>
     </section>
 
     <section aria-labelledby="app-h">
       <h2 id="app-h">The app</h2>
       <ul class="h-facts">
-        <li id="version">Version</li>
-        <li id="update">Looking for word from the update check.</li>
+        <li id="version">Overture of Empires.</li>
+        <li id="update" hidden></li>
         <li>About and Keyboard shortcuts are in the Help menu. Press Alt to reach the menu.</li>
         <li>Overture of Empires: Coda is coming later.</li>
       </ul>

@@ -4,6 +4,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- Desktop app: Home leads with Continue, listing the story game and table games in progress as well as saves; its developer numbers are gone. Import opens Capo's import screen. Write your own keeps your text as a draft through Back. Help, About and Keyboard shortcuts open as the app's own page, with each game's keys.
 - Fairness sweep, 3 December 2026, after the engine changes (needs, line, gate): `node tools/fair.mjs banners` and `glass`, 1,000 normal-bot games a row, wins by seat in %, spread in points. Every row passes the 10-point line; rows of 8 or more are near it. The replay corpus passes unchanged.
 
   | Game | Rules | 2 | 3 | 4 | 5 | 6 | Spreads |

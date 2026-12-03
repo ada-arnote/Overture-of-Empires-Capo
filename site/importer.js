@@ -4,6 +4,8 @@
 // rewritten or dropped, and whose work it is), optionally have the player's AI rewrite the prose, edit the title and
 // blurb, then save. Or write your own: a title, a date, a world, house rules and countries (src/import/owntext.js).
 // The file is read in this page and sent nowhere. With an AI, only the prose goes to it.
+// Your own text is a draft until it is saved as a scenario: kept in this page's memory and in this browser's storage
+// (DRAFT_KEY) as it is typed, so Back and closing the page lose nothing. Only Discard, asked first, throws it away.
 import { FILE_MOST, finish, importBundle, ourMap, rewrite, rewriteParts } from "../src/import/flow.js";
 import { bundleFromZip, isZip } from "../src/import/zip.js";
 import { OWN, OWN_CALLS, ownText } from "../src/import/owntext.js";
@@ -20,17 +22,61 @@ const land = (x) => { if (!/^(BUTTON|INPUT|TEXTAREA|SELECT)$/.test(x.tagName)) x
 /** A disclosure's line, tall enough to press (44 px). */
 const tall = (x) => { Object.assign(x.style, { minHeight: "44px", boxSizing: "border-box", paddingBlock: "10px", cursor: "pointer" }); return x; };
 
+/** Where an opened scenario came from, by its id: the words the story game's list of starts shows beside it. */
+export function cameFrom(id) {
+  const s = typeof id === "string" ? id : "";
+  if (s.startsWith("shelf-")) return "From the community shelf";
+  if (s.startsWith("own-")) return "Written by you";
+  if (s.startsWith("import-")) return "Imported";
+  return "From a file";
+}
+
+/** Your own text's draft: the form's fields, as typed. */
+export const DRAFT_KEY = "capo-own-draft-1";
+export const DRAFT_FIELDS = ["title", "start", "world", "rules", "countries"];
+let held = null; // this page's memory of the draft, for the session
+const own = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+/** A draft as it is kept, or null for one with nothing typed. Only known fields, only text, each cut to its field's length. */
+export function cleanDraft(d) {
+  if (!d || typeof d !== "object") return null;
+  const most = { title: OWN.title, start: OWN.date, world: OWN.world, rules: OWN.rules, countries: OWN.list }, out = {};
+  for (const k of DRAFT_FIELDS) out[k] = typeof d[k] === "string" ? d[k].slice(0, most[k] || 4000) : "";
+  out.invented = d.invented === true;
+  if (typeof d.ai === "boolean") out.ai = d.ai;
+  return DRAFT_FIELDS.some((k) => out[k].trim()) ? out : null;
+}
+/** The draft: read, kept and dropped, in the page's memory and in store (localStorage). Storage that is off or full only loses
+ *  the copy that outlives the page. */
+export function drafts(store = own()) {
+  return {
+    read() {
+      if (held) return held;
+      try { held = cleanDraft(JSON.parse(store?.getItem(DRAFT_KEY) || "null")); } catch { held = null; }
+      return held;
+    },
+    keep(d) {
+      held = cleanDraft(d);
+      try { if (held) store?.setItem(DRAFT_KEY, JSON.stringify(held)); else store?.removeItem(DRAFT_KEY); } catch { /* kept for this session only */ }
+      return held;
+    },
+    drop() { held = null; try { store?.removeItem(DRAFT_KEY); } catch { /* nothing kept to drop */ } },
+  };
+}
+
 /**
  * The import screen. o: {el, button, toast, back(), save(scenario) -> Promise, ai: {ask(prompt) -> Promise<text>} or null}.
  * Returns the element to show.
  */
 export function importView(o) {
+  const draft = o.drafts || drafts();
+  /** Back to the first screen: a draft stays, and the page says so. */
+  const leave = () => { if (draft.read()) o.toast?.("Your text is kept as a draft."); o.back(); };
   const { el, button } = o, box = el("div", undefined, "importer"), say = el("p", "", "note");
   say.setAttribute("role", "status");
   const file = el("input"); file.type = "file"; file.accept = ".json,.zip,application/json,application/zip"; file.hidden = true;
   file.setAttribute("aria-label", "Bundle file");
   const pick = button("Choose a bundle file", () => file.click(), "go"), backRow = el("div", undefined, "row");
-  backRow.append(pick, button("Write your own", () => ownForm()), button("Back", o.back), file);
+  backRow.append(pick, button(draft.read() ? "Go on with your draft" : "Write your own", () => ownForm()), button("Back", leave), file);
   const shown = el("div");
   box.append(el("h2", "Import a scenario from another game"),
     el("p", "Choose a scenario bundle saved by another game, as a .json file or a .zip holding one. The file is read here and sent nowhere.", "note"),
@@ -170,8 +216,25 @@ export function importView(o) {
     inv.type = "checkbox"; inv.id = "own-invented"; il.htmlFor = "own-invented"; il.append(inv, " The world is invented, not ours");
     const useAI = el("input"), al = el("label");
     useAI.type = "checkbox"; useAI.id = "own-ai"; useAI.checked = !!o.ai; al.htmlFor = "own-ai"; al.append(useAI, ` Let your AI shape it (${OWN_CALLS} calls at most)`);
-    const row = el("div", undefined, "row");
+    // the draft: put back as it was left, and kept as it is typed
+    const fields = { title, start, world, rules, countries }, was = draft.read();
+    if (was) { for (const k of DRAFT_FIELDS) fields[k].value = was[k]; inv.checked = was.invented; if (o.ai && typeof was.ai === "boolean") useAI.checked = was.ai; }
+    const typed = () => ({ ...Object.fromEntries(DRAFT_FIELDS.map((k) => [k, fields[k].value])), invented: inv.checked, ai: useAI.checked });
+    const keepNow = () => { draft.keep(typed()); drop.hidden = !draft.read(); };
+    for (const f of [...Object.values(fields), inv, useAI]) { f.addEventListener("input", keepNow); f.addEventListener("change", keepNow); }
+    const row = el("div", undefined, "row"), drop = button("Discard the draft", () => sureDrop(), "plain"), sure = el("div", undefined, "row");
+    drop.hidden = !was;
+    sure.hidden = true;
+    /** Discard asks first, in the page: the text cannot be brought back. */
+    const sureDrop = () => {
+      const yes = button("Discard it", () => { draft.drop(); for (const k of DRAFT_FIELDS) fields[k].value = ""; inv.checked = false; sure.hidden = true; drop.hidden = true; say.textContent = "The draft is gone."; title.focus(); }, "go");
+      const no = button("Keep it", () => { sure.hidden = true; drop.focus(); });
+      const ask = el("p", "Discard your text? It cannot be brought back.");
+      ask.setAttribute("role", "alert");
+      sure.replaceChildren(ask, yes, no); sure.hidden = false; no.focus();
+    };
     row.append(button("Make the scenario", async () => {
+      keepNow();
       say.textContent = useAI.checked && o.ai ? `Asking your AI. This takes ${plural(OWN_CALLS, "call")} at most.` : "Making the scenario.";
       let map;
       try { map = await ourWorld(); } catch (e) { say.textContent = e.message; return; }
@@ -179,8 +242,8 @@ export function importView(o) {
       if (!r.ok) { say.textContent = r.why; return; }
       say.textContent = r.why ? `The AI stopped: ${r.why} Your text, cut to length, stands where it did not answer.` : `Made: ${r.scenario.title}. Check the receipt, then save.`;
       ownReceipt(r, map);
-    }, "go"), button("Back", o.back));
-    shown.replaceChildren(el("h3", "Your own text"), tl, title, dl, start, wl, world, rl, rules, cl, countries, il, ...(o.ai ? [al] : [el("p", "No AI is connected, so your text is cut to length and marked not rewritten. Countries are matched to ours by name.", "note")]), row);
+    }, "go"), button("Back", () => { keepNow(); leave(); }), drop);
+    shown.replaceChildren(el("h3", "Your own text"), el("p", "What you type is kept as a draft until you save the scenario.", "note"), tl, title, dl, start, wl, world, rl, rules, cl, countries, il, ...(o.ai ? [al] : [el("p", "No AI is connected, so your text is cut to length and marked not rewritten. Countries are matched to ours by name.", "note")]), row, sure);
     title.focus();
   }
   function ownReceipt(r, map) {
@@ -209,7 +272,8 @@ export function importView(o) {
       if (!done.ok) { say.textContent = done.why; return; }
       say.textContent = "Saving.";
       await o.save(done.scenario);
-    }, "go"), button("Back", o.back));
+      draft.drop(); // saved as a scenario: the draft has done its work
+    }, "go"), button("Back to your text", () => ownForm()));
     return [el("h3", "Title and blurb"), tl, title, bl, blurb, saveRow];
   }
   return box;
