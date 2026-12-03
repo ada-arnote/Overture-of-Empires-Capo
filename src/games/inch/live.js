@@ -12,11 +12,21 @@ export const NONE = -1, PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], TICK_M
 export const LIVE_MAPS = ["world", "continents", "islands"];
 const START = 30, GOAL = 80, RANGE = 9, DEAL = 12, SPREAD = 14, EVEN = 12;
 /** The ages start at these ticks, by map, each set at a share of how long its games run (the world's longest, continents' shortest),
- *  so that nearly every game sees Age II and the longer ones Age III. The world's Age III comes at 4:00 (version 12; it was 5:00),
- *  so a newcomer's Gentle game, won in a median of about four minutes, reaches it. In the last the goal eases a point every EASE ticks down to LOW.
+ *  so that nearly every game sees Age II and the longer ones Age III. Since version 13 the world's Age III comes at 7:00 (it was 4:00),
+ *  and the goal can be reached only then (the seal). In the last age the goal eases a point every EASE ticks (10 seconds; it was 30)
+ *  down to LOW (half the land; it was 66%), so a long last age ends by 12 minutes or so.
  *  SAFE: the safety end, 30 minutes. WIND: how long Second wind lasts. */
-export const AGE_AT = { world: [0, 240, 480], continents: [0, 150, 300], islands: [0, 180, 420] }, EASE = 60, LOW = 66, SAFE = 3600, WIND = 120;
+export const AGE_AT = { world: [0, 360, 840], continents: [0, 300, 600], islands: [0, 330, 660] }, EASE = 20, LOW = 50, SAFE = 3600, WIND = 120;
 export const agesOf = (p) => AGE_AT[p.map] || AGE_AT.world;
+/** The arc of a game (version 13), for every real-time game but The Ink Dries, which keeps its own short rules.
+ *  empty: what a cell of empty land costs (it was 2), so the land rush lasts long enough to read the tips; root: growth from land is the
+ *  whole square root of land times this, in tenths (it was a tenth of the land), so a big nation grows slower for its size and the start
+ *  does not decide the game; front: an attack takes a cell a tick for this many cells of its front (it was 4); soak: the most cells an
+ *  encircled piece gives up a tick (it was its whole outer ring); lead: once a nation holds this share of the land (in hundredths) the
+ *  bots beside it see it as the one to stop, and look on its strength as mob tenths of what it is. */
+export const ARC = { empty: 6, hold: 5, root: 100, save: 9, front: 8, soak: 4, lead: 25, mob: 6 };
+/** The whole square root, in whole numbers only (no Math.sqrt, which may differ between machines): Newton's steps down from above. */
+const iroot = (n) => { if (n < 2) return n; let x = 1; while (x * x < n) x *= 2; for (let y = Math.floor((x + Math.floor(n / x)) / 2); y < x; y = Math.floor((x + Math.floor(n / x)) / 2)) x = y; return x; };
 /** The Ink Dries. nations: how many; from: the tick the page starts to dry; span: ticks to dry it all, though a tenth (core) stays wet;
  *  goal: the share of the wet land that wins; fade: ticks before land cut off from its capital fades; wall: what the capital and its ring cost, times. */
 export const DRIES = { nations: 12, from: 120, span: 600, core: 10, goal: 65, fade: 20, wall: 3 };
@@ -53,14 +63,14 @@ export function pactWhy(p, b, o) {
 
 // ---- the one table of attributes: read by the rules, the bots and the rules sheet. Whole numbers, or [top, bottom] fractions ----
 /** Inks. empty: one empty cell in this many costs you 1 less; guard: what your land costs others more; reach: cells more a tick for each attack;
- *  land: a landing's price as a fraction of the cell; sail: sea cells more for boats; top: your limit as a fraction; each: growth per place. */
+ *  land: a landing's price as a fraction of the cell; sail: sea cells more for boats; top: your limit as a fraction; each: growth per place, or a fraction of the places held. */
 export const INKS = [
   { id: "lampblack", name: "Lampblack", rgb: [44, 44, 48], empty: 5, line: "Every fifth cell of empty land you take costs 1 less." },
   { id: "irongall", name: "Iron gall", rgb: [86, 98, 118], guard: 1, line: "Your land costs others 1 more to take." },
   { id: "vermilion", name: "Vermilion", rgb: [212, 70, 46], reach: 1, line: "Each of your attacks takes 1 more cell a tick." },
-  { id: "indigo", name: "Indigo", rgb: [58, 66, 158], land: [1, 1], sail: 6, top: [11, 10], line: "Landings cost only the cell, not double; your boats reach 6 cells further; your limit is a tenth higher." },
+  { id: "indigo", name: "Indigo", rgb: [58, 66, 158], land: [1, 1], sail: 6, top: [6, 5], line: "Landings cost only the cell, not double; your boats reach 6 cells further; your limit is a fifth higher." },
   { id: "sepia", name: "Sepia", rgb: [132, 92, 56], top: [6, 5], line: "Your limit is a fifth higher." },
-  { id: "gold", name: "Gold leaf", rgb: [216, 174, 60], each: 1, line: "+1 growth for each place you hold." },
+  { id: "gold", name: "Gold leaf", rgb: [216, 174, 60], each: [1, 2], line: "+1 growth for every two places you hold." },
 ];
 /** Places, dealt by the seed, one per `rate` land cells, never within 6 cells of a bot's start. */
 export const PLACES = [
@@ -197,20 +207,23 @@ const part = (x, f) => (f ? Math.floor((x * f[0]) / f[1]) : x);
 /** The most strength a nation can hold: land, cities and archives, then its ink and its mark. */
 export const maxOf = (p, s) => part(part(40 + 4 * p.land[s] + 80 * cities(p, s) + PLACES[3].top * held(p, s, 3), inkOf(p, s).top), markOf(p, s).top);
 /** Growth each half second: land, saving, cities, wells, gold leaf and Full pot; doubled while Second wind blows. */
-export const gainOf = (p, s) => (1 + Math.floor(p.land[s] / 10) + Math.floor(p.troops[s] / 60) + cities(p, s) + PLACES[0].grow * held(p, s, 0) + (inkOf(p, s).each || 0) * held(p, s) + (markOf(p, s).grow || 0)) * (p.wind?.[s] > p.tick ? 2 : 1);
+export const gainOf = (p, s) => (1 + (p.dries ? Math.floor(p.land[s] / 10) + Math.floor(p.troops[s] / 60) : Math.floor(iroot(p.land[s] * ARC.root) / 10) + Math.floor(iroot(p.troops[s] * ARC.save) / 10)) + cities(p, s) + PLACES[0].grow * held(p, s, 0) + (Array.isArray(inkOf(p, s).each) ? part(held(p, s), inkOf(p, s).each) : (inkOf(p, s).each || 0) * held(p, s)) + (markOf(p, s).grow || 0)) * (p.wind?.[s] > p.tick ? 2 : 1);
 /** What a cell costs `by` to take: more for hills, more where the owner holds much strength on little land, and the owner's guards.
  *  k: how many cells the attack has taken so far; for lampblack one empty cell in every `empty` costs 1 less. */
 export function costOf(p, b, i, by, k = 0) {
   const o = p.owner[i], hill = b.hill[i] ? 3 : 0;
   const e = inkOf(p, by).empty;
-  if (o === NONE) return 2 + hill - (e && (k + 1) % e === 0 ? 1 : 0);
+  if (o === NONE) return (p.dries ? 2 : ARC.empty) + hill - (e && (k + 1) % e === 0 ? 1 : 0);
   let tower = 0;
   for (const [at, k] of p.places) if (k === 2 && p.owner[at] === o && (at === i || b.near[at].includes(i))) { tower = PLACES[2].guard; break; }
-  const price = 2 + hill + Math.floor(p.troops[o] / Math.max(1, p.land[o])) + (inkOf(p, o).guard || 0) + tower, c = p.cap ? p.cap[o] : NONE;
+  const price = (p.dries ? 2 : ARC.hold) + hill + Math.floor(p.troops[o] / Math.max(1, p.land[o])) + (inkOf(p, o).guard || 0) + tower, c = p.cap ? p.cap[o] : NONE;
   return c >= 0 && (c === i || b.near[c].includes(i)) ? price * DRIES.wall : price;
 }
-/** The share of the land that wins: 80%, easing a point every 30 seconds of the last age, down to 66%. */
+/** The share of the land that wins: 80%, easing a point every 10 seconds of the last age, down to 50%. */
 export const goalPercent = (p) => { if (p.dries) return DRIES.goal; const at = agesOf(p)[2]; return p.ease && p.tick > at ? Math.max(LOW, GOAL - Math.floor((p.tick - at) / EASE)) : GOAL; };
+/** The seal (version 13): with the ages on, the goal can be reached only in the last age; before it the most land wins nothing yet.
+ *  Being the last one left still wins at any time. */
+export const sealed = (p) => !!p.ages && !p.dries && p.tick < agesOf(p)[2];
 export const goalOf = (p) => Math.ceil((wetOf(p) * goalPercent(p)) / 100);
 
 /** Who borders whom: for each nation, the set of owners beside its land (NONE for empty land). */
@@ -256,7 +269,7 @@ function spared(p, s, h = p.human) {
 
 /** The bots: each has a temper drawn at the start, and leans the way its ink pulls. They act now and then, never on every tick. */
 function think(p, b, dice, borders, events) {
-  const t = tier(p);
+  const t = tier(p), lead = leaderOf(p);
   for (let s = 0; s < p.troops.length; s++) {
     if (person(p, s) || !p.land[s] || dice.below(t.every)) continue;
     const ink = inkOf(p, s), top = maxOf(p, s), card = p.ages && p.tick >= agesOf(p)[2] && p.card[s] < 0;
@@ -266,21 +279,29 @@ function think(p, b, dice, borders, events) {
     const near = [...borders[s]], amount = Math.floor((p.troops[s] * (30 + p.temper[s] * 10)) / 100);
     // how strong a rival looks: you may look stronger than you are, and during the truce you are left alone; gold leaf and sepia see a rival with a place near as weaker
     const rivals = near.filter((o) => o !== NONE && !(person(p, o) && spared(p, s, o))), greedy = ink.each || ink.id === "sepia";
-    const looks = (o) => { const x = person(p, o) ? Math.floor((p.troops[o] * t.you) / 10) : p.troops[o]; return greedy && p.places.length && placeNear(p, b, s, o) ? Math.floor((x * 9) / 10) : x; };
+    const looks = (o) => { let x = person(p, o) ? Math.floor((p.troops[o] * t.you) / 10) : p.troops[o]; if (o === lead) x = Math.floor((x * ARC.mob) / 10); return greedy && p.places.length && placeNear(p, b, s, o) ? Math.floor((x * 9) / 10) : x; };
     if (near.includes(NONE) && (!rivals.length || dice.below(ink.empty ? 6 : 3))) { send(p, s, NONE, amount, events); continue; }
-    const weak = rivals.length ? rivals.reduce((x, y) => (looks(y) * Math.max(1, p.land[x]) < looks(x) * Math.max(1, p.land[y]) ? y : x)) : null;
-    const edge = (p.temper[s] > 2 ? t.bold : t.dare) - (ink.reach || ink.guard ? 1 : 0); // vermilion and iron gall dare with a tenth less
-    if (weak !== null && p.troops[s] * 10 > looks(weak) * edge) {
+    // the nation running away with the map is the one to stop: a bot beside it with strength to spare pushes at it before anyone else
+    const weak = rivals.includes(lead) && p.troops[s] * 10 >= top * 5 ? lead : rivals.length ? rivals.reduce((x, y) => (looks(y) * Math.max(1, p.land[x]) < looks(x) * Math.max(1, p.land[y]) ? y : x)) : null;
+    const edge = (p.temper[s] > 2 ? t.bold : t.dare) - (ink.guard ? 1 : 0); // iron gall dares with a tenth less (vermilion did too before version 13, and lost by it)
+    if (weak !== null && (weak === lead ? p.troops[s] * 10 > Math.floor(looks(weak) / Math.max(1, p.land[weak])) * edge * 4 : p.troops[s] * 10 > looks(weak) * edge)) {
       if (card && p.card[s] < 0) { p.card[s] = 0; p.armed[s] = 1; } // Flood goes at the weakest neighbour
       send(p, s, weak, amount, events);
       continue;
     }
     // nothing on foot worth taking: once full (indigo sooner), take to the boats, or else push at the weakest anyway
-    if (!full && !ink.sail) continue;
+    if (!full && !(ink.sail && p.troops[s] * 2 >= top)) continue; // indigo sails sooner: from half its limit (since version 13; before, at any strength)
     if (p.boats && !near.includes(NONE) && sail(p, b, s, events)) continue;
     if (!full) continue;
     if (weak !== null && !(t.spare && person(p, weak))) send(p, s, weak, amount, events);
   }
+}
+
+/** The nation the bots band against: the one holding the most land, once that is ARC.lead hundredths of the land still counted. Never in The Ink Dries. */
+export function leaderOf(p) {
+  if (p.dries || p.phase !== "play" || (p.ages && p.tick >= agesOf(p)[2])) return NONE; // in the last age it is every nation for itself
+  const top = p.land.reduce((x, v, s) => (v > p.land[x] ? s : x), 0);
+  return p.land[top] * 100 >= wetOf(p) * ARC.lead ? top : NONE;
 }
 
 /** A bot sends half its strength by boat to the nearest coast it can take. Changes p. Returns whether it sailed. */
@@ -311,7 +332,8 @@ function land(p, b, s, at, troops, events) {
 }
 
 /** Encircled land soaks through: a region of one owner, or of empty land, whose every neighbour is one nation's land (no sea,
- *  no edge of the map) passes its outer ring to that nation, one ring a tick. A landing on the ring breaks the circle; your land does not soak during the truce. Changes p. */
+ *  no edge of the map) passes its outer ring to that nation, one ring a tick (since version 13 at most ARC.soak cells of it a tick, the
+ *  first in the game's own order, but in The Ink Dries). A landing on the ring breaks the circle; your land does not soak during the truce. Changes p. */
 function soak(p, b, fell, events) {
   const seen = new Uint8Array(b.n), ring = [], rank = dryRank(b), k = driedOf(p);
   for (const i of b.dry) {
@@ -328,7 +350,10 @@ function soak(p, b, fell, events) {
         if (x === o) { if (!seen[m]) { seen[m] = 1; list.push(m); } } else if (by === -2) by = x; else if (by !== x) by = -3;
       }
     }
-    if (by >= 0 && !(person(p, o) && (p.tick < tier(p).truce || by === pactOn(p, o))) && !(person(p, by) && o !== NONE && o === pactOn(p, by))) for (const c of list) if (b.near[c].some((m) => p.owner[m] === by)) ring.push(c, by);
+    if (by < 0 || (person(p, o) && (p.tick < tier(p).truce || by === pactOn(p, o))) || (person(p, by) && o !== NONE && o === pactOn(p, by))) continue;
+    const outer = list.filter((c) => b.near[c].some((m) => p.owner[m] === by));
+    if (!p.dries && outer.length > ARC.soak) outer.sort((x, y) => p.order[x] - p.order[y]).length = ARC.soak;
+    for (const c of outer) ring.push(c, by);
   }
   const closing = new Map(); // who is soaking up a person's land this tick
   for (let k = 0; k < ring.length; k += 2) {
@@ -418,7 +443,7 @@ function tick(p, b, dice, events) {
   }
   const done = [], fell = new Map(); // who last took land from each nation this tick
   p.attacks.forEach((a, k) => {
-    const list = [...new Set(front[k])].sort((x, y) => p.order[x] - p.order[y]), many = Math.max(2, Math.ceil(list.length / 4)) + (inkOf(p, a.by).reach || 0) + (markOf(p, a.by).reach || 0);
+    const list = [...new Set(front[k])].sort((x, y) => p.order[x] - p.order[y]), many = Math.max(2, Math.ceil(list.length / (p.dries ? 4 : ARC.front))) + (inkOf(p, a.by).reach || 0) + (markOf(p, a.by).reach || 0);
     let taken = 0;
     for (const i of list) {
       if (taken >= many || p.owner[i] !== a.to) continue;
@@ -439,7 +464,7 @@ function tick(p, b, dice, events) {
   for (let s = 0; s < p.troops.length; s++) if (!p.land[s] && p.alive[s]) { p.alive[s] = 0; p.attacks = p.attacks.filter((a) => a.by !== s && a.to !== s); events.push({ kind: "out", seat: s, by: fell.has(s) ? fell.get(s) : NONE }); }
   // losing all your land does not end the game: you are out, and the others play on
   const top = p.land.reduce((x, v, s) => (v > p.land[x] ? s : x), 0);
-  if (p.land[top] >= goalOf(p)) return finish(p, [top], "held most of the map", events);
+  if (p.land[top] >= goalOf(p) && !sealed(p)) return finish(p, [top], "held most of the map", events);
   if (p.alive.filter(Boolean).length === 1) return finish(p, [top], "the only one left", events);
   if (p.limit && p.tick >= p.limit) return finish(p, [top], "held the most land when time ran out", events);
   return undefined;

@@ -5,6 +5,7 @@
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
 import { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } from "../src/story/shelf.js";
 import { SOURCE_URL } from "./config.js";
+import { SAVE_NAMES, webBridge } from "./bridge.js";
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -111,11 +112,7 @@ export function shareView({ type, game, data, result, from, title = "", about = 
     const r = checkEntry(entry), text = JSON.stringify(entry, null, 1);
     if (!r.ok) { say.textContent = r.why; return; }
     if (text.length > LIMIT.file[type]) { say.textContent = `That is larger than the shelf takes (${Math.round(text.length / 1000)} of ${LIMIT.file[type] / 1000} thousand characters).`; return; }
-    const a = el("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    a.download = `${entry.id}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    webBridge().saves.write("shelf", SAVE_NAMES.shelf(entry), text); // always a real file, even in the desktop app: it is for uploading
     say.textContent = `Saved as ${entry.id}.json.`;
     offer(entry);
   }, "main");

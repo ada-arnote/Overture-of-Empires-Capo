@@ -1,0 +1,16 @@
+{
+  "name": "overture-of-empires",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Overture of Empires: the desktop app (phase 0 spike)",
+  "author": "Arnote Studios",
+  "license": "AGPL-3.0-or-later",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.6.0"
+  },
+  "type": "module"
+}

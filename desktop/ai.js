@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Overture of Empires, desktop shell: the AI calls behind bridge.ai (docs/plans/bridge.md, calls 9 and 10).
+// Plain Node, no Electron: main.js hands in the keys, Node's fetch and the data folder, and tests hand in fakes.
+// The shell makes the call and adds the key. The address comes from the preset list in site/ai.js, or for the custom
+// preset from an address the player saved in the shell (setAddress), and that must be on this computer. A page
+// cannot send a key anywhere else. Every error text has the key taken out (scrub, from site/ai.js).
+// site/ai.js and src/story/wire.js import cleanly in Node (no page is touched when they load), so the presets, the
+// request shapes and the error words are the website's own, not copies.
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { BUDGET, PRESETS, allowance, baseOf, explain, scrub } from "../site/ai.js";
+import { SHAPES, splitEvents } from "../src/story/wire.js";
+import { writeWhole } from "./files.js";
+
+export const MAX_PROMPT = 200 * 1024; // bytes of prompt and system text together
+export const CAP_MS = 10 * 60 * 1000; // one call gives up after ten minutes
+const MAX_MODEL = 200, MAX_BASE = 512;
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const HERE_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+const refuse = (why) => { throw new Error(`refused: ${why}`); };
+
+/** The presets the shell can call: those whose shape it knows. The MCP bridge preset and page plugins are not among them. */
+export const usable = () => PRESETS.filter((p) => SHAPES[p.shape]);
+/** The presets that may hold a key: every hosted service, and the custom server. Local presets need none. */
+export const keyed = () => usable().filter((p) => !p.local || p.custom).map((p) => p.id);
+const presetBy = (id) => (typeof id === "string" && usable().find((p) => p.id === id)) || null;
+
+/** An address on this computer, cleaned as the page cleans it ("localhost:8000/v1" becomes http://localhost:8000/v1), or "". */
+export function hereAddress(preset, base) {
+  const b = baseOf({ preset, base });
+  let u; try { u = new URL(b); } catch { return ""; }
+  if (!/^https?:$/.test(u.protocol) || !HERE_HOSTS.has(u.hostname) || u.username || u.password || u.search || u.hash) return "";
+  return b;
+}
+
+// Cached prompt tokens, where each shape reports them (the shared reader in wire.js does not).
+function cachedOf(d) {
+  return d?.usage?.prompt_tokens_details?.cached_tokens ?? d?.usage?.cache_read_input_tokens ?? d?.message?.usage?.cache_read_input_tokens ?? d?.usageMetadata?.cachedContentTokenCount ?? 0;
+}
+
+/** root: the data folder (absolute). keys: createKeys(...). fetch: Node's fetch. now: a clock, for tests. */
+export function createAi({ root, keys, fetch, now = Date.now }) {
+  if (typeof root !== "string" || !path.isAbsolute(root)) throw new Error("ai root must be an absolute path");
+  const file = path.join(root, "ai.json");
+  const live = new Map(); // askId -> AbortController
+  let state = null, queue = Promise.resolve(), n = 0;
+
+  async function load() {
+    if (state) return state;
+    let d = {};
+    try { d = JSON.parse(await readFile(file, "utf8")) || {}; } catch { d = {}; }
+    const plain = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
+    return (state ??= { addresses: plain(d.addresses), usage: plain(d.usage) });
+  }
+  const save = () => (queue = queue.then(() => writeWhole(file, Buffer.from(JSON.stringify(state), "utf8"))));
+
+  /** The player's own address for the custom preset. It must be on this computer. An empty address clears it. */
+  async function setAddress(preset, base) {
+    const p = presetBy(preset);
+    if (!p?.custom) refuse("only the custom preset takes an address");
+    if (typeof base !== "string" || base.length > MAX_BASE) refuse("address must be text");
+    await load();
+    if (!base.trim()) delete state.addresses[p.id];
+    else {
+      const b = hereAddress(p.id, base);
+      if (!b) refuse("the address must be on this computer, like http://localhost:8000/v1");
+      state.addresses[p.id] = b;
+    }
+    await save();
+    return { ok: true };
+  }
+
+  async function count(preset, use) {
+    await load();
+    const day = new Date(now()).toISOString().slice(0, 10), d = (state.usage[day] ??= {}), u = (d[preset] ??= { calls: 0, in: 0, out: 0, cached: 0 });
+    u.calls++; u.in += use.in; u.out += use.out; u.cached += use.cached;
+    await save();
+  }
+  /** Usage by day and preset, for the cost panel (phase 2). Not on the bridge. */
+  const usage = async () => structuredClone((await load()).usage);
+
+  /**
+   * One prompt to the route's preset. route: { preset, model?, think? }. opts: { kind?, askId?, system? }.
+   * Returns { text, usage: { in, out, cached }, model, ms } or { error, kind }. Bad arguments are refused (thrown).
+   */
+  async function ask(route, prompt, opts = {}) {
+    if (!route || typeof route !== "object") refuse("route must be an object");
+    const p = presetBy(route.preset);
+    if (!p) refuse("unknown preset");
+    if (typeof prompt !== "string") refuse("prompt must be text");
+    if (opts === null || typeof opts !== "object") refuse("opts must be an object");
+    const system = opts.system == null ? "" : opts.system;
+    if (typeof system !== "string") refuse("system must be text");
+    if (Buffer.byteLength(prompt, "utf8") + Buffer.byteLength(system, "utf8") > MAX_PROMPT) refuse("prompt larger than 200 kB");
+    if (route.model != null && (typeof route.model !== "string" || route.model.length > MAX_MODEL || /[\0-\x1f]/.test(route.model))) refuse("bad model");
+    if (opts.askId != null && (typeof opts.askId !== "string" || !ID.test(opts.askId))) refuse("bad ask id");
+    if (opts.askId != null && live.has(opts.askId)) refuse("ask id in use");
+    const kind = Object.hasOwn(BUDGET, opts.kind ?? "") ? opts.kind : "turn";
+    const model = route.model?.trim() || p.models[0] || "";
+    // The id is taken before the first await, so a second ask with it is refused and cancel finds it at once.
+    const id = opts.askId ?? `shell-${++n}`, ctl = new AbortController(), t0 = now();
+    live.set(id, ctl);
+    const cap = setTimeout(() => ctl.abort("time"), CAP_MS);
+    let key = "";
+    const fail = (k, message) => ({ error: scrub(message, key), kind: k });
+    const stopped = () => (ctl.signal.reason === "time" ? fail("time", "The AI sent nothing back in ten minutes. Ask again, or choose another model or service.") : fail("stop", "Stopped."));
+    try {
+      const base = p.custom ? (await load()).addresses[p.id] || "" : p.base; // never an address from the page
+      key = await keys.reveal(p.id);
+      if (ctl.signal.aborted) return stopped();
+      if (!base) return fail("address", `No address yet for ${p.name}: save one in the shell first, like http://localhost:8000/v1.`);
+      if (!key && !p.local && !p.custom) return fail("key", `Give your ${p.name} key first.`);
+      if (!model && p.shape !== "openai") return fail("model", `Choose a model for ${p.name}.`);
+      const shape = SHAPES[p.shape], c = { p, base, key, model, prompt, system, stream: false, tool: null, max: allowance({ model, think: !!route.think }, kind, false) };
+      let res;
+      try {
+        res = await fetch(shape.url(c), { method: "POST", signal: ctl.signal, redirect: "error", headers: { "Content-Type": "application/json", ...shape.head(key) }, body: JSON.stringify(shape.body(c)) });
+      } catch (e) {
+        if (ctl.signal.aborted) return stopped();
+        const why = /^E[A-Z]+$/.test(e?.cause?.code || "") ? ` (${e.cause.code})` : "";
+        return fail("blocked", p.local || p.custom ? `Nothing answered at ${base}${why}. Is it running?` : `The call to ${p.name} did not get through${why}. Check your connection.`);
+      }
+      const raw = await res.text();
+      if (!res.ok) {
+        let d = null; try { d = JSON.parse(raw); } catch { /* the words themselves */ }
+        if (Array.isArray(d)) d = d[0];
+        const e = d?.error, said = e?.message || (typeof e === "string" ? e : "") || d?.message || d?.detail || raw.slice(0, 200);
+        const x = explain(res.status, said, { p, key, model, code: e?.code || e?.type || e?.status || "" });
+        return fail(x.kind, x.message);
+      }
+      const a = { text: "", args: "", thinking: 0, end: "", sent: 0, got: 0 };
+      let cached = 0, named = "";
+      try {
+        for (const d of /^\s*(data|event):/.test(raw) ? splitEvents(raw, true).out : [JSON.parse(raw)]) {
+          shape.take(d, a);
+          cached = cachedOf(d) || cached;
+          named = (typeof d?.model === "string" && d.model) || (typeof d?.message?.model === "string" && d.message.model) || (typeof d?.modelVersion === "string" && d.modelVersion) || named;
+        }
+      } catch (e) {
+        if (e instanceof SyntaxError) return fail("empty", `${p.name} sent something that is not a reply.`);
+        const x = explain(Number(e?.code) || 0, e?.message || e?.type || "", { p, key, model, code: e?.type || e?.status || "" }); // an error inside the reply
+        return fail(x.kind, x.message);
+      }
+      if (a.end === "filter") return fail("filter", `${p.name}'s safety filter stopped the reply. Ask again, or choose another model or service.`);
+      if (!a.text.trim()) return a.end === "length" ? fail("cut", "The model spent its whole allowance before writing, as thinking models do. Ask again as a thinking model.") : fail("empty", `${p.name} sent no text back.`);
+      const use = { in: Number(a.sent) || Math.ceil((prompt.length + system.length) / 4), out: Number(a.got) || Math.ceil(a.text.length / 4), cached: Number(cached) || 0 };
+      await count(p.id, use);
+      return { text: a.text, usage: use, model: named || model, ms: now() - t0 };
+    } catch (e) {
+      if (ctl.signal.aborted) return stopped();
+      return fail("other", `${p.name}: ${String(e?.message || e).slice(0, 200)}`);
+    } finally { clearTimeout(cap); live.delete(id); }
+  }
+
+  /** Stops an ask in flight. { ok: false } when no ask has that id. */
+  function cancel(askId) {
+    if (typeof askId !== "string" || !ID.test(askId)) refuse("bad ask id");
+    const ctl = live.get(askId);
+    if (!ctl) return { ok: false };
+    ctl.abort("stop");
+    return { ok: true };
+  }
+
+  return Object.freeze({ ask, cancel, setAddress, usage, file });
+}

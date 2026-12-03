@@ -10,3 +10,6 @@ relay/
 story-test/
 # Map experiments: private notes, and real-world data that waits for the answer on where its outlines came from
 lab/
+
+# Desktop app: installed packages
+desktop/node_modules/

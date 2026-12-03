@@ -7,6 +7,8 @@ import { addGame, beginCampaign, foldCampaign, nameLast, nextGame, readCampaign,
 import { LEGACY, LONG_MUSTER as S, chapterOf } from "../src/games/banners/legacy.js";
 import { areaBoard } from "../src/games/areas.js";
 import { $, NAMES, el, radio, sheet, sign, toast } from "./table.js";
+import { SAVE_NAMES, saveTo } from "./bridge.js";
+import { pickSave } from "./savelist.js";
 
 const KEY = "capo-banners-campaign", KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"]];
 const SWITCHED = { capitals: "Capitals are on", forts: "Forts can be built", leaders: "Leaders take the field" };
@@ -67,11 +69,7 @@ function play(c) {
   toast(`${S.title}, game ${nx.n} of ${c.record.length}. ${chapterOf(nx.n)}`);
 }
 function download(record) {
-  const a = el("a");
-  a.href = URL.createObjectURL(new Blob([writeCampaign(record)], { type: "application/json" }));
-  a.download = `banners-campaign-${record.id}-${record.games.length}-of-${record.length}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  saveTo("campaign", SAVE_NAMES.campaign(record), writeCampaign(record), toast);
 }
 
 /** The campaign: where it stands, what it has changed, and what comes next. Or, with none kept here, a new one. */
@@ -87,7 +85,7 @@ function hub() {
   if (!over) box.append(button(`Play game ${n + 1}`, () => play(c), "main"));
   box.append(button("Save the campaign to a file", () => download(c.record)));
   if (n) box.append(sure(`Take back game ${n}, if everyone agrees`, () => { const k = keep(takeBack(c.record)); toast(`Game ${n} is taken back and will be dealt anew. Games taken back: ${k.record.takeBacks}.`); hub(); }));
-  box.append(button("Open a campaign file", () => $("campaign-file").click()), sure("Start a new campaign in its place", () => { store(null); hub(); }));
+  box.append(button("Open a campaign file", openCampaign), sure("Start a new campaign in its place", () => { store(null); hub(); }));
   sheet("Campaign (early)", box, "Close", "wide");
 }
 
@@ -167,10 +165,13 @@ function after(n) {
   sheet(S.title, box, "Close", "wide");
 }
 
-/** Opening a campaign file: checked and replayed; it takes the place of the one kept here, asked first if they differ. */
-async function opened(f) {
+/** Open a campaign: in the app, its campaign saves first, and "from elsewhere" the file picker (desktop hook p14-open). */
+const openCampaign = () => pickSave({ kind: "campaign", show: (v) => { sheet("Open a campaign", v); }, open: (data) => opened(JSON.stringify(data)), elsewhere: () => { hub(); $("campaign-file").click(); } });
+
+/** Opening a campaign file, as text: checked and replayed; it takes the place of the one kept here, asked first if they differ. */
+function opened(text) {
   let c;
-  try { c = readCampaign(await f.text(), LEGACY); } catch (e) {
+  try { c = readCampaign(text, LEGACY); } catch (e) {
     if (!(e instanceof Refusal)) throw e;
     return sheet("That campaign was not opened", el("p", `${cap(e.message)}.`));
   }
@@ -187,7 +188,7 @@ export const campaign = {
     T = table;
     const file = el("input");
     Object.assign(file, { type: "file", accept: ".json,application/json", id: "campaign-file", hidden: true });
-    file.onchange = () => { const f = file.files[0]; file.value = ""; if (f) opened(f); };
+    file.onchange = () => { const f = file.files[0]; file.value = ""; if (f) f.text().then(opened); };
     document.body.append(file);
     $("campaign").onclick = hub;
   },

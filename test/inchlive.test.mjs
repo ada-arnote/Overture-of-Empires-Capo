@@ -13,14 +13,16 @@ const TWO = { style: "custom", live: true, nations: 8, map: "continents", rivals
 const two = (seed = "two", more = {}) => createMatch(inch, { seed, options: { ...TWO, ...more } });
 
 test("one person: the rules for two leave a game for one exactly as it was (fingerprints taken before the change)", () => {
-  // played by a fixed script of every kind of order, under version 12 as it stood before games for two
-  const before = { "golden classic": [88, 329, "408045f74fe4c0c7"], "golden dries": [69, 255, "e124640cc97c55d3"], "golden custom": [90, 332, "30e53f4d708b27c9"] };
+  // played by a fixed script of every kind of order. Taken under version 12 as it stood before games for two, and taken again under
+  // version 13, whose arc changes the classic and custom games. The Ink Dries plays the same moves to the same position: its
+  // fingerprint changed only because the version is part of it (under the label "12" it is still e124640cc97c55d3)
+  const before = { "golden classic": [90, 336, "737e04ef972836c2"], "golden dries": [69, 255, "a6e092f96e20b9db"], "golden custom": [90, 292, "ad42d514b8bdfd36"] };
   for (const [o, seed] of SCRIPTS) {
     const m = scripted(o, seed);
     assert.deepEqual([m.list.length, m.position.tick, m.fingerprint()], before[seed], seed);
     assert.ok(!("people" in m.options) && !("people" in m.position), "a game for one has no people");
   }
-  assert.equal(inch.version, "12");
+  assert.equal(inch.version, "13");
 });
 
 test("two people: both start where they choose, every order names its person, and the list and the quick check agree", () => {

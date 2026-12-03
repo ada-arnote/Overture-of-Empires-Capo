@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C2kZRM+bxh4BUcLotftVoGCyg75vDCHAFou8uBE3Y0I='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ia26cNMVzu3L5YuzlWnOKbQgxLKOwvkvPXPn0WUGIQ0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -248,7 +248,7 @@ h1 { font-size: clamp(2.6rem, 1.1rem + 5vw, 5.5rem); line-height: 1; letter-spac
 .ranks th, .ranks td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--edge-soft) } .ranks tr:first-child th { color: var(--text-3) }
 .ranks th[scope=row] { font: 400 19px var(--display) } .ranks canvas { width: 24px; height: 24px; vertical-align: -6px; margin-right: 8px } .ranks .won { color: var(--tone) } .ranks small { color: var(--text-3); font: var(--fs-1) var(--sans) }
 #chart { display: block; width: 100%; height: 120px; margin-bottom: 14px; border-radius: var(--r-1); background: var(--raise) } .end #chart { height: auto; aspect-ratio: 880 / 280 }
-.end .ends { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: var(--sp-2); padding: 10px 0; background: inherit } .end .minor { position: static; justify-content: center; gap: 28px }
+.end .ends { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: var(--sp-2); padding: 10px 0; background: var(--slate); box-shadow: 0 -10px 12px -6px var(--slate); z-index: 1 } /* the sticky row is solid: nothing in the sheet shows through it */ .end .minor { position: static; justify-content: center; gap: 28px }
 
 /* seat patterns on the score bar, for telling seats apart without colour */
 .patterns #land { height: 14px }
@@ -310,6 +310,11 @@ h1 { font-size: clamp(2.6rem, 1.1rem + 5vw, 5.5rem); line-height: 1; letter-spac
   #sheet.tabbed { height: calc(90vh / var(--ui-scale)) }
   dialog, #sheet.wide, #sheet.end { width: calc(100vw / var(--ui-scale)); max-width: none; margin: auto 0 0; max-height: calc(90vh / var(--ui-scale)); padding: 18px 16px; border-radius: var(--r-3) var(--r-3) 0 0; border-width: 1px 0 0 } dialog > .go { margin: 0 -16px -18px; padding: 10px 16px max(14px, env(safe-area-inset-bottom)) !important } dialog .go { bottom: -18px }
   .end .ends { grid-template-columns: 1fr 1fr } .end .ends .main { grid-column: 1 / -1; grid-row: 1 } .hero canvas { width: 60px; height: 60px }
+  /* layout hook (p12-layout): held upright, the sheet has a set height (--act, from table.js) and floats over the foot of the screen; the
+     board keeps the rest. The zoom row and the toasts share the band just above the sheet, side by side, and follow a folded sheet down */
+  body:not(.side) #act { max-height: calc(var(--act, 40vh) / var(--ui-scale)) }
+  body:not(.side) #toast, body:not(.side) #toast.on { left: 8px; transform: none; max-width: calc(100vw - 3 * var(--tap) - 44px); text-align: left }
+  body.shut:not(.side) :is(.zoom, #toast) { bottom: calc(var(--tray, 120px) + 8px) }
   #coach { padding: 10px 12px 12px } #coach p + p { font-size: 16px; line-height: 1.4; margin-bottom: var(--sp-2) } #coach .main, #coach .quiet { min-height: var(--tap) }
   #act #coach { top: -12px; margin: 0 0 10px }
 }
@@ -534,6 +539,23 @@ $x.canon = canon; $x.deepFreeze = deepFreeze;
 return $x; })({});
 $m[6] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// needs: an optional list on saves and links naming the desktop-only features a table uses ("custom-map", say).
+// Readers learned it before any writer uses it (ruling 161), so a desktop save or link opens in every build that
+// came after. The gate (gate.js) judges it; everything else carries it and ignores it.
+// It is advisory: a link's check covers its moves, not its header. Taking needs away only leaves the options to judge.
+
+const NAME = /^[a-z][a-z0-9-]{0,31}$/, MOST = 8;
+
+/** The list as given, checked: up to 8 short lower-case names, no repeats. Returns null if it is not one. */
+function readNeeds(x) {
+  if (!Array.isArray(x) || x.length > MOST || !x.every((n) => typeof n === "string" && NAME.test(n))) return null;
+  return new Set(x).size === x.length ? [...x] : null;
+}
+
+$x.readNeeds = readNeeds;
+return $x; })({});
+$m[7] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // SHA-256, written out so that it also works on a page without https.
 const { canon } = $m[4];
 
@@ -594,11 +616,11 @@ const fingerprint = (value) => sha256(new TextEncoder().encode(canon(value))).sl
 
 $x.sha256 = sha256; $x.fingerprint = fingerprint;
 return $x; })({});
-$m[8] = (($x) => {
+$m[9] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Seeded chance, in whole numbers only. The state is four numbers kept beside the position,
 // so a replay rolls the same dice.
-const { sha256 } = $m[6];
+const { sha256 } = $m[7];
 
 function seedState(seed) {
   const hex = sha256(new TextEncoder().encode("capo/" + String(seed)));
@@ -641,7 +663,7 @@ function chance(state) {
 
 $x.seedState = seedState; $x.next = next; $x.chance = chance;
 return $x; })({});
-$m[7] = (($x) => {
+$m[8] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One game being played. It keeps the options, the seed and the list of moves; everything else follows from them.
 //
@@ -656,9 +678,12 @@ $m[7] = (($x) => {
 //   apply(position, move, dice) -> { position, events }
 //   result(position)     { winners: [seat], why } when over, else null
 //   allows(position, move) optional: a quick yes or no, for games whose list of moves is long
+//   draws(move)          optional: true when the move shows something hidden without throwing dice (a card from a
+//                        deck shuffled at setup). Such a move counts as rolled, so take back stops at it.
+const { readNeeds } = $m[6];
 const { canon, deepFreeze } = $m[4];
-const { fingerprint } = $m[6];
-const { chance, seedState } = $m[8];
+const { fingerprint } = $m[7];
+const { chance, seedState } = $m[9];
 
 const FORMAT = 1;
 const MAX_MOVES = 20000, MAX_FILE = 2000000;
@@ -750,8 +775,8 @@ function createMatch(game, { options = {}, seed = "", salts = [] } = {}) {
       mixed.push(used ? salt : "");
       return now().events;
     },
-    /** Whether the last move rolled any dice. In a game between people such a move is not taken back. */
-    get rolled() { const n = steps.length; return n > 1 && steps[n - 1].dice.join() !== steps[n - 2].dice.join(); },
+    /** Whether the last move rolled any dice, or drew something hidden (game.draws). In a game between people such a move is not taken back. */
+    get rolled() { const n = steps.length; return n > 1 && (steps[n - 1].dice.join() !== steps[n - 2].dice.join() || !!game.draws?.(played[n - 2])); },
     /** Take back the last move. Playing it again rolls the same dice. */
     undo() {
       if (!played.length) return false;
@@ -765,8 +790,10 @@ function createMatch(game, { options = {}, seed = "", salts = [] } = {}) {
       if (!Number.isInteger(n) || n < 0 || n >= steps.length) throw new RangeError("no such moment");
       return steps[n].position;
     },
-    save() {
-      return canon({ format: FORMAT, game: game.id, version: game.version, options: chosen, seed: theSeed, moves: played, ...(mixed.some(Boolean) ? { salts: mixed } : {}), end: this.fingerprint() });
+    /** needs: the desktop-only features the game uses (needs.js); left out of the file when there are none. */
+    save(needs = []) {
+      if (readNeeds(needs) === null) throw new TypeError("needs: up to 8 short lower-case names");
+      return canon({ format: FORMAT, game: game.id, version: game.version, options: chosen, seed: theSeed, moves: played, ...(mixed.some(Boolean) ? { salts: mixed } : {}), ...(needs.length ? { needs } : {}), end: this.fingerprint() });
     },
   };
 }
@@ -790,7 +817,9 @@ function openSave(text, games) {
   if (typeof text !== "string" || text.length > MAX_FILE) throw new Refusal("file", "that file is too large or not text");
   let f;
   try { f = JSON.parse(text); } catch { throw notASave(); }
-  if (!f || typeof f !== "object" || Array.isArray(f) || Object.keys(f).filter((k) => k !== "salts").sort().join() !== FIELDS.join()) throw notASave();
+  if (!f || typeof f !== "object" || Array.isArray(f) || Object.keys(f).filter((k) => k !== "salts" && k !== "needs").sort().join() !== FIELDS.join()) throw notASave();
+  if (f.needs !== undefined && !readNeeds(f.needs)) throw notASave();
+  const needs = f.needs ?? []; // desktop-only features the game uses (needs.js); carried, judged only by the gate
   if (f.salts !== undefined && (!Array.isArray(f.salts) || !Array.isArray(f.moves) || f.salts.length !== f.moves.length || !f.salts.every((s) => s === "" || SALT.test(s)))) throw notASave();
   if (f.format !== FORMAT) throw new Refusal("format", "this save was made by a different version of these games");
   if (!Array.isArray(f.moves) || f.moves.length > MAX_MOVES || typeof f.seed !== "string" || typeof f.end !== "string") throw notASave();
@@ -801,7 +830,7 @@ function openSave(text, games) {
 
   const match = createMatch(game, { options: f.options, seed: f.seed, salts: f.salts || [] }), total = f.moves.length;
   const fail = (code, index, message) => {
-    if (whenReplayFails({ code, index, total }) === "keep") return { match, warning: `${message}. Kept ${index} of ${total} moves.` };
+    if (whenReplayFails({ code, index, total }) === "keep") return { match, needs, warning: `${message}. Kept ${index} of ${total} moves.` };
     throw new Refusal(code, message);
   };
   for (let i = 0; i < total; i++) {
@@ -811,7 +840,7 @@ function openSave(text, games) {
     }
   }
   if (match.fingerprint() !== f.end) return fail("end", total, "the moves lead to a different position than the file says");
-  return { match, warning: "" };
+  return { match, needs, warning: "" };
 }
 
 $x.FORMAT = FORMAT; $x.Refusal = Refusal; $x.checkGame = checkGame; $x.readOptions = readOptions; $x.createMatch = createMatch; $x.whenReplayFails = whenReplayFails; $x.openSave = openSave;
@@ -820,9 +849,10 @@ $m[5] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A whole game as a few hundred bytes, small enough for one chat message. Each move is stored as its place in the
 // list of legal moves, so a link cannot hold a move that is not allowed.
+const { readNeeds } = $m[6];
 const { canon } = $m[4];
-const { fingerprint } = $m[6];
-const { Refusal, createMatch } = $m[7];
+const { fingerprint } = $m[7];
+const { Refusal, createMatch } = $m[8];
 
 const LAYOUT = 2, SALTED = 3, MOST_MOVES = 4000, MOST_BYTES = 32000, CHECK = 8;
 const ROLES = ["host", "friend", "normal", "easy", "hard"];
@@ -856,10 +886,12 @@ function check(match, roles) {
   return Array.from({ length: CHECK }, (_, i) => parseInt(f.slice(i * 2, i * 2 + 2), 16));
 }
 
-/** roles: for each seat "host", "friend", "normal" or "easy". look: for each seat the numbers of its colour and icon (a longer list is cut to the seats). */
-function packGame(match, roles, look) {
+/** roles: for each seat "host", "friend", "normal" or "easy". look: for each seat the numbers of its colour and icon (a longer list is cut to the seats).
+ *  needs: the desktop-only features the table uses (needs.js); left out of the link when there are none. */
+function packGame(match, roles, look, needs = []) {
+  if (readNeeds(needs) === null) throw new TypeError("needs: up to 8 short lower-case names");
   const salts = match.salts, salted = salts.some(Boolean); // a game played live keeps the salts of its dice (layout 3)
-  const head = new TextEncoder().encode(canon({ g: match.game.id, v: match.game.version, o: match.options, s: match.seed, r: roles, l: look.slice(0, match.options.seats) })), out = [salted ? SALTED : LAYOUT];
+  const head = new TextEncoder().encode(canon({ g: match.game.id, v: match.game.version, o: match.options, s: match.seed, r: roles, l: look.slice(0, match.options.seats), ...(needs.length ? { n: needs } : {}) })), out = [salted ? SALTED : LAYOUT];
   put(out, head.length);
   out.push(...head);
   const list = match.list, again = createMatch(match.game, { options: match.options, seed: match.seed, salts });
@@ -879,7 +911,7 @@ function packGame(match, roles, look) {
   return Uint8Array.from(out);
 }
 
-/** Returns { match, roles }, or refuses. */
+/** Returns { match, roles, look, needs }, or refuses. */
 function unpackGame(bytes, games) {
   if (bytes.length > MOST_BYTES) throw broken();
   const r = reader(bytes);
@@ -887,7 +919,7 @@ function unpackGame(bytes, games) {
   if (layout !== LAYOUT && layout !== SALTED) throw new Refusal("link", "that link was made by a different version of these games");
   let h;
   try { h = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(r.take(r.number()))); } catch { throw broken(); }
-  if (!h || typeof h !== "object" || Object.keys(h).sort().join() !== "g,l,o,r,s,v" || typeof h.s !== "string" || !h.o || typeof h.o !== "object" || Array.isArray(h.o)) throw broken();
+  if (!h || typeof h !== "object" || !["g,l,o,r,s,v", "g,l,n,o,r,s,v"].includes(Object.keys(h).sort().join()) || (h.n !== undefined && !readNeeds(h.n)) || typeof h.s !== "string" || !h.o || typeof h.o !== "object" || Array.isArray(h.o)) throw broken();
   const game = games.find((g) => g.id === h.g);
   if (!game) throw new Refusal("game", "that link is for another game. Open it from that game's page");
   if (game.version !== h.v) throw new Refusal("version", "that link was made by a different version of this game");
@@ -912,7 +944,7 @@ function unpackGame(bytes, games) {
     match.play(m);
   }
   if (canon([...r.take(CHECK)]) !== canon(check(match, h.r)) || !r.done()) throw broken();
-  return { match, roles: h.r, look: h.l };
+  return { match, roles: h.r, look: h.l, needs: h.n ?? [] };
 }
 
 /** How a game that arrives stands to the one already here: "new" (it goes on from ours), "old" (ours goes further), or "other". */
@@ -925,7 +957,7 @@ function compareGames(ours, theirs) {
 
 $x.packGame = packGame; $x.unpackGame = unpackGame; $x.compareGames = compareGames;
 return $x; })({});
-$m[9] = (($x) => {
+$m[10] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A table played live between two browsers, over any channel that carries plain messages in order (site/livelink.js uses WebRTC).
 // Both sides keep the whole game and check every move by the rules, so neither can send a move that is not allowed.
@@ -933,8 +965,8 @@ $m[9] = (($x) => {
 // with its secret, the other answers with its own, and that move's dice are mixed with both (the match's salts). A game dealt
 // live gets its seed the same way, so neither side chooses the deal. Hidden things (cards in hand) are still in both browsers.
 const { canon } = $m[4];
-const { sha256 } = $m[6];
-const { Refusal, createMatch } = $m[7];
+const { sha256 } = $m[7];
+const { Refusal, createMatch } = $m[8];
 
 const V = 1, SECRET = /^[0-9a-f]{32}$/, HASH = /^[0-9a-f]{64}$/, MOST = 20000;
 const hex = (text) => sha256(new TextEncoder().encode(text));
@@ -1119,14 +1151,14 @@ $m[3] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 $x.canon = $m[4].canon; $x.deepFreeze = $m[4].deepFreeze;
 $x.compareGames = $m[5].compareGames; $x.packGame = $m[5].packGame; $x.unpackGame = $m[5].unpackGame;
-$x.fingerprint = $m[6].fingerprint; $x.sha256 = $m[6].sha256;
-$x.chance = $m[8].chance; $x.next = $m[8].next; $x.seedState = $m[8].seedState;
-$x.FORMAT = $m[7].FORMAT; $x.Refusal = $m[7].Refusal; $x.checkGame = $m[7].checkGame; $x.readOptions = $m[7].readOptions; $x.createMatch = $m[7].createMatch; $x.openSave = $m[7].openSave; $x.whenReplayFails = $m[7].whenReplayFails;
-$x.DEALT = $m[9].DEALT; $x.commitOf = $m[9].commitOf; $x.createSession = $m[9].createSession; $x.saltOf = $m[9].saltOf; $x.seedOf = $m[9].seedOf;
+$x.fingerprint = $m[7].fingerprint; $x.sha256 = $m[7].sha256;
+$x.chance = $m[9].chance; $x.next = $m[9].next; $x.seedState = $m[9].seedState;
+$x.FORMAT = $m[8].FORMAT; $x.Refusal = $m[8].Refusal; $x.checkGame = $m[8].checkGame; $x.readOptions = $m[8].readOptions; $x.createMatch = $m[8].createMatch; $x.openSave = $m[8].openSave; $x.whenReplayFails = $m[8].whenReplayFails;
+$x.DEALT = $m[10].DEALT; $x.commitOf = $m[10].commitOf; $x.createSession = $m[10].createSession; $x.saltOf = $m[10].saltOf; $x.seedOf = $m[10].seedOf;
 
 
 return $x; })({});
-$m[11] = (($x) => {
+$m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by tools/world.py: our own provinces on a public-domain coast (Natural Earth). Do not edit by hand.
 const COLS = 124, ROWS = 56;
@@ -1197,7 +1229,7 @@ const CELLS = [
 
 $x.COLS = COLS; $x.ROWS = ROWS; $x.LANDS = LANDS; $x.NAMES = NAMES; $x.MARKS = MARKS; $x.REGION = REGION; $x.CROSSINGS = CROSSINGS; $x.CELLS = CELLS;
 return $x; })({});
-$m[10] = (($x) => {
+$m[11] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time: the genre as it is played in a browser. Many nations, one pool of strength each,
 // borders that creep, and a share of your strength sent with every attack. Time passes in ticks of half a second,
@@ -1206,17 +1238,27 @@ $m[10] = (($x) => {
 // and a card, a goal that eases late, and encircled land that soaks through ring by ring.
 // Capo is "The Ink Dries": the short plain game. Wells only, no inks or marks; a capital whose cut-off land fades, and a page
 // that dries from its edges inward until someone holds most of what is still wet.
-const { CELLS, COLS, ROWS } = $m[11];
+const { CELLS, COLS, ROWS } = $m[12];
 
 const NONE = -1, PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], TICK_MS = 500;
 const LIVE_MAPS = ["world", "continents", "islands"];
 const START = 30, GOAL = 80, RANGE = 9, DEAL = 12, SPREAD = 14, EVEN = 12;
 /** The ages start at these ticks, by map, each set at a share of how long its games run (the world's longest, continents' shortest),
- *  so that nearly every game sees Age II and the longer ones Age III. The world's Age III comes at 4:00 (version 12; it was 5:00),
- *  so a newcomer's Gentle game, won in a median of about four minutes, reaches it. In the last the goal eases a point every EASE ticks down to LOW.
+ *  so that nearly every game sees Age II and the longer ones Age III. Since version 13 the world's Age III comes at 7:00 (it was 4:00),
+ *  and the goal can be reached only then (the seal). In the last age the goal eases a point every EASE ticks (10 seconds; it was 30)
+ *  down to LOW (half the land; it was 66%), so a long last age ends by 12 minutes or so.
  *  SAFE: the safety end, 30 minutes. WIND: how long Second wind lasts. */
-const AGE_AT = { world: [0, 240, 480], continents: [0, 150, 300], islands: [0, 180, 420] }, EASE = 60, LOW = 66, SAFE = 3600, WIND = 120;
+const AGE_AT = { world: [0, 360, 840], continents: [0, 300, 600], islands: [0, 330, 660] }, EASE = 20, LOW = 50, SAFE = 3600, WIND = 120;
 const agesOf = (p) => AGE_AT[p.map] || AGE_AT.world;
+/** The arc of a game (version 13), for every real-time game but The Ink Dries, which keeps its own short rules.
+ *  empty: what a cell of empty land costs (it was 2), so the land rush lasts long enough to read the tips; root: growth from land is the
+ *  whole square root of land times this, in tenths (it was a tenth of the land), so a big nation grows slower for its size and the start
+ *  does not decide the game; front: an attack takes a cell a tick for this many cells of its front (it was 4); soak: the most cells an
+ *  encircled piece gives up a tick (it was its whole outer ring); lead: once a nation holds this share of the land (in hundredths) the
+ *  bots beside it see it as the one to stop, and look on its strength as mob tenths of what it is. */
+const ARC = { empty: 6, hold: 5, root: 100, save: 9, front: 8, soak: 4, lead: 25, mob: 6 };
+/** The whole square root, in whole numbers only (no Math.sqrt, which may differ between machines): Newton's steps down from above. */
+const iroot = (n) => { if (n < 2) return n; let x = 1; while (x * x < n) x *= 2; for (let y = Math.floor((x + Math.floor(n / x)) / 2); y < x; y = Math.floor((x + Math.floor(n / x)) / 2)) x = y; return x; };
 /** The Ink Dries. nations: how many; from: the tick the page starts to dry; span: ticks to dry it all, though a tenth (core) stays wet;
  *  goal: the share of the wet land that wins; fade: ticks before land cut off from its capital fades; wall: what the capital and its ring cost, times. */
 const DRIES = { nations: 12, from: 120, span: 600, core: 10, goal: 65, fade: 20, wall: 3 };
@@ -1253,14 +1295,14 @@ function pactWhy(p, b, o) {
 
 // ---- the one table of attributes: read by the rules, the bots and the rules sheet. Whole numbers, or [top, bottom] fractions ----
 /** Inks. empty: one empty cell in this many costs you 1 less; guard: what your land costs others more; reach: cells more a tick for each attack;
- *  land: a landing's price as a fraction of the cell; sail: sea cells more for boats; top: your limit as a fraction; each: growth per place. */
+ *  land: a landing's price as a fraction of the cell; sail: sea cells more for boats; top: your limit as a fraction; each: growth per place, or a fraction of the places held. */
 const INKS = [
   { id: "lampblack", name: "Lampblack", rgb: [44, 44, 48], empty: 5, line: "Every fifth cell of empty land you take costs 1 less." },
   { id: "irongall", name: "Iron gall", rgb: [86, 98, 118], guard: 1, line: "Your land costs others 1 more to take." },
   { id: "vermilion", name: "Vermilion", rgb: [212, 70, 46], reach: 1, line: "Each of your attacks takes 1 more cell a tick." },
-  { id: "indigo", name: "Indigo", rgb: [58, 66, 158], land: [1, 1], sail: 6, top: [11, 10], line: "Landings cost only the cell, not double; your boats reach 6 cells further; your limit is a tenth higher." },
+  { id: "indigo", name: "Indigo", rgb: [58, 66, 158], land: [1, 1], sail: 6, top: [6, 5], line: "Landings cost only the cell, not double; your boats reach 6 cells further; your limit is a fifth higher." },
   { id: "sepia", name: "Sepia", rgb: [132, 92, 56], top: [6, 5], line: "Your limit is a fifth higher." },
-  { id: "gold", name: "Gold leaf", rgb: [216, 174, 60], each: 1, line: "+1 growth for each place you hold." },
+  { id: "gold", name: "Gold leaf", rgb: [216, 174, 60], each: [1, 2], line: "+1 growth for every two places you hold." },
 ];
 /** Places, dealt by the seed, one per `rate` land cells, never within 6 cells of a bot's start. */
 const PLACES = [
@@ -1397,20 +1439,23 @@ const part = (x, f) => (f ? Math.floor((x * f[0]) / f[1]) : x);
 /** The most strength a nation can hold: land, cities and archives, then its ink and its mark. */
 const maxOf = (p, s) => part(part(40 + 4 * p.land[s] + 80 * cities(p, s) + PLACES[3].top * held(p, s, 3), inkOf(p, s).top), markOf(p, s).top);
 /** Growth each half second: land, saving, cities, wells, gold leaf and Full pot; doubled while Second wind blows. */
-const gainOf = (p, s) => (1 + Math.floor(p.land[s] / 10) + Math.floor(p.troops[s] / 60) + cities(p, s) + PLACES[0].grow * held(p, s, 0) + (inkOf(p, s).each || 0) * held(p, s) + (markOf(p, s).grow || 0)) * (p.wind?.[s] > p.tick ? 2 : 1);
+const gainOf = (p, s) => (1 + (p.dries ? Math.floor(p.land[s] / 10) + Math.floor(p.troops[s] / 60) : Math.floor(iroot(p.land[s] * ARC.root) / 10) + Math.floor(iroot(p.troops[s] * ARC.save) / 10)) + cities(p, s) + PLACES[0].grow * held(p, s, 0) + (Array.isArray(inkOf(p, s).each) ? part(held(p, s), inkOf(p, s).each) : (inkOf(p, s).each || 0) * held(p, s)) + (markOf(p, s).grow || 0)) * (p.wind?.[s] > p.tick ? 2 : 1);
 /** What a cell costs `by` to take: more for hills, more where the owner holds much strength on little land, and the owner's guards.
  *  k: how many cells the attack has taken so far; for lampblack one empty cell in every `empty` costs 1 less. */
 function costOf(p, b, i, by, k = 0) {
   const o = p.owner[i], hill = b.hill[i] ? 3 : 0;
   const e = inkOf(p, by).empty;
-  if (o === NONE) return 2 + hill - (e && (k + 1) % e === 0 ? 1 : 0);
+  if (o === NONE) return (p.dries ? 2 : ARC.empty) + hill - (e && (k + 1) % e === 0 ? 1 : 0);
   let tower = 0;
   for (const [at, k] of p.places) if (k === 2 && p.owner[at] === o && (at === i || b.near[at].includes(i))) { tower = PLACES[2].guard; break; }
-  const price = 2 + hill + Math.floor(p.troops[o] / Math.max(1, p.land[o])) + (inkOf(p, o).guard || 0) + tower, c = p.cap ? p.cap[o] : NONE;
+  const price = (p.dries ? 2 : ARC.hold) + hill + Math.floor(p.troops[o] / Math.max(1, p.land[o])) + (inkOf(p, o).guard || 0) + tower, c = p.cap ? p.cap[o] : NONE;
   return c >= 0 && (c === i || b.near[c].includes(i)) ? price * DRIES.wall : price;
 }
-/** The share of the land that wins: 80%, easing a point every 30 seconds of the last age, down to 66%. */
+/** The share of the land that wins: 80%, easing a point every 10 seconds of the last age, down to 50%. */
 const goalPercent = (p) => { if (p.dries) return DRIES.goal; const at = agesOf(p)[2]; return p.ease && p.tick > at ? Math.max(LOW, GOAL - Math.floor((p.tick - at) / EASE)) : GOAL; };
+/** The seal (version 13): with the ages on, the goal can be reached only in the last age; before it the most land wins nothing yet.
+ *  Being the last one left still wins at any time. */
+const sealed = (p) => !!p.ages && !p.dries && p.tick < agesOf(p)[2];
 const goalOf = (p) => Math.ceil((wetOf(p) * goalPercent(p)) / 100);
 
 /** Who borders whom: for each nation, the set of owners beside its land (NONE for empty land). */
@@ -1456,7 +1501,7 @@ function spared(p, s, h = p.human) {
 
 /** The bots: each has a temper drawn at the start, and leans the way its ink pulls. They act now and then, never on every tick. */
 function think(p, b, dice, borders, events) {
-  const t = tier(p);
+  const t = tier(p), lead = leaderOf(p);
   for (let s = 0; s < p.troops.length; s++) {
     if (person(p, s) || !p.land[s] || dice.below(t.every)) continue;
     const ink = inkOf(p, s), top = maxOf(p, s), card = p.ages && p.tick >= agesOf(p)[2] && p.card[s] < 0;
@@ -1466,21 +1511,29 @@ function think(p, b, dice, borders, events) {
     const near = [...borders[s]], amount = Math.floor((p.troops[s] * (30 + p.temper[s] * 10)) / 100);
     // how strong a rival looks: you may look stronger than you are, and during the truce you are left alone; gold leaf and sepia see a rival with a place near as weaker
     const rivals = near.filter((o) => o !== NONE && !(person(p, o) && spared(p, s, o))), greedy = ink.each || ink.id === "sepia";
-    const looks = (o) => { const x = person(p, o) ? Math.floor((p.troops[o] * t.you) / 10) : p.troops[o]; return greedy && p.places.length && placeNear(p, b, s, o) ? Math.floor((x * 9) / 10) : x; };
+    const looks = (o) => { let x = person(p, o) ? Math.floor((p.troops[o] * t.you) / 10) : p.troops[o]; if (o === lead) x = Math.floor((x * ARC.mob) / 10); return greedy && p.places.length && placeNear(p, b, s, o) ? Math.floor((x * 9) / 10) : x; };
     if (near.includes(NONE) && (!rivals.length || dice.below(ink.empty ? 6 : 3))) { send(p, s, NONE, amount, events); continue; }
-    const weak = rivals.length ? rivals.reduce((x, y) => (looks(y) * Math.max(1, p.land[x]) < looks(x) * Math.max(1, p.land[y]) ? y : x)) : null;
-    const edge = (p.temper[s] > 2 ? t.bold : t.dare) - (ink.reach || ink.guard ? 1 : 0); // vermilion and iron gall dare with a tenth less
-    if (weak !== null && p.troops[s] * 10 > looks(weak) * edge) {
+    // the nation running away with the map is the one to stop: a bot beside it with strength to spare pushes at it before anyone else
+    const weak = rivals.includes(lead) && p.troops[s] * 10 >= top * 5 ? lead : rivals.length ? rivals.reduce((x, y) => (looks(y) * Math.max(1, p.land[x]) < looks(x) * Math.max(1, p.land[y]) ? y : x)) : null;
+    const edge = (p.temper[s] > 2 ? t.bold : t.dare) - (ink.guard ? 1 : 0); // iron gall dares with a tenth less (vermilion did too before version 13, and lost by it)
+    if (weak !== null && (weak === lead ? p.troops[s] * 10 > Math.floor(looks(weak) / Math.max(1, p.land[weak])) * edge * 4 : p.troops[s] * 10 > looks(weak) * edge)) {
       if (card && p.card[s] < 0) { p.card[s] = 0; p.armed[s] = 1; } // Flood goes at the weakest neighbour
       send(p, s, weak, amount, events);
       continue;
     }
     // nothing on foot worth taking: once full (indigo sooner), take to the boats, or else push at the weakest anyway
-    if (!full && !ink.sail) continue;
+    if (!full && !(ink.sail && p.troops[s] * 2 >= top)) continue; // indigo sails sooner: from half its limit (since version 13; before, at any strength)
     if (p.boats && !near.includes(NONE) && sail(p, b, s, events)) continue;
     if (!full) continue;
     if (weak !== null && !(t.spare && person(p, weak))) send(p, s, weak, amount, events);
   }
+}
+
+/** The nation the bots band against: the one holding the most land, once that is ARC.lead hundredths of the land still counted. Never in The Ink Dries. */
+function leaderOf(p) {
+  if (p.dries || p.phase !== "play" || (p.ages && p.tick >= agesOf(p)[2])) return NONE; // in the last age it is every nation for itself
+  const top = p.land.reduce((x, v, s) => (v > p.land[x] ? s : x), 0);
+  return p.land[top] * 100 >= wetOf(p) * ARC.lead ? top : NONE;
 }
 
 /** A bot sends half its strength by boat to the nearest coast it can take. Changes p. Returns whether it sailed. */
@@ -1511,7 +1564,8 @@ function land(p, b, s, at, troops, events) {
 }
 
 /** Encircled land soaks through: a region of one owner, or of empty land, whose every neighbour is one nation's land (no sea,
- *  no edge of the map) passes its outer ring to that nation, one ring a tick. A landing on the ring breaks the circle; your land does not soak during the truce. Changes p. */
+ *  no edge of the map) passes its outer ring to that nation, one ring a tick (since version 13 at most ARC.soak cells of it a tick, the
+ *  first in the game's own order, but in The Ink Dries). A landing on the ring breaks the circle; your land does not soak during the truce. Changes p. */
 function soak(p, b, fell, events) {
   const seen = new Uint8Array(b.n), ring = [], rank = dryRank(b), k = driedOf(p);
   for (const i of b.dry) {
@@ -1528,7 +1582,10 @@ function soak(p, b, fell, events) {
         if (x === o) { if (!seen[m]) { seen[m] = 1; list.push(m); } } else if (by === -2) by = x; else if (by !== x) by = -3;
       }
     }
-    if (by >= 0 && !(person(p, o) && (p.tick < tier(p).truce || by === pactOn(p, o))) && !(person(p, by) && o !== NONE && o === pactOn(p, by))) for (const c of list) if (b.near[c].some((m) => p.owner[m] === by)) ring.push(c, by);
+    if (by < 0 || (person(p, o) && (p.tick < tier(p).truce || by === pactOn(p, o))) || (person(p, by) && o !== NONE && o === pactOn(p, by))) continue;
+    const outer = list.filter((c) => b.near[c].some((m) => p.owner[m] === by));
+    if (!p.dries && outer.length > ARC.soak) outer.sort((x, y) => p.order[x] - p.order[y]).length = ARC.soak;
+    for (const c of outer) ring.push(c, by);
   }
   const closing = new Map(); // who is soaking up a person's land this tick
   for (let k = 0; k < ring.length; k += 2) {
@@ -1618,7 +1675,7 @@ function tick(p, b, dice, events) {
   }
   const done = [], fell = new Map(); // who last took land from each nation this tick
   p.attacks.forEach((a, k) => {
-    const list = [...new Set(front[k])].sort((x, y) => p.order[x] - p.order[y]), many = Math.max(2, Math.ceil(list.length / 4)) + (inkOf(p, a.by).reach || 0) + (markOf(p, a.by).reach || 0);
+    const list = [...new Set(front[k])].sort((x, y) => p.order[x] - p.order[y]), many = Math.max(2, Math.ceil(list.length / (p.dries ? 4 : ARC.front))) + (inkOf(p, a.by).reach || 0) + (markOf(p, a.by).reach || 0);
     let taken = 0;
     for (const i of list) {
       if (taken >= many || p.owner[i] !== a.to) continue;
@@ -1639,7 +1696,7 @@ function tick(p, b, dice, events) {
   for (let s = 0; s < p.troops.length; s++) if (!p.land[s] && p.alive[s]) { p.alive[s] = 0; p.attacks = p.attacks.filter((a) => a.by !== s && a.to !== s); events.push({ kind: "out", seat: s, by: fell.has(s) ? fell.get(s) : NONE }); }
   // losing all your land does not end the game: you are out, and the others play on
   const top = p.land.reduce((x, v, s) => (v > p.land[x] ? s : x), 0);
-  if (p.land[top] >= goalOf(p)) return finish(p, [top], "held most of the map", events);
+  if (p.land[top] >= goalOf(p) && !sealed(p)) return finish(p, [top], "held most of the map", events);
   if (p.alive.filter(Boolean).length === 1) return finish(p, [top], "the only one left", events);
   if (p.limit && p.tick >= p.limit) return finish(p, [top], "held the most land when time ran out", events);
   return undefined;
@@ -1856,7 +1913,7 @@ function ownApply(before, b, m, dice) {
   return { position: p, events };
 }
 
-$x.NONE = NONE; $x.PCTS = PCTS; $x.TICK_MS = TICK_MS; $x.LIVE_MAPS = LIVE_MAPS; $x.AGE_AT = AGE_AT; $x.EASE = EASE; $x.LOW = LOW; $x.SAFE = SAFE; $x.WIND = WIND; $x.agesOf = agesOf; $x.DRIES = DRIES; $x.RIVALS = RIVALS; $x.PACT = PACT; $x.person = person; $x.peopleOf = peopleOf; $x.pactIn = pactIn; $x.pactOn = pactOn; $x.pactWhy = pactWhy; $x.INKS = INKS; $x.PLACES = PLACES; $x.PLACE_RATE = PLACE_RATE; $x.MARKS = MARKS; $x.CARDS = CARDS; $x.inkOf = inkOf; $x.markOf = markOf; $x.held = held; $x.ageOf = ageOf; $x.apart = apart; $x.liveBoard = liveBoard; $x.dryRank = dryRank; $x.driedOf = driedOf; $x.wetOf = wetOf; $x.wetAt = wetAt; $x.landOf = landOf; $x.maxOf = maxOf; $x.gainOf = gainOf; $x.costOf = costOf; $x.goalPercent = goalPercent; $x.goalOf = goalOf; $x.bordersOf = bordersOf; $x.recallLoss = recallLoss; $x.recallable = recallable; $x.tier = tier; $x.rangeOf = rangeOf; $x.shores = shores; $x.landings = landings; $x.landingPrice = landingPrice; $x.liveBoardOf = liveBoardOf; $x.liveSetup = liveSetup; $x.deal = deal; $x.liveMoves = liveMoves; $x.liveMovesOf = liveMovesOf; $x.cityPrice = cityPrice; $x.markDue = markDue; $x.cardDue = cardDue; $x.liveAllows = liveAllows; $x.liveApply = liveApply;
+$x.NONE = NONE; $x.PCTS = PCTS; $x.TICK_MS = TICK_MS; $x.LIVE_MAPS = LIVE_MAPS; $x.AGE_AT = AGE_AT; $x.EASE = EASE; $x.LOW = LOW; $x.SAFE = SAFE; $x.WIND = WIND; $x.agesOf = agesOf; $x.ARC = ARC; $x.DRIES = DRIES; $x.RIVALS = RIVALS; $x.PACT = PACT; $x.person = person; $x.peopleOf = peopleOf; $x.pactIn = pactIn; $x.pactOn = pactOn; $x.pactWhy = pactWhy; $x.INKS = INKS; $x.PLACES = PLACES; $x.PLACE_RATE = PLACE_RATE; $x.MARKS = MARKS; $x.CARDS = CARDS; $x.inkOf = inkOf; $x.markOf = markOf; $x.held = held; $x.ageOf = ageOf; $x.apart = apart; $x.liveBoard = liveBoard; $x.dryRank = dryRank; $x.driedOf = driedOf; $x.wetOf = wetOf; $x.wetAt = wetAt; $x.landOf = landOf; $x.maxOf = maxOf; $x.gainOf = gainOf; $x.costOf = costOf; $x.goalPercent = goalPercent; $x.sealed = sealed; $x.goalOf = goalOf; $x.bordersOf = bordersOf; $x.recallLoss = recallLoss; $x.recallable = recallable; $x.tier = tier; $x.leaderOf = leaderOf; $x.rangeOf = rangeOf; $x.shores = shores; $x.landings = landings; $x.landingPrice = landingPrice; $x.liveBoardOf = liveBoardOf; $x.liveSetup = liveSetup; $x.deal = deal; $x.liveMoves = liveMoves; $x.liveMovesOf = liveMovesOf; $x.cityPrice = cityPrice; $x.markDue = markDue; $x.cardDue = cardDue; $x.liveAllows = liveAllows; $x.liveApply = liveApply;
 return $x; })({});
 $m[1] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -1866,7 +1923,7 @@ $m[1] = (($x) => {
 // the real-time games in live.js.
 const { hexBoard, joined } = $m[2];
 const { canon, chance, seedState } = $m[3];
-const { LIVE_MAPS, PLACE_RATE, liveAllows, liveApply, liveBoardOf, liveMoves, liveSetup } = $m[10];
+const { LIVE_MAPS, PLACE_RATE, liveAllows, liveApply, liveBoardOf, liveMoves, liveSetup } = $m[11];
 
 const roller = (text) => chance(seedState(text));
 const liveBoardFor = (p) => liveBoardOf(p, roller);
@@ -1993,7 +2050,7 @@ function advance(p, events, dice) {
 }
 
 const inch = {
-  id: "inch", version: "12",
+  id: "inch", version: "13",
   options: { style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3], normal: 2 }, map: { values: LIVE_MAPS, normal: "world" }, nations: { values: [8, 12, 20, 30, 50], normal: 20 }, cities: { values: [false, true], normal: false }, boats: { values: [false, true], normal: false }, rivals: { values: ["gentle", "even", "hard"], normal: "gentle" }, time: { values: [600, 800, 1800, 0], normal: 1800 }, ...LIVE_SWITCHES, ...SWITCHES,
     // inchlive hook: two people in one real-time game, played live between two browsers. An open option, so a game for one keeps its options and fingerprint
     people: { check: (v) => v === 1 || v === 2, normal: 1 } },
@@ -2042,7 +2099,7 @@ const inch = {
 
 $x.liveBoardFor = liveBoardFor; $x.NONE = NONE; $x.SWITCHES = SWITCHES; $x.LIVE_SWITCHES = LIVE_SWITCHES; $x.sharesOf = sharesOf; $x.boardOf = boardOf; $x.cellsOf = cellsOf; $x.goalOf = goalOf; $x.growth = growth; $x.poolLimit = poolLimit; $x.density = density; $x.inch = inch;
 return $x; })({});
-$m[12] = (($x) => {
+$m[13] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Bots for An Inch of Ink. They see only what a player sees and choose from the legal moves.
 const { NONE, cellsOf, inch } = $m[1];
@@ -2105,7 +2162,7 @@ function choose(p, dice, tier) {
 
 $x.TIERS = TIERS; $x.value = value; $x.thinking = thinking; $x.choose = choose;
 return $x; })({});
-$m[15] = (($x) => {
+$m[16] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One camera for every look. Board point (x, y) in board pixels, height Z in screen pixels.
 // The *To methods write into fields and make no objects, so picking makes no garbage.
@@ -2174,7 +2231,7 @@ function pick(cam, m, sx, sy, top, unit, most) {
 
 $x.Camera = Camera; $x.pick = pick;
 return $x; })({});
-$m[16] = (($x) => {
+$m[17] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns a list of hexes into what the painter needs: a picture of cell numbers and a picture of heights.
 const ROOT3 = Math.sqrt(3);
@@ -2226,7 +2283,7 @@ function hexPicture(cells, rough, sea = [], size = 44) {
 
 $x.noise = noise; $x.hexPicture = hexPicture;
 return $x; })({});
-$m[17] = (($x) => {
+$m[18] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The mesh layer: real shapes standing on the ground, shared by every game. Each model is sent to the graphics card once and
 // drawn many times (instanced), lit by the same lamp as the ground, hidden by raised cells through the depth the ground writes,
@@ -2404,7 +2461,7 @@ class Meshes {
 
 $x.HEAD = HEAD; $x.SHADE = SHADE; $x.program = program; $x.DEPTH = DEPTH; $x.aim = aim; $x.Meshes = Meshes;
 return $x; })({});
-$m[19] = (($x) => {
+$m[20] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The geometry kit: models made in code, our own work. A shape is a flat list of corners, three to a triangle,
 // ten numbers a corner: place (x, y, z with z up), which way it faces, colour (a slot in the style's palette, a shade about 128, and a spare), and finish
@@ -2505,7 +2562,7 @@ function bake(v) {
 
 $x.ears = ears; $x.lathe = lathe; $x.prism = prism; $x.box = box; $x.move = move; $x.bake = bake;
 return $x; })({});
-$m[20] = (($x) => {
+$m[21] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Styles, as data. A style is a palette, a set of finishes, a lamp, a surface, a table to lie on and a named set of models:
 // nothing in the grounds, the mesh layer or the recipes knows one style from another, so a new style is a new entry here
@@ -2652,13 +2709,13 @@ function seatsOf(chosen, style) { const s = styleOf(style), set = SEATS[seatSet(
 
 $x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.wear = wear; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
 return $x; })({});
-$m[18] = (($x) => {
+$m[19] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The recipes: every model the boards stand on the table, made in code with the kit (our own work, in the manner of painted
 // war-game miniatures: metal bases, matte paint, the owner's colour as enamel). One cell's radius is 1; z is up; +y is toward the player.
 // A recipe paints with the style's palette slots, so another style recolours all of them at once.
-const { bake, box, lathe, move, prism } = $m[19];
-const { SLOT } = $m[20];
+const { bake, box, lathe, move, prism } = $m[20];
+const { SLOT } = $m[21];
 
 const c = (slot, shade = 128) => [SLOT[slot], shade, 0], TAU = Math.PI * 2, UP = Math.PI / 2;
 const ring = (n, r, f) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; f(Math.cos(a) * r, Math.sin(a) * r, a, i); } };
@@ -2826,7 +2883,7 @@ function models(kit = {}) {
 
 $x.unpack = unpack; $x.models = models;
 return $x; })({});
-$m[22] = (($x) => {
+$m[23] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by tools/models.mjs from tools/figures.json; do not edit by hand. The sculpted models on the shelf (site/models/), each
 // fetched only when a board in 3D shows it, with its licence and the credit line the credits panel shows players.
@@ -2851,13 +2908,13 @@ const SHELF = {
 
 $x.SHELF = SHELF;
 return $x; })({});
-$m[21] = (($x) => {
+$m[22] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Sculpted pieces in place of the recipes made in code, where they are better: which model stands for a piece in each era and
 // region, and fetching each one only when a board in 3D first shows it. Looks only: no rule ever reads a model. The recipes stay
 // as the fallback (Flat, a page with no shelf, a style that keeps to its own set, a model not yet arrived) and nothing waits on one.
-const { SHELF } = $m[22];
-const { unpack } = $m[18];
+const { SHELF } = $m[23];
+const { unpack } = $m[19];
 
 /** Which shelf model takes a recipe's place, by era. A name missing here, or from the shelf, keeps its recipe. */
 const ERAS = {
@@ -2912,11 +2969,11 @@ function figures(era, fetch, got) {
 
 $x.ERAS = ERAS; $x.REGIONS = REGIONS; $x.SORT = SORT; $x.eraOf = eraOf; $x.figures = figures;
 return $x; })({});
-$m[23] = (($x) => {
+$m[24] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The painter: WebGL2 by hand. One full-screen triangle; the shader undoes the camera and walks down to the first cell top.
 // It writes the depth of what it found, so that the mesh layer's real shapes are hidden by raised cells, and it takes their shadows.
-const { DEPTH, SHADE } = $m[17];
+const { DEPTH, SHADE } = $m[18];
 const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
@@ -3119,13 +3176,13 @@ class Painter {
 
 $x.Painter = Painter;
 return $x; })({});
-$m[24] = (($x) => {
+$m[25] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a board at a glance: the goods' own symbols and their key, pips under a number, a port's rate on a plate by its flag,
 // a seat's routes as links between hexes, and flags on what can still act. Our own simple shapes, drawn in code.
 // Looks only: no rule ever reads them.
-const { bake, box } = $m[19];
-const { SLOT } = $m[20];
+const { bake, box } = $m[20];
+const { SLOT } = $m[21];
 
 const TAU = Math.PI * 2, INK = "#1a1411", PALE = "#fdf6e4";
 const oval = (c, x, y, rx, ry, a = 0) => { c.moveTo(x + rx * Math.cos(a), y + rx * Math.sin(a)); c.ellipse(x, y, rx, ry, a, 0, TAU); c.closePath(); };
@@ -3283,7 +3340,7 @@ function legend(items, title = "Goods") {
 
 $x.GLYPHS = GLYPHS; $x.glyph = glyph; $x.stamp = stamp; $x.pips = pips; $x.portPlate = portPlate; $x.flag = flag; $x.linkModels = linkModels; $x.linkEnds = linkEnds; $x.stageLinks = stageLinks; $x.drawLinks = drawLinks; $x.legend = legend;
 return $x; })({});
-$m[25] = (($x) => {
+$m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Names on the map and number plates that keep out of each other's way. A plate that would cover another is moved to the
 // nearest free place and tied back to its piece by a thin line; a name that has no room, or no room in its province, is left out.
@@ -3375,21 +3432,21 @@ function drawNames(ctx, cam, m, show, unit, places, taken, hover, plates, tall) 
 
 $x.spread = spread; $x.tie = tie; $x.reach = reach; $x.nameFont = nameFont; $x.word = word; $x.drawNames = drawNames;
 return $x; })({});
-$m[14] = (($x) => {
+$m[15] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A hex board on a page: the painted surface, standing pieces and emblems, picking, looks and animation.
 // It never changes a game. It is told what to show and says which cell was pointed at.
-const { Camera, pick } = $m[15];
-const { hexPicture } = $m[16];
-const { Meshes } = $m[17];
-const { models, unpack } = $m[18];
+const { Camera, pick } = $m[16];
+const { hexPicture } = $m[17];
+const { Meshes } = $m[18];
+const { models, unpack } = $m[19];
 // figures hook
-const { figures } = $m[21];
-const { Painter } = $m[23];
-const { STYLES, styleOf, wear } = $m[20];
+const { figures } = $m[22];
+const { Painter } = $m[24];
+const { STYLES, styleOf, wear } = $m[21];
 // reading hook (p10-reading): the goods, pips, ports, links and flags; names and plates that keep clear of each other
-const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[24];
-const { drawNames, spread, tie } = $m[25];
+const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[25];
+const { drawNames, spread, tie } = $m[26];
 
 const DEG = Math.PI / 180;
 const LOOKS = {
@@ -3523,14 +3580,15 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     queued = false;
     if (!alive) return;
     let moving = t < until;
-    if (holds.length) { for (const h of holds.filter((x) => t >= x.until)) { holds.splice(holds.indexOf(h), 1); spots = spots.concat(h.list.filter((x) => !spots.some((y) => y.at === x.at && y.kind === x.kind))); staged = false; } moving = true; } // motion hook
+    if (holds.length) { for (const h of holds.filter((x) => t >= x.until)) { holds.splice(holds.indexOf(h), 1); spots = spots.concat(h.list.filter((x) => !spots.some((y) => y.at === x.at && y.kind === x.kind))); staged = false; } } // motion hook; p12: a timer brings a held piece back (hold), so the board is not drawn every frame meanwhile
     if (timed && L.rise) { // the first frames, timed: a device that drags is told so, and the page can open flat instead
       timed.push(t);
       if (timed.length < 16 && !document.hidden) moving = true;
       else { const d = timed.slice(4).map((v, i) => v - timed[i + 3]).sort((a, b) => a - b); if (timed.length > 15 && d[d.length >> 2] > 24) (listeners.slow || []).forEach((f) => f()); timed = null; } // the quickest quarter is judged, so a busy moment on the page is not taken for a slow graphics card
     }
     show.forEach((c, i) => {
-      if (c.start || c.ends) {
+      if (c.start > t) { /* motion hook p12: a change waiting for the dice is not drawn until it starts (show's timer) */ }
+      else if (c.start || c.ends) {
         const k = t <= c.start ? 0 : t >= c.ends ? 1 : (t - c.start) / (c.ends - c.start);
         c.rgb = mix(c.from, c.to, ease(k));
         c.top = c.topFrom + (c.topTo - c.topFrom) * ease(k) + Math.sin(k * Math.PI) * c.hop;
@@ -3541,13 +3599,19 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       }
       tops[i + 1] = c.top;
     });
-    if (swing && zoom !== 1) { zoom = 1; }
+    if (swing && zoom !== 1 && !swing.keep) { zoom = 1; }
     if (swing) {
       const k = Math.min(1, (t - swing.t) / 420), e = ease(k);
       cam.set({ tilt: swing.a.tilt + (L.tilt - swing.a.tilt) * e, yaw: swing.a.yaw + (L.yaw - swing.a.yaw) * e, q: swing.a.q + (near() - swing.a.q) * e });
       cam.fit(ends, 14);
       base = cam.s;
-      if (k >= 1) { swing = null; layout(asked); } else moving = true; // shell hook (p8-shell): a new look settles at the home zoom, not the whole board
+      if (swing.keep) { cam.s = base * swing.keep.zoom; cam.cx = swing.keep.cx; cam.cy = swing.keep.cy; } // layout hook (p12-layout): a change of look keeps the view
+      if (k >= 1) { const keep = swing.keep; swing = null; layout(asked); restore(keep); } else moving = true; // shell hook (p8-shell): a new look settles at the home zoom, not the whole board
+    }
+    if (glide) { // layout hook (p12-layout): the camera on its way to a place, gently
+      const k = Math.max(0, Math.min(1, (t - glide.t) / 650)), e = ease(k);
+      cam.cx = glide.from[0] + (glide.to[0] - glide.from[0]) * e; cam.cy = glide.from[1] + (glide.to[1] - glide.from[1]) * e;
+      if (k >= 1) glide = null; else moving = true;
     }
     const beat = calm() || !lit ? 0 : Math.max(0, 1.5 - (t - lit) / 1000); // a preview pulses briefly, then the board is still
     if (beat > 0) moving = true;
@@ -3761,31 +3825,83 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   }
 
   const near = () => L.near / Math.max(cam.H, cam.W * 0.8);
-  // shell hook (site/table.js, p8-shell): `rest` is the zoom the board opens at and goes home to (the home button, the 0 key, a resize).
-  // free.fill asks for a wide map to open as tall as the free part of the screen, but no wider than a quarter more than the whole stage;
-  // free.at is a cell to centre at that zoom (the player's own land).
-  let rest = 1, asked = {};
+  // layout hook (p12-layout): one camera policy for every table game (site/table.js gives the free part of the screen).
+  // 1. Home (the opening view, the home button, the 0 key, a new size): the whole board, fitted to the free part of the screen.
+  //    Where a place would then be under `least` pixels across (a phone), the view comes in until it is not, centred on `at`, your land.
+  // 2. Your turn starts: come(at) glides to your land when it is out of the middle of the view; never at the whole-board view and
+  //    never within HAND ms of your own pan, drag, wheel, pinch or zoom button. The motion layer follows a rival only when zoomed (ruling 154).
+  // 3. A change of look keeps the view; a change of the panels' size keeps a zoomed view's middle; anything else stays where you put it.
+  const HAND = 6000;
+  let rest = 1, asked = {}, hand = -1e9, glide = null, apart = 0;
+  /** How far apart neighbouring places are, in the board's own units: a hex across, or the usual gap between provinces' middles. */
+  function spacing() {
+    if (apart) return apart;
+    if (!picture) return (apart = Math.sqrt(3) * m.R);
+    const pts = m.mid.filter((p) => p && Number.isFinite(p[0])), step = Math.max(1, Math.floor(pts.length / 120)), gaps = [];
+    for (let k = 0; k < pts.length; k += step) { let d = Infinity; for (const q of pts) { const e = Math.hypot(q[0] - pts[k][0], q[1] - pts[k][1]); if (e > 1e-6 && e < d) d = e; } if (d < Infinity) gaps.push(d); }
+    gaps.sort((a, b) => a - b);
+    return (apart = gaps[gaps.length >> 1] || m.R * 2);
+  }
   function layout(free = {}) {
-    const { fill = false, at = -1, ...room } = (asked = free);
+    const { least = 0, tall = false, at = -1, phone, ...room } = (asked = free); // phone: the shell's word to a game's own board, not the camera's
     const kept = zoom > 1 && zoom !== rest ? [cam.cx, cam.cy] : null; // hook (Inch lane, p8): a view zoomed away from its opening keeps its middle when the panels change size
     cam.set({ W: host.clientWidth || 1, H: host.clientHeight || 1, left: 0, right: 0, top: 0, bottom: 0, ...room });
     cam.set({ tilt: L.tilt, yaw: L.yaw, q: near() });
     cam.fit(ends, 14);
     base = cam.s; staged = false;
-    const tall = (cam.H - cam.top - cam.bottom) / (m.h * cam.s), was = rest; // a wide map on a narrow screen starts closer in
-    rest = fill ? Math.max(1, Math.min(3, tall / Math.max(0.3, cam.ct), (1.25 * cam.W) / (m.w * cam.s))) : picture && cam.W < 821 && tall > 1.6 ? Math.min(2.6, tall) : 1;
+    const was = rest, fx = cam.cx, fy = cam.cy, clamp = (z) => Math.max(1, Math.min(7, z));
+    rest = 1;
+    if (least > 0) { // measured on the screen as the tilt and the perspective draw it, at the far edge of the view, and tried again until it holds
+      let z = clamp(least / (spacing() * cam.s));
+      for (let k = 0; k < 3; k++) { cam.s = base * z; if (at >= 0 && at < m.mid.length) [cam.cx, cam.cy] = aim(at); const px = across(); if (!(px > 0)) break; z = clamp(z * least / px); }
+      rest = z;
+    } else if (tall) { const b = extent(); rest = clamp(Math.min(3, (cam.H - cam.top - cam.bottom) / Math.max(1, b.bottom - b.top))); } // a map of fine cells: as tall as the free part
+    cam.s = base; cam.cx = fx; cam.cy = fy;
     zoomed(zoom === 1 || zoom === was ? rest : zoom);
     if (zoom === rest) centre(at); else if (kept) { cam.cx = kept[0]; cam.cy = kept[1]; }
     under.style.width = over.style.width = cam.W + "px";
     under.style.height = over.style.height = cam.H + "px";
     redraw();
   }
+  /** How many pixels apart two neighbouring places are drawn at the far (top) edge of the free part, where they are smallest. */
+  function across() {
+    cam.unprojectTo(cam.left + (cam.W - cam.left - cam.right) / 2, cam.top, 0);
+    const x = cam.ox, y = cam.oy, h = spacing() / 2;
+    cam.projectTo(x - h, y, 0); const ax = cam.px, ay = cam.py; cam.projectTo(x + h, y, 0);
+    return Math.hypot(cam.px - ax, cam.py - ay);
+  }
+  /** Where the whole board lies on the screen, at the camera as it is. */
+  function extent() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of ends) { cam.projectTo(x, y, 0); x0 = Math.min(x0, cam.px); x1 = Math.max(x1, cam.px); y0 = Math.min(y0, cam.py); y1 = Math.max(y1, cam.py); }
+    return { left: x0, right: x1, top: y0, bottom: y1 };
+  }
+  /** Where the camera's middle goes to put a cell in the middle of the free part of the screen, as far as the map's edges allow. */
+  function aim(i) {
+    const hw = (cam.W - cam.left - cam.right) / 2 / cam.s, hh = (cam.H - cam.top - cam.bottom) / 2 / cam.s / Math.max(0.3, cam.ct), keep = (v, h, n) => (n > 2 * h ? Math.max(h, Math.min(n - h, v)) : n / 2);
+    return [keep(m.mid[i][0], hw, m.w), keep(m.mid[i][1], hh, m.h)];
+  }
   /** shell hook (p8-shell): put a cell in the middle of the free part of the screen, as far as the map's edges allow, when zoomed in. */
   function centre(i) {
     if (!(i >= 0 && i < m.mid.length) || zoom <= 1) return;
-    const hw = (cam.W - cam.left - cam.right) / 2 / cam.s, hh = (cam.H - cam.top - cam.bottom) / 2 / cam.s / Math.max(0.3, cam.ct), keep = (v, h, n) => (n > 2 * h ? Math.max(h, Math.min(n - h, v)) : n / 2);
-    cam.cx = keep(m.mid[i][0], hw, m.w); cam.cy = keep(m.mid[i][1], hh, m.h); redraw();
+    glide = null;
+    [cam.cx, cam.cy] = aim(i); redraw();
   }
+  /** layout hook (p12-layout): rule 2, the camera comes back to a cell (your land) at the start of your turn. True if it moves. */
+  function come(i) {
+    if (!(i >= 0 && i < m.mid.length) || zoom <= 1 || swing || performance.now() - hand < HAND) return false;
+    cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit());
+    const w = cam.W - cam.left - cam.right, h = cam.H - cam.top - cam.bottom;
+    if (Math.abs(cam.px - cam.mx) < w * 0.3 && Math.abs(cam.py - cam.my) < h * 0.3) return false; // in the comfortable middle already
+    const to = aim(i);
+    if (calm()) { glide = null; [cam.cx, cam.cy] = to; redraw(); return true; } // reduced motion: there at once, without travel
+    glide = { t: performance.now(), from: [cam.cx, cam.cy], to }; redraw();
+    return true;
+  }
+  /** The player's own hand on the map: it stops a glide, and holds off the next for a while. */
+  const touched = () => { hand = performance.now(); glide = null; };
+  /** A change of look puts back the zoom and middle it had (rule 3). */
+  function restore(keep) { if (!keep) return; zoomed(keep.zoom); cam.cx = keep.cx; cam.cy = keep.cy; redraw(); }
   // Zoom with the wheel or two fingers, then drag. At the widest the whole board is in view.
   let base = 1, zoom = 1, dragged = false;
   const fingers = new Map();
@@ -3802,7 +3918,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   function slide(dx, dy) { cam.cx = Math.max(0, Math.min(m.w, cam.cx + dx)); cam.cy = Math.max(0, Math.min(m.h, cam.cy + dy)); redraw(); }
   const spot = (e) => { const r = under.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   under.style.touchAction = "none";
-  under.addEventListener("wheel", (e) => { e.preventDefault(); zoomed(zoom * Math.exp(-e.deltaY * 0.0016), ...spot(e)); }, { passive: false });
+  under.addEventListener("wheel", (e) => { e.preventDefault(); touched(); zoomed(zoom * Math.exp(-e.deltaY * 0.0016), ...spot(e)); }, { passive: false });
   under.addEventListener("pointerdown", (e) => { if (!fingers.size) dragged = false; fingers.set(e.pointerId, spot(e)); });
   addEventListener("pointerup", (e) => fingers.delete(e.pointerId));
   addEventListener("pointercancel", (e) => fingers.delete(e.pointerId));
@@ -3811,12 +3927,12 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     if (!was) return;
     if (fingers.size === 2) {
       const other = [...fingers].find(([k]) => k !== e.pointerId)[1], d = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
-      dragged = true;
+      dragged = true; touched();
       zoomed((zoom * d(now)) / d(was), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
     } else {
       if (!dragged && Math.hypot(now[0] - was[0], now[1] - was[1]) < 6) return; // a tap may wobble
       if (zoom === 1) return;
-      dragged = true;
+      dragged = true; touched();
       cam.unprojectTo(...was, 0);
       const x = cam.ox, y = cam.oy;
       cam.unprojectTo(...now, 0);
@@ -3838,9 +3954,10 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   return {
     layout, get look() { return lookName; },
     /** Zoom and move without a wheel, a pinch or a drag: by a factor about the middle (0 shows the whole board), by a share of the board. */
-    zoom(f) { zoomed(f ? zoom * f : rest); if (!f) centre(asked.at ?? -1); }, pan(dx, dy) { if (zoom > 1) slide((dx * m.w) / zoom, (dy * m.h) / zoom); }, on(what, f) { (listeners[what] ||= []).push(f); },
-    centre,
-    setLook(name) { if (!LOOKS[name]) return; const a = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q }; lookName = name; L = LOOKS[name]; if (calm()) { layout(asked); for (const c of [under, over]) c.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return; } swing = { t: performance.now(), a }; redraw(); },
+    zoom(f) { touched(); zoomed(f ? zoom * f : rest); if (!f) centre(asked.at ?? -1); }, pan(dx, dy) { touched(); if (zoom > 1) slide((dx * m.w) / zoom, (dy * m.h) / zoom); }, on(what, f) { (listeners[what] ||= []).push(f); },
+    centre, come, // layout hook (p12-layout): rule 2 of the camera policy; bounds, where the whole board lies on the screen now
+    get bounds() { return extent(); },
+    setLook(name) { if (!LOOKS[name]) return; const a = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q }, keep = zoom > 1 ? { zoom, cx: cam.cx, cy: cam.cy } : null; lookName = name; L = LOOKS[name]; glide = null; if (calm()) { layout(asked); restore(keep); for (const c of [under, over]) c.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return; } swing = { t: performance.now(), a, keep }; redraw(); }, // layout hook (p12-layout): keep, the view it had
     /** Seat patterns over owned land, so colour is never the only sign of whose it is. */
     patterns(on) { pat = !!on; redraw(); },
     /** "system" (the default) follows the system's reduced-motion wish, "reduced" and "full" override it. */
@@ -3850,7 +3967,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
      * Show a position. owner[i] is a seat or -1. `order` lists cells that change first to last, so ink spreads.
      * Returns how long the change takes, in milliseconds.
      */
-    show(owner, { pieces = [], order = [], quick = false, names = null } = {}) {
+    show(owner, { pieces = [], order = [], quick = false, names = null, after = 0 } = {}) { // motion hook p12: after, ms the cells in `order` wait (the dice that take them land first)
       if (names) labels = names;
       const homes = new Set(pieces.filter((p) => p.kind === "tower").map((p) => p.at)), held = new Set(pieces.map((p) => p.at));
       const t = performance.now(), slow = !quick && !calm(), fade = !quick && !slow, step = Math.min(90, 900 / Math.max(1, order.length)), place = new Map(order.map((c, i) => [c, i]));
@@ -3858,17 +3975,21 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       owner.forEach((o, i) => {
         const c = show[i], to = o < 0 || reading.rim ? ground(i) : mix(seats[o], ground(i), rough[i] ? 0.1 : 0), tall = sea[i] ? 0.2 : (homes.has(i) ? 1.5 : o < 0 ? 0.75 : 1.2) + (c.kind === 7 ? 0.3 : 0); // hills stand a little above the plain
         if (c.owner === o && c.topTo === tall) return;
-        const wait = slow && place.has(i) ? place.get(i) * step : 0, long = slow ? 320 : fade ? 200 : 1; // reduced motion: all at once, a quick fade, no hop
+        const wait = slow && place.has(i) ? place.get(i) * step + after : 0, long = slow ? 320 : fade ? 200 : 1; // reduced motion: all at once, a quick fade, no hop
         Object.assign(c, { from: c.rgb, to, topFrom: slow ? c.top : tall, topTo: tall, hop: slow ? 0.5 : 0, start: t + wait, ends: t + wait + long, soak: slow && o >= 0 && c.owner !== o });
         c.owner = o;
         last = Math.max(last, wait + long);
         marks[i] = o < 0 ? null : { seat: o, seen: 1, home: held.has(i) };
       });
       owner.forEach((o, i) => { if (marks[i]) marks[i].home = held.has(i); });
-      spots = spots.filter((s) => s.kind === "dot" || s.kind === "ring").concat(pieces);
-      holds = []; // motion hook: a new position puts every piece where it stands
+      // motion hook: a new position puts every piece where it stands; p12: except one still on its way (a person may move on while a fight is thrown), which takes its new count
+      const now = performance.now(), away = (p) => holds.some((h) => h.list.some((x) => x.at === p.at && x.kind === p.kind));
+      holds = holds.filter((h) => h.until > now);
+      for (const h of holds) h.list = h.list.map((x) => pieces.find((p) => p.at === x.at && p.kind === x.kind)).filter(Boolean);
+      spots = spots.filter((s) => s.kind === "dot" || s.kind === "ring").concat(pieces.filter((p) => !away(p)));
       staged = false;
-      until = t + last;
+      until = t + last - (last > after ? after : 0); // p12: the wait itself is not drawn frame by frame
+      if (after > 0 && last > after) setTimeout(redraw, after);
       dirty = true;
       redraw();
       return last;
@@ -3884,7 +4005,8 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       redraw();
     },
     // motion hook (src/map/motion.js): a piece held back for `ms` (it is on its way), a point by a cell in pieces' own units with the size of a piece there, and a pan by screen pixels
-    hold(cells, ms, kinds) { const list = spots.filter((x) => cells.includes(x.at) && kinds.includes(x.kind)); if (!list.length) return; spots = spots.filter((x) => !list.includes(x)); holds.push({ until: performance.now() + ms, list }); staged = false; redraw(); },
+    hold(cells, ms, kinds) { const list = spots.filter((x) => cells.includes(x.at) && kinds.includes(x.kind)); if (!list.length) return; spots = spots.filter((x) => !list.includes(x)); holds.push({ until: performance.now() + ms, list }); staged = false; redraw(); setTimeout(redraw, ms + 20); }, // p12: the timer brings it back
+    release() { const t = performance.now(); for (const h of holds) h.until = Math.min(h.until, t); redraw(); }, // motion hook p12: every held piece back at once (a new fight replaces the last one's)
     place(i, dx = 0, dy = 0) { const k = m.R * grown(); cam.projectTo(m.mid[i][0] + dx * k, m.mid[i][1] + dy * k, show[i].top * unit()); return { x: cam.px, y: cam.py, r: k * cam.s * cam.pk }; },
     nudge(dx, dy) { if (zoom <= 1) return; cam.unprojectTo(cam.mx, cam.my, 0); const x = cam.ox, y = cam.oy; cam.unprojectTo(cam.mx + dx, cam.my + dy, 0); slide(x - cam.ox, y - cam.oy); },
     get zoomed() { return zoom > 1; }, get middle() { return { x: cam.mx, y: cam.my, w: cam.W - cam.left - cam.right, h: cam.H - cam.top - cam.bottom }; },
@@ -3909,15 +4031,15 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
 
 $x.LOOKS = LOOKS; $x.EMBLEMS = EMBLEMS; $x.emblem = emblem; $x.seatPattern = seatPattern; $x.canDraw = canDraw; $x.createBoard = createBoard;
 return $x; })({});
-$m[27] = (($x) => {
+$m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 // Where the games can be opened. Links made from a page opened as a file use it.
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
-const VERSION = "0.10.6";
+const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "2e211730";
+const BUILD = "16783ec2";
 // guide hook (ruling 153.8): each AI service's own pages, for links in the Choose an AI guide (site/aiguide.js). A player
 // follows them in a new tab; the page never fetches them, and its rule does not reach them. Kept above the list of services
 // the page may call, because the gate reads every address after that list's name as one the page calls.
@@ -3976,7 +4098,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[28] = (($x) => {
+$m[29] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
@@ -3996,10 +4118,10 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[26] = (($x) => {
+$m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-const { BUILD, SOURCE_URL, VERSION } = $m[27];
-const { guard } = $m[28];
+const { BUILD, SOURCE_URL, VERSION } = $m[28];
+const { guard } = $m[29];
 
 /** Every page shows its version and where its source can be read. */
 function footer() {
@@ -4015,12 +4137,12 @@ function footer() {
 
 $x.footer = footer;
 return $x; })({});
-$m[29] = (($x) => {
+$m[30] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Games played by pasting a link. The whole game is in the part after #, which browsers do not send to the host.
 // With a password the game is locked (AES-GCM, the key made from the password by PBKDF2) before it goes in the link.
 const { Refusal } = $m[3];
-const { SITE_URL } = $m[27];
+const { SITE_URL } = $m[28];
 
 const ID = 6, SALT = 16, IV = 12, ROUNDS = 250000, PLACE = "capo-link-";
 const broken = () => new Refusal("link", "that link is broken or not complete");
@@ -4080,7 +4202,199 @@ const linkGames = {
 
 $x.canLock = canLock; $x.newId = newId; $x.makeLink = makeLink; $x.readLink = readLink; $x.linkGames = linkGames;
 return $x; })({});
-$m[30] = (($x) => {
+$m[31] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
+// and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
+// a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
+// it asks info().can. Keys and AI calls come later; nothing here touches them.
+const { VERSION } = $m[28];
+
+/** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
+function webBridge(env = globalThis) {
+  // the download, as the pages wrote it before: same file name, same JSON, the address let go after two seconds
+  function write(kind, name, data) {
+    const text = typeof data === "string" ? data : JSON.stringify(data), file = `${name}.json`;
+    const a = env.document.createElement("a");
+    a.href = env.URL.createObjectURL(new env.Blob([text], { type: "application/json" }));
+    a.download = file;
+    a.click();
+    env.setTimeout(() => env.URL.revokeObjectURL(a.href), 2000);
+    return Promise.resolve({ id: file });
+  }
+  // a file picker; the chosen file's JSON, or null if the player chose nothing. The id is not used on the web.
+  function read() {
+    return new Promise((done, fail) => {
+      const input = env.document.createElement("input");
+      Object.assign(input, { type: "file", accept: ".json,application/json", hidden: true });
+      input.onchange = async () => {
+        const f = input.files?.[0];
+        if (!f) return done(null);
+        try { done(JSON.parse(await f.text())); } catch { fail(new Error("not a JSON file")); }
+      };
+      input.addEventListener?.("cancel", () => done(null));
+      input.click();
+    });
+  }
+  return Object.freeze({
+    info: async () => ({ kind: "web", version: VERSION, can: ["info", "saves.write", "saves.read"] }),
+    saves: Object.freeze({ write, read }),
+  });
+}
+
+/** The bridge a page uses: the shell's when there is one, else the web's.
+ *  saves.write takes data, or JSON text already written (as some saves are); the web writes that text as it is,
+ *  and the app is given it parsed, since the shell takes plain JSON values. */
+function makeBridge(host = globalThis) {
+  const shell = host.bridge;
+  if (!shell) return webBridge(host);
+  return Object.freeze({
+    info: () => shell.info(),
+    saves: Object.freeze({
+      write: (kind, name, data) => shell.saves.write(kind, name, typeof data === "string" ? JSON.parse(data) : data),
+      list: (kind) => shell.saves.list(kind),
+      read: (id) => shell.saves.read(id),
+      remove: (id) => shell.saves.remove(id),
+    }),
+  });
+}
+
+const bridge = makeBridge();
+
+/** The names each page gives its saves, without ".json". The web adds it; the app keeps letters, digits and dashes. */
+const SAVE_NAMES = {
+  story: (state) => `capo-${state.player}-turn-${state.turn}`,
+  scenario: (s) => `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}`,
+  campaign: (record) => `banners-campaign-${record.id}-${record.games.length}-of-${record.length}`,
+  ledger: () => "inch-ledger",
+  table: (key, moves) => `${key}-${moves}`,
+  shelf: (entry) => entry.id,
+};
+
+/** Saves through the bridge. When the save went into the app's own list (the bridge can list saves), say() is told so;
+ *  a download says nothing more than the page did before. A refusal from the app is said too. */
+function saveTo(kind, name, data, say, b = bridge) {
+  return b.saves.write(kind, name, data).then(async (r) => {
+    let listed = false;
+    try { listed = (await b.info()).can.includes("saves.list"); } catch { /* no answer: say nothing */ }
+    if (listed) say("Saved in the app.");
+    return r;
+  }, () => { say("Not saved: the app refused it."); return null; });
+}
+
+$x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
+return $x; })({});
+$m[32] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
+// "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
+// is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
+const { bridge } = $m[31];
+
+const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
+
+/** Whether this bridge can list saves. Once known it is a plain true or false, so a press on the web opens the picker
+ *  at once, inside the press, as browsers ask. */
+function listable(b = bridge) {
+  if (known.has(b)) return known.get(b);
+  const p = Promise.resolve().then(() => b.info()).then((i) => !!i?.can?.includes("saves.list"), () => false).then((v) => { known.set(b, v); return v; });
+  known.set(b, p);
+  return p;
+}
+listable(); // asked when the page loads
+
+const sizeWords = (n) => (n < 1024 ? `${n} bytes` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+const whenWords = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+/** What saves.read gave back when it could not read: { error } and nothing else. */
+const failed = (r) => !r || typeof r !== "object" || (!Array.isArray(r) && typeof r.error === "string" && Object.keys(r).length === 1);
+const WHY = { "not found": "This save is no longer there." };
+
+/**
+ * The list, as an element for the page's own dialog.
+ * o: { kind, open(data, entry) -> maybe a sentence to show on that row, elsewhere(), only(entry) -> keep it?, b, doc, env }
+ */
+async function savesList(o) {
+  const b = o.b || bridge, doc = o.doc || globalThis.document, env = o.env || globalThis;
+  const el = (tag, text, cls) => { const e = doc.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+  const button = (text, on, cls = "quiet") => { const x = el("button", text, cls); x.type = "button"; x.onclick = on; x.style.minHeight = "44px"; return x; };
+  let all;
+  try { all = (await b.saves.list(o.kind)).filter((e) => !o.only || o.only(e)); } catch { all = null; }
+  const box = el("div", undefined, "stack"), head = el("p"), said = el("p"), ul = el("ul");
+  said.setAttribute("role", "status");
+  ul.setAttribute("aria-label", "Saves in the app");
+  Object.assign(ul.style, { listStyle: "none", padding: "0", margin: "0", display: "grid", gap: "8px" });
+  const other = button("Open a file from elsewhere", () => o.elsewhere());
+  const count = () => { head.textContent = all === null ? "The app's saves could not be listed." : ul.children.length ? "Saves in the app, newest first." : "No saves here in the app yet."; };
+  for (const e of all || []) {
+    const li = el("li"), name = el("b", e.name), about = el("span", `${whenWords(e.when)}, ${sizeWords(e.size)}.`), note = el("span"), row = el("div");
+    Object.assign(li.style, { display: "grid", gap: "4px" });
+    Object.assign(row.style, { display: "flex", flexWrap: "wrap", gap: "8px" });
+    note.setAttribute("role", "status");
+    const show = (t) => { note.textContent = t || ""; };
+    const go = button("Open", async () => {
+      let r;
+      try { r = await b.saves.read(e.id); } catch { r = null; }
+      if (failed(r)) return show(WHY[r?.error] || "This save is damaged.");
+      show("");
+      const back = await o.open(r, e);
+      if (typeof back === "string") show(back);
+    }, "main");
+    go.setAttribute("aria-label", `Open ${e.name}`);
+    // Remove asks for a second press, as Concede does in fable.js: a few seconds, and any other press or key puts it back
+    let armed = false, stop = () => {};
+    const gone = button("Remove", async () => {
+      if (!armed) {
+        armed = true; gone.textContent = "Remove: press again"; show("Press Remove again to move this save to the app's bin.");
+        const off = (ev) => { if (ev?.target === gone) return; stop(); if (armed) { armed = false; gone.textContent = "Remove"; show(""); } };
+        const t = env.setTimeout(off, 4000);
+        stop = () => { env.clearTimeout?.(t); for (const k of ["pointerdown", "keydown", "wheel"]) env.removeEventListener?.(k, off, true); };
+        for (const k of ["pointerdown", "keydown", "wheel"]) env.addEventListener?.(k, off, true);
+        return;
+      }
+      stop(); armed = false;
+      let r;
+      try { r = await b.saves.remove(e.id); } catch { r = null; }
+      if (!r?.ok && r?.error !== "not found") { gone.textContent = "Remove"; return show("Not removed: the app refused it."); }
+      const next = li.nextSibling || li.previousSibling;
+      li.remove();
+      count();
+      said.textContent = `${e.name} moved to the app's bin.`;
+      (next?.querySelector?.("button") || other).focus();
+    }, "quiet danger");
+    gone.setAttribute("aria-label", `Remove ${e.name}`);
+    row.append(go, gone);
+    li.append(name, about, row, note);
+    ul.append(li);
+  }
+  count();
+  box.append(head, ul, said, other);
+  return box;
+}
+
+/**
+ * A page's "open a saved file": the app's list when the bridge can list, else o.elsewhere() at once.
+ * o: savesList's, and show(element) -> a function that closes what show opened (or nothing, for a list shown in place).
+ * The list is closed before o.open runs, so a sentence o.open gives back shows only on a list shown in place.
+ */
+function pickSave(o) {
+  const b = o.b || bridge, can = listable(b);
+  const go = async (yes) => {
+    if (!yes) return o.elsewhere();
+    let shut = null;
+    const view = await savesList({
+      ...o, b,
+      open: (data, e) => { shut?.(); return o.open(data, e); }, // closed first: what opens may open a dialog of its own
+      elsewhere: () => { shut?.(); o.elsewhere(); },
+    });
+    shut = o.show(view) || null;
+    return view;
+  };
+  return typeof can === "boolean" ? go(can) : can.then(go);
+}
+
+$x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave;
+return $x; })({});
+$m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
@@ -4222,11 +4536,11 @@ function coach(T, L, key, go) {
 
 $x.coach = coach;
 return $x; })({});
-$m[31] = (($x) => {
+$m[34] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
-const { SHELF } = $m[22];
+const { SHELF } = $m[23];
 
 // the built pages point this at the site's own shelf when served, and at nothing when a page is opened by double-click (no fetching there)
 const SHELF_URL = "../site/models/";
@@ -4251,7 +4565,7 @@ function shelfCredits() {
 
 $x.shelf = shelf; $x.shelfCredits = shelfCredits;
 return $x; })({});
-$m[32] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -4267,8 +4581,8 @@ const CHOICES = {
 };
 // seat patterns are on unless a player turns them off (accessibility): settings kept before they were (no `v`) do not carry the old "off"
 const DEFAULTS = { sound: "on", volume: 60, speed: "normal", motion: "system", patterns: "on", text: "normal", keys: "on" }, SETTINGS_V = 2;
-/** How long bots wait, as a share of their usual pace; and how much bigger the words are. */
-const PACE = { normal: 1, fast: 0.3, instant: 0 }, SCALE = { normal: 1, large: 1.15, larger: 1.3 };
+/** How long bots wait, as a share of their usual pace; and how much bigger the words are. Normal is unhurried, so each bot action can be followed (p12). */
+const PACE = { normal: 1.6, fast: 0.3, instant: 0 }, SCALE = { normal: 1, large: 1.15, larger: 1.3 };
 
 /** Settings from what was kept: anything missing or strange falls back to its default. */
 function parseSettings(text) {
@@ -4353,13 +4667,13 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[34] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
 // It never changes a game and never holds one up: the board already shows the new position, and motion only follows it.
 // Places are asked for every frame (where(i, dx, dy) gives a point and a piece's size there), so a board that pans keeps them.
-const { emblem } = $m[14];
+const { emblem } = $m[15];
 
 const out3 = (k) => 1 - (1 - k) ** 3, smooth = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k, shade = (rgb, f, add = 0) => `rgb(${rgb.map((v) => Math.round(clamp(v * f + add, 0, 255)))})`;
@@ -4369,11 +4683,11 @@ const INK = "#1a1411", CREAM = "#fdf6e4", GOLD = [226, 184, 92];
  * One canvas over the whole window, drawn only while an effect runs; then it is cleared and the loop stops.
  * An effect is { ms, draw(c, k, t), end() }, with k from 0 to 1. Frame gaps are kept while it runs, to judge smoothness.
  */
-function createMotion(parent = document.body) {
+function createMotion(parent = document.body, { z = 1 } = {}) {
   const cv = document.createElement("canvas"), c = cv.getContext("2d"), own = parent !== document.body; // own: inside a box of the page, not over the window
   cv.className = "motion-layer";
   cv.setAttribute("aria-hidden", "true");
-  Object.assign(cv.style, { position: own ? "absolute" : "fixed", inset: "0", width: "100%", height: "100%", zIndex: "1", pointerEvents: "none" });
+  Object.assign(cv.style, { position: own ? "absolute" : "fixed", inset: "0", width: "100%", height: "100%", zIndex: String(z), pointerEvents: "none" }); // z: p12, the table's layer sits over the score cards (goods reach them) and under the move panel
   parent.append(cv);
   let list = [], queued = false, prev = 0, wiped = true;
   const gaps = [], work = [];
@@ -4401,6 +4715,8 @@ function createMotion(parent = document.body) {
     /** Start an effect after `delay` ms. */
     add(e, delay = 0) { e.t0 = performance.now() + delay; list.push(e); kick(); return e; },
     clear() { list = []; if (!wiped) kick(); },
+    /** End at once every effect added with this tag (a new fight replaces the last one's). */
+    drop(tag) { list = list.filter((e) => e.tag !== tag); if (!wiped) kick(); },
     get busy() { return list.length > 0; },
     /** While something moved, in ms: the gaps between frames (the whole page), and this layer's own work in each frame. Each: how many, the middle one, the slowest in twenty, the slowest. */
     frames() { const sum = (list) => { const s = [...list].sort((a, b) => a - b); return s.length ? { n: s.length, median: +s[s.length >> 1].toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2), worst: +s[s.length - 1].toFixed(2) } : null; }; return { gaps: sum(gaps), work: sum(work) }; },
@@ -4423,8 +4739,23 @@ function die(c, x, y, s, face, rgb, turn, alpha) {
   c.restore();
 }
 function shadow(c, x, y, rx, a) { c.beginPath(); c.ellipse(x, y, rx, rx * 0.42, 0, 0, 7); c.fillStyle = `rgba(12,9,7,${a})`; c.fill(); }
-/** A piece on its way: a disc with its number (an army), or a standing pawn with its rank (a unit). */
+/** A piece on its way: a disc with its number (an army), a standing pawn with its rank (a unit), a crate of goods, or the toll gate. */
 function token(c, x, y, r, rgb, label, kind) {
+  if (kind === "good") {
+    c.beginPath(); c.roundRect(x - r, y - r * 0.8, r * 2, r * 1.6, r * 0.32);
+    const g = c.createLinearGradient(x, y - r, x, y + r); g.addColorStop(0, shade(rgb, 1.18, 18)); g.addColorStop(1, shade(rgb, 0.74));
+    c.fillStyle = g; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+    c.beginPath(); c.moveTo(x - r * 0.7, y - r * 0.1); c.lineTo(x + r * 0.7, y - r * 0.1); c.lineWidth = 1.2; c.strokeStyle = "rgba(26,20,17,.45)"; c.stroke();
+    if (label) { c.font = `800 ${Math.round(r * 1.05)}px system-ui,"Segoe UI",sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 3; c.strokeStyle = CREAM; c.strokeText(String(label), x, y + r * 0.12); c.fillStyle = INK; c.fillText(String(label), x, y + r * 0.12); }
+    return;
+  }
+  if (kind === "gate") {
+    c.lineWidth = 2; c.strokeStyle = INK;
+    for (const u of [-1, 1]) { c.beginPath(); c.rect(x + u * r * 0.9 - r * 0.16, y - r * 0.9, r * 0.32, r * 1.5); c.fillStyle = "#5b4636"; c.fill(); c.stroke(); }
+    c.beginPath(); c.rect(x - r * 1.25, y - r * 0.62, r * 2.5, r * 0.42); c.fillStyle = "#c0392b"; c.fill(); c.stroke();
+    c.fillStyle = CREAM; for (const u of [-0.7, 0, 0.7]) { c.beginPath(); c.rect(x + u * r - r * 0.13, y - r * 0.6, r * 0.26, r * 0.38); c.fill(); }
+    return;
+  }
   if (kind === "unit") {
     c.save(); c.translate(x, y + r * 0.9); c.scale(r * 1.6, r * 1.6);
     c.beginPath(); c.moveTo(-0.27, 0); c.quadraticCurveTo(-0.25, -0.34, -0.17, -0.58); c.lineTo(-0.1, -0.62); c.arc(0, -0.8, 0.19, 2.1, 7.32); c.lineTo(0.17, -0.58); c.quadraticCurveTo(0.25, -0.34, 0.27, 0); c.closePath();
@@ -4461,25 +4792,103 @@ function travel(where, from, to, { rgb, label = "", kind = "army", ms = 420 }) {
   };
 }
 
+/** A rounded label: a number held under the dice, or a chip of goods gained or lost. */
+function pill(c, x, y, text, px, fill, ink = CREAM, sub = "") {
+  c.font = `800 ${Math.round(px)}px system-ui,"Segoe UI",sans-serif`;
+  const w1 = c.measureText(text).width, sp = sub ? px * 0.46 : 0;
+  c.font = `700 ${Math.round(sp || 1)}px system-ui,"Segoe UI",sans-serif`;
+  const w2 = sub ? c.measureText(sub).width + px * 0.35 : 0, w = w1 + w2 + px * 0.8, h = px * 1.3;
+  c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h / 2); c.fillStyle = fill; c.fill(); c.lineWidth = Math.max(2, px * 0.08); c.strokeStyle = INK; c.stroke();
+  c.textBaseline = "middle"; c.textAlign = "left"; c.fillStyle = ink;
+  c.font = `800 ${Math.round(px)}px system-ui,"Segoe UI",sans-serif`; c.fillText(text, x - w / 2 + px * 0.4, y + px * 0.04);
+  if (sub) { c.font = `700 ${Math.round(sp)}px system-ui,"Segoe UI",sans-serif`; c.fillText(sub, x - w / 2 + px * 0.4 + w1 + px * 0.35, y + px * 0.06); }
+}
+
 /**
  * Dice thrown from one place to where they come to rest: they tumble and bounce, show changing faces, then settle on the real
  * ones; the losing dice dim. sets: [{ from: () => point, land: [() => point], faces, rgb, lose: [bool] }]. linger: ms they stay.
+ * total: { text, sub, red } held under the dice once they settle (the number thrown, and what it means).
  */
-function dice(sets, { roll = 640, linger = 1000, size = 22 }) {
-  const ms = roll + linger, spin = sets.map((s) => s.faces.map((_, i) => (i % 2 ? -1 : 1) * (5 + ((s.faces[i] * 7 + i * 3) % 5))));
+function dice(sets, { roll = 640, linger = 1000, size = 22, total = null, fadeMs = 260 }) {
+  const ms = roll + linger, spin = sets.map((s) => s.faces.map((_, i) => (i % 2 ? -1 : 1) * (5 + ((s.faces[i] * 7 + i * 3) % 5)))), jump = clamp(size * 1.9, 46, 150);
   return {
     ms,
     draw(c, k, now) {
-      const t = k * ms, f = Math.min(1, t / roll), fade = t > ms - 260 ? (ms - t) / 260 : 1;
+      const t = k * ms, f = Math.min(1, t / roll), fade = t > ms - fadeMs ? (ms - t) / fadeMs : 1, land = (t - roll) / 160, thump = f >= 1 && land < 1 ? 1 + Math.sin(Math.PI * land) * 0.08 : 1;
+      let lx = 0, ly = -1e9, n = 0;
       sets.forEach((s, j) => {
         const a = s.from();
         s.faces.forEach((face, i) => {
-          const b = s.land[i](), x = lerp(a.x, b.x, out3(f)), y = lerp(a.y, b.y, out3(f)), hop = Math.abs(Math.sin(Math.PI * f * 2.6)) * (1 - f) ** 1.6 * 46;
+          const b = s.land[i](), x = lerp(a.x, b.x, out3(f)), y = lerp(a.y, b.y, out3(f)), hop = Math.abs(Math.sin(Math.PI * f * 2.6)) * (1 - f) ** 1.6 * jump;
           const shown = f < 0.82 ? 1 + ((Math.floor(now / 70) * 5 + i * 3 + j * 2 + face) % 6) : face, dim = f >= 1 && s.lose?.[i] ? Math.max(0.45, 1 - (t - roll - 120) / 300 * 0.55) : 1;
-          shadow(c, x + 2, y + size * 0.42, size * 0.5 * (1 - hop / 120), 0.3 * fade);
-          die(c, x, y - hop, size * (1 + hop / 300), shown, s.rgb, spin[j][i] * (1 - f) ** 2 + (face - 3.5) * 0.06, fade * Math.min(1, dim));
+          shadow(c, x + size * 0.08, y + size * 0.42, size * 0.5 * (1 - hop / (jump * 2.6)), 0.3 * fade);
+          die(c, x, y - hop, size * (1 + hop / (jump * 6.5)) * thump, shown, s.rgb, spin[j][i] * (1 - f) ** 2 + (face - 3.5) * 0.06, fade * Math.min(1, dim));
+          lx += b.x; ly = Math.max(ly, b.y); n++;
         });
       });
+      if (total && f >= 1 && n) {
+        const q = clamp((t - roll - 60) / 200, 0, 1), px = clamp(size * 0.62, 16, 52);
+        c.globalAlpha = fade * q; c.save(); c.translate(lx / n, ly + size * 0.62 + px * 0.9); c.scale(0.7 + out3(q) * 0.3, 0.7 + out3(q) * 0.3);
+        pill(c, 0, 0, total.text, px, total.red ? "#a3271b" : "rgba(26,20,17,.88)", CREAM, total.sub || "");
+        c.restore();
+      }
+    },
+  };
+}
+
+/** Something carried through the air between two places (a good to a player, a good taken): a low arc, a pop as it lands. */
+function fly(from, to, { rgb, label = "", kind = "good", ms = 700, size = 13, end }) {
+  return {
+    ms, end,
+    draw(c, k) {
+      const a = from(), b = to(), e = smooth(k), long = Math.hypot(b.x - a.x, b.y - a.y), lift = Math.sin(Math.PI * e) * clamp(long * 0.28, 20, 140);
+      const s = size * (k < 0.15 ? 0.5 + out3(k / 0.15) * 0.6 : k > 0.85 ? 1.1 - (k - 0.85) / 0.15 * 0.5 : 1.1);
+      c.globalAlpha = Math.min(1, k * 10, (1 - k) * 12);
+      token(c, lerp(a.x, b.x, e), lerp(a.y, b.y, e) - lift, s, rgb, label, kind);
+    },
+  };
+}
+
+/** A chip that rises a little and fades by a place: "+2 Grain", "-1". at() gives the point. */
+function chip(at, { text, rgb = GOLD, ms = 1300, red = false, px = 17, rise = 34 }) {
+  return {
+    ms,
+    draw(c, k) {
+      const p = at(), q = clamp(k / 0.12, 0, 1);
+      c.globalAlpha = Math.min(q, k > 0.7 ? (1 - k) / 0.3 : 1);
+      pill(c, p.x, p.y - out3(k) * rise, text, px * (0.8 + 0.2 * out3(q)), red ? "#a3271b" : shade(rgb, 0.9), red ? CREAM : INK);
+    },
+  };
+}
+
+/**
+ * The strength standing on a cell while a fight is thrown, counting down as it falls: steps [[ms, n]] says when it changes to what.
+ * It shakes as each loss lands.
+ */
+function tally(where, at, { rgb, start, steps = [], ms }) {
+  return {
+    ms,
+    draw(c, k) {
+      const t = k * ms, p = where(at), r = clamp(p.r * 0.36, 11, 22);
+      let n = start, hit = 1e9;
+      for (const [when, v] of steps) if (t >= when) { if (v !== n) hit = t - when; n = v; }
+      const shake = hit < 260 ? Math.sin(hit / 22) * (1 - hit / 260) * r * 0.35 : 0;
+      c.globalAlpha = Math.min(1, k * 20, (1 - k) * 25);
+      shadow(c, p.x, p.y + r * 0.3, r, 0.34);
+      token(c, p.x + shake, p.y - r * 0.35, r * (hit < 160 ? 1 + 0.15 * (1 - hit / 160) : 1), rgb, n, "army");
+    },
+  };
+}
+
+/** A raid: the edges of the window darken to red and ease back, once. */
+function raid({ ms = 1100 } = {}) {
+  return {
+    ms,
+    draw(c, k) {
+      const W = c.canvas.width / (c.getTransform().a || 1), H = c.canvas.height / (c.getTransform().d || 1), a = Math.sin(Math.PI * Math.min(1, k * 1.4)) * 0.55;
+      const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+      g.addColorStop(0, "rgba(120,16,10,0)"); g.addColorStop(1, `rgba(120,16,10,${a})`);
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
     },
   };
 }
@@ -4566,13 +4975,13 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
   };
 }
 
-$x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
+$x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[35] = (($x) => {
+$m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
 // player's sound switch and volume (site/shell.js), and silent until a press has woken them.
-const { audio, settings } = $m[32];
+const { audio, settings } = $m[35];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -4601,9 +5010,14 @@ const CUES = {
   truceEnd: (a, b, t) => { tone(a, b, 784, t, 0.4, 0.12); tone(a, b, 523, t + 0.13, 0.55, 0.12); },
   age: (a, b, t) => { [392, 494, 587, 784].forEach((hz, i) => tone(a, b, hz, t + i * 0.05, 1.5, i === 3 ? 0.04 : 0.09)); },
   out: (a, b, t) => { tone(a, b, 220, t, 0.7, 0.24, "triangle", 140); tone(a, b, 110, t + 0.05, 0.8, 0.14); },
+  // p12: a second throw in a run is a shorter rattle; a raid is a drum and a falling horn; a theft a swish and a clink; goods arriving a soft knock
+  rethrow: (a, b, t) => { [0, 0.06, 0.14].forEach((at, i) => noise(a, b, t + at + Math.random() * 0.015, 0.035, 1500 + Math.random() * 1500, 3.5, 0.7 - i * 0.15)); },
+  raid: (a, b, t) => { [0, 0.11, 0.2].forEach((at, i) => { noise(a, b, t + at, 0.12, 140, 0.9, 0.9 - i * 0.2, "lowpass"); tone(a, b, 82, t + at, 0.2, 0.3 - i * 0.07, "triangle", 55); }); tone(a, b, 330, t + 0.3, 0.6, 0.12, "sawtooth", 220); },
+  steal: (a, b, t) => { noise(a, b, t, 0.22, 2400, 0.7, 0.35, "highpass"); tone(a, b, 1568, t + 0.24, 0.25, 0.09); tone(a, b, 2093, t + 0.29, 0.3, 0.05); },
+  gather: (a, b, t) => { noise(a, b, t, 0.03, 900, 5, 0.8); tone(a, b, 880, t + 0.02, 0.25, 0.06); tone(a, b, 1320, t + 0.08, 0.3, 0.04); },
 };
 /** How long a cue waits before it may sound again, so a busy moment is not a din. */
-const GAP = { dice: 0.25, march: 0.35, capture: 0.3, build: 0.3, attacked: 1.5, finished: 0.5, truce: 0.5, truceEnd: 0.5, age: 2, out: 2 };
+const GAP = { dice: 0.25, march: 0.35, capture: 0.3, build: 0.3, attacked: 1.5, finished: 0.5, truce: 0.5, truceEnd: 0.5, age: 2, out: 2, rethrow: 0.2, raid: 1, steal: 0.5, gather: 0.3 };
 
 /** Play a cue `later` seconds from now. */
 function play(name, later = 0) {
@@ -4622,14 +5036,15 @@ function play(name, later = 0) {
 
 /**
  * The cues a move makes, by game and by what happened in it. moving: motion is shown, so a capture waits for the piece to arrive.
+ * at: when the motion puts each moment, in seconds (throws: a run of throws; capture, gather, steal, raid), so the sound lands with it.
  * Returns the names played, for tests and checks.
  */
-function cuesOf(key, events, move, p) {
-  const out = [], add = (n, at = 0) => out.push([n, at]), has = (k) => events.some((e) => e.kind === k);
+function cuesOf(key, events, move, p, at = {}) {
+  const out = [], add = (n, when = 0) => out.push([n, when]), has = (k) => events.some((e) => e.kind === k);
   const me = p?.human;
   if (key === "banners") {
-    if (has("fight")) add("dice");
-    if (has("take")) add("capture", 0.75);
+    if (has("fight")) { add("dice"); for (const t of at.throws?.slice(1) || []) add("rethrow", t); }
+    if (has("take")) add("capture", at.capture ?? 0.75);
     if (has("move") || has("occupy")) add("march");
     if (has("fort")) add("build");
   } else if (key === "fable") {
@@ -4638,6 +5053,9 @@ function cuesOf(key, events, move, p) {
     if (has("fort") || has("farm")) add("build");
   } else if (key === "glass") {
     if (has("roll")) add("dice");
+    if (events.some((e) => e.kind === "roll" && e.raid)) add("raid", at.raid ?? 0.6);
+    if (events.some((e) => e.kind === "harvest" && e.got?.some((g) => g.some((v) => v)))) add("gather", at.gather ?? 0.9);
+    if (events.some((e) => e.kind === "toll" && e.from >= 0)) add("steal", at.steal ?? 0.1);
     if (events.some((e) => ["depot", "town", "harbour", "route"].includes(e.kind))) add("build");
   } else if (key === "inch") {
     if (p?.live) {
@@ -4656,26 +5074,42 @@ function cuesOf(key, events, move, p) {
   }
   return out;
 }
-function voice(key, events, move, p, moving) {
-  for (const [n, at] of cuesOf(key, events, move, p)) play(n, moving ? at : Math.min(at, 0.15));
+function voice(key, events, move, p, moving, at = {}) {
+  for (const [n, when] of cuesOf(key, events, move, p, moving ? at : {})) play(n, moving ? when : Math.min(when, 0.15));
 }
 
 $x.CUES = CUES; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
-$m[33] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion and sound for the table games: what each game's events look like as they happen, played over the board.
-// The rules have already moved when this is called, and the board already shows where things stand: nothing here waits for an
-// animation, holds up a move or changes a position. With motion reduced (the setting, or the system's wish) nothing moves;
-// with the sound off nothing sounds. The camera follows a rival's move only while the player has not moved the map lately.
-const { build, capture, createMotion, dice, pennants, pulse, sweep, travel } = $m[34];
-const { settings } = $m[32];
-const { voice } = $m[35];
+// The rules have already moved when this is called, and the panel already shows where things stand: nothing here holds up a
+// person's move or changes a position. The board may wait to recolour a cell until the dice that took it have landed (the
+// person can act meanwhile), and a bot waits for the moment to be told (stageLeft) before its next move. With motion reduced
+// (the setting, or the system's wish) nothing moves; with the sound off nothing sounds. The camera follows a rival's move only
+// while the player has not moved the map lately.
+const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[37];
+const { settings } = $m[35];
+const { voice } = $m[38];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
-const PALE = [206, 196, 170], GOODS = [[226, 196, 96], [176, 208, 216], [196, 120, 82], [228, 226, 214]];
+let ends = 0, run = null, walkIn = 0, gate = { m: null, at: -1 }; // p12: when the moment being told is over; the fight being thrown, and when its army walks in; where the toll gate stood
+const PALE = [206, 196, 170], GOODS = [[226, 196, 96], [176, 208, 216], [196, 120, 82], [228, 226, 214]], GOLD = [226, 184, 92];
 const still = () => document.documentElement.classList.contains("still");
 const rgbOf = (s) => (s >= 0 && RGB[s]) || PALE;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const mark = (ms) => { ends = Math.max(ends, performance.now() + ms); };
+/** Dice as big as the free part of the board allows: a share of its shorter side, within bounds. */
+const big = (b, k, lo, hi) => clamp(Math.min(b.middle.w, b.middle.h) * k, lo, hi);
+/** The part of the board the player can see now: the board's free middle, less the score strip above and a move sheet risen from below (a phone). */
+function room(b) {
+  const v = b.middle, rect = (id) => document.getElementById(id)?.getBoundingClientRect(), act = rect("act"), seats = rect("seats");
+  let top = v.y - v.h / 2, bottom = v.y + v.h / 2;
+  if (act?.width > innerWidth * 0.8 && act.top > innerHeight * 0.3) bottom = Math.min(bottom, act.top);
+  if (seats?.width > innerWidth * 0.6 && seats.bottom < innerHeight * 0.4) top = Math.max(top, seats.bottom);
+  if (bottom - top < 120) { top = v.y - v.h / 2; bottom = v.y + v.h / 2; }
+  return { x: v.x, y: (top + bottom) / 2, w: v.w, h: bottom - top };
+}
 
 /** Will motion play for a move? Not with motion reduced, not behind the title, not when bots are hurried or set to instant. */
 function moving(T, person = T.human?.()) {
@@ -4686,7 +5120,7 @@ function moving(T, person = T.human?.()) {
 const pace = (person) => (!person && settings.speed === "fast" ? 0.6 : 1);
 function ready() {
   if (layer) return layer;
-  layer = createMotion();
+  layer = createMotion(document.body, { z: 2 });
   // the player's own hand on the map (a drag, a wheel, a zoom button, a map key) stops the camera following for a while
   const mine = () => { touched = performance.now(); glide = null; };
   addEventListener("wheel", mine, { capture: true, passive: true });
@@ -4696,18 +5130,20 @@ function ready() {
 }
 /** Frame gaps while motion played (ms): for checking smoothness on a slow phone. */
 const frames = () => layer?.frames() || null;
+/** How long the moment on the board still needs to be told, in ms: a bot at normal speed waits this long before its next move. */
+const stageLeft = () => Math.max(0, ends - performance.now());
 
 /**
  * The camera drifts to a rival's move, gently, if that place is out of the comfortable middle of the view; never while the
  * player is touching the map or has moved it in the last few seconds, and never at the whole-board zoom.
  */
-function follow(b, at) {
+function follow(b, at, T) {
   if (at < 0 || performance.now() - touched < 6000 || !b.zoomed) return;
   const v = b.middle, p = b.place(at);
   if (Math.abs(p.x - v.x) < v.w * 0.3 && Math.abs(p.y - v.y) < v.h * 0.3) return;
   const mine = glide = { at, t: performance.now() };
   layer.add({ ms: 1100, draw(c, k, now) {
-    if (glide !== mine) return;
+    if (glide !== mine || T?.human?.()) { if (glide === mine) glide = null; return; } // p12: once a person's turn begins, the board's own come-home glide has the camera
     const q = b.place(at), dx = v.x - q.x, dy = v.y - q.y, dt = Math.min(50, now - mine.t);
     mine.t = now;
     if (Math.hypot(dx, dy) < 2) { glide = null; return; }
@@ -4716,49 +5152,113 @@ function follow(b, at) {
   } });
 }
 
-/** Dice thrown on the table: from one place, landing at points beside another. sets: [{ faces, rgb, lose }]; land(set, i) -> point. Returns the time they take to settle. */
-function throwDice(T, from, sets, land, { person = T.human?.(), hold = -1 } = {}) {
+/**
+ * Dice thrown on the table: from one place, landing at points beside another. sets: [{ faces, rgb, lose }]; land(set, i) -> point.
+ * size: a die's side in pixels; total: the number held under them. Returns the time they take to settle.
+ */
+function throwDice(T, from, sets, land, { person = T.human?.(), hold = -1, size = 22, total = null, roll = 640, linger = 1100, tag } = {}) {
   if (!moving(T, person)) return 0;
-  const b = T.board.moving, size = (p) => Math.max(12, Math.min(26, p.r * 0.4)), f = pace(person), roll = Math.round(640 * f);
-  const solid = b.solid, linger = solid && hold >= 0 ? 220 : Math.round(1100 * f);
-  const s = size(land(0, 0));
-  ready().add(dice(sets.map((x, j) => ({ ...x, from: () => from(), land: x.faces.map((_, i) => () => land(j, i)) })), { roll, linger, size: s }));
-  // the dice that lie on the table as models wait until the thrown ones come down on their places
-  if (solid && hold >= 0) queueMicrotask(() => b.hold([hold], roll, ["model"]));
-  return roll;
+  const b = T.board.moving, f = pace(person), r = Math.round(roll * f);
+  if (tag) ready().drop(tag); // a new throw takes the last one's place
+  ready().add(Object.assign(dice(sets.map((x, j) => ({ ...x, from: () => from(), land: x.faces.map((_, i) => () => land(j, i)) })), { roll: r, linger: Math.round(linger * f), size, total }), { tag }));
+  // the dice that lie on the table as models wait until the thrown ones are gone
+  if (b.solid && hold >= 0) queueMicrotask(() => b.hold([hold], r + linger * f, ["model"]));
+  return r;
 }
 
-/** Banners: a fight's dice from the attacker to the dice's place beside the defender (where the board lays them as models). */
+/** Each throw's losses, [attacker, defender], made to add up to what the fight cost each side (a leader, fort or capital can shift a die). */
+function losses(e, tieBoth) {
+  const per = e.rolls.map(([A, D]) => { let a = 0, d = 0; for (let i = 0; i < Math.min(A.length, D.length); i++) { if (A[i] > D[i]) d++; else { a++; if (A[i] === D[i] && tieBoth) d++; } } return [a, d]; });
+  for (const [k, sum] of [[0, e.lost.attacker], [1, e.lost.defender]]) {
+    let left = sum;
+    per.forEach((x, j) => { x[k] = j === per.length - 1 ? Math.max(0, left) : Math.min(x[k], Math.max(0, left)); left -= x[k]; });
+  }
+  return per;
+}
+
+/**
+ * Banners: a fight thrown on the table, every throw of it (the last eight of a long one), as a quick run: big dice between the
+ * two provinces, the losers dimmed, each side's strength counting down as its losses fall, the last throw held for a beat.
+ * The capture follows (PLANS.banners). Returns whether it plays; the panel's own dice show it either way.
+ */
 function bannersDice(T, e, tieBoth) {
-  const b = T.board?.moving;
+  const b = T.board?.moving, person = T.human?.();
   RGB = T.RGB || RGB;
-  if (!b) return false;
-  const [A, D] = e.rolls[e.rolls.length - 1], lose = (mine, theirs, tie) => mine.map((n, i) => i < theirs.length && (n < theirs[i] || (n === theirs[i] && tie)));
-  const sets = [{ faces: A, rgb: rgbOf(e.seat), lose: lose(A, D, true) }, { faces: D, rgb: rgbOf(e.was), lose: lose(D, A, tieBoth) }];
-  return throwDice(T, () => b.place(e.from), sets, (k, i) => b.place(e.to, (i - 1) * 0.5 + k * 0.2, 0.95 + k * 0.5), { hold: e.to }) > 0;
+  run = null;
+  if (!b || !moving(T, person)) return false;
+  ready().drop("fight");
+  b.release?.();
+  const f = pace(person), p = T.match.position, per = losses(e, tieBoth), n = e.rolls.length, first = Math.max(0, n - 8), m = n - first;
+  const aRgb = rgbOf(e.seat), dRgb = rgbOf(e.was), S = big(b, 0.075, 30, 58);
+  let a = p.str[e.from] + e.lost.attacker + (e.won ? 1 : 0), d = e.won ? e.lost.defender : p.str[e.to] + e.lost.defender;
+  for (let j = 0; j < first; j++) { a -= per[j][0]; d -= per[j][1]; }
+  const a0 = a, d0 = d, roll0 = 620 * f, step = m > 1 ? clamp(2600 / m, 330, 560) * f : 0, rollK = Math.min(step * 0.7, 340 * f);
+  const start = (j) => (j ? roll0 + 160 * f + (j - 1) * step : 0), landAt = (j) => start(j) + (j ? rollK : roll0), E = landAt(m - 1);
+  const seen = room(b), mid = () => { const x = b.place(e.from), y = b.place(e.to), v = seen; return { x: clamp(lerp(x.x, y.x, 0.62), v.x - v.w / 2 + S * 2.2, v.x + v.w / 2 - S * 2.2), y: clamp(lerp(x.y, y.y, 0.62) - S * 1.1, v.y - v.h / 2 + S * 1.6, v.y + v.h / 2 - S * 1.6) }; };
+  const lay = (k, cnt) => (_, i) => () => { const c = mid(); return { x: c.x + (i - (cnt - 1) / 2) * S * 1.18, y: c.y + (k ? 0.62 : -0.62) * S }; };
+  const lose = (mine, theirs, tie) => mine.map((v, i) => i < theirs.length && (v < theirs[i] || (v === theirs[i] && tie)));
+  const above = (cell) => () => { const q = b.place(cell); return { x: q.x, y: q.y - clamp(q.r * 0.36, 11, 22) * 1.9 }; };
+  const go = E + 250 * f, tail = e.won ? go : E + 600 * f, aSteps = [], dSteps = [], times = [];
+  for (let j = 0; j < m; j++) {
+    const [A, D] = e.rolls[first + j], [la, ld] = per[first + j], last = j === m - 1, t0 = start(j), t1 = landAt(j);
+    const fx = dice([{ from: () => b.place(e.from), land: A.map(lay(0, A.length)), faces: A, rgb: aRgb, lose: lose(A, D, true) }, { from: () => b.place(e.to), land: D.map(lay(1, D.length)), faces: D, rgb: dRgb, lose: lose(D, A, tieBoth) }],
+      { roll: t1 - t0, linger: last ? 1000 * f : Math.max(60, start(j + 1) - t1), size: S, fadeMs: last ? 260 : 60, total: last && e.won ? { text: "Taken" } : null });
+    fx.tag = "fight";
+    layer.add(fx, t0);
+    times.push(t0 / 1000);
+    a -= la; d -= ld;
+    if (la) { aSteps.push([t1, a]); layer.add(Object.assign(chip(above(e.from), { text: `−${la}`, red: true, ms: 900 }), { tag: "fight" }), t1); }
+    if (ld) { dSteps.push([t1, d]); layer.add(Object.assign(chip(above(e.to), { text: `−${ld}`, red: true, ms: 900 }), { tag: "fight" }), t1); }
+  }
+  // the strength on each side, counting down, stands in for the board's own counters until the run is over
+  layer.add(Object.assign(tally((i) => b.place(i), e.from, { rgb: aRgb, start: a0, steps: aSteps, ms: tail }), { tag: "fight" }));
+  layer.add(Object.assign(tally((i) => b.place(i), e.to, { rgb: dRgb, start: d0, steps: dSteps, ms: tail }), { tag: "fight" }));
+  queueMicrotask(() => { b.hold([e.from], tail, ["army"]); b.hold([e.to], e.won ? go + 440 * f : tail, ["army"]); if (b.solid) b.hold([e.to], E + 1000 * f, ["model"]); });
+  run = { to: e.to, go, times, f };
+  mark(e.won ? go + 440 * f + 500 : tail + 300); // a capture holds the game half a second more before a bot moves on
+  return true;
+}
+
+/** A seat's card on the screen (the score cards), or the top of the board when it is folded away. side: a point beside it, for a chip. */
+function card(b, s, side = false) {
+  return () => {
+    const li = document.querySelectorAll("#seats > li")[s], r = li?.getBoundingClientRect();
+    if (!r || !r.width) { const v = b.middle; return { x: v.x, y: v.y - v.h * 0.42 }; }
+    if (!side) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    return r.right < innerWidth * 0.4 && r.height > 40 ? { x: r.right + 46, y: r.top + r.height / 2 } : { x: r.left + r.width / 2, y: r.bottom + 22 };
+  };
+}
+/** The card answers when goods reach it: a short glow. */
+function glow(s) {
+  document.querySelectorAll("#seats > li")[s]?.animate?.([{ boxShadow: "0 0 0 0 rgba(255,226,150,0)" }, { boxShadow: "0 0 0 5px rgba(255,226,150,.9)", offset: 0.3 }, { boxShadow: "0 0 0 0 rgba(255,226,150,0)" }], { duration: 650, easing: "ease-out" });
 }
 
 const PLANS = {
-  banners(T, events, move, b, where, f, person) {
+  banners(T, events, move, b, where, f, person, told) {
     const p = T.match.position;
     let focus = -1;
     for (const e of events) {
       if (e.kind === "fight") {
         fight = e; focus = e.to;
+        const staged = run?.to === e.to ? run : null;
+        if (staged) told.at.throws = staged.times;
         if (!e.won) continue;
-        const go = Math.round(360 * f), ms = Math.round(440 * f);
-        layer.add(travel(where, e.from, e.to, { rgb: rgbOf(e.seat), label: p.str[e.to], ms }), go);
-        queueMicrotask(() => b.hold([e.to], go + ms, ["army"]));
-        layer.add(capture(where, e.to, { rgb: rgbOf(e.seat), icon: ICONS[e.seat] ?? -1 }), go + ms - 40);
+        const go = staged ? staged.go : Math.round(360 * f), ms = Math.round(440 * f);
+        layer.add(Object.assign(travel(where, e.from, e.to, { rgb: rgbOf(e.seat), label: p.str[e.to], ms }), { tag: "fight" }), go);
+        if (!staged) queueMicrotask(() => b.hold([e.to], go + ms, ["army"]));
+        layer.add(Object.assign(capture(where, e.to, { rgb: rgbOf(e.seat), icon: ICONS[e.seat] ?? -1, ms: 900 }), { tag: "fight" }), go + ms - 40);
+        told.at.capture = (go + ms) / 1000;
+        walkIn = performance.now() + go + ms;
+        if (staged) told.after = go + ms - 40; // the province takes its new colour as the army walks in, not before the dice land
       } else if (e.kind === "move" || (e.kind === "occupy" && fight?.to === e.to)) {
-        const from = e.kind === "move" ? e.from : fight.from, ms = Math.round(420 * f);
-        layer.add(travel(where, from, e.to, { rgb: rgbOf(e.seat), label: e.kind === "occupy" && move?.n !== undefined ? move.n : e.n, ms })); // what moves in, not the total
-        queueMicrotask(() => b.hold([e.to], ms, ["army"]));
+        const from = e.kind === "move" ? e.from : fight.from, ms = Math.round(420 * f), wait = e.kind === "occupy" ? Math.round(Math.max(0, walkIn - performance.now())) : 0;
+        layer.add(travel(where, from, e.to, { rgb: rgbOf(e.seat), label: e.kind === "occupy" && move?.n !== undefined ? move.n : e.n, ms }), wait); // what moves in, not the total
+        queueMicrotask(() => b.hold([e.to], wait + ms, ["army"]));
         focus = e.to;
       } else if (e.kind === "place" || e.kind === "claim") { layer.add(pulse(where, e.at, { rgb: rgbOf(e.seat) })); } // placing is followed by the camera only when it comes to a fight
       else if (e.kind === "fort") { layer.add(build(where, e.at, {})); focus = e.at; }
     }
-    if (!person) follow(b, focus);
+    if (!person) follow(b, focus, T);
   },
   fable(T, events, move, b, where, f, person) {
     const p = T.match.position, to = move?.to ?? -1;
@@ -4768,39 +5268,87 @@ const PLANS = {
       layer.add(travel(where, move.from, to, { rgb: rgbOf(p.owner[to]), label: p.unit[to], kind: "unit", ms }));
       queueMicrotask(() => b.hold([to], ms, ["unit"]));
       if (took) layer.add(took.was >= 0 ? capture(where, to, { rgb: rgbOf(took.seat), icon: ICONS[took.seat] ?? -1, ms: 560 }) : pulse(where, to, { rgb: rgbOf(took.seat), out: true }), ms - 30);
+      mark(ms + (took ? 300 : 0));
     } else if (move?.do === "raise") {
       layer.add(took?.was >= 0 ? capture(where, to, { rgb: rgbOf(took.seat), icon: ICONS[took.seat] ?? -1, ms: 560 }) : build(where, to, { rgb: rgbOf(p.owner[to]), small: true, ms: 520 }));
     } else if (move?.do === "fort" || move?.do === "farm") layer.add(build(where, to, {}));
     for (const e of events) if (e.kind === "starve") for (const c of e.cells) layer.add(pulse(where, c, { rgb: [70, 62, 56], out: true, ms: 520 }));
-    if (!person) follow(b, to);
+    if (!person) follow(b, to, T);
   },
-  glass(T, events, move, b, where, f, person) {
+  glass(T, events, move, b, where, f, person, told) {
+    const p = T.match.position, hint = T.motionHints || {}, tile = hint.tile || GOODS, names = hint.goods || [];
+    const sum = (g, sign) => g.flatMap((v, k) => (v ? [`${sign}${v}${names[k] ? ` ${names[k]}` : ""}`] : [])).join(" ");
     let wait = 0, focus = -1;
     for (const e of events) {
       if (e.kind === "roll") {
-        // two dice come in from the near edge of the board and settle in its middle, then the yielding hexes answer
-        const v = () => b.middle, rgb = rgbOf(e.seat);
-        wait = throwDice(T, () => ({ x: v().x - v().w * 0.18, y: v().y + v().h * 0.36, r: 40 }), [{ faces: e.dice, rgb }], (_, i) => ({ x: v().x + (i ? 22 : -22), y: v().y + (i ? 6 : -4), r: 50 }), { person });
-      } else if (e.kind === "harvest") e.hexes.forEach((at, i) => layer.add(build(where, at, { rgb: GOODS[T.match.position.good[at]] || [230, 210, 150], small: true, ms: 640 }), wait + 80 + i * 60));
-      else if (["depot", "town", "harbour"].includes(e.kind)) { layer.add(build(where, e.at, { rgb: rgbOf(e.seat) })); focus = e.at; }
+        // two big dice come in from the near edge of the board, settle in its middle and hold the number thrown; a raid darkens the edges
+        const seen = room(b), v = () => seen, S = clamp(Math.min(seen.w, seen.h) * 0.11, 48, 84);
+        wait = throwDice(T, () => ({ x: v().x - v().w * 0.2, y: v().y + v().h * 0.42, r: 40 }), [{ faces: e.dice, rgb: rgbOf(e.seat) }], (_, i) => ({ x: v().x + (i ? 0.62 : -0.62) * S, y: v().y + (i ? 0.08 : -0.06) * S, r: 50 }),
+          { person, size: S, roll: 700, linger: 1100, tag: "roll", total: { text: String(e.n), sub: e.raid ? "raid" : "", red: e.raid } });
+        if (e.raid) { layer.add(raid({ ms: Math.round(1300 * f) }), wait); told.at.raid = wait / 1000; }
+        mark(wait + 900 * f);
+      } else if (e.kind === "harvest") {
+        e.hexes.forEach((at, i) => layer.add(build(where, at, { rgb: tile[p.good[at]] || [230, 210, 150], small: true, ms: 640 }), wait + 80 + i * 60));
+        // goods fly from each yielding hex to the cards of the players who gather them (one crate a hex and player, with its count)
+        const near = hint.near, flights = [];
+        if (near) for (const at of e.hexes) {
+          const by = new Map();
+          for (const c of [at, ...near(at)]) if (p.depot[c] >= 0) by.set(p.depot[c], (by.get(p.depot[c]) || 0) + (p.town[c] ? 2 : 1));
+          for (const [s, k] of by) flights.push({ at, s, k });
+        }
+        const ms = Math.round(760 * f), last = new Map();
+        flights.slice(0, 16).forEach((x, i) => {
+          const t = wait + 320 * f + i * 80 * f;
+          layer.add(fly(() => where(x.at), card(b, x.s), { rgb: tile[p.good[x.at]] || GOLD, label: x.k > 1 ? x.k : "", size: clamp(big(b, 0.022, 11, 17), 11, 17), ms, end: () => glow(x.s) }), t);
+          last.set(x.s, t + ms);
+        });
+        for (const [s, t] of last) if (e.got[s]?.some((n) => n)) layer.add(chip(card(b, s, true), { text: sum(e.got[s], "+"), rgb: GOLD, ms: 1500 }), t - 60);
+        if (flights.length) { told.at.gather = (wait + 320 * f + ms) / 1000; mark(wait + 320 * f + ms + Math.min(15, flights.length) * 80 * f); }
+      } else if (e.kind === "toll") {
+        // the gate is carried to its new hex, then the good it takes passes from one player's card to the other's
+        const was = gate.m === T.match && gate.at >= 0 && gate.at !== e.at ? gate.at : -1, ms = Math.round(700 * f), r = () => clamp(where(e.at).r * 0.32, 10, 20);
+        const from = was >= 0 ? () => where(was) : () => { const q = where(e.at); return { x: q.x, y: q.y - 140 }; };
+        layer.add(fly(from, () => where(e.at), { rgb: PALE, kind: "gate", size: r(), ms }));
+        queueMicrotask(() => b.hold([e.at], ms, ["gate"]));
+        layer.add(pulse(where, e.at, { rgb: [192, 57, 43], out: true, ms: 520 }), ms - 40);
+        focus = e.at;
+        if (e.from >= 0 && e.good >= 0) {
+          const t = ms + 140 * f, long = Math.round(950 * f), name = names[e.good] ? ` ${names[e.good]}` : "";
+          layer.add(chip(card(b, e.from, true), { text: `−1${name}`, red: true, ms: 1500 }), t);
+          layer.add(fly(card(b, e.from), card(b, e.seat), { rgb: tile[e.good] || GOLD, size: 16, ms: long, end: () => glow(e.seat) }), t);
+          layer.add(chip(card(b, e.seat, true), { text: `+1${name}`, rgb: GOLD, ms: 1500 }), t + long - 60);
+          told.at.steal = t / 1000;
+          mark(t + long + 400);
+        } else mark(ms + 300);
+      } else if (e.kind === "spoil") {
+        const name = names[e.good] ? ` ${names[e.good]}` : "";
+        layer.add(chip(card(b, e.seat, true), { text: `−1${name}`, red: true, ms: 1100 }));
+      } else if (["depot", "town", "harbour"].includes(e.kind)) { layer.add(build(where, e.at, { rgb: rgbOf(e.seat) })); focus = e.at; }
       else if (e.kind === "route") { layer.add(pulse(where, e.at, { rgb: rgbOf(e.seat), out: true, ms: 420 })); focus = e.at; }
     }
-    if (!person) follow(b, focus);
+    if (!person) follow(b, focus, T);
   },
   inch(T, events) {
     if (events.some((e) => e.kind === "age")) layer.add(sweep());
   },
 };
 
-/** After a move is shown: its sound, then its motion. G.key names the game; move is what was played; person: the seat to move was a person's. */
+/**
+ * After a move is shown: its motion, then its sound (timed to the motion). G.key names the game; move is what was played;
+ * person: the seat to move was a person's. Returns how long the board may wait before recolouring what the move took (ms).
+ */
 function stir(T, key, events, move, person, speed, icons = ICONS) {
   RGB = T.RGB || RGB; ICONS = icons;
-  const go = moving(T, person);
-  if (!T.demo && !T.hurry && speed === "normal") voice(key, events, move, T.match.position, go);
-  if (!go || !PLANS[key]) return;
-  ready();
-  const b = T.board.moving;
-  try { PLANS[key](T, events, move, b, (i, dx, dy) => b.place(i, dx, dy), pace(person), person); } catch (e) { console.warn("A moment of motion was skipped:", e); }
+  const go = moving(T, person), told = { after: 0, at: {} };
+  if (go && PLANS[key]) {
+    ready();
+    const b = T.board.moving;
+    try { PLANS[key](T, events, move, b, (i, dx, dy) => b.place(i, dx, dy), pace(person), person, told); } catch (e) { console.warn("A moment of motion was skipped:", e); }
+  }
+  if (!T.demo && !T.hurry && speed === "normal") voice(key, events, move, T.match.position, go, told.at);
+  if (key === "glass") gate = { m: T.match, at: T.match.position.gate ?? -1 };
+  run = null;
+  return told.after;
 }
 
 /** The end: pennants fall across the winner's card, in the winners' colours. Nothing with motion reduced, or for a loss. */
@@ -4812,9 +5360,9 @@ function hail(box, colours) {
   box.querySelector(".arms")?.animate?.([{ transform: "scale(.6) rotate(-8deg)", opacity: 0 }, { transform: "scale(1.08)", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 1 }], { duration: 620, easing: "ease-out" });
 }
 
-$x.moving = moving; $x.frames = frames; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
+$x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
 return $x; })({});
-$m[36] = (($x) => {
+$m[39] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
@@ -4822,8 +5370,8 @@ $m[36] = (($x) => {
 // reached only after a player asks for live play. If no direct path is found, nothing is lost: the game goes on by links.
 // The rules of the exchange (dealing, salted dice, checks, catching up) are in src/core/session.js.
 const { Refusal, createMatch, createSession, openSave, packGame } = $m[3];
-const { LIVE_ADDRESSES } = $m[27];
-const { makeLink, readLink } = $m[29];
+const { LIVE_ADDRESSES } = $m[28];
+const { makeLink, readLink } = $m[30];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, HAND = "capo-live-reply", MOST = 2000000;
 const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
@@ -5092,7 +5640,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send }) {
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[39] = (($x) => {
+$m[42] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -5125,13 +5673,13 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[38] = (($x) => {
+$m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address.
-const { crosses } = $m[39];
+const { crosses } = $m[42];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -5244,14 +5792,15 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[37] = (($x) => {
+$m[40] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[38];
-const { SOURCE_URL } = $m[27];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[41];
+const { SOURCE_URL } = $m[28];
+const { SAVE_NAMES, webBridge } = $m[31];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -5358,11 +5907,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
     const r = checkEntry(entry), text = JSON.stringify(entry, null, 1);
     if (!r.ok) { say.textContent = r.why; return; }
     if (text.length > LIMIT.file[type]) { say.textContent = `That is larger than the shelf takes (${Math.round(text.length / 1000)} of ${LIMIT.file[type] / 1000} thousand characters).`; return; }
-    const a = el("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    a.download = `${entry.id}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    webBridge().saves.write("shelf", SAVE_NAMES.shelf(entry), text); // always a real file, even in the desktop app: it is for uploading
     say.textContent = `Saved as ${entry.id}.json.`;
     offer(entry);
   }, "main");
@@ -5389,26 +5934,28 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[13] = (($x) => {
+$m[14] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
 // A game gives its rules, its board and its own move panel.
 const { Refusal, chance, compareGames, createMatch, openSave, packGame, seedState, unpackGame } = $m[3];
-const { EMBLEMS, emblem } = $m[14];
-const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[20];
-const { footer } = $m[26];
-const { canLock, linkGames, makeLink, newId, readLink } = $m[29];
-const { BUILD, SOURCE_URL, VERSION } = $m[27];
-const { coach } = $m[30];
+const { EMBLEMS, emblem } = $m[15];
+const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[21];
+const { footer } = $m[27];
+const { canLock, linkGames, makeLink, newId, readLink } = $m[30];
+const { BUILD, SOURCE_URL, VERSION } = $m[28];
+const { SAVE_NAMES, saveTo } = $m[31];
+const { pickSave } = $m[32];
+const { coach } = $m[33];
 // figures hook
-const { shelfCredits } = $m[31];
-const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[32];
+const { shelfCredits } = $m[34];
+const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[35];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, stir } = $m[33];
+const { hail, stageLeft, stir } = $m[36];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[36];
+const { liveLink } = $m[39];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[37];
+const { shareView, shelfView } = $m[40];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -5508,12 +6055,15 @@ function toast(t, spoken = true) { const b = $("toast"); b.setAttribute("aria-li
 /** One sheet at a time. `kind` widens it (the menu, the end); no `close` leaves the closing to the sheet's own buttons and Escape. */
 function sheet(title, body, close = "Close", kind = "") {
   $("sheet").className = kind === "paper" ? kind : `panel ${kind}`; // paper for what is read, lacquer for the rest
+  const fresh = !$("sheet").open || $("sheet-body").firstChild !== body;
   $("sheet-title").textContent = title;
   $("sheet-body").replaceChildren(body);
   $("sheet-close").parentNode.hidden = !close;
   $("sheet-close").textContent = close;
   $("sheet-close").className = close === "Close" || close === "Resume" ? "main" : "quiet";
   if (!$("sheet").open) { opener ||= document.activeElement; $("sheet").showModal(); }
+  // a sheet opens at its top: showModal, and a caller's focus on a button below, would scroll it down to that button
+  if (fresh) { $("sheet").scrollTop = 0; requestAnimationFrame(() => { $("sheet").scrollTop = 0; }); }
 }
 /** What had the keyboard when the first of a run of sheets opened: given back when the last one closes. */
 let opener = null;
@@ -5642,7 +6192,6 @@ function createTable(G) {
   document.body.append(banner, say);
   $("title").querySelector(".links").append(setButton);
   const KEY = `capo-${G.key}-2`, LOOK = `capo-${G.key}-look`, many = G.seats || [2, 3], setup = { seats: G.normal || 2, style: G.style || "classic" /* stacking hook: a game with one rule set names it */, rounds: G.lengths[1]?.[0], who: ["you", "normal", "normal", "normal", "normal", "normal"], look: LOOK0.map((x) => [...x]), extra: Object.fromEntries([...(G.choices || []), ...(G.switches || [])].map((c) => [c.key, c.normal])), on: {} };
-  let fitted = 0; // where the phone's tray began when the board was last fitted
   let resting = false; // the title's board was held still
   let sureEnd = 0, log = [], land = [], board = null, run = 0, mark = 0, drawn = -1, fell = [], heralded = "", tab = "game";
   const T = {
@@ -5653,6 +6202,7 @@ function createTable(G) {
     ready: () => !T.demo && T.human() && !T.busy,
     solo: () => T.kinds.filter((k) => k === "you" || k === "away").length === 1 || (!!T.link && T.kinds.filter((k) => k === "you").length === 1),
     play, refresh: panel, realtime: () => realtime(), begin: (m, kinds) => begin(m, kinds), // begin: a game's own ladder starts its next step
+    replacing: (go, what) => replacing(go, what), // a game's own ladder asks first, as Play does, before it replaces a game in progress
   };
   const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send }); // livelink hook: sets T.live
   /** Is this game played on a clock? Then there are no turns: no turn keys, no taking back, no turn banner. */
@@ -5672,6 +6222,10 @@ function createTable(G) {
    * Narrow, a phone held upright: the seats in a strip on top, the move panel a tray below.
    */
   const side = () => innerWidth > innerHeight * 1.15 && (innerHeight < 600 || innerWidth <= 1100);
+  // layout hook (p12-layout): a phone, either way up, asks the board for places it can read at the opening view. Held upright, the
+  // move sheet has a set height and floats over the foot of the screen: the board keeps at least BOARD of the height above it, with a
+  // band for the zoom row and the toasts, and is never moved or resized by what the sheet holds, by a selection or by folding it.
+  const phone = () => Math.min(innerWidth, innerHeight) <= 500, BOARD = 0.56, BAND = 54;
   let room = "", homed = false; // homed: a wide map has been centred on your own land
   const place = () => {
     document.body.classList.toggle("side", side());
@@ -5682,16 +6236,22 @@ function createTable(G) {
     if (T.demo) free = wide ? { left: Math.min(innerWidth / 2, $("title").querySelector(".card").getBoundingClientRect().right), right: 0, top: 20, bottom: 20 } : { left: 0, right: 0, top: 10, bottom: innerHeight * 0.5 };
     // the move panel (with the lesson and the news in it) keeps a column of its own, so nothing floats on the board
     else if (side()) free = { left: 0, right: innerWidth - r("act").left + 4, top: r("seats").bottom + 2, bottom: 2 };
-    // a wide map opens as tall as the screen allows, centred on your own land; the panels float over its far edges
-    else if (wide && atlas) free = { left: 372 * z, right: dock.hidden || list.hidden ? 16 : 360 * z, top: r("seats").bottom + 2, bottom: 4 };
+    // layout hook (p12-layout): a wide map opens whole, right of the move panel; the record of what happened floats above it (below)
+    else if (wide && atlas) free = { left: 372 * z, right: 16, top: r("seats").bottom + 2, bottom: 4 };
     else if (wide) free = { left: 232 * z, right: 372 * z, top: 12 + 74 * z, bottom: 6 };
-    else { fitted = r("act").top; document.body.style.setProperty("--act", `${innerHeight - fitted}px`); free = { left: 0, right: 0, top: r("seats").bottom + 2, bottom: innerHeight - fitted + 34 }; }
-    if (atlas && !T.demo) Object.assign(free, { fill: wide || side(), at: focus() }); // a phone held upright keeps the board's own closer opening
+    else { const top = r("seats").bottom + 2, sheet = Math.round(Math.max(innerHeight * 0.26, innerHeight - top - innerHeight * BOARD)); document.body.style.setProperty("--act", `${sheet}px`); free = { left: 0, right: 0, top, bottom: sheet + BAND }; }
+    if (!T.demo) Object.assign(free, { at: focus(), phone: phone() }); // the opening view centres on your land when it is zoomed in
     // the same room as last time is left alone, so a summary opening or a tray settling does not move a board you have moved
-    const key = JSON.stringify([innerWidth, innerHeight, free.left, free.right, free.top, free.bottom, !!free.fill, T.demo]);
+    const key = JSON.stringify([innerWidth, innerHeight, free.left, free.right, free.top, free.bottom, !!free.phone, T.demo, wide && atlas && !dock.hidden && !list.hidden]);
     if (key === room) return;
     room = key;
     board.layout(free);
+    // the record, open beside a wide map, keeps to the table above the map; where there is too little room there it takes a column
+    if (wide && atlas && !T.demo && !dock.hidden && !list.hidden) {
+      const b = board.bounds, above = b ? b.top - dock.getBoundingClientRect().top - 10 : 0;
+      if (above >= 150) dock.style.maxHeight = `${Math.round(above / z)}px`;
+      else { dock.style.maxHeight = ""; board.layout({ ...free, right: 360 * z }); }
+    } else dock.style.maxHeight = "";
     homed = free.at >= 0;
   };
   function makeBoard() {
@@ -5781,6 +6341,7 @@ function createTable(G) {
     const p = T.match.position, s = T.match.turn, k = T.demo || T.catching || !T.human() || realtime(p) ? "" : turnKey(T.match.seed, p.round, s, T.solo());
     if (!k || k === heralded) return;
     heralded = k;
+    board?.come?.(focus()); // layout hook (p12-layout): the camera comes back to your land, gently, unless you moved the map just now
     say.textContent = `${T.solo() ? "Your turn" : `${NAMES[s]}, your turn`}. Round ${p.round}.`;
     sfx("turn");
     if (settings.speed !== "normal") return;
@@ -5806,6 +6367,12 @@ function createTable(G) {
     if (resting && T.demo && !still()) next();
   }
   const tally = (p) => Array.from({ length: T.kinds.length }, (_, s) => G.cellsOf(p, s));
+  /** The log written again from the moves, in the seats' names as they are now: a change of seat colours renames the seats, and the log follows. */
+  const relog = () => {
+    const again = createMatch(G.game, { seed: T.match.seed, options: T.match.options, salts: T.match.salts }), out = [];
+    for (const mv of T.match.list) out.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean));
+    if (out.length === log.length) { log = out; drawn = -1; }
+  };
   const keep = () => { if (T.link && !T.demo) linkGames.put(T.link.id, { game: G.key, save: T.match.save(), kinds: T.kinds, look: T.look, roles: T.link.roles, pass: T.link.pass, floor: T.link.floor, when: Date.now() }); else if (!T.demo && !lesson?.owns()) store(KEY, T.match.turn === null ? null : JSON.stringify({ save: T.match.save(), kinds: T.kinds, look: T.look })); };
 
   /** A tick of a real-time game: played at once, drawn without waiting, saved now and then. */
@@ -5841,11 +6408,12 @@ function createTable(G) {
     keep();
     if (!T.demo) { score(); panel(); }
     G.seen?.(T, events);
-    stir(T, G.key, events, move, person, speed, ICONS); // motion hook: its sound (as the old cue, by game) and its motion
-    const rush = T.hurry || speed === "instant", took = board.show(G.order(events), rush);
+    const after = stir(T, G.key, events, move, person, speed, ICONS) || 0; // motion hook: its sound (as the old cue, by game) and its motion; p12: how long the board waits for the dice
+    const rush = T.hurry || speed === "instant", took = board.show(G.order(events), rush, after);
     if (!T.demo && !rush && words.length && (!person || T.match.turn !== seat)) toast(words.slice(0, 2).join(" "), person);
     if (T.human()) T.hurry = false;
-    await sleep(T.hurry || speed === "instant" ? 0 : T.demo ? Math.max(G.pace(T.match.position), took + 120) : speed === "fast" ? Math.max(90, took / 2) : Math.max(160, took + 60));
+    const own = person ? Math.max(0, took - after) : took; // motion hook p12: a person is never kept waiting for the dice
+    await sleep(T.hurry || speed === "instant" ? 0 : T.demo ? Math.max(G.pace(T.match.position), took + 120) : speed === "fast" ? Math.max(90, own / 2) : Math.max(160, own + 60));
     if (mine !== run) return;
     T.busy = false;
     G.changed?.(T);
@@ -5874,7 +6442,7 @@ function createTable(G) {
         if (typeof s.value?.then === "function") { await s.value; if (mine !== run) return; slice = performance.now(); continue; } // stacking hook: a bot thinking in a worker hands over a promise
         if (performance.now() - slice > 7) { await sleep(0); if (mine !== run) return; slice = performance.now(); }
       }
-      if (!T.hurry) await sleep(Math.max(0, G.pace(T.match.position) * PACE[settings.speed] - (performance.now() - from)));
+      if (!T.hurry) await sleep(Math.max(0, G.pace(T.match.position) * PACE[settings.speed] - (performance.now() - from), settings.speed === "normal" ? Math.min(3500, stageLeft()) : 0)); // motion hook p12: at normal speed a bot waits for the dice, the raid or the capture to be seen
     }
     if (mine === run) play(move);
   }
@@ -6057,6 +6625,7 @@ function createTable(G) {
     for (const id of ["bar", "seats", "act"]) $(id).hidden = true;
     $("toast").classList.remove("on");
     resumeButton();
+    if (G.quickText && $("preset").firstChild) $("preset").firstChild.textContent = G.quickText(); // fable first hook: Play's rivals may have changed
     attract();
   }
   /** The end: the winner large, every player's place and figures, land over time, and the next step in fixed places. Win and loss share one layout. */
@@ -6149,11 +6718,7 @@ function createTable(G) {
     toast("Taken back.");
   }
   function save() {
-    const a = el("a");
-    a.href = URL.createObjectURL(new Blob([T.match.save()], { type: "application/json" }));
-    a.download = `${G.key}-${T.match.list.length}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    saveTo("table", SAVE_NAMES.table(G.key, T.match.list.length), T.match.save(), toast);
   }
   function showLog() { const o = el("ol"); o.id = "log"; o.reversed = true; o.append(...log.slice().reverse().map((t) => el("li", t))); sheet("What happened", log.length ? o : el("p", "Nothing yet."), "Close", "paper"); }
   function rules() {
@@ -6216,7 +6781,7 @@ function createTable(G) {
     if (!clock) row("Bot speed", ...bind("speed"), CHOICES.speed);
     row("Motion", ...bind("motion"), CHOICES.motion);
     if (board?.looks.length) row("Board look", () => board.look, (v) => { store(LOOK, v); board.setLook(v); }, board.looks);
-    const reseat = () => { dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) score(); }; // styles hook: seat colours follow the style until chosen
+    const reseat = () => { dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); } }; // styles hook: seat colours follow the style until chosen
     if (board?.styles?.length) row("Board style", () => board.style, (v) => { board.setStyle(v); reseat(); }, board.styles); // 3D hook: styles are data (src/map/style.js)
     for (const s of G.settings || []) { row(s.label, s.get, s.set, s.values); if (s.note) box.append(el("p", s.note, "about")); } // era hook: a game's own looks (Banners' era)
     row("Seat colours", () => seatSet(read(SEATS_KEY), read(STYLE_KEY)), (v) => { store(SEATS_KEY, v); reseat(); }, Object.entries(SEATS).map(([k, v]) => [k, v.name]));
@@ -6344,11 +6909,11 @@ function createTable(G) {
   $("start").onclick = () => { const who = G.kindsOf?.(chosen()) || setup.who.slice(0, setup.seats), go = () => launch(chosen(), chosen(true), who, passField.value.trim()); if (who.includes("away")) go(); else replacing(go); }; // a game by link is kept apart
   // Play: one press starts a short game, you against bots, on the game's own preset (G.quick) or Traditional at the fewest seats and the shortest length
   const quick = { style: "classic", seats: Math.min(...many), ...(G.lengths[0] ? { rounds: G.lengths[0][0] } : {}), ...G.quick }, them = (G.kindsOf?.(quick) || Array(quick.seats)).length - 1;
-  const fast = () => launch(quick, quick, G.kindsOf?.(quick) || ["you", ...Array(them).fill("normal")]);
+  const fast = () => launch(quick, quick, G.kindsOf?.(quick) || G.quickKinds?.() || ["you", ...Array(them).fill("normal")]); // fable first hook: a game may name Play's rivals
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
   $("quick").onclick = () => lesson?.first(fast) || replacing(fast);
-  $("preset").replaceChildren(...[`${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x)));
+  $("preset").replaceChildren(...[G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x)));
   linkButton.onclick = linkSheet;
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };
@@ -6370,8 +6935,8 @@ function createTable(G) {
   logs.onclick = showLog;
   list.hidden = read("capo-log") === "shut";
   fold.onclick = () => { list.hidden = !list.hidden; store("capo-log", list.hidden ? "shut" : null); drawn = -1; place(); };
-  // on a phone the board is fitted again when the tray grows or shrinks by more than a little, so the tray never sits on it and small changes do not make it jump
-  new ResizeObserver(() => { document.body.style.setProperty("--ah", `${$("act").offsetHeight}px`); if (innerWidth <= 820 && !$("act").hidden && Math.abs($("act").getBoundingClientRect().top - fitted) > 16) place(); }).observe($("act"));
+  // layout hook (p12-layout): on a phone held upright the sheet keeps a set height (place) and the board does not follow it
+  new ResizeObserver(() => { document.body.style.setProperty("--ah", `${$("act").offsetHeight}px`); document.body.style.setProperty("--tray", `${Math.round($("act").getBoundingClientRect().height)}px`); }).observe($("act"));
   // shell hook p10: the bar's foot, so the seats under it follow it down when the round takes two lines at larger text (table.css --bar-b)
   new ResizeObserver(() => { const r = $("bar").getBoundingClientRect(); if (!r.height) return; document.body.style.setProperty("--bar-b", `${Math.round(r.bottom)}px`); place(); }).observe($("bar"));
   $("how").onclick = rules;
@@ -6390,7 +6955,8 @@ function createTable(G) {
   addEventListener("pagehide", () => { if (T.match && !T.demo && !T.catching && !T.busy) keep(); });
   $("sheet").onclick = (e) => { if (e.target === $("sheet")) closeSheet(); };
   $("look").onclick = () => menu("settings"); // the looks, all in view, with the other settings
-  $("open").onclick = () => $("file").click();
+  // desktop hook (p14-open): in the app, this game's saves in the app come first; the file picker is "from elsewhere"
+  $("open").onclick = () => pickSave({ kind: "table", only: (e) => e.name.startsWith(`${G.key}-`) && /^\d+$/.test(e.name.slice(G.key.length + 1)), show: (v) => { sheet("Open a saved game", v); return closeSheet; }, open: (data) => openSaved(JSON.stringify(data)), elsewhere: () => $("file").click() });
   $("file").onchange = async () => {
     const f = $("file").files[0];
     $("file").value = "";
@@ -6438,16 +7004,16 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[40] = (($x) => {
+$m[43] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
-const { LOOKS, canDraw, createBoard } = $m[14];
-const { STYLES, STYLE_KEY } = $m[20];
-const { ICONS, RGB } = $m[13];
+const { LOOKS, canDraw, createBoard } = $m[15];
+const { STYLES, STYLE_KEY } = $m[21];
+const { ICONS, RGB } = $m[14];
 // reading hook (p10-reading)
-const { legend } = $m[24];
+const { legend } = $m[25];
 // figures hook
-const { shelf } = $m[31];
+const { shelf } = $m[34];
 
 /** The seats' patterns for the still board, the same six as on the moving board and the score bar: /, dots, |, x, \, -. */
 function patterns(make, f) {
@@ -6478,11 +7044,12 @@ function stillLines(list) {
  * A board opens tilted, as a model on a table, unless the player chose a look, or this device was found too slow for it (then Flat, which stays one tap away in Settings).
  */
 function hexBoard(T, stage, o) {
-  let b = null, svg = null, pat = false, room = {};
+  let b = null, svg = null, pat = false, room = {}, given = {}; // layout hook: given, the free part as the shell gave it
   // reading hook (p10-reading): the key to the symbols on the board, at the foot of the free part of the screen
   const key = o.reading?.key ? legend(o.reading.key) : null;
   if (key) { key.classList.add("paper"); Object.assign(key.style, { position: "absolute", zIndex: 1, padding: "4px 8px", borderRadius: "var(--r-2)", boxShadow: "var(--lift-1)", font: "600 var(--fs-1)/1.2 var(--sans)", pointerEvents: "none" }); }
-  const placeKey = () => { if (!key) return; const low = innerWidth > 700; Object.assign(key.style, { left: `${(room.left || 0) + 10}px`, bottom: low ? `${(room.bottom || 0) + 10}px` : "auto", top: low ? "auto" : `${(room.top || 0) + 6}px` }); if (key.parentNode !== stage || key !== stage.lastChild) stage.append(key); }; // a phone: under the seats, clear of the move sheet and its notes
+  // layout hook (p12-layout): beside a zoom row at the foot (a phone on its side, a small window) the key stands beside it, on its line
+  const placeKey = (at = given) => { if (!key) return; const low = innerWidth > 700, aside = document.body.classList.contains("side") ? 160 : 0; Object.assign(key.style, { left: `${(at.left || 0) + 10 + aside}px`, bottom: low ? `${(at.bottom || 0) + (aside ? 12 : 10)}px` : "auto", top: low ? "auto" : `${(at.top || 0) + 6}px` }); if (key.parentNode !== stage || key !== stage.lastChild) stage.append(key); }; // a phone: under the seats, clear of the move sheet and its notes
   /** The still picture keeps to the free part of the screen too, clear of the panels. */
   const fit = () => { if (svg) Object.assign(svg.style, { left: `${room.left || 0}px`, top: `${room.top || 0}px`, width: `calc(100% - ${(room.left || 0) + (room.right || 0)}px)`, height: `calc(100% - ${(room.top || 0) + (room.bottom || 0)}px)` }); };
   const kept = T.read(), SLOW = "capo-3d-slow", get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -6542,18 +7109,26 @@ function hexBoard(T, stage, o) {
     setLook: (k) => b?.setLook(k),
     patterns(on) { pat = !!on; if (b) b.patterns(pat); else if (svg) still(); },
     motion: (mode) => b?.motion(mode),
-    layout(free) { room = free; if (b) b.layout(free); else fit(); placeKey(); },
-    zoom: (f) => b?.zoom(f), pan: (x, y) => b?.pan(x, y), centre: (i) => b?.centre?.(i),
+    // layout hook (p12-layout): places it can read at the opening view, a hex or a province 36 px across on a phone and 24 px on a
+    // wider screen (a map of fine cells, Inch's world, opens whole, or as tall as the free part on a phone, and its game frames your
+    // land); a phone's key is kept off the board
+    layout({ phone = false, ...free }) {
+      given = free; placeKey();
+      const top = key && innerWidth <= 700 && key.offsetHeight ? key.offsetHeight + 10 : 0, fine = (o.fine?.mid?.length || 0) > 300, least = fine ? 0 : phone ? 36 : 24;
+      room = { ...free, top: (free.top || 0) + top };
+      if (b) b.layout({ ...room, least, tall: phone && fine }); else fit();
+    },
+    zoom: (f) => b?.zoom(f), pan: (x, y) => b?.pan(x, y), centre: (i) => b?.centre?.(i), come: (i) => !!b?.come?.(i), get bounds() { return b?.bounds || null; },
     /** The cell of a seat's nearest the middle of its land: where a map opens and goes home to. */
     focus(seat) {
-      const mid = o.picture?.mid, owner = o.owner();
+      const mid = o.picture?.mid || o.cells?.map(([q, r]) => [q + r / 2, r * 0.866]), owner = o.owner(); // layout hook (p12-layout): a board of hexes too
       if (!mid || !(seat >= 0)) return -1;
       const mine = owner.flatMap((s, i) => (s === seat && mid[i] ? [i] : []));
       if (!mine.length) return -1;
       const x = mine.reduce((n, i) => n + mid[i][0], 0) / mine.length, y = mine.reduce((n, i) => n + mid[i][1], 0) / mine.length;
       return mine.reduce((a, i) => (Math.hypot(mid[i][0] - x, mid[i][1] - y) < Math.hypot(mid[a][0] - x, mid[a][1] - y) ? i : a));
     },
-    show(order, quick) { if (b) return b.show(o.owner(), { pieces: o.pieces(), order, quick, names: o.names?.() }); still(); return 0; },
+    show(order, quick, after = 0) { if (b) return b.show(o.owner(), { pieces: o.pieces(), order, quick, names: o.names?.(), after }); still(); return 0; }, // motion hook p12: after
     light: (cells, chosen) => b?.preview(cells, chosen),
     clear: () => b?.preview([]),
     at: (i) => b?.screenOf(i), // where a cell is on the screen, for the coach
@@ -6567,11 +7142,11 @@ function hexBoard(T, stage, o) {
 
 $x.hexBoard = hexBoard;
 return $x; })({});
-$m[42] = (($x) => {
+$m[45] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns provinces made of small hexes into what the painter needs. Borders are bent a little so they look drawn,
 // never enough to make two provinces touch that did not, or part two that did.
-const { noise } = $m[16];
+const { noise } = $m[17];
 
 const ROOT3 = Math.sqrt(3);
 
@@ -6619,12 +7194,14 @@ function areaPicture(cells, of, mids, size = 26, flat = false) {
 
 $x.areaPicture = areaPicture;
 return $x; })({});
-$m[43] = (($x) => {
+$m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's ledger: a record of your real-time games, kept in this browser only, and titles for what you have done.
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
-const { el } = $m[13];
-const { INKS, MARKS } = $m[10];
+const { el } = $m[14];
+const { SAVE_NAMES, saveTo } = $m[31];
+const { pickSave } = $m[32];
+const { INKS, MARKS } = $m[11];
 
 const KEY = "capo-inch-ledger", MAPS = { world: "The world", continents: "Continents", islands: "Islands" }, TIERS = ["gentle", "even", "hard"];
 const clean = (g) => g && typeof g === "object" && typeof g.seed === "string" && Object.hasOwn(MAPS, g.map) && TIERS.includes(g.rivals) && Number.isInteger(g.ticks) && Number.isInteger(g.ink) && Number.isInteger(g.mark) && Number.isInteger(g.nations) ? { seed: g.seed.slice(0, 40), map: g.map, rivals: g.rivals, ticks: g.ticks, ink: g.ink, mark: g.mark, nations: g.nations, won: !!g.won } : null;
@@ -6675,16 +7252,26 @@ function ledger(again) {
   const row = el("div", undefined, "go"), out = el("button", "Export", "quiet"), take = el("button", "Import", "quiet"), wipe = el("button", "Wipe", "quiet"), file = el("input");
   for (const b of [out, take, wipe]) b.type = "button";
   Object.assign(file, { type: "file", accept: ".json,application/json", hidden: true });
-  out.onclick = () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(load())], { type: "application/json" })); a.download = "inch-ledger.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
-  take.onclick = () => file.click();
+  out.onclick = () => saveTo("ledger", SAVE_NAMES.ledger(), load(), (t) => { out.textContent = t.replace(/\.$/, ""); });
+  // a ledger read from a file or from the app: its games added, by seed, to the ones kept here. False if it is not one.
+  const merge = (list) => {
+    if (!Array.isArray(list)) return false;
+    const seen = new Set(load().map((g) => g.seed)), add = list.map(clean).filter((g) => g && !seen.has(g.seed));
+    store([...load(), ...add]);
+    again();
+    return true;
+  };
+  // desktop hook (p14-open): in the app, the ledgers saved in the app are listed here first, with Back to the record
+  take.onclick = () => pickSave({
+    kind: "ledger",
+    show: (v) => { const back = el("button", "Back", "quiet"); back.type = "button"; back.onclick = again; v.append(back); box.replaceChildren(el("b", "Import a ledger"), v, file); v.querySelector("button")?.focus(); },
+    open: (list) => (merge(list) ? undefined : "This save is not a ledger."),
+    elsewhere: () => file.click(),
+  });
   file.onchange = async () => {
-    try {
-      const list = JSON.parse(await file.files[0].text());
-      if (!Array.isArray(list)) throw new Error();
-      const seen = new Set(load().map((g) => g.seed)), add = list.map(clean).filter((g) => g && !seen.has(g.seed));
-      store([...load(), ...add]);
-      again();
-    } catch { take.textContent = "Not a ledger"; }
+    let list = null;
+    try { list = JSON.parse(await file.files[0].text()); } catch { /* not JSON: not a ledger */ }
+    if (!merge(list)) take.textContent = "Not a ledger";
   };
   wipe.onclick = () => { if (wipe.textContent === "Wipe") { wipe.textContent = "Sure?"; return; } store([]); again(); };
   row.append(out, take, wipe);
@@ -6694,7 +7281,141 @@ function ledger(again) {
 
 $x.title = title; $x.note = note; $x.ledger = ledger;
 return $x; })({});
-$m[41] = (($x) => {
+$m[47] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// An Inch of Ink: the fronts, drawn on the map as moving edges. Wherever one nation is attacking another, small chevrons in the
+// attacker's colour lie along the border they are fighting over and march into the defender's land; the more strength behind the
+// attack, the bolder they are. An attack on you also gets an arrow across its front and a plate with the attacker's name and the
+// strength still in it, so where the pressure is and who is pushing can be read off the map, the panel folded or not.
+// Looks only: it reads the position and never changes it. With motion reduced, or the clock paused, the chevrons stand still.
+const { NONE, dryRank, driedOf } = $m[11];
+
+const MOST = 140, ALL = 900; // the most chevrons drawn for one front, and in all
+let cv = null, ctx = null, fronts = [], board = null, queued = false, still = false, drawnAt = "";
+
+const calm = () => document.documentElement.classList.contains("still") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The fronts of a position, worked out once a tick: for each attack between two nations, the pairs of cells (attacker's, defender's)
+ *  along the border they share, thinned evenly to at most MOST, the attacks on and by `h` first. */
+function frontsOf(p, b, h) {
+  const rank = dryRank(b), k = driedOf(p), which = new Map(), out = [];
+  const list = p.attacks.filter((a) => a.to !== NONE && p.land[a.by] && p.land[a.to]).sort((x, y) => (y.to === h || y.by === h) - (x.to === h || x.by === h) || y.left - x.left);
+  list.forEach((a, n) => { which.set(a.by * 1000 + a.to, n); out.push({ by: a.by, to: a.to, left: a.left, pairs: [] }); });
+  if (!out.length) return out;
+  for (const i of b.dry) {
+    const o = p.owner[i];
+    if (o === NONE || rank[i] < k) continue;
+    for (const m of b.near[i]) {
+      const x = p.owner[m];
+      if (x === NONE || x === o) continue;
+      const n = which.get(x * 1000 + o);
+      if (n !== undefined) out[n].pairs.push(m, i);
+    }
+  }
+  let room = ALL;
+  for (const f of out) {
+    const pairs = f.pairs.length / 2, keep = Math.max(0, Math.min(MOST, room, pairs)), step = keep ? pairs / keep : 1, thin = [];
+    for (let j = 0; j < keep; j++) { const q = Math.floor(j * step) * 2; thin.push(f.pairs[q], f.pairs[q + 1]); }
+    f.pairs = thin;
+    room -= keep;
+  }
+  return out.filter((f) => f.pairs.length);
+}
+
+function layer(stage) {
+  if (!cv) {
+    cv = document.createElement("canvas");
+    cv.className = "board-layer inch-fronts";
+    cv.setAttribute("aria-hidden", "true");
+    cv.style.pointerEvents = "none";
+    cv.style.width = cv.style.height = "100%"; // a canvas keeps its own 300 by 150 unless told, whatever its inset
+    ctx = cv.getContext("2d");
+  }
+  if (cv.parentNode !== stage || stage.lastElementChild !== cv) stage.append(cv); // over the board's own layers, under every panel
+  return cv;
+}
+
+/** Show these fronts on the moving board `b` (the board's place(i) gives a cell's point on the screen). `slot` maps a map cell to the
+ *  board's; `rgb` the nations' colours; `names` their names; `h` your nation; `paused` holds the chevrons still. */
+function showFronts(b, stage, list, { slot, rgb, names, h, paused }) {
+  board = b;
+  still = paused;
+  if (!b || !stage) { clearFronts(); return; }
+  fronts = list.map((f) => ({ ...f, at: f.pairs.map((c) => slot.get(c) ?? -1), rgb: rgb[f.by] || [200, 190, 170], name: f.by === h ? "You" : names[f.by], mine: f.to === h || f.by === h, on: f.to === h }));
+  layer(stage);
+  drawnAt = "";
+  if (!queued) { queued = true; requestAnimationFrame(draw); }
+}
+function clearFronts() {
+  fronts = []; board = null; drawnAt = "";
+  if (cv) { cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); cv.remove(); }
+}
+
+const dark = "rgba(20,15,12,.9)";
+function draw(t) {
+  queued = false;
+  if (!cv || !board || !cv.isConnected || !fronts.length) { if (cv) cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); return; }
+  queued = true; requestAnimationFrame(draw); // while there are fronts, every frame: the camera may move under them
+  const d = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight, moving = !still && !calm();
+  if (!moving) { // standing fronts are drawn again only when the map has moved or they have changed
+    const f = fronts[0], a = board.place(f.at[0] >= 0 ? f.at[0] : 0), sig = `${W}x${H}/${a.x.toFixed(1)},${a.y.toFixed(1)},${a.r.toFixed(2)}`;
+    if (sig === drawnAt) return;
+    drawnAt = sig;
+  } else drawnAt = "";
+  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const plates = [];
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const f of fronts) {
+    const bold = Math.min(1, Math.log10(f.left + 10) / 3.4), alpha = f.mine ? 1 : 0.78; // 10 strength is thin, 2,500 and more is the boldest
+    let mid = null, sx = 0, sy = 0, n = 0;
+    for (let j = 0; j < f.at.length; j += 2) {
+      if (f.at[j] < 0 || f.at[j + 1] < 0) continue;
+      const P = board.place(f.at[j]), Q = board.place(f.at[j + 1]);
+      if (!Number.isFinite(P.x) || !Number.isFinite(Q.x)) continue;
+      const dx = Q.x - P.x, dy = Q.y - P.y, len = Math.hypot(dx, dy);
+      if (len < 2) continue;
+      const mx = (P.x + Q.x) / 2, my = (P.y + Q.y) / 2;
+      if (mx < -20 || my < -20 || mx > W + 20 || my > H + 20) continue;
+      const ux = dx / len, uy = dy / len, s = len * (0.34 + 0.16 * bold), phase = moving ? ((t / 900 + j * 0.037) % 1) - 0.5 : 0, cx = mx + ux * phase * len * 0.6, cy = my + uy * phase * len * 0.6;
+      const a = [cx - ux * s * 0.55 - uy * s * 0.7, cy - uy * s * 0.55 + ux * s * 0.7], tip = [cx + ux * s * 0.45, cy + uy * s * 0.45], c = [cx - ux * s * 0.55 + uy * s * 0.7, cy - uy * s * 0.55 - ux * s * 0.7];
+      const fade = moving ? 1 - Math.abs(phase) * 1.2 : 1;
+      ctx.globalAlpha = alpha * Math.max(0.25, fade);
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...tip); ctx.lineTo(...c);
+      ctx.lineWidth = Math.max(2.4, len * (0.2 + 0.18 * bold)) + 2; ctx.strokeStyle = dark; ctx.stroke();
+      ctx.lineWidth = Math.max(1.4, len * (0.2 + 0.18 * bold)); ctx.strokeStyle = `rgb(${f.rgb})`; ctx.stroke();
+      sx += mx; sy += my; n++;
+      if (!mid || j === (f.at.length >> 2) * 2) mid = { x: mx, y: my, ux, uy, len };
+    }
+    if (f.mine && n && mid) plates.push({ f, x: sx / n, y: sy / n, mid });
+  }
+  ctx.globalAlpha = 1;
+  // an attack on you: a bold arrow across its front, and a plate saying who is pushing and with how much; yours: a plate only
+  for (const { f, mid } of plates) {
+    if (!f.on) continue;
+    const L = Math.max(26, Math.min(60, mid.len * 4)), x0 = mid.x - mid.ux * L, y0 = mid.y - mid.uy * L, x1 = mid.x + mid.ux * L * 0.35, y1 = mid.y + mid.uy * L * 0.35, w = 4.5, g = 13, ux = mid.ux, uy = mid.uy;
+    const p = (u, v) => [x0 + ux * u - uy * v, y0 + uy * u + ux * v], e = Math.hypot(x1 - x0, y1 - y0);
+    ctx.beginPath(); [p(0, -w / 2), p(e - g, -w), p(e - g, -w * 2.3), p(e, 0), p(e - g, w * 2.3), p(e - g, w), p(0, w / 2)].forEach(([i, j], k) => (k ? ctx.lineTo(i, j) : ctx.moveTo(i, j))); ctx.closePath();
+    ctx.fillStyle = `rgb(${f.rgb})`; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = dark; ctx.stroke();
+  }
+  ctx.font = `700 ${innerWidth > 820 ? 13 : 12}px system-ui,"Segoe UI",sans-serif`; ctx.textBaseline = "middle"; ctx.textAlign = "center";
+  const laid = [];
+  for (const { f, x, y } of plates) {
+    const text = f.on ? `${f.name} pushes: ${f.left}` : `You: ${f.left}`, tw = ctx.measureText(text).width + 14, th = 20;
+    let px = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, x)), py = Math.max(th + 4, Math.min(H - 4, y - 18));
+    for (const r of laid) if (Math.abs(r.x - px) < (r.w + tw) / 2 && Math.abs(r.y - py) < th) py = r.y - th - 2; // plates never sit on each other
+    laid.push({ x: px, y: py, w: tw });
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px - tw / 2, py - th / 2, tw, th, 4) : ctx.rect(px - tw / 2, py - th / 2, tw, th);
+    ctx.fillStyle = f.on ? "rgba(32,16,14,.88)" : "rgba(15,26,42,.82)"; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = `rgb(${f.rgb})`; ctx.stroke();
+    ctx.fillStyle = "#f6f1e6"; ctx.fillText(text, px, py + 0.5);
+  }
+}
+
+$x.frontsOf = frontsOf; $x.showFronts = showFronts; $x.clearFronts = clearFronts;
+return $x; })({});
+$m[44] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, on the table: a clock, a share to send, a click on where it goes, and a leaderboard.
 // Traditional adds an ink to choose at the start, places on the map, and a mark and a card that wait in gold.
@@ -6703,14 +7424,16 @@ $m[41] = (($x) => {
 // to send to, and a button, so the game is played the same with a keyboard or a screen reader.
 // Beside them: the attacks under way, yours to call back and a rival's to answer; Find me, which shows and says where your land is;
 // five tips that follow your first minute; and, at the end, your figures and every leading nation's share over the game, read back from the moves.
-const { CARDS, DRIES, INKS, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } = $m[10];
+const { ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, sealed, shores, wetAt, wetOf } = $m[11];
 const { inch, liveBoardFor } = $m[1];
 const { createMatch } = $m[3];
-const { $, RGB, el, radio, sheet, toast } = $m[13];
-const { settings } = $m[32];
-const { hexBoard } = $m[40];
-const { areaPicture } = $m[42];
-const { ledger, note, title } = $m[43];
+const { $, RGB, el, radio, sheet, toast } = $m[14];
+const { settings } = $m[35];
+const { hexBoard } = $m[43];
+const { areaPicture } = $m[45];
+const { ledger, note, title } = $m[46];
+// inch arc hook: the fronts as moving edges
+const { clearFronts, frontsOf, showFronts } = $m[47];
 
 const SEA = [64, 104, 128], DRY = [238, 232, 216], LAND = [[214, 204, 170], [206, 198, 162], [220, 210, 178]], HILL = [178, 160, 128], GLYPH = ["well", "quay", "watch", "archive"];
 const SPEEDS = [0.5, 1, 2, 4], STEPS = [[0.25, "A quarter of the way to the goal"], [0.5, "Halfway to the goal"], [0.75, "Three quarters of the way to the goal"], [0.9, "Nearly at the goal"]];
@@ -6744,6 +7467,16 @@ const pos = (T) => view(T.match.position);
 /** An order of this browser's person: in a game for two it names its seat and goes to the live table (or, played on alone, to the table here). */
 const act = (T, m) => { const p = T.match.position; if (!p.people) return T.play(m); if (net && !net.alone) return void net.order(m); return T.play({ ...m, by: net ? net.seat : p.human }); };
 const keepTips = () => { try { localStorage.setItem(TIPS_KEY, tips ? "on" : "off"); } catch { /* the tips still work for this visit */ } };
+// the ink you chose and the share on the slider are kept in this browser, so a reload and Continue keep them
+const CHOICE_KEY = "capo-inch-choice";
+const keepChoice = () => { try { localStorage.setItem(CHOICE_KEY, JSON.stringify({ ink, pct })); } catch { /* kept for this visit only */ } };
+(() => {
+  try {
+    const o = JSON.parse(localStorage.getItem(CHOICE_KEY) || "null");
+    if (o?.ink === "draw" || (Number.isInteger(o?.ink) && o.ink >= 0 && o.ink < INKS.length)) ink = o.ink;
+    if (PCTS.includes(o?.pct)) pct = o.pct;
+  } catch { /* nothing kept: the ink is drawn and the share is 40% */ }
+})();
 
 /** Colours for every nation: yours first, the rest spread round the wheel, never a near twin of yours, in two lightnesses
  *  so that nations sharing one of the six seat patterns also differ in lightness. */
@@ -6844,7 +7577,7 @@ function controls(T) {
   const row = el("label", undefined, "live-row"), slider = el("input"), out = el("output"), btns = el("div", undefined, "go"), pause = button("Pause"), city = button("Build a city");
   Object.assign(slider, { type: "range", min: "0", max: String(PCTS.length - 1), step: "1", value: String(PCTS.indexOf(pct)) });
   slider.setAttribute("aria-label", "Share of your strength to send");
-  slider.oninput = () => { pct = PCTS[Number(slider.value)]; out.textContent = `${pct}%`; slider.setAttribute("aria-valuetext", `${pct}%`); if (T.match) T.refresh(); };
+  slider.oninput = () => { pct = PCTS[Number(slider.value)]; keepChoice(); out.textContent = `${pct}%`; slider.setAttribute("aria-valuetext", `${pct}%`); if (T.match) T.refresh(); };
   out.textContent = `${pct}%`;
   row.append(el("span", "Send"), slider, out);
   pause.onclick = () => {
@@ -6981,6 +7714,7 @@ function front(p, b, to, from) {
  *  where the next share would go while the panel has the keyboard or the pointer; and, when asked, how far your boats reach. */
 function mark(T) {
   const p = pos(T), b = liveBoardFor(p), slot = slotOf(b), h = p.human, now = box && (box.contains(document.activeElement) || box.matches(":hover"));
+  lines(T, p, b, slot);
   let glow = [], ring = -1, at = -1, arrow = null;
   if (p.phase === "spawn") { const s = Number(home); if (home && b.land[s]) { glow = [s, ...b.near[s]].filter((c) => b.land[c]); at = s; } }
   else if (p.alive[h] && p.land[h]) {
@@ -7006,6 +7740,15 @@ function mark(T) {
   if (glow.length && sig === drawn) return; // a glow pulses when it is drawn, so it is drawn again only when it changes
   drawn = sig;
   T.board?.light(glow.map(put), { ring: put(ring), aim: put(at), arrow: arrow && arrow[0] >= 0 && arrow[1] >= 0 ? arrow.map(put) : null });
+}
+
+/** inch arc hook: every front on the map, in the attacker's colour, worked out once a position (site/inchfronts.js). */
+const frontMemo = new WeakMap();
+function lines(T, p, b, slot) {
+  if (p.phase !== "play" || p.over || !T.board?.moving) { clearFronts(); return; }
+  if (!frontMemo.has(p)) frontMemo.set(p, frontsOf(p, b, p.human));
+  const shared = !!p.people && !!net && !net.alone;
+  showFronts(T.board.moving, $("stage"), frontMemo.get(p), { slot, rgb: colours(p), names: p.names, h: p.human, paused: (shared ? net.paused() : paused) || waiting(T) });
 }
 
 /** A nation's card: its ink, its mark and its card, opened from the leaderboard. */
@@ -7126,7 +7869,7 @@ function guide(T, p, b) {
 function inkSheet(T) {
   const p = pos(T), body = el("div", undefined, "stack"), list = el("div", undefined, "pick list inks");
   list.setAttribute("role", "radiogroup"); list.setAttribute("aria-label", "Your ink");
-  const draw = () => radio(list, [{ value: "draw", label: "Draw for me", note: `The game drew ${INKS[p.ink[p.human]].name}: ${INKS[p.ink[p.human]].line}` }, ...INKS.map((k, v) => ({ value: String(v), label: k.name, note: k.line, rgb: k.rgb }))], String(ink), (v) => { ink = v === "draw" ? v : Number(v); draw(); T.refresh(); });
+  const draw = () => radio(list, [{ value: "draw", label: "Draw for me", note: `The game drew ${INKS[p.ink[p.human]].name}: ${INKS[p.ink[p.human]].line}` }, ...INKS.map((k, v) => ({ value: String(v), label: k.name, note: k.line, rgb: k.rgb }))], String(ink), (v) => { ink = v === "draw" ? v : Number(v); keepChoice(); draw(); T.refresh(); });
   draw();
   body.append(el("p", "Every nation has an ink with one rule. Choose yours, then choose where to start."), list);
   sheet("Choose your ink", body, "Choose where to start");
@@ -7204,6 +7947,7 @@ function panel(T) {
   c.ink.hidden = !spawning || !p.choose;
   c.list.hidden = c.head.hidden = c.go.hidden = out;
   $("leaders").hidden = spawning;
+  if (spawning) c.pact.hidden = c.pactSay.hidden = true; // no truce to offer before anyone has land: no empty button under Start
   if (spawning && p.land[s]) { // inchlive hook: in a game for two, you have started and your friend is still choosing
     state("Your friend is choosing where to start. The clock starts when you both have.");
     c.heading.textContent = ""; c.list.hidden = c.head.hidden = c.go.hidden = c.ink.hidden = true; c.due.hidden = c.runs.hidden = c.me.hidden = true;
@@ -7248,7 +7992,7 @@ function panel(T) {
   if (framed !== T.match && !T.demo && p.land[s]) { framed = T.match; if (innerWidth <= 820) requestAnimationFrame(() => { if (T.match?.position.live) frame(T, pos(T), b, centre(pos(T), b), 13); }); }
   const page = p.dries ? (p.tick < DRIES.from ? `The page dries from ${clockOf(DRIES.from)}. ` : `${Math.round((100 * wetOf(p)) / p.total)}% of the page is still wet. `) : "";
   const strength = have > top ? `Strength ${have}, over your limit of ${top}, so it falls back slowly.` : `Strength ${have} of a limit of ${top}, +${gainOf(p, s)} every half second.`;
-  c.querySelector(".live-info").textContent = out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${mine.name ? `${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`;
+  c.querySelector(".live-info").textContent = out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${sealed(p) ? `The map can be won from ${clockOf(agesOf(p)[2])}, in Age III. ` : ""}${mine.name ? `${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`;
   if (!out) {
     const list = targetsOf(p, b);
     if (!list.some((x) => x.value === aim)) aim = list[0]?.value ?? "";
@@ -7282,17 +8026,18 @@ function summary(T) {
   queueMicrotask(() => figures(T)); // the end sheet is built around these words; the figures join it once it stands
   return `${p.names[r.winners[0]]} ${r.why}, after ${m < 1 ? "less than a minute" : `${m} ${m === 1 ? "minute" : "minutes"}`} of game time${who(r.winners[0]) ? `, with ${who(r.winners[0])}` : ""}.`;
 }
-/** After a quick win against gentle rivals (under three minutes of game time), the end screen suggests Normal, with a button that
+/** After a quick win against gentle rivals (soon after the map opens to be won), the end screen suggests Normal, with a button that
  *  starts the same game against normal rivals. */
 function nudge(T) {
   const m = T.match, p = m.position;
-  if (!p.live || p.people || T.demo || T.kinds[0] !== "you" || p.rivals !== "gentle" || !p.over || p.over.winners[0] !== p.human || p.tick >= QUICK) return null;
+  if (!p.live || p.people || T.demo || T.kinds[0] !== "you" || p.rivals !== "gentle" || !p.over || p.over.winners[0] !== p.human || p.tick >= quick(p)) return null;
   const wrap = el("section", undefined, "stack"), go = button("Try Normal rivals", "quiet");
   go.onclick = () => { $("sheet").close(); T.begin(createMatch(inch, { seed: [...crypto.getRandomValues(new Uint32Array(2))].map((v) => v.toString(36)).join(""), options: { ...m.options, rivals: "even" } }), [...T.kinds]); };
   wrap.append(el("p", `A win in ${clockOf(p.tick)}: gentle rivals may be too easy for you now. Normal rivals leave you alone for ${span(RIVALS.even.truce)}, then up to ${RIVALS.even.pile} attack you at once.`, "live-info"), go);
   return wrap;
 }
-const QUICK = 360; // three minutes, in ticks
+/** inch arc hook: a quick win is one within a minute and a half of the map opening to be won (Age III), or three minutes without ages. */
+const quick = (p) => (p.ages ? agesOf(p)[2] + 180 : 360);
 /** The figures on the end table: strength, and each nation's ink and mark where the game has them. */
 const stats = (p, s) => (p.over ? [["Strength", p.troops[s]], ...(p.ink.some((k) => k >= 0) ? [["Ink", inkOf(p, s).name || "none"]] : []), ...(p.ages ? [["Mark", markOf(p, s).name || "none"]] : [])] : [["Strength", p.troops[s]], ["Nations left", p.alive.filter(Boolean).length]]);
 /** The end, in figures: the game is played again from its seed and moves, a little at a time, and what you did is counted on the way:
@@ -7377,12 +8122,12 @@ function attacked(e, p) {
   const key = e.kind === "soaked" ? `s${e.by}` : e.by, last = told.get(key);
   if (last !== undefined && last <= p.tick && p.tick - last < 60) return "";
   told.set(key, p.tick);
-  return e.kind === "soaked" ? `${p.names[e.by]} has your land surrounded: it soaks in a ring every half second.` : `${p.names[e.by]} attacks you.`;
+  return e.kind === "soaked" ? `${p.names[e.by]} surrounds a piece of your land: it soaks in until you break the ring.` : `${p.names[e.by]} attacks you.`;
 }
 /** inchlive hook: in a game for two, the other person's own doings are told by name, or not at all. */
 const OWN = new Set(["pact", "pactend", "recall", "city", "boat", "mark", "card"]);
 const lineOf = (e, p) => (p?.people && e.seat !== undefined && e.seat !== p.human && OWN.has(e.kind) ? (e.kind === "pact" ? `${p.names[e.seat]} keeps a truce with ${p.names[e.to]}.` : "") : oneLine(e, p));
-const oneLine = (e, p) => (e.kind === "dries" ? "The page begins to dry from its edges." : e.kind === "capital" ? (e.seat === p.human ? "Your capital is lost: it moves to your largest land, and a quarter of your strength goes with it." : "") : e.kind === "out" ? (e.seat === p.human ? (e.by >= 0 ? `You are out: ${p.names[e.by]} took your last land.` : "You are out.") : e.by === p.human ? `You finish ${p.names[e.seat]}.` : `${p.names[e.seat]} is gone.`) : e.kind === "attacked" || e.kind === "soaked" ? attacked(e, p) : e.kind === "pact" ? `You and ${p.names[e.to]} keep a truce for ${span(PACT.long)}: neither of you can attack the other.` : e.kind === "pactend" ? `Your truce with ${p.names[e.to]} is over.` : e.kind === "recall" ? `You call your attack back: ${e.back} come home, ${e.lost} are lost.` : e.kind === "city" ? "You build a city." : e.kind === "boat" ? (e.landed ? "Your boats land." : `Your boats are thrown back. They lose ${e.lost ?? 0}; the rest come home.`) : e.kind === "age" ? (e.age === 2 ? "Age II, Ink: choose your mark." : "Age III, Seal: your card is ready, and the goal begins to ease.") : e.kind === "mark" || e.kind === "card" ? `You take ${[...MARKS, ...CARDS].find((k) => k.id === e[e.kind]).name}.` : "");
+const oneLine = (e, p) => (e.kind === "dries" ? "The page begins to dry from its edges." : e.kind === "capital" ? (e.seat === p.human ? "Your capital is lost: it moves to your largest land, and a quarter of your strength goes with it." : "") : e.kind === "out" ? (e.seat === p.human ? (e.by >= 0 ? `You are out: ${p.names[e.by]} took your last land.` : "You are out.") : e.by === p.human ? `You finish ${p.names[e.seat]}.` : `${p.names[e.seat]} is gone.`) : e.kind === "attacked" || e.kind === "soaked" ? attacked(e, p) : e.kind === "pact" ? `You and ${p.names[e.to]} keep a truce for ${span(PACT.long)}: neither of you can attack the other.` : e.kind === "pactend" ? `Your truce with ${p.names[e.to]} is over.` : e.kind === "recall" ? `You call your attack back: ${e.back} come home, ${e.lost} are lost.` : e.kind === "city" ? "You build a city." : e.kind === "boat" ? (e.landed ? "Your boats land." : `Your boats are thrown back. They lose ${e.lost ?? 0}; the rest come home.`) : e.kind === "age" ? (e.age === 2 ? "Age II, Ink: choose your mark." : "Age III, Seal: the map can be won now. Your card is ready, the goal begins to ease, and the bots no longer band together.") : e.kind === "mark" || e.kind === "card" ? `You take ${[...MARKS, ...CARDS].find((k) => k.id === e[e.kind]).name}.` : "");
 /** When you lose your last cell the game goes on without you: watch it to the end, or start again. The open sheet holds the clock.
  *  When a game you played ends, the ledger notes it. */
 function seen(T, events) {
@@ -7404,6 +8149,7 @@ const hold = (T) => { const m = T.match; if (m?.position.live && m.position.phas
 /** The Continue button's words for a kept real-time game: where it stands, and that it opens paused. */
 const continueText = (p) => (p.live && p.phase === "play" && !p.over ? `Continue, paused at ${time(p)}` : null);
 const leave = () => {
+  clearFronts(); // inch arc hook
   if (box) { box.hidden = true; box.list.dataset.keys = ""; box.pause.textContent = "Pause"; }
   for (const id of ["targets", "shares"]) $(id).hidden = false;
   $("pour").parentElement.hidden = false;
@@ -7479,13 +8225,15 @@ function rules(p, dries = false) {
     "Choose a share with the slider, then a neighbour or empty land beside yours, in the list or on the map. That share of your strength goes, and the border creeps forward until it is spent. An arrow on the map points at your biggest attack.",
     "Call an attack back from the list under the button: a quarter of what is left of it is lost, and the rest comes home. A Flood cannot be called back.",
     TRUCE,
-    "Each cell costs 2, 3 more on hills, and more where the owner holds much strength on little land. Taking a cell costs its owner some strength too.",
+    `Empty land costs ${ARC.empty} a cell, 3 more on hills. A rival's cell costs ${ARC.hold}, 3 more on hills, and more where the owner holds much strength on little land; taking it costs its owner some strength too. Land grows your strength less for each cell the more you hold, so a big nation is not out of reach.`,
     ...(inks ? ["Every nation has an ink with one rule. Choose a nation in the list to see its ink.", ...INKS.map((k) => `${k.name}: ${k.line}`)] : []),
     ...(places ? ["Places on the map help whoever holds them. Take the cell to take the place; tap one to read it.", ...PLACES.map((k) => `${k.name}: ${k.line}`)] : []),
     ...(ages ? [`Three ages. At ${clockOf(at[1])} choose a mark: ${MARKS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. At ${clockOf(at[2])} you get one card to play when you like: ${CARDS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. A choice waits in gold; the game never stops for it.`] : []),
-    `Win by holding 80% of the land, or by being the last one left. Your chip shows your land and the goal.${ease ? ` From ${clockOf(at[2])} the goal eases a point every 30 seconds, down to 66%.` : ""}`,
+    `Win by holding 80% of the land, or by being the last one left. Your chip shows your land and the goal.${ages ? ` The map can be won only in Age III, from ${clockOf(at[2])}: before then, holding the goal wins nothing yet.` : ""}${ease ? ` From ${clockOf(at[2])} the goal eases a point every ${span(EASE)}, down to ${LOW}%.` : ""}`,
+    `${ages ? "Before Age III, once" : "Once"} a nation holds ${ARC.lead === 25 ? "a quarter" : `${ARC.lead}%`} of the land, the bots beside it band against it: they push at it before anyone else.${ages ? " In Age III it is every nation for itself." : ""}`,
+    "Fronts: where one nation attacks another, chevrons in the attacker's colour march into the defender's land along the border they fight over, bolder for more strength. An attack on you also shows an arrow and the attacker's name and strength.",
     limit ? `If nobody has after ${Math.floor(limit / 120)} minutes${limit % 120 ? ` ${(limit % 120) / 2} seconds` : ""}, the biggest nation wins.` : "There is no time limit.",
-    "Land wholly inside one nation, with no sea beside it, soaks into that nation a ring every half second. A landing on the ring breaks the circle.",
+    `Land wholly inside one nation, with no sea beside it, soaks into that nation from its edge, up to ${ARC.soak} cells every half second. A landing on the ring breaks the circle.`,
     "If you lose all your land you are out: watch the others play on to the end, or start again.",
     rivalsLine(p),
     ...(p?.building ? ["Cities: tap Build a city, then one of your cells. A city holds more and grows faster; each costs more than the last."] : []),
@@ -7497,7 +8245,7 @@ function rules(p, dries = false) {
 
 $x.useNet = useNet; $x.useInviter = useInviter; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.rules = rules;
 return $x; })({});
-$m[45] = (($x) => {
+$m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A real-time game played live between two browsers, in lockstep, over any channel that carries plain messages in order
 // (site/inchplay.js uses the live link's WebRTC). Turn games use session.js; a game on a clock needs a different exchange.
@@ -7513,7 +8261,7 @@ $m[45] = (($x) => {
 // Every SUM frames each side sends a short sum of the game; sums that differ stop live play (a desync). A dropped channel stalls
 // the clock on both sides alike; joined again, each side sends what the other has not had, and play goes on from the same frame.
 const { canon } = $m[4];
-const { DEALT, commitOf, saltOf, seedOf } = $m[9];
+const { DEALT, commitOf, saltOf, seedOf } = $m[10];
 
 const FRAME_MS = 250, DELAY = 2, TICK = 2, SUM = 4;
 const V = 1, SECRET = /^[0-9a-f]{32}$/, HASH = /^[0-9a-f]{64}$/, MOST = 8, AHEAD = 64, CONTROLS = ["pause", "go"];
@@ -7742,7 +8490,7 @@ function createLockstep({ side, secret, game, options, match, play, clock, tick 
 
 $x.FRAME_MS = FRAME_MS; $x.DELAY = DELAY; $x.TICK = TICK; $x.SUM = SUM; $x.quickSum = quickSum; $x.createLockstep = createLockstep;
 return $x; })({});
-$m[44] = (($x) => {
+$m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, live between two browsers (ruling 155; the servers paper's real-time lockstep). Two people share one
 // map and the bots fill the other nations, played the same on both sides. The invitation and the reply are the live link's
@@ -7751,14 +8499,14 @@ $m[44] = (($x) => {
 // orders in frames four times a second, a short input delay, the clock in game ticks, dice from both browsers' secrets, a check
 // every second, a pause both see, and joining again after a drop. If no direct path is found, the page says so and nothing is lost.
 const { Refusal, canon, createMatch, openSave, readOptions } = $m[3];
-const { DELAY, FRAME_MS, createLockstep } = $m[45];
-const { DEALT } = $m[9];
+const { DELAY, FRAME_MS, createLockstep } = $m[49];
+const { DEALT } = $m[10];
 const { inch } = $m[1];
-const { LIVE_ADDRESSES } = $m[27];
-const { makeLink, newId, readLink } = $m[29];
-const { PARTS, PRIVACY, canLive } = $m[36];
-const { $, el, sheet, toast } = $m[13];
-const { useInviter, useNet } = $m[41];
+const { LIVE_ADDRESSES } = $m[28];
+const { makeLink, newId, readLink } = $m[30];
+const { PARTS, PRIVACY, canLive } = $m[39];
+const { $, el, sheet, toast } = $m[14];
+const { useInviter, useNet } = $m[44];
 
 const { GATHER, HAND, OPEN, blobOf, gathered, secret, squeeze, unsqueeze } = PARTS;
 const V = 1, INVITE = "capo-inch-live-invite", SIDE_KEY = "capo-inch-live", MOST = 400000;
@@ -8063,11 +8811,12 @@ $m[0] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink on the table: where to pour and how much.
 const { NONE, boardOf, cellsOf, goalOf, growth, inch, liveBoardFor, poolLimit, sharesOf } = $m[1];
-const { choose, thinking } = $m[12];
-const { $, NAMES, PAPER, RGB, createTable, radio, toast } = $m[13];
-const { hexBoard } = $m[40];
-const { board: liveBoard, continueText, ending: liveEnding, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[41];
-const { begun: liveBegun, inchPlay } = $m[44];
+const { choose, thinking } = $m[13];
+const { LOW } = $m[11];
+const { $, NAMES, PAPER, RGB, createTable, radio, toast } = $m[14];
+const { hexBoard } = $m[43];
+const { board: liveBoard, continueText, ending: liveEnding, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[44];
+const { begun: liveBegun, inchPlay } = $m[48];
 
 const SHARE = { quarter: "Quarter", third: "A third", half: "Half", most: "Most", all: "All" }, HILL = [201, 178, 140];
 const cells = (n) => `${n} ${n === 1 ? "cell" : "cells"}`, place = (to) => (to === NONE ? "empty land" : NAMES[to]);
@@ -8118,7 +8867,7 @@ const table = createTable({
     { key: "inks", label: "Inks", normal: "chosen", only: ["custom"], when: CUSTOM, values: [["chosen", "You choose yours"], ["drawn", "Drawn for everyone"], ["off", "Off"]] },
     { key: "places", label: "Places", normal: "normal", only: ["custom"], when: CUSTOM, values: [["none", "None"], ["few", "Few"], ["normal", "Normal"], ["many", "Many"]] },
     { key: "ages", label: "Ages and marks", normal: true, only: ["custom"], when: CUSTOM, values: [[true, "On"], [false, "Off"]] },
-    { key: "ease", label: "Goal in the last age", normal: true, only: ["custom"], when: CUSTOM, values: [[true, "Eases to 66%"], [false, "Stays at 80%"]] },
+    { key: "ease", label: "Goal in the last age", normal: true, only: ["custom"], when: CUSTOM, values: [[true, `Eases to ${LOW}%`], [false, "Stays at 80%"]] },
     { key: "time", label: "Time limit", normal: 1800, only: ["custom"], when: CUSTOM, values: [[1800, "30 minutes"], [800, "13 minutes 20 seconds"], [600, "10 minutes"], [0, "None"]] },
     // the turn game's switches
     { key: "size", label: "Map", normal: 4, only: ["custom"], when: (style, extra) => !extra.live, values: [[4, "61 cells"], [5, "91 cells"]] },
