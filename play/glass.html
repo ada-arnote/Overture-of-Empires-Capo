@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C2j9RUNz3COCdHsOcH0upmjto1yDDvr2EWqvVY1FFrY='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4aMzXdTKPBziqI3ycyETZCjjueQEi+j5ETcMhtu+COk='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Grain and Glass · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -302,7 +302,7 @@ h1 { font-size: clamp(2.6rem, 1.1rem + 5vw, 5.5rem); line-height: 1; letter-spac
   #info { min-height: 1.4em; font-size: var(--fs-1) } #dice svg { width: 26px; height: 26px } #leaders { grid-template-columns: 1fr 1fr; font-size: var(--fs-1) }
   #toast { top: auto; bottom: calc(var(--act, 290px) + 12px); font-size: 15px; width: max-content }
   .shade { background: linear-gradient(180deg, rgba(var(--shade), .4) 0, rgba(var(--shade), .84) 24%, rgba(var(--shade), .95) 62%) }
-  .title { padding: 26px 16px 60px; max-width: none }
+  .title { padding: 26px 16px 120px; max-width: none } /* the footer with the not-affiliated line is about 91 px tall */
   .menu #foot { left: 0; right: 0; bottom: 0; padding: 8px 16px; background: var(--ground); justify-content: center }
   .tray { display: block; width: calc(100% + 24px); height: var(--tap); margin: -12px -12px -8px; border: 0; background: none }
   .tray::before { content: ""; display: block; width: 48px; height: 4px; margin: 0 auto 14px; border-radius: 2px; background: var(--edge) } .shut .tray::before { background: var(--accent) }
@@ -4075,7 +4075,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "03dcd91e";
+const BUILD = "b59016ec";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7854,7 +7854,7 @@ createTable({
     radio($("sources"), shown.map((k) => ({ value: k, label: KINDS[k], off: !kinds.includes(k), note: !kinds.includes(k) ? why(k) : COST[k] ? costText(COST[k]) : undefined })), kind, (v) => { kind = v; where = null; T.refresh(); });
     // what the second row lists, and the move chosen: places for a build, answers to an offer, or one side of the trade desk
     let list = all.filter((m) => m.do !== "end" && kindOf(m) === kind), extra = [], m = null, none = p.phase === "main" ? "Nothing to do here" : "Choose a hex";
-    const rows = [], row = (name, items, chosen, pick) => { const d = el("div", undefined, "pick"); d.setAttribute("role", "radiogroup"); d.setAttribute("aria-label", name); radio(d, items, chosen, pick); rows.push(el("p", name, "cap"), d); };
+    const rows = [], row = (name, items, chosen, pick) => { const d = el("div", undefined, "pick"); d.id = `pick-${rows.length}`; d.setAttribute("role", "radiogroup"); d.setAttribute("aria-label", name); radio(d, items, chosen, pick); rows.push(el("p", name, "cap"), d); };
     const set = (k) => (v) => { draft[k] = v; T.refresh(); }, goods = (skip, note, off) => GOODS.flatMap((g, i) => (i === skip ? [] : [{ value: i, label: g, rgb: TILE[i], note: note?.(i), off: off?.(i) }]));
     if (p.phase === "main" && kind === "trade") {
       const fixed = p.rule.market === "fixed", lists = { market: list.filter((x) => ["sell", "buy"].includes(x.do)), charters: list.filter((x) => x.do === "charter"), open: list.filter((x) => ["take", "withdraw"].includes(x.do)) };

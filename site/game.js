@@ -674,7 +674,7 @@ function open(which) {
   dock();
   if (was === "game" && which !== "game") topBar(); // an AI connected or let go in the Game menu shows or hides Connect an AI
   if (was === "realm" && state) topBar(); // keyless hook: an ambition chosen or given up on the sheet shows beside the country's name
-  if (!which) { box.classList.remove("open"); land(was === "game" ? $("top").querySelector("button[aria-label^=Game]") : $("dock").children[DOCK.findIndex(([k]) => k === was)]); return; }
+  if (!which) { box.classList.remove("open"); land(was === "game" ? $("top").querySelector("button[aria-label^=Game]") : (was === "realm" && $("top").querySelector(".amb")) || $("dock").children[DOCK.findIndex(([k]) => k === was)]); return; }
   if (which === "ledger" && state.seen !== state.turn) { state.seen = state.turn; save(); dock(); }
   box.replaceChildren();
   ({ actions, chats, ledger, advisors, master, game: gameSheet, shelf: shelfSheet, ...moreSheets(X) }[which])(box); // shelf hook: shelfSheet // features hook: the country sheet and the scene
