@@ -59,14 +59,22 @@ export function anchorOf(k, f) {
 /** A point on a tile turned r times. */
 export const turned = ([x, y], r) => { for (let i = 0; i < r; i++) [x, y] = [1 - y, x]; return [x, y]; };
 
-/** Paint one tile, of side 1, into a context already moved and scaled to it. */
-export function paintTile(g, k, r) {
+/** The meadows overlay's tints: one for each meadow, in turn, soft enough to read the tile through. */
+export const TINTS = [[255, 214, 90], [110, 200, 255], [255, 130, 200], [170, 255, 150], [200, 160, 255], [255, 160, 100]];
+/** The parts of a tile of side 1, unturned, that a meadow feature covers: a triangle from each of its edge halves to the middle. */
+export function wedges(k, f) {
+  return KINDS[k].feats[f].halves.map((h) => { const e = h >> 1, a = CORNER[e], b = CORNER[(e + 1) % 4], t = (h & 1) * 0.5; return [mix(a, b, t), mix(a, b, t + 0.5), [0.5, 0.5]]; });
+}
+/** Paint one tile, of side 1, into a context already moved and scaled to it. tint(f): a meadow feature's overlay colour, or none. */
+export function paintTile(g, k, r, tint = null) {
   const K = KINDS[k], w = 1 / 64;
   g.save();
   g.translate(0.5, 0.5); g.rotate((r * Math.PI) / 2); g.translate(-0.5, -0.5);
   g.fillStyle = C.meadow; g.fillRect(0, 0, 1, 1);
   g.fillStyle = C.meadow2; // a few tufts, the same on every tile of a kind
   for (let i = 0; i < 5; i++) { const a = ((k * 7 + i * 13) % 17) / 17, b = ((k * 5 + i * 11) % 19) / 19; g.fillRect(0.1 + a * 0.8, 0.1 + b * 0.8, 0.05, 0.02); }
+  // tile hook: the meadows overlay, under the lanes and towns
+  if (tint) K.feats.forEach((F, f) => { const rgb = F.kind === "meadow" && tint(f); if (!rgb) return; g.fillStyle = `rgba(${rgb}, .55)`; for (const [a, b, c] of wedges(k, f)) { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.closePath(); g.fill(); } });
   const ends = K.feats.filter((F) => F.kind === "lane" && F.edges.length === 1 && F.gate < 0).length, well = K.feats.some((F) => F.kind === "well");
   for (const F of K.feats) {
     if (F.kind !== "lane") continue;
@@ -109,9 +117,27 @@ export function tilePicture(canvas, k, r) {
   paintTile(g, k, r);
 }
 
+/** A plate with a meadow's worth and who leads it, drawn at a point on the screen. */
+export function plate(g, x, y, m, names, rgbs, size) {
+  const text = `${m.worth}${m.leaders.length ? ` ${m.leaders.map((s) => names[s]).join(", ")}` : ""}`, h = Math.max(14, Math.min(22, size * 0.22));
+  g.save();
+  g.font = `700 ${Math.round(h * 0.68)}px system-ui, sans-serif`;
+  const w = g.measureText(text).width + h * 0.9 + (m.leaders.length ? h * 0.5 : 0);
+  g.fillStyle = "rgba(250, 244, 228, .94)"; g.strokeStyle = `rgb(${TINTS[m.n % TINTS.length]})`; g.lineWidth = 2.5;
+  g.beginPath(); if (g.roundRect) g.roundRect(x - w / 2, y - h / 2, w, h, h / 2); else g.rect(x - w / 2, y - h / 2, w, h); g.fill(); g.stroke();
+  let tx = x - w / 2 + h * 0.45;
+  if (m.leaders.length) { g.fillStyle = `rgb(${rgbs[m.leaders[0]]})`; g.beginPath(); g.arc(tx + h * 0.2, y, h * 0.22, 0, 7); g.fill(); tx += h * 0.5; }
+  g.fillStyle = "#1b140e"; g.textBaseline = "middle"; g.fillText(text, tx, y + 1);
+  g.restore();
+}
+/** A cell as one number, for the coach to point at: decoded by the boards' at(). */
+export const cellCode = (x, y) => (x + 2048) * 4096 + (y + 2048);
+export const cellOf = (n) => [Math.floor(n / 4096) - 2048, (n % 4096) - 2048];
+
 /**
- * o: state() -> { laid, men: [[tile, feature, seat]], last }, tap(x, y). The page lights the places a tile fits, and the
- * ghost (x, y, k, r, put, seat), with light(); the shell asks for layout, show, zoom, pan and clear.
+ * o: state() -> { laid, men: [[tile, feature, seat]], last }, tap(x, y), meadows() -> { list, by } or null (the overlay).
+ * The page lights the places a tile fits, and the ghost (x, y, k, r, put, seat), with light(); the shell asks for layout,
+ * show, zoom, pan and clear; the coach asks at(cell code) where a cell is on the screen.
  */
 export function squareBoard(T, stage, o) {
   const c = document.createElement("canvas"), g = c.getContext("2d");
@@ -136,14 +162,15 @@ export function squareBoard(T, stage, o) {
     const { laid, men, last } = o.state(), s = view.s;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    const tileAt = (x, y, k, r, alpha = 1, grow = 1) => {
+    const M = o.meadows?.() || null; // tile hook: the meadows overlay
+    const tileAt = (x, y, k, r, alpha = 1, grow = 1, tint = null) => {
       const [sx, sy] = toScreen(x + 0.5, y + 0.5), n = s * grow;
       if (sx < -n || sy < -n || sx > W + n || sy > H + n) return;
-      g.save(); g.globalAlpha = alpha; g.setTransform(dpr * n, 0, 0, dpr * n, dpr * (sx - n / 2), dpr * (sy - n / 2)); paintTile(g, k, r); g.restore();
+      g.save(); g.globalAlpha = alpha; g.setTransform(dpr * n, 0, 0, dpr * n, dpr * (sx - n / 2), dpr * (sy - n / 2)); paintTile(g, k, r, tint); g.restore();
     };
     let t = 1;
     if (drop) { t = Math.min(1, (now - drop) / 240); if (t < 1) raf = requestAnimationFrame(draw); else drop = null; }
-    laid.forEach(([x, y, k, r], i) => tileAt(x, y, k, r, i === laid.length - 1 && t < 1 ? 0.4 + 0.6 * t : 1, i === laid.length - 1 && t < 1 ? 1.25 - 0.25 * t : 1));
+    laid.forEach(([x, y, k, r], i) => tileAt(x, y, k, r, i === laid.length - 1 && t < 1 ? 0.4 + 0.6 * t : 1, i === laid.length - 1 && t < 1 ? 1.25 - 0.25 * t : 1, M && ((f) => TINTS[M.by.get(i * 8 + f) % TINTS.length])));
     if (last) { const [sx, sy] = toScreen(last[0], last[1]); g.strokeStyle = "rgba(255, 244, 214, .9)"; g.lineWidth = 2; g.strokeRect(sx + 1, sy + 1, s - 2, s - 2); }
     for (const [t2, f, seat] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s); }
     g.setLineDash([Math.max(3, s / 10), Math.max(3, s / 12)]);
@@ -154,6 +181,11 @@ export function squareBoard(T, stage, o) {
       const [sx, sy] = toScreen(ghost.x, ghost.y);
       g.strokeStyle = "#fff4d6"; g.lineWidth = 3; g.strokeRect(sx, sy, s, s);
       if (ghost.put >= 0) { const a = turned(anchorOf(ghost.k, ghost.put), ghost.r); paintSteward(g, toScreen(ghost.x + a[0], ghost.y + a[1]), T.RGB[ghost.seat], KINDS[ghost.k].feats[ghost.put].kind === "meadow", s); }
+    }
+    if (M && s >= 26) for (const m of M.list) { // each meadow's plate, on its first tile, where something is worth reading
+      if (!m.worth && !m.leaders.length) continue;
+      const t2 = m.cells[0], [x, y, k, r] = laid[t2], f = KINDS[k].feats.findIndex((F, ff) => F.kind === "meadow" && M.by.get(t2 * 8 + ff) === m.n), a = turned(anchorOf(k, f), r);
+      plate(g, ...toScreen(x + a[0], y + a[1]), m, T.NAMES, T.RGB, s);
     }
   }
   const redraw = () => { if (!raf) raf = requestAnimationFrame(draw); };
@@ -201,6 +233,9 @@ export function squareBoard(T, stage, o) {
       return drop ? 260 : 0;
     },
     light(cells, { ghost: gh = null } = {}) { places = cells; ghost = gh; redraw(); },
+    /** Where a cell's middle is on the stage, for the coach. */
+    at(n) { const [x, y] = cellOf(n), [sx, sy] = toScreen(x + 0.5, y + 0.5); return { x: sx, y: sy }; },
+    redraw,
     clear() { places = []; ghost = null; redraw(); },
     zoom(f) { if (!f) { manual = false; fit(); draw(); return; } const [mx, my] = mid(); zoomAt(f, mx, my); },
     pan(dx, dy) { view.x += (dx * W) / view.s; view.y += (dy * H) / view.s; manual = true; redraw(); },

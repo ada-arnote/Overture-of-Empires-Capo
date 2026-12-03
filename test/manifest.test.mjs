@@ -30,7 +30,7 @@ test("manifest: a check names the file and the version that changed", async () =
   const diff = compare(b, a);
   assert.ok(diff.includes("src/games/tile/tiles.js: changed"));
   assert.ok(diff.includes("src/core/match.js: changed"));
-  assert.ok(diff.some((d) => /tile: rules version 0 -> 1/.test(d)));
+  assert.ok(diff.some((d) => d.includes(`tile: rules version 0 -> ${a.games.tile.version}`)));
   delete b.games.garden;
   assert.ok(compare(b, a).includes("garden: game added"));
 });

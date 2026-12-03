@@ -71,7 +71,7 @@ function compile([name, count, d]) {
 
 export const KINDS = RAW.map(compile);
 /** The tile that starts every countryside, laid before the first turn: a town edge with a lane along it. */
-export const START = KINDS.findIndex((K) => K.name === "Town edge and lane");
+export const START = KINDS.findIndex((K) => K.name === "Straight lane");
 /** Each kind's turns that differ: a straight lane turned twice is the same tile, so it is offered once. */
 export const ROTS = KINDS.map((K) => {
   const seen = [], out = [];
@@ -99,5 +99,5 @@ export const ORDER = (() => {
   }
   return out;
 })();
-/** How many tiles a bag holds, by length and by the number of seats (2 to 5). */
-export const LENGTHS = { short: [36, 45, 54, 54], normal: [48, 60, 76, 76], long: [64, 76, 90, 90] };
+/** How many tiles a bag holds, by length and by the number of seats (2 to 5): always whole rounds, so every seat lays as many. */
+export const LENGTHS = { short: [36, 45, 52, 55], normal: [48, 60, 76, 75], long: [64, 75, 88, 90] };

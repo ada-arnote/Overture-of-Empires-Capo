@@ -7,6 +7,7 @@
 // node tools/fair.mjs fable glass --games 200 --style ours --seats 2,3 --workers 8 --out table.md
 // node tools/fair.mjs fable --style classic --seats 6 --part 2/3 --json b.json   one third of a row, to add up later with
 // node tools/fair.mjs --merge a.json b.json c.json --out table.md
+// node tools/fair.mjs tile --order          wins by place in the turn order rather than by seat, for a game whose first seat is drawn
 // Exit code 1 when any spread is over 10 points. Games are played on the rules alone (as test/fixtures/bots.js `direct`
 // does), seeded "fair <game> <rules> <seats> <n>", so the same command always gives the same table.
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
@@ -24,18 +25,21 @@ import { inch } from "../src/games/inch/rules.js";
 import { choose as inchBot } from "../src/games/inch/bot.js";
 import { margins } from "../src/games/margins/rules.js"; // margins hook: early and unlisted, but measured like the others
 import { choose as marginsBot } from "../src/games/margins/bot.js";
+// tile hook: Hedge and Highway in the seat table
+import { tile } from "../src/games/tile/rules.js";
+import { choose as tileBot } from "../src/games/tile/bot.js";
 // stacking hook: the stacking game, played only when named (node tools/fair.mjs stacking): its Traditional games run long
 import { stacking } from "../src/games/stacking/rules.js";
 import { choose as stackingBot } from "../src/games/stacking/bot.js";
 
-export const GAMES = { banners: [banners, bannersBot], fable: [fable, fableBot], glass: [glass, glassBot], inch: [inch, inchBot], margins: [margins, marginsBot], stacking: [stacking, stackingBot] };
+export const GAMES = { banners: [banners, bannersBot], fable: [fable, fableBot], glass: [glass, glassBot], inch: [inch, inchBot], margins: [margins, marginsBot], stacking: [stacking, stackingBot], tile: [tile, tileBot] }; // tile hook
 const NAMED = ["stacking"]; // stacking hook
 export const STYLES = { classic: "Traditional", ours: "Capo" };
 export const LINE = 10; // points between the best and worst seat
 const CAP = 20000, CHUNK = 20;
 
 /** One game, bots on every seat. Returns the winners, its length (rounds, or ticks in real time) and why it ended. */
-export function playOne(name, style, seats, i) {
+export function playOne(name, style, seats, i, order = false) {
   const [game, choose] = GAMES[name], seed = `fair ${name} ${style} ${seats} ${i}`;
   let p = createMatch(game, { seed, options: { style, seats } }).position;
   const rules = chance(seedState("fair rules/" + seed)), bots = chance(seedState("bots/" + seed));
@@ -44,15 +48,16 @@ export function playOne(name, style, seats, i) {
     p = game.apply(p, structuredClone(choose(p, bots, "normal")), rules).position;
   }
   const r = game.result(p);
-  return { winners: r.winners, length: p.live ? p.tick : p.round, why: r.why };
+  // --order: wins by place in the turn order (0 moved first), for a game that draws its first seat (p.first)
+  return { winners: order && p.first >= 0 ? r.winners.map((w) => (w - p.first + seats) % seats) : r.winners, length: p.live ? p.tick : p.round, why: r.why };
 }
 
 /** A run of games: wins by seat, ties, lengths, reasons, and the time it took. */
-export function run({ name, style, seats, from, count, slots }) {
+export function run({ name, style, seats, from, count, slots, order }) {
   const t = process.hrtime.bigint(), wins = Array(slots).fill(0), lengths = [], why = {};
   let ties = 0;
   for (let i = from; i < from + count; i++) {
-    const r = playOne(name, style, seats, i);
+    const r = playOne(name, style, seats, i, order);
     if (r.winners.length > 1) ties++; else wins[r.winners[0]]++;
     lengths.push(r.length);
     why[r.why] = (why[r.why] || 0) + 1;
@@ -61,14 +66,14 @@ export function run({ name, style, seats, from, count, slots }) {
 }
 
 /** The rows to play: each rule set and seat count the rules offer, or one row of slots for a real-time game. */
-export function plan(names, { styles = Object.keys(STYLES), seats = null } = {}) {
+export function plan(names, { styles = Object.keys(STYLES), seats = null, order = false } = {}) {
   const rows = [];
   for (const name of names) {
     const [game] = GAMES[name], offered = game.options.seats.values;
     for (const style of styles.filter((s) => game.options.style.values.includes(s))) {
       const probe = createMatch(game, { seed: "probe", options: { style, seats: offered[0] } }).position;
       if (probe.live) rows.push({ name, style, seats: offered[0], slots: probe.troops.length, live: true });
-      else for (const n of offered.filter((x) => !seats || seats.includes(x))) rows.push({ name, style, seats: n, slots: n, live: false });
+      else for (const n of offered.filter((x) => !seats || seats.includes(x))) rows.push({ name, style, seats: n, slots: n, live: false, order });
     }
   }
   return rows;
@@ -125,7 +130,7 @@ export function judge(s) {
 
 const one = (x) => x.toFixed(1);
 export function markdown(rows) {
-  const out = ["| Game | Rules | Seats | Games | Wins by seat, % | Ties, % | Spread, points | 95% margin | Median length | CPU s | Verdict |", "|---|---|---|---|---|---|---|---|---|---|---|"];
+  const out = [`| Game | Rules | Seats | Games | Wins by ${rows.some((r) => r.order) ? "place in the turn order" : "seat"}, % | Ties, % | Spread, points | 95% margin | Median length | CPU s | Verdict |`, "|---|---|---|---|---|---|---|---|---|---|---|"];
   for (const r of rows) {
     const wins = r.live ? `player ${one(r.share[0])}; slots 1 to ${r.slots - 1}: ${r.share.slice(1).map(one).join(" / ")}` : r.share.map(one).join(" / ");
     out.push(`| ${r.name} | ${STYLES[r.style]} | ${r.live ? `${r.slots} nations` : r.seats} | ${r.games} | ${wins} | ${one((100 * r.ties) / r.games)} | ${one(r.spread)} | ±${one(r.margin)} | ${r.median} ${r.live ? "ticks" : "rounds"} | ${Math.round(r.ms / 1000)} | ${r.verdict} |`);
@@ -137,7 +142,7 @@ if (!isMainThread) parentPort.on("message", (job) => parentPort.postMessage({ k:
 else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const argv = process.argv.slice(2), arg = (k) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : null), t = Date.now();
   const names = argv.filter((a, i) => GAMES[a] && !String(argv[i - 1]).startsWith("--")), games = Number(arg("--games") || 1000);
-  const rows = plan(names.length ? names : Object.keys(GAMES).filter((n) => !NAMED.includes(n)), { styles: arg("--style") ? [arg("--style")] : undefined, seats: arg("--seats") ? arg("--seats").split(",").map(Number) : null });
+  const rows = plan(names.length ? names : Object.keys(GAMES).filter((n) => !NAMED.includes(n)), { styles: arg("--style") ? [arg("--style")] : undefined, seats: arg("--seats") ? arg("--seats").split(",").map(Number) : null, order: argv.includes("--order") });
   const part = (arg("--part") || "1/1").split("/").map(Number), each = (r) => console.error(`${r.name} ${r.style} ${r.live ? "slots" : r.seats}: ${Math.round(r.ms / 1000)} CPU s`);
   const done = argv.includes("--merge") ? merge(argv.filter((a) => a.endsWith(".json") && a !== arg("--json")).flatMap((f) => JSON.parse(readFileSync(f, "utf8")))) : await table(rows, { games, part, workers: Number(arg("--workers") || 0) || undefined, each });
   const text = `${markdown(done)}\n\n${done.filter((r) => !r.pass).length} of ${done.length} over the ${LINE}-point line. Wall time ${Math.round((Date.now() - t) / 1000)} s.`;

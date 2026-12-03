@@ -3,10 +3,14 @@
 // send a steward if you like, see what it would score, then lay it. Nothing is played until it is laid.
 // Reached only at play/tile.html for now: it is not on the front page or in the list of games.
 import { KINDS, ROTS } from "../src/games/tile/tiles.js";
-import { NONE, SWITCHES, pointsOf, shape, tile, tilesLeft, worth } from "../src/games/tile/rules.js";
-import { choose, thinking } from "../src/games/tile/bot.js";
-import { $, NAMES, createTable, el, radio, toast } from "./table.js";
-import { anchorOf, squareBoard, tilePicture, turned } from "./squareboard.js";
+import { HEAD, NONE, SWITCHES, pointsOf, shape, tile, tilesLeft, worth } from "../src/games/tile/rules.js";
+import { choose, explain, thinking } from "../src/games/tile/bot.js";
+import { meadows, traps } from "../src/games/tile/hints.js";
+import { chance, createMatch, seedState } from "../src/core/index.js";
+import { $, NAMES, createTable, el, radio, sheet, toast } from "./table.js";
+import { anchorOf, cellCode, tilePicture, turned } from "./squareboard.js";
+// tile hook: the tabletop look on the shared 3D layer, with the flat board as its fallback
+import { tileBoard } from "./tiletable.js";
 
 const FEATURE = { lane: "lane", town: "town", meadow: "meadow", well: "well" };
 /** The placement being put together: which tile of the row, where, turned how, and a steward or none. */
@@ -54,18 +58,80 @@ function spin(T) {
 }
 const STATS = (p, s) => [["Stewards", p.home[s]]];
 
-createTable({
-  game: tile, key: "tile", title: "Hedge and Highway", won: "The countryside is yours.", outOf: () => false, seats: [2, 3, 4, 5], normal: 2, lengths: [], pace: () => 520,
+/** The meadows overlay: off until asked for, and only in a game with meadows. Worked out once a position. */
+let tint = false, tinted = null;
+const meadowMap = (p) => { if (!tint || !p.rule.meadows) return null; if (tinted?.p !== p) tinted = { p, map: meadows(p, worth) }; return tinted.map; };
+function toggleMeadows(T) { tint = !tint; T.board?.redraw?.(); T.refresh(); }
+/** Why the bot played its last move, said once in the log line for that move. */
+let said = null;
+function* thinkingWhy(p, dice, tier) {
+  const m = yield* thinking(p, dice, tier);
+  said = { turns: p.turns, seat: p.seat, text: explain(p, m, NAMES) };
+  return m;
+}
+/** Suggest a move: the hard bot's choice for your tile, put together in the panel for you to lay or change. */
+function hint(T) {
+  if (!T.ready()) return;
+  const p = T.match.position, m = choose(p, chance(seedState(`hint/${T.match.seed}/${T.match.list.length}`)), "hard");
+  pick = m.pick; at = m.at; rot = m.rot; put = m.put;
+  T.refresh();
+  $("do").focus({ preventScroll: true }); // Enter then lays it
+  toast(`Suggested. ${explain(p, m, NAMES, true)}`);
+}
+const has = (ev, kind, test = () => true) => ev.some((e) => e.kind === kind && test(e));
+/** The first lit place, as the coach's cell. */
+const firstPlace = (T) => { const m = legal(T).find((x) => x.pick === pick && x.put === NONE); return m ? cellCode(m.at[0], m.at[1]) : $("wheres"); };
+/** The first game: a short bag, no meadows, one tile at a time, against the gentle bot. */
+const LESSON = {
+  seed: "lesson 1", options: { style: "custom", seats: 2, choice: 1, meadows: false, seasons: 1, stewards: 6, length: "short", rest: "tile" }, kinds: ["you", "gentle"],
+  steps: [
+    { at: firstPlace, or: () => $("wheres"), done: (T, ev) => !!at || has(ev, "lay"), // a place chosen, or a tile laid some other way
+      say: "Your tile is in the panel. The lit squares are where it fits: every edge must meet its like, lane to lane, town to town, meadow to meadow. Tap one, or choose it in the Where list." },
+    { at: () => $("spin"), next: true, done: (T, ev) => has(ev, "lay"),
+      say: "Tap the same square again, or press Turn it, to try each way it fits. Before you lay it, the panel says what it would score." },
+    { at: () => ($("men").hidden ? $("wheres") : $("men")), done: (T, ev) => has(ev, "lay", (e) => e.put >= 0), next: (T) => !legal(T).some((m) => m.put !== NONE),
+      say: "Now send a steward: choose a lane or town in the Steward list, then press Lay it. A steward claims the lane or town it stands on, if nobody holds it yet." },
+    { at: () => $("seats"), next: true,
+      say: "Your steward stays until its lane or town is finished: a lane when both its ends stop, a town when its wall closes. Then it scores, and the steward comes home to be sent again. Whoever moves first starts with 3 points, because the other player lays the last tile." },
+    { at: () => $("preview"), next: true, done: (T, ev) => has(ev, "score", (e) => e.when === "now" && e.seats.includes(T.kinds.indexOf("you"))),
+      say: "Finish what you hold: a lane scores 1 a tile, a town 2 a tile and 2 for each market flag. Lay tiles that close your own lanes and towns, and watch the preview." },
+    { at: () => $("men"), next: true,
+      say: "A lane or town someone holds is not offered to you. But a tile can join two of them: then whoever has more stewards in it scores it all, and a tie pays both in full." },
+    { at: () => $("hint"), next: true,
+      say: "If a placement would leave your steward where no tile left can ever finish its feature, the panel warns you before you lay it. Suggest a move shows what the hard bot would do, and why." },
+    { at: () => $("round"), next: true,
+      say: "The game ends when the last tile is laid; what you hold unfinished then scores 1 a tile. Tiles left are counted at the top, and by kind in the menu. That is the lesson: play on." },
+  ],
+};
+
+/** Today's board: one countryside a day, the same tiles in the same order for everyone, against the hard bot. */
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const DAILY = "capo-tile-daily";
+const keptGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const keptSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* this visit only */ } };
+/** The end of today's board: both scores, and your best today, kept in this browser. */
+function dailyEnd(T) {
+  const p = T.match.position, seed = T.match.seed;
+  if (!seed.startsWith("daily ") || !T.kinds.includes("you")) return null;
+  const date = seed.slice(6), you = T.kinds.indexOf("you"), mine = p.score[you], bot = p.score[1 - you];
+  let best = mine;
+  try { const k = JSON.parse(keptGet(DAILY) || "null"); if (k?.date === date) best = Math.max(best, k.best); } catch { /* a fresh record */ }
+  keptSet(DAILY, JSON.stringify({ date, best }));
+  return `Today's board, ${date}: you ${mine}, the hard bot ${bot}. ${mine > bot ? "You beat it." : mine === bot ? "A tie." : "It won this time."} Your best today: ${best}.`;
+}
+
+const TABLE = createTable({
+  game: tile, ending: dailyEnd, key: "tile", title: "Hedge and Highway", won: "The countryside is yours.", outOf: () => false, seats: [2, 3, 4, 5], normal: 2, lengths: [], pace: () => 520,
   unit: "Points", cellsOf: pointsOf, goalOf: (p) => Math.max(1, ...p.score), landOf: (p) => Math.max(20, p.score.reduce((a, v) => a + v, 0)), landText: (c) => String(c),
-  choose, thinking,
-  family: "Early: a first playable version, with a flat board. Inspired by the family of tile-laying games, where players lay a landscape one square tile at a time and claim what grows on it. Not affiliated with or endorsed by the makers of any of them: the rules text, names and art are our own.",
+  choose, thinking: thinkingWhy, hard: true, lesson: LESSON,
+  family: "Early: a first playable version. Inspired by the family of tile-laying games, where players lay a landscape one square tile at a time and claim what grows on it. Not affiliated with or endorsed by the makers of any of them: the rules text, names and art are our own.",
   stands: "That move stands: the next tile has been seen.",
   roundText: (p) => (p.over ? null : `${tilesLeft(p)} ${tilesLeft(p) === 1 ? "tile" : "tiles"} left${p.rule.seasons > 1 ? `, season ${p.season} of ${p.rule.seasons}` : ""}`),
   summary: (T) => { const p = T.match.position; return `${p.laid.length} tiles laid${p.gone.length ? `, ${p.gone.length} set aside` : ""}.`; },
   about: {
     classic: "Traditional: the tile-laying game as players know it.\nDraw one tile, lay it so every edge matches, and send a steward to one of its lanes, towns, meadows or wells. Finished lanes and towns score at once and their stewards come home; meadows score at the end. Six stewards each.\nOur own tiles, mix, scores and names.",
     custom: "Custom: your own rules.\nChoose how many tiles to choose from, meadows, seasons, stewards, the length of the bag, and what an unfinished lane or town scores at the end.",
-    ours: "Capo: our own variation.\nThree tiles face up to choose from, no meadows, four stewards, and a shorter bag played in three seasons: at each season's end what you hold scores half and every steward comes home.",
+    ours: "Capo: our own variation.\nThree tiles face up to choose from, no meadows, four stewards, and a shorter bag played in three seasons: at each season's end what you hold scores half, every steward comes home, and whoever is furthest behind starts the next.",
   },
   switches: [
     { key: "choice", label: "Tiles to choose from", normal: SWITCHES.choice.normal, values: [[1, "One, drawn"], [2, "Two, face up"], [3, "Three, face up"]] },
@@ -78,16 +144,20 @@ createTable({
   stats: STATS,
   figures: (T, s) => STATS(T.match.position, s).slice(1),
   line(e, p) {
-    if (e.kind === "lay") return `${NAMES[e.seat]} lays ${kindName(e.tile).toLowerCase()} at ${placeName(e.at)}${e.put >= 0 ? `, with a steward on the ${FEATURE[e.what]}` : ""}.`;
+    if (e.kind === "lay") {
+      const why = said && said.seat === e.seat && said.turns === p.turns - 1 ? ` ${said.text}` : "";
+      if (why) said = null;
+      return `${NAMES[e.seat]} lays ${kindName(e.tile).toLowerCase()} at ${placeName(e.at)}${e.put >= 0 ? `, with a steward on the ${FEATURE[e.what]}` : ""}.${why}`;
+    }
     if (e.kind === "score") return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} for ${e.what === "meadow" ? "a" : e.done ? "a finished" : "an unfinished"} ${e.what}${e.when === "season" ? " at the season's end" : e.when === "end" ? " at the end" : ""}.`;
     if (e.kind === "discard") return `${kindName(e.tile)} fits nowhere and is set aside.`;
-    if (e.kind === "season") return `Season ${e.n} ends: what is claimed scores half, and every steward comes home.`;
+    if (e.kind === "season") return `Season ${e.n} ends: what is claimed scores half, and every steward comes home. ${NAMES[e.next]}, furthest behind, starts the next season.`;
     if (e.kind === "end") return `The last tile is laid. ${p.seats > 1 ? "Final scores." : ""}`.trim();
     return "";
   },
   order: (events) => events.flatMap((e) => (e.kind === "lay" ? [e.at] : [])),
   board(T, stage) {
-    return squareBoard(T, stage, { state: () => T.match.position, tap: (x, y) => tap(T, x, y) });
+    return tileBoard(T, stage, { state: () => T.match.position, tap: (x, y) => tap(T, x, y), meadows: () => meadowMap(T.match.position) }); // tile hook
   },
   panel(T) {
     const p = T.match.position, all = legal(T), s = p.seat;
@@ -114,6 +184,18 @@ createTable({
     radio($("men"), [none, ...posts.map((m) => ({ value: m.put, label: `${FEATURE[KINDS[k].feats[m.put].kind][0].toUpperCase()}${FEATURE[KINDS[k].feats[m.put].kind].slice(1)}, ${sideOf(k, rot, m.put)}`, note: featureNote(p, at[0], at[1], k, rot, m.put) }))], put, (v) => { put = v; T.refresh(); });
     $("men").hidden = $("men-cap").hidden = !at;
     $("preview").replaceChildren(...(move ? [previewOf(T, p, move).text] : []));
+    // the trap warning: a steward this placement would leave where no tile left can finish its feature
+    const trapped = move ? traps(tile, p, move) : [];
+    $("trap").hidden = !trapped.length;
+    if (trapped.length) {
+      const f = trapped.find((x) => x.fresh) || trapped[0], until = p.rule.seasons > 1 ? "until the season ends" : "to the end";
+      $("trap").textContent = `Careful: once this is laid, no tile left can finish ${f.fresh ? `the ${f.kind} this steward joins, so it` : `your ${f.kind} of ${f.tiles} ${f.tiles === 1 ? "tile" : "tiles"}, so your steward there`} would stay ${until}.`;
+    }
+    $("meadows").hidden = !p.rule.meadows;
+    $("meadows").textContent = tint ? "Hide meadows" : "Show meadows";
+    $("meadows").setAttribute("aria-pressed", String(tint));
+    $("meadows").onclick = () => toggleMeadows(T);
+    $("hint").onclick = () => hint(T);
     $("spin").disabled = ways.length < 2;
     $("spin").onclick = () => spin(T);
     $("do").disabled = !move;
@@ -133,10 +215,12 @@ createTable({
   } },
   keys(T, k, e) {
     if (k === "r") spin(T);
+    else if (k === "m" && T.match.position.rule.meadows) toggleMeadows(T);
+    else if (k === "h") hint(T);
     else if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.id !== "do")) { e.preventDefault(); $("do").click(); }
   },
   rules: (_, p) => { const r = p?.rule || Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])); return [
-    "Early: this is a first playable version, on a flat board. The look, the lesson and the stronger bots come later.",
+    "Early: this is a first playable version. Where the device can draw it, the countryside stands on a table in 3D; the flat board is in Settings.",
     `Each turn, ${r.choice > 1 ? `choose one of ${r.choice} tiles face up` : "take the tile drawn"} and lay it beside the countryside so that every edge matches the edge it meets: lane to lane, town to town, meadow to meadow. Lit places on the board show where it fits; tap one, tap it again to turn the tile, or use the list.`,
     `Then you may send one of your stewards (${r.stewards} each) to a lane, town${r.meadows ? ", meadow" : ""} or well on the tile you laid, if nobody has one in it yet. Joining tiles later can bring two players into one feature.`,
     "A lane is finished when both its ends stop, at a junction, a well, a town's gate or by meeting itself. It scores 1 a tile, or 2 a tile when it runs between two different towns' gates.",
@@ -144,9 +228,25 @@ createTable({
     "A well scores 1 for itself and 1 for each of the 8 tiles round it; with all 8 laid, it scores 9 at once.",
     "Whoever has most stewards in a finished feature scores it; tied players each score in full. Its stewards then come home.",
     ...(r.meadows ? ["Meadows score only at the end: 2 for each finished town the meadow touches and 1 for each well in it, to whoever has most stewards there. A steward in a meadow stays there all game."] : []),
-    ...(r.seasons > 1 ? [`The bag is played in ${r.seasons} seasons. At each season's end, everything claimed scores half (rounded down), and every steward comes home.`] : []),
+    ...(r.seasons === 1 ? [`Everyone but the last player in turn order starts with ${HEAD} points, because the last player lays the last tile and scores the end knowing it.`] : []),
+    ...(r.seasons > 1 ? [`The bag is played in ${r.seasons} seasons, each ending with a full round. At each season's end, everything claimed scores half (rounded down), every steward comes home, and whoever is furthest behind starts the next season.`] : []),
     `At the end, unfinished lanes, towns and wells with stewards score ${r.rest === "tile" ? "1 a tile (a town also 1 for each market)" : r.rest === "half" ? "half, rounded down" : "nothing"}. The most points wins; a tie is shared.`,
-    "Before you lay a tile, the panel says what it would score, for you and for everyone. A tile that fits nowhere is set aside. Tiles left by kind are in the menu.",
-    "Keys: Tab and arrows choose, R turns the tile, Enter lays it. Drag the board to move it; the wheel, two fingers or plus and minus zoom.",
+    "Before you lay a tile, the panel says what it would score, for you and for everyone, and warns you when it would leave a steward of yours where no tile left can finish its feature. Suggest a move shows what the hard bot would do, and why. A tile that fits nowhere is set aside and a spare takes its place, so everyone lays as many tiles. Tiles left by kind are in the menu.",
+    ...(r.meadows ? ["Show meadows tints each meadow a colour of its own, with a plate giving what it is worth now and who leads it."] : []),
+    `Keys: Tab and arrows choose, R turns the tile, Enter lays it, H suggests a move${r.meadows ? ", M shows the meadows" : ""}. Drag the board to move it; the wheel, two fingers or plus and minus zoom.`,
   ]; },
 });
+
+// Today's board, from the title card: a game in progress is only replaced when you say so
+const dailyButton = el("button", "Today's board", "text");
+dailyButton.type = "button";
+dailyButton.onclick = () => {
+  const go = () => TABLE.begin(createMatch(tile, { seed: `daily ${today()}`, options: { style: "classic", seats: 2 } }), ["you", "hard"]);
+  if (!keptGet("capo-tile-2")) { go(); return; }
+  const box = el("div", undefined, "stack"), yes = el("button", "Start today's board", "quiet danger");
+  yes.type = "button";
+  yes.onclick = () => { $("sheet").close(); go(); };
+  box.append(el("p", "Today's board is the same for everyone today: Traditional rules, you against the hard bot. This browser keeps one game at a time, so it takes the place of your game in progress."), yes);
+  sheet("Today's board", box, "Back");
+};
+$("title").querySelector(".links").append(dailyButton);
