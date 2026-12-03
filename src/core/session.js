@@ -4,8 +4,10 @@
 // Nobody can peek at the dice: before each move each side commits to a secret (sends only its hash). The mover sends the move
 // with its secret, the other answers with its own, and that move's dice are mixed with both (the match's salts). A game dealt
 // live gets its seed the same way, so neither side chooses the deal. Hidden things (cards in hand) are still in both browsers.
+// Each side's greeting carries its rules hash for this game (line.js); different rules, or none (an older copy), stop before any move.
 import { canon } from "./canon.js";
 import { sha256 } from "./digest.js";
+import { rulesDiffer, rulesOf } from "./line.js";
 import { Refusal, createMatch } from "./match.js";
 
 const V = 1, SECRET = /^[0-9a-f]{32}$/, HASH = /^[0-9a-f]{64}$/, MOST = 20000;
@@ -35,8 +37,9 @@ function rebuild(game, options, seed, list, salts) {
  * secret(): 32 fresh hex digits. What the table is told:
  *   moved(move): a move from the other side is final, play it. dealt(seed): a game not yet begun gets a fresh seed.
  *   adopt(match): the other side is further on; take a copy of its game (this one stays the session's own). trouble(text, stop): something to say; stop ends live play.
+ * rules(id): this copy's { version, hash } for a game (line.js; a test may give another).
  */
-export function createSession({ side, owns, secret, moved, dealt, adopt, trouble }) {
+export function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules = rulesOf }) {
   let m = null, send = null, synced = false, pending = null, sent = null, told = null, deal = null;
   const mine = new Map(), theirs = new Map(), done = new Map(), asked = new Map();
   const both = (a, b) => (side === "host" ? [a, b] : [b, a]);
@@ -66,7 +69,10 @@ export function createSession({ side, owns, secret, moved, dealt, adopt, trouble
   function hello(h) {
     if (h.v !== V) return stop("The other browser has a different version of the live table. Play goes on by links.");
     if (h.side === side) return stop("Both browsers think they made this game, so live play stopped.");
-    if (h.game !== m.game.id || canon(h.options) !== canon(m.options) || !Array.isArray(h.moves) || !Array.isArray(h.salts) || h.moves.length > MOST) return stop("The other browser has a different game open, so live play stopped.");
+    if (h.game !== m.game.id) return stop("The other browser has a different game open, so live play stopped.");
+    const differ = rulesDiffer(rules(m.game.id), { version: h.version, hash: h.rules });
+    if (differ) return stop(differ);
+    if (canon(h.options) !== canon(m.options) || !Array.isArray(h.moves) || !Array.isArray(h.salts) || h.moves.length > MOST) return stop("The other browser has a different game open, so live play stopped.");
     let them;
     if (h.seed !== m.seed) { // only a game not begun: undealt on both sides is dealt now; dealt on one side is taken by the other
       const ours = m.seed.startsWith(DEALT), theirsDealt = String(h.seed).startsWith(DEALT);
@@ -110,7 +116,8 @@ export function createSession({ side, owns, secret, moved, dealt, adopt, trouble
     /** A channel is open: say where we stand. */
     attach(out) {
       send = out; synced = false;
-      send({ t: "hello", v: V, side, game: m.game.id, options: m.options, seed: m.seed, moves: places(m), salts: m.salts, told });
+      const own = rules(m.game.id);
+      send({ t: "hello", v: V, side, game: m.game.id, version: own?.version ?? m.game.version, rules: own?.hash ?? null, options: m.options, seed: m.seed, moves: places(m), salts: m.salts, told });
     },
     detach() {
       send = null; synced = false;

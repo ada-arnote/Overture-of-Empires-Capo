@@ -239,6 +239,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     r.bad.push(...shelf.bad);
     r.note.push(...shelf.note);
   }
+  if (existsSync(path.join(root, "src/games"))) r.bad.push(...(await (await import("./manifest.mjs")).lineStale(root))); // the shared line: src/core/line.gen.js is current
   if (existsSync(path.join(root, "src/map/style.js"))) { const v = await styleGate(root); r.bad.push(...v.bad); r.note.push(...v.note); }
   for (const n of r.note) console.log("note  " + n);
   for (const b of r.bad) console.log("STOP  " + b);
