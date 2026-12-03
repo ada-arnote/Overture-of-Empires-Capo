@@ -147,9 +147,12 @@ test("install refuses a version going down, a bad signature, and a tampered mani
 test("key rotation: a key named by a signed head is trusted from then on", async (t) => {
   const { dir, root, a, v1 } = await setup(t);
   const b = await keyPair(dir, "b");
-  const early = await release(dir, { version: "1.1.0", key: b });
+  // One issued time for both heads: on a slow run a second can pass between them, and a head issued before the
+  // newest one accepted is refused, rightly.
+  const now = Date.now();
+  const early = await release(dir, { version: "1.1.0", key: b, now });
   assert.match((await put(root, early, a)).why, /signature does not match/);
-  const turn = await release(dir, { version: "1.0.0", key: a, nextKey: b.pub, fileMap: v1.fileMap });
+  const turn = await release(dir, { version: "1.0.0", key: a, nextKey: b.pub, fileMap: v1.fileMap, now });
   assert.equal((await put(root, turn, a)).ok, true);
   assert.deepEqual(await readLearnedKeys(root, [a.pub]), [b.pub]);
   const r = await put(root, early, a); // still shipped with key a only

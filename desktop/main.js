@@ -13,6 +13,7 @@ import { createAi, keyed } from "./ai.js";
 import { createAibridge } from "./aibridge.js";
 import { createWinstate, MIN, restore, settle } from "./winstate.js";
 import { about, LICENCE_URL, menu } from "./menu.js";
+import { createQuit } from "./quit.js";
 import { SOURCE_URL } from "../site/config.js";
 import { createServer } from "node:http";
 import { loadTokens, makeBridge } from "../tools/capo-mcp.mjs";
@@ -49,6 +50,9 @@ protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: 
 const first = app.requestSingleInstanceLock();
 if (!first) app.quit();
 let win = null;
+// Leaving: saves being written are tracked; on quit the shell waits for them and its own steps, at most
+// quit.js's DEADLINE, then exits without the quit events again.
+const quit = createQuit({ go: () => app.exit(0) });
 app.on("second-instance", () => {
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
@@ -93,7 +97,9 @@ async function open(winstate) {
     if (letGo) { letGo = false; return; }
     e.preventDefault();
     const w = win;
-    winstate.save(settle(at, { ...w.getNormalBounds(), maximized: w.isMaximized() })).finally(() => { letGo = true; if (!w.isDestroyed()) w.close(); });
+    // A slow disk does not hold the window: it goes after half a second at most, and the quit still waits for the write.
+    const saved = quit.track(winstate.save(settle(at, { ...w.getNormalBounds(), maximized: w.isMaximized() })));
+    Promise.race([saved, new Promise((ok) => setTimeout(ok, 500))]).finally(() => { letGo = true; if (!w.isDestroyed()) w.close(); });
   });
   win.loadURL(HOME);
 }
@@ -134,7 +140,7 @@ app.whenReady().then(() => {
   handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(),
     can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress", "ai.models", "ai.usage",
       "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel"] }));
-  handle("bridge:saves.write", (kind, name, data) => saves.write(kind, name, data));
+  handle("bridge:saves.write", (kind, name, data) => quit.track(saves.write(kind, name, data)));
   handle("bridge:saves.list", (kind) => saves.list(kind));
   handle("bridge:saves.read", (id) => saves.read(id));
   handle("bridge:saves.remove", (id) => saves.remove(id));
@@ -175,7 +181,14 @@ app.whenReady().then(() => {
       .finally(() => { relays.delete(id); if (!wc.isDestroyed()) { wc.off("destroyed", drop); wc.off("did-navigate", drop); } });
   });
   handle("bridge:aibridge.cancel", (id) => { relays.get(id)?.abort(); return true; });
-  app.on("will-quit", () => { aibridge.stop(); });
+  // Once will-quit has run, Node stops: a save still being written was dropped. So the quit waits (briefly) for
+  // saves being written and stops the bridge with its open connections, then exits; Chromium's own shutdown follows.
+  // A save cut off at the deadline leaves the old file whole (saves.js).
+  app.on("will-quit", (e) => {
+    e.preventDefault();
+    for (const c of relays.values()) c.abort();
+    quit.leave([() => aibridge.stop()]);
+  });
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(menu({
     home: () => { if (win && !win.isDestroyed()) win.loadURL(HOME); },

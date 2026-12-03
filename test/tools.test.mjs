@@ -26,7 +26,10 @@ function withFiles(files, opts) {
       if (text === null) rmSync(path.join(dir, f)); else writeFileSync(path.join(dir, f), text);
     }
     return check(dir, opts);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally {
+    // Windows may refuse for a moment while a scanner reads the copied files; a temp folder left behind is harmless.
+    try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* left for the system to clear */ }
+  }
 }
 const stops = (files, re, opts) => { const { bad } = withFiles(files, opts); assert.ok(bad.some((b) => re.test(b)), `wanted ${re}, got ${JSON.stringify(bad)}`); };
 const clear = (files) => assert.deepEqual(withFiles(files).bad, []);
