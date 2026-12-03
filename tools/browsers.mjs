@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Runs the same probe in Node and in every browser found here, and compares the answers.
+// node tools/browsers.mjs --replays does the same with the replay corpus (test/replays.html): every fingerprint must match.
 // Each browser runs headless with a new, empty profile that is removed afterwards.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { probe } from "../test/fixtures/probe.js";
+import { NAMES, answerOf, replay } from "../test/replays/replay.js";
 import { makeServer } from "./serve.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -19,7 +21,8 @@ const found = {
   Firefox: ((exe) => exe && ((dir, url) => [exe, ["--headless", "--no-remote", "--profile", dir, url]]))(first(places("Mozilla Firefox/firefox.exe"))),
 };
 
-const want = probe();
+const replays = process.argv.includes("--replays"), page = replays ? "test/replays.html" : "test/browser/probe.html";
+const want = replays ? answerOf(NAMES.map((n) => replay(n, JSON.parse(readFileSync(path.join(root, "test/replays", n + ".json"), "utf8"))))) : probe();
 console.log(`Node ${process.version}: ${want.all}`);
 let ran = 0, wrong = 0;
 for (const [name, how] of Object.entries(found)) {
@@ -36,7 +39,7 @@ for (const [name, how] of Object.entries(found)) {
     return true;
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  const [exe, args] = how(dir, `http://127.0.0.1:${server.address().port}/test/browser/probe.html`);
+  const [exe, args] = how(dir, `http://127.0.0.1:${server.address().port}/${page}`);
   const child = spawn(exe, args, { stdio: "ignore" });
   const timer = setTimeout(() => give({ error: "no answer in 60 seconds" }), 60000);
   child.on("error", (e) => give({ error: e.message }));
