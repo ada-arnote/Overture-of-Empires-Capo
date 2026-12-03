@@ -14,6 +14,8 @@ import { checkAlt } from "./overlay.js";
 import { keepLands } from "./polity.js";
 // import hook: a game begun from an imported scenario keeps its credit, checked as a scenario's is
 import { checkCredit } from "./scenarios.js";
+// branches hook: restore points and branches live in the game (src/story/branches.js)
+import { keepTree } from "./branches.js";
 
 // Older games are converted, never refused: nothing they hold needs the old rule, their turns keep the receipts
 // they had, and every attack from the next turn on is made under these rules.
@@ -58,13 +60,14 @@ export function checkSave(s, isProvince, isCountry) {
   const land = (v) => (v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([id, c]) => isProvince(id) && known(c))) : null);
   const offers = list(s.offers).filter((o, i, all) => o && known(o.from) && typeof o.kind === "string" && DATE.test(o.date || "") && all.findIndex((x) => x && x.from === o.from && x.kind === o.kind) === i);
   return mendGame({ ...s, ...(s.credit !== undefined ? { credit: checkCredit(s.credit) || undefined } : {}), ...(s.world ? { world: worldRef(s.world) } : {}), ...(alt ? { alt, base: Object.fromEntries(Object.entries(s.base && typeof s.base === "object" ? s.base : {}).filter(fits)) } : { alt: undefined, base: undefined }), ...(Object.keys(lands).length ? { lands } : s.lands !== undefined ? { lands: undefined } : {}), owners, log, wars: list(s.wars), treaties: list(s.treaties), offers, chats: list(s.chats), counsel: list(s.counsel), facts: list(s.facts), edits: list(s.edits), council, actions: list(s.actions).filter((a) => typeof a === "string"), orders: keepOrders(s.orders, isProvince, known),
-    rel: keepRel(s.rel, known), word, truce: dated(s.truce), ...keepMemory(s, known), start: land(s.start) || startOf({ ...s, owners: { ...(alt && s.base && typeof s.base === "object" ? Object.fromEntries(Object.entries(s.base).filter(fits)) : {}), ...owners } }), branch: Number.isInteger(s.branch) && s.branch > 0 ? s.branch : 0, chron: keepChron(s.chron) || chronicleFrom(log, s.turn) });
+    rel: keepRel(s.rel, known), word, truce: dated(s.truce), ...keepMemory(s, known), start: land(s.start) || startOf({ ...s, owners: { ...(alt && s.base && typeof s.base === "object" ? Object.fromEntries(Object.entries(s.base).filter(fits)) : {}), ...owners } }), branch: Number.isInteger(s.branch) && s.branch > 0 ? s.branch : 0, ...(s.tree !== undefined ? { tree: keepTree(s.tree) } : {}), chron: keepChron(s.chron) || chronicleFrom(log, s.turn) });
 }
 
 // A take-back record is the game without its log (the log only grows; the record keeps its length), so twenty of
 // them cost about what one whole copy used to. Each says what it takes back.
 // Nor does it carry the borders an alternate world began from: they never change, so the game in hand lends them back.
-export const snapGame = (g, why) => { const { log, base, ...rest } = g; void base; return { ...structuredClone(rest), logLength: log.length, why }; };
+// Nor its restore points and branches (g.tree): a take-back keeps the tree the game has now.
+export const snapGame = (g, why) => { const { log, base, tree, ...rest } = g; void base; void tree; return { ...structuredClone(rest), logLength: log.length, why }; };
 /** The game a record stands for, given the log as it is now. */
 // The log keeps at most sixty turns, so its length alone cannot say where a record ends: turns carry their number.
 export const restoreGame = (rec, log) => { const { logLength, why, ...rest } = rec; void why; return mendGame({ ...rest, log: log.every((t) => t.turn) ? log.filter((t) => t.turn < rest.turn) : log.slice(0, logLength) }); };
@@ -75,7 +78,7 @@ export const restoreGame = (rec, log) => { const { logLength, why, ...rest } = r
  */
 export function takeBack(g, rec) {
   const back = restoreGame(rec, g.log), settled = g.log.some((t) => !back.log.includes(t) && (t.receipt || []).some((x) => x.check || x.mission)); // missions hook: a settled mission counts as a settled check
-  return { ...back, ...(g.base ? { base: g.base } : {}), branch: (g.branch || 0) + (settled ? 1 : 0), retold: g.retold || 0 };
+  return { ...back, ...(g.base ? { base: g.base } : {}), ...(g.tree ? { tree: g.tree } : {}), branch: (g.branch || 0) + (settled ? 1 : 0), retold: g.retold || 0 };
 }
 /** Take-back records from a save, the malformed ones left out. */
 export const keptRecords = (k) => (Array.isArray(k?.past) ? k.past.filter((r) => r && typeof r === "object" && Number.isInteger(r.logLength)).slice(-20) : []);
