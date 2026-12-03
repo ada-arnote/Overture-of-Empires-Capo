@@ -3,7 +3,7 @@
 // the stack you last touched stone by stone (top first), and a move panel: choose a stone (or a pouch stone to drop, or a stone
 // to place), then what it does. Bots from step 3 up, hints and reviews think in a worker (site/stackhelp.js). A guided
 // first game (site/coach.js) and puzzles (src/games/stacking/puzzles.js) teach it.
-import { KINDS, LAYOUTS, PLACE_LEAST, QUIET, countOf, kindOf, lodeOf, nameOf, ownerOf, setOf, stacking, stonesOf, threatened, topOf, towersOf } from "../src/games/stacking/rules.js";
+import { KINDS, LAYOUTS, PLACE_LEAST, QUIET, countOf, turnsOf, kindOf, lodeOf, nameOf, ownerOf, setOf, stacking, stonesOf, threatened, topOf, towersOf } from "../src/games/stacking/rules.js";
 import { askOf, choose, deciding, hinting, reviewing, thinking as plan } from "../src/games/stacking/bot.js";
 import { PUZZLES, optionOf } from "../src/games/stacking/puzzles.js";
 import { createMatch } from "../src/core/index.js";
@@ -215,7 +215,7 @@ const LESSON = {
     { at: () => $("sources"), next: (T) => !can(T, (m) => m.do === "drop"), done: (T, ev) => has(ev, "drop"),
       say: (T) => `Drop: instead of moving, put a pouch stone on an empty cell beside one of your own stacks, never beside the rival Lodestone. ${can(T, (m) => m.do === "drop") ? "Drop one now." : "Your pouch is empty: press Next."}` },
     { at: () => $("status"), next: true,
-      say: "You may never leave your own Lodestone open to a strike. Trap the rival Lodestone, so that they have no legal move, to win. In Capo, after 30 turns each the higher count of tiers topped wins: each stack you top counts its height." },
+      say: "You may never leave your own Lodestone open to a strike. Trap the rival Lodestone, so that they have no legal move, to win. In Capo, after 31 turns for the first player and 30 for the second, the higher count of tiers topped wins: each stack you top counts its height." },
     { at: () => $("hint"), next: true,
       say: "Stuck? Hint shows the bot's choice and says why, and the end of a game offers a review. Puzzles in the menu train the trap. That is the lesson; play on." },
   ],
@@ -225,10 +225,10 @@ createTable({
   game: stacking, key: "stacking", title: "The stacking game", won: "You trapped the rival Lodestone.", outOf: () => false, seats: [2], normal: 2, lengths: [], pace: () => 520,
   quick: { style: "ours" }, hard: true, master: true,
   unit: "Stones", cellsOf: stonesOf, goalOf: setOf, landOf: (p) => setOf(p) * 2, landText: (c) => String(c), nameOf, choose, thinking, lesson: LESSON,
-  roundText: (p) => (p.over ? null : p.phase === "place" ? "Placing stones" : p.goal ? `Puzzle, turn ${p.round} of ${p.goal.turns}` : `Turn ${p.round}${p.rule.limit ? ` of ${p.rule.limit}` : ""}${p.quiet >= QUIET / 2 ? `, ${(QUIET - p.quiet + 1) >> 1} quiet turns to a draw` : ""}`),
+  roundText: (p) => (p.over ? null : p.phase === "place" ? "Placing stones" : p.goal ? `Puzzle, turn ${p.round} of ${p.goal.turns}` : `Turn ${p.round}${p.rule.limit ? ` of ${turnsOf(p)[0]}` : ""}${p.quiet >= QUIET / 2 ? `, ${(QUIET - p.quiet + 1) >> 1} quiet turns to a draw` : ""}`),
   about: {
     classic: `Traditional: the settled game.\nA hex board of 61 cells and twelve stones a side in five kinds: a set opening drawn from three (${LAYOUTS.map((l) => l.name.toLowerCase()).join(", ")}), mirrored, or free placement. Stones climb up to three high; only the top stone acts. Strike, topple and drop; trap the rival Lodestone to win, or after 40 turns each the higher count of tiers topped wins (the first player adds 1). After the first move the second player may swap sides.`,
-    ours: "Capo: the quick set.\nA small board of 37 cells and nine stones a side (four Pebbles, one Slinger), a set opening drawn from three. Trap the rival Lodestone, or after 30 turns each the higher count of tiers topped wins: each stack you top counts its height, and the first player adds 2, as the second has the last move. About ten minutes.",
+    ours: "Capo: the quick set.\nA small board of 37 cells and nine stones a side (four Pebbles, one Slinger), a set opening drawn from three. Trap the rival Lodestone, or the higher count of tiers topped wins: each stack you top counts its height. The first player has 31 turns to the second's 30, so moves last too, and adds 1. About ten minutes.",
     custom: "Custom: your own rules.\nThe board's size, the opening, the swap, a count at a turn limit, drops, and an extra Pebble for the second player.",
   },
   choices: [{ key: "opening", label: "Opening", normal: "set", only: ["classic", "custom"], values: [["set", "A set layout, drawn from three"], ["free", "Free placement in your home rows"]] }],
@@ -290,7 +290,7 @@ createTable({
     "Topple: a stone beside a rival stack no taller than its own tier knocks that stack's top stone to the cell straight behind it.",
     "Drop: instead of moving, put a stone from your pouch on an empty cell beside one of your own stacks, never beside the rival Lodestone.",
     "You may never leave your own Lodestone open to a strike. A player with no legal move loses: trap the rival Lodestone to win.",
-    `After 40 turns each in Traditional, 30 in Capo, the higher count of tiers topped wins: each stack whose top stone is yours counts its height. The first player adds 1 in Traditional and 2 in Capo, since the second player has the last move; a tie goes to the side holding more stones (on the board and in the pouch). After the first move, the second player may swap sides and play the stones that moved. ${QUIET / 2} turns each without a strike or a topple, or 200 turns each, is a draw.`,
+    `After 40 turns each in Traditional, the higher count of tiers topped wins: each stack whose top stone is yours counts its height. The first player adds 1, since the second player has the last move. In Capo, and on the small board in Custom, the count comes after 31 turns for the first player and 30 for the second, and the first player adds 1. A tie goes to the side holding more stones (on the board and in the pouch). After the first move, the second player may swap sides and play the stones that moved. ${QUIET / 2} turns each without a strike or a topple, or 200 turns each, is a draw.`,
     "Reading the board: on the lit table each stone carries one, two or three notches for its tier, and only the top stone shows its kind; on the flat board the top stone shows its mark and pips count the height. The tower chip in the board's corner and the tower strip in the move panel list the stack you last touched, top first.",
     "Help: Hint (or the H key) shows the normal bot's choice and why. At the end, Review the game marks your three costliest moves and any missed trap. Puzzles are in the menu.",
     "Keys: Tab and arrows choose, Enter acts, Escape lets go, H asks for a hint, U takes back.",
