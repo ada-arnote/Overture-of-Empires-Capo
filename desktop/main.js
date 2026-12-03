@@ -49,7 +49,8 @@ app.on("second-instance", () => {
 const fromApp = (url) => typeof url === "string" && url.startsWith(ORIGIN + "/");
 const external = (url) => { try { return ["https:", "mailto:"].includes(new URL(url).protocol); } catch { return false; } };
 
-const HOME = `${ORIGIN}/site/index.html`;
+const HOME = `${ORIGIN}/site/index.html`; // the website's front page: About, Credits opens it
+const START = `${ORIGIN}/site/home.html`; // the app's own home: the first page, and Game, Home
 const DEV = process.env.OVERTURE_DEV === "1" && !app.isPackaged;
 
 // Opens the home page's Credits, scrolls to it and moves the focus to its summary, so a keyboard or screen reader
@@ -114,13 +115,13 @@ async function open(winstate) {
     const saved = quit.track(winstate.save(settle(at, { ...w.getNormalBounds(), maximized: w.isMaximized() })));
     Promise.race([saved, new Promise((ok) => setTimeout(ok, 500))]).finally(() => { letGo = true; if (!w.isDestroyed()) w.close(); });
   });
-  // A good start (depot/FORMAT.md, Failed starts) is the first page loading whole from the installed version: the home
-  // page served, and no file refused for not matching its manifest. Then the update check runs, in the background.
+  // A good start (depot/FORMAT.md, Failed starts) is the first page loading whole from the installed version: the first
+  // page (START) served, and no file refused for not matching its manifest. Then the update check runs, in the background.
   win.webContents.once("did-finish-load", () => {
     const good = game.fromDepot && served.home && !serve.broken();
     (good ? updates.started() : Promise.resolve()).then(() => updates.check());
   });
-  win.loadURL(HOME);
+  win.loadURL(START);
 }
 
 // The copy of the game being served (game.js), chosen once as the app starts, after the start is counted.
@@ -135,7 +136,7 @@ app.whenReady().then(async () => {
     let p; try { p = decodeURIComponent(u.pathname); } catch { return new Response("Not found", { status: 404 }); }
     const file = await serve.read(p);
     if (!file) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
-    if (`${ORIGIN}${u.pathname}` === HOME) served.home = true;
+    if (`${ORIGIN}${u.pathname}` === START) served.home = true; // the first page the app opens
     return new Response(file.bytes, { headers: { "Content-Type": file.type, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });
   });
 
@@ -225,7 +226,7 @@ app.whenReady().then(async () => {
   });
 
   const template = menu({
-    home: () => { if (win && !win.isDestroyed()) win.loadURL(HOME); },
+    home: () => { if (win && !win.isDestroyed()) win.loadURL(START); },
     about: () => { showAbout(); },
     shortcuts: () => { showShortcuts(template); },
     source: () => { shell.openExternal(SOURCE_URL); },

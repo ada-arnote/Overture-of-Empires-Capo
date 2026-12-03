@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The smoke test: every built page and the front page in a headless Chrome or Edge, Play (or Begin) pressed where there is
+// The smoke test: every built page, the front page and the app's home page in a headless Chrome or Edge, Play (or Begin) pressed where there is
 // one; fails on any console error, uncaught exception, page-rule (CSP) refusal or failed request, and on front-page fonts.
 // node tools/smoke.mjs [--browser path]  (or CAPO_BROWSER=path). Driven over the DevTools protocol; a new profile, removed after.
 import { spawn, spawnSync } from "node:child_process";
@@ -17,7 +17,7 @@ const places = process.platform === "win32" ? [env.ProgramFiles, env["ProgramFil
   : (env.PATH || "").split(":").flatMap((d) => ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge"].map((n) => path.join(d, n)));
 const exe = (at > 0 ? process.argv[at + 1] : env.CAPO_BROWSER) || places.find((p) => existsSync(p));
 if (!exe || !existsSync(exe)) { console.log(`No Chrome or Edge found${exe ? " at " + exe : ""}. Give one with --browser path.`); process.exit(1); }
-const pages = [...readdirSync(path.join(root, "play")).filter((f) => f.endsWith(".html")).sort().map((f) => "play/" + f), "site/"];
+const pages = [...readdirSync(path.join(root, "play")).filter((f) => f.endsWith(".html")).sort().map((f) => "play/" + f), "site/", "site/home.html"]; // home.html: the desktop app's home, which on the web shows only its note
 
 const server = makeServer(root), dir = mkdtempSync(path.join(tmpdir(), "capo-smoke-"));
 const base = await new Promise((r) => server.listen(0, "127.0.0.1", () => r(`http://127.0.0.1:${server.address().port}/`)));
