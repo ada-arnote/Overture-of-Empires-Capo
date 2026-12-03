@@ -8,7 +8,7 @@
 // request shapes and the error words are the website's own, not copies.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { BUDGET, PRESETS, allowance, baseOf, explain, scrub } from "../site/ai.js";
+import { BUDGET, PRESETS, allowance, baseOf, cachedOf, explain, scrub } from "../site/ai.js";
 import { SHAPES, splitEvents } from "../src/story/wire.js";
 import { writeWhole } from "./files.js";
 
@@ -44,10 +44,8 @@ export function hereAddress(preset, base) {
   return b;
 }
 
-// Cached prompt tokens, where each shape reports them (the shared reader in wire.js does not).
-function cachedOf(d) {
-  return d?.usage?.prompt_tokens_details?.cached_tokens ?? d?.usage?.cache_read_input_tokens ?? d?.message?.usage?.cache_read_input_tokens ?? d?.usageMetadata?.cachedContentTokenCount ?? 0;
-}
+export const LOG_MAX = 400; // calls kept one by one, for the cost panel: today's and yesterday's
+const DAYS_KEPT = 60; // days of totals by task
 
 /** root: the data folder (absolute). keys: createKeys(...). fetch: Node's fetch. now: a clock, for tests. */
 export function createAi({ root, keys, fetch, now = Date.now }) {
@@ -55,13 +53,15 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
   const file = path.join(root, "ai.json");
   const live = new Map(); // askId -> AbortController
   let state = null, queue = Promise.resolve(), n = 0;
+  const session = `s${now().toString(36)}`; // this run of the app: the cost panel shows its calls apart
 
   async function load() {
     if (state) return state;
     let d = {};
     try { d = JSON.parse(await readFile(file, "utf8")) || {}; } catch { d = {}; }
     const plain = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
-    return (state ??= { addresses: plain(d.addresses), usage: plain(d.usage) });
+    const log = Array.isArray(d.log) ? d.log.filter(plainObject) : [];
+    return (state ??= { addresses: plain(d.addresses), usage: plain(d.usage), log, days: plain(d.days) });
   }
   const save = () => (queue = queue.then(() => writeWhole(file, Buffer.from(JSON.stringify(state), "utf8"))));
 
@@ -87,12 +87,31 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
     u.calls++; u.in += use.in; u.out += use.out; u.cached += use.cached;
     await save();
   }
-  /** Usage by day and preset, for the cost panel (phase 2). Not on the bridge. */
+  /** Usage by day and preset. Not on the bridge: calls() is. */
   const usage = async () => structuredClone((await load()).usage);
+  /** One call that reached for a service, done or failed: kept one by one, and in each day's totals by task. */
+  async function record(e) {
+    await load();
+    const day = new Date(e.at).toISOString().slice(0, 10), since = e.at - 2 * 86400000;
+    state.log = [...state.log.filter((x) => x.at >= since), e].slice(-LOG_MAX);
+    const t = ((state.days[day] ??= {})[e.kind] ??= { calls: 0, failed: 0, in: 0, out: 0, cached: 0 });
+    t.calls++; if (e.result !== "ok") t.failed++; t.in += e.in; t.out += e.out; t.cached += e.cached;
+    for (const d of Object.keys(state.days).sort().slice(0, -DAYS_KEPT)) delete state.days[d];
+    await save();
+  }
+  /**
+   * The cost panel's counts (bridge.ai.usage): every call today and yesterday, and totals by day and task.
+   * Counts, presets, model names, times and result kinds only: never a key, a prompt or a reply.
+   */
+  async function calls() {
+    const s = await load();
+    return { session, today: new Date(now()).toISOString().slice(0, 10), log: structuredClone(s.log), days: structuredClone(s.days) };
+  }
 
   /**
    * One prompt to the route's preset. route: { preset, model?, think? }.
-   * opts: { kind?, askId?, system?, tool? (a structured reply's form), loose? (no reply allowance), stream? }.
+   * opts: { kind?, askId?, system?, tool? (a structured reply's form), loose? (no reply allowance), stream?,
+   * unasked? (true: a call nobody asked for, marked so in the log) }.
    * onPart({ text, args, thinking }) is the shell's own (main.js), never the page's: it hears a streamed reply as it comes.
    * Returns { text, args?, end, usage: { in, out, cached }, model, ms } or { error, kind, wait? } (wait: ms the service
    * asked for before a retry). The page retries, as on the web. Bad arguments are refused (thrown).
@@ -110,80 +129,91 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
     if (opts.askId != null && (typeof opts.askId !== "string" || !ID.test(opts.askId))) refuse("bad ask id");
     if (opts.askId != null && live.has(opts.askId)) refuse("ask id in use");
     const kind = Object.hasOwn(BUDGET, opts.kind ?? "") ? opts.kind : "turn", tool = toolFrom(opts.tool), stream = opts.stream === true && typeof onPart === "function";
-    const model = route.model?.trim() || p.models[0] || "";
-    // The id is taken before the first await, so a second ask with it is refused and cancel finds it at once.
-    const id = opts.askId ?? `shell-${++n}`, ctl = new AbortController(), t0 = now();
-    live.set(id, ctl);
-    const cap = setTimeout(() => ctl.abort("time"), CAP_MS);
-    let key = "", idle = 0;
-    const awake = () => { clearTimeout(idle); idle = setTimeout(() => ctl.abort("idle"), IDLE_MS); };
-    const fail = (k, message, wait = 0) => ({ error: scrub(message, key), kind: k, ...(wait > 0 && { wait }) });
-    const stopped = () => ({ time: fail("time", "The AI sent nothing back in ten minutes. Ask again, or choose another model or service."),
-      idle: fail("time", "The AI sent nothing for two minutes. Ask again, or choose another model or service.") })[ctl.signal.reason] || fail("stop", "Stopped.");
-    try {
-      const base = p.custom ? (await load()).addresses[p.id] || "" : p.base; // never an address from the page
-      key = await keys.reveal(p.id);
-      if (ctl.signal.aborted) return stopped();
-      if (!base) return fail("address", `No address yet for ${p.name}: save one in the shell first, like http://localhost:8000/v1.`);
-      if (!key && !p.local && !p.custom) return fail("key", `Give your ${p.name} key first.`);
-      if (!model && p.shape !== "openai") return fail("model", `Choose a model for ${p.name}.`);
-      const shape = SHAPES[p.shape], c = { p, base, key, model, prompt, system, stream, tool, max: opts.loose === true ? 0 : allowance({ model, think: !!route.think }, kind, !!tool) };
-      let res;
-      awake();
+    const model = route.model?.trim() || p.models[0] || "", unasked = opts.unasked === true;
+    const t0 = now();
+    let tried = false; // true once the call reaches for the service: only then is it logged
+    const out = await reach();
+    if (tried) {
+      const u = out.usage || { in: 0, out: 0, cached: 0 };
+      await record({ at: t0, s: session, kind, preset: p.id, model, in: u.in, out: u.out, cached: u.cached, ms: Math.max(0, now() - t0), result: out.error ? out.kind : "ok", ...(unasked && { unasked: true }) }).catch(() => {});
+    }
+    return out;
+    async function reach() {
+      // The id is taken before the first await, so a second ask with it is refused and cancel finds it at once.
+      const id = opts.askId ?? `shell-${++n}`, ctl = new AbortController();
+      live.set(id, ctl);
+      const cap = setTimeout(() => ctl.abort("time"), CAP_MS);
+      let key = "", idle = 0;
+      const awake = () => { clearTimeout(idle); idle = setTimeout(() => ctl.abort("idle"), IDLE_MS); };
+      const fail = (k, message, wait = 0) => ({ error: scrub(message, key), kind: k, ...(wait > 0 && { wait }) });
+      const stopped = () => ({ time: fail("time", "The AI sent nothing back in ten minutes. Ask again, or choose another model or service."),
+        idle: fail("time", "The AI sent nothing for two minutes. Ask again, or choose another model or service.") })[ctl.signal.reason] || fail("stop", "Stopped.");
       try {
-        res = await fetch(shape.url(c), { method: "POST", signal: ctl.signal, redirect: "error", headers: { "Content-Type": "application/json", ...shape.head(key) }, body: JSON.stringify(shape.body(c)) });
-      } catch (e) {
+        const base = p.custom ? (await load()).addresses[p.id] || "" : p.base; // never an address from the page
+        key = await keys.reveal(p.id);
         if (ctl.signal.aborted) return stopped();
-        const why = /^E[A-Z]+$/.test(e?.cause?.code || "") ? ` (${e.cause.code})` : "";
-        return fail("blocked", p.local || p.custom ? `Nothing answered at ${base}${why}. Is it running?` : `The call to ${p.name} did not get through${why}. Check your connection.`);
-      }
-      awake();
-      if (!res.ok) {
-        const raw = await res.text();
-        let d = null; try { d = JSON.parse(raw); } catch { /* the words themselves */ }
-        if (Array.isArray(d)) d = d[0];
-        const e = d?.error, said = e?.message || (typeof e === "string" ? e : "") || d?.message || d?.detail || raw.slice(0, 200);
-        const x = explain(res.status, said, { p, key, model, code: e?.code || e?.type || e?.status || "" });
-        return fail(x.kind, x.message, Math.min(60, Number(res.headers.get("retry-after")) || 0) * 1000);
-      }
-      const a = { text: "", args: "", thinking: 0, end: "", sent: 0, got: 0 };
-      let cached = 0, named = "", told = 0;
-      const read = (d) => {
-        shape.take(d, a);
-        cached = cachedOf(d) || cached;
-        named = (typeof d?.model === "string" && d.model) || (typeof d?.message?.model === "string" && d.message.model) || (typeof d?.modelVersion === "string" && d.modelVersion) || named;
-      };
-      const tell = (last) => { if (stream && (last || now() - told >= PART_MS)) { told = now(); onPart({ text: a.text, args: a.args, thinking: a.thinking }); } };
-      try {
-        if (stream && res.body && /event-stream/.test(res.headers.get("content-type") || "")) {
-          const reader = res.body.getReader(), dec = new TextDecoder();
-          for (let buf = "", done = false; !done;) {
-            const piece = await reader.read();
-            done = piece.done; buf += dec.decode(piece.value, { stream: !done }); awake();
-            const got = splitEvents(buf, done);
-            buf = got.rest; for (const d of got.out) read(d);
-            tell(done);
-          }
-        } else {
-          const raw = await res.text(); // asked to stream or not, a service may answer either way
-          for (const d of /^\s*(data|event):/.test(raw) ? splitEvents(raw, true).out : [JSON.parse(raw)]) read(d);
-          tell(true);
+        if (!base) return fail("address", `No address yet for ${p.name}: save one in the shell first, like http://localhost:8000/v1.`);
+        if (!key && !p.local && !p.custom) return fail("key", `Give your ${p.name} key first.`);
+        if (!model && p.shape !== "openai") return fail("model", `Choose a model for ${p.name}.`);
+        const shape = SHAPES[p.shape], c = { p, base, key, model, prompt, system, stream, tool, max: opts.loose === true ? 0 : allowance({ model, think: !!route.think }, kind, !!tool) };
+        let res;
+        awake();
+        tried = true;
+        try {
+          res = await fetch(shape.url(c), { method: "POST", signal: ctl.signal, redirect: "error", headers: { "Content-Type": "application/json", ...shape.head(key) }, body: JSON.stringify(shape.body(c)) });
+        } catch (e) {
+          if (ctl.signal.aborted) return stopped();
+          const why = /^E[A-Z]+$/.test(e?.cause?.code || "") ? ` (${e.cause.code})` : "";
+          return fail("blocked", p.local || p.custom ? `Nothing answered at ${base}${why}. Is it running?` : `The call to ${p.name} did not get through${why}. Check your connection.`);
         }
+        awake();
+        if (!res.ok) {
+          const raw = await res.text();
+          let d = null; try { d = JSON.parse(raw); } catch { /* the words themselves */ }
+          if (Array.isArray(d)) d = d[0];
+          const e = d?.error, said = e?.message || (typeof e === "string" ? e : "") || d?.message || d?.detail || raw.slice(0, 200);
+          const x = explain(res.status, said, { p, key, model, code: e?.code || e?.type || e?.status || "" });
+          return fail(x.kind, x.message, Math.min(60, Number(res.headers.get("retry-after")) || 0) * 1000);
+        }
+        const a = { text: "", args: "", thinking: 0, end: "", sent: 0, got: 0 };
+        let cached = 0, named = "", told = 0;
+        const read = (d) => {
+          shape.take(d, a);
+          cached = cachedOf(d) || cached;
+          named = (typeof d?.model === "string" && d.model) || (typeof d?.message?.model === "string" && d.message.model) || (typeof d?.modelVersion === "string" && d.modelVersion) || named;
+        };
+        const tell = (last) => { if (stream && (last || now() - told >= PART_MS)) { told = now(); onPart({ text: a.text, args: a.args, thinking: a.thinking }); } };
+        try {
+          if (stream && res.body && /event-stream/.test(res.headers.get("content-type") || "")) {
+            const reader = res.body.getReader(), dec = new TextDecoder();
+            for (let buf = "", done = false; !done;) {
+              const piece = await reader.read();
+              done = piece.done; buf += dec.decode(piece.value, { stream: !done }); awake();
+              const got = splitEvents(buf, done);
+              buf = got.rest; for (const d of got.out) read(d);
+              tell(done);
+            }
+          } else {
+            const raw = await res.text(); // asked to stream or not, a service may answer either way
+            for (const d of /^\s*(data|event):/.test(raw) ? splitEvents(raw, true).out : [JSON.parse(raw)]) read(d);
+            tell(true);
+          }
+        } catch (e) {
+          if (ctl.signal.aborted) return stopped();
+          if (e instanceof SyntaxError) return fail("empty", `${p.name} sent something that is not a reply.`);
+          const x = explain(Number(e?.code) || 0, e?.message || e?.type || "", { p, key, model, code: e?.type || e?.status || "" }); // an error inside the reply
+          return fail(x.kind, x.message);
+        }
+        if (a.end === "filter") return fail("filter", `${p.name}'s safety filter stopped the reply. Ask again, or choose another model or service.`);
+        if (kind !== "check" && !a.text.trim() && !a.args.trim()) return a.end === "length" ? fail("cut", "The model spent its whole allowance before writing, as thinking models do. Ask again as a thinking model.") : fail("empty", `${p.name} sent no text back.`);
+        const use = { in: Number(a.sent) || Math.ceil((prompt.length + system.length) / 4), out: Number(a.got) || Math.ceil((a.text || a.args).length / 4), cached: Number(cached) || 0 };
+        await count(p.id, use);
+        return { text: a.text, ...(tool && { args: a.args }), end: a.end, usage: use, model: named || model, ms: now() - t0 };
       } catch (e) {
         if (ctl.signal.aborted) return stopped();
-        if (e instanceof SyntaxError) return fail("empty", `${p.name} sent something that is not a reply.`);
-        const x = explain(Number(e?.code) || 0, e?.message || e?.type || "", { p, key, model, code: e?.type || e?.status || "" }); // an error inside the reply
-        return fail(x.kind, x.message);
-      }
-      if (a.end === "filter") return fail("filter", `${p.name}'s safety filter stopped the reply. Ask again, or choose another model or service.`);
-      if (kind !== "check" && !a.text.trim() && !a.args.trim()) return a.end === "length" ? fail("cut", "The model spent its whole allowance before writing, as thinking models do. Ask again as a thinking model.") : fail("empty", `${p.name} sent no text back.`);
-      const use = { in: Number(a.sent) || Math.ceil((prompt.length + system.length) / 4), out: Number(a.got) || Math.ceil((a.text || a.args).length / 4), cached: Number(cached) || 0 };
-      await count(p.id, use);
-      return { text: a.text, ...(tool && { args: a.args }), end: a.end, usage: use, model: named || model, ms: now() - t0 };
-    } catch (e) {
-      if (ctl.signal.aborted) return stopped();
-      return fail("other", `${p.name}: ${String(e?.message || e).slice(0, 200)}`);
-    } finally { clearTimeout(cap); clearTimeout(idle); live.delete(id); }
+        return fail("other", `${p.name}: ${String(e?.message || e).slice(0, 200)}`);
+      } finally { clearTimeout(cap); clearTimeout(idle); live.delete(id); }
+    }
   }
 
   /**
@@ -230,5 +260,5 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
     return { ok: true };
   }
 
-  return Object.freeze({ ask, cancel, setAddress, models, usage, file });
+  return Object.freeze({ ask, cancel, setAddress, models, usage, calls, file });
 }

@@ -20,7 +20,7 @@ import { FIRST, KINDS, PRESETS, checkSetting, madeWorld, settingScenario, staged
 import { loadWorld, ownerColour, unpackWorld, worldMap } from "./worldmap.js";
 // 3D hook: what stands on the lit map
 import { mapPieces } from "./mappieces.js";
-import { aiPanel, ask, connectBox, connected, loadRoute, waitBox, watch } from "./ai.js";
+import { aiPanel, ask, connectBox, connected, loadRoute, onHeld, waitBox, watch } from "./ai.js";
 import { sampleReply } from "../src/story/replyform.js";
 import { BUILD, SOURCE_URL, VERSION } from "./config.js";
 // figures hook
@@ -733,20 +733,21 @@ function advance() {
   if (connected(route)) viaAddress();
 }
 // one call to an AI at a time, which can be stopped; ask() gives up when nothing arrives for two minutes
-let calling = null;
+let calling = null, fell = []; // fell: a line for each route that could not answer the last call, before a backup did
+onHeld(toast); // said once a day: the game goes on without the AI calls nobody asked for
 async function call(prompt, kind = "turn") {
   if (calling) throw new Error("Capo is already waiting for the AI.");
-  calling = new AbortController();
+  calling = new AbortController(); fell = [];
   const w = watch(route); // the waiting box's clock and the text as it arrives (p5-ai)
   topBar(); if (sheet) open(sheet);
-  try { return await ask(route, prompt, calling.signal, { kind, ...w }); }
+  try { return await ask(route, prompt, calling.signal, { kind, ...w, onFall: (lines) => { fell = lines; } }); }
   finally { w.done(); calling = null; topBar(); }
 }
 const stopCall = () => calling?.abort("stop");
 async function viaAddress() {
   if (calling) return toast("Capo is already waiting for the AI.");
   pending.error = "";
-  try { const text = await call(pending.prompt); finish(text); } catch (e) { if (pending) { pending.error = e.message; open("actions"); } toast(e.message); }
+  try { const text = await call(pending.prompt); pending.falls = fell; finish(text); } catch (e) { if (pending) { pending.error = e.message; open("actions"); } toast(e.message); }
 }
 function finish(text) {
   const r = readWorldReply(text, state, (c) => homes.has(c) || custom()?.code === c || !!founded(c) /* round 3 hook */, pending.to, pending.auto, codeOf);
@@ -760,6 +761,7 @@ function finish(text) {
 function settleTurn(r, note = "") {
   remember(`turn ${state.turn}`);
   const { receipt } = closeTurn(state, r, geo(), pending.actions);
+  if (pending.falls?.length) state.log[state.log.length - 1].falls = pending.falls.slice(0, 4); // the receipt names each backup route used
   pending = null; save(); topBar(); ledgerTab = "events"; open("ledger"); map.refresh();
   endings(X, state.log[state.log.length - 1]); // keyless hook: an ambition met, or the end of a country
   if (picked && $("card").style.display === "block") card(world.provinces.get(picked)); // the card as the world now stands: no stale order
@@ -803,11 +805,13 @@ function ledger(box) {
   box.append(el("p", last.summary, "note"), feed);
   if (last.told?.length) box.append(el("h3", "At the front, told with the result known"), ...last.told.map((x) => el("p", `${world.provinces.get(x.at)?.name || x.at}, ${x.band}: ${x.text}`)));
   if (last.advice) box.append(el("h3", `Your trusted adviser, ${last.advice.name}`), el("p", `${last.advice.word}: ${last.advice.text}`));
-  if (last.receipt?.length) {
+  const fellTo = (Array.isArray(last.falls) ? last.falls : []).filter((t) => typeof t === "string").map((t) => { const li = el("li", undefined, "news"); li.append(el("span", "•", "mark"), el("span", t)); return li; }); // a backup route answered
+  if (last.receipt?.length || fellTo.length) {
     const list = el("ul", undefined, "list");
     // a tick for what went your way, a cross for a move refused or a check failed, a dot for news of the world
     const kind = (x) => (x.offer ? "news" : !x.ok ? "no" : x.check?.band === "failed" ? "lost" : x.country === state.player && (x.check || x.fact) ? "yes" : "news");
-    list.append(...last.receipt.map((x) => { const k = kind(x), li = el("li", undefined, k); li.append(el("span", { yes: "✓", no: "✗", lost: "✗", news: "•" }[k], "mark"), ...(x.check ? [el("b", `${x.check.band}: `)] : []), el("span", `${x.text.replace(/[.!?]$/, "")}.`)); return li; }));
+    list.append(...(last.receipt || []).map((x) => { const k = kind(x), li = el("li", undefined, k); li.append(el("span", { yes: "✓", no: "✗", lost: "✗", news: "•" }[k], "mark"), ...(x.check ? [el("b", `${x.check.band}: `)] : []), el("span", `${x.text.replace(/[.!?]$/, "")}.`)); return li; }));
+    list.append(...fellTo);
     box.append(el("h3", "What the rules decided"), list, ...missionReports(last, X)); // phase 4 hook: missions step by step
   }
   if (last.dropped.length) box.append(el("p", `Left out of the reply: ${last.dropped.join("; ")}.`, "note"));
@@ -925,7 +929,7 @@ function askAI(prompt, take, where) {
   if (!connected(route)) { open(where); return; }
   if (calling) return toast("Capo is already waiting for the AI.");
   open(where);
-  call(prompt, where === "chats" ? "chat" : "ask").then((text) => settle(text)).catch((e) => { if (asking) { asking.error = e.message; open(where); } });
+  call(prompt, ({ chats: "chat", advisors: "council" })[where] || "ask").then((text) => { const lines = fell; settle(text); if (lines.length) toast(lines.join(" ")); }).catch((e) => { if (asking) { asking.error = e.message; open(where); } });
 }
 function settle(text) {
   const why = asking.take(text);

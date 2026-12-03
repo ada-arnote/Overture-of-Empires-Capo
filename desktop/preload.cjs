@@ -44,6 +44,7 @@ contextBridge.exposeInMainWorld("bridge", Object.freeze({
     cancel: (askId) => ipcRenderer.invoke("bridge:ai.cancel", askId),
     setAddress: (preset, base) => ipcRenderer.invoke("bridge:ai.setAddress", preset, base),
     models: (preset) => ipcRenderer.invoke("bridge:ai.models", preset),
+    usage: () => ipcRenderer.invoke("bridge:ai.usage"), // counts only: never a key, a prompt or a reply
   }),
   // The Capo bridge for the player's own AI app, started by the shell. start and status give how to connect; the page
   // token stays in the shell, which adds it to each call (only the page's /capo/ paths).

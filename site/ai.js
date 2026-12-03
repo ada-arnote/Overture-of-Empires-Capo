@@ -11,7 +11,7 @@ import { bridge as pageBridge } from "./bridge.js";
 import { formatOf, linesFrom, toolOf } from "../src/story/replyform.js";
 import { SHAPES, splitEvents } from "../src/story/wire.js";
 // mcp and plugins hook: the bridge to the player's own AI app, and data-only plugins (site/aimore.js)
-import { aiMore, bridgeAsk, bridgePart, pluginPart, voiceNow } from "./aimore.js";
+import { aiMore, bridgeAsk, bridgePart, deskPart, pluginPart, voiceNow } from "./aimore.js";
 // guide hook (ruling 153.8): Choose an AI, the guide to the services, free routes first (site/aiguide.js)
 import { guidePart } from "./aiguide.js";
 
@@ -19,6 +19,8 @@ import { guidePart } from "./aiguide.js";
 export const BUDGET = { turn: 1800, chat: 400, council: 500, ask: 500, character: 300, check: 300 };
 export const thinks = (r) => !!r.think || /gpt-5|\bo[134]\b|o[134]-|reasoner|gemini-[23]|thinking|gpt-oss|qwen3|\br1\b/i.test(r.model || "");
 export const allowance = (r, kind, tool) => Math.round((BUDGET[kind] || BUDGET.turn) * (thinks(r) ? 4 : 1) * (tool ? 1.5 : 1));
+/** Cached prompt tokens, where each shape reports them (the shared reader in wire.js does not). */
+export const cachedOf = (d) => d?.usage?.prompt_tokens_details?.cached_tokens ?? d?.usage?.cache_read_input_tokens ?? d?.message?.usage?.cache_read_input_tokens ?? d?.usageMetadata?.cachedContentTokenCount ?? 0;
 
 // cors: "yes" it answers web pages; "check" not yet seen doing so; "local" on this computer, which must let this page in.
 const P = (id, name, shape, cors, models, about, more) => ({ id, name, shape, cors, tools: true, models, about, base: AI_BASES[id] || "", ...more });
@@ -175,7 +177,8 @@ const pause = (ms, signal) => new Promise((ok, no) => { const t = setTimeout(ok,
 
 /** One request: gives up when nothing arrives for two minutes (o.idle) or at ten in all (o.cap). */
 async function once(c, o) {
-  const shape = SHAPES[c.p.shape], ctl = new AbortController(), a = { text: "", args: "", thinking: 0, end: "", sent: 0, got: 0 };
+  const shape = SHAPES[c.p.shape], ctl = new AbortController(), a = { text: "", args: "", thinking: 0, end: "", sent: 0, got: 0, cached: 0 };
+  const take = (d) => { shape.take(d, a); a.cached = cachedOf(d) || a.cached; };
   let why = "", timer = 0;
   if (c.signal?.aborted) throw stopped("stop");
   const quit = () => { why = c.signal.reason === "time" ? "time" : "stop"; ctl.abort(); }, end = () => { why = "time"; ctl.abort(); };
@@ -201,12 +204,12 @@ async function once(c, o) {
         const piece = await reader.read();
         done = piece.done; buf += dec.decode(piece.value, { stream: !done }); idle();
         const got = splitEvents(buf, done);
-        buf = got.rest; for (const d of got.out) shape.take(d, a);
+        buf = got.rest; for (const d of got.out) take(d);
         o.onText?.(a);
       }
     } else {
       const raw = await res.text(); // asked to stream or not, a service may answer either way
-      for (const d of /^\s*(data|event):/.test(raw) ? splitEvents(raw, true).out : [JSON.parse(raw)]) shape.take(d, a);
+      for (const d of /^\s*(data|event):/.test(raw) ? splitEvents(raw, true).out : [JSON.parse(raw)]) take(d);
       o.onText?.(a);
     }
     return a;
@@ -228,13 +231,13 @@ async function shellOnce(c, o, r, kind) {
   let got;
   try {
     got = await shell.ai.ask({ preset: c.p.id, model: c.model, think: thinks(r) }, c.prompt,
-      { kind, askId, system: c.system || "", ...(c.tool && { tool: c.tool }), ...(!c.max && { loose: true }), ...(c.stream && { onText: (a) => o.onText?.(a) }) });
+      { kind, askId, system: c.system || "", ...(c.unasked && { unasked: true }), ...(c.tool && { tool: c.tool }), ...(!c.max && { loose: true }), ...(c.stream && { onText: (a) => o.onText?.(a) }) });
   } catch (e) { throw fail("other", scrub(`The app refused the call: ${String(e?.message || e).replace(/^.*refused: /, "").slice(0, 120)}.`)); }
   finally { c.signal?.removeEventListener("abort", stop); }
   if (c.signal?.aborted) throw stopped(c.signal.reason === "time" ? "time" : "stop");
   if (!got || typeof got !== "object") throw fail("empty", `${c.p.name} sent no text back.`);
   if (got.error) throw fail(got.kind || "other", scrub(String(got.error)), { wait: Number(got.wait) || 0 });
-  const a = { text: String(got.text || ""), args: String(got.args || ""), thinking: 0, end: got.end || "", sent: got.usage?.in || 0, got: got.usage?.out || 0 };
+  const a = { text: String(got.text || ""), args: String(got.args || ""), thinking: 0, end: got.end || "", sent: got.usage?.in || 0, got: got.usage?.out || 0, cached: got.usage?.cached || 0, logged: true };
   o.onText?.(a);
   return a;
 }
@@ -244,36 +247,123 @@ async function shellAddress(p, base) {
   try { await shell.ai.setAddress(p.id, base); placed = base; } catch { throw fail("address", addressWrong(base)); }
 }
 
+// ---- backups, the call log and the cap on calls nobody asked for ----
+/** Backup routes after the main one, at most. */
+export const MAX_BACKUPS = 4;
+/** A route that fails so cannot answer, and the call falls to the next. A bad but valid reply never falls. */
+const FALLS = { rate: "said too many requests", busy: "was busy", blocked: "could not be reached", time: "sent nothing in time", empty: "sent no text", key: "refused the key", credit: "had no credit", model: "did not know the model", denied: "refused the call", address: "had no address", offline: "was offline", other: "answered with an error" };
+const who = (r) => { const p = presetOf(r); return `${p.name}${r.model ? ` (${r.model})` : ""}`; };
+/** The main route, then each backup the player added: a backup is the main route with another service and model. */
+export function routesOf(r) {
+  const more = (Array.isArray(r.backups) ? r.backups : []).filter((b) => b && typeof b.preset === "string" && PRESETS.some((p) => p.id === b.preset && !p.bridge)).slice(0, MAX_BACKUPS);
+  return [r, ...more.map((b) => ({ ...r, preset: b.preset, model: typeof b.model === "string" ? b.model.trim() : "", think: !!b.think, backups: [] }))];
+}
+/** The daily cap on calls nobody asked for: 0 to 200, 0 for none, 30 unless the player chose. */
+export const CAP = { start: 30, most: 200 };
+export const capOf = (r) => (Number.isInteger(r?.cap) && r.cap >= 0 && r.cap <= CAP.most ? r.cap : CAP.start);
+const today = () => new Date().toISOString().slice(0, 10);
+/** How many calls nobody asked for were made today. */
+export const unaskedToday = (r) => (r.uDay === today() ? r.unasked || 0 : 0);
+let heldNote = null;
+/** fn(sentence) is told, once a day, that the game goes on without the calls nobody asked for. */
+export function onHeld(fn) { heldNote = fn; }
+/** Lets a call nobody asked for go, and counts it; or throws (kind "held"), saying why once a day. */
+function gate(r) {
+  const day = today(), off = r.background === false, cap = capOf(r), n = unaskedToday(r);
+  if (!off && !(cap && n >= cap)) { Object.assign(r, { uDay: day, unasked: n + 1 }); saveRoute(r); return; }
+  const why = off ? "Calls nobody asked for are off. The game goes on without them." : `Capo made ${cap} calls today that nobody asked for, its daily limit. The game goes on without them until tomorrow.`;
+  if (r.heldSaid !== day) { r.heldSaid = day; saveRoute(r); heldNote?.(why); }
+  throw fail("held", why);
+}
+
+// The page's own log of calls, for the cost panel on the web. In the app the shell keeps it (bridge.ai.usage), and the
+// page logs only the MCP bridge's calls, which the shell does not make. Counts only: never a key, a prompt or a reply.
+const LOG = "capo-ai-log", SESSION = `w${Date.now().toString(36)}`;
+function note(e) {
+  if (inShell && e.preset !== "bridge") return;
+  const d = get(L, LOG) || {}, day = e.day, since = e.at - 2 * 86400000, days = d.days && typeof d.days === "object" ? d.days : {};
+  const log = [...(Array.isArray(d.log) ? d.log : []).filter((x) => x.at >= since), { ...e, day: undefined }].slice(-400);
+  const t = ((days[day] ??= {})[e.kind] ??= { calls: 0, failed: 0, in: 0, out: 0, cached: 0 });
+  t.calls++; if (e.result !== "ok") t.failed++; t.in += e.in; t.out += e.out; t.cached += e.cached;
+  for (const k of Object.keys(days).sort().slice(0, -60)) delete days[k];
+  put(L, LOG, { log, days });
+}
+/**
+ * The cost panel's counts: { session, mine, today, log: [calls], days: { day: { kind: totals } } }. In the app, the
+ * shell's (session is its run, mine the page's own, for the MCP bridge's calls).
+ */
+export async function usage() {
+  const mine = get(L, LOG) || {}, log = Array.isArray(mine.log) ? mine.log : [], days = mine.days && typeof mine.days === "object" ? mine.days : {};
+  if (!(await viaShell())) return { session: SESSION, mine: SESSION, today: today(), log, days };
+  let u = null;
+  try { if ((await can()).includes("ai.usage") && shell.ai.usage) u = await shell.ai.usage(); } catch { u = null; }
+  if (!u || !Array.isArray(u.log)) u = { session: "", today: today(), log: [], days: {} };
+  // the MCP bridge's calls, which only the page sees: in the app the page's log holds nothing else
+  u.log = [...u.log, ...log.filter((x) => x.preset === "bridge")].sort((x, y) => x.at - y.at);
+  for (const [d, k] of Object.entries(days)) for (const [kind, t] of Object.entries(k)) {
+    const to = ((u.days[d] ??= {})[kind] ??= { calls: 0, failed: 0, in: 0, out: 0, cached: 0 });
+    for (const n of ["calls", "failed", "in", "out", "cached"]) to[n] += Number(t[n]) || 0;
+  }
+  return { ...u, mine: SESSION };
+}
+
 /**
  * Send one prompt and return the reply's text, in its own lines (a structured reply is turned back into them, and read
- * and judged like any other). o: kind (a key of BUDGET), onText(progress), onStatus(sentence) before a retry, idle, cap, sleep.
+ * and judged like any other). o: kind (a key of BUDGET), onText(progress), onStatus(sentence) before a retry, idle, cap, sleep,
+ * onFall(lines) when a backup route answered (one short line for each route that could not), unasked (true for a call
+ * no player action asked for: held by the daily cap and the off switch).
+ * The main route is tried first, then each backup in turn, but only when a route cannot answer. Retries wait on the last.
  * Throws an Error with a plain sentence and a kind: key, credit, model, rate, busy, blocked, time, stop, cut, empty,
- * filter, denied, address, offline, connect, other.
+ * filter, denied, address, offline, connect, held, other.
  */
 export async function ask(r, prompt, signal, o = {}) {
   if (!connected(r)) throw fail("connect", "No AI is connected yet. Connect one in Game, How Capo reaches an AI.");
+  if (o.unasked) gate(r);
+  const list = routesOf(r), falls = [];
+  for (let i = 0; ; i++) {
+    try {
+      const text = await one(r, list[i], prompt, signal, o, i === list.length - 1);
+      if (falls.length) o.onFall?.(falls);
+      return text;
+    } catch (e) {
+      const why = FALLS[e.kind];
+      if (i === list.length - 1 || !why || signal?.aborted) {
+        if (falls.length) { e.message = `${e.message} ${falls.length === 1 ? "The route before it" : `The ${falls.length} routes before it`} could not answer either.`; e.falls = falls; }
+        throw e;
+      }
+      falls.push(`Backup route: ${who(list[i])} ${why}, so ${who(list[i + 1])} was asked.`);
+      o.onStatus?.(`${who(list[i])} ${why}. Asking ${who(list[i + 1])}.`);
+    }
+  }
+}
+/** One route's call: home is the player's route object (kept, counted), r the route tried (the main one or a backup). */
+async function one(home, r, prompt, signal, o, last) {
   const p = presetOf(r), base = baseOf(r), key = keyOf(r), kind = o.kind || "turn", model = r.model || p.models[0] || "";
-  if (p.bridge) return bridgeAsk(r, key, prompt, signal, { kind, onStatus: o.onStatus }); // mcp hook: the player's own AI app answers, through the bridge they started
+  if (p.bridge) return logged({ p, model, kind, unasked: o.unasked }, () => bridgeAsk(r, key, prompt, signal, { kind, onStatus: o.onStatus })); // mcp hook: the player's own AI app answers, through the bridge they started
   const app = await viaShell();
   if (app && p.plugin) throw fail("blocked", `${p.name} comes from a plugin file, and the app reaches only the services it lists. Choose one of those.`);
   if (!reachable(base)) throw fail("address", addressWrong(base));
   if (app) await shellAddress(p, base);
   if (!(app ? await hasKey(r) : key) && !p.local && !p.custom) throw fail("key", `Give your ${p.name} key first: Game, How Capo reaches an AI.`);
   if (!model && p.shape !== "openai") throw fail("model", `Choose a model for ${p.name}.`);
-  const fmt = p.tools && r.tools !== false && !r.plain?.[p.id] && kind !== "check" && formatOf(prompt), tool = fmt && toolOf(fmt);
-  const c = { p, base, key, model, prompt, signal, tool, stream: !!o.onText && kind !== "check", max: r.loose?.[p.id] ? 0 : allowance(r, kind, !!tool) };
+  const fmt = p.tools && home.tools !== false && !home.plain?.[p.id] && kind !== "check" && formatOf(prompt), tool = fmt && toolOf(fmt);
+  const c = { p, base, key, model, prompt, signal, tool, unasked: !!o.unasked, stream: !!o.onText && kind !== "check", max: home.loose?.[p.id] ? 0 : allowance(r, kind, !!tool) };
   c.system = voiceNow(kind); // plugins hook: the prose style and tone the player chose, as a system message; wording only
   let a;
   for (let tries = 0; !a;) {
+    const t0 = Date.now();
     try { a = app ? await shellOnce(c, o, r, kind) : await once(c, o); } catch (e) {
-      if (e.kind === "limit" && c.max) { c.max = 0; r.loose = { ...r.loose, [p.id]: 1 }; continue; } // ask again without the allowance, and remember
-      if (e.kind === "tools" && c.tool) { c.tool = null; r.plain = { ...r.plain, [p.id]: 1 }; continue; } // ask again for plain lines, and remember
-      if (!["rate", "busy"].includes(e.kind) || tries >= 3) throw e;
+      note({ at: t0, day: today(), s: SESSION, kind, preset: p.id, model, in: 0, out: 0, cached: 0, ms: Date.now() - t0, result: e.kind || "other", ...(o.unasked && { unasked: true }) });
+      if (e.kind === "limit" && c.max) { c.max = 0; home.loose = { ...home.loose, [p.id]: 1 }; continue; } // ask again without the allowance, and remember
+      if (e.kind === "tools" && c.tool) { c.tool = null; home.plain = { ...home.plain, [p.id]: 1 }; continue; } // ask again for plain lines, and remember
+      if (!last || !["rate", "busy"].includes(e.kind) || tries >= 3) throw e; // with a backup to come, it is asked at once
       const ms = e.wait || [2000, 6000, 15000][tries];
       tries++;
       o.onStatus?.(`${e.message.split(" It said")[0]} Trying again in ${Math.round(ms / 1000)} seconds (${tries} of 3).`);
       await (o.sleep || pause)(ms, signal);
+      continue;
     }
+    if (!a.logged) note({ at: t0, day: today(), s: SESSION, kind, preset: p.id, model, in: a.sent || Math.ceil((prompt.length + c.system.length) / 4), out: a.got || Math.ceil((a.text || a.args).length / 4), cached: a.cached || 0, ms: Date.now() - t0, result: "ok", ...(o.unasked && { unasked: true }) });
   }
   if (a.end === "filter") throw fail("filter", `${p.name}'s safety filter stopped the reply. Ask again, or choose another model or service.`);
   const text = c.tool && a.args.trim() ? linesFrom(fmt, a.args) : a.text; // a model may answer in plain lines anyway: they are read as they are
@@ -281,11 +371,20 @@ export async function ask(r, prompt, signal, o = {}) {
   if (text === null) throw fail("cut", "The AI's structured reply was broken or cut off. Ask again.");
   if (!text.trim()) throw a.end === "length" ? fail("cut", "The model spent its whole allowance before writing, as thinking models do. Tick Thinking model, then ask again.") : fail("empty", `${p.name} sent no text back.`);
   if (a.end === "length" && kind === "turn" && !/\bEND\b/.test(text)) throw fail("cut", "The reply was cut off before its end. Ask again, or tick Thinking model for a longer allowance.");
-  const today = new Date().toISOString().slice(0, 10);
-  if (r.day !== today) Object.assign(r, { day: today, calls: 0, sent: 0, got: 0 });
-  r.calls++; r.sent += a.sent || Math.ceil(prompt.length / 4); r.got += a.got || Math.ceil(text.length / 4);
-  saveRoute(r);
+  count(home, a.sent || Math.ceil(prompt.length / 4), a.got || Math.ceil(text.length / 4));
   return text;
+}
+/** The day's calls and tokens on the route object, as the settings show them. */
+function count(r, sent, got) {
+  if (r.day !== today()) Object.assign(r, { day: today(), calls: 0, sent: 0, got: 0 });
+  r.calls++; r.sent += sent; r.got += got;
+  saveRoute(r);
+}
+/** A call through the MCP bridge, logged by the page (no tokens are known), and counted as before. */
+async function logged(e, go) {
+  const t0 = Date.now(), base = { at: t0, day: today(), s: SESSION, kind: e.kind, preset: e.p.id, model: e.model, cached: 0, ...(e.unasked && { unasked: true }) };
+  try { const text = await go(); note({ ...base, in: 0, out: Math.ceil(text.length / 4), ms: Date.now() - t0, result: "ok" }); return text; }
+  catch (x) { note({ ...base, in: 0, out: 0, ms: Date.now() - t0, result: x.kind || "other" }); throw x; }
 }
 
 /** Check connection: lists the service's models (no tokens spent), then asks for one word. Returns { models, said, ms }. */
@@ -308,7 +407,7 @@ export async function check(r, signal) {
     if ([401, 402, 403].includes(res.status)) { const d = await res.json().catch(() => null); throw explain(res.status, d?.error?.message || d?.message || "", { p, key }); }
     if (res.ok) models = SHAPES[p.shape].list(await res.json().catch(() => ({}))).filter((m) => typeof m === "string").slice(0, 200);
   }
-  const said = await ask({ ...r, route: "address", model: r.model || (!models.length || models.includes(p.models[0]) ? p.models[0] : models[0]) || "" }, "Reply with the single word READY.", signal, { kind: "check" });
+  const said = await ask({ ...r, backups: [], route: "address", model: r.model || (!models.length || models.includes(p.models[0]) ? p.models[0] : models[0]) || "" }, "Reply with the single word READY.", signal, { kind: "check" });
   return { models, said, ms: Date.now() - t0 };
 }
 
@@ -389,7 +488,7 @@ const CORS = { yes: "Works from this page.", check: "Not yet seen working from a
  */
 export function aiPanel(r, done = () => {}, o = {}) {
   const box = el("section", undefined, "aipanel");
-  const draw = (focus) => { box.replaceChildren(...parts(), pluginPart(r, ui)); if (focus) box.querySelector(`[data-k="${focus}"]`)?.focus(); };
+  const draw = (focus) => { box.replaceChildren(...parts(), ...(o.onConnect ? [] : [deskPart(r, ui)]), pluginPart(r, ui)); if (focus) box.querySelector(`[data-k="${focus}"]`)?.focus(); };
   const keep = () => saveRoute(r);
   let said = ""; // what Check connection found, kept across the redraw that follows a first connection
   const line = (label, input, k) => { const l = el("label", undefined, "note field"); input.dataset.k = k; l.append(label, input); return l; };
@@ -486,5 +585,5 @@ export function aiPanel(r, done = () => {}, o = {}) {
   can().then(() => { if (inShell !== was) draw(); }); // the app answers what it can at once; this is for a slow answer
   return box;
 }
-aiMore({ PRESETS, keyOf, setKey, setKeep, can, shell: () => shell, inShell: () => inShell });
+aiMore({ PRESETS, keyOf, setKey, setKeep, hasKey, can, usage, capOf, unaskedToday, CAP, MAX_BACKUPS, shell: () => shell, inShell: () => inShell });
 can(); // asked at once, so the app has the key before a panel is drawn // mcp and plugins hook: adds the bridge and any service presets kept from files

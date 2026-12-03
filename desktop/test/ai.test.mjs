@@ -221,3 +221,35 @@ test("models: the custom preset lists only from the address saved in the shell",
   assert.equal(calls[0].url, "http://127.0.0.1:8000/v1/models");
   assert.equal(calls[0].init.headers.Authorization, `Bearer ${KEY}`);
 });
+
+test("every call that reached for a service is logged for the cost panel: counts only, with its task and result", async (t) => {
+  let clock = Date.UTC(2026, 11, 3, 12);
+  const root = await mkdtemp(path.join(tmpdir(), "oe-ai-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  let status = 200;
+  const ai = createAi({ root, keys: fakeKeys({ openai: KEY }), fetch: async () => (status === 200 ? reply(OPENAI_OK) : reply({ error: { message: "slow down" } }, status)), now: () => clock });
+  await ai.ask({ preset: "openai", model: "gpt-5-mini" }, "A SECRET PROMPT", { kind: "council" });
+  status = 429;
+  await ai.ask({ preset: "openai" }, "x", { kind: "turn", unasked: true });
+  await ai.ask({ preset: "groq" }, "x", { kind: "chat" }); // no key: no call reached the service, so none is logged
+  const got = await ai.calls();
+  assert.equal(got.today, "2026-12-03");
+  assert.match(got.session, /^s/);
+  assert.deepEqual(got.log.map((x) => [x.kind, x.preset, x.model, x.in, x.out, x.cached, x.result, !!x.unasked, x.s === got.session]),
+    [["council", "openai", "gpt-5-mini", 12, 3, 4, "ok", false, true], ["turn", "openai", "gpt-5-mini", 0, 0, 0, "rate", true, true]]);
+  assert.deepEqual(got.days["2026-12-03"], { council: { calls: 1, failed: 0, in: 12, out: 3, cached: 4 }, turn: { calls: 1, failed: 1, in: 0, out: 0, cached: 0 } });
+  const disk = await readFile(ai.file, "utf8");
+  assert.ok(!disk.includes(KEY) && !disk.includes("SECRET") && !disk.includes("Rome stands"), "never a key, a prompt or a reply");
+  assert.ok(!JSON.stringify(got).includes("SECRET"));
+  // the log keeps two days of calls; the totals stay
+  clock += 3 * 86400000; status = 200;
+  await ai.ask({ preset: "openai" }, "x", { kind: "check" });
+  const later = await ai.calls();
+  assert.deepEqual(later.log.map((x) => x.kind), ["check"]);
+  assert.ok(later.days["2026-12-03"] && later.days["2026-12-06"].check.calls === 1);
+  // a new run of the app is a new session, and reads the same file
+  const again = createAi({ root, keys: fakeKeys({}), fetch: async () => reply(OPENAI_OK), now: () => clock + 1000 });
+  const next = await again.calls();
+  assert.notEqual(next.session, later.session);
+  assert.equal(next.log.length, 1);
+});
