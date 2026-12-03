@@ -18,6 +18,8 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 // It runs before the file system is touched; the realpath check in resolve() still runs after it.
 // Only the folders the shipped game reads: never docs, tests, tools, labs or anything hidden.
 const SHIPPED = new Set(["src", "site", "play", "maps", "shelf"]);
+// For work on the app only: OVERTURE_DEV=1 also serves test/, so the replay runner (test/replays.html) can run here.
+if (process.env.OVERTURE_DEV === "1" && !app.isPackaged) SHIPPED.add("test");
 function servable(p) {
   if (/[\0\\:]|(^|\/)\./.test(p)) return false; // no null bytes, back slashes, drive letters, dotfiles or ..
   return SHIPPED.has(p.split("/")[1]);
