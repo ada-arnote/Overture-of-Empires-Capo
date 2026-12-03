@@ -16,6 +16,8 @@ import { areaPicture } from "../src/map/areas.js";
 import { ledger, note, title } from "./ledger.js";
 // inch arc hook: the fronts as moving edges
 import { clearFronts, frontsOf, showFronts } from "./inchfronts.js";
+// words hook (p21-table): click or tap, the app or this browser (site/words.js)
+import { wording } from "./words.js";
 
 const SEA = [64, 104, 128], DRY = [238, 232, 216], LAND = [[214, 204, 170], [206, 198, 162], [220, 210, 178]], HILL = [178, 160, 128], GLYPH = ["well", "quay", "watch", "archive"];
 const SPEEDS = [0.5, 1, 2, 4], STEPS = [[0.25, "A quarter of the way to the goal"], [0.5, "Halfway to the goal"], [0.75, "Three quarters of the way to the goal"], [0.9, "Nearly at the goal"]];
@@ -24,7 +26,7 @@ let pct = 40, paused = false, speed = 1, beat = 0, clock = 0, building = false, 
 let home = "", aim = "", asked = null, band = 0, reach = 0, drawn = "";
 // Find me glows until `found`; who is attacking you now; the tips: on or off (kept in this browser), the one showing, what you have sent (empty land, a rival), when the last one goes
 const TIPS_KEY = "capo-inch-tips", TIPS = ["",
-  "Tip 1 of 5. Start where there is room: choose a row below, or tap empty land on the map.",
+  `Tip 1 of 5. Start where there is room: choose a row below, or ${wording().tap} empty land on the map.`,
   "Tip 2 of 5. Grow first. Press the Send button to send a share into the empty land beside you, and watch your border creep.",
   "Tip 3 of 5. Strength comes back every half second, faster the more land you hold. Send again whenever it is above half its limit.",
   "Tip 4 of 5. Empty land runs out. Then choose a neighbour with little strength for its land, raise the share to 50% or more, and send.",
@@ -167,7 +169,7 @@ function controls(T) {
     if (T.match && waiting(T)) { begun = T.match; paused = false; held = null; speak("The clock runs."); return T.refresh(); } // before your first order the button starts the clock
     paused = !paused; held = null; speak(paused ? "Paused. You can still send orders." : "The clock runs again."); return T.refresh();
   };
-  city.onclick = () => { building = !building; city.setAttribute("aria-pressed", String(building)); toast(building ? "Tap one of your cells to build a city there." : "Building stopped."); };
+  city.onclick = () => { building = !building; city.setAttribute("aria-pressed", String(building)); toast(building ? `${wording().Tap} one of your cells to build a city there.` : "Building stopped."); };
   const me = button("Find me"), help = button("Tips");
   me.onclick = () => find(T);
   help.setAttribute("aria-pressed", String(tips));
@@ -238,7 +240,7 @@ export function tap(T, i) {
   const o = p.owner[i];
   if (o === p.human) {
     if (building && p.building) { const m = { do: "city", at: i }; if (p.troops[p.human] < cityPrice(p)) return toast(`A city costs ${cityPrice(p)} strength.`); building = false; box?.city.setAttribute("aria-pressed", "false"); return act(T, m); }
-    return spot || toast("That land is yours. Tap a neighbour's, or empty land beside yours.");
+    return spot || toast(`That land is yours. ${wording().Tap} a neighbour's, or empty land beside yours.`);
   }
   if (o !== NONE && o === pactOn(p)) return toast(`You keep a truce with ${p.names[o]} for ${clockOf(pactIn(p).until - p.tick)} more. Neither of you can attack the other.`);
   if (bordersOf(p, b)[p.human].has(o)) return send(T, { to: o });
@@ -782,7 +784,7 @@ const KEYS = "Without a mouse: the move panel lists good places to start, then t
 /** The rules sheet for The Ink Dries, read from the same table as the rules. */
 const driesRules = (p) => [
   "Capo: The Ink Dries. A short real-time game for 12 nations on a map drawn for the game. The clock starts with your first order, then runs on its own; pause it, or run it slower or faster, with the buttons.",
-  "Choose a place to start in the list, or tap empty land. That first cell is your capital, drawn as a tower with your strength on it. Strength grows every half second: more for more land, a little more for saving, up to a limit set by your land.",
+  `Choose a place to start in the list, or ${wording().tap} empty land. That first cell is your capital, drawn as a tower with your strength on it. Strength grows every half second: more for more land, a little more for saving, up to a limit set by your land.`,
   "Choose a share with the slider, then a neighbour or empty land beside yours, in the list or on the map. That share of your strength goes, and the border creeps forward until it is spent.",
   "Call an attack back from the list under the button: a quarter of what is left of it is lost, and the rest comes home.",
   TRUCE,
@@ -803,13 +805,13 @@ export function rules(p, dries = false) {
   const limit = p ? p.limit : SAFE, ages = p ? p.ages : true, inks = p ? p.ink.some((k) => k >= 0) : true, places = p ? p.places.length > 0 : true, ease = p ? p.ease : true, at = agesOf(p || { map: "world" });
   return [
     p?.people ? "Live with a friend: you each play a nation and the bots play the rest, the same in both browsers. The clock starts when you have both chosen where to start, runs at one speed for you both, and either of you can pause it for both. An order reaches both maps in under a second." : "Real time: the clock starts with your first order, then runs on its own. Pause it (Space, or the button), or run it slower or faster, with the buttons.",
-    `${inks ? "Choose an ink, or Draw for me, then choose" : "Choose"} a place to start in the list, or tap empty land. Your strength grows every half second: more for more land, a little more for saving, up to a limit set by your land.`,
+    `${inks ? "Choose an ink, or Draw for me, then choose" : "Choose"} a place to start in the list, or ${wording().tap} empty land. Your strength grows every half second: more for more land, a little more for saving, up to a limit set by your land.`,
     "Choose a share with the slider, then a neighbour or empty land beside yours, in the list or on the map. That share of your strength goes, and the border creeps forward until it is spent. An arrow on the map points at your biggest attack.",
     "Call an attack back from the list under the button: a quarter of what is left of it is lost, and the rest comes home. A Flood cannot be called back.",
     TRUCE,
     `Empty land costs ${ARC.empty} a cell, 3 more on hills. A rival's cell costs ${ARC.hold}, 3 more on hills, and more where the owner holds much strength on little land; taking it costs its owner some strength too. Land grows your strength less for each cell the more you hold, so a big nation is not out of reach.`,
     ...(inks ? ["Every nation has an ink with one rule. Choose a nation in the list to see its ink.", ...INKS.map((k) => `${k.name}: ${k.line}`)] : []),
-    ...(places ? ["Places on the map help whoever holds them. Take the cell to take the place; tap one to read it.", ...PLACES.map((k) => `${k.name}: ${k.line}`)] : []),
+    ...(places ? [`Places on the map help whoever holds them. Take the cell to take the place; ${wording().tap} one to read it.`, ...PLACES.map((k) => `${k.name}: ${k.line}`)] : []),
     ...(ages ? [`Three ages. At ${clockOf(at[1])} choose a mark: ${MARKS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. At ${clockOf(at[2])} you get one card to play when you like: ${CARDS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. A choice waits in gold; the game never stops for it.`] : []),
     `Win by holding 80% of the land, or by being the last one left. Your chip shows your land and the goal.${ages ? ` The map can be won only in Age III, from ${clockOf(at[2])}: before then, holding the goal wins nothing yet.` : ""}${ease ? ` From ${clockOf(at[2])} the goal eases a point every ${span(EASE)}, down to ${LOW}%.` : ""}`,
     `${ages ? "Before Age III, once" : "Once"} a nation holds ${ARC.lead === 25 ? "a quarter" : `${ARC.lead}%`} of the land, the bots beside it band against it: they push at it before anyone else.${ages ? " In Age III it is every nation for itself." : ""}`,
@@ -818,9 +820,9 @@ export function rules(p, dries = false) {
     `Land wholly inside one nation, with no sea beside it, soaks into that nation from its edge, up to ${ARC.soak} cells every half second. A landing on the ring breaks the circle.`,
     "If you lose all your land you are out: watch the others play on to the end, or start again.",
     rivalsLine(p),
-    ...(p?.building ? ["Cities: tap Build a city, then one of your cells. A city holds more and grows faster; each costs more than the last."] : []),
+    ...(p?.building ? [`Cities: ${wording().tap} Build a city, then one of your cells. A city holds more and grows faster; each costs more than the last.`] : []),
     ...(!p || p.boats ? [`Boats: choose a coast across the water, ${p ? `up to ${rangeOf(p, liveBoardFor(p), p.human)} cells of sea away` : "within the map's reach"}. Landing costs double the cell (Indigo: only the cell); boats that cannot pay it lose one cell's price, and the rest come home.`] : []),
-    "Your record and titles are kept in this browser only, under Your record in the menu. Nothing there changes a game.",
+    `Your record and titles are kept ${wording().here} only, under Your record in the menu. Nothing there changes a game.`,
     KEYS,
   ];
 }

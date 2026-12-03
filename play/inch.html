@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NQo4Kia1/357/eEUfO5p+KE/FenCiFId670mWhmujlQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3McfzjJ18meN3XfVxiwF4ssRkiiaRDWZq0yagQdgFVA='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4091,7 +4091,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "e432d595";
+const BUILD = "b3b2f4a0";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6219,6 +6219,38 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
+$m[48] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The few words a table page says differently in the app and on the website, and with a mouse or a finger.
+// The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
+// A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
+const { bridge } = $m[33];
+
+/** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
+function wordsFor(app, touch) {
+  return Object.freeze({
+    app, touch,
+    tap: touch ? "tap" : "click", Tap: touch ? "Tap" : "Click", tapping: touch ? "tapping" : "clicking", Tapping: touch ? "Tapping" : "Clicking",
+    zoom: touch ? "Pinch with two fingers to zoom, and drag the map." : "Scroll to zoom, and drag the map.",
+    here: app ? "in the app" : "in this browser", // where games and settings are kept
+    keeper: app ? "The app" : "This browser", // what keeps them, at the start of a sentence
+    site: app ? "the app" : "this site",
+    brand: app ? "Overture of Empires" : "Overture of Empires: Capo",
+    home: app ? "home.html" : "./", // All games: the app's own Home, or the website's front page
+  });
+}
+
+/** Is the main pointer a finger? */
+const touchOf = (host = globalThis) => { try { return !!host.matchMedia?.("(pointer: coarse)").matches; } catch { return false; } };
+
+let now = wordsFor(!!globalThis.bridge, touchOf());
+/** The words as best known now. */
+const wording = () => now;
+/** The words once the bridge has answered. */
+const wordingReady = (b = bridge, host = globalThis) => Promise.resolve().then(() => b.info()).then((i) => i?.kind === "desktop", () => false).then((app) => (now = wordsFor(app, touchOf(host))));
+
+$x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady;
+return $x; })({});
 $m[16] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
@@ -6243,6 +6275,8 @@ const { liveLink } = $m[41];
 const { shareView, shelfView } = $m[42];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
 const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[45];
+// words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
+const { wording, wordingReady } = $m[48];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -6274,7 +6308,7 @@ const FAMILY = {
   inch: "real-time territory games played in a browser, where borders creep across a map as strength grows",
 };
 /** The save promise, said beside the save controls. */
-const SAVED = "Your games are kept only in this browser and are never sent anywhere. Save to a file to keep a copy or move it.";
+const SAVED = () => `Your games are kept only ${wording().here} and are never sent anywhere. Save to a file to keep a copy or move it.`;
 const familyLine = (key) => FAMILY[key] && `Inspired by the family of games such as ${FAMILY[key]}. Not affiliated with or endorsed by the makers of any of them: the rules text, names and art are our own.`;
 const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* files still work */ } };
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -6505,7 +6539,7 @@ function createTable(G) {
   let gateSoon = 0, presetKids = null;
   const gateSay = (why, land = false) => { clearTimeout(gateSoon); gateLine.textContent = ""; if (why) gateSoon = setTimeout(() => { gateLine.textContent = why; if (land) gateLine.focus(); }, 50); };
   /** A new game outside the target: nothing is started, and the line says why. */
-  const refuse = (why) => { sheet("Not on this site", el("p", why)); };
+  const refuse = (why) => { sheet(`Not in ${wording().site}`, el("p", why)); };
   const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
   /** Is this game played on a clock? Then there are no turns: no turn keys, no taking back, no turn banner. */
   function realtime(p = T.match?.position) {
@@ -6873,7 +6907,7 @@ function createTable(G) {
     next();
   }
   /** why: the gate's line, for a table outside the target, opened as a replay to watch: no seat is yours, and nothing is kept. */
-  function begin(m, k, link = null, from = -1, look = T.look, why = "", land = false) {
+  function begin(m, k, link = null, from = -1, look = T.look, why = "", landOn = false) {
     run++;
     T.look = look;
     T.hurry = false;
@@ -6881,7 +6915,7 @@ function createTable(G) {
     ready = null;
     skip.hidden = true;
     Object.assign(T, { demo: false, busy: false, catching: false, match: m, kinds: k, link, watching: !!why });
-    gateSay(why, land); // gate hook: written a moment after, so a screen reader says it
+    gateSay(why, landOn); // gate hook: written a moment after, so a screen reader says it
     live.begun(); // livelink hook
     real = null; storyN = 0;
     G.fresh?.(T);
@@ -6918,7 +6952,7 @@ function createTable(G) {
   function attract() {
     dress(setup.look);
     run++;
-    real = null; storyN = 0;
+    real = null; storyN = 0; land = [];
     gateSay("");
     Object.assign(T, { demo: true, busy: false, watching: false, link: null, hurry: false, kinds: Array(Math.max(...many)).fill("easy"), match: createMatch(G.game, { seed: "title " + (run % 9), options: { ...chosen(), seats: Math.max(...many) } }) });
     G.changed?.(T);
@@ -6945,9 +6979,11 @@ function createTable(G) {
     // land over time, each band marked with its emblem and name where it is widest, so the colours are not needed to read it
     c.id = "chart"; c.width = 880; c.height = 280;
     const x = c.getContext("2d"), px = (i) => (land.length < 2 ? 0 : (i / (land.length - 1)) * c.width), py = (v) => c.height - (v / n) * c.height;
-    let base = land.map(() => 0);
-    const marks = land[0].map((_, s) => {
-      const up = land.map((l, i) => base[i] + l[s]), wide = up.reduce((b, v, i) => (v - base[i] > up[b] - base[b] ? i : b), 0);
+    // only the seats that played: the list is cut to them, whatever was kept before the game began
+    const seats = names ? names.length : T.kinds.length, played = land.map((l) => l.slice(0, seats));
+    let base = played.map(() => 0);
+    const marks = played[0].map((_, s) => {
+      const up = played.map((l, i) => base[i] + l[s]), wide = up.reduce((b, v, i) => (v - base[i] > up[b] - base[b] ? i : b), 0);
       x.beginPath(); up.forEach((v, i) => (i ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v)))); for (let i = land.length - 1; i >= 0; i--) x.lineTo(px(i), py(base[i])); x.closePath();
       x.fillStyle = `rgb(${RGB[s]})`; x.fill(); x.strokeStyle = "#0d1623"; x.lineWidth = 2; x.stroke();
       const mark = { s, at: Math.min(c.width - 150, Math.max(8, px(wide) - 40)), y: (py(up[wide]) + py(base[wide])) / 2, room: py(base[wide]) - py(up[wide]) };
@@ -6982,7 +7018,7 @@ function createTable(G) {
     // what next: the same three in the same places every time, then two smaller ones
     const go = el("div", undefined, "go ends"), all = el("a", "All games", "quiet"), change = el("button", "Change setup", "quiet"), again = el("button", "Rematch", "main");
     const minor = el("div", undefined, "go minor"), look = el("button", "See the board", "text"), steps = el("button", "Step through the game", "text"), copyIt = el("button", "Copy result", "text"), text = resultText(G.title, rows);
-    all.href = "./";
+    all.href = wording().home; // words hook: the app's Home, or the website's front page
     change.type = again.type = look.type = steps.type = copyIt.type = "button";
     steps.onclick = () => { closeSheet(); panel(); moment(0); storyRange.focus(); };
     again.onclick = () => { closeSheet(); restart(); };
@@ -7062,12 +7098,12 @@ function createTable(G) {
     add("Save to a file", save);
     add("Community shelf", shelf); // shelf hook
     if (T.match.list.length) add("Share to the shelf", share); // shelf hook
-    box.append(el("p", SAVED, "about"), el("hr"));
+    box.append(el("p", SAVED(), "about"), el("hr"));
     sure("Start again with the same players", restart);
     sure("Leave to the title", home);
     return box;
   }
-  /** Each setting is kept in this browser and takes effect at once. */
+  /** Each setting is kept in this browser (or the app) and takes effect at once. */
   function settingsTab() {
     const box = el("div", undefined, "set"), vol = el("input"), volLine = el("label", undefined, "line");
     const row = (label, get, set, items) => {
@@ -7107,7 +7143,7 @@ function createTable(G) {
     const box = el("div", undefined, "stack"), src = el("a", "Read the source code"), where = el("p", /^https:\/\//.test(SOURCE_URL) ? undefined : "The source address is not set in this copy yet.");
     src.href = SOURCE_URL;
     box.append(
-      el("p", `${G.title}, one of the table games of Overture of Empires: Capo, made by Arnote Studios. Version ${VERSION}, build ${BUILD}.`),
+      el("p", `${G.title}, one of the table games of ${wording().brand}, made by Arnote Studios. Version ${VERSION}, build ${BUILD}.`),
       ...(G.family || familyLine(G.key) ? [el("p", G.family || familyLine(G.key))] : []),
       where,
       el("p", "Free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later): you may read, change and share it, and a changed copy that others use over a network must offer them its source."),
@@ -7218,7 +7254,7 @@ function createTable(G) {
     back.type = fresh.type = "button";
     back.onclick = () => { closeSheet(); begin(k.m, k.kinds, null, -1, k.look); };
     fresh.onclick = () => { closeSheet(); go(); };
-    box.append(el("p", `You have a game in progress: ${when}. This browser keeps one game at a time, so ${what.toLowerCase()} takes its place and that game is lost.`), back, fresh);
+    box.append(el("p", `You have a game in progress: ${when}. ${wording().keeper} keeps one game at a time, so ${what.toLowerCase()} takes its place and that game is lost.`), back, fresh);
     sheet("Replace your game?", box, "Back");
     back.focus();
   }
@@ -7229,8 +7265,11 @@ function createTable(G) {
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
   $("quick").onclick = () => { if (offer().none) return; lesson?.first(fast) || replacing(fast); };
-  presetKids = [G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x));
+  presetKids = [el("span", G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`)];
   $("preset").replaceChildren(...presetKids);
+  // words hook (p21-table): the line that says whose game this is not goes to the page's foot, smaller, and stays in view there
+  const legal = [...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not ")), ...(G.inspired?.match(/Not affiliated[^.]*\.(?: Our own[^.]*\.)?/) || [])][0];
+  if (legal) { const at = el("span", legal, "legal"); at.id = "legal"; at.style.fontSize = ".86em"; $("foot").prepend(at); }
   linkButton.onclick = linkSheet;
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };
@@ -7311,6 +7350,15 @@ function createTable(G) {
   });
   addEventListener("resize", place);
   footer();
+  // words hook (p21-table): in the app the title says Overture of Empires and All games goes to the app's Home; on the website, as before
+  const brandWords = () => {
+    const w = wording(), top = $("title").querySelector(".eyebrow")?.firstChild;
+    if (top?.nodeType === 3) top.nodeValue = top.nodeValue.replace(/Overture of Empires(: Capo)?/, w.brand);
+    document.title = document.title.replace(/Overture of Empires(: Capo)?$/, w.brand);
+    for (const a of $("title").querySelectorAll(".links a")) if (/^(\.\/|home\.html)$/.test(a.getAttribute("href"))) a.href = w.home;
+  };
+  brandWords();
+  wordingReady().then(brandWords);
   apply();
   titleCard();
   resumeButton();
@@ -7329,7 +7377,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[48] = (($x) => {
+$m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
 const { LOOKS, canDraw, createBoard } = $m[17];
@@ -7467,7 +7515,7 @@ function hexBoard(T, stage, o) {
 
 $x.hexBoard = hexBoard;
 return $x; })({});
-$m[50] = (($x) => {
+$m[51] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns provinces made of small hexes into what the painter needs. Borders are bent a little so they look drawn,
 // never enough to make two provinces touch that did not, or part two that did.
@@ -7519,7 +7567,7 @@ function areaPicture(cells, of, mids, size = 26, flat = false) {
 
 $x.areaPicture = areaPicture;
 return $x; })({});
-$m[51] = (($x) => {
+$m[52] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's ledger: a record of your real-time games, kept in this browser only, and titles for what you have done.
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
@@ -7620,7 +7668,7 @@ function ledger(again) {
 
 $x.title = title; $x.note = note; $x.ledger = ledger;
 return $x; })({});
-$m[52] = (($x) => {
+$m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink: the fronts, drawn on the map as moving edges. Wherever one nation is attacking another, small chevrons in the
 // attacker's colour lie along the border they are fighting over and march into the defender's land; the more strength behind the
@@ -7754,7 +7802,7 @@ function draw(t) {
 
 $x.frontsOf = frontsOf; $x.showFronts = showFronts; $x.clearFronts = clearFronts;
 return $x; })({});
-$m[49] = (($x) => {
+$m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, on the table: a clock, a share to send, a click on where it goes, and a leaderboard.
 // Traditional adds an ink to choose at the start, places on the map, and a mark and a card that wait in gold.
@@ -7768,11 +7816,13 @@ const { inch, liveBoardFor } = $m[1];
 const { createMatch } = $m[3];
 const { $, RGB, el, radio, sheet, toast } = $m[16];
 const { settings } = $m[37];
-const { hexBoard } = $m[48];
-const { areaPicture } = $m[50];
-const { ledger, note, title } = $m[51];
+const { hexBoard } = $m[49];
+const { areaPicture } = $m[51];
+const { ledger, note, title } = $m[52];
 // inch arc hook: the fronts as moving edges
-const { clearFronts, frontsOf, showFronts } = $m[52];
+const { clearFronts, frontsOf, showFronts } = $m[53];
+// words hook (p21-table): click or tap, the app or this browser (site/words.js)
+const { wording } = $m[48];
 
 const SEA = [64, 104, 128], DRY = [238, 232, 216], LAND = [[214, 204, 170], [206, 198, 162], [220, 210, 178]], HILL = [178, 160, 128], GLYPH = ["well", "quay", "watch", "archive"];
 const SPEEDS = [0.5, 1, 2, 4], STEPS = [[0.25, "A quarter of the way to the goal"], [0.5, "Halfway to the goal"], [0.75, "Three quarters of the way to the goal"], [0.9, "Nearly at the goal"]];
@@ -7781,7 +7831,7 @@ let pct = 40, paused = false, speed = 1, beat = 0, clock = 0, building = false, 
 let home = "", aim = "", asked = null, band = 0, reach = 0, drawn = "";
 // Find me glows until `found`; who is attacking you now; the tips: on or off (kept in this browser), the one showing, what you have sent (empty land, a rival), when the last one goes
 const TIPS_KEY = "capo-inch-tips", TIPS = ["",
-  "Tip 1 of 5. Start where there is room: choose a row below, or tap empty land on the map.",
+  `Tip 1 of 5. Start where there is room: choose a row below, or ${wording().tap} empty land on the map.`,
   "Tip 2 of 5. Grow first. Press the Send button to send a share into the empty land beside you, and watch your border creep.",
   "Tip 3 of 5. Strength comes back every half second, faster the more land you hold. Send again whenever it is above half its limit.",
   "Tip 4 of 5. Empty land runs out. Then choose a neighbour with little strength for its land, raise the share to 50% or more, and send.",
@@ -7924,7 +7974,7 @@ function controls(T) {
     if (T.match && waiting(T)) { begun = T.match; paused = false; held = null; speak("The clock runs."); return T.refresh(); } // before your first order the button starts the clock
     paused = !paused; held = null; speak(paused ? "Paused. You can still send orders." : "The clock runs again."); return T.refresh();
   };
-  city.onclick = () => { building = !building; city.setAttribute("aria-pressed", String(building)); toast(building ? "Tap one of your cells to build a city there." : "Building stopped."); };
+  city.onclick = () => { building = !building; city.setAttribute("aria-pressed", String(building)); toast(building ? `${wording().Tap} one of your cells to build a city there.` : "Building stopped."); };
   const me = button("Find me"), help = button("Tips");
   me.onclick = () => find(T);
   help.setAttribute("aria-pressed", String(tips));
@@ -7995,7 +8045,7 @@ function tap(T, i) {
   const o = p.owner[i];
   if (o === p.human) {
     if (building && p.building) { const m = { do: "city", at: i }; if (p.troops[p.human] < cityPrice(p)) return toast(`A city costs ${cityPrice(p)} strength.`); building = false; box?.city.setAttribute("aria-pressed", "false"); return act(T, m); }
-    return spot || toast("That land is yours. Tap a neighbour's, or empty land beside yours.");
+    return spot || toast(`That land is yours. ${wording().Tap} a neighbour's, or empty land beside yours.`);
   }
   if (o !== NONE && o === pactOn(p)) return toast(`You keep a truce with ${p.names[o]} for ${clockOf(pactIn(p).until - p.tick)} more. Neither of you can attack the other.`);
   if (bordersOf(p, b)[p.human].has(o)) return send(T, { to: o });
@@ -8539,7 +8589,7 @@ const KEYS = "Without a mouse: the move panel lists good places to start, then t
 /** The rules sheet for The Ink Dries, read from the same table as the rules. */
 const driesRules = (p) => [
   "Capo: The Ink Dries. A short real-time game for 12 nations on a map drawn for the game. The clock starts with your first order, then runs on its own; pause it, or run it slower or faster, with the buttons.",
-  "Choose a place to start in the list, or tap empty land. That first cell is your capital, drawn as a tower with your strength on it. Strength grows every half second: more for more land, a little more for saving, up to a limit set by your land.",
+  `Choose a place to start in the list, or ${wording().tap} empty land. That first cell is your capital, drawn as a tower with your strength on it. Strength grows every half second: more for more land, a little more for saving, up to a limit set by your land.`,
   "Choose a share with the slider, then a neighbour or empty land beside yours, in the list or on the map. That share of your strength goes, and the border creeps forward until it is spent.",
   "Call an attack back from the list under the button: a quarter of what is left of it is lost, and the rest comes home.",
   TRUCE,
@@ -8560,13 +8610,13 @@ function rules(p, dries = false) {
   const limit = p ? p.limit : SAFE, ages = p ? p.ages : true, inks = p ? p.ink.some((k) => k >= 0) : true, places = p ? p.places.length > 0 : true, ease = p ? p.ease : true, at = agesOf(p || { map: "world" });
   return [
     p?.people ? "Live with a friend: you each play a nation and the bots play the rest, the same in both browsers. The clock starts when you have both chosen where to start, runs at one speed for you both, and either of you can pause it for both. An order reaches both maps in under a second." : "Real time: the clock starts with your first order, then runs on its own. Pause it (Space, or the button), or run it slower or faster, with the buttons.",
-    `${inks ? "Choose an ink, or Draw for me, then choose" : "Choose"} a place to start in the list, or tap empty land. Your strength grows every half second: more for more land, a little more for saving, up to a limit set by your land.`,
+    `${inks ? "Choose an ink, or Draw for me, then choose" : "Choose"} a place to start in the list, or ${wording().tap} empty land. Your strength grows every half second: more for more land, a little more for saving, up to a limit set by your land.`,
     "Choose a share with the slider, then a neighbour or empty land beside yours, in the list or on the map. That share of your strength goes, and the border creeps forward until it is spent. An arrow on the map points at your biggest attack.",
     "Call an attack back from the list under the button: a quarter of what is left of it is lost, and the rest comes home. A Flood cannot be called back.",
     TRUCE,
     `Empty land costs ${ARC.empty} a cell, 3 more on hills. A rival's cell costs ${ARC.hold}, 3 more on hills, and more where the owner holds much strength on little land; taking it costs its owner some strength too. Land grows your strength less for each cell the more you hold, so a big nation is not out of reach.`,
     ...(inks ? ["Every nation has an ink with one rule. Choose a nation in the list to see its ink.", ...INKS.map((k) => `${k.name}: ${k.line}`)] : []),
-    ...(places ? ["Places on the map help whoever holds them. Take the cell to take the place; tap one to read it.", ...PLACES.map((k) => `${k.name}: ${k.line}`)] : []),
+    ...(places ? [`Places on the map help whoever holds them. Take the cell to take the place; ${wording().tap} one to read it.`, ...PLACES.map((k) => `${k.name}: ${k.line}`)] : []),
     ...(ages ? [`Three ages. At ${clockOf(at[1])} choose a mark: ${MARKS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. At ${clockOf(at[2])} you get one card to play when you like: ${CARDS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. A choice waits in gold; the game never stops for it.`] : []),
     `Win by holding 80% of the land, or by being the last one left. Your chip shows your land and the goal.${ages ? ` The map can be won only in Age III, from ${clockOf(at[2])}: before then, holding the goal wins nothing yet.` : ""}${ease ? ` From ${clockOf(at[2])} the goal eases a point every ${span(EASE)}, down to ${LOW}%.` : ""}`,
     `${ages ? "Before Age III, once" : "Once"} a nation holds ${ARC.lead === 25 ? "a quarter" : `${ARC.lead}%`} of the land, the bots beside it band against it: they push at it before anyone else.${ages ? " In Age III it is every nation for itself." : ""}`,
@@ -8575,16 +8625,16 @@ function rules(p, dries = false) {
     `Land wholly inside one nation, with no sea beside it, soaks into that nation from its edge, up to ${ARC.soak} cells every half second. A landing on the ring breaks the circle.`,
     "If you lose all your land you are out: watch the others play on to the end, or start again.",
     rivalsLine(p),
-    ...(p?.building ? ["Cities: tap Build a city, then one of your cells. A city holds more and grows faster; each costs more than the last."] : []),
+    ...(p?.building ? [`Cities: ${wording().tap} Build a city, then one of your cells. A city holds more and grows faster; each costs more than the last.`] : []),
     ...(!p || p.boats ? [`Boats: choose a coast across the water, ${p ? `up to ${rangeOf(p, liveBoardFor(p), p.human)} cells of sea away` : "within the map's reach"}. Landing costs double the cell (Indigo: only the cell); boats that cannot pay it lose one cell's price, and the rest come home.`] : []),
-    "Your record and titles are kept in this browser only, under Your record in the menu. Nothing there changes a game.",
+    `Your record and titles are kept ${wording().here} only, under Your record in the menu. Nothing there changes a game.`,
     KEYS,
   ];
 }
 
 $x.useNet = useNet; $x.useInviter = useInviter; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.rules = rules;
 return $x; })({});
-$m[54] = (($x) => {
+$m[55] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A real-time game played live between two browsers, in lockstep, over any channel that carries plain messages in order
 // (site/inchplay.js uses the live link's WebRTC). Turn games use session.js; a game on a clock needs a different exchange.
@@ -8835,7 +8885,7 @@ function createLockstep({ side, secret, game, options, match, play, clock, tick 
 
 $x.FRAME_MS = FRAME_MS; $x.DELAY = DELAY; $x.TICK = TICK; $x.SUM = SUM; $x.quickSum = quickSum; $x.createLockstep = createLockstep;
 return $x; })({});
-$m[53] = (($x) => {
+$m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, live between two browsers (ruling 155; the servers paper's real-time lockstep). Two people share one
 // map and the bots fill the other nations, played the same on both sides. The invitation and the reply are the live link's
@@ -8844,14 +8894,16 @@ $m[53] = (($x) => {
 // orders in frames four times a second, a short input delay, the clock in game ticks, dice from both browsers' secrets, a check
 // every second, a pause both see, and joining again after a drop. If no direct path is found, the page says so and nothing is lost.
 const { Refusal, canon, createMatch, openSave, readOptions } = $m[3];
-const { DELAY, FRAME_MS, createLockstep } = $m[54];
+const { DELAY, FRAME_MS, createLockstep } = $m[55];
 const { DEALT } = $m[10];
 const { inch } = $m[1];
 const { LIVE_ADDRESSES } = $m[30];
 const { makeLink, newId, readLink } = $m[32];
 const { PARTS, PRIVACY, canLive } = $m[41];
 const { $, el, sheet, toast } = $m[16];
-const { useInviter, useNet } = $m[49];
+const { useInviter, useNet } = $m[50];
+// words hook (p21-table): click or tap, the app or this browser (site/words.js)
+const { wording } = $m[48];
 
 const { GATHER, HAND, OPEN, blobOf, gathered, secret, squeeze, unsqueeze } = PARTS;
 const V = 1, INVITE = "capo-inch-live-invite", SIDE_KEY = "capo-inch-live", MOST = 400000;
@@ -8881,7 +8933,7 @@ function lockFor(g) {
       if (canon(m.options) !== canon(g.options) || !m.seed.startsWith(DEALT)) throw new Refusal("live", "the other browser sent another game");
       g.seed = m.seed; g.m = m; keepSide(m.seed, g.side);
       T.begin(m, ["you"]);
-      toast("Your browser took the game from your friend's, where it stands now.");
+      toast(`${wording().keeper} took the game from your friend's, where it stands now.`);
     },
     paused: (on, who) => { toast(on ? (who === g.side ? "You paused the clock for you both." : "Your friend paused the clock.") : who === g.side ? "The clock runs again." : "Your friend started the clock again."); T.refresh(); },
     stop: (text) => { end(); stopped(text); },
@@ -8955,7 +9007,7 @@ function alone() {
 function noPath() {
   end();
   const box = el("div", undefined, "stack");
-  box.append(el("p", "No direct path was found between the two browsers. About one pair of networks in five needs a relay, which this site does not have yet."));
+  box.append(el("p", `No direct path was found between the two of you. About one pair of networks in five needs a relay, which ${wording().site} does not have yet.`));
   if (game?.seed && T.match?.seed === game.seed) box.append(el("p", "The game waits here as it stands. Try again, or play on alone."), button("Try again", "main", () => invite()), button("Play on alone", "quiet", () => { closeSheet(); alone(); }));
   else box.append(el("p", "Play on your own instead, or try again from another network."));
   sheet("Not joined", box);
@@ -9013,7 +9065,7 @@ function copyRow(url, what) {
 
 /** Invite a friend: to a new game on these rules (from a game of your own not yet begun), or back into the live game after a drop. */
 async function invite() {
-  if (!canLive()) { toast("This browser cannot play live."); return; }
+  if (!canLive()) { toast(`${wording().keeper} cannot play live.`); return; }
   const p = T.match?.position;
   if (!p?.live) return;
   if (!p.people) game = { id: newId(), side: "host", seat: 0, options: { ...T.match.options, people: 2 }, seed: null, m: null, lock: null, alone: false };
@@ -9029,7 +9081,7 @@ async function invite() {
     await gathered(pc);
     const terms = new TextEncoder().encode(canon({ v: V, options: g.options, seed: g.seed, side: g.side }));
     url = `${(await makeLink("inch", g.id, terms)).replace("#t=", "#i=")}&o=${blobOf(await makeLink("inch", g.id, await squeeze(pc.localDescription.sdp)))}`;
-  } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : "This browser could not make an invitation for live play."; } return; }
+  } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : `${wording().keeper} could not make an invitation for live play.`; } return; }
   if (wire !== w) return;
   w.waiting = true;
   const reply = el("textarea"), named = el("label", undefined, "stack"), status = el("p", "", "line");
@@ -9090,7 +9142,7 @@ async function arrive(hash) {
   ask(inv);
 }
 function ask(inv) {
-  if (!canLive()) { sheet("Play live", el("p", "This browser cannot play live.")); return; }
+  if (!canLive()) { sheet("Play live", el("p", `${wording().keeper} cannot play live.`)); return; }
   const back = !!inv.seed, box = el("div", undefined, "stack");
   box.append(el("p", back ? "Your friend asks you back into your live game of An Inch of Ink." : `Your friend asks you to play An Inch of Ink live with them, in real time: ${about(inv.options)} You each play a nation; the bots play the rest.`), el("small", PRIVACY), el("small", FAIR_RT));
   const row = el("div", undefined, "go"), go = button(back ? "Join again" : "Play live", "main", () => reply(inv, box));
@@ -9113,7 +9165,7 @@ async function reply(inv, box) {
     await pc.setLocalDescription(await pc.createAnswer());
     await gathered(pc);
     url = (await makeLink("inch", g.id, await squeeze(pc.localDescription.sdp))).replace("#t=", "#a=");
-  } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : "This browser could not answer the invitation."; } return; }
+  } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : `${wording().keeper} could not answer the invitation.`; } return; }
   if (wire !== w) return;
   say.textContent = "Send this reply to your friend. You are joined as soon as they open it.";
   box.append(...copyRow(url, "reply"), el("p", "Waiting for your friend...", "line"), button("Not now", "quiet", () => { end(); closeSheet(); }));
@@ -9159,9 +9211,11 @@ const { NONE, boardOf, cellsOf, goalOf, growth, inch, liveBoardFor, poolLimit, s
 const { choose, thinking } = $m[15];
 const { LOW } = $m[13];
 const { $, NAMES, PAPER, RGB, createTable, radio, toast } = $m[16];
-const { hexBoard } = $m[48];
-const { board: liveBoard, continueText, ending: liveEnding, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[49];
-const { begun: liveBegun, inchPlay } = $m[53];
+const { hexBoard } = $m[49];
+// words hook (p21-table): click or tap, the app or this browser (site/words.js)
+const { wording } = $m[48];
+const { board: liveBoard, continueText, ending: liveEnding, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[50];
+const { begun: liveBegun, inchPlay } = $m[54];
 
 const SHARE = { quarter: "Quarter", third: "A third", half: "Half", most: "Most", all: "All" }, HILL = [201, 178, 140];
 const cells = (n) => `${n} ${n === 1 ? "cell" : "cells"}`, place = (to) => (to === NONE ? "empty land" : NAMES[to]);
@@ -9285,7 +9339,7 @@ const table = createTable({
   switches: [], // all of Custom's switches are choices above, so each shows only with the clock it belongs to
   fresh: (T) => { liveLeave(); liveHold(T); liveBegun(T); },
   more: record,
-  rules: (classic, p) => (p ? p.live : classic || style === "ours") ? liveRules(p, !p && style === "ours") : ((p ? p.rule.growth === "rising" : classic) ? ["Your strength is one pool. The number on your tower shows it. It grows every turn: 3, and 1 for every 3 cells you hold, and a little more each round for everyone.", "Tap empty land or a rival, or choose it in the list, then choose how much to pour: the cells you would take light up. What is left comes back to you.", "Hills cost 2, other ground 1. A rival's land costs more when they hold a lot of strength on little land.", "The tower only shows whose land it is. If it is taken it moves.", "Reach the gold mark on the bar to win. If nobody has after 40 rounds, the most land wins.", "Whoever moves first changes every round. With three, the order of each round is drawn.", "Keys: 1 to 4 choose how much, Tab and arrows choose where, Enter pours, W waits, U takes back."] : ["Your strength is one pool. The number on your tower shows it. It grows every turn: land grows it, and saving a little more.", "Tap empty land or a rival, or choose it in the list, then choose how much to pour: the cells you would take light up. What is left comes back to you.", "Hills cost 2, other ground 1. A cell with four of yours around it costs half.", "A rival's land costs more when they hold a lot of strength on little land. A home costs 3 more.", "Land cut off from your tower falls at the start of your turn. If your tower is taken, it moves to your largest piece of land.", "Reach the gold mark on the bar to win, or hold the most land after the last round. Whoever moves first changes every round.", "Keys: 1, 2, 3 choose how much, Tab and arrows choose where, Enter pours, W waits, U takes back."]),
+  rules: (classic, p) => (p ? p.live : classic || style === "ours") ? liveRules(p, !p && style === "ours") : ((p ? p.rule.growth === "rising" : classic) ? ["Your strength is one pool. The number on your tower shows it. It grows every turn: 3, and 1 for every 3 cells you hold, and a little more each round for everyone.", `${wording().Tap} empty land or a rival, or choose it in the list, then choose how much to pour: the cells you would take light up. What is left comes back to you.`, "Hills cost 2, other ground 1. A rival's land costs more when they hold a lot of strength on little land.", "The tower only shows whose land it is. If it is taken it moves.", "Reach the gold mark on the bar to win. If nobody has after 40 rounds, the most land wins.", "Whoever moves first changes every round. With three, the order of each round is drawn.", "Keys: 1 to 4 choose how much, Tab and arrows choose where, Enter pours, W waits, U takes back."] : ["Your strength is one pool. The number on your tower shows it. It grows every turn: land grows it, and saving a little more.", `${wording().Tap} empty land or a rival, or choose it in the list, then choose how much to pour: the cells you would take light up. What is left comes back to you.`, "Hills cost 2, other ground 1. A cell with four of yours around it costs half.", "A rival's land costs more when they hold a lot of strength on little land. A home costs 3 more.", "Land cut off from your tower falls at the start of your turn. If your tower is taken, it moves to your largest piece of land.", "Reach the gold mark on the bar to win, or hold the most land after the last round. Whoever moves first changes every round.", "Keys: 1, 2, 3 choose how much, Tab and arrows choose where, Enter pours, W waits, U takes back."]),
 });
 inchPlay(table); // live play of the real-time game between two browsers (site/inchplay.js)
 

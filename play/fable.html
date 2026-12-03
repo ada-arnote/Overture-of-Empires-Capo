@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ptwU1Dfv7WAACRNwFrCSRGwzaVFO1IG1Nhb74IzeiG8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YhpMK1C69RrGhQxPB17wMddqsBnaIEuEW2GL8M0nyA0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The Island Fable · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3787,7 +3787,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.10.13";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "839e6762";
+const BUILD = "2a89cd42";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -5915,6 +5915,38 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
+$m[49] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The few words a table page says differently in the app and on the website, and with a mouse or a finger.
+// The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
+// A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
+const { bridge } = $m[34];
+
+/** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
+function wordsFor(app, touch) {
+  return Object.freeze({
+    app, touch,
+    tap: touch ? "tap" : "click", Tap: touch ? "Tap" : "Click", tapping: touch ? "tapping" : "clicking", Tapping: touch ? "Tapping" : "Clicking",
+    zoom: touch ? "Pinch with two fingers to zoom, and drag the map." : "Scroll to zoom, and drag the map.",
+    here: app ? "in the app" : "in this browser", // where games and settings are kept
+    keeper: app ? "The app" : "This browser", // what keeps them, at the start of a sentence
+    site: app ? "the app" : "this site",
+    brand: app ? "Overture of Empires" : "Overture of Empires: Capo",
+    home: app ? "home.html" : "./", // All games: the app's own Home, or the website's front page
+  });
+}
+
+/** Is the main pointer a finger? */
+const touchOf = (host = globalThis) => { try { return !!host.matchMedia?.("(pointer: coarse)").matches; } catch { return false; } };
+
+let now = wordsFor(!!globalThis.bridge, touchOf());
+/** The words as best known now. */
+const wording = () => now;
+/** The words once the bridge has answered. */
+const wordingReady = (b = bridge, host = globalThis) => Promise.resolve().then(() => b.info()).then((i) => i?.kind === "desktop", () => false).then((app) => (now = wordsFor(app, touchOf(host))));
+
+$x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady;
+return $x; })({});
 $m[17] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
@@ -5939,6 +5971,8 @@ const { liveLink } = $m[42];
 const { shareView, shelfView } = $m[43];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
 const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[46];
+// words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
+const { wording, wordingReady } = $m[49];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -5970,7 +6004,7 @@ const FAMILY = {
   inch: "real-time territory games played in a browser, where borders creep across a map as strength grows",
 };
 /** The save promise, said beside the save controls. */
-const SAVED = "Your games are kept only in this browser and are never sent anywhere. Save to a file to keep a copy or move it.";
+const SAVED = () => `Your games are kept only ${wording().here} and are never sent anywhere. Save to a file to keep a copy or move it.`;
 const familyLine = (key) => FAMILY[key] && `Inspired by the family of games such as ${FAMILY[key]}. Not affiliated with or endorsed by the makers of any of them: the rules text, names and art are our own.`;
 const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* files still work */ } };
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -6201,7 +6235,7 @@ function createTable(G) {
   let gateSoon = 0, presetKids = null;
   const gateSay = (why, land = false) => { clearTimeout(gateSoon); gateLine.textContent = ""; if (why) gateSoon = setTimeout(() => { gateLine.textContent = why; if (land) gateLine.focus(); }, 50); };
   /** A new game outside the target: nothing is started, and the line says why. */
-  const refuse = (why) => { sheet("Not on this site", el("p", why)); };
+  const refuse = (why) => { sheet(`Not in ${wording().site}`, el("p", why)); };
   const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
   /** Is this game played on a clock? Then there are no turns: no turn keys, no taking back, no turn banner. */
   function realtime(p = T.match?.position) {
@@ -6569,7 +6603,7 @@ function createTable(G) {
     next();
   }
   /** why: the gate's line, for a table outside the target, opened as a replay to watch: no seat is yours, and nothing is kept. */
-  function begin(m, k, link = null, from = -1, look = T.look, why = "", land = false) {
+  function begin(m, k, link = null, from = -1, look = T.look, why = "", landOn = false) {
     run++;
     T.look = look;
     T.hurry = false;
@@ -6577,7 +6611,7 @@ function createTable(G) {
     ready = null;
     skip.hidden = true;
     Object.assign(T, { demo: false, busy: false, catching: false, match: m, kinds: k, link, watching: !!why });
-    gateSay(why, land); // gate hook: written a moment after, so a screen reader says it
+    gateSay(why, landOn); // gate hook: written a moment after, so a screen reader says it
     live.begun(); // livelink hook
     real = null; storyN = 0;
     G.fresh?.(T);
@@ -6614,7 +6648,7 @@ function createTable(G) {
   function attract() {
     dress(setup.look);
     run++;
-    real = null; storyN = 0;
+    real = null; storyN = 0; land = [];
     gateSay("");
     Object.assign(T, { demo: true, busy: false, watching: false, link: null, hurry: false, kinds: Array(Math.max(...many)).fill("easy"), match: createMatch(G.game, { seed: "title " + (run % 9), options: { ...chosen(), seats: Math.max(...many) } }) });
     G.changed?.(T);
@@ -6641,9 +6675,11 @@ function createTable(G) {
     // land over time, each band marked with its emblem and name where it is widest, so the colours are not needed to read it
     c.id = "chart"; c.width = 880; c.height = 280;
     const x = c.getContext("2d"), px = (i) => (land.length < 2 ? 0 : (i / (land.length - 1)) * c.width), py = (v) => c.height - (v / n) * c.height;
-    let base = land.map(() => 0);
-    const marks = land[0].map((_, s) => {
-      const up = land.map((l, i) => base[i] + l[s]), wide = up.reduce((b, v, i) => (v - base[i] > up[b] - base[b] ? i : b), 0);
+    // only the seats that played: the list is cut to them, whatever was kept before the game began
+    const seats = names ? names.length : T.kinds.length, played = land.map((l) => l.slice(0, seats));
+    let base = played.map(() => 0);
+    const marks = played[0].map((_, s) => {
+      const up = played.map((l, i) => base[i] + l[s]), wide = up.reduce((b, v, i) => (v - base[i] > up[b] - base[b] ? i : b), 0);
       x.beginPath(); up.forEach((v, i) => (i ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v)))); for (let i = land.length - 1; i >= 0; i--) x.lineTo(px(i), py(base[i])); x.closePath();
       x.fillStyle = `rgb(${RGB[s]})`; x.fill(); x.strokeStyle = "#0d1623"; x.lineWidth = 2; x.stroke();
       const mark = { s, at: Math.min(c.width - 150, Math.max(8, px(wide) - 40)), y: (py(up[wide]) + py(base[wide])) / 2, room: py(base[wide]) - py(up[wide]) };
@@ -6678,7 +6714,7 @@ function createTable(G) {
     // what next: the same three in the same places every time, then two smaller ones
     const go = el("div", undefined, "go ends"), all = el("a", "All games", "quiet"), change = el("button", "Change setup", "quiet"), again = el("button", "Rematch", "main");
     const minor = el("div", undefined, "go minor"), look = el("button", "See the board", "text"), steps = el("button", "Step through the game", "text"), copyIt = el("button", "Copy result", "text"), text = resultText(G.title, rows);
-    all.href = "./";
+    all.href = wording().home; // words hook: the app's Home, or the website's front page
     change.type = again.type = look.type = steps.type = copyIt.type = "button";
     steps.onclick = () => { closeSheet(); panel(); moment(0); storyRange.focus(); };
     again.onclick = () => { closeSheet(); restart(); };
@@ -6758,12 +6794,12 @@ function createTable(G) {
     add("Save to a file", save);
     add("Community shelf", shelf); // shelf hook
     if (T.match.list.length) add("Share to the shelf", share); // shelf hook
-    box.append(el("p", SAVED, "about"), el("hr"));
+    box.append(el("p", SAVED(), "about"), el("hr"));
     sure("Start again with the same players", restart);
     sure("Leave to the title", home);
     return box;
   }
-  /** Each setting is kept in this browser and takes effect at once. */
+  /** Each setting is kept in this browser (or the app) and takes effect at once. */
   function settingsTab() {
     const box = el("div", undefined, "set"), vol = el("input"), volLine = el("label", undefined, "line");
     const row = (label, get, set, items) => {
@@ -6803,7 +6839,7 @@ function createTable(G) {
     const box = el("div", undefined, "stack"), src = el("a", "Read the source code"), where = el("p", /^https:\/\//.test(SOURCE_URL) ? undefined : "The source address is not set in this copy yet.");
     src.href = SOURCE_URL;
     box.append(
-      el("p", `${G.title}, one of the table games of Overture of Empires: Capo, made by Arnote Studios. Version ${VERSION}, build ${BUILD}.`),
+      el("p", `${G.title}, one of the table games of ${wording().brand}, made by Arnote Studios. Version ${VERSION}, build ${BUILD}.`),
       ...(G.family || familyLine(G.key) ? [el("p", G.family || familyLine(G.key))] : []),
       where,
       el("p", "Free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later): you may read, change and share it, and a changed copy that others use over a network must offer them its source."),
@@ -6914,7 +6950,7 @@ function createTable(G) {
     back.type = fresh.type = "button";
     back.onclick = () => { closeSheet(); begin(k.m, k.kinds, null, -1, k.look); };
     fresh.onclick = () => { closeSheet(); go(); };
-    box.append(el("p", `You have a game in progress: ${when}. This browser keeps one game at a time, so ${what.toLowerCase()} takes its place and that game is lost.`), back, fresh);
+    box.append(el("p", `You have a game in progress: ${when}. ${wording().keeper} keeps one game at a time, so ${what.toLowerCase()} takes its place and that game is lost.`), back, fresh);
     sheet("Replace your game?", box, "Back");
     back.focus();
   }
@@ -6925,8 +6961,11 @@ function createTable(G) {
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
   $("quick").onclick = () => { if (offer().none) return; lesson?.first(fast) || replacing(fast); };
-  presetKids = [G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`, ...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not "))].map((x) => el("span", x));
+  presetKids = [el("span", G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`)];
   $("preset").replaceChildren(...presetKids);
+  // words hook (p21-table): the line that says whose game this is not goes to the page's foot, smaller, and stays in view there
+  const legal = [...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not ")), ...(G.inspired?.match(/Not affiliated[^.]*\.(?: Our own[^.]*\.)?/) || [])][0];
+  if (legal) { const at = el("span", legal, "legal"); at.id = "legal"; at.style.fontSize = ".86em"; $("foot").prepend(at); }
   linkButton.onclick = linkSheet;
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };
@@ -7007,6 +7046,15 @@ function createTable(G) {
   });
   addEventListener("resize", place);
   footer();
+  // words hook (p21-table): in the app the title says Overture of Empires and All games goes to the app's Home; on the website, as before
+  const brandWords = () => {
+    const w = wording(), top = $("title").querySelector(".eyebrow")?.firstChild;
+    if (top?.nodeType === 3) top.nodeValue = top.nodeValue.replace(/Overture of Empires(: Capo)?/, w.brand);
+    document.title = document.title.replace(/Overture of Empires(: Capo)?$/, w.brand);
+    for (const a of $("title").querySelectorAll(".links a")) if (/^(\.\/|home\.html)$/.test(a.getAttribute("href"))) a.href = w.home;
+  };
+  brandWords();
+  wordingReady().then(brandWords);
   apply();
   titleCard();
   resumeButton();
@@ -7025,7 +7073,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[49] = (($x) => {
+$m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
 const { LOOKS, canDraw, createBoard } = $m[18];
@@ -7172,7 +7220,9 @@ const { villageName } = $m[5];
 const { ISLANDS, SEAS, island, open, step, stepOf } = $m[6];
 const { createMatch } = $m[7];
 const { $, NAMES, PAPER, RGB, createTable, el, radio, sheet, toast } = $m[17];
-const { hexBoard } = $m[49];
+const { hexBoard } = $m[50];
+// words hook (p21-table): click or tap, the app or this browser (site/words.js)
+const { wording } = $m[49];
 
 const SEA = [72, 110, 122], SHALLOW = [98, 138, 146], GRASS = [[150, 186, 104], [142, 180, 98], [158, 190, 112]], RANK = ["", "Scout", "Guard", "Captain", "Marshal"];
 let source = null, where = null, build = "raise", give = null, sure = false; // source: "h12" a hall, "u7" a unit; give: the concede button, sure: tapped once
@@ -7193,6 +7243,12 @@ const weight = { Take: 0, Claim: 1, Clear: 2, Join: 3, Stand: 4, "Fort at": 5, "
 const worth = (p, m) => weight[verb(p, m)] * 100 - (p.hall[m.to] ? 60 : 0) - (p.owner[m.to] !== NONE && p.owner[m.to] !== p.seat ? p.unit[m.to] * 10 : 0);
 /** A hex in words: whose it is and what stands on it. */
 const whatAt = (p, i) => [p.owner[i] === NONE ? "No one's" : p.owner[i] === p.seat ? "Yours" : NAMES[p.owner[i]], p.hall[i] ? "village" : p.unit[i] ? RANK[p.unit[i]].toLowerCase() : p.fort[i] ? "fort" : p.farm[i] ? "farm" : p.tree[i] ? (p.tree[i] === WOOD ? "wood" : "cairn") : ""].filter(Boolean).join(", ");
+/** Which border a hex of yours, or no one's, is on: "on the border with Rust", or "" inland. A plain hint beside its grid code. */
+const borderOf = (p, i) => {
+  if (p.owner[i] !== NONE && p.owner[i] !== p.seat) return "";
+  const them = [...new Set(boardOf(p).near[i].map((m) => p.owner[m]))].filter((o) => o !== NONE && o !== p.seat && o >= 0).sort((a, b) => a - b);
+  return them.length ? `on the border with ${them.map((o) => NAMES[o]).join(" and ")}` : "";
+};
 /** What guards a hex best, and from where: a unit, a fort or a village on it or beside it. */
 function guardOf(p, c) {
   let n = 0, at = -1;
@@ -7544,12 +7600,12 @@ const T = createTable({
     radio($("sources"), sources.map((s) => {
       const c = Number(s.slice(1));
       if (s[0] === "h") { const x = ts.find((y) => y.hall === c); return { value: s, label: villageName(p, c), note: `${nameOf(p, c)}: ${x.purse} coin, ${x.net >= 0 ? "+" : ""}${x.net} a turn` }; }
-      return { value: s, label: `${RANK[p.unit[c]]} ${nameOf(p, c)}`, note: `costs ${upkeepOf(p, p.unit[c])} a turn` };
+      return { value: s, label: `${RANK[p.unit[c]]} ${nameOf(p, c)}`, note: [`costs ${upkeepOf(p, p.unit[c])} a turn`, borderOf(p, c)].filter(Boolean).join(", ") };
     }), source, (v) => { source = source === v ? null : v; where = null; T.refresh(); });
     $("builds").hidden = kinds.length < 2;
     radio($("builds"), kinds.map((k) => ({ value: k, label: { raise: "Scout", fort: "Fort", farm: "Farm" }[k], note: String(costOf(p, { do: k }, t || { cells: [] })) })), build, (v) => { build = v; where = null; T.refresh(); });
     $("wheres").hidden = !list.length;
-    radio($("wheres"), list.map((m) => ({ value: m.to, label: `${verb(p, m)} ${nameOf(p, m.to)}${m.sea ? " by boat" : ""}`, note: `${whatAt(p, m.to)}${p.owner[m.to] !== p.seat && guardOf(p, m.to).n ? `, guard ${guardOf(p, m.to).n}` : ""}`, rgb: p.owner[m.to] === NONE ? PAPER[0] : RGB[p.owner[m.to]] })), where, (v) => { where = v; T.refresh(); });
+    radio($("wheres"), list.map((m) => ({ value: m.to, label: `${verb(p, m)} ${nameOf(p, m.to)}${m.sea ? " by boat" : ""}`, note: [whatAt(p, m.to), p.owner[m.to] !== p.seat && guardOf(p, m.to).n ? `guard ${guardOf(p, m.to).n}` : "", borderOf(p, m.to)].filter(Boolean).join(", "), rgb: p.owner[m.to] === NONE ? PAPER[0] : RGB[p.owner[m.to]] })), where, (v) => { where = v; T.refresh(); });
     const m = list.find((x) => x.to === where);
     $("do").disabled = !m;
     $("do").replaceChildren(m ? `${verb(p, m)} ${nameOf(p, m.to)}` : source && list.length ? "Choose where" : sources.length ? "Choose a village or unit" : "Nothing to do");
@@ -7579,13 +7635,13 @@ const T = createTable({
     "Land that is joined up is a territory. Each has one village and its own purse, the number on the tower.",
     ...((p ? p.rule.start === "dealt" : classic) ? [`Every side starts with the same coin, shared among its villages by their land. Of two or three players, all but the second start ${EDGE} richer, because the second strikes first after the truce. Of four, the first starts ${startEdge(4, 0)} richer, and of five ${startEdge(5, 0)}, because it moves last in round 2. Each side is paid at the start of its own turn, so your purses look fuller than a rival's while it waits.`] : []),
     `Every turn a territory earns 1 coin for each hex without a wood${p?.farms ? ", and 3 for each farm" : ""}, and pays its units: ${[1, 2, 3, 4].slice(0, p ? p.rule.ranks : 4).map((r) => `${upkeepOf(p || { rule: { wages: SWITCHES.wages.normal } }, r)} for a ${RANK[r].toLowerCase()}`).join(", ")}. If it cannot pay, all its units disband and leave a cairn, which grows into a wood.`,
-    `${p && p.rule.actions < 99 ? `You have ${p.rule.actions} actions a turn.` : "Act as often as you like, then end your turn."} Tap a village to raise a scout for ${p ? raiseOf(p) : 8}${p?.rule.fort ? ` or build a fort for ${p.rule.fort}` : ""}, or tap a unit to move it, then tap where.`,
+    `${p && p.rule.actions < 99 ? `You have ${p.rule.actions} actions a turn.` : "Act as often as you like, then end your turn."} ${wording().Tap} a village to raise a scout for ${p ? raiseOf(p) : 8}${p?.rule.fort ? ` or build a fort for ${p.rule.fort}` : ""}, or ${wording().tap} a unit to move it, then ${wording().tap} where.`,
     "A unit moves anywhere in its territory, or takes a hex beside it. Two units on one hex join: scout and scout make a guard, and so on up to the top rank.",
     (p ? p.rule.walk === "free" : classic) ? "Moving inside your own land does not use a unit up, so two units can join and still strike. Taking land or clearing a wood ends its turn; a new scout can act at once." : "Each unit moves once a turn.",
     "A unit guards its own hex and every hex beside it. A village guards like a scout and a fort like a guard. You need a higher rank to take guarded land; a marshal can take anything.",
     "Woods earn nothing and spread over empty land. A unit that steps in clears them, and its move is done.",
     "Cut a rival's land in two, and the part without the village starts with no money. Take a village, and its purse is lost.",
-    "With a village or unit chosen, each guarded rival hex beside its land shows its guard as a number: red where that village or unit cannot take it. Tapping one says what guards it and what rank it takes.",
+    `With a village or unit chosen, each guarded rival hex beside its land shows its guard as a number: red where that village or unit cannot take it. ${wording().Tapping} one says what guards it and what rank it takes.`,
     "The move panel shows the chosen village's purse, what it earns and pays, and what the move you are aiming would leave, before you pay for it. A purse turning red on the map cannot pay next turn, and End turn names such a village once before it goes on.",
     "The voyage, on the title card, is a ladder of 24 islands in four seas against rivals that grow in number and skill. The menu's count so far shows what each player has taken, lost, raised and starved.",
     (p ? p.rule.goal === "last" : classic) ? `Win by being the last one standing. You may concede instead; a computer player concedes when one rival holds half the island and three times its land. ${p?.rule.limit ? "After the last round" : `After ${SAFETY} rounds`}, the most land wins.` : "Reach the bright mark on the bar to win, or hold the most land after the last round.",
