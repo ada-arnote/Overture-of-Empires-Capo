@@ -124,8 +124,8 @@ export const DASH = new RegExp(`\\s*${String.fromCharCode(8212)}\\s*`, "g");
 const plain = (v) => (typeof v === "string" ? v.replace(DASH, ", ") : Array.isArray(v) ? v.map(plain) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)])) : v);
 /** A Capo game as a story to share: what it is, without the player's chats with the AI, the counsel asked, the orders and actions in hand, or this browser's notes. */
 export function storyOf(g) {
-  const { chats, counsel, edits, actions, orders, shelf, seen, told, ...rest } = g;
-  void chats, void counsel, void edits, void actions, void orders, void shelf, void seen, void told;
+  const { chats, counsel, edits, actions, orders, shelf, seen, told, tree, ...rest } = g; // branches hook: a shared story is one line, without its restore points
+  void chats, void counsel, void edits, void actions, void orders, void shelf, void seen, void told, void tree;
   return { ...rest, chats: [], counsel: [] };
 }
 /**

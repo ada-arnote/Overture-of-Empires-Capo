@@ -47,6 +47,8 @@ import { storyOf } from "../src/story/shelf.js";
 import { importView } from "./importer.js";
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
 import { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } from "./keyless.js";
+// branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
+import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } from "../src/story/branches.js";
 
 const KEEP = "capo-game-1";
 const $ = (id) => document.getElementById(id);
@@ -321,7 +323,7 @@ function takeStory(raw, id) {
   const go = async () => {
     const g = (await enter(raw?.world)) && checkSave(raw);
     if (!g) { toast("That story could not be read."); return draft ? choose(draft.scenario) : enter(); }
-    state = { ...g, shelf: id }; past = []; draft = null; save();
+    state = markTurn({ ...g, shelf: id }); past = []; draft = null; save(); // branches hook: a restore point where it begins
     $("start").classList.remove("open"); map.refresh(); play(); toast(convertNote(raw) || "Opened from the shelf. It is yours now: play on from here, or read its chronicle in the Ledger.");
   };
   if (load()?.state) sure("Open this story? It takes the place of the game kept in this browser. Save that one to a file first to keep it.", "Open the story", go); else go();
@@ -562,6 +564,7 @@ function begin() {
     custom: own ? { code, name: o.name.trim(), colour: o.colour, history: o.history.trim() } : null,
     character,
   });
+  markTurn(state); // branches hook: the first restore point
   past = []; draft = null; save();
   $("start").classList.remove("open"); map.refresh(); play(); guideOnce();
 }
@@ -773,6 +776,7 @@ function settleTurn(r, note = "") {
   remember(`turn ${state.turn}`);
   const { receipt } = closeTurn(state, r, geo(), pending.actions);
   if (pending.falls?.length) state.log[state.log.length - 1].falls = pending.falls.slice(0, 4); // the receipt names each backup route used
+  markTurn(state); // branches hook: a restore point at the start of the turn now beginning
   pending = null; save(); topBar(); ledgerTab = "events"; open("ledger"); map.refresh();
   endings(X, state.log[state.log.length - 1]); // keyless hook: an ambition met, or the end of a country
   if (picked && $("card").style.display === "block") card(world.provinces.get(picked)); // the card as the world now stands: no stale order
@@ -1115,12 +1119,66 @@ function gameSheet(box) {
     sharing = { type: "scenario", game: "capo", data: s, title: s.title, about: s.blurb, from: shelfFrom(), what: "this world as a scenario" }; open("shelf");
   }));
   const again = el("div", undefined, "row"); again.append(button("Show the guide", () => { open(null); guide(0); }));
-  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `Kept in this browser. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, ...keep.rows(state, past), // phase 4 hook: the save's size, the room left, the save promise
+  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `Kept in this browser. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
     el("h3", "Save the world as a scenario"), el("p", `A starting point others can play: today's date, who holds what, wars, treaties, story facts and might${state.custom ? `, and ${state.custom.name}` : ""}. Not your actions, chats or council.`, "note"), ...(state.credit ? [el("p", `It keeps the credit of the work this game began from. ${creditLine(state.credit)}`, "note")] : []), sTitle, sBlurb, sOpen, sRow,
     ...gameMore(X), // features hook: the scale of play, and the scenario's own beats
     aiPanel(route, toast), // how Capo reaches an AI: site/ai.js (p5-ai)
     el("p", AI_RULES, "note"), // phase 4 hook
     about(), shelfCredits()); // figures hook: the sculpted pieces' credit lines
+}
+
+// ---- branches hook: go back to the start of a turn, and the branches kept (src/story/branches.js). No AI is called. ----
+let allPoints = false;
+/**
+ * A new game in hand after going back or switching: the take-backs and the turn in hand let go. It must pass the
+ * check a save passes, but is taken exactly as it was kept, so going back gives that turn's game and nothing else.
+ */
+function onBranch(g, said) {
+  if (!checkSave(structuredClone(g))) return toast("That could not be read. Nothing has changed.");
+  state = g; past = []; pending = null; save();
+  topBar(); dock(); legend(); map.refresh(); open("game"); land($("branches"));
+  toast(said);
+}
+const branchName = (g) => branchRows(g).find((b) => b.on)?.name || "";
+function backTo(turn) {
+  if (calling) return toast("Wait for the AI first.");
+  const cost = goBackCost(state);
+  if (cost.why) return toast(cost.why);
+  sure(`Go back to the start of turn ${turn}? This line stays as a branch you can return to.${cost.name ? ` ${cost.name} will be dropped: ${MOST} branches at most. Pin it to keep it.` : ""}`, "Go back", () => {
+    const r = goBack(state, turn);
+    if (!r.game) return toast(r.why);
+    onBranch(r.game, `Back at turn ${turn}, on ${branchName(r.game)}.${r.dropped ? ` ${r.dropped} was dropped.` : ""}`);
+  });
+}
+function toBranch(id) {
+  if (calling) return toast("Wait for the AI first.");
+  const r = switchTo(state, id);
+  if (!r.game) return toast(r.why);
+  onBranch(r.game, `Now on ${branchName(r.game)}, turn ${r.game.turn}.`);
+}
+function branchView() {
+  const pts = pointsOf(state), rows = branchRows(state), back = el("ul", undefined, "list"), list = el("ul", undefined, "list"), shown = allPoints ? pts : pts.slice(0, 6);
+  back.setAttribute("aria-label", "Restore points");
+  back.append(...shown.map((p) => { const li = el("li"), b = button(`Turn ${p.turn}, ${fmtDate(p.date)}`, () => backTo(p.turn)); b.setAttribute("aria-label", `Go back to turn ${p.turn}, ${fmtDate(p.date)}`); li.append(b); return li; }));
+  list.setAttribute("aria-label", "Branches");
+  list.append(...rows.map((b) => {
+    const li = el("li"), name = Object.assign(el("input", undefined, "plain"), { type: "text", value: b.name, maxLength: 40 }), r = el("div", undefined, "row");
+    name.setAttribute("aria-label", `Name of branch, turn ${b.turn}`);
+    name.onchange = () => { rename(state, b.id, name.value); save(); name.value = branchRows(state).find((x) => x.id === b.id)?.name || name.value; toast("Renamed."); };
+    const pin = button("Pin", () => { pinBranch(state, b.id, !b.pinned); save(); open("game"); land($("branches")); });
+    pin.setAttribute("aria-pressed", String(b.pinned)); pin.setAttribute("aria-label", `Pin ${b.name}`);
+    if (b.on) r.append(el("b", "Playing now"));
+    else { const go = button("Switch", () => toBranch(b.id)); go.setAttribute("aria-label", `Switch to ${b.name}`); r.append(go); }
+    r.append(pin);
+    li.append(name, el("p", `Turn ${b.turn}, ${fmtDate(b.date)}.${b.head ? ` ${b.head}` : ""}`, "note"), r);
+    return li;
+  }));
+  const more = el("div", undefined, "row");
+  if (pts.length > 6) { const b = button(allPoints ? "Show fewer" : `Show all ${pts.length}`, () => { allPoints = !allPoints; open("game"); land($("points")); }); b.setAttribute("aria-expanded", String(allPoints)); more.append(b); }
+  const head = el("h3", "Go back"), bhead = el("h3", `Branches (${rows.length} of ${MOST})`);
+  head.id = "points"; bhead.id = "branches";
+  return [head, el("p", pts.length ? "Go back to the start of a turn. The line you leave stays as a branch. No AI is needed." : "No restore points yet. One is kept at the start of each turn.", "note"), ...(pts.length ? [back, more] : []),
+    bhead, el("p", `Each branch is a line of play, kept in this save. At most ${MOST}: the oldest unpinned one is dropped, with a warning first.`, "note"), list];
 }
 
 // ---- the guide: one turn, start to finish, pointing at each part of the screen; once, and again from the Game menu ----

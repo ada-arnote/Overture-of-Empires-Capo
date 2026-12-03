@@ -9,6 +9,9 @@
 //   if the browser still refuses: step 2 (6 whole turns, 1 take-back, 10 messages a chat), and if it refuses again
 //     the page says so and stays saying so until a save works. Nothing is lost quietly.
 // The chronicle, people, threads and every mission and attack record are never shortened.
+// Restore points (src/story/branches.js) thin too: step 1 keeps each branch's last 5 and every 10th turn before
+// them, step 2 only its last. Every branch stays, and can be switched to.
+import { trimTree } from "./branches.js";
 
 export const ROOM = { allow: 5000000, warn: 50, tight: 75 };
 export const STEPS = [{ past: 20, whole: 60, chat: 60 }, { past: 5, whole: 20, chat: 30 }, { past: 1, whole: 6, chat: 10 }];
@@ -37,11 +40,11 @@ export function compact(g, past, step) {
   let turns = 0, said = 0;
   g.log = g.log.map((t, i) => (i < cut && !t.short ? (turns++, shortTurn(t)) : t));
   for (const c of g.chats || []) { said += Math.max(0, c.messages.length - s.chat); c.messages = c.messages.slice(-s.chat); }
-  return { past: past.slice(-s.past), turns, said, undone: Math.max(0, past.length - s.past) };
+  return { past: past.slice(-s.past), turns, said, undone: Math.max(0, past.length - s.past), points: trimTree(g, step) };
 }
 /** What a step let go, in one sentence, or "" when it let nothing go. */
 export function compactNote(c) {
-  const parts = [c.turns && `${c.turns} older turn${c.turns > 1 ? "s are" : " is"} now kept in short`, c.undone && `${c.undone} take-back${c.undone > 1 ? "s" : ""} let go`, c.said && `${c.said} old chat message${c.said > 1 ? "s" : ""} let go`].filter(Boolean);
+  const parts = [c.turns && `${c.turns} older turn${c.turns > 1 ? "s are" : " is"} now kept in short`, c.undone && `${c.undone} take-back${c.undone > 1 ? "s" : ""} let go`, c.said && `${c.said} old chat message${c.said > 1 ? "s" : ""} let go`, c.points && `${c.points} restore point${c.points > 1 ? "s" : ""} let go`].filter(Boolean);
   return parts.length ? `To make room in this browser: ${parts.join(", ")}. The chronicle and every record of the rules are whole.` : "";
 }
 
