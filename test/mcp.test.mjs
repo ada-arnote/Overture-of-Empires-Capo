@@ -25,7 +25,9 @@ const TOKENS = { page: "a".repeat(48), client: "b".repeat(48) }, SITE = new URL(
 class Shelf { constructor() { this.m = new Map(); } getItem(k) { return this.m.has(k) ? this.m.get(k) : null; } setItem(k, v) { this.m.set(k, String(v)); } removeItem(k) { this.m.delete(k); } clear() { this.m.clear(); } }
 for (const k of ["localStorage", "sessionStorage"]) Object.defineProperty(globalThis, k, { value: new Shelf(), configurable: true, writable: true });
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const until = async (f, what) => { for (let i = 0; i < 200; i++) { if (f()) return; await sleep(10); } throw new Error(`never: ${what}`); };
+// A spawned script can take seconds to start while the machine is busy (a full npm test runs every file at once).
+const SPAWN = 15000;
+const until = async (f, what, ms = 2000) => { const end = Date.now() + ms; for (;;) { if (f()) return; if (Date.now() > end) throw new Error(`never: ${what}`); await sleep(10); } };
 
 // ---- a small world: Peru and Chile at war, with a third country beside them ----
 const P = { "PER-1": { name: "Tacna", country: "PER" }, "CHL-1": { name: "Arica", country: "CHL" }, "CHL-2": { name: "Santiago", country: "CHL" }, "BOL-1": { name: "La Paz", country: "BOL" } };
@@ -290,9 +292,9 @@ test("a reply's shape, and what an AI app may read of a game", () => {
 });
 
 test("the script itself: started by an AI app it speaks MCP on stdout only, and a second one passes its calls on to the first", async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "capo-bridge-")), file = path.join(dir, "tokens.json"), probe = createServer();
-  await new Promise((ok) => probe.listen(0, "127.0.0.1", ok));
-  const port = probe.address().port; await new Promise((ok) => probe.close(ok));
+  const dir = mkdtempSync(path.join(tmpdir(), "capo-bridge-")), file = path.join(dir, "tokens.json");
+  const freePort = async () => { const probe = createServer(); await new Promise((ok) => probe.listen(0, "127.0.0.1", ok)); const p = probe.address().port; await new Promise((ok) => probe.close(ok)); return p; };
+  let port = 0;
   const start = () => {
     const child = spawn(process.execPath, [script, "--port", String(port), "--tokens-file", file], { stdio: ["pipe", "pipe", "pipe"] }), out = [], err = [];
     let buf = "";
@@ -301,13 +303,19 @@ test("the script itself: started by an AI app it speaks MCP on stdout only, and 
     const send = (m) => child.stdin.write(`${JSON.stringify(m)}\n`), gone = new Promise((ok) => child.on("exit", ok));
     return { child, out, err, send, gone };
   };
-  const a = start();
-  let b = null;
+  // A port free when probed can be taken by another program before the script binds it: then it says so, and we try another.
+  let a = null, b = null;
+  for (let i = 0; i < 3 && !a; i++) {
+    port = await freePort(); a = start();
+    await until(() => /Capo bridge|in use/.test(a.err.join("")), "the script starts", SPAWN); // on a taken port it also waits up to 3 s for an answer
+    if (/in use/.test(a.err.join(""))) { await a.gone; a = null; }
+  }
+  assert.ok(a, "the script found a free port");
   try {
     a.send({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "0" } } });
     a.send({ jsonrpc: "2.0", method: "notifications/initialized" });
     a.send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-    await until(() => a.out.length === 2, `two answers from the script: ${a.err.join("")}`);
+    await until(() => a.out.length === 2, `two answers from the script: ${a.err.join("")}`, SPAWN);
     const got = a.out.map((l) => JSON.parse(l));
     assert.equal(got[0].result.serverInfo.name, "capo-bridge"); assert.equal(got[1].result.tools.length, 4);
     const tokens = JSON.parse(readFileSync(file, "utf8"));
@@ -317,7 +325,7 @@ test("the script itself: started by an AI app it speaks MCP on stdout only, and 
     assert.equal(hello.bridge, "capo-bridge");
     b = start(); // a second AI app starts its own: the port is taken, so it passes its calls on
     b.send({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "capo_state", arguments: {} } });
-    await until(() => b.out.length === 1, `an answer through the first: ${b.err.join("")}`);
+    await until(() => b.out.length === 1, `an answer through the first: ${b.err.join("")}`, SPAWN);
     assert.match(JSON.parse(b.out[0]).result.content[0].text, /has not told the bridge anything yet/);
     assert.match(b.err.join(""), /already running/);
   } finally {
