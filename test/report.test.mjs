@@ -103,3 +103,12 @@ test("seat table: the spread is best seat less worst seat, with its margin; real
   const g = playOne("glass", "ours", 2, 1);
   assert.ok(g.winners.length >= 1 && g.length > 0 && g.why);
 });
+
+test("seat table: --with switches expansions on, and a row without them keeps its own games", () => {
+  const rows = plan(["banners"], { styles: ["ours"], seats: [2], extra: ["events"] });
+  assert.deepEqual(rows.map((r) => [r.seats, r.extra]), [[2, ["events"]]]);
+  assert.throws(() => plan(["glass"], { extra: ["events"] }), /no expansion "events"/);
+  const on = playOne("banners", "ours", 2, 1, false, ["events"]), off = playOne("banners", "ours", 2, 1);
+  assert.deepEqual(playOne("banners", "ours", 2, 1, false, []), off);
+  assert.ok(on.winners.length >= 1 && on.length > 0);
+});
