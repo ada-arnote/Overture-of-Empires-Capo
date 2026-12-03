@@ -2,12 +2,13 @@
 // The desktop app's home (site/home.html): the games, the newest saves in the app, the importer, and the app itself.
 // It uses only the bridge calls that info().can names. On the website it is never linked; there the page keeps its
 // plain note that it is the app's home, with a link to the front page.
-// Saves: no game page opens a save it is handed. Each opens saves from its own list in the app (site/savelist.js), so
-// Continue links to the game and says where that list is.
+// Saves: each row under Continue links to its game with the save's id in the hash, "#open=<kind>/<file>.json". The page
+// checks the id and opens it the way its own list of saves does (site/savelist.js openHanded). Only the id goes in the
+// address, never the save itself.
 import { makeBridge } from "./bridge.js";
 import { VERSION } from "./config.js";
 import { guard } from "./guard.js";
-import { whenWords } from "./savelist.js";
+import { SAVE_ID, whenWords } from "./savelist.js";
 
 const PLAY = "../play/";
 
@@ -55,20 +56,14 @@ export function early(g) {
     h("p", {}, g.says));
 }
 
-// What each save is and where it opens. The words name the button on that game's page.
+// What each save is and where it opens.
 const TABLE = Object.fromEntries([...GAMES, ...EARLY].filter((g) => g.key !== "game").map((g) => [g.key, g.name]));
-const HOW = {
-  table: "There, choose Open a saved game.",
-  story: "There, open the Game menu, then choose Open a file.",
-  scenario: "There, on the first screen, choose Open a scenario file.",
-  campaign: "There, choose Campaign (early), then Open a campaign file.",
-  ledger: "There, open Your record in the menu, then choose Import.",
-};
 
-/** Where one save of the app's list opens: { kind, id, name, when, game, page, how }, or null for one no page takes. */
+/** Where one save of the app's list opens: { kind, id, name, when, game, page }, or null for one no page takes.
+ *  page holds the hash that hands the save to that page. */
 export function where(e) {
   const kind = typeof e?.id === "string" ? e.id.split("/")[0] : "", name = typeof e?.name === "string" ? e.name : "";
-  const at = (game, key) => ({ kind, id: e.id, name, when: Number(e.when) || 0, game, page: pageOf(key), how: HOW[kind] });
+  const at = (game, key) => (SAVE_ID.test(e.id) ? { kind, id: e.id, name, when: Number(e.when) || 0, game, page: `${pageOf(key)}#open=${e.id}` } : null);
   if (kind === "table") {
     const m = /^([a-z]+)-\d+$/.exec(name);
     return m && TABLE[m[1]] ? at(TABLE[m[1]], m[1]) : null;
@@ -90,8 +85,7 @@ export function saveRow(s, when = whenWords) {
   return h("li", { class: "h-save" },
     h("h3", {}, s.game),
     h("p", {}, `${s.name}. Saved ${when(s.when)}.`),
-    h("p", { class: "h-how" }, s.how),
-    h("a", { class: "btn ghost small", href: s.page }, "Go to the game", h("span", { class: "vh" }, `: ${s.game}, ${s.name}`)));
+    h("a", { class: "btn ghost small", href: s.page }, "Continue", h("span", { class: "vh" }, `: ${s.game}, ${s.name}`)));
 }
 
 /**
@@ -132,7 +126,7 @@ export function show(doc, d) {
   fill("early", EARLY.map(early));
   if (d.saves === null) { $("saves-say").textContent = d.can.includes("saves.list") ? "The app's saves could not be listed." : "This version of the app cannot list saves."; }
   else if (!d.saves.length) $("saves-say").textContent = "No saves in the app yet. A game you save shows here.";
-  else { $("saves-say").textContent = "Your newest saves, newest first. Each game opens its saves from its own list."; fill("saves", d.saves.map((s) => saveRow(s))); }
+  else { $("saves-say").textContent = "Your newest saves, newest first."; fill("saves", d.saves.map((s) => saveRow(s))); }
   $("version").textContent = `Version ${VERSION}.${d.version ? ` Desktop app ${d.version}.` : ""}`;
   $("update").textContent = d.update || (d.can.includes("update.status") ? "No word from the update check yet." : "This version of the app does not check for updates.");
 }

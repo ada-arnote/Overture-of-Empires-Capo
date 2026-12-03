@@ -8,7 +8,7 @@ import { LEGACY, LONG_MUSTER as S, chapterOf } from "../src/games/banners/legacy
 import { areaBoard } from "../src/games/areas.js";
 import { $, NAMES, el, radio, sheet, sign, toast } from "./table.js";
 import { SAVE_NAMES, saveTo } from "./bridge.js";
-import { pickSave } from "./savelist.js";
+import { pickSave, wayIn } from "./savelist.js";
 
 const KEY = "capo-banners-campaign", KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"]];
 const SWITCHED = { capitals: "Capitals are on", forts: "Forts can be built", leaders: "Leaders take the field" };
@@ -195,6 +195,8 @@ export const campaign = {
     file.onchange = () => { const f = file.files[0]; file.value = ""; if (f) f.text().then(opened); };
     document.body.append(file);
     $("campaign").onclick = hub;
+    // desktop hook (p19-continue): a campaign handed by the app's home (#open=campaign/<file>.json) opens as its list opens it
+    wayIn("campaign", { open: (data) => { opened(JSON.stringify(data)); } });
   },
   /** A campaign game that ends goes into the campaign's record at once. */
   seen(table, events) {

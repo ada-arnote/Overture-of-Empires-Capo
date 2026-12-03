@@ -106,3 +106,46 @@ export function pickSave(o) {
   };
   return typeof can === "boolean" ? go(can) : can.then(go);
 }
+
+// ---- a save handed to a page in its address: "#open=<kind>/<file>.json" (site/home.js's Continue, in the app) ----
+// Only an id comes in the address, never data. The shell checks the id again (desktop/saves.js parseId).
+
+/** A save id as the shell makes it: a kind, then a file of letters, digits and dashes. Nothing is decoded first. */
+export const SAVE_ID = /^(table|story|campaign|ledger|scenario)\/([A-Za-z0-9-]{1,64})\.json$/;
+const HANDED = "#open=";
+/** How each kind of save opens, on the pages that load the module that opens it: kind -> { only(entry), open(data, entry) }. */
+export const ways = new Map();
+export const wayIn = (kind, way) => { ways.set(kind, way); };
+
+/** The save a page is handed, as { id, kind, name }, or null: an id of a kind this page opens, that its only() keeps. */
+export function handed(hash, opens) {
+  if (typeof hash !== "string" || !hash.startsWith(HANDED)) return null;
+  const id = hash.slice(HANDED.length), m = SAVE_ID.exec(id), way = m && opens.get(m[1]);
+  if (!way) return null;
+  const e = { id, kind: m[1], name: m[2] };
+  return !way.only || way.only(e) ? e : null;
+}
+
+/**
+ * Opens the save handed in the page's address, in the app only (it can list and read saves), the way the page's own
+ * list opens it. The hash is taken off the address once read, so a reload does not open it again. On the web the hash
+ * is left alone and nothing opens.
+ * o: { opens: Map of kind -> way (default: ways), say(sentence), b, loc, hist }. Answers what it did:
+ * "none", "web", "refused", "failed" or "opened".
+ */
+export async function openHanded(o) {
+  const b = o.b || bridge, loc = o.loc || globalThis.location, hist = o.hist || globalThis.history, hash = loc?.hash || "";
+  if (!hash.startsWith(HANDED)) return "none";
+  let can = [];
+  try { can = (await b.info())?.can || []; } catch { /* no app to ask */ }
+  if (!can.includes("saves.read") || !can.includes("saves.list")) return "web";
+  if (loc.hash === hash) hist.replaceState(null, "", loc.pathname + loc.search);
+  const e = handed(hash, o.opens || ways);
+  if (!e) { o.say("That save does not open here."); return "refused"; }
+  let r;
+  try { r = await b.saves.read(e.id); } catch { r = null; }
+  if (failed(r)) { o.say(WHY[r?.error] || "This save is damaged."); return "failed"; }
+  const back = await (o.opens || ways).get(e.kind).open(r, e);
+  if (typeof back === "string") o.say(back);
+  return "opened";
+}

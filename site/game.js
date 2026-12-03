@@ -30,7 +30,7 @@ import { guard } from "./guard.js";
 import { aiHost } from "./aimore.js";
 import { SAVE_NAMES, saveTo } from "./bridge.js";
 // desktop hook (p14-open): in the app, opening a save lists the app's saves first
-import { pickSave } from "./savelist.js";
+import { openHanded, pickSave, wayIn } from "./savelist.js";
 import { checkPack } from "../src/story/plugins.js";
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
 import { backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } from "./realm.js";
@@ -389,6 +389,15 @@ const nextRow = (label, ok, to) => { const r = el("div", undefined, "row"); r.ap
 // can the wizard jump ahead to step i? only when every step before it is done
 function ready(i) { return (i <= 1 || !countryProblem()) && (i <= 2 || !youProblem()); }
 
+/** A scenario, pack or setting from a file or the app's saves. */
+async function scenarioIn(raw) {
+  if (JSON.stringify(raw).length > 400000) return toast("That save is too big to be a scenario.");
+  if (raw?.kind === "capo-pack") return openPack(raw); // plugins hook
+  // presets hook: a setting file becomes a scenario on its own world; a scenario is checked against the world it is set on
+  if (raw?.kind === "capo-setting") { const c = checkSetting(raw); if (!c.ok) return toast(c.why); raw = { ...settingScenario(c.setting, "first"), kind: "capo-scenario", v: 1, id: `file-${c.setting.id}` }; }
+  return takeScenario(raw); // shelf hook: the same way in as a scenario from the shelf
+}
+
 function stepScenario(box) {
   const kept = load(), list = el("div", undefined, "modes"), mine = shelf();
   let head = "";
@@ -409,13 +418,6 @@ function stepScenario(box) {
     if (f.size > 400000) return toast("That file is too big to be a scenario.");
     let raw; try { raw = JSON.parse(await f.text()); } catch { return toast("That file is not a Capo scenario."); }
     return scenarioIn(raw);
-  };
-  const scenarioIn = async (raw) => {
-    if (JSON.stringify(raw).length > 400000) return toast("That save is too big to be a scenario.");
-    if (raw?.kind === "capo-pack") return openPack(raw); // plugins hook
-    // presets hook: a setting file becomes a scenario on its own world; a scenario is checked against the world it is set on
-    if (raw?.kind === "capo-setting") { const c = checkSetting(raw); if (!c.ok) return toast(c.why); raw = { ...settingScenario(c.setting, "first"), kind: "capo-scenario", v: 1, id: `file-${c.setting.id}` }; }
-    return takeScenario(raw); // shelf hook: the same way in as a scenario from the shelf
   };
   const openRow = el("div", undefined, "row"); openRow.append(button("Open a scenario file", () => pickSave({ kind: "scenario", show: (v) => savesDialog("Open a scenario", v), open: scenarioIn, elsewhere: () => file.click() })), button("Community shelf", shelfStart), button("Import from another game", importStart), file); // shelf hook; import hook
   for (const [title, what] of SOON) { const l = el("label"), t = el("span"); l.style.opacity = ".55"; t.append(el("b", `${title}: coming soon`), el("small", what)); l.append(t); list.append(l); }
@@ -1093,10 +1095,28 @@ function about() {
   return p;
 }
 
+/** A saved game, from a file or from the app's saves, in place of the game in hand or of the first screen. */
+async function take(raw, not = "That file is not a Capo game.") {
+  try {
+    const s = (await enter(raw?.world)) && checkSave(raw);
+    if (!s) { if (state) await enter(state.world); else if (draft) await choose(draft.scenario); else await enter(); throw new Error(); }
+    state = s; past = []; draft = null; save(); toast(convertNote(raw) || "Opened.");
+    $("start").classList.remove("open"); if (sheet) open(null); play();
+  } catch { toast(not); }
+}
+// desktop hook (p19-continue): a story or scenario handed by the app's home (#open=story/<file>.json) opens as its list opens
+// it; over a game in hand, asked first, as Open a file and New game ask
+wayIn("story", { open: (raw) => {
+  const go = () => take(raw, "That save is not a Capo game.");
+  if (state) sure("Open this saved game? It takes the place of this one. Save this one to a file first to keep it.", "Open the saved game", go); else go();
+} });
+wayIn("scenario", { open: (raw) => {
+  if (!state) return void scenarioIn(raw);
+  sure("Open this scenario? You leave this game. It stays saved until you begin another.", "Open the scenario", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); scenarioIn(raw); }); });
+} });
+
 function gameSheet(box) {
   const file = el("input"); file.type = "file"; file.accept = ".json,application/json"; file.hidden = true;
-  // a saved game, from a file or from the app's list
-  const take = async (raw, not = "That file is not a Capo game.") => { try { const s = (await enter(raw?.world)) && checkSave(raw); if (!s) { await enter(state.world); throw new Error(); } state = s; past = []; save(); toast(convertNote(raw) || "Opened."); open(null); play(); } catch { toast(not); } };
   file.onchange = async () => { const f = file.files[0]; if (!f) return; let raw; try { raw = JSON.parse(await f.text()); } catch { return toast("That file is not a Capo game."); } return take(raw); };
   const saves = el("div", undefined, "row");
   let opener = null;
@@ -1324,4 +1344,4 @@ async function start() {
 addEventListener("keydown", (e) => { if (e.key !== "Escape" || document.querySelector("dialog[open]")) return; if (guideAt >= 0) guide(-1); else if ($("card").style.display === "block") shutCard(); });
 guard();
 fictionCopy(); // phase 4 hook: what is copied out of the story says it is fiction
-start();
+start().then(() => openHanded({ say: toast }));

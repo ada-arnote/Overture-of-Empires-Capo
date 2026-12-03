@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The app's saves where a page opens a saved file (site/savelist.js): listed in the app, the file picker on the web.
+// The app's saves where a page opens a saved file (site/savelist.js): listed in the app, the file picker on the web;
+// and a save handed to a page by id in its address, from the app's home.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { listable, pickSave, savesList, sizeWords } from "../site/savelist.js";
+import { readFileSync } from "node:fs";
+import { SAVE_ID, handed, listable, openHanded, pickSave, savesList, sizeWords } from "../site/savelist.js";
+import { KINDS as SHELL_KINDS, MAX_NAME } from "../desktop/saves.js";
 
 /** A small fake page: enough of elements for the list, its buttons, and where the keyboard is. */
 function fakeDoc() {
@@ -207,4 +210,90 @@ test("every page that opens a saved file goes through the list, with its own kin
   const src = async (f) => readFile(new URL(`../site/${f}`, import.meta.url), "utf8");
   const FLOWS = [["game.js", "story"], ["game.js", "scenario"], ["table.js", "table"], ["legacy.js", "campaign"], ["ledger.js", "ledger"]];
   for (const [f, kind] of FLOWS) assert.match(await src(f), new RegExp(`pickSave\\(\\{\\s*kind: "${kind}"`), `${f} opens ${kind} saves through the list`);
+});
+
+// ---- a save handed in the address (#open=<kind>/<file>.json), from the app's home ----
+
+/** A page's address: its hash, and what replaceState did to it. */
+function fakeAddress(hash) {
+  const loc = { pathname: "/play/banners.html", search: "", hash }, hist = { calls: [], replaceState: (s, t, url) => { hist.calls.push(url); loc.hash = ""; } };
+  return { loc, hist };
+}
+const TABLE_ONLY = (key) => new Map([["table", { only: (e) => e.name.startsWith(`${key}-`) && /^\d+$/.test(e.name.slice(key.length + 1)), open: () => {} }]]);
+
+test("a handed id has the shell's shape, a kind the page opens, and is this game's", () => {
+  assert.deepEqual(SAVE_ID.source.match(/\(([a-z|]+)\)/)[1].split("|").sort(), [...SHELL_KINDS].sort(), "the same kinds as the shell");
+  assert.equal(MAX_NAME, 64);
+  const opens = TABLE_ONLY("banners");
+  assert.deepEqual(handed("#open=table/banners-12.json", opens), { id: "table/banners-12.json", kind: "table", name: "banners-12" });
+  assert.equal(handed("#open=story/capo-a-turn-2.json", opens), null, "a kind this page does not open");
+  assert.equal(handed("#open=table/glass-12.json", opens), null, "an id for another game");
+  assert.equal(handed("#open=table/banners-x.json", opens), null, "not one of this game's saves");
+  for (const trick of ["#open=table/../banners-12.json", "#open=table/..%2Fbanners-12.json", "#open=table%2Fbanners-12.json", "#open=table\banners-12.json",
+    "#open=table/banners-12.json/", "#open=table/banners-12.json?x", "#open=table/banners-12", "#open=/table/banners-12.json", "#open=TABLE/banners-12.json",
+    "#open=table/banners 12.json", "#open=table/b.anners-12.json", `#open=table/${"a".repeat(65)}.json`, "#open=", "#t=abc", "", null, 5]) {
+    assert.equal(handed(trick, opens), null, `refused: ${trick}`);
+  }
+  assert.equal(handed("#open=table/banners-12.json", new Map()), null, "a page that opens nothing");
+});
+
+test("in the app, a handed save opens the page's own way, and the hash comes off the address", async () => {
+  const { b, calls } = fakeApp(ENTRIES, { "table/banners-12.json": { game: "banners" } }), a = fakeAddress("#open=table/banners-12.json"), said = [], got = [];
+  const opens = new Map([["table", { ...TABLE_ONLY("banners").get("table"), open: (data, e) => { got.push([data, e.id]); } }]]);
+  assert.equal(await openHanded({ b, opens, say: (t) => said.push(t), ...a }), "opened");
+  assert.deepEqual(got, [[{ game: "banners" }, "table/banners-12.json"]]);
+  assert.deepEqual(calls, [["read", "table/banners-12.json"]], "only the id is read, through the shell");
+  assert.deepEqual(a.hist.calls, ["/play/banners.html"], "removed, so a reload does not open it again");
+  assert.deepEqual(said, []);
+  // what the page's own open says back is shown
+  const b2 = fakeApp(ENTRIES, { "ledger/inch-ledger.json": { not: "a list" } }), a2 = fakeAddress("#open=ledger/inch-ledger.json"), said2 = [];
+  await openHanded({ b: b2.b, opens: new Map([["ledger", { open: () => "This save is not a ledger." }]]), say: (t) => said2.push(t), ...a2 });
+  assert.deepEqual(said2, ["This save is not a ledger."]);
+});
+
+test("a missing or damaged save, or one this page does not open, is said plainly and nothing opens", async () => {
+  const opens = new Map([["table", { open: () => assert.fail("nothing opens") }]]);
+  const run = async (hash, read) => {
+    const { b, calls } = fakeApp(ENTRIES), a = fakeAddress(hash), said = [];
+    b.saves.read = async (id) => { calls.push(["read", id]); return read(); };
+    const did = await openHanded({ b, opens, say: (t) => said.push(t), ...a });
+    return { did, said, calls, gone: a.hist.calls.length === 1 };
+  };
+  let r = await run("#open=table/banners-12.json", () => ({ error: "not found" }));
+  assert.deepEqual([r.did, r.said, r.gone], ["failed", ["This save is no longer there."], true]);
+  r = await run("#open=table/banners-12.json", () => ({ error: "damaged" }));
+  assert.deepEqual([r.did, r.said], ["failed", ["This save is damaged."]]);
+  r = await run("#open=table/banners-12.json", () => { throw new Error("refused"); });
+  assert.deepEqual([r.did, r.said], ["failed", ["This save is damaged."]]);
+  r = await run("#open=story/capo-a-turn-2.json", () => assert.fail("never read"));
+  assert.deepEqual([r.did, r.said, r.calls, r.gone], ["refused", ["That save does not open here."], [], true]);
+  r = await run("#open=table/../../secrets.json", () => assert.fail("never read"));
+  assert.deepEqual([r.did, r.calls, r.gone], ["refused", [], true]);
+});
+
+test("on the web the hash is ignored: nothing is read, nothing opens, the address is left alone", async () => {
+  const opens = new Map([["table", { open: () => assert.fail("nothing opens") }]]);
+  for (const b of [webLike(), { info: async () => { throw new Error("no shell"); }, saves: {} }, { info: async () => ({ kind: "desktop", can: ["info", "saves.list"] }), saves: {} }]) {
+    const a = fakeAddress("#open=table/banners-12.json"), said = [];
+    assert.equal(await openHanded({ b, opens, say: (t) => said.push(t), ...a }), "web");
+    assert.deepEqual([a.hist.calls, said, a.loc.hash], [[], [], "#open=table/banners-12.json"]);
+  }
+  const { b } = fakeApp(ENTRIES), a = fakeAddress("#t=abcdefabcdefabcdef");
+  assert.equal(await openHanded({ b, opens, say: () => assert.fail(), ...a }), "none", "another hash is not touched");
+  assert.equal(a.loc.hash, "#t=abcdefabcdefabcdef");
+});
+
+test("each page that opens saves takes a handed one, and a link's #t= still arrives in table.js", () => {
+  const src = (f) => readFileSync(new URL(`../site/${f}`, import.meta.url), "utf8");
+  const table = src("table.js"), game = src("game.js");
+  assert.match(table, /wayIn\("table", \{ only: ownSave, open: \(data\) => openSaved\(JSON\.stringify\(data\)\) \}\)/, "the same open as the saves list");
+  assert.match(table, /pickSave\(\{ kind: "table", only: ownSave,/);
+  assert.match(table, /if \(!location\.hash\.startsWith\("#t="\)\) return;/, "arrive() still takes a link");
+  assert.ok(table.indexOf("openHanded(") > table.indexOf("  arrive();\n"), "a link arrives first");
+  assert.match(src("legacy.js"), /wayIn\("campaign", \{ open: \(data\) => \{ opened\(JSON\.stringify\(data\)\); \} \}\)/);
+  assert.match(src("ledger.js"), /wayIn\("ledger", \{ open: \(list\) => \{ if \(!mergeIn\(list\)\)/);
+  assert.match(game, /wayIn\("story", /);
+  assert.match(game, /wayIn\("scenario", /);
+  assert.match(game, /start\(\)\.then\(\(\) => openHanded\(\{ say: toast \}\)\);/, "the story game opens it once its map is up");
+  assert.match(game, /open: \(raw\) => take\(raw, "That save is not a Capo game\."\)/, "its list opens through take() too");
 });
