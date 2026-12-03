@@ -10,6 +10,9 @@ import { fileURLToPath } from "node:url";
 import { createSaves } from "./saves.js";
 import { createKeys } from "./keys.js";
 import { createAi, keyed } from "./ai.js";
+import { createAibridge } from "./aibridge.js";
+import { createServer } from "node:http";
+import { loadTokens, makeBridge } from "../tools/capo-mcp.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE); // the repository: the same files the website ships
@@ -87,7 +90,8 @@ app.whenReady().then(() => {
   };
   const keys = createKeys(data, keyed(), crypt), ai = createAi({ root: data, keys, fetch: globalThis.fetch });
   handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(),
-    can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress"] }));
+    can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress",
+      "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel"] }));
   handle("bridge:saves.write", (kind, name, data) => saves.write(kind, name, data));
   handle("bridge:saves.list", (kind) => saves.list(kind));
   handle("bridge:saves.read", (id) => saves.read(id));
@@ -99,6 +103,26 @@ app.whenReady().then(() => {
   handle("bridge:ai.ask", (route, prompt, opts) => ai.ask(route, prompt, opts));
   handle("bridge:ai.cancel", (askId) => ai.cancel(askId));
   handle("bridge:ai.setAddress", (preset, base) => ai.setAddress(preset, base));
+
+  // The Capo bridge, in this process on 127.0.0.1 (aibridge.js). The page reaches it only through call(): the shell
+  // adds the page token, which never reaches a page. A streamed answer comes back as bridge:aibridge.line events.
+  // An AI app that starts the bridge itself runs this app as Node (ELECTRON_RUN_AS_NODE), as there is no node.exe.
+  const aibridge = createAibridge({ root: data, makeBridge, loadTokens, createServer, fetch: globalThis.fetch,
+    script: path.join(ROOT, "tools", "capo-mcp.mjs"), runner: { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: "1" } } });
+  const relays = new Map(); // call id -> AbortController
+  handle("bridge:aibridge.start", () => aibridge.start());
+  handle("bridge:aibridge.stop", () => aibridge.stop());
+  handle("bridge:aibridge.status", () => aibridge.status());
+  ipcMain.handle("bridge:aibridge.call", (e, id, at, body) => {
+    if (!fromApp(e.senderFrame?.url)) throw new Error("refused");
+    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || relays.has(id)) throw new Error("refused: bad call id");
+    const ctl = new AbortController(), wc = e.sender, drop = () => ctl.abort();
+    relays.set(id, ctl); wc.once("destroyed", drop); wc.once("did-navigate", drop); // a page that goes takes its calls with it
+    return aibridge.call(at, body, { signal: ctl.signal, onLine: (d) => { if (!wc.isDestroyed()) wc.send("bridge:aibridge.line", id, d); } })
+      .finally(() => { relays.delete(id); if (!wc.isDestroyed()) { wc.off("destroyed", drop); wc.off("did-navigate", drop); } });
+  });
+  handle("bridge:aibridge.cancel", (id) => { relays.get(id)?.abort(); return true; });
+  app.on("will-quit", () => { aibridge.stop(); });
 
   open();
 });

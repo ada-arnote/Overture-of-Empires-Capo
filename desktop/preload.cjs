@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The only thing a page gets from the shell: the bridge (docs/plans/bridge.md). The spike carries info, saves, keys and ai.
+// The only thing a page gets from the shell: the bridge (docs/plans/bridge.md). The spike carries info, saves, keys, ai and aibridge.
 // Sandboxed preloads must be CommonJS, hence .cjs.
 const { contextBridge, ipcRenderer } = require("electron");
+
+let calls = 0;
+/** One call to the Capo bridge, made by the shell. o.onLine(obj) gets each line of a streamed answer (true to stop); o.id names it for cancel. */
+function relay(at, body, o = {}) {
+  const id = typeof o.id === "string" ? o.id : `c${Date.now().toString(36)}${++calls}`, onLine = typeof o.onLine === "function" ? o.onLine : null;
+  const hear = (_e, cid, d) => { if (cid === id && onLine && onLine(d) === true) ipcRenderer.invoke("bridge:aibridge.cancel", id); };
+  if (onLine) ipcRenderer.on("bridge:aibridge.line", hear);
+  return ipcRenderer.invoke("bridge:aibridge.call", id, at, body).finally(() => ipcRenderer.removeListener("bridge:aibridge.line", hear));
+}
 
 contextBridge.exposeInMainWorld("bridge", Object.freeze({
   info: () => ipcRenderer.invoke("bridge:info"),
@@ -22,5 +31,14 @@ contextBridge.exposeInMainWorld("bridge", Object.freeze({
     ask: (route, prompt, opts) => ipcRenderer.invoke("bridge:ai.ask", route, prompt, opts),
     cancel: (askId) => ipcRenderer.invoke("bridge:ai.cancel", askId),
     setAddress: (preset, base) => ipcRenderer.invoke("bridge:ai.setAddress", preset, base),
+  }),
+  // The Capo bridge for the player's own AI app, started by the shell. start and status give how to connect; the page
+  // token stays in the shell, which adds it to each call (only the page's /capo/ paths).
+  aibridge: Object.freeze({
+    start: () => ipcRenderer.invoke("bridge:aibridge.start"),
+    stop: () => ipcRenderer.invoke("bridge:aibridge.stop"),
+    status: () => ipcRenderer.invoke("bridge:aibridge.status"),
+    call: relay,
+    cancel: (id) => ipcRenderer.invoke("bridge:aibridge.cancel", id),
   }),
 }));
