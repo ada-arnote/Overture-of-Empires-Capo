@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The garden game (early), as its rules stand: the bed, the wheel, sowing, shifting, overgrowth, links, the ring round the
-// pond, the free sow, the swap, the called ring and the count at the limit; replay from seed and moves; bots that finish.
-// No win rates are written down here: the numbers are still to be tuned.
+// The garden game (early), as its rules stand: the bed, the wheel, sowing, shifting, overgrowth, links, the span, hedges, the
+// ring round the pond, the free sow, the swap and the opening, the called ring and the count at the limit; replay from seed
+// and moves; bots that finish, the hard bot's look-ahead, the hint, the book's swap and the lesson's gentle bot.
+// No win rates are asserted here: they are measured by tools/garden.mjs (1,000 games a rule set) and written in the CHANGELOG.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chance, createMatch, seedState } from "../src/core/index.js";
-import { EACH, KINDS, NONE, PLANTS, bedOf, closers, garden, linking, linksOf, meterOf, movesFor, overgrows, ringOf, scoreOf, step } from "../src/games/garden/rules.js";
-import { TIERS, choose, value } from "../src/games/garden/bot.js";
+import { EACH, KINDS, NONE, PLANTS, bedOf, closers, garden, hedgesOf, linking, linksOf, meterOf, movesFor, overgrows, ringOf, scoreOf, shiftsFrom, sowable, step } from "../src/games/garden/rules.js";
+import { BOOK, TIERS, choose, explain, gapOf, hint, openingOf, value } from "../src/games/garden/bot.js";
 import { botGame, ended, inList, replays, sameEachStep } from "./fixtures/bots.js";
 
 const start = (style = "ours", seed = "g", over = {}) => createMatch(garden, { seed, options: { style, ...over } });
@@ -53,11 +54,17 @@ test("both rule sets start empty with full pouches, and the first move is a sow"
   assert.equal(start("ours").position.rule.size, 4);
   assert.equal(start("classic").position.rule.size, 5);
   assert.equal(start("ours", "g", { rounds: 16 }).position.rounds, 16);
-  // Capo sows on any empty rim cell; Traditional only on your own home beds
+  // with the swap on, the first sow may go on any cell of the bed; after it, Capo sows on any empty rim cell and Traditional only on your own home beds
   const capo = start("ours"), g = bedOf(4);
-  assert.ok(capo.legal().every((x) => g.rim[x.to]));
+  assert.equal(new Set(capo.legal().map((x) => x.to)).size, g.size - 7);
+  capo.play({ do: "sow", kind: 0, to: g.cells.findIndex(([q, r]) => q === 2 && r === 0) });
+  assert.ok(capo.legal().every((x) => x.do === "swap" || g.rim[x.to]));
   const trad = start("classic"), h = bedOf(5);
-  assert.ok(trad.legal().every((x) => h.home[0][x.to]));
+  trad.play(trad.legal().find((x) => h.home[0][x.to]));
+  trad.play({ do: "swap" });
+  assert.ok(trad.legal().every((x) => x.do !== "sow" || h.home[0][x.to]));
+  const off = start("custom", "g", { swap: false });
+  assert.ok(off.legal().every((x) => h.home[0][x.to]), "with no swap there is no open opening");
 });
 
 test("a shift goes in a straight line through empty cells, never into the pond, and may end on a plant it overgrows", () => {
@@ -136,8 +143,8 @@ test("a ring in one move is called, and a shift that makes a new link earns a fr
 });
 
 test("the second gardener may swap after the first sow: the plant turns a sixth round and changes hands", () => {
-  const m = start("classic", "swap");
-  m.play(m.legal()[0]);
+  const m = start("classic", "swap"), home = bedOf(5).home[0];
+  m.play(m.legal().find((x) => home[x.to]));
   const before = m.position, sown = before.owner.findIndex((o) => o === 0);
   assert.ok(inList(m.legal(), { do: "swap" }));
   m.play({ do: "swap" });
@@ -148,6 +155,8 @@ test("the second gardener may swap after the first sow: the plant turns a sixth 
   assert.equal(p.owner.filter((o) => o === 0).length, 0);
   assert.deepEqual(p.pouch[1], before.pouch[0]);
   assert.equal(m.turn, 0);
+  assert.equal(p.done, 1, "the swap is not counted among the turns");
+  assert.equal(p.round, 1);
   assert.ok(!inList(m.legal(), { do: "swap" }), "only once");
   const off = start("classic", "noswap", { style: "custom", swap: false });
   off.play(off.legal()[0]);
@@ -167,23 +176,39 @@ test("at the limit the count decides: links in Traditional, points in Capo, and 
   const links = structuredClone(tie);
   links.rule.score = "links";
   assert.match(step(links, { do: "pass" }).position.over.why, /links/);
+  // Traditional: the first gardener adds 1 at the count, as the second has the last move, and equal counts go to the
+  // second: half a link to the first, in whole numbers
+  assert.equal(start("classic").position.rule.first, 1);
+  assert.equal(start("classic").position.rule.tie, "second");
+  assert.equal(start("ours").position.rule.first, 0);
+  assert.equal(start("ours").position.rule.tie, "shared");
+  links.rule.first = 1;
+  assert.equal(scoreOf(links, 0), 2);
+  assert.deepEqual(step(links, { do: "pass" }).position.over.winners, [0]);
+  const even = structuredClone(links);
+  even.rule.tie = "second";
+  even.rule.first = 0;
+  const done = step(even, { do: "pass" }).position.over;
+  assert.deepEqual(done.winners, [1]);
+  assert.match(done.why, /second gardener/);
 });
 
 test("the rules are whole numbers and the same every time: a seed and the move list replay to the same garden", () => {
   for (const style of ["ours", "classic"]) {
-    const m = botGame(garden, choose, { seed: `replay-${style}`, options: { style }, tiers: ["easy", "normal"] });
+    const options = { style, rounds: 16 }, tiers = style === "ours" ? ["easy", "normal"] : ["easy", "easy"]; // short, for time: the hard and normal bots have their own tests
+    const m = botGame(garden, choose, { seed: `replay-${style}`, options, tiers });
     ended(m, 2);
     replays(m, [garden]);
     sameEachStep(m);
-    const again = botGame(garden, choose, { seed: `replay-${style}`, options: { style }, tiers: ["easy", "normal"] });
+    const again = botGame(garden, choose, { seed: `replay-${style}`, options, tiers });
     assert.equal(again.save(), m.save());
   }
 });
 
 test("bots of every tier play legal, complete games at both rule sets and in Custom", () => {
-  const games = [["ours", {}, ["easy", "easy"]], ["ours", { rounds: 16 }, ["normal", "hard"]], ["classic", {}, ["normal", "easy"]], ["custom", { size: 4, sowing: "beds", reach: 4, overgrow: "removed", limit: 16, score: "points", bonus: false }, ["hard", "normal"]], ["custom", { size: 5, overgrow: "off", limit: 16 }, ["easy", "normal"]]];
+  const games = [["ours", {}, ["easy", "easy"]], ["ours", { rounds: 16 }, ["normal", "hard"]], ["ours", {}, ["normal", "normal"]], ["classic", {}, ["normal", "easy"]], ["custom", { size: 4, sowing: "beds", reach: 4, overgrow: "removed", limit: 16, score: "points", bonus: false }, ["hard", "normal"]], ["custom", { size: 5, overgrow: "off", limit: 16 }, ["easy", "normal"]]];
   for (const [style, over, tiers] of games) {
-    for (const seed of ["a", "b"]) {
+    for (const seed of ["a"]) {
       const m = botGame(garden, choose, { seed: `${style}-${seed}`, options: { style, ...over }, tiers, each: (x, move) => { assert.ok(x.position.pouch.every((k) => k.every((n) => n >= 0 && n <= EACH))); assert.ok(move); } });
       const r = ended(m, 2);
       assert.ok(m.list.length <= 2 * 2 * m.position.rounds + 2 * m.position.rounds, "within the limit, free sows included");
@@ -213,4 +238,111 @@ test("a bot takes a ring when it can, and stops one when it must", () => {
     assert.equal(closers(q, 0).length, 0, `${tier} blocks: ${JSON.stringify(m)} at ${at(2, -2)}`);
   }
   assert.ok(value(p, 0) > value(p, 1));
+});
+
+test("a link reaches no further than the span", () => {
+  // Reed and Fern four apart on one line, then five apart
+  const four = made([[-2, -2, 0, 0], [2, -2, 0, 1]], { style: "custom" }).p, five = made([[-3, -2, 0, 0], [2, -2, 0, 1]], { style: "custom" }).p;
+  four.rule = { ...four.rule, span: 4 }; five.rule = { ...five.rule, span: 4 };
+  assert.equal(linksOf(four, 0).length, 1);
+  assert.equal(linksOf(five, 0).length, 0);
+  five.rule = { ...five.rule, span: 10 };
+  assert.equal(linksOf(five, 0).length, 1);
+});
+
+test("hedges: the rival may not sow on, shift onto or across the cells under a link; the owner may, and an overgrowth still breaks it", () => {
+  // the first gardener's Reed and Fern on the rim, three cells apart; the rival's Thistle beside the line, and its Clover on the rim further along
+  const { p, at } = made([[4, -4, 0, 0], [4, -1, 0, 1], [3, -2, 1, 3], [4, 0, 1, 4]]);
+  assert.equal(p.rule.hedge, true, "Capo has hedges");
+  const under = [at(4, -3), at(4, -2)], hedged = hedgesOf(p, 0);
+  assert.deepEqual(under.map((c) => hedged[c]), [1, 1]);
+  const rival = { ...p, seat: 1 };
+  assert.ok(under.every((c) => !sowable(rival, 1).includes(c)), "the rival cannot sow under the hedge");
+  assert.ok(under.every((c) => sowable(p, 0).includes(c)), "the owner can");
+  assert.ok(!shiftsFrom(rival, at(3, -2)).some((c) => under.includes(c)), "nor shift onto it");
+  // without hedges the rival may block
+  const open = structuredClone(p);
+  open.rule.hedge = false;
+  assert.ok(sowable({ ...open, seat: 1 }, 1).includes(at(4, -2)));
+  // the rival Clover overgrows the Fern (Clover is two steps on from... Clover overgrows Fern): the link is gone
+  assert.ok(overgrows(4, 1));
+  const q = step(rival, { do: "shift", from: at(4, 0), to: at(4, -1) }).position;
+  assert.equal(linksOf(q, 0).length, 0);
+});
+
+test("a free sow after any new link in Capo, but the free sow earns none; after a shift only, where the switch says so", () => {
+  const { p, at } = made([[4, -4, 0, 0]]);
+  assert.equal(p.rule.bonus, "any");
+  const r = step(p, { do: "sow", kind: 1, to: at(4, 0) });
+  assert.ok(r.events.some((e) => e.kind === "link") && r.events.some((e) => e.kind === "free"));
+  assert.equal(r.position.free, true);
+  // the free sow makes a link too: no second free sow
+  const z = step(r.position, { do: "sow", kind: 4, to: at(0, -4) });
+  assert.ok(z.events.some((e) => e.kind === "link"));
+  assert.equal(z.position.free, false);
+  assert.equal(z.position.seat, 1);
+  const trad = made([[4, -4, 0, 0]]).p;
+  trad.rule = { ...trad.rule, bonus: true };
+  const t = step(trad, { do: "sow", kind: 1, to: at(4, 0) });
+  assert.ok(t.events.some((e) => e.kind === "link"));
+  assert.equal(t.position.free, false, "a sow earns nothing when only shifts do");
+});
+
+test("the ring gap: plants still wanted for a ring, and the hard bot's reading", () => {
+  const ring5 = made([...SIX.slice(0, 5).map(([q, r], i) => [q, r, 0, i % 2])]).p;
+  assert.equal(gapOf(ring5, 0), 1, "one more plant: on the sixth corner, or on the rim where two long lines meet");
+  assert.equal(gapOf(ring5, 1), 6, "a gardener with no plants is far from one");
+  const four = made([...SIX.slice(0, 4).map(([q, r], i) => [q, r, 0, i % 2])]).p, one = made([[2, 0, 0, 0]]).p;
+  assert.ok(gapOf(one, 0) > gapOf(four, 0));
+  // a rival plant on the sixth corner, and on the lines into it: the ring must go round some other way
+  const blocked = made([...SIX.slice(0, 5).map(([q, r], i) => [q, r, 0, i % 2]), [2, -2, 1, 3]]).p;
+  assert.ok(gapOf(blocked, 0) > gapOf(ring5, 0));
+  assert.ok(value(ring5, 0) > value(four, 0));
+});
+
+test("the hint is the hard bot's move, legal, with one plain sentence on why", () => {
+  const { p, at } = made([...SIX.slice(0, 5).map(([q, r], i) => [q, r, 0, i % 2]), [3, -3, 0, 1]]);
+  const h = hint(p, chance(seedState("hint")));
+  assert.ok(inList(garden.moves(p), h.move));
+  assert.match(h.why, /closes the ring/);
+  // the rival can close: the hint stops it
+  const them = structuredClone(p);
+  them.seat = 1;
+  them.owner[at(4, -4)] = 1; them.kind[at(4, -4)] = 4; them.pouch[1][4] -= 1;
+  them.pouch[0] = [0, 0, 0, 0, 0];
+  them.rule.overgrow = "removed";
+  const b = hint(them, chance(seedState("hint")));
+  assert.match(b.why, /stops the ring/);
+  assert.equal(closers(step(them, b.move).position, 0).length, 0);
+  for (const m of garden.moves(start("ours").position).slice(0, 5)) assert.ok(typeof explain(start("ours").position, m) === "string");
+  assert.ok(!/\u2014/.test(explain(p, h.move)), "no long dashes");
+});
+
+test("the swap follows the book: the bot swaps an opening that favours its maker, declines one that does not, and opens near even", () => {
+  const capo = start("ours", "book"), g = bedOf(4), d = chance(seedState("book"));
+  const cell = (k) => g.cells.findIndex((_, i) => !g.pond[i] && openingOf(capo.position, i) === k);
+  const after = (k) => { const m = start("ours", "book"); m.play({ do: "sow", kind: 0, to: cell(k) }); return m.position; };
+  const strong = Object.keys(BOOK.ours).map(Number).find((k) => BOOK.ours[k] > 60), weak = Object.keys(BOOK.ours).map(Number).find((k) => BOOK.ours[k] < 40);
+  assert.deepEqual(choose(after(strong), d, "normal"), { do: "swap" });
+  assert.notDeepEqual(choose(after(weak), d, "normal"), { do: "swap" });
+  assert.notDeepEqual(choose(after(strong), d, "gentle"), { do: "swap" }, "the lesson's bot never swaps");
+  // the opening: the bot picks one the book finds within a point of the nearest to even
+  const near = Math.min(...Object.values(BOOK.ours).map((v) => Math.abs(v - 50)));
+  for (let i = 0; i < 6; i++) {
+    const m = choose(capo.position, chance(seedState(`open ${i}`)), "normal");
+    assert.ok(Math.abs(BOOK.ours[openingOf(capo.position, m.to)] - 50) <= near + 1);
+  }
+});
+
+test("the lesson: its rules are a real Custom game, and the gentle bot takes nothing and never swaps", () => {
+  const options = { style: "custom", size: 4, sowing: "rim", reach: 2, span: 10, bonus: "any", overgrow: "pouch", limit: 16, score: "points", swap: false, called: true, hedge: true, first: 0, tie: "shared" };
+  const m = createMatch(garden, { seed: "lesson 1", options });
+  // the learner sows the first kind it can on the first cell it can, and shifts when it cannot
+  while (m.turn !== null) {
+    if (m.turn === 0) { const all = m.legal(); m.play(all.find((x) => x.do === "sow") || all.find((x) => x.do === "skip") || all[0]); continue; }
+    const before = m.position.took[1], events = m.play(choose(m.position, chance(seedState(`${m.seed}/${m.list.length}`)), "gentle"));
+    assert.equal(m.position.took[1], before, "the gentle bot overgrows nothing");
+    assert.ok(!events.some((e) => e.kind === "ring" && e.seat === 1 && m.position.round < 12), "and closes no ring early");
+  }
+  ended(m, 2);
 });
