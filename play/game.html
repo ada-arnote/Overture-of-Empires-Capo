@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JuMcP6PM/OHb4ptVYX0YuwTMLKJ5LYHPZIn1UYVNIqw='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IiuXX4piE6Xk8xRsDkJ6B+2ut/IE44GJY18lWhdLmzw='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -443,7 +443,7 @@ dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto;
 #start label { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; color: var(--text-3); font-size: var(--fs-2) }
 /* the country step's suggestions, as you type */
 .suggest { list-style: none; margin: 4px 0 0; padding: 4px; max-height: 260px; overflow: auto; border: 1px solid var(--edge); border-radius: var(--r-1); background: var(--raise) }
-.suggest li { display: flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: var(--r-1); color: var(--text); cursor: pointer } .suggest li:hover, .suggest li[aria-selected=true] { background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent) }
+.suggest li { display: flex; align-items: center; min-height: var(--tap); padding: 0 10px; border-radius: var(--r-1); color: var(--text); cursor: pointer } .suggest li:hover, .suggest li[aria-selected=true] { background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent) }
 .modes { display: grid; gap: 6px } #start .modes label { flex-direction: row; align-items: flex-start; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid var(--edge-soft); border-radius: var(--r-1); color: var(--text); background: var(--raise) }
 #start .modes label:has(input:checked) { border-color: var(--accent); background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent) } .modes small { display: block; color: var(--text-3) } .modes input { accent-color: var(--accent) }
 
@@ -465,6 +465,7 @@ dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto;
   #top .date { flex: none } #top .date b { font-size: var(--fs-2) } #top button.go { padding: 0 14px } #top button.connect { flex: none }
 }
 @media (min-width: 641px) and (max-width: 960px) { #top button.connect { display: none } } /* Connect an AI is in the Menu too */
+@media (min-width: 641px) and (max-width: 800px) { #top { gap: 6px } #top button.go { padding: 0 10px } #top .amb { flex: none; min-width: 0 } #top .amb .long { display: none } #top .amb .short { display: inline } } /* the ambition says Goal?, as on a phone, and the gaps narrow, so the length select keeps its words */
 @media (max-width: 640px) {
   #start h1 + .row button { font-size: var(--fs-1) }
   /* two lines: who you are, the date and the menu; then how you play, the length and Advance */
@@ -8406,7 +8407,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "d8c39310";
+const BUILD = "d671744e";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -12708,6 +12709,7 @@ function importView(o) {
       const no = button("Keep it", () => { sure.hidden = true; drop.focus(); });
       const ask = el("p", "Discard your text? It cannot be brought back.");
       ask.setAttribute("role", "alert");
+      sure.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); no.click(); } }; // Escape keeps it
       sure.replaceChildren(ask, yes, no); sure.hidden = false; no.focus();
     };
     row.append(button("Make the scenario", async () => {
@@ -12895,11 +12897,12 @@ function ambitionChip(x) {
   const g = x.g(), p = progress(g, x.geo()), b = x.el("button", undefined, "amb");
   b.type = "button"; b.onclick = () => x.open("realm");
   if (g.over) { b.append("Ended"); b.title = "This country's story has ended"; b.onclick = () => endScreen(x, "lost"); return b; }
-  if (!p) { b.append(x.el("span", g.done?.length ? "Choose your next ambition" : "Choose an ambition", "long"), x.el("span", "Goal?", "short")); b.classList.add("ask"); b.setAttribute("aria-label", "Choose an ambition"); return b; }
+  // its name is the words it shows (long, or short on a narrow screen); the title says the rest
+  if (!p) { const ask = g.done?.length ? "Choose your next ambition" : "Choose an ambition"; b.append(x.el("span", ask, "long"), x.el("span", "Goal?", "short")); b.classList.add("ask"); b.title = ask; return b; }
   const bar = x.el("span", undefined, "meter"), fill = x.el("i");
   fill.style.width = `${Math.round((100 * p.have) / p.need)}%`; bar.append(fill);
   b.append(x.el("span", `${p.title} ${p.have}/${p.need}`, "long"), x.el("span", `Goal ${p.have}/${p.need}`, "short"), bar);
-  b.title = `Your ambition: ${p.said}. ${p.have} of ${p.need}.`; b.setAttribute("aria-label", b.title);
+  b.title = `Your ambition: ${p.said}. ${p.have} of ${p.need}.`;
   return b;
 }
 
@@ -13311,7 +13314,7 @@ function shelfSheet(box) {
 function importStart() {
   const box = $("start-box"), ai = connected(route) ? { ask: (p) => ask(route, p, new AbortController().signal, { kind: "import" }) } : null;
   const save = async (s) => { await saveTo("scenario", SAVE_NAMES.scenario(s), s, toast); return takeScenario(s); };
-  box.replaceChildren(el("p", "Overture of Empires", "eyebrow"), importView({ el, button, toast, ai, save, back: startScreen }));
+  box.replaceChildren(el("p", "Overture of Empires", "eyebrow"), importView({ el, button, toast, ai, save, back: () => { startScreen(); land(box.querySelector("h1")); } }));
   land(box.querySelector("h2"));
 }
 // ---- end of the import hook ----
@@ -13424,6 +13427,7 @@ function stepCountry(box) {
     // the suggestions are the page's own list, not a datalist: the same in every browser and in the app, and a country
     // taken from it (or typed whole) is chosen without drawing the screen again, so the Next pressed after it is not lost
     const pick = el("input", undefined, "plain"), list = el("ul", undefined, "suggest"), about = el("p", undefined, "note");
+    about.setAttribute("role", "status"); // the country chosen, said when it changes
     const byName = new Map(Object.entries(world.countries).filter(([c]) => homes.has(c)).map(([c, n]) => [n, c]));
     if (scen()?.custom) byName.set(scen().custom.name, scen().custom.code);
     const names = [...byName.keys()].sort(), exact = (v) => names.find((n) => n.toLowerCase() === v.trim().toLowerCase());
@@ -13586,7 +13590,7 @@ function topBar() {
   const date = el("span", undefined, "date"); date.append(el("b", fmtDate(state.date)), el("small", `Turn ${state.turn}`));
   const go = button(calling ? "Waiting..." : "Advance", advance, "go"); go.append(icon("go")); go.disabled = !!calling;
   // the Game menu says what it is: three lines and the word Menu, not a cog that looks like settings
-  const menu = button("", () => open(sheet === "game" ? null : "game"), "plain menu"); menu.append(icon("menu"), el("span", "Menu")); menu.setAttribute("aria-label", "Game menu: saves, scenarios and the AI"); menu.title = "Game menu";
+  const menu = button("", () => open(sheet === "game" ? null : "game"), "plain menu"); menu.append(icon("menu"), el("span", "Menu")); menu.setAttribute("aria-label", "Game menu: saves, scenarios and the AI"); menu.setAttribute("aria-expanded", String(sheet === "game")); menu.title = "Game menu";
   const amb = ambitionChip(X); /* keyless hook: the ambition and how far along */
   if (amb.classList.contains("ask")) amb.onclick = toAmbition; // straight to the choices
   top.replaceChildren(who, amb, el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
@@ -13608,6 +13612,7 @@ function open(which) {
   sheet = which;
   const box = $("sheet");
   dock();
+  $("top").querySelector("button.menu")?.setAttribute("aria-expanded", String(which === "game"));
   if (was === "game" && which !== "game") topBar(); // an AI connected or let go in the Game menu shows or hides Connect an AI
   if (was === "realm" && state) topBar(); // keyless hook: an ambition chosen or given up on the sheet shows beside the country's name
   if (!which) { box.classList.remove("open"); land(was === "game" ? $("top").querySelector("button[aria-label^=Game]") : (was === "realm" && $("top").querySelector(".amb")) || $("dock").children[DOCK.findIndex(([k]) => k === was)]); return; }

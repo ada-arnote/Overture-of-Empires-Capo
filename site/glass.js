@@ -361,6 +361,7 @@ createTable({
       list = [];
       none = spoiling ? "Losing them..." : chosen < need ? `Choose ${need - chosen} more to lose` : `${chosen - need} too many: lose ${need}`;
       if (!spoiling && chosen === need) m = { do: "spoils", picks: [...lose] };
+      if (!spoiling) $("status").textContent += ` ${chosen === need ? "All chosen." : `${none}.`}`; // said as each is chosen, not only on the greyed button
     }
     // a place on the board is never chosen for you (it was the first in the list, often a poor one); depots are listed best first
     const values = [...list.map(keyOf), ...extra.map((x) => x.value)], places = list.some((x) => x.at !== undefined);

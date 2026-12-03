@@ -375,7 +375,7 @@ function shelfSheet(box) {
 function importStart() {
   const box = $("start-box"), ai = connected(route) ? { ask: (p) => ask(route, p, new AbortController().signal, { kind: "import" }) } : null;
   const save = async (s) => { await saveTo("scenario", SAVE_NAMES.scenario(s), s, toast); return takeScenario(s); };
-  box.replaceChildren(el("p", "Overture of Empires", "eyebrow"), importView({ el, button, toast, ai, save, back: startScreen }));
+  box.replaceChildren(el("p", "Overture of Empires", "eyebrow"), importView({ el, button, toast, ai, save, back: () => { startScreen(); land(box.querySelector("h1")); } }));
   land(box.querySelector("h2"));
 }
 // ---- end of the import hook ----
@@ -488,6 +488,7 @@ function stepCountry(box) {
     // the suggestions are the page's own list, not a datalist: the same in every browser and in the app, and a country
     // taken from it (or typed whole) is chosen without drawing the screen again, so the Next pressed after it is not lost
     const pick = el("input", undefined, "plain"), list = el("ul", undefined, "suggest"), about = el("p", undefined, "note");
+    about.setAttribute("role", "status"); // the country chosen, said when it changes
     const byName = new Map(Object.entries(world.countries).filter(([c]) => homes.has(c)).map(([c, n]) => [n, c]));
     if (scen()?.custom) byName.set(scen().custom.name, scen().custom.code);
     const names = [...byName.keys()].sort(), exact = (v) => names.find((n) => n.toLowerCase() === v.trim().toLowerCase());
@@ -650,7 +651,7 @@ function topBar() {
   const date = el("span", undefined, "date"); date.append(el("b", fmtDate(state.date)), el("small", `Turn ${state.turn}`));
   const go = button(calling ? "Waiting..." : "Advance", advance, "go"); go.append(icon("go")); go.disabled = !!calling;
   // the Game menu says what it is: three lines and the word Menu, not a cog that looks like settings
-  const menu = button("", () => open(sheet === "game" ? null : "game"), "plain menu"); menu.append(icon("menu"), el("span", "Menu")); menu.setAttribute("aria-label", "Game menu: saves, scenarios and the AI"); menu.title = "Game menu";
+  const menu = button("", () => open(sheet === "game" ? null : "game"), "plain menu"); menu.append(icon("menu"), el("span", "Menu")); menu.setAttribute("aria-label", "Game menu: saves, scenarios and the AI"); menu.setAttribute("aria-expanded", String(sheet === "game")); menu.title = "Game menu";
   const amb = ambitionChip(X); /* keyless hook: the ambition and how far along */
   if (amb.classList.contains("ask")) amb.onclick = toAmbition; // straight to the choices
   top.replaceChildren(who, amb, el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
@@ -672,6 +673,7 @@ function open(which) {
   sheet = which;
   const box = $("sheet");
   dock();
+  $("top").querySelector("button.menu")?.setAttribute("aria-expanded", String(which === "game"));
   if (was === "game" && which !== "game") topBar(); // an AI connected or let go in the Game menu shows or hides Connect an AI
   if (was === "realm" && state) topBar(); // keyless hook: an ambition chosen or given up on the sheet shows beside the country's name
   if (!which) { box.classList.remove("open"); land(was === "game" ? $("top").querySelector("button[aria-label^=Game]") : (was === "realm" && $("top").querySelector(".amb")) || $("dock").children[DOCK.findIndex(([k]) => k === was)]); return; }

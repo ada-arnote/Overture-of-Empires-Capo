@@ -231,6 +231,7 @@ export function importView(o) {
       const no = button("Keep it", () => { sure.hidden = true; drop.focus(); });
       const ask = el("p", "Discard your text? It cannot be brought back.");
       ask.setAttribute("role", "alert");
+      sure.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); no.click(); } }; // Escape keeps it
       sure.replaceChildren(ask, yes, no); sure.hidden = false; no.focus();
     };
     row.append(button("Make the scenario", async () => {
