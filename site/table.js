@@ -18,7 +18,7 @@ import { continueHanded, openHanded, pickSave, wayIn } from "./savelist.js";
 import { coach } from "./coach.js";
 // figures hook
 import { shelfCredits } from "./shelf.js";
-import { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } from "./shell.js";
+import { CHOICES, PACE, SCALE, boardFirst, boardRoom, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } from "./shell.js";
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
 import { hail, stageLeft, stir } from "./motion.js";
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
@@ -186,7 +186,7 @@ export function createTable(G) {
   pass.append(el("span", "Password"), passField);
   $("start").parentNode.before(pass);
   const more = el("div", undefined, "more"), ahead = el("button", "Skip ahead", "quiet");
-  ahead.type = "button"; ahead.hidden = true;
+  ahead.type = "button"; ahead.hidden = true; ahead.id = "ahead";
   ahead.onclick = () => { T.hurry = true; ahead.hidden = true; };
   // what happened while you waited (said once, politely), and the log: docked beside the board on wide screens, one tap away on narrow ones
   // the summary's words are the one spoken region; its two buttons sit outside it, so they are not read with it
@@ -202,6 +202,15 @@ export function createTable(G) {
   hide.onclick = () => { unbrief(); place(); refocus(); }; // the button goes with the summary, so the keyboard goes back to the move
   dock.id = "record"; dock.hidden = true; list.reversed = true;
   dock.append(fold, list); document.body.append(dock);
+  // board first (p55): the latest line of the log in a slim ticker; pressed, the whole log opens as a drawer over the board's left edge
+  const ticker = el("button", undefined, "panel"), tickLine = el("span");
+  ticker.id = "ticker"; ticker.type = "button"; ticker.hidden = true; ticker.setAttribute("aria-controls", "record");
+  ticker.append(el("b", "Log"), tickLine);
+  $("act").before(ticker);
+  let logOpen = false;
+  const logShut = () => { logOpen = false; docked(); ticker.focus({ preventScroll: true }); };
+  ticker.onclick = () => { logOpen = !logOpen; docked(); if (logOpen) fold.focus({ preventScroll: true }); };
+  dock.addEventListener("keydown", (e) => { if (e.key === "Escape" && logOpen) { e.stopPropagation(); logShut(); } });
   logs.id = "logs"; logs.setAttribute("aria-label", "What happened");
   logs.querySelector("path").setAttribute("d", "M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1");
   $("look").before(logs);
@@ -320,9 +329,15 @@ export function createTable(G) {
     return typeof G.realtime === "function" ? !!G.realtime(p) : G.realtime === undefined ? !!p.live : !!G.realtime;
   }
   function docked() {
-    dock.hidden = T.demo || T.catching || innerWidth <= 1180;
+    const first = document.body.classList.contains("bf");
+    dock.hidden = T.demo || T.catching || (first ? !logOpen : innerWidth <= 1180);
+    list.hidden = first ? false : listShut; // board first: the log's drawer is open or shut whole
     zoom.hidden = T.demo || !board?.looks.length; // the still board is all in view already
-    fold.setAttribute("aria-expanded", String(!list.hidden));
+    fold.setAttribute("aria-expanded", String(first ? logOpen : !list.hidden));
+    ticker.hidden = T.demo || T.catching || !first;
+    ticker.setAttribute("aria-expanded", String(first && logOpen));
+    const last = log[log.length - 1] || "Nothing yet.";
+    if (tickLine.dataset.line !== last) { tickLine.dataset.line = last; tickLine.textContent = skinned(last); }
     if (!dock.hidden && !list.hidden && drawn !== log.length) { drawn = log.length; list.start = log.length; list.replaceChildren(...log.slice(-80).reverse().map((t) => el("li", t))); } // numbered from the start of the game, though only the last 80 are kept
   }
   /**
@@ -330,20 +345,35 @@ export function createTable(G) {
    * Side, for a landscape phone or a small window: the seats in a strip on top, the move panel a full-height column at the right.
    * Narrow, a phone held upright: the seats in a strip on top, the move panel a tray below.
    */
-  const side = () => innerWidth > innerHeight * 1.15 && (innerHeight < 600 || innerWidth <= 1100);
+  const side = () => !first() && innerWidth > innerHeight * 1.15 && (innerHeight < 600 || innerWidth <= 1100);
+  // board first (p55): a desktop window (shell.js boardFirst) gives the board most of the screen, unless Settings asks for the Classic panel
+  const first = () => boardFirst(innerWidth, innerHeight);
+  let trayShut = read("capo-tray") === "shut", drawerShut = read("capo-drawer") === "shut", listShut = read("capo-log") === "shut";
+  /** The body's layout classes: bf (board first), fold (its drawer folded to a bar), shut (a phone's tray folded), side. */
+  function classes() {
+    const bf = first(), b = document.body.classList, was = b.contains("bf");
+    b.toggle("bf", bf); b.toggle("fold", bf && drawerShut); b.toggle("shut", !bf && trayShut); b.toggle("side", side());
+    if (was !== bf) { logOpen = false; folded(); }
+  }
   // layout hook (p12-layout): a phone, either way up, asks the board for places it can read at the opening view. Held upright, the
   // move sheet has a set height and floats over the foot of the screen: the board keeps at least BOARD of the height above it, with a
   // band for the zoom row and the toasts, and is never moved or resized by what the sheet holds, by a selection or by folding it.
   const phone = () => Math.min(innerWidth, innerHeight) <= 500, BOARD = 0.56, BAND = 54;
   let room = "", homed = false; // homed: a wide map has been centred on your own land
   const place = () => {
-    document.body.classList.toggle("side", side());
+    classes();
     docked();
     if (!board) return;
     const wide = innerWidth > 820, r = (id) => $(id).getBoundingClientRect(), z = SCALE[settings.text], atlas = document.body.classList.contains("atlas");
     let free;
     if (T.demo) free = wide ? { left: Math.min(innerWidth / 2, $("title").querySelector(".card").getBoundingClientRect().right), right: 0, top: 20, bottom: 20 } : { left: 0, right: 0, top: 10, bottom: innerHeight * 0.5 };
     // the move panel (with the lesson and the news in it) keeps a column of its own, so nothing floats on the board
+    // board first: the bar, the seats and the zoom in a band along the top, the move a drawer at the right edge (or a bar along the bottom)
+    else if (first()) {
+      const band = Math.round(Math.max(r("bar").bottom, r("seats").bottom, zoom.hidden ? 0 : zoom.getBoundingClientRect().bottom));
+      document.body.style.setProperty("--bf-top", `${band + 6}px`);
+      free = boardRoom(innerWidth, innerHeight, { top: band, folded: drawerShut });
+    }
     else if (side()) free = { left: 0, right: innerWidth - r("act").left + 4, top: r("seats").bottom + 2, bottom: 2 };
     // layout hook (p12-layout): a wide map opens whole, right of the move panel; the record of what happened floats above it (below)
     else if (wide && atlas) free = { left: document.body.classList.contains("shut") ? r("act").right + 16 : 372 * z, right: 16, top: r("seats").bottom + 2, bottom: 4 }; // a folded panel gives the map its room
@@ -360,7 +390,7 @@ export function createTable(G) {
   };
   /** Beside a wide map the record sits in the move panel's column, above the panel, never on the map; with no room there it waits in the menu. */
   function column() {
-    const on = !T.demo && !side() && innerWidth > 1180 && document.body.classList.contains("atlas") && !dock.hidden;
+    const on = !T.demo && !side() && !first() && innerWidth > 1180 && document.body.classList.contains("atlas") && !dock.hidden;
     let short = false;
     if (on) {
       const z = SCALE[settings.text], top = $("seats").getBoundingClientRect().bottom + 10, room = $("act").getBoundingClientRect().top - 10 - top;
@@ -985,6 +1015,8 @@ export function createTable(G) {
     row("Seat patterns", ...bind("patterns"), CHOICES.patterns);
     box.append(el("p", "Patterns show on the board and the score bar.", "about"));
     row("Text size", ...bind("text"), CHOICES.text);
+    row("Panel", ...bind("panel"), CHOICES.panel);
+    box.append(el("p", "Board first gives the board most of a wide window. The move is a drawer at the right edge, and the log opens from its line at the top. Classic panel puts the seats and the move in columns beside the board.", "about"));
     // daylight or lamplight, kept in this browser for every table game (the front page has one dark blue)
     row("Light", () => read(THEME) || "system", (v) => { store(THEME, v === "system" ? null : v); if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v; }, [["system", "Follow the system"], ["light", "Daylight"], ["dark", "Lamplight"]]);
     box.append(el("hr"), ...exportPart(document, toast)); // carry hook
@@ -1138,6 +1170,11 @@ export function createTable(G) {
   const fast = () => launch(quick, quick, G.kindsOf?.(quick) || G.quickKinds?.() || ["you", ...Array(them).fill("normal")]); // fable first hook: a game may name Play's rivals
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
+  // board first: the lesson's note heads the drawer, so a folded drawer opens while the note shows (not kept: it folds again by hand)
+  if (lesson) {
+    const noted = new MutationObserver(() => { const note = $("coach"); if (drawerShut && first() && !note.hidden && $("act").contains(note)) { drawerShut = false; place(); folded(); } });
+    noted.observe($("coach"), { attributes: true, attributeFilter: ["hidden"] }); noted.observe($("act"), { childList: true }); // shown, or moved into the drawer
+  }
   // Play with Choose your own open starts the game chosen there, as Begin does: a choice in view (Rivals: Normal) is never passed over
   $("quick").onclick = () => { if (offer().none) return; if ($("own").open && !$("start").disabled) { $("start").click(); return; } lesson?.first(fast) || replacing(fast); };
   $("own").addEventListener("toggle", () => { if (presetKids && !offer().none) $("preset").replaceChildren(...($("own").open ? [el("span", OWN)] : presetKids)); });
@@ -1160,15 +1197,24 @@ export function createTable(G) {
   addEventListener("click", (e) => { if (e.target.closest?.("button, a")) sfx("tick"); }, true);
   // the banner goes at any tap or key, which still does what it does
   for (const k of ["pointerdown", "keydown"]) addEventListener(k, () => { if (!banner.hidden) unherald(); }, true);
-  const shut = () => document.body.classList.contains("shut");
-  const folded = () => { tray.setAttribute("aria-expanded", String(!shut())); tray.setAttribute("aria-label", shut() ? "Show the whole move panel" : "Fold the move panel, to see more of the board"); };
-  tray.onclick = () => { document.body.classList.toggle("shut"); store("capo-tray", shut() ? "shut" : null); folded(); place(); };
-  document.body.classList.toggle("shut", read("capo-tray") === "shut");
-  folded();
+  // the tray's handle: on a phone it folds the tray; board first, it folds the drawer to a bar along the bottom. Each is kept on its own
+  tray.onclick = () => {
+    if (first()) { drawerShut = !drawerShut; store("capo-drawer", drawerShut ? "shut" : null); } else { trayShut = !trayShut; store("capo-tray", trayShut ? "shut" : null); }
+    place(); folded();
+  };
+  classes(); folded();
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", apply);
   logs.onclick = showLog;
-  list.hidden = read("capo-log") === "shut";
-  fold.onclick = () => { list.hidden = !list.hidden; store("capo-log", list.hidden ? "shut" : null); drawn = -1; place(); };
+  list.hidden = listShut;
+  fold.onclick = () => { if (first()) { logShut(); return; } listShut = !listShut; store("capo-log", listShut ? "shut" : null); drawn = -1; docked(); place(); };
+  /** The handle says what pressing it does. */
+  function folded() {
+    const bf = first(), s = bf ? drawerShut : trayShut;
+    tray.setAttribute("aria-expanded", String(!s));
+    tray.setAttribute("aria-label", skinned(bf ? (s ? "Open the move panel" : "Fold the move panel to a bar, to see more of the board") : s ? "Show the whole move panel" : "Fold the move panel, to see more of the board"));
+  }
+  // board first: the band along the top grows with the seats (larger text, more players), and the board is framed below it
+  new ResizeObserver(() => { if (first()) place(); }).observe($("seats"));
   // layout hook (p12-layout): on a phone held upright the sheet keeps a set height (place) and the board does not follow it
   new ResizeObserver(() => { document.body.style.setProperty("--ah", `${$("act").offsetHeight}px`); document.body.style.setProperty("--tray", `${Math.round($("act").getBoundingClientRect().height)}px`); column(); }).observe($("act"));
   // shell hook p10: the bar's foot, so the seats under it follow it down when the round takes two lines at larger text (table.css --bar-b)

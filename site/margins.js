@@ -399,8 +399,8 @@ const table = createTable({
     const kinds = chosen === null ? [] : ["hold", ...(o.move.length ? ["move"] : []), ...(o.support.length ? ["support"] : []), ...(o.transport.length ? ["transport"] : [])];
     if (chosen !== null && !kinds.includes(kind)) kind = now.kind;
     $("info").textContent = skinned(chosen === null
-      ? `${seasonText(p)}. ${draft.size ? `${draft.size} of ${mine.length} provinces have orders); the rest hold.` : "Provinces you give no order hold."} Choose a province of yours, on the map or in the list, then seal your sheet.`
-      : `${nameOf(p, chosen)}: ${p.str[chosen]} strong${b.port[chosen] ? ", a port" : ""}${threat[chosen] ? `; a rival beside it could bring ${threat[chosen]}` : ""}. Order: ${orderText(now, named(p), who)}.`;
+      ? `${seasonText(p)}. ${draft.size ? `${draft.size} of ${mine.length} provinces have orders; the rest hold.` : "Provinces you give no order hold."} Choose a province of yours, on the map or in the list, then seal your sheet.`
+      : `${nameOf(p, chosen)}: ${p.str[chosen]} strong${b.port[chosen] ? ", a port" : ""}${threat[chosen] ? `; a rival beside it could bring ${threat[chosen]}` : ""}. Order: ${orderText(now, named(p), who)}.`);
     const vows = p.pledges.filter((f) => f.by === s || f.to === s || f.to < 0);
     $("vows").replaceChildren(...(vows.length ? [el("b", "Promises this season"), ...vows.map((f) => el("p", pledgeText(p, f, s)))] : []));
     $("vows").hidden = !vows.length;
