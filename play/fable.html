@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-l5/4GuAPlEUdwmX+iicWtHtsB4/af7PmJjgNTwKOUoU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C1Hb4ARYk/UE6K76VfK2egbamLUBR0eoZ9YqBSD/SwY='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The Island Fable · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5230,7 +5230,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "8ea1ff49";
+const BUILD = "5c0e1881";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7003,6 +7003,52 @@ function losses(e, tieBoth) {
   return per;
 }
 
+// ---- Brass and Banners' own moments (p65): two sides facing over a fight, strength arriving, a land won whole or broken, a set handed in ----
+const NONE_SEAT = -1, OUTCOME = { taken: "Taken", held: "Held", off: "Broken off" };
+/**
+ * Two sides facing over a fight: each side's name and strength in its colour, the chance between them. steps [[ms, a, d, middle]]
+ * say when each changes; the last middle is the outcome, said larger. end: "taken", "held" or "off".
+ */
+function faceOff(at, { aRgb, dRgb, aName, dName, steps, end, ms }) {
+  const ink = (rgb) => (rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11 > 150 ? "#1a1411" : "#fdf6e4");
+  return {
+    ms,
+    draw(c, k) {
+      const t = k * ms, p = at();
+      let now = steps[0], hit = 1e9, i = 0;
+      for (const s of steps) if (t >= s[0]) { now = s; hit = t - s[0]; i++; }
+      const last = i === steps.length && steps.length > 1, bump = hit < 240 ? 1 + 0.2 * (1 - hit / 240) : 1, was = steps[Math.max(0, i - 2)];
+      c.globalAlpha = Math.min(1, k * 12, k > 0.85 ? (1 - k) / 0.15 : 1);
+      c.font = '800 15px system-ui,"Segoe UI",sans-serif';
+      const left = `${aName} ${now[1]}`, right = `${now[2]} ${dName}`, mid = now[3], px = last ? 17 : 14;
+      const lw = c.measureText(left).width + 18, rw = c.measureText(right).width + 18;
+      c.font = `800 ${px}px system-ui,"Segoe UI",sans-serif`;
+      const mw = c.measureText(mid).width + 18, gap = 6, all = lw + mw + rw + gap * 2, x0 = p.x - all / 2, h = 26;
+      const box = (x, w, fill, text, color, size, scale = 1) => {
+        c.save(); c.translate(x + w / 2, p.y); c.scale(scale, scale);
+        c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, h / 2); c.fillStyle = fill; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+        c.font = `800 ${size}px system-ui,"Segoe UI",sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = color; c.fillText(text, 0, 1);
+        c.restore();
+      };
+      box(x0, lw, `rgb(${aRgb})`, left, ink(aRgb), 15, now[1] !== was[1] ? bump : 1);
+      box(x0 + lw + gap + mw + gap, rw, `rgb(${dRgb})`, right, ink(dRgb), 15, now[2] !== was[2] ? bump : 1);
+      box(x0 + lw + gap, mw, last ? (end === "held" ? "#a3271b" : end === "taken" ? tint(GOLD, 1) : "rgba(26,20,17,.9)") : "rgba(26,20,17,.88)", mid, last && end === "taken" ? INK : CREAM, px, last ? bump : 1);
+    },
+  };
+}
+/** A point a little below another, and below the line said at the top (the toast) when it is showing there. */
+const below = (at, dy) => () => {
+  const q = at(), t = document.getElementById("toast"), r = t?.classList.contains("on") ? t.getBoundingClientRect() : null;
+  return { x: q.x, y: r && r.height && q.x > r.left - 40 && q.x < r.right + 40 && q.y + dy < r.bottom + 56 ? r.bottom + 56 : q.y + dy };
+};
+/** A land's middle province, for its chips: the one nearest the middle of its provinces. */
+function landMiddle(where, cells) {
+  return () => {
+    const pts = cells.map((i) => where(i)), x = pts.reduce((n, q) => n + q.x, 0) / pts.length, y = pts.reduce((n, q) => n + q.y, 0) / pts.length;
+    return pts.reduce((a, q) => (Math.hypot(q.x - x, q.y - y) < Math.hypot(a.x - x, a.y - y) ? q : a));
+  };
+}
+
 /**
  * Banners: a fight thrown on the table, every throw of it (the last eight of a long one), as a quick run: big dice between the
  * two provinces, the losers dimmed, each side's strength counting down as its losses fall, the last throw held for a beat.
@@ -7032,10 +7078,19 @@ function bannersDice(T, e, tieBoth) {
   const lose = (mine, theirs, tie) => mine.map((v, i) => i < theirs.length && (v < theirs[i] || (v === theirs[i] && tie)));
   const above = (cell) => () => { const q = b.place(cell); return { x: q.x, y: q.y - clamp(q.r * 0.36, 11, 22) * 1.9 }; };
   const go = E + 250 * f, tail = e.won ? go : E + 600 * f, aSteps = [], dSteps = [], times = [];
+  // p65: the two sides facing over the dice, their strength ticking off, the chance of taking it before and after each throw
+  const hint = T.motionHints || {}, say = hint.say || ((t) => t), n0 = T.match.list.length, before = n0 && T.match.at ? T.match.at(n0 - 1) : null, bt = before && hint.battle ? hint.battle(before, e) : null;
+  const outcome = bt ? bt.outcome : e.won ? "taken" : "held", pct = hint.percent || ((v) => String(Math.round(v / 10000)));
+  if (bt) {
+    const names = T.NAMES || [], steps = [[0, bt.throws[first - 1]?.a ?? bt.a0, bt.throws[first - 1]?.d ?? bt.d0, `${pct(first ? bt.throws[first - 1].chance : bt.chance0)} in 100`]];
+    for (let j = 0; j < m; j++) { const t = bt.throws[first + j]; steps.push([landAt(j), t.a, t.d, j === m - 1 ? say(OUTCOME[outcome]) : `${pct(t.chance)} in 100`]); }
+    const top = () => { const c = mid(), v = seen; return { x: c.x, y: Math.max(v.y - v.h / 2 + 22, c.y - S * 1.75) }; };
+    layer.add(Object.assign(faceOff(top, { aRgb, dRgb, aName: say(names[e.seat] || ""), dName: say(e.was === NONE_SEAT ? "Defenders" : names[e.was] || ""), steps, end: outcome, ms: tail + 500 * f }), { tag: "fight" }));
+  }
   for (let j = 0; j < m; j++) {
     const [A, D] = e.rolls[first + j], [la, ld] = per[first + j], last = j === m - 1, t0 = start(j), t1 = landAt(j);
     const fx = dice([{ from: () => b.place(e.from), land: A.map(lay(0, A.length)), faces: A, rgb: aRgb, lose: lose(A, D, true) }, { from: () => b.place(e.to), land: D.map(lay(1, D.length)), faces: D, rgb: dRgb, lose: lose(D, A, tieBoth) }],
-      { roll: t1 - t0, linger: last ? 1000 * f : Math.max(60, start(j + 1) - t1), size: S, fadeMs: last ? 260 : 60, total: last && e.won ? { text: "Taken" } : null });
+      { roll: t1 - t0, linger: last ? 1000 * f : Math.max(60, start(j + 1) - t1), size: S, fadeMs: last ? 260 : 60, total: last ? { text: say(OUTCOME[outcome]), red: outcome === "held" } : null });
     fx.tag = "fight";
     layer.add(fx, t0);
     times.push(t0 / 1000);
@@ -7280,6 +7335,33 @@ const PLANS = {
         focus = e.to;
       } else if (e.kind === "place" || e.kind === "claim") { layer.add(pulse(where, e.at, { rgb: rgbOf(e.seat) })); } // placing is followed by the camera only when it comes to a fight
       else if (e.kind === "fort") { layer.add(build(where, e.at, {})); focus = e.at; }
+    }
+    // p65: a land made whole or broken has its moment once the army has walked in; strength arriving at a turn's start; a set handed in
+    const hint = T.motionHints || {}, say = hint.say || ((t) => t), names = T.NAMES || [], board = hint.board ? hint.board(p) : null;
+    const after = Math.round((told.at.capture ?? 0.4) * 1000);
+    for (const e of events) if (e.kind === "take" && board && hint.shift) for (const s of hint.shift(e, p)) {
+      const cells = board.region.flatMap((k, i) => (k === s.k ? [i] : [])), whole = s.kind === "whole", rgb = whole ? rgbOf(s.seat) : [120, 112, 104];
+      cells.forEach((c, i) => layer.add(shine(where, c, { rgb, ms: Math.round(1100 * f) }), after + i * Math.round(50 * f)));
+      layer.add(chip(landMiddle(where, cells), { text: say(whole ? `${names[s.seat]} holds ${board.lands[s.k].replace(/^the /, "")}` : `${board.lands[s.k].replace(/^the /, "")} broken`), rgb: whole ? rgbOf(s.seat) : PALE, red: !whole, ms: Math.round(2000 * f), px: 18 }), after + Math.round(160 * f));
+      mark(after + 1300 * f);
+    }
+    for (const e of events) if (e.kind === "muster" && board && hint.parts) {
+      // the armies arrive: from each land held whole, and from the land itself, tokens fly to the seat's card, and the sum is said
+      const s = e.seat, mine = T.kinds?.[s] === "you", g = mine ? 1 : f, to = card(b, s, true), say0 = below(to, 34), at = Math.round(Math.max(mine ? 950 : 120, after > 400 ? after + 300 : 0)); // a person's own after the turn's banner
+      let t = at;
+      for (const k of board.lands.map((_, x) => x).filter((x) => p.owner.every((o, i) => board.region[i] !== x || o === s))) {
+        const cells = board.region.flatMap((x, i) => (x === k ? [i] : [])), from = landMiddle(where, cells);
+        layer.add(chip(from, { text: say(`+${hint.bonus(board, k)} ${board.lands[k].replace(/^the /, "")}`), ms: Math.round(1500 * g) }), t);
+        for (let i = 0; i < 3; i++) layer.add(fly(from, to, { rgb: rgbOf(s), kind: "army", size: 9, ms: Math.round(620 * g) }), t + Math.round((120 + i * 70) * g));
+        t += Math.round(260 * g);
+      }
+      layer.add(callout(say0, { text: `+${e.all}`, sub: say(mine ? "Armies arrive" : `${names[s]}'s armies`), px: mine ? 40 : 30, ms: Math.round(1700 * g) }), t + Math.round(200 * g));
+      mark(t + 900 * g);
+    } else if (e.kind === "trade") {
+      const s = e.seat, to = below(card(b, s, true), 34), suits = hint.suits || [];
+      (e.cards || []).forEach((c, i) => layer.add(chip(() => { const q = to(); return { x: q.x + (i - 1) * 64, y: q.y + 54 }; }, { text: say(suits[hint.suitOf ? hint.suitOf(p, c) : 0] || "Card"), rgb: [236, 226, 200], ms: Math.round(1300 * f) }), i * Math.round(90 * f)));
+      layer.add(callout(to, { text: `+${e.n}`, sub: say("Set handed in"), px: 38, ms: Math.round(1600 * f) }), Math.round(380 * f));
+      mark(1200 * f);
     }
     if (!person) follow(b, focus, T);
   },

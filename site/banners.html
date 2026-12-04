@@ -10,6 +10,13 @@
 <link rel="stylesheet" href="table.css">
 <link rel="icon" href="icons/tent/mark.svg">
 <script src="source.js"></script>
+<style>
+/* p65: the hand at a glance, the best set first; how the game turned, under the chart at the end */
+#hand .handsum { flex-basis: 100%; margin: 0; padding: 0; min-height: 0; box-shadow: none; background: none; border: 0; font-size: var(--fs-1); color: inherit; color-scheme: inherit }
+#hand [data-suit="0"] { border-left: 4px solid #b0573a } #hand [data-suit="1"] { border-left: 4px solid #3f7a8c } #hand [data-suit="2"] { border-left: 4px solid #6f8a3a } #hand [data-suit="3"] { border-left: 4px solid #c9a23c }
+#trades button.best { outline: 2px solid var(--accent, #d9b45a); outline-offset: 1px } #trades small { font-weight: 700 }
+dialog .turned { margin: 4px 0 14px } dialog .turned h3 { margin: 0 0 6px; font-size: var(--fs-2) } dialog .turned p { margin: 0 0 4px }
+</style>
 </head>
 <body class="menu">
 <p id="broken" class="broken">If nothing happens, this copy was opened as a file. Open <b>play-banners.html</b> from the dist folder instead.</p>
