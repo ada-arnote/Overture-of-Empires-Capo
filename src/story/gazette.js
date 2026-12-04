@@ -61,6 +61,8 @@ const T = {
   cut: ["{me} did not answer {a}'s call against {b}, and their treaty is cut back a rung."],
   met: ["{me} has met its ambition: {k}.", "It is done: {k}. {me} has what it set out to win."],
   over: ["{me} holds no land. Its story as a country ends here."],
+  died: ["{who}, your {seat}, has died at the age of {age}.", "Death of {who}: your {seat} is gone, aged {age}, and the seat stands empty."],
+  retired: ["{who}, your {seat}, retires at {age}.", "After long service, {who} steps down as your {seat}, aged {age}."],
   calm: ["Nothing troubled {me} this {span}.", "At home the {span} passes quietly.", "For {me} the {span} is an easy one."],
   quiet: ["A quiet {span}: no army marched and nothing was signed.", "The {span} passes without a war begun or a treaty signed.", "Little to report this {span}; the borders stand where they stood."],
 };
@@ -74,7 +76,7 @@ function plain(name, rest) {
   const t = bare(rest);
   if (/^with time, its /.test(t)) return `With time, ${name}'s ${t.slice(15)}.`;
   if (/^its /.test(t)) return `${name}'s ${t.slice(4)}.`;
-  if (/^(?:the |unrest )/.test(t)) return `In ${name}, ${t}.`;
+  if (/^(?:the |unrest |an? )/.test(t)) return `In ${name}, ${t}.`;
   return `${name} ${t}.`;
 }
 const ORDER = ["over", "met", "fell", "formed", "war", "clean", "costly", "failed", "peace", "white", "asks", "yield", "refuse", "bloc", "treaty", "broke", "pact", "tribute", "gave", "no", "plain"];
@@ -94,8 +96,11 @@ export function gazette(g, entry, geo) {
   const said = new Set(); // what a treaty means is said once a gazette
   rec.forEach((x, i) => {
     const [kind, a, b, n] = x.fact || [], who = x.country, mine = who === me || a === me || b === me || x.asks?.[1] === me;
-    const add = (key, v, home = mine) => items.push({ key, home, text: fill(key, { me: name(me), ...v }, i) });
+    const add = (key, v, home = mine) => items.push({ key, home, v: { me: name(me), ...v }, text: fill(key, { me: name(me), ...v }, i) });
     if (x.over) return add("over", {}, true);
+    // rules version 7: an event card opened or answered, and lives at court (events.js, lives.js)
+    if (x.event) return items.push({ key: x.event.how === "open" ? "card" : "answer", home: true, v: { id: x.event.id, me: name(me) }, text: x.event.said });
+    if (x.court) return items.push({ key: "court", home: true, v: { me: name(me), who: x.court[1], seat: x.court[2], age: x.court[3], how: x.court[0] }, text: fill(x.court[0], { who: x.court[1], seat: x.court[2], age: x.court[3] }, i) });
     if (x.met) return add("met", { k: (x.text.match(/"([^"]+)"/) || [])[1] || "its goal" }, true);
     if (x.press === "incident") return add("incident", { a: name(who), p: place(x.at) }, true);
     if (x.press === "unrest") { const why = x.gauge?.[0]?.[3] || "a hard season"; return add("unrest", { why, cwhy: cap(why) }, true); }
@@ -128,7 +133,7 @@ export function gazette(g, entry, geo) {
     if (x.mission) return items.push({ key: "plain", home: true, text: `${bare(x.text)}.` });
     const m = String(x.text || "").match(/^([^:]{1,60}): (.+)$/);
     if (!m || !who || /played again after a take-back/.test(x.text)) return null;
-    return items.push({ key: "plain", home: mine, text: plain(m[1], m[2]) });
+    return items.push({ key: /^(?:warms to you|cools toward you|resigns from your council|leaks your plans)/.test(m[2]) ? "court" : "plain", home: mine, v: { who: m[1] }, text: plain(m[1], m[2]) });
   });
   const rank = (x) => { const k = ORDER.indexOf(x.key); return k < 0 ? ORDER.length : k; };
   const home = items.filter((x) => x.home).map((x) => x.text), far = items.filter((x) => !x.home).sort((x, y) => rank(x) - rank(y)), abroad = far.slice(0, 7).map((x) => x.text);
@@ -137,5 +142,5 @@ export function gazette(g, entry, geo) {
   if (colour && home.length < 3) home.push(`${cap(colour.replace(/[.!?]$/, ""))}.`);
   else if (!home.length) home.push(fill(abroad.length ? "calm" : "quiet", { span, me: name(me) }, "quiet"));
   const front = items.filter((x) => ["clean", "costly", "failed"].includes(x.key)).map((x) => x.text);
-  return { lead: (home[0] || abroad[0]).slice(0, 200), home, abroad, more: far.length - abroad.length, span, front };
+  return { lead: (home[0] || abroad[0]).slice(0, 200), home, abroad, more: far.length - abroad.length, span, front, items, colour };
 }

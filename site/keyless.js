@@ -19,6 +19,10 @@ import { strengthOf, truceUntil } from "../src/story/war.js";
 import { atWar, attackPlan, treatiesOf, treatyOf, warsOf } from "../src/story/worldrules.js";
 import { oddsLine } from "../src/story/check.js";
 import { fictionTag } from "./accept.js";
+// depth hook: the front page, event cards and what the council says of them (rules version 7)
+import { frontPage } from "../src/story/front.js";
+import { answerCard, cardOf, choicesOf, fillCard } from "../src/story/events.js";
+import { cardViews } from "../src/story/lives.js";
 
 const words = (t) => String(t).replace(/\b(\d{4}-\d{2}(?:-\d{2})?)\b/g, (d) => wordDate(d)); // dates in words, wherever the receipt wrote them as numbers
 const facing = (g) => g.mode !== "citizen";
@@ -33,6 +37,7 @@ function waiting(x) {
   if (g.incident) out.push([`A border incident with ${x.name(g.incident.from)} waits for your answer.`, "actions"]);
   if (g.call) out.push([`${x.name(g.call.from)} has called you to its war against ${x.name(g.call.on)}.`, "actions"]);
   if (g.unrest?.[me]) out.push([`${g.unrest[me].rising ? "A rising" : "Unrest"} at home, around ${g.unrest[me].who}.`, "realm"]);
+  if (g.event && cardOf(g.event.id)) out.push([`${fillCard(cardOf(g.event.id).title, g.event.x, x.geo(), g)}: ${Number.isInteger(g.event.pick) ? "answered; you can still change it" : "your answer is waited for"}.`, "actions"]);
   if (g.offers.length) out.push([`${g.offers.length === 1 ? "An offer waits" : `${g.offers.length} offers wait`} for your answer.`, "actions"]);
   return out;
 }
@@ -47,10 +52,21 @@ function receiptList(entry, x) {
 
 /** The Ledger's first tab for a turn the rules moved alone: the gazette, what waits for an answer, and the sums behind Why. */
 export function gazetteView(box, entry, x) {
-  const g = x.g(), { el, button } = x, z = gazette(g, entry, x.geo()), sheet = el("article", undefined, "gazette"), head = el("p", undefined, "masthead"), latest = entry === g.log[g.log.length - 1];
-  head.append(el("b", papers(g, x.geo())[0][0].replace(/^the /, "The ")), " ", fictionTag(el), el("small", `${x.fmtDate(entry.from)} to ${x.fmtDate(entry.to)}. Written by the rules from what happened; no AI.`));
-  sheet.append(head, el("h3", x.name(g.player)), el("p", z.home.join(" ")));
-  if (z.abroad.length) sheet.append(el("h3", "Abroad"), el("p", `${z.abroad.join(" ")}${z.more ? ` And ${z.more} lesser matter${z.more > 1 ? "s" : ""}, listed under Why.` : ""}`));
+  const g = x.g(), { el, button } = x, sheet = el("article", undefined, "gazette"), head = el("p", undefined, "masthead"), latest = entry === g.log[g.log.length - 1];
+  let f = null;
+  try { f = frontPage(g, entry, x.geo()); } catch { f = null; } // prose never stops the page: the plain gazette stands in
+  head.append(el("b", (f?.paper || papers(g, x.geo())[0][0]).replace(/^the /, "The ")), " ", fictionTag(el), el("small", `${x.fmtDate(entry.from)} to ${x.fmtDate(entry.to)}. Written by the rules from what happened; no AI.`));
+  if (f) {
+    // depth hook: a headline, three to five stories, an editorial, and the year's paragraph when a year has closed
+    sheet.append(head, el("h3", f.headline, "headline"));
+    for (const [i, st] of f.stories.entries()) { const s2 = el("section", undefined, `story ${st.size}`); if (i) s2.append(el("h4", st.head)); s2.append(el("p", st.text)); sheet.append(s2); }
+    const ed = el("aside", undefined, "editorial"); ed.append(el("h4", `${f.editorial.paper} says`), el("p", f.editorial.text), el("small", `A paper ${f.editorial.stance}.`)); sheet.append(ed);
+    if (f.year) { const yr = el("aside", undefined, "annal"); yr.append(el("h4", "The year in the chronicle"), el("p", f.year)); sheet.append(yr); }
+  } else {
+    const z = gazette(g, entry, x.geo());
+    sheet.append(head, el("h3", x.name(g.player)), el("p", z.home.join(" ")));
+    if (z.abroad.length) sheet.append(el("h3", "Abroad"), el("p", `${z.abroad.join(" ")}${z.more ? ` And ${z.more} lesser matter${z.more > 1 ? "s" : ""}, listed under Why.` : ""}`));
+  }
   box.append(sheet);
   if (latest) for (const [text, where] of waiting(x)) { const r = el("div", undefined, "press"); r.append(el("span", text), button(where === "realm" ? "Answer it" : "Answer", () => x.open(where))); box.append(r); }
   if (entry.receipt?.length) {
@@ -58,6 +74,25 @@ export function gazetteView(box, entry, x) {
     why.append(s, receiptList(entry, x), ...x.reports(entry));
     box.append(why);
   }
+}
+
+// ---- event cards: what is answered from Actions (rules version 7) ----
+/** The open event card at the top of Actions: its words, each choice with what it does (and its odds), and the council's view. */
+export function eventNotice(x) {
+  const g = x.g(), G = x.geo(), { el, button } = x, ev = g.event, c = ev && cardOf(ev.id);
+  if (!c || !facing(g)) return [];
+  const box = el("div", undefined, "eventcard"), list = el("ul", undefined, "list"), views = cardViews(g, G);
+  for (const ch of choicesOf(g, G, ev)) {
+    const li = el("li"), chosen = ev.pick === ch.k, b = button(chosen ? "Chosen" : "Choose", () => { answerCard(g, chosen ? "" : ch.k); x.save(); x.open("actions"); }, chosen ? "go" : undefined);
+    b.setAttribute("aria-pressed", String(chosen)); b.setAttribute("aria-label", `${chosen ? "Chosen" : "Choose"}: ${ch.label}`);
+    const backers = views.filter((v) => v.k === ch.k).map((v) => v.name);
+    li.append(el("span", `${ch.label}${ch.idle ? " (if you do not answer)" : ""}. ${ch.fx[0].toUpperCase()}${ch.fx.slice(1)}${ch.odds ? `. Odds: ${ch.odds}` : ""}.${backers.length ? ` Backed by ${backers.join(", ")}.` : ""}`), b);
+    list.append(li);
+  }
+  box.append(el("h3", fillCard(c.title, ev.x, G, g)), el("p", fillCard(c.text, ev.x, G, g)), list, el("p", `Answered when this turn ends; left alone, it takes the choice marked "if you do not answer". The rules carry it out and the receipt says what changed.`, "note"));
+  if (views.length) { const ul = el("ul", undefined, "list"); ul.append(...views.map((v) => { const li = el("li"); li.append(el("b", `${v.word}: `), el("span", v.text)); return li; })); box.append(el("h4", "Your council says"), ul); }
+  else if (!g.council) box.append(el("p", "Form a council in Advisors and each member will say which choice they back, and why.", "note"));
+  return [box];
 }
 
 // ---- pressure: what is answered from Actions ----

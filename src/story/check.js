@@ -18,7 +18,9 @@ export const BANDS = ["clean", "costly", "failed"];
 // 6: a pledge has a price (a treaty a year old before a stronger one, an asker pledged to many); the rules press the
 // player (a demand, a border incident, a pact against them, unrest) and a partner at war calls them to arms; a
 // country with no land is over.
-export const RULES = 6;
+// 7: event cards with choices drawn by the rules, advisers who age, retire, die and scheme, a council the rules can
+// form, and the year's chronicle (events.js, lives.js, front.js).
+export const RULES = 7;
 
 /** A roll's name: the same name always draws the same number in the same game. */
 export const drawKey = ({ turn, mission, checkpoint = "main", person = "-" }) => `${turn}:${mission}:${checkpoint}:${person}`;
