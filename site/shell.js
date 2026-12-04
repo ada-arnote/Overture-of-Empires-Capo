@@ -62,6 +62,19 @@ export function takeBack(m, kinds, floor = 0) {
 
 /** The turn a banner was shown for: once a round when one person plays, once a seat when several share the screen. */
 export const turnKey = (seed, round, seat, solo) => (solo ? `${seed}/${round}` : `${seed}/${round}/${seat}`);
+/**
+ * p60: the banner's key for a position, or "" when none is due. off: behind the title, catching up, a bot's turn or real time.
+ * answering: the person only answers a question put to them in another's turn (a trade offer); the banner waits for their own turn.
+ */
+export const heraldKey = ({ seed, round, seat, solo, off = false, answering = false }) => (off || answering ? "" : turnKey(seed, round, seat, solo));
+/** p60: a move's lines as [event, text] pairs, and those shown in a pop-up: a game marks some lines log only (G.quiet). */
+export const linesOf = (events, line) => events.flatMap((e) => { const t = line(e); return t ? [[e, t]] : []; });
+export const shownOf = (pairs, quiet) => pairs.flatMap(([e, t]) => (quiet?.(e) ? [] : [t]));
+/** p60: where the keyboard lands in a panel that has lost it: the first of the places given that can take it (a function is asked only when reached). */
+export function landing(ok, ...places) {
+  for (const p of places) { const e = typeof p === "function" ? p() : p; if (ok(e)) return e; }
+  return null;
+}
 
 /** Places at the end: winners first, then those still standing by score, then the fallen, the last to fall first. Rows: { seat, won, score, fell }. */
 export function ranked(rows) {

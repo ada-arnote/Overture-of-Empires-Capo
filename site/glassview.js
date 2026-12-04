@@ -59,6 +59,21 @@ export const hush = (book, round, from, to) => { book.quiet = `${turnOf(round, f
 /** Is this offer one the person said they did not want to hear (turned down for them, quietly)? */
 export const hushed = (book, round, from, to) => book.quiet === `${turnOf(round, from)}>${to}`;
 
+/** p60: the events of a trade between two players (an open offer to all has `to` -1). */
+const TRADES = new Set(["ask", "counter", "offer", "post", "take", "withdraw"]);
+/**
+ * p60: is this trade line for the log only, with no pop-up? A trade between two other players, and a repeated offer to me: the
+ * second and later offers of one player's turn (their card says so), and those I asked to hear no more of. round: the round it
+ * was played in. With nobody watching alone (viewer -1), every line is shown.
+ */
+export function quietOffer(e, viewer, book, round) {
+  if (viewer < 0 || !TRADES.has(e.kind)) return false;
+  const parties = [e.seat, e.to, e.from].filter((s) => s !== undefined && s >= 0);
+  if (!parties.includes(viewer)) return !(e.kind === "post" && e.to < 0); // a new open offer to everyone may be yours to take: it is said
+  if (e.kind === "ask" && e.to === viewer) return hushed(book, round, e.seat, viewer) || (book.turn === turnOf(round, e.seat) && book.asks.length > 1);
+  return e.kind === "offer" && e.to === viewer && !e.countered && hushed(book, round, e.seat, viewer); // turned down for me, quietly
+}
+
 const ORD = ["", "second", "third", "fourth", "fifth"];
 /**
  * The card for an offer waiting on `me`: who asks, what for what (from my side), which offer of their turn it is, and what I said

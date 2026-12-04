@@ -18,9 +18,9 @@ import { continueHanded, openHanded, pickSave, wayIn } from "./savelist.js";
 import { coach } from "./coach.js";
 // figures hook
 import { shelfCredits } from "./shelf.js";
-import { CHOICES, PACE, SCALE, boardFirst, boardRoom, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } from "./shell.js";
+import { CHOICES, PACE, SCALE, boardFirst, boardRoom, cue, heraldKey, landing, linesOf, ranked, resultText, saveSettings, settings, sfx, shownOf, takeBack, wake } from "./shell.js";
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-import { hail, stageLeft, stir } from "./motion.js";
+import { hail, settle, stageLeft, stir } from "./motion.js";
 // world fill hook (p59): a wide map board first: Whole map, the overview, the edge buttons and markers (site/worldview.js)
 import { worldView } from "./worldview.js";
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
@@ -172,6 +172,9 @@ const closeSheet = () => { if ($("sheet").open) $("sheet").close(); };
  *    stands: what Take back says when the last move showed what chance held (a roll, a draw); a plain line is said without it.
  *    The board may add centre(cell) and focus(seat), so a map opens on, and goes home to, your own land.
  *    nameOf(p, cell): the name of a place, shown on the board beside the place the game lights as aimed or chosen (shell p10).
+ *    p60: answering(p): the person only answers a question in another's turn (an offer), so no turn banner yet;
+ *    quiet(T, event): that event's line goes to the log only, with no pop-up; landing(T): where the keyboard goes in a panel
+ *    that has lost it (a card of the game's own), before the first choice or the main button.
  */
 export function createTable(G) {
   $("broken")?.remove();
@@ -440,7 +443,8 @@ export function createTable(G) {
     const to = ok(was) && was.matches("button") ? was : was?.querySelector("[aria-checked=true], [tabindex='0']");
     // else the chosen row of the first list in sight, else the main button: a game may keep rows it is not showing (Grain and Glass's build tabs)
     const first = (q) => [...$("choice").querySelectorAll(q)].find(ok);
-    (ok(to) ? to : first("[role=radio][tabindex='0']:not(:disabled)") || first("button.main:not(:disabled)") || first("button:not(:disabled):not(#back)"))?.focus({ preventScroll: true });
+    // p60: a game may name where the keyboard lands (Grain and Glass's offer card), so Enter never takes an offer by chance
+    landing(ok, () => G.landing?.(T), to, () => first("[role=radio][tabindex='0']:not(:disabled)"), () => first("button.main:not(:disabled)"), () => first("button:not(:disabled):not(#back)"))?.focus({ preventScroll: true });
   }
   function panel() {
     const at = document.activeElement;
@@ -496,7 +500,7 @@ export function createTable(G) {
   let gone = 0;
   const unherald = () => { clearTimeout(gone); banner.hidden = true; };
   function herald() {
-    const p = T.match.position, s = T.match.turn, k = T.demo || T.catching || !T.human() || realtime(p) ? "" : turnKey(T.match.seed, p.round, s, T.solo());
+    const p = T.match.position, s = T.match.turn, k = heraldKey({ seed: T.match.seed, round: p.round, seat: s, solo: T.solo(), off: T.demo || T.catching || !T.human() || realtime(p), answering: !!G.answering?.(p) }); // p60: not on an offer
     if (!k || k === heralded) return;
     heralded = k;
     board?.come?.(focus()); // layout hook (p12-layout): the camera comes back to your land, gently, unless you moved the map just now
@@ -536,13 +540,14 @@ export function createTable(G) {
 
   /** A tick of a real-time game: played at once, drawn without waiting, saved now and then. */
   function flow(move, salt) { // inchlive hook: a move played live in lockstep comes with the salt both browsers drew for its dice
-    const events = T.match.play(move, salt), words = events.map((e) => G.line(e, T.match.position)).filter(Boolean);
+    const events = T.match.play(move, salt), said = linesOf(events, (e) => G.line(e, T.match.position)), words = said.map(([, t]) => t);
     log.push(...words);
     if (T.match.list.length % 10 === 0 || T.match.turn === null) { land.push(tally(T.match.position)); keep(); }
     G.seen?.(T, events);
     board.show([], false);
     stir(T, G.key, events, move, true, "normal", ICONS); // motion hook
-    if (words.length) toast(words.slice(0, 2).join(" "));
+    const shown = shownOf(said, (e) => G.quiet?.(T, e)); // p60: lines marked log only stay in the log
+    if (shown.length) toast(shown.slice(0, 2).join(" "));
     score(); panel();
     if (T.match.turn === null) { land.push(tally(T.match.position)); keep(); finish(); }
   }
@@ -556,7 +561,7 @@ export function createTable(G) {
     let salt;
     if (T.live.on()) { try { salt = await T.live.salt(move, T.match.list.length); } catch (e) { if (!(e instanceof Refusal)) throw e; T.busy = false; toast(e.code === "down" ? "The live connection dropped before that move went across." : "That cannot be done now."); panel(); return; } if (mine !== run) return; }
     try { events = T.match.play(move, salt); } catch (e) { if (!(e instanceof Refusal) || T.demo || !person) throw e; T.busy = false; toast("That cannot be done now."); return; }
-    const words = events.map((e) => G.line(e, T.match.position)).filter(Boolean);
+    const said = linesOf(events, (e) => G.line(e, T.match.position)), words = said.map(([, t]) => t);
     // in a game by link, a move that rolled dice is final: nobody can look at the dice, take it back and choose again
     if (T.link && T.match.rolled) T.link.floor = T.match.list.length;
     log.push(...words);
@@ -570,7 +575,8 @@ export function createTable(G) {
     const after = stir(T, G.key, events, move, person, speed, ICONS) || 0; // motion hook: its sound (as the old cue, by game) and its motion; p12: how long the board waits for the dice
     const rush = T.hurry || speed === "instant", took = board.show(G.order(events), rush, after);
     if (!person && !T.demo) world?.offView(G.order(events), RGB[seat], NAMES[seat]); // world fill hook (p59): a move out of sight is marked at the edge
-    if (!T.demo && !rush && words.length && (!person || T.match.turn !== seat)) toast(words.slice(0, 2).join(" "), person);
+    const shown = shownOf(said, (e) => G.quiet?.(T, e)); // p60: lines marked log only (offers between others, repeated offers) stay in the log
+    if (!T.demo && !rush && shown.length && (!person || T.match.turn !== seat)) toast(shown.slice(0, 2).join(" "), person);
     if (T.human()) T.hurry = false;
     const own = person ? Math.max(0, took - after) : took; // motion hook p12: a person is never kept waiting for the dice
     await sleep(T.hurry || speed === "instant" ? 0 : T.demo ? Math.max(G.pace(T.match.position), took + 120) : speed === "fast" ? Math.max(90, own / 2) : Math.max(160, own + 60));
@@ -724,9 +730,10 @@ export function createTable(G) {
     for (const mv of all.slice(from)) {
       await sleep(T.catching ? 120 : 0);
       if (mine !== run) return;
-      const events = show.play(mv), words = events.map((e) => G.line(e, show.position)).filter(Boolean);
+      const events = show.play(mv), said = linesOf(events, (e) => G.line(e, show.position));
       if (!T.catching) continue;
       G.seen?.(T, events);
+      const words = shownOf(said, (e) => G.quiet?.(T, e)); // p60: log only lines are not shown
       score();
       const took = board.show(G.order(events), false);
       if (words.length) toast(words.slice(0, 2).join(" "), false); // the summary after says it
@@ -775,6 +782,7 @@ export function createTable(G) {
     if (from >= 0 && from < m.list.length) { catchUp(m, from); return; }
     G.changed?.(T);
     makeBoard();
+    settle(T); // p60: points shown after a move count from here (after Take back too)
     score(); panel(); place();
     board.show([], true);
     keep();

@@ -35,6 +35,49 @@ function stillLines(list) {
 }
 
 /**
+ * p60: what the still board draws for the pieces that are not words, as the Flat look draws them: routes and the links between
+ * them, depots and towns, the toll gate, farms, forts, woods and cairns. Without it a device that cannot draw the moving board
+ * (software graphics) showed none of them. make: the SVG maker; list: every piece; mid(i): a cell's middle, or null; S: a hex's size.
+ * Returns [links, marks]: the links go under the words, the marks over the cells.
+ */
+export function stillMarks(make, list, mid, S) {
+  const INK = "#1a1411", links = [], marks = [], none = { "pointer-events": "none" };
+  const numbered = new Set((list || []).filter((p) => p.kind === "token").map((p) => p.at));
+  const shape = (pts, fill, w = 2) => make("polygon", { points: pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "), fill, stroke: INK, "stroke-width": w, "stroke-linejoin": "round", ...none });
+  const blob = (cx, cy, rx, ry, fill, w = 1.5) => make("ellipse", { cx: cx.toFixed(1), cy: cy.toFixed(1), rx: rx.toFixed(1), ry: ry.toFixed(1), fill, stroke: INK, "stroke-width": w, ...none });
+  for (const p of list || []) {
+    const c = mid(p.at);
+    if (!c) continue;
+    const [x, y] = c, h = S * 0.62, kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[p.kind] || p.kind; // An Inch of Ink's places
+    if (kind === "route") {
+      for (const j of p.joins || []) { // a link from hex to hex in the seat's colour, stopping short of a number
+        const d = mid(j.to);
+        if (!d) continue;
+        const dx = d[0] - x, dy = d[1] - y, l = Math.hypot(dx, dy) || 1, off = ((j.lane ?? 0) - ((j.of ?? 1) - 1) / 2) * 7, nx = (-dy / l) * off, ny = (dx / l) * off;
+        const a = numbered.has(p.at) ? (S * 0.5) / l : 0, b = 1 - (numbered.has(j.to) ? (S * 0.5) / l : 0);
+        for (const [w, stroke] of [[9, INK], [5.5, `rgb(${j.rgb})`]]) links.push(make("line", { x1: (x + dx * a + nx).toFixed(1), y1: (y + dy * a + ny).toFixed(1), x2: (x + dx * b + nx).toFixed(1), y2: (y + dy * b + ny).toFixed(1), stroke, "stroke-width": w, "stroke-linecap": "round", ...none }));
+      }
+      (p.seats || []).forEach((rgb, k) => { const t = -0.9 + k * 0.55; marks.push(blob(x + Math.cos(t) * h * 0.8, y + Math.sin(t) * h * 0.55 - h * 0.35, h * 0.24, h * 0.13, `rgb(${rgb})`)); }); // a route not yet tied to anything
+    } else if (kind === "depot" || kind === "town") { // a house, or a house with a tower, by the hex's number
+      const town = kind === "town", X = x + h * 0.78, Y = y + h * 0.5, k = town ? 1.15 : 1.05, P = ([u, v]) => [X + u * h * k, Y + v * h * k];
+      const outline = town ? [[-0.62, 0], [-0.62, -0.5], [-0.24, -0.86], [0.12, -0.5], [0.12, -1.02], [0.64, -1.02], [0.64, 0]] : [[-0.42, 0], [-0.42, -0.48], [0, -0.88], [0.42, -0.48], [0.42, 0]];
+      const halo = shape(outline.map(P), "none", 5.5); halo.setAttribute("stroke", "rgba(253,246,228,.92)");
+      marks.push(halo, shape(outline.map(P), p.rgb ? `rgb(${p.rgb})` : "#b9ad93", 2.4));
+      if (p.harbour) { const [hx, hy] = P([town ? -0.24 : 0, -0.6]); marks.push(make("circle", { cx: hx.toFixed(1), cy: hy.toFixed(1), r: (h * 0.1).toFixed(1), fill: "#fdf6e4", stroke: INK, "stroke-width": 1.2, ...none })); }
+    } else if (kind === "gate") { // two posts and a bar
+      marks.push(shape([[x - h * 0.6, y - h * 0.95], [x - h * 0.42, y - h * 0.95], [x - h * 0.42, y - h * 0.05], [x - h * 0.6, y - h * 0.05]], "#3a2c22", 1.5));
+      marks.push(shape([[x + h * 0.42, y - h * 0.95], [x + h * 0.6, y - h * 0.95], [x + h * 0.6, y - h * 0.05], [x + h * 0.42, y - h * 0.05]], "#3a2c22", 1.5));
+      marks.push(shape([[x - h * 0.6, y - h * 0.75], [x + h * 0.6, y - h * 0.75], [x + h * 0.6, y - h * 0.59], [x - h * 0.6, y - h * 0.59]], "#e9c46a", 1.5));
+    } else if (kind === "farm") { for (let k = -1; k <= 1; k++) marks.push(blob(x, y + k * h * 0.28, h * 0.62, h * 0.1 + 1, k ? "#d9b85a" : "#e8cc70")); }
+    else if (kind === "fort") {
+      marks.push(shape([[-0.55, 0.2], [-0.55, -0.55], [-0.36, -0.55], [-0.36, -0.42], [-0.12, -0.42], [-0.12, -0.55], [0.12, -0.55], [0.12, -0.42], [0.36, -0.42], [0.36, -0.55], [0.55, -0.55], [0.55, 0.2]].map(([u, v]) => [x + u * h, y + v * h]), p.rgb ? `rgb(${p.rgb.map((v) => Math.round(v * 0.55 + 90))})` : "#b9ad93", 2.5));
+    } else if (kind === "cairn") { for (const [u, v, r] of [[-0.2, 0.05, 0.2], [0.18, 0.08, 0.18], [0, -0.14, 0.17]]) marks.push(blob(x + u * h, y + v * h, r * h, r * h * 0.8, "#9a9384")); }
+    else if (kind === "tree") { for (const [u, v, k] of [[-0.24, 0.1, 0.8], [0.22, 0.14, 0.75], [0, -0.06, 1]]) { const X = x + u * h, Y = y + v * h, t = h * k; marks.push(shape([[X, Y - t * 0.9], [X + t * 0.38, Y + t * 0.22], [X - t * 0.38, Y + t * 0.22]], "#2f5a34", 1.5)); } }
+  }
+  return [links, marks];
+}
+
+/**
  * o.picture and o.fine { cells, of } for a board of provinces. Otherwise o: cells (axial), fit (the cells to frame, or all), rough[], sea[], ground(i, style), terrain(i), owner() -> seats or -1 by cell, pieces() -> standing pieces, tap(i), can(i).
  * A board opens tilted, as a model on a table, unless the player chose a look, or this device was found too slow for it (then Flat, which stays one tap away in Settings).
  */
@@ -65,14 +108,21 @@ export function hexBoard(T, stage, o) {
     b.setTier(v);
   };
   const still = () => {
-    const list = o.fine ? o.fine.cells : o.cells, big = Math.max(...list.map(([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)))) + 2;
+    const list = o.fine ? o.fine.cells : o.cells;
     const ns = "http://www.w3.org/2000/svg", S = 30, W = Math.sqrt(3) * S, owner = o.owner(), make = (t, at) => { const e = document.createElementNS(ns, t); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); return e; };
     const xs = list.map(([q, r]) => W * (q + r / 2)), ys = list.map(([, r]) => S * 1.5 * r), x0 = Math.min(...xs) - W, y0 = Math.min(...ys) - S * 1.5; // the board's own extent, with a margin
-    svg = make("svg", { viewBox: o.fine ? `${-W * big} ${-S * 1.6 * big} ${W * 2 * big} ${S * 3.2 * big}` : `${x0} ${y0} ${Math.max(...xs) + W - x0} ${Math.max(...ys) + S * 1.5 - y0}` });
+    // p60: a board of fine cells is framed by its own extent too; a wide world drawn in a square round the middle was a speck, its pieces unread
+    svg = make("svg", { viewBox: `${x0} ${y0} ${Math.max(...xs) + W - x0} ${Math.max(...ys) + S * 1.5 - y0}` });
+    const fineSize = Math.max(40, (Math.max(...xs) + W - x0) / 80);
+    const grow = o.fine ? fineSize / 15 : Math.max(1, (Math.max(...xs) + W - x0) / 1400);
     const where = new Map(o.pieces().map((p) => [p.at, p])), all = new Map();
     for (const p of o.pieces()) (all.get(p.at) || all.set(p.at, []).get(p.at)).push(p); // reading hook (p10-reading): every piece on a cell is read
     if (pat) svg.append(patterns(make, svg.viewBox.baseVal.width / Math.max(240, stage.clientWidth)));
     const words = [], laid = [];
+    // p60: the cells' middles, for the pieces drawn as shapes; on a board of fine cells, each place's middle cell, and shapes sized to the map
+    const mids = new Map();
+    list.forEach(([q, r], k) => { const i = o.fine ? o.fine.of[k] : k; if (i >= 0 && (!o.fine || o.fine.mid[i] === k)) mids.set(i, [W * (q + r / 2), S * 1.5 * r]); });
+    const [links, marks] = stillMarks(make, o.pieces(), (i) => mids.get(i) || null, o.fine ? S * grow * 0.8 : S);
     list.forEach(([q, r], k) => {
       const i = o.fine ? o.fine.of[k] : k, x = W * (q + r / 2), y = S * 1.5 * r;
       if (i < 0) return;
@@ -84,12 +134,14 @@ export function hexBoard(T, stage, o) {
       g.addEventListener("click", () => o.tap(i));
       svg.append(g);
       if (over) laid.push(over);
-      const lines = stillLines(all.get(i)); // reading hook (p10-reading)
-      for (const [words2, rise, px] of lines) { const t = make("text", { x, y: y + rise, "text-anchor": "middle", "font-size": px, "font-weight": 700, fill: "#12171a", "pointer-events": "none" }); t.textContent = words2; words.push(t); }
+      const lines = !o.fine || o.fine.mid[i] === k ? stillLines(all.get(i)) : []; // reading hook (p10-reading); p60: a place of fine cells is written once, at its middle
+      // p60: on a wide map of small hexes (An Inch of Ink's world) the words grow with the map, with a pale edge, so they can be read
+      for (const [words2, rise, px] of lines) { const t = make("text", { x, y: y + rise * grow, "text-anchor": "middle", "font-size": px * grow, "font-weight": 700, fill: "#12171a", ...(grow > 1 ? { stroke: "rgba(253,246,228,.9)", "stroke-width": px * grow * 0.16, "paint-order": "stroke" } : {}), "pointer-events": "none" }); t.textContent = words2; words.push(t); }
       const text = lines.length ? "" : (p ? (p.kind === "army" ? String(p.count) : p.kind === "tower" ? `${p.count}⌂` : "▲".repeat(p.rank || 0)) : o.fine ? "" : s >= 0 && !o.reading?.rim ? String(s + 1) : o.rough[i] ? "∧" : ""); // reading hook (p10-reading)
-      if (text) { const t = make("text", { x, y: y + 6, "text-anchor": "middle", "font-size": o.fine ? 40 : p ? 15 : 14, "font-weight": 700, fill: "#12171a", "pointer-events": "none" }); t.textContent = p && p.kind === "army" && p.seat >= 0 ? `${"◆●■★▲♥"[p.seat]}${text}` : text; words.push(t); }
+      // p60: on a world of fine cells the counts are sized to the map, with a pale edge
+      if (text) { const t = make("text", { x, y: y + (o.fine ? fineSize * 0.35 : 6), "text-anchor": "middle", "font-size": o.fine ? fineSize : p ? 15 : 14, "font-weight": 700, fill: "#12171a", ...(o.fine ? { stroke: "rgba(253,246,228,.9)", "stroke-width": fineSize * 0.16, "paint-order": "stroke" } : {}), "pointer-events": "none" }); t.textContent = p && p.kind === "army" && p.seat >= 0 ? `${"◆●■★▲♥"[p.seat]}${text}` : text; words.push(t); }
     });
-    svg.append(...laid, ...words);
+    svg.append(...laid, ...links, ...marks, ...words);
     stage.replaceChildren(svg);
     placeKey();
     fit();

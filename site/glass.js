@@ -11,7 +11,7 @@ import { hexPicture } from "../src/map/hexes.js";
 import { STYLE_KEY, groundOf } from "../src/map/style.js";
 import { moving } from "./motion.js";
 import { settings } from "./shell.js";
-import { hush, hushed, noteOffers, offerBook, offerCard, seenGood, viewerOf, yieldFlights } from "./glassview.js";
+import { hush, hushed, noteOffers, offerBook, offerCard, quietOffer, seenGood, viewerOf, yieldFlights } from "./glassview.js";
 
 const SEA = [70, 116, 140], TILE = [[226, 196, 96], [176, 206, 214], [196, 120, 82], [228, 226, 214]], WASTEG = [150, 140, 120];
 /** styles hook: the goods' colours in the style worn (Traditional gives the genre's own), for the hexes, the key and the hand alike. Looks only. */
@@ -24,6 +24,8 @@ let kind = "depot", where = null, seenKind = null;
 /** p58: the seat watching this screen (a stolen good is shown only to the thief and the robbed), the bots' offers to it kept by
  * turn, and the build tab the player had open when an answer was asked of them in their own turn (it comes back after). */
 let viewer = -1, before = "", lastCard = "";
+/** p60: a new offer card, where the keyboard lands (table.js landing), so Enter never takes an offer by chance. Given once. */
+let landOn = null;
 const book = offerBook();
 /** Spoilage: the goods chosen to lose, by good, played one move at a time once confirmed (spoiling while they are). */
 let lose = [0, 0, 0, 0], spoiling = false;
@@ -122,6 +124,7 @@ function offerBox(T, p, o, all) {
   lastCard = `${T.match.list.length}`;
   const box = el("div", undefined, fresh ? "offer new" : "offer"), who = el("p", undefined, "who"), dot = el("i", undefined, "dot"), h = p.hands[p.seat], say = (t) => skinned(t);
   box.setAttribute("role", "group"); box.setAttribute("aria-label", say(`${NAMES[o.from]}'s offer`));
+  box.tabIndex = -1; landOn = fresh ? box : null; // p60: a new card takes the keyboard itself, not its Take it
   dot.style.background = `rgb(${RGB[o.from]})`;
   who.append(dot, el("b", NAMES[o.from]), ` ${say(o.head)}.`);
   const side = (word, x) => { const d = el("span"), b = el("b", say(`${x.n} ${GOODS[x.good]}`)); b.style.background = `rgb(${tiles()[x.good]})`; d.append(el("small", word), b); return d; };
@@ -443,6 +446,11 @@ createTable({
   },
   listing: (T) => { const p = T.match.position; return { head: ["Hex", "Gives", "In 36 rolls", "Port", "Built"], rows: p.land.map((l, i) => i).filter((i) => p.land[i]).map((i) => [nameOf(p, i), yieldOf(p, i) || "waste", pips(p, i), p.port[i] === NONE ? "" : portText(p.port[i]), [p.depot[i] !== NONE && `${NAMES[p.depot[i]]}'s ${p.town[i] ? "town" : "depot"}`, p.route[i].length && `routes: ${p.route[i].map((s) => NAMES[s]).join(", ")}`, p.gate === i && "the toll gate"].filter(Boolean).join("; ")]) }; },
   changed: (T) => { where = null; card(T); },
+  // p60: answering an offer in another's turn is not your turn: the banner waits. Trades between others, and repeated offers to
+  // you, go to the log only. A new offer card takes the keyboard.
+  answering: (p) => p.phase === "answer",
+  quiet: (T, e) => quietOffer(e, viewer, book, T.match.position.round),
+  landing: () => { const at = landOn; landOn = null; return at; },
   seen(T, events) { // what just happened to the one person at the table, said at once: the roll and who gathered what, goods taken, an offer answered
     card(T);
     const me = T.solo() ? T.kinds.indexOf("you") : -1, said = [], p = T.match.position;

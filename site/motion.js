@@ -238,13 +238,21 @@ function setDown(where, at, { rgb, kind, ms = 560 }) {
     },
   };
 }
-/** A seat's place on the score bar at the top: the end of its fill, just under the bar. */
-function bar(s) {
-  return () => {
-    const i = document.querySelectorAll("#fills > i")[s], r = i?.getBoundingClientRect(), land = document.getElementById("land")?.getBoundingClientRect(), top = document.getElementById("bar")?.getBoundingClientRect();
-    if (!r || !land?.width) return { x: innerWidth / 2, y: 60 };
-    return { x: clamp(r.right, land.left + 40, land.right - 40), y: Math.max(land.bottom, top?.bottom || 0) + 34 }; // under the bar, which stands over this layer
-  };
+/**
+ * p60: a label on the score bar itself, at the end of a seat's fill. The bar stands over the motion layer, so the label is the bar's
+ * own (a tag in #land, table.css .bar-tag): it rises over the bar and fades, and never takes a click. delay, ms: when, and how long.
+ */
+export function barTag(s, { text, down = false, delay = 0, ms = 1900 }) {
+  setTimeout(() => {
+    const land = document.getElementById("land"), fills = document.getElementById("fills"), i = fills?.children[s];
+    if (!land || !i || !land.offsetWidth) return;
+    const t = document.createElement("span");
+    t.className = down ? "bar-tag down" : "bar-tag"; t.textContent = text; t.setAttribute("aria-hidden", "true");
+    t.style.left = `${clamp((100 * (i.offsetLeft + i.offsetWidth)) / land.offsetWidth, 8, 92)}%`; // in the bar's own units, whatever the text size
+    land.append(t);
+    const a = t.animate?.([{ opacity: 0, transform: "translate(-50%, 4px) scale(.8)" }, { opacity: 1, transform: "translate(-50%, 0) scale(1.08)", offset: 0.12 }, { opacity: 1, transform: "translate(-50%, -4px) scale(1)", offset: 0.75 }, { opacity: 0, transform: "translate(-50%, -12px) scale(1)" }], { duration: ms, easing: "ease-out" });
+    if (a) a.onfinish = () => t.remove(); else setTimeout(() => t.remove(), ms);
+  }, delay);
 }
 /** The seat's fill on the score bar brightens a moment as its points change. */
 function fillGlow(s) {
@@ -372,7 +380,7 @@ const PLANS = {
         const d = v - was[s];
         if (!d) return;
         const text = `${d > 0 ? "+" : "−"}${Math.abs(d)} ${say(Math.abs(d) === 1 ? "point" : "points")}`, t = Math.round(420 * f);
-        layer.add(chip(bar(s), { text, rgb: d > 0 ? GOLD : PALE, red: d < 0, ms: 1900, px: 16, rise: 10 }), t);
+        barTag(s, { text, down: d < 0, delay: t }); // p60: on the bar, not under it
         layer.add(chip(card(b, s, true), { text, rgb: d > 0 ? GOLD : PALE, red: d < 0, ms: 1700 }), t + 120);
         setTimeout(() => fillGlow(s), t);
       });
@@ -404,6 +412,12 @@ export function stir(T, key, events, move, person, speed, icons = ICONS) {
   }
   run = null;
   return told.after;
+}
+
+/** p60: the points each seat holds now, the count a later move's change is shown from: a game begun or opened, or a move taken back. */
+export function settle(T) {
+  const pts = T.motionHints?.points, p = T.match?.position;
+  scored = pts && p ? { m: T.match, at: Array.from({ length: p.seats }, (_, s) => pts(p, s)) } : { m: null, at: [] };
 }
 
 /** The end: pennants fall across the winner's card, in the winners' colours. Nothing with motion reduced, or for a loss. */
