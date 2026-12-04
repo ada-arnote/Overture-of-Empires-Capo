@@ -367,7 +367,7 @@ function lines(T, p, b, slot) {
     if (lastSeen && lastGame === T.match && !T.demo) {
       const { took, lost } = landMoved(lastSeen, p, p.human), put = (cells) => cells.map((c) => slot.get(c) ?? -1);
       for (const [from, cells] of took) flashLand(put(cells), 1, `t${from}`);
-      for (const [to, cells] of lost) flashLand(put(cells), -1, `l${to}`);
+      for (const [to, cells] of lost) { flashLand(put(cells), -1, `l${to}`); if (to >= 0 && to !== NONE) T.offView?.(put(cells), colours(p)[to], p.names[to]); } // world fill (p59): land lost out of sight is marked at the edge
     }
     lastSeen = p; lastGame = T.match;
   }
@@ -430,6 +430,7 @@ function bring(T, slot) {
   if (!a || !Number.isFinite(a.x)) return;
   const act = innerWidth > 820 ? null : $("act")?.getBoundingClientRect(), cx = innerWidth / 2, cy = act && act.top > 120 ? act.top / 2 : innerHeight / 2;
   if (Math.abs(a.x - cx) < innerWidth * 0.3 && Math.abs(a.y - cy) < innerHeight * 0.25) return; // in plain sight already
+  if (B.view?.()?.fill) { B.centre(slot); return; } // world fill (p59): a filled map is kept on the table, so it is asked to centre, not measured
   const e = 0.02;
   B.pan(e, 0); const b1 = at(); B.pan(-e, 0); const a1 = at();
   B.pan(0, e); const b2 = at(); B.pan(0, -e);

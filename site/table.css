@@ -429,3 +429,18 @@ body.bf:not(.side) #toast { top: calc((var(--bf-top) + 8px) / var(--ui-scale)); 
 body.bf.fold:not(.side) #toast { left: 50% }
 /* the drawer is lacquer without the blur: the board stays sharp beside it, and its foot row is drawn on its own plate */
 body.bf:not(.side) #act { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--plate) }
+/* world fill (p59): a map much wider than its room fills its height (site/worldview.js). The zoom row gains Whole map, so the seats
+   stop short of it; the overview sits in the room's lower left corner, the edge buttons at its edges, and a move out of sight is marked */
+body.bf.filled:not(.side) #seats { right: calc(222px / var(--ui-scale)) }
+.zoom .whole svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; vertical-align: middle }
+#overview, .edge-pan, .edge-mark { position: fixed; z-index: 2; padding: 0; line-height: 0; color: var(--text) }
+#overview { padding: 4px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--plate); box-shadow: var(--lift-1); cursor: crosshair; transition: opacity .2s }
+#overview canvas { display: block; border-radius: 3px }
+#overview.under { opacity: 0; pointer-events: none }
+.edge-pan { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; border: 1px solid var(--edge); border-radius: 50%; background: var(--plate); box-shadow: var(--lift-1); opacity: .72; cursor: pointer }
+.edge-pan:hover, .edge-pan:focus-visible { opacity: 1 }
+.edge-pan svg, .edge-mark svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+.edge-mark { z-index: 3; display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; border: 3px solid var(--seat, var(--edge)); border-radius: 50%; background: var(--plate); box-shadow: var(--lift-1); cursor: pointer; animation: edge-mark 1.6s ease-in-out 3 }
+@keyframes edge-mark { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--seat, #fff) 40%, transparent) } }
+@media (prefers-reduced-motion: reduce) { .edge-mark { animation: none } }
+:is(#overview, .edge-pan, .edge-mark)[hidden], body:not(.bf) :is(#overview, .edge-pan, .edge-mark), body.side :is(#overview, .edge-pan, .edge-mark) { display: none !important }

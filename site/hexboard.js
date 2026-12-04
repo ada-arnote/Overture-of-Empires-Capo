@@ -134,6 +134,8 @@ export function hexBoard(T, stage, o) {
       if (b) b.layout({ ...room, least, tall: phone && fine }); else fit();
     },
     zoom: (f) => b?.zoom(f), pan: (x, y) => b?.pan(x, y), centre: (i) => b?.centre?.(i), come: (i) => !!b?.come?.(i), get bounds() { return b?.bounds || null; },
+    // world fill (p59): the whole map, a gentle move, a glide to a point, the view now and its overview, and the parts kept clear of names
+    whole: () => b?.whole(), step: (x, y) => b?.step(x, y), lookAt: (x, y) => b?.lookAt(x, y), goTo: (i) => b?.goTo(i), view: () => b?.view() || null, overview: (c) => b?.overview(c), keepClear: (r) => b?.keepClear(r), onView: (f) => b?.on("view", f),
     /** The cell of a seat's nearest the middle of its land: where a map opens and goes home to. */
     focus(seat) {
       const mid = o.picture?.mid || o.cells?.map(([q, r]) => [q + r / 2, r * 0.866]), owner = o.owner(); // layout hook (p12-layout): a board of hexes too
