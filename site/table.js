@@ -55,7 +55,9 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const THEME = "capo-tent-theme";
 const KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"], ["master", "Strongest bot"], ["away", "A friend, by link"]]; // stacking hook: master, only where G.master
 // gentle is the lessons' bot, not offered in the setup
-const WORDS = { you: "A person", normal: "Bot", easy: "Easy bot", hard: "Hard bot", master: "Strongest bot", gentle: "Gentle bot", away: "By link" }, STYLES = { classic: "Traditional", custom: "Custom", ours: "Capo", coda: "Coda" };
+const WORDS = { you: "A person", normal: "Bot", easy: "Easy bot", hard: "Hard bot", master: "Strongest bot", gentle: "Gentle bot", away: "By link" }, STYLES = { classic: "Traditional", custom: "Custom", ours: "Capo", coda: "Campaigns" }; // names hook (ruling 159): the "coda" key stays for saves and links; players read Campaigns
+/** names hook: what the Campaigns choice says, the same at every table (a game's own about.coda only marks that it has one) */
+const CAMPAIGNS = "Campaigns: coming soon.\nPlay a run of games where each one changes the next: the map, the rules and the pieces carry the marks of what happened. Start from a premade story, one shared by other players, or design your own with an AI assistant. Campaigns can always be played on without AI.";
 // what each table game grew from, named by its family of games only: no titles, characters or art of anyone else's
 const FAMILY = {
   banners: "classic world-conquest board games, where armies spread over a map and battles are fought with dice",
@@ -968,7 +970,7 @@ export function createTable(G) {
     radio($("count"), many.map((n) => ({ value: n, label: String(n) })), setup.seats, (v) => { setup.seats = v; titleCard(); });
     radio($("style"), Object.entries(STYLES).filter(([k]) => sets.includes(k)).map(([value, label]) => ({ value, label, note: value === "coda" ? "coming soon" : undefined, soon: value === "coda" })), setup.style, (v) => { if (v === setup.style) return; setup.style = v; titleCard(); if (v !== "coda") attract(); });
     const soon = setup.style === "coda";
-    $("about").replaceChildren(...(none ? [WHY] : G.about[setup.style].split("\n")).map((x) => el("span", x))); // gate hook: a game the target leaves out says why
+    $("about").replaceChildren(...(none ? [WHY] : (setup.style === "coda" ? CAMPAIGNS : G.about[setup.style]).split("\n")).map((x) => el("span", x))); // gate hook: a game the target leaves out says why
     for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || none || !!G.alone?.(setup.style, setup.extra);
     // gate hook: a game the target leaves out keeps Play in reach, marked unavailable, and says why under it
     if (none) { $("quick").setAttribute("aria-disabled", "true"); $("quick").setAttribute("aria-describedby", "preset"); } else { $("quick").removeAttribute("aria-disabled"); $("quick").removeAttribute("aria-describedby"); }
