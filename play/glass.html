@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FOLy+IUuXwtmmQdTXf1NbcwjdDMQ/LyN2CFgYPvVqGE='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FmNjWAZKnoXshmfl/M94UBwhlhD213lLhk+2XwA7n8E='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Grain and Glass · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1425,22 +1425,22 @@ return $x; })({});
 $m[14] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "b88014f6840a865b08b5705f59e7acb1de0e8ce6f2fd62474849a1a774288969";
+const LINE = "1d69550d66dcd3ac57e65bf74f5fb7ee0756eab5e565600d77ed49d46cc89c97";
 const RULES = {
-  banners: { version: "9", hash: "31b04e43bb9ad5304e58285bf24fa2c6c2cedfff21f391ba2e4dcfcd6bc5b2c8" },
+  banners: { version: "9", hash: "398fe709975b470d2434f43412ede78fd478d086306b08f37a7862bd22616ffc" },
   fable: { version: "9", hash: "e249708da5839a12aab2e9acbe0267099a35bfc9d0cebc2b8a5cbcbe3696fbcd" },
   garden: { version: "2", hash: "151b25da7bd84ee3d2b5fc8c0601cb003717a010920f0de377cfebc91064b190" },
   glass: { version: "6", hash: "33f7de51dbccd45bcc50501c494b7d40d28bbcd2d320cad682713f5775fc70aa" },
-  inch: { version: "13", hash: "7fefdd06987a162c71ef81a504778150330b9c5d88f67c3896f5106f18ff92f3" },
+  inch: { version: "13", hash: "981f82aec9b90c006027d0876a5fcacede3adae70f81f357565de53b57c3b197" },
   margins: { version: "3", hash: "6d46244dc9967d2a108b016082ff02d3bce794fa565e605d619e5a195c2bc056" },
   stacking: { version: "4", hash: "bfe8784285acc915d1bbd497f2004d027cf71b7ecc611a6544eddffbc6b7a67b" },
   tile: { version: "3", hash: "7d892fdf07807d8317f7564ad913fab4655914842a016effa691bad33f2150e2" },
 };
 const SHELF = {
-  banners: [{ version: "8", hash: "6b21ea16b497129cbcd2c447d754952cb38ae8a2f3e90b5133a03f298ce4924a" }],
+  banners: [{ version: "8", hash: "3515bfb88d98ef59e442c5468d986a65cf7831b742e76f655326881471a50f2d" }],
   fable: [{ version: "8", hash: "2c18be89e31bb9b2022222cab64e245ad87d666d2d750079c4d8f90e68033643" }],
   garden: [{ version: "1", hash: "09e4b0bd5fd17cc4fa7876b59e54879289b5541e25ed131f2c51bd728226385c" }],
-  inch: [{ version: "12", hash: "6583a22fb946ad2ab1847c925f10fee650edd02d05c4646f958bde034ff87fa9" }],
+  inch: [{ version: "12", hash: "c9c40c4e7924f19fc3c824d23a5906e20d202af9b96ae3b000cea3deaa58c769" }],
   margins: [{ version: "2", hash: "fb03cd603f0fb7b30390ebf86e946b034ba521507e4df0b2acf7ceed66c378c1" }],
   stacking: [{ version: "3", hash: "ab64cd7f51d118a10b4017874edca46c4c63c67ead9df18129ebb40d68f0182f" }],
   tile: [{ version: "1", hash: "040174b8fac17649c4a156ffef12dad9944628711ce61c0d104d18f46bb6758c" }],
@@ -1510,12 +1510,15 @@ $m[12] = (($x) => {
 // It also lists every version of the game this copy holds (its own and the rules shelf's, src/shelf). A game begun on either side
 // goes on in the version it was begun in; a table not yet begun runs the newest version both sides hold with the same hash, so a
 // copy holding only an older version still plays one that holds both. An older copy sends one version: a list of one.
+// A state hash in play: after every move each side sends the fingerprint of the game it reached, with the move's place; the other
+// compares it with its own at the same place, even when it comes late. A difference stops both sides at once: each sends its whole
+// game, and the page saves both for study (splitFile). An older copy sends no fingerprints, so nothing more is checked: it plays on.
 const { canon } = $m[6];
 const { sha256 } = $m[9];
 const { heldOf, listOf, newestShared, rulesDiffer, rulesOf } = $m[13];
 const { Refusal, createMatch, readOptions, shelved } = $m[10];
 
-const V = 1, SECRET = /^[0-9a-f]{32}$/, HASH = /^[0-9a-f]{64}$/, MOST = 20000;
+const V = 1, SECRET = /^[0-9a-f]{32}$/, HASH = /^[0-9a-f]{64}$/, MOST = 20000, KEEP = 64, BIG = 4000000;
 const hex = (text) => sha256(new TextEncoder().encode(text));
 /** The hash a side sends before its secret. */
 const commitOf = (r) => hex(`capo-live/${r}`);
@@ -1524,6 +1527,14 @@ const saltOf = (n, host, guest) => hex(canon(["capo-salt", n, host, guest])).sli
 /** A seed dealt live starts with this, so a game is dealt once. */
 const DEALT = "live:";
 const seedOf = (host, guest) => DEALT + hex(canon(["capo-deal", host, guest])).slice(0, 24);
+/** What a player is told when the two games part. */
+const SPLIT = "Your game and your friend's game no longer match, so it stopped here. Both records are saved.";
+/** The file of a split, for the maker: this side's save, with where the games parted and the other side's record (its
+ *  fingerprint there, and its whole save when it came). at: the move (turn play) or frame (real time) of the check. */
+function splitFile({ at, unit = "move", ours, theirs }) {
+  const { save, ...mark } = ours;
+  return canon({ ...JSON.parse(save), split: { at, unit, ours: mark, theirs: theirs ?? null } });
+}
 
 const isN = (n) => Number.isInteger(n) && n >= 0 && n <= MOST;
 /** A table's options read under another version of its game: only what that version knows, and anything it lacks must stand at
@@ -1555,10 +1566,14 @@ function rebuild(game, options, seed, list, salts) {
  * rules(id): this copy's { version, hash } for a game (line.js; a test may give another). held(id): every version it holds, newest
  * first (heldOf; given rules, just that one). versions(id, version): the game object for a version held (the engine's shelf).
  * A table not yet begun that changes version is handed over as adopt(match), in the version both hold.
+ * split(record): the two games parted (their fingerprints differ at a move): live play has stopped on both sides, no move is taken
+ * any more, and record is { at, unit, ours: { f, save }, theirs: { f, save } or null } for splitFile. Told once, when the other
+ * side's record has come or detach() gives up waiting for it. Without split, a difference is said through trouble, as before.
+ * print(match): the fingerprint sent and compared (match.fingerprint; a test may give another).
  */
-function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules = rulesOf, held = (id) => (rules === rulesOf ? heldOf(id) : [rules(id)].filter(Boolean)), versions = shelved }) {
-  let m = null, send = null, synced = false, pending = null, sent = null, told = null, deal = null;
-  const mine = new Map(), theirs = new Map(), done = new Map(), asked = new Map();
+function createSession({ side, owns, secret, moved, dealt, adopt, trouble, split = null, print = (x) => x.fingerprint(), rules = rulesOf, held = (id) => (rules === rulesOf ? heldOf(id) : [rules(id)].filter(Boolean)), versions = shelved }) {
+  let m = null, send = null, synced = false, pending = null, sent = null, told = null, deal = null, parting = null;
+  const mine = new Map(), theirs = new Map(), done = new Map(), asked = new Map(), prints = new Map(), theirPrints = new Map();
   const both = (a, b) => (side === "host" ? [a, b] : [b, a]);
   const stop = (text) => { trouble(text, true); s.detach(); };
   const at = () => m.list.length;
@@ -1568,7 +1583,7 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
   function commit(n) {
     if (!send || !synced || at() !== n || m.turn === null) return;
     if (!mine.has(n)) { const r = secret(); mine.set(n, { r, c: commitOf(r) }); }
-    send({ t: "commit", n, c: mine.get(n).c, f: m.fingerprint() });
+    send({ t: "commit", n, c: mine.get(n).c, f: prints.get(n) ?? print(m) });
   }
   function theirCommit(n) { // their commit for move n, once it is here
     if (theirs.has(n)) return Promise.resolve(theirs.get(n));
@@ -1578,11 +1593,42 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
   function final(n, mv, salt) {
     done.set(n, { key: canon(mv), salt });
     for (const map of [done, mine, theirs]) for (const k of map.keys()) if (k < n - 8) map.delete(k);
+    mark();
     commit(n + 1);
   }
   function inStep(n, c) {
-    if (c.f !== m.fingerprint()) { stop("The two browsers see this game differently, so live play stopped. It goes on by links."); return false; }
+    if (c.f !== (prints.get(n) ?? print(m))) { part(n, c.f); return false; }
     return true;
+  }
+
+  /** A checkpoint: the fingerprint this side reached at this move, kept a while and sent, then compared with theirs. */
+  function mark() {
+    const n = at();
+    prints.set(n, print(m));
+    for (const k of prints.keys()) if (k < n - KEEP) prints.delete(k);
+    send?.({ t: "print", n, f: prints.get(n) });
+    check(n);
+  }
+  function check(n) {
+    if (!prints.has(n) || !theirPrints.has(n)) return;
+    if (prints.get(n) !== theirPrints.get(n)) { part(n, theirPrints.get(n)); return; }
+    theirPrints.delete(n);
+  }
+  /** The games parted at move n: no more moves; this side's whole game goes across, and both records are kept once theirs comes. */
+  function part(n, f) {
+    if (parting) return;
+    if (!split) { stop("The two browsers see this game differently, so live play stopped. It goes on by links."); return; }
+    parting = { at: n, ours: { f: prints.get(n) ?? (at() === n ? print(m) : null), now: at(), save: m.save() }, theirs: { f }, done: false };
+    if (pending) { const p = pending; pending = null; p.reject(new Refusal("split", "the two games no longer match")); }
+    send?.({ t: "split", n, f: parting.ours.f, save: parting.ours.save });
+    if (parting.theirs.save !== undefined) parted();
+  }
+  function parted() {
+    if (!parting || parting.done) return;
+    parting.done = true;
+    const { at: n, ours, theirs: t } = parting;
+    s.detach();
+    split({ at: n, unit: "move", ours, theirs: t.f === undefined && t.save === undefined ? null : t });
   }
 
   function hello(h) {
@@ -1611,7 +1657,7 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
       if (at() || h.moves.length || (ours && theirsDealt)) return stop("The two browsers have different games, so live play stopped.");
       synced = true;
       if (!ours && !theirsDealt) return dealing();
-      if (ours) { commit(0); return undefined; }
+      if (ours) { mark(); commit(0); return undefined; }
       them = createMatch(m.game, { options: m.options, seed: h.seed });
     } else {
       try { them = rebuild(m.game, m.options, h.seed, h.moves, h.salts); } catch { return stop("The other browser sent a game the rules do not allow, so live play stopped."); }
@@ -1627,6 +1673,7 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
     sent = null;
     synced = true;
     if (!at() && !m.seed.startsWith(DEALT)) return dealing();
+    mark();
     commit(at());
     return undefined;
   }
@@ -1637,8 +1684,11 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
   function dealt2(r) {
     const seed = seedOf(...both(deal.r, r));
     m = createMatch(m.game, { options: m.options, seed });
-    mine.clear(); theirs.clear(); done.clear();
+    mine.clear(); theirs.clear(); done.clear(); prints.clear(); theirPrints.clear();
+    // a move asked for before the deal was for the game not yet dealt: it is not played
+    if (pending) { const p = pending; pending = null; sent = null; p.reject(new Refusal("step", "the game was dealt again")); }
     dealt(seed);
+    mark();
     commit(0);
   }
 
@@ -1647,21 +1697,28 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
     start(match) { m = createMatch(match.game, { options: match.options, seed: match.seed, salts: match.salts }); for (const mv of match.list) m.play(mv); },
     /** A channel is open: say where we stand. */
     attach(out) {
+      if (parting) return;
       send = out; synced = false;
+      prints.clear(); theirPrints.clear();
       const own = ownOf(m.game);
       send({ t: "hello", v: V, side, game: m.game.id, version: own?.version ?? m.game.version, rules: own?.hash ?? null, held: held(m.game.id), options: m.options, seed: m.seed, moves: places(m), salts: m.salts, told });
     },
     detach() {
       send = null; synced = false;
       if (pending) { const p = pending; pending = null; p.reject(new Refusal("down", "the live connection dropped")); }
+      parted(); // parting: the other side's record did not come; this side's is kept alone
     },
-    up: () => !!send && synced,
+    up: () => !!send && synced && !parting,
+    /** Whether the games parted and this side waits for the other's record (the page gives up after a few seconds: detach()). */
+    get parting() { return !!parting && !parting.done; },
+    get parted() { return !!parting?.done; },
     /** Whether the table should wait for the other side to play this seat. */
     waits: (seat) => !!send && seat !== null && !owns(seat, m),
     /** The salt for move n. Ours: sent, and answered with their secret. Theirs: already final. */
     salt(mv, n) {
       const d = done.get(n);
       if (d && d.key === canon(mv)) return Promise.resolve(d.salt);
+      if (parting) return Promise.reject(new Refusal("split", "the two games no longer match"));
       if (!s.up() || at() !== n || !owns(m.turn, m)) return Promise.reject(new Refusal("step", "the live table is not at that move"));
       const i = m.legal().findIndex((x) => canon(x) === canon(mv));
       if (i < 0) return Promise.reject(new Refusal("illegal", "that move is not allowed now"));
@@ -1677,6 +1734,14 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
     },
     receive(x) {
       if (!x || typeof x !== "object" || !send) return;
+      if (x.t === "split" && isN(x.n) && (x.f === null || (typeof x.f === "string" && x.f.length <= 128)) && typeof x.save === "string" && x.save.length <= BIG) {
+        if (!split) return; // an old copy's way: their stop closes the channel
+        part(x.n, x.f);
+        parting.theirs = { f: x.f, save: x.save };
+        parted();
+        return;
+      }
+      if (parting) return;
       if (x.t === "hello") { hello(x); return; }
       if (!synced) return;
       if (x.t === "deal" && HASH.test(x.c)) {
@@ -1692,7 +1757,15 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
         // a fresh secret for a roll already promised: a reload, or a try at a second roll. Said, so both know
         if (had && had.c !== x.c) trouble("The other browser drew a new secret for a roll it had already promised. That happens after a reload; done on purpose it would be a second try.", false);
         theirs.set(x.n, { c: x.c, f: x.f });
+        // a commitment carries the fingerprint too (an older copy's only one): compared here, where it is
+        if (x.n <= at() && x.n >= at() - KEEP && !theirPrints.has(x.n)) { theirPrints.set(x.n, x.f); check(x.n); }
+        if (parting) return undefined;
         asked.get(x.n)?.(theirs.get(x.n)); asked.delete(x.n);
+      } else if (x.t === "print" && isN(x.n) && typeof x.f === "string" && x.f.length <= 128) {
+        if (x.n > at() + 8 || x.n < at() - KEEP) return undefined; // far off: nothing here to compare it with
+        theirPrints.set(x.n, x.f);
+        for (const k of theirPrints.keys()) if (k < at() - KEEP) theirPrints.delete(k);
+        check(x.n);
       } else if (x.t === "move" && isN(x.n) && Number.isInteger(x.i) && SECRET.test(x.r)) {
         const n = x.n, c = theirs.get(n), me = mine.get(n);
         if (n !== at() || !c || !me || m.turn === null || owns(m.turn, m)) return stop("A move came out of turn, so live play stopped. It goes on by links.");
@@ -1724,7 +1797,7 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
   return s;
 }
 
-$x.commitOf = commitOf; $x.saltOf = saltOf; $x.DEALT = DEALT; $x.seedOf = seedOf; $x.createSession = createSession;
+$x.commitOf = commitOf; $x.saltOf = saltOf; $x.DEALT = DEALT; $x.seedOf = seedOf; $x.SPLIT = SPLIT; $x.splitFile = splitFile; $x.createSession = createSession;
 return $x; })({});
 $m[5] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -1733,7 +1806,7 @@ $x.compareGames = $m[7].compareGames; $x.packGame = $m[7].packGame; $x.unpackGam
 $x.fingerprint = $m[9].fingerprint; $x.sha256 = $m[9].sha256;
 $x.chance = $m[11].chance; $x.next = $m[11].next; $x.seedState = $m[11].seedState;
 $x.FORMAT = $m[10].FORMAT; $x.Refusal = $m[10].Refusal; $x.checkGame = $m[10].checkGame; $x.readOptions = $m[10].readOptions; $x.createMatch = $m[10].createMatch; $x.openSave = $m[10].openSave; $x.whenReplayFails = $m[10].whenReplayFails;
-$x.DEALT = $m[12].DEALT; $x.commitOf = $m[12].commitOf; $x.createSession = $m[12].createSession; $x.saltOf = $m[12].saltOf; $x.seedOf = $m[12].seedOf;
+$x.DEALT = $m[12].DEALT; $x.SPLIT = $m[12].SPLIT; $x.commitOf = $m[12].commitOf; $x.createSession = $m[12].createSession; $x.saltOf = $m[12].saltOf; $x.seedOf = $m[12].seedOf; $x.splitFile = $m[12].splitFile;
 
 
 return $x; })({});
@@ -4379,7 +4452,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "50a5f846";
+const BUILD = "0a092f5a";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -5852,13 +5925,15 @@ $m[43] = (($x) => {
 // to each other over a data channel. No server of ours is involved; the one outside address is the STUN service in config.js,
 // reached only after a player asks for live play. If no direct path is found, nothing is lost: the game goes on by links.
 // The rules of the exchange (dealing, salted dice, checks, catching up) are in src/core/session.js.
-const { Refusal, createMatch, createSession, openSave, packGame } = $m[5];
+// When the two games part (their fingerprints differ), the table stops for good and both records are saved for the maker.
+const { Refusal, SPLIT, createMatch, createSession, openSave, packGame, splitFile } = $m[5];
 const { DIFFERENT } = $m[13];
+const { saveTo } = $m[35];
 const { LIVE_ADDRESSES } = $m[31];
 const { makeLink, readLink } = $m[33];
 const { say: spoken } = $m[34];
 
-const GATHER = 4000, OPEN = 25000, SHAKY = 7000, HAND = "capo-live-reply", MOST = 2000000;
+const GATHER = 4000, OPEN = 25000, SHAKY = 7000, PART = 3000, HAND = "capo-live-reply", MOST = 2000000;
 const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
 const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 const secret = () => hex(crypto.getRandomValues(new Uint8Array(16)));
@@ -5885,6 +5960,8 @@ const blobOf = (url) => url.slice(url.indexOf("#t=") + 3);
 const PARTS = { GATHER, HAND, OPEN, blobOf, gathered, secret, squeeze, unsqueeze };
 
 const PRIVACY = "Live play joins your browser straight to your friend's. To find the way, each browser asks a public address service (stun.cloudflare.com) for its own internet address; nothing about the game goes there. Your friend's browser sees your internet address, and the invitation and the reply carry it, so send them only to the person you play with.";
+/** The name of a split's save: the game, then where it parted. */
+const splitName = (key, at) => `${key}-split-at-${at}`;
 const FAIR = "Every move is checked by the rules in both browsers, and nobody can peek at the dice: each roll is drawn from secrets of both browsers, shown only after the move is sent. Both browsers hold the whole game, so among friends all is well, but a changed browser could see hidden cards.";
 
 /**
@@ -5894,6 +5971,7 @@ const FAIR = "Every move is checked by the rules in both browsers, and nobody ca
  */
 function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allowed = () => true }) {
   const sessions = new Map(); // by link id: a session outlives a dropped connection, so promised secrets stay promised
+  const parted = new Set(); // link ids whose two games parted: no more live play, nor links, for them here
   let wire = null, offerIn = null, chain = Promise.resolve(), hand = null, shaky = 0;
   const button = (text, cls, go) => { const b = el("button", text, cls); b.type = "button"; b.onclick = go; return b; };
   const mySeat = () => T.kinds.indexOf("you");
@@ -5918,11 +5996,21 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
       dealt: (seed) => { begin(createMatch(G.game, { seed, options: T.match.options }), T.kinds, { ...T.link, floor: 0 }); toast("Dealt live: both browsers drew the deal together."); },
       adopt: (m) => { const from = T.match.list.length, copy = openSave(m.save(), [G.game]).match; begin(copy, T.kinds, { ...T.link, floor: copy.list.length }, from); },
       trouble: (text, stop) => { if (stop) { end(); fallback(text); } else toast(text); },
+      split: (record) => apart(id, record),
     });
     sessions.set(id, s);
     return s;
   }
 
+  /** The two games parted: stop for good, say so, and save both records (this side's game, and the other's as it came). */
+  function apart(id, record) {
+    parted.add(id);
+    end();
+    saveTo("table", splitName(G.key, record.at), splitFile(record), toast);
+    sheet("The games no longer match", el("p", SPLIT));
+    // the table stays as a game to look at: no seat is played from here, nothing is kept over the link game
+    if (T.link?.id === id) begin(T.match, T.kinds.map((k) => (k === "you" || k === "away" ? "normal" : k)), null, -1, T.look, SPLIT);
+  }
   function end() {
     const w = wire;
     wire = null;
@@ -5942,7 +6030,9 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
   }
   function dropped() {
     if (!wire) return;
+    const id = wire.id;
     end();
+    if (parted.has(id)) return;
     toast("The live connection dropped. Play goes on by links; to join again, choose Play live in Link play.");
     if (T.link && !T.demo) begin(T.match, T.kinds, T.link);
   }
@@ -5977,6 +6067,8 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
       const was = w.session.up();
       try {
         w.session.receive(x);
+        // the games parted: the other side's record comes in a moment, or not at all (an older copy); keep this side's then
+        if (w.session.parting && !w.part) w.part = setTimeout(() => { if (wire === w) w.session.detach(); }, PART);
         if (!was && w.session.up()) { toast(spoken(`Live with ${other()}: your browsers are joined directly.`)); T.refresh(); } // both sides now stand at the same move
       } catch (err) { if (!(err instanceof Refusal)) throw err; end(); fallback("The other browser sent something the rules do not allow, so live play stopped."); }
     };
@@ -5985,7 +6077,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
   function fresh() {
     end();
     const pc = new RTCPeerConnection({ iceServers: LIVE_ADDRESSES.map((a) => ({ urls: a.url })) });
-    wire = { pc, dc: null, id: T.link.id, open: false, session: null, timer: 0 };
+    wire = { pc, dc: null, id: T.link.id, open: false, session: null, timer: 0, part: 0 };
     watch(pc);
     return pc;
   }
@@ -6001,7 +6093,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
 
   /** This browser invites: the game's link with an offer added. */
   async function invite() {
-    if (!fits() || !canLive() || !allowed()) return;
+    if (!fits() || !canLive() || !allowed() || parted.has(T.link.id)) return;
     const box = el("div", undefined, "stack"), say = el("p", "Making the invitation...");
     box.append(say);
     sheet("Play live", box, "Not now");
@@ -6118,6 +6210,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
     /** The Link play tab's part. */
     box() {
       if (!T.link || T.demo) return [];
+      if (parted.has(T.link.id)) return [el("p", SPLIT)];
       if (on()) return [el("p", spoken(`Live with ${other()}: your browsers are joined directly, and every move goes across at once.`)), button("Leave live play", "quiet", () => { end(); closeSheet(); fallback("You left live play."); })];
       if (!fits()) return T.realtime() ? [el("p", "Live play is for games by turns. A game on the clock goes by links for now.")] : [];
       if (!allowed()) return []; // gate hook
@@ -6127,7 +6220,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
   };
 }
 
-$x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
+$x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.splitName = splitName; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
 $m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later

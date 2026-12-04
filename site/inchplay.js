@@ -5,7 +5,7 @@
 // address is the STUN service in config.js, reached only after a player asks for live play. The exchange is src/core/lockstep.js:
 // orders in frames four times a second, a short input delay, the clock in game ticks, dice from both browsers' secrets, a check
 // every second, a pause both see, and joining again after a drop. If no direct path is found, the page says so and nothing is lost.
-import { Refusal, canon, createMatch, openSave, readOptions } from "../src/core/index.js";
+import { Refusal, canon, createMatch, openSave, readOptions, splitFile } from "../src/core/index.js";
 import { DELAY, FRAME_MS, createLockstep } from "../src/core/lockstep.js";
 import { DEALT } from "../src/core/session.js";
 import { heldOf } from "../src/core/line.js";
@@ -13,7 +13,8 @@ import { shelved } from "../src/core/match.js";
 import { inch } from "../src/games/inch/rules.js";
 import { LIVE_ADDRESSES } from "./config.js";
 import { makeLink, newId, readLink } from "./link.js";
-import { PARTS, PRIVACY, canLive } from "./livelink.js";
+import { PARTS, PRIVACY, canLive, splitName } from "./livelink.js";
+import { saveTo } from "./bridge.js";
 import { $, el, sheet, toast } from "./table.js";
 import { useInviter, useNet } from "./inchlive.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
@@ -58,6 +59,8 @@ function lockFor(g) {
     },
     paused: (on, who) => { toast(on ? (who === g.side ? "You paused the clock for you both." : "Your friend paused the clock.") : who === g.side ? "The clock runs again." : "Your friend started the clock again."); T.refresh(); },
     stop: (text) => { end(); stopped(text); },
+    // the games parted: both records are saved, as in turn play (site/livelink.js apart); the lockstep then stops with SPLIT
+    split: (record) => saveTo("table", splitName(inch.id, record.at), splitFile(record), toast),
     note: (text) => toast(text),
   });
   return g.lock;

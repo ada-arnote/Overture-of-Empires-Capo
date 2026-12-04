@@ -4,13 +4,15 @@
 // to each other over a data channel. No server of ours is involved; the one outside address is the STUN service in config.js,
 // reached only after a player asks for live play. If no direct path is found, nothing is lost: the game goes on by links.
 // The rules of the exchange (dealing, salted dice, checks, catching up) are in src/core/session.js.
-import { Refusal, createMatch, createSession, openSave, packGame } from "../src/core/index.js";
+// When the two games part (their fingerprints differ), the table stops for good and both records are saved for the maker.
+import { Refusal, SPLIT, createMatch, createSession, openSave, packGame, splitFile } from "../src/core/index.js";
 import { DIFFERENT } from "../src/core/line.js";
+import { saveTo } from "./bridge.js";
 import { LIVE_ADDRESSES } from "./config.js";
 import { makeLink, readLink } from "./link.js";
 import { say as spoken } from "./words.js";
 
-const GATHER = 4000, OPEN = 25000, SHAKY = 7000, HAND = "capo-live-reply", MOST = 2000000;
+const GATHER = 4000, OPEN = 25000, SHAKY = 7000, PART = 3000, HAND = "capo-live-reply", MOST = 2000000;
 export const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
 const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 const secret = () => hex(crypto.getRandomValues(new Uint8Array(16)));
@@ -37,6 +39,8 @@ const blobOf = (url) => url.slice(url.indexOf("#t=") + 3);
 export const PARTS = { GATHER, HAND, OPEN, blobOf, gathered, secret, squeeze, unsqueeze };
 
 export const PRIVACY = "Live play joins your browser straight to your friend's. To find the way, each browser asks a public address service (stun.cloudflare.com) for its own internet address; nothing about the game goes there. Your friend's browser sees your internet address, and the invitation and the reply carry it, so send them only to the person you play with.";
+/** The name of a split's save: the game, then where it parted. */
+export const splitName = (key, at) => `${key}-split-at-${at}`;
 export const FAIR = "Every move is checked by the rules in both browsers, and nobody can peek at the dice: each roll is drawn from secrets of both browsers, shown only after the move is sent. Both browsers hold the whole game, so among friends all is well, but a changed browser could see hidden cards.";
 
 /**
@@ -46,6 +50,7 @@ export const FAIR = "Every move is checked by the rules in both browsers, and no
  */
 export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allowed = () => true }) {
   const sessions = new Map(); // by link id: a session outlives a dropped connection, so promised secrets stay promised
+  const parted = new Set(); // link ids whose two games parted: no more live play, nor links, for them here
   let wire = null, offerIn = null, chain = Promise.resolve(), hand = null, shaky = 0;
   const button = (text, cls, go) => { const b = el("button", text, cls); b.type = "button"; b.onclick = go; return b; };
   const mySeat = () => T.kinds.indexOf("you");
@@ -70,11 +75,21 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
       dealt: (seed) => { begin(createMatch(G.game, { seed, options: T.match.options }), T.kinds, { ...T.link, floor: 0 }); toast("Dealt live: both browsers drew the deal together."); },
       adopt: (m) => { const from = T.match.list.length, copy = openSave(m.save(), [G.game]).match; begin(copy, T.kinds, { ...T.link, floor: copy.list.length }, from); },
       trouble: (text, stop) => { if (stop) { end(); fallback(text); } else toast(text); },
+      split: (record) => apart(id, record),
     });
     sessions.set(id, s);
     return s;
   }
 
+  /** The two games parted: stop for good, say so, and save both records (this side's game, and the other's as it came). */
+  function apart(id, record) {
+    parted.add(id);
+    end();
+    saveTo("table", splitName(G.key, record.at), splitFile(record), toast);
+    sheet("The games no longer match", el("p", SPLIT));
+    // the table stays as a game to look at: no seat is played from here, nothing is kept over the link game
+    if (T.link?.id === id) begin(T.match, T.kinds.map((k) => (k === "you" || k === "away" ? "normal" : k)), null, -1, T.look, SPLIT);
+  }
   function end() {
     const w = wire;
     wire = null;
@@ -94,7 +109,9 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
   }
   function dropped() {
     if (!wire) return;
+    const id = wire.id;
     end();
+    if (parted.has(id)) return;
     toast("The live connection dropped. Play goes on by links; to join again, choose Play live in Link play.");
     if (T.link && !T.demo) begin(T.match, T.kinds, T.link);
   }
@@ -129,6 +146,8 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
       const was = w.session.up();
       try {
         w.session.receive(x);
+        // the games parted: the other side's record comes in a moment, or not at all (an older copy); keep this side's then
+        if (w.session.parting && !w.part) w.part = setTimeout(() => { if (wire === w) w.session.detach(); }, PART);
         if (!was && w.session.up()) { toast(spoken(`Live with ${other()}: your browsers are joined directly.`)); T.refresh(); } // both sides now stand at the same move
       } catch (err) { if (!(err instanceof Refusal)) throw err; end(); fallback("The other browser sent something the rules do not allow, so live play stopped."); }
     };
@@ -137,7 +156,7 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
   function fresh() {
     end();
     const pc = new RTCPeerConnection({ iceServers: LIVE_ADDRESSES.map((a) => ({ urls: a.url })) });
-    wire = { pc, dc: null, id: T.link.id, open: false, session: null, timer: 0 };
+    wire = { pc, dc: null, id: T.link.id, open: false, session: null, timer: 0, part: 0 };
     watch(pc);
     return pc;
   }
@@ -153,7 +172,7 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
 
   /** This browser invites: the game's link with an offer added. */
   async function invite() {
-    if (!fits() || !canLive() || !allowed()) return;
+    if (!fits() || !canLive() || !allowed() || parted.has(T.link.id)) return;
     const box = el("div", undefined, "stack"), say = el("p", "Making the invitation...");
     box.append(say);
     sheet("Play live", box, "Not now");
@@ -270,6 +289,7 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
     /** The Link play tab's part. */
     box() {
       if (!T.link || T.demo) return [];
+      if (parted.has(T.link.id)) return [el("p", SPLIT)];
       if (on()) return [el("p", spoken(`Live with ${other()}: your browsers are joined directly, and every move goes across at once.`)), button("Leave live play", "quiet", () => { end(); closeSheet(); fallback("You left live play."); })];
       if (!fits()) return T.realtime() ? [el("p", "Live play is for games by turns. A game on the clock goes by links for now.")] : [];
       if (!allowed()) return []; // gate hook
