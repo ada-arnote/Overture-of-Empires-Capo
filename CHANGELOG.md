@@ -4,6 +4,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- **Go back to a round** in the table games against bots: the Game menu lists the start of each round with your land or points, asks once, and replays the moves to that point, so the game and the bots go on exactly as a fresh replay would. The line you leave stays as a branch (at most 8, the oldest unpinned dropped with a warning; switch, name, pin), kept with the game and in its save; old saves open with one branch. Not offered in live or link play, nor on the clock (`site/restore.js`).
 - "Open in the desktop app" links: the app answers `overture-of-empires://play/<game>#t=...` (a table game and its link, nothing else) and `overture-of-empires://page/home` or `page/capo`, read strictly by `desktop/openlink.js`; the installed app registers the scheme on start and opens the table in its window, whether it was running or not. On the website, where the gate refuses a table, a link opens the same table in the app, with the line "Do not have it yet? It is coming."
 - Desktop app: half-written temp files left by a save the app was killed in are deleted at start once they are an hour old (`saves.sweep()`, `desktop/saves.js`). They were never listed or opened; now they do not pile up either.
 - Desktop app: a new end-to-end check, `desktop/test/e2e/kill-save.mjs`, kills the app hard (taskkill) during 50 saves and removes; every save opened whole afterwards (the old one or the new one), and no temp file was listed.
