@@ -5,9 +5,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DEFAULT_LAYOUT, LAYOUTS, LISTS, PLACES, along, createShell, gameOf, gridMove, layoutOf, matches, nextRegion, placeOf, shows, typing } from "../site/launcher.js";
+import { DEFAULT_LAYOUT, LAYOUTS, LISTS, PLACES, TOAST_MS, along, createShell, gameOf, gridMove, layoutOf, matches, nextRegion, placeOf, say, shows, toast, typing } from "../site/launcher.js";
 import { mountDesk, mountPacks, mountSettings, mountSound } from "../site/places.js";
-import { EARLY, GAMES, gameName, seatWords, show, showGame, where, whatsNew } from "../site/home.js";
+import { EARLY, GAMES, atTable, gameName, monogram, seatWords, show, showGame, where, whatsNew } from "../site/home.js";
 import { ABOUT, recordWords } from "../site/gamepage.js";
 import { NEWS, playerLines } from "../site/news.js";
 import { VERSION } from "../site/config.js";
@@ -130,14 +130,16 @@ function launcher(layout) {
 /** An element's words, without the tiles' second lines (Trunk of Tiles adds them to its tiles). */
 const said = (e) => e.nodes.map((n) => (n instanceof El ? (n.classList.contains("l-sub") ? "" : said(n)) : n.textContent)).join("");
 /** What a reader meets, in order: headings, links, buttons and fields that show. The ledger's own filter, header rows and
- *  detail pane, and the small window's More, are the layout's tools, not the content, and are left out. */
-const reading = (doc) => [...doc.body.all()].filter((e) => shownIn(e) && /^(h[1-3]|a|button|input)$/.test(e.tag) && !e.closest("#find") && !e.closest("#detail") && !e.closest("[data-head]")).map((e) => `${e.tag}: ${said(e).trim()}`);
-const order = (doc) => [...doc.body.all()].filter((e) => !e.closest("[data-head]")).map((e) => e.id || (e.tag === "h3" ? `h3 ${e.textContent}` : e.tag));
+ *  detail pane, the small window's More, and the rail of games and At the table (Hall and Rooms, Gallery Wall) are the
+ *  layout's tools, not the content, and are left out. */
+const reading = (doc) => [...doc.body.all()].filter((e) => shownIn(e) && /^(h[1-3]|a|button|input)$/.test(e.tag) && !e.closest("#find") && !e.closest("#detail") && !e.closest("[data-head]") && !e.closest("#rail") && !e.closest("#table")).map((e) => `${e.tag}: ${said(e).trim()}`);
+// the pane (#detail-body) says a chosen row again; it moves nothing
+const order = (doc) => [...doc.body.all()].filter((e) => !e.closest("[data-head]") && !e.closest("#detail-body")).map((e) => e.id || (e.tag === "h3" ? `h3 ${e.textContent}` : e.tag));
 const focused = (doc) => doc.activeElement;
 
 test("the plain parts: places, layouts, and the moves of each keyboard model", () => {
   assert.deepEqual(PLACES.map(([k]) => k), ["home", "continue", "library", "shelf", "ai", "packs", "settings", "testers", "coda"], "the fixed order (ruling 164)");
-  assert.deepEqual(LAYOUTS.map(([k]) => k), ["rail", "tabs", "tiles", "split", "ledger"]);
+  assert.deepEqual(LAYOUTS.map(([k]) => k), ["rail", "tabs", "tiles", "split", "ledger", "hall", "grid"]);
   assert.equal(DEFAULT_LAYOUT, "split", "War Tent with Split Desk (ruling 164.3)");
   assert.equal(layoutOf("ledger"), "ledger");
   assert.equal(layoutOf("map"), "split", "a layout not shipped yet falls back to the default");
@@ -188,9 +190,9 @@ function reach(doc, s, place) {
   const target = doc.getElementById(`to-${place}`);
   doc.getElementById("main").focus();
   for (let n = 0; n < 80 && !doc.getElementById("place-list").contains(focused(doc)); n++) press(doc, "Tab", { shiftKey: true });
-  const key = { rail: "ArrowDown", tabs: "ArrowRight", tiles: "ArrowRight", split: "Tab", ledger: "Tab" }[s.layout];
+  const key = { rail: "ArrowDown", tabs: "ArrowRight", tiles: "ArrowRight", split: "Tab", ledger: "Tab", hall: "ArrowDown", grid: "ArrowDown" }[s.layout];
   if (s.layout === "tiles") { press(doc, "ArrowUp"); press(doc, "ArrowUp"); }
-  if (["rail", "tabs", "tiles"].includes(s.layout)) press(doc, "Home");
+  if (["rail", "tabs", "tiles", "hall", "grid"].includes(s.layout)) press(doc, "Home");
   for (let n = 0; n < 120 && focused(doc) !== target; n++) press(doc, key);
   assert.equal(focused(doc), target, `${s.layout}: the keyboard reaches ${place}`);
   if (s.layout !== "tabs") press(doc, "Enter");
@@ -217,8 +219,21 @@ test("each game is started from the keyboard in every layout: its card opens its
     s.go("library", { focus: "room" });
     const want = [...GAMES, ...EARLY].map((g) => `../play/${g.key}.html`), seen = new Set(), opened = new Set();
     for (let n = 0; n < 200 && seen.size < want.length; n++) {
-      const a = focused(doc), g = a?.tag === "a" && gameOf(a.getAttribute("href"));
-      if (g && !opened.has(g)) {
+      const a = focused(doc), g = a?.tag === "a" && !a.closest("#rail") && gameOf(a.getAttribute("href"));
+      if (g && !opened.has(g) && l === "grid") {
+        // Gallery Wall: the cover is chosen as the keyboard lands on it, and Enter plays: the pane's Play is followed
+        opened.add(g);
+        assert.equal($("detail").dataset.game, g, `grid: ${g} is chosen`);
+        let went = null;
+        const hear = (e) => { went = e.target.getAttribute("href"); };
+        doc.addEventListener("click", hear);
+        press(doc, "Enter");
+        doc.on.click = doc.on.click.filter((f) => f !== hear);
+        assert.equal(s.place, "library", "grid: Enter plays, it does not open the page");
+        assert.match(went || "", new RegExp(`^\.\./play/${g}\.html`), `grid: Enter plays ${g}`);
+        if (went === `../play/${g}.html`) seen.add(went);
+        else { $("detail-body").querySelectorAll("a").find((x) => /Game page/.test(x.textContent)).click(); assert.equal(s.game, g); for (let k = 0; k < 60; k++) { press(doc, "Tab"); const b = focused(doc); if (b?.getAttribute("href") === `../play/${g}.html`) { seen.add(b.getAttribute("href")); break; } } press(doc, "Escape"); assert.equal(focused(doc), a); }
+      } else if (g && !opened.has(g)) {
         opened.add(g);
         press(doc, "Enter");
         assert.equal(s.place, "game", `${l}: ${g}'s card opens its page`);
@@ -229,11 +244,11 @@ test("each game is started from the keyboard in every layout: its card opens its
         assert.equal(focused(doc), a, `${l}: Escape goes back to ${g}'s card`);
       }
       const row = a?.tag === "a" && a.closest("#games, #early");
-      if (["tiles", "ledger"].includes(l) && row && a.closest("ul").querySelectorAll("li").filter((li) => !li.hidden && !li.hasAttribute("data-head")).at(-1).contains(a)) { press(doc, "Tab"); continue; }
-      press(doc, l === "tiles" && row ? "ArrowRight" : l === "ledger" && row ? "ArrowDown" : "Tab");
+      if (["tiles", "ledger", "grid"].includes(l) && row && a.closest("ul").querySelectorAll("li").filter((li) => !li.hidden && !li.hasAttribute("data-head")).at(-1).contains(a)) { press(doc, "Tab"); continue; }
+      press(doc, (l === "tiles" || l === "grid") && row ? "ArrowRight" : l === "ledger" && row ? "ArrowDown" : "Tab");
     }
     assert.deepEqual([...seen].sort(), [...want].sort(), `${l}: all nine games`);
-    assert.equal($("games").querySelectorAll("a").filter((a) => a.tabIndex >= 0).length, ["tiles", "ledger"].includes(l) ? 1 : GAMES.length, `${l}: one tab stop for the group, or one a game`);
+    assert.equal($("games").querySelectorAll("a").filter((a) => a.tabIndex >= 0).length, ["tiles", "ledger", "grid"].includes(l) ? 1 : GAMES.length, `${l}: one tab stop for the group, or one a game`);
   }
 });
 
@@ -481,6 +496,7 @@ test("a game's page: under the Library, its pictures, pitch, rules at a glance, 
     const { doc, s, $, moves } = launcher(l);
     s.go("library", { focus: null });
     $("games").querySelector("a").click();
+    if (l === "grid") { assert.equal(s.place, "library", "grid: a click chooses the cover"); $("detail-body").querySelectorAll("a")[1].click(); }
     assert.equal(s.place, "game");
     assert.equal(s.game, "banners");
     assert.equal(moves.at(-1), "#game=banners", "the address names the game");
@@ -569,4 +585,119 @@ test("Settings, Sounds: off by default, kept when turned on, at the games' volum
   assert.equal(played, 1, "a sample of the sound");
   assert.match($("sound").textContent, /games' volume, now 60 of 100/);
   assert.ok(gainOf(60) > 0 && gainOf(60) < gainOf(100) && gainOf(0) === 0);
+});
+
+test("Hall and Rooms: the rail of games, the places, the room and At the table; F6 between them, Up and Down along each", () => {
+  const { doc, s, $ } = launcher("hall");
+  assert.equal($("rail").hidden, false, "the rail of games is drawn");
+  assert.equal($("table").hidden, false, "At the table is drawn");
+  const rail = $("rail").querySelectorAll("a");
+  assert.equal(rail.length, GAMES.length + EARLY.length, "every game on the rail");
+  assert.ok(rail.every((a) => a.textContent.includes(gameName(a.dataset.game))), "each named in full");
+  assert.deepEqual(rail.filter((a) => a.tabIndex === 0).length, 1, "one tab stop on the rail");
+  assert.equal($("place-list").querySelectorAll("a").filter((a) => a.tabIndex === 0).length, 1, "one tab stop on the places");
+  // F6: rail, places, room, At the table, and round again
+  $("main").focus();
+  press(doc, "F6");
+  assert.equal(focused(doc), $("table-h"), "from the room to At the table");
+  press(doc, "F6");
+  assert.ok($("rail").contains(focused(doc)), "then the rail");
+  press(doc, "F6");
+  assert.equal(focused(doc), $("to-home"), "then the places, on the place shown");
+  press(doc, "F6");
+  assert.equal(focused(doc), $("room-h"), "then the room");
+  press(doc, "F6", { shiftKey: true });
+  assert.equal(focused(doc), $("to-home"), "Shift+F6 goes back");
+  // the places: Up and Down, Enter or Right goes in
+  press(doc, "ArrowDown");
+  assert.equal(focused(doc), $("to-continue"));
+  press(doc, "ArrowRight");
+  assert.equal(s.place, "continue");
+  // the rail: Up and Down along it, Enter opens the game's page and marks it
+  rail[0].focus();
+  press(doc, "ArrowDown");
+  assert.equal(focused(doc), rail[1]);
+  press(doc, "End");
+  assert.equal(focused(doc), rail.at(-1));
+  press(doc, "Home");
+  press(doc, "Enter");
+  assert.equal(s.place, "game");
+  assert.equal(s.game, rail[0].dataset.game);
+  assert.equal(rail[0].getAttribute("aria-current"), "page");
+  assert.equal(rail[1].getAttribute("aria-current"), null);
+  // At the table: the kept games with their marks, each a link
+  const rows = $("table-list").querySelectorAll("li");
+  assert.equal(rows.length, 3, "two kept games and the newest finished");
+  assert.ok(rows.slice(0, 2).every((li) => ["turn", "wait"].includes(li.querySelector(".l-mark").dataset.mark)), "each kept game has its mark");
+  assert.match(rows[0].textContent, /Capo, the story game/);
+  rows.at(-1).querySelector("a").click();
+  assert.equal(s.place, "game", "a finished game's line opens its page");
+  // every other layout hides the rail and the panel
+  for (const l of ["rail", "tabs", "tiles", "split", "ledger"]) { s.setLayout(l); assert.ok($("rail").hidden && $("table").hidden, l); }
+  s.setLayout("grid");
+  assert.ok(!$("rail").hidden && $("table").hidden, "Gallery Wall keeps the rail as its library list, without the panel");
+});
+
+test("Gallery Wall: covers move four ways, the chosen one fills the pane and is said, Enter plays, a click chooses", () => {
+  const { doc, s, $ } = launcher("grid");
+  s.go("library", { focus: null });
+  const covers = $("games").querySelectorAll("li").map((li) => li.querySelector("a"));
+  assert.equal(covers.filter((a) => a.tabIndex === 0).length, 1, "one tab stop for the wall");
+  assert.equal($("detail").hidden, false, "the pane shows the first game at once");
+  assert.equal($("detail").dataset.game, "banners");
+  covers[0].focus();
+  press(doc, "ArrowRight");
+  assert.equal(focused(doc), covers[1], "Right along the row");
+  assert.equal($("detail").dataset.game, "fable", "the keyboard chooses as it lands");
+  assert.match($("detail-body").textContent, /The Island Fable/);
+  assert.match($("l-status").textContent, /^The Island Fable, Hex island war\./, "said politely, once");
+  press(doc, "ArrowDown");
+  assert.equal(focused(doc), covers[4], "Down to the row below");
+  let went = null;
+  doc.addEventListener("click", (e) => { went = e.target.getAttribute("href"); });
+  press(doc, "Enter");
+  assert.equal(went, "../play/game.html", "Enter plays: Capo's Continue, since a story game is kept");
+  assert.equal(s.place, "library");
+  covers[2].click();
+  assert.equal($("detail").dataset.game, "glass", "a click chooses");
+  assert.equal(focused(doc), covers[2]);
+  assert.equal(s.place, "library");
+  const page = $("detail-body").querySelectorAll("a").find((a) => /Game page/.test(a.textContent));
+  page.click();
+  assert.equal(s.place, "game", "the pane's Game page opens it");
+  s.setLayout("split");
+  assert.equal($("detail").hidden, true, "leaving the wall puts the pane away");
+});
+
+test("the shared parts: a toast never takes the keyboard, says its words once, and goes unless it waits for an answer", () => {
+  const { doc, $ } = launcher("hall");
+  $("main").focus();
+  const timers = [];
+  const t = toast(doc, "Your turn in Brass and Banners.", { later: (f, ms) => timers.push([f, ms]) });
+  assert.equal(focused(doc), $("main"), "the keyboard stays where it was");
+  assert.equal($("l-status").textContent, "Your turn in Brass and Banners.");
+  assert.equal($("toasts").children.length, 1);
+  assert.equal(timers[0][1], TOAST_MS);
+  timers[0][0]();
+  assert.equal($("toasts").children.length, 0, "gone after six seconds");
+  let did = 0;
+  const w = toast(doc, "Five new themes are in Settings.", { label: "Show me", act: () => did++, later: () => assert.fail("a toast with an answer stays") });
+  assert.deepEqual(w.el.querySelectorAll("button").map((b) => b.textContent), ["Show me", "Put away"]);
+  w.el.querySelector("button").click();
+  assert.equal(did, 1);
+  assert.equal($("toasts").children.length, 0, "answered, it goes");
+  say(doc, "Again.");
+  assert.equal($("l-status").textContent, "Again.");
+});
+
+test("the rail's monograms and At the table: only what this computer knows", () => {
+  assert.deepEqual(GAMES.map((g) => monogram(g.name)), ["BB", "IF", "GG", "II", "Ca"]);
+  assert.equal(monogram("The Garden"), "Ga");
+  const d = { going: [{ key: "banners", game: "Brass and Banners", mark: "turn", line: "Against 3 bots, 9 moves in.", page: "../play/banners.html#continue" }, { key: "fable", game: "The Island Fable", mark: "wait", line: "2 players at this screen, just begun.", page: "../play/fable.html#continue" }],
+    update: "Version 9.9.9 is ready. Install it from Help, About.", plays: [{ game: "glass", result: "won", date: "2026-12-01" }, { game: "inch", result: "lost", date: "2026-12-03" }, { game: "banners", result: "won", date: "2026-12-04", lesson: true }] };
+  const t = atTable(d);
+  assert.deepEqual(t.map((x) => [x.mark, x.head.replace(/^Finished .*/, "Finished")]), [["turn", "Your turn"], ["wait", "Waiting"], ["need", "Update ready"], [null, "Finished"]]);
+  assert.match(t[3].line, /^An Inch of Ink, you lost\.$/, "the newest finished game; a lesson is not one");
+  assert.equal(t[2].go, "packs");
+  assert.deepEqual(atTable({}), [], "nothing known, nothing said: no live table is made up");
 });

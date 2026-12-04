@@ -70,7 +70,7 @@ export const gameLink = (key) => `#game=${key}`;
 /** One listed game's card: its picture, name, kind, a line, where a game in progress stands, and Open, to its page. */
 export function card(g, now = null) {
   const [file, w, hh] = g.shot;
-  return h("li", { class: `h-card g-${g.key}` }, h("article", { class: "h-game", "data-wrap": "" },
+  return h("li", { class: `h-card g-${g.key}`, "data-key": g.key, "data-play": now?.page || pageOf(g.key), "data-verb": now ? "Continue" : "Play" }, h("article", { class: "h-game", "data-wrap": "" },
     h("div", { class: "h-pic" }, h("img", { src: `shots/${file}`, width: String(w), height: String(hh), alt: g.alt, decoding: "async" })), // not lazy: five pictures, drawn with the card (P2)
     h("div", { class: "h-body", "data-wrap": "" },
       h("h3", { "data-cell": "name" }, g.name),
@@ -93,8 +93,8 @@ export function shotOf(key) {
 const thumb = (key) => { const p = shotOf(key); return p ? h("div", { class: "h-pic h-thumb" }, h("img", { src: p.src, width: p.width, height: p.height, alt: "", decoding: "async" })) : null; };
 
 /** One early game: a smaller row, marked early, that opens its page. */
-export function early(g) {
-  return h("li", { class: "h-early" },
+export function early(g, now = null) {
+  return h("li", { class: "h-early", "data-key": g.key, "data-play": now?.page || pageOf(g.key), "data-verb": now ? "Continue" : "Play" },
     h("div", { "data-cell": "name" }, h("a", { href: gameLink(g.key) }, g.name, h("span", { class: "h-tag" }, " (early)"))),
     h("p", { "data-cell": "about" }, g.says));
 }
@@ -138,7 +138,7 @@ export function going(store) {
   if (story && typeof story === "object" && Number.isInteger(story.turn) && typeof story.player === "string" && story.player) {
     // the country's own name: a custom country's, then one an alternate history or a scenario renamed, then the save's own
     const own = story.custom?.code === story.player ? story.custom.name : story.alt?.lands?.[story.player]?.name || story.lands?.[story.player]?.name;
-    out.push({ key: "game", game: "Capo, the story game", who: story.player, name: typeof own === "string" && own ? own : "", turn: story.turn, date: typeof story.date === "string" ? story.date : "", made: !!story.world, page: pageOf("game") });
+    out.push({ key: "game", game: "Capo, the story game", mark: "turn", who: story.player, name: typeof own === "string" && own ? own : "", turn: story.turn, date: typeof story.date === "string" ? story.date : "", made: !!story.world, page: pageOf("game") });
   }
   for (const g of TABLE_GAMES) {
     const k = reading(store, tableKey(g.key));
@@ -147,7 +147,9 @@ export function going(store) {
     try { f = JSON.parse(k.save); } catch { continue; }
     if (!f || f.game === undefined || !Array.isArray(f.moves)) continue;
     const n = f.moves.length, against = seatWords(k.kinds);
-    out.push({ key: g.key, game: g.name, who: null, line: `${against}${n ? `${against ? ", " : ""}${plural(n, "move")} in.` : `${against ? ", just" : "Just"} begun.`}`, page: `${pageOf(g.key)}${CONTINUE}` });
+    // the mark this computer can know: alone against bots, the next move is yours; several people at this screen, it waits for them
+    const people = k.kinds.filter((x) => x === "you").length;
+    out.push({ key: g.key, game: g.name, mark: people > 1 ? "wait" : "turn", who: null, line: `${against}${n ? `${against ? ", " : ""}${plural(n, "move")} in.` : `${against ? ", just" : "Just"} begun.`}`, page: `${pageOf(g.key)}${CONTINUE}` });
   }
   return out;
 }
@@ -187,8 +189,11 @@ export function goingRow(g) {
   return h("li", { class: "h-save h-going" }, thumb(g.key),
     h("h3", { "data-cell": "name" }, g.game),
     h("p", { "data-cell": "state" }, g.line),
-    h("div", { "data-cell": "open" }, h("a", { class: "btn small", href: g.page }, "Continue", h("span", { class: "vh" }, `: ${g.game}`))));
+    h("div", { class: "l-acts", "data-cell": "open" }, h("a", { class: "btn small", href: g.page }, "Continue", h("span", { class: "vh" }, `: ${g.game}`)),
+      pageLink(g.key, g.game)));
 }
+/** A row's second action: the game's own page in the launcher, for a game that has one. */
+const pageLink = (key, game) => (gameName(key) ? h("a", { class: "btn ghost small", href: gameLink(key) }, "Game page", h("span", { class: "vh" }, `: ${game}`)) : null);
 
 /** A saved scenario's name in words: "capo-scenario-the-amber-coast" is "The amber coast". */
 export const scenarioName = (name) => { const w = String(name).replace(/^capo-scenario-/, "").replace(/-+/g, " ").trim(); return w ? w[0].toUpperCase() + w.slice(1) : String(name); };
@@ -199,7 +204,8 @@ export function saveRow(s, when = whenWords) {
   return h("li", { class: "h-save" }, thumb(s.key),
     h("h3", { "data-cell": "name" }, s.game),
     h("p", { "data-cell": "state" }, `${name}. Saved ${when(s.when)}.`),
-    h("div", { "data-cell": "open" }, h("a", { class: "btn ghost small", href: s.page }, verb, h("span", { class: "vh" }, `: ${s.game}, ${name}`))));
+    h("div", { class: "l-acts", "data-cell": "open" }, h("a", { class: "btn ghost small", href: s.page }, verb, h("span", { class: "vh" }, `: ${s.game}, ${name}`)),
+      pageLink(s.key, s.game)));
 }
 
 /**
@@ -278,6 +284,39 @@ export function showGame(doc, d, key) {
 }
 export const gameName = (key) => [...GAMES, ...EARLY].find((x) => x.key === key)?.name || null;
 
+/** The marks' words (site/derived.js MARKS has their colours and shapes; launcher.css draws them). */
+export const MARK_WORDS = Object.freeze({ turn: "Your turn", live: "Live now", wait: "Waiting", need: "Needs you" });
+/** A status mark: a shape and a colour, with its words beside it (shown, or read only where the layout has no room). */
+export const mark = (m, shown = true) => h("span", { class: "l-mark-at" }, h("span", { class: "l-mark", "data-mark": m }), h("span", { class: shown ? "l-mark-words" : "vh" }, shown ? MARK_WORDS[m] : `: ${MARK_WORDS[m].toLowerCase()}`));
+/** A game's monogram for the rail: the first letters of its first two words that count ("Brass and Banners" is BB). */
+export function monogram(name) {
+  const w = String(name).split(",")[0].split(/\s+/).filter((x) => x && !/^(the|of|and|an|a)$/i.test(x));
+  return w.length > 1 ? (w[0][0] + w[1][0]).toUpperCase() : (w[0] || "?").slice(0, 2).replace(/^./, (c) => c.toUpperCase());
+}
+/** One game on the rail: its monogram, its name in full, and its mark when a game of it is kept. */
+export function railItem(g, now = null) {
+  return h("li", {}, h("a", { href: gameLink(g.key), "data-game": g.key, title: now?.mark ? `${g.name}: ${MARK_WORDS[now.mark]}` : g.name },
+    h("span", { class: `l-mono g-${g.key}`, "aria-hidden": "true" }, monogram(g.name)),
+    h("span", { class: "l-rail-name" }, g.name),
+    now?.mark ? mark(now.mark, false) : null));
+}
+/**
+ * At the table (ruling 167.9): what this computer knows of the player's own games, as [{ mark, head, line, href }]. Kept games
+ * (your turn, or waiting for the players at this screen), an update ready (needs you), and the newest game finished (no mark).
+ * Live now waits for the unified UI's stage, which tells a live table; nothing here is fetched.
+ */
+export function atTable(d) {
+  const out = [];
+  for (const g of d.going || []) out.push({ mark: g.mark || "wait", head: g.mark === "turn" ? "Your turn" : "Waiting", line: `${g.game}. ${g.line || ""}`.trim(), href: g.page });
+  if (d.update && /is ready/.test(d.update)) out.push({ mark: "need", head: "Update ready", line: d.update, href: "#packs", go: "packs" });
+  const done = (d.plays || []).filter((p) => p && !p.lesson && typeof p.game === "string" && gameName(p.game)).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  if (done) out.push({ mark: null, head: `Finished${dateWords(done.date) ? ` ${dateWords(done.date)}` : ""}`, line: `${gameName(done.game)}${done.result === "won" ? ", you won" : done.result === "lost" ? ", you lost" : ""}.`, href: gameLink(done.game) });
+  return out;
+}
+/** One line of At the table: its mark and words, and a link to where it is. */
+export const tableRow = (x) => h("li", { class: "l-mark-row" }, x.mark ? h("span", { class: "l-mark", "data-mark": x.mark }) : h("span", { class: "l-mark l-mark-none" }),
+  h("a", x.go ? { href: x.href, "data-go": x.go } : { href: x.href }, h("b", {}, x.head), h("span", { class: "l-mark-line" }, x.line)));
+
 /** Builds a tree into real elements. Text is always text: nothing is read as markup. */
 export function build(doc, t) {
   if (typeof t === "string") return doc.createTextNode(t);
@@ -296,7 +335,14 @@ export function show(doc, d) {
   $("app").hidden = false;
   const now = d.going || [], saves = d.saves || [];
   fill("games", GAMES.map((g) => card(g, now.find((x) => x.key === g.key))));
-  fill("early", EARLY.map(early));
+  fill("early", EARLY.map((g) => early(g, now.find((x) => x.key === g.key))));
+  // the rail of games and At the table (Hall and Rooms, Gallery Wall; hidden by the shell elsewhere)
+  if ($("rail-list")) fill("rail-list", [...GAMES, ...EARLY].map((g) => railItem(g, now.find((x) => x.key === g.key))));
+  if ($("table-list")) {
+    const rows = atTable(d);
+    fill("table-list", rows.length ? rows.map(tableRow) : [h("li", { class: "l-mark-row" }, h("span", { class: "l-mark l-mark-none" }), h("span", {}, "Nothing at the table yet. A game you start waits here."))]);
+  }
+  if ($("packs-mark")) $("packs-mark").hidden = !(d.update && /is ready/.test(d.update));
   // the shelf opens inside each game: a table game's page opens it at #shelf, and Capo shows it on its first screen
   fill("shelf-games", [...GAMES, ...EARLY].map((g) => h("li", { class: "l-shelf-game" }, h("a", { href: g.key === "game" ? pageOf(g.key) : `${pageOf(g.key)}#shelf` }, h("span", { class: "l-q-name" }, g.name), h("span", { class: "l-q-sub" }, g.key === "game" ? "On Capo's first screen" : "Open its shelf")))));
   fill("going", now.map(goingRow));
@@ -353,6 +399,7 @@ if (globalThis.document?.getElementById("app")) {
     const looks = await import("./looks.js").catch(() => null);
     let look = null;
     try { look = looks?.loadLook ? await looks.loadLook() : null; if (look) looks.applyLook?.(look); } catch { look = null; }
+    import("./derived.js").then((x) => x.watchDerived(document)).catch(() => {}); // the wash and the marks' rings (site/derived.js)
     let kept = null;
     try { kept = store?.getItem("capo-launcher-layout"); } catch { kept = null; }
     let desk = false;
