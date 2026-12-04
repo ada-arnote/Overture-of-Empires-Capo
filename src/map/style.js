@@ -35,11 +35,13 @@ const WAR = {
   // the cloth, the line round it, and the wood: how bright, how far toned to one colour (tone); grid: faint lines on the table
   table: { baize: [14, 27, 51], rule: [184, 196, 212], wood: [0.8, 0.35], tone: [77, 48, 31], grid: 0 },
   seats: "standard", // the seat colours this style shows until the player chooses (SEATS)
+  // a game's own ground colours, by game and role ({ glass: { sea: rgb, goods: [rgb, ...] } }); a game keeps its own where none is given (groundOf)
+  lands: {},
   // lamplight: what changes when the page is in its Lamplight theme (any of the keys above; tables and surfaces as a whole)
   lamp: { sun: [-0.9, -0.5, 0.9], amb: [0.46, 0.12, 0.78], grade: [1.05, 0.94, 0.8, 0.22] },
 };
 /** A style from another: only what differs is listed, and a table, surface or map lists only the values it changes. */
-const from = (base, o) => Object.fromEntries(Object.entries({ ...base, ...o }).map(([k, v]) => [k, base[k] && o[k] && !Array.isArray(v) && typeof v === "object" && k !== "models" && k !== "lamp" ? { ...base[k], ...v } : v]));
+const from = (base, o) => Object.fromEntries(Object.entries({ ...base, ...o }).map(([k, v]) => [k, base[k] && o[k] && !Array.isArray(v) && typeof v === "object" && k !== "models" && k !== "lamp" && k !== "lands" ? { ...base[k], ...v } : v]));
 
 export const STYLES = {
   war: WAR,
@@ -104,11 +106,39 @@ export const STYLES = {
     seats: "safe",
     lamp: { amb: [0.24, 0.08, 0.66], grade: [0.94, 0.97, 1.04, 0.2], table: { baize: [12, 16, 22], rule: [100, 160, 204], wood: [1, 0.97], tone: [18, 22, 30], grid: 0.6 } }, // lamplight: darker glass
   }),
+  // Traditional (the Traditional skin): each board in the look players of its genre know, drawn by our own code.
+  // Plain flat hexes in the genre's usual colours, a blue sea, and simple painted wooden tokens: cubes, stacked discs, houses, castles, flags.
+  // Only conventional colours and simple shapes; no art, names or marks of any published game. Looks only: rules, saves and replays never see it.
+  traditional: from(WAR, {
+    name: "Traditional",
+    sculpt: [], // our simple code-made tokens only
+    models: { foot: "cube", horse: "cubes", gun: "oblong", unit1: "stack1", unit2: "stack2", unit3: "stack3", unit4: "stack4", hall: "fortress", castle: "fortress", depot: "homestead", town: "manor", hut: "", sheep: "", hill: "", peak: "", army: "cube", armour: "cubes", guns: "oblong", leader: "banner" },
+    pal: [[150, 150, 156], [176, 128, 78], [168, 164, 156], [176, 58, 44], [214, 178, 96], [240, 232, 214], [52, 120, 64], [86, 156, 72], [248, 248, 248], [232, 186, 52], [236, 228, 210], [150, 102, 60], [34, 30, 28], [222, 192, 90], [92, 94, 100], [244, 238, 224]],
+    fin: [[0.5, 0.08, 14, 0.04], [0.48, 0.2, 26, 0.05], [0.48, 0.24, 20, 0.06], [0.46, 0.02, 10, 0.02]], // painted wood, a little satin; the ground flat
+    sun: [-0.5, -0.7, 1.5], amb: [0.7, 0.1, 0.5], tone: [1, 0], ground: 0.22,
+    surface: { grain: 0, relief: 0.3, bevel: 0.8, gloss: 0.3, own: 0, edge: 1.2, rim: [36, 32, 30, 0.35], sea: [46, 112, 188, 0.62] }, // flat printed hexes with a dark line between, a clear blue sea
+    map: { tint: 0.8, relief: 0.4 },
+    table: { baize: [30, 66, 112], rule: [226, 232, 240], wood: [0.6, 0.6], tone: [120, 84, 52] },
+    lands: {
+      // settle and trade: grain yellow, ore grey, brick red, lumber green for our four goods (Grain, Glass, Clay, Salt), matching the
+      // Traditional words (src/skins/skins.js: glass ore, clay brick, salt lumber); desert sand for waste
+      glass: { sea: [56, 120, 190], goods: [[236, 196, 58], [150, 152, 158], [198, 92, 60], [52, 128, 62]], waste: [222, 202, 150] },
+      // world conquest: each continent its own flat colour, on a pale blue sea
+      banners: { sea: [126, 172, 214], continents: [[232, 204, 84], [124, 178, 92], [222, 138, 76], [164, 130, 192], [214, 112, 112], [176, 136, 96], [96, 170, 186], [200, 196, 96], [222, 150, 186], [140, 160, 210]] },
+      // hex island war: plain green land, blue sea
+      fable: { sea: [52, 112, 184], shallow: [84, 144, 204], land: [[118, 178, 82], [118, 178, 82], [118, 178, 82]] },
+      // real-time territory: flat solid fills
+      inch: { sea: [70, 130, 196], land: [[224, 224, 216], [224, 224, 216], [224, 224, 216]], hill: [176, 172, 160] },
+    },
+    lamp: { amb: [0.6, 0.1, 0.55], grade: [1.03, 0.97, 0.9, 0.12] },
+  }),
 };
 /** Where the player's choice of style is kept, the same for every game. */
 export const STYLE_KEY = "capo-style";
 /** The style of a name, or the default. */
 export const styleOf = (name) => STYLES[name] || STYLES.war;
+/** A game's own ground colour in a style: the style's (lands[game][role]) if it gives one, else the game's own. Looks only. */
+export const groundOf = (name, game, role, own) => styleOf(name).lands?.[game]?.[role] ?? own;
 /** A style as it is worn: in daylight as written, in lamplight with its lamp's values over it. */
 export const wear = (name, light = "day") => { const s = styleOf(name); return light === "lamp" ? { ...s, ...s.lamp } : s; };
 

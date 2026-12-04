@@ -5,6 +5,7 @@ import { choose, thinking } from "../src/games/inch/bot.js";
 import { LOW } from "../src/games/inch/live.js";
 import { $, NAMES, PAPER, RGB, createTable, radio, toast } from "./table.js";
 import { hexBoard } from "./hexboard.js";
+import { groundOf } from "../src/map/style.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { wording, skinned } from "./words.js";
 import { board as liveBoard, continueText, ending as liveEnding, engineOf as liveEngine, hold as liveHold, key as liveKey, leave as liveLeave, lineOf as liveLine, liveGoal, liveLand, nudge, panel as livePanel, record, rules as liveRules, seen as liveSeen, stats as liveStats, summary as liveSummary, time as liveTime, view } from "./inchlive.js";
@@ -92,7 +93,7 @@ const table = createTable({
     const rough = T.match.position.cost.map((c) => c === 2);
     return hexBoard(T, stage, {
       era: "early", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
-      cells: boardOf(T.match.position).cells, rough, sea: [], ground: (i) => (rough[i] ? HILL : PAPER[(i * 7 + (i >> 2)) % 3]),
+      cells: boardOf(T.match.position).cells, rough, sea: [], ground: (i, st) => (rough[i] ? groundOf(st, "inch", "hill", HILL) : groundOf(st, "inch", "land", PAPER)[(i * 7 + (i >> 2)) % 3]), // styles hook: Traditional, flat solid fills
       owner: () => T.match.position.owner,
       pieces: () => T.match.position.home.flatMap((h, s) => (h < 0 ? [] : [{ kind: "tower", at: h, rgb: RGB[s], count: T.match.position.pool[s], now: s === T.match.turn }])),
       tap: (i) => aim(T, i),

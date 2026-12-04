@@ -6,14 +6,15 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SEATS, STYLES, darkBoard, seatSet, seatsOf, styleOf, wear } from "../src/map/style.js";
+import { SEATS, STYLES, darkBoard, seatSet, seatsOf, groundOf, styleOf, wear } from "../src/map/style.js";
 import { models } from "../src/map/models.js";
 import { contrast, nearest, styleGate } from "../tools/check.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-test("six packs, War table the default; each lists only what differs and still has every key", () => {
-  assert.deepEqual(Object.keys(STYLES), ["war", "campaign", "clear", "toys", "pewter", "modern"]);
+test("seven packs, War table the default; each lists only what differs and still has every key", () => {
+  assert.deepEqual(Object.keys(STYLES), ["war", "campaign", "clear", "toys", "pewter", "modern", "traditional"]);
+  assert.equal(groundOf("traditional", "glass", "sea", [0, 0, 0]).length, 3); assert.deepEqual(groundOf("war", "glass", "sea", [1, 2, 3]), [1, 2, 3]); // a game keeps its own ground where a style gives none
   assert.equal(styleOf("nonsense"), STYLES.war);
   for (const s of Object.values(STYLES)) for (const k of Object.keys(STYLES.war.surface)) assert.ok(k in s.surface, `${s.name} ${k}`);
   assert.equal(STYLES.campaign.surface.hatch, 0.55); assert.equal(STYLES.campaign.surface.rim.length, 4); // its own value, and War table's for the rest

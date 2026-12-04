@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kmGlVyN3acTxdK/OPirBx/qj9AnjJY07FisoqhTV1+E='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-njZ4edMSr9jQqGE5aUJ277IpTA7fIEg+1PNl9/DvAGI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3996,11 +3996,13 @@ const WAR = {
   // the cloth, the line round it, and the wood: how bright, how far toned to one colour (tone); grid: faint lines on the table
   table: { baize: [14, 27, 51], rule: [184, 196, 212], wood: [0.8, 0.35], tone: [77, 48, 31], grid: 0 },
   seats: "standard", // the seat colours this style shows until the player chooses (SEATS)
+  // a game's own ground colours, by game and role ({ glass: { sea: rgb, goods: [rgb, ...] } }); a game keeps its own where none is given (groundOf)
+  lands: {},
   // lamplight: what changes when the page is in its Lamplight theme (any of the keys above; tables and surfaces as a whole)
   lamp: { sun: [-0.9, -0.5, 0.9], amb: [0.46, 0.12, 0.78], grade: [1.05, 0.94, 0.8, 0.22] },
 };
 /** A style from another: only what differs is listed, and a table, surface or map lists only the values it changes. */
-const from = (base, o) => Object.fromEntries(Object.entries({ ...base, ...o }).map(([k, v]) => [k, base[k] && o[k] && !Array.isArray(v) && typeof v === "object" && k !== "models" && k !== "lamp" ? { ...base[k], ...v } : v]));
+const from = (base, o) => Object.fromEntries(Object.entries({ ...base, ...o }).map(([k, v]) => [k, base[k] && o[k] && !Array.isArray(v) && typeof v === "object" && k !== "models" && k !== "lamp" && k !== "lands" ? { ...base[k], ...v } : v]));
 
 const STYLES = {
   war: WAR,
@@ -4065,11 +4067,39 @@ const STYLES = {
     seats: "safe",
     lamp: { amb: [0.24, 0.08, 0.66], grade: [0.94, 0.97, 1.04, 0.2], table: { baize: [12, 16, 22], rule: [100, 160, 204], wood: [1, 0.97], tone: [18, 22, 30], grid: 0.6 } }, // lamplight: darker glass
   }),
+  // Traditional (the Traditional skin): each board in the look players of its genre know, drawn by our own code.
+  // Plain flat hexes in the genre's usual colours, a blue sea, and simple painted wooden tokens: cubes, stacked discs, houses, castles, flags.
+  // Only conventional colours and simple shapes; no art, names or marks of any published game. Looks only: rules, saves and replays never see it.
+  traditional: from(WAR, {
+    name: "Traditional",
+    sculpt: [], // our simple code-made tokens only
+    models: { foot: "cube", horse: "cubes", gun: "oblong", unit1: "stack1", unit2: "stack2", unit3: "stack3", unit4: "stack4", hall: "fortress", castle: "fortress", depot: "homestead", town: "manor", hut: "", sheep: "", hill: "", peak: "", army: "cube", armour: "cubes", guns: "oblong", leader: "banner" },
+    pal: [[150, 150, 156], [176, 128, 78], [168, 164, 156], [176, 58, 44], [214, 178, 96], [240, 232, 214], [52, 120, 64], [86, 156, 72], [248, 248, 248], [232, 186, 52], [236, 228, 210], [150, 102, 60], [34, 30, 28], [222, 192, 90], [92, 94, 100], [244, 238, 224]],
+    fin: [[0.5, 0.08, 14, 0.04], [0.48, 0.2, 26, 0.05], [0.48, 0.24, 20, 0.06], [0.46, 0.02, 10, 0.02]], // painted wood, a little satin; the ground flat
+    sun: [-0.5, -0.7, 1.5], amb: [0.7, 0.1, 0.5], tone: [1, 0], ground: 0.22,
+    surface: { grain: 0, relief: 0.3, bevel: 0.8, gloss: 0.3, own: 0, edge: 1.2, rim: [36, 32, 30, 0.35], sea: [46, 112, 188, 0.62] }, // flat printed hexes with a dark line between, a clear blue sea
+    map: { tint: 0.8, relief: 0.4 },
+    table: { baize: [30, 66, 112], rule: [226, 232, 240], wood: [0.6, 0.6], tone: [120, 84, 52] },
+    lands: {
+      // settle and trade: grain yellow, ore grey, brick red, lumber green for our four goods (Grain, Glass, Clay, Salt), matching the
+      // Traditional words (src/skins/skins.js: glass ore, clay brick, salt lumber); desert sand for waste
+      glass: { sea: [56, 120, 190], goods: [[236, 196, 58], [150, 152, 158], [198, 92, 60], [52, 128, 62]], waste: [222, 202, 150] },
+      // world conquest: each continent its own flat colour, on a pale blue sea
+      banners: { sea: [126, 172, 214], continents: [[232, 204, 84], [124, 178, 92], [222, 138, 76], [164, 130, 192], [214, 112, 112], [176, 136, 96], [96, 170, 186], [200, 196, 96], [222, 150, 186], [140, 160, 210]] },
+      // hex island war: plain green land, blue sea
+      fable: { sea: [52, 112, 184], shallow: [84, 144, 204], land: [[118, 178, 82], [118, 178, 82], [118, 178, 82]] },
+      // real-time territory: flat solid fills
+      inch: { sea: [70, 130, 196], land: [[224, 224, 216], [224, 224, 216], [224, 224, 216]], hill: [176, 172, 160] },
+    },
+    lamp: { amb: [0.6, 0.1, 0.55], grade: [1.03, 0.97, 0.9, 0.12] },
+  }),
 };
 /** Where the player's choice of style is kept, the same for every game. */
 const STYLE_KEY = "capo-style";
 /** The style of a name, or the default. */
 const styleOf = (name) => STYLES[name] || STYLES.war;
+/** A game's own ground colour in a style: the style's (lands[game][role]) if it gives one, else the game's own. Looks only. */
+const groundOf = (name, game, role, own) => styleOf(name).lands?.[game]?.[role] ?? own;
 /** A style as it is worn: in daylight as written, in lamplight with its lamp's values over it. */
 const wear = (name, light = "day") => { const s = styleOf(name); return light === "lamp" ? { ...s, ...s.lamp } : s; };
 
@@ -4103,7 +4133,7 @@ const seatSet = (chosen, style) => (SEATS[chosen] ? chosen : styleOf(style).seat
 /** The colours a seat set puts on seats 0 to 5, [name, rgb] each, for this style's board; null for Standard (each seat as chosen). */
 function seatsOf(chosen, style) { const s = styleOf(style), set = SEATS[seatSet(chosen, style)]; return set.light ? (darkBoard(s) && set.dark) || set.light : null; }
 
-$x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.wear = wear; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
+$x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.groundOf = groundOf; $x.wear = wear; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
 return $x; })({});
 $m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -4241,7 +4271,20 @@ const RECIPES = {
   keep(o) { box(o, -0.18, -0.18, 0, 0.18, 0.18, 0.3, c("metal"), 2, 0.02); ring(4, 0.25, (x, y) => move(o, lathe([], [[0.07, 0], [0.07, 0.36], [0, 0.46]], 6, c("metal"), 2), x, y)); return flag(o, 0, 0, 0.3, 0.62, 0.2, 0.12); }, // a capital
   city(o) { for (const [x, y, w, h] of [[-0.14, 0.02, 0.12, 0.2], [0.1, -0.08, 0.1, 0.3], [0.12, 0.16, 0.09, 0.14], [-0.08, -0.2, 0.08, 0.16]]) box(o, x - w, y - w, 0, x + w, y + w, h, c("metal"), 2, 0.012); return o; },
   pin(o) { pole(o, 0, 0, 0, 0.5, 0.012, c("iron")); return move(o, lathe([], [[0, 0], [0.07, 0.05], [0.07, 0.09], [0, 0.14]], 8, c("cloth"), 1), 0, 0, 0.46); },
+  // Traditional (style.js): plain painted wooden tokens in the owner's colour, the simple shapes board games have always used
+  cube: (o) => box(o, -0.17, -0.17, 0, 0.17, 0.17, 0.34, c("cloth"), 1, 0.025), // one army
+  cubes(o) { for (const [x, y] of [[-0.19, 0.1], [0.19, 0.1], [0, -0.2]]) box(o, x - 0.15, y - 0.15, 0, x + 0.15, y + 0.15, 0.3, c("cloth"), 1, 0.022); return box(o, -0.15, -0.05, 0.3, 0.15, 0.25, 0.6, c("cloth"), 1, 0.022); }, // a heap of armies
+  oblong: (o) => box(o, -0.4, -0.15, 0, 0.4, 0.15, 0.3, c("cloth"), 1, 0.025), // a long block: ten armies
+  homestead(o) { box(o, -0.18, -0.2, 0, 0.18, 0.2, 0.2, c("cloth"), 1, 0.012); return gable(o, 0.19, 0.2, 0.2, 0.18, c("cloth", 112), 1); }, // a little house
+  manor(o) { box(o, -0.32, -0.2, 0, 0.3, 0.2, 0.2, c("cloth"), 1, 0.012); box(o, 0.02, -0.2, 0.2, 0.3, 0.2, 0.38, c("cloth"), 1, 0.012); return move(o, gable([], 0.15, 0.2, 0, 0.16, c("cloth", 112), 1), 0.16, 0, 0.38); }, // a house with a tall end: a city
+  fortress(o) { // a square castle with four corner towers and a flag
+    box(o, -0.22, -0.22, 0, 0.22, 0.22, 0.26, c("cloth"), 1, 0.012);
+    ring(4, 0.3, (x, y, a) => { const p = box([], -0.09, -0.09, 0, 0.09, 0.09, 0.4, c("cloth"), 1, 0.01); for (const [u, v] of [[-0.06, -0.06], [0.06, -0.06], [-0.06, 0.06], [0.06, 0.06]]) box(p, u - 0.025, v - 0.025, 0.4, u + 0.025, v + 0.025, 0.46, c("cloth"), 1); move(o, p, x, y, 0, 1, a + Math.PI / 4); });
+    return flag(o, 0, 0, 0.26, 0.66, 0.22, 0.14);
+  },
 };
+// Traditional ranks: a stack of discs, one for each rank, like draughtsmen piled up; the highest wears a knob on top
+for (let n = 1; n <= 4; n++) RECIPES[`stack${n}`] = (o) => { for (let k = 0; k < n; k++) lathe(o, [[0.27, k * 0.1], [0.28, k * 0.1 + 0.015], [0.28, k * 0.1 + 0.075], [0.26, k * 0.1 + 0.09], [0, k * 0.1 + 0.09]], 16, c("cloth", k % 2 ? 116 : 132), 1); if (n === 4) lathe(o, [[0.1, 0.4], [0.1, 0.46], [0.06, 0.52], [0, 0.53]], 10, c("gold"), 2); return o; };
 function frame(o) { for (const [x0, y0, x1, y1] of [[-0.3, -0.19, 0.3, -0.165], [-0.3, 0.165, 0.3, 0.19], [-0.3, -0.19, -0.275, 0.19], [0.275, -0.19, 0.3, 0.19]]) box(o, x0, y0, 0.2, x1, y1, 0.212, c("bone")); return o; }
 for (let n = 1; n <= 6; n++) RECIPES[`die${n}`] = (o) => die(o, n);
 
@@ -5634,7 +5677,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     add(more) { if (!meshes) return false; meshes.add(more); staged = false; redraw(); return true; },
     get style() { return look3; }, get styleName() { return styleName; },
     /** Another style: the same board and pieces, in other materials. */
-    setStyle(name) { if (!STYLES[name]) return; const kit = models(look3.kit, fine()); styleName = name; look3 = wear(name, light); if (meshes && models(look3.kit, fine()) !== kit) meshes.add(models(look3.kit, fine())); staged = false; dirty = true; redraw(); },
+    setStyle(name) { if (!STYLES[name]) return; const kit = models(look3.kit, fine()); styleName = name; look3 = wear(name, light); show.forEach((c) => { c.owner = -2; }); /* a style may give a game's ground its own colours: every cell takes them at the next show */ if (meshes && models(look3.kit, fine()) !== kit) meshes.add(models(look3.kit, fine())); staged = false; dirty = true; redraw(); },
     /** styles hook: "day" or "lamp", the style's lighting for the page's Daylight or Lamplight. */
     setLight(v) { light = v === "lamp" ? "lamp" : "day"; look3 = wear(styleName, light); staged = false; dirty = true; redraw(); },
     /** styles hook: the seats' colours have changed; owned land takes them at the next show. */
@@ -5657,7 +5700,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "b22ac9b3";
+const BUILD = "31a1f416";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -10005,7 +10048,7 @@ function stillLines(list) {
 }
 
 /**
- * o.picture and o.fine { cells, of } for a board of provinces. Otherwise o: cells (axial), fit (the cells to frame, or all), rough[], sea[], ground(i), terrain(i), owner() -> seats or -1 by cell, pieces() -> standing pieces, tap(i), can(i).
+ * o.picture and o.fine { cells, of } for a board of provinces. Otherwise o: cells (axial), fit (the cells to frame, or all), rough[], sea[], ground(i, style), terrain(i), owner() -> seats or -1 by cell, pieces() -> standing pieces, tap(i), can(i).
  * A board opens tilted, as a model on a table, unless the player chose a look, or this device was found too slow for it (then Flat, which stays one tap away in Settings).
  */
 function hexBoard(T, stage, o) {
@@ -10018,6 +10061,9 @@ function hexBoard(T, stage, o) {
   /** The still picture keeps to the free part of the screen too, clear of the panels. */
   const fit = () => { if (svg) Object.assign(svg.style, { left: `${room.left || 0}px`, top: `${room.top || 0}px`, width: `calc(100% - ${(room.left || 0) + (room.right || 0)}px)`, height: `calc(100% - ${(room.top || 0) + (room.bottom || 0)}px)` }); };
   const kept = T.read(), SLOW = "capo-3d-slow", get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  // styles hook: a game's ground may take the style's own colours (style.js lands), so ground(i) is asked with the style worn
+  let worn = get(STYLE_KEY) || "war";
+  const ground = (i) => o.ground(i, worn);
   // weak devices by their own account (2 GB or less, under 4 cores, data saver) open flat; the rest are timed as they open
   const weak = navigator.deviceMemory <= 2 || navigator.hardwareConcurrency < 4 || !!navigator.connection?.saveData || !!get(SLOW);
   // tier hook: the tier this board opens at, from where the page runs and what the device can do; Flat is the Flat look
@@ -10043,9 +10089,9 @@ function hexBoard(T, stage, o) {
     list.forEach(([q, r], k) => {
       const i = o.fine ? o.fine.of[k] : k, x = W * (q + r / 2), y = S * 1.5 * r;
       if (i < 0) return;
-      const s = owner[i], p = !o.fine || o.fine.mid[i] === k ? where.get(i) : null, rim = o.fine && s >= 0 ? `rgb(${RGB[s]})` : o.fine ? `rgb(${o.ground(i)})` : "#12171a";
+      const s = owner[i], p = !o.fine || o.fine.mid[i] === k ? where.get(i) : null, rim = o.fine && s >= 0 ? `rgb(${RGB[s]})` : o.fine ? `rgb(${ground(i)})` : "#12171a";
       const ring = o.reading?.rim && s >= 0, corner = (k, f = 1) => { const a = (Math.PI / 180) * (60 * k - 90); return `${x + S * f * Math.cos(a)},${y + S * f * Math.sin(a)}`; }; // reading hook (p10-reading): rim, not flood
-      const g = make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k)).join(" "), fill: `rgb(${s < 0 || ring ? o.ground(i) : RGB[s]})`, stroke: rim, "stroke-width": 2 });
+      const g = make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k)).join(" "), fill: `rgb(${s < 0 || ring ? ground(i) : RGB[s]})`, stroke: rim, "stroke-width": 2 });
       if (ring) laid.push(make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k, 0.86)).join(" "), fill: "none", stroke: `rgb(${RGB[s]})`, "stroke-width": 5, "pointer-events": "none" }));
       const over = pat && s >= 0 ? make("polygon", { points: g.getAttribute("points"), fill: `url(#seat-${s % 6})`, "pointer-events": "none" }) : null;
       g.addEventListener("click", () => o.tap(i));
@@ -10066,7 +10112,7 @@ function hexBoard(T, stage, o) {
   seen.observe(root, { attributes: true, attributeFilter: ["data-theme"] }); night.addEventListener("change", relight);
   if (canDraw()) {
     try {
-      b = createBoard(stage, { size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground: o.ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "../site/textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: tier === "flat" ? "flat" : LOOKS[kept] ? kept : "relief", era: o.era || "", shelf, tier: tier === "high" ? "high" : "standard" }); // tier hook // figures hook: era, and the sculpted pieces' shelf
+      b = createBoard(stage, { size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "../site/textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: tier === "flat" ? "flat" : LOOKS[kept] ? kept : "relief", era: o.era || "", shelf, tier: tier === "high" ? "high" : "standard" }); // tier hook // figures hook: era, and the sculpted pieces' shelf
       if (b.style.pack) fetch(`models/${b.style.pack}`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => { if (buf) b?.pack(buf); }).catch(() => {}); // a style's sculpted models come after the board is up; the code-made ones stand meanwhile
       b.setLight(lamp()); // styles hook: the board's lighting follows the page's Daylight or Lamplight
       b.on("slow", () => { try { localStorage.setItem(SLOW, "1"); } catch { /* it will be timed again next time */ } tier = "flat"; b?.setLook("flat"); });
@@ -10083,7 +10129,7 @@ function hexBoard(T, stage, o) {
     /** The styles a board can wear, the one it wears, and a change of style (kept for every game). */
     get styles() { return b ? Object.entries(STYLES).map(([k, v]) => [k, v.name]) : []; },
     get style() { return b?.styleName; },
-    setStyle(k) { try { localStorage.setItem(STYLE_KEY, k); } catch { /* this visit only */ } b?.setStyle(k); },
+    setStyle(k) { try { localStorage.setItem(STYLE_KEY, k); } catch { /* this visit only */ } if (STYLES[k]) worn = k; b?.setStyle(k); if (!b && svg) still(); },
     setLook: (k) => { if (k !== "flat" && tier === "flat") tier = "standard"; b?.setLook(k); }, // a tilted look chosen leaves Flat
     /** tier hook: the render qualities this page offers ([value, name]), the one in force, and a change (kept for every game). */
     get qualities() { return b ? tierItems(kind) : []; },
@@ -10493,6 +10539,7 @@ const { createMatch } = $m[8];
 const { $, RGB, el, radio, sheet, toast } = $m[20];
 const { settings } = $m[46];
 const { hexBoard } = $m[64];
+const { groundOf } = $m[28];
 const { areaPicture } = $m[68];
 const { ledger, note, title } = $m[69];
 // inch arc hook: the fronts as moving edges
@@ -10766,7 +10813,7 @@ function board(T, stage) {
     era: "early", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
     picture, cells: [], rough: [], sea: [...b.dry.map(() => false), true], seats: [...cs, DRY], fine: { cells: b.cells, of, mid: b.dry },
     terrain: (k) => (k < b.dry.length && b.hill[b.dry[k]] ? 7 : 0),
-    ground: (k) => (k >= b.dry.length ? SEA : b.hill[b.dry[k]] ? HILL : LAND[k % 3]),
+    ground: (k, st) => (k >= b.dry.length ? groundOf(st, "inch", "sea", SEA) : b.hill[b.dry[k]] ? groundOf(st, "inch", "hill", HILL) : groundOf(st, "inch", "land", LAND)[k % 3]), // styles hook: Traditional, flat solid fills
     owner: () => { const q = pos(T), k = driedOf(q); return [...b.dry.map((c) => (rank[c] < k ? n : q.owner[c])), NONE]; },
     pieces: () => {
       const q = pos(T), rgb = (at) => cs[q.owner[at]] || [180, 170, 150], towers = q.cap ? q.cap.flatMap((at, s) => (at >= 0 && q.land[s] ? [{ kind: "tower", at: slot.get(at), rgb: cs[s], count: q.troops[s], now: s === q.human }] : [])) : [];
@@ -12153,6 +12200,7 @@ const { choose, thinking } = $m[19];
 const { LOW } = $m[18];
 const { $, NAMES, PAPER, RGB, createTable, radio, toast } = $m[20];
 const { hexBoard } = $m[64];
+const { groundOf } = $m[28];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording, skinned } = $m[39];
 const { board: liveBoard, continueText, ending: liveEnding, engineOf: liveEngine, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[66];
@@ -12240,7 +12288,7 @@ const table = createTable({
     const rough = T.match.position.cost.map((c) => c === 2);
     return hexBoard(T, stage, {
       era: "early", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
-      cells: boardOf(T.match.position).cells, rough, sea: [], ground: (i) => (rough[i] ? HILL : PAPER[(i * 7 + (i >> 2)) % 3]),
+      cells: boardOf(T.match.position).cells, rough, sea: [], ground: (i, st) => (rough[i] ? groundOf(st, "inch", "hill", HILL) : groundOf(st, "inch", "land", PAPER)[(i * 7 + (i >> 2)) % 3]), // styles hook: Traditional, flat solid fills
       owner: () => T.match.position.owner,
       pieces: () => T.match.position.home.flatMap((h, s) => (h < 0 ? [] : [{ kind: "tower", at: h, rgb: RGB[s], count: T.match.position.pool[s], now: s === T.match.turn }])),
       tap: (i) => aim(T, i),

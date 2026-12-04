@@ -13,6 +13,7 @@ import { createMatch } from "../src/core/index.js";
 import { $, RGB, el, radio, sheet, toast } from "./table.js";
 import { settings } from "./shell.js";
 import { hexBoard } from "./hexboard.js";
+import { groundOf } from "../src/map/style.js";
 import { areaPicture } from "../src/map/areas.js";
 import { ledger, note, title } from "./ledger.js";
 // inch arc hook: the fronts as moving edges
@@ -286,7 +287,7 @@ export function board(T, stage) {
     era: "early", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
     picture, cells: [], rough: [], sea: [...b.dry.map(() => false), true], seats: [...cs, DRY], fine: { cells: b.cells, of, mid: b.dry },
     terrain: (k) => (k < b.dry.length && b.hill[b.dry[k]] ? 7 : 0),
-    ground: (k) => (k >= b.dry.length ? SEA : b.hill[b.dry[k]] ? HILL : LAND[k % 3]),
+    ground: (k, st) => (k >= b.dry.length ? groundOf(st, "inch", "sea", SEA) : b.hill[b.dry[k]] ? groundOf(st, "inch", "hill", HILL) : groundOf(st, "inch", "land", LAND)[k % 3]), // styles hook: Traditional, flat solid fills
     owner: () => { const q = pos(T), k = driedOf(q); return [...b.dry.map((c) => (rank[c] < k ? n : q.owner[c])), NONE]; },
     pieces: () => {
       const q = pos(T), rgb = (at) => cs[q.owner[at]] || [180, 170, 150], towers = q.cap ? q.cap.flatMap((at, s) => (at >= 0 && q.land[s] ? [{ kind: "tower", at: slot.get(at), rgb: cs[s], count: q.troops[s], now: s === q.human }] : [])) : [];

@@ -199,12 +199,14 @@ export async function styleGate(root) {
     else if (want && typeof want === "object") { if (!got || typeof got !== "object") return bad.push(`style ${where}: wants a table`); for (const k of new Set([...Object.keys(want), ...Object.keys(got)])) if (!(k in want)) bad.push(`style ${where}.${k}: not a key War table has`); else if (!(k in got)) bad.push(`style ${where}.${k}: missing`); else same(want[k], got[k], `${where}.${k}`); }
     else if (typeof got !== typeof want || (typeof got === "number" && !Number.isFinite(got))) bad.push(`style ${where}: wants a ${typeof want}`);
   };
-  const { models: _m, lamp: _l, ...root0 } = W;
+  const { models: _m, lamp: _l, lands: _g, ...root0 } = W;
+  const tint = (v) => (colour(v) && v.length === 3) || (Array.isArray(v) && v.length > 0 && v.every((x) => colour(x) && x.length === 3)); // a game's ground: one colour or a list of them
   for (const [key, s] of Object.entries(STYLES)) {
-    const { models: swap, lamp, ...rest } = s;
+    const { models: swap, lamp, lands: grounds = {}, ...rest } = s;
     same(root0, rest, key);
+    for (const [game, roles] of Object.entries(grounds)) for (const [role, v] of Object.entries(roles || {})) if (!tint(v)) bad.push(`style ${key}.lands.${game}.${role}: wants a colour or a list of colours`);
     for (const [k, v] of Object.entries(swap)) if (!names.has(k) || (v !== "" && !names.has(v))) bad.push(`style ${key}.models: ${k} to ${v} is not a model`);
-    for (const [k, v] of Object.entries(lamp)) if (["name", "set", "pack", "models", "kit", "seats", "lamp"].includes(k) || !(k in W)) bad.push(`style ${key}.lamp.${k}: lamplight may change light, colour and surfaces only`); else same(W[k], v, `${key}.lamp.${k}`);
+    for (const [k, v] of Object.entries(lamp)) if (["name", "set", "pack", "models", "kit", "seats", "lamp", "lands"].includes(k) || !(k in W)) bad.push(`style ${key}.lamp.${k}: lamplight may change light, colour and surfaces only`); else same(W[k], v, `${key}.lamp.${k}`);
     for (const c of [...s.pal, s.table.baize, s.table.rule, s.table.tone, s.surface.wash, s.surface.rim, s.surface.contour, s.surface.sea, s.map.wash]) if (!colour(c)) bad.push(`style ${key}: ${JSON.stringify(c)} is not a colour`);
     if (!SEATS[s.seats]) bad.push(`style ${key}.seats: ${s.seats} is not a seat set`);
     if (s.pack && !existsSync(path.join(root, "site/models", s.pack))) bad.push(`style ${key}.pack: site/models/${s.pack} is missing`);

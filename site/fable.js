@@ -7,6 +7,7 @@ import { ISLANDS, SEAS, island, open, step, stepOf } from "../src/games/fable/la
 import { createMatch } from "../src/core/index.js";
 import { $, NAMES, PAPER, RGB, createTable, el, radio, sheet, toast } from "./table.js";
 import { hexBoard } from "./hexboard.js";
+import { groundOf } from "../src/map/style.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { wording, skinned } from "./words.js";
 
@@ -351,7 +352,7 @@ const T = createTable({
     document.body.classList.remove("atlas");
     return hexBoard(T, stage, {
       era: "fable", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
-      cells, rough: none, sea, ground: (i) => (sea[i] ? (i < land.length ? SHALLOW : SEA) : (printed ? GRASS : PAPER)[(i * 7 + (i >> 2)) % 3]),
+      cells, rough: none, sea, ground: (i, st) => (sea[i] ? (i < land.length ? groundOf(st, "fable", "shallow", SHALLOW) : groundOf(st, "fable", "sea", SEA)) : groundOf(st, "fable", "land", printed ? GRASS : PAPER)[(i * 7 + (i >> 2)) % 3]), // styles hook: Traditional, plain green land
       owner: () => [...T.match.position.owner, ...ring.map(() => NONE)],
       reading: { rim: true }, // reading hook (p10-reading): an owner's colour as each tile's rim and sides, so the land still reads
       pieces() {
