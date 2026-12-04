@@ -23,10 +23,13 @@
 [data-layout] .h-main { max-width: none; width: 100%; min-width: 0; gap: 20px; padding-block: 20px 48px; align-content: start }
 [data-layout] .h-main h1 { font-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem); max-width: none }
 [data-layout] .h-main h2 { font-size: clamp(1.375rem, 1.15rem + 1vw, 1.875rem) }
-[data-layout] .h-main section > p, [data-layout] .h-early-box > p, [data-layout] .h-body > p:not(.kind) { color: var(--l-muted) }
+[data-layout] .h-main .l-place > p, [data-layout] .h-early-box > p, [data-layout] .h-body > p:not(.kind) { color: var(--l-muted) }
 [data-layout] #app { display: grid; gap: 32px; align-content: start; min-width: 0 }
-[data-layout] #app:not([data-view=home]) .l-ph { display: none }
+/* away from Home the room's own heading names the place: the place's heading is kept for a screen reader, so the headings
+   below it keep their order, and drawn only on Home */
+[data-layout] #app:not([data-view=home]) .l-ph { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 [data-layout] a { color: var(--l-accent) }
+[data-layout] .skip { background: var(--l-accent); color: var(--l-accent-ink) } /* not accent on accent */
 [data-layout] .kind, [data-layout] .eyebrow { color: var(--l-accent) }
 [data-layout] .btn { background: var(--l-accent); border-color: var(--l-accent); color: var(--l-accent-ink); border-radius: var(--l-r); font-family: var(--l-fu) }
 [data-layout] .btn:hover { color: var(--l-accent-ink); background: var(--l-accent); filter: brightness(1.08) }
@@ -50,6 +53,11 @@
 [data-layout] :focus-visible { outline: 3px solid var(--l-focus); outline-offset: 2px; box-shadow: none; border-radius: var(--l-r) }
 [data-layout] #room-h:focus, [data-layout] h2:focus { outline: 0 }
 [data-layout] #room-h:focus-visible, [data-layout] h2:focus-visible { outline: 3px solid var(--l-focus) }
+@media (forced-colors: active) {
+  [data-layout] :focus-visible { outline: 3px solid Highlight }
+  /* the current place: an edge and underlined words, where the system takes away the filled ground and the bar */
+  .l-list a:is([aria-current=page], [aria-selected=true]) { border: 2px solid CanvasText; text-decoration: underline }
+}
 @media (prefers-reduced-motion: no-preference) {
   [data-layout] :is(.btn, .l-list a, .l-more) { transition: background-color var(--l-dur), border-color var(--l-dur), color var(--l-dur) }
 }
@@ -112,6 +120,7 @@
   [data-layout=rail] .h-main { grid-column: 2; grid-row: 1 / span 2 }
 }
 @media (max-width: 719.98px) {
+  :root[data-layout=rail] { scroll-padding-bottom: 84px } /* a stop the keyboard reaches is scrolled clear of the bar */
   :root[data-layout=rail] body { grid-template-rows: auto 1fr; padding-bottom: 76px }
   [data-layout=rail] .l-nav { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); gap: 4px; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); border-bottom: 0; border-top: var(--l-edge) }
   [data-layout=rail] .l-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px }

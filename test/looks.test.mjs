@@ -322,6 +322,8 @@ test("Look and layout: sixteen looks, three grounds, an accent row, eleven colou
   const warn = all(host).find((e) => e.attrs.class === "lk-warn");
   assert.equal(warn.hidden, false);
   assert.match(warn.textContent, /This theme is hard to read\. Muted ink on ground is \d\.\d to 1\. It needs 4\.5 to 1\./);
+  const status = all(host).find((e) => e.attrs.role === "status");
+  assert.match(status.textContent, /This theme is hard to read\./, "a pair that breaks is said, not only drawn");
   assert.match(byId(host, "lk-sum").textContent, /^3 of 17 pairs fail\.$/);
   const fails = all(host).filter((e) => e.attrs.class === "lk-no");
   assert.equal(fails.length, 3);
@@ -354,6 +356,7 @@ test("Look and layout: sixteen looks, three grounds, an accent row, eleven colou
   ledger.checked = true;
   await fire(ledger, "change");
   assert.equal(view.state().layout, "ledger");
+  assert.equal(status.textContent, "Quartermaster's Ledger. The places and their order stay the same.", "the layout picked is said");
 
   // back to the preset
   await fire(buttons(host, "Back to the preset")[0], "click");
