@@ -122,7 +122,8 @@ export async function startApp(exe, profile) {
   };
   const go = async (url) => {
     await c.send("Page.navigate", { url });
-    await until(`return location.href === ${JSON.stringify(url)} && document.readyState === "complete"`, 20000, `${url} to load`);
+    // the address without its hash: the launcher's Home writes its place there (#home) as it loads
+    await until(`return location.href.split("#")[0] === ${JSON.stringify(url.split("#")[0])} && document.readyState === "complete"`, 20000, `${url} to load`);
   };
   const stop = async () => {
     c.close();

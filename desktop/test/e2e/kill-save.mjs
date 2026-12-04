@@ -123,7 +123,9 @@ const readText = (f) => (existsSync(f) ? readFileSync(f, "utf8") : null);
 
 /** The page comes up normally, and saves.list holds no temp file. */
 async function pageIsWell(app) {
-  const seen = await app.page.evaluate("(async () => ({ href: location.href, title: document.title, info: (await bridge.info()).kind, list: (await bridge.saves.list('story')).map((s) => s.id) }))()");
+  // the address without the launcher's place hash (#home), and the title of the page as served (the launcher sets
+  // document.title to the place it shows, so that is not it)
+  const seen = await app.page.evaluate("(async () => ({ href: location.href.split('#')[0], title: await fetch(location.href).then((r) => r.text()).then((t) => t.split('<title>')[1]?.split('<')[0] ?? null), info: (await bridge.info()).kind, list: (await bridge.saves.list('story')).map((s) => s.id) }))()");
   check(seen.href === START && seen.title === SHIPPED_TITLE && seen.info === "desktop", `the page starts normally (${JSON.stringify({ href: seen.href, title: seen.title })})`);
   check(seen.list.every((id) => /^story\/[A-Za-z0-9-]{1,64}\.json$/.test(id)), `saves.list holds only saves (${seen.list.filter((id) => /tmp/.test(id)).join(", ")})`);
   return seen.list;
