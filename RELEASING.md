@@ -43,3 +43,24 @@ Copy this into the pull request or your notes and tick it as you go.
 - [ ] The live site (the address in `site/config.js`, `SITE_URL`) shows the new version and build in the footer once the host has updated, which can take a few minutes. Reload without the cache if it still shows the old one.
 - [ ] On the live site, open every game and press Play, on a computer and on a phone.
 - [ ] If anything is wrong, fix it in a new patch version through this same list; do not move the tag.
+
+## Freezing a beta
+
+A beta is a build that holds still while it is reviewed. It is made once, from one clean commit on `stage-0`, and hashed, so anyone can tell whether what they look at is what was frozen.
+
+**The rule.** While a review runs, nothing merges to `stage-0`, except the fix round after it. Work goes on in branches and waits.
+
+**The number.** A beta takes the next middle number and its own count: `0.12.0-beta.1` for `beta-1`, `0.12.0-beta.2` for `beta-2` (`--version` gives another). Only the frozen copies carry it. `package.json` and `site/config.js` keep their numbers until the release itself. The desktop shell keeps its own version (`desktop/package.json`).
+
+1. Merge what the beta holds into `stage-0`. `git status` is clean: no changes, no new files. The freeze refuses a dirty tree.
+2. `npm test`, `npm run check` and `node tools/smoke.mjs` pass.
+3. Look at the website as it will ship, with the trim on: `node tools/trim-preview.mjs --out <a folder outside the repository> --check`. It copies the website, turns `WEB_TRIM` on in the copy only, builds its pages again, runs the gate's tests in the copy, then `tools/smoke.mjs --root <copy> --links`: every page starts, and Capo-set and desktop-tier links open as replays with the gate's line. Add `--serve` to click through it.
+4. Freeze: `node tools/freeze.mjs --name beta-1` (with `--electron <Electron's dist folder>` if `desktop/node_modules` has none). It writes, by default in `../capo-frozen/beta-1` beside the repository:
+   - `desktop/Overture of Empires/`: the desktop build;
+   - `website/`: the trimmed website;
+   - `Overture of Empires beta-1.zip`: the desktop build, for testers;
+   - `FROZEN.json`: the name, the version, the date, the commit, and the SHA-256 of every file of the build, the website, the zip and the tree.
+   In both copies the shown version reads `0.12.0-beta.1 (beta-1, frozen <date>)`: the website's footers and front page, the app's About and Home.
+5. Tag the frozen commit (`git tag -a v0.12.0-beta.1 <commit> -m "beta-1"`), and hand out the zip. The website copy is served with `node tools/serve.mjs --root <folder>/website`.
+6. Before the review starts, and whenever in doubt: `node tools/freeze.mjs --verify <folder>`. It hashes the frozen folder and the current tree again and says what moved. "Nothing moved." means the review looks at what was frozen.
+7. After the review: one fix round merges. If another look is needed, freeze again as `beta-2`.
