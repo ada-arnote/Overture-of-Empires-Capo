@@ -18,6 +18,7 @@ import { inch } from "../src/games/inch/rules.js";
 import { fable } from "../src/games/fable/rules.js";
 import { banners } from "../src/games/banners/rules.js";
 import { glass } from "../src/games/glass/rules.js";
+import { gameAt } from "../src/shelf/index.js"; // the rules shelf: a replay made under an older version it holds is checked under that version
 
 export const TABLE = { inch, fable, banners, glass };
 const exact = (v) => { try { return canon(v); } catch { return "?"; } }; // the index is read as it stands: a broken card simply does not match
@@ -50,7 +51,7 @@ export function readerSays(root, e, note = () => {}) {
     return checkSave(d, m.isProvince, m.isCountry) ? "" : "it is not a Capo game this version can open";
   }
   const game = TABLE[e.game];
-  if (d.version !== game.version) { note(`it was made under version ${String(d.version).slice(0, 10)} of ${e.game}'s rules, and this copy has ${game.version}: shown on the shelf, not opened`); return ""; }
+  if (d.version !== game.version && !gameAt(e.game, String(d.version))) { note(`it was made under version ${String(d.version).slice(0, 10)} of ${e.game}'s rules, and this copy has ${game.version}: shown on the shelf, not opened`); return ""; }
   try {
     const { match, warning } = openSave(JSON.stringify(d), [game]);
     if (warning) return `its replay breaks: ${warning}`;

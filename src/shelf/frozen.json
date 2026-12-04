@@ -23,6 +23,14 @@
   "from": "v0.10.13:src/games/fable/rules.js",
   "sha256": "e51fd391541d8cb51b630a2045ad0cef5487614fdb412f78485d9965cd489910"
  },
+ "fable/v9/bot.js": {
+  "from": "42e7ea0:src/games/fable/bot.js",
+  "sha256": "046341800e0568e812a84bf84510f040b71c27e1dea1a5f5bcf68b9a370e92ed"
+ },
+ "fable/v9/rules.js": {
+  "from": "42e7ea0:src/games/fable/rules.js",
+  "sha256": "1408bf52a63afa3a9cf22b35604b65b65d092b942061df2e65af28bff4249370"
+ },
  "garden/v1/bot.js": {
   "from": "v0.10.13:src/games/garden/bot.js",
   "sha256": "a532f99e36fb171b52b60b2c0ecacca1b89c1b49d04ff33a2fed9ec170b488f3"

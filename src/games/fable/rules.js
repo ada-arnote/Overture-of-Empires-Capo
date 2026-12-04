@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Island Fable (working name). Joined land is a territory with one hall and its own purse. Units cost
 // upkeep, guard their neighbours and take land. Cut a territory in two and the part without money starves.
-// Traditional is the genre as it is remembered: a dealt island, woods that spread, forts, as many actions as you like,
-// free movement inside your own land, and play to the last one standing. Capo is our own small, quick game.
+// Traditional is the genre as it is remembered: a dealt island, pines and palms that spread, forts, as many actions as you
+// like, free movement inside your own land, and play to the last one standing. Capo is our own small, quick game.
 // Custom is every switch by hand. Expansions are added to any of them.
 import { ISLES, SIZES, island, seaRoads } from "./islands.js";
 import { hexBoard, joined } from "../hex.js";
 
 export const NONE = -1, WOOD = 1, CAIRN = 2, FORT_GUARD = 2, FARM_PAYS = 3;
+/** Woods "two" (rules 10): a wood is a pine or a palm, as p.palm says (1: a palm). Pines fill any empty hex with two or more
+ * pines beside it; palms spread along the coast, to an empty coastal hex beside a palm; a cairn grows into a palm on the coast
+ * and a pine inland. No dice: every hex that qualifies grows, once a round. */
+export const TWO = "two";
 /** With no round limit a game still ends: after this many rounds, the most land wins. */
 export const SAFETY = 100;
 const PURSE = 6, MANY = 99, ROADS = 3;
@@ -16,8 +20,8 @@ const WAGES = { mild: [0, 1, 3, 6, 10], fair: [0, 2, 5, 11, 22], harsh: [0, 2, 6
 export const SWITCHES = {
   isle: { values: ISLES, normal: "round" }, size: { values: Object.keys(SIZES), normal: "medium" },
   start: { values: ["dealt", "homes"], normal: "dealt" }, actions: { values: [3, 6, MANY], normal: MANY }, ranks: { values: [3, 4], normal: 4 },
-  price: { values: [5, 8, 10], normal: 8 }, wages: { values: Object.keys(WAGES), normal: "harsh" }, woods: { values: ["none", "slow", "fast"], normal: "slow" },
-  fort: { values: [0, 12, 18], normal: 12 },
+  price: { values: [5, 8, 10], normal: 8 }, wages: { values: Object.keys(WAGES), normal: "harsh" }, woods: { values: ["none", "slow", "fast", TWO], normal: "slow" },
+  fort: { values: [0, 12, 15, 18], normal: 12 },
   goal: { values: ["last", 60, 75, 90, 100], normal: "last" }, // last: play until one is left; the others may concede
   limit: { values: [0, 15, 30, 50], normal: 0 }, // 0: no round limit, only the safety end
   order: { values: ["rotate", "fixed"], normal: "rotate" }, // rotate: the first seat moves on each round (measured fairer here, with the truce)
@@ -25,8 +29,13 @@ export const SWITCHES = {
   walk: { values: ["free", "once"], normal: "free" }, // free: moving inside your own land does not use the unit up
 };
 const normal = (over) => ({ ...Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal])), ...over });
+// Traditional takes the original's numbers (rules 10): a scout costs 10, wages 2/6/18/54, a fort 15, a marshal cannot take what a
+// marshal guards (top: "stronger"), pines and palms. The switches' normal values stay as they were (rules 9's Traditional), and
+// the top rank is not a switch, so Custom is as it was and a table not yet begun in version 9 still moves up with the same options.
+// Without top, the top rank (of four) takes anything: Capo, Custom and every position from before rules 10.
+export const SLAY = { price: 10, wages: "steep", fort: 15, top: "stronger", woods: TWO };
 const SETS = {
-  classic: (o) => normal({ isle: o.isle, size: o.size }),
+  classic: (o) => normal({ isle: o.isle, size: o.size, ...SLAY }),
   ours: (o) => ({ isle: "small", size: "tiny", start: "homes", actions: 3, ranks: 3, price: 5, wages: "mild", woods: "none", fort: 0, goal: { 2: 60, 3: 45 }[o.seats] || 45, limit: o.rounds, order: "rotate", opening: "truce", walk: "once" }),
 };
 export const EXPANSIONS = ["farms", "boats", "gales"];
@@ -73,11 +82,18 @@ export function defence(p, c) {
   for (const m of boardOf(p).near[c]) if (p.owner[m] === o) d = Math.max(d, on(m));
   return d;
 }
-/** Can a unit of this rank take a place guarded like this? The highest rank takes anything. */
-export const beats = (p, rank, guard) => rank > guard || rank === topOf(p) && rank === 4;
+/** Can a unit of this rank take a place guarded like this? Only a stronger one, unless the rules let the top rank (of four)
+ * take anything, as before rules 10 (a position without the switch is one of those). */
+export const beats = (p, rank, guard) => rank > guard || (p.rule.top !== "stronger" && rank === topOf(p) && rank === 4);
+/** A coastal hex: land with sea or the board's edge beside it. */
+export const coastal = (p, c) => { const n = boardOf(p).near[c]; return n.length < 6 || n.some((m) => p.water[m]); };
+/** Whether the wood on a hex is a palm (woods "two" only). For the board and the words; growth reads p.palm itself. */
+export const palmAt = (p, c) => !!p.palm && p.tree[c] === WOOD && p.palm[c] === 1;
 
-const copy = (p) => ({ ...p, owner: [...p.owner], unit: [...p.unit], moved: [...p.moved], hall: [...p.hall], purse: [...p.purse], tree: [...p.tree], fort: [...p.fort], farm: [...p.farm], landed: [...p.landed] });
-const bare = (p, c) => { p.unit[c] = 0; p.moved[c] = 0; p.tree[c] = 0; p.fort[c] = 0; p.farm[c] = 0; p.landed[c] = 0; };
+const copy = (p) => ({ ...p, owner: [...p.owner], unit: [...p.unit], moved: [...p.moved], hall: [...p.hall], purse: [...p.purse], tree: [...p.tree], fort: [...p.fort], farm: [...p.farm], landed: [...p.landed], ...(p.palm ? { palm: [...p.palm] } : {}) });
+/** Clear the wood or cairn on a hex. Changes p. */
+const fell = (p, c) => { p.tree[c] = 0; if (p.palm) p.palm[c] = 0; };
+const bare = (p, c) => { p.unit[c] = 0; p.moved[c] = 0; fell(p, c); p.fort[c] = 0; p.farm[c] = 0; p.landed[c] = 0; };
 
 /** Give every territory of a seat exactly one hall. Changes p. A new hall goes on an empty hex if there is one;
  * if every hex holds something, the weakest unit makes room, and the log says so. */
@@ -141,7 +157,7 @@ export function act(before, m) {
     p.purse[m.hall] -= raiseOf(p);
     if (p.owner[m.to] !== s) take(p, s, m.to, 1, events);
     else if (p.unit[m.to]) { p.unit[m.to] += 1; events.push({ kind: "merge", seat: s, at: m.to, rank: p.unit[m.to], raised: true }); }
-    else { p.unit[m.to] = 1; p.moved[m.to] = p.tree[m.to] ? 1 : 0; events.push({ kind: p.tree[m.to] ? "clear" : "raise", seat: s, at: m.to }); p.tree[m.to] = 0; }
+    else { p.unit[m.to] = 1; p.moved[m.to] = p.tree[m.to] ? 1 : 0; events.push({ kind: p.tree[m.to] ? "clear" : "raise", seat: s, at: m.to }); fell(p, m.to); }
   } else {
     const rank = p.unit[m.from], rest = p.rule.walk === "free" && !m.sea; // free: a step inside your own land leaves the unit ready
     p.unit[m.from] = 0;
@@ -149,7 +165,7 @@ export function act(before, m) {
     p.landed[m.from] = 0;
     if (p.owner[m.to] !== s) take(p, s, m.to, rank, events);
     else if (p.unit[m.to]) { p.unit[m.to] += rank; p.moved[m.to] = rest ? p.moved[m.to] : 1; events.push({ kind: "merge", seat: s, at: m.to, rank: p.unit[m.to] }); } // ready if both parts were
-    else { p.unit[m.to] = rank; p.moved[m.to] = rest && !p.tree[m.to] ? 0 : 1; events.push({ kind: p.tree[m.to] ? "clear" : "move", seat: s, from: m.from, at: m.to, to: m.to }); p.tree[m.to] = 0; }
+    else { p.unit[m.to] = rank; p.moved[m.to] = rest && !p.tree[m.to] ? 0 : 1; events.push({ kind: p.tree[m.to] ? "clear" : "move", seat: s, from: m.from, at: m.to, to: m.to }); fell(p, m.to); }
     if (m.sea) { p.landed[m.to] = 1; settle(p, s, events); } // fed once, at the next turn of its seat
   }
   return { position: p, events };
@@ -160,9 +176,9 @@ function concede(before) {
   const p = copy(before), s = p.seat, cells = [];
   for (let c = 0; c < p.owner.length; c++) {
     if (p.owner[c] !== s) continue;
-    const farm = p.farm[c], tree = p.tree[c];
+    const farm = p.farm[c], tree = p.tree[c], palm = p.palm?.[c];
     bare(p, c);
-    p.farm[c] = farm; p.tree[c] = tree; p.hall[c] = 0; p.purse[c] = 0; p.owner[c] = NONE;
+    p.farm[c] = farm; p.tree[c] = tree; if (p.palm) p.palm[c] = palm; p.hall[c] = 0; p.purse[c] = 0; p.owner[c] = NONE;
     cells.push(c);
   }
   return { position: p, events: [{ kind: "concede", seat: s, cells }] };
@@ -190,7 +206,16 @@ function begin(p, events) {
 /** A new round: cairns grow over and woods spread. Changes p. */
 function nature(p, dice, events) {
   const { near } = boardOf(p), grown = [];
-  if (p.rule.woods !== "none") {
+  if (p.rule.woods === TWO) {
+    const empty = (i) => !p.water[i] && !p.tree[i] && !p.unit[i] && !p.hall[i] && !p.fort[i] && !p.farm[i];
+    const pine = p.tree.map((t, i) => t === WOOD && !p.palm[i]), palm = p.tree.map((t, i) => t === WOOD && p.palm[i] === 1);
+    p.tree.forEach((t, i) => { if (t === CAIRN) { p.tree[i] = WOOD; p.palm[i] = coastal(p, i) ? 1 : 0; grown.push(i); } });
+    for (let i = 0; i < p.owner.length; i++) {
+      if (!empty(i)) continue;
+      if (coastal(p, i) && near[i].some((m) => palm[m])) { p.tree[i] = WOOD; p.palm[i] = 1; grown.push(i); }
+      else if (near[i].filter((m) => pine[m]).length >= 2) { p.tree[i] = WOOD; p.palm[i] = 0; grown.push(i); }
+    }
+  } else if (p.rule.woods !== "none") {
     const slow = p.rule.woods === "slow" ? 2 : 1, wood = p.tree.map((t) => t === WOOD), empty = (i) => !p.water[i] && !p.tree[i] && !p.unit[i] && !p.hall[i] && !p.fort[i] && !p.farm[i];
     p.tree.forEach((t, i) => { if (t === CAIRN) { p.tree[i] = WOOD; grown.push(i); } });
     for (let i = 0; i < p.owner.length; i++) {
@@ -201,7 +226,7 @@ function nature(p, dice, events) {
   }
   if (p.gale !== undefined) { // a gale keeps boats in and fells some woods
     p.gale = dice.below(4) === 0;
-    if (p.gale) { const list = p.tree.flatMap((t, i) => (t === WOOD && dice.below(3) === 0 ? [i] : [])); for (const i of list) p.tree[i] = 0; events.push({ kind: "gale", cells: list }); }
+    if (p.gale) { const list = p.tree.flatMap((t, i) => (t === WOOD && dice.below(3) === 0 ? [i] : [])); for (const i of list) fell(p, i); events.push({ kind: "gale", cells: list }); }
   }
   if (grown.length) events.push({ kind: "woods", cells: grown });
 }
@@ -270,7 +295,7 @@ export function upcoming(p, n = 2) {
 }
 
 export const fable = {
-  id: "fable", version: "9",
+  id: "fable", version: "10",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 3 }, rounds: { values: [10, 14, 18], normal: 14 },
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
@@ -290,7 +315,8 @@ export const fable = {
         for (const m of b.near[h].filter((x) => !p.water[x]).sort((x, y) => p.order[x] - p.order[y]).slice(0, 2)) p.owner[m] = s;
       });
     } else deal(p, b, dice);
-    if (rule.woods !== "none") for (let i = 0; i < b.size; i++) if (!p.water[i] && !p.hall[i] && dice.below(9) === 0) p.tree[i] = WOOD;
+    if (rule.woods === TWO) p.palm = zero();
+    if (rule.woods !== "none") for (let i = 0; i < b.size; i++) if (!p.water[i] && !p.hall[i] && dice.below(9) === 0) { p.tree[i] = WOOD; if (p.palm) p.palm[i] = coastal(p, i) ? 1 : 0; }
     begin(p, []);
     return p;
   },
