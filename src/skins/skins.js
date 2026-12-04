@@ -21,6 +21,10 @@ const TRADITIONAL = {
     "put a player out": "eliminate a player", "is out": "is eliminated",
     fight: "battle", "struck down": "killed", struck: "killed",
     soldier: "infantry", soldiers: "infantry", horse: "cavalry", horses: "cavalry", gun: "artillery", guns: "artillery",
+    // the card suits, said through term() by site/banners.js: as "drum suit" and so on, so a place named Drum or a banner keeps its name
+    "drum suit": "infantry", "drum suits": "infantry", "horn suit": "cavalry", "horn suits": "cavalry", "banner suit": "artillery", "banner suits": "artillery",
+    "move once": "fortify once", "moves once": "fortifies once", "roll it out": "attack until done",
+    "1 strong": "1 army", strong: "armies",
   },
   // hex island war games
   fable: {
@@ -45,7 +49,7 @@ const TRADITIONAL = {
     strength: "troops", strengths: "troops",
     "share of your strength": "percentage of your troops", "share of the land": "percentage of the land", "send a share": "attack with a percentage", "send a bigger share": "attack with a bigger percentage",
     pour: "attack", pours: "attacks", poured: "attacked", "empty land": "neutral land", cell: "tile",
-    nation: "faction", ink: "trait", inks: "traits", boat: "ship", truce: "ceasefire",
+    ink: "trait", inks: "traits", truce: "ceasefire", // nation and boat are already the genre's own words
     "call back": "retreat", "called back": "retreated", "attacks under way": "attacks in progress",
     "cut off from home": "cut off from the capital", surrounds: "encircles",
   },
@@ -136,6 +140,20 @@ export function wearSkin(styles = []) {
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** The simple plural: -ies after a consonant and y, -es after s, x, ch or sh, else -s. */
 export const plural = (w) => (/[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /(?:s|x|ch|sh)$/.test(w) ? `${w}es` : `${w}s`);
+/** "a" or "an" before a word, by how it is said: an ore, a unit, a one-off, an hour. */
+export function aOrAn(word) {
+  const w = String(word).trim().toLowerCase();
+  if (/^(?:hour|honest|honou?r|heir)/.test(w)) return "an";
+  if (/^(?:uni|use|usu|uti|ura|eu|ewe|one\b|once)/.test(w)) return "a";
+  return /^[aeiou]/.test(w) ? "an" : "a";
+}
+/** The article for `word`, in the case of the one it replaces (`like`): "An" to "A", "AN" to "A". */
+const articled = (like, word) => { const a = aOrAn(word); return like.length > 1 && like === like.toUpperCase() ? a.toUpperCase() : /^[A-Z]/.test(like) ? a[0].toUpperCase() + a.slice(1) : a; };
+// verbs that follow a singular word the skin makes plural ("strength grows" to "troops grow"), with their plural form
+const VERBS = { is: "are", was: "were", has: "have", does: "do", goes: "go", grows: "grow", comes: "come", refills: "refill", reads: "read", falls: "fall", rises: "rise", stays: "stay", keeps: "keep", returns: "return", drains: "drain", holds: "hold", stands: "stand", runs: "run", drops: "drop", shrinks: "shrink", flows: "flow", counts: "count", builds: "build" };
+const VERB_RE = Object.keys(VERBS).join("|");
+/** Is `to` a plural shown for one singular word (strength to troops)? */
+const madePlural = (from, to) => !/\s/.test(from) && !/s$/i.test(from) && !/\s/.test(to) && /[^s]s$/i.test(to);
 const compiled = new Map();
 function matcher(skin, game) {
   const id = `${skin.id}/${game}`;
@@ -146,7 +164,8 @@ function matcher(skin, game) {
     for (const [k, v] of Object.entries(table)) if (!/\s|s$/.test(k) && !to.has(plural(k))) to.set(plural(k), plural(v));
   }
   const keys = [...to.keys()].sort((a, b) => b.length - a.length);
-  const m = keys.length ? { re: new RegExp(`\\b(?:${keys.map(esc).join("|")})\\b`, "gi"), to } : null;
+  // an article just before a swapped word is chosen again by the shown word, and a verb after a word made plural agrees with it
+  const m = keys.length ? { re: new RegExp(`\\b(?:(an?)(\\s+))?(${keys.map(esc).join("|")})\\b(?:(\\s+)(${VERB_RE})\\b)?`, "gi"), to } : null;
   compiled.set(id, m);
   return m;
 }
@@ -158,7 +177,12 @@ export function skinSay(game, text, skin = currentSkin()) {
   if (typeof text !== "string" || !game) return text;
   const m = matcher(skin, game);
   if (!m) return text;
-  return text.split(titles).map((part, i) => (i % 2 ? part : part.replace(m.re, (w) => cased(w, m.to.get(w.toLowerCase()))))).join("");
+  return text.split(titles).map((part, i) => (i % 2 ? part : part.replace(m.re, (all, art, sp, w, sp2, verb) => {
+    const shown = cased(w, m.to.get(w.toLowerCase())), changed = shown.toLowerCase() !== w.toLowerCase();
+    const before = art ? `${changed ? articled(art, shown) : art}${sp}` : "";
+    const after = verb ? `${sp2}${changed && madePlural(w, shown) ? cased(verb, VERBS[verb.toLowerCase()]) : verb}` : "";
+    return `${before}${shown}${after}`;
+  }))).join("");
 }
 /** A key term for the UI (a piece, resource, building, card or phase): the skin's word for it, in the case of the fallback. */
 export function term(game, key, fallback = key, skin = currentSkin()) {

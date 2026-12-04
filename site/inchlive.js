@@ -372,7 +372,7 @@ function lines(T, p, b, slot) {
     lastSeen = p; lastGame = T.match;
   }
   const shared = !!p.people && !!net && !net.alone;
-  showFronts(T.board.moving, $("stage"), frontMemo.get(p), { slot, rgb: colours(p), names: p.names, h: p.human, paused: (shared ? net.paused() : paused) || waiting(T) || held2(T), borders: edgesOf(p, b), left: beside() });
+  showFronts(T.board.moving, $("stage"), frontMemo.get(p), { slot, rgb: colours(p), names: p.names, h: p.human, say: (t) => skinned(t, "inch"), paused: (shared ? net.paused() : paused) || waiting(T) || held2(T), borders: edgesOf(p, b), left: beside() });
 }
 /** How far from the left the move panel covers the map on a wide screen (a phone's sheet sits below, and plates may pass over it). */
 const beside = () => { const r = innerWidth > 820 ? $("act")?.getBoundingClientRect() : null; return r && r.width && r.left < innerWidth / 3 ? Math.round(r.right) : 0; };
@@ -391,7 +391,7 @@ function edgesOf(p, b) {
       let sum = 0, n = 0;
       for (let j = 1; j < e.pairs.length; j += 2) { sum += costOf(p, b, e.pairs[j], h); n++; }
       const each = n ? sum / n : 1, cells = Math.floor(amount / Math.max(1, each));
-      send = `Send ${pct}%: ${amount}, ${cells ? `about ${word(cells, "cell", "cells")}` : "not enough for a cell"}`;
+      send = skinned(`Send ${pct}%: ${amount}, ${cells ? `about ${word(cells, "cell", "cells")}` : "not enough for a cell"}`, "inch");
     }
     return { ...e, mine: p.troops[h], theirs: e.to === NONE ? 0 : p.troops[e.to], aim: at, send, out: out ? out.left : 0, in: hit ? hit.left : 0 };
   });
@@ -566,8 +566,8 @@ function leaders(p) {
     li.className = k === s ? "me" : "";
     b.children[1].textContent = skinned(name); b.children[2].textContent = skinned(`${n}%`);
     if (b.children[3].lastChild?.nodeType !== 3) b.children[3].append(""); // the ink's name, as words beside its dot
-    b.children[3].lastChild.data = i.name ? `${i.name} ink` : "";
-    b.setAttribute("aria-label", `${name}${i.name ? `, ${i.name} ink` : ""}, ${n}% of the land`);
+    b.children[3].lastChild.data = i.name ? skinned(`${i.name} ink`) : "";
+    b.setAttribute("aria-label", skinned(`${name}${i.name ? `, ${i.name} ink` : ""}, ${n}% of the land`));
   }
   const want = top.map((k) => rowsOf.get(k));
   if (want.length !== list.children.length || want.some((li, k) => list.children[k] !== li)) list.replaceChildren(...want);

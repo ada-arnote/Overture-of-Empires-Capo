@@ -46,6 +46,10 @@ const draft = { who: "bank", give: 0, get: 1, terms: 0, back: 0, counter: 0 };
 
 const legal = (T) => (T.ready() ? T.match.legal() : []);
 const nameOf = (p, i) => { const [q, r] = boardOf(p).cells[i], R = boardOf(p).radius; return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
+// where the Traditional rules come from: the last line of How to play under them (as The Island Fable says it)
+const INSPIRED = "Traditional rules are inspired by Catan. Not affiliated with or endorsed by its makers. Our own island, names and art.";
+/** The goods key at the foot of the board (src/map/glyphs.js legend) in the skin's words, as the panel says them: the skin may change after the board is made. */
+const keyWords = () => document.querySelectorAll(".board-key > span").forEach((row, k) => { const n = row.lastElementChild; if (n && GOODS[k] && n.textContent !== skinned(GOODS[k])) n.textContent = skinned(GOODS[k]); });
 const costText = (c) => c.flatMap((n, k) => (n ? [`${n} ${GOODS[k]}`] : [])).join(", ");
 /** The builds this game has, and what a hand still lacks for one. */
 const buildsOf = (p) => Object.keys(BUILDS).filter((k) => (k === "harbour" ? p.harbours : k !== "plan" || (p.rule.plans && p.deck.length)));
@@ -328,7 +332,7 @@ createTable({
       era: "medieval", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
       cells: b.cells, rough: none, sea, picture, terrain: (i) => (sea[i] ? 1 : p.good[i] === WASTE ? 6 : [2, 4, 3, 5][p.good[i]]), ground: (i, st) => (sea[i] ? groundOf(st, "glass", "sea", SEA) : p.good[i] === WASTE ? groundOf(st, "glass", "waste", WASTEG) : tiles(st)[p.good[i]]),
       owner: () => b.cells.map(() => NONE),
-      reading: { goods: (i) => (p.land[i] && p.good[i] !== WASTE ? p.good[i] : -1), glyphs: marks, get colours() { return tiles(); }, get key() { return GOODS.map((name, k) => ({ name, rgb: tiles()[k], glyph: marks(worn())?.[k] })); }, bold: true }, // styles hook: asked again when the style changes // reading hook (p10-reading); bold: routes and buildings large and outlined in every look
+      reading: { goods: (i) => (p.land[i] && p.good[i] !== WASTE ? p.good[i] : -1), glyphs: marks, get colours() { return tiles(); }, get key() { return GOODS.map((name, k) => ({ name: skinned(name), rgb: tiles()[k], glyph: marks(worn())?.[k] })); }, bold: true }, // styles hook: asked again when the style changes // reading hook (p10-reading); bold: routes and buildings large and outlined in every look
       pieces() {
         const q = T.match.position, out = [], joins = links(q);
         q.land.forEach((l, at) => {
@@ -346,6 +350,7 @@ createTable({
     });
   },
   panel(T) {
+    keyWords();
     const p = T.match.position, all = legal(T), s = p.seat, h = p.hands[s], kinds = [...new Set(all.filter((m) => m.do !== "end").map(kindOf))];
     // an answer asked of you in your own turn (a counter to your offer) puts the build tabs aside; after it, the tab you had comes back
     if (p.phase === "answer") { if (kind !== "answer") before = kind; } else if (before) { if (kinds.includes(before)) kind = before; before = ""; }
@@ -481,7 +486,7 @@ createTable({
     else if (k === "enter" && $("wheres").contains(document.activeElement) && document.activeElement.matches("[role=radio]")) { e.preventDefault(); document.activeElement.click(); if (!$("do").disabled) $("do").click(); } // Enter on a place chooses it and acts
     else if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.id !== "do")) { e.preventDefault(); $("do").click(); }
   },
-  rules: (_, p) => { const r = p?.rule || Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])); return [ // before a game: Traditional's
+  rules: (classic, p) => { const r = p?.rule || Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])); return [ // before a game: Traditional's
     `The first to ${r.goal} points wins. A depot is worth 1, a town 2, each award 2, a seal 1.`,
     "Each turn begins with a roll. Every hex showing that number gives one of its good to each depot on it or beside it. A town takes two from its own hex, and one from each hex beside it. A dark hex gives nothing.",
     `Build: a route (${costText(COST.route)}) on a hex beside your routes or depots; a depot (${costText(COST.depot)}) on a hex your routes reach, with no depot on it or beside it; a town (${costText(COST.town)}) in place of a depot.`,
@@ -497,5 +502,6 @@ createTable({
     "Each roll rings the numbers that yield in silver, and the log says who got what. Builds you cannot pay for yet stay in the list, greyed, with what is missing; the cost card shows them all, with your bank rates.",
     "Rolls and goods (the Rolls button, or L) shows every roll so far against the long run, and what each player has gathered. The dice come from the game's seed and are never adjusted.",
     "Keys: Tab and arrows choose, Enter acts, T trades, L shows the rolls, E ends the turn, U takes back.",
+    ...(classic ? [INSPIRED] : []),
   ]; },
 });

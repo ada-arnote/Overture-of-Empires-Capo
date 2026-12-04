@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tvXRuZlSe5qmu8YED38GSremtjJa6UmPH/FF2aGuRI0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mezYH9V11C/R0/ohLwb+/fDke0lbmdvpUC7abZDOVn0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Grain and Glass · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5693,7 +5693,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.12.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "50055110";
+const BUILD = "339d4248";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6001,6 +6001,10 @@ const TRADITIONAL = {
     "put a player out": "eliminate a player", "is out": "is eliminated",
     fight: "battle", "struck down": "killed", struck: "killed",
     soldier: "infantry", soldiers: "infantry", horse: "cavalry", horses: "cavalry", gun: "artillery", guns: "artillery",
+    // the card suits, said through term() by site/banners.js: as "drum suit" and so on, so a place named Drum or a banner keeps its name
+    "drum suit": "infantry", "drum suits": "infantry", "horn suit": "cavalry", "horn suits": "cavalry", "banner suit": "artillery", "banner suits": "artillery",
+    "move once": "fortify once", "moves once": "fortifies once", "roll it out": "attack until done",
+    "1 strong": "1 army", strong: "armies",
   },
   // hex island war games
   fable: {
@@ -6025,7 +6029,7 @@ const TRADITIONAL = {
     strength: "troops", strengths: "troops",
     "share of your strength": "percentage of your troops", "share of the land": "percentage of the land", "send a share": "attack with a percentage", "send a bigger share": "attack with a bigger percentage",
     pour: "attack", pours: "attacks", poured: "attacked", "empty land": "neutral land", cell: "tile",
-    nation: "faction", ink: "trait", inks: "traits", boat: "ship", truce: "ceasefire",
+    ink: "trait", inks: "traits", truce: "ceasefire", // nation and boat are already the genre's own words
     "call back": "retreat", "called back": "retreated", "attacks under way": "attacks in progress",
     "cut off from home": "cut off from the capital", surrounds: "encircles",
   },
@@ -6116,6 +6120,20 @@ function wearSkin(styles = []) {
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** The simple plural: -ies after a consonant and y, -es after s, x, ch or sh, else -s. */
 const plural = (w) => (/[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /(?:s|x|ch|sh)$/.test(w) ? `${w}es` : `${w}s`);
+/** "a" or "an" before a word, by how it is said: an ore, a unit, a one-off, an hour. */
+function aOrAn(word) {
+  const w = String(word).trim().toLowerCase();
+  if (/^(?:hour|honest|honou?r|heir)/.test(w)) return "an";
+  if (/^(?:uni|use|usu|uti|ura|eu|ewe|one\b|once)/.test(w)) return "a";
+  return /^[aeiou]/.test(w) ? "an" : "a";
+}
+/** The article for `word`, in the case of the one it replaces (`like`): "An" to "A", "AN" to "A". */
+const articled = (like, word) => { const a = aOrAn(word); return like.length > 1 && like === like.toUpperCase() ? a.toUpperCase() : /^[A-Z]/.test(like) ? a[0].toUpperCase() + a.slice(1) : a; };
+// verbs that follow a singular word the skin makes plural ("strength grows" to "troops grow"), with their plural form
+const VERBS = { is: "are", was: "were", has: "have", does: "do", goes: "go", grows: "grow", comes: "come", refills: "refill", reads: "read", falls: "fall", rises: "rise", stays: "stay", keeps: "keep", returns: "return", drains: "drain", holds: "hold", stands: "stand", runs: "run", drops: "drop", shrinks: "shrink", flows: "flow", counts: "count", builds: "build" };
+const VERB_RE = Object.keys(VERBS).join("|");
+/** Is `to` a plural shown for one singular word (strength to troops)? */
+const madePlural = (from, to) => !/\s/.test(from) && !/s$/i.test(from) && !/\s/.test(to) && /[^s]s$/i.test(to);
 const compiled = new Map();
 function matcher(skin, game) {
   const id = `${skin.id}/${game}`;
@@ -6126,7 +6144,8 @@ function matcher(skin, game) {
     for (const [k, v] of Object.entries(table)) if (!/\s|s$/.test(k) && !to.has(plural(k))) to.set(plural(k), plural(v));
   }
   const keys = [...to.keys()].sort((a, b) => b.length - a.length);
-  const m = keys.length ? { re: new RegExp(`\\b(?:${keys.map(esc).join("|")})\\b`, "gi"), to } : null;
+  // an article just before a swapped word is chosen again by the shown word, and a verb after a word made plural agrees with it
+  const m = keys.length ? { re: new RegExp(`\\b(?:(an?)(\\s+))?(${keys.map(esc).join("|")})\\b(?:(\\s+)(${VERB_RE})\\b)?`, "gi"), to } : null;
   compiled.set(id, m);
   return m;
 }
@@ -6138,7 +6157,12 @@ function skinSay(game, text, skin = currentSkin()) {
   if (typeof text !== "string" || !game) return text;
   const m = matcher(skin, game);
   if (!m) return text;
-  return text.split(titles).map((part, i) => (i % 2 ? part : part.replace(m.re, (w) => cased(w, m.to.get(w.toLowerCase()))))).join("");
+  return text.split(titles).map((part, i) => (i % 2 ? part : part.replace(m.re, (all, art, sp, w, sp2, verb) => {
+    const shown = cased(w, m.to.get(w.toLowerCase())), changed = shown.toLowerCase() !== w.toLowerCase();
+    const before = art ? `${changed ? articled(art, shown) : art}${sp}` : "";
+    const after = verb ? `${sp2}${changed && madePlural(w, shown) ? cased(verb, VERBS[verb.toLowerCase()]) : verb}` : "";
+    return `${before}${shown}${after}`;
+  }))).join("");
 }
 /** A key term for the UI (a piece, resource, building, card or phase): the skin's word for it, in the case of the fallback. */
 function term(game, key, fallback = key, skin = currentSkin()) {
@@ -6267,7 +6291,7 @@ loadCustomSkins();
 /** The piece set the current skin asks for: "models", "tokens", or null to keep the board style's own. */
 const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.pieces === "tokens" ? skin.pieces : null);
 
-$x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
+$x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.aOrAn = aOrAn; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
 $m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -9867,6 +9891,17 @@ const homeHref = () => { const w = wording(), a = document.querySelector("#title
 /** What Play does while Choose your own is open. */
 const OWN = "Play starts the game as chosen below.";
 const SAVED = () => `Your games are kept only ${wording().here} and are never sent anywhere. Save to a file to keep a copy or move it.`;
+// test hook (ruling 81): with test skins on (site/words.js), the rules description and How to play name the Traditional rule set's
+// inspiration once, as plain attribution: never in a title, button, share card, file name or picture. The stacking game and The
+// Garden name only the family (ruling 91).
+const INSPIRED_BY = {
+  banners: "Risk", inch: "Territorial.io and OpenFront.io", glass: "Catan", fable: "Slay", margins: "Diplomacy", tile: "Carcassonne",
+  stacking: "the family of stacking chess-like games", garden: "the family of garden-harmony tile games",
+};
+/** The test caption for a game's Traditional rules, or "" when test skins are off or the game names none. */
+const inspiredCaption = (key, on = testSkins()) => (on && Object.hasOwn(INSPIRED_BY, key) ? `Traditional (inspired by ${INSPIRED_BY[key]})` : "");
+/** Lines kept as written under every skin: who the rules are inspired by, and whose they are not. */
+const attribution = (t) => /\binspired by\b|\bNot affiliated with\b|^Not a copy\b/i.test(t);
 const familyLine = (key) => FAMILY[key] && `Inspired by the family of games such as ${FAMILY[key]}. Not affiliated with or endorsed by the makers of any of them: the rules text, names and art are our own.`;
 const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* files still work */ } };
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -10750,7 +10785,8 @@ function createTable(G) {
   function showLog() { const o = el("ol"); o.id = "log"; o.reversed = true; o.append(...log.slice().reverse().map((t) => el("li", t))); sheet("What happened", log.length ? o : el("p", "Nothing yet."), "Close", "paper"); }
   function rules() {
     const u = el("ul"), kin = G.family || familyLine(G.key);
-    u.append(...G.rules(T.demo ? setup.style === "classic" : T.match.position.classic, T.demo ? null : T.match.position).map((t) => el("li", t)));
+    const classic = T.demo ? setup.style === "classic" : T.match.position.classic, caption = classic ? inspiredCaption(G.key) : "";
+    u.append(...(caption ? [plain("li", caption, "test-caption")] : []), ...G.rules(classic, T.demo ? null : T.match.position).map((t) => (attribution(t) ? plain("li", t) : el("li", t)))); // skins hook: the attribution lines stay as written; test hook: the inspiration, named once
     sheet("How to play", withOldNote(kin ? (() => { const box = el("div"); box.append(u, el("p", kin, "about")); return box; })() : u, T.demo ? null : T.match.game, G.game), "Close", "paper"); // rules shelf: a note atop an older game's help
   }
   /** One menu, the same in every table game: Game, Settings, Link play, About. */
@@ -10881,7 +10917,9 @@ function createTable(G) {
     radio($("count"), many.map((n) => ({ value: n, label: String(n) })), setup.seats, (v) => { setup.seats = v; titleCard(); });
     radio($("style"), Object.entries(STYLES).filter(([k]) => sets.includes(k)).map(([value, label]) => ({ value, label, own: true, note: value === "coda" ? "coming soon" : undefined, soon: value === "coda" })), setup.style, (v) => { if (v === setup.style) return; setup.style = v; titleCard(); if (v !== "coda") attract(); });
     const soon = setup.style === "coda";
-    $("about").replaceChildren(...(none ? [WHY] : (setup.style === "coda" ? CAMPAIGNS : G.about[setup.style]).split("\n")).map((x) => plain("span", x))); // skins hook: the "inspired by" lines stay as written. gate hook: a game the target leaves out says why
+    for (const t of document.querySelectorAll("#title .tag")) { t.dataset.own ??= t.textContent; t.textContent = skinned(t.dataset.own); } // skins hook: the line under the title in the skin's words
+    const caption = !none && setup.style === "classic" ? inspiredCaption(G.key) : "";
+    $("about").replaceChildren(...(none ? [WHY] : (setup.style === "coda" ? CAMPAIGNS : G.about[setup.style]).split("\n")).map((x) => (attribution(x) ? plain("span", x) : el("span", x))), ...(caption ? [plain("span", caption, "test-caption")] : [])); // skins hook: the "inspired by" and "not affiliated" lines stay as written, the rest in the skin's words; test hook: the inspiration, named once. gate hook: a game the target leaves out says why
     for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || none || !!G.alone?.(setup.style, setup.extra);
     // gate hook: a game the target leaves out keeps Play in reach, marked unavailable, and says why under it
     if (none) { $("quick").setAttribute("aria-disabled", "true"); $("quick").setAttribute("aria-describedby", "preset"); } else { $("quick").removeAttribute("aria-disabled"); $("quick").removeAttribute("aria-describedby"); }
@@ -11098,7 +11136,7 @@ function createTable(G) {
   };
   brandWords();
   // skins hook: the app says whether it is a test build only now, so a kept test skin is worn and said from here on
-  wordingReady().then(() => (testSkins() ? syncSkins(bridge) : 0)).then(() => { brandWords(); const st = board && wearSkin(board.styles); if (currentSkin().id === "ours" && !st) return; board?.setPieces?.(skinPieces()); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
+  wordingReady().then(() => (testSkins() ? syncSkins(bridge) : 0)).then(() => { brandWords(); const st = board && wearSkin(board.styles); if (currentSkin().id === "ours" && !st) { if (testSkins() && !(T.match && !T.demo)) titleCard(); return; } board?.setPieces?.(skinPieces()); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
   apply();
   titleCard();
   resumeButton();
@@ -11118,7 +11156,7 @@ function createTable(G) {
   return T;
 }
 
-$x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.plain = plain; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
+$x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.plain = plain; $x.sleep = sleep; $x.inspiredCaption = inspiredCaption; $x.attribution = attribution; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
 $m[69] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -11521,6 +11559,10 @@ const draft = { who: "bank", give: 0, get: 1, terms: 0, back: 0, counter: 0 };
 
 const legal = (T) => (T.ready() ? T.match.legal() : []);
 const nameOf = (p, i) => { const [q, r] = boardOf(p).cells[i], R = boardOf(p).radius; return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
+// where the Traditional rules come from: the last line of How to play under them (as The Island Fable says it)
+const INSPIRED = "Traditional rules are inspired by Catan. Not affiliated with or endorsed by its makers. Our own island, names and art.";
+/** The goods key at the foot of the board (src/map/glyphs.js legend) in the skin's words, as the panel says them: the skin may change after the board is made. */
+const keyWords = () => document.querySelectorAll(".board-key > span").forEach((row, k) => { const n = row.lastElementChild; if (n && GOODS[k] && n.textContent !== skinned(GOODS[k])) n.textContent = skinned(GOODS[k]); });
 const costText = (c) => c.flatMap((n, k) => (n ? [`${n} ${GOODS[k]}`] : [])).join(", ");
 /** The builds this game has, and what a hand still lacks for one. */
 const buildsOf = (p) => Object.keys(BUILDS).filter((k) => (k === "harbour" ? p.harbours : k !== "plan" || (p.rule.plans && p.deck.length)));
@@ -11803,7 +11845,7 @@ createTable({
       era: "medieval", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
       cells: b.cells, rough: none, sea, picture, terrain: (i) => (sea[i] ? 1 : p.good[i] === WASTE ? 6 : [2, 4, 3, 5][p.good[i]]), ground: (i, st) => (sea[i] ? groundOf(st, "glass", "sea", SEA) : p.good[i] === WASTE ? groundOf(st, "glass", "waste", WASTEG) : tiles(st)[p.good[i]]),
       owner: () => b.cells.map(() => NONE),
-      reading: { goods: (i) => (p.land[i] && p.good[i] !== WASTE ? p.good[i] : -1), glyphs: marks, get colours() { return tiles(); }, get key() { return GOODS.map((name, k) => ({ name, rgb: tiles()[k], glyph: marks(worn())?.[k] })); }, bold: true }, // styles hook: asked again when the style changes // reading hook (p10-reading); bold: routes and buildings large and outlined in every look
+      reading: { goods: (i) => (p.land[i] && p.good[i] !== WASTE ? p.good[i] : -1), glyphs: marks, get colours() { return tiles(); }, get key() { return GOODS.map((name, k) => ({ name: skinned(name), rgb: tiles()[k], glyph: marks(worn())?.[k] })); }, bold: true }, // styles hook: asked again when the style changes // reading hook (p10-reading); bold: routes and buildings large and outlined in every look
       pieces() {
         const q = T.match.position, out = [], joins = links(q);
         q.land.forEach((l, at) => {
@@ -11821,6 +11863,7 @@ createTable({
     });
   },
   panel(T) {
+    keyWords();
     const p = T.match.position, all = legal(T), s = p.seat, h = p.hands[s], kinds = [...new Set(all.filter((m) => m.do !== "end").map(kindOf))];
     // an answer asked of you in your own turn (a counter to your offer) puts the build tabs aside; after it, the tab you had comes back
     if (p.phase === "answer") { if (kind !== "answer") before = kind; } else if (before) { if (kinds.includes(before)) kind = before; before = ""; }
@@ -11956,7 +11999,7 @@ createTable({
     else if (k === "enter" && $("wheres").contains(document.activeElement) && document.activeElement.matches("[role=radio]")) { e.preventDefault(); document.activeElement.click(); if (!$("do").disabled) $("do").click(); } // Enter on a place chooses it and acts
     else if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.id !== "do")) { e.preventDefault(); $("do").click(); }
   },
-  rules: (_, p) => { const r = p?.rule || Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])); return [ // before a game: Traditional's
+  rules: (classic, p) => { const r = p?.rule || Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])); return [ // before a game: Traditional's
     `The first to ${r.goal} points wins. A depot is worth 1, a town 2, each award 2, a seal 1.`,
     "Each turn begins with a roll. Every hex showing that number gives one of its good to each depot on it or beside it. A town takes two from its own hex, and one from each hex beside it. A dark hex gives nothing.",
     `Build: a route (${costText(COST.route)}) on a hex beside your routes or depots; a depot (${costText(COST.depot)}) on a hex your routes reach, with no depot on it or beside it; a town (${costText(COST.town)}) in place of a depot.`,
@@ -11972,6 +12015,7 @@ createTable({
     "Each roll rings the numbers that yield in silver, and the log says who got what. Builds you cannot pay for yet stay in the list, greyed, with what is missing; the cost card shows them all, with your bank rates.",
     "Rolls and goods (the Rolls button, or L) shows every roll so far against the long run, and what each player has gathered. The dice come from the game's seed and are never adjusted.",
     "Keys: Tab and arrows choose, Enter acts, T trades, L shows the rolls, E ends the turn, U takes back.",
+    ...(classic ? [INSPIRED] : []),
   ]; },
 });
 
