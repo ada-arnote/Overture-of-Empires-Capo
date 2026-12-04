@@ -3,6 +3,7 @@
 // hand held over its place as a ghost, the places it fits outlined, stewards in their seats' colours. Drag to move,
 // the wheel or two fingers to zoom, a tap to choose a place. Nothing here is drawn from a picture file.
 import { KINDS } from "../src/games/tile/tiles.js";
+import { wear } from "../src/map/style.js";
 
 const C = { meadow: "#93ad62", meadow2: "#86a157", lane: "#efe4c6", laneEdge: "#9c8763", town: "#d2b48a", wall: "#6c5235", roof: "#a9543a", roof2: "#8a4330", well: "#4f7690", stone: "#a19e96", grid: "rgba(40, 30, 18, .45)", flag: "#2f5f9e", spot: "rgba(255, 236, 170, .85)" };
 const MID = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]], CORNER = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -149,8 +150,8 @@ export function squareBoard(T, stage, o) {
   const toWorld = (sx, sy) => { const [mx, my] = mid(); return [view.x + (sx - mx) / view.s, view.y + (sy - my) / view.s]; };
   function fit() {
     const { laid } = o.state(), xs = laid.map((t) => t[0]), ys = laid.map((t) => t[1]);
-    const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 2, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 2;
-    const fw = Math.max(80, W - room.left - room.right - 16), fh = Math.max(80, H - room.top - room.bottom - 16);
+    const x0 = Math.min(...xs) - 1.45, x1 = Math.max(...xs) + 2.45, y0 = Math.min(...ys) - 1.45, y1 = Math.max(...ys) + 2.45; // the cloth and its hem (p63)
+    const fw = Math.max(80, W - room.left - room.right - 56), fh = Math.max(80, H - room.top - room.bottom - 56);
     view = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: Math.max(16, Math.min(110, fw / (x1 - x0), fh / (y1 - y0))) };
   }
   function size() {
@@ -163,6 +164,7 @@ export function squareBoard(T, stage, o) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
     const M = o.meadows?.() || null; // tile hook: the meadows overlay
+    cloth(laid, s);
     const tileAt = (x, y, k, r, alpha = 1, grow = 1, tint = null) => {
       const [sx, sy] = toScreen(x + 0.5, y + 0.5), n = s * grow;
       if (sx < -n || sy < -n || sx > W + n || sy > H + n) return;
@@ -187,6 +189,18 @@ export function squareBoard(T, stage, o) {
       const t2 = m.cells[0], [x, y, k, r] = laid[t2], f = KINDS[k].feats.findIndex((F, ff) => F.kind === "meadow" && M.by.get(t2 * 8 + ff) === m.n), a = turned(anchorOf(k, f), r);
       plate(g, ...toScreen(x + a[0], y + a[1]), m, T.NAMES, T.RGB, s);
     }
+  }
+  /** The cloth the countryside lies on (p63): the style's baize, a hem past the ring of places, a rule round it and a soft shadow. */
+  function cloth(laid, s) {
+    const xs = laid.map((t) => t[0]), ys = laid.map((t) => t[1]), hem = 0.45, st = wear("war").table;
+    const [ax, ay] = toScreen(Math.min(...xs) - 1 - hem, Math.min(...ys) - 1 - hem), [bx, by] = toScreen(Math.max(...xs) + 2 + hem, Math.max(...ys) + 2 + hem);
+    const box = (x0, y0, x1, y1, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x0, y0, x1 - x0, y1 - y0, r); else g.rect(x0, y0, x1 - x0, y1 - y0); };
+    g.save();
+    g.shadowColor = "rgba(0, 0, 0, .45)"; g.shadowBlur = 24; g.shadowOffsetY = 6;
+    g.fillStyle = `rgb(${st.baize})`; box(ax, ay, bx, by, s * 0.18); g.fill();
+    g.shadowColor = "transparent";
+    const r = s * 0.22; g.strokeStyle = `rgba(${st.rule}, .7)`; g.lineWidth = Math.max(1, s * 0.025); box(ax + r, ay + r, bx - r, by - r, s * 0.08); g.stroke();
+    g.restore();
   }
   const redraw = () => { if (!raf) raf = requestAnimationFrame(draw); };
   // drag to move, wheel or two fingers to zoom, a tap to choose

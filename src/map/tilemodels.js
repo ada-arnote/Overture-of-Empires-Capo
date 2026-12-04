@@ -124,7 +124,7 @@ function frame(w = 0.04) {
   return o;
 }
 
-/** Every model the tabletop uses, baked, for a list of kinds: tile0 to tileN, the steward (standing and lying), the frames, and the table. */
+/** Every model the tabletop uses, baked, for a list of kinds: tile0 to tileN, the steward (standing and lying), the frames, the table, its cloth and the cloth's rule. */
 export function tileModels(kinds) {
   const out = {};
   kinds.forEach((K, k) => { out[`tile${k}`] = bake(tileModel(K, k)); });
@@ -133,7 +133,13 @@ export function tileModels(kinds) {
   out.lying = bake(move([], man, 0, -0.14, 0.088, 1, 0, -UP));
   out.frame = bake(frame());
   out.mark = bake(frame(0.025));
-  out.table = bake(box([], -0.5, -0.5, -0.00004, 0.5, 0.5, -0.00001, c("table"))); // drawn very large: kept thin, so it lies just under the tiles
+  // the table: drawn very large, so kept thin and just under the tiles; boards of walnut, each a little lighter or darker (p63)
+  const wood = [];
+  for (let i = 0; i < 100; i++) box(wood, -0.5, -0.5 + i / 100, -0.00004, 0.5, -0.5 + (i + 1) / 100 - 0.0002, -0.00001, c("table", [128, 121, 134, 125, 131, 119, 129, 124][(i * 5) % 8])); // planks a cell and a bit wide, the gaps between them dark
+  out.table = bake(wood);
+  // the cloth the countryside lies on and the rule round it: in the colours each instance is given (the style's baize and rule)
+  out.cloth = bake(box([], -0.5, -0.5, -0.0004, 0.5, 0.5, -0.000002, c("table"), 3));
+  out.rule = bake(box([], -0.5, -0.012, -0.0001, 0.5, 0.012, 0.0002, c("light"), 3));
   return out;
 }
 /** The lanes (as lines) and towns (as outlines) of a kind, unturned, from 0 to 1: what the meadows overlay keeps clear of. */

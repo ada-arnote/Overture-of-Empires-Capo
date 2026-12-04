@@ -23,6 +23,22 @@ function canTable() {
   return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
 const ease = (t) => t * t * (3 - 2 * t);
+/** How far the cloth reaches past the ring of lit places, and how far in from its edge the rule runs, in cells (p63). */
+const HEM = 0.45, RULE_IN = 0.22, WALNUT = [132, 88, 58];
+/** The cloth under the countryside: the laid tiles, the ring of places round them, and a hem, as [x0, y0, x1, y1] in cells. */
+const clothOf = (laid) => { const xs = laid.map((t) => t[0]), ys = laid.map((t) => t[1]); return [Math.min(...xs) - 1 - HEM, Math.min(...ys) - 1 - HEM, Math.max(...xs) + 2 + HEM, Math.max(...ys) + 2 + HEM]; };
+/** Squares of one size that together cover a rectangle (a model takes one size, not two), as [x, y, side] in cells. */
+function cover([x0, y0, x1, y1]) {
+  const w = x1 - x0, h = y1 - y0, side = Math.min(w, h), n = Math.ceil(Math.max(w, h) / side - 1e-6), out = [];
+  for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0.5; out.push(w >= h ? [x0 + side / 2 + t * (w - side), y0 + h / 2, side] : [x0 + w / 2, y0 + side / 2 + t * (h - side), side]); }
+  return out;
+}
+/** A line of cell-long pieces from a to b (overlapping at the last), as [x, y] middles: the rule is built of them. */
+function along(a, b) {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len - 1e-6)), out = [];
+  for (let i = 0; i < n; i++) { const t = n > 1 ? (0.5 + (i * (len - 1)) / (n - 1)) / len : 0.5; out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  return out;
+}
 
 /** The tabletop: o as for squareBoard, and lost() when the graphics card drops the board. */
 function tabletop(T, stage, o) {
@@ -44,18 +60,22 @@ function tabletop(T, stage, o) {
     cam.set({ W, H, ...room, tilt: TILT, yaw: 0, q: NEAR / Math.max(H, W * 0.8) });
   }
   function fit() {
-    const { laid } = o.state(), xs = laid.map((t) => t[0]), ys = laid.map((t) => t[1]);
-    const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 2, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 2;
+    const [x0, y0, x1, y1] = clothOf(o.state().laid); // the whole cloth in view, with a margin of table round it
     cam.set({ cx: ((x0 + x1) / 2) * U, cy: ((y0 + y1) / 2) * U });
-    cam.fit([[x0 * U, y0 * U], [x1 * U, y0 * U], [x1 * U, y1 * U], [x0 * U, y1 * U]], 8);
+    cam.fit([[x0 * U, y0 * U], [x1 * U, y0 * U], [x1 * U, y1 * U], [x0 * U, y1 * U]], 28);
     cam.s = Math.min(cam.s, 110 / U);
   }
   const project = (x, y, z = 0) => { cam.projectTo(x * U, y * U, z * U * cam.s); return [cam.px, cam.py]; };
   /** What stands on the table now: the tiles, the newest dropping into place, the stewards, the lit places and the tile in hand. */
-  function stage3(now) {
+  function stage3(now, table) {
     const { laid, men, last } = o.state(), out = [], t = drop ? Math.min(1, (now - drop) / 260) : 1, fall = (1 - ease(t)) * 0.6 * U;
     const xs = laid.map((q) => q[0]), ys = laid.map((q) => q[1]), mx = (Math.min(...xs) + Math.max(...xs) + 1) / 2, my = (Math.min(...ys) + Math.max(...ys) + 1) / 2;
     out.push({ m: "table", x: mx * U, y: my * U, z: 0, s: U * 120 });
+    // the cloth and its rule, grown with the countryside (p63): the style's baize and rule, as the other games' tables have
+    const C = clothOf(laid), [a, b, c, d] = [C[0] + RULE_IN, C[1] + RULE_IN, C[2] - RULE_IN, C[3] - RULE_IN];
+    for (const [x, y, side] of cover(C)) out.push({ m: "cloth", x: x * U, y: y * U, z: 0, s: side * U, rgb: table.baize });
+    for (const [p, q, turn] of [[[a, b], [c, b], 0], [[a, d], [c, d], 0], [[a, b], [a, d], Math.PI / 2], [[c, b], [c, d], Math.PI / 2]])
+      for (const [x, y] of along(p, q)) out.push({ m: "rule", x: x * U, y: y * U, z: 0, s: U, t: turn, rgb: table.rule });
     laid.forEach(([x, y, k, r], i) => out.push({ m: `tile${k}`, x: (x + 0.5) * U, y: (y + 0.5) * U, z: i === laid.length - 1 ? fall : 0, s: U, t: (r * Math.PI) / 2 }));
     for (const [tt, f, seat] of men) {
       const [x, y, k, r] = laid[tt], [dx, dy] = spotOf(KINDS[k], f, r), lying = KINDS[k].feats[f].kind === "meadow";
@@ -75,12 +95,12 @@ function tabletop(T, stage, o) {
   function draw(now = performance.now()) {
     raf = 0;
     if (!alive) return;
-    const look = { ...wear("war", lamp()), pal: TILE_PAL, outline: 0 }, [win, moving] = stage3(now);
+    const worn = wear("war", lamp()), st = worn.table, wood = WALNUT.map((v, i) => Math.round((v + (st.tone[i] - v) * st.wood[1]) * st.wood[0]));
+    const pal = TILE_PAL.map((x, i) => (i === 13 ? wood : x)), look = { ...worn, pal, outline: 0 }, [win, moving] = stage3(now, st); // the table's wood as the style tones it
     meshes.cast(win, 1, look.sun, 0.9 * U);
     g.bindFramebuffer(g.FRAMEBUFFER, null);
     g.viewport(0, 0, cv.width, cv.height);
-    const night2 = lamp() === "lamp";
-    g.clearColor(night2 ? 0.11 : 0.2, night2 ? 0.08 : 0.14, night2 ? 0.06 : 0.1, 1);
+    g.clearColor((wood[0] * 0.6) / 255, (wood[1] * 0.6) / 255, (wood[2] * 0.6) / 255, 1); // past the table's far edge: the wood in shadow
     g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
     meshes.draw(cam, 1, look);
     overlay();

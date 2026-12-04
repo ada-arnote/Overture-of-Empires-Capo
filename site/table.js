@@ -474,8 +474,10 @@ export function createTable(G) {
     $("land").setAttribute("aria-label", `${Array.from({ length: seats }, (_, s) => `${NAMES[s]} ${G.cellsOf(p, s)}`).join(", ")}. The goal is ${goal} of ${n}.`);
     $("seats").replaceChildren(...Array.from({ length: seats }, (_, s) => {
       const c = G.cellsOf(p, s), out = G.outOf ? G.outOf(p, s) : !c, li = el("li", undefined, `seat${s === T.match.turn ? " now" : ""}${out ? " out" : ""}`), dl = el("dl");
-      for (const [k, v] of [[G.unit || "Land", G.landText ? G.landText(c, goal) : innerWidth > 820 || seats < 3 ? `${c}/${goal}` : c], ...G.stats(p, s)]) { const d = el("div"); d.append(el("dt", k), el("dd", String(v))); dl.append(d); }
-      li.append(sign(s), el("b", NAMES[s]), el("small", T.kinds[s] === "you" && T.solo() ? "You" : WORDS[T.kinds[s]]), dl);
+      const figures = [[G.unit || "Land", G.landText ? G.landText(c, goal) : innerWidth > 820 || seats < 3 ? `${c}/${goal}` : c], ...G.stats(p, s)], kind = T.kinds[s] === "you" && T.solo() ? "You" : WORDS[T.kinds[s]];
+      for (const [k, v] of figures) { const d = el("div"); d.append(el("dt", k), el("dd", String(v))); dl.append(d); }
+      li.append(sign(s), el("b", NAMES[s]), el("small", kind), dl);
+      li.title = [`${NAMES[s]}${kind ? `, ${kind}` : ""}`, ...figures.map(([k, v]) => `${k}: ${v}`)].join("\n"); // every figure, for a card too narrow to show them all (p63)
       li.style.setProperty("--seat", `rgb(${RGB[s]})`);
       if (s === T.match.turn) li.setAttribute("aria-current", "true");
       return li;
