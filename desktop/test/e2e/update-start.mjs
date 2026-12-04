@@ -121,7 +121,8 @@ export async function run(exe, profile) {
     helpers = ((await cdp(browser, "SystemInfo.getProcessInfo")).result?.processInfo ?? []).map((p) => p.id);
     const page = (await (await fetch(`${at}/json/list`)).json()).find((t) => t.type === "page" && t.url.startsWith("overture://app/"));
     if (!page) throw new Error("no app page to read");
-    const expression = "(async () => ({ href: location.href, title: document.title, status: window.bridge ? await window.bridge.update.status() : null }))()";
+    // the title as served: the launcher sets document.title to the place it shows, so that is not it
+    const expression = "(async () => ({ href: location.href, title: await fetch(location.href).then((r) => r.text()).then((t) => t.split('<title>')[1]?.split('<')[0] ?? null).catch(() => null), status: window.bridge ? await window.bridge.update.status() : null }))()";
     const seen = (await cdp(page.webSocketDebuggerUrl, "Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
     return { ...seen, about, current: current(profile) };
   } finally {
