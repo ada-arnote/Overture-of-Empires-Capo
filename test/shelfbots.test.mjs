@@ -16,7 +16,9 @@ import { FROZEN, shelfStale } from "../tools/manifest.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const page = (f) => readFileSync(path.join(root, "site", f), "utf8");
-const WANT = { banners: "8", fable: "8", garden: "1", inch: "12", margins: "2", stacking: "3", tile: "1" };
+// each game's newest shelf version, and the commit it was frozen from: v0.10.13, or d5d1b62 for the versions ruling 165 replaced
+const WANT = { banners: "9", fable: "8", garden: "1", glass: "6", inch: "12", margins: "2", stacking: "3", tile: "1" };
+const FROM = (id) => ({ banners: "d5d1b62", glass: "d5d1b62" })[id] || "v0.10.13", esc = (x) => x.replace(/[.]/g, "\\$&");
 // an old game for bots only: inch on turns (its real-time games have their bots inside the live engine, below)
 const optionsOf = (g) => (g.id === "inch" ? { style: "custom", live: false, seats: 3 } : { style: "classic", seats: g.options.seats.values[0] });
 
@@ -38,7 +40,7 @@ test("shelf bots: every shelf version carries the bot frozen beside its rules, n
     assert.equal(typeof old.frozen?.bot?.thinking, "function", id);
     assert.equal(typeof old.frozen.bot.choose, "function", id);
     assert.notEqual(old.frozen.bot.thinking, today.thinking, `${id}: a bot of its own`);
-    assert.equal(kept[`${id}/v${v}/bot.js`]?.from, `v0.10.13:src/games/${id}/bot.js`, `${id}: frozen from the same tag`);
+    assert.equal(kept[`${id}/v${v}/bot.js`]?.from, `${FROM(id)}:src/games/${id}/bot.js`, `${id}: frozen from the same commit as its rules`);
     assert.ok(!Object.keys(old).includes("frozen"), "the game object reads as before");
     assert.equal(CURRENT[id].frozen, undefined, "today's version plays with the page's own bot");
   }
@@ -85,9 +87,9 @@ test("shelf bots: an edited frozen bot fails the check", () => {
     cpSync(path.join(root, "src"), path.join(dir, "src"), { recursive: true });
     for (const [id, v] of Object.entries(WANT)) {
       const f = path.join(dir, `src/shelf/${id}/v${v}/bot.js`), was = readFileSync(f, "utf8");
-      assert.match(was.split("\n")[1], new RegExp(`^// Frozen copy of ${id} rules version ${v} from v0\\.10\\.13 \\(src/games/${id}/bot\\.js\\)`));
+      assert.match(was.split("\n")[1], new RegExp(`^// Frozen copy of ${id} rules version ${v} from ${esc(FROM(id))} \\(src/games/${id}/bot\\.js\\)`));
       writeFileSync(f, was.replace("export function", "export  function"));
-      assert.match(shelfStale(dir).join(), new RegExp(`src/shelf/${id}/v${v}/bot\\.js: a frozen copy of v0\\.10\\.13:src/games/${id}/bot\\.js was edited`), id);
+      assert.match(shelfStale(dir).join(), new RegExp(`src/shelf/${id}/v${v}/bot\\.js: a frozen copy of ${esc(FROM(id))}:src/games/${id}/bot\\.js was edited`), id);
       writeFileSync(f, was);
     }
     const s = path.join(dir, "src/shelf/stacking/v3/search.js");

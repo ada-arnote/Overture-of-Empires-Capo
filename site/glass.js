@@ -194,7 +194,7 @@ const LESSON = {
     { when: (T) => pos(T).phase === "open", at: (T) => (pos(T).opened % 2 ? $("wheres") : richest(T)), or: () => $("wheres"), done: (T) => pos(T).phase !== "open",
       say: (T) => (pos(T).opened % 2 ? "And its route. Then the game begins." : "The bot has placed twice. Now your second depot: in this lesson it starts you with one good for every hex around it, a richer start than a Traditional game, where it gives one of each good beside it.") },
     { when: (T) => pos(T).phase === "main", at: (T) => pos(T).lit[0] ?? $("status"), or: () => $("info"), next: true,
-      say: (T) => { const p = pos(T), [a, b] = p.roll || [0, 0]; return `Each turn starts with a roll: ${a} and ${b} make ${a + b}. Every hex with that number gives its good to each depot on it or beside it, two to a town. Your goods are counted in the panel.`; } },
+      say: (T) => { const p = pos(T), [a, b] = p.roll || [0, 0]; return `Each turn starts with a roll: ${a} and ${b} make ${a + b}. Every hex with that number gives its good to each depot on it or beside it. A town on that hex takes two. Your goods are counted in the panel.`; } },
     { when: (T) => pos(T).phase === "main", at: () => tab("trade"), next: true, done: (T, ev) => has(ev, "swap", "ask", "post", "take", "sell", "buy"),
       say: "Short of a good? Choose Trade: swap 4 of one good for 1 of another with the bank (fewer at a port of yours), or offer the bot one for one." },
     { when: (T) => pos(T).phase === "main", at: () => (costs.getClientRects().length ? costs : $("sources")), next: true, done: (T, ev) => has(ev, "route", "depot", "town", "plan"),
@@ -412,7 +412,7 @@ createTable({
   },
   rules: (_, p) => { const r = p?.rule || Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])); return [ // before a game: Traditional's
     `The first to ${r.goal} points wins. A depot is worth 1, a town 2, each award 2, a seal 1.`,
-    "Each turn begins with a roll. Every hex showing that number gives one of its good to each depot on it or beside it, and two to a town. A dark hex gives nothing.",
+    "Each turn begins with a roll. Every hex showing that number gives one of its good to each depot on it or beside it. A town takes two from its own hex, and one from each hex beside it. A dark hex gives nothing.",
     `Build: a route (${costText(COST.route)}) on a hex beside your routes or depots; a depot (${costText(COST.depot)}) on a hex your routes reach, with no depot on it or beside it; a town (${costText(COST.town)}) in place of a depot.`,
     r.market === "falling" ? "Sell goods for coin: 3, then 2, then 1 as more of a good is sold; prices recover each turn. Buy any good for 4 coin." : "Swap 4 of one good for 1 of any other at the bank, 3 at a port hex of yours, 2 at a port for that good. Each port's rate is printed on the sea beside its flag: 3:1, or 2:1 and the good.",
     "Offer one player a good for one of theirs, one for one or up to three for one either way: they take it, turn it down, name other terms once (a counter-offer, which you take or turn down), or leave it open to take on their own turn. Or offer it to anyone. An open offer stands until it is taken, you withdraw it, or the round ends. An offer turned down cannot be made again that turn.",

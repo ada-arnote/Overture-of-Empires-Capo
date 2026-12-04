@@ -124,13 +124,14 @@ const dealKey = (to, give, get, n, k) => [to, give, get, n, k].join(" ");
 function trade(p, from, to, d) { p.hands[from][d.give] -= d.n; p.hands[from][d.get] += d.k; p.hands[to][d.give] += d.n; p.hands[to][d.get] -= d.k; }
 const copy = (p) => ({ ...p, hands: p.hands.map((h) => [...h]), coin: [...p.coin], route: p.route.map((r) => [...r]), depot: [...p.depot], town: [...p.town], harbour: [...p.harbour], deck: [...p.deck], held: p.held.map((h) => [...h]), seals: [...p.seals], charted: [...p.charted], sold: [...p.sold], charter: p.charter.map((c) => [...c]), offers: p.offers, roll: p.roll && [...p.roll], ask: p.ask ? { ...p.ask } : null, rolls: [...p.rolls], gained: p.gained.map((g) => [...g]), tried: [...p.tried], deals: p.deals.map((d) => ({ ...d })), spoil: [...p.spoil], back: p.back ? { ...p.back } : null, tolls: [...p.tolls], lit: [...p.lit] });
 
-/** The harvest. Every hex with the number gives one good to each depot on it or beside it, two to a town. */
+/** The harvest. Every hex with the number gives one good to each depot on it or beside it; a town on that hex takes two.
+ * (Version 6: a town took two from every hex beside it too, and a four-player game ran 11 rounds at the median.) */
 function harvest(p, n, double, events) {
   const { near } = boardOf(p), got = p.hands.map(() => [0, 0, 0, 0]), hexes = [];
   p.land.forEach((l, i) => {
     if (!l || p.num[i] !== n || p.gate === i || p.good[i] === WASTE) return;
     hexes.push(i);
-    for (const c of [i, ...near[i]]) if (p.depot[c] !== NONE) got[p.depot[c]][p.good[i]] += (p.town[c] ? 2 : 1) * (double ? 2 : 1);
+    for (const c of [i, ...near[i]]) if (p.depot[c] !== NONE) got[p.depot[c]][p.good[i]] += (p.town[c] && c === i ? 2 : 1) * (double ? 2 : 1);
   });
   got.forEach((g, s) => { p.hands[s] = add(p.hands[s], g); p.gained[s] = add(p.gained[s], g); });
   p.lit = hexes;
@@ -263,7 +264,7 @@ function island(rule, dice, seats) {
 }
 
 export const glass = {
-  id: "glass", version: "6",
+  id: "glass", version: "7",
   /** A plan comes off a deck shuffled at setup, with no dice thrown: once seen, it is not taken back. */
   draws: (m) => m.do === "plan",
   options: {

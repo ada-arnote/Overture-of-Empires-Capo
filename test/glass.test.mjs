@@ -166,7 +166,7 @@ test("nothing is built without the goods for it; building spends them", () => {
   assert.deepEqual(q.hands[s], [0, 0, 0, 0]); assert.equal(q.depot[at], s); assert.equal(q.left, p.left - 1);
   for (const x of list) if (["route", "depot", "town", "plan", "harbour"].includes(x.do)) assert.ok(canPay(p.hands[s], COST[x.do]), JSON.stringify(x));
 });
-test("the harvest: each hex with the number rolled gives its good to every depot on it or beside it, twice to a town", () => {
+test("the harvest: each hex with the number rolled gives its good to every depot on it or beside it, twice to a town on it", () => {
   let rolls = 0;
   for (const style of ["classic", "ours"]) {
     botGame(glass, choose, {
@@ -176,7 +176,7 @@ test("the harvest: each hex with the number rolled gives its good to every depot
         if (!roll) return;
         rolls++;
         const p = m.position, { near } = boardOf(p), [a, b] = roll.dice, twice = p.rule.roll === "high" && a === b ? 2 : 1, want = p.hands.map(() => [0, 0, 0, 0]);
-        p.land.forEach((l, i) => { if (l && p.num[i] === roll.n && i !== p.gate && p.good[i] !== WASTE) for (const c of [i, ...near[i]]) if (p.depot[c] !== NONE) want[p.depot[c]][p.good[i]] += (p.town[c] ? 2 : 1) * twice; });
+        p.land.forEach((l, i) => { if (l && p.num[i] === roll.n && i !== p.gate && p.good[i] !== WASTE) for (const c of [i, ...near[i]]) if (p.depot[c] !== NONE) want[p.depot[c]][p.good[i]] += (p.town[c] && c === i ? 2 : 1) * twice; });
         assert.deepEqual(got, want, `roll ${roll.n}`);
         assert.equal(roll.n, p.rule.roll === "sum" ? a + b : Math.max(a, b));
       },

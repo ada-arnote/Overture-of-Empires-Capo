@@ -86,7 +86,8 @@ test("two fake peers: the seed is dealt by both, every move is checked, and both
   assert.notEqual(p.host.tm.seed, "deal me");
   await playOn(p, 120);
   assert.deepEqual(p.notes, []);
-  assert.ok(p.host.tm.list.length >= 100);
+  // a long game, or one played to its end (Traditional is won at 80% of the land since rules version 10)
+  assert.ok(p.host.tm.list.length >= 100 || (p.host.tm.turn === null && p.host.tm.list.length >= 40), `${p.host.tm.list.length} moves`);
   assert.equal(p.host.tm.fingerprint(), p.guest.tm.fingerprint());
   assert.equal(p.host.s.match.fingerprint(), p.host.tm.fingerprint());
   assert.ok(p.host.tm.salts.some(Boolean), "the dice were salted");

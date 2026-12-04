@@ -25,25 +25,27 @@ function step(m, dice) {
 }
 const begin = (g, seed = "shelf") => createMatch(g, { seed, options: { style: "classic", seats: g.options.seats.values[0] } });
 
-test("rules shelf: v0.10.13's versions, where they differ from today's, each with its own hash in the line", async () => {
-  const want = { banners: "8", fable: "8", garden: "1", inch: "12", margins: "2", stacking: "3", tile: "1" };
+test("rules shelf: each older version, where it differs from today's, each with its own hash in the line", async () => {
+  // v0.10.13's versions, then banners 9 and glass 6 (ruling 165), newest first
+  const want = { banners: "9,8", fable: "8", garden: "1", glass: "6", inch: "12", margins: "2", stacking: "3", tile: "1" };
   assert.deepEqual(Object.fromEntries(Object.entries(OLD).map(([id, l]) => [id, l.map((g) => g.version).join()])), want);
   assert.deepEqual(Object.fromEntries(Object.entries(shelfOf(root)).map(([id, l]) => [id, l.join()])), want);
-  assert.ok(!OLD.glass, "glass is the same version as then");
   const m = await manifest();
-  for (const [id, v] of Object.entries(want)) {
-    assert.notEqual(v, CURRENT[id].version);
-    assert.equal(gameAt(id, v), OLD[id][0]);
+  for (const [id, all] of Object.entries(want)) {
+    const vs = all.split(",");
+    assert.deepEqual(versionsOf(id).map((g) => g.version), [CURRENT[id].version, ...vs]);
+    assert.deepEqual(SHELF[id], vs.map((v) => ({ version: v, hash: m.shelf[id][v].rules })));
+    assert.deepEqual(heldOf(id), [rulesOf(id), ...SHELF[id]]);
     assert.equal(gameAt(id, CURRENT[id].version), CURRENT[id]);
-    assert.deepEqual(versionsOf(id).map((g) => g.version), [CURRENT[id].version, v]);
-    assert.deepEqual(SHELF[id], [{ version: v, hash: m.shelf[id][v].rules }]);
-    assert.notEqual(m.shelf[id][v].rules, m.games[id].rules);
-    assert.deepEqual(heldOf(id), [rulesOf(id), SHELF[id][0]]);
-    assert.ok(Object.keys(m.shelf[id][v].files).includes(`src/shelf/${id}/v${v}/rules.js`) && m.shelf[id][v].files["src/core/match.js"]);
+    vs.forEach((v, k) => {
+      assert.notEqual(v, CURRENT[id].version);
+      assert.equal(gameAt(id, v), OLD[id][k]);
+      assert.notEqual(m.shelf[id][v].rules, m.games[id].rules);
+      assert.ok(Object.keys(m.shelf[id][v].files).includes(`src/shelf/${id}/v${v}/rules.js`) && m.shelf[id][v].files["src/core/match.js"]);
+    });
   }
   assert.equal(gameAt("fable", "7"), null);
   assert.equal(gameAt("nothing", "1"), null);
-  assert.deepEqual(heldOf("glass"), [rulesOf("glass")]);
 });
 
 test("rules shelf: each frozen file is the tag's bytes, with its mark and only its import paths changed", (t) => {
@@ -53,7 +55,7 @@ test("rules shelf: each frozen file is the tag's bytes, with its mark and only i
   const IMPORT = /^(\s*(?:import|export)\b[^"']*?from\s*)["'][^"']+["']/;
   for (const [f, { from }] of Object.entries(kept)) {
     const ours = readFileSync(path.join(root, "src/shelf", f), "utf8").split("\n"), theirs = show(from).split("\n");
-    assert.match(ours[1], new RegExp(`^// Frozen copy of \\w+ rules version \\d+ from v0\\.10\\.13 \\(${from.split(":")[1].replace(/[./]/g, "\\$&")}\\)`), f);
+    assert.match(ours[1], new RegExp(`^// Frozen copy of \\w+ rules version \\d+ from ${from.split(":")[0].replace(/[.]/g, "\\$&")} \\(${from.split(":")[1].replace(/[./]/g, "\\$&")}\\)`), f);
     assert.equal(ours.length, theirs.length + 1, f);
     assert.equal(ours[0], theirs[0]);
     ours.slice(2).forEach((line, i) => {

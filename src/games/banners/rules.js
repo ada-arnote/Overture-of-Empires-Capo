@@ -29,8 +29,10 @@ export const SWITCHES = {
 };
 /** The bag of throws: six of each face. A die is drawn from what is left; when fewer than LOW are left, a fresh set goes in. */
 export const BAG = { each: 6, low: 12 };
+// Traditional is won at 80% of the land (version 9: all of it, and a four-player game ran 16 rounds at the median with
+// normal bots, 90th percentile 24).
 const SETS = {
-  classic: { start: "dealt", dice: "standard", muster: "floor", cards: "rising", goal: 100, rounds: 0, neutral: 2, order: "fixed", opening: "lean", spoils: "trade", score: "land", luck: "fair", last: "out" },
+  classic: { start: "dealt", dice: "standard", muster: "floor", cards: "rising", goal: 80, rounds: 0, neutral: 2, order: "fixed", opening: "lean", spoils: "trade", score: "land", luck: "fair", last: "out" },
   ours: { start: "far", dice: "even", muster: "plus", cards: "flat", goal: 65, rounds: 10, neutral: 3, order: "fixed", opening: "grade", spoils: "wait", score: "rounds", luck: "fair", last: "stands" },
 };
 export const EXPANSIONS = ["forts", "leaders", "capitals", "secrets", "events"];
@@ -292,7 +294,7 @@ function fight(p, m, dice, events) {
 export const amounts = (n) => Array.from({ length: Math.max(0, n) }, (_, i) => i + 1);
 
 export const banners = {
-  id: "banners", version: "9",
+  id: "banners", version: "10",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 4 }, map: { values: MAPS, normal: "world" },
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),

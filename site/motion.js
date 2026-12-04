@@ -214,10 +214,11 @@ const PLANS = {
       } else if (e.kind === "harvest") {
         e.hexes.forEach((at, i) => layer.add(build(where, at, { rgb: tile[p.good[at]] || [230, 210, 150], small: true, ms: 640 }), wait + 80 + i * 60));
         // goods fly from each yielding hex to the cards of the players who gather them (one crate a hex and player, with its count)
-        const near = hint.near, flights = [];
+        // a town takes two from its own hex only; before rules version 7 it took two from each hex beside it too
+        const near = hint.near, flights = [], wide = Number(T.match.game?.version) < 7;
         if (near) for (const at of e.hexes) {
           const by = new Map();
-          for (const c of [at, ...near(at)]) if (p.depot[c] >= 0) by.set(p.depot[c], (by.get(p.depot[c]) || 0) + (p.town[c] ? 2 : 1));
+          for (const c of [at, ...near(at)]) if (p.depot[c] >= 0) by.set(p.depot[c], (by.get(p.depot[c]) || 0) + (p.town[c] && (c === at || wide) ? 2 : 1));
           for (const [s, k] of by) flights.push({ at, s, k });
         }
         const ms = Math.round(760 * f), last = new Map();
