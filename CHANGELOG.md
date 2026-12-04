@@ -6,6 +6,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 - Desktop app: half-written temp files left by a save the app was killed in are deleted at start once they are an hour old (`saves.sweep()`, `desktop/saves.js`). They were never listed or opened; now they do not pile up either.
 - Desktop app: a new end-to-end check, `desktop/test/e2e/kill-save.mjs`, kills the app hard (taskkill) during 50 saves and removes; every save opened whole afterwards (the old one or the new one), and no temp file was listed.
+- Contributors: `desktop/test/e2e/all-sets.mjs` starts every game, rule set, expansion alone and fewest and most seats in a real build of the desktop app, plus the Banners campaign and each Capo start, and checks saves reopen from the app's list. All 125 starts work.
 
 ## v0.11.1 (2026-12-03): keyboards, screen readers and phones, from a second check
 
