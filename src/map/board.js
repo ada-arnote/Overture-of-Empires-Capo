@@ -16,6 +16,9 @@ import { drawNames, spread, tie } from "./labels.js";
 import { LEVELS, TOP, stepDown } from "./tier.js";
 // world fill (p59): a wide map opens as tall as its room and pans, kept on the map
 import { canMove, fillZoom, holdSpan } from "./view.js";
+// p76: the desktop board pass: one hover and selection language, preview pieces, number discs clear of buildings
+import { GHOST, ringAt, ringRound } from "./marks.js";
+import { DISC, HOUSE, deskSizes } from "./view.js";
 
 const DEG = Math.PI / 180;
 export const LOOKS = {
@@ -56,9 +59,10 @@ const TILES = new Map();
 /**
  * bold (Grain and Glass): a depot or a town drawn large beside the hex's number, in the seat's colour with a dark edge and a pale
  * halo, so it reads on any ground. A depot is one house; a town is a wider hall with a tall tower, a different shape at a glance.
+ * p76: foot, where it stands when the desktop seats it beside its number (screen pixels); else beside the middle, as always.
  */
-function building(ctx, kind, s, x, y, h, pat) {
-  const town = kind === "town", X = x + h * 0.78, Y = y + h * 0.5, k = town ? 1.15 : 1.05, P = (u, v) => [X + u * h * k, Y + v * h * k];
+function building(ctx, kind, s, x, y, h, pat, foot = null) {
+  const town = kind === "town", X = foot ? foot[0] : x + h * 0.78, Y = foot ? foot[1] : y + h * 0.5, k = town ? 1.15 : 1.05, P = (u, v) => [X + u * h * k, Y + v * h * k];
   const outline = town
     ? [[-0.62, 0], [-0.62, -0.5], [-0.24, -0.86], [0.12, -0.5], [0.12, -1.02], [0.2, -1.02], [0.2, -1.12], [0.32, -1.12], [0.32, -1.02], [0.44, -1.02], [0.44, -1.12], [0.56, -1.12], [0.56, -1.02], [0.64, -1.02], [0.64, 0]]
     : [[-0.42, 0], [-0.42, -0.48], [0, -0.88], [0.42, -0.48], [0.42, 0]];
@@ -121,7 +125,7 @@ export function canHigh() {
  * (or rim(style), so a style may fill owned land instead); glyphs(style): the symbol each good shows in that style, if not its own.
  * ground(i, style): a cell's colour in the style worn. game: whose board this is, so a style's own table and surface for it are worn (style.js lands).
  */
-export function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null, tier = "standard", game = "" }) {
+export function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null, tier = "standard", game = "", desk = false }) {
   const under = host.appendChild(document.createElement("canvas")), over = host.appendChild(document.createElement("canvas")), ctx = over.getContext("2d");
   for (const c of [under, over]) c.className = "board-layer";
   over.style.pointerEvents = "none";
@@ -167,7 +171,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     });
     for (const s of spots) {
       const at = s.at, rgb = s.rgb;
-      if (s.kind === "tree") [[-0.36, 0.14, 0.95], [0.32, 0.22, 0.9], [0.02, -0.24, 1.2]].forEach(([x, y, k], n) => put(rnd(at, n) > 0.7 ? "oak" : "tree", at, x + (rnd(at, n + 3) - 0.5) * 0.14, y, k * (0.9 + rnd(at, n + 6) * 0.2), null, rnd(at, n) * 6));
+      if (s.kind === "tree") [[-0.36, 0.14, 0.95], [0.32, 0.22, 0.9], [0.02, -0.24, 1.2]].forEach(([x, y, k], n) => put(s.palm ? "palm" : rnd(at, n) > 0.7 ? "oak" : "tree", at, x + (rnd(at, n + 3) - 0.5) * 0.14, y, k * (0.9 + rnd(at, n + 6) * 0.2), null, rnd(at, n) * 6)); // p76: palm, a shore tree (The Island Fable)
       else if (["cairn", "farm", "fort", "gate", "well", "quay", "watch", "archive"].includes(s.kind)) put(s.kind === "watch" ? "tower" : s.kind, at, 0, 0, s.kind === "farm" ? 0.8 : 0.95);
       else if (s.kind === "tower") put("hall", at, 0, 0, 1.25, rgb);
       else if (s.kind === "unit") { if (!reading.figures) put(`unit${Math.min(4, s.rank)}`, at, 0, 0.08, 1.02 + s.rank * 0.05, rgb, s.rank === 3 ? -0.5 : 0, s.tired ? 0.66 : 1); }
@@ -176,7 +180,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
         if (s.cap) put("castle", at, -0.62, -0.5, 0.8, rgb);
         if (s.leader) put("unit4", at, 0.62, -0.3, 0.74, rgb);
         if (s.seat >= 0) put(s.count >= 10 ? "gun" : s.count >= 5 ? "horse" : "foot", at, 0, 0, 0.92, rgb, s.count >= 5 ? -0.45 : 0);
-      } else if (s.kind === "token") put("token", at, 0, 0, 1.18);
+      } else if (s.kind === "token") { const d = discOf(at); put("token", at, d ? d[0] / big : 0, d ? d[1] / big : 0, 1.18 * (d ? d[2] : 1)); } // p76: aside for a building
       else if (reading.bold && ["route", "depot", "town"].includes(s.kind)) continue; // bold (Grain and Glass): routes and buildings are drawn over the board, outlined, so they read at a glance in every look
       else if (s.kind === "route") { if (s.joins) stageLinks(out, s, m, show); s.seats.forEach((c, k) => { const a = -0.9 + k * 0.62; put("bar", at, Math.cos(a) * 0.62, Math.sin(a) * 0.62 - 0.1, 1, c, a + Math.PI / 2); }); } // reading hook (p10-reading): links, and a short bar for a seat whose route joins nothing yet
       else if (s.kind === "depot" || s.kind === "town") put(s.kind, at, R < 20 ? 0 : 0.5, R < 20 ? 0 : 0.36, R < 20 ? 0.8 : 0.72, rgb, 0.35);
@@ -186,10 +190,19 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       else if (s.kind === "model") put(s.name, at, s.dx || 0, s.dy || 0, s.size || 1, rgb, s.turn || 0, s.dim ?? 1); // any model by name: dice on the table, a ship at sea
     }
     meshes.set(out);
+    // p76: a preview piece, see-through, where the pointer is (a game that names a model for it)
+    meshes.ghosts(mark >= 0 && ghost?.model && look3.models ? (() => { const n = out.length; put(ghost.model, mark, ghost.dx || 0, ghost.dy || 0, ghost.size || 1, ghost.rgb || null, ghost.turn || 0); return out.splice(n); })() : []);
     staged = true;
   }
   const tops = new Float32Array(m.n + 1), listeners = { pick: [], hover: [] };
   let L = LOOKS[look], lookName = look, motion = "system", pat = false, queued = false, dirty = true, alive = true, spots = [], hovering = -1, swing = null, until = 0, lit = 0, marks = [], point = null;
+  // p76 (desktop only): desk, the desktop app's board pass is on; mark, the place under the pointer that can be chosen, and ghost,
+  // what would stand there ({ kind, rgb, seat } drawn as the Flat look draws it, or { model, rgb, size } in 3D); built, the places
+  // whose number sits aside for a building (Grain and Glass), a preview building's place too
+  let deskOn = !!desk, mark = -1, ghost = null, built = new Set();
+  const rebuild = () => { built = new Set(deskOn && reading.bold ? spots.flatMap((s) => (s.kind === "depot" || s.kind === "town" ? [s.at] : [])) : []); if (deskOn && reading.bold && mark >= 0 && (ghost?.kind === "depot" || ghost?.kind === "town")) built.add(mark); };
+  /** Where a hex's number sits: [dx, dy] in cell radii and its size, aside when a building stands on the hex (desktop only). */
+  const discOf = (at) => (built.has(at) ? DISC : null);
   let holds = []; // motion hook (src/map/motion.js): standing pieces held off the board while a travelling one is on its way to them
   if (level) setLevel(level); // tier hook
 
@@ -247,10 +260,10 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     if (!swing) hold();
     const beat = calm() || !lit ? 0 : Math.max(0, 1.5 - (t - lit) / 1000); // a preview pulses briefly, then the board is still
     if (beat > 0) moving = true;
-    if (dirty) { painter.send(show); dirty = false; }
+    if (dirty) { painter.send(show); if (deskOn) painter.shore(show); dirty = false; } // p76: the sea's distance from land, made once
     const on = solid();
     if (on) { if (!staged) stage(); meshes.cast([-72, -72, m.w + 144, m.h + 144], lift(), look3.sun); }
-    painter.draw(cam, dpr(), { style: look3, lamp: on ? (u) => meshes.lamp(u, true, look3.sun) : null, unit: unit(), most: L.rise ? most() : 0, relief: L.relief, time: beat, pat, bevel: L.rise ? Math.max(1.5, Math.min(5, m.R * 0.1)) : 0, table: L.rise > 0, ink: [24, 20, 18], pale: [250, 244, 228], wall: [34, 27, 24], glow: [226, 233, 241], land: [255, 226, 150], rim: rimmed() ? seats : null }); // reading hook (p10-reading): rim // silver marks what can be chosen; the lands keep their own line
+    painter.draw(cam, dpr(), { style: look3, lamp: on ? (u) => meshes.lamp(u, true, look3.sun) : null, unit: unit(), most: L.rise ? most() : 0, relief: L.relief, time: beat, pat, bevel: L.rise ? Math.max(1.5, Math.min(5, m.R * 0.1)) : 0, table: L.rise > 0, ink: [24, 20, 18], pale: [250, 244, 228], wall: [34, 27, 24], glow: [226, 233, 241], land: [255, 226, 150], rim: rimmed() ? seats : null, water: deskOn }); // p76: water: the sea as one body with a shore, desktop only // reading hook (p10-reading): rim // silver marks what can be chosen; the lands keep their own line
     if (on) meshes.draw(cam, lift(), look3);
     painter.resolve(); // tier hook: High's many samples onto the canvas
     drawOver(t);
@@ -323,6 +336,26 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     ctx.fillStyle = "rgba(232,238,245,.94)"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#1a1411"; ctx.stroke();
   }
 
+  /** p76: where a building stands when its number sits beside it: toward the back right of the hex, on the screen. */
+  function footOf(at) { cam.projectTo(m.mid[at][0] + HOUSE[0] * m.R, m.mid[at][1] + HOUSE[1] * m.R, show[at].top * unit()); return [cam.px, cam.py]; }
+  /** p76: the shared hover ring on a place that can be chosen, and the preview piece the game names for it, see-through. */
+  function hoverMark(flat, size, bold) {
+    const i = mark;
+    cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit());
+    const x = cam.px, y = cam.py, k = cam.pk, h = size * 0.62 * k;
+    if (size * k >= 12 && !spots.some((s) => s.kind === "ring" && s.at === i)) { // a province: a ring round its middle; a hex: its own outline
+      if (picture) ringAt(ctx, x, y, Math.max(12, spacing() * 0.3 * cam.s * k), flat);
+      else ringRound(ctx, [0, 1, 2, 3, 4, 5].map((n) => { const a = (Math.PI / 3) * n - Math.PI / 2; cam.projectTo(m.mid[i][0] + Math.cos(a) * m.R * 0.9, m.mid[i][1] + Math.sin(a) * m.R * 0.9, show[i].top * unit()); return [cam.px, cam.py]; }));
+    }
+    if (!ghost || ghost.model) return; // a model is drawn by the mesh layer
+    ctx.save(); ctx.globalAlpha = GHOST; ctx.lineJoin = "round"; ctx.lineWidth = 2; ctx.strokeStyle = "#1a1411";
+    const g = { ...ghost, seat: ghost.seat ?? -1, rgb: ghost.rgb || [200, 190, 170] };
+    if ((g.kind === "depot" || g.kind === "town") && (bold || reading.bold)) building(ctx, g.kind, g, x, y, h, false, built.has(i) ? footOf(i) : null);
+    else if (g.kind === "depot" || g.kind === "town") { ctx.beginPath(); [[-0.4, 0], [-0.4, -0.45], [0, -0.85], [0.4, -0.45], [0.4, 0]].forEach(([u, v], n) => ctx[n ? "lineTo" : "moveTo"](x + h * 0.55 + u * h, y + h * 0.45 + v * h)); ctx.closePath(); ctx.fillStyle = `rgb(${g.rgb})`; ctx.fill(); ctx.stroke(); }
+    else if (g.kind === "route") { ctx.beginPath(); ctx.ellipse(x, y - h * 0.2, h * 0.55, h * 0.2, -0.5, 0, 7); ctx.fillStyle = `rgb(${g.rgb})`; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke(); }
+    else if (g.kind === "gate") { ctx.beginPath(); ctx.rect(x - h * 0.6, y - h * 0.95, h * 0.18, h * 0.9); ctx.rect(x + h * 0.42, y - h * 0.95, h * 0.18, h * 0.9); ctx.fillStyle = "#3a2c22"; ctx.fill(); ctx.beginPath(); ctx.rect(x - h * 0.6, y - h * 0.75, h * 1.2, h * 0.16); ctx.fillStyle = "#e9c46a"; ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+  }
   function drawOver(t) {
     const d = dpr(), W = Math.round(cam.W * d), H = Math.round(cam.H * d);
     if (over.width !== W || over.height !== H) { over.width = W; over.height = H; }
@@ -360,13 +393,14 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     for (const s of spots) { // things that grow or are built on the ground
       const kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[s.kind] || s.kind; // An Inch of Ink's places, as they are drawn flat
       if (!["tree", "cairn", "farm", "fort", "token", "route", "depot", "town", "gate", "port"].includes(kind) || (on && kind !== "token" && !(bold && ["route", "depot", "town"].includes(kind)))) continue;
-      cam.projectTo(m.mid[s.at][0], m.mid[s.at][1], show[s.at].top * unit());
+      const d = s.kind === "token" ? discOf(s.at) : null, dx = d ? d[0] * m.R : 0, dy = d ? d[1] * m.R : 0; // p76: a number aside for a building
+      cam.projectTo(m.mid[s.at][0] + dx, m.mid[s.at][1] + dy, show[s.at].top * unit());
       const x = cam.px, y = cam.py, h = size * 0.62 * cam.pk;
       ctx.lineJoin = "round"; ctx.lineWidth = 2; ctx.strokeStyle = "#1a1411";
       if (s.kind === "token") { // the hex's number, red when it comes up often
-        const r = Math.min(size * 0.4 * cam.pk, Math.max(10, h * 0.46)); // never so big that the ground's colour is lost, or tokens touch on a small screen
+        const r = Math.min(size * 0.4 * cam.pk, Math.max(10, h * 0.46)) * (d ? d[2] : 1); // never so big that the ground's colour is lost, or tokens touch on a small screen
         if (chosen.has(s.at) && size * cam.pk >= 30) { ctx.beginPath(); ctx.arc(x, y, r + Math.max(3, r * 0.3), 0, 7); ctx.lineWidth = 5; ctx.strokeStyle = "#1a1411"; ctx.stroke(); ctx.lineWidth = 2.5; ctx.strokeStyle = "#eef2f6"; ctx.stroke(); ctx.strokeStyle = "#1a1411"; } // can be chosen: a ring round the number, which stays in view (small hexes have only their bright edge, so the ground still shows)
-        if (on) { cam.projectTo(m.mid[s.at][0], m.mid[s.at][1], show[s.at].top * unit() + m.R * 0.09 * cam.s); ctx.fillStyle = s.hot ? "#b0302a" : "#1a1411"; ctx.font = `700 ${Math.round(r * 1.05)}px Georgia,serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.save(); ctx.translate(cam.px, cam.py); ctx.scale(1, Math.max(0.62, cam.ct)); if (s.lit) { ctx.beginPath(); ctx.arc(0, 0, r * 1.08, 0, 7); ctx.lineWidth = Math.max(3, r * 0.3); ctx.strokeStyle = "#f6f8fb"; ctx.stroke(); } ctx.fillText(String(s.n), 0, s.pips ? -r * 0.14 : 1); pips(ctx, s.pips, 0, r * 0.56, r, s.hot); ctx.restore(); continue; } // the disc is a model; its number lies on it, and its pips under it (reading hook, p10-reading)
+        if (on) { cam.projectTo(m.mid[s.at][0] + dx, m.mid[s.at][1] + dy, show[s.at].top * unit() + m.R * 0.09 * cam.s * (d ? d[2] : 1)); ctx.fillStyle = s.hot ? "#b0302a" : "#1a1411"; ctx.font = `700 ${Math.round(r * 1.05)}px Georgia,serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.save(); ctx.translate(cam.px, cam.py); ctx.scale(1, Math.max(0.62, cam.ct)); if (s.lit) { ctx.beginPath(); ctx.arc(0, 0, r * 1.08, 0, 7); ctx.lineWidth = Math.max(3, r * 0.3); ctx.strokeStyle = "#f6f8fb"; ctx.stroke(); } ctx.fillText(String(s.n), 0, s.pips ? -r * 0.14 : 1); pips(ctx, s.pips, 0, r * 0.56, r, s.hot); ctx.restore(); continue; } // the disc is a model; its number lies on it, and its pips under it (reading hook, p10-reading)
         ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = "#f3e7c6"; ctx.fill();
         ctx.lineWidth = 1.5; ctx.stroke();
         if (s.lit) { const b = Math.max(4, r * 0.4); ctx.beginPath(); ctx.arc(x, y, r + b / 2, 0, 7); ctx.lineWidth = b + 3; ctx.strokeStyle = "#1a1411"; ctx.stroke(); ctx.lineWidth = b; ctx.strokeStyle = "#f6f8fb"; ctx.stroke(); } // it yielded on the last roll: a bright band round the number
@@ -376,7 +410,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       }
       if (kind === "route") { s.seats.forEach((rgb, k) => { const a = -0.9 + k * 0.55; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * h * 0.8, y + Math.sin(a) * h * 0.55 - h * 0.35, h * 0.2, h * 0.11, a, 0, 7); ctx.fillStyle = `rgb(${rgb})`; ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke(); }); continue; }
       if (kind === "depot" || kind === "town") { // a house, or a house with a hall
-        if (reading.bold) { building(ctx, kind, s, x, y, h, pat); continue; }
+        if (reading.bold) { building(ctx, kind, s, x, y, h, pat, built.has(s.at) ? footOf(s.at) : null); continue; } // p76: beside its number
         const X = x + h * 0.55, Y = y + h * 0.45, k = kind === "town" ? 1.25 : 0.9;
         ctx.beginPath(); [[-0.4, 0], [-0.4, -0.45], [0, -0.85], [0.4, -0.45], [0.4, 0]].forEach(([u, v], i) => ctx[i ? "lineTo" : "moveTo"](X + u * h * k, Y + v * h * k)); ctx.closePath();
         if (kind === "town") { ctx.moveTo(X + 0.4 * h * k, Y); ctx.lineTo(X + 0.95 * h * k, Y); ctx.lineTo(X + 0.95 * h * k, Y - 0.35 * h * k); ctx.lineTo(X + 0.4 * h * k, Y - 0.35 * h * k); }
@@ -415,7 +449,9 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     }
     for (const s of spots) if (s.kind === "ring") {
       cam.projectTo(m.mid[s.at][0], m.mid[s.at][1], show[s.at].top * unit());
-      ctx.beginPath(); ctx.ellipse(cam.px, cam.py, size * 0.7, size * 0.7 * flat, 0, 0, 7); ctx.fillStyle = s.aim ? "rgba(255,255,255,.25)" : "rgba(226,233,241,.28)"; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = s.aim ? "#ffffff" : "#dfe6ee"; ctx.stroke(); if (s.aim) { ctx.lineWidth = 1.5; ctx.strokeStyle = "#1a1411"; ctx.stroke(); }
+      ctx.beginPath(); ctx.ellipse(cam.px, cam.py, size * 0.7, size * 0.7 * flat, 0, 0, 7); ctx.fillStyle = s.aim ? "rgba(255,255,255,.25)" : "rgba(226,233,241,.28)"; ctx.fill();
+      if (deskOn) { ringAt(ctx, cam.px, cam.py, size * 0.7, flat, true); continue; } // p76: the chosen place, the shared ring drawn heavy
+      ctx.lineWidth = 4; ctx.strokeStyle = s.aim ? "#ffffff" : "#dfe6ee"; ctx.stroke(); if (s.aim) { ctx.lineWidth = 1.5; ctx.strokeStyle = "#1a1411"; ctx.stroke(); }
     }
     const stand = spots.filter((s) => s.kind === "tower" || s.kind === "unit" || s.kind === "army").map((s) => { cam.projectTo(m.mid[s.at][0], m.mid[s.at][1], show[s.at].top * unit()); return { s, x: cam.px, y: cam.py, k: cam.pk }; }).sort((a, b) => a.y - b.y);
     // reading hook (p10-reading): every plate (and, flat, every army) is placed first, so a crowded one moves aside, tied back to its piece
@@ -434,7 +470,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     const taken = lay.size ? spread([...lay].sort(([a], [b]) => (b.now ? 1 : 0) - (a.now ? 1 : 0) || (b.count || 0) - (a.count || 0)).map(([, v]) => v), cam.W, cam.H) : [];
     for (const p of lay.values()) if (p.moved) tie(ctx, p.ax, p.ay, p.x, p.y);
     // the lands' names, laid out after the plates: a name that would sit under a number moves just above or below it, or a little aside
-    const inked = [], px = Math.max(11, Math.min(30, size * 0.62)), font = `italic 600 ${px}px "Palatino Linotype",Palatino,Georgia,serif`;
+    const sizes = deskSizes(deskOn), inked = [], px = Math.max(sizes.land, Math.min(30, size * 0.62)), font = `italic 600 ${px}px "Palatino Linotype",Palatino,Georgia,serif`;
     ctx.font = font;
     const named = labels.map((l) => { cam.projectTo(l.at[0], l.at[1], unit()); const w = ctx.measureText(l.text).width / 2 + 2, h = px * 0.6; return { l, it: { x: cam.px, y: cam.py, l: w, r: w, t: h, b: h, spots: [[0, 0], [0, -2.1 * h], [0, 2.1 * h], [-w * 0.6, 0], [w * 0.6, 0], [0, -3.6 * h], [0, 3.6 * h]] } }; });
     spread(named.map((n) => n.it), cam.W, cam.H, taken.concat(clear)); // world fill (p59): clear of the drawer, the ticker and the overview too
@@ -471,7 +507,8 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       plate(String(s.count), x, by, r, s.warn ? "#f2a08c" : s.now ? "#dfe8f3" : "#f6eedb");
       if (s.buy) { const fh = Math.min(28, Math.max(18, r * 2.1)); ctx.font = `700 ${Math.round(r * 1.12)}px system-ui,"Segoe UI",sans-serif`; flag(ctx, x - Math.max(r, ctx.measureText(String(s.count)).width / 2 + r * 0.38) - fh * 0.7 - 3, by + r, fh, "buy"); } // reading hook (p10-reading)
     }
-    if (reading.places) drawNames(ctx, cam, m, show, unit(), reading.places, taken.concat(inked, clear), hovering, new Map([...lay].map(([s, p]) => [s.at, p])), R3 * look3.scale * 0.95); // reading hook (p10-reading)
+    if (reading.places) drawNames(ctx, cam, m, show, unit(), reading.places, taken.concat(inked, clear), hovering, new Map([...lay].map(([s, p]) => [s.at, p])), R3 * look3.scale * 0.95, sizes); // reading hook (p10-reading); p76: desktop sizes
+    if (mark >= 0 && deskOn) hoverMark(flat, size, bold); // p76: the place under the pointer, and what would stand there
     if (point) arrow(...point);
   }
 
@@ -508,7 +545,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       rest = z;
     } else if (tall) { const b = extent(); rest = clamp(Math.min(3, (cam.H - cam.top - cam.bottom) / Math.max(1, b.bottom - b.top))); } // a map of fine cells: as tall as the free part
     cam.s = base; cam.cx = fx; cam.cy = fy;
-    if (fill) { const b = extent(); rest = Math.max(rest, clamp(fillZoom(cam.H - cam.top - cam.bottom - 8, b.bottom - b.top))); } // world fill (p59): a map much wider than its room fills its height, and pans
+    if (fill && !deskOn) { const b = extent(); rest = Math.max(rest, clamp(fillZoom(cam.H - cam.top - cam.bottom - 8, b.bottom - b.top))); } // world fill (p59): a map much wider than its room fills its height, and pans
     zoomed(zoom === 1 || zoom === was ? rest : zoom);
     if (zoom === rest) centre(at); else if (kept) { cam.cx = kept[0]; cam.cy = kept[1]; }
     under.style.width = over.style.width = cam.W + "px";
@@ -695,6 +732,10 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
      * Show a position. owner[i] is a seat or -1. `order` lists cells that change first to last, so ink spreads.
      * Returns how long the change takes, in milliseconds.
      */
+    /** p76: the desktop app's board pass on or off (the bridge may answer after the board is up). */
+    setDesk(on) { if (deskOn === !!on) return; deskOn = !!on; mark = -1; ghost = null; rebuild(); staged = false; dirty = true; layout(asked); },
+    /** p76: the place under the pointer that can be chosen (-1: none) and the piece that would stand there, or null. Desktop only. */
+    hover(i, g = null) { if (!deskOn) i = -1; const same = i === mark && JSON.stringify(g) === JSON.stringify(ghost); if (same) return; mark = i; ghost = i >= 0 ? g : null; rebuild(); staged = false; redraw(); },
     show(owner, { pieces = [], order = [], quick = false, names = null, after = 0 } = {}) { // motion hook p12: after, ms the cells in `order` wait (the dice that take them land first)
       if (names) labels = names;
       const homes = new Set(pieces.filter((p) => p.kind === "tower").map((p) => p.at)), held = new Set(pieces.map((p) => p.at));
@@ -715,6 +756,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       holds = holds.filter((h) => h.until > now);
       for (const h of holds) h.list = h.list.map((x) => pieces.find((p) => p.at === x.at && p.kind === x.kind)).filter(Boolean);
       spots = spots.filter((s) => s.kind === "dot" || s.kind === "ring").concat(pieces.filter((p) => !away(p)));
+      mark = -1; ghost = null; hovering = -1; rebuild(); // p76: a new position clears the preview; the next move of the pointer asks again
       staged = false;
       until = t + last - (last > after ? after : 0); // p12: the wait itself is not drawn frame by frame
       if (after > 0 && last > after) setTimeout(redraw, after);

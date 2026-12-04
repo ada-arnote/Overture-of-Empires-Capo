@@ -65,20 +65,20 @@ export function word(ctx, text, x, y, px, bold = false) {
  * at this zoom, and never over a plate or another name, so zooming in brings more of them and the whole world stays clear.
  * The place under the pointer is always named. plates: where each place's plate went ({ ax, ay, rad } by place).
  */
-export function drawNames(ctx, cam, m, show, unit, places, taken, hover, plates, tall) {
+export function drawNames(ctx, cam, m, show, unit, places, taken, hover, plates, tall, sizes = { place: 10.5, room: 1.25 }) { // p76: sizes, larger at desktop sizes (view.js deskSizes)
   const side = reach(m), items = [];
   let lit = null;
   for (const p of places) {
     const i = p.at;
     cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit);
-    const across = side[i] * cam.s * cam.pk, px = Math.round(Math.max(10.5, Math.min(18, 8 + across * 0.035))), x = cam.px, y = cam.py;
+    const across = side[i] * cam.s * cam.pk, px = Math.round(Math.max(sizes.place, Math.min(18, 8 + across * 0.035))), x = cam.px, y = cam.py;
     const pl = plates.get(i), under = pl ? pl.ay + pl.rad + px * 0.8 : y;
     cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit + tall * cam.s);
     const over = cam.py - px * 0.7;
     if (i === hover) { lit = { text: p.text, x: pl ? pl.ax : x, y: under, px: Math.max(13, px) }; continue; }
     ctx.font = nameFont(px);
     const tw = ctx.measureText(p.text).width;
-    if (tw > across * 1.25) continue; // no room in the place at this zoom
+    if (tw > across * sizes.room) continue; // no room in the place at this zoom
     items.push({ text: p.text, px, across, x: pl ? pl.ax : x, y: under, l: tw / 2 + 2, r: tw / 2 + 2, t: px * 0.62, b: px * 0.62, drop: true, spots: [[0, 0], [0, over - under]] });
   }
   items.sort((a, b) => b.across - a.across); // the larger places first

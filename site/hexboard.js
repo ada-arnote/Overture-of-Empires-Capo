@@ -2,7 +2,7 @@
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
 import { LOOKS, canDraw, canHigh, createBoard } from "../src/map/board.js";
 // tier hook: render quality, Flat, Standard or High (src/map/tier.js)
-import { firstKind, keepTier, kept as keeper, kindReady, markSlow, openTier, tierItems } from "./render.js";
+import { firstKind, keepTier, kept as keeper, kindReady, markSlow, onDesk, openTier, tierItems } from "./render.js";
 import { STYLES, STYLE_KEY, stylesFor } from "../src/map/style.js";
 import { ICONS, RGB } from "./table.js";
 // reading hook (p10-reading)
@@ -78,6 +78,8 @@ export function stillMarks(make, list, mid, S) {
 }
 
 /**
+ * p76: o.ghost(i), optional: the piece a tap on cell i would put there ({ kind, rgb, seat } or { model, rgb, size }), shown
+ * see-through under the pointer in the desktop app.
  * o.picture and o.fine { cells, of } for a board of provinces. Otherwise o: cells (axial), fit (the cells to frame, or all), rough[], sea[], ground(i, style), terrain(i), owner() -> seats or -1 by cell, pieces() -> standing pieces, tap(i), can(i).
  * A board opens tilted, as a model on a table, unless the player chose a look, or this device was found too slow for it (then Flat, which stays one tap away in Settings).
  */
@@ -151,14 +153,15 @@ export function hexBoard(T, stage, o) {
   seen.observe(root, { attributes: true, attributeFilter: ["data-theme"] }); night.addEventListener("change", relight);
   if (canDraw()) {
     try {
-      b = createBoard(stage, { size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: tier === "flat" ? "flat" : LOOKS[kept] ? kept : "relief", era: o.era || "", shelf, tier: tier === "high" ? "high" : "standard" }); // tier hook // figures hook: era, and the sculpted pieces' shelf
+      b = createBoard(stage, { size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: tier === "flat" ? "flat" : LOOKS[kept] ? kept : "relief", era: o.era || "", shelf, tier: tier === "high" ? "high" : "standard", desk: firstKind() === "desktop" }); // tier hook // figures hook: era, and the sculpted pieces' shelf
       if (b.style.pack) fetch(`models/${b.style.pack}`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => { if (buf) b?.pack(buf); }).catch(() => {}); // a style's sculpted models come after the board is up; the code-made ones stand meanwhile
       b.setLight(lamp()); // styles hook: the board's lighting follows the page's Daylight or Lamplight
       b.on("slow", () => { try { localStorage.setItem(SLOW, "1"); } catch { /* it will be timed again next time */ } tier = "flat"; b?.setLook("flat"); });
       b.on("tier", (level) => { if (!level) { markSlow(store); tier = "standard"; } }); // tier hook: High stepped all the way down
       kindReady().then((k) => { if (k !== kind) { kind = k; const t = tierOf(k); if (t !== tier) toTier(t); } }); // tier hook: the bridge's answer, if the first guess was wrong
       b.on("pick", (i) => { if (i >= 0) o.tap(i); });
-      b.on("hover", (i) => b?.setCursor(i >= 0 && T.ready() && o.can(i)));
+      b.on("hover", (i) => { const ok = i >= 0 && T.ready() && o.can(i); b?.setCursor(ok); b?.hover(ok ? i : -1, ok ? o.ghost?.(i) || null : null); }); // p76: the shared hover ring and preview piece (desktop only)
+      onDesk((on) => b?.setDesk(on)); // p76: the desktop board pass, once the bridge says where the page runs
       b.on("lost", () => { b = null; still(); });
     } catch (e) { b = null; console.warn("The moving board did not start:", e); }
   }

@@ -208,7 +208,9 @@ const TABLE = createTable({
     $("do").disabled = !move;
     $("do").textContent = skinned(move ? `Lay it${put !== NONE ? ", with a steward" : ""}` : "Choose a place");
     $("do").onclick = () => { if (move && T.ready()) T.play(move); };
-    T.board.light(places, { ghost: at ? { x: at[0], y: at[1], k, r: rot, put, seat: s } : null });
+    // p76: hand, the tile in hand for the see-through preview on a lit place: turned as chosen if it fits there that way, else its first way
+    const rotAt = (x, y) => { const w = mine.filter((m) => m.put === NONE && same(m.at, [x, y])).map((m) => m.rot); return w.includes(rot) ? rot : w.length ? w[0] : -1; };
+    T.board.light(places, { ghost: at ? { x: at[0], y: at[1], k, r: rot, put, seat: s } : null, hand: { k, seat: s, rot: rotAt } });
   },
   changed: () => { at = null; put = NONE; pick = 0; },
   listing: (T) => { const p = T.match.position; return { head: ["Place", "Tile", "Stewards"], rows: p.laid.map(([x, y, k], t) => [placeName([x, y]), kindName(k), p.men.filter((m) => m[0] === t).map((m) => `${NAMES[m[2]]} on the ${KINDS[k].feats[m[1]].kind}`).join(", ")]) }; },

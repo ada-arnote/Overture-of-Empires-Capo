@@ -153,6 +153,13 @@ function offerBox(T, p, o, all) {
   return box;
 }
 
+/** p76: what a tap on hex i would build, as the board draws it see-through under the pointer, or null (a choice to make below). */
+function ghostAt(T, i) {
+  if (!T.ready()) return null;
+  const p = T.match.position, list = legal(T).filter((m) => m.at === i), same = list.filter((m) => kindOf(m) === kind), here = same.length === 1 ? same[0] : list.length === 1 ? list[0] : null;
+  const shape = { depot: "depot", town: "town", route: "route", toll: "gate" }[here?.do];
+  return shape ? { kind: shape, seat: p.seat, rgb: RGB[p.seat] } : null;
+}
 function tap(T, i) {
   if (!T.ready()) return undefined;
   const p = T.match.position, list = legal(T).filter((m) => m.at === i), same = list.filter((m) => kindOf(m) === kind), here = same.length === 1 ? same[0] : list.length === 1 ? list[0] : null;
@@ -346,6 +353,7 @@ createTable({
       },
       tap: (i) => tap(T, i),
       can: (i) => legal(T).some((m) => m.at === i),
+      ghost: (i) => ghostAt(T, i), // p76: the build a tap would make, see-through under the pointer (desktop)
       fit: b.cells.flatMap((_, i) => (p.land[i] || b.near[i].some((m) => p.land[m]) ? [i] : [])), // the island and the sea beside it fill the screen
     });
   },

@@ -3,6 +3,7 @@
 // drawn many times (instanced), lit by the same lamp as the ground, hidden by raised cells through the depth the ground writes,
 // and casting soft shadows by way of one height picture seen from the lamp, redrawn only when a piece moves.
 // A style is data (style.js): its palette, finishes and lamp go in as numbers; no code here knows one style from another.
+import { GHOST } from "./marks.js";
 export const HEAD = `#version 300 es
 precision highp float;
 uniform vec2 uView,uMid,uC,uYaw,uTilt; uniform vec3 uSun; uniform vec4 uWin; uniform float uS,uQ,uK,uLift,uTall,uOut;
@@ -30,7 +31,7 @@ float shd(vec2 p,float z){ if(uShOn<=0.) return 0.; vec2 q=(p-uSun.xy/uSun.z*z-u
 #endif
 `;
 const FS = `${HEAD}${SHADE}
-uniform vec4 uFin[4],uGrade; uniform vec3 uAmb; uniform vec2 uGlow; uniform float uStep;
+uniform vec4 uFin[4],uGrade; uniform vec3 uAmb; uniform vec2 uGlow; uniform float uStep,uSee;
 in vec3 vN,vP,vC,vO,vF; out vec4 o;
 void main(){ if(uOut>0.){ o=vec4(.06,.055,.06,1.); return; }
   vec3 n=normalize(vN),L=normalize(uSun),V=vec3(uTilt.y*uYaw.y,uTilt.y*uYaw.x,uTilt.x); vec4 f=uFin[int(vF.x+.5)];
@@ -39,7 +40,7 @@ void main(){ if(uOut>0.){ o=vec4(.06,.055,.06,1.); return; }
   vec3 c=vC*(uAmb.x+uAmb.y*n.z+f.x*lit+.24*max(dot(n,V),0.)); // the lamp, the room, and a little light from where the player sits
   c+=f.y*pow(max(dot(n,normalize(L+V)),0.),f.z)*(1.-sh)*vF.y+f.w*pow(1.-max(dot(n,V),0.),3.);
   if(vF.z>0.&&uGlow.x>0.){ float r=1.-max(dot(n,V),0.); c=c*(1.-uGlow.y)+uGlow.x*vO*(.18+1.4*r*r); } // the owner's colour as light, strongest where a face turns away: an acrylic block lit at its edges, with no glow pass
-  o=vec4(c*uGrade.rgb,1.); }`;
+  o=vec4(c*uGrade.rgb,uSee>0.?uSee:1.); }`; // p76: uSee, a preview piece's solidity (0: a piece as it stands)
 // the lamp's own view: where a corner's shadow falls on the ground, and how high the corner is
 const VS2 = `${HEAD}${INS}
 out float vH;
@@ -126,13 +127,26 @@ export class Meshes {
   }
   /** What stands where: [{ m: model name, x, y, z (the ground's height there, in cell tops), s: size, t: turn, rgb, dim }]. */
   set(list) {
-    const g = this.g, by = new Map();
+    this.list = this.fill(this.each, list);
+    this.stale = true;
+  }
+  /**
+   * p76: preview pieces, drawn see-through after the rest, casting no shadow and hiding nothing: the piece the player would put
+   * down, under the pointer. The same items as set(); an empty list clears them.
+   */
+  ghosts(list = []) {
+    if (!list.length && !this.seen?.length) return;
+    this.see ||= this.g.createBuffer();
+    this.seen = this.fill(this.see, list);
+  }
+  /** Write instances into a buffer, grouped by model; returns the draws for pass(). */
+  fill(buffer, list) {
+    const g = this.g, by = new Map(), out = [];
     for (const i of list) if (this.at[i.m]) (by.get(i.m) || by.set(i.m, []).get(i.m)).push(i);
     const n = list.length, buf = new ArrayBuffer(Math.max(1, n) * 28), f = new Float32Array(buf), b = new Uint8Array(buf);
     let k = 0;
-    this.list = [];
     for (const [name, items] of by) {
-      this.list.push({ ...this.at[name], from: k, many: items.length });
+      out.push({ ...this.at[name], from: k, many: items.length });
       for (const i of items) {
         const o = k * 7, c = i.rgb || [255, 255, 255];
         f[o] = i.x; f[o + 1] = i.y; f[o + 2] = i.z || 0; f[o + 3] = i.s || 1; f[o + 4] = Math.cos(i.t || 0); f[o + 5] = Math.sin(i.t || 0);
@@ -140,15 +154,15 @@ export class Meshes {
         k++;
       }
     }
-    g.bindBuffer(g.ARRAY_BUFFER, this.each);
+    g.bindBuffer(g.ARRAY_BUFFER, buffer);
     g.bufferData(g.ARRAY_BUFFER, buf, g.DYNAMIC_DRAW);
-    this.stale = true;
+    return out;
   }
-  pass(u) {
+  pass(u, buffer = this.each, list = this.list) {
     const g = this.g;
     g.bindVertexArray(this.vao);
-    g.bindBuffer(g.ARRAY_BUFFER, this.each);
-    for (const m of this.list) {
+    g.bindBuffer(g.ARRAY_BUFFER, buffer);
+    for (const m of list) {
       const o = m.from * 28;
       g.vertexAttribPointer(3, 4, g.FLOAT, false, 28, o); g.vertexAttribPointer(4, 2, g.FLOAT, false, 28, o + 16); g.vertexAttribPointer(5, 4, g.UNSIGNED_BYTE, true, 28, o + 24);
       g.drawArraysInstanced(g.TRIANGLES, m.first, m.n, m.many);
@@ -176,8 +190,9 @@ export class Meshes {
   lamp(u, on, sun) { const g = this.g; g.uniform1i(u.uSh, 4); g.uniform1f(u.uShOn, on ? 1 : 0); g.uniform1f(u.uTall, this.tall); g.uniform4f(u.uWin, ...this.win); g.uniform3f(u.uSun, ...sun); }
   draw(cam, lift, style) {
     const g = this.g, { P, u } = this.draws;
-    if (!this.list.length) return;
+    if (!this.list.length && !this.seen?.length) return;
     g.useProgram(P);
+    g.uniform1f(u.uSee, 0);
     aim(g, u, cam);
     g.uniform1f(u.uLift, lift);
     this.lamp(u, true, style.sun);
@@ -187,6 +202,11 @@ export class Meshes {
     if (style.outline) { g.depthMask(false); g.uniform1f(u.uOut, style.outline / cam.s); this.pass(u); g.depthMask(true); } // a dark shell, a little larger, drawn first: what shows round the model is its outline
     g.uniform1f(u.uOut, 0);
     this.pass(u);
+    if (this.seen?.length) { // p76: preview pieces last, blended over what stands, keeping the picture's own alpha
+      g.depthMask(false); g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE);
+      g.uniform1f(u.uSee, GHOST); this.pass(u, this.see, this.seen);
+      g.uniform1f(u.uSee, 0); g.disable(g.BLEND); g.depthMask(true);
+    }
     g.disable(g.DEPTH_TEST);
   }
 }

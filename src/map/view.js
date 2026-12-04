@@ -2,6 +2,21 @@
 // World fill (p59): a map much wider than its room opens as tall as the room, on your own land, and pans. The sums are here, so
 // Node can test them; src/map/board.js and site/table.js use them.
 
+// p76: the desktop board pass (docs/plans/unified-ui.md 11). Looks only, and only in the desktop app.
+/** Where a hex's number sits when a building stands on it (Grain and Glass): toward the front left, a little smaller, as
+ *  [dx, dy, size] in cell radii; and where the building's foot is, toward the right, so neither covers the other. */
+export const DISC = [-0.36, 0.2, 0.8], HOUSE = [0.4, 0.36];
+/** Text sizes on the map in pixels: the lands' names and the places' names at their smallest, and how much wider than its place a
+ *  place's name may be. At desktop sizes nothing is under 13 px (the cold review found 11 px names at the whole map). */
+export const deskSizes = (desk) => (desk ? { land: 15, place: 13, room: 1.5 } : { land: 11, place: 10.5, room: 1.25 });
+
+/** The tile game's frame on the desktop: the laid tiles [[x, y, ...], ...] and the ring of places round them, with a little table,
+ *  as [x0, y0, x1, y1] in cells. The camera fits it as the countryside grows. */
+export function tileFrame(laid, hem = 0.2) {
+  const xs = laid.map((t) => t[0]), ys = laid.map((t) => t[1]);
+  return [Math.min(...xs) - 1 - hem, Math.min(...ys) - 1 - hem, Math.max(...xs) + 2 + hem, Math.max(...ys) + 2 + hem];
+}
+
 /** The opening zoom for a map that leaves the room's height empty: as tall as the room, at most `most`. 1 (the whole map) when it would gain under `least`. */
 export function fillZoom(room, drawn, { least = 1.3, most = 3 } = {}) {
   const k = room / Math.max(1, drawn);

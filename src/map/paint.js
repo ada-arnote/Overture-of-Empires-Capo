@@ -2,11 +2,12 @@
 // The painter: WebGL2 by hand. One full-screen triangle; the shader undoes the camera and walks down to the first cell top.
 // It writes the depth of what it found, so that the mesh layer's real shapes are hidden by raised cells, and it takes their shadows.
 import { DEPTH, SHADE, withParts } from "./mesh.js";
+import { noise } from "./hexes.js";
 const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D uId,uHt,uTab,uWood; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uBaize,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
+uniform sampler2D uId,uHt,uTab,uWood,uShore; uniform float uWater; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uBaize,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
 #ifdef MARCH
 uniform float uSunK;
 #endif
@@ -72,6 +73,11 @@ vec3 face(vec2 p,int id,float foot){
 #endif
   vec4 t2=tab(id,2),t3=tab(id,3); int kd=int(t2.r*255.+.5); vec2 q=(p-vec2(t3.r+t3.g*256.,t3.b+t3.a*256.)*15.9375)/uCell; float fm=0.;
   if(kd==1){ c=mix(c,uSea.rgb,uSea.a); c=mix(c,uCont.rgb,uMore.w*.22*max(hatch(p.x*uS,40.*uS),hatch(p.y*uS,40.*uS))); } // styles hook: the sea in a colour of the style's, and a sparse grid on it
+  // p76 (desktop): the sea as one body of water. sd: how far the land is, from a picture made once (0 at the coast, 1 far out)
+  if(kd==1&&uWater>0.){ float sd=texture(uShore,p/uSize).r,shelf=1.-smoothstep(0.,.85,sd);
+    c=mix(c,dot(c,vec3(.3,.59,.11))*vec3(.62,.9,1.12),.35); c=mix(c*vec3(.66,.78,.88),mix(c,vec3(.52,.76,.8),.22),shelf); // water's own blue whatever the style's sea; deep away from the land, a paler shelf along the coast
+    c*=1.+.07*(nz(p*vec2(.03,.05))-.5)+.04*(nz(p*.11+3.)-.5); // slow swells across the cells, so it reads as water, not tiles
+    c=mix(c,vec3(.93,.96,.94),.6*(1.-smoothstep(.015,.06,sd))); } // a pale line of foam where it meets the land
   if(kd>1){ float sd=t2.g,rim=kd>5?1.:smoothstep(.93,.78,max(abs(q.x),abs(q.x)*.5+abs(q.y)*.866)/.866); fm=form(kd,p,q,sd);
     g+=vec2(form(kd,p+vec2(1.,0.),q+vec2(1.,0.)/uCell,sd)-fm,form(kd,p+vec2(0.,1.),q+vec2(0.,1.)/uCell,sd)-fm)*rim*(kd==3?.5:kd>5?.2:.16);
     c*=mix(1.,kd==2?.84+.24*fm:kd==3?.66+.42*fm:kd==5?1.04-.16*fm:.86+.22*fm,rim); if(kd==5) c=mix(c,vec3(.96,.97,.95),.35*rim*(1.-fm)*grain(floor(q*3.6+sd)*7.)); }
@@ -100,8 +106,9 @@ vec3 face(vec2 p,int id,float foot){
     float l=dot(a.rgb,vec3(.2126,.7152,.0722)); c=mix(c,l>.45?uInk:uPale,pattern(vec2(d.x*uYaw.x-d.y*uYaw.y,(d.x*uYaw.y+d.y*uYaw.x)*uTilt.x),s%6)*(l>.45?.32:.27)); }
   // borders: a firm line where the owner changes, a faint one between cells of one owner.
   // Owned land is ringed by an ink line and a paper line, whatever its colour: paper outside where it meets dark sea, else ink.
-  float w=max(1.6,foot*1.1)*uMark.z,px=foot*uDpr,r2=owned?max(w*2.6,min(px*3.2,uCell*.2)):w*2.6; bool edge=false,own=false,land=false,them=false,dark=false;
-  for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r2); if(n!=id){ edge=true; float o2=tab(max(n,0),0).a; if(n<=0||abs(o2-a.a)>.002){ own=true; if(n>0&&o2<.99) them=true; if(n>0&&o2>.99&&dot(tab(n,0).rgb,vec3(.3,.6,.1))<.42) dark=true; } if(n>0){ float m=tab(n,1).a; if((m>.99)!=(b.a>.99)) own=true; else if(abs(m-b.a)>.002) land=true; } } }
+  float w=max(1.6,foot*1.1)*uMark.z,px=foot*uDpr,r2=owned?max(w*2.6,min(px*3.2,uCell*.2)):w*2.6; bool edge=false,own=false,land=false,them=false,dark=false,dry=false;
+  for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r2); if(n!=id){ edge=true; if(n<=0||int(tab(n,2).r*255.+.5)!=1) dry=true; float o2=tab(max(n,0),0).a; if(n<=0||abs(o2-a.a)>.002){ own=true; if(n>0&&o2<.99) them=true; if(n>0&&o2>.99&&dot(tab(n,0).rgb,vec3(.3,.6,.1))<.42) dark=true; } if(n>0){ float m=tab(n,1).a; if((m>.99)!=(b.a>.99)) own=true; else if(abs(m-b.a)>.002) land=true; } } }
+  if(kd==1&&uWater>0.&&!dry) edge=false; // p76: no line between two cells of sea
   if(own){ bool near=false; float r1=owned?max(w*1.5,min(px*1.8,uCell*.11)):w*1.5; for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r1); if(n!=id) near=true; }
     if(owned) c=near!=dark?uInk*.5:mix(c,uPale,dark?.9:.6);
     // beside owned land only the owned side draws the edge, so the ink meets the ground as it is
@@ -147,6 +154,59 @@ void main(){
   gl_FragDepth=dep(p,z);
   if(uTable>0.) c*=1.-(1.+uGrade.w)*dot(uv/uView,uv/uView);
   o=vec4(c*uGrade.rgb,1.); }`;
+
+/**
+ * p76: a cell picture's ids and heights with the thin gaps between two cells of sea filled with sea (the gap takes one of their
+ * numbers), so the water reads as one body; land keeps its gaps. Makes copies; m is not changed.
+ */
+export function joinSea(m, cells, reach = 3) {
+  const { w, h, hw, hh } = m, ids = m.ids.slice(), height = m.height.slice(), wet = (k) => { const id = m.ids[k]; return id > 0 && cells[id - 1]?.kind === 1 ? id : 0; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x;
+    if (m.ids[k]) continue;
+    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) { // sea on both sides along one line, within a few pixels
+      let a = 0, b = 0;
+      for (let r = 1; r <= reach && !(a && b); r++) {
+        const x1 = x + dx * r, y1 = y + dy * r, x2 = x - dx * r, y2 = y - dy * r;
+        if (!a && x1 >= 0 && x1 < w && y1 >= 0 && y1 < h) a = wet(y1 * w + x1);
+        if (!b && x2 >= 0 && x2 < w && y2 >= 0 && y2 < h) b = wet(y2 * w + x2);
+      }
+      if (a && b) { ids[k] = a; break; }
+    }
+  }
+  for (let y = 0; y < hh; y++) for (let x = 0; x < hw; x++) {
+    const k = y * 2 * w + x * 2;
+    if (!m.ids[k] && ids[k]) height[y * hw + x] = Math.max(0, Math.min(255, 20 + 5 * noise((x * 2) / 12, (y * 2) / 5) + 2 * noise((x * 2) / 5 + 9, (y * 2) / 4))); // the sea's low swell, as hexes.js makes it
+  }
+  return { ids, height };
+}
+/**
+ * p76: the distance from land of every point of a cell picture m ({ w, h, ids, R }), as bytes: 0 on land and at the coast, rising to
+ * 255 at `reach` cell radii out to sea; the table (id 0) counts as far. cells[i].kind 1 is sea. A two-pass chamfer walk (3 and 4).
+ */
+export function shoreField(m, cells, reach = 1.8) {
+  const { w, h, ids } = m, n = w * h, BIG = 1e9, d = new Float64Array(n);
+  for (let k = 0; k < n; k++) { const id = ids[k]; d[k] = id > 0 && cells[id - 1]?.kind !== 1 ? 0 : BIG; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x;
+    if (!d[k]) continue;
+    let v = d[k];
+    if (x > 0) v = Math.min(v, d[k - 1] + 3);
+    if (y > 0) { v = Math.min(v, d[k - w] + 3); if (x > 0) v = Math.min(v, d[k - w - 1] + 4); if (x < w - 1) v = Math.min(v, d[k - w + 1] + 4); }
+    d[k] = v;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const k = y * w + x;
+    if (!d[k]) continue;
+    let v = d[k];
+    if (x < w - 1) v = Math.min(v, d[k + 1] + 3);
+    if (y < h - 1) { v = Math.min(v, d[k + w] + 3); if (x < w - 1) v = Math.min(v, d[k + w + 1] + 4); if (x > 0) v = Math.min(v, d[k + w - 1] + 4); }
+    d[k] = v;
+  }
+  const out = new Uint8Array(n), far = Math.max(1, m.R * reach * 3);
+  for (let k = 0; k < n; k++) out[k] = Math.min(255, Math.round((d[k] / far) * 255));
+  return out;
+}
 
 export class Painter {
   constructor(canvas) {
@@ -235,6 +295,25 @@ export class Painter {
     g.generateMipmap(g.TEXTURE_2D);
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR], [g.TEXTURE_WRAP_S, g.MIRRORED_REPEAT], [g.TEXTURE_WRAP_T, g.MIRRORED_REPEAT]]) g.texParameteri(g.TEXTURE_2D, k, v);
   }
+  /**
+   * p76 (desktop): how far each point of the board is from land, in one picture made once (0 on the coast, 255 a little over two
+   * cells out), for the sea drawn as water. Sea is a cell of kind 1; the table (no cell) is neither. A two-pass chamfer walk.
+   */
+  shore(cells) {
+    const m = this.m, g = this.g, key = cells.map((c) => (c.kind === 1 ? 1 : 0)).join("");
+    if (this.shoreKey === key) return;
+    this.shoreKey = key;
+    // the thin gaps between two cells of sea are sea too, in the cell picture and the height picture, so the water is one body
+    const { ids, height } = joinSea(m, cells);
+    g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+    g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.textures[0]); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, m.w, m.h, g.RG, g.UNSIGNED_BYTE, new Uint8Array(ids.buffer));
+    g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.textures[1]); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, m.hw, m.hh, g.RED, g.UNSIGNED_BYTE, height);
+    g.activeTexture(g.TEXTURE5);
+    if (!this.shoreTex) { this.shoreTex = g.createTexture(); g.bindTexture(g.TEXTURE_2D, this.shoreTex); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); }
+    else g.bindTexture(g.TEXTURE_2D, this.shoreTex);
+    g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+    g.texImage2D(g.TEXTURE_2D, 0, g.R8, m.w, m.h, 0, g.RED, g.UNSIGNED_BYTE, shoreField(m, cells));
+  }
   /** Send the cells' colours and states. `cells[i]`: rgb 0 to 255, owner (-1 for none), top, glow and wet 0 to 1, kind of ground. */
   send(cells) {
     const T = this.table, g = this.g;
@@ -261,6 +340,7 @@ export class Painter {
     f4("uRim", sf.rim); f4("uCont", sf.contour); f4("uSea", sf.sea); g.uniform4f(u.uMore, sf.own, sf.wood, sf.spacing, st.grid); g.uniform4f(u.uGrade, ...o.style.grade); g.uniform3f(u.uTone, st.tone[0] / 255, st.tone[1] / 255, st.tone[2] / 255);
     g.uniform3f(u.uBaize, st.baize[0] / 255, st.baize[1] / 255, st.baize[2] / 255); g.uniform3f(u.uRule, st.rule[0] / 255, st.rule[1] / 255, st.rule[2] / 255); g.uniform2f(u.uWoodK, st.wood[0], st.wood[1]);
     g.uniform1i(u.uId, 0); g.uniform1i(u.uHt, 1); g.uniform1i(u.uTab, 2); g.uniform1i(u.uWood, 3);
+    if (u.uWater) { g.uniform1f(u.uWater, o.water && this.shoreTex ? 1 : 0); g.uniform1i(u.uShore, 5); if (this.shoreTex) { g.activeTexture(g.TEXTURE5); g.bindTexture(g.TEXTURE_2D, this.shoreTex); } } // p76
     g.uniform2f(u.uSize, m.w, m.h); g.uniform2f(u.uView, cam.W, cam.H); g.uniform2f(u.uMid, cam.mx, cam.my); g.uniform2f(u.uC, cam.cx, cam.cy);
     g.uniform2f(u.uYaw, cam.cw, cam.sw); g.uniform2f(u.uTilt, cam.ct, cam.st); g.uniform2f(u.uLight, o.style.sun[0], o.style.sun[1]);
     g.uniform1f(u.uS, cam.s); g.uniform1f(u.uQ, cam.q); g.uniform1f(u.uDpr, dpr); g.uniform1f(u.uUnit, o.unit); g.uniform1f(u.uMost, o.most); g.uniform1f(u.uRelief, o.relief); g.uniform1f(u.uTime, o.time); g.uniform1f(u.uPat, o.pat ? 1 : 0); g.uniform1f(u.uCell, m.R); g.uniform1f(u.uBev, o.bevel); g.uniform1f(u.uSlab, m.R < 20 ? 0 : 1); g.uniform1f(u.uTable, o.table ? 1 : 0); // cells too small for a rim of their own are bevelled only where the land's owner or height changes

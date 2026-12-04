@@ -9,6 +9,14 @@ import { HIGH_SLOW, TIERS, TIER_KEY, chooseTier, tiersFor } from "../src/map/tie
 export const firstKind = (host = globalThis) => (host.bridge ? "desktop" : "web");
 /** Where the page runs, once the bridge has answered: "desktop" or "web". */
 export const kindReady = (b = bridge) => Promise.resolve().then(() => b.info()).then((i) => (i?.kind === "desktop" ? "desktop" : "web"), () => "web");
+/** p76: is this the desktop app? f(yes) at once by the first guess, and again if the bridge's answer differs. Returns the guess.
+ *  The desktop board pass (docs/plans/unified-ui.md 11) changes only the app's boards; the website's stay as they are. */
+export function onDesk(f, host = globalThis, b = bridge) {
+  const first = firstKind(host) === "desktop";
+  f(first);
+  kindReady(b).then((k) => { if ((k === "desktop") !== first) f(k === "desktop"); });
+  return first;
+}
 
 /** localStorage, or nothing when the browser keeps nothing. */
 export const kept = (ls = globalThis.localStorage) => ({

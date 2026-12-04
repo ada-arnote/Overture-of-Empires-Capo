@@ -9,6 +9,10 @@ import { STYLES, STYLE_KEY, groundOf, wear } from "../src/map/style.js";
 import { TILE_PAL, TILE_SLOT, TOP, shapesOf, spotOf, tileModels } from "../src/map/tilemodels.js";
 import { KINDS } from "../src/games/tile/tiles.js";
 import { TINTS, cellOf, plate, squareBoard, wedges } from "./squareboard.js";
+// p76: the desktop board pass: the camera frames the countryside, a see-through tile under the pointer, the shared rings
+import { ringRound } from "../src/map/marks.js";
+import { tileFrame } from "../src/map/view.js";
+import { onDesk } from "./render.js";
 
 const U = 64, TILT = (40 * Math.PI) / 180, NEAR = 0.5, KEY_SLOW = "capo-3d-slow";
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -51,6 +55,8 @@ function tabletop(T, stage, o) {
   stage.append(cv, over);
   const meshes = new Meshes(g, tileModels(KINDS)), cam = new Camera(), root = document.documentElement, night = matchMedia("(prefers-color-scheme: dark)");
   let room = { left: 0, right: 0, top: 0, bottom: 0 }, W = 1, H = 1, dpr = 1, manual = false, places = [], ghost = null, drop = 0, still = false, raf = 0, shown = 0, alive = true;
+  // p76 (desktop only): desk, the pass is on; hand, the tile in hand ({ k, seat, rot(x, y) }) for the preview; over, the lit place under the pointer
+  let desk = false, hand = null, over0 = null;
   const lamp = () => ((root.dataset.theme ? root.dataset.theme === "dark" : night.matches) ? "lamp" : "day");
   const lost = (e) => { e.preventDefault(); alive = false; o.lost?.(); };
   cv.addEventListener("webglcontextlost", lost);
@@ -60,10 +66,10 @@ function tabletop(T, stage, o) {
     cam.set({ W, H, ...room, tilt: TILT, yaw: 0, q: NEAR / Math.max(H, W * 0.8) });
   }
   function fit() {
-    const [x0, y0, x1, y1] = clothOf(o.state().laid); // the whole cloth in view, with a margin of table round it
+    const laid = o.state().laid, [x0, y0, x1, y1] = desk ? tileFrame(laid) : clothOf(laid); // the whole cloth in view, with a margin of table round it; p76: on the desktop, the countryside and one tile round it
     cam.set({ cx: ((x0 + x1) / 2) * U, cy: ((y0 + y1) / 2) * U });
     cam.fit([[x0 * U, y0 * U], [x1 * U, y0 * U], [x1 * U, y1 * U], [x0 * U, y1 * U]], 28);
-    cam.s = Math.min(cam.s, 110 / U);
+    cam.s = Math.min(cam.s, (desk ? Math.max(110, Math.min(W - room.left - room.right, H - room.top - room.bottom) / 4.2) : 110) / U); // p76: a first tile a quarter of the room, not a ninth
   }
   const project = (x, y, z = 0) => { cam.projectTo(x * U, y * U, z * U * cam.s); return [cam.px, cam.py]; };
   /** What stands on the table now: the tiles, the newest dropping into place, the stewards, the lit places and the tile in hand. */
@@ -83,6 +89,9 @@ function tabletop(T, stage, o) {
     }
     for (const [x, y] of places) out.push({ m: "frame", x: (x + 0.5) * U, y: (y + 0.5) * U, z: 0.2, s: U });
     if (last && t >= 1) out.push({ m: "mark", x: (last[0] + 0.5) * U, y: (last[1] + 0.5) * U, z: TOP * U + 0.6, s: U * 1.02 });
+    // p76: the tile in hand, see-through, on the lit place under the pointer, turned a way it fits there
+    const peek = desk && over0 && hand && !(ghost && ghost.x === over0[0] && ghost.y === over0[1]) ? hand.rot(over0[0], over0[1]) : -1;
+    meshes.ghosts(peek >= 0 ? [{ m: `tile${hand.k}`, x: (over0[0] + 0.5) * U, y: (over0[1] + 0.5) * U, z: 0.05 * U, s: U, t: (peek * Math.PI) / 2 }] : []);
     if (ghost) {
       const lift = 0.3 * U, gx = (ghost.x + 0.5) * U, gy = (ghost.y + 0.5) * U;
       out.push({ m: `tile${ghost.k}`, x: gx, y: gy, z: lift, s: U, t: (ghost.r * Math.PI) / 2 });
@@ -134,7 +143,11 @@ function tabletop(T, stage, o) {
         plate(ctx, ...project(x + 0.5 + dx, y + 0.5 + dy, TOP + 0.3), m, T.NAMES, T.RGB, s);
       }
     }
-    if (ghost) {
+    const square = (x, y, z = 0.01) => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => project(x + u, y + v, z));
+    if (desk) { // p76: the shared marks: the lit place under the pointer ringed, the chosen place ringed heavier
+      if (over0 && !(ghost && ghost.x === over0[0] && ghost.y === over0[1])) ringRound(ctx, square(...over0));
+      if (ghost) ringRound(ctx, square(ghost.x, ghost.y), true);
+    } else if (ghost) {
       ctx.strokeStyle = "rgba(255, 244, 214, .95)"; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]);
       ctx.beginPath();
       [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], i) => { const [px, py] = project(ghost.x + u, ghost.y + v, 0.01); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
@@ -156,7 +169,7 @@ function tabletop(T, stage, o) {
     else { const [a, b] = [...down.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); if (drag) drag.moved = true; }
   };
   cv.onpointermove = (e) => {
-    if (!down.has(e.pointerId)) return;
+    if (!down.has(e.pointerId)) { if (desk && e.pointerType !== "touch") peekAt(e.offsetX, e.offsetY); return; } // p76: the preview follows the pointer
     const was = down.get(e.pointerId);
     down.set(e.pointerId, [e.offsetX, e.offsetY]);
     if (down.size >= 2) { const [a, b] = [...down.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 0) zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; return; }
@@ -178,6 +191,14 @@ function tabletop(T, stage, o) {
     }
     if (!down.size) drag = null;
   };
+  /** p76: the lit place under a screen point, at the table's height, becomes the preview's place (or none). */
+  function peekAt(sx, sy) {
+    const [lx, ly] = under(sx, sy, 0), cx = Math.floor(lx), cy = Math.floor(ly), hit = places.some(([x, y]) => x === cx && y === cy) ? [cx, cy] : null;
+    if (String(hit) === String(over0)) return;
+    over0 = hit; cv.style.cursor = hit || !desk ? "pointer" : "grab"; redraw();
+  }
+  cv.addEventListener("pointerleave", () => { if (over0) { over0 = null; redraw(); } });
+  onDesk((on) => { desk = on; over0 = null; if (!manual) fit(); redraw(); });
   cv.onwheel = (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.offsetX, e.offsetY); };
   const resized = () => { size(); if (!manual) fit(); draw(); };
   addEventListener("resize", resized);
@@ -192,8 +213,8 @@ function tabletop(T, stage, o) {
       draw();
       return drop ? 280 : 0;
     },
-    light(cells, { ghost: gh = null } = {}) { places = cells; ghost = gh; redraw(); },
-    clear() { places = []; ghost = null; redraw(); },
+    light(cells, { ghost: gh = null, hand: hd = null } = {}) { places = cells; ghost = gh; hand = hd; if (over0 && !cells.some(([x, y]) => x === over0[0] && y === over0[1])) over0 = null; redraw(); }, // p76: hand, the tile in hand, for the preview
+    clear() { places = []; ghost = null; hand = null; over0 = null; redraw(); },
     zoom(f) { if (!f) { manual = false; fit(); draw(); return; } zoomAt(f, (room.left + W - room.right) / 2, (room.top + H - room.bottom) / 2); },
     pan(dx, dy) { cam.set({ cx: cam.cx + (dx * W) / cam.s, cy: cam.cy + (dy * H) / cam.s }); manual = true; redraw(); },
     at(n) { const [x, y] = cellOf(n), [px, py] = project(x + 0.5, y + 0.5, TOP); return { x: px, y: py }; },
