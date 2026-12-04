@@ -121,16 +121,17 @@ export function stageLinks(out, s, m, show) {
 }
 
 /** The links drawn flat, for the Flat look: a dark edge and the seat's colour, under the numbers and houses. */
-export function drawLinks(ctx, cam, m, show, unit, spots, size) {
-  const w = Math.min(10, Math.max(3, size * 0.11));
+export function drawLinks(ctx, cam, m, show, unit, spots, size, numbered = null) {
+  const w = numbered ? Math.min(12, Math.max(4.5, size * 0.17)) : Math.min(10, Math.max(3, size * 0.11));
   ctx.lineCap = "round";
   for (const s of spots) {
     if (s.kind !== "route" || !s.joins) continue;
     for (const j of s.joins) {
-      const e = linkEnds(m, s.at, j.to, j.lane, j.of);
-      cam.projectTo(e.x0, e.y0, show[s.at].top * unit); const x = cam.px, y = cam.py;
-      cam.projectTo(e.x1, e.y1, show[j.to].top * unit);
+      const e = linkEnds(m, s.at, j.to, j.lane, j.of), cut = (i) => (numbered?.has(i) ? (m.R * 0.42) / e.l : 0), a = cut(s.at), b = 1 - cut(j.to); // numbered: a link stops at a number's disc, which stands under it
+      cam.projectTo(e.x0 + (e.x1 - e.x0) * a, e.y0 + (e.y1 - e.y0) * a, show[s.at].top * unit); const x = cam.px, y = cam.py;
+      cam.projectTo(e.x0 + (e.x1 - e.x0) * b, e.y0 + (e.y1 - e.y0) * b, show[j.to].top * unit);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cam.px, cam.py);
+      if (numbered) { ctx.lineWidth = w + 7; ctx.strokeStyle = "rgba(253,246,228,.8)"; ctx.stroke(); } // a pale halo, so it reads on dark ground too
       ctx.lineWidth = w + 3; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = w; ctx.strokeStyle = `rgb(${j.rgb})`; ctx.stroke();
     }
   }

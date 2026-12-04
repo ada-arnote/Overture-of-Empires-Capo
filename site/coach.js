@@ -42,9 +42,9 @@ export function coach(T, L, key, go) {
   function float() { if (box.parentNode !== document.body) document.body.append(box); box.style.left = `${Math.round((innerWidth - box.offsetWidth) / 2)}px`; box.style.top = `${Math.round(Math.max(8, (innerHeight - box.offsetHeight) / 2))}px`; }
   /** A control the step asks for, in the move panel: scrolled into sight below the lesson, which stays at the panel's top. */
   function show(e) {
-    const act = document.getElementById("act");
+    const panel = document.getElementById("act"), inner = e.closest?.(".act-scroll"), act = inner && inner.scrollHeight > inner.clientHeight ? inner : panel; // docked (G.dock): the lists scroll on their own
     if (!act || !act.contains(e) || act.scrollHeight <= act.clientHeight) return;
-    const a = act.getBoundingClientRect(), r = e.getBoundingClientRect(), top = box.getBoundingClientRect().bottom + 8;
+    const a = act.getBoundingClientRect(), r = e.getBoundingClientRect(), top = act === inner ? a.top + 8 : box.getBoundingClientRect().bottom + 8;
     if (r.bottom > a.bottom - 8) act.scrollTop += r.bottom - a.bottom + 8;
     else if (r.top < top) act.scrollTop -= top - r.top;
   }

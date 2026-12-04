@@ -15,7 +15,8 @@ test("the app and the website each get their own words", () => {
   assert.equal(web.here, "in this browser");
   assert.equal(app.brand, "Overture of Empires");
   assert.equal(web.brand, "Overture of Empires: Capo");
-  assert.equal(app.home, "home.html"); // overture://app/site/home.html, beside the table pages
+  assert.equal(app.home, "../site/home.html"); // the app's Home: the app opens the built table pages in play/, the source ones are in site/
+  for (const page of ["overture://app/play/glass.html", "overture://app/site/glass.html"]) assert.equal(new URL(app.home, page).href, "overture://app/site/home.html", page);
   assert.equal(web.home, "./");
   assert.equal(app.keeper, "The app");
   assert.equal(web.site, "this site");

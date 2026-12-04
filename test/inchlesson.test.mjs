@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { createMatch } from "../src/core/index.js";
 import { inch, liveBoardFor } from "../src/games/inch/rules.js";
 import { CARDS, INKS, MARKS, NONE, PLACES, agesOf, bordersOf, cardDue, markDue, maxOf } from "../src/games/inch/live.js";
-import { LESSON, STEPS, rivalsBeside, terms } from "../src/games/inch/lesson.js";
+import { LESSON, STEPS, rivalsBeside, takeable, terms } from "../src/games/inch/lesson.js";
 
 const page = (f) => readFileSync(new URL(`../site/${f}`, import.meta.url), "utf8");
 
@@ -22,7 +22,7 @@ const DO = {
   start: (p) => ({ do: "spawn", at: p.starts[p.human] }),
   spread: () => ({ do: "attack", to: NONE, pct: 40 }),
   meet: grow, age: grow, seal: grow,
-  attack: (p, b) => ({ do: "attack", to: rivalsBeside(p, b)[0], pct: 60 }),
+  attack: (p, b) => (takeable(p, b).length ? { do: "attack", to: takeable(p, b)[0], pct: 60 } : grow(p, b)), // only a neighbour weaker than you, as the lesson points
   mark: () => ({ do: "mark", mark: "full" }),
   card: () => ({ do: "card", card: "wind" }),
 };
@@ -38,8 +38,8 @@ function play(seed = LESSON.seed) {
     ev = [];
     const mv = DO[s.id]?.(p, b);
     if (mv && m.legal().some((x) => JSON.stringify(x) === JSON.stringify(mv))) ev.push(...m.play(mv));
-    else if (mv && DO[s.id] !== grow) assert.fail(`step ${s.id}: ${JSON.stringify(mv)} cannot be played`);
-    const pace = s.pace?.(m.position);
+    else if (mv && DO[s.id] !== grow && s.id !== "attack") assert.fail(`step ${s.id}: ${JSON.stringify(mv)} cannot be played`);
+    const pace = s.pace?.(m.position, b);
     if (pace === "hold" || p.phase !== "play" || m.position.over) continue; // held, or the clock waits for the first order
     for (let n = typeof pace === "number" ? pace : 1; n > 0; n -= 4) m.play({ do: "tick", n: Math.min(4, n) });
   }
@@ -68,7 +68,7 @@ test("a scripted newcomer completes every step, in order, and is still in the ga
 
 test("the lesson holds the clock while a step is read or a choice waits, and runs it fast through the waits", () => {
   const pace = Object.fromEntries(STEPS.map((s) => [s.id, s.pace?.({})]));
-  for (const id of ["front", "mark", "card", "win"]) assert.equal(pace[id], "hold", id);
+  for (const id of ["spread", "front", "mark", "card", "win"]) assert.equal(pace[id], "hold", id);
   for (const id of ["meet", "age", "seal"]) assert.ok(pace[id] > 1, id);
   for (const s of STEPS) assert.ok(s.tells || typeof s.done === "function", `${s.id}: done on the board, or read`);
   // the waits end by themselves: Age II's mark and Age III's card come due as the clock reaches them

@@ -12,7 +12,7 @@ const KINDS = { route: "Route", depot: "Depot", town: "Town", harbour: "Harbour"
 const PLAN = { harvest: "Harvest: two each of the two goods you hold least", works: "Works: two free routes", toll: "Toll: move the gate and take a good", seal: "Seal: a point" };
 const AWARDS = { road: "Great Road", warden: "Toll Warden" };
 const BUILDS = { route: ["Route"], depot: ["Depot", "1 point"], town: ["Town", "2 points, on a depot"], harbour: ["Harbour", "on a depot by the sea"], plan: ["Plan"] };
-let kind = "depot", where = null;
+let kind = "depot", where = null, seenKind = null;
 /** Spoilage: the goods chosen to lose, by good, played one move at a time once confirmed (spoiling while they are). */
 let lose = [0, 0, 0, 0], spoiling = false;
 /** The spoil moves for a choice of goods, in order: one { do: "spoil", good } for each good to lose. */
@@ -213,6 +213,7 @@ if (tag) tag.textContent = `A settle-and-trade game. Roll for goods, build, trad
 createTable({
   game: glass, key: "glass", title: "Grain and Glass", won: "The island's trade is yours.", outOf: () => false /* nobody is knocked out of a trading game */, seats: [2, 3, 4, 5, 6], normal: 3, lengths: [], pace: () => 420,
   unit: "Points", cellsOf: pointsOf, goalOf, nameOf, landOf: (p) => goalOf(p) + 3, choose, thinking, lesson: LESSON,
+  dock: true, // the move panel: one scrolling part, its end row below it (table.js)
   stands: "That move stands: a roll, a draw or a steal, once seen, is not taken back.", // take back stops here (table.js)
   roundText: (p, wide = innerWidth > 820) => (p.over ? null : `Round ${p.round}${p.classic ? "" : `${wide ? " of " : "/"}${p.rounds}`}, ${goalOf(p)}${wide ? " points" : ""} to win`), // the goal in view all game
   about: {
@@ -252,6 +253,7 @@ createTable({
     if (e.kind === "award") return `${who} takes the ${AWARDS[e.what]} (${e.n} ${e.what === "road" ? "routes joined" : "tolls"})${e.from === NONE ? "" : ` from ${NAMES[e.from]}`}.`;
     if (e.kind === "depot") return `${who} builds a depot at ${at(e.at)}.`;
     if (e.kind === "town") return `${who} makes ${at(e.at)} a town.`;
+    if (e.kind === "route") return `${who} builds a ${e.sea ? "sea route" : "route"} at ${at(e.at)}.`;
     if (e.kind === "harbour") return `${who} builds a harbour at ${at(e.at)}.`;
     if (e.kind === "toll") return `${who} moves the toll gate to ${at(e.at)}${e.from === NONE ? "" : ` and takes 1 ${GOODS[e.good]} from ${NAMES[e.from]}`}.`;
     if (e.kind === "plan") return e.seal ? `${who} draws a seal: a point.` : `${who} draws a plan.`;
@@ -279,7 +281,7 @@ createTable({
       era: "medieval", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
       cells: b.cells, rough: none, sea, picture, terrain: (i) => (sea[i] ? 1 : p.good[i] === WASTE ? 6 : [2, 4, 3, 5][p.good[i]]), ground: (i) => (sea[i] ? SEA : p.good[i] === WASTE ? WASTEG : TILE[p.good[i]]),
       owner: () => b.cells.map(() => NONE),
-      reading: { goods: (i) => (p.land[i] && p.good[i] !== WASTE ? p.good[i] : -1), colours: TILE, key: GOODS.map((name, k) => ({ name, rgb: TILE[k] })) }, // reading hook (p10-reading)
+      reading: { goods: (i) => (p.land[i] && p.good[i] !== WASTE ? p.good[i] : -1), colours: TILE, key: GOODS.map((name, k) => ({ name, rgb: TILE[k] })), bold: true }, // reading hook (p10-reading); bold: routes and buildings large and outlined in every look
       pieces() {
         const q = T.match.position, out = [], joins = links(q);
         q.land.forEach((l, at) => {
@@ -380,6 +382,7 @@ createTable({
     $("end").hidden = p.phase !== "main";
     $("end").onclick = () => { if (T.ready()) T.play({ do: "end" }); };
     T.board.light(list.filter((x) => x.at !== undefined).map((x) => x.at), { aim: m?.at ?? -1 });
+    if (kind !== seenKind) { seenKind = kind; [$("desk"), $("wheres")].find((e) => !e.hidden)?.scrollIntoView({ block: "nearest" }); } // a new choice brings its rows into view, clear of the row below
   },
   listing: (T) => { const p = T.match.position; return { head: ["Hex", "Gives", "In 36 rolls", "Port", "Built"], rows: p.land.map((l, i) => i).filter((i) => p.land[i]).map((i) => [nameOf(p, i), yieldOf(p, i) || "waste", pips(p, i), p.port[i] === NONE ? "" : portText(p.port[i]), [p.depot[i] !== NONE && `${NAMES[p.depot[i]]}'s ${p.town[i] ? "town" : "depot"}`, p.route[i].length && `routes: ${p.route[i].map((s) => NAMES[s]).join(", ")}`, p.gate === i && "the toll gate"].filter(Boolean).join("; ")]) }; },
   changed: (T) => { where = null; card(T); },

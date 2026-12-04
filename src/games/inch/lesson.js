@@ -10,17 +10,19 @@ export const LESSON = { seed: "inch lesson 1", options: { style: "custom", live:
 
 /** The neighbours of yours that are nations, not empty land. */
 export const rivalsBeside = (p, b) => [...bordersOf(p, b)[p.human]].filter((o) => o !== NONE);
+/** The neighbours you can take now: nations beside you with less strength than yours, the weakest first. The lesson points only at these. */
+export const takeable = (p, b) => rivalsBeside(p, b).filter((o) => p.troops[o] < p.troops[p.human]).sort((x, y) => p.troops[x] - p.troops[y]);
 const mine = (ev, p, f) => ev.some((e) => e.seat === p.human && f(e));
 
 /**
  * The steps, in order. done(p, b, events): the player did it (events are what their own orders did since the last look);
- * pace(p): the clock meanwhile; tells: a step that is only read, and goes on with Next.
+ * pace(p, b): the clock meanwhile ("hold" while a step is read and its move is chosen); tells: a step that is only read, and goes on with Next.
  */
 export const STEPS = [
   { id: "start", done: (p) => p.phase === "play" },
-  { id: "spread", done: (p, b, ev) => mine(ev, p, (e) => e.kind === "attack" && e.to === NONE) || p.attacks.some((a) => a.by === p.human && a.to === NONE) || p.land[p.human] > 7 },
+  { id: "spread", pace: () => "hold", done: (p, b, ev) => mine(ev, p, (e) => e.kind === "attack" && e.to === NONE) || p.attacks.some((a) => a.by === p.human && a.to === NONE) || p.land[p.human] > 7 },
   { id: "meet", pace: () => 4, done: (p, b) => rivalsBeside(p, b).length > 0 },
-  { id: "attack", done: (p, b, ev) => mine(ev, p, (e) => e.kind === "attack" && e.to !== NONE) || p.attacks.some((a) => a.by === p.human && a.to !== NONE) },
+  { id: "attack", pace: (p, b) => (b && takeable(p, b).length ? "hold" : undefined), done: (p, b, ev) => mine(ev, p, (e) => e.kind === "attack" && e.to !== NONE) || p.attacks.some((a) => a.by === p.human && a.to !== NONE) },
   { id: "front", tells: true, pace: () => "hold" },
   { id: "age", pace: () => 8, done: (p) => markDue(p) || p.mark[p.human] >= 0 },
   { id: "mark", pace: () => "hold", done: (p) => p.mark[p.human] >= 0 },

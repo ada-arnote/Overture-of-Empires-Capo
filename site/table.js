@@ -66,6 +66,10 @@ const FAMILY = {
   inch: "real-time territory games played in a browser, where borders creep across a map as strength grows",
 };
 /** The save promise, said beside the save controls. */
+/** Where All games goes: the app's Home in the app; on the website, where the title page's own link goes (site/ and the built play/ copy differ). */
+const homeHref = () => { const w = wording(), a = document.querySelector("#title .links a[data-web]"); return w.app ? w.home : a?.dataset.web || w.home; };
+/** What Play does while Choose your own is open. */
+const OWN = "Play starts the game as chosen below.";
 const SAVED = () => `Your games are kept only ${wording().here} and are never sent anywhere. Save to a file to keep a copy or move it.`;
 const familyLine = (key) => FAMILY[key] && `Inspired by the family of games such as ${FAMILY[key]}. Not affiliated with or endorsed by the makers of any of them: the rules text, names and art are our own.`;
 const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* files still work */ } };
@@ -206,6 +210,8 @@ export function createTable(G) {
   $("choice").querySelector(".go")?.prepend(back);
   // the finished game, move by move: every game replays from its seed and moves, so any moment of it can be shown again
   const story = el("div", undefined, "story"), storyRange = el("input"), storyAt = el("output"), storyHead = el("label", "The game again, move by move", "cap"), storyRow = el("div", undefined, "story-row");
+  // G.dock (Grain and Glass): on a wide screen the move's lists scroll as one part, and the row that ends a move stands below it, never over it
+  if (G.dock) { const c = $("choice"), body = el("div", undefined, "act-scroll"); body.append(...[...c.children].filter((e) => !e.classList.contains("go"))); c.prepend(body); document.body.classList.add("docked"); }
   const storyBack = el("button", "‹", "quiet"), storyOn = el("button", "›", "quiet");
   Object.assign(storyRange, { type: "range", min: "0", step: "1", id: "story" });
   storyHead.htmlFor = "story";
@@ -333,7 +339,7 @@ export function createTable(G) {
     // the move panel (with the lesson and the news in it) keeps a column of its own, so nothing floats on the board
     else if (side()) free = { left: 0, right: innerWidth - r("act").left + 4, top: r("seats").bottom + 2, bottom: 2 };
     // layout hook (p12-layout): a wide map opens whole, right of the move panel; the record of what happened floats above it (below)
-    else if (wide && atlas) free = { left: 372 * z, right: 16, top: r("seats").bottom + 2, bottom: 4 };
+    else if (wide && atlas) free = { left: document.body.classList.contains("shut") ? r("act").right + 16 : 372 * z, right: 16, top: r("seats").bottom + 2, bottom: 4 }; // a folded panel gives the map its room
     else if (wide) free = { left: 232 * z, right: 372 * z, top: 12 + 74 * z, bottom: 6 };
     else { const top = r("seats").bottom + 2, sheet = Math.round(Math.max(innerHeight * 0.26, innerHeight - top - innerHeight * BOARD)); document.body.style.setProperty("--act", `${sheet}px`); free = { left: 0, right: 0, top, bottom: sheet + BAND }; }
     if (!T.demo) Object.assign(free, { at: focus(), phone: phone() }); // the opening view centres on your land when it is zoomed in
@@ -788,7 +794,7 @@ export function createTable(G) {
     // what next: the same three in the same places every time, then two smaller ones
     const go = el("div", undefined, "go ends"), all = el("a", "All games", "quiet"), change = el("button", "Change setup", "quiet"), again = el("button", "Rematch", "main");
     const minor = el("div", undefined, "go minor"), look = el("button", "See the board", "text"), steps = el("button", "Step through the game", "text"), copyIt = el("button", "Copy result", "text"), text = resultText(G.title, rows);
-    all.href = wording().home; // words hook: the app's Home, or the website's front page
+    all.href = homeHref(); // words hook: the app's Home, or the website's front page
     change.type = again.type = look.type = steps.type = copyIt.type = "button";
     steps.onclick = () => { closeSheet(); panel(); moment(0); storyRange.focus(); };
     again.onclick = () => { closeSheet(); restart(); };
@@ -974,7 +980,7 @@ export function createTable(G) {
     for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || none || !!G.alone?.(setup.style, setup.extra);
     // gate hook: a game the target leaves out keeps Play in reach, marked unavailable, and says why under it
     if (none) { $("quick").setAttribute("aria-disabled", "true"); $("quick").setAttribute("aria-describedby", "preset"); } else { $("quick").removeAttribute("aria-disabled"); $("quick").removeAttribute("aria-describedby"); }
-    if (presetKids) $("preset").replaceChildren(...(none ? [el("span", WHY)] : presetKids));
+    if (presetKids) $("preset").replaceChildren(...(none ? [el("span", WHY)] : $("own").open ? [el("span", OWN)] : presetKids));
     $("start").disabled = soon || none;
     $("start").textContent = soon ? "Coming soon" : "Begin";
     $("length-line").hidden = setup.style !== "ours" || !G.lengths.length;
@@ -1074,7 +1080,9 @@ export function createTable(G) {
   const fast = () => launch(quick, quick, G.kindsOf?.(quick) || G.quickKinds?.() || ["you", ...Array(them).fill("normal")]); // fable first hook: a game may name Play's rivals
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
-  $("quick").onclick = () => { if (offer().none) return; lesson?.first(fast) || replacing(fast); };
+  // Play with Choose your own open starts the game chosen there, as Begin does: a choice in view (Rivals: Normal) is never passed over
+  $("quick").onclick = () => { if (offer().none) return; if ($("own").open && !$("start").disabled) { $("start").click(); return; } lesson?.first(fast) || replacing(fast); };
+  $("own").addEventListener("toggle", () => { if (presetKids && !offer().none) $("preset").replaceChildren(...($("own").open ? [el("span", OWN)] : presetKids)); });
   presetKids = [el("span", G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`)];
   $("preset").replaceChildren(...presetKids);
   // words hook (p21-table): the line that says whose game this is not goes to the page's foot, smaller, and stays in view there
@@ -1167,7 +1175,7 @@ export function createTable(G) {
     const w = wording(), top = $("title").querySelector(".eyebrow")?.firstChild;
     if (top?.nodeType === 3) top.nodeValue = top.nodeValue.replace(/Overture of Empires(: Capo)?/, w.brand);
     document.title = document.title.replace(/Overture of Empires(: Capo)?$/, w.brand);
-    for (const a of $("title").querySelectorAll(".links a")) if (/^(\.\/|home\.html)$/.test(a.getAttribute("href"))) a.href = w.home;
+    for (const a of $("title").querySelectorAll(".links a")) if (/^(\.\/|\.\.\/site\/|(\.\.\/site\/)?home\.html)$/.test(a.getAttribute("href"))) { if (!a.dataset.web) a.dataset.web = a.getAttribute("href"); a.href = w.app ? w.home : a.dataset.web; }
   };
   brandWords();
   wordingReady().then(brandWords);

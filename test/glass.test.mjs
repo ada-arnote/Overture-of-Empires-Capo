@@ -482,3 +482,17 @@ test("the hexes that yield are listed with the roll and kept for the board", () 
   });
   assert.ok(lit > 0);
 });
+
+test("the page: What happened tells every route built, and the board draws routes and buildings bold", async () => {
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../site/glass.js", import.meta.url), "utf8"), board = readFileSync(new URL("../src/map/board.js", import.meta.url), "utf8");
+  assert.match(page, /if \(e\.kind === "route"\) return `\$\{who\} builds a \$\{e\.sea \? "sea route" : "route"\} at \$\{at\(e\.at\)\}\.`;/, "a route has its line in the log");
+  assert.match(page, /bold: true \}/, "Grain and Glass asks for the bold pieces");
+  assert.match(board, /reading\.bold && \["route", "depot", "town"\]\.includes\(s\.kind\)\) continue;/, "the tilted looks leave them to the bold drawing");
+  // the rules do record each route, so the line has something to tell
+  const m = start(2, "classic", "route log");
+  const at = m.legal().find((x) => x.do === "depot");
+  m.play(at);
+  const ev = m.play(m.legal().find((x) => x.do === "route"));
+  assert.ok(ev.some((e) => e.kind === "route" && e.at >= 0), "a route event");
+});

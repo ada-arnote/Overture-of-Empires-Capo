@@ -160,6 +160,16 @@ dialog hr { border: 0; border-top: 1px solid var(--edge); margin: 6px 0 } #sheet
 /* the row that ends a move (End turn, the main button, Take back) stays at the panel's foot however far its lists scroll */
 #act #choice > .go, #act > #after { position: sticky; z-index: 1; bottom: calc(-1 * var(--pb)); margin: 0 calc(-1 * var(--px)) calc(-1 * var(--pb)); padding: 10px var(--px) var(--pb); background: var(--plate); box-shadow: 0 -10px 12px -10px rgba(0, 0, 0, .5); border-radius: 0 0 var(--r-2) var(--r-2) }
 #act #choice > .go:not(:last-child) { margin-bottom: 0 } /* a line after the row (Concede) scrolls up from under it */
+/* docked (G.dock): a wide screen keeps one scrolling part, and the row that ends a move below it, not over it */
+@media (min-width: 821px) {
+  body.docked:not(.side) #act:not([hidden]):has(> #choice:not([hidden])) { display: flex; flex-direction: column }
+  body.docked:not(.side) #act > * { flex: none }
+  body.docked:not(.side) #act > #choice:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column }
+  body.docked:not(.side) #act .act-scroll { flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; margin: 0 calc(-1 * var(--px)); padding: 2px var(--px) 10px; scroll-padding-block: 8px }
+  body.docked:not(.side) #act .act-scroll .strip { max-height: none; overflow: visible }
+  body.docked:not(.side) #act #choice > .go { position: static; flex: none }
+  body.docked:not(.side) #act #coach { position: static }
+}
 #act #live-go { position: sticky; z-index: 1; bottom: calc(8px - var(--pb)); box-shadow: 0 0 0 8px var(--plate), 0 2px 0 rgba(0, 0, 0, .4), inset 0 1px 0 #fff } /* real time: Send stays in view */
 /* the finished game again, move by move */
 .story { margin-bottom: var(--sp-2) } .story .cap { display: block; margin-bottom: 2px }
@@ -212,7 +222,7 @@ h1 { font-size: clamp(2.6rem, 1.1rem + 5vw, 5.5rem); line-height: 1; letter-spac
 .exps { display: grid; gap: var(--sp-2); margin-bottom: var(--sp-2) } .exp { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center } .exp button { min-width: 88px } .more .exp .about { margin: 0; line-height: 1.35 } /* an expansion and what it adds, side by side */
 #quick { min-height: 58px; font-size: 20px; letter-spacing: .04em } #preset { margin: 10px 0 4px } #own > summary { min-height: var(--tap); display: flex; align-items: center; color: var(--text-2); cursor: pointer } #own > summary::before { content: "+"; width: 1.2em; color: var(--accent) } #own[open] > summary::before { content: "\2212" } #own[open] > summary { margin-bottom: var(--sp-2) } #own .go > * { flex: 1 }
 .title .card > .text { display: block; margin: 2px 0 -6px; color: var(--accent-hi) }
-#foot { position: fixed; z-index: 5; right: 16px; bottom: 10px; display: none; gap: 14px; font-size: var(--fs-1); color: var(--text-3) } .menu #foot { display: flex } #foot a { color: inherit; display: inline-block; padding: 13px 6px; margin: -13px -6px } /* a 44 px target in the same line */
+#foot { position: fixed; z-index: 5; right: 16px; bottom: 10px; display: none; gap: 14px; font-size: var(--fs-1); color: var(--text-3) } .menu #foot { display: flex; flex-wrap: wrap; justify-content: flex-end; left: 0; right: 0; bottom: 0; padding: 8px 16px; background: var(--ground) } /* a solid strip: it never lies over the title's panel or its Begin */ #foot a { color: inherit; display: inline-block; padding: 13px 6px; margin: -13px -6px } /* a 44 px target in the same line */
 .broken { position: fixed; inset: auto 16px 16px; z-index: 9; padding: 12px 16px; background: #5a2318; border-radius: var(--r-2); opacity: 0; animation: late 0s 2.5s forwards } @keyframes late { to { opacity: 1 } }
 .set .line { margin-bottom: 10px } .set .pick { margin: 0 } .set input { flex: 1; max-width: 260px; height: var(--tap) } .set .about { margin: -4px 0 10px }
 
@@ -327,6 +337,15 @@ body.side .seat dl { flex: none; margin: 0 } body.side .seat dl div + div, body.
 body.side #act { --px: 12px; --pb: 12px; top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); left: auto; width: calc(var(--side-w) / var(--ui-scale)); max-height: none; padding: 10px var(--px) var(--pb); border-radius: var(--r-2); border-bottom: 1px solid var(--edge-soft) }
 body.side #act #coach { top: -10px }
 body.side .tray { display: none }
+/* An Inch of Ink (atlas) beside its map: a narrower panel, and its handle folds it to a thin column with only what sends, so the map has most of the screen */
+body.side.atlas { --side-w: min(300px, 36vw) } body.side.atlas.shut { --side-w: min(250px, 32vw) } body.atlas.shut #act { overflow-x: hidden } body.atlas .live-row input { min-width: 0 }
+body.side.atlas .tray { display: block; width: calc(100% + 2 * var(--px)); height: 30px; margin: -10px calc(-1 * var(--px)) 4px; border: 0; background: none; cursor: pointer }
+@media (min-width: 821px) {
+  body.atlas.shut:not(.side) #act { width: 250px }
+  body.atlas:not(.side) .tray { display: block; width: calc(100% + 2 * var(--px)); height: 30px; margin: -14px calc(-1 * var(--px)) 4px; border: 0; background: none; cursor: pointer }
+}
+body.atlas .tray::before { content: ""; display: block; width: 48px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--edge) } body.atlas.shut .tray::before { background: var(--accent) }
+body.atlas.shut #act :is(#news, .live-title, .live-guide, .live-info, #live-ink, #live-pact, .speed, #leaders) { display: none }
 body.side .board-zoom { left: max(8px, env(safe-area-inset-left)); right: auto; bottom: max(8px, env(safe-area-inset-bottom)); grid-auto-flow: column }
 body.side #toast { top: calc(var(--bar-b, 56px) / var(--ui-scale) + 50px); bottom: auto; left: calc((100vw - var(--side-w) - 16px) / 2); width: max-content; max-width: calc(100vw - var(--side-w) - 40px); font-size: 15px }
 
