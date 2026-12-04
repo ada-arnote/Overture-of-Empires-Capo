@@ -319,6 +319,8 @@ app.whenReady().then(async () => {
 
   const template = menu({
     home: () => { if (win && !win.isDestroyed()) win.loadURL(START); },
+    feedback: () => { if (win && !win.isDestroyed()) win.loadURL(`${START}#feedback`); }, // site/kit.js: Tell us what happened, in Settings
+    testers: () => { if (win && !win.isDestroyed()) win.loadURL(`${START}#testers`); },
     about: () => { showHelp("about", template); },
     shortcuts: () => { showHelp("keys", template); },
     source: () => { shell.openExternal(SOURCE_URL); },

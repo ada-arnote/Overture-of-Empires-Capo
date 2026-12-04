@@ -31,7 +31,8 @@ import { shelfCredits } from "./shelf.js";
 import { guard } from "./guard.js";
 // mcp and plugins hook: orders an AI app proposes through the bridge, and scenario packs (site/aimore.js, src/story/plugins.js)
 import { aiHost } from "./aimore.js";
-import { SAVE_NAMES, saveTo } from "./bridge.js";
+import { SAVE_NAMES, bridge, saveTo } from "./bridge.js";
+import { capoEnd, recordPlay } from "./plays.js";
 import { known as wordsKnown, pick as either, say as said } from "./words.js";
 // desktop hook (p14-open): in the app, opening a save lists the app's saves first
 import { openHanded, pickSave, wayIn } from "./savelist.js";
@@ -80,6 +81,7 @@ function icon(key) {
   return s;
 }
 let legend = () => {}; // features hook
+const opened = Date.now(); // play record hook: a finished game's minutes count from when the page opened
 let world, map, state = null, past = [], route = loadRoute(), sheet = null, pending = null, jump = { key: "1m", n: 2, unit: "weeks" }, hush = 0, ledgerTab = "events", view = "countries";
 
 // games saved before wars and treaties existed get empty lists
@@ -858,7 +860,8 @@ function settleTurn(r, note = "") {
   if (pending.falls?.length) state.log[state.log.length - 1].falls = pending.falls.slice(0, 4); // the receipt names each backup route used
   markTurn(state); // branches hook: a restore point at the start of the turn now beginning
   pending = null; save(); topBar(); ledgerTab = "events"; open("ledger"); map.refresh();
-  endings(X, state.log[state.log.length - 1]); // keyless hook: an ambition met, or the end of a country
+  const how = endings(X, state.log[state.log.length - 1]); // keyless hook: an ambition met, or the end of a country
+  if (how) recordPlay(capoEnd(state, how, { rules: !!r.rules, began: opened }), { b: bridge }); // play record hook: kept on this computer, never sent
   if (picked && $("card").style.display === "block") card(world.provinces.get(picked)); // the card as the world now stands: no stale order
   const changed = receipt.filter((x) => x.ok && / takes it from | hands /.test(x.text)).length;
   toast(`Now ${fmtDate(state.date)}.${changed ? ` ${changed} province${changed > 1 ? "s" : ""} changed hands.` : ""}${note}`);

@@ -12,7 +12,8 @@ import { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } from "../src/map/style.
 import { footer } from "./footer.js";
 import { canLock, linkGames, makeLink, newId, readLink } from "./link.js";
 import { BUILD, SOURCE_URL, VERSION } from "./config.js";
-import { SAVE_NAMES, saveTo } from "./bridge.js";
+import { SAVE_NAMES, bridge, saveTo } from "./bridge.js";
+import { recordPlay, tableEnd } from "./plays.js";
 import { continueHanded, openHanded, pickSave, wayIn } from "./savelist.js";
 import { coach } from "./coach.js";
 // figures hook
@@ -678,6 +679,7 @@ export function createTable(G) {
     ready = null;
     skip.hidden = true;
     Object.assign(T, { demo: false, busy: false, catching: false, match: m, kinds: k, link, watching: !!why });
+    T.began = Date.now(); // play record hook: the minutes count from here (site/plays.js)
     gateSay(why, landOn); // gate hook: written a moment after, so a screen reader says it
     live.begun(); // livelink hook
     real = null; storyN = 0;
@@ -741,6 +743,7 @@ export function createTable(G) {
     const mine = (s) => (p.human !== undefined ? s === p.human : T.kinds[s] === "you"), people = T.kinds.includes("you"), lost = people && !r.winners.some(mine);
     const nameOf = (s) => (names ? names[s] : NAMES[s]), signed = (s) => !names || mine(s), last = p.rounds ? Math.min(p.round, p.rounds) : p.round, rounds = !G.roundText?.(p);
     sfx(lost ? "lose" : "win");
+    recordPlay(tableEnd(G, T, { people, lost, began: T.began }), { b: bridge }); // play record hook: kept on this computer, never sent
     // land over time, each band marked with its emblem and name where it is widest, so the colours are not needed to read it
     c.id = "chart"; c.width = 880; c.height = 280;
     const x = c.getContext("2d"), px = (i) => (land.length < 2 ? 0 : (i / (land.length - 1)) * c.width), py = (v) => c.height - (v / n) * c.height;

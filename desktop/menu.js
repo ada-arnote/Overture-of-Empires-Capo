@@ -10,7 +10,8 @@ export const MAKER = "Arnote Studios";
 export const LICENCE_URL = `${SOURCE_URL}/blob/main/LICENSE`;
 
 /**
- * The menu template. on: { home, about, shortcuts, source, licence }, each a function of no arguments.
+ * The menu template. on: { home, about, shortcuts, feedback, testers, source, licence }, each a function of no arguments.
+ * feedback and testers open Home's Settings at Tell us what happened and For testers (site/kit.js).
  * dev: true adds the developer tools (OVERTURE_DEV=1 only). Roles are Electron's own: they act on the focused window.
  * Every item has a mnemonic (&) and every shortcut is written out, so the Keyboard shortcuts box can list them.
  */
@@ -35,6 +36,9 @@ export function menu(on, { dev = false } = {}) {
     { label: "&Help", submenu: [
       { label: `&About ${NAME}`, click: () => on.about() },
       { label: "&Keyboard shortcuts", click: () => on.shortcuts() },
+      { type: "separator" },
+      { label: "&Tell us what happened", click: () => on.feedback() },
+      { label: "&For testers", click: () => on.testers() },
       { type: "separator" },
       { label: "&Source code", click: () => on.source() },
       { label: "&Licence", click: () => on.licence() },

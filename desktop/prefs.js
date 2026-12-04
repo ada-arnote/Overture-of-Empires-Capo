@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Overture of Empires, desktop shell: the settings records behind bridge.prefs (ruling 164, point 5).
 // Plain Node, no Electron, so tests can run it. Layout under the root folder: prefs/<name>.json.
-// Today there is one record, "look": the launcher's colours and layout (docs/plans/launcher-ui.md, 3.4).
+// Two records: "look", the launcher's colours and layout (docs/plans/launcher-ui.md, 3.4), and "plays", the play record
+// (site/plays.js): one line for each game finished, kept on this computer and sent nowhere.
 // A record is checked here as well as in the page: data, never code. Unknown fields are dropped; a bad record is refused.
 import { readdir, readFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { writeWhole } from "./files.js";
+import { FORMAT as PLAYS_FORMAT, MOST as MOST_PLAYS, checkPlay } from "../site/plays.js";
 
 export const MAX_BYTES = 4 * 1024;
+// Each record's own most: a look is small; the play record holds up to 200 short lines.
+export const MAX = Object.freeze({ look: MAX_BYTES, plays: 64 * 1024 });
 export const STALE_MS = 60 * 60 * 1000;
 
 // A look's short word: the page's looks (site/looks.js LOOKS) decide which exist; the shell checks only its shape, so a
@@ -88,8 +92,19 @@ export function windowGround(record, systemDark) {
   return LOOK_GROUNDS[r.base]?.[systemDark ? "dark" : "light"] ?? r.tokens.ground;
 }
 
+/** Checks a play record: { format: "overture-plays", version: 1, plays: [lines] }, each line as site/plays.js checks it.
+ *  A clean copy, or throws "refused: why". */
+export function checkPlays(r) {
+  if (!r || typeof r !== "object" || Array.isArray(r)) refuse("a play record must be an object");
+  if (r.format !== PLAYS_FORMAT) refuse(`format must be "${PLAYS_FORMAT}"`);
+  if (r.version !== 1) refuse("version must be 1");
+  if (!Array.isArray(r.plays)) refuse("plays must be a list");
+  if (r.plays.length > MOST_PLAYS) refuse(`at most ${MOST_PLAYS} plays`);
+  return { format: PLAYS_FORMAT, version: 1, plays: r.plays.map((p, i) => checkPlay(p) || refuse(`play ${i + 1} is not a finished game's line`)) };
+}
+
 // The records the pages may keep, each with its check. Anything else is refused.
-const CHECKS = Object.freeze({ look: checkLook });
+const CHECKS = Object.freeze({ look: checkLook, plays: checkPlays });
 export const NAMES = Object.freeze(Object.keys(CHECKS));
 const checkName = (name) => { if (typeof name !== "string" || !Object.hasOwn(CHECKS, name)) refuse("unknown prefs name"); return name; };
 
@@ -102,7 +117,7 @@ export function createPrefs(root) {
     const f = file(name);
     let text;
     try { text = await readFile(f, "utf8"); } catch { return null; }
-    if (Buffer.byteLength(text, "utf8") > MAX_BYTES) return null;
+    if (Buffer.byteLength(text, "utf8") > MAX[name]) return null;
     try { return CHECKS[name](JSON.parse(text)); } catch { return null; }
   }
 
@@ -112,7 +127,7 @@ export function createPrefs(root) {
     let text;
     try { text = JSON.stringify(data); } catch { refuse("data is not JSON"); }
     if (text === undefined) refuse("data is not JSON");
-    if (Buffer.byteLength(text, "utf8") > MAX_BYTES) refuse("record larger than 4 KB");
+    if (Buffer.byteLength(text, "utf8") > MAX[name]) refuse(`record larger than ${MAX[name] / 1024} KB`);
     const clean = CHECKS[name](JSON.parse(text));
     await writeWhole(f, Buffer.from(JSON.stringify(clean), "utf8"));
     return { ok: true, data: clean };

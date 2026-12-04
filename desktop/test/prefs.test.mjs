@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { LOOKS, LAYOUTS as PAGE_LAYOUTS } from "../../site/looks.js";
-import { checkLook, createPrefs, DEFAULT_GROUND, LAYOUTS, LOOK_GROUNDS, MAX_BYTES, NAMES, TOKENS, windowGround } from "../prefs.js";
+import { checkLook, checkPlays, createPrefs, MAX, DEFAULT_GROUND, LAYOUTS, LOOK_GROUNDS, MAX_BYTES, NAMES, TOKENS, windowGround } from "../prefs.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -25,9 +25,9 @@ const look = (o = {}) => ({
   ...o,
 });
 
-test("the allow-list holds look only; anything else is refused", async (t) => {
+test("the allow-list holds look and plays only; anything else is refused", async (t) => {
   const { prefs } = await fresh(t);
-  assert.deepEqual(NAMES, ["look"]);
+  assert.deepEqual(NAMES, ["look", "plays"]);
   for (const name of ["", "Look", "theme", "../look", "look.json", "constructor", "__proto__", "toString", null, 3, {}]) {
     await assert.rejects(prefs.get(name), /refused: unknown prefs name/, String(name));
     await assert.rejects(prefs.set(name, look()), /refused: unknown prefs name/, String(name));
@@ -173,4 +173,32 @@ test("the window's ground colour: the record's own, the look's for the system's 
   const sysDark = look({ ground: "system" });
   assert.equal(windowGround(sysDark, true), "#1b2c43");
   assert.equal(windowGround(sysDark, false), "#e9edf2", "system light, stored dark: War Tent's light ground");
+});
+
+// The play record (site/plays.js): one line for each game finished, written whole, every line checked again here.
+const line = (o = {}) => ({ game: "fable", ruleSet: "classic", seats: 3, result: "won", moves: 120, minutes: 18, version: "0.11.1", date: "2026-12-04", id: "abc123", ...o });
+const plays = (list) => ({ format: "overture-plays", version: 1, plays: list });
+
+test("the play record: set then get, unknown fields dropped, a bad line refused and nothing written", async (t) => {
+  const { prefs } = await fresh(t);
+  assert.equal(await prefs.get("plays"), null);
+  const { data } = await prefs.set("plays", plays([line({ who: "Sam", machine: "x" }), line({ game: "game", ruleSet: "nation, rules alone", seats: 1, result: "lost", id: "z9" })]));
+  assert.deepEqual(data.plays[0], line(), "a name or a machine detail is dropped");
+  assert.deepEqual(await prefs.get("plays"), data);
+  for (const bad of [line({ game: "chess" }), line({ result: "draw" }), line({ date: "4 Dec" }), line({ ruleSet: "<b>x</b>" }), line({ seats: 0 }), "x"]) {
+    await assert.rejects(prefs.set("plays", plays([bad])), /refused: play 1/);
+  }
+  await assert.rejects(prefs.set("plays", { format: "overture-look", version: 1, plays: [] }), /refused: format/);
+  await assert.rejects(prefs.set("plays", plays(Array.from({ length: 201 }, (_, i) => line({ id: `i${i}` })))), /refused: at most 200/);
+  assert.deepEqual(await prefs.get("plays"), data, "the record before stays whole");
+  assert.equal(MAX.plays, 64 * 1024);
+  assert.deepEqual(checkPlays(plays([])), plays([]));
+});
+
+test("a full play record of 200 lines fits its size", async (t) => {
+  const { prefs } = await fresh(t);
+  const many = Array.from({ length: 200 }, (_, i) => line({ id: `i${i}`, ruleSet: "with a long rule set name ok", moves: 999999 }));
+  const { data } = await prefs.set("plays", plays(many));
+  assert.equal((await prefs.get("plays")).plays.length, 200);
+  assert.ok(JSON.stringify(data).length < MAX.plays);
 });
