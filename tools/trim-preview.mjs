@@ -80,11 +80,16 @@ export function rebuildPlay(root, dir) {
   if (existsSync(tool) || existsSync(path.join(dir, "dist"))) throw new Error(`${dir} has tools/bundle.mjs or dist/ already`);
   mkdirSync(tools, { recursive: true });
   cpSync(path.join(root, "tools", "bundle.mjs"), tool);
+  // the tools bundle.mjs imports from its own folder come with it (roompolicy.mjs writes the room server's address)
+  const helpers = [...readFileSync(tool, "utf8").matchAll(/from "\.\/([\w.-]+\.mjs)"/g)].map((m) => m[1]);
+  const copied = helpers.filter((h) => !existsSync(path.join(tools, h)));
+  for (const h of copied) cpSync(path.join(root, "tools", h), path.join(tools, h));
   try {
     const r = spawnSync(process.execPath, [tool], { cwd: dir, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`the pages could not be built: ${(r.stderr || r.stdout).trim().split("\n").slice(-3).join(" ")}`);
   } finally {
-    rmSync(hadTools ? tool : tools, { recursive: true, force: true }); // a desktop build keeps the tools its shell needs
+    if (hadTools) for (const f of [tool, ...copied.map((h) => path.join(tools, h))]) rmSync(f, { force: true });
+    else rmSync(tools, { recursive: true, force: true }); // a desktop build keeps the tools its shell needs
     rmSync(path.join(dir, "dist"), { recursive: true, force: true });
   }
 }
