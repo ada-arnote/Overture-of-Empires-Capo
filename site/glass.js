@@ -9,6 +9,9 @@ import { createMatch } from "../src/core/match.js";
 import { hexBoard } from "./hexboard.js";
 import { hexPicture } from "../src/map/hexes.js";
 import { STYLE_KEY, groundOf } from "../src/map/style.js";
+import { moving } from "./motion.js";
+import { settings } from "./shell.js";
+import { hush, hushed, noteOffers, offerBook, offerCard, seenGood, viewerOf, yieldFlights } from "./glassview.js";
 
 const SEA = [70, 116, 140], TILE = [[226, 196, 96], [176, 206, 214], [196, 120, 82], [228, 226, 214]], WASTEG = [150, 140, 120];
 /** styles hook: the goods' colours in the style worn (Traditional gives the genre's own), for the hexes, the key and the hand alike. Looks only. */
@@ -18,6 +21,10 @@ const PLAN = { harvest: "Harvest: two each of the two goods you hold least", wor
 const AWARDS = { road: "Great Road", warden: "Toll Warden" };
 const BUILDS = { route: ["Route"], depot: ["Depot", "1 point"], town: ["Town", "2 points, on a depot"], harbour: ["Harbour", "on a depot by the sea"], plan: ["Plan"] };
 let kind = "depot", where = null, seenKind = null;
+/** p58: the seat watching this screen (a stolen good is shown only to the thief and the robbed), the bots' offers to it kept by
+ * turn, and the build tab the player had open when an answer was asked of them in their own turn (it comes back after). */
+let viewer = -1, before = "", lastCard = "";
+const book = offerBook();
 /** Spoilage: the goods chosen to lose, by good, played one move at a time once confirmed (spoiling while they are). */
 let lose = [0, 0, 0, 0], spoiling = false;
 /** The spoil moves for a choice of goods, in order: one { do: "spoil", good } for each good to lose. */
@@ -106,6 +113,35 @@ function label(p, m) {
   if (m.do === "plan") return `Draw a plan for ${costText(COST.plan)}`;
   if (m.do === "toll") return `Gate to ${nameOf(p, m.at)}${m.from === undefined ? "" : `, take a good from ${NAMES[m.from]}`}`;
   return `${KINDS[m.do]} at ${nameOf(p, m.at)}${m.free ? ", free" : ""}`;
+}
+
+/** The card for an offer waiting on you: the offering player, the goods each way in their colours, the earlier offers of their
+ * turn and how you answered, then Take it, Counter, Turn it down, Leave it open, and No more offers this turn. */
+function offerBox(T, p, o, all) {
+  const fresh = `${T.match.list.length}` !== lastCard; // only a new offer comes in softly; a redraw of the same one stays still
+  lastCard = `${T.match.list.length}`;
+  const box = el("div", undefined, fresh ? "offer new" : "offer"), who = el("p", undefined, "who"), dot = el("i", undefined, "dot"), h = p.hands[p.seat], say = (t) => skinned(t);
+  box.setAttribute("role", "group"); box.setAttribute("aria-label", say(`${NAMES[o.from]}'s offer`));
+  dot.style.background = `rgb(${RGB[o.from]})`;
+  who.append(dot, el("b", NAMES[o.from]), ` ${say(o.head)}.`);
+  const side = (word, x) => { const d = el("span"), b = el("b", say(`${x.n} ${GOODS[x.good]}`)); b.style.background = `rgb(${tiles()[x.good]})`; d.append(el("small", word), b); return d; };
+  const swap = el("div", undefined, "swap");
+  swap.append(side("You give", o.give), el("span", "for", "arrow"), side("You get", o.get));
+  const short = h[o.give.good] < o.give.n;
+  box.append(who, swap, el("p", say(`You hold ${h[o.give.good]} ${GOODS[o.give.good]}${short ? ": too few to take it" : ""}.`), "have"));
+  if (o.earlier.length) { const u = el("ul", undefined, "earlier"); u.append(...o.earlier.map((t) => el("li", say(t)))); box.append(u); }
+  const has = (d) => all.some((x) => x.do === d), act = (fn) => () => { if (T.ready()) fn(); };
+  const btn = (text, cls, fn, off = false) => { const b = el("button", say(text), cls); b.type = "button"; b.disabled = off; b.onclick = act(fn); return b; };
+  const row = el("div", undefined, "go");
+  row.append(btn(o.countered ? "Agree" : "Take it", "main", () => T.play({ do: "accept" }), short));
+  if (has("counter")) { const c = btn("Counter", "quiet", () => { where = where === "counter" ? null : "counter"; T.refresh(); }); c.setAttribute("aria-pressed", String(where === "counter")); row.append(c); }
+  row.append(btn("Turn it down", "quiet", () => T.play({ do: "refuse" })));
+  box.append(row);
+  const more = el("div", undefined, "go later");
+  if (has("hold")) more.append(btn("Leave it open", "text", () => T.play({ do: "hold" })));
+  if (!o.countered) more.append(btn("No more offers this turn", "text", () => { hush(book, p.round, p.ask.from, p.seat); T.play({ do: "refuse" }); }));
+  if (more.childNodes.length) box.append(more);
+  return box;
 }
 
 function tap(T, i) {
@@ -260,7 +296,7 @@ createTable({
     if (e.kind === "town") return `${who} makes ${at(e.at)} a town.`;
     if (e.kind === "route") return `${who} builds a ${e.sea ? "sea route" : "route"} at ${at(e.at)}.`;
     if (e.kind === "harbour") return `${who} builds a harbour at ${at(e.at)}.`;
-    if (e.kind === "toll") return `${who} moves the toll gate to ${at(e.at)}${e.from === NONE ? "" : ` and takes 1 ${GOODS[e.good]} from ${NAMES[e.from]}`}.`;
+    if (e.kind === "toll") return `${who} moves the toll gate to ${at(e.at)}${e.from === NONE ? "" : ` and takes ${seenGood(e, viewer) >= 0 ? `1 ${GOODS[e.good]}` : "a good"} from ${NAMES[e.from]}`}.`; // p58: the good only to the two who know it
     if (e.kind === "plan") return e.seal ? `${who} draws a seal: a point.` : `${who} draws a plan.`;
     if (e.kind === "use") return `${who} plays ${PLAN[e.plan].split(":")[0].toLowerCase()}.`;
     if (e.kind === "ask") return `${who} offers ${NAMES[e.to]} ${deal(e)}.`;
@@ -281,7 +317,8 @@ createTable({
     const sides = seaward(p, picture);
     document.body.classList.remove("atlas");
     card(T);
-    T.motionHints = { near: (i) => boardOf(T.match.position).near[i], goods: GOODS, tile: tiles() }; // motion hook p12: goods fly from a hex to the players beside it
+    viewer = T.demo ? -1 : viewerOf(T.kinds, T.solo());
+    T.motionHints = { near: (i) => boardOf(T.match.position).near[i], flights: (e, q) => yieldFlights(e, { goodOf: (i) => q.good[i], near: (i) => boardOf(q).near[i], depot: q.depot, town: q.town }), goods: GOODS, tile: tiles(), say: skinned, points: pointsOf, sees: (e) => seenGood(e, viewer) }; // p58: words in the skin, points for the score bar, and who sees a stolen good // motion hook p12: goods fly from a hex to the players beside it
     return hexBoard(T, stage, {
       era: "medieval", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
       cells: b.cells, rough: none, sea, picture, terrain: (i) => (sea[i] ? 1 : p.good[i] === WASTE ? 6 : [2, 4, 3, 5][p.good[i]]), ground: (i, st) => (sea[i] ? groundOf(st, "glass", "sea", SEA) : p.good[i] === WASTE ? groundOf(st, "glass", "waste", WASTEG) : tiles(st)[p.good[i]]),
@@ -305,6 +342,8 @@ createTable({
   },
   panel(T) {
     const p = T.match.position, all = legal(T), s = p.seat, h = p.hands[s], kinds = [...new Set(all.filter((m) => m.do !== "end").map(kindOf))];
+    // an answer asked of you in your own turn (a counter to your offer) puts the build tabs aside; after it, the tab you had comes back
+    if (p.phase === "answer") { if (kind !== "answer") before = kind; } else if (before) { if (kinds.includes(before)) kind = before; before = ""; }
     if (!kinds.includes(kind)) kind = kinds.includes("depot") ? "depot" : kinds[0] || "trade";
     card(T);
     // every build stays in the row: one you cannot make yet is greyed, and says what is missing or why
@@ -324,6 +363,18 @@ createTable({
     // what the second row lists, and the move chosen: places for a build, answers to an offer, or one side of the trade desk
     let list = all.filter((m) => m.do !== "end" && kindOf(m) === kind), extra = [], m = null, none = p.phase === "main" ? "Nothing to do here" : "Choose a hex";
     const rows = [], row = (name, items, chosen, pick) => { const d = el("div", undefined, "pick"); d.id = `pick-${rows.length}`; d.setAttribute("role", "radiogroup"); d.setAttribute("aria-label", name); radio(d, items, chosen, pick); rows.push(el("p", name, "cap"), d); };
+    // p58: an offer waiting on you is one calm card: who asks, what for what, what you said to their earlier ones, and every answer
+    const offer = p.phase === "answer" ? offerCard(book, a, p.round, s, GOODS.map((g) => skinned(g))) : null;
+    if (offer) {
+      const quiet = !a.countered && hushed(book, p.round, a.from, s);
+      if (!quiet) rows.push(offerBox(T, p, offer, all));
+      $("status").textContent = skinned(`${NAMES[offer.from]} ${offer.head}.`);
+      if (quiet) { // you asked for no more offers this turn: turned down for you
+        $("status").textContent = "Turned down for you: no more offers this turn.";
+        const n = T.match.list.length;
+        setTimeout(() => { const q = T.match.position; if (T.ready() && T.match.list.length === n && q.phase === "answer" && q.ask && !q.ask.countered) T.play({ do: "refuse" }); }, 0);
+      }
+    }
     const set = (k) => (v) => { draft[k] = v; T.refresh(); }, goods = (skip, note, off) => GOODS.flatMap((g, i) => (i === skip ? [] : [{ value: i, label: g, rgb: tiles()[i], note: note?.(i), off: off?.(i) }]));
     if (p.phase === "main" && kind === "trade") {
       const fixed = p.rule.market === "fixed", lists = { market: list.filter((x) => ["sell", "buy"].includes(x.do)), charters: list.filter((x) => x.do === "charter"), open: list.filter((x) => ["take", "withdraw"].includes(x.do)) };
@@ -375,12 +426,13 @@ createTable({
     if (!values.includes(where)) where = places ? null : values[0] ?? null;
     if (places && !m && where === null) none = "Choose a hex, on the board or in the list";
     const rank = (x) => (x.do === "depot" && x.at !== undefined ? -worth(p, x.at) : 0);
-    $("wheres").hidden = !values.length;
+    $("wheres").hidden = !values.length || !!offer; // the card holds the answers
     $("wheres").classList.toggle("answers", p.phase === "answer");
     radio($("wheres"), [...[...list].sort((x, y) => rank(x) - rank(y)).map((x) => ({ value: keyOf(x), label: label(p, x), note: x.at === undefined ? undefined : `${yields(p, x.at, x.do === "depot")}${x.do === "depot" ? `: ${worth(p, x.at)} goods in 36 rolls` : ""}` })), ...extra], where, (v) => { where = v; T.refresh(); });
     $("desk").hidden = !rows.length;
     $("desk").replaceChildren(...rows);
     m ||= list.find((x) => keyOf(x) === where) || null;
+    $("do").hidden = !!offer && where !== "counter"; // the card's own buttons answer; the main button sends a counter-offer
     $("do").disabled = !m;
     $("do").textContent = skinned(m ? label(p, m) : none);
     $("do").onclick = () => { if (!m || !T.ready()) return; if (m.do === "spoils") spoilAll(T, m.picks); else T.play(m); };
@@ -391,17 +443,26 @@ createTable({
   },
   listing: (T) => { const p = T.match.position; return { head: ["Hex", "Gives", "In 36 rolls", "Port", "Built"], rows: p.land.map((l, i) => i).filter((i) => p.land[i]).map((i) => [nameOf(p, i), yieldOf(p, i) || "waste", pips(p, i), p.port[i] === NONE ? "" : portText(p.port[i]), [p.depot[i] !== NONE && `${NAMES[p.depot[i]]}'s ${p.town[i] ? "town" : "depot"}`, p.route[i].length && `routes: ${p.route[i].map((s) => NAMES[s]).join(", ")}`, p.gate === i && "the toll gate"].filter(Boolean).join("; ")]) }; },
   changed: (T) => { where = null; card(T); },
-  seen(T, events) { // what just happened to the one person at the table, said at once: goods gathered, goods taken, an offer answered
+  seen(T, events) { // what just happened to the one person at the table, said at once: the roll and who gathered what, goods taken, an offer answered
     card(T);
-    const me = T.solo() ? T.kinds.indexOf("you") : -1, said = [];
-    if (me < 0 || T.demo) return;
+    const me = T.solo() ? T.kinds.indexOf("you") : -1, said = [], p = T.match.position;
+    if (T.demo) return;
+    viewer = viewerOf(T.kinds, T.solo());
+    noteOffers(book, events, p.round, viewer);
+    if (me < 0) return;
     for (const e of events) {
-      if (e.kind === "harvest" && e.got[me].some((v) => v)) said.push(`You gather ${costText(e.got[me])}.`);
+      if (e.kind === "harvest" && e.got.some((g) => g.some((v) => v))) { // the summary line: your goods first, then the others'
+        const others = e.got.flatMap((g, s) => (s !== me && g.some((v) => v) ? [`${NAMES[s]} gets ${costText(g)}.`] : []));
+        said.push(`${e.n} pays. ${e.got[me].some((v) => v) ? `You gather ${costText(e.got[me])}.` : "Nothing for you."}${others.length ? ` ${others.join(" ")}` : ""}`);
+      } else if (e.kind === "harvest" && !events.some((x) => x.kind === "roll" && x.raid)) said.push(`${e.n}: nothing pays.`);
       if (e.kind === "toll" && e.from === me) said.push(`${NAMES[e.seat]} takes 1 ${GOODS[e.good]} from you.`);
       if (e.kind === "toll" && e.seat === me && e.from !== NONE) said.push(`You take 1 ${GOODS[e.good]} from ${NAMES[e.from]}.`);
+      if (e.kind === "toll" && e.seat !== me && e.from !== me && e.from !== NONE) said.push(`${NAMES[e.seat]} takes a good from ${NAMES[e.from]}.`);
       if (e.kind === "award" && e.from === me) said.push(`${NAMES[e.seat]} takes the ${AWARDS[e.what]} from you.`);
     }
-    if (said.length) toast(said.join(" "));
+    // said once the goods have landed (the dice and the flights first); at once with motion off. It follows the move's own line
+    const rolled = events.some((e) => e.kind === "harvest"), line = said.join(" ");
+    if (said.length) setTimeout(() => toast(line), rolled && moving(T) ? Math.round(1500 * (settings.speed === "fast" && !T.human() ? 0.6 : 1)) : 0);
   },
   keys(T, k, e) {
     if (k === "e") $("end").click();
