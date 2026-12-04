@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yDUHRPJBfhqK1SURgoshRDVdFUSIckZLi6U4fgZBbq0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HmkmEEiWfWU/y1mjbpVXBN3pAztDkCBhVO4Fs2QpQxk='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The stacking game (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5465,7 +5465,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "fd1f97d8";
+const BUILD = "4a9e631d";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7304,6 +7304,8 @@ const CREDIT_LINKS_ON_SHELF = true;
 const CREDIT_LINK = /^https:\/\/[A-Za-z0-9\-._~:/?#[\]!$&()*+,;=%]+$/;
 /** The longest each credit address may be, in characters. */
 const CREDIT_LINK_MOST = { source: 300, licenceUrl: 120 };
+/** The licences an imported work's credit may name for the work to go on the shelf (src/import/bundle.js shareable). */
+const OPEN_CREDIT = ["CC BY 4.0", "CC0 1.0"];
 /** Whether this credit address passes the exception. */
 const creditLinkOk = (k, v) => CREDIT_LINKS_ON_SHELF && Object.hasOwn(CREDIT_LINK_MOST, k) && typeof v === "string" && v.length <= CREDIT_LINK_MOST[k] && CREDIT_LINK.test(v);
 /** The entry as the text check reads it: the credit addresses that pass the exception are left out, nothing else. */
@@ -7369,6 +7371,9 @@ function checkEntry(e) {
   let texts;
   try { texts = textsOf(withoutCreditLinks(e)); } catch { return fail("The entry is nested too deep."); }
   for (const t of texts) { const why = refused(t); if (why) return fail(`Refused: ${why}.`); }
+  // a scenario or story made from someone else's work goes on the shelf only when that work's licence lets it
+  const credit = e.game === "capo" && e.type !== "replay" ? d.credit : undefined;
+  if (credit !== undefined && credit !== null && !OPEN_CREDIT.includes(credit?.licence)) return fail("It is made from someone else's work with no open licence, so it is for your own use only. It cannot go on the shelf.");
   return { ok: true, entry: e };
 }
 
@@ -7409,7 +7414,7 @@ function makeEntry(meta, data, result) {
     ...(meta.from ? { from: meta.from } : {}), ...(result ? { result: { moves: result.moves, winners: result.winners ? [...result.winners] : null } } : {}), data: plain(structuredClone(data)) };
 }
 
-$x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
+$x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.OPEN_CREDIT = OPEN_CREDIT; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
 $m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later

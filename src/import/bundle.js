@@ -249,10 +249,11 @@ export function readBundle(raw, map = { countries: {} }) {
   keep("title"); keep("start date"); if (player) keep("player's country");
   if (blurb) later("blurb"); if (opening) later("opening (their world-before briefing)"); if (rules || priority) later("house rules, as facts");
 
-  // credit: who made it and under what licence (CC BY 4.0 on their hub); a bundle with none is for the player's own use
+  // credit: who made it and under what licence (CC BY 4.0 on their hub); a bundle with none is for the player's own use.
+  // There is always a credit, if only the title: it marks the scenario as made from someone else's work, so the shelf can tell
   const lic = dict(b.license), hub = dict(b.hubOrigin);
   const credit = {
-    title: str(hub.title, CAP.credit) || str(scenario.name, CAP.credit), author: str(hub.author, CAP.credit) || str(world.author, CAP.credit),
+    title: str(hub.title, CAP.credit) || str(scenario.name, CAP.credit) || title, author: str(hub.author, CAP.credit) || str(world.author, CAP.credit),
     map: str(world.mapCredit, CAP.credit), source: /^https:\/\/[^\s"'<>]+$/.test(hub.bundleUrl || "") ? hub.bundleUrl.slice(0, CAP.credit) : "", post: str(String(hub.postId ?? ""), 40),
     licence: lic.id || lic.name ? { id: str(lic.id, 40), name: str(lic.name, 80), url: /^https:\/\/[^\s"'<>]+$/.test(lic.url || "") ? lic.url.slice(0, CAP.credit) : "" } : null,
     changes: "Changes were made by import.",

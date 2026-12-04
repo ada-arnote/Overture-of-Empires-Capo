@@ -33,6 +33,8 @@ export const CREDIT_LINKS_ON_SHELF = true;
 export const CREDIT_LINK = /^https:\/\/[A-Za-z0-9\-._~:/?#[\]!$&()*+,;=%]+$/;
 /** The longest each credit address may be, in characters. */
 export const CREDIT_LINK_MOST = { source: 300, licenceUrl: 120 };
+/** The licences an imported work's credit may name for the work to go on the shelf (src/import/bundle.js shareable). */
+export const OPEN_CREDIT = ["CC BY 4.0", "CC0 1.0"];
 /** Whether this credit address passes the exception. */
 export const creditLinkOk = (k, v) => CREDIT_LINKS_ON_SHELF && Object.hasOwn(CREDIT_LINK_MOST, k) && typeof v === "string" && v.length <= CREDIT_LINK_MOST[k] && CREDIT_LINK.test(v);
 /** The entry as the text check reads it: the credit addresses that pass the exception are left out, nothing else. */
@@ -98,6 +100,9 @@ export function checkEntry(e) {
   let texts;
   try { texts = textsOf(withoutCreditLinks(e)); } catch { return fail("The entry is nested too deep."); }
   for (const t of texts) { const why = refused(t); if (why) return fail(`Refused: ${why}.`); }
+  // a scenario or story made from someone else's work goes on the shelf only when that work's licence lets it
+  const credit = e.game === "capo" && e.type !== "replay" ? d.credit : undefined;
+  if (credit !== undefined && credit !== null && !OPEN_CREDIT.includes(credit?.licence)) return fail("It is made from someone else's work with no open licence, so it is for your own use only. It cannot go on the shelf.");
   return { ok: true, entry: e };
 }
 
