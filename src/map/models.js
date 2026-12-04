@@ -105,6 +105,13 @@ const RECIPES = {
   cairn(o) { stone(o, -0.12, 0.04, 0, 0.17); stone(o, 0.13, 0.07, 0, 0.15, 116); stone(o, 0, -0.1, 0, 0.14, 138); return stone(o, 0.01, 0.02, 0.12, 0.11, 146); },
   tree: (o) => tree(o, 0, 0, 1, false),
   oak: (o) => tree(o, 0, 0, 1, true),
+  // p76: a palm (The Island Fable's shore trees): a ringed trunk that leans, a crown of drooping fronds, a few nuts
+  palm(o) {
+    for (let i = 0; i < 4; i++) move(o, lathe([], [[0.045 - i * 0.006, 0], [0.04 - i * 0.006, 0.15]], 6, c("wood", 116 + i * 8), 0, true), i * 0.03, 0, i * 0.14);
+    ring(7, 0, (x, y, a) => move(o, prism([], [[-0.055, 0], [0, 0.36], [0.055, 0]], 0, 0.014, c("leaf", 112 + (Math.round(a * 3) % 3) * 12)), 0.1, 0, 0.6, 1, a + 0.2, -0.42));
+    for (const a of [0.4, 2.5, 4.6]) move(o, lathe([], [[0.03, 0], [0.032, 0.03], [0, 0.055]], 5, c("wood", 90), 0, true), 0.1 + Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0.55);
+    return o;
+  },
   hill: (o) => lathe(o, [[0.56, 0], [0.46, 0.09], [0.28, 0.19], [0, 0.24]], 9, c("leaf"), 3, true),
   peak(o) { lathe(o, [[0.5, 0], [0.36, 0.26], [0.17, 0.56], [0, 0.74]], 6, c("stone"), 0, true, 0.2); lathe(o, [[0.19, 0.53], [0, 0.76]], 6, c("snow"), 0, true, 0.2); return move(o, lathe([], [[0.3, 0], [0.16, 0.26], [0, 0.42]], 5, c("stone", 112), 0, true), 0.3, 0.2); },
   sheep(o) { for (const [x, y, t] of [[-0.2, 0.1, 0.4], [0.16, -0.12, 2.2], [0.24, 0.22, 4]]) { const p = lathe([], [[0.05, 0.04], [0.085, 0.08], [0.07, 0.15], [0, 0.17]], 6, c("bone"), 0, true); box(p, 0.06, -0.03, 0.09, 0.12, 0.03, 0.15, c("dark")); move(o, p, x, y, 0, 1, t); } for (let i = 0; i < 4; i++) { pole(o, -0.42 + i * 0.28, -0.36, 0, 0.11, 0.016); if (i < 3) box(o, -0.42 + i * 0.28, -0.37, 0.07, -0.14 + i * 0.28, -0.35, 0.09, c("wood", 140)); } return o; },
