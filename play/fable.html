@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xXMJD4ckk43R/9xiKvoAr1oARdaBI3T6iVVM7wYFnok='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1xe70PqZRKHBOcjaV5EmhqJcZ6fdTqQzhNLTY9izFvg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The Island Fable · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3787,7 +3787,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "07148c5f";
+const BUILD = "ee6f02f1";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -5999,6 +5999,48 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
+$m[50] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
+// same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
+// In the app there is nothing to open, so nothing shows.
+
+const SCHEME = "overture-of-empires", MOST_DATA = 30000; // as desktop/openlink.js
+let shown = null; // { box, watch }: the one offer on the page
+
+/** The link to this table in the app, or "" when the text holds no table link it can carry. */
+function appLink(game, text) {
+  const m = String(text).match(/#t=([\w-]+)/); // as site/link.js readLink finds it
+  if (!/^[a-z]{1,16}$/.test(String(game)) || !m || m[1].length < 12 || m[1].length > MOST_DATA) return "";
+  return `${SCHEME}://play/${game}#t=${m[1]}`;
+}
+
+/** Puts the offer under the gate's line; it goes when the line is cleared or says something else. */
+function offerApp(line, game, text, host = globalThis) {
+  if (shown) { shown.watch?.disconnect(); shown.box.remove(); shown = null; }
+  const href = appLink(game, text), doc = line?.ownerDocument;
+  if (!href || !doc || host.bridge || host.location?.protocol === "overture:") return null;
+  const box = doc.createElement("div"), p = doc.createElement("p"), a = doc.createElement("a"), soon = doc.createElement("p");
+  box.className = "gate-app";
+  a.href = href; a.textContent = "Open in the desktop app";
+  p.append(a);
+  soon.textContent = "Do not have it yet? It is coming.";
+  box.append(p, soon);
+  line.after(box);
+  let said = line.textContent; // the gate writes its line a moment later: the first words written are the ones kept
+  const watch = typeof host.MutationObserver === "function" ? new host.MutationObserver(() => {
+    const now = line.textContent;
+    if (!said) { said = now; return; }
+    if (now === said) return;
+    watch.disconnect(); box.remove(); if (shown?.box === box) shown = null;
+  }) : null;
+  watch?.observe(line, { childList: true, characterData: true, subtree: true });
+  shown = { box, watch };
+  return box;
+}
+
+$x.appLink = appLink; $x.offerApp = offerApp;
+return $x; })({});
 $m[17] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
@@ -6023,6 +6065,7 @@ const { liveLink } = $m[43];
 const { shareView, shelfView } = $m[44];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
 const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[47];
+const { offerApp } = $m[50];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 const { wording, wordingReady } = $m[34];
 
@@ -6568,7 +6611,7 @@ function createTable(G) {
       const { match: m, roles, look, needs } = got, link = { id: l.id, roles, pass: l.locked ? pass : "", floor: m.list.length, needs };
       // gate hook: a table outside this page's target opens as a replay to watch; a link game kept here goes on
       const said = linkOpens(target, G.game.id, got, !!mine, purpose);
-      if (!said.ok) { closeSheet(); return begin(m, seatsFor(roles, -1), null, 0, look, said.why, purpose === "link"); }
+      if (!said.ok) { closeSheet(); begin(m, seatsFor(roles, -1), null, 0, look, said.why, purpose === "link"); offerApp(gateLine, G.key, text); return undefined; } // openapp hook: the same table in the app, on the website
       if (mine) {
         const old = openSave(mine.save, [G.game]).match, how = compareGames(old, m);
         if (how === "other") throw new Refusal("other", "this link tells the game differently from the one you have, so it was not opened");
@@ -7128,7 +7171,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[50] = (($x) => {
+$m[51] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
 const { LOOKS, canDraw, createBoard } = $m[18];
@@ -7275,7 +7318,7 @@ const { villageName } = $m[5];
 const { ISLANDS, SEAS, island, open, step, stepOf } = $m[6];
 const { createMatch } = $m[7];
 const { $, NAMES, PAPER, RGB, createTable, el, radio, sheet, toast } = $m[17];
-const { hexBoard } = $m[50];
+const { hexBoard } = $m[51];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording } = $m[34];
 

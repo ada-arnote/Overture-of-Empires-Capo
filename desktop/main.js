@@ -16,6 +16,7 @@ import { CHANNEL, createUpdates } from "./updates.js";
 import { BRIDGE_SCRIPT, chooseGame, createServe, NO_UPDATE, servedVersion } from "./game.js";
 import { UPDATE_KEYS } from "./keys/update-keys.js";
 import { createQuit } from "./quit.js";
+import { SCHEME as LINK_SCHEME, targetFromArgs } from "./openlink.js";
 import { SOURCE_URL, VERSION } from "../site/config.js";
 import { createServer } from "node:http";
 import { loadTokens, makeBridge } from "../tools/capo-mcp.mjs";
@@ -40,8 +41,13 @@ let win = null;
 // Leaving: saves being written are tracked; on quit the shell waits for them and its own steps, at most
 // quit.js's DEADLINE, then exits without the quit events again.
 const quit = createQuit({ go: () => app.exit(0) });
-app.on("second-instance", () => {
-  if (!win || win.isDestroyed()) return;
+// "Open in the desktop app" links (openlink.js): the app opens only the address openlink.js builds from one, never the
+// link itself. On a cold start it waits for the first page (a good start, below); a second launch hands its link over.
+let linked = first ? targetFromArgs(process.argv, ORIGIN) : null;
+app.on("second-instance", (_e, argv) => {
+  const to = targetFromArgs(argv, ORIGIN);
+  if (!win || win.isDestroyed()) { if (to) linked = to; return; }
+  if (to) win.loadURL(to);
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
 });
@@ -164,6 +170,7 @@ async function open(winstate) {
   win.webContents.once("did-finish-load", () => {
     const good = game.fromDepot && served.home && !serve.broken();
     (good ? updates.started() : Promise.resolve()).then(() => updates.check());
+    if (linked && !win.isDestroyed()) { const to = linked; linked = null; win.loadURL(to); win.focus(); }
   });
   win.loadURL(START);
 }
@@ -174,6 +181,8 @@ const served = { home: false };
 
 app.whenReady().then(async () => {
   if (!first) return;
+  // The installed app answers its links; a copy run from the repository leaves this computer's settings alone.
+  if (app.isPackaged && !app.isDefaultProtocolClient(LINK_SCHEME)) app.setAsDefaultProtocolClient(LINK_SCHEME);
   protocol.handle(SCHEME, async (req) => {
     const u = new URL(req.url);
     if (!serve || u.host !== "app" || req.method !== "GET") return new Response("Not found", { status: 404 });

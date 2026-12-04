@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1/o3juka/2yXipbO+ljJYMIL65uYJrJ0O291ngUSweE='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-csx/0fv7wQtbLD0VNQb6WzqOnYWUhVw3SipapSBRoVE='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4091,7 +4091,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "fcaa298f";
+const BUILD = "ef2ef3aa";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6303,6 +6303,48 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
+$m[49] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
+// same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
+// In the app there is nothing to open, so nothing shows.
+
+const SCHEME = "overture-of-empires", MOST_DATA = 30000; // as desktop/openlink.js
+let shown = null; // { box, watch }: the one offer on the page
+
+/** The link to this table in the app, or "" when the text holds no table link it can carry. */
+function appLink(game, text) {
+  const m = String(text).match(/#t=([\w-]+)/); // as site/link.js readLink finds it
+  if (!/^[a-z]{1,16}$/.test(String(game)) || !m || m[1].length < 12 || m[1].length > MOST_DATA) return "";
+  return `${SCHEME}://play/${game}#t=${m[1]}`;
+}
+
+/** Puts the offer under the gate's line; it goes when the line is cleared or says something else. */
+function offerApp(line, game, text, host = globalThis) {
+  if (shown) { shown.watch?.disconnect(); shown.box.remove(); shown = null; }
+  const href = appLink(game, text), doc = line?.ownerDocument;
+  if (!href || !doc || host.bridge || host.location?.protocol === "overture:") return null;
+  const box = doc.createElement("div"), p = doc.createElement("p"), a = doc.createElement("a"), soon = doc.createElement("p");
+  box.className = "gate-app";
+  a.href = href; a.textContent = "Open in the desktop app";
+  p.append(a);
+  soon.textContent = "Do not have it yet? It is coming.";
+  box.append(p, soon);
+  line.after(box);
+  let said = line.textContent; // the gate writes its line a moment later: the first words written are the ones kept
+  const watch = typeof host.MutationObserver === "function" ? new host.MutationObserver(() => {
+    const now = line.textContent;
+    if (!said) { said = now; return; }
+    if (now === said) return;
+    watch.disconnect(); box.remove(); if (shown?.box === box) shown = null;
+  }) : null;
+  watch?.observe(line, { childList: true, characterData: true, subtree: true });
+  shown = { box, watch };
+  return box;
+}
+
+$x.appLink = appLink; $x.offerApp = offerApp;
+return $x; })({});
 $m[16] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
@@ -6327,6 +6369,7 @@ const { liveLink } = $m[42];
 const { shareView, shelfView } = $m[43];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
 const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[46];
+const { offerApp } = $m[49];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 const { wording, wordingReady } = $m[33];
 
@@ -6872,7 +6915,7 @@ function createTable(G) {
       const { match: m, roles, look, needs } = got, link = { id: l.id, roles, pass: l.locked ? pass : "", floor: m.list.length, needs };
       // gate hook: a table outside this page's target opens as a replay to watch; a link game kept here goes on
       const said = linkOpens(target, G.game.id, got, !!mine, purpose);
-      if (!said.ok) { closeSheet(); return begin(m, seatsFor(roles, -1), null, 0, look, said.why, purpose === "link"); }
+      if (!said.ok) { closeSheet(); begin(m, seatsFor(roles, -1), null, 0, look, said.why, purpose === "link"); offerApp(gateLine, G.key, text); return undefined; } // openapp hook: the same table in the app, on the website
       if (mine) {
         const old = openSave(mine.save, [G.game]).match, how = compareGames(old, m);
         if (how === "other") throw new Refusal("other", "this link tells the game differently from the one you have, so it was not opened");
@@ -7432,7 +7475,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[49] = (($x) => {
+$m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
 const { LOOKS, canDraw, createBoard } = $m[17];
@@ -7570,7 +7613,7 @@ function hexBoard(T, stage, o) {
 
 $x.hexBoard = hexBoard;
 return $x; })({});
-$m[51] = (($x) => {
+$m[52] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's lesson: a short guided game in real time, and the words a newcomer meets, each with a short plain meaning.
 // Only reads positions: the lesson's game is an ordinary Custom real-time game on the same rules. The page (site/inchlesson.js)
@@ -7633,7 +7676,7 @@ function terms(p) {
 
 $x.LESSON = LESSON; $x.rivalsBeside = rivalsBeside; $x.STEPS = STEPS; $x.terms = terms;
 return $x; })({});
-$m[52] = (($x) => {
+$m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns provinces made of small hexes into what the painter needs. Borders are bent a little so they look drawn,
 // never enough to make two provinces touch that did not, or part two that did.
@@ -7685,7 +7728,7 @@ function areaPicture(cells, of, mids, size = 26, flat = false) {
 
 $x.areaPicture = areaPicture;
 return $x; })({});
-$m[53] = (($x) => {
+$m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's ledger: a record of your real-time games, kept in this browser only, and titles for what you have done.
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
@@ -7787,7 +7830,7 @@ function ledger(again) {
 
 $x.title = title; $x.note = note; $x.ledger = ledger;
 return $x; })({});
-$m[54] = (($x) => {
+$m[55] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink: the fronts, drawn on the map as moving edges. Wherever one nation is attacking another, small chevrons in the
 // attacker's colour lie along the border they are fighting over and march into the defender's land; the more strength behind the
@@ -7921,7 +7964,7 @@ function draw(t) {
 
 $x.frontsOf = frontsOf; $x.showFronts = showFronts; $x.clearFronts = clearFronts;
 return $x; })({});
-$m[50] = (($x) => {
+$m[51] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, on the table: a clock, a share to send, a click on where it goes, and a leaderboard.
 // Traditional adds an ink to choose at the start, places on the map, and a mark and a card that wait in gold.
@@ -7932,15 +7975,15 @@ $m[50] = (($x) => {
 // five tips that follow your first minute; and, at the end, your figures and every leading nation's share over the game, read back from the moves.
 const { ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } = $m[13];
 const { inch, liveBoardFor } = $m[1];
-const { terms } = $m[51];
+const { terms } = $m[52];
 const { createMatch } = $m[3];
 const { $, RGB, el, radio, sheet, toast } = $m[16];
 const { settings } = $m[38];
-const { hexBoard } = $m[49];
-const { areaPicture } = $m[52];
-const { ledger, note, title } = $m[53];
+const { hexBoard } = $m[50];
+const { areaPicture } = $m[53];
+const { ledger, note, title } = $m[54];
 // inch arc hook: the fronts as moving edges
-const { clearFronts, frontsOf, showFronts } = $m[54];
+const { clearFronts, frontsOf, showFronts } = $m[55];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording } = $m[33];
 
@@ -8785,7 +8828,7 @@ function rules(p, dries = false) {
 
 $x.useNet = useNet; $x.useInviter = useInviter; $x.useLesson = useLesson; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.slotIn = slotIn; $x.startOf = startOf; $x.frontTo = frontTo; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.rules = rules;
 return $x; })({});
-$m[56] = (($x) => {
+$m[57] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A real-time game played live between two browsers, in lockstep, over any channel that carries plain messages in order
 // (site/inchplay.js uses the live link's WebRTC). Turn games use session.js; a game on a clock needs a different exchange.
@@ -9036,7 +9079,7 @@ function createLockstep({ side, secret, game, options, match, play, clock, tick 
 
 $x.FRAME_MS = FRAME_MS; $x.DELAY = DELAY; $x.TICK = TICK; $x.SUM = SUM; $x.quickSum = quickSum; $x.createLockstep = createLockstep;
 return $x; })({});
-$m[55] = (($x) => {
+$m[56] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, live between two browsers (ruling 155; the servers paper's real-time lockstep). Two people share one
 // map and the bots fill the other nations, played the same on both sides. The invitation and the reply are the live link's
@@ -9045,14 +9088,14 @@ $m[55] = (($x) => {
 // orders in frames four times a second, a short input delay, the clock in game ticks, dice from both browsers' secrets, a check
 // every second, a pause both see, and joining again after a drop. If no direct path is found, the page says so and nothing is lost.
 const { Refusal, canon, createMatch, openSave, readOptions } = $m[3];
-const { DELAY, FRAME_MS, createLockstep } = $m[56];
+const { DELAY, FRAME_MS, createLockstep } = $m[57];
 const { DEALT } = $m[10];
 const { inch } = $m[1];
 const { LIVE_ADDRESSES } = $m[30];
 const { makeLink, newId, readLink } = $m[32];
 const { PARTS, PRIVACY, canLive } = $m[42];
 const { $, el, sheet, toast } = $m[16];
-const { useInviter, useNet } = $m[50];
+const { useInviter, useNet } = $m[51];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { say: spoken, wording } = $m[33];
 
@@ -9355,7 +9398,7 @@ function begun(table) {
 
 $x.FAIR_RT = FAIR_RT; $x.inchPlay = inchPlay; $x.begun = begun;
 return $x; })({});
-$m[57] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's lesson: "New here? Learn by playing", a short guided game in real time, taught by the coach (site/coach.js)
 // as the other table games are. Ten steps, each done on the board or in the move panel: start, spread, meet a rival, attack,
@@ -9363,9 +9406,9 @@ $m[57] = (($x) => {
 // through the waits (src/games/inch/lesson.js says which); the move panel's own tips step aside meanwhile.
 const { CARDS, EASE, MARKS, NONE, agesOf, inkOf } = $m[13];
 const { liveBoardFor } = $m[1];
-const { LESSON: GAME, STEPS, rivalsBeside } = $m[51];
+const { LESSON: GAME, STEPS, rivalsBeside } = $m[52];
 const { $ } = $m[16];
-const { frontTo, slotIn, startOf, useLesson, view } = $m[50];
+const { frontTo, slotIn, startOf, useLesson, view } = $m[51];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording } = $m[33];
 
@@ -9433,13 +9476,13 @@ const { NONE, boardOf, cellsOf, goalOf, growth, inch, liveBoardFor, poolLimit, s
 const { choose, thinking } = $m[15];
 const { LOW } = $m[13];
 const { $, NAMES, PAPER, RGB, createTable, radio, toast } = $m[16];
-const { hexBoard } = $m[49];
+const { hexBoard } = $m[50];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording } = $m[33];
-const { board: liveBoard, continueText, ending: liveEnding, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[50];
-const { begun: liveBegun, inchPlay } = $m[55];
+const { board: liveBoard, continueText, ending: liveEnding, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[51];
+const { begun: liveBegun, inchPlay } = $m[56];
 // inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
-const { LESSON } = $m[57];
+const { LESSON } = $m[58];
 
 const SHARE = { quarter: "Quarter", third: "A third", half: "Half", most: "Most", all: "All" }, HILL = [201, 178, 140];
 const cells = (n) => `${n} ${n === 1 ? "cell" : "cells"}`, place = (to) => (to === NONE ? "empty land" : NAMES[to]);
