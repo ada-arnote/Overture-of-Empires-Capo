@@ -29,7 +29,7 @@ const game = (seed, extra = {}, who = "PER") => ({ ...newWorldGame(who, "nation"
 const rules = (g, months = 1) => { const d = new Date(`${g.date}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + months); return { rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: d.toISOString().slice(0, 10) }; };
 const play = (g, n, months = 1) => { const G = geoOf(g), out = []; for (let i = 0; i < n; i++) out.push(closeTurn(g, rules(g, months), G, [])); return out; };
 
-test("the rules version is 6", () => { assert.equal(RULES, 6); });
+test("the rules version is 7", () => { assert.equal(RULES, 7); });
 
 // ---- the gazette ----
 test("dates and spans in words, the same everywhere", () => {
@@ -55,7 +55,7 @@ test("a turn by the rules is told as prose: names, no codes, no sums, the same e
   assert.doesNotMatch(all, /—/);
   for (const s of [...z.home, ...z.abroad]) assert.match(s, /^[A-Z].*[.!]$/, s);
   // every sentence is drawn from a set by the seed: another seed may word it another way, and a quiet turn says so
-  const q = game("gaz-quiet", {}), QG = { ...geoOf(q), all: [] }, qe = closeTurn(q, rules(q), QG, []), qz = gazette(q, qe, QG);
+  const q = game("gaz-quiet", { deck: false }), QG = { ...geoOf(q), all: [] }, qe = closeTurn(q, rules(q), QG, []), qz = gazette(q, qe, QG);
   assert.equal(qz.abroad.length, 0);
   // a quiet month says so, unless the turn's beat brings something: then the beat stands alone (beta-1 review S7)
   assert.ok(/quiet month|month passes|this month/.test(qz.home[0]) || BEATS.some(([, , t]) => qz.home[0] === `${t[0].toUpperCase()}${t.slice(1)}.`), qz.home[0]);
@@ -88,13 +88,14 @@ test("the gazette tells a war with those who join it as one sentence, a battle b
 
 // ---- pressure ----
 test("something is done to the player within the first five turns, on every seed, and the turns replay", () => {
-  const pressed = (r) => r.press || r.asks?.[1] === "PER" || r.offer === "due" || (r.fact?.[0] === "war" && r.fact[2] === "PER");
+  // rules version 7: an event card set before the player counts too
+  const pressed = (r) => r.press || r.asks?.[1] === "PER" || r.offer === "due" || (r.fact?.[0] === "war" && r.fact[2] === "PER") || r.event?.how === "open";
   const kinds = new Set();
   for (let i = 0; i < 40; i++) {
     const g = game(`press-${i}`), turns = play(g, 4), first = turns.findIndex((t) => t.receipt.some(pressed)) + 1;
     assert.ok(first >= 1 && first <= 4, `seed ${i}: pressed by the end of turn ${first}, read at the start of turn ${first + 1}`);
     assert.ok(first >= PRESS.first || turns[first - 1].receipt.some((r) => !r.press && pressed(r)), "the rules' own pressure never comes on the first turn");
-    kinds.add(turns[first - 1].receipt.find(pressed).press || "world");
+    for (const t of turns) for (const r of t.receipt) if (r.press) kinds.add(r.press); // the rules' own pressure, whenever in the four turns it came
     const again = game(`press-${i}`);
     assert.deepEqual(play(again, 4).map((t) => t.receipt.map((r) => r.text)), turns.map((t) => t.receipt.map((r) => r.text)), "a seed replays");
     assert.ok(g.press && g.press.at <= g.date);

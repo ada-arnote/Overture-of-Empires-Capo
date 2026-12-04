@@ -17,6 +17,8 @@ import { missionLines, settleMissions } from "./missions.js";
 import { moreFacts, settleMore } from "./more.js";
 // keyless hook: a turn with no AI is told by the rules (gazette.js)
 import { gazette } from "./gazette.js";
+// depth hook: the year's chronicle paragraph (front.js, rules version 7)
+import { noteYear } from "./front.js";
 
 export const JUMPS = [["1w", "A week", 0, 7], ["1m", "A month", 1, 0], ["3m", "Three months", 3, 0], ["6m", "Six months", 6, 0], ["1y", "A year", 12, 0], ["custom", "Other length", 0, 0], ["auto", "Until something happens", 12, 0]];
 export const UNITS = [["days", "days"], ["weeks", "weeks"], ["months", "months"], ["years", "years"]];
@@ -186,6 +188,7 @@ export function closeTurn(g, r, geo, actions) {
   receipt.push(...noteThreads(g, entry, r.threads));
   g.log = [...g.log, entry].slice(-60);
   remember(g, entry);
+  try { noteYear(g, entry, geo); } catch { /* prose never stops a turn */ } // depth hook
   g.date = r.stop; g.turn++; g.actions = []; g.orders = [];
   return entry;
 }

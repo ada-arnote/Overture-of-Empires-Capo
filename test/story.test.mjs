@@ -464,11 +464,11 @@ import { reviewMoves, untick } from "../src/story/worldrules.js";
 
 const geoAll = (g) => ({ ...geo4(g), all: Object.keys(P4) });
 const world4 = (g, extra = {}) => ({ name: name4, neighbours: () => ["CHL", "BOL", "BRA"], size: () => 1, geo: geo4(g), places: ["- PER-1 Tacna (PER; own land)"], ...extra });
-const circle = () => ({ seats: { war: { name: "Iva Rojas", traits: "blunt, loyal", wants: "a larger army", favour: 0, likes: [], hates: [] }, treasury: null, foreign: null, home: null, outsider: null }, trusted: null, former: [] });
+const circle = () => ({ seats: { war: { name: "Iva Rojas", traits: "blunt, loyal", wants: "a larger army", favour: 0, likes: [], hates: [], born: 1990 }, treasury: null, foreign: null, home: null, outsider: null }, trusted: null, former: [] });
 const person = (name, line = "Seen once.") => ({ name, role: "a clerk", country: "PER", line });
 
 test("people: PERSON lines are optional and read forgivingly; someone from turn 3 is still known at turn 40", () => {
-  const g = game4("ppl-1", { council: circle(), chats: [{ id: "c1", with: [], person: "Marta Rios, union leader", messages: [] }] });
+  const g = game4("ppl-1", { deck: false, council: circle(), chats: [{ id: "c1", with: [], person: "Marta Rios, union leader", messages: [] }] });
   const seen = {};
   for (let t = 1; t <= 60; t++) {
     let r = reply(g, [], 1, t === 30 ? "The editor Vargas is in print again, and Santiago is not pleased." : "A quiet month.");

@@ -409,7 +409,7 @@ test("a pact of non-aggression: answered by rule, lasts five years, and war on a
 });
 
 test("tribute: a weaker country asked adds up a score; paying lowers its treasury's ceiling and lifts the receiver's", () => {
-  const g = game("trib-1"), G = geoOf(g);
+  const g = game("trib-1", { deck: false }), G = geoOf(g); // rules version 7: no event card moves the treasury here
   assert.deepEqual(pactAnswer(g, G, "PER", "CHL", "tribute"), { no: "Chile is not the weaker of the two" });
   let a = pactAnswer(g, G, "PER", "BOL", "tribute");
   assert.deepEqual([a.ok, a.why], [false, "might 3 against 2 +1: 1, needing 4"]);
