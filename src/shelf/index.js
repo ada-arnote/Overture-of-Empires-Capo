@@ -18,6 +18,7 @@ import { tile } from "../games/tile/rules.js";
 import { VERSIONS as BANNERS } from "./banners/index.js";
 import { VERSIONS as FABLE } from "./fable/index.js";
 import { VERSIONS as GARDEN } from "./garden/index.js";
+import { VERSIONS as GLASS } from "./glass/index.js";
 import { VERSIONS as INCH } from "./inch/index.js";
 import { VERSIONS as MARGINS } from "./margins/index.js";
 import { VERSIONS as STACKING } from "./stacking/index.js";
@@ -27,7 +28,7 @@ import { VERSIONS as TILE } from "./tile/index.js";
 export const CURRENT = { banners, fable, garden, glass, inch, margins, stacking, tile };
 shelve(...Object.values(CURRENT)); // so a live table can move up to the current version too (src/core/session.js)
 /** Each game's older versions on the shelf, newest first. */
-export const OLD = { banners: BANNERS, fable: FABLE, garden: GARDEN, inch: INCH, margins: MARGINS, stacking: STACKING, tile: TILE };
+export const OLD = { banners: BANNERS, fable: FABLE, garden: GARDEN, glass: GLASS, inch: INCH, margins: MARGINS, stacking: STACKING, tile: TILE };
 
 /** The game for an id and version: the current one, a frozen one from the shelf, or null. */
 export function gameAt(id, version) {

@@ -221,7 +221,7 @@ const LESSON = {
   seed: "lesson 2", options: { style: "classic", seats: 2, map: "isles" }, kinds: ["you", "gentle"],
   steps: [
     { when: (T) => pos(T).phase === "setup", at: (T) => (source === null ? aim(pos(T))?.[0] : $("do")), or: () => $("sources"), done: (T, ev) => has(ev, "place"),
-      say: "Win by holding every province. The islands are dealt out between you and a gentle bot: choose a province of yours, on the map or in the list, then press Place to add strength there." },
+      say: "Win by holding 80% of the provinces. The islands are dealt out between you and a gentle bot: choose a province of yours, on the map or in the list, then press Place to add strength there." },
     { when: (T) => pos(T).phase !== "setup", at: () => $("info"), next: true, done: (T) => !["setup", "place"].includes(pos(T).phase), // the setup's placing does not count
       say: (T) => { const p = pos(T), all = muster(p, p.seat).all, lean = p.round === 1 && p.rule.opening === "lean" && p.seats === 2 && p.step === 0; return `Each turn starts with new strength to place: 1 for every three provinces you hold, at least 3, and more for every land you hold whole. ${lean ? `Moving first, you place a third of your ${all} in this first turn: ${Math.floor(all / 3)}.` : `This turn you place ${all}.`} Place it now, the same way.`; } },
     { when: (T) => pos(T).phase === "attack", at: (T) => (source === null ? aim(pos(T))?.[0] : target === null ? best(pos(T), source) ?? $("targets") : $("do")), or: () => $(source === null ? "sources" : "targets"), done: (T, ev) => (target !== null && pos(T).owner[target] !== pos(T).seat) || has(ev, "fight"),
@@ -239,7 +239,7 @@ const LESSON = {
     { when: (T) => pos(T).round > 1, at: () => ($("trades").children.length ? $("trades") : $("hand").hidden ? null : $("hand")), next: true, done: (T, ev) => has(ev, "trade"),
       say: (T) => (setsOf(pos(T), pos(T).seat).length && pos(T).phase === "place" ? "You have a set: hand it in now for more strength to place." : `${pos(T).hands[pos(T).seat].length ? "You took land, so you drew a card" : "Take a province in a turn and you draw a card"}: three alike, or one of each, hand in for more strength.`) },
     { at: () => $("land"), next: true,
-      say: "The bar shows each side's share of the provinces, and the bright mark is the goal: all of them. That is the lesson; play on." },
+      say: "The bar shows each side's share of the provinces, and the bright mark is the goal: 80% of them. That is the lesson; play on." },
   ],
 };
 const NICE = { forts: ["Forts", "Spend 4 of what you muster to build one. It throws one more die in defence."], leaders: ["Leaders", "Each player has one. It adds 1 to your best die where it stands, and comes back two rounds after it is lost."], capitals: ["Capitals", "Hold more than half of them at the start of your turn and you win. They add 1 to the defender's best die."], secrets: ["Secret goals", "Each player is dealt one. It counts at the start of your turn."], events: ["Seasons", "Each turn may bring a harvest or a storm that closes the crossings, for the side moving only. Unrest comes at the start of a round."] };
@@ -259,7 +259,7 @@ const T = createTable({
   },
   cellsOf, goalOf, landOf, choose, thinking, lesson: LESSON,
   about: {
-    classic: "Traditional: inspired by Risk.\nThe standard world-conquest rules as players know them, on our own world map: all land dealt out, place your armies, attack with up to 3 dice against up to 2, move once, cards in sets for more armies (put a player out and you take theirs), and play until one player holds the world. Ours: the map, the lands and what they pay, and our own card values.\nNot affiliated with or endorsed by its makers. Our own map, names and art.",
+    classic: "Traditional: inspired by Risk.\nThe standard world-conquest rules as players know them, on our own world map: all land dealt out, place your armies, attack with up to 3 dice against up to 2, move once, cards in sets for more armies (put a player out and you take theirs), and play until one player holds 80% of the land. Ours: the map, the lands and what they pay, and our own card values.\nNot affiliated with or endorsed by its makers. Our own map, names and art.",
     custom: "Custom: your own rules.\nSet every rule yourself: how the game starts, the dice and their luck, what each turn brings, the cards, how much land wins, the number of rounds, and how strongly empty land is held. Add any expansions on top.",
     ours: "Capo: our own variation.\nTen scored rounds. Each player starts alone on one province in empty land. From round 2 you score at the start of your turn for what you still hold: 1 for every three provinces and each whole land's bonus. After round 10 everyone scores once more and the most points wins; holding 65% of the land wins at once. Nobody is put out: your last province cannot be attacked, so you can always build up there and come back. Ties cost both sides, cards are always worth the same, and in the first round whoever moves later places more.",
     coda: "Campaigns: coming soon.", // names hook: the words shown are table.js CAMPAIGNS

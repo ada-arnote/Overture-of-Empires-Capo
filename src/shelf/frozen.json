@@ -7,6 +7,14 @@
   "from": "v0.10.13:src/games/banners/rules.js",
   "sha256": "f650cdeb587040e607b9ffe15935b80d5919916531b23b4d90c57232f6cc0f9a"
  },
+ "banners/v9/bot.js": {
+  "from": "d5d1b62:src/games/banners/bot.js",
+  "sha256": "89e8b4759615705615a49bdc57ce40e88d628a73e84db3f57819039ccabbd4b4"
+ },
+ "banners/v9/rules.js": {
+  "from": "d5d1b62:src/games/banners/rules.js",
+  "sha256": "07da479001771531f33257cc038ae9fad3a794c82015f166eafc66176ab39bae"
+ },
  "fable/v8/bot.js": {
   "from": "v0.10.13:src/games/fable/bot.js",
   "sha256": "883892b539d4a86e0d4ad4bc8b8ac205f1a11db233e4afc542e498e1bb5a0cab"
@@ -22,6 +30,14 @@
  "garden/v1/rules.js": {
   "from": "v0.10.13:src/games/garden/rules.js",
   "sha256": "0c8841bd43037df00c7c3341293236e6d5c3b27078955090da20d7d084f00c3d"
+ },
+ "glass/v6/bot.js": {
+  "from": "d5d1b62:src/games/glass/bot.js",
+  "sha256": "628246ad0ca73adac37a49f2511c111734e3e750fb01623cdfe7639ab159281a"
+ },
+ "glass/v6/rules.js": {
+  "from": "d5d1b62:src/games/glass/rules.js",
+  "sha256": "a4e8773b0d33d6c2cb76dcbefd94a9083071dd0e5feb573d4a559cee9287bd30"
  },
  "inch/v12/bot.js": {
   "from": "v0.10.13:src/games/inch/bot.js",

@@ -10,12 +10,13 @@ import { glass } from "../../src/games/glass/rules.js";
 import { inch } from "../../src/games/inch/rules.js";
 import { VERSIONS as BANNERS } from "../../src/shelf/banners/index.js";
 import { VERSIONS as FABLE } from "../../src/shelf/fable/index.js";
+import { VERSIONS as GLASS } from "../../src/shelf/glass/index.js";
 import { VERSIONS as INCH } from "../../src/shelf/inch/index.js";
 
 /** The table games rooms serve, each in its current version. */
 export const CURRENT = [banners, fable, glass, inch];
 /** Every game object the worker holds: the current versions first, then the shelf's older ones. */
-export const GAMES = [...CURRENT, ...BANNERS, ...FABLE, ...INCH];
+export const GAMES = [...CURRENT, ...BANNERS, ...FABLE, ...GLASS, ...INCH];
 export { LINE };
 
 /** The line's { version, hash } for a game's version, or null when the line does not name it. */
