@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0MI1xIDBI0kqFZSNINlN0qYoHPfhBe/qKyIQKPjrRxU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-c7AtWVUxoSWSowsbwZVAP02SEt1gOPaqdLr1Tuo+0lw='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The Garden (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -153,6 +153,9 @@ dialog hr { border: 0; border-top: 1px solid var(--edge); margin: 6px 0 } #sheet
 #fills i + i { box-shadow: inset 1px 0 0 rgba(0, 0, 0, .6) }
 #fills { box-shadow: 0 0 0 1px rgba(238, 243, 248, .38) } /* styles hook: a dark seat colour (High contrast's black) keeps an edge on the dark bar */
 #goal { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; background: var(--accent-hi); box-shadow: 0 0 0 1px var(--halo) }
+/* p60: points won or lost, on the bar at the end of the seat's fill (site/motion.js barTag): over the bar, never taking a click */
+.bar-tag { position: absolute; z-index: 1; bottom: -6px; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; background: #e2b85c; color: #1a1411; border: 2px solid #1a1411; font: 800 var(--fs-1)/1.3 var(--sans); white-space: nowrap; pointer-events: none }
+.bar-tag.down { background: #a3271b; color: #fdf6e4 }
 
 /* seats: a colour bar, the sign, the name, two or three figures. The one to move is keyed in silver */
 #seats { position: fixed; z-index: 2; list-style: none; padding: 0; left: max(16px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); width: 208px; display: grid; gap: 10px }
@@ -4846,7 +4849,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "f8694d65";
+const BUILD = "5bf8e583";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6039,6 +6042,19 @@ function takeBack(m, kinds, floor = 0) {
 
 /** The turn a banner was shown for: once a round when one person plays, once a seat when several share the screen. */
 const turnKey = (seed, round, seat, solo) => (solo ? `${seed}/${round}` : `${seed}/${round}/${seat}`);
+/**
+ * p60: the banner's key for a position, or "" when none is due. off: behind the title, catching up, a bot's turn or real time.
+ * answering: the person only answers a question put to them in another's turn (a trade offer); the banner waits for their own turn.
+ */
+const heraldKey = ({ seed, round, seat, solo, off = false, answering = false }) => (off || answering ? "" : turnKey(seed, round, seat, solo));
+/** p60: a move's lines as [event, text] pairs, and those shown in a pop-up: a game marks some lines log only (G.quiet). */
+const linesOf = (events, line) => events.flatMap((e) => { const t = line(e); return t ? [[e, t]] : []; });
+const shownOf = (pairs, quiet) => pairs.flatMap(([e, t]) => (quiet?.(e) ? [] : [t]));
+/** p60: where the keyboard lands in a panel that has lost it: the first of the places given that can take it (a function is asked only when reached). */
+function landing(ok, ...places) {
+  for (const p of places) { const e = typeof p === "function" ? p() : p; if (ok(e)) return e; }
+  return null;
+}
 
 /** Places at the end: winners first, then those still standing by score, then the fallen, the last to fall first. Rows: { seat, won, score, fell }. */
 function ranked(rows) {
@@ -6094,7 +6110,7 @@ function cue(events) {
   if (events.some((e) => e.kind === "take" || (e.kind === "pour" && e.taken?.length))) sfx("capture", 0.2);
 }
 
-$x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.BOARD_FIRST = BOARD_FIRST; $x.boardFirst = boardFirst; $x.drawerWidth = drawerWidth; $x.boardRoom = boardRoom; $x.roomShare = roomShare; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
+$x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.BOARD_FIRST = BOARD_FIRST; $x.boardFirst = boardFirst; $x.drawerWidth = drawerWidth; $x.boardRoom = boardRoom; $x.roomShare = roomShare; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.heraldKey = heraldKey; $x.linesOf = linesOf; $x.shownOf = shownOf; $x.landing = landing; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
 $m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -6750,13 +6766,21 @@ function setDown(where, at, { rgb, kind, ms = 560 }) {
     },
   };
 }
-/** A seat's place on the score bar at the top: the end of its fill, just under the bar. */
-function bar(s) {
-  return () => {
-    const i = document.querySelectorAll("#fills > i")[s], r = i?.getBoundingClientRect(), land = document.getElementById("land")?.getBoundingClientRect(), top = document.getElementById("bar")?.getBoundingClientRect();
-    if (!r || !land?.width) return { x: innerWidth / 2, y: 60 };
-    return { x: clamp(r.right, land.left + 40, land.right - 40), y: Math.max(land.bottom, top?.bottom || 0) + 34 }; // under the bar, which stands over this layer
-  };
+/**
+ * p60: a label on the score bar itself, at the end of a seat's fill. The bar stands over the motion layer, so the label is the bar's
+ * own (a tag in #land, table.css .bar-tag): it rises over the bar and fades, and never takes a click. delay, ms: when, and how long.
+ */
+function barTag(s, { text, down = false, delay = 0, ms = 1900 }) {
+  setTimeout(() => {
+    const land = document.getElementById("land"), fills = document.getElementById("fills"), i = fills?.children[s];
+    if (!land || !i || !land.offsetWidth) return;
+    const t = document.createElement("span");
+    t.className = down ? "bar-tag down" : "bar-tag"; t.textContent = text; t.setAttribute("aria-hidden", "true");
+    t.style.left = `${clamp((100 * (i.offsetLeft + i.offsetWidth)) / land.offsetWidth, 8, 92)}%`; // in the bar's own units, whatever the text size
+    land.append(t);
+    const a = t.animate?.([{ opacity: 0, transform: "translate(-50%, 4px) scale(.8)" }, { opacity: 1, transform: "translate(-50%, 0) scale(1.08)", offset: 0.12 }, { opacity: 1, transform: "translate(-50%, -4px) scale(1)", offset: 0.75 }, { opacity: 0, transform: "translate(-50%, -12px) scale(1)" }], { duration: ms, easing: "ease-out" });
+    if (a) a.onfinish = () => t.remove(); else setTimeout(() => t.remove(), ms);
+  }, delay);
 }
 /** The seat's fill on the score bar brightens a moment as its points change. */
 function fillGlow(s) {
@@ -6884,7 +6908,7 @@ const PLANS = {
         const d = v - was[s];
         if (!d) return;
         const text = `${d > 0 ? "+" : "−"}${Math.abs(d)} ${say(Math.abs(d) === 1 ? "point" : "points")}`, t = Math.round(420 * f);
-        layer.add(chip(bar(s), { text, rgb: d > 0 ? GOLD : PALE, red: d < 0, ms: 1900, px: 16, rise: 10 }), t);
+        barTag(s, { text, down: d < 0, delay: t }); // p60: on the bar, not under it
         layer.add(chip(card(b, s, true), { text, rgb: d > 0 ? GOLD : PALE, red: d < 0, ms: 1700 }), t + 120);
         setTimeout(() => fillGlow(s), t);
       });
@@ -6918,6 +6942,12 @@ function stir(T, key, events, move, person, speed, icons = ICONS) {
   return told.after;
 }
 
+/** p60: the points each seat holds now, the count a later move's change is shown from: a game begun or opened, or a move taken back. */
+function settle(T) {
+  const pts = T.motionHints?.points, p = T.match?.position;
+  scored = pts && p ? { m: T.match, at: Array.from({ length: p.seats }, (_, s) => pts(p, s)) } : { m: null, at: [] };
+}
+
 /** The end: pennants fall across the winner's card, in the winners' colours. Nothing with motion reduced, or for a loss. */
 function hail(box, colours) {
   if (still() || !colours.length || !box) return;
@@ -6927,7 +6957,7 @@ function hail(box, colours) {
   box.querySelector(".arms")?.animate?.([{ transform: "scale(.6) rotate(-8deg)", opacity: 0 }, { transform: "scale(1.08)", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 1 }], { duration: 620, easing: "ease-out" });
 }
 
-$x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
+$x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.barTag = barTag; $x.stir = stir; $x.settle = settle; $x.hail = hail;
 return $x; })({});
 $m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -8435,9 +8465,9 @@ const { continueHanded, openHanded, pickSave, wayIn } = $m[41];
 const { coach } = $m[42];
 // figures hook
 const { shelfCredits } = $m[43];
-const { CHOICES, PACE, SCALE, boardFirst, boardRoom, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[44];
+const { CHOICES, PACE, SCALE, boardFirst, boardRoom, cue, heraldKey, landing, linesOf, ranked, resultText, saveSettings, settings, sfx, shownOf, takeBack, wake } = $m[44];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, stageLeft, stir } = $m[45];
+const { hail, settle, stageLeft, stir } = $m[45];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
 const { liveLink } = $m[48];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
@@ -8587,6 +8617,9 @@ const closeSheet = () => { if ($("sheet").open) $("sheet").close(); };
  *    stands: what Take back says when the last move showed what chance held (a roll, a draw); a plain line is said without it.
  *    The board may add centre(cell) and focus(seat), so a map opens on, and goes home to, your own land.
  *    nameOf(p, cell): the name of a place, shown on the board beside the place the game lights as aimed or chosen (shell p10).
+ *    p60: answering(p): the person only answers a question in another's turn (an offer), so no turn banner yet;
+ *    quiet(T, event): that event's line goes to the log only, with no pop-up; landing(T): where the keyboard goes in a panel
+ *    that has lost it (a card of the game's own), before the first choice or the main button.
  */
 function createTable(G) {
   $("broken")?.remove();
@@ -8847,7 +8880,8 @@ function createTable(G) {
     const to = ok(was) && was.matches("button") ? was : was?.querySelector("[aria-checked=true], [tabindex='0']");
     // else the chosen row of the first list in sight, else the main button: a game may keep rows it is not showing (Grain and Glass's build tabs)
     const first = (q) => [...$("choice").querySelectorAll(q)].find(ok);
-    (ok(to) ? to : first("[role=radio][tabindex='0']:not(:disabled)") || first("button.main:not(:disabled)") || first("button:not(:disabled):not(#back)"))?.focus({ preventScroll: true });
+    // p60: a game may name where the keyboard lands (Grain and Glass's offer card), so Enter never takes an offer by chance
+    landing(ok, () => G.landing?.(T), to, () => first("[role=radio][tabindex='0']:not(:disabled)"), () => first("button.main:not(:disabled)"), () => first("button:not(:disabled):not(#back)"))?.focus({ preventScroll: true });
   }
   function panel() {
     const at = document.activeElement;
@@ -8903,7 +8937,7 @@ function createTable(G) {
   let gone = 0;
   const unherald = () => { clearTimeout(gone); banner.hidden = true; };
   function herald() {
-    const p = T.match.position, s = T.match.turn, k = T.demo || T.catching || !T.human() || realtime(p) ? "" : turnKey(T.match.seed, p.round, s, T.solo());
+    const p = T.match.position, s = T.match.turn, k = heraldKey({ seed: T.match.seed, round: p.round, seat: s, solo: T.solo(), off: T.demo || T.catching || !T.human() || realtime(p), answering: !!G.answering?.(p) }); // p60: not on an offer
     if (!k || k === heralded) return;
     heralded = k;
     board?.come?.(focus()); // layout hook (p12-layout): the camera comes back to your land, gently, unless you moved the map just now
@@ -8943,13 +8977,14 @@ function createTable(G) {
 
   /** A tick of a real-time game: played at once, drawn without waiting, saved now and then. */
   function flow(move, salt) { // inchlive hook: a move played live in lockstep comes with the salt both browsers drew for its dice
-    const events = T.match.play(move, salt), words = events.map((e) => G.line(e, T.match.position)).filter(Boolean);
+    const events = T.match.play(move, salt), said = linesOf(events, (e) => G.line(e, T.match.position)), words = said.map(([, t]) => t);
     log.push(...words);
     if (T.match.list.length % 10 === 0 || T.match.turn === null) { land.push(tally(T.match.position)); keep(); }
     G.seen?.(T, events);
     board.show([], false);
     stir(T, G.key, events, move, true, "normal", ICONS); // motion hook
-    if (words.length) toast(words.slice(0, 2).join(" "));
+    const shown = shownOf(said, (e) => G.quiet?.(T, e)); // p60: lines marked log only stay in the log
+    if (shown.length) toast(shown.slice(0, 2).join(" "));
     score(); panel();
     if (T.match.turn === null) { land.push(tally(T.match.position)); keep(); finish(); }
   }
@@ -8963,7 +8998,7 @@ function createTable(G) {
     let salt;
     if (T.live.on()) { try { salt = await T.live.salt(move, T.match.list.length); } catch (e) { if (!(e instanceof Refusal)) throw e; T.busy = false; toast(e.code === "down" ? "The live connection dropped before that move went across." : "That cannot be done now."); panel(); return; } if (mine !== run) return; }
     try { events = T.match.play(move, salt); } catch (e) { if (!(e instanceof Refusal) || T.demo || !person) throw e; T.busy = false; toast("That cannot be done now."); return; }
-    const words = events.map((e) => G.line(e, T.match.position)).filter(Boolean);
+    const said = linesOf(events, (e) => G.line(e, T.match.position)), words = said.map(([, t]) => t);
     // in a game by link, a move that rolled dice is final: nobody can look at the dice, take it back and choose again
     if (T.link && T.match.rolled) T.link.floor = T.match.list.length;
     log.push(...words);
@@ -8976,7 +9011,8 @@ function createTable(G) {
     G.seen?.(T, events);
     const after = stir(T, G.key, events, move, person, speed, ICONS) || 0; // motion hook: its sound (as the old cue, by game) and its motion; p12: how long the board waits for the dice
     const rush = T.hurry || speed === "instant", took = board.show(G.order(events), rush, after);
-    if (!T.demo && !rush && words.length && (!person || T.match.turn !== seat)) toast(words.slice(0, 2).join(" "), person);
+    const shown = shownOf(said, (e) => G.quiet?.(T, e)); // p60: lines marked log only (offers between others, repeated offers) stay in the log
+    if (!T.demo && !rush && shown.length && (!person || T.match.turn !== seat)) toast(shown.slice(0, 2).join(" "), person);
     if (T.human()) T.hurry = false;
     const own = person ? Math.max(0, took - after) : took; // motion hook p12: a person is never kept waiting for the dice
     await sleep(T.hurry || speed === "instant" ? 0 : T.demo ? Math.max(G.pace(T.match.position), took + 120) : speed === "fast" ? Math.max(90, own / 2) : Math.max(160, own + 60));
@@ -9130,9 +9166,10 @@ function createTable(G) {
     for (const mv of all.slice(from)) {
       await sleep(T.catching ? 120 : 0);
       if (mine !== run) return;
-      const events = show.play(mv), words = events.map((e) => G.line(e, show.position)).filter(Boolean);
+      const events = show.play(mv), said = linesOf(events, (e) => G.line(e, show.position));
       if (!T.catching) continue;
       G.seen?.(T, events);
+      const words = shownOf(said, (e) => G.quiet?.(T, e)); // p60: log only lines are not shown
       score();
       const took = board.show(G.order(events), false);
       if (words.length) toast(words.slice(0, 2).join(" "), false); // the summary after says it
@@ -9181,6 +9218,7 @@ function createTable(G) {
     if (from >= 0 && from < m.list.length) { catchUp(m, from); return; }
     G.changed?.(T);
     makeBoard();
+    settle(T); // p60: points shown after a move count from here (after Take back too)
     score(); panel(); place();
     board.show([], true);
     keep();
