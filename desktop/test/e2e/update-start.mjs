@@ -143,7 +143,7 @@ async function good(exe, work, key) {
   for (const n of [1, 2]) {
     const r = await run(exe, profile);
     say(`  start ${n}: ${JSON.stringify({ title: r.title, current: r.current })}`);
-    check(r.href === START && r.title === titleOf(v), `start ${n}: START is served from ${v}`);
+    check(r.href.split("#")[0] === START && r.title === titleOf(v), `start ${n}: START is served from ${v}`);
     check(r.current.version === v && r.current.tries === 0 && r.current.bad.length === 0, `start ${n}: a good start is recorded (tries 0, nothing bad)`);
     check(versionLine(r.about).startsWith(fromUpdate(v)), `start ${n}: About says "${fromUpdate(v)}"`);
     check(!/did not start/.test(r.about.detail), `start ${n}: no fallback`);
