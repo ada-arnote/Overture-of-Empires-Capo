@@ -116,7 +116,7 @@ A licence of CC BY 4.0 or CC0 lets the scenario go on the shelf. No licence: for
 
 `{stock, provinces, matched, split, unmatched, score, pass, custom, dropped, player, shareable, notRewritten, says}`.
 `says` is one plain sentence: matched and split counts, or that the map is too far from ours and a map pack
-(desktop) or an invented world fits it better.
+(desktop) or an invented world fits it better. Below 60 the screen offers that invented world (section 16).
 
 ## 11. The middle form
 
@@ -135,7 +135,8 @@ Files: `flow.js` (the steps, plain code), `site/importer.js` (the screen), the s
 - Our provinces: `maps/world.json` as stored, its arcs decoded to rings on our plane (Miller, 4,000 units wide).
   Who holds each province there is the `home` map. Countries that hold land are the countries `checkScenario` knows.
 - No map inside the bundle: stop (`no-map`), and offer a second file: the other game's world map from the player's
-  own copy (section 15). A laid-out projection we have no inverse for stops too.
+  own copy (section 15). A laid-out projection we have no inverse for stops too, and offers a new world in the same
+  spirit (section 16).
 - The receipt, before saving: the report card (matched, split, not matched, countries of its own, countries dropped,
   ours no longer on the map, score; below 60 "too far from ours"), the kept, rewrite, dropped and trimmed lists,
   and the credit line in plain text. The player edits the title and blurb, then saves.
@@ -215,6 +216,29 @@ Tests: `test/importstock.test.mjs`, on an invented stand-in made from our own ma
 - The receipt keeps "map: the other game's stock world, from your own file; not kept", and the report card says it too
   (`report.map: "stock-file"`).
 
+## 16. A new world in the same spirit (plan 5.1 and 5.3)
+
+File: `newworld.js`; the report card's offer (`site/importer.js`). Tests: `test/newworld.test.mjs`, `test/newworldpage.test.mjs`.
+When the score is below 60, or the bundle's map is laid out in a projection we cannot read, the report card says so and
+offers "Make a new world in the same spirit" beside the verdict. The status line says it too. No map inside is not this offer.
+
+- Plain code makes a `capo-setting` and a seed (`seedOf(title)`) from the middle form: the title and start as they are;
+  the blurb from the card text (200); the premise from the briefing, else the card text, cut to fit; house rules as the
+  tone, marked "House rules (not rewritten)"; a starter's land and sounds (`plainSetting`).
+- Countries: up to 12, most land first when the map was matched, else in file order. Each becomes a power with a made
+  name; its line says "In the source: Name, shown in <colour>. Note." (the nearest of 16 plain colour words: a setting has
+  no colour field). Might by rank of military power (section 6), else 5; size by land won, else 2.
+- The label, always at the head of the premise (the game's opening): "A new world in the spirit of <title>. It is not the
+  same map." The setting's `where`: "a new world in the spirit of an imported scenario".
+- It is saved as a capo-scenario holding `{setting, seed}` (id `import-world-...`), so the credit (section 9) rides with
+  it unchanged, "Changes were made by import." included. It goes through `checkSetting` and `finish`.
+- With an AI, when the player asks: one call. The prompt starts with the data line (section 12). Only BLURB, WHERE,
+  PREMISE, TONE and LEVEL lines are read back; the label is put back at the head of the premise. Title, dates, land,
+  countries and credit are never read back. A refused or failed reply leaves the cut text.
+- The hard line: every imported text that goes into the setting is checked first; one that crosses refuses the offer.
+- The screen shows the label, the seed, the land, the powers with their colours, what was kept and rewritten, and the
+  credit; then the title and blurb to edit, and Save, which saves it and opens it to start, as section 12.
+
 ## Open questions
 
 1. **Does capo-scenario v1 keep an unknown `credit` field on re-export?** It did not. Settled: v1 gained an
@@ -247,3 +271,6 @@ Tests: `test/importstock.test.mjs`, on an invented stand-in made from our own ma
 15. About 250 of our provinces are too small on our map to measure (a few points each). They keep our owner and are
     listed as not matched. A rule for them (nearest region?) is open.
 16. `data.prompts` guidance is listed for a rewrite but not yet sent to the AI: its shape is not in the notes.
+19. New world: a setting has no colour field, so the source's colours are told in words only. A colour per faction is
+    open.
+20. New world: the source's real country names (France, say) appear in the powers' lines. Whether to keep them is open.

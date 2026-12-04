@@ -60,8 +60,9 @@ export const STOCK_LINE = "Map: the other game's stock world, from your own file
  * The stock map is matched like a bundle's own map and then let go: only owners and disputes on our provinces reach the
  * scenario, never its region ids or shapes (its boundary set's terms forbid passing them on).
  * Returns {ok: false, why, stop?} or {ok: true, form, receipt, match, scenario, report}. stop is "no-map" when the bundle
- * has no geometry of its own and no stock map was given, "stock" when the stock map given was refused.
- * The scenario has passed checkScenario and the hard line.
+ * has no geometry of its own and no stock map was given, "stock" when the stock map given was refused, "projection"
+ * (with the form and receipt, for the new-world offer: newworld.js) when its map is laid out in a projection we cannot
+ * read. The scenario has passed checkScenario and the hard line.
  */
 export function importBundle(raw, map, stock = null) {
   const r = readBundle(raw, { countries: map.countries, stock });
@@ -69,7 +70,7 @@ export function importBundle(raw, map, stock = null) {
   const { form, receipt } = r;
   if (!form.regions) return { ok: false, stop: "no-map", why: NO_MAP };
   const plane = planeOf(form.projection);
-  if (!plane) return { ok: false, stop: "projection", why: `This bundle's map is laid out in a projection we cannot read yet (${form.projection.type || "unnamed"}).` };
+  if (!plane) return { ok: false, stop: "projection", form, receipt, why:`This bundle's map is laid out in a projection we cannot read yet (${form.projection.type || "unnamed"}).` };
   const ours = (k) => Object.hasOwn(map.countries, form.codeOf[k] || "");
   const match = matchAreas(map.provinces, form.regions, plane, ours);
   const made = toScenario(form, match, { countries: map.countries, home: map.home });

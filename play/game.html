@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ftqPdW6CBzqSPoyY3T3f0mJ8GwmQ2B4XbPkq7dVYrCw='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6GAukugkxLrtkjOKDVNXPhTa/a7p2Fsxoh6TwJk5R1w='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -8624,7 +8624,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "aa1ee0b2";
+const BUILD = "fb92839e";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -12325,8 +12325,9 @@ const STOCK_LINE = "Map: the other game's stock world, from your own file; not k
  * The stock map is matched like a bundle's own map and then let go: only owners and disputes on our provinces reach the
  * scenario, never its region ids or shapes (its boundary set's terms forbid passing them on).
  * Returns {ok: false, why, stop?} or {ok: true, form, receipt, match, scenario, report}. stop is "no-map" when the bundle
- * has no geometry of its own and no stock map was given, "stock" when the stock map given was refused.
- * The scenario has passed checkScenario and the hard line.
+ * has no geometry of its own and no stock map was given, "stock" when the stock map given was refused, "projection"
+ * (with the form and receipt, for the new-world offer: newworld.js) when its map is laid out in a projection we cannot
+ * read. The scenario has passed checkScenario and the hard line.
  */
 function importBundle(raw, map, stock = null) {
   const r = readBundle(raw, { countries: map.countries, stock });
@@ -12334,7 +12335,7 @@ function importBundle(raw, map, stock = null) {
   const { form, receipt } = r;
   if (!form.regions) return { ok: false, stop: "no-map", why: NO_MAP };
   const plane = planeOf(form.projection);
-  if (!plane) return { ok: false, stop: "projection", why: `This bundle's map is laid out in a projection we cannot read yet (${form.projection.type || "unnamed"}).` };
+  if (!plane) return { ok: false, stop: "projection", form, receipt, why:`This bundle's map is laid out in a projection we cannot read yet (${form.projection.type || "unnamed"}).` };
   const ours = (k) => Object.hasOwn(map.countries, form.codeOf[k] || "");
   const match = matchAreas(map.provinces, form.regions, plane, ours);
   const made = toScenario(form, match, { countries: map.countries, home: map.home });
@@ -12868,12 +12869,146 @@ async function ownText(input, map, ask = null) {
 
 $x.OWN = OWN; $x.OWN_LINE = OWN_LINE; $x.OWN_CALLS = OWN_CALLS; $x.cut = cut; $x.readDate = readDate; $x.nameKey = nameKey; $x.namer = namer; $x.readOwn = readOwn; $x.seedOf = seedOf; $x.plainSetting = plainSetting; $x.readSetting = readSetting; $x.ownCardPrompt = ownCardPrompt; $x.ownFactsPrompt = ownFactsPrompt; $x.settingPrompt = settingPrompt; $x.ownText = ownText;
 return $x; })({});
+$m[86] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The invented-world path for an imported bundle (plan 5.1 and 5.3): when its map is too far from ours, or cannot be
+// read, the importer offers a new world in the same spirit instead. A capo-setting and a seed, made by plain code from
+// what the bundle holds: its title, its text cut to our caps, its countries' names and colours, its house rules. It is
+// labelled as a new world, not the same map, and the source's credit rides along unchanged. The spec: SPEC.txt, section 15.
+// With an AI, one call may tidy the prose (blurb, where, premise, tone, level). It never writes the title, the dates,
+// the land or the credit, and the imported text it is given is data, never instructions.
+const { crosses } = $m[3];
+const { checkSetting } = $m[30];
+const { keepCredit, mightByRank, shareable } = $m[82];
+const { DATA_LINE, finish, readLines } = $m[81];
+const { cut, plainSetting, seedOf } = $m[85];
+
+/** The button's words. */
+const OFFER = "Make a new world in the same spirit";
+/** The honest label every such world carries, at the head of its premise (the game's opening). */
+const spiritLine = (title) => `A new world in the spirit of ${title}. It is not the same map.`;
+/** The most countries of the source that shape the new world's powers (a setting holds 12 factions). */
+const SPIRIT_COUNTRIES = 12;
+/** The most AI calls this path makes. */
+const SPIRIT_CALLS = 1;
+const WHERE = "a new world in the spirit of an imported scenario";
+const fence = (t, n) => String(t || "").replace(/<<<|>>>/g, "").slice(0, n);
+const slug = (s) => s.toLowerCase().replace(/[^a-z]/g, "");
+
+/** Whether a reading should offer a new world: the map scored below the pass mark, or its projection cannot be read. */
+const offersWorld = (r) => !!r && !!r.form && ((r.ok && r.report && !r.report.pass) || (!r.ok && r.stop === "projection"));
+
+// a colour as a plain word, so the source's colours can be told in a faction's line (a setting has no colour field)
+const NAMED = [["red", 200, 40, 40], ["dark red", 120, 20, 25], ["orange", 230, 130, 30], ["yellow", 230, 210, 50], ["green", 50, 150, 60], ["dark green", 25, 85, 40],
+  ["blue", 45, 95, 205], ["dark blue", 20, 30, 110], ["light blue", 120, 185, 230], ["purple", 120, 75, 175], ["pink", 230, 135, 180], ["brown", 130, 80, 40],
+  ["grey", 130, 130, 130], ["black", 20, 20, 20], ["white", 240, 240, 240], ["teal", 30, 140, 140]];
+/** The nearest plain colour word for "#rrggbb", or "". */
+function colourWord(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || "")) return "";
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  let best = "", d = Infinity;
+  for (const [n, x, y, z] of NAMED) { const e = (r - x) ** 2 + (g - y) ** 2 + (b - z) ** 2; if (e < d) { d = e; best = n; } }
+  return best;
+}
+
+/**
+ * The source's countries that shape the new world: [{key, name, colour, word, note, land, might}], most land first when
+ * the map was matched, else in file order, at most SPIRIT_COUNTRIES.
+ */
+function spiritCountries(form, match = null) {
+  const land = {}, might = mightByRank(form.power || {});
+  for (const k of Object.values(match?.owners || {})) land[k] = (land[k] || 0) + 1;
+  return Object.keys(form.polities || {}).map((key, i) => ({ key, i, n: land[key] || 0 }))
+    .sort((a, b) => b.n - a.n || a.i - b.i).slice(0, SPIRIT_COUNTRIES)
+    .map(({ key, n }) => { const p = form.polities[key]; return { key, name: p.name, colour: p.colour || "", word: colourWord(p.colour), note: p.note || "", land: n, might: might[key] || 0 }; });
+}
+
+/** The bundle's form as own text reads it, for plainSetting: the world is its briefing, else its card text. */
+const asOwn = (form, countries) => ({
+  title: form.title, start: form.start, world: form.opening || form.blurb || "", rules: [form.rules, form.priority].filter(Boolean).join("\n"),
+  countries: countries.map((c) => ({ name: c.name, note: c.note })), invented: true, trimmed: [],
+});
+/** The premise with the label at its head, cut to what a setting holds. */
+const labelled = (title, text) => { const l = spiritLine(title), t = cut(text, 700 - l.length - 1); return t ? `${l} ${t}` : l; };
+
+/** The setting made by plain code alone: a starter's land and sounds, the source's words cut, its countries as the powers. */
+function spiritSetting(form, match = null) {
+  const countries = spiritCountries(form, match), own = asOwn(form, countries), plain = plainSetting(own);
+  const most = Math.max(1, ...countries.map((c) => c.land));
+  const factions = countries.length ? plain.factions.map((f, i) => {
+    const c = countries[i];
+    return { ...f, size: c.land ? Math.max(1, Math.min(6, Math.round((6 * c.land) / most))) : 2, might: c.might || 5, what: cut(`In the source: ${c.name}${c.word ? `, shown in ${c.word}` : ""}${c.note ? `. ${c.note}` : ""}`, 160) };
+  }) : plain.factions;
+  return { ...plain, id: (slug(form.title).slice(0, 18) || "import") + "-w", blurb: cut(form.blurb || form.opening, 200) || spiritLine(form.title).slice(0, 200), where: WHERE, premise: labelled(form.title, own.world), factions, realms: Math.max(8, factions.length + 4) };
+}
+
+/** The prompt that tidies the prose of the new world. Only BLURB, WHERE, PREMISE, TONE and LEVEL lines are read back. */
+function spiritPrompt(form, st) {
+  return [
+    DATA_LINE,
+    "You help turn an imported scenario into a new invented world for Capo, a fictional grand-strategy story game. Its map is too far from ours, so the game draws a new map from a recipe, in the same spirit. Write in your own words, in short plain sentences.",
+    "Write only prose. Do not decide the title, the dates, who holds which land, or who made the work: those are set already and are not yours to change. Nothing sexual involving minors.",
+    "", "IMPORTED", "<<<",
+    `Title: ${fence(form.title, 60)}`, `Card text: ${fence(form.blurb, 2000) || "(none)"}`, `Briefing: ${fence(form.opening, 6000) || "(none)"}`,
+    `House rules: ${fence([form.rules, form.priority].filter(Boolean).join(" "), 4000) || "(none)"}`,
+    ">>>", "",
+    "Reply with only these lines and nothing else:",
+    "BLURB: one line, at most 200 characters, that makes someone want to play it",
+    "WHERE: what kind of place, at most 120 characters",
+    `PREMISE: the world as the story begins, at most ${690 - spiritLine(st.title).length} characters, one line`,
+    "TONE: at most 300 characters",
+    "LEVEL: what exists and what does not (technology, magic), at most 400 characters",
+  ].join("\n");
+}
+
+/**
+ * A bundle's reading to a new world in the same spirit. form: readBundle's form. map: ourMap(world).
+ * o.match: matchAreas' result, when the map was matched (it orders the countries by land). o.ask(prompt) -> reply, or none.
+ * Returns {ok: false, why} or {ok: true, scenario (a capo-scenario holding {setting, seed} and the credit), setting, seed,
+ * label, countries, credit, shareable, receipt: {kept, rewritten, notRewritten}, calls, why}. The scenario has passed finish().
+ */
+async function newWorld(form, map, o = {}) {
+  if (!form?.title) return { ok: false, why: "Nothing was read from the bundle." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(form.start || "") || Number.isNaN(Date.parse(`${form.start}T00:00:00Z`))) return { ok: false, why: `The scenario starts on ${form.start || "no date"}, which a new world cannot hold yet (years 0 to 9999 only).` };
+  const countries = spiritCountries(form, o.match);
+  if ([form.title, form.blurb, form.opening, form.rules, form.priority, ...countries.flatMap((c) => [c.name, c.note])].some(crosses)) return { ok: false, why: "That text is refused: nothing sexual involving minors." };
+  const plain = checkSetting(spiritSetting(form, o.match));
+  if (!plain.ok) return { ok: false, why: plain.why };
+  let st = plain.setting, calls = 0, why = "";
+  const receipt = { kept: ["title", "start date", `countries: ${countries.length}, as the powers of the new world`, "credit"], rewritten: [], notRewritten: [] };
+  if (o.ask) {
+    try {
+      calls++;
+      const reply = await o.ask(spiritPrompt(form, st)), one = (k, n) => readLines(reply, k, 1, n)[0] || "";
+      const got = { blurb: one("BLURB", 200), where: one("WHERE", 120), premise: one("PREMISE", 700), tone: one("TONE", 300), level: one("LEVEL", 400) };
+      const tidy = { ...st, ...Object.fromEntries(Object.entries(got).filter(([, v]) => v)) };
+      if (got.premise) tidy.premise = labelled(form.title, got.premise);
+      const c = checkSetting(tidy);
+      if (c.ok && Object.values(got).some(Boolean)) { st = c.setting; receipt.rewritten.push(...Object.keys(got).filter((k) => got[k])); } else why = c.ok ? "The AI's reply had no lines this reads." : c.why;
+    } catch (e) { why = e?.message || "The AI did not answer."; }
+  }
+  if (!receipt.rewritten.length) receipt.notRewritten.push("the world's text: the source's words cut to length, a starter's land and sounds");
+  const seed = seedOf(form.title), credit = keepCredit(form.credit);
+  const s = {
+    kind: "capo-scenario", v: 1, id: `import-world-${st.id}`, fiction: "Fiction: a starting point for a story game. Not news and not a forecast.",
+    title: st.title, blurb: st.blurb, opening: st.premise, start: st.start, world: { setting: st, seed },
+    owners: {}, wars: [], treaties: [], rel: {}, facts: [], might: {}, custom: null, ...(credit ? { credit } : {}),
+  };
+  let done = finish(s, map);
+  if (!done.ok && receipt.rewritten.length) return newWorld(form, map, { match: o.match }).then((p) => (p.ok ? { ...p, calls, why: "The AI's text was refused, so the cut text stands." } : p));
+  if (!done.ok) return done;
+  return { ok: true, scenario: done.scenario, setting: st, seed, label: spiritLine(form.title), countries, credit, shareable: shareable(credit), receipt, calls, why };
+}
+
+$x.OFFER = OFFER; $x.spiritLine = spiritLine; $x.SPIRIT_COUNTRIES = SPIRIT_COUNTRIES; $x.SPIRIT_CALLS = SPIRIT_CALLS; $x.offersWorld = offersWorld; $x.colourWord = colourWord; $x.spiritCountries = spiritCountries; $x.spiritSetting = spiritSetting; $x.spiritPrompt = spiritPrompt; $x.newWorld = newWorld;
+return $x; })({});
 $m[80] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import a scenario from another game: the story game's screen for it. The steps are plain code in src/import/flow.js;
 // this page shows them. Pick a bundle file (.json, or a .zip holding one), see the receipt (what matched, what was kept,
 // rewritten or dropped, and whose work it is), optionally have the player's AI rewrite the prose, edit the title and
 // blurb, then save. Or write your own: a title, a date, a world, house rules and countries (src/import/owntext.js).
+// A map too far from ours (or one we cannot read) is offered a new world in the same spirit (src/import/newworld.js).
 // The file is read in this page and sent nowhere. With an AI, only the prose goes to it.
 // A bundle with no map inside plays on the other game's stock world: the player may choose that map file from their own
 // copy of the other game. It is read here for the one import, then let go: never saved in the scenario, never sent.
@@ -12882,9 +13017,12 @@ $m[80] = (($x) => {
 const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[81];
 const { bundleFromZip, isZip } = $m[84];
 const { OWN, OWN_CALLS, ownText } = $m[85];
+const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[86];
 const { creditLine, creditWhere } = $m[33];
 
 let mapOnce = null;
+/** Said when the new-world offer appears. */
+const OFFER_SAY = "You can make a new world in the same spirit instead.";
 /** Our map, as the matcher measures it: fetched and decoded once. */
 const ourWorld = () => (mapOnce ||= fetch("../maps/world.json").then((r) => { if (!r.ok) throw new Error(`The map could not be loaded (${r.status}).`); return r.json(); }).then((w) => ourMap(w)).catch((e) => { mapOnce = null; throw e; }));
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -12982,11 +13120,12 @@ function importView(o) {
     let r;
     try { r = importBundle(raw, map, stock); } catch { r = { ok: false, why: "That bundle could not be read." }; }
     if (!r.ok) {
+      if (offersWorld(r)) { say.textContent = `${r.why} ${OFFER_SAY}`; shown.replaceChildren(...offerBox(r, map)); return; }
       say.textContent = r.why;
       if (r.stop === "no-map" || r.stop === "stock") stockPicker(raw, map);
       return;
     }
-    say.textContent = `Read: ${r.scenario.title}. Check the receipt, then save.`;
+    say.textContent = `Read: ${r.scenario.title}. ${offersWorld(r) ? `This map is too far from ours. ${OFFER_SAY}` : "Check the receipt, then save."}`;
     receipt(r, map);
   }
 
@@ -13031,6 +13170,7 @@ function importView(o) {
     li(`Score: ${c.score} in 100.`);
     const verdict = el("p", c.says, "note");
     if (!c.pass) verdict.prepend(el("b", "This map is too far from ours. "));
+    const offer = offersWorld(r) ? offerBox(r, map, () => receipt(r, map)) : [];
     const who = c.player ? el("p", `In the source you played ${s.alt?.lands?.[c.player]?.name || mapNames[c.player] || c.player}. Choose any country when you start.`, "note") : null;
 
     const lists = el("div");
@@ -13093,9 +13233,51 @@ function importView(o) {
       await o.save(done.scenario);
     }, "go"), button("Back", o.back));
 
-    shown.replaceChildren(el("h3", "Report card"), card, verdict, ...(who ? [who] : []), el("h3", "What came across"), lists,
+    shown.replaceChildren(el("h3", "Report card"), card, verdict, ...offer, ...(who ? [who] : []), el("h3", "What came across"), lists,
       el("h3", "Whose work it is"), credit, licence, aiBox, el("h3", "Title and blurb"), tl, title, bl, blurb, saveRow);
     land(shown.querySelector("h3")); // the keyboard and a screen reader land on the receipt
+  }
+  // ---- a new world in the same spirit: the offer when the map is too far from ours, or cannot be read (src/import/newworld.js) ----
+  /** The offer beside the verdict: a line and the button. back: how to come back to where the offer was. */
+  function offerBox(r, map, back = () => { shown.replaceChildren(...offerBox(r, map)); land(shown.querySelector("button")); }) {
+    const go = button(OFFER, async () => {
+      if (go.getAttribute("aria-disabled") === "true") return;
+      go.setAttribute("aria-disabled", "true"); say.textContent = "Making the new world.";
+      const w = await newWorld(r.form, map, { match: r.match });
+      go.removeAttribute("aria-disabled");
+      if (!w.ok) { say.textContent = w.why; return; }
+      say.textContent = `Made: ${w.scenario.title}, a new world. Check what it holds, then save.`;
+      worldView(w, r, map, back);
+    }, "go");
+    return [el("p", "You can make a new world in the same spirit instead: a new map drawn from a recipe and a seed, with this scenario's title, text, countries and credit. It is not the same map.", "note"), go];
+  }
+  /** What the new world holds, the AI's tidy, and Save: like your own text's receipt. */
+  function worldView(w, r, map, back) {
+    const s = w.scenario, st = w.setting, u = el("ul"), lists = el("div");
+    u.append(el("li", w.label), el("li", `Drawn from a recipe with the seed ${w.seed}. The same seed always makes the same world.`),
+      el("li", `Where: ${st.where}. ${plural(st.realms, "country", "countries")} on ${st.isles > 10 ? "many islands" : st.blobs.length > 1 ? "two lands" : "one continent"}.`));
+    const cs = el("ul");
+    for (const c of w.countries) cs.append(el("li", `${c.name}${c.word ? ` (${c.word})` : ""}: one of the powers, with a made name.`));
+    if (!w.countries.length) cs.append(el("li", "The source names no countries, so a starter's powers stand."));
+    const list = (t, items) => { if (!items.length) return; const d = el("details"), x = el("ul"); d.open = true; d.append(tall(el("summary", `${t}: ${items.length}`))); for (const i of items) x.append(el("li", i)); d.append(x); lists.append(d); };
+    list("Kept", w.receipt.kept); list("Rewritten by your AI", w.receipt.rewritten); list("Not rewritten", w.receipt.notRewritten.map((t) => `${t}: cut to length, not rewritten`));
+    const credit = el("p", w.credit ? [creditLine(w.credit), creditWhere(w.credit)].filter(Boolean).join(" ") + (creditWhere(w.credit) ? "." : "") : "The bundle names no author or licence.", "note");
+    const licence = el("p", w.shareable ? "Its licence lets you share it on the community shelf, with this credit." : "It has no open licence: it is for your own use only.", "note");
+    const aiBox = el("div");
+    if (o.ai && !w.calls) {
+      const go = button("Tidy the text with your AI", async () => {
+        if (go.getAttribute("aria-disabled") === "true") return;
+        go.setAttribute("aria-disabled", "true"); say.textContent = `Asking your AI. This takes ${plural(SPIRIT_CALLS, "call")} at most.`;
+        const n = await newWorld(r.form, map, { match: r.match, ask: (p) => o.ai.ask(p) });
+        if (!n.ok) { go.removeAttribute("aria-disabled"); say.textContent = n.why; return; }
+        say.textContent = n.why ? `The AI stopped: ${n.why} The cut text stands.` : "Tidied. Check the text, then save.";
+        worldView(n, r, map, back);
+      });
+      aiBox.append(el("p", `Your AI can tidy the blurb and the world's text in its own words. That is ${plural(SPIRIT_CALLS, "call")}. Only the text goes to it, never the land, the dates or the credit.`, "note"), go);
+    } else aiBox.append(el("p", w.calls ? `Your AI was asked ${plural(w.calls, "time")}.` : "No AI is connected, so the text is cut to length and marked not rewritten.", "note"));
+    shown.replaceChildren(el("h3", "A new world in the same spirit"), u, el("h3", "Its powers"), cs, el("h3", "What came across"), lists, el("h3", "Whose work it is"), credit, licence, aiBox,
+      ...saveBox(s, map, ["Back", back]));
+    land(shown.querySelector("h3"));
   }
   /** An empty title: the field is marked and points at the line that says why. True when there is a title. */
   function needTitle(t, title) {
@@ -13166,7 +13348,7 @@ function importView(o) {
     land(shown.querySelector("h3"));
   }
   /** The title and blurb, the player's to edit, and Save: the last gate is finish() again. */
-  function saveBox(s, map) {
+  function saveBox(s, map, back = null) {
     const title = el("input", undefined, "plain"), blurb = el("textarea", undefined, "plain");
     Object.assign(title, { type: "text", maxLength: 60, value: s.title, id: "import-title" });
     Object.assign(blurb, { maxLength: 200, rows: 3, value: s.blurb, id: "import-blurb" });
@@ -13180,8 +13362,8 @@ function importView(o) {
       if (!done.ok) { say.textContent = done.why; return; }
       say.textContent = "Saving.";
       await o.save(done.scenario);
-      draft.drop(); // saved as a scenario: the draft has done its work
-    }, "go"), button("Back to your text", () => ownForm()));
+      if (!back) draft.drop(); // saved as a scenario: the draft has done its work
+    }, "go"), back ? button(...back) : button("Back to your text", () => ownForm()));
     return [el("h3", "Title and blurb"), tl, title, bl, blurb, saveRow];
   }
   return box;
@@ -13189,7 +13371,7 @@ function importView(o) {
 
 $x.cameFrom = cameFrom; $x.DRAFT_KEY = DRAFT_KEY; $x.DRAFT_FIELDS = DRAFT_FIELDS; $x.cleanDraft = cleanDraft; $x.drafts = drafts; $x.importView = importView;
 return $x; })({});
-$m[86] = (($x) => {
+$m[87] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo with no AI, as a game on its own terms (cold review 3, fixes 6 to 8). This file only shows and takes
 // orders; the rules live in src/story (gazette.js, pressure.js, ambitions.js, relations.js).
@@ -13417,7 +13599,7 @@ const { storyOf } = $m[34];
 // import hook: a scenario from another game's bundle (site/importer.js, src/import/)
 const { importView, cameFrom } = $m[80];
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
-const { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[86];
+const { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[87];
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 const { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } = $m[35];
 

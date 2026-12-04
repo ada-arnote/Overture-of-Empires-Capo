@@ -3,6 +3,7 @@
 // this page shows them. Pick a bundle file (.json, or a .zip holding one), see the receipt (what matched, what was kept,
 // rewritten or dropped, and whose work it is), optionally have the player's AI rewrite the prose, edit the title and
 // blurb, then save. Or write your own: a title, a date, a world, house rules and countries (src/import/owntext.js).
+// A map too far from ours (or one we cannot read) is offered a new world in the same spirit (src/import/newworld.js).
 // The file is read in this page and sent nowhere. With an AI, only the prose goes to it.
 // A bundle with no map inside plays on the other game's stock world: the player may choose that map file from their own
 // copy of the other game. It is read here for the one import, then let go: never saved in the scenario, never sent.
@@ -11,9 +12,12 @@
 import { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } from "../src/import/flow.js";
 import { bundleFromZip, isZip } from "../src/import/zip.js";
 import { OWN, OWN_CALLS, ownText } from "../src/import/owntext.js";
+import { OFFER, SPIRIT_CALLS, newWorld, offersWorld } from "../src/import/newworld.js";
 import { creditLine, creditWhere } from "../src/story/scenarios.js";
 
 let mapOnce = null;
+/** Said when the new-world offer appears. */
+const OFFER_SAY = "You can make a new world in the same spirit instead.";
 /** Our map, as the matcher measures it: fetched and decoded once. */
 const ourWorld = () => (mapOnce ||= fetch("../maps/world.json").then((r) => { if (!r.ok) throw new Error(`The map could not be loaded (${r.status}).`); return r.json(); }).then((w) => ourMap(w)).catch((e) => { mapOnce = null; throw e; }));
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -111,11 +115,12 @@ export function importView(o) {
     let r;
     try { r = importBundle(raw, map, stock); } catch { r = { ok: false, why: "That bundle could not be read." }; }
     if (!r.ok) {
+      if (offersWorld(r)) { say.textContent = `${r.why} ${OFFER_SAY}`; shown.replaceChildren(...offerBox(r, map)); return; }
       say.textContent = r.why;
       if (r.stop === "no-map" || r.stop === "stock") stockPicker(raw, map);
       return;
     }
-    say.textContent = `Read: ${r.scenario.title}. Check the receipt, then save.`;
+    say.textContent = `Read: ${r.scenario.title}. ${offersWorld(r) ? `This map is too far from ours. ${OFFER_SAY}` : "Check the receipt, then save."}`;
     receipt(r, map);
   }
 
@@ -160,6 +165,7 @@ export function importView(o) {
     li(`Score: ${c.score} in 100.`);
     const verdict = el("p", c.says, "note");
     if (!c.pass) verdict.prepend(el("b", "This map is too far from ours. "));
+    const offer = offersWorld(r) ? offerBox(r, map, () => receipt(r, map)) : [];
     const who = c.player ? el("p", `In the source you played ${s.alt?.lands?.[c.player]?.name || mapNames[c.player] || c.player}. Choose any country when you start.`, "note") : null;
 
     const lists = el("div");
@@ -222,9 +228,51 @@ export function importView(o) {
       await o.save(done.scenario);
     }, "go"), button("Back", o.back));
 
-    shown.replaceChildren(el("h3", "Report card"), card, verdict, ...(who ? [who] : []), el("h3", "What came across"), lists,
+    shown.replaceChildren(el("h3", "Report card"), card, verdict, ...offer, ...(who ? [who] : []), el("h3", "What came across"), lists,
       el("h3", "Whose work it is"), credit, licence, aiBox, el("h3", "Title and blurb"), tl, title, bl, blurb, saveRow);
     land(shown.querySelector("h3")); // the keyboard and a screen reader land on the receipt
+  }
+  // ---- a new world in the same spirit: the offer when the map is too far from ours, or cannot be read (src/import/newworld.js) ----
+  /** The offer beside the verdict: a line and the button. back: how to come back to where the offer was. */
+  function offerBox(r, map, back = () => { shown.replaceChildren(...offerBox(r, map)); land(shown.querySelector("button")); }) {
+    const go = button(OFFER, async () => {
+      if (go.getAttribute("aria-disabled") === "true") return;
+      go.setAttribute("aria-disabled", "true"); say.textContent = "Making the new world.";
+      const w = await newWorld(r.form, map, { match: r.match });
+      go.removeAttribute("aria-disabled");
+      if (!w.ok) { say.textContent = w.why; return; }
+      say.textContent = `Made: ${w.scenario.title}, a new world. Check what it holds, then save.`;
+      worldView(w, r, map, back);
+    }, "go");
+    return [el("p", "You can make a new world in the same spirit instead: a new map drawn from a recipe and a seed, with this scenario's title, text, countries and credit. It is not the same map.", "note"), go];
+  }
+  /** What the new world holds, the AI's tidy, and Save: like your own text's receipt. */
+  function worldView(w, r, map, back) {
+    const s = w.scenario, st = w.setting, u = el("ul"), lists = el("div");
+    u.append(el("li", w.label), el("li", `Drawn from a recipe with the seed ${w.seed}. The same seed always makes the same world.`),
+      el("li", `Where: ${st.where}. ${plural(st.realms, "country", "countries")} on ${st.isles > 10 ? "many islands" : st.blobs.length > 1 ? "two lands" : "one continent"}.`));
+    const cs = el("ul");
+    for (const c of w.countries) cs.append(el("li", `${c.name}${c.word ? ` (${c.word})` : ""}: one of the powers, with a made name.`));
+    if (!w.countries.length) cs.append(el("li", "The source names no countries, so a starter's powers stand."));
+    const list = (t, items) => { if (!items.length) return; const d = el("details"), x = el("ul"); d.open = true; d.append(tall(el("summary", `${t}: ${items.length}`))); for (const i of items) x.append(el("li", i)); d.append(x); lists.append(d); };
+    list("Kept", w.receipt.kept); list("Rewritten by your AI", w.receipt.rewritten); list("Not rewritten", w.receipt.notRewritten.map((t) => `${t}: cut to length, not rewritten`));
+    const credit = el("p", w.credit ? [creditLine(w.credit), creditWhere(w.credit)].filter(Boolean).join(" ") + (creditWhere(w.credit) ? "." : "") : "The bundle names no author or licence.", "note");
+    const licence = el("p", w.shareable ? "Its licence lets you share it on the community shelf, with this credit." : "It has no open licence: it is for your own use only.", "note");
+    const aiBox = el("div");
+    if (o.ai && !w.calls) {
+      const go = button("Tidy the text with your AI", async () => {
+        if (go.getAttribute("aria-disabled") === "true") return;
+        go.setAttribute("aria-disabled", "true"); say.textContent = `Asking your AI. This takes ${plural(SPIRIT_CALLS, "call")} at most.`;
+        const n = await newWorld(r.form, map, { match: r.match, ask: (p) => o.ai.ask(p) });
+        if (!n.ok) { go.removeAttribute("aria-disabled"); say.textContent = n.why; return; }
+        say.textContent = n.why ? `The AI stopped: ${n.why} The cut text stands.` : "Tidied. Check the text, then save.";
+        worldView(n, r, map, back);
+      });
+      aiBox.append(el("p", `Your AI can tidy the blurb and the world's text in its own words. That is ${plural(SPIRIT_CALLS, "call")}. Only the text goes to it, never the land, the dates or the credit.`, "note"), go);
+    } else aiBox.append(el("p", w.calls ? `Your AI was asked ${plural(w.calls, "time")}.` : "No AI is connected, so the text is cut to length and marked not rewritten.", "note"));
+    shown.replaceChildren(el("h3", "A new world in the same spirit"), u, el("h3", "Its powers"), cs, el("h3", "What came across"), lists, el("h3", "Whose work it is"), credit, licence, aiBox,
+      ...saveBox(s, map, ["Back", back]));
+    land(shown.querySelector("h3"));
   }
   /** An empty title: the field is marked and points at the line that says why. True when there is a title. */
   function needTitle(t, title) {
@@ -295,7 +343,7 @@ export function importView(o) {
     land(shown.querySelector("h3"));
   }
   /** The title and blurb, the player's to edit, and Save: the last gate is finish() again. */
-  function saveBox(s, map) {
+  function saveBox(s, map, back = null) {
     const title = el("input", undefined, "plain"), blurb = el("textarea", undefined, "plain");
     Object.assign(title, { type: "text", maxLength: 60, value: s.title, id: "import-title" });
     Object.assign(blurb, { maxLength: 200, rows: 3, value: s.blurb, id: "import-blurb" });
@@ -309,8 +357,8 @@ export function importView(o) {
       if (!done.ok) { say.textContent = done.why; return; }
       say.textContent = "Saving.";
       await o.save(done.scenario);
-      draft.drop(); // saved as a scenario: the draft has done its work
-    }, "go"), button("Back to your text", () => ownForm()));
+      if (!back) draft.drop(); // saved as a scenario: the draft has done its work
+    }, "go"), back ? button(...back) : button("Back to your text", () => ownForm()));
     return [el("h3", "Title and blurb"), tl, title, bl, blurb, saveRow];
   }
   return box;
