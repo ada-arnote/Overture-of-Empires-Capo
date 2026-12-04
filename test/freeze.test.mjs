@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readZip } from "../src/import/zip.js";
 import { betaVersion, changes, compare, freeze, isName, sayDiff, stampOf, verify, writeZip } from "../tools/freeze.mjs";
+import { trimDue } from "../tools/release.mjs";
 import { gateLinks, inside, listFiles, patchConfig, patchShown, stageWebsite, stampFiles, tracked } from "../tools/trim-preview.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -29,8 +30,10 @@ test("the copy's config: the trim on and the beta's version, and nothing else", 
   const config = readFileSync(path.join(root, "site", "config.js"), "utf8"), on = patchConfig(config, { trim: true, version: "0.12.0-beta.1" });
   assert.match(on, /^export const WEB_TRIM = true;$/m);
   assert.match(on, /^export const VERSION = "0\.12\.0-beta\.1";$/m);
-  assert.equal(on.replace("WEB_TRIM = true", "WEB_TRIM = false").replace(/VERSION = "[^"]+"/, `VERSION = "${config.match(/VERSION = "([^"]+)"/)[1]}"`), config);
-  assert.match(config, /^export const WEB_TRIM = false;$/m, "the repository keeps the trim off");
+  const plain = (text) => text.replace(/WEB_TRIM = \w+/, "WEB_TRIM = x").replace(/VERSION = "[^"]+"/, 'VERSION = "x"');
+  assert.equal(plain(on), plain(config));
+  const shell = JSON.parse(readFileSync(path.join(root, "desktop", "package.json"), "utf8")).version;
+  assert.match(config, new RegExp(`^export const WEB_TRIM = ${trimDue(shell)};$`, "m"), "the repository keeps the trim off until the desktop app's 1.0");
   assert.equal(patchConfig(on, { trim: false }).match(/WEB_TRIM = \w+/)[0], "WEB_TRIM = false");
   assert.throws(() => patchConfig('export const VERSION = "1.0.0";\n', { trim: true }), /WEB_TRIM/); // a change that cannot apply stops the copy
   assert.throws(() => patchConfig(config, { version: "0.12.0 beta" }), /not a version/);
@@ -52,7 +55,7 @@ test("the stamp goes after each shown version, and a file that must show it but 
 
 test("the website copy: untrimmed it is the repository's own pages byte for byte; trimmed and stamped, only the copy changes", (t) => {
   const plain = path.join(temp(t), "web");
-  stageWebsite(root, plain, { trim: false });
+  stageWebsite(root, plain, { trim: /^export const WEB_TRIM = true;$/m.test(readFileSync(path.join(root, "site", "config.js"), "utf8")) }); // the switch as the repository has it
   for (const f of tracked(root).filter((f) => f.startsWith("play/"))) assert.ok(readFileSync(path.join(plain, f)).equals(readFileSync(path.join(root, f))), `${f} built the same`);
   assert.ok(!listFiles(plain).some((f) => /^(tools|dist|test|docs|desktop)\//.test(f)), "only the website goes in");
   const before = readFileSync(path.join(root, "site", "config.js"), "utf8"), trimmed = path.join(temp(t), "web");
@@ -69,12 +72,16 @@ test("the website copy: untrimmed it is the repository's own pages byte for byte
 });
 
 test("the smoke test's links: Capo-set and desktop-tier links are replays where the trim is on, and play where it is off", async (t) => {
-  const off = await gateLinks(root);
+  // each from a copy with the trim set, so the test holds whichever way the repository's switch is
+  const copy = (trim) => {
+    const dir = temp(t);
+    for (const d of ["src", "site"]) cpSync(path.join(root, d), path.join(dir, d), { recursive: true });
+    writeFileSync(path.join(dir, "site", "config.js"), patchConfig(readFileSync(path.join(dir, "site", "config.js"), "utf8"), { trim }));
+    return dir;
+  };
+  const off = await gateLinks(copy(false));
   assert.ok(off.every((l) => !l.refused && l.why === "" && /^#t=[\w-]{12,}$/.test(l.hash)));
-  const dir = temp(t);
-  for (const d of ["src", "site"]) cpSync(path.join(root, d), path.join(dir, d), { recursive: true });
-  writeFileSync(path.join(dir, "site", "config.js"), patchConfig(readFileSync(path.join(dir, "site", "config.js"), "utf8"), { trim: true }));
-  const on = await gateLinks(dir);
+  const on = await gateLinks(copy(true));
   assert.deepEqual(on.map((l) => l.refused), [true, true, true, true, true, true, true, false]);
   assert.ok(on.filter((l) => l.refused).every((l) => l.why === "This table uses desktop rules. Open it in the desktop app."));
   assert.deepEqual(on.map((l) => l.page), ["banners", "fable", "glass", "inch", "banners", "banners", "garden", "fable"].map((g) => `play/${g}.html`));
@@ -138,7 +145,7 @@ test("freeze: refuses a dirty tree; makes the build, the trimmed website, the zi
   assert.match(readFileSync(path.join(out, "desktop", "Overture of Empires", "resources", "app", "desktop", "menu.js"), "utf8"), /`Version \$\{VERSION\} \(beta-1, frozen 2026-12-04\)\.`/);
   assert.match(readFileSync(path.join(out, "desktop", "Overture of Empires", "BUILD.txt"), "utf8"), /Game version: \d+\.\d+\.0-beta\.1 \(beta-1, frozen 2026-12-04\)\r\nFrozen: beta-1, from commit [0-9a-f]{40}/);
   assert.match(readFileSync(path.join(out, "website", "play", "glass.html"), "utf8"), /const WEB_TRIM = true;[\s\S]*Version \$\{VERSION\} \(beta-1, frozen 2026-12-04\), build/);
-  assert.match(readFileSync(path.join(repo, "site", "config.js"), "utf8"), /WEB_TRIM = false;/);
+  assert.equal(readFileSync(path.join(repo, "site", "config.js"), "utf8"), readFileSync(path.join(root, "site", "config.js"), "utf8"), "the repository's config is untouched");
   assert.equal(changes(repo), "", "the tree is as it was");
   assert.ok(readZip(new Uint8Array(readFileSync(path.join(out, record.zip.file)))).ok);
   assert.throws(() => freeze({ root: repo, name: "beta-1", out, now, build }), /not empty/);

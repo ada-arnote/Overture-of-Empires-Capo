@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { appLink, offerApp } from "../site/openapp.js";
 import { WEB_TRIM } from "../site/config.js";
+// the trim is due from the desktop app's 1.0 (the rule in tools/release.mjs, trimDue; written here too, since tools/trim-preview.mjs --check runs this file in a copy with no tools/)
+const trimDue = (version) => Number(String(version).split(".")[0]) >= 1;
 
 const DATA = "AE1x-_9zQkRt0abcDEF";
 
@@ -71,5 +73,6 @@ test("the table's hook is at the gate's refusal of a link, and the website keeps
   const table = await readFile(new URL("../site/table.js", import.meta.url), "utf8");
   assert.match(table, /if \(!said\.ok\) \{ closeSheet\(\); begin\(m, seatsFor\(roles, -1\), null, 0, look, said\.why, purpose === "link"\); offerApp\(gateLine, G\.key, text\); return undefined; \}/);
   assert.equal(table.match(/offerApp\(/g).length, 1);
-  assert.equal(WEB_TRIM, false);
+  const shell = await readFile(new URL("../desktop/package.json", import.meta.url), "utf8").then(JSON.parse, () => null);
+  assert.equal(WEB_TRIM, shell ? trimDue(shell.version) : WEB_TRIM, "the website keeps everything until the desktop app's 1.0");
 });

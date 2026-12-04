@@ -1,0 +1,23 @@
+{
+  "about": "Each page's latest cold-review score against its bar, for the slip rule: a page under its bar launches marked early; if Capo in the app is under its bar, there is no launch. tools/release.mjs reads it. Update a score only from a new cold review's score line.",
+  "as_of": "beta-1, before the fix round",
+  "review": "docs/reviews/2026-12-04-beta1 (raw-launcher-capo.md, raw-glass-inch.md, raw-website.md)",
+  "date": "2026-12-04",
+  "bars": { "desktop": 8, "website": 7 },
+  "must_launch": { "surface": "desktop", "page": "capo" },
+  "pages": [
+    { "surface": "desktop", "page": "capo", "name": "Capo, the story game", "score": 5, "from": "raw-launcher-capo.md" },
+    { "surface": "desktop", "page": "launcher", "name": "The launcher (the app's Home)", "score": 4.5, "from": "raw-launcher-capo.md" },
+    { "surface": "desktop", "page": "glass", "name": "Grain and Glass", "score": 6, "from": "raw-glass-inch.md" },
+    { "surface": "desktop", "page": "inch", "name": "An Inch of Ink", "score": 5.5, "from": "raw-glass-inch.md" },
+    { "surface": "desktop", "page": "banners", "name": "Brass and Banners", "score": null, "from": "not in beta-1's desktop review" },
+    { "surface": "desktop", "page": "fable", "name": "The Island Fable", "score": null, "from": "not in beta-1's desktop review" },
+    { "surface": "website", "page": "front", "name": "The front page", "score": 8, "from": "raw-website.md" },
+    { "surface": "website", "page": "banners", "name": "Brass and Banners", "score": 8, "from": "raw-website.md" },
+    { "surface": "website", "page": "fable", "name": "The Island Fable", "score": 7, "from": "raw-website.md" },
+    { "surface": "website", "page": "glass", "name": "Grain and Glass", "score": 6, "from": "raw-website.md" },
+    { "surface": "website", "page": "inch", "name": "An Inch of Ink", "score": 7, "from": "raw-website.md" },
+    { "surface": "website", "page": "capo", "name": "Capo, the story game (no AI)", "score": 6, "from": "raw-website.md" },
+    { "surface": "website", "page": "world", "name": "The world map", "score": 6, "from": "raw-website.md" }
+  ]
+}
