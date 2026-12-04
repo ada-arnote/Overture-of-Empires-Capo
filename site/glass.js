@@ -6,8 +6,11 @@ import { $, NAMES, RGB, createTable, el, radio, sheet, toast } from "./table.js"
 import { createMatch } from "../src/core/match.js";
 import { hexBoard } from "./hexboard.js";
 import { hexPicture } from "../src/map/hexes.js";
+import { STYLE_KEY, groundOf } from "../src/map/style.js";
 
 const SEA = [70, 116, 140], TILE = [[226, 196, 96], [176, 206, 214], [196, 120, 82], [228, 226, 214]], WASTEG = [150, 140, 120];
+/** styles hook: the goods' colours in the style worn (Traditional gives the genre's own), for the hexes, the key and the hand alike. Looks only. */
+const worn = () => { try { return localStorage.getItem(STYLE_KEY); } catch { return null; } }, tiles = (st = worn()) => groundOf(st, "glass", "goods", TILE);
 const KINDS = { route: "Route", depot: "Depot", town: "Town", harbour: "Harbour", plan: "Plan", trade: "Trade", use: "Play a plan", answer: "Answer the offer", spoil: "Spoilage", toll: "Toll gate" };
 const PLAN = { harvest: "Harvest: two each of the two goods you hold least", works: "Works: two free routes", toll: "Toll: move the gate and take a good", seal: "Seal: a point" };
 const AWARDS = { road: "Great Road", warden: "Toll Warden" };
@@ -276,12 +279,12 @@ createTable({
     const sides = seaward(p, picture);
     document.body.classList.remove("atlas");
     card(T);
-    T.motionHints = { near: (i) => boardOf(T.match.position).near[i], goods: GOODS, tile: TILE }; // motion hook p12: goods fly from a hex to the players beside it
+    T.motionHints = { near: (i) => boardOf(T.match.position).near[i], goods: GOODS, tile: tiles() }; // motion hook p12: goods fly from a hex to the players beside it
     return hexBoard(T, stage, {
       era: "medieval", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
-      cells: b.cells, rough: none, sea, picture, terrain: (i) => (sea[i] ? 1 : p.good[i] === WASTE ? 6 : [2, 4, 3, 5][p.good[i]]), ground: (i) => (sea[i] ? SEA : p.good[i] === WASTE ? WASTEG : TILE[p.good[i]]),
+      cells: b.cells, rough: none, sea, picture, terrain: (i) => (sea[i] ? 1 : p.good[i] === WASTE ? 6 : [2, 4, 3, 5][p.good[i]]), ground: (i, st) => (sea[i] ? groundOf(st, "glass", "sea", SEA) : p.good[i] === WASTE ? groundOf(st, "glass", "waste", WASTEG) : tiles(st)[p.good[i]]),
       owner: () => b.cells.map(() => NONE),
-      reading: { goods: (i) => (p.land[i] && p.good[i] !== WASTE ? p.good[i] : -1), colours: TILE, key: GOODS.map((name, k) => ({ name, rgb: TILE[k] })), bold: true }, // reading hook (p10-reading); bold: routes and buildings large and outlined in every look
+      reading: { goods: (i) => (p.land[i] && p.good[i] !== WASTE ? p.good[i] : -1), colours: tiles(), key: GOODS.map((name, k) => ({ name, rgb: tiles()[k] })), bold: true }, // reading hook (p10-reading); bold: routes and buildings large and outlined in every look
       pieces() {
         const q = T.match.position, out = [], joins = links(q);
         q.land.forEach((l, at) => {
@@ -312,14 +315,14 @@ createTable({
     $("status").textContent = phase || `${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}.${roll}`;
     const tally = el("button", "Rolls");
     tally.type = "button"; tally.id = "tally"; tally.title = "Rolls and goods (L)"; tally.onclick = () => ledger(T);
-    $("info").replaceChildren(...GOODS.map((g, k) => { const b = el("span", `${h[k]} ${g}`); b.style.background = `rgb(${TILE[k]})`; return b; }), ...(p.rule.market === "falling" ? [el("span", `${p.coin[s]} coin`)] : []), el("span", `${pointsOf(p, s)} of ${goalOf(p)} points`),
+    $("info").replaceChildren(...GOODS.map((g, k) => { const b = el("span", `${h[k]} ${g}`); b.style.background = `rgb(${tiles()[k]})`; return b; }), ...(p.rule.market === "falling" ? [el("span", `${p.coin[s]} coin`)] : []), el("span", `${pointsOf(p, s)} of ${goalOf(p)} points`),
       ...(p.rule.awards ? awardsOf(p, s).map(([text, close, more]) => { const c = el("span", text, close ? "close" : ""); if (more) c.title = more; return c; }) : []), ...(p.deals.length ? [el("span", `${p.deals.length} open ${p.deals.length === 1 ? "offer" : "offers"}`)] : []), ...(p.roll ? [tally] : []));
     $("sources").hidden = p.phase !== "main" || !kinds.length;
     radio($("sources"), shown.map((k) => ({ value: k, label: KINDS[k], off: !kinds.includes(k), note: !kinds.includes(k) ? why(k) : COST[k] ? costText(COST[k]) : undefined })), kind, (v) => { kind = v; where = null; T.refresh(); });
     // what the second row lists, and the move chosen: places for a build, answers to an offer, or one side of the trade desk
     let list = all.filter((m) => m.do !== "end" && kindOf(m) === kind), extra = [], m = null, none = p.phase === "main" ? "Nothing to do here" : "Choose a hex";
     const rows = [], row = (name, items, chosen, pick) => { const d = el("div", undefined, "pick"); d.id = `pick-${rows.length}`; d.setAttribute("role", "radiogroup"); d.setAttribute("aria-label", name); radio(d, items, chosen, pick); rows.push(el("p", name, "cap"), d); };
-    const set = (k) => (v) => { draft[k] = v; T.refresh(); }, goods = (skip, note, off) => GOODS.flatMap((g, i) => (i === skip ? [] : [{ value: i, label: g, rgb: TILE[i], note: note?.(i), off: off?.(i) }]));
+    const set = (k) => (v) => { draft[k] = v; T.refresh(); }, goods = (skip, note, off) => GOODS.flatMap((g, i) => (i === skip ? [] : [{ value: i, label: g, rgb: tiles()[i], note: note?.(i), off: off?.(i) }]));
     if (p.phase === "main" && kind === "trade") {
       const fixed = p.rule.market === "fixed", lists = { market: list.filter((x) => ["sell", "buy"].includes(x.do)), charters: list.filter((x) => x.do === "charter"), open: list.filter((x) => ["take", "withdraw"].includes(x.do)) };
       const rivals = Array.from({ length: p.seats }, (_, o) => o).filter((o) => o !== s), left = Math.min(p.offers, p.rule.offers - p.deals.filter((d) => d.from === s).length);

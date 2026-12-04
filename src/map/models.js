@@ -133,7 +133,20 @@ const RECIPES = {
   keep(o) { box(o, -0.18, -0.18, 0, 0.18, 0.18, 0.3, c("metal"), 2, 0.02); ring(4, 0.25, (x, y) => move(o, lathe([], [[0.07, 0], [0.07, 0.36], [0, 0.46]], 6, c("metal"), 2), x, y)); return flag(o, 0, 0, 0.3, 0.62, 0.2, 0.12); }, // a capital
   city(o) { for (const [x, y, w, h] of [[-0.14, 0.02, 0.12, 0.2], [0.1, -0.08, 0.1, 0.3], [0.12, 0.16, 0.09, 0.14], [-0.08, -0.2, 0.08, 0.16]]) box(o, x - w, y - w, 0, x + w, y + w, h, c("metal"), 2, 0.012); return o; },
   pin(o) { pole(o, 0, 0, 0, 0.5, 0.012, c("iron")); return move(o, lathe([], [[0, 0], [0.07, 0.05], [0.07, 0.09], [0, 0.14]], 8, c("cloth"), 1), 0, 0, 0.46); },
+  // Traditional (style.js): plain painted wooden tokens in the owner's colour, the simple shapes board games have always used
+  cube: (o) => box(o, -0.17, -0.17, 0, 0.17, 0.17, 0.34, c("cloth"), 1, 0.025), // one army
+  cubes(o) { for (const [x, y] of [[-0.19, 0.1], [0.19, 0.1], [0, -0.2]]) box(o, x - 0.15, y - 0.15, 0, x + 0.15, y + 0.15, 0.3, c("cloth"), 1, 0.022); return box(o, -0.15, -0.05, 0.3, 0.15, 0.25, 0.6, c("cloth"), 1, 0.022); }, // a heap of armies
+  oblong: (o) => box(o, -0.4, -0.15, 0, 0.4, 0.15, 0.3, c("cloth"), 1, 0.025), // a long block: ten armies
+  homestead(o) { box(o, -0.18, -0.2, 0, 0.18, 0.2, 0.2, c("cloth"), 1, 0.012); return gable(o, 0.19, 0.2, 0.2, 0.18, c("cloth", 112), 1); }, // a little house
+  manor(o) { box(o, -0.32, -0.2, 0, 0.3, 0.2, 0.2, c("cloth"), 1, 0.012); box(o, 0.02, -0.2, 0.2, 0.3, 0.2, 0.38, c("cloth"), 1, 0.012); return move(o, gable([], 0.15, 0.2, 0, 0.16, c("cloth", 112), 1), 0.16, 0, 0.38); }, // a house with a tall end: a city
+  fortress(o) { // a square castle with four corner towers and a flag
+    box(o, -0.22, -0.22, 0, 0.22, 0.22, 0.26, c("cloth"), 1, 0.012);
+    ring(4, 0.3, (x, y, a) => { const p = box([], -0.09, -0.09, 0, 0.09, 0.09, 0.4, c("cloth"), 1, 0.01); for (const [u, v] of [[-0.06, -0.06], [0.06, -0.06], [-0.06, 0.06], [0.06, 0.06]]) box(p, u - 0.025, v - 0.025, 0.4, u + 0.025, v + 0.025, 0.46, c("cloth"), 1); move(o, p, x, y, 0, 1, a + Math.PI / 4); });
+    return flag(o, 0, 0, 0.26, 0.66, 0.22, 0.14);
+  },
 };
+// Traditional ranks: a stack of discs, one for each rank, like draughtsmen piled up; the highest wears a knob on top
+for (let n = 1; n <= 4; n++) RECIPES[`stack${n}`] = (o) => { for (let k = 0; k < n; k++) lathe(o, [[0.27, k * 0.1], [0.28, k * 0.1 + 0.015], [0.28, k * 0.1 + 0.075], [0.26, k * 0.1 + 0.09], [0, k * 0.1 + 0.09]], 16, c("cloth", k % 2 ? 116 : 132), 1); if (n === 4) lathe(o, [[0.1, 0.4], [0.1, 0.46], [0.06, 0.52], [0, 0.53]], 10, c("gold"), 2); return o; };
 function frame(o) { for (const [x0, y0, x1, y1] of [[-0.3, -0.19, 0.3, -0.165], [-0.3, 0.165, 0.3, 0.19], [-0.3, -0.19, -0.275, 0.19], [0.275, -0.19, 0.3, 0.19]]) box(o, x0, y0, 0.2, x1, y1, 0.212, c("bone")); return o; }
 for (let n = 1; n <= 6; n++) RECIPES[`die${n}`] = (o) => die(o, n);
 

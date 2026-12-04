@@ -35,7 +35,7 @@ function stillLines(list) {
 }
 
 /**
- * o.picture and o.fine { cells, of } for a board of provinces. Otherwise o: cells (axial), fit (the cells to frame, or all), rough[], sea[], ground(i), terrain(i), owner() -> seats or -1 by cell, pieces() -> standing pieces, tap(i), can(i).
+ * o.picture and o.fine { cells, of } for a board of provinces. Otherwise o: cells (axial), fit (the cells to frame, or all), rough[], sea[], ground(i, style), terrain(i), owner() -> seats or -1 by cell, pieces() -> standing pieces, tap(i), can(i).
  * A board opens tilted, as a model on a table, unless the player chose a look, or this device was found too slow for it (then Flat, which stays one tap away in Settings).
  */
 export function hexBoard(T, stage, o) {
@@ -48,6 +48,9 @@ export function hexBoard(T, stage, o) {
   /** The still picture keeps to the free part of the screen too, clear of the panels. */
   const fit = () => { if (svg) Object.assign(svg.style, { left: `${room.left || 0}px`, top: `${room.top || 0}px`, width: `calc(100% - ${(room.left || 0) + (room.right || 0)}px)`, height: `calc(100% - ${(room.top || 0) + (room.bottom || 0)}px)` }); };
   const kept = T.read(), SLOW = "capo-3d-slow", get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  // styles hook: a game's ground may take the style's own colours (style.js lands), so ground(i) is asked with the style worn
+  let worn = get(STYLE_KEY) || "war";
+  const ground = (i) => o.ground(i, worn);
   // weak devices by their own account (2 GB or less, under 4 cores, data saver) open flat; the rest are timed as they open
   const weak = navigator.deviceMemory <= 2 || navigator.hardwareConcurrency < 4 || !!navigator.connection?.saveData || !!get(SLOW);
   // tier hook: the tier this board opens at, from where the page runs and what the device can do; Flat is the Flat look
@@ -73,9 +76,9 @@ export function hexBoard(T, stage, o) {
     list.forEach(([q, r], k) => {
       const i = o.fine ? o.fine.of[k] : k, x = W * (q + r / 2), y = S * 1.5 * r;
       if (i < 0) return;
-      const s = owner[i], p = !o.fine || o.fine.mid[i] === k ? where.get(i) : null, rim = o.fine && s >= 0 ? `rgb(${RGB[s]})` : o.fine ? `rgb(${o.ground(i)})` : "#12171a";
+      const s = owner[i], p = !o.fine || o.fine.mid[i] === k ? where.get(i) : null, rim = o.fine && s >= 0 ? `rgb(${RGB[s]})` : o.fine ? `rgb(${ground(i)})` : "#12171a";
       const ring = o.reading?.rim && s >= 0, corner = (k, f = 1) => { const a = (Math.PI / 180) * (60 * k - 90); return `${x + S * f * Math.cos(a)},${y + S * f * Math.sin(a)}`; }; // reading hook (p10-reading): rim, not flood
-      const g = make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k)).join(" "), fill: `rgb(${s < 0 || ring ? o.ground(i) : RGB[s]})`, stroke: rim, "stroke-width": 2 });
+      const g = make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k)).join(" "), fill: `rgb(${s < 0 || ring ? ground(i) : RGB[s]})`, stroke: rim, "stroke-width": 2 });
       if (ring) laid.push(make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k, 0.86)).join(" "), fill: "none", stroke: `rgb(${RGB[s]})`, "stroke-width": 5, "pointer-events": "none" }));
       const over = pat && s >= 0 ? make("polygon", { points: g.getAttribute("points"), fill: `url(#seat-${s % 6})`, "pointer-events": "none" }) : null;
       g.addEventListener("click", () => o.tap(i));
@@ -96,7 +99,7 @@ export function hexBoard(T, stage, o) {
   seen.observe(root, { attributes: true, attributeFilter: ["data-theme"] }); night.addEventListener("change", relight);
   if (canDraw()) {
     try {
-      b = createBoard(stage, { size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground: o.ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: tier === "flat" ? "flat" : LOOKS[kept] ? kept : "relief", era: o.era || "", shelf, tier: tier === "high" ? "high" : "standard" }); // tier hook // figures hook: era, and the sculpted pieces' shelf
+      b = createBoard(stage, { size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: tier === "flat" ? "flat" : LOOKS[kept] ? kept : "relief", era: o.era || "", shelf, tier: tier === "high" ? "high" : "standard" }); // tier hook // figures hook: era, and the sculpted pieces' shelf
       if (b.style.pack) fetch(`models/${b.style.pack}`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => { if (buf) b?.pack(buf); }).catch(() => {}); // a style's sculpted models come after the board is up; the code-made ones stand meanwhile
       b.setLight(lamp()); // styles hook: the board's lighting follows the page's Daylight or Lamplight
       b.on("slow", () => { try { localStorage.setItem(SLOW, "1"); } catch { /* it will be timed again next time */ } tier = "flat"; b?.setLook("flat"); });
@@ -113,7 +116,7 @@ export function hexBoard(T, stage, o) {
     /** The styles a board can wear, the one it wears, and a change of style (kept for every game). */
     get styles() { return b ? Object.entries(STYLES).map(([k, v]) => [k, v.name]) : []; },
     get style() { return b?.styleName; },
-    setStyle(k) { try { localStorage.setItem(STYLE_KEY, k); } catch { /* this visit only */ } b?.setStyle(k); },
+    setStyle(k) { try { localStorage.setItem(STYLE_KEY, k); } catch { /* this visit only */ } if (STYLES[k]) worn = k; b?.setStyle(k); if (!b && svg) still(); },
     setLook: (k) => { if (k !== "flat" && tier === "flat") tier = "standard"; b?.setLook(k); }, // a tilted look chosen leaves Flat
     /** tier hook: the render qualities this page offers ([value, name]), the one in force, and a change (kept for every game). */
     get qualities() { return b ? tierItems(kind) : []; },
