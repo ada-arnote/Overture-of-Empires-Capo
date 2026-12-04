@@ -4,7 +4,7 @@
 // a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
 // it asks info().can. In the app it also passes through keys, ai, aibridge and update: a key goes in and never comes
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
-// page never sees, update tells of a newer version and installs it, and packs gets asset packs. The web has none of these and its can does not
+// page never sees, update tells of a newer version and installs it, packs gets asset packs, and prefs keeps the launcher's look. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
 import { VERSION } from "./config.js";
 
@@ -46,7 +46,7 @@ export function webBridge(env = globalThis) {
 export function makeBridge(host = globalThis) {
   const shell = host.bridge;
   if (!shell) return webBridge(host);
-  const k = shell.keys, a = shell.ai, m = shell.aibridge, u = shell.update, p = shell.packs;
+  const k = shell.keys, a = shell.ai, m = shell.aibridge, u = shell.update, p = shell.packs, f = shell.prefs;
   return Object.freeze({
     info: () => shell.info(),
     saves: Object.freeze({
@@ -55,6 +55,9 @@ export function makeBridge(host = globalThis) {
       read: (id) => shell.saves.read(id),
       remove: (id) => shell.saves.remove(id),
     }),
+    // settings records kept by the app (today only "look", the launcher's colours): get(name) answers the record or null,
+    // set(name, data) checks and writes it whole. The web has none: its pages keep their one look.
+    ...(f && { prefs: Object.freeze({ get: (name) => f.get(name), set: (name, data) => f.set(name, data) }) }),
     ...(k && { keys: Object.freeze({ set: (preset, key) => k.set(preset, key), has: (preset) => k.has(preset), forget: (preset) => k.forget(preset) }) }),
     // ask's opts.onText(progress) hears a streamed reply; the shell passes on only the text, never the key.
     // models(preset) lists a service's models for Check connection; the shell adds the key.

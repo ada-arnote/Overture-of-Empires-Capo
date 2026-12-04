@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The only thing a page gets from the shell: the bridge (docs/plans/bridge.md). The spike carries info, saves, keys, ai, aibridge, update and packs.
+// The only thing a page gets from the shell: the bridge (docs/plans/bridge.md). The spike carries info, saves, prefs, keys, ai, aibridge, update and packs.
 // Sandboxed preloads must be CommonJS, hence .cjs.
 const { contextBridge, ipcRenderer } = require("electron");
 
@@ -39,6 +39,12 @@ contextBridge.exposeInMainWorld("bridge", Object.freeze({
     list: (kind) => ipcRenderer.invoke("bridge:saves.list", kind),
     read: (id) => ipcRenderer.invoke("bridge:saves.read", id),
     remove: (id) => ipcRenderer.invoke("bridge:saves.remove", id),
+  }),
+  // Settings records, by name from the shell's fixed list (today only "look"). get answers the record or null;
+  // set checks it, writes it whole and answers { ok, data } with unknown fields dropped, or is refused with a reason.
+  prefs: Object.freeze({
+    get: (name) => ipcRenderer.invoke("bridge:prefs.get", name),
+    set: (name, data) => ipcRenderer.invoke("bridge:prefs.set", name, data),
   }),
   // A key goes in and never comes back: set, has and forget answer { ok } or true/false.
   keys: Object.freeze({

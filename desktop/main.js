@@ -3,10 +3,11 @@
 // Opens the existing pages from an app-only origin (overture://app), offline, with the shell's rules from the
 // plan (3.5): context isolation, a sandboxed page, one narrow bridge, no other network, every permission refused
 // unless a feature needs it.
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, safeStorage, screen, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, safeStorage, screen, session, shell } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createSaves } from "./saves.js";
+import { createPrefs, windowGround } from "./prefs.js";
 import { createKeys } from "./keys.js";
 import { createAi, keyed } from "./ai.js";
 import { createAibridge } from "./aibridge.js";
@@ -146,16 +147,22 @@ async function showHelp(part, template) {
   w.loadURL(url);
 }
 
-async function open(winstate) {
+async function open(winstate, prefs) {
   // The size, place and maximised state of the last run; the place only if it is still on a connected display.
   const at = restore(await winstate.load(), screen.getAllDisplays().map((d) => d.workArea));
+  // The player's look is read first, so the window opens in its ground colour and the page does not flash
+  // (docs/plans/launcher-ui.md, 9). No record: War Tent dark.
+  const look = await prefs.get("look").catch(() => null);
   win = new BrowserWindow({
     width: at.width, height: at.height, ...(at.x !== undefined && { x: at.x, y: at.y }), minWidth: MIN.width, minHeight: MIN.height,
-    show: false, backgroundColor: "#1b1a17", title: "Overture of Empires",
+    show: false, backgroundColor: windowGround(look, nativeTheme.shouldUseDarkColors), title: "Overture of Empires",
     webPreferences: { preload: path.join(HERE, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, spellcheck: false },
   });
-  if (at.maximized) win.maximize();
-  win.show();
+  // Shown once the page has painted (maximize() would show it early, so it waits too). A page that never paints
+  // still gets its window after three seconds.
+  const reveal = () => { if (win.isDestroyed() || win.isVisible()) return; if (at.maximized) win.maximize(); win.show(); };
+  win.once("ready-to-show", reveal);
+  setTimeout(reveal, 3000);
   // Leaving the app origin: web and mail links go to the system browser, everything else is dropped.
   win.webContents.on("will-navigate", (e, url) => { if (!fromApp(url)) { e.preventDefault(); if (external(url)) shell.openExternal(url); } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (external(url)) shell.openExternal(url); return { action: "deny" }; });
@@ -221,6 +228,8 @@ app.whenReady().then(async () => {
   });
   const data = app.getPath("userData"), saves = createSaves(data);
   saves.sweep().catch(() => {}); // temp files left by a write the app was killed in (desktop/test/e2e/kill-save.mjs)
+  const prefs = createPrefs(data); // settings records (prefs.js): the launcher's look, written whole like saves
+  prefs.sweep().catch(() => {});
   const depot = path.join(data, "depot");
   updates = createUpdates({ root: depot, keys: UPDATE_KEYS, shell: app.getVersion(), shipped: VERSION, fetch: globalThis.fetch });
   // Counted as a start first (two failed starts roll back), then the copy to serve is chosen, once.
@@ -239,11 +248,14 @@ app.whenReady().then(async () => {
   const keys = createKeys(data, keyed(), crypt), ai = createAi({ root: data, keys, fetch: globalThis.fetch });
   handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(),
     can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress", "ai.models", "ai.usage",
-      "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel", "update.status", "update.apply", "packs.status", "packs.get", "packs.remove"] }));
+      "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel", "update.status", "update.apply", "packs.status", "packs.get", "packs.remove", "prefs.get", "prefs.set"] }));
   handle("bridge:saves.write", (kind, name, data) => quit.track(saves.write(kind, name, data)));
   handle("bridge:saves.list", (kind) => saves.list(kind));
   handle("bridge:saves.read", (id) => saves.read(id));
   handle("bridge:saves.remove", (id) => saves.remove(id));
+  // Settings records (prefs.js): names from a fixed list, each record checked here too; set writes whole or not at all.
+  handle("bridge:prefs.get", (name) => prefs.get(name));
+  handle("bridge:prefs.set", (name, data) => quit.track(prefs.set(name, data)));
   // keys.reveal is not here: no call hands a key back to a page.
   handle("bridge:keys.set", (preset, key) => keys.set(preset, key));
   handle("bridge:keys.has", (preset) => keys.has(preset));
@@ -310,7 +322,7 @@ app.whenReady().then(async () => {
     licence: () => { shell.openExternal(LICENCE_URL); },
   }, { dev: DEV });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-  open(createWinstate(data));
+  open(createWinstate(data), prefs);
 });
 
 app.on("window-all-closed", () => app.quit());
