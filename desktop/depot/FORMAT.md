@@ -149,6 +149,7 @@ A pack is data the pages load: images, models, sounds. It uses this format as it
 - The app serves an installed pack's files at `overture://app/packs/<id>/<path>`, and nothing else under that path. Each read is checked against the pack's manifest (size and SHA-256); a file that does not match is not served.
 - Removing a pack renames its folder away first, then deletes it.
 - Packs download only when the packs address and a key are set (`PACKS_URL` in `desktop/packs.js`, `desktop/keys/update-keys.js`). Installed packs still load without the address.
+- The packs the app offers are listed in the app itself, an id and a name each (`PACK_LIST` in `desktop/packs.js`). Their version and size come from each pack's signed head and manifest, checked as for an install; nothing is installed until the player asks.
 - For tests: `node desktop/tools/build.mjs --pack <folder> --id <id> --out <out>` signs a test pack with a throwaway key. The end-to-end check: `node desktop/test/e2e/depot-exit.mjs --electron <Electron's dist folder>`.
 
 ## The owner's tool

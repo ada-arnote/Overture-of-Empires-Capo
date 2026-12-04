@@ -100,6 +100,16 @@
 .l-desk button:disabled { color: var(--l-muted); cursor: not-allowed }
 .l-desk table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto }
 .l-desk :is(th, td) { padding: 6px 8px; border-bottom: 1px solid var(--l-line); text-align: left }
+/* Packs and updates: one card per asset pack, its words, a bar while it downloads, and its buttons (site/places.js) */
+.l-packs { display: grid; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none }
+.l-pack { display: grid; gap: 6px; justify-items: start; padding: 12px 14px; border: var(--l-edge); border-radius: var(--l-r); background: var(--l-surface) }
+.l-pack :is(h4, p) { margin: 0 }
+.l-pack h4 { font: 700 1rem/1.25 var(--l-fu) }
+.l-pack progress { width: min(100%, 22rem); height: 12px; accent-color: var(--l-accent) }
+.l-pack-why { color: var(--l-danger) }
+.l-pack-do { display: flex; flex-wrap: wrap; gap: 8px }
+.l-pack-do .btn { min-width: 44px }
+.l-pack [tabindex="-1"]:focus-visible, .l-box > [tabindex="-1"]:focus-visible { outline: 2px solid var(--l-focus); outline-offset: 2px }
 
 /* 1. Side Rail: the places down the left; under 720 px, a bottom bar of four and More */
 @media (min-width: 720px) {

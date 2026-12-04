@@ -421,7 +421,8 @@ test("Packs and updates: About's update and Install update, the tier for every g
   assert.equal(applied, 1);
   assert.equal(focused(doc).textContent, "Installed. It is used from the next start.", "the keyboard lands on what happened");
   assert.deepEqual($("tier").querySelectorAll("input").map((i) => i.value), ["", "flat", "standard", "high"], "the app offers High");
-  assert.deepEqual($("pack-list").querySelectorAll("li").map((li) => li.textContent), ["figures, version 1.2.0, 3 files.", "Pack broken is not used: a chunk did not match."]);
+  assert.deepEqual($("pack-list").querySelectorAll("li").map((li) => li.querySelector("p").textContent), ["Installed: version 1.2.0, size not known.", "Not installed."], "test/packsplace.test.mjs has the rest");
+  assert.equal($("pack-list").querySelector(".l-pack-why").textContent, "broken is on this computer but is not used: it did not pass its check.");
   await mountPacks(doc, {}, ["info"], "1.0.0");
   assert.match($("upd").textContent, /No update to tell of/);
   assert.equal($("upd").querySelector("button"), null, "nothing named in can: no call and no button");
