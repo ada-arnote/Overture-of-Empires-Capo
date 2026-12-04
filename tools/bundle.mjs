@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { workerSources } from "../site/roomserver.js";
 import { write as roomPolicy } from "./roompolicy.mjs";
+import { writeEarly } from "./early.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -90,6 +91,7 @@ export function page(html, css, js, home = "", fetches = false, from = path.join
 
 if (process.argv[1]?.endsWith("bundle.mjs")) {
   for (const f of roomPolicy(root)) console.log(`${f}: its rule now lists the room server's address as site/config.js sets it.`);
+  if (writeEarly(root)) console.log("site/early.js: the pages marked early, written again from release/standing.json.");
   const at = (f) => readFileSync(path.join(root, "site", f), "utf8"), out = path.join(root, "dist");
   mkdirSync(out, { recursive: true });
   const pages = ["inch", "fable", "banners", "glass", "world", "game"];

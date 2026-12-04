@@ -79,41 +79,41 @@
         <p>No AI, no account, no payment. Each one runs in your browser against bots or friends and sends nothing anywhere.</p>
       </div>
       <ul class="games">
-        <li class="g-banners reveal"><article class="game">
+        <li class="g-banners reveal" data-early="banners"><article class="game">
           <div class="pic"><img src="shots/banners.webp" width="1692" height="741" loading="lazy" decoding="async" alt="Brass and Banners: the tilted world board in four players' colours, a sculpted soldier and a numbered plate on every province, dashed sea crossings between the lands."></div>
           <div class="body">
             <p class="kind"><span class="mk" aria-hidden="true"></span>World conquest, with dice</p>
-            <h3>Brass and Banners</h3>
+            <h3 data-early-at>Brass and Banners</h3>
             <p>Muster, attack, and raise your banner over the map. Fifty-seven provinces, ten lands worth holding, and cards to hand in when the moment comes.</p>
             <ul class="facts"><li>2 to 6 players</li><li>Bots or friends</li><li>A lesson in nine steps</li></ul>
             <a class="btn" href="../play/banners.html" data-save="capo-banners-2" aria-label="Play Brass and Banners"><span class="mk play" aria-hidden="true"></span>Play</a>
           </div>
         </article></li>
-        <li class="g-fable reveal"><article class="game">
+        <li class="g-fable reveal" data-early="fable"><article class="game">
           <div class="pic"><img src="shots/fable.webp" width="720" height="450" loading="lazy" decoding="async" alt="The Island Fable in 3D: a hex island split between six colours, with village halls, a watchtower, pawns and sculpted knights standing on its tiles, purses numbered over each village."></div>
           <div class="body">
             <p class="kind"><span class="mk" aria-hidden="true"></span>Hex island war</p>
-            <h3>The Island Fable</h3>
+            <h3 data-early-at>The Island Fable</h3>
             <p>Villages, purses and upkeep. Cut a rival's land in two and watch the far half starve.</p>
             <ul class="facts"><li>2 to 6 players</li><li>A lesson in eight steps</li></ul>
             <a class="btn" href="../play/fable.html" data-save="capo-fable-2" aria-label="Play The Island Fable"><span class="mk play" aria-hidden="true"></span>Play</a>
           </div>
         </article></li>
-        <li class="g-glass reveal"><article class="game">
+        <li class="g-glass reveal" data-early="glass"><article class="game">
           <div class="pic"><img src="shots/glass.webp" width="720" height="450" loading="lazy" decoding="async" alt="Grain and Glass in 3D: raised hexes of grain, clay, glass and salt with their numbered tokens, roads and houses in the players' colours, and harbours on the coast."></div>
           <div class="body">
             <p class="kind"><span class="mk" aria-hidden="true"></span>Settle and trade</p>
-            <h3>Grain and Glass</h3>
+            <h3 data-early-at>Grain and Glass</h3>
             <p>Roll for goods, build, strike a bargain, and race to the points before the raider comes.</p>
             <ul class="facts"><li>2 to 6 players</li><li>Standing offers</li></ul>
             <a class="btn" href="../play/glass.html" data-save="capo-glass-2" aria-label="Play Grain and Glass"><span class="mk play" aria-hidden="true"></span>Play</a>
           </div>
         </article></li>
-        <li class="g-inch reveal"><article class="game">
+        <li class="g-inch reveal" data-early="inch"><article class="game">
           <div class="pic"><img src="shots/inch.webp" width="720" height="450" loading="lazy" decoding="async" alt="An Inch of Ink in 3D: Europe and Africa in small raised hexes, nations in bright inks pressing on each other's borders, with forts and towers standing at their capitals."></div>
           <div class="body">
             <p class="kind"><span class="mk" aria-hidden="true"></span>Real time</p>
-            <h3>An Inch of Ink</h3>
+            <h3 data-early-at>An Inch of Ink</h3>
             <p>A land-grab among up to fifty nations, or The Ink Dries: two minutes on a page that dries from its edges.</p>
             <ul class="facts"><li>Up to 50 nations</li><li>Six inks</li></ul>
             <a class="btn" href="../play/inch.html" data-save="capo-inch-2" aria-label="Play An Inch of Ink"><span class="mk play" aria-hidden="true"></span>Play</a>
@@ -123,11 +123,11 @@
     </div>
   </section>
 
-  <section id="capo" aria-labelledby="capo-h">
+  <section id="capo" aria-labelledby="capo-h" data-early="game">
     <div class="in split">
       <div class="words reveal">
         <p class="eyebrow">The story game</p>
-        <h2 id="capo-h">Capo: lead any country in the world today</h2>
+        <h2 id="capo-h" data-early-at>Capo: lead any country in the world today</h2>
         <p class="lede">Or live in one. You write what you do, an AI tells the story, and the rules decide wars, borders and treaties.</p>
         <ol class="steps">
           <li><b>Write your move.</b> An order, a speech, a quiet word with a neighbour: plain sentences, no menus of fixed choices.</li>
@@ -227,10 +227,13 @@
         </dl>
       </div>
       <article class="coda reveal">
+        <!-- release:app (tools/release.mjs puts the released words here, in the release's copy) -->
         <p class="kind">Private beta</p>
         <h3>Not ready to download yet</h3>
         <p>A few players are testing the desktop app now. It will be free and open source, like this site. The first public release is planned for 2027.</p>
         <p>Until then, every game on this site plays whole, here.</p>
+        <a class="more" href="download.html">The download page: what it needs, and how to start it</a>
+        <!-- /release:app -->
         <a class="more" href="https://github.com/ada-arnote/Overture-of-Empires-Capo" target="_blank" rel="noopener">Follow the work on GitHub<span class="vh"> (opens in a new tab)</span></a>
       </article>
     </div>

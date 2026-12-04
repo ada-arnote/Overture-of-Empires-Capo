@@ -19,6 +19,7 @@ import { startLook } from "./looks.js";
 import { gamePage } from "./gamepage.js";
 import { NEWS } from "./news.js";
 import { readPlays } from "./plays.js";
+import { EARLY_LINE, isEarly } from "./earlymark.js";
 
 const PLAY = "../play/";
 
@@ -63,6 +64,8 @@ export function card(g, now = null) {
     h("div", { class: "h-pic" }, h("img", { src: `shots/${file}`, width: String(w), height: String(hh), alt: g.alt, decoding: "async" })), // not lazy: five pictures, drawn with the card (P2)
     h("div", { class: "h-body", "data-wrap": "" },
       h("h3", { "data-cell": "name" }, g.name),
+      // marked early (the slip rule, site/earlymark.js): a game under its bar in the app says so on its card; off until release
+      isEarly("desktop", g.key) ? h("p", { class: "early-mark" }, h("span", { class: "early-badge" }, "Early", h("span", { class: "vh" }, ":")), ` ${EARLY_LINE.slice("Early: ".length)}`) : null,
       h("p", { class: "kind", "data-cell": "kind" }, g.kind),
       h("p", { "data-cell": "about" }, g.says),
       h("p", { class: "h-state", "data-cell": "state" }, now?.line ? `In progress: ${now.line}` : ""),

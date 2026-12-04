@@ -2,6 +2,7 @@
 // A first look at the world province map that Capo's story worlds will be played on.
 import { loadWorld, worldMap } from "./worldmap.js";
 import { BUILD, SOURCE_URL, VERSION } from "./config.js";
+import { markPage } from "./earlymark.js";
 import { guard } from "./guard.js";
 import { known, say } from "./words.js";
 
@@ -50,5 +51,5 @@ async function start() {
 }
 guard();
 // the credit line also names the build and links the source
-{ const c = document.querySelector(".credit"), a = document.createElement("a"); a.href = SOURCE_URL; a.textContent = "source"; a.style.color = "inherit"; c.append(`. Version ${VERSION}, build ${BUILD}, `, a); }
+{ const c = document.querySelector(".credit"), a = document.createElement("a"); a.href = SOURCE_URL; a.textContent = "source"; a.style.color = "inherit"; c.append(`. Version ${VERSION}, build ${BUILD}, `, a); markPage(document); }
 start();

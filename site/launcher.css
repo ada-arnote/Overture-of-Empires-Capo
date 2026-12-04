@@ -375,3 +375,6 @@
 #shelf-games a { align-items: flex-start; min-height: 72px }
 [data-layout] .l-place > .l-box .l-choices { border: 0; padding: 0 }
 [data-layout] .l-place > .l-box .l-choices legend { padding: 0 0 var(--l-s1) }
+/* marked early (site/earlymark.js): a game under its bar says so on its card, in the look's own colours */
+[data-layout] .early-mark { display: flex; align-items: center; gap: 8px; margin: 2px 0; font-size: .9375rem; color: var(--l-muted) }
+[data-layout] .early-badge { padding: 1px 8px; border: 1px solid var(--l-muted); border-radius: 999px; font-weight: 700; font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--l-accent) }

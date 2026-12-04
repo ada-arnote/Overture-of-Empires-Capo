@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<title>Download the desktop app: Overture of Empires</title>
+<meta name="description" content="Overture of Empires for Windows: free and open source. What it needs, how to start it the first time, and how to check your download.">
+<link rel="stylesheet" href="front.css">
+<link rel="icon" href="icons/tent/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="icons/tent/mark.svg" type="image/svg+xml">
+<meta name="theme-color" content="#22364f">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <a class="brand" href="./"><span class="mk rose" aria-hidden="true"></span><span>Overture of Empires <b>Capo</b></span></a>
+  </div>
+</header>
+
+<main id="main" class="dl">
+  <div class="in">
+    <p class="eyebrow">The desktop app</p>
+    <h1>Overture of Empires, for Windows</h1>
+    <p>The games on this site, in a program for your computer, with more to play: Capo rules, Custom rules and expansions at every table, and the Capo story game. Your saves are kept as files, and your AI key is kept by the app. It is free, with no account, no ads and no tracking.</p>
+
+    <!-- release:download (tools/release.mjs puts the link, the size and the SHA-256 here, in the release's copy) -->
+    <div class="note" id="get">
+      <p class="kind">Not out yet</p>
+      <p>The desktop app is in a private beta. There is no download yet. When version 1.0 is out, its link and its SHA-256 will be here.</p>
+      <p>Until then, every game on <a href="./">this site</a> plays whole in your browser.</p>
+    </div>
+    <!-- /release:download -->
+
+    <h2>What it needs</h2>
+    <ul class="needs">
+      <li>Windows 10 or Windows 11, 64-bit.</li>
+      <li>About 550 MB of free disk space: 160 MB for the download, and 375 MB once unzipped. You can delete the zip after.</li>
+      <li>About 400 MB of free memory at its Home screen, and more while a 3D board is drawn.</li>
+      <li>No internet connection to play. The app goes online only for what you ask: an AI service for the story, a game with a friend, or an update.</li>
+    </ul>
+
+    <h2>To start it</h2>
+    <ol>
+      <li>Download the zip.</li>
+      <li>Unzip it anywhere you like, for example your Documents folder.</li>
+      <li>Open the folder and start <code>Overture of Empires.exe</code>.</li>
+    </ol>
+
+    <h2>Windows may warn you the first time you start it</h2>
+    <p>When you open Overture of Empires for the first time, Windows may show a blue box that says "Windows protected your PC", and that the app is from an <b>unknown publisher</b>.</p>
+    <ol>
+      <li>Choose <b>More info</b>.</li>
+      <li>Then choose <b>Run anyway</b>.</li>
+    </ol>
+    <p>Windows remembers your choice, so you only do this once.</p>
+    <p><b>Why it says this.</b> Windows trusts apps that are signed with a paid certificate, which costs money every year. The app is free and made by a small studio, so we do not buy one. The warning means Windows does not know us yet. It does not mean anything is wrong with the app.</p>
+    <p>Only download the app from our release page. If a copy comes from anywhere else, do not run it.</p>
+
+    <h2>To check your download is ours</h2>
+    <p>Each release gives the zip's SHA-256: a long code worked out from every byte of the file. If one byte differs, the code differs. It is shown with the link above, on the release page, and in its <code>SHA256SUMS.txt</code>.</p>
+    <ol>
+      <li>Open PowerShell (search for it in the Start menu), in the folder with the zip.</li>
+      <li>Type <code>Get-FileHash .\Overture-of-Empires-&lt;version&gt;-windows.zip</code> and press Enter.</li>
+      <li>Compare the long code it shows with ours. Upper and lower case do not matter. If they differ, do not run it: download it again from our release page.</li>
+    </ol>
+
+    <h2>Licence and source</h2>
+    <p>Free software under the GNU Affero General Public License, version 3 or later. The source code is public, so anyone can read it, build it and change it: <a href="https://github.com/ada-arnote/Overture-of-Empires-Capo">the source code</a>. Made by Arnote Studios.</p>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="in">
+    <p><a href="./">Back to the games</a></p>
+  </div>
+</footer>
+</body>
+</html>

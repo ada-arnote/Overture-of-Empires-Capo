@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { writeZip } from "../tools/freeze.mjs";
 import {
   checkZip, draftNotes, dropNoindex, dryRun, factsFresh, forContributors, MANUAL, nextWeb, parseArgs, plainBullet, publishCommands, trimDue,
-  renameLate, rollAuthored, rollRule, slip, table, unreleased,
+  renameLate, rollAuthored, rollRule, slip, table, unreleased, downloadUrls, fillDownload, hostOf, releaseDownload, releaseFront, remoteOf, setMarkEarly,
 } from "../tools/release.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -41,13 +41,18 @@ const STANDING = (capo) => JSON.stringify({
   ],
 }, null, 2);
 
+const FRONT = '<article class="coda">\n  <!-- release:app (released words here) -->\n  <p class="kind">Private beta</p>\n  <h3>Not ready to download yet</h3>\n  <a class="more" href="download.html">The download page</a>\n  <!-- /release:app -->\n</article>\n';
+const DOWNLOAD = '<head>\n<meta name="robots" content="noindex">\n</head>\n<main>\n    <!-- release:download (the link here) -->\n    <div class="note" id="get">\n      <p class="kind">Not out yet</p>\n    </div>\n    <!-- /release:download -->\n    <p><code>Get-FileHash .\\Overture-of-Empires-&lt;version&gt;-windows.zip</code></p>\n</main>\n';
+
 /** A small repository with the shapes the release changes: versions, the trim, noindex, "Late 2026", the CHANGELOG. */
 function fixture(t, capo = 5) {
   const repo = path.join(temp(t), "capo"), put = (f, text) => { mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); writeFileSync(path.join(repo, f), text); };
   put("package.json", '{\n  "name": "capo",\n  "version": "0.11.1"\n}\n');
   put("desktop/package.json", '{\n  "name": "overture-of-empires",\n  "version": "0.0.1"\n}\n');
-  put("site/config.js", 'export const SOURCE_URL = "https://example.org/src";\nexport const VERSION = "0.11.1";\nexport const WEB_TRIM = false;\nexport const PLAY_ADDRESSES = [\n  { name: "worker", address: "", reason: "rooms" },\n];\n');
-  put("site/index.html", '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="robots" content="noindex">\n<title>t</title>\n');
+  put("site/config.js", 'export const SOURCE_URL = "https://example.org/src";\nexport const VERSION = "0.11.1";\nexport const WEB_TRIM = false;\nexport const MARK_EARLY = false;\nexport const PLAY_ADDRESSES = [\n  { name: "worker", address: "", reason: "rooms" },\n];\n');
+  put("site/index.html", '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="robots" content="noindex">\n<title>t</title>\n' + FRONT);
+  put("site/download.html", DOWNLOAD);
+  put("site/early.js", "export const EARLY = { desktop: [], website: [] };\n");
   put("index.html", '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=site/"></html>\n');
   put("play/glass.html", '<head>\n<meta name="robots" content="noindex">\n</head>\n');
   put("tools/pack.mjs", 'w("index.html", \'<meta charset="utf-8"><meta name="robots" content="noindex"><title>x</title>\');\nw("robots.txt", "User-agent: *\\nDisallow: /\\n");\n');
@@ -58,6 +63,7 @@ function fixture(t, capo = 5) {
   put("CHANGELOG.md", "# Changelog\n\n## Unreleased\n\n- **Export my games**: one file with every game. It goes to the app.\n- Contributors: `node tools/freeze.mjs` freezes a beta.\n- Desktop app, the exit test: `node desktop/test/e2e/all.mjs` runs them all.\n\n## v0.11.1 (2026-12-03): before\n\n- Older.\n");
   put("release/standing.json", STANDING(capo));
   git(repo, "init", "-q"); git(repo, "add", "-A"); git(repo, "commit", "-q", "-m", "fixture");
+  git(repo, "remote", "add", "origin", "https://github.com/example-owner/example-game.git"); // only read, never reached
   return repo;
 }
 
@@ -155,6 +161,27 @@ test("the table marks the owner's items unchecked, and the publish commands are 
   assert.match(c.at(-1), /^gh release create desktop-v1\.0\.0 /);
 });
 
+test("the download link comes from the repository's remote; the switches each apply or say why", () => {
+  assert.deepEqual(hostOf("git@github.com:some-one/some-repo.git"), { host: "github.com", owner: "some-one", repo: "some-repo", web: "https://github.com/some-one/some-repo" });
+  assert.equal(hostOf("https://example.org/x/y.git"), null);
+  const remote = remoteOf(root); // the release's copy is a fresh repository with no remote
+  if (remote) assert.match(remote, /^(https:\/\/|git@|ssh:)/);
+  const u = downloadUrls("https://github.com/o/r.git", "1.2.0");
+  assert.deepEqual(u, { tag: "desktop-v1.2.0", zip: "Overture-of-Empires-1.2.0-windows.zip", page: "https://github.com/o/r/releases/tag/desktop-v1.2.0", file: "https://github.com/o/r/releases/download/desktop-v1.2.0/Overture-of-Empires-1.2.0-windows.zip", owner: "o", repo: "r" });
+  assert.throws(() => downloadUrls("", "1.0.0"), /not a GitHub address/);
+  assert.throws(() => releaseDownload("<p>no block</p>", { version: "1.0.0", urls: u }), /release:download/);
+  assert.throws(() => fillDownload(DOWNLOAD, { hash: "a", bytes: 1 }), /not switched/);
+  assert.throws(() => releaseFront("<p>none</p>", { version: "1.0.0" }), /release:app/);
+  assert.equal(setMarkEarly("export const MARK_EARLY = false;\n", true), "export const MARK_EARLY = true;\n");
+  assert.throws(() => setMarkEarly("nothing\n", true), /MARK_EARLY/);
+  // the repository's own pages take the switches (in the release's copy they are already switched)
+  if (!readFileSync(path.join(root, "site", "download.html"), "utf8").includes("<!-- release:download")) return;
+  const own = releaseDownload(readFileSync(path.join(root, "site", "download.html"), "utf8"), { version: "1.0.0", urls: u });
+  assert.match(fillDownload(own, { hash: "f".repeat(64), bytes: 150 * 1048576 }), /150 MB[\s\S]*<code id="sha256">f{64}<\/code>/);
+  assert.match(releaseFront(readFileSync(path.join(root, "site", "index.html"), "utf8"), { version: "1.0.0" }), /Download it for Windows/);
+  assert.equal(setMarkEarly(readFileSync(path.join(root, "site", "config.js"), "utf8"), true).match(/MARK_EARLY = true/g).length, 1);
+});
+
 test("a zip's own check reads every entry back and sees a missing file", (t) => {
   const dir = temp(t), src = path.join(dir, "app");
   mkdirSync(path.join(src, "sub"), { recursive: true });
@@ -186,7 +213,20 @@ test("the dry run on a fixture: the copy takes every change, the repository none
   assert.match(tree("CHANGELOG.md"), /## Unreleased\n\n## v0\.12\.0 \(2027-05-04\): the desktop app 1\.0\.0, and the website listed beside it\n\n- \*\*Export my games\*\*/);
   // the rows
   for (const w of ["Tree clean and committed", "Versions bumped", "WEB_TRIM on", "noindex removed", '"Late 2026" rolled forward', "release.patch written", "The app says its versions", "Zip made and read back", "SHA256SUMS.txt written", "Release notes drafted"]) assert.equal(row(w)?.ok, true, `${w}: ${row(w)?.say}`);
-  assert.match(row("noindex removed").say, /^4 tags from 4 files/);
+  assert.match(row("noindex removed").say, /^5 tags from 5 files/);
+  // the slip rule's labels on, from the fixture's scores; the download page and the front page's box switched, with the zip's hash
+  assert.match(tree("site/config.js"), /^export const MARK_EARLY = true;$/m);
+  assert.match(tree("site/early.js"), /^export const EARLY = \{ desktop: \["game", "glass", "fable"\], website: \[\] \};$/m);
+  for (const w of ["Marked early on", "Download page switched", "Download page has its SHA-256"]) assert.equal(row(w)?.ok, true, `${w}: ${row(w)?.say}`);
+  assert.match(row("Marked early on").say, /early in the app: game, glass, fable; on the website: none/);
+  const dl = tree("site/download.html"), hash = sha(readFileSync(path.join(out, r.zip)));
+  assert.match(dl, /href="https:\/\/github\.com\/example-owner\/example-game\/releases\/download\/desktop-v1\.0\.0\/Overture-of-Empires-1\.0\.0-windows\.zip"/);
+  assert.ok(dl.includes(`<code id="sha256">${hash}</code>`));
+  assert.match(dl, /<span id="zipsize">\d+ MB<\/span>/);
+  assert.match(dl, /Get-FileHash \.\\Overture-of-Empires-1\.0\.0-windows\.zip/);
+  assert.doesNotMatch(dl, /Not out yet|release:download/);
+  assert.match(tree("site/index.html"), /<p class="kind">Version 1\.0, free<\/p>\n  <h3>Download it for Windows<\/h3>[\s\S]*href="download\.html">Download the app/);
+  assert.ok(readFileSync(path.join(out, "release.patch"), "utf8").includes(hash), "the patch carries the hash");
   assert.equal(row("Its leaders and facts current").ok, false, "dated November 2026, too old for May 2027");
   assert.equal(row("Capo in the app at its bar").ok, false);
   assert.match(r.verdict, /^NO LAUNCH: Capo in the app is under its bar/);

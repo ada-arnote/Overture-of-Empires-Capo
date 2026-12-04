@@ -27,6 +27,7 @@ import { aiPanel, ask, connectBox, connected, loadRoute, onHeld, waitBox, watch 
 import { airunHost, logCalls, logRules } from "./airun.js";
 import { MENDS } from "../src/story/airun.js";
 import { BUILD, SOURCE_URL, VERSION } from "./config.js";
+import { markPage } from "./earlymark.js";
 // figures hook
 import { shelfCredits } from "./shelf.js";
 import { guard } from "./guard.js";
@@ -1518,5 +1519,6 @@ async function start() {
 }
 addEventListener("keydown", (e) => { if (e.key !== "Escape" || document.querySelector("dialog[open]")) return; if (guideAt >= 0) guide(-1); else if ($("card").style.display === "block") shutCard(); });
 guard();
+markPage(document); // "Early: still being polished" in the credit line, on a page under its bar, once MARK_EARLY is on
 fictionCopy(); // phase 4 hook: what is copied out of the story says it is fiction
 start().then(() => openHanded({ say: toast }));
