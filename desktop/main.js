@@ -36,6 +36,14 @@ const SHIPPED = new Set(["src", "site", "play", "maps", "shelf"]);
 // For work on the app only: OVERTURE_DEV=1 also serves test/, so the replay runner (test/replays.html) can run here.
 if (process.env.OVERTURE_DEV === "1" && !app.isPackaged) SHIPPED.add("test");
 protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
+// A minimised or covered window keeps its timers at full speed: a live game's clock and room run on them, and the
+// engine otherwise slows them to one a second and then about one a minute, which stalls the game (risk R6 of the
+// unified UI plan). Not the windows' backgroundThrottling set to false: that also tells the page it is still shown, so
+// it may go on drawing every frame while minimised. With these switches the page is hidden as usual (document.hidden,
+// no requestAnimationFrame) and only its timers keep time; sockets were never slowed. The first switch lifts the
+// one-a-second limit; the second, the one-a-minute limit the engine adds once a page has been hidden for a while.
+app.commandLine.appendSwitch("disable-background-timer-throttling");
+app.commandLine.appendSwitch("disable-features", "IntensiveWakeUpThrottling");
 
 // One copy of the app at a time: a second launch hands over to the first, which comes to the front, and quits.
 const first = app.requestSingleInstanceLock();

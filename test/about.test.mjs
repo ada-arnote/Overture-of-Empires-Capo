@@ -100,3 +100,14 @@ test("the app opens About and the keys as its own page in a window of its own, w
   assert.match(main, /sandbox: true, nodeIntegration: false/);
   assert.match(main, /return part === "keys" \? showShortcuts\(template\) : showAbout\(\);/);
 });
+
+test("a minimised window keeps its timers at full speed but stops drawing: the timer switches, not backgroundThrottling", () => {
+  const main = read("desktop/main.js");
+  assert.match(main, /^app\.commandLine\.appendSwitch\("disable-background-timer-throttling"\);$/m);
+  assert.match(main, /^app\.commandLine\.appendSwitch\("disable-features", "IntensiveWakeUpThrottling"\);$/m);
+  // set before the app is ready (switches read later are ignored), and no window turns throttling off itself, which
+  // would keep a minimised page "shown" and drawing every frame
+  assert.ok(main.indexOf("disable-background-timer-throttling") < main.indexOf("app.whenReady()"));
+  assert.doesNotMatch(main, /backgroundThrottling\s*:/);
+  assert.equal(main.match(/new BrowserWindow\(/g).length, 2, "a new window keeps the default too");
+});
