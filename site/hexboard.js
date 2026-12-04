@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
-import { LOOKS, canDraw, createBoard } from "../src/map/board.js";
+import { LOOKS, canDraw, canHigh, createBoard } from "../src/map/board.js";
+// tier hook: render quality, Flat, Standard or High (src/map/tier.js)
+import { firstKind, keepTier, kept as keeper, kindReady, markSlow, openTier, tierItems } from "./render.js";
 import { STYLES, STYLE_KEY } from "../src/map/style.js";
 import { ICONS, RGB } from "./table.js";
 // reading hook (p10-reading)
@@ -48,6 +50,17 @@ export function hexBoard(T, stage, o) {
   const kept = T.read(), SLOW = "capo-3d-slow", get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   // weak devices by their own account (2 GB or less, under 4 cores, data saver) open flat; the rest are timed as they open
   const weak = navigator.deviceMemory <= 2 || navigator.hardwareConcurrency < 4 || !!navigator.connection?.saveData || !!get(SLOW);
+  // tier hook: the tier this board opens at, from where the page runs and what the device can do; Flat is the Flat look
+  const store = keeper(), chose3d = !!LOOKS[kept] && kept !== "flat", tierOf = (kind) => openTier({ kind, store, weak, chose3d, able: canHigh });
+  let kind = firstKind(), tier = tierOf(kind);
+  const toTier = (v) => {
+    const was = tier;
+    tier = v;
+    if (!b) return;
+    if (v === "flat") { b.setLook("flat"); return; }
+    if (was === "flat" && b.look === "flat") { const k = T.read(); b.setLook(LOOKS[k] && k !== "flat" ? k : "relief"); }
+    b.setTier(v);
+  };
   const still = () => {
     const list = o.fine ? o.fine.cells : o.cells, big = Math.max(...list.map(([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)))) + 2;
     const ns = "http://www.w3.org/2000/svg", S = 30, W = Math.sqrt(3) * S, owner = o.owner(), make = (t, at) => { const e = document.createElementNS(ns, t); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); return e; };
@@ -83,10 +96,12 @@ export function hexBoard(T, stage, o) {
   seen.observe(root, { attributes: true, attributeFilter: ["data-theme"] }); night.addEventListener("change", relight);
   if (canDraw()) {
     try {
-      b = createBoard(stage, { size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground: o.ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: LOOKS[kept] ? kept : weak ? "flat" : "relief", era: o.era || "", shelf }); // figures hook: era, and the sculpted pieces' shelf
+      b = createBoard(stage, { size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground: o.ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: tier === "flat" ? "flat" : LOOKS[kept] ? kept : "relief", era: o.era || "", shelf, tier: tier === "high" ? "high" : "standard" }); // tier hook // figures hook: era, and the sculpted pieces' shelf
       if (b.style.pack) fetch(`models/${b.style.pack}`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => { if (buf) b?.pack(buf); }).catch(() => {}); // a style's sculpted models come after the board is up; the code-made ones stand meanwhile
       b.setLight(lamp()); // styles hook: the board's lighting follows the page's Daylight or Lamplight
-      b.on("slow", () => { try { localStorage.setItem(SLOW, "1"); } catch { /* it will be timed again next time */ } b?.setLook("flat"); });
+      b.on("slow", () => { try { localStorage.setItem(SLOW, "1"); } catch { /* it will be timed again next time */ } tier = "flat"; b?.setLook("flat"); });
+      b.on("tier", (level) => { if (!level) { markSlow(store); tier = "standard"; } }); // tier hook: High stepped all the way down
+      kindReady().then((k) => { if (k !== kind) { kind = k; const t = tierOf(k); if (t !== tier) toTier(t); } }); // tier hook: the bridge's answer, if the first guess was wrong
       b.on("pick", (i) => { if (i >= 0) o.tap(i); });
       b.on("hover", (i) => b?.setCursor(i >= 0 && T.ready() && o.can(i)));
       b.on("lost", () => { b = null; still(); });
@@ -99,7 +114,11 @@ export function hexBoard(T, stage, o) {
     get styles() { return b ? Object.entries(STYLES).map(([k, v]) => [k, v.name]) : []; },
     get style() { return b?.styleName; },
     setStyle(k) { try { localStorage.setItem(STYLE_KEY, k); } catch { /* this visit only */ } b?.setStyle(k); },
-    setLook: (k) => b?.setLook(k),
+    setLook: (k) => { if (k !== "flat" && tier === "flat") tier = "standard"; b?.setLook(k); }, // a tilted look chosen leaves Flat
+    /** tier hook: the render qualities this page offers ([value, name]), the one in force, and a change (kept for every game). */
+    get qualities() { return b ? tierItems(kind) : []; },
+    get quality() { return b ? tier : null; },
+    setQuality(v) { if (!tierItems(kind).some(([k]) => k === v)) return; keepTier(store, v); toTier(v); },
     patterns(on) { pat = !!on; if (b) b.patterns(pat); else if (svg) still(); },
     motion: (mode) => b?.motion(mode),
     // layout hook (p12-layout): places it can read at the opening view, a hex or a province 36 px across on a phone and 24 px on a

@@ -40,8 +40,12 @@ export function ears(pts) {
   return out;
 }
 
+let SIDES = 1;
+/** High's rounder pieces: smooth turned shapes get this many times their sides (faceted ones keep theirs). 1 is Standard. */
+export const sides = (k) => { SIDES = k; };
 /** A turned shape, like a pawn on a lathe. prof: [[radius, z], ...] from the foot up. n sides; smooth round the axis unless flat. */
 export function lathe(out, prof, n, col, fin = 0, flat = false, spin = 0) {
+  if (!flat) n *= SIDES;
   const ring = (r, z) => Array.from({ length: n }, (_, i) => { const a = spin + (i / n) * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r, z]; });
   for (let k = 0; k + 1 < prof.length; k++) {
     const [r0, z0] = prof[k], [r1, z1] = prof[k + 1], A = ring(r0, z0), B = ring(r1, z1), dr = r1 - r0, dz = z1 - z0, l = Math.hypot(dr, dz) || 1;

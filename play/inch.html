@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CStREkJ70nbSsPaCcm1hmbrYVoIyBo09OEyuam7u8pg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gWRwPPv6bdiLvP0zNT5+vSUZnG4y4M7PVAtL8b+gC5M='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3664,7 +3664,12 @@ void main(){ vec3 n,p=world(n); vN=n; vP=p; p+=n*uOut; int f=int(aN.w*127.+.5); 
 const SHADE = `
 uniform sampler2D uSh; uniform float uShOn;
 float shd(vec2 p,float z){ if(uShOn<=0.) return 0.; vec2 q=(p-uSun.xy/uSun.z*z-uWin.xy)/uWin.zw; float s=0.;
-  for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-1.:1.,(i&1)==0?-1.:1.)*.0011; s+=smoothstep(z+.016*uTall,z+.047*uTall,texture(uSh,q+o).r*uTall); } return s*.25; }`;
+#ifdef FINE
+  for(int i=0;i<9;i++){ vec2 o=(vec2(i%3,i/3)-1.)*.00055; s+=smoothstep(z+.012*uTall,z+.04*uTall,texture(uSh,q+o).r*uTall); } return s/9.; } // High: a finer picture, read nine times, so edges are soft and sharp at once
+#else
+  for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-1.:1.,(i&1)==0?-1.:1.)*.0011; s+=smoothstep(z+.016*uTall,z+.047*uTall,texture(uSh,q+o).r*uTall); } return s*.25; }
+#endif
+`;
 const FS = `${HEAD}${SHADE}
 uniform vec4 uFin[4],uGrade; uniform vec3 uAmb; uniform vec2 uGlow; uniform float uStep;
 in vec3 vN,vP,vC,vO,vF; out vec4 o;
@@ -3682,7 +3687,10 @@ out float vH;
 void main(){ vec3 n,p=world(n); vH=p.z/uTall; vec2 q=(p.xy-uSun.xy/uSun.z*p.z-uWin.xy)/uWin.zw; gl_Position=vec4(q*2.-1.,0.,1.); }`;
 const FS2 = `#version 300 es
 precision highp float; in float vH; out vec4 o; void main(){ o=vec4(vH,0.,0.,1.); }`;
-const MAP = 1024;
+const MAP = 1024, FINE_MAP = 2048; // the lamp's height picture: High's is finer
+
+/** A shader with High's parts switched on (src/map/tier.js): FINE, MARCH. With none it is the shader as it always was. */
+const withParts = (text, parts = []) => (parts.length ? text.replace("#version 300 es\n", `#version 300 es\n${parts.map((k) => `#define ${k}\n`).join("")}`) : text);
 
 function program(g, vs, fs) {
   const shader = (type, text) => {
@@ -3712,7 +3720,7 @@ class Meshes {
   /** g: the painter's own WebGL2. models: { name: { buf, n } } from the kit's bake. */
   constructor(g, models) {
     this.g = g;
-    this.draws = program(g, VS, FS); this.casts = program(g, VS2, FS2);
+    this.plain = this.draws = program(g, VS, FS); this.casts = program(g, VS2, FS2); this.size = MAP;
     this.at = {}; this.list = []; this.stale = true; this.win = [0, 0, 1, 1]; this.tall = 96; this.models = {};
     this.vao = g.createVertexArray();
     g.bindVertexArray(this.vao);
@@ -3728,13 +3736,23 @@ class Meshes {
     this.map = g.createTexture();
     g.activeTexture(g.TEXTURE4);
     g.bindTexture(g.TEXTURE_2D, this.map);
-    g.texImage2D(g.TEXTURE_2D, 0, g.R8, MAP, MAP, 0, g.RED, g.UNSIGNED_BYTE, null);
+    g.texImage2D(g.TEXTURE_2D, 0, g.R8, this.size, this.size, 0, g.RED, g.UNSIGNED_BYTE, null);
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v);
     this.frame = g.createFramebuffer();
     g.bindFramebuffer(g.FRAMEBUFFER, this.frame);
     g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, this.map, 0);
     g.bindFramebuffer(g.FRAMEBUFFER, null);
     this.add(models);
+  }
+  /** High's level (src/map/tier.js), or null for Standard: the finer shadow picture and its softer reading. */
+  tier(level) {
+    const g = this.g, fine = !!level?.fine, size = fine ? FINE_MAP : MAP;
+    this.draws = fine ? (this.fine ||= program(g, VS, withParts(FS, ["FINE"]))) : this.plain;
+    if (size === this.size) return;
+    this.size = size; this.stale = true;
+    g.activeTexture(g.TEXTURE4);
+    g.bindTexture(g.TEXTURE_2D, this.map);
+    g.texImage2D(g.TEXTURE_2D, 0, g.R8, size, size, 0, g.RED, g.UNSIGNED_BYTE, null);
   }
   /** More models, or better ones under the same names (a style's sculpted pack, come later): all are sent again. What stands must then be set again. */
   add(models) {
@@ -3784,7 +3802,7 @@ class Meshes {
     if (!this.stale && this.key === key) return;
     this.stale = false; this.key = key; this.win = win; this.tall = tall;
     g.bindFramebuffer(g.FRAMEBUFFER, this.frame);
-    g.viewport(0, 0, MAP, MAP);
+    g.viewport(0, 0, this.size, this.size);
     g.disable(g.DEPTH_TEST);
     g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT);
     g.enable(g.BLEND); g.blendEquation(g.MAX); g.blendFunc(g.ONE, g.ONE); // the tallest thing in the lamp's way wins
@@ -3814,7 +3832,7 @@ class Meshes {
   }
 }
 
-$x.HEAD = HEAD; $x.SHADE = SHADE; $x.program = program; $x.DEPTH = DEPTH; $x.aim = aim; $x.Meshes = Meshes;
+$x.HEAD = HEAD; $x.SHADE = SHADE; $x.withParts = withParts; $x.program = program; $x.DEPTH = DEPTH; $x.aim = aim; $x.Meshes = Meshes;
 return $x; })({});
 $m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -3859,8 +3877,12 @@ function ears(pts) {
   return out;
 }
 
+let SIDES = 1;
+/** High's rounder pieces: smooth turned shapes get this many times their sides (faceted ones keep theirs). 1 is Standard. */
+const sides = (k) => { SIDES = k; };
 /** A turned shape, like a pawn on a lathe. prof: [[radius, z], ...] from the foot up. n sides; smooth round the axis unless flat. */
 function lathe(out, prof, n, col, fin = 0, flat = false, spin = 0) {
+  if (!flat) n *= SIDES;
   const ring = (r, z) => Array.from({ length: n }, (_, i) => { const a = spin + (i / n) * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r, z]; });
   for (let k = 0; k + 1 < prof.length; k++) {
     const [r0, z0] = prof[k], [r1, z1] = prof[k + 1], A = ring(r0, z0), B = ring(r1, z1), dr = r1 - r0, dz = z1 - z0, l = Math.hypot(dr, dz) || 1;
@@ -3915,7 +3937,7 @@ function bake(v) {
   return { buf, n };
 }
 
-$x.ears = ears; $x.lathe = lathe; $x.prism = prism; $x.box = box; $x.move = move; $x.bake = bake;
+$x.ears = ears; $x.sides = sides; $x.lathe = lathe; $x.prism = prism; $x.box = box; $x.move = move; $x.bake = bake;
 return $x; })({});
 $m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -4069,7 +4091,7 @@ $m[26] = (($x) => {
 // The recipes: every model the boards stand on the table, made in code with the kit (our own work, in the manner of painted
 // war-game miniatures: metal bases, matte paint, the owner's colour as enamel). One cell's radius is 1; z is up; +y is toward the player.
 // A recipe paints with the style's palette slots, so another style recolours all of them at once.
-const { bake, box, lathe, move, prism } = $m[27];
+const { bake, box, lathe, move, prism, sides } = $m[27];
 const { SLOT } = $m[28];
 
 const c = (slot, shade = 128) => [SLOT[slot], shade, 0], TAU = Math.PI * 2, UP = Math.PI / 2;
@@ -4209,7 +4231,7 @@ for (let n = 1; n <= 6; n++) RECIPES[`die${n}`] = (o) => die(o, n);
  * then for each model its name, a scale, its points as 16-bit whole numbers and its triangles (three points, a palette slot, a finish).
  * Faces are flat; which way each faces, and the wash, are worked out here. A model in a pack takes the place of the recipe of the same name.
  */
-function unpack(buffer) {
+function unpack(buffer, smooth = false) { // smooth (High): faces that meet at a shallow angle share their light, so a figure reads rounded; sharp edges stay sharp
   const d = new DataView(buffer), out = {};
   const ver = d.getUint8(4), step = ver === 2 ? 9 : 8; // figures hook: version 2 adds a shade a triangle, the painted wash
   if (d.getUint32(0) !== 0x4341504d || (ver !== 1 && ver !== 2)) throw new Error("not a model pack this version reads");
@@ -4218,10 +4240,21 @@ function unpack(buffer) {
     const long = d.getUint8(at), name = String.fromCharCode(...new Uint8Array(buffer, at + 1, long)); at += 1 + long;
     const scale = d.getFloat32(at, true), V = d.getUint16(at + 4, true), T = d.getUint16(at + 6, true), pts = at + 8, tris = pts + V * 6, v = [];
     const p = (i) => [0, 2, 4].map((o) => d.getInt16(pts + i * 6 + o, true) * scale);
+    const faces = [], at3 = smooth ? Array.from({ length: V }, () => []) : null;
     for (let t = 0; t < T; t++) {
-      const o = tris + t * step, a = p(d.getUint16(o, true)), b = p(d.getUint16(o + 2, true)), c3 = p(d.getUint16(o + 4, true)), col = [d.getUint8(o + 6), ver === 2 ? d.getUint8(o + 8) : 128, 0], fin = d.getUint8(o + 7);
+      const o = tris + t * step, ix = [d.getUint16(o, true), d.getUint16(o + 2, true), d.getUint16(o + 4, true)], [a, b, c3] = ix.map(p), col = [d.getUint8(o + 6), ver === 2 ? d.getUint8(o + 8) : 128, 0], fin = d.getUint8(o + 7);
       const n = [(b[1] - a[1]) * (c3[2] - a[2]) - (b[2] - a[2]) * (c3[1] - a[1]), (b[2] - a[2]) * (c3[0] - a[0]) - (b[0] - a[0]) * (c3[2] - a[2]), (b[0] - a[0]) * (c3[1] - a[1]) - (b[1] - a[1]) * (c3[0] - a[0])], l = Math.hypot(...n) || 1;
-      for (const q of [a, b, c3]) v.push(...q, n[0] / l, n[1] / l, n[2] / l, ...col, fin);
+      if (!smooth) { for (const q of [a, b, c3]) v.push(...q, n[0] / l, n[1] / l, n[2] / l, ...col, fin); continue; }
+      faces.push({ ix, q: [a, b, c3], n, u: n.map((x) => x / l), col, fin });
+      for (const i of ix) at3[i]?.push(faces.length - 1);
+    }
+    for (const f of faces) {
+      f.ix.forEach((i, k) => {
+        const s3 = [0, 0, 0];
+        for (const j of at3[i] || []) { const g = faces[j]; if (g.u[0] * f.u[0] + g.u[1] * f.u[1] + g.u[2] * f.u[2] > 0.64) for (let e = 0; e < 3; e++) s3[e] += g.n[e]; } // within about 50 degrees
+        const l = Math.hypot(...s3) || 1;
+        v.push(...f.q[k], s3[0] / l, s3[1] / l, s3[2] / l, ...f.col, f.fin);
+      });
     }
     out[name] = bake(v); at = tris + T * step;
   }
@@ -4229,10 +4262,10 @@ function unpack(buffer) {
 }
 
 const made = new Map();
-/** Every model, packed for the mesh layer, for a style's kit. Made once a kit, when a board first needs them. */
-function models(kit = {}) {
-  const k = { base: kit.base ?? 1, cast: kit.cast ?? 0 }, key = `${k.base},${k.cast}`;
-  if (!made.has(key)) { K = k; made.set(key, Object.fromEntries(Object.entries(RECIPES).map(([n, f]) => [n, bake(f([]))]))); K = { base: 1, cast: 0 }; }
+/** Every model, packed for the mesh layer, for a style's kit. Made once a kit, when a board first needs them. fine: High's rounder set. */
+function models(kit = {}, fine = false) {
+  const k = { base: kit.base ?? 1, cast: kit.cast ?? 0 }, key = `${k.base},${k.cast}${fine ? ",fine" : ""}`;
+  if (!made.has(key)) { K = k; sides(fine ? 2 : 1); try { made.set(key, Object.fromEntries(Object.entries(RECIPES).map(([n, f]) => [n, bake(f([]))]))); } finally { K = { base: 1, cast: 0 }; sides(1); } }
   return made.get(key);
 }
 
@@ -4295,8 +4328,8 @@ const eraOf = (year) => (year < 500 ? "ancient" : year < 1500 ? "medieval" : yea
  * pick(name, kind, style, on) -> the model to stand: the sculpted one if it is here, else the recipe (asking for the sculpted one if on).
  */
 function figures(era, fetch, got) {
-  const have = new Set(), asked = new Set();
-  let table = ERAS[era] || {};
+  const have = new Set(), asked = new Set(), bytes = new Map();
+  let table = ERAS[era] || {}, smooth = false;
   const want = (name, kind, style) => {
     const s = (era !== "modern" && REGIONS[kind]?.[name]) || table[name];
     return s && SHELF[s] && (style.sculpt || []).includes(SORT[s]) ? s : "";
@@ -4304,6 +4337,9 @@ function figures(era, fetch, got) {
   return {
     get era() { return era; },
     set era(e) { era = e; table = ERAS[e] || {}; },
+    /** High's smooth light on sculpted faces: pieces already here are made again from their bytes. */
+    get smooth() { return smooth; },
+    set smooth(v) { if (!!v === smooth) return; smooth = !!v; for (const buf of bytes.values()) got(unpack(buf, smooth)); },
     pick(name, kind, style, on) {
       const s = fetch ? want(name, kind, style) : "";
       if (!s) return name;
@@ -4312,9 +4348,9 @@ function figures(era, fetch, got) {
         asked.add(s);
         Promise.resolve(fetch(SHELF[s].file)).then((buf) => {
           if (!buf) return;
-          const m = unpack(buf);
+          const m = unpack(buf, smooth);
           if (!m[s]) return;
-          have.add(s); got(m);
+          bytes.set(s, buf); have.add(s); got(m);
         }).catch(() => { /* the recipe stays */ });
       }
       return name;
@@ -4328,12 +4364,15 @@ $m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The painter: WebGL2 by hand. One full-screen triangle; the shader undoes the camera and walks down to the first cell top.
 // It writes the depth of what it found, so that the mesh layer's real shapes are hidden by raised cells, and it takes their shadows.
-const { DEPTH, SHADE } = $m[25];
+const { DEPTH, SHADE, withParts } = $m[25];
 const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int;
 uniform sampler2D uId,uHt,uTab,uWood; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uBaize,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
+#ifdef MARCH
+uniform float uSunK;
+#endif
 float dep(vec2 p,float z){ vec2 d=(p-uC)*uS; float D=(d.x*uYaw.y+d.y*uYaw.x)*uTilt.y+z*uTilt.x; return .5-.5*uK*D/(1.-uQ*D); }
 uniform vec3 uInk,uPale,uWall,uGlow,uLand; out vec4 o;
 uniform float uOwnRim; uniform vec3 uSeat[16]; // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
@@ -4351,6 +4390,22 @@ vec2 plane(vec2 uv,float Z){ float Y=(uv.y*(1.-uQ*Z*uTilt.x)+Z*uTilt.y)/max(.02,
 float ht(vec2 p){ return texture(uHt,p/uSize).r*255.; }
 float grain(vec2 p){ p=floor(p); return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 float nz(vec2 p){ vec2 f=fract(p); f=f*f*(3.-2.*f); return mix(mix(grain(p),grain(p+vec2(1.,0.)),f.x),mix(grain(p+vec2(0.,1.)),grain(p+1.),f.x),f.y); }
+#ifdef FINE
+// High: heights read as a smooth cubic over four reads, with a fine grain close in (looks only)
+float htC(vec2 p){ vec2 ts=vec2(textureSize(uHt,0)),u=p/uSize*ts-.5,i=floor(u),f=u-i,f2=f*f,f3=f2*f;
+  vec2 w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w2=(1.+3.*f+3.*f2-3.*f3)/6.,w3=f3/6.,g0=w0+w1,g1=w2+w3,h0=(i-.5+w1/g0)/ts,h1=(i+1.5+w3/g1)/ts;
+  return (g0.y*(g0.x*texture(uHt,h0).r+g1.x*texture(uHt,vec2(h1.x,h0.y)).r)+g1.y*(g0.x*texture(uHt,vec2(h0.x,h1.y)).r+g1.x*texture(uHt,h1).r))*255.; }
+float htF(vec2 p,float foot){ return htC(p)+1.6*(nz(p*.42)-.5)*smoothstep(.9,.35,foot); }
+// how far the ground round a point rises above it: a little shade in hollows and at the foot of hills
+float occ(vec2 p){ float h=ht(p),s=0.; for(int i=0;i<8;i++){ float a=float(i)*.7854+.39; vec2 d=vec2(cos(a),sin(a)); s+=max(0.,ht(p+d*5.)-h)/16.+max(0.,ht(p+d*13.)-h)/40.; } return clamp(s/8.,0.,1.); }
+#endif
+#ifdef MARCH
+// High: what stands between a point and the lamp, walked toward it: raised cells (in the tilted looks) and the hills. Soft at the edges.
+float rel(vec2 p){ return ht(p)*.092*uRelief*uSurf.y; }
+float sunSh(vec2 p,float zb){ float l=length(uSun.xy); if(l<1e-3) return 0.; vec2 d=uSun.xy/l; float rise=uSun.z/l,z0=zb+rel(p),top0=uMost/uS+23.5*uRelief*uSurf.y,res=1.,s=1.5;
+  for(int i=0;i<16;i++){ vec2 q=p+d*s; float hz=z0+s*rise; if(hz>top0) break; float o=(uMost>0.?top(idAt(q))/uS:0.)+rel(q); res=min(res,7.*(hz-o)/s); if(res<-.2) break; s*=1.3; }
+  return 1.-smoothstep(0.,1.,clamp(res,0.,1.)); }
+#endif
 // a shine: g is the slope of the ground, n how tight the glint is. The eye sits where the camera does.
 float shine(vec2 g,float n){ vec3 v=vec3(uTilt.y*uYaw.y,uTilt.y*uYaw.x,uTilt.x); return pow(max(dot(normalize(vec3(-g,1.)),normalize(normalize(vec3(uLight,1.3))+v)),0.),n); }
 // What the land is, as a shape on the tile's top (looks only). 2 grain in rows, 3 a clay pit in steps, 4 sand in dunes, 5 salt pans, 6 bare rock, 7 low hills. q: the place on the tile, 1 at its rim.
@@ -4373,13 +4428,21 @@ float pattern(vec2 q,int k){
   return hatch(q.y,5.5); }
 vec3 face(vec2 p,int id,float foot){
   vec4 a=tab(id,0),b=tab(id,1); vec3 c=mix(a.rgb,uWash.rgb,uWash.a*(a.a<.99?uMore.x:1.)); float e=2.; // a style may wash every colour toward its paper; an owner's less, so it still reads
+#ifdef FINE
+  vec2 g=vec2(htF(p+vec2(e,0.),foot)-htF(p-vec2(e,0.),foot),htF(p+vec2(0.,e),foot)-htF(p-vec2(0.,e),foot))/100.; // High: smooth relief, and a fine grain to it close in
+#else
   vec2 g=vec2(ht(p+vec2(e,0.))-ht(p-vec2(e,0.)),ht(p+vec2(0.,e))-ht(p-vec2(0.,e)))/100.;
+#endif
   vec4 t2=tab(id,2),t3=tab(id,3); int kd=int(t2.r*255.+.5); vec2 q=(p-vec2(t3.r+t3.g*256.,t3.b+t3.a*256.)*15.9375)/uCell; float fm=0.;
   if(kd==1){ c=mix(c,uSea.rgb,uSea.a); c=mix(c,uCont.rgb,uMore.w*.22*max(hatch(p.x*uS,40.*uS),hatch(p.y*uS,40.*uS))); } // styles hook: the sea in a colour of the style's, and a sparse grid on it
   if(kd>1){ float sd=t2.g,rim=kd>5?1.:smoothstep(.93,.78,max(abs(q.x),abs(q.x)*.5+abs(q.y)*.866)/.866); fm=form(kd,p,q,sd);
     g+=vec2(form(kd,p+vec2(1.,0.),q+vec2(1.,0.)/uCell,sd)-fm,form(kd,p+vec2(0.,1.),q+vec2(0.,1.)/uCell,sd)-fm)*rim*(kd==3?.5:kd>5?.2:.16);
     c*=mix(1.,kd==2?.84+.24*fm:kd==3?.66+.42*fm:kd==5?1.04-.16*fm:.86+.22*fm,rim); if(kd==5) c=mix(c,vec3(.96,.97,.95),.35*rim*(1.-fm)*grain(floor(q*3.6+sd)*7.)); }
+#ifdef FINE
+  float k0=1.-dot(g,uLight)*2.3*uRelief*uSurf.y,k=.96+.4*tanh((k0-.96)/.4); c*=k*(1.-.3*occ(p)); // High: light that eases into its limits, and shade in the hollows
+#else
   float k=clamp(1.-dot(g,uLight)*2.3*uRelief*uSurf.y,.56,1.36); c*=k;
+#endif
   if(uMark.x>0.){ float sl=length(g); if(sl>.04){ vec2 dn=g/sl; c=mix(c,uInk,uMark.x*smoothstep(.05,.28,sl)*hatch(dot((p-uC)*uS,vec2(-dn.y,dn.x)),4.5)); } } // slopes as pen strokes down the hill c=mix(c,vec3(1.,.97,.9),.30*smoothstep(78.,118.,ht(p))*uRelief);
   if(uCont.a>0.){ float h=ht(p),w=max(length(g)*25.*foot*uDpr,.03),d=abs(fract(h/uMore.z+.5)-.5)*uMore.z,on=uCont.a*smoothstep(30.,33.,h)*smoothstep(.004,.03,length(g))*(a.a<.99?.3:1.); // lit lines along the heights, above the plain, faint over owned land
     c=mix(c,uCont.rgb,on*(1.-smoothstep(.3*w,1.1*w,d)))+uCont.rgb*on*(a.a<.99?0.:.16)*exp(-d/(3.*w)); } // and a soft glow beside them, made here (no glow pass)
@@ -4438,7 +4501,11 @@ void main(){
   if(wall){ vec4 a0=tab(id,0); vec3 b=uOwnRim>0.&&a0.a<.99?seatOf(a0.a):a0.rgb; /* reading hook (p10-reading): an owner's colour on the sides */ float l=.36+.30*clamp(z/max(top(id),.01),0.,1.); vec2 n=vec2(0.);
     if(uBev>0.){ for(int i=0;i<6;i++){ float t=float(i)*1.0471976+.5; vec2 d=vec2(cos(t),sin(t)); if(idAt(p+d*1.7)!=id) n+=d; } if(n!=vec2(0.)) l*=1.25+.55*dot(normalize(n),uLight); } // a side that faces the lamp is lighter
     c=mix(b*l,uWall,.45)*(.9+.12*grain(p)); if(tab(id,1).g>0.) c=mix(c,uGlow,.35); }
+#ifdef MARCH
+  else { c=face(p,id,foot); c*=1.-uSunK*sunSh(p,uMost>0.?top(id)/uS:0.); }
+#else
   else { c=face(uMost>0.?p:p,id,foot); if(uMost>0.){ float h=top(id); for(int k=1;k<=5;k++){ float d=float(k)*3.; if(top(idAt(p+uLight*d))>h+.6*float(k)){ c*=.80; break; } } } }
+#endif
   if(!wall) c*=1.-uShade*shd(p,z/uS);
   gl_FragDepth=dep(p,z);
   if(uTable>0.) c*=1.-(1.+uGrade.w)*dot(uv/uView,uv/uView);
@@ -4449,23 +4516,62 @@ class Painter {
     this.canvas = canvas;
     const g = this.g = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: true, stencil: false, premultipliedAlpha: false });
     if (!g) throw new Error("no WebGL2");
-    const shader = (type, text) => {
-      const s = g.createShader(type);
-      g.shaderSource(s, text);
-      g.compileShader(s);
-      if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(s) || "shader");
-      return s;
-    };
-    const P = g.createProgram();
-    g.attachShader(P, shader(g.VERTEX_SHADER, VS));
-    g.attachShader(P, shader(g.FRAGMENT_SHADER, FS));
-    g.linkProgram(P);
-    if (!g.getProgramParameter(P, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(P) || "program");
+    this.made = new Map(); this.high = null; this.ms = null;
+    this.use([]);
+  }
+  /** The program for a set of High's parts, made once. Standard is the empty set: the same shader as always. */
+  use(parts) {
+    const g = this.g, key = parts.join();
+    if (!this.made.has(key)) {
+      const shader = (type, text) => {
+        const s = g.createShader(type);
+        g.shaderSource(s, text);
+        g.compileShader(s);
+        if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(s) || "shader");
+        return s;
+      };
+      const P = g.createProgram();
+      g.attachShader(P, shader(g.VERTEX_SHADER, VS));
+      g.attachShader(P, shader(g.FRAGMENT_SHADER, withParts(FS, parts)));
+      g.linkProgram(P);
+      if (!g.getProgramParameter(P, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(P) || "program");
+      const n = g.getProgramParameter(P, g.ACTIVE_UNIFORMS), u = {};
+      for (let i = 0; i < n; i++) { const { name } = g.getActiveUniform(P, i); u[name] = g.getUniformLocation(P, name); }
+      this.made.set(key, { P, u });
+    }
+    const { P, u } = this.made.get(key);
     g.useProgram(P);
-    this.P = P;
-    const n = g.getProgramParameter(P, g.ACTIVE_UNIFORMS);
-    this.u = {};
-    for (let i = 0; i < n; i++) { const { name } = g.getActiveUniform(P, i); this.u[name] = g.getUniformLocation(P, name); }
+    this.P = P; this.u = u;
+  }
+  /** High's level (src/map/tier.js LEVELS), or null for Standard. */
+  tier(level) {
+    this.high = level || null;
+    this.use(level ? [...(level.fine ? ["FINE"] : []), ...(level.march ? ["MARCH"] : [])] : []);
+    if (!level?.msaa) this.drop();
+  }
+  /** The many-sample picture High draws into, then resolves onto the canvas. */
+  drop() { const g = this.g; if (!this.ms) return; g.deleteFramebuffer(this.ms.f); g.deleteRenderbuffer(this.ms.c); g.deleteRenderbuffer(this.ms.d); this.ms = null; }
+  target(W, H) {
+    const g = this.g, n = Math.min(this.high?.msaa || 0, g.getParameter(g.MAX_SAMPLES));
+    if (!n) { g.bindFramebuffer(g.FRAMEBUFFER, null); return; }
+    if (!this.ms || this.ms.W !== W || this.ms.H !== H || this.ms.n !== n) {
+      this.drop();
+      const f = g.createFramebuffer(), c = g.createRenderbuffer(), d = g.createRenderbuffer();
+      g.bindRenderbuffer(g.RENDERBUFFER, c); g.renderbufferStorageMultisample(g.RENDERBUFFER, n, g.RGBA8, W, H);
+      g.bindRenderbuffer(g.RENDERBUFFER, d); g.renderbufferStorageMultisample(g.RENDERBUFFER, n, g.DEPTH_COMPONENT24, W, H);
+      g.bindFramebuffer(g.FRAMEBUFFER, f);
+      g.framebufferRenderbuffer(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.RENDERBUFFER, c); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, d);
+      this.ms = { f, c, d, W, H, n };
+    }
+    g.bindFramebuffer(g.FRAMEBUFFER, this.ms.f);
+  }
+  /** After the pieces are drawn: the many samples onto the canvas, one colour a pixel. */
+  resolve() {
+    const g = this.g, ms = this.ms;
+    if (!ms || !this.high?.msaa) return;
+    g.bindFramebuffer(g.READ_FRAMEBUFFER, ms.f); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, null);
+    g.blitFramebuffer(0, 0, ms.W, ms.H, 0, 0, ms.W, ms.H, g.COLOR_BUFFER_BIT, g.NEAREST);
+    g.bindFramebuffer(g.FRAMEBUFFER, null);
   }
   load(m) {
     const g = this.g;
@@ -4507,6 +4613,7 @@ class Painter {
   draw(cam, dpr, o) {
     const g = this.g, u = this.u, m = this.m, W = Math.round(cam.W * dpr), H = Math.round(cam.H * dpr), cv = this.canvas;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    if (this.high) this.target(W, H);
     g.viewport(0, 0, W, H);
     g.useProgram(this.P);
     g.enable(g.DEPTH_TEST); g.depthFunc(g.ALWAYS); // the ground fills the screen and writes every depth, so nothing needs clearing
@@ -4522,6 +4629,7 @@ class Painter {
     g.uniform1f(u.uS, cam.s); g.uniform1f(u.uQ, cam.q); g.uniform1f(u.uDpr, dpr); g.uniform1f(u.uUnit, o.unit); g.uniform1f(u.uMost, o.most); g.uniform1f(u.uRelief, o.relief); g.uniform1f(u.uTime, o.time); g.uniform1f(u.uPat, o.pat ? 1 : 0); g.uniform1f(u.uCell, m.R); g.uniform1f(u.uBev, o.bevel); g.uniform1f(u.uSlab, m.R < 20 ? 0 : 1); g.uniform1f(u.uTable, o.table ? 1 : 0); // cells too small for a rim of their own are bevelled only where the land's owner or height changes
     const f3 = (k, c) => g.uniform3f(u[k], c[0] / 255, c[1] / 255, c[2] / 255);
     if (u.uOwnRim) { g.uniform1f(u.uOwnRim, o.rim ? 1 : 0); if (o.rim) g.uniform3fv(u["uSeat[0]"], Float32Array.from({ length: 48 }, (_, i) => (o.rim[(i / 3) | 0]?.[i % 3] ?? 0) / 255)); } // reading hook (p10-reading)
+    if (u.uSunK) { g.uniform1f(u.uSunK, o.style.ground * 0.95); if (!o.lamp) g.uniform3f(u.uSun, ...o.style.sun); } // High: raised land shades the ground as a piece's shadow does
     f3("uInk", o.ink); f3("uPale", o.pale); f3("uWall", o.wall); f3("uGlow", o.glow); f3("uLand", o.land || o.glow);
     g.drawArrays(g.TRIANGLES, 0, 3);
     g.disable(g.DEPTH_TEST);
@@ -4787,6 +4895,62 @@ function drawNames(ctx, cam, m, show, unit, places, taken, hover, plates, tall) 
 
 $x.spread = spread; $x.tie = tie; $x.reach = reach; $x.nameFont = nameFont; $x.word = word; $x.drawNames = drawNames;
 return $x; })({});
+$m[34] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Render quality: Flat, Standard (the board as it always was) and High (the desktop app's finer board).
+// Looks only: no rule, seed or saved game ever reads it. A page says where it runs (bridge.info().kind) and what the
+// device can do; this file says which tier that gives. Nothing here touches a page, so it is tested in Node.
+
+/** The tiers, in order, with their names in Settings. */
+const TIERS = { flat: "Flat", standard: "Standard", high: "High" };
+/** Where the player's choice is kept, the same for every game. */
+const TIER_KEY = "capo-render";
+/** Set when High had to step all the way down on this device: then it opens at Standard until the player asks again. */
+const HIGH_SLOW = "capo-high-slow";
+
+/** The tiers a page offers: the website keeps to Flat and Standard; the app adds High. */
+const tiersFor = (kind) => Object.keys(TIERS).filter((k) => k !== "high" || kind === "desktop");
+
+/**
+ * The tier a board opens at.
+ *   kind     bridge.info().kind ("desktop" in the app, else the website)
+ *   saved    the player's choice, if any (a tier the page does not offer is ignored)
+ *   weak     the device is weak by its own account, or was timed too slow for a moving board
+ *   chose3d  the player chose a tilted look in Settings (that choice stands over weak, as before)
+ *   able     the device passed High's quick check (WebGL2 features)
+ *   slow     High stepped all the way down here before
+ */
+function chooseTier({ kind = "web", saved = null, weak = false, chose3d = false, able = false, slow = false } = {}) {
+  const offered = tiersFor(kind);
+  if (saved && offered.includes(saved)) return saved;
+  if (weak && !chose3d) return "flat";
+  if (kind === "desktop" && able && !slow) return "high";
+  return "standard";
+}
+
+/**
+ * High's parts, from the most to the least. A board steps down one level at a time while frames drag, and at 0 it is Standard.
+ *   msaa   samples for the edges of pieces and buildings (0: none)
+ *   march  shadows of raised land and hills, walked toward the lamp
+ *   fine   finer light: smoother relief, gentle shade in hollows, softer piece shadows, rounder pieces
+ */
+const LEVELS = [
+  null,
+  { msaa: 0, march: false, fine: true },
+  { msaa: 0, march: true, fine: true },
+  { msaa: 4, march: true, fine: true },
+];
+const TOP = LEVELS.length - 1;
+
+/** The level a frame-time probe leaves: one down when the quickest quarter of frames took longer than `budget` ms. */
+function stepDown(level, frames, budget = 18.5) {
+  if (!(level > 0) || frames.length < 8) return level;
+  const d = [...frames].sort((a, b) => a - b), q = d[d.length >> 2];
+  return q > budget ? level - 1 : level;
+}
+
+$x.TIERS = TIERS; $x.TIER_KEY = TIER_KEY; $x.HIGH_SLOW = HIGH_SLOW; $x.tiersFor = tiersFor; $x.chooseTier = chooseTier; $x.LEVELS = LEVELS; $x.TOP = TOP; $x.stepDown = stepDown;
+return $x; })({});
 $m[22] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A hex board on a page: the painted surface, standing pieces and emblems, picking, looks and animation.
@@ -4802,6 +4966,8 @@ const { STYLES, styleOf, wear } = $m[28];
 // reading hook (p10-reading): the goods, pips, ports, links and flags; names and plates that keep clear of each other
 const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[32];
 const { drawNames, spread, tie } = $m[33];
+// tier hook: High, the desktop app's finer board (src/map/tier.js)
+const { LEVELS, TOP, stepDown } = $m[34];
 
 const DEG = Math.PI / 180;
 const LOOKS = {
@@ -4865,12 +5031,27 @@ function canDraw() {
   return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
 
+let able = null;
+/** tier hook: can this device try High? WebGL2 with many samples, large pictures and enough textures; asked once. Then the board times itself. */
+function canHigh() {
+  if (able !== null) return able;
+  able = false;
+  if (!canDraw()) return able;
+  const c = document.createElement("canvas");
+  try {
+    const g = c.getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+    if (g) able = g.getParameter(g.MAX_SAMPLES) >= 4 && g.getParameter(g.MAX_TEXTURE_SIZE) >= 4096 && g.getParameter(g.MAX_RENDERBUFFER_SIZE) >= 4096 && g.getParameter(g.MAX_TEXTURE_IMAGE_UNITS) >= 8;
+    g?.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch { able = false; }
+  return able;
+}
+
 /**
  * terrain(i): what the land of a cell is, shown as a shape on its top (2 grain, 3 clay, 4 sand, 5 salt, 6 rock, 7 hills). wood: the address of the table's picture. probe: time the first frames and say "slow" if they drag.
  * reading (p10-reading): goods(i) the good a cell yields (its symbol is drawn on it), colours the goods' own colours (for a port's plate),
  * places [{ at, text }] names printed where there is room, rim: an owner's colour as each tile's rim and sides rather than a flood.
  */
-function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null }) {
+function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null, tier = "standard" }) {
   const under = host.appendChild(document.createElement("canvas")), over = host.appendChild(document.createElement("canvas")), ctx = over.getContext("2d");
   for (const c of [under, over]) c.className = "board-layer";
   over.style.pointerEvents = "none";
@@ -4884,8 +5065,19 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   let light = "day", look3 = wear(style, light), styleName = STYLES[style] ? style : "war"; // styles hook: worn in daylight or lamplight
   const lift = () => 9 * L.rise;
   let meshes = null, staged = false;
-  try { meshes = new Meshes(painter.g, { ...models(look3.kit), ...linkModels() }); } catch (e) { console.warn("The models did not start; the drawn pieces stay:", e); } // reading hook (p10-reading): the links between hexes
+  // tier hook: High's level (0 is Standard), its first frames timed, and frames in motion watched; each step down is said (on "tier")
+  let level = tier === "high" ? TOP : 0, trial = level ? [] : null, gaps = [], last = 0, pack = null;
+  const fine = () => !!LEVELS[level]?.fine;
+  try { meshes = new Meshes(painter.g, { ...models(look3.kit, fine()), ...linkModels() }); } catch (e) { console.warn("The models did not start; the drawn pieces stay:", e); } // reading hook (p10-reading): the links between hexes
   const fig = figures(era, shelf, (got) => { if (meshes && alive) { meshes.add(got); staged = false; redraw(); } }); // figures hook: sculpted pieces, fetched when first shown in 3D
+  /** tier hook: put a level in force: the ground's shader, the many samples, the shadow picture, rounder pieces. A device that cannot is left at Standard. */
+  function setLevel(n) {
+    const was = fine();
+    level = n;
+    try { painter.tier(LEVELS[level]); meshes?.tier(LEVELS[level]); } catch (e) { console.warn("High did not start; Standard stays:", e); level = 0; painter.tier(null); meshes?.tier(null); }
+    if (meshes && fine() !== was) { meshes.add(models(look3.kit, fine())); if (pack) meshes.add(unpack(pack, fine())); fig.smooth = fine(); }
+    staged = false; dirty = true; redraw();
+  }
   const solid = () => L.rise > 0 && !!meshes;
   /** Pieces on a map of small cells are made larger, so that they read when the whole board is in view (they still grow as you zoom in). */
   const grown = () => Math.max(1, Math.min(picture ? 3.2 : 1.25, 24 / (m.R * base))); // on a board of hexes a piece must still fit its own hex
@@ -4925,6 +5117,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   const tops = new Float32Array(m.n + 1), listeners = { pick: [], hover: [] };
   let L = LOOKS[look], lookName = look, motion = "system", pat = false, queued = false, dirty = true, alive = true, spots = [], hovering = -1, swing = null, until = 0, lit = 0, marks = [], point = null;
   let holds = []; // motion hook (src/map/motion.js): standing pieces held off the board while a travelling one is on its way to them
+  if (level) setLevel(level); // tier hook
 
   /** Reduced motion is the player's choice, or the system's when they follow it. Changes then fade quickly in place instead of moving. */
   const calm = () => motion === "reduced" || (motion === "system" && system.matches);
@@ -4940,6 +5133,15 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       timed.push(t);
       if (timed.length < 16 && !document.hidden) moving = true;
       else { const d = timed.slice(4).map((v, i) => v - timed[i + 3]).sort((a, b) => a - b); if (timed.length > 15 && d[d.length >> 2] > 24) (listeners.slow || []).forEach((f) => f()); timed = null; } // the quickest quarter is judged, so a busy moment on the page is not taken for a slow graphics card
+    }
+    if (trial) { // tier hook: High's first frames, timed; too slow, and it steps down a level and is timed again
+      trial.push(t);
+      if (trial.length < 20 && !document.hidden) moving = true;
+      else {
+        const next = trial.length >= 20 ? stepDown(level, trial.slice(5).map((v, i) => v - trial[i + 4])) : level;
+        trial = null;
+        if (next !== level) { setLevel(next); (listeners.tier || []).forEach((f) => f(level)); if (level) trial = []; }
+      }
     }
     show.forEach((c, i) => {
       if (c.start > t) { /* motion hook p12: a change waiting for the dice is not drawn until it starts (show's timer) */ }
@@ -4975,7 +5177,13 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     if (on) { if (!staged) stage(); meshes.cast([-72, -72, m.w + 144, m.h + 144], lift(), look3.sun); }
     painter.draw(cam, dpr(), { style: look3, lamp: on ? (u) => meshes.lamp(u, true, look3.sun) : null, unit: unit(), most: L.rise ? most() : 0, relief: L.relief, time: beat, pat, bevel: L.rise ? Math.max(1.5, Math.min(5, m.R * 0.1)) : 0, table: L.rise > 0, ink: [24, 20, 18], pale: [250, 244, 228], wall: [34, 27, 24], glow: [226, 233, 241], land: [255, 226, 150], rim: reading.rim ? seats : null }); // reading hook (p10-reading): rim // silver marks what can be chosen; the lands keep their own line
     if (on) meshes.draw(cam, lift(), look3);
+    painter.resolve(); // tier hook: High's many samples onto the canvas
     drawOver(t);
+    if (level && !trial && last && t - last < 100) { // tier hook: frames in motion that drag step High down too
+      gaps.push(t - last);
+      if (gaps.length >= 48) { const next = stepDown(level, gaps, 20); gaps = []; if (next !== level) { setLevel(next); (listeners.tier || []).forEach((f) => f(level)); } }
+    }
+    last = moving ? t : 0;
     if (moving) redraw();
   }
 
@@ -5369,24 +5577,27 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     destroy() { alive = false; painter.destroy(); under.remove(); over.remove(); },
     get solid() { return solid(); },
     /** A style's pack of sculpted models, once fetched: they take the place of the code-made ones of the same names. */
-    pack(buffer) { if (meshes) { meshes.add(unpack(buffer)); staged = false; redraw(); } },
+    pack(buffer) { if (meshes) { pack = buffer; meshes.add(unpack(buffer, fine())); staged = false; redraw(); } },
     /** stacking hook: models of a game's own, made in code (src/map/stones.js); false when this board draws no models. */
     add(more) { if (!meshes) return false; meshes.add(more); staged = false; redraw(); return true; },
     get style() { return look3; }, get styleName() { return styleName; },
     /** Another style: the same board and pieces, in other materials. */
-    setStyle(name) { if (!STYLES[name]) return; const kit = models(look3.kit); styleName = name; look3 = wear(name, light); if (meshes && models(look3.kit) !== kit) meshes.add(models(look3.kit)); staged = false; dirty = true; redraw(); },
+    setStyle(name) { if (!STYLES[name]) return; const kit = models(look3.kit, fine()); styleName = name; look3 = wear(name, light); if (meshes && models(look3.kit, fine()) !== kit) meshes.add(models(look3.kit, fine())); staged = false; dirty = true; redraw(); },
     /** styles hook: "day" or "lamp", the style's lighting for the page's Daylight or Lamplight. */
     setLight(v) { light = v === "lamp" ? "lamp" : "day"; look3 = wear(styleName, light); staged = false; dirty = true; redraw(); },
     /** styles hook: the seats' colours have changed; owned land takes them at the next show. */
     recolour() { show.forEach((c) => { if (c.owner >= 0) c.owner = -2; }); },
     /** era hook: which era's sculpted pieces stand in 3D (a key of ERAS in figures.js); looks only. */
     setEra(e) { fig.era = e; staged = false; redraw(); },
+    /** tier hook: "high" or "standard" (Flat is a look, chosen by the page). High is timed again from the top. */
+    setTier(name) { const n = name === "high" ? TOP : 0; gaps = []; trial = n ? [] : null; if (n !== level) setLevel(n); else redraw(); },
+    get tier() { return level ? "high" : "standard"; }, get level() { return level; },
   };
 }
 
-$x.LOOKS = LOOKS; $x.EMBLEMS = EMBLEMS; $x.emblem = emblem; $x.seatPattern = seatPattern; $x.canDraw = canDraw; $x.createBoard = createBoard;
+$x.LOOKS = LOOKS; $x.EMBLEMS = EMBLEMS; $x.emblem = emblem; $x.seatPattern = seatPattern; $x.canDraw = canDraw; $x.canHigh = canHigh; $x.createBoard = createBoard;
 return $x; })({});
-$m[35] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -5394,7 +5605,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "fe521444";
+const BUILD = "14229913";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -5456,7 +5667,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[36] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
@@ -5476,10 +5687,10 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[34] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-const { BUILD, SOURCE_URL, VERSION } = $m[35];
-const { guard } = $m[36];
+const { BUILD, SOURCE_URL, VERSION } = $m[36];
+const { guard } = $m[37];
 
 /** Every page shows its version and where its source can be read. */
 function footer() {
@@ -5495,7 +5706,7 @@ function footer() {
 
 $x.footer = footer;
 return $x; })({});
-$m[39] = (($x) => {
+$m[40] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -5504,7 +5715,7 @@ $m[39] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, update tells of a newer version and installs it, and packs gets asset packs. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[35];
+const { VERSION } = $m[36];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -5592,12 +5803,12 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[38] = (($x) => {
+$m[39] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[39];
+const { bridge } = $m[40];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -5655,13 +5866,13 @@ const known = () => (asked ??= wordingReady());
 
 $x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
 return $x; })({});
-$m[37] = (($x) => {
+$m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Games played by pasting a link. The whole game is in the part after #, which browsers do not send to the host.
 // With a password the game is locked (AES-GCM, the key made from the password by PBKDF2) before it goes in the link.
 const { Refusal } = $m[8];
-const { SITE_URL } = $m[35];
-const { say } = $m[38];
+const { SITE_URL } = $m[36];
+const { say } = $m[39];
 
 const ID = 6, SALT = 16, IV = 12, ROUNDS = 250000, PLACE = "capo-link-";
 const broken = () => new Refusal("link", "that link is broken or not complete");
@@ -5721,12 +5932,12 @@ const linkGames = {
 
 $x.canLock = canLock; $x.newId = newId; $x.makeLink = makeLink; $x.readLink = readLink; $x.linkGames = linkGames;
 return $x; })({});
-$m[40] = (($x) => {
+$m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
 // is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
-const { bridge } = $m[39];
+const { bridge } = $m[40];
 
 const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
 
@@ -5892,7 +6103,7 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[41] = (($x) => {
+$m[42] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
@@ -6034,7 +6245,7 @@ function coach(T, L, key, go) {
 
 $x.coach = coach;
 return $x; })({});
-$m[42] = (($x) => {
+$m[43] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
@@ -6063,7 +6274,7 @@ function shelfCredits() {
 
 $x.shelf = shelf; $x.shelfCredits = shelfCredits;
 return $x; })({});
-$m[43] = (($x) => {
+$m[44] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -6165,7 +6376,7 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[45] = (($x) => {
+$m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
@@ -6475,11 +6686,11 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
 
 $x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[46] = (($x) => {
+$m[47] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
 // player's sound switch and volume (site/shell.js), and silent until a press has woken them.
-const { audio, settings } = $m[43];
+const { audio, settings } = $m[44];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -6578,7 +6789,7 @@ function voice(key, events, move, p, moving, at = {}) {
 
 $x.CUES = CUES; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
-$m[44] = (($x) => {
+$m[45] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion and sound for the table games: what each game's events look like as they happen, played over the board.
 // The rules have already moved when this is called, and the panel already shows where things stand: nothing here holds up a
@@ -6586,9 +6797,9 @@ $m[44] = (($x) => {
 // person can act meanwhile), and a bot waits for the moment to be told (stageLeft) before its next move. With motion reduced
 // (the setting, or the system's wish) nothing moves; with the sound off nothing sounds. The camera follows a rival's move only
 // while the player has not moved the map lately.
-const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[45];
-const { settings } = $m[43];
-const { voice } = $m[46];
+const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[46];
+const { settings } = $m[44];
+const { voice } = $m[47];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
 let ends = 0, run = null, walkIn = 0, gate = { m: null, at: -1 }; // p12: when the moment being told is over; the fight being thrown, and when its army walks in; where the toll gate stood
@@ -6860,7 +7071,7 @@ function hail(box, colours) {
 
 $x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
 return $x; })({});
-$m[47] = (($x) => {
+$m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
@@ -6870,10 +7081,10 @@ $m[47] = (($x) => {
 // When the two games part (their fingerprints differ), the table stops for good and both records are saved for the maker.
 const { Refusal, SPLIT, createMatch, createSession, openSave, packGame, splitFile } = $m[8];
 const { DIFFERENT } = $m[11];
-const { saveTo } = $m[39];
-const { LIVE_ADDRESSES } = $m[35];
-const { makeLink, readLink } = $m[37];
-const { say: spoken } = $m[38];
+const { saveTo } = $m[40];
+const { LIVE_ADDRESSES } = $m[36];
+const { makeLink, readLink } = $m[38];
+const { say: spoken } = $m[39];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, PART = 3000, HAND = "capo-live-reply", MOST = 2000000;
 const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
@@ -7164,7 +7375,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.splitName = splitName; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[50] = (($x) => {
+$m[51] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -7197,14 +7408,14 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[49] = (($x) => {
+$m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address
 // (one exception, behind CREDIT_LINKS_ON_SHELF: the two addresses in a scenario's credit).
-const { crosses } = $m[50];
+const { crosses } = $m[51];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -7340,15 +7551,15 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[48] = (($x) => {
+$m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[49];
-const { SOURCE_URL } = $m[35];
-const { SAVE_NAMES, webBridge } = $m[39];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[50];
+const { SOURCE_URL } = $m[36];
+const { SAVE_NAMES, webBridge } = $m[40];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -7482,7 +7693,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[52] = (($x) => {
+$m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Anything shaped like an AI key, taken out of a text. Its own small module so a page that only needs this
 // (site/carry.js, on every table game) does not carry the whole AI desk; site/ai.js gives it on as its own scrub().
@@ -7492,7 +7703,7 @@ const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join
 
 $x.scrub = scrub;
 return $x; })({});
-$m[51] = (($x) => {
+$m[52] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -7503,9 +7714,9 @@ $m[51] = (($x) => {
 // The file: { kind: "overture-export", v: 1, made, version, items: { <storage key>: <the text stored under it> } }.
 // Left out on purpose: games by link and rooms (capo-link-*, capo-room-*, capo-inch-live*, capo-live-reply), which belong
 // to the browser that holds the seat, and this device's speed notes (capo-3d-slow, capo-map-flat).
-const { scrub } = $m[52];
-const { webBridge } = $m[39];
-const { VERSION } = $m[35];
+const { scrub } = $m[53];
+const { webBridge } = $m[40];
+const { VERSION } = $m[36];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -7608,7 +7819,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[55] = (($x) => {
+$m[56] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -7655,7 +7866,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[54] = (($x) => {
+$m[55] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -7666,7 +7877,7 @@ $m[54] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[55];
+const { CATALOGUE, TARGETS } = $m[56];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -7702,16 +7913,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[53] = (($x) => {
+$m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
-const { WEB_TRIM } = $m[35];
-const { bridge } = $m[39];
-const { WHY, gate } = $m[54];
-const { CATALOGUE, TARGETS } = $m[55];
+const { WEB_TRIM } = $m[36];
+const { bridge } = $m[40];
+const { WHY, gate } = $m[55];
+const { CATALOGUE, TARGETS } = $m[56];
 
-$x.WHY = $m[54].WHY;
+$x.WHY = $m[55].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -7754,7 +7965,7 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
-$m[56] = (($x) => {
+$m[57] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -7796,7 +8007,7 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[57] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A table game open at an older version of its rules (the rules shelf, src/shelf): its hints come from the bot frozen beside
 // that version (game.frozen.bot), or there are none when that version had none; and How to play says it may describe the newer version.
@@ -7840,29 +8051,29 @@ const { OLDER } = $m[11];
 const { MOST: BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin: pinBranch, rename: renameBranch, restoreView, saveWith, switchTo } = $m[21];
 const { EMBLEMS, emblem } = $m[22];
 const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[28];
-const { footer } = $m[34];
-const { canLock, linkGames, makeLink, newId, readLink } = $m[37];
-const { BUILD, SOURCE_URL, VERSION } = $m[35];
-const { SAVE_NAMES, saveTo } = $m[39];
-const { continueHanded, openHanded, pickSave, wayIn } = $m[40];
-const { coach } = $m[41];
+const { footer } = $m[35];
+const { canLock, linkGames, makeLink, newId, readLink } = $m[38];
+const { BUILD, SOURCE_URL, VERSION } = $m[36];
+const { SAVE_NAMES, saveTo } = $m[40];
+const { continueHanded, openHanded, pickSave, wayIn } = $m[41];
+const { coach } = $m[42];
 // figures hook
-const { shelfCredits } = $m[42];
-const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[43];
+const { shelfCredits } = $m[43];
+const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[44];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, stageLeft, stir } = $m[44];
+const { hail, stageLeft, stir } = $m[45];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[47];
+const { liveLink } = $m[48];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[48];
+const { shareView, shelfView } = $m[49];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[51];
+const { exportPart } = $m[52];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[53];
-const { offerApp } = $m[56];
-const { withOldNote } = $m[57];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[54];
+const { offerApp } = $m[57];
+const { withOldNote } = $m[58];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
-const { wording, wordingReady } = $m[38];
+const { wording, wordingReady } = $m[39];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -8758,6 +8969,7 @@ function createTable(G) {
     if (!clock) row("Bot speed", ...bind("speed"), CHOICES.speed);
     row("Motion", ...bind("motion"), CHOICES.motion);
     if (board?.looks.length) row("Board look", () => board.look, (v) => { store(LOOK, v); board.setLook(v); }, board.looks);
+    if (board?.qualities?.length) row("Render quality", () => board.quality, (v) => board.setQuality(v), board.qualities); // tier hook (src/map/tier.js): High in the app only
     const reseat = () => { dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); } }; // styles hook: seat colours follow the style until chosen
     if (board?.styles?.length) row("Board style", () => board.style, (v) => { board.setStyle(v); reseat(); }, board.styles); // 3D hook: styles are data (src/map/style.js)
     for (const s of G.settings || []) { row(s.label, s.get, s.set, s.values); if (s.note) box.append(el("p", s.note, "about")); } // era hook: a game's own looks (Banners' era)
@@ -9014,16 +9226,54 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[58] = (($x) => {
+$m[60] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Render quality for a page's board (src/map/tier.js): which tier opens, and the player's choice kept.
+// Where the page runs comes from the bridge (info().kind); the first guess, before it answers, is whether a shell is there,
+// as site/target.js guesses. The website offers Flat and Standard; the app adds High. Nothing here draws.
+const { bridge } = $m[40];
+const { HIGH_SLOW, TIERS, TIER_KEY, chooseTier, tiersFor } = $m[34];
+
+/** The guess before the bridge answers: the app's shell puts globalThis.bridge in place before any page code runs. */
+const firstKind = (host = globalThis) => (host.bridge ? "desktop" : "web");
+/** Where the page runs, once the bridge has answered: "desktop" or "web". */
+const kindReady = (b = bridge) => Promise.resolve().then(() => b.info()).then((i) => (i?.kind === "desktop" ? "desktop" : "web"), () => "web");
+
+/** localStorage, or nothing when the browser keeps nothing. */
+const kept = (ls = globalThis.localStorage) => ({
+  get: (k) => { try { return ls?.getItem(k) ?? null; } catch { return null; } },
+  set: (k, v) => { try { ls?.setItem(k, v); } catch { /* this visit only */ } },
+});
+
+/** The tier a board opens at. able() is asked only where High could be the answer (the app, with no choice kept). */
+function openTier({ kind, store, weak = false, chose3d = false, able = () => false }) {
+  const saved = store.get(TIER_KEY), slow = !!store.get(HIGH_SLOW), offered = tiersFor(kind);
+  const may = kind === "desktop" && !(saved && offered.includes(saved)) && !(weak && !chose3d) && !slow;
+  return chooseTier({ kind, saved, weak, chose3d, slow, able: may && !!able() });
+}
+
+/** The player's choice, kept for every game. */
+const keepTier = (store, tier) => store.set(TIER_KEY, tier);
+/** High stepped all the way down here: open at Standard next time, unless the player chose High. */
+const markSlow = (store) => store.set(HIGH_SLOW, "1");
+
+/** The choices Settings shows: [value, name] for each tier this page offers. */
+const tierItems = (kind) => tiersFor(kind).map((k) => [k, TIERS[k]]);
+
+$x.firstKind = firstKind; $x.kindReady = kindReady; $x.kept = kept; $x.openTier = openTier; $x.keepTier = keepTier; $x.markSlow = markSlow; $x.tierItems = tierItems;
+return $x; })({});
+$m[59] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
-const { LOOKS, canDraw, createBoard } = $m[22];
+const { LOOKS, canDraw, canHigh, createBoard } = $m[22];
+// tier hook: render quality, Flat, Standard or High (src/map/tier.js)
+const { firstKind, keepTier, kept: keeper, kindReady, markSlow, openTier, tierItems } = $m[60];
 const { STYLES, STYLE_KEY } = $m[28];
 const { ICONS, RGB } = $m[20];
 // reading hook (p10-reading)
 const { legend } = $m[32];
 // figures hook
-const { shelf } = $m[42];
+const { shelf } = $m[43];
 
 /** The seats' patterns for the still board, the same six as on the moving board and the score bar: /, dots, |, x, \, -. */
 function patterns(make, f) {
@@ -9065,6 +9315,17 @@ function hexBoard(T, stage, o) {
   const kept = T.read(), SLOW = "capo-3d-slow", get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   // weak devices by their own account (2 GB or less, under 4 cores, data saver) open flat; the rest are timed as they open
   const weak = navigator.deviceMemory <= 2 || navigator.hardwareConcurrency < 4 || !!navigator.connection?.saveData || !!get(SLOW);
+  // tier hook: the tier this board opens at, from where the page runs and what the device can do; Flat is the Flat look
+  const store = keeper(), chose3d = !!LOOKS[kept] && kept !== "flat", tierOf = (kind) => openTier({ kind, store, weak, chose3d, able: canHigh });
+  let kind = firstKind(), tier = tierOf(kind);
+  const toTier = (v) => {
+    const was = tier;
+    tier = v;
+    if (!b) return;
+    if (v === "flat") { b.setLook("flat"); return; }
+    if (was === "flat" && b.look === "flat") { const k = T.read(); b.setLook(LOOKS[k] && k !== "flat" ? k : "relief"); }
+    b.setTier(v);
+  };
   const still = () => {
     const list = o.fine ? o.fine.cells : o.cells, big = Math.max(...list.map(([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)))) + 2;
     const ns = "http://www.w3.org/2000/svg", S = 30, W = Math.sqrt(3) * S, owner = o.owner(), make = (t, at) => { const e = document.createElementNS(ns, t); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); return e; };
@@ -9100,10 +9361,12 @@ function hexBoard(T, stage, o) {
   seen.observe(root, { attributes: true, attributeFilter: ["data-theme"] }); night.addEventListener("change", relight);
   if (canDraw()) {
     try {
-      b = createBoard(stage, { size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground: o.ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "../site/textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: LOOKS[kept] ? kept : weak ? "flat" : "relief", era: o.era || "", shelf }); // figures hook: era, and the sculpted pieces' shelf
+      b = createBoard(stage, { size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground: o.ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "../site/textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: tier === "flat" ? "flat" : LOOKS[kept] ? kept : "relief", era: o.era || "", shelf, tier: tier === "high" ? "high" : "standard" }); // tier hook // figures hook: era, and the sculpted pieces' shelf
       if (b.style.pack) fetch(`models/${b.style.pack}`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => { if (buf) b?.pack(buf); }).catch(() => {}); // a style's sculpted models come after the board is up; the code-made ones stand meanwhile
       b.setLight(lamp()); // styles hook: the board's lighting follows the page's Daylight or Lamplight
-      b.on("slow", () => { try { localStorage.setItem(SLOW, "1"); } catch { /* it will be timed again next time */ } b?.setLook("flat"); });
+      b.on("slow", () => { try { localStorage.setItem(SLOW, "1"); } catch { /* it will be timed again next time */ } tier = "flat"; b?.setLook("flat"); });
+      b.on("tier", (level) => { if (!level) { markSlow(store); tier = "standard"; } }); // tier hook: High stepped all the way down
+      kindReady().then((k) => { if (k !== kind) { kind = k; const t = tierOf(k); if (t !== tier) toTier(t); } }); // tier hook: the bridge's answer, if the first guess was wrong
       b.on("pick", (i) => { if (i >= 0) o.tap(i); });
       b.on("hover", (i) => b?.setCursor(i >= 0 && T.ready() && o.can(i)));
       b.on("lost", () => { b = null; still(); });
@@ -9116,7 +9379,11 @@ function hexBoard(T, stage, o) {
     get styles() { return b ? Object.entries(STYLES).map(([k, v]) => [k, v.name]) : []; },
     get style() { return b?.styleName; },
     setStyle(k) { try { localStorage.setItem(STYLE_KEY, k); } catch { /* this visit only */ } b?.setStyle(k); },
-    setLook: (k) => b?.setLook(k),
+    setLook: (k) => { if (k !== "flat" && tier === "flat") tier = "standard"; b?.setLook(k); }, // a tilted look chosen leaves Flat
+    /** tier hook: the render qualities this page offers ([value, name]), the one in force, and a change (kept for every game). */
+    get qualities() { return b ? tierItems(kind) : []; },
+    get quality() { return b ? tier : null; },
+    setQuality(v) { if (!tierItems(kind).some(([k]) => k === v)) return; keepTier(store, v); toTier(v); },
     patterns(on) { pat = !!on; if (b) b.patterns(pat); else if (svg) still(); },
     motion: (mode) => b?.motion(mode),
     // layout hook (p12-layout): places it can read at the opening view, a hex or a province 36 px across on a phone and 24 px on a
@@ -9152,7 +9419,7 @@ function hexBoard(T, stage, o) {
 
 $x.hexBoard = hexBoard;
 return $x; })({});
-$m[60] = (($x) => {
+$m[62] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's lesson: a short guided game in real time, and the words a newcomer meets, each with a short plain meaning.
 // Only reads positions: the lesson's game is an ordinary Custom real-time game on the same rules. The page (site/inchlesson.js)
@@ -9215,7 +9482,7 @@ function terms(p) {
 
 $x.LESSON = LESSON; $x.rivalsBeside = rivalsBeside; $x.STEPS = STEPS; $x.terms = terms;
 return $x; })({});
-$m[61] = (($x) => {
+$m[63] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns provinces made of small hexes into what the painter needs. Borders are bent a little so they look drawn,
 // never enough to make two provinces touch that did not, or part two that did.
@@ -9267,14 +9534,14 @@ function areaPicture(cells, of, mids, size = 26, flat = false) {
 
 $x.areaPicture = areaPicture;
 return $x; })({});
-$m[62] = (($x) => {
+$m[64] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's ledger: a record of your real-time games, kept in this browser only, and titles for what you have done.
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
 const { el, sheet } = $m[20];
-const { SAVE_NAMES, saveTo } = $m[39];
-const { say } = $m[38];
-const { pickSave, wayIn } = $m[40];
+const { SAVE_NAMES, saveTo } = $m[40];
+const { say } = $m[39];
+const { pickSave, wayIn } = $m[41];
 const { INKS, MARKS } = $m[18];
 
 const KEY = "capo-inch-ledger", MAPS = { world: "The world", continents: "Continents", islands: "Islands" }, TIERS = ["gentle", "even", "hard"];
@@ -9369,7 +9636,7 @@ function ledger(again) {
 
 $x.title = title; $x.note = note; $x.ledger = ledger;
 return $x; })({});
-$m[63] = (($x) => {
+$m[65] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink: the fronts, drawn on the map as moving edges. Wherever one nation is attacking another, small chevrons in the
 // attacker's colour lie along the border they are fighting over and march into the defender's land; the more strength behind the
@@ -9503,7 +9770,7 @@ function draw(t) {
 
 $x.frontsOf = frontsOf; $x.showFronts = showFronts; $x.clearFronts = clearFronts;
 return $x; })({});
-$m[59] = (($x) => {
+$m[61] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, on the table: a clock, a share to send, a click on where it goes, and a leaderboard.
 // Traditional adds an ink to choose at the start, places on the map, and a mark and a card that wait in gold.
@@ -9514,17 +9781,17 @@ $m[59] = (($x) => {
 // five tips that follow your first minute; and, at the end, your figures and every leading nation's share over the game, read back from the moves.
 const { ARC: ARC0, CARDS: CARDS0, DRIES: DRIES0, EASE: EASE0, INKS: INKS0, LOW: LOW0, MARKS: MARKS0, NONE: NONE0, PACT: PACT0, PCTS: PCTS0, PLACES: PLACES0, RIVALS: RIVALS0, SAFE: SAFE0, TICK_MS: TICK_MS0, ageOf: ageOf0, agesOf: agesOf0, apart: apart0, bordersOf: bordersOf0, cardDue: cardDue0, cityPrice: cityPrice0, dryRank: dryRank0, driedOf: driedOf0, gainOf: gainOf0, goalOf: goalOf0, inkOf: inkOf0, landingPrice: landingPrice0, landings: landings0, liveMovesOf: liveMovesOf0, markDue: markDue0, markOf: markOf0, maxOf: maxOf0, pactIn: pactIn0, pactOn: pactOn0, pactWhy: pactWhy0, rangeOf: rangeOf0, recallLoss: recallLoss0, recallable: recallable0, shores: shores0, wetAt: wetAt0, wetOf: wetOf0 } = $m[18];
 const { inch, liveBoardFor } = $m[17];
-const { terms } = $m[60];
+const { terms } = $m[62];
 const { createMatch } = $m[8];
 const { $, RGB, el, radio, sheet, toast } = $m[20];
-const { settings } = $m[43];
-const { hexBoard } = $m[58];
-const { areaPicture } = $m[61];
-const { ledger, note, title } = $m[62];
+const { settings } = $m[44];
+const { hexBoard } = $m[59];
+const { areaPicture } = $m[63];
+const { ledger, note, title } = $m[64];
 // inch arc hook: the fronts as moving edges
-const { clearFronts, frontsOf, showFronts } = $m[63];
+const { clearFronts, frontsOf, showFronts } = $m[65];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-const { wording } = $m[38];
+const { wording } = $m[39];
 
 // rules shelf: the live engine's figures and helpers for the version the game on the table plays: today's, or the one frozen
 // beside an older version's rules (src/shelf/inch, game.frozen.live), so an old real-time game is shown by its own rules.
@@ -10380,7 +10647,7 @@ function rules(p, dries = false) {
 
 $x.engineOf = engineOf; $x.useNet = useNet; $x.useInviter = useInviter; $x.useLesson = useLesson; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.slotIn = slotIn; $x.startOf = startOf; $x.frontTo = frontTo; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.rules = rules;
 return $x; })({});
-$m[65] = (($x) => {
+$m[67] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A real-time game played live between two browsers, in lockstep, over any channel that carries plain messages in order
 // (site/inchplay.js uses the live link's WebRTC). Turn games use session.js; a game on a clock needs a different exchange.
@@ -10679,7 +10946,7 @@ function createLockstep({ side, secret, game, options, match, play, clock, tick 
 
 $x.FRAME_MS = FRAME_MS; $x.DELAY = DELAY; $x.TICK = TICK; $x.SUM = SUM; $x.PRINT = PRINT; $x.PART_WAIT = PART_WAIT; $x.quickSum = quickSum; $x.createLockstep = createLockstep;
 return $x; })({});
-$m[64] = (($x) => {
+$m[66] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, live between two browsers (ruling 155; the servers paper's real-time lockstep). Two people share one
 // map and the bots fill the other nations, played the same on both sides. The invitation and the reply are the live link's
@@ -10688,19 +10955,19 @@ $m[64] = (($x) => {
 // orders in frames four times a second, a short input delay, the clock in game ticks, dice from both browsers' secrets, a check
 // every second, a pause both see, and joining again after a drop. If no direct path is found, the page says so and nothing is lost.
 const { Refusal, canon, createMatch, openSave, readOptions, splitFile } = $m[8];
-const { DELAY, FRAME_MS, createLockstep } = $m[65];
+const { DELAY, FRAME_MS, createLockstep } = $m[67];
 const { DEALT } = $m[10];
 const { heldOf } = $m[11];
 const { shelved } = $m[1];
 const { inch } = $m[17];
-const { LIVE_ADDRESSES } = $m[35];
-const { makeLink, newId, readLink } = $m[37];
-const { PARTS, PRIVACY, canLive, splitName } = $m[47];
-const { saveTo } = $m[39];
+const { LIVE_ADDRESSES } = $m[36];
+const { makeLink, newId, readLink } = $m[38];
+const { PARTS, PRIVACY, canLive, splitName } = $m[48];
+const { saveTo } = $m[40];
 const { $, el, sheet, toast } = $m[20];
-const { useInviter, useNet } = $m[59];
+const { useInviter, useNet } = $m[61];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-const { say: spoken, wording } = $m[38];
+const { say: spoken, wording } = $m[39];
 
 const { GATHER, HAND, OPEN, blobOf, gathered, secret, squeeze, unsqueeze } = PARTS;
 const V = 1, INVITE = "capo-inch-live-invite", SIDE_KEY = "capo-inch-live", MOST = 400000;
@@ -11013,7 +11280,7 @@ function begun(table) {
 
 $x.FAIR_RT = FAIR_RT; $x.inchPlay = inchPlay; $x.begun = begun;
 return $x; })({});
-$m[66] = (($x) => {
+$m[68] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's lesson: "New here? Learn by playing", a short guided game in real time, taught by the coach (site/coach.js)
 // as the other table games are. Ten steps, each done on the board or in the move panel: start, spread, meet a rival, attack,
@@ -11021,11 +11288,11 @@ $m[66] = (($x) => {
 // through the waits (src/games/inch/lesson.js says which); the move panel's own tips step aside meanwhile.
 const { CARDS, EASE, MARKS, NONE, agesOf, inkOf } = $m[18];
 const { liveBoardFor } = $m[17];
-const { LESSON: GAME, STEPS, rivalsBeside } = $m[60];
+const { LESSON: GAME, STEPS, rivalsBeside } = $m[62];
 const { $ } = $m[20];
-const { frontTo, slotIn, startOf, useLesson, view } = $m[59];
+const { frontTo, slotIn, startOf, useLesson, view } = $m[61];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-const { wording } = $m[38];
+const { wording } = $m[39];
 
 const pos = (T) => view(T.match.position);
 const clock = (tick) => `${Math.floor(tick / 120)}:${String(Math.floor((tick / 2) % 60)).padStart(2, "0")}`;
@@ -11091,13 +11358,13 @@ const { NONE, boardOf, cellsOf, goalOf, growth, inch, liveBoardFor, poolLimit, s
 const { choose, thinking } = $m[19];
 const { LOW } = $m[18];
 const { $, NAMES, PAPER, RGB, createTable, radio, toast } = $m[20];
-const { hexBoard } = $m[58];
+const { hexBoard } = $m[59];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-const { wording } = $m[38];
-const { board: liveBoard, continueText, ending: liveEnding, engineOf: liveEngine, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[59];
-const { begun: liveBegun, inchPlay } = $m[64];
+const { wording } = $m[39];
+const { board: liveBoard, continueText, ending: liveEnding, engineOf: liveEngine, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[61];
+const { begun: liveBegun, inchPlay } = $m[66];
 // inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
-const { LESSON } = $m[66];
+const { LESSON } = $m[68];
 
 const SHARE = { quarter: "Quarter", third: "A third", half: "Half", most: "Most", all: "All" }, HILL = [201, 178, 140];
 const cells = (n) => `${n} ${n === 1 ? "cell" : "cells"}`, place = (to) => (to === NONE ? "empty land" : NAMES[to]);

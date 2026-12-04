@@ -12,6 +12,8 @@ import { STYLES, styleOf, wear } from "./style.js";
 // reading hook (p10-reading): the goods, pips, ports, links and flags; names and plates that keep clear of each other
 import { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } from "./glyphs.js";
 import { drawNames, spread, tie } from "./labels.js";
+// tier hook: High, the desktop app's finer board (src/map/tier.js)
+import { LEVELS, TOP, stepDown } from "./tier.js";
 
 const DEG = Math.PI / 180;
 export const LOOKS = {
@@ -75,12 +77,27 @@ export function canDraw() {
   return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
 
+let able = null;
+/** tier hook: can this device try High? WebGL2 with many samples, large pictures and enough textures; asked once. Then the board times itself. */
+export function canHigh() {
+  if (able !== null) return able;
+  able = false;
+  if (!canDraw()) return able;
+  const c = document.createElement("canvas");
+  try {
+    const g = c.getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+    if (g) able = g.getParameter(g.MAX_SAMPLES) >= 4 && g.getParameter(g.MAX_TEXTURE_SIZE) >= 4096 && g.getParameter(g.MAX_RENDERBUFFER_SIZE) >= 4096 && g.getParameter(g.MAX_TEXTURE_IMAGE_UNITS) >= 8;
+    g?.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch { able = false; }
+  return able;
+}
+
 /**
  * terrain(i): what the land of a cell is, shown as a shape on its top (2 grain, 3 clay, 4 sand, 5 salt, 6 rock, 7 hills). wood: the address of the table's picture. probe: time the first frames and say "slow" if they drag.
  * reading (p10-reading): goods(i) the good a cell yields (its symbol is drawn on it), colours the goods' own colours (for a port's plate),
  * places [{ at, text }] names printed where there is room, rim: an owner's colour as each tile's rim and sides rather than a flood.
  */
-export function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null }) {
+export function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null, tier = "standard" }) {
   const under = host.appendChild(document.createElement("canvas")), over = host.appendChild(document.createElement("canvas")), ctx = over.getContext("2d");
   for (const c of [under, over]) c.className = "board-layer";
   over.style.pointerEvents = "none";
@@ -94,8 +111,19 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
   let light = "day", look3 = wear(style, light), styleName = STYLES[style] ? style : "war"; // styles hook: worn in daylight or lamplight
   const lift = () => 9 * L.rise;
   let meshes = null, staged = false;
-  try { meshes = new Meshes(painter.g, { ...models(look3.kit), ...linkModels() }); } catch (e) { console.warn("The models did not start; the drawn pieces stay:", e); } // reading hook (p10-reading): the links between hexes
+  // tier hook: High's level (0 is Standard), its first frames timed, and frames in motion watched; each step down is said (on "tier")
+  let level = tier === "high" ? TOP : 0, trial = level ? [] : null, gaps = [], last = 0, pack = null;
+  const fine = () => !!LEVELS[level]?.fine;
+  try { meshes = new Meshes(painter.g, { ...models(look3.kit, fine()), ...linkModels() }); } catch (e) { console.warn("The models did not start; the drawn pieces stay:", e); } // reading hook (p10-reading): the links between hexes
   const fig = figures(era, shelf, (got) => { if (meshes && alive) { meshes.add(got); staged = false; redraw(); } }); // figures hook: sculpted pieces, fetched when first shown in 3D
+  /** tier hook: put a level in force: the ground's shader, the many samples, the shadow picture, rounder pieces. A device that cannot is left at Standard. */
+  function setLevel(n) {
+    const was = fine();
+    level = n;
+    try { painter.tier(LEVELS[level]); meshes?.tier(LEVELS[level]); } catch (e) { console.warn("High did not start; Standard stays:", e); level = 0; painter.tier(null); meshes?.tier(null); }
+    if (meshes && fine() !== was) { meshes.add(models(look3.kit, fine())); if (pack) meshes.add(unpack(pack, fine())); fig.smooth = fine(); }
+    staged = false; dirty = true; redraw();
+  }
   const solid = () => L.rise > 0 && !!meshes;
   /** Pieces on a map of small cells are made larger, so that they read when the whole board is in view (they still grow as you zoom in). */
   const grown = () => Math.max(1, Math.min(picture ? 3.2 : 1.25, 24 / (m.R * base))); // on a board of hexes a piece must still fit its own hex
@@ -135,6 +163,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
   const tops = new Float32Array(m.n + 1), listeners = { pick: [], hover: [] };
   let L = LOOKS[look], lookName = look, motion = "system", pat = false, queued = false, dirty = true, alive = true, spots = [], hovering = -1, swing = null, until = 0, lit = 0, marks = [], point = null;
   let holds = []; // motion hook (src/map/motion.js): standing pieces held off the board while a travelling one is on its way to them
+  if (level) setLevel(level); // tier hook
 
   /** Reduced motion is the player's choice, or the system's when they follow it. Changes then fade quickly in place instead of moving. */
   const calm = () => motion === "reduced" || (motion === "system" && system.matches);
@@ -150,6 +179,15 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       timed.push(t);
       if (timed.length < 16 && !document.hidden) moving = true;
       else { const d = timed.slice(4).map((v, i) => v - timed[i + 3]).sort((a, b) => a - b); if (timed.length > 15 && d[d.length >> 2] > 24) (listeners.slow || []).forEach((f) => f()); timed = null; } // the quickest quarter is judged, so a busy moment on the page is not taken for a slow graphics card
+    }
+    if (trial) { // tier hook: High's first frames, timed; too slow, and it steps down a level and is timed again
+      trial.push(t);
+      if (trial.length < 20 && !document.hidden) moving = true;
+      else {
+        const next = trial.length >= 20 ? stepDown(level, trial.slice(5).map((v, i) => v - trial[i + 4])) : level;
+        trial = null;
+        if (next !== level) { setLevel(next); (listeners.tier || []).forEach((f) => f(level)); if (level) trial = []; }
+      }
     }
     show.forEach((c, i) => {
       if (c.start > t) { /* motion hook p12: a change waiting for the dice is not drawn until it starts (show's timer) */ }
@@ -185,7 +223,13 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     if (on) { if (!staged) stage(); meshes.cast([-72, -72, m.w + 144, m.h + 144], lift(), look3.sun); }
     painter.draw(cam, dpr(), { style: look3, lamp: on ? (u) => meshes.lamp(u, true, look3.sun) : null, unit: unit(), most: L.rise ? most() : 0, relief: L.relief, time: beat, pat, bevel: L.rise ? Math.max(1.5, Math.min(5, m.R * 0.1)) : 0, table: L.rise > 0, ink: [24, 20, 18], pale: [250, 244, 228], wall: [34, 27, 24], glow: [226, 233, 241], land: [255, 226, 150], rim: reading.rim ? seats : null }); // reading hook (p10-reading): rim // silver marks what can be chosen; the lands keep their own line
     if (on) meshes.draw(cam, lift(), look3);
+    painter.resolve(); // tier hook: High's many samples onto the canvas
     drawOver(t);
+    if (level && !trial && last && t - last < 100) { // tier hook: frames in motion that drag step High down too
+      gaps.push(t - last);
+      if (gaps.length >= 48) { const next = stepDown(level, gaps, 20); gaps = []; if (next !== level) { setLevel(next); (listeners.tier || []).forEach((f) => f(level)); } }
+    }
+    last = moving ? t : 0;
     if (moving) redraw();
   }
 
@@ -579,17 +623,20 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     destroy() { alive = false; painter.destroy(); under.remove(); over.remove(); },
     get solid() { return solid(); },
     /** A style's pack of sculpted models, once fetched: they take the place of the code-made ones of the same names. */
-    pack(buffer) { if (meshes) { meshes.add(unpack(buffer)); staged = false; redraw(); } },
+    pack(buffer) { if (meshes) { pack = buffer; meshes.add(unpack(buffer, fine())); staged = false; redraw(); } },
     /** stacking hook: models of a game's own, made in code (src/map/stones.js); false when this board draws no models. */
     add(more) { if (!meshes) return false; meshes.add(more); staged = false; redraw(); return true; },
     get style() { return look3; }, get styleName() { return styleName; },
     /** Another style: the same board and pieces, in other materials. */
-    setStyle(name) { if (!STYLES[name]) return; const kit = models(look3.kit); styleName = name; look3 = wear(name, light); if (meshes && models(look3.kit) !== kit) meshes.add(models(look3.kit)); staged = false; dirty = true; redraw(); },
+    setStyle(name) { if (!STYLES[name]) return; const kit = models(look3.kit, fine()); styleName = name; look3 = wear(name, light); if (meshes && models(look3.kit, fine()) !== kit) meshes.add(models(look3.kit, fine())); staged = false; dirty = true; redraw(); },
     /** styles hook: "day" or "lamp", the style's lighting for the page's Daylight or Lamplight. */
     setLight(v) { light = v === "lamp" ? "lamp" : "day"; look3 = wear(styleName, light); staged = false; dirty = true; redraw(); },
     /** styles hook: the seats' colours have changed; owned land takes them at the next show. */
     recolour() { show.forEach((c) => { if (c.owner >= 0) c.owner = -2; }); },
     /** era hook: which era's sculpted pieces stand in 3D (a key of ERAS in figures.js); looks only. */
     setEra(e) { fig.era = e; staged = false; redraw(); },
+    /** tier hook: "high" or "standard" (Flat is a look, chosen by the page). High is timed again from the top. */
+    setTier(name) { const n = name === "high" ? TOP : 0; gaps = []; trial = n ? [] : null; if (n !== level) setLevel(n); else redraw(); },
+    get tier() { return level ? "high" : "standard"; }, get level() { return level; },
   };
 }

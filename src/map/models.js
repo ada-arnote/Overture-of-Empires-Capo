@@ -2,7 +2,7 @@
 // The recipes: every model the boards stand on the table, made in code with the kit (our own work, in the manner of painted
 // war-game miniatures: metal bases, matte paint, the owner's colour as enamel). One cell's radius is 1; z is up; +y is toward the player.
 // A recipe paints with the style's palette slots, so another style recolours all of them at once.
-import { bake, box, lathe, move, prism } from "./kit.js";
+import { bake, box, lathe, move, prism, sides } from "./kit.js";
 import { SLOT } from "./style.js";
 
 const c = (slot, shade = 128) => [SLOT[slot], shade, 0], TAU = Math.PI * 2, UP = Math.PI / 2;
@@ -142,7 +142,7 @@ for (let n = 1; n <= 6; n++) RECIPES[`die${n}`] = (o) => die(o, n);
  * then for each model its name, a scale, its points as 16-bit whole numbers and its triangles (three points, a palette slot, a finish).
  * Faces are flat; which way each faces, and the wash, are worked out here. A model in a pack takes the place of the recipe of the same name.
  */
-export function unpack(buffer) {
+export function unpack(buffer, smooth = false) { // smooth (High): faces that meet at a shallow angle share their light, so a figure reads rounded; sharp edges stay sharp
   const d = new DataView(buffer), out = {};
   const ver = d.getUint8(4), step = ver === 2 ? 9 : 8; // figures hook: version 2 adds a shade a triangle, the painted wash
   if (d.getUint32(0) !== 0x4341504d || (ver !== 1 && ver !== 2)) throw new Error("not a model pack this version reads");
@@ -151,10 +151,21 @@ export function unpack(buffer) {
     const long = d.getUint8(at), name = String.fromCharCode(...new Uint8Array(buffer, at + 1, long)); at += 1 + long;
     const scale = d.getFloat32(at, true), V = d.getUint16(at + 4, true), T = d.getUint16(at + 6, true), pts = at + 8, tris = pts + V * 6, v = [];
     const p = (i) => [0, 2, 4].map((o) => d.getInt16(pts + i * 6 + o, true) * scale);
+    const faces = [], at3 = smooth ? Array.from({ length: V }, () => []) : null;
     for (let t = 0; t < T; t++) {
-      const o = tris + t * step, a = p(d.getUint16(o, true)), b = p(d.getUint16(o + 2, true)), c3 = p(d.getUint16(o + 4, true)), col = [d.getUint8(o + 6), ver === 2 ? d.getUint8(o + 8) : 128, 0], fin = d.getUint8(o + 7);
+      const o = tris + t * step, ix = [d.getUint16(o, true), d.getUint16(o + 2, true), d.getUint16(o + 4, true)], [a, b, c3] = ix.map(p), col = [d.getUint8(o + 6), ver === 2 ? d.getUint8(o + 8) : 128, 0], fin = d.getUint8(o + 7);
       const n = [(b[1] - a[1]) * (c3[2] - a[2]) - (b[2] - a[2]) * (c3[1] - a[1]), (b[2] - a[2]) * (c3[0] - a[0]) - (b[0] - a[0]) * (c3[2] - a[2]), (b[0] - a[0]) * (c3[1] - a[1]) - (b[1] - a[1]) * (c3[0] - a[0])], l = Math.hypot(...n) || 1;
-      for (const q of [a, b, c3]) v.push(...q, n[0] / l, n[1] / l, n[2] / l, ...col, fin);
+      if (!smooth) { for (const q of [a, b, c3]) v.push(...q, n[0] / l, n[1] / l, n[2] / l, ...col, fin); continue; }
+      faces.push({ ix, q: [a, b, c3], n, u: n.map((x) => x / l), col, fin });
+      for (const i of ix) at3[i]?.push(faces.length - 1);
+    }
+    for (const f of faces) {
+      f.ix.forEach((i, k) => {
+        const s3 = [0, 0, 0];
+        for (const j of at3[i] || []) { const g = faces[j]; if (g.u[0] * f.u[0] + g.u[1] * f.u[1] + g.u[2] * f.u[2] > 0.64) for (let e = 0; e < 3; e++) s3[e] += g.n[e]; } // within about 50 degrees
+        const l = Math.hypot(...s3) || 1;
+        v.push(...f.q[k], s3[0] / l, s3[1] / l, s3[2] / l, ...f.col, f.fin);
+      });
     }
     out[name] = bake(v); at = tris + T * step;
   }
@@ -162,9 +173,9 @@ export function unpack(buffer) {
 }
 
 const made = new Map();
-/** Every model, packed for the mesh layer, for a style's kit. Made once a kit, when a board first needs them. */
-export function models(kit = {}) {
-  const k = { base: kit.base ?? 1, cast: kit.cast ?? 0 }, key = `${k.base},${k.cast}`;
-  if (!made.has(key)) { K = k; made.set(key, Object.fromEntries(Object.entries(RECIPES).map(([n, f]) => [n, bake(f([]))]))); K = { base: 1, cast: 0 }; }
+/** Every model, packed for the mesh layer, for a style's kit. Made once a kit, when a board first needs them. fine: High's rounder set. */
+export function models(kit = {}, fine = false) {
+  const k = { base: kit.base ?? 1, cast: kit.cast ?? 0 }, key = `${k.base},${k.cast}${fine ? ",fine" : ""}`;
+  if (!made.has(key)) { K = k; sides(fine ? 2 : 1); try { made.set(key, Object.fromEntries(Object.entries(RECIPES).map(([n, f]) => [n, bake(f([]))]))); } finally { K = { base: 1, cast: 0 }; sides(1); } }
   return made.get(key);
 }
