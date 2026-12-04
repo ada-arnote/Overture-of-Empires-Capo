@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { chance, createMatch, packGame, seedState } from "../src/core/index.js";
-import { SKINS, TITLES, currentSkin, plural, setSkin, setTestSkins, skinSay, skinStyle, skinsShown, term } from "../src/skins/skins.js";
+import { SKINS, TITLES, addCustomSkin, currentSkin, plural, removeCustomSkin, setSkin, setTestSkins, skinSay, skinStyle, skinsShown, term } from "../src/skins/skins.js";
 
 const GAMES = ["banners", "fable", "glass", "inch", "margins", "tile", "stacking", "garden"];
 const ROOT = new URL("../", import.meta.url);
@@ -91,6 +91,23 @@ test("a game played under each skin gives the same hash and the same save", asyn
     assert.deepEqual(trad, ours, `${key}: the skin changed nothing kept`);
   }
   setSkin("ours");
+  setTestSkins(false);
+});
+
+test("a custom skin, too, gives the same hash, save and link", async () => {
+  setTestSkins(true);
+  const got = addCustomSkin({ format: "overture-skin", version: 1, name: "Test words", base: "traditional", style: "toys", pieces: "tokens", words: Object.fromEntries(GAMES.map((g) => [g, { province: "patch", depot: "hut", coin: "shell", strength: "might" }])) });
+  assert.ok(got.ok);
+  const SEATS = { banners: 2, fable: 2, glass: 3, inch: 2, margins: 3, tile: 2, stacking: 2, garden: 2 };
+  for (const key of GAMES) {
+    const ours = await played(key, SEATS[key], "ours"), mine = await played(key, SEATS[key], got.skin.id);
+    assert.equal(currentSkin().id, got.skin.id);
+    assert.deepEqual(mine, ours, `${key}: the custom skin changed nothing kept`);
+  }
+  assert.equal(skinSay("banners", "Choose a province.", got.skin), "Choose a patch.");
+  assert.equal(skinSay("glass", "Build a town.", got.skin), "Build a city.", "the base's words stay under the file's");
+  assert.ok(removeCustomSkin(got.skin.id));
+  assert.equal(currentSkin().id, "ours");
   setTestSkins(false);
 });
 

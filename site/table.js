@@ -34,7 +34,9 @@ import { withOldNote } from "./oldrules.js";
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 import { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } from "./words.js";
 // skins hook: words and look without changing the rules (src/skins/skins.js); shown text goes through skinned(), the rules never do
-import { currentSkin, setSkin, skinsShown, testSkins, wearSkin } from "../src/skins/skins.js";
+import { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } from "../src/skins/skins.js";
+// skins hook: Make my own words, with the test skins
+import { skinEditor, syncSkins } from "./skinedit.js";
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -378,7 +380,7 @@ export function createTable(G) {
     if (unlight) board.clear = () => { aimAt(-1); return unlight(); };
     room = ""; // a new board is laid out afresh
     board.patterns?.(settings.patterns === "on"); board.motion?.(settings.motion);
-    { const st = wearSkin(board.styles); if (st) board.setStyle(st); } // skins hook: a skin chosen elsewhere (the launcher) puts its look on once
+    { const st = wearSkin(board.styles); if (st) board.setStyle(st); board.setPieces?.(skinPieces()); } // skins hook: a skin chosen elsewhere (the launcher) puts its look on once; its pieces always
     $("look").hidden = !board.looks.length;
     place();
   }
@@ -940,6 +942,9 @@ export function createTable(G) {
     sure("Leave to the title", home);
     return box;
   }
+  /** skins hook: the current skin on the board and page now: its look once, its pieces, its words. */
+  function wearNow() { const st = wearSkin(board?.styles); if (st) board.setStyle(st); board?.setPieces?.(skinPieces()); dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); panel(); if (briefed() && since) brief(since); } else titleCard(); }
+  let skinEdit = null; // the editor is kept across redraws of this tab, so its draft and status stay
   /** Each setting is kept in this browser (or the app) and takes effect at once. */
   function settingsTab() {
     const box = el("div", undefined, "set"), vol = el("input"), volLine = el("label", undefined, "line");
@@ -970,7 +975,7 @@ export function createTable(G) {
     // style pack where this board has it; otherwise the look stays. The rules, saves and links never change with it.
     const skins = skinsShown();
     if (skins.length > 1) {
-      row("Words and look", () => currentSkin().id, (v) => { setSkin(v); const st = wearSkin(board?.styles); if (st) board.setStyle(st); reseat(); if (T.match && !T.demo) panel(); else titleCard(); }, skins.map((k) => [k.id, k.name]));
+      row("Words and look", () => currentSkin().id, (v) => { setSkin(v); wearNow(); }, skins.map((k) => [k.id, k.name]));
       box.append(el("p", "Only the words and the look change. The rules, saves, links and replays are the same in every choice.", "about"));
     }
     for (const s of G.settings || []) { row(s.label, s.get, s.set, s.values); if (s.note) box.append(el("p", s.note, "about")); } // era hook: a game's own looks (Banners' era)
@@ -993,6 +998,17 @@ export function createTable(G) {
         fresh.querySelector('[aria-label="Testing"] [aria-checked="true"]')?.focus();
       }, [["off", "Off"], ["on", "On"]]);
       box.append(el("p", "Test choices, such as the Traditional words and look. Nothing here changes the rules.", "about"));
+    }
+    // skins hook: Make my own words (site/skinedit.js), a test choice like the Traditional skin. A saved skin is chosen at once,
+    // and this tab is drawn again so Words and look offers it; the editor keeps its place and focus.
+    if (testSkins()) {
+      skinEdit ||= skinEditor(document, { bridge, onSaved: () => {
+        wearNow();
+        const at = document.activeElement, fresh = settingsTab();
+        box.replaceWith(fresh);
+        if (at && skinEdit.contains(at)) at.focus();
+      } });
+      box.append(el("hr"), skinEdit);
     }
     return box;
   }
@@ -1221,7 +1237,7 @@ export function createTable(G) {
   };
   brandWords();
   // skins hook: the app says whether it is a test build only now, so a kept test skin is worn and said from here on
-  wordingReady().then(() => { brandWords(); if (currentSkin().id === "ours") return; const st = board && wearSkin(board.styles); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
+  wordingReady().then(() => (testSkins() ? syncSkins(bridge) : 0)).then(() => { brandWords(); if (currentSkin().id === "ours") return; board?.setPieces?.(skinPieces()); const st = board && wearSkin(board.styles); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
   apply();
   titleCard();
   resumeButton();

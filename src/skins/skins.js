@@ -4,7 +4,10 @@
 // "Our own" is the game as written. "Traditional (for testing)" says each game in the plain words of the family of games it
 // grew from, so a player who knows that family can test ours and spot every difference. It uses generic genre words only:
 // no other game's title, brand, characters or rulebook text. It is a test skin: shown only when a test flag is on.
-// Nothing here touches the page except the one kept choice (localStorage capo-skin), so it is tested in Node.
+// A player may make a skin of their own: a skin file (format overture-skin, version 1), data only, read by readSkin below. Custom
+// skins are test skins too, and are kept in localStorage capo-skins-custom (the app also keeps each as a save of kind "skin").
+// Nothing here touches the page except those kept choices, so it is tested in Node.
+import { STYLES } from "../map/style.js";
 
 /** Each game's words, ours (lower case) to the family's. A one-word singular also matches its simple plural, and a word given as
  *  itself keeps a phrase as it is (so "as well" is never a feature). Longer phrases are matched first. */
@@ -84,6 +87,9 @@ export const SKINS = {
   ours: { id: "ours", name: "Our own", testOnly: false, style: null, words: {} },
   traditional: { id: "traditional", name: "Traditional (for testing)", testOnly: true, style: "traditional", words: TRADITIONAL },
 };
+/** The games a skin may name words for, and the terms each one has (our words, as the Traditional table lists them). */
+export const GAMES = Object.freeze(Object.keys(TRADITIONAL));
+export const gameTerms = (game) => Object.keys(TRADITIONAL[game] || {}).filter((k) => TRADITIONAL[game][k] !== k);
 /** Names a skin never changes: the games' own titles and the project's. */
 export const TITLES = ["Overture of Empires", "Capo", "Brass and Banners", "The Island Fable", "Grain and Glass", "An Inch of Ink", "Margins of Trust", "Hedge and Highway", "The stacking game", "The Garden", "Arnote Studios"];
 export const SKIN_KEY = "capo-skin";
@@ -155,3 +161,124 @@ export function term(game, key, fallback = key, skin = currentSkin()) {
   const k = String(key).toLowerCase(), w = skin.words[game]?.[k];
   return w === undefined ? skinSay(game, fallback, skin) : cased(String(fallback), w);
 }
+
+/* ---- skin files and custom skins ---- */
+// A skin file: { format: "overture-skin", version: 1, name, base: "ours" | "traditional", style: a style pack id (or null for the
+// base's), pieces: "style" | "models" | "tokens", words: { <game>: { <our word>: <shown word> } } }. Data only: plain words, no
+// markup, no addresses. The words override the base skin's. A custom skin is always a test skin.
+export const SKIN_FORMAT = "overture-skin";
+export const SKIN_MAX = 32 * 1024;
+export const WORD_MAX = 40;
+export const WORDS_PER_GAME = 200;
+export const CUSTOM_KEY = "capo-skins-custom";
+export const CUSTOM_MAX = 24;
+/** The piece sets a skin may ask for: the board style's own, the default models, or the Traditional tokens. */
+export const PIECES = Object.freeze({ style: "As the board style has them", models: "The default models", tokens: "Simple tokens" });
+const BASES = ["ours", "traditional"];
+const REFUSED = new Set(["__proto__", "constructor", "prototype"]);
+// letters, digits, spaces and simple punctuation; a dot only at the end of a word, so no address
+const WORD = /^[\p{L}\p{N} '’,.!?:;()&-]+$/u;
+const own = (o, k) => (o && typeof o === "object" && !Array.isArray(o) && Object.hasOwn(o, k) ? o[k] : undefined);
+/** A plain word: trimmed, one space between, at most 40 characters, or "" when it is not plain text. */
+export function plainWord(w) {
+  if (typeof w !== "string") return "";
+  const t = w.replace(/\s+/g, " ").trim();
+  if (!t || t.length > WORD_MAX || !WORD.test(t) || /\.[^\s.]/u.test(t) || /\.\./.test(t)) return "";
+  return t;
+}
+const slugOf = (s) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "skin";
+
+/** A skin record from anything: only known fields, plain words. Answers { ok, skin, dropped } or { ok: false, why }. */
+export function normaliseSkin(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return { ok: false, why: "That is not a skin file." };
+  if (own(d, "format") !== SKIN_FORMAT) return { ok: false, why: "That is not a skin file: it does not say overture-skin." };
+  if (own(d, "version") !== 1) return { ok: false, why: "That skin file is from a newer version of the app." };
+  const base = own(d, "base") ?? "ours";
+  if (!BASES.includes(base)) return { ok: false, why: "That skin file starts from a skin this app does not have." };
+  const style = own(d, "style") ?? null;
+  if (style !== null && (typeof style !== "string" || !Object.hasOwn(STYLES, style))) return { ok: false, why: "That skin file names a board style this app does not have." };
+  const pieces = Object.hasOwn(PIECES, own(d, "pieces") ?? "") ? own(d, "pieces") : "style";
+  const raw = own(d, "words") ?? {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, why: "That skin file's words are not a list of games." };
+  const words = {};
+  let dropped = 0;
+  for (const g of Object.keys(raw)) {
+    const table = own(raw, g);
+    if (REFUSED.has(g) || !GAMES.includes(g) || !table || typeof table !== "object" || Array.isArray(table)) { dropped++; continue; }
+    const keys = Object.keys(table);
+    if (keys.length > WORDS_PER_GAME) return { ok: false, why: `That skin file has more than ${WORDS_PER_GAME} words for one game.` };
+    const out = {};
+    for (const k of keys) {
+      const ours = plainWord(k).toLowerCase(), shown = plainWord(own(table, k));
+      if (REFUSED.has(k) || REFUSED.has(ours) || !ours || !shown) { dropped++; continue; }
+      out[ours] = shown;
+    }
+    if (Object.keys(out).length) words[g] = out;
+  }
+  const name = plainWord(own(d, "name")) || "My words";
+  return { ok: true, dropped, skin: { format: SKIN_FORMAT, version: 1, name, base, style, pieces, words } };
+}
+/** Reads a skin file's text. Data only: JSON, at most 32 KB. Answers { ok, skin, dropped } or { ok: false, why }. */
+export function readSkin(text) {
+  if (typeof text !== "string") return { ok: false, why: "That is not a skin file." };
+  if (new TextEncoder().encode(text).length > SKIN_MAX) return { ok: false, why: "That file is too large to be a skin. A skin is at most 32 KB." };
+  let d;
+  try { d = JSON.parse(text); } catch { return { ok: false, why: "That is not a skin file: it could not be read." }; }
+  return normaliseSkin(d);
+}
+/** A skin record as skin file text (only what it says, in order). */
+export function writeSkin(record) {
+  const n = normaliseSkin({ format: SKIN_FORMAT, version: 1, ...record });
+  return JSON.stringify(n.ok ? n.skin : normaliseSkin({ format: SKIN_FORMAT, version: 1 }).skin, null, 1);
+}
+/** The id a custom skin takes: from its name, never a built-in's. */
+export const customId = (name) => `my-${slugOf(name)}`;
+/** A record as a skin: the base's words for each game, the record's over them. */
+function skinOf(rec) {
+  const b = SKINS[rec.base] || SKINS.ours, words = {};
+  for (const g of new Set([...Object.keys(b.words), ...Object.keys(rec.words)])) words[g] = { ...b.words[g], ...rec.words[g] };
+  return Object.freeze({ id: customId(rec.name), name: rec.name, testOnly: true, custom: true, base: rec.base, style: rec.style ?? b.style, pieces: rec.pieces, words, record: rec });
+}
+const forget = (id) => { for (const k of [...compiled.keys()]) if (k.startsWith(`${id}/`)) compiled.delete(k); };
+let customMemo = null;
+const keptCustom = () => {
+  let t;
+  try { t = globalThis.localStorage?.getItem(CUSTOM_KEY) ?? customMemo; } catch { t = customMemo; }
+  try { const a = JSON.parse(t || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
+};
+const keepCustom = () => {
+  const text = JSON.stringify(customSkins().map((s) => s.record));
+  customMemo = text;
+  try { globalThis.localStorage?.setItem(CUSTOM_KEY, text); } catch { /* this visit only */ }
+};
+/** The custom skins, in the order they were made. */
+export const customSkins = () => Object.values(SKINS).filter((s) => s.custom);
+/** Adds (or replaces, by name) a custom skin from a record or file text. Answers { ok, skin, dropped } or { ok: false, why }. */
+export function addCustomSkin(rec, keep = true) {
+  const n = typeof rec === "string" ? readSkin(rec) : normaliseSkin(rec);
+  if (!n.ok) return n;
+  const id = customId(n.skin.name);
+  if (!Object.hasOwn(SKINS, id) && customSkins().length >= CUSTOM_MAX) return { ok: false, why: `There are already ${CUSTOM_MAX} skins of your own. Remove one first.` };
+  forget(id);
+  SKINS[id] = skinOf(n.skin);
+  if (keep) keepCustom();
+  return { ok: true, skin: SKINS[id], dropped: n.dropped };
+}
+/** Removes a custom skin; the choice goes back to our own if it was in use. */
+export function removeCustomSkin(id) {
+  if (!SKINS[id]?.custom) return false;
+  if (kept() === id) setSkin("ours");
+  forget(id);
+  delete SKINS[id];
+  keepCustom();
+  return true;
+}
+/** Reads the kept custom skins again (each through the reader: what was kept is never trusted). */
+export function loadCustomSkins() {
+  for (const s of customSkins()) { forget(s.id); delete SKINS[s.id]; }
+  for (const r of keptCustom().slice(0, CUSTOM_MAX)) addCustomSkin(r, false);
+  return customSkins();
+}
+loadCustomSkins();
+/** The piece set the current skin asks for: "models", "tokens", or null to keep the board style's own. */
+export const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.pieces === "tokens" ? skin.pieces : null);
