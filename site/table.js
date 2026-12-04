@@ -281,7 +281,7 @@ export function createTable(G) {
   $("title").querySelector(".links").append(setButton);
   const KEY = `capo-${G.key}-2`, LOOK = `capo-${G.key}-look`, many = G.seats || [2, 3], setup = { seats: G.normal || 2, style: G.style || "classic" /* stacking hook: a game with one rule set names it */, rounds: G.lengths[1]?.[0], who: ["you", "normal", "normal", "normal", "normal", "normal"], look: LOOK0.map((x) => [...x]), extra: Object.fromEntries([...(G.choices || []), ...(G.switches || [])].map((c) => [c.key, c.normal])), on: {} };
   let resting = false; // the title's board was held still
-  let sureEnd = 0, log = [], land = [], board = null, run = 0, mark = 0, drawn = -1, fell = [], heralded = "", tab = "game";
+  let sureEnd = 0, log = [], land = [], board = null, run = 0, mark = 0, drawn = -1, fell = [], fellAt = [], heralded = "", tab = "game";
   const T = {
     match: null, kinds: [], look: LOOK0, hurry: false, link: null, demo: true, busy: false, watching: false /* a replay outside the target (gate hook) */, RGB, NAMES, read: () => read(LOOK),
     get board() { return board; },
@@ -431,14 +431,16 @@ export function createTable(G) {
     docked();
   }
   /** Back to a person after others have moved: what happened since, the moves that touched them first. */
-  function brief() {
+  let since = null; // the part of the log the summary tells, to tell it again in new seat names
+  function brief(again = null) {
     if (T.demo || !T.human()) return;
-    const all = log.slice(mark).filter((t) => !t.endsWith(" ends the turn.")), you = all.filter((t) => t.includes(NAMES[T.match.turn])), show = (all.length > 5 && you.length ? you : all).slice(-5), u = el("ul");
-    mark = log.length;
+    const [from, to] = again || [mark, log.length], all = log.slice(from, to).filter((t) => !t.endsWith(" ends the turn.")), you = all.filter((t) => t.includes(NAMES[T.match.turn])), show = (all.length > 5 && you.length ? you : all).slice(-5), u = el("ul");
+    if (!again) { mark = log.length; since = [from, to]; }
     if (!show.length) return;
     u.append(...show.map((t) => el("li", t)));
     told.textContent = `Since your last turn (${all.length})`;
     recap.replaceChildren(u, ...(all.length > show.length ? [el("small", `${all.length - show.length} more in the log.`)] : []));
+    if (again) return;
     news.classList.remove("none");
     unfold(innerWidth > 820 && innerHeight > 860); // open where there is room for it beside the board
   }
@@ -462,7 +464,8 @@ export function createTable(G) {
     clearTimeout(gone); gone = setTimeout(unherald, 950);
   }
   const down = (p, s) => (G.outOf ? G.outOf(p, s) : !G.cellsOf(p, s));
-  const watch = (p) => { for (let s = 0; s < T.kinds.length; s++) if (fell[s] === undefined && down(p, s)) fell[s] = p.round; };
+  // fellAt: the move a seat fell at, so two that fall in the same round are placed by which held on longer (p49: no tied places)
+  const watch = (p, at = T.match.list.length) => { for (let s = 0; s < T.kinds.length; s++) if (fell[s] === undefined && down(p, s)) { fell[s] = p.round; fellAt[s] = at; } };
   const still = () => settings.motion === "reduced" || (settings.motion === "system" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   /** Settings take effect at once. The board is told the motion choice and draws its own reduced motion. */
   function apply() {
@@ -707,14 +710,14 @@ export function createTable(G) {
     live.begun(); // livelink hook
     real = null; storyN = 0;
     G.fresh?.(T);
-    log = []; land = []; mark = -1; drawn = -1; fell = []; held = "";
+    log = []; land = []; mark = -1; drawn = -1; fell = []; fellAt = []; held = "";
     unbrief();
     $("status").textContent = ""; // nothing said in the last game lingers in this one
     olderLine.hidden = m.game.version === G.game.version;
     $("toast").classList.remove("on");
     const again = createMatch(m.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
     land.push(tally(again.position));
-    m.list.forEach((mv, i) => { if (i === from) mark = log.length; log.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean)); land.push(tally(again.position)); watch(again.position); });
+    m.list.forEach((mv, i) => { if (i === from) mark = log.length; log.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean)); land.push(tally(again.position)); watch(again.position, i + 1); });
     if (mark < 0) mark = log.length;
     document.body.classList.remove("menu");
     $("title").hidden = true;
@@ -785,7 +788,7 @@ export function createTable(G) {
     for (const m of marks) if (m.room > 26) { x.drawImage(sign(m.s), m.at, m.y - 13, 26, 26); x.fillStyle = inkOf(RGB[m.s]); x.fillText(nameOf(m.s), m.at + 32, m.y + 1); }
     c.setAttribute("role", "img"); c.setAttribute("aria-label", `Land held over the game. At the end: ${tally(p).map((v, s) => `${nameOf(s)} ${v}`).join(", ")}.`);
     // places
-    let rows = ranked(Array.from({ length: names ? names.length : T.kinds.length }, (_, s) => ({ seat: s, won: r.winners.includes(s), score: (G.placeOf || G.cellsOf)(p, s), land: G.cellsOf(p, s), fell: fell[s] }))); // G.placeOf: what places are ranked by, when it is not land
+    let rows = ranked(Array.from({ length: names ? names.length : T.kinds.length }, (_, s) => ({ seat: s, won: r.winners.includes(s), score: (G.placeOf || G.cellsOf)(p, s), land: G.cellsOf(p, s), fell: fell[s], gone: fellAt[s] }))); // G.placeOf: what places are ranked by, when it is not land
     if (names) rows = rows.filter((w, i) => i < 8 || mine(w.seat));
     rows = rows.map((w) => ({ ...w, name: nameOf(w.seat), figures: [[G.unit || "Land", w.land], ...(G.figures?.(T, w.seat) || G.stats(p, w.seat)), ...(rounds ? [["Rounds", w.fell ?? last]] : [])] }));
     const scroll = el("div", undefined, "ranks"), table = el("table"), head = el("tr");
@@ -955,7 +958,7 @@ export function createTable(G) {
     row("Motion", ...bind("motion"), CHOICES.motion);
     if (board?.looks.length) row("Board look", () => board.look, (v) => { store(LOOK, v); board.setLook(v); }, board.looks);
     if (board?.qualities?.length) row("Render quality", () => board.quality, (v) => board.setQuality(v), board.qualities); // tier hook (src/map/tier.js): High in the app only
-    const reseat = () => { dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); } }; // styles hook: seat colours follow the style until chosen
+    const reseat = () => { dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); panel(); if (briefed() && since) brief(since); } }; // styles hook: seat colours follow the style until chosen; p49: every name on the page follows
     if (board?.styles?.length) row("Board style", () => board.style, (v) => { board.setStyle(v); reseat(); }, board.styles); // 3D hook: styles are data (src/map/style.js)
     for (const s of G.settings || []) { row(s.label, s.get, s.set, s.values); if (s.note) box.append(el("p", s.note, "about")); } // era hook: a game's own looks (Banners' era)
     row("Seat colours", () => seatSet(read(SEATS_KEY), read(STYLE_KEY)), (v) => { store(SEATS_KEY, v); reseat(); }, Object.entries(SEATS).map(([k, v]) => [k, v.name]));

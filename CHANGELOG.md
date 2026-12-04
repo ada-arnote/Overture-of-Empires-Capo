@@ -4,6 +4,9 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- Table games: renamed seats (Seat colours, Board style) now reach the move panel and the Since your last turn summary at once; they kept the old names until the next move. The end screen no longer ties two players who fell in the same round: who held on longer places higher.
+- Brass and Banners: dice luck is now told **per 100 throws** (in the battle record and Lands and dice). The sum over a game was right but grew with the throws, so a long game showed numbers like -86 and +90 that were ordinary chance; in 160 bot players' games 88% end within 10 of zero per 100 throws.
+- Footers: the code fingerprint after the version is now called **page code**, not build. Each game's page has its own (tools/bundle.mjs hashes each page's code), which is why two games of one frozen beta showed different ones.
 - The Island Fable: **units read at a glance** in every look. The tilted looks draw each unit as the Flat look does, larger, on a pale base, and each rank has its own outline: a guard carries a shield, a captain a spear and pennant, a marshal a banner and crown. The board frames the island and the sea beside it, not the whole ring of sea, so hexes are larger.
 - The Island Fable: **play on the map**. Choose a village or unit, then click a lit hex: a unit's step and a purchase happen at once (a purchase that would leave its purse unable to pay is aimed first, and the panel says why in red). Nothing is chosen for you. The list of places is folded behind one line and opens for the keyboard. Steps on the map are lit larger.
 - The Island Fable lesson: End turn is a round 1 step only, and taking and cutting land count only once their step is shown, so every step is seen and capture is taught by doing it. The take step names forts and points at the unit, then at a hex to take. (Lessons can now mark a step `seen`: site/coach.js.)

@@ -5,7 +5,8 @@ import { guard } from "./guard.js";
 /** Every page shows its version and where its source can be read. */
 export function footer() {
   guard();
-  document.getElementById("version").textContent = `Version ${VERSION}, build ${BUILD}`;
+  // BUILD is a fingerprint of this page's own code (tools/bundle.mjs), so each game's page has its own; it is named so, not as a build
+  document.getElementById("version").textContent = `Version ${VERSION}, page code ${BUILD}`;
   const at = document.getElementById("source");
   if (!/^https:\/\//.test(SOURCE_URL)) { at.textContent = "Source code: the address is not set yet"; return; }
   const a = document.createElement("a");

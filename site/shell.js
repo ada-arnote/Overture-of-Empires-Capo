@@ -46,8 +46,9 @@ export const turnKey = (seed, round, seat, solo) => (solo ? `${seed}/${round}` :
 
 /** Places at the end: winners first, then those still standing by score, then the fallen, the last to fall first. Rows: { seat, won, score, fell }. */
 export function ranked(rows) {
-  const up = (r) => (r.fell === undefined || r.fell === null ? 1 : 0), key = (r) => (r.won ? "w" : `${up(r)}/${r.score}/${r.fell ?? ""}`);
-  const all = [...rows].sort((a, b) => (b.won ? 1 : 0) - (a.won ? 1 : 0) || up(b) - up(a) || b.score - a.score || (b.fell ?? 0) - (a.fell ?? 0) || a.seat - b.seat);
+  // gone (optional): the move a seat fell at, finer than its round, so two put out in one round are not tied
+  const up = (r) => (r.fell === undefined || r.fell === null ? 1 : 0), key = (r) => (r.won ? "w" : `${up(r)}/${r.score}/${r.fell ?? ""}/${r.gone ?? ""}`);
+  const all = [...rows].sort((a, b) => (b.won ? 1 : 0) - (a.won ? 1 : 0) || up(b) - up(a) || b.score - a.score || (b.fell ?? 0) - (a.fell ?? 0) || (b.gone ?? 0) - (a.gone ?? 0) || a.seat - b.seat);
   let place = 0;
   return all.map((r, i) => ({ ...r, place: i && key(all[i - 1]) === key(r) ? place : (place = i + 1) }));
 }
