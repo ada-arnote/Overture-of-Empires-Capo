@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher's keyboard run (phase 4b exit test, item 5, in part): the desktop app's Home in a headless Chrome or Edge,
-// with a stand-in for the app's bridge, in each of the five layouts at 1120x680, at 400x720, and at 1120x680 zoomed to 200 per cent. With keys alone (no mouse)
+// with a stand-in for the app's bridge, in each of the seven layouts at 1120x680, at 400x720, and at 1120x680 zoomed to 200 per cent. With keys alone (no mouse)
 // it resumes a save, starts each of the nine games (its card opens its page, whose New game or Continue is followed), and opens Settings; and it checks that the page never scrolls sideways
 // and that the reading order is the same in every layout. Following a game's link is caught as it is clicked, so the run
 // stays on Home. Fails on any console error, uncaught exception or page-rule refusal; the look and settings modules
@@ -26,7 +26,7 @@ if (!exe || !existsSync(exe)) { console.log(`No Chrome or Edge found${exe ? " at
 const only = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1].split(",") : null; };
 // a size is WIDTHxHEIGHT, and @Z for a zoom: 1120x680@2 is a 1120 by 680 window at 200 per cent, which lays the page out in
 // 560 by 340 CSS pixels at two device pixels each, as the browser's own zoom does
-const LAYOUTS = only("--layouts") || ["rail", "tabs", "tiles", "split", "ledger"], SIZES = (only("--sizes") || ["1120x680", "400x720", "1120x680@2"]).map((x) => { const [wh, z = "1"] = x.split("@"), [w, h] = wh.split("x").map(Number); return [w, h, Number(z)]; });
+const LAYOUTS = only("--layouts") || ["rail", "tabs", "tiles", "split", "ledger", "hall", "grid"], SIZES = (only("--sizes") || ["1120x680", "400x720", "1120x680@2"]).map((x) => { const [wh, z = "1"] = x.split("@"), [w, h] = wh.split("x").map(Number); return [w, h, Number(z)]; });
 const sizeName = ([w, h, z]) => `${w}x${h}${z !== 1 ? ` at ${z * 100}%` : ""}`;
 const GAMES = ["banners", "fable", "glass", "inch", "game", "margins", "stacking", "tile", "garden"];
 const shots = only("--shots")?.[0] || null; // a folder for a picture of each layout's Home, to look at by eye
@@ -90,10 +90,10 @@ async function walkTo(s, layout, want, what, fresh = true) {
     const f = await now(s);
     trail.push(f.id || f.href || f.tag);
     if (want(f)) { await key("Enter", s); return n + 1; }
-    if (f.list === "place-list" && /settings/i.test(what) && navTries++ < 10) { await key({ rail: "ArrowDown", tabs: "ArrowRight", tiles: "ArrowRight" }[layout] || "Tab", s); const g = await now(s); if (g.id !== f.id) continue; }
+    if (f.list === "place-list" && /settings/i.test(what) && navTries++ < 10) { await key({ rail: "ArrowDown", tabs: "ArrowRight", tiles: "ArrowRight", hall: "ArrowDown", grid: "ArrowDown" }[layout] || "Tab", s); const g = await now(s); if (g.id !== f.id) continue; }
     if (f.id === "more" && !(await run(`!!document.getElementById("to-settings").getClientRects().length`, s)) && /settings/i.test(what)) { navTries = 0; await key("Enter", s); continue; }
     const group = f.tag === "A" && ["games", "early", "going", "saves"].includes(f.list) && !f.last;
-    await key(group && layout === "tiles" ? "ArrowRight" : group && layout === "ledger" ? "ArrowDown" : "Tab", s);
+    await key(group && (layout === "tiles" || layout === "grid") ? "ArrowRight" : group && layout === "ledger" ? "ArrowDown" : "Tab", s);
   }
   throw new Error(`${what}: not reached with the keyboard in 160 keys (last: ${trail.slice(-12).join(" ")})`);
 }
@@ -144,7 +144,7 @@ async function visit(layout, [W, H, zoom]) {
     if (wide.length) say("sideways at Home: " + wide.join("; "));
     reading = await run(READING, s);
     // resume a save
-    let keys = await walkTo(s, layout, (f) => f.tag === "A" && (f.list === "saves" || f.list === "going"), "resume a save");
+    let keys = await walkTo(s, layout, (f) => f.tag === "A" && (f.list === "saves" || f.list === "going") && /play\//.test(f.href), "resume a save"); // a row's Continue, not its Game page
     let went = await run("window.__went", s);
     if (!/#open=/.test(went || "")) say(`resume: Enter on Continue went to ${went}`); else done.push(`resumed in ${keys}`);
     // start each game
@@ -153,6 +153,13 @@ async function visit(layout, [W, H, zoom]) {
       await load();
       keys = await walkTo(s, layout, (f) => f.href === `#game=${g}`, `open ${g}'s page`);
       await sleep(60);
+      // Gallery Wall with its pane drawn: the keyboard chose the cover, and Enter plays it (a game kept plays on)
+      if (layout === "grid" && (await run(`!!document.getElementById("detail").getClientRects().length`, s))) {
+        went = await run("window.__went", s);
+        if (!(went || "").startsWith(`../play/${g}.html`)) say(`${g}: Enter on its cover went to ${went}`);
+        most = Math.max(most, keys);
+        continue;
+      }
       if (!(await run(`location.hash === "#game=${g}" && !document.getElementById("p-game").hidden`, s))) say(`${g}: its card did not open its page`);
       keys += await walkTo(s, layout, (f) => f.href === `../play/${g}.html`, `start ${g}`, false);
       went = await run("window.__went", s);

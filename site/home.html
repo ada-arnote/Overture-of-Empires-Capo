@@ -22,6 +22,11 @@
   </div>
 </header>
 
+<!-- The rail of games (site/launcher.js): Hall and Rooms draws it as tiles, Gallery Wall as the library list. Hidden elsewhere. -->
+<nav id="rail" class="l-rail" aria-label="Games" hidden>
+  <ul id="rail-list" class="l-rail-list"></ul>
+</nav>
+
 <!-- The launcher's places (site/launcher.js). One list in one order for every layout; only the app shows it. -->
 <nav id="places" class="l-nav" aria-label="Places" hidden>
   <ul class="l-list" id="place-list">
@@ -30,7 +35,7 @@
     <li><a id="to-library" href="#library" data-to="library"><span class="l-name">Library</span><span class="l-sub">Every game</span></a></li>
     <li><a id="to-shelf" href="#shelf" data-to="shelf"><span class="l-name">Shelf</span><span class="l-sub">What players shared</span></a></li>
     <li><a id="to-ai" href="#ai" data-to="ai"><span class="l-name">AI desk</span><span class="l-sub">Keys, backups, cost and cap</span></a></li>
-    <li><a id="to-packs" href="#packs" data-to="packs"><span class="l-name">Packs and updates</span><span class="l-sub">Packs, render quality, the version</span></a></li>
+    <li><a id="to-packs" href="#packs" data-to="packs"><span class="l-name">Packs and updates</span><span id="packs-mark" class="l-mark-at" hidden><span class="l-mark" data-mark="need"></span><span class="vh">: needs you</span></span><span class="l-sub">Packs, render quality, the version</span></a></li>
     <li><a id="to-settings" href="#settings" data-to="settings"><span class="l-name">Settings</span><span class="l-sub">Look and layout</span></a></li>
     <li><a id="to-testers" href="#testers" data-to="testers"><span class="l-name">For testers</span><span class="l-sub">Play record and feedback</span></a></li>
     <li><a id="to-coda" href="#coda" data-to="coda" class="l-later"><span class="l-name">Coda (later)</span><span class="l-sub">Not ready yet</span></a></li>
@@ -155,5 +160,13 @@
     </aside>
   </div>
 </main>
+
+<!-- At the table (ruling 167.9): what this computer knows of your own games. Hall and Rooms draws it beside the room. -->
+<aside id="table" class="l-side" aria-labelledby="table-h" hidden>
+  <h2 id="table-h" tabindex="-1">At the table</h2>
+  <ul id="table-list" class="l-marks"></ul>
+</aside>
+<div id="toasts" class="l-toasts"></div>
+<p id="l-status" class="vh" role="status"></p>
 </body>
 </html>

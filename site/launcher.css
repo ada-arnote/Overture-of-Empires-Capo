@@ -16,7 +16,24 @@
   /* one spacing step and one type scale for every place and every layout */
   --l-s1: 4px; --l-s2: 8px; --l-s3: 12px; --l-s4: 16px; --l-s5: 24px; --l-s6: 32px;
   --l-t1: .8125rem; --l-t2: .9375rem; --l-t3: 1rem; --l-t4: 1.1875rem; --l-t5: 1.5rem;
+  /* a list row and a row's small button: 44 px, or 34 px in Compact (ruling 167.7); main buttons stay 44 px */
+  --l-row: 44px;
+  /* worked out from the eleven, never a twelfth colour (site/derived.js checks them): hover, and the current row's wash */
+  --l-hover: color-mix(in srgb, var(--l-ink) 7%, transparent); --l-wash: color-mix(in srgb, var(--l-accent) 20%, var(--l-surface));
 }
+/* The controls (ruling 167.5; docs/plans/launcher-themes.md 5.2), as words on the root that Settings sets:
+   data-density  cozy or compact. Compact draws the spacing steps 4, 6, 8, 12, 16, 24 px and rows of 34 px. On a touch
+                 screen, or any coarse pointer, the app draws cozy whatever is kept (looks.js says so too; this holds it).
+   data-radius   look, square, slight, soft or round: site/looks.js sets --r to match, and --l-r follows it.
+   --scale       the text size (1, 1.1, 1.25 or 1.5); site/looks.js sets the root's font-size from it. The launcher's type is
+                 in rem, so it all follows; rows grow with their words, never clip them.
+   data-panel    show or hide: the side panel, At the table, where the layout has one.
+   data-wash     tint, or raised where the accent's wash is too faint for ink (site/derived.js); data-ring names the status
+                 marks that need a ring in ink to stand off the surface. */
+@media not all and (any-pointer: coarse) {
+  :root[data-layout][data-density=compact], :root[data-layout][data-density=compact] :is(.lk-set, .lk-standing) { --l-s2: 6px; --l-s3: 8px; --l-s4: 12px; --l-s5: 16px; --l-s6: 24px; --l-row: 34px }
+}
+:root[data-layout][data-wash=raised] { --l-wash: var(--l-raised) }
 :root[data-layout], :root[data-layout] body { background: var(--l-ground); color: var(--l-ink) }
 /* the page flows top to bottom: no row stretches, so a short place starts under the places, not half way down the window
    (cold review beta-1, S1). Only Side Rail lays the page out as a grid. */
@@ -27,7 +44,7 @@
 [data-layout] .brand { color: var(--l-ink); font-family: var(--l-fd) }
 [data-layout] .brand .mk { color: var(--l-accent) }
 [data-layout] :is(h1, h2, h3) { font-family: var(--l-fd); text-transform: var(--l-hcase); letter-spacing: var(--l-hls) }
-[data-layout] .h-main { max-width: none; width: 100%; min-width: 0; gap: 16px; padding-block: 16px 40px; align-content: start }
+[data-layout] .h-main { max-width: none; width: 100%; min-width: 0; gap: var(--l-s4); padding-block: var(--l-s4) 40px; align-content: start }
 [data-layout] .h-main h1 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem); max-width: none }
 [data-layout] .h-main h2 { font-size: clamp(1.25rem, 1.1rem + .6vw, 1.5rem) }
 [data-layout] .h-main section { gap: var(--l-s3) }
@@ -52,7 +69,7 @@
 [data-layout] .h-state:empty { display: none }
 [data-layout] .h-state { color: var(--l-ink); font-weight: 700 }
 [data-layout] .h-go { margin-top: auto }
-[data-layout] .h-body { gap: 6px; padding: 16px 18px }
+[data-layout] .h-body { gap: 6px; padding: var(--l-s4) 18px }
 [data-layout] .h-body h3 { font-size: var(--l-t5) }
 [data-layout] .h-body .kind { font-size: .75rem }
 [data-layout] .h-game:hover { border-color: var(--l-accent) }
@@ -65,18 +82,18 @@
 .l-hero-card:has(.btn:focus-visible) { border-color: var(--l-focus); box-shadow: 0 0 0 2px var(--l-focus) }
 .l-hero-pic { position: relative; aspect-ratio: auto; min-height: 250px }
 .l-hero-pic img { position: absolute; inset: 0 } /* the picture fills the card's height, which the words set */
-.l-hero-body { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; padding: 24px 28px; min-width: 0 }
+.l-hero-body { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; padding: var(--l-s5) 28px; min-width: 0 }
 [data-layout] .l-hero-body h3 { font-size: clamp(1.625rem, 1.2rem + 1.4vw, 2.375rem); line-height: 1.05 }
 .l-hero-body .kind { font-size: .75rem }
 .l-hero-line { color: var(--l-muted); overflow-wrap: anywhere }
-[data-layout] .l-hero-go { min-height: 52px; margin-top: 10px; padding: 0 32px; font-size: 1.0625rem; translate: none }
+[data-layout] .l-hero-go { min-height: 52px; margin-top: 10px; padding: 0 var(--l-s6); font-size: 1.0625rem; translate: none }
 .l-hero-go::after { content: ""; position: absolute; inset: 0 } /* the whole card goes in, as a library card does */
-@media (max-width: 719.98px) { .l-hero-card { grid-template-columns: minmax(0, 1fr) } .l-hero-pic { min-height: 0; aspect-ratio: 16 / 9 } .l-hero-body { padding: 16px 18px } }
+@media (max-width: 719.98px) { .l-hero-card { grid-template-columns: minmax(0, 1fr) } .l-hero-pic { min-height: 0; aspect-ratio: 16 / 9 } .l-hero-body { padding: var(--l-s4) 18px } }
 [data-layout=ledger] .l-hero-pic { min-height: 150px }
 
 /* Continue: each row with its game's picture beside it */
 .h-thumb { border-radius: calc(var(--l-r) / 2); aspect-ratio: 16 / 10 }
-.h-save:has(> .h-thumb) { grid-template-columns: 112px minmax(0, 1fr); column-gap: 16px }
+.h-save:has(> .h-thumb) { grid-template-columns: 112px minmax(0, 1fr); column-gap: var(--l-s4) }
 .h-save:has(> .h-thumb) > :not(.h-thumb) { grid-column: 2 }
 .h-save > .h-thumb { grid-column: 1; grid-row: 1 / span 3; align-self: start }
 [data-layout=tiles] .h-save:has(> .h-thumb) { grid-template-columns: minmax(0, 1fr) }
@@ -93,9 +110,9 @@
 }
 [data-layout] .h-facts { color: var(--l-muted) }
 [data-layout] .h-facts li { border-left-color: var(--l-line) }
-.h-links { display: grid; gap: 16px }
-.h-links li { display: grid; gap: 4px; justify-items: start }
-.h-links a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700 }
+.h-links { display: grid; gap: var(--l-s4) }
+.h-links li { display: grid; gap: var(--l-s1); justify-items: start }
+.h-links a:not(.btn) { display: inline-flex; align-items: center; min-height: var(--l-row); font-weight: 700 }
 
 /* focus: one ring in the look's focus colour, on everything */
 [data-layout] :focus-visible { outline: 3px solid var(--l-focus); outline-offset: 2px; box-shadow: none; border-radius: var(--l-r) }
@@ -131,16 +148,16 @@
 
 /* the places: one list, drawn by the layout */
 .l-nav { min-width: 0 }
-.l-list { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0 }
+.l-list { display: flex; flex-wrap: wrap; gap: var(--l-s1); min-width: 0 }
 .l-list li { min-width: 0 }
-.l-list a { display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 6px 14px; border: var(--l-bw) var(--l-bs) transparent; border-radius: var(--l-r); color: var(--l-ink); text-decoration: none; font: 700 .9375rem/1.2 var(--l-fu) }
+.l-list a { display: flex; flex-direction: column; justify-content: center; min-height: var(--l-row); padding: 6px 14px; border: var(--l-bw) var(--l-bs) transparent; border-radius: var(--l-r); color: var(--l-ink); text-decoration: none; font: 700 .9375rem/1.2 var(--l-fu) }
 .l-list a:hover { background: var(--l-raised); color: var(--l-ink) }
 .l-list a:is([aria-current=page], [aria-selected=true]) { background: var(--l-raised); border-color: var(--l-line); box-shadow: inset 0 -3px 0 var(--l-accent) }
 .l-later .l-name { color: var(--l-muted); font-weight: 400 }
 .l-sub { display: none; color: var(--l-muted); font: 400 .8125rem/1.3 var(--l-fu) }
 .l-more { display: none; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 14px; border: var(--l-edge); border-radius: var(--l-r); background: var(--l-raised); color: var(--l-ink); font: 700 .9375rem/1 var(--l-fu); cursor: pointer }
 .l-more[aria-expanded=true] { border-color: var(--l-accent) }
-[data-layout] .l-nav { padding: 8px var(--gutter); background: var(--l-surface); border-bottom: var(--l-edge) }
+[data-layout] .l-nav { padding: var(--l-s2) var(--gutter); background: var(--l-surface); border-bottom: var(--l-edge) }
 /* the places stay in reach on a long place: the bar sticks to the top in a window wide and tall enough for one row */
 @media (min-width: 960px) and (min-height: 560px) {
   :root:is([data-layout=split], [data-layout=tabs], [data-layout=ledger]) { scroll-padding-top: 84px }
@@ -148,83 +165,83 @@
 }
 
 /* the parts of places */
-.l-box { display: grid; gap: 12px; justify-items: start }
+.l-box { display: grid; gap: var(--l-s3); justify-items: start }
 .l-said:empty { display: none }
-.l-choices { display: grid; gap: 4px; margin: 0; padding: 8px 14px 12px; border: var(--l-edge); border-radius: var(--l-r); min-width: 0 }
+.l-choices { display: grid; gap: var(--l-s1); margin: 0; padding: var(--l-s2) 14px var(--l-s3); border: var(--l-edge); border-radius: var(--l-r); min-width: 0 }
 .l-choices legend { padding: 0 6px; font-weight: 700 }
 .l-choices label { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding-block: 10px; cursor: pointer }
 .l-choices input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--l-accent) }
 .l-note { color: var(--l-muted) }
-.l-find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
+.l-find { display: flex; flex-wrap: wrap; align-items: center; gap: var(--l-s2) var(--l-s3) }
 .l-find label { font-weight: 700 }
-.l-find input, .l-desk :is(input:not([type=checkbox], [type=radio]), select, textarea) { min-height: 44px; min-width: 0; width: min(100%, 22rem); padding: 8px 12px; border: var(--l-bw) solid var(--l-muted); border-radius: var(--l-r); background: var(--l-raised); color: var(--l-ink); font: 400 1rem/1.2 var(--l-fu) }
-.l-detail { display: grid; gap: 10px; align-content: start; padding: 16px; background: var(--l-surface); border: var(--l-edge); border-radius: var(--l-r) }
+.l-find input, .l-desk :is(input:not([type=checkbox], [type=radio]), select, textarea) { min-height: 44px; min-width: 0; width: min(100%, 22rem); padding: var(--l-s2) var(--l-s3); border: var(--l-bw) solid var(--l-muted); border-radius: var(--l-r); background: var(--l-raised); color: var(--l-ink); font: 400 1rem/1.2 var(--l-fu) }
+.l-detail { display: grid; gap: 10px; align-content: start; padding: var(--l-s4); background: var(--l-surface); border: var(--l-edge); border-radius: var(--l-r) }
 .l-detail p { color: var(--l-muted) }
 
 /* the AI desk: Capo's panel, in the launcher's tokens */
-.l-desk { display: grid; gap: 12px; max-width: 46rem }
+.l-desk { display: grid; gap: var(--l-s3); max-width: 46rem }
 .l-desk :is(section, div, ol, li, fieldset) { display: grid; gap: 10px; min-width: 0 }
 .l-desk :is(.note, p) { color: var(--l-muted) }
 .l-desk .warn { color: var(--l-danger) }
-.l-desk h3 { font-size: 1.25rem; margin-top: 8px }
+.l-desk h3 { font-size: 1.25rem; margin-top: var(--l-s2) }
 .l-desk label { display: grid; gap: 6px; min-height: 44px }
 .l-desk label:has(input[type=checkbox], input[type=radio]) { display: flex; align-items: center; gap: 10px }
 .l-desk input[type=checkbox], .l-desk input[type=radio] { width: 20px; height: 20px; flex: none; accent-color: var(--l-accent) }
-.l-desk fieldset { border: var(--l-edge); border-radius: var(--l-r); padding: 8px 14px }
+.l-desk fieldset { border: var(--l-edge); border-radius: var(--l-r); padding: var(--l-s2) 14px }
 .l-desk ol { padding-left: 0; list-style: none }
-.l-desk .row { display: flex; flex-wrap: wrap; gap: 8px }
-.l-desk button { min-height: 44px; padding: 0 16px; border: var(--l-edge); border-color: var(--l-muted); border-radius: var(--l-r); background: var(--l-raised); color: var(--l-ink); font: 700 .9375rem/1 var(--l-fu); cursor: pointer }
+.l-desk .row { display: flex; flex-wrap: wrap; gap: var(--l-s2) }
+.l-desk button { min-height: 44px; padding: 0 var(--l-s4); border: var(--l-edge); border-color: var(--l-muted); border-radius: var(--l-r); background: var(--l-raised); color: var(--l-ink); font: 700 .9375rem/1 var(--l-fu); cursor: pointer }
 .l-desk button:disabled { color: var(--l-muted); cursor: not-allowed }
 .l-desk table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto }
-.l-desk :is(th, td) { padding: 6px 8px; border-bottom: 1px solid var(--l-line); text-align: left }
+.l-desk :is(th, td) { padding: 6px var(--l-s2); border-bottom: 1px solid var(--l-line); text-align: left }
 /* the tester's kit in Settings (site/kit.js): wider text boxes, and its copy box hides when it is hidden */
 .l-desk .l-kit textarea { width: min(100%, 40rem); min-height: 88px; line-height: 1.4 }
 .l-desk .l-kit [hidden] { display: none }
 .l-desk .l-kit button { justify-self: start }
-.l-kit h4 { font: 700 1rem/1.25 var(--l-fu); margin: 4px 0 0 }
+.l-kit h4 { font: 700 1rem/1.25 var(--l-fu); margin: var(--l-s1) 0 0 }
 /* Packs and updates: one card per asset pack, its words, a bar while it downloads, and its buttons (site/places.js) */
 .l-packs { display: grid; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none }
-.l-pack { display: grid; gap: 6px; justify-items: start; padding: 12px 14px; border: var(--l-edge); border-radius: var(--l-r); background: var(--l-surface) }
+.l-pack { display: grid; gap: 6px; justify-items: start; padding: var(--l-s3) 14px; border: var(--l-edge); border-radius: var(--l-r); background: var(--l-surface) }
 .l-pack :is(h4, p) { margin: 0 }
 .l-pack h4 { font: 700 1rem/1.25 var(--l-fu) }
 .l-pack progress { width: min(100%, 22rem); height: 12px; accent-color: var(--l-accent) }
 .l-pack-why { color: var(--l-danger) }
-.l-pack-do { display: flex; flex-wrap: wrap; gap: 8px }
+.l-pack-do { display: flex; flex-wrap: wrap; gap: var(--l-s2) }
 .l-pack-do .btn { min-width: 44px }
 .l-pack [tabindex="-1"]:focus-visible, .l-box > [tabindex="-1"]:focus-visible { outline: 2px solid var(--l-focus); outline-offset: 2px }
 
-/* 1. Side Rail: the places down the left; under 720 px, a bottom bar of four and More */
+/* 1. Side Rail: the places down the left; under 720 px, a bottom bar of four and More (Hall and Rooms too) */
 @media (min-width: 720px) {
   :root[data-layout=rail] body { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: auto auto 1fr }
   [data-layout=rail] .lk-standing { grid-column: 1 / -1; grid-row: 1 }
   [data-layout=rail] .top { grid-column: 1; grid-row: 2; border-right: var(--l-edge) }
-  [data-layout=rail] .top .in { padding-inline: 16px }
+  [data-layout=rail] .top .in { padding-inline: var(--l-s4) }
   [data-layout=rail] .brand { white-space: normal; font-size: 1.125rem; line-height: 1.15 } /* the wordmark wraps inside the rail */
-  [data-layout=rail] .l-nav { grid-column: 1; grid-row: 3; padding: 12px 10px; border-bottom: 0; border-right: var(--l-edge) }
+  [data-layout=rail] .l-nav { grid-column: 1; grid-row: 3; padding: var(--l-s3) 10px; border-bottom: 0; border-right: var(--l-edge) }
   [data-layout=rail] .l-list { position: sticky; top: 12px; flex-direction: column; flex-wrap: nowrap }
   [data-layout=rail] .l-list a:is([aria-current=page]) { box-shadow: inset 3px 0 0 var(--l-accent) }
   [data-layout=rail] .h-main { grid-column: 2; grid-row: 2 / span 2 }
 }
 @media (max-width: 719.98px) {
-  :root[data-layout=rail] { scroll-padding-bottom: 84px } /* a stop the keyboard reaches is scrolled clear of the bar */
-  :root[data-layout=rail] body { padding-bottom: 76px }
-  [data-layout=rail] .l-nav { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); gap: 4px; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); border-bottom: 0; border-top: var(--l-edge) }
-  [data-layout=rail] .l-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px }
-  [data-layout=rail] .l-list li:nth-child(n+5) { display: none }
-  [data-layout=rail] .l-list a { align-items: center; padding: 4px; font-size: .8125rem; text-align: center; overflow-wrap: anywhere }
-  [data-layout=rail] .l-more { display: flex; padding: 0 4px; font-size: .8125rem }
-  [data-layout=rail] .l-nav[data-open] .l-list { position: absolute; left: 0; right: 0; bottom: 100%; grid-template-columns: minmax(0, 1fr); padding: 8px; background: var(--l-surface); border-top: var(--l-edge); max-height: 70vh; overflow-y: auto }
-  [data-layout=rail] .l-nav[data-open] .l-list li { display: block }
-  [data-layout=rail] .l-nav[data-open] .l-list a { align-items: flex-start; text-align: left; font-size: .9375rem; padding: 6px 14px }
+  :root:is([data-layout=rail], [data-layout=hall]) { scroll-padding-bottom: 84px } /* a stop the keyboard reaches is scrolled clear of the bar */
+  :root:is([data-layout=rail], [data-layout=hall]) body { padding-bottom: 76px }
+  :is([data-layout=rail], [data-layout=hall]) .l-nav { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); gap: var(--l-s1); padding: var(--l-s1) var(--l-s1) max(var(--l-s1), env(safe-area-inset-bottom)); border-bottom: 0; border-top: var(--l-edge) }
+  :is([data-layout=rail], [data-layout=hall]) .l-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px }
+  :is([data-layout=rail], [data-layout=hall]) .l-list li:nth-child(n+5) { display: none }
+  :is([data-layout=rail], [data-layout=hall]) .l-list a { align-items: center; padding: var(--l-s1); font-size: .8125rem; text-align: center; overflow-wrap: anywhere }
+  :is([data-layout=rail], [data-layout=hall]) .l-more { display: flex; padding: 0 var(--l-s1); font-size: .8125rem }
+  :is([data-layout=rail], [data-layout=hall]) .l-nav[data-open] .l-list { position: absolute; left: 0; right: 0; bottom: 100%; grid-template-columns: minmax(0, 1fr); padding: var(--l-s2); background: var(--l-surface); border-top: var(--l-edge); max-height: 70vh; overflow-y: auto }
+  :is([data-layout=rail], [data-layout=hall]) .l-nav[data-open] .l-list li { display: block }
+  :is([data-layout=rail], [data-layout=hall]) .l-nav[data-open] .l-list a { align-items: flex-start; text-align: left; font-size: .9375rem; padding: 6px 14px }
 }
 
 /* 2. Banner Row: the places as tabs; the strip scrolls inside itself; under 480 px, one Places button */
 [data-layout=tabs] .l-nav { padding-bottom: 0 }
-[data-layout=tabs] .l-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding: 4px 4px 0 }
+[data-layout=tabs] .l-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding: var(--l-s1) var(--l-s1) 0 }
 [data-layout=tabs] .l-list li { flex: none }
 [data-layout=tabs] .l-list a { white-space: nowrap; border-radius: var(--l-r) var(--l-r) 0 0 }
 @media (max-width: 479.98px) {
-  [data-layout=tabs] .l-nav { display: grid; gap: 6px; padding-bottom: 8px }
+  [data-layout=tabs] .l-nav { display: grid; gap: 6px; padding-bottom: var(--l-s2) }
   [data-layout=tabs] .l-more { display: flex; justify-self: start; order: -1 }
   [data-layout=tabs] .l-list { display: none; flex-direction: column; overflow: visible; padding: 0 }
   [data-layout=tabs] .l-nav[data-open] .l-list { display: flex }
@@ -232,9 +249,9 @@
 }
 
 /* 3. Trunk of Tiles: each group a grid of big tiles, Continue the largest; four columns, then three, two and one */
-[data-layout=tiles] .l-nav { padding-block: 16px; background: none; border-bottom: 0 }
-[data-layout=tiles] :is(.l-list, .h-games, .h-earlies, .h-saves) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px }
-[data-layout=tiles] .l-list a { height: 100%; min-height: 72px; justify-content: flex-end; gap: 4px; padding: 14px; background: var(--l-surface); border-color: var(--l-line); box-shadow: var(--l-sh); font: 400 1.1875rem/1.15 var(--l-fd) }
+[data-layout=tiles] .l-nav { padding-block: var(--l-s4); background: none; border-bottom: 0 }
+[data-layout=tiles] :is(.l-list, .h-games, .h-earlies, .h-saves) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--l-s3) }
+[data-layout=tiles] .l-list a { height: 100%; min-height: 72px; justify-content: flex-end; gap: var(--l-s1); padding: 14px; background: var(--l-surface); border-color: var(--l-line); box-shadow: var(--l-sh); font: 400 1.1875rem/1.15 var(--l-fd) }
 [data-layout=tiles] .l-sub { display: block }
 [data-layout=tiles] .l-list li:nth-child(2) { grid-column: span 2 }
 [data-layout=tiles] .l-list li:nth-child(2) a { background: var(--l-accent); border-color: var(--l-accent); color: var(--l-accent-ink); font-size: 1.5rem }
@@ -244,9 +261,9 @@
 [data-layout=tiles] .l-list li:nth-child(2) a[data-none][aria-current=page] { box-shadow: inset 0 -4px 0 var(--l-accent) }
 [data-layout=tiles] .l-list a:is([aria-current=page]) { box-shadow: inset 0 -4px 0 var(--l-accent) }
 [data-layout=tiles] .l-list li:nth-child(2) a[aria-current=page] { box-shadow: inset 0 -4px 0 var(--l-accent-ink) }
-[data-layout=tiles] .h-early { border: var(--l-edge); border-radius: var(--l-r); background: var(--l-surface); padding: 12px 14px }
+[data-layout=tiles] .h-early { border: var(--l-edge); border-radius: var(--l-r); background: var(--l-surface); padding: var(--l-s3) 14px }
 @media (max-width: 999.98px) { [data-layout=tiles] :is(.l-list, .h-games, .h-earlies, .h-saves) { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
-@media (max-width: 719.98px) { [data-layout=tiles] :is(.l-list, .h-games, .h-earlies, .h-saves) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px } [data-layout=tiles] .h-body { padding: 12px } }
+@media (max-width: 719.98px) { [data-layout=tiles] :is(.l-list, .h-games, .h-earlies, .h-saves) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px } [data-layout=tiles] .h-body { padding: var(--l-s3) } }
 @media (max-width: 359.98px) { [data-layout=tiles] :is(.l-list, .h-games, .h-earlies, .h-saves) { grid-template-columns: minmax(0, 1fr) } [data-layout=tiles] .l-list li:nth-child(2) { grid-column: auto } }
 
 /* 4. Split Desk: Continue on the left, the library on the right; the halves stack in a small window, Continue on top */
@@ -264,7 +281,7 @@
 /* 5. Quartermaster's Ledger: the lists as tables, a filter, and a detail pane beside them on a wide window */
 [data-layout=ledger] .l-list a { padding: 6px 10px; font-size: .875rem }
 [data-layout=ledger] .h-main { gap: 14px }
-[data-layout=ledger] #app { gap: 24px }
+[data-layout=ledger] #app { gap: var(--l-s5) }
 .l-head { display: none }
 [data-layout=ledger] .l-table { display: table; width: 100%; border-collapse: collapse }
 [data-layout=ledger] .l-table > li { display: table-row }
@@ -276,14 +293,14 @@
 [data-layout=ledger] .l-table .h-pic { display: none }
 [data-layout=ledger] .l-table .h-body .btn::after { content: none }
 [data-layout=ledger] .l-table :is(.h-game, .h-save, .h-early) { background: none; border: 0; box-shadow: none; padding: 0 }
-[data-layout=ledger] .l-table .btn { min-height: 44px; padding: 0 1em; white-space: nowrap }
+[data-layout=ledger] .l-table .btn { min-height: var(--l-row); padding: 0 1em; white-space: nowrap }
 [data-layout=ledger] .l-table .h-tag { display: none }
 [data-layout=ledger] .l-table > li:not(.l-head):focus-within { background: var(--l-raised) }
-[data-layout=ledger] .l-sort { min-height: 44px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; text-decoration: underline }
+[data-layout=ledger] .l-sort { min-height: var(--l-row); padding: 0 var(--l-s1); border: 0; background: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; text-decoration: underline }
 [data-layout=ledger] [aria-sort=ascending] .l-sort::after { content: " \2191" }
 [data-layout=ledger] [aria-sort=descending] .l-sort::after { content: " \2193" }
 @media (min-width: 1000px) {
-  [data-layout=ledger] #app:has(> #detail:not([hidden])) { grid-template-columns: minmax(0, 1fr) 300px; column-gap: 24px }
+  [data-layout=ledger] #app:has(> #detail:not([hidden])) { grid-template-columns: minmax(0, 1fr) 300px; column-gap: var(--l-s5) }
   [data-layout=ledger] #app > * { grid-column: 1 }
   [data-layout=ledger] #app > #detail { grid-column: 2; grid-row: 1 / span 9; align-self: start; position: sticky; top: 12px }
 }
@@ -378,5 +395,151 @@
 [data-layout] .l-place > .l-box .l-choices { border: 0; padding: 0 }
 [data-layout] .l-place > .l-box .l-choices legend { padding: 0 0 var(--l-s1) }
 /* marked early (site/earlymark.js): a game under its bar says so on its card, in the look's own colours */
-[data-layout] .early-mark { display: flex; align-items: center; gap: 8px; margin: 2px 0; font-size: .9375rem; color: var(--l-muted) }
-[data-layout] .early-badge { padding: 1px 8px; border: 1px solid var(--l-muted); border-radius: 999px; font-weight: 700; font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--l-accent) }
+[data-layout] .early-mark { display: flex; align-items: center; gap: var(--l-s2); margin: 2px 0; font-size: .9375rem; color: var(--l-muted) }
+[data-layout] .early-badge { padding: 1px var(--l-s2); border: 1px solid var(--l-muted); border-radius: 999px; font-weight: 700; font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--l-accent) }
+
+/* ---- the shared parts (docs/plans/launcher-themes.md 4.7), drawn by every theme ---- */
+/* status marks (ruling 167.9): what this computer knows, each a shape as well as a colour, and never without words beside it.
+   Your turn: accent, a diamond. Live now: success, a filled circle. Waiting: muted ink, a ring. Needs you: danger, a square. */
+.l-mark { display: inline-block; flex: none; width: 10px; height: 10px; vertical-align: middle; box-shadow: var(--l-mring, 0 0 transparent) }
+.l-mark[data-mark=turn] { background: var(--l-accent); rotate: 45deg; scale: .85 }
+.l-mark[data-mark=live] { background: var(--l-success); border-radius: 50% }
+.l-mark[data-mark=wait] { border: 2px solid var(--l-muted); border-radius: 50% }
+.l-mark[data-mark=need] { background: var(--l-danger) }
+.l-mark-none { visibility: hidden }
+:root[data-layout][data-ring~=turn] .l-mark[data-mark=turn], :root[data-layout][data-ring~=live] .l-mark[data-mark=live], :root[data-layout][data-ring~=wait] .l-mark[data-mark=wait], :root[data-layout][data-ring~=need] .l-mark[data-mark=need] { --l-mring: 0 0 0 1px var(--l-ink) }
+.l-mark-at { display: inline-flex; align-items: center; gap: var(--l-s1) }
+.l-mark-at[hidden] { display: none }
+.l-mark-words { color: var(--l-muted); font: 400 var(--l-t1)/1.2 var(--l-fu) }
+.l-list .l-mark-at { position: absolute; top: calc(50% - 7px); right: var(--l-s3) }
+.l-list a { position: relative }
+@media (forced-colors: active) {
+  /* the system's colours hold, and the shapes still tell the marks apart */
+  .l-mark[data-mark] { forced-color-adjust: none; background: CanvasText; border-color: CanvasText }
+  .l-mark[data-mark=wait] { background: none }
+}
+
+/* At the table: the side panel (Hall and Rooms). Its rows are links to where each thing is */
+.l-rail[hidden], .l-side[hidden] { display: none !important }
+.l-side { display: grid; align-content: start; gap: var(--l-s3); padding: var(--l-s4) var(--l-s3); background: var(--l-surface); border-left: var(--l-edge); min-width: 0 }
+[data-layout] .l-side h2 { padding: 0 var(--l-s2); font: 700 var(--l-t1)/1.2 var(--l-fu); letter-spacing: .08em; text-transform: uppercase; color: var(--l-muted) }
+.l-marks { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none }
+.l-mark-row { display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: var(--l-s2); padding-left: var(--l-s2); color: var(--l-muted) }
+.l-mark-row a { display: grid; align-content: center; min-height: var(--l-row); padding: var(--l-s1) var(--l-s2); border-radius: var(--l-r); color: var(--l-ink); text-decoration: none; overflow-wrap: anywhere }
+.l-mark-row a:hover { background: var(--l-hover); color: var(--l-ink) }
+.l-mark-row b { font: 700 var(--l-t2)/1.25 var(--l-fu) }
+.l-mark-line { color: var(--l-muted); font: 400 var(--l-t1)/1.3 var(--l-fu) }
+
+/* row actions: in the quiet layouts a row's actions show on hover and on keyboard focus, and always on touch. Never hover alone */
+[data-layout] .l-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--l-s2) }
+[data-layout] .h-save .l-acts .btn { margin-top: 0 }
+[data-layout] .h-save .btn.small { min-height: var(--l-row) }
+:is([data-layout=hall], [data-layout=grid]) .h-save .l-acts { opacity: 0 }
+:is([data-layout=hall], [data-layout=grid]) .h-save:is(:hover, :focus-within) .l-acts { opacity: 1 }
+@media (hover: none), (any-pointer: coarse) { :is([data-layout=hall], [data-layout=grid]) .h-save .l-acts { opacity: 1 } }
+@media (prefers-reduced-motion: no-preference) { [data-layout] .l-acts { transition: opacity var(--l-dur) } }
+
+/* the toast: word from elsewhere, bottom right (bottom left where the side panel shows). It never takes the keyboard */
+.l-toasts { position: fixed; z-index: 40; right: var(--l-s4); bottom: var(--l-s4); display: grid; gap: var(--l-s2); width: min(24rem, calc(100vw - 2 * var(--l-s4))); pointer-events: none }
+.l-toasts:empty { display: none }
+.l-toast { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--l-s2) var(--l-s3); padding: var(--l-s3) var(--l-s4); background: var(--l-raised); color: var(--l-ink); border: var(--l-edge); border-left: 4px solid var(--l-accent); border-radius: var(--l-r); box-shadow: var(--l-sh); font-family: var(--l-fu) }
+.l-toast[data-mark=need] { border-left-color: var(--l-danger) }
+.l-toast p { flex: 1 1 12rem; margin: 0 }
+.l-toast-x { min-height: 44px; padding: 0 var(--l-s3); border: var(--l-bw) solid var(--l-muted); border-radius: var(--l-r); background: none; color: var(--l-ink); font: 700 var(--l-t2)/1 var(--l-fu); cursor: pointer }
+:root[data-layout][data-contrast=more] .l-toast { box-shadow: none; border-width: 2px }
+@keyframes l-toast-in { from { opacity: 0; translate: 0 8px } }
+@media (prefers-reduced-motion: no-preference) { [data-layout] .l-toast { animation: l-toast-in .2s ease-out } }
+@media (forced-colors: active) { .l-toast { border: 2px solid CanvasText } }
+
+/* the rail of games: a monogram for each, its name in full beside it (Gallery Wall) or read only (Hall and Rooms) */
+.l-rail-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none }
+.l-rail a { position: relative; color: var(--l-ink); text-decoration: none }
+.l-mono { display: grid; place-items: center; flex: none; background: var(--l-raised); border: var(--l-edge); border-radius: var(--l-r); color: var(--l-ink); font: 700 .875rem/1 var(--l-fu); letter-spacing: .04em }
+
+/* 6. Hall and Rooms: the rail of games, the places as a list, the room, and At the table. The panel folds away under
+   1000 px; under 720 px the rail goes and the places are Side Rail's bottom bar */
+@media (min-width: 720px) {
+  :root[data-layout=hall] body { display: grid; grid-template-columns: 64px 232px minmax(0, 1fr); grid-template-rows: auto auto 1fr }
+  [data-layout=hall] .lk-standing { grid-column: 1 / -1; grid-row: 1 }
+  [data-layout=hall] .l-rail { grid-column: 1; grid-row: 2 / span 2; background: var(--l-ground); border-right: var(--l-edge) }
+  [data-layout=hall] .top { grid-column: 2; grid-row: 2; border-right: var(--l-edge) }
+  [data-layout=hall] .top .in { padding-inline: var(--l-s4) }
+  [data-layout=hall] .brand { white-space: normal; font-size: 1.125rem; line-height: 1.15 }
+  [data-layout=hall] .l-nav { grid-column: 2; grid-row: 3; padding: var(--l-s3) var(--l-s2); border-bottom: 0; border-right: var(--l-edge) }
+  [data-layout=hall] .l-list { position: sticky; top: var(--l-s3); flex-direction: column; flex-wrap: nowrap; gap: 2px }
+  [data-layout=hall] .h-main { grid-column: 3; grid-row: 2 / span 2 }
+  [data-layout=hall] .l-side { display: none }
+}
+@media (min-width: 1000px) {
+  :root[data-layout=hall]:not([data-panel=hide]) body { grid-template-columns: 64px 232px minmax(0, 1fr) 272px }
+  :root[data-layout=hall]:not([data-panel=hide]) .l-side { display: grid; grid-column: 4; grid-row: 2 / span 2 }
+  :root[data-layout=hall]:not([data-panel=hide]) .l-side > * { position: sticky; top: var(--l-s4) }
+  :root[data-layout=hall]:not([data-panel=hide]) .l-toasts { right: auto; left: var(--l-s4) }
+}
+@media (max-width: 719.98px) { [data-layout=hall] :is(.l-rail, .l-side) { display: none } }
+[data-layout=hall][data-panel=hide] .l-side { display: none }
+[data-layout=hall] .l-rail-list { position: sticky; top: 0; align-items: center; gap: var(--l-s2); padding: var(--l-s3) 0 }
+[data-layout=hall] .l-rail a { display: grid; place-items: center; width: calc(var(--l-row) + 4px); height: calc(var(--l-row) + 4px); border-radius: var(--l-r) }
+[data-layout=hall] .l-mono { width: calc(var(--l-row) - 4px); height: calc(var(--l-row) - 4px) }
+[data-layout=hall] .l-rail-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+[data-layout=hall] .l-rail .l-mark-at { position: absolute; right: 2px; bottom: 2px }
+[data-layout=hall] .l-rail .l-mark { box-shadow: var(--l-mring, 0 0 transparent), 0 0 0 3px var(--l-ground) }
+[data-layout=hall] .l-rail a:hover .l-mono { border-color: var(--l-accent) }
+[data-layout=hall] .l-rail a[aria-current=page] .l-mono { box-shadow: 0 0 0 2px var(--l-ground), 0 0 0 4px var(--l-accent) }
+/* the places: quiet rows, the current one a soft wash of the accent, bold, with an edge where the wash is too faint */
+@media (min-width: 720px) {
+  [data-layout=hall] .l-list a { padding: 0 var(--l-s3); border: 0; font-weight: 400 }
+  [data-layout=hall] .l-list a:hover { background: var(--l-hover) }
+  [data-layout=hall] .l-list a:is([aria-current=page]) { background: var(--l-wash); box-shadow: none; font-weight: 700 }
+  :root[data-wash=raised][data-layout=hall] .l-list a:is([aria-current=page]) { box-shadow: inset 3px 0 0 var(--l-accent) }
+  [data-layout=hall] .l-list .l-name { font-weight: inherit }
+}
+[data-layout=hall] #app { gap: var(--l-s5) }
+
+/* 7. Gallery Wall: the games as a list beside the places, the library as a wall of covers, and the chosen game in a pane
+   beside it. Under 1000 px the pane folds away and a cover opens the game's page, as the Ledger's rows do */
+@media (min-width: 720px) {
+  :root[data-layout=grid] body { display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr }
+  [data-layout=grid] .lk-standing { grid-column: 1 / -1; grid-row: 1 }
+  [data-layout=grid] .top { grid-column: 1; grid-row: 2; border-right: var(--l-edge) }
+  [data-layout=grid] .top .in { padding-inline: var(--l-s4) }
+  [data-layout=grid] .brand { white-space: normal; font-size: 1.125rem; line-height: 1.15 }
+  [data-layout=grid] .l-rail { grid-column: 1; grid-row: 3; padding: var(--l-s3) var(--l-s2) 0; background: var(--l-surface); border-right: var(--l-edge) }
+  [data-layout=grid] .l-nav { grid-column: 1; grid-row: 4; padding: var(--l-s3) var(--l-s2); border-bottom: 0; border-right: var(--l-edge) }
+  [data-layout=grid] .l-list { flex-direction: column; flex-wrap: nowrap; gap: 2px }
+  [data-layout=grid] .h-main { grid-column: 2; grid-row: 2 / span 3 }
+}
+@media (max-width: 719.98px) { [data-layout=grid] .l-rail { display: none } }
+[data-layout=grid] .l-rail::before, [data-layout=grid] .l-nav::before { display: block; padding: 0 var(--l-s2) var(--l-s1); color: var(--l-muted); font: 700 var(--l-t1)/1.2 var(--l-fu); letter-spacing: .08em; text-transform: uppercase }
+[data-layout=grid] .l-rail::before { content: "Library" / "" }
+@media (min-width: 720px) { [data-layout=grid] .l-nav::before { content: "Places" / "" } }
+[data-layout=grid] .l-rail-list { gap: 2px }
+[data-layout=grid] .l-rail a { display: flex; align-items: center; gap: var(--l-s2); min-height: var(--l-row); padding: 2px var(--l-s2); border-radius: var(--l-r); font: 400 var(--l-t2)/1.2 var(--l-fu) }
+[data-layout=grid] .l-mono { width: 28px; height: 28px }
+[data-layout=grid] .l-rail-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere }
+[data-layout=grid] :is(.l-rail, .l-list) a:hover { background: var(--l-hover); color: var(--l-ink) }
+[data-layout=grid] :is(.l-rail, .l-list) a[aria-current=page] { background: var(--l-wash); border-color: transparent; box-shadow: inset 3px 0 0 var(--l-accent); font-weight: 700 }
+[data-layout=grid] .l-list a { padding: 0 var(--l-s3); border: 0 }
+/* the covers: the picture large, the name under it; what each is and where it stands are in the pane */
+[data-layout=grid] :is(.h-games, .h-earlies) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--l-s3) }
+[data-layout=grid] .h-games .h-pic { aspect-ratio: 4 / 3 }
+[data-layout=grid] .h-games .h-body { gap: var(--l-s1); padding: var(--l-s3) }
+[data-layout=grid] .h-games .h-body h3 { font-size: var(--l-t4) }
+[data-layout=grid] .h-games :is([data-cell=about], .h-state) { display: none }
+[data-layout=grid] .h-games .btn { min-height: var(--l-row); margin-top: var(--l-s2) }
+[data-layout=grid] .h-early { padding: var(--l-s2) var(--l-s3); background: var(--l-surface); border: var(--l-edge); border-radius: var(--l-r) }
+[data-layout=grid] :is(.h-games, .h-earlies) > li[data-chosen] > :is(.h-game, *) { border-color: var(--l-accent); box-shadow: 0 0 0 1px var(--l-accent) }
+[data-layout=grid] .h-earlies > li[data-chosen] { border-color: var(--l-accent); box-shadow: inset 3px 0 0 var(--l-accent) }
+@media (min-width: 1000px) {
+  [data-layout=grid] #app:is([data-view=home], [data-view=library]):has(> #detail:not([hidden])) { grid-template-columns: minmax(0, 1fr) 300px; column-gap: var(--l-s5) }
+  [data-layout=grid] #app > * { grid-column: 1 }
+  [data-layout=grid] #app > #detail { grid-column: 2; grid-row: 1 / span 9; align-self: start; position: sticky; top: var(--l-s3) }
+}
+[data-layout=grid] #app:not([data-view=home]):not([data-view=library]) > #detail { display: none }
+@media (max-width: 999.98px) { [data-layout=grid] #app > #detail { display: none } }
+.l-pane-pic { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: calc(var(--l-r) / 2) }
+.l-detail .l-pane-kind { color: var(--l-accent); font: 700 var(--l-t1)/1.2 var(--l-fu); letter-spacing: .08em; text-transform: uppercase }
+.l-detail .l-pane-state { color: var(--l-ink); font-weight: 700 }
+.l-pane-acts { display: flex; flex-wrap: wrap; gap: var(--l-s2); margin: 0 }
+/* Hall and Rooms and Gallery Wall leave the room narrower: the hero and What is new stack until the window is very wide */
+@media (min-width: 1000px) and (max-width: 1599.98px) { :is([data-layout=hall], [data-layout=grid]) .l-top:has(> .l-new:not([hidden])) { grid-template-columns: minmax(0, 1fr) } }
