@@ -42,7 +42,7 @@ import { listable, openHanded, pickSave, wayIn } from "./savelist.js";
 import { addSave, listSaves, readSave, removeSave } from "./storysaves.js";
 import { checkPack } from "../src/story/plugins.js";
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
-import { backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } from "./realm.js";
+import { RELATION, backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } from "./realm.js";
 // phase 4 hook: storage that says when it is full (site/keep.js), solo missions (site/missions.js), the accept step and "Fiction" (site/accept.js)
 import { keeper } from "./keep.js";
 import { fatten, slim } from "../src/story/keep.js";
@@ -398,7 +398,6 @@ function importHash() {
 addEventListener("hashchange", importHash);
 
 // ---- map views: countries in their own colours, friends and foes of the player, or might ----
-const RELATION = { you: "#d3dbe4", alliance: "#4f9a6b", defence: "#5fa08a", trade: "#4a7fa8", war: "#c9553f", none: "#4b5354" };
 function viewColour(code) {
   if (!state || view === "countries") return colourOf(code);
   { const c = viewFill(view, X, code); if (c) return c; } // features hook: stability, fronts, land changed, claims, spheres, what you know
@@ -1480,6 +1479,7 @@ async function start() {
   // presets hook: a kept game opens on its own world; anything else starts on the real one
   try { if (!(await enter(kept?.state?.world))) await enter(); } catch (e) { toast(`${e.message} Capo needs its web address, not a file opened by double-click.`); return; }
   map = worldMap($("map"), world, { owner: ownerOf, name, colour: viewColour, pick: card, picked: () => picked, mine: () => state?.player, tint: (id) => viewTint(view, X, id), // features hook: tint
+    landTint: (base) => Math.max(base, 0.78), // beta-1 review S5: on the lit map each owner's colour lies clearly over the land, in every view
     year: () => (state ? Number(String(state.date).slice(0, 4)) : 9999), // figures hook: the era of the sculpted ships
     // 3D hook: fronts as lines, and capitals, armies, fleets, air wings and commanders as pieces, all read off the state
     wars: () => (state ? state.wars.map((w) => w.pair.split("|")) : []),

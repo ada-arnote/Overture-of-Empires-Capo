@@ -236,6 +236,10 @@ export function cardMore(p, x) {
 }
 
 // ---- map views ----
+/** Friends and foes: the player's own land pale, each kind of treaty its own colour, war red, everyone else dim, so the view
+ *  reads at a glance as different from the countries' own colours (beta-1 review S5). */
+export const RELATION = { you: "#e8eef5", alliance: "#2f9e5b", defence: "#63b39a", trade: "#3f7fc0", war: "#d2402b", none: "#3a4144" };
+const RELATION_KEY = [["you", "your country"], ["alliance", "an alliance with you"], ["defence", "a defence treaty with you"], ["trade", "a trade treaty with you"], ["war", "at war with you"], ["none", "no treaty"]];
 const MUTE = "#39434a", MINE = "#5b6a74", STATE = ["#b2452f", "#c98a3c", "#5d6b6e", "#4d8f77", "#3f9a5c"], TIER = ["#2a3236", "#6a6447", "#4a7fa8", "#d3dbe4"];
 export const VIEWS = {
   fronts: ["Map: war fronts", { yours: ["#dfe5ec", "your side of a front"], foe: ["#c9553f", "your enemy's side"], other: ["#d9a43a", "other wars"] }],
@@ -281,7 +285,7 @@ export function viewsInit(select, x, shown) {
   select.after(box);
   Object.assign(document.getElementById("card").style, { maxHeight: "calc(100dvh - 300px)", overflowY: "auto" }); // a long card scrolls inside itself, never off the screen
   const draw = () => {
-    const v = VIEWS[shown()], g = x.g(), small = matchMedia("(max-width: 640px)").matches;
+    const v = shown() === "relations" ? ["", Object.fromEntries(RELATION_KEY.map(([k, w]) => [k, [RELATION[k], w]]))] : VIEWS[shown()], g = x.g(), small = matchMedia("(max-width: 640px), (max-height: 500px)").matches;
     box.replaceChildren();
     if (!v || !g) { box.style.display = "none"; return; }
     for (const [, [colour, words]] of Object.entries(v[1])) {
@@ -289,7 +293,8 @@ export function viewsInit(select, x, shown) {
       Object.assign(dot.style, { display: "inline-block", width: "10px", height: "10px", marginRight: "6px", borderRadius: "2px", background: colour || "linear-gradient(90deg, #8a5fb5, #cfd6da)" });
       item.append(dot, words); box.append(item);
     }
-    Object.assign(box.style, { display: "block", top: small ? "auto" : "118px", bottom: small ? "276px" : "auto" });
+    // on a phone the legend sits above the map view menu, at the left, clear of the zoom buttons
+    Object.assign(box.style, { display: "block", top: small ? "auto" : "118px", bottom: small ? (matchMedia("(max-width: 640px)").matches ? "128px" : "140px") : "auto", left: small ? "8px" : "auto", right: small ? "auto" : "8px" });
   };
   select.addEventListener("change", draw);
   return draw;
