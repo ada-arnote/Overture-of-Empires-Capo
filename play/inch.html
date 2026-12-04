@@ -425,6 +425,10 @@ body.bf.fold:not(.side) #act .tray { position: static; flex: none; align-self: s
 body.bf.fold:not(.side) #act .tray::before { transform: rotate(-135deg) translate(-1px, -1px) }
 body.bf.fold:not(.side) #act > :not(.tray, #status, #choice, #after, #dice, #ahead), body.bf.fold:not(.side) #act #choice > :not(.go) { display: none !important }
 body.bf.fold:not(.side) #act > #choice:not([hidden]) { display: contents }
+/* An Inch of Ink's live panel sits in #choice: folded, only its Send stays, in the slim bar with the end row */
+body.bf.fold:not(.side) #act #choice > #live { display: contents !important }
+body.bf.fold:not(.side) #act #live > :not(#live-go) { display: none !important }
+body.bf.fold:not(.side) #act #live-go { width: auto; margin: 0; flex: none }
 body.bf.fold:not(.side) #act #status { flex: 0 1 auto; min-width: 6em; max-width: 30em; margin: 0; font-size: var(--fs-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 body.bf.fold:not(.side) #act #dice { margin: 0; flex: none } body.bf.fold:not(.side) #act #dice svg { width: 26px; height: 26px }
 body.bf.fold:not(.side) #act :is(#choice > .go, #after) { position: static; flex: none; margin: 0; padding: 0; background: none; box-shadow: none; flex-wrap: nowrap }
