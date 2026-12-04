@@ -16,6 +16,8 @@ import { hush, hushed, noteOffers, offerBook, offerCard, quietOffer, seenGood, v
 const SEA = [70, 116, 140], TILE = [[226, 196, 96], [176, 206, 214], [196, 120, 82], [228, 226, 214]], WASTEG = [150, 140, 120];
 /** styles hook: the goods' colours in the style worn (Traditional gives the genre's own), for the hexes, the key and the hand alike. Looks only. */
 const worn = () => { try { return localStorage.getItem(STYLE_KEY); } catch { return null; } }, tiles = (st = worn()) => groundOf(st, "glass", "goods", TILE);
+/** styles hook: the goods' symbols in a style (Traditional: a rock on ore and a tree on lumber), or null for our own. Looks only. */
+const marks = (st) => groundOf(st, "glass", "glyphs", null);
 const KINDS = { route: "Route", depot: "Depot", town: "Town", harbour: "Harbour", plan: "Plan", trade: "Trade", use: "Play a plan", answer: "Answer the offer", spoil: "Spoilage", toll: "Toll gate" };
 const PLAN = { harvest: "Harvest: two each of the two goods you hold least", works: "Works: two free routes", toll: "Toll: move the gate and take a good", seal: "Seal: a point" };
 const AWARDS = { road: "Great Road", warden: "Toll Warden" };
@@ -326,7 +328,7 @@ createTable({
       era: "medieval", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
       cells: b.cells, rough: none, sea, picture, terrain: (i) => (sea[i] ? 1 : p.good[i] === WASTE ? 6 : [2, 4, 3, 5][p.good[i]]), ground: (i, st) => (sea[i] ? groundOf(st, "glass", "sea", SEA) : p.good[i] === WASTE ? groundOf(st, "glass", "waste", WASTEG) : tiles(st)[p.good[i]]),
       owner: () => b.cells.map(() => NONE),
-      reading: { goods: (i) => (p.land[i] && p.good[i] !== WASTE ? p.good[i] : -1), colours: tiles(), key: GOODS.map((name, k) => ({ name, rgb: tiles()[k] })), bold: true }, // reading hook (p10-reading); bold: routes and buildings large and outlined in every look
+      reading: { goods: (i) => (p.land[i] && p.good[i] !== WASTE ? p.good[i] : -1), glyphs: marks, get colours() { return tiles(); }, get key() { return GOODS.map((name, k) => ({ name, rgb: tiles()[k], glyph: marks(worn())?.[k] })); }, bold: true }, // styles hook: asked again when the style changes // reading hook (p10-reading); bold: routes and buildings large and outlined in every look
       pieces() {
         const q = T.match.position, out = [], joins = links(q);
         q.land.forEach((l, at) => {

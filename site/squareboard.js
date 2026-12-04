@@ -3,7 +3,7 @@
 // hand held over its place as a ghost, the places it fits outlined, stewards in their seats' colours. Drag to move,
 // the wheel or two fingers to zoom, a tap to choose a place. Nothing here is drawn from a picture file.
 import { KINDS } from "../src/games/tile/tiles.js";
-import { wear } from "../src/map/style.js";
+import { STYLE_KEY, groundOf, wear } from "../src/map/style.js";
 
 const C = { meadow: "#93ad62", meadow2: "#86a157", lane: "#efe4c6", laneEdge: "#9c8763", town: "#d2b48a", wall: "#6c5235", roof: "#a9543a", roof2: "#8a4330", well: "#4f7690", stone: "#a19e96", grid: "rgba(40, 30, 18, .45)", flag: "#2f5f9e", spot: "rgba(255, 236, 170, .85)" };
 const MID = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]], CORNER = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -66,13 +66,17 @@ export const TINTS = [[255, 214, 90], [110, 200, 255], [255, 130, 200], [170, 25
 export function wedges(k, f) {
   return KINDS[k].feats[f].halves.map((h) => { const e = h >> 1, a = CORNER[e], b = CORNER[(e + 1) % 4], t = (h & 1) * 0.5; return [mix(a, b, t), mix(a, b, t + 0.5), [0.5, 0.5]]; });
 }
-/** Paint one tile, of side 1, into a context already moved and scaled to it. tint(f): a meadow feature's overlay colour, or none. */
-export function paintTile(g, k, r, tint = null) {
+/** The style worn, kept for every game. */
+const worn = () => { try { return localStorage.getItem(STYLE_KEY) || "war"; } catch { return "war"; } };
+/** styles hook: the flat tiles' colours in a style: our own, with the style's own for this game over them (style.js lands.tile.flat). Looks only. */
+export const tileColours = (st = worn()) => { const f = groundOf(st, "tile", "flat", null); return f ? { ...C, ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, `rgb(${v})`])) } : C; };
+/** Paint one tile, of side 1, into a context already moved and scaled to it. tint(f): a meadow feature's overlay colour, or none. P: the colours. */
+export function paintTile(g, k, r, tint = null, P = tileColours()) {
   const K = KINDS[k], w = 1 / 64;
   g.save();
   g.translate(0.5, 0.5); g.rotate((r * Math.PI) / 2); g.translate(-0.5, -0.5);
-  g.fillStyle = C.meadow; g.fillRect(0, 0, 1, 1);
-  g.fillStyle = C.meadow2; // a few tufts, the same on every tile of a kind
+  g.fillStyle = P.meadow; g.fillRect(0, 0, 1, 1);
+  g.fillStyle = P.meadow2; // a few tufts, the same on every tile of a kind
   for (let i = 0; i < 5; i++) { const a = ((k * 7 + i * 13) % 17) / 17, b = ((k * 5 + i * 11) % 19) / 19; g.fillRect(0.1 + a * 0.8, 0.1 + b * 0.8, 0.05, 0.02); }
   // tile hook: the meadows overlay, under the lanes and towns
   if (tint) K.feats.forEach((F, f) => { const rgb = F.kind === "meadow" && tint(f); if (!rgb) return; g.fillStyle = `rgba(${rgb}, .55)`; for (const [a, b, c] of wedges(k, f)) { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.closePath(); g.fill(); } });
@@ -82,22 +86,22 @@ export function paintTile(g, k, r, tint = null) {
     g.beginPath();
     if (F.edges.length === 2) { const [a, b] = F.edges.map((e) => MID[e]); g.moveTo(...a); g.quadraticCurveTo(...bend(F.edges), ...b); }
     else { const end = F.gate >= 0 ? mix([0.5, 0.5], MID[K.feats[F.gate].edges[0]], 0.5) : [0.5, 0.5]; g.moveTo(...MID[F.edges[0]]); g.lineTo(...end); }
-    g.lineCap = "butt"; g.strokeStyle = C.laneEdge; g.lineWidth = 0.17; g.stroke();
-    g.strokeStyle = C.lane; g.lineWidth = 0.12; g.stroke();
+    g.lineCap = "butt"; g.strokeStyle = P.laneEdge; g.lineWidth = 0.17; g.stroke();
+    g.strokeStyle = P.lane; g.lineWidth = 0.12; g.stroke();
   }
-  if (ends >= 2 && !well) { g.fillStyle = C.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = C.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
+  if (ends >= 2 && !well) { g.fillStyle = P.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
   for (const F of K.feats) {
     if (F.kind !== "town") continue;
     townPath(g, F.edges);
-    g.fillStyle = C.town; g.fill();
-    g.strokeStyle = C.wall; g.lineWidth = 3 * w; g.stroke();
+    g.fillStyle = P.town; g.fill();
+    g.strokeStyle = P.wall; g.lineWidth = 3 * w; g.stroke();
     const [ax, ay] = anchorOf(k, K.feats.indexOf(F));
-    g.fillStyle = C.roof2; g.fillRect(ax - 0.17, ay - 0.04, 0.09, 0.07); g.fillRect(ax + 0.08, ay - 0.06, 0.08, 0.06);
-    if (F.market) { g.fillStyle = C.flag; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.17); g.lineTo(ax + 0.13, ay + 0.06); g.closePath(); g.fill(); g.strokeStyle = C.wall; g.lineWidth = 2 * w; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.22); g.stroke(); }
+    g.fillStyle = P.roof2; g.fillRect(ax - 0.17, ay - 0.04, 0.09, 0.07); g.fillRect(ax + 0.08, ay - 0.06, 0.08, 0.06);
+    if (F.market) { g.fillStyle = P.flag; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.17); g.lineTo(ax + 0.13, ay + 0.06); g.closePath(); g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.22); g.stroke(); }
   }
-  if (well) { g.beginPath(); g.arc(0.5, 0.5, 0.12, 0, 7); g.fillStyle = C.stone; g.fill(); g.strokeStyle = C.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.arc(0.5, 0.5, 0.065, 0, 7); g.fillStyle = C.well; g.fill(); }
+  if (well) { g.beginPath(); g.arc(0.5, 0.5, 0.12, 0, 7); g.fillStyle = P.stone; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.arc(0.5, 0.5, 0.065, 0, 7); g.fillStyle = P.well; g.fill(); }
   g.restore();
-  g.strokeStyle = C.grid; g.lineWidth = w; g.strokeRect(0, 0, 1, 1);
+  g.strokeStyle = P.grid; g.lineWidth = w; g.strokeRect(0, 0, 1, 1);
 }
 /** A steward in a seat's colour: standing on a lane, town or well, lying down in a meadow. */
 function paintSteward(g, [x, y], rgb, lying, size) {
@@ -163,12 +167,12 @@ export function squareBoard(T, stage, o) {
     const { laid, men, last } = o.state(), s = view.s;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    const M = o.meadows?.() || null; // tile hook: the meadows overlay
+    const M = o.meadows?.() || null, P = tileColours(); // tile hook: the meadows overlay; styles hook: the tiles' colours in the style worn
     cloth(laid, s);
     const tileAt = (x, y, k, r, alpha = 1, grow = 1, tint = null) => {
       const [sx, sy] = toScreen(x + 0.5, y + 0.5), n = s * grow;
       if (sx < -n || sy < -n || sx > W + n || sy > H + n) return;
-      g.save(); g.globalAlpha = alpha; g.setTransform(dpr * n, 0, 0, dpr * n, dpr * (sx - n / 2), dpr * (sy - n / 2)); paintTile(g, k, r, tint); g.restore();
+      g.save(); g.globalAlpha = alpha; g.setTransform(dpr * n, 0, 0, dpr * n, dpr * (sx - n / 2), dpr * (sy - n / 2)); paintTile(g, k, r, tint, P); g.restore();
     };
     let t = 1;
     if (drop) { t = Math.min(1, (now - drop) / 240); if (t < 1) raf = requestAnimationFrame(draw); else drop = null; }
@@ -192,7 +196,7 @@ export function squareBoard(T, stage, o) {
   }
   /** The cloth the countryside lies on (p63): the style's baize, a hem past the ring of places, a rule round it and a soft shadow. */
   function cloth(laid, s) {
-    const xs = laid.map((t) => t[0]), ys = laid.map((t) => t[1]), hem = 0.45, st = wear("war").table;
+    const xs = laid.map((t) => t[0]), ys = laid.map((t) => t[1]), hem = 0.45, st = wear(worn(), "day", null, "tile").table; // styles hook: the style's cloth, or its own for this game
     const [ax, ay] = toScreen(Math.min(...xs) - 1 - hem, Math.min(...ys) - 1 - hem), [bx, by] = toScreen(Math.max(...xs) + 2 + hem, Math.max(...ys) + 2 + hem);
     const box = (x0, y0, x1, y1, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x0, y0, x1 - x0, y1 - y0, r); else g.rect(x0, y0, x1 - x0, y1 - y0); };
     g.save();

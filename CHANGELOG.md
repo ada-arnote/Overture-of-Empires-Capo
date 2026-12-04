@@ -4,6 +4,8 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- **The Traditional look, fixed and filled in (test builds):** choosing "Our own" under Words and look now takes the Traditional board style off again (unless you chose another style since). Under Traditional, Grain and Glass shows a rock on ore and a tree on lumber, in place of our goblet and salt crystal, on the hexes, the ports and the key; its flat board for devices without WebGL takes the Traditional colours too. The Island Fable fills owned land with its owner's colour, patterns kept over it. The four early games get their own Traditional looks: Margins of Trust a printed map on a blue cloth, Hedge and Highway a sunny countryside on a wooden board, the stacking game a pale wooden board with ruled lines, The Garden a pale wooden board on a red cloth. Looks only: rules, saves and replays are unchanged.
+
 ## v0.12.0 (2026-12-04): the board first, livelier tables, and Capo deep without an AI
 
 **Players**

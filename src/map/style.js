@@ -35,7 +35,8 @@ const WAR = {
   // the cloth, the line round it, and the wood: how bright, how far toned to one colour (tone); grid: faint lines on the table
   table: { baize: [14, 27, 51], rule: [184, 196, 212], wood: [0.8, 0.35], tone: [77, 48, 31], grid: 0 },
   seats: "standard", // the seat colours this style shows until the player chooses (SEATS)
-  // a game's own ground colours, by game and role ({ glass: { sea: rgb, goods: [rgb, ...] } }); a game keeps its own where none is given (groundOf)
+  // a game's own ground colours, by game and role ({ glass: { sea: rgb, goods: [rgb, ...] } }); a game keeps its own where none is given (groundOf).
+  // A game's entry may also give its own table and surface (only the values it changes), laid over the style's on that game's board (wear)
   lands: {},
   // lamplight: what changes when the page is in its Lamplight theme (any of the keys above; tables and surfaces as a whole)
   lamp: { sun: [-0.9, -0.5, 0.9], amb: [0.46, 0.12, 0.78], grade: [1.05, 0.94, 0.8, 0.22] },
@@ -122,13 +123,27 @@ export const STYLES = {
     lands: {
       // settle and trade: grain yellow, ore grey, brick red, lumber green for our four goods (Grain, Glass, Clay, Salt), matching the
       // Traditional words (src/skins/skins.js: glass ore, clay brick, salt lumber); desert sand for waste
-      glass: { sea: [56, 120, 190], goods: [[236, 196, 58], [150, 152, 158], [198, 92, 60], [52, 128, 62]], waste: [222, 202, 150] },
+      // glyphs: each good's symbol under those names (src/map/glyphs.js): the ear of wheat, a rock for ore, the bricks, a tree for lumber
+      glass: { sea: [56, 120, 190], goods: [[236, 196, 58], [150, 152, 158], [198, 92, 60], [52, 128, 62]], waste: [222, 202, 150], glyphs: [0, 4, 2, 5] },
       // world conquest: each continent its own flat colour, on a pale blue sea
       banners: { sea: [126, 172, 214], continents: [[232, 204, 84], [124, 178, 92], [222, 138, 76], [164, 130, 192], [214, 112, 112], [176, 136, 96], [96, 170, 186], [200, 196, 96], [222, 150, 186], [140, 160, 210]] },
-      // hex island war: plain green land, blue sea
-      fable: { sea: [52, 112, 184], shallow: [84, 144, 204], land: [[118, 178, 82], [118, 178, 82], [118, 178, 82]] },
+      // hex island war: plain green land, blue sea; fill: owned land in its owner's flat colour, not a rim (seat patterns stay over it)
+      fable: { sea: [52, 112, 184], shallow: [84, 144, 204], land: [[118, 178, 82], [118, 178, 82], [118, 178, 82]], fill: 1 },
       // real-time territory: flat solid fills
       inch: { sea: [70, 130, 196], land: [[224, 224, 216], [224, 224, 216], [224, 224, 216]], hill: [176, 172, 160] },
+      // secret orders: a classic printed map, pale cream land lightly tinted by its holder (tint: how much), a clear blue sea, on a dark blue cloth with a pale rule
+      margins: { land: [[240, 230, 204], [232, 220, 190]], sea: [92, 156, 212], shore: [40, 82, 128], tint: 0.5, cloth: [34, 62, 104], rule: [214, 224, 238] },
+      // tile laying: a sunny countryside, bright green fields, pale sandy roads, tan towns in brown walls, red roofs; the tiles on a plain
+      // wooden board. pal: the tabletop's colours by name (src/map/tilemodels.js TILE_SLOT); flat: the flat board's (site/squareboard.js)
+      tile: {
+        pal: { meadow: [108, 164, 62], grass: [90, 146, 52], lane: [240, 230, 200], cobble: [190, 172, 140], plaster: [230, 208, 162], wall: [150, 118, 84], roof: [184, 62, 44], water: [66, 128, 180], stone: [204, 200, 190], pine: [40, 104, 48], trunk: [112, 80, 50], earth: [124, 98, 66] },
+        flat: { meadow: [108, 164, 62], meadow2: [92, 148, 52], lane: [240, 230, 200], laneEdge: [150, 128, 92], town: [222, 192, 140], wall: [118, 86, 54], roof: [184, 62, 44], roof2: [148, 48, 34], well: [66, 128, 180], stone: [204, 200, 190] },
+        table: { baize: [176, 138, 92], rule: [244, 232, 204], tone: [150, 104, 62] },
+      },
+      // stacking: a pale wooden board with thin dark ruled lines between the cells, on a darker wooden table
+      stacking: { cells: [[222, 190, 138], [214, 181, 128], [228, 197, 146]], surface: { wood: 1, grain: 0, relief: 0.2, rim: [74, 48, 28, 0.8], edge: 0.8 }, table: { baize: [118, 82, 50], rule: [236, 220, 186], tone: [104, 68, 40] } },
+      // garden: a pale wooden board with a darker bed, a clear blue-green pond and thin lines between the cells, on a deep red cloth
+      garden: { soil: [[226, 196, 148], [218, 188, 138], [232, 203, 156]], bed: [196, 156, 104], water: [86, 150, 172], surface: { wood: 1, grain: 0, rim: [96, 64, 36, 0.55] }, table: { baize: [120, 40, 36], rule: [236, 214, 170], tone: [110, 72, 44] } },
     },
     lamp: { amb: [0.6, 0.1, 0.55], grade: [1.03, 0.97, 0.9, 0.12] },
   }),
@@ -139,8 +154,13 @@ export const STYLE_KEY = "capo-style";
 export const styleOf = (name) => STYLES[name] || STYLES.war;
 /** A game's own ground colour in a style: the style's (lands[game][role]) if it gives one, else the game's own. Looks only. */
 export const groundOf = (name, game, role, own) => styleOf(name).lands?.[game]?.[role] ?? own;
-/** A style as it is worn: in daylight as written, in lamplight with its lamp's values over it. */
-export const wear = (name, light = "day", pieces = null) => { const s = withPieces(styleOf(name), pieces); return light === "lamp" ? { ...s, ...s.lamp } : s; };
+/** The styles a board that only takes a game's own colours can wear: the default and every style with an entry for that game (any entry, with no game). */
+export const stylesFor = (game = "") => Object.entries(STYLES).filter(([k, v]) => k === "war" || (game ? v.lands?.[game] : Object.keys(v.lands || {}).length)).map(([k, v]) => [k, v.name]);
+/** A style as it is worn: in daylight as written, in lamplight with its lamp's values over it; on a game's board, with that game's own table and surface over those. */
+export const wear = (name, light = "day", pieces = null, game = "") => {
+  const s = withPieces(styleOf(name), pieces), lit = light === "lamp" ? { ...s, ...s.lamp } : s, own = game ? s.lands?.[game] : null;
+  return own && (own.table || own.surface) ? { ...lit, table: { ...lit.table, ...own.table }, surface: { ...lit.surface, ...own.surface } } : lit;
+};
 /** A style with another piece set: "models" the default (War table's), "tokens" the Traditional pack's simple tokens; anything
  *  else keeps the style's own. Only which models stand on the board changes (a skin file's pieces field, src/skins/skins.js). */
 export const withPieces = (s, pieces) => {

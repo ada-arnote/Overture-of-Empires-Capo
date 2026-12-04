@@ -3,7 +3,7 @@
 import { LOOKS, canDraw, canHigh, createBoard } from "../src/map/board.js";
 // tier hook: render quality, Flat, Standard or High (src/map/tier.js)
 import { firstKind, keepTier, kept as keeper, kindReady, markSlow, openTier, tierItems } from "./render.js";
-import { STYLES, STYLE_KEY } from "../src/map/style.js";
+import { STYLES, STYLE_KEY, stylesFor } from "../src/map/style.js";
 import { ICONS, RGB } from "./table.js";
 // reading hook (p10-reading)
 import { legend } from "../src/map/glyphs.js";
@@ -118,7 +118,7 @@ export function hexBoard(T, stage, o) {
     const where = new Map(o.pieces().map((p) => [p.at, p])), all = new Map();
     for (const p of o.pieces()) (all.get(p.at) || all.set(p.at, []).get(p.at)).push(p); // reading hook (p10-reading): every piece on a cell is read
     if (pat) svg.append(patterns(make, svg.viewBox.baseVal.width / Math.max(240, stage.clientWidth)));
-    const words = [], laid = [];
+    const words = [], laid = [], rimmed = typeof o.reading?.rim === "function" ? !!o.reading.rim(worn) : !!o.reading?.rim; // styles hook: a style may fill owned land instead
     // p60: the cells' middles, for the pieces drawn as shapes; on a board of fine cells, each place's middle cell, and shapes sized to the map
     const mids = new Map();
     list.forEach(([q, r], k) => { const i = o.fine ? o.fine.of[k] : k; if (i >= 0 && (!o.fine || o.fine.mid[i] === k)) mids.set(i, [W * (q + r / 2), S * 1.5 * r]); });
@@ -127,7 +127,7 @@ export function hexBoard(T, stage, o) {
       const i = o.fine ? o.fine.of[k] : k, x = W * (q + r / 2), y = S * 1.5 * r;
       if (i < 0) return;
       const s = owner[i], p = !o.fine || o.fine.mid[i] === k ? where.get(i) : null, rim = o.fine && s >= 0 ? `rgb(${RGB[s]})` : o.fine ? `rgb(${ground(i)})` : "#12171a";
-      const ring = o.reading?.rim && s >= 0, corner = (k, f = 1) => { const a = (Math.PI / 180) * (60 * k - 90); return `${x + S * f * Math.cos(a)},${y + S * f * Math.sin(a)}`; }; // reading hook (p10-reading): rim, not flood
+      const ring = rimmed && s >= 0, corner = (k, f = 1) => { const a = (Math.PI / 180) * (60 * k - 90); return `${x + S * f * Math.cos(a)},${y + S * f * Math.sin(a)}`; }; // reading hook (p10-reading): rim, not flood
       const g = make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k)).join(" "), fill: `rgb(${s < 0 || ring ? ground(i) : RGB[s]})`, stroke: rim, "stroke-width": 2 });
       if (ring) laid.push(make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k, 0.86)).join(" "), fill: "none", stroke: `rgb(${RGB[s]})`, "stroke-width": 5, "pointer-events": "none" }));
       const over = pat && s >= 0 ? make("polygon", { points: g.getAttribute("points"), fill: `url(#seat-${s % 6})`, "pointer-events": "none" }) : null;
@@ -137,7 +137,7 @@ export function hexBoard(T, stage, o) {
       const lines = !o.fine || o.fine.mid[i] === k ? stillLines(all.get(i)) : []; // reading hook (p10-reading); p60: a place of fine cells is written once, at its middle
       // p60: on a wide map of small hexes (An Inch of Ink's world) the words grow with the map, with a pale edge, so they can be read
       for (const [words2, rise, px] of lines) { const t = make("text", { x, y: y + rise * grow, "text-anchor": "middle", "font-size": px * grow, "font-weight": 700, fill: "#12171a", ...(grow > 1 ? { stroke: "rgba(253,246,228,.9)", "stroke-width": px * grow * 0.16, "paint-order": "stroke" } : {}), "pointer-events": "none" }); t.textContent = words2; words.push(t); }
-      const text = lines.length ? "" : (p ? (p.kind === "army" ? String(p.count) : p.kind === "tower" ? `${p.count}⌂` : "▲".repeat(p.rank || 0)) : o.fine ? "" : s >= 0 && !o.reading?.rim ? String(s + 1) : o.rough[i] ? "∧" : ""); // reading hook (p10-reading)
+      const text = lines.length ? "" : (p ? (p.kind === "army" ? String(p.count) : p.kind === "tower" ? `${p.count}⌂` : "▲".repeat(p.rank || 0)) : o.fine ? "" : s >= 0 && !rimmed ? String(s + 1) : o.rough[i] ? "∧" : ""); // reading hook (p10-reading)
       // p60: on a world of fine cells the counts are sized to the map, with a pale edge
       if (text) { const t = make("text", { x, y: y + (o.fine ? fineSize * 0.35 : 6), "text-anchor": "middle", "font-size": o.fine ? fineSize : p ? 15 : 14, "font-weight": 700, fill: "#12171a", ...(o.fine ? { stroke: "rgba(253,246,228,.9)", "stroke-width": fineSize * 0.16, "paint-order": "stroke" } : {}), "pointer-events": "none" }); t.textContent = p && p.kind === "army" && p.seat >= 0 ? `${"◆●■★▲♥"[p.seat]}${text}` : text; words.push(t); }
     });
@@ -165,10 +165,11 @@ export function hexBoard(T, stage, o) {
   return {
     get looks() { return b ? Object.entries(LOOKS).map(([k, v]) => [k, v.name]) : []; },
     get look() { return b?.look; },
-    /** The styles a board can wear, the one it wears, and a change of style (kept for every game). */
-    get styles() { return b ? Object.entries(STYLES).map(([k, v]) => [k, v.name]) : []; },
-    get style() { return b?.styleName; },
-    setStyle(k) { try { localStorage.setItem(STYLE_KEY, k); } catch { /* this visit only */ } if (STYLES[k]) worn = k; b?.setStyle(k); if (!b && svg) still(); },
+    /** The styles a board can wear, the one it wears, and a change of style (kept for every game). The still picture takes only a
+     *  style's ground colours, so it offers the styles that have some (Traditional's genre colours on a device without WebGL). */
+    get styles() { return b ? Object.entries(STYLES).map(([k, v]) => [k, v.name]) : stylesFor(); },
+    get style() { return b ? b.styleName : worn; },
+    setStyle(k) { try { localStorage.setItem(STYLE_KEY, k); } catch { /* this visit only */ } if (STYLES[k]) worn = k; if (key) key.replaceChildren(...legend(o.reading.key).childNodes); /* the key's colours and symbols follow the style */ b?.setStyle(k); if (!b && svg) still(); },
     setLook: (k) => { if (k !== "flat" && tier === "flat") tier = "standard"; b?.setLook(k); }, // a tilted look chosen leaves Flat
     /** tier hook: the render qualities this page offers ([value, name]), the one in force, and a change (kept for every game). */
     get qualities() { return b ? tierItems(kind) : []; },

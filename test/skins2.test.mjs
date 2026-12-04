@@ -20,10 +20,30 @@ test("a skin's look is put on once, on a board that has it", () => {
   assert.equal(wearSkin([["paper", "Paper"]]), null, "a board without the style waits");
   assert.equal(localStorage.getItem(WORN_KEY), null);
   assert.equal(wearSkin(STYLES), "traditional", "the next board with it wears it");
+  localStorage.setItem("capo-style", "traditional"); // as the board's setStyle keeps it
   assert.equal(wearSkin(STYLES), null, "only once: a board style chosen later stays");
   setSkin("ours");
-  assert.equal(wearSkin(STYLES), null, "back to our own keeps the look");
+  assert.equal(wearSkin([["paper", "Paper"]]), null, "a board without the default waits too");
+  assert.equal(wearSkin([["war", "War table"], ...STYLES]), "war", "back to our own takes the Traditional look off: the default style again");
   assert.equal(localStorage.getItem(WORN_KEY), "ours");
+  assert.equal(wearSkin([["war", "War table"], ...STYLES]), null, "once");
+});
+
+test("back to our own keeps a board style the player chose by hand since", () => {
+  localStorage.clear(); setTestSkins(true); setSkin("traditional");
+  const all = [["war", "War table"], ["campaign", "Campaign map"], ...STYLES];
+  assert.equal(wearSkin(all), "traditional");
+  localStorage.setItem("capo-style", "campaign"); // chosen in Board style afterwards
+  setSkin("ours");
+  assert.equal(wearSkin(all), null, "the player's own choice stays");
+  assert.equal(localStorage.getItem(WORN_KEY), "ours");
+  setSkin("traditional");
+  assert.equal(wearSkin(all), "traditional");
+  localStorage.setItem("capo-style", "traditional");
+  setTestSkins(false);
+  assert.equal(wearSkin(all), null, "a kept test skin waits while test skins are off, as before");
+  setTestSkins(true); setSkin("ours");
+  assert.equal(wearSkin(all), "war");
 });
 
 test("a kept test skin waits while test skins are off, and marks nothing", () => {
