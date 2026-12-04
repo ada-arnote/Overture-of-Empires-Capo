@@ -45,3 +45,17 @@ export function inventedBundle(world, o = {}) {
     assets: o.geometry === false ? { cover: { mode: "embedded" } } : { regionsGeojson: { mode: "embedded", data: { type: "FeatureCollection", features } }, cover: { mode: "embedded" } },
   };
 }
+
+/**
+ * An invented stand-in for the other game's stock world map file, made from our own map: every province of
+ * maps/world.json becomes one region with a made-up id ("FAK.<n>_1"), its owner our country's name, in longitude and
+ * latitude. One sea region with no owner. Nothing here comes from another game or from any boundary set.
+ */
+export function inventedStockMap(world) {
+  const features = ourProvinces(world).map((p, i) => ({
+    type: "Feature", properties: { id: `FAK.${i}_1`, owner: world.countries[world.provinces[i].country], gid0: "FAK", name: `Fake ${i}`, typeId: "land" },
+    geometry: { type: "Polygon", coordinates: p.rings.map((ring) => [...ring, ring[0]].map(([x, y]) => unmiller(x, y, world.width).map(r4))) },
+  }));
+  features.push({ type: "Feature", properties: { id: "SEA.1_1", owner: "", gid0: "SEA", name: "Open sea", typeId: "water" }, geometry: { type: "Polygon", coordinates: [[[-40, 0], [-30, 0], [-30, 10], [-40, 10], [-40, 0]]] } });
+  return { type: "FeatureCollection", features };
+}

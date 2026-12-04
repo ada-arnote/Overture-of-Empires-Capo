@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-foq/H1390gCC2KqkpYPfqO595tzHcfzcEExHRhgV+JA='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ftqPdW6CBzqSPoyY3T3f0mJ8GwmQ2B4XbPkq7dVYrCw='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -8624,7 +8624,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "ca8a476b";
+const BUILD = "aa1ee0b2";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -11903,7 +11903,7 @@ const before = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
  * A safe copy of an untrusted value: refused key names left out, nesting, lists and strings cut, and the whole held
  * to CAP.chars and CAP.nodes (more throws). Each cut is noted, up to CAP.notes notes.
  */
-function safeCopy(v, notes = []) {
+function safeCopy(v, notes = [], root = "bundle") {
   let chars = 0, nodes = 0;
   const note = (s) => { if (notes.length < CAP.notes) notes.push(s); };
   const walk = (x, depth, at) => {
@@ -11933,7 +11933,47 @@ function safeCopy(v, notes = []) {
     }
     return out;
   };
-  return walk(v, 0, "bundle");
+  return walk(v, 0, root);
+}
+
+/**
+ * The other game's stock world map, as the player gives it from their own copy of that game (plan 5.3): a GeoJSON
+ * FeatureCollection, each feature with a string `id` and `owner` in its properties. Untrusted: copied under the same
+ * caps and refused key names as a bundle. Returns {ok: true, geo} or {ok: false, why}.
+ * Terms: the region ids and borders in that file come from a boundary set that may not be passed on or sold. So this
+ * file is read on the player's computer only, used for the one import, and never stored in the scenario, never sent
+ * anywhere. We ship no table from its ids to our provinces and no shape made from it.
+ */
+function readStockMap(raw, notes = []) {
+  const no = (why) => ({ ok: false, why });
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return no("That file is not the other game's world map. It should be a GeoJSON map file named regions.geojson.");
+  let geo;
+  try { geo = safeCopy(raw, notes, "world map"); } catch (e) { return no(`That world map file is too big to read safely (${e.message}).`); }
+  if (typeof geo.schema === "string") return no("That file is a scenario bundle, not the world map. Choose regions.geojson from your copy of the other game.");
+  if (geo.type !== "FeatureCollection" || !Array.isArray(geo.features) || !geo.features.length) return no("That file is not the other game's world map: it is not a GeoJSON map with regions in it.");
+  const props = geo.features.map((f) => dict(dict(f).properties));
+  // every region has an id; an owner is a name, or empty for land no one holds (and the sea)
+  if (!props.every((p) => typeof p.id === "string" && p.id && (p.owner == null || typeof p.owner === "string"))) return no("That file is not the other game's world map: each region in it should have an id and an owner.");
+  if (!props.some((p) => typeof p.owner === "string" && p.owner.trim())) return no("That file is not the other game's world map: no region in it has an owner.");
+  return { ok: true, geo };
+}
+
+/** Their regions with owners, from a map's features: the overrides win over each feature's own owner. Capped. */
+function regionsOf(geo, over, notes, addPolity) {
+  const regions = [];
+  let points = 0;
+  for (const f of list(geo.features)) {
+    if (regions.length >= CAP.regions) { notes.push(`map: cut to ${CAP.regions} regions`); break; }
+    const pr = dict(f?.properties), g = dict(f?.geometry), id = str(pr.id, 80) || `#${regions.length}`;
+    if (!["Polygon", "MultiPolygon"].includes(g.type) || !Array.isArray(g.coordinates)) continue;
+    const n = JSON.stringify(g.coordinates).split("],[").length;
+    if ((points += n) > CAP.points) { notes.push(`map: cut at ${CAP.points} points`); break; }
+    const owner = str(own(over, id) ? over[id] : pr.owner, 80);
+    if (!owner) continue;
+    regions.push({ id, owner, rings: g.coordinates });
+    addPolity(owner);
+  }
+  return regions.length ? regions : null;
 }
 
 /** A map asset's JSON, written inline or as base64 text; null when it cannot be read. */
@@ -11968,8 +12008,9 @@ function beatLine(line) {
 }
 
 /**
- * Read a bundle (already parsed JSON, untrusted). map: {countries: {code: name}} for the countries we know.
- * Returns {ok: false, why} or {ok: true, form, receipt}. The form is plain data; the receipt says what was kept,
+ * Read a bundle (already parsed JSON, untrusted). map: {countries: {code: name}} for the countries we know, and
+ * optionally stock: the other game's stock world map from the player's own file (parsed, untrusted; readStockMap),
+ * used only when the bundle has no map of its own. Returns {ok: false, why, stop?} or {ok: true, form, receipt}. The form is plain data; the receipt says what was kept,
  * what waits for a rewrite and what was dropped.
  */
 function readBundle(raw, map = { countries: {} }) {
@@ -12006,24 +12047,20 @@ function readBundle(raw, map = { countries: {} }) {
   // the map: their regions with owners, or none (then the stock world, never an empty map)
   const slot = dict(assets.regionsGeojson), geo = slot.mode === "default" ? null : assetJson(slot, notes);
   const over = dict(world.regionOwnershipOverrides);
-  let regions = null, points = 0;
-  if (geo) {
-    regions = [];
-    for (const f of list(geo.features)) {
-      if (regions.length >= CAP.regions) { notes.push(`map: cut to ${CAP.regions} regions`); break; }
-      const pr = dict(f?.properties), g = dict(f?.geometry), id = str(pr.id, 80) || `#${regions.length}`;
-      if (!["Polygon", "MultiPolygon"].includes(g.type) || !Array.isArray(g.coordinates)) continue;
-      const n = JSON.stringify(g.coordinates).split("],[").length;
-      if ((points += n) > CAP.points) { notes.push(`map: cut at ${CAP.points} points`); break; }
-      const owner = str(own(over, id) ? over[id] : pr.owner, 80);
-      if (!owner) continue;
-      regions.push({ id, owner, rings: g.coordinates });
-      addPolity(owner);
-    }
-    if (regions.length) keep("map: their regions, matched to our provinces by area"); else regions = null;
-  }
-  if (!regions) keep("map: none inside, so the stock world (our map's borders)");
-  const proj = world.projection, projection = { type: typeof proj === "string" ? str(proj, 40) : str(dict(proj).type, 40) || "mercator", laidOut: !!dict(proj).laidOut };
+  let regions = geo ? regionsOf(geo, over, notes, addPolity) : null, stock = false;
+  if (regions) keep("map: their regions, matched to our provinces by area");
+  else if (map?.stock) {
+    // no map inside: the other game's stock world, from the player's own file, read for this import only (readStockMap)
+    const s = readStockMap(map.stock, notes);
+    if (!s.ok) return { ...s, stop: "stock" };
+    regions = regionsOf(s.geo, over, notes, addPolity);
+    if (!regions) return { ok: false, stop: "stock", why: "That world map file has no regions this importer can read." };
+    stock = true;
+    keep("map: the other game's stock world, from your own file; not kept");
+  } else keep("map: none inside, so the stock world (our map's borders)");
+  const proj = world.projection;
+  // the stock world file is plain longitude and latitude, whatever the bundle says of its own drawing
+  const projection = stock ? { type: "lonlat", laidOut: false } : { type: typeof proj === "string" ? str(proj, 40) : str(dict(proj).type, 40) || "mercator", laidOut: !!dict(proj).laidOut };
 
   // owners as codes or names: format 1 writes codes, format 2 names; the owners themselves are checked too
   const format = m[2] ? 2 : 1, keys = Object.keys(polities);
@@ -12100,7 +12137,7 @@ function readBundle(raw, map = { countries: {} }) {
   }
   const form = {
     family: m[1], format, ownersAre, title, start: str(game.startDate || game.gameDate, 12), player, blurb, opening, rules, priority,
-    polities, codeOf, custom, regions, projection, claims, relations: scores, treaties, wars, power, beats, credit,
+    polities, codeOf, custom, regions, stock, projection, claims, relations: scores, treaties, wars, power, beats, credit,
     notes: Object.fromEntries(Object.entries(polities).filter(([, p]) => p.note).map(([k, p]) => [k, p.note])),
   };
   return { ok: true, form, receipt };
@@ -12223,7 +12260,7 @@ function toScenario(form, match, map = { countries: {} }) {
   return { ok: true, scenario: s, report };
 }
 
-$x.CAP = CAP; $x.REFUSED = REFUSED; $x.safeCopy = safeCopy; $x.readBundle = readBundle; $x.freshCode = freshCode; $x.BANDS = BANDS; $x.band = band; $x.foldTreaty = foldTreaty; $x.mightByRank = mightByRank; $x.keepCredit = keepCredit; $x.shareable = shareable; $x.toScenario = toScenario;
+$x.CAP = CAP; $x.REFUSED = REFUSED; $x.safeCopy = safeCopy; $x.readStockMap = readStockMap; $x.readBundle = readBundle; $x.freshCode = freshCode; $x.BANDS = BANDS; $x.band = band; $x.foldTreaty = foldTreaty; $x.mightByRank = mightByRank; $x.keepCredit = keepCredit; $x.shareable = shareable; $x.toScenario = toScenario;
 return $x; })({});
 $m[81] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -12274,16 +12311,25 @@ function planeOf(projection) {
   return null;
 }
 
-/** Said when a bundle has no map inside: it is set on its own game's stock world, which we do not read yet (plan 5.3). */
-const NO_MAP = "This bundle has no map inside it. It uses the other game's own world map, and reading that map waits on a check of its terms. For now, an import needs a bundle with its map inside.";
+/**
+ * Said when a bundle has no map inside: it is set on the other game's stock world. We ship nothing of that map; the
+ * player may choose its file from their own copy of the other game (plan 5.3), and the import goes on with it.
+ */
+const NO_MAP = "This bundle has no map inside it. It plays on the other game's own world map. If you have the other game, choose its world map file (regions.geojson) from your own copy. It is read here for this import only, sent nowhere and not kept.";
+/** The line the receipt shows when the map came from the player's own copy of the other game. */
+const STOCK_LINE = "Map: the other game's stock world, from your own file; not kept.";
 
 /**
- * A bundle (parsed JSON, untrusted) to a scenario on our map. map: ourMap(world).
+ * A bundle (parsed JSON, untrusted) to a scenario on our map. map: ourMap(world). stock: optional, the other game's
+ * stock world map (parsed GeoJSON, untrusted) from the player's own copy of that game, used when the bundle has no map.
+ * The stock map is matched like a bundle's own map and then let go: only owners and disputes on our provinces reach the
+ * scenario, never its region ids or shapes (its boundary set's terms forbid passing them on).
  * Returns {ok: false, why, stop?} or {ok: true, form, receipt, match, scenario, report}. stop is "no-map" when the bundle
- * has no geometry of its own. The scenario has passed checkScenario and the hard line.
+ * has no geometry of its own and no stock map was given, "stock" when the stock map given was refused.
+ * The scenario has passed checkScenario and the hard line.
  */
-function importBundle(raw, map) {
-  const r = readBundle(raw, { countries: map.countries });
+function importBundle(raw, map, stock = null) {
+  const r = readBundle(raw, { countries: map.countries, stock });
   if (!r.ok) return r;
   const { form, receipt } = r;
   if (!form.regions) return { ok: false, stop: "no-map", why: NO_MAP };
@@ -12293,6 +12339,7 @@ function importBundle(raw, map) {
   const match = matchAreas(map.provinces, form.regions, plane, ours);
   const made = toScenario(form, match, { countries: map.countries, home: map.home });
   if (!made.ok) return made;
+  if (form.stock) made.report.map = "stock-file";
   const done = finish(made.scenario, map);
   if (!done.ok) return done;
   return { ok: true, form, receipt, match, scenario: done.scenario, report: made.report };
@@ -12394,7 +12441,7 @@ async function rewrite(s, form, map, ask) {
   return { ok: true, scenario: back.scenario, calls, rewritten, kept, why };
 }
 
-$x.FILE_MOST = FILE_MOST; $x.ourProvinces = ourProvinces; $x.ourMap = ourMap; $x.planeOf = planeOf; $x.NO_MAP = NO_MAP; $x.importBundle = importBundle; $x.finish = finish; $x.DATA_LINE = DATA_LINE; $x.rewriteParts = rewriteParts; $x.cardPrompt = cardPrompt; $x.factsPrompt = factsPrompt; $x.readLines = readLines; $x.rewrite = rewrite;
+$x.FILE_MOST = FILE_MOST; $x.ourProvinces = ourProvinces; $x.ourMap = ourMap; $x.planeOf = planeOf; $x.NO_MAP = NO_MAP; $x.STOCK_LINE = STOCK_LINE; $x.importBundle = importBundle; $x.finish = finish; $x.DATA_LINE = DATA_LINE; $x.rewriteParts = rewriteParts; $x.cardPrompt = cardPrompt; $x.factsPrompt = factsPrompt; $x.readLines = readLines; $x.rewrite = rewrite;
 return $x; })({});
 $m[84] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -12828,9 +12875,11 @@ $m[80] = (($x) => {
 // rewritten or dropped, and whose work it is), optionally have the player's AI rewrite the prose, edit the title and
 // blurb, then save. Or write your own: a title, a date, a world, house rules and countries (src/import/owntext.js).
 // The file is read in this page and sent nowhere. With an AI, only the prose goes to it.
+// A bundle with no map inside plays on the other game's stock world: the player may choose that map file from their own
+// copy of the other game. It is read here for the one import, then let go: never saved in the scenario, never sent.
 // Your own text is a draft until it is saved as a scenario: kept in this page's memory and in this browser's storage
 // (DRAFT_KEY) as it is typed, so Back and closing the page lose nothing. Only Discard, asked first, throws it away.
-const { FILE_MOST, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[81];
+const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[81];
 const { bundleFromZip, isZip } = $m[84];
 const { OWN, OWN_CALLS, ownText } = $m[85];
 const { creditLine, creditWhere } = $m[33];
@@ -12925,12 +12974,45 @@ function importView(o) {
     }
     try { map = await ourWorld(); } catch (e) { say.textContent = e.message; return; }
     await frame();
+    run(raw, map, null);
+  };
+
+  /** Import the read bundle, with the stock world map when the player gave one; on no map, offer to choose it. */
+  function run(raw, map, stock) {
     let r;
-    try { r = importBundle(raw, map); } catch { r = { ok: false, why: "That bundle could not be read." }; }
-    if (!r.ok) { say.textContent = r.why; return; }
+    try { r = importBundle(raw, map, stock); } catch { r = { ok: false, why: "That bundle could not be read." }; }
+    if (!r.ok) {
+      say.textContent = r.why;
+      if (r.stop === "no-map" || r.stop === "stock") stockPicker(raw, map);
+      return;
+    }
     say.textContent = `Read: ${r.scenario.title}. Check the receipt, then save.`;
     receipt(r, map);
-  };
+  }
+
+  /** The second file: the other game's world map, from the player's own copy. Read here, used once, not kept. */
+  function stockPicker(raw, map) {
+    const world = el("input"); world.type = "file"; world.accept = ".geojson,.json,application/geo+json,application/json"; world.hidden = true;
+    world.setAttribute("aria-label", "The other game's world map file");
+    const go = button("Choose the other game's world map file (regions.geojson)", () => world.click(), "go");
+    world.onchange = async () => {
+      const f = world.files[0]; world.value = "";
+      if (!f) return;
+      if (f.size > FILE_MOST) { say.textContent = "That world map file is too big to read."; return; }
+      say.textContent = "Reading the world map and matching it to ours. This can take a few seconds.";
+      let stock;
+      try { stock = JSON.parse(new TextDecoder().decode(new Uint8Array(await f.arrayBuffer()))); } catch { say.textContent = "That file is not JSON, so it is not the other game's world map."; return; }
+      await frame();
+      run(raw, map, stock);
+      stock = null; // let go of the file: only the scenario made from it stays
+    };
+    const row = el("div", undefined, "row");
+    row.append(go, world);
+    shown.replaceChildren(el("h3", "The world map"),
+      el("p", "This bundle uses the other game's own world map, which we do not ship. If you have the other game, its world map is a file named regions.geojson in your copy of it.", "note"),
+      el("p", "The file is read here for this import only. It is sent nowhere, and it is not kept in the scenario.", "note"), row);
+    land(go);
+  }
 
   /** The receipt: the report card, what came across, the credit, the AI step, and the title, blurb and Save. */
   function receipt(r, map) {
@@ -12938,6 +13020,7 @@ function importView(o) {
     let s = r.scenario, calls = 0;
     const card = el("ul");
     const li = (t) => card.append(el("li", t));
+    if (r.form.stock) li(STOCK_LINE);
     li(`Provinces matched: ${m.matched} of ${m.provinces}.`);
     li(`Split between owners: ${m.split}. Each goes to the larger owner, and the split is kept as a dispute.`);
     if (m.unmatched.length) li(`Not matched: ${m.unmatched.length}. They are too small to measure on our map, or no region covers them. They keep our map's owner.`);

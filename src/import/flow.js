@@ -46,16 +46,25 @@ export function planeOf(projection) {
   return null;
 }
 
-/** Said when a bundle has no map inside: it is set on its own game's stock world, which we do not read yet (plan 5.3). */
-export const NO_MAP = "This bundle has no map inside it. It uses the other game's own world map, and reading that map waits on a check of its terms. For now, an import needs a bundle with its map inside.";
+/**
+ * Said when a bundle has no map inside: it is set on the other game's stock world. We ship nothing of that map; the
+ * player may choose its file from their own copy of the other game (plan 5.3), and the import goes on with it.
+ */
+export const NO_MAP = "This bundle has no map inside it. It plays on the other game's own world map. If you have the other game, choose its world map file (regions.geojson) from your own copy. It is read here for this import only, sent nowhere and not kept.";
+/** The line the receipt shows when the map came from the player's own copy of the other game. */
+export const STOCK_LINE = "Map: the other game's stock world, from your own file; not kept.";
 
 /**
- * A bundle (parsed JSON, untrusted) to a scenario on our map. map: ourMap(world).
+ * A bundle (parsed JSON, untrusted) to a scenario on our map. map: ourMap(world). stock: optional, the other game's
+ * stock world map (parsed GeoJSON, untrusted) from the player's own copy of that game, used when the bundle has no map.
+ * The stock map is matched like a bundle's own map and then let go: only owners and disputes on our provinces reach the
+ * scenario, never its region ids or shapes (its boundary set's terms forbid passing them on).
  * Returns {ok: false, why, stop?} or {ok: true, form, receipt, match, scenario, report}. stop is "no-map" when the bundle
- * has no geometry of its own. The scenario has passed checkScenario and the hard line.
+ * has no geometry of its own and no stock map was given, "stock" when the stock map given was refused.
+ * The scenario has passed checkScenario and the hard line.
  */
-export function importBundle(raw, map) {
-  const r = readBundle(raw, { countries: map.countries });
+export function importBundle(raw, map, stock = null) {
+  const r = readBundle(raw, { countries: map.countries, stock });
   if (!r.ok) return r;
   const { form, receipt } = r;
   if (!form.regions) return { ok: false, stop: "no-map", why: NO_MAP };
@@ -65,6 +74,7 @@ export function importBundle(raw, map) {
   const match = matchAreas(map.provinces, form.regions, plane, ours);
   const made = toScenario(form, match, { countries: map.countries, home: map.home });
   if (!made.ok) return made;
+  if (form.stock) made.report.map = "stock-file";
   const done = finish(made.scenario, map);
   if (!done.ok) return done;
   return { ok: true, form, receipt, match, scenario: done.scenario, report: made.report };

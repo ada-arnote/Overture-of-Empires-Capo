@@ -4,9 +4,11 @@
 // rewritten or dropped, and whose work it is), optionally have the player's AI rewrite the prose, edit the title and
 // blurb, then save. Or write your own: a title, a date, a world, house rules and countries (src/import/owntext.js).
 // The file is read in this page and sent nowhere. With an AI, only the prose goes to it.
+// A bundle with no map inside plays on the other game's stock world: the player may choose that map file from their own
+// copy of the other game. It is read here for the one import, then let go: never saved in the scenario, never sent.
 // Your own text is a draft until it is saved as a scenario: kept in this page's memory and in this browser's storage
 // (DRAFT_KEY) as it is typed, so Back and closing the page lose nothing. Only Discard, asked first, throws it away.
-import { FILE_MOST, finish, importBundle, ourMap, rewrite, rewriteParts } from "../src/import/flow.js";
+import { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } from "../src/import/flow.js";
 import { bundleFromZip, isZip } from "../src/import/zip.js";
 import { OWN, OWN_CALLS, ownText } from "../src/import/owntext.js";
 import { creditLine, creditWhere } from "../src/story/scenarios.js";
@@ -101,12 +103,45 @@ export function importView(o) {
     }
     try { map = await ourWorld(); } catch (e) { say.textContent = e.message; return; }
     await frame();
+    run(raw, map, null);
+  };
+
+  /** Import the read bundle, with the stock world map when the player gave one; on no map, offer to choose it. */
+  function run(raw, map, stock) {
     let r;
-    try { r = importBundle(raw, map); } catch { r = { ok: false, why: "That bundle could not be read." }; }
-    if (!r.ok) { say.textContent = r.why; return; }
+    try { r = importBundle(raw, map, stock); } catch { r = { ok: false, why: "That bundle could not be read." }; }
+    if (!r.ok) {
+      say.textContent = r.why;
+      if (r.stop === "no-map" || r.stop === "stock") stockPicker(raw, map);
+      return;
+    }
     say.textContent = `Read: ${r.scenario.title}. Check the receipt, then save.`;
     receipt(r, map);
-  };
+  }
+
+  /** The second file: the other game's world map, from the player's own copy. Read here, used once, not kept. */
+  function stockPicker(raw, map) {
+    const world = el("input"); world.type = "file"; world.accept = ".geojson,.json,application/geo+json,application/json"; world.hidden = true;
+    world.setAttribute("aria-label", "The other game's world map file");
+    const go = button("Choose the other game's world map file (regions.geojson)", () => world.click(), "go");
+    world.onchange = async () => {
+      const f = world.files[0]; world.value = "";
+      if (!f) return;
+      if (f.size > FILE_MOST) { say.textContent = "That world map file is too big to read."; return; }
+      say.textContent = "Reading the world map and matching it to ours. This can take a few seconds.";
+      let stock;
+      try { stock = JSON.parse(new TextDecoder().decode(new Uint8Array(await f.arrayBuffer()))); } catch { say.textContent = "That file is not JSON, so it is not the other game's world map."; return; }
+      await frame();
+      run(raw, map, stock);
+      stock = null; // let go of the file: only the scenario made from it stays
+    };
+    const row = el("div", undefined, "row");
+    row.append(go, world);
+    shown.replaceChildren(el("h3", "The world map"),
+      el("p", "This bundle uses the other game's own world map, which we do not ship. If you have the other game, its world map is a file named regions.geojson in your copy of it.", "note"),
+      el("p", "The file is read here for this import only. It is sent nowhere, and it is not kept in the scenario.", "note"), row);
+    land(go);
+  }
 
   /** The receipt: the report card, what came across, the credit, the AI step, and the title, blurb and Save. */
   function receipt(r, map) {
@@ -114,6 +149,7 @@ export function importView(o) {
     let s = r.scenario, calls = 0;
     const card = el("ul");
     const li = (t) => card.append(el("li", t));
+    if (r.form.stock) li(STOCK_LINE);
     li(`Provinces matched: ${m.matched} of ${m.provinces}.`);
     li(`Split between owners: ${m.split}. Each goes to the larger owner, and the split is kept as a dispute.`);
     if (m.unmatched.length) li(`Not matched: ${m.unmatched.length}. They are too small to measure on our map, or no region covers them. They keep our map's owner.`);
