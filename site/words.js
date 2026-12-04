@@ -14,7 +14,7 @@ export function wordsFor(app, touch) {
     keeper: app ? "The app" : "This browser", // what keeps them, at the start of a sentence
     site: app ? "the app" : "this site",
     brand: app ? "Overture of Empires" : "Overture of Empires: Capo",
-    home: app ? "home.html" : "./", // All games: the app's own Home, or the website's front page
+    home: app ? "../site/home.html" : "./", // All games: the app's own Home (from site/ and the built play/ copy alike), or the website's front page
   });
 }
 

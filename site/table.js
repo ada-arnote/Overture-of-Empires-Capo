@@ -64,6 +64,8 @@ const FAMILY = {
   inch: "real-time territory games played in a browser, where borders creep across a map as strength grows",
 };
 /** The save promise, said beside the save controls. */
+/** Where All games goes: the app's Home in the app; on the website, where the title page's own link goes (site/ and the built play/ copy differ). */
+const homeHref = () => { const w = wording(), a = document.querySelector("#title .links a[data-web]"); return w.app ? w.home : a?.dataset.web || w.home; };
 const SAVED = () => `Your games are kept only ${wording().here} and are never sent anywhere. Save to a file to keep a copy or move it.`;
 const familyLine = (key) => FAMILY[key] && `Inspired by the family of games such as ${FAMILY[key]}. Not affiliated with or endorsed by the makers of any of them: the rules text, names and art are our own.`;
 const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* files still work */ } };
@@ -786,7 +788,7 @@ export function createTable(G) {
     // what next: the same three in the same places every time, then two smaller ones
     const go = el("div", undefined, "go ends"), all = el("a", "All games", "quiet"), change = el("button", "Change setup", "quiet"), again = el("button", "Rematch", "main");
     const minor = el("div", undefined, "go minor"), look = el("button", "See the board", "text"), steps = el("button", "Step through the game", "text"), copyIt = el("button", "Copy result", "text"), text = resultText(G.title, rows);
-    all.href = wording().home; // words hook: the app's Home, or the website's front page
+    all.href = homeHref(); // words hook: the app's Home, or the website's front page
     change.type = again.type = look.type = steps.type = copyIt.type = "button";
     steps.onclick = () => { closeSheet(); panel(); moment(0); storyRange.focus(); };
     again.onclick = () => { closeSheet(); restart(); };
@@ -1165,7 +1167,7 @@ export function createTable(G) {
     const w = wording(), top = $("title").querySelector(".eyebrow")?.firstChild;
     if (top?.nodeType === 3) top.nodeValue = top.nodeValue.replace(/Overture of Empires(: Capo)?/, w.brand);
     document.title = document.title.replace(/Overture of Empires(: Capo)?$/, w.brand);
-    for (const a of $("title").querySelectorAll(".links a")) if (/^(\.\/|home\.html)$/.test(a.getAttribute("href"))) a.href = w.home;
+    for (const a of $("title").querySelectorAll(".links a")) if (/^(\.\/|\.\.\/site\/|(\.\.\/site\/)?home\.html)$/.test(a.getAttribute("href"))) { if (!a.dataset.web) a.dataset.web = a.getAttribute("href"); a.href = w.app ? w.home : a.dataset.web; }
   };
   brandWords();
   wordingReady().then(brandWords);
