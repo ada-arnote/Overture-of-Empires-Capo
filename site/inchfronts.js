@@ -106,14 +106,14 @@ function layer(stage) {
 /** Show these fronts on the moving board `b` (the board's place(i) gives a cell's point on the screen). `slot` maps a map cell to the
  *  board's; `rgb` the nations' colours; `names` their names; `h` your nation; `paused` holds the chevrons still. `borders`: your own
  *  borders (bordersAlong), each with what its plate says: { to, pairs, cells, mine, theirs, aim, send, out, in }; `left`: how far
- *  from the left edge a panel covers the map, so that no plate goes under it. */
-export function showFronts(b, stage, list, { slot, rgb, names, h, paused, borders = [], left = 0 }) {
+ *  from the left edge a panel covers the map, so that no plate goes under it; `say`: a plate's words in the skin's (site/words.js). */
+export function showFronts(b, stage, list, { slot, rgb, names, h, paused, borders = [], left = 0, say = (t) => t }) {
   board = b;
   clear = left;
   still = paused;
   if (!b || !stage) { clearFronts(); return; }
   fronts = list.map((f) => ({ ...f, at: f.pairs.map((c) => slot.get(c) ?? -1), rgb: rgb[f.by] || [200, 190, 170], name: f.by === h ? "You" : names[f.by], mine: f.to === h || f.by === h, on: f.to === h }));
-  edges = borders.map((e) => ({ ...e, at: e.pairs.map((c) => slot.get(c) ?? -1), rgb: e.to === NONE ? null : rgb[e.to] || [200, 190, 170], you: rgb[h] || [240, 230, 210], name: e.to === NONE ? "Empty land" : names[e.to] }));
+  edges = borders.map((e) => ({ ...e, at: e.pairs.map((c) => slot.get(c) ?? -1), rgb: e.to === NONE ? null : rgb[e.to] || [200, 190, 170], you: rgb[h] || [240, 230, 210], name: e.to === NONE ? say("Empty land") : names[e.to] }));
   layer(stage);
   drawnAt = "";
   if (!queued) { queued = true; requestAnimationFrame(draw); }
@@ -234,7 +234,7 @@ function borderPlates(tags, W, H) {
     cx /= pts.length / 2; cy /= pts.length / 2;
     let x = pts[0], y = pts[1];
     for (let j = 2; j < pts.length; j += 2) if (Math.hypot(pts[j] - cx, pts[j + 1] - cy) < Math.hypot(x - cx, y - cy)) { x = pts[j]; y = pts[j + 1]; }
-    const empty = e.to === NONE, head = empty ? "Empty land" : `You ${e.mine}  vs  ${e.name} ${e.theirs}`, foot = e.send || (e.in ? `${e.name} pushes at you: ${e.in}` : e.out ? `Your push: ${e.out}` : "");
+    const empty = e.to === NONE, head = empty ? e.name : `You ${e.mine}  vs  ${e.name} ${e.theirs}`, foot = e.send || (e.in ? `${e.name} pushes at you: ${e.in}` : e.out ? `Your push: ${e.out}` : ""); // the empty side's name and the send line come in the skin's words
     ctx.font = `700 ${big}px system-ui,"Segoe UI",sans-serif`;
     const w1 = ctx.measureText(head).width;
     ctx.font = `600 ${big - 1}px system-ui,"Segoe UI",sans-serif`;

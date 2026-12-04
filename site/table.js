@@ -79,6 +79,17 @@ const homeHref = () => { const w = wording(), a = document.querySelector("#title
 /** What Play does while Choose your own is open. */
 const OWN = "Play starts the game as chosen below.";
 const SAVED = () => `Your games are kept only ${wording().here} and are never sent anywhere. Save to a file to keep a copy or move it.`;
+// test hook (ruling 81): with test skins on (site/words.js), the rules description and How to play name the Traditional rule set's
+// inspiration once, as plain attribution: never in a title, button, share card, file name or picture. The stacking game and The
+// Garden name only the family (ruling 91).
+const INSPIRED_BY = {
+  banners: "Risk", inch: "Territorial.io and OpenFront.io", glass: "Catan", fable: "Slay", margins: "Diplomacy", tile: "Carcassonne",
+  stacking: "the family of stacking chess-like games", garden: "the family of garden-harmony tile games",
+};
+/** The test caption for a game's Traditional rules, or "" when test skins are off or the game names none. */
+export const inspiredCaption = (key, on = testSkins()) => (on && Object.hasOwn(INSPIRED_BY, key) ? `Traditional (inspired by ${INSPIRED_BY[key]})` : "");
+/** Lines kept as written under every skin: who the rules are inspired by, and whose they are not. */
+export const attribution = (t) => /\binspired by\b|\bNot affiliated with\b|^Not a copy\b/i.test(t);
 const familyLine = (key) => FAMILY[key] && `Inspired by the family of games such as ${FAMILY[key]}. Not affiliated with or endorsed by the makers of any of them: the rules text, names and art are our own.`;
 const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* files still work */ } };
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -962,7 +973,8 @@ export function createTable(G) {
   function showLog() { const o = el("ol"); o.id = "log"; o.reversed = true; o.append(...log.slice().reverse().map((t) => el("li", t))); sheet("What happened", log.length ? o : el("p", "Nothing yet."), "Close", "paper"); }
   function rules() {
     const u = el("ul"), kin = G.family || familyLine(G.key);
-    u.append(...G.rules(T.demo ? setup.style === "classic" : T.match.position.classic, T.demo ? null : T.match.position).map((t) => el("li", t)));
+    const classic = T.demo ? setup.style === "classic" : T.match.position.classic, caption = classic ? inspiredCaption(G.key) : "";
+    u.append(...(caption ? [plain("li", caption, "test-caption")] : []), ...G.rules(classic, T.demo ? null : T.match.position).map((t) => (attribution(t) ? plain("li", t) : el("li", t)))); // skins hook: the attribution lines stay as written; test hook: the inspiration, named once
     sheet("How to play", withOldNote(kin ? (() => { const box = el("div"); box.append(u, el("p", kin, "about")); return box; })() : u, T.demo ? null : T.match.game, G.game), "Close", "paper"); // rules shelf: a note atop an older game's help
   }
   /** One menu, the same in every table game: Game, Settings, Link play, About. */
@@ -1093,7 +1105,9 @@ export function createTable(G) {
     radio($("count"), many.map((n) => ({ value: n, label: String(n) })), setup.seats, (v) => { setup.seats = v; titleCard(); });
     radio($("style"), Object.entries(STYLES).filter(([k]) => sets.includes(k)).map(([value, label]) => ({ value, label, own: true, note: value === "coda" ? "coming soon" : undefined, soon: value === "coda" })), setup.style, (v) => { if (v === setup.style) return; setup.style = v; titleCard(); if (v !== "coda") attract(); });
     const soon = setup.style === "coda";
-    $("about").replaceChildren(...(none ? [WHY] : (setup.style === "coda" ? CAMPAIGNS : G.about[setup.style]).split("\n")).map((x) => plain("span", x))); // skins hook: the "inspired by" lines stay as written. gate hook: a game the target leaves out says why
+    for (const t of document.querySelectorAll("#title .tag")) { t.dataset.own ??= t.textContent; t.textContent = skinned(t.dataset.own); } // skins hook: the line under the title in the skin's words
+    const caption = !none && setup.style === "classic" ? inspiredCaption(G.key) : "";
+    $("about").replaceChildren(...(none ? [WHY] : (setup.style === "coda" ? CAMPAIGNS : G.about[setup.style]).split("\n")).map((x) => (attribution(x) ? plain("span", x) : el("span", x))), ...(caption ? [plain("span", caption, "test-caption")] : [])); // skins hook: the "inspired by" and "not affiliated" lines stay as written, the rest in the skin's words; test hook: the inspiration, named once. gate hook: a game the target leaves out says why
     for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || none || !!G.alone?.(setup.style, setup.extra);
     // gate hook: a game the target leaves out keeps Play in reach, marked unavailable, and says why under it
     if (none) { $("quick").setAttribute("aria-disabled", "true"); $("quick").setAttribute("aria-describedby", "preset"); } else { $("quick").removeAttribute("aria-disabled"); $("quick").removeAttribute("aria-describedby"); }
@@ -1310,7 +1324,7 @@ export function createTable(G) {
   };
   brandWords();
   // skins hook: the app says whether it is a test build only now, so a kept test skin is worn and said from here on
-  wordingReady().then(() => (testSkins() ? syncSkins(bridge) : 0)).then(() => { brandWords(); if (currentSkin().id === "ours") return; board?.setPieces?.(skinPieces()); const st = board && wearSkin(board.styles); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
+  wordingReady().then(() => (testSkins() ? syncSkins(bridge) : 0)).then(() => { brandWords(); if (currentSkin().id === "ours") { if (testSkins() && !(T.match && !T.demo)) titleCard(); return; } board?.setPieces?.(skinPieces()); const st = board && wearSkin(board.styles); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
   apply();
   titleCard();
   resumeButton();

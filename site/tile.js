@@ -186,6 +186,7 @@ const TABLE = createTable({
     radio($("tiles"), p.row.flatMap((kk, i) => (p.row.indexOf(kk) === i ? [{ value: i, label: kindName(kk) }] : [])), pick, (v) => { pick = v; at = null; put = NONE; rot = 0; T.refresh(); });
     radio($("wheres"), places.map((c) => ({ value: c.join(), label: placeName(c), note: (() => { const n = mine.filter((m) => m.put === NONE && same(m.at, c)).length; return `${n} ${n === 1 ? "way" : "ways"}`; })() })), at ? at.join() : null, (v) => { at = v.split(",").map(Number); put = NONE; T.refresh(); });
     const none = { value: NONE, label: "No steward", note: p.home[s] ? `${p.home[s]} at home` : "none at home" };
+    $("men-cap").textContent = skinned("Steward"); // the heading over the list, in the same words as the list
     radio($("men"), [none, ...posts.map((m) => ({ value: m.put, label: `${FEATURE[KINDS[k].feats[m.put].kind][0].toUpperCase()}${FEATURE[KINDS[k].feats[m.put].kind].slice(1)}, ${sideOf(k, rot, m.put)}`, note: featureNote(p, at[0], at[1], k, rot, m.put) }))], put, (v) => { put = v; T.refresh(); });
     $("men").hidden = $("men-cap").hidden = !at;
     $("preview").replaceChildren(...(move ? [previewOf(T, p, move).text] : []));

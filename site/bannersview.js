@@ -79,13 +79,14 @@ export function shiftLine(s, p, names, by) {
 // ---- the hand ----
 /**
  * The hand at a glance: how many of each kind, and the best set to hand in. { count: [drums, horns, banners, crowns], line, best }
+ * suit(k, many): a suit's name, one or many (the page gives the skin's words).
  * best: { cards, worth } or null.
  */
-export function handView(p, seat) {
+export function handView(p, seat, suit = (k, many) => (many ? `${SUITS[k]}s` : SUITS[k])) {
   const hand = p.hands[seat], count = [0, 0, 0, 0];
   for (const c of hand) count[suitOf(p, c)]++;
   const sets = setsOf(p, seat).map((cards) => ({ cards, worth: setWorth(p, seat, cards) })).sort((x, y) => y.worth - x.worth);
-  const best = sets[0] ?? null, kinds = count.flatMap((n, k) => (n ? [plural(n, SUITS[k])] : []));
+  const best = sets[0] ?? null, kinds = count.flatMap((n, k) => (n ? [plural(n, suit(k), suit(k, true))] : []));
   const line = !hand.length ? "No cards. Take a province in your turn to draw one." : `${plural(hand.length, "card")}: ${listed(kinds)}. ${best ? `A set is ready, worth ${best.worth}.` : "No set yet: three alike, or one of each."}`;
   return { count, line, best };
 }

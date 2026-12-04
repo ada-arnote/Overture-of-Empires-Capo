@@ -10,7 +10,11 @@ import { $, ICONS, NAMES, RGB, createTable, el, radio, sheet, toast } from "./ta
 import { hexBoard } from "./hexboard.js";
 import { groundOf } from "../src/map/style.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-import { wording, skinned } from "./words.js";
+import { wording, skinned, term } from "./words.js";
+/** A card suit in the skin's words: one card's (Drum) or many (Drums). The skin names them "drum suit" and so on, so a place or a
+ *  banner that shares the word keeps it. */
+const SUIT_KEYS = ["drum suit", "horn suit", "banner suit", "crown"];
+const suitName = (k, many = false) => term(many ? (k === 3 ? "crowns" : `${SUIT_KEYS[k]}s`) : SUIT_KEYS[k], many ? `${SUITS[k]}s` : SUITS[k]);
 // motion hook
 import { bannersDice } from "./motion.js";
 // legacy hook: campaigns (early), behind "Campaign (early)" in the setup
@@ -183,14 +187,14 @@ function tally(T) {
 const words = (g, p) => { const b = boardOf(p); return g.kind === "lands" ? `Hold ${g.lands.map((k) => b.lands[k]).join(" and ")} whole.` : g.kind === "share" ? `Hold ${g.many} provinces.` : g.kind === "strong" ? `Hold ${g.many} provinces with 3 or more on each.` : `Put ${NAMES[g.seat]} out. If someone else does, hold ${Math.ceil((p.owner.length * 45) / 100)} provinces.`; };
 /** The cards in hand, and the sets that can be handed in. */
 function cards(T) {
-  const p = T.match.position, s = p.seat, hand = p.hands[s], box = $("hand"), view = handView(p, s);
+  const p = T.match.position, s = p.seat, hand = p.hands[s], box = $("hand"), view = handView(p, s, suitName);
   // p65: the hand at a glance: a line that counts each kind and says the best set's worth, then the cards, grouped by kind
   const sorted = [...hand].sort((x, y) => suitOf(p, x) - suitOf(p, y) || x - y);
-  box.replaceChildren(...(hand.length ? [el("p", skinned(view.line), "handsum")] : []), ...sorted.map((c) => { const k = suitOf(p, c), at = c < p.owner.length ? c : -1, b = el(at < 0 ? "span" : "button", at < 0 ? "Crown: any" : `${SUITS[k]}: ${nameOf(p, at)}${p.owner[at] === s ? ", yours" : ""}`); b.dataset.suit = String(k); if (at >= 0) { b.type = "button"; b.onclick = () => T.board.light([at], {}); } return b; }));
+  box.replaceChildren(...(hand.length ? [el("p", skinned(view.line), "handsum")] : []), ...sorted.map((c) => { const k = suitOf(p, c), at = c < p.owner.length ? c : -1, b = el(at < 0 ? "span" : "button", at < 0 ? "Crown: any" : `${suitName(k)}: ${nameOf(p, at)}${p.owner[at] === s ? ", yours" : ""}`); b.dataset.suit = String(k); if (at >= 0) { b.type = "button"; b.onclick = () => T.board.light([at], {}); } return b; }));
   if (p.goals) { const b = el("button", "Your secret goal"); b.type = "button"; b.onclick = () => sheet("Your secret goal", el("p", `${words(p.goals[s], p)} It counts at the start of your turn.`)); box.append(b); }
   box.hidden = !box.children.length;
   const sets = (p.phase === "place" ? setsOf(p, s) : []).sort((x, y) => setWorth(p, s, y) - setWorth(p, s, x)); // the best set first
-  $("trades").replaceChildren(...sets.map((list, i) => { const b = el("button", list.map((c) => SUITS[suitOf(p, c)]).join(", "), i ? "" : "best"); b.type = "button"; b.append(el("small", `hand in for ${setWorth(p, s, list)}`)); b.onclick = () => { if (T.ready()) T.play({ do: "trade", cards: list }); }; return b; }));
+  $("trades").replaceChildren(...sets.map((list, i) => { const b = el("button", list.map((c) => suitName(suitOf(p, c))).join(", "), i ? "" : "best"); b.type = "button"; b.append(el("small", `hand in for ${setWorth(p, s, list)}`)); b.onclick = () => { if (T.ready()) T.play({ do: "trade", cards: list }); }; return b; }));
 }
 // ---- the guided first game: Traditional on a small archipelago, against one gentle bot ----
 const has = (ev, ...kinds) => ev.some((e) => kinds.includes(e.kind));
@@ -279,6 +283,7 @@ const T = createTable({
     return box;
   },
   cellsOf, goalOf, landOf, choose, thinking, lesson: LESSON,
+  landText: (c, goal) => `${c}, goal ${goal}`, // the goal said as one: "14/46" read as a map of 46 provinces
   about: {
     classic: "Traditional: inspired by Risk.\nThe standard world-conquest rules as players know them, on our own world map: all land dealt out, place your armies, attack with up to 3 dice against up to 2, move once, cards in sets for more armies (put a player out and you take theirs), and play until one player holds 80% of the land. Ours: the map, the lands and what they pay, and our own card values.\nNot affiliated with or endorsed by its makers. Our own map, names and art.",
     custom: "Custom: your own rules.\nSet every rule yourself: how the game starts, the dice and their luck, what each turn brings, the cards, how much land wins, the number of rounds, and how strongly empty land is held. Add any expansions on top.",
@@ -314,7 +319,7 @@ const T = createTable({
     if (e.kind === "stand") return `${who} is down to ${at(e.at)}, their last province: nobody can attack it.`;
     if (e.kind === "spoils") return `${who} holds ${e.n} cards and hands in at once.`;
     if (e.kind === "claim") return `${who} claims ${at(e.at)}.`;
-    if (e.kind === "trade") return `${who} hands in ${e.cards ? `${e.cards.map((c) => SUITS[suitOf(p, c)]).join(", ")}` : "a set"} for ${e.n}.`; // p65: the set, and what it brought
+    if (e.kind === "trade") return `${who} hands in ${e.cards ? `${e.cards.map((c) => suitName(suitOf(p, c))).join(", ")}` : "a set"} for ${e.n}.`; // p65: the set, and what it brought
     if (e.kind === "fort") return `${who} builds a fort at ${at(e.at)}.`;
     if (e.kind === "leader") return `${who}'s leader returns at ${at(e.at)}.`;
     if (e.kind === "leaderlost") return `${who}'s leader is driven off.`;
@@ -349,7 +354,7 @@ const T = createTable({
       return [[x, [2, (x[1] + y[1]) / 2]], [y, [picture.w - 2, (x[1] + y[1]) / 2]]]; // round the back of the world
     });
     document.body.classList.toggle("atlas", b.flat);
-    T.motionHints = { say: skinned, battle: battleOf, percent, shift: landShift, parts: musterParts, board: boardOf, bonus: bonusOf, suits: SUITS, suitOf }; // p65: the battle, lands and strength, for the motion (site/motion.js)
+    T.motionHints = { say: skinned, battle: battleOf, percent, shift: landShift, parts: musterParts, board: boardOf, bonus: bonusOf, get suits() { return SUITS.map((_, k) => suitName(k)); }, suitOf }; // p65: the battle, lands and strength, for the motion (site/motion.js)
     return hexBoard(T, stage, {
       reading: { places: b.mid.map((_, i) => ({ at: i, text: nameOf(p, i) })) }, // reading hook (p10-reading): each province's name, where there is room, and under the pointer
       era, // figures hook: which sculpted pieces stand in 3D (src/map/figures.js); era hook: the player's choice

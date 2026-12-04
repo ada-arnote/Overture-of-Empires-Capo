@@ -4,6 +4,8 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- **Traditional words, without the leaks (test builds):** under the Traditional (for testing) words, Brass and Banners' cards read Infantry, Cavalry, Artillery and Wild card, "move once" reads "fortify once", a province's strength reads in armies, and Roll it out reads Attack until done; An Inch of Ink's border plates, send line and leaderboard read neutral land, tiles and traits, and it no longer renames nation and boat; Grain and Glass's goods key, The Island Fable's prompt and Hedge and Highway's Steward heading take the skin's words; each game's rules card and the line under its title do too, the "inspired by" and "not affiliated" lines as written. Swapped words take the right article ("an Archer", "a captured stone") and verb ("your troops grow"). For everyone, Brass and Banners' land figure reads "14, goal 46" rather than "14/46". With test skins on, the rules description and How to play name each game's Traditional inspiration once ("Traditional (inspired by Risk)"; the stacking game and The Garden by family only). The Island Fable's rules card reads "Traditional: inspired by Slay.", and Grain and Glass's How to play closes with its Traditional line.
+
 ## v0.12.0 (2026-12-04): the board first, livelier tables, and Capo deep without an AI
 
 **Players**

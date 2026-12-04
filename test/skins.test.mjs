@@ -115,3 +115,53 @@ test("no rules code reads a skin", () => {
   const walk = (d) => readdirSync(new URL(d, ROOT), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}${e.name}/`) : e.name.endsWith(".js") ? [`${d}${e.name}`] : []));
   for (const f of [...walk("src/core/"), ...walk("src/games/"), ...walk("src/shelf/")]) assert.ok(!/skins/.test(readFileSync(new URL(f, ROOT), "utf8")), `${f} does not import skins`);
 });
+
+test("a or an by the shown word, and verbs that agree with a word made plural", async () => {
+  const { aOrAn } = await import("../src/skins/skins.js");
+  assert.deepEqual(["ore", "archer", "infantry", "unit", "one", "hour", "house", "European", "artillery", "trait"].map(aOrAn), ["an", "an", "an", "a", "a", "an", "a", "a", "an", "a"]);
+  const t = SKINS.traditional;
+  assert.equal(skinSay("stacking", "Place a Slinger: a slinger stays put.", t), "Place an Archer: an archer stays put.");
+  assert.equal(skinSay("garden", "An overgrown stone. AN OVERGROWN STONE.", t), "A captured stone. A CAPTURED STONE.");
+  assert.equal(skinSay("banners", "A soldier is 1 to 4, a gun 10 or more.", t), "An infantry is 1 to 4, an artillery 10 or more.");
+  assert.equal(skinSay("inch", "Pick an ink.", t), "Pick a trait.");
+  assert.equal(skinSay("glass", "A glass cup, a toll.", t), "An ore cup, a knight.");
+  assert.equal(skinSay("glass", "An apple, a grain.", t), "An apple, a grain.", "an article before a word the skin keeps stays");
+  assert.equal(skinSay("inch", "Your strength grows. Strength comes back; its strength is low and strength pips show it.", t), "Your troops grow. Troops come back; its troops are low and troops pips show it.");
+  assert.equal(skinSay("margins", "Its strength was 3.", t), "Its units were 3.");
+  assert.equal(skinSay("inch", "A share of your strength is sent.", t), "A percentage of your troops is sent.", "a phrase keeps its own verb");
+});
+
+test("the leaks the fidelity review found: Banners suits, fortify and armies; Inch keeps nation and boat; Fable and Hedge", () => {
+  const t = SKINS.traditional;
+  assert.deepEqual(["drum suit", "horn suit", "banner suit", "crown"].map((k, i) => term("banners", k, ["Drum", "Horn", "Banner", "Crown"][i], t)), ["Infantry", "Cavalry", "Artillery", "Wild card"]);
+  assert.equal(term("banners", "banner suits", "Banners", SKINS.ours), "Banners");
+  assert.equal(skinSay("banners", "Hold the Drum Country, and raise your banner.", t), "Hold the Drum Country, and raise your banner.", "a place or a banner keeps its word");
+  assert.equal(skinSay("banners", "Attack, move once, or end your turn. 6 strong, 1 strong. Press Roll it out.", t), "Attack, fortify once, or end your turn. 6 armies, 1 army. Press Attack until done.");
+  assert.equal(skinSay("inch", "Empty land, about 12 cells. A nation's boat.", t), "Neutral land, about 12 tiles. A nation's boat.");
+  assert.equal(skinSay("inch", "Iron gall ink", t), "Iron gall trait");
+  assert.equal(skinSay("fable", "Choose a village or unit", t), "Choose a capital or unit");
+  assert.equal(skinSay("tile", "Saffron lays a tile, with a steward on the lane.", t), "Saffron lays a tile, with a thief on the road.");
+  const src = (f) => readFileSync(new URL(f, ROOT), "utf8");
+  assert.match(src("site/banners.js"), /const suitName = \(k, many = false\) => term\(/);
+  assert.ok(!/SUITS\[suitOf\(p, c\)\]|`\$\{SUITS\[k\]\}:|suits: SUITS\b/.test(src("site/banners.js")), "every suit shown is said through the skin");
+  assert.match(src("site/banners.js"), /landText: \(c, goal\) => `\$\{c\}, goal \$\{goal\}`/);
+  assert.match(src("site/inchlive.js"), /skinned\(`\$\{i\.name\} ink`\)/, "the leaderboard");
+  assert.match(src("site/inchlive.js"), /say: \(t\) => skinned\(t, "inch"\)/, "the border plates");
+  assert.match(src("site/fable.js"), /\$\("do"\)\.replaceChildren\(skinned\(/);
+  assert.match(src("site/tile.js"), /\$\("men-cap"\)\.textContent = skinned\("Steward"\)/);
+  assert.match(src("site/glass.js"), /name: skinned\(name\)/, "the goods key");
+});
+
+test("the inspiration, named only in test builds, in the rules description and How to play", () => {
+  const table = readFileSync(new URL("site/table.js", ROOT), "utf8");
+  const want = { banners: "Risk", inch: "Territorial.io and OpenFront.io", glass: "Catan", fable: "Slay", margins: "Diplomacy", tile: "Carcassonne", stacking: "the family of stacking chess-like games", garden: "the family of garden-harmony tile games" };
+  for (const [g, x] of Object.entries(want)) assert.ok(table.includes(`${g}: "${x}"`), `${g}: Traditional (inspired by ${x})`);
+  assert.match(table, /inspiredCaption = \(key, on = testSkins\(\)\) => \(on && /, "only while test skins are on");
+  assert.match(table, /caption = !none && setup\.style === "classic" \? inspiredCaption\(G\.key\) : ""/, "the rules description");
+  assert.match(table, /caption = classic \? inspiredCaption\(G\.key\) : ""/, "How to play");
+  assert.equal((table.match(/inspiredCaption\(G\.key\)/g) || []).length, 2, "nowhere else");
+  assert.match(table, /attribution\(x\) \? plain\("span", x\) : el\("span", x\)/, "the rules card in the skin's words, attribution as written");
+  for (const name of ["Gungi", "Pai Sho"]) assert.ok(!table.includes(name), `ruling 91: no ${name}`);
+  assert.match(readFileSync(new URL("site/fable.js", ROOT), "utf8"), /classic: "Traditional: inspired by Slay\./);
+  assert.match(readFileSync(new URL("site/glass.js", ROOT), "utf8"), /Traditional rules are inspired by Catan\. Not affiliated with or endorsed by its makers\. Our own island, names and art\./);
+});
