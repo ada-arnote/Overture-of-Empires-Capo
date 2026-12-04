@@ -35,7 +35,9 @@ import { SAVE_NAMES, bridge, saveTo } from "./bridge.js";
 import { capoEnd, recordPlay } from "./plays.js";
 import { known as wordsKnown, pick as either, say as said } from "./words.js";
 // desktop hook (p14-open): in the app, opening a save lists the app's saves first
-import { openHanded, pickSave, wayIn } from "./savelist.js";
+import { listable, openHanded, pickSave, wayIn } from "./savelist.js";
+// beta-1 review B1: the web's list of saved games, offered before another game takes the kept one's place
+import { addSave, listSaves, readSave, removeSave } from "./storysaves.js";
 import { checkPack } from "../src/story/plugins.js";
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
 import { backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } from "./realm.js";
@@ -94,8 +96,19 @@ const remember = (why) => { past.push(slim(snap(why))); past = past.slice(-20); 
 let saveFailed = false;
 // phase 4 hook: the save is measured, made smaller before the browser refuses it, and says so when it cannot be kept
 const keep = keeper(KEEP, { el, button, toast });
-const save = () => { past = keep.save(state, past); saveFailed = keep.state().failed; };
+// One game is kept here at a time. holding is the seed of the game the page keeps: a game with another seed takes its place
+// only through replaceKept(), which asks first and offers to save it (beta-1 review B1). A save of another game that did not
+// come that way is held back and asked about, so no path can replace the game in progress in silence.
+let holding = null;
+const save = () => {
+  if (state && holding && state.seed !== holding) return replaceKept("This game", claim, () => toast("Not saved. The game in progress is kept as it was."));
+  past = keep.save(state, past); saveFailed = keep.state().failed; if (state) holding = state.seed;
+};
+/** A new game takes the kept game's place, once replaceKept() has asked. */
+const claim = () => { holding = state.seed; save(); };
 const load = () => { try { return JSON.parse(localStorage.getItem(KEEP) || "null"); } catch { return null; } };
+const keptNow = () => { const k = load(); return k?.state && typeof k.state === "object" && typeof k.state.seed === "string" && Number.isInteger(k.state.turn) ? k : null; };
+const browser = () => { try { return globalThis.localStorage || null; } catch { return null; } };
 const checkSave0 = (s) => keepMore(checkSaveOf(s, (id) => world.provinces.has(id), (c) => onMap.has(c) || homes.has(c)), (id) => world.provinces.has(id), (c) => onMap.has(c) || homes.has(c) || s?.custom?.code === c); // features hook: keepMore
 const checkSave = (s) => { const k = checkSave0(s); return keepMissions(k, (c) => onMap.has(c) || homes.has(c) || s?.custom?.code === c || !!k?.lands?.[c]); }; // phase 4 hook; round 3 hook: a country founded in the game
 const keptPast = keptRecords;
@@ -112,6 +125,56 @@ function sure(text, yes, then) {
   r.append(button(yes, () => { d.close(); then(); }, "go"), no);
   text = said(text);
   d.append(nameBy(d, el("p", text)), r); document.body.append(d); d.showModal(); no.focus();
+}
+/** A kept game in a few words: "Poland, turn 17, February 1, 2032". */
+function gameLine(s) {
+  const who = s.custom?.code === s.player ? s.custom.name : s.lands?.[s.player]?.name || (worldKey(s.world) === on && world?.countries?.[s.player]) || "Your country";
+  return `${who}, turn ${s.turn}${/^\d{4}-\d{2}-\d{2}$/.test(s.date || "") ? `, ${fmtDate(s.date)}` : ""}`;
+}
+/** Saves a game before another takes its place: into the app's saves, or this browser's list on the web (a file when that is full). */
+async function setAside(s) {
+  if (listable() !== true) {
+    const r = addSave(browser(), s, gameLine(s));
+    if (r.ok) { toast("Saved. Open it again from Menu, Saved games."); return true; }
+    toast(`${r.why} Saved to a file instead.`);
+  }
+  return !!(await saveTo("story", SAVE_NAMES.story(s), s, toast));
+}
+/**
+ * Every way a new game takes the place of the game in progress comes through here: a new game, a scenario begun, a story
+ * from the shelf, a saved game opened, a game handed by the app's Home. With a game kept, it asks in the page first and
+ * offers to save that game; go() runs once the player says so, no() when they keep things as they were.
+ */
+function replaceKept(what, go, no = () => {}) {
+  const s = state && saveFailed ? state : keptNow()?.state;
+  if (!s) return go();
+  const d = el("dialog", undefined, "panel sure"), r = el("div", undefined, "row"), back = document.activeElement;
+  let chosen = false;
+  const pick = (then) => { chosen = true; d.close(); then(); };
+  d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); if (!chosen) no(); };
+  d.onclick = (e) => { if (e.target === d) d.close(); };
+  const first = button("Save it, then go on", () => pick(async () => { if (await setAside(s)) go(); else no(); }), "go");
+  r.append(first, button("Go on without saving", () => pick(go)), button("Not now", () => d.close()));
+  d.append(nameBy(d, el("h2", "Replace the game in progress?")), el("p", said(`${what} takes the place of your game in progress: ${gameLine(s)}. That game is lost unless you save it first.`)),
+    el("p", listable() === true ? "Saved, it goes in the app's saves: open it again from Menu, Open a file." : "Saved, it goes in this browser's saved games: open it again from Menu or the first screen.", "note"), r);
+  document.body.append(d); d.showModal(); first.focus();
+}
+/** The saved games in this browser, each with Open and Remove; nothing in the app, where Open a file lists the app's saves. */
+function savedList(again) {
+  if (listable() === true) return [];
+  const all = listSaves(browser());
+  if (!all.length) return [];
+  const ul = el("ul", undefined, "list");
+  ul.setAttribute("aria-label", "Saved games in this browser");
+  for (const x of all) {
+    const li = el("li"), open1 = button("Open", () => { const g = readSave(browser(), x.id); if (!g) return toast("That save could not be read."); take(structuredClone(g), "That save could not be read."); });
+    open1.setAttribute("aria-label", `Open ${x.label}`);
+    const rm = button("Remove", () => sure(`Remove ${x.label} from this browser's saved games? It cannot be brought back.`, "Remove", () => { removeSave(browser(), x.id); again(); }));
+    rm.setAttribute("aria-label", `Remove ${x.label}`);
+    li.append(el("span", `${x.label}. Saved ${new Date(x.when).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.`), open1, rm);
+    ul.append(li);
+  }
+  return [el("h3", "Saved games"), ul];
 }
 /** The app's saves of one kind (site/savelist.js), in a dialog made as sure() makes its own. Returns what closes it.
  *  `back` gets the keyboard when it closes: what was pressed, when a question before it has gone. */
@@ -357,10 +420,10 @@ function takeStory(raw, id) {
   const go = async () => {
     const g = (await enter(raw?.world)) && checkSave(raw);
     if (!g) { toast("That story could not be read."); return draft ? choose(draft.scenario) : enter(); }
-    state = markTurn({ ...g, shelf: id }); past = []; draft = null; save(); // branches hook: a restore point where it begins
+    state = markTurn({ ...g, shelf: id }); past = []; draft = null; claim(); // branches hook: a restore point where it begins
     $("start").classList.remove("open"); map.refresh(); play(); toast(convertNote(raw) || "Opened from the shelf. It is yours now: play on from here, or read its chronicle in the Ledger.");
   };
-  if (load()?.state) sure("Open this story? It takes the place of the game kept in this browser. Save that one to a file first to keep it.", "Open the story", go); else go();
+  replaceKept("This story from the shelf", go); // beta-1 review B1
 }
 /** The shelf entry the game in hand came from, if any: a story opened from it, or the scenario it began with. */
 const shelfFrom = () => state?.shelf || (String(state?.scenario || "").startsWith("shelf-") ? state.scenario.slice(6) : undefined);
@@ -469,6 +532,7 @@ function stepScenario(box) {
   // the game kept in this browser may be on another world than the one shown; it is checked on its own world when carried on
   const same = worldKey(kept?.state?.world) === on, good = kept?.state && (same ? checkSave(kept.state) : kept.state);
   if (good) { const r = el("div", undefined, "row"); r.append(button(same ? `Continue as ${good.custom?.name || name(good.player)}, ${fmtDate(good.date)}` : said("Continue the game kept in this browser"), async () => { const g = (await enter(kept.state.world)) && checkSave(kept.state); if (!g) { toast("That game could not be read."); return choose(draft.scenario); } state = g; past = keptPast(kept); draft = null; $("start").classList.remove("open"); map.refresh(); play(); })); box.append(el("h3", "Or carry on"), r); }
+  box.append(...savedList(startScreen)); // beta-1 review B1: the games saved in this browser
 }
 
 function countryProblem() {
@@ -617,6 +681,10 @@ function stepBegin(box) {
 function begin() {
   const why = countryProblem() || youProblem(); if (why) return toast(why);
   if (!accepted()) return acceptStep({ el, button, toast, box: $("start-box"), shell: $("start") }, begin, startScreen); // phase 4 hook: adults only, once
+  replaceKept("A new game", beginNow);
+}
+function beginNow() {
+  if (!draft) return;
   const s = scen(), own = draft.kind === "own", seed = [...crypto.getRandomValues(new Uint32Array(2))].map((v) => v.toString(36)).join("");
   const o = draft.own, code = own ? o.code : draft.country;
   const character = draft.mode === "nation" ? null : Object.fromEntries(Object.entries(draft.character).map(([k, v]) => [k, v.trim()]));
@@ -627,7 +695,7 @@ function begin() {
     character,
   });
   markTurn(state); // branches hook: the first restore point
-  past = []; draft = null; save();
+  past = []; draft = null; claim();
   $("start").classList.remove("open"); map.refresh(); play(); guideOnce();
 }
 
@@ -1177,22 +1245,23 @@ function about() {
 
 /** A saved game, from a file or from the app's saves, in place of the game in hand or of the first screen. */
 async function take(raw, not = "That file is not a Capo game.") {
+  // the world shown again as it was, when the save cannot be read or the player keeps the game in progress
+  const stay = async () => { if (state) await enter(state.world); else if (draft) await choose(draft.scenario); else await enter(); map.refresh(); };
   try {
     const s = (await enter(raw?.world)) && checkSave(raw);
-    if (!s) { if (state) await enter(state.world); else if (draft) await choose(draft.scenario); else await enter(); throw new Error(); }
-    state = s; past = []; draft = null; save(); toast(convertNote(raw) || "Opened.");
-    $("start").classList.remove("open"); if (sheet) open(null); play();
+    if (!s) { await stay(); throw new Error(); }
+    replaceKept("The saved game you chose", () => { // beta-1 review B1: asked first, with the offer to save the game in progress
+      state = s; past = []; draft = null; claim(); toast(convertNote(raw) || "Opened.");
+      $("start").classList.remove("open"); if (sheet) open(null); play();
+    }, () => { stay(); });
   } catch { toast(not); }
 }
 // desktop hook (p19-continue): a story or scenario handed by the app's home (#open=story/<file>.json) opens as its list opens
-// it; over a game in hand, asked first, as Open a file and New game ask
-wayIn("story", { open: (raw) => {
-  const go = () => take(raw, "That save is not a Capo game.");
-  if (state) sure("Open this saved game? It takes the place of this one. Save this one to a file first to keep it.", "Open the saved game", go); else go();
-} });
+// it; over a game in progress, take() asks first and offers to save it
+wayIn("story", { open: (raw) => take(raw, "That save is not a Capo game.") });
 wayIn("scenario", { open: (raw) => {
   if (!state) return void scenarioIn(raw);
-  sure("Open this scenario? You leave this game. It stays saved until you begin another.", "Open the scenario", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); scenarioIn(raw); }); });
+  sure("Open this scenario? You leave this game for the first screen. It stays kept, and you are asked before another game begins.", "Open the scenario", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); scenarioIn(raw); }); });
 } });
 
 function gameSheet(box) {
@@ -1202,9 +1271,9 @@ function gameSheet(box) {
   let opener = null;
   saves.append(button(past.length ? `Take back ${past[past.length - 1].why}` : "Take back the last turn", () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open("game"); map.refresh(); }),
     button("Save to a file", () => saveTo("story", SAVE_NAMES.story(state), state, toast)),
-    opener = button("Open a file", () => sure("Open a saved game? It takes the place of this one. Save this one to a file first to keep it.", "Choose a file", () => pickSave({ kind: "story", show: (v) => savesDialog("Open a saved game", v, opener), open: (raw) => take(raw, "That save is not a Capo game."), elsewhere: () => file.click() }))),
+    opener = button("Open a file", () => pickSave({ kind: "story", show: (v) => savesDialog("Open a saved game", v, opener), open: (raw) => take(raw, "That save is not a Capo game."), elsewhere: () => file.click() })), // take() asks before it replaces this game
     button("Share this story", () => { sharing = { type: "story", game: "capo", data: storyOf(state), title: `${state.custom?.name || name(state.player)}, ${fmtDate(state.date)}`, about: "", from: shelfFrom(), what: "this story, as far as it has gone (your chats with the AI and the counsel you asked for are left out)" }; open("shelf"); }), // shelf hook
-    button("New game", () => sure("Leave this game? It stays saved until you begin another.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
+    button("New game", () => sure("Leave this game for the first screen? It stays kept until another game begins, and you are asked before that.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
   const sTitle = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 60, placeholder: "Title, for example: The Andean War of 2027" });
   const sBlurb = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 200, placeholder: "One line on what it is" });
   const sOpen = Object.assign(el("textarea", undefined, "plain"), { rows: 3, maxLength: 1000, value: state.log[state.log.length - 1]?.summary || state.opening || "", placeholder: "How the story begins" });
@@ -1223,7 +1292,7 @@ function gameSheet(box) {
   }));
   const again = el("div", undefined, "row"); again.append(button("Show the guide", () => { open(null); guide(0); }));
   const carry = el("div", undefined, "row"), [carryNote, carryGo] = exportPart(document, toast, "plain"); carry.append(carryGo); // carry hook
-  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `${said("Kept in this browser")}. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, carryNote, carry, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
+  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `${said("Kept in this browser")}. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, ...savedList(() => open("game")), carryNote, carry, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
     el("h3", "Save the world as a scenario"), el("p", `A starting point others can play: today's date, who holds what, wars, treaties, story facts and might${state.custom ? `, and ${state.custom.name}` : ""}. Not your actions, chats or council.`, "note"), ...(state.credit ? [el("p", `It keeps the credit of the work this game began from. ${creditLine(state.credit)}`, "note")] : []), sTitle, sBlurb, sOpen, sRow,
     ...gameMore(X), // features hook: the scale of play, and the scenario's own beats
     aiPanel(route, toast), // how Capo reaches an AI: site/ai.js (p5-ai)
@@ -1421,6 +1490,7 @@ async function start() {
   $("out").onclick = () => map.zoomBy(1 / 1.6);
   $("home").onclick = () => (state ? showCountry(state.player) : map.reset());
   const good = kept?.state ? checkSave(kept.state) : null;
+  holding = keptNow()?.state.seed || null; // beta-1 review B1: the game kept here, which only replaceKept() may replace
   if (good) { state = good; past = keptPast(kept); play(); const note = convertNote(kept.state); if (note) { save(); toast(note); } }
   else { if (kept) toast("The saved game in this browser could not be read, so a new one starts. Any game saved to a file can still be opened."); startScreen(); }
   importHash(); // game.html#import: the import screen, once the map is up

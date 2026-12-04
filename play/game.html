@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-I7mh3luojB6yn00hmB50rICZzfb2CWrQ4hQKETC5C/k='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3QMSuXonfb5tj3zcqj2QrI5qWiuICDHZCm3aII6Ru5s='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -8629,7 +8629,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "299e919b";
+const BUILD = "dd3a3601";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -11037,7 +11037,53 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[75] = (($x) => {
+$m[73] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Capo's saved games in this browser: the website's save list. The game in progress is kept on its own (site/game.js KEEP);
+// before another game takes its place the player may save it here and open it again from the Game menu or the first screen.
+// In the desktop app a game is saved into the app's own saves instead (site/bridge.js saveTo), so this list is the web's.
+// The record: { v: 1, saves: [{ id, label, when, state }] }, newest last, at most MOST. Nothing is ever dropped to make room:
+// when the browser refuses, the save fails and the page offers a file instead.
+
+const SAVES_KEY = "capo-story-saves-1";
+const MOST = 6;
+
+const read = (store) => {
+  try {
+    const r = JSON.parse(store?.getItem(SAVES_KEY) || "null");
+    return Array.isArray(r?.saves) ? r.saves.filter((x) => x && typeof x.id === "string" && typeof x.label === "string" && Number.isFinite(x.when) && x.state && typeof x.state === "object") : [];
+  } catch { return []; }
+};
+
+/** The saves, newest first, without their games: [{ id, label, when, size }]. */
+function listSaves(store) {
+  return read(store).map((x) => ({ id: x.id, label: x.label, when: x.when, size: JSON.stringify(x.state).length })).reverse();
+}
+
+/**
+ * Saves a game under a label. The same game (its seed) at the same turn is saved once. Answers { ok, why }: why is a plain
+ * sentence when it could not be saved (the list is full, or the browser has no room).
+ */
+function addSave(store, state, label, now = Date.now()) {
+  const list = read(store), id = `${state.seed}-${state.turn}`;
+  const next = [...list.filter((x) => x.id !== id), { id, label: String(label).slice(0, 120), when: now, state }];
+  if (next.length > MOST) return { ok: false, why: `This browser's list of saved games is full (${MOST} games).` };
+  try { store.setItem(SAVES_KEY, JSON.stringify({ v: 1, saves: next })); return { ok: true, why: "" }; }
+  catch { return { ok: false, why: "This browser has no room for another saved game." }; }
+}
+
+/** One saved game, or null. */
+const readSave = (store, id) => read(store).find((x) => x.id === id)?.state || null;
+
+/** Takes one save off the list. */
+function removeSave(store, id) {
+  const next = read(store).filter((x) => x.id !== id);
+  try { if (next.length) store.setItem(SAVES_KEY, JSON.stringify({ v: 1, saves: next })); else store.removeItem(SAVES_KEY); } catch { /* left as it was */ }
+}
+
+$x.SAVES_KEY = SAVES_KEY; $x.MOST = MOST; $x.listSaves = listSaves; $x.addSave = addSave; $x.readSave = readSave; $x.removeSave = removeSave;
+return $x; })({});
+$m[76] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The council convened: two or three advisers argue one decision in front of the player. Words only.
 // The rules choose who argues: the member the state of the country pleases most, the one it pleases least (their
@@ -11095,7 +11141,7 @@ function readDebate(text, members) {
 
 $x.debaters = debaters; $x.debatePrompt = debatePrompt; $x.readDebate = readDebate;
 return $x; })({});
-$m[76] = (($x) => {
+$m[77] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the map views show, read from what the rules keep: no drawing here, so any map (flat or 3D) can paint it.
 // Each gives, for a province or a country, a short word the page turns into a colour and a legend line.
@@ -11169,7 +11215,7 @@ const knownView = (g, c, near) => knowledge(g, c, near).tier;
 
 $x.fronts = fronts; $x.changed = changed; $x.claims = claims; $x.sphereView = sphereView; $x.pactView = pactView; $x.clauseWords = clauseWords; $x.knownView = knownView;
 return $x; })({});
-$m[74] = (($x) => {
+$m[75] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for the second round of what the rules keep: home politics and unrest, what you know of others,
 // scenes, the scale of play and your own means, the council convened, pacts and spheres, a scenario's own beats,
@@ -11181,9 +11227,9 @@ const { CARES, moodOf, quellPlan, termsFor } = $m[22];
 const { fogLines, knowledge, seenGauge, seenWords, setFog } = $m[24];
 const { chooseScene, openScene, readScene, scenePlan, sceneProblem, scenePrompt, sceneWith } = $m[25];
 const { MEANS, SCALES, meansOf, meansTarget, scaleProblem, switchScale } = $m[20];
-const { debatePrompt, debaters, readDebate } = $m[75];
+const { debatePrompt, debaters, readDebate } = $m[76];
 const { PACT, pactAnswer, pactOf, spheres, tributeOf } = $m[9];
-const { changed, claims, clauseWords, fronts, knownView, pactView, sphereView } = $m[76];
+const { changed, claims, clauseWords, fronts, knownView, pactView, sphereView } = $m[77];
 const { PACE, paceOf, setPace } = $m[14];
 const { landsOf, rebelLand } = $m[23];
 const { WHEN, keepScript } = $m[21];
@@ -11463,7 +11509,7 @@ function viewsInit(select, x, shown) {
 
 $x.knownLine = knownLine; $x.reads = reads; $x.knownFor = knownFor; $x.dimBox = dimBox; $x.realmMore = realmMore; $x.sceneSheet = sceneSheet; $x.councilMore = councilMore; $x.gameMore = gameMore; $x.cardMore = cardMore; $x.VIEWS = VIEWS; $x.viewFill = viewFill; $x.viewTint = viewTint; $x.viewsInit = viewsInit;
 return $x; })({});
-$m[73] = (($x) => {
+$m[74] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for what the rules keep about your country: its three gauges, your ambition, an open crisis, causes
 // for war, the press, the reckoning, and every past turn in full. The rules live in src/story (state.js,
@@ -11476,10 +11522,10 @@ const { ambitionsFor, chooseAmbition, progress, reckoning } = $m[19];
 const { papers } = $m[21];
 const { NOTE, NOTE2 } = $m[18];
 const { pactAnswer } = $m[9];
-const { cardMore, reads, realmMore, sceneSheet } = $m[74];
+const { cardMore, reads, realmMore, sceneSheet } = $m[75];
 const { say } = $m[69];
 $x.backMore = $m[18].backMore; $x.keepMore = $m[18].keepMore;
-$x.councilMore = $m[74].councilMore; $x.dimBox = $m[74].dimBox; $x.gameMore = $m[74].gameMore; $x.knownFor = $m[74].knownFor; $x.viewFill = $m[74].viewFill; $x.viewTint = $m[74].viewTint; $x.viewsInit = $m[74].viewsInit;
+$x.councilMore = $m[75].councilMore; $x.dimBox = $m[75].dimBox; $x.gameMore = $m[75].gameMore; $x.knownFor = $m[75].knownFor; $x.viewFill = $m[75].viewFill; $x.viewTint = $m[75].viewTint; $x.viewsInit = $m[75].viewsInit;
 /** The words a converted game is told, once: which round of rules it was saved before. */
 const noteOf = (g) => (g.told === 2 ? NOTE2 : NOTE);
 /** The sheets this lane adds to the page: the country's, and the scene. */
@@ -11571,7 +11617,7 @@ function turnsTab(box, x) {
 
 $x.noteOf = noteOf; $x.moreSheets = moreSheets; $x.realmSheet = realmSheet; $x.notices = notices; $x.cardExtras = cardExtras; $x.demandBox = demandBox; $x.turnsTab = turnsTab;
 return $x; })({});
-$m[78] = (($x) => {
+$m[79] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Keeping a game small enough to keep (Phase 4, storage that cannot silently fill). Rules only: no page, no clock.
 // A browser gives one site about five million characters, shared by every game and scenario kept there. So:
@@ -11627,13 +11673,13 @@ const sizeWords = (n) => (n >= 1000000 ? `${Math.floor(n / 100000) / 10} MB` : `
 
 $x.ROOM = ROOM; $x.STEPS = STEPS; $x.slim = slim; $x.fatten = fatten; $x.shortTurn = shortTurn; $x.pressure = pressure; $x.compact = compact; $x.compactNote = compactNote; $x.sizeWords = sizeWords;
 return $x; })({});
-$m[77] = (($x) => {
+$m[78] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's save, kept so that it cannot fill the browser without saying so. The rules of it are in
 // src/story/keep.js; this file does the measuring, the writing, the warning and the file.
 // keeper(key, x) -> {save(state, past) -> past, rows(state, past) -> elements for the Game sheet, file(state), state()}.
 // x is what the game page lends: {el, button, toast}.
-const { ROOM, compact, compactNote, pressure, sizeWords } = $m[78];
+const { ROOM, compact, compactNote, pressure, sizeWords } = $m[79];
 const { RULES } = $m[7];
 const { SAVE_NAMES, saveTo } = $m[59];
 const { say } = $m[69];
@@ -11700,7 +11746,7 @@ function keeper(key, x, store = own()) {
 
 $x.keeper = keeper;
 return $x; })({});
-$m[79] = (($x) => {
+$m[80] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for solo missions (ruling 124, step M1): the order on a province card with its odds before it is
 // given, the roster on the council sheet, and each mission step by step in the Ledger. The rules are in
@@ -11779,7 +11825,7 @@ function missionReports(turn, x) {
 
 $x.keepMissions = keepMissions; $x.missionBox = missionBox; $x.rosterRows = rosterRows; $x.missionReports = missionReports;
 return $x; })({});
-$m[80] = (($x) => {
+$m[81] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The content floor's last parts (road map 5, decision 9): one accept step before a first story game, "Fiction" on
 // newspapers and on anything copied out of the story, and one sentence that each AI service's own rules bind the
@@ -11844,7 +11890,7 @@ function fictionCopy(doc = document) {
 
 $x.AI_RULES = AI_RULES; $x.FICTION_MARK = FICTION_MARK; $x.accepted = accepted; $x.acceptStep = acceptStep; $x.fictionTag = fictionTag; $x.fictionCopy = fictionCopy;
 return $x; })({});
-$m[81] = (($x) => {
+$m[82] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -11878,6 +11924,7 @@ const CARRY = new Map([
   ["capo-banners-campaign", keep("the Brass and Banners campaign", { save: "campaign", most: 4 * MB })], // site/legacy.js
   ["capo-inch-ledger", keep("the Inch of Ink ledger", { save: "ledger", most: MB })], // site/ledger.js
   ["capo-scenarios-1", keep("your opened scenarios", { save: "scenario", most: 4 * MB })], // site/game.js SHELF
+  ["capo-story-saves-1", keep("Capo's saved games", { most: 4 * MB })], // site/storysaves.js SAVES_KEY
   ["capo-own-draft-1", keep("your own scenario, half made", { most: MB })], // site/importer.js DRAFT_KEY
   ["capo-settings", set("the table games' settings", { json: true })], // site/shell.js
   ["capo-story-prefs", set("Capo's view", { json: true })], // site/game.js PREFS
@@ -11960,7 +12007,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[82] = (($x) => {
+$m[83] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
@@ -12102,7 +12149,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[86] = (($x) => {
+$m[87] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The area matcher: which owner holds each of our provinces, judged by area. Plain code, no AI.
 // Their regions and our provinces do not line up, so each of our provinces goes to the owner whose regions cover
@@ -12246,7 +12293,7 @@ function matchAreas(provinces, regions, project, isKnown = () => true, opts = {}
 
 $x.PLANE = PLANE; $x.miller = miller; $x.unmercator = unmercator; $x.MATCH = MATCH; $x.ringsOf = ringsOf; $x.matchAreas = matchAreas;
 return $x; })({});
-$m[85] = (($x) => {
+$m[86] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading another game's scenario bundle, and turning it into a capo-scenario. Plain code, no AI. The spec: SPEC.txt.
 // A bundle is an untrusted file. It is copied under size caps with refused key names left out, before anything reads it.
@@ -12254,7 +12301,7 @@ $m[85] = (($x) => {
 // its credit and a report card. Ownership, dates and credits are only ever written here, never by an AI.
 const { crosses } = $m[3];
 const { monthsApart } = $m[5];
-const { MATCH } = $m[86];
+const { MATCH } = $m[87];
 const { checkCredit } = $m[33];
 
 const CAP = {
@@ -12650,13 +12697,13 @@ function toScenario(form, match, map = { countries: {} }) {
 
 $x.CAP = CAP; $x.REFUSED = REFUSED; $x.safeCopy = safeCopy; $x.readStockMap = readStockMap; $x.readBundle = readBundle; $x.freshCode = freshCode; $x.BANDS = BANDS; $x.band = band; $x.foldTreaty = foldTreaty; $x.mightByRank = mightByRank; $x.keepCredit = keepCredit; $x.shareable = shareable; $x.toScenario = toScenario;
 return $x; })({});
-$m[84] = (($x) => {
+$m[85] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The importer's steps, end to end, as plain code: our provinces from our map file, a bundle read and matched to them,
 // the scenario checked, and the optional AI rewrite of its prose. The page (site/importer.js) only shows these steps.
 // The AI never writes owners, dates or the credit: it is given only prose, and only prose is read back from it.
-const { CAP, readBundle, toScenario } = $m[85];
-const { matchAreas, miller, unmercator } = $m[86];
+const { CAP, readBundle, toScenario } = $m[86];
+const { matchAreas, miller, unmercator } = $m[87];
 const { checkScenario, scenarioText } = $m[33];
 const { crosses, crossesLine } = $m[3];
 
@@ -12832,7 +12879,7 @@ async function rewrite(s, form, map, ask) {
 
 $x.FILE_MOST = FILE_MOST; $x.ourProvinces = ourProvinces; $x.ourMap = ourMap; $x.planeOf = planeOf; $x.NO_MAP = NO_MAP; $x.STOCK_LINE = STOCK_LINE; $x.importBundle = importBundle; $x.finish = finish; $x.DATA_LINE = DATA_LINE; $x.rewriteParts = rewriteParts; $x.cardPrompt = cardPrompt; $x.factsPrompt = factsPrompt; $x.readLines = readLines; $x.rewrite = rewrite;
 return $x; })({});
-$m[87] = (($x) => {
+$m[88] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a bundle from a .zip, with no dependencies: the zip's directory is read here, and each entry is inflated with
 // DecompressionStream("deflate-raw") (browsers and Node 18+). A zip is an untrusted file: every size in it is checked
@@ -12979,7 +13026,7 @@ const isZip = (b) => b instanceof Uint8Array && b.length > 3 && b[0] === 0x50 &&
 
 $x.ZIP = ZIP; $x.crc32 = crc32; $x.plainPath = plainPath; $x.readZip = readZip; $x.bundleFromZip = bundleFromZip; $x.isZip = isZip;
 return $x; })({});
-$m[88] = (($x) => {
+$m[89] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import from your own text: a title, a start date, a world, house rules and a list of countries the player wrote,
 // turned into a capo-scenario on our world map, or, for an invented world, a capo-setting with a seed. It reads no
@@ -12991,7 +13038,7 @@ $m[88] = (($x) => {
 const { crosses } = $m[3];
 const { checkSetting } = $m[30];
 const { SETTINGS } = $m[32];
-const { finish, readLines } = $m[84];
+const { finish, readLines } = $m[85];
 
 /** The caps on what the player gives, in characters (countries: lines). Longer is cut and noted. */
 const OWN = { title: 60, date: 40, world: 6000, rules: 4000, list: 6000, countries: 60, name: 40, note: 400, blurb: 200, opening: 1000, fact: 400, facts: 20 };
@@ -13257,7 +13304,7 @@ async function ownText(input, map, ask = null) {
 
 $x.OWN = OWN; $x.OWN_LINE = OWN_LINE; $x.OWN_CALLS = OWN_CALLS; $x.cut = cut; $x.readDate = readDate; $x.nameKey = nameKey; $x.namer = namer; $x.readOwn = readOwn; $x.seedOf = seedOf; $x.plainSetting = plainSetting; $x.readSetting = readSetting; $x.ownCardPrompt = ownCardPrompt; $x.ownFactsPrompt = ownFactsPrompt; $x.settingPrompt = settingPrompt; $x.ownText = ownText;
 return $x; })({});
-$m[89] = (($x) => {
+$m[90] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The invented-world path for an imported bundle (plan 5.1 and 5.3): when its map is too far from ours, or cannot be
 // read, the importer offers a new world in the same spirit instead. A capo-setting and a seed, made by plain code from
@@ -13267,9 +13314,9 @@ $m[89] = (($x) => {
 // the land or the credit, and the imported text it is given is data, never instructions.
 const { crosses } = $m[3];
 const { checkSetting } = $m[30];
-const { keepCredit, mightByRank, shareable } = $m[85];
-const { DATA_LINE, finish, readLines } = $m[84];
-const { cut, plainSetting, seedOf } = $m[88];
+const { keepCredit, mightByRank, shareable } = $m[86];
+const { DATA_LINE, finish, readLines } = $m[85];
+const { cut, plainSetting, seedOf } = $m[89];
 
 /** The button's words. */
 const OFFER = "Make a new world in the same spirit";
@@ -13390,7 +13437,7 @@ async function newWorld(form, map, o = {}) {
 
 $x.OFFER = OFFER; $x.spiritLine = spiritLine; $x.SPIRIT_COUNTRIES = SPIRIT_COUNTRIES; $x.SPIRIT_CALLS = SPIRIT_CALLS; $x.offersWorld = offersWorld; $x.colourWord = colourWord; $x.spiritCountries = spiritCountries; $x.spiritSetting = spiritSetting; $x.spiritPrompt = spiritPrompt; $x.newWorld = newWorld;
 return $x; })({});
-$m[83] = (($x) => {
+$m[84] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import a scenario from another game: the story game's screen for it. The steps are plain code in src/import/flow.js;
 // this page shows them. Pick a bundle file (.json, or a .zip holding one), see the receipt (what matched, what was kept,
@@ -13402,10 +13449,10 @@ $m[83] = (($x) => {
 // copy of the other game. It is read here for the one import, then let go: never saved in the scenario, never sent.
 // Your own text is a draft until it is saved as a scenario: kept in this page's memory and in this browser's storage
 // (DRAFT_KEY) as it is typed, so Back and closing the page lose nothing. Only Discard, asked first, throws it away.
-const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[84];
-const { bundleFromZip, isZip } = $m[87];
-const { OWN, OWN_CALLS, ownText } = $m[88];
-const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[89];
+const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[85];
+const { bundleFromZip, isZip } = $m[88];
+const { OWN, OWN_CALLS, ownText } = $m[89];
+const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[90];
 const { creditLine, creditWhere } = $m[33];
 
 let mapOnce = null;
@@ -13759,7 +13806,7 @@ function importView(o) {
 
 $x.cameFrom = cameFrom; $x.DRAFT_KEY = DRAFT_KEY; $x.DRAFT_FIELDS = DRAFT_FIELDS; $x.cleanDraft = cleanDraft; $x.drafts = drafts; $x.importView = importView;
 return $x; })({});
-$m[90] = (($x) => {
+$m[91] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo with no AI, as a game on its own terms (cold review 3, fixes 6 to 8). This file only shows and takes
 // orders; the rules live in src/story (gazette.js, pressure.js, ambitions.js, relations.js).
@@ -13780,7 +13827,7 @@ const { pactOf } = $m[9];
 const { strengthOf, truceUntil } = $m[8];
 const { atWar, attackPlan, treatiesOf, treatyOf, warsOf } = $m[2];
 const { oddsLine } = $m[7];
-const { fictionTag } = $m[80];
+const { fictionTag } = $m[81];
 
 const words = (t) => String(t).replace(/\b(\d{4}-\d{2}(?:-\d{2})?)\b/g, (d) => wordDate(d)); // dates in words, wherever the receipt wrote them as numbers
 const facing = (g) => g.mode !== "citizen";
@@ -13975,25 +14022,27 @@ const { SAVE_NAMES, bridge, saveTo } = $m[59];
 const { capoEnd, recordPlay } = $m[71];
 const { known: wordsKnown, pick: either, say: said } = $m[69];
 // desktop hook (p14-open): in the app, opening a save lists the app's saves first
-const { openHanded, pickSave, wayIn } = $m[72];
+const { listable, openHanded, pickSave, wayIn } = $m[72];
+// beta-1 review B1: the web's list of saved games, offered before another game takes the kept one's place
+const { addSave, listSaves, readSave, removeSave } = $m[73];
 const { checkPack } = $m[66];
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
-const { backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[73];
+const { backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[74];
 // phase 4 hook: storage that says when it is full (site/keep.js), solo missions (site/missions.js), the accept step and "Fiction" (site/accept.js)
-const { keeper } = $m[77];
-const { fatten, slim } = $m[78];
-const { keepMissions, missionBox, missionReports, rosterRows } = $m[79];
+const { keeper } = $m[78];
+const { fatten, slim } = $m[79];
+const { keepMissions, missionBox, missionReports, rosterRows } = $m[80];
 const { unfit } = $m[6];
-const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[80];
+const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[81];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[81];
+const { exportPart } = $m[82];
 // shelf hook: the community shelf, to browse and open scenarios and stories and to share your own (site/community.js, ruling 155)
-const { shareView, shelfView } = $m[82];
+const { shareView, shelfView } = $m[83];
 const { storyOf } = $m[34];
 // import hook: a scenario from another game's bundle (site/importer.js, src/import/)
-const { importView, cameFrom } = $m[83];
+const { importView, cameFrom } = $m[84];
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
-const { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[90];
+const { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[91];
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 const { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } = $m[35];
 
@@ -14034,8 +14083,19 @@ const remember = (why) => { past.push(slim(snap(why))); past = past.slice(-20); 
 let saveFailed = false;
 // phase 4 hook: the save is measured, made smaller before the browser refuses it, and says so when it cannot be kept
 const keep = keeper(KEEP, { el, button, toast });
-const save = () => { past = keep.save(state, past); saveFailed = keep.state().failed; };
+// One game is kept here at a time. holding is the seed of the game the page keeps: a game with another seed takes its place
+// only through replaceKept(), which asks first and offers to save it (beta-1 review B1). A save of another game that did not
+// come that way is held back and asked about, so no path can replace the game in progress in silence.
+let holding = null;
+const save = () => {
+  if (state && holding && state.seed !== holding) return replaceKept("This game", claim, () => toast("Not saved. The game in progress is kept as it was."));
+  past = keep.save(state, past); saveFailed = keep.state().failed; if (state) holding = state.seed;
+};
+/** A new game takes the kept game's place, once replaceKept() has asked. */
+const claim = () => { holding = state.seed; save(); };
 const load = () => { try { return JSON.parse(localStorage.getItem(KEEP) || "null"); } catch { return null; } };
+const keptNow = () => { const k = load(); return k?.state && typeof k.state === "object" && typeof k.state.seed === "string" && Number.isInteger(k.state.turn) ? k : null; };
+const browser = () => { try { return globalThis.localStorage || null; } catch { return null; } };
 const checkSave0 = (s) => keepMore(checkSaveOf(s, (id) => world.provinces.has(id), (c) => onMap.has(c) || homes.has(c)), (id) => world.provinces.has(id), (c) => onMap.has(c) || homes.has(c) || s?.custom?.code === c); // features hook: keepMore
 const checkSave = (s) => { const k = checkSave0(s); return keepMissions(k, (c) => onMap.has(c) || homes.has(c) || s?.custom?.code === c || !!k?.lands?.[c]); }; // phase 4 hook; round 3 hook: a country founded in the game
 const keptPast = keptRecords;
@@ -14052,6 +14112,56 @@ function sure(text, yes, then) {
   r.append(button(yes, () => { d.close(); then(); }, "go"), no);
   text = said(text);
   d.append(nameBy(d, el("p", text)), r); document.body.append(d); d.showModal(); no.focus();
+}
+/** A kept game in a few words: "Poland, turn 17, February 1, 2032". */
+function gameLine(s) {
+  const who = s.custom?.code === s.player ? s.custom.name : s.lands?.[s.player]?.name || (worldKey(s.world) === on && world?.countries?.[s.player]) || "Your country";
+  return `${who}, turn ${s.turn}${/^\d{4}-\d{2}-\d{2}$/.test(s.date || "") ? `, ${fmtDate(s.date)}` : ""}`;
+}
+/** Saves a game before another takes its place: into the app's saves, or this browser's list on the web (a file when that is full). */
+async function setAside(s) {
+  if (listable() !== true) {
+    const r = addSave(browser(), s, gameLine(s));
+    if (r.ok) { toast("Saved. Open it again from Menu, Saved games."); return true; }
+    toast(`${r.why} Saved to a file instead.`);
+  }
+  return !!(await saveTo("story", SAVE_NAMES.story(s), s, toast));
+}
+/**
+ * Every way a new game takes the place of the game in progress comes through here: a new game, a scenario begun, a story
+ * from the shelf, a saved game opened, a game handed by the app's Home. With a game kept, it asks in the page first and
+ * offers to save that game; go() runs once the player says so, no() when they keep things as they were.
+ */
+function replaceKept(what, go, no = () => {}) {
+  const s = state && saveFailed ? state : keptNow()?.state;
+  if (!s) return go();
+  const d = el("dialog", undefined, "panel sure"), r = el("div", undefined, "row"), back = document.activeElement;
+  let chosen = false;
+  const pick = (then) => { chosen = true; d.close(); then(); };
+  d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); if (!chosen) no(); };
+  d.onclick = (e) => { if (e.target === d) d.close(); };
+  const first = button("Save it, then go on", () => pick(async () => { if (await setAside(s)) go(); else no(); }), "go");
+  r.append(first, button("Go on without saving", () => pick(go)), button("Not now", () => d.close()));
+  d.append(nameBy(d, el("h2", "Replace the game in progress?")), el("p", said(`${what} takes the place of your game in progress: ${gameLine(s)}. That game is lost unless you save it first.`)),
+    el("p", listable() === true ? "Saved, it goes in the app's saves: open it again from Menu, Open a file." : "Saved, it goes in this browser's saved games: open it again from Menu or the first screen.", "note"), r);
+  document.body.append(d); d.showModal(); first.focus();
+}
+/** The saved games in this browser, each with Open and Remove; nothing in the app, where Open a file lists the app's saves. */
+function savedList(again) {
+  if (listable() === true) return [];
+  const all = listSaves(browser());
+  if (!all.length) return [];
+  const ul = el("ul", undefined, "list");
+  ul.setAttribute("aria-label", "Saved games in this browser");
+  for (const x of all) {
+    const li = el("li"), open1 = button("Open", () => { const g = readSave(browser(), x.id); if (!g) return toast("That save could not be read."); take(structuredClone(g), "That save could not be read."); });
+    open1.setAttribute("aria-label", `Open ${x.label}`);
+    const rm = button("Remove", () => sure(`Remove ${x.label} from this browser's saved games? It cannot be brought back.`, "Remove", () => { removeSave(browser(), x.id); again(); }));
+    rm.setAttribute("aria-label", `Remove ${x.label}`);
+    li.append(el("span", `${x.label}. Saved ${new Date(x.when).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.`), open1, rm);
+    ul.append(li);
+  }
+  return [el("h3", "Saved games"), ul];
 }
 /** The app's saves of one kind (site/savelist.js), in a dialog made as sure() makes its own. Returns what closes it.
  *  `back` gets the keyboard when it closes: what was pressed, when a question before it has gone. */
@@ -14297,10 +14407,10 @@ function takeStory(raw, id) {
   const go = async () => {
     const g = (await enter(raw?.world)) && checkSave(raw);
     if (!g) { toast("That story could not be read."); return draft ? choose(draft.scenario) : enter(); }
-    state = markTurn({ ...g, shelf: id }); past = []; draft = null; save(); // branches hook: a restore point where it begins
+    state = markTurn({ ...g, shelf: id }); past = []; draft = null; claim(); // branches hook: a restore point where it begins
     $("start").classList.remove("open"); map.refresh(); play(); toast(convertNote(raw) || "Opened from the shelf. It is yours now: play on from here, or read its chronicle in the Ledger.");
   };
-  if (load()?.state) sure("Open this story? It takes the place of the game kept in this browser. Save that one to a file first to keep it.", "Open the story", go); else go();
+  replaceKept("This story from the shelf", go); // beta-1 review B1
 }
 /** The shelf entry the game in hand came from, if any: a story opened from it, or the scenario it began with. */
 const shelfFrom = () => state?.shelf || (String(state?.scenario || "").startsWith("shelf-") ? state.scenario.slice(6) : undefined);
@@ -14409,6 +14519,7 @@ function stepScenario(box) {
   // the game kept in this browser may be on another world than the one shown; it is checked on its own world when carried on
   const same = worldKey(kept?.state?.world) === on, good = kept?.state && (same ? checkSave(kept.state) : kept.state);
   if (good) { const r = el("div", undefined, "row"); r.append(button(same ? `Continue as ${good.custom?.name || name(good.player)}, ${fmtDate(good.date)}` : said("Continue the game kept in this browser"), async () => { const g = (await enter(kept.state.world)) && checkSave(kept.state); if (!g) { toast("That game could not be read."); return choose(draft.scenario); } state = g; past = keptPast(kept); draft = null; $("start").classList.remove("open"); map.refresh(); play(); })); box.append(el("h3", "Or carry on"), r); }
+  box.append(...savedList(startScreen)); // beta-1 review B1: the games saved in this browser
 }
 
 function countryProblem() {
@@ -14557,6 +14668,10 @@ function stepBegin(box) {
 function begin() {
   const why = countryProblem() || youProblem(); if (why) return toast(why);
   if (!accepted()) return acceptStep({ el, button, toast, box: $("start-box"), shell: $("start") }, begin, startScreen); // phase 4 hook: adults only, once
+  replaceKept("A new game", beginNow);
+}
+function beginNow() {
+  if (!draft) return;
   const s = scen(), own = draft.kind === "own", seed = [...crypto.getRandomValues(new Uint32Array(2))].map((v) => v.toString(36)).join("");
   const o = draft.own, code = own ? o.code : draft.country;
   const character = draft.mode === "nation" ? null : Object.fromEntries(Object.entries(draft.character).map(([k, v]) => [k, v.trim()]));
@@ -14567,7 +14682,7 @@ function begin() {
     character,
   });
   markTurn(state); // branches hook: the first restore point
-  past = []; draft = null; save();
+  past = []; draft = null; claim();
   $("start").classList.remove("open"); map.refresh(); play(); guideOnce();
 }
 
@@ -15117,22 +15232,23 @@ function about() {
 
 /** A saved game, from a file or from the app's saves, in place of the game in hand or of the first screen. */
 async function take(raw, not = "That file is not a Capo game.") {
+  // the world shown again as it was, when the save cannot be read or the player keeps the game in progress
+  const stay = async () => { if (state) await enter(state.world); else if (draft) await choose(draft.scenario); else await enter(); map.refresh(); };
   try {
     const s = (await enter(raw?.world)) && checkSave(raw);
-    if (!s) { if (state) await enter(state.world); else if (draft) await choose(draft.scenario); else await enter(); throw new Error(); }
-    state = s; past = []; draft = null; save(); toast(convertNote(raw) || "Opened.");
-    $("start").classList.remove("open"); if (sheet) open(null); play();
+    if (!s) { await stay(); throw new Error(); }
+    replaceKept("The saved game you chose", () => { // beta-1 review B1: asked first, with the offer to save the game in progress
+      state = s; past = []; draft = null; claim(); toast(convertNote(raw) || "Opened.");
+      $("start").classList.remove("open"); if (sheet) open(null); play();
+    }, () => { stay(); });
   } catch { toast(not); }
 }
 // desktop hook (p19-continue): a story or scenario handed by the app's home (#open=story/<file>.json) opens as its list opens
-// it; over a game in hand, asked first, as Open a file and New game ask
-wayIn("story", { open: (raw) => {
-  const go = () => take(raw, "That save is not a Capo game.");
-  if (state) sure("Open this saved game? It takes the place of this one. Save this one to a file first to keep it.", "Open the saved game", go); else go();
-} });
+// it; over a game in progress, take() asks first and offers to save it
+wayIn("story", { open: (raw) => take(raw, "That save is not a Capo game.") });
 wayIn("scenario", { open: (raw) => {
   if (!state) return void scenarioIn(raw);
-  sure("Open this scenario? You leave this game. It stays saved until you begin another.", "Open the scenario", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); scenarioIn(raw); }); });
+  sure("Open this scenario? You leave this game for the first screen. It stays kept, and you are asked before another game begins.", "Open the scenario", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); scenarioIn(raw); }); });
 } });
 
 function gameSheet(box) {
@@ -15142,9 +15258,9 @@ function gameSheet(box) {
   let opener = null;
   saves.append(button(past.length ? `Take back ${past[past.length - 1].why}` : "Take back the last turn", () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open("game"); map.refresh(); }),
     button("Save to a file", () => saveTo("story", SAVE_NAMES.story(state), state, toast)),
-    opener = button("Open a file", () => sure("Open a saved game? It takes the place of this one. Save this one to a file first to keep it.", "Choose a file", () => pickSave({ kind: "story", show: (v) => savesDialog("Open a saved game", v, opener), open: (raw) => take(raw, "That save is not a Capo game."), elsewhere: () => file.click() }))),
+    opener = button("Open a file", () => pickSave({ kind: "story", show: (v) => savesDialog("Open a saved game", v, opener), open: (raw) => take(raw, "That save is not a Capo game."), elsewhere: () => file.click() })), // take() asks before it replaces this game
     button("Share this story", () => { sharing = { type: "story", game: "capo", data: storyOf(state), title: `${state.custom?.name || name(state.player)}, ${fmtDate(state.date)}`, about: "", from: shelfFrom(), what: "this story, as far as it has gone (your chats with the AI and the counsel you asked for are left out)" }; open("shelf"); }), // shelf hook
-    button("New game", () => sure("Leave this game? It stays saved until you begin another.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
+    button("New game", () => sure("Leave this game for the first screen? It stays kept until another game begins, and you are asked before that.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
   const sTitle = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 60, placeholder: "Title, for example: The Andean War of 2027" });
   const sBlurb = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 200, placeholder: "One line on what it is" });
   const sOpen = Object.assign(el("textarea", undefined, "plain"), { rows: 3, maxLength: 1000, value: state.log[state.log.length - 1]?.summary || state.opening || "", placeholder: "How the story begins" });
@@ -15163,7 +15279,7 @@ function gameSheet(box) {
   }));
   const again = el("div", undefined, "row"); again.append(button("Show the guide", () => { open(null); guide(0); }));
   const carry = el("div", undefined, "row"), [carryNote, carryGo] = exportPart(document, toast, "plain"); carry.append(carryGo); // carry hook
-  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `${said("Kept in this browser")}. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, carryNote, carry, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
+  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `${said("Kept in this browser")}. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, ...savedList(() => open("game")), carryNote, carry, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
     el("h3", "Save the world as a scenario"), el("p", `A starting point others can play: today's date, who holds what, wars, treaties, story facts and might${state.custom ? `, and ${state.custom.name}` : ""}. Not your actions, chats or council.`, "note"), ...(state.credit ? [el("p", `It keeps the credit of the work this game began from. ${creditLine(state.credit)}`, "note")] : []), sTitle, sBlurb, sOpen, sRow,
     ...gameMore(X), // features hook: the scale of play, and the scenario's own beats
     aiPanel(route, toast), // how Capo reaches an AI: site/ai.js (p5-ai)
@@ -15361,6 +15477,7 @@ async function start() {
   $("out").onclick = () => map.zoomBy(1 / 1.6);
   $("home").onclick = () => (state ? showCountry(state.player) : map.reset());
   const good = kept?.state ? checkSave(kept.state) : null;
+  holding = keptNow()?.state.seed || null; // beta-1 review B1: the game kept here, which only replaceKept() may replace
   if (good) { state = good; past = keptPast(kept); play(); const note = convertNote(kept.state); if (note) { save(); toast(note); } }
   else { if (kept) toast("The saved game in this browser could not be read, so a new one starts. Any game saved to a file can still be opened."); startScreen(); }
   importHash(); // game.html#import: the import screen, once the map is up
