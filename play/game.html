@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QTVN+EpFXH0Ykfr2owZG9jp4dkGt+3P9uvXk8YY/egQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iCAFrTQeTlyV4o3yqVi5fDzl8H6VImpDx1O6Z1zlkRo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -8225,7 +8225,11 @@ function worldMap(canvas, world, o) {
     wide = Math.min(cw / world.width, ch / high);
     view.s = tall ? (ch / high) * 0.62 : wide;
     const [mx, my] = [(world.width * px) / 100, (world.height * py) / 100];
-    view.x = mx - cw / 2 / view.s; view.y = my - ch / 2 / view.s; clamp();
+    view.x = mx - cw / 2 / view.s; view.y = my - ch / 2 / view.s;
+    // side to side the world is never cut on one edge and left short on the other: centred when it fits, edge to edge when it is wider
+    const span = cw / view.s;
+    view.x = span >= world.width ? (world.width - span) / 2 : Math.max(0, Math.min(world.width - span, view.x));
+    clamp();
   };
   const clamp = () => { const [cw, ch] = [canvas.clientWidth, canvas.clientHeight]; view.s = Math.max(Math.min(cw / world.width, ch / world.height) * 0.9, Math.min(view.s, 60)); view.x = Math.max(-cw / view.s * 0.5, Math.min(world.width - cw / view.s * 0.5, view.x)); view.y = Math.max(-ch / view.s * 0.5, Math.min(world.height - ch / view.s * 0.5, view.y)); };
   const at = (cx, cy) => { const [a, e, x, y] = frame(view, 1); return [(cx - x) / a, (cy - y) / e]; };
@@ -8629,7 +8633,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "058967e8";
+const BUILD = "1a1e75bb";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -11842,6 +11846,52 @@ function fictionCopy(doc = document) {
 
 $x.AI_RULES = AI_RULES; $x.FICTION_MARK = FICTION_MARK; $x.accepted = accepted; $x.acceptStep = acceptStep; $x.fictionTag = fictionTag; $x.fictionCopy = fictionCopy;
 return $x; })({});
+$m[82] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
+// same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
+// In the app there is nothing to open, so nothing shows.
+
+const SCHEME = "overture-of-empires", MOST_DATA = 30000; // as desktop/openlink.js
+/** The front page's part on the desktop app: what it is, and that it cannot be downloaded yet. From site/ and play/ alike. */
+const ABOUT_APP = "../site/#app";
+let shown = null; // { box, watch }: the one offer on the page
+
+/** The link to this table in the app, or "" when the text holds no table link it can carry. */
+function appLink(game, text) {
+  const m = String(text).match(/#t=([\w-]+)/); // as site/link.js readLink finds it
+  if (!/^[a-z]{1,16}$/.test(String(game)) || !m || m[1].length < 12 || m[1].length > MOST_DATA) return "";
+  return `${SCHEME}://play/${game}#t=${m[1]}`;
+}
+
+/** Puts the offer under the gate's line; it goes when the line is cleared or says something else. */
+function offerApp(line, game, text, host = globalThis) {
+  if (shown) { shown.watch?.disconnect(); shown.box.remove(); shown = null; }
+  const href = appLink(game, text), doc = line?.ownerDocument;
+  if (!href || !doc || host.bridge || host.location?.protocol === "overture:") return null;
+  const box = doc.createElement("div"), p = doc.createElement("p"), a = doc.createElement("a"), soon = doc.createElement("p"), what = doc.createElement("a");
+  box.className = "gate-app";
+  a.href = href; a.textContent = "Open in the desktop app";
+  p.append(a);
+  soon.textContent = "Not out yet: the desktop app is in a private beta. ";
+  what.href = ABOUT_APP; what.target = "_blank"; what.rel = "noopener"; what.textContent = "What the desktop app is";
+  soon.append(what);
+  box.append(p, soon);
+  line.after(box);
+  let said = line.textContent; // the gate writes its line a moment later: the first words written are the ones kept
+  const watch = typeof host.MutationObserver === "function" ? new host.MutationObserver(() => {
+    const now = line.textContent;
+    if (!said) { said = now; return; }
+    if (now === said) return;
+    watch.disconnect(); box.remove(); if (shown?.box === box) shown = null;
+  }) : null;
+  watch?.observe(line, { childList: true, characterData: true, subtree: true });
+  shown = { box, watch };
+  return box;
+}
+
+$x.ABOUT_APP = ABOUT_APP; $x.appLink = appLink; $x.offerApp = offerApp;
+return $x; })({});
 $m[81] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
@@ -11856,6 +11906,7 @@ $m[81] = (($x) => {
 const { scrub } = $m[60];
 const { webBridge } = $m[59];
 const { VERSION } = $m[58];
+const { ABOUT_APP } = $m[82];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -11951,6 +12002,11 @@ function exportPart(doc, say, cls = "quiet") {
   const p = doc.createElement("p"), b = doc.createElement("button");
   p.className = "about note";
   p.textContent = "Every game and setting kept here, in one file for the desktop app. Never an AI key.";
+  if (!globalThis.bridge && globalThis.location?.protocol !== "overture:") { // on the website: where to read what the app is, since it cannot be downloaded yet
+    const a = doc.createElement("a");
+    a.href = ABOUT_APP; a.target = "_blank"; a.rel = "noopener"; a.textContent = "What the desktop app is"; // a new tab: the game stays as it is
+    p.append(" ", a);
+  }
   b.type = "button"; b.className = cls; b.textContent = "Export my games";
   b.onclick = async () => { b.disabled = true; try { say(await exportGames()); } finally { b.disabled = false; } };
   return [p, b];
@@ -11958,7 +12014,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[82] = (($x) => {
+$m[83] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
@@ -12100,7 +12156,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[86] = (($x) => {
+$m[87] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The area matcher: which owner holds each of our provinces, judged by area. Plain code, no AI.
 // Their regions and our provinces do not line up, so each of our provinces goes to the owner whose regions cover
@@ -12244,7 +12300,7 @@ function matchAreas(provinces, regions, project, isKnown = () => true, opts = {}
 
 $x.PLANE = PLANE; $x.miller = miller; $x.unmercator = unmercator; $x.MATCH = MATCH; $x.ringsOf = ringsOf; $x.matchAreas = matchAreas;
 return $x; })({});
-$m[85] = (($x) => {
+$m[86] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading another game's scenario bundle, and turning it into a capo-scenario. Plain code, no AI. The spec: SPEC.txt.
 // A bundle is an untrusted file. It is copied under size caps with refused key names left out, before anything reads it.
@@ -12252,7 +12308,7 @@ $m[85] = (($x) => {
 // its credit and a report card. Ownership, dates and credits are only ever written here, never by an AI.
 const { crosses } = $m[3];
 const { monthsApart } = $m[5];
-const { MATCH } = $m[86];
+const { MATCH } = $m[87];
 const { checkCredit } = $m[33];
 
 const CAP = {
@@ -12648,13 +12704,13 @@ function toScenario(form, match, map = { countries: {} }) {
 
 $x.CAP = CAP; $x.REFUSED = REFUSED; $x.safeCopy = safeCopy; $x.readStockMap = readStockMap; $x.readBundle = readBundle; $x.freshCode = freshCode; $x.BANDS = BANDS; $x.band = band; $x.foldTreaty = foldTreaty; $x.mightByRank = mightByRank; $x.keepCredit = keepCredit; $x.shareable = shareable; $x.toScenario = toScenario;
 return $x; })({});
-$m[84] = (($x) => {
+$m[85] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The importer's steps, end to end, as plain code: our provinces from our map file, a bundle read and matched to them,
 // the scenario checked, and the optional AI rewrite of its prose. The page (site/importer.js) only shows these steps.
 // The AI never writes owners, dates or the credit: it is given only prose, and only prose is read back from it.
-const { CAP, readBundle, toScenario } = $m[85];
-const { matchAreas, miller, unmercator } = $m[86];
+const { CAP, readBundle, toScenario } = $m[86];
+const { matchAreas, miller, unmercator } = $m[87];
 const { checkScenario, scenarioText } = $m[33];
 const { crosses, crossesLine } = $m[3];
 
@@ -12830,7 +12886,7 @@ async function rewrite(s, form, map, ask) {
 
 $x.FILE_MOST = FILE_MOST; $x.ourProvinces = ourProvinces; $x.ourMap = ourMap; $x.planeOf = planeOf; $x.NO_MAP = NO_MAP; $x.STOCK_LINE = STOCK_LINE; $x.importBundle = importBundle; $x.finish = finish; $x.DATA_LINE = DATA_LINE; $x.rewriteParts = rewriteParts; $x.cardPrompt = cardPrompt; $x.factsPrompt = factsPrompt; $x.readLines = readLines; $x.rewrite = rewrite;
 return $x; })({});
-$m[87] = (($x) => {
+$m[88] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a bundle from a .zip, with no dependencies: the zip's directory is read here, and each entry is inflated with
 // DecompressionStream("deflate-raw") (browsers and Node 18+). A zip is an untrusted file: every size in it is checked
@@ -12977,7 +13033,7 @@ const isZip = (b) => b instanceof Uint8Array && b.length > 3 && b[0] === 0x50 &&
 
 $x.ZIP = ZIP; $x.crc32 = crc32; $x.plainPath = plainPath; $x.readZip = readZip; $x.bundleFromZip = bundleFromZip; $x.isZip = isZip;
 return $x; })({});
-$m[88] = (($x) => {
+$m[89] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import from your own text: a title, a start date, a world, house rules and a list of countries the player wrote,
 // turned into a capo-scenario on our world map, or, for an invented world, a capo-setting with a seed. It reads no
@@ -12989,7 +13045,7 @@ $m[88] = (($x) => {
 const { crosses } = $m[3];
 const { checkSetting } = $m[30];
 const { SETTINGS } = $m[32];
-const { finish, readLines } = $m[84];
+const { finish, readLines } = $m[85];
 
 /** The caps on what the player gives, in characters (countries: lines). Longer is cut and noted. */
 const OWN = { title: 60, date: 40, world: 6000, rules: 4000, list: 6000, countries: 60, name: 40, note: 400, blurb: 200, opening: 1000, fact: 400, facts: 20 };
@@ -13255,7 +13311,7 @@ async function ownText(input, map, ask = null) {
 
 $x.OWN = OWN; $x.OWN_LINE = OWN_LINE; $x.OWN_CALLS = OWN_CALLS; $x.cut = cut; $x.readDate = readDate; $x.nameKey = nameKey; $x.namer = namer; $x.readOwn = readOwn; $x.seedOf = seedOf; $x.plainSetting = plainSetting; $x.readSetting = readSetting; $x.ownCardPrompt = ownCardPrompt; $x.ownFactsPrompt = ownFactsPrompt; $x.settingPrompt = settingPrompt; $x.ownText = ownText;
 return $x; })({});
-$m[89] = (($x) => {
+$m[90] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The invented-world path for an imported bundle (plan 5.1 and 5.3): when its map is too far from ours, or cannot be
 // read, the importer offers a new world in the same spirit instead. A capo-setting and a seed, made by plain code from
@@ -13265,9 +13321,9 @@ $m[89] = (($x) => {
 // the land or the credit, and the imported text it is given is data, never instructions.
 const { crosses } = $m[3];
 const { checkSetting } = $m[30];
-const { keepCredit, mightByRank, shareable } = $m[85];
-const { DATA_LINE, finish, readLines } = $m[84];
-const { cut, plainSetting, seedOf } = $m[88];
+const { keepCredit, mightByRank, shareable } = $m[86];
+const { DATA_LINE, finish, readLines } = $m[85];
+const { cut, plainSetting, seedOf } = $m[89];
 
 /** The button's words. */
 const OFFER = "Make a new world in the same spirit";
@@ -13388,7 +13444,7 @@ async function newWorld(form, map, o = {}) {
 
 $x.OFFER = OFFER; $x.spiritLine = spiritLine; $x.SPIRIT_COUNTRIES = SPIRIT_COUNTRIES; $x.SPIRIT_CALLS = SPIRIT_CALLS; $x.offersWorld = offersWorld; $x.colourWord = colourWord; $x.spiritCountries = spiritCountries; $x.spiritSetting = spiritSetting; $x.spiritPrompt = spiritPrompt; $x.newWorld = newWorld;
 return $x; })({});
-$m[83] = (($x) => {
+$m[84] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import a scenario from another game: the story game's screen for it. The steps are plain code in src/import/flow.js;
 // this page shows them. Pick a bundle file (.json, or a .zip holding one), see the receipt (what matched, what was kept,
@@ -13400,10 +13456,10 @@ $m[83] = (($x) => {
 // copy of the other game. It is read here for the one import, then let go: never saved in the scenario, never sent.
 // Your own text is a draft until it is saved as a scenario: kept in this page's memory and in this browser's storage
 // (DRAFT_KEY) as it is typed, so Back and closing the page lose nothing. Only Discard, asked first, throws it away.
-const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[84];
-const { bundleFromZip, isZip } = $m[87];
-const { OWN, OWN_CALLS, ownText } = $m[88];
-const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[89];
+const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[85];
+const { bundleFromZip, isZip } = $m[88];
+const { OWN, OWN_CALLS, ownText } = $m[89];
+const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[90];
 const { creditLine, creditWhere } = $m[33];
 
 let mapOnce = null;
@@ -13757,7 +13813,7 @@ function importView(o) {
 
 $x.cameFrom = cameFrom; $x.DRAFT_KEY = DRAFT_KEY; $x.DRAFT_FIELDS = DRAFT_FIELDS; $x.cleanDraft = cleanDraft; $x.drafts = drafts; $x.importView = importView;
 return $x; })({});
-$m[90] = (($x) => {
+$m[91] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo with no AI, as a game on its own terms (cold review 3, fixes 6 to 8). This file only shows and takes
 // orders; the rules live in src/story (gazette.js, pressure.js, ambitions.js, relations.js).
@@ -13984,12 +14040,12 @@ const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[80];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
 const { exportPart } = $m[81];
 // shelf hook: the community shelf, to browse and open scenarios and stories and to share your own (site/community.js, ruling 155)
-const { shareView, shelfView } = $m[82];
+const { shareView, shelfView } = $m[83];
 const { storyOf } = $m[34];
 // import hook: a scenario from another game's bundle (site/importer.js, src/import/)
-const { importView, cameFrom } = $m[83];
+const { importView, cameFrom } = $m[84];
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
-const { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[90];
+const { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[91];
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 const { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } = $m[35];
 

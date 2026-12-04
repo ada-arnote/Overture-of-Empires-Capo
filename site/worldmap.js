@@ -157,7 +157,11 @@ export function worldMap(canvas, world, o) {
     wide = Math.min(cw / world.width, ch / high);
     view.s = tall ? (ch / high) * 0.62 : wide;
     const [mx, my] = [(world.width * px) / 100, (world.height * py) / 100];
-    view.x = mx - cw / 2 / view.s; view.y = my - ch / 2 / view.s; clamp();
+    view.x = mx - cw / 2 / view.s; view.y = my - ch / 2 / view.s;
+    // side to side the world is never cut on one edge and left short on the other: centred when it fits, edge to edge when it is wider
+    const span = cw / view.s;
+    view.x = span >= world.width ? (world.width - span) / 2 : Math.max(0, Math.min(world.width - span, view.x));
+    clamp();
   };
   const clamp = () => { const [cw, ch] = [canvas.clientWidth, canvas.clientHeight]; view.s = Math.max(Math.min(cw / world.width, ch / world.height) * 0.9, Math.min(view.s, 60)); view.x = Math.max(-cw / view.s * 0.5, Math.min(world.width - cw / view.s * 0.5, view.x)); view.y = Math.max(-ch / view.s * 0.5, Math.min(world.height - ch / view.s * 0.5, view.y)); };
   const at = (cx, cy) => { const [a, e, x, y] = frame(view, 1); return [(cx - x) / a, (cy - y) / e]; };

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2k8M4H2Z4cr5oy4r42Z1cuujcJ9JvV3r5UX+HmpGaDc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/gRIUboCctOfcYmMa6kz9mTX2e+hxj5yiXyNBBpFFFQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Margins of Trust · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5133,7 +5133,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "1a6a86ee";
+const BUILD = "a1378442";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7669,6 +7669,52 @@ const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join
 
 $x.scrub = scrub;
 return $x; })({});
+$m[57] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
+// same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
+// In the app there is nothing to open, so nothing shows.
+
+const SCHEME = "overture-of-empires", MOST_DATA = 30000; // as desktop/openlink.js
+/** The front page's part on the desktop app: what it is, and that it cannot be downloaded yet. From site/ and play/ alike. */
+const ABOUT_APP = "../site/#app";
+let shown = null; // { box, watch }: the one offer on the page
+
+/** The link to this table in the app, or "" when the text holds no table link it can carry. */
+function appLink(game, text) {
+  const m = String(text).match(/#t=([\w-]+)/); // as site/link.js readLink finds it
+  if (!/^[a-z]{1,16}$/.test(String(game)) || !m || m[1].length < 12 || m[1].length > MOST_DATA) return "";
+  return `${SCHEME}://play/${game}#t=${m[1]}`;
+}
+
+/** Puts the offer under the gate's line; it goes when the line is cleared or says something else. */
+function offerApp(line, game, text, host = globalThis) {
+  if (shown) { shown.watch?.disconnect(); shown.box.remove(); shown = null; }
+  const href = appLink(game, text), doc = line?.ownerDocument;
+  if (!href || !doc || host.bridge || host.location?.protocol === "overture:") return null;
+  const box = doc.createElement("div"), p = doc.createElement("p"), a = doc.createElement("a"), soon = doc.createElement("p"), what = doc.createElement("a");
+  box.className = "gate-app";
+  a.href = href; a.textContent = "Open in the desktop app";
+  p.append(a);
+  soon.textContent = "Not out yet: the desktop app is in a private beta. ";
+  what.href = ABOUT_APP; what.target = "_blank"; what.rel = "noopener"; what.textContent = "What the desktop app is";
+  soon.append(what);
+  box.append(p, soon);
+  line.after(box);
+  let said = line.textContent; // the gate writes its line a moment later: the first words written are the ones kept
+  const watch = typeof host.MutationObserver === "function" ? new host.MutationObserver(() => {
+    const now = line.textContent;
+    if (!said) { said = now; return; }
+    if (now === said) return;
+    watch.disconnect(); box.remove(); if (shown?.box === box) shown = null;
+  }) : null;
+  watch?.observe(line, { childList: true, characterData: true, subtree: true });
+  shown = { box, watch };
+  return box;
+}
+
+$x.ABOUT_APP = ABOUT_APP; $x.appLink = appLink; $x.offerApp = offerApp;
+return $x; })({});
 $m[55] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
@@ -7683,6 +7729,7 @@ $m[55] = (($x) => {
 const { scrub } = $m[56];
 const { webBridge } = $m[39];
 const { VERSION } = $m[35];
+const { ABOUT_APP } = $m[57];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -7778,6 +7825,11 @@ function exportPart(doc, say, cls = "quiet") {
   const p = doc.createElement("p"), b = doc.createElement("button");
   p.className = "about note";
   p.textContent = "Every game and setting kept here, in one file for the desktop app. Never an AI key.";
+  if (!globalThis.bridge && globalThis.location?.protocol !== "overture:") { // on the website: where to read what the app is, since it cannot be downloaded yet
+    const a = doc.createElement("a");
+    a.href = ABOUT_APP; a.target = "_blank"; a.rel = "noopener"; a.textContent = "What the desktop app is"; // a new tab: the game stays as it is
+    p.append(" ", a);
+  }
   b.type = "button"; b.className = cls; b.textContent = "Export my games";
   b.onclick = async () => { b.disabled = true; try { say(await exportGames()); } finally { b.disabled = false; } };
   return [p, b];
@@ -7785,7 +7837,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[59] = (($x) => {
+$m[60] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -7832,7 +7884,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[58] = (($x) => {
+$m[59] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -7843,7 +7895,7 @@ $m[58] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[59];
+const { CATALOGUE, TARGETS } = $m[60];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -7879,16 +7931,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[57] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
 const { WEB_TRIM } = $m[35];
 const { bridge } = $m[39];
-const { WHY, gate } = $m[58];
-const { CATALOGUE, TARGETS } = $m[59];
+const { WHY, gate } = $m[59];
+const { CATALOGUE, TARGETS } = $m[60];
 
-$x.WHY = $m[58].WHY;
+$x.WHY = $m[59].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -7930,48 +7982,6 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
   judge(target, game, match.options, { needs, purpose: kept ? "continue" : purpose, mode: "link" });
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
-return $x; })({});
-$m[60] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
-// same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
-// In the app there is nothing to open, so nothing shows.
-
-const SCHEME = "overture-of-empires", MOST_DATA = 30000; // as desktop/openlink.js
-let shown = null; // { box, watch }: the one offer on the page
-
-/** The link to this table in the app, or "" when the text holds no table link it can carry. */
-function appLink(game, text) {
-  const m = String(text).match(/#t=([\w-]+)/); // as site/link.js readLink finds it
-  if (!/^[a-z]{1,16}$/.test(String(game)) || !m || m[1].length < 12 || m[1].length > MOST_DATA) return "";
-  return `${SCHEME}://play/${game}#t=${m[1]}`;
-}
-
-/** Puts the offer under the gate's line; it goes when the line is cleared or says something else. */
-function offerApp(line, game, text, host = globalThis) {
-  if (shown) { shown.watch?.disconnect(); shown.box.remove(); shown = null; }
-  const href = appLink(game, text), doc = line?.ownerDocument;
-  if (!href || !doc || host.bridge || host.location?.protocol === "overture:") return null;
-  const box = doc.createElement("div"), p = doc.createElement("p"), a = doc.createElement("a"), soon = doc.createElement("p");
-  box.className = "gate-app";
-  a.href = href; a.textContent = "Open in the desktop app";
-  p.append(a);
-  soon.textContent = "Do not have it yet? It is coming.";
-  box.append(p, soon);
-  line.after(box);
-  let said = line.textContent; // the gate writes its line a moment later: the first words written are the ones kept
-  const watch = typeof host.MutationObserver === "function" ? new host.MutationObserver(() => {
-    const now = line.textContent;
-    if (!said) { said = now; return; }
-    if (now === said) return;
-    watch.disconnect(); box.remove(); if (shown?.box === box) shown = null;
-  }) : null;
-  watch?.observe(line, { childList: true, characterData: true, subtree: true });
-  shown = { box, watch };
-  return box;
-}
-
-$x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
 $m[61] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -8036,8 +8046,8 @@ const { shareView, shelfView } = $m[52];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
 const { exportPart } = $m[55];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[57];
-const { offerApp } = $m[60];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[58];
+const { offerApp } = $m[57];
 const { withOldNote } = $m[61];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 const { wording, wordingReady } = $m[38];
@@ -8063,7 +8073,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const THEME = "capo-tent-theme";
 const KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"], ["master", "Strongest bot"], ["away", "A friend, by link"]]; // stacking hook: master, only where G.master
 // gentle is the lessons' bot, not offered in the setup
-const WORDS = { you: "A person", normal: "Bot", easy: "Easy bot", hard: "Hard bot", master: "Strongest bot", gentle: "Gentle bot", away: "By link" }, STYLES = { classic: "Traditional", custom: "Custom", ours: "Capo", coda: "Coda" };
+const WORDS = { you: "A person", normal: "Bot", easy: "Easy bot", hard: "Hard bot", master: "Strongest bot", gentle: "Gentle bot", away: "By link" }, STYLES = { classic: "Traditional", custom: "Custom", ours: "Capo", coda: "Campaigns" }; // names hook (ruling 159): the "coda" key stays for saves and links; players read Campaigns
+/** names hook: what the Campaigns choice says, the same at every table (a game's own about.coda only marks that it has one) */
+const CAMPAIGNS = "Campaigns: coming soon.\nPlay a run of games where each one changes the next: the map, the rules and the pieces carry the marks of what happened. Start from a premade story, one shared by other players, or design your own with an AI assistant. Campaigns can always be played on without AI.";
 // what each table game grew from, named by its family of games only: no titles, characters or art of anyone else's
 const FAMILY = {
   banners: "classic world-conquest board games, where armies spread over a map and battles are fought with dice",
@@ -8976,7 +8988,7 @@ function createTable(G) {
     radio($("count"), many.map((n) => ({ value: n, label: String(n) })), setup.seats, (v) => { setup.seats = v; titleCard(); });
     radio($("style"), Object.entries(STYLES).filter(([k]) => sets.includes(k)).map(([value, label]) => ({ value, label, note: value === "coda" ? "coming soon" : undefined, soon: value === "coda" })), setup.style, (v) => { if (v === setup.style) return; setup.style = v; titleCard(); if (v !== "coda") attract(); });
     const soon = setup.style === "coda";
-    $("about").replaceChildren(...(none ? [WHY] : G.about[setup.style].split("\n")).map((x) => el("span", x))); // gate hook: a game the target leaves out says why
+    $("about").replaceChildren(...(none ? [WHY] : (setup.style === "coda" ? CAMPAIGNS : G.about[setup.style]).split("\n")).map((x) => el("span", x))); // gate hook: a game the target leaves out says why
     for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || none || !!G.alone?.(setup.style, setup.extra);
     // gate hook: a game the target leaves out keeps Play in reach, marked unavailable, and says why under it
     if (none) { $("quick").setAttribute("aria-disabled", "true"); $("quick").setAttribute("aria-describedby", "preset"); } else { $("quick").removeAttribute("aria-disabled"); $("quick").removeAttribute("aria-describedby"); }

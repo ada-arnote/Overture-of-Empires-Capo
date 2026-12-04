@@ -14,12 +14,22 @@ async function start() {
   $("note").remove();
   let chosen = null;
   const card = $("card");
+  const count = new Map();
+  for (const p of world.provinces.values()) count.set(p.country, (count.get(p.country) || 0) + 1);
+  /** What this page is, until a province is chosen: the map Capo is played on, and how to look around it. */
+  const intro = () => {
+    const go = el("div", undefined, "go"), play = el("a", "Try Capo", "main"), shut = el("button", "Close", "quiet");
+    play.href = "../play/game.html"; shut.type = "button"; shut.onclick = () => { card.style.display = "none"; $("find").focus(); };
+    go.append(play, shut);
+    card.replaceChildren(el("h2", "The map Capo is played on"), el("p", `${Object.keys(world.countries).length} countries and territories, ${world.provinces.size.toLocaleString("en")} provinces, drawn from Natural Earth.`), el("p", "Drag to move. Scroll or pinch to zoom. Choose a province to see its country and its neighbours, or find one by name."), go);
+    card.style.display = "block";
+  };
   const choose = (p) => {
     chosen = p?.id || null;
     if (!p) { card.style.display = "none"; return; }
     const near = el("div", undefined, "near");
     for (const id of world.neighbours.get(p.id)) { const n = world.provinces.get(id), b = el("button", n.name); b.type = "button"; b.onclick = () => { choose(n); map.show(n.id); }; near.append(b); }
-    card.replaceChildren(el("h2", p.name), ...(p.disputes || []).map((a) => el("p", `${{ disputed: "Disputed", breakaway: "Breakaway", unsettled: "Unsettled" }[a.kind]}: ${a.name}. ${a.note}`)), el("p", `${world.countries[p.country] || p.country}. Id ${p.id}${p.members.length > 1 ? `, made of ${p.members.length} smaller provinces` : ""}.`), el("p", near.children.length ? "Borders by land:" : "No land borders: reached by sea."), near);
+    card.replaceChildren(el("h2", p.name), ...(p.disputes || []).map((a) => el("p", `${{ disputed: "Disputed", breakaway: "Breakaway", unsettled: "Unsettled" }[a.kind]}: ${a.name}. ${a.note}`)), el("p", `${world.countries[p.country] || p.country}${count.get(p.country) > 1 ? `, one of its ${count.get(p.country)} provinces` : ""}.`), el("p", near.children.length ? "Borders by land:" : "No land borders: reached by sea."), near);
     card.style.display = "block";
   };
   await known();
@@ -27,7 +37,8 @@ async function start() {
   const map = worldMap($("map"), world, { owner: (id) => world.provinces.get(id).country, pick: choose, picked: () => chosen });
   $("in").onclick = () => map.zoomBy(1.6);
   $("out").onclick = () => map.zoomBy(1 / 1.6);
-  $("home").onclick = () => { choose(null); map.reset(); };
+  $("home").onclick = () => { choose(null); map.reset(); intro(); };
+  intro();
   const names = new Map();
   for (const p of world.provinces.values()) names.set(`${p.name}, ${world.countries[p.country] || p.country}`, p.id);
   for (const [code, name] of Object.entries(world.countries)) {
