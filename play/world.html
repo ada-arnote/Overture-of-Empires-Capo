@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ahqqv49iHigSgWJlmjMQaRPN5zu4gyfq/Sy8SRKrkVc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qshBv4/De6STBHsKWbDoOFSPlNVddQC2FXksH3SDMOo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The world map · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3016,11 +3016,16 @@ function worldMap(canvas, world, o) {
       if (friends.size && ids.some((id) => friends.has(owners.get(id))) && !(ids.length === 2 && owners.get(ids[0]) === owners.get(ids[1]))) ally.addPath(world.lines[k]); // keyless hook
     });
     layers = { owners, fills, inner, outer, coast, mine, front, ally };
-    if (lit) { // the lit map's colours: one texel a province
-      const bytes = new Uint8Array(world.provinces.size * 4);
-      for (const p of world.provinces.values()) { const c = rgbOf(o.colour?.(owners.get(p.id)) || ownerColour(owners.get(p.id))); bytes.set([c[0], c[1], c[2], 255], p.n * 4); }
-      lit.ground.paint(bytes); lit.bytes = bytes;
-    }
+    if (lit) litColours(true);
+  }
+  /** The lit map's colours, one texel a province: painted again when land changes hands, or when the page's colours change
+   *  (a map view chosen: beta-1 review S5, friends and foes looked the same as the countries' own colours). */
+  function litColours(now) {
+    const owners = layers.owners, key = [...layers.fills.keys()].map((w) => o.colour?.(w) || "").join();
+    if (!now && key === lit.colours) return;
+    const bytes = new Uint8Array(world.provinces.size * 4);
+    for (const p of world.provinces.values()) { const c = rgbOf(o.colour?.(owners.get(p.id)) || ownerColour(owners.get(p.id))); bytes.set([c[0], c[1], c[2], 255], p.n * 4); }
+    lit.ground.paint(bytes); lit.bytes = bytes; lit.colours = key;
   }
   /** What stands on the lit map: the page's pieces, each the same size on the screen whatever the zoom (a little larger close in). */
   function stage(box) {
@@ -3069,7 +3074,7 @@ function worldMap(canvas, world, o) {
     lit.meshes.cast([x0 - pad, y0 - pad, x1 - x0 + pad * 2, y1 - y0 + pad * 2], rise(), style.sun, k * 1.4);
     // capomap: close in, fine relief takes over where the picture runs out, so the heights stay lit more strongly than before
     const detail = Math.max(0, Math.min(1, (view.s / wide - 3.5) / 5));
-    lit.ground.draw(cam, d, { style, relief: Math.max(0.2 + 0.25 * detail, Math.min(1, (wide * 2.4) / view.s)), detail, octaves: cw < 600 ? 3 : 4, rise: rise(), tint: o.tint?.() ?? style.map.tint, lamp: (u) => lit.meshes.lamp(u, true, style.sun) });
+    lit.ground.draw(cam, d, { style, relief: Math.max(0.2 + 0.25 * detail, Math.min(1, (wide * 2.4) / view.s)), detail, octaves: cw < 600 ? 3 : 4, rise: rise(), tint: o.landTint?.(style.map.tint) ?? style.map.tint, lamp: (u) => lit.meshes.lamp(u, true, style.sun) });
     lit.meshes.draw(cam, rise(), style);
   }
 
@@ -3079,6 +3084,7 @@ function worldMap(canvas, world, o) {
     const t0 = performance.now(), d = devicePixelRatio || 1, cw = base.width / d, ch = base.height / d, s = view.s, c = bctx;
     const sig = `${o.mine?.() || ""}:${o.wars?.() || ""}:${o.allies?.() || ""}:${[...world.provinces.keys()].map((id) => o.owner(id)).join()}`;
     if (!layers || sig !== signature) { build(); signature = sig; pieces = null; }
+    else if (lit) litColours(false);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, base.width, base.height);
     if (!lit) { c.fillStyle = "#16242b"; c.fillRect(0, 0, base.width, base.height); }
@@ -3230,7 +3236,9 @@ function worldMap(canvas, world, o) {
   canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015), ...local(e)); }, { passive: false });
   canvas.addEventListener("dblclick", (e) => zoom(2, ...local(e)));
-  addEventListener("resize", () => { size(); clamp(); redraw(); });
+  // the place in the middle stays in the middle when the window changes size or a phone turns (beta-1 review: it jumped away)
+  let was = [canvas.clientWidth, canvas.clientHeight];
+  addEventListener("resize", () => { const [ow, oh] = was, mx = view.x + ow / view.s / 2, my = view.y + oh / view.s / 2; size(); const cw = canvas.clientWidth, ch = canvas.clientHeight; if (ow && oh) { view.x = mx - cw / view.s / 2; view.y = my - ch / view.s / 2; } was = [cw, ch]; clamp(); redraw(); });
   light(); fit(); redraw();
   // the switch between the lit map and the flat one, where the page has one (it is hidden where the device cannot light the map)
   const sw = document.getElementById("relief"), mark = () => { if (sw) { sw.hidden = !canDraw(); sw.setAttribute("aria-pressed", String(!!lit)); sw.setAttribute("aria-label", lit ? "Relief map with pieces. Press for the flat map." : "Flat map. Press for the relief map with pieces."); } };
@@ -3268,7 +3276,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "be316da5";
+const BUILD = "cf01e18d";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
