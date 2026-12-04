@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Look and layout (site/settings.js). It always draws in the Clear look, set on its own element, so it stays readable
+   whatever the player picks. Targets are 44 px; text is never under 14 px. */
+.lk-dialog { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 1px solid var(--muted); border-radius: 8px; background: var(--surface); color: var(--ink); font: 1rem/1.5 var(--fu) }
+.lk-dialog::backdrop { background: rgba(0, 0, 0, .6) }
+.lk-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 20px; background: inherit; border-bottom: 1px solid var(--line) }
+.lk-head h2 { font: 700 1.375rem/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; text-transform: none }
+.lk-dialog > .lk-note { padding: 12px 20px 0; color: var(--muted) }
+.lk-set { display: grid; gap: 24px; padding: 16px 20px 24px; background: var(--surface); color: var(--ink); font: 1rem/1.5 var(--fu) }
+.lk-set *, .lk-set *::before { box-sizing: border-box }
+.lk-set fieldset { display: grid; gap: 10px; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface) }
+.lk-set legend { padding: 0 6px; font-weight: 700; font-size: 1.0625rem }
+.lk-set :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; box-shadow: none }
+.lk-note, .lk-look-says { color: var(--muted); font-size: .9375rem }
+.lk-row { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)) }
+.lk-row > legend, .lk-row > .lk-note, .lk-row > .lk-out { grid-column: 1 / -1 }
+.lk-choice, .lk-file { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer }
+.lk-set input[type=radio], .lk-set input[type=checkbox] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent) }
+.lk-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--muted); border-radius: var(--r); background: var(--raised); color: var(--ink); font: 700 .9375rem/1.2 var(--fu); cursor: pointer }
+.lk-btn:hover { border-color: var(--ink) }
+.lk-btn.lk-sm { min-height: 44px; padding: 0 12px }
+.lk-looks { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)) }
+.lk-looks > legend { grid-column: 1 / -1 }
+.lk-look { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--raised); cursor: pointer }
+.lk-look input { margin-top: 3px }
+.lk-look:has(input:checked) { border: 3px solid var(--accent); padding: 8px 10px }
+.lk-look-name { font-weight: 700 }
+.lk-look-says, .lk-strip { grid-column: 2 }
+.lk-strip { display: flex; gap: 0; margin-top: 4px }
+.lk-sw { display: inline-block; width: 22px; height: 16px; border: 1px solid var(--muted) }
+.lk-strip .lk-sw + .lk-sw { border-left: 0 }
+.lk-accent-row { display: flex; flex-wrap: wrap; gap: 8px }
+.lk-accent { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--muted); border-radius: var(--r); background: var(--raised); color: var(--ink); font: 400 .9375rem/1.2 var(--fu); cursor: pointer }
+.lk-accent .lk-sw { width: 20px; height: 20px; border-radius: 50% }
+.lk-accent[aria-pressed=true] { border: 3px solid var(--ink); padding: 0 10px; font-weight: 700 }
+.lk-colours { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)) }
+.lk-colours > legend, .lk-colours > .lk-note, .lk-colours > .lk-btn { grid-column: 1 / -1; justify-self: start }
+.lk-colour { display: grid; grid-template-columns: 7em 48px 1fr; gap: 8px; align-items: center }
+.lk-colour input[type=color] { width: 48px; height: 44px; padding: 2px; border: 1px solid var(--muted); border-radius: var(--r); background: var(--raised) }
+.lk-colour input[type=text] { min-height: 44px; width: 100%; max-width: 9em; padding: 0 10px; border: 1px solid var(--muted); border-radius: var(--r); background: var(--raised); color: var(--ink); font: 1rem/1 ui-monospace, "Cascadia Mono", Consolas, monospace }
+.lk-check { display: grid; gap: 10px; justify-items: start; overflow-x: auto }
+.lk-pairs { border-collapse: collapse; width: 100%; font-size: .9375rem }
+.lk-pairs caption { text-align: left; font-weight: 700; font-size: 1.0625rem; padding-bottom: 6px }
+.lk-pairs :is(th, td) { padding: 4px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle }
+.lk-pairs thead th { color: var(--muted) }
+.lk-pairs tbody th { font-weight: 400 }
+.lk-sample { display: inline-block; min-width: 2.4em; margin-right: 10px; padding: 2px 6px; border: 1px solid var(--muted); border-radius: 3px; font-weight: 700; text-align: center }
+.lk-ok .lk-res { color: var(--success); font-weight: 700 }
+.lk-no .lk-res { color: var(--danger); font-weight: 700 }
+.lk-sum { font-weight: 700 }
+.lk-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 14px; border: 1px solid var(--danger); border-left-width: 6px; border-radius: var(--r); background: var(--raised) }
+.lk-warn[hidden], .lk-out[hidden] { display: none }
+.lk-warn p { flex: 1 1 20em }
+.lk-mark { color: var(--danger); font-weight: 700 }
+.lk-out { width: 100%; font: .875rem/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink); background: var(--raised); border: 1px solid var(--muted) }
+.lk-status { min-height: 1.5em; font-weight: 700 }
+@media (forced-colors: active) {
+  .lk-sw, .lk-sample { forced-color-adjust: none } /* the swatches are the colours being chosen */
+  .lk-look:has(input:checked), .lk-accent[aria-pressed=true] { outline: 3px solid Highlight }
+}
+@media (max-width: 560px) { .lk-colour { grid-template-columns: 1fr 48px 1fr } .lk-set { padding-inline: 12px } }

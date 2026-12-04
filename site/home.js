@@ -15,6 +15,7 @@ import { VERSION } from "./config.js";
 import { guard } from "./guard.js";
 import { CONTINUE, SAVE_ID, whenWords } from "./savelist.js";
 import { bringPart } from "./carryin.js";
+import { startLook } from "./looks.js";
 
 const PLAY = "../play/";
 
@@ -209,6 +210,7 @@ export function show(doc, d) {
 }
 
 if (globalThis.document?.getElementById("app")) {
+  startLook(); // looks hook: the kept look, painted first; nothing on the website (site/looks.js)
   guard();
   let store = null;
   try { store = globalThis.localStorage; } catch { /* storage is off: nothing in progress can be read */ }
@@ -219,4 +221,5 @@ if (globalThis.document?.getElementById("app")) {
   // carry hook: Bring in games from the website, under Continue (site/carryin.js); Help, About links here with #bring
   const part = bringPart($("bring"), { store, b, names: countries, done: fill });
   fill().then(() => { if (location.hash === "#bring") { $("bring").scrollIntoView(); part.start.focus(); } });
+  $("look-open")?.addEventListener("click", () => import("./settings.js").then((m) => m.openSettings(document))); // looks hook
 }

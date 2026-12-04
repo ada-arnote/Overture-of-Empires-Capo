@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The launcher's looks on Home (site/looks.js). Only in the desktop app, where startLook adds this sheet and paints a look
+   on the root (data-look). The website never loads it and keeps its one look. Colours come from the eleven tokens; shape,
+   type and motion from the look. */
+:root[data-look] :is(h1, h2, h3) { text-transform: var(--hcase); letter-spacing: var(--hls) }
+:root[data-look] :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; box-shadow: 0 0 0 7px var(--ground) }
+:root[data-look] :is(.btn, .chip) { border-radius: var(--r); transition-duration: var(--dur) }
+:root[data-look] .btn.ghost { border-color: var(--muted) } /* a control's edge is muted ink, never the line */
+:root[data-look] :is(.h-game, .h-save, .h-bring fieldset) { border-radius: var(--r); border-width: var(--bw); border-style: var(--bs); box-shadow: var(--sh) }
+:root[data-look] .h-save { border-left: calc(var(--bw) + 2px) solid var(--accent) }
+:root[data-look] .h-going { border-left-width: calc(var(--bw) + 4px) }
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important }
+:root[data-motion="reduced"] .btn:hover { translate: none }
+
+/* the standing warning: a theme that fails a pair may be kept, and says so here until it is fixed */
+.lk-standing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px var(--gutter); background: var(--raised); color: var(--ink); border-bottom: 3px solid var(--danger) }
+.lk-standing p { flex: 1 1 24em }
+.lk-standing p::before { content: "\2715  "; font-weight: 700 }
+
+@media (forced-colors: active) {
+  :root[data-look] :focus-visible { outline-color: Highlight; box-shadow: none }
+  .lk-standing { border-bottom-color: CanvasText }
+}
