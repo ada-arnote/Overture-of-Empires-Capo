@@ -4,6 +4,8 @@
 // In the app there is nothing to open, so nothing shows.
 
 const SCHEME = "overture-of-empires", MOST_DATA = 30000; // as desktop/openlink.js
+/** The front page's part on the desktop app: what it is, and that it cannot be downloaded yet. From site/ and play/ alike. */
+export const ABOUT_APP = "../site/#app";
 let shown = null; // { box, watch }: the one offer on the page
 
 /** The link to this table in the app, or "" when the text holds no table link it can carry. */
@@ -18,11 +20,13 @@ export function offerApp(line, game, text, host = globalThis) {
   if (shown) { shown.watch?.disconnect(); shown.box.remove(); shown = null; }
   const href = appLink(game, text), doc = line?.ownerDocument;
   if (!href || !doc || host.bridge || host.location?.protocol === "overture:") return null;
-  const box = doc.createElement("div"), p = doc.createElement("p"), a = doc.createElement("a"), soon = doc.createElement("p");
+  const box = doc.createElement("div"), p = doc.createElement("p"), a = doc.createElement("a"), soon = doc.createElement("p"), what = doc.createElement("a");
   box.className = "gate-app";
   a.href = href; a.textContent = "Open in the desktop app";
   p.append(a);
-  soon.textContent = "Do not have it yet? It is coming.";
+  soon.textContent = "Not out yet: the desktop app is in a private beta. ";
+  what.href = ABOUT_APP; what.target = "_blank"; what.rel = "noopener"; what.textContent = "What the desktop app is";
+  soon.append(what);
   box.append(p, soon);
   line.after(box);
   let said = line.textContent; // the gate writes its line a moment later: the first words written are the ones kept

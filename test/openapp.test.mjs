@@ -41,7 +41,8 @@ test("on the website: the link and the line under the gate's line, gone when the
   assert.equal(body.kids[1], box);
   assert.equal(box.kids[0].kids[0].href, `overture-of-empires://play/banners#t=${DATA}`);
   assert.equal(box.kids[0].kids[0].textContent, "Open in the desktop app");
-  assert.equal(box.kids[1].textContent, "Do not have it yet? It is coming.");
+  assert.equal(box.kids[1].textContent, "Not out yet: the desktop app is in a private beta. What the desktop app is");
+  assert.equal(box.kids[1].kids[0].href, "../site/#app", "the front page says what the app is");
   line.textContent = "This table uses desktop rules. Open it in the desktop app."; flush(); // written a moment later
   assert.equal(body.kids.length, 2);
   line.textContent = ""; flush(); // a new game, or the title page

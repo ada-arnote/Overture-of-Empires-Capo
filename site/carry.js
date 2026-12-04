@@ -11,6 +11,7 @@
 import { scrub } from "./scrub.js";
 import { webBridge } from "./bridge.js";
 import { VERSION } from "./config.js";
+import { ABOUT_APP } from "./openapp.js";
 
 export const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -106,6 +107,11 @@ export function exportPart(doc, say, cls = "quiet") {
   const p = doc.createElement("p"), b = doc.createElement("button");
   p.className = "about note";
   p.textContent = "Every game and setting kept here, in one file for the desktop app. Never an AI key.";
+  if (!globalThis.bridge && globalThis.location?.protocol !== "overture:") { // on the website: where to read what the app is, since it cannot be downloaded yet
+    const a = doc.createElement("a");
+    a.href = ABOUT_APP; a.target = "_blank"; a.rel = "noopener"; a.textContent = "What the desktop app is"; // a new tab: the game stays as it is
+    p.append(" ", a);
+  }
   b.type = "button"; b.className = cls; b.textContent = "Export my games";
   b.onclick = async () => { b.disabled = true; try { say(await exportGames()); } finally { b.disabled = false; } };
   return [p, b];
