@@ -37,9 +37,10 @@ function tap(T, i) {
   return toast(source?.[0] === "c" ? "A plant shifts in a straight line through empty cells." : p.rule.sowing === "rim" ? "Sow on an empty cell of the rim." : "Sow on an empty cell of your home beds.");
 }
 
-/** The wheel as a small dial: the five kinds round it, the chosen one ringed, what it links with and what it overgrows marked. */
-function dial(k) {
-  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), seat = T.match.position.seat;
+/** The wheel as a small dial: the five kinds round it, the chosen one ringed, what it links with and what it overgrows marked, in the seat's colours. */
+// takes the seat, not the page's table: the panel is drawn while createTable is still opening a kept game (#continue), before T is set
+function dial(k, seat) {
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "-60 -60 120 120"); svg.setAttribute("aria-hidden", "true"); svg.classList.add("dial");
   const at = (n) => { const a = (Math.PI / 180) * (72 * n - 90); return [40 * Math.cos(a), 40 * Math.sin(a)]; };
   for (let n = 0; n < KINDS; n++) {
@@ -179,7 +180,7 @@ const T = createTable({
     $("wheres").hidden = !list.length;
     radio($("wheres"), list.map((m) => ({ value: m.to, label: `${nameOf(p, m.to)}`, note: p.owner[m.to] !== NONE ? `overgrow ${PLANTS[p.kind[m.to]]}` : m.do === "sow" ? "sow" : "shift" })), where, (v) => { where = v; T.refresh(); });
     const k = source?.[0] === "k" ? Number(source.slice(1)) : source ? p.kind[Number(source.slice(1))] : -1;
-    $("wheel").replaceChildren(...(k >= 0 ? [dial(k), el("span", wheel(k))] : [dial(-1), el("span", "Choose a plant to see what it links with and what it overgrows.")]));
+    $("wheel").replaceChildren(...(k >= 0 ? [dial(k, s), el("span", wheel(k))] : [dial(-1, s), el("span", "Choose a plant to see what it links with and what it overgrows.")]));
     const m = list.find((x) => x.to === where), only = all.length === 1 && all[0].do === "pass";
     $("do").disabled = !m && !only;
     $("do").textContent = skinned(only ? "Pass" : m ? `${verb(p, m)} ${nameOf(p, m.to)}` : list.length ? "Choose where, on the bed or in the list" : "Choose a plant");
