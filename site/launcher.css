@@ -15,7 +15,9 @@
   --l-edge: var(--l-bw) var(--l-bs) var(--l-line);
 }
 :root[data-layout], :root[data-layout] body { background: var(--l-ground); color: var(--l-ink) }
-:root[data-layout] body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-height: 100vh; font-family: var(--l-fu) }
+/* the page flows top to bottom: no row stretches, so a short place starts under the places, not half way down the window
+   (cold review beta-1, S1). Only Side Rail lays the page out as a grid. */
+:root[data-layout] body { display: block; min-height: 100vh; font-family: var(--l-fu) }
 [data-layout] #app [hidden], [data-layout] .l-nav [hidden] { display: none !important }
 [data-layout] .top { position: static; background: var(--l-surface); border-bottom: var(--l-edge); -webkit-backdrop-filter: none; backdrop-filter: none }
 [data-layout] .top .in { min-height: 56px; max-width: none }
@@ -79,6 +81,11 @@
 .l-more { display: none; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 14px; border: var(--l-edge); border-radius: var(--l-r); background: var(--l-raised); color: var(--l-ink); font: 700 .9375rem/1 var(--l-fu); cursor: pointer }
 .l-more[aria-expanded=true] { border-color: var(--l-accent) }
 [data-layout] .l-nav { padding: 8px var(--gutter); background: var(--l-surface); border-bottom: var(--l-edge) }
+/* the places stay in reach on a long place: the bar sticks to the top in a window wide and tall enough for one row */
+@media (min-width: 960px) and (min-height: 560px) {
+  :root:is([data-layout=split], [data-layout=tabs], [data-layout=ledger]) { scroll-padding-top: 84px }
+  :is([data-layout=split], [data-layout=tabs], [data-layout=ledger]) .l-nav { position: sticky; top: 0; z-index: 20 }
+}
 
 /* the parts of places */
 .l-box { display: grid; gap: 12px; justify-items: start }
@@ -128,17 +135,19 @@
 
 /* 1. Side Rail: the places down the left; under 720 px, a bottom bar of four and More */
 @media (min-width: 720px) {
-  :root[data-layout=rail] body { grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: auto 1fr }
-  [data-layout=rail] .top { grid-column: 1; grid-row: 1; border-right: var(--l-edge) }
+  :root[data-layout=rail] body { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: auto auto 1fr }
+  [data-layout=rail] .lk-standing { grid-column: 1 / -1; grid-row: 1 }
+  [data-layout=rail] .top { grid-column: 1; grid-row: 2; border-right: var(--l-edge) }
   [data-layout=rail] .top .in { padding-inline: 16px }
-  [data-layout=rail] .l-nav { grid-column: 1; grid-row: 2; padding: 12px 10px; border-bottom: 0; border-right: var(--l-edge) }
+  [data-layout=rail] .brand { white-space: normal; font-size: 1.125rem; line-height: 1.15 } /* the wordmark wraps inside the rail */
+  [data-layout=rail] .l-nav { grid-column: 1; grid-row: 3; padding: 12px 10px; border-bottom: 0; border-right: var(--l-edge) }
   [data-layout=rail] .l-list { position: sticky; top: 12px; flex-direction: column; flex-wrap: nowrap }
   [data-layout=rail] .l-list a:is([aria-current=page]) { box-shadow: inset 3px 0 0 var(--l-accent) }
-  [data-layout=rail] .h-main { grid-column: 2; grid-row: 1 / span 2 }
+  [data-layout=rail] .h-main { grid-column: 2; grid-row: 2 / span 2 }
 }
 @media (max-width: 719.98px) {
   :root[data-layout=rail] { scroll-padding-bottom: 84px } /* a stop the keyboard reaches is scrolled clear of the bar */
-  :root[data-layout=rail] body { grid-template-rows: auto 1fr; padding-bottom: 76px }
+  :root[data-layout=rail] body { padding-bottom: 76px }
   [data-layout=rail] .l-nav { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); gap: 4px; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); border-bottom: 0; border-top: var(--l-edge) }
   [data-layout=rail] .l-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px }
   [data-layout=rail] .l-list li:nth-child(n+5) { display: none }
