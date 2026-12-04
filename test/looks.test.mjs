@@ -346,6 +346,9 @@ test("Look and layout: sixteen looks, three grounds, an accent row, eleven colou
   assert.equal(view.state().highContrast, true);
   assert.ok(passes(view.state().tokens, true));
   assert.equal(byId(host, "lk-sum").textContent, "All 17 pairs pass at the high-contrast bar.");
+  assert.equal(host.dataset.contrast, "more", "the place itself is raised with high contrast, still in Clear");
+  assert.equal(host.dataset.look, "clear");
+  assert.ok(passes(Object.fromEntries(TOKENS.map((k) => [k, host.props.get(`--${k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}`)])), true), "its own colours pass the high bar");
   const still = byId(host, "lk-still");
   still.checked = true;
   await fire(still, "change");
@@ -369,6 +372,22 @@ test("Look and layout: sixteen looks, three grounds, an accent row, eleven colou
   sys.checked = true;
   await fire(sys, "change");
   assert.equal(view.state().ground, "system");
+});
+
+test("Look and layout: a change made before the kept record is read is not undone by it", async () => {
+  const doc = fakeDoc(), host = doc.createElement("div"), sets = [];
+  let give;
+  const late = new Promise((ok) => { give = ok; });
+  const shell = { prefs: { get: () => late, set: async (k, v) => sets.push(v) } };
+  const view = settingsView(host, { shell, sys: {}, delay: 0 });
+  const trunk = all(host).find((e) => e.tag === "input" && e.attrs.name === "lk-look" && e.attrs.value === "trunk");
+  trunk.checked = true;
+  await fire(trunk, "change");
+  give(L.presetRecord("cipher", "light"));
+  await late; await new Promise((ok) => setTimeout(ok, 0));
+  assert.equal(view.state().base, "trunk", "the player's choice stands");
+  await view.flush();
+  assert.equal(sets.at(-1).base, "trunk", "and it is what is kept");
 });
 
 test("Look and layout imports a theme file, refuses a bad one, and exports through the bridge's saves", async () => {

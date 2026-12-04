@@ -3,7 +3,9 @@
    data-layout on the page, which only the app sets, so the website's Home keeps home.css alone.
    Colours and shapes come only from custom properties: the look's tokens (site/looks.js applyLook), each with War Tent's
    dark value as its fallback, gathered below under --l- names. */
-:root[data-layout] {
+/* The Settings place (site/settings.js, .lk-set) paints Clear on itself: the --l- names are worked out again there, so the
+   launcher's rules that reach into it draw in Clear's colours, not the look's. */
+:root[data-layout], [data-layout] .lk-set {
   --l-ground: var(--ground, #1b2c43); --l-surface: var(--surface, #22364f); --l-raised: var(--raised, #2b4263);
   --l-ink: var(--ink, #eef2f7); --l-muted: var(--muted, #cfd6de); --l-accent: var(--accent, #d3dbe4); --l-accent-ink: var(--accent-ink, #0f1a2a);
   --l-focus: var(--focus, #f0c869); --l-danger: var(--danger, #ffb3a7); --l-success: var(--success, #9fe0c0); --l-line: var(--line, #4a6183);
@@ -27,6 +29,7 @@
 [data-layout] #app { display: grid; gap: 32px; align-content: start; min-width: 0 }
 [data-layout] #app:not([data-view=home]) .l-ph { display: none }
 [data-layout] a { color: var(--l-accent) }
+[data-layout] .skip { color: var(--l-accent-ink) } /* the skip link sits on the accent: its own ink, not the links' */
 [data-layout] .kind, [data-layout] .eyebrow { color: var(--l-accent) }
 [data-layout] .btn { background: var(--l-accent); border-color: var(--l-accent); color: var(--l-accent-ink); border-radius: var(--l-r); font-family: var(--l-fu) }
 [data-layout] .btn:hover { color: var(--l-accent-ink); background: var(--l-accent); filter: brightness(1.08) }

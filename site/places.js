@@ -97,7 +97,14 @@ export async function mountSettings(doc, host, { layout, setLayout, load = () =>
   try { m = await load(); } catch { m = null; }
   if (m?.settingsView) {
     try {
-      m.settingsView(host, { onChange: (rec) => { const name = typeof rec === "string" ? rec : rec?.layout; if (name) setLayout(name); } });
+      // each change is told to the page's startLook (an "overture-look" event, as openSettings does), so the launcher is
+      // repainted in it at once and its standing warning follows it, not only after the next start
+      const win = doc.defaultView;
+      m.settingsView(host, { onChange: (rec) => {
+        const name = typeof rec === "string" ? rec : rec?.layout;
+        if (name) setLayout(name);
+        if (rec && typeof rec === "object" && win?.CustomEvent) { try { win.dispatchEvent(new win.CustomEvent("overture-look", { detail: rec })); } catch { /* nothing listens */ } }
+      } });
       return "looks";
     } catch { /* fall back to the layout alone */ }
   }

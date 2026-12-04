@@ -393,10 +393,14 @@ test("the layout is kept, and a refill keeps the layout's roles", () => {
 test("Settings: site/settings.js's view when it is there, told to change the layout; the layout alone when not", async () => {
   const { doc, s, $ } = launcher("split");
   let got = null;
+  const told = [];
+  doc.defaultView = { CustomEvent: class { constructor(type, o) { Object.assign(this, { type, detail: o.detail }); } }, dispatchEvent: (e) => told.push(e) };
   assert.equal(await mountSettings(doc, $("look"), { layout: () => s.layout, setLayout: s.setLayout, load: async () => ({ settingsView: (host, o) => { got = { host, o }; } }) }), "looks");
   assert.equal(got.host, $("look"));
   got.o.onChange({ base: "tent", layout: "rail" });
   assert.equal(s.layout, "rail");
+  assert.deepEqual(told.map((e) => [e.type, e.detail.base]), [["overture-look", "tent"]], "the page's look is told, so the launcher repaints at once");
+  delete doc.defaultView;
   assert.equal(await mountSettings(doc, $("look"), { layout: () => s.layout, setLayout: s.setLayout, load: async () => null }), "layout");
   const radios = $("look").querySelectorAll("input");
   assert.deepEqual(radios.map((r) => r.value), LAYOUTS.map(([k]) => k));

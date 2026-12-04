@@ -9,7 +9,8 @@
 //   2. A look is set from the page (with a field the shell drops), the app is ended and started again: get("look")
 //      answers the record identical, the file on disk is that record, and the window's ground is its colour.
 // The window's ground is read where the page paints nothing: the home page's own colours are taken away for a moment
-// (through the style object, as the policy allows) and one pixel of the window's corner is taken from a screenshot.
+// (through the style object, as the policy allows), with no scroll bar, and one pixel of the window's corner is taken
+// from a screenshot.
 // Exits 1 on the first bad result and keeps the work folder; when all pass, the work folder is deleted.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -98,7 +99,7 @@ async function stop(app) {
 }
 
 /** The first pixel of a PNG, as #rrggbb. Every PNG filter leaves the first pixel of the first row as it is. */
-function firstPixel(png) {
+export function firstPixel(png) {
   const width = png.readUInt32BE(16), depth = png[24], type = png[25];
   if (depth !== 8 || (type !== 2 && type !== 6)) throw new Error(`unexpected PNG: depth ${depth}, type ${type}`);
   const parts = [];
@@ -114,12 +115,13 @@ function firstPixel(png) {
 
 /** The window's ground: on the home page, the page's own colours are taken away for a moment through the style
  *  object (the policy allows it), so what shows is the window's; one pixel near the bottom right corner is read. */
-async function windowGround(app) {
+export async function windowGround(app) {
   const { w, h } = await app.page.evaluate(`(async () => {
     for (const el of [document.documentElement, document.body]) {
       el.style.setProperty("background", "transparent", "important");
       el.style.setProperty("color-scheme", "only light", "important");
       el.style.setProperty("visibility", "hidden", "important");
+      el.style.setProperty("overflow", "hidden", "important"); // no scroll bar where the pixel is read
     }
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
     return { w: innerWidth, h: innerHeight };
@@ -127,7 +129,7 @@ async function windowGround(app) {
   await sleep(200);
   const shot = await app.page.call("Page.captureScreenshot", { format: "png", clip: { x: w - 8, y: h - 8, width: 1, height: 1, scale: 1 } });
   const colour = firstPixel(Buffer.from(shot.result.data, "base64"));
-  await app.page.evaluate(`for (const el of [document.documentElement, document.body]) for (const p of ["background", "color-scheme", "visibility"]) el.style.removeProperty(p); 1`);
+  await app.page.evaluate(`for (const el of [document.documentElement, document.body]) for (const p of ["background", "color-scheme", "visibility", "overflow"]) el.style.removeProperty(p); 1`);
   return colour;
 }
 
@@ -149,11 +151,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     check(await app.page.evaluate('bridge.prefs.get("look")') === null, 'prefs.get("look") is null before any is set');
     const bad = await app.page.evaluate(`(async () => {
       const why = async (p) => { try { await p; return "accepted"; } catch (e) { return String(e.message); } };
-      return { name: await why(bridge.prefs.set("theme", {})), look: await why(bridge.prefs.set("look", { ...${JSON.stringify(LOOK)}, base: "neon" })),
+      return { name: await why(bridge.prefs.set("theme", {})), look: await why(bridge.prefs.set("look", { ...${JSON.stringify(LOOK)}, base: "<b>neon</b>" })),
         big: await why(bridge.prefs.set("look", { ...${JSON.stringify(LOOK)}, pad: "x".repeat(5000) })) };
     })()`);
     check(/refused: unknown prefs name/.test(bad.name), `an unknown name is refused (${bad.name.replace(/^.*refused/, "refused")})`);
-    check(/refused: base must be one of/.test(bad.look), "a bad look is refused with a reason");
+    check(/refused: base must be a short look word/.test(bad.look), "a bad look is refused with a reason");
     check(/refused: record larger than 4 KB/.test(bad.big), "a look over 4 KB is refused");
     check(await app.page.evaluate('bridge.prefs.get("look")') === null, "nothing was kept from the refused calls");
     const first = await windowGround(app);
