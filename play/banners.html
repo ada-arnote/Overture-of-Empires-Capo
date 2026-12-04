@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WQHp8YZbB2hO9AxuRRVIBXHFf4+6zvaIEuZHp4qi2FE='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qskzDtJb5p6BAP2MMcFfcg3eJrjSiX4zcEhFZZNzkqw='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Brass and Banners · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -400,12 +400,18 @@ dialog .restore-list small { font-weight: 400; color: var(--text-2) }
 body.bf { --bf-d: clamp(272px, 20vw, 320px); --bf-top: 66px; --bf-bar: min(400px, 30vw); --bf-e: 12px }
 body.bf:not(.side) #bar { left: calc(var(--bf-e) / var(--ui-scale)); transform: none; width: calc(var(--bf-bar) / var(--ui-scale)); max-width: none }
 body.bf:not(.side) #seats { display: flex; gap: 6px; top: calc(6px / var(--ui-scale)); left: calc((var(--bf-bar) + 2 * var(--bf-e)) / var(--ui-scale)); right: calc(170px / var(--ui-scale)); width: auto; max-width: none; max-height: none; padding: 0; transform: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none }
-body.bf:not(.side) .seat { flex: 1 1 0; min-width: 0; max-width: 300px; display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 6px; overflow: hidden }
-body.bf:not(.side) .seat.now { transform: none } body.bf:not(.side) .seat canvas { position: static; flex: none; width: 26px; height: 26px }
-body.bf:not(.side) .seat b { flex: 0 1 auto; min-width: min(4.6em, 60%); font-size: 17px; line-height: 1.15; overflow: hidden; white-space: nowrap; text-overflow: ellipsis } body.bf:not(.side) .seat small { display: none }
-/* the figures in one row, each name over its number: those that do not fit drop out of sight whole, never cut, and are still read */
-body.bf:not(.side) .seat dl { flex: 1 1 auto; min-width: 0; height: 34px; overflow: hidden; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 12px; margin: 0 }
-body.bf:not(.side) .seat dl div { display: grid; align-content: center; height: 34px; line-height: 1.15 } body.bf:not(.side) .seat dt { display: block; font-size: 11px } body.bf:not(.side) .seat dd { font-size: 16px }
+/* each seat in two lines (p63): the sign, the name over the figures, the seat's main figure first and always whole. Figures that do not
+   fit after it drop out of sight whole (onto a hidden second row) and are still read; the card's tooltip lists them all. The main
+   figure's label goes the same way when only its number fits (its number is placed first, so the label is the one to wrap) */
+body.bf:not(.side) .seat { flex: 1 1 0; min-width: 0; max-width: 300px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 4px 8px 4px 6px; overflow: hidden; container: seat / inline-size }
+body.bf:not(.side) .seat.now { transform: none } body.bf:not(.side) .seat canvas { position: static; grid-row: 1 / span 2; width: 26px; height: 26px }
+body.bf:not(.side) .seat b { min-width: 0; font-size: 16px; line-height: 19px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis } body.bf:not(.side) .seat small { display: none }
+body.bf:not(.side) .seat dl { grid-column: 2; min-width: 0; height: 17px; overflow: hidden; display: flex; flex-wrap: wrap; gap: 0 12px; margin: 0 }
+body.bf:not(.side) .seat dl div { display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-end; column-gap: 5px; height: 17px; line-height: 17px; overflow: hidden; white-space: nowrap }
+body.bf:not(.side) .seat dl div:first-child { flex: 0 1 auto; min-width: min-content } body.bf:not(.side) .seat dd { order: -1 }
+body.bf:not(.side) .seat dt { display: block; font-size: 10px } body.bf:not(.side) .seat dd { font-size: 15px }
+/* a narrow card: a smaller sign and name, so the name stays whole */
+@container seat (max-width: 104px) { .seat canvas { width: 20px; height: 20px; margin-right: -3px } .seat b { font-size: 15px } }
 body.bf:not(.side) .board-zoom { top: 6px; bottom: auto; right: max(var(--bf-e), env(safe-area-inset-right)); left: auto; grid-auto-flow: column }
 /* the move: a drawer at the right edge, from under the ticker to the foot; the row that ends a move stays at its foot (sticky, above) */
 body.bf:not(.side) #act { --px: 14px; --pb: 12px; top: calc((var(--bf-top) + 40px) / var(--ui-scale)); bottom: calc(var(--bf-e) / var(--ui-scale)); right: calc(var(--bf-e) / var(--ui-scale)); left: auto; width: calc(var(--bf-d) / var(--ui-scale)); max-height: none; padding: 0 var(--px) var(--pb); border-radius: var(--r-2) }
@@ -6572,7 +6578,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "50280ddb";
+const BUILD = "8026cfd9";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -10680,8 +10686,10 @@ function createTable(G) {
     $("land").setAttribute("aria-label", `${Array.from({ length: seats }, (_, s) => `${NAMES[s]} ${G.cellsOf(p, s)}`).join(", ")}. The goal is ${goal} of ${n}.`);
     $("seats").replaceChildren(...Array.from({ length: seats }, (_, s) => {
       const c = G.cellsOf(p, s), out = G.outOf ? G.outOf(p, s) : !c, li = el("li", undefined, `seat${s === T.match.turn ? " now" : ""}${out ? " out" : ""}`), dl = el("dl");
-      for (const [k, v] of [[G.unit || "Land", G.landText ? G.landText(c, goal) : innerWidth > 820 || seats < 3 ? `${c}/${goal}` : c], ...G.stats(p, s)]) { const d = el("div"); d.append(el("dt", k), el("dd", String(v))); dl.append(d); }
-      li.append(sign(s), el("b", NAMES[s]), el("small", T.kinds[s] === "you" && T.solo() ? "You" : WORDS[T.kinds[s]]), dl);
+      const figures = [[G.unit || "Land", G.landText ? G.landText(c, goal) : innerWidth > 820 || seats < 3 ? `${c}/${goal}` : c], ...G.stats(p, s)], kind = T.kinds[s] === "you" && T.solo() ? "You" : WORDS[T.kinds[s]];
+      for (const [k, v] of figures) { const d = el("div"); d.append(el("dt", k), el("dd", String(v))); dl.append(d); }
+      li.append(sign(s), el("b", NAMES[s]), el("small", kind), dl);
+      li.title = [`${NAMES[s]}${kind ? `, ${kind}` : ""}`, ...figures.map(([k, v]) => `${k}: ${v}`)].join("\n"); // every figure, for a card too narrow to show them all (p63)
       li.style.setProperty("--seat", `rgb(${RGB[s]})`);
       if (s === T.match.turn) li.setAttribute("aria-current", "true");
       return li;
