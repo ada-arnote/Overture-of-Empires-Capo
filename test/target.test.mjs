@@ -13,6 +13,11 @@ import { glass } from "../src/games/glass/rules.js";
 import { inch } from "../src/games/inch/rules.js";
 
 const WEB = [banners, fable, glass, inch];
+// the trim is due from the desktop app's 1.0 (the rule in tools/release.mjs, trimDue; written here too, since tools/trim-preview.mjs --check runs this file in a copy with no tools/)
+const trimDue = (version) => Number(String(version).split(".")[0]) >= 1;
+// a copy with no desktop/ follows its own switch
+const shell = await readFile(new URL("../desktop/package.json", import.meta.url), "utf8").then(JSON.parse, () => null);
+const DUE = shell ? trimDue(shell.version) : WEB_TRIM;
 const source = (f) => readFile(new URL(`../${f}`, import.meta.url), "utf8");
 /** A link made and read back as the table does. */
 const link = (game, options, needs = []) => {
@@ -20,8 +25,9 @@ const link = (game, options, needs = []) => {
   return unpackGame(packGame(m, ["host", ...Array(seats - 1).fill("friend")], Array.from({ length: seats }, (_, i) => [i, i]), needs), [game]);
 };
 
-test("WEB_TRIM is off, so the website keeps everything until a release turns it on", () => {
-  assert.equal(WEB_TRIM, false);
+test("WEB_TRIM is off, so the website keeps everything until a release turns it on (the desktop app's 1.0)", () => {
+  assert.equal(WEB_TRIM, DUE, DUE ? "the desktop app is 1.0 or later, so the website is trimmed" : "the website keeps everything before the desktop app's 1.0");
+  if (WEB_TRIM) return;
   assert.equal(targetOf("web"), "desktop");
   assert.equal(targetOf("desktop"), "desktop");
   assert.equal(firstTarget({}), "desktop");
