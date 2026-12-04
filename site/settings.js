@@ -151,6 +151,7 @@ export function settingsView(host, opts = {}) {
     el(doc, "label", { for: "lk-still", class: "lk-choice" }, still, "Reduce motion"),
     el(doc, "p", { class: "lk-note" }, "The system's own settings for contrast and motion are always honoured."));
 
+  const parts = {}, links = {}, anchors = {}, heads = {}; // p68: the place's parts and their links in the index, made below
   // skins hook: the words and look of every table game, a test choice; it waits for the test flag (opts.skinsReady, else words.js known())
   const skinSet = el(doc, "fieldset", { class: "lk-row lk-skins", hidden: true }, el(doc, "legend", {}, "Words and look"));
   const skinsNote = el(doc, "p", { class: "lk-note" }, "For testing. It changes the words and the board look in every game, and nothing else: the rules, saves, links and replays stay the same.");
@@ -158,6 +159,8 @@ export function settingsView(host, opts = {}) {
   const drawSkins = () => {
     const shown = skinsShown();
     skinSet.hidden = shown.length < 2;
+    // p68: the part and its place in the index are there only with the test skins
+    if (parts.words) parts.words.hidden = links.words.hidden = skinSet.hidden;
     if (skinSet.hidden) return;
     if (!editor && testSkins()) editor = skinEditor(doc, { bridge: bridge(), btn: "lk-btn", onSaved: () => drawSkins() });
     const labels = shown.map((s) => {
@@ -189,7 +192,42 @@ export function settingsView(host, opts = {}) {
   const files = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Theme file"),
     exportBtn, el(doc, "label", { for: "lk-file", class: "lk-file" }, "Import a theme file", file), out);
 
-  host.replaceChildren(warn, preview, el(doc, "div", { class: "lk-edit" }, lookSet, groundSet, layoutSet, access, skinSet, accentSet, colourSet, el(doc, "section", { class: "lk-check", "aria-label": "Contrast" }, table, sum, fixAllBtn), files, el(doc, "p", {}, resetBtn), status));
+  // p68: the place in five parts under a sticky index, so it is not one long scroll. A link moves the focus to its part's
+  // heading, so Tab goes on from there; the index draws in Clear with the rest. opts.sound: the launcher's Sounds box, moved in.
+  const part = (key, name, ...kids) => {
+    const h = el(doc, "h3", { id: `lk-h-${key}`, class: "lk-part-h", tabindex: "-1" }, name);
+    parts[key] = el(doc, "section", { class: "lk-part", id: `lk-part-${key}`, "aria-labelledby": `lk-h-${key}` }, h, ...kids); heads[key] = h;
+    const a = el(doc, "a", { href: `#lk-part-${key}`, class: "lk-to" }, name);
+    a.addEventListener("click", (ev) => { ev?.preventDefault?.(); goTo(key); }); // never the page's address: the launcher reads it
+    links[key] = el(doc, "li", {}, a); anchors[key] = a;
+    return parts[key];
+  };
+  const win = doc.defaultView || globalThis, smooth = () => !(rec.motion === "reduced" || win.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  let chosenAt = 0;
+  const here = (key) => { for (const [k, a] of Object.entries(anchors)) a.setAttribute("aria-current", String(k === key)); };
+  function goTo(key) {
+    const sec = parts[key];
+    sec.scrollIntoView?.({ block: "start", behavior: smooth() ? "smooth" : "auto" });
+    heads[key].focus?.({ preventScroll: true });
+    here(key); chosenAt = Date.now(); // the part chosen stays marked while the scroll to it plays out
+
+  }
+  const sections = [
+    part("look", "Look", lookSet, groundSet),
+    part("layout", "Layout", layoutSet),
+    part("colours", "Colours", accentSet, colourSet, el(doc, "section", { class: "lk-check", "aria-label": "Contrast" }, table, sum, fixAllBtn), files, el(doc, "p", {}, resetBtn)),
+    part("words", "Words and look", skinSet),
+    part("motion", "Sound and motion", access, ...(opts.sound ? [opts.sound] : [])),
+  ];
+  const index = el(doc, "nav", { class: "lk-index", "aria-label": "Parts of Settings" }, el(doc, "ul", {}, ...Object.values(links)));
+  here("look");
+  // the part in view is marked in the index as the page (or the box it is in) scrolls: the last part whose top has
+  // reached the index's foot, else the first; the last part once the end is in sight
+  let ticking = false;
+  const read = () => { ticking = false; if (!host.isConnected || Date.now() - chosenAt < 1000) return; const foot = index.getBoundingClientRect().bottom + 40, shown = sections.filter((sec) => !sec.hidden), end = shown.at(-1).getBoundingClientRect().bottom <= win.innerHeight + 2, at = end ? shown.at(-1) : shown.filter((sec) => sec.getBoundingClientRect().top <= foot).pop() || shown[0]; here(at.id.slice(8)); };
+  doc.addEventListener?.("scroll", () => { if (!ticking) { ticking = true; win.requestAnimationFrame(read); } }, { capture: true, passive: true });
+  host.replaceChildren(warn, preview, el(doc, "div", { class: "lk-edit" }, index, ...sections, status));
+  drawSkins();
 
   /* ---- changes ---- */
   let told = false;

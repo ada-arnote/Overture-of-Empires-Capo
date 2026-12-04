@@ -289,7 +289,8 @@ export async function mountSettings(doc, host, { layout, setLayout, load = () =>
   if (m?.settingsView) {
     try {
       const win = doc.defaultView;
-      m.settingsView(host, { picture: "shots/capo.webp", onChange: (rec) => {
+      // p68: the Sounds box goes into Settings' own "Sound and motion" part, under its index
+      m.settingsView(host, { picture: "shots/capo.webp", sound: doc.getElementById?.("sound") || null, onChange: (rec) => {
         const name = typeof rec === "string" ? rec : rec?.layout;
         if (name) setLayout(name);
         // the look, told to the page's startLook (site/looks.js), which paints it and keeps the standing warning in step

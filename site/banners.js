@@ -262,7 +262,7 @@ function turnLine(e, p, plain) {
   const T = table, m = T?.match;
   if (!m || T.demo || m.position !== p || !m.list.length || T.kinds[e.seat] === "you") return plain;
   const n = m.list.length, steps = turnOf(m, n), start = steps.length ? steps[0].before : m.at(n - 1);
-  return `${e.kind === "move" ? `${plain} ` : ""}${tellTurn(start, p, e.seat, NAMES)}`; // by name, so the summary since your last turn keeps it (it keeps the lines that name you)
+  return `${e.kind === "move" ? `${plain} ` : ""}${tellTurn(start, p, e.seat, NAMES, viewer(T))}`; // p68: "from you" when one person plays; the summary since your last turn keeps it (keeps)
 }
 const T = createTable({
   game: banners, key: "banners", title: "Brass and Banners", won: "The land is yours.", outOf: (p, s) => p.round > 1 && cellsOf(p, s) === 0, seats: [2, 3, 4, 5, 6], normal: 4, lengths: [], hard: true, nameOf,
@@ -336,6 +336,7 @@ const T = createTable({
     campaign.seen(T, events); // legacy hook: a campaign game is recorded as it ends
   },
   quiet: (T, e) => e.kind === "muster" && T.kinds[e.seat] !== "you", // p65: what a bot's turn brings goes to the log only
+  keeps: (T, e) => (e.kind === "move" || e.kind === "done") && T.kinds[e.seat] !== "you", // p68: a bot's turn in one line stays in the summary
   next: (T) => campaign.next(T), summary: (T) => campaign.summary(T), // legacy hook: the end screen's way back to the campaign
   fresh(T) { source = target = null; much = -1; shown = shownBattle = null; showDice(T); showBag(T); },
   order: (events) => events.flatMap((e) => (e.kind === "take" ? [e.at] : [])),
