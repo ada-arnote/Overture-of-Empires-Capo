@@ -55,7 +55,7 @@ const h = (tag, attrs, ...kids) => [tag, attrs || {}, ...kids.filter((k) => k !=
 export function card(g, now = null) {
   const [file, w, hh] = g.shot;
   return h("li", { class: `h-card g-${g.key}` }, h("article", { class: "h-game", "data-wrap": "" },
-    h("div", { class: "h-pic" }, h("img", { src: `shots/${file}`, width: String(w), height: String(hh), alt: g.alt, loading: "lazy", decoding: "async" })),
+    h("div", { class: "h-pic" }, h("img", { src: `shots/${file}`, width: String(w), height: String(hh), alt: g.alt, decoding: "async" })), // not lazy: five pictures, drawn with the card (P2)
     h("div", { class: "h-body", "data-wrap": "" },
       h("h3", { "data-cell": "name" }, g.name),
       h("p", { class: "kind", "data-cell": "kind" }, g.kind),
@@ -63,6 +63,14 @@ export function card(g, now = null) {
       h("p", { class: "h-state", "data-cell": "state" }, now?.line ? `In progress: ${now.line}` : ""),
       h("div", { class: "h-go", "data-cell": "open" }, h("a", { class: "btn", href: pageOf(g.key) }, "Play", h("span", { class: "vh" }, ` ${g.name}`))))));
 }
+
+/** A game's picture by its page key, as the library shows it, or null for a game with none (the early games). */
+export function shotOf(key) {
+  const g = GAMES.find((x) => x.key === key);
+  return g ? { src: `shots/${g.shot[0]}`, width: String(g.shot[1]), height: String(g.shot[2]), alt: g.alt } : null;
+}
+/** A small picture for a row under Continue: the game's own, or nothing. Its words are the row's, so it is not read. */
+const thumb = (key) => { const p = shotOf(key); return p ? h("div", { class: "h-pic h-thumb" }, h("img", { src: p.src, width: p.width, height: p.height, alt: "", decoding: "async" })) : null; };
 
 /** One early game: a smaller row, marked early. */
 export function early(g) {
@@ -78,7 +86,7 @@ const TABLE = Object.fromEntries([...GAMES, ...EARLY].filter((g) => g.key !== "g
  *  page holds the hash that hands the save to that page. */
 export function where(e) {
   const kind = typeof e?.id === "string" ? e.id.split("/")[0] : "", name = typeof e?.name === "string" ? e.name : "";
-  const at = (game, key) => (SAVE_ID.test(e.id) ? { kind, id: e.id, name, when: Number(e.when) || 0, game, page: `${pageOf(key)}#open=${e.id}` } : null);
+  const at = (game, key) => (SAVE_ID.test(e.id) ? { kind, id: e.id, name, when: Number(e.when) || 0, game, key, page: `${pageOf(key)}#open=${e.id}` } : null);
   if (kind === "table") {
     const m = /^([a-z]+)-\d+$/.exec(name);
     return m && TABLE[m[1]] ? at(TABLE[m[1]], m[1]) : null;
@@ -108,7 +116,8 @@ export const dateWords = (iso) => { const d = new Date(`${iso}T00:00:00Z`); retu
 export function going(store) {
   const out = [], story = reading(store, STORY_KEY)?.state;
   if (story && typeof story === "object" && Number.isInteger(story.turn) && typeof story.player === "string" && story.player) {
-    const own = story.custom?.code === story.player ? story.custom.name : story.lands?.[story.player]?.name;
+    // the country's own name: a custom country's, then one an alternate history or a scenario renamed, then the save's own
+    const own = story.custom?.code === story.player ? story.custom.name : story.alt?.lands?.[story.player]?.name || story.lands?.[story.player]?.name;
     out.push({ key: "game", game: "Capo, the story game", who: story.player, name: typeof own === "string" && own ? own : "", turn: story.turn, date: typeof story.date === "string" ? story.date : "", made: !!story.world, page: pageOf("game") });
   }
   for (const g of TABLE_GAMES) {
@@ -131,18 +140,42 @@ export function storyLine(s, countries = {}) {
 
 /** One game in progress under Continue. The story game opens it on its own; a table game's link (#continue) resumes it. */
 export function goingRow(g) {
-  return h("li", { class: "h-save h-going" },
+  return h("li", { class: "h-save h-going" }, thumb(g.key),
     h("h3", { "data-cell": "name" }, g.game),
     h("p", { "data-cell": "state" }, g.line),
     h("div", { "data-cell": "open" }, h("a", { class: "btn small", href: g.page }, "Continue", h("span", { class: "vh" }, `: ${g.game}`))));
 }
 
-/** One row under Continue. */
+/** A saved scenario's name in words: "capo-scenario-the-amber-coast" is "The amber coast". */
+export const scenarioName = (name) => { const w = String(name).replace(/^capo-scenario-/, "").replace(/-+/g, " ").trim(); return w ? w[0].toUpperCase() + w.slice(1) : String(name); };
+
+/** One row under Continue. A saved scenario is a start, not a game in progress: it says Start (cold review M4). */
 export function saveRow(s, when = whenWords) {
-  return h("li", { class: "h-save" },
+  const start = s.kind === "scenario", name = start ? scenarioName(s.name) : s.name, verb = start ? "Start" : "Continue";
+  return h("li", { class: "h-save" }, thumb(s.key),
     h("h3", { "data-cell": "name" }, s.game),
-    h("p", { "data-cell": "state" }, `${s.name}. Saved ${when(s.when)}.`),
-    h("div", { "data-cell": "open" }, h("a", { class: "btn ghost small", href: s.page }, "Continue", h("span", { class: "vh" }, `: ${s.game}, ${s.name}`))));
+    h("p", { "data-cell": "state" }, `${name}. Saved ${when(s.when)}.`),
+    h("div", { "data-cell": "open" }, h("a", { class: "btn ghost small", href: s.page }, verb, h("span", { class: "vh" }, `: ${s.game}, ${name}`))));
+}
+
+/**
+ * Home's hero: the game to go back to, or a featured one. The game in progress first, then the newest save, else Capo.
+ * Answers { head, tree }: head is the words over it (Last played, Last saved, Featured), tree its card.
+ */
+export function hero(now = [], saves = [], when = whenWords) {
+  const g = now[0], s = !g && saves[0], key = g ? g.key : s ? s.key : "game", pic = shotOf(key), listed = GAMES.find((x) => x.key === key);
+  const start = s && s.kind === "scenario";
+  const name = g ? g.game : s ? s.game : listed.name;
+  const line = g ? g.line : s ? `${start ? scenarioName(s.name) : s.name}. Saved ${when(s.when)}.` : listed.says;
+  const verb = g || (s && !start) ? "Continue" : start ? "Start" : "Play", href = g ? g.page : s ? s.page : pageOf("game");
+  const head = g ? "Last played" : s ? "Last saved" : "Featured";
+  return { head, tree: h("article", { class: `l-hero-card g-${key}` },
+    pic ? h("div", { class: "h-pic l-hero-pic" }, h("img", { src: pic.src, width: pic.width, height: pic.height, alt: "", decoding: "async", fetchpriority: "high" })) : null,
+    h("div", { class: "l-hero-body" },
+      h("h3", {}, name),
+      listed ? h("p", { class: "kind" }, listed.kind) : null,
+      h("p", { class: "l-hero-line" }, line),
+      h("a", { class: "btn l-hero-go", href }, verb, h("span", { class: "vh" }, `: ${name}`)))) };
 }
 
 /**
@@ -200,6 +233,14 @@ export function show(doc, d) {
   fill("shelf-games", [...GAMES, ...EARLY].map((g) => h("li", {}, h("a", { href: pageOf(g.key) }, g.name))));
   fill("going", now.map(goingRow));
   fill("saves", saves.map((s) => saveRow(s)));
+  if ($("hero")) { // Home's hero: what to go back to, or a featured game (cold review P1)
+    const x = hero(now, saves);
+    $("home-h").textContent = x.head;
+    fill("hero", [x.tree]);
+    $("hero").hidden = false;
+    $("news").hidden = true;
+  }
+  $("to-continue")?.toggleAttribute?.("data-none", !now.length && !saves.length); // Trunk of Tiles: a quiet tile when there is nothing to go back to
   $("going").hidden = !now.length;
   $("saves").hidden = !saves.length;
   $("saves-h").hidden = !saves.length || !now.length; // a heading only to tell the two lists apart

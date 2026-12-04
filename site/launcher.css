@@ -24,11 +24,12 @@
 [data-layout] .brand { color: var(--l-ink); font-family: var(--l-fd) }
 [data-layout] .brand .mk { color: var(--l-accent) }
 [data-layout] :is(h1, h2, h3) { font-family: var(--l-fd); text-transform: var(--l-hcase); letter-spacing: var(--l-hls) }
-[data-layout] .h-main { max-width: none; width: 100%; min-width: 0; gap: 20px; padding-block: 20px 48px; align-content: start }
-[data-layout] .h-main h1 { font-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem); max-width: none }
-[data-layout] .h-main h2 { font-size: clamp(1.375rem, 1.15rem + 1vw, 1.875rem) }
+[data-layout] .h-main { max-width: none; width: 100%; min-width: 0; gap: 16px; padding-block: 16px 40px; align-content: start }
+[data-layout] .h-main h1 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem); max-width: none }
+[data-layout] .h-main h2 { font-size: clamp(1.25rem, 1.1rem + .6vw, 1.5rem) }
+[data-layout] .h-main section { gap: 12px }
 [data-layout] .h-main .l-place > p, [data-layout] .h-early-box > p, [data-layout] .h-body > p:not(.kind) { color: var(--l-muted) }
-[data-layout] #app { display: grid; gap: 32px; align-content: start; min-width: 0 }
+[data-layout] #app { display: grid; gap: 28px; align-content: start; min-width: 0 }
 /* away from Home the room's own heading names the place: the place's heading is kept for a screen reader, so the headings
    below it keep their order, and drawn only on Home */
 [data-layout] #app:not([data-view=home]) .l-ph { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
@@ -46,6 +47,45 @@
 [data-layout] .h-state:empty { display: none }
 [data-layout] .h-state { color: var(--l-ink); font-weight: 700 }
 [data-layout] .h-go { margin-top: auto }
+[data-layout] .h-body { gap: 6px; padding: 16px 18px }
+[data-layout] .h-body h3 { font-size: 1.375rem }
+[data-layout] .h-body .kind { font-size: .75rem }
+[data-layout] .h-game:hover { border-color: var(--l-accent) }
+
+/* Home's hero: the game to go back to, or a featured one, with its picture and one clear way in (site/home.js hero) */
+[data-layout] #app[data-view=home] #home-h { font: 700 .8125rem/1.2 var(--l-fu); letter-spacing: .08em; text-transform: uppercase; color: var(--l-accent) }
+.l-hero[hidden] { display: none }
+.l-hero-card { position: relative; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); overflow: hidden; background: var(--l-surface); border: var(--l-edge); border-radius: var(--l-r); box-shadow: var(--l-sh) }
+.l-hero-card:hover { border-color: var(--l-accent) }
+.l-hero-card:has(.btn:focus-visible) { border-color: var(--l-focus); box-shadow: 0 0 0 2px var(--l-focus) }
+.l-hero-pic { position: relative; aspect-ratio: auto; min-height: 250px }
+.l-hero-pic img { position: absolute; inset: 0 } /* the picture fills the card's height, which the words set */
+.l-hero-body { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; padding: 24px 28px; min-width: 0 }
+[data-layout] .l-hero-body h3 { font-size: clamp(1.625rem, 1.2rem + 1.4vw, 2.375rem); line-height: 1.05 }
+.l-hero-body .kind { font-size: .75rem }
+.l-hero-line { color: var(--l-muted); overflow-wrap: anywhere }
+[data-layout] .l-hero-go { min-height: 52px; margin-top: 10px; padding: 0 32px; font-size: 1.0625rem; translate: none }
+.l-hero-go::after { content: ""; position: absolute; inset: 0 } /* the whole card goes in, as a library card does */
+@media (max-width: 719.98px) { .l-hero-card { grid-template-columns: minmax(0, 1fr) } .l-hero-pic { min-height: 0; aspect-ratio: 16 / 9 } .l-hero-body { padding: 16px 18px } }
+[data-layout=ledger] .l-hero-pic { min-height: 150px }
+
+/* Continue: each row with its game's picture beside it */
+.h-thumb { border-radius: calc(var(--l-r) / 2); aspect-ratio: 16 / 10 }
+.h-save:has(> .h-thumb) { grid-template-columns: 112px minmax(0, 1fr); column-gap: 16px }
+.h-save:has(> .h-thumb) > :not(.h-thumb) { grid-column: 2 }
+.h-save > .h-thumb { grid-column: 1; grid-row: 1 / span 3; align-self: start }
+[data-layout=tiles] .h-save:has(> .h-thumb) { grid-template-columns: minmax(0, 1fr) }
+[data-layout=tiles] .h-save:has(> .h-thumb) > * { grid-column: 1 }
+[data-layout=tiles] .h-save > .h-thumb { grid-row: auto }
+[data-layout] .h-save h3 { font-size: 1.1875rem }
+@media (max-width: 479.98px) { .h-save:has(> .h-thumb) { grid-template-columns: 80px minmax(0, 1fr) } }
+
+/* the library: an odd last card (Capo, the flagship) takes two slots, picture beside its words, so no slot stands empty */
+@media (min-width: 640px) {
+  :is([data-layout=rail], [data-layout=tabs], [data-layout=split]) .h-games > li:last-child:nth-child(odd) { grid-column: span 2 }
+  :is([data-layout=rail], [data-layout=tabs], [data-layout=split]) .h-games > li:last-child:nth-child(odd) .h-game { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none }
+  :is([data-layout=rail], [data-layout=tabs], [data-layout=split]) .h-games > li:last-child:nth-child(odd) .h-pic { aspect-ratio: auto; min-height: 100% }
+}
 [data-layout] .h-facts { color: var(--l-muted) }
 [data-layout] .h-facts li { border-left-color: var(--l-line) }
 .h-links { display: grid; gap: 16px }
@@ -174,11 +214,14 @@
 /* 3. Trunk of Tiles: each group a grid of big tiles, Continue the largest; four columns, then three, two and one */
 [data-layout=tiles] .l-nav { padding-block: 16px; background: none; border-bottom: 0 }
 [data-layout=tiles] :is(.l-list, .h-games, .h-earlies, .h-saves) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px }
-[data-layout=tiles] .l-list a { height: 100%; min-height: 104px; justify-content: flex-end; gap: 4px; padding: 14px; background: var(--l-surface); border-color: var(--l-line); box-shadow: var(--l-sh); font: 400 1.1875rem/1.15 var(--l-fd) }
+[data-layout=tiles] .l-list a { height: 100%; min-height: 72px; justify-content: flex-end; gap: 4px; padding: 14px; background: var(--l-surface); border-color: var(--l-line); box-shadow: var(--l-sh); font: 400 1.1875rem/1.15 var(--l-fd) }
 [data-layout=tiles] .l-sub { display: block }
 [data-layout=tiles] .l-list li:nth-child(2) { grid-column: span 2 }
 [data-layout=tiles] .l-list li:nth-child(2) a { background: var(--l-accent); border-color: var(--l-accent); color: var(--l-accent-ink); font-size: 1.5rem }
 [data-layout=tiles] .l-list li:nth-child(2) .l-sub { color: inherit }
+[data-layout=tiles] .l-list li:nth-child(2) a[data-none] { background: var(--l-surface); border-color: var(--l-line); color: var(--l-ink); font-size: 1.1875rem }
+[data-layout=tiles] .l-list li:nth-child(2) a[data-none] .l-sub { color: var(--l-muted) }
+[data-layout=tiles] .l-list li:nth-child(2) a[data-none][aria-current=page] { box-shadow: inset 0 -4px 0 var(--l-accent) }
 [data-layout=tiles] .l-list a:is([aria-current=page]) { box-shadow: inset 0 -4px 0 var(--l-accent) }
 [data-layout=tiles] .l-list li:nth-child(2) a[aria-current=page] { box-shadow: inset 0 -4px 0 var(--l-accent-ink) }
 [data-layout=tiles] .h-early { border: var(--l-edge); border-radius: var(--l-r); background: var(--l-surface); padding: 12px 14px }
@@ -188,7 +231,7 @@
 
 /* 4. Split Desk: Continue on the left, the library on the right; the halves stack in a small window, Continue on top */
 @media (min-width: 900px) {
-  [data-layout=split] #app[data-view=home] { grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); grid-template-rows: auto 1fr; grid-template-areas: "news lib" "cont lib"; align-items: start; column-gap: 28px }
+  [data-layout=split] #app[data-view=home] { grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); grid-template-rows: auto auto; grid-template-areas: "news news" "cont lib"; align-items: start; column-gap: 28px }
   [data-layout=split] #app[data-view=home] #p-home { grid-area: news }
   [data-layout=split] #app[data-view=home] #go { grid-area: cont }
   [data-layout=split] #app[data-view=home] #play { grid-area: lib }
@@ -205,6 +248,7 @@
 .l-head { display: none }
 [data-layout=ledger] .l-table { display: table; width: 100%; border-collapse: collapse }
 [data-layout=ledger] .l-table > li { display: table-row }
+[data-layout=ledger] .l-table > .l-head [role=columnheader] { overflow-wrap: normal; white-space: nowrap } /* STATE, not STAT / E */
 [data-layout=ledger] .l-table > .l-head { display: table-row; font: 700 .75rem/1.2 var(--l-fu); text-transform: uppercase; letter-spacing: .06em; color: var(--l-muted) }
 [data-layout=ledger] .l-table [data-wrap] { display: contents }
 [data-layout=ledger] .l-table :is([data-cell], [role=columnheader]) { display: table-cell; padding: 6px 10px; border-bottom: 1px solid var(--l-line); vertical-align: middle; text-align: left; font-size: .9375rem; overflow-wrap: anywhere }
