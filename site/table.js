@@ -617,7 +617,8 @@ export function createTable(G) {
     const named = el("label", undefined, "stack");
     named.append(el("span", "A link from a friend"), t);
     t.rows = 3; t.className = "paste"; t.placeholder = "Paste it here";
-    go.type = "button"; go.onclick = () => { const v = t.value; closeSheet(); openLink(v); };
+    // livelink hook: a pasted invitation to play live is kept and a pasted reply handed over, as when the page is opened from one (the app has no address bar)
+    go.type = "button"; go.onclick = () => { const v = t.value; closeSheet(); if (!live.arrive(v.slice(Math.max(0, v.indexOf("#"))).trim())) openLink(v); };
     if (T.link && !T.demo) box.append(el("p", ready?.url ? "This game is played by link. Its newest link is ready in the move panel." : "This game is played by link. The move panel offers the link when it is a friend's turn."));
     box.append(el("p", "To start one, choose \"A friend, by link\" for a player. Links hold the whole game. Without a password, anyone who has the link can read it. A friend set on cheating could try a turn more than once, so play with people you trust."), named, go);
     box.append(...live.box()); // livelink hook
