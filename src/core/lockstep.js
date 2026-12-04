@@ -12,11 +12,17 @@
 // Both sides play the same moves from the same seed, so the game is a list of moves like any other, saved and replayed whole.
 // Every SUM frames each side sends a short sum of the game; sums that differ stop live play (a desync). A dropped channel stalls
 // the clock on both sides alike; joined again, each side sends what the other has not had, and play goes on from the same frame.
+// Every PRINT frames the sum also carries the match's fingerprint (a few milliseconds on a big map, so not every second). With a
+// split handler, sums or fingerprints that differ stop the clock on both sides at once; each sends its whole game, and the page is
+// handed both records to save (session.js splitFile). An older copy sends no fingerprint: only the sums are compared, as before.
 import { canon } from "./canon.js";
 import { heldOf, listOf, newestShared, rulesDiffer, rulesOf } from "./line.js";
-import { DEALT, commitOf, saltOf, seedOf } from "./session.js";
+import { DEALT, SPLIT, commitOf, saltOf, seedOf } from "./session.js";
 
-export const FRAME_MS = 250, DELAY = 2, TICK = 2, SUM = 4;
+export const FRAME_MS = 250, DELAY = 2, TICK = 2, SUM = 4, PRINT = 16;
+/** Steps (a quarter second each) to wait for the other side's record once the games part. */
+export const PART_WAIT = 8;
+const BIG = 8000000;
 const V = 1, SECRET = /^[0-9a-f]{32}$/, HASH = /^[0-9a-f]{64}$/, MOST = 8, AHEAD = 64, CONTROLS = ["pause", "go"];
 const isF = (n) => Number.isInteger(n) && n >= 0 && n < 2 ** 31;
 
@@ -49,10 +55,14 @@ export function quickSum(match) {
  * compare them, and different rules, or none (an older copy), stop live play before any move. held(id): every version this copy
  * holds (heldOf, with the rules shelf's): each greeting lists them, and the newest both hold must be the page's game, as the page
  * plays one version only; else live play stops before any move.
+ * split(record): the games parted (a sum or fingerprint differs at a frame). The clock has stopped on both sides; record is
+ * { at, unit: "frame", ours: { sum, f, save }, theirs: { sum, f, save } or null } for splitFile, told once, when the other side's
+ * record has come or after PART_WAIT steps, and then stop(SPLIT). Without split, a difference stops as before, with no record.
+ * print(match): the fingerprint sent every PRINT frames (match.fingerprint; a test may give another).
  */
-export function createLockstep({ side, secret, game, options, match, play, clock, tick = { do: "tick", n: 1 }, sum = quickSum, now = () => 0, dealt, adopt, paused, stop, note = () => {}, rules = rulesOf, held = (id) => (rules === rulesOf ? heldOf(id) : [rules(id)].filter(Boolean)) }) {
+export function createLockstep({ side, secret, game, options, match, play, clock, tick = { do: "tick", n: 1 }, sum = quickSum, print = (x) => x.fingerprint(), now = () => 0, dealt, adopt, paused, stop, split = null, note = () => {}, rules = rulesOf, held = (id) => (rules === rulesOf ? heldOf(id) : [rules(id)].filter(Boolean)) }) {
   const me = side === "host" ? 0 : 1, them = 1 - me;
-  let send = null, up = false, over = false, deal = null, theirDeal = null, asked = false;
+  let send = null, up = false, over = false, deal = null, theirDeal = null, asked = false, parting = null;
   let sent = 0, done = 0, run = 0, heard = 0, acked = 0, halted = false, ask = null, queue = [];
   const mine = new Map(), theirs = new Map(), opens = new Map(), shown = new Set(), sums = new Map(), theirSums = new Map();
   const figures = { rtt: [], lag: [], stalls: 0, checked: 0, frames: 0 };
@@ -131,16 +141,38 @@ export function createLockstep({ side, secret, game, options, match, play, clock
       done = f + 1;
       figures.frames++;
       for (const at of a.at) figures.lag.push(now() - at);
-      if (done % SUM === 0) { const h = sum(match()); sums.set(f, h); out({ t: "s", f, h }); compare(f); }
+      if (done % SUM === 0) {
+        const h = sum(match()), p = done % PRINT === 0 ? print(match()) : undefined;
+        sums.set(f, { h, p }); out({ t: "s", f, h, ...(p ? { p } : {}) }); compare(f);
+      }
       forget();
     }
   }
   function compare(f) {
     if (!sums.has(f) || !theirSums.has(f)) return;
-    if (sums.get(f) !== theirSums.get(f)) { quit("The two browsers see this game differently (their checks disagree), so live play stopped."); return; }
+    const a = sums.get(f), b = theirSums.get(f);
+    if (a.h !== b.h || (a.p && b.p && a.p !== b.p)) { part(f, b); return; }
     figures.checked++;
     sums.delete(f); theirSums.delete(f);
   }
+  /** The games parted at frame f: the clock stops here, this side's whole game goes across, and both records are kept. */
+  function part(f, b) {
+    if (parting) return;
+    const m = match();
+    if (!split || !m) { quit("The two browsers see this game differently (their checks disagree), so live play stopped."); return; }
+    const a = sums.get(f) ?? {};
+    over = true; up = false;
+    parting = { at: f, ours: { sum: a.h ?? null, f: a.p ?? null, now: done, save: m.save() }, theirs: b ? { sum: b.h ?? null, f: b.p ?? null } : {}, wait: 0, done: false };
+    out({ t: "split", f, h: parting.ours.sum, p: parting.ours.f, save: parting.ours.save });
+  }
+  function parted() {
+    if (!parting || parting.done) return;
+    parting.done = true;
+    const { at, ours, theirs: t } = parting;
+    split({ at, unit: "frame", ours, theirs: t.save === undefined && t.sum === undefined ? null : t });
+    stop(SPLIT);
+  }
+  const short = (v) => v === null || v === undefined || (typeof v === "string" && v.length <= 128);
 
   const s = {
     /** A channel is open: say where we stand. */
@@ -151,9 +183,11 @@ export function createLockstep({ side, secret, game, options, match, play, clock
       out({ t: "hello", v: V, side, game: game.id, version: own?.version ?? game.version, rules: own?.hash ?? null, held: held(game.id), options, seed: m ? m.seed : null, fresh: sent === 0 && done === 0, moves: m ? m.list.length : 0, done, sent, got: Math.max(done, heard) });
     },
     /** The channel is gone: the clock stalls here and on the other side alike, until it is joined again. */
-    detach() { send = null; up = false; },
+    detach() { send = null; up = false; parted(); },
     get up() { return up && !over && !!match(); },
     get stopped() { return over; },
+    /** Whether the games parted and this side waits for the other's record. */
+    get parting() { return !!parting && !parting.done; },
     get paused() { return halted; },
     /** Frames played so far: the shared clock, a quarter of a second each. */
     get frame() { return done; },
@@ -163,6 +197,7 @@ export function createLockstep({ side, secret, game, options, match, play, clock
     get queued() { return queue.length; },
     /** Send this side's next frame, if the other side is not too far behind. The page calls this four times a second. */
     step() {
+      if (parting && !parting.done && ++parting.wait >= PART_WAIT) parted(); // their record did not come: this side's is kept alone
       if (!s.up || over || asked) return false;
       if (sent >= done + DELAY) { figures.stalls++; return false; }
       const f = sent, r = secret(), o = queue.splice(0, MOST), x = ask;
@@ -179,7 +214,16 @@ export function createLockstep({ side, secret, game, options, match, play, clock
     /** Pause or resume the clock for both sides: it takes effect at the frame it is sent in, on both sides. */
     control(x) { if (CONTROLS.includes(x)) ask = x; },
     receive(x) {
-      if (over || !x || typeof x !== "object" || !send) return;
+      if (!x || typeof x !== "object" || !send) return;
+      if (x.t === "split" && split && isF(x.f) && short(x.h) && short(x.p) && typeof x.save === "string" && x.save.length <= BIG) {
+        if (over && !parting) return undefined; // stopped for another reason
+        part(x.f, null);
+        if (!parting) return undefined;
+        parting.theirs = { sum: x.h ?? null, f: x.p ?? null, save: x.save };
+        parted();
+        return undefined;
+      }
+      if (over) return;
       if (x.t === "hello") { hello(x); return; }
       if (!up || (asked && x.t !== "take")) return; // while this side waits for the other's game, nothing else of it counts
       if (x.t === "need") {
@@ -232,9 +276,9 @@ export function createLockstep({ side, secret, game, options, match, play, clock
         const at = mine.get(x.f)?.sentAt;
         if (at !== undefined) figures.rtt.push(now() - at);
         pump();
-      } else if (x.t === "s" && isF(x.f) && typeof x.h === "string" && x.h.length <= 128) {
+      } else if (x.t === "s" && isF(x.f) && typeof x.h === "string" && x.h.length <= 128 && (x.p === undefined || (typeof x.p === "string" && x.p.length <= 128))) {
         if (x.f >= done + AHEAD) return;
-        theirSums.set(x.f, x.h);
+        theirSums.set(x.f, { h: x.h, p: x.p });
         compare(x.f);
         for (const f of theirSums.keys()) if (f < done - 4 * SUM) theirSums.delete(f);
       }
