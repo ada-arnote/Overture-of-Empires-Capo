@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ByZ77fx7ORiSRQPtmqcBGiKbeaoh1HM2OTfDzYGxHC0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-efFaMz958CQ+A00IvOuHWWPnTI86Z+lUfitzf0mh04Q='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -212,7 +212,9 @@ dialog hr { border: 0; border-top: 1px solid var(--edge); margin: 6px 0 } #sheet
 #record { position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); top: 78px; width: 340px; max-height: calc(100vh - var(--ah, 300px) - 108px); display: flex; flex-direction: column; padding: 2px 4px 8px } .atlas #record { top: 180px }
 #record .head { min-height: var(--tap); padding: 0 12px; border: 0; background: none; text-align: left; font: 700 var(--fs-1) var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--accent) } #record .head::after { content: " \25B4"; content: " \25B4" / "" } #record [aria-expanded=false]::after { content: " \25BE"; content: " \25BE" / "" }
 #record ol { overflow-y: auto; padding: 0 12px 0 34px; font-size: var(--fs-2); color: var(--text-2); scrollbar-width: thin; scrollbar-color: var(--edge) transparent } #record li + li { margin-top: 3px } #record li::marker { color: var(--text-3) }
-@media (min-width: 1181px) { #logs { display: none } }
+@media (min-width: 1181px) { body:not(.logmenu) #logs { display: none } }
+/* beside a wide map (an atlas) the record stands in the move panel's column, above it (table.js column); the panel leaves it room */
+@media (min-width: 1181px) { body.atlas:not(.side) #record { left: max(16px, env(safe-area-inset-left)); right: auto } body.atlas:not(.side) #act { max-height: calc((100vh - 96px) / var(--ui-scale) - 220px) } #record.short { display: none } }
 
 /* the title: the game's name over its own board, one plate to press */
 .title { position: fixed; z-index: 4; inset: 0; overflow-y: auto; padding: max(6vh, 28px) 24px 64px max(6vw, 24px); display: flex; flex-direction: column; justify-content: safe center; gap: 14px; max-width: 540px }
@@ -5137,7 +5139,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       if (s.kind === "tree") [[-0.36, 0.14, 0.95], [0.32, 0.22, 0.9], [0.02, -0.24, 1.2]].forEach(([x, y, k], n) => put(rnd(at, n) > 0.7 ? "oak" : "tree", at, x + (rnd(at, n + 3) - 0.5) * 0.14, y, k * (0.9 + rnd(at, n + 6) * 0.2), null, rnd(at, n) * 6));
       else if (["cairn", "farm", "fort", "gate", "well", "quay", "watch", "archive"].includes(s.kind)) put(s.kind === "watch" ? "tower" : s.kind, at, 0, 0, s.kind === "farm" ? 0.8 : 0.95);
       else if (s.kind === "tower") put("hall", at, 0, 0, 1.25, rgb);
-      else if (s.kind === "unit") put(`unit${Math.min(4, s.rank)}`, at, 0, 0.08, 1.02 + s.rank * 0.05, rgb, s.rank === 3 ? -0.5 : 0, s.tired ? 0.66 : 1);
+      else if (s.kind === "unit") { if (!reading.figures) put(`unit${Math.min(4, s.rank)}`, at, 0, 0.08, 1.02 + s.rank * 0.05, rgb, s.rank === 3 ? -0.5 : 0, s.tired ? 0.66 : 1); }
       else if (s.kind === "army") {
         if (s.fort) put("wall", at, 0, 0, 0.82);
         if (s.cap) put("castle", at, -0.62, -0.5, 0.8, rgb);
@@ -5200,7 +5202,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     if (swing && zoom !== 1 && !swing.keep) { zoom = 1; }
     if (swing) {
       const k = Math.min(1, (t - swing.t) / 420), e = ease(k);
-      cam.set({ tilt: swing.a.tilt + (L.tilt - swing.a.tilt) * e, yaw: swing.a.yaw + (L.yaw - swing.a.yaw) * e, q: swing.a.q + (near() - swing.a.q) * e });
+      cam.set({ tilt: swing.a.tilt + (swing.lean - swing.a.tilt) * e, yaw: swing.a.yaw + (L.yaw - swing.a.yaw) * e, q: swing.a.q + (near() - swing.a.q) * e });
       cam.fit(ends, 14);
       base = cam.s;
       if (swing.keep) { cam.s = base * swing.keep.zoom; cam.cx = swing.keep.cx; cam.cy = swing.keep.cy; } // layout hook (p12-layout): a change of look keeps the view
@@ -5233,13 +5235,18 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     ctx.beginPath(); ctx.ellipse(x + h * 0.08, y, h * 0.34, h * 0.13, 0, 0, 7); ctx.fillStyle = "rgba(12,9,7,.42)"; ctx.fill();
     if (s.now) { ctx.beginPath(); ctx.ellipse(x, y, h * 0.42, h * 0.17, 0, 0, 7); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(238,243,248,.95)"; ctx.stroke(); }
     ctx.save(); ctx.translate(x, y); ctx.scale(h, h);
+    const c = s.rgb, d = s.tired ? 0.72 : 1, ink = "rgba(20,15,12,.95)", pale = `rgb(${c.map((v) => Math.round(Math.min(255, v * 1.2 + 40) * d))})`;
+    // each rank its own outline, behind the pawn: a guard's shield, a captain's spear and pennant, a marshal's banner (and crown)
+    ctx.lineJoin = "round";
+    if (s.rank >= 3) { ctx.beginPath(); ctx.moveTo(-0.36, 0.02); ctx.lineTo(-0.36, -1.22); ctx.lineWidth = 0.07; ctx.strokeStyle = ink; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-0.36, -1.22); ctx.lineTo(s.rank >= 4 ? -0.86 : -0.72, s.rank >= 4 ? -1.08 : -1.12); ctx.lineTo(-0.36, s.rank >= 4 ? -0.92 : -1.0); ctx.closePath(); ctx.fillStyle = pale; ctx.fill(); ctx.lineWidth = 2.4 / h; ctx.stroke(); }
     ctx.beginPath(); ctx.moveTo(-0.27, 0); ctx.quadraticCurveTo(-0.25, -0.34, -0.17, -0.58); ctx.lineTo(-0.1, -0.62); ctx.arc(0, -0.8, 0.19, 2.1, 7.32); ctx.lineTo(0.17, -0.58); ctx.quadraticCurveTo(0.25, -0.34, 0.27, 0); ctx.closePath();
-    ctx.lineWidth = 3.2 / h; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(20,15,12,.95)"; ctx.stroke();
-    const g = ctx.createLinearGradient(-0.28, 0, 0.3, 0), c = s.rgb, d = s.tired ? 0.72 : 1;
+    ctx.lineWidth = 3.2 / h; ctx.strokeStyle = ink; ctx.stroke();
+    const g = ctx.createLinearGradient(-0.28, 0, 0.3, 0);
     g.addColorStop(0, `rgb(${c.map((v) => Math.round(Math.min(255, v * 1.45 + 30) * d))})`); g.addColorStop(1, `rgb(${c.map((v) => Math.round(v * 0.62 * d))})`);
     ctx.fillStyle = g; ctx.fill();
     ctx.fillStyle = s.tired ? "#cfc4aa" : "#fff6dd"; ctx.strokeStyle = "rgba(20,15,12,.9)"; ctx.lineWidth = 1.2 / h;
     for (let i = 0; i < Math.min(3, s.rank); i++) { ctx.beginPath(); ctx.rect(-0.14, -0.2 - i * 0.14, 0.28, 0.085); ctx.fill(); ctx.stroke(); }
+    if (s.rank >= 2) { ctx.beginPath(); ctx.moveTo(0.14, -0.5); ctx.lineTo(0.46, -0.5); ctx.lineTo(0.46, -0.24); ctx.quadraticCurveTo(0.44, -0.06, 0.3, 0.02); ctx.quadraticCurveTo(0.16, -0.06, 0.14, -0.24); ctx.closePath(); ctx.fillStyle = pale; ctx.fill(); ctx.lineWidth = 2.6 / h; ctx.strokeStyle = ink; ctx.stroke(); ctx.beginPath(); ctx.moveTo(0.3, -0.46); ctx.lineTo(0.3, -0.04); ctx.moveTo(0.18, -0.3); ctx.lineTo(0.42, -0.3); ctx.lineWidth = 1.8 / h; ctx.stroke(); }
     if (s.rank >= 4) { ctx.beginPath(); [[-0.17, -0.96], [-0.17, -1.12], [-0.08, -1.03], [0, -1.15], [0.08, -1.03], [0.17, -1.12], [0.17, -0.96]].forEach(([u, v], i) => ctx[i ? "lineTo" : "moveTo"](u, v)); ctx.closePath(); ctx.fillStyle = "#ffd76a"; ctx.fill(); ctx.stroke(); }
     ctx.restore();
   }
@@ -5300,15 +5307,6 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       ctx.fill("evenodd");
       ctx.lineWidth = 1; ctx.strokeStyle = bright ? `rgba(252,247,234,${0.4 * k.seen})` : `rgba(20,16,14,${0.4 * k.seen})`; ctx.stroke();
     });
-    const inked = []; // reading hook (p10-reading): where the lands' names lie, for the places' names to keep clear of
-    for (const l of labels) { // names printed on the map
-      cam.projectTo(l.at[0], l.at[1], unit());
-      const px = Math.max(11, Math.min(30, size * 0.62));
-      ctx.font = `italic 600 ${px}px "Palatino Linotype",Palatino,Georgia,serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-      if (!l.sea) { ctx.lineWidth = px * 0.22; ctx.strokeStyle = "rgba(252,245,222,.62)"; ctx.strokeText(l.text, cam.px, cam.py); }
-      ctx.fillStyle = l.sea ? "rgba(244,236,210,.92)" : "rgba(40,26,18,.86)"; ctx.fillText(l.text, cam.px, cam.py);
-      if (reading.places) { const w = ctx.measureText(l.text).width / 2 + 2; inked.push({ x0: cam.px - w, x1: cam.px + w, y0: cam.py - px * 0.6, y1: cam.py + px * 0.6 }); }
-    }
     for (const [a, b] of lines) { // crossings over water
       cam.projectTo(a[0], a[1], 0.6 * unit()); const x = cam.px, y = cam.py; cam.projectTo(b[0], b[1], 0.6 * unit());
       ctx.setLineDash([7, 6]); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(250,240,214,.8)"; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cam.px, cam.py); ctx.stroke(); ctx.setLineDash([]);
@@ -5376,7 +5374,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     }
     for (const s of spots) if (s.kind === "dot" && !numbered.has(s.at)) { // a numbered hex is ringed round its number instead
       cam.projectTo(m.mid[s.at][0], m.mid[s.at][1], show[s.at].top * unit());
-      const held = spots.some((x) => x.at === s.at && (x.kind === "unit" || x.kind === "tower" || x.kind === "army")), r = size * (held ? 0.62 : s.small ? 0.1 : 0.15);
+      const held = spots.some((x) => x.at === s.at && (x.kind === "unit" || x.kind === "tower" || x.kind === "army")), r = size * (held ? 0.62 : s.small ? 0.1 : reading.figures ? 0.24 : 0.15); // reading.figures (Fable): a step played on the map is lit large
       ctx.beginPath(); ctx.ellipse(cam.px, cam.py, r, r * flat, 0, 0, 7);
       if (held) { ctx.lineWidth = 5; ctx.strokeStyle = "rgba(24,20,18,.55)"; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(238,243,248,.95)"; ctx.stroke(); continue; }
       ctx.fillStyle = "rgba(238,243,248,.95)"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(24,20,18,.8)"; ctx.stroke();
@@ -5401,8 +5399,21 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     }
     const taken = lay.size ? spread([...lay].sort(([a], [b]) => (b.now ? 1 : 0) - (a.now ? 1 : 0) || (b.count || 0) - (a.count || 0)).map(([, v]) => v), cam.W, cam.H) : [];
     for (const p of lay.values()) if (p.moved) tie(ctx, p.ax, p.ay, p.x, p.y);
+    // the lands' names, laid out after the plates: a name that would sit under a number moves just above or below it, or a little aside
+    const inked = [], px = Math.max(11, Math.min(30, size * 0.62)), font = `italic 600 ${px}px "Palatino Linotype",Palatino,Georgia,serif`;
+    ctx.font = font;
+    const named = labels.map((l) => { cam.projectTo(l.at[0], l.at[1], unit()); const w = ctx.measureText(l.text).width / 2 + 2, h = px * 0.6; return { l, it: { x: cam.px, y: cam.py, l: w, r: w, t: h, b: h, spots: [[0, 0], [0, -2.1 * h], [0, 2.1 * h], [-w * 0.6, 0], [w * 0.6, 0], [0, -3.6 * h], [0, 3.6 * h]] } }; });
+    spread(named.map((n) => n.it), cam.W, cam.H, taken);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    for (const { l, it } of named) { // names printed on the map
+      ctx.font = font;
+      if (!l.sea) { ctx.lineWidth = px * 0.22; ctx.strokeStyle = "rgba(252,245,222,.62)"; ctx.strokeText(l.text, it.x, it.y); }
+      ctx.fillStyle = l.sea ? "rgba(244,236,210,.92)" : "rgba(40,26,18,.86)"; ctx.fillText(l.text, it.x, it.y);
+      if (reading.places) inked.push({ x0: it.x - it.l, x1: it.x + it.r, y0: it.y - it.t, y1: it.y + it.b });
+    }
     for (const { s, x, y, k } of stand) {
       if (on) { // the piece is a model: the page adds what must stay sharp, its number on a plate above it, and the owner's sign
+        if (s.kind === "unit" && reading.figures) { const H = Math.max(36, size * (0.86 + s.rank * 0.12) * k), foot = y + size * 0.24 * flat; ctx.beginPath(); ctx.ellipse(x, foot, H * 0.4, H * 0.16, 0, 0, 7); ctx.fillStyle = "rgba(246,238,219,.92)"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(20,15,12,.85)"; ctx.stroke(); figure(s, x, foot, H); if (s.ready) flag(ctx, x + H * 0.06, foot - H * 1.0, Math.min(28, Math.max(18, H * 0.5)), "ready"); continue; } // reading.figures: units drawn as the Flat look draws them, larger, in every look
         if (s.kind === "unit") {
           if (s.now) { ctx.beginPath(); ctx.ellipse(x, y + size * 0.08 * flat, size * 0.36 * k, size * 0.36 * k * flat, 0, 0, 7); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(238,243,248,.95)"; ctx.stroke(); }
           if (s.ready) { cam.projectTo(m.mid[s.at][0] + R3 * 0.16, m.mid[s.at][1] + R3 * 0.08, show[s.at].top * unit() + R3 * look3.scale * cam.s * (0.92 + s.rank * 0.05)); flag(ctx, cam.px, cam.py, Math.min(28, Math.max(18, size * 0.42 * k)), "ready"); } // reading hook (p10-reading)
@@ -5452,7 +5463,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     const { least = 0, tall = false, at = -1, phone, ...room } = (asked = free); // phone: the shell's word to a game's own board, not the camera's
     const kept = zoom > 1 && zoom !== rest ? [cam.cx, cam.cy] : null; // hook (Inch lane, p8): a view zoomed away from its opening keeps its middle when the panels change size
     cam.set({ W: host.clientWidth || 1, H: host.clientHeight || 1, left: 0, right: 0, top: 0, bottom: 0, ...room });
-    cam.set({ tilt: L.tilt, yaw: L.yaw, q: near() });
+    cam.set({ tilt: leanOf(L), yaw: L.yaw, q: near() });
     cam.fit(ends, 14);
     base = cam.s; staged = false; home = [cam.cx, cam.cy];
     const was = rest, fx = cam.cx, fy = cam.cy, clamp = (z) => Math.max(1, Math.min(7, z));
@@ -5468,6 +5479,18 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     under.style.width = over.style.width = cam.W + "px";
     under.style.height = over.style.height = cam.H + "px";
     redraw();
+  }
+  /**
+   * The tilt a look takes in the room it has: its own, or less, down to half, when the board is much wider than the room is tall,
+   * so that a wide map stands up into the height it would leave empty (Brass and Banners' world at 1280 by 800). Changes the camera.
+   */
+  function leanOf(look) {
+    const room = cam.H - cam.top - cam.bottom - 28, tall = (t) => { cam.set({ tilt: t, yaw: look.yaw, q: look.near / Math.max(cam.H, cam.W * 0.8) }); cam.fit(ends, 14); const b = extent(); return b.bottom - b.top; };
+    if (!look.tilt || look.yaw || tall(look.tilt) >= room * 0.8) return look.tilt;
+    let lo = look.tilt * 0.5, hi = look.tilt;
+    if (tall(lo) < room * 0.9) return lo;
+    for (let i = 0; i < 10; i++) { const t = (lo + hi) / 2; if (tall(t) >= room * 0.9) lo = t; else hi = t; }
+    return lo;
   }
   /** How many pixels apart two neighbouring places are drawn at the far (top) edge of the free part, where they are smallest. */
   function across() {
@@ -5572,7 +5595,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     zoom(f) { touched(); zoomed(f ? zoom * f : rest); if (!f) centre(asked.at ?? -1); }, pan(dx, dy) { touched(); if (zoom > 1) slide((dx * m.w) / zoom, (dy * m.h) / zoom); }, on(what, f) { (listeners[what] ||= []).push(f); },
     centre, come, // layout hook (p12-layout): rule 2 of the camera policy; bounds, where the whole board lies on the screen now
     get bounds() { return extent(); },
-    setLook(name) { if (!LOOKS[name]) return; const a = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q }, keep = zoom > 1 ? { zoom, cx: cam.cx, cy: cam.cy } : null; lookName = name; L = LOOKS[name]; glide = null; if (calm()) { layout(asked); restore(keep); for (const c of [under, over]) c.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return; } swing = { t: performance.now(), a, keep }; redraw(); }, // layout hook (p12-layout): keep, the view it had
+    setLook(name) { if (!LOOKS[name]) return; const a = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q }, keep = zoom > 1 ? { zoom, cx: cam.cx, cy: cam.cy } : null; lookName = name; L = LOOKS[name]; glide = null; if (calm()) { layout(asked); restore(keep); for (const c of [under, over]) c.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return; } const was = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q, s: cam.s, cx: cam.cx, cy: cam.cy }, lean = leanOf(L); cam.set(was); swing = { t: performance.now(), a, keep, lean }; redraw(); }, // layout hook (p12-layout): keep, the view it had
     /** Seat patterns over owned land, so colour is never the only sign of whose it is. */
     patterns(on) { pat = !!on; redraw(); },
     /** "system" (the default) follows the system's reduced-motion wish, "reduced" and "full" override it. */
@@ -5656,8 +5679,9 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 // Where the games can be opened. Links made from a page opened as a file use it.
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
-// "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "bc8181da";
+// "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
+// pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
+const BUILD = "bd4c1d59";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -5749,7 +5773,8 @@ const { guard } = $m[37];
 /** Every page shows its version and where its source can be read. */
 function footer() {
   guard();
-  document.getElementById("version").textContent = `Version ${VERSION}, build ${BUILD}`;
+  // BUILD is a fingerprint of this page's own code (tools/bundle.mjs), so each game's page has its own; it is named so, not as a build
+  document.getElementById("version").textContent = `Version ${VERSION}, page code ${BUILD}`;
   const at = document.getElementById("source");
   if (!/^https:\/\//.test(SOURCE_URL)) { at.textContent = "Source code: the address is not set yet"; return; }
   const a = document.createElement("a");
@@ -6293,7 +6318,8 @@ const kept = (k) => { try { return localStorage.getItem(k); } catch { return nul
 /**
  * L: { seed, options, kinds, steps: [{ at(T) -> a cell, an element or nothing; or(T) -> the element for a cell out of sight; say: text or (T) -> text; when(T): shown only then;
  *      done(T, events): the player did it, even while not shown; pass(T, events): it can no longer be done, so it is left out;
- *      next: a step that only tells, or (T) -> true while a step that asks for a move cannot be done just now, so Next lets it by }] }
+ *      next: a step that only tells, or (T) -> true while a step that asks for a move cannot be done just now, so Next lets it by;
+ *      seen: done counts only once the step has been shown }] }
  * `events` are what the player's own moves did since the last look. go() starts the lesson's game.
  */
 function coach(T, L, key, go) {
@@ -6380,7 +6406,8 @@ function coach(T, L, key, go) {
     if (!T.ready()) { hide(); return; } // judged only on the player's own turn, with what their moves did meanwhile
     const ev = events;
     events = [];
-    while (at < steps.length && (steps[at].pass?.(T, ev) || steps[at].done?.(T, ev))) at++;
+    // seen: a step that must be shown before what the player does counts for it (so it is taught by doing it, not skipped)
+    while (at < steps.length && (steps[at].pass?.(T, ev) || ((!steps[at].seen || shown === at) && steps[at].done?.(T, ev)))) at++;
     if (at >= steps.length) { end(fin); return; }
     draw();
   }
@@ -6499,8 +6526,9 @@ const turnKey = (seed, round, seat, solo) => (solo ? `${seed}/${round}` : `${see
 
 /** Places at the end: winners first, then those still standing by score, then the fallen, the last to fall first. Rows: { seat, won, score, fell }. */
 function ranked(rows) {
-  const up = (r) => (r.fell === undefined || r.fell === null ? 1 : 0), key = (r) => (r.won ? "w" : `${up(r)}/${r.score}/${r.fell ?? ""}`);
-  const all = [...rows].sort((a, b) => (b.won ? 1 : 0) - (a.won ? 1 : 0) || up(b) - up(a) || b.score - a.score || (b.fell ?? 0) - (a.fell ?? 0) || a.seat - b.seat);
+  // gone (optional): the move a seat fell at, finer than its round, so two put out in one round are not tied
+  const up = (r) => (r.fell === undefined || r.fell === null ? 1 : 0), key = (r) => (r.won ? "w" : `${up(r)}/${r.score}/${r.fell ?? ""}/${r.gone ?? ""}`);
+  const all = [...rows].sort((a, b) => (b.won ? 1 : 0) - (a.won ? 1 : 0) || up(b) - up(a) || b.score - a.score || (b.fell ?? 0) - (a.fell ?? 0) || (b.gone ?? 0) - (a.gone ?? 0) || a.seat - b.seat);
   let place = 0;
   return all.map((r, i) => ({ ...r, place: i && key(all[i - 1]) === key(r) ? place : (place = i + 1) }));
 }
@@ -6978,6 +7006,7 @@ const { settings } = $m[45];
 const { voice } = $m[48];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
+let spree = { turn: "", n: 0 }; // the fights of the bot turn being told, to tell the later ones briefly
 let ends = 0, run = null, walkIn = 0, gate = { m: null, at: -1 }; // p12: when the moment being told is over; the fight being thrown, and when its army walks in; where the toll gate stood
 const PALE = [206, 196, 170], GOODS = [[226, 196, 96], [176, 208, 216], [196, 120, 82], [228, 226, 214]], GOLD = [226, 184, 92];
 const still = () => document.documentElement.classList.contains("still");
@@ -6998,7 +7027,7 @@ function room(b) {
 
 /** Will motion play for a move? Not with motion reduced, not behind the title, not when bots are hurried or set to instant. */
 function moving(T, person = T.human?.()) {
-  if (still() || T.demo || T.hurry || T.catching) return false;
+  if (still() || T.demo || T.hurry || T.brisk || T.catching) return false; // brisk: the rest of a bot's long turn (table.js)
   if (!person && settings.speed === "instant") return false;
   return !!T.board?.moving;
 }
@@ -7073,11 +7102,17 @@ function bannersDice(T, e, tieBoth) {
   if (!b || !moving(T, person)) return false;
   ready().drop("fight");
   b.release?.();
-  const f = pace(person), p = T.match.position, per = losses(e, tieBoth), n = e.rolls.length, first = Math.max(0, n - 8), m = n - first;
+  const p = T.match.position, per = losses(e, tieBoth), n = e.rolls.length;
+  // a bot's turn is told more briefly as it goes on: its first two fights with their last few throws, later ones by the
+  // last throw alone and quicker, so a turn of many fights stays short. Fast shows each bot fight by its last throw.
+  if (spree.turn !== `${p.round}/${e.seat}`) spree = { turn: `${p.round}/${e.seat}`, n: 0 };
+  const told = person ? 0 : ++spree.n, fast = !person && settings.speed === "fast";
+  const keep = person ? 8 : fast || told > 2 ? 1 : 4, f = person ? 1 : fast ? 0.5 : told > 6 ? 0.5 : told > 2 ? 0.7 : 1;
+  const first = Math.max(0, n - keep), m = n - first, rest = person ? 500 : 150;
   const aRgb = rgbOf(e.seat), dRgb = rgbOf(e.was), S = big(b, 0.075, 30, 58);
   let a = p.str[e.from] + e.lost.attacker + (e.won ? 1 : 0), d = e.won ? e.lost.defender : p.str[e.to] + e.lost.defender;
   for (let j = 0; j < first; j++) { a -= per[j][0]; d -= per[j][1]; }
-  const a0 = a, d0 = d, roll0 = 620 * f, step = m > 1 ? clamp(2600 / m, 330, 560) * f : 0, rollK = Math.min(step * 0.7, 340 * f);
+  const a0 = a, d0 = d, roll0 = 620 * f, step = m > 1 ? (person ? clamp(2600 / m, 330, 560) : clamp(1500 / m, 300, 440)) * f : 0, rollK = Math.min(step * 0.7, 340 * f);
   const start = (j) => (j ? roll0 + 160 * f + (j - 1) * step : 0), landAt = (j) => start(j) + (j ? rollK : roll0), E = landAt(m - 1);
   const seen = room(b), mid = () => { const x = b.place(e.from), y = b.place(e.to), v = seen; return { x: clamp(lerp(x.x, y.x, 0.62), v.x - v.w / 2 + S * 2.2, v.x + v.w / 2 - S * 2.2), y: clamp(lerp(x.y, y.y, 0.62) - S * 1.1, v.y - v.h / 2 + S * 1.6, v.y + v.h / 2 - S * 1.6) }; };
   const lay = (k, cnt) => (_, i) => () => { const c = mid(); return { x: c.x + (i - (cnt - 1) / 2) * S * 1.18, y: c.y + (k ? 0.62 : -0.62) * S }; };
@@ -7100,7 +7135,7 @@ function bannersDice(T, e, tieBoth) {
   layer.add(Object.assign(tally((i) => b.place(i), e.to, { rgb: dRgb, start: d0, steps: dSteps, ms: tail }), { tag: "fight" }));
   queueMicrotask(() => { b.hold([e.from], tail, ["army"]); b.hold([e.to], e.won ? go + 440 * f : tail, ["army"]); if (b.solid) b.hold([e.to], E + 1000 * f, ["model"]); });
   run = { to: e.to, go, times, f };
-  mark(e.won ? go + 440 * f + 500 : tail + 300); // a capture holds the game half a second more before a bot moves on
+  mark(e.won ? go + 440 * f + rest : tail + rest * 0.6); // a capture holds the game a moment more before a bot moves on (half a second after a person's)
   return true;
 }
 
@@ -8826,7 +8861,7 @@ function createTable(G) {
   $("title").querySelector(".links").append(setButton);
   const KEY = `capo-${G.key}-2`, LOOK = `capo-${G.key}-look`, many = G.seats || [2, 3], setup = { seats: G.normal || 2, style: G.style || "classic" /* stacking hook: a game with one rule set names it */, rounds: G.lengths[1]?.[0], who: ["you", "normal", "normal", "normal", "normal", "normal"], look: LOOK0.map((x) => [...x]), extra: Object.fromEntries([...(G.choices || []), ...(G.switches || [])].map((c) => [c.key, c.normal])), on: {} };
   let resting = false; // the title's board was held still
-  let sureEnd = 0, log = [], land = [], board = null, run = 0, mark = 0, drawn = -1, fell = [], heralded = "", tab = "game";
+  let sureEnd = 0, log = [], land = [], board = null, run = 0, mark = 0, drawn = -1, fell = [], fellAt = [], heralded = "", tab = "game";
   const T = {
     match: null, kinds: [], look: LOOK0, hurry: false, link: null, demo: true, busy: false, watching: false /* a replay outside the target (gate hook) */, RGB, NAMES, read: () => read(LOOK),
     get board() { return board; },
@@ -8861,7 +8896,7 @@ function createTable(G) {
     dock.hidden = T.demo || T.catching || innerWidth <= 1180;
     zoom.hidden = T.demo || !board?.looks.length; // the still board is all in view already
     fold.setAttribute("aria-expanded", String(!list.hidden));
-    if (!dock.hidden && !list.hidden && drawn !== log.length) { drawn = log.length; list.replaceChildren(...log.slice(-80).reverse().map((t) => el("li", t))); }
+    if (!dock.hidden && !list.hidden && drawn !== log.length) { drawn = log.length; list.start = log.length; list.replaceChildren(...log.slice(-80).reverse().map((t) => el("li", t))); } // numbered from the start of the game, though only the last 80 are kept
   }
   /**
    * Three layouts. Wide: seats and the move panel in columns either side of the board (an atlas: seats along the top).
@@ -8893,14 +8928,20 @@ function createTable(G) {
     if (key === room) return;
     room = key;
     board.layout(free);
-    // the record, open beside a wide map, keeps to the table above the map; where there is too little room there it takes a column
-    if (wide && atlas && !T.demo && !dock.hidden && !list.hidden) {
-      const b = board.bounds, above = b ? b.top - dock.getBoundingClientRect().top - 10 : 0;
-      if (above >= 150) dock.style.maxHeight = `${Math.round(above / z)}px`;
-      else { dock.style.maxHeight = ""; board.layout({ ...free, right: 360 * z }); }
-    } else dock.style.maxHeight = "";
+    column();
     homed = free.at >= 0;
   };
+  /** Beside a wide map the record sits in the move panel's column, above the panel, never on the map; with no room there it waits in the menu. */
+  function column() {
+    const on = !T.demo && !side() && innerWidth > 1180 && document.body.classList.contains("atlas") && !dock.hidden;
+    let short = false;
+    if (on) {
+      const z = SCALE[settings.text], top = $("seats").getBoundingClientRect().bottom + 10, room = $("act").getBoundingClientRect().top - 10 - top;
+      short = room < (list.hidden ? 50 : 110);
+      dock.style.top = `${Math.round(top / z)}px`; dock.style.maxHeight = `${Math.max(0, Math.round(room / z))}px`;
+    } else dock.style.top = dock.style.maxHeight = "";
+    dock.classList.toggle("short", short); document.body.classList.toggle("logmenu", short);
+  }
   function makeBoard() {
     board?.destroy();
     $("stage").replaceChildren();
@@ -8970,14 +9011,16 @@ function createTable(G) {
     docked();
   }
   /** Back to a person after others have moved: what happened since, the moves that touched them first. */
-  function brief() {
+  let since = null; // the part of the log the summary tells, to tell it again in new seat names
+  function brief(again = null) {
     if (T.demo || !T.human()) return;
-    const all = log.slice(mark).filter((t) => !t.endsWith(" ends the turn.")), you = all.filter((t) => t.includes(NAMES[T.match.turn])), show = (all.length > 5 && you.length ? you : all).slice(-5), u = el("ul");
-    mark = log.length;
+    const [from, to] = again || [mark, log.length], all = log.slice(from, to).filter((t) => !t.endsWith(" ends the turn.")), you = all.filter((t) => t.includes(NAMES[T.match.turn])), show = (all.length > 5 && you.length ? you : all).slice(-5), u = el("ul");
+    if (!again) { mark = log.length; since = [from, to]; }
     if (!show.length) return;
     u.append(...show.map((t) => el("li", t)));
     told.textContent = `Since your last turn (${all.length})`;
     recap.replaceChildren(u, ...(all.length > show.length ? [el("small", `${all.length - show.length} more in the log.`)] : []));
+    if (again) return;
     news.classList.remove("none");
     unfold(innerWidth > 820 && innerHeight > 860); // open where there is room for it beside the board
   }
@@ -9001,7 +9044,8 @@ function createTable(G) {
     clearTimeout(gone); gone = setTimeout(unherald, 950);
   }
   const down = (p, s) => (G.outOf ? G.outOf(p, s) : !G.cellsOf(p, s));
-  const watch = (p) => { for (let s = 0; s < T.kinds.length; s++) if (fell[s] === undefined && down(p, s)) fell[s] = p.round; };
+  // fellAt: the move a seat fell at, so two that fall in the same round are placed by which held on longer (p49: no tied places)
+  const watch = (p, at = T.match.list.length) => { for (let s = 0; s < T.kinds.length; s++) if (fell[s] === undefined && down(p, s)) { fell[s] = p.round; fellAt[s] = at; } };
   const still = () => settings.motion === "reduced" || (settings.motion === "system" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   /** Settings take effect at once. The board is told the motion choice and draws its own reduced motion. */
   function apply() {
@@ -9036,7 +9080,7 @@ function createTable(G) {
   }
   T.flow = flow;
   async function play(move) {
-    const mine = run, seat = T.match.turn, person = T.human(), speed = T.demo || person ? "normal" : settings.speed;
+    const mine = run, seat = T.match.turn, person = T.human(), speed = T.demo || person ? "normal" : T.brisk ? "instant" : settings.speed;
     T.busy = true;
     let events;
     // a key can ask for a move the rules do not allow just now (E in an opening that has no end of turn): it is refused, and nothing is lost
@@ -9067,12 +9111,21 @@ function createTable(G) {
     if (!T.demo) { score(); panel(); brief(); herald(); if (T.match.turn === null) finish(); }
     next();
   }
+  // a bot's long turn: once it has had its time (by the speed setting), the rest of that turn is played at once, so no turn drags
+  const BRISK = { normal: 20000, fast: 6000 };
+  let turnFrom = { key: "", t: 0 };
+  function brisk() {
+    const key = `${T.match.turn}/${T.match.position.round}`;
+    if (turnFrom.key !== key) turnFrom = { key, t: performance.now() };
+    return performance.now() - turnFrom.t > (BRISK[settings.speed] ?? Infinity);
+  }
   async function next() {
     const mine = run;
     // with motion reduced, the board behind the title holds still; it plays on when motion is wanted again (apply)
     if (T.demo && still()) { resting = true; return; }
     resting = false;
     if (T.match.turn === null) { if (T.demo) { await sleep(2500); if (mine === run && T.demo) attract(); } return; }
+    T.brisk = !T.demo && !T.human() && brisk();
     if (T.human()) return;
     if (T.away() || T.watching) { panel(); return; } // gate hook: a replay to watch plays no further
     if (T.live.waits(T.match.turn)) { panel(); return; } // livelink hook: the other browser plays this seat
@@ -9090,7 +9143,7 @@ function createTable(G) {
         if (typeof s.value?.then === "function") { await s.value; if (mine !== run) return; slice = performance.now(); continue; } // stacking hook: a bot thinking in a worker hands over a promise
         if (performance.now() - slice > 7) { await sleep(0); if (mine !== run) return; slice = performance.now(); }
       }
-      if (!T.hurry) await sleep(Math.max(0, G.pace(T.match.position) * PACE[settings.speed] - (performance.now() - from), settings.speed === "normal" ? Math.min(3500, stageLeft()) : 0)); // motion hook p12: at normal speed a bot waits for the dice, the raid or the capture to be seen
+      if (!T.hurry && !T.brisk) await sleep(Math.max(0, G.pace(T.match.position) * PACE[settings.speed] - (performance.now() - from), settings.speed === "normal" ? Math.min(3500, stageLeft()) : 0)); // motion hook p12: at normal speed a bot waits for the dice, the raid or the capture to be seen
     }
     if (mine === run) play(move);
   }
@@ -9237,14 +9290,14 @@ function createTable(G) {
     live.begun(); // livelink hook
     real = null; storyN = 0;
     G.fresh?.(T);
-    log = []; land = []; mark = -1; drawn = -1; fell = []; held = "";
+    log = []; land = []; mark = -1; drawn = -1; fell = []; fellAt = []; held = "";
     unbrief();
     $("status").textContent = ""; // nothing said in the last game lingers in this one
     olderLine.hidden = m.game.version === G.game.version;
     $("toast").classList.remove("on");
     const again = createMatch(m.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
     land.push(tally(again.position));
-    m.list.forEach((mv, i) => { if (i === from) mark = log.length; log.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean)); land.push(tally(again.position)); watch(again.position); });
+    m.list.forEach((mv, i) => { if (i === from) mark = log.length; log.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean)); land.push(tally(again.position)); watch(again.position, i + 1); });
     if (mark < 0) mark = log.length;
     document.body.classList.remove("menu");
     $("title").hidden = true;
@@ -9315,7 +9368,7 @@ function createTable(G) {
     for (const m of marks) if (m.room > 26) { x.drawImage(sign(m.s), m.at, m.y - 13, 26, 26); x.fillStyle = inkOf(RGB[m.s]); x.fillText(nameOf(m.s), m.at + 32, m.y + 1); }
     c.setAttribute("role", "img"); c.setAttribute("aria-label", `Land held over the game. At the end: ${tally(p).map((v, s) => `${nameOf(s)} ${v}`).join(", ")}.`);
     // places
-    let rows = ranked(Array.from({ length: names ? names.length : T.kinds.length }, (_, s) => ({ seat: s, won: r.winners.includes(s), score: (G.placeOf || G.cellsOf)(p, s), land: G.cellsOf(p, s), fell: fell[s] }))); // G.placeOf: what places are ranked by, when it is not land
+    let rows = ranked(Array.from({ length: names ? names.length : T.kinds.length }, (_, s) => ({ seat: s, won: r.winners.includes(s), score: (G.placeOf || G.cellsOf)(p, s), land: G.cellsOf(p, s), fell: fell[s], gone: fellAt[s] }))); // G.placeOf: what places are ranked by, when it is not land
     if (names) rows = rows.filter((w, i) => i < 8 || mine(w.seat));
     rows = rows.map((w) => ({ ...w, name: nameOf(w.seat), figures: [[G.unit || "Land", w.land], ...(G.figures?.(T, w.seat) || G.stats(p, w.seat)), ...(rounds ? [["Rounds", w.fell ?? last]] : [])] }));
     const scroll = el("div", undefined, "ranks"), table = el("table"), head = el("tr");
@@ -9485,7 +9538,7 @@ function createTable(G) {
     row("Motion", ...bind("motion"), CHOICES.motion);
     if (board?.looks.length) row("Board look", () => board.look, (v) => { store(LOOK, v); board.setLook(v); }, board.looks);
     if (board?.qualities?.length) row("Render quality", () => board.quality, (v) => board.setQuality(v), board.qualities); // tier hook (src/map/tier.js): High in the app only
-    const reseat = () => { dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); } }; // styles hook: seat colours follow the style until chosen
+    const reseat = () => { dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); panel(); if (briefed() && since) brief(since); } }; // styles hook: seat colours follow the style until chosen; p49: every name on the page follows
     if (board?.styles?.length) row("Board style", () => board.style, (v) => { board.setStyle(v); reseat(); }, board.styles); // 3D hook: styles are data (src/map/style.js)
     for (const s of G.settings || []) { row(s.label, s.get, s.set, s.values); if (s.note) box.append(el("p", s.note, "about")); } // era hook: a game's own looks (Banners' era)
     row("Seat colours", () => seatSet(read(SEATS_KEY), read(STYLE_KEY)), (v) => { store(SEATS_KEY, v); reseat(); }, Object.entries(SEATS).map(([k, v]) => [k, v.name]));
@@ -9657,7 +9710,7 @@ function createTable(G) {
   list.hidden = read("capo-log") === "shut";
   fold.onclick = () => { list.hidden = !list.hidden; store("capo-log", list.hidden ? "shut" : null); drawn = -1; place(); };
   // layout hook (p12-layout): on a phone held upright the sheet keeps a set height (place) and the board does not follow it
-  new ResizeObserver(() => { document.body.style.setProperty("--ah", `${$("act").offsetHeight}px`); document.body.style.setProperty("--tray", `${Math.round($("act").getBoundingClientRect().height)}px`); }).observe($("act"));
+  new ResizeObserver(() => { document.body.style.setProperty("--ah", `${$("act").offsetHeight}px`); document.body.style.setProperty("--tray", `${Math.round($("act").getBoundingClientRect().height)}px`); column(); }).observe($("act"));
   // shell hook p10: the bar's foot, so the seats under it follow it down when the round takes two lines at larger text (table.css --bar-b)
   new ResizeObserver(() => { const r = $("bar").getBoundingClientRect(); if (!r.height) return; document.body.style.setProperty("--bar-b", `${Math.round(r.bottom)}px`); place(); }).observe($("bar"));
   $("how").onclick = rules;
