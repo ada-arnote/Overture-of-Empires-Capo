@@ -8,8 +8,9 @@
 // game's seed, so the same game founds the same country. It is kept in the game as g.lands[code] = {name, colour,
 // from, since, seat}, and its land as owner entries like any other change of hands.
 // The name (ruling 154). On the real map, with or without an alternate history laid over it, a founded country
-// is named for the rebel's title and never for the place: "The Colonel's Republic". A real province's name in a
-// country's name could read as a real separatist cause, so it is never used, and neither is it used for the code.
+// takes a name from a fixed list of our own, drawn from the game's seed and never the place: "The Free Marches" (beta-1
+// review S7: before, "The Colonel's Republic" read as a placeholder). A real province's name in a country's name could read
+// as a real separatist cause, so it is never used, and neither is it used for the code.
 // On an invented world the name comes from the province: "Republic of Branbruwick".
 // What follows by rule: the two stand bitter (-2); a truce of two years holds between them, and for those two
 // years a demand for the land back counts as already made; the parent holds a cause for five years (and, where the
@@ -23,14 +24,17 @@ import { MIGHT, mightOf } from "./war.js";
 
 export const POLITY = { most: 4, lands: 40, low: 2, high: 4, less: 2 };
 export const FORMS = ["Republic of %", "Free State of %", "% Commonwealth", "% League", "% Confederation", "% Union"];
-// for the real map: the same six forms, after the rebel's title
-export const NEUTRAL = ["Republic", "Free State", "Commonwealth", "League", "Confederation", "Union"];
-/** The name a rising's country takes: from its province on an invented world, from the rebel's title on the real map. Never one already taken in the game. */
+// for the real map: names of our own, with no place, person or real movement in them
+export const BREAKAWAY = ["The Free Marches", "The Borderland Commonwealth", "The League of Free Towns", "The Provisional Republic", "The Second Republic", "The People's Accord",
+  "The Free Assembly", "The Sovereign League", "The Federated Provinces", "The Restored Republic", "The Concord Republic", "The National Union", "The Civic League",
+  "The Democratic Union", "The United Provinces", "The Covenant Union", "The Free Republic", "The New Commonwealth", "The Republic of the Marches", "The Autonomous Union",
+  "The Liberty Confederation", "The Charter Republic", "The Assembly of the Free", "The Frontier Republic", "The Freeholders' League", "The Commonwealth of the Accord",
+  "The Unity Confederation", "The Free Federation", "The Oath League", "The Home Rule Republic"];
+/** The name a rising's country takes: from its province on an invented world, from our own list on the real map. Never one already taken in the game. */
 export function nameFor(g, u, place, to) {
-  const at = hash32(g.seed, `polity:form:${u.id}:${to}`) % FORMS.length, taken = new Set(Object.values(landsOf(g)).map((l) => l.name)), title = (String(u.who || "").match(/^the ([A-Za-z]+) of /) || [])[1] || "Rebel";
-  const names = FORMS.map((_, i) => (g.world ? FORMS[(at + i) % FORMS.length].replace("%", place) : `The ${title}'s ${NEUTRAL[(at + i) % NEUTRAL.length]}`));
-  const free = names.find((n) => !taken.has(n));
-  return free || `${names[0]} of ${to.slice(0, 4)}`;
+  const taken = new Set(Object.values(landsOf(g)).map((l) => l.name)), list = g.world ? FORMS.map((f) => f.replace("%", place)) : BREAKAWAY;
+  const at = hash32(g.seed, `polity:form:${u.id}:${to}`) % list.length, names = list.map((_, i) => list[(at + i) % list.length]);
+  return names.find((n) => !taken.has(n)) || [...names.map((n) => n.replace(/^The /, "The New ")), ...names.map((n) => `${n} of ${to.slice(0, 4)}`)].find((n) => !taken.has(n)) || `${names[0]} of ${to}`;
 }
 export const COLOURS = ["#b5651d", "#7a9e3f", "#3f8f8a", "#8f5fa8", "#c2783c", "#5a7fb8", "#a8a13f", "#b8577a", "#4f9a6b", "#9a6a4f", "#6f6fc0", "#c9933a", "#4a9ab0", "#a85f5f", "#7d8f4a", "#9a5fb0"];
 const CODE = /^[A-Z]{3}$/, COLOUR = /^#[0-9a-f]{6}$/i, DATE = /^\d{4}-\d{2}-\d{2}$/, AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";

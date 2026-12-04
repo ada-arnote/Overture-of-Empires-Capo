@@ -108,7 +108,7 @@ test("a mission in a turn: ordered by card, settled by the rules, one receipt se
     const e = closeTurn(g, reply(g), G, [text]), line = e.receipt.find((x) => x.mission);
     assert.ok(line && line.ok && line.country === "PER" && !line.check, "the headline is the player's own receipt line");
     assert.doesNotMatch(line.text, /\.\s|\d\.\d/, "one sentence, whole numbers");
-    assert.match(line.text, new RegExp(`^${who}'s scouting of Chile: .*: (clean|costly|failed|disaster)`));
+    assert.match(line.text, new RegExp(`^${who}'s scouting mission in Chile (went well|succeeded at a cost|failed|ended in disaster): `));
     assert.equal(recheck(g.seed, line.mission), -1, "the record recomputes");
     assert.deepEqual(g.sends, [], "orders are spent");
     assert.equal(recordOf(g, who)[line.mission.grade], 1);
@@ -122,7 +122,7 @@ test("a mission in a turn: ordered by card, settled by the rules, one receipt se
   // a met aim changes a number: the country is scouted for a year, and the next mission there is easier
   const { g, G, who } = scout;
   assert.ok(scouted(g, "CHL") > g.date);
-  assert.match(scout.line.text, /its watch is known until \d{4}-\d{2}/);
+  assert.match(scout.line.text, /how closely Chile keeps watch is known until [A-Z][a-z]+ \d{4}/);
   assert.deepEqual(planMission(g, G, plain("sabotage", "CHL", who)).first.parts, [["scouted", 10]]);
   // a tampered record is caught at the first beat that differs
   const bent = structuredClone(scout.line.mission); bent.beats[1].roll = bent.beats[1].roll === 1 ? 2 : 1;
@@ -146,7 +146,7 @@ test("sabotage lowers might for a year; a noticed mission rouses the country and
       loud = true;
       assert.equal(alertOf(g, "BOL"), 1);
       assert.equal(relOf(g, "PER", "BOL"), -1);
-      assert.match(line.text, /Bolivia is on alert \(1 of 3\); it knows whose hand it was, and relations fall a step/);
+      assert.match(line.text, /Bolivia is on watch; it knows whose hand it was, and relations fall a step/);
       closeTurn(g, reply(g), G, []);
       assert.equal(alertOf(g, "BOL"), 0, "a quiet turn, and the alert eases");
     }
@@ -164,7 +164,7 @@ test("capture leads to a rescue: the held lead no attack and give no counsel, ar
   }
   assert.ok(held, "someone is held in the end");
   const { g } = held, G = geoOf(g, { ...MIGHT, BRA: 10 });
-  assert.match(held.line.text, /disaster, and held; .*Iva Rojas is held: send a rescue, or wait 6 turns$/);
+  assert.match(held.line.text, /ended in disaster: .*, and Iva Rojas was caught; .*Iva Rojas is held: send a rescue, or wait 6 turns$/);
   assert.deepEqual(statusOf(g, "Iva Rojas"), { st: "held", until: g.turn + TIMES.held, by: "BRA" });
   assert.deepEqual(heldBy(g, "BRA"), ["Iva Rojas"]);
   assert.equal(unfit(g, "Iva Rojas"), true);

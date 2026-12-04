@@ -15,7 +15,7 @@ import { relOf } from "../src/story/relations.js";
 import { factWords, factsOf } from "../src/story/chronicle.js";
 import { settleHome, settleUnrest } from "../src/story/home.js";
 import { PACT, askClause, fearOf, mayDun, pactAnswer, pactOf, settlePacts, sphereOf, tributeOf } from "../src/story/pacts.js";
-import { COLOURS, FORMS, NEUTRAL, POLITY, codeFor, found, keepLands, nameFor, polityLines, rebelLand } from "../src/story/polity.js";
+import { BREAKAWAY, COLOURS, FORMS, POLITY, codeFor, found, keepLands, nameFor, polityLines, rebelLand } from "../src/story/polity.js";
 import { PACE, RIVALS, crisisChance, keepPace, paceOf, rivalMoves, setPace } from "../src/story/rivals.js";
 import { clauseWords, pactView } from "../src/story/views.js";
 import { keepMore, moreFacts, plan } from "../src/story/more.js";
@@ -267,9 +267,9 @@ test("other countries answer their own unrest by rule: terms from a full treasur
   assert.deepEqual(settleUnrest(g, "2027-06-30", G), [], "not before six months");
   const lines = settleUnrest(g, "2027-07-01", G);
   assert.equal(lines.length, 2, "the player's own unrest waits for the player");
-  assert.equal(lines[0].text, `Bolivia: meets the terms of ${g.unrest.BOL.who}, and the treasury pays`);
+  assert.equal(lines[0].text, `Bolivia: meets the terms of ${g.unrest.BOL.who} in ${P[g.unrest.BOL.id].name}, and the treasury pays`);
   assert.deepEqual(lines[0].gauge, [["BOL", "t", -1, "terms paid to end unrest"], ["BOL", "s", 1, "the unrest's terms met"]]);
-  assert.match(lines[1].text, new RegExp(`^Chile: moves against ${g.unrest.CHL.who} and (fails|scatters them(, at a price in blood)?) \\(skill 3 against 3: chance 50; drew \\d+; (clean|costly|failed)\\)$`));
+  assert.match(lines[1].text, new RegExp(`^Chile: moves against ${g.unrest.CHL.who} in ${P[g.unrest.CHL.id].name} and (fails|scatters them(, at a price in blood)?) \\(skill 3 against 3: chance 50; drew \\d+; (clean|costly|failed)\\)$`));
   assert.equal(lines[1].roll, undefined, "another country's roll is not one the player can take back to draw again");
   assert.deepEqual(settleUnrest(g, "2027-08-01", G), [], "then once a year while it stands");
   assert.equal(settleUnrest(g, "2028-07-01", G).length, 2);
@@ -295,10 +295,9 @@ test("a rising that holds a year founds a country: a code, a name, a colour, lan
   assert.deepEqual(lines[0].fact, ["formed", code, "BRA", land.length]);
   assert.deepEqual(lines[0].gauge, [["BRA", "s", 1, "the rising has left, and its land with it"], ["BRA", "m", -1, "land lost to a rising"]]);
   assert.match(code, /^[A-Z]{3}$/);
-  // ruling 154: on the real map the name and the code come from the rebel's title, never from the place
-  const title = u.who.match(/^the (\w+) of /)[1];
-  assert.ok(NEUTRAL.map((f) => `The ${title}'s ${f}`).includes(born.name) && COLOURS.includes(born.colour), born.name);
-  assert.ok(!born.name.includes(place) && !NAMES[code] && code[0] === title[0].toUpperCase(), "a name and a code of its own, with nothing of the province in them");
+  // ruling 154: on the real map the name and the code come from our own list, never from the place (beta-1 review S7: no placeholder titles)
+  assert.ok(BREAKAWAY.includes(born.name) && COLOURS.includes(born.colour), born.name);
+  assert.ok(!born.name.includes(place) && !NAMES[code] && code[0] === born.name.replace(/^The /, "")[0].toUpperCase(), "a name and a code of its own, with nothing of the province in them");
   assert.deepEqual([born.from, born.since, born.seat], ["BRA", "2028-01-01", u.id]);
   for (const id of land) assert.equal(G.owner(id), code);
   assert.deepEqual([G.holds(code), G.holds("BRA"), G.known(code), G.name(code), G.home(code)], [land.length, 5 - land.length, true, born.name, u.id]);
@@ -333,11 +332,11 @@ test("a rising: answered in time it founds nothing; taken land still goes back; 
   gauges(g, "PER", 0, 3); settleHome(g, "2027-01-01", G);
   plan(g, { kind: "terms", text: "Meet their terms." });
   let lines = settleUnrest(g, "2028-01-01", G, g.plans);
-  assert.deepEqual(texts(lines), [`Peru: meets the terms of ${g.unrest.PER.who}, and the treasury pays`]);
+  assert.deepEqual(texts(lines), [`Peru: meets the terms of ${g.unrest.PER.who} in ${P[g.unrest.PER.id].name}, and the treasury pays`]);
   assert.equal(g.lands, undefined);
   // unanswered, Tacna leaves and Peru keeps Lima
   lines = settleUnrest(g, "2028-02-01", G, []);
-  assert.match(lines[0].text, /^Peru: the rising of the \w+ of Tacna holds Tacna a year unanswered and founds The \w+'s [\w ]+ \([A-Z]{3}\), with 1 province; a truce of two years follows$/);
+  assert.match(lines[0].text, /^Peru: the rising of an? [a-z ]+ holds Tacna a year unanswered and founds The [\w' ]+ \([A-Z]{3}\), with 1 province; a truce of two years follows$/);
   const tac = Object.keys(g.lands)[0];
   assert.deepEqual([G.owner("PER-1"), G.owner("PER-2"), G.holds("PER")], [tac, "PER", 1]);
   settleState(g, lines, "2028-02-01", G);
@@ -352,14 +351,16 @@ test("a rising: answered in time it founds nothing; taken land still goes back; 
   assert.equal(codeFor(g, G, "Tacna"), "TAC");
   assert.equal(codeFor({ ...g, lands: { TAC: { name: "x" } } }, G, "Tacna"), "TAN", "TAC is taken in that game");
   assert.equal(codeFor({ ...g, lands: { TAC: { name: "x" } }, alt: { lands: { TAN: { name: "Tannu" } } } }, G, "Tacna"), "TAA");
-  // names: the rebel's title on the real map and on an alternate history laid over it, the province only on an invented world; never one twice
-  const who = { id: "PER-1", who: "the Mayor of Tacna" }, first = nameFor(g, who, "Tacna", "2030-01-01");
-  assert.match(first, /^The Mayor's (Republic|Free State|Commonwealth|League|Confederation|Union)$/);
-  assert.match(nameFor({ ...g, alt: { lands: {} } }, who, "Tacna", "2030-01-01"), /^The Mayor's /);
+  // names: our own list on the real map and on an alternate history laid over it, the province only on an invented world; never one twice
+  const who = { id: "PER-1", who: "a rebel colonel" }, first = nameFor(g, who, "Tacna", "2030-01-01");
+  assert.ok(BREAKAWAY.includes(first), first);
+  assert.ok(BREAKAWAY.includes(nameFor({ ...g, alt: { lands: {} } }, who, "Tacna", "2030-01-01")));
   assert.ok(FORMS.map((x) => x.replace("%", "Tacna")).includes(nameFor({ ...g, world: { setting: {} } }, who, "Tacna", "2030-01-01")));
   const second = nameFor({ ...g, lands: { QQA: { name: first } } }, who, "Tacna", "2030-01-01");
-  assert.ok(second !== first && /^The Mayor's /.test(second));
-  assert.equal(nameFor(g, { id: "PER-1", who: "someone a save made up" }, "Tacna", "2030-01-01").slice(0, 12), "The Rebel's ");
+  assert.ok(second !== first && BREAKAWAY.includes(second));
+  const all = Object.fromEntries(BREAKAWAY.map((n, i) => [`Q${String(i).padStart(2, "0")}`, { name: n }]));
+  assert.ok(/^The New /.test(nameFor({ ...g, lands: all }, who, "Tacna", "2030-01-01")), "past the list, a name is still its own");
+  for (const n of BREAKAWAY) assert.doesNotMatch(n, /'s (Republic|Commonwealth|League|Free State|Confederation|Union)$|Colonel|Judge|Deputy|Preacher|Mayor/, n);
   assert.equal(codeFor(g, G, "Ñu"), "NUX");
   assert.equal(codeFor(g, G, "U.S.A."), "USB", "never a code the might table knows");
   // a game holds forty at most; past that a rising costs mandate, as it did

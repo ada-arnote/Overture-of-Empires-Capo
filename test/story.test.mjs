@@ -693,10 +693,10 @@ test("suggested actions are built from the state of the game, each with the answ
   const g = game4("sug-1", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "PER" }] }), G = geoAll(g), s = suggest(g, G);
   const plan = attackPlan(g, G, "PER", "CHL-1");
   assert.deepEqual(s.map((x) => [x.verb, x.target, x.text, x.note]), [
-    ["PEACE", "CHL", "Propose peace to Chile (CHL).", "Chile would refuse (no reason yet to stop: 0, needing 4)"],
-    ["ATTACK", "CHL-1", "Attack Arica (CHL-1), led by our generals, steady.", `odds: ${oddsLine(plan.chance)}`],
-    ["TREATY", "BOL", "Propose a trade treaty to Bolivia (BOL).", "Bolivia would agree (relations neutral 0: 0, needing 0)"],
-    ["TREATY", "BRA", "Propose a trade treaty to Brazil (BRA).", "Brazil would agree (relations neutral 0: 0, needing 0)"],
+    ["PEACE", "CHL", "Propose peace to Chile (CHL).", "Chile would refuse: it has no reason yet to stop fighting."],
+    ["ATTACK", "CHL-1", "Attack Arica (CHL-1), led by our generals, steady.", `Odds: ${oddsLine(plan.chance)}.`],
+    ["TREATY", "BOL", "Propose a trade treaty to Bolivia (BOL).", "Bolivia would agree: relations are neutral, and that is enough."],
+    ["TREATY", "BRA", "Propose a trade treaty to Brazil (BRA).", "Brazil would agree: relations are neutral, and that is enough."],
   ]);
   // what is already ordered or offered is not suggested again; the next treaty up is suggested only when it would be agreed
   g.orders = [{ text: "x", verb: "PEACE", target: "CHL", detail: "" }]; g.treaties = [{ pair: "BOL|PER", kind: "trade", since: g.date, old: 1 }]; g.offers = [{ from: "BRA", kind: "trade", date: g.date }];

@@ -54,7 +54,7 @@ const T = {
   pass: ["{me} lets the incident at {p} pass, and is thought the weaker for it."],
   sorry: ["{a} apologises to {me} for the incident at {p}."],
   rebuff: ["{a} rejects {me}'s protest over {p}. Relations cool, and {me} holds a cause."],
-  bloc: ["{a} and {b} sign a defence treaty, each wary of {me}: a war on one is now a war on both.", "Wary of {me}, {a} and {b} bind themselves to defend each other."],
+  bloc: ["{a} and {b}, both weaker than {me} and wary of it, sign a defence treaty: a war on one is now a war on both.", "Wary of their stronger neighbour {me}, {a} and {b} bind themselves to defend each other."],
   unrest: ["At home, {why}: the streets grow restless.", "{cwhy} unsettles {me}."],
   call: ["{a} calls on {me} to join its war against {b}. Refuse, and their treaty is cut back.", "{a}, at war with {b}, asks {me} to stand by its word."],
   kept: ["{a} thanks {me} for standing by its word against {b}."],
@@ -66,9 +66,11 @@ const T = {
 };
 // a line with no case of its own, in plain words: the receipt's text after the country's name
 const GAUGE = /^its (stability|treasury|mandate) (rises|falls) to ([a-z ]+?) \((.+)\)$/;
+// why a gauge moved, after its new word: "after a year of trade", "as time passes"
+const BECAUSE = (why) => (/^time passes$/.test(why) ? "as time passes" : /^(?:peace|war)$/.test(why) ? `with ${why}` : /^(?:land|unrest|terms) /.test(why) ? `with ${why}` : /^(?:a|an|the) /.test(why) ? `after ${why}` : why);
 function plain(name, rest) {
   const g = rest.match(GAUGE);
-  if (g) return `${name}'s ${g[1]} ${g[2]} to ${g[3]}: ${g[4]}.`;
+  if (g) return `${name}'s ${g[1]} ${g[2]} to ${g[3]}, ${BECAUSE(bare(g[4]))}.`;
   const t = bare(rest);
   if (/^with time, its /.test(t)) return `With time, ${name}'s ${t.slice(15)}.`;
   if (/^its /.test(t)) return `${name}'s ${t.slice(4)}.`;
@@ -131,7 +133,9 @@ export function gazette(g, entry, geo) {
   const rank = (x) => { const k = ORDER.indexOf(x.key); return k < 0 ? ORDER.length : k; };
   const home = items.filter((x) => x.home).map((x) => x.text), far = items.filter((x) => !x.home).sort((x, y) => rank(x) - rank(y)), abroad = far.slice(0, 7).map((x) => x.text);
   const beat = (g.beats || []).find(([, t]) => t === entry.turn), told = beat && (BEATS.find(([id]) => id === beat[0])?.[2] || (g.script || []).find((s) => s.id === beat[0])?.text), colour = told && !/player/.test(told) ? told : "";
-  home.unshift(...(home.length ? [] : [fill(abroad.length ? "calm" : "quiet", { span, me: name(me) }, "quiet")]));
+  // a quiet turn at home says so, unless the turn's beat brings something: then the beat leads, and "nothing troubled" is not said beside it
   if (colour && home.length < 3) home.push(`${cap(colour.replace(/[.!?]$/, ""))}.`);
-  return { lead: (home[0] || abroad[0]).slice(0, 200), home, abroad, more: far.length - abroad.length, span };
+  else if (!home.length) home.push(fill(abroad.length ? "calm" : "quiet", { span, me: name(me) }, "quiet"));
+  const front = items.filter((x) => ["clean", "costly", "failed"].includes(x.key)).map((x) => x.text);
+  return { lead: (home[0] || abroad[0]).slice(0, 200), home, abroad, more: far.length - abroad.length, span, front };
 }

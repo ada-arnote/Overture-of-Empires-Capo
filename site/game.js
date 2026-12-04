@@ -8,6 +8,8 @@ import { peaceAnswer, strength, strengthLine, strengthOf } from "../src/story/wa
 import { pin } from "../src/story/people.js";
 import { suggest } from "../src/story/suggest.js";
 import { NEED, relOf, relWord, treatyAnswer, treatyName } from "../src/story/relations.js";
+// beta-1 review S7: the rules' answers and orders in plain words (src/story/answers.js)
+import { answerWords, shownText } from "../src/story/answers.js";
 import { factWords, factsOf } from "../src/story/chronicle.js";
 import { oddsLine, partsLine } from "../src/story/check.js";
 import { crossesLine } from "../src/story/line.js";
@@ -785,12 +787,12 @@ function actions(box) {
   list.append(...(state.actions || []).map((a, i) => {
     const li = el("li"), o = (state.orders || []).find((x) => x.text === a), plan = o?.verb === "ATTACK" && attackPlan(state, geo(), state.player, o.target, o, turnAttacks());
     const ans = o?.verb === "TREATY" && !state.offers.some((x) => x.from === o.target && x.kind === o.detail) && answer(o.target, o.detail);
-    li.append(el("span", plan?.ok ? `${a} Odds: ${oddsLine(plan.chance)}.` : ans ? `${a} ${name(o.target)} would ${ans.ok ? "agree" : "refuse"} (${ans.why}).` : a), button("Remove", () => { state.actions.splice(i, 1); state.orders = (state.orders || []).filter((x) => x.text !== a); save(); open("actions"); }));
+    li.append(el("span", plan?.ok ? `${shownText(a)} Odds: ${oddsLine(plan.chance)}.` : ans ? `${shownText(a)} ${answerWords(ans, { who: name(o.target), what: treatyName(o.detail), asker: name(state.player), name, short: true })}` : shownText(a)), button("Remove", () => { state.actions.splice(i, 1); state.orders = (state.orders || []).filter((x) => x.text !== a); save(); open("actions"); }));
     return li;
   }));
   // suggested orders, built from the state of the game, each with the answer or the odds the rules would give today
   const ideas = el("div", undefined, "row"), hints = el("ul", undefined, "list");
-  hints.append(...suggest(state, geo()).map(({ note, ...o }) => { const li = el("li"); li.append(el("span", `${o.text} ${note[0].toUpperCase()}${note.slice(1)}.`), button("Order", () => order(o))); return li; }));
+  hints.append(...suggest(state, geo()).map(({ note, ...o }) => { const li = el("li"); li.append(el("span", `${shownText(o.text)} ${note}`), button("Order", () => order(o))); return li; }));
   for (const t of ["Strengthen the army.", "Spend on schools and hospitals."]) ideas.append(button(t, () => { state.actions = [...(state.actions || []), t]; save(); open("actions"); }));
   const go = el("div", undefined, "row");
   go.append(button("Add", add), button(jump.key === "custom" ? `Advance ${jump.n} ${jump.unit}` : `Advance: ${JUMPS.find((j) => j[0] === jump.key)[1].toLowerCase()}`, advance, "go"), ...connectLink());
@@ -1435,12 +1437,13 @@ function order(o) {
   save(); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions");
 }
 const answer = (c, kind) => treatyAnswer(state, state.player, c, kind, (x) => strengthOf(state, geo(), x));
-const stand = (c) => { const r = relOf(state, state.player, c); return `${relWord(r)} (${r > 0 ? "+" : ""}${r})`; };
+const stand = (c) => relWord(relOf(state, state.player, c)); // beta-1 review: a word, not a score
 /** Where you stand with a country, and what it would answer to each kind of treaty, before you ask. */
 function treatyBox(c) {
   const box = el("div"), row = el("div", undefined, "row"), has = treatiesOf(state, state.player).find((x) => x.with === c)?.kind;
   for (const k of Object.keys(NEED)) if (k !== has) row.append(button(`${k[0].toUpperCase()}${k.slice(1)}: would ${answer(c, k).ok ? "agree" : "refuse"}`, () => order({ text: `Propose ${treatyName(k)} to ${name(c)} (${c}).`, verb: "TREATY", target: c, detail: k })));
-  box.append(el("h3", "Treaties"), el("p", `Relations: ${stand(c)}. Its answer, by the rules: ${answer(c, "alliance").why.replace(/, needing.*/, "")}. Trade needs 0, defence 2, an alliance 4.`, "note"), row, ...treatyMeans(c, X)); // keyless hook: what a treaty does, in numbers
+  const next = Object.keys(NEED).find((k) => k !== has && !answer(c, k).ok) || "alliance"; // the first treaty it would refuse is the one worth explaining
+  box.append(el("h3", "Treaties"), el("p", `Relations: ${stand(c)}. ${answerWords(answer(c, next), { who: name(c), what: treatyName(next), asker: name(state.player), name })} Each treaty asks for warmer relations than the one before.`, "note"), row, ...treatyMeans(c, X)); // keyless hook: what a treaty does
   return box;
 }
 

@@ -17,6 +17,9 @@ import { landsOf, rebelLand } from "../src/story/polity.js";
 import { WHEN, keepScript } from "../src/story/beats.js";
 import { oddsLine, partsLine } from "../src/story/check.js";
 import { NEED, treatyName } from "../src/story/relations.js";
+import { GAUGES, gaugeWord } from "../src/story/state.js";
+import { warsOf } from "../src/story/worldrules.js";
+import { answerWords, listWords } from "../src/story/answers.js";
 import { MODES } from "../src/story/turn.js";
 import { plan } from "../src/story/more.js";
 import { crosses } from "../src/story/line.js";
@@ -34,9 +37,12 @@ const give = (x, p) => { plan(x.g(), p); x.act(p.text); };
 
 // ---- what you know ----
 /** One country as the player's side knows it, in a sentence. */
+// beta-1 review S7: in sentences, with the gauges named and any war beside them, so "steady" never stands alone beside a war
 export function knownLine(x, c) {
-  const g = x.g(), k = knowledge(g, c, x.near()), w = seenWords(g, c, k.tier), u = k.tier >= 2 && g.unrest?.[c];
-  return `${x.name(c)}: ${k.word} (${k.why})${w ? `: ${w}` : ""}${u ? `; ${u.rising ? "a rising" : "unrest"} around ${u.who}` : ""}.`;
+  const g = x.g(), k = knowledge(g, c, x.near()), u = k.tier >= 2 && g.unrest?.[c], wars = k.tier >= 1 ? warsOf(g, c) : [];
+  const gauges = k.tier >= 1 ? Object.keys(GAUGES).map((key) => `${GAUGES[key][0].toLowerCase()} ${gaugeWord(key, seenGauge(g, c, key, k.tier)[0])}`) : [];
+  return [`${x.name(c)}: known ${k.tier >= 3 ? "clearly" : k.tier === 2 ? "by report" : k.tier === 1 ? "by rumour" : "not at all"}, ${k.why.replace(/^no border/, "with no border")}.`,
+    gauges.length ? `${k.tier < 2 ? "Said to be: " : ""}${cap(listWords(gauges))}.` : "", wars.length ? `At war with ${listWords(wars.map(x.name))}.` : "", u ? `${u.rising ? "A rising" : "Unrest"} gathers around ${u.who}.` : ""].filter(Boolean).join(" ");
 }
 /** Whether the player's side knows a country well enough to read its answers before asking. */
 export const reads = (x, c) => knowledge(x.g(), c, x.near()).tier >= 2;
@@ -82,7 +88,7 @@ function pactRows(x) {
   // round 3: the clauses that bind the countries beside you, and the countries founded in this game
   const others = (g.pacts || []).filter((p) => p.a !== me && p.b !== me && (near.has(p.a) || near.has(p.b))).slice(0, 12).map((p) => (p.kind === "peace" ? `${x.name(p.a)} and ${x.name(p.b)}: a pact of non-aggression until ${Number(p.since.slice(0, 4)) + PACT.years}.` : `${x.name(p.b)} pays tribute to ${x.name(p.a)}, since ${x.fmtDate(p.since)}.`));
   const born = Object.entries(landsOf(g)).map(([c, l]) => `${l.name} (${c}): founded by a rising in ${x.name(l.from)}${l.since ? `, ${x.fmtDate(l.since)}` : ""}. ${G.holds(c) ? `It holds ${G.holds(c)} province${G.holds(c) > 1 ? "s" : ""}.` : "It has since lost its land."}`);
-  return [rows(x, list, "No pact binds you. Propose one from a foreign province's card."),
+  return [rows(x, list, "No pact of non-aggression or tribute binds you. Treaties are listed above. Propose a pact from a foreign province's card."),
     x.el("h3", "Pacts among your neighbours"), rows(x, others, "None. Other countries bind each other by the same rules you do; the map view \"pacts and tribute\" shows them all."),
     ...(born.length ? [x.el("h3", "Countries founded in this game"), rows(x, born), x.el("p", "A rising left a year unanswered founds a country of its own from the provinces around it. A truce of two years follows; after it, the country it left holds a cause.", "note")] : []),
     x.el("h3", "Spheres of influence"), rows(x, around, "None near you."),
@@ -222,7 +228,7 @@ export function cardMore(p, x) {
     const a = pactAnswer(g, G, me, b, sub);
     if (a.no) continue;
     row.append(x.button(planned(g, "pact", sub, b) ? `${label}: ordered` : see ? `${label}: would ${a.ok ? "agree" : "refuse"}` : `${label}: ask`, () => give(x, { kind: "pact", sub, target: b, text })));
-    if (see) notes.push(`${label}: ${a.why}.`);
+    if (see) notes.push(answerWords(a, sub === "peace" ? { who: x.name(b), what: "a pact of non-aggression", asker: x.name(me), name: x.name } : { who: x.name(b), what: "pay a yearly tribute", verb: true, asker: x.name(me), name: x.name }));
   }
   const stands = pactOf(g, me, b) ? `A pact of non-aggression stands until ${Number(pactOf(g, me, b).since.slice(0, 4)) + PACT.years}. ` : tributeOf(g, me, b) ? `${x.name(b)} pays you tribute. ` : tributeOf(g, b, me) ? `You pay ${x.name(b)} tribute. ` : "";
   if (row.children.length || stands) { box.append(x.el("h3", "Pacts"), x.el("p", `${stands}${notes.join(" ")}${row.children.length ? " A pact of non-aggression lasts five years, and war between you would be a breach. A refused demand for tribute costs you a step of mandate and of relations." : ""}`.trim(), "note"), row); more.append(box); }

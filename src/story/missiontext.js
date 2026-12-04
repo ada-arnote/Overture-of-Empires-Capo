@@ -6,14 +6,17 @@ import { checkLine } from "./check.js";
 import { hash32 } from "./line.js";
 
 const NAMES = { scout: "scouting", sabotage: "sabotage", rescue: "rescue" }, GRADES = ["clean", "costly", "failed", "disaster"];
-// the headline's short words: [clean, costly, failed]
+// the headline's short words, each a deed in the past: [clean, costly, failed]
 const SHORT = {
-  enter: ["in unseen", "in, but noticed", "turned back on the way in"],
-  scout: ["the papers copied", "the papers copied, and missed", "nothing learned"],
-  sabotage: ["the works wrecked", "the works wrecked, loudly", "the charge never set"],
-  rescue: ["the cell opened", "the cell opened, with the guard roused", "the cell never reached"],
-  leave: ["out clean", "out, but seen", "a fight on the way out"],
+  enter: ["slipped in unseen", "got in, but was noticed", "was turned back at the border"],
+  scout: ["copied the papers", "copied the papers, but was missed", "learned nothing"],
+  sabotage: ["wrecked the works", "wrecked the works, loudly", "never set the charge"],
+  rescue: ["opened the cell", "opened the cell, but roused the guard", "never reached the cell"],
+  leave: ["got out clean", "got out, but was seen", "had to fight on the way out"],
 };
+// how the mission went as a whole, by its grade: clean, costly, failed, disaster
+const VERDICT = ["went well", "succeeded at a cost", "failed", "ended in disaster"];
+const and = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`);
 const TOLD = {
   enter: [
     ["{who} crosses into {where} on a market day, one face among hundreds.", "{who} is over the border before the night shift changes."],
@@ -45,10 +48,10 @@ const BAND = { clean: 0, costly: 1, failed: 2 };
 const stepOf = (beat) => beat.key.split(":")[3].replace(/2$/, "");
 const fill = (t, who, where) => t.replaceAll("{who}", who).replaceAll("{where}", where);
 
-/** The receipt's headline: "Heron's scouting of Chile: in unseen, the papers copied, out but seen: costly". */
+/** The receipt's headline, in plain words: "Heron's scouting mission in Chile succeeded at a cost: slipped in unseen, copied the papers and got out, but was seen". */
 export function headline(seed, rec, where) {
   const words = rec.beats.map((b) => { const s = stepOf(b), again = /2$/.test(b.key.split(":")[3]) ? " at the second try" : ""; return `${SHORT[s === "task" ? rec.kind : s][BAND[b.band]]}${again}`; });
-  return `${rec.who}'s ${NAMES[rec.kind]} of ${where}: ${words.join(", ")}: ${GRADES[rec.grade]}${rec.grade === 3 ? ", and held" : ""}`;
+  return `${rec.who}'s ${NAMES[rec.kind]} mission in ${where} ${VERDICT[rec.grade]}: ${and(words)}${rec.grade === 3 ? `, and ${rec.who} was caught` : ""}`;
 }
 
 /** The mission step by step: [{step, band, text, numbers}], rebuilt from the record and the seed. */
