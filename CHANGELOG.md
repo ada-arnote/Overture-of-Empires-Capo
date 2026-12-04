@@ -4,6 +4,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- Front page: What is new lists v0.11.1; the road map says most of its games are not on this site yet; a full-page picture or print no longer shows blank panels where blocks fade in.
 - Front page: **The desktop app**, a new part (and a menu link) that says what the app is, what it adds, how it and the website play together, and that it is in a private beta and cannot be downloaded yet. The Coda card on the road map now says it is a separate game. The gate's "Open in the desktop app" offer and the Export my games line link to it, in a new tab.
 - Table games: the rules choice that said "Coda, coming soon" now says **Campaigns, coming soon**, with the same words at every table (ruling 159: Coda is only the name of the Godot game). Only the label changed: saves and links keep the same rule key and open as before.
 - The world map page: the map now fills the width (it was cut on the left and short on the right at 1440 wide); Capo's setup map, drawn by the same code, too. The page opens with a card that says what the map is and how to use it, with Try Capo; a province's card says how many provinces its country has instead of its source id; All games now goes to the front page from the built page.
