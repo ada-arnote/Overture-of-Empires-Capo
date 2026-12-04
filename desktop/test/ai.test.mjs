@@ -32,6 +32,7 @@ test("an OpenAI-style preset: its own address, a Bearer key, and the reply read 
   assert.equal(calls[0].body.max_completion_tokens, 1600); // chat 400, four times for a thinking model's name
   assert.equal(got.text, "Rome stands.");
   assert.deepEqual(got.usage, { in: 12, out: 3, cached: 4 });
+  assert.equal(got.est, undefined, "the service counted both: nothing is marked estimated");
   assert.equal(got.model, "gpt-5-mini-2026");
   assert.equal(typeof got.ms, "number");
   assert.ok(!JSON.stringify(got).includes(KEY));

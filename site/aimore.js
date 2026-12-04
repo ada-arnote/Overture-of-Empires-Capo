@@ -8,11 +8,14 @@
 //    call with the page token, which the page never sees; the player is shown what to add to their AI app instead.
 // 2. Plugins: files of data the player opens (a prose style, a tone, a service preset), checked by
 //    src/story/plugins.js like a save and kept in this browser. Never code: nothing in a plugin is run.
-// 3. The desk: backup routes after the main one, the daily cap on calls nobody asked for, and the cost panel.
+// 3. The desk: backup routes after the main one, the daily cap on calls nobody asked for, the cost panel, and this
+//    game's AI log (site/airun.js).
 // The page parts are built from elements and text, never markup.
 import { AI_BASES } from "./config.js";
 import { BRIDGE_PORT, digest, judgeOrder } from "../src/story/bridge.js";
 import { PLUGIN_KINDS, STYLES, TONES, checkPlugin, keepPlugins, toneWords, voice } from "../src/story/plugins.js";
+// airun hook: this game's AI log, shown in the desk (site/airun.js)
+import { runPart } from "./airun.js";
 
 const ORIGINS = [...new Set(Object.values(AI_BASES).map((b) => new URL(b).origin).filter((o) => o.startsWith("https:")))];
 const fail = (kind, message) => Object.assign(new Error(message), { kind });
@@ -319,7 +322,7 @@ const nameOf = (id) => ai.PRESETS.find((p) => p.id === id)?.name || String(id);
 /** The desk's parts of the settings. ui: what site/ai.js lends its panel. */
 export function deskPart(r, ui) {
   const box = el("div");
-  box.append(...backupPart(r, ui), ...capPart(r, ui), ...costPart());
+  box.append(...backupPart(r, ui), ...capPart(r, ui), ...costPart(), ...runPart());
   return box;
 }
 function backupPart(r, ui) {

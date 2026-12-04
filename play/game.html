@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RvDsZLFTtmmVWdB2VVBRX6PJwfOmKpq4RJzjIr9cUo4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-d5SyWl3ELnnmF2Ciprh3Bor39DOW6BELp/NnEuhK590='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -8629,7 +8629,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "41c3ea5d";
+const BUILD = "3def22cf";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -8931,7 +8931,143 @@ function splitEvents(buf, final = false) {
 
 $x.SHAPES = SHAPES; $x.splitEvents = splitEvents;
 return $x; })({});
-$m[64] = (($x) => {
+$m[63] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// This game's AI log: one entry for each AI call a game makes, so fifty turns on two AIs can be measured. Each entry
+// holds counts and fixed words only: the turn, the task, the service and model, tokens in and out (as the service
+// reported them, or the app's estimate, marked which), the wait, the cost when a price is known, and the outcome with
+// a short reason from a fixed list. Never the prompt, the reply or a key: the prompt's size is all that is kept.
+// Plain data, no page: site/airun.js keeps it and shows it, and tools/prompt-bench.mjs uses the same estimate.
+
+/** About 8,000 tokens sent each turn is the target, and 10,000 the ceiling (road map, phase 5). */
+const TARGET = 8000;
+const CEILING = 10000;
+/** The app's token estimate when a service reports none: a token for every four characters (a text, or its length). */
+const tokensOf = (text) => Math.ceil((typeof text === "number" ? Math.max(0, text) : String(text ?? "").length) / 4);
+/** At most this many entries are kept for one game: the newest. */
+const MOST = 600;
+
+const OUTCOMES = { ok: "answered", repaired: "answered, mended", refused: "refused", rules: "fell back to the rules", failed: "failed" };
+const TASKS = { turn: "Turn", chat: "Chat", council: "Council", ask: "Question", character: "Character", import: "Import", check: "Check" };
+/** A failed call's reason, by the kind of error site/ai.js throws. Fixed words: never the service's own. */
+const WHY = {
+  rate: "too many requests", busy: "the service was busy", blocked: "the service could not be reached", time: "no answer in time",
+  empty: "no text came back", key: "the key was refused", credit: "no credit on the account", model: "the model was not known",
+  denied: "the service refused the call", address: "no address", offline: "this device was offline", stop: "stopped by the player",
+  cut: "the reply was cut off", filter: "the service's safety filter stopped the reply", limit: "the reply allowance was refused, so Capo asked again without it",
+  tools: "the reply form was refused, so Capo asked again for plain lines", held: "held by the daily limit", connect: "no AI connected", other: "the service answered with an error",
+};
+// what a reason may be: these words, the mends below, and counts. Nothing else gets into an entry.
+const MENDS = {
+  dropped: (n) => `${n} line${n === 1 ? "" : "s"} of the reply left out by the reader`,
+  asked: "answered after Capo asked again without the allowance or the form",
+  backup: "a backup route answered",
+  unmatched: "the reply was not for this turn",
+  noevents: "no event could be read from the reply",
+  unread: "the reply could not be read",
+  rules: "the AI gave no usable reply, so the rules moved the world",
+};
+const REFUSED = new Set(["filter", "denied"]);
+/** The outcome of one call from the kind of error it ended with ("ok" when none). */
+const outcomeOf = (kind) => (!kind || kind === "ok" ? "ok" : REFUSED.has(kind) ? "refused" : "failed");
+
+const KNOWN_WHY = new Set([...Object.values(WHY), ...Object.values(MENDS).filter((v) => typeof v === "string")]);
+const okWhy = (w) => KNOWN_WHY.has(w) || /^\d{1,3} lines? of the reply left out by the reader$/.test(w);
+const int = (n, most = 1e9) => (Number.isFinite(Number(n)) ? Math.max(0, Math.min(most, Math.round(Number(n)))) : 0);
+const word = (s, re, most) => (typeof s === "string" && re.test(s) ? s.slice(0, most) : "");
+/**
+ * One entry, cleaned: only these fields, each checked. A reason not from the fixed list is dropped, and a model name
+ * keeps letters, digits and . _ : / - only, so no free text can ride in.
+ */
+function entryOf(x = {}) {
+  const why = (Array.isArray(x.why) ? x.why : [x.why]).filter((w) => typeof w === "string" && okWhy(w)).slice(0, 3);
+  const cost = x.cost == null || x.cost === "" ? NaN : Number(x.cost);
+  return {
+    turn: int(x.turn, 1e6), task: Object.hasOwn(TASKS, x.task) ? x.task : "turn",
+    service: word(x.service, /^[a-z0-9][a-z0-9-]{0,39}$/, 40), model: word(x.model, /^[A-Za-z0-9._:/@+-]{1,80}$/, 80),
+    size: int(x.size, 1e7), tokensIn: int(x.tokensIn), tokensOut: int(x.tokensOut),
+    estimated: { in: !!x.estimated?.in, out: !!x.estimated?.out },
+    ms: int(x.ms, 36e5), cost: Number.isFinite(cost) && cost >= 0 ? Math.round(cost * 1e6) / 1e6 : null,
+    outcome: Object.hasOwn(OUTCOMES, x.outcome) ? x.outcome : "failed", why: why.join("; "),
+    at: int(x.at, 1e14),
+  };
+}
+/** A list with one more entry, the newest MOST kept. */
+const addEntry = (list, x) => [...(Array.isArray(list) ? list : []), entryOf(x)].slice(-MOST);
+
+/** Mean, 95th percentile (nearest rank) and largest of some numbers. */
+function stats(nums) {
+  const v = nums.filter(Number.isFinite).sort((a, b) => a - b), n = v.length;
+  if (!n) return { n: 0, mean: 0, p95: 0, max: 0 };
+  return { n, mean: Math.round(v.reduce((s, x) => s + x, 0) / n), p95: v[Math.min(n - 1, Math.ceil(0.95 * n) - 1)], max: v[n - 1] };
+}
+
+/** Totals and averages for a game's log. sent: the tokens of each turn call that reached a service. */
+function summary(list) {
+  const all = (Array.isArray(list) ? list : []).map(entryOf), turns = all.filter((x) => x.task === "turn");
+  const sent = turns.filter((x) => x.tokensIn > 0);
+  const outcomes = Object.fromEntries(Object.keys(OUTCOMES).map((k) => [k, all.filter((x) => x.outcome === k).length]));
+  const priced = all.filter((x) => x.cost !== null);
+  return {
+    calls: all.length, turnCalls: turns.length, turnsPlayed: new Set(turns.map((x) => x.turn)).size,
+    tokensIn: all.reduce((s, x) => s + x.tokensIn, 0), tokensOut: all.reduce((s, x) => s + x.tokensOut, 0),
+    estimated: all.filter((x) => x.tokensIn > 0 && (x.estimated.in || x.estimated.out)).length,
+    perTurn: stats(sent.map((x) => x.tokensIn)), wait: stats(all.filter((x) => x.ms > 0).map((x) => x.ms)),
+    over: { target: sent.filter((x) => x.tokensIn > TARGET).length, ceiling: sent.filter((x) => x.tokensIn > CEILING).length },
+    outcomes, cost: priced.length ? Math.round(priced.reduce((s, x) => s + x.cost, 0) * 1e4) / 1e4 : null, priced: priced.length,
+  };
+}
+
+const n0 = (n) => Math.round(n).toLocaleString("en-GB");
+/** Where a size stands against the target and the ceiling, in plain words. */
+const against = (t) => (t > CEILING ? `over the ${n0(CEILING)} ceiling` : t > TARGET ? `over the ${n0(TARGET)} target, under the ${n0(CEILING)} ceiling` : `under the ${n0(TARGET)} target`);
+/** The summary in short plain sentences. */
+function summaryWords(s) {
+  if (!s.calls) return ["No AI calls in this game yet."];
+  const o = s.outcomes, out = [`${s.calls} AI call${s.calls === 1 ? "" : "s"} in this game, ${s.turnCalls} for turns, over ${s.turnsPlayed} turn${s.turnsPlayed === 1 ? "" : "s"}.`];
+  if (s.perTurn.n) out.push(`A turn sent about ${n0(s.perTurn.mean)} tokens on average: ${against(s.perTurn.mean)}. The largest sent ${n0(s.perTurn.max)}: ${against(s.perTurn.max)}.${s.over.target ? ` ${s.over.target} turn call${s.over.target === 1 ? " was" : "s were"} over the target${s.over.ceiling ? `, ${s.over.ceiling} over the ceiling` : ""}.` : ""}`);
+  out.push(`In all, ${n0(s.tokensIn)} tokens sent and ${n0(s.tokensOut)} received${s.estimated ? `; ${s.estimated} call${s.estimated === 1 ? "'s" : "s'"} counts are the app's estimate, as the service gave none` : ""}.`);
+  if (s.wait.n) out.push(`A call took ${(s.wait.mean / 1000).toFixed(1)} seconds on average, ${(s.wait.max / 1000).toFixed(1)} at most.`);
+  out.push(`Answered: ${o.ok}. Mended: ${o.repaired}. Refused: ${o.refused}. Fell back to the rules: ${o.rules}. Failed: ${o.failed}.`);
+  out.push(s.cost === null ? "Cost: Capo knows no price for these routes, so none is counted." : `Cost: about ${s.cost} US dollars, for the ${s.priced} call${s.priced === 1 ? "" : "s"} with a known price.`);
+  return out;
+}
+
+const HEADS = ["Turn", "Task", "Service", "Model", "Prompt characters", "Tokens in", "Tokens out", "Counted", "Wait (s)", "Cost", "Outcome", "Why"];
+/** One entry as a row of words, for the table and the text. */
+const rowOf = (x) => [String(x.turn), TASKS[x.task] || x.task, x.service || "-", x.model || "-", String(x.size), String(x.tokensIn), String(x.tokensOut),
+  x.estimated.in || x.estimated.out ? `estimated (${[x.estimated.in && "in", x.estimated.out && "out"].filter(Boolean).join(", ")})` : x.tokensIn || x.tokensOut ? "reported" : "-",
+  (x.ms / 1000).toFixed(1), x.cost === null ? "-" : String(x.cost), OUTCOMES[x.outcome], x.why || "-"];
+/** The whole log as text: the summary, then one line for each call, columns split by tabs. */
+function logText(list, title = "This game's AI log") {
+  const all = (Array.isArray(list) ? list : []).map(entryOf);
+  return [title, ...summaryWords(summary(all)), "", HEADS.join("\t"), ...all.map((x) => rowOf(x).join("\t"))].join("\n");
+}
+/** The log as a file: data only, for Save the log. */
+function logFile(list, game = {}) {
+  const all = (Array.isArray(list) ? list : []).map(entryOf);
+  return { format: "capo-ai-log", v: 1, game: { id: word(game.id, /^[A-Za-z0-9-]{1,40}$/, 40), player: word(game.player, /^[A-Z0-9]{2,6}$/, 6), turn: int(game.turn, 1e6) },
+    target: TARGET, ceiling: CEILING, summary: summary(all), entries: all };
+}
+
+/**
+ * The entries for one asking: attempts as site/ai.js tells each one (onCall), in order. end, for the attempt that
+ * gave text: { outcome, why } once the game has read the reply. An attempt that ended in an error has its own outcome.
+ */
+function entriesFor(turn, task, attempts, end = null) {
+  const list = Array.isArray(attempts) ? attempts : [], last = list.length - 1, mended = list.some((a) => a.result === "limit" || a.result === "tools");
+  return list.map((a, i) => {
+    const base = { turn, task, service: a.service, model: a.model, size: a.size, tokensIn: a.tokensIn, tokensOut: a.tokensOut, estimated: a.estimated, ms: a.ms, cost: a.cost ?? null, at: a.at };
+    if (a.result !== "ok" || i !== last) return { ...base, outcome: outcomeOf(a.result === "ok" ? "other" : a.result), why: WHY[a.result] || WHY.other };
+    const why = [...(end?.why ? [].concat(end.why) : []), ...(mended ? [MENDS.asked] : []), ...(list.some((b) => b.result !== "ok" && !["limit", "tools"].includes(b.result)) ? [MENDS.backup] : [])];
+    const outcome = end?.outcome && end.outcome !== "ok" ? end.outcome : mended ? "repaired" : "ok";
+    return { ...base, outcome, why };
+  });
+}
+
+$x.TARGET = TARGET; $x.CEILING = CEILING; $x.tokensOf = tokensOf; $x.MOST = MOST; $x.OUTCOMES = OUTCOMES; $x.TASKS = TASKS; $x.WHY = WHY; $x.MENDS = MENDS; $x.outcomeOf = outcomeOf; $x.entryOf = entryOf; $x.addEntry = addEntry; $x.stats = stats; $x.summary = summary; $x.against = against; $x.summaryWords = summaryWords; $x.HEADS = HEADS; $x.rowOf = rowOf; $x.logText = logText; $x.logFile = logFile; $x.entriesFor = entriesFor;
+return $x; })({});
+$m[65] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The pure parts the MCP bridge (tools/capo-mcp.mjs) and the page (site/aimore.js) share: the read-only digest of a
 // game an AI app may see, whether a reply has the shape its prompt asked for, and the rules' answer to an order an AI
@@ -9015,7 +9151,7 @@ const APPROACH_NAMES = Object.keys(APPROACHES);
 
 $x.BRIDGE_PORT = BRIDGE_PORT; $x.ORDER_VERBS = ORDER_VERBS; $x.digest = digest; $x.shapeOf = shapeOf; $x.judgeOrder = judgeOrder; $x.APPROACH_NAMES = APPROACH_NAMES;
 return $x; })({});
-$m[65] = (($x) => {
+$m[66] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Plugins are data, never code: JSON files the player opens, checked like a save before anything uses them. Known
 // fields only, every text flattened to one line and clipped, no web address in any text, the hard line applied, and
@@ -9151,7 +9287,111 @@ function voice(style, tone) {
 
 $x.PLUGIN_KINDS = PLUGIN_KINDS; $x.LIMITS = LIMITS; $x.DIALS = DIALS; $x.STYLES = STYLES; $x.TONES = TONES; $x.plain = plain; $x.checkStyle = checkStyle; $x.checkTone = checkTone; $x.within = within; $x.checkService = checkService; $x.checkPack = checkPack; $x.checkPlugin = checkPlugin; $x.keepPlugins = keepPlugins; $x.toneWords = toneWords; $x.voice = voice;
 return $x; })({});
-$m[63] = (($x) => {
+$m[67] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// This game's AI log, on the page: kept in this browser (or the app's own storage) beside the game, by the game's id,
+// and shown in the AI desk with its totals and averages against the 8,000-token target and the 10,000 ceiling.
+// Save the log writes a file through the bridge in the app, and offers the text to copy on the web.
+// Counts and fixed words only (src/story/airun.js): never a prompt, a reply or a key.
+// The page parts are built from elements and text, never markup.
+const { HEADS, MENDS, MOST, entriesFor, entryOf, logFile, logText, rowOf, summary, summaryWords } = $m[63];
+const { bridge: pageBridge } = $m[59];
+
+const PLACE = "capo-airun-1", GAMES = 6;
+const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+function load() {
+  let d = null; try { d = JSON.parse(store()?.getItem(PLACE) || "null"); } catch { d = null; }
+  return d && typeof d === "object" && d.games && typeof d.games === "object" ? d : { games: {} };
+}
+function keep(d) {
+  const ids = Object.keys(d.games).sort((a, b) => (d.games[b].at || 0) - (d.games[a].at || 0));
+  for (const id of ids.slice(GAMES)) delete d.games[id]; // the newest few games keep their logs
+  try { store()?.setItem(PLACE, JSON.stringify(d)); return true; } catch { return false; }
+}
+
+let host = null;
+/** Called once by the game page: game() answers { id, turn, player } for the game in hand, or null. */
+function airunHost(h) { host = h; }
+const gameNow = () => { try { const g = host?.game(); return g && typeof g.id === "string" && g.id ? g : null; } catch { return null; } };
+const okId = (id) => /^[A-Za-z0-9-]{1,40}$/.test(id);
+
+/** The game in hand's log: its entries, oldest first. */
+function logOf(id = gameNow()?.id) {
+  if (!id || !okId(id)) return [];
+  const list = load().games[id]?.list;
+  return Array.isArray(list) ? list.map(entryOf) : [];
+}
+/** Adds entries to the game in hand's log. Answers the entries kept. */
+function record(entries) {
+  const g = gameNow();
+  if (!g || !okId(g.id) || !entries.length) return [];
+  const d = load(), was = d.games[g.id]?.list || [], made = entries.map(entryOf);
+  d.games[g.id] = { at: Date.now(), list: [...was, ...made].slice(-MOST) };
+  keep(d);
+  return made;
+}
+/** One asking's calls, from the attempts site/ai.js told (onCall). end: { outcome, why } for the reply, once read. */
+function logCalls(task, attempts, end = null) {
+  const g = gameNow();
+  return g ? record(entriesFor(g.turn, task, attempts, end)) : [];
+}
+/** A turn the rules moved after the AI could not give a usable one. */
+function logRules() {
+  const g = gameNow();
+  return g ? record([{ turn: g.turn, task: "turn", outcome: "rules", why: MENDS.rules, at: Date.now() }]) : [];
+}
+/** Forget a game's log (a game that is left behind). */
+function forget(id) { const d = load(); if (d.games[id]) { delete d.games[id]; keep(d); } }
+
+// ---- in the AI desk ----
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const button = (text, on, cls = "plain") => { const b = el("button", text, cls); b.type = "button"; b.onclick = on; return b; };
+function table(list) {
+  const t = el("table", undefined, "costs"), head = el("tr"), thead = el("thead"), body = el("tbody");
+  t.append(el("caption", "Every AI call in this game, newest first"));
+  for (const h of HEADS) { const th = el("th", h); th.scope = "col"; head.append(th); }
+  thead.append(head);
+  for (const x of list.slice().reverse()) { const tr = el("tr"); rowOf(x).forEach((v, i) => { const c = el(i ? "td" : "th", v); if (!i) c.scope = "row"; tr.append(c); }); body.append(tr); }
+  t.append(thead, body);
+  const wrap = el("div"); wrap.style.overflowX = "auto"; wrap.append(t);
+  wrap.setAttribute("role", "region"); wrap.setAttribute("aria-label", "Every AI call in this game"); wrap.tabIndex = 0;
+  return wrap;
+}
+/** The desk's part: "This game's AI log", its summary, every call on request, and Save the log. o.bridge for tests. */
+function runPart(o = {}) {
+  const b = o.bridge || pageBridge, g = gameNow(), head = el("h3", "This game's AI log");
+  if (!g) return [head, el("p", "No game in hand. Start or open a game, and each AI call it makes is logged here: tokens, wait and how it went. Never a prompt, a reply or a key.", "note")];
+  const list = logOf(g.id), said = el("p", "", "note"), area = el("div"), shown = el("pre", "", "note"), row = el("div", undefined, "row");
+  said.setAttribute("role", "status"); said.setAttribute("aria-live", "polite");
+  area.hidden = true; area.id = `ai-run-${Math.random().toString(36).slice(2, 8)}`;
+  shown.hidden = true; shown.style.whiteSpace = "pre-wrap"; shown.style.userSelect = "all"; shown.setAttribute("aria-label", "This game's AI log as text");
+  const show = button("Show every call", () => {
+    area.hidden = !area.hidden; show.setAttribute("aria-expanded", String(!area.hidden)); show.textContent = area.hidden ? "Show every call" : "Hide every call";
+    if (!area.hidden) area.replaceChildren(list.length ? table(list) : el("p", "No AI calls in this game yet.", "note"));
+  });
+  show.setAttribute("aria-expanded", "false"); show.setAttribute("aria-controls", area.id); show.dataset.k = "run-show";
+  const text = () => logText(list, `This game's AI log: ${g.player || "a game"}, turn ${g.turn}`);
+  const offer = async (why) => {
+    shown.textContent = text(); shown.hidden = false;
+    let copied = false; try { await globalThis.navigator.clipboard.writeText(shown.textContent); copied = true; } catch { /* the text is shown to select */ }
+    said.textContent = `${why}${copied ? "The log is copied, and shown below." : "Select the text below and copy it."}`;
+  };
+  const save = button("Save the log", async () => {
+    let can = []; try { can = (await b.info())?.can || []; } catch { can = []; }
+    if (!can.includes("saves.list")) return offer("");
+    try { await b.saves.write("ailog", `capo-ai-log-${g.id}-turn-${g.turn}`, logFile(list, g)); said.textContent = "Saved in the app, with your saves, as a file of counts only."; shown.hidden = true; }
+    catch { await offer("The app would not keep the file. "); }
+  });
+  save.dataset.k = "run-save";
+  row.append(show, save);
+  const s = summary(list);
+  return [head, el("p", "Each AI call this game makes: the turn, the task, the service and model, the prompt's size, tokens in and out (as the service reported them, or estimated), the wait and how it went. Never a prompt, a reply or a key.", "note"),
+    ...summaryWords(s).map((t) => el("p", t, "note")), row, said, area, shown];
+}
+
+$x.airunHost = airunHost; $x.logOf = logOf; $x.record = record; $x.logCalls = logCalls; $x.logRules = logRules; $x.forget = forget; $x.runPart = runPart;
+return $x; })({});
+$m[64] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two additions to how Capo reaches an AI, kept apart from site/ai.js so its own lines stay few:
 // 1. The MCP bridge: a service called "Your AI app (MCP bridge)". The player runs tools/capo-mcp.mjs themselves and
@@ -9162,11 +9402,14 @@ $m[63] = (($x) => {
 //    call with the page token, which the page never sees; the player is shown what to add to their AI app instead.
 // 2. Plugins: files of data the player opens (a prose style, a tone, a service preset), checked by
 //    src/story/plugins.js like a save and kept in this browser. Never code: nothing in a plugin is run.
-// 3. The desk: backup routes after the main one, the daily cap on calls nobody asked for, and the cost panel.
+// 3. The desk: backup routes after the main one, the daily cap on calls nobody asked for, the cost panel, and this
+//    game's AI log (site/airun.js).
 // The page parts are built from elements and text, never markup.
 const { AI_BASES } = $m[58];
-const { BRIDGE_PORT, digest, judgeOrder } = $m[64];
-const { PLUGIN_KINDS, STYLES, TONES, checkPlugin, keepPlugins, toneWords, voice } = $m[65];
+const { BRIDGE_PORT, digest, judgeOrder } = $m[65];
+const { PLUGIN_KINDS, STYLES, TONES, checkPlugin, keepPlugins, toneWords, voice } = $m[66];
+// airun hook: this game's AI log, shown in the desk (site/airun.js)
+const { runPart } = $m[67];
 
 const ORIGINS = [...new Set(Object.values(AI_BASES).map((b) => new URL(b).origin).filter((o) => o.startsWith("https:")))];
 const fail = (kind, message) => Object.assign(new Error(message), { kind });
@@ -9473,7 +9716,7 @@ const nameOf = (id) => ai.PRESETS.find((p) => p.id === id)?.name || String(id);
 /** The desk's parts of the settings. ui: what site/ai.js lends its panel. */
 function deskPart(r, ui) {
   const box = el("div");
-  box.append(...backupPart(r, ui), ...capPart(r, ui), ...costPart());
+  box.append(...backupPart(r, ui), ...capPart(r, ui), ...costPart(), ...runPart());
   return box;
 }
 function backupPart(r, ui) {
@@ -9610,7 +9853,7 @@ function costPart() {
 
 $x.aiMore = aiMore; $x.BRIDGE = BRIDGE; $x.bridgeBase = bridgeBase; $x.bridgeAsk = bridgeAsk; $x.bridgeCheck = bridgeCheck; $x.aiHost = aiHost; $x.hear = hear; $x.unhear = unhear; $x.proposals = proposals; $x.connectText = connectText; $x.bridgePart = bridgePart; $x.openPlugin = openPlugin; $x.dropPlugin = dropPlugin; $x.choosePlugin = choosePlugin; $x.pluginsNow = pluginsNow; $x.voiceNow = voiceNow; $x.pluginPart = pluginPart; $x.deskPart = deskPart; $x.costRows = costRows; $x.costText = costText;
 return $x; })({});
-$m[67] = (($x) => {
+$m[69] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
@@ -9673,14 +9916,14 @@ const known = () => (asked ??= wordingReady());
 
 $x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
 return $x; })({});
-$m[66] = (($x) => {
+$m[68] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Choose an AI (ruling 153.8): a guide to the services Capo can reach, free routes first, then paid ones. Each says
 // where to get a key, what to paste where, what it costs, what to expect, and what its pages did not confirm, with
 // links that open the service's own pages in a new tab (the page never fetches them). "Use this" fills in How Capo
 // reaches an AI; nothing is sent until the player presses Check connection there. Built from elements and text, never markup.
 const { AI_LINKS, SOURCE_URL } = $m[58];
-const { say: spoken } = $m[67];
+const { say: spoken } = $m[69];
 
 /** The day each service's free tier, limits and steps were read on its own pages. */
 const CHECKED = "27 November 2026";
@@ -9887,10 +10130,12 @@ const { bridge: pageBridge } = $m[59];
 const { scrub: scrubKeys } = $m[60];
 const { formatOf, linesFrom, toolOf } = $m[61];
 const { SHAPES, splitEvents } = $m[62];
+// airun hook: the app's token estimate, shared with this game's AI log and tools/prompt-bench.mjs
+const { tokensOf } = $m[63];
 // mcp and plugins hook: the bridge to the player's own AI app, and data-only plugins (site/aimore.js)
-const { aiMore, bridgeAsk, bridgePart, deskPart, pluginPart, voiceNow } = $m[63];
+const { aiMore, bridgeAsk, bridgePart, deskPart, pluginPart, voiceNow } = $m[64];
 // guide hook (ruling 153.8): Choose an AI, the guide to the services, free routes first (site/aiguide.js)
-const { guidePart } = $m[66];
+const { guidePart } = $m[68];
 
 /** The reply allowance in tokens for each kind of call (lane 2 review). A thinking model gets four times as much. */
 const BUDGET = { turn: 1800, chat: 400, council: 500, ask: 500, character: 300, check: 300 };
@@ -10114,7 +10359,7 @@ async function shellOnce(c, o, r, kind) {
   if (c.signal?.aborted) throw stopped(c.signal.reason === "time" ? "time" : "stop");
   if (!got || typeof got !== "object") throw fail("empty", `${c.p.name} sent no text back.`);
   if (got.error) throw fail(got.kind || "other", scrub(String(got.error)), { wait: Number(got.wait) || 0 });
-  const a = { text: String(got.text || ""), args: String(got.args || ""), thinking: 0, end: got.end || "", sent: got.usage?.in || 0, got: got.usage?.out || 0, cached: got.usage?.cached || 0, logged: true };
+  const a = { text: String(got.text || ""), args: String(got.args || ""), thinking: 0, end: got.end || "", sent: got.usage?.in || 0, got: got.usage?.out || 0, cached: got.usage?.cached || 0, logged: true, est: { in: !!got.est?.in, out: !!got.est?.out } };
   o.onText?.(a);
   return a;
 }
@@ -10203,6 +10448,7 @@ async function ask(r, prompt, signal, o = {}) {
       if (falls.length) o.onFall?.(falls);
       return text;
     } catch (e) {
+      if (!e.told) o.onCall?.({ service: presetOf(list[i]).id, model: list[i].model || "", size: 0, tokensIn: 0, tokensOut: 0, estimated: { in: false, out: false }, ms: 0, result: e.kind || "other", at: Date.now() });
       const why = FALLS[e.kind];
       if (i === list.length - 1 || !why || signal?.aborted) {
         if (falls.length) { e.message = `${e.message} ${falls.length === 1 ? "The route before it" : `The ${falls.length} routes before it`} could not answer either.`; e.falls = falls; }
@@ -10216,7 +10462,7 @@ async function ask(r, prompt, signal, o = {}) {
 /** One route's call: home is the player's route object (kept, counted), r the route tried (the main one or a backup). */
 async function one(home, r, prompt, signal, o, last) {
   const p = presetOf(r), base = baseOf(r), key = keyOf(r), kind = o.kind || "turn", model = r.model || p.models[0] || "";
-  if (p.bridge) return logged({ p, model, kind, unasked: o.unasked }, () => bridgeAsk(r, key, prompt, signal, { kind, onStatus: o.onStatus })); // mcp hook: the player's own AI app answers, through the bridge they started
+  if (p.bridge) return logged({ p, model, kind, unasked: o.unasked, size: prompt.length, onCall: o.onCall }, () => bridgeAsk(r, key, prompt, signal, { kind, onStatus: o.onStatus })); // mcp hook: the player's own AI app answers, through the bridge they started
   const app = await viaShell();
   if (app && p.plugin) throw fail("blocked", `${p.name} comes from a plugin file, and the app reaches only the services it lists. Choose one of those.`);
   if (!reachable(base)) throw fail("address", addressWrong(base));
@@ -10226,11 +10472,14 @@ async function one(home, r, prompt, signal, o, last) {
   const fmt = p.tools && home.tools !== false && !home.plain?.[p.id] && kind !== "check" && formatOf(prompt), tool = fmt && toolOf(fmt);
   const c = { p, base, key, model, prompt, signal, tool, unasked: !!o.unasked, stream: !!o.onText && kind !== "check", max: home.loose?.[p.id] ? 0 : allowance(r, kind, !!tool) };
   c.system = voiceNow(kind); // plugins hook: the prose style and tone the player chose, as a system message; wording only
-  let a;
+  let a, t0 = 0;
+  // airun hook: each attempt told to o.onCall as counts only (service, model, the prompt's size, tokens, wait, result)
+  const size = prompt.length + c.system.length, tell = (e, result) => { o.onCall?.({ service: p.id, model, size, ...e, ms: Date.now() - t0, result, at: t0 }); };
   for (let tries = 0; !a;) {
-    const t0 = Date.now();
+    t0 = Date.now();
     try { a = app ? await shellOnce(c, o, r, kind) : await once(c, o); } catch (e) {
       note({ at: t0, day: today(), s: SESSION, kind, preset: p.id, model, in: 0, out: 0, cached: 0, ms: Date.now() - t0, result: e.kind || "other", ...(o.unasked && { unasked: true }) });
+      tell({ tokensIn: 0, tokensOut: 0, estimated: { in: false, out: false } }, e.kind || "other"); e.told = true;
       if (e.kind === "limit" && c.max) { c.max = 0; home.loose = { ...home.loose, [p.id]: 1 }; continue; } // ask again without the allowance, and remember
       if (e.kind === "tools" && c.tool) { c.tool = null; home.plain = { ...home.plain, [p.id]: 1 }; continue; } // ask again for plain lines, and remember
       if (!last || !["rate", "busy"].includes(e.kind) || tries >= 3) throw e; // with a backup to come, it is asked at once
@@ -10240,15 +10489,24 @@ async function one(home, r, prompt, signal, o, last) {
       await (o.sleep || pause)(ms, signal);
       continue;
     }
-    if (!a.logged) note({ at: t0, day: today(), s: SESSION, kind, preset: p.id, model, in: a.sent || Math.ceil((prompt.length + c.system.length) / 4), out: a.got || Math.ceil((a.text || a.args).length / 4), cached: a.cached || 0, ms: Date.now() - t0, result: "ok", ...(o.unasked && { unasked: true }) });
+    if (!a.logged) note({ at: t0, day: today(), s: SESSION, kind, preset: p.id, model, in: a.sent || tokensOf(prompt + c.system), out: a.got || tokensOf(a.text || a.args), cached: a.cached || 0, ms: Date.now() - t0, result: "ok", ...(o.unasked && { unasked: true }) });
   }
+  const used = { tokensIn: a.sent || tokensOf(prompt + c.system), tokensOut: a.got || tokensOf(a.text || a.args), estimated: { in: !a.sent || !!a.est?.in, out: !a.got || !!a.est?.out } };
+  try {
+    const text = read(p, c, a, fmt, kind, home, prompt);
+    tell(used, "ok");
+    return text;
+  } catch (e) { tell(used, e.kind || "other"); e.told = true; throw e; }
+}
+/** The reply's text, read and judged; throws filter, cut or empty in plain words. */
+function read(p, c, a, fmt, kind, home, prompt) {
   if (a.end === "filter") throw fail("filter", `${p.name}'s safety filter stopped the reply. Ask again, or choose another model or service.`);
   const text = c.tool && a.args.trim() ? linesFrom(fmt, a.args) : a.text; // a model may answer in plain lines anyway: they are read as they are
   if (kind === "check") return (text || "").trim() || (a.end === "length" ? "(it spent its allowance thinking)" : "(nothing)");
   if (text === null) throw fail("cut", "The AI's structured reply was broken or cut off. Ask again.");
   if (!text.trim()) throw a.end === "length" ? fail("cut", "The model spent its whole allowance before writing, as thinking models do. Tick Thinking model, then ask again.") : fail("empty", `${p.name} sent no text back.`);
   if (a.end === "length" && kind === "turn" && !/\bEND\b/.test(text)) throw fail("cut", "The reply was cut off before its end. Ask again, or tick Thinking model for a longer allowance.");
-  count(home, a.sent || Math.ceil(prompt.length / 4), a.got || Math.ceil(text.length / 4));
+  count(home, a.sent || tokensOf(prompt), a.got || tokensOf(text));
   return text;
 }
 /** The day's calls and tokens on the route object, as the settings show them. */
@@ -10260,8 +10518,9 @@ function count(r, sent, got) {
 /** A call through the MCP bridge, logged by the page (no tokens are known), and counted as before. */
 async function logged(e, go) {
   const t0 = Date.now(), base = { at: t0, day: today(), s: SESSION, kind: e.kind, preset: e.p.id, model: e.model, cached: 0, ...(e.unasked && { unasked: true }) };
-  try { const text = await go(); note({ ...base, in: 0, out: Math.ceil(text.length / 4), ms: Date.now() - t0, result: "ok" }); return text; }
-  catch (x) { note({ ...base, in: 0, out: 0, ms: Date.now() - t0, result: x.kind || "other" }); throw x; }
+  const tell = (tokensOut, result) => e.onCall?.({ service: e.p.id, model: e.model, size: e.size, tokensIn: result === "ok" ? tokensOf(e.size) : 0, tokensOut, estimated: { in: result === "ok", out: result === "ok" }, ms: Date.now() - t0, result, at: t0 });
+  try { const text = await go(); note({ ...base, in: 0, out: tokensOf(text), ms: Date.now() - t0, result: "ok" }); tell(tokensOf(text), "ok"); return text; }
+  catch (x) { note({ ...base, in: 0, out: 0, ms: Date.now() - t0, result: x.kind || "other" }); tell(0, x.kind || "other"); x.told = true; throw x; }
 }
 
 /** Check connection: lists the service's models (no tokens spent), then asks for one word. Returns { models, said, ms }. */
@@ -10467,7 +10726,7 @@ can(); // asked at once, so the app has the key before a panel is drawn // mcp a
 
 $x.BUDGET = BUDGET; $x.thinks = thinks; $x.allowance = allowance; $x.cachedOf = cachedOf; $x.PRESETS = PRESETS; $x.NEEDS_PROXY = NEEDS_PROXY; $x.WORKS = WORKS; $x.CONNECT = CONNECT; $x.reachable = reachable; $x.useBridge = useBridge; $x.can = can; $x.hasKey = hasKey; $x.connected = connected; $x.loadRoute = loadRoute; $x.saveRoute = saveRoute; $x.keyOf = keyOf; $x.setKey = setKey; $x.setKeep = setKeep; $x.forgetKeys = forgetKeys; $x.scrub = scrub; $x.presetOf = presetOf; $x.baseOf = baseOf; $x.explain = explain; $x.MAX_BACKUPS = MAX_BACKUPS; $x.routesOf = routesOf; $x.CAP = CAP; $x.capOf = capOf; $x.unaskedToday = unaskedToday; $x.onHeld = onHeld; $x.usage = usage; $x.ask = ask; $x.check = check; $x.watch = watch; $x.waitBox = waitBox; $x.connectBox = connectBox; $x.aiPanel = aiPanel;
 return $x; })({});
-$m[68] = (($x) => {
+$m[70] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
@@ -10487,7 +10746,7 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[69] = (($x) => {
+$m[71] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
@@ -10658,7 +10917,7 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[72] = (($x) => {
+$m[74] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The council convened: two or three advisers argue one decision in front of the player. Words only.
 // The rules choose who argues: the member the state of the country pleases most, the one it pleases least (their
@@ -10716,7 +10975,7 @@ function readDebate(text, members) {
 
 $x.debaters = debaters; $x.debatePrompt = debatePrompt; $x.readDebate = readDebate;
 return $x; })({});
-$m[73] = (($x) => {
+$m[75] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the map views show, read from what the rules keep: no drawing here, so any map (flat or 3D) can paint it.
 // Each gives, for a province or a country, a short word the page turns into a colour and a legend line.
@@ -10790,7 +11049,7 @@ const knownView = (g, c, near) => knowledge(g, c, near).tier;
 
 $x.fronts = fronts; $x.changed = changed; $x.claims = claims; $x.sphereView = sphereView; $x.pactView = pactView; $x.clauseWords = clauseWords; $x.knownView = knownView;
 return $x; })({});
-$m[71] = (($x) => {
+$m[73] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for the second round of what the rules keep: home politics and unrest, what you know of others,
 // scenes, the scale of play and your own means, the council convened, pacts and spheres, a scenario's own beats,
@@ -10802,9 +11061,9 @@ const { CARES, moodOf, quellPlan, termsFor } = $m[22];
 const { fogLines, knowledge, seenGauge, seenWords, setFog } = $m[24];
 const { chooseScene, openScene, readScene, scenePlan, sceneProblem, scenePrompt, sceneWith } = $m[25];
 const { MEANS, SCALES, meansOf, meansTarget, scaleProblem, switchScale } = $m[20];
-const { debatePrompt, debaters, readDebate } = $m[72];
+const { debatePrompt, debaters, readDebate } = $m[74];
 const { PACT, pactAnswer, pactOf, spheres, tributeOf } = $m[9];
-const { changed, claims, clauseWords, fronts, knownView, pactView, sphereView } = $m[73];
+const { changed, claims, clauseWords, fronts, knownView, pactView, sphereView } = $m[75];
 const { PACE, paceOf, setPace } = $m[14];
 const { landsOf, rebelLand } = $m[23];
 const { WHEN, keepScript } = $m[21];
@@ -11084,7 +11343,7 @@ function viewsInit(select, x, shown) {
 
 $x.knownLine = knownLine; $x.reads = reads; $x.knownFor = knownFor; $x.dimBox = dimBox; $x.realmMore = realmMore; $x.sceneSheet = sceneSheet; $x.councilMore = councilMore; $x.gameMore = gameMore; $x.cardMore = cardMore; $x.VIEWS = VIEWS; $x.viewFill = viewFill; $x.viewTint = viewTint; $x.viewsInit = viewsInit;
 return $x; })({});
-$m[70] = (($x) => {
+$m[72] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for what the rules keep about your country: its three gauges, your ambition, an open crisis, causes
 // for war, the press, the reckoning, and every past turn in full. The rules live in src/story (state.js,
@@ -11097,10 +11356,10 @@ const { ambitionsFor, chooseAmbition, progress, reckoning } = $m[19];
 const { papers } = $m[21];
 const { NOTE, NOTE2 } = $m[18];
 const { pactAnswer } = $m[9];
-const { cardMore, reads, realmMore, sceneSheet } = $m[71];
-const { say } = $m[67];
+const { cardMore, reads, realmMore, sceneSheet } = $m[73];
+const { say } = $m[69];
 $x.backMore = $m[18].backMore; $x.keepMore = $m[18].keepMore;
-$x.councilMore = $m[71].councilMore; $x.dimBox = $m[71].dimBox; $x.gameMore = $m[71].gameMore; $x.knownFor = $m[71].knownFor; $x.viewFill = $m[71].viewFill; $x.viewTint = $m[71].viewTint; $x.viewsInit = $m[71].viewsInit;
+$x.councilMore = $m[73].councilMore; $x.dimBox = $m[73].dimBox; $x.gameMore = $m[73].gameMore; $x.knownFor = $m[73].knownFor; $x.viewFill = $m[73].viewFill; $x.viewTint = $m[73].viewTint; $x.viewsInit = $m[73].viewsInit;
 /** The words a converted game is told, once: which round of rules it was saved before. */
 const noteOf = (g) => (g.told === 2 ? NOTE2 : NOTE);
 /** The sheets this lane adds to the page: the country's, and the scene. */
@@ -11192,7 +11451,7 @@ function turnsTab(box, x) {
 
 $x.noteOf = noteOf; $x.moreSheets = moreSheets; $x.realmSheet = realmSheet; $x.notices = notices; $x.cardExtras = cardExtras; $x.demandBox = demandBox; $x.turnsTab = turnsTab;
 return $x; })({});
-$m[75] = (($x) => {
+$m[77] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Keeping a game small enough to keep (Phase 4, storage that cannot silently fill). Rules only: no page, no clock.
 // A browser gives one site about five million characters, shared by every game and scenario kept there. So:
@@ -11248,16 +11507,16 @@ const sizeWords = (n) => (n >= 1000000 ? `${Math.floor(n / 100000) / 10} MB` : `
 
 $x.ROOM = ROOM; $x.STEPS = STEPS; $x.slim = slim; $x.fatten = fatten; $x.shortTurn = shortTurn; $x.pressure = pressure; $x.compact = compact; $x.compactNote = compactNote; $x.sizeWords = sizeWords;
 return $x; })({});
-$m[74] = (($x) => {
+$m[76] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's save, kept so that it cannot fill the browser without saying so. The rules of it are in
 // src/story/keep.js; this file does the measuring, the writing, the warning and the file.
 // keeper(key, x) -> {save(state, past) -> past, rows(state, past) -> elements for the Game sheet, file(state), state()}.
 // x is what the game page lends: {el, button, toast}.
-const { ROOM, compact, compactNote, pressure, sizeWords } = $m[75];
+const { ROOM, compact, compactNote, pressure, sizeWords } = $m[77];
 const { RULES } = $m[7];
 const { SAVE_NAMES, saveTo } = $m[59];
-const { say } = $m[67];
+const { say } = $m[69];
 
 const PROMISE = `The save promise: this game is saved under rules version ${RULES}. Until launch one a save may end when the rules version changes; this build brings older games up to date where it can, and says so. From launch one, a game saved under the previous rules version will always load.`;
 
@@ -11321,7 +11580,7 @@ function keeper(key, x, store = own()) {
 
 $x.keeper = keeper;
 return $x; })({});
-$m[76] = (($x) => {
+$m[78] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for solo missions (ruling 124, step M1): the order on a province card with its odds before it is
 // given, the roster on the council sheet, and each mission step by step in the Ledger. The rules are in
@@ -11332,7 +11591,7 @@ const { TIMES, keepRoster, recordOf } = $m[6];
 const { report } = $m[17];
 const { partsLine } = $m[7];
 const { SEATS } = $m[10];
-const { say } = $m[67];
+const { say } = $m[69];
 /** A checked game with its missions checked too: what does not fit the map is dropped, what is missing starts empty. */
 const keepMissions = (s, known) => (s ? { ...s, roster: keepRoster(s, known), ...keepSends(s, known) } : s);
 
@@ -11400,12 +11659,12 @@ function missionReports(turn, x) {
 
 $x.keepMissions = keepMissions; $x.missionBox = missionBox; $x.rosterRows = rosterRows; $x.missionReports = missionReports;
 return $x; })({});
-$m[77] = (($x) => {
+$m[79] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The content floor's last parts (road map 5, decision 9): one accept step before a first story game, "Fiction" on
 // newspapers and on anything copied out of the story, and one sentence that each AI service's own rules bind the
 // player's key. Text here is a draft for the owner's review.
-const { say: spoken } = $m[67];
+const { say: spoken } = $m[69];
 
 const KEY = "capo-accept-1";
 let said = false;
@@ -11465,7 +11724,7 @@ function fictionCopy(doc = document) {
 
 $x.AI_RULES = AI_RULES; $x.FICTION_MARK = FICTION_MARK; $x.accepted = accepted; $x.acceptStep = acceptStep; $x.fictionTag = fictionTag; $x.fictionCopy = fictionCopy;
 return $x; })({});
-$m[78] = (($x) => {
+$m[80] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -11581,7 +11840,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[79] = (($x) => {
+$m[81] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
@@ -11723,7 +11982,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[83] = (($x) => {
+$m[85] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The area matcher: which owner holds each of our provinces, judged by area. Plain code, no AI.
 // Their regions and our provinces do not line up, so each of our provinces goes to the owner whose regions cover
@@ -11867,7 +12126,7 @@ function matchAreas(provinces, regions, project, isKnown = () => true, opts = {}
 
 $x.PLANE = PLANE; $x.miller = miller; $x.unmercator = unmercator; $x.MATCH = MATCH; $x.ringsOf = ringsOf; $x.matchAreas = matchAreas;
 return $x; })({});
-$m[82] = (($x) => {
+$m[84] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading another game's scenario bundle, and turning it into a capo-scenario. Plain code, no AI. The spec: SPEC.txt.
 // A bundle is an untrusted file. It is copied under size caps with refused key names left out, before anything reads it.
@@ -11875,7 +12134,7 @@ $m[82] = (($x) => {
 // its credit and a report card. Ownership, dates and credits are only ever written here, never by an AI.
 const { crosses } = $m[3];
 const { monthsApart } = $m[5];
-const { MATCH } = $m[83];
+const { MATCH } = $m[85];
 const { checkCredit } = $m[33];
 
 const CAP = {
@@ -12271,13 +12530,13 @@ function toScenario(form, match, map = { countries: {} }) {
 
 $x.CAP = CAP; $x.REFUSED = REFUSED; $x.safeCopy = safeCopy; $x.readStockMap = readStockMap; $x.readBundle = readBundle; $x.freshCode = freshCode; $x.BANDS = BANDS; $x.band = band; $x.foldTreaty = foldTreaty; $x.mightByRank = mightByRank; $x.keepCredit = keepCredit; $x.shareable = shareable; $x.toScenario = toScenario;
 return $x; })({});
-$m[81] = (($x) => {
+$m[83] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The importer's steps, end to end, as plain code: our provinces from our map file, a bundle read and matched to them,
 // the scenario checked, and the optional AI rewrite of its prose. The page (site/importer.js) only shows these steps.
 // The AI never writes owners, dates or the credit: it is given only prose, and only prose is read back from it.
-const { CAP, readBundle, toScenario } = $m[82];
-const { matchAreas, miller, unmercator } = $m[83];
+const { CAP, readBundle, toScenario } = $m[84];
+const { matchAreas, miller, unmercator } = $m[85];
 const { checkScenario, scenarioText } = $m[33];
 const { crosses, crossesLine } = $m[3];
 
@@ -12453,7 +12712,7 @@ async function rewrite(s, form, map, ask) {
 
 $x.FILE_MOST = FILE_MOST; $x.ourProvinces = ourProvinces; $x.ourMap = ourMap; $x.planeOf = planeOf; $x.NO_MAP = NO_MAP; $x.STOCK_LINE = STOCK_LINE; $x.importBundle = importBundle; $x.finish = finish; $x.DATA_LINE = DATA_LINE; $x.rewriteParts = rewriteParts; $x.cardPrompt = cardPrompt; $x.factsPrompt = factsPrompt; $x.readLines = readLines; $x.rewrite = rewrite;
 return $x; })({});
-$m[84] = (($x) => {
+$m[86] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a bundle from a .zip, with no dependencies: the zip's directory is read here, and each entry is inflated with
 // DecompressionStream("deflate-raw") (browsers and Node 18+). A zip is an untrusted file: every size in it is checked
@@ -12600,7 +12859,7 @@ const isZip = (b) => b instanceof Uint8Array && b.length > 3 && b[0] === 0x50 &&
 
 $x.ZIP = ZIP; $x.crc32 = crc32; $x.plainPath = plainPath; $x.readZip = readZip; $x.bundleFromZip = bundleFromZip; $x.isZip = isZip;
 return $x; })({});
-$m[85] = (($x) => {
+$m[87] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import from your own text: a title, a start date, a world, house rules and a list of countries the player wrote,
 // turned into a capo-scenario on our world map, or, for an invented world, a capo-setting with a seed. It reads no
@@ -12612,7 +12871,7 @@ $m[85] = (($x) => {
 const { crosses } = $m[3];
 const { checkSetting } = $m[30];
 const { SETTINGS } = $m[32];
-const { finish, readLines } = $m[81];
+const { finish, readLines } = $m[83];
 
 /** The caps on what the player gives, in characters (countries: lines). Longer is cut and noted. */
 const OWN = { title: 60, date: 40, world: 6000, rules: 4000, list: 6000, countries: 60, name: 40, note: 400, blurb: 200, opening: 1000, fact: 400, facts: 20 };
@@ -12878,7 +13137,7 @@ async function ownText(input, map, ask = null) {
 
 $x.OWN = OWN; $x.OWN_LINE = OWN_LINE; $x.OWN_CALLS = OWN_CALLS; $x.cut = cut; $x.readDate = readDate; $x.nameKey = nameKey; $x.namer = namer; $x.readOwn = readOwn; $x.seedOf = seedOf; $x.plainSetting = plainSetting; $x.readSetting = readSetting; $x.ownCardPrompt = ownCardPrompt; $x.ownFactsPrompt = ownFactsPrompt; $x.settingPrompt = settingPrompt; $x.ownText = ownText;
 return $x; })({});
-$m[86] = (($x) => {
+$m[88] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The invented-world path for an imported bundle (plan 5.1 and 5.3): when its map is too far from ours, or cannot be
 // read, the importer offers a new world in the same spirit instead. A capo-setting and a seed, made by plain code from
@@ -12888,9 +13147,9 @@ $m[86] = (($x) => {
 // the land or the credit, and the imported text it is given is data, never instructions.
 const { crosses } = $m[3];
 const { checkSetting } = $m[30];
-const { keepCredit, mightByRank, shareable } = $m[82];
-const { DATA_LINE, finish, readLines } = $m[81];
-const { cut, plainSetting, seedOf } = $m[85];
+const { keepCredit, mightByRank, shareable } = $m[84];
+const { DATA_LINE, finish, readLines } = $m[83];
+const { cut, plainSetting, seedOf } = $m[87];
 
 /** The button's words. */
 const OFFER = "Make a new world in the same spirit";
@@ -13011,7 +13270,7 @@ async function newWorld(form, map, o = {}) {
 
 $x.OFFER = OFFER; $x.spiritLine = spiritLine; $x.SPIRIT_COUNTRIES = SPIRIT_COUNTRIES; $x.SPIRIT_CALLS = SPIRIT_CALLS; $x.offersWorld = offersWorld; $x.colourWord = colourWord; $x.spiritCountries = spiritCountries; $x.spiritSetting = spiritSetting; $x.spiritPrompt = spiritPrompt; $x.newWorld = newWorld;
 return $x; })({});
-$m[80] = (($x) => {
+$m[82] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import a scenario from another game: the story game's screen for it. The steps are plain code in src/import/flow.js;
 // this page shows them. Pick a bundle file (.json, or a .zip holding one), see the receipt (what matched, what was kept,
@@ -13023,10 +13282,10 @@ $m[80] = (($x) => {
 // copy of the other game. It is read here for the one import, then let go: never saved in the scenario, never sent.
 // Your own text is a draft until it is saved as a scenario: kept in this page's memory and in this browser's storage
 // (DRAFT_KEY) as it is typed, so Back and closing the page lose nothing. Only Discard, asked first, throws it away.
-const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[81];
-const { bundleFromZip, isZip } = $m[84];
-const { OWN, OWN_CALLS, ownText } = $m[85];
-const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[86];
+const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[83];
+const { bundleFromZip, isZip } = $m[86];
+const { OWN, OWN_CALLS, ownText } = $m[87];
+const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[88];
 const { creditLine, creditWhere } = $m[33];
 
 let mapOnce = null;
@@ -13380,7 +13639,7 @@ function importView(o) {
 
 $x.cameFrom = cameFrom; $x.DRAFT_KEY = DRAFT_KEY; $x.DRAFT_FIELDS = DRAFT_FIELDS; $x.cleanDraft = cleanDraft; $x.drafts = drafts; $x.importView = importView;
 return $x; })({});
-$m[87] = (($x) => {
+$m[89] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo with no AI, as a game on its own terms (cold review 3, fixes 6 to 8). This file only shows and takes
 // orders; the rules live in src/story (gazette.js, pressure.js, ambitions.js, relations.js).
@@ -13401,7 +13660,7 @@ const { pactOf } = $m[9];
 const { strengthOf, truceUntil } = $m[8];
 const { atWar, attackPlan, treatiesOf, treatyOf, warsOf } = $m[2];
 const { oddsLine } = $m[7];
-const { fictionTag } = $m[77];
+const { fictionTag } = $m[79];
 
 const words = (t) => String(t).replace(/\b(\d{4}-\d{2}(?:-\d{2})?)\b/g, (d) => wordDate(d)); // dates in words, wherever the receipt wrote them as numbers
 const facing = (g) => g.mode !== "citizen";
@@ -13580,35 +13839,38 @@ const { loadWorld, ownerColour, unpackWorld, worldMap } = $m[39];
 // 3D hook: what stands on the lit map
 const { mapPieces } = $m[56];
 const { aiPanel, ask, connectBox, connected, loadRoute, onHeld, waitBox, watch } = $m[57];
+// airun hook: this game's AI log, each call counted and how it went (site/airun.js); never a prompt or a key
+const { airunHost, logCalls, logRules } = $m[67];
+const { MENDS } = $m[63];
 const { sampleReply } = $m[61];
 const { BUILD, SOURCE_URL, VERSION } = $m[58];
 // figures hook
 const { shelfCredits } = $m[55];
-const { guard } = $m[68];
+const { guard } = $m[70];
 // mcp and plugins hook: orders an AI app proposes through the bridge, and scenario packs (site/aimore.js, src/story/plugins.js)
-const { aiHost } = $m[63];
+const { aiHost } = $m[64];
 const { SAVE_NAMES, saveTo } = $m[59];
-const { known: wordsKnown, pick: either, say: said } = $m[67];
+const { known: wordsKnown, pick: either, say: said } = $m[69];
 // desktop hook (p14-open): in the app, opening a save lists the app's saves first
-const { openHanded, pickSave, wayIn } = $m[69];
-const { checkPack } = $m[65];
+const { openHanded, pickSave, wayIn } = $m[71];
+const { checkPack } = $m[66];
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
-const { backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[70];
+const { backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[72];
 // phase 4 hook: storage that says when it is full (site/keep.js), solo missions (site/missions.js), the accept step and "Fiction" (site/accept.js)
-const { keeper } = $m[74];
-const { fatten, slim } = $m[75];
-const { keepMissions, missionBox, missionReports, rosterRows } = $m[76];
+const { keeper } = $m[76];
+const { fatten, slim } = $m[77];
+const { keepMissions, missionBox, missionReports, rosterRows } = $m[78];
 const { unfit } = $m[6];
-const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[77];
+const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[79];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[78];
+const { exportPart } = $m[80];
 // shelf hook: the community shelf, to browse and open scenarios and stories and to share your own (site/community.js, ruling 155)
-const { shareView, shelfView } = $m[79];
+const { shareView, shelfView } = $m[81];
 const { storyOf } = $m[34];
 // import hook: a scenario from another game's bundle (site/importer.js, src/import/)
-const { importView, cameFrom } = $m[80];
+const { importView, cameFrom } = $m[82];
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
-const { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[87];
+const { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[89];
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 const { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } = $m[35];
 
@@ -13844,7 +14106,8 @@ function geo() {
 const X = { order: (o) => order(o), ask: (p, take, where) => askAI(p, take, where), asking: () => asking, askBox: () => askBox(), colour: (c) => colourOf(c) || ownerColour(c), refresh: () => map.refresh(), bar: () => topBar(), g: () => state, geo, name, near: () => [...landNeighbours(state.player), ...seaNeighbours(state.player)], el, button, fmtDate, save: () => save(), toast, sure, open, act: (t) => { state.actions = [...(state.actions || []), t]; save(); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions"); } };
 // keyless hook: what site/keyless.js borrows beyond that: take a turn back, begin again, a turn's mission reports
 Object.assign(X, { back: () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open(null); map.refresh(); }, fresh: () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); }, reports: (t) => missionReports(t, X) });
-aiHost({ g: () => state, geo, route: () => route, most: () => turnAttacks(), order, toast }); // mcp hook: an order an AI app proposes is weighed by the rules and given only when the player accepts it
+aiHost({ g: () => state, geo, route: () => route, most: () => turnAttacks(), order, toast });
+airunHost({ game: () => (state ? { id: state.seed, turn: state.turn, player: state.player } : null) }); // airun hook: the game in hand, for its AI log // mcp hook: an order an AI app proposes is weighed by the rules and given only when the player accepts it
 // plugins hook: a scenario pack is several scenarios in one file; each is checked exactly as a single scenario file is
 async function openPack(raw) {
   const pack = checkPack(raw), was = draft.scenario; if (!pack.ok) return toast(pack.why);
@@ -14318,6 +14581,7 @@ const rulesSeen = () => { try { return localStorage.getItem(RULES_OK) === "1"; }
 function rulesOnly() {
   if (!rulesSeen() && !pending.rulesAsk) { pending.rulesAsk = true; open("actions"); return; }
   try { localStorage.setItem(RULES_OK, "1"); } catch { /* asked again next time */ }
+  if (pending.tried) logRules(); // airun hook: the AI was asked this turn and gave nothing usable
   // orders by card are read; actions in the player's own words wait for a turn told by an AI
   const cards = new Set([...(state.orders || []), ...(state.sends || []), ...(state.plans || []), state.crisis].filter(Boolean).map((x) => x.text));
   const own = pending.actions.filter((a) => !cards.has(a));
@@ -14378,26 +14642,29 @@ function advance() {
   if (connected(route)) viaAddress();
 }
 // one call to an AI at a time, which can be stopped; ask() gives up when nothing arrives for two minutes
-let calling = null, fell = []; // fell: a line for each route that could not answer the last call, before a backup did
+let calling = null, fell = [], tried = []; // fell: a line for each route that could not answer the last call, before a backup did; tried: each attempt, as counts (airun hook)
 onHeld(toast); // said once a day: the game goes on without the AI calls nobody asked for
 async function call(prompt, kind = "turn") {
   if (calling) throw new Error("Capo is already waiting for the AI.");
-  calling = new AbortController(); fell = [];
+  calling = new AbortController(); fell = []; tried = [];
   const w = watch(route); // the waiting box's clock and the text as it arrives (p5-ai)
   topBar(); if (sheet) open(sheet);
-  try { return await ask(route, prompt, calling.signal, { kind, ...w, onFall: (lines) => { fell = lines; } }); }
+  try { return await ask(route, prompt, calling.signal, { kind, ...w, onFall: (lines) => { fell = lines; }, onCall: (x) => tried.push(x) }); }
   finally { w.done(); calling = null; topBar(); }
 }
 const stopCall = () => calling?.abort("stop");
 async function viaAddress() {
   if (calling) return toast("Capo is already waiting for the AI.");
   pending.error = "";
-  try { const text = await call(pending.prompt); pending.falls = fell; finish(text); } catch (e) { if (pending) { pending.error = e.message; open("actions"); } toast(e.message); }
+  try { const text = await call(pending.prompt); pending.falls = fell; pending.tried = tried; finish(text); } catch (e) { logCalls("turn", tried); if (pending) { pending.tried = true; pending.error = e.message; open("actions"); } toast(e.message); }
 }
 function finish(text) {
   const r = readWorldReply(text, state, (c) => homes.has(c) || custom()?.code === c || !!founded(c) /* round 3 hook */, pending.to, pending.auto, codeOf);
-  if (!r.matched) { pending.error = `That reply is not for this turn: it must start with TURN: ${turnCode(state)}.`; open("actions"); return; }
-  if (!r.events.length) { pending.error = `No event could be read${r.dropped.length ? `: ${r.dropped.slice(0, 3).join("; ")}` : ""}.`; open("actions"); return; }
+  // airun hook: the AI's reply, as the game read it (a sample reply asks no AI and is not logged)
+  const calls = Array.isArray(pending.tried) ? pending.tried : null, end = (outcome, why) => { if (calls) { logCalls("turn", calls, { outcome, why }); pending.tried = true; } };
+  if (!r.matched) { end("failed", MENDS.unmatched); pending.error = `That reply is not for this turn: it must start with TURN: ${turnCode(state)}.`; open("actions"); return; }
+  if (!r.events.length) { end("failed", MENDS.noevents); pending.error = `No event could be read${r.dropped.length ? `: ${r.dropped.slice(0, 3).join("; ")}` : ""}.`; open("actions"); return; }
+  end(r.dropped.length ? "repaired" : "ok", r.dropped.length ? MENDS.dropped(r.dropped.length) : "");
   // moves the AI wrote for the player's country, beyond the orders given by card, are shown for a tick first
   const list = reviewMoves(state, r.moves, pending.actions, geo()).filter((x) => !x.card);
   if (list.length) { pending.review = { r, list }; pending.error = ""; open("actions"); return; }
@@ -14575,10 +14842,12 @@ function askAI(prompt, take, where) {
   if (!connected(route)) { open(where); return; }
   if (calling) return toast("Capo is already waiting for the AI.");
   open(where);
-  call(prompt, ({ chats: "chat", advisors: "council" })[where] || "ask").then((text) => { const lines = fell; settle(text); if (lines.length) toast(lines.join(" ")); }).catch((e) => { if (asking) { asking.error = e.message; open(where); } });
+  const task = ({ chats: "chat", advisors: "council" })[where] || "ask";
+  call(prompt, task).then((text) => { const lines = fell, calls = tried; settle(text, task, calls); if (lines.length) toast(lines.join(" ")); }).catch((e) => { logCalls(task, tried); if (asking) { asking.error = e.message; open(where); } });
 }
-function settle(text) {
+function settle(text, task, calls) {
   const why = asking.take(text);
+  if (calls) logCalls(task, calls, why ? { outcome: "failed", why: MENDS.unread } : null); // airun hook
   if (why) { asking.error = why; open(asking.where); return; }
   const where = asking.where; asking = null; save(); open(where);
 }

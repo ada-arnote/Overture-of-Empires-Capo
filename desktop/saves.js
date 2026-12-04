@@ -8,7 +8,8 @@ import path from "node:path";
 import { renameHard } from "./files.js";
 
 // The kinds of save the pages make today. Anything else is refused.
-export const KINDS = Object.freeze(["table", "story", "campaign", "ledger", "scenario", "theme"]);
+// ailog: a game's AI log, counts only (site/airun.js), written by Save the log in the AI desk
+export const KINDS = Object.freeze(["table", "story", "campaign", "ledger", "scenario", "theme", "ailog"]);
 export const MAX_BYTES = 2 * 1024 * 1024;
 export const MAX_NAME = 64;
 

@@ -208,7 +208,8 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
         if (kind !== "check" && !a.text.trim() && !a.args.trim()) return a.end === "length" ? fail("cut", "The model spent its whole allowance before writing, as thinking models do. Ask again as a thinking model.") : fail("empty", `${p.name} sent no text back.`);
         const use = { in: Number(a.sent) || Math.ceil((prompt.length + system.length) / 4), out: Number(a.got) || Math.ceil((a.text || a.args).length / 4), cached: Number(cached) || 0 };
         await count(p.id, use);
-        return { text: a.text, ...(tool && { args: a.args }), end: a.end, usage: use, model: named || model, ms: now() - t0 };
+        const est = { in: !Number(a.sent), out: !Number(a.got) }; // which counts are the estimate, for the game's AI log
+        return { text: a.text, ...(tool && { args: a.args }), end: a.end, usage: use, ...((est.in || est.out) && { est }), model: named || model, ms: now() - t0 };
       } catch (e) {
         if (ctl.signal.aborted) return stopped();
         return fail("other", `${p.name}: ${String(e?.message || e).slice(0, 200)}`);
