@@ -6,7 +6,7 @@
 // to send to, and a button, so the game is played the same with a keyboard or a screen reader.
 // Beside them: the attacks under way, yours to call back and a rival's to answer; Find me, which shows and says where your land is;
 // five tips that follow your first minute; and, at the end, your figures and every leading nation's share over the game, read back from the moves.
-import { ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } from "../src/games/inch/live.js";
+import { ARC as ARC0, CARDS as CARDS0, DRIES as DRIES0, EASE as EASE0, INKS as INKS0, LOW as LOW0, MARKS as MARKS0, NONE as NONE0, PACT as PACT0, PCTS as PCTS0, PLACES as PLACES0, RIVALS as RIVALS0, SAFE as SAFE0, TICK_MS as TICK_MS0, ageOf as ageOf0, agesOf as agesOf0, apart as apart0, bordersOf as bordersOf0, cardDue as cardDue0, cityPrice as cityPrice0, dryRank as dryRank0, driedOf as driedOf0, gainOf as gainOf0, goalOf as goalOf0, inkOf as inkOf0, landingPrice as landingPrice0, landings as landings0, liveMovesOf as liveMovesOf0, markDue as markDue0, markOf as markOf0, maxOf as maxOf0, pactIn as pactIn0, pactOn as pactOn0, pactWhy as pactWhy0, rangeOf as rangeOf0, recallLoss as recallLoss0, recallable as recallable0, shores as shores0, wetAt as wetAt0, wetOf as wetOf0 } from "../src/games/inch/live.js";
 import { inch, liveBoardFor } from "../src/games/inch/rules.js";
 import { terms } from "../src/games/inch/lesson.js";
 import { createMatch } from "../src/core/index.js";
@@ -19,6 +19,19 @@ import { ledger, note, title } from "./ledger.js";
 import { clearFronts, frontsOf, showFronts } from "./inchfronts.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { wording } from "./words.js";
+
+// rules shelf: the live engine's figures and helpers for the version the game on the table plays: today's, or the one frozen
+// beside an older version's rules (src/shelf/inch, game.frozen.live), so an old real-time game is shown by its own rules.
+// What an older engine lacks keeps today's (ARC, only in words).
+const NOW = { ARC: ARC0, CARDS: CARDS0, DRIES: DRIES0, EASE: EASE0, INKS: INKS0, LOW: LOW0, MARKS: MARKS0, NONE: NONE0, PACT: PACT0, PCTS: PCTS0, PLACES: PLACES0, RIVALS: RIVALS0, SAFE: SAFE0, TICK_MS: TICK_MS0, ageOf: ageOf0, agesOf: agesOf0, apart: apart0, bordersOf: bordersOf0, cardDue: cardDue0, cityPrice: cityPrice0, dryRank: dryRank0, driedOf: driedOf0, gainOf: gainOf0, goalOf: goalOf0, inkOf: inkOf0, landingPrice: landingPrice0, landings: landings0, liveMovesOf: liveMovesOf0, markDue: markDue0, markOf: markOf0, maxOf: maxOf0, pactIn: pactIn0, pactOn: pactOn0, pactWhy: pactWhy0, rangeOf: rangeOf0, recallLoss: recallLoss0, recallable: recallable0, shores: shores0, wetAt: wetAt0, wetOf: wetOf0 };
+let ARC = ARC0, CARDS = CARDS0, DRIES = DRIES0, EASE = EASE0, INKS = INKS0, LOW = LOW0, MARKS = MARKS0, NONE = NONE0, PACT = PACT0, PCTS = PCTS0, PLACES = PLACES0, RIVALS = RIVALS0, SAFE = SAFE0, TICK_MS = TICK_MS0, ageOf = ageOf0, agesOf = agesOf0, apart = apart0, bordersOf = bordersOf0, cardDue = cardDue0, cityPrice = cityPrice0, dryRank = dryRank0, driedOf = driedOf0, gainOf = gainOf0, goalOf = goalOf0, inkOf = inkOf0, landingPrice = landingPrice0, landings = landings0, liveMovesOf = liveMovesOf0, markDue = markDue0, markOf = markOf0, maxOf = maxOf0, pactIn = pactIn0, pactOn = pactOn0, pactWhy = pactWhy0, rangeOf = rangeOf0, recallLoss = recallLoss0, recallable = recallable0, shores = shores0, wetAt = wetAt0, wetOf = wetOf0, engine = NOW;
+/** Read the engine of a game's version: called for each game the table shows. */
+export function engineOf(game) {
+  const L = game?.frozen?.live || NOW;
+  if (L === engine) return;
+  engine = L;
+  ({ ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } = { ...NOW, ...L });
+}
 
 const SEA = [64, 104, 128], DRY = [238, 232, 216], LAND = [[214, 204, 170], [206, 198, 162], [220, 210, 178]], HILL = [178, 160, 128], GLYPH = ["well", "quay", "watch", "archive"];
 const SPEEDS = [0.5, 1, 2, 4], STEPS = [[0.25, "A quarter of the way to the goal"], [0.5, "Halfway to the goal"], [0.75, "Three quarters of the way to the goal"], [0.9, "Nearly at the goal"]];
@@ -53,7 +66,7 @@ const held2 = (T) => lesson?.pace(T) === "hold";
 const views = new WeakMap();
 /** A position as this browser's person sees it: in a game for two, their own seat is `human`. */
 export const view = (p) => { if (!p?.people || !net || net.seat === p.human) return p; if (!views.has(p)) views.set(p, Object.freeze({ ...p, human: net.seat })); return views.get(p); };
-const pos = (T) => view(T.match.position);
+const pos = (T) => { engineOf(T.match.game); return view(T.match.position); };
 /** An order of this browser's person: in a game for two it names its seat and goes to the live table (or, played on alone, to the table here). */
 const act = (T, m) => { const p = T.match.position; if (!p.people) return T.play(m); if (net && !net.alone) return void net.order(m); return T.play({ ...m, by: net ? net.seat : p.human }); };
 const keepTips = () => { try { localStorage.setItem(TIPS_KEY, tips ? "on" : "off"); } catch { /* the tips still work for this visit */ } };
@@ -656,7 +669,7 @@ export const stats = (p, s) => (p.over ? [["Strength", p.troops[s]], ...(p.ink.s
 function figures(T) {
   const m = T.match, p = view(m.position), h = p.human, host = $("sheet-body").firstElementChild, old = $("chart");
   if (!host || !p.over || !old) return;
-  const wrap = el("section", undefined, "live-end"), wait = el("p", "Reading the game back for your figures.", "live-info"), again = createMatch(inch, { seed: m.seed, options: m.options });
+  const wrap = el("section", undefined, "live-end"), wait = el("p", "Reading the game back for your figures.", "live-info"), again = createMatch(m.game, { seed: m.seed, options: m.options });
   const st = { orders: 0, sent: 0, back: 0, took: 0, lost: 0, best: 0, bestAt: 0, top: 0, ended: [], outAt: -1, series: [] }, every = Math.max(2, Math.ceil(p.tick / 240));
   let k = 0, last = -every;
   old.hidden = true;
@@ -769,7 +782,7 @@ export const leave = () => {
   paused = false; held = null; home = aim = drawn = ""; band = 0; rowsOf.clear(); $("leaders")?.replaceChildren();
   runRows.clear(); box?.runs.replaceChildren(); foes = new Set(); told.clear(); struck = 0; found = 0; tip = 0; if (box) box.guide.hidden = true;
 };
-export const liveGoal = goalOf, liveLand = wetOf;
+export const liveGoal = (p) => goalOf(p), liveLand = (p) => wetOf(p);
 /** A stretch of the clock in words: "a minute", "30 seconds", "2 minutes". */
 const span = (t) => (t === 120 ? "a minute" : t % 120 ? `${t / 2} seconds` : `${t / 120} minutes`);
 const clockOf = (tick) => `${Math.floor(tick / 120)}:${String(Math.floor((tick / 2) % 60)).padStart(2, "0")}`;

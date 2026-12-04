@@ -8,6 +8,8 @@
 import { Refusal, canon, createMatch, openSave, readOptions } from "../src/core/index.js";
 import { DELAY, FRAME_MS, createLockstep } from "../src/core/lockstep.js";
 import { DEALT } from "../src/core/session.js";
+import { heldOf } from "../src/core/line.js";
+import { shelved } from "../src/core/match.js";
 import { inch } from "../src/games/inch/rules.js";
 import { LIVE_ADDRESSES } from "./config.js";
 import { makeLink, newId, readLink } from "./link.js";
@@ -32,17 +34,24 @@ const useNetLine = () => (game ? handle(game).line() : "");
 const keepSide = (seed, side) => { try { localStorage.setItem(SIDE_KEY, JSON.stringify({ seed, side })); } catch { /* the seat is then asked of the other browser */ } };
 const sideOf = (seed) => { try { const k = JSON.parse(localStorage.getItem(SIDE_KEY) || "null"); return k?.seed === seed ? k.side : null; } catch { return null; } };
 
+// rules shelf: each live game keeps the version of the rules it is played in (g.rules): today's, or an older one from the shelf for a
+// game brought back from an old save or opened from an old invitation. Its live engine and its bots are that version's (the rules
+// read their own live.js), and the greeting offers that version only, so both browsers play it or live play stops before any move.
+/** The game object for a version of An Inch of Ink this copy holds (the engine's shelf), or null. */
+const rulesAt = (version) => (version === undefined || version === inch.version ? inch : shelved(inch.id, String(version)));
 /** The live table for one game: made once, kept across dropped connections, so promised secrets stay promised. */
 function lockFor(g) {
+  const rules = g.rules || inch;
   g.lock ??= createLockstep({
-    side: g.side, secret, game: inch, options: g.options, now: () => performance.now(),
+    side: g.side, secret, game: rules, options: g.options, now: () => performance.now(),
+    ...(rules === inch ? {} : { held: (id) => heldOf(id).filter((x) => x.version === rules.version) }),
     match: () => (g.m && T.match === g.m && !T.demo ? g.m : null), // the game on the table, while it is this one
     clock: (m) => m.position.phase === "play" && !m.position.over,
     play: (mv, salt) => { try { T.flow(mv, salt); return true; } catch (e) { if (e instanceof Refusal) return false; throw e; } },
-    dealt: (seed) => { g.seed = seed; keepSide(seed, g.side); g.m = createMatch(inch, { seed, options: g.options }); T.begin(g.m, ["you"]); toast("Dealt live: both browsers drew the map together. Choose where to start."); },
+    dealt: (seed) => { g.seed = seed; keepSide(seed, g.side); g.m = createMatch(rules, { seed, options: g.options }); T.begin(g.m, ["you"]); toast("Dealt live: both browsers drew the map together. Choose where to start."); },
     adopt: (save) => {
-      const m = openSave(save, [inch]).match;
-      if (canon(m.options) !== canon(g.options) || !m.seed.startsWith(DEALT)) throw new Refusal("live", "the other browser sent another game");
+      const m = openSave(save, [rules]).match;
+      if (m.game !== rules || canon(m.options) !== canon(g.options) || !m.seed.startsWith(DEALT)) throw new Refusal("live", "the other browser sent another game");
       g.seed = m.seed; g.m = m; keepSide(m.seed, g.side);
       T.begin(m, ["you"]);
       toast(`${wording().keeper} took the game from your friend's, where it stands now.`);
@@ -180,7 +189,7 @@ async function invite() {
   if (!canLive()) { toast(`${wording().keeper} cannot play live.`); return; }
   const p = T.match?.position;
   if (!p?.live) return;
-  if (!p.people) game = { id: newId(), side: "host", seat: 0, options: { ...T.match.options, people: 2 }, seed: null, m: null, lock: null, alone: false };
+  if (!p.people) game = { id: newId(), side: "host", seat: 0, options: { ...T.match.options, people: 2 }, seed: null, m: null, lock: null, alone: false, rules: T.match.game };
   else if (!game || game.m !== T.match || game.alone || game.lock?.stopped) return;
   const g = game, box = el("div", undefined, "stack"), say = el("p", "Making the invitation...");
   box.append(say);
@@ -191,7 +200,8 @@ async function invite() {
   try {
     await pc.setLocalDescription(await pc.createOffer());
     await gathered(pc);
-    const terms = new TextEncoder().encode(canon({ v: V, options: g.options, seed: g.seed, side: g.side }));
+    // rules shelf: an invitation to a game in an older version names it (today's needs no name, as before)
+    const terms = new TextEncoder().encode(canon({ v: V, options: g.options, seed: g.seed, side: g.side, ...((g.rules || inch) === inch ? {} : { version: g.rules.version }) }));
     url = `${(await makeLink("inch", g.id, terms)).replace("#t=", "#i=")}&o=${blobOf(await makeLink("inch", g.id, await squeeze(pc.localDescription.sdp)))}`;
   } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : `${wording().keeper} could not make an invitation for live play.`; } return; }
   if (wire !== w) return;
@@ -234,9 +244,11 @@ async function readInvite(i, o) {
   let t;
   try { t = JSON.parse(new TextDecoder().decode(await l.open(""))); } catch (e) { if (e instanceof Refusal) throw e; throw new Refusal("live", "that invitation is broken"); }
   if (t?.v !== V || !["host", "guest"].includes(t.side) || (t.seed !== null && (typeof t.seed !== "string" || !t.seed.startsWith(DEALT)))) throw new Refusal("live", "that invitation is from another version of this game");
-  const options = readOptions(inch, t.options);
+  const rules = typeof t.version === "string" || t.version === undefined ? rulesAt(t.version) : null;
+  if (!rules) throw new Refusal("version", `that invitation needs version ${String(t.version).slice(0, 20)} of An Inch of Ink; this copy has ${inch.version}`);
+  const options = readOptions(rules, t.options);
   if (options.people !== 2 || canon(options) !== canon(t.options)) throw new Refusal("live", "that invitation is not for a live game");
-  return { id: l.id, options, seed: t.seed, side: t.side, o };
+  return { id: l.id, options, seed: t.seed, side: t.side, o, rules };
 }
 /** A page opened from an invitation. One for a game already open in another tab of this browser is handed to that tab. */
 async function arrive(hash) {
@@ -265,7 +277,7 @@ function ask(inv) {
 }
 async function reply(inv, box) {
   const side = inv.side === "host" ? "guest" : "host";
-  if (!game || game.seed !== inv.seed || inv.seed === null || game.alone || game.lock?.stopped) game = { id: inv.id, side, seat: side === "host" ? 0 : 1, options: inv.options, seed: inv.seed, m: null, lock: null, alone: false };
+  if (!game || game.seed !== inv.seed || inv.seed === null || game.alone || game.lock?.stopped) game = { id: inv.id, side, seat: side === "host" ? 0 : 1, options: inv.options, seed: inv.seed, m: null, lock: null, alone: false, rules: inv.rules };
   else game.id = inv.id;
   const g = game, pc = fresh(), w = wire, say = el("p", "Making your reply...");
   pc.addEventListener("datachannel", (e) => { if (wire === w) channel(e.channel); });
@@ -304,12 +316,12 @@ export function begun(table) {
   if (!p?.people) { if (game && !table.demo) { end(); game = null; useNet(null); } return; }
   if (game?.seed === table.match.seed) {
     // the same game brought back as another copy (Continue, a file): this side's live table starts afresh, and the next join takes the friend's game
-    if (game.m !== table.match) { end(); game.lock = null; game.m = table.match; }
+    if (game.m !== table.match) { end(); game.lock = null; game.m = table.match; game.rules = table.match.game; }
     useNet(handle(game));
     return;
   }
   end();
   const side = sideOf(table.match.seed) || "host";
-  game = { id: newId(), side, seat: side === "host" ? 0 : 1, options: table.match.options, seed: table.match.seed, m: table.match, lock: null, alone: false };
+  game = { id: newId(), side, seat: side === "host" ? 0 : 1, options: table.match.options, seed: table.match.seed, m: table.match, lock: null, alone: false, rules: table.match.game };
   useNet(handle(game));
 }

@@ -14,7 +14,8 @@
 // The rules shelf (src/shelf): a frozen copy of each older rules version, so an old save or link plays on under its own rules
 // and a shared table can run the newest version both sides hold. Each frozen file is the tag's bytes with one line added at
 // the top and its import paths changed (to its own frozen neighbours, or to today's file where that is byte for byte the
-// tag's). src/shelf/frozen.json keeps each file's hash; npm run check stops when one differs (shelfStale).
+// tag's). src/shelf/frozen.json keeps each file's hash; npm run check stops when one differs (shelfStale). Each game's bot from
+// the same tag is frozen the same way beside its rules, and the shelf index hands it to the page as game.frozen.bot (shelfIndex).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -159,28 +160,51 @@ export async function freeze(root, tag) {
     const today = (await import(pathToFileURL(path.join(root, rules)).href))[id];
     if (today?.version === v) continue;
     const base = `src/shelf/${id}/v${v}`, place = (p) => (p.startsWith(`src/games/${id}/`) ? `${base}/${p.slice(`src/games/${id}/`.length)}` : `${base}/src/${p.slice(4)}`);
-    const todo = [rules], seen = new Set();
-    while (todo.length) {
+    // the bot beside the rules, from the same tag, so an old game against bots is played by the bot made for its rules
+    // (after the rules, and outside their hash: a bot may read today's src/core, the engine that plays every version)
+    const bot = `src/games/${id}/bot.js`, seen = new Set(), todo = [];
+    for (const [start, strict] of [[rules, true], ...(at(bot) && !shareable(bot) ? [[bot, false]] : [])]) for (todo.push(start); todo.length; ) {
       const p = todo.pop();
       if (seen.has(p)) continue;
       seen.add(p);
       const out = place(p), body = rewrite(at(p).toString("utf8"), (spec) => {
         const t = posix.normalize(posix.join(posix.dirname(p), spec));
-        if (t.startsWith("src/core/") && !shareable(t)) throw new Error(`${p} reads ${t}, which changed since ${tag}: freeze it by hand`);
+        if (strict && t.startsWith("src/core/") && !shareable(t)) throw new Error(`${p} reads ${t}, which changed since ${tag}: freeze it by hand`);
         const dest = t.startsWith("src/core/") || shareable(t) ? t : (todo.push(t), place(t)), r = posix.relative(posix.dirname(out), dest);
         return r.startsWith(".") ? r : `./${r}`;
       });
-      const lines = body.split("\n"), marked = [lines[0], frozenMark(id, v, tag, p), ...lines.slice(1)].join("\n");
+      const lines = body.split("\n"), marked = [lines[0], frozenMark(id, v, tag, p), ...lines.slice(1)].join("\n"), key = out.slice("src/shelf/".length);
+      if (kept[key] && existsSync(path.join(root, out))) continue; // frozen already: a frozen file is never written again
       mkdirSync(path.join(root, posix.dirname(out)), { recursive: true });
       writeFileSync(path.join(root, out), marked);
-      kept[out.slice("src/shelf/".length)] = { from: `${tag}:${p}`, sha256: sha8(marked) };
+      kept[key] = { from: `${tag}:${p}`, sha256: sha8(marked) };
       done.push(out);
     }
-    const vs = shelfOf(root)[id], name = (x) => `v${x}`;
-    writeFileSync(path.join(root, `src/shelf/${id}/index.js`), ["// SPDX-License-Identifier: AGPL-3.0-or-later", `// The rules shelf for ${id}: each older version, frozen (src/shelf/index.js). Made by node tools/manifest.mjs --freeze.`, `import { shelve } from "../../core/match.js";`, ...vs.map((x) => `import { ${id} as ${name(x)} } from "./${name(x)}/rules.js";`), "", `export const VERSIONS = shelve(${vs.map(name).join(", ")});`, ""].join("\n"));
+    await shelfIndex(root, id);
   }
   writeFileSync(path.join(root, FROZEN), JSON.stringify(Object.fromEntries(Object.entries(kept).sort(([a], [b]) => (a < b ? -1 : 1))), null, 1) + "\n");
   return done;
+}
+
+/**
+ * Write src/shelf/<id>/index.js: it shelves every version there, and gives each the other modules frozen beside its rules
+ * (its bot; inch's live engine) as game.frozen, { bot: { choose, thinking, ... }, live: { ... } }, which the game's page reads
+ * for a game at that version (site/table.js, site/inchlive.js). Not enumerable, so the game object reads as before.
+ */
+export async function shelfIndex(root, id) {
+  const vs = shelfOf(root)[id], name = (x) => `v${x}`, imports = [], dress = [];
+  for (const x of vs) {
+    const dir = path.join(root, `src/shelf/${id}/${name(x)}`), parts = [];
+    for (const f of readdirSync(dir).filter((f) => f.endsWith(".js") && f !== "rules.js").sort()) {
+      const part = f.slice(0, -3), names = Object.keys(await import(pathToFileURL(path.join(dir, f)).href)).sort();
+      if (!/^[a-z]\w*$/i.test(part) || !names.length) continue;
+      imports.push(`import { ${names.map((n) => `${n} as ${name(x)}_${part}_${n}`).join(", ")} } from "./${name(x)}/${f}";`);
+      parts.push(`${part}: Object.freeze({ ${names.map((n) => `${n}: ${name(x)}_${part}_${n}`).join(", ")} })`);
+    }
+    if (parts.length) dress.push(`Object.defineProperty(${name(x)}, "frozen", { value: Object.freeze({ ${parts.join(", ")} }) });`);
+  }
+  const about = dress.length ? ["// Each version also carries what was frozen beside its rules, as game.frozen: its bot, which plays an old game against", "// bots (site/table.js), and any other module of the game's own, such as inch's live engine (site/inchlive.js)."] : [];
+  writeFileSync(path.join(root, `src/shelf/${id}/index.js`), ["// SPDX-License-Identifier: AGPL-3.0-or-later", `// The rules shelf for ${id}: each older version, frozen (src/shelf/index.js). Made by node tools/manifest.mjs --freeze.`, ...about, `import { shelve } from "../../core/match.js";`, ...vs.map((x) => `import { ${id} as ${name(x)} } from "./${name(x)}/rules.js";`), ...imports, "", `export const VERSIONS = shelve(${vs.map(name).join(", ")});`, ...dress, ""].join("\n"));
 }
 
 /** Whether every frozen file is as it was frozen: empty when it is, else one line for each that is not. */

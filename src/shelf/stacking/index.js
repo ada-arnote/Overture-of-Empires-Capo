@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The rules shelf for stacking: each older version, frozen (src/shelf/index.js). Made by node tools/manifest.mjs --freeze.
+// Each version also carries what was frozen beside its rules, as game.frozen: its bot, which plays an old game against
+// bots (site/table.js), and any other module of the game's own, such as inch's live engine (site/inchlive.js).
 import { shelve } from "../../core/match.js";
 import { stacking as v3 } from "./v3/rules.js";
+import { STEPS as v3_bot_STEPS, STEP_OF as v3_bot_STEP_OF, TIERS as v3_bot_TIERS, askOf as v3_bot_askOf, choose as v3_bot_choose, deciding as v3_bot_deciding, drain as v3_bot_drain, hinting as v3_bot_hinting, reviewing as v3_bot_reviewing, thinking as v3_bot_thinking, why as v3_bot_why } from "./v3/bot.js";
+import { DROP as v3_search_DROP, MOVE as v3_search_MOVE, SLING as v3_search_SLING, STRIKE as v3_search_STRIKE, SWAP as v3_search_SWAP, TOPPLE as v3_search_TOPPLE, TUNE as v3_search_TUNE, WIN as v3_search_WIN, WORTH as v3_search_WORTH, attacked as v3_search_attacked, evaluate as v3_search_evaluate, flat as v3_search_flat, inDanger as v3_search_inDanger, legal as v3_search_legal, make as v3_search_make, moveOf as v3_search_moveOf, moves as v3_search_moves, think as v3_search_think, thinking as v3_search_thinking, unmake as v3_search_unmake } from "./v3/search.js";
 
 export const VERSIONS = shelve(v3);
+Object.defineProperty(v3, "frozen", { value: Object.freeze({ bot: Object.freeze({ STEPS: v3_bot_STEPS, STEP_OF: v3_bot_STEP_OF, TIERS: v3_bot_TIERS, askOf: v3_bot_askOf, choose: v3_bot_choose, deciding: v3_bot_deciding, drain: v3_bot_drain, hinting: v3_bot_hinting, reviewing: v3_bot_reviewing, thinking: v3_bot_thinking, why: v3_bot_why }), search: Object.freeze({ DROP: v3_search_DROP, MOVE: v3_search_MOVE, SLING: v3_search_SLING, STRIKE: v3_search_STRIKE, SWAP: v3_search_SWAP, TOPPLE: v3_search_TOPPLE, TUNE: v3_search_TUNE, WIN: v3_search_WIN, WORTH: v3_search_WORTH, attacked: v3_search_attacked, evaluate: v3_search_evaluate, flat: v3_search_flat, inDanger: v3_search_inDanger, legal: v3_search_legal, make: v3_search_make, moveOf: v3_search_moveOf, moves: v3_search_moves, think: v3_search_think, thinking: v3_search_thinking, unmake: v3_search_unmake }) }) });

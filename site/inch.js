@@ -7,7 +7,7 @@ import { $, NAMES, PAPER, RGB, createTable, radio, toast } from "./table.js";
 import { hexBoard } from "./hexboard.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { wording } from "./words.js";
-import { board as liveBoard, continueText, ending as liveEnding, hold as liveHold, key as liveKey, leave as liveLeave, lineOf as liveLine, liveGoal, liveLand, nudge, panel as livePanel, record, rules as liveRules, seen as liveSeen, stats as liveStats, summary as liveSummary, time as liveTime, view } from "./inchlive.js";
+import { board as liveBoard, continueText, ending as liveEnding, engineOf as liveEngine, hold as liveHold, key as liveKey, leave as liveLeave, lineOf as liveLine, liveGoal, liveLand, nudge, panel as livePanel, record, rules as liveRules, seen as liveSeen, stats as liveStats, summary as liveSummary, time as liveTime, view } from "./inchlive.js";
 import { begun as liveBegun, inchPlay } from "./inchplay.js";
 // inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
 import { LESSON } from "./inchlesson.js";
@@ -21,7 +21,7 @@ const CITIES = { key: "cities", label: "Cities", note: "Spend strength on a city
 
 const offers = (T) => (T.ready() ? T.match.legal().filter((m) => m.do === "pour") : []);
 const offer = (T) => offers(T).find((m) => m.to === target && m.share === share);
-const outcome = (T, m) => inch.apply(T.match.position, m).events[0];
+const outcome = (T, m) => T.match.game.apply(T.match.position, m).events[0]; // rules shelf: an old game by its own rules
 
 function aim(T, i) {
   if (!T.ready()) return undefined;
@@ -132,7 +132,7 @@ const table = createTable({
     coda: "Coda: legacy campaigns, coming soon.\nPlay a run of games where each one changes the next: the map, the rules and the pieces carry the marks of what happened. Start from a premade legacy story, one shared by other players, or design your own with an AI assistant. Campaigns can always be played on without AI.",
   },
   switches: [], // all of Custom's switches are choices above, so each shows only with the clock it belongs to
-  fresh: (T) => { liveLeave(); liveHold(T); liveBegun(T); },
+  fresh: (T) => { liveEngine(T.match.game); liveLeave(); liveHold(T); liveBegun(T); }, // rules shelf: the live engine of the game's version first
   more: record,
   rules: (classic, p) => (p ? p.live : classic || style === "ours") ? liveRules(p, !p && style === "ours") : ((p ? p.rule.growth === "rising" : classic) ? ["Your strength is one pool. The number on your tower shows it. It grows every turn: 3, and 1 for every 3 cells you hold, and a little more each round for everyone.", `${wording().Tap} empty land or a rival, or choose it in the list, then choose how much to pour: the cells you would take light up. What is left comes back to you.`, "Hills cost 2, other ground 1. A rival's land costs more when they hold a lot of strength on little land.", "The tower only shows whose land it is. If it is taken it moves.", "Reach the gold mark on the bar to win. If nobody has after 40 rounds, the most land wins.", "Whoever moves first changes every round. With three, the order of each round is drawn.", "Keys: 1 to 4 choose how much, Tab and arrows choose where, Enter pours, W waits, U takes back."] : ["Your strength is one pool. The number on your tower shows it. It grows every turn: land grows it, and saving a little more.", `${wording().Tap} empty land or a rival, or choose it in the list, then choose how much to pour: the cells you would take light up. What is left comes back to you.`, "Hills cost 2, other ground 1. A cell with four of yours around it costs half.", "A rival's land costs more when they hold a lot of strength on little land. A home costs 3 more.", "Land cut off from your tower falls at the start of your turn. If your tower is taken, it moves to your largest piece of land.", "Reach the gold mark on the bar to win, or hold the most land after the last round. Whoever moves first changes every round.", "Keys: 1, 2, 3 choose how much, Tab and arrows choose where, Enter pours, W waits, U takes back."]),
 });

@@ -524,7 +524,8 @@ export function createTable(G) {
     let move;
     if (T.demo) move = G.choose(T.match.position, dice, "easy");
     else {
-      const t = G.thinking(T.match.position, dice, T.kinds[T.match.turn]);
+      // rules shelf: a game at an older version is played by the bot frozen beside its rules (src/shelf, game.frozen.bot)
+      const t = (T.match.game.frozen?.bot || G).thinking(T.match.position, dice, T.kinds[T.match.turn]);
       for (let slice = performance.now(); ;) {
         const s = t.next();
         if (s.done) { move = s.value; break; }

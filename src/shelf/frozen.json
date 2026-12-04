@@ -1,15 +1,31 @@
 {
+ "banners/v8/bot.js": {
+  "from": "v0.10.13:src/games/banners/bot.js",
+  "sha256": "8da60623ed5829f067a5c359df216061dbb52aa60c8500556df89127d460dd2f"
+ },
  "banners/v8/rules.js": {
   "from": "v0.10.13:src/games/banners/rules.js",
   "sha256": "f650cdeb587040e607b9ffe15935b80d5919916531b23b4d90c57232f6cc0f9a"
+ },
+ "fable/v8/bot.js": {
+  "from": "v0.10.13:src/games/fable/bot.js",
+  "sha256": "883892b539d4a86e0d4ad4bc8b8ac205f1a11db233e4afc542e498e1bb5a0cab"
  },
  "fable/v8/rules.js": {
   "from": "v0.10.13:src/games/fable/rules.js",
   "sha256": "e51fd391541d8cb51b630a2045ad0cef5487614fdb412f78485d9965cd489910"
  },
+ "garden/v1/bot.js": {
+  "from": "v0.10.13:src/games/garden/bot.js",
+  "sha256": "a532f99e36fb171b52b60b2c0ecacca1b89c1b49d04ff33a2fed9ec170b488f3"
+ },
  "garden/v1/rules.js": {
   "from": "v0.10.13:src/games/garden/rules.js",
   "sha256": "0c8841bd43037df00c7c3341293236e6d5c3b27078955090da20d7d084f00c3d"
+ },
+ "inch/v12/bot.js": {
+  "from": "v0.10.13:src/games/inch/bot.js",
+  "sha256": "4f6dc73815cb71f0a14555a6dea3d911934c709af4bdfb7193b1fd8168291d83"
  },
  "inch/v12/live.js": {
   "from": "v0.10.13:src/games/inch/live.js",
@@ -19,13 +35,29 @@
   "from": "v0.10.13:src/games/inch/rules.js",
   "sha256": "e5f7a9242a6364547db51fde3ddc93015ce31b60bc4b357b35eb88336adff288"
  },
+ "margins/v2/bot.js": {
+  "from": "v0.10.13:src/games/margins/bot.js",
+  "sha256": "72fe29980bae416fe238b0434c1ae1981d533d97b401fda36a61ac993856e36b"
+ },
  "margins/v2/rules.js": {
   "from": "v0.10.13:src/games/margins/rules.js",
   "sha256": "82a2b443317139cff688010fdf1b043f7fbd7eb20ae65de29c31c2978282f78f"
  },
+ "stacking/v3/bot.js": {
+  "from": "v0.10.13:src/games/stacking/bot.js",
+  "sha256": "13631ae5306d3a77f676cdf933b9f7ca8aa7fc48a86d83250a0129cc62962488"
+ },
  "stacking/v3/rules.js": {
   "from": "v0.10.13:src/games/stacking/rules.js",
   "sha256": "902f641265ad911de4e8ab706ca4962dfbe3cb9a12f0e4199c915d827eccd81d"
+ },
+ "stacking/v3/search.js": {
+  "from": "v0.10.13:src/games/stacking/search.js",
+  "sha256": "e3eac3624ea33294d4d990da0a87a2e37c320a131cd56ee8004c35260a5b4220"
+ },
+ "tile/v1/bot.js": {
+  "from": "v0.10.13:src/games/tile/bot.js",
+  "sha256": "638fe76b1bba039640b4970690142ca10b6a1b5f5194bea44b0fa66c7ae7ee46"
  },
  "tile/v1/rules.js": {
   "from": "v0.10.13:src/games/tile/rules.js",
