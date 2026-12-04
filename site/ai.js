@@ -11,6 +11,8 @@ import { bridge as pageBridge } from "./bridge.js";
 import { scrub as scrubKeys } from "./scrub.js";
 import { formatOf, linesFrom, toolOf } from "../src/story/replyform.js";
 import { SHAPES, splitEvents } from "../src/story/wire.js";
+// airun hook: the app's token estimate, shared with this game's AI log and tools/prompt-bench.mjs
+import { tokensOf } from "../src/story/airun.js";
 // mcp and plugins hook: the bridge to the player's own AI app, and data-only plugins (site/aimore.js)
 import { aiMore, bridgeAsk, bridgePart, deskPart, pluginPart, voiceNow } from "./aimore.js";
 // guide hook (ruling 153.8): Choose an AI, the guide to the services, free routes first (site/aiguide.js)
@@ -238,7 +240,7 @@ async function shellOnce(c, o, r, kind) {
   if (c.signal?.aborted) throw stopped(c.signal.reason === "time" ? "time" : "stop");
   if (!got || typeof got !== "object") throw fail("empty", `${c.p.name} sent no text back.`);
   if (got.error) throw fail(got.kind || "other", scrub(String(got.error)), { wait: Number(got.wait) || 0 });
-  const a = { text: String(got.text || ""), args: String(got.args || ""), thinking: 0, end: got.end || "", sent: got.usage?.in || 0, got: got.usage?.out || 0, cached: got.usage?.cached || 0, logged: true };
+  const a = { text: String(got.text || ""), args: String(got.args || ""), thinking: 0, end: got.end || "", sent: got.usage?.in || 0, got: got.usage?.out || 0, cached: got.usage?.cached || 0, logged: true, est: { in: !!got.est?.in, out: !!got.est?.out } };
   o.onText?.(a);
   return a;
 }
@@ -327,6 +329,7 @@ export async function ask(r, prompt, signal, o = {}) {
       if (falls.length) o.onFall?.(falls);
       return text;
     } catch (e) {
+      if (!e.told) o.onCall?.({ service: presetOf(list[i]).id, model: list[i].model || "", size: 0, tokensIn: 0, tokensOut: 0, estimated: { in: false, out: false }, ms: 0, result: e.kind || "other", at: Date.now() });
       const why = FALLS[e.kind];
       if (i === list.length - 1 || !why || signal?.aborted) {
         if (falls.length) { e.message = `${e.message} ${falls.length === 1 ? "The route before it" : `The ${falls.length} routes before it`} could not answer either.`; e.falls = falls; }
@@ -340,7 +343,7 @@ export async function ask(r, prompt, signal, o = {}) {
 /** One route's call: home is the player's route object (kept, counted), r the route tried (the main one or a backup). */
 async function one(home, r, prompt, signal, o, last) {
   const p = presetOf(r), base = baseOf(r), key = keyOf(r), kind = o.kind || "turn", model = r.model || p.models[0] || "";
-  if (p.bridge) return logged({ p, model, kind, unasked: o.unasked }, () => bridgeAsk(r, key, prompt, signal, { kind, onStatus: o.onStatus })); // mcp hook: the player's own AI app answers, through the bridge they started
+  if (p.bridge) return logged({ p, model, kind, unasked: o.unasked, size: prompt.length, onCall: o.onCall }, () => bridgeAsk(r, key, prompt, signal, { kind, onStatus: o.onStatus })); // mcp hook: the player's own AI app answers, through the bridge they started
   const app = await viaShell();
   if (app && p.plugin) throw fail("blocked", `${p.name} comes from a plugin file, and the app reaches only the services it lists. Choose one of those.`);
   if (!reachable(base)) throw fail("address", addressWrong(base));
@@ -350,11 +353,14 @@ async function one(home, r, prompt, signal, o, last) {
   const fmt = p.tools && home.tools !== false && !home.plain?.[p.id] && kind !== "check" && formatOf(prompt), tool = fmt && toolOf(fmt);
   const c = { p, base, key, model, prompt, signal, tool, unasked: !!o.unasked, stream: !!o.onText && kind !== "check", max: home.loose?.[p.id] ? 0 : allowance(r, kind, !!tool) };
   c.system = voiceNow(kind); // plugins hook: the prose style and tone the player chose, as a system message; wording only
-  let a;
+  let a, t0 = 0;
+  // airun hook: each attempt told to o.onCall as counts only (service, model, the prompt's size, tokens, wait, result)
+  const size = prompt.length + c.system.length, tell = (e, result) => { o.onCall?.({ service: p.id, model, size, ...e, ms: Date.now() - t0, result, at: t0 }); };
   for (let tries = 0; !a;) {
-    const t0 = Date.now();
+    t0 = Date.now();
     try { a = app ? await shellOnce(c, o, r, kind) : await once(c, o); } catch (e) {
       note({ at: t0, day: today(), s: SESSION, kind, preset: p.id, model, in: 0, out: 0, cached: 0, ms: Date.now() - t0, result: e.kind || "other", ...(o.unasked && { unasked: true }) });
+      tell({ tokensIn: 0, tokensOut: 0, estimated: { in: false, out: false } }, e.kind || "other"); e.told = true;
       if (e.kind === "limit" && c.max) { c.max = 0; home.loose = { ...home.loose, [p.id]: 1 }; continue; } // ask again without the allowance, and remember
       if (e.kind === "tools" && c.tool) { c.tool = null; home.plain = { ...home.plain, [p.id]: 1 }; continue; } // ask again for plain lines, and remember
       if (!last || !["rate", "busy"].includes(e.kind) || tries >= 3) throw e; // with a backup to come, it is asked at once
@@ -364,15 +370,24 @@ async function one(home, r, prompt, signal, o, last) {
       await (o.sleep || pause)(ms, signal);
       continue;
     }
-    if (!a.logged) note({ at: t0, day: today(), s: SESSION, kind, preset: p.id, model, in: a.sent || Math.ceil((prompt.length + c.system.length) / 4), out: a.got || Math.ceil((a.text || a.args).length / 4), cached: a.cached || 0, ms: Date.now() - t0, result: "ok", ...(o.unasked && { unasked: true }) });
+    if (!a.logged) note({ at: t0, day: today(), s: SESSION, kind, preset: p.id, model, in: a.sent || tokensOf(prompt + c.system), out: a.got || tokensOf(a.text || a.args), cached: a.cached || 0, ms: Date.now() - t0, result: "ok", ...(o.unasked && { unasked: true }) });
   }
+  const used = { tokensIn: a.sent || tokensOf(prompt + c.system), tokensOut: a.got || tokensOf(a.text || a.args), estimated: { in: !a.sent || !!a.est?.in, out: !a.got || !!a.est?.out } };
+  try {
+    const text = read(p, c, a, fmt, kind, home, prompt);
+    tell(used, "ok");
+    return text;
+  } catch (e) { tell(used, e.kind || "other"); e.told = true; throw e; }
+}
+/** The reply's text, read and judged; throws filter, cut or empty in plain words. */
+function read(p, c, a, fmt, kind, home, prompt) {
   if (a.end === "filter") throw fail("filter", `${p.name}'s safety filter stopped the reply. Ask again, or choose another model or service.`);
   const text = c.tool && a.args.trim() ? linesFrom(fmt, a.args) : a.text; // a model may answer in plain lines anyway: they are read as they are
   if (kind === "check") return (text || "").trim() || (a.end === "length" ? "(it spent its allowance thinking)" : "(nothing)");
   if (text === null) throw fail("cut", "The AI's structured reply was broken or cut off. Ask again.");
   if (!text.trim()) throw a.end === "length" ? fail("cut", "The model spent its whole allowance before writing, as thinking models do. Tick Thinking model, then ask again.") : fail("empty", `${p.name} sent no text back.`);
   if (a.end === "length" && kind === "turn" && !/\bEND\b/.test(text)) throw fail("cut", "The reply was cut off before its end. Ask again, or tick Thinking model for a longer allowance.");
-  count(home, a.sent || Math.ceil(prompt.length / 4), a.got || Math.ceil(text.length / 4));
+  count(home, a.sent || tokensOf(prompt), a.got || tokensOf(text));
   return text;
 }
 /** The day's calls and tokens on the route object, as the settings show them. */
@@ -384,8 +399,9 @@ function count(r, sent, got) {
 /** A call through the MCP bridge, logged by the page (no tokens are known), and counted as before. */
 async function logged(e, go) {
   const t0 = Date.now(), base = { at: t0, day: today(), s: SESSION, kind: e.kind, preset: e.p.id, model: e.model, cached: 0, ...(e.unasked && { unasked: true }) };
-  try { const text = await go(); note({ ...base, in: 0, out: Math.ceil(text.length / 4), ms: Date.now() - t0, result: "ok" }); return text; }
-  catch (x) { note({ ...base, in: 0, out: 0, ms: Date.now() - t0, result: x.kind || "other" }); throw x; }
+  const tell = (tokensOut, result) => e.onCall?.({ service: e.p.id, model: e.model, size: e.size, tokensIn: result === "ok" ? tokensOf(e.size) : 0, tokensOut, estimated: { in: result === "ok", out: result === "ok" }, ms: Date.now() - t0, result, at: t0 });
+  try { const text = await go(); note({ ...base, in: 0, out: tokensOf(text), ms: Date.now() - t0, result: "ok" }); tell(tokensOf(text), "ok"); return text; }
+  catch (x) { note({ ...base, in: 0, out: 0, ms: Date.now() - t0, result: x.kind || "other" }); tell(0, x.kind || "other"); x.told = true; throw x; }
 }
 
 /** Check connection: lists the service's models (no tokens spent), then asks for one word. Returns { models, said, ms }. */

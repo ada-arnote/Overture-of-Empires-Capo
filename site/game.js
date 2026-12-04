@@ -21,6 +21,9 @@ import { loadWorld, ownerColour, unpackWorld, worldMap } from "./worldmap.js";
 // 3D hook: what stands on the lit map
 import { mapPieces } from "./mappieces.js";
 import { aiPanel, ask, connectBox, connected, loadRoute, onHeld, waitBox, watch } from "./ai.js";
+// airun hook: this game's AI log, each call counted and how it went (site/airun.js); never a prompt or a key
+import { airunHost, logCalls, logRules } from "./airun.js";
+import { MENDS } from "../src/story/airun.js";
 import { sampleReply } from "../src/story/replyform.js";
 import { BUILD, SOURCE_URL, VERSION } from "./config.js";
 // figures hook
@@ -285,7 +288,8 @@ function geo() {
 const X = { order: (o) => order(o), ask: (p, take, where) => askAI(p, take, where), asking: () => asking, askBox: () => askBox(), colour: (c) => colourOf(c) || ownerColour(c), refresh: () => map.refresh(), bar: () => topBar(), g: () => state, geo, name, near: () => [...landNeighbours(state.player), ...seaNeighbours(state.player)], el, button, fmtDate, save: () => save(), toast, sure, open, act: (t) => { state.actions = [...(state.actions || []), t]; save(); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions"); } };
 // keyless hook: what site/keyless.js borrows beyond that: take a turn back, begin again, a turn's mission reports
 Object.assign(X, { back: () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open(null); map.refresh(); }, fresh: () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); }, reports: (t) => missionReports(t, X) });
-aiHost({ g: () => state, geo, route: () => route, most: () => turnAttacks(), order, toast }); // mcp hook: an order an AI app proposes is weighed by the rules and given only when the player accepts it
+aiHost({ g: () => state, geo, route: () => route, most: () => turnAttacks(), order, toast });
+airunHost({ game: () => (state ? { id: state.seed, turn: state.turn, player: state.player } : null) }); // airun hook: the game in hand, for its AI log // mcp hook: an order an AI app proposes is weighed by the rules and given only when the player accepts it
 // plugins hook: a scenario pack is several scenarios in one file; each is checked exactly as a single scenario file is
 async function openPack(raw) {
   const pack = checkPack(raw), was = draft.scenario; if (!pack.ok) return toast(pack.why);
@@ -759,6 +763,7 @@ const rulesSeen = () => { try { return localStorage.getItem(RULES_OK) === "1"; }
 function rulesOnly() {
   if (!rulesSeen() && !pending.rulesAsk) { pending.rulesAsk = true; open("actions"); return; }
   try { localStorage.setItem(RULES_OK, "1"); } catch { /* asked again next time */ }
+  if (pending.tried) logRules(); // airun hook: the AI was asked this turn and gave nothing usable
   // orders by card are read; actions in the player's own words wait for a turn told by an AI
   const cards = new Set([...(state.orders || []), ...(state.sends || []), ...(state.plans || []), state.crisis].filter(Boolean).map((x) => x.text));
   const own = pending.actions.filter((a) => !cards.has(a));
@@ -819,26 +824,29 @@ function advance() {
   if (connected(route)) viaAddress();
 }
 // one call to an AI at a time, which can be stopped; ask() gives up when nothing arrives for two minutes
-let calling = null, fell = []; // fell: a line for each route that could not answer the last call, before a backup did
+let calling = null, fell = [], tried = []; // fell: a line for each route that could not answer the last call, before a backup did; tried: each attempt, as counts (airun hook)
 onHeld(toast); // said once a day: the game goes on without the AI calls nobody asked for
 async function call(prompt, kind = "turn") {
   if (calling) throw new Error("Capo is already waiting for the AI.");
-  calling = new AbortController(); fell = [];
+  calling = new AbortController(); fell = []; tried = [];
   const w = watch(route); // the waiting box's clock and the text as it arrives (p5-ai)
   topBar(); if (sheet) open(sheet);
-  try { return await ask(route, prompt, calling.signal, { kind, ...w, onFall: (lines) => { fell = lines; } }); }
+  try { return await ask(route, prompt, calling.signal, { kind, ...w, onFall: (lines) => { fell = lines; }, onCall: (x) => tried.push(x) }); }
   finally { w.done(); calling = null; topBar(); }
 }
 const stopCall = () => calling?.abort("stop");
 async function viaAddress() {
   if (calling) return toast("Capo is already waiting for the AI.");
   pending.error = "";
-  try { const text = await call(pending.prompt); pending.falls = fell; finish(text); } catch (e) { if (pending) { pending.error = e.message; open("actions"); } toast(e.message); }
+  try { const text = await call(pending.prompt); pending.falls = fell; pending.tried = tried; finish(text); } catch (e) { logCalls("turn", tried); if (pending) { pending.tried = true; pending.error = e.message; open("actions"); } toast(e.message); }
 }
 function finish(text) {
   const r = readWorldReply(text, state, (c) => homes.has(c) || custom()?.code === c || !!founded(c) /* round 3 hook */, pending.to, pending.auto, codeOf);
-  if (!r.matched) { pending.error = `That reply is not for this turn: it must start with TURN: ${turnCode(state)}.`; open("actions"); return; }
-  if (!r.events.length) { pending.error = `No event could be read${r.dropped.length ? `: ${r.dropped.slice(0, 3).join("; ")}` : ""}.`; open("actions"); return; }
+  // airun hook: the AI's reply, as the game read it (a sample reply asks no AI and is not logged)
+  const calls = Array.isArray(pending.tried) ? pending.tried : null, end = (outcome, why) => { if (calls) { logCalls("turn", calls, { outcome, why }); pending.tried = true; } };
+  if (!r.matched) { end("failed", MENDS.unmatched); pending.error = `That reply is not for this turn: it must start with TURN: ${turnCode(state)}.`; open("actions"); return; }
+  if (!r.events.length) { end("failed", MENDS.noevents); pending.error = `No event could be read${r.dropped.length ? `: ${r.dropped.slice(0, 3).join("; ")}` : ""}.`; open("actions"); return; }
+  end(r.dropped.length ? "repaired" : "ok", r.dropped.length ? MENDS.dropped(r.dropped.length) : "");
   // moves the AI wrote for the player's country, beyond the orders given by card, are shown for a tick first
   const list = reviewMoves(state, r.moves, pending.actions, geo()).filter((x) => !x.card);
   if (list.length) { pending.review = { r, list }; pending.error = ""; open("actions"); return; }
@@ -1016,10 +1024,12 @@ function askAI(prompt, take, where) {
   if (!connected(route)) { open(where); return; }
   if (calling) return toast("Capo is already waiting for the AI.");
   open(where);
-  call(prompt, ({ chats: "chat", advisors: "council" })[where] || "ask").then((text) => { const lines = fell; settle(text); if (lines.length) toast(lines.join(" ")); }).catch((e) => { if (asking) { asking.error = e.message; open(where); } });
+  const task = ({ chats: "chat", advisors: "council" })[where] || "ask";
+  call(prompt, task).then((text) => { const lines = fell, calls = tried; settle(text, task, calls); if (lines.length) toast(lines.join(" ")); }).catch((e) => { logCalls(task, tried); if (asking) { asking.error = e.message; open(where); } });
 }
-function settle(text) {
+function settle(text, task, calls) {
   const why = asking.take(text);
+  if (calls) logCalls(task, calls, why ? { outcome: "failed", why: MENDS.unread } : null); // airun hook
   if (why) { asking.error = why; open(asking.where); return; }
   const where = asking.where; asking = null; save(); open(where);
 }
