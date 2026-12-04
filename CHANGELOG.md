@@ -4,6 +4,8 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- Contributors: `desktop/test/e2e/all-sets.mjs` starts every game, rule set, expansion alone and fewest and most seats in a real build of the desktop app, plus the Banners campaign and each Capo start, and checks saves reopen from the app's list. All 125 starts work.
+
 ## v0.11.1 (2026-12-03): keyboards, screen readers and phones, from a second check
 
 **Players**
