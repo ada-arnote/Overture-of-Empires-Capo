@@ -10,9 +10,28 @@ export const CHOICES = {
   patterns: [["off", "Off"], ["on", "On"]],
   text: [["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]],
   keys: [["on", "On"], ["off", "Off"]],
+  panel: [["board", "Board first"], ["classic", "Classic panel"]],
 };
 // seat patterns are on unless a player turns them off (accessibility): settings kept before they were (no `v`) do not carry the old "off"
-export const DEFAULTS = { sound: "on", volume: 60, speed: "normal", motion: "system", patterns: "on", text: "normal", keys: "on" }, SETTINGS_V = 2;
+export const DEFAULTS = { sound: "on", volume: 60, speed: "normal", motion: "system", patterns: "on", text: "normal", keys: "on", panel: "board" }, SETTINGS_V = 2;
+
+// Board first (p55): from about 1024 by 600 up, the board has most of the window. A top band holds the bar, the seats and the zoom;
+// the move is a drawer at the right edge that folds to one slim bar along the bottom. These say where, so they are tested in Node.
+export const BOARD_FIRST = { w: 1024, h: 600, edge: 12, fold: 56 };
+/** Is this window laid out board first? Not on a phone or a small window, and not when Settings asks for the Classic panel. */
+export const boardFirst = (w, h, panel = settings.panel) => panel !== "classic" && w >= BOARD_FIRST.w && h >= BOARD_FIRST.h;
+/** The drawer's width on the screen, as table.css draws it: clamp(272px, 20vw, 320px). */
+export const drawerWidth = (w) => Math.round(Math.max(272, Math.min(320, w * 0.2)));
+/**
+ * The part of the window the board is framed in, as { left, right, top, bottom } from each edge: below the top band (top: where the
+ * band ends), clear of the open drawer at the right, or with the drawer folded, clear of the slim bar along the bottom.
+ */
+export function boardRoom(w, h, { top, folded = false }) {
+  const e = BOARD_FIRST.edge;
+  return folded ? { left: e, right: e, top: top + 6, bottom: BOARD_FIRST.fold + 2 * e } : { left: e, right: drawerWidth(w) + 2 * e, top: top + 6, bottom: e };
+}
+/** How much of the window a room leaves the board, from 0 to 1. */
+export const roomShare = (w, h, r) => (Math.max(0, w - r.left - r.right) * Math.max(0, h - r.top - r.bottom)) / (w * h);
 /** How long bots wait, as a share of their usual pace; and how much bigger the words are. Normal is unhurried, so each bot action can be followed (p12). */
 export const PACE = { normal: 1.6, fast: 0.3, instant: 0 }, SCALE = { normal: 1, large: 1.15, larger: 1.3 };
 

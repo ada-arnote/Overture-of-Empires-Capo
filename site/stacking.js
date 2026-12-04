@@ -122,8 +122,8 @@ function panel(T) {
   const list = from === null ? [] : all.filter((m) => sourceOf(m) === from);
   if (!list.some((m) => keyOf(m) === pick)) pick = list.length === 1 ? keyOf(list[0]) : null;
   const danger = threatened(p, p.seat), who = T.solo() ? "Your turn" : `${NAMES[p.seat]}'s turn`;
-  $("status").textContent = skinned(placing ? `${who}: place a stone in your home rows${p.placed[p.seat] ? "" : ", your Lodestone first"}.${p.placed[p.seat] >= PLACE_LEAST ? " You may stop); the rest wait in your pouch." : ""}`
-    : `${who}${danger ? ": your Lodestone is open to a strike. Make it safe." : ". Choose a stone, then what it does."}`;
+  $("status").textContent = skinned(placing ? `${who}: place a stone in your home rows${p.placed[p.seat] ? "" : ", your Lodestone first"}.${p.placed[p.seat] >= PLACE_LEAST ? " You may stop; the rest wait in your pouch." : ""}`
+    : `${who}${danger ? ": your Lodestone is open to a strike. Make it safe." : ". Choose a stone, then what it does."}`);
   radio($("sources"), sources.map((s) => {
     if (s === "swap") return { value: s, label: "Swap sides", note: "take the side that has moved" };
     if (s === "stop") return { value: s, label: "Stop placing", note: "keep the rest in your pouch" };

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZUJEd5w/XrR+tou0kn4sN+ohb+Y5Ek9O380zAXU6EZc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-N62LfG05PkmlVZDODJySnFflH21qOIRFjGsgesqezJM='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The stacking game (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -388,6 +388,53 @@ dialog .restore-list small { font-weight: 400; color: var(--text-2) }
 .sk-field { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 8px } .sk-field label { min-width: 7em }
 .sk-words { width: 100%; border-collapse: collapse; margin: 6px 0 } .sk-words caption { text-align: left; font-weight: 700 } .sk-words th, .sk-words td { padding: 3px 4px; text-align: left } .set .sk-words input { max-width: none; width: 100% }
 .sk-files { display: flex; flex-wrap: wrap; gap: 8px; align-items: center } .sk-out { width: 100%; font-family: ui-monospace, Consolas, monospace }
+
+/* board first (p55): a desktop window gives the board most of the screen. Set by table.js (body.bf) from 1024 by 600 up, unless
+   Settings asks for the Classic panel. A band along the top holds the bar, the seats and the zoom; the move is a drawer at the right
+   edge with the row that ends a move at its foot, and folds to one slim bar along the bottom; the log opens from a one-line ticker.
+   The board is framed in what is left (shell.js boardRoom), so nothing on it lies under a panel. After the rules above on purpose. */
+#ticker { display: none }
+body.bf { --bf-d: clamp(272px, 20vw, 320px); --bf-top: 66px; --bf-bar: min(400px, 30vw); --bf-e: 12px }
+body.bf:not(.side) #bar { left: calc(var(--bf-e) / var(--ui-scale)); transform: none; width: calc(var(--bf-bar) / var(--ui-scale)); max-width: none }
+body.bf:not(.side) #seats { display: flex; gap: 6px; top: calc(6px / var(--ui-scale)); left: calc((var(--bf-bar) + 2 * var(--bf-e)) / var(--ui-scale)); right: calc(170px / var(--ui-scale)); width: auto; max-width: none; max-height: none; padding: 0; transform: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none }
+body.bf:not(.side) .seat { flex: 1 1 0; min-width: 0; max-width: 300px; display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 6px; overflow: hidden }
+body.bf:not(.side) .seat.now { transform: none } body.bf:not(.side) .seat canvas { position: static; flex: none; width: 26px; height: 26px }
+body.bf:not(.side) .seat b { flex: 0 1 auto; min-width: min(4.6em, 60%); font-size: 17px; line-height: 1.15; overflow: hidden; white-space: nowrap; text-overflow: ellipsis } body.bf:not(.side) .seat small { display: none }
+/* the figures in one row, each name over its number: those that do not fit drop out of sight whole, never cut, and are still read */
+body.bf:not(.side) .seat dl { flex: 1 1 auto; min-width: 0; height: 34px; overflow: hidden; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 12px; margin: 0 }
+body.bf:not(.side) .seat dl div { display: grid; align-content: center; height: 34px; line-height: 1.15 } body.bf:not(.side) .seat dt { display: block; font-size: 11px } body.bf:not(.side) .seat dd { font-size: 16px }
+body.bf:not(.side) .board-zoom { top: 6px; bottom: auto; right: max(var(--bf-e), env(safe-area-inset-right)); left: auto; grid-auto-flow: column }
+/* the move: a drawer at the right edge, from under the ticker to the foot; the row that ends a move stays at its foot (sticky, above) */
+body.bf:not(.side) #act { --px: 14px; --pb: 12px; top: calc((var(--bf-top) + 40px) / var(--ui-scale)); bottom: calc(var(--bf-e) / var(--ui-scale)); right: calc(var(--bf-e) / var(--ui-scale)); left: auto; width: calc(var(--bf-d) / var(--ui-scale)); max-height: none; padding: 0 var(--px) var(--pb); border-radius: var(--r-2) }
+body.bf:not(.side) #act .tray { display: block; position: sticky; z-index: 2; top: 0; width: calc(100% + 2 * var(--px)); height: 26px; margin: 0 calc(-1 * var(--px)) 8px; border: 0; border-radius: var(--r-2) var(--r-2) 0 0; background: var(--plate); cursor: pointer }
+body.bf:not(.side) #act .tray::before { content: ""; display: block; width: 7px; height: 7px; margin: 0 auto; border: solid var(--edge); border-width: 0 2px 2px 0; border-radius: 0; background: none; transform: rotate(45deg) translateY(-2px) }
+body.bf:not(.side) #act .tray:hover::before, body.bf:not(.side) #act .tray:focus-visible::before { border-color: var(--accent-hi) }
+body.bf:not(.side) #act #coach { top: 26px }
+/* the log: its latest line at the top of the drawer's column; pressed, the whole record opens as a drawer over the board's left edge */
+body.bf:not(.side) #ticker:not([hidden]) { display: flex; align-items: center; gap: 10px; position: fixed; z-index: 3; top: calc(var(--bf-top) / var(--ui-scale)); right: calc(var(--bf-e) / var(--ui-scale)); width: calc(var(--bf-d) / var(--ui-scale)); height: 34px; padding: 0 12px; zoom: var(--ui-scale); text-align: left; font: var(--fs-1)/1.2 var(--sans); color: var(--text-2); cursor: pointer }
+body.bf:not(.side) #ticker span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+body.bf:not(.side) #ticker b { flex: none; font: 700 11px/1 var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--accent) }
+body.bf:not(.side) #ticker[aria-expanded=true] { border-color: var(--accent) }
+body.bf:not(.side) #record { left: calc(var(--bf-e) / var(--ui-scale)); right: auto; top: calc(var(--bf-top) / var(--ui-scale)); width: min(380px, calc((100vw - var(--bf-d) - 48px) / var(--ui-scale))); max-height: calc((100vh - var(--bf-top) - 24px) / var(--ui-scale)); z-index: 4; box-shadow: var(--lift-3) }
+body.bf:not(.side) #record .head::after { content: "  \00D7"; content: "  \00D7" / "" }
+body.bf:not(.side) #logs { display: none }
+/* folded: the drawer is one slim bar along the bottom, the status and the row that ends a move; the ticker sits at its left */
+body.bf.fold:not(.side) #act:not([hidden]) { top: auto; left: auto; width: auto; max-width: calc((100vw - 2 * var(--bf-e) - min(380px, 30vw) - 12px) / var(--ui-scale)); height: 56px; display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 0 8px 0 0; overflow: hidden }
+body.bf.fold.docked:not(.side) #act:not([hidden]):has(> #choice:not([hidden])) { flex-direction: row }
+body.bf.fold:not(.side) #act .tray { position: static; flex: none; align-self: stretch; width: 36px; height: auto; margin: 0; border-radius: var(--r-2) 0 0 var(--r-2); background: var(--raise) }
+body.bf.fold:not(.side) #act .tray::before { transform: rotate(-135deg) translate(-1px, -1px) }
+body.bf.fold:not(.side) #act > :not(.tray, #status, #choice, #after, #dice, #ahead), body.bf.fold:not(.side) #act #choice > :not(.go) { display: none !important }
+body.bf.fold:not(.side) #act > #choice:not([hidden]) { display: contents }
+body.bf.fold:not(.side) #act #status { flex: 0 1 auto; min-width: 6em; max-width: 30em; margin: 0; font-size: var(--fs-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+body.bf.fold:not(.side) #act #dice { margin: 0; flex: none } body.bf.fold:not(.side) #act #dice svg { width: 26px; height: 26px }
+body.bf.fold:not(.side) #act :is(#choice > .go, #after) { position: static; flex: none; margin: 0; padding: 0; background: none; box-shadow: none; flex-wrap: nowrap }
+body.bf.fold:not(.side) #act #ahead { width: auto; margin: 0; flex: none }
+body.bf.fold:not(.side) #ticker:not([hidden]) { top: auto; bottom: calc(var(--bf-e) / var(--ui-scale)); right: auto; left: calc(var(--bf-e) / var(--ui-scale)); width: calc(min(380px, 30vw) / var(--ui-scale)); height: 56px }
+/* toasts over the top of the board, just below the band, in the middle of the board's part */
+body.bf:not(.side) #toast { top: calc((var(--bf-top) + 8px) / var(--ui-scale)); bottom: auto; left: calc((100vw - var(--bf-d)) / 2 / var(--ui-scale)); width: max-content; max-width: calc((100vw - var(--bf-d) - 48px) / var(--ui-scale)) }
+body.bf.fold:not(.side) #toast { left: 50% }
+/* the drawer is lacquer without the blur: the board stays sharp beside it, and its foot row is drawn on its own plate */
+body.bf:not(.side) #act { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--plate) }
 </style>
 <link rel="icon" href="../site/icons/tent/mark.svg">
 <style>
@@ -5598,7 +5645,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "478434ec";
+const BUILD = "be1b05ee";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6739,9 +6786,28 @@ const CHOICES = {
   patterns: [["off", "Off"], ["on", "On"]],
   text: [["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]],
   keys: [["on", "On"], ["off", "Off"]],
+  panel: [["board", "Board first"], ["classic", "Classic panel"]],
 };
 // seat patterns are on unless a player turns them off (accessibility): settings kept before they were (no `v`) do not carry the old "off"
-const DEFAULTS = { sound: "on", volume: 60, speed: "normal", motion: "system", patterns: "on", text: "normal", keys: "on" }, SETTINGS_V = 2;
+const DEFAULTS = { sound: "on", volume: 60, speed: "normal", motion: "system", patterns: "on", text: "normal", keys: "on", panel: "board" }, SETTINGS_V = 2;
+
+// Board first (p55): from about 1024 by 600 up, the board has most of the window. A top band holds the bar, the seats and the zoom;
+// the move is a drawer at the right edge that folds to one slim bar along the bottom. These say where, so they are tested in Node.
+const BOARD_FIRST = { w: 1024, h: 600, edge: 12, fold: 56 };
+/** Is this window laid out board first? Not on a phone or a small window, and not when Settings asks for the Classic panel. */
+const boardFirst = (w, h, panel = settings.panel) => panel !== "classic" && w >= BOARD_FIRST.w && h >= BOARD_FIRST.h;
+/** The drawer's width on the screen, as table.css draws it: clamp(272px, 20vw, 320px). */
+const drawerWidth = (w) => Math.round(Math.max(272, Math.min(320, w * 0.2)));
+/**
+ * The part of the window the board is framed in, as { left, right, top, bottom } from each edge: below the top band (top: where the
+ * band ends), clear of the open drawer at the right, or with the drawer folded, clear of the slim bar along the bottom.
+ */
+function boardRoom(w, h, { top, folded = false }) {
+  const e = BOARD_FIRST.edge;
+  return folded ? { left: e, right: e, top: top + 6, bottom: BOARD_FIRST.fold + 2 * e } : { left: e, right: drawerWidth(w) + 2 * e, top: top + 6, bottom: e };
+}
+/** How much of the window a room leaves the board, from 0 to 1. */
+const roomShare = (w, h, r) => (Math.max(0, w - r.left - r.right) * Math.max(0, h - r.top - r.bottom)) / (w * h);
 /** How long bots wait, as a share of their usual pace; and how much bigger the words are. Normal is unhurried, so each bot action can be followed (p12). */
 const PACE = { normal: 1.6, fast: 0.3, instant: 0 }, SCALE = { normal: 1, large: 1.15, larger: 1.3 };
 
@@ -6827,7 +6893,7 @@ function cue(events) {
   if (events.some((e) => e.kind === "take" || (e.kind === "pour" && e.taken?.length))) sfx("capture", 0.2);
 }
 
-$x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
+$x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.BOARD_FIRST = BOARD_FIRST; $x.boardFirst = boardFirst; $x.drawerWidth = drawerWidth; $x.boardRoom = boardRoom; $x.roomShare = roomShare; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
 $m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -9070,7 +9136,7 @@ const { continueHanded, openHanded, pickSave, wayIn } = $m[43];
 const { coach } = $m[44];
 // figures hook
 const { shelfCredits } = $m[45];
-const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[46];
+const { CHOICES, PACE, SCALE, boardFirst, boardRoom, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[46];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
 const { hail, stageLeft, stir } = $m[47];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
@@ -9238,7 +9304,7 @@ function createTable(G) {
   pass.append(el("span", "Password"), passField);
   $("start").parentNode.before(pass);
   const more = el("div", undefined, "more"), ahead = el("button", "Skip ahead", "quiet");
-  ahead.type = "button"; ahead.hidden = true;
+  ahead.type = "button"; ahead.hidden = true; ahead.id = "ahead";
   ahead.onclick = () => { T.hurry = true; ahead.hidden = true; };
   // what happened while you waited (said once, politely), and the log: docked beside the board on wide screens, one tap away on narrow ones
   // the summary's words are the one spoken region; its two buttons sit outside it, so they are not read with it
@@ -9254,6 +9320,15 @@ function createTable(G) {
   hide.onclick = () => { unbrief(); place(); refocus(); }; // the button goes with the summary, so the keyboard goes back to the move
   dock.id = "record"; dock.hidden = true; list.reversed = true;
   dock.append(fold, list); document.body.append(dock);
+  // board first (p55): the latest line of the log in a slim ticker; pressed, the whole log opens as a drawer over the board's left edge
+  const ticker = el("button", undefined, "panel"), tickLine = el("span");
+  ticker.id = "ticker"; ticker.type = "button"; ticker.hidden = true; ticker.setAttribute("aria-controls", "record");
+  ticker.append(el("b", "Log"), tickLine);
+  $("act").before(ticker);
+  let logOpen = false;
+  const logShut = () => { logOpen = false; docked(); ticker.focus({ preventScroll: true }); };
+  ticker.onclick = () => { logOpen = !logOpen; docked(); if (logOpen) fold.focus({ preventScroll: true }); };
+  dock.addEventListener("keydown", (e) => { if (e.key === "Escape" && logOpen) { e.stopPropagation(); logShut(); } });
   logs.id = "logs"; logs.setAttribute("aria-label", "What happened");
   logs.querySelector("path").setAttribute("d", "M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1");
   $("look").before(logs);
@@ -9372,9 +9447,15 @@ function createTable(G) {
     return typeof G.realtime === "function" ? !!G.realtime(p) : G.realtime === undefined ? !!p.live : !!G.realtime;
   }
   function docked() {
-    dock.hidden = T.demo || T.catching || innerWidth <= 1180;
+    const first = document.body.classList.contains("bf");
+    dock.hidden = T.demo || T.catching || (first ? !logOpen : innerWidth <= 1180);
+    list.hidden = first ? false : listShut; // board first: the log's drawer is open or shut whole
     zoom.hidden = T.demo || !board?.looks.length; // the still board is all in view already
-    fold.setAttribute("aria-expanded", String(!list.hidden));
+    fold.setAttribute("aria-expanded", String(first ? logOpen : !list.hidden));
+    ticker.hidden = T.demo || T.catching || !first;
+    ticker.setAttribute("aria-expanded", String(first && logOpen));
+    const last = log[log.length - 1] || "Nothing yet.";
+    if (tickLine.dataset.line !== last) { tickLine.dataset.line = last; tickLine.textContent = skinned(last); }
     if (!dock.hidden && !list.hidden && drawn !== log.length) { drawn = log.length; list.start = log.length; list.replaceChildren(...log.slice(-80).reverse().map((t) => el("li", t))); } // numbered from the start of the game, though only the last 80 are kept
   }
   /**
@@ -9382,20 +9463,35 @@ function createTable(G) {
    * Side, for a landscape phone or a small window: the seats in a strip on top, the move panel a full-height column at the right.
    * Narrow, a phone held upright: the seats in a strip on top, the move panel a tray below.
    */
-  const side = () => innerWidth > innerHeight * 1.15 && (innerHeight < 600 || innerWidth <= 1100);
+  const side = () => !first() && innerWidth > innerHeight * 1.15 && (innerHeight < 600 || innerWidth <= 1100);
+  // board first (p55): a desktop window (shell.js boardFirst) gives the board most of the screen, unless Settings asks for the Classic panel
+  const first = () => boardFirst(innerWidth, innerHeight);
+  let trayShut = read("capo-tray") === "shut", drawerShut = read("capo-drawer") === "shut", listShut = read("capo-log") === "shut";
+  /** The body's layout classes: bf (board first), fold (its drawer folded to a bar), shut (a phone's tray folded), side. */
+  function classes() {
+    const bf = first(), b = document.body.classList, was = b.contains("bf");
+    b.toggle("bf", bf); b.toggle("fold", bf && drawerShut); b.toggle("shut", !bf && trayShut); b.toggle("side", side());
+    if (was !== bf) { logOpen = false; folded(); }
+  }
   // layout hook (p12-layout): a phone, either way up, asks the board for places it can read at the opening view. Held upright, the
   // move sheet has a set height and floats over the foot of the screen: the board keeps at least BOARD of the height above it, with a
   // band for the zoom row and the toasts, and is never moved or resized by what the sheet holds, by a selection or by folding it.
   const phone = () => Math.min(innerWidth, innerHeight) <= 500, BOARD = 0.56, BAND = 54;
   let room = "", homed = false; // homed: a wide map has been centred on your own land
   const place = () => {
-    document.body.classList.toggle("side", side());
+    classes();
     docked();
     if (!board) return;
     const wide = innerWidth > 820, r = (id) => $(id).getBoundingClientRect(), z = SCALE[settings.text], atlas = document.body.classList.contains("atlas");
     let free;
     if (T.demo) free = wide ? { left: Math.min(innerWidth / 2, $("title").querySelector(".card").getBoundingClientRect().right), right: 0, top: 20, bottom: 20 } : { left: 0, right: 0, top: 10, bottom: innerHeight * 0.5 };
     // the move panel (with the lesson and the news in it) keeps a column of its own, so nothing floats on the board
+    // board first: the bar, the seats and the zoom in a band along the top, the move a drawer at the right edge (or a bar along the bottom)
+    else if (first()) {
+      const band = Math.round(Math.max(r("bar").bottom, r("seats").bottom, zoom.hidden ? 0 : zoom.getBoundingClientRect().bottom));
+      document.body.style.setProperty("--bf-top", `${band + 6}px`);
+      free = boardRoom(innerWidth, innerHeight, { top: band, folded: drawerShut });
+    }
     else if (side()) free = { left: 0, right: innerWidth - r("act").left + 4, top: r("seats").bottom + 2, bottom: 2 };
     // layout hook (p12-layout): a wide map opens whole, right of the move panel; the record of what happened floats above it (below)
     else if (wide && atlas) free = { left: document.body.classList.contains("shut") ? r("act").right + 16 : 372 * z, right: 16, top: r("seats").bottom + 2, bottom: 4 }; // a folded panel gives the map its room
@@ -9412,7 +9508,7 @@ function createTable(G) {
   };
   /** Beside a wide map the record sits in the move panel's column, above the panel, never on the map; with no room there it waits in the menu. */
   function column() {
-    const on = !T.demo && !side() && innerWidth > 1180 && document.body.classList.contains("atlas") && !dock.hidden;
+    const on = !T.demo && !side() && !first() && innerWidth > 1180 && document.body.classList.contains("atlas") && !dock.hidden;
     let short = false;
     if (on) {
       const z = SCALE[settings.text], top = $("seats").getBoundingClientRect().bottom + 10, room = $("act").getBoundingClientRect().top - 10 - top;
@@ -10037,6 +10133,8 @@ function createTable(G) {
     row("Seat patterns", ...bind("patterns"), CHOICES.patterns);
     box.append(el("p", "Patterns show on the board and the score bar.", "about"));
     row("Text size", ...bind("text"), CHOICES.text);
+    row("Panel", ...bind("panel"), CHOICES.panel);
+    box.append(el("p", "Board first gives the board most of a wide window. The move is a drawer at the right edge, and the log opens from its line at the top. Classic panel puts the seats and the move in columns beside the board.", "about"));
     // daylight or lamplight, kept in this browser for every table game (the front page has one dark blue)
     row("Light", () => read(THEME) || "system", (v) => { store(THEME, v === "system" ? null : v); if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v; }, [["system", "Follow the system"], ["light", "Daylight"], ["dark", "Lamplight"]]);
     box.append(el("hr"), ...exportPart(document, toast)); // carry hook
@@ -10190,6 +10288,11 @@ function createTable(G) {
   const fast = () => launch(quick, quick, G.kindsOf?.(quick) || G.quickKinds?.() || ["you", ...Array(them).fill("normal")]); // fable first hook: a game may name Play's rivals
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
+  // board first: the lesson's note heads the drawer, so a folded drawer opens while the note shows (not kept: it folds again by hand)
+  if (lesson) {
+    const noted = new MutationObserver(() => { const note = $("coach"); if (drawerShut && first() && !note.hidden && $("act").contains(note)) { drawerShut = false; place(); folded(); } });
+    noted.observe($("coach"), { attributes: true, attributeFilter: ["hidden"] }); noted.observe($("act"), { childList: true }); // shown, or moved into the drawer
+  }
   // Play with Choose your own open starts the game chosen there, as Begin does: a choice in view (Rivals: Normal) is never passed over
   $("quick").onclick = () => { if (offer().none) return; if ($("own").open && !$("start").disabled) { $("start").click(); return; } lesson?.first(fast) || replacing(fast); };
   $("own").addEventListener("toggle", () => { if (presetKids && !offer().none) $("preset").replaceChildren(...($("own").open ? [el("span", OWN)] : presetKids)); });
@@ -10212,15 +10315,24 @@ function createTable(G) {
   addEventListener("click", (e) => { if (e.target.closest?.("button, a")) sfx("tick"); }, true);
   // the banner goes at any tap or key, which still does what it does
   for (const k of ["pointerdown", "keydown"]) addEventListener(k, () => { if (!banner.hidden) unherald(); }, true);
-  const shut = () => document.body.classList.contains("shut");
-  const folded = () => { tray.setAttribute("aria-expanded", String(!shut())); tray.setAttribute("aria-label", shut() ? "Show the whole move panel" : "Fold the move panel, to see more of the board"); };
-  tray.onclick = () => { document.body.classList.toggle("shut"); store("capo-tray", shut() ? "shut" : null); folded(); place(); };
-  document.body.classList.toggle("shut", read("capo-tray") === "shut");
-  folded();
+  // the tray's handle: on a phone it folds the tray; board first, it folds the drawer to a bar along the bottom. Each is kept on its own
+  tray.onclick = () => {
+    if (first()) { drawerShut = !drawerShut; store("capo-drawer", drawerShut ? "shut" : null); } else { trayShut = !trayShut; store("capo-tray", trayShut ? "shut" : null); }
+    place(); folded();
+  };
+  classes(); folded();
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", apply);
   logs.onclick = showLog;
-  list.hidden = read("capo-log") === "shut";
-  fold.onclick = () => { list.hidden = !list.hidden; store("capo-log", list.hidden ? "shut" : null); drawn = -1; place(); };
+  list.hidden = listShut;
+  fold.onclick = () => { if (first()) { logShut(); return; } listShut = !listShut; store("capo-log", listShut ? "shut" : null); drawn = -1; docked(); place(); };
+  /** The handle says what pressing it does. */
+  function folded() {
+    const bf = first(), s = bf ? drawerShut : trayShut;
+    tray.setAttribute("aria-expanded", String(!s));
+    tray.setAttribute("aria-label", skinned(bf ? (s ? "Open the move panel" : "Fold the move panel to a bar, to see more of the board") : s ? "Show the whole move panel" : "Fold the move panel, to see more of the board"));
+  }
+  // board first: the band along the top grows with the seats (larger text, more players), and the board is framed below it
+  new ResizeObserver(() => { if (first()) place(); }).observe($("seats"));
   // layout hook (p12-layout): on a phone held upright the sheet keeps a set height (place) and the board does not follow it
   new ResizeObserver(() => { document.body.style.setProperty("--ah", `${$("act").offsetHeight}px`); document.body.style.setProperty("--tray", `${Math.round($("act").getBoundingClientRect().height)}px`); column(); }).observe($("act"));
   // shell hook p10: the bar's foot, so the seats under it follow it down when the round takes two lines at larger text (table.css --bar-b)
@@ -10759,8 +10871,8 @@ function panel(T) {
   const list = from === null ? [] : all.filter((m) => sourceOf(m) === from);
   if (!list.some((m) => keyOf(m) === pick)) pick = list.length === 1 ? keyOf(list[0]) : null;
   const danger = threatened(p, p.seat), who = T.solo() ? "Your turn" : `${NAMES[p.seat]}'s turn`;
-  $("status").textContent = skinned(placing ? `${who}: place a stone in your home rows${p.placed[p.seat] ? "" : ", your Lodestone first"}.${p.placed[p.seat] >= PLACE_LEAST ? " You may stop); the rest wait in your pouch." : ""}`
-    : `${who}${danger ? ": your Lodestone is open to a strike. Make it safe." : ". Choose a stone, then what it does."}`;
+  $("status").textContent = skinned(placing ? `${who}: place a stone in your home rows${p.placed[p.seat] ? "" : ", your Lodestone first"}.${p.placed[p.seat] >= PLACE_LEAST ? " You may stop; the rest wait in your pouch." : ""}`
+    : `${who}${danger ? ": your Lodestone is open to a strike. Make it safe." : ". Choose a stone, then what it does."}`);
   radio($("sources"), sources.map((s) => {
     if (s === "swap") return { value: s, label: "Swap sides", note: "take the side that has moved" };
     if (s === "stop") return { value: s, label: "Stop placing", note: "keep the rest in your pouch" };
