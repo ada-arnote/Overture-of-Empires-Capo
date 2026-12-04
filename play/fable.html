@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JRah7AHL3PQI2reQQRE7npUXLtzxT5HqLeeOTlExJ2U='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zKzRe3TfGM/IDRTYZLUjPWOQTXNFWbXHT2VOaanUcgQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The Island Fable · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4580,7 +4580,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "9e871abd";
+const BUILD = "9dcda4ce";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6962,6 +6962,38 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
+$m[57] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A table game open at an older version of its rules (the rules shelf, src/shelf): its hints come from the bot frozen beside
+// that version (game.frozen.bot), or there are none when that version had none; and How to play says it may describe the newer version.
+
+/** True when the game on the table is at an older version than the page's own. */
+const olderThan = (game, today) => !!game && !!today && game !== today && game.version !== today.version;
+
+/** The bot that gives hints for the game on the table: the page's own for today's version; for an older one, the bot frozen
+ *  beside its rules when it has every part the hint needs (needs: its function names); otherwise null, and there is no hint. */
+function hintBot(game, today, bot, needs) {
+  if (!olderThan(game, today)) return bot;
+  const old = game.frozen?.bot;
+  return old && needs.every((k) => typeof old[k] === "function") ? old : null;
+}
+
+/** The line at the top of How to play in an older game, or "" in today's. */
+const oldNote = (game, today) => (olderThan(game, today) ? `This game uses version ${game.version} of the rules; some of this help describes the newer version.` : "");
+
+/** How to play's body, with the note above it when the game on the table is older (site/table.js rules). */
+function withOldNote(body, game, today) {
+  const text = oldNote(game, today);
+  if (!text) return body;
+  const box = document.createElement("div"), p = document.createElement("p");
+  p.className = "about";
+  p.textContent = text;
+  box.append(p, body);
+  return box;
+}
+
+$x.olderThan = olderThan; $x.hintBot = hintBot; $x.oldNote = oldNote; $x.withOldNote = withOldNote;
+return $x; })({});
 $m[20] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
@@ -6994,6 +7026,7 @@ const { exportPart } = $m[51];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
 const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[53];
 const { offerApp } = $m[56];
+const { withOldNote } = $m[57];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 const { wording, wordingReady } = $m[38];
 
@@ -7832,7 +7865,7 @@ function createTable(G) {
   function rules() {
     const u = el("ul"), kin = G.family || familyLine(G.key);
     u.append(...G.rules(T.demo ? setup.style === "classic" : T.match.position.classic, T.demo ? null : T.match.position).map((t) => el("li", t)));
-    sheet("How to play", kin ? (() => { const box = el("div"); box.append(u, el("p", kin, "about")); return box; })() : u, "Close", "paper");
+    sheet("How to play", withOldNote(kin ? (() => { const box = el("div"); box.append(u, el("p", kin, "about")); return box; })() : u, T.demo ? null : T.match.game, G.game), "Close", "paper"); // rules shelf: a note atop an older game's help
   }
   /** One menu, the same in every table game: Game, Settings, Link play, About. */
   function menu(at = tab) {
@@ -8147,7 +8180,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[57] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
 const { LOOKS, canDraw, createBoard } = $m[22];
@@ -8294,7 +8327,7 @@ const { villageName } = $m[13];
 const { ISLANDS, SEAS, island, open, step, stepOf } = $m[14];
 const { createMatch } = $m[15];
 const { $, NAMES, PAPER, RGB, createTable, el, radio, sheet, toast } = $m[20];
-const { hexBoard } = $m[57];
+const { hexBoard } = $m[58];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording } = $m[38];
 
