@@ -368,6 +368,8 @@ if (globalThis.document?.getElementById("app")) {
       places.mountSound(document, $("sound"), { on: snd.soundOn(store), set: (on) => { snd.keepSound(store, on); ui.wake(); }, volume: games.volume, play: () => setTimeout(() => ui.play("press"), 30) });
     }
     s.setLayout((looks?.canKeep?.() && look?.layout) || kept || "split"); // a look kept through the bridge wins; else this app's storage
+    // a look changed from outside Settings (the "Go back to War Tent" toast, site/looks.js welcome) brings its layout
+    addEventListener("overture-look", (e) => { const l = e.detail?.layout; if (typeof l === "string" && l !== s.layout) s.setLayout(l); });
     places.mountPacks(document, b, d.can, VERSION);
     places.mountSettings(document, $("look"), { layout: () => s.layout, setLayout: s.setLayout });
     // tester's kit hook: the play record, Tell us what happened and the guide, in For testers (site/kit.js); Help opens #feedback or #testers

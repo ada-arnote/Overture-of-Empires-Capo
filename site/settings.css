@@ -128,3 +128,24 @@
 /* a part named by its heading does not say its name twice: the group's legend is kept for a screen reader only */
 :is(#lk-part-look .lk-looks, #lk-part-layout .lk-row, #lk-part-words .lk-row) > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 .lk-part > .l-box { margin: 0 }
+
+/* the themes plan (docs/plans/launcher-themes.md, ruling 167): the grouped picker, My themes, presets, the accent readout */
+.lk-looks { grid-template-columns: 1fr }
+.lk-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 10px }
+.lk-group-h, .lk-group > summary { grid-column: 1 / -1; font-weight: 700 }
+.lk-group > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer }
+.lk-slots, .lk-presets { grid-template-columns: 1fr }
+.lk-slot-rows { display: grid; gap: 8px }
+.lk-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
+.lk-slot-name { flex: 1 1 14em }
+.lk-slots input[type=text] { min-height: 44px; max-width: 20em; padding: 0 10px; border: 1px solid var(--muted); border-radius: var(--r); background: var(--raised); color: var(--ink); font: inherit }
+.lk-btn[disabled] { opacity: .6; cursor: not-allowed }
+.lk-preset-row { display: flex; flex-wrap: wrap; gap: 8px }
+.lk-presets[hidden] { display: none }
+.lk-accent-own { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--muted); border-radius: var(--r); background: var(--raised); color: var(--ink); font: 400 .9375rem/1.2 var(--fu); cursor: pointer }
+.lk-accent-own .lk-sw { width: 20px; height: 20px; border-radius: 50% }
+.lk-accent-own[aria-pressed=true] { border: 3px solid var(--ink); padding: 0 10px; font-weight: 700 }
+.lk-accents input[type=color] { width: 48px; height: 44px; padding: 2px; border: 1px solid var(--muted); border-radius: var(--r); background: var(--raised) }
+.lk-readout { font-size: .9375rem }
+.lk-accents .lk-btn[hidden] { display: none }
+.lk-accents .lk-btn[aria-pressed=true] { border: 3px solid var(--ink); padding: 0 14px }

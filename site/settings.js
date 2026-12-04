@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Look and layout: the launcher's settings place (docs/plans/launcher-ui.md section 3.2, ruling 164). The player picks a
-// look, a ground, a ready accent or any of the eleven colours, sees every pair's contrast as they go, mends a failing pair
+// Look and layout: the launcher's settings place (docs/plans/launcher-ui.md section 3.2, ruling 164; the themes plan,
+// docs/plans/launcher-themes.md sections 5 and 6, ruling 167). The player picks a theme (the five, then Classic, then three
+// My theme slots), a preset, a surface tone, an accent (the theme's own, a ready one, or any colour, with its contrast read
+// out and the nearest readable colour offered first), density, corners, text size, the side panel, or any of the eleven
+// colours, sees every pair's contrast as they go, mends a failing pair
 // with one press, raises contrast, stills motion, picks a layout, and exports or imports a theme file. A failing theme may be
 // kept, with a standing warning (ruling 164.4). This place always draws in the Clear look, on the chosen ground, so the way
 // back stays readable; beside it a small launcher drawn in the chosen colours shows the look as it is picked (cold review
 // beta-1, S3).
 // It is shown only in the desktop app; the website keeps its one look and never shows it.
-import { ACCENTS, LAYOUTS, LOOKS, NAMES, THEME_MAX, TOKENS, applyLook, check, fixAll, fixPair, fromAccent, loadLook, lookOf, normalise, pairWords, presetRecord, readTheme, saveLook, sheet, system, writeTheme } from "./looks.js";
+import { ACCENTS, GROUPS, LAYOUTS, NAMES, SLOTS, THEME_MAX, TOKENS, accentReadout, applyLook, check, defaultRecord, ratio, fixAll, fixPair, fromAccent, loadLook, loadMyLooks, lookGroup, lookOf, normalise, pairWords, presetOf, presetRecord, readTheme, saveLook, saveMyLooks, sheet, system, tonesOf, withAccent, writeTheme } from "./looks.js";
 import { makeBridge } from "./bridge.js";
 // skins hook: Words and look for every game at once (src/skins/skins.js, the one kept capo-skin choice). Shown only while test
 // skins are on (site/words.js: the app's test build, or the website's test flag), so a player never meets a test skin.
@@ -16,6 +19,7 @@ import { known } from "./words.js";
 import { skinEditor, syncSkins } from "./skinedit.js";
 
 const HEX = /^#[0-9a-f]{6}$/i;
+const ratio2 = (a, b) => ratio(a, b).toFixed(1);
 /** The colours shown under each look's name. */
 const STRIP = ["ground", "surface", "ink", "accent", "focus"];
 
@@ -45,8 +49,16 @@ function previewOf(doc, picture) {
   return box;
 }
 
-/** The ground a record draws on now: light or dark. */
+/** The tone a record draws on now: dark, dim or light. */
 const groundNow = (rec, sys) => (rec.ground === "system" ? (sys.dark ? "dark" : "light") : rec.ground);
+/** The choices of the new controls (plan 5.1), as [value, words]. */
+const TONE_CHOICES = [["dark", "Dark"], ["dim", "Dim"], ["light", "Light"], ["system", "Follow the system"]];
+const DENSITY_CHOICES = [["cozy", "Cozy"], ["compact", "Compact"]];
+const RADIUS_CHOICES = [["look", "The theme's own"], ["square", "Square"], ["slight", "Slight"], ["soft", "Soft"], ["round", "Round"]];
+const SCALE_CHOICES = [[100, "100%"], [110, "110%"], [125, "125%"], [150, "150%"]];
+const PANEL_CHOICES = [["show", "Show"], ["hide", "Hide"]];
+/** A slot's name: what the shell takes (desktop/prefs.js): letters, digits, spaces and simple punctuation, 40 at most. */
+const slotName = (s, i) => (String(s || "").replace(/[^\p{L}\p{M}\p{N} '’.,!?&()_-]/gu, "").trim().slice(0, 40) || `My theme ${i + 1}`);
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "look";
 
 /**
@@ -60,7 +72,7 @@ export function settingsView(host, opts = {}) {
   let b = opts.bridge || null;
   const bridge = () => (b ||= makeBridge());
   const given = normalise(opts.record);
-  let rec = given.ok ? given.record : presetRecord("tent", "dark", { layout: "split" });
+  let rec = given.ok ? given.record : defaultRecord();
   let timer = null, waiting = null;
 
   // this place draws in Clear, on the chosen ground, whatever look the player picks; raised with the rest when high contrast
@@ -72,7 +84,7 @@ export function settingsView(host, opts = {}) {
   const clear = () => {
     applyLook(presetRecord("clear", groundNow(rec, sys), { highContrast: rec.highContrast }), host, sys);
     applyLook(rec, preview, sys);
-    preview.setAttribute("aria-label", `Preview: ${rec.name}, ${groundNow(rec, sys)} ground, ${(LAYOUTS.find(([k]) => k === rec.layout) || LAYOUTS[3])[1]}.`);
+    preview.setAttribute("aria-label", `Preview: ${rec.name}, ${groundNow(rec, sys)} tone, ${(LAYOUTS.find(([k]) => k === rec.layout) || LAYOUTS[0])[1]}.`);
   };
   clear();
   host.setAttribute("class", `${host.getAttribute?.("class") || ""} lk-set`.trim());
@@ -83,32 +95,72 @@ export function settingsView(host, opts = {}) {
   const warnText = el(doc, "p", {}), fixEvery = el(doc, "button", { type: "button", class: "lk-btn" }, "Fix every failing pair");
   warn.append(el(doc, "span", { class: "lk-mark", "aria-hidden": "true" }, "✕"), warnText, fixEvery);
 
-  // the look: sixteen, each with its name, its spirit and a strip of its colours
-  const lookSet = el(doc, "fieldset", { class: "lk-looks" }, el(doc, "legend", {}, "Look"));
-  const strips = [];
-  const lookRadios = LOOKS.map((L) => {
-    const r = el(doc, "input", { type: "radio", name: "lk-look", value: L.key, id: `lk-look-${L.key}` });
-    const sws = STRIP.map((k) => swatch(doc, L[L.home][k])), strip = el(doc, "span", { class: "lk-strip", "aria-hidden": "true" }, ...sws);
-    strips.push([L, sws]);
-    lookSet.append(el(doc, "label", { for: `lk-look-${L.key}`, class: "lk-look" }, r, el(doc, "span", { class: "lk-look-name" }, L.name), el(doc, "span", { class: "lk-look-says" }, L.spirit), strip));
-    r.addEventListener("change", () => { if (r.checked) pickLook(L.key); });
+  /** A row of radio choices: [value, words]; pick(value) on a change. Answers the radios. */
+  const choiceRow = (set, name, choices, pick) => choices.map(([k, n]) => {
+    const r = el(doc, "input", { type: "radio", name, value: k, id: `${name}-${k}` });
+    set.append(el(doc, "label", { for: `${name}-${k}`, class: "lk-choice" }, r, n));
+    r.addEventListener("change", () => { if (r.checked) pick(k, n); });
     return r;
   });
 
-  // the ground
-  const groundSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Ground"));
-  const groundRadios = [["dark", "Dark"], ["light", "Light"], ["system", "Follow the system"]].map(([k, n]) => {
-    const r = el(doc, "input", { type: "radio", name: "lk-ground", value: k, id: `lk-ground-${k}` });
-    groundSet.append(el(doc, "label", { for: `lk-ground-${k}`, class: "lk-choice" }, r, n));
-    r.addEventListener("change", () => { if (r.checked) pickGround(k); });
-    return r;
-  });
-  groundSet.append(el(doc, "p", { class: "lk-note" }, "Every look has a dark and a light ground. The colours under each look follow the ground you pick."));
+  // the theme: the five first, then Classic (folded unless the look is a Classic one), then the three My theme slots
+  const lookSet = el(doc, "fieldset", { class: "lk-looks" }, el(doc, "legend", {}, "Theme"));
+  const strips = [], groups = {};
+  const lookRadios = [];
+  for (const [g, gname] of GROUPS) {
+    const box = g === "classic" ? el(doc, "details", { class: "lk-group lk-classic" }, el(doc, "summary", {}, gname)) : el(doc, "div", { class: "lk-group", role: "group", "aria-label": gname }, el(doc, "p", { class: "lk-group-h", "aria-hidden": "true" }, gname));
+    groups[g] = box;
+    for (const L of lookGroup(g)) {
+      const r = el(doc, "input", { type: "radio", name: "lk-look", value: L.key, id: `lk-look-${L.key}` });
+      const sws = STRIP.map((k) => swatch(doc, L[L.home][k])), strip = el(doc, "span", { class: "lk-strip", "aria-hidden": "true" }, ...sws);
+      strips.push([L, sws]);
+      box.append(el(doc, "label", { for: `lk-look-${L.key}`, class: "lk-look" }, r, el(doc, "span", { class: "lk-look-name" }, L.name), el(doc, "span", { class: "lk-look-says" }, L.spirit), strip));
+      r.addEventListener("change", () => { if (r.checked) pickLook(L.key); });
+      lookRadios.push(r);
+    }
+    lookSet.append(box);
+  }
+  if (lookOf(rec.base).group === "classic") groups.classic.setAttribute("open", ""); // open when the kept look is Classic
+
+  // My themes: three slots, each a whole record, kept through prefs as "mylooks"
+  let slots = Array.from({ length: SLOTS }, () => null);
+  const slotSet = el(doc, "fieldset", { class: "lk-slots" }, el(doc, "legend", {}, "My themes"));
+  const slotNameBox = el(doc, "input", { type: "text", id: "lk-slot-name", maxlength: 40, autocomplete: "off", spellcheck: "false" });
+  slotSet.append(el(doc, "p", { class: "lk-choice" }, el(doc, "label", { for: "lk-slot-name" }, "Name to keep it under"), slotNameBox));
+  const slotRows = el(doc, "div", { class: "lk-slot-rows" });
+  slotSet.append(slotRows, el(doc, "p", { class: "lk-note" }, "A slot keeps the whole look: theme, tone, colours, layout and sizes. It also exports as a theme file."));
+
+  // presets for this theme: each fills the controls below; it is not a mode
+  const presetSet = el(doc, "fieldset", { class: "lk-presets" }, el(doc, "legend", {}, "Presets for this theme"));
+  const presetRow = el(doc, "div", { class: "lk-preset-row" }), presetNote = el(doc, "p", { class: "lk-note" });
+  presetSet.append(presetRow, presetNote);
+
+  // the surface tone
+  const groundSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Surface tone"));
+  const groundRadios = choiceRow(groundSet, "lk-ground", TONE_CHOICES, (k) => pickGround(k));
+  groundSet.append(el(doc, "p", { class: "lk-note" }, "Every theme has a dark and a light set, and Dim between them. The colours follow the tone you pick."));
+
+  // size and shape: density, corners, text size, the side panel (plan 5.1)
+  const densitySet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Density"));
+  const densityRadios = choiceRow(densitySet, "lk-density", DENSITY_CHOICES, (k, n) => change({ ...rec, density: k }, `${n}.${k === "compact" && sys.coarse ? " On a touch screen the launcher stays cozy." : ""}`));
+  densitySet.append(el(doc, "p", { class: "lk-note" }, "Compact fits more rows in view. Main buttons stay full size, and on a touch screen the launcher stays cozy."));
+  const radiusSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Corners"));
+  const radiusRadios = choiceRow(radiusSet, "lk-radius", RADIUS_CHOICES, (k, n) => change({ ...rec, radius: k }, `Corners: ${n.toLowerCase()}.`));
+  const scaleSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Text size"));
+  const scaleRadios = choiceRow(scaleSet, "lk-scale", SCALE_CHOICES, (k, n) => change({ ...rec, scale: k }, `Text size ${n}.`));
+  const panelSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Side panel, At the table"));
+  const panelRadios = choiceRow(panelSet, "lk-panel", PANEL_CHOICES, (k) => change({ ...rec, panel: k }, k === "show" ? "The side panel shows where the layout has one." : "The side panel is hidden."));
 
   // the ready accents, each a whole set already checked
-  const accentSet = el(doc, "fieldset", { class: "lk-accents" }, el(doc, "legend", {}, "Ready accents"), el(doc, "p", { class: "lk-note" }, "Each one is checked: every pair passes. Picking one starts again from the look's own colours."));
+  const accentSet = el(doc, "fieldset", { class: "lk-accents" }, el(doc, "legend", {}, "Accent"), el(doc, "p", { class: "lk-note" }, "The theme's own, a ready accent (each checked: every pair passes), or any colour. Picking one starts again from the theme's own colours."));
+  const ownAccent = el(doc, "button", { type: "button", class: "lk-accent-own" });
   const accentRow = el(doc, "div", { class: "lk-accent-row" });
-  accentSet.append(accentRow);
+  const any = el(doc, "input", { type: "color", id: "lk-any" });
+  // the readout: the asked-for colour against the three grounds, in words, live; the nearest readable colour offered first
+  const readout = el(doc, "p", { class: "lk-readout", id: "lk-readout" });
+  const useNear = el(doc, "button", { type: "button", class: "lk-btn", hidden: true }), keepMine = el(doc, "button", { type: "button", class: "lk-btn", hidden: true }, "Keep mine anyway");
+  accentSet.append(ownAccent, accentRow, el(doc, "p", { class: "lk-choice" }, el(doc, "label", { for: "lk-any" }, "Any colour"), any), readout, el(doc, "p", {}, useNear, " ", keepMine));
+  let asked = null; // the colour last asked for under Any colour, before any mending
 
   // the eleven colours
   const colourSet = el(doc, "fieldset", { class: "lk-colours" }, el(doc, "legend", {}, "Colours"));
@@ -147,7 +199,7 @@ export function settingsView(host, opts = {}) {
   // contrast and motion
   const hc = el(doc, "input", { type: "checkbox", id: "lk-hc" }), still = el(doc, "input", { type: "checkbox", id: "lk-still" });
   const access = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Reading and motion"),
-    el(doc, "label", { for: "lk-hc", class: "lk-choice" }, hc, "High contrast: text 7 to 1, focus 4.5 to 1"),
+    el(doc, "label", { for: "lk-hc", class: "lk-choice" }, hc, "More contrast: text 7 to 1, focus 4.5 to 1"),
     el(doc, "label", { for: "lk-still", class: "lk-choice" }, still, "Reduce motion"),
     el(doc, "p", { class: "lk-note" }, "The system's own settings for contrast and motion are always honoured."));
 
@@ -176,13 +228,21 @@ export function settingsView(host, opts = {}) {
   Promise.resolve().then(() => (opts.skinsReady || known)()).then(() => (testSkins() ? syncSkins(bridge()) : 0)).then(drawSkins, () => {});
 
   // the layout
-  const layoutSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Layout"));
+  const layoutLegend = el(doc, "legend", {}, "Layout"), layoutSet = el(doc, "fieldset", { class: "lk-row" }, layoutLegend);
+  const layoutLabels = new Map();
   const layoutRadios = LAYOUTS.map(([k, n]) => {
     const r = el(doc, "input", { type: "radio", name: "lk-layout", value: k, id: `lk-layout-${k}` });
-    layoutSet.append(el(doc, "label", { for: `lk-layout-${k}`, class: "lk-choice" }, r, n));
+    layoutLabels.set(k, el(doc, "label", { for: `lk-layout-${k}`, class: "lk-choice" }, r, n));
     r.addEventListener("change", () => { if (r.checked) change({ ...rec, layout: k }, `${n}. The places and their order stay the same.`); });
     return r;
   });
+  const layoutNote = el(doc, "p", { class: "lk-note" });
+  /** The theme's own layouts first, marked, then the rest in their order. */
+  const orderLayouts = () => {
+    const mine = lookOf(rec.base).lay.filter((k) => layoutLabels.has(k)), rest = LAYOUTS.map(([k]) => k).filter((k) => !mine.includes(k));
+    layoutSet.replaceChildren(layoutLegend, ...[...mine, ...rest].map((k) => layoutLabels.get(k)), layoutNote);
+    layoutNote.textContent = `${lookOf(rec.base).name}'s own: ${mine.map((k) => LAYOUTS.find(([x]) => x === k)[1]).join(", ")}. Any theme may use any layout.`;
+  };
 
   // the theme file, and the way back
   const exportBtn = el(doc, "button", { type: "button", class: "lk-btn" }, "Export this theme");
@@ -213,8 +273,8 @@ export function settingsView(host, opts = {}) {
 
   }
   const sections = [
-    part("look", "Look", lookSet, groundSet),
-    part("layout", "Layout", layoutSet),
+    part("look", "Look", lookSet, slotSet, presetSet, groundSet),
+    part("layout", "Layout", layoutSet, densitySet, radiusSet, scaleSet, panelSet),
     part("colours", "Colours", accentSet, colourSet, el(doc, "section", { class: "lk-check", "aria-label": "Contrast" }, table, sum, fixAllBtn), files, el(doc, "p", {}, resetBtn)),
     part("words", "Words and look", skinSet),
     part("motion", "Sound and motion", access, ...(opts.sound ? [opts.sound] : [])),
@@ -254,15 +314,46 @@ export function settingsView(host, opts = {}) {
     if (words || told) say([words, told].filter(Boolean).join(" "));
   }
   const lifted = (t) => (rec.highContrast ? fixAll(t, { hc: true }) : t);
+  /** What a new theme or preset keeps from the record now: the layout and the player's own settings. */
+  const kept = () => ({ layout: rec.layout, motion: rec.motion, highContrast: rec.highContrast, density: rec.density, radius: rec.radius, scale: rec.scale, panel: rec.panel });
   function pickLook(key) {
-    const g = groundNow(rec, sys), next = presetRecord(key, g, { layout: rec.layout, motion: rec.motion, highContrast: rec.highContrast });
+    const g = groundNow(rec, sys), next = presetRecord(key, g, kept());
     next.ground = rec.ground;
     next.tokens = lifted(next.tokens);
+    asked = null;
     change(next, `${lookOf(key).name}.`);
   }
   function pickGround(k) {
     const g = k === "system" ? (sys.dark ? "dark" : "light") : k, L = lookOf(rec.base);
-    change({ ...rec, ground: k, name: L.name, tokens: lifted({ ...L[g] }) });
+    asked = null;
+    change({ ...rec, ground: k, name: L.name, tokens: lifted({ ...tonesOf(L, g) }) }, `${TONE_CHOICES.find(([x]) => x === k)[1]}.`);
+  }
+  function pickPreset(i) {
+    const L = lookOf(rec.base), p = L.presets[i], next = presetOf(L.key, i, { layout: rec.layout, motion: rec.motion, highContrast: rec.highContrast, panel: rec.panel });
+    next.tokens = lifted(next.tokens);
+    asked = null;
+    change(next, `${p.name}: ${TONE_CHOICES.find(([x]) => x === p.tone)[1].toLowerCase()}, ${p.density}${p.radius !== "look" ? `, ${p.radius} corners` : ""}${p.scale !== 100 ? `, text ${p.scale}%` : ""}.`);
+  }
+  /** The accent: as asked when keep is true, else the nearest readable colour of the same hue; black or white on it. */
+  function pickAccent(hex, keep) {
+    asked = hex;
+    const r = accentReadout(rec.tokens, hex), t = withAccent(rec.tokens, hex, { keep });
+    change({ ...rec, name: "My look", tokens: keep ? t : lifted(t) }, keep || r.ok ? `Accent ${t.accent}.` : `Accent ${hex} is hard to read here. Using the nearest readable colour, ${r.nearest}.`);
+  }
+  /** My theme slot i: keep the record now under the name given, or use the one kept there. */
+  async function keepSlot(i) {
+    const name = slotName(slotNameBox.value, i), next = slots.slice();
+    next[i] = { ...rec, name };
+    const ok = await saveMyLooks(next, shell);
+    slots = next;
+    drawSlots();
+    say(ok ? `Kept as My theme ${i + 1}: ${name}.` : `Kept as My theme ${i + 1} until the window closes: this app cannot keep it.`);
+  }
+  function useSlot(i) {
+    const n = normalise(slots[i]);
+    if (!n.ok) return;
+    asked = null;
+    change(n.record, `My theme ${i + 1}: ${n.record.name}.`);
   }
   function setColour(k, v) { change({ ...rec, name: "My look", tokens: { ...rec.tokens, [k]: v } }); }
   const failing = () => check(rec.tokens, { hc: rec.highContrast }).filter((p) => !p.ok);
@@ -271,6 +362,14 @@ export function settingsView(host, opts = {}) {
     change({ ...rec, name: "My look", tokens: fixAll(rec.tokens, { hc: rec.highContrast }) }, n ? `Mended ${n === 1 ? "1 pair" : `${n} pairs`}. Every pair passes.` : "Every pair already passes.");
   }
 
+  ownAccent.addEventListener("click", () => {
+    const own = tonesOf(lookOf(rec.base), groundNow(rec, sys));
+    asked = null;
+    change({ ...rec, name: lookOf(rec.base).name, tokens: lifted({ ...rec.tokens, accent: own.accent, accentInk: own.accentInk }) }, "The theme's own accent.");
+  });
+  any.addEventListener("input", () => { if (HEX.test(any.value)) pickAccent(any.value.toLowerCase(), false); });
+  useNear.addEventListener("click", () => { if (asked) pickAccent(asked, false); });
+  keepMine.addEventListener("click", () => { if (asked) pickAccent(asked, true); });
   fixEvery.addEventListener("click", mendAll);
   fixAllBtn.addEventListener("click", mendAll);
   buildBtn.addEventListener("click", () => change({ ...rec, name: "My look", tokens: lifted(fromAccent(rec.tokens.accent, groundNow(rec, sys))) }, "Built from the accent. Every pair passes."));
@@ -305,13 +404,48 @@ export function settingsView(host, opts = {}) {
   });
 
   /* ---- drawing ---- */
+  function drawSlots() {
+    slotRows.replaceChildren(...slots.map((s, i) => {
+      const use = el(doc, "button", { type: "button", class: "lk-btn lk-sm", disabled: !s, "aria-label": s ? `Use My theme ${i + 1}, ${s.name}` : `My theme ${i + 1} is empty` }, "Use");
+      const put = el(doc, "button", { type: "button", class: "lk-btn lk-sm", "aria-label": `Keep this look as My theme ${i + 1}` }, s ? "Replace" : "Keep here");
+      use.addEventListener("click", () => useSlot(i));
+      put.addEventListener("click", () => keepSlot(i));
+      return el(doc, "div", { class: "lk-slot" }, el(doc, "span", { class: "lk-slot-name" }, `My theme ${i + 1}: ${s ? s.name : "empty"}`), use, put);
+    }));
+  }
+  const tick = (radios, v) => { for (const r of radios) r.checked = String(r.value) === String(v); };
   function paint() {
-    const g = groundNow(rec, sys);
+    const g = groundNow(rec, sys), L = lookOf(rec.base);
     clear();
-    for (const r of lookRadios) r.checked = r.value === rec.base;
-    for (const [L, sws] of strips) STRIP.forEach((k, i) => sws[i].style.setProperty("background", L[g][k])); // each look's colours on the ground picked
-    for (const r of groundRadios) r.checked = r.value === rec.ground;
-    for (const r of layoutRadios) r.checked = r.value === rec.layout;
+    tick(lookRadios, rec.base);
+    for (const [K, sws] of strips) STRIP.forEach((k, i) => sws[i].style.setProperty("background", tonesOf(K, g)[k])); // each look's colours on the tone picked
+    tick(groundRadios, rec.ground);
+    orderLayouts();
+    tick(layoutRadios, rec.layout);
+    tick(densityRadios, rec.density); tick(radiusRadios, rec.radius); tick(scaleRadios, rec.scale); tick(panelRadios, rec.panel);
+    presetRow.replaceChildren(...L.presets.map((p, i) => {
+      const btn = el(doc, "button", { type: "button", class: "lk-btn lk-preset" }, p.name);
+      btn.addEventListener("click", () => pickPreset(i));
+      return btn;
+    }));
+    presetSet.hidden = !L.presets.length;
+    presetNote.textContent = L.presets.length ? "A preset fills the controls: tone, accent, density, corners and text size. My themes keep what you make." : "";
+    // the accent: the theme's own, the ready row, and the readout for the colour asked for
+    const own = tonesOf(L, g);
+    ownAccent.replaceChildren(swatch(doc, own.accent), "The theme's own");
+    ownAccent.setAttribute("aria-pressed", String(rec.tokens.accent === own.accent));
+    any.value = asked || rec.tokens.accent;
+    const ro = accentReadout(rec.tokens, asked || rec.tokens.accent);
+    readout.textContent = `Accent ${ro.asked} on ${ro.ratios.map(([k, r]) => `${NAMES[k].toLowerCase()} ${r.toFixed(1)}`).join(", ")} to 1. Text on it: ${ro.ink === "#ffffff" ? "white" : "black"}, ${ratio2(ro.ink, ro.asked)} to 1.` +
+      (ro.ok ? " Every pair passes." : ` ${ro.bad.length === 1 ? "One pair is" : `${ro.bad.length} pairs are`} under 4.5 to 1. The nearest readable colour of the same hue is ${ro.nearest}.`);
+    // the two answers show while the colour asked for fails: the nearest first, then the player's own
+    const choosing = !!asked && !ro.ok;
+    useNear.hidden = keepMine.hidden = !choosing;
+    if (choosing) {
+      useNear.textContent = `Use ${ro.nearest}`;
+      useNear.setAttribute("aria-pressed", String(rec.tokens.accent !== asked));
+      keepMine.setAttribute("aria-pressed", String(rec.tokens.accent === asked));
+    }
     hc.checked = rec.highContrast;
     still.checked = rec.motion === "reduced";
     accentRow.replaceChildren(...ACCENTS(rec.base, g).map((a) => {
@@ -345,7 +479,9 @@ export function settingsView(host, opts = {}) {
     warnText.textContent = bad.length ? `This theme is hard to read. ${pairWords(bad[0])}${bad.length > 1 ? ` ${bad.length - 1} more ${bad.length === 2 ? "pair fails" : "pairs fail"}.` : ""} You may keep it; Fix mends it.` : "";
   }
   paint();
-  if (!opts.record && shell) loadLook(shell).then((r) => { if (!touched) { rec = r; paint(); } });
+  drawSlots();
+  if (!opts.record && shell) loadLook(shell).then((r) => { if (!touched) { rec = r; if (lookOf(rec.base).group === "classic") groups.classic.setAttribute("open", ""); paint(); } });
+  if (shell) loadMyLooks(shell).then((s) => { slots = s; drawSlots(); }, () => {});
   return {
     state: () => rec,
     flush: () => (timer ? keep() : waiting || Promise.resolve(false)),
