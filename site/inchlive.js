@@ -18,7 +18,7 @@ import { ledger, note, title } from "./ledger.js";
 // inch arc hook: the fronts as moving edges
 import { clearFronts, frontsOf, showFronts } from "./inchfronts.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-import { wording } from "./words.js";
+import { wording, skinned } from "./words.js";
 
 // rules shelf: the live engine's figures and helpers for the version the game on the table plays: today's, or the one frozen
 // beside an older version's rules (src/shelf/inch, game.frozen.live), so an old real-time game is shown by its own rules.
@@ -161,7 +161,7 @@ function rows(host, items, chosen, pick) {
     const x = items[k], on = x.value === chosen, t = [...b.childNodes].find((n) => n.nodeType === 3), s = b.querySelector("small");
     b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1;
     if (t && t.data !== x.label) t.data = x.label;
-    if (s && s.textContent !== x.note) s.textContent = x.note;
+    if (s && s.textContent !== skinned(x.note)) s.textContent = skinned(x.note);
   });
   host.onkeydown = (e) => { // the arrows walk the rows as they are now; Home and End go to the ends
     const at = items.findIndex((x) => x.value === chosen), to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
@@ -180,8 +180,8 @@ function controls(T) {
   const row = el("label", undefined, "live-row"), slider = el("input"), out = el("output"), btns = el("div", undefined, "go"), pause = button("Pause"), city = button("Build a city");
   Object.assign(slider, { type: "range", min: "0", max: String(PCTS.length - 1), step: "1", value: String(PCTS.indexOf(pct)) });
   slider.setAttribute("aria-label", "Share of your strength to send");
-  slider.oninput = () => { pct = PCTS[Number(slider.value)]; keepChoice(); out.textContent = `${pct}%`; slider.setAttribute("aria-valuetext", `${pct}%`); if (T.match) T.refresh(); };
-  out.textContent = `${pct}%`;
+  slider.oninput = () => { pct = PCTS[Number(slider.value)]; keepChoice(); out.textContent = skinned(`${pct}%`); slider.setAttribute("aria-valuetext", `${pct}%`); if (T.match) T.refresh(); };
+  out.textContent = skinned(`${pct}%`);
   row.append(el("span", "Send"), slider, out);
   pause.onclick = () => {
     if (T.match?.position.people && net?.joined()) return net.pause(); // inchlive hook: the pause is shared
@@ -409,13 +409,13 @@ function truce(T, p, b, t) {
   c.pact.hidden = !!why;
   if (!why) {
     const words = `Offer ${p.names[o]} a truce for ${span(PACT.long)}`;
-    if (c.pact.textContent !== words) c.pact.textContent = words;
+    if (c.pact.textContent !== skinned(words)) c.pact.textContent = skinned(words);
     c.pact.onclick = () => { const q = pos(T); if (T.ready() && !pactWhy(q, liveBoardFor(q), o)) act(T, { do: "pact", to: o }); };
   }
   const say = kept !== NONE ? `Truce with ${p.names[kept]}: ${clockOf(pactIn(p).until - p.tick)} left. Neither of you can attack the other.`
     : why === "strong" ? `${p.names[o]} holds more than ${PACT.most === 2 ? "twice" : `${PACT.most} times`} your strength and will not take a truce.`
     : why === "wait" ? `Another truce can be offered at ${clockOf(pactIn(p).next)}.` : "";
-  if (c.pactSay.textContent !== say) c.pactSay.textContent = say;
+  if (c.pactSay.textContent !== skinned(say)) c.pactSay.textContent = skinned(say);
   c.pactSay.hidden = !say;
 }
 /** The attacks under way: a rival's on you first, each with Answer, then yours, each with Call back. The rows stand while their
@@ -433,7 +433,7 @@ function under(T, p) {
       runRows.set(key, li);
     }
     const li = runRows.get(key), t = out ? `You, ${a.to === NONE ? "into empty land" : `against ${who}`}: ${a.left}${a.fl ? ", a Flood" : ""}` : `${who} attacks you: ${a.left}`;
-    if (li.firstChild.textContent !== t) li.firstChild.textContent = t;
+    if (li.firstChild.textContent !== skinned(t)) li.firstChild.textContent = skinned(t);
     li.lastChild.hidden = out && !!a.fl; // a Flood cannot be called back
     want.push(li);
     if (!out) now.add(a.by);
@@ -475,7 +475,7 @@ function guide(T, p, b) {
       if (n === 5) { tipEnds ||= p.tick + 60; if (p.tick > tipEnds) { tips = false; n = 0; keepTips(); box.help.setAttribute("aria-pressed", "false"); speak("That was the first minute. Tips are off now; the Tips button brings them back."); } }
     }
   }
-  if (n !== tip) { tip = n; box.guide.textContent = TIPS[n]; if (n) speak(TIPS[n]); }
+  if (n !== tip) { tip = n; box.guide.textContent = skinned(TIPS[n]); if (n) speak(TIPS[n]); }
   box.guide.hidden = !n;
 }
 /** Your ink, chosen before the map: a sheet, so that the map is free to look at once it closes. */
@@ -506,8 +506,8 @@ function due(T, p) {
   d.replaceChildren(...(what ? [say] : []), ...list.map(([kind, k]) => { const b = button(k.name, "main"), n = el("small", k.line); n.style.display = "block"; b.append(n); b.style.whiteSpace = "normal"; b.onclick = () => T.ready() && act(T, { do: kind, [kind]: k.id }); return b; }));
 }
 /** The status line is spoken, so it changes only when the state does; the numbers sit in the plain line below it. */
-const state = (t) => { if ($("status").textContent !== t) $("status").textContent = t; };
-const speak = (t) => { const s = $("live-say"); if (s) s.textContent = t; };
+const state = (t) => { if ($("status").textContent !== skinned(t)) $("status").textContent = skinned(t); };
+const speak = (t) => { const s = $("live-say"); if (s) s.textContent = skinned(t); };
 /** The leaderboard: a button for each of the largest nations, held still while the pointer or the keyboard is on it. */
 const rowsOf = new Map();
 function leaders(p) {
@@ -530,7 +530,7 @@ function leaders(p) {
     }
     const li = rowsOf.get(k), b = li.firstChild, n = Math.round((100 * p.land[k]) / wet), name = k === s && me ? `${p.names[k]}, ${me}` : p.names[k], i = inkOf(p, k);
     li.className = k === s ? "me" : "";
-    b.children[1].textContent = name; b.children[2].textContent = `${n}%`;
+    b.children[1].textContent = skinned(name); b.children[2].textContent = skinned(`${n}%`);
     if (b.children[3].lastChild?.nodeType !== 3) b.children[3].append(""); // the ink's name, as words beside its dot
     b.children[3].lastChild.data = i.name ? `${i.name} ink` : "";
     b.setAttribute("aria-label", `${name}${i.name ? `, ${i.name} ink` : ""}, ${n}% of the land`);
@@ -543,7 +543,7 @@ let T0 = null;
 /** inchlive hook: live play's line and buttons: an invitation from a game not yet begun, then how the live game stands. */
 function linkRow(T, p, c) {
   const say = p.people && net ? net.line() : "", offers = p.people ? net?.offers() || [] : p.phase === "spawn" && inviter && !T.match.list.length && !T.demo ? [["Play live with a friend", () => inviter()]] : [];
-  if (c.link.textContent !== say) c.link.textContent = say;
+  if (c.link.textContent !== skinned(say)) c.link.textContent = skinned(say);
   c.link.hidden = !say;
   const key = offers.map(([t]) => t).join("|");
   if (c.linkGo.dataset.keys !== key) { c.linkGo.dataset.keys = key; c.linkGo.replaceChildren(...offers.map(([t, go], k) => { const x = button(t, k ? "quiet" : "main"); x.onclick = go; return x; })); }
@@ -577,12 +577,12 @@ export function panel(T) {
     if (!list.some((x) => x.value === home)) home = list[0]?.value ?? "";
     state("Choose where to start: a place in the list, or empty land on the map.");
     c.heading.textContent = "";
-    c.querySelector(".live-info").textContent = `${p.people ? `Your friend and ${p.troops.length - 2} other nations` : `${p.troops.length - 1} other nations`} are on the map. Choose a place with room to grow.${p.dries ? " Your first cell is your capital, and the page dries from its edges inward." : ""}`;
-    c.ink.textContent = p.choose ? `Your ink: ${ink === "draw" ? `drawn for you, ${INKS[pick].name}` : INKS[pick].name}. Change` : "";
-    c.head.textContent = "Where to start";
+    c.querySelector(".live-info").textContent = skinned(`${p.people ? `Your friend and ${p.troops.length - 2} other nations` : `${p.troops.length - 1} other nations`} are on the map. Choose a place with room to grow.${p.dries ? " Your first cell is your capital, and the page dries from its edges inward." : ""}`);
+    c.ink.textContent = skinned(p.choose ? `Your ink: ${ink === "draw" ? `drawn for you, ${INKS[pick].name}` : INKS[pick].name}. Change` : "");
+    c.head.textContent = skinned("Where to start");
     rows(c.list, list.map((x) => ({ value: x.value, label: x.where, note: x.note })), home, (v) => { home = v; T.refresh(); });
     const at = list.find((x) => x.value === home);
-    c.go.textContent = at ? `Start in ${at.where}` : "Start";
+    c.go.textContent = skinned(at ? `Start in ${at.where}` : "Start");
     c.go.onclick = () => { if (T.ready() && at) spawn(T, at.at); };
     c.due.hidden = true;
     c.runs.hidden = true; c.me.hidden = true;
@@ -603,21 +603,21 @@ export function panel(T) {
   state(out ? "You are out. Watching to the end" : "");
   const hold = waiting(T), shared = !!p.people && !!net && !net.alone, still = shared ? net.paused() : paused; // inchlive hook: a shared pause
   c.fast.hidden = c.fast.hidden || shared; // both browsers run at one speed
-  c.heading.textContent = out ? "" : hold ? "The clock waits for your first order. Choose where to send a share of your strength." : shared ? (still ? "Paused for you both. You can still send orders." : "Choose where to send a share of your strength.") : paused ? `${held === T.match ? "Paused where you left it. Resume, or press Space, to go on." : "Paused."} You can still send orders.` : "Choose where to send a share of your strength.";
-  c.pause.textContent = hold ? "Start the clock" : still ? "Resume" : "Pause";
+  c.heading.textContent = skinned(out ? "" : hold ? "The clock waits for your first order. Choose where to send a share of your strength." : shared ? (still ? "Paused for you both. You can still send orders." : "Choose where to send a share of your strength.") : paused ? `${held === T.match ? "Paused where you left it. Resume, or press Space, to go on." : "Paused."} You can still send orders.` : "Choose where to send a share of your strength.");
+  c.pause.textContent = skinned(hold ? "Start the clock" : still ? "Resume" : "Pause");
   // the map comes in close on your land once you have it (and on a game brought back), not the whole world as a small tray: on a phone
   // as on a wide screen, where Find me frames it the same way
   if (framed !== T.match && !T.demo && p.land[s]) { framed = T.match; requestAnimationFrame(() => { if (T.match?.position.live) frame(T, pos(T), b, centre(pos(T), b), innerWidth > 820 ? 18 : 13); }); }
   const page = p.dries ? (p.tick < DRIES.from ? `The page dries from ${clockOf(DRIES.from)}. ` : `${Math.round((100 * wetOf(p)) / p.total)}% of the page is still wet. `) : "";
   const strength = have > top ? `Strength ${have}, over your limit of ${top}, so it falls back slowly.` : `Strength ${have} of a limit of ${top}, +${gainOf(p, s)} every half second. Land and saving make it grow faster.`;
-  c.querySelector(".live-info").textContent = out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${ageLine(p)}${mine.name ? `Your ink, ${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`;
+  c.querySelector(".live-info").textContent = skinned(out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${ageLine(p)}${mine.name ? `Your ink, ${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`);
   if (!out) {
     const list = targetsOf(p, b);
     if (!list.some((x) => x.value === aim)) aim = list[0]?.value ?? "";
-    c.head.textContent = "Where to send";
+    c.head.textContent = skinned("Where to send");
     rows(c.list, list, aim, (v) => { aim = v; T.refresh(); });
     const t = list.find((x) => x.value === aim), amount = Math.floor((have * pct) / 100);
-    c.go.textContent = !t ? "Nothing in reach" : `Send ${pct}% (${amount}) ${t.boat ? "by boat " : ""}${t.to === NONE ? "into empty land" : `to ${p.names[t.to]}`}`;
+    c.go.textContent = skinned(!t ? "Nothing in reach" : `Send ${pct}% (${amount}) ${t.boat ? "by boat " : ""}${t.to === NONE ? "into empty land" : `to ${p.names[t.to]}`}`);
     c.go.onclick = () => { const now = targetsOf(pos(T), liveBoardFor(pos(T))).find((x) => x.value === aim); if (T.ready() && now) send(T, now); };
     truce(T, p, b, t);
     // said once each time your land passes a quarter, a half, three quarters or nine tenths of the goal, and when it falls back
@@ -777,7 +777,7 @@ export const hold = (T) => { const m = T.match; if (m?.position.live && m.positi
 export const continueText = (p) => (p.live && p.phase === "play" && !p.over ? `Continue, paused at ${time(p)}` : null);
 export const leave = () => {
   clearFronts(); // inch arc hook
-  if (box) { box.hidden = true; box.list.dataset.keys = ""; box.pause.textContent = "Pause"; }
+  if (box) { box.hidden = true; box.list.dataset.keys = ""; box.pause.textContent = skinned("Pause"); }
   for (const id of ["targets", "shares"]) $(id).hidden = false;
   $("pour").parentElement.hidden = false;
   paused = false; held = null; home = aim = drawn = ""; band = 0; rowsOf.clear(); $("leaders")?.replaceChildren();

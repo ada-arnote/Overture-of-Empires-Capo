@@ -3,6 +3,9 @@
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
 import { bridge } from "./bridge.js";
+// skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
+import { setTestSkins, skinSay, term as skinTerm } from "../src/skins/skins.js";
+import { SHOW_TEST_SKINS } from "./config.js";
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 export function wordsFor(app, touch) {
@@ -25,7 +28,32 @@ let now = wordsFor(!!globalThis.bridge, touchOf());
 /** The words as best known now. */
 export const wording = () => now;
 /** The words once the bridge has answered. */
-export const wordingReady = (b = bridge, host = globalThis) => Promise.resolve().then(() => b.info()).then((i) => i?.kind === "desktop", () => false).then((app) => (now = wordsFor(app, touchOf(host))));
+export const wordingReady = (b = bridge, host = globalThis) => Promise.resolve().then(() => b.info()).then((i) => { if (i?.test) testFlag(host, true); return i?.kind === "desktop"; }, () => false).then((app) => (now = wordsFor(app, touchOf(host))));
+
+// skins hook: the Traditional skin is for testing. It shows only when SHOW_TEST_SKINS (site/config.js) lets test skins ship
+// at all, and a test flag is on: the app's own test build (info().test: not packaged, or OVERTURE_DEV=1), or on the website
+// ?test=1 in the address, which is kept in this browser until ?test=0 (capo-test).
+const TEST_KEY = "capo-test";
+let appTest = false;
+/** Is a test flag on? `app` true: the app said it is a test build. Sets the skins' switch to match. */
+export function testFlag(host = globalThis, app = false) {
+  let on = (appTest ||= app);
+  try {
+    const q = new URLSearchParams(host.location?.search || "").get("test");
+    if (q === "1") host.localStorage?.setItem(TEST_KEY, "1"); else if (q === "0") host.localStorage?.removeItem(TEST_KEY);
+    on ||= host.localStorage?.getItem(TEST_KEY) === "1";
+  } catch { /* no storage: the address alone */ }
+  setTestSkins(SHOW_TEST_SKINS && on);
+  return SHOW_TEST_SKINS && on;
+}
+testFlag();
+/** The game whose words this page shows (a table game sets it once); none leaves every line as written. */
+let game = "";
+export const useGame = (key) => { game = String(key || ""); };
+/** A shown line in the current skin's words for this page's game (or for `g`). */
+export const skinned = (text, g = game) => skinSay(g, text);
+/** A key term (a piece, resource, building, card or phase) in the current skin's words: term("province", "Province"). */
+export const term = (key, fallback = key, g = game) => skinTerm(g, key, fallback);
 
 // Longer lines, written in the website's words with a finger in mind, said through say(): in the app "this browser"
 // becomes "the app", and with a mouse a tap becomes a click and "pinch or scroll" just "scroll". Longer phrases go first.
@@ -47,11 +75,11 @@ const HAND = [
   [/\bthe wheel or two fingers\b/g, "the wheel"],
   [/\b([Tt])ap(s|ped|ping)?\b/g, (_, t, end) => `${t === "T" ? "C" : "c"}lick${{ ped: "ed", ping: "ing" }[end] ?? end ?? ""}`],
 ];
-const swap = (rules, t) => rules.reduce((s, [from, to]) => s.replace(from, to), t);
-/** A line in the words w gives: the app's place words when w.app, a mouse's when not w.touch. */
-export const sayIn = (w, text) => { let t = String(text); if (w.app) t = swap(PLACE, t); if (!w.touch) t = swap(HAND, t); return t; };
+export const swap = (rules, t) => rules.reduce((s, [from, to]) => s.replace(from, to), t);
+/** A line in the words w gives: the app's place words when w.app, a mouse's when not w.touch, and the skin's words for game g. */
+export const sayIn = (w, text, g = game) => { let t = String(text); if (w.app) t = swap(PLACE, t); if (!w.touch) t = swap(HAND, t); return skinSay(g, t); };
 /** A line in the words as best known now. */
-export const say = (text) => sayIn(now, text);
+export const say = (text, g = game) => sayIn(now, text, g);
 /** One of two lines: the website's, or the app's. */
 export const pick = (web, inApp) => (now.app ? inApp : web);
 let asked = null;

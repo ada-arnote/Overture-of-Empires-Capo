@@ -11,7 +11,7 @@ import { $, NAMES, createTable, el, radio, sheet, toast } from "./table.js";
 import { anchorOf, cellCode, tilePicture, turned } from "./squareboard.js";
 // tile hook: the tabletop look on the shared 3D layer, with the flat board as its fallback
 import { tileBoard } from "./tiletable.js";
-import { say } from "./words.js";
+import { say, skinned } from "./words.js";
 import { hintBot } from "./oldrules.js";
 
 const FEATURE = { lane: "lane", town: "town", meadow: "meadow", well: "well" };
@@ -175,7 +175,7 @@ const TABLE = createTable({
     const posts = at ? mine.filter((m) => same(m.at, at) && m.rot === rot && m.put !== NONE) : [];
     if (put !== NONE && !posts.some((m) => m.put === put)) put = NONE;
     const move = at ? { pick, at, rot, put } : null;
-    $("status").textContent = `${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}: ${at ? "turn it, choose a steward, then lay it." : "choose a lit place on the board or in the list."}`;
+    $("status").textContent = skinned(`${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}: ${at ? "turn it, choose a steward, then lay it." : "choose a lit place on the board or in the list."}`);
     // the tile in hand, turned as it would be laid, and the counts that matter
     const pic = el("canvas"), dl = el("dl");
     pic.width = pic.height = 152; pic.setAttribute("role", "img"); pic.setAttribute("aria-label", `${kindName(k)}, turned ${rot} ${rot === 1 ? "time" : "times"}`);
@@ -194,10 +194,10 @@ const TABLE = createTable({
     $("trap").hidden = !trapped.length;
     if (trapped.length) {
       const f = trapped.find((x) => x.fresh) || trapped[0], until = p.rule.seasons > 1 ? "until the season ends" : "to the end";
-      $("trap").textContent = `Careful: once this is laid, no tile left can finish ${f.fresh ? `the ${f.kind} this steward joins, so it` : `your ${f.kind} of ${f.tiles} ${f.tiles === 1 ? "tile" : "tiles"}, so your steward there`} would stay ${until}.`;
+      $("trap").textContent = skinned(`Careful: once this is laid, no tile left can finish ${f.fresh ? `the ${f.kind} this steward joins, so it` : `your ${f.kind} of ${f.tiles} ${f.tiles === 1 ? "tile" : "tiles"}, so your steward there`} would stay ${until}.`);
     }
     $("meadows").hidden = !p.rule.meadows;
-    $("meadows").textContent = tint ? "Hide meadows" : "Show meadows";
+    $("meadows").textContent = skinned(tint ? "Hide meadows" : "Show meadows");
     $("meadows").setAttribute("aria-pressed", String(tint));
     $("meadows").onclick = () => toggleMeadows(T);
     $("hint").hidden = !hinter(T);
@@ -205,7 +205,7 @@ const TABLE = createTable({
     $("spin").disabled = ways.length < 2;
     $("spin").onclick = () => spin(T);
     $("do").disabled = !move;
-    $("do").textContent = move ? `Lay it${put !== NONE ? ", with a steward" : ""}` : "Choose a place";
+    $("do").textContent = skinned(move ? `Lay it${put !== NONE ? ", with a steward" : ""}` : "Choose a place");
     $("do").onclick = () => { if (move && T.ready()) T.play(move); };
     T.board.light(places, { ghost: at ? { x: at[0], y: at[1], k, r: rot, put, seat: s } : null });
   },

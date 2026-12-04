@@ -39,7 +39,12 @@ export function freshFolder(root, out) {
  *   version  VERSION in site/config.js (the beta's number)
  *   stamp    words put after each "Version ${VERSION}" the player reads: the footers, About, Home ("beta-1, frozen 2026-12-04")
  */
-export function patchConfig(text, { trim, version } = {}) {
+export function patchConfig(text, { trim, version, testSkins } = {}) {
+  // skins hook: testSkins false drops the test skins (the Traditional words and look) from a public release copy
+  if (testSkins !== undefined) {
+    if ((text.match(/^export const SHOW_TEST_SKINS = (?:true|false);$/gm) || []).length !== 1) throw new Error("site/config.js: expected one SHOW_TEST_SKINS line");
+    text = text.replace(/^export const SHOW_TEST_SKINS = (?:true|false);$/m, () => `export const SHOW_TEST_SKINS = ${!!testSkins};`);
+  }
   if (trim !== undefined) {
     if ((text.match(/^export const WEB_TRIM = (?:true|false);$/gm) || []).length !== 1) throw new Error("site/config.js: expected one WEB_TRIM line");
     text = text.replace(/^export const WEB_TRIM = (?:true|false);$/m, () => `export const WEB_TRIM = ${!!trim};`);

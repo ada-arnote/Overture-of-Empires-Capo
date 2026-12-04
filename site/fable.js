@@ -8,7 +8,7 @@ import { createMatch } from "../src/core/index.js";
 import { $, NAMES, PAPER, RGB, createTable, el, radio, sheet, toast } from "./table.js";
 import { hexBoard } from "./hexboard.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-import { wording } from "./words.js";
+import { wording, skinned } from "./words.js";
 
 const SEA = [72, 110, 122], SHALLOW = [98, 138, 146], GRASS = [[150, 186, 104], [142, 180, 98], [158, 190, 112]], RANK = ["", "Scout", "Guard", "Captain", "Marshal"];
 let source = null, where = null, build = "raise", give = null, sure = false; // source: "h12" a hall, "u7" a unit; give: the concede button, sure: tapped once
@@ -376,7 +376,7 @@ const T = createTable({
     const list = source ? options(T).sort((a, b) => worth(p, a) - worth(p, b) || a.to - b.to) : [];
     if (!list.some((m) => m.to === where)) where = list[0]?.do === "move" ? list[0].to : null; // a unit's best step is offered; nothing paid for is chosen for you
     const idleUnits = sources.filter((x) => x[0] === "u").length, buyers = sources.filter((x) => x[0] === "h").length, lost = doomed(p);
-    $("status").textContent = `${T.solo() ? "Your turn" : `${NAMES[p.seat]}'s turn`}: ${p.rule.actions < 99 ? `${p.left} of ${p.rule.actions} ${p.left === 1 ? "action" : "actions"} left, ` : ""}${idleUnits} ${idleUnits === 1 ? "unit" : "units"} ready, ${buyers} ${buyers === 1 ? "village" : "villages"} can buy${lost.length ? `. ${lost.map((x) => villageName(p, x.hall)).join(" and ")} cannot pay next turn` : ""}.`;
+    $("status").textContent = skinned(`${T.solo() ? "Your turn" : `${NAMES[p.seat]}'s turn`}: ${p.rule.actions < 99 ? `${p.left} of ${p.rule.actions} ${p.left === 1 ? "action" : "actions"} left, ` : ""}${idleUnits} ${idleUnits === 1 ? "unit" : "units"} ready, ${buyers} ${buyers === 1 ? "village" : "villages"} can buy${lost.length ? `. ${lost.map((x) => villageName(p, x.hall)).join(" and ")} cannot pay next turn` : ""}.`);
     // fable first hook: a rival's two turns running, said before they come, and one tip; the lesson says its own
     const lessoned = T.match.seed === LESSON.seed, w = lessoned ? "" : warning(p), folded = innerWidth <= 820 && document.body.classList.contains("shut"), hint = lessoned || folded ? "" : tip(T, p), say = [w && el("span", w), hint && el("span", hint)].filter(Boolean);
     if (w && twice(p) >= 0) say[0].style.color = "var(--danger)";
@@ -401,7 +401,7 @@ const T = createTable({
     $("end").onclick = () => endTurn(T);
     if (!give) { give = el("button", "", "text"); give.type = "button"; $("end").parentNode.after(give); } // apart from End turn, and small: it ends your game
     give.hidden = !all.some((x) => x.do === "concede");
-    give.textContent = sure ? "Concede: press again" : "Concede";
+    give.textContent = skinned(sure ? "Concede: press again" : "Concede");
     give.onclick = () => { if (!T.ready()) return; if (sure) T.play({ do: "concede" }); else { sure = true; T.refresh(); toast("Press Concede again to give up this game."); disarm(T); } }; // the second step is said, not only shown
     // the guard on each rival hex beside the chosen land: red where this village or unit cannot take it
     const r = reach(p), rank = source?.[0] === "u" ? p.unit[Number(source.slice(1))] : 0, truce = p.rule.opening === "truce" && p.round === 1;
@@ -435,7 +435,7 @@ const T = createTable({
     ...(classic ? [INSPIRED] : []),
   ],
 });
-function voyageButton() { const won = wonSteps(); $("voyage").textContent = won.length >= ISLANDS ? "The voyage: all won" : `The voyage: island ${Math.min(ISLANDS, Math.max(0, ...won) + 1)} of ${ISLANDS}`; }
+function voyageButton() { const won = wonSteps(); $("voyage").textContent = skinned(won.length >= ISLANDS ? "The voyage: all won" : `The voyage: island ${Math.min(ISLANDS, Math.max(0, ...won) + 1)} of ${ISLANDS}`); }
 $("voyage").onclick = voyageSheet;
 $("sheet").addEventListener("close", voyageButton);
 voyageButton();

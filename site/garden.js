@@ -8,6 +8,8 @@ import { KINDS, NONE, PLANTS, SWITCHES, boardOf, garden, hedgesOf, linksOf, mete
 import { choose, explain, thinking } from "../src/games/garden/bot.js";
 import { hintBot } from "./oldrules.js";
 import { $, NAMES, createTable, el, radio, toast } from "./table.js";
+// skins hook: shown words in the current skin
+import { skinned } from "./words.js";
 import { plantMark } from "./gardenboard.js";
 import { gardenTable } from "./garden3d.js";
 
@@ -63,8 +65,8 @@ function hint(T) {
   if (!B) return;
   const m0 = T.match, len = m0.list.length, p = m0.position, t = B.thinking(p, chance(seedState(`hint/${m0.seed}/${len}`)), "hard"), b = $("hint");
   if (hints.match !== m0) hints = { match: m0, n: 0, at: -1, busy: false };
-  hints.busy = true; b.disabled = true; b.textContent = "Thinking";
-  const stop = () => { hints.busy = false; b.disabled = false; b.textContent = "Hint"; };
+  hints.busy = true; b.disabled = true; b.textContent = skinned("Thinking");
+  const stop = () => { hints.busy = false; b.disabled = false; b.textContent = skinned("Hint"); };
   const run = () => {
     if (T.match !== m0 || m0.list.length !== len || !T.ready()) { stop(); return; }
     for (let k = 0; k < 3; k++) {
@@ -167,7 +169,7 @@ const T = createTable({
     if (!list.some((m) => m.to === where)) where = null;
     const threat = p.rule.called ? [s, 1 - s].filter((x) => p.warned[x]) : [];
     const say = p.free ? "A new link: sow one more plant free, or let it go." : p.done === 0 && p.rule.swap ? "Open: sow your first plant on any empty cell. Your rival may then take it as their own." : p.offer ? `You may swap sides and take ${NAMES[1 - s]}'s first plant as your own, or play on.` : "Sow a plant from your pouch, or shift one of yours in a straight line.";
-    $("status").textContent = `${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}. ${say}${threat.length ? ` ${threat.map((x) => (x === s ? "You can close the ring now!" : `${NAMES[x]} can close the ring next turn.`)).join(" ")}` : ""}`;
+    $("status").textContent = skinned(`${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}. ${say}${threat.length ? ` ${threat.map((x) => (x === s ? "You can close the ring now!" : `${NAMES[x]} can close the ring next turn.`)).join(" ")}` : ""}`);
     $("sources").hidden = !sources.length;
     radio($("sources"), sources.map((v) => {
       const c = Number(v.slice(1));
@@ -180,15 +182,15 @@ const T = createTable({
     $("wheel").replaceChildren(...(k >= 0 ? [dial(k), el("span", wheel(k))] : [dial(-1), el("span", "Choose a plant to see what it links with and what it overgrows.")]));
     const m = list.find((x) => x.to === where), only = all.length === 1 && all[0].do === "pass";
     $("do").disabled = !m && !only;
-    $("do").textContent = only ? "Pass" : m ? `${verb(p, m)} ${nameOf(p, m.to)}` : list.length ? "Choose where, on the bed or in the list" : "Choose a plant";
+    $("do").textContent = skinned(only ? "Pass" : m ? `${verb(p, m)} ${nameOf(p, m.to)}` : list.length ? "Choose where, on the bed or in the list" : "Choose a plant");
     $("do").onclick = () => { if (only) return T.play({ do: "pass" }); const now = options(T).find((x) => x.to === where); if (now) T.play(now); };
     const extra = p.free ? { do: "skip" } : p.offer ? { do: "swap" } : null;
     $("end").hidden = !extra;
-    $("end").textContent = p.free ? "Let the free sow go" : "Swap sides";
+    $("end").textContent = skinned(p.free ? "Let the free sow go" : "Swap sides");
     $("end").onclick = () => { if (T.ready() && extra) T.play(extra); };
     if (hints.match !== T.match) hints = { match: T.match, n: 0, at: -1, busy: false };
     $("hint").hidden = !!T.link || only || !hinter(T);
-    $("hint").textContent = hints.busy ? "Thinking" : hints.n ? `Hint (${hints.n})` : "Hint";
+    $("hint").textContent = skinned(hints.busy ? "Thinking" : hints.n ? `Hint (${hints.n})` : "Hint");
     $("hint").onclick = () => hint(T);
     T.board.light(list.filter((x) => p.owner[x.to] !== NONE).map((x) => x.to), { ring: source?.[0] === "c" ? Number(source.slice(1)) : -1, aim: where ?? -1, dots: list.filter((x) => p.owner[x.to] === NONE).map((x) => x.to) });
   },

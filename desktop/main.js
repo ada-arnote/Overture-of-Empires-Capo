@@ -249,7 +249,7 @@ app.whenReady().then(async () => {
     decrypt: (buf) => safeStorage.decryptString(buf),
   };
   const keys = createKeys(data, keyed(), crypt), ai = createAi({ root: data, keys, fetch: globalThis.fetch });
-  handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(),
+  handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(), test: !app.isPackaged || process.env.OVERTURE_DEV === "1", // skins hook: a test build shows the test skins
     can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress", "ai.models", "ai.usage",
       "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel", "update.status", "update.apply", "packs.status", "packs.get", "packs.remove", "prefs.get", "prefs.set"] }));
   handle("bridge:saves.write", (kind, name, data) => quit.track(saves.write(kind, name, data)));

@@ -32,7 +32,9 @@ import { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } from "./targe
 import { offerApp } from "./openapp.js";
 import { withOldNote } from "./oldrules.js";
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
-import { wording, wordingReady } from "./words.js";
+import { skinned, useGame, wording, wordingReady } from "./words.js";
+// skins hook: words and look without changing the rules (src/skins/skins.js); shown text goes through skinned(), the rules never do
+import { currentSkin, setSkin, skinStyle, skinsShown } from "../src/skins/skins.js";
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -50,7 +52,9 @@ export function dress(look = worn) {
 }
 dress(LOOK0);
 export const $ = (id) => document.getElementById(id);
-export const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+export const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = skinned(text); if (cls) e.className = cls; return e; };
+/** el with its words as written, never skinned: titles, credits and the "inspired by" lines (ruling 81). */
+export const plain = (tag, text, cls) => { const e = el(tag, undefined, cls); if (text !== undefined) e.textContent = text; return e; };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const THEME = "capo-tent-theme";
 const KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"], ["master", "Strongest bot"], ["away", "A friend, by link"]]; // stacking hook: master, only where G.master
@@ -100,7 +104,7 @@ export function radio(host, items, chosen, pick, tabs = false) {
     b.disabled = !!off;
     if (soon) b.setAttribute("aria-disabled", "true");
     if (rgb) { const d = el("i", undefined, "dot"); d.style.background = `rgb(${rgb})`; b.append(d); }
-    b.append(label);
+    b.append(skinned(label));
     if (note) b.append(el("small", note));
     b.onclick = () => pick(value);
     return b;
@@ -134,12 +138,12 @@ export function radio(host, items, chosen, pick, tabs = false) {
 let typed = "", typedAt = 0; // what was typed into a list, and when (type-ahead)
 let hush = 0;
 /** A line over the board for a few seconds. `spoken` false keeps it from a screen reader: a bot's move, which the recap at your turn says again. */
-export function toast(t, spoken = true) { const b = $("toast"); b.setAttribute("aria-live", spoken ? "polite" : "off"); b.textContent = t; b.classList.add("on"); clearTimeout(hush); hush = setTimeout(() => b.classList.remove("on"), Math.max(4000, 70 * t.length)); } // long enough to read
+export function toast(t, spoken = true) { const b = $("toast"); b.setAttribute("aria-live", spoken ? "polite" : "off"); b.textContent = skinned(t); b.classList.add("on"); clearTimeout(hush); hush = setTimeout(() => b.classList.remove("on"), Math.max(4000, 70 * t.length)); } // long enough to read
 /** One sheet at a time. `kind` widens it (the menu, the end); no `close` leaves the closing to the sheet's own buttons and Escape. */
 export function sheet(title, body, close = "Close", kind = "") {
   $("sheet").className = kind === "paper" ? kind : `panel ${kind}`; // paper for what is read, lacquer for the rest
   const fresh = !$("sheet").open || $("sheet-body").firstChild !== body;
-  $("sheet-title").textContent = title;
+  $("sheet-title").textContent = skinned(title);
   $("sheet-body").replaceChildren(body);
   $("sheet-close").parentNode.hidden = !close;
   $("sheet-close").textContent = close;
@@ -167,6 +171,7 @@ const closeSheet = () => { if ($("sheet").open) $("sheet").close(); };
  */
 export function createTable(G) {
   $("broken")?.remove();
+  useGame(G.key); // skins hook: this page's lines are said in the current skin's words for this game
   // what link play adds to the page
   const send = el("div"), sendSay = el("p"), sendRow = el("div", undefined, "go"), sendShare = el("button", "Share", "quiet"), sendCopy = el("button", "Copy the link", "main"), skip = el("button", "Skip to now", "quiet"), linkButton = el("button", "Link games", "text"), pass = el("div", undefined, "line"), passField = el("input");
   for (const b of [sendShare, sendCopy, skip, linkButton]) b.type = "button";
@@ -261,7 +266,7 @@ export function createTable(G) {
   // the status line is spoken, and every redraw writes it: the same words written again are left alone, so they are not said again
   // ("Saffron is thinking" once a turn, not at every move). The games write it plainly; this one element takes care of it.
   const text = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
-  Object.defineProperty($("status"), "textContent", { configurable: true, get() { return text.get.call(this); }, set(v) { if (text.get.call(this) !== String(v ?? "")) text.set.call(this, v); } });
+  Object.defineProperty($("status"), "textContent", { configurable: true, get() { return text.get.call(this); }, set(v) { v = skinned(String(v ?? "")); if (text.get.call(this) !== v) text.set.call(this, v); } }); // skins hook
   const stage = $("stage");
   stage.removeAttribute("aria-hidden"); stage.tabIndex = 0; stage.setAttribute("role", "group");
   stage.setAttribute("aria-label", "The board. Plus and minus zoom, 0 goes back to the opening view, arrows move it. The lists in the move panel choose places.");
@@ -942,6 +947,13 @@ export function createTable(G) {
     if (board?.qualities?.length) row("Render quality", () => board.quality, (v) => board.setQuality(v), board.qualities); // tier hook (src/map/tier.js): High in the app only
     const reseat = () => { dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); } }; // styles hook: seat colours follow the style until chosen
     if (board?.styles?.length) row("Board style", () => board.style, (v) => { board.setStyle(v); reseat(); }, board.styles); // 3D hook: styles are data (src/map/style.js)
+    // skins hook: Words and look (src/skins/skins.js). Traditional (for testing) shows only with a test flag, and wears its own
+    // style pack where this board has it; otherwise the look stays. The rules, saves and links never change with it.
+    const skins = skinsShown();
+    if (skins.length > 1) {
+      row("Words and look", () => currentSkin().id, (v) => { setSkin(v); const st = skinStyle(); if (st && board?.styles?.some(([k]) => k === st)) board.setStyle(st); reseat(); if (T.match && !T.demo) panel(); else titleCard(); }, skins.map((k) => [k.id, k.name]));
+      box.append(el("p", "Only the words and the look change. The rules, saves, links and replays are the same in every choice.", "about"));
+    }
     for (const s of G.settings || []) { row(s.label, s.get, s.set, s.values); if (s.note) box.append(el("p", s.note, "about")); } // era hook: a game's own looks (Banners' era)
     row("Seat colours", () => seatSet(read(SEATS_KEY), read(STYLE_KEY)), (v) => { store(SEATS_KEY, v); reseat(); }, Object.entries(SEATS).map(([k, v]) => [k, v.name]));
     row("Letter keys", ...bind("keys"), CHOICES.keys);
@@ -955,15 +967,15 @@ export function createTable(G) {
     return box;
   }
   function aboutTab() {
-    const box = el("div", undefined, "stack"), src = el("a", "Read the source code"), where = el("p", /^https:\/\//.test(SOURCE_URL) ? undefined : "The source address is not set in this copy yet.");
+    const box = el("div", undefined, "stack") /* skins hook: the about words stay as written */, src = el("a", "Read the source code"), where = plain("p", /^https:\/\//.test(SOURCE_URL) ? undefined : "The source address is not set in this copy yet.");
     src.href = SOURCE_URL;
     box.append(
-      el("p", `${G.title}, one of the table games of ${wording().brand}, made by Arnote Studios. Version ${VERSION}, build ${BUILD}.`),
-      ...(G.family || familyLine(G.key) ? [el("p", G.family || familyLine(G.key))] : []),
+      plain("p", `${G.title}, one of the table games of ${wording().brand}, made by Arnote Studios. Version ${VERSION}, build ${BUILD}.`),
+      ...(G.family || familyLine(G.key) ? [plain("p", G.family || familyLine(G.key))] : []),
       where,
-      el("p", "Free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later): you may read, change and share it, and a changed copy that others use over a network must offer them its source."),
-      el("p", "© 2026 Ada Arnote, Arnote Studios."),
-      el("p", "Credits: the rules, maps, emblems and sounds are the project's own work, and so are the pieces made in code; the sounds are made in code as the game runs. The coastlines are drawn from Natural Earth, which is in the public domain. Anything borrowed is listed with its licence in CREDITS.csv, ADAPTED.csv and NOTICES.md beside the source."),
+      plain("p", "Free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later): you may read, change and share it, and a changed copy that others use over a network must offer them its source."),
+      plain("p", "© 2026 Ada Arnote, Arnote Studios."),
+      plain("p", "Credits: the rules, maps, emblems and sounds are the project's own work, and so are the pieces made in code; the sounds are made in code as the game runs. The coastlines are drawn from Natural Earth, which is in the public domain. Anything borrowed is listed with its licence in CREDITS.csv, ADAPTED.csv and NOTICES.md beside the source."),
       shelfCredits(), // figures hook: the sculpted pieces' credit lines
     );
     if (/^https:\/\//.test(SOURCE_URL)) where.append(src);
@@ -976,7 +988,7 @@ export function createTable(G) {
     radio($("count"), many.map((n) => ({ value: n, label: String(n) })), setup.seats, (v) => { setup.seats = v; titleCard(); });
     radio($("style"), Object.entries(STYLES).filter(([k]) => sets.includes(k)).map(([value, label]) => ({ value, label, note: value === "coda" ? "coming soon" : undefined, soon: value === "coda" })), setup.style, (v) => { if (v === setup.style) return; setup.style = v; titleCard(); if (v !== "coda") attract(); });
     const soon = setup.style === "coda";
-    $("about").replaceChildren(...(none ? [WHY] : (setup.style === "coda" ? CAMPAIGNS : G.about[setup.style]).split("\n")).map((x) => el("span", x))); // gate hook: a game the target leaves out says why
+    $("about").replaceChildren(...(none ? [WHY] : (setup.style === "coda" ? CAMPAIGNS : G.about[setup.style]).split("\n")).map((x) => plain("span", x))); // skins hook: the "inspired by" lines stay as written. gate hook: a game the target leaves out says why
     for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || none || !!G.alone?.(setup.style, setup.extra);
     // gate hook: a game the target leaves out keeps Play in reach, marked unavailable, and says why under it
     if (none) { $("quick").setAttribute("aria-disabled", "true"); $("quick").setAttribute("aria-describedby", "preset"); } else { $("quick").removeAttribute("aria-disabled"); $("quick").removeAttribute("aria-describedby"); }
@@ -1087,7 +1099,7 @@ export function createTable(G) {
   $("preset").replaceChildren(...presetKids);
   // words hook (p21-table): the line that says whose game this is not goes to the page's foot, smaller, and stays in view there
   const legal = [...G.about[quick.style].split("\n").filter((x) => x.startsWith("Not ")), ...(G.inspired?.match(/Not affiliated[^.]*\.(?: Our own[^.]*\.)?/) || [])][0];
-  if (legal) { const at = el("span", legal, "legal"); at.id = "legal"; $("foot").prepend(at); }
+  if (legal) { const at = plain("span", legal, "legal"); at.id = "legal"; $("foot").prepend(at); }
   linkButton.onclick = linkSheet;
   sendCopy.onclick = copy;
   sendShare.onclick = async () => { if (ready?.url) try { await navigator.share({ url: ready.url }); sent(); } catch { /* they changed their mind */ } };
