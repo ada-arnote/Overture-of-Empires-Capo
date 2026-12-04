@@ -12,6 +12,7 @@ import { NOTE, NOTE2 } from "../src/story/more.js";
 import { pactAnswer } from "../src/story/pacts.js";
 import { cardMore, reads, realmMore, sceneSheet } from "./court.js";
 import { say } from "./words.js";
+import { theName } from "../src/story/names.js";
 export { backMore, keepMore } from "../src/story/more.js";
 export { RELATION, councilMore, dimBox, gameMore, knownFor, viewFill, viewTint, viewsInit } from "./court.js";
 /** The words a converted game is told, once: which round of rules it was saved before. */
@@ -29,7 +30,7 @@ const facing = (g, me) => g.crisis && g.crisis.b === me && g.mode !== "citizen";
 /** The crisis in words, with the answer buttons when it is the player's to answer. */
 function crisisRow(x, back) {
   const g = x.g(), k = g.crisis, G = x.geo(), place = G.place(k.id).name, a = demandAnswer(g, G, k.a, k.b, k.id);
-  const said = `${x.name(k.a)} demands ${place} from ${x.name(k.b)}, to be answered by ${x.fmtDate(k.due)}.`;
+  const a1 = theName(x.name(k.a)), said = `${a1[0].toUpperCase()}${a1.slice(1)} demands ${place} from ${theName(x.name(k.b))}, to be answered by ${x.fmtDate(k.due)}.`;
   if (!facing(g, g.player)) return [`${said} ${a.no ? "It may be overtaken by events." : reads(x, k.b) ? `By the rules today ${x.name(k.b)} would ${a.ok ? "yield" : "refuse"} (${a.why}).` : `You know too little of ${x.name(k.b)} to read its answer.`}`];
   const pick = (v, t) => { const b = x.button(t, () => { if (v) k.answer = v; else delete k.answer; x.save(); x.open(back); }); b.setAttribute("aria-pressed", String((k.answer || "") === v)); return b; };
   return [`${said} The answer is yours. Refuse, and they lose face but keep a grievance; yield, and the province is theirs on that day.`, pick("", "Refuse"), pick("yield", "Yield")];
@@ -49,7 +50,7 @@ export function realmSheet(box, x) {
   const open = ambitionsFor(g, G).map((a) => [`${a.title}. ${a.said}.`, button("Choose", () => { chooseAmbition(g, G, a.id); again(); })]);
   const mine = x.near().map((c) => [c, causeOf(g, G, me, c), causeOf(g, G, c, me)]).filter(([, a, b]) => a || b).map(([c, a, b]) => `${x.name(c)}: ${[a && `you have a cause (${a})`, b && `it has a cause against you (${b})`].filter(Boolean).join("; ")}.`);
   const tale = reckoning(g, G, x.fmtDate);
-  box.append(el("h2", x.name(me)), el("p", "Kept by the rules, never by the AI. The AI is told all of it each turn and writes the story around it.", "note"),
+  box.append(el("h2", x.name(me)), el("p", "Kept by the rules, never by an AI. An AI, if you connect one, is told all of it each turn and writes the story around it.", "note"),
     el("h3", "The state of the country"), rows(x, gauges),
     el("p", "Each gauge moves one step a turn at most, always for a reason. In revolt: no war and no attack. An empty treasury: no new war. A year at war drains the treasury; treaties fill it in peace. A war begun without a cause shakes stability.", "note"),
     ...realmMore(x),

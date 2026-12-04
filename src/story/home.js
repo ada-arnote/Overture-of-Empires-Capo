@@ -35,7 +35,7 @@ export const CARES = {
   purse: ["a full treasury", (x) => band(x.t), (x) => `the treasury ${gaugeWord("t", x.t)}`],
   glory: ["the country's name", (x) => band(x.m), (x) => `mandate ${gaugeWord("m", x.m)}`],
   peace: ["peace", (x) => (x.wars ? -1 : x.deals ? 1 : 0), (x) => (x.wars ? "the country at war" : "peace, and treaties to keep it")],
-  friends: ["friends abroad", (x) => (x.deals >= 2 ? 1 : !x.deals && x.wars ? -1 : 0), (x) => (x.deals >= 2 ? `${x.deals} treaties` : "a war with no friend abroad")],
+  friends: ["friends abroad", (x) => (x.deals >= 2 ? 1 : !x.deals && x.wars ? -1 : 0), (x) => (x.deals >= 2 ? `${x.deals} treaties` : x.wars && !x.deals ? "a war with no friend abroad" : x.deals ? "one treaty, and few friends" : "no treaties yet")],
   rise: ["your own rise", (x) => (x.standing >= 4 ? 1 : x.standing <= 1 ? -1 : 0), (x) => `your standing ${x.standing} of 5`],
   means: ["money in the house", (x) => band(x.p), (x) => `your means ${x.p + 1} of 5`],
 };

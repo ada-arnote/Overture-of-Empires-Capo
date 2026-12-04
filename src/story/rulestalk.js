@@ -9,7 +9,8 @@
 // chosen by what the player hopes for and the seed, each with three choices (bold or careful) and three endings.
 // The check (scenes.js) then works exactly as for a scene an AI wrote.
 import { hash32 } from "./line.js";
-import { fillProse } from "./names.js";
+import { fillProse, theName } from "./names.js";
+import { reason } from "./answers.js";
 import { relOf, relWord, treatyAnswer } from "./relations.js";
 import { peaceAnswer, strengthOf } from "./war.js";
 import { atWar, treatyOf } from "./worldrules.js";
@@ -30,16 +31,16 @@ const SAY = {
   peaceNo: ["{c} says it is not ready for peace: {why}.", "{c} will not stop yet: {why}."],
   treatyYes: ["{c} would sign {k} with {me} today. Propose it from the card of any of its provinces.", "{c} is open to {k}, and says the papers can be drawn up."],
   treatyNo: ["{c} is not ready for {k}: {why}.", "{c} declines to talk of {k} for now: {why}."],
-  has: ["{c} reminds {me} that the two countries are already bound by {k}."],
+  has: ["{c} says it values the {kn} treaty it already has with {me}.", "{c} reminds {me}, warmly, that the two countries are already bound by {k}."],
   threatStrong: ["{c} is not frightened by {me}, and says so plainly.", "{c} answers the threat with one of its own."],
   threatWeak: ["{c} answers carefully. It does not want trouble with {me}.", "{c} protests, quietly, at the tone of the message from {me}."],
   warTreaty: ["{c} says there can be no treaty while the two countries are at war. Peace first.", "{c} answers that it signs no treaty with an enemy."],
   land: ["{c} will not discuss its land in a chat. A demand would have to be made openly.", "{c} says its borders are not for talking about."],
   help: ["{c} says it will see what it can do, and promises nothing.", "{c} asks what {me} would offer in return."],
 };
-const WHY = (parts) => {
+const WHY = (parts, asker = "you", name = (c) => c) => {
   const worst = parts.filter(([, n]) => n < 0).sort((a, b) => a[1] - b[1])[0], best = parts.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
-  return worst ? `${worst[0].replace(/^relations /, "relations are ")}` : best ? `${best[0]} is not enough yet` : "nothing yet moves it to say yes";
+  return worst ? reason(worst[0], worst[1], asker, name) || "nothing yet moves it to say yes" : best ? `${best[0]} is not enough yet` : "nothing yet moves it to say yes";
 };
 const PERSON = {
   talk: ["{p} listens, and answers with a story of their own.", "{p} nods, and asks what you really want."],
@@ -52,15 +53,18 @@ const PERSON = {
  * Answers to one message in a chat, by rule: [{who, text}] as readChat returns an AI's. geo gives names and might.
  */
 export function rulesChat(g, geo, chat, message) {
-  const me = g.player, topic = topicOf(message), n = (chat.messages || []).length, out = [];
+  const me = g.player, topic = topicOf(message), n = (chat.messages || []).length, out = [], used = new Set(), asker = theName(geo.name(me));
   for (const c of chat.with.slice(0, 2)) {
-    const v = { c: geo.name(c), me: geo.name(me) }, say = (set) => fill(pick(g, `chat:${chat.id}:${n}:${c}:${topic}`, set), v), rel = relOf(g, me, c);
+    const v = { c: geo.name(c), me: geo.name(me) }, rel = relOf(g, me, c);
+    // the second country in a chat does not say the first one's words: it takes the other telling when there is one
+    const pickNew = (label, set) => { const i = hash32(g.seed, label) % set.length; const t = [0, 1, 2].map((d) => set[(i + d) % set.length]).find((x) => !used.has(x)) || set[i]; used.add(t); return t; };
+    const say = (set) => fill(pickNew(`chat:${chat.id}:${n}:${c}:${topic}`, set), v);
     let text = "";
-    if (topic === "peace" && atWar(g, me, c)) { const a = peaceAnswer(g, me, c); text = a.ok ? say(SAY.peaceYes) : fill(pick(g, `chat:${chat.id}:${n}:${c}:p`, SAY.peaceNo), { ...v, why: WHY(a.parts) }); }
+    if (topic === "peace" && atWar(g, me, c)) { const a = peaceAnswer(g, me, c); text = a.ok ? say(SAY.peaceYes) : fill(pickNew(`chat:${chat.id}:${n}:${c}:p`, SAY.peaceNo), { ...v, why: WHY(a.parts, asker, geo.name) }); }
     else if (["trade", "defence", "alliance"].includes(topic) && !atWar(g, me, c)) {
       const kind = topic, has = treatyOf(g, me, c), k = `${kind === "alliance" ? "an" : "a"} ${kind} treaty`;
-      if (has && (has.kind === kind || (kind === "trade"))) text = fill(SAY.has[0], { ...v, k: `${has.kind === "alliance" ? "an" : "a"} ${has.kind} treaty` });
-      else { const a = treatyAnswer(g, me, c, kind, (x) => strengthOf(g, geo, x)); text = a.ok ? fill(pick(g, `chat:${chat.id}:${n}:${c}:t`, SAY.treatyYes), { ...v, k }) : fill(pick(g, `chat:${chat.id}:${n}:${c}:t`, SAY.treatyNo), { ...v, k, why: WHY(a.parts) }); }
+      if (has && (has.kind === kind || (kind === "trade"))) text = fill(pickNew(`chat:${chat.id}:${n}:${c}:h`, SAY.has), { ...v, kn: has.kind, k: `${has.kind === "alliance" ? "an" : "a"} ${has.kind} treaty` });
+      else { const a = treatyAnswer(g, me, c, kind, (x) => strengthOf(g, geo, x)); text = a.ok ? fill(pickNew(`chat:${chat.id}:${n}:${c}:t`, SAY.treatyYes), { ...v, k }) : fill(pickNew(`chat:${chat.id}:${n}:${c}:t`, SAY.treatyNo), { ...v, k, why: WHY(a.parts, asker, geo.name) }); }
     } else if (["trade", "defence", "alliance"].includes(topic)) text = say(SAY.warTreaty);
     else if (topic === "threat") text = say(strengthOf(g, geo, c) >= strengthOf(g, geo, me) ? SAY.threatStrong : SAY.threatWeak);
     else if (topic === "land") text = say(SAY.land);

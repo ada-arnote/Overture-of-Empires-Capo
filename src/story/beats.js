@@ -11,6 +11,7 @@
 import { crosses, draw100, hash32 } from "./line.js";
 import { gaugeOf } from "./state.js";
 import { turnKey } from "./worldrules.js";
+import { theName } from "./names.js";
 
 export const BEAT = { chance: 40, rest: 10 };
 // [id, when it may come, what the AI is asked to write]
@@ -64,7 +65,7 @@ const SHEETS = [["National Gazette", "State Herald", "Official Journal"], ["Free
 /** The game's four papers: [name, stance]. */
 export function papers(g, geo) {
   const pick = (i) => `the ${SHEETS[i][hash32(g.seed, `paper:${i}`) % 3]}`;
-  return [[pick(0), "close to the government"], [pick(1), "against the government"], [pick(2), "for trade and a full treasury"], [pick(3), `foreign, and wary of ${geo.name(g.player)}`]];
+  return [[pick(0), "close to the government"], [pick(1), "against the government"], [pick(2), "for trade and a full treasury"], [pick(3), `foreign, and wary of ${theName(geo.name(g.player))}`]];
 }
 
 /** Lines for the prompt: the turn's beat, when there is one, and the press. */

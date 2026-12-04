@@ -308,7 +308,7 @@ export function idleOf(c, x) {
 const fits = (c, x) => NEEDS.get(c.id).every((k) => filled(x, k)) && c.when(x) && offered(c, x).length >= 2;
 
 const seated = (g) => (g.mode !== "citizen" && g.council ? Object.entries(g.council.seats).filter(([, m]) => m) : []);
-const labelOf = (g, seat) => String(seatsFor(g).find(([k]) => k === seat)?.[1] || seat || "adviser").toLowerCase();
+const labelOf = (g, seat) => { const w = String(seatsFor(g).find(([k]) => k === seat)?.[1] || seat || "adviser").toLowerCase(); return w === "interior" ? "interior minister" : w; }; // "your interior minister", not "your interior"
 
 /** What the deck reads, with its slots filled for this turn from the seed: codes, province ids and seats. */
 export function factsFor(g, geo, tk = turnKey(g)) {

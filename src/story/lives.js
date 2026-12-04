@@ -86,7 +86,7 @@ const AFTER = {
 const REPLY = {
   bold: ["{them} would have us {what}, but {why}. We did not come here to flinch.", "With respect, {them} is too cautious: {why}."],
   proud: ["I cannot agree with {them}. To {what} would be beneath us, and {why}.", "{them} forgets what we owe ourselves: {why}."],
-  careful: ["I would go slower than {them}. If we {what}, {why}.", "{them} means well, but {why}, and that cannot be undone."],
+  careful: ["I would go slower than {them}. If we {what}, {why}.", "{them} means well, but {why}. I would not hurry into it."],
   sharp: ["{them} has done the sums in a hurry. If we {what}, {why}.", "The plan of {them} has one flaw: {why}."],
   warm: ["I understand {them}, truly. But if we {what}, {why}.", "{them} is not wrong to worry, but {why}."],
   blunt: ["{them} is wrong. If we {what}, {why}.", "No. Whatever {them} says, {why}."],
@@ -118,19 +118,22 @@ function weigh(g, seat, m, choice, ev) {
 export function cardViews(g, geo) {
   const ev = g.event, c = ev && cardOf(ev.id);
   if (!c || !g.council || g.mode === "citizen") return [];
-  const list = choicesOf(g, geo, ev), seated = Object.entries(g.council.seats).filter(([, m]) => m);
+  const list = choicesOf(g, geo, ev), seated = Object.entries(g.council.seats).filter(([, m]) => m), used = new Set();
   return seated.map(([seat, m]) => {
     const scored = list.map((x) => ({ x, w: weigh(g, seat, m, c.choices[x.k], ev) })).sort((a, b) => b.w.score - a.w.score || a.x.k - b.x.k), top = scored[0];
     if (!top) return null;
-    const why = top.w.self ? "it touches them, and they do not pretend otherwise" : top.w.bold ? "fortune favours the bold, they say" : top.w.care ? pickOf(g, `view:${ev.id}:${seat}`, REASON[top.w.care][top.w.sign > 0 ? 0 : 1]) : pickOf(g, `view:${ev.id}:${seat}`, ["it does the least harm", "nothing here touches what they care for", "they see no better road, and say so"]);
+    const why = top.w.self ? "" : top.w.bold ? ": fortune favours the bold, they say" : top.w.care ? `${top.w.sign > 0 ? ": " : ", though "}${pickOf(g, `view:${ev.id}:${seat}`, REASON[top.w.care][top.w.sign > 0 ? 0 : 1])}` : `: ${pickOf(g, `view:${ev.id}:${seat}`, ["it does the least harm", "nothing here touches what they care for", "they see no better road, and say so"])}`;
     const word = WORD(top.w.score - (scored[1]?.w.score ?? 0) >= 2 ? 1 : top.w.score < 0 ? -1 : 0);
-    const label = (seatsFor(g).find(([k]) => k === seat)?.[1] || seat).toLowerCase();
-    const voice = voiceOf(m), more = pickOf(g, `voice:${ev.id}:${seat}`, AFTER[voice][word === "unclear" ? 1 : 0]);
+    const label = seatWord(g, seat);
+    const voice = voiceOf(m), pool = AFTER[voice][word === "unclear" ? 1 : 0], more = [0, 1, 2].map((i) => pool[(hash32(g.seed, `voice:${ev.id}:${seat}`) + i) % pool.length]).find((q) => !used.has(q)) || pool[0];
+    used.add(more);
     const third = top.w.self ? " It is their own name on the line, and they know it." : m.favour <= -2 ? " They do not look at you while they say it." : m.favour >= 2 ? " They add that they trust you to choose well." : "";
-    return { seat, name: m.name, k: top.x.k, label: top.x.label, word, care: top.w.care, voice, text: `${m.name}, your ${label}, ${top.w.self || top.x.label.includes(m.name) ? `backs "${top.x.label}"` : `would ${lower(top.x.label)}`}: ${why}${m.favour <= -2 ? ", though they say it coldly" : ""}.${third} In their words: "${more}"` };
+    return { seat, name: m.name, k: top.x.k, label: top.x.label, word, care: top.w.care, voice, text: `${m.name}, your ${label}, ${top.w.self || top.x.label.includes(m.name) ? `backs "${top.x.label}"` : `would ${lower(top.x.label)}`}${why}${m.favour <= -2 ? ", though they say it coldly" : ""}.${third} In their words: "${more}"` };
   }).filter(Boolean);
 }
 const lower = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
+/** A seat as it reads after "your": "interior minister", not "interior". */
+export const seatWord = (g, seat) => { const w = (seatsFor(g).find(([k]) => k === seat)?.[1] || seat || "adviser").toLowerCase(); return w === "interior" ? "interior minister" : w; };
 
 /**
  * The council's quarrel over the open card, by rule: up to three replies, each from an adviser who backs one choice
@@ -139,7 +142,7 @@ const lower = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 export function cardDebate(g, geo) {
   const views = cardViews(g, geo), ev = g.event, c = ev && cardOf(ev.id), out = [];
   if (!c || new Set(views.map((v) => v.k)).size < 2) return out;
-  const seated = Object.fromEntries(Object.entries(g.council.seats).filter(([, m]) => m));
+  const seated = Object.fromEntries(Object.entries(g.council.seats).filter(([, m]) => m)), said = new Set();
   for (const a of views) {
     if (out.length >= 3) break;
     const b = views.find((v) => v.k !== a.k && !out.some((o) => o.seat === v.seat && o.to === a.seat)), m = seated[a.seat];
@@ -147,7 +150,10 @@ export function cardDebate(g, geo) {
     // the reason a's cares give against b's choice: the care that weighs most against it, or a plain word
     const fx = c.choices[b.k].risk ? c.choices[b.k].lose : c.choices[b.k].fx, against = caresOf(g, a.seat, m).map((k) => [k, WEIGH[k](fx)]).sort((p, q) => p[1] - q[1])[0];
     const idle = !c.choices[b.k].risk && !Object.keys(fx || {}).length;
-    const why = against && against[1] < 0 ? pickOf(g, `deb:${ev.id}:${a.seat}`, REASON[against[0]][1]) : c.choices[b.k].risk ? "it rests on luck, and luck is not a policy" : idle ? "doing nothing is a choice too, and a poor one" : "it buys us nothing we need";
+    const plain = c.choices[b.k].risk ? ["it rests on luck, and luck is not a policy", "it is a gamble, and we cannot afford to lose it"] : idle ? ["doing nothing is a choice too, and a poor one", "waiting will not make this go away"] : ["it buys us nothing we need", "it gains us nothing worth the trouble", "it solves nothing that matters", "it costs more than it brings"];
+    const pool = against && against[1] < 0 ? REASON[against[0]][1] : plain, i0 = hash32(g.seed, `deb:${ev.id}:${a.seat}`) % pool.length;
+    const why = [0, 1, 2, 3].map((d) => pool[(i0 + d) % pool.length]).find((w) => !said.has(w)) || pool[i0];
+    said.add(why);
     const line = pickOf(g, `debl:${ev.id}:${a.seat}`, REPLY[a.voice]).replaceAll("{them}", b.name).replaceAll("{what}", lower(b.label)).replaceAll("{why}", why);
     out.push({ seat: a.seat, name: a.name, to: b.seat, toName: b.name, text: cap(line) });
   }

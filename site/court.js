@@ -10,6 +10,7 @@ import { fogLines, knowledge, seenGauge, seenWords, setFog } from "../src/story/
 import { chooseScene, openScene, readScene, scenePlan, sceneProblem, scenePrompt, sceneWith } from "../src/story/scenes.js";
 // depth hook: with no AI, a scene and the council convened are written by the rules (rules version 7)
 import { rulesScene } from "../src/story/rulestalk.js";
+import { seatWord } from "../src/story/lives.js";
 import { rulesAnswers, rulesAsk } from "../src/story/lives.js";
 import { MEANS, SCALES, meansOf, meansTarget, scaleProblem, switchScale } from "../src/story/scale.js";
 import { debatePrompt, debaters, readDebate } from "../src/story/debate.js";
@@ -140,7 +141,7 @@ export function sceneSheet(box, x) {
     return;
   }
   const withs = sceneWith(g, G, x.near()), pick = el("select", undefined, "plain"), ask = Object.assign(el("textarea", undefined, "plain"), { rows: 3, maxLength: 400, value: sceneDraft.ask, placeholder: "What do you hope to do? For example: Find out who leaked the plan, without losing her." });
-  pick.append(...withs.map((w) => new Option(w.kind === "seat" ? `${w.name} (${w.key})` : cap(w.name), `${w.kind}:${w.key}`)));
+  pick.append(...withs.map((w) => new Option(w.kind === "seat" ? `${w.name}, your ${seatWord(g, w.key)}` : cap(w.name), `${w.kind}:${w.key}`)));
   if ([...pick.options].some((o) => o.value === sceneDraft.key)) pick.value = sceneDraft.key;
   pick.setAttribute("aria-label", "Who the scene is with"); ask.setAttribute("aria-label", "What you hope to do in the scene");
   pick.onchange = () => { sceneDraft.key = pick.value; }; ask.oninput = () => { sceneDraft.ask = ask.value; };

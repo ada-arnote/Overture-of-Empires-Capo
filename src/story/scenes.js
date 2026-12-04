@@ -20,6 +20,7 @@ import { relOf, relWord } from "./relations.js";
 import { gaugeOf, gaugeWord, gaugeWords } from "./state.js";
 import { meansOf, meansWord } from "./scale.js";
 import { turnKey } from "./worldrules.js";
+import { theName } from "./names.js";
 
 export const SCENE = { choices: 3, label: 120, text: 320, ask: 400 };
 const clip = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -28,7 +29,7 @@ const BANDS = ["clean", "costly", "failed"];
 /** Whom a scene may be with: [{kind: "seat" | "country" | "self", key, name}]. near: neighbouring countries. */
 export function sceneWith(g, geo, near = []) {
   const seats = Object.entries(g.council?.seats || {}).filter(([, m]) => m).map(([key, m]) => ({ kind: "seat", key, name: m.name }));
-  const lands = g.mode === "citizen" ? [] : [...new Set([...g.wars, ...g.treaties].filter((x) => x.pair.split("|").includes(g.player)).map((x) => x.pair.split("|").find((c) => c !== g.player)).concat(near))].filter((c) => geo.known(c) && !g.wars.some((w) => w.pair === [g.player, c].sort().join("|"))).slice(0, 12).map((c) => ({ kind: "country", key: c, name: `the envoy of ${geo.name(c)}` }));
+  const lands = g.mode === "citizen" ? [] : [...new Set([...g.wars, ...g.treaties].filter((x) => x.pair.split("|").includes(g.player)).map((x) => x.pair.split("|").find((c) => c !== g.player)).concat(near))].filter((c) => geo.known(c) && !g.wars.some((w) => w.pair === [g.player, c].sort().join("|"))).slice(0, 12).map((c) => ({ kind: "country", key: c, name: `the envoy of ${theName(geo.name(c))}` }));
   return [...seats, ...lands, ...(g.mode === "nation" ? [] : [{ kind: "self", key: "", name: "nobody: on your own" }])];
 }
 /** Why a scene cannot be opened now, or "". */
