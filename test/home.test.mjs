@@ -36,7 +36,7 @@ test("the early games are a smaller group, each marked early", () => {
 });
 
 test("the home page asks for every kind of save the shell keeps", () => {
-  assert.deepEqual([...KINDS].sort(), [...SHELL_KINDS].sort());
+  assert.deepEqual([...KINDS].sort(), SHELL_KINDS.filter((k) => k !== "theme").sort());
 });
 
 test("each save goes to the page that opens it, handed to it by id in the hash", () => {
@@ -190,7 +190,7 @@ function fakeDoc(ids) {
   doc.getElementById = (id) => doc.els[id];
   return doc;
 }
-const IDS = ["web", "app", "go", "play", "games", "early", "going", "saves", "saves-h", "saves-say", "version", "update"];
+const IDS = ["web", "app", "go", "play", "games", "early", "going", "saves", "saves-h", "saves-say", "version", "update", "shelf-games", "to-continue-sub"];
 
 test("text from a save stays text", () => {
   const doc = fakeDoc([]), el = build(doc, ["p", { class: "x" }, "<img src=x onerror=alert(1)>"]);
@@ -214,7 +214,9 @@ test("in the app the page fills each part and says what it cannot do", () => {
   assert.equal(doc.els.games.kids.length, GAMES.length);
   assert.equal(doc.els.early.kids.length, EARLY.length);
   assert.equal(doc.els["saves-say"].textContent, "No game in progress or saved yet.", "one short line");
-  assert.deepEqual(doc.moved, [["play", "go"]], "nothing to continue: Play leads");
+  assert.equal(doc.moved, undefined, "nothing to continue: Continue still leads, in one line (the launcher's order is fixed)");
+  assert.equal(doc.els["to-continue-sub"].textContent, "Nothing in progress");
+  assert.equal(doc.els["shelf-games"].kids.length, GAMES.length + EARLY.length, "the shelf place names every game whose menu holds it");
   assert.equal(doc.els.update.hidden, true);
   assert.equal(doc.els.version.textContent, "This is version " + VERSION + " of Overture of Empires.");
   assert.doesNotMatch(doc.els.version.textContent, /Desktop app|build|0\.1\.0/, "no developer numbers");
@@ -231,6 +233,7 @@ test("Continue leads when a game is in progress, with the saves under it", () =>
   show(doc, { app: true, version: "", can: ["info", "saves.list"], saves: [save], update: null, going: [{ key: "game", game: "Capo, the story game", line: "Poland, turn 12.", page: "../play/game.html" }] });
   assert.equal(doc.moved, undefined, "Continue stays first");
   assert.equal(doc.els.going.kids.length, 1);
+  assert.equal(doc.els["to-continue-sub"].textContent, "Capo, the story game", "the Continue tile names the game to go back to");
   assert.equal(doc.els.going.hidden, false);
   assert.equal(doc.els.saves.kids.length, 1);
   assert.equal(doc.els["saves-h"].hidden, false, "a heading tells the saves from the games in progress");
@@ -248,7 +251,7 @@ test("the page is not linked from the website, and its words follow the house ru
   assert.match(html, /desktop app/);
   assert.match(html, /<a class="btn" href="\.\/">Go to the front page<\/a>/);
   assert.match(html, /Overture of Empires: Coda is coming later\./);
-  assert.match(html, /<h1>/);
+  assert.match(html, /<h1[ >]/);
   assert.match(html, /<a class="btn" href="\.\.\/play\/game\.html#import">Import a scenario<\/a>/, "Import opens Capo's import screen");
   assert.ok(html.indexOf('id="go"') < html.indexOf('id="play"'), "Continue comes first in the page");
   assert.match(readFileSync(at("desktop/main.js"), "utf8"), /const START = `\$\{ORIGIN\}\/site\/home\.html`/);

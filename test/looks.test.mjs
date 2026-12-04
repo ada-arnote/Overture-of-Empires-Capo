@@ -245,13 +245,13 @@ test("the website keeps its one look: startLook does nothing without prefs", asy
   assert.equal(touched, 0, "nothing on the page is touched");
 });
 
-test("Home paints the kept look first and has a Look and layout button; nothing on the website links settings", () => {
+test("Home paints the kept look first and its Settings place holds Look and layout; nothing on the website links settings", () => {
   const js = readFileSync(at("site/home.js"), "utf8"), html = readFileSync(at("site/home.html"), "utf8");
   assert.match(js, /import \{ startLook \} from "\.\/looks\.js";/);
   assert.ok(js.indexOf("startLook();") < js.indexOf("guard();"), "the look before anything else");
-  assert.match(js, /import\("\.\/settings\.js"\)/);
-  assert.match(html, /<button type="button" class="btn ghost" id="look-open">Look and layout<\/button>/);
-  assert.ok(html.indexOf('id="look-open"') > html.indexOf('id="app"'), "inside the app's part, hidden on the website");
+  assert.match(readFileSync(at("site/places.js"), "utf8"), /import\("\.\/settings\.js"\)/);
+  assert.match(html, /<section id="p-settings"[^>]*data-place="settings"[^>]*hidden>/, "the Settings place, shown only in the app's launcher");
+  assert.match(html, /<div id="look"><\/div>/);
   for (const f of ["site/index.html", "site/main.js", "site/front.css"]) assert.doesNotMatch(readFileSync(at(f), "utf8"), /looks\.(js|css)|settings\.js/, `${f} stays as it is`);
 });
 

@@ -1,0 +1,192 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The launcher: the desktop app's Home as places, in five layouts (site/launcher.js). Every rule here waits for
+   data-layout on the page, which only the app sets, so the website's Home keeps home.css alone.
+   Colours and shapes come only from custom properties: the look's tokens (site/looks.js applyLook), each with War Tent's
+   dark value as its fallback, gathered below under --l- names. */
+:root[data-layout] {
+  --l-ground: var(--ground, #1b2c43); --l-surface: var(--surface, #22364f); --l-raised: var(--raised, #2b4263);
+  --l-ink: var(--ink, #eef2f7); --l-muted: var(--muted, #cfd6de); --l-accent: var(--accent, #d3dbe4); --l-accent-ink: var(--accent-ink, #0f1a2a);
+  --l-focus: var(--focus, #f0c869); --l-danger: var(--danger, #ffb3a7); --l-success: var(--success, #9fe0c0); --l-line: var(--line, #4a6183);
+  --l-r: var(--r, 6px); --l-bw: var(--bw, 1px); --l-bs: var(--bs, solid); --l-sh: var(--sh, none);
+  --l-fd: var(--fd, var(--display)); --l-ft: var(--ft, var(--text)); --l-fu: var(--fu, var(--ui));
+  --l-hcase: var(--hcase, none); --l-hls: var(--hls, normal); --l-dur: var(--dur, .15s);
+  --l-edge: var(--l-bw) var(--l-bs) var(--l-line);
+}
+:root[data-layout], :root[data-layout] body { background: var(--l-ground); color: var(--l-ink) }
+:root[data-layout] body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-height: 100vh; font-family: var(--l-fu) }
+[data-layout] #app [hidden], [data-layout] .l-nav [hidden] { display: none !important }
+[data-layout] .top { position: static; background: var(--l-surface); border-bottom: var(--l-edge); -webkit-backdrop-filter: none; backdrop-filter: none }
+[data-layout] .top .in { min-height: 56px; max-width: none }
+[data-layout] .brand { color: var(--l-ink); font-family: var(--l-fd) }
+[data-layout] .brand .mk { color: var(--l-accent) }
+[data-layout] :is(h1, h2, h3) { font-family: var(--l-fd); text-transform: var(--l-hcase); letter-spacing: var(--l-hls) }
+[data-layout] .h-main { max-width: none; width: 100%; min-width: 0; gap: 20px; padding-block: 20px 48px; align-content: start }
+[data-layout] .h-main h1 { font-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem); max-width: none }
+[data-layout] .h-main h2 { font-size: clamp(1.375rem, 1.15rem + 1vw, 1.875rem) }
+[data-layout] .h-main section > p, [data-layout] .h-early-box > p, [data-layout] .h-body > p:not(.kind) { color: var(--l-muted) }
+[data-layout] #app { display: grid; gap: 32px; align-content: start; min-width: 0 }
+[data-layout] #app:not([data-view=home]) .l-ph { display: none }
+[data-layout] a { color: var(--l-accent) }
+[data-layout] .kind, [data-layout] .eyebrow { color: var(--l-accent) }
+[data-layout] .btn { background: var(--l-accent); border-color: var(--l-accent); color: var(--l-accent-ink); border-radius: var(--l-r); font-family: var(--l-fu) }
+[data-layout] .btn:hover { color: var(--l-accent-ink); background: var(--l-accent); filter: brightness(1.08) }
+[data-layout] .btn.ghost { background: none; color: var(--l-ink); border-color: var(--l-muted) }
+[data-layout] .btn[aria-disabled=true] { background: none; color: var(--l-muted); border: var(--l-bw) dashed var(--l-muted); cursor: not-allowed; filter: none }
+[data-layout] .h-game, [data-layout] .h-save { background: var(--l-surface); border: var(--l-edge); border-radius: var(--l-r); box-shadow: var(--l-sh) }
+[data-layout] .h-save { border-left: 3px solid var(--l-accent) }
+[data-layout] .h-game:has(.btn:focus-visible) { border-color: var(--l-focus); box-shadow: 0 0 0 2px var(--l-focus) }
+[data-layout] .h-early, [data-layout] .h-early-box { border-color: var(--l-line) }
+[data-layout] .h-state:empty { display: none }
+[data-layout] .h-state { color: var(--l-ink); font-weight: 700 }
+[data-layout] .h-go { margin-top: auto }
+[data-layout] .h-facts { color: var(--l-muted) }
+[data-layout] .h-facts li { border-left-color: var(--l-line) }
+.h-links { display: grid; gap: 16px }
+.h-links li { display: grid; gap: 4px; justify-items: start }
+.h-links a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700 }
+#shelf-games { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 4px 24px }
+
+/* focus: one ring in the look's focus colour, on everything */
+[data-layout] :focus-visible { outline: 3px solid var(--l-focus); outline-offset: 2px; box-shadow: none; border-radius: var(--l-r) }
+[data-layout] #room-h:focus, [data-layout] h2:focus { outline: 0 }
+[data-layout] #room-h:focus-visible, [data-layout] h2:focus-visible { outline: 3px solid var(--l-focus) }
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout] :is(.btn, .l-list a, .l-more) { transition: background-color var(--l-dur), border-color var(--l-dur), color var(--l-dur) }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-layout] *, [data-layout] *::before, [data-layout] *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; translate: none !important }
+}
+
+/* the places: one list, drawn by the layout */
+.l-nav { min-width: 0 }
+.l-list { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0 }
+.l-list li { min-width: 0 }
+.l-list a { display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 6px 14px; border: var(--l-bw) var(--l-bs) transparent; border-radius: var(--l-r); color: var(--l-ink); text-decoration: none; font: 700 .9375rem/1.2 var(--l-fu) }
+.l-list a:hover { background: var(--l-raised); color: var(--l-ink) }
+.l-list a:is([aria-current=page], [aria-selected=true]) { background: var(--l-raised); border-color: var(--l-line); box-shadow: inset 0 -3px 0 var(--l-accent) }
+.l-later .l-name { color: var(--l-muted); font-weight: 400 }
+.l-sub { display: none; color: var(--l-muted); font: 400 .8125rem/1.3 var(--l-fu) }
+.l-more { display: none; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 14px; border: var(--l-edge); border-radius: var(--l-r); background: var(--l-raised); color: var(--l-ink); font: 700 .9375rem/1 var(--l-fu); cursor: pointer }
+.l-more[aria-expanded=true] { border-color: var(--l-accent) }
+[data-layout] .l-nav { padding: 8px var(--gutter); background: var(--l-surface); border-bottom: var(--l-edge) }
+
+/* the parts of places */
+.l-box { display: grid; gap: 12px; justify-items: start }
+.l-said:empty { display: none }
+.l-choices { display: grid; gap: 4px; margin: 0; padding: 8px 14px 12px; border: var(--l-edge); border-radius: var(--l-r); min-width: 0 }
+.l-choices legend { padding: 0 6px; font-weight: 700 }
+.l-choices label { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding-block: 10px; cursor: pointer }
+.l-choices input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--l-accent) }
+.l-note { color: var(--l-muted) }
+.l-find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
+.l-find label { font-weight: 700 }
+.l-find input, .l-desk :is(input:not([type=checkbox], [type=radio]), select, textarea) { min-height: 44px; min-width: 0; width: min(100%, 22rem); padding: 8px 12px; border: var(--l-bw) solid var(--l-muted); border-radius: var(--l-r); background: var(--l-raised); color: var(--l-ink); font: 400 1rem/1.2 var(--l-fu) }
+.l-detail { display: grid; gap: 10px; align-content: start; padding: 16px; background: var(--l-surface); border: var(--l-edge); border-radius: var(--l-r) }
+.l-detail p { color: var(--l-muted) }
+
+/* the AI desk: Capo's panel, in the launcher's tokens */
+.l-desk { display: grid; gap: 12px; max-width: 46rem }
+.l-desk :is(section, div, ol, li, fieldset) { display: grid; gap: 10px; min-width: 0 }
+.l-desk :is(.note, p) { color: var(--l-muted) }
+.l-desk .warn { color: var(--l-danger) }
+.l-desk h3 { font-size: 1.25rem; margin-top: 8px }
+.l-desk label { display: grid; gap: 6px; min-height: 44px }
+.l-desk label:has(input[type=checkbox], input[type=radio]) { display: flex; align-items: center; gap: 10px }
+.l-desk input[type=checkbox], .l-desk input[type=radio] { width: 20px; height: 20px; flex: none; accent-color: var(--l-accent) }
+.l-desk fieldset { border: var(--l-edge); border-radius: var(--l-r); padding: 8px 14px }
+.l-desk ol { padding-left: 0; list-style: none }
+.l-desk .row { display: flex; flex-wrap: wrap; gap: 8px }
+.l-desk button { min-height: 44px; padding: 0 16px; border: var(--l-edge); border-color: var(--l-muted); border-radius: var(--l-r); background: var(--l-raised); color: var(--l-ink); font: 700 .9375rem/1 var(--l-fu); cursor: pointer }
+.l-desk button:disabled { color: var(--l-muted); cursor: not-allowed }
+.l-desk table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto }
+.l-desk :is(th, td) { padding: 6px 8px; border-bottom: 1px solid var(--l-line); text-align: left }
+
+/* 1. Side Rail: the places down the left; under 720 px, a bottom bar of four and More */
+@media (min-width: 720px) {
+  :root[data-layout=rail] body { grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: auto 1fr }
+  [data-layout=rail] .top { grid-column: 1; grid-row: 1; border-right: var(--l-edge) }
+  [data-layout=rail] .top .in { padding-inline: 16px }
+  [data-layout=rail] .l-nav { grid-column: 1; grid-row: 2; padding: 12px 10px; border-bottom: 0; border-right: var(--l-edge) }
+  [data-layout=rail] .l-list { position: sticky; top: 12px; flex-direction: column; flex-wrap: nowrap }
+  [data-layout=rail] .l-list a:is([aria-current=page]) { box-shadow: inset 3px 0 0 var(--l-accent) }
+  [data-layout=rail] .h-main { grid-column: 2; grid-row: 1 / span 2 }
+}
+@media (max-width: 719.98px) {
+  :root[data-layout=rail] body { grid-template-rows: auto 1fr; padding-bottom: 76px }
+  [data-layout=rail] .l-nav { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); gap: 4px; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); border-bottom: 0; border-top: var(--l-edge) }
+  [data-layout=rail] .l-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px }
+  [data-layout=rail] .l-list li:nth-child(n+5) { display: none }
+  [data-layout=rail] .l-list a { align-items: center; padding: 4px; font-size: .8125rem; text-align: center; overflow-wrap: anywhere }
+  [data-layout=rail] .l-more { display: flex; padding: 0 4px; font-size: .8125rem }
+  [data-layout=rail] .l-nav[data-open] .l-list { position: absolute; left: 0; right: 0; bottom: 100%; grid-template-columns: minmax(0, 1fr); padding: 8px; background: var(--l-surface); border-top: var(--l-edge); max-height: 70vh; overflow-y: auto }
+  [data-layout=rail] .l-nav[data-open] .l-list li { display: block }
+  [data-layout=rail] .l-nav[data-open] .l-list a { align-items: flex-start; text-align: left; font-size: .9375rem; padding: 6px 14px }
+}
+
+/* 2. Banner Row: the places as tabs; the strip scrolls inside itself; under 480 px, one Places button */
+[data-layout=tabs] .l-nav { padding-bottom: 0 }
+[data-layout=tabs] .l-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding: 4px 4px 0 }
+[data-layout=tabs] .l-list li { flex: none }
+[data-layout=tabs] .l-list a { white-space: nowrap; border-radius: var(--l-r) var(--l-r) 0 0 }
+@media (max-width: 479.98px) {
+  [data-layout=tabs] .l-nav { display: grid; gap: 6px; padding-bottom: 8px }
+  [data-layout=tabs] .l-more { display: flex; justify-self: start; order: -1 }
+  [data-layout=tabs] .l-list { display: none; flex-direction: column; overflow: visible; padding: 0 }
+  [data-layout=tabs] .l-nav[data-open] .l-list { display: flex }
+  [data-layout=tabs] .l-list a { white-space: normal; border-radius: var(--l-r) }
+}
+
+/* 3. Trunk of Tiles: each group a grid of big tiles, Continue the largest; four columns, then three, two and one */
+[data-layout=tiles] .l-nav { padding-block: 16px; background: none; border-bottom: 0 }
+[data-layout=tiles] :is(.l-list, .h-games, .h-earlies, .h-saves) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px }
+[data-layout=tiles] .l-list a { height: 100%; min-height: 104px; justify-content: flex-end; gap: 4px; padding: 14px; background: var(--l-surface); border-color: var(--l-line); box-shadow: var(--l-sh); font: 400 1.1875rem/1.15 var(--l-fd) }
+[data-layout=tiles] .l-sub { display: block }
+[data-layout=tiles] .l-list li:nth-child(2) { grid-column: span 2 }
+[data-layout=tiles] .l-list li:nth-child(2) a { background: var(--l-accent); border-color: var(--l-accent); color: var(--l-accent-ink); font-size: 1.5rem }
+[data-layout=tiles] .l-list li:nth-child(2) .l-sub { color: inherit }
+[data-layout=tiles] .l-list a:is([aria-current=page]) { box-shadow: inset 0 -4px 0 var(--l-accent) }
+[data-layout=tiles] .l-list li:nth-child(2) a[aria-current=page] { box-shadow: inset 0 -4px 0 var(--l-accent-ink) }
+[data-layout=tiles] .h-early { border: var(--l-edge); border-radius: var(--l-r); background: var(--l-surface); padding: 12px 14px }
+@media (max-width: 999.98px) { [data-layout=tiles] :is(.l-list, .h-games, .h-earlies, .h-saves) { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+@media (max-width: 719.98px) { [data-layout=tiles] :is(.l-list, .h-games, .h-earlies, .h-saves) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px } [data-layout=tiles] .h-body { padding: 12px } }
+@media (max-width: 359.98px) { [data-layout=tiles] :is(.l-list, .h-games, .h-earlies, .h-saves) { grid-template-columns: minmax(0, 1fr) } [data-layout=tiles] .l-list li:nth-child(2) { grid-column: auto } }
+
+/* 4. Split Desk: Continue on the left, the library on the right; the halves stack in a small window, Continue on top */
+@media (min-width: 900px) {
+  [data-layout=split] #app[data-view=home] { grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); grid-template-rows: auto 1fr; grid-template-areas: "news lib" "cont lib"; align-items: start; column-gap: 28px }
+  [data-layout=split] #app[data-view=home] #p-home { grid-area: news }
+  [data-layout=split] #app[data-view=home] #go { grid-area: cont }
+  [data-layout=split] #app[data-view=home] #play { grid-area: lib }
+  [data-layout=split] #app[data-view=home] .h-saves { grid-template-columns: minmax(0, 1fr) }
+  [data-layout=split] #app[data-view=home] .h-games { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+[data-layout=split] #app[data-view=home] #go { padding: 18px; background: var(--l-surface); border: var(--l-edge); border-radius: var(--l-r) }
+[data-layout=split] #app[data-view=home] #go .h-save { background: var(--l-raised) }
+
+/* 5. Quartermaster's Ledger: the lists as tables, a filter, and a detail pane beside them on a wide window */
+[data-layout=ledger] .l-list a { padding: 6px 10px; font-size: .875rem }
+[data-layout=ledger] .h-main { gap: 14px }
+[data-layout=ledger] #app { gap: 24px }
+.l-head { display: none }
+[data-layout=ledger] .l-table { display: table; width: 100%; border-collapse: collapse }
+[data-layout=ledger] .l-table > li { display: table-row }
+[data-layout=ledger] .l-table > .l-head { display: table-row; font: 700 .75rem/1.2 var(--l-fu); text-transform: uppercase; letter-spacing: .06em; color: var(--l-muted) }
+[data-layout=ledger] .l-table [data-wrap] { display: contents }
+[data-layout=ledger] .l-table :is([data-cell], [role=columnheader]) { display: table-cell; padding: 6px 10px; border-bottom: 1px solid var(--l-line); vertical-align: middle; text-align: left; font-size: .9375rem; overflow-wrap: anywhere }
+[data-layout=ledger] .l-table h3[data-cell] { font: 700 1rem/1.25 var(--l-fu); text-transform: none; letter-spacing: 0 }
+[data-layout=ledger] .l-table .h-pic { display: none }
+[data-layout=ledger] .l-table .h-body .btn::after { content: none }
+[data-layout=ledger] .l-table :is(.h-game, .h-save, .h-early) { background: none; border: 0; box-shadow: none; padding: 0 }
+[data-layout=ledger] .l-table .btn { min-height: 44px; padding: 0 1em; white-space: nowrap }
+[data-layout=ledger] .l-table .h-tag { display: none }
+[data-layout=ledger] .l-table > li:not(.l-head):focus-within { background: var(--l-raised) }
+[data-layout=ledger] .l-sort { min-height: 44px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; text-decoration: underline }
+[data-layout=ledger] [aria-sort=ascending] .l-sort::after { content: " \2191" }
+[data-layout=ledger] [aria-sort=descending] .l-sort::after { content: " \2193" }
+@media (min-width: 1000px) {
+  [data-layout=ledger] #app:has(> #detail:not([hidden])) { grid-template-columns: minmax(0, 1fr) 300px; column-gap: 24px }
+  [data-layout=ledger] #app > * { grid-column: 1 }
+  [data-layout=ledger] #app > #detail { grid-column: 2; grid-row: 1 / span 9; align-self: start; position: sticky; top: 12px }
+}
+@media (max-width: 999.98px) { [data-layout=ledger] #app > #detail { display: none } }
+@media (max-width: 719.98px) { [data-layout=ledger] .l-table :is([data-cell=kind], [data-cell=about], [data-col=kind], [data-col=about]) { display: none } }
