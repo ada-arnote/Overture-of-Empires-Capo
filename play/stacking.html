@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tV1FKfb+XkoAYIiEWWFsPfHrhH28emwmk9lISaIStdg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SnQ0rf+mtmLY2uNeO84ZiaPd9k1IiFEHvq11Kmeu8gk='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The stacking game (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5254,7 +5254,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "4410127e";
+const BUILD = "99a3f93f";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -9358,17 +9358,20 @@ function* thinking(p, dice, tier) {
   return yield* deciding(p, o);
 }
 
+/** The bot that reviews: today's, or in a game at an older version the bot frozen beside it, run here on the page (the
+ *  worker holds today's bot); none when that bot could not review, and then there is no review (rules shelf). */
+const reviewer = (T) => hintBot(T.match.game, stacking, { reviewing }, ["reviewing"]);
 /** The review at the end: the three largest swings in the person's moves, and any trap that was missed. */
 function review(T) {
-  const m = T.match, people = T.kinds.flatMap((k, s) => (k === "you" ? [s] : []));
-  if (!people.length || !m.list.length || m.options.puzzle) return null;
+  const m = T.match, people = T.kinds.flatMap((k, s) => (k === "you" ? [s] : [])), B = reviewer(T);
+  if (!B || !people.length || !m.list.length || m.options.puzzle) return null;
   const box = el("div", undefined, "review"), go = el("button", "Review the game", "quiet"), out = el("ol"), line = el("p", "The normal bot weighs each of your moves and marks the three that cost most, and any trap you missed.", "about");
   go.type = "button";
   go.onclick = async () => {
     go.disabled = true; go.textContent = "Weighing each move...";
     const game = { seed: m.seed, options: m.options, moves: m.list };
     let marks = null;
-    try { marks = await work({ kind: "review", game, people }, () => reviewing(game, people)); } catch { marks = null; }
+    try { marks = await (B.reviewing === reviewing ? work({ kind: "review", game, people }, () => reviewing(game, people)) : slowly(B.reviewing(game, people))); } catch { marks = null; }
     go.hidden = true;
     if (!marks) { line.textContent = "The review could not be made."; return; }
     line.textContent = marks.length ? "Where the game turned:" : "No move of yours cost much by the bot's count. Well played.";

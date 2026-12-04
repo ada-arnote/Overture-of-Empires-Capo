@@ -158,17 +158,20 @@ function* thinking(p, dice, tier) {
   return yield* deciding(p, o);
 }
 
+/** The bot that reviews: today's, or in a game at an older version the bot frozen beside it, run here on the page (the
+ *  worker holds today's bot); none when that bot could not review, and then there is no review (rules shelf). */
+const reviewer = (T) => hintBot(T.match.game, stacking, { reviewing }, ["reviewing"]);
 /** The review at the end: the three largest swings in the person's moves, and any trap that was missed. */
 function review(T) {
-  const m = T.match, people = T.kinds.flatMap((k, s) => (k === "you" ? [s] : []));
-  if (!people.length || !m.list.length || m.options.puzzle) return null;
+  const m = T.match, people = T.kinds.flatMap((k, s) => (k === "you" ? [s] : [])), B = reviewer(T);
+  if (!B || !people.length || !m.list.length || m.options.puzzle) return null;
   const box = el("div", undefined, "review"), go = el("button", "Review the game", "quiet"), out = el("ol"), line = el("p", "The normal bot weighs each of your moves and marks the three that cost most, and any trap you missed.", "about");
   go.type = "button";
   go.onclick = async () => {
     go.disabled = true; go.textContent = "Weighing each move...";
     const game = { seed: m.seed, options: m.options, moves: m.list };
     let marks = null;
-    try { marks = await work({ kind: "review", game, people }, () => reviewing(game, people)); } catch { marks = null; }
+    try { marks = await (B.reviewing === reviewing ? work({ kind: "review", game, people }, () => reviewing(game, people)) : slowly(B.reviewing(game, people))); } catch { marks = null; }
     go.hidden = true;
     if (!marks) { line.textContent = "The review could not be made."; return; }
     line.textContent = marks.length ? "Where the game turned:" : "No move of yours cost much by the bot's count. Well played.";

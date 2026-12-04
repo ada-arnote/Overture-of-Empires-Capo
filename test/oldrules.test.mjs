@@ -44,6 +44,24 @@ test("old hints: an old stacking game hints with its frozen bot, and the move is
   assert.match(page("stacking.js"), /slowly\(B\.hinting\(p, seed\)\)/, "the page runs the frozen hint itself, not in today's worker");
 });
 
+test("old review: an old stacking game reviews with its frozen bot on the page; today's reviews as before", () => {
+  const old = OLD.stacking[0], mine = { reviewing: stackBot.reviewing };
+  assert.equal(hintBot(CURRENT.stacking, CURRENT.stacking, mine, ["reviewing"]), mine, "today's bot today");
+  const B = hintBot(old, CURRENT.stacking, mine, ["reviewing"]);
+  assert.equal(B, old.frozen.bot);
+  assert.notEqual(B.reviewing, stackBot.reviewing, "not today's bot");
+  assert.equal(hintBot(old, CURRENT.stacking, mine, ["reviewing", "nothing"]), null, "no review when the old bot lacks it");
+  const m = createMatch(old, { seed: "old review stacking", options: { style: "classic", seats: 2 } });
+  for (let i = 0; m.turn !== null && i < 30; i++) m.play(drain(old.frozen.bot.thinking(m.position, chance(seedState(`${m.seed}/${m.list.length}`)), "easy")));
+  const marks = drain(B.reviewing({ seed: m.seed, options: m.options, moves: m.list }, [0], 200));
+  assert.ok(Array.isArray(marks));
+  for (const x of marks) assert.ok(m.at(x.n - 1) && x.seat === 0 && x.best, "each mark names a move of seat 0");
+  const src = page("stacking.js");
+  assert.match(src, /const reviewer = \(T\) => hintBot\(T\.match\.game, stacking, \{ reviewing \}, \["reviewing"\]\);/);
+  assert.match(src, /if \(!B \|\| !people\.length/, "no review button without a reviewer");
+  assert.match(src, /B\.reviewing === reviewing \? work\(\{ kind: "review", game, people \}, \(\) => reviewing\(game, people\)\) : slowly\(B\.reviewing\(game, people\)\)/, "today's in the worker, the frozen one on the page");
+});
+
 test("old help: the note shows only in a game older than the page's, with its version", () => {
   for (const [id, list] of Object.entries(OLD)) {
     for (const old of list) {
