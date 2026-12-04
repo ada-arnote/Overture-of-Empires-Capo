@@ -110,6 +110,11 @@
 .l-desk button:disabled { color: var(--l-muted); cursor: not-allowed }
 .l-desk table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto }
 .l-desk :is(th, td) { padding: 6px 8px; border-bottom: 1px solid var(--l-line); text-align: left }
+/* the tester's kit in Settings (site/kit.js): wider text boxes, and its copy box hides when it is hidden */
+.l-desk .l-kit textarea { width: min(100%, 40rem); min-height: 88px; line-height: 1.4 }
+.l-desk .l-kit [hidden] { display: none }
+.l-desk .l-kit button { justify-self: start }
+.l-kit h4 { font: 700 1rem/1.25 var(--l-fu); margin: 4px 0 0 }
 /* Packs and updates: one card per asset pack, its words, a bar while it downloads, and its buttons (site/places.js) */
 .l-packs { display: grid; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none }
 .l-pack { display: grid; gap: 6px; justify-items: start; padding: 12px 14px; border: var(--l-edge); border-radius: var(--l-r); background: var(--l-surface) }

@@ -222,7 +222,7 @@ function fakeAddress(hash) {
 const TABLE_ONLY = (key) => new Map([["table", { only: (e) => e.name.startsWith(`${key}-`) && /^\d+$/.test(e.name.slice(key.length + 1)), open: () => {} }]]);
 
 test("a handed id has the shell's shape, a kind the page opens, and is this game's", () => {
-  assert.deepEqual(SAVE_ID.source.match(/\(([a-z|]+)\)/)[1].split("|").sort(), SHELL_KINDS.filter((k) => k !== "theme").sort(), "the same kinds as the shell, but themes, which no game opens");
+  assert.deepEqual(SAVE_ID.source.match(/\(([a-z|]+)\)/)[1].split("|").sort(), SHELL_KINDS.filter((k) => k !== "theme" && k !== "report").sort(), "the same kinds as the shell, but themes and reports, which no game opens");
   assert.equal(MAX_NAME, 64);
   const opens = TABLE_ONLY("banners");
   assert.deepEqual(handed("#open=table/banners-12.json", opens), { id: "table/banners-12.json", kind: "table", name: "banners-12" });

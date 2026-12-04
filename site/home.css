@@ -52,3 +52,12 @@
 /* the desktop app paints its kept look at start with no fade from the default colours (site/looks.js startLook sets
    data-booting until the first paint settles; the website never sets it) */
 :root[data-booting] *, :root[data-booting] *::before, :root[data-booting] *::after { transition: none !important }
+
+/* the tester's kit on the website (site/kit.js): the play record, Tell us what happened, For testers */
+.h-kit, .h-kit section, .h-kit form, .h-kit fieldset, .h-kit label { display: grid; gap: 10px; min-width: 0 }
+.h-kit [hidden] { display: none }
+.h-kit fieldset label { display: flex; align-items: center; gap: 10px; min-height: 44px }
+.h-kit textarea { width: 100%; max-width: 40em; min-height: 44px; font: inherit }
+.h-kit table { display: block; overflow-x: auto; border-collapse: collapse }
+.h-kit :is(th, td) { padding: 6px 8px; text-align: left }
+.h-kit button { min-height: 44px; justify-self: start }

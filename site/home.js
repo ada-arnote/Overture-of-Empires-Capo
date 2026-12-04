@@ -38,7 +38,7 @@ export const EARLY = [
 
 export const pageOf = (key) => `${PLAY}${key}.html`;
 /** The save kinds Home lists under Continue: every kind the app keeps (desktop/saves.js KINDS) but themes, which are a
- *  launcher look exported from Settings (site/settings.js), not a game. */
+ *  launcher look exported from Settings (site/settings.js), and reports, the files a tester hands over (site/kit.js). */
 export const KINDS = ["table", "story", "campaign", "ledger", "scenario"];
 export const NEWEST = 6;
 /** Where the story game keeps its game in progress (site/game.js KEEP), and where a table game keeps its own (site/table.js KEY). */
@@ -229,6 +229,7 @@ if (globalThis.document?.getElementById("app")) {
   const part = bringPart($("bring"), { store, b, names: countries, done: fill });
   fill().then(async (d) => {
     if (d.app) shell = await launch(d);
+    else import("./kit.js").then((k) => k.mountKit(document, $("web-kit"), { b, can: [], store })).catch(() => {}); // tester's kit hook: the website's copy
     if (location.hash === "#bring") { $("bring").scrollIntoView(); part.start.focus(); }
   });
   /** The app: the launcher's places and layout (site/launcher.js). The look comes first, so the page is drawn once in it. */
@@ -245,9 +246,13 @@ if (globalThis.document?.getElementById("app")) {
     s.setLayout((looks?.canKeep?.() && look?.layout) || kept || "split"); // a look kept through the bridge wins; else this app's storage
     places.mountPacks(document, b, d.can, VERSION);
     places.mountSettings(document, $("look"), { layout: () => s.layout, setLayout: s.setLayout });
-    const at = location.hash === "#bring" ? "continue" : placeOf(location.hash) || "home";
+    // tester's kit hook: the play record, Tell us what happened and For testers, in Settings (site/kit.js); Help opens #feedback or #testers
+    const kit = await import("./kit.js").catch(() => null), part = () => kit?.kitTarget(location.hash);
+    try { await kit?.mountKit(document, $("kit"), { b, can: d.can, store }); } catch { /* Settings keeps its look and layout */ }
+    const at = location.hash === "#bring" ? "continue" : part() ? "settings" : placeOf(location.hash) || "home", to = part();
     s.go(at, { focus: null });
-    s.arrive();
+    if (to && $(to)) $(to).focus(); else s.arrive();
+    addEventListener("hashchange", () => { const t = part(); if (t && $(t)) { s.go("settings", { focus: null }); $(t).focus(); } });
     return s;
   }
 }

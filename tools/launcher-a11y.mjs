@@ -272,7 +272,8 @@ async function treeCheck(s, layout, place) {
     }
   }
   if (layout === "ledger" && ["home", "continue", "library"].includes(place) && !tables.length) out.push("the ledger has no table");
-  if (layout !== "ledger" && tables.some((t) => !/Contrast/.test(name(t)) && !/pair/i.test(name(t)))) out.push("a table outside the ledger: " + tables.map(name).join(", "));
+  // Settings holds two tables by right: the look's contrast pairs and the play record (site/kit.js)
+  if (layout !== "ledger" && tables.some((t) => !/Contrast/.test(name(t)) && !/pair/i.test(name(t)) && !/last finish/i.test(name(t)))) out.push("a table outside the ledger: " + tables.map(name).join(", "));
   // the current place, as the page marks it
   const cur = await run(`(() => { const t = [...document.querySelectorAll("#place-list a")].filter((a) => a.getAttribute("aria-current") === "page" || a.getAttribute("aria-selected") === "true"); return { n: t.length, to: t[0]?.dataset.to || "", room: document.getElementById("room-h").textContent, title: document.title }; })()`, s);
   if (cur.n !== 1 || cur.to !== place) out.push(`the current place is marked on ${cur.n} links (${cur.to}), not ${place}`);
@@ -310,7 +311,8 @@ async function settingsCheck(s) {
   // the contrast table
   const t = live.find((n) => role(n) === "table" && /contrast/i.test(name(n)));
   if (!t) out.push("the contrast table is not a named table");
-  const cols = live.filter((n) => role(n) === "columnheader").map(name), rhs = live.filter((n) => role(n) === "rowheader").map(name);
+  const byNode = new Map(nodes.map((n) => [n.nodeId, n])), inT = (n) => { for (let p = n; p; p = byNode.get(p.parentId)) if (p === t) return true; return false; };
+  const cols = live.filter((n) => role(n) === "columnheader" && inT(n)).map(name), rhs = live.filter((n) => role(n) === "rowheader" && inT(n)).map(name);
   if (cols.join("|") !== "Pair|Ratio|Needs|Result|Mend") out.push("the contrast table's column headers: " + cols.join("|"));
   if (rhs.length !== 17) out.push(`${rhs.length} row headers in the contrast table, not 17`);
   const words = await run(`[...document.querySelectorAll(".lk-pairs tbody tr")].map((r) => r.querySelector(".lk-res").textContent)`, s);

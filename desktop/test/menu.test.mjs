@@ -10,15 +10,15 @@ const labels = (items) => items.filter((i) => i.type !== "separator" && i.visibl
 const all = (t) => t.flatMap((m) => m.submenu);
 
 test("the menu: Game, View and Help, with their items", () => {
-  const got = [], t = menu({ home: () => got.push("home"), about: () => got.push("about"), shortcuts: () => got.push("shortcuts"), source: () => got.push("source"), licence: () => got.push("licence") });
+  const got = [], t = menu({ home: () => got.push("home"), about: () => got.push("about"), shortcuts: () => got.push("shortcuts"), feedback: () => got.push("feedback"), testers: () => got.push("testers"), source: () => got.push("source"), licence: () => got.push("licence") });
   assert.deepEqual(labels(t), ["Game", "View", "Help"]);
   assert.deepEqual(labels(t[0].submenu), ["Home", "Reload", "Quit"]);
   assert.deepEqual(labels(t[1].submenu), ["Full screen", "Zoom in", "Zoom out", "Actual size"]);
-  assert.deepEqual(labels(t[2].submenu), ["About Overture of Empires", "Keyboard shortcuts", "Source code", "Licence"]);
+  assert.deepEqual(labels(t[2].submenu), ["About Overture of Empires", "Keyboard shortcuts", "Tell us what happened", "For testers", "Source code", "Licence"]);
   assert.deepEqual(t[0].submenu.map((i) => i.role).filter(Boolean), ["reload", "quit"]);
   assert.deepEqual(t[1].submenu.map((i) => i.role).filter(Boolean), ["togglefullscreen", "zoomIn", "zoomIn", "zoomOut", "resetZoom"]);
   for (const i of all(t)) if (i.click) i.click();
-  assert.deepEqual(got, ["home", "about", "shortcuts", "source", "licence"]);
+  assert.deepEqual(got, ["home", "about", "shortcuts", "feedback", "testers", "source", "licence"]);
 });
 
 test("every item has its own mnemonic in its menu, and every shortcut is written out", () => {

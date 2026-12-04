@@ -164,9 +164,9 @@ export function endScreen(x, how) {
   document.body.append(d); d.showModal();
   (d.querySelector("h2")).tabIndex = -1; d.querySelector("h2").focus({ preventScroll: true });
 }
-/** After a turn: the screen its receipt calls for, if any. Returns true when one opened. */
+/** After a turn: the screen its receipt calls for, if any. Returns "won" or "lost" when one opened, else "". */
 export function endings(x, entry) {
   const how = (entry.receipt || []).some((r) => r.over) ? "lost" : (entry.receipt || []).some((r) => r.met) ? "won" : "";
   if (how) endScreen(x, how);
-  return !!how;
+  return how;
 }
