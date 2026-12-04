@@ -29,8 +29,8 @@ export const eraOf = (year) => (year < 500 ? "ancient" : year < 1500 ? "medieval
  * pick(name, kind, style, on) -> the model to stand: the sculpted one if it is here, else the recipe (asking for the sculpted one if on).
  */
 export function figures(era, fetch, got) {
-  const have = new Set(), asked = new Set();
-  let table = ERAS[era] || {};
+  const have = new Set(), asked = new Set(), bytes = new Map();
+  let table = ERAS[era] || {}, smooth = false;
   const want = (name, kind, style) => {
     const s = (era !== "modern" && REGIONS[kind]?.[name]) || table[name];
     return s && SHELF[s] && (style.sculpt || []).includes(SORT[s]) ? s : "";
@@ -38,6 +38,9 @@ export function figures(era, fetch, got) {
   return {
     get era() { return era; },
     set era(e) { era = e; table = ERAS[e] || {}; },
+    /** High's smooth light on sculpted faces: pieces already here are made again from their bytes. */
+    get smooth() { return smooth; },
+    set smooth(v) { if (!!v === smooth) return; smooth = !!v; for (const buf of bytes.values()) got(unpack(buf, smooth)); },
     pick(name, kind, style, on) {
       const s = fetch ? want(name, kind, style) : "";
       if (!s) return name;
@@ -46,9 +49,9 @@ export function figures(era, fetch, got) {
         asked.add(s);
         Promise.resolve(fetch(SHELF[s].file)).then((buf) => {
           if (!buf) return;
-          const m = unpack(buf);
+          const m = unpack(buf, smooth);
           if (!m[s]) return;
-          have.add(s); got(m);
+          bytes.set(s, buf); have.add(s); got(m);
         }).catch(() => { /* the recipe stays */ });
       }
       return name;

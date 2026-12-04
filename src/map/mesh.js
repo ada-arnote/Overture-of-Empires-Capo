@@ -23,7 +23,12 @@ void main(){ vec3 n,p=world(n); vN=n; vP=p; p+=n*uOut; int f=int(aN.w*127.+.5); 
 export const SHADE = `
 uniform sampler2D uSh; uniform float uShOn;
 float shd(vec2 p,float z){ if(uShOn<=0.) return 0.; vec2 q=(p-uSun.xy/uSun.z*z-uWin.xy)/uWin.zw; float s=0.;
-  for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-1.:1.,(i&1)==0?-1.:1.)*.0011; s+=smoothstep(z+.016*uTall,z+.047*uTall,texture(uSh,q+o).r*uTall); } return s*.25; }`;
+#ifdef FINE
+  for(int i=0;i<9;i++){ vec2 o=(vec2(i%3,i/3)-1.)*.00055; s+=smoothstep(z+.012*uTall,z+.04*uTall,texture(uSh,q+o).r*uTall); } return s/9.; } // High: a finer picture, read nine times, so edges are soft and sharp at once
+#else
+  for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-1.:1.,(i&1)==0?-1.:1.)*.0011; s+=smoothstep(z+.016*uTall,z+.047*uTall,texture(uSh,q+o).r*uTall); } return s*.25; }
+#endif
+`;
 const FS = `${HEAD}${SHADE}
 uniform vec4 uFin[4],uGrade; uniform vec3 uAmb; uniform vec2 uGlow; uniform float uStep;
 in vec3 vN,vP,vC,vO,vF; out vec4 o;
@@ -41,7 +46,10 @@ out float vH;
 void main(){ vec3 n,p=world(n); vH=p.z/uTall; vec2 q=(p.xy-uSun.xy/uSun.z*p.z-uWin.xy)/uWin.zw; gl_Position=vec4(q*2.-1.,0.,1.); }`;
 const FS2 = `#version 300 es
 precision highp float; in float vH; out vec4 o; void main(){ o=vec4(vH,0.,0.,1.); }`;
-const MAP = 1024;
+const MAP = 1024, FINE_MAP = 2048; // the lamp's height picture: High's is finer
+
+/** A shader with High's parts switched on (src/map/tier.js): FINE, MARCH. With none it is the shader as it always was. */
+export const withParts = (text, parts = []) => (parts.length ? text.replace("#version 300 es\n", `#version 300 es\n${parts.map((k) => `#define ${k}\n`).join("")}`) : text);
 
 export function program(g, vs, fs) {
   const shader = (type, text) => {
@@ -71,7 +79,7 @@ export class Meshes {
   /** g: the painter's own WebGL2. models: { name: { buf, n } } from the kit's bake. */
   constructor(g, models) {
     this.g = g;
-    this.draws = program(g, VS, FS); this.casts = program(g, VS2, FS2);
+    this.plain = this.draws = program(g, VS, FS); this.casts = program(g, VS2, FS2); this.size = MAP;
     this.at = {}; this.list = []; this.stale = true; this.win = [0, 0, 1, 1]; this.tall = 96; this.models = {};
     this.vao = g.createVertexArray();
     g.bindVertexArray(this.vao);
@@ -87,13 +95,23 @@ export class Meshes {
     this.map = g.createTexture();
     g.activeTexture(g.TEXTURE4);
     g.bindTexture(g.TEXTURE_2D, this.map);
-    g.texImage2D(g.TEXTURE_2D, 0, g.R8, MAP, MAP, 0, g.RED, g.UNSIGNED_BYTE, null);
+    g.texImage2D(g.TEXTURE_2D, 0, g.R8, this.size, this.size, 0, g.RED, g.UNSIGNED_BYTE, null);
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v);
     this.frame = g.createFramebuffer();
     g.bindFramebuffer(g.FRAMEBUFFER, this.frame);
     g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, this.map, 0);
     g.bindFramebuffer(g.FRAMEBUFFER, null);
     this.add(models);
+  }
+  /** High's level (src/map/tier.js), or null for Standard: the finer shadow picture and its softer reading. */
+  tier(level) {
+    const g = this.g, fine = !!level?.fine, size = fine ? FINE_MAP : MAP;
+    this.draws = fine ? (this.fine ||= program(g, VS, withParts(FS, ["FINE"]))) : this.plain;
+    if (size === this.size) return;
+    this.size = size; this.stale = true;
+    g.activeTexture(g.TEXTURE4);
+    g.bindTexture(g.TEXTURE_2D, this.map);
+    g.texImage2D(g.TEXTURE_2D, 0, g.R8, size, size, 0, g.RED, g.UNSIGNED_BYTE, null);
   }
   /** More models, or better ones under the same names (a style's sculpted pack, come later): all are sent again. What stands must then be set again. */
   add(models) {
@@ -143,7 +161,7 @@ export class Meshes {
     if (!this.stale && this.key === key) return;
     this.stale = false; this.key = key; this.win = win; this.tall = tall;
     g.bindFramebuffer(g.FRAMEBUFFER, this.frame);
-    g.viewport(0, 0, MAP, MAP);
+    g.viewport(0, 0, this.size, this.size);
     g.disable(g.DEPTH_TEST);
     g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT);
     g.enable(g.BLEND); g.blendEquation(g.MAX); g.blendFunc(g.ONE, g.ONE); // the tallest thing in the lamp's way wins

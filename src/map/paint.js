@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The painter: WebGL2 by hand. One full-screen triangle; the shader undoes the camera and walks down to the first cell top.
 // It writes the depth of what it found, so that the mesh layer's real shapes are hidden by raised cells, and it takes their shadows.
-import { DEPTH, SHADE } from "./mesh.js";
+import { DEPTH, SHADE, withParts } from "./mesh.js";
 const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int;
 uniform sampler2D uId,uHt,uTab,uWood; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uBaize,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
+#ifdef MARCH
+uniform float uSunK;
+#endif
 float dep(vec2 p,float z){ vec2 d=(p-uC)*uS; float D=(d.x*uYaw.y+d.y*uYaw.x)*uTilt.y+z*uTilt.x; return .5-.5*uK*D/(1.-uQ*D); }
 uniform vec3 uInk,uPale,uWall,uGlow,uLand; out vec4 o;
 uniform float uOwnRim; uniform vec3 uSeat[16]; // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
@@ -24,6 +27,22 @@ vec2 plane(vec2 uv,float Z){ float Y=(uv.y*(1.-uQ*Z*uTilt.x)+Z*uTilt.y)/max(.02,
 float ht(vec2 p){ return texture(uHt,p/uSize).r*255.; }
 float grain(vec2 p){ p=floor(p); return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 float nz(vec2 p){ vec2 f=fract(p); f=f*f*(3.-2.*f); return mix(mix(grain(p),grain(p+vec2(1.,0.)),f.x),mix(grain(p+vec2(0.,1.)),grain(p+1.),f.x),f.y); }
+#ifdef FINE
+// High: heights read as a smooth cubic over four reads, with a fine grain close in (looks only)
+float htC(vec2 p){ vec2 ts=vec2(textureSize(uHt,0)),u=p/uSize*ts-.5,i=floor(u),f=u-i,f2=f*f,f3=f2*f;
+  vec2 w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w2=(1.+3.*f+3.*f2-3.*f3)/6.,w3=f3/6.,g0=w0+w1,g1=w2+w3,h0=(i-.5+w1/g0)/ts,h1=(i+1.5+w3/g1)/ts;
+  return (g0.y*(g0.x*texture(uHt,h0).r+g1.x*texture(uHt,vec2(h1.x,h0.y)).r)+g1.y*(g0.x*texture(uHt,vec2(h0.x,h1.y)).r+g1.x*texture(uHt,h1).r))*255.; }
+float htF(vec2 p,float foot){ return htC(p)+1.6*(nz(p*.42)-.5)*smoothstep(.9,.35,foot); }
+// how far the ground round a point rises above it: a little shade in hollows and at the foot of hills
+float occ(vec2 p){ float h=ht(p),s=0.; for(int i=0;i<8;i++){ float a=float(i)*.7854+.39; vec2 d=vec2(cos(a),sin(a)); s+=max(0.,ht(p+d*5.)-h)/16.+max(0.,ht(p+d*13.)-h)/40.; } return clamp(s/8.,0.,1.); }
+#endif
+#ifdef MARCH
+// High: what stands between a point and the lamp, walked toward it: raised cells (in the tilted looks) and the hills. Soft at the edges.
+float rel(vec2 p){ return ht(p)*.092*uRelief*uSurf.y; }
+float sunSh(vec2 p,float zb){ float l=length(uSun.xy); if(l<1e-3) return 0.; vec2 d=uSun.xy/l; float rise=uSun.z/l,z0=zb+rel(p),top0=uMost/uS+23.5*uRelief*uSurf.y,res=1.,s=1.5;
+  for(int i=0;i<16;i++){ vec2 q=p+d*s; float hz=z0+s*rise; if(hz>top0) break; float o=(uMost>0.?top(idAt(q))/uS:0.)+rel(q); res=min(res,7.*(hz-o)/s); if(res<-.2) break; s*=1.3; }
+  return 1.-smoothstep(0.,1.,clamp(res,0.,1.)); }
+#endif
 // a shine: g is the slope of the ground, n how tight the glint is. The eye sits where the camera does.
 float shine(vec2 g,float n){ vec3 v=vec3(uTilt.y*uYaw.y,uTilt.y*uYaw.x,uTilt.x); return pow(max(dot(normalize(vec3(-g,1.)),normalize(normalize(vec3(uLight,1.3))+v)),0.),n); }
 // What the land is, as a shape on the tile's top (looks only). 2 grain in rows, 3 a clay pit in steps, 4 sand in dunes, 5 salt pans, 6 bare rock, 7 low hills. q: the place on the tile, 1 at its rim.
@@ -46,13 +65,21 @@ float pattern(vec2 q,int k){
   return hatch(q.y,5.5); }
 vec3 face(vec2 p,int id,float foot){
   vec4 a=tab(id,0),b=tab(id,1); vec3 c=mix(a.rgb,uWash.rgb,uWash.a*(a.a<.99?uMore.x:1.)); float e=2.; // a style may wash every colour toward its paper; an owner's less, so it still reads
+#ifdef FINE
+  vec2 g=vec2(htF(p+vec2(e,0.),foot)-htF(p-vec2(e,0.),foot),htF(p+vec2(0.,e),foot)-htF(p-vec2(0.,e),foot))/100.; // High: smooth relief, and a fine grain to it close in
+#else
   vec2 g=vec2(ht(p+vec2(e,0.))-ht(p-vec2(e,0.)),ht(p+vec2(0.,e))-ht(p-vec2(0.,e)))/100.;
+#endif
   vec4 t2=tab(id,2),t3=tab(id,3); int kd=int(t2.r*255.+.5); vec2 q=(p-vec2(t3.r+t3.g*256.,t3.b+t3.a*256.)*15.9375)/uCell; float fm=0.;
   if(kd==1){ c=mix(c,uSea.rgb,uSea.a); c=mix(c,uCont.rgb,uMore.w*.22*max(hatch(p.x*uS,40.*uS),hatch(p.y*uS,40.*uS))); } // styles hook: the sea in a colour of the style's, and a sparse grid on it
   if(kd>1){ float sd=t2.g,rim=kd>5?1.:smoothstep(.93,.78,max(abs(q.x),abs(q.x)*.5+abs(q.y)*.866)/.866); fm=form(kd,p,q,sd);
     g+=vec2(form(kd,p+vec2(1.,0.),q+vec2(1.,0.)/uCell,sd)-fm,form(kd,p+vec2(0.,1.),q+vec2(0.,1.)/uCell,sd)-fm)*rim*(kd==3?.5:kd>5?.2:.16);
     c*=mix(1.,kd==2?.84+.24*fm:kd==3?.66+.42*fm:kd==5?1.04-.16*fm:.86+.22*fm,rim); if(kd==5) c=mix(c,vec3(.96,.97,.95),.35*rim*(1.-fm)*grain(floor(q*3.6+sd)*7.)); }
+#ifdef FINE
+  float k0=1.-dot(g,uLight)*2.3*uRelief*uSurf.y,k=.96+.4*tanh((k0-.96)/.4); c*=k*(1.-.3*occ(p)); // High: light that eases into its limits, and shade in the hollows
+#else
   float k=clamp(1.-dot(g,uLight)*2.3*uRelief*uSurf.y,.56,1.36); c*=k;
+#endif
   if(uMark.x>0.){ float sl=length(g); if(sl>.04){ vec2 dn=g/sl; c=mix(c,uInk,uMark.x*smoothstep(.05,.28,sl)*hatch(dot((p-uC)*uS,vec2(-dn.y,dn.x)),4.5)); } } // slopes as pen strokes down the hill c=mix(c,vec3(1.,.97,.9),.30*smoothstep(78.,118.,ht(p))*uRelief);
   if(uCont.a>0.){ float h=ht(p),w=max(length(g)*25.*foot*uDpr,.03),d=abs(fract(h/uMore.z+.5)-.5)*uMore.z,on=uCont.a*smoothstep(30.,33.,h)*smoothstep(.004,.03,length(g))*(a.a<.99?.3:1.); // lit lines along the heights, above the plain, faint over owned land
     c=mix(c,uCont.rgb,on*(1.-smoothstep(.3*w,1.1*w,d)))+uCont.rgb*on*(a.a<.99?0.:.16)*exp(-d/(3.*w)); } // and a soft glow beside them, made here (no glow pass)
@@ -111,7 +138,11 @@ void main(){
   if(wall){ vec4 a0=tab(id,0); vec3 b=uOwnRim>0.&&a0.a<.99?seatOf(a0.a):a0.rgb; /* reading hook (p10-reading): an owner's colour on the sides */ float l=.36+.30*clamp(z/max(top(id),.01),0.,1.); vec2 n=vec2(0.);
     if(uBev>0.){ for(int i=0;i<6;i++){ float t=float(i)*1.0471976+.5; vec2 d=vec2(cos(t),sin(t)); if(idAt(p+d*1.7)!=id) n+=d; } if(n!=vec2(0.)) l*=1.25+.55*dot(normalize(n),uLight); } // a side that faces the lamp is lighter
     c=mix(b*l,uWall,.45)*(.9+.12*grain(p)); if(tab(id,1).g>0.) c=mix(c,uGlow,.35); }
+#ifdef MARCH
+  else { c=face(p,id,foot); c*=1.-uSunK*sunSh(p,uMost>0.?top(id)/uS:0.); }
+#else
   else { c=face(uMost>0.?p:p,id,foot); if(uMost>0.){ float h=top(id); for(int k=1;k<=5;k++){ float d=float(k)*3.; if(top(idAt(p+uLight*d))>h+.6*float(k)){ c*=.80; break; } } } }
+#endif
   if(!wall) c*=1.-uShade*shd(p,z/uS);
   gl_FragDepth=dep(p,z);
   if(uTable>0.) c*=1.-(1.+uGrade.w)*dot(uv/uView,uv/uView);
@@ -122,23 +153,62 @@ export class Painter {
     this.canvas = canvas;
     const g = this.g = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: true, stencil: false, premultipliedAlpha: false });
     if (!g) throw new Error("no WebGL2");
-    const shader = (type, text) => {
-      const s = g.createShader(type);
-      g.shaderSource(s, text);
-      g.compileShader(s);
-      if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(s) || "shader");
-      return s;
-    };
-    const P = g.createProgram();
-    g.attachShader(P, shader(g.VERTEX_SHADER, VS));
-    g.attachShader(P, shader(g.FRAGMENT_SHADER, FS));
-    g.linkProgram(P);
-    if (!g.getProgramParameter(P, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(P) || "program");
+    this.made = new Map(); this.high = null; this.ms = null;
+    this.use([]);
+  }
+  /** The program for a set of High's parts, made once. Standard is the empty set: the same shader as always. */
+  use(parts) {
+    const g = this.g, key = parts.join();
+    if (!this.made.has(key)) {
+      const shader = (type, text) => {
+        const s = g.createShader(type);
+        g.shaderSource(s, text);
+        g.compileShader(s);
+        if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(s) || "shader");
+        return s;
+      };
+      const P = g.createProgram();
+      g.attachShader(P, shader(g.VERTEX_SHADER, VS));
+      g.attachShader(P, shader(g.FRAGMENT_SHADER, withParts(FS, parts)));
+      g.linkProgram(P);
+      if (!g.getProgramParameter(P, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(P) || "program");
+      const n = g.getProgramParameter(P, g.ACTIVE_UNIFORMS), u = {};
+      for (let i = 0; i < n; i++) { const { name } = g.getActiveUniform(P, i); u[name] = g.getUniformLocation(P, name); }
+      this.made.set(key, { P, u });
+    }
+    const { P, u } = this.made.get(key);
     g.useProgram(P);
-    this.P = P;
-    const n = g.getProgramParameter(P, g.ACTIVE_UNIFORMS);
-    this.u = {};
-    for (let i = 0; i < n; i++) { const { name } = g.getActiveUniform(P, i); this.u[name] = g.getUniformLocation(P, name); }
+    this.P = P; this.u = u;
+  }
+  /** High's level (src/map/tier.js LEVELS), or null for Standard. */
+  tier(level) {
+    this.high = level || null;
+    this.use(level ? [...(level.fine ? ["FINE"] : []), ...(level.march ? ["MARCH"] : [])] : []);
+    if (!level?.msaa) this.drop();
+  }
+  /** The many-sample picture High draws into, then resolves onto the canvas. */
+  drop() { const g = this.g; if (!this.ms) return; g.deleteFramebuffer(this.ms.f); g.deleteRenderbuffer(this.ms.c); g.deleteRenderbuffer(this.ms.d); this.ms = null; }
+  target(W, H) {
+    const g = this.g, n = Math.min(this.high?.msaa || 0, g.getParameter(g.MAX_SAMPLES));
+    if (!n) { g.bindFramebuffer(g.FRAMEBUFFER, null); return; }
+    if (!this.ms || this.ms.W !== W || this.ms.H !== H || this.ms.n !== n) {
+      this.drop();
+      const f = g.createFramebuffer(), c = g.createRenderbuffer(), d = g.createRenderbuffer();
+      g.bindRenderbuffer(g.RENDERBUFFER, c); g.renderbufferStorageMultisample(g.RENDERBUFFER, n, g.RGBA8, W, H);
+      g.bindRenderbuffer(g.RENDERBUFFER, d); g.renderbufferStorageMultisample(g.RENDERBUFFER, n, g.DEPTH_COMPONENT24, W, H);
+      g.bindFramebuffer(g.FRAMEBUFFER, f);
+      g.framebufferRenderbuffer(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.RENDERBUFFER, c); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, d);
+      this.ms = { f, c, d, W, H, n };
+    }
+    g.bindFramebuffer(g.FRAMEBUFFER, this.ms.f);
+  }
+  /** After the pieces are drawn: the many samples onto the canvas, one colour a pixel. */
+  resolve() {
+    const g = this.g, ms = this.ms;
+    if (!ms || !this.high?.msaa) return;
+    g.bindFramebuffer(g.READ_FRAMEBUFFER, ms.f); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, null);
+    g.blitFramebuffer(0, 0, ms.W, ms.H, 0, 0, ms.W, ms.H, g.COLOR_BUFFER_BIT, g.NEAREST);
+    g.bindFramebuffer(g.FRAMEBUFFER, null);
   }
   load(m) {
     const g = this.g;
@@ -180,6 +250,7 @@ export class Painter {
   draw(cam, dpr, o) {
     const g = this.g, u = this.u, m = this.m, W = Math.round(cam.W * dpr), H = Math.round(cam.H * dpr), cv = this.canvas;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    if (this.high) this.target(W, H);
     g.viewport(0, 0, W, H);
     g.useProgram(this.P);
     g.enable(g.DEPTH_TEST); g.depthFunc(g.ALWAYS); // the ground fills the screen and writes every depth, so nothing needs clearing
@@ -195,6 +266,7 @@ export class Painter {
     g.uniform1f(u.uS, cam.s); g.uniform1f(u.uQ, cam.q); g.uniform1f(u.uDpr, dpr); g.uniform1f(u.uUnit, o.unit); g.uniform1f(u.uMost, o.most); g.uniform1f(u.uRelief, o.relief); g.uniform1f(u.uTime, o.time); g.uniform1f(u.uPat, o.pat ? 1 : 0); g.uniform1f(u.uCell, m.R); g.uniform1f(u.uBev, o.bevel); g.uniform1f(u.uSlab, m.R < 20 ? 0 : 1); g.uniform1f(u.uTable, o.table ? 1 : 0); // cells too small for a rim of their own are bevelled only where the land's owner or height changes
     const f3 = (k, c) => g.uniform3f(u[k], c[0] / 255, c[1] / 255, c[2] / 255);
     if (u.uOwnRim) { g.uniform1f(u.uOwnRim, o.rim ? 1 : 0); if (o.rim) g.uniform3fv(u["uSeat[0]"], Float32Array.from({ length: 48 }, (_, i) => (o.rim[(i / 3) | 0]?.[i % 3] ?? 0) / 255)); } // reading hook (p10-reading)
+    if (u.uSunK) { g.uniform1f(u.uSunK, o.style.ground * 0.95); if (!o.lamp) g.uniform3f(u.uSun, ...o.style.sun); } // High: raised land shades the ground as a piece's shadow does
     f3("uInk", o.ink); f3("uPale", o.pale); f3("uWall", o.wall); f3("uGlow", o.glow); f3("uLand", o.land || o.glow);
     g.drawArrays(g.TRIANGLES, 0, 3);
     g.disable(g.DEPTH_TEST);
