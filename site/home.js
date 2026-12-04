@@ -22,21 +22,31 @@ import { readPlays } from "./plays.js";
 
 const PLAY = "../play/";
 
-/** The listed games, in the front page's order, with its pictures. */
+/** The listed games, in the front page's order, with its pictures. shot: the one picture the library's card and the front page
+ *  show; shots: [file, width, height, alt] for each screenshot on the game's page (tools/shots.mjs), its large one first. */
 export const GAMES = [
-  { key: "banners", name: "Brass and Banners", kind: "World conquest, with dice", says: "Take and hold the world map. Against bots or friends.", shot: ["banners.webp", 1692, 741], alt: "The world board of Brass and Banners in four players' colours." },
-  { key: "fable", name: "The Island Fable", kind: "Hex island war", says: "Villages, purses and upkeep on a hex island.", shot: ["fable.webp", 720, 450], alt: "The Island Fable: a hex island in six colours, with villages and knights." },
-  { key: "glass", name: "Grain and Glass", kind: "Settle and trade", says: "Roll for goods, build and trade. First to the points wins.", shot: ["glass.webp", 720, 450], alt: "Grain and Glass: hexes of grain, clay, glass and salt, with roads and houses." },
-  { key: "inch", name: "An Inch of Ink", kind: "Real time", says: "Grab land in real time, among up to fifty nations.", shot: ["inch.webp", 720, 450], alt: "An Inch of Ink: Europe and Africa in small hexes, nations in bright inks." },
-  { key: "game", name: "Capo, the story game", kind: "Story game", says: "Lead a country. An AI you bring tells the story, or play by the rules alone.", shot: ["capo.webp", 960, 600], alt: "Capo's relief map of Europe, with armies and fleets as counters." },
+  { key: "banners", name: "Brass and Banners", kind: "World conquest, with dice", says: "Take and hold the world map. Against bots or friends.", shot: ["banners.webp", 1692, 741], alt: "The world board of Brass and Banners in four players' colours.",
+    shots: [["banners-mid.webp", 960, 600, "Brass and Banners mid-game: the world map split between four colours, a soldier and a number on every province."], ["banners-fight.webp", 960, 600, "A fight in Brass and Banners: three dice beat two, and Plum takes Spice Isle. The panel says what the throw did."], ["banners-open.webp", 960, 600, "Close in on Brass and Banners early on: provinces in Africa and Asia, each with its soldier and its strength."], ["banners-end.webp", 960, 600, "The end of a game of Brass and Banners: Plum wins with all the land, with each player's place and a chart of land over time."]] },
+  { key: "fable", name: "The Island Fable", kind: "Hex island war", says: "Villages, purses and upkeep on a hex island.", shot: ["fable.webp", 720, 450], alt: "The Island Fable: a hex island in six colours, with villages and knights.",
+    shots: [["fable-mid.webp", 960, 600, "The Island Fable mid-game: a hex island in three colours, with villages, towers, pawns and their purses."], ["fable-cut.webp", 960, 600, "The Island Fable: Teal takes a hex and cuts Saffron's land in two. The part cut off is marked: no pay."], ["fable-open.webp", 960, 600, "Close in on The Island Fable's first round: village halls with flags, pawns, woods and forts on raised hexes."], ["fable-end.webp", 960, 600, "The end of a game of The Island Fable: Teal wins, the only one left, with a chart of each player's land."]] },
+  { key: "glass", name: "Grain and Glass", kind: "Settle and trade", says: "Roll for goods, build and trade. First to the points wins.", shot: ["glass.webp", 720, 450], alt: "Grain and Glass: hexes of grain, clay, glass and salt, with roads and houses.",
+    shots: [["glass-mid.webp", 960, 600, "Grain and Glass mid-game: hexes of grain, clay, glass and salt with their numbers, and the players' routes and houses."], ["glass-roll.webp", 960, 600, "A roll in Grain and Glass: the dice show 9, and the eight hexes with a 9 pay their goods."], ["glass-open.webp", 960, 600, "Close in on Grain and Glass early on: numbered hexes, the first houses and the first routes."], ["glass-end.webp", 960, 600, "The end of a game of Grain and Glass: Saffron reaches the points first, with a chart of points over time."]] },
+  { key: "inch", name: "An Inch of Ink", kind: "Real time", says: "Grab land in real time, among up to fifty nations.", shot: ["inch.webp", 720, 450], alt: "An Inch of Ink: Europe and Africa in small hexes, nations in bright inks.",
+    shots: [["inch-mid.webp", 960, 600, "An Inch of Ink halfway through: Europe, Africa and Asia in small hexes, each nation in its own ink."], ["inch-fall.webp", 960, 600, "An Inch of Ink, close in: nations press on each other's borders, and plates show your strength against a neighbour's."], ["inch-open.webp", 960, 600, "An Inch of Ink early on: twenty nations spread over the map, with empty land still between them."], ["inch-end.webp", 960, 600, "The end of a game of An Inch of Ink: Yarrow holds most of the map. A table lists each nation's land, strength and ink."]] },
+  { key: "game", name: "Capo, the story game", kind: "Story game", says: "Lead a country. An AI you bring tells the story, or play by the rules alone.", shot: ["capo.webp", 960, 600], alt: "Capo's relief map of Europe, with armies and fleets as counters.",
+    shots: [["capo-card.webp", 960, 600, "Capo's first turn as Poland: the relief map of Poland and its neighbours, with Lublin's card open."], ["capo-council.webp", 960, 600, "Capo's council: each adviser says what they care for, and two of them answer each other on a question."], ["capo-setup.webp", 960, 600, "Starting a game of Capo: the last setup step, Late 2026 as Poland, beside the map."], ["capo-front.webp", 960, 600, "The front page of Overture of Empires: Capo, with a live game of Brass and Banners on the table below the title."]] },
 ];
 
-/** The early games: playable, not finished. Their names are the ones their own pages use. */
+/** The early games: playable, not finished. Their names are the ones their own pages use; shots as in GAMES. */
 export const EARLY = [
-  { key: "margins", name: "Margins of Trust", says: "Make promises, then everyone writes orders at once." },
-  { key: "stacking", name: "The stacking game", says: "Stack stones. Only the top stone acts." },
-  { key: "tile", name: "Hedge and Highway", says: "Lay tiles to grow lanes, towns and meadows." },
-  { key: "garden", name: "The Garden", says: "Link plants around a pond. Close a ring to win." },
+  { key: "margins", name: "Margins of Trust", says: "Make promises, then everyone writes orders at once.",
+    shots: [["margins-mid.webp", 960, 600, "Margins of Trust: a round board around a still water, its provinces in four colours, each with its strength."], ["margins-reveal.webp", 960, 600, "Margins of Trust at a reveal: everyone's orders are shown at once as arrows on the round board."]] },
+  { key: "stacking", name: "The stacking game", says: "Stack stones. Only the top stone acts.",
+    shots: [["stacking-mid.webp", 960, 600, "The stacking game mid-game: blue and gold stones on a hex board, some stacked two high."], ["stacking-topple.webp", 960, 600, "The stacking game: a stone moves, and the panel reads the stack it stands on from the top."]] },
+  { key: "tile", name: "Hedge and Highway", says: "Lay tiles to grow lanes, towns and meadows.",
+    shots: [["tile-mid.webp", 960, 600, "Hedge and Highway: square tiles laid edge to edge make lanes, towns and meadows, with outlines where the next can go."], ["tile-score.webp", 960, 600, "Hedge and Highway: Azure lays a tile and its lane grows to four tiles. The score shows at the top."]] },
+  { key: "garden", name: "The Garden", says: "Link plants around a pond. Close a ring to win.",
+    shots: [["garden-mid.webp", 960, 600, "The Garden: plants on a hex bed around a pond, with long links between the plants of each gardener."], ["garden-link.webp", 960, 600, "The Garden: Saffron shifts a clover and makes a new link. The panel shows links and pond cells."]] },
 ];
 
 export const pageOf = (key) => `${PLAY}${key}.html`;
@@ -69,10 +79,12 @@ export function card(g, now = null) {
       h("div", { class: "h-go", "data-cell": "open" }, h("a", { class: "btn", href: gameLink(g.key) }, "Open", h("span", { class: "vh" }, ` ${g.name}`))))));
 }
 
-/** A game's picture by its page key, as the library shows it, or null for a game with none (the early games). */
+/** A game's picture by its page key: the library's for a listed game, the first of its shots for an early one, or null. */
 export function shotOf(key) {
   const g = GAMES.find((x) => x.key === key);
-  return g ? { src: `shots/${g.shot[0]}`, width: String(g.shot[1]), height: String(g.shot[2]), alt: g.alt } : null;
+  if (g) return { src: `shots/${g.shot[0]}`, width: String(g.shot[1]), height: String(g.shot[2]), alt: g.alt };
+  const e = EARLY.find((x) => x.key === key)?.shots?.[0];
+  return e ? { src: `shots/${e[0]}`, width: String(e[1]), height: String(e[2]), alt: e[3] } : null;
 }
 /** A small picture for a row under Continue: the game's own, or nothing. Its words are the row's, so it is not read. */
 const thumb = (key) => { const p = shotOf(key); return p ? h("div", { class: "h-pic h-thumb" }, h("img", { src: p.src, width: p.width, height: p.height, alt: "", decoding: "async" })) : null; };

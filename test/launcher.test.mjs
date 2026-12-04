@@ -501,12 +501,17 @@ test("a game's page: under the Library, its pictures, pitch, rules at a glance, 
     assert.equal(s.place, "library", "Back to the library");
     assert.equal(focused(doc), $("games").querySelector("a"), "on the game's card");
   }
-  // an early game is marked early and shows a plate, not a picture; a game with a save offers it; Capo has no lesson
+  // an early game is marked early and shows its own screenshots, each with its words; a game with a save offers it; Capo has no lesson
   const { doc, s, $ } = launcher("split");
   s.go("game", { game: "garden" });
   assert.match($("game-page").textContent, /Early.*This game is early/);
-  assert.equal($("game-page").querySelectorAll("img").length, 0);
-  assert.ok($("game-page").querySelector(".gp-plate"));
+  const pics = $("game-page").querySelectorAll("img");
+  assert.equal(pics.length, 2, "the early game's two screenshots");
+  for (const img of pics) assert.ok(/^shots\/garden-[a-z]+\.webp$/.test(img.getAttribute("src")) && img.getAttribute("alt").length > 20, img.getAttribute("src"));
+  assert.ok(!$("game-page").querySelector(".gp-plate"), "no plate where there are pictures");
+  s.go("game", { game: "banners" });
+  assert.ok($("game-page").querySelector(".gp-many"), "a main game shows its four screenshots, not two closer views of one");
+  assert.ok(!$("game-page").querySelector(".gp-near1"));
   s.go("game", { game: "fable" });
   assert.equal($("game-page").querySelector(".gp-acts").querySelector("a").getAttribute("href"), "../play/fable.html#open=table/fable-12.json", "the newest save, continued");
   assert.match($("game-page").textContent, /12 moves in\. Saved /);

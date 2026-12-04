@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A game's own page in the launcher (site/home.js, under the Library): its pictures, a pitch, how it plays in three lines,
 // its rule sets and expansions at a glance, your record in it, and Continue, New game and Lesson. Early games say so.
-// Only the project's own screenshots are shown; a game with none (the early ones) gets a plain plate with its name.
+// Only the project's own screenshots are shown (site/shots/, made by tools/shots.mjs); a game with none gets a plain plate with its name.
 // Each page is a tree of [tag, attributes, ...children] that home.js builds into elements, so text is never markup.
 
 /** What each page says, by page key. rules and extras are the names the game's own setup uses. */
@@ -78,17 +78,18 @@ export function recordWords(plays, key) {
 }
 
 /**
- * The page for one game. g: { key, name, kind?, shot?, alt?, early? }. o: { now (its game in progress, from home.js going),
+ * The page for one game. g: { key, name, kind?, shot?, alt?, shots?, early? }. o: { now (its game in progress, from home.js going),
  * save (its newest save, from home.js where), plays (the play record), pageOf(key) }.
  */
 export function gamePage(g, o = {}) {
   const a = ABOUT[g.key] || { pitch: g.says || "", how: [], players: "", rules: [], extras: [], lesson: false };
   const page = o.pageOf ? o.pageOf(g.key) : `../play/${g.key}.html`, now = o.now, save = !now && o.save;
   const start = save && save.kind === "scenario";
-  const pics = [...(g.shot ? [[g.shot[0], g.shot[1], g.shot[2], g.alt]] : []), ...(a.pics || [])];
-  // the strip: the game's pictures, the first large; a game with one picture shows two closer views of it beside
+  const pics = [...(g.shots || (g.shot ? [[g.shot[0], g.shot[1], g.shot[2], g.alt]] : [])), ...(a.pics || [])].slice(0, 5);
+  // the strip: the game's screenshots, the first large and the rest beside it (two, or up to four in two rows); a game with
+  // one picture shows two closer views of it beside
   const strip = pics.length
-    ? h("div", { class: `gp-strip${pics.length > 1 ? " gp-two" : ""}` }, ...pics.map(([f, w, hh, alt], i) => h("figure", { class: `gp-shot${i ? "" : " gp-big"}` }, h("img", { src: `shots/${f}`, width: String(w), height: String(hh), alt, decoding: "async" }))),
+    ? h("div", { class: `gp-strip${pics.length === 2 ? " gp-two" : pics.length > 3 ? " gp-many" : ""}` }, ...pics.map(([f, w, hh, alt], i) => h("figure", { class: `gp-shot${i ? "" : " gp-big"}` }, h("img", { src: `shots/${f}`, width: String(w), height: String(hh), alt, decoding: "async" }))),
       ...(pics.length === 1 ? ["gp-near1", "gp-near2"].map((c) => h("figure", { class: `gp-shot ${c}`, "aria-hidden": "true" }, h("img", { src: `shots/${pics[0][0]}`, width: String(pics[0][1]), height: String(pics[0][2]), alt: "", decoding: "async" }))) : []))
     : h("div", { class: "gp-strip gp-plain" }, h("div", { class: "gp-plate", "aria-hidden": "true" }, h("span", {}, g.name)));
   const acts = [];
