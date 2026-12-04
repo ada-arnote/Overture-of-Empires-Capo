@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pzBrHasLX4GralKo+PGYoKW2pCzV09POdI0tEq0zd7E='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7M6LeXSWFKxn5ljLF12hdKAc4OVEMNN8boRj7HzO+/k='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -439,6 +439,21 @@ body.bf:not(.side) #toast { top: calc((var(--bf-top) + 8px) / var(--ui-scale)); 
 body.bf.fold:not(.side) #toast { left: 50% }
 /* the drawer is lacquer without the blur: the board stays sharp beside it, and its foot row is drawn on its own plate */
 body.bf:not(.side) #act { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--plate) }
+/* world fill (p59): a map much wider than its room fills its height (site/worldview.js). The zoom row gains Whole map, so the seats
+   stop short of it; the overview sits in the room's lower left corner, the edge buttons at its edges, and a move out of sight is marked */
+body.bf.filled:not(.side) #seats { right: calc(222px / var(--ui-scale)) }
+.zoom .whole svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; vertical-align: middle }
+#overview, .edge-pan, .edge-mark { position: fixed; z-index: 2; padding: 0; line-height: 0; color: var(--text) }
+#overview { padding: 4px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--plate); box-shadow: var(--lift-1); cursor: crosshair; transition: opacity .2s }
+#overview canvas { display: block; border-radius: 3px }
+#overview.under { opacity: 0; pointer-events: none }
+.edge-pan { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; border: 1px solid var(--edge); border-radius: 50%; background: var(--plate); box-shadow: var(--lift-1); opacity: .72; cursor: pointer }
+.edge-pan:hover, .edge-pan:focus-visible { opacity: 1 }
+.edge-pan svg, .edge-mark svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+.edge-mark { z-index: 3; display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; border: 3px solid var(--seat, var(--edge)); border-radius: 50%; background: var(--plate); box-shadow: var(--lift-1); cursor: pointer; animation: edge-mark 1.6s ease-in-out 3 }
+@keyframes edge-mark { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--seat, #fff) 40%, transparent) } }
+@media (prefers-reduced-motion: reduce) { .edge-mark { animation: none } }
+:is(#overview, .edge-pan, .edge-mark)[hidden], body:not(.bf) :is(#overview, .edge-pan, .edge-mark), body.side :is(#overview, .edge-pan, .edge-mark) { display: none !important }
 </style>
 <link rel="icon" href="../site/icons/tent/mark.svg">
 <style>
@@ -9626,6 +9641,78 @@ function stepDown(level, frames, budget = 18.5) {
 
 $x.TIERS = TIERS; $x.TIER_KEY = TIER_KEY; $x.HIGH_SLOW = HIGH_SLOW; $x.tiersFor = tiersFor; $x.chooseTier = chooseTier; $x.LEVELS = LEVELS; $x.TOP = TOP; $x.stepDown = stepDown;
 return $x; })({});
+$m[62] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// World fill (p59): a map much wider than its room opens as tall as the room, on your own land, and pans. The sums are here, so
+// Node can test them; src/map/board.js and site/table.js use them.
+
+/** The opening zoom for a map that leaves the room's height empty: as tall as the room, at most `most`. 1 (the whole map) when it would gain under `least`. */
+function fillZoom(room, drawn, { least = 1.3, most = 3 } = {}) {
+  const k = room / Math.max(1, drawn);
+  return k >= least ? Math.min(most, k) : 1;
+}
+
+/**
+ * How far to move a view that shows lo..hi (board units, on one axis) so it stays on a map 0..n: none while it is inside, back to
+ * the edge when it runs past one, and to the middle when the view is wider than the map.
+ */
+function holdSpan(lo, hi, n) {
+  if (hi - lo >= n) return n / 2 - (lo + hi) / 2;
+  if (lo < 0) return -lo;
+  if (hi > n) return n - hi;
+  return 0;
+}
+
+/** Which ways a view lo..hi on each axis can still move on the map (a little slack, so a view at the edge does not offer to move). */
+function canMove([x0, x1], [y0, y1], w, h, slack = 0.5) {
+  return { left: x0 > slack && x1 - x0 < w, right: x1 < w - slack && x1 - x0 < w, up: y0 > slack && y1 - y0 < h, down: y1 < h - slack && y1 - y0 < h };
+}
+
+/**
+ * Where an edge marker stands for a point off the room: on the room's edge, `inset` inside it, on the line from the room's middle
+ * toward the point, with the angle it points. null when the point is in the room.
+ */
+function edgeSpot(x, y, room, inset = 22) {
+  const { left, top, right, bottom } = room; // the room as screen edges
+  if (x >= left && x <= right && y >= top && y <= bottom) return null;
+  const cx = (left + right) / 2, cy = (top + bottom) / 2, dx = x - cx, dy = y - cy;
+  const hw = Math.max(1, (right - left) / 2 - inset), hh = Math.max(1, (bottom - top) / 2 - inset);
+  const k = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+  return { x: cx + dx * k, y: cy + dy * k, angle: Math.atan2(dy, dx) };
+}
+
+/** The overview's size: the map's shape, as wide as `wide` unless that makes it taller than `high`. */
+function miniSize(w, h, wide, high) {
+  const k = Math.min(wide / w, high / h);
+  return { w: Math.round(w * k), h: Math.round(h * k) };
+}
+
+/** The area of a polygon ([x, y] points) inside a rectangle { left, top, right, bottom } (screen edges), by clipping it to each side. */
+function clippedArea(poly, r) {
+  let pts = poly;
+  const sides = [[(p) => p[0] - r.left, 0, r.left], [(p) => r.right - p[0], 0, r.right], [(p) => p[1] - r.top, 1, r.top], [(p) => r.bottom - p[1], 1, r.bottom]];
+  for (const [inside, axis, at] of sides) {
+    const out = [];
+    pts.forEach((p, i) => {
+      const q = pts[(i + 1) % pts.length], a = inside(p) >= 0, b = inside(q) >= 0;
+      if (a) out.push(p);
+      if (a !== b) { const t = (at - p[axis]) / (q[axis] - p[axis]), c = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; c[axis] = at; out.push(c); }
+    });
+    pts = out;
+    if (!pts.length) return 0;
+  }
+  let a = 0;
+  pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; });
+  return Math.abs(a) / 2;
+}
+
+/** How much of a window of w by h the drawn map (its outline on the screen) covers inside the board's room, from 0 to 1. */
+function drawnShare(poly, room, w, h) {
+  return clippedArea(poly, { left: room.left, top: room.top, right: w - room.right, bottom: h - room.bottom }) / (w * h);
+}
+
+$x.fillZoom = fillZoom; $x.holdSpan = holdSpan; $x.canMove = canMove; $x.edgeSpot = edgeSpot; $x.miniSize = miniSize; $x.clippedArea = clippedArea; $x.drawnShare = drawnShare;
+return $x; })({});
 $m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A hex board on a page: the painted surface, standing pieces and emblems, picking, looks and animation.
@@ -9643,6 +9730,8 @@ const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[5
 const { drawNames, spread, tie } = $m[60];
 // tier hook: High, the desktop app's finer board (src/map/tier.js)
 const { LEVELS, TOP, stepDown } = $m[61];
+// world fill (p59): a wide map opens as tall as its room and pans, kept on the map
+const { canMove, fillZoom, holdSpan } = $m[62];
 
 const DEG = Math.PI / 180;
 const LOOKS = {
@@ -9862,10 +9951,11 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       if (k >= 1) { const keep = swing.keep; swing = null; layout(asked); restore(keep); } else moving = true; // shell hook (p8-shell): a new look settles at the home zoom, not the whole board
     }
     if (glide) { // layout hook (p12-layout): the camera on its way to a place, gently
-      const k = Math.max(0, Math.min(1, (t - glide.t) / 650)), e = ease(k);
+      const k = Math.max(0, Math.min(1, (t - glide.t) / (glide.d || 650))), e = ease(k);
       cam.cx = glide.from[0] + (glide.to[0] - glide.from[0]) * e; cam.cy = glide.from[1] + (glide.to[1] - glide.from[1]) * e;
       if (k >= 1) glide = null; else moving = true;
     }
+    if (!swing) hold();
     const beat = calm() || !lit ? 0 : Math.max(0, 1.5 - (t - lit) / 1000); // a preview pulses briefly, then the board is still
     if (beat > 0) moving = true;
     if (dirty) { painter.send(show); dirty = false; }
@@ -9881,6 +9971,8 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     }
     last = moving ? t : 0;
     if (moving) redraw();
+    const seen = `${cam.cx.toFixed(2)} ${cam.cy.toFixed(2)} ${cam.s.toFixed(4)} ${cam.W} ${cam.H} ${cam.tilt.toFixed(3)}`;
+    if (seen !== viewed) { viewed = seen; (listeners.view || []).forEach((f) => f()); } // world fill (p59): the overview and the edge buttons follow the camera
   }
 
   /** A standing figure. Its rank shows as bars on its chest; one that has acted is dimmed. */
@@ -10056,7 +10148,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     const inked = [], px = Math.max(11, Math.min(30, size * 0.62)), font = `italic 600 ${px}px "Palatino Linotype",Palatino,Georgia,serif`;
     ctx.font = font;
     const named = labels.map((l) => { cam.projectTo(l.at[0], l.at[1], unit()); const w = ctx.measureText(l.text).width / 2 + 2, h = px * 0.6; return { l, it: { x: cam.px, y: cam.py, l: w, r: w, t: h, b: h, spots: [[0, 0], [0, -2.1 * h], [0, 2.1 * h], [-w * 0.6, 0], [w * 0.6, 0], [0, -3.6 * h], [0, 3.6 * h]] } }; });
-    spread(named.map((n) => n.it), cam.W, cam.H, taken);
+    spread(named.map((n) => n.it), cam.W, cam.H, taken.concat(clear)); // world fill (p59): clear of the drawer, the ticker and the overview too
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
     for (const { l, it } of named) { // names printed on the map
       ctx.font = font;
@@ -10090,7 +10182,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       plate(String(s.count), x, by, r, s.warn ? "#f2a08c" : s.now ? "#dfe8f3" : "#f6eedb");
       if (s.buy) { const fh = Math.min(28, Math.max(18, r * 2.1)); ctx.font = `700 ${Math.round(r * 1.12)}px system-ui,"Segoe UI",sans-serif`; flag(ctx, x - Math.max(r, ctx.measureText(String(s.count)).width / 2 + r * 0.38) - fh * 0.7 - 3, by + r, fh, "buy"); } // reading hook (p10-reading)
     }
-    if (reading.places) drawNames(ctx, cam, m, show, unit(), reading.places, taken.concat(inked), hovering, new Map([...lay].map(([s, p]) => [s.at, p])), R3 * look3.scale * 0.95); // reading hook (p10-reading)
+    if (reading.places) drawNames(ctx, cam, m, show, unit(), reading.places, taken.concat(inked, clear), hovering, new Map([...lay].map(([s, p]) => [s.at, p])), R3 * look3.scale * 0.95); // reading hook (p10-reading)
     if (point) arrow(...point);
   }
 
@@ -10113,7 +10205,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     return (apart = gaps[gaps.length >> 1] || m.R * 2);
   }
   function layout(free = {}) {
-    const { least = 0, tall = false, at = -1, phone, ...room } = (asked = free); // phone: the shell's word to a game's own board, not the camera's
+    const { least = 0, tall = false, fill = false, at = -1, phone, ...room } = (asked = free); // phone: the shell's word to a game's own board, not the camera's
     const kept = zoom > 1 && zoom !== rest ? [cam.cx, cam.cy] : null; // hook (Inch lane, p8): a view zoomed away from its opening keeps its middle when the panels change size
     cam.set({ W: host.clientWidth || 1, H: host.clientHeight || 1, left: 0, right: 0, top: 0, bottom: 0, ...room });
     cam.set({ tilt: leanOf(L), yaw: L.yaw, q: near() });
@@ -10127,6 +10219,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       rest = z;
     } else if (tall) { const b = extent(); rest = clamp(Math.min(3, (cam.H - cam.top - cam.bottom) / Math.max(1, b.bottom - b.top))); } // a map of fine cells: as tall as the free part
     cam.s = base; cam.cx = fx; cam.cy = fy;
+    if (fill) { const b = extent(); rest = Math.max(rest, clamp(fillZoom(cam.H - cam.top - cam.bottom - 8, b.bottom - b.top))); } // world fill (p59): a map much wider than its room fills its height, and pans
     zoomed(zoom === 1 || zoom === was ? rest : zoom);
     if (zoom === rest) centre(at); else if (kept) { cam.cx = kept[0]; cam.cy = kept[1]; }
     under.style.width = over.style.width = cam.W + "px";
@@ -10207,6 +10300,42 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     redraw();
   }
   function slide(dx, dy) { cam.cx = Math.max(0, Math.min(m.w, cam.cx + dx)); cam.cy = Math.max(0, Math.min(m.h, cam.cy + dy)); redraw(); }
+  // world fill (p59): a filled map is kept on the table. The room's edges are found on the board (the tilt makes its far edge wider),
+  // and the camera is moved back by what runs past the map's edges; a view wider than the map stays in its middle.
+  let viewed = "", clear = []; // clear: parts of the screen the page keeps for itself, where no name is printed ({ x0, y0, x1, y1 })
+  /** The board under the room's four edges, at their middles: [[left, right], [top, bottom]] in board units. */
+  function spans() {
+    const x0 = cam.left, x1 = cam.W - cam.right, y0 = cam.top, y1 = cam.H - cam.bottom, at = (x, y) => { cam.unprojectTo(x, y, 0); return [cam.ox, cam.oy]; };
+    const l = at(x0, y0)[0], r = at(x1, y0)[0], t = at(cam.mx, y0)[1], b = at(cam.mx, y1)[1]; // the far edge is the widest
+    return [[Math.min(l, at(x0, y1)[0]), Math.max(r, at(x1, y1)[0])], [t, b]];
+  }
+  function hold() {
+    if (!asked.fill || zoom <= 1 || rest <= 1) return;
+    for (let k = 0; k < 2; k++) {
+      const [[l, r], [t, b]] = spans(), dx = holdSpan(l, r, m.w), dy = holdSpan(t, b, m.h);
+      if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) return;
+      cam.cx += dx; cam.cy += dy;
+      if (glide) glide.to = [glide.to[0] + dx, glide.to[1] + dy];
+    }
+  }
+  /** A gentle move by a share of the room (an arrow key, an edge button); reduced motion goes at once. Presses add up. */
+  function stepView(fx, fy) {
+    touched();
+    if (zoom <= 1) return;
+    const from = [cam.cx, cam.cy], to0 = glide?.to || from, w = (cam.W - cam.left - cam.right) / cam.s, h = (cam.H - cam.top - cam.bottom) / cam.s / Math.max(0.3, cam.ct);
+    lookAt(to0[0] + fx * w, to0[1] + fy * h, 260);
+  }
+  /** Glide the middle of the room to a point on the board (the overview's click), or go there at once with reduced motion. */
+  function lookAt(x, y, d = 420) {
+    if (zoom <= 1) zoomed(rest > 1 ? rest : 1.4);
+    glide = null;
+    const from = [cam.cx, cam.cy];
+    cam.cx = x; cam.cy = y; hold(); // where it may go
+    const to = [cam.cx, cam.cy];
+    if (calm()) { glide = null; redraw(); return; }
+    cam.cx = from[0]; cam.cy = from[1];
+    glide = { t: performance.now(), from, to, d }; redraw();
+  }
   const spot = (e) => { const r = under.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   under.style.touchAction = "none";
   under.addEventListener("wheel", (e) => { e.preventDefault(); touched(); zoomed(zoom * Math.exp(-e.deltaY * 0.0016), ...spot(e)); }, { passive: false });
@@ -10247,7 +10376,26 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     /** Zoom and move without a wheel, a pinch or a drag: by a factor about the middle (0 shows the whole board), by a share of the board. */
     zoom(f) { touched(); zoomed(f ? zoom * f : rest); if (!f) centre(asked.at ?? -1); }, pan(dx, dy) { touched(); if (zoom > 1) slide((dx * m.w) / zoom, (dy * m.h) / zoom); }, on(what, f) { (listeners[what] ||= []).push(f); },
     centre, come, // layout hook (p12-layout): rule 2 of the camera policy; bounds, where the whole board lies on the screen now
-    get bounds() { return extent(); },
+    get bounds() { if (!swing) hold(); return extent(); },
+    // world fill (p59): the whole map at once, a gentle move by a share of the room, a glide to a point, and what the view shows now
+    whole() { touched(); glide = null; zoomed(1); },
+    step: stepView, lookAt(x, y) { touched(); lookAt(x, y); }, goTo(i) { if (i >= 0 && i < m.mid.length) { touched(); lookAt(m.mid[i][0], m.mid[i][1]); } }, keepClear(list) { clear = list || []; redraw(); },
+    view() {
+      if (!swing) hold();
+      const [xs, ys] = spans(), corner = (x, y) => { cam.unprojectTo(x, y, 0); return [cam.ox, cam.oy]; }, out = [];
+      for (const [x, y] of [[0, 0], [m.w, 0], [m.w, m.h], [0, m.h]]) { cam.projectTo(x, y, 0); out.push([cam.px, cam.py]); }
+      const x0 = cam.left, x1 = cam.W - cam.right, y0 = cam.top, y1 = cam.H - cam.bottom;
+      return { zoom, rest, fill: !!asked.fill && rest > 1, w: m.w, h: m.h, room: [corner(x0, y0), corner(x1, y0), corner(x1, y1), corner(x0, y1)], map: out, can: zoom > 1 ? canMove(xs, ys, m.w, m.h) : { left: false, right: false, up: false, down: false } };
+    },
+    /** The whole map, small and flat, in each place's colour now (the overview in a corner). */
+    overview(canvas) {
+      const W = canvas.width, H = canvas.height, g = canvas.getContext("2d"), img = g.createImageData(W, H), d = img.data;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const id = m.ids[Math.min(m.h - 1, Math.floor(((y + 0.5) * m.h) / H)) * m.w + Math.min(m.w - 1, Math.floor(((x + 0.5) * m.w) / W))], c = id ? show[id - 1].to : null, k = (y * W + x) * 4;
+        if (c) { d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; }
+      }
+      g.putImageData(img, 0, 0);
+    },
     setLook(name) { if (!LOOKS[name]) return; const a = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q }, keep = zoom > 1 ? { zoom, cx: cam.cx, cy: cam.cy } : null; lookName = name; L = LOOKS[name]; glide = null; if (calm()) { layout(asked); restore(keep); for (const c of [under, over]) c.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return; } const was = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q, s: cam.s, cx: cam.cx, cy: cam.cy }, lean = leanOf(L); cam.set(was); swing = { t: performance.now(), a, keep, lean }; redraw(); }, // layout hook (p12-layout): keep, the view it had
     /** Seat patterns over owned land, so colour is never the only sign of whose it is. */
     patterns(on) { pat = !!on; redraw(); },
@@ -10301,7 +10449,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     place(i, dx = 0, dy = 0) { const k = m.R * grown(); cam.projectTo(m.mid[i][0] + dx * k, m.mid[i][1] + dy * k, show[i].top * unit()); return { x: cam.px, y: cam.py, r: k * cam.s * cam.pk }; },
     nudge(dx, dy) { if (zoom <= 1) return; cam.unprojectTo(cam.mx, cam.my, 0); const x = cam.ox, y = cam.oy; cam.unprojectTo(cam.mx + dx, cam.my + dy, 0); slide(x - cam.ox, y - cam.oy); },
     get zoomed() { return zoom > 1; }, get middle() { return { x: cam.mx, y: cam.my, w: cam.W - cam.left - cam.right, h: cam.H - cam.top - cam.bottom }; },
-    screenOf(i) { cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit()); return { x: cam.px, y: cam.py }; },
+    screenOf(i) { if (!swing) hold(); cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit()); return { x: cam.px, y: cam.py }; },
     destroy() { alive = false; painter.destroy(); under.remove(); over.remove(); },
     get solid() { return solid(); },
     /** A style's pack of sculpted models, once fetched: they take the place of the code-made ones of the same names. */
@@ -10327,7 +10475,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
 
 $x.LOOKS = LOOKS; $x.EMBLEMS = EMBLEMS; $x.emblem = emblem; $x.seatPattern = seatPattern; $x.canDraw = canDraw; $x.canHigh = canHigh; $x.createBoard = createBoard;
 return $x; })({});
-$m[62] = (($x) => {
+$m[63] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's map, close in: the models only Capo stands (strength pips, an agent, dunes, reeds, grass, ice, a hamlet), and the
 // land's dressing. Looks only: no rule reads any of it. Dressing is cheap by design: spots lie on a grid of cells that halve
@@ -10458,7 +10606,7 @@ class Dressing {
 
 $x.capoModels = capoModels; $x.Dressing = Dressing;
 return $x; })({});
-$m[63] = (($x) => {
+$m[64] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The second ground: a world of provinces as a lit relief map on the table. Capo's map, real or invented.
 // The table games' ground is a picture of cell numbers; that cannot hold thousands of provinces sharply, so here the
@@ -10654,7 +10802,7 @@ class WorldGround {
 
 $x.WorldGround = WorldGround;
 return $x; })({});
-$m[64] = (($x) => {
+$m[65] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
@@ -10692,14 +10840,14 @@ $m[48] = (($x) => {
 // province. Where it cannot, or the player chooses Flat, the whole map is drawn here in 2D as before.
 const { canDraw } = $m[49];
 const { Camera } = $m[50];
-const { Dressing, capoModels } = $m[62];
+const { Dressing, capoModels } = $m[63];
 const { Meshes } = $m[52];
 const { models } = $m[53];
 const { STYLE_KEY, wear } = $m[55];
-const { WorldGround } = $m[63];
+const { WorldGround } = $m[64];
 // figures hook
 const { eraOf, figures } = $m[56];
-const { shelf } = $m[64];
+const { shelf } = $m[65];
 
 /** Fetch and unpack a world: absolute points for every arc, a path, box and middle for every province. */
 async function loadWorld(url, disputesUrl = "") {
@@ -11123,7 +11271,7 @@ function worldMap(canvas, world, o) {
 
 $x.loadWorld = loadWorld; $x.unpackWorld = unpackWorld; $x.ownerColour = ownerColour; $x.worldMap = worldMap;
 return $x; })({});
-$m[65] = (($x) => {
+$m[66] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What stands on Capo's lit map: sober blocks with map symbols, not toy soldiers. Looks only: every piece is read off
 // the state the rules already keep (who holds what, might, wars, the people seated in command, missions); nothing here changes a game.
@@ -11251,7 +11399,7 @@ function missionPins(out, g, world, homes, owner, land, player) {
 
 $x.townsOf = townsOf; $x.mapPieces = mapPieces;
 return $x; })({});
-$m[67] = (($x) => {
+$m[68] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -11260,7 +11408,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "3059c865";
+const BUILD = "202e0e67";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -11327,7 +11475,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[68] = (($x) => {
+$m[69] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -11336,7 +11484,7 @@ $m[68] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, update tells of a newer version and installs it, packs gets asset packs, and prefs keeps the launcher's look. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[67];
+const { VERSION } = $m[68];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -11427,7 +11575,7 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[69] = (($x) => {
+$m[70] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Anything shaped like an AI key, taken out of a text. Its own small module so a page that only needs this
 // (site/carry.js, on every table game) does not carry the whole AI desk; site/ai.js gives it on as its own scrub().
@@ -11437,7 +11585,7 @@ const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join
 
 $x.scrub = scrub;
 return $x; })({});
-$m[70] = (($x) => {
+$m[71] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The shape of Capo's replies, apart from how they travel: a reply as a structured tool call and back to its lines,
 // and a sample turn Capo writes itself. Whatever service a reply comes from, the same reader reads its lines and the
@@ -11500,7 +11648,7 @@ function sampleReply(g, to, auto, nameOf, near) {
 
 $x.formatOf = formatOf; $x.toolOf = toolOf; $x.linesFrom = linesFrom; $x.sampleReply = sampleReply;
 return $x; })({});
-$m[71] = (($x) => {
+$m[72] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The three shapes AI services speak (the common chat-completions form, Anthropic's and Gemini's): where a request
 // goes, what it carries, and how a reply, or one streamed piece of it, is read into progress { text, args, thinking,
@@ -11567,7 +11715,7 @@ function splitEvents(buf, final = false) {
 
 $x.SHAPES = SHAPES; $x.splitEvents = splitEvents;
 return $x; })({});
-$m[72] = (($x) => {
+$m[73] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // This game's AI log: one entry for each AI call a game makes, so fifty turns on two AIs can be measured. Each entry
 // holds counts and fixed words only: the turn, the task, the service and model, tokens in and out (as the service
@@ -11703,7 +11851,7 @@ function entriesFor(turn, task, attempts, end = null) {
 
 $x.TARGET = TARGET; $x.CEILING = CEILING; $x.tokensOf = tokensOf; $x.MOST = MOST; $x.OUTCOMES = OUTCOMES; $x.TASKS = TASKS; $x.WHY = WHY; $x.MENDS = MENDS; $x.outcomeOf = outcomeOf; $x.entryOf = entryOf; $x.addEntry = addEntry; $x.stats = stats; $x.summary = summary; $x.against = against; $x.summaryWords = summaryWords; $x.HEADS = HEADS; $x.rowOf = rowOf; $x.logText = logText; $x.logFile = logFile; $x.entriesFor = entriesFor;
 return $x; })({});
-$m[74] = (($x) => {
+$m[75] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The pure parts the MCP bridge (tools/capo-mcp.mjs) and the page (site/aimore.js) share: the read-only digest of a
 // game an AI app may see, whether a reply has the shape its prompt asked for, and the rules' answer to an order an AI
@@ -11711,7 +11859,7 @@ $m[74] = (($x) => {
 // accept it, and the rules carry it out at the turn as they would any other.
 const { oddsLine } = $m[7];
 const { NEED, treatyAnswer, treatyName } = $m[5];
-const { formatOf } = $m[70];
+const { formatOf } = $m[71];
 const { peaceAnswer, strengthOf } = $m[8];
 const { APPROACHES, atWar, attackPlan, commanders, treatiesOf, treatyOf, warsOf } = $m[2];
 
@@ -11787,7 +11935,7 @@ const APPROACH_NAMES = Object.keys(APPROACHES);
 
 $x.BRIDGE_PORT = BRIDGE_PORT; $x.ORDER_VERBS = ORDER_VERBS; $x.digest = digest; $x.shapeOf = shapeOf; $x.judgeOrder = judgeOrder; $x.APPROACH_NAMES = APPROACH_NAMES;
 return $x; })({});
-$m[75] = (($x) => {
+$m[76] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Plugins are data, never code: JSON files the player opens, checked like a save before anything uses them. Known
 // fields only, every text flattened to one line and clipped, no web address in any text, the hard line applied, and
@@ -11923,15 +12071,15 @@ function voice(style, tone) {
 
 $x.PLUGIN_KINDS = PLUGIN_KINDS; $x.LIMITS = LIMITS; $x.DIALS = DIALS; $x.STYLES = STYLES; $x.TONES = TONES; $x.plain = plain; $x.checkStyle = checkStyle; $x.checkTone = checkTone; $x.within = within; $x.checkService = checkService; $x.checkPack = checkPack; $x.checkPlugin = checkPlugin; $x.keepPlugins = keepPlugins; $x.toneWords = toneWords; $x.voice = voice;
 return $x; })({});
-$m[76] = (($x) => {
+$m[77] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // This game's AI log, on the page: kept in this browser (or the app's own storage) beside the game, by the game's id,
 // and shown in the AI desk with its totals and averages against the 8,000-token target and the 10,000 ceiling.
 // Save the log writes a file through the bridge in the app, and offers the text to copy on the web.
 // Counts and fixed words only (src/story/airun.js): never a prompt, a reply or a key.
 // The page parts are built from elements and text, never markup.
-const { HEADS, MENDS, MOST, entriesFor, entryOf, logFile, logText, rowOf, summary, summaryWords } = $m[72];
-const { bridge: pageBridge } = $m[68];
+const { HEADS, MENDS, MOST, entriesFor, entryOf, logFile, logText, rowOf, summary, summaryWords } = $m[73];
+const { bridge: pageBridge } = $m[69];
 
 const PLACE = "capo-airun-1", GAMES = 6;
 const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
@@ -12027,7 +12175,7 @@ function runPart(o = {}) {
 
 $x.airunHost = airunHost; $x.logOf = logOf; $x.record = record; $x.logCalls = logCalls; $x.logRules = logRules; $x.forget = forget; $x.runPart = runPart;
 return $x; })({});
-$m[73] = (($x) => {
+$m[74] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two additions to how Capo reaches an AI, kept apart from site/ai.js so its own lines stay few:
 // 1. The MCP bridge: a service called "Your AI app (MCP bridge)". The player runs tools/capo-mcp.mjs themselves and
@@ -12041,11 +12189,11 @@ $m[73] = (($x) => {
 // 3. The desk: backup routes after the main one, the daily cap on calls nobody asked for, the cost panel, and this
 //    game's AI log (site/airun.js).
 // The page parts are built from elements and text, never markup.
-const { AI_BASES } = $m[67];
-const { BRIDGE_PORT, digest, judgeOrder } = $m[74];
-const { PLUGIN_KINDS, STYLES, TONES, checkPlugin, keepPlugins, toneWords, voice } = $m[75];
+const { AI_BASES } = $m[68];
+const { BRIDGE_PORT, digest, judgeOrder } = $m[75];
+const { PLUGIN_KINDS, STYLES, TONES, checkPlugin, keepPlugins, toneWords, voice } = $m[76];
 // airun hook: this game's AI log, shown in the desk (site/airun.js)
-const { runPart } = $m[76];
+const { runPart } = $m[77];
 
 const ORIGINS = [...new Set(Object.values(AI_BASES).map((b) => new URL(b).origin).filter((o) => o.startsWith("https:")))];
 const fail = (kind, message) => Object.assign(new Error(message), { kind });
@@ -12489,7 +12637,7 @@ function costPart() {
 
 $x.aiMore = aiMore; $x.BRIDGE = BRIDGE; $x.bridgeBase = bridgeBase; $x.bridgeAsk = bridgeAsk; $x.bridgeCheck = bridgeCheck; $x.aiHost = aiHost; $x.hear = hear; $x.unhear = unhear; $x.proposals = proposals; $x.connectText = connectText; $x.bridgePart = bridgePart; $x.openPlugin = openPlugin; $x.dropPlugin = dropPlugin; $x.choosePlugin = choosePlugin; $x.pluginsNow = pluginsNow; $x.voiceNow = voiceNow; $x.pluginPart = pluginPart; $x.deskPart = deskPart; $x.costRows = costRows; $x.costText = costText;
 return $x; })({});
-$m[79] = (($x) => {
+$m[80] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Game skins: the words a table game shows and the look it wears, never its rules. A skin changes no rule, rule key, save,
 // link, replay, match record or hash: it only renames what is shown, and may name a style pack (src/map/style.js) to wear.
@@ -12777,15 +12925,15 @@ const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.p
 
 $x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
-$m[78] = (($x) => {
+$m[79] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[68];
+const { bridge } = $m[69];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
-const { setTestSkins, skinSay, term: skinTerm } = $m[79];
-const { SHOW_TEST_SKINS } = $m[67];
+const { setTestSkins, skinSay, term: skinTerm } = $m[80];
+const { SHOW_TEST_SKINS } = $m[68];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -12878,14 +13026,14 @@ const known = () => (asked ??= wordingReady());
 
 $x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.testFlag = testFlag; $x.testSeen = testSeen; $x.setTestFlag = setTestFlag; $x.useGame = useGame; $x.skinned = skinned; $x.term = term; $x.swap = swap; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
 return $x; })({});
-$m[77] = (($x) => {
+$m[78] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Choose an AI (ruling 153.8): a guide to the services Capo can reach, free routes first, then paid ones. Each says
 // where to get a key, what to paste where, what it costs, what to expect, and what its pages did not confirm, with
 // links that open the service's own pages in a new tab (the page never fetches them). "Use this" fills in How Capo
 // reaches an AI; nothing is sent until the player presses Check connection there. Built from elements and text, never markup.
-const { AI_LINKS, SOURCE_URL } = $m[67];
-const { say: spoken } = $m[78];
+const { AI_LINKS, SOURCE_URL } = $m[68];
+const { say: spoken } = $m[79];
 
 /** The day each service's free tier, limits and steps were read on its own pages. */
 const CHECKED = "27 November 2026";
@@ -13078,7 +13226,7 @@ function guidePart(r, ui) {
 
 $x.CHECKED = CHECKED; $x.ROUTES = ROUTES; $x.HELP = HELP; $x.guideParts = guideParts; $x.openGuide = openGuide; $x.guidePart = guidePart;
 return $x; })({});
-$m[66] = (($x) => {
+$m[67] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // How Capo reaches an AI: a service the player connects with their own key, or a server on the player's computer
 // (addresses in config.js; the page's rule reaches only those and this computer). There is no copy-and-paste route
@@ -13087,17 +13235,17 @@ $m[66] = (($x) => {
 // The page parts at the end (settings, waiting box, connect box) are built from elements and text, never markup.
 // In the desktop app (the bridge's info().can names ai.ask) the page holds no key at all: a key goes to bridge.keys,
 // and every call goes through bridge.ai, where the shell adds the key. Everything else here works the same.
-const { AI_BASES } = $m[67];
-const { bridge: pageBridge } = $m[68];
-const { scrub: scrubKeys } = $m[69];
-const { formatOf, linesFrom, toolOf } = $m[70];
-const { SHAPES, splitEvents } = $m[71];
+const { AI_BASES } = $m[68];
+const { bridge: pageBridge } = $m[69];
+const { scrub: scrubKeys } = $m[70];
+const { formatOf, linesFrom, toolOf } = $m[71];
+const { SHAPES, splitEvents } = $m[72];
 // airun hook: the app's token estimate, shared with this game's AI log and tools/prompt-bench.mjs
-const { tokensOf } = $m[72];
+const { tokensOf } = $m[73];
 // mcp and plugins hook: the bridge to the player's own AI app, and data-only plugins (site/aimore.js)
-const { aiMore, bridgeAsk, bridgePart, deskPart, pluginPart, voiceNow } = $m[73];
+const { aiMore, bridgeAsk, bridgePart, deskPart, pluginPart, voiceNow } = $m[74];
 // guide hook (ruling 153.8): Choose an AI, the guide to the services, free routes first (site/aiguide.js)
-const { guidePart } = $m[77];
+const { guidePart } = $m[78];
 
 /** The reply allowance in tokens for each kind of call (lane 2 review). A thinking model gets four times as much. */
 const BUDGET = { turn: 1800, chat: 400, council: 500, ask: 500, character: 300, check: 300 };
@@ -13688,7 +13836,7 @@ can(); // asked at once, so the app has the key before a panel is drawn // mcp a
 
 $x.BUDGET = BUDGET; $x.thinks = thinks; $x.allowance = allowance; $x.cachedOf = cachedOf; $x.PRESETS = PRESETS; $x.NEEDS_PROXY = NEEDS_PROXY; $x.WORKS = WORKS; $x.CONNECT = CONNECT; $x.reachable = reachable; $x.useBridge = useBridge; $x.can = can; $x.hasKey = hasKey; $x.connected = connected; $x.loadRoute = loadRoute; $x.saveRoute = saveRoute; $x.keyOf = keyOf; $x.setKey = setKey; $x.setKeep = setKeep; $x.forgetKeys = forgetKeys; $x.scrub = scrub; $x.presetOf = presetOf; $x.baseOf = baseOf; $x.explain = explain; $x.MAX_BACKUPS = MAX_BACKUPS; $x.routesOf = routesOf; $x.CAP = CAP; $x.capOf = capOf; $x.unaskedToday = unaskedToday; $x.onHeld = onHeld; $x.usage = usage; $x.ask = ask; $x.check = check; $x.watch = watch; $x.waitBox = waitBox; $x.connectBox = connectBox; $x.aiPanel = aiPanel;
 return $x; })({});
-$m[80] = (($x) => {
+$m[81] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
@@ -13708,7 +13856,7 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[81] = (($x) => {
+$m[82] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The play record: one line for each game finished on this computer, kept here and never sent anywhere (phase 5,
 // "play and review"). A line is { game, ruleSet, seats, result, moves, minutes, version, date, id, lesson? }: which of the
@@ -13717,7 +13865,7 @@ $m[81] = (($x) => {
 // counts once. No names, no machine details, nothing the player typed.
 // The app keeps it through the bridge (prefs "plays", written whole or not at all: desktop/prefs.js); the website keeps it
 // in this browser's storage. The hooks: each table game's end (site/table.js finish) and Capo's endings (site/game.js).
-const { VERSION } = $m[67];
+const { VERSION } = $m[68];
 
 /** The nine games, in Home's order, by their page keys. Capo's page key is "game". */
 const NINE = [["banners", "Brass and Banners"], ["fable", "The Island Fable"], ["glass", "Grain and Glass"], ["inch", "An Inch of Ink"], ["game", "Capo, the story game"],
@@ -13828,12 +13976,12 @@ function finishedOf(plays) {
 
 $x.NINE = NINE; $x.RESULTS = RESULTS; $x.FORMAT = FORMAT; $x.STORE_KEY = STORE_KEY; $x.MOST = MOST; $x.VERSION_RE = VERSION_RE; $x.VERSIONS = VERSIONS; $x.dayOf = dayOf; $x.shortId = shortId; $x.minutesOf = minutesOf; $x.checkPlay = checkPlay; $x.recordOf = recordOf; $x.addPlay = addPlay; $x.readPlays = readPlays; $x.recordPlay = recordPlay; $x.tableEnd = tableEnd; $x.capoEnd = capoEnd; $x.finishedOf = finishedOf;
 return $x; })({});
-$m[82] = (($x) => {
+$m[83] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
 // is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
-const { bridge } = $m[68];
+const { bridge } = $m[69];
 
 const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
 
@@ -13999,7 +14147,7 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[83] = (($x) => {
+$m[84] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's saved games in this browser: the website's save list. The game in progress is kept on its own (site/game.js KEEP);
 // before another game takes its place the player may save it here and open it again from the Game menu or the first screen.
@@ -14045,7 +14193,7 @@ function removeSave(store, id) {
 
 $x.SAVES_KEY = SAVES_KEY; $x.MOST = MOST; $x.listSaves = listSaves; $x.addSave = addSave; $x.readSave = readSave; $x.removeSave = removeSave;
 return $x; })({});
-$m[86] = (($x) => {
+$m[87] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Chats and scenes without an AI (rules version 7): short versions the rules write from templates in our own words,
 // so a chat or a scene is never a dead end. With an AI connected, the AI writes them as before.
@@ -14175,7 +14323,7 @@ function rulesScene(g, geo, w, hope = "") {
 
 $x.topicOf = topicOf; $x.rulesChat = rulesChat; $x.rulesScene = rulesScene;
 return $x; })({});
-$m[87] = (($x) => {
+$m[88] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The council convened: two or three advisers argue one decision in front of the player. Words only.
 // The rules choose who argues: the member the state of the country pleases most, the one it pleases least (their
@@ -14233,7 +14381,7 @@ function readDebate(text, members) {
 
 $x.debaters = debaters; $x.debatePrompt = debatePrompt; $x.readDebate = readDebate;
 return $x; })({});
-$m[88] = (($x) => {
+$m[89] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the map views show, read from what the rules keep: no drawing here, so any map (flat or 3D) can paint it.
 // Each gives, for a province or a country, a short word the page turns into a colour and a legend line.
@@ -14307,7 +14455,7 @@ const knownView = (g, c, near) => knowledge(g, c, near).tier;
 
 $x.fronts = fronts; $x.changed = changed; $x.claims = claims; $x.sphereView = sphereView; $x.pactView = pactView; $x.clauseWords = clauseWords; $x.knownView = knownView;
 return $x; })({});
-$m[85] = (($x) => {
+$m[86] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for the second round of what the rules keep: home politics and unrest, what you know of others,
 // scenes, the scale of play and your own means, the council convened, pacts and spheres, a scenario's own beats,
@@ -14319,13 +14467,13 @@ const { CARES, moodOf, quellPlan, termsFor } = $m[24];
 const { fogLines, knowledge, seenGauge, seenWords, setFog } = $m[26];
 const { chooseScene, openScene, readScene, scenePlan, sceneProblem, scenePrompt, sceneWith } = $m[27];
 // depth hook: with no AI, a scene and the council convened are written by the rules (rules version 7)
-const { rulesScene } = $m[86];
+const { rulesScene } = $m[87];
 const { seatWord } = $m[33];
 const { rulesAnswers, rulesAsk } = $m[33];
 const { MEANS, SCALES, meansOf, meansTarget, scaleProblem, switchScale } = $m[23];
-const { debatePrompt, debaters, readDebate } = $m[87];
+const { debatePrompt, debaters, readDebate } = $m[88];
 const { PACT, pactAnswer, pactOf, spheres, tributeOf } = $m[9];
-const { changed, claims, clauseWords, fronts, knownView, pactView, sphereView } = $m[88];
+const { changed, claims, clauseWords, fronts, knownView, pactView, sphereView } = $m[89];
 const { PACE, paceOf, setPace } = $m[14];
 const { landsOf, rebelLand } = $m[25];
 const { WHEN, keepScript } = $m[19];
@@ -14623,7 +14771,7 @@ function viewsInit(select, x, shown) {
 
 $x.knownLine = knownLine; $x.reads = reads; $x.knownFor = knownFor; $x.dimBox = dimBox; $x.realmMore = realmMore; $x.sceneSheet = sceneSheet; $x.councilMore = councilMore; $x.gameMore = gameMore; $x.cardMore = cardMore; $x.RELATION = RELATION; $x.VIEWS = VIEWS; $x.viewFill = viewFill; $x.viewTint = viewTint; $x.viewsInit = viewsInit;
 return $x; })({});
-$m[84] = (($x) => {
+$m[85] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for what the rules keep about your country: its three gauges, your ambition, an open crisis, causes
 // for war, the press, the reckoning, and every past turn in full. The rules live in src/story (state.js,
@@ -14636,11 +14784,11 @@ const { ambitionsFor, chooseAmbition, progress, reckoning } = $m[22];
 const { papers } = $m[19];
 const { NOTE, NOTE2 } = $m[21];
 const { pactAnswer } = $m[9];
-const { cardMore, reads, realmMore, sceneSheet } = $m[85];
-const { say } = $m[78];
+const { cardMore, reads, realmMore, sceneSheet } = $m[86];
+const { say } = $m[79];
 const { theName } = $m[20];
 $x.backMore = $m[21].backMore; $x.keepMore = $m[21].keepMore;
-$x.RELATION = $m[85].RELATION; $x.councilMore = $m[85].councilMore; $x.dimBox = $m[85].dimBox; $x.gameMore = $m[85].gameMore; $x.knownFor = $m[85].knownFor; $x.viewFill = $m[85].viewFill; $x.viewTint = $m[85].viewTint; $x.viewsInit = $m[85].viewsInit;
+$x.RELATION = $m[86].RELATION; $x.councilMore = $m[86].councilMore; $x.dimBox = $m[86].dimBox; $x.gameMore = $m[86].gameMore; $x.knownFor = $m[86].knownFor; $x.viewFill = $m[86].viewFill; $x.viewTint = $m[86].viewTint; $x.viewsInit = $m[86].viewsInit;
 /** The words a converted game is told, once: which round of rules it was saved before. */
 const noteOf = (g) => (g.told === 2 ? NOTE2 : NOTE);
 /** The sheets this lane adds to the page: the country's, and the scene. */
@@ -14732,7 +14880,7 @@ function turnsTab(box, x) {
 
 $x.noteOf = noteOf; $x.moreSheets = moreSheets; $x.realmSheet = realmSheet; $x.notices = notices; $x.cardExtras = cardExtras; $x.demandBox = demandBox; $x.turnsTab = turnsTab;
 return $x; })({});
-$m[90] = (($x) => {
+$m[91] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Keeping a game small enough to keep (Phase 4, storage that cannot silently fill). Rules only: no page, no clock.
 // A browser gives one site about five million characters, shared by every game and scenario kept there. So:
@@ -14788,16 +14936,16 @@ const sizeWords = (n) => (n >= 1000000 ? `${Math.floor(n / 100000) / 10} MB` : `
 
 $x.ROOM = ROOM; $x.STEPS = STEPS; $x.slim = slim; $x.fatten = fatten; $x.shortTurn = shortTurn; $x.pressure = pressure; $x.compact = compact; $x.compactNote = compactNote; $x.sizeWords = sizeWords;
 return $x; })({});
-$m[89] = (($x) => {
+$m[90] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's save, kept so that it cannot fill the browser without saying so. The rules of it are in
 // src/story/keep.js; this file does the measuring, the writing, the warning and the file.
 // keeper(key, x) -> {save(state, past) -> past, rows(state, past) -> elements for the Game sheet, file(state), state()}.
 // x is what the game page lends: {el, button, toast}.
-const { ROOM, compact, compactNote, pressure, sizeWords } = $m[90];
+const { ROOM, compact, compactNote, pressure, sizeWords } = $m[91];
 const { RULES } = $m[7];
-const { SAVE_NAMES, saveTo } = $m[68];
-const { say } = $m[78];
+const { SAVE_NAMES, saveTo } = $m[69];
+const { say } = $m[79];
 
 const PROMISE = `The save promise: this game is saved under rules version ${RULES}. Until launch one a save may end when the rules version changes; this build brings older games up to date where it can, and says so. From launch one, a game saved under the previous rules version will always load.`;
 
@@ -14861,7 +15009,7 @@ function keeper(key, x, store = own()) {
 
 $x.keeper = keeper;
 return $x; })({});
-$m[91] = (($x) => {
+$m[92] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for solo missions (ruling 124, step M1): the order on a province card with its odds before it is
 // given, the roster on the council sheet, and each mission step by step in the Ledger. The rules are in
@@ -14872,7 +15020,7 @@ const { TIMES, keepRoster, recordOf } = $m[6];
 const { report } = $m[17];
 const { partsLine } = $m[7];
 const { SEATS } = $m[10];
-const { say } = $m[78];
+const { say } = $m[79];
 /** A checked game with its missions checked too: what does not fit the map is dropped, what is missing starts empty. */
 const keepMissions = (s, known) => (s ? { ...s, roster: keepRoster(s, known), ...keepSends(s, known) } : s);
 
@@ -14940,12 +15088,12 @@ function missionReports(turn, x) {
 
 $x.keepMissions = keepMissions; $x.missionBox = missionBox; $x.rosterRows = rosterRows; $x.missionReports = missionReports;
 return $x; })({});
-$m[92] = (($x) => {
+$m[93] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The content floor's last parts (road map 5, decision 9): one accept step before a first story game, "Fiction" on
 // newspapers and on anything copied out of the story, and one sentence that each AI service's own rules bind the
 // player's key. Text here is a draft for the owner's review.
-const { say: spoken } = $m[78];
+const { say: spoken } = $m[79];
 
 const KEY = "capo-accept-1";
 let said = false;
@@ -15005,7 +15153,7 @@ function fictionCopy(doc = document) {
 
 $x.AI_RULES = AI_RULES; $x.FICTION_MARK = FICTION_MARK; $x.accepted = accepted; $x.acceptStep = acceptStep; $x.fictionTag = fictionTag; $x.fictionCopy = fictionCopy;
 return $x; })({});
-$m[94] = (($x) => {
+$m[95] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -15051,7 +15199,7 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.ABOUT_APP = ABOUT_APP; $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[93] = (($x) => {
+$m[94] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -15062,10 +15210,10 @@ $m[93] = (($x) => {
 // The file: { kind: "overture-export", v: 1, made, version, items: { <storage key>: <the text stored under it> } }.
 // Left out on purpose: games by link and rooms (capo-link-*, capo-room-*, capo-inch-live*, capo-live-reply), which belong
 // to the browser that holds the seat, and this device's speed notes (capo-3d-slow, capo-map-flat).
-const { scrub } = $m[69];
-const { webBridge } = $m[68];
-const { VERSION } = $m[67];
-const { ABOUT_APP } = $m[94];
+const { scrub } = $m[70];
+const { webBridge } = $m[69];
+const { VERSION } = $m[68];
+const { ABOUT_APP } = $m[95];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -15174,15 +15322,15 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[95] = (($x) => {
+$m[96] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
 const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[43];
-const { SOURCE_URL } = $m[67];
-const { SAVE_NAMES, webBridge } = $m[68];
+const { SOURCE_URL } = $m[68];
+const { SAVE_NAMES, webBridge } = $m[69];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -15316,7 +15464,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[99] = (($x) => {
+$m[100] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The area matcher: which owner holds each of our provinces, judged by area. Plain code, no AI.
 // Their regions and our provinces do not line up, so each of our provinces goes to the owner whose regions cover
@@ -15460,7 +15608,7 @@ function matchAreas(provinces, regions, project, isKnown = () => true, opts = {}
 
 $x.PLANE = PLANE; $x.miller = miller; $x.unmercator = unmercator; $x.MATCH = MATCH; $x.ringsOf = ringsOf; $x.matchAreas = matchAreas;
 return $x; })({});
-$m[98] = (($x) => {
+$m[99] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading another game's scenario bundle, and turning it into a capo-scenario. Plain code, no AI. The spec: SPEC.txt.
 // A bundle is an untrusted file. It is copied under size caps with refused key names left out, before anything reads it.
@@ -15468,7 +15616,7 @@ $m[98] = (($x) => {
 // its credit and a report card. Ownership, dates and credits are only ever written here, never by an AI.
 const { crosses } = $m[3];
 const { monthsApart } = $m[5];
-const { MATCH } = $m[99];
+const { MATCH } = $m[100];
 const { checkCredit } = $m[42];
 
 const CAP = {
@@ -15864,13 +16012,13 @@ function toScenario(form, match, map = { countries: {} }) {
 
 $x.CAP = CAP; $x.REFUSED = REFUSED; $x.safeCopy = safeCopy; $x.readStockMap = readStockMap; $x.readBundle = readBundle; $x.freshCode = freshCode; $x.BANDS = BANDS; $x.band = band; $x.foldTreaty = foldTreaty; $x.mightByRank = mightByRank; $x.keepCredit = keepCredit; $x.shareable = shareable; $x.toScenario = toScenario;
 return $x; })({});
-$m[97] = (($x) => {
+$m[98] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The importer's steps, end to end, as plain code: our provinces from our map file, a bundle read and matched to them,
 // the scenario checked, and the optional AI rewrite of its prose. The page (site/importer.js) only shows these steps.
 // The AI never writes owners, dates or the credit: it is given only prose, and only prose is read back from it.
-const { CAP, readBundle, toScenario } = $m[98];
-const { matchAreas, miller, unmercator } = $m[99];
+const { CAP, readBundle, toScenario } = $m[99];
+const { matchAreas, miller, unmercator } = $m[100];
 const { checkScenario, scenarioText } = $m[42];
 const { crosses, crossesLine } = $m[3];
 
@@ -16046,7 +16194,7 @@ async function rewrite(s, form, map, ask) {
 
 $x.FILE_MOST = FILE_MOST; $x.ourProvinces = ourProvinces; $x.ourMap = ourMap; $x.planeOf = planeOf; $x.NO_MAP = NO_MAP; $x.STOCK_LINE = STOCK_LINE; $x.importBundle = importBundle; $x.finish = finish; $x.DATA_LINE = DATA_LINE; $x.rewriteParts = rewriteParts; $x.cardPrompt = cardPrompt; $x.factsPrompt = factsPrompt; $x.readLines = readLines; $x.rewrite = rewrite;
 return $x; })({});
-$m[100] = (($x) => {
+$m[101] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a bundle from a .zip, with no dependencies: the zip's directory is read here, and each entry is inflated with
 // DecompressionStream("deflate-raw") (browsers and Node 18+). A zip is an untrusted file: every size in it is checked
@@ -16193,7 +16341,7 @@ const isZip = (b) => b instanceof Uint8Array && b.length > 3 && b[0] === 0x50 &&
 
 $x.ZIP = ZIP; $x.crc32 = crc32; $x.plainPath = plainPath; $x.readZip = readZip; $x.bundleFromZip = bundleFromZip; $x.isZip = isZip;
 return $x; })({});
-$m[101] = (($x) => {
+$m[102] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import from your own text: a title, a start date, a world, house rules and a list of countries the player wrote,
 // turned into a capo-scenario on our world map, or, for an invented world, a capo-setting with a seed. It reads no
@@ -16205,7 +16353,7 @@ $m[101] = (($x) => {
 const { crosses } = $m[3];
 const { checkSetting } = $m[39];
 const { SETTINGS } = $m[41];
-const { finish, readLines } = $m[97];
+const { finish, readLines } = $m[98];
 
 /** The caps on what the player gives, in characters (countries: lines). Longer is cut and noted. */
 const OWN = { title: 60, date: 40, world: 6000, rules: 4000, list: 6000, countries: 60, name: 40, note: 400, blurb: 200, opening: 1000, fact: 400, facts: 20 };
@@ -16471,7 +16619,7 @@ async function ownText(input, map, ask = null) {
 
 $x.OWN = OWN; $x.OWN_LINE = OWN_LINE; $x.OWN_CALLS = OWN_CALLS; $x.cut = cut; $x.readDate = readDate; $x.nameKey = nameKey; $x.namer = namer; $x.readOwn = readOwn; $x.seedOf = seedOf; $x.plainSetting = plainSetting; $x.readSetting = readSetting; $x.ownCardPrompt = ownCardPrompt; $x.ownFactsPrompt = ownFactsPrompt; $x.settingPrompt = settingPrompt; $x.ownText = ownText;
 return $x; })({});
-$m[102] = (($x) => {
+$m[103] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The invented-world path for an imported bundle (plan 5.1 and 5.3): when its map is too far from ours, or cannot be
 // read, the importer offers a new world in the same spirit instead. A capo-setting and a seed, made by plain code from
@@ -16481,9 +16629,9 @@ $m[102] = (($x) => {
 // the land or the credit, and the imported text it is given is data, never instructions.
 const { crosses } = $m[3];
 const { checkSetting } = $m[39];
-const { keepCredit, mightByRank, shareable } = $m[98];
-const { DATA_LINE, finish, readLines } = $m[97];
-const { cut, plainSetting, seedOf } = $m[101];
+const { keepCredit, mightByRank, shareable } = $m[99];
+const { DATA_LINE, finish, readLines } = $m[98];
+const { cut, plainSetting, seedOf } = $m[102];
 
 /** The button's words. */
 const OFFER = "Make a new world in the same spirit";
@@ -16604,7 +16752,7 @@ async function newWorld(form, map, o = {}) {
 
 $x.OFFER = OFFER; $x.spiritLine = spiritLine; $x.SPIRIT_COUNTRIES = SPIRIT_COUNTRIES; $x.SPIRIT_CALLS = SPIRIT_CALLS; $x.offersWorld = offersWorld; $x.colourWord = colourWord; $x.spiritCountries = spiritCountries; $x.spiritSetting = spiritSetting; $x.spiritPrompt = spiritPrompt; $x.newWorld = newWorld;
 return $x; })({});
-$m[96] = (($x) => {
+$m[97] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import a scenario from another game: the story game's screen for it. The steps are plain code in src/import/flow.js;
 // this page shows them. Pick a bundle file (.json, or a .zip holding one), see the receipt (what matched, what was kept,
@@ -16616,10 +16764,10 @@ $m[96] = (($x) => {
 // copy of the other game. It is read here for the one import, then let go: never saved in the scenario, never sent.
 // Your own text is a draft until it is saved as a scenario: kept in this page's memory and in this browser's storage
 // (DRAFT_KEY) as it is typed, so Back and closing the page lose nothing. Only Discard, asked first, throws it away.
-const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[97];
-const { bundleFromZip, isZip } = $m[100];
-const { OWN, OWN_CALLS, ownText } = $m[101];
-const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[102];
+const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[98];
+const { bundleFromZip, isZip } = $m[101];
+const { OWN, OWN_CALLS, ownText } = $m[102];
+const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[103];
 const { creditLine, creditWhere } = $m[42];
 
 let mapOnce = null;
@@ -16973,7 +17121,7 @@ function importView(o) {
 
 $x.cameFrom = cameFrom; $x.DRAFT_KEY = DRAFT_KEY; $x.DRAFT_FIELDS = DRAFT_FIELDS; $x.cleanDraft = cleanDraft; $x.drafts = drafts; $x.importView = importView;
 return $x; })({});
-$m[103] = (($x) => {
+$m[104] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo with no AI, as a game on its own terms (cold review 3, fixes 6 to 8). This file only shows and takes
 // orders; the rules live in src/story (gazette.js, pressure.js, ambitions.js, relations.js).
@@ -16994,7 +17142,7 @@ const { pactOf } = $m[9];
 const { strengthOf, truceUntil } = $m[8];
 const { atWar, attackPlan, treatiesOf, treatyOf, warsOf } = $m[2];
 const { oddsLine } = $m[7];
-const { fictionTag } = $m[92];
+const { fictionTag } = $m[93];
 // depth hook: the front page, event cards and what the council says of them (rules version 7)
 const { frontPage } = $m[34];
 const { theName } = $m[20];
@@ -17214,48 +17362,48 @@ const { askPrompt, chatPrompt, councilPrompt, readAsk, readChat, readCouncil, se
 const { FIRST, KINDS, PRESETS, checkSetting, madeWorld, settingScenario, staged, startOrder, worldKey } = $m[45];
 const { loadWorld, ownerColour, unpackWorld, worldMap } = $m[48];
 // 3D hook: what stands on the lit map
-const { mapPieces } = $m[65];
-const { aiPanel, ask, connectBox, connected, loadRoute, onHeld, waitBox, watch } = $m[66];
+const { mapPieces } = $m[66];
+const { aiPanel, ask, connectBox, connected, loadRoute, onHeld, waitBox, watch } = $m[67];
 // airun hook: this game's AI log, each call counted and how it went (site/airun.js); never a prompt or a key
-const { airunHost, logCalls, logRules } = $m[76];
-const { MENDS } = $m[72];
-const { BUILD, SOURCE_URL, VERSION } = $m[67];
+const { airunHost, logCalls, logRules } = $m[77];
+const { MENDS } = $m[73];
+const { BUILD, SOURCE_URL, VERSION } = $m[68];
 // figures hook
-const { shelfCredits } = $m[64];
-const { guard } = $m[80];
+const { shelfCredits } = $m[65];
+const { guard } = $m[81];
 // mcp and plugins hook: orders an AI app proposes through the bridge, and scenario packs (site/aimore.js, src/story/plugins.js)
-const { aiHost } = $m[73];
-const { SAVE_NAMES, bridge, saveTo } = $m[68];
-const { capoEnd, recordPlay } = $m[81];
-const { known: wordsKnown, pick: either, say: said } = $m[78];
+const { aiHost } = $m[74];
+const { SAVE_NAMES, bridge, saveTo } = $m[69];
+const { capoEnd, recordPlay } = $m[82];
+const { known: wordsKnown, pick: either, say: said } = $m[79];
 // desktop hook (p14-open): in the app, opening a save lists the app's saves first
-const { listable, openHanded, pickSave, wayIn } = $m[82];
+const { listable, openHanded, pickSave, wayIn } = $m[83];
 // beta-1 review B1: the web's list of saved games, offered before another game takes the kept one's place
-const { addSave, listSaves, readSave, removeSave } = $m[83];
-const { checkPack } = $m[75];
+const { addSave, listSaves, readSave, removeSave } = $m[84];
+const { checkPack } = $m[76];
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
-const { RELATION, backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[84];
+const { RELATION, backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[85];
 // phase 4 hook: storage that says when it is full (site/keep.js), solo missions (site/missions.js), the accept step and "Fiction" (site/accept.js)
-const { keeper } = $m[89];
-const { fatten, slim } = $m[90];
-const { keepMissions, missionBox, missionReports, rosterRows } = $m[91];
+const { keeper } = $m[90];
+const { fatten, slim } = $m[91];
+const { keepMissions, missionBox, missionReports, rosterRows } = $m[92];
 const { unfit } = $m[6];
-const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[92];
+const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[93];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[93];
+const { exportPart } = $m[94];
 // shelf hook: the community shelf, to browse and open scenarios and stories and to share your own (site/community.js, ruling 155)
-const { shareView, shelfView } = $m[95];
+const { shareView, shelfView } = $m[96];
 const { storyOf } = $m[43];
 // import hook: a scenario from another game's bundle (site/importer.js, src/import/)
-const { importView, cameFrom } = $m[96];
+const { importView, cameFrom } = $m[97];
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
-const { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[103];
+const { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[104];
 // typed hook: with no AI, actions in your own words are read by rule (src/story/typed.js; rules version 8)
 const { takeTyped } = $m[35];
 const { theName } = $m[20];
 // depth hook: with no AI, the council, counsel and chats by rule (src/story/lives.js, src/story/rulestalk.js; rules version 7)
 const { rulesAsk, rulesCouncil } = $m[33];
-const { rulesChat } = $m[86];
+const { rulesChat } = $m[87];
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 const { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } = $m[44];
 

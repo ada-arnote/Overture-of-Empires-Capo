@@ -14,6 +14,8 @@ import { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } from 
 import { drawNames, spread, tie } from "./labels.js";
 // tier hook: High, the desktop app's finer board (src/map/tier.js)
 import { LEVELS, TOP, stepDown } from "./tier.js";
+// world fill (p59): a wide map opens as tall as its room and pans, kept on the map
+import { canMove, fillZoom, holdSpan } from "./view.js";
 
 const DEG = Math.PI / 180;
 export const LOOKS = {
@@ -233,10 +235,11 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       if (k >= 1) { const keep = swing.keep; swing = null; layout(asked); restore(keep); } else moving = true; // shell hook (p8-shell): a new look settles at the home zoom, not the whole board
     }
     if (glide) { // layout hook (p12-layout): the camera on its way to a place, gently
-      const k = Math.max(0, Math.min(1, (t - glide.t) / 650)), e = ease(k);
+      const k = Math.max(0, Math.min(1, (t - glide.t) / (glide.d || 650))), e = ease(k);
       cam.cx = glide.from[0] + (glide.to[0] - glide.from[0]) * e; cam.cy = glide.from[1] + (glide.to[1] - glide.from[1]) * e;
       if (k >= 1) glide = null; else moving = true;
     }
+    if (!swing) hold();
     const beat = calm() || !lit ? 0 : Math.max(0, 1.5 - (t - lit) / 1000); // a preview pulses briefly, then the board is still
     if (beat > 0) moving = true;
     if (dirty) { painter.send(show); dirty = false; }
@@ -252,6 +255,8 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     }
     last = moving ? t : 0;
     if (moving) redraw();
+    const seen = `${cam.cx.toFixed(2)} ${cam.cy.toFixed(2)} ${cam.s.toFixed(4)} ${cam.W} ${cam.H} ${cam.tilt.toFixed(3)}`;
+    if (seen !== viewed) { viewed = seen; (listeners.view || []).forEach((f) => f()); } // world fill (p59): the overview and the edge buttons follow the camera
   }
 
   /** A standing figure. Its rank shows as bars on its chest; one that has acted is dimmed. */
@@ -427,7 +432,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     const inked = [], px = Math.max(11, Math.min(30, size * 0.62)), font = `italic 600 ${px}px "Palatino Linotype",Palatino,Georgia,serif`;
     ctx.font = font;
     const named = labels.map((l) => { cam.projectTo(l.at[0], l.at[1], unit()); const w = ctx.measureText(l.text).width / 2 + 2, h = px * 0.6; return { l, it: { x: cam.px, y: cam.py, l: w, r: w, t: h, b: h, spots: [[0, 0], [0, -2.1 * h], [0, 2.1 * h], [-w * 0.6, 0], [w * 0.6, 0], [0, -3.6 * h], [0, 3.6 * h]] } }; });
-    spread(named.map((n) => n.it), cam.W, cam.H, taken);
+    spread(named.map((n) => n.it), cam.W, cam.H, taken.concat(clear)); // world fill (p59): clear of the drawer, the ticker and the overview too
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
     for (const { l, it } of named) { // names printed on the map
       ctx.font = font;
@@ -461,7 +466,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       plate(String(s.count), x, by, r, s.warn ? "#f2a08c" : s.now ? "#dfe8f3" : "#f6eedb");
       if (s.buy) { const fh = Math.min(28, Math.max(18, r * 2.1)); ctx.font = `700 ${Math.round(r * 1.12)}px system-ui,"Segoe UI",sans-serif`; flag(ctx, x - Math.max(r, ctx.measureText(String(s.count)).width / 2 + r * 0.38) - fh * 0.7 - 3, by + r, fh, "buy"); } // reading hook (p10-reading)
     }
-    if (reading.places) drawNames(ctx, cam, m, show, unit(), reading.places, taken.concat(inked), hovering, new Map([...lay].map(([s, p]) => [s.at, p])), R3 * look3.scale * 0.95); // reading hook (p10-reading)
+    if (reading.places) drawNames(ctx, cam, m, show, unit(), reading.places, taken.concat(inked, clear), hovering, new Map([...lay].map(([s, p]) => [s.at, p])), R3 * look3.scale * 0.95); // reading hook (p10-reading)
     if (point) arrow(...point);
   }
 
@@ -484,7 +489,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     return (apart = gaps[gaps.length >> 1] || m.R * 2);
   }
   function layout(free = {}) {
-    const { least = 0, tall = false, at = -1, phone, ...room } = (asked = free); // phone: the shell's word to a game's own board, not the camera's
+    const { least = 0, tall = false, fill = false, at = -1, phone, ...room } = (asked = free); // phone: the shell's word to a game's own board, not the camera's
     const kept = zoom > 1 && zoom !== rest ? [cam.cx, cam.cy] : null; // hook (Inch lane, p8): a view zoomed away from its opening keeps its middle when the panels change size
     cam.set({ W: host.clientWidth || 1, H: host.clientHeight || 1, left: 0, right: 0, top: 0, bottom: 0, ...room });
     cam.set({ tilt: leanOf(L), yaw: L.yaw, q: near() });
@@ -498,6 +503,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       rest = z;
     } else if (tall) { const b = extent(); rest = clamp(Math.min(3, (cam.H - cam.top - cam.bottom) / Math.max(1, b.bottom - b.top))); } // a map of fine cells: as tall as the free part
     cam.s = base; cam.cx = fx; cam.cy = fy;
+    if (fill) { const b = extent(); rest = Math.max(rest, clamp(fillZoom(cam.H - cam.top - cam.bottom - 8, b.bottom - b.top))); } // world fill (p59): a map much wider than its room fills its height, and pans
     zoomed(zoom === 1 || zoom === was ? rest : zoom);
     if (zoom === rest) centre(at); else if (kept) { cam.cx = kept[0]; cam.cy = kept[1]; }
     under.style.width = over.style.width = cam.W + "px";
@@ -578,6 +584,42 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     redraw();
   }
   function slide(dx, dy) { cam.cx = Math.max(0, Math.min(m.w, cam.cx + dx)); cam.cy = Math.max(0, Math.min(m.h, cam.cy + dy)); redraw(); }
+  // world fill (p59): a filled map is kept on the table. The room's edges are found on the board (the tilt makes its far edge wider),
+  // and the camera is moved back by what runs past the map's edges; a view wider than the map stays in its middle.
+  let viewed = "", clear = []; // clear: parts of the screen the page keeps for itself, where no name is printed ({ x0, y0, x1, y1 })
+  /** The board under the room's four edges, at their middles: [[left, right], [top, bottom]] in board units. */
+  function spans() {
+    const x0 = cam.left, x1 = cam.W - cam.right, y0 = cam.top, y1 = cam.H - cam.bottom, at = (x, y) => { cam.unprojectTo(x, y, 0); return [cam.ox, cam.oy]; };
+    const l = at(x0, y0)[0], r = at(x1, y0)[0], t = at(cam.mx, y0)[1], b = at(cam.mx, y1)[1]; // the far edge is the widest
+    return [[Math.min(l, at(x0, y1)[0]), Math.max(r, at(x1, y1)[0])], [t, b]];
+  }
+  function hold() {
+    if (!asked.fill || zoom <= 1 || rest <= 1) return;
+    for (let k = 0; k < 2; k++) {
+      const [[l, r], [t, b]] = spans(), dx = holdSpan(l, r, m.w), dy = holdSpan(t, b, m.h);
+      if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) return;
+      cam.cx += dx; cam.cy += dy;
+      if (glide) glide.to = [glide.to[0] + dx, glide.to[1] + dy];
+    }
+  }
+  /** A gentle move by a share of the room (an arrow key, an edge button); reduced motion goes at once. Presses add up. */
+  function stepView(fx, fy) {
+    touched();
+    if (zoom <= 1) return;
+    const from = [cam.cx, cam.cy], to0 = glide?.to || from, w = (cam.W - cam.left - cam.right) / cam.s, h = (cam.H - cam.top - cam.bottom) / cam.s / Math.max(0.3, cam.ct);
+    lookAt(to0[0] + fx * w, to0[1] + fy * h, 260);
+  }
+  /** Glide the middle of the room to a point on the board (the overview's click), or go there at once with reduced motion. */
+  function lookAt(x, y, d = 420) {
+    if (zoom <= 1) zoomed(rest > 1 ? rest : 1.4);
+    glide = null;
+    const from = [cam.cx, cam.cy];
+    cam.cx = x; cam.cy = y; hold(); // where it may go
+    const to = [cam.cx, cam.cy];
+    if (calm()) { glide = null; redraw(); return; }
+    cam.cx = from[0]; cam.cy = from[1];
+    glide = { t: performance.now(), from, to, d }; redraw();
+  }
   const spot = (e) => { const r = under.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   under.style.touchAction = "none";
   under.addEventListener("wheel", (e) => { e.preventDefault(); touched(); zoomed(zoom * Math.exp(-e.deltaY * 0.0016), ...spot(e)); }, { passive: false });
@@ -618,7 +660,26 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     /** Zoom and move without a wheel, a pinch or a drag: by a factor about the middle (0 shows the whole board), by a share of the board. */
     zoom(f) { touched(); zoomed(f ? zoom * f : rest); if (!f) centre(asked.at ?? -1); }, pan(dx, dy) { touched(); if (zoom > 1) slide((dx * m.w) / zoom, (dy * m.h) / zoom); }, on(what, f) { (listeners[what] ||= []).push(f); },
     centre, come, // layout hook (p12-layout): rule 2 of the camera policy; bounds, where the whole board lies on the screen now
-    get bounds() { return extent(); },
+    get bounds() { if (!swing) hold(); return extent(); },
+    // world fill (p59): the whole map at once, a gentle move by a share of the room, a glide to a point, and what the view shows now
+    whole() { touched(); glide = null; zoomed(1); },
+    step: stepView, lookAt(x, y) { touched(); lookAt(x, y); }, goTo(i) { if (i >= 0 && i < m.mid.length) { touched(); lookAt(m.mid[i][0], m.mid[i][1]); } }, keepClear(list) { clear = list || []; redraw(); },
+    view() {
+      if (!swing) hold();
+      const [xs, ys] = spans(), corner = (x, y) => { cam.unprojectTo(x, y, 0); return [cam.ox, cam.oy]; }, out = [];
+      for (const [x, y] of [[0, 0], [m.w, 0], [m.w, m.h], [0, m.h]]) { cam.projectTo(x, y, 0); out.push([cam.px, cam.py]); }
+      const x0 = cam.left, x1 = cam.W - cam.right, y0 = cam.top, y1 = cam.H - cam.bottom;
+      return { zoom, rest, fill: !!asked.fill && rest > 1, w: m.w, h: m.h, room: [corner(x0, y0), corner(x1, y0), corner(x1, y1), corner(x0, y1)], map: out, can: zoom > 1 ? canMove(xs, ys, m.w, m.h) : { left: false, right: false, up: false, down: false } };
+    },
+    /** The whole map, small and flat, in each place's colour now (the overview in a corner). */
+    overview(canvas) {
+      const W = canvas.width, H = canvas.height, g = canvas.getContext("2d"), img = g.createImageData(W, H), d = img.data;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const id = m.ids[Math.min(m.h - 1, Math.floor(((y + 0.5) * m.h) / H)) * m.w + Math.min(m.w - 1, Math.floor(((x + 0.5) * m.w) / W))], c = id ? show[id - 1].to : null, k = (y * W + x) * 4;
+        if (c) { d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; }
+      }
+      g.putImageData(img, 0, 0);
+    },
     setLook(name) { if (!LOOKS[name]) return; const a = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q }, keep = zoom > 1 ? { zoom, cx: cam.cx, cy: cam.cy } : null; lookName = name; L = LOOKS[name]; glide = null; if (calm()) { layout(asked); restore(keep); for (const c of [under, over]) c.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return; } const was = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q, s: cam.s, cx: cam.cx, cy: cam.cy }, lean = leanOf(L); cam.set(was); swing = { t: performance.now(), a, keep, lean }; redraw(); }, // layout hook (p12-layout): keep, the view it had
     /** Seat patterns over owned land, so colour is never the only sign of whose it is. */
     patterns(on) { pat = !!on; redraw(); },
@@ -672,7 +733,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     place(i, dx = 0, dy = 0) { const k = m.R * grown(); cam.projectTo(m.mid[i][0] + dx * k, m.mid[i][1] + dy * k, show[i].top * unit()); return { x: cam.px, y: cam.py, r: k * cam.s * cam.pk }; },
     nudge(dx, dy) { if (zoom <= 1) return; cam.unprojectTo(cam.mx, cam.my, 0); const x = cam.ox, y = cam.oy; cam.unprojectTo(cam.mx + dx, cam.my + dy, 0); slide(x - cam.ox, y - cam.oy); },
     get zoomed() { return zoom > 1; }, get middle() { return { x: cam.mx, y: cam.my, w: cam.W - cam.left - cam.right, h: cam.H - cam.top - cam.bottom }; },
-    screenOf(i) { cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit()); return { x: cam.px, y: cam.py }; },
+    screenOf(i) { if (!swing) hold(); cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit()); return { x: cam.px, y: cam.py }; },
     destroy() { alive = false; painter.destroy(); under.remove(); over.remove(); },
     get solid() { return solid(); },
     /** A style's pack of sculpted models, once fetched: they take the place of the code-made ones of the same names. */

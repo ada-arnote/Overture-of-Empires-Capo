@@ -21,6 +21,8 @@ import { shelfCredits } from "./shelf.js";
 import { CHOICES, PACE, SCALE, boardFirst, boardRoom, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } from "./shell.js";
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
 import { hail, stageLeft, stir } from "./motion.js";
+// world fill hook (p59): a wide map board first: Whole map, the overview, the edge buttons and markers (site/worldview.js)
+import { worldView } from "./worldview.js";
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
 import { liveLink } from "./livelink.js";
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
@@ -245,6 +247,7 @@ export function createTable(G) {
   document.body.append(zoom);
   /** Zoom by a factor; 0 goes home: the view the board opened at, a wide map centred on your own land. */
   const zoomTo = (f) => { board?.zoom(f); if (!f) board?.centre?.(focus()); };
+  let world = null, roomNow = { left: 0, right: 0, top: 0, bottom: 0 }; // world fill hook (p59): made once the table is; the room the board was last given
   const focus = () => { const p = T.match?.position; if (!p || !board?.focus) return -1; const s = p.human ?? (T.human() ? T.match.turn : T.kinds.indexOf("you")); return board.focus(s); };
   // shell hook p10: the chosen place's name on the board beside it (G.nameOf), so "Take I6" or "Depot at F8" can be found by eye;
   // a place chosen in the list while it is off screen or under a panel is brought into view
@@ -262,6 +265,7 @@ export function createTable(G) {
     tagLoop = 0;
     const q = aimed >= 0 && T.ready() ? onBoard(aimed) : null;
     tag.hidden = !q?.open;
+    if (q?.open) world?.under(q.x, q.y); else world?.clear(); // world fill hook (p59): the overview steps aside from a place being chosen
     if (q?.open) { tag.style.left = `${Math.round(q.x)}px`; tag.style.top = `${Math.round(q.y)}px`; }
     if (aimed >= 0) tagLoop = requestAnimationFrame(follow);
   }
@@ -283,7 +287,8 @@ export function createTable(G) {
   stage.setAttribute("aria-label", "The board. Plus and minus zoom, 0 goes back to the opening view, arrows move it. The lists in the move panel choose places.");
   stage.onkeydown = (e) => {
     const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], f = { "+": 1.4, "=": 1.4, "-": 1 / 1.4, 0: 0 }[e.key];
-    if (move) board?.pan(move[0] * 0.12, move[1] * 0.12); else if (f !== undefined) zoomTo(f); else return;
+    if (move && board?.view?.()?.fill) board.step(move[0] * 0.25, move[1] * 0.25); // world fill hook (p59): a gentle move by a quarter of the view
+    else if (move) board?.pan(move[0] * 0.12, move[1] * 0.12); else if (f !== undefined) zoomTo(f); else return;
     e.preventDefault(); e.stopPropagation();
   };
   banner.id = "turn"; banner.hidden = true; banner.setAttribute("aria-hidden", "true");
@@ -372,7 +377,7 @@ export function createTable(G) {
     else if (first()) {
       const band = Math.round(Math.max(r("bar").bottom, r("seats").bottom, zoom.hidden ? 0 : zoom.getBoundingClientRect().bottom));
       document.body.style.setProperty("--bf-top", `${band + 6}px`);
-      free = boardRoom(innerWidth, innerHeight, { top: band, folded: drawerShut });
+      free = { ...boardRoom(innerWidth, innerHeight, { top: band, folded: drawerShut }), fill: true }; // world fill (p59): a map much wider than the room fills its height
     }
     else if (side()) free = { left: 0, right: innerWidth - r("act").left + 4, top: r("seats").bottom + 2, bottom: 2 };
     // layout hook (p12-layout): a wide map opens whole, right of the move panel; the record of what happened floats above it (below)
@@ -381,10 +386,12 @@ export function createTable(G) {
     else { const top = r("seats").bottom + 2, sheet = Math.round(Math.max(innerHeight * 0.26, innerHeight - top - innerHeight * BOARD)); document.body.style.setProperty("--act", `${sheet}px`); free = { left: 0, right: 0, top, bottom: sheet + BAND }; }
     if (!T.demo) Object.assign(free, { at: focus(), phone: phone() }); // the opening view centres on your land when it is zoomed in
     // the same room as last time is left alone, so a summary opening or a tray settling does not move a board you have moved
-    const key = JSON.stringify([innerWidth, innerHeight, free.left, free.right, free.top, free.bottom, !!free.phone, T.demo, wide && atlas && !dock.hidden && !list.hidden]);
-    if (key === room) return;
+    const key = JSON.stringify([innerWidth, innerHeight, free.left, free.right, free.top, free.bottom, !!free.phone, !!free.fill, T.demo, wide && atlas && !dock.hidden && !list.hidden]);
+    roomNow = free;
+    if (key === room) { world?.refresh(); return; }
     room = key;
     board.layout(free);
+    world?.refresh();
     column();
     homed = free.at >= 0;
   };
@@ -399,6 +406,8 @@ export function createTable(G) {
     } else dock.style.top = dock.style.maxHeight = "";
     dock.classList.toggle("short", short); document.body.classList.toggle("logmenu", short);
   }
+  world = worldView({ T, board: () => board, on: () => first(), room: () => roomNow, zoom, el });
+  T.offView = (cells, rgb, name) => world.offView(cells, rgb, name); // a game's own moves out of sight (An Inch of Ink's live map)
   function makeBoard() {
     board?.destroy();
     $("stage").replaceChildren();
@@ -409,6 +418,7 @@ export function createTable(G) {
     if (light) board.light = (cells, o = {}) => { aimAt(o.aim >= 0 ? o.aim : o.ring ?? -1); return light(cells, o); };
     if (unlight) board.clear = () => { aimAt(-1); return unlight(); };
     room = ""; // a new board is laid out afresh
+    board.onView?.(() => world?.refresh()); // world fill hook (p59): the overview and the edge buttons follow the view
     board.patterns?.(settings.patterns === "on"); board.motion?.(settings.motion);
     { const st = wearSkin(board.styles); if (st) board.setStyle(st); board.setPieces?.(skinPieces()); } // skins hook: a skin chosen elsewhere (the launcher) puts its look on once; its pieces always
     $("look").hidden = !board.looks.length;
@@ -559,6 +569,7 @@ export function createTable(G) {
     G.seen?.(T, events);
     const after = stir(T, G.key, events, move, person, speed, ICONS) || 0; // motion hook: its sound (as the old cue, by game) and its motion; p12: how long the board waits for the dice
     const rush = T.hurry || speed === "instant", took = board.show(G.order(events), rush, after);
+    if (!person && !T.demo) world?.offView(G.order(events), RGB[seat], NAMES[seat]); // world fill hook (p59): a move out of sight is marked at the edge
     if (!T.demo && !rush && words.length && (!person || T.match.turn !== seat)) toast(words.slice(0, 2).join(" "), person);
     if (T.human()) T.hurry = false;
     const own = person ? Math.max(0, took - after) : took; // motion hook p12: a person is never kept waiting for the dice

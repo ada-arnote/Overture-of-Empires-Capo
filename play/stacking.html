@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-74NAKLraTRV4L+66QauBw+WGMYBpMmX0rBFiHVMnkO4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2A6C9bLcjlW+E4GS6+Fy4SlZI191aRJy2ixFAQKafo8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The stacking game (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -439,6 +439,21 @@ body.bf:not(.side) #toast { top: calc((var(--bf-top) + 8px) / var(--ui-scale)); 
 body.bf.fold:not(.side) #toast { left: 50% }
 /* the drawer is lacquer without the blur: the board stays sharp beside it, and its foot row is drawn on its own plate */
 body.bf:not(.side) #act { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--plate) }
+/* world fill (p59): a map much wider than its room fills its height (site/worldview.js). The zoom row gains Whole map, so the seats
+   stop short of it; the overview sits in the room's lower left corner, the edge buttons at its edges, and a move out of sight is marked */
+body.bf.filled:not(.side) #seats { right: calc(222px / var(--ui-scale)) }
+.zoom .whole svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; vertical-align: middle }
+#overview, .edge-pan, .edge-mark { position: fixed; z-index: 2; padding: 0; line-height: 0; color: var(--text) }
+#overview { padding: 4px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--plate); box-shadow: var(--lift-1); cursor: crosshair; transition: opacity .2s }
+#overview canvas { display: block; border-radius: 3px }
+#overview.under { opacity: 0; pointer-events: none }
+.edge-pan { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; border: 1px solid var(--edge); border-radius: 50%; background: var(--plate); box-shadow: var(--lift-1); opacity: .72; cursor: pointer }
+.edge-pan:hover, .edge-pan:focus-visible { opacity: 1 }
+.edge-pan svg, .edge-mark svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+.edge-mark { z-index: 3; display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; border: 3px solid var(--seat, var(--edge)); border-radius: 50%; background: var(--plate); box-shadow: var(--lift-1); cursor: pointer; animation: edge-mark 1.6s ease-in-out 3 }
+@keyframes edge-mark { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--seat, #fff) 40%, transparent) } }
+@media (prefers-reduced-motion: reduce) { .edge-mark { animation: none } }
+:is(#overview, .edge-pan, .edge-mark)[hidden], body:not(.bf) :is(#overview, .edge-pan, .edge-mark), body.side :is(#overview, .edge-pan, .edge-mark) { display: none !important }
 </style>
 <link rel="icon" href="../site/icons/tent/mark.svg">
 <style>
@@ -4939,6 +4954,78 @@ function stepDown(level, frames, budget = 18.5) {
 
 $x.TIERS = TIERS; $x.TIER_KEY = TIER_KEY; $x.HIGH_SLOW = HIGH_SLOW; $x.tiersFor = tiersFor; $x.chooseTier = chooseTier; $x.LEVELS = LEVELS; $x.TOP = TOP; $x.stepDown = stepDown;
 return $x; })({});
+$m[35] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// World fill (p59): a map much wider than its room opens as tall as the room, on your own land, and pans. The sums are here, so
+// Node can test them; src/map/board.js and site/table.js use them.
+
+/** The opening zoom for a map that leaves the room's height empty: as tall as the room, at most `most`. 1 (the whole map) when it would gain under `least`. */
+function fillZoom(room, drawn, { least = 1.3, most = 3 } = {}) {
+  const k = room / Math.max(1, drawn);
+  return k >= least ? Math.min(most, k) : 1;
+}
+
+/**
+ * How far to move a view that shows lo..hi (board units, on one axis) so it stays on a map 0..n: none while it is inside, back to
+ * the edge when it runs past one, and to the middle when the view is wider than the map.
+ */
+function holdSpan(lo, hi, n) {
+  if (hi - lo >= n) return n / 2 - (lo + hi) / 2;
+  if (lo < 0) return -lo;
+  if (hi > n) return n - hi;
+  return 0;
+}
+
+/** Which ways a view lo..hi on each axis can still move on the map (a little slack, so a view at the edge does not offer to move). */
+function canMove([x0, x1], [y0, y1], w, h, slack = 0.5) {
+  return { left: x0 > slack && x1 - x0 < w, right: x1 < w - slack && x1 - x0 < w, up: y0 > slack && y1 - y0 < h, down: y1 < h - slack && y1 - y0 < h };
+}
+
+/**
+ * Where an edge marker stands for a point off the room: on the room's edge, `inset` inside it, on the line from the room's middle
+ * toward the point, with the angle it points. null when the point is in the room.
+ */
+function edgeSpot(x, y, room, inset = 22) {
+  const { left, top, right, bottom } = room; // the room as screen edges
+  if (x >= left && x <= right && y >= top && y <= bottom) return null;
+  const cx = (left + right) / 2, cy = (top + bottom) / 2, dx = x - cx, dy = y - cy;
+  const hw = Math.max(1, (right - left) / 2 - inset), hh = Math.max(1, (bottom - top) / 2 - inset);
+  const k = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+  return { x: cx + dx * k, y: cy + dy * k, angle: Math.atan2(dy, dx) };
+}
+
+/** The overview's size: the map's shape, as wide as `wide` unless that makes it taller than `high`. */
+function miniSize(w, h, wide, high) {
+  const k = Math.min(wide / w, high / h);
+  return { w: Math.round(w * k), h: Math.round(h * k) };
+}
+
+/** The area of a polygon ([x, y] points) inside a rectangle { left, top, right, bottom } (screen edges), by clipping it to each side. */
+function clippedArea(poly, r) {
+  let pts = poly;
+  const sides = [[(p) => p[0] - r.left, 0, r.left], [(p) => r.right - p[0], 0, r.right], [(p) => p[1] - r.top, 1, r.top], [(p) => r.bottom - p[1], 1, r.bottom]];
+  for (const [inside, axis, at] of sides) {
+    const out = [];
+    pts.forEach((p, i) => {
+      const q = pts[(i + 1) % pts.length], a = inside(p) >= 0, b = inside(q) >= 0;
+      if (a) out.push(p);
+      if (a !== b) { const t = (at - p[axis]) / (q[axis] - p[axis]), c = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; c[axis] = at; out.push(c); }
+    });
+    pts = out;
+    if (!pts.length) return 0;
+  }
+  let a = 0;
+  pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; });
+  return Math.abs(a) / 2;
+}
+
+/** How much of a window of w by h the drawn map (its outline on the screen) covers inside the board's room, from 0 to 1. */
+function drawnShare(poly, room, w, h) {
+  return clippedArea(poly, { left: room.left, top: room.top, right: w - room.right, bottom: h - room.bottom }) / (w * h);
+}
+
+$x.fillZoom = fillZoom; $x.holdSpan = holdSpan; $x.canMove = canMove; $x.edgeSpot = edgeSpot; $x.miniSize = miniSize; $x.clippedArea = clippedArea; $x.drawnShare = drawnShare;
+return $x; })({});
 $m[22] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A hex board on a page: the painted surface, standing pieces and emblems, picking, looks and animation.
@@ -4956,6 +5043,8 @@ const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[3
 const { drawNames, spread, tie } = $m[33];
 // tier hook: High, the desktop app's finer board (src/map/tier.js)
 const { LEVELS, TOP, stepDown } = $m[34];
+// world fill (p59): a wide map opens as tall as its room and pans, kept on the map
+const { canMove, fillZoom, holdSpan } = $m[35];
 
 const DEG = Math.PI / 180;
 const LOOKS = {
@@ -5175,10 +5264,11 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       if (k >= 1) { const keep = swing.keep; swing = null; layout(asked); restore(keep); } else moving = true; // shell hook (p8-shell): a new look settles at the home zoom, not the whole board
     }
     if (glide) { // layout hook (p12-layout): the camera on its way to a place, gently
-      const k = Math.max(0, Math.min(1, (t - glide.t) / 650)), e = ease(k);
+      const k = Math.max(0, Math.min(1, (t - glide.t) / (glide.d || 650))), e = ease(k);
       cam.cx = glide.from[0] + (glide.to[0] - glide.from[0]) * e; cam.cy = glide.from[1] + (glide.to[1] - glide.from[1]) * e;
       if (k >= 1) glide = null; else moving = true;
     }
+    if (!swing) hold();
     const beat = calm() || !lit ? 0 : Math.max(0, 1.5 - (t - lit) / 1000); // a preview pulses briefly, then the board is still
     if (beat > 0) moving = true;
     if (dirty) { painter.send(show); dirty = false; }
@@ -5194,6 +5284,8 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     }
     last = moving ? t : 0;
     if (moving) redraw();
+    const seen = `${cam.cx.toFixed(2)} ${cam.cy.toFixed(2)} ${cam.s.toFixed(4)} ${cam.W} ${cam.H} ${cam.tilt.toFixed(3)}`;
+    if (seen !== viewed) { viewed = seen; (listeners.view || []).forEach((f) => f()); } // world fill (p59): the overview and the edge buttons follow the camera
   }
 
   /** A standing figure. Its rank shows as bars on its chest; one that has acted is dimmed. */
@@ -5369,7 +5461,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     const inked = [], px = Math.max(11, Math.min(30, size * 0.62)), font = `italic 600 ${px}px "Palatino Linotype",Palatino,Georgia,serif`;
     ctx.font = font;
     const named = labels.map((l) => { cam.projectTo(l.at[0], l.at[1], unit()); const w = ctx.measureText(l.text).width / 2 + 2, h = px * 0.6; return { l, it: { x: cam.px, y: cam.py, l: w, r: w, t: h, b: h, spots: [[0, 0], [0, -2.1 * h], [0, 2.1 * h], [-w * 0.6, 0], [w * 0.6, 0], [0, -3.6 * h], [0, 3.6 * h]] } }; });
-    spread(named.map((n) => n.it), cam.W, cam.H, taken);
+    spread(named.map((n) => n.it), cam.W, cam.H, taken.concat(clear)); // world fill (p59): clear of the drawer, the ticker and the overview too
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
     for (const { l, it } of named) { // names printed on the map
       ctx.font = font;
@@ -5403,7 +5495,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       plate(String(s.count), x, by, r, s.warn ? "#f2a08c" : s.now ? "#dfe8f3" : "#f6eedb");
       if (s.buy) { const fh = Math.min(28, Math.max(18, r * 2.1)); ctx.font = `700 ${Math.round(r * 1.12)}px system-ui,"Segoe UI",sans-serif`; flag(ctx, x - Math.max(r, ctx.measureText(String(s.count)).width / 2 + r * 0.38) - fh * 0.7 - 3, by + r, fh, "buy"); } // reading hook (p10-reading)
     }
-    if (reading.places) drawNames(ctx, cam, m, show, unit(), reading.places, taken.concat(inked), hovering, new Map([...lay].map(([s, p]) => [s.at, p])), R3 * look3.scale * 0.95); // reading hook (p10-reading)
+    if (reading.places) drawNames(ctx, cam, m, show, unit(), reading.places, taken.concat(inked, clear), hovering, new Map([...lay].map(([s, p]) => [s.at, p])), R3 * look3.scale * 0.95); // reading hook (p10-reading)
     if (point) arrow(...point);
   }
 
@@ -5426,7 +5518,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     return (apart = gaps[gaps.length >> 1] || m.R * 2);
   }
   function layout(free = {}) {
-    const { least = 0, tall = false, at = -1, phone, ...room } = (asked = free); // phone: the shell's word to a game's own board, not the camera's
+    const { least = 0, tall = false, fill = false, at = -1, phone, ...room } = (asked = free); // phone: the shell's word to a game's own board, not the camera's
     const kept = zoom > 1 && zoom !== rest ? [cam.cx, cam.cy] : null; // hook (Inch lane, p8): a view zoomed away from its opening keeps its middle when the panels change size
     cam.set({ W: host.clientWidth || 1, H: host.clientHeight || 1, left: 0, right: 0, top: 0, bottom: 0, ...room });
     cam.set({ tilt: leanOf(L), yaw: L.yaw, q: near() });
@@ -5440,6 +5532,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       rest = z;
     } else if (tall) { const b = extent(); rest = clamp(Math.min(3, (cam.H - cam.top - cam.bottom) / Math.max(1, b.bottom - b.top))); } // a map of fine cells: as tall as the free part
     cam.s = base; cam.cx = fx; cam.cy = fy;
+    if (fill) { const b = extent(); rest = Math.max(rest, clamp(fillZoom(cam.H - cam.top - cam.bottom - 8, b.bottom - b.top))); } // world fill (p59): a map much wider than its room fills its height, and pans
     zoomed(zoom === 1 || zoom === was ? rest : zoom);
     if (zoom === rest) centre(at); else if (kept) { cam.cx = kept[0]; cam.cy = kept[1]; }
     under.style.width = over.style.width = cam.W + "px";
@@ -5520,6 +5613,42 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     redraw();
   }
   function slide(dx, dy) { cam.cx = Math.max(0, Math.min(m.w, cam.cx + dx)); cam.cy = Math.max(0, Math.min(m.h, cam.cy + dy)); redraw(); }
+  // world fill (p59): a filled map is kept on the table. The room's edges are found on the board (the tilt makes its far edge wider),
+  // and the camera is moved back by what runs past the map's edges; a view wider than the map stays in its middle.
+  let viewed = "", clear = []; // clear: parts of the screen the page keeps for itself, where no name is printed ({ x0, y0, x1, y1 })
+  /** The board under the room's four edges, at their middles: [[left, right], [top, bottom]] in board units. */
+  function spans() {
+    const x0 = cam.left, x1 = cam.W - cam.right, y0 = cam.top, y1 = cam.H - cam.bottom, at = (x, y) => { cam.unprojectTo(x, y, 0); return [cam.ox, cam.oy]; };
+    const l = at(x0, y0)[0], r = at(x1, y0)[0], t = at(cam.mx, y0)[1], b = at(cam.mx, y1)[1]; // the far edge is the widest
+    return [[Math.min(l, at(x0, y1)[0]), Math.max(r, at(x1, y1)[0])], [t, b]];
+  }
+  function hold() {
+    if (!asked.fill || zoom <= 1 || rest <= 1) return;
+    for (let k = 0; k < 2; k++) {
+      const [[l, r], [t, b]] = spans(), dx = holdSpan(l, r, m.w), dy = holdSpan(t, b, m.h);
+      if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) return;
+      cam.cx += dx; cam.cy += dy;
+      if (glide) glide.to = [glide.to[0] + dx, glide.to[1] + dy];
+    }
+  }
+  /** A gentle move by a share of the room (an arrow key, an edge button); reduced motion goes at once. Presses add up. */
+  function stepView(fx, fy) {
+    touched();
+    if (zoom <= 1) return;
+    const from = [cam.cx, cam.cy], to0 = glide?.to || from, w = (cam.W - cam.left - cam.right) / cam.s, h = (cam.H - cam.top - cam.bottom) / cam.s / Math.max(0.3, cam.ct);
+    lookAt(to0[0] + fx * w, to0[1] + fy * h, 260);
+  }
+  /** Glide the middle of the room to a point on the board (the overview's click), or go there at once with reduced motion. */
+  function lookAt(x, y, d = 420) {
+    if (zoom <= 1) zoomed(rest > 1 ? rest : 1.4);
+    glide = null;
+    const from = [cam.cx, cam.cy];
+    cam.cx = x; cam.cy = y; hold(); // where it may go
+    const to = [cam.cx, cam.cy];
+    if (calm()) { glide = null; redraw(); return; }
+    cam.cx = from[0]; cam.cy = from[1];
+    glide = { t: performance.now(), from, to, d }; redraw();
+  }
   const spot = (e) => { const r = under.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   under.style.touchAction = "none";
   under.addEventListener("wheel", (e) => { e.preventDefault(); touched(); zoomed(zoom * Math.exp(-e.deltaY * 0.0016), ...spot(e)); }, { passive: false });
@@ -5560,7 +5689,26 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     /** Zoom and move without a wheel, a pinch or a drag: by a factor about the middle (0 shows the whole board), by a share of the board. */
     zoom(f) { touched(); zoomed(f ? zoom * f : rest); if (!f) centre(asked.at ?? -1); }, pan(dx, dy) { touched(); if (zoom > 1) slide((dx * m.w) / zoom, (dy * m.h) / zoom); }, on(what, f) { (listeners[what] ||= []).push(f); },
     centre, come, // layout hook (p12-layout): rule 2 of the camera policy; bounds, where the whole board lies on the screen now
-    get bounds() { return extent(); },
+    get bounds() { if (!swing) hold(); return extent(); },
+    // world fill (p59): the whole map at once, a gentle move by a share of the room, a glide to a point, and what the view shows now
+    whole() { touched(); glide = null; zoomed(1); },
+    step: stepView, lookAt(x, y) { touched(); lookAt(x, y); }, goTo(i) { if (i >= 0 && i < m.mid.length) { touched(); lookAt(m.mid[i][0], m.mid[i][1]); } }, keepClear(list) { clear = list || []; redraw(); },
+    view() {
+      if (!swing) hold();
+      const [xs, ys] = spans(), corner = (x, y) => { cam.unprojectTo(x, y, 0); return [cam.ox, cam.oy]; }, out = [];
+      for (const [x, y] of [[0, 0], [m.w, 0], [m.w, m.h], [0, m.h]]) { cam.projectTo(x, y, 0); out.push([cam.px, cam.py]); }
+      const x0 = cam.left, x1 = cam.W - cam.right, y0 = cam.top, y1 = cam.H - cam.bottom;
+      return { zoom, rest, fill: !!asked.fill && rest > 1, w: m.w, h: m.h, room: [corner(x0, y0), corner(x1, y0), corner(x1, y1), corner(x0, y1)], map: out, can: zoom > 1 ? canMove(xs, ys, m.w, m.h) : { left: false, right: false, up: false, down: false } };
+    },
+    /** The whole map, small and flat, in each place's colour now (the overview in a corner). */
+    overview(canvas) {
+      const W = canvas.width, H = canvas.height, g = canvas.getContext("2d"), img = g.createImageData(W, H), d = img.data;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const id = m.ids[Math.min(m.h - 1, Math.floor(((y + 0.5) * m.h) / H)) * m.w + Math.min(m.w - 1, Math.floor(((x + 0.5) * m.w) / W))], c = id ? show[id - 1].to : null, k = (y * W + x) * 4;
+        if (c) { d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; }
+      }
+      g.putImageData(img, 0, 0);
+    },
     setLook(name) { if (!LOOKS[name]) return; const a = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q }, keep = zoom > 1 ? { zoom, cx: cam.cx, cy: cam.cy } : null; lookName = name; L = LOOKS[name]; glide = null; if (calm()) { layout(asked); restore(keep); for (const c of [under, over]) c.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return; } const was = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q, s: cam.s, cx: cam.cx, cy: cam.cy }, lean = leanOf(L); cam.set(was); swing = { t: performance.now(), a, keep, lean }; redraw(); }, // layout hook (p12-layout): keep, the view it had
     /** Seat patterns over owned land, so colour is never the only sign of whose it is. */
     patterns(on) { pat = !!on; redraw(); },
@@ -5614,7 +5762,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     place(i, dx = 0, dy = 0) { const k = m.R * grown(); cam.projectTo(m.mid[i][0] + dx * k, m.mid[i][1] + dy * k, show[i].top * unit()); return { x: cam.px, y: cam.py, r: k * cam.s * cam.pk }; },
     nudge(dx, dy) { if (zoom <= 1) return; cam.unprojectTo(cam.mx, cam.my, 0); const x = cam.ox, y = cam.oy; cam.unprojectTo(cam.mx + dx, cam.my + dy, 0); slide(x - cam.ox, y - cam.oy); },
     get zoomed() { return zoom > 1; }, get middle() { return { x: cam.mx, y: cam.my, w: cam.W - cam.left - cam.right, h: cam.H - cam.top - cam.bottom }; },
-    screenOf(i) { cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit()); return { x: cam.px, y: cam.py }; },
+    screenOf(i) { if (!swing) hold(); cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit()); return { x: cam.px, y: cam.py }; },
     destroy() { alive = false; painter.destroy(); under.remove(); over.remove(); },
     get solid() { return solid(); },
     /** A style's pack of sculpted models, once fetched: they take the place of the code-made ones of the same names. */
@@ -5640,7 +5788,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
 
 $x.LOOKS = LOOKS; $x.EMBLEMS = EMBLEMS; $x.emblem = emblem; $x.seatPattern = seatPattern; $x.canDraw = canDraw; $x.canHigh = canHigh; $x.createBoard = createBoard;
 return $x; })({});
-$m[36] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -5649,7 +5797,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "1ffe4be3";
+const BUILD = "809cd9e6";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -5716,7 +5864,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[37] = (($x) => {
+$m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
@@ -5736,10 +5884,10 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[35] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-const { BUILD, SOURCE_URL, VERSION } = $m[36];
-const { guard } = $m[37];
+const { BUILD, SOURCE_URL, VERSION } = $m[37];
+const { guard } = $m[38];
 
 /** Every page shows its version and where its source can be read. */
 function footer() {
@@ -5756,7 +5904,7 @@ function footer() {
 
 $x.footer = footer;
 return $x; })({});
-$m[40] = (($x) => {
+$m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -5765,7 +5913,7 @@ $m[40] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, update tells of a newer version and installs it, packs gets asset packs, and prefs keeps the launcher's look. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[36];
+const { VERSION } = $m[37];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -5856,7 +6004,7 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[41] = (($x) => {
+$m[42] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Game skins: the words a table game shows and the look it wears, never its rules. A skin changes no rule, rule key, save,
 // link, replay, match record or hash: it only renames what is shown, and may name a style pack (src/map/style.js) to wear.
@@ -6144,15 +6292,15 @@ const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.p
 
 $x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
-$m[39] = (($x) => {
+$m[40] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[40];
+const { bridge } = $m[41];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
-const { setTestSkins, skinSay, term: skinTerm } = $m[41];
-const { SHOW_TEST_SKINS } = $m[36];
+const { setTestSkins, skinSay, term: skinTerm } = $m[42];
+const { SHOW_TEST_SKINS } = $m[37];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -6245,13 +6393,13 @@ const known = () => (asked ??= wordingReady());
 
 $x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.testFlag = testFlag; $x.testSeen = testSeen; $x.setTestFlag = setTestFlag; $x.useGame = useGame; $x.skinned = skinned; $x.term = term; $x.swap = swap; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
 return $x; })({});
-$m[38] = (($x) => {
+$m[39] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Games played by pasting a link. The whole game is in the part after #, which browsers do not send to the host.
 // With a password the game is locked (AES-GCM, the key made from the password by PBKDF2) before it goes in the link.
 const { Refusal } = $m[15];
-const { SITE_URL } = $m[36];
-const { say } = $m[39];
+const { SITE_URL } = $m[37];
+const { say } = $m[40];
 
 const ID = 6, SALT = 16, IV = 12, ROUNDS = 250000, PLACE = "capo-link-";
 const broken = () => new Refusal("link", "that link is broken or not complete");
@@ -6311,7 +6459,7 @@ const linkGames = {
 
 $x.canLock = canLock; $x.newId = newId; $x.makeLink = makeLink; $x.readLink = readLink; $x.linkGames = linkGames;
 return $x; })({});
-$m[42] = (($x) => {
+$m[43] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The play record: one line for each game finished on this computer, kept here and never sent anywhere (phase 5,
 // "play and review"). A line is { game, ruleSet, seats, result, moves, minutes, version, date, id, lesson? }: which of the
@@ -6320,7 +6468,7 @@ $m[42] = (($x) => {
 // counts once. No names, no machine details, nothing the player typed.
 // The app keeps it through the bridge (prefs "plays", written whole or not at all: desktop/prefs.js); the website keeps it
 // in this browser's storage. The hooks: each table game's end (site/table.js finish) and Capo's endings (site/game.js).
-const { VERSION } = $m[36];
+const { VERSION } = $m[37];
 
 /** The nine games, in Home's order, by their page keys. Capo's page key is "game". */
 const NINE = [["banners", "Brass and Banners"], ["fable", "The Island Fable"], ["glass", "Grain and Glass"], ["inch", "An Inch of Ink"], ["game", "Capo, the story game"],
@@ -6431,12 +6579,12 @@ function finishedOf(plays) {
 
 $x.NINE = NINE; $x.RESULTS = RESULTS; $x.FORMAT = FORMAT; $x.STORE_KEY = STORE_KEY; $x.MOST = MOST; $x.VERSION_RE = VERSION_RE; $x.VERSIONS = VERSIONS; $x.dayOf = dayOf; $x.shortId = shortId; $x.minutesOf = minutesOf; $x.checkPlay = checkPlay; $x.recordOf = recordOf; $x.addPlay = addPlay; $x.readPlays = readPlays; $x.recordPlay = recordPlay; $x.tableEnd = tableEnd; $x.capoEnd = capoEnd; $x.finishedOf = finishedOf;
 return $x; })({});
-$m[43] = (($x) => {
+$m[44] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
 // is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
-const { bridge } = $m[40];
+const { bridge } = $m[41];
 
 const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
 
@@ -6602,13 +6750,13 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[44] = (($x) => {
+$m[45] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
 // that only tells). It can be ended at any time; once finished or ended it is not offered again, and the menu teaches again.
 // skins hook: every line the coach shows or speaks is said in the current skin's words for the page's game (site/words.js).
-const { skinned } = $m[39];
+const { skinned } = $m[40];
 
 const make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = skinned(text); if (cls) e.className = cls; return e; };
 const press = (text, cls) => { const b = make("button", text, cls); b.type = "button"; return b; };
@@ -6748,7 +6896,7 @@ function coach(T, L, key, go) {
 
 $x.coach = coach;
 return $x; })({});
-$m[45] = (($x) => {
+$m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
@@ -6777,7 +6925,7 @@ function shelfCredits() {
 
 $x.shelf = shelf; $x.shelfCredits = shelfCredits;
 return $x; })({});
-$m[46] = (($x) => {
+$m[47] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -6899,7 +7047,7 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.BOARD_FIRST = BOARD_FIRST; $x.boardFirst = boardFirst; $x.drawerWidth = drawerWidth; $x.boardRoom = boardRoom; $x.roomShare = roomShare; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[48] = (($x) => {
+$m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
@@ -7209,11 +7357,11 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
 
 $x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[49] = (($x) => {
+$m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
 // player's sound switch and volume (site/shell.js), and silent until a press has woken them.
-const { audio, settings } = $m[46];
+const { audio, settings } = $m[47];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -7312,7 +7460,7 @@ function voice(key, events, move, p, moving, at = {}) {
 
 $x.CUES = CUES; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
-$m[47] = (($x) => {
+$m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion and sound for the table games: what each game's events look like as they happen, played over the board.
 // The rules have already moved when this is called, and the panel already shows where things stand: nothing here holds up a
@@ -7320,9 +7468,9 @@ $m[47] = (($x) => {
 // person can act meanwhile), and a bot waits for the moment to be told (stageLeft) before its next move. With motion reduced
 // (the setting, or the system's wish) nothing moves; with the sound off nothing sounds. The camera follows a rival's move only
 // while the player has not moved the map lately.
-const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[48];
-const { settings } = $m[46];
-const { voice } = $m[49];
+const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[49];
+const { settings } = $m[47];
+const { voice } = $m[50];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
 let spree = { turn: "", n: 0 }; // the fights of the bot turn being told, to tell the later ones briefly
@@ -7732,14 +7880,153 @@ function hail(box, colours) {
 
 $x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
 return $x; })({});
-$m[52] = (($x) => {
+$m[51] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// World fill (p59): board first, a map much wider than its room opens as tall as the room, on your own land (src/map/board.js fill).
+// This is what the page adds round it: a Whole map button in the zoom row, an overview in a corner (the whole world, your view as a
+// box: click to go there), buttons at the room's edges to move the view, and a marker at the edge for a move made out of sight.
+const { edgeSpot, miniSize } = $m[35];
+
+const NS = "http://www.w3.org/2000/svg";
+/** A small line icon, drawn in the button's own colour. */
+function icon(d, ring = false) {
+  const s = document.createElementNS(NS, "svg");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
+  if (ring) { const c = document.createElementNS(NS, "circle"); for (const [k, v] of [["cx", 12], ["cy", 12], ["r", 8]]) c.setAttribute(k, v); s.append(c); }
+  const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); s.append(p);
+  return s;
+}
+const EDGES = [["left", "Look further left", -1, 0, "M15 5l-7 7 7 7"], ["right", "Look further right", 1, 0, "M9 5l7 7-7 7"], ["up", "Look further up", 0, -1, "M5 15l7-7 7 7"], ["down", "Look further down", 0, 1, "M5 9l7 7 7-7"]];
+
+/**
+ * T: the table; board(): the board now; on(): is the page board first now; room(): the board's room as { left, top, right, bottom }
+ * from each edge of the window (what table.js gave the board); zoom: the zoom row; el: the page's element maker.
+ */
+function worldView({ T, board, on, room, zoom, el }) {
+  const whole = el("button", undefined, "quiet whole");
+  whole.type = "button"; whole.hidden = true; whole.title = "Whole map"; whole.setAttribute("aria-label", "Whole map");
+  whole.append(icon("M4 12h16M12 4c3.2 3 3.2 13 0 16M12 4c-3.2 3-3.2 13 0 16", true));
+  whole.onclick = () => board()?.whole?.();
+  zoom.append(whole);
+  // the overview: a button, so the keyboard reaches it. A click goes to that point; Enter shows the whole map; arrows move the view
+  const over = el("button", undefined, "overview"), pic = document.createElement("canvas"), flat = document.createElement("canvas");
+  over.type = "button"; over.id = "overview"; over.hidden = true; over.append(pic);
+  over.setAttribute("aria-label", "The whole map, with your view as a box. Arrows move your view. Enter shows the whole map.");
+  over.onclick = (e) => {
+    const b = board(), v = b?.view?.();
+    if (!v) return;
+    if (!e.detail) { b.whole(); document.getElementById("stage").focus({ preventScroll: true }); return; } // Enter or Space: the overview goes with the whole map in view, so the keyboard goes to the board
+    const r = pic.getBoundingClientRect();
+    b.lookAt(((e.clientX - r.left) / r.width) * v.w, ((e.clientY - r.top) / r.height) * v.h);
+  };
+  over.onkeydown = (e) => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; board()?.step?.(d[0] * 0.25, d[1] * 0.25); e.preventDefault(); e.stopPropagation(); };
+  document.body.append(over);
+  const edges = EDGES.map(([k, name, dx, dy, d]) => {
+    const b = el("button", undefined, `edge-pan ${k}`);
+    b.type = "button"; b.hidden = true; b.setAttribute("aria-label", name); b.title = name; b.append(icon(d));
+    b.onclick = () => board()?.step?.(dx * 0.5, dy * 0.5);
+    document.body.append(b);
+    return [k, b];
+  });
+  /** Moves made out of sight: one marker a seat, at the room's edge, pointing to where it was; it goes when that place comes into view, or after a while. */
+  const marks = [];
+  let flatAt = 0, cleared = "";
+  /** The view of a filled map, board first, or null. */
+  const filled = () => { if (!on() || T.demo) return null; const v = board()?.view?.(); return v?.fill ? v : null; };
+  const edgesOf = () => { const f = room(); return { left: f.left, top: f.top, right: innerWidth - f.right, bottom: innerHeight - f.bottom }; };
+  const stageAt = () => document.getElementById("stage").getBoundingClientRect();
+  function refresh() {
+    const v = filled(), r = edgesOf(), w = r.right - r.left, h = r.bottom - r.top;
+    whole.hidden = !v;
+    document.body.classList.toggle("filled", !!v);
+    const shown = !!v && w >= 700 && h >= 420 && v.zoom > 1.01 && !T.catching; // on a small window, or at the whole map, it would only cover the map
+    over.hidden = !shown;
+    if (shown) paint(v, r, w, h);
+    for (const [k, b] of edges) {
+      b.hidden = !v || !v.can[k] || T.catching;
+      if (b.hidden) continue;
+      const x = k === "left" ? r.left + 8 : r.right - 48, y = k === "up" ? r.top + 8 : k === "down" ? r.bottom - 48 : (r.top + r.bottom) / 2 - 20;
+      b.style.left = `${Math.round(x)}px`; b.style.top = `${Math.round(y)}px`;
+    }
+    placeMarks(v, r);
+    keepClear();
+  }
+  function paint(v, r, w, h) {
+    const size = miniSize(v.w, v.h, Math.max(150, Math.min(240, w * 0.2)), Math.max(80, h * 0.24)), k = Math.min(2, devicePixelRatio || 1);
+    if (flat.width !== size.w || flat.height !== size.h || performance.now() - flatAt > 1000) { flat.width = size.w; flat.height = size.h; board().overview(flat); flatAt = performance.now(); }
+    if (pic.width !== Math.round(size.w * k)) { pic.width = Math.round(size.w * k); pic.height = Math.round(size.h * k); }
+    pic.style.width = `${size.w}px`; pic.style.height = `${size.h}px`;
+    over.style.left = `${Math.round(r.left + 8)}px`; over.style.top = `${Math.round(r.bottom - 8 - size.h - 8)}px`;
+    const g = pic.getContext("2d"), sx = pic.width / v.w, sy = pic.height / v.h;
+    g.clearRect(0, 0, pic.width, pic.height);
+    g.drawImage(flat, 0, 0, pic.width, pic.height);
+    g.beginPath();
+    v.room.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](Math.max(1.5 * k, Math.min(pic.width - 1.5 * k, x * sx)), Math.max(1.5 * k, Math.min(pic.height - 1.5 * k, y * sy))));
+    g.closePath();
+    g.fillStyle = "rgba(255,250,236,.16)"; g.fill();
+    g.lineJoin = "round"; g.lineWidth = 3 * k; g.strokeStyle = "rgba(18,14,10,.85)"; g.stroke();
+    g.lineWidth = 1.5 * k; g.strokeStyle = "#fbf3dc"; g.stroke();
+  }
+  /** A move out of sight: cells (the board's own numbers), in a seat's colour and name. */
+  function offView(cells, rgb, name) {
+    const b = board();
+    if (!filled() || !cells?.length || !b?.at) return;
+    const s = stageAt(), pts = cells.map((i) => [i, b.at(i)]).filter(([, q]) => q && Number.isFinite(q.x));
+    if (!pts.length) return;
+    const mx = pts.reduce((n, [, q]) => n + q.x, 0) / pts.length, my = pts.reduce((n, [, q]) => n + q.y, 0) / pts.length;
+    const at = pts.reduce((a, p) => (Math.hypot(p[1].x - mx, p[1].y - my) < Math.hypot(a[1].x - mx, a[1].y - my) ? p : a))[0]; // the place nearest the middle of the move
+    if (!edgeSpot(mx + s.left, my + s.top, edgesOf())) return; // in plain sight
+    let m = marks.find((x) => x.name === name);
+    if (!m) {
+      const node = el("button", undefined, "edge-mark"), arrow = icon("M5 12h12M12 6l6 6-6 6");
+      node.type = "button"; node.append(arrow); document.body.append(node);
+      m = { name, node, arrow };
+      node.onclick = () => { board()?.goTo?.(m.at); drop(m); };
+      marks.push(m);
+    }
+    Object.assign(m, { at, until: performance.now() + 8000 });
+    m.node.style.setProperty("--seat", `rgb(${rgb})`);
+    m.node.setAttribute("aria-label", `${name} moved out of sight. Look there.`); m.node.title = `${name} moved out of sight`;
+    refresh();
+  }
+  function drop(m) { m.node.remove(); marks.splice(marks.indexOf(m), 1); }
+  function placeMarks(v, r) {
+    const b = board(), s = stageAt(), now = performance.now();
+    for (const m of [...marks]) {
+      const q = v && now < m.until ? b?.at?.(m.at) : null, spot = q && Number.isFinite(q.x) ? edgeSpot(q.x + s.left, q.y + s.top, r, 26) : null;
+      if (!spot) { drop(m); continue; } // gone, come into view, or the map is no longer filled
+      m.node.style.left = `${Math.round(spot.x - 18)}px`; m.node.style.top = `${Math.round(spot.y - 18)}px`;
+      m.arrow.style.transform = `rotate(${spot.angle}rad)`;
+    }
+  }
+  /** Names on the map keep clear of the page's own parts over the board: the drawer, the ticker, the log, the overview, the buttons. */
+  function keepClear() {
+    const b = board();
+    if (!b?.keepClear) return;
+    const list = on() && !T.demo ? ["act", "ticker", "record", "overview"].map((id) => document.getElementById(id)).concat(edges.map(([, e]) => e), marks.map((m) => m.node)).filter((e) => e && !e.hidden && e.getClientRects().length).map((e) => { const q = e.getBoundingClientRect(); return { x0: q.left - 4, y0: q.top - 4, x1: q.right + 4, y1: q.bottom + 4 }; }) : [];
+    const key = JSON.stringify(list.map((q) => [q.x0, q.y0, q.x1, q.y1].map(Math.round)));
+    if (key !== cleared) { cleared = key; b.keepClear(list); }
+  }
+  /** Is a point on the screen under the overview? Then it steps aside while that place is chosen, so it never covers play. */
+  function under(x, y) {
+    if (over.hidden) return;
+    const q = over.getBoundingClientRect(), hit = x > q.left - 12 && x < q.right + 12 && y > q.top - 12 && y < q.bottom + 12;
+    over.classList.toggle("under", hit);
+  }
+  setInterval(() => { if (!document.hidden && (!over.hidden || marks.length)) refresh(); }, 1000);
+  return { refresh, offView, under, clear: () => { over.classList.remove("under"); } };
+}
+
+$x.worldView = worldView;
+return $x; })({});
+$m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The room server's address (ruling 155; server/worker/), read from the one place it is set: the entry named "worker" in
 // PLAY_ADDRESSES (site/config.js). Empty there, everything here says "none" and nothing is ever contacted.
 // Plain code with no page and no network, so the website (site/rooms.js), the desktop shell (desktop/main.js lets the pages
 // reach this address and nothing else) and the tools (tools/roompolicy.mjs writes it into the table pages' rule; npm run check
 // holds them equal) all read it the same way.
-const { PLAY_ADDRESSES } = $m[36];
+const { PLAY_ADDRESSES } = $m[37];
 
 /** The worker's address from the named list, or null. Only a secure address, or this computer while trying it out. */
 function workerAddress(list = PLAY_ADDRESSES) {
@@ -7763,7 +8050,7 @@ function toWorker(url, base = workerAddress()) {
 
 $x.workerAddress = workerAddress; $x.workerSources = workerSources; $x.toWorker = toWorker;
 return $x; })({});
-$m[51] = (($x) => {
+$m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rooms on the small worker (ruling 155; server/worker/): a short room code in place of pasted links, who is at the
 // table, signals for a direct connection and the room as relay when none opens, play by turn with a "your turn" notice,
@@ -7775,15 +8062,15 @@ $m[51] = (($x) => {
 // their rules hashes, as a live greeting does, and the room runs the newest all hold or refuses with the live link's words.
 const { Refusal } = $m[15];
 const { heldOf, rulesOf } = $m[18];
-const { workerAddress } = $m[52];
-const { say } = $m[39];
+const { workerAddress } = $m[54];
+const { say } = $m[40];
 
 const WIRE = 1; // as server/worker/wire.js
 const ROOM = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{6}$/;
 const SAVE = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{5}(?:-[2-9BCDFGHJKLMNPQRSTVWXZ]{5}){3}$/;
 const PLACE = "capo-room-", offline = () => new Refusal("offline", "the rooms cannot be reached just now: play by link instead");
 
-$x.workerAddress = $m[52].workerAddress;
+$x.workerAddress = $m[54].workerAddress;
 /** What a page sends of the line for one game: its version and rules hash, and every version it holds. Given a version, only that
  *  one is offered (a table begun in it, or a page that plays one version only). */
 function lineFor(game, version) {
@@ -7913,7 +8200,7 @@ function roomsAt(base = workerAddress(), { fetcher = globalThis.fetch?.bind(glob
 
 $x.WIRE = WIRE; $x.ROOM = ROOM; $x.SAVE = SAVE; $x.lineFor = lineFor; $x.localSeats = localSeats; $x.passDigest = passDigest; $x.roomsAt = roomsAt;
 return $x; })({});
-$m[53] = (($x) => {
+$m[55] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play through a room (ruling 155; server/worker/): the same live exchange as a direct connection, carried by the room's
 // relay instead of a WebRTC data channel. Tables by turns run src/core/session.js, real time runs src/core/lockstep.js; either
@@ -7967,7 +8254,7 @@ function relayLive(rooms, code, { peer, live, on = {} }) {
 
 $x.MOST = MOST; $x.relayLive = relayLive;
 return $x; })({});
-$m[50] = (($x) => {
+$m[52] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
@@ -7979,12 +8266,12 @@ $m[50] = (($x) => {
 // links: the same session runs through the room's relay (site/roomlive.js), with the same greeting, checks and words.
 const { Refusal, SPLIT, createMatch, createSession, openSave, packGame, splitFile } = $m[15];
 const { DIFFERENT } = $m[18];
-const { saveTo } = $m[40];
-const { LIVE_ADDRESSES } = $m[36];
-const { makeLink, readLink } = $m[38];
-const { lineFor, roomsAt } = $m[51];
-const { relayLive } = $m[53];
-const { say: spoken } = $m[39];
+const { saveTo } = $m[41];
+const { LIVE_ADDRESSES } = $m[37];
+const { makeLink, readLink } = $m[39];
+const { lineFor, roomsAt } = $m[53];
+const { relayLive } = $m[55];
+const { say: spoken } = $m[40];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, PART = 3000, HAND = "capo-live-reply", MOST = 2000000;
 const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
@@ -8348,7 +8635,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.splitName = splitName; $x.ROOM_PRIVACY = ROOM_PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[56] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -8381,14 +8668,14 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[55] = (($x) => {
+$m[57] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address
 // (one exception, behind CREDIT_LINKS_ON_SHELF: the two addresses in a scenario's credit).
-const { crosses } = $m[56];
+const { crosses } = $m[58];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -8529,15 +8816,15 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.OPEN_CREDIT = OPEN_CREDIT; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[54] = (($x) => {
+$m[56] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[55];
-const { SOURCE_URL } = $m[36];
-const { SAVE_NAMES, webBridge } = $m[40];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[57];
+const { SOURCE_URL } = $m[37];
+const { SAVE_NAMES, webBridge } = $m[41];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -8671,7 +8958,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[58] = (($x) => {
+$m[60] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Anything shaped like an AI key, taken out of a text. Its own small module so a page that only needs this
 // (site/carry.js, on every table game) does not carry the whole AI desk; site/ai.js gives it on as its own scrub().
@@ -8681,7 +8968,7 @@ const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join
 
 $x.scrub = scrub;
 return $x; })({});
-$m[59] = (($x) => {
+$m[61] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -8727,7 +9014,7 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.ABOUT_APP = ABOUT_APP; $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[57] = (($x) => {
+$m[59] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -8738,10 +9025,10 @@ $m[57] = (($x) => {
 // The file: { kind: "overture-export", v: 1, made, version, items: { <storage key>: <the text stored under it> } }.
 // Left out on purpose: games by link and rooms (capo-link-*, capo-room-*, capo-inch-live*, capo-live-reply), which belong
 // to the browser that holds the seat, and this device's speed notes (capo-3d-slow, capo-map-flat).
-const { scrub } = $m[58];
-const { webBridge } = $m[40];
-const { VERSION } = $m[36];
-const { ABOUT_APP } = $m[59];
+const { scrub } = $m[60];
+const { webBridge } = $m[41];
+const { VERSION } = $m[37];
+const { ABOUT_APP } = $m[61];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -8850,7 +9137,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[62] = (($x) => {
+$m[64] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -8897,7 +9184,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[61] = (($x) => {
+$m[63] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -8908,7 +9195,7 @@ $m[61] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[62];
+const { CATALOGUE, TARGETS } = $m[64];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -8944,16 +9231,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[60] = (($x) => {
+$m[62] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
-const { WEB_TRIM } = $m[36];
-const { bridge } = $m[40];
-const { WHY, gate } = $m[61];
-const { CATALOGUE, TARGETS } = $m[62];
+const { WEB_TRIM } = $m[37];
+const { bridge } = $m[41];
+const { WHY, gate } = $m[63];
+const { CATALOGUE, TARGETS } = $m[64];
 
-$x.WHY = $m[61].WHY;
+$x.WHY = $m[63].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -8996,7 +9283,7 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
-$m[63] = (($x) => {
+$m[65] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A table game open at an older version of its rules (the rules shelf, src/shelf): its hints come from the bot frozen beside
 // that version (game.frozen.bot), or there are none when that version had none; and How to play says it may describe the newer version.
@@ -9028,14 +9315,14 @@ function withOldNote(body, game, today) {
 
 $x.olderThan = olderThan; $x.hintBot = hintBot; $x.oldNote = oldNote; $x.withOldNote = withOldNote;
 return $x; })({});
-$m[64] = (($x) => {
+$m[66] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Make my own words: a small editor for a skin file (src/skins/skins.js, format overture-skin). Pick a game, see its terms as
 // two columns (our word, shown word), change the shown word, add or remove a row, name the skin, then Save, Export or Import.
 // Only words, a board style and a piece set: the rules, saves, links and replays never see a skin. A custom skin is a test
 // skin, so the pages show this editor only while test skins are on. Text is always text: no markup is written.
 // On the desktop a saved skin is also kept as a save of kind "skin"; syncSkins reads those back into this page's skins.
-const { GAMES, PIECES, SKINS, SKIN_MAX, addCustomSkin, customSkins, gameTerms, plainWord, readSkin, removeCustomSkin, setSkin, writeSkin } = $m[41];
+const { GAMES, PIECES, SKINS, SKIN_MAX, addCustomSkin, customSkins, gameTerms, plainWord, readSkin, removeCustomSkin, setSkin, writeSkin } = $m[42];
 const { STYLES } = $m[28];
 
 /** Each game's name, as written (a skin never changes a title). */
@@ -9261,34 +9548,36 @@ const { OLDER } = $m[18];
 const { MOST: BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin: pinBranch, rename: renameBranch, restoreView, saveWith, switchTo } = $m[21];
 const { EMBLEMS, emblem } = $m[22];
 const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[28];
-const { footer } = $m[35];
-const { canLock, linkGames, makeLink, newId, readLink } = $m[38];
-const { BUILD, SOURCE_URL, VERSION } = $m[36];
-const { SAVE_NAMES, bridge, saveTo } = $m[40];
-const { recordPlay, tableEnd } = $m[42];
-const { continueHanded, openHanded, pickSave, wayIn } = $m[43];
-const { coach } = $m[44];
+const { footer } = $m[36];
+const { canLock, linkGames, makeLink, newId, readLink } = $m[39];
+const { BUILD, SOURCE_URL, VERSION } = $m[37];
+const { SAVE_NAMES, bridge, saveTo } = $m[41];
+const { recordPlay, tableEnd } = $m[43];
+const { continueHanded, openHanded, pickSave, wayIn } = $m[44];
+const { coach } = $m[45];
 // figures hook
-const { shelfCredits } = $m[45];
-const { CHOICES, PACE, SCALE, boardFirst, boardRoom, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[46];
+const { shelfCredits } = $m[46];
+const { CHOICES, PACE, SCALE, boardFirst, boardRoom, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[47];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, stageLeft, stir } = $m[47];
+const { hail, stageLeft, stir } = $m[48];
+// world fill hook (p59): a wide map board first: Whole map, the overview, the edge buttons and markers (site/worldview.js)
+const { worldView } = $m[51];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[50];
+const { liveLink } = $m[52];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[54];
+const { shareView, shelfView } = $m[56];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[57];
+const { exportPart } = $m[59];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[60];
-const { offerApp } = $m[59];
-const { withOldNote } = $m[63];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[62];
+const { offerApp } = $m[61];
+const { withOldNote } = $m[65];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
-const { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } = $m[39];
+const { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } = $m[40];
 // skins hook: words and look without changing the rules (src/skins/skins.js); shown text goes through skinned(), the rules never do
-const { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } = $m[41];
+const { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } = $m[42];
 // skins hook: Make my own words, with the test skins
-const { skinEditor, syncSkins } = $m[64];
+const { skinEditor, syncSkins } = $m[66];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -9497,6 +9786,7 @@ function createTable(G) {
   document.body.append(zoom);
   /** Zoom by a factor; 0 goes home: the view the board opened at, a wide map centred on your own land. */
   const zoomTo = (f) => { board?.zoom(f); if (!f) board?.centre?.(focus()); };
+  let world = null, roomNow = { left: 0, right: 0, top: 0, bottom: 0 }; // world fill hook (p59): made once the table is; the room the board was last given
   const focus = () => { const p = T.match?.position; if (!p || !board?.focus) return -1; const s = p.human ?? (T.human() ? T.match.turn : T.kinds.indexOf("you")); return board.focus(s); };
   // shell hook p10: the chosen place's name on the board beside it (G.nameOf), so "Take I6" or "Depot at F8" can be found by eye;
   // a place chosen in the list while it is off screen or under a panel is brought into view
@@ -9514,6 +9804,7 @@ function createTable(G) {
     tagLoop = 0;
     const q = aimed >= 0 && T.ready() ? onBoard(aimed) : null;
     tag.hidden = !q?.open;
+    if (q?.open) world?.under(q.x, q.y); else world?.clear(); // world fill hook (p59): the overview steps aside from a place being chosen
     if (q?.open) { tag.style.left = `${Math.round(q.x)}px`; tag.style.top = `${Math.round(q.y)}px`; }
     if (aimed >= 0) tagLoop = requestAnimationFrame(follow);
   }
@@ -9535,7 +9826,8 @@ function createTable(G) {
   stage.setAttribute("aria-label", "The board. Plus and minus zoom, 0 goes back to the opening view, arrows move it. The lists in the move panel choose places.");
   stage.onkeydown = (e) => {
     const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], f = { "+": 1.4, "=": 1.4, "-": 1 / 1.4, 0: 0 }[e.key];
-    if (move) board?.pan(move[0] * 0.12, move[1] * 0.12); else if (f !== undefined) zoomTo(f); else return;
+    if (move && board?.view?.()?.fill) board.step(move[0] * 0.25, move[1] * 0.25); // world fill hook (p59): a gentle move by a quarter of the view
+    else if (move) board?.pan(move[0] * 0.12, move[1] * 0.12); else if (f !== undefined) zoomTo(f); else return;
     e.preventDefault(); e.stopPropagation();
   };
   banner.id = "turn"; banner.hidden = true; banner.setAttribute("aria-hidden", "true");
@@ -9624,7 +9916,7 @@ function createTable(G) {
     else if (first()) {
       const band = Math.round(Math.max(r("bar").bottom, r("seats").bottom, zoom.hidden ? 0 : zoom.getBoundingClientRect().bottom));
       document.body.style.setProperty("--bf-top", `${band + 6}px`);
-      free = boardRoom(innerWidth, innerHeight, { top: band, folded: drawerShut });
+      free = { ...boardRoom(innerWidth, innerHeight, { top: band, folded: drawerShut }), fill: true }; // world fill (p59): a map much wider than the room fills its height
     }
     else if (side()) free = { left: 0, right: innerWidth - r("act").left + 4, top: r("seats").bottom + 2, bottom: 2 };
     // layout hook (p12-layout): a wide map opens whole, right of the move panel; the record of what happened floats above it (below)
@@ -9633,10 +9925,12 @@ function createTable(G) {
     else { const top = r("seats").bottom + 2, sheet = Math.round(Math.max(innerHeight * 0.26, innerHeight - top - innerHeight * BOARD)); document.body.style.setProperty("--act", `${sheet}px`); free = { left: 0, right: 0, top, bottom: sheet + BAND }; }
     if (!T.demo) Object.assign(free, { at: focus(), phone: phone() }); // the opening view centres on your land when it is zoomed in
     // the same room as last time is left alone, so a summary opening or a tray settling does not move a board you have moved
-    const key = JSON.stringify([innerWidth, innerHeight, free.left, free.right, free.top, free.bottom, !!free.phone, T.demo, wide && atlas && !dock.hidden && !list.hidden]);
-    if (key === room) return;
+    const key = JSON.stringify([innerWidth, innerHeight, free.left, free.right, free.top, free.bottom, !!free.phone, !!free.fill, T.demo, wide && atlas && !dock.hidden && !list.hidden]);
+    roomNow = free;
+    if (key === room) { world?.refresh(); return; }
     room = key;
     board.layout(free);
+    world?.refresh();
     column();
     homed = free.at >= 0;
   };
@@ -9651,6 +9945,8 @@ function createTable(G) {
     } else dock.style.top = dock.style.maxHeight = "";
     dock.classList.toggle("short", short); document.body.classList.toggle("logmenu", short);
   }
+  world = worldView({ T, board: () => board, on: () => first(), room: () => roomNow, zoom, el });
+  T.offView = (cells, rgb, name) => world.offView(cells, rgb, name); // a game's own moves out of sight (An Inch of Ink's live map)
   function makeBoard() {
     board?.destroy();
     $("stage").replaceChildren();
@@ -9661,6 +9957,7 @@ function createTable(G) {
     if (light) board.light = (cells, o = {}) => { aimAt(o.aim >= 0 ? o.aim : o.ring ?? -1); return light(cells, o); };
     if (unlight) board.clear = () => { aimAt(-1); return unlight(); };
     room = ""; // a new board is laid out afresh
+    board.onView?.(() => world?.refresh()); // world fill hook (p59): the overview and the edge buttons follow the view
     board.patterns?.(settings.patterns === "on"); board.motion?.(settings.motion);
     { const st = wearSkin(board.styles); if (st) board.setStyle(st); board.setPieces?.(skinPieces()); } // skins hook: a skin chosen elsewhere (the launcher) puts its look on once; its pieces always
     $("look").hidden = !board.looks.length;
@@ -9811,6 +10108,7 @@ function createTable(G) {
     G.seen?.(T, events);
     const after = stir(T, G.key, events, move, person, speed, ICONS) || 0; // motion hook: its sound (as the old cue, by game) and its motion; p12: how long the board waits for the dice
     const rush = T.hurry || speed === "instant", took = board.show(G.order(events), rush, after);
+    if (!person && !T.demo) world?.offView(G.order(events), RGB[seat], NAMES[seat]); // world fill hook (p59): a move out of sight is marked at the edge
     if (!T.demo && !rush && words.length && (!person || T.match.turn !== seat)) toast(words.slice(0, 2).join(" "), person);
     if (T.human()) T.hurry = false;
     const own = person ? Math.max(0, took - after) : took; // motion hook p12: a person is never kept waiting for the dice
@@ -10555,7 +10853,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.plain = plain; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[66] = (($x) => {
+$m[68] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game's stones for the lit table, made in code with the kit (our own work). Every stone sits on a pewter base
 // ring with one, two or three dark notches for its tier, repeated round the ring so its height reads from any side; above it,
@@ -10619,7 +10917,7 @@ function stoneModels() {
 
 $x.RISE = RISE; $x.stoneModels = stoneModels;
 return $x; })({});
-$m[65] = (($x) => {
+$m[67] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game's boards. A lit table on the shared 3D layer (src/map/board.js) with turned stones (src/map/stones.js),
 // where every stone carries notches for its tier and only the top stone shows its kind; and a flat board drawn as a picture,
@@ -10629,10 +10927,10 @@ $m[65] = (($x) => {
 const { COURIER, KINDS, LODE, SLINGER, WARDEN, boardOf, kindOf, nameOf, ownerOf, sideOf } = $m[11];
 const { canDraw, createBoard } = $m[22];
 const { STYLES, STYLE_KEY } = $m[28];
-const { stoneModels } = $m[66];
+const { stoneModels } = $m[68];
 const { RGB } = $m[20];
 // skins hook: the stack's tooltip names its stones in the current skin's words
-const { skinned } = $m[39];
+const { skinned } = $m[40];
 
 const NS = "http://www.w3.org/2000/svg", S = 30, W = Math.sqrt(3) * S;
 const GROUND = [[176, 184, 192], [166, 175, 184], [184, 191, 198]], SLATE = [[132, 140, 150], [124, 133, 143], [140, 147, 156]], LIT = "#f2c14e";
@@ -10831,7 +11129,7 @@ function stackBoard(T, stage, o) {
 
 $x.ink = ink; $x.mark = mark; $x.stackBoard = stackBoard;
 return $x; })({});
-$m[67] = (($x) => {
+$m[69] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game's helper in a worker (site/stackbot.js): the bots from step 3 up, hints and reviews think there, held to
 // counts of positions, so the result is the same as on the page. A page that cannot start a worker (opened as a file, an
@@ -10891,10 +11189,10 @@ const { askOf, choose, deciding, hinting, reviewing, thinking: plan } = $m[12];
 const { PUZZLES, optionOf } = $m[14];
 const { createMatch } = $m[15];
 const { $, NAMES, RGB, createTable, el, radio, toast } = $m[20];
-const { stackBoard } = $m[65];
-const { ask, slowly, work } = $m[67];
-const { hintBot } = $m[63];
-const { say: spoken, skinned } = $m[39];
+const { stackBoard } = $m[67];
+const { ask, slowly, work } = $m[69];
+const { hintBot } = $m[65];
+const { say: spoken, skinned } = $m[40];
 
 let from = null, pick = null, seen = -1, told = null; // from: a cell, "d1".."d4" a pouch kind to drop, "p0".."p4" a kind to place, "swap" or "stop"; pick: the chosen move's key; seen: the stack in the strip; told: a hint
 const SOLVED = "capo-stacking-puzzles";
