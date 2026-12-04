@@ -134,6 +134,23 @@ If anything fails before step 5, the old version is still current. The previous 
 - A bare key, a record that does not check, or a record whose chain does not reach a shipped key is ignored. Writing to `keys.json` cannot add a key; only the owner's signature can.
 - The shipped keys are never removed by the depot. To retire an old key, ship a shell without it.
 
+## Asset packs
+
+A pack is data the pages load: images, models, sounds. It uses this format as it is, with these rules on top. The code is `desktop/packs.js`.
+
+- A pack has an id: lowercase letters, digits and `-`, up to 24, starting with a letter or digit.
+- Each pack has its own channel, named `pack-<id>`. A head for another channel is refused, so a pack cannot pass for another, or for an update.
+- A pack's channel is the folder `<id>/` under the packs address, laid out as the update channel is: `head.json`, `head.json.sig`, `manifest.json`, `chunks/<sha256>`.
+- Pack heads are signed by the same keys as updates. A pack head may not name `nextKey`; keys change only through updates.
+- A pack holds only these kinds of file: `.png`, `.webp`, `.jpg` (images), `.ogg`, `.mp3` (sounds), `.glb`, `.bin` (models), `.txt` (licence texts). No code, pages, styles or SVG.
+- A pack holds 1 to 4,096 files. One file is at most 64 MiB, the whole pack at most 512 MiB.
+- On disk, under the depot's root: `packs/<id>/` is the pack's own root, with its `current`, `install.lock` and its versions straight inside it: `packs/<id>/<v>/` and `packs/<id>/<v>.partial/`. Packs never sit in `versions/`, and game versions never sit in `packs/`.
+- Install is the same as for updates: check the head and manifest, stage and check every chunk, hash every file, rename, write `current` last. Failed starts do not apply to packs.
+- The app serves an installed pack's files at `overture://app/packs/<id>/<path>`, and nothing else under that path. Each read is checked against the pack's manifest (size and SHA-256); a file that does not match is not served.
+- Removing a pack renames its folder away first, then deletes it.
+- Packs download only when the packs address and a key are set (`PACKS_URL` in `desktop/packs.js`, `desktop/keys/update-keys.js`). Installed packs still load without the address.
+- For tests: `node desktop/tools/build.mjs --pack <folder> --id <id> --out <out>` signs a test pack with a throwaway key. The end-to-end check: `node desktop/test/e2e/depot-exit.mjs --electron <Electron's dist folder>`.
+
 ## The owner's tool
 
 ```

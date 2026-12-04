@@ -4,7 +4,7 @@
 // a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
 // it asks info().can. In the app it also passes through keys, ai, aibridge and update: a key goes in and never comes
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
-// page never sees, and update tells of a newer version and installs it. The web has none of these and its can does not
+// page never sees, update tells of a newer version and installs it, and packs gets asset packs. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
 import { VERSION } from "./config.js";
 
@@ -46,7 +46,7 @@ export function webBridge(env = globalThis) {
 export function makeBridge(host = globalThis) {
   const shell = host.bridge;
   if (!shell) return webBridge(host);
-  const k = shell.keys, a = shell.ai, m = shell.aibridge, u = shell.update;
+  const k = shell.keys, a = shell.ai, m = shell.aibridge, u = shell.update, p = shell.packs;
   return Object.freeze({
     info: () => shell.info(),
     saves: Object.freeze({
@@ -63,6 +63,8 @@ export function makeBridge(host = globalThis) {
     // call(at, body, { id, onLine }): one of the page's /capo/ calls; a streamed answer's lines go to onLine (true stops)
     // the app's update check: status() is what it found, apply() installs a ready version (the shell asks first)
     ...(u && { update: Object.freeze({ status: () => u.status(), apply: () => u.apply() }) }),
+    // asset packs: status() lists them, get(id, { onProgress }) installs one, remove(id), url(id, path) to load a file
+    ...(p && { packs: Object.freeze({ status: () => p.status(), get: (id, o) => p.get(id, o), remove: (id) => p.remove(id), url: (id, f) => p.url(id, f) }) }),
     ...(m && { aibridge: Object.freeze({ start: () => m.start(), stop: () => m.stop(), status: () => m.status(), call: (at, body, o) => m.call(at, body, o), cancel: (id) => m.cancel(id) }) }),
   });
 }

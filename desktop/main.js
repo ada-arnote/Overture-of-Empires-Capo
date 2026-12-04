@@ -15,6 +15,7 @@ import { about, LICENCE_URL, menu, NAME, shortcuts } from "./menu.js";
 import { CHANNEL, createUpdates } from "./updates.js";
 import { BRIDGE_SCRIPT, chooseGame, createServe, NO_UPDATE, servedVersion } from "./game.js";
 import { UPDATE_KEYS } from "./keys/update-keys.js";
+import { createPacks } from "./packs.js";
 import { createQuit } from "./quit.js";
 import { SCHEME as LINK_SCHEME, targetFromArgs } from "./openlink.js";
 import { SOURCE_URL, VERSION } from "../site/config.js";
@@ -187,7 +188,8 @@ async function open(winstate) {
 }
 
 // The copy of the game being served (game.js), chosen once as the app starts, after the start is counted.
-let game = null, serve = null;
+// Asset packs (packs.js) are served beside it, at /packs/<id>/<path>, from the depot's packs folder only.
+let game = null, serve = null, packs = null;
 const served = { home: false };
 
 app.whenReady().then(async () => {
@@ -198,7 +200,7 @@ app.whenReady().then(async () => {
     const u = new URL(req.url);
     if (!serve || u.host !== "app" || req.method !== "GET") return new Response("Not found", { status: 404 });
     let p; try { p = decodeURIComponent(u.pathname); } catch { return new Response("Not found", { status: 404 }); }
-    const file = await serve.read(p);
+    const file = p.startsWith("/packs/") ? await packs?.read(p) : await serve.read(p);
     if (!file) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
     if (`${ORIGIN}${u.pathname}` === START) served.home = true; // the first page the app opens
     return new Response(file.bytes, { headers: { "Content-Type": file.type, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });
@@ -226,6 +228,7 @@ app.whenReady().then(async () => {
   game = await chooseGame({ depot, root: ROOT, keys: UPDATE_KEYS, shell: app.getVersion(), channel: CHANNEL, pages: [START, HOME].map((u) => new URL(u).pathname.slice(1)) });
   serve = createServe(game, SHIPPED, TYPES);
   if (game.fromDepot === false && game.why !== NO_UPDATE) updates.notice(`${game.why} The app runs the copy it came with.`);
+  packs = createPacks({ depot, keys: UPDATE_KEYS, shell: app.getVersion(), fetch: globalThis.fetch });
   // Keys are encrypted by the system (DPAPI on Windows). On Linux, "basic_text" is a fixed password, not a keychain:
   // treated as no encryption, so no key is kept.
   const crypt = {
@@ -236,7 +239,7 @@ app.whenReady().then(async () => {
   const keys = createKeys(data, keyed(), crypt), ai = createAi({ root: data, keys, fetch: globalThis.fetch });
   handle("bridge:info", () => ({ kind: "desktop", version: app.getVersion(),
     can: ["info", "saves.write", "saves.list", "saves.read", "saves.remove", ...(crypt.available() ? ["keys.set"] : []), "keys.has", "keys.forget", "ai.ask", "ai.cancel", "ai.setAddress", "ai.models", "ai.usage",
-      "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel", "update.status", "update.apply"] }));
+      "aibridge.start", "aibridge.stop", "aibridge.status", "aibridge.call", "aibridge.cancel", "update.status", "update.apply", "packs.status", "packs.get", "packs.remove"] }));
   handle("bridge:saves.write", (kind, name, data) => quit.track(saves.write(kind, name, data)));
   handle("bridge:saves.list", (kind) => saves.list(kind));
   handle("bridge:saves.read", (id) => saves.read(id));
@@ -281,6 +284,15 @@ app.whenReady().then(async () => {
   // Updates: status says what the last check found; apply asks the player in a native box first, and installs only on yes.
   handle("bridge:update.status", () => updates.status());
   handle("bridge:update.apply", () => applyUpdate());
+  // Asset packs: status lists what is installed and any refusal; get downloads, checks and installs, with
+  // bridge:packs.progress events to the page that asked; remove takes a pack away. packs.js checks every id.
+  handle("bridge:packs.status", () => packs.status());
+  ipcMain.handle("bridge:packs.get", (e, id) => {
+    if (!fromApp(e.senderFrame?.url)) throw new Error("refused");
+    const wc = e.sender;
+    return packs.get(id, (p) => { if (!wc.isDestroyed()) wc.send("bridge:packs.progress", p); });
+  });
+  handle("bridge:packs.remove", (id) => packs.remove(id));
   // Once will-quit has run, Node stops: a save still being written was dropped. So the quit waits (briefly) for
   // saves being written and stops the bridge with its open connections, then exits; Chromium's own shutdown follows.
   // A save cut off at the deadline leaves the old file whole (saves.js).

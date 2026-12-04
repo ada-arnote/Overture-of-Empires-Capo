@@ -126,6 +126,25 @@ test("desktop: update passes through; without the shell's update there is none, 
   assert.equal((await w.info()).can.some((c) => c.startsWith("update")), false);
 });
 
+test("desktop: packs pass through, with get's progress; the web has none", async () => {
+  const d = fakeShell(["info", "packs.status", "packs.get", "packs.remove"]), calls = [];
+  d.host.bridge.packs = {
+    status: async () => { calls.push("status"); return { off: false, why: "", packs: [] }; },
+    get: async (id, o) => { calls.push(["get", id]); o.onProgress({ id, step: "done", bytes: 1, total: 1 }); return { ok: true, why: "" }; },
+    remove: async (id) => { calls.push(["remove", id]); return { ok: true, why: "" }; },
+    url: (id, f) => `overture://app/packs/${id}/${f}`,
+  };
+  const b = makeBridge(d.host), heard = [];
+  assert.deepEqual(await b.packs.status(), { off: false, why: "", packs: [] });
+  assert.deepEqual(await b.packs.get("art", { onProgress: (p) => heard.push(p.step) }), { ok: true, why: "" });
+  assert.deepEqual(await b.packs.remove("art"), { ok: true, why: "" });
+  assert.equal(b.packs.url("art", "img/a.png"), "overture://app/packs/art/img/a.png");
+  assert.deepEqual(calls, ["status", ["get", "art"], ["remove", "art"]]);
+  assert.deepEqual(heard, ["done"]);
+  assert.equal(makeBridge(fakeShell().host).packs, undefined);
+  assert.equal(webBridge(fakeWeb().env).packs, undefined);
+});
+
 test("web: info says what the browser does, and no list or remove", async () => {
   const b = webBridge(fakeWeb().env);
   assert.deepEqual(await b.info(), { kind: "web", version: VERSION, can: ["info", "saves.write", "saves.read"] });
