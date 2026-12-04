@@ -51,7 +51,19 @@
 
     <section id="p-home" class="l-place" data-place="home" aria-labelledby="home-h">
       <h2 id="home-h" class="l-ph">Featured</h2>
-      <div id="hero" class="l-hero" hidden></div>
+      <div class="l-top">
+        <div id="hero" class="l-hero" hidden></div>
+        <div id="whatsnew" class="l-new" hidden>
+          <h3 id="new-h">What is new</h3>
+          <p id="new-when" class="l-new-when"></p>
+          <ul id="new-lines" class="l-new-lines"></ul>
+        </div>
+      </div>
+      <ul id="quick" class="l-quick" aria-label="Quick ways in" hidden>
+        <li><a id="q-lesson" href="../play/banners.html#lesson"><span class="l-q-name">Lesson</span><span class="l-q-sub" id="q-lesson-sub">Learn a game by playing it</span></a></li>
+        <li><a href="#shelf" data-go="shelf"><span class="l-q-name">Shelf</span><span class="l-q-sub">Scenarios and games players shared</span></a></li>
+        <li><a href="#ai" data-go="ai"><span class="l-q-name">AI desk</span><span class="l-q-sub">Connect an AI to tell Capo's story</span></a></li>
+      </ul>
       <p id="news">Pick up a game where you left it, or start one from the library.</p>
       <p id="update" hidden></p>
     </section>
@@ -59,6 +71,7 @@
     <section id="go" class="l-place" data-place="continue" aria-labelledby="go-h">
       <h2 id="go-h" class="l-ph" tabindex="-1">Continue</h2>
       <p id="saves-say" role="status">Looking for your games.</p>
+      <p id="saves-none" class="l-empty" hidden><a class="btn ghost small" href="#library" data-go="library">Choose a game in the library</a></p>
       <ul class="h-saves" id="going" aria-label="Games in progress" hidden></ul>
       <h3 id="saves-h" class="h-sub" hidden>Saved in the app</h3>
       <ul class="h-saves" id="saves" aria-label="Saved in the app" hidden></ul>
@@ -84,9 +97,14 @@
       </div>
     </section>
 
+    <section id="p-game" class="l-place" data-place="game" aria-labelledby="game-h" hidden>
+      <h2 id="game-h" class="l-ph">Game</h2>
+      <div id="game-page"></div>
+    </section>
+
     <section id="p-shelf" class="l-place" data-place="shelf" aria-labelledby="shelf-h" hidden>
       <h2 id="shelf-h" class="l-ph">Shelf</h2>
-      <p>The community shelf holds scenarios, stories and games players shared. It opens inside each game, so what you choose plays at once: in Capo on the first screen, and in a table game from its menu, under Community shelf.</p>
+      <p>Scenarios, stories and games other players shared. Choose a game to open its shelf. What you pick there plays at once.</p>
       <ul class="h-links" id="shelf-games"></ul>
     </section>
 
@@ -112,7 +130,8 @@
 
     <section id="p-settings" class="l-place" data-place="settings" aria-labelledby="settings-h" hidden>
       <h2 id="settings-h" class="l-ph">Settings</h2>
-      <p>The look and layout change the launcher only, never the games. Each game keeps its own settings, such as sound and motion.</p>
+      <p>The look, layout and sounds here change the launcher only, never the games. Each game keeps its own settings.</p>
+      <div id="sound" class="l-box"></div>
       <div id="look"></div>
     </section>
 

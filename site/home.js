@@ -16,6 +16,9 @@ import { guard } from "./guard.js";
 import { CONTINUE, SAVE_ID, whenWords } from "./savelist.js";
 import { bringPart } from "./carryin.js";
 import { startLook } from "./looks.js";
+import { gamePage } from "./gamepage.js";
+import { NEWS } from "./news.js";
+import { readPlays } from "./plays.js";
 
 const PLAY = "../play/";
 
@@ -51,7 +54,9 @@ const h = (tag, attrs, ...kids) => [tag, attrs || {}, ...kids.filter((k) => k !=
 
 // data-cell and data-wrap: the parts a row is made of when the launcher's ledger shows a list as a table (site/launcher.js).
 
-/** One listed game's card: its picture, name, kind, a line, where a game in progress stands, and Play. */
+/** A game's page in the launcher (site/gamepage.js), by its key: the card's way in. */
+export const gameLink = (key) => `#game=${key}`;
+/** One listed game's card: its picture, name, kind, a line, where a game in progress stands, and Open, to its page. */
 export function card(g, now = null) {
   const [file, w, hh] = g.shot;
   return h("li", { class: `h-card g-${g.key}` }, h("article", { class: "h-game", "data-wrap": "" },
@@ -61,7 +66,7 @@ export function card(g, now = null) {
       h("p", { class: "kind", "data-cell": "kind" }, g.kind),
       h("p", { "data-cell": "about" }, g.says),
       h("p", { class: "h-state", "data-cell": "state" }, now?.line ? `In progress: ${now.line}` : ""),
-      h("div", { class: "h-go", "data-cell": "open" }, h("a", { class: "btn", href: pageOf(g.key) }, "Play", h("span", { class: "vh" }, ` ${g.name}`))))));
+      h("div", { class: "h-go", "data-cell": "open" }, h("a", { class: "btn", href: gameLink(g.key) }, "Open", h("span", { class: "vh" }, ` ${g.name}`))))));
 }
 
 /** A game's picture by its page key, as the library shows it, or null for a game with none (the early games). */
@@ -72,10 +77,10 @@ export function shotOf(key) {
 /** A small picture for a row under Continue: the game's own, or nothing. Its words are the row's, so it is not read. */
 const thumb = (key) => { const p = shotOf(key); return p ? h("div", { class: "h-pic h-thumb" }, h("img", { src: p.src, width: p.width, height: p.height, alt: "", decoding: "async" })) : null; };
 
-/** One early game: a smaller row, marked early. */
+/** One early game: a smaller row, marked early, that opens its page. */
 export function early(g) {
   return h("li", { class: "h-early" },
-    h("div", { "data-cell": "name" }, h("a", { href: pageOf(g.key) }, g.name, h("span", { class: "h-tag" }, " (early)"))),
+    h("div", { "data-cell": "name" }, h("a", { href: gameLink(g.key) }, g.name, h("span", { class: "h-tag" }, " (early)"))),
     h("p", { "data-cell": "about" }, g.says));
 }
 
@@ -126,10 +131,34 @@ export function going(store) {
     let f;
     try { f = JSON.parse(k.save); } catch { continue; }
     if (!f || f.game === undefined || !Array.isArray(f.moves)) continue;
-    const n = f.moves.length;
-    out.push({ key: g.key, game: g.name, who: null, line: n ? `${plural(n, "move")} in.` : "Just begun.", page: `${pageOf(g.key)}${CONTINUE}` });
+    const n = f.moves.length, against = seatWords(k.kinds);
+    out.push({ key: g.key, game: g.name, who: null, line: `${against}${n ? `${against ? ", " : ""}${plural(n, "move")} in.` : `${against ? ", just" : "Just"} begun.`}`, page: `${pageOf(g.key)}${CONTINUE}` });
   }
   return out;
+}
+
+/** Who is at a kept table, in words: "Against 3 bots", "2 players at this screen", "2 players and a bot", or "". */
+export function seatWords(kinds) {
+  const k = Array.isArray(kinds) ? kinds : [], people = k.filter((x) => x === "you").length, bots = k.length - people;
+  const bot = (n) => (n === 1 ? "a bot" : `${n} bots`);
+  if (people === 1 && bots) return `Against ${bot(bots)}`;
+  if (people > 1 && !bots) return `${people} players at this screen`;
+  if (people > 1) return `${people} players and ${bot(bots)}`;
+  return "";
+}
+
+/** Where a saved game stands, from its file name: "14 moves in", "Turn 12", or its name in words. */
+export function saveWords(s) {
+  const n = String(s?.name || "");
+  if (s?.kind === "scenario") return scenarioName(n);
+  const t = /^[a-z]+-(\d+)$/.exec(n);
+  if (s?.kind === "table" && t) return Number(t[1]) ? `${plural(Number(t[1]), "move")} in` : "Just begun";
+  const turn = /-turn-(\d+)$/.exec(n);
+  if (turn) return `Turn ${Number(turn[1])}`;
+  if (s?.kind === "ledger") return "Your record of games";
+  const c = /-(\d+)-of-(\d+)$/.exec(n);
+  if (s?.kind === "campaign" && c) return `${c[1]} of ${c[2]} games played`;
+  return n;
 }
 
 /** The story game's line, once its country has a name: "Poland, turn 12, 4 March 1937." */
@@ -151,7 +180,7 @@ export const scenarioName = (name) => { const w = String(name).replace(/^capo-sc
 
 /** One row under Continue. A saved scenario is a start, not a game in progress: it says Start (cold review M4). */
 export function saveRow(s, when = whenWords) {
-  const start = s.kind === "scenario", name = start ? scenarioName(s.name) : s.name, verb = start ? "Start" : "Continue";
+  const start = s.kind === "scenario", name = saveWords(s), verb = start ? "Start" : "Continue";
   return h("li", { class: "h-save" }, thumb(s.key),
     h("h3", { "data-cell": "name" }, s.game),
     h("p", { "data-cell": "state" }, `${name}. Saved ${when(s.when)}.`),
@@ -166,7 +195,7 @@ export function hero(now = [], saves = [], when = whenWords) {
   const g = now[0], s = !g && saves[0], key = g ? g.key : s ? s.key : "game", pic = shotOf(key), listed = GAMES.find((x) => x.key === key);
   const start = s && s.kind === "scenario";
   const name = g ? g.game : s ? s.game : listed.name;
-  const line = g ? g.line : s ? `${start ? scenarioName(s.name) : s.name}. Saved ${when(s.when)}.` : listed.says;
+  const line = g ? g.line : s ? `${saveWords(s)}. Saved ${when(s.when)}.` : listed.says;
   const verb = g || (s && !start) ? "Continue" : start ? "Start" : "Play", href = g ? g.page : s ? s.page : pageOf("game");
   const head = g ? "Last played" : s ? "Last saved" : "Featured";
   return { head, tree: h("article", { class: `l-hero-card g-${key}` },
@@ -201,7 +230,9 @@ export async function gather(b, store = null, countries = null) {
     if (!story.name && !story.made && countries) { try { names = (await countries()) || {}; } catch { names = {}; } }
     story.line = storyLine(story, names);
   }
-  return { app: true, version: String(info.version || ""), can, saves, update, going: now };
+  let plays = [];
+  try { plays = await readPlays({ b, store }); } catch { plays = []; }
+  return { app: true, version: String(info.version || ""), can, saves, update, going: now, plays };
 }
 
 /** The update check's words for Home: only news a player can act on. "Off", "not checked yet" and failures stay in About. */
@@ -210,6 +241,27 @@ export function updateWords(st) {
   if (st.available && typeof st.version === "string") return `Version ${st.version} is ready. Install it from Help, About.`;
   return typeof st.why === "string" && /^Version \S+ is installed\./.test(st.why) ? st.why : null;
 }
+
+/** What is new, on Home: this version's player lines from the changelog (site/news.js). */
+export function whatsNew(doc, n) {
+  const $ = (id) => doc.getElementById(id);
+  if (!$("whatsnew") || !n?.lines?.length) return;
+  $("new-when").textContent = `Version ${n.version}, ${n.date}. ${n.title}.`;
+  $("new-lines").replaceChildren(...n.lines.map((t) => build(doc, h("li", {}, t))));
+  $("whatsnew").hidden = false;
+}
+
+/** A game's page, built into the room (site/gamepage.js). d is gather()'s answer. Answers the game's name, or null. */
+export function showGame(doc, d, key) {
+  const g = [...GAMES, ...EARLY.map((x) => ({ ...x, early: true }))].find((x) => x.key === key);
+  if (!g) return null;
+  const now = (d.going || []).find((x) => x.key === key), save = (d.saves || []).find((x) => x.key === key);
+  const s = save && { ...save, words: `${saveWords(save)}. Saved ${whenWords(save.when)}.` };
+  doc.getElementById("game-page").replaceChildren(build(doc, gamePage(g, { now, save: s, plays: d.plays, pageOf })));
+  doc.getElementById("game-h").textContent = g.name;
+  return g.name;
+}
+export const gameName = (key) => [...GAMES, ...EARLY].find((x) => x.key === key)?.name || null;
 
 /** Builds a tree into real elements. Text is always text: nothing is read as markup. */
 export function build(doc, t) {
@@ -230,7 +282,8 @@ export function show(doc, d) {
   const now = d.going || [], saves = d.saves || [];
   fill("games", GAMES.map((g) => card(g, now.find((x) => x.key === g.key))));
   fill("early", EARLY.map(early));
-  fill("shelf-games", [...GAMES, ...EARLY].map((g) => h("li", {}, h("a", { href: pageOf(g.key) }, g.name))));
+  // the shelf opens inside each game: a table game's page opens it at #shelf, and Capo shows it on its first screen
+  fill("shelf-games", [...GAMES, ...EARLY].map((g) => h("li", { class: "l-shelf-game" }, h("a", { href: g.key === "game" ? pageOf(g.key) : `${pageOf(g.key)}#shelf` }, h("span", { class: "l-q-name" }, g.name), h("span", { class: "l-q-sub" }, g.key === "game" ? "On Capo's first screen" : "Open its shelf")))));
   fill("going", now.map(goingRow));
   fill("saves", saves.map((s) => saveRow(s)));
   if ($("hero")) { // Home's hero: what to go back to, or a featured game (cold review P1)
@@ -239,6 +292,9 @@ export function show(doc, d) {
     fill("hero", [x.tree]);
     $("hero").hidden = false;
     $("news").hidden = true;
+    whatsNew(doc, NEWS);
+    const lesson = [...GAMES, ...EARLY].find((x) => x.key === (now[0]?.key || saves[0]?.key)) || GAMES[0], q = lesson.key === "game" ? GAMES[0] : lesson;
+    if ($("q-lesson")) { $("q-lesson").setAttribute("href", `${pageOf(q.key)}#lesson`); $("q-lesson-sub").textContent = `Learn ${q.name} by playing`; $("quick").hidden = false; }
   }
   $("to-continue")?.toggleAttribute?.("data-none", !now.length && !saves.length); // Trunk of Tiles: a quiet tile when there is nothing to go back to
   $("going").hidden = !now.length;
@@ -246,9 +302,10 @@ export function show(doc, d) {
   $("saves-h").hidden = !saves.length || !now.length; // a heading only to tell the two lists apart
   const none = !now.length && !saves.length;
   $("saves-say").textContent = none
-    ? (d.saves === null && d.can.includes("saves.list") ? "No game in progress. The app's saves could not be listed." : "No game in progress or saved yet.")
+    ? (d.saves === null && d.can.includes("saves.list") ? "No game in progress. The app's saves could not be listed." : "No game in progress or saved yet. Start one from the library and it waits here.")
     : d.saves === null && d.can.includes("saves.list") ? "The app's saves could not be listed." : "";
   $("saves-say").hidden = !$("saves-say").textContent;
+  if ($("saves-none")) $("saves-none").hidden = !none; // an empty Continue says what to do, and has the way to do it
   $("version").textContent = `This is version ${VERSION} of Overture of Empires.`;
   $("update").textContent = d.update || "";
   $("update").hidden = !d.update;
@@ -265,7 +322,8 @@ if (globalThis.document?.getElementById("app")) {
   const countries = () => fetch("../maps/world.json").then((r) => (r.ok ? r.json() : null)).then((w) => w?.countries || {});
   const b = makeBridge(), $ = (id) => document.getElementById(id);
   let shell = null;
-  const fill = () => gather(b, store, countries).then((d) => { show(document, d); if (shell) shell.dress(); return d; });
+  let last = null; // the newest fill, for a game's page
+  const fill = () => gather(b, store, countries).then((d) => { last = d; show(document, d); if (shell) shell.dress(); return d; });
   // carry hook: Bring in games from the website, under Continue (site/carryin.js); Help, About links here with #bring
   const part = bringPart($("bring"), { store, b, names: countries, done: fill });
   fill().then(async (d) => {
@@ -275,7 +333,7 @@ if (globalThis.document?.getElementById("app")) {
   });
   /** The app: the launcher's places and layout (site/launcher.js). The look comes first, so the page is drawn once in it. */
   async function launch(d) {
-    const [{ createShell, placeOf }, places] = await Promise.all([import("./launcher.js"), import("./places.js")]);
+    const [{ createShell, placeOf, gameOf }, places] = await Promise.all([import("./launcher.js"), import("./places.js")]);
     // looks hook: site/looks.js keeps the look and the layout through the bridge (ruling 164.5); without it, this app's storage
     const looks = await import("./looks.js").catch(() => null);
     let look = null;
@@ -283,17 +341,27 @@ if (globalThis.document?.getElementById("app")) {
     let kept = null;
     try { kept = store?.getItem("capo-launcher-layout"); } catch { kept = null; }
     let desk = false;
-    const s = createShell(document, { store, hist: history, onPlace: (p) => { if (p === "ai" && !desk) { desk = true; places.mountDesk(document, $("desk")); } } });
+    const s = createShell(document, { store, hist: history, gameName, onPlace: (p, g) => {
+      if (p === "ai" && !desk) { desk = true; places.mountDesk(document, $("desk")); }
+      if (p === "game") showGame(document, last || d, g);
+    } });
+    // sounds hook: the launcher's own click and hover sounds, off unless turned on in Settings (site/launchsound.js)
+    const snd = await import("./launchsound.js").catch(() => null);
+    if (snd) {
+      const ui = snd.hookSounds(document, () => snd.soundOn(store));
+      const { settings: games } = await import("./shell.js");
+      places.mountSound(document, $("sound"), { on: snd.soundOn(store), set: (on) => { snd.keepSound(store, on); ui.wake(); }, volume: games.volume, play: () => setTimeout(() => ui.play("press"), 30) });
+    }
     s.setLayout((looks?.canKeep?.() && look?.layout) || kept || "split"); // a look kept through the bridge wins; else this app's storage
     places.mountPacks(document, b, d.can, VERSION);
     places.mountSettings(document, $("look"), { layout: () => s.layout, setLayout: s.setLayout });
     // tester's kit hook: the play record, Tell us what happened and the guide, in For testers (site/kit.js); Help opens #feedback or #testers
     const kit = await import("./kit.js").catch(() => null), part = () => kit?.kitTarget(location.hash);
     try { await kit?.mountKit(document, $("kit"), { b, can: d.can, store }); } catch { /* the place keeps its words */ }
-    const at = location.hash === "#bring" ? "continue" : part() ? "testers" : placeOf(location.hash) || "home", to = part();
-    s.go(at, { focus: null });
+    const at = location.hash === "#bring" ? "continue" : part() ? "testers" : gameOf(location.hash) ? "game" : placeOf(location.hash) || "home", to = part();
+    s.go(at, { focus: null, game: gameOf(location.hash) });
     if (to && $(to)) $(to).focus(); else s.arrive();
-    addEventListener("hashchange", () => { const t = part(); if (t && $(t)) { s.go("testers", { focus: null }); $(t).focus(); } });
+    addEventListener("hashchange", () => { const t = part(), g = gameOf(location.hash); if (t && $(t)) { s.go("testers", { focus: null }); $(t).focus(); } else if (g && g !== s.game) s.go("game", { game: g }); });
     return s;
   }
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher's keyboard run (phase 4b exit test, item 5, in part): the desktop app's Home in a headless Chrome or Edge,
 // with a stand-in for the app's bridge, in each of the five layouts at 1120x680, at 400x720, and at 1120x680 zoomed to 200 per cent. With keys alone (no mouse)
-// it resumes a save, starts each of the nine games, and opens Settings; and it checks that the page never scrolls sideways
+// it resumes a save, starts each of the nine games (its card opens its page, whose New game or Continue is followed), and opens Settings; and it checks that the page never scrolls sideways
 // and that the reading order is the same in every layout. Following a game's link is caught as it is clicked, so the run
 // stays on Home. Fails on any console error, uncaught exception or page-rule refusal; the look and settings modules
 // another lane adds (site/looks.js, site/settings.js) may be missing, and their 404 is allowed.
@@ -82,8 +82,8 @@ async function key(name, s) {
 const now = (s) => run(`(() => { const a = document.activeElement; return { id: a?.id || "", tag: a?.tagName || "", href: a?.getAttribute?.("href") || "", list: a?.closest?.("#games, #early, #going, #saves, #place-list")?.id || "", last: (() => { const ul = a?.closest?.("#games, #early, #going, #saves"); if (!ul) return false; const rows = [...ul.children].filter((li) => !li.hidden && !li.hasAttribute("data-head") && li.getClientRects().length); return rows[rows.length - 1]?.contains(a) || false; })() }; })()`, s);
 
 /** Keys alone, from the top of the page, until want(focus) holds; then Enter. The layout says which keys a group takes. */
-async function walkTo(s, layout, want, what) {
-  await run(`document.activeElement?.blur(); window.__went = null; document.body.focus()`, s);
+async function walkTo(s, layout, want, what, fresh = true) {
+  if (fresh) await run(`document.activeElement?.blur(); window.__went = null; document.body.focus()`, s);
   let navTries = 0;
   const trail = [];
   for (let n = 0; n < 160; n++) {
@@ -151,7 +151,10 @@ async function visit(layout, [W, H, zoom]) {
     let most = 0;
     for (const g of GAMES) {
       await load();
-      keys = await walkTo(s, layout, (f) => f.href === `../play/${g}.html`, `start ${g}`);
+      keys = await walkTo(s, layout, (f) => f.href === `#game=${g}`, `open ${g}'s page`);
+      await sleep(60);
+      if (!(await run(`location.hash === "#game=${g}" && !document.getElementById("p-game").hidden`, s))) say(`${g}: its card did not open its page`);
+      keys += await walkTo(s, layout, (f) => f.href === `../play/${g}.html`, `start ${g}`, false);
       went = await run("window.__went", s);
       if (went !== `../play/${g}.html`) say(`${g}: Enter went to ${went}`);
       most = Math.max(most, keys);
