@@ -316,7 +316,7 @@ export function createTable(G) {
     dock.hidden = T.demo || T.catching || innerWidth <= 1180;
     zoom.hidden = T.demo || !board?.looks.length; // the still board is all in view already
     fold.setAttribute("aria-expanded", String(!list.hidden));
-    if (!dock.hidden && !list.hidden && drawn !== log.length) { drawn = log.length; list.replaceChildren(...log.slice(-80).reverse().map((t) => el("li", t))); }
+    if (!dock.hidden && !list.hidden && drawn !== log.length) { drawn = log.length; list.start = log.length; list.replaceChildren(...log.slice(-80).reverse().map((t) => el("li", t))); } // numbered from the start of the game, though only the last 80 are kept
   }
   /**
    * Three layouts. Wide: seats and the move panel in columns either side of the board (an atlas: seats along the top).
@@ -348,14 +348,20 @@ export function createTable(G) {
     if (key === room) return;
     room = key;
     board.layout(free);
-    // the record, open beside a wide map, keeps to the table above the map; where there is too little room there it takes a column
-    if (wide && atlas && !T.demo && !dock.hidden && !list.hidden) {
-      const b = board.bounds, above = b ? b.top - dock.getBoundingClientRect().top - 10 : 0;
-      if (above >= 150) dock.style.maxHeight = `${Math.round(above / z)}px`;
-      else { dock.style.maxHeight = ""; board.layout({ ...free, right: 360 * z }); }
-    } else dock.style.maxHeight = "";
+    column();
     homed = free.at >= 0;
   };
+  /** Beside a wide map the record sits in the move panel's column, above the panel, never on the map; with no room there it waits in the menu. */
+  function column() {
+    const on = !T.demo && !side() && innerWidth > 1180 && document.body.classList.contains("atlas") && !dock.hidden;
+    let short = false;
+    if (on) {
+      const z = SCALE[settings.text], top = $("seats").getBoundingClientRect().bottom + 10, room = $("act").getBoundingClientRect().top - 10 - top;
+      short = room < (list.hidden ? 50 : 110);
+      dock.style.top = `${Math.round(top / z)}px`; dock.style.maxHeight = `${Math.max(0, Math.round(room / z))}px`;
+    } else dock.style.top = dock.style.maxHeight = "";
+    dock.classList.toggle("short", short); document.body.classList.toggle("logmenu", short);
+  }
   function makeBoard() {
     board?.destroy();
     $("stage").replaceChildren();
@@ -491,7 +497,7 @@ export function createTable(G) {
   }
   T.flow = flow;
   async function play(move) {
-    const mine = run, seat = T.match.turn, person = T.human(), speed = T.demo || person ? "normal" : settings.speed;
+    const mine = run, seat = T.match.turn, person = T.human(), speed = T.demo || person ? "normal" : T.brisk ? "instant" : settings.speed;
     T.busy = true;
     let events;
     // a key can ask for a move the rules do not allow just now (E in an opening that has no end of turn): it is refused, and nothing is lost
@@ -522,12 +528,21 @@ export function createTable(G) {
     if (!T.demo) { score(); panel(); brief(); herald(); if (T.match.turn === null) finish(); }
     next();
   }
+  // a bot's long turn: once it has had its time (by the speed setting), the rest of that turn is played at once, so no turn drags
+  const BRISK = { normal: 20000, fast: 6000 };
+  let turnFrom = { key: "", t: 0 };
+  function brisk() {
+    const key = `${T.match.turn}/${T.match.position.round}`;
+    if (turnFrom.key !== key) turnFrom = { key, t: performance.now() };
+    return performance.now() - turnFrom.t > (BRISK[settings.speed] ?? Infinity);
+  }
   async function next() {
     const mine = run;
     // with motion reduced, the board behind the title holds still; it plays on when motion is wanted again (apply)
     if (T.demo && still()) { resting = true; return; }
     resting = false;
     if (T.match.turn === null) { if (T.demo) { await sleep(2500); if (mine === run && T.demo) attract(); } return; }
+    T.brisk = !T.demo && !T.human() && brisk();
     if (T.human()) return;
     if (T.away() || T.watching) { panel(); return; } // gate hook: a replay to watch plays no further
     if (T.live.waits(T.match.turn)) { panel(); return; } // livelink hook: the other browser plays this seat
@@ -545,7 +560,7 @@ export function createTable(G) {
         if (typeof s.value?.then === "function") { await s.value; if (mine !== run) return; slice = performance.now(); continue; } // stacking hook: a bot thinking in a worker hands over a promise
         if (performance.now() - slice > 7) { await sleep(0); if (mine !== run) return; slice = performance.now(); }
       }
-      if (!T.hurry) await sleep(Math.max(0, G.pace(T.match.position) * PACE[settings.speed] - (performance.now() - from), settings.speed === "normal" ? Math.min(3500, stageLeft()) : 0)); // motion hook p12: at normal speed a bot waits for the dice, the raid or the capture to be seen
+      if (!T.hurry && !T.brisk) await sleep(Math.max(0, G.pace(T.match.position) * PACE[settings.speed] - (performance.now() - from), settings.speed === "normal" ? Math.min(3500, stageLeft()) : 0)); // motion hook p12: at normal speed a bot waits for the dice, the raid or the capture to be seen
     }
     if (mine === run) play(move);
   }
@@ -1112,7 +1127,7 @@ export function createTable(G) {
   list.hidden = read("capo-log") === "shut";
   fold.onclick = () => { list.hidden = !list.hidden; store("capo-log", list.hidden ? "shut" : null); drawn = -1; place(); };
   // layout hook (p12-layout): on a phone held upright the sheet keeps a set height (place) and the board does not follow it
-  new ResizeObserver(() => { document.body.style.setProperty("--ah", `${$("act").offsetHeight}px`); document.body.style.setProperty("--tray", `${Math.round($("act").getBoundingClientRect().height)}px`); }).observe($("act"));
+  new ResizeObserver(() => { document.body.style.setProperty("--ah", `${$("act").offsetHeight}px`); document.body.style.setProperty("--tray", `${Math.round($("act").getBoundingClientRect().height)}px`); column(); }).observe($("act"));
   // shell hook p10: the bar's foot, so the seats under it follow it down when the round takes two lines at larger text (table.css --bar-b)
   new ResizeObserver(() => { const r = $("bar").getBoundingClientRect(); if (!r.height) return; document.body.style.setProperty("--bar-b", `${Math.round(r.bottom)}px`); place(); }).observe($("bar"));
   $("how").onclick = rules;

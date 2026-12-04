@@ -202,7 +202,9 @@ dialog hr { border: 0; border-top: 1px solid var(--edge); margin: 6px 0 } #sheet
 #record { position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); top: 78px; width: 340px; max-height: calc(100vh - var(--ah, 300px) - 108px); display: flex; flex-direction: column; padding: 2px 4px 8px } .atlas #record { top: 180px }
 #record .head { min-height: var(--tap); padding: 0 12px; border: 0; background: none; text-align: left; font: 700 var(--fs-1) var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--accent) } #record .head::after { content: " \25B4"; content: " \25B4" / "" } #record [aria-expanded=false]::after { content: " \25BE"; content: " \25BE" / "" }
 #record ol { overflow-y: auto; padding: 0 12px 0 34px; font-size: var(--fs-2); color: var(--text-2); scrollbar-width: thin; scrollbar-color: var(--edge) transparent } #record li + li { margin-top: 3px } #record li::marker { color: var(--text-3) }
-@media (min-width: 1181px) { #logs { display: none } }
+@media (min-width: 1181px) { body:not(.logmenu) #logs { display: none } }
+/* beside a wide map (an atlas) the record stands in the move panel's column, above it (table.js column); the panel leaves it room */
+@media (min-width: 1181px) { body.atlas:not(.side) #record { left: max(16px, env(safe-area-inset-left)); right: auto } body.atlas:not(.side) #act { max-height: calc((100vh - 96px) / var(--ui-scale) - 220px) } #record.short { display: none } }
 
 /* the title: the game's name over its own board, one plate to press */
 .title { position: fixed; z-index: 4; inset: 0; overflow-y: auto; padding: max(6vh, 28px) 24px 64px max(6vw, 24px); display: flex; flex-direction: column; justify-content: safe center; gap: 14px; max-width: 540px }
