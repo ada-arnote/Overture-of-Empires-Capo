@@ -164,9 +164,11 @@ export function endScreen(x, how) {
   document.body.append(d); d.showModal();
   (d.querySelector("h2")).tabIndex = -1; d.querySelector("h2").focus({ preventScroll: true });
 }
+/** How a turn ended the game, from its receipt: "lost" (the country is gone), "won" (an ambition met), or "". */
+export const endingOf = (entry) => ((entry?.receipt || []).some((r) => r.over) ? "lost" : (entry?.receipt || []).some((r) => r.met) ? "won" : "");
 /** After a turn: the screen its receipt calls for, if any. Returns "won" or "lost" when one opened, else "". */
 export function endings(x, entry) {
-  const how = (entry.receipt || []).some((r) => r.over) ? "lost" : (entry.receipt || []).some((r) => r.met) ? "won" : "";
+  const how = endingOf(entry);
   if (how) endScreen(x, how);
   return how;
 }

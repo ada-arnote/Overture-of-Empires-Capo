@@ -19,6 +19,8 @@ export const STORE_KEY = "capo-plays-1";
 export const MOST = 200;
 
 const KEYS = new Set(NINE.map(([k]) => k));
+/** A version as this copy shows it: 0.11.1, or a beta's 0.12.0-beta.1 and a release candidate's 0.12.0-rc.1 (tools/freeze.mjs). */
+export const VERSIONS = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?:-(?:beta|rc)\.\d{1,3})?$/;
 const PLAIN = /^[\p{L}\p{N} ,.'()-]{1,40}$/u;
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
@@ -37,7 +39,7 @@ export const minutesOf = (from, to = Date.now()) => (Number.isFinite(from) ? Mat
 export function checkPlay(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) return null;
   if (!KEYS.has(p.game) || typeof p.ruleSet !== "string" || !PLAIN.test(p.ruleSet) || !int(p.seats, 1, 64) || !RESULTS.includes(p.result)) return null;
-  if (!int(p.moves, 0, 1000000) || !int(p.minutes, 0, 10080) || typeof p.version !== "string" || !/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(p.version)) return null;
+  if (!int(p.moves, 0, 1000000) || !int(p.minutes, 0, 10080) || typeof p.version !== "string" || !VERSIONS.test(p.version)) return null;
   if (typeof p.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.date) || typeof p.id !== "string" || !/^[0-9a-z]{1,13}$/.test(p.id)) return null;
   const out = { game: p.game, ruleSet: p.ruleSet, seats: p.seats, result: p.result, moves: p.moves, minutes: p.minutes, version: p.version, date: p.date, id: p.id };
   if (p.lesson === true) out.lesson = true;
