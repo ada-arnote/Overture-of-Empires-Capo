@@ -81,7 +81,7 @@ test("import: saved through the bridge (a download on the web), read back, and a
 test("import: a bundle with no map inside stops with the plain message", () => {
   const r = importBundle(inventedBundle(world, { geometry: false }), map);
   assert.equal(r.ok, false); assert.equal(r.stop, "no-map"); assert.equal(r.why, NO_MAP);
-  assert.match(NO_MAP, /needs a bundle with its map inside/);
+  assert.match(NO_MAP, /choose its world map file \(regions\.geojson\) from your own copy/);
   // a map laid out in a projection we have no inverse for stops too
   const b = copy(BUNDLE); b.data.world.projection = { type: "robinson", laidOut: true };
   assert.equal(importBundle(b, map).stop, "projection");

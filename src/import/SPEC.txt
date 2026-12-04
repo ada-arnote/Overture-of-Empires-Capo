@@ -35,7 +35,7 @@ Plain code (now):
 | `data.game.startDate` (else `gameDate`) | `start`. A date before year 0 is refused with a reason |
 | `data.game.country` | the player's country, on the report card (v1 has no field for it) |
 | `assets.regionsGeojson` + `world.regionOwnershipOverrides` | `owners`, through the matcher (section 4) |
-| no `regionsGeojson`, or `mode: "default"` | the stock world: our map's borders, never an empty map |
+| no `regionsGeojson`, or `mode: "default"` | their stock world from the player's own file (section 15); else our map's borders, never an empty map |
 | `world.polityOverrides`, `ownerCodes`, `assets.colors` | countries: ours by code or name, else the scenario's own |
 | `world.regionClaimants` | `alt.disputes.add` |
 | relations, treaties, wars (section 5) | `rel`, `treaties`, `wars`, leftover treaties as `facts` |
@@ -134,8 +134,8 @@ Files: `flow.js` (the steps, plain code), `site/importer.js` (the screen), the s
 - The player picks a `.json` bundle, or a `.zip` holding one (80 MB at most; section 14). It is read in the page and sent nowhere.
 - Our provinces: `maps/world.json` as stored, its arcs decoded to rings on our plane (Miller, 4,000 units wide).
   Who holds each province there is the `home` map. Countries that hold land are the countries `checkScenario` knows.
-- No map inside the bundle: stop, and say that an import needs a map inside for now (their stock world waits on
-  the terms check, plan 5.3, open question 11). A laid-out projection we have no inverse for stops too.
+- No map inside the bundle: stop (`no-map`), and offer a second file: the other game's world map from the player's
+  own copy (section 15). A laid-out projection we have no inverse for stops too.
 - The receipt, before saving: the report card (matched, split, not matched, countries of its own, countries dropped,
   ours no longer on the map, score; below 60 "too far from ours"), the kept, rewrite, dropped and trimmed lists,
   and the credit line in plain text. The player edits the title and blurb, then saves.
@@ -193,6 +193,28 @@ with `DecompressionStream("deflate-raw")` (browsers and Node 18+).
   `scenario.json`, then a name ending `-bundle.json`). Map assets that name a file in the zip (`{path}` or `{file}`)
   are read from it. Only the files needed are inflated.
 
+## 15. The stock world, from the player's own file (plan 5.3)
+
+Files: `bundle.js` (`readStockMap`, and `readBundle`'s `stock`), `flow.js` (`importBundle(raw, map, stock)`), the screen.
+Tests: `test/importstock.test.mjs`, on an invented stand-in made from our own map, with made-up region ids.
+
+- Most bundles have no map inside: they play on the other game's stock world, a GeoJSON file `regions.geojson`
+  (Polygon and MultiPolygon features in longitude and latitude; properties `id`, `owner`, and others not read).
+- We ship nothing of that map. The player chooses the file from their own copy of the other game. It is read in the page,
+  used for this one import, then let go: it is never stored in the scenario, never saved, never sent anywhere.
+  Why: its region ids and borders come from a boundary set whose terms forbid passing it on and commercial use.
+  So there is no table from its ids to our provinces, and no shape made from it, in this project. Only the match's
+  result reaches the scenario: owners and disputes on our own provinces.
+- Shipped text never names the other game: "the other game".
+- The file is untrusted: copied under the caps and refused key names of section 2 (notes start "world map"), then
+  the region and point caps. It must be a FeatureCollection with regions, each with a string `id` and an `owner`
+  (a name, or empty for land no one holds and the sea), and at least one owner. A bundle given in its place, or any
+  other file, is refused with a plain reason (`stop: "stock"`); the player can choose again.
+- Used only when the bundle has no map of its own. `world.regionOwnershipOverrides` win over the file's owners;
+  `world.regionClaimants` become disputes, as for a bundle's own map. The file is read as plain longitude and latitude.
+- The receipt keeps "map: the other game's stock world, from your own file; not kept", and the report card says it too
+  (`report.map: "stock-file"`).
+
 ## Open questions
 
 1. **Does capo-scenario v1 keep an unknown `credit` field on re-export?** It did not. Settled: v1 gained an
@@ -213,6 +235,8 @@ with `DecompressionStream("deflate-raw")` (browsers and Node 18+).
 10. The shelf refuses URLs. Settled (ruling 162): `https://` addresses are allowed in `credit.source` and
     `credit.licenceUrl` only, shown as plain text; switch `CREDIT_LINKS_ON_SHELF` in src/story/shelf.js.
 11. A crosswalk table for their stock world (region id to province id) needs the boundary set's terms read first.
+    For now, none: the player's own file is matched by area (section 15). Whether every hub bundle's stock world is
+    the same file, or some use an older one, is to check on real bundles.
 12. Zip bundles and maps over 4 million characters: settled. A zip is read in the page (section 14), and a map
     file inside it, named by the asset slot's `path` or `file`, is read as data. Whether real bundles name it so is to check.
 13. Zip bundles in the screen: settled (section 14).
