@@ -356,6 +356,12 @@ body.side #toast { top: calc(var(--bar-b, 56px) / var(--ui-scale) + 50px); botto
 .shelf-licence { border: 0; padding: 0; margin: 0 0 10px; display: grid; gap: 6px } .shelf-licence legend { padding: 0; margin-bottom: 4px; color: var(--text-3); font-size: var(--fs-2) }
 .shelf-licence label, .shelf-own { display: flex; gap: 10px; align-items: flex-start; color: var(--text); font-size: var(--fs-2) } .shelf-licence input, .shelf-own input { accent-color: var(--accent); margin-top: 3px; flex: none }
 .shelf-own { margin: 4px 0 8px } .shelf-steps ol { padding-left: 20px; margin: 6px 0 } .shelf-steps li { margin-bottom: 6px; font-size: var(--fs-2) }
+/* restore hook: go back to a round, and the branches kept (site/restore.js) */
+dialog .restore-list { list-style: none; padding: 0; display: grid; gap: var(--sp-2) } dialog .restore-list > li { margin: 0 }
+dialog .restore-list button.quiet { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; text-align: left }
+dialog .restore-list small { font-weight: 400; color: var(--text-2) }
+.restore-branch { display: grid; gap: 6px; padding-top: var(--sp-2); border-top: 1px solid var(--edge) } .restore-branch p { margin: 0 }
+.restore-branch .go { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap } .restore-branch .go b { margin-right: auto }
 </style>
 <link rel="icon" href="../site/icons/tent/mark.svg">
 <style>

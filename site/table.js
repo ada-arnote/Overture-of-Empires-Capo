@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
 // A game gives its rules, its board and its own move panel.
-import { Refusal, chance, compareGames, createMatch, openSave, packGame, seedState, unpackGame } from "../src/core/index.js";
+import { Refusal, chance, compareGames, createMatch, packGame, seedState, unpackGame } from "../src/core/index.js";
 import { shelve } from "../src/core/match.js";
 import { OLDER } from "../src/core/line.js";
+// restore hook: go back to a round against bots, and the branches kept; its openSave wraps the core one (shelf versions
+// included) and also reads the branches a save kept (site/restore.js)
+import { MOST as BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin as pinBranch, rename as renameBranch, restoreView, saveWith, switchTo } from "./restore.js";
 import { EMBLEMS, emblem } from "../src/map/board.js";
 import { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } from "../src/map/style.js";
 import { footer } from "./footer.js";
@@ -462,7 +465,7 @@ export function createTable(G) {
     for (const mv of T.match.list) out.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean));
     if (out.length === log.length) { log = out; drawn = -1; }
   };
-  const keep = () => { if (T.watching) return; if (T.link && !T.demo) linkGames.put(T.link.id, { game: G.key, save: T.match.save(), kinds: T.kinds, look: T.look, roles: T.link.roles, pass: T.link.pass, floor: T.link.floor, when: Date.now() }); else if (!T.demo && !lesson?.owns()) store(KEY, T.match.turn === null ? null : JSON.stringify({ save: T.match.save(), kinds: T.kinds, look: T.look })); };
+  const keep = () => { if (T.watching) return; if (T.link && !T.demo) linkGames.put(T.link.id, { game: G.key, save: T.match.save(), kinds: T.kinds, look: T.look, roles: T.link.roles, pass: T.link.pass, floor: T.link.floor, when: Date.now() }); else if (!T.demo && !lesson?.owns()) store(KEY, T.match.turn === null ? null : JSON.stringify({ save: T.match.save(), kinds: T.kinds, look: T.look, branches: packTree(T.match) })); }; // restore hook: branches, when there are any
 
   /** A tick of a real-time game: played at once, drawn without waiting, saved now and then. */
   function flow(move, salt) { // inchlive hook: a move played live in lockstep comes with the salt both browsers drew for its dice
@@ -821,8 +824,43 @@ export function createTable(G) {
     begin(T.match, T.kinds, T.link);
     toast("Taken back.");
   }
+  // ---- restore hook: go back to the start of a round, and the branches kept (site/restore.js). Against bots only. ----
+  /** The line a point or a branch is summed up by: the person's land or points, as the end chart counts them. */
+  const sumOf = (p) => { const s = p.human ?? Math.max(0, T.kinds.indexOf("you")), c = G.cellsOf(p, s), goal = G.goalOf(p); return `Your ${(G.unit || "Land").toLowerCase()}: ${G.landText ? G.landText(c, goal) : `${c} of ${goal}`}.`; };
+  const backOffer = () => (T.match ? offered({ demo: T.demo, watching: T.watching, link: !!T.link, live: T.live.on(), realtime: realtime(), lesson: !!lesson?.owns(), kinds: T.kinds }) : { ok: false, why: "" });
+  const inHand = () => real || T.match; // the finished game, while the replay viewer shows an earlier moment of it
+  function restoreSheet(at = "") {
+    if (!backOffer().ok) return;
+    const m = inHand(), again = (id) => { keep(); restoreSheet(id); };
+    sheet("Go back", restoreView({ el, m, kinds: T.kinds, sum: sumOf, back: askBack, to: toBranch, named: (id, v) => { renameBranch(m, id, v); again(`branch-name-${id}`); toast("Renamed."); }, pinned: (id, on) => { pinBranch(m, id, on); again(`branch-pin-${id}`); toast(on ? "Pinned." : "Unpinned."); } }), "Close", "wide");
+    if (at) $(at)?.focus({ preventScroll: true });
+  }
+  /** Asked once, in the sheet; the line left stays as a branch. */
+  function askBack(pt) {
+    const m = inHand(), cost = costOf(m);
+    if (cost.why) { toast(cost.why); return; }
+    const box = el("div", undefined, "stack"), go = el("button", "Go back", "main");
+    go.type = "button";
+    go.onclick = () => {
+      const r = goBack(m, pt.n, sumOf);
+      if (!r.match) { toast(r.why); return; }
+      closeSheet();
+      begin(r.match, [...T.kinds], null, -1, T.look);
+      toast(`Back at round ${pt.round}, on ${branchName(r.match)}.${r.dropped ? ` ${r.dropped} was dropped.` : ""}`);
+    };
+    box.append(el("p", `Go back to the start of round ${pt.round}? ${sumOf(pt.p)} This game stays as a branch you can return to.${cost.name ? ` ${cost.name} will be dropped: ${BRANCHES} branches at most. Pin it to keep it.` : ""}`), go);
+    sheet(`Go back to round ${pt.round}?`, box, "Not now");
+    go.focus();
+  }
+  function toBranch(id) {
+    const r = switchTo(inHand(), id, sumOf);
+    if (!r.match) { toast(r.why); return; }
+    closeSheet();
+    begin(r.match, [...T.kinds], null, -1, T.look);
+    toast(`Now on ${branchName(r.match)}, round ${r.match.position.round}.`);
+  }
   function save() {
-    saveTo("table", SAVE_NAMES.table(G.key, T.match.list.length), T.match.save(), toast);
+    saveTo("table", SAVE_NAMES.table(G.key, T.match.list.length), saveWith(real || T.match), toast); // restore hook: with its branches
   }
   function showLog() { const o = el("ol"); o.id = "log"; o.reversed = true; o.append(...log.slice().reverse().map((t) => el("li", t))); sheet("What happened", log.length ? o : el("p", "Nothing yet."), "Close", "paper"); }
   function rules() {
@@ -854,6 +892,8 @@ export function createTable(G) {
     });
     if (G.more) add(G.more.label, () => sheet(G.more.label, G.more.body(T)));
     if (!realtime()) add("Take back your last move", undo).disabled = !canUndo();
+    const goes = backOffer(); // restore hook: against bots only; else one line says why
+    if (goes.ok) add("Go back to a round", () => restoreSheet()); else if (goes.why) box.append(el("p", goes.why, "about"));
     add("Save to a file", save);
     add("Community shelf", shelf); // shelf hook
     if (T.match.list.length) add("Share to the shelf", share); // shelf hook
@@ -996,6 +1036,7 @@ export function createTable(G) {
       const s = JSON.parse(read(KEY) || "null");
       if (!s) return null;
       const { match: m } = openSave(s.save, [G.game]);
+      if (s.branches) adopt(m, s.branches); // restore hook: the branches kept with it
       // one kind a seat; a game that names its own players (real time: you, and nations the rules play) keeps as many as it named
       const seats = G.kindsOf?.(m.options)?.length ?? m.options.seats, fits = realtime(m.position) ? s.kinds?.length >= 1 : s.kinds?.length === seats;
       return Array.isArray(s.kinds) && fits && s.kinds.every((k) => k !== "away" && Object.hasOwn(WORDS, k)) ? { m, kinds: s.kinds, look: s.look || LOOK0 } : null;
