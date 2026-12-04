@@ -15,10 +15,11 @@ import { wording, skinned } from "./words.js";
 import { bannersDice } from "./motion.js";
 // legacy hook: campaigns (early), behind "Campaign (early)" in the setup
 import { campaign } from "./legacy.js";
+// p65: the feel of the game: a battle throw by throw, strength and why, lands won whole or broken, the hand, a bot's turn, the story (site/bannersview.js)
+import { SUITS, battleOf, battleText, handView, landShift, musterLine, musterParts, percent, shiftLine, storyFor, tellTurn, turnOf } from "./bannersview.js";
 
 const SEA = [68, 108, 122], LAND = [[222, 190, 150], [206, 206, 150], [228, 200, 180], [190, 206, 178], [214, 190, 200], [226, 214, 158], [196, 200, 214], [210, 180, 150], [178, 204, 200], [224, 206, 190]];
-const SUITS = ["Drum", "Horn", "Banner", "Crown"];
-let source = null, target = null, much = -1, shown = null, shownTie = false; // what is chosen, and the last dice thrown
+let source = null, target = null, much = -1, shown = null, shownTie = false, shownBattle = null; // what is chosen, and the last dice thrown (p65: and that battle, throw by throw)
 // era hook (ruling 154): which sculpted pieces stand in 3D (src/map/figures.js). Looks only: kept in this browser, never in the rules.
 const ERA_KEY = "capo-banners-era", ERA_NAMES = [["ancient", "Ancient"], ["medieval", "Medieval"], ["early", "Gunpowder"], ["industrial", "Industrial"], ["modern", "Modern"]];
 const isEra = (v) => ERA_NAMES.some(([k]) => k === v);
@@ -27,13 +28,18 @@ const setEra = (v) => { if (!isEra(v)) return; era = v; try { localStorage.setIt
 
 const legal = (T) => (T.ready() ? T.match.legal() : []);
 const keys = (list, k) => [...new Set(list.map((m) => m[k]).filter((x) => x !== undefined))];
-const percent = (n) => (n >= 995000 && n < 1000000 ? "over 99" : n > 0 && n < 5000 ? "under 1" : String(Math.round(n / 10000)));
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 
 /** What can be said about a place. */
 function about(p, i) {
   const b = boardOf(p), k = b.region[i], mine = p.owner.filter((o, c) => o === p.seat && b.region[c] === k).length;
   return `${nameOf(p, i)} is in ${b.lands[k]}: ${mine} of ${b.sizes[k]} yours, worth ${bonusOf(b, k)} a turn whole.${stands(p, i) ? ` It is ${p.owner[i] === p.seat ? "your" : `${NAMES[p.owner[i]]}'s`} only province: nobody can attack it.` : ""}`;
+}
+/** p65: what this turn brought, and why: "You get 9: 5 for land, 4 for holding the Steppe", the cards handed in this turn counted too. */
+function gotLine(T, p, g) {
+  const m = T.match, steps = m.list.length ? turnOf(m, m.list.length + 1) : [], cards = steps.filter(({ move }) => move.do === "trade").reduce((n, { before, move }) => n + setWorth(before, p.seat, move.cards), 0);
+  const parts = [...musterParts({ seat: p.seat, ...g }, p).map(([n, why]) => `${n} ${why}`), ...(cards ? [`${cards} for cards`] : [])];
+  return `${T.solo() ? "You get" : "This turn brings"} ${g.all + cards}: ${parts.join(", ")}`;
 }
 /** The moves open from what is chosen, for the phase the turn is in. */
 function offers(T) {
@@ -82,7 +88,7 @@ function showDice(T) {
   box.hidden = $("fought").hidden = !f;
   if (!f) { box.removeAttribute("aria-label"); return; }
   const them = f.was === NONE ? "the defenders" : NAMES[f.was], n = f.rolls.length, place = nameOf(T.match.position, f.to);
-  $("fought").textContent = skinned(`${n === 1 ? "One throw" : `${n} throws`}: ${NAMES[f.seat]} lost ${f.lost.attacker}, ${them} lost ${f.lost.defender}. ${place} ${f.won ? "is taken" : "holds"}.`);
+  $("fought").textContent = skinned(shownBattle ? battleText(shownBattle, NAMES, place) : `${n === 1 ? "One throw" : `${n} throws`}: ${NAMES[f.seat]} lost ${f.lost.attacker}, ${them} lost ${f.lost.defender}. ${place} ${f.won ? "is taken" : "holds"}.`); // p65: the two sides, the throws, the chance before and after
   const [A, D] = f.rolls[f.rolls.length - 1], row = (list, other, rgb, tie) => { const d = el("div"); list.forEach((n, i) => { const s = die(n, rgb, i < other.length && (n < other[i] || (n === other[i] && tie))); s.style.animationDelay = `${i * 45}ms`; d.append(s); }); return d; };
   box.setAttribute("role", "img");
   box.setAttribute("aria-label", `${n > 1 ? "The last throw: " : ""}${NAMES[f.seat]} rolled ${A.join(", ")}. ${cap(them)} rolled ${D.join(", ")}.`);
@@ -177,12 +183,14 @@ function tally(T) {
 const words = (g, p) => { const b = boardOf(p); return g.kind === "lands" ? `Hold ${g.lands.map((k) => b.lands[k]).join(" and ")} whole.` : g.kind === "share" ? `Hold ${g.many} provinces.` : g.kind === "strong" ? `Hold ${g.many} provinces with 3 or more on each.` : `Put ${NAMES[g.seat]} out. If someone else does, hold ${Math.ceil((p.owner.length * 45) / 100)} provinces.`; };
 /** The cards in hand, and the sets that can be handed in. */
 function cards(T) {
-  const p = T.match.position, s = p.seat, hand = p.hands[s], box = $("hand");
-  box.replaceChildren(...hand.map((c) => { const k = suitOf(p, c), at = c < p.owner.length ? c : -1, b = el(at < 0 ? "span" : "button", at < 0 ? "Crown: any" : `${SUITS[k]}: ${nameOf(p, at)}${p.owner[at] === s ? ", yours" : ""}`); if (at >= 0) { b.type = "button"; b.onclick = () => T.board.light([at], {}); } return b; }));
+  const p = T.match.position, s = p.seat, hand = p.hands[s], box = $("hand"), view = handView(p, s);
+  // p65: the hand at a glance: a line that counts each kind and says the best set's worth, then the cards, grouped by kind
+  const sorted = [...hand].sort((x, y) => suitOf(p, x) - suitOf(p, y) || x - y);
+  box.replaceChildren(...(hand.length ? [el("p", skinned(view.line), "handsum")] : []), ...sorted.map((c) => { const k = suitOf(p, c), at = c < p.owner.length ? c : -1, b = el(at < 0 ? "span" : "button", at < 0 ? "Crown: any" : `${SUITS[k]}: ${nameOf(p, at)}${p.owner[at] === s ? ", yours" : ""}`); b.dataset.suit = String(k); if (at >= 0) { b.type = "button"; b.onclick = () => T.board.light([at], {}); } return b; }));
   if (p.goals) { const b = el("button", "Your secret goal"); b.type = "button"; b.onclick = () => sheet("Your secret goal", el("p", `${words(p.goals[s], p)} It counts at the start of your turn.`)); box.append(b); }
   box.hidden = !box.children.length;
-  const sets = p.phase === "place" ? setsOf(p, s) : [];
-  $("trades").replaceChildren(...sets.map((list) => { const b = el("button", list.map((c) => SUITS[suitOf(p, c)]).join(", ")); b.type = "button"; b.append(el("small", `hand in for ${setWorth(p, s, list)}`)); b.onclick = () => { if (T.ready()) T.play({ do: "trade", cards: list }); }; return b; }));
+  const sets = (p.phase === "place" ? setsOf(p, s) : []).sort((x, y) => setWorth(p, s, y) - setWorth(p, s, x)); // the best set first
+  $("trades").replaceChildren(...sets.map((list, i) => { const b = el("button", list.map((c) => SUITS[suitOf(p, c)]).join(", "), i ? "" : "best"); b.type = "button"; b.append(el("small", `hand in for ${setWorth(p, s, list)}`)); b.onclick = () => { if (T.ready()) T.play({ do: "trade", cards: list }); }; return b; }));
 }
 // ---- the guided first game: Traditional on a small archipelago, against one gentle bot ----
 const has = (ev, ...kinds) => ev.some((e) => kinds.includes(e.kind));
@@ -244,6 +252,18 @@ const LESSON = {
 };
 const NICE = { forts: ["Forts", "Spend 4 of what you muster to build one. It throws one more die in defence."], leaders: ["Leaders", "Each player has one. It adds 1 to your best die where it stands, and comes back two rounds after it is lost."], capitals: ["Capitals", "Hold more than half of them at the start of your turn and you win. They add 1 to the defender's best die."], secrets: ["Secret goals", "Each player is dealt one. It counts at the start of your turn."], events: ["Seasons", "Each turn may bring a harvest or a storm that closes the crossings, for the side moving only. Unrest comes at the start of a round."] };
 
+/**
+ * p65: a turn ends. A bot's turn is told in one line: what it took and from whom, the lands it made whole, what it holds now.
+ * Only for the move just played: the log written again from the moves keeps the plain line.
+ */
+let table = null; // the table, once made: a line asked for while it is being made is the plain one
+const viewer = (T) => (T.solo() ? T.kinds.indexOf("you") : -1);
+function turnLine(e, p, plain) {
+  const T = table, m = T?.match;
+  if (!m || T.demo || m.position !== p || !m.list.length || T.kinds[e.seat] === "you") return plain;
+  const n = m.list.length, steps = turnOf(m, n), start = steps.length ? steps[0].before : m.at(n - 1);
+  return `${e.kind === "move" ? `${plain} ` : ""}${tellTurn(start, p, e.seat, NAMES)}`; // by name, so the summary since your last turn keeps it (it keeps the lines that name you)
+}
 const T = createTable({
   game: banners, key: "banners", title: "Brass and Banners", won: "The land is yours.", outOf: (p, s) => p.round > 1 && cellsOf(p, s) === 0, seats: [2, 3, 4, 5, 6], normal: 4, lengths: [], hard: true, nameOf,
   // bots do not linger: moving in and placing are quick, a fight is given time to be read
@@ -252,7 +272,8 @@ const T = createTable({
   stands: "That move stands: dice once rolled, or a card once drawn, are not taken back.", // take back stops here (table.js)
   roundText: (p) => (p.points ? `Round ${Math.min(p.round, p.rounds)} of ${p.rounds}` : ""),
   report(T) {
-    const { rows, bold } = record(T), p = T.match.position, box = el("div");
+    const { rows, bold } = record(T), p = T.match.position, box = el("div"), story = T.demo || !T.match.list.length ? [] : storyFor(T.match, NAMES);
+    if (story.length) { const t = el("div", undefined, "turned"); t.append(el("h3", "How the game turned"), ...story.map((x) => el("p", skinned(x)))); box.append(t); } // p65: under the chart of land over time
     box.append(grid(["Player", "Taken", "Lost", "Fights won", "Struck down", "Fallen", "Luck per 100 throws"], rows.map((r, s) => [NAMES[s], r.taken, r.gone, `${r.won} of ${r.fights}`, r.struck, r.fallen, signed(per100(r))]), "The battle record"));
     if (bold && bold.chance < 600000) box.append(el("p", `Boldest win: ${NAMES[bold.seat]} took ${nameOf(p, bold.at)} at ${percent(bold.chance)} in 100.`, "about"));
     return box;
@@ -288,25 +309,35 @@ const T = createTable({
     const who = NAMES[e.seat], at = (i) => nameOf(p, i);
     if (e.kind === "place") return `${who} places ${e.n} at ${at(e.at)}.`;
     if (e.kind === "fight") return `${who} attacks ${at(e.to)} from ${at(e.from)}: ${e.lost.attacker} lost, ${e.lost.defender} struck down.`; // won or not, both sides' losses are logged
-    if (e.kind === "take") return `${who} takes ${at(e.at)}${e.was === NONE ? "" : ` from ${NAMES[e.was]}`}.`;
+    if (e.kind === "take") return [`${who} takes ${at(e.at)}${e.was === NONE ? "" : ` from ${NAMES[e.was]}`}.`, ...landShift(e, p).map((x) => shiftLine(x, p, NAMES, e.seat))].join(" "); // p65: a land made whole or broken is said
     if (e.kind === "out") return `${who} is out. ${NAMES[e.by]} takes their cards.`;
     if (e.kind === "stand") return `${who} is down to ${at(e.at)}, their last province: nobody can attack it.`;
     if (e.kind === "spoils") return `${who} holds ${e.n} cards and hands in at once.`;
     if (e.kind === "claim") return `${who} claims ${at(e.at)}.`;
-    if (e.kind === "trade") return `${who} hands in a set for ${e.n}.`;
+    if (e.kind === "trade") return `${who} hands in ${e.cards ? `${e.cards.map((c) => SUITS[suitOf(p, c)]).join(", ")}` : "a set"} for ${e.n}.`; // p65: the set, and what it brought
     if (e.kind === "fort") return `${who} builds a fort at ${at(e.at)}.`;
     if (e.kind === "leader") return `${who}'s leader returns at ${at(e.at)}.`;
     if (e.kind === "leaderlost") return `${who}'s leader is driven off.`;
     if (e.kind === "ready") return "Everything is in place.";
     if (e.kind === "event") return e.what === "harvest" ? "A good harvest: 2 more for the side whose turn it is." : e.what === "storm" ? "Storms: the side whose turn it is cannot cross water this turn." : `Unrest: ${at(e.at)} leaves ${who}.`;
-    if (e.kind === "move") return `${who} moves ${e.n} from ${at(e.from)} to ${at(e.to)}.`;
-    if (e.kind === "done") return `${who} ends the turn.`;
+    if (e.kind === "move") return turnLine(e, p, `${who} moves ${e.n} from ${at(e.from)} to ${at(e.to)}.`);
+    if (e.kind === "done") return turnLine(e, p, `${who} ends the turn.`);
+    if (e.kind === "muster") return musterLine(e, p, NAMES, table ? viewer(table) : -1); // p65: what a turn brings, and why
     if (e.kind === "score") return e.last ? `${who} scores ${e.n} at the end: ${e.all} points.` : `${who} scores ${e.n}: ${e.all} points.`;
     return "";
   },
-  seen(T, events) { for (const e of events) if (e.kind === "fight") { shown = e; shownTie = terms(T.match.position, e.from, e.to).tie === "both"; showDice(T); onMap(T, e); } else if (e.kind === "muster") { shown = null; if (!T.demo) showDice(T); } campaign.seen(T, events); }, // legacy hook: a campaign game is recorded as it ends
+  seen(T, events) {
+    const n = T.match.list.length, before = n && !T.demo ? T.match.at(n - 1) : null;
+    for (const e of events) {
+      if (e.kind === "fight") { shown = e; shownBattle = before ? battleOf(before, e) : null; shownTie = terms(T.match.position, e.from, e.to).tie === "both"; showDice(T); onMap(T, e); } else if (e.kind === "muster") { shown = shownBattle = null; if (!T.demo) showDice(T); }
+      // p65: a bot's fight that took nothing, and its move, are marked at the edge when out of sight (a take is marked by the table)
+      if (!T.demo && !T.human() && ((e.kind === "fight" && !e.won) || e.kind === "move")) T.offView?.([e.to], RGB[e.seat], NAMES[e.seat]);
+    }
+    campaign.seen(T, events); // legacy hook: a campaign game is recorded as it ends
+  },
+  quiet: (T, e) => e.kind === "muster" && T.kinds[e.seat] !== "you", // p65: what a bot's turn brings goes to the log only
   next: (T) => campaign.next(T), summary: (T) => campaign.summary(T), // legacy hook: the end screen's way back to the campaign
-  fresh(T) { source = target = null; much = -1; shown = null; showDice(T); showBag(T); },
+  fresh(T) { source = target = null; much = -1; shown = shownBattle = null; showDice(T); showBag(T); },
   order: (events) => events.flatMap((e) => (e.kind === "take" ? [e.at] : [])),
   board(T, stage) {
     const p = T.match.position, b = boardOf(p), picture = areaPicture(b.fine, b.of, b.mid, b.flat ? 11 : 26, b.flat), middle = (k) => { const list = b.mid.filter((_, i) => b.region[i] === k).map((i) => picture.at[i]); return [list.reduce((n, x) => n + x[0], 0) / list.length, list.reduce((n, x) => n + x[1], 0) / list.length]; };
@@ -317,6 +348,7 @@ const T = createTable({
       return [[x, [2, (x[1] + y[1]) / 2]], [y, [picture.w - 2, (x[1] + y[1]) / 2]]]; // round the back of the world
     });
     document.body.classList.toggle("atlas", b.flat);
+    T.motionHints = { say: skinned, battle: battleOf, percent, shift: landShift, parts: musterParts, board: boardOf, bonus: bonusOf, suits: SUITS, suitOf }; // p65: the battle, lands and strength, for the motion (site/motion.js)
     return hexBoard(T, stage, {
       reading: { places: b.mid.map((_, i) => ({ at: i, text: nameOf(p, i) })) }, // reading hook (p10-reading): each province's name, where there is room, and under the pointer
       era, // figures hook: which sculpted pieces stand in 3D (src/map/figures.js); era hook: the player's choice
@@ -341,7 +373,7 @@ const T = createTable({
     const g = muster(p, p.seat);
     cards(T);
     const must = p.phase === "place" && p.hands[p.seat].length >= HAND && setsOf(p, p.seat).length > 0;
-    $("info").textContent = skinned(must ? "You hold five cards or more. Hand in a set first." : p.phase === "claim" ? (source === null ? "Choose an empty province, on the map or in the list." : about(p, source)) : p.phase === "setup" ? (source === null ? `${p.reserve[p.seat]} left to set out, five at a time. Choose a province of yours, on the map or in the list.` : about(p, source)) : p.phase === "place" ? (source === null ? (p.took ? "Place what the cards brought, then attack on." : `${g.base ? `${g.base} to begin, ` : ""}${g.land} for land${g.lands ? `, ${g.lands} for whole lands` : ""}${g.event ? ", 2 for the harvest" : ""}`) + `.${p.points && p.round > 1 && !p.took ? ` You scored ${gain(p, p.seat)} for what you held.` : ""} Choose a province of yours, on the map or in the list.` : about(p, source))
+    $("info").textContent = skinned(must ? "You hold five cards or more. Hand in a set first." : p.phase === "claim" ? (source === null ? "Choose an empty province, on the map or in the list." : about(p, source)) : p.phase === "setup" ? (source === null ? `${p.reserve[p.seat]} left to set out, five at a time. Choose a province of yours, on the map or in the list.` : about(p, source)) : p.phase === "place" ? (source === null ? (p.took ? "Place what the cards brought, then attack on." : gotLine(T, p, g)) + `.${p.points && p.round > 1 && !p.took ? ` You scored ${gain(p, p.seat)} for what you held.` : ""} Choose a province of yours, on the map or in the list.` : about(p, source))
       : p.phase === "occupy" ? "One has moved in. How many more?"
         : fight ? `${p.str[source] - 1} against ${p.str[target]}. If you keep rolling, ${percent(odds(p, source, target))} in 100 to take it, at a likely cost of ${Math.round(toll(p, source, target) / 1000)}.`
           : target !== null ? "Moving ends your turn." : source !== null ? about(p, source) : "Choose a province of yours, then where to: on the map or in the lists.");
@@ -428,4 +460,5 @@ const T = createTable({
     ];
   },
 });
+table = T;
 campaign.mount(T); // legacy hook
