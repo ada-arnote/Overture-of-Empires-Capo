@@ -656,3 +656,29 @@ test("fronts: each attack between two nations is drawn along the border it is fo
   const mine = list.findIndex((f) => f.by === 0 || f.to === 0);
   if (mine >= 0) assert.ok(list.slice(0, mine).every((f) => f.by === 0 || f.to === 0), "yours first");
 });
+test("borders: your border with each neighbour, your cell then theirs, empty land as NONE, sea and other people's borders left out", async () => {
+  const { bordersAlong } = await import("../site/inchfronts.js");
+  const { p, b } = ticked({}, 200, "edges");
+  const list = bordersAlong(p, b, 0), want = new Set();
+  for (const i of b.dry) if (p.owner[i] === 0) for (const m of b.near[i]) if (b.land[m] && p.owner[m] !== 0) want.add(p.owner[m]);
+  assert.ok(list.length > 0);
+  assert.deepEqual(new Set(list.map((e) => e.to)), want);
+  for (const e of list) {
+    assert.ok(e.pairs.length > 0 && e.pairs.length / 2 <= e.cells && e.pairs.length <= 800);
+    for (let j = 0; j < e.pairs.length; j += 2) { assert.equal(p.owner[e.pairs[j]], 0); assert.equal(p.owner[e.pairs[j + 1]], e.to); assert.ok(b.land[e.pairs[j + 1]]); assert.ok(b.near[e.pairs[j]].includes(e.pairs[j + 1])); }
+  }
+  assert.deepEqual(bordersAlong({ ...p, land: p.land.map(() => 0) }, b, 0), [], "no land, no borders");
+});
+test("land moved: the cells you took, by whom they were held, and the cells you lost, to whom; nothing across games or back in time", async () => {
+  const { landMoved } = await import("../site/inchfronts.js");
+  const { p: a, b, d } = ticked({}, 150, "moved");
+  let z = a;
+  while (z.tick < 170) z = liveApply(z, b, { do: "tick", n: 1 }, d).position;
+  const { took, lost } = landMoved(a, z, 0);
+  let gained = 0, gone = 0;
+  for (let i = 0; i < a.owner.length; i++) { if (a.owner[i] !== 0 && z.owner[i] === 0) gained++; if (a.owner[i] === 0 && z.owner[i] !== 0) gone++; }
+  assert.equal([...took.values()].reduce((n, c) => n + c.length, 0), gained);
+  assert.equal([...lost.values()].reduce((n, c) => n + c.length, 0), gone);
+  for (const [from, cells] of took) for (const c of cells) { assert.equal(a.owner[c], from); assert.equal(z.owner[c], 0); }
+  assert.equal(landMoved(z, a, 0).took.size, 0, "back in time says nothing");
+});

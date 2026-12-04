@@ -75,7 +75,7 @@ function arc() {
     const ages = agesOf(p);
     if (p.ages && (p.tick === ages[1] || p.tick === ages[2])) a[p.tick === ages[1] ? "top2" : "top3"] = Math.round((100 * p.land[top(p)]) / wetOf(p));
   };
-  a.done = (p) => ({ lead60: a.lead60 === p.over.winners[0], lead120: a.lead120 === p.over.winners[0], top2: a.top2, top3: a.top3 });
+  a.done = (p) => ({ lead60: a.lead60 === p.over.winners[0], lead120: a.lead120 === p.over.winners[0], first60: a.lead60, top2: a.top2, top3: a.top3 });
   return a;
 }
 
@@ -132,6 +132,12 @@ const arcLine = (rs) => {
   return `length ${[0.1, 0.25, 0.5, 0.75, 0.9].map((f) => clock(at(ends, f))).join(" / ")}; in 8 to 12 min ${pc(ends.filter((t) => t >= 960 && t <= 1440).length, rs.length)}; leader at 1:00 wins ${pc(rs.filter((r) => r.lead60).length, rs.length)}, at 2:00 ${pc(rs.filter((r) => r.lead120).length, rs.length)}; Age II reached ${pc(a2.length, rs.length)} (top ${median(a2.map((r) => r.top2))}%, open ${pc(a2.filter((r) => r.top2 < 40).length, rs.length)}), Age III ${pc(a3.length, rs.length)} (top ${median(a3.map((r) => r.top3))}%, open ${pc(a3.filter((r) => r.top3 < 40).length, rs.length)})`;
 };
 
+/** The opening, for the scripted player: how often it led the land at 1:00, and how often it won when it did and when it did not. */
+const youLine = (rs) => {
+  const led = rs.filter((r) => r.first60 === 0), not = rs.filter((r) => r.first60 !== 0);
+  return `led at 1:00 in ${pc(led.length, rs.length)}; won ${pc(led.filter((r) => r.won).length, led.length)} of those, ${pc(not.filter((r) => r.won).length, not.length)} of the rest (${not.filter((r) => r.won).length} of ${not.length})`;
+};
+
 async function pool(jobs, workers) {
   const out = Array(jobs.length);
   let next = 0;
@@ -156,7 +162,7 @@ else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).h
     console.log("|---|---|---|---|---|---|---|---|---|---|---|---|");
     for (const who of whos) for (const rivals of tiers) {
       const rs = await pool(Array.from({ length: games }, (_, i) => ({ who, rivals, map, i, tune: tuned })), workers), won = rs.filter((r) => r.won), outs = rs.filter((r) => r.outAt >= 0), hit = rs.filter((r) => r.attacked >= 0);
-      arcs.push(`${who} ${rivals}: ${arcLine(rs)}`);
+      arcs.push(`${who} ${rivals}: ${arcLine(rs)}`, `  you: ${youLine(rs)}`);
       console.log(`| ${who} | ${rivals} | ${games} | ${pc(won.length, games)} | ${won.length ? clock(median(won.map((r) => r.end))) : "-"} | ${pc(outs.length, games)} | ${outs.length ? clock(median(outs.map((r) => r.outAt))) : "-"} | ${pc(rs.filter((r) => r.alive60).length, games)} | ${median(rs.map((r) => r.land30))} | ${pc(rs.filter((r) => r.open30).length, games)} | ${hit.length ? clock(median(hit.map((r) => r.attacked))) : "-"} | ${pc(rs.filter((r) => r.lost > 0).length, games)} |`);
     }
     console.log("");
