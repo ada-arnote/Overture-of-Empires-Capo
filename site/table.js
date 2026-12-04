@@ -19,6 +19,8 @@ import { hail, stageLeft, stir } from "./motion.js";
 import { liveLink } from "./livelink.js";
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
 import { shareView, shelfView } from "./community.js";
+// carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
+import { exportPart } from "./carry.js";
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
 import { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } from "./target.js";
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
@@ -883,6 +885,7 @@ export function createTable(G) {
     row("Text size", ...bind("text"), CHOICES.text);
     // daylight or lamplight, kept in this browser for every table game (the front page has one dark blue)
     row("Light", () => read(THEME) || "system", (v) => { store(THEME, v === "system" ? null : v); if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v; }, [["system", "Follow the system"], ["light", "Daylight"], ["dark", "Lamplight"]]);
+    box.append(el("hr"), ...exportPart(document, toast)); // carry hook
     return box;
   }
   function aboutTab() {

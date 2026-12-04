@@ -14,6 +14,7 @@ import { makeBridge } from "./bridge.js";
 import { VERSION } from "./config.js";
 import { guard } from "./guard.js";
 import { CONTINUE, SAVE_ID, whenWords } from "./savelist.js";
+import { bringPart } from "./carryin.js";
 
 const PLAY = "../play/";
 
@@ -213,5 +214,9 @@ if (globalThis.document?.getElementById("app")) {
   try { store = globalThis.localStorage; } catch { /* storage is off: nothing in progress can be read */ }
   // the story game's country by name, from the map it is played on; only fetched when a story game is in progress
   const countries = () => fetch("../maps/world.json").then((r) => (r.ok ? r.json() : null)).then((w) => w?.countries || {});
-  gather(makeBridge(), store, countries).then((d) => show(document, d));
+  const b = makeBridge(), $ = (id) => document.getElementById(id);
+  const fill = () => gather(b, store, countries).then((d) => { $("play").before($("go")); show(document, d); });
+  // carry hook: Bring in games from the website, under Continue (site/carryin.js); Help, About links here with #bring
+  const part = bringPart($("bring"), { store, b, names: countries, done: fill });
+  fill().then(() => { if (location.hash === "#bring") { $("bring").scrollIntoView(); part.start.focus(); } });
 }

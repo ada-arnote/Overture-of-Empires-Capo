@@ -88,6 +88,7 @@ export function show(doc, d) {
   if (!d.app) return;
   $("window-keys").replaceChildren(el(doc, "h3", "The window"), keyList(doc, WINDOW_KEYS, d.mac));
   $("window-keys").hidden = false;
+  if ($("carry")) $("carry").hidden = false; // carry hook: in the app, the way to Home's Bring in games from the website
   $("details").textContent = detailsLine(d.app, d.ua);
   $("close").hidden = false;
   const u = updateBox(d.update);
