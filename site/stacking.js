@@ -9,7 +9,8 @@ import { PUZZLES, optionOf } from "../src/games/stacking/puzzles.js";
 import { createMatch } from "../src/core/index.js";
 import { $, NAMES, RGB, createTable, el, radio, toast } from "./table.js";
 import { stackBoard } from "./stackboard.js";
-import { ask, work } from "./stackhelp.js";
+import { ask, slowly, work } from "./stackhelp.js";
+import { hintBot } from "./oldrules.js";
 import { say as spoken } from "./words.js";
 
 let from = null, pick = null, seen = -1, told = null; // from: a cell, "d1".."d4" a pouch kind to drop, "p0".."p4" a kind to place, "swap" or "stop"; pick: the chosen move's key; seen: the stack in the strip; told: a hint
@@ -94,15 +95,19 @@ function tower(T) {
 }
 const pouchText = (p, s) => p.pouch[s].flatMap((n, k) => (n ? [`${n} ${KINDS[k]}${n > 1 ? "s" : ""}`] : [])).join(", ") || "empty";
 
-/** Hints are for a game against bots on this device. */
-const hints = (T) => T.solo() && !T.link && T.kinds.some((k) => k !== "you" && k !== "away");
+/** Hints are for a game against bots on this device. In a game at an older version, its frozen bot hints, here on the page
+ *  (the worker holds today's bot), or nothing does when that version had no hints (rules shelf). */
+const hinter = (T) => hintBot(T.match.game, stacking, { hinting }, ["hinting"]);
+const hints = (T) => T.solo() && !T.link && T.kinds.some((k) => k !== "you" && k !== "away") && !!hinter(T);
 async function hint(T) {
+  const B = hinter(T);
+  if (!B) return;
   const p = T.match.position, at = T.match.list.length, seed = (at * 7919 + 13) >>> 0;
   $("hint").disabled = true;
   told = { at, text: "Thinking..." };
   $("told").textContent = told.text;
   let got = null;
-  try { got = await work({ kind: "hint", p, seed }, () => hinting(p, seed)); } catch { got = null; }
+  try { got = await (B.hinting === hinting ? work({ kind: "hint", p, seed }, () => hinting(p, seed)) : slowly(B.hinting(p, seed))); } catch { got = null; }
   if (!T.match || T.match.list.length !== at || !T.ready()) return;
   if (!got) { told = { at, text: "No hint here." }; T.refresh(); return; }
   from = sourceOf(got.move); pick = keyOf(got.move); if (got.move.to >= 0) seen = got.move.to;

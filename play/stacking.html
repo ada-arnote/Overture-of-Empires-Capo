@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7wJJ+nPLyNScJU1+Z/k1eYiIu3o49Aib4JYiLl9sCEg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YVytMX6+1RPvi0BrXo+U141CePQoaDA8pPXz7UVzEhc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The stacking game (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5181,7 +5181,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "ad87e45a";
+const BUILD = "d3bd7eac";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7563,6 +7563,38 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
+$m[57] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A table game open at an older version of its rules (the rules shelf, src/shelf): its hints come from the bot frozen beside
+// that version (game.frozen.bot), or there are none when that version had none; and How to play says it may describe the newer version.
+
+/** True when the game on the table is at an older version than the page's own. */
+const olderThan = (game, today) => !!game && !!today && game !== today && game.version !== today.version;
+
+/** The bot that gives hints for the game on the table: the page's own for today's version; for an older one, the bot frozen
+ *  beside its rules when it has every part the hint needs (needs: its function names); otherwise null, and there is no hint. */
+function hintBot(game, today, bot, needs) {
+  if (!olderThan(game, today)) return bot;
+  const old = game.frozen?.bot;
+  return old && needs.every((k) => typeof old[k] === "function") ? old : null;
+}
+
+/** The line at the top of How to play in an older game, or "" in today's. */
+const oldNote = (game, today) => (olderThan(game, today) ? `This game uses version ${game.version} of the rules; some of this help describes the newer version.` : "");
+
+/** How to play's body, with the note above it when the game on the table is older (site/table.js rules). */
+function withOldNote(body, game, today) {
+  const text = oldNote(game, today);
+  if (!text) return body;
+  const box = document.createElement("div"), p = document.createElement("p");
+  p.className = "about";
+  p.textContent = text;
+  box.append(p, body);
+  return box;
+}
+
+$x.olderThan = olderThan; $x.hintBot = hintBot; $x.oldNote = oldNote; $x.withOldNote = withOldNote;
+return $x; })({});
 $m[20] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
@@ -7595,6 +7627,7 @@ const { exportPart } = $m[51];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
 const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[53];
 const { offerApp } = $m[56];
+const { withOldNote } = $m[57];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 const { wording, wordingReady } = $m[38];
 
@@ -8433,7 +8466,7 @@ function createTable(G) {
   function rules() {
     const u = el("ul"), kin = G.family || familyLine(G.key);
     u.append(...G.rules(T.demo ? setup.style === "classic" : T.match.position.classic, T.demo ? null : T.match.position).map((t) => el("li", t)));
-    sheet("How to play", kin ? (() => { const box = el("div"); box.append(u, el("p", kin, "about")); return box; })() : u, "Close", "paper");
+    sheet("How to play", withOldNote(kin ? (() => { const box = el("div"); box.append(u, el("p", kin, "about")); return box; })() : u, T.demo ? null : T.match.game, G.game), "Close", "paper"); // rules shelf: a note atop an older game's help
   }
   /** One menu, the same in every table game: Game, Settings, Link play, About. */
   function menu(at = tab) {
@@ -8748,7 +8781,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[58] = (($x) => {
+$m[59] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game's stones for the lit table, made in code with the kit (our own work). Every stone sits on a pewter base
 // ring with one, two or three dark notches for its tier, repeated round the ring so its height reads from any side; above it,
@@ -8812,7 +8845,7 @@ function stoneModels() {
 
 $x.RISE = RISE; $x.stoneModels = stoneModels;
 return $x; })({});
-$m[57] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game's boards. A lit table on the shared 3D layer (src/map/board.js) with turned stones (src/map/stones.js),
 // where every stone carries notches for its tier and only the top stone shows its kind; and a flat board drawn as a picture,
@@ -8822,7 +8855,7 @@ $m[57] = (($x) => {
 const { COURIER, KINDS, LODE, SLINGER, WARDEN, boardOf, kindOf, nameOf, ownerOf, sideOf } = $m[11];
 const { canDraw, createBoard } = $m[22];
 const { STYLES, STYLE_KEY } = $m[28];
-const { stoneModels } = $m[58];
+const { stoneModels } = $m[59];
 const { RGB } = $m[20];
 
 const NS = "http://www.w3.org/2000/svg", S = 30, W = Math.sqrt(3) * S;
@@ -9022,7 +9055,7 @@ function stackBoard(T, stage, o) {
 
 $x.ink = ink; $x.mark = mark; $x.stackBoard = stackBoard;
 return $x; })({});
-$m[59] = (($x) => {
+$m[60] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game's helper in a worker (site/stackbot.js): the bots from step 3 up, hints and reviews think there, held to
 // counts of positions, so the result is the same as on the page. A page that cannot start a worker (opened as a file, an
@@ -9082,8 +9115,9 @@ const { askOf, choose, deciding, hinting, reviewing, thinking: plan } = $m[12];
 const { PUZZLES, optionOf } = $m[14];
 const { createMatch } = $m[15];
 const { $, NAMES, RGB, createTable, el, radio, toast } = $m[20];
-const { stackBoard } = $m[57];
-const { ask, work } = $m[59];
+const { stackBoard } = $m[58];
+const { ask, slowly, work } = $m[60];
+const { hintBot } = $m[57];
 const { say: spoken } = $m[38];
 
 let from = null, pick = null, seen = -1, told = null; // from: a cell, "d1".."d4" a pouch kind to drop, "p0".."p4" a kind to place, "swap" or "stop"; pick: the chosen move's key; seen: the stack in the strip; told: a hint
@@ -9168,15 +9202,19 @@ function tower(T) {
 }
 const pouchText = (p, s) => p.pouch[s].flatMap((n, k) => (n ? [`${n} ${KINDS[k]}${n > 1 ? "s" : ""}`] : [])).join(", ") || "empty";
 
-/** Hints are for a game against bots on this device. */
-const hints = (T) => T.solo() && !T.link && T.kinds.some((k) => k !== "you" && k !== "away");
+/** Hints are for a game against bots on this device. In a game at an older version, its frozen bot hints, here on the page
+ *  (the worker holds today's bot), or nothing does when that version had no hints (rules shelf). */
+const hinter = (T) => hintBot(T.match.game, stacking, { hinting }, ["hinting"]);
+const hints = (T) => T.solo() && !T.link && T.kinds.some((k) => k !== "you" && k !== "away") && !!hinter(T);
 async function hint(T) {
+  const B = hinter(T);
+  if (!B) return;
   const p = T.match.position, at = T.match.list.length, seed = (at * 7919 + 13) >>> 0;
   $("hint").disabled = true;
   told = { at, text: "Thinking..." };
   $("told").textContent = told.text;
   let got = null;
-  try { got = await work({ kind: "hint", p, seed }, () => hinting(p, seed)); } catch { got = null; }
+  try { got = await (B.hinting === hinting ? work({ kind: "hint", p, seed }, () => hinting(p, seed)) : slowly(B.hinting(p, seed))); } catch { got = null; }
   if (!T.match || T.match.list.length !== at || !T.ready()) return;
   if (!got) { told = { at, text: "No hint here." }; T.refresh(); return; }
   from = sourceOf(got.move); pick = keyOf(got.move); if (got.move.to >= 0) seen = got.move.to;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bcS/1GOZK9f4kC7+6PAllFEa842b+Dk6HaO0g9V+CbM='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dPj/oPrLR5TqhHyPOhreLGV6msw6SkqdVmfIp9/+Gxo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Hedge and Highway (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4352,7 +4352,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "3623bdd1";
+const BUILD = "e79dbf91";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6734,6 +6734,38 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
+$m[56] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A table game open at an older version of its rules (the rules shelf, src/shelf): its hints come from the bot frozen beside
+// that version (game.frozen.bot), or there are none when that version had none; and How to play says it may describe the newer version.
+
+/** True when the game on the table is at an older version than the page's own. */
+const olderThan = (game, today) => !!game && !!today && game !== today && game.version !== today.version;
+
+/** The bot that gives hints for the game on the table: the page's own for today's version; for an older one, the bot frozen
+ *  beside its rules when it has every part the hint needs (needs: its function names); otherwise null, and there is no hint. */
+function hintBot(game, today, bot, needs) {
+  if (!olderThan(game, today)) return bot;
+  const old = game.frozen?.bot;
+  return old && needs.every((k) => typeof old[k] === "function") ? old : null;
+}
+
+/** The line at the top of How to play in an older game, or "" in today's. */
+const oldNote = (game, today) => (olderThan(game, today) ? `This game uses version ${game.version} of the rules; some of this help describes the newer version.` : "");
+
+/** How to play's body, with the note above it when the game on the table is older (site/table.js rules). */
+function withOldNote(body, game, today) {
+  const text = oldNote(game, today);
+  if (!text) return body;
+  const box = document.createElement("div"), p = document.createElement("p");
+  p.className = "about";
+  p.textContent = text;
+  box.append(p, body);
+  return box;
+}
+
+$x.olderThan = olderThan; $x.hintBot = hintBot; $x.oldNote = oldNote; $x.withOldNote = withOldNote;
+return $x; })({});
 $m[19] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
@@ -6766,6 +6798,7 @@ const { exportPart } = $m[50];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
 const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[52];
 const { offerApp } = $m[55];
+const { withOldNote } = $m[56];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 const { wording, wordingReady } = $m[37];
 
@@ -7604,7 +7637,7 @@ function createTable(G) {
   function rules() {
     const u = el("ul"), kin = G.family || familyLine(G.key);
     u.append(...G.rules(T.demo ? setup.style === "classic" : T.match.position.classic, T.demo ? null : T.match.position).map((t) => el("li", t)));
-    sheet("How to play", kin ? (() => { const box = el("div"); box.append(u, el("p", kin, "about")); return box; })() : u, "Close", "paper");
+    sheet("How to play", withOldNote(kin ? (() => { const box = el("div"); box.append(u, el("p", kin, "about")); return box; })() : u, T.demo ? null : T.match.game, G.game), "Close", "paper"); // rules shelf: a note atop an older game's help
   }
   /** One menu, the same in every table game: Game, Settings, Link play, About. */
   function menu(at = tab) {
@@ -7919,7 +7952,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[56] = (($x) => {
+$m[57] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The flat square board for the tile game (its first look): every tile painted in code from its features, the tile in
 // hand held over its place as a ghost, the places it fits outlined, stewards in their seats' colours. Drag to move,
@@ -8170,7 +8203,7 @@ function squareBoard(T, stage, o) {
 
 $x.anchorOf = anchorOf; $x.turned = turned; $x.TINTS = TINTS; $x.wedges = wedges; $x.paintTile = paintTile; $x.tilePicture = tilePicture; $x.plate = plate; $x.cellCode = cellCode; $x.cellOf = cellOf; $x.squareBoard = squareBoard;
 return $x; })({});
-$m[58] = (($x) => {
+$m[59] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // tile hook: the tile game's models for the tabletop look, made in code with the geometry kit (our own work). Each tile
 // kind is one model: a bevelled slab of meadow with its lanes as raised cobbled strips, its towns as walled plateaus with
@@ -8332,7 +8365,7 @@ function spotOf(K, f, r) {
 
 $x.TILE_PAL = TILE_PAL; $x.TOP = TOP; $x.tileModels = tileModels; $x.shapesOf = shapesOf; $x.spotOf = spotOf;
 return $x; })({});
-$m[57] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // tile hook: the tile game's board. The tabletop look stands every tile on the table as a model of its own, drawn by the
 // shared 3D layer (src/map: the camera, the mesh layer with its lamp and shadows, the geometry kit), with the stewards as
@@ -8341,9 +8374,9 @@ $m[57] = (($x) => {
 const { Camera } = $m[22];
 const { Meshes } = $m[24];
 const { wear } = $m[27];
-const { TILE_PAL, TOP, shapesOf, spotOf, tileModels } = $m[58];
+const { TILE_PAL, TOP, shapesOf, spotOf, tileModels } = $m[59];
 const { KINDS } = $m[10];
-const { TINTS, cellOf, plate, squareBoard, wedges } = $m[56];
+const { TINTS, cellOf, plate, squareBoard, wedges } = $m[57];
 
 const U = 64, TILT = (40 * Math.PI) / 180, NEAR = 0.5, KEY_SLOW = "capo-3d-slow";
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -8568,10 +8601,11 @@ const { choose, explain, thinking } = $m[12];
 const { meadows, traps } = $m[13];
 const { chance, createMatch, seedState } = $m[14];
 const { $, NAMES, createTable, el, radio, sheet, toast } = $m[19];
-const { anchorOf, cellCode, tilePicture, turned } = $m[56];
+const { anchorOf, cellCode, tilePicture, turned } = $m[57];
 // tile hook: the tabletop look on the shared 3D layer, with the flat board as its fallback
-const { tileBoard } = $m[57];
+const { tileBoard } = $m[58];
 const { say } = $m[37];
+const { hintBot } = $m[56];
 
 const FEATURE = { lane: "lane", town: "town", meadow: "meadow", well: "well" };
 /** The placement being put together: which tile of the row, where, turned how, and a steward or none. */
@@ -8631,13 +8665,16 @@ function* thinkingWhy(p, dice, tier) {
   return m;
 }
 /** Suggest a move: the hard bot's choice for your tile, put together in the panel for you to lay or change. */
+// rules shelf: in a game at an older version, that version's frozen bot suggests, or nothing does when it had no suggestions
+const hinter = (T) => hintBot(T.match.game, tile, { choose, explain }, ["choose", "explain"]);
 function hint(T) {
-  if (!T.ready()) return;
-  const p = T.match.position, m = choose(p, chance(seedState(`hint/${T.match.seed}/${T.match.list.length}`)), "hard");
+  const B = T.ready() && hinter(T);
+  if (!B) return;
+  const p = T.match.position, m = B.choose(p, chance(seedState(`hint/${T.match.seed}/${T.match.list.length}`)), "hard");
   pick = m.pick; at = m.at; rot = m.rot; put = m.put;
   T.refresh();
   $("do").focus({ preventScroll: true }); // Enter then lays it
-  toast(`Suggested. ${explain(p, m, NAMES, true)}`);
+  toast(`Suggested. ${B.explain(p, m, NAMES, true)}`);
 }
 const has = (ev, kind, test = () => true) => ev.some((e) => e.kind === kind && test(e));
 /** The first lit place, as the coach's cell. */
@@ -8756,6 +8793,7 @@ const TABLE = createTable({
     $("meadows").textContent = tint ? "Hide meadows" : "Show meadows";
     $("meadows").setAttribute("aria-pressed", String(tint));
     $("meadows").onclick = () => toggleMeadows(T);
+    $("hint").hidden = !hinter(T);
     $("hint").onclick = () => hint(T);
     $("spin").disabled = ways.length < 2;
     $("spin").onclick = () => spin(T);
@@ -8777,7 +8815,7 @@ const TABLE = createTable({
   keys(T, k, e) {
     if (k === "r") spin(T);
     else if (k === "m" && T.match.position.rule.meadows) toggleMeadows(T);
-    else if (k === "h") hint(T);
+    else if (k === "h" && !$("hint").hidden) hint(T);
     else if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.id !== "do")) { e.preventDefault(); $("do").click(); }
   },
   rules: (_, p) => { const r = p?.rule || Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])); return [

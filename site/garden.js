@@ -6,6 +6,7 @@
 import { chance, seedState } from "../src/core/index.js";
 import { KINDS, NONE, PLANTS, SWITCHES, boardOf, garden, hedgesOf, linksOf, meterOf, nameOf, pouchOf, scoreOf, shiftsFrom } from "../src/games/garden/rules.js";
 import { choose, explain, thinking } from "../src/games/garden/bot.js";
+import { hintBot } from "./oldrules.js";
 import { $, NAMES, createTable, el, radio, toast } from "./table.js";
 import { plantMark } from "./gardenboard.js";
 import { gardenTable } from "./garden3d.js";
@@ -55,9 +56,12 @@ function dial(k) {
 }
 
 /** The hard bot's move for the gardener to move, read a little at a time so the page stays live. It is shown and chosen, never played for you. */
+// rules shelf: in a game at an older version, that version's frozen bot hints, or nothing does when it had no hints
+const hinter = (T) => hintBot(T.match.game, garden, { thinking, explain }, ["thinking", "explain"]);
 function hint(T) {
-  if (!T.ready() || hints.busy) return;
-  const m0 = T.match, len = m0.list.length, p = m0.position, t = thinking(p, chance(seedState(`hint/${m0.seed}/${len}`)), "hard"), b = $("hint");
+  const B = !hints.busy && T.ready() && hinter(T);
+  if (!B) return;
+  const m0 = T.match, len = m0.list.length, p = m0.position, t = B.thinking(p, chance(seedState(`hint/${m0.seed}/${len}`)), "hard"), b = $("hint");
   if (hints.match !== m0) hints = { match: m0, n: 0, at: -1, busy: false };
   hints.busy = true; b.disabled = true; b.textContent = "Thinking";
   const stop = () => { hints.busy = false; b.disabled = false; b.textContent = "Hint"; };
@@ -71,7 +75,7 @@ function hint(T) {
       hints.n += 1; hints.at = len;
       if (m.do === "sow") { source = `k${m.kind}`; where = m.to; } else if (m.do === "shift") { source = `c${m.from}`; where = m.to; }
       T.refresh();
-      toast(`Hint ${hints.n}: ${explain(p, m)}${m.do === "swap" ? " Press Swap sides." : m.do === "skip" ? " Press Let the free sow go." : m.do === "pass" ? "" : " Chosen: press the button to play it."}`);
+      toast(`Hint ${hints.n}: ${B.explain(p, m)}${m.do === "swap" ? " Press Swap sides." : m.do === "skip" ? " Press Let the free sow go." : m.do === "pass" ? "" : " Chosen: press the button to play it."}`);
       return;
     }
     setTimeout(run, 0);
@@ -183,7 +187,7 @@ const T = createTable({
     $("end").textContent = p.free ? "Let the free sow go" : "Swap sides";
     $("end").onclick = () => { if (T.ready() && extra) T.play(extra); };
     if (hints.match !== T.match) hints = { match: T.match, n: 0, at: -1, busy: false };
-    $("hint").hidden = !!T.link || only;
+    $("hint").hidden = !!T.link || only || !hinter(T);
     $("hint").textContent = hints.busy ? "Thinking" : hints.n ? `Hint (${hints.n})` : "Hint";
     $("hint").onclick = () => hint(T);
     T.board.light(list.filter((x) => p.owner[x.to] !== NONE).map((x) => x.to), { ring: source?.[0] === "c" ? Number(source.slice(1)) : -1, aim: where ?? -1, dots: list.filter((x) => p.owner[x.to] === NONE).map((x) => x.to) });

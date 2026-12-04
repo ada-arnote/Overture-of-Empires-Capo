@@ -12,6 +12,7 @@ import { anchorOf, cellCode, tilePicture, turned } from "./squareboard.js";
 // tile hook: the tabletop look on the shared 3D layer, with the flat board as its fallback
 import { tileBoard } from "./tiletable.js";
 import { say } from "./words.js";
+import { hintBot } from "./oldrules.js";
 
 const FEATURE = { lane: "lane", town: "town", meadow: "meadow", well: "well" };
 /** The placement being put together: which tile of the row, where, turned how, and a steward or none. */
@@ -71,13 +72,16 @@ function* thinkingWhy(p, dice, tier) {
   return m;
 }
 /** Suggest a move: the hard bot's choice for your tile, put together in the panel for you to lay or change. */
+// rules shelf: in a game at an older version, that version's frozen bot suggests, or nothing does when it had no suggestions
+const hinter = (T) => hintBot(T.match.game, tile, { choose, explain }, ["choose", "explain"]);
 function hint(T) {
-  if (!T.ready()) return;
-  const p = T.match.position, m = choose(p, chance(seedState(`hint/${T.match.seed}/${T.match.list.length}`)), "hard");
+  const B = T.ready() && hinter(T);
+  if (!B) return;
+  const p = T.match.position, m = B.choose(p, chance(seedState(`hint/${T.match.seed}/${T.match.list.length}`)), "hard");
   pick = m.pick; at = m.at; rot = m.rot; put = m.put;
   T.refresh();
   $("do").focus({ preventScroll: true }); // Enter then lays it
-  toast(`Suggested. ${explain(p, m, NAMES, true)}`);
+  toast(`Suggested. ${B.explain(p, m, NAMES, true)}`);
 }
 const has = (ev, kind, test = () => true) => ev.some((e) => e.kind === kind && test(e));
 /** The first lit place, as the coach's cell. */
@@ -196,6 +200,7 @@ const TABLE = createTable({
     $("meadows").textContent = tint ? "Hide meadows" : "Show meadows";
     $("meadows").setAttribute("aria-pressed", String(tint));
     $("meadows").onclick = () => toggleMeadows(T);
+    $("hint").hidden = !hinter(T);
     $("hint").onclick = () => hint(T);
     $("spin").disabled = ways.length < 2;
     $("spin").onclick = () => spin(T);
@@ -217,7 +222,7 @@ const TABLE = createTable({
   keys(T, k, e) {
     if (k === "r") spin(T);
     else if (k === "m" && T.match.position.rule.meadows) toggleMeadows(T);
-    else if (k === "h") hint(T);
+    else if (k === "h" && !$("hint").hidden) hint(T);
     else if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.id !== "do")) { e.preventDefault(); $("do").click(); }
   },
   rules: (_, p) => { const r = p?.rule || Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])); return [

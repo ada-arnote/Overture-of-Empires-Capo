@@ -29,6 +29,7 @@ import { exportPart } from "./carry.js";
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
 import { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } from "./target.js";
 import { offerApp } from "./openapp.js";
+import { withOldNote } from "./oldrules.js";
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 import { wording, wordingReady } from "./words.js";
 
@@ -867,7 +868,7 @@ export function createTable(G) {
   function rules() {
     const u = el("ul"), kin = G.family || familyLine(G.key);
     u.append(...G.rules(T.demo ? setup.style === "classic" : T.match.position.classic, T.demo ? null : T.match.position).map((t) => el("li", t)));
-    sheet("How to play", kin ? (() => { const box = el("div"); box.append(u, el("p", kin, "about")); return box; })() : u, "Close", "paper");
+    sheet("How to play", withOldNote(kin ? (() => { const box = el("div"); box.append(u, el("p", kin, "about")); return box; })() : u, T.demo ? null : T.match.game, G.game), "Close", "paper"); // rules shelf: a note atop an older game's help
   }
   /** One menu, the same in every table game: Game, Settings, Link play, About. */
   function menu(at = tab) {
