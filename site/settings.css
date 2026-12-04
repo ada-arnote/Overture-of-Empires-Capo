@@ -105,3 +105,8 @@
   .lk-look:has(input:checked), .lk-accent[aria-pressed=true] { outline: 3px solid Highlight }
 }
 @media (max-width: 560px) { .lk-colour { grid-template-columns: 1fr 48px 1fr } .lk-set { padding-inline: 12px } }
+/* skins hook: Make my own words (site/skinedit.js), across the Words and look row */
+.lk-skins > .sk-edit { grid-column: 1 / -1; display: grid; gap: 10px } .sk-edit h3, .sk-edit p { margin: 0 } .sk-edit .sk-note { color: var(--muted); font-size: .9375rem }
+.sk-field { display: flex; gap: 10px; align-items: center; flex-wrap: wrap } .sk-field label { min-width: 7em } .sk-field input, .sk-field select, .sk-words input { min-height: 44px }
+.sk-words { width: 100%; border-collapse: collapse } .sk-words caption { text-align: left; font-weight: 700 } .sk-words th, .sk-words td { padding: 4px; text-align: left } .sk-words input { width: 100% }
+.sk-files { display: flex; flex-wrap: wrap; gap: 8px; align-items: center } .sk-out { width: 100%; font: .875rem/1.4 ui-monospace, Consolas, monospace }

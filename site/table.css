@@ -373,3 +373,8 @@ dialog .restore-list button.quiet { width: 100%; display: flex; flex-wrap: wrap;
 dialog .restore-list small { font-weight: 400; color: var(--text-2) }
 .restore-branch { display: grid; gap: 6px; padding-top: var(--sp-2); border-top: 1px solid var(--edge) } .restore-branch p { margin: 0 }
 .restore-branch .go { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap } .restore-branch .go b { margin-right: auto }
+/* skins hook: Make my own words (site/skinedit.js) */
+.sk-edit h3 { margin: 0 0 6px } .sk-edit .sk-note { color: var(--text-3); font-size: var(--fs-1); margin: 0 0 10px }
+.sk-field { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 8px } .sk-field label { min-width: 7em }
+.sk-words { width: 100%; border-collapse: collapse; margin: 6px 0 } .sk-words caption { text-align: left; font-weight: 700 } .sk-words th, .sk-words td { padding: 3px 4px; text-align: left } .set .sk-words input { max-width: none; width: 100% }
+.sk-files { display: flex; flex-wrap: wrap; gap: 8px; align-items: center } .sk-out { width: 100%; font-family: ui-monospace, Consolas, monospace }

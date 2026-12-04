@@ -10,8 +10,10 @@ import { ACCENTS, LAYOUTS, LOOKS, NAMES, THEME_MAX, TOKENS, applyLook, check, fi
 import { makeBridge } from "./bridge.js";
 // skins hook: Words and look for every game at once (src/skins/skins.js, the one kept capo-skin choice). Shown only while test
 // skins are on (site/words.js: the app's test build, or the website's test flag), so a player never meets a test skin.
-import { currentSkin, setSkin, skinsShown } from "../src/skins/skins.js";
+import { currentSkin, setSkin, skinsShown, testSkins } from "../src/skins/skins.js";
 import { known } from "./words.js";
+// skins hook: Make my own words, the skin file editor (site/skinedit.js), shown with the test skins
+import { skinEditor, syncSkins } from "./skinedit.js";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 /** The colours shown under each look's name. */
@@ -152,20 +154,23 @@ export function settingsView(host, opts = {}) {
   // skins hook: the words and look of every table game, a test choice; it waits for the test flag (opts.skinsReady, else words.js known())
   const skinSet = el(doc, "fieldset", { class: "lk-row lk-skins", hidden: true }, el(doc, "legend", {}, "Words and look"));
   const skinsNote = el(doc, "p", { class: "lk-note" }, "For testing. It changes the words and the board look in every game, and nothing else: the rules, saves, links and replays stay the same.");
+  let editor = null;
   const drawSkins = () => {
     const shown = skinsShown();
     skinSet.hidden = shown.length < 2;
     if (skinSet.hidden) return;
+    if (!editor && testSkins()) editor = skinEditor(doc, { bridge: bridge(), btn: "lk-btn", onSaved: () => drawSkins() });
     const labels = shown.map((s) => {
       const r = el(doc, "input", { type: "radio", name: "lk-skin", value: s.id, id: `lk-skin-${s.id}` });
       r.checked = currentSkin().id === s.id;
       r.addEventListener("change", () => { if (r.checked && setSkin(s.id)) say(`${s.name}. Every game now uses these words and its look.`); });
       return el(doc, "label", { for: `lk-skin-${s.id}`, class: "lk-choice" }, r, s.name);
     });
-    skinSet.replaceChildren(skinSet.firstChild, ...labels, skinsNote);
+    skinSet.replaceChildren(skinSet.firstChild, ...labels, skinsNote, ...(editor ? [editor] : []));
   };
   drawSkins();
-  Promise.resolve().then(() => (opts.skinsReady || known)()).then(drawSkins, () => {});
+  // the app's kept skin files are read in once the test flag is known, so a skin made last time is offered again
+  Promise.resolve().then(() => (opts.skinsReady || known)()).then(() => (testSkins() ? syncSkins(bridge()) : 0)).then(drawSkins, () => {});
 
   // the layout
   const layoutSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Layout"));

@@ -36,7 +36,7 @@ test("the early games are a smaller group, each marked early", () => {
 });
 
 test("the home page asks for every kind of save the shell keeps", () => {
-  assert.deepEqual([...KINDS].sort(), SHELL_KINDS.filter((k) => !["theme", "ailog", "report"].includes(k)).sort());
+  assert.deepEqual([...KINDS].sort(), SHELL_KINDS.filter((k) => !["theme", "ailog", "report", "skin"].includes(k)).sort());
 });
 
 test("each save goes to the page that opens it, handed to it by id in the hash", () => {

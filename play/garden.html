@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5c8tZB4PrtN0GaskP+cV8diPjg0fWYPkOC7tN2hiO9A='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-v3Q1Y1JC+MZ6fz41ftnc0OA5UXd9ktVceNDs8Oj52+E='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The Garden (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -383,6 +383,11 @@ dialog .restore-list button.quiet { width: 100%; display: flex; flex-wrap: wrap;
 dialog .restore-list small { font-weight: 400; color: var(--text-2) }
 .restore-branch { display: grid; gap: 6px; padding-top: var(--sp-2); border-top: 1px solid var(--edge) } .restore-branch p { margin: 0 }
 .restore-branch .go { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap } .restore-branch .go b { margin-right: auto }
+/* skins hook: Make my own words (site/skinedit.js) */
+.sk-edit h3 { margin: 0 0 6px } .sk-edit .sk-note { color: var(--text-3); font-size: var(--fs-1); margin: 0 0 10px }
+.sk-field { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 8px } .sk-field label { min-width: 7em }
+.sk-words { width: 100%; border-collapse: collapse; margin: 6px 0 } .sk-words caption { text-align: left; font-weight: 700 } .sk-words th, .sk-words td { padding: 3px 4px; text-align: left } .set .sk-words input { max-width: none; width: 100% }
+.sk-files { display: flex; flex-wrap: wrap; gap: 8px; align-items: center } .sk-out { width: 100%; font-family: ui-monospace, Consolas, monospace }
 </style>
 <link rel="icon" href="../site/icons/tent/mark.svg">
 <style>
@@ -3160,7 +3165,13 @@ const styleOf = (name) => STYLES[name] || STYLES.war;
 /** A game's own ground colour in a style: the style's (lands[game][role]) if it gives one, else the game's own. Looks only. */
 const groundOf = (name, game, role, own) => styleOf(name).lands?.[game]?.[role] ?? own;
 /** A style as it is worn: in daylight as written, in lamplight with its lamp's values over it. */
-const wear = (name, light = "day") => { const s = styleOf(name); return light === "lamp" ? { ...s, ...s.lamp } : s; };
+const wear = (name, light = "day", pieces = null) => { const s = withPieces(styleOf(name), pieces); return light === "lamp" ? { ...s, ...s.lamp } : s; };
+/** A style with another piece set: "models" the default (War table's), "tokens" the Traditional pack's simple tokens; anything
+ *  else keeps the style's own. Only which models stand on the board changes (a skin file's pieces field, src/skins/skins.js). */
+const withPieces = (s, pieces) => {
+  const from = pieces === "models" ? STYLES.war : pieces === "tokens" ? STYLES.traditional : null;
+  return from && from !== s ? { ...s, models: from.models, sculpt: from.sculpt } : s;
+};
 
 // Seat colours: a setting of their own, in every style and game (ruling 147). Standard keeps what each player chose to wear;
 // the others put a tested set on the seats in order, and keep to it whatever was chosen. High contrast has a set for light boards
@@ -3192,7 +3203,7 @@ const seatSet = (chosen, style) => (SEATS[chosen] ? chosen : styleOf(style).seat
 /** The colours a seat set puts on seats 0 to 5, [name, rgb] each, for this style's board; null for Standard (each seat as chosen). */
 function seatsOf(chosen, style) { const s = styleOf(style), set = SEATS[seatSet(chosen, style)]; return set.light ? (darkBoard(s) && set.dark) || set.light : null; }
 
-$x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.groundOf = groundOf; $x.wear = wear; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
+$x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.groundOf = groundOf; $x.wear = wear; $x.withPieces = withPieces; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
 return $x; })({});
 $m[24] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -4204,7 +4215,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   if (wood) { const img = new Image(); img.onload = () => { if (alive) { painter.wood(img); redraw(); } }; img.src = wood; }
   let timed = probe ? [] : null;
   // The mesh layer: real shapes for scenery and pieces, in every look but Flat (where the drawn pieces stay, as the plain and accessible view).
-  let light = "day", look3 = wear(style, light), styleName = STYLES[style] ? style : "war"; // styles hook: worn in daylight or lamplight
+  let light = "day", pieces = null, look3 = wear(style, light), styleName = STYLES[style] ? style : "war"; // styles hook: worn in daylight or lamplight
   const lift = () => 9 * L.rise;
   let meshes = null, staged = false;
   // tier hook: High's level (0 is Standard), its first frames timed, and frames in motion watched; each step down is said (on "tier")
@@ -4757,9 +4768,11 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     add(more) { if (!meshes) return false; meshes.add(more); staged = false; redraw(); return true; },
     get style() { return look3; }, get styleName() { return styleName; },
     /** Another style: the same board and pieces, in other materials. */
-    setStyle(name) { if (!STYLES[name]) return; const kit = models(look3.kit, fine()); styleName = name; look3 = wear(name, light); show.forEach((c) => { c.owner = -2; }); /* a style may give a game's ground its own colours: every cell takes them at the next show */ if (meshes && models(look3.kit, fine()) !== kit) meshes.add(models(look3.kit, fine())); staged = false; dirty = true; redraw(); },
+    setStyle(name) { if (!STYLES[name]) return; const kit = models(look3.kit, fine()); styleName = name; look3 = wear(name, light, pieces); show.forEach((c) => { c.owner = -2; }); /* a style may give a game's ground its own colours: every cell takes them at the next show */ if (meshes && models(look3.kit, fine()) !== kit) meshes.add(models(look3.kit, fine())); staged = false; dirty = true; redraw(); },
     /** styles hook: "day" or "lamp", the style's lighting for the page's Daylight or Lamplight. */
-    setLight(v) { light = v === "lamp" ? "lamp" : "day"; look3 = wear(styleName, light); staged = false; dirty = true; redraw(); },
+    setLight(v) { light = v === "lamp" ? "lamp" : "day"; look3 = wear(styleName, light, pieces); staged = false; dirty = true; redraw(); },
+    /** skins hook: which pieces stand ("models", "tokens", or null for the style's own); looks only (src/map/style.js withPieces). */
+    setPieces(p) { pieces = p === "models" || p === "tokens" ? p : null; look3 = wear(styleName, light, pieces); staged = false; dirty = true; redraw(); },
     /** styles hook: the seats' colours have changed; owned land takes them at the next show. */
     recolour() { show.forEach((c) => { if (c.owner >= 0) c.owner = -2; }); },
     /** era hook: which era's sculpted pieces stand in 3D (a key of ERAS in figures.js); looks only. */
@@ -4781,7 +4794,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "fc0601bf";
+const BUILD = "7a703817";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4995,7 +5008,10 @@ $m[39] = (($x) => {
 // "Our own" is the game as written. "Traditional (for testing)" says each game in the plain words of the family of games it
 // grew from, so a player who knows that family can test ours and spot every difference. It uses generic genre words only:
 // no other game's title, brand, characters or rulebook text. It is a test skin: shown only when a test flag is on.
-// Nothing here touches the page except the one kept choice (localStorage capo-skin), so it is tested in Node.
+// A player may make a skin of their own: a skin file (format overture-skin, version 1), data only, read by readSkin below. Custom
+// skins are test skins too, and are kept in localStorage capo-skins-custom (the app also keeps each as a save of kind "skin").
+// Nothing here touches the page except those kept choices, so it is tested in Node.
+const { STYLES } = $m[26];
 
 /** Each game's words, ours (lower case) to the family's. A one-word singular also matches its simple plural, and a word given as
  *  itself keeps a phrase as it is (so "as well" is never a feature). Longer phrases are matched first. */
@@ -5075,6 +5091,9 @@ const SKINS = {
   ours: { id: "ours", name: "Our own", testOnly: false, style: null, words: {} },
   traditional: { id: "traditional", name: "Traditional (for testing)", testOnly: true, style: "traditional", words: TRADITIONAL },
 };
+/** The games a skin may name words for, and the terms each one has (our words, as the Traditional table lists them). */
+const GAMES = Object.freeze(Object.keys(TRADITIONAL));
+const gameTerms = (game) => Object.keys(TRADITIONAL[game] || {}).filter((k) => TRADITIONAL[game][k] !== k);
 /** Names a skin never changes: the games' own titles and the project's. */
 const TITLES = ["Overture of Empires", "Capo", "Brass and Banners", "The Island Fable", "Grain and Glass", "An Inch of Ink", "Margins of Trust", "Hedge and Highway", "The stacking game", "The Garden", "Arnote Studios"];
 const SKIN_KEY = "capo-skin";
@@ -5147,7 +5166,128 @@ function term(game, key, fallback = key, skin = currentSkin()) {
   return w === undefined ? skinSay(game, fallback, skin) : cased(String(fallback), w);
 }
 
-$x.SKINS = SKINS; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.skinSay = skinSay; $x.term = term;
+/* ---- skin files and custom skins ---- */
+// A skin file: { format: "overture-skin", version: 1, name, base: "ours" | "traditional", style: a style pack id (or null for the
+// base's), pieces: "style" | "models" | "tokens", words: { <game>: { <our word>: <shown word> } } }. Data only: plain words, no
+// markup, no addresses. The words override the base skin's. A custom skin is always a test skin.
+const SKIN_FORMAT = "overture-skin";
+const SKIN_MAX = 32 * 1024;
+const WORD_MAX = 40;
+const WORDS_PER_GAME = 200;
+const CUSTOM_KEY = "capo-skins-custom";
+const CUSTOM_MAX = 24;
+/** The piece sets a skin may ask for: the board style's own, the default models, or the Traditional tokens. */
+const PIECES = Object.freeze({ style: "As the board style has them", models: "The default models", tokens: "Simple tokens" });
+const BASES = ["ours", "traditional"];
+const REFUSED = new Set(["__proto__", "constructor", "prototype"]);
+// letters, digits, spaces and simple punctuation; a dot only at the end of a word, so no address
+const WORD = /^[\p{L}\p{N} '’,.!?:;()&-]+$/u;
+const own = (o, k) => (o && typeof o === "object" && !Array.isArray(o) && Object.hasOwn(o, k) ? o[k] : undefined);
+/** A plain word: trimmed, one space between, at most 40 characters, or "" when it is not plain text. */
+function plainWord(w) {
+  if (typeof w !== "string") return "";
+  const t = w.replace(/\s+/g, " ").trim();
+  if (!t || t.length > WORD_MAX || !WORD.test(t) || /\.[^\s.]/u.test(t) || /\.\./.test(t)) return "";
+  return t;
+}
+const slugOf = (s) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "skin";
+
+/** A skin record from anything: only known fields, plain words. Answers { ok, skin, dropped } or { ok: false, why }. */
+function normaliseSkin(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return { ok: false, why: "That is not a skin file." };
+  if (own(d, "format") !== SKIN_FORMAT) return { ok: false, why: "That is not a skin file: it does not say overture-skin." };
+  if (own(d, "version") !== 1) return { ok: false, why: "That skin file is from a newer version of the app." };
+  const base = own(d, "base") ?? "ours";
+  if (!BASES.includes(base)) return { ok: false, why: "That skin file starts from a skin this app does not have." };
+  const style = own(d, "style") ?? null;
+  if (style !== null && (typeof style !== "string" || !Object.hasOwn(STYLES, style))) return { ok: false, why: "That skin file names a board style this app does not have." };
+  const pieces = Object.hasOwn(PIECES, own(d, "pieces") ?? "") ? own(d, "pieces") : "style";
+  const raw = own(d, "words") ?? {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, why: "That skin file's words are not a list of games." };
+  const words = {};
+  let dropped = 0;
+  for (const g of Object.keys(raw)) {
+    const table = own(raw, g);
+    if (REFUSED.has(g) || !GAMES.includes(g) || !table || typeof table !== "object" || Array.isArray(table)) { dropped++; continue; }
+    const keys = Object.keys(table);
+    if (keys.length > WORDS_PER_GAME) return { ok: false, why: `That skin file has more than ${WORDS_PER_GAME} words for one game.` };
+    const out = {};
+    for (const k of keys) {
+      const ours = plainWord(k).toLowerCase(), shown = plainWord(own(table, k));
+      if (REFUSED.has(k) || REFUSED.has(ours) || !ours || !shown) { dropped++; continue; }
+      out[ours] = shown;
+    }
+    if (Object.keys(out).length) words[g] = out;
+  }
+  const name = plainWord(own(d, "name")) || "My words";
+  return { ok: true, dropped, skin: { format: SKIN_FORMAT, version: 1, name, base, style, pieces, words } };
+}
+/** Reads a skin file's text. Data only: JSON, at most 32 KB. Answers { ok, skin, dropped } or { ok: false, why }. */
+function readSkin(text) {
+  if (typeof text !== "string") return { ok: false, why: "That is not a skin file." };
+  if (new TextEncoder().encode(text).length > SKIN_MAX) return { ok: false, why: "That file is too large to be a skin. A skin is at most 32 KB." };
+  let d;
+  try { d = JSON.parse(text); } catch { return { ok: false, why: "That is not a skin file: it could not be read." }; }
+  return normaliseSkin(d);
+}
+/** A skin record as skin file text (only what it says, in order). */
+function writeSkin(record) {
+  const n = normaliseSkin({ format: SKIN_FORMAT, version: 1, ...record });
+  return JSON.stringify(n.ok ? n.skin : normaliseSkin({ format: SKIN_FORMAT, version: 1 }).skin, null, 1);
+}
+/** The id a custom skin takes: from its name, never a built-in's. */
+const customId = (name) => `my-${slugOf(name)}`;
+/** A record as a skin: the base's words for each game, the record's over them. */
+function skinOf(rec) {
+  const b = SKINS[rec.base] || SKINS.ours, words = {};
+  for (const g of new Set([...Object.keys(b.words), ...Object.keys(rec.words)])) words[g] = { ...b.words[g], ...rec.words[g] };
+  return Object.freeze({ id: customId(rec.name), name: rec.name, testOnly: true, custom: true, base: rec.base, style: rec.style ?? b.style, pieces: rec.pieces, words, record: rec });
+}
+const forget = (id) => { for (const k of [...compiled.keys()]) if (k.startsWith(`${id}/`)) compiled.delete(k); };
+let customMemo = null;
+const keptCustom = () => {
+  let t;
+  try { t = globalThis.localStorage?.getItem(CUSTOM_KEY) ?? customMemo; } catch { t = customMemo; }
+  try { const a = JSON.parse(t || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
+};
+const keepCustom = () => {
+  const text = JSON.stringify(customSkins().map((s) => s.record));
+  customMemo = text;
+  try { globalThis.localStorage?.setItem(CUSTOM_KEY, text); } catch { /* this visit only */ }
+};
+/** The custom skins, in the order they were made. */
+const customSkins = () => Object.values(SKINS).filter((s) => s.custom);
+/** Adds (or replaces, by name) a custom skin from a record or file text. Answers { ok, skin, dropped } or { ok: false, why }. */
+function addCustomSkin(rec, keep = true) {
+  const n = typeof rec === "string" ? readSkin(rec) : normaliseSkin(rec);
+  if (!n.ok) return n;
+  const id = customId(n.skin.name);
+  if (!Object.hasOwn(SKINS, id) && customSkins().length >= CUSTOM_MAX) return { ok: false, why: `There are already ${CUSTOM_MAX} skins of your own. Remove one first.` };
+  forget(id);
+  SKINS[id] = skinOf(n.skin);
+  if (keep) keepCustom();
+  return { ok: true, skin: SKINS[id], dropped: n.dropped };
+}
+/** Removes a custom skin; the choice goes back to our own if it was in use. */
+function removeCustomSkin(id) {
+  if (!SKINS[id]?.custom) return false;
+  if (kept() === id) setSkin("ours");
+  forget(id);
+  delete SKINS[id];
+  keepCustom();
+  return true;
+}
+/** Reads the kept custom skins again (each through the reader: what was kept is never trusted). */
+function loadCustomSkins() {
+  for (const s of customSkins()) { forget(s.id); delete SKINS[s.id]; }
+  for (const r of keptCustom().slice(0, CUSTOM_MAX)) addCustomSkin(r, false);
+  return customSkins();
+}
+loadCustomSkins();
+/** The piece set the current skin asks for: "models", "tokens", or null to keep the board style's own. */
+const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.pieces === "tokens" ? skin.pieces : null);
+
+$x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
 $m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -7851,6 +7991,227 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
+$m[61] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Make my own words: a small editor for a skin file (src/skins/skins.js, format overture-skin). Pick a game, see its terms as
+// two columns (our word, shown word), change the shown word, add or remove a row, name the skin, then Save, Export or Import.
+// Only words, a board style and a piece set: the rules, saves, links and replays never see a skin. A custom skin is a test
+// skin, so the pages show this editor only while test skins are on. Text is always text: no markup is written.
+// On the desktop a saved skin is also kept as a save of kind "skin"; syncSkins reads those back into this page's skins.
+const { GAMES, PIECES, SKINS, SKIN_MAX, addCustomSkin, customSkins, gameTerms, plainWord, readSkin, removeCustomSkin, setSkin, writeSkin } = $m[39];
+const { STYLES } = $m[26];
+
+/** Each game's name, as written (a skin never changes a title). */
+const GAME_NAMES = { banners: "Brass and Banners", fable: "The Island Fable", glass: "Grain and Glass", inch: "An Inch of Ink", margins: "Margins of Trust", tile: "Hedge and Highway", stacking: "The stacking game", garden: "The Garden" };
+const BASE_NAMES = { ours: "Our own", traditional: "Traditional" };
+
+function el(doc, tag, attrs = {}, ...kids) {
+  const e = doc.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== false && v !== null && v !== undefined) e.setAttribute(k, v === true ? "" : String(v));
+  for (const k of kids) if (k !== null && k !== undefined && k !== false) e.append(typeof k === "string" ? doc.createTextNode(k) : k);
+  return e;
+}
+const options = (doc, select, items, value) => {
+  select.replaceChildren(...items.map(([v, t]) => { const o = el(doc, "option", { value: v }, t); if (v === value) o.setAttribute("selected", ""); return o; }));
+  select.value = value;
+};
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "skin";
+const isApp = (b) => typeof b?.saves?.list === "function";
+
+/** Reads the app's kept skin saves into this page's custom skins. Answers how many were read; never throws. */
+async function syncSkins(b) {
+  if (!isApp(b)) return 0;
+  let n = 0;
+  try {
+    for (const s of (await b.saves.list("skin")) || []) {
+      const d = await b.saves.read(s.id);
+      if (d && !d.error && addCustomSkin(d).ok) n++;
+    }
+  } catch { /* the app keeps none, or refused: the local ones stay */ }
+  return n;
+}
+
+/** A fresh draft: a record with the rows shown for each game (our word to shown word), from the base's words. */
+function draftOf(rec) {
+  rec ||= {};
+  const base = SKINS[rec.base] ? rec.base : "ours", d = { name: rec.name || "My words", base, style: rec.style ?? null, pieces: rec.pieces || "style", rows: {} };
+  for (const g of GAMES) {
+    const over = rec.words?.[g] || {}, seen = new Set(), rows = [];
+    for (const k of [...gameTerms(g), ...Object.keys(over)]) if (!seen.has(k)) { seen.add(k); rows.push([k, over[k] ?? baseWord(base, g, k)]); }
+    d.rows[g] = rows;
+  }
+  return d;
+}
+const baseWord = (base, g, k) => SKINS[base]?.words[g]?.[k] ?? k;
+/** The draft as a skin record: only the rows whose shown word differs from the base's. */
+function recordOf(d) {
+  const words = {};
+  for (const g of GAMES) {
+    const out = {};
+    for (const [k, v] of d.rows[g] || []) {
+      const ours = plainWord(k).toLowerCase(), shown = plainWord(v);
+      if (ours && shown && shown !== baseWord(d.base, g, ours)) out[ours] = shown;
+    }
+    if (Object.keys(out).length) words[g] = out;
+  }
+  return { format: "overture-skin", version: 1, name: plainWord(d.name) || "My words", base: d.base, style: d.style, pieces: d.pieces, words };
+}
+
+/**
+ * The editor, as one element. opts: { bridge (the page's bridge: saves.write, and saves.list in the app), btn (a class for its
+ * buttons), onSaved(skin) (after Save or Import; the page redraws its Words and look) }.
+ */
+function skinEditor(doc, opts = {}) {
+  const b = opts.bridge, app = isApp(b), btn = opts.btn || "", onSaved = opts.onSaved || (() => {});
+  let d = draftOf(), game = GAMES[0], added = 0;
+  const id = (k) => `sk-${k}`;
+  const box = el(doc, "section", { class: "sk-edit", "aria-labelledby": id("head") });
+  const status = el(doc, "p", { class: "sk-status", role: "status", "aria-live": "polite" });
+  const say = (w) => { status.textContent = w; };
+  const button = (words, attrs = {}) => el(doc, "button", { type: "button", class: btn, ...attrs }, words);
+
+  const which = el(doc, "select", { id: id("which") });
+  const name = el(doc, "input", { type: "text", id: id("name"), maxlength: 40, autocomplete: "off", spellcheck: "false" });
+  const base = el(doc, "select", { id: id("base") }), style = el(doc, "select", { id: id("style") }), pieces = el(doc, "select", { id: id("pieces") }), pick = el(doc, "select", { id: id("game") });
+  const body = el(doc, "tbody", {}), caption = el(doc, "caption", {});
+  const table = el(doc, "table", { class: "sk-words" }, caption, el(doc, "thead", {}, el(doc, "tr", {}, el(doc, "th", { scope: "col" }, "Our word"), el(doc, "th", { scope: "col" }, "Shown word"), el(doc, "th", { scope: "col" }, "Remove"))), body);
+  const addBtn = button("Add a word"), saveBtn = button("Save"), exportBtn = button("Export"), dropBtn = button("Remove this skin");
+  const file = el(doc, "input", { type: "file", id: id("file"), accept: ".json,application/json" });
+  const out = el(doc, "textarea", { class: "sk-out", readonly: true, rows: 6, "aria-label": "Skin file text" });
+  out.hidden = true;
+  const field = (label, key, input) => el(doc, "p", { class: "sk-field" }, el(doc, "label", { for: id(key) }, label), " ", input);
+  box.append(
+    el(doc, "h3", { id: id("head") }, "Make my own words"),
+    el(doc, "p", { class: "sk-note" }, "For testing. Your words are shown in place of ours; the rules, saves, links and replays stay the same. Plain words only, at most 40 letters each."),
+    field("Skin", "which", which), field("Name", "name", name), field("Start from", "base", base), field("Board style", "style", style), field("Pieces", "pieces", pieces), field("Game", "game", pick),
+    table, el(doc, "p", {}, addBtn),
+    el(doc, "p", { class: "sk-files" }, saveBtn, " ", exportBtn, " ", el(doc, "label", { for: id("file"), class: "sk-file" }, "Import a skin file ", file), " ", dropBtn),
+    out, status);
+
+  options(doc, base, Object.entries(BASE_NAMES), d.base);
+  options(doc, pieces, Object.entries(PIECES), d.pieces);
+  options(doc, pick, GAMES.map((g) => [g, GAME_NAMES[g] || g]), game);
+  const drawWhich = (value = "") => options(doc, which, [["", "A new skin"], ...customSkins().map((s) => [s.id, s.name])], value);
+  const drawStyle = () => options(doc, style, [["", `As ${BASE_NAMES[d.base]} has it`], ...Object.entries(STYLES).map(([k, s]) => [k, s.name])], d.style || "");
+
+  function drawRows() {
+    caption.textContent = `Words for ${GAME_NAMES[game] || game}`;
+    const rows = d.rows[game];
+    body.replaceChildren(...rows.map((row, i) => {
+      const shown = el(doc, "input", { type: "text", maxlength: 40, autocomplete: "off", spellcheck: "false", id: id(`w-${i}`) });
+      shown.value = row[1];
+      shown.addEventListener("input", () => { row[1] = shown.value; });
+      let ours;
+      if (row.fresh) {
+        const o = el(doc, "input", { type: "text", maxlength: 40, autocomplete: "off", spellcheck: "false", id: id(`o-${i}`), "aria-label": `Our word, row ${i + 1}` });
+        o.value = row[0];
+        o.addEventListener("input", () => { row[0] = o.value; shown.setAttribute("aria-label", `Shown word for ${o.value || `row ${i + 1}`}`); });
+        ours = el(doc, "td", {}, o);
+      } else ours = el(doc, "th", { scope: "row" }, row[0]);
+      shown.setAttribute("aria-label", `Shown word for ${row[0] || `row ${i + 1}`}`);
+      const rm = button("Remove", { "aria-label": `Remove ${row[0] || `row ${i + 1}`}` });
+      rm.addEventListener("click", () => {
+        rows.splice(i, 1);
+        drawRows();
+        say(`Removed ${row[0] || "the row"}.${baseWord(d.base, game, row[0]) !== row[0] ? ` It shows as ${BASE_NAMES[d.base]} says.` : ""}`);
+        const next = body.kids?.[i] || body.children?.[i];
+        (next?.querySelector?.("input") || addBtn).focus?.();
+      });
+      return el(doc, "tr", {}, ours, el(doc, "td", {}, shown), el(doc, "td", {}, rm));
+    }));
+  }
+  function drawAll() {
+    name.value = d.name;
+    base.value = d.base; pieces.value = d.pieces;
+    drawStyle();
+    drawRows();
+  }
+  function load(rec, words) {
+    d = draftOf(rec);
+    drawAll();
+    if (words) say(words);
+  }
+
+  which.addEventListener("change", () => { const s = SKINS[which.value]; load(s?.record, s ? `Editing ${s.name}.` : "A new skin."); });
+  name.addEventListener("input", () => { d.name = name.value; });
+  base.addEventListener("change", () => {
+    const rec = recordOf(d);
+    load({ ...rec, base: base.value }, `Starts from ${BASE_NAMES[base.value]}. Words you changed stay.`);
+  });
+  style.addEventListener("change", () => { d.style = style.value || null; });
+  pieces.addEventListener("change", () => { d.pieces = pieces.value; });
+  pick.addEventListener("change", () => { game = pick.value; drawRows(); say(`${GAME_NAMES[game]}: ${d.rows[game].length} words.`); });
+  addBtn.addEventListener("click", () => {
+    const row = ["", ""];
+    row.fresh = ++added;
+    d.rows[game].push(row);
+    drawRows();
+    say("A new row at the end. Write our word, then the word to show.");
+    const n = d.rows[game].length - 1;
+    const tr = (body.kids || body.children)?.[n];
+    tr?.querySelector?.("input")?.focus?.();
+  });
+
+  async function keepInApp(rec) {
+    if (!app) return false;
+    try { return !!(await b.saves.write("skin", `overture-skin-${slug(rec.name)}`, JSON.parse(writeSkin(rec)))); } catch { return false; }
+  }
+  saveBtn.addEventListener("click", async () => {
+    const got = addCustomSkin(recordOf(d));
+    if (!got.ok) { say(`Not saved. ${got.why}`); return; }
+    setSkin(got.skin.id);
+    drawWhich(got.skin.id);
+    const inApp = await keepInApp(got.skin.record);
+    say(`Saved ${got.skin.name}, and chosen: every game now uses these words.${app && !inApp ? " The app could not keep a copy with your saves; it is kept here." : ""}`);
+    onSaved(got.skin);
+  });
+  exportBtn.addEventListener("click", async () => {
+    const rec = recordOf(d), text = writeSkin(rec);
+    out.hidden = true;
+    if (app) {
+      try { if (await b.saves.write("skin", `overture-skin-${slug(rec.name)}`, JSON.parse(text))) { say("The skin file is saved with your saves, in the skin folder."); return; } } catch { /* shown below */ }
+      out.value = text; out.hidden = false;
+      say("The app could not save the skin file. Its text is below: copy it into a file ending in .json.");
+      return;
+    }
+    out.value = text; out.hidden = false;
+    out.focus?.(); out.select?.();
+    say("The skin file's text is below. Copy it into a file ending in .json.");
+  });
+  file.addEventListener("change", async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    if (f.size > SKIN_MAX) { say("That file is too large to be a skin. A skin is at most 32 KB."); file.value = ""; return; }
+    let text = "";
+    try { text = await f.text(); } catch { say("That file could not be read."); return; }
+    file.value = "";
+    const n = readSkin(text);
+    if (!n.ok) { say(`Not imported. ${n.why}`); return; }
+    const got = addCustomSkin(n.skin);
+    if (!got.ok) { say(`Not imported. ${got.why}`); return; }
+    await keepInApp(got.skin.record);
+    drawWhich(got.skin.id);
+    load(got.skin.record, `Imported ${got.skin.name}.${n.dropped ? ` ${n.dropped === 1 ? "1 word was" : `${n.dropped} words were`} left out: plain words only.` : ""}`);
+    onSaved(got.skin);
+  });
+  dropBtn.addEventListener("click", async () => {
+    const s = SKINS[which.value];
+    if (!s?.custom) { load(null, "A new skin. Nothing was removed."); return; }
+    removeCustomSkin(s.id);
+    // the app's copy goes to the bin with the other removed saves, so it is not read back next time
+    if (app) try { for (const f of (await b.saves.list("skin")) || []) if (f.name === `overture-skin-${slug(s.name)}`) await b.saves.remove?.(f.id); } catch { /* it stays in the folder */ }
+    drawWhich("");
+    load(null, `Removed ${s.name}.`);
+    onSaved(null);
+  });
+
+  drawWhich("");
+  drawAll();
+  return box;
+}
+
+$x.GAME_NAMES = GAME_NAMES; $x.syncSkins = syncSkins; $x.recordOf = recordOf; $x.skinEditor = skinEditor;
+return $x; })({});
 $m[18] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
@@ -7888,7 +8249,9 @@ const { withOldNote } = $m[17];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 const { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } = $m[37];
 // skins hook: words and look without changing the rules (src/skins/skins.js); shown text goes through skinned(), the rules never do
-const { currentSkin, setSkin, skinsShown, testSkins, wearSkin } = $m[39];
+const { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } = $m[39];
+// skins hook: Make my own words, with the test skins
+const { skinEditor, syncSkins } = $m[61];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -8232,7 +8595,7 @@ function createTable(G) {
     if (unlight) board.clear = () => { aimAt(-1); return unlight(); };
     room = ""; // a new board is laid out afresh
     board.patterns?.(settings.patterns === "on"); board.motion?.(settings.motion);
-    { const st = wearSkin(board.styles); if (st) board.setStyle(st); } // skins hook: a skin chosen elsewhere (the launcher) puts its look on once
+    { const st = wearSkin(board.styles); if (st) board.setStyle(st); board.setPieces?.(skinPieces()); } // skins hook: a skin chosen elsewhere (the launcher) puts its look on once; its pieces always
     $("look").hidden = !board.looks.length;
     place();
   }
@@ -8794,6 +9157,9 @@ function createTable(G) {
     sure("Leave to the title", home);
     return box;
   }
+  /** skins hook: the current skin on the board and page now: its look once, its pieces, its words. */
+  function wearNow() { const st = wearSkin(board?.styles); if (st) board.setStyle(st); board?.setPieces?.(skinPieces()); dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); panel(); if (briefed() && since) brief(since); } else titleCard(); }
+  let skinEdit = null; // the editor is kept across redraws of this tab, so its draft and status stay
   /** Each setting is kept in this browser (or the app) and takes effect at once. */
   function settingsTab() {
     const box = el("div", undefined, "set"), vol = el("input"), volLine = el("label", undefined, "line");
@@ -8824,7 +9190,7 @@ function createTable(G) {
     // style pack where this board has it; otherwise the look stays. The rules, saves and links never change with it.
     const skins = skinsShown();
     if (skins.length > 1) {
-      row("Words and look", () => currentSkin().id, (v) => { setSkin(v); const st = wearSkin(board?.styles); if (st) board.setStyle(st); reseat(); if (T.match && !T.demo) panel(); else titleCard(); }, skins.map((k) => [k.id, k.name]));
+      row("Words and look", () => currentSkin().id, (v) => { setSkin(v); wearNow(); }, skins.map((k) => [k.id, k.name]));
       box.append(el("p", "Only the words and the look change. The rules, saves, links and replays are the same in every choice.", "about"));
     }
     for (const s of G.settings || []) { row(s.label, s.get, s.set, s.values); if (s.note) box.append(el("p", s.note, "about")); } // era hook: a game's own looks (Banners' era)
@@ -8847,6 +9213,17 @@ function createTable(G) {
         fresh.querySelector('[aria-label="Testing"] [aria-checked="true"]')?.focus();
       }, [["off", "Off"], ["on", "On"]]);
       box.append(el("p", "Test choices, such as the Traditional words and look. Nothing here changes the rules.", "about"));
+    }
+    // skins hook: Make my own words (site/skinedit.js), a test choice like the Traditional skin. A saved skin is chosen at once,
+    // and this tab is drawn again so Words and look offers it; the editor keeps its place and focus.
+    if (testSkins()) {
+      skinEdit ||= skinEditor(document, { bridge, onSaved: () => {
+        wearNow();
+        const at = document.activeElement, fresh = settingsTab();
+        box.replaceWith(fresh);
+        if (at && skinEdit.contains(at)) at.focus();
+      } });
+      box.append(el("hr"), skinEdit);
     }
     return box;
   }
@@ -9075,7 +9452,7 @@ function createTable(G) {
   };
   brandWords();
   // skins hook: the app says whether it is a test build only now, so a kept test skin is worn and said from here on
-  wordingReady().then(() => { brandWords(); if (currentSkin().id === "ours") return; const st = board && wearSkin(board.styles); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
+  wordingReady().then(() => (testSkins() ? syncSkins(bridge) : 0)).then(() => { brandWords(); if (currentSkin().id === "ours") return; board?.setPieces?.(skinPieces()); const st = board && wearSkin(board.styles); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
   apply();
   titleCard();
   resumeButton();
@@ -9095,7 +9472,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.plain = plain; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[61] = (($x) => {
+$m[62] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game's flat board: soil tiles round a pond, plants drawn in code, links as lines, and the pond meter.
 // Each kind has its own outline and each gardener their own base (a round one, a square one), so colour is never the only sign.
@@ -9203,7 +9580,7 @@ function gardenBoard(T, stage, o) {
 
 $x.glyph = glyph; $x.plantMark = plantMark; $x.gardenBoard = gardenBoard;
 return $x; })({});
-$m[63] = (($x) => {
+$m[64] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game's models (early): five plants made in code with the geometry kit, each on a base in its gardener's enamel,
 // and the pond meter's stone. Our own shapes. Each kind has its own outline, so colour is never the only sign:
@@ -9256,7 +9633,7 @@ function gardenModels() {
 
 $x.gardenModels = gardenModels;
 return $x; })({});
-$m[62] = (($x) => {
+$m[63] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game's board on the shared 3D layer (src/map/board.js), early: the bed as tilted tiles round a sunk pond, the plants
 // as models on their gardeners' bases, links as low bars in the gardener's colour (a closed ring in gold), and the pond meter as
@@ -9265,10 +9642,10 @@ $m[62] = (($x) => {
 // `add` (the stacking hook in src/map/board.js), so the shared layer needs nothing of its own for this game.
 const { LOOKS, canDraw, createBoard } = $m[20];
 const { STYLES, STYLE_KEY } = $m[26];
-const { gardenModels } = $m[63];
+const { gardenModels } = $m[64];
 const { NONE, boardOf, linksOf, meterOf } = $m[15];
 const { ICONS, RGB } = $m[18];
-const { gardenBoard } = $m[61];
+const { gardenBoard } = $m[62];
 
 const SOIL = [[138, 106, 72], [131, 100, 68], [143, 111, 76]], BED = [165, 132, 90], WATER = [79, 127, 149], GOLD = [242, 207, 99], NOBODY = [96, 120, 128];
 const SLOW = "capo-3d-slow", get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -9372,8 +9749,8 @@ const { hintBot } = $m[17];
 const { $, NAMES, createTable, el, radio, toast } = $m[18];
 // skins hook: shown words in the current skin
 const { skinned } = $m[37];
-const { plantMark } = $m[61];
-const { gardenTable } = $m[62];
+const { plantMark } = $m[62];
+const { gardenTable } = $m[63];
 
 let source = null, where = null; // source: "k2" a kind from the pouch, "c17" a plant on the bed; where: the aimed cell
 let hints = { match: null, n: 0, at: -1, busy: false }; // hints taken in this game, counted and shown, never held against you

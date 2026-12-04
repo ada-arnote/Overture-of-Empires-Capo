@@ -140,7 +140,13 @@ export const styleOf = (name) => STYLES[name] || STYLES.war;
 /** A game's own ground colour in a style: the style's (lands[game][role]) if it gives one, else the game's own. Looks only. */
 export const groundOf = (name, game, role, own) => styleOf(name).lands?.[game]?.[role] ?? own;
 /** A style as it is worn: in daylight as written, in lamplight with its lamp's values over it. */
-export const wear = (name, light = "day") => { const s = styleOf(name); return light === "lamp" ? { ...s, ...s.lamp } : s; };
+export const wear = (name, light = "day", pieces = null) => { const s = withPieces(styleOf(name), pieces); return light === "lamp" ? { ...s, ...s.lamp } : s; };
+/** A style with another piece set: "models" the default (War table's), "tokens" the Traditional pack's simple tokens; anything
+ *  else keeps the style's own. Only which models stand on the board changes (a skin file's pieces field, src/skins/skins.js). */
+export const withPieces = (s, pieces) => {
+  const from = pieces === "models" ? STYLES.war : pieces === "tokens" ? STYLES.traditional : null;
+  return from && from !== s ? { ...s, models: from.models, sculpt: from.sculpt } : s;
+};
 
 // Seat colours: a setting of their own, in every style and game (ruling 147). Standard keeps what each player chose to wear;
 // the others put a tested set on the seats in order, and keep to it whatever was chosen. High contrast has a set for light boards

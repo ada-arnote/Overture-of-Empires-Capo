@@ -11,7 +11,8 @@ import { renameHard } from "./files.js";
 // ailog: a game's AI log, counts only (site/airun.js), written by Save the log in the AI desk.
 // report: the files a player may choose to hand over by hand: the play report and what went wrong (site/kit.js). The app
 // sends nothing.
-export const KINDS = Object.freeze(["table", "story", "campaign", "ledger", "scenario", "theme", "ailog", "report"]);
+// skin: a skin file of the player's own words (src/skins/skins.js readSkin; site/skinedit.js), read back into the pages.
+export const KINDS = Object.freeze(["table", "story", "campaign", "ledger", "scenario", "theme", "ailog", "report", "skin"]);
 export const MAX_BYTES = 2 * 1024 * 1024;
 export const MAX_NAME = 64;
 
