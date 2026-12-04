@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TzO7Uhel1NhsPQWuk8Fanw7xinD+/sQN6BrLP9MtBR4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G8cnUmDG/mZtNy9zphYDqq/V9BtjkDdAvChyuY9y0Y8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The Island Fable · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -459,6 +459,11 @@ body.bf.filled:not(.side) #seats { right: calc(222px / var(--ui-scale)) }
 :is(#overview, .edge-pan, .edge-mark)[hidden], body:not(.bf) :is(#overview, .edge-pan, .edge-mark), body.side :is(#overview, .edge-pan, .edge-mark) { display: none !important }
 </style>
 <link rel="icon" href="../site/icons/tent/mark.svg">
+<style>
+/* p62: a village going broke, said a turn ahead; how the game turned, under the chart at the end */
+#ahead .broke { color: var(--danger); font-weight: 600 }
+dialog .turned { margin: 4px 0 14px } dialog .turned h3 { margin: 0 0 6px; font-size: var(--fs-2) } dialog .turned p { margin: 0 0 4px }
+</style>
 </head>
 <body class="menu">
 <p id="broken" class="broken">If nothing happens, this copy was opened as a file. Open <b>play-fable.html</b> from the dist folder instead.</p>
@@ -5219,7 +5224,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "f2137237";
+const BUILD = "29286910";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7112,7 +7117,7 @@ function counter(at, { steps, ms }) {
     },
   };
 }
-/** A piece set down on its hex: it drops from above onto its shadow, lands with a small bounce and a puff of dust. kind: depot, town or route. */
+/** A piece set down on its hex: it drops from above onto its shadow, lands with a small bounce and a puff of dust. kind: depot, town, route, fort or unit. */
 function setDown(where, at, { rgb, kind, ms = 560 }) {
   const puffs = [0.3, 1.4, 2.5, 3.6, 4.7, 5.8];
   return {
@@ -7124,11 +7129,13 @@ function setDown(where, at, { rgb, kind, ms = 560 }) {
       c.beginPath(); c.ellipse(p.x, p.y + s * 0.2, s * (0.6 + f * 0.6), s * (0.25 + f * 0.25), 0, 0, 7); c.fillStyle = `rgba(12,9,7,${0.15 + f * 0.25})`; c.fill();
       const x = p.x, y = p.y - drop;
       c.beginPath();
-      if (kind === "route") c.roundRect(x - s * 1.3, y - s * 0.32, s * 2.6, s * 0.64, s * 0.3);
+      if (kind === "unit") { pawn(c, x, y + s * 0.2, s * 0.62, rgb, 1); c.beginPath(); }
+      else if (kind === "fort") { c.moveTo(x - s, y + s * 0.2); for (const [u, v] of [[-1, -0.7], [-0.6, -0.7], [-0.6, -0.95], [-0.2, -0.95], [-0.2, -0.7], [0.2, -0.7], [0.2, -0.95], [0.6, -0.95], [0.6, -0.7], [1, -0.7], [1, 0.2]]) c.lineTo(x + u * s, y + v * s); c.closePath(); }
+      else if (kind === "route") c.roundRect(x - s * 1.3, y - s * 0.32, s * 2.6, s * 0.64, s * 0.3);
       else if (kind === "town") { c.moveTo(x - s, y + s * 0.2); c.lineTo(x - s, y - s * 0.55); c.lineTo(x - s * 0.4, y - s * 1.1); c.lineTo(x + s * 0.2, y - s * 0.55); c.lineTo(x + s * 0.2, y - s * 0.3); c.lineTo(x + s, y - s * 0.3); c.lineTo(x + s, y + s * 0.2); c.closePath(); }
       else { c.moveTo(x - s * 0.7, y + s * 0.2); c.lineTo(x - s * 0.7, y - s * 0.45); c.lineTo(x, y - s * 1.05); c.lineTo(x + s * 0.7, y - s * 0.45); c.lineTo(x + s * 0.7, y + s * 0.2); c.closePath(); }
       const g = c.createLinearGradient(x - s, y - s, x + s, y + s); g.addColorStop(0, tint(rgb, 1.25, 26)); g.addColorStop(1, tint(rgb, 0.75));
-      c.fillStyle = g; c.fill(); c.lineWidth = 2.5; c.lineJoin = "round"; c.strokeStyle = INK; c.stroke();
+      if (kind !== "unit") { c.fillStyle = g; c.fill(); c.lineWidth = 2.5; c.lineJoin = "round"; c.strokeStyle = INK; c.stroke(); }
       if (after > 0) {
         c.globalAlpha = (1 - after) * 0.8; c.fillStyle = "rgba(236,222,190,1)"; c.strokeStyle = "rgba(60,44,30,.5)"; c.lineWidth = 1;
         for (const a of puffs) { const d = s * (0.8 + out3(after) * 1.1); c.beginPath(); c.arc(p.x + Math.cos(a) * d, p.y + s * 0.15 + Math.sin(a) * d * 0.4, s * 0.16 * (1 - after * 0.5), 0, 7); c.fill(); c.stroke(); }
@@ -7155,6 +7162,92 @@ function barTag(s, { text, down = false, delay = 0, ms = 1900 }) {
 /** The seat's fill on the score bar brightens a moment as its points change. */
 function fillGlow(s) {
   document.querySelectorAll("#fills > i")[s]?.animate?.([{ filter: "brightness(1)" }, { filter: "brightness(1.7)", offset: 0.3 }, { filter: "brightness(1)" }], { duration: 900, easing: "ease-out" });
+}
+
+// ---- The Island Fable's own moments (p62): a hex changing hands, a piece falling, land cut off, a rank growing, a move out of sight ----
+/** A point just above a cell, for a chip; lift moves it further up. */
+const above = (where, at, lift = 0) => () => { const q = where(at); return { x: q.x, y: q.y - clamp(q.r * 0.6, 14, 34) - lift }; };
+/** A pawn standing at x, y (its foot), r its size; rank bands on its chest. */
+function pawn(c, x, y, r, rgb, rank = 1) {
+  c.save(); c.translate(x, y); c.scale(r * 1.6, r * 1.6);
+  c.beginPath(); c.moveTo(-0.27, 0); c.quadraticCurveTo(-0.25, -0.34, -0.17, -0.58); c.lineTo(-0.1, -0.62); c.arc(0, -0.8, 0.19, 2.1, 7.32); c.lineTo(0.17, -0.58); c.quadraticCurveTo(0.25, -0.34, 0.27, 0); c.closePath();
+  const g = c.createLinearGradient(-0.28, 0, 0.3, 0); g.addColorStop(0, tint(rgb, 1.45, 30)); g.addColorStop(1, tint(rgb, 0.62));
+  c.lineWidth = 3 / (r * 1.6); c.lineJoin = "round"; c.strokeStyle = INK; c.stroke(); c.fillStyle = g; c.fill();
+  c.fillStyle = CREAM; c.lineWidth = 1.2 / (r * 1.6);
+  for (let i = 0; i < Math.min(4, rank); i++) { c.beginPath(); c.rect(-0.14, -0.2 - i * 0.12, 0.28, 0.075); c.fill(); c.stroke(); }
+  c.restore();
+}
+/** A hex taken: a flash of the new colour on it and rings going out, like a stone dropped in water. */
+function ripple(where, at, { rgb, ms = 900 }) {
+  return {
+    ms,
+    draw(c, k) {
+      const p = where(at), R = clamp(p.r, 12, 60);
+      c.globalAlpha = Math.max(0, 1 - k * 2.4) * 0.6; c.beginPath(); c.ellipse(p.x, p.y, R * 0.95, R * 0.95 * 0.62, 0, 0, 7); c.fillStyle = tint(rgb, 1.15, 30); c.fill();
+      for (const lag of [0, 0.16, 0.32]) {
+        const q = clamp((k - lag) / (1 - lag), 0, 1); if (!q || q >= 1) continue;
+        const s = 0.5 + out3(q) * 1.3;
+        c.globalAlpha = (1 - q) * 0.9; c.beginPath(); c.ellipse(p.x, p.y, R * s, R * s * 0.6, 0, 0, 7);
+        c.lineWidth = 5; c.strokeStyle = "rgba(20,15,12,.4)"; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = tint(rgb, 1.2, 36); c.stroke();
+      }
+    },
+  };
+}
+/** A unit or a village falls: it stands until `stand` (a share of ms), then tips over, greys and fades in a puff of dust. */
+function topple(where, at, { rgb, rank = 1, village = false, ms = 900, stand = 0 }) {
+  return {
+    ms,
+    draw(c, k) {
+      const p = where(at), R = clamp(p.r, 12, 54), q = clamp((k - stand) / (1 - stand), 0, 1), turn = out3(Math.min(1, q * 1.6)) * (Math.PI / 2) * 0.95, s = clamp(R * 0.42, 9, 22);
+      c.globalAlpha = q < 0.6 ? 1 : (1 - q) / 0.4;
+      c.save(); c.translate(p.x + s * 0.3, p.y + s * 0.4); c.rotate(turn);
+      const grey = q > 0 ? rgb.map((v, i) => lerp(v, [128, 122, 116][i], Math.min(1, q * 2))) : rgb;
+      if (village) { c.beginPath(); c.moveTo(-s * 0.9, 0); c.lineTo(-s * 0.9, -s * 0.8); c.lineTo(-s * 0.3, -s * 1.4); c.lineTo(s * 0.3, -s * 0.8); c.lineTo(s * 0.3, 0); c.closePath(); c.fillStyle = tint(grey, 1); c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke(); }
+      else pawn(c, -s * 0.3, 0, s * 0.62, grey, rank);
+      c.restore();
+      if (q > 0.35) {
+        const d = (q - 0.35) / 0.65; c.globalAlpha = (1 - d) * 0.7; c.fillStyle = "rgba(220,206,180,1)";
+        for (const a of [0.2, 1.3, 2.4, 3.5, 4.6, 5.7]) { c.beginPath(); c.arc(p.x + Math.cos(a) * s * (0.6 + d), p.y + s * 0.35 + Math.sin(a) * s * 0.4 * (0.6 + d), s * 0.14 * (1 - d * 0.5), 0, 7); c.fill(); }
+      }
+    },
+  };
+}
+/** Land cut off from its village: a grey wash over each of its hexes, that comes, holds and goes. */
+function wash(where, cells, { ms = 1800 }) {
+  return {
+    ms,
+    draw(c, k) {
+      c.globalAlpha = Math.min(1, k / 0.15, (1 - k) / 0.3) * 0.55; c.fillStyle = "rgb(96,92,88)";
+      for (const at of cells) { const p = where(at), R = clamp(p.r, 10, 60); c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; c[i ? "lineTo" : "moveTo"](p.x + Math.cos(a) * R * 0.98, p.y + Math.sin(a) * R * 0.98 * 0.62); } c.closePath(); c.fill(); }
+    },
+  };
+}
+/** A higher rank made: a ring round the unit grows out to its new rank's size, one band for each rank, and settles. */
+function grow(where, at, { rgb, rank, ms = 800 }) {
+  return {
+    ms,
+    draw(c, k) {
+      const p = where(at), R = clamp(p.r, 12, 54), from = 0.45 + (rank - 1) * 0.16, top = 0.45 + rank * 0.16, e = out3(clamp(k / 0.5, 0, 1)), s = lerp(from, top, e) + Math.sin(Math.PI * clamp(k / 0.5, 0, 1)) * 0.08;
+      c.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+      for (let i = 0; i < rank; i++) {
+        const r = R * (s - i * 0.09);
+        c.beginPath(); c.ellipse(p.x, p.y, r, r * 0.6, 0, 0, 7); c.lineWidth = i ? 2 : 5; c.strokeStyle = "rgba(20,15,12,.5)"; c.stroke(); c.lineWidth = i ? 1.4 : 3; c.strokeStyle = tint(rgb, 1.25, 40); c.stroke();
+      }
+    },
+  };
+}
+/** A rival's move out of sight: an arrow at the edge of the free board, in its colour, pointing the way. Nothing when it is in view. */
+function edgeArrow(b, at, rgb, f) {
+  const v = room(b), q = b.place(at), w = v.w / 2 - 34, h = v.h / 2 - 34, dx = q.x - v.x, dy = q.y - v.y;
+  if (Math.abs(dx) < w && Math.abs(dy) < h) return;
+  const k = Math.min(w / Math.max(1, Math.abs(dx)), h / Math.max(1, Math.abs(dy))), x = v.x + dx * k, y = v.y + dy * k, a = Math.atan2(dy, dx), ms = Math.round(2200 * f);
+  layer.add({ ms, draw(c, t) {
+    c.globalAlpha = Math.min(1, t / 0.1, (1 - t) / 0.25); c.save(); c.translate(x, y); c.rotate(a);
+    const bob = Math.sin(t * Math.PI * 4) * 3;
+    c.beginPath(); c.arc(-4 + bob, 0, 17, 0, 7); c.fillStyle = tint(rgb, 1); c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+    c.beginPath(); c.moveTo(-10 + bob, -7); c.lineTo(4 + bob, 0); c.lineTo(-10 + bob, 7); c.lineWidth = 3; c.strokeStyle = CREAM; c.lineJoin = "round"; c.stroke();
+    c.restore();
+  } });
 }
 
 const PLANS = {
@@ -7184,20 +7277,75 @@ const PLANS = {
     }
     if (!person) follow(b, focus, T);
   },
-  fable(T, events, move, b, where, f, person) {
-    const p = T.match.position, to = move?.to ?? -1;
-    const took = events.find((e) => e.kind === "take" && e.at === to);
+  fable(T, events, move, b, where, f, person, told) {
+    // p62: land changing hands, the pay at a turn's start, building and promoting, and a bot's moves out of sight, each a short moment
+    const p = T.match.position, n = T.match.list.length, before = n ? T.match.at(n - 1) : null, hint = T.motionHints || {}, say = hint.say || ((t) => t), to = move?.to ?? -1;
+    const took = events.find((e) => e.kind === "take" && e.at === to), rgb = rgbOf(p.owner[to]);
+    let t0 = 0, end = 0, focus = to;
     if (move?.do === "move" && move.from >= 0) {
       const ms = Math.round((move.sea ? 520 : 320) * f);
-      layer.add(travel(where, move.from, to, { rgb: rgbOf(p.owner[to]), label: p.unit[to], kind: "unit", ms }));
+      layer.add(travel(where, move.from, to, { rgb, label: before ? before.unit[move.from] : p.unit[to], kind: "unit", ms }));
       queueMicrotask(() => b.hold([to], ms, ["unit"]));
-      if (took) layer.add(took.was >= 0 ? capture(where, to, { rgb: rgbOf(took.seat), icon: ICONS[took.seat] ?? -1, ms: 560 }) : pulse(where, to, { rgb: rgbOf(took.seat), out: true }), ms - 30);
-      mark(ms + (took ? 300 : 0));
-    } else if (move?.do === "raise") {
-      layer.add(took?.was >= 0 ? capture(where, to, { rgb: rgbOf(took.seat), icon: ICONS[took.seat] ?? -1, ms: 560 }) : build(where, to, { rgb: rgbOf(p.owner[to]), small: true, ms: 520 }));
-    } else if (move?.do === "fort" || move?.do === "farm") layer.add(build(where, to, {}));
-    for (const e of events) if (e.kind === "starve") for (const c of e.cells) layer.add(pulse(where, c, { rgb: [70, 62, 56], out: true, ms: 520 }));
-    if (!person) follow(b, to, T);
+      t0 = ms;
+    } else if (move?.do === "raise" || move?.do === "fort" || move?.do === "farm") {
+      // the new piece is set down on its hex: it drops onto its shadow and lands with a puff of dust
+      const ms = Math.round(520 * f), kind = move.do === "raise" ? "unit" : move.do === "fort" ? "fort" : "depot", merged = move.do === "raise" && before?.unit[to] && before.owner[to] === p.seat;
+      if (!merged) {
+        layer.add(setDown(where, to, { rgb: move.do === "farm" ? [214, 184, 96] : rgb, kind, ms }));
+        queueMicrotask(() => b.hold([to], Math.round(ms * 0.55), [move.do === "raise" ? "unit" : move.do]));
+        layer.add(build(where, to, { rgb, small: move.do === "raise", ms: 640 }), Math.round(ms * 0.5));
+      } else layer.add(setDown(where, to, { rgb, kind: "unit", ms }));
+      t0 = Math.round(ms * 0.55);
+    }
+    if (took) {
+      // the hex takes its new colour as the unit arrives, with a ripple; what stood there falls; land cut away from its village greys
+      told.after = t0;
+      layer.add(ripple(where, to, { rgb: rgbOf(took.seat), ms: Math.round(900 * f) }), Math.max(0, t0 - 30));
+      end = t0 + 420 * f; // a bot moves on once the hex has turned; the rings finish under its next move
+      if (took.was >= 0 && before) {
+        const lost = hint.fallen ? hint.fallen(before, to) : { rank: before.unit[to], village: !!before.hall[to] }, gone = rgbOf(took.was), ms = Math.round(1000 * f);
+        if (lost.rank || lost.village) { layer.add(topple(where, to, { rgb: gone, rank: lost.rank, village: !lost.rank && lost.village, ms: t0 + ms, stand: t0 / (t0 + ms) })); end = Math.max(end, t0 + 700 * f); }
+        if (lost.village) layer.add(chip(above(where, to, 10), { text: say("Village falls"), red: true, ms: 1400 }), t0 + 120);
+        const cut = hint.cutOff ? hint.cutOff(before, p, took.was) : [];
+        if (cut.length) {
+          const at = t0 + Math.round((lost.village ? 900 : 260) * f), ms2 = Math.round(1900 * f), mid = cut.reduce((a, c) => { const q = where(c); return { x: a.x + q.x / cut.length, y: a.y + q.y / cut.length }; }, { x: 0, y: 0 });
+          layer.add(wash(where, cut, { ms: ms2 }), at);
+          for (const c of cut) if (p.unit[c]) layer.add(pulse(where, c, { rgb: [120, 112, 104], out: true, ms: 700 }), at + 300);
+          const near = cut.reduce((a, c) => { const q = where(c), r = where(a); return Math.hypot(q.x - mid.x, q.y - mid.y) < Math.hypot(r.x - mid.x, r.y - mid.y) ? c : a; });
+          layer.add(chip(above(where, near), { text: say(cut.some((c) => p.unit[c]) ? "Cut off: no pay" : "Cut off"), red: true, ms: ms2 }), at + 200);
+          end = Math.max(end, at + ms2 * 0.5);
+        }
+      }
+    }
+    // two units on one hex join: the outline grows to the new rank, and the rank is named
+    for (const e of events) if (e.kind === "merge") {
+      const at = Math.max(t0, 60);
+      layer.add(grow(where, e.at, { rgb: rgbOf(e.seat), rank: e.rank, ms: Math.round(820 * f) }), at);
+      layer.add(chip(above(where, e.at), { text: say(hint.ranks?.[e.rank] || `Rank ${e.rank}`), ms: 1400 }), at + 160);
+      end = Math.max(end, at + 820 * f);
+    }
+    // a turn begins: each village's pay, coins in and wages out to its units (round tokens), then the purse; a village that cannot pay loses its units one by one
+    const rows = before && hint.payday ? hint.payday(before, p) : [];
+    let late = Math.round(end);
+    for (const r of rows) {
+      const tower = () => where(r.hall), coins = Math.min(5, Math.ceil(r.income / 3)), units = r.cells.filter((c) => p.unit[c]);
+      for (let i = 0; i < coins; i++) layer.add(fly(() => { const q = tower(); return { x: q.x + (i - (coins - 1) / 2) * 14, y: q.y + 70 }; }, tower, { rgb: GOLD, kind: "army", size: 8, ms: Math.round(520 * f) }), late + i * Math.round(70 * f));
+      layer.add(chip(above(where, r.hall), { text: `+${r.income}`, ms: Math.round(1300 * f) }), late + Math.round(200 * f));
+      const out = late + Math.round(560 * f);
+      units.slice(0, 6).forEach((c, i) => layer.add(fly(tower, () => where(c), { rgb: [214, 150, 96], kind: "army", size: 7, ms: Math.round(480 * f) }), out + i * Math.round(60 * f)));
+      if (r.upkeep) layer.add(chip(above(where, r.hall, 26), { text: `−${r.upkeep}`, red: true, ms: Math.round(1300 * f) }), out);
+      layer.add(chip(above(where, r.hall, -6), { text: say(`Purse ${r.now}`), rgb: r.broke.length ? [242, 160, 140] : [246, 238, 219], ms: Math.round(1600 * f), rise: 14 }), out + Math.round(520 * f));
+      let fall = out + Math.round(700 * f);
+      for (const c of r.broke) { layer.add(topple(where, c, { rgb: [150, 142, 134], rank: before.unit[c], ms: Math.round(700 * f), stand: 0.1 }), fall); fall += Math.round(260 * f); }
+      if (r.broke.length) { layer.add(chip(above(where, r.hall, 52), { text: say("Cannot pay"), red: true, ms: 1600 }), out + Math.round(600 * f)); focus = r.hall; }
+      late = Math.max(late, fall) + Math.round(120 * f);
+      end = Math.max(end, fall);
+    }
+    // units left alone on one hex starve too, one by one
+    let lone = Math.round(end);
+    for (const e of events) if (e.kind === "stranded") for (const c of e.cells) { layer.add(topple(where, c, { rgb: [150, 142, 134], rank: before?.unit[c] || 1, ms: Math.round(700 * f), stand: 0.1 }), lone); lone += Math.round(260 * f); end = Math.max(end, lone); }
+    if (end) mark(end + 200 * f);
+    if (!person) { follow(b, focus, T); if (focus >= 0 && move?.do !== "end") edgeArrow(b, focus, rgbOf(T.match.position.owner[focus]), f); }
   },
   glass(T, events, move, b, where, f, person, told) {
     // p58: the roll a clear moment, the yield and the theft seen travelling, each build set down, points shown on the score bar
@@ -10560,6 +10708,138 @@ function hexBoard(T, stage, o) {
 
 $x.stillMarks = stillMarks; $x.hexBoard = hexBoard;
 return $x; })({});
+$m[69] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The Island Fable, what the table shows (p62): a turn's pay, land cut off, a bot's turn in one line, and how the game turned.
+// Looks only: nothing here changes a game. No page needed, so it is tested alone (test/fablefeel.test.mjs).
+const { FARM_PAYS, NONE, act, cellsOf, fable, groupsOf, nameOf, territories, upkeepOf } = $m[11];
+const { villageName } = $m[13];
+const { createMatch } = $m[15];
+
+const RANKS = ["", "scout", "guard", "captain", "marshal"];
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The seat whose turn began with this move (before -> after), or -1. */
+const began = (before, after) => (!after.over && (after.seat !== before.seat || after.round !== before.round) ? after.seat : -1);
+
+/**
+ * The pay at the start of a turn: for each village of the seat whose turn began, what it held, took in and paid out, and what it
+ * holds now. A village that could not pay lost its units (broke: the hexes they stood on). [] when no turn began.
+ */
+function payday(before, after) {
+  const s = began(before, after);
+  if (s < 0) return [];
+  return territories(after, s).map((t) => {
+    const broke = t.cells.filter((c) => before.unit[c] && !after.unit[c] && before.owner[c] === s);
+    const was = before.hall[t.hall] && before.owner[t.hall] === s ? before.purse[t.hall] : 0;
+    const upkeep = t.cells.reduce((n, c) => n + (before.owner[c] === s ? upkeepOf(before, before.unit[c]) : 0), 0);
+    const income = t.cells.reduce((n, c) => n + (!after.tree[c] || broke.includes(c) ? 1 : 0) + (after.farm[c] ? FARM_PAYS : 0), 0);
+    return { hall: t.hall, cells: t.cells, name: villageName(after, t.hall), was, income, upkeep, now: after.purse[t.hall], broke };
+  });
+}
+/** The pay in one line, all villages together: "Income 12, upkeep 9, purse 23." (a village that could not pay has its own line). */
+function payLine(rows) {
+  const sum = (k) => rows.reduce((n, r) => n + r[k], 0);
+  return rows.length ? `Income ${sum("income")}, upkeep ${sum("upkeep")}, purse ${sum("now")}.` : "";
+}
+
+/** Villages that can pay next turn but not the one after: their upkeep is more than their income. A warning a turn ahead. */
+const aheadOf = (p, seat) => territories(p, seat).filter((t) => t.net < 0 && t.purse + t.net >= 0 && t.purse + 2 * t.net < 0 && t.cells.some((c) => p.unit[c]));
+function aheadLine(p, seat) {
+  const list = aheadOf(p, seat);
+  if (!list.length) return "";
+  const names = list.map((t) => villageName(p, t.hall)).join(" and ");
+  return `${names} ${list.length === 1 ? "pays" : "pay"} out more than ${list.length === 1 ? "it earns" : "they earn"}. Next turn ${list.length === 1 ? "it" : "they"} can pay; the turn after, ${list.length === 1 ? "its units disband" : "their units disband"}.`;
+}
+
+/** The hexes of a seat whose purse is gone after a move: land cut away from its village, or left when the village fell. */
+function cutOff(before, after, seat) {
+  if (seat === NONE || seat < 0) return [];
+  const old = groupsOf(before, seat), out = [];
+  for (const g of groupsOf(after, seat)) {
+    const was = old.find((x) => x.includes(g[0])), home = was?.find((c) => before.hall[c]);
+    if (home !== undefined && (!g.includes(home) || g.length === 1)) out.push(...g);
+  }
+  return out;
+}
+/** What stood on a hex before it was taken: a unit's rank, a village, a fort. */
+const fallen = (before, at) => ({ seat: before.owner[at], rank: before.unit[at], village: !!before.hall[at], fort: !!before.fort[at] });
+
+/** The moves of the turn that ended at move n of a match (the turn's actions, before its end): [{ before, move }]. */
+function turnOf(match, n) {
+  const last = match.at(n - 1), out = [];
+  for (let k = n - 1; k >= 1; k--) {
+    const q = match.at(k - 1);
+    if (q.seat !== last.seat || q.round !== last.round || q.over) break;
+    out.unshift({ before: q, move: match.list[k - 1] });
+  }
+  return out;
+}
+/**
+ * A bot's turn in one line: what it took, raised and made, and the land it holds now. steps: from turnOf; after: the position at
+ * its end; names: the seats' names. "Rust took 3 hexes, 1 from Ochre. Raised 2 scouts, made a guard. Holds 14 hexes, 3 more."
+ */
+function tellTurn(steps, after, seat, names) {
+  const ev = steps.flatMap(({ before, move }) => (move.do === "end" || move.do === "concede" ? [] : act(before, move).events));
+  const took = ev.filter((e) => e.kind === "take" && e.was !== NONE), claimed = ev.filter((e) => e.kind === "take" && e.was === NONE).length;
+  const raised = steps.filter(({ move }) => move.do === "raise").length, made = ev.filter((e) => e.kind === "merge").map((e) => RANKS[e.rank]);
+  const forts = ev.filter((e) => e.kind === "fort").length, farms = ev.filter((e) => e.kind === "farm").length, cut = ev.filter((e) => e.kind === "split").length;
+  const rivals = [...new Set(took.map((e) => e.was))], from = rivals.length === 1 ? ` from ${names[rivals[0]]}` : `: ${rivals.map((w) => `${took.filter((e) => e.was === w).length} from ${names[w]}`).join(", ")}`;
+  const land0 = steps.length ? cellsOf(steps[0].before, seat) : cellsOf(after, seat), land1 = cellsOf(after, seat), d = land1 - land0;
+  const out = [];
+  if (took.length) out.push(`${names[seat]} took ${plural(took.length, "hex", "hexes")}${from}${claimed ? `, and claimed ${claimed}` : ""}.${cut ? ` It cut land in two${cut === 2 ? " twice" : cut > 2 ? ` ${cut} times` : ""}.` : ""}`);
+  else if (claimed) out.push(`${names[seat]} claimed ${plural(claimed, "hex", "hexes")}.`);
+  const built = [raised && `raised ${plural(raised, "scout")}`, made.length && `made ${made.length === 1 ? `a ${made[0]}` : `${made.length} higher ranks`}`, forts && `built ${plural(forts, "fort")}`, farms && `planted ${plural(farms, "farm")}`].filter(Boolean);
+  if (built.length) { const t = built.join(", "); out.push(`${out.length ? "" : `${names[seat]} `}${out.length ? t[0].toUpperCase() + t.slice(1) : t}.`); }
+  if (!out.length) out.push(`${names[seat]} held still.`);
+  out.push(`Holds ${plural(land1, "hex", "hexes")}${d > 0 ? `, ${d} more` : d < 0 ? `, ${-d} fewer` : ""}.`);
+  return out.join(" ");
+}
+
+/**
+ * How the game turned, read again from its moves: when the winner took the lead for good, the decisive fight (the take that cost
+ * its loser most: land cut off, a village, a unit), and who held out longest of the rest. m: the match ({ seed, options, salts, list, position }).
+ */
+function storyOf(m) {
+  const again = createMatch(fable, { seed: m.seed, options: m.options, salts: m.salts }), seats = m.options.seats ?? again.position.seats;
+  const fell = Array(seats).fill(0);
+  let leader = -1, since = 0, best = null;
+  const lead = (p) => { const land = Array.from({ length: seats }, (_, s) => cellsOf(p, s)), top = Math.max(...land); return land.filter((v) => v === top).length === 1 ? land.indexOf(top) : -1; };
+  const last = m.position?.over?.winners ?? [];
+  const loser = (s) => last.length > 0 && !last.includes(s); // the winner's fights come first: a loser's best fight did not decide the game
+  for (const mv of m.list) {
+    const before = again.position, events = again.play(mv), after = again.position;
+    for (const e of events) {
+      if (e.kind === "concede" && !fell[e.seat]) fell[e.seat] = before.round;
+      if (e.kind !== "take" || e.was === NONE) continue;
+      const lost = fallen(before, e.at), cut = cutOff(before, after, e.was).length, worth = cut + (lost.village ? 4 : 0) + lost.rank * 2 + (lost.fort ? 2 : 0) + 1;
+      if (!best || (best.loser && !loser(e.seat)) || (best.loser === loser(e.seat) && worth > best.worth)) best = { worth, loser: loser(e.seat), round: before.round, seat: e.seat, was: e.was, at: e.at, place: nameOf(after, e.at), rank: e.rank, cut, village: lost.village, unit: lost.rank };
+    }
+    for (let s = 0; s < seats; s++) if (!fell[s] && before.round > 1 && cellsOf(after, s) === 0) fell[s] = after.round;
+    const now = lead(after);
+    if (now !== leader) { leader = now; since = after.round; }
+  }
+  const p = again.position, winners = p.over?.winners ?? [], win = winners.length === 1 ? winners[0] : -1;
+  const rest = Array.from({ length: seats }, (_, s) => s).filter((s) => !winners.includes(s));
+  const standing = rest.filter((s) => !fell[s]);
+  let held = null;
+  if (standing.length) { const s = standing.reduce((a, b) => (cellsOf(p, b) > cellsOf(p, a) ? b : a)); held = { seat: s, round: 0, land: cellsOf(p, s) }; }
+  else if (rest.length) { const s = rest.reduce((a, b) => (fell[b] > fell[a] ? b : a)); held = { seat: s, round: fell[s], land: 0 }; }
+  return { win, since: win >= 0 && leader === win ? since : 0, rounds: p.round, decisive: best, held, many: rest.length > 1 };
+}
+/** The story in plain sentences, for the end. */
+function storyLines(st, names) {
+  const out = [];
+  if (st.win >= 0) out.push(st.since > 1 ? `${names[st.win]} led from round ${st.since} to the end.` : st.since === 1 ? `${names[st.win]} led from the first round to the end.` : `${names[st.win]} took the lead only at the very end.`);
+  const d = st.decisive;
+  if (d) out.push(`The decisive fight: in round ${d.round}, ${names[d.seat]}'s ${RANKS[d.rank]} took ${d.place} from ${names[d.was]}${d.village ? " and its village fell" : d.unit ? `, and their ${RANKS[d.unit]} fell` : ""}.${d.cut ? ` It left ${plural(d.cut, "hex", "hexes")} of their land without a purse.` : ""}`);
+  const h = st.held;
+  if (h) out.push(h.round ? `${names[h.seat]} held out${st.many ? " longest of the rest," : ""} to round ${h.round}.` : `${names[h.seat]} still held ${plural(h.land, "hex", "hexes")} at the end.`);
+  return out;
+}
+
+$x.RANKS = RANKS; $x.began = began; $x.payday = payday; $x.payLine = payLine; $x.aheadOf = aheadOf; $x.aheadLine = aheadLine; $x.cutOff = cutOff; $x.fallen = fallen; $x.turnOf = turnOf; $x.tellTurn = tellTurn; $x.storyOf = storyOf; $x.storyLines = storyLines;
+return $x; })({});
 $m[10] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Island Fable on the table: choose a hall or a unit, then what to build or where it goes.
@@ -10573,6 +10853,8 @@ const { hexBoard } = $m[67];
 const { groundOf } = $m[28];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording, skinned } = $m[40];
+// p62: the feel of the game: a turn's pay, land cut off, a bot's turn in a line, how the game turned (site/fableview.js)
+const { aheadLine, began, cutOff, fallen, payLine, payday, storyLines, storyOf, tellTurn, turnOf } = $m[69];
 
 const SEA = [72, 110, 122], SHALLOW = [98, 138, 146], GRASS = [[150, 186, 104], [142, 180, 98], [158, 190, 112]], RANK = ["", "Scout", "Guard", "Captain", "Marshal"];
 let source = null, where = null, build = "raise", give = null, sure = false, listed = false, lister = null; // listed: the places shown as a list too (the map is the main way) // source: "h12" a hall, "u7" a unit; give: the concede button, sure: tapped once
@@ -10747,6 +11029,28 @@ function countTable(T) {
   box.append(t, el("p", "Most: the most land held at once. Taken and Lost: rival hexes. Raised: scouts bought. Starved: units lost to an empty purse. Cuts: times a rival's land was cut in two.", "about"));
   return box;
 }
+/**
+ * p62: a turn ends. A bot's turn is told in one line (what it took, raised and made, the land it holds); a person's turn that begins
+ * is told its pay. Only for the move just played: the log written again from the moves keeps the plain line.
+ */
+let table = null; // the table, once made: a line asked for while it is being made is the plain one
+function doneLine(e, p) {
+  const plain = `${NAMES[e.seat]} ends the turn.`, m = table?.match, T = table;
+  if (!m || T.demo || m.position !== p || !m.list.length) return plain;
+  const n = m.list.length, before = m.at(n - 1), next = began(before, p), out = [T.kinds[e.seat] === "you" ? plain : tellTurn(turnOf(m, n), p, e.seat, NAMES)];
+  const pay = next >= 0 && T.kinds[next] === "you" ? payLine(payday(before, p)) : "";
+  if (pay) out.push(`${T.solo() ? "Your pay" : `${NAMES[next]}'s pay`}: ${pay[0].toLowerCase()}${pay.slice(1)}`);
+  return out.join(" ");
+}
+/** p62: how the game turned, at the end, under the chart of land held over the game. */
+function storyBox(T) {
+  if (T.demo || !T.match.list.length) return null;
+  const lines = storyLines(storyOf(T.match), NAMES);
+  if (!lines.length) return null;
+  const box = el("div", undefined, "turned");
+  box.append(el("h3", "How the game turned"), ...lines.map((t) => el("p", skinned(t))));
+  return box;
+}
 // ---- the voyage: the ladder of islands (src/games/fable/ladder.js); what is won is kept in this browser ----
 const VOYAGE = "capo-fable-voyage", SHAPE = { round: "round", lakes: "with lakes", crescent: "a crescent", arms: "long arms", chain: "a chain", isles: "a chain" }, BOT = { gentle: "gentle", easy: "easy", normal: "", hard: "hard" };
 const INSPIRED = "Traditional rules are inspired by Slay, the hex island game by Sean O'Connor. Not affiliated with or endorsed by its makers. Our own map, names, numbers and art.";
@@ -10877,6 +11181,7 @@ const T = createTable({
   stats(p, s) { const t = territories(p, s); return [["Coin", t.reduce((n, x) => n + x.purse, 0)], ["A turn", `${t.reduce((n, x) => n + x.net, 0) >= 0 ? "+" : ""}${t.reduce((n, x) => n + x.net, 0)}`]]; },
   figures: (T, s) => { const c = count(T)[s]; return [["Most", c.peak], ["Taken", c.took], ["Lost", c.lost], ["Raised", c.raised], ["Starved", c.starved], ["Cuts", c.cuts]]; },
   more: { label: "The count so far", body: countTable },
+  report: storyBox,
   summary(T) {
     const r = T.match.result, p = T.match.position, n = stepOf(T.match.seed), me = T.kinds.indexOf("you"), c = me >= 0 && T.solo() ? count(T)[me] : null, why = String(r.why);
     const head = n ? `Island ${n} of ${ISLANDS}, ${step(n).name}: ${r.winners.includes(0) ? `yours in ${p.round} rounds (par ${step(n).par})` : `lost in round ${p.round}`}.` : r.winners.length > 1 ? `They ${why}.` : `${why[0].toUpperCase()}${why.slice(1)}, in ${p.round} rounds.`;
@@ -10908,7 +11213,7 @@ const T = createTable({
     if (e.kind === "fort") return `${who} builds a fort at ${name(e.at)}.`;
     if (e.kind === "farm") return `${who} plants a farm at ${name(e.at)}.`;
     if (e.kind === "gale") return "A gale: no boats this round.";
-    if (e.kind === "done") return `${who} ends the turn.`;
+    if (e.kind === "done") return doneLine(e, p);
     if (e.kind === "concede") return `${who} concedes. Their land is anyone's to claim.`;
     return "";
   },
@@ -10918,6 +11223,7 @@ const T = createTable({
     for (let q = -R; q <= R; q++) for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) === R) ring.push([q, r]);
     const cells = [...land, ...ring], sea = cells.map((_, i) => i >= land.length || !!p.water[i]), none = cells.map(() => false);
     document.body.classList.remove("atlas");
+    T.motionHints = { say: skinned, ranks: RANK, payday, cutOff, fallen }; // p62: the pay, land cut off and what falls, for the motion (site/motion.js)
     return hexBoard(T, stage, {
       era: "fable", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
       cells, rough: none, sea, ground: (i, st) => (sea[i] ? (i < land.length ? groundOf(st, "fable", "shallow", SHALLOW) : groundOf(st, "fable", "sea", SEA)) : groundOf(st, "fable", "land", printed ? GRASS : PAPER)[(i * 7 + (i >> 2)) % 3]), // styles hook: Traditional, plain green land
@@ -10948,7 +11254,7 @@ const T = createTable({
     const idleUnits = sources.filter((x) => x[0] === "u").length, buyers = sources.filter((x) => x[0] === "h").length, lost = doomed(p);
     $("status").textContent = skinned(`${T.solo() ? "Your turn" : `${NAMES[p.seat]}'s turn`}: ${p.rule.actions < 99 ? `${p.left} of ${p.rule.actions} ${p.left === 1 ? "action" : "actions"} left, ` : ""}${idleUnits} ${idleUnits === 1 ? "unit" : "units"} ready, ${buyers} ${buyers === 1 ? "village" : "villages"} can buy${lost.length ? `. ${lost.map((x) => villageName(p, x.hall)).join(" and ")} cannot pay next turn` : ""}.`);
     // fable first hook: a rival's two turns running, said before they come, and one tip; the lesson says its own
-    const lessoned = T.match.seed === LESSON.seed, w = lessoned ? "" : warning(p), folded = innerWidth <= 820 && document.body.classList.contains("shut"), hint = lessoned || folded ? "" : tip(T, p), say = [w && el("span", w), hint && el("span", hint)].filter(Boolean);
+    const lessoned = T.match.seed === LESSON.seed, w = lessoned ? "" : warning(p), folded = innerWidth <= 820 && document.body.classList.contains("shut"), hint = lessoned || folded ? "" : tip(T, p), broke = aheadLine(p, p.seat), say = [w && el("span", w), broke && el("span", broke, "broke"), hint && el("span", hint)].filter(Boolean); // p62: a village going broke, a turn ahead
     if (w && twice(p) >= 0) say[0].style.color = "var(--danger)";
     $("ahead").hidden = !say.length;
     $("ahead").replaceChildren(...say);
@@ -11010,6 +11316,7 @@ const T = createTable({
     ...(classic ? [INSPIRED] : []),
   ],
 });
+table = T;
 function voyageButton() { const won = wonSteps(); $("voyage").textContent = skinned(won.length >= ISLANDS ? "The voyage: all won" : `The voyage: island ${Math.min(ISLANDS, Math.max(0, ...won) + 1)} of ${ISLANDS}`); }
 $("voyage").onclick = voyageSheet;
 $("sheet").addEventListener("close", voyageButton);
