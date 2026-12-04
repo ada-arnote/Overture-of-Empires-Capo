@@ -66,6 +66,8 @@ const FAMILY = {
 /** The save promise, said beside the save controls. */
 /** Where All games goes: the app's Home in the app; on the website, where the title page's own link goes (site/ and the built play/ copy differ). */
 const homeHref = () => { const w = wording(), a = document.querySelector("#title .links a[data-web]"); return w.app ? w.home : a?.dataset.web || w.home; };
+/** What Play does while Choose your own is open. */
+const OWN = "Play starts the game as chosen below.";
 const SAVED = () => `Your games are kept only ${wording().here} and are never sent anywhere. Save to a file to keep a copy or move it.`;
 const familyLine = (key) => FAMILY[key] && `Inspired by the family of games such as ${FAMILY[key]}. Not affiliated with or endorsed by the makers of any of them: the rules text, names and art are our own.`;
 const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* files still work */ } };
@@ -976,7 +978,7 @@ export function createTable(G) {
     for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || none || !!G.alone?.(setup.style, setup.extra);
     // gate hook: a game the target leaves out keeps Play in reach, marked unavailable, and says why under it
     if (none) { $("quick").setAttribute("aria-disabled", "true"); $("quick").setAttribute("aria-describedby", "preset"); } else { $("quick").removeAttribute("aria-disabled"); $("quick").removeAttribute("aria-describedby"); }
-    if (presetKids) $("preset").replaceChildren(...(none ? [el("span", WHY)] : presetKids));
+    if (presetKids) $("preset").replaceChildren(...(none ? [el("span", WHY)] : $("own").open ? [el("span", OWN)] : presetKids));
     $("start").disabled = soon || none;
     $("start").textContent = soon ? "Coming soon" : "Begin";
     $("length-line").hidden = setup.style !== "ours" || !G.lengths.length;
@@ -1076,7 +1078,9 @@ export function createTable(G) {
   const fast = () => launch(quick, quick, G.kindsOf?.(quick) || G.quickKinds?.() || ["you", ...Array(them).fill("normal")]); // fable first hook: a game may name Play's rivals
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
-  $("quick").onclick = () => { if (offer().none) return; lesson?.first(fast) || replacing(fast); };
+  // Play with Choose your own open starts the game chosen there, as Begin does: a choice in view (Rivals: Normal) is never passed over
+  $("quick").onclick = () => { if (offer().none) return; if ($("own").open && !$("start").disabled) { $("start").click(); return; } lesson?.first(fast) || replacing(fast); };
+  $("own").addEventListener("toggle", () => { if (presetKids && !offer().none) $("preset").replaceChildren(...($("own").open ? [el("span", OWN)] : presetKids)); });
   presetKids = [el("span", G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`)];
   $("preset").replaceChildren(...presetKids);
   // words hook (p21-table): the line that says whose game this is not goes to the page's foot, smaller, and stays in view there

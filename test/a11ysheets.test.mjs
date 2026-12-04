@@ -24,8 +24,9 @@ test("a game the target leaves out keeps Play in reach, marked unavailable, with
   const t = await source("site/table.js"), css = await source("site/table.css");
   assert.doesNotMatch(t, /\$\("quick"\)\.disabled/, "Play is never taken out of the tab order");
   assert.match(t, /if \(none\) \{ \$\("quick"\)\.setAttribute\("aria-disabled", "true"\); \$\("quick"\)\.setAttribute\("aria-describedby", "preset"\); \}/);
-  assert.match(t, /\$\("preset"\)\.replaceChildren\(\.\.\.\(none \? \[el\("span", WHY\)\] : presetKids\)\)/);
+  assert.match(t, /\$\("preset"\)\.replaceChildren\(\.\.\.\(none \? \[el\("span", WHY\)\] : \$\("own"\)\.open \? \[el\("span", OWN\)\] : presetKids\)\)/); // with Choose your own open, Play says it starts what is chosen there
   assert.match(t, /\$\("quick"\)\.onclick = \(\) => \{ if \(offer\(\)\.none\) return;/);
+  assert.match(t, /if \(\$\("own"\)\.open && !\$\("start"\)\.disabled\) \{ \$\("start"\)\.click\(\); return; \}/, "Play with Choose your own open starts what is chosen there");
   assert.match(css, /\.main\[aria-disabled=true\]/);
 });
 
