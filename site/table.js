@@ -1309,7 +1309,9 @@ export function createTable(G) {
   titleCard();
   resumeButton();
   // desktop hook (p23-resume): #continue resumes the kept game as Continue does, or leaves the title page; it carries no data, so it goes first
-  const arrive = () => { if (continueHanded({ resume }) !== null) return; if (live.arrive(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return; } if (!location.hash.startsWith("#t=")) return; const text = location.hash; history.replaceState(null, "", location.pathname + location.search); openLink(text, undefined, "link"); }; // gate hook: purpose "link" // livelink hook: a reply for live play, or an invitation kept for later
+  // launcher hook (p64): a game's page in the app opens the lesson (#lesson) or the community shelf (#shelf) at once; neither carries data
+  const opened = () => { const h = location.hash; if (h !== "#lesson" && h !== "#shelf") return false; history.replaceState(null, "", location.pathname + location.search); if (h === "#shelf") shelf(); else if (lesson) lesson.start(); return true; };
+  const arrive = () => { if (continueHanded({ resume }) !== null) return; if (live.arrive(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return; } if (opened()) return; if (!location.hash.startsWith("#t=")) return; const text = location.hash; history.replaceState(null, "", location.pathname + location.search); openLink(text, undefined, "link"); }; // gate hook: purpose "link" // livelink hook: a reply for live play, or an invitation kept for later
   addEventListener("hashchange", arrive);
   attract();
   arrive();

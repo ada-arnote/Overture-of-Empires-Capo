@@ -19,9 +19,9 @@ test("the listed games are cards built from data, each with its picture and its 
     assert.equal(text(h3), g.name);
     assert.ok(existsSync(at(`site/${img[1].src}`)), `${img[1].src} is one of the site's pictures`);
     assert.ok(img[1].alt.length > 10, "the picture is described");
-    assert.equal(a[1].href, pageOf(g.key));
+    assert.equal(a[1].href, `#game=${g.key}`, "the card opens the game's page in the launcher");
     assert.ok(existsSync(at(`play/${g.key}.html`)), `${g.key} has a built page`);
-    assert.equal(text(a), `Play ${g.name}`, "Play, and the game's name for a screen reader");
+    assert.equal(text(a), `Open ${g.name}`, "Open, and the game's name for a screen reader");
   }
 });
 
@@ -31,6 +31,7 @@ test("the early games are a smaller group, each marked early", () => {
     const row = early(g), [a] = find(row, "a");
     assert.equal(find(row, "img").length, 0, "no picture");
     assert.match(text(a), /\(early\)$/);
+    assert.equal(a[1].href, `#game=${g.key}`);
     assert.ok(existsSync(at(`play/${g.key}.html`)));
   }
 });
@@ -73,8 +74,9 @@ test("Continue shows the newest saves over all kinds, newest first, at most six"
   const row = saveRow(got[0], () => "3 Dec 2026, 10:00");
   assert.equal(find(row, "a")[0][1].href, "../play/game.html#open=story/capo-a-turn-2.json");
   assert.doesNotMatch(text(row), /There, /, "the row does not say which button to press");
-  assert.match(text(row), /capo-a-turn-2\. Saved 3 Dec 2026, 10:00\./);
-  assert.match(text(find(row, "a")[0]), /^Continue: Capo, the story game, capo-a-turn-2$/, "each link is told apart by its name");
+  assert.match(text(row), /Turn 2\. Saved 3 Dec 2026, 10:00\./, "where it stands, in words");
+  assert.match(text(find(row, "a")[0]), /^Continue: Capo, the story game, Turn 2$/, "each link is told apart by where it stands");
+  assert.match(text(saveRow(got[3], () => "today")), /30 moves in\. Saved today\./);
   // a saved scenario is a start: its name in words, and Start (cold review M4)
   const sc = saveRow(where(e("scenario/capo-scenario-the-amber-coast.json", 9)), () => "3 Dec 2026, 10:00");
   assert.match(text(sc), /The amber coast. Saved 3 Dec 2026, 10:00./);
@@ -143,7 +145,7 @@ test("Continue finds the games in progress: the story game first, then the table
   const g = going(storeOf({ [STORY_KEY]: story, [tableKey("glass")]: tableSave("glass", 1), [tableKey("banners")]: tableSave("banners", 42), [tableKey("garden")]: tableSave("garden", 0) }));
   assert.deepEqual(g.map((x) => x.key), ["game", "banners", "glass", "garden"]);
   assert.deepEqual(g.map((x) => x.page), ["../play/game.html", "../play/banners.html#continue", "../play/glass.html#continue", "../play/garden.html#continue"], "a table game resumes straight in");
-  assert.deepEqual(g.slice(1).map((x) => x.line), ["42 moves in.", "1 move in.", "Just begun."]);
+  assert.deepEqual(g.slice(1).map((x) => x.line), ["Against a bot, 42 moves in.", "Against a bot, 1 move in.", "Against a bot, just begun."]);
   assert.equal(g[0].who, "POL");
   assert.match(storyLine(g[0], { POL: "Poland" }), /^Poland, turn 12, .*1937\.$/);
   assert.match(storyLine(g[0], {}), /^POL, turn 12/, "no name to hand: the code");
@@ -238,7 +240,7 @@ test("in the app the page fills each part and says what it cannot do", () => {
   assert.equal(doc.els.app.hidden, false);
   assert.equal(doc.els.games.kids.length, GAMES.length);
   assert.equal(doc.els.early.kids.length, EARLY.length);
-  assert.equal(doc.els["saves-say"].textContent, "No game in progress or saved yet.", "one short line");
+  assert.equal(doc.els["saves-say"].textContent, "No game in progress or saved yet. Start one from the library and it waits here.", "what to do, in short lines");
   assert.equal(doc.moved, undefined, "nothing to continue: Continue still leads, in one line (the launcher's order is fixed)");
   assert.equal(doc.els["to-continue-sub"].textContent, "Nothing in progress");
   assert.equal(doc.els["shelf-games"].kids.length, GAMES.length + EARLY.length, "the shelf place names every game whose menu holds it");

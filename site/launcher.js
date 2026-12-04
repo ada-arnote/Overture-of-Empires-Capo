@@ -11,6 +11,9 @@
 //   ledger  Quartermaster's Ledger: the lists are tables; Up and Down by row, typing filters, a detail pane beside.
 // Only roles, tab stops and the ledger's own row order (a sort the player asks for) change with the layout: no element
 // is moved, so the reading order is the same in all five. The website never runs any of this.
+// A game's own page (site/gamepage.js) is not a place of its own: it is the Library's, at "#game=<key>", so the places
+// keep their order (ruling 164) and the Library stays marked while it shows. Escape or Back to the library goes back to
+// the game's card. A move between places fades in (data-enter, site/launcher.css), never with motion reduced.
 
 export const PLACES = [["home", "Home"], ["continue", "Continue"], ["library", "Library"], ["shelf", "Shelf"], ["ai", "AI desk"], ["packs", "Packs and updates"], ["settings", "Settings"], ["testers", "For testers"], ["coda", "Coda (later)"]];
 export const LAYOUTS = [
@@ -35,6 +38,9 @@ export const LISTS = {
 const COLS = { Name: "name", Game: "name", Kind: "kind", About: "about", State: "state", "Where it stands": "state", Open: "open" };
 
 export const layoutOf = (name) => (LAYOUTS.some(([k]) => k === name) ? name : DEFAULT_LAYOUT);
+/** The game page's section, and the game a hash names ("#game=banners"), or null. */
+export const GAME = "game";
+export const gameOf = (hash) => { const m = /^#?game=([a-z]{1,20})$/.exec(String(hash || "")); return m ? m[1] : null; };
 export const placeOf = (hash) => { const k = String(hash || "").replace(/^#/, ""); return PLACES.some(([p]) => p === k) ? k : null; };
 export const nameOf = (place) => PLACES.find(([p]) => p === place)?.[1] || "Home";
 /** Whether a place's section shows while view is the current place. */
@@ -81,7 +87,8 @@ export function setLayout(name) { return active ? active.setLayout(name) : layou
 
 /**
  * The shell over home.html's places. o.store keeps the layout when looks.js does not; o.hist is history (replaceState);
- * o.box(el) gives an element's box for the tiles' grid (getBoundingClientRect by default); o.onPlace(place) hears each move.
+ * o.box(el) gives an element's box for the tiles' grid (getBoundingClientRect by default); o.onPlace(place, game) hears
+ * each move, before the keyboard lands; o.gameName(key) names a game for its page, and is null for a game there is not.
  */
 export function createShell(doc, o = {}) {
   const $ = (id) => doc.getElementById(id), root = doc.documentElement, nav = $("places"), list = $("place-list"), more = $("more"), app = $("app"), room = $("room-h"), filter = $("filter");
@@ -91,7 +98,9 @@ export function createShell(doc, o = {}) {
   const drawn = (e) => shown(e) && (!e.getClientRects || e.getClientRects().length > 0); // not put away by the stylesheet (a small window's bar)
   const rows = (ul) => [...ul.children].filter((li) => !li.hasAttribute("data-head"));
   const firstIn = (e) => [...e.querySelectorAll(FOCUSABLE)].find((x) => shown(x) && x.tabIndex >= 0 && !x.disabled);
-  let layout = null, view = "home", sorts = {};
+  let layout = null, view = "home", game = null, sorts = {};
+  /** The place the list marks: the Library while a game's page shows. */
+  const at = () => (view === GAME ? "library" : view), title = () => (view === GAME ? o.gameName?.(game) || "Game" : nameOf(view));
 
   function setLayout(name) {
     const was = layout;
@@ -132,33 +141,55 @@ export function createShell(doc, o = {}) {
   function draw() {
     for (const s of sections()) s.hidden = !shows(view, s.dataset.place);
     app.dataset.view = view;
-    room.textContent = nameOf(view);
-    doc.title = `${nameOf(view)} · Overture of Empires`;
+    room.textContent = title();
+    doc.title = `${title()} · Overture of Empires`;
     for (const a of links()) {
-      const here = a.dataset.to === view;
+      const here = a.dataset.to === at();
       if (layout === "tabs") { a.setAttribute("aria-selected", String(here)); a.removeAttribute("aria-current"); } else if (here) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     }
-    if (layout === "tabs") app.setAttribute("aria-labelledby", `to-${view}`);
+    if (layout === "tabs") app.setAttribute("aria-labelledby", `to-${at()}`);
     stop();
   }
   /** The places' one tab stop: on the place shown, or the first place drawn when a small window's bar puts it away. */
-  function stop() { const here = linkOf(view); rove(links(), layout !== "split" && layout !== "ledger", drawn(here) ? here : links().find(drawn)); }
+  function stop() { const here = linkOf(at()); rove(links(), layout !== "split" && layout !== "ledger", drawn(here) ? here : links().find(drawn)); }
 
-  /** Goes to a place. focus: "room" (the place's heading), "tab" (its place in the list) or none. */
-  function go(place, { focus = "room" } = {}) {
-    view = placeOf(place) || "home";
+  /** Goes to a place, or to a game's page (place GAME and o.game). focus: "room" (the place's heading), "tab" (its place
+   *  in the list) or none. */
+  function go(place, { focus = "room", game: g = null } = {}) {
+    const page = place === GAME && g && (!o.gameName || o.gameName(g));
+    view = page ? GAME : placeOf(place) || "home";
+    game = page ? g : null;
     if (focus !== "tab") close(); // a small window's Places menu stays open while the arrows go along it
+    o.onPlace?.(view, game);
     draw();
-    try { o.hist?.replaceState(null, "", `#${view}`); } catch { /* a page with no history to write */ }
-    o.onPlace?.(view);
+    enter();
+    try { o.hist?.replaceState(null, "", view === GAME ? `#game=${game}` : `#${view}`); } catch { /* a page with no history to write */ }
     if (focus === "room") room.focus();
-    else if (focus === "tab") linkOf(view).focus();
+    else if (focus === "tab") linkOf(at()).focus();
     return view;
+  }
+  /** The room fades in anew (site/launcher.css; nothing with motion reduced). */
+  function enter() { delete app.dataset.enter; void app.offsetWidth; app.dataset.enter = ""; }
+  /** From a game's page back to the Library, the keyboard on that game's card. */
+  function back() {
+    const g = game;
+    go("library", { focus: null });
+    const card = ["games", "early"].flatMap((id) => [...$(id).querySelectorAll("a")]).find((a) => gameOf(a.getAttribute("href")) === g);
+    if (card) card.focus(); else room.focus();
   }
 
   function open() { nav.dataset.open = ""; more.setAttribute("aria-expanded", "true"); }
   function close() { delete nav.dataset.open; more.setAttribute("aria-expanded", "false"); }
-  more.addEventListener("click", () => { if (more.getAttribute("aria-expanded") === "true") close(); else { open(); (linkOf(view) || links()[0]).focus(); } });
+  more.addEventListener("click", () => { if (more.getAttribute("aria-expanded") === "true") close(); else { open(); (linkOf(at()) || links()[0]).focus(); } });
+  // in the room: a game's card opens its page, and a link with data-go (Home's tiles, Back to the library) goes to a place
+  app.addEventListener("click", (e) => {
+    const a = e.target.closest?.("a[href]");
+    if (!a || e.defaultPrevented) return;
+    const g = gameOf(a.getAttribute("href")), to = a.dataset.go;
+    if (g) { e.preventDefault(); go(GAME, { game: g }); }
+    else if (to === "library" && view === GAME) { e.preventDefault(); back(); }
+    else if (to && placeOf(to)) { e.preventDefault(); go(to); }
+  });
 
   list.addEventListener("click", (e) => {
     const a = e.target.closest?.("a[data-to]");
@@ -284,6 +315,12 @@ export function createShell(doc, o = {}) {
     pane.hidden = false;
   }
 
+  // Escape on a game's page: back to its card (not from a field, where Escape is the field's own)
+  doc.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || view !== GAME || e.defaultPrevented || /^(input|select|textarea)$/i.test(e.target?.tagName || "")) return;
+    e.preventDefault();
+    back();
+  });
   // F6 in Split Desk: the places, then each region of the room that shows
   doc.addEventListener("keydown", (e) => {
     if (e.key !== "F6" || layout !== "split") return;
@@ -300,6 +337,7 @@ export function createShell(doc, o = {}) {
     setLayout, go, dress,
     get layout() { return layout; },
     get place() { return view; },
+    get game() { return game; },
     /** On arrival: Split Desk puts the keyboard on the first Continue, so Enter resumes. */
     arrive() { if (layout === "split" && view === "home") { const a = ["going", "saves"].map($).filter(shown).map((ul) => rows(ul)[0]?.querySelector("a")).find(Boolean); if (a) a.focus(); } },
   };

@@ -5,9 +5,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DEFAULT_LAYOUT, LAYOUTS, LISTS, PLACES, along, createShell, gridMove, layoutOf, matches, nextRegion, placeOf, shows, typing } from "../site/launcher.js";
-import { mountDesk, mountPacks, mountSettings } from "../site/places.js";
-import { EARLY, GAMES, show, where } from "../site/home.js";
+import { DEFAULT_LAYOUT, LAYOUTS, LISTS, PLACES, along, createShell, gameOf, gridMove, layoutOf, matches, nextRegion, placeOf, shows, typing } from "../site/launcher.js";
+import { mountDesk, mountPacks, mountSettings, mountSound } from "../site/places.js";
+import { EARLY, GAMES, gameName, seatWords, show, showGame, where, whatsNew } from "../site/home.js";
+import { ABOUT, recordWords } from "../site/gamepage.js";
+import { NEWS, playerLines } from "../site/news.js";
+import { VERSION } from "../site/config.js";
+import { gainOf, soundOn } from "../site/launchsound.js";
 
 const html = readFileSync(new URL("../site/home.html", import.meta.url), "utf8");
 
@@ -113,10 +117,12 @@ function box(e) {
 const STORY = { key: "game", game: "Capo, the story game", line: "Poland, turn 12.", page: "../play/game.html" };
 const BANNERS = { key: "banners", game: "Brass and Banners", line: "42 moves in.", page: "../play/banners.html#continue" };
 /** home.html in the app, filled by home.js, with the shell over it. */
+const PLAYS = [{ game: "banners", ruleSet: "classic", seats: 4, result: "won", moves: 200, minutes: 30, version: "1.0.0", date: "2026-12-02", id: "a" }, { game: "banners", ruleSet: "ours", seats: 3, result: "lost", moves: 90, minutes: 21, version: "1.0.0", date: "2026-12-03", id: "b" }, { game: "banners", ruleSet: "lesson", seats: 2, result: "won", moves: 9, minutes: 3, version: "1.0.0", date: "2026-12-03", id: "c", lesson: true }];
 function launcher(layout) {
   const doc = page(), kept = new Map(), moves = [];
-  show(doc, { app: true, version: "1.0.0", can: ["info", "saves.list"], update: null, going: [STORY, BANNERS], saves: [where({ id: "table/fable-12.json", name: "fable-12", when: 5 })] });
-  const s = createShell(doc, { box, store: { setItem: (k, v) => kept.set(k, v) }, hist: { replaceState: (_a, _b, u) => moves.push(u) } });
+  const d = { app: true, version: "1.0.0", can: ["info", "saves.list"], update: null, going: [STORY, BANNERS], saves: [where({ id: "table/fable-12.json", name: "fable-12", when: 5 })], plays: PLAYS };
+  show(doc, d);
+  const s = createShell(doc, { box, gameName, store: { setItem: (k, v) => kept.set(k, v) }, hist: { replaceState: (_a, _b, u) => moves.push(u) }, onPlace: (p, g) => { if (p === "game") showGame(doc, d, g); } });
   s.setLayout(layout);
   s.go("home", { focus: null });
   return { doc, s, kept, moves, $: (id) => doc.getElementById(id) };
@@ -181,11 +187,11 @@ test("the reading order and the elements' order are the same in all five layouts
 function reach(doc, s, place) {
   const target = doc.getElementById(`to-${place}`);
   doc.getElementById("main").focus();
-  for (let n = 0; n < 40 && !doc.getElementById("place-list").contains(focused(doc)); n++) press(doc, "Tab", { shiftKey: true });
+  for (let n = 0; n < 80 && !doc.getElementById("place-list").contains(focused(doc)); n++) press(doc, "Tab", { shiftKey: true });
   const key = { rail: "ArrowDown", tabs: "ArrowRight", tiles: "ArrowRight", split: "Tab", ledger: "Tab" }[s.layout];
   if (s.layout === "tiles") { press(doc, "ArrowUp"); press(doc, "ArrowUp"); }
   if (["rail", "tabs", "tiles"].includes(s.layout)) press(doc, "Home");
-  for (let n = 0; n < 20 && focused(doc) !== target; n++) press(doc, key);
+  for (let n = 0; n < 120 && focused(doc) !== target; n++) press(doc, key);
   assert.equal(focused(doc), target, `${s.layout}: the keyboard reaches ${place}`);
   if (s.layout !== "tabs") press(doc, "Enter");
 }
@@ -205,14 +211,23 @@ test("every place is reached and opened from the keyboard, in every layout", () 
   }
 });
 
-test("each game is started from the keyboard in every layout: its Play link is reached and followed", () => {
+test("each game is started from the keyboard in every layout: its card opens its page, whose way in is followed", () => {
   for (const [l] of LAYOUTS) {
     const { doc, s, $ } = launcher(l);
     s.go("library", { focus: "room" });
-    const want = [...GAMES, ...EARLY].map((g) => `../play/${g.key}.html`), seen = new Set();
+    const want = [...GAMES, ...EARLY].map((g) => `../play/${g.key}.html`), seen = new Set(), opened = new Set();
     for (let n = 0; n < 200 && seen.size < want.length; n++) {
-      const a = focused(doc);
-      if (a?.tag === "a" && want.includes(a.getAttribute("href"))) seen.add(a.getAttribute("href"));
+      const a = focused(doc), g = a?.tag === "a" && gameOf(a.getAttribute("href"));
+      if (g && !opened.has(g)) {
+        opened.add(g);
+        press(doc, "Enter");
+        assert.equal(s.place, "game", `${l}: ${g}'s card opens its page`);
+        assert.equal($("room-h").textContent, gameName(g));
+        for (let k = 0; k < 60; k++) { press(doc, "Tab"); const b = focused(doc); if (b?.getAttribute("href") === `../play/${g}.html`) { seen.add(b.getAttribute("href")); break; } }
+        press(doc, "Escape");
+        assert.equal(s.place, "library");
+        assert.equal(focused(doc), a, `${l}: Escape goes back to ${g}'s card`);
+      }
       const row = a?.tag === "a" && a.closest("#games, #early");
       if (["tiles", "ledger"].includes(l) && row && a.closest("ul").querySelectorAll("li").filter((li) => !li.hidden && !li.hasAttribute("data-head")).at(-1).contains(a)) { press(doc, "Tab"); continue; }
       press(doc, l === "tiles" && row ? "ArrowRight" : l === "ledger" && row ? "ArrowDown" : "Tab");
@@ -357,8 +372,9 @@ test("Quartermaster's Ledger: real tables, Up and Down by row, typing filters, a
   assert.deepEqual(left.map((li) => li.querySelector("[data-cell=name]").textContent), ["An Inch of Ink"]);
   assert.match($("found").textContent, /^1 of \d+ shown\.$/);
   press(doc, "ArrowDown");
-  assert.equal(focused(doc).getAttribute("href"), "../play/inch.html", "Down from the filter to the first row left");
+  assert.equal(focused(doc).getAttribute("href"), "#game=inch", "Down from the filter to the first row left");
   press(doc, "Enter");
+  assert.equal(s.place, "game", "Enter opens the game's page");
   const sortBy = $("games").querySelector(".l-sort"), th = sortBy.parentElement;
   $("filter").value = ""; fire($("filter"), "input");
   sortBy.click();
@@ -458,4 +474,94 @@ test("the website's Home is untouched: no layout, the places hidden", () => {
   }
   const colours = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/var\(--[\w-]+, #[0-9a-f]{6}\)/gi, "");
   assert.doesNotMatch(colours, /#[0-9a-f]{3,8}\b|rgba?\(/i, "colours come only from the look's tokens");
+});
+
+test("a game's page: under the Library, its pictures, pitch, rules at a glance, your record and its ways in", () => {
+  for (const [l] of LAYOUTS) {
+    const { doc, s, $, moves } = launcher(l);
+    s.go("library", { focus: null });
+    $("games").querySelector("a").click();
+    assert.equal(s.place, "game");
+    assert.equal(s.game, "banners");
+    assert.equal(moves.at(-1), "#game=banners", "the address names the game");
+    assert.equal($("room-h").textContent, "Brass and Banners");
+    assert.equal(doc.title, "Brass and Banners · Overture of Empires");
+    assert.equal(focused(doc), $("room-h"));
+    const mark = l === "tabs" ? "aria-selected" : "aria-current";
+    assert.equal($("to-library").getAttribute(mark), l === "tabs" ? "true" : "page", `${l}: the Library stays marked`);
+    for (const sec of $("app").querySelectorAll("[data-place]")) assert.equal(sec.hidden, sec.dataset.place !== "game", `${l}: only the page shows`);
+    const pg = $("game-page"), hrefs = [pg.querySelector("a"), ...pg.querySelector(".gp-acts").querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    assert.deepEqual(hrefs, ["#library", "../play/banners.html#continue", "../play/banners.html", "../play/banners.html#lesson"], "Back, Continue, New game, Lesson");
+    assert.ok(pg.querySelectorAll("img").length >= 1, "its pictures");
+    assert.match(pg.textContent, /Traditional, Capo, our own, Custom/);
+    assert.match(pg.textContent, /Forts, Leaders, Capitals, Secret goals, Seasons/);
+    assert.match(pg.textContent, /Finished twice: won 1, lost 1\. Last: lost, Capo, 21 minutes, on 3 December 2026\./, "the lesson is not counted");
+    assert.equal(pg.querySelectorAll("li").length, 3, "how it plays, in three lines");
+    pg.querySelector("a").click();
+    assert.equal(s.place, "library", "Back to the library");
+    assert.equal(focused(doc), $("games").querySelector("a"), "on the game's card");
+  }
+  // an early game is marked early and shows a plate, not a picture; a game with a save offers it; Capo has no lesson
+  const { doc, s, $ } = launcher("split");
+  s.go("game", { game: "garden" });
+  assert.match($("game-page").textContent, /Early.*This game is early/);
+  assert.equal($("game-page").querySelectorAll("img").length, 0);
+  assert.ok($("game-page").querySelector(".gp-plate"));
+  s.go("game", { game: "fable" });
+  assert.equal($("game-page").querySelector(".gp-acts").querySelector("a").getAttribute("href"), "../play/fable.html#open=table/fable-12.json", "the newest save, continued");
+  assert.match($("game-page").textContent, /12 moves in\. Saved /);
+  assert.match($("game-page").textContent, /No finished game yet\./);
+  s.go("game", { game: "game" });
+  const capo = $("game-page").querySelectorAll("a").map((a) => a.getAttribute("href"));
+  assert.ok(capo.includes("../play/game.html") && !capo.some((h) => /#lesson/.test(h)), "Continue, and no lesson");
+  assert.equal(s.go("game", { game: "nothing" }), "home", "a game there is not: Home");
+  assert.equal(gameOf("#game=tile"), "tile");
+  assert.equal(gameOf("#games"), null);
+  // every game has its words, three lines of how it plays, and no other game's name
+  for (const g of [...GAMES, ...EARLY]) {
+    const a = ABOUT[g.key];
+    assert.ok(a && a.pitch && a.how.length === 3 && a.rules.length, g.key);
+    assert.doesNotMatch(JSON.stringify(a), /Risk|Catan|Carcassonne|Diplomacy|Slay|Twixt|Tak\b|Hive|Steam|Paradox/, `${g.key} names no other game`);
+  }
+  assert.deepEqual(recordWords([], "inch"), ["No finished game yet.", "Play one to its end, won or lost, and it counts here."]);
+  assert.equal(seatWords(["you", "normal", "hard"]), "Against 2 bots");
+  assert.equal(seatWords(["you", "you"]), "2 players at this screen");
+  assert.equal(seatWords(["you", "you", "normal"]), "2 players and a bot");
+});
+
+test("Home: the hero, What is new from the changelog's player lines, quick ways in, and a move that fades in", () => {
+  const { doc, s, $ } = launcher("split");
+  assert.equal($("whatsnew").hidden, false);
+  assert.equal($("new-lines").children.length, NEWS.lines.length);
+  assert.equal($("quick").hidden, false);
+  assert.equal($("q-lesson").getAttribute("href"), "../play/banners.html#lesson", "the lesson of the game in progress (Capo has none)");
+  const shelf = $("quick").querySelector("a[data-go=shelf]");
+  shelf.click();
+  assert.equal(s.place, "shelf");
+  assert.equal($("app").dataset.enter, "", "the room fades in (not with motion reduced: site/launcher.css)");
+  assert.equal(NEWS.version, VERSION, "What is new is this version's");
+  const log = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8"), p = playerLines(log, VERSION);
+  assert.deepEqual(p.lines, NEWS.lines, "the player lines are the changelog's");
+  assert.equal(p.title, NEWS.title);
+  const css = readFileSync(new URL("../site/launcher.css", import.meta.url), "utf8");
+  assert.match(css, /prefers-reduced-motion: no-preference\) \{\s*\[data-layout\] #app\[data-enter\]/, "the fade only where motion is welcome");
+  assert.match(css, /:root\[data-motion=reduced\]\[data-layout\] \*/, "the look's Reduce motion stops it too");
+  const empty = page();
+  show(empty, { app: true, version: "1.0.0", can: ["info", "saves.list"], update: null, going: [], saves: [] });
+  assert.equal(empty.getElementById("saves-none").hidden, false, "an empty Continue says what to do and has the way");
+  whatsNew(empty, { lines: [] });
+});
+
+test("Settings, Sounds: off by default, kept when turned on, at the games' volume", () => {
+  const { doc, $ } = launcher("split"), kept = new Map(), store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  assert.equal(soundOn(store), false, "off unless turned on");
+  let played = 0;
+  mountSound(doc, $("sound"), { on: soundOn(store), set: (on) => store.setItem("capo-launcher-sound", on ? "on" : "off"), volume: 60, play: () => played++ });
+  const [off, on] = $("sound").querySelectorAll("input");
+  assert.equal(off.checked, true);
+  on.checked = true; fire(on, "change");
+  assert.equal(soundOn(store), true);
+  assert.equal(played, 1, "a sample of the sound");
+  assert.match($("sound").textContent, /games' volume, now 60 of 100/);
+  assert.ok(gainOf(60) > 0 && gainOf(60) < gainOf(100) && gainOf(0) === 0);
 });

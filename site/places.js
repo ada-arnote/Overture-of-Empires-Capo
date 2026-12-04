@@ -305,3 +305,20 @@ export async function mountSettings(doc, host, { layout, setLayout, load = () =>
     said);
   return "layout";
 }
+
+/**
+ * Settings, Sounds: the launcher's own click and hover sounds, off unless turned on (site/launchsound.js). They play at
+ * the games' volume, which the line under them says. o: { on, set(on), volume, play() }.
+ */
+export function mountSound(doc, host, o) {
+  const said = el(doc, "p", "", "l-said");
+  said.setAttribute("role", "status");
+  host.replaceChildren(el(doc, "h3", "Sounds"),
+    radios(doc, "Sounds in the launcher", uid("sound"), [["off", "Off", "No sound here."], ["on", "On", "A soft tick on a press, and a fainter one on a hover."]], o.on ? "on" : "off", (v) => {
+      o.set(v === "on");
+      said.textContent = v === "on" ? (o.volume ? "On. They play at the games' volume." : "On, but the games' volume is at 0. Raise it in a game's Settings.") : "Off.";
+      if (v === "on") o.play?.();
+    }),
+    el(doc, "p", `They play at the games' volume, now ${o.volume} of 100. A game's Settings change it.`, "l-note"),
+    said);
+}
