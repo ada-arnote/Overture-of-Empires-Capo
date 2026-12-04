@@ -9,8 +9,9 @@ workers_dev = true      # served at capo-rooms.<your-subdomain>.workers.dev; no 
 preview_urls = false
 
 [vars]
-# The pages this worker serves, separated by spaces. The live site, and this computer for trying it out.
-ORIGINS = "https://ada-arnote.github.io http://localhost:8080 http://127.0.0.1:8080"
+# The pages this worker serves, separated by spaces. The live site, the desktop app (its pages are on overture://app),
+# and this computer for trying it out.
+ORIGINS = "https://ada-arnote.github.io overture://app http://localhost:8080 http://127.0.0.1:8080"
 # "no" closes every room and save at once (the pages fall back to play by link). Change it and deploy again.
 OPEN = "yes"
 # Where browsers learn their outside address. Free, with no account.

@@ -8,13 +8,16 @@ const MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 /** How long things are kept after their last use (ruling 155; options.md decision 11). Published in the privacy note. */
 export const KEEP = { live: DAY, turns: 90 * DAY, ended: 7 * DAY, save: 365 * DAY };
 /** The largest of everything, in characters or counts. Anything bigger is refused before it is read further. */
-export const MOST = { body: 70000, socket: 16000, signal: 12000, move: 4000, save: 64000, endpoint: 800, sockets: 3, fails: 10 };
+export const MOST = { body: 70000, socket: 16000, signal: 12000, move: 4000, save: 64000, endpoint: 800, sockets: 3, fails: 10, relay: 900000, held: 16 };
 export const RATES = { any: [240, MINUTE], room: [12, HOUR], join: [40, HOUR], save: [60, HOUR], ice: [30, HOUR] }; // per address, per window
-export const SOCKET_RATE = [100, 10000]; // messages a socket may send in that many ms
+// messages a socket may send in that many ms: a live table in real time sends about ten a second over the relay (src/core/lockstep.js)
+export const SOCKET_RATE = [400, 10000];
 export const ROLES = ["host", "friend", "normal", "easy", "hard"]; // as in link play (src/core/link.js)
 export const BOTS = new Set(["normal", "easy", "hard"]);
 export const MODES = ["live", "turns"]; // live: signalling, presence and a relay; turns: a mailbox with a notice
 export const SIGNALS = ["offer", "answer", "ice", "bye"];
+// A relayed message is the live exchange itself (src/core/session.js or lockstep.js), passed on whole and never read. A split
+// carries both whole games, so it may be large: below the 1 MiB a Cloudflare WebSocket message may be.
 
 /** The clock. Tests move it; nothing else does. */
 export const clock = { now: () => Date.now() };

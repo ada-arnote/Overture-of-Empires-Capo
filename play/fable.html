@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DGsCmiX9qconutL/bcrqCbksXljPutlz6bK163xfx1g='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RRbz15tXvird3HGxCinV0mbPpkECOhxJ9ee1E5yk0xQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The Island Fable · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4864,7 +4864,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "afce7649";
+const BUILD = "127d162f";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4918,8 +4918,10 @@ const LIVE_ADDRESSES = [
   { url: "stun:stun.cloudflare.com:3478", why: "STUN: tells each browser its own public internet address, so two browsers can connect directly. Free and unlimited by Cloudflare's own page; nothing about the game is sent" },
 ];
 // worker hook (ruling 155): named outside addresses the table pages may reach for play with others, each with its reason.
-// The room server's address, empty until the owner deploys it (server/worker/DEPLOY.md); when set, it joins the pages' named
-// addresses beside LIVE_ADDRESSES. An empty address means nothing is ever contacted and the site stays fully static.
+// The room server's address, empty until the owner deploys it (server/worker/DEPLOY.md). This is the one place it is set: the
+// website's table pages and the desktop app both read it (site/roomserver.js). Once set, node tools/bundle.mjs writes it into the
+// live table pages' rule (connect-src), the desktop app lets its pages reach it and nothing else, and npm run check holds them
+// equal. An empty address means nothing is ever contacted and the site stays fully static. The form: https://host, no path.
 const PLAY_ADDRESSES = [
   { name: "worker", address: "", reason: "room codes, a relay for pairs that cannot connect directly, play by turn with a 'your turn' notice, and saves by code (server/worker/)" },
 ];
@@ -6333,6 +6335,241 @@ function hail(box, colours) {
 
 $x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
 return $x; })({});
+$m[50] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The room server's address (ruling 155; server/worker/), read from the one place it is set: the entry named "worker" in
+// PLAY_ADDRESSES (site/config.js). Empty there, everything here says "none" and nothing is ever contacted.
+// Plain code with no page and no network, so the website (site/rooms.js), the desktop shell (desktop/main.js lets the pages
+// reach this address and nothing else) and the tools (tools/roompolicy.mjs writes it into the table pages' rule; npm run check
+// holds them equal) all read it the same way.
+const { PLAY_ADDRESSES } = $m[36];
+
+/** The worker's address from the named list, or null. Only a secure address, or this computer while trying it out. */
+function workerAddress(list = PLAY_ADDRESSES) {
+  const a = (Array.isArray(list) ? list : []).find((x) => x && x.name === "worker")?.address || "";
+  return /^https:\/\/[\w.-]+(?::\d+)?$/.test(a) || /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(a) ? a : null;
+}
+
+/** What a page's rule (connect-src) lists for the address: the address and its socket form, or nothing when none is set. */
+function workerSources(base = workerAddress()) {
+  return base ? [base, base.replace(/^http/, "ws")] : [];
+}
+
+/** Whether a request goes to the room server: its scheme or the socket form of it, its host and port, and no more. */
+function toWorker(url, base = workerAddress()) {
+  if (!base) return false;
+  let u, b;
+  try { u = new URL(url); b = new URL(base); } catch { return false; }
+  const ok = b.protocol === "https:" ? ["https:", "wss:"] : ["http:", "ws:"];
+  return ok.includes(u.protocol) && u.host === b.host && !u.username && !u.password;
+}
+
+$x.workerAddress = workerAddress; $x.workerSources = workerSources; $x.toWorker = toWorker;
+return $x; })({});
+$m[49] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Rooms on the small worker (ruling 155; server/worker/): a short room code in place of pasted links, who is at the
+// table, signals for a direct connection and the room as relay when none opens, play by turn with a "your turn" notice,
+// and saves kept under a secret code.
+// Nothing here runs unless site/config.js names a worker address: with none, roomsAt() is null, nothing is contacted and
+// the site stays fully static. A page that uses it also lists that address in its own rule (connect-src), by the gate.
+// The worker checks every move by the same rules; a refusal comes back as a Refusal with the worker's code and words.
+// A room carries the shared line (src/core/line.js): making or joining one sends every version of the game this copy holds, with
+// their rules hashes, as a live greeting does, and the room runs the newest all hold or refuses with the live link's words.
+const { Refusal } = $m[15];
+const { heldOf, rulesOf } = $m[18];
+const { workerAddress } = $m[50];
+const { say } = $m[39];
+
+const WIRE = 1; // as server/worker/wire.js
+const ROOM = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{6}$/;
+const SAVE = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{5}(?:-[2-9BCDFGHJKLMNPQRSTVWXZ]{5}){3}$/;
+const PLACE = "capo-room-", offline = () => new Refusal("offline", "the rooms cannot be reached just now: play by link instead");
+
+$x.workerAddress = $m[50].workerAddress;
+/** What a page sends of the line for one game: its version and rules hash, and every version it holds. Given a version, only that
+ *  one is offered (a table begun in it, or a page that plays one version only). */
+function lineFor(game, version) {
+  const all = heldOf(game);
+  if (!all.length) return { version: version === undefined ? undefined : String(version) }; // a game the line does not name: its version alone
+  const own = version === undefined ? rulesOf(game) : all.find((x) => x.version === String(version)) || { version: String(version), hash: null };
+  return { version: own?.version, rules: own?.hash ?? null, held: version === undefined ? all : all.filter((x) => x.version === String(version)) };
+}
+
+/** The seats this browser holds, by room code: { seat, token, game, when }. The token is the seat's only key. */
+const localSeats = {
+  get(code) { try { return JSON.parse(localStorage.getItem(PLACE + code) || "null"); } catch { return null; } },
+  put(code, r) { try { localStorage.setItem(PLACE + code, JSON.stringify(r)); } catch { /* the seat lasts as long as the page */ } },
+  drop(code) { try { localStorage.removeItem(PLACE + code); } catch { /* nothing to remove */ } },
+  list() { try { return Object.keys(localStorage).filter((k) => k.startsWith(PLACE)).map((k) => k.slice(PLACE.length)); } catch { return []; } },
+};
+
+/** A password is never sent: only a digest of it, which the room digests again with its code. */
+async function passDigest(password) {
+  if (!password) return "";
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`capo room|${String(password).normalize("NFC")}`)));
+  return Array.from(d, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+const from64 = (t) => Uint8Array.from(atob(t.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+const codeOf = (code) => {
+  const c = String(code || "").trim().toUpperCase();
+  if (!ROOM.test(c)) throw new Refusal("room", "a room code is six letters and numbers");
+  return c;
+};
+
+/** The rooms at one worker, or null when there is no worker. fetcher, Socket and seats are the page's own unless a test gives others. */
+function roomsAt(base = workerAddress(), { fetcher = globalThis.fetch?.bind(globalThis), Socket = globalThis.WebSocket, seats = localSeats } = {}) {
+  if (!base || !fetcher) return null;
+  async function call(method, path, payload, token) {
+    const headers = {};
+    if (payload !== undefined) headers["content-type"] = "application/json";
+    if (token) headers.authorization = `Seat ${token}`;
+    let r, j = null;
+    try { r = await fetcher(base + path, { method, headers, body: payload === undefined ? undefined : JSON.stringify(payload) }); } catch { throw offline(); }
+    try { j = await r.json(); } catch { /* not JSON: refused below */ }
+    if (!r.ok || !j) throw j && typeof j.error === "string" ? new Refusal(j.error, String(j.message || j.error)) : offline();
+    return j;
+  }
+  const keep = (r) => { seats.put(r.code, { seat: r.seat, token: r.token, game: r.game, when: Date.now() }); const { token, ...rest } = r; return rest; };
+  const tokenFor = (code) => {
+    const k = seats.get(code);
+    if (!k || typeof k.token !== "string") throw new Refusal("seat", say("this browser holds no seat in that room"));
+    return k.token;
+  };
+
+  return {
+    base,
+    health: () => call("GET", "/health"),
+    /**
+     * roles: for each seat "host" (exactly one, you), "friend" (someone who joins by code) or a bot ("normal", "easy", "hard").
+     * line: { version, rules, held } (lineFor); by default every version of the game this copy holds. needs: the table's needs.
+     */
+    async create({ game, version, line = lineFor(game, version), needs = [], options = {}, roles, mode = "turns", password = "" }) {
+      return keep(await call("POST", "/rooms", { game, ...line, needs, options, roles, mode, pass: await passDigest(password) }));
+    },
+    /** game: the game this page plays, so a room for another is refused; line as for create. Refused with the live link's words
+     *  when this copy and the room share no version. */
+    async join(code, password = "", { game, version, line = game ? lineFor(game, version) : {} } = {}) {
+      return keep(await call("POST", `/rooms/${codeOf(code)}/join`, { pass: await passDigest(password), ...(game ? { game } : {}), ...line }));
+    },
+    async state(code) { const c = codeOf(code); return call("GET", `/rooms/${c}`, undefined, tokenFor(c)); },
+    /** n: the move's place in the list (the number of moves before it). */
+    async move(code, n, move) { const c = codeOf(code); return call("POST", `/rooms/${c}/move`, { n, move }, tokenFor(c)); },
+    async ice(code) { const c = codeOf(code); return call("POST", `/rooms/${c}/ice`, {}, tokenFor(c)); },
+    async end(code) { const c = codeOf(code), r = await call("POST", `/rooms/${c}/end`, {}, tokenFor(c)); seats.drop(c); return r; },
+    held: () => seats.list(),
+    forget: (code) => seats.drop(codeOf(code)),
+
+    /** Ask to be told when it is this seat's turn (on) or stop (off). worker: the address of site/notice-sw.js from this page. */
+    async notice(code, on, worker = "../site/notice-sw.js") {
+      const c = codeOf(code), token = tokenFor(c);
+      if (!on) return call("POST", `/rooms/${c}/notice`, { sub: null }, token);
+      const nav = globalThis.navigator;
+      if (!nav?.serviceWorker || !globalThis.PushManager || !globalThis.Notification) throw new Refusal("notice", say("this browser cannot show notices"));
+      if ((await Notification.requestPermission()) !== "granted") throw new Refusal("notice", "notices were not allowed");
+      const { key } = await call("GET", "/notice-key");
+      if (!key) throw new Refusal("notice", "these rooms send no notices");
+      const reg = await nav.serviceWorker.register(worker), sw = reg.installing || reg.waiting || reg.active;
+      if (sw && sw.state !== "activated") await new Promise((ok) => sw.addEventListener("statechange", () => sw.state === "activated" && ok()));
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: from64(key) }));
+      return call("POST", `/rooms/${c}/notice`, { sub: sub.toJSON() }, token);
+    },
+
+    /**
+     * Sit at the table live. on: { welcome, here, seats, signal, moved, relay, refused, away, closed }, each given the room's message.
+     * Returns { signal(to, kind, data), move(n, move), relay(to, data), close() }. A dropped socket comes back by itself, waiting
+     * longer each time. relay passes one message of the live exchange to a seat (site/roomlive.js), whole and in order.
+     */
+    connect(code, on = {}) {
+      const c = codeOf(code), token = tokenFor(c), url = `${base.replace(/^http/, "ws")}/rooms/${c}/socket`;
+      let ws = null, shut = false, wait = 1000, timer = 0;
+      const tell = (t, m) => { if (Object.hasOwn(on, t) && typeof on[t] === "function") on[t](m); };
+      const send = (m) => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; } return false; };
+      const open = () => {
+        ws = new Socket(url);
+        ws.onopen = () => { wait = 1000; ws.send(JSON.stringify({ t: "hello", wire: WIRE, token })); };
+        ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m.t === "string") tell(m.t, m); };
+        ws.onclose = (e) => {
+          if (shut) return;
+          if ((e.code >= 4000 && e.code < 4100) || e.code === 1008) { shut = true; tell("closed", { code: e.code, reason: e.reason }); return; } // the room said no: do not knock again
+          tell("away", { wait });
+          timer = setTimeout(open, wait);
+          wait = Math.min(wait * 2, 30000);
+        };
+      };
+      open();
+      const ping = setInterval(() => send({ t: "ping" }), 30000); // answered by the platform, without waking the room
+      return {
+        signal: (to, kind, data) => send({ t: "signal", to, kind, data }),
+        move: (n, move) => send({ t: "move", n, move }),
+        relay: (to, data) => send({ t: "relay", to, data }),
+        close() { shut = true; clearTimeout(timer); clearInterval(ping); try { ws?.close(1000, "bye"); } catch { /* already closed */ } },
+      };
+    },
+
+    /** Keep a save (the text of a saved game) under a new secret code, or under the code given. Returns { code, game }. */
+    keepSave: (save, code) => call("POST", "/saves", code ? { save, code } : { save }),
+    openSave: (code) => call("POST", "/saves/open", { code: String(code || "").trim().toUpperCase() }),
+    dropSave: (code) => call("POST", "/saves/drop", { code: String(code || "").trim().toUpperCase() }),
+  };
+}
+
+$x.WIRE = WIRE; $x.ROOM = ROOM; $x.SAVE = SAVE; $x.lineFor = lineFor; $x.localSeats = localSeats; $x.passDigest = passDigest; $x.roomsAt = roomsAt;
+return $x; })({});
+$m[51] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Live play through a room (ruling 155; server/worker/): the same live exchange as a direct connection, carried by the room's
+// relay instead of a WebRTC data channel. Tables by turns run src/core/session.js, real time runs src/core/lockstep.js; either
+// way the greeting picks the newest rules version both copies hold, the state-hash checkpoints compare both games, and a split
+// stops both sides and saves both records, exactly as over a direct connection. The room passes each message on whole, unread.
+// Used by site/livelink.js and site/inchplay.js; the same in the desktop app, which lets its pages reach the room server only.
+const { Refusal } = $m[15];
+
+/** The largest relayed message read: a split carries both whole games. */
+const MOST = 900000;
+
+/**
+ * Join a live exchange to a room this browser holds a seat in. rooms: roomsAt(); peer: the other person's seat in the room.
+ * live: { attach(send), receive(x), detach() }: a session or a lockstep, or the page's own wrapper of one.
+ * on: { joined(), left(), closed(reason), broken(refusal) }, all optional.
+ * The exchange is attached each time the other person is at the table (after a drop too: it says where it stands and catches up),
+ * and detached when they go. Returns { close(), up }.
+ */
+function relayLive(rooms, code, { peer, live, on = {} }) {
+  let present = false, conn = null;
+  const join = () => {
+    if (present) return;
+    present = true;
+    live.attach((x) => conn.relay(peer, JSON.stringify(x)));
+    on.joined?.();
+  };
+  const leave = () => {
+    if (!present) return;
+    present = false;
+    live.detach();
+    on.left?.();
+  };
+  const see = (here) => (Array.isArray(here) && here.includes(peer) ? join() : leave());
+  conn = rooms.connect(code, {
+    welcome: (m) => see(m.here),
+    here: (m) => see(m.here),
+    relay: (m) => {
+      if (!present || m.from !== peer || typeof m.data !== "string" || m.data.length > MOST) return;
+      let x;
+      try { x = JSON.parse(m.data); } catch { return; }
+      try { live.receive(x); } catch (e) { if (!(e instanceof Refusal)) throw e; on.broken?.(e); }
+    },
+    away: () => leave(),
+    closed: (e) => { leave(); on.closed?.(e?.reason || "the room closed"); },
+  });
+  return {
+    close() { present = false; conn.close(); },
+    get up() { return present; },
+  };
+}
+
+$x.MOST = MOST; $x.relayLive = relayLive;
+return $x; })({});
 $m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
@@ -6341,11 +6578,15 @@ $m[48] = (($x) => {
 // reached only after a player asks for live play. If no direct path is found, nothing is lost: the game goes on by links.
 // The rules of the exchange (dealing, salted dice, checks, catching up) are in src/core/session.js.
 // When the two games part (their fingerprints differ), the table stops for good and both records are saved for the maker.
+// Once the owner has set a room server (PLAY_ADDRESSES in site/config.js; server/worker/), a room code can stand in for the two
+// links: the same session runs through the room's relay (site/roomlive.js), with the same greeting, checks and words.
 const { Refusal, SPLIT, createMatch, createSession, openSave, packGame, splitFile } = $m[15];
 const { DIFFERENT } = $m[18];
 const { saveTo } = $m[40];
 const { LIVE_ADDRESSES } = $m[36];
 const { makeLink, readLink } = $m[38];
+const { lineFor, roomsAt } = $m[49];
+const { relayLive } = $m[51];
 const { say: spoken } = $m[39];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, PART = 3000, HAND = "capo-live-reply", MOST = 2000000;
@@ -6377,6 +6618,7 @@ const PARTS = { GATHER, HAND, OPEN, blobOf, gathered, secret, squeeze, unsqueeze
 const PRIVACY = "Live play joins your browser straight to your friend's. To find the way, each browser asks a public address service (stun.cloudflare.com) for its own internet address; nothing about the game goes there. Your friend's browser sees your internet address, and the invitation and the reply carry it, so send them only to the person you play with.";
 /** The name of a split's save: the game, then where it parted. */
 const splitName = (key, at) => `${key}-split-at-${at}`;
+const ROOM_PRIVACY = "A room code joins your browser to your friend's through the room server this site names. The room passes every message of the game on and reads none of them. It keeps the room, its moves and a digest of each seat's key, never your internet address or a name, and deletes them a day after the last visit.";
 const FAIR = "Every move is checked by the rules in both browsers, and nobody can peek at the dice: each roll is drawn from secrets of both browsers, shown only after the move is sent. Both browsers hold the whole game, so among friends all is well, but a changed browser could see hidden cards.";
 
 /**
@@ -6384,7 +6626,7 @@ const FAIR = "Every move is checked by the rules in both browsers, and nobody ca
  * allowed(): the gate's answer for playing this game live here (gate hook, site/target.js); without it, always yes.
  * Returns what table.js asks: arrive(hash), begun(), box(), and T.live: on(), waits(seat), salt(move, n).
  */
-function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allowed = () => true }) {
+function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allowed = () => true, rooms = roomsAt() }) {
   const sessions = new Map(); // by link id: a session outlives a dropped connection, so promised secrets stay promised
   const parted = new Set(); // link ids whose two games parted: no more live play, nor links, for them here
   let wire = null, offerIn = null, chain = Promise.resolve(), hand = null, shaky = 0;
@@ -6432,8 +6674,9 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
     clearTimeout(shaky);
     if (!w) return;
     w.session?.detach();
+    try { w.room?.close(); } catch { /* already closed */ }
     try { w.dc?.close(); } catch { /* already closed */ }
-    try { w.pc.close(); } catch { /* already closed */ }
+    try { w.pc?.close(); } catch { /* already closed */ }
   }
   /** No live table: say why, and carry on by links. */
   function fallback(why) {
@@ -6479,15 +6722,80 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
       if (wire !== w || typeof e.data !== "string" || e.data.length > MOST) return;
       let x;
       try { x = JSON.parse(e.data); } catch { return; }
-      const was = w.session.up();
-      try {
-        w.session.receive(x);
-        // the games parted: the other side's record comes in a moment, or not at all (an older copy); keep this side's then
-        if (w.session.parting && !w.part) w.part = setTimeout(() => { if (wire === w) w.session.detach(); }, PART);
-        if (!was && w.session.up()) { toast(spoken(`Live with ${other()}: your browsers are joined directly.`)); T.refresh(); } // both sides now stand at the same move
-      } catch (err) { if (!(err instanceof Refusal)) throw err; end(); fallback("The other browser sent something the rules do not allow, so live play stopped."); }
+      heard(w, x);
     };
     dc.onclose = () => { if (wire === w && w.open) dropped(); };
+  }
+  /** One message of the live exchange, from a data channel or a room's relay. */
+  function heard(w, x) {
+    const was = w.session.up();
+    try {
+      w.session.receive(x);
+      // the games parted: the other side's record comes in a moment, or not at all (an older copy); keep this side's then
+      if (w.session.parting && !w.part) w.part = setTimeout(() => { if (wire === w) w.session.detach(); }, PART);
+      if (!was && w.session.up()) { toast(spoken(w.room ? `Live with ${other()}: your browsers are joined through the room.` : `Live with ${other()}: your browsers are joined directly.`)); T.refresh(); } // both sides now stand at the same move
+    } catch (err) { if (!(err instanceof Refusal)) throw err; end(); fallback("The other browser sent something the rules do not allow, so live play stopped."); }
+  }
+
+  // ---- by room code (server/worker/): the same session, through the room's relay ----
+  const roomy = () => !!rooms && fits() && allowed() && !parted.has(T.link.id);
+  const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
+  /** What a room is told of this table's line: a game begun keeps its version; one not yet begun offers every version held. */
+  const lineNow = () => (T.match.list.length ? lineFor(G.game.id, T.match.game.version) : lineFor(G.game.id));
+  /** Sit at the room's table and run this game's session through its relay, from the moment the other person is there. */
+  function seatAt(code, box, say) {
+    end();
+    const peer = sideOf() === "host" ? T.link.roles.indexOf("friend") : T.link.roles.indexOf("host"), id = T.link.id;
+    const w = { id, open: false, session: null, timer: 0, part: 0, room: null };
+    wire = w;
+    w.room = relayLive(rooms, code, {
+      peer,
+      live: {
+        attach: (out) => {
+          if (wire !== w) return;
+          w.open = true;
+          w.session = sessionFor(id);
+          w.session.start(T.match);
+          w.session.attach(out);
+          closeSheet();
+        },
+        receive: (x) => { if (wire === w && w.session) heard(w, x); },
+        detach: () => { if (wire === w && w.open) dropped(); },
+      },
+      on: { closed: (reason) => { if (wire !== w) return; if (w.open) dropped(); else { end(); say.textContent = `${cap(reason)}.`; } } },
+    });
+    say.textContent = `Waiting for ${other()} at the room's table...`;
+    box.append(button("Play by links instead", "quiet", () => { end(); closeSheet(); }));
+  }
+  /** The host makes a room for this game and tells the code. */
+  async function byRoom() {
+    if (!roomy() || sideOf() !== "host") return;
+    end();
+    const box = el("div", undefined, "stack"), say = el("p", "Making a room...");
+    box.append(say);
+    sheet("Play live by room code", box, "Not now");
+    let room;
+    try { room = await rooms.create({ game: G.game.id, line: lineNow(), needs: T.link.needs || [], options: T.match.options, roles: T.link.roles, mode: "live", password: T.link.pass || "" }); } catch (e) { say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : "The room could not be made. Play goes on by links."; return; }
+    const code = el("p", room.code, "code");
+    code.setAttribute("aria-label", `Room code ${room.code.split("").join(" ")}`);
+    box.append(el("p", `Tell ${other()} this room code. They type it in Link play, in this same game.`), code, ...copyRow(room.code, "room code"), el("small", ROOM_PRIVACY));
+    seatAt(room.code, box, say);
+  }
+  /** The friend joins the host's room with its code; versions that cannot be shared are refused with the live link's words. */
+  async function joinRoom(text, status) {
+    if (!roomy() || sideOf() === "host") return;
+    let room;
+    status.textContent = "Joining...";
+    try { room = await rooms.join(text, T.link.pass || "", { game: G.game.id, line: lineNow() }); } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      if (e.message.startsWith(DIFFERENT)) { fallback(e.message); return; }
+      status.textContent = `${cap(e.message)}.`;
+      return;
+    }
+    const box = el("div", undefined, "stack"), say = el("p", "");
+    box.append(say, el("small", ROOM_PRIVACY));
+    sheet("Play live by room code", box, "Not now");
+    seatAt(room.code, box, say);
   }
   function fresh() {
     end();
@@ -6626,18 +6934,24 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
     box() {
       if (!T.link || T.demo) return [];
       if (parted.has(T.link.id)) return [el("p", SPLIT)];
-      if (on()) return [el("p", spoken(`Live with ${other()}: your browsers are joined directly, and every move goes across at once.`)), button("Leave live play", "quiet", () => { end(); closeSheet(); fallback("You left live play."); })];
+      if (on()) return [el("p", spoken(wire.room ? `Live with ${other()}: your browsers are joined through the room, and every move goes across at once.` : `Live with ${other()}: your browsers are joined directly, and every move goes across at once.`)), button("Leave live play", "quiet", () => { end(); closeSheet(); fallback("You left live play."); })];
       if (!fits()) return T.realtime() ? [el("p", "Live play is for games by turns. A game on the clock goes by links for now.")] : [];
       if (!allowed()) return []; // gate hook
-      if (!canLive()) return [el("p", spoken("This browser cannot play live."))];
-      return [el("p", spoken(`Play live: join your browser straight to ${other()}'s, so every move goes across at once. ${FAIR}`)), button("Play live", "quiet", invite)];
+      const byCode = !roomy() ? [] : sideOf() === "host" ? [button("Play live by room code", "quiet", byRoom)] : (() => {
+        const input = el("input"), status = el("p", "", "line"), row = el("div", undefined, "go");
+        input.type = "text"; input.autocomplete = "off"; input.spellcheck = false; input.maxLength = 8; input.placeholder = "Room code"; input.setAttribute("aria-label", `Room code from ${other()}`);
+        row.append(input, button("Join the room", "quiet", () => joinRoom(input.value, status)));
+        return [el("p", `Or join ${other()}'s room: type the room code they give you.`), row, status];
+      })();
+      if (!canLive()) return [...(byCode.length ? byCode : [el("p", spoken("This browser cannot play live."))])];
+      return [el("p", spoken(`Play live: join your browser straight to ${other()}'s, so every move goes across at once. ${FAIR}`)), button("Play live", "quiet", invite), ...byCode];
     },
   };
 }
 
-$x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.splitName = splitName; $x.FAIR = FAIR; $x.liveLink = liveLink;
+$x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.splitName = splitName; $x.ROOM_PRIVACY = ROOM_PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[51] = (($x) => {
+$m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -6670,14 +6984,14 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[50] = (($x) => {
+$m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address
 // (one exception, behind CREDIT_LINKS_ON_SHELF: the two addresses in a scenario's credit).
-const { crosses } = $m[51];
+const { crosses } = $m[54];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -6818,13 +7132,13 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.OPEN_CREDIT = OPEN_CREDIT; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[49] = (($x) => {
+$m[52] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[50];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[53];
 const { SOURCE_URL } = $m[36];
 const { SAVE_NAMES, webBridge } = $m[40];
 
@@ -6960,7 +7274,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[53] = (($x) => {
+$m[56] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Anything shaped like an AI key, taken out of a text. Its own small module so a page that only needs this
 // (site/carry.js, on every table game) does not carry the whole AI desk; site/ai.js gives it on as its own scrub().
@@ -6970,7 +7284,7 @@ const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join
 
 $x.scrub = scrub;
 return $x; })({});
-$m[52] = (($x) => {
+$m[55] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -6981,7 +7295,7 @@ $m[52] = (($x) => {
 // The file: { kind: "overture-export", v: 1, made, version, items: { <storage key>: <the text stored under it> } }.
 // Left out on purpose: games by link and rooms (capo-link-*, capo-room-*, capo-inch-live*, capo-live-reply), which belong
 // to the browser that holds the seat, and this device's speed notes (capo-3d-slow, capo-map-flat).
-const { scrub } = $m[53];
+const { scrub } = $m[56];
 const { webBridge } = $m[40];
 const { VERSION } = $m[36];
 
@@ -7086,7 +7400,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[56] = (($x) => {
+$m[59] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -7133,7 +7447,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[55] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -7144,7 +7458,7 @@ $m[55] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[56];
+const { CATALOGUE, TARGETS } = $m[59];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -7180,16 +7494,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[54] = (($x) => {
+$m[57] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
 const { WEB_TRIM } = $m[36];
 const { bridge } = $m[40];
-const { WHY, gate } = $m[55];
-const { CATALOGUE, TARGETS } = $m[56];
+const { WHY, gate } = $m[58];
+const { CATALOGUE, TARGETS } = $m[59];
 
-$x.WHY = $m[55].WHY;
+$x.WHY = $m[58].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -7232,7 +7546,7 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
-$m[57] = (($x) => {
+$m[60] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -7274,7 +7588,7 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[58] = (($x) => {
+$m[61] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A table game open at an older version of its rules (the rules shelf, src/shelf): its hints come from the bot frozen beside
 // that version (game.frozen.bot), or there are none when that version had none; and How to play says it may describe the newer version.
@@ -7332,13 +7646,13 @@ const { hail, stageLeft, stir } = $m[45];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
 const { liveLink } = $m[48];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[49];
+const { shareView, shelfView } = $m[52];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[52];
+const { exportPart } = $m[55];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[54];
-const { offerApp } = $m[57];
-const { withOldNote } = $m[58];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[57];
+const { offerApp } = $m[60];
+const { withOldNote } = $m[61];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 const { wording, wordingReady } = $m[39];
 
@@ -8494,7 +8808,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[60] = (($x) => {
+$m[63] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Render quality for a page's board (src/map/tier.js): which tier opens, and the player's choice kept.
 // Where the page runs comes from the bridge (info().kind); the first guess, before it answers, is whether a shell is there,
@@ -8530,12 +8844,12 @@ const tierItems = (kind) => tiersFor(kind).map((k) => [k, TIERS[k]]);
 
 $x.firstKind = firstKind; $x.kindReady = kindReady; $x.kept = kept; $x.openTier = openTier; $x.keepTier = keepTier; $x.markSlow = markSlow; $x.tierItems = tierItems;
 return $x; })({});
-$m[59] = (($x) => {
+$m[62] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
 const { LOOKS, canDraw, canHigh, createBoard } = $m[22];
 // tier hook: render quality, Flat, Standard or High (src/map/tier.js)
-const { firstKind, keepTier, kept: keeper, kindReady, markSlow, openTier, tierItems } = $m[60];
+const { firstKind, keepTier, kept: keeper, kindReady, markSlow, openTier, tierItems } = $m[63];
 const { STYLES, STYLE_KEY } = $m[28];
 const { ICONS, RGB } = $m[20];
 // reading hook (p10-reading)
@@ -8696,7 +9010,7 @@ const { villageName } = $m[13];
 const { ISLANDS, SEAS, island, open, step, stepOf } = $m[14];
 const { createMatch } = $m[15];
 const { $, NAMES, PAPER, RGB, createTable, el, radio, sheet, toast } = $m[20];
-const { hexBoard } = $m[59];
+const { hexBoard } = $m[62];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording } = $m[39];
 

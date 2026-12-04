@@ -7,6 +7,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { addressIn, stale as roomStale } from "./roompolicy.mjs";
+import { workerSources } from "../site/roomserver.js";
 
 const KB = 1000;
 // Guides, not limits (ruling 141): going past one prints a note, never stops a release. Efficiency stays a focus.
@@ -58,6 +60,10 @@ export function check(root, { release = false } = {}) {
   const live = named.filter((a) => LIVE_SHAPE.test(a.url) && a.why.trim().length >= 12).map((a) => a.url);
   // a page rule writes them as stun://host:port, the form browsers read (they warn about stun:host and ignore it)
   const liveRule = live.map((u) => u.replace(/^(\w+):/, "$1://"));
+  // the room server (ruling 155): its address is set once, in PLAY_ADDRESSES; a live table page lists it and its socket form, or nothing
+  const room = workerSources(addressIn(root));
+  liveRule.push(...room);
+  for (const s of roomStale(root)) bad.push(`${s.file}: its connect-src must list the room server's address as set in site/config.js (PLAY_ADDRESSES), and no other: run node tools/bundle.mjs`);
 
   let total = 0, shelved = 0, shelfFiles = 0;
   const code = Object.fromEntries(Object.keys(LIMITS.code).map((k) => [k, 0])), assets = Object.fromEntries(Object.keys(LIMITS.assets).map((k) => [k, 0]));
@@ -81,7 +87,7 @@ export function check(root, { release = false } = {}) {
       for (const k of ["font-src", "media-src"]) if (!rule[k] || rule[k].some((v) => !["'self'", "data:"].includes(v))) bad.push(`${name}: its page rule needs ${k} with only 'self' or data:`);
       const reach = rule["connect-src"] || [], want = ["'self'", ...aiOrigins, "http://localhost:*", "http://127.0.0.1:*"]; // past its own site: exactly the AI services and this computer
       // or, on a table page, only 'self' and addresses named for live play (ruling 155)
-      if (reach.some((v) => v !== "'self'") && [...reach].sort().join(" ") !== [...want].sort().join(" ") && !reach.every((v) => v === "'self'" || liveRule.includes(v))) bad.push(`${name}: its connect-src must list exactly 'self', the AI services in site/config.js and this computer, or only 'self' and addresses named in LIVE_ADDRESSES (written stun://host:port)`);
+      if (reach.some((v) => v !== "'self'") && [...reach].sort().join(" ") !== [...want].sort().join(" ") && !reach.every((v) => v === "'self'" || liveRule.includes(v))) bad.push(`${name}: its connect-src must list exactly 'self', the AI services in site/config.js and this computer, or only 'self', addresses named in LIVE_ADDRESSES (written stun://host:port) and the room server's`);
     }
     if (ext === ".js" && !text.startsWith("// SPDX-License-Identifier: AGPL-3.0-or-later")) bad.push(`${name}: first line must be the licence mark`);
     if (ext !== ".svg" && text.includes("—")) bad.push(`${name}: has an em dash`);
@@ -89,7 +95,7 @@ export function check(root, { release = false } = {}) {
     for (const m of text.matchAll(/\b(?:https?|wss?):\/\/[^\s"'`<>)]+/g)) {
       if (/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(m[0])) continue; // this computer is not elsewhere
       const card = home && ext === ".html" && m[0].startsWith(home) && new RegExp(`<meta (?:property|name)="(?:og|twitter):[\\w:]+" content="${m[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`).test(text); // a share card names the site's own pages
-      if (card || /^http:\/\/www\.w3\.org\//.test(m[0]) || (csp && aiOrigins.includes(m[0]) && csp.includes(` ${m[0]} `)) || (ext === ".html" && new RegExp(`<a [^>]*href="${m[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text)) || name === "site/config.js") continue;
+      if (card || /^http:\/\/www\.w3\.org\//.test(m[0]) || (csp && aiOrigins.includes(m[0]) && csp.includes(` ${m[0]} `)) || (csp && room.includes(m[0].replace(/;$/, "")) && csp.includes(` ${m[0].replace(/;$/, "")}`)) || (ext === ".html" && new RegExp(`<a [^>]*href="${m[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text)) || name === "site/config.js") continue;
       bad.push(`${name}: names an outside address, ${m[0].slice(0, 60)}`);
     }
     // a STUN or TURN address has no //, so it is looked for apart: only the named ones, anywhere (ruling 155)

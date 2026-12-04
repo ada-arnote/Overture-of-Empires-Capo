@@ -5,8 +5,11 @@
 // Nothing here runs unless site/config.js names a worker address: with none, roomsAt() is null, nothing is contacted and
 // the site stays fully static. A page that uses it also lists that address in its own rule (connect-src), by the gate.
 // The worker checks every move by the same rules; a refusal comes back as a Refusal with the worker's code and words.
+// A room carries the shared line (src/core/line.js): making or joining one sends every version of the game this copy holds, with
+// their rules hashes, as a live greeting does, and the room runs the newest all hold or refuses with the live link's words.
 import { Refusal } from "../src/core/index.js";
-import { PLAY_ADDRESSES } from "./config.js";
+import { heldOf, rulesOf } from "../src/core/line.js";
+import { workerAddress } from "./roomserver.js";
 import { say } from "./words.js";
 
 export const WIRE = 1; // as server/worker/wire.js
@@ -14,10 +17,14 @@ export const ROOM = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{6}$/;
 export const SAVE = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{5}(?:-[2-9BCDFGHJKLMNPQRSTVWXZ]{5}){3}$/;
 const PLACE = "capo-room-", offline = () => new Refusal("offline", "the rooms cannot be reached just now: play by link instead");
 
-/** The worker's address from the named list, or null. Only a secure address, or this computer while trying it out. */
-export function workerAddress(list = PLAY_ADDRESSES) {
-  const a = (Array.isArray(list) ? list : []).find((x) => x && x.name === "worker")?.address || "";
-  return /^https:\/\/[\w.-]+(?::\d+)?$/.test(a) || /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(a) ? a : null;
+export { workerAddress } from "./roomserver.js";
+/** What a page sends of the line for one game: its version and rules hash, and every version it holds. Given a version, only that
+ *  one is offered (a table begun in it, or a page that plays one version only). */
+export function lineFor(game, version) {
+  const all = heldOf(game);
+  if (!all.length) return { version: version === undefined ? undefined : String(version) }; // a game the line does not name: its version alone
+  const own = version === undefined ? rulesOf(game) : all.find((x) => x.version === String(version)) || { version: String(version), hash: null };
+  return { version: own?.version, rules: own?.hash ?? null, held: version === undefined ? all : all.filter((x) => x.version === String(version)) };
 }
 
 /** The seats this browser holds, by room code: { seat, token, game, when }. The token is the seat's only key. */
@@ -64,11 +71,18 @@ export function roomsAt(base = workerAddress(), { fetcher = globalThis.fetch?.bi
   return {
     base,
     health: () => call("GET", "/health"),
-    /** roles: for each seat "host" (exactly one, you), "friend" (someone who joins by code) or a bot ("normal", "easy", "hard"). */
-    async create({ game, version, options = {}, roles, mode = "turns", password = "" }) {
-      return keep(await call("POST", "/rooms", { game, version, options, roles, mode, pass: await passDigest(password) }));
+    /**
+     * roles: for each seat "host" (exactly one, you), "friend" (someone who joins by code) or a bot ("normal", "easy", "hard").
+     * line: { version, rules, held } (lineFor); by default every version of the game this copy holds. needs: the table's needs.
+     */
+    async create({ game, version, line = lineFor(game, version), needs = [], options = {}, roles, mode = "turns", password = "" }) {
+      return keep(await call("POST", "/rooms", { game, ...line, needs, options, roles, mode, pass: await passDigest(password) }));
     },
-    async join(code, password = "") { return keep(await call("POST", `/rooms/${codeOf(code)}/join`, { pass: await passDigest(password) })); },
+    /** game: the game this page plays, so a room for another is refused; line as for create. Refused with the live link's words
+     *  when this copy and the room share no version. */
+    async join(code, password = "", { game, version, line = game ? lineFor(game, version) : {} } = {}) {
+      return keep(await call("POST", `/rooms/${codeOf(code)}/join`, { pass: await passDigest(password), ...(game ? { game } : {}), ...line }));
+    },
     async state(code) { const c = codeOf(code); return call("GET", `/rooms/${c}`, undefined, tokenFor(c)); },
     /** n: the move's place in the list (the number of moves before it). */
     async move(code, n, move) { const c = codeOf(code); return call("POST", `/rooms/${c}/move`, { n, move }, tokenFor(c)); },
@@ -93,8 +107,9 @@ export function roomsAt(base = workerAddress(), { fetcher = globalThis.fetch?.bi
     },
 
     /**
-     * Sit at the table live. on: { welcome, here, seats, signal, moved, refused, away, closed }, each given the room's message.
-     * Returns { signal(to, kind, data), move(n, move), close() }. A dropped socket comes back by itself, waiting longer each time.
+     * Sit at the table live. on: { welcome, here, seats, signal, moved, relay, refused, away, closed }, each given the room's message.
+     * Returns { signal(to, kind, data), move(n, move), relay(to, data), close() }. A dropped socket comes back by itself, waiting
+     * longer each time. relay passes one message of the live exchange to a seat (site/roomlive.js), whole and in order.
      */
     connect(code, on = {}) {
       const c = codeOf(code), token = tokenFor(c), url = `${base.replace(/^http/, "ws")}/rooms/${c}/socket`;
@@ -118,6 +133,7 @@ export function roomsAt(base = workerAddress(), { fetcher = globalThis.fetch?.bi
       return {
         signal: (to, kind, data) => send({ t: "signal", to, kind, data }),
         move: (n, move) => send({ t: "move", n, move }),
+        relay: (to, data) => send({ t: "relay", to, data }),
         close() { shut = true; clearTimeout(timer); clearInterval(ping); try { ws?.close(1000, "bye"); } catch { /* already closed */ } },
       };
     },

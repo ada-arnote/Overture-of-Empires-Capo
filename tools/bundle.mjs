@@ -6,6 +6,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { workerSources } from "../site/roomserver.js";
+import { write as roomPolicy } from "./roompolicy.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -72,7 +74,8 @@ export function page(html, css, js, home = "", fetches = false, from = path.join
   const safe = assets(js, home, from).replace('const SHELF_URL = "models/";', () => `const SHELF_URL = "${home ? `${home}models/` : ""}";`).replace(/<\/script/gi, "<\\/script"), hash = createHash("sha256").update(`\n${safe}\n`).digest("base64");
   // a page that fetches keeps the addresses it may reach (its own site for map data, an AI for the story); the games reach nothing
   // livelink hook: a table page keeps the addresses named for live play (ruling 155), which browsers do not fetch from; a served page may also fetch its sculpted pieces ('self')
-  const reach = html.match(/connect-src ([^;"]*)/)?.[1]?.trim() || "", named = reach.split(/\s+/).filter((v) => /^(?:stun|turns?):\/\//.test(v)).join(" ");
+  // and the room server's address when one is set (site/config.js, PLAY_ADDRESSES; tools/roompolicy.mjs wrote it into the page)
+  const room = workerSources(), reach = html.match(/connect-src ([^;"]*)/)?.[1]?.trim() || "", named = reach.split(/\s+/).filter((v) => /^(?:stun|turns?):\/\//.test(v) || room.includes(v)).join(" ");
   const talk = fetches && reach ? ` connect-src ${reach};` : home ? ` connect-src 'self'${named ? ` ${named}` : ""};` : named ? ` connect-src ${named};` : "";
   // served pages load fonts, pictures and sounds from their own site; the double-click page carries them inside, as data:
   const own = home ? "'self'" : "data:", img = home ? "'self' data:" : "data:";
@@ -86,6 +89,7 @@ export function page(html, css, js, home = "", fetches = false, from = path.join
 }
 
 if (process.argv[1]?.endsWith("bundle.mjs")) {
+  for (const f of roomPolicy(root)) console.log(`${f}: its rule now lists the room server's address as site/config.js sets it.`);
   const at = (f) => readFileSync(path.join(root, "site", f), "utf8"), out = path.join(root, "dist");
   mkdirSync(out, { recursive: true });
   const pages = ["inch", "fable", "banners", "glass", "world", "game"];

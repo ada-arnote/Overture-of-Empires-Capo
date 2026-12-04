@@ -20,6 +20,7 @@ import { createPacks } from "./packs.js";
 import { createQuit } from "./quit.js";
 import { SCHEME as LINK_SCHEME, targetFromArgs } from "./openlink.js";
 import { SOURCE_URL, VERSION } from "../site/config.js";
+import { toWorker } from "../site/roomserver.js";
 import { createServer } from "node:http";
 import { loadTokens, makeBridge } from "../tools/capo-mcp.mjs";
 
@@ -213,9 +214,11 @@ app.whenReady().then(async () => {
     return new Response(file.bytes, { headers: { "Content-Type": file.type, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });
   });
 
-  // No page request leaves this computer. AI calls are made by the shell (bridge.ai.ask) with Node's fetch in this
-  // process, which this rule does not see: it covers only the pages' own requests.
-  session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] }, (_d, done) => done({ cancel: true }));
+  // No page request leaves this computer, but for the room server once the owner has set its address (PLAY_ADDRESSES in
+  // site/config.js; empty by default, and then nothing at all goes out): that address and its socket form, nothing else
+  // (site/roomserver.js). AI calls are made by the shell (bridge.ai.ask) with Node's fetch in this process, which this rule
+  // does not see: it covers only the pages' own requests.
+  session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] }, (d, done) => done({ cancel: !toWorker(d.url) }));
   // Every permission refused except copying to the clipboard and full screen.
   const allowed = new Set(["clipboard-sanitized-write", "fullscreen"]);
   session.defaultSession.setPermissionRequestHandler((_wc, perm, done) => done(allowed.has(perm)));

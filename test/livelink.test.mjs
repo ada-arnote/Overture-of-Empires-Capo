@@ -141,10 +141,10 @@ test("a fresh secret for a roll already promised is said to the other side", asy
 });
 
 // the gate: named outside addresses for live play, each with a reason, and nothing else
-function site(stunLine, csp, extra = "") {
+function site(stunLine, csp, extra = "", worker = "") {
   const root = mkdtempSync(path.join(tmpdir(), "capo-gate-"));
   for (const d of ["site", "src"]) mkdirSync(path.join(root, d));
-  writeFileSync(path.join(root, "site/config.js"), `// SPDX-License-Identifier: AGPL-3.0-or-later\nexport const AI_BASES = {\n  openai: "https://api.openai.com/v1",\n};\nexport const LIVE_ADDRESSES = [\n${stunLine}\n];\n`);
+  writeFileSync(path.join(root, "site/config.js"), `// SPDX-License-Identifier: AGPL-3.0-or-later\nexport const AI_BASES = {\n  openai: "https://api.openai.com/v1",\n};\nexport const LIVE_ADDRESSES = [\n${stunLine}\n];\nexport const PLAY_ADDRESSES = [\n  { name: "worker", address: "${worker}", reason: "room codes" },\n];\n`);
   writeFileSync(path.join(root, "site/banners.html"), `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src 'self'; media-src 'self'; connect-src ${csp}; require-trusted-types-for 'script'">\n`);
   writeFileSync(path.join(root, "site/livelink.js"), `// SPDX-License-Identifier: AGPL-3.0-or-later\n${extra}\n`);
   for (const [f, t] of [["CREDITS.csv", "file,title,maker,licence,source,date,changes\n"], ["ADAPTED.csv", "file,repository,path,branch,date,notice,lines,capo_only\n"], ["NOTICES.md", "notices\n"]]) writeFileSync(path.join(root, f), t);
@@ -165,4 +165,13 @@ test("gate: anything else is still a hard stop", () => {
   assert.ok(site(NAMED, "'self'", `const x = "stun:stun.sneaky.net:3478";`).some((b) => /outside address/.test(b)), "a STUN address written in code but not named");
   assert.deepEqual(site(NAMED, "'self'", `const x = "stun:stun.example.org:3478";`), [], "the named one may be written in code");
   assert.ok(site(NAMED, "'self' https://api.openai.com").some((b) => /connect-src/.test(b)), "a table page may not borrow the AI list piecemeal");
+});
+
+test("gate: the room server's address, set once in config, must be in every live table page's rule, and nothing else", () => {
+  const W = "https://capo-rooms.example.workers.dev";
+  assert.deepEqual(site(NAMED, "'self' stun://stun.example.org:3478"), [], "no address set: the pages list none");
+  assert.ok(site(NAMED, "'self' stun://stun.example.org:3478", "", W).some((b) => /room server's address/.test(b)), "set, but a live page does not list it");
+  assert.deepEqual(site(NAMED, `'self' ${W} wss://capo-rooms.example.workers.dev stun://stun.example.org:3478`, "", W), [], "set, and listed with its socket form");
+  assert.ok(site(NAMED, `'self' ${W} wss://capo-rooms.example.workers.dev stun://stun.example.org:3478`).some((b) => /room server's address|connect-src/.test(b)), "listed, but no address is set");
+  assert.ok(site(NAMED, "'self' https://other.example wss://other.example stun://stun.example.org:3478", "", W).some((b) => /connect-src|room server/.test(b)), "another address in its place");
 });
