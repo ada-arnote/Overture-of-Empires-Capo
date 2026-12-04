@@ -288,7 +288,13 @@ export async function mountSettings(doc, host, { layout, setLayout, load = () =>
   try { m = await load(); } catch { m = null; }
   if (m?.settingsView) {
     try {
-      m.settingsView(host, { onChange: (rec) => { const name = typeof rec === "string" ? rec : rec?.layout; if (name) setLayout(name); } });
+      const win = doc.defaultView;
+      m.settingsView(host, { onChange: (rec) => {
+        const name = typeof rec === "string" ? rec : rec?.layout;
+        if (name) setLayout(name);
+        // the look, told to the page's startLook (site/looks.js), which paints it and keeps the standing warning in step
+        if (rec && typeof rec === "object") try { win?.dispatchEvent(new win.CustomEvent("overture-look", { detail: rec })); } catch { /* nothing listens */ }
+      } });
       return "looks";
     } catch { /* fall back to the layout alone */ }
   }

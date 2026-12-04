@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher's keyboard run (phase 4b exit test, item 5, in part): the desktop app's Home in a headless Chrome or Edge,
-// with a stand-in for the app's bridge, in each of the five layouts at 1120x680 and at 400x720. With keys alone (no mouse)
+// with a stand-in for the app's bridge, in each of the five layouts at 1120x680, at 400x720, and at 1120x680 zoomed to 200 per cent. With keys alone (no mouse)
 // it resumes a save, starts each of the nine games, and opens Settings; and it checks that the page never scrolls sideways
 // and that the reading order is the same in every layout. Following a game's link is caught as it is clicked, so the run
 // stays on Home. Fails on any console error, uncaught exception or page-rule refusal; the look and settings modules
@@ -24,7 +24,10 @@ const exe = (at > 0 ? process.argv[at + 1] : env.CAPO_BROWSER) || places.find((p
 if (!exe || !existsSync(exe)) { console.log(`No Chrome or Edge found${exe ? " at " + exe : ""}. Give one with --browser path.`); process.exit(1); }
 
 const only = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1].split(",") : null; };
-const LAYOUTS = only("--layouts") || ["rail", "tabs", "tiles", "split", "ledger"], SIZES = (only("--sizes") || ["1120x680", "400x720"]).map((x) => x.split("x").map(Number));
+// a size is WIDTHxHEIGHT, and @Z for a zoom: 1120x680@2 is a 1120 by 680 window at 200 per cent, which lays the page out in
+// 560 by 340 CSS pixels at two device pixels each, as the browser's own zoom does
+const LAYOUTS = only("--layouts") || ["rail", "tabs", "tiles", "split", "ledger"], SIZES = (only("--sizes") || ["1120x680", "400x720", "1120x680@2"]).map((x) => { const [wh, z = "1"] = x.split("@"), [w, h] = wh.split("x").map(Number); return [w, h, Number(z)]; });
+const sizeName = ([w, h, z]) => `${w}x${h}${z !== 1 ? ` at ${z * 100}%` : ""}`;
 const GAMES = ["banners", "fable", "glass", "inch", "game", "margins", "stacking", "tile", "garden"];
 const shots = only("--shots")?.[0] || null; // a folder for a picture of each layout's Home, to look at by eye
 const ALLOWED = /\/site\/(looks|settings)\.js\b/; // another lane's modules, loaded only if there
@@ -110,7 +113,8 @@ const SIDEWAYS = `(() => {
  *  left out. The places themselves are one list in one order; a small window's bar puts some behind More. */
 const READING = `[...document.getElementById("main").querySelectorAll("h1, h2, h3, a, button, input")].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden" && !e.closest("#find, #detail, [data-head], .l-more")).map((e) => { const c = e.cloneNode(true); c.querySelectorAll(".l-sub").forEach((x) => x.remove()); return e.tagName + ": " + c.textContent.replace(/\\s+/g, " ").trim(); })`;
 
-async function visit(layout, [w, h]) {
+async function visit(layout, [W, H, zoom]) {
+  const w = Math.round(W / zoom), h = Math.round(H / zoom);
   const problems = new Set(), say = (t) => problems.add(String(t).replace(/\s+/g, " ").slice(0, 200)), urls = new Map(), done = [];
   const { targetId } = await send("Target.createTarget", { url: "about:blank" }), { sessionId: s } = await send("Target.attachToTarget", { targetId, flatten: true });
   const on = ({ method, params: p, sessionId }) => {
@@ -126,7 +130,7 @@ async function visit(layout, [w, h]) {
   let reading = null;
   try {
     for (const m of ["Page.enable", "Runtime.enable", "Log.enable", "Network.enable"]) await send(m, {}, s);
-    await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }, s);
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: zoom, mobile: false }, s);
     await send("Page.addScriptToEvaluateOnNewDocument", { source: FAKE + `try { localStorage.setItem("capo-launcher-layout", ${JSON.stringify(layout)}); } catch {} addEventListener("securitypolicyviolation", (e) => console.error("page rule refused", e.violatedDirective, e.blockedURI));` }, s);
     const load = async () => {
       await send("Page.navigate", { url: base + "site/home.html" }, s);
@@ -135,7 +139,7 @@ async function visit(layout, [w, h]) {
     };
     await load();
     if (layout === "split" && !(await run(`!!document.activeElement?.closest("#going, #saves")`, s))) say("Split Desk: the keyboard is not on Continue on arrival");
-    if (shots) writeFileSync(path.join(shots, `${layout}-${w}x${h}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png" }, s)).data, "base64"));
+    if (shots) writeFileSync(path.join(shots, `${layout}-${W}x${H}${zoom !== 1 ? `-${zoom * 100}` : ""}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png" }, s)).data, "base64"));
     const wide = await run(SIDEWAYS, s);
     if (wide.length) say("sideways at Home: " + wide.join("; "));
     reading = await run(READING, s);
@@ -202,15 +206,15 @@ try {
   console.log(`${(await send("Browser.getVersion")).product} at ${base}, port ${port}`);
   const orders = {};
   for (const size of SIZES) for (const layout of LAYOUTS) {
-    const t = Date.now(), r = await visit(layout, size), name = `${layout} ${size.join("x")}`;
-    orders[size.join("x")] ??= { layout, reading: r.reading };
-    const first = orders[size.join("x")];
+    const t = Date.now(), r = await visit(layout, size), name = `${layout} ${sizeName(size)}`;
+    orders[sizeName(size)] ??= { layout, reading: r.reading };
+    const first = orders[sizeName(size)];
     if (r.reading && first.reading && JSON.stringify(r.reading) !== JSON.stringify(first.reading)) {
       const i = r.reading.findIndex((x, n) => x !== first.reading[n]);
       r.problems.push(`reading order differs from ${first.layout} at ${i}: "${r.reading[i]}" for "${first.reading[i]}"`);
     }
     if (r.problems.length) failed++;
-    console.log(`${r.problems.length ? "FAIL" : "ok  "}  ${name.padEnd(16)} ${((Date.now() - t) / 1000).toFixed(1).padStart(5)} s  ${r.problems.length ? r.problems.join(" | ") : r.done}`);
+    console.log(`${r.problems.length ? "FAIL" : "ok  "}  ${name.padEnd(22)} ${((Date.now() - t) / 1000).toFixed(1).padStart(5)} s  ${r.problems.length ? r.problems.join(" | ") : r.done}`);
   }
 } catch (e) { console.log("STOP  " + e.message); failed = LAYOUTS.length * SIZES.length; }
 console.log(`${LAYOUTS.length * SIZES.length - failed} of ${LAYOUTS.length * SIZES.length} layout runs clean in ${((Date.now() - started) / 1000).toFixed(0)} s.`);

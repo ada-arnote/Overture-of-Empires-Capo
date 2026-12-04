@@ -11,6 +11,7 @@
     "serve": "node tools/serve.mjs",
     "pack": "node tools/pack.mjs",
     "browsers": "node tools/browsers.mjs",
-    "launcher": "node tools/launcher-run.mjs"
+    "launcher": "node tools/launcher-run.mjs",
+    "launcher:a11y": "node tools/launcher-a11y.mjs"
   }
 }

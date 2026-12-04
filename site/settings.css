@@ -15,6 +15,8 @@
 .lk-row { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)) }
 .lk-row > legend, .lk-row > .lk-note, .lk-row > .lk-out { grid-column: 1 / -1 }
 .lk-choice, .lk-file { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer }
+.lk-file { flex-wrap: wrap }
+.lk-file input { min-width: 0; max-width: 100% } /* the file field wraps under its words in a narrow window */
 .lk-set input[type=radio], .lk-set input[type=checkbox] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent) }
 .lk-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--muted); border-radius: var(--r); background: var(--raised); color: var(--ink); font: 700 .9375rem/1.2 var(--fu); cursor: pointer }
 .lk-btn:hover { border-color: var(--ink) }
@@ -38,7 +40,7 @@
 .lk-colour { display: grid; grid-template-columns: 7em 48px 1fr; gap: 8px; align-items: center }
 .lk-colour input[type=color] { width: 48px; height: 44px; padding: 2px; border: 1px solid var(--muted); border-radius: var(--r); background: var(--raised) }
 .lk-colour input[type=text] { min-height: 44px; width: 100%; max-width: 9em; padding: 0 10px; border: 1px solid var(--muted); border-radius: var(--r); background: var(--raised); color: var(--ink); font: 1rem/1 ui-monospace, "Cascadia Mono", Consolas, monospace }
-.lk-check { display: grid; gap: 10px; justify-items: start; overflow-x: auto }
+.lk-check { display: grid; gap: 10px; justify-items: start; overflow-x: auto; padding: 8px; margin: -8px } /* room inside the scroll box for a focus ring */
 .lk-pairs { border-collapse: collapse; width: 100%; font-size: .9375rem }
 .lk-pairs caption { text-align: left; font-weight: 700; font-size: 1.0625rem; padding-bottom: 6px }
 .lk-pairs :is(th, td) { padding: 4px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle }
@@ -55,6 +57,7 @@
 .lk-out { width: 100%; font: .875rem/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink); background: var(--raised); border: 1px solid var(--muted) }
 .lk-status { min-height: 1.5em; font-weight: 700 }
 @media (forced-colors: active) {
+  .lk-set, .lk-dialog { --ground: Canvas; --surface: Canvas; --raised: Canvas; --ink: CanvasText; --muted: CanvasText; --accent: Highlight; --accent-ink: Canvas; --focus: Highlight; --danger: CanvasText; --success: CanvasText; --line: CanvasText }
   .lk-sw, .lk-sample { forced-color-adjust: none } /* the swatches are the colours being chosen */
   .lk-look:has(input:checked), .lk-accent[aria-pressed=true] { outline: 3px solid Highlight }
 }

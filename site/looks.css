@@ -17,7 +17,12 @@
 .lk-standing p { flex: 1 1 24em }
 .lk-standing p::before { content: "\2715  "; font-weight: 700 }
 
+.lk-standing:empty { padding: 0; border: 0 } /* the live region waits in the page, empty, so its words are read when they come */
+
 @media (forced-colors: active) {
-  :root[data-look] :focus-visible { outline-color: Highlight; box-shadow: none }
+  /* the look's colours stand down (site/looks.js); the eleven names hold the system's colours instead, so every rule that
+     draws a ring, an edge or a bar with them still draws one */
+  :root[data-look] { --ground: Canvas; --surface: Canvas; --raised: Canvas; --ink: CanvasText; --muted: CanvasText; --accent: LinkText; --accent-ink: Canvas; --focus: Highlight; --danger: CanvasText; --success: CanvasText; --line: CanvasText }
+  :root[data-look] :focus-visible { outline: 3px solid Highlight; box-shadow: none }
   .lk-standing { border-bottom-color: CanvasText }
 }

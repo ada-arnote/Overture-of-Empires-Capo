@@ -310,13 +310,10 @@ export function sheet(doc, href) {
   l.rel = "stylesheet"; l.href = href;
   doc.head.append(l);
 }
-/** The standing warning on the launcher while the painted theme fails a pair (ruling 164.4): one line, and Fix beside it.
- *  Answers the warning element, or null when every pair passes (and any old warning is taken away). */
-export function standingWarning(doc, record, onFix, sys = system(doc?.defaultView || globalThis)) {
-  if (!doc?.body) return null;
-  const r = resolve(record, sys), bad = r.forced ? [] : check(r.tokens, { hc: r.hc }).filter((p) => !p.ok);
+/** The standing warning's live region: made once, empty, and left in the page, so a screen reader reads the words put in
+ *  it later (a live region made together with its words is not read). */
+export function standingBox(doc) {
   let box = doc.getElementById("lk-standing");
-  if (!bad.length) { box?.remove(); return null; }
   if (!box) {
     box = doc.createElement("div");
     box.id = "lk-standing"; box.className = "lk-standing";
@@ -324,6 +321,15 @@ export function standingWarning(doc, record, onFix, sys = system(doc?.defaultVie
     const skip = doc.querySelector?.(".skip");
     if (skip) skip.after(box); else doc.body.prepend(box);
   }
+  return box;
+}
+/** The standing warning on the launcher while the painted theme fails a pair (ruling 164.4): one line, and Fix beside it.
+ *  Answers the warning element, or null when every pair passes (and its region is emptied). */
+export function standingWarning(doc, record, onFix, sys = system(doc?.defaultView || globalThis)) {
+  if (!doc?.body) return null;
+  const r = resolve(record, sys), bad = r.forced ? [] : check(r.tokens, { hc: r.hc }).filter((p) => !p.ok);
+  const box = standingBox(doc);
+  if (!bad.length) { box.replaceChildren(); return null; }
   const p = doc.createElement("p"), btn = doc.createElement("button");
   p.textContent = `This theme is hard to read. ${pairWords(bad[0])}${bad.length > 1 ? ` ${bad.length - 1} more ${bad.length === 2 ? "pair fails" : "pairs fail"}.` : ""}`;
   btn.type = "button"; btn.className = "btn small"; btn.textContent = "Fix it";
@@ -339,6 +345,7 @@ export async function startLook(host = globalThis) {
   if (!canKeep(host.bridge)) return null;
   const doc = host.document;
   sheet(doc, "looks.css");
+  standingBox(doc); // in the page before any words, which a slow prefs.get could hold back
   let current = await loadLook(host.bridge);
   const paint = () => {
     applyLook(current);

@@ -36,7 +36,9 @@ export function settingsView(host, opts = {}) {
   let rec = given.ok ? given.record : presetRecord("tent", "dark", { layout: "split" });
   let timer = null, waiting = null;
 
-  // this place draws in Clear, on the system's ground, whatever the player picks
+  // this place draws in Clear, on the system's ground, whatever the player picks, by its own sheet (the launcher's place
+  // and the dialog alike)
+  sheet(doc, "settings.css");
   applyLook(presetRecord("clear", sys.dark ? "dark" : "light"), host, sys);
   host.setAttribute("class", `${host.getAttribute?.("class") || ""} lk-set`.trim());
 
@@ -105,7 +107,7 @@ export function settingsView(host, opts = {}) {
   const layoutRadios = LAYOUTS.map(([k, n]) => {
     const r = el(doc, "input", { type: "radio", name: "lk-layout", value: k, id: `lk-layout-${k}` });
     layoutSet.append(el(doc, "label", { for: `lk-layout-${k}`, class: "lk-choice" }, r, n));
-    r.addEventListener("change", () => { if (r.checked) change({ ...rec, layout: k }); });
+    r.addEventListener("change", () => { if (r.checked) change({ ...rec, layout: k }, `${n}. The places and their order stay the same.`); });
     return r;
   });
 
@@ -131,12 +133,15 @@ export function settingsView(host, opts = {}) {
     return waiting;
   }
   function change(next, words) {
+    const was = warnText.textContent;
     rec = next;
     paint();
     onChange(rec);
     clearTimeout(timer);
     if (delay > 0) timer = setTimeout(keep, delay); else keep();
-    if (words) say(words);
+    // a pair that breaks is said, not only drawn: the warning's words join the status line when they change
+    const now = warnText.textContent, told = now && now !== was ? now : "";
+    if (words || told) say([words, told].filter(Boolean).join(" "));
   }
   const lifted = (t) => (rec.highContrast ? fixAll(t, { hc: true }) : t);
   function pickLook(key) {
