@@ -8,6 +8,9 @@
 import { CARES, moodOf, quellPlan, termsFor } from "../src/story/home.js";
 import { fogLines, knowledge, seenGauge, seenWords, setFog } from "../src/story/fog.js";
 import { chooseScene, openScene, readScene, scenePlan, sceneProblem, scenePrompt, sceneWith } from "../src/story/scenes.js";
+// depth hook: with no AI, a scene and the council convened are written by the rules (rules version 7)
+import { rulesScene } from "../src/story/rulestalk.js";
+import { rulesAnswers, rulesAsk } from "../src/story/lives.js";
 import { MEANS, SCALES, meansOf, meansTarget, scaleProblem, switchScale } from "../src/story/scale.js";
 import { debatePrompt, debaters, readDebate } from "../src/story/debate.js";
 import { PACT, pactAnswer, pactOf, spheres, tributeOf } from "../src/story/pacts.js";
@@ -103,7 +106,7 @@ export function realmMore(x) {
     el("h3", "At home"), ...unrestRows(x),
     ...(g.mode === "nation" ? [] : [el("h3", "Yourself"), rows(x, [`Your own means: ${MEANS[mine]} (${mine + 1} of 5)${e?.[2] ? `. Since ${x.fmtDate(e[1])}: ${e[2]}` : ""}.`]),
       el("p", `Kept by the rules, like the country's gauges. Once a year it moves a step toward where your standing and the treasury put it (now ${MEANS[target]}); a scene lived on your own can move it too. Nothing is bought with it: it weighs in scenes and in what your circle thinks of you.`, "note")]),
-    el("h3", "A scene"), el("p", "Once a turn you may live a moment in person: with someone of your council, another country's envoy, or on your own. The AI writes the room and the choices; the rules show the odds and decide.", "note"),
+    el("h3", "A scene"), el("p", `Once a turn you may live a moment in person: with someone of your council, another country's envoy, or on your own. ${x.ai?.() ? "The AI writes the room and the choices" : "With no AI the rules set the room and the choices from their own short scenes"}; the rules show the odds and decide.`, "note"),
     x.button(sceneProblem(g) ? "This turn's scene is lived" : g.scene?.turn === g.turn ? "Go back to the scene" : "Play a scene", () => x.open("scene")),
     el("h3", "What you know of others"), rows(x, known.map((c) => knownLine(x, c)), "Nobody near you."),
     el("p", "Clear: your own country and your defence and alliance partners. Reported: neighbours, trade partners, enemies, and anyone you talked with this year. Rumoured: old dealings; a rumour may be a step off. Dark: the rest. An Envoy on your council lifts each a step. The map view \"what you know\" shows it.", "note"),
@@ -145,9 +148,10 @@ export function sceneSheet(box, x) {
     const why = sceneProblem(g), w = withs.find((o) => `${o.kind}:${o.key}` === pick.value), hope = ask.value.trim();
     if (why || !w) return x.toast(why || "Choose who the scene is with.");
     if (crosses(hope)) return x.toast("Refused: nothing sexual involving minors.");
-    x.ask(scenePrompt(g, { name: x.name }, w, hope), (text) => { const r = readScene(text); if (!r.ok) return r.why; openScene(g, w, hope, r.scene); sceneDraft = { key: "", ask: "" }; return ""; }, "scene");
+    x.ask(scenePrompt(g, { name: x.name }, w, hope), (text) => { const r = readScene(text); if (!r.ok) return r.why; openScene(g, w, hope, r.scene); sceneDraft = { key: "", ask: "" }; return ""; }, "scene",
+      () => { openScene(g, w, hope, rulesScene(g, G, w, hope)); sceneDraft = { key: "", ask: "" }; return ""; }); // depth hook: a scene by rule
   }, "go");
-  box.append(el("p", "A moment lived in person, once a turn. The AI writes where it is, how it opens, two or three things you could do and how each could end. The rules set the odds from what they keep (favour, relations, mandate, your means), show them before you choose, and roll once.", "note"),
+  box.append(el("p", `A moment lived in person, once a turn. ${x.ai?.() ? "The AI writes where it is, how it opens, two or three things you could do and how each could end." : "With no AI, the rules open one of their own short scenes: where it is, three things you could do, and how each could end."} The rules set the odds from what they keep (favour, relations, mandate, your means), show them before you choose, and roll once.`, "note"),
     ...(sceneProblem(g) ? [el("p", sceneProblem(g), "warn")] : withs.length ? [pick, ask, line(x, go)] : [el("p", "Nobody to share a scene with yet: form your council in Advisors first.", "note")]));
 }
 
@@ -161,7 +165,8 @@ export function councilMore(x) {
     const q = (document.getElementById("council-question")?.value || "").trim();
     if (!q) return x.toast("Write the decision to argue in the Ask box above.");
     if (crosses(q)) return x.toast("Refused: nothing sexual involving minors.");
-    x.ask(debatePrompt(g, { name: x.name }, who, q, knownFor(x, [])), (text) => { const d = readDebate(text, who); if (!d) return "No debate could be read: at least two advisers must open with a SAYS line."; g.counsel = [...(g.counsel || []), { turn: g.turn, question: q, ...d }].slice(-30); return ""; }, "advisors");
+    x.ask(debatePrompt(g, { name: x.name }, who, q, knownFor(x, [])), (text) => { const d = readDebate(text, who); if (!d) return "No debate could be read: at least two advisers must open with a SAYS line."; g.counsel = [...(g.counsel || []), { turn: g.turn, question: q, ...d }].slice(-30); return ""; }, "advisors",
+      () => { const says = rulesAsk(g, x.geo(), who, q); g.counsel = [...(g.counsel || []), { turn: g.turn, question: q, says, answers: rulesAnswers(g, says), rules: 1 }].slice(-30); return ""; }); // depth hook: argued by rule
   }, "go");
   return [
     el("h3", "What they care for"), rows(x, moods), el("p", "Each seat cares for two things: one that comes with the office, one their own. Every six months favour moves a step toward the mood those make. Mood alone never makes anyone resign.", "note"),
@@ -200,11 +205,16 @@ export function gameMore(x) {
   const fog = el("label", undefined, "note"), box = Object.assign(el("input"), { type: "checkbox", checked: g.fog !== false });
   box.onchange = () => { x.toast(setFog(g, box.checked)); x.save(); x.refresh(); x.open("game"); };
   fog.append(box, " Fog of war: you see other countries only as well as you know them (neighbours, partners, enemies, talks). Off, every country's state and answers are in view.");
+  // depth hook: the deck of event cards, on by default (events.js, rules version 7)
+  const deck = el("label", undefined, "note"), dbox = Object.assign(el("input"), { type: "checkbox", checked: g.deck !== false });
+  dbox.onchange = () => { if (dbox.checked) delete g.deck; else { g.deck = false; g.event = null; delete g.follow; } x.save(); x.toast(dbox.checked ? "Event cards will come again." : "No more event cards: the open one is set aside."); x.open("game"); };
+  deck.append(dbox, " Event cards: now and then the rules set an event before you, with two or three choices and what each does. Off, none come.");
   // round 3: how restless the world is (rivals.js)
   const pace = el("div", undefined, "row");
   for (const [k, p] of Object.entries(PACE)) { const b = button(p.title, () => { x.toast(setPace(g, k)); x.save(); x.open("game"); }); b.setAttribute("aria-pressed", String(paceOf(g) === k)); pace.append(b); }
   return [
     el("h3", "Fog of war"), fog,
+    el("h3", "Event cards"), deck,
     el("h3", "How restless the world is"), el("p", `Now ${PACE[paceOf(g)].title.toLowerCase()}: ${PACE[paceOf(g)].says}. It sets how often other countries go to war, bind each other by pacts and tribute, and open a crisis, when the rules move them. It never changes an answer or a chance.`, "note"), pace,
     el("h3", "How you play"), el("p", `You play as ${MODES[g.mode][1]}. You may change the scale once a turn: standing goes to the new scale's own and your circle follows, each member to the matching seat.`, "note"), scale, ...(g.character?.name ? [] : [nm]),
     el("h3", "This scenario's own beats"), el("p", "Moments you script. Each comes once, on the first turn its condition holds, ahead of the rules' own beats; the AI writes it, and it changes no fact. They are saved with the scenario.", "note"),

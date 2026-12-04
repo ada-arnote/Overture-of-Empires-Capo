@@ -56,7 +56,10 @@ import { storyOf } from "../src/story/shelf.js";
 // import hook: a scenario from another game's bundle (site/importer.js, src/import/)
 import { importView, cameFrom } from "./importer.js";
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
-import { ambitionChip, endings, gazetteView, pledged, pressNotices, treatyMeans, warCard } from "./keyless.js";
+import { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } from "./keyless.js";
+// depth hook: with no AI, the council, counsel and chats by rule (src/story/lives.js, src/story/rulestalk.js; rules version 7)
+import { rulesAsk, rulesCouncil } from "../src/story/lives.js";
+import { rulesChat } from "../src/story/rulestalk.js";
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } from "../src/story/branches.js";
 
@@ -338,12 +341,16 @@ function disputeLines() {
 }
 
 let ids = [];
+// depth hook: the chief town of each province, from the real map's cities (none on an invented world)
+let towns = null;
+const townOf = (id) => { if (!world?.cities) return ""; if (!towns || towns.src !== world.cities) { towns = new Map(); towns.src = world.cities; for (const c of [...world.cities].sort((a, b) => a.rank - b.rank)) if (!towns.has(c.at)) towns.set(c.at, c.name); } return (state || scen())?.alt ? "" : towns.get(id) || ""; };
 /** What the rules may ask of the map. */
 function geo() {
   return {
     name, all: ids, place: (id) => world.provinces.get(id), owner: ownerOf, neighbours: (id) => world.neighbours.get(id), across: (id) => world.across.get(id), coastal: (id) => world.coast.has(id),
     home: (c) => homes.get(c)?.id || founded(c)?.seat, holds: (c) => held(c).length, known: (c) => homes.has(c) || custom()?.code === c || !!founded(c), // round 3 hook: founded countries
     hasCoast: (c) => held(c).some((id) => world.coast.has(id)), might: (c) => (state || scen())?.might?.[c],
+    town: (id) => townOf(id), // depth hook: the chief town of a province, on the real map, for the rules' own prose
     claims: (id, c) => (claimsOf.get(id) || []).some((d) => d.claimants.includes(c) && ownerOf(id) !== c),
     claimed: () => [...claimsOf].flatMap(([id, ds]) => [...new Set(ds.flatMap((d) => d.claimants))].filter((c) => homes.has(c) && ownerOf(id) !== c).map((c) => [id, c])), // features hook: disputed land, as [province, claimant]
     find: (s) => { const k = String(s || "").trim(); if (world.provinces.has(k)) return k; const low = k.toLowerCase(), hits = [...world.provinces.values()].filter((p) => p.name.toLowerCase() === low); return hits.length === 1 ? hits[0].id : null; },
@@ -351,7 +358,7 @@ function geo() {
 }
 
 // features hook: what site/realm.js borrows from this page
-const X = { order: (o) => order(o), ask: (p, take, where) => askAI(p, take, where), asking: () => asking, askBox: () => askBox(), colour: (c) => colourOf(c) || ownerColour(c), refresh: () => map.refresh(), bar: () => topBar(), g: () => state, geo, name, near: () => [...landNeighbours(state.player), ...seaNeighbours(state.player)], el, button, fmtDate, save: () => save(), toast, sure, open, act: (t) => { state.actions = [...(state.actions || []), t]; save(); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions"); } };
+const X = { order: (o) => order(o), ask: (p, take, where, rules) => askAI(p, take, where, rules), ai: () => connected(route), asking: () => asking, askBox: () => askBox(), colour: (c) => colourOf(c) || ownerColour(c), refresh: () => map.refresh(), bar: () => topBar(), g: () => state, geo, name, near: () => [...landNeighbours(state.player), ...seaNeighbours(state.player)], el, button, fmtDate, save: () => save(), toast, sure, open, act: (t) => { state.actions = [...(state.actions || []), t]; save(); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions"); } };
 // keyless hook: what site/keyless.js borrows beyond that: take a turn back, begin again, a turn's mission reports
 Object.assign(X, { back: () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open(null); map.refresh(); }, fresh: () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); }, reports: (t) => missionReports(t, X) });
 aiHost({ g: () => state, geo, route: () => route, most: () => turnAttacks(), order, toast });
@@ -756,7 +763,7 @@ function open(which) {
   if (which === "ledger" && state.seen !== state.turn) { state.seen = state.turn; save(); dock(); }
   box.replaceChildren();
   ({ actions, chats, ledger, advisors, master, game: gameSheet, shelf: shelfSheet, ...moreSheets(X) }[which])(box); // shelf hook: shelfSheet // features hook: the country sheet and the scene
-  if (which === "actions") { box.prepend(...notices(X), ...pressNotices(X)); for (const b of box.querySelectorAll("button")) if (b.textContent === "Choose an ambition") b.onclick = toAmbition; } // features hook: a converted game's note, a demand on you, the ambition nudge; keyless hook: a border incident, a call to arms
+  if (which === "actions") { box.prepend(...notices(X), ...eventNotice(X), ...pressNotices(X)); for (const b of box.querySelectorAll("button")) if (b.textContent === "Choose an ambition") b.onclick = toAmbition; } // features hook: a converted game's note, a demand on you, the ambition nudge; keyless hook: a border incident, a call to arms
   const head = el("div", undefined, "head"), title = box.querySelector("h2"), shut = button("", () => open(null), "ic");
   shut.append(icon("close")); shut.setAttribute("aria-label", "Close");
   head.append(title || el("h2", ""), shut); box.prepend(head);
@@ -942,6 +949,7 @@ function ledger(box) {
     const row = (when, did, told) => { const li = el("li"); li.append(el("div", when, "note"), ...(did ? [el("p", `${did}.`)] : []), ...(told ? [el("p", told, "note")] : [])); return li; };
     feed.append(...state.log.slice().reverse().map((t, i) => row(`${fmtDate(t.from)} to ${fmtDate(t.to)}, turn ${t.turn || state.turn - 1 - i}${t.branch ? `, line ${t.branch + 1}` : ""}`, factWords(factsOf(t.receipt), name), t.summary || `${t.events.length} events.`)),
       ...state.chron.eras.filter((e) => e.t0 < first).reverse().map((e) => row(`${fmtDate(e.from)} to ${fmtDate(e.to)}, turns ${e.t0} to ${e.t1}`, factWords(e.f, name), e.s.join(" ... "))));
+    if (state.annals?.length) { const yrs = el("ol", undefined, "feed"); yrs.append(...state.annals.slice().reverse().map((a) => { const li = el("li"); li.append(el("div", String(a.y), "note"), el("p", a.text)); return li; })); box.append(el("h3", "The years"), yrs, el("h3", "Turn by turn")); } // depth hook: the year's paragraphs
     box.append(el("p", `Kept by the game, not by the AI: what the rules decided each turn, then how the turn was told. The AI is sent the same chronicle every turn, at the same length however long the game runs.${state.branch ? ` Settled turns played again after a take-back: ${state.branch}.` : ""}`, "note"), feed); return;
   }
   if (!last) { box.append(el("p", state.opening || "", "note"), el("p", "Nothing has happened yet. Write your actions and advance.", "note")); return; }
@@ -1074,7 +1082,9 @@ function master(box) {
 
 // ---- asking an AI for chats and counsel: straight away when one is connected, else the connect step in the open panel ----
 let asking = null;
-function askAI(prompt, take, where) {
+function askAI(prompt, take, where, rules = null) {
+  // depth hook: with no AI, a part the rules can play is played by them at once, and the AI's version waits for one
+  if (rules && !connected(route) && !calling) { const why = rules(); if (why) toast(why); else { save(); open(where); } return; }
   asking = { prompt, take, where, error: "" };
   if (!connected(route)) { open(where); return; }
   if (calling) return toast("Capo is already waiting for the AI.");
@@ -1147,9 +1157,14 @@ function chatView(box, chat) {
       chat.messages.push({ who: "you", text: t, turn: state.turn }, ...got.map((g) => ({ ...g, turn: state.turn })));
       chat.messages = chat.messages.slice(-60); delete chat.draft;
       return "";
-    }, "chats");
+    }, "chats", () => { // depth hook: answered by the rules, from where each country stands
+      const got = rulesChat(state, geo(), chat, t);
+      chat.messages.push({ who: "you", text: t, turn: state.turn }, ...got.map((x) => ({ ...x, turn: state.turn, rules: 1 })));
+      chat.messages = chat.messages.slice(-60); delete chat.draft;
+      return "";
+    });
   }, "go"), button("All chats", () => { chatOpen = null; open("chats"); }), button("Close this chat", () => { state.chats = state.chats.filter((c) => c !== chat); chatOpen = null; save(); open("chats"); }));
-  box.append(el("h3", chatTitle(chat)), feed, input, go, el("p", "Words only. To act on what is agreed, write it as an action.", "note"));
+  box.append(el("h3", chatTitle(chat)), feed, input, go, el("p", connected(route) ? "Words only. To act on what is agreed, write it as an action." : "Words only. With no AI, each country answers by the rules: where it stands with you, and what it would say to peace or a treaty today. To act on it, order it from a province's card.", "note"));
 }
 
 // ---- advisors ----
@@ -1158,7 +1173,7 @@ function advisors(box) {
   box.append(el("h2", state.mode === "citizen" ? "Your circle" : "Your council"));
   if (asking?.where === "advisors") { box.append(askBox()); return; }
   if (!council) {
-    box.append(el("p", `Five people to advise you, from the circle someone of your standing has: ${seats.map(([, l]) => l.toLowerCase()).join(", ")}. An AI invents them once; they stay, and their favour moves with what you do.`, "note"));
+    box.append(el("p", `Five people to advise you, from the circle someone of your standing has: ${seats.map(([, l]) => l.toLowerCase()).join(", ")}. ${connected(route) ? "An AI invents them once" : "With no AI, the rules form them from your country's names, each with traits, wants and an age"}; they stay, and their favour moves with what you do.`, "note"));
     const r = el("div", undefined, "row");
     r.append(button("Form your council", () => formCouncil(seats), "go"));
     box.append(r, ...rosterRows(X)); return; // phase 4 hook: the field agents are there before any council
@@ -1205,7 +1220,11 @@ function formCouncil(seats, open1 = seats) {
     state.council = state.council || { seats: Object.fromEntries(seats.map(([k]) => [k, null])), trusted: null, former: [] };
     for (const [k, m] of Object.entries(got)) state.council.seats[k] = { ...m, since: state.date };
     return "";
-  }, "advisors");
+  }, "advisors", () => { // depth hook: formed by the rules
+    state.council = state.council || { seats: Object.fromEntries(seats.map(([k]) => [k, null])), trusted: null, former: [] };
+    for (const [k, m] of Object.entries(rulesCouncil(state, seats, open1))) state.council.seats[k] = { ...m, since: state.date };
+    return "";
+  });
 }
 function askCouncil(members) {
   members = members.filter(([, m]) => !unfit(state, m.name)); if (!members.length) return toast("Nobody asked is here to answer: they are away, hurt or held."); // phase 4 hook
@@ -1216,7 +1235,10 @@ function askCouncil(members) {
     if (!says.length) return "No answer could be read: each must be a SAYS line from an adviser asked.";
     state.counsel = [...(state.counsel || []), { turn: state.turn, question: q, says }].slice(-30);
     return "";
-  }, "advisors");
+  }, "advisors", () => { // depth hook: each answers by rule, from what they care for
+    state.counsel = [...(state.counsel || []), { turn: state.turn, question: q, says: rulesAsk(state, geo(), members, q), rules: 1 }].slice(-30);
+    return "";
+  });
 }
 
 
@@ -1350,7 +1372,7 @@ const GUIDE = [
   [() => $("top").querySelector("select"), "2. Choose how far", () => "Jump a week, a month, a year, any length, or until something happens."],
   [() => $("top").querySelector("button.go"), "3. Advance", () => (connected(route) ? "Advance asks your AI to tell the turn as a story; the rules decide what stands, and your card orders are carried out." : `Advance moves the world by the rules, at once: your card orders are carried out and other countries move by rule. No AI is needed. To have each turn told as a story, use Connect an AI${$("top").querySelector("button.connect")?.offsetParent ? " beside Advance" : ""} or the Menu.`)],
   [dockButton(2), "4. Read what happened", () => "The Ledger tells the turn: with no AI as a short gazette written by the rules, with the sums under Why; with an AI as a story, with what the rules decided beneath. The rules keep the facts either way."],
-  [dockButton(3), "Your people", () => (connected(route) ? "Form a council in Advisors and choose whom you trust. In Chats, talk with any country. Words only: only actions change the world." : "Advisors and Chats are voices an AI plays: a council to ask, and any country to talk with. They open once an AI is connected.")],
+  [dockButton(3), "Your people", () => (connected(route) ? "Form a council in Advisors and choose whom you trust. In Chats, talk with any country. Words only: only actions change the world." : "Advisors and Chats work with no AI: the rules form your council, each member backs a choice on the event card, and countries answer chats from where they stand with you. An AI, if you connect one, gives them their own words.")],
   [dockButton(4), "Game Master", () => "Tell the story something true, or change the world by hand. Hand changes mark the game Sandbox, and every one can be undone."],
   [() => $("top").querySelector("button.menu"), "That's it", () => "Saves, scenario files and how Capo reaches an AI are in the Game menu, under Menu, along with this guide. Good luck."],
 ];
