@@ -4,6 +4,15 @@
 // automatic ping answer, WebSocketPair, and a Response that may carry status 101. Close enough to test behaviour, not
 // the platform: the real limits (CPU time, row counts, daily caps) are Cloudflare's own.
 
+/**
+ * The network between the pages and the room. delay 0: a message arrives at once (on the next microtask), so one settle() sees a
+ * whole exchange through. A real socket takes time, and the pages' own timers run meanwhile: with delay > 0 every message (and a
+ * close) arrives that many ms later, in order, and settle() does not wait for it. test/room.test.mjs plays with a delay, as the
+ * deployed worker does (a move made while the live deal was still on its way was once taken, then thrown out by the deal).
+ */
+export const net = { delay: 0 };
+const carry = (fn) => (net.delay > 0 ? setTimeout(fn, net.delay) : queueMicrotask(fn));
+
 /** One end of a socket pair. The end a Durable Object accepted calls the object; the other end calls the page's handlers. */
 export class Socket {
   constructor() {
@@ -17,7 +26,7 @@ export class Socket {
   send(data) {
     if (this.readyState !== 1) throw new Error("the socket is closed");
     const peer = this.peer, text = String(data);
-    queueMicrotask(() => peer.receive(text));
+    carry(() => peer.receive(text));
   }
   receive(data) {
     if (this.readyState !== 1) return;
@@ -31,7 +40,7 @@ export class Socket {
     if (this.readyState === 3) return;
     this.readyState = 3;
     const peer = this.peer;
-    queueMicrotask(() => peer.ended(code, reason));
+    carry(() => peer.ended(code, reason));
   }
   ended(code, reason) {
     if (this.readyState === 3) return;

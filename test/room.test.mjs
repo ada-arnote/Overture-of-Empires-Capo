@@ -15,18 +15,19 @@ import { gate } from "../src/core/gate.js";
 import { shelved } from "../src/core/match.js";
 import { liveBoardFor } from "../src/games/inch/rules.js";
 import { liveMovesOf } from "../src/games/inch/live.js";
-import { Namespace, browserSocket, install } from "./fixtures/workerd.js";
+import { Namespace, browserSocket, install, net } from "./fixtures/workerd.js";
 import { clock } from "../server/worker/wire.js";
 import { CURRENT, GAMES, heldIn, lineOf } from "../server/worker/games.js";
 import { lineFor, roomsAt } from "../site/rooms.js";
-import { relayLive } from "../site/roomlive.js";
+import { ready, relayLive } from "../site/roomlive.js";
 import { toWorker, workerAddress, workerSources } from "../site/roomserver.js";
 
 install();
 const { default: worker, Room, Keep } = await import("../server/worker/index.js");
 const SITE = "https://ada-arnote.github.io", APP = "overture://app", BASE = "https://rooms.test";
 let now = Date.UTC(2027, 3, 1);
-clock.now = () => (now += 20); // time moves on as the room works, so the sockets' rate windows turn over as in play
+clock.now = () => (now += 5); // time moves on as the room works, about as fast as on a real worker: at 20 a step the sockets' rate
+// windows turned over so often that a whole game never met the fence that closed it on wrangler dev (server/worker/wire.js SOCKET_RATE)
 const tick = () => new Promise((r) => setImmediate(r));
 let counter = 0;
 const secret = (side) => () => `${side === "host" ? "a" : "b"}${(++counter).toString(16).padStart(31, "0")}`;
@@ -81,7 +82,7 @@ async function seat(w, game, options, { host, guest, join = {} }) {
   const room = await w.web.create({ game: game.id, options, roles: ["host", "friend"], mode: "live" });
   const joined = await w.desk.join(room.code, "", { game: game.id, ...join });
   const a = relayLive(w.web, room.code, { peer: 1, live: host.live }), b = relayLive(w.desk, room.code, { peer: 0, live: guest.live });
-  await until(w, () => host.s.up() && guest.s.up());
+  await until(w, () => ready(host.s) && ready(guest.s));
   return { room, joined, a, b };
 }
 /** Play the game out with each side's bot, every move salted by both and checked by both. */
@@ -158,6 +159,37 @@ for (const [id, options] of [["banners", { seats: 2 }], ["fable", { seats: 2 }],
     a.close(); b.close();
   });
 }
+
+test("over a real network a page waits for the live deal: a move made the moment it is ready is taken, not thrown out", async () => {
+  // each socket message takes time, as on the deployed worker, so a page's move can start while the deal is on its way
+  // (once "the game was dealt again", and the game never ended: tools/e2e.mjs against the worker found it, not this stand-in)
+  net.delay = 15;
+  try {
+    const w = world(), options = { seats: 2 }, glass = CURRENT.find((g) => g.id === "glass"), host = side("host", glass, options), guest = side("guest", glass, options);
+    const slow = async (ok, ms = 5000) => { for (const end = Date.now() + ms; !ok() && Date.now() < end;) { await w.settle(); await new Promise((r) => setTimeout(r, 1)); } };
+    const room = await w.web.create({ game: "glass", options, roles: ["host", "friend"], mode: "live" });
+    await w.desk.join(room.code, "", { game: "glass" });
+    const a = relayLive(w.web, room.code, { peer: 1, live: host.live }), b = relayLive(w.desk, room.code, { peer: 0, live: guest.live });
+    try {
+      await slow(() => host.s.up());
+      assert.ok(host.s.up(), "the host's session is joined");
+      assert.ok(!ready(host.s) && !host.tm.seed.startsWith("live:"), "joined while the deal is still on its way: not ready yet");
+      await assert.rejects(host.s.salt(BOTS.glass(host.tm.position, chance(seedState("x")), "easy"), 0), (e) => e instanceof Refusal && /dealt again/.test(e.message), "a move asked for now is thrown out by the deal: the page must wait for ready()");
+      await slow(() => ready(host.s));
+      assert.ok(host.tm.seed.startsWith("live:"), "ready once dealt live");
+      for (let n = 0; n < 6; n++) { // the first moves, each made the moment the table may move
+        const mover = host.tm.turn === 0 ? host : guest, other = mover === host ? guest : host;
+        await slow(() => ready(mover.s) && other.tm.list.length === n);
+        const mv = BOTS.glass(mover.tm.position, chance(seedState(`${mover.tm.seed}/${n}`)), "easy");
+        mover.tm.play(mv, await mover.s.salt(mv, n));
+        await slow(() => other.tm.list.length > n || other.stops.length > 0);
+      }
+      assert.deepEqual([host.stops, guest.stops, host.notes, guest.notes], [[], [], [], []]);
+      assert.equal(guest.tm.list.length, 6);
+      assert.equal(guest.tm.fingerprint(), host.tm.fingerprint());
+    } finally { a.close(); b.close(); } // a failure must not leave the sockets' pings running
+  } finally { net.delay = 0; }
+});
 
 test("a copy holding only an older version joins: the room and the live table both run the newest version shared", async () => {
   const w = world(), old = SHELF.banners[0], v = shelved("banners", old.version), options = { seats: 2 };

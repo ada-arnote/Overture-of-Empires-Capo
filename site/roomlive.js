@@ -4,10 +4,18 @@
 // way the greeting picks the newest rules version both copies hold, the state-hash checkpoints compare both games, and a split
 // stops both sides and saves both records, exactly as over a direct connection. The room passes each message on whole, unread.
 // Used by site/livelink.js and site/inchplay.js; the same in the desktop app, which lets its pages reach the room server only.
-import { Refusal } from "../src/core/index.js";
+import { DEALT, Refusal } from "../src/core/index.js";
 
 /** The largest relayed message read: a split carries both whole games. */
 export const MOST = 900000;
+
+/**
+ * Whether a live session (src/core/session.js) may take a move now: joined, at the same move, and dealt. A table not yet begun is
+ * dealt by both sides after the greeting; session.up() is already true while that deal is on its way, and a move asked for then
+ * is thrown out by the deal ("the game was dealt again"). Over the room's relay the deal takes a round trip, so wait for this.
+ * Kept here, not in session.js, so the engine and with it the games' rules hashes stay as they are.
+ */
+export const ready = (s) => s.up() && (s.match.list.length > 0 || String(s.match.seed).startsWith(DEALT));
 
 /**
  * Join a live exchange to a room this browser holds a seat in. rooms: roomsAt(); peer: the other person's seat in the room.

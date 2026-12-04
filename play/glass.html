@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PjbIcYvgKzbJams/tPrrKMwID7kF1hJXzQX2y0ZJX0g='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yO9tOp3RoyzpSesh1N9JuDo2M64PABbvapfRHm4jbZA='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Grain and Glass · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5658,7 +5658,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.12.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "30b582c5";
+const BUILD = "a26701ae";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -8409,10 +8409,18 @@ $m[56] = (($x) => {
 // way the greeting picks the newest rules version both copies hold, the state-hash checkpoints compare both games, and a split
 // stops both sides and saves both records, exactly as over a direct connection. The room passes each message on whole, unread.
 // Used by site/livelink.js and site/inchplay.js; the same in the desktop app, which lets its pages reach the room server only.
-const { Refusal } = $m[10];
+const { DEALT, Refusal } = $m[10];
 
 /** The largest relayed message read: a split carries both whole games. */
 const MOST = 900000;
+
+/**
+ * Whether a live session (src/core/session.js) may take a move now: joined, at the same move, and dealt. A table not yet begun is
+ * dealt by both sides after the greeting; session.up() is already true while that deal is on its way, and a move asked for then
+ * is thrown out by the deal ("the game was dealt again"). Over the room's relay the deal takes a round trip, so wait for this.
+ * Kept here, not in session.js, so the engine and with it the games' rules hashes stay as they are.
+ */
+const ready = (s) => s.up() && (s.match.list.length > 0 || String(s.match.seed).startsWith(DEALT));
 
 /**
  * Join a live exchange to a room this browser holds a seat in. rooms: roomsAt(); peer: the other person's seat in the room.
@@ -8454,7 +8462,7 @@ function relayLive(rooms, code, { peer, live, on = {} }) {
   };
 }
 
-$x.MOST = MOST; $x.relayLive = relayLive;
+$x.MOST = MOST; $x.ready = ready; $x.relayLive = relayLive;
 return $x; })({});
 $m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -8472,7 +8480,7 @@ const { saveTo } = $m[42];
 const { LIVE_ADDRESSES } = $m[36];
 const { makeLink, readLink } = $m[40];
 const { lineFor, roomsAt } = $m[54];
-const { relayLive } = $m[56];
+const { ready, relayLive } = $m[56];
 const { say: spoken } = $m[41];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, PART = 3000, HAND = "capo-live-reply", MOST = 2000000;
@@ -8525,7 +8533,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
   // joined: from the moment the channel opens, so the table holds its moves until both sides stand at the same move
   const on = () => !!wire?.open && !!wire.session;
   async function inStep() {
-    while (on() && !wire.session.up()) await new Promise((r) => setTimeout(r, 40));
+    while (on() && !ready(wire.session)) await new Promise((r) => setTimeout(r, 40));
     if (!on()) throw new Refusal("down", "the live connection dropped");
   }
 
@@ -8614,12 +8622,12 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
   }
   /** One message of the live exchange, from a data channel or a room's relay. */
   function heard(w, x) {
-    const was = w.session.up();
+    const was = ready(w.session);
     try {
       w.session.receive(x);
       // the games parted: the other side's record comes in a moment, or not at all (an older copy); keep this side's then
       if (w.session.parting && !w.part) w.part = setTimeout(() => { if (wire === w) w.session.detach(); }, PART);
-      if (!was && w.session.up()) { toast(spoken(w.room ? `Live with ${other()}: your browsers are joined through the room.` : `Live with ${other()}: your browsers are joined directly.`)); T.refresh(); } // both sides now stand at the same move
+      if (!was && ready(w.session)) { toast(spoken(w.room ? `Live with ${other()}: your browsers are joined through the room.` : `Live with ${other()}: your browsers are joined directly.`)); T.refresh(); } // both sides now stand at the same move, dealt
     } catch (err) { if (!(err instanceof Refusal)) throw err; end(); fallback("The other browser sent something the rules do not allow, so live play stopped."); }
   }
 
