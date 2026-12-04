@@ -10,6 +10,7 @@
 import { hash32 } from "./line.js";
 import { monthsApart, treatyName } from "./relations.js";
 import { BEATS } from "./beats.js";
+import { fillProse } from "./names.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** A date in words, the same in every browser: "1 October 2027". A year and month alone gives "October 2027". */
@@ -88,7 +89,7 @@ const ORDER = ["over", "met", "fell", "formed", "war", "clean", "costly", "faile
 export function gazette(g, entry, geo) {
   const me = g.player, name = (c) => (c ? geo.name(c) || c : ""), place = (id) => geo.place?.(id)?.name || id || "the border", rec = entry.receipt || [];
   const draw = (set, label) => set[hash32(g.seed, `gazette:${entry.turn}:${entry.branch || 0}:${label}`) % set.length];
-  const fill = (key, v, label) => cap(draw(T[key], `${key}:${label}`).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ""));
+  const fill = (key, v, label) => cap(fillProse(draw(T[key], `${key}:${label}`), v, ["a", "b", "me"]));
   // what a treaty of the player's changes, in a clause: the numbers are on the country's sheet
   const means = (k) => (k === "trade" ? " Trade lets the treasury fill further." : ` Each will fight if the other is attacked, and may call the other to its wars.`);
   const items = [], span = spanWord(entry.from, entry.to);

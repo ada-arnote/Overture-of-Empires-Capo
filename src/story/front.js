@@ -6,6 +6,7 @@
 // drawn from the game's seed and the turn, so a turn always reads the same. It changes no fact and decides nothing.
 // The year's paragraph is the one thing kept (g.annals): the log forgets turns after sixty, and the years stay.
 import { hash32 } from "./line.js";
+import { fillProse, theName } from "./names.js";
 import { gazette } from "./gazette.js";
 import { papers } from "./beats.js";
 import { gaugeOf, gaugeWord } from "./state.js";
@@ -15,7 +16,7 @@ import { treatyName } from "./relations.js";
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
-const fillIn = (t, v) => cap(String(t).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ""));
+const fillIn = (t, v) => cap(fillProse(t, v, ["me", "a", "b"]));
 
 // a headline for the gravest thing told, by its kind; the first kind found in this order leads
 const HEAD = [
@@ -27,7 +28,7 @@ const HEAD = [
   ["card", ["{title}"]], ["unrest", ["Trouble at home"]], ["treaty", ["{a} and {b} sign"]], ["broke", ["{a} breaks with {b}"]], ["offer", ["An offer from {a}"]], ["due", ["{a} wants tribute"]],
 ];
 const QUIET = ["A quiet {span} in {me}", "All quiet in {home}", "{me} at rest"];
-const STATE = ["At home {me} is {s}, its treasury {t}, its mandate {m}.", "The country stands {s}, with a treasury {t} and a mandate {m}.", "By the rules' count {me} is {s}; the treasury is {t}, and the mandate {m}."];
+const STATE = ["At home {me} is {s}, its treasury {t}, its mandate {m}.", "The country stands {s}, with a treasury {t} and a mandate {m}.", "By the latest count {me} is {s}; the treasury is {t}, and the mandate {m}."];
 const BRIEF = {
   spring: ["Spring sowing is under way in the provinces.", "The rivers run high with the thaw."],
   summer: ["The heat empties the offices of {home} by noon.", "The harvest is being brought in."],
@@ -109,7 +110,7 @@ const YEAR = {
   peace: ["It was a year of peace for {me}.", "No war touched {me} that year."],
   land: ["{me} took {won} and lost {lost}.", "On the map, {me} gained {won} and gave up {lost}."],
   ink: ["It signed {deals}.", "Its envoys came home with {deals}."],
-  cards: ["It faced {n}, among them {titles}.", "Among the year's hard choices: {titles}."],
+  cards: ["It faced {n}: {titles}.", "The year brought {n}: {titles}."],
   court: ["At court, {court}.", "In the council, {court}."],
   end: ["It ends the year {s}, its treasury {t}, its mandate {m}.", "As the year closed it stood {s}, with a treasury {t} and a mandate {m}."],
 };
@@ -126,10 +127,10 @@ export function noteYear(g, entry, geo) {
   const rec = turns.flatMap((t) => t.receipt || []), facts = rec.map((r) => r.fact).filter(Boolean), draw = (k) => YEAR[k][hash32(g.seed, `year:${y}:${k}`) % YEAR[k].length];
   // a year with one turn in it and nothing done (the first turn of a game, often) is not worth a paragraph
   if (turns.length < 2 && !facts.length && !rec.some((r) => r.event?.how === "done" || r.court)) return "";
-  const foes = [...new Set([...facts.filter((f) => f[0] === "war" && f.slice(1, 3).includes(me)).map((f) => (f[1] === me ? f[2] : f[1])), ...warsOf(g, me)])].map(geo.name);
+  const foes = [...new Set([...facts.filter((f) => f[0] === "war" && f.slice(1, 3).includes(me)).map((f) => (f[1] === me ? f[2] : f[1])), ...warsOf(g, me)])].map((c) => theName(geo.name(c)));
   const won = facts.filter((f) => f[0] === "took" && f[1] === me).reduce((n, f) => n + (f[3] || 1), 0) + facts.filter((f) => f[0] === "gave" && f[2] === me).reduce((n, f) => n + (f[3] || 1), 0);
   const lost = facts.filter((f) => (f[0] === "took" || f[0] === "gave") && f[(f[0] === "took" ? 2 : 1)] === me).reduce((n, f) => n + (f[3] || 1), 0);
-  const deals = facts.filter((f) => f[0] === "treaty" && f.slice(1, 3).includes(me)).map((f) => `${treatyName(f[3])} with ${geo.name(f[1] === me ? f[2] : f[1])}`);
+  const deals = facts.filter((f) => f[0] === "treaty" && f.slice(1, 3).includes(me)).map((f) => `${treatyName(f[3])} with ${theName(geo.name(f[1] === me ? f[2] : f[1]))}`);
   const cards = rec.filter((r) => r.event?.how === "done").map((r) => cardOf(r.event.id)?.short).filter(Boolean);
   const court = rec.filter((r) => r.court).map((r) => `${r.court[1]} ${r.court[0] === "died" ? "died" : "retired"}`);
   const v = { y: String(y), me: nm, foes: list(foes), won: count(won, "province"), lost: count(lost, "province"), deals: list(deals), n: cards.length === 1 ? "one hard choice" : `${cards.length} hard choices`, titles: list(cards.slice(0, 3)), court: list(court), s: gaugeWord("s", gaugeOf(g, me, "s")), t: gaugeWord("t", gaugeOf(g, me, "t")), m: gaugeWord("m", gaugeOf(g, me, "m")) };
