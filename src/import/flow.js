@@ -52,7 +52,8 @@ export const NO_MAP = "This bundle has no map inside it. It uses the other game'
 /**
  * A bundle (parsed JSON, untrusted) to a scenario on our map. map: ourMap(world).
  * Returns {ok: false, why, stop?} or {ok: true, form, receipt, match, scenario, report}. stop is "no-map" when the bundle
- * has no geometry of its own. The scenario has passed checkScenario and the hard line.
+ * has no geometry of its own, "projection" (with the form and receipt, for the new-world offer: newworld.js) when its
+ * map is laid out in a projection we cannot read. The scenario has passed checkScenario and the hard line.
  */
 export function importBundle(raw, map) {
   const r = readBundle(raw, { countries: map.countries });
@@ -60,7 +61,7 @@ export function importBundle(raw, map) {
   const { form, receipt } = r;
   if (!form.regions) return { ok: false, stop: "no-map", why: NO_MAP };
   const plane = planeOf(form.projection);
-  if (!plane) return { ok: false, stop: "projection", why: `This bundle's map is laid out in a projection we cannot read yet (${form.projection.type || "unnamed"}).` };
+  if (!plane) return { ok: false, stop: "projection", form, receipt, why:`This bundle's map is laid out in a projection we cannot read yet (${form.projection.type || "unnamed"}).` };
   const ours = (k) => Object.hasOwn(map.countries, form.codeOf[k] || "");
   const match = matchAreas(map.provinces, form.regions, plane, ours);
   const made = toScenario(form, match, { countries: map.countries, home: map.home });
