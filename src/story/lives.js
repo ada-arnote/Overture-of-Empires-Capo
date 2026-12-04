@@ -55,11 +55,11 @@ const sum = (o) => Object.values(o || {}).reduce((n, v) => n + v, 0);
 const REASON = {
   order: [["it keeps the streets quiet", "order at home comes first"], ["it would set the streets alight", "order at home cannot take it"]],
   purse: [["it spares the treasury", "it is the cheapest road"], ["the treasury cannot bear the rest", "the money is not there"]],
-  glory: [["it does the country's name good", "people will respect it"], ["it would make us look weak", "the country's name would suffer"]],
+  glory: [["it does the country's name good", "people will respect the country for it"], ["it would make us look weak", "the country's name would suffer"]],
   peace: [["it keeps the peace", "it makes no new enemies"], ["it courts a quarrel", "it risks a war"]],
   friends: [["our friends abroad will see it kindly", "it keeps the door open abroad"], ["it would cost us friends abroad", "our partners would not forgive it"]],
   rise: [["it serves you well", "it lifts your standing"], ["it would cost you standing", "it does you no good"]],
-  means: [["it puts money in the house", "it pays"], ["it costs the household", "it does not pay"]],
+  means: [["it brings money into the household", "it pays"], ["it costs the household", "the household cannot afford it"]],
 };
 // rules version 8: advisers speak in two or three sentences, in a voice their traits give them, and answer each other
 // on the card: one who backs another choice says why, in words drawn from what they care for.
@@ -74,22 +74,22 @@ const VOICES = [
 export const voiceOf = (m) => VOICES.find(([, re]) => re.test(m.traits || ""))?.[0] || "plain";
 // what each voice adds after its reason: [when sure, when torn]
 const AFTER = {
-  bold: [["Waiting has never won anything.", "Countries are not run by people who wait to be sure.", "Act now, and let the others catch up."], ["Better to choose badly than not at all.", "Pick one and stand by it."]],
+  bold: [["Waiting has never won anything.", "Nobody ever governed well by waiting to be sure.", "Act now, and let the others catch up."], ["Better to choose badly than not at all.", "Pick one and stand by it."]],
   proud: [["The country's name is at stake, and I will not see it cheapened.", "I have served long enough to know what is owed to us.", "Others may bend; we should not."], ["I do not like any of these, but I like weakness less.", "None of this is worthy of us, but this is the least unworthy."]],
   careful: [["I have read the papers twice, and they say the same thing both times.", "A small cost now spares a larger one later.", "Let us not do anything we cannot undo."], ["I would sleep on it, if we had the night.", "There is no safe road here, only a less dangerous one."]],
-  sharp: [["The arithmetic is not complicated.", "Everyone else at this table knows it too; they are just slower to say so.", "It is the only choice that does not cost us twice."], ["None of these is clever. This one is merely less foolish.", "Ask me again when we know more, and I will say something wiser."]],
-  warm: [["People will remember how we treated them.", "There is a kinder road here, and it is also the wiser one.", "I have spoken to people who will live with this, and they would thank us."], ["Whatever we do, let us explain it to people plainly.", "I wish there were a gentler choice."]],
-  blunt: [["That is all there is to it.", "I will not dress it up.", "Anyone who tells you otherwise is selling something."], ["None of these is good. This is the least bad.", "I do not like it, and I will say so in the minutes."]],
+  sharp: [["The arithmetic is not complicated.", "Everyone else at this table knows it too; they are only slower to say so.", "It is the only choice that does not cost us twice."], ["None of these is clever. This one is merely less foolish.", "Ask me again when we know more, and I will have something wiser to say."]],
+  warm: [["People will remember how we treated them.", "There is a kinder road here, and it is also the wiser one.", "I have spoken to the people who will live with this, and they would thank us."], ["Whatever we do, let us explain it to people plainly.", "I wish there were a gentler choice."]],
+  blunt: [["That is all there is to it.", "I will not dress it up.", "Anyone who tells you otherwise wants something from you."], ["None of these is good. This is the least bad.", "I do not like it, and I will say so in the minutes."]],
   plain: [["That is my advice.", "I see no better road.", "It is what I would do in your place."], ["It is a close thing.", "I could be persuaded otherwise."]],
 };
 // how one adviser answers another who backs a different choice, by voice: {them} the other's name, {what} their choice, {why} the reason against
 const REPLY = {
-  bold: ["{them} would {what}, and {why}. We did not come here to flinch.", "With respect, {them} is too cautious: {why}."],
+  bold: ["{them} would have us {what}, but {why}. We did not come here to flinch.", "With respect, {them} is too cautious: {why}."],
   proud: ["I cannot agree with {them}. To {what} would be beneath us, and {why}.", "{them} forgets what we owe ourselves: {why}."],
-  careful: ["I would go slower than {them}. If we {what}, {why}.", "{them} means well, but {why}, and that cannot be undone."],
-  sharp: ["{them} has done the sums on the back of an envelope. If we {what}, {why}.", "{them}'s plan has one flaw: {why}."],
+  careful: ["I would go slower than {them}. If we {what}, {why}.", "{them} means well, but {why}. I would not hurry into it."],
+  sharp: ["{them} has done the sums in a hurry. If we {what}, {why}.", "The plan of {them} has one flaw: {why}."],
   warm: ["I understand {them}, truly. But if we {what}, {why}.", "{them} is not wrong to worry, but {why}."],
-  blunt: ["{them} is wrong. If we {what}, {why}.", "No. {why}, whatever {them} says."],
+  blunt: ["{them} is wrong. If we {what}, {why}.", "No. Whatever {them} says, {why}."],
   plain: ["I do not agree with {them}: {why}.", "If we {what}, as {them} would, {why}."],
 };
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -118,19 +118,22 @@ function weigh(g, seat, m, choice, ev) {
 export function cardViews(g, geo) {
   const ev = g.event, c = ev && cardOf(ev.id);
   if (!c || !g.council || g.mode === "citizen") return [];
-  const list = choicesOf(g, geo, ev), seated = Object.entries(g.council.seats).filter(([, m]) => m);
+  const list = choicesOf(g, geo, ev), seated = Object.entries(g.council.seats).filter(([, m]) => m), used = new Set();
   return seated.map(([seat, m]) => {
     const scored = list.map((x) => ({ x, w: weigh(g, seat, m, c.choices[x.k], ev) })).sort((a, b) => b.w.score - a.w.score || a.x.k - b.x.k), top = scored[0];
     if (!top) return null;
-    const why = top.w.self ? "they have their own stake in it, and say so" : top.w.bold ? "fortune favours the bold, they say" : top.w.care ? pickOf(g, `view:${ev.id}:${seat}`, REASON[top.w.care][top.w.sign > 0 ? 0 : 1]) : pickOf(g, `view:${ev.id}:${seat}`, ["it does the least harm", "nothing here touches what they care for", "they see no better road, and say so"]);
     const word = WORD(top.w.score - (scored[1]?.w.score ?? 0) >= 2 ? 1 : top.w.score < 0 ? -1 : 0);
-    const label = (seatsFor(g).find(([k]) => k === seat)?.[1] || seat).toLowerCase();
-    const voice = voiceOf(m), more = pickOf(g, `voice:${ev.id}:${seat}`, AFTER[voice][word === "unclear" ? 1 : 0]);
+    const why = top.w.self ? "" : top.w.bold ? ": fortune favours the bold, they say" : top.w.care ? `${top.w.sign > 0 ? ": " : ", though "}${pickOf(g, `view:${ev.id}:${seat}`, REASON[top.w.care][top.w.sign > 0 ? 0 : 1])}` : `: ${pickOf(g, `view:${ev.id}:${seat}`, word === "favourable" ? ["it does the least harm", "it is the safest road", "it leaves the fewest loose ends"] : ["it does the least harm", "nothing here touches what they care for", "they see no better road, and say so"])}`;
+    const label = seatWord(g, seat);
+    const voice = voiceOf(m), pool = AFTER[voice][word === "unclear" ? 1 : 0], more = [0, 1, 2].map((i) => pool[(hash32(g.seed, `voice:${ev.id}:${seat}`) + i) % pool.length]).find((q) => !used.has(q)) || pool[0];
+    used.add(more);
     const third = top.w.self ? " It is their own name on the line, and they know it." : m.favour <= -2 ? " They do not look at you while they say it." : m.favour >= 2 ? " They add that they trust you to choose well." : "";
-    return { seat, name: m.name, k: top.x.k, label: top.x.label, word, care: top.w.care, voice, text: `${m.name}, your ${label}, would ${lower(top.x.label).split(m.name).join("themselves")}: ${why}${m.favour <= -2 ? ", though they say it coldly" : ""}.${third} In their words: "${more}"` };
+    return { seat, name: m.name, k: top.x.k, label: top.x.label, word, care: top.w.care, voice, text: `${m.name}, your ${label}, ${top.w.self || top.x.label.includes(m.name) ? `backs "${top.x.label}"` : `would ${lower(top.x.label)}`}${why}${m.favour <= -2 ? ", though they say it coldly" : ""}.${third} In their words: "${more}"` };
   }).filter(Boolean);
 }
 const lower = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
+/** A seat as it reads after "your": "interior minister", not "interior". */
+export const seatWord = (g, seat) => { const w = (seatsFor(g).find(([k]) => k === seat)?.[1] || seat || "adviser").toLowerCase(); return w === "interior" ? "interior minister" : w; };
 
 /**
  * The council's quarrel over the open card, by rule: up to three replies, each from an adviser who backs one choice
@@ -139,7 +142,7 @@ const lower = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 export function cardDebate(g, geo) {
   const views = cardViews(g, geo), ev = g.event, c = ev && cardOf(ev.id), out = [];
   if (!c || new Set(views.map((v) => v.k)).size < 2) return out;
-  const seated = Object.fromEntries(Object.entries(g.council.seats).filter(([, m]) => m));
+  const seated = Object.fromEntries(Object.entries(g.council.seats).filter(([, m]) => m)), said = new Set();
   for (const a of views) {
     if (out.length >= 3) break;
     const b = views.find((v) => v.k !== a.k && !out.some((o) => o.seat === v.seat && o.to === a.seat)), m = seated[a.seat];
@@ -147,8 +150,11 @@ export function cardDebate(g, geo) {
     // the reason a's cares give against b's choice: the care that weighs most against it, or a plain word
     const fx = c.choices[b.k].risk ? c.choices[b.k].lose : c.choices[b.k].fx, against = caresOf(g, a.seat, m).map((k) => [k, WEIGH[k](fx)]).sort((p, q) => p[1] - q[1])[0];
     const idle = !c.choices[b.k].risk && !Object.keys(fx || {}).length;
-    const why = against && against[1] < 0 ? pickOf(g, `deb:${ev.id}:${a.seat}`, REASON[against[0]][1]) : c.choices[b.k].risk ? "it rests on luck, and luck is not a policy" : idle ? "doing nothing is a choice too, and a poor one" : "it buys us nothing we need";
-    const line = pickOf(g, `debl:${ev.id}:${a.seat}`, REPLY[a.voice]).replaceAll("{them}", b.name).replaceAll("{what}", lower(b.label).split(b.name).join("them")).replaceAll("{why}", why);
+    const plain = c.choices[b.k].risk ? ["it rests on luck, and luck is not a policy", "it is a gamble, and we cannot afford to lose it"] : idle ? ["doing nothing is a choice too, and a poor one", "waiting will not make this go away"] : ["it buys us nothing we need", "it gains us nothing worth the trouble", "it solves nothing that matters", "it costs more than it brings"];
+    const pool = against && against[1] < 0 ? REASON[against[0]][1] : plain, i0 = hash32(g.seed, `deb:${ev.id}:${a.seat}`) % pool.length;
+    const why = [0, 1, 2, 3].map((d) => pool[(i0 + d) % pool.length]).find((w) => !said.has(w)) || pool[i0];
+    said.add(why);
+    const line = pickOf(g, `debl:${ev.id}:${a.seat}`, REPLY[a.voice]).replaceAll("{them}", b.name).replaceAll("{what}", lower(b.label)).replaceAll("{why}", why);
     out.push({ seat: a.seat, name: a.name, to: b.seat, toName: b.name, text: cap(line) });
   }
   return out;
@@ -190,7 +196,7 @@ export function rulesAnswers(g, says) {
   return says.map((s, i) => {
     const o = says[(i + 1) % says.length];
     if (!o || o === s) return null;
-    const agree = o.word === s.word, text = agree ? pickOf(g, `ans:${g.turn}:${s.seat}`, [`I agree with ${o.name}, for my own reasons.`, `${o.name} and I see this the same way, for once.`]) : pickOf(g, `ans:${g.turn}:${s.seat}`, [`${o.name} is wrong about this, and will see it soon enough.`, `With respect to ${o.name}, that is not how it looks from where I sit.`, `${o.name} has not counted the cost.`]);
+    const agree = o.word === s.word, text = agree ? pickOf(g, `ans:${g.turn}:${s.seat}`, [`I agree with ${o.name}, for my own reasons.`, `${o.name} and I see this the same way, for once.`]) : pickOf(g, `ans:${g.turn}:${s.seat}`, [`${o.name} has this wrong, and will see it soon enough.`, `With respect to ${o.name}, that is not how it looks from where I sit.`, `${o.name} has not counted what it costs.`]);
     return { seat: s.seat, name: s.name, text };
   }).filter(Boolean);
 }

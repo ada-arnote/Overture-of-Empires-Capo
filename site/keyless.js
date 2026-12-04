@@ -21,6 +21,7 @@ import { oddsLine } from "../src/story/check.js";
 import { fictionTag } from "./accept.js";
 // depth hook: the front page, event cards and what the council says of them (rules version 7)
 import { frontPage } from "../src/story/front.js";
+import { theName } from "../src/story/names.js";
 import { answerCard, cardOf, choicesOf, fillCard, textOf } from "../src/story/events.js";
 import { cardDebate, cardViews } from "../src/story/lives.js";
 
@@ -30,12 +31,12 @@ const facing = (g) => g.mode !== "citizen";
 // ---- the gazette ----
 /** What waits for the player's answer, as [words, where to answer it]. */
 function waiting(x) {
-  const g = x.g(), me = g.player, out = [];
+  const g = x.g(), me = g.player, out = [], the = (c) => theName(x.name(c)), The = (c) => { const n = the(c); return n[0].toUpperCase() + n.slice(1); };
   if (!facing(g)) return out;
-  if (g.crisis?.b === me) out.push([`${x.name(g.crisis.a)} demands ${x.geo().place(g.crisis.id).name}. Your answer is due by ${x.fmtDate(g.crisis.due)}.`, "actions"]);
-  if (g.due) out.push([`${x.name(g.due.from)} demands a yearly tribute. Pay or refuse before this turn ends.`, "actions"]);
-  if (g.incident) out.push([`A border incident with ${x.name(g.incident.from)} waits for your answer.`, "actions"]);
-  if (g.call) out.push([`${x.name(g.call.from)} has called you to its war against ${x.name(g.call.on)}.`, "actions"]);
+  if (g.crisis?.b === me) out.push([`${The(g.crisis.a)} demands ${x.geo().place(g.crisis.id).name}. Your answer is due by ${x.fmtDate(g.crisis.due)}.`, "actions"]);
+  if (g.due) out.push([`${The(g.due.from)} demands a yearly tribute. Pay or refuse before this turn ends.`, "actions"]);
+  if (g.incident) out.push([`A border incident with ${the(g.incident.from)} waits for your answer.`, "actions"]);
+  if (g.call) out.push([`${The(g.call.from)} has called you to its war against ${the(g.call.on)}.`, "actions"]);
   if (g.unrest?.[me]) out.push([`${g.unrest[me].rising ? "A rising" : "Unrest"} at home, around ${g.unrest[me].who}.`, "realm"]);
   if (g.event && cardOf(g.event.id)) out.push([`${fillCard(cardOf(g.event.id).title, g.event.x, x.geo(), g)}: ${Number.isInteger(g.event.pick) ? "answered; you can still change it" : "your answer is waited for"}.`, "actions"]);
   if (g.offers.length) out.push([`${g.offers.length === 1 ? "An offer waits" : `${g.offers.length} offers wait`} for your answer.`, "actions"]);
@@ -90,10 +91,10 @@ export function eventNotice(x) {
     list.append(li);
   }
   box.append(el("h3", fillCard(c.title, ev.x, G, g)), el("p", fillCard(textOf(c, ev), ev.x, G, g)), list, el("p", `Answered when this turn ends; left alone, it takes the choice marked "if you do not answer". The rules carry it out and the receipt says what changed.`, "note"));
-  if (views.length) { const ul = el("ul", undefined, "list"); ul.append(...views.map((v) => { const li = el("li"); li.append(el("b", `${v.word}: `), el("span", v.text)); return li; })); box.append(el("h4", "Your council says"), ul); }
+  if (views.length) { const ul = el("ul", undefined, "list"); ul.append(...views.map((v) => { const li = el("li"), sp = el("span"); sp.append(el("b", `${{ favourable: "Sure", against: "Reluctant", unclear: "Torn" }[v.word] || v.word}. `), v.text); li.append(sp); return li; })); box.append(el("h4", "Your council says"), ul); }
   // rules version 8: those who back different choices answer each other
   const quarrel = views.length ? cardDebate(g, G) : [];
-  if (quarrel.length) { const ul = el("ul", undefined, "list"); ul.append(...quarrel.map((q) => { const li = el("li"); li.append(el("b", `${q.name}, to ${q.toName}: `), el("span", q.text)); return li; })); box.append(el("h4", "And they disagree"), ul); }
+  if (quarrel.length) { const ul = el("ul", undefined, "list"); ul.append(...quarrel.map((q) => { const li = el("li"), sp = el("span"); sp.append(el("b", `${q.name}, answering ${q.toName}: `), q.text); li.append(sp); return li; })); box.append(el("h4", "And they disagree"), ul); }
   else if (!g.council) box.append(el("p", "Form a council in Advisors and each member will say which choice they back, and why.", "note"));
   return [box];
 }

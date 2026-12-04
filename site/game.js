@@ -59,6 +59,7 @@ import { importView, cameFrom } from "./importer.js";
 import { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } from "./keyless.js";
 // typed hook: with no AI, actions in your own words are read by rule (src/story/typed.js; rules version 8)
 import { takeTyped } from "../src/story/typed.js";
+import { theName } from "../src/story/names.js";
 // depth hook: with no AI, the council, counsel and chats by rule (src/story/lives.js, src/story/rulestalk.js; rules version 7)
 import { rulesAsk, rulesCouncil } from "../src/story/lives.js";
 import { rulesChat } from "../src/story/rulestalk.js";
@@ -528,7 +529,7 @@ function stepScenario(box) {
   if (sa.credit) about.append(el("p", [creditLine(sa.credit), creditWhere(sa.credit)].filter(Boolean).join(" ") + (creditWhere(sa.credit) ? "." : ""), "note")); // import hook: plain text, never a link
   if (sa.alt) about.append(el("h3", `${sa.title}: ${fmtDate(sa.start)}`), el("p", sa.opening, "note"), el("p", `Where history turned. ${sa.alt.turn}`, "note"), ...(sa.balance ? [el("p", `How it is balanced. ${sa.balance}`, "note")] : []),
     el("p", "An alternate history is fiction: this world never happened and is no claim about what should have. Leaders appear as offices, and every person named is invented. The map behind this panel shows its borders.", "note"));
-  box.append(el("p", "Lead a country, a leader's life or an ordinary one. You decide what to do; an AI tells what happens; the rules decide wars, borders and treaties.", "note"), el("h3", "Choose where the story starts"), list, about, openRow);
+  box.append(el("p", "Lead a country, a leader's life or an ordinary one. You decide what to do; the rules decide wars, borders and treaties, and tell each turn in short; an AI, if you connect one, tells it as a story.", "note"), el("h3", "Choose where the story starts"), list, about, openRow);
   // presets hook: a world of our own is made from a seed, and can be made again from another
   const s = scen();
   if (s.world && !Object.keys(s.owners || {}).length) {
@@ -678,7 +679,7 @@ function takeCharacter(text) {
 }
 
 function stepBegin(box) {
-  const s = scen(), c = draft.character, who = draft.mode === "nation" ? "the nation" : `${c.name || "a person the AI will name"}, ${MODES[draft.mode][0].toLowerCase()}`;
+  const s = scen(), c = draft.character, who = draft.mode === "nation" ? "the nation" : `${c.name || (connected(route) ? "a person the AI will name" : "a person with no name yet (you can give one under You)")}, ${MODES[draft.mode][0].toLowerCase()}`;
   const list = el("ul", undefined, "list");
   for (const t of [`Scenario: ${s.title}, from ${fmtDate(s.start)}.`, `Country: ${ownName()}${draft.kind === "own" ? ` (${draft.own.code}), your own, with ${draft.own.provinces.size} province${draft.own.provinces.size > 1 ? "s" : ""}` : ""}.`, `You play as ${who}.`,
     draft.mode === "citizen" ? "Your goal: an ambition you choose once in play, such as becoming a national figure or a house in order. The rules count it and say when it is met." : "Your goal: an ambition you choose once in play, such as a greater country, a ring of friends or five years of peace. The rules count it and say when it is met."]) { const li = el("li"); li.append(el("span", t)); list.append(li); }
@@ -785,9 +786,14 @@ function toAmbition() {
   land(first || head);
 }
 
+// a council member's likes in words, not order codes (beta polish): "war and attacks", not "war, attack"
+const VERB_WORDS = { WAR: "war", ATTACK: "attacks", PEACE: "peace", GIVE: "giving up land", TREATY: "treaties", PACT: "pacts", BREAK: "broken treaties", TRIBUTE: "paying tribute", DEMAND: "demands" };
+const verbWords = (v) => VERB_WORDS[String(v).toUpperCase()] || String(v).toLowerCase();
+const andList = (l) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
+
 function actions(box) {
   const input = el("textarea", undefined, "plain"), list = el("ul", undefined, "list"), ai = connected(route);
-  input.rows = 3; input.maxLength = 600; input.placeholder = "What do you do? For example: Offer our neighbours a trade pact, and quietly move troops to the border.";
+  input.rows = 3; input.maxLength = 600; input.placeholder = ai ? "What do you do? For example: Offer our neighbours a trade pact, and quietly move troops to the border." : "What do you do? For example: answer the open card in your own words, propose a trade treaty to a neighbour by name, or raise taxes.";
   input.setAttribute("aria-label", "A new action");
   // typed hook: with no AI the rules read the words at once and say what they made of them; nothing that does not match is kept
   const add = () => { const t = input.value.trim(); if (!t) return; if (ai) state.actions = [...(state.actions || []), t]; else { const r = takeTyped(state, geo(), t); state.typed = [...(state.typed || []), { text: t.slice(0, 200), said: r.said, turn: state.turn }].slice(-6); toast(r.said); } save(); open("actions"); };
@@ -1194,7 +1200,7 @@ function advisors(box) {
       li.append(r);
     } else {
       const trusted = council.trusted === seat;
-      li.append(el("div", `${label}${trusted ? ", your trusted adviser" : ""}`, "note"), el("b", m.name), ...(m.favour <= -2 ? [el("p", "Turned against you: may stall orders they dislike, and leak your plans.", "warn")] : []), el("p", `${m.traits}. Wants ${m.wants}. Favour ${m.favour > 0 ? "+" : ""}${m.favour}.${state.mode === "citizen" ? "" : ` Skill ${commanders(state).find((x) => x.seat === seat)?.command} of 5, dealt by the rules: it leads attacks and weighs their counsel.`}${m.record?.n ? ` Right ${m.record.right} of ${m.record.n}.` : ""}${m.likes.length ? ` Likes you to ${m.likes.map((v) => v.toLowerCase()).join(", ")}.` : ""}${m.hates.length ? ` Dislikes ${m.hates.map((v) => v.toLowerCase()).join(", ")}.` : ""}`));
+      li.append(el("div", `${label}${trusted ? ", your trusted adviser" : ""}`, "note"), el("b", m.name), ...(m.favour <= -2 ? [el("p", "Turned against you: may stall orders they dislike, and leak your plans.", "warn")] : []), el("p", `${m.traits ? m.traits[0].toUpperCase() + m.traits.slice(1) : ""}. Wants ${m.wants}. Favour ${m.favour > 0 ? "+" : ""}${m.favour}.${state.mode === "citizen" ? "" : ` Skill ${commanders(state).find((x) => x.seat === seat)?.command} of 5, dealt by the rules: it counts when they lead an attack, and it weighs their counsel.`}${m.record?.n ? ` Right ${m.record.right} of ${m.record.n}.` : ""}${m.likes.length ? ` Likes ${andList(m.likes.map(verbWords))}.` : ""}${m.hates.length ? ` Dislikes ${andList(m.hates.map(verbWords))}.` : ""}`));
       const r = el("div", undefined, "row");
       if (!trusted) r.append(button("Trust most", () => { council.trusted = seat; save(); open("advisors"); }));
       r.append(button("Ask", () => askCouncil([[seat, m]])), button("Dismiss", () => sure(`Dismiss ${m.name} from your council?`, "Dismiss", () => { council.former.push({ ...m, seat, left: state.date, why: "dismissed", favour: m.favour - 2 }); council.seats[seat] = null; if (trusted) council.trusted = null; save(); open("advisors"); })));
@@ -1369,7 +1375,7 @@ function branchView() {
 const GUIDED = "capo-guide-1";
 const dockButton = (i) => () => $("dock").children[i];
 const GUIDE = [
-  [() => null, "Welcome to Capo", () => `You lead ${name(state.player)}. This shows one turn, start to finish: about a minute.`],
+  [() => null, "Welcome to Capo", () => `You lead ${theName(name(state.player))}. This shows one turn, start to finish: about a minute.`],
   [() => $("top").querySelector(".who"), "Your goal", () => "Choose an ambition here, under your country's name: a greater country, a ring of friends, five years of peace, and more. The rules count it and say when it is met. Your country's state, crises and causes for war are here too."],
   [() => $("map"), "The world", () => "Drag to move and pinch or scroll to zoom. Tap any province to see who holds it, its neighbours, and anything disputed. Your land has a silver edge."],
   [() => $("map"), "The province card", () => "Tap a foreign province to open its card. From there you propose treaties, make demands, declare or join a war, attack when at war and send missions, and the card shows the rules' answer or the odds before you order. These orders work with no AI at all."],

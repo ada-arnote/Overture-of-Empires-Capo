@@ -6,6 +6,7 @@
 // drawn from the game's seed and the turn, so a turn always reads the same. It changes no fact and decides nothing.
 // The year's paragraph is the one thing kept (g.annals): the log forgets turns after sixty, and the years stay.
 import { hash32 } from "./line.js";
+import { fillProse, theName } from "./names.js";
 import { gazette } from "./gazette.js";
 import { papers } from "./beats.js";
 import { gaugeOf, gaugeWord } from "./state.js";
@@ -15,7 +16,7 @@ import { treatyName } from "./relations.js";
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
-const fillIn = (t, v) => cap(String(t).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ""));
+const fillIn = (t, v) => cap(fillProse(t, v, ["me", "a", "b"]));
 
 // a headline for the gravest thing told, by its kind; the first kind found in this order leads
 const HEAD = [
@@ -27,14 +28,14 @@ const HEAD = [
   ["card", ["{title}"]], ["unrest", ["Trouble at home"]], ["treaty", ["{a} and {b} sign"]], ["broke", ["{a} breaks with {b}"]], ["offer", ["An offer from {a}"]], ["due", ["{a} wants tribute"]],
 ];
 const QUIET = ["A quiet {span} in {me}", "All quiet in {home}", "{me} at rest"];
-const STATE = ["At home {me} is {s}, its treasury {t}, its mandate {m}.", "The country stands {s}, with a treasury {t} and a mandate {m}.", "By the rules' count {me} is {s}; the treasury is {t}, and the mandate {m}."];
+const STATE = ["For now {me} is {s}, its treasury {t}, its mandate {m}.", "The country stands {s}, with a treasury {t} and a mandate {m}.", "By the latest count {me} is {s}; the treasury is {t}, and the mandate {m}."];
 const BRIEF = {
-  spring: ["Spring sowing is under way in the provinces.", "The rivers run high with the thaw."],
-  summer: ["The heat empties the offices of {home} by noon.", "The harvest is being brought in."],
-  autumn: ["The markets fill with the last of the fruit.", "The first frosts come early to the hills."],
-  winter: ["Snow closes the high passes.", "Coal prices are the talk of the cafés in {home}."],
+  spring: ["Spring sowing is under way in the provinces.", "The rivers run high with the thaw.", "The first market of the year opens in {home} under a cold sun.", "Lambing keeps the hill farms busy."],
+  summer: ["The heat empties the offices of {home} by noon.", "The harvest is being brought in.", "The squares of {home} are full late into the evening.", "Holiday trains leave {home} for the coast every hour."],
+  autumn: ["The markets fill with the last of the fruit.", "The first frosts come early to the hills.", "The schools of {home} open their doors for the new year.", "Fog lies on the river at {home} until noon."],
+  winter: ["Snow closes the high passes.", "Coal prices are the talk of the cafés in {home}.", "The theatres of {home} are sold out for the winter season.", "Ice slows the barges on the rivers."],
 };
-const MARKET = [["Merchants in {home} complain that nobody is buying.", "Shops in {home} are short of goods and long on excuses."], ["Prices hold steady in {home}.", "Trade in {home} is neither good nor bad."], ["The markets of {home} are busy, and the shopkeepers cheerful.", "Money is easy in {home}, and the cafés are full."]];
+const MARKET = [["Merchants in {home} complain that nobody is buying.", "Shops in {home} are short of goods and long on excuses.", "Pawnshops in {home} do a steady trade."], ["Prices hold steady in {home}.", "Trade in {home} is neither good nor bad.", "The shops of {home} report an ordinary month."], ["The markets of {home} are busy, and the shopkeepers cheerful.", "Money is easy in {home}, and the cafés are full.", "New shopfronts open along the main street of {home}."]];
 const season = (iso) => ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"][Number(iso.slice(5, 7)) - 1] || "spring";
 
 // the editorial: [stance][topic] -> templates. Stances: 0 the government's paper, 1 the opposition's, 2 the trade paper, 3 the foreign one
@@ -44,7 +45,7 @@ const ED = {
   lost: [["A setback at {p}, nothing more. The army will try again.", "The army was thrown back at {p}. It will learn from it."], ["Thrown back at {p}. How many more failures will this government ask us to pay for?", "{p} held. The generals and the ministers have questions to answer."], ["The defeat at {p} cost money as well as men.", "Failure at {p} will not reassure the lenders."], ["{me}'s attack on {p} failed. Its reach is shorter than its ambition.", "The defeat at {p} shows the limits of {me}'s power."]],
   treaty: [["A treaty with {b}: patient work by the government, well rewarded.", "{me} and {b} sign, and the country is safer for it."], ["A treaty with {b}. Fine words; let us see what they are worth.", "The treaty with {b} binds us. Was anyone asked?"], ["The treaty with {b} is good for business. This paper welcomes it.", "Merchants cheer the treaty with {b}."], ["{me} and {b} close ranks. Others are left outside.", "The treaty between {me} and {b} changes the balance here."]],
   peace: [["Peace with {b}, on honourable terms. The government kept its nerve.", "The war with {b} is over, and {me} stands."], ["Peace with {b} at last. The war should never have been fought.", "Peace, and nothing gained. The opposition asks what the war was for."], ["Peace with {b} reopens the roads. Prices should fall.", "The markets rise on the news of peace with {b}."], ["Peace between {me} and {b}. For how long?", "The guns are quiet between {me} and {b}, for now."]],
-  card: [["On {title}, the government chose to {choice}. It was the right call.", "The government's answer to {title}, to {choice}, was firm and wise."], ["On {title}, the government chose to {choice}. Others would have chosen better.", "To {choice}? On {title}, the government has blundered again."], ["The answer to {title}, to {choice}, will be felt in every ledger.", "On {title} the government chose to {choice}. Count the cost before you cheer."], ["Abroad, {me}'s answer to {title}, to {choice}, is read with interest.", "{me}'s answer to {title} was to {choice}. Foreign capitals took note."]],
+  card: [["On {title}, the government's answer was “{choice}”. It was the right call.", "The government met {title} with a firm answer, “{choice}”, and a wise one."], ["On {title}, the government's answer was “{choice}”. Others would have answered better.", "On {title} the government answered “{choice}”, and has blundered again."], ["The answer to {title}, “{choice}”, will be felt in every ledger.", "On {title} the government answered “{choice}”. Count the cost before you cheer."], ["Abroad, the answer of {me} to {title}, “{choice}”, is read with interest.", "On {title}, {me} answered “{choice}”. Foreign capitals took note."]],
   idle: [["The government waits and watches. Patience is a virtue.", "No rash moves this {span}. This paper approves."], ["Another {span} of drift. Does this government do anything at all?", "Questions went unanswered this {span}. The government hopes nobody noticed."], ["A {span} without surprises suits the markets.", "Business likes a quiet government, and this {span} it had one."], ["{me} keeps its head down. Its neighbours wonder what it is planning.", "{me} is quiet this {span}. Too quiet, some say abroad."]],
 };
 const TOPIC = ["war", "won", "lost", "peace", "treaty", "card", "idle"];
@@ -57,7 +58,7 @@ function doneBy(g, entry, geo) {
     if (t === "won" || t === "lost") { const x = rec.find((r) => r.check && r.verb === "ATTACK" && r.country === me && ((r.check.band === "failed") === (t === "lost"))); if (x) return [t, { p: place(x.at) }]; }
     if (t === "peace") { const x = rec.find((r) => r.fact?.[0] === "peace" && r.fact.slice(1, 3).includes(me)); if (x) return [t, { b: name(x.fact[1] === me ? x.fact[2] : x.fact[1]) }]; }
     if (t === "treaty") { const x = rec.find((r) => r.fact?.[0] === "treaty" && r.fact.slice(1, 3).includes(me)); if (x) return [t, { b: name(x.fact[1] === me ? x.fact[2] : x.fact[1]) }]; }
-    if (t === "card") { const x = rec.find((r) => r.event?.how === "done"); const c = x && cardOf(x.event.id); if (c) return [t, { title: c.short, choice: lower(fillCard(c.choices[x.event.k].label, x.event.x, geo, g)) }]; }
+    if (t === "card") { const x = rec.find((r) => r.event?.how === "done"); const c = x && cardOf(x.event.id); if (c) return [t, { title: c.short, choice: fillCard(c.choices[x.event.k].label, x.event.x, geo, g) }]; }
   }
   return ["idle", {}];
 }
@@ -78,7 +79,7 @@ export function frontPage(g, entry, geo) {
   const stories = [], lead = top?.[2], aside = ["card", "answer", "court"];
   // at home: what touched the player's country, and where it stands now
   const homeText = mine.filter((x) => !aside.includes(x.key)).map((x) => x.text), state = fillIn(draw(STATE, "state"), { ...v0, s: gaugeWord("s", s), t: gaugeWord("t", t), m: gaugeWord("m", m) });
-  stories.push({ key: "home", head: draw(["At home", `${nm} this ${z.span}`], "home"), size: homeText.length > 1 ? "long" : "short", text: [...homeText, state].join(" ") });
+  stories.push({ key: "home", head: draw(["At home", `${cap(theName(nm))} this ${z.span}`], "home"), size: homeText.length > 1 ? "long" : "short", text: [...homeText, state].join(" ") });
   // the event card: the answer given, then the one that now waits
   for (const x of mine.filter((i) => i.key === "answer" || i.key === "card")) stories.push({ key: x.key, item: x, head: x.key === "answer" ? `${titleOf(g, entry, geo, x)}: the answer` : titleOf(g, entry, geo, x), size: x.key === "answer" ? "long" : "short", text: x.key === "card" ? `${x.text} An answer is due before the next turn ends.` : x.text });
   // the court: deaths, retirements, favour won and lost
@@ -105,15 +106,15 @@ const titleOf = (g, entry, geo, item) => { const r = (entry.receipt || []).find(
 // ---- the year's chronicle ----
 const YEAR = {
   open: ["{y} in {me}.", "The year {y}, as {me} lived it.", "So ended {y} for {me}."],
-  war: ["It was a year of war: {me} fought {foes}.", "War marked the year: {me} was at war with {foes}."],
-  peace: ["It was a year of peace for {me}.", "No war touched {me} that year."],
-  land: ["{me} took {won} and lost {lost}.", "On the map, {me} gained {won} and gave up {lost}."],
+  war: ["It was a year of war, against {foes}.", "War marked the year: the country fought {foes}."],
+  peace: ["It was a year of peace.", "No war touched the country that year."],
+  land: ["It took {won} and lost {lost}.", "On the map it gained {won} and gave up {lost}."],
   ink: ["It signed {deals}.", "Its envoys came home with {deals}."],
-  cards: ["It faced {n}, among them {titles}.", "Among the year's hard choices: {titles}."],
+  cards: ["It faced {n}{among} {titles}.", "The year brought {n}{among} {titles}."],
   court: ["At court, {court}.", "In the council, {court}."],
   end: ["It ends the year {s}, its treasury {t}, its mandate {m}.", "As the year closed it stood {s}, with a treasury {t} and a mandate {m}."],
 };
-const count = (n, one) => (n ? `${n} ${one}${n > 1 ? "s" : ""}` : "none");
+const count = (n, one) => (n ? `${["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] || n} ${one}${n > 1 ? "s" : ""}` : "none");
 
 /**
  * After a turn closes (turn.js): when it crosses into a new year, write the year's paragraph from the turns of that
@@ -126,13 +127,14 @@ export function noteYear(g, entry, geo) {
   const rec = turns.flatMap((t) => t.receipt || []), facts = rec.map((r) => r.fact).filter(Boolean), draw = (k) => YEAR[k][hash32(g.seed, `year:${y}:${k}`) % YEAR[k].length];
   // a year with one turn in it and nothing done (the first turn of a game, often) is not worth a paragraph
   if (turns.length < 2 && !facts.length && !rec.some((r) => r.event?.how === "done" || r.court)) return "";
-  const foes = [...new Set([...facts.filter((f) => f[0] === "war" && f.slice(1, 3).includes(me)).map((f) => (f[1] === me ? f[2] : f[1])), ...warsOf(g, me)])].map(geo.name);
+  const foes = [...new Set([...facts.filter((f) => f[0] === "war" && f.slice(1, 3).includes(me)).map((f) => (f[1] === me ? f[2] : f[1])), ...warsOf(g, me)])].map((c) => theName(geo.name(c)));
   const won = facts.filter((f) => f[0] === "took" && f[1] === me).reduce((n, f) => n + (f[3] || 1), 0) + facts.filter((f) => f[0] === "gave" && f[2] === me).reduce((n, f) => n + (f[3] || 1), 0);
   const lost = facts.filter((f) => (f[0] === "took" || f[0] === "gave") && f[(f[0] === "took" ? 2 : 1)] === me).reduce((n, f) => n + (f[3] || 1), 0);
-  const deals = facts.filter((f) => f[0] === "treaty" && f.slice(1, 3).includes(me)).map((f) => `${treatyName(f[3])} with ${geo.name(f[1] === me ? f[2] : f[1])}`);
+  const signed = facts.filter((f) => f[0] === "treaty" && f.slice(1, 3).includes(me)), kinds = [...new Set(signed.map((f) => f[3]))];
+  const deals = kinds.map((k) => { const w = signed.filter((f) => f[3] === k).map((f) => theName(geo.name(f[1] === me ? f[2] : f[1]))); return w.length > 1 ? `${treatyName(k).replace(/^an? /, "").replace(/treaty$/, "treaties")} with ${list(w)}` : `${treatyName(k)} with ${w[0]}`; });
   const cards = rec.filter((r) => r.event?.how === "done").map((r) => cardOf(r.event.id)?.short).filter(Boolean);
   const court = rec.filter((r) => r.court).map((r) => `${r.court[1]} ${r.court[0] === "died" ? "died" : "retired"}`);
-  const v = { y: String(y), me: nm, foes: list(foes), won: count(won, "province"), lost: count(lost, "province"), deals: list(deals), n: cards.length === 1 ? "one hard choice" : `${cards.length} hard choices`, titles: list(cards.slice(0, 3)), court: list(court), s: gaugeWord("s", gaugeOf(g, me, "s")), t: gaugeWord("t", gaugeOf(g, me, "t")), m: gaugeWord("m", gaugeOf(g, me, "m")) };
+  const v = { y: String(y), me: nm, foes: list(foes), won: count(won, "province"), lost: count(lost, "province"), deals: list(deals), n: count(cards.length, "hard choice"), among: cards.length > 3 ? ", among them" : ":", titles: list(cards.slice(0, 3)), court: list(court), s: gaugeWord("s", gaugeOf(g, me, "s")), t: gaugeWord("t", gaugeOf(g, me, "t")), m: gaugeWord("m", gaugeOf(g, me, "m")) };
   const parts = [draw("open"), foes.length ? draw("war") : draw("peace"), ...(won || lost ? [draw("land")] : []), ...(deals.length ? [draw("ink")] : []), ...(cards.length ? [draw("cards")] : []), ...(court.length ? [draw("court")] : []), draw("end")];
   const text = parts.map((p) => fillIn(p, v)).join(" ");
   entry.annal = text;

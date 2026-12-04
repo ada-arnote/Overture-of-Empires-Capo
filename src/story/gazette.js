@@ -10,6 +10,7 @@
 import { hash32 } from "./line.js";
 import { monthsApart, treatyName } from "./relations.js";
 import { BEATS } from "./beats.js";
+import { fillProse, theName } from "./names.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** A date in words, the same in every browser: "1 October 2027". A year and month alone gives "October 2027". */
@@ -69,14 +70,14 @@ const T = {
 // a line with no case of its own, in plain words: the receipt's text after the country's name
 const GAUGE = /^its (stability|treasury|mandate) (rises|falls) to ([a-z ]+?) \((.+)\)$/;
 // why a gauge moved, after its new word: "after a year of trade", "as time passes"
-const BECAUSE = (why) => (/^time passes$/.test(why) ? "as time passes" : /^(?:peace|war)$/.test(why) ? `with ${why}` : /^(?:land|unrest|terms) /.test(why) ? `with ${why}` : /^(?:a|an|the) /.test(why) ? `after ${why}` : why);
-function plain(name, rest) {
-  const g = rest.match(GAUGE);
-  if (g) return `${name}'s ${g[1]} ${g[2]} to ${g[3]}, ${BECAUSE(bare(g[4]))}.`;
+const BECAUSE = (why) => (/^the policy: /.test(why) ? "as a result" : /^time passes$/.test(why) ? "as time passes" : /^(?:peace|war)$/.test(why) ? `with ${why}` : /^(?:land|unrest|terms) /.test(why) ? `with ${why}` : /^(?:a|an|the) /.test(why) ? `after ${why}` : why);
+function plain(raw, rest) {
+  const name = cap(theName(raw)), of = /^the .*s$/i.test(name) ? `${name}'` : `${name}'s`, g = rest.match(GAUGE);
+  if (g) { const why = BECAUSE(bare(g[4])); return `${of} ${g[1]} ${g[2]} to ${g[3]}${why === "as a result" ? "" : ","} ${why}.`; }
   const t = bare(rest);
-  if (/^with time, its /.test(t)) return `With time, ${name}'s ${t.slice(15)}.`;
-  if (/^its /.test(t)) return `${name}'s ${t.slice(4)}.`;
-  if (/^(?:the |unrest |an? )/.test(t)) return `In ${name}, ${t}.`;
+  if (/^with time, its /.test(t)) return `With time, ${theName(raw)}${of.slice(name.length)} ${t.slice(15)}.`;
+  if (/^its /.test(t)) return `${of} ${t.slice(4)}.`;
+  if (/^(?:the |unrest |an? )/.test(t)) return `In ${theName(raw)}, ${t}.`;
   return `${name} ${t}.`;
 }
 const ORDER = ["over", "met", "fell", "formed", "war", "clean", "costly", "failed", "peace", "white", "asks", "yield", "refuse", "bloc", "treaty", "broke", "pact", "tribute", "gave", "no", "plain"];
@@ -88,7 +89,7 @@ const ORDER = ["over", "met", "fell", "formed", "war", "clean", "costly", "faile
 export function gazette(g, entry, geo) {
   const me = g.player, name = (c) => (c ? geo.name(c) || c : ""), place = (id) => geo.place?.(id)?.name || id || "the border", rec = entry.receipt || [];
   const draw = (set, label) => set[hash32(g.seed, `gazette:${entry.turn}:${entry.branch || 0}:${label}`) % set.length];
-  const fill = (key, v, label) => cap(draw(T[key], `${key}:${label}`).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ""));
+  const fill = (key, v, label) => cap(fillProse(draw(T[key], `${key}:${label}`), v, ["a", "b", "me"]));
   // what a treaty of the player's changes, in a clause: the numbers are on the country's sheet
   const means = (k) => (k === "trade" ? " Trade lets the treasury fill further." : ` Each will fight if the other is attacked, and may call the other to its wars.`);
   const items = [], span = spanWord(entry.from, entry.to);
@@ -100,7 +101,7 @@ export function gazette(g, entry, geo) {
     if (x.over) return add("over", {}, true);
     // rules version 7: an event card opened or answered, and lives at court (events.js, lives.js)
     if (x.event) return items.push({ key: x.event.how === "open" ? "card" : "answer", home: true, v: { id: x.event.id, me: name(me) }, text: x.event.said });
-    if (kind === "policy") return items.push({ key: "plain", home: true, text: `${name(me)} chose to ${b}. ${cap(x.text.replace(/^[^:]+: /, "").split(";")[0])}.` }); // rules version 8: a policy at home (typed.js)
+    if (kind === "policy") return items.push({ key: "plain", home: true, text: `The government chose to ${b}.` }); // rules version 8: a policy at home (typed.js)
     if (x.court) return items.push({ key: "court", home: true, v: { me: name(me), who: x.court[1], seat: x.court[2], age: x.court[3], how: x.court[0] }, text: fill(x.court[0], { who: x.court[1], seat: x.court[2], age: x.court[3] }, i) });
     if (x.met) return add("met", { k: (x.text.match(/"([^"]+)"/) || [])[1] || "its goal" }, true);
     if (x.press === "incident") return add("incident", { a: name(who), p: place(x.at) }, true);
@@ -112,14 +113,14 @@ export function gazette(g, entry, geo) {
     if (x.offer) return add("offer", { a: name(who), k: x.offer === "peace" ? "peace" : x.offer === "pact" ? "a pact of non-aggression" : treatyName(x.offer) }, true);
     if (!x.ok && kind === "no") return add("no", { a: name(a), b: name(b), k: treatyName(n) });
     if (!x.ok && x.verb === "PEACE" && /, which refuses/.test(x.text)) return add("nopeace", { a: name(who), b: (x.text.match(/^[^:]+: asks (.+?) for peace/) || [])[1] || "its enemy" });
-    if (!x.ok) return mine && who === me && x.verb ? items.push({ key: "plain", home: true, text: `An order was not carried out: ${bare(x.text.replace(/^[^:]+: /, ""))}.` }) : null;
+    if (!x.ok) { const t = bare(x.text.replace(/^[^:]+: /, "")); return mine && who === me && x.verb ? items.push({ key: "plain", home: true, text: `An order was not carried out: ${/^(already|is|has|cannot|may not|must) /.test(t) ? `${theName(name(me))} ${t}` : t}.` }) : null; }
     if (x.asks) return add("asks", { a: name(x.asks[0]), b: name(x.asks[1]), p: place(x.asks[2]), d: wordDate(x.asks[3]) });
     if (x.crisis) return add(x.crisis[0], { a: name(x.crisis[1]), b: name(x.crisis[2]), p: place(x.land) });
     if (x.check && x.verb === "ATTACK") return add(x.check.band, { a: name(who), b: name(b), p: place(x.at) });
-    if (kind === "war" && x.verb === "WAR") { const text = fill("war", { a: name(a), b: name(b) }, i); war = { by: a, on: name(b), who: [], base: text, item: { key: "war", home: mine, text } }; return items.push(war.item); }
+    if (kind === "war" && x.verb === "WAR") { const text = fill("war", { a: name(a), b: name(b) }, i); war = { by: a, on: name(b), who: [], base: text, item: { key: "war", home: mine, v: { me: name(me), a: name(a), b: name(b) }, text } }; return items.push(war.item); }
     if (kind === "war") {
       // those who join a war just declared read as one sentence with it
-      if (war?.by !== b) { war = { by: b, on: "", who: [], base: "", item: { key: "war", home: false, text: "" } }; items.push(war.item); }
+      if (war?.by !== b) { war = { by: b, on: "", who: [], base: "", item: { key: "war", home: false, v: { me: name(me), a: name(a), b: name(b) }, text: "" } }; items.push(war.item); }
       war.who.push(name(a)); war.item.home ||= mine;
       const many = war.who.length > 1, v = { j: list(war.who), b: war.on, a: name(b), take: many ? "take" : "takes", join: many ? "join" : "joins", their: many ? "their" : "its", ies: many ? "ies" : "y", s: many ? "" : "s" };
       war.item.text = `${war.base} ${(war.on ? draw(T.joins, `joins:${war.by}`) : T.joins[1]).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "")}`.trim();
@@ -132,13 +133,14 @@ export function gazette(g, entry, geo) {
     if (kind === "formed") return add("formed", { a: name(a), b: name(b), n, s: n > 1 ? "s" : "" });
     if (T[kind] && kind !== "took") return add(kind, { a: name(a), b: name(b) });
     if (x.mission) return items.push({ key: "plain", home: true, text: `${bare(x.text)}.` });
+    { const sc = /^A scene, "(.+?)": (clean|costly|failed)/.exec(x.text || ""); if (sc) return items.push({ key: "plain", home: true, text: `A private meeting, "${sc[1]}", ${{ clean: "went well", costly: "went well, at a price", failed: "went badly" }[sc[2]]}.` }); }
     const m = String(x.text || "").match(/^([^:]{1,60}): (.+)$/);
     if (!m || !who || /played again after a take-back/.test(x.text)) return null;
     return items.push({ key: /^(?:warms to you|cools toward you|resigns from your council|leaks your plans)/.test(m[2]) ? "court" : "plain", home: mine, v: { who: m[1] }, text: plain(m[1], m[2]) });
   });
   const rank = (x) => { const k = ORDER.indexOf(x.key); return k < 0 ? ORDER.length : k; };
   const home = items.filter((x) => x.home).map((x) => x.text), far = items.filter((x) => !x.home).sort((x, y) => rank(x) - rank(y)), abroad = far.slice(0, 7).map((x) => x.text);
-  const beat = (g.beats || []).find(([, t]) => t === entry.turn), told = beat && (BEATS.find(([id]) => id === beat[0])?.[2] || (g.script || []).find((s) => s.id === beat[0])?.text), colour = told && !/player/.test(told) ? told : "";
+  const beat = (g.beats || []).find(([, t]) => t === entry.turn), told = beat && (BEATS.find(([id]) => id === beat[0])?.[2] || (g.script || []).find((s) => s.id === beat[0])?.text), colour = told && !/\bplayer\b/.test(told) ? told : "";
   // a quiet turn at home says so, unless the turn's beat brings something: then the beat leads, and "nothing troubled" is not said beside it
   if (colour && home.length < 3) home.push(`${cap(colour.replace(/[.!?]$/, ""))}.`);
   else if (!home.length) home.push(fill(abroad.length ? "calm" : "quiet", { span, me: name(me) }, "quiet"));

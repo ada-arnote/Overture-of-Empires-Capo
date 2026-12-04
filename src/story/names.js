@@ -41,3 +41,23 @@ export function nameFor(seed, code, label, taken = []) {
   const h = hash32(seed, `name:${label}:last`), n = `${first[h % first.length]} ${last[(h >>> 8) % last.length]}`;
   return taken.includes(n) ? `${n.split(" ")[0]} ${last.find((l) => !taken.some((t) => t.endsWith(` ${l}`))) || last[0]}` : n;
 }
+
+// Country names in prose. The map names some countries in a form that takes "the" in a sentence ("the Netherlands",
+// "the United Kingdom"); a name the player makes ("Kingdom of Asha") may take it too. A name that already begins
+// with "The" keeps it, in lower case inside a sentence.
+const THE = /^(united |netherlands$|philippines$|czech republic$|dominican republic$|central african republic$|gambia$|maldives$|comoros$|seychelles$|ivory coast$|west bank$|vatican$|(marshall|solomon|cook|cayman|faroe|falkland|pitcairn|turks and caicos|virgin) islands$|(republic|democratic republic|kingdom|united kingdom|empire|federation|union|commonwealth|confederation|duchy|grand duchy|principality|sultanate|emirate|khanate|free state|league|state) of |.*sovereign base area$)/i;
+/** A country's name as it reads inside a sentence: "the Netherlands", "Peru". */
+export const theName = (n) => { const s = String(n || ""); return /^the /i.test(s) ? `the ${s.slice(4)}` : THE.test(s) ? `the ${s}` : s; };
+/**
+ * Fill {slots} in prose: v holds the words, countries names the slots that hold a country (given "the" where it
+ * needs one). A slot at the start of a sentence is capitalised; a possessive after a plural name (the Netherlands) is a bare '.
+ */
+export function fillProse(text, v, countries = []) {
+  const t = String(text), set = new Set(countries);
+  return t.replace(/\{(\w+)\}('s\b)?/g, (_, k, pos, off) => {
+    let w = String(v[k] ?? "");
+    if (set.has(k)) w = theName(w);
+    if (w && (off === 0 || /[.!?]["”]?\s+$/.test(t.slice(0, off)) || /^["“]$/.test(t.slice(Math.max(0, off - 1), off)))) w = w[0].toUpperCase() + w.slice(1);
+    return pos ? (/^the .*s$/i.test(w) ? `${w}'` : `${w}'s`) : w;
+  });
+}

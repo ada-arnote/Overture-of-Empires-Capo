@@ -12,58 +12,91 @@
 //      speech one) when the turn ends, through state.js as every gauge moves. One policy a turn; the same one
 //      rests four turns.
 // When nothing fits, the answer says so plainly and nothing is done.
-import { answerCard, cardOf, choicesOf, fillCard } from "./events.js";
+import { answerCard, cardOf, choicesOf, fillCard, textOf } from "./events.js";
 import { atWar, attackPlan, treatiesOf, treatyOf, warsOf } from "./worldrules.js";
 import { demand } from "./crisis.js";
 import { treatyName } from "./relations.js";
+import { seatsFor } from "./talk.js";
+import { theName } from "./names.js";
+import { quellPlan, termsFor } from "./home.js";
 
+// letters read without their accents, and curly quotes as straight ones: "Lodz" is Łódź, "can’t" is "can't"
+const ACCENT = /[^\u0000-\u007f]/g, plain = (c) => ({ "ł": "l", "ø": "o", "ß": "ss", "æ": "ae", "œ": "oe", "’": "'", "‘": "'" })[c] || c.normalize("NFD")[0];
+// a planned answer to unrest, as more.js keeps it (plan there): one of a kind at a time
+const plan = (g, p) => { g.plans = [...(g.plans || []).filter((x) => !(x.kind === p.kind && x.sub === p.sub && x.target === p.target)), p]; };
 export const POLICY = { rest: 4 };
 // [id, what it is called, the words that ask for it, its effects, the receipt's words]
 export const POLICIES = [
-  ["raisetax", "raise taxes", /\b(rais\w*|increas\w*|higher|hik\w*|put up)\b.*\btax\w*|\btax\w* (rise|increase|hike)/, { t: 1, s: -1 }, "taxes are raised"],
-  ["cuttax", "cut taxes", /\b(cut\w*|lower\w*|reduc\w*|eas\w*|abolish\w*)\b.*\btax\w*|\btax (cuts?|relief)/, { t: -1, m: 1 }, "taxes are cut"],
-  ["welfare", "spend on schools and hospitals", /\b(schools?|hospitals?|clinics?|welfare|pensions?|housing|health|education|teachers|doctors)\b/, { t: -1, s: 1 }, "money goes to schools and hospitals"],
-  ["army", "strengthen the army", /\b(strengthen\w*|build\w* up|expand\w*|train\w*|equip\w*|moderni[sz]\w*|recruit\w*|rearm\w*|arm)\b.*\b(army|military|troops|forces|navy|air force|soldiers)\b|\bconscript\w*|\brearm\w*/, { t: -1, m: 1 }, "money goes to the army"],
-  ["police", "put more police on the streets", /\b(crack\w* down|crackdown|police|curfew|martial law|law and order)\b/, { s: 1, m: -1 }, "the police are put on the streets"],
-  ["works", "build roads, railways and bridges", /\b(roads?|railways?|rail|bridges?|ports?|infrastructure|public works|dams?|canals?)\b/, { t: -1, s: 1 }, "public works begin"],
-  ["austerity", "cut spending", /\b(cut\w*|reduc\w*|trim\w*|slash\w*)\b.*\b(spending|budget|costs|expenses)\b|\bausterity\b|\bsave money\b|\bbalance the budget\b/, { t: 1, m: -1 }, "spending is cut"],
-  ["speech", "speak to the nation", /\b(speech|address the (nation|country|people)|speak to the (nation|country|people)|broadcast|rally|propaganda)\b/, { m: 1 }, "the government speaks to the nation"],
-  ["amnesty", "grant an amnesty", /\b(amnesty|pardon\w*|release (the )?(political )?prisoners|free (the )?prisoners)\b/, { s: 1, m: -1 }, "an amnesty is granted"],
+  ["raisetax", "raise taxes", /\b(rais\w*|increas\w*|higher|hik\w*|put up|double)\b.*\btax\w*|\btax\w* (rise|increase|hike)|\b(new|more|extra) tax\w*|\btax the (rich|wealthy|landowners|banks|companies)\b|\bwindfall tax\b/, { t: 1, s: -1 }, "taxes are raised"],
+  ["cuttax", "cut taxes", /\b(cut\w*|lower\w*|reduc\w*|eas\w*|abolish\w*|lift\w*|scrap\w*|drop\w*|halv\w*)\b.*\btax\w*|\btax (cuts?|relief|breaks?|holiday)|\bless tax/, { t: -1, m: 1 }, "taxes are cut"],
+  ["welfare", "spend on schools and hospitals", /\b(schools?|hospitals?|clinics?|welfare|pensions?|housing|health|healthcare|education|teachers|doctors|nurses|universit(y|ies)|medicine|benefits|social security|the poor|food aid|orphanages?)\b/, { t: -1, s: 1 }, "money goes to schools and hospitals"],
+  ["army", "strengthen the army", /\b(strengthen\w*|build\w* up|expand\w*|train\w*|equip\w*|moderni[sz]\w*|recruit\w*|rearm\w*|arm|mobili[sz]\w*|enlarge|grow|double)\b.*\b(army|military|troops|forces|navy|air force|soldiers|reserves)\b|\b(more|new|buy|order) (tanks|guns|aircraft|planes|fighters|warships|artillery|weapons|arms)\b|\b(more|bigger|stronger|larger) (army|military|navy|air force)\b|\b(defen[cs]e|military) spending\b|\bwarships?\b|\bfortif\w*|\bconscript\w*|\brearm\w*/, { t: -1, m: 1 }, "money goes to the army"],
+  ["police", "put more police on the streets", /\b(crack\w* down|crackdown|police|policing|curfew|martial law|law and order|gendarm\w*|security forces|restore order|keep order|patrols? the streets)\b/, { s: 1, m: -1 }, "the police are put on the streets"],
+  ["works", "build roads, railways and bridges", /\b(roads?|railways?|rail|railroads?|bridges?|ports?|harbou?rs?|airports?|highways?|motorways?|infrastructure|public works|dams?|canals?|irrigation|power (plants?|stations?)|electricity|tunnels?)\b/, { t: -1, s: 1 }, "public works begin"],
+  ["austerity", "cut spending", /\b(cut\w*|reduc\w*|trim\w*|slash\w*)\b.*\b(spending|budget|costs|expenses)\b|\bausterity\b|\bsave money\b|\bbalance the (budget|books)\b|\btighten (our|the) belts?\b|\bspending cuts\b|\bcut costs\b|\bless spending\b/, { t: 1, m: -1 }, "spending is cut"],
+  ["speech", "speak to the nation", /\b(speech|address the (nation|country|people|public)|speak to the (nation|country|people|public)|talk to the (nation|country|people)|broadcast|rally|propaganda|radio address|press conference|state of the nation)\b/, { m: 1 }, "the government speaks to the nation"],
+  ["amnesty", "grant an amnesty", /\b(amnesty|pardon\w*|clemency|release (the )?(political )?(prisoners|dissidents|protesters|strikers)|free (the )?(political )?(prisoners|dissidents)|empty the (jails|prisons))\b/, { s: 1, m: -1 }, "an amnesty is granted"],
 ];
 const POL = new Map(POLICIES.map((p) => [p[0], p]));
 
 // words that mean the same to the rules, the first standing for the rest
 const SYN = [
-  ["pay", "fund", "finance", "compensate", "money", "subsidise", "subsidize", "meet", "allowance", "bail"],
-  ["close", "shut", "seal", "block", "ban"],
-  ["open", "reopen", "welcome", "admit"],
-  ["refuse", "reject", "decline", "deny", "rebuff", "no", "forbid", "veto"],
-  ["accept", "agree", "grant", "allow", "approve", "yes", "bless", "take"],
-  ["ignore", "nothing", "wait", "leave", "alone", "overlook", "away", "lie"],
-  ["arrest", "jail", "imprison", "detain", "seize", "purge", "round"],
-  ["hang", "execute", "shoot", "example"],
-  ["pardon", "forgive", "amnesty", "spare"],
-  ["dismiss", "sack", "fire", "remove", "replace", "oust"],
-  ["army", "troops", "soldiers", "military", "general"],
-  ["support", "back", "stand", "side", "defend"],
-  ["tax", "taxes", "levy", "duty", "duties", "tariff"],
-  ["sell", "export"],
-  ["buy", "import", "purchase"],
-  ["talk", "negotiate", "talks", "hear", "listen", "receive", "delegation", "envoy"],
-  ["build", "construct"],
-  ["inquiry", "investigate", "inquire", "probe", "question", "audit"],
-  ["hush", "cover", "bury", "quiet", "quietly", "secret"],
-  ["apology", "apologise", "apologize", "sorry"],
-  ["parade", "show", "display", "celebrate", "ceremony"],
-  ["laugh", "joke", "mock"],
-  ["share", "joint", "jointly", "together"],
-  ["claim", "demand"],
-  ["exchange", "trade", "swap"],
+  ["pay", "rescue", "bailout", "fund", "finance", "compensate", "money", "subsidise", "subsidize", "meet", "allowance", "bail", "reimburse", "bankroll", "underwrite", "spend", "cash", "funds", "funding", "payment", "wages", "salary", "salaries"],
+  ["close", "shut", "seal", "block", "ban", "lock", "barricade", "cordon", "quarantine", "halt", "closure"],
+  ["open", "reopen", "welcome", "admit", "unlock", "opening"],
+  ["refuse", "reject", "decline", "deny", "rebuff", "no", "forbid", "veto", "oppose", "spurn", "refusal", "never"],
+  ["accept", "agree", "grant", "allow", "approve", "yes", "bless", "take", "consent", "permit", "endorse", "sanction", "authorise", "authorize", "okay", "ok", "sign", "ratify", "embrace"],
+  ["ignore", "nothing", "wait", "leave", "alone", "overlook", "away", "lie", "disregard", "postpone", "delay", "defer", "later", "shelve", "idle"],
+  ["arrest", "jail", "imprison", "detain", "seize", "purge", "round", "apprehend", "prosecute", "convict", "crackdown", "lock-up"],
+  ["hang", "execute", "shoot", "example", "gallows", "hanged", "hanging"],
+  ["pardon", "forgive", "amnesty", "spare", "clemency", "mercy", "lenient", "leniency", "release"],
+  ["dismiss", "sack", "fire", "remove", "replace", "oust", "depose", "unseat", "discharge", "relieve", "demote"],
+  ["army", "troops", "soldiers", "military", "general", "forces", "regiment", "regiments", "garrison", "militia", "battalion", "brigade", "infantry", "marines"],
+  ["support", "back", "stand", "side", "defend", "champion", "favour", "favor", "sponsor", "uphold", "protect"],
+  ["help", "aid", "assist", "relief"],
+  ["fall", "collapse", "fail", "fold", "sink", "bankrupt", "crash", "goesunder"],
+  ["tax", "taxes", "levy", "duty", "duties", "tariff", "tariffs", "toll", "tolls", "excise"],
+  ["sell", "export", "auction", "sale", "privatise", "privatize", "exports"],
+  ["buy", "import", "purchase", "acquire", "procure", "imports"],
+  ["talk", "negotiate", "talks", "hear", "listen", "receive", "delegation", "envoy", "discuss", "dialogue", "parley", "consult", "mediate", "negotiation", "negotiations", "envoys", "audience"],
+  ["build", "construct", "erect", "rebuild", "develop", "setup"],
+  ["inquiry", "investigate", "inquire", "probe", "question", "audit", "investigation", "inquest", "commission", "review", "examine", "study", "hearing", "lookinto"],
+  ["hush", "cover", "bury", "quiet", "quietly", "secret", "suppress", "conceal", "hide", "whitewash", "silence", "censor", "gag", "downplay", "coverup"],
+  ["apology", "apologise", "apologize", "sorry", "amends", "atone"],
+  ["parade", "show", "display", "celebrate", "ceremony", "festival", "festivities", "fanfare", "pomp", "spectacle", "celebration"],
+  ["laugh", "joke", "mock", "ridicule", "humour", "humor", "satire", "shrug", "lightly"],
+  ["share", "joint", "jointly", "together", "split", "divide", "partnership", "cooperate", "co-operate", "common"],
+  ["claim", "demand", "insist", "assert"],
+  ["exchange", "trade", "swap", "barter"],
+  ["keep", "retain", "maintain", "preserve", "hold", "unchanged", "same", "continue", "carryon"],
+  ["send", "dispatch", "deploy", "post", "deliver", "ship"],
+  ["give", "donate", "hand", "handover", "gift", "present"],
+  ["offer", "propose", "proposal", "suggest", "extend"],
+  ["redraw", "redistrict", "reapportion", "rezone"],
+  ["ration", "rationing", "limit", "restrict", "cap"],
+  ["warn", "warning", "caution", "threaten"],
+  ["lend", "loan", "credit", "lending"],
+  ["feed", "food", "meals", "soup", "kitchens"],
+  ["doctors", "doctor", "physicians", "medics", "nurses", "medical"],
+  ["exile", "banish", "deport", "expel", "expulsion", "kickout"],
+  ["vote", "ballot", "referendum", "plebiscite", "poll", "election"],
+  ["promise", "pledge", "vow", "assure", "guarantee"],
+  ["watch", "monitor", "observe", "surveil", "shadow", "tail"],
+  ["ask", "request", "appeal", "beg", "plead"],
+  ["stop", "halt", "end", "cease", "suspend", "cancel", "calloff"],
+  ["honour", "honor", "medal", "decorate", "reward", "award"],
+  ["fight", "resist", "battle", "combat", "confront"],
+  ["grain", "wheat", "corn", "flour", "granary", "granaries"],
 ];
+// phrases that mean one word to the rules, read before the words are split (the same for the card's words and yours)
+const PHRASES = [[/\b(cannot|can't|can not|won't|will not|don't|do not|shall not|must not|refuse to)\b/g, " refuse "], [/\bas (it|they) (is|are|stands?)\b/g, " keep "], [/\block(ed)? (them |him |her )?up\b/g, " arrest "], [/\bturn(ed)? (it |them )?down\b/g, " refuse "], [/\bshrug(ged)? (it )?off\b/g, " shrug "],
+  [/\bcover(ed)?[- ]up\b/g, " coverup "], [/\blook into\b/g, " lookinto "], [/\bhand(ed)? (it |them )?over\b/g, " handover "], [/\bcrack(ed)? down\b/g, " crackdown "], [/\bset up\b/g, " setup "],
+  [/\bcarry on\b/g, " carryon "], [/\blet (them |it )?in\b/g, " admit "], [/\bkick(ed)? (them |him |her )?out\b/g, " kickout "], [/\bcall(ed)? (it |them )?off\b/g, " calloff "], [/\bsay no\b/g, " refuse "], [/\bsay yes\b/g, " accept "],
+  [/\bdo nothing\b|\bstay out of it\b|\bsit (it |this )?out\b|\blet (it|this|that) (go|pass|slide|be|ride)\b|\bwait and see\b/g, " ignore "], [/\bpay (for|out)\b/g, " pay "], [/\bgo(es)? (under|bust|broke)\b/g, " goesunder "], [/\bgive (them |the \w+ )?(a )?(pay )?(raise|rise)\b|\b(pay|wage) (raise|rise)\b|\braise (their|the) (pay|wages?)\b/g, " pay "]];
 const CANON = new Map(SYN.flatMap((list) => list.map((w) => [w, list[0]])));
-const STOP = new Set("the a an to of and or with our we us them their they it its in on for by from as at be is are let i you your my this that all do some any more most so then but not into out up over".split(" "));
+const STOP = new Set("the a an to of and or with our we us them their they it its in on for by from as at be is are let i you your my this that all do some any more most so then but not into out up over him her his hers he she should would must could will shall just please".split(" "));
 const stem = (w) => (w.length > 5 ? w.replace(/(ings?|ed|es|s)$/, "") : w.length > 3 ? w.replace(/s$/, "") : w);
-const words = (t) => String(t).toLowerCase().replace(/[^a-z' ]+/g, " ").split(/\s+/).filter((w) => w && !STOP.has(w));
+const words = (t) => PHRASES.reduce((x, [re, w]) => x.replace(re, w), String(t).toLowerCase().replace(ACCENT, plain)).replace(/[^a-z' ]+/g, " ").split(/\s+/).filter((w) => w && !STOP.has(w));
 const keys = (t) => new Set(words(t).map((w) => CANON.get(w) || CANON.get(stem(w)) || stem(w)));
 const ORD = [/\b(first|1st|one)\b/, /\b(second|2nd|two)\b/, /\b(third|3rd|three)\b/, /\b(fourth|4th|four)\b/];
 
@@ -71,27 +104,72 @@ const ORD = [/\b(first|1st|one)\b/, /\b(second|2nd|two)\b/, /\b(third|3rd|three)
 function cardMatch(g, geo, text) {
   const ev = g.event, c = ev && cardOf(ev.id);
   if (!c || g.mode === "citizen") return null;
-  const list = choicesOf(g, geo, ev), low = text.toLowerCase();
+  const list = choicesOf(g, geo, ev), low = text.toLowerCase().replace(ACCENT, plain);
   const num = low.match(/\b(?:choice|option|answer|choose|pick)\s*(?:number\s*)?(\d)\b/);
-  const ord = /\b(choice|option|answer)\b/.test(low) ? ORD.findIndex((re) => re.test(low)) : -1, at = num ? Number(num[1]) - 1 : ord;
+  const opt = /\b(choice|option|answer)\b/.test(low), letter = low.match(/\b(?:choice|option|answer)\s+([a-d])\b/), ord = opt ? (letter ? "abcd".indexOf(letter[1]) : /\b(last|final)\b/.test(low) ? list.length - 1 : ORD.findIndex((re, i) => i < 4 && re.test(low.replace(/\b(a|an)\b(?! *$)/g, " ")))) : -1, at = num ? Number(num[1]) - 1 : ord;
   if (at >= 0 && list[at]) return { k: list[at].k, label: list[at].label };
   // names alone do not answer a card ("offer Brazil an alliance" is not "buy grain from Brazil"): they only add to words that match
   const names = new Set(["foe", "rival", "ally", "me"].flatMap((s) => (ev.x[s] ? [...keys(geo.name(ev.x[s]))] : [])).concat(["prov", "border", "home"].flatMap((s) => (ev.x[s] && geo.place(ev.x[s]) ? [...keys(geo.place(ev.x[s]).name)] : [])))), want = keys(text);
+  for (const s of ["person", "person2"]) {
+    const seat = ev.x[s], label = seat && seatsFor(g).find(([k]) => k === seat)?.[1], who = ev.x.names?.[s] || g.council?.seats?.[seat]?.name;
+    if (label && who && said(low, String(label).toLowerCase().replace(ACCENT, plain))) for (const w of keys(who)) want.add(w);
+  }
   const scored = list.map((x) => {
     const own = [...keys(x.label)], hit = own.filter((w) => want.has(w) && !names.has(w)).length;
     return { x, n: hit ? hit + own.filter((w) => want.has(w) && names.has(w)).length : 0 };
   }).sort((a, b) => b.n - a.n);
-  if (!scored[0] || scored[0].n < 1) return null;
-  if (scored[1] && scored[1].n === scored[0].n) return { tie: scored.filter((s) => s.n === scored[0].n).map((s) => s.x.label) };
-  return { k: scored[0].x.k, label: scored[0].x.label };
+  if ((!scored[0] || scored[0].n < 1) && want.has("ignore") && want.size <= 3) { const idle = list.find((x) => x.idle); if (idle) return { k: idle.k, label: idle.label, strong: true }; }
+  // words that say not to do what a choice says ("we cannot pay them more") never pick that choice: the refusal, or ask
+  if (scored[0]?.n >= 1 && /\b(not|cannot|can't|won't|don't|never|no longer)\b/.test(low) && !keys(scored[0].x.label).has("refuse") && !/\bnot\b/i.test(scored[0].x.label)) {
+    const no = list.find((x) => keys(x.label).has("refuse")), rest = scored.filter((x) => x.n === 0).map((x) => x.x.label);
+    if (no) return { k: no.k, label: no.label, strong: true };
+    if (rest.length) return { tie: rest, strong: true };
+  }
+  if (!scored[0] || scored[0].n < 1) return yesOrNo(g, geo, c, ev, list, want, names);
+  const strong = scored[0].n > 1;
+  if (scored[1] && scored[1].n === scored[0].n) return { tie: scored.filter((s) => s.n === scored[0].n).map((s) => s.x.label), strong };
+  return { k: scored[0].x.k, label: scored[0].x.label, strong };
+}
+
+// other names a player may type for a country the map names one way: short forms, old names and the adjective
+// ("the Dutch", "German troops"). Each points at the map's name; it counts only when that country is on the map.
+const ALIAS = {
+  "united states of america": ["united states", "usa", "america", "american", "americans", "the states"], "united kingdom": ["uk", "britain", "great britain", "england", "british"],
+  netherlands: ["holland", "dutch"], "czech republic": ["czechia", "czech", "czechs"], "ivory coast": ["cote d'ivoire", "côte d'ivoire"], "democratic republic of the congo": ["drc", "congo-kinshasa"],
+  "republic of the congo": ["congo-brazzaville"], "republic of serbia": ["serbia", "serbian", "serbs"], "united republic of tanzania": ["tanzania"], myanmar: ["burma", "burmese"], turkey: ["türkiye", "turkiye", "turkish", "turks"],
+  swaziland: ["eswatini"], macedonia: ["north macedonia"], "east timor": ["timor-leste"], "s. sudan": ["south sudan"], germany: ["german", "germans"], france: ["french"], russia: ["russian", "russians"],
+  china: ["chinese"], belgium: ["belgian", "belgians"], poland: ["polish", "poles"], italy: ["italian", "italians"], spain: ["spanish"], ukraine: ["ukrainian", "ukrainians"], venezuela: ["venezuelan"],
+  brazil: ["brazilian", "brazilians"], argentina: ["argentine", "argentinian", "argentines"], chile: ["chilean", "chileans"], peru: ["peruvian", "peruvians"], bolivia: ["bolivian", "bolivians"],
+  colombia: ["colombian"], mexico: ["mexican", "mexicans"], canada: ["canadian", "canadians"], japan: ["japanese"], india: ["indian"], pakistan: ["pakistani"], iran: ["iranian", "persia"], iraq: ["iraqi"],
+  egypt: ["egyptian", "egyptians"], "saudi arabia": ["saudi", "saudis"], israel: ["israeli"], syria: ["syrian"], ethiopia: ["ethiopian"], eritrea: ["eritrean"], nigeria: ["nigerian"], kenya: ["kenyan"],
+  sweden: ["swedish", "swedes"], norway: ["norwegian"], finland: ["finnish", "finns"], denmark: ["danish", "danes"], austria: ["austrian"], switzerland: ["swiss"], greece: ["greek", "greeks"],
+  portugal: ["portuguese"], hungary: ["hungarian"], romania: ["romanian"], croatia: ["croatian"], australia: ["australian"], vietnam: ["vietnamese"], thailand: ["thai"], indonesia: ["indonesian"],
+  slovakia: ["slovak", "slovaks"], lithuania: ["lithuanian", "lithuanians"], latvia: ["latvian", "latvians"], estonia: ["estonian", "estonians"], belarus: ["belarusian", "belarusians"],
+  georgia: ["georgian", "georgians"], armenia: ["armenian", "armenians"], azerbaijan: ["azerbaijani", "azeris"], kazakhstan: ["kazakh", "kazakhs"], bulgaria: ["bulgarian", "bulgarians"], slovenia: ["slovene", "slovenian"],
+  ireland: ["irish"], iceland: ["icelandic"], "south korea": ["south korean"], "north korea": ["north korean"], afghanistan: ["afghan", "afghans"], bangladesh: ["bangladeshi"], philippines: ["filipino", "filipinos"],
+  ecuador: ["ecuadorian"], paraguay: ["paraguayan"], uruguay: ["uruguayan"], cuba: ["cuban"], morocco: ["moroccan"], algeria: ["algerian"], libya: ["libyan"], sudan: ["sudanese"],
+};
+// yes or no to the card itself: words about the card (its country or province named, or two of its own words) that
+// say yes ("send engineers to help them") or no, when no choice's own words fit. Yes is the one choice that is
+// neither a refusal nor the waiting one; no is the refusal, or the waiting one. Anything less clear is not guessed.
+const YESWORDS = ["accept", "help", "give", "pay", "support", "send", "build", "lend", "offer", "talk", "promise"];
+function yesOrNo(g, geo, c, ev, list, want, names) {
+  const about = [...keys(fillCard(`${c.title} ${textOf(c, ev)}`, ev.x, geo, g))].filter((w) => want.has(w) && w.length > 3), named = [...want].some((w) => names.has(w));
+  if (!named && about.length < 2) return null;
+  const kind = (x) => { const k = keys(x.label); return k.has("refuse") ? "no" : k.has("ignore") || x.idle ? "wait" : "yes"; };
+  if (want.has("refuse")) { const no = list.find((x) => kind(x) === "no") || list.find((x) => x.idle); return no ? { k: no.k, label: no.label, strong: false, about: true } : null; }
+  if (!YESWORDS.some((w) => want.has(w))) return null;
+  const yes = list.filter((x) => kind(x) === "yes");
+  return yes.length === 1 ? { k: yes[0].k, label: yes[0].label, strong: false, about: true } : null;
 }
 
 /** Every country on the map with land, and every province, by name: [[lower-case name, code or id]]. */
 function namesOf(geo) {
-  const ids = geo.all || [], owners = [...new Set(ids.map((id) => geo.owner(id)).filter(Boolean))];
+  const ids = geo.all || [], owners = [...new Set(ids.map((id) => geo.owner(id)).filter(Boolean))], named = owners.map((c) => [String(geo.name(c)).toLowerCase().replace(ACCENT, plain), c]);
+  const also = named.flatMap(([n, c]) => (ALIAS[n] || []).map((a) => [a, c]));
   return {
-    countries: owners.map((c) => [String(geo.name(c)).toLowerCase(), c]).filter(([n]) => n.length > 2).sort((a, b) => b[0].length - a[0].length),
-    places: ids.map((id) => [String(geo.place(id)?.name || "").toLowerCase(), id]).filter(([n]) => n.length > 2).sort((a, b) => b[0].length - a[0].length),
+    countries: [...named, ...also].filter(([n]) => n.length > 2).sort((a, b) => b[0].length - a[0].length),
+    places: ids.map((id) => [String(geo.place(id)?.name || "").toLowerCase().replace(ACCENT, plain), id]).filter(([n]) => n.length > 2).sort((a, b) => b[0].length - a[0].length),
   };
 }
 const said = (t, n) => new RegExp(`(^|[^a-z])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`).test(t);
@@ -99,37 +177,38 @@ const said = (t, n) => new RegExp(`(^|[^a-z])${n.replace(/[.*+?^${}()|[\]\\]/g, 
 /** The card order the words ask for: {order} or {demand: id} or {why} when the words name an order the rules refuse, or null. */
 function orderMatch(g, geo, text) {
   if (g.mode === "citizen") return null;
-  const me = g.player, low = text.toLowerCase(), { countries, places } = namesOf(geo);
+  const me = g.player, low = text.toLowerCase().replace(ACCENT, plain), { countries, places } = namesOf(geo);
   const country = countries.find(([n, c]) => c !== me && said(low, n))?.[1], place = places.find(([n]) => said(low, n))?.[1];
-  const foes = warsOf(g, me), name = geo.name;
-  if (/\b(peace|truce|cease-?fire|end the war|stop the war|terms)\b/.test(low) && !/\bnon-?aggression\b/.test(low)) {
+  const foes = warsOf(g, me), name = (c) => theName(geo.name(c));
+  if (/\b(peace|truce|cease-?fire|armistice|end the war|stop the war|stop the fighting|end the fighting|terms|sue for peace|lay down (our )?arms)\b/.test(low) && !/\bnon-?aggression\b/.test(low)) {
     const c = country || (foes.length === 1 ? foes[0] : "");
     if (!c) return { why: foes.length ? "name the country to make peace with" : "you are at war with no one" };
     if (!atWar(g, me, c)) return { why: `you are not at war with ${name(c)}` };
     return { order: { text: `Propose peace to ${name(c)} (${c}).`, verb: "PEACE", target: c, detail: "" } };
   }
-  if (/\b(non-?aggression|pact)\b/.test(low) && !/\btrade\b/.test(low)) {
+  if (/\b(non-?aggression|pact|promise not to (attack|fight)|never to (attack|fight))\b/.test(low) && !/\b(trade|defen[cs]\w*|security|military|mutual)\b/.test(low)) {
     if (!country) return { why: "name the country to offer a pact of non-aggression to" };
     return { order: { text: `Propose a pact of non-aggression to ${name(country)} (${country}).`, verb: "PACT", target: country, detail: "" } };
   }
-  if (/\b(end|break|cancel|tear up|leave|withdraw from|scrap)\b.*\b(treaty|alliance|agreement)\b/.test(low)) {
+  if (/\b(end|break|cancel|tear up|leave|withdraw from|scrap|abandon|renounce|pull out of|exit|annul|quit)\b.*\b(treaty|alliance|agreement|pact)\b/.test(low)) {
     if (!country || !treatyOf(g, me, country)) return { why: country ? `there is no treaty with ${name(country)} to end` : "name the country whose treaty you would end" };
     return { order: { text: `End our ${treatyOf(g, me, country).kind} treaty with ${name(country)}.`, verb: "BREAK", target: country, detail: "" } };
   }
-  const kind = /\b(alliance|ally|allies)\b/.test(low) ? "alliance" : /\b(defen[cs]e|mutual protection)\b/.test(low) ? "defence" : /\btrade\b.*\b(treaty|deal|pact|agreement)\b|\b(treaty|agreement)\b/.test(low) ? "trade" : "";
+  const kind = /\b(alliance|ally|allies|allied|join forces)\b/.test(low) ? "alliance" : /\b(defen[cs]e|defensive|mutual protection|protect each other|security (pact|treaty))\b/.test(low) ? "defence" : /\btrade\b.*\b(treaty|deal|pact|agreement|talks|ties|relations)\b|\b(free trade|commerce|commercial (treaty|deal|agreement)|trading partners?|treaty|agreement)\b/.test(low) ? "trade" : "";
   if (kind && !/\b(war|attack|invade)\b/.test(low)) {
     if (!country) return { why: `name the country to propose ${treatyName(kind)} to` };
+    if (treatyOf(g, me, country)?.kind === kind) return { why: `you already have ${treatyName(kind)} with ${name(country)}` };
     return { order: { text: `Propose ${treatyName(kind)} to ${name(country)} (${country}).`, verb: "TREATY", target: country, detail: kind } };
   }
-  if (/\b(demand|claim)\b/.test(low) && place && geo.owner(place) !== me) return { demand: place };
-  if (/\b(attack|invade|march on|march into|take|seize|capture|storm|assault)\b/.test(low) && place && geo.owner(place) !== me) {
+  if (/\b(demand|claim|lay claim|cede|insist on|ask for)\b/.test(low) && place && geo.owner(place) !== me) return { demand: place };
+  if (/\b(attack|invade|march on|march into|take|seize|capture|storm|assault|conquer|occupy|retake|besiege|liberate|push into|strike at)\b/.test(low) && place && geo.owner(place) !== me) {
     const c = geo.owner(place);
     if (!atWar(g, me, c)) return { order: { text: `Declare war on ${name(c)}.`, verb: "WAR", target: c, detail: "" }, note: `you are not at war with ${name(c)}, so first: war` };
     const p = attackPlan(g, geo, me, place, {});
     if (!p.ok) return { why: p.why || `${geo.place(place).name} cannot be attacked from where your army stands` };
     return { order: { text: `Attack ${geo.place(place).name} (${place}), steady.`, verb: "ATTACK", target: place, seat: "", approach: "steady" } };
   }
-  if (/\b(war|attack|invade|declare war|go to war|march on|mobili[sz]e against)\b/.test(low) && country) {
+  if (/\b(war|attack|invade|declare war|go to war|march on|mobili[sz]e against|conquer|bomb|strike|hostilities)\b/.test(low) && country) {
     if (atWar(g, me, country)) return { why: `you are already at war with ${name(country)}; name a province of theirs to attack` };
     if (treatiesOf(g, me).some((t) => t.with === country)) return { why: `you are bound to ${name(country)} by treaty: end it first` };
     return { order: { text: `Declare war on ${name(country)}.`, verb: "WAR", target: country, detail: "" } };
@@ -137,8 +216,55 @@ function orderMatch(g, geo, text) {
   return null;
 }
 
+// ---- answers to what presses on you: a demand for a province, a demand for tribute, a border incident, a call to
+// arms, an offer. The words must name the matter (its country, its province, or what it is) and say yes or no.
+const YES = /\b(yield|give (it|them|in|way|up)|hand (it |them )?over|cede|concede|surrender|comply|accept\w*|agree\w*|pay\w*|yes|sign|take (it|the offer)|let (them|it) have)\b/;
+const NO = /\b(refus\w*|reject\w*|declin\w*|no|never|deny|rebuff\w*|turn (it|them) down|stand firm|hold firm|won'?t|will not|not (give|yield|pay|hand)|keep (it|saba|our land)|defy)\b/;
+const PROTEST = /\b(protest\w*|complain\w*|condemn\w*|object|apolog\w*|summon the ambassador|demand an apology|lodge)\b/;
+const PASS = /\b(let it (pass|go|slide)|overlook|ignore|say nothing|do nothing|let them go|play it down|leave it)\b/;
+const JOIN = /\b(join\w*|honou?r\w*|stand by|keep (our|my) word|answer the call|fight (beside|with|alongside)|go to war|send (troops|the army))\b/;
+const OUT = /\b(stay out|keep out|stay neutral|neutral\w*|declin\w*|refus\w*|not (join|fight)|sit (it|this) out)\b/;
+
+/** An answer to what presses on the player, or null: {what, v, said} (v: the answer kept, or "" for the default one). */
+function pressMatch(g, geo, low) {
+  if (g.mode === "citizen") return null;
+  const me = g.player, all = namesOf(geo).countries, named = (c) => c && all.some(([n, x]) => x === c && said(low, n)), place = (id) => String(geo.place(id)?.name || "").toLowerCase().replace(ACCENT, plain);
+  const k = g.crisis;
+  if (k && k.b === me && (named(k.a) || said(low, place(k.id)) || /\b(demand|claim|province)\b/.test(low))) {
+    const v = YES.test(low) && !NO.test(low) ? "yield" : NO.test(low) ? "" : null;
+    if (v !== null) return { what: "crisis", v, said: `Understood as your answer to the demand of ${theName(geo.name(k.a))} for ${geo.place(k.id).name}: ${v ? "yield it" : "refuse"}.` };
+  }
+  const u = g.unrest?.[me], who = String(u?.who || "").toLowerCase().replace(ACCENT, plain), at = u && (geo.place(u.id)?.name || "the province");
+  if (u && (/\b(unrest|rising|rebels?|protest\w*|crowds?|agitators?|mob|riot\w*|uprising|followers)\b/.test(low) || said(low, place(u.id)) || who.split(" ").filter((w) => w.length > 4).some((w) => said(low, w)))) {
+    const v = /\b(terms|concession\w*|demands|negotiat\w*|talk\w*|listen\w*|compromise|meet them|give them what)\b/.test(low) ? "terms" : /\b(crush\w*|move against|crack\w* down|crackdown|disperse|suppress\w*|arrest\w*|quell\w*|put (it |them )?down|break (it|them) up|send (in )?the (police|army|troops))\b/.test(low) ? "quell" : null;
+    if (v === "terms" && termsFor(g)) return { what: "none", said: `Understood as meeting the terms of the unrest, but the rules cannot: ${termsFor(g)}.` };
+    if (v) return { what: v, said: v === "terms" ? `Understood as your answer to the unrest in ${at}: meet their terms (a step of treasury for a step of stability).` : `Understood as your answer to the unrest in ${at}: move against them, led by ${quellPlan(g, geo).lead}.` };
+  }
+  const d = g.due;
+  if (d && (named(d.from) || /\btribute\b/.test(low))) {
+    const v = /\bpay\w*\b/.test(low) && !NO.test(low) ? "pay" : NO.test(low) ? "" : null;
+    if (v !== null) return { what: "due", v, said: `Understood as your answer to the demand of ${theName(geo.name(d.from))} for tribute: ${v ? "pay" : "refuse"}.` };
+  }
+  const i = g.incident;
+  if (i && (named(i.from) || said(low, place(i.id)) || /\b(incident|patrols?|shots|shooting|border)\b/.test(low))) {
+    const v = PROTEST.test(low) ? "protest" : PASS.test(low) ? "" : null;
+    if (v !== null) return { what: "incident", v, said: `Understood as your answer to the border incident: ${v ? "protest" : "let it pass"}.` };
+  }
+  const c = g.call;
+  if (c && (named(c.from) || named(c.on) || /\b(call|treaty|allies|ally|partner)\b/.test(low))) {
+    const v = OUT.test(low) ? "" : JOIN.test(low) ? "join" : null;
+    if (v !== null) return { what: "call", v, said: `Understood as your answer to the call of ${theName(geo.name(c.from))}: ${v ? `join it, and declare war on ${theName(geo.name(c.on))}` : "stay out"}.` };
+  }
+  for (const o of g.offers || []) {
+    if (!named(o.from)) continue;
+    const v = NO.test(low) ? "" : YES.test(low) ? "accept" : null, what = o.kind === "peace" ? "peace" : o.kind === "pact" ? "a pact of non-aggression" : treatyName(o.kind);
+    if (v !== null) return { what: "offer", v, o, label: what, said: `Understood as your answer to the offer of ${what} from ${theName(geo.name(o.from))}: ${v ? "accept it" : "decline it"}.` };
+  }
+  return null;
+}
+
 /** The policy the words ask for: its row, or null. */
-const policyMatch = (text) => POLICIES.find(([, , re]) => re.test(text.toLowerCase())) || null;
+const policyMatch = (text) => POLICIES.find(([, , re]) => re.test(text.toLowerCase().replace(ACCENT, plain))) || null;
 
 /**
  * What the rules make of an action in the player's own words, before anything is done:
@@ -148,10 +274,16 @@ export function readTyped(g, geo, text) {
   const t = String(text || "").trim().slice(0, 600);
   if (!t) return { kind: "none", said: "Nothing was written." };
   if (g.mode === "citizen") return { kind: "none", said: "As a citizen you do not command the country: with no AI, actions in your own words are not read." };
-  const card = cardMatch(g, geo, t), ev = g.event, title = ev && cardOf(ev.id) ? fillCard(cardOf(ev.id).title, ev.x, geo, g) : "";
+  // a question, or words for the council, is not an order: say where it goes instead of acting on it
+  if (/\b(ask|consult|tell)\b.{0,20}\b(council|advis[eo]rs?|ministers?|cabinet)\b/i.test(t) || (/\?\s*$/.test(t) && !/^\s*(?:will|can|could) (?:you|we)\b/i.test(t) && !/\b(choice|option)\b/i.test(t)))
+    return { kind: "none", said: "That reads as a question, so nothing is done: ask it of your council under Advisors, or write what you do as an order." };
+  const press = pressMatch(g, geo, t.toLowerCase().replace(ACCENT, plain));
+  if (press?.what === "none") return { kind: "none", said: press.said };
+  if (press) return { kind: "press", ...press };
+  const card0 = cardMatch(g, geo, t), early = card0 && !card0.strong && !/\b(choice|option|answer|card)\b/i.test(t) ? orderMatch(g, geo, t) : null, card = early || (card0 && !card0.strong && !card0.about && !/\b(choice|option|answer|card)\b/i.test(t) && policyMatch(t)) ? null : card0, ev = g.event, title = ev && cardOf(ev.id) ? fillCard(cardOf(ev.id).title, ev.x, geo, g) : "";
   if (card?.tie) return { kind: "none", said: `That could answer the card "${title}" as ${card.tie.map((l) => `"${l}"`).join(" or ")}. Choose one on the card, or write it more plainly.` };
   if (card) return { kind: "card", k: card.k, said: `Understood as your answer to "${title}": ${card.label}.` };
-  const o = orderMatch(g, geo, t);
+  const o = early || orderMatch(g, geo, t);
   if (o?.why) return { kind: "none", said: `Understood as an order, but the rules cannot give it: ${o.why}.` };
   if (o?.demand) return { kind: "demand", id: o.demand, said: `Understood as a demand: ${geo.place(o.demand).name}, of ${geo.name(geo.owner(o.demand))}.` };
   if (o?.order) return { kind: "order", order: { ...o.order, text: o.order.text }, said: `Understood as the order: ${o.order.text}${o.note ? ` (${o.note})` : ""}` };
@@ -174,6 +306,22 @@ const words2 = (fx) => Object.entries(fx).map(([k, v]) => `${GAUGE[k]} ${v > 0 ?
 export function takeTyped(g, geo, text) {
   const r = readTyped(g, geo, text), t = String(text || "").trim().slice(0, 600);
   if (r.kind === "card") { const no = answerCard(g, r.k); if (no) return { kind: "none", said: no }; }
+  if (r.kind === "press") {
+    const set = (k) => { if (r.v) k.answer = r.v; else delete k.answer; };
+    if (r.what === "crisis") set(g.crisis);
+    if (r.what === "due") set(g.due);
+    if (r.what === "incident") set(g.incident);
+    if (r.what === "terms" || r.what === "quell") { const u = g.unrest[g.player], text = r.what === "terms" ? "Meet the terms of " + u.who + "." : "Move against " + u.who + ", led by " + quellPlan(g, geo).lead + "."; plan(g, { kind: r.what, text }); g.actions = [...(g.actions || []).filter((a) => a !== text), text]; }
+    const put = (o) => { const old = (g.orders || []).find((x) => x.verb === o.verb && x.target === o.target); g.actions = [...(g.actions || []).filter((x) => x !== old?.text), o.text]; g.orders = [...(g.orders || []).filter((x) => x !== old), o]; };
+    const drop = (verb, target) => { const old = (g.orders || []).find((x) => x.verb === verb && x.target === target); g.orders = (g.orders || []).filter((x) => x !== old); g.actions = (g.actions || []).filter((x) => x !== old?.text); };
+    if (r.what === "call") { if (r.v) put({ text: `Join ${geo.name(g.call.from)}: declare war on ${geo.name(g.call.on)}.`, verb: "WAR", target: g.call.on, detail: "" }); else drop("WAR", g.call.on); }
+    if (r.what === "offer") {
+      const o = r.o, verb = o.kind === "peace" ? "PEACE" : o.kind === "pact" ? "PACT" : "TREATY";
+      if (r.v) put({ text: `Accept ${geo.name(o.from)}'s offer of ${r.label}.`, verb, target: o.from, detail: o.kind === "peace" || o.kind === "pact" ? "" : o.kind });
+      else { g.offers = (g.offers || []).filter((x) => x !== o); drop(verb, o.from); }
+    }
+    delete r.o;
+  }
   if (r.kind === "order") {
     const o = r.order, old = (g.orders || []).find((x) => x.verb === o.verb && x.target === o.target);
     g.actions = [...(g.actions || []).filter((x) => x !== old?.text), o.text];
