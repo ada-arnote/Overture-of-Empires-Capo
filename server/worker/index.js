@@ -3,21 +3,21 @@
 // that cannot connect directly, play by turn with a "your turn" notice, and saves by code. Plain JSON over HTTP and one
 // WebSocket per seat, so a plain process on a small machine could serve the same pages later (options.md, option E).
 //
-//   GET  /health                     what this worker serves: { ok, wire, games, notice, relay }
+//   GET  /health                     what this worker serves: { ok, wire, line, games, rules, notice, relay }; line and rules from src/core/line.gen.js
 //   GET  /notice-key                 the public key pages subscribe to notices with, or null
-//   POST /rooms                      { game, version, options, roles, mode, pass } -> { code, seat, token, ...room }
-//   POST /rooms/CODE/join            { pass } -> { seat, token, ...room }
+//   POST /rooms                      { game, version, rules, held, needs, options, roles, mode, pass } -> { code, seat, token, ...room }
+//   POST /rooms/CODE/join            { pass, game, version, rules, held } -> { seat, token, ...room }: refused when no version is shared
 //   GET  /rooms/CODE                 the room as your seat sees it                    (Authorization: Seat <token>)
 //   POST /rooms/CODE/move            { n, move }: checked by the rules, kept, passed on (Authorization: Seat <token>)
 //   POST /rooms/CODE/notice          { sub } to be told when it is your turn, { sub: null } to stop
 //   POST /rooms/CODE/ice             routes for a direct connection, and which relay to fall back on
 //   POST /rooms/CODE/end             the host closes the room: everything about it is deleted
-//   GET  /rooms/CODE/socket          WebSocket: hello, signal, move; the room sends welcome, here, seats, signal, moved, refused
+//   GET  /rooms/CODE/socket          WebSocket: hello, signal, move, relay; the room sends welcome, here, seats, signal, moved, relay, refused
 //   POST /saves                      { save, code? } -> { code }: a save kept a year under a secret code
 //   POST /saves/open, /saves/drop    { code }
 //
 // Every answer that refuses is { error, message } with a status. Only pages from the addresses in ORIGINS are served.
-import { GAMES } from "./games.js";
+import { GAMES, lineReport } from "./games.js";
 import { Keep } from "./keep.js";
 import { Limiter } from "./limit.js";
 import { Room } from "./room.js";
@@ -102,7 +102,7 @@ export default {
       if (request.method === "OPTIONS") return new Response(null, { status: ok ? 204 : 403, headers: ok ? { ...cors, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type, authorization", "access-control-max-age": "86400" } : {} });
       if (!parts.length || (parts[0] === "health" && parts.length === 1)) {
         const games = Array.isArray(env.GAMES) ? env.GAMES : GAMES;
-        return finish(answer(200, { ok: env.OPEN !== "no", wire: WIRE, games: Object.fromEntries(games.map((g) => [g.id, g.version])), notice: !!env.VAPID_PUBLIC, relay: env.TURN_KEY_ID && env.TURN_KEY_TOKEN ? "turn" : "room" }));
+        return finish(answer(200, { ok: env.OPEN !== "no", wire: WIRE, ...lineReport(games), notice: !!env.VAPID_PUBLIC, relay: env.TURN_KEY_ID && env.TURN_KEY_TOKEN ? "turn" : "room" }));
       }
       if (!ok) throw new No(403, "origin", "this worker serves only its own site's pages");
       if (env.OPEN === "no") throw new No(503, "closed", "rooms are closed for now: play by link instead");

@@ -5,15 +5,19 @@
 // address is the STUN service in config.js, reached only after a player asks for live play. The exchange is src/core/lockstep.js:
 // orders in frames four times a second, a short input delay, the clock in game ticks, dice from both browsers' secrets, a check
 // every second, a pause both see, and joining again after a drop. If no direct path is found, the page says so and nothing is lost.
+// Once the owner has set a room server (PLAY_ADDRESSES in site/config.js; server/worker/), a room code can stand in for the
+// invitation and the reply: the same lockstep runs through the room's relay (site/roomlive.js), with the same checks and words.
 import { Refusal, canon, createMatch, openSave, readOptions, splitFile } from "../src/core/index.js";
 import { DELAY, FRAME_MS, createLockstep } from "../src/core/lockstep.js";
 import { DEALT } from "../src/core/session.js";
-import { heldOf } from "../src/core/line.js";
+import { DIFFERENT, heldOf } from "../src/core/line.js";
 import { shelved } from "../src/core/match.js";
 import { inch } from "../src/games/inch/rules.js";
 import { LIVE_ADDRESSES } from "./config.js";
 import { makeLink, newId, readLink } from "./link.js";
-import { PARTS, PRIVACY, canLive, splitName } from "./livelink.js";
+import { PARTS, PRIVACY, ROOM_PRIVACY, canLive, splitName } from "./livelink.js";
+import { lineFor, roomsAt } from "./rooms.js";
+import { relayLive } from "./roomlive.js";
 import { saveTo } from "./bridge.js";
 import { $, el, sheet, toast } from "./table.js";
 import { useInviter, useNet } from "./inchlive.js";
@@ -29,7 +33,7 @@ const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
 const STYLE = { classic: "Traditional", ours: "Capo, The Ink Dries", custom: "Custom" }, MAP = { world: "the world map", continents: "a map of continents", islands: "a map of islands" }, RIVAL = { gentle: "gentle", even: "normal", hard: "hard" };
 const about = (o) => `${STYLE[o.style] || "Real time"}${o.style === "ours" ? "" : `, on ${MAP[o.map] || o.map}, ${o.nations} nations`}, ${RIVAL[o.rivals] || o.rivals} rivals.`;
 
-let T = null, game = null, wire = null, driver = 0, budget = 0, last = 0, hand = null, shown = "";
+let T = null, game = null, wire = null, driver = 0, budget = 0, last = 0, hand = null, shown = "", rooms = null;
 const useNetLine = () => (game ? handle(game).line() : "");
 /** This browser's side in the live game with this seed, kept so a game brought back after a reload is played from the right seat. */
 const keepSide = (seed, side) => { try { localStorage.setItem(SIDE_KEY, JSON.stringify({ seed, side })); } catch { /* the seat is then asked of the other browser */ } };
@@ -99,8 +103,9 @@ function end() {
   game?.lock?.detach();
   if (!w) return;
   clearTimeout(w.timer);
+  try { w.room?.close(); } catch { /* already closed */ }
   try { w.dc?.close(); } catch { /* already closed */ }
-  try { w.pc.close(); } catch { /* already closed */ }
+  try { w.pc?.close(); } catch { /* already closed */ }
 }
 /** Four frames a second, by this browser's clock; a frame the other side has not answered waits, and a short backlog is caught up. */
 function drive() {
@@ -214,7 +219,81 @@ async function invite() {
   named.append(el("span", "The reply from your friend"), reply);
   say.textContent = g.seed ? "Send this invitation to your friend. Opening it brings their browser back into this game; their reply joins you again." : `Send this invitation to your friend: ${about(g.options)} Opening it on their side makes a reply link; when it comes back, open it or paste it here. The map is dealt by both browsers once you are joined.`;
   box.append(...copyRow(url, "invitation"), named, button("Join", "main", () => answered(reply.value, status)), status, el("small", spoken(PRIVACY)), el("small", FAIR_RT));
+  if (rooms) { // the room server: a room code instead of the invitation and the reply
+    box.append(button("Use a room code instead", "quiet", () => roomInvite(g)));
+    if (!g.seed) box.append(...joinRow());
+  }
   listen(status);
+}
+
+// ---- by room code (server/worker/): the same lockstep, through the room's relay ----
+/** Sit at a room's table and run this game's lockstep through its relay, from the moment the friend is there. */
+function seatRoom(g, code, peer, say) {
+  const w = { open: false, timer: 0, waiting: false, room: null };
+  wire = w;
+  w.room = relayLive(rooms, code, {
+    peer,
+    live: {
+      attach: (out) => {
+        if (wire !== w) return;
+        w.open = true;
+        useNet(handle(g));
+        lockFor(g).attach(out);
+        closeSheet();
+        drive();
+        toast("Joined: your browsers talk through the room.");
+        T.refresh();
+      },
+      receive: (x) => {
+        if (wire !== w || !g.lock) return;
+        try { g.lock.receive(x); } catch (err) { if (!(err instanceof Refusal)) throw err; end(); stopped(`${cap(err.message)}.`); }
+      },
+      detach: () => { if (wire === w && w.open) dropped(); },
+    },
+    on: { closed: (reason) => { if (wire !== w) return; if (w.open) dropped(); else { end(); say.textContent = `${cap(reason)}.`; } } },
+  });
+  say.textContent = "Waiting for your friend at the room's table...";
+}
+/** Make a room for this game: the friend joins with its code. It offers only the version this game is played in. */
+async function roomInvite(g) {
+  end();
+  const box = el("div", undefined, "stack"), say = el("p", "Making a room...");
+  box.append(say);
+  sheet("Play live by room code", box, "Not now");
+  const rules = g.rules || inch;
+  let room;
+  try { room = await rooms.create({ game: inch.id, line: lineFor(inch.id, rules.version), options: g.options, roles: g.seat === 0 ? ["host", "friend"] : ["friend", "host"], mode: "live" }); } catch (e) { say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : "The room could not be made."; return; }
+  const code = el("p", room.code, "code");
+  code.setAttribute("aria-label", `Room code ${room.code.split("").join(" ")}`);
+  box.append(el("p", g.seed ? "Tell your friend this room code. They type it under Play live with a friend, in this game." : `Tell your friend this room code: ${about(g.options)} They open An Inch of Ink, choose Play live with a friend, and type it.`), code, ...copyRow(room.code, "room code"), el("small", ROOM_PRIVACY), el("small", FAIR_RT));
+  seatRoom(g, room.code, 1 - g.seat, say);
+}
+/** Where a friend types the room code they were given. */
+function joinRow(code = "") {
+  const input = el("input"), status = el("p", "", "line"), row = el("div", undefined, "go");
+  input.type = "text"; input.autocomplete = "off"; input.spellcheck = false; input.maxLength = 8; input.placeholder = "Room code"; input.value = code; input.setAttribute("aria-label", "Room code from your friend");
+  row.append(input, button("Join the room", "quiet", () => joinRoom(input.value, status)));
+  return [el("p", "Or join your friend's room: type the room code they give you."), row, status];
+}
+/** Join a friend's room. Versions that cannot be shared are refused with the live link's words. */
+async function joinRoom(text, status) {
+  if (!rooms) return;
+  status.textContent = "Joining...";
+  let r, rules, options;
+  try {
+    r = await rooms.join(text, "", { game: inch.id });
+    rules = rulesAt(r.version);
+    if (!rules) throw new Refusal("version", DIFFERENT);
+    options = readOptions(rules, r.options);
+    if (options.people !== 2) throw new Refusal("live", "that room is not for a live game");
+  } catch (e) { if (!(e instanceof Refusal)) throw e; status.textContent = e.message.startsWith(DIFFERENT) ? e.message : `${cap(e.message)}.`; return; }
+  const side = r.seat === 0 ? "host" : "guest", same = game && game.seed && game.seat === r.seat && T.match === game.m && !game.alone && !game.lock?.stopped && canon(game.options) === canon(options);
+  end();
+  if (!same) game = { id: `room-${r.code}`, side, seat: r.seat, options, seed: null, m: null, lock: null, alone: false, rules };
+  const box = el("div", undefined, "stack"), say = el("p", "");
+  box.append(say, el("small", ROOM_PRIVACY), el("small", FAIR_RT));
+  sheet("Play live by room code", box, "Not now");
+  seatRoom(game, r.code, 1 - r.seat, say);
 }
 /** The reply has come back: join, or say so if no path is found. */
 async function answered(text, status) {
@@ -255,6 +334,8 @@ async function readInvite(i, o) {
 }
 /** A page opened from an invitation. One for a game already open in another tab of this browser is handed to that tab. */
 async function arrive(hash) {
+  const r = String(hash).match(/^#r=([2-9BCDFGHJKLMNPQRSTVWXZ]{6})$/i); // a room code in the address: offer to join it
+  if (r && rooms) { history.replaceState(null, "", location.pathname + location.search); const box = el("div", undefined, "stack"); box.append(...joinRow(r[1].toUpperCase())); sheet("Join your friend's room", box); return; }
   const m = String(hash).match(/^#i=([\w-]{12,60000})&o=([\w-]{12,60000})/);
   if (!m) return;
   history.replaceState(null, "", location.pathname + location.search);
@@ -303,8 +384,9 @@ async function reply(inv, box) {
  * Wires live play into the real-time table: the panel's invitation, invitations arriving by link or from another tab, and the
  * live table for a game for two brought back by Continue or a saved file (played from the seat this browser had).
  */
-export function inchPlay(table) {
+export function inchPlay(table, { roomServer = roomsAt() } = {}) {
   T = table;
+  rooms = roomServer;
   useInviter(() => invite());
   addEventListener("hashchange", () => arrive(location.hash));
   if (typeof BroadcastChannel === "function") {

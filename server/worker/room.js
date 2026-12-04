@@ -8,14 +8,33 @@
 // Kept, and nothing more: the room's settings, the moves, a digest of each seat's key and of the password, and a push
 // subscription for a seat that asked for notices (deleted when the game ends, when the seat turns notices off, or with
 // the room). No internet address, no name, no time beyond the last move. The room deletes itself when its keeping time ends.
+//
+// The shared line (src/core/line.js): a page that makes a room sends every version of the game it holds, with their rules hashes,
+// as a live greeting does. The room keeps the versions the page and the worker both hold, and opens the newest. A page that joins
+// sends its own list: the room runs the newest version all three hold (moving to it while no move is made), or refuses with the
+// live link's own words. The room also carries the table's needs (src/core/needs.js), for the joining page's gate. In a live room
+// the two pages then run the live exchange itself (src/core/session.js, or lockstep.js in real time) through the room's relay:
+// its greeting, its state-hash checkpoints and a split all pass as they do over a direct connection, unread by the room.
 import { Refusal, canon, chance, deepFreeze, fingerprint, readOptions, seedState } from "../../src/core/index.js";
-import { GAMES } from "./games.js";
+import { listOf, newestShared, rulesDiffer } from "../../src/core/line.js";
+import { readNeeds } from "../../src/core/needs.js";
+import { GAMES, heldIn } from "./games.js";
 import { notify } from "./push.js";
 import { BOTS, HEX, KEEP, MODES, MOST, No, ROLES, SIGNALS, SOCKET_RATE, TOKEN, WIRE, answer, body, clock, digest, parse, readSubscription, refuse, same, secret, tokenOf, whole } from "./wire.js";
 
 const CHUNK = 64; // moves kept in one stored row, so a move costs two row writes (its row, and the head with the table), not a growing list
 const row = (k) => `m:${String(k).padStart(4, "0")}`;
 const HOUR = 3600000, MOST_MOVES = 20000;
+const workerWords = (game, version) => `the worker has version ${game.version} of ${game.id} and the page has ${String(version).slice(0, 20)}: reload the page, or wait for the worker to be updated`;
+/** A table's options read under another version of its game, as src/core/session.js does: what that version lacks must stand at its normal value. */
+function carry(from, to, options) {
+  const o = {};
+  for (const [k, v] of Object.entries(options)) {
+    if (Object.hasOwn(to.options, k)) o[k] = v;
+    else if (canon(v) !== canon(from.options[k]?.normal)) throw new No(409, "option", `option "${k}" is not in version ${to.version}`);
+  }
+  return readOptions(to, o);
+}
 
 /**
  * The game as the room holds it: the position and the dice state, kept beside the moves after every move, so a room
@@ -111,9 +130,20 @@ export class Room {
 
   async create(code, b) {
     if (await this.load()) throw new No(409, "taken", "that code is in use");
-    const game = this.games.find((g) => g.id === b.game);
+    let game = this.games.find((g) => g.id === b.game);
     if (!game) throw new No(400, "game", "this worker does not have that game");
-    if (b.version !== game.version) throw new No(409, "version", `the worker has version ${game.version} of ${game.id} and the page has ${String(b.version).slice(0, 20)}: reload the page, or wait for the worker to be updated`);
+    // the line: a page that sends its versions gets the newest one it and the worker both hold; an older page names one version
+    let held = null, own = null;
+    if (b.held !== undefined || b.rules !== undefined) {
+      const ours = heldIn(this.games, game.id), theirs = listOf(b);
+      held = ours.filter((v) => v.hash && theirs.some((t) => t.version === v.version && t.hash === v.hash));
+      const top = newestShared(held, theirs);
+      if (!top) throw new No(409, "version", workerWords(game, b.version));
+      game = this.games.find((g) => g.id === game.id && String(g.version) === top.version);
+      own = { version: String(b.version ?? top.version).slice(0, 20), hash: typeof b.rules === "string" && HEX.test(b.rules) ? b.rules : null };
+    } else if (b.version !== game.version) throw new No(409, "version", workerWords(game, b.version));
+    const needs = b.needs === undefined || b.needs === null ? [] : readNeeds(b.needs);
+    if (!needs) throw new No(400, "needs", "that is not a list of needs");
     if (!MODES.includes(b.mode)) throw new No(400, "mode", `a room is ${MODES.join(" or ")}`);
     const pass = b.pass ?? "";
     if (pass !== "" && !HEX.test(pass)) throw new No(400, "password", "that is not a password digest");
@@ -126,7 +156,7 @@ export class Room {
     const roles = b.roles;
     if (!Array.isArray(roles) || roles.length !== match.options.seats || !roles.every((r) => ROLES.includes(r)) || roles.filter((r) => r === "host").length !== 1) throw new No(400, "roles", "each seat needs a role, and exactly one seat is the host's");
     const host = roles.indexOf("host"), token = secret(), now = clock.now();
-    const meta = { wire: WIRE, code, game: game.id, version: game.version, options: match.options, seed, roles: [...roles], mode: b.mode, made: now, ended: 0, pass: pass ? await digest(`${code}|${pass}`) : "", keys: roles.map(() => null) };
+    const meta = { wire: WIRE, code, game: game.id, version: game.version, options: match.options, seed, roles: [...roles], mode: b.mode, made: now, ended: 0, pass: pass ? await digest(`${code}|${pass}`) : "", keys: roles.map(() => null), held, own, needs };
     meta.keys[host] = await digest(token);
     this.head = { n: 0, at: now, position: match.position, dice: match.dice };
     await this.ctx.storage.put({ room: meta, head: this.head });
@@ -148,13 +178,41 @@ export class Room {
         throw new No(403, "password", "that is not this room's password");
       }
     }
+    if (b.game !== undefined && b.game !== meta.game) throw new No(409, "game", "that room is for another game");
     const seat = meta.roles.findIndex((r, i) => r === "friend" && !meta.keys[i]);
     if (seat < 0) throw new No(409, "full", "every seat in this room is taken");
+    if (meta.held && (b.held !== undefined || b.rules !== undefined || b.version !== undefined)) await this.agree(b);
     const token = secret();
     meta.keys[seat] = await digest(token);
     await this.ctx.storage.put("room", meta);
-    this.tell({ t: "seats", taken: meta.keys.map((k) => !!k) });
+    this.tell({ t: "seats", taken: meta.keys.map((k) => !!k), version: meta.version, options: meta.options });
     return answer(200, { token, ...this.view(seat) });
+  }
+
+  /**
+   * A page joins: the newest version it, the host's page and the worker all hold. Before any move the room moves to it; after one,
+   * only the version begun in will do. None shared: refused with the live link's words (src/core/line.js), from the joiner's side.
+   */
+  async agree(b) {
+    const meta = this.meta, theirs = listOf(b), can = this.moves.length ? meta.held.filter((v) => v.version === meta.version) : meta.held;
+    const pick = newestShared(can, theirs);
+    if (!pick) {
+      const game = this.games.find((g) => g.id === meta.game && g.version === meta.version) || { id: meta.game, version: meta.version };
+      throw new No(409, "version", rulesDiffer({ version: b.version, hash: b.rules }, meta.own || {}) || workerWords(game, b.version));
+    }
+    if (pick.version === meta.version) return;
+    const from = this.match?.game, to = this.games.find((g) => g.id === meta.game && String(g.version) === pick.version);
+    if (!from || !to) throw new No(409, "version", "this room was made with rules the worker no longer has");
+    let match;
+    try { match = Table.open(to, deepFreeze(carry(from, to, meta.options)), meta.seed); } catch (e) {
+      if (e instanceof Refusal) throw new No(409, e.code, e.message);
+      throw e;
+    }
+    meta.version = to.version;
+    meta.options = match.options;
+    this.match = match;
+    this.head = { n: 0, at: clock.now(), position: match.position, dice: match.dice };
+    await this.ctx.storage.put({ room: meta, head: this.head });
   }
 
   /** The seat a key opens, or a refusal. */
@@ -169,7 +227,7 @@ export class Room {
   /** What a seat sees: everything about the table, nothing about the other people. */
   view(seat) {
     const m = this.meta, match = this.match;
-    return { wire: WIRE, code: m.code, game: m.game, version: m.version, options: m.options, seed: m.seed, roles: m.roles, mode: m.mode, seat, moves: this.moves, turn: match ? match.turn : null, result: match ? match.result : null, playable: !!match, here: this.here(), taken: m.keys.map((k) => !!k), notice: !!this.env.VAPID_PUBLIC };
+    return { wire: WIRE, code: m.code, game: m.game, version: m.version, options: m.options, seed: m.seed, roles: m.roles, mode: m.mode, needs: m.needs || [], held: m.held || null, seat, moves: this.moves, turn: match ? match.turn : null, result: match ? match.result : null, playable: !!match, here: this.here(), taken: m.keys.map((k) => !!k), notice: !!this.env.VAPID_PUBLIC };
   }
 
   /** Check one move by the rules, keep it, and tell the table. n is the move's place in the list. */
@@ -291,12 +349,16 @@ export class Room {
     if (!this.allow(ws)) { try { ws.close(1008, "too many messages"); } catch { /* gone */ } return; }
     return this.run(async () => {
       let msg;
-      try { msg = parse(typeof data === "string" ? data : "", MOST.socket); } catch (e) { return this.send(ws, { t: "refused", error: e.code, message: e.message }); }
+      try {
+        msg = parse(typeof data === "string" ? data : "", MOST.relay);
+        if (msg.t !== "relay" && data.length > MOST.socket) throw new No(413, "size", "that message is too large");
+      } catch (e) { return this.send(ws, { t: "refused", error: e.code, message: e.message }); }
       const me = ws.deserializeAttachment() || { seat: -1 };
       try {
         if (msg.t === "ping") return this.send(ws, { t: "pong" });
         if (me.seat < 0) return await this.hello(ws, msg);
         if (msg.t === "signal") return this.signal(ws, me.seat, msg);
+        if (msg.t === "relay") return this.relay(me.seat, msg);
         if (msg.t === "move") { await this.play(me.seat, msg.n, msg.move); return; }
         throw new No(400, "what", "the room does not know that message");
       } catch (e) {
@@ -327,6 +389,15 @@ export class Room {
     const to = this.ctx.getWebSockets().filter((s) => (s.deserializeAttachment() || {}).seat === msg.to);
     if (!to.length) throw new No(404, "away", "that seat is not at the table");
     for (const s of to) this.send(s, { t: "signal", from, kind: msg.kind, data: msg.data });
+  }
+
+  /** Pass one message of the live exchange to one seat, in order, whole and unread: the relay when no direct path opens. */
+  relay(from, msg) {
+    if (this.meta.mode !== "live") throw new No(409, "mode", "only a live room passes live play on");
+    if (!whole(msg.to, 0, this.meta.roles.length - 1) || msg.to === from || typeof msg.data !== "string" || msg.data.length > MOST.relay) throw new No(400, "relay", "that is not a message this room can pass on");
+    const to = this.ctx.getWebSockets().filter((s) => (s.deserializeAttachment() || {}).seat === msg.to);
+    if (!to.length) throw new No(404, "away", "that seat is not at the table");
+    for (const s of to) this.send(s, { t: "relay", from, data: msg.data });
   }
 
   async webSocketClose(ws, code) {

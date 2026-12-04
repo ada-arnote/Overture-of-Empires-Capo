@@ -5,11 +5,15 @@
 // reached only after a player asks for live play. If no direct path is found, nothing is lost: the game goes on by links.
 // The rules of the exchange (dealing, salted dice, checks, catching up) are in src/core/session.js.
 // When the two games part (their fingerprints differ), the table stops for good and both records are saved for the maker.
+// Once the owner has set a room server (PLAY_ADDRESSES in site/config.js; server/worker/), a room code can stand in for the two
+// links: the same session runs through the room's relay (site/roomlive.js), with the same greeting, checks and words.
 import { Refusal, SPLIT, createMatch, createSession, openSave, packGame, splitFile } from "../src/core/index.js";
 import { DIFFERENT } from "../src/core/line.js";
 import { saveTo } from "./bridge.js";
 import { LIVE_ADDRESSES } from "./config.js";
 import { makeLink, readLink } from "./link.js";
+import { lineFor, roomsAt } from "./rooms.js";
+import { relayLive } from "./roomlive.js";
 import { say as spoken } from "./words.js";
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, PART = 3000, HAND = "capo-live-reply", MOST = 2000000;
@@ -41,6 +45,7 @@ export const PARTS = { GATHER, HAND, OPEN, blobOf, gathered, secret, squeeze, un
 export const PRIVACY = "Live play joins your browser straight to your friend's. To find the way, each browser asks a public address service (stun.cloudflare.com) for its own internet address; nothing about the game goes there. Your friend's browser sees your internet address, and the invitation and the reply carry it, so send them only to the person you play with.";
 /** The name of a split's save: the game, then where it parted. */
 export const splitName = (key, at) => `${key}-split-at-${at}`;
+export const ROOM_PRIVACY = "A room code joins your browser to your friend's through the room server this site names. The room passes every message of the game on and reads none of them. It keeps the room, its moves and a digest of each seat's key, never your internet address or a name, and deletes them a day after the last visit.";
 export const FAIR = "Every move is checked by the rules in both browsers, and nobody can peek at the dice: each roll is drawn from secrets of both browsers, shown only after the move is sent. Both browsers hold the whole game, so among friends all is well, but a changed browser could see hidden cards.";
 
 /**
@@ -48,7 +53,7 @@ export const FAIR = "Every move is checked by the rules in both browsers, and no
  * allowed(): the gate's answer for playing this game live here (gate hook, site/target.js); without it, always yes.
  * Returns what table.js asks: arrive(hash), begun(), box(), and T.live: on(), waits(seat), salt(move, n).
  */
-export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allowed = () => true }) {
+export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allowed = () => true, rooms = roomsAt() }) {
   const sessions = new Map(); // by link id: a session outlives a dropped connection, so promised secrets stay promised
   const parted = new Set(); // link ids whose two games parted: no more live play, nor links, for them here
   let wire = null, offerIn = null, chain = Promise.resolve(), hand = null, shaky = 0;
@@ -96,8 +101,9 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
     clearTimeout(shaky);
     if (!w) return;
     w.session?.detach();
+    try { w.room?.close(); } catch { /* already closed */ }
     try { w.dc?.close(); } catch { /* already closed */ }
-    try { w.pc.close(); } catch { /* already closed */ }
+    try { w.pc?.close(); } catch { /* already closed */ }
   }
   /** No live table: say why, and carry on by links. */
   function fallback(why) {
@@ -143,15 +149,80 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
       if (wire !== w || typeof e.data !== "string" || e.data.length > MOST) return;
       let x;
       try { x = JSON.parse(e.data); } catch { return; }
-      const was = w.session.up();
-      try {
-        w.session.receive(x);
-        // the games parted: the other side's record comes in a moment, or not at all (an older copy); keep this side's then
-        if (w.session.parting && !w.part) w.part = setTimeout(() => { if (wire === w) w.session.detach(); }, PART);
-        if (!was && w.session.up()) { toast(spoken(`Live with ${other()}: your browsers are joined directly.`)); T.refresh(); } // both sides now stand at the same move
-      } catch (err) { if (!(err instanceof Refusal)) throw err; end(); fallback("The other browser sent something the rules do not allow, so live play stopped."); }
+      heard(w, x);
     };
     dc.onclose = () => { if (wire === w && w.open) dropped(); };
+  }
+  /** One message of the live exchange, from a data channel or a room's relay. */
+  function heard(w, x) {
+    const was = w.session.up();
+    try {
+      w.session.receive(x);
+      // the games parted: the other side's record comes in a moment, or not at all (an older copy); keep this side's then
+      if (w.session.parting && !w.part) w.part = setTimeout(() => { if (wire === w) w.session.detach(); }, PART);
+      if (!was && w.session.up()) { toast(spoken(w.room ? `Live with ${other()}: your browsers are joined through the room.` : `Live with ${other()}: your browsers are joined directly.`)); T.refresh(); } // both sides now stand at the same move
+    } catch (err) { if (!(err instanceof Refusal)) throw err; end(); fallback("The other browser sent something the rules do not allow, so live play stopped."); }
+  }
+
+  // ---- by room code (server/worker/): the same session, through the room's relay ----
+  const roomy = () => !!rooms && fits() && allowed() && !parted.has(T.link.id);
+  const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
+  /** What a room is told of this table's line: a game begun keeps its version; one not yet begun offers every version held. */
+  const lineNow = () => (T.match.list.length ? lineFor(G.game.id, T.match.game.version) : lineFor(G.game.id));
+  /** Sit at the room's table and run this game's session through its relay, from the moment the other person is there. */
+  function seatAt(code, box, say) {
+    end();
+    const peer = sideOf() === "host" ? T.link.roles.indexOf("friend") : T.link.roles.indexOf("host"), id = T.link.id;
+    const w = { id, open: false, session: null, timer: 0, part: 0, room: null };
+    wire = w;
+    w.room = relayLive(rooms, code, {
+      peer,
+      live: {
+        attach: (out) => {
+          if (wire !== w) return;
+          w.open = true;
+          w.session = sessionFor(id);
+          w.session.start(T.match);
+          w.session.attach(out);
+          closeSheet();
+        },
+        receive: (x) => { if (wire === w && w.session) heard(w, x); },
+        detach: () => { if (wire === w && w.open) dropped(); },
+      },
+      on: { closed: (reason) => { if (wire !== w) return; if (w.open) dropped(); else { end(); say.textContent = `${cap(reason)}.`; } } },
+    });
+    say.textContent = `Waiting for ${other()} at the room's table...`;
+    box.append(button("Play by links instead", "quiet", () => { end(); closeSheet(); }));
+  }
+  /** The host makes a room for this game and tells the code. */
+  async function byRoom() {
+    if (!roomy() || sideOf() !== "host") return;
+    end();
+    const box = el("div", undefined, "stack"), say = el("p", "Making a room...");
+    box.append(say);
+    sheet("Play live by room code", box, "Not now");
+    let room;
+    try { room = await rooms.create({ game: G.game.id, line: lineNow(), needs: T.link.needs || [], options: T.match.options, roles: T.link.roles, mode: "live", password: T.link.pass || "" }); } catch (e) { say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : "The room could not be made. Play goes on by links."; return; }
+    const code = el("p", room.code, "code");
+    code.setAttribute("aria-label", `Room code ${room.code.split("").join(" ")}`);
+    box.append(el("p", `Tell ${other()} this room code. They type it in Link play, in this same game.`), code, ...copyRow(room.code, "room code"), el("small", ROOM_PRIVACY));
+    seatAt(room.code, box, say);
+  }
+  /** The friend joins the host's room with its code; versions that cannot be shared are refused with the live link's words. */
+  async function joinRoom(text, status) {
+    if (!roomy() || sideOf() === "host") return;
+    let room;
+    status.textContent = "Joining...";
+    try { room = await rooms.join(text, T.link.pass || "", { game: G.game.id, line: lineNow() }); } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      if (e.message.startsWith(DIFFERENT)) { fallback(e.message); return; }
+      status.textContent = `${cap(e.message)}.`;
+      return;
+    }
+    const box = el("div", undefined, "stack"), say = el("p", "");
+    box.append(say, el("small", ROOM_PRIVACY));
+    sheet("Play live by room code", box, "Not now");
+    seatAt(room.code, box, say);
   }
   function fresh() {
     end();
@@ -290,11 +361,17 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
     box() {
       if (!T.link || T.demo) return [];
       if (parted.has(T.link.id)) return [el("p", SPLIT)];
-      if (on()) return [el("p", spoken(`Live with ${other()}: your browsers are joined directly, and every move goes across at once.`)), button("Leave live play", "quiet", () => { end(); closeSheet(); fallback("You left live play."); })];
+      if (on()) return [el("p", spoken(wire.room ? `Live with ${other()}: your browsers are joined through the room, and every move goes across at once.` : `Live with ${other()}: your browsers are joined directly, and every move goes across at once.`)), button("Leave live play", "quiet", () => { end(); closeSheet(); fallback("You left live play."); })];
       if (!fits()) return T.realtime() ? [el("p", "Live play is for games by turns. A game on the clock goes by links for now.")] : [];
       if (!allowed()) return []; // gate hook
-      if (!canLive()) return [el("p", spoken("This browser cannot play live."))];
-      return [el("p", spoken(`Play live: join your browser straight to ${other()}'s, so every move goes across at once. ${FAIR}`)), button("Play live", "quiet", invite)];
+      const byCode = !roomy() ? [] : sideOf() === "host" ? [button("Play live by room code", "quiet", byRoom)] : (() => {
+        const input = el("input"), status = el("p", "", "line"), row = el("div", undefined, "go");
+        input.type = "text"; input.autocomplete = "off"; input.spellcheck = false; input.maxLength = 8; input.placeholder = "Room code"; input.setAttribute("aria-label", `Room code from ${other()}`);
+        row.append(input, button("Join the room", "quiet", () => joinRoom(input.value, status)));
+        return [el("p", `Or join ${other()}'s room: type the room code they give you.`), row, status];
+      })();
+      if (!canLive()) return [...(byCode.length ? byCode : [el("p", spoken("This browser cannot play live."))])];
+      return [el("p", spoken(`Play live: join your browser straight to ${other()}'s, so every move goes across at once. ${FAIR}`)), button("Play live", "quiet", invite), ...byCode];
     },
   };
 }

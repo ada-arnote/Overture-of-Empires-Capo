@@ -12,7 +12,7 @@ import { banners } from "../src/games/banners/rules.js";
 import { choose as bannersBot } from "../src/games/banners/bot.js";
 import { playScript, stones } from "./fixtures/stones.js";
 import { Namespace, browserSocket, install } from "./fixtures/workerd.js";
-import { KEEP, ROOM, SAVE, clock } from "../server/worker/wire.js";
+import { KEEP, ROOM, SAVE, SOCKET_RATE, clock } from "../server/worker/wire.js";
 import { lock, notify, vapid } from "../server/worker/push.js";
 import { Limiter } from "../server/worker/limit.js";
 import { PLAY_ADDRESSES } from "../site/config.js";
@@ -78,7 +78,11 @@ test("health says what the worker serves, to anyone; everything else only to its
   const h = await w.ask("GET", "/health", undefined, { origin: "" });
   assert.equal(h.status, 200);
   assert.match(h.body.games.banners, /^\d+$/); // whatever the rules version is today
-  assert.deepEqual(h.body, { ok: true, wire: 1, games: { stones: "1", banners: h.body.games.banners }, notice: false, relay: "room" });
+  const { line, rules, ...rest } = h.body;
+  assert.deepEqual(rest, { ok: true, wire: 1, games: { stones: "1", banners: h.body.games.banners }, notice: false, relay: "room" });
+  assert.match(line, /^[0-9a-f]{64}$/, "the shared line it was built from");
+  assert.deepEqual(rules.stones, { version: "1", hash: null, held: [{ version: "1", hash: null }] }, "a game the line does not name has no hash");
+  assert.equal(rules.banners.version, h.body.games.banners);
   assert.equal((await w.ask("POST", "/rooms", {}, { origin: "" })).body.error, "origin");
   assert.equal((await w.ask("POST", "/rooms", {}, { origin: "https://elsewhere.example" })).status, 403);
   const pre = await worker.fetch(new Request(`${BASE}/rooms`, { method: "OPTIONS", headers: { origin: SITE } }), w.env);
@@ -277,7 +281,7 @@ test("sockets that do not say who they are, speak another version, or talk too f
   assert.equal((await sit(w, r.code, "y".repeat(24))).ws.shut?.code, 4003);
   assert.equal((await sit(w, r.code, r.keys[0], 2)).ws.shut?.code, 4009);
   const fast = await sit(w, r.code, r.keys[0]);
-  for (let i = 0; i < 110; i++) fast.ws.send('{"t":"what"}');
+  for (let i = 0; i < SOCKET_RATE[0] + 10; i++) fast.ws.send('{"t":"what"}');
   await w.settle();
   assert.equal(fast.ws.shut?.code, 1008);
   assert.equal((await sit(w, "BCDFGH", r.keys[0])).ws.shut?.code, 1006, "no room, no socket");
