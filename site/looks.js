@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The launcher's looks (docs/plans/launcher-ui.md sections 3 to 5, ruling 164): sixteen looks, each with a light and a dark
-// ground, eleven named colours, a row of ready accents per look and ground, the contrast check and its fix, the theme file,
-// and the settings record kept through the bridge (prefs.get and prefs.set). A look changes the launcher only, never a
+// The launcher's looks (docs/plans/launcher-ui.md sections 3 to 5, ruling 164; docs/plans/launcher-themes.md, ruling 167):
+// five themes and the sixteen Classic looks, each with a light and a dark set and a Dim tone worked out from the dark,
+// eleven named colours, a row of ready accents per look and tone, presets, the contrast check and its fix, the theme file,
+// the record (version 2: density, corners, text size, side panel) and its mend, three "My theme" slots, and the settings
+// records kept through the bridge (prefs.get and prefs.set). A look changes the launcher only, never a
 // game's pages, a save, a link or a replay. The website keeps its one look: startLook does nothing where there is no prefs.
 // Nothing here touches the page when imported, so the gate (tools/check.mjs) and the tests read it as plain data.
 
@@ -11,8 +13,8 @@ export const TOKENS = Object.freeze(["ground", "surface", "raised", "ink", "mute
 export const NAMES = Object.freeze({ ground: "Ground", surface: "Surface", raised: "Raised", ink: "Ink", muted: "Muted ink", accent: "Accent", accentInk: "Accent ink", focus: "Focus", danger: "Danger", success: "Success", line: "Line" });
 /** The 17 checked pairs: [text or mark, what it sits on, the bar]. Line has no bar: it is decoration. */
 export const PAIRS = Object.freeze([["ink", "ground", 4.5], ["ink", "surface", 4.5], ["ink", "raised", 4.5], ["muted", "ground", 4.5], ["muted", "surface", 4.5], ["muted", "raised", 4.5], ["accent", "ground", 4.5], ["accent", "surface", 4.5], ["accent", "raised", 4.5], ["accentInk", "accent", 4.5], ["focus", "ground", 3], ["focus", "surface", 3], ["focus", "raised", 3], ["danger", "ground", 4.5], ["danger", "surface", 4.5], ["success", "ground", 4.5], ["success", "surface", 4.5]].map((p) => Object.freeze(p)));
-/** The five layouts shipped first (ruling 164.7), by key and name. */
-export const LAYOUTS = Object.freeze([["rail", "Side Rail"], ["tabs", "Banner Row"], ["tiles", "Trunk of Tiles"], ["split", "Split Desk"], ["ledger", "Quartermaster's Ledger"]].map((l) => Object.freeze(l)));
+/** The layouts a record may name, by key and name: the five shipped first (ruling 164.7) and the three of ruling 167.4. */
+export const LAYOUTS = Object.freeze([["rail", "Side Rail"], ["tabs", "Banner Row"], ["tiles", "Trunk of Tiles"], ["split", "Split Desk"], ["ledger", "Quartermaster's Ledger"], ["hall", "Hall and Rooms"], ["grid", "Gallery Wall"], ["pins", "Pin Board"]].map((l) => Object.freeze(l)));
 
 // Type: only fonts the project ships (Tent Roman, Spectral, Atkinson Hyperlegible) and the system's own faces.
 const TENT = '"Tent Roman", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
@@ -24,9 +26,13 @@ const SYS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 export const FONTS = Object.freeze(["Tent Roman", "Spectral", "Atkinson Hyperlegible", "Iowan Old Style", "Palatino Linotype", "Palatino", "Georgia", "Times New Roman", "Segoe UI", "system-ui", "-apple-system", "Roboto", "sans-serif", "serif", "ui-monospace", "Cascadia Mono", "Consolas", "Liberation Mono", "Menlo", "monospace"]);
 
 const T = (s) => Object.freeze(Object.fromEntries(s.split(" ").map((h, i) => [TOKENS[i], h])));
-const look = (o) => Object.freeze(o);
+/** A preset: a named bundle of tone, accent (a hue and saturation), density, corners and text size (plan 5.3). */
+const P = (name, o = {}) => Object.freeze({ name, tone: o.tone || "dark", hue: o.hue ? Object.freeze(o.hue) : null, density: o.density || "cozy", radius: o.radius || "look", scale: o.scale || 100 });
+// a Classic look: its group, its three layouts shown first, no presets, type at 100 per cent
+const look = (o) => Object.freeze({ group: "classic", lay: Object.freeze(["split", "rail", "ledger"]), presets: Object.freeze([]), size: 100, ...o, ...(o.presets ? { presets: Object.freeze(o.presets) } : {}), ...(o.lay ? { lay: Object.freeze(o.lay) } : {}) });
 
-/** The sixteen looks. The first ten are the mock-ups' (launcher-ui-mockups.html AES); the last six are new (ruling 164). */
+/** The twenty-one looks: the sixteen Classic ones (the first ten the mock-ups', launcher-ui-mockups.html AES; six more by
+ *  ruling 164), then the five themes of ruling 167, whose group is "new". The picker shows the five first. */
 export const LOOKS = Object.freeze([
   look({ key: "tent", name: "War Tent", home: "dark", spirit: "The commander's tent the game already lives in: deep canvas blue and pale steel.",
     fd: TENT, ft: SPEC, fu: ATK, r: 6, bw: 1, bs: "solid", sh: "none", hcase: "none", hls: "0", dur: ".15s",
@@ -77,10 +83,36 @@ export const LOOKS = Object.freeze([
   look({ key: "stones", name: "Border Stones", home: "light", spirit: "The marches between two realms: pale limestone, moss in the cracks, and lichen.",
     fd: TENT, ft: SPEC, fu: ATK, r: 3, bw: 1, bs: "dotted", sh: "none", hcase: "none", hls: ".01em", dur: ".15s",
     light: T("#e7e6df #f1f0ea #fbfaf6 #1f231c #4c5245 #3f5f2a #f7fbef #7a2f66 #a1251a #1f5f45 #bcbaa9"), dark: T("#1c1e1b #252823 #30332d #eeefe8 #c3c6b8 #b9d08f #18200a #f0a8e0 #ffb0a4 #9fdcc0 #4f5448") }),
+  /*THEMES: the five of ruling 167 (docs/plans/launcher-themes.md section 4), our own designs*/
+  look({ key: "muster", name: "Muster Hall", group: "new", home: "dark", spirit: "Where the company gathers: a rail of games, a list of places, the room, and who is at the table. Soft graphite and one sea-green.",
+    fd: SYS, ft: SYS, fu: SYS, r: 8, bw: 1, bs: "solid", sh: "none", hcase: "none", hls: "0", dur: ".15s", lay: ["hall", "rail", "ledger"],
+    presets: [P("Standing orders"), P("Night post", { tone: "dim", density: "compact", hue: [40, 0.8] }), P("Open doors", { tone: "light", radius: "round" })],
+    dark: T("#17191c #1e2125 #272b30 #eceef1 #b4bac3 #5fd4b8 #06231c #ffd166 #ffb0a6 #9fe0b0 #3a4047"), light: T("#eceef1 #f7f8f9 #ffffff #15181c #4a515b #0b6b58 #ffffff #8a4b00 #a8261b #1b6a3e #c3c9d1") }),
+  look({ key: "gallery", name: "Long Gallery", group: "new", home: "dark", spirit: "The library as a wall of pictures: big covers, a detail pane, near-black walls and saffron lettering.",
+    fd: ATK, ft: SYS, fu: SYS, r: 4, bw: 1, bs: "solid", sh: "0 4px 14px rgba(0,0,0,.35)", hcase: "uppercase", hls: ".08em", dur: ".15s", lay: ["grid", "shelf", "stage"],
+    presets: [P("Evening hang"), P("Sea room", { hue: [205, 0.7] }), P("Daylight", { tone: "light", radius: "square" })],
+    dark: T("#0f1012 #17181b #212327 #f3f3f1 #b9b8b3 #f2b84b #261a00 #8fd0ff #ffb0a6 #a3deb0 #3a3b40"), light: T("#f0efec #faf9f7 #ffffff #151515 #4e4c48 #7a5200 #ffffff #0b55a8 #a3221a #1c6438 #c9c6bf") }),
+  look({ key: "watchfire", name: "Watch Fire", group: "new", home: "dark", spirit: "A board of pinned cards, read at a glance and driven from the keyboard: blue-black, floating panels, one bright green.",
+    fd: SYS, ft: SYS, fu: SYS, r: 10, bw: 1, bs: "solid", sh: "0 6px 18px rgba(0,0,0,.4)", hcase: "none", hls: "0", dur: ".1s", lay: ["pins", "hall", "tabs"],
+    presets: [P("First watch", { density: "compact" }), P("Embers", { density: "compact", hue: [14, 0.85] }), P("Fog", { tone: "dim" })],
+    dark: T("#0b1114 #121a1e #1a252a #e8f1f0 #a9babb #b8ee5c #142400 #ff9fd0 #ffb0a6 #8fe3c4 #2f4046"), light: T("#e9efee #f5f8f7 #ffffff #0f1a1c #44575a #3c6a00 #ffffff #a3246e #a3221a #136650 #b9c8c8") }),
+  look({ key: "common", name: "Common Room", group: "new", home: "dark", spirit: "For the sofa and the big screen: large type, large targets, round corners, solid selection. Plum and violet.",
+    fd: ATK, ft: ATK, fu: ATK, r: 14, bw: 2, bs: "solid", sh: "none", hcase: "none", hls: "0", dur: ".18s", size: 107, lay: ["shelf", "tiles", "stage"],
+    presets: [P("By the fire"), P("Mint tea", { tone: "dim", hue: [150, 0.5] }), P("Sunday", { tone: "light", scale: 110 })],
+    dark: T("#18131f #211a2a #2c2338 #f1ecf7 #c0b6cf #c5a3ff #1c0f38 #ffe08a #ffb0a6 #a3e0b8 #453a57"), light: T("#efecf4 #f8f6fb #ffffff #19141f #4e4660 #5b34b0 #ffffff #8a4b00 #a3221a #1c6440 #c8c1d6") }),
+  look({ key: "faircopy", name: "Fair Copy", group: "new", home: "light", spirit: "The clean written copy: a light theme first, hairlines, room to breathe, a serif headline and one rose-red.",
+    fd: SPEC, ft: ATK, fu: ATK, r: 6, bw: 1, bs: "solid", sh: "none", hcase: "none", hls: "0", dur: ".12s", lay: ["rail", "grid", "split"],
+    presets: [P("First draft", { tone: "light" }), P("Blue pencil", { tone: "light", hue: [222, 0.7] }), P("Lamp copy", { tone: "dim", density: "compact" })],
+    dark: T("#161514 #1f1d1c #2a2826 #f2efec #bdb7b0 #ff9fbd #33061a #9fd4ff #ffb38f #a6dcae #403c38"), light: T("#f3f1ee #fbfaf8 #ffffff #1a1817 #524d48 #b3214f #ffffff #0b55a8 #9a3a00 #1c6438 #cdc7c0") }),
 ]);
 const BY_KEY = new Map(LOOKS.map((l) => [l.key, l]));
-/** A look by key, or War Tent. */
-export const lookOf = (key) => BY_KEY.get(key) || LOOKS[0];
+/** The default theme's key (ruling 167.3). */
+export const DEFAULT_LOOK = "muster";
+/** A look by key, or Muster Hall. */
+export const lookOf = (key) => BY_KEY.get(key) || BY_KEY.get(DEFAULT_LOOK);
+/** The picker's groups, in order: the five themes, then Classic (plan section 6). */
+export const GROUPS = Object.freeze([["new", "Themes"], ["classic", "Classic"]].map((g) => Object.freeze(g)));
+export const lookGroup = (g) => LOOKS.filter((l) => l.group === g);
 
 /* ---- colour maths (the mock-ups' and the style gate's formula: WCAG relative luminance) ---- */
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -165,20 +197,63 @@ export function fromAccent(hex, ground = "dark") {
   return fixAll(t);
 }
 
-/* ---- the ready accents: "more colour options" (ruling 164) ---- */
-/** Twelve inks and pigments of the game's world, as hue and saturation. */
+/* ---- the Dim tone (plan 5.2) ---- */
+const dims = new WeakMap();
+/** The Dim tone of a dark set: ground, surface, raised and line each 7.5 points lighter in HSL, hue and saturation kept,
+ *  then the fix. Worked out, never written, so it is checked like any tone. */
+export function dimOf(dark) {
+  if (dims.has(dark)) return dims.get(dark);
+  const t = { ...dark };
+  for (const k of ["ground", "surface", "raised", "line"]) { const [H, S, l] = hsl(t[k]); t[k] = unhsl(H, S, Math.min(1, l + 0.075)); }
+  const out = Object.freeze(fixAll(t));
+  if (Object.isFrozen(dark)) dims.set(dark, out);
+  return out;
+}
+/** The tones a record may draw on (system follows the system's light or dark). */
+export const TONES = Object.freeze(["dark", "dim", "light"]);
+/** A look's own colours on one tone: light, dim (worked out from the dark set) or dark. */
+export const tonesOf = (L, tone) => (tone === "light" ? L.light : tone === "dim" ? dimOf(L.dark) : L.dark);
+
+/* ---- the ready accents: "more colour options" (ruling 164; ruling 167.5 for the brighter row) ---- */
+/** Twelve inks and pigments of the game's world, as hue and saturation: the Classic looks' row. */
 export const PIGMENTS = Object.freeze([["Seal red", 355, 0.62], ["Rust", 18, 0.6], ["Saffron", 36, 0.75], ["Brass", 46, 0.55], ["Olive", 68, 0.42], ["Fern", 122, 0.38], ["Verdigris", 165, 0.45], ["Sea", 190, 0.55], ["Woad", 210, 0.55], ["Indigo", 232, 0.5], ["Heather", 275, 0.32], ["Tyrian", 320, 0.42]].map((p) => Object.freeze(p)));
+/** Eight brighter hues for the five themes (plan 5.2): the second row of ready accents. */
+export const SIGNALS = Object.freeze([["Sea green", 166, 0.58], ["Saffron", 40, 0.82], ["Lime", 82, 0.75], ["Sky", 205, 0.75], ["Violet", 262, 0.85], ["Rose", 340, 0.8], ["Coral", 14, 0.85], ["Mint", 150, 0.5]].map((p) => Object.freeze(p)));
+/** Black or white, whichever is stronger on a colour. One of the two always reaches 4.5 to 1. */
+export const inkOn = (c) => (ratio("#ffffff", c) > ratio("#000000", c) ? "#ffffff" : "#000000");
+const GROUND_KEYS = ["ground", "surface", "raised"];
+/** The nearest readable colour of the same hue: pushed lighter or darker until it stands out from all three grounds. */
+export function nearest(hex, tokens, need = 4.6) {
+  let a = HEX.test(hex) ? hex.toLowerCase() : tokens.accent;
+  for (let i = 0; i < 3; i++) for (const k of GROUND_KEYS) a = push(a, tokens[k], need);
+  return a;
+}
+/** A ready accent's colour from a hue and saturation on a tone, before it is pushed to stand out. */
+export const hueOn = (H, S, tone) => unhsl(H, S, tone === "light" ? 0.36 : 0.7);
+/** The accent control's readout (plan 5.6): the asked-for colour against ground, surface and raised, which of them fail,
+ *  the nearest readable colour of the same hue, and the ink that goes on it. */
+export function accentReadout(tokens, asked) {
+  const a = HEX.test(asked) ? asked.toLowerCase() : tokens.accent, ratios = GROUND_KEYS.map((k) => [k, ratio(a, tokens[k])]);
+  const bad = ratios.filter(([, r]) => r < 4.5).map(([k]) => k);
+  return { asked: a, ratios, bad, ok: !bad.length, nearest: bad.length ? nearest(a, tokens) : a, ink: inkOn(a) };
+}
+/** The tokens with a new accent: the nearest readable colour (or the colour as asked, with keep), black or white on it. */
+export function withAccent(tokens, hex, { keep = false } = {}) {
+  const accent = keep && HEX.test(hex) ? hex.toLowerCase() : nearest(hex, tokens);
+  return { ...tokens, accent, accentInk: inkOn(accent) };
+}
 const rows = new Map();
-/** A row of ready accents for one look and ground: [{ name, accent, tokens }], each set passing every pair. Made the same way
- *  every time: the pigment at a fixed lightness, pushed until it stands out from all three grounds, black or white (or the
- *  look's own accent ink) on it, then the fix. Two that land on the same colour are kept once. */
+/** A row of ready accents for one look and tone: [{ name, accent, tokens }], each set passing every pair. The Classic looks
+ *  draw from the twelve pigments, the five themes from the eight brighter signals. Made the same way every time: the hue at
+ *  a fixed lightness, pushed until it stands out from all three grounds, black or white (or the look's own accent ink) on
+ *  it, then the fix. Two that land on the same colour are kept once. */
 export function ACCENTS(lookKey, ground = "dark") {
-  const L = lookOf(lookKey), g = ground === "light" ? "light" : "dark", id = `${L.key}/${g}`;
+  const L = lookOf(lookKey), g = TONES.includes(ground) ? ground : "dark", id = `${L.key}/${g}`;
   if (rows.has(id)) return rows.get(id);
-  const base = L[g], seen = new Set([base.accent]), out = [];
-  for (const [name, H, S] of PIGMENTS) {
-    let a = unhsl(H, S, g === "dark" ? 0.72 : 0.34);
-    for (let i = 0; i < 3; i++) for (const k of ["ground", "surface", "raised"]) a = push(a, base[k], 4.6);
+  const base = tonesOf(L, g), seen = new Set([base.accent]), out = [], bright = L.group === "new";
+  for (const [name, H, S] of bright ? SIGNALS : PIGMENTS) {
+    let a = bright ? hueOn(H, S, g) : unhsl(H, S, g === "light" ? 0.34 : 0.72);
+    a = nearest(a, base);
     if (seen.has(a)) continue;
     seen.add(a);
     const inks = [base.accentInk, "#000000", "#ffffff"].sort((x, y) => ratio(y, a) - ratio(x, a));
@@ -191,38 +266,80 @@ export function ACCENTS(lookKey, ground = "dark") {
   return row;
 }
 
-/* ---- the record ---- */
-const GROUNDS = ["light", "dark", "system"], MOTIONS = ["system", "reduced"], LAYOUT_KEYS = LAYOUTS.map((l) => l[0]);
-/** The default: War Tent dark, Split Desk, no high contrast, motion as the system says (ruling 164.3 and 164.11). */
+/* ---- the record (version 2, plan 5.4) ---- */
+/** The record's version: always written as 2; a version 1 record is read with the new fields' defaults. */
+export const VERSION = 2;
+export const GROUNDS = Object.freeze(["light", "dark", "dim", "system"]);
+export const MOTIONS = Object.freeze(["system", "reduced"]);
+export const DENSITIES = Object.freeze(["cozy", "compact"]);
+export const RADII = Object.freeze(["look", "square", "slight", "soft", "round"]);
+/** Each corner word's radius in pixels; "look" is the look's own. */
+export const RADIUS_PX = Object.freeze({ square: 0, slight: 4, soft: 8, round: 14 });
+export const SCALES = Object.freeze([100, 110, 125, 150]);
+export const PANELS = Object.freeze(["show", "hide"]);
+const LAYOUT_KEYS = LAYOUTS.map((l) => l[0]);
+/** The fields a version 1 record is read with (plan 5.4). */
+const V2 = Object.freeze({ density: "cozy", radius: "look", scale: 100, panel: "show" });
+/** The default (ruling 167.3): Muster Hall dark, Hall and Rooms, cozy, the theme's corners, 100 per cent. */
 export function defaultRecord() {
-  return { format: "overture-look", version: 1, name: "War Tent", base: "tent", layout: "split", ground: "dark", highContrast: false, motion: "system", tokens: { ...LOOKS[0].dark } };
+  const L = lookOf(DEFAULT_LOOK);
+  return { format: "overture-look", version: VERSION, name: L.name, base: L.key, layout: "hall", ground: "dark", highContrast: false, motion: "system", ...V2, tokens: { ...L.dark } };
 }
-/** A record made from a look: its own colours on the ground given. */
+/** A record made from a look: its own colours on the tone given (its home tone by default). */
 export function presetRecord(key, ground = null, keep = {}) {
-  const L = lookOf(key), g = ground || L.home, colours = g === "light" ? L.light : L.dark;
-  return { ...defaultRecord(), ...keep, name: L.name, base: L.key, ground: g, tokens: { ...colours } };
+  const L = lookOf(key), g = TONES.includes(ground) ? ground : L.home;
+  return { ...defaultRecord(), ...keep, name: L.name, base: L.key, ground: g, tokens: { ...tonesOf(L, g) } };
+}
+/** War Tent with Split Desk, as it was the default before ruling 167: what "Go back to War Tent" keeps. */
+export const warTent = () => presetRecord("tent", "dark", { layout: "split" });
+/** A look's preset as a record (plan 5.3): its tone, its accent (the nearest readable colour of its hue), density,
+ *  corners and text size. keep: fields kept from the record now, such as layout and motion. */
+export function presetOf(key, i, keep = {}) {
+  const L = lookOf(key), p = L.presets[i];
+  if (!p) return presetRecord(L.key, null, keep);
+  const r = presetRecord(L.key, p.tone, { ...keep, density: p.density, radius: p.radius, scale: p.scale });
+  if (p.hue) r.tokens = withAccent(r.tokens, hueOn(p.hue[0], p.hue[1], p.tone));
+  r.name = i === 0 ? L.name : `${L.name}, ${p.name}`;
+  return r;
 }
 const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) ? o[k] : undefined);
 /** A record read from anything: only the known fields, each a fixed word or exactly eleven six-digit hex colours.
- *  Answers { ok, record } or { ok: false, why }. Unknown fields are dropped; key names such as __proto__ are never read. */
+ *  A fixed word not on its list takes its default and the record is kept (ruling 167.8); unusable colours are refused.
+ *  Version 1 or 2 is read; the answer is always version 2. Answers { ok, record } or { ok: false, why }. Unknown fields are
+ *  dropped; key names such as __proto__ are never read. */
 export function normalise(d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return { ok: false, why: "That is not a theme file." };
   if (own(d, "format") !== "overture-look") return { ok: false, why: "That is not a theme file: it does not say overture-look." };
-  if (own(d, "version") !== 1) return { ok: false, why: "That theme file is from a newer version of the app." };
+  if (own(d, "version") !== 1 && own(d, "version") !== 2) return { ok: false, why: "That theme file is from a newer version of the app." };
   const tk = own(d, "tokens");
   if (!tk || typeof tk !== "object" || Array.isArray(tk)) return { ok: false, why: "That theme file has no colours." };
   const bad = TOKENS.filter((k) => typeof own(tk, k) !== "string" || !HEX.test(own(tk, k)));
   if (bad.length) return { ok: false, why: `That theme file is missing a colour, or one is not six-digit hex: ${bad.map((k) => NAMES[k]).join(", ")}.` };
   const pick = (k, list, dflt) => (list.includes(own(d, k)) ? own(d, k) : dflt);
-  const base = typeof own(d, "base") === "string" && BY_KEY.has(own(d, "base")) ? own(d, "base") : "tent";
+  const base = typeof own(d, "base") === "string" && BY_KEY.has(own(d, "base")) ? own(d, "base") : DEFAULT_LOOK;
   const raw = typeof own(d, "name") === "string" ? own(d, "name") : "";
   const name = raw.replace(/[\u0000-\u001f\u007f-\u009f<>]/g, "").trim().slice(0, 40) || "My look";
   return { ok: true, record: {
-    format: "overture-look", version: 1, name, base,
-    layout: pick("layout", LAYOUT_KEYS, "split"), ground: pick("ground", GROUNDS, "dark"),
+    format: "overture-look", version: VERSION, name, base,
+    layout: pick("layout", LAYOUT_KEYS, "hall"), ground: pick("ground", GROUNDS, "dark"),
     highContrast: own(d, "highContrast") === true, motion: pick("motion", MOTIONS, "system"),
+    density: pick("density", DENSITIES, V2.density), radius: pick("radius", RADII, V2.radius), scale: pick("scale", SCALES, V2.scale), panel: pick("panel", PANELS, V2.panel),
     tokens: Object.fromEntries(TOKENS.map((k) => [k, own(tk, k).toLowerCase()])),
   } };
+}
+/** Mends a record in three steps (plan 5.5): field by field (normalise); else the last good copy; else the theme named by
+ *  its base on that theme's home tone, with any readable words kept; else the default. Answers { record, how }: how is
+ *  "kept", "prev", "own", or "none" when there was nothing to read. */
+export function mend(raw, prev = null) {
+  if (raw === null || raw === undefined) return { record: defaultRecord(), how: "none" };
+  const a = normalise(raw);
+  if (a.ok) return { record: a.record, how: "kept" };
+  const b = normalise(prev);
+  if (b.ok) return { record: b.record, how: "prev" };
+  const base = own(raw, "base"), L = lookOf(typeof base === "string" ? base : DEFAULT_LOOK);
+  const words = normalise({ ...(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}), format: "overture-look", version: VERSION, tokens: L[L.home] });
+  const r = presetRecord(L.key, null, words.ok ? { layout: words.record.layout, motion: words.record.motion, highContrast: words.record.highContrast, density: words.record.density, radius: words.record.radius, scale: words.record.scale, panel: words.record.panel } : {});
+  return { record: r, how: "own" };
 }
 /** The cap on a theme file. */
 export const THEME_MAX = 2048;
@@ -237,11 +354,22 @@ export function readTheme(text) {
 /** A record as theme file text. */
 export const writeTheme = (record) => JSON.stringify(normalise(record).record ?? defaultRecord(), null, 1);
 
+/* ---- My themes: three slots (plan 5.3) ---- */
+export const MYLOOKS_FORMAT = "overture-mylooks";
+export const SLOTS = 3;
+/** The slots read from anything: always three, each a whole record or null. A slot that cannot be read is dropped alone. */
+export function normaliseSlots(d) {
+  const list = own(d, "format") === MYLOOKS_FORMAT && Array.isArray(own(d, "slots")) ? own(d, "slots") : [];
+  return Array.from({ length: SLOTS }, (_, i) => { const n = list[i] ? normalise(list[i]) : null; return n?.ok ? n.record : null; });
+}
+/** The slots as the record kept through prefs. */
+export const slotsRecord = (slots) => ({ format: MYLOOKS_FORMAT, version: 1, slots: normaliseSlots({ format: MYLOOKS_FORMAT, slots }) });
+
 /* ---- the page ---- */
 const media = (win, q) => { try { return !!win?.matchMedia?.(q).matches; } catch { return false; } };
-/** What the system asks: { dark, more, less, forced }. */
+/** What the system asks: { dark, more, less, forced, coarse }. coarse: a touch screen, where the app draws cozy. */
 export function system(win = globalThis) {
-  return { dark: media(win, "(prefers-color-scheme: dark)"), more: media(win, "(prefers-contrast: more)"), less: media(win, "(prefers-reduced-motion: reduce)"), forced: media(win, "(forced-colors: active)") };
+  return { dark: media(win, "(prefers-color-scheme: dark)"), more: media(win, "(prefers-contrast: more)"), less: media(win, "(prefers-reduced-motion: reduce)"), forced: media(win, "(forced-colors: active)"), coarse: media(win, "(any-pointer: coarse)") };
 }
 const isDark = (t) => lum(t.ground) < 0.2;
 /** The colours a record draws with, given what the system asks. "Follow the system" keeps the record's own colours when
@@ -253,10 +381,14 @@ export function resolve(record, sys = {}) {
   let tokens = r.ground === "system" && isDark(r.tokens) !== (ground === "dark") ? { ...L[ground] } : { ...r.tokens };
   const hc = r.highContrast || !!sys.more;
   if (hc) tokens = fixAll(tokens, { hc: true });
-  return { record: r, look: L, ground, tokens, hc, reduced: r.motion === "reduced" || !!sys.less, forced: !!sys.forced };
+  // compact never applies on a touch screen (ruling 167.7)
+  return { record: r, look: L, ground, tokens, hc, reduced: r.motion === "reduced" || !!sys.less, forced: !!sys.forced,
+    density: sys.coarse ? "cozy" : r.density, radius: r.radius, scale: r.scale, panel: r.panel };
 }
 const VAR = (k) => "--" + k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
-/** The custom properties a look sets: the eleven, the front page's names they map to (site/front.css), the type, the shape. */
+/** The custom properties a look sets: the eleven, the front page's names they map to (site/front.css), the type, the shape,
+ *  and the player's corners (--r) and text size (--scale, a number, and the root's font-size, a percentage, which the
+ *  launcher's rem type scale follows). Density and the side panel are words on the root (applyLook). */
 export function properties(r) {
   const t = r.tokens, L = r.look, out = {};
   if (!r.forced) {
@@ -268,8 +400,10 @@ export function properties(r) {
   }
   const hc = r.hc;
   Object.assign(out, { "--display": L.fd, "--text": L.ft, "--ui": L.fu, "--fd": L.fd, "--ft": L.ft, "--fu": L.fu,
-    "--r": `${L.r}px`, "--bw": `${hc ? Math.max(2, L.bw) : L.bw}px`, "--bs": hc ? "solid" : L.bs, "--sh": hc ? "none" : L.sh,
+    "--r": `${r.radius && r.radius !== "look" ? RADIUS_PX[r.radius] : L.r}px`, "--bw": `${hc ? Math.max(2, L.bw) : L.bw}px`, "--bs": hc ? "solid" : L.bs, "--sh": hc ? "none" : L.sh,
     "--hcase": L.hcase, "--hls": L.hls, "--dur": r.reduced ? "0s" : L.dur });
+  const scale = ((r.scale || 100) * (L.size || 100)) / 100;
+  Object.assign(out, { "--scale": String(+(scale / 100).toFixed(4)), "font-size": `${+scale.toFixed(2)}%` });
   return out;
 }
 const SET = new WeakMap(); // per element: the properties a look set there, so forced colours can take the colours back
@@ -282,8 +416,9 @@ export function applyLook(record, root = globalThis.document?.documentElement, s
   for (const k of was) if (!(k in props)) root.style.removeProperty(k); // under forced colours the colours stand down
   for (const [k, v] of Object.entries(props)) root.style.setProperty(k, v);
   SET.set(root, new Set(Object.keys(props)));
-  root.style.setProperty("color-scheme", r.ground);
-  Object.assign(root.dataset, { look: r.look.key, layout: r.record.layout, ground: r.ground, contrast: r.hc ? "more" : "normal", motion: r.reduced ? "reduced" : "full" });
+  root.style.setProperty("color-scheme", r.ground === "light" ? "light" : "dark");
+  Object.assign(root.dataset, { look: r.look.key, layout: r.record.layout, ground: r.ground, contrast: r.hc ? "more" : "normal", motion: r.reduced ? "reduced" : "full",
+    density: r.density, radius: r.radius, panel: r.panel });
   return r;
 }
 
@@ -291,17 +426,33 @@ export function applyLook(record, root = globalThis.document?.documentElement, s
 const prefsOf = (b) => (b?.prefs && typeof b.prefs.get === "function" ? b.prefs : null);
 /** True when the bridge keeps settings: the desktop app. The website has none, and keeps its one look. */
 export const canKeep = (b = globalThis.bridge) => !!prefsOf(b);
-/** The kept record, or the default when there is none, it is broken, or nothing keeps settings here. */
-export async function loadLook(b = globalThis.bridge) {
+/** The kept record and how it was read: { record, how }. how: "kept" (read, words mended if need be), "none" (nothing kept
+ *  yet: the default), "own" (the colours could not be read: the theme's own), "app" (nothing keeps settings here, or the
+ *  app could not be asked). The shell has already fallen back to its last good copy (desktop/prefs.js look.prev.json). */
+export async function readLook(b = globalThis.bridge) {
   const p = prefsOf(b);
-  if (!p) return defaultRecord();
-  try { const n = normalise(await p.get("look")); return n.ok ? n.record : defaultRecord(); } catch { return defaultRecord(); }
+  if (!p) return { record: defaultRecord(), how: "app" };
+  try { return mend(await p.get("look")); } catch { return { record: defaultRecord(), how: "app" }; }
 }
+/** The kept record, or the default when there is none or nothing keeps settings here; a broken one is mended. */
+export const loadLook = async (b = globalThis.bridge) => (await readLook(b)).record;
 /** Keeps the record; answers true when it was kept, false when nothing keeps settings here or the app refused. */
 export async function saveLook(record, b = globalThis.bridge) {
   const p = prefsOf(b), n = normalise(record);
   if (!p || typeof p.set !== "function" || !n.ok) return false;
   try { await p.set("look", n.record); return true; } catch { return false; }
+}
+/** The three My theme slots kept through prefs: [record or null] times three. */
+export async function loadMyLooks(b = globalThis.bridge) {
+  const p = prefsOf(b);
+  if (!p) return normaliseSlots(null);
+  try { return normaliseSlots(await p.get("mylooks")); } catch { return normaliseSlots(null); }
+}
+/** Keeps the three slots; answers true when they were kept. */
+export async function saveMyLooks(slots, b = globalThis.bridge) {
+  const p = prefsOf(b);
+  if (!p || typeof p.set !== "function") return false;
+  try { await p.set("mylooks", slotsRecord(slots)); return true; } catch { return false; }
 }
 /** Adds a stylesheet of this site once. */
 export function sheet(doc, href) {
@@ -340,6 +491,45 @@ export function standingWarning(doc, record, onFix, sys = system(doc?.defaultVie
   return box;
 }
 
+/** A simple toast (plan 4.7): bottom right, never takes the focus, a Dismiss button; one with an action stays until it is
+ *  answered, any other goes after six seconds. TODO(p75): move onto the launcher's shared toast when it lands. */
+export function toast(doc, words, { action = null, onAction = null, host = doc?.defaultView || globalThis, ms = 6000 } = {}) {
+  if (!doc?.body) return null;
+  doc.getElementById("lk-toast")?.remove();
+  const box = doc.createElement("div"), p = doc.createElement("p"), close = doc.createElement("button");
+  box.id = "lk-toast"; box.className = "lk-toast";
+  box.setAttribute("role", "status");
+  p.textContent = words;
+  close.type = "button"; close.className = "btn small ghost"; close.textContent = "Dismiss";
+  const gone = () => box.remove();
+  close.addEventListener("click", gone);
+  box.append(p);
+  if (action) {
+    const go = doc.createElement("button");
+    go.type = "button"; go.className = "btn small"; go.textContent = action;
+    go.addEventListener("click", () => { gone(); onAction?.(); });
+    box.append(go);
+  } else host.setTimeout?.(gone, ms);
+  box.append(close);
+  doc.body.append(box);
+  return box;
+}
+/** Once only: the word "seen" in this app's storage. Losing it only shows the toast again (plan section 6). */
+export const SEEN_KEY = "capo-looks-seen";
+const SEEN = "167";
+/** The word after an update (plan section 6): a kept look is never changed and is told the five themes are in; a player
+ *  with no kept look has the new default, and one press goes back to War Tent with Split Desk. A look that could not be
+ *  read says so. Answers the words shown, or null. */
+export function welcome(host, how, { onBack } = {}) {
+  const doc = host.document;
+  if (how === "own") return toast(doc, "Your theme could not be read. Its own colours are back.") && "own";
+  if (how !== "kept" && how !== "none") return null;
+  let store = null;
+  try { store = host.localStorage; if (store?.getItem(SEEN_KEY) === SEEN) return null; store?.setItem(SEEN_KEY, SEEN); } catch { /* shown again next time */ }
+  if (how === "kept") return toast(doc, "Five new themes are in Settings. Your look is kept.") && "kept";
+  return toast(doc, "The launcher has a new look. War Tent is in Settings, under Classic.", { action: "Go back to War Tent", onAction: onBack }) && "none";
+}
+
 /** Home's one call: in the app, the kept look is painted at once, and again when the system's light, contrast or motion
  *  changes or Look and layout changes it (an "overture-look" event). A failing theme shows the standing warning. On the
  *  website it does nothing at all. Answers the record, or null on the website. */
@@ -350,7 +540,8 @@ export async function startLook(host = globalThis) {
   if (root?.dataset) root.dataset.booting = "";
   sheet(doc, "looks.css");
   standingBox(doc); // in the page before any words, which a slow prefs.get could hold back
-  let current = await loadLook(host.bridge);
+  const read = await readLook(host.bridge);
+  let current = read.record;
   const paint = () => {
     applyLook(current);
     standingWarning(doc, current, () => {
@@ -367,5 +558,11 @@ export async function startLook(host = globalThis) {
     try { host.matchMedia?.(q).addEventListener("change", paint); } catch { /* an old engine: the look stands as painted */ }
   }
   host.addEventListener?.("overture-look", (e) => { const n = normalise(e.detail); if (n.ok) { current = n.record; paint(); } });
+  welcome(host, read.how, { onBack: () => {
+    const back = warTent();
+    saveLook(back, host.bridge);
+    // the page's shell follows (site/home.js listens for the layout), and so does this painter
+    try { host.dispatchEvent(new host.CustomEvent("overture-look", { detail: back })); } catch { current = back; paint(); }
+  } });
   return current;
 }

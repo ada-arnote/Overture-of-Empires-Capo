@@ -5,7 +5,7 @@
 // It builds the app into the work folder (a temp folder if left out) and starts it on its own profile
 // (--user-data-dir) with a free --remote-debugging-port between 20000 and 40000, read with Node's WebSocket.
 //   1. A fresh profile: info().can names prefs.get and prefs.set, get("look") is null, a bad look and an unknown name
-//      are refused, and the window's ground is War Tent dark (#1b2c43).
+//      are refused, and the window's ground is Muster Hall dark (#17191c).
 //   2. A look is set from the page (with a field the shell drops), the app is ended and started again: get("look")
 //      answers the record identical, the file on disk is that record, and the window's ground is its colour.
 // The window's ground is read where the page paints nothing: the home page's own colours are taken away for a moment
@@ -30,8 +30,8 @@ function check(ok, what) { if (!ok) throw new Error(`FAILED: ${what}`); say(`  o
 
 // Parchment and Ink on its light ground (plan 5.2), so the window's colour is plainly not the default.
 const LOOK = {
-  format: "overture-look", version: 1, name: "Clerk's page", base: "parchment", layout: "split", ground: "light", highContrast: false, motion: "reduced",
-  tokens: { ground: "#efe4cb", surface: "#f6eedb", raised: "#fbf6e9", ink: "#2a2118", muted: "#5c4d3a", accent: "#8a2a1c", accentInk: "#fdf6e6", focus: "#1f4f7a", danger: "#9a1f14", success: "#2f5f2a", line: "#c9b78f" },
+  format: "overture-look", version: 2, name: "Clerk's page", base: "parchment", layout: "split", ground: "light", highContrast: false, motion: "reduced",
+  density: "cozy", radius: "look", scale: 100, panel: "show", tokens: { ground: "#efe4cb", surface: "#f6eedb", raised: "#fbf6e9", ink: "#2a2118", muted: "#5c4d3a", accent: "#8a2a1c", accentInk: "#fdf6e6", focus: "#1f4f7a", danger: "#9a1f14", success: "#2f5f2a", line: "#c9b78f" },
 };
 
 const isFree = (port) => new Promise((ok) => {
@@ -170,7 +170,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     check(/refused: record larger than 4 KB/.test(bad.big), "a look over 4 KB is refused");
     check(await app.page.evaluate('bridge.prefs.get("look")') === null, "nothing was kept from the refused calls");
     const first = await windowGround(app);
-    check(first === "#1b2c43", `the window's ground is War Tent dark with no record (${first})`);
+    check(first === "#17191c", `the window's ground is Muster Hall dark with no record (${first})`);
     const set = await app.page.evaluate(`bridge.prefs.set("look", { ...${JSON.stringify(LOOK)}, extra: "dropped" })`);
     check(set.ok === true && JSON.stringify(set.data) === JSON.stringify(LOOK), "prefs.set keeps the look, with the unknown field dropped");
     await stop(app); app = null;

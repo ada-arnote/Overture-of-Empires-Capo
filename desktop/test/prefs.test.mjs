@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { LOOKS, LAYOUTS as PAGE_LAYOUTS } from "../../site/looks.js";
-import { checkLook, checkPlays, createPrefs, MAX, DEFAULT_GROUND, LAYOUTS, LOOK_GROUNDS, MAX_BYTES, NAMES, TOKENS, windowGround } from "../prefs.js";
+import { checkLook, checkMyLooks, checkPlays, createPrefs, MAX, DEFAULT_GROUND, LAYOUTS, LOOK_GROUNDS, MAX_BYTES, NAMES, TOKENS, readLook, windowGround } from "../prefs.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -24,10 +24,13 @@ const look = (o = {}) => ({
   tokens: { ground: "#1b2c43", surface: "#22364f", raised: "#2b4263", ink: "#eef2f7", muted: "#cfd6de", accent: "#d3dbe4", accentInk: "#0f1a2a", focus: "#f0c869", danger: "#ffb3a7", success: "#9fe0c0", line: "#4a6183" },
   ...o,
 });
+// The same record as the shell keeps it: always version 2, a version 1 record read with the new fields' defaults.
+const up = (r) => { const { tokens, ...rest } = r; return { ...rest, version: 2, density: "cozy", radius: "look", scale: 100, panel: "show", tokens }; };
+const v2 = (o = {}) => ({ ...up(look()), ...o });
 
-test("the allow-list holds look and plays only; anything else is refused", async (t) => {
+test("the allow-list holds look, mylooks and plays only; anything else is refused", async (t) => {
   const { prefs } = await fresh(t);
-  assert.deepEqual(NAMES, ["look", "plays"]);
+  assert.deepEqual(NAMES, ["look", "mylooks", "plays"]);
   for (const name of ["", "Look", "theme", "../look", "look.json", "constructor", "__proto__", "toString", null, 3, {}]) {
     await assert.rejects(prefs.get(name), /refused: unknown prefs name/, String(name));
     await assert.rejects(prefs.set(name, look()), /refused: unknown prefs name/, String(name));
@@ -39,12 +42,13 @@ test("set then get gives the same record back, and nothing before it is null", a
   const { prefs } = await fresh(t);
   assert.equal(await prefs.get("look"), null);
   const r = await prefs.set("look", look());
-  assert.deepEqual(r, { ok: true, data: look() });
-  assert.deepEqual(await prefs.get("look"), look());
+  assert.deepEqual(r, { ok: true, data: up(look()) });
+  assert.deepEqual(await prefs.get("look"), up(look()));
   assert.deepEqual(await readdir(prefs.dir), ["look.json"]);
   await prefs.set("look", look({ base: "lamp", layout: "split", ground: "system", motion: "reduced", highContrast: true, name: "Lamp & table" }));
   assert.equal((await prefs.get("look")).base, "lamp");
-  assert.deepEqual(await readdir(prefs.dir), ["look.json"], "one file, no temp left");
+  assert.deepEqual(await readdir(prefs.dir), ["look.json", "look.prev.json"], "the record and its last good copy, no temp left");
+  assert.equal(JSON.parse(await readFile(path.join(prefs.dir, "look.prev.json"), "utf8")).base, "tent", "the copy is the record before");
 });
 
 test("unknown fields are dropped, in the record and in its tokens; colours are kept in lower case", async (t) => {
@@ -52,8 +56,8 @@ test("unknown fields are dropped, in the record and in its tokens; colours are k
   const r = look({ script: "alert(1)", url: "https://example.com", font: "x.woff2" });
   r.tokens = { ...r.tokens, extra: "#ffffff", accent: "#D3DBE4" };
   const { data } = await prefs.set("look", r);
-  assert.deepEqual(data, look());
-  assert.deepEqual(JSON.parse(await readFile(path.join(prefs.dir, "look.json"), "utf8")), look());
+  assert.deepEqual(data, up(look()));
+  assert.deepEqual(JSON.parse(await readFile(path.join(prefs.dir, "look.json"), "utf8")), up(look()));
   assert.deepEqual(Object.keys(data.tokens), TOKENS);
   assert.equal(TOKENS.length, 11);
 });
@@ -63,11 +67,11 @@ test("a bad record is refused with a reason, and the one kept stays", async (t) 
   await prefs.set("look", look());
   const bad = [
     [null, /object/], [[], /object/], ["text", /object/],
-    [look({ format: "overture-theme" }), /format/], [look({ version: 2 }), /version/], [look({ version: "1" }), /version/],
+    [look({ format: "overture-theme" }), /format/], [look({ version: 3 }), /version/], [look({ version: "1" }), /version/],
     [look({ name: "" }), /name is empty/], [look({ name: "   " }), /name is empty/], [look({ name: 7 }), /name must be text/],
     [look({ name: "x".repeat(41) }), /longer than 40/], [look({ name: "<b>bold</b>" }), /simple punctuation/],
     [look({ name: "see https://x.y" }), /simple punctuation/], [look({ name: "line\nbreak" }), /simple punctuation/],
-    [look({ base: "Neon!" }), /base must be a short look word/], [look({ layout: "grid" }), /layout must be one of/],
+    [look({ base: "Neon!" }), /base must be a short look word/], [look({ layout: "gallery" }), /layout must be one of/],
     [look({ ground: "dusk" }), /ground must be one of/], [look({ motion: "fast" }), /motion must be one of/],
     [look({ highContrast: "yes" }), /highContrast/], [look({ highContrast: undefined }), /highContrast/],
     [look({ tokens: null }), /tokens must be an object/], [look({ tokens: [] }), /tokens must be an object/],
@@ -75,13 +79,16 @@ test("a bad record is refused with a reason, and the one kept stays", async (t) 
     [look({ tokens: { ...look().tokens, line: "url(x)" } }), /tokens.line/], [look({ tokens: { ...look().tokens, focus: "#12345g" } }), /tokens.focus/],
     [(() => { const r = look(); delete r.tokens.success; return r; })(), /tokens.success/],
     [(() => { const r = look(); delete r.layout; return r; })(), /layout/],
+    [v2({ density: "tight" }), /density must be one of/], [v2({ radius: 3 }), /radius must be one of/], [v2({ scale: 90 }), /scale must be one of/],
+    [v2({ scale: "125" }), /scale must be one of/], [v2({ panel: "left" }), /panel must be one of/], [v2({ ground: "dusk" }), /ground/],
+    [(() => { const r = v2(); delete r.density; return r; })(), /density/], [look({ density: "tight" }), /density/],
   ];
   for (const [r, why] of bad) await assert.rejects(prefs.set("look", r), (e) => /^refused: /.test(e.message) && why.test(e.message), JSON.stringify(r)?.slice(0, 80));
   await assert.rejects(prefs.set("look", () => 1), /not JSON/);
   await assert.rejects(prefs.set("look", undefined), /not JSON/);
   const loop = look(); loop.self = loop;
   await assert.rejects(prefs.set("look", loop), /not JSON/);
-  assert.deepEqual(await prefs.get("look"), look());
+  assert.deepEqual(await prefs.get("look"), up(look()));
   assert.deepEqual(await readdir(prefs.dir), ["look.json"]);
 });
 
@@ -95,7 +102,8 @@ test("names: up to 40 plain characters, trimmed, letters of any script", () => {
 
 test("every look and layout word the page ships is taken, with any pairing, and the grounds match the page", () => {
   const bases = LOOKS.map((l) => l.key);
-  assert.equal(LAYOUTS.length, 8);
+  assert.equal(LAYOUTS.length, 11);
+  for (const k of ["hall", "grid", "pins"]) assert.ok(LAYOUTS.includes(k), k);
   for (const [k] of PAGE_LAYOUTS) assert.ok(LAYOUTS.includes(k), `layout ${k}`);
   for (const base of bases) for (const layout of LAYOUTS) assert.equal(checkLook(look({ base, layout })).layout, layout);
   assert.deepEqual(Object.keys(LOOK_GROUNDS).sort(), [...bases].sort());
@@ -110,11 +118,12 @@ test("records over 4 KB are refused and nothing is written", async (t) => {
   await assert.rejects(prefs.set("look", look({ padding: "x".repeat(MAX_BYTES) })), /4 KB/);
   await assert.rejects(prefs.get("look").then(() => readdir(prefs.dir)), { code: "ENOENT" });
   // Under the cap, the extra field is dropped before writing.
-  const { data } = await prefs.set("look", look({ padding: "x".repeat(MAX_BYTES - 600) }));
-  assert.deepEqual(data, look());
-  // A file on disk over the cap, or damaged, or not a valid look, reads as null and stays as it is.
+  const { data } = await prefs.set("look", look({ padding: "x".repeat(MAX_BYTES - 700) }));
+  assert.deepEqual(data, up(look()));
+  // A file on disk over the cap, or damaged, or with colours that cannot be read, reads as null (no last good copy yet:
+  // one set only) and stays as it is.
   const file = path.join(prefs.dir, "look.json");
-  for (const text of [JSON.stringify(look({ padding: "x".repeat(MAX_BYTES) })), "{ not json", JSON.stringify(look({ base: "Not A Word" }))]) {
+  for (const text of [JSON.stringify(look({ padding: "x".repeat(MAX_BYTES) })), "{ not json", JSON.stringify(look({ tokens: { ...look().tokens, ink: "red" } })), JSON.stringify(look({ version: 3 }))]) {
     await writeFile(file, text);
     assert.equal(await prefs.get("look"), null);
     assert.equal(await readFile(file, "utf8"), text);
@@ -128,7 +137,7 @@ test("a crash mid-write leaves the old record whole; sweep clears old temp files
   await writeFile(stray, '{"format":"overture-look","ver');
   await writeFile(young, '{"format"');
   await writeFile(path.join(prefs.dir, "notes.txt"), "mine");
-  assert.deepEqual(await prefs.get("look"), look());
+  assert.deepEqual(await prefs.get("look"), up(look()));
   const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
   await utimes(stray, old, old);
   assert.equal(await prefs.sweep(), 1);
@@ -153,17 +162,19 @@ test("a process killed while writing leaves look.json whole: the old record or t
     await gone;
     const got = await prefs.get("look");
     assert.ok(got && (got.name === "Record A" || got.name === "Record B"), `round ${round}: ${JSON.stringify(got)}`);
-    assert.deepEqual(got, got.name === "Record A" ? A : B);
+    assert.deepEqual(got, up(got.name === "Record A" ? A : B));
   }
   // Leftover temp files are never read as the record, and sweep takes them once they are old.
   assert.ok((await prefs.sweep(Date.now() + 2 * 60 * 60 * 1000)) >= 0);
   assert.deepEqual((await readdir(prefs.dir)).filter((f) => f.endsWith(".tmp")), []);
 });
 
-test("the window's ground colour: the record's own, the look's for the system's side, else War Tent dark", () => {
-  assert.equal(DEFAULT_GROUND, "#1b2c43");
-  assert.equal(windowGround(null, false), "#1b2c43");
-  assert.equal(windowGround({ format: "x" }, true), "#1b2c43");
+test("the window's ground colour: the record's own, the look's for the system's side, else Muster Hall dark", () => {
+  assert.equal(DEFAULT_GROUND, "#17191c");
+  assert.equal(windowGround(null, false), "#17191c");
+  assert.equal(windowGround({ format: "x" }, true), "#17191c");
+  assert.equal(windowGround(v2({ ground: "dim", tokens: { ...look().tokens, ground: "#2a3d55" } }), false), "#2a3d55", "dim: the record's own ground");
+  assert.equal(windowGround(look({ layout: "nowhere" }), false), "#1b2c43", "a wrong word does not lose the colours");
   assert.equal(windowGround(look({ tokens: { ...look().tokens, ground: "#112233" } }), false), "#112233", "dark: the stored colour, whatever the system");
   const light = look({ base: "parchment", ground: "light", tokens: { ...look().tokens, ground: "#efe4cb" } });
   assert.equal(windowGround(light, true), "#efe4cb", "light: the stored colour");
@@ -201,4 +212,68 @@ test("a full play record of 200 lines fits its size", async (t) => {
   const { data } = await prefs.set("plays", plays(many));
   assert.equal((await prefs.get("plays")).plays.length, 200);
   assert.ok(JSON.stringify(data).length < MAX.plays);
+});
+
+// Version 2 (docs/plans/launcher-themes.md 5.4, ruling 167): the new fields, the mend on reading, the last good copy, My themes.
+test("a version 1 record reads as version 2 with the defaults; version 2 keeps its own words; always written as 2", async (t) => {
+  assert.deepEqual(checkLook(look()), up(look()));
+  const mine = v2({ ground: "dim", layout: "hall", density: "compact", radius: "round", scale: 150, panel: "hide" });
+  assert.deepEqual(checkLook(mine), mine);
+  for (const scale of [100, 110, 125, 150]) assert.equal(checkLook(v2({ scale })).scale, scale);
+  for (const radius of ["look", "square", "slight", "soft", "round"]) assert.equal(checkLook(v2({ radius })).radius, radius);
+  assert.deepEqual(Object.keys(checkLook(look())), ["format", "version", "name", "base", "layout", "ground", "highContrast", "motion", "density", "radius", "scale", "panel", "tokens"]);
+  const { prefs } = await fresh(t);
+  await writeFile(path.join(await (async () => { await prefs.set("plays", { format: "overture-plays", version: 1, plays: [] }); return prefs.dir; })(), "look.json"), JSON.stringify(look()));
+  assert.deepEqual(await prefs.get("look"), up(look()), "an older app's record is read, not lost");
+  assert.equal(JSON.parse(await readFile(path.join(prefs.dir, "look.json"), "utf8")).version, 1, "and left as it is until the player changes something");
+  // a version 2 record is about 560 bytes, well under the theme file's 2 KB
+  assert.ok(JSON.stringify(checkLook(mine)).length < 700);
+});
+
+test("on reading, a wrong word takes its default and the record is kept; writing stays strict", async (t) => {
+  const odd = v2({ layout: "orbit", ground: "dusk", motion: "spin", density: "tight", radius: 3, scale: 90, panel: "left", highContrast: "yes", base: "Not A Word", name: "<b>" });
+  assert.deepEqual(readLook(odd), v2({ name: "My look", base: "muster", layout: "hall", ground: "dark", motion: "system", highContrast: false }));
+  assert.throws(() => checkLook(odd), /refused/);
+  assert.throws(() => readLook(v2({ tokens: { ...look().tokens, ink: "#fff" } })), /tokens.ink/, "colours are never mended by a word's default");
+  const { prefs } = await fresh(t);
+  await prefs.set("look", look());
+  await writeFile(path.join(prefs.dir, "look.json"), JSON.stringify(odd));
+  assert.equal((await prefs.get("look")).layout, "hall");
+  await assert.rejects(prefs.set("look", odd), /refused/);
+});
+
+test("a look whose colours cannot be read falls back to the last good copy, written just before each set", async (t) => {
+  const { prefs } = await fresh(t);
+  await prefs.set("look", look({ name: "First" }));
+  await prefs.set("look", look({ name: "Second" }));
+  assert.equal(JSON.parse(await readFile(path.join(prefs.dir, "look.prev.json"), "utf8")).name, "First");
+  await writeFile(path.join(prefs.dir, "look.json"), '{"format":"overture-look","version":2,"tok');
+  assert.equal((await prefs.get("look")).name, "First", "the last good copy");
+  await writeFile(path.join(prefs.dir, "look.prev.json"), "{ cut short");
+  assert.equal(await prefs.get("look"), null, "both broken: the page paints the theme's own colours or the default");
+  // a set over a broken record keeps no broken copy
+  await prefs.set("look", look({ name: "Third" }));
+  assert.equal(await readFile(path.join(prefs.dir, "look.prev.json"), "utf8"), "{ cut short");
+  await prefs.set("look", look({ name: "Fourth" }));
+  assert.equal(JSON.parse(await readFile(path.join(prefs.dir, "look.prev.json"), "utf8")).name, "Third");
+  // the copy is not a record a page may ask for
+  await assert.rejects(prefs.get("look.prev"), /unknown prefs name/);
+});
+
+test("My themes: three slots at most, each a whole look checked alone; a bad slot is dropped and the others kept", async (t) => {
+  const { prefs } = await fresh(t);
+  const mine = (slots) => ({ format: "overture-mylooks", version: 1, slots });
+  assert.equal(await prefs.get("mylooks"), null);
+  const { data } = await prefs.set("mylooks", mine([look({ name: "One" }), null, v2({ name: "Three", density: "compact" })]));
+  assert.deepEqual(data.slots.map((s) => s?.name ?? null), ["One", null, "Three"]);
+  assert.equal(data.slots[0].version, 2);
+  assert.deepEqual(await prefs.get("mylooks"), data);
+  const kept = await prefs.set("mylooks", mine([look({ tokens: { ...look().tokens, ink: "red" } }), look({ name: "Two" })]));
+  assert.deepEqual(kept.data.slots.map((s) => s?.name ?? null), [null, "Two"], "the bad slot alone is dropped");
+  await assert.rejects(prefs.set("mylooks", mine([null, null, null, null])), /at most 3 slots/);
+  await assert.rejects(prefs.set("mylooks", { format: "overture-look", version: 1, slots: [] }), /format/);
+  await assert.rejects(prefs.set("mylooks", mine("x")), /slots must be a list/);
+  await assert.rejects(prefs.set("mylooks", mine([look({ padding: "x".repeat(17 * 1024) })])), /16 KB/);
+  assert.equal(MAX.mylooks, 16 * 1024);
+  assert.deepEqual(checkMyLooks(mine([v2({ layout: "orbit" })]), { mendWords: true }).slots[0].layout, "hall");
 });

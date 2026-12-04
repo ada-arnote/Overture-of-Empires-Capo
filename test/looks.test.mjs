@@ -41,12 +41,12 @@ const PLAN = [
 ];
 const randomSet = () => Object.fromEntries(TOKENS.map((k) => [k, hex()]));
 
-test("sixteen looks: the ten of the mock-ups, exactly, and six more, each whole", () => {
-  assert.equal(LOOKS.length, 16);
-  assert.equal(new Set(LOOKS.map((l) => l.key)).size, 16);
-  assert.equal(new Set(LOOKS.map((l) => l.name)).size, 16);
+test("twenty-one looks: the ten of the mock-ups, exactly, six more, and the five themes of ruling 167, each whole", () => {
+  assert.equal(LOOKS.length, 21);
+  assert.equal(new Set(LOOKS.map((l) => l.key)).size, 21);
+  assert.equal(new Set(LOOKS.map((l) => l.name)).size, 21);
   for (const l of LOOKS) {
-    for (const f of ["key", "name", "spirit", "fd", "ft", "fu", "r", "bw", "bs", "sh", "hcase", "hls", "dur", "light", "dark", "home"]) assert.ok(l[f] !== undefined, `${l.key} has ${f}`);
+    for (const f of ["key", "name", "spirit", "fd", "ft", "fu", "r", "bw", "bs", "sh", "hcase", "hls", "dur", "light", "dark", "home", "group", "lay", "presets", "size"]) assert.ok(l[f] !== undefined, `${l.key} has ${f}`);
     for (const g of ["light", "dark"]) assert.deepEqual(Object.keys(l[g]), [...TOKENS], `${l.key} ${g} has the eleven in order`);
     for (const g of ["light", "dark"]) for (const k of TOKENS) assert.match(l[g][k], /^#[0-9a-f]{6}$/);
     for (const f of [l.fd, l.ft, l.fu]) for (const fam of f.split(",").map((x) => x.trim().replace(/"/g, ""))) assert.ok(L.FONTS.includes(fam), `${l.key}: ${fam} ships`);
@@ -55,15 +55,50 @@ test("sixteen looks: the ten of the mock-ups, exactly, and six more, each whole"
   assert.deepEqual(LOOKS.slice(0, 10).map((l) => l.key), ["tent", "parchment", "lamp", "chart", "plate", "dispatch", "trunk", "slate", "clear", "signal"]);
   assert.equal(PLAN.length, 20);
   for (const [name, g, set] of PLAN) assert.equal(Object.values(LOOKS.find((l) => l.name === name)[g]).join(" "), set, `${name} ${g} is the plan's set`);
+  assert.deepEqual(L.lookGroup("classic").map((l) => l.key), LOOKS.slice(0, 16).map((l) => l.key), "the sixteen, unchanged, are Classic");
+  assert.deepEqual(L.lookGroup("new").map((l) => [l.key, l.name]), [["muster", "Muster Hall"], ["gallery", "Long Gallery"], ["watchfire", "Watch Fire"], ["common", "Common Room"], ["faircopy", "Fair Copy"]]);
+  assert.deepEqual(L.GROUPS.map((g) => g[1]), ["Themes", "Classic"]);
+  // the five themes' sets, as the themes plan lists them (docs/plans/launcher-themes.md section 4)
+  const THEMES = [["muster", "#17191c #1e2125 #272b30 #eceef1 #b4bac3 #5fd4b8 #06231c #ffd166 #ffb0a6 #9fe0b0 #3a4047", "#eceef1 #f7f8f9 #ffffff #15181c #4a515b #0b6b58 #ffffff #8a4b00 #a8261b #1b6a3e #c3c9d1"],
+    ["gallery", "#0f1012 #17181b #212327 #f3f3f1 #b9b8b3 #f2b84b #261a00 #8fd0ff #ffb0a6 #a3deb0 #3a3b40", "#f0efec #faf9f7 #ffffff #151515 #4e4c48 #7a5200 #ffffff #0b55a8 #a3221a #1c6438 #c9c6bf"],
+    ["watchfire", "#0b1114 #121a1e #1a252a #e8f1f0 #a9babb #b8ee5c #142400 #ff9fd0 #ffb0a6 #8fe3c4 #2f4046", "#e9efee #f5f8f7 #ffffff #0f1a1c #44575a #3c6a00 #ffffff #a3246e #a3221a #136650 #b9c8c8"],
+    ["common", "#18131f #211a2a #2c2338 #f1ecf7 #c0b6cf #c5a3ff #1c0f38 #ffe08a #ffb0a6 #a3e0b8 #453a57", "#efecf4 #f8f6fb #ffffff #19141f #4e4660 #5b34b0 #ffffff #8a4b00 #a3221a #1c6440 #c8c1d6"],
+    ["faircopy", "#161514 #1f1d1c #2a2826 #f2efec #bdb7b0 #ff9fbd #33061a #9fd4ff #ffb38f #a6dcae #403c38", "#f3f1ee #fbfaf8 #ffffff #1a1817 #524d48 #b3214f #ffffff #0b55a8 #9a3a00 #1c6438 #cdc7c0"]];
+  for (const [k, d, li] of THEMES) {
+    const l = L.lookOf(k);
+    assert.equal(Object.values(l.dark).join(" "), d, `${k} dark`);
+    assert.equal(Object.values(l.light).join(" "), li, `${k} light`);
+    assert.equal(l.presets.length, 3, `${k} has three presets`);
+    assert.equal(l.lay.length, 3, `${k} has three layouts of its own`);
+  }
+  assert.equal(L.lookOf("faircopy").home, "light", "Fair Copy is the one new theme whose home is light");
+  assert.equal(L.lookOf("common").size, 107, "Common Room's type is one step larger");
+  assert.deepEqual(L.lookOf("muster").presets.map((p) => p.name), ["Standing orders", "Night post", "Open doors"]);
   assert.deepEqual(LOOKS[0].dark, { ground: "#1b2c43", surface: "#22364f", raised: "#2b4263", ink: "#eef2f7", muted: "#cfd6de", accent: "#d3dbe4", accentInk: "#0f1a2a", focus: "#f0c869", danger: "#ffb3a7", success: "#9fe0c0", line: "#4a6183" });
 });
 
-test("every look passes all 17 pairs on both grounds, and Signal Lamp passes the high bar", () => {
+test("every look passes all 17 pairs on its three tones (dark, dim, light), and Signal Lamp passes the high bar", () => {
   assert.equal(PAIRS.length, 17);
-  for (const l of LOOKS) for (const g of ["light", "dark"]) {
-    assert.ok(passes(l[g]), `${l.name} ${g}: ${check(l[g]).filter((p) => !p.ok).map(L.pairWords).join(" ")}`);
-    if (l.high) assert.ok(passes(l[g], true), `${l.name} ${g} at 7 to 1`);
+  assert.deepEqual(L.TONES, ["dark", "dim", "light"]);
+  for (const l of LOOKS) for (const g of L.TONES) {
+    const t = L.tonesOf(l, g);
+    assert.ok(passes(t), `${l.name} ${g}: ${check(t).filter((p) => !p.ok).map(L.pairWords).join(" ")}`);
+    if (l.high && g !== "dim") assert.ok(passes(t, true), `${l.name} ${g} at 7 to 1`);
   }
+});
+
+test("Dim is worked out from the dark set: grounds and line lighter, hue kept, then the fix; between dark and light", () => {
+  for (const l of LOOKS) {
+    const d = L.dimOf(l.dark);
+    assert.equal(L.dimOf(l.dark), d, "made once a look");
+    assert.deepEqual(Object.keys(d), [...TOKENS]);
+    assert.ok(L.hsl(d.ground)[2] > L.hsl(l.dark.ground)[2] || l.dark.ground === "#000000" && d.ground !== "#000000" || L.hsl(d.ground)[2] >= L.hsl(l.dark.ground)[2], `${l.key}: dim is lighter than dark`);
+    assert.ok(L.hsl(d.ground)[2] < L.hsl(l.light.ground)[2], `${l.key}: dim is darker than light`);
+    assert.ok(passes(d), l.key);
+  }
+  const m = L.dimOf(L.lookOf("muster").dark);
+  assert.ok(Math.abs(L.hsl(m.ground)[2] - (L.hsl("#17191c")[2] + 0.075)) < 0.01, "7.5 points lighter");
+  assert.ok(Math.abs(L.hsl(m.ground)[0] - L.hsl("#17191c")[0]) < 3, "the hue kept");
 });
 
 test("the contrast maths is the style gate's", () => {
@@ -82,19 +117,57 @@ test("the contrast maths is the style gate's", () => {
 test("each look and ground has a row of 8 to 12 ready accents, each set passing every pair, made the same way every time", async () => {
   const again = await import("../site/looks.js?again");
   let n = 0;
-  for (const l of LOOKS) for (const g of ["light", "dark"]) {
-    const row = ACCENTS(l.key, g);
+  for (const l of LOOKS) for (const g of L.TONES) {
+    const row = ACCENTS(l.key, g), set = L.tonesOf(l, g);
     assert.ok(row.length >= 8 && row.length <= 12, `${l.key} ${g}: ${row.length}`);
     assert.equal(new Set(row.map((a) => a.accent)).size, row.length, "no two the same");
     for (const a of row) {
       assert.ok(passes(a.tokens), `${l.key} ${g} ${a.name}`);
       assert.equal(a.tokens.accent, a.accent);
-      for (const k of ["ground", "surface", "raised", "ink", "muted", "focus", "danger", "success", "line"]) assert.equal(a.tokens[k], l[g][k], `${a.name} keeps the look's ${k}`);
+      for (const k of ["ground", "surface", "raised", "ink", "muted", "focus", "danger", "success", "line"]) assert.equal(a.tokens[k], set[k], `${a.name} keeps the look's ${k}`);
     }
     assert.deepEqual(JSON.stringify(again.ACCENTS(l.key, g)), JSON.stringify(row), "a fresh module makes the same row");
     n += row.length;
   }
-  assert.ok(n >= 16 * 2 * 8);
+  assert.ok(n >= 21 * 3 * 8);
+  // the five themes draw from the brighter row (ruling 167.5), the Classic looks from the pigments
+  assert.equal(L.SIGNALS.length, 8);
+  assert.deepEqual(ACCENTS("muster", "dark").map((a) => a.name), L.SIGNALS.map((s) => s[0]));
+  assert.deepEqual(ACCENTS("tent", "dark").map((a) => a.name).slice(0, 2), ["Seal red", "Rust"]);
+});
+
+test("the accent readout: ratios against the three grounds, the nearest readable colour of the same hue, black or white on it", () => {
+  const t = L.lookOf("muster").dark;
+  const bad = L.accentReadout(t, "#203040");
+  assert.equal(bad.ok, false);
+  assert.deepEqual(bad.ratios.map(([k]) => k), ["ground", "surface", "raised"]);
+  assert.deepEqual(bad.bad, ["ground", "surface", "raised"]);
+  for (const k of ["ground", "surface", "raised"]) assert.ok(ratio(bad.nearest, t[k]) >= 4.5, `nearest on ${k}`);
+  assert.ok(Math.abs(L.hsl(bad.nearest)[0] - L.hsl("#203040")[0]) < 4, "the same hue");
+  const good = L.accentReadout(t, "#5fd4b8");
+  assert.equal(good.ok, true);
+  assert.equal(good.nearest, "#5fd4b8");
+  for (let i = 0; i < 60; i++) {
+    const a = hex(), w = L.withAccent(t, a);
+    assert.ok(passes(w), `${a}: the nearest passes every pair`);
+    assert.ok(ratio(w.accentInk, w.accent) >= 4.5, "black or white on it reaches 4.5 to 1");
+  }
+  assert.equal(L.withAccent(t, "#203040", { keep: true }).accent, "#203040", "Keep mine anyway keeps it as asked");
+});
+
+test("presets are data: each fills tone, accent, density, corners and text size, and every one passes", () => {
+  for (const l of L.lookGroup("new")) l.presets.forEach((p, i) => {
+    const r = L.presetOf(l.key, i, { layout: "tabs" });
+    assert.equal(L.normalise(r).ok, true);
+    assert.deepEqual([r.ground, r.density, r.radius, r.scale, r.layout], [p.tone, p.density, p.radius, p.scale, "tabs"], `${l.key} ${p.name}`);
+    assert.ok(passes(r.tokens), `${l.key} ${p.name} passes`);
+    if (p.hue) assert.ok(Math.abs(L.hsl(r.tokens.accent)[0] - p.hue[0]) < 6, `${p.name}: its hue`);
+  });
+  const night = L.presetOf("muster", 1);
+  assert.deepEqual([night.name, night.ground, night.density], ["Muster Hall, Night post", "dim", "compact"]);
+  assert.equal(L.presetOf("muster", 2).radius, "round");
+  assert.equal(L.presetOf("common", 2).scale, 110);
+  assert.equal(L.presetOf("watchfire", 0).density, "compact", "Watch Fire's first preset is compact");
 });
 
 test("the fix mends one pair or every pair, keeps the hue, and always ends readable", () => {
@@ -118,15 +191,53 @@ test("building from one accent always passes, keeps the accent's hue, and puts b
     const a = hex(), t = fromAccent(a, g);
     assert.ok(passes(t), `${a} ${g}`);
     assert.ok(["#000000", "#ffffff"].includes(t.accentInk) || ratio(t.accentInk, t.accent) >= 4.5);
-    assert.equal(L.lookOf("nope").key, "tent");
+    assert.equal(L.lookOf("nope").key, "muster");
   }
   assert.ok(L.hsl(fromAccent("#2e6bd1", "dark").ground)[2] < 0.2, "dark ground for dark");
   assert.ok(L.hsl(fromAccent("#2e6bd1", "light").ground)[2] > 0.8, "light ground for light");
 });
 
-test("the default record is War Tent dark, Split Desk, in the plan's format", () => {
-  assert.deepEqual(defaultRecord(), { format: "overture-look", version: 1, name: "War Tent", base: "tent", layout: "split", ground: "dark", highContrast: false, motion: "system", tokens: { ...LOOKS[0].dark } });
+test("the default record is Muster Hall dark, Hall and Rooms, cozy, the theme's corners, 100 per cent (ruling 167.3)", () => {
+  assert.deepEqual(defaultRecord(), { format: "overture-look", version: 2, name: "Muster Hall", base: "muster", layout: "hall", ground: "dark", highContrast: false, motion: "system", density: "cozy", radius: "look", scale: 100, panel: "show", tokens: { ...L.lookOf("muster").dark } });
   assert.notEqual(defaultRecord().tokens, defaultRecord().tokens, "a fresh copy each time");
+  assert.deepEqual(L.warTent(), { ...defaultRecord(), name: "War Tent", base: "tent", layout: "split", tokens: { ...LOOKS[0].dark } }, "Go back to War Tent: War Tent with Split Desk");
+  assert.deepEqual(L.LAYOUTS.slice(5).map((l) => l[0]), ["hall", "grid", "pins"]);
+});
+
+test("record version 2: version 1 reads with the defaults, wrong words take theirs, and the mend falls back in three steps", () => {
+  const v1 = { format: "overture-look", version: 1, name: "Mine", base: "seal", layout: "rail", ground: "light", highContrast: true, motion: "reduced", tokens: { ...L.lookOf("seal").light } };
+  const n = L.normalise(v1);
+  assert.equal(n.ok, true);
+  assert.deepEqual(n.record, { ...v1, version: 2, density: "cozy", radius: "look", scale: 100, panel: "show", tokens: v1.tokens }, "a kept look is exactly what it was, read as version 2");
+  const v2 = { ...n.record, ground: "dim", density: "compact", radius: "soft", scale: 125, panel: "hide" };
+  assert.deepEqual(L.normalise(v2).record, v2);
+  const odd = L.normalise({ ...v2, density: "tight", radius: 3, scale: "150", panel: "left", ground: "dusk", layout: "orbit" }).record;
+  assert.deepEqual([odd.density, odd.radius, odd.scale, odd.panel, odd.ground, odd.layout], ["cozy", "look", 100, "show", "dark", "hall"], "a wrong word takes its default; the record is kept");
+  assert.equal(L.normalise({ ...v2, version: 3 }).ok, false, "a newer record is not read");
+  // the mend
+  assert.deepEqual(L.mend(null), { record: defaultRecord(), how: "none" });
+  assert.deepEqual(L.mend(v1), { record: n.record, how: "kept" });
+  const broken = { ...v2, tokens: { ...v2.tokens, ink: "red" } };
+  assert.deepEqual(L.mend(broken, v1), { record: n.record, how: "prev" }, "the last good copy");
+  const own = L.mend(broken);
+  assert.equal(own.how, "own");
+  assert.equal(own.record.base, "seal");
+  assert.deepEqual(own.record.tokens, { ...L.lookOf("seal")[L.lookOf("seal").home] }, "the theme's own colours on its home tone");
+  assert.deepEqual([own.record.layout, own.record.density, own.record.scale], ["rail", "compact", 125], "its readable words kept");
+  assert.equal(L.mend("junk").record.base, "muster");
+});
+
+test("My themes: three slots, each a whole record or empty; a slot that cannot be read is dropped alone", async () => {
+  const one = L.presetOf("gallery", 1), slots = L.normaliseSlots({ format: "overture-mylooks", slots: [one, { junk: 1 }, L.warTent(), L.warTent()] });
+  assert.equal(slots.length, 3);
+  assert.deepEqual(slots.map((s) => s?.base ?? null), ["gallery", null, "tent"]);
+  assert.deepEqual(L.normaliseSlots(null), [null, null, null]);
+  const kept = {}, shell = { prefs: { get: async (k) => kept[k] ?? null, set: async (k, v) => { kept[k] = structuredClone(v); } } };
+  assert.deepEqual(await L.loadMyLooks(shell), [null, null, null]);
+  assert.equal(await L.saveMyLooks([null, one], shell), true);
+  assert.deepEqual(kept.mylooks, { format: "overture-mylooks", version: 1, slots: [null, one, null] });
+  assert.deepEqual(await L.loadMyLooks(shell), [null, one, null]);
+  assert.equal(await L.saveMyLooks([one], {}), false, "nothing keeps them on the website");
 });
 
 test("a theme file is data only: eleven hex colours and fixed words, 2 KB at most, unknown fields dropped", () => {
@@ -139,7 +250,8 @@ test("a theme file is data only: eleven hex colours and fixed words, 2 KB at mos
   assert.equal(readTheme(42).ok, false);
   assert.equal(readTheme("[]").ok, false);
   assert.equal(readTheme(theme({ format: "css" })).ok, false);
-  assert.equal(readTheme(theme({ version: 2 })).ok, false);
+  assert.equal(readTheme(theme({ version: 3 })).ok, false);
+  assert.equal(readTheme(theme({ version: 1 })).ok, true, "a theme file made before the update opens as it did");
   assert.match(readTheme(theme({ tokens: { ...LOOKS[0].dark, ink: "red" } })).why, /Ink/);
   assert.match(readTheme(theme({ tokens: { ...LOOKS[0].dark, line: "#abc" } })).why, /Line/);
   assert.equal(readTheme(theme({ tokens: { ...LOOKS[0].dark, focus: undefined } })).ok, false);
@@ -148,12 +260,12 @@ test("a theme file is data only: eleven hex colours and fixed words, 2 KB at mos
   assert.match(readTheme(big).why, /2 KB/);
   const odd = readTheme(JSON.stringify({ ...defaultRecord(), layout: "map", ground: "dusk", motion: "spin", base: "elsewhere", highContrast: "yes", css: "body{}", font: "x.woff2", tokens: { ...LOOKS[0].dark, ACCENT: "#000000", extra: "#ffffff" } }));
   assert.equal(odd.ok, true);
-  assert.deepEqual(Object.keys(odd.record), ["format", "version", "name", "base", "layout", "ground", "highContrast", "motion", "tokens"]);
+  assert.deepEqual(Object.keys(odd.record), ["format", "version", "name", "base", "layout", "ground", "highContrast", "motion", "density", "radius", "scale", "panel", "tokens"]);
   assert.deepEqual(Object.keys(odd.record.tokens), [...TOKENS]);
-  assert.equal(odd.record.layout, "split", "an unknown layout is kept as Split Desk");
+  assert.equal(odd.record.layout, "hall", "an unknown layout is kept as Hall and Rooms");
   assert.equal(odd.record.ground, "dark");
   assert.equal(odd.record.motion, "system");
-  assert.equal(odd.record.base, "tent");
+  assert.equal(odd.record.base, "muster");
   assert.equal(odd.record.highContrast, false);
   const proto = readTheme(`{"format":"overture-look","version":1,"__proto__":{"polluted":true},"constructor":{"x":1},"tokens":${JSON.stringify(LOOKS[0].dark)}}`);
   assert.equal(proto.ok, true);
@@ -169,7 +281,7 @@ test("a theme file is data only: eleven hex colours and fixed words, 2 KB at mos
 const fakeRoot = () => { const props = new Map(); return { props, dataset: {}, style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) } }; };
 
 test("applyLook sets the eleven, the front page's names, the type and the shape, and the root's words", () => {
-  const root = fakeRoot(), r = applyLook(defaultRecord(), root, {});
+  const root = fakeRoot(), r = applyLook(L.warTent(), root, {});
   const p = Object.fromEntries(root.props);
   assert.equal(p["--ground"], "#1b2c43");
   assert.equal(p["--accent-ink"], "#0f1a2a");
@@ -183,17 +295,19 @@ test("applyLook sets the eleven, the front page's names, the type and the shape,
   assert.equal(p["--r"], "6px");
   assert.match(p["--display"], /Tent Roman/);
   assert.equal(p["--dur"], ".15s");
-  assert.deepEqual(root.dataset, { look: "tent", layout: "split", ground: "dark", contrast: "normal", motion: "full" });
+  assert.deepEqual(root.dataset, { look: "tent", layout: "split", ground: "dark", contrast: "normal", motion: "full", density: "cozy", radius: "look", panel: "show" });
+  assert.equal(p["--scale"], "1");
+  assert.equal(p["font-size"], "100%");
   assert.equal(r.hc, false);
 
-  const reduced = applyLook({ ...defaultRecord(), motion: "reduced" }, fakeRoot(), {});
+  const reduced = applyLook({ ...L.warTent(), motion: "reduced" }, fakeRoot(), {});
   assert.equal(reduced.reduced, true);
   const sysLess = fakeRoot();
-  applyLook(defaultRecord(), sysLess, { less: true });
+  applyLook(L.warTent(), sysLess, { less: true });
   assert.equal(sysLess.props.get("--dur"), "0s", "the system's reduced motion is honoured");
   assert.equal(sysLess.dataset.motion, "reduced");
 
-  const more = fakeRoot(), weak = { ...defaultRecord(), tokens: { ...LOOKS[0].dark, muted: "#7d8a99" } };
+  const more = fakeRoot(), weak = { ...L.warTent(), tokens: { ...LOOKS[0].dark, muted: "#7d8a99" } };
   applyLook(weak, more, { more: true });
   assert.equal(more.dataset.contrast, "more");
   const lifted = Object.fromEntries(TOKENS.map((k) => [k, more.props.get("--" + k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()))]));
@@ -201,12 +315,12 @@ test("applyLook sets the eleven, the front page's names, the type and the shape,
   assert.equal(more.props.get("--bw"), "2px");
 
   const forced = fakeRoot();
-  applyLook(defaultRecord(), forced, {});
-  applyLook(defaultRecord(), forced, { forced: true });
+  applyLook(L.warTent(), forced, {});
+  applyLook(L.warTent(), forced, { forced: true });
   for (const k of ["--ground", "--bg", "--brass", "--ink"]) assert.equal(forced.props.has(k), false, `${k} stands down under forced colours`);
   assert.ok(forced.props.has("--r"), "shape stays");
 
-  const sys = { ...defaultRecord(), ground: "system" };
+  const sys = { ...L.warTent(), ground: "system" };
   const day = fakeRoot();
   applyLook(sys, day, { dark: false });
   assert.equal(day.dataset.ground, "light");
@@ -215,8 +329,27 @@ test("applyLook sets the eleven, the front page's names, the type and the shape,
   applyLook(sys, night, { dark: true });
   assert.equal(night.props.get("--ground"), LOOKS[0].dark.ground);
   const layout = fakeRoot();
-  applyLook({ ...defaultRecord(), layout: "nowhere" }, layout, {});
-  assert.equal(layout.dataset.layout, "split");
+  applyLook({ ...L.warTent(), layout: "nowhere" }, layout, {});
+  assert.equal(layout.dataset.layout, "hall");
+
+  // the player's controls (plan 5.2): corners, text size, density, the side panel, and the Dim tone
+  const mine = fakeRoot();
+  applyLook({ ...L.warTent(), radius: "round", scale: 125, density: "compact", panel: "hide" }, mine, {});
+  assert.equal(mine.props.get("--r"), "14px", "corners override the look's own");
+  assert.equal(mine.props.get("--scale"), "1.25");
+  assert.equal(mine.props.get("font-size"), "125%");
+  assert.deepEqual([mine.dataset.density, mine.dataset.radius, mine.dataset.panel], ["compact", "round", "hide"]);
+  const touch = fakeRoot();
+  applyLook({ ...L.warTent(), density: "compact" }, touch, { coarse: true });
+  assert.equal(touch.dataset.density, "cozy", "on a touch screen the launcher draws cozy (ruling 167.7)");
+  const common = fakeRoot();
+  applyLook({ ...L.presetRecord("common", "dark"), scale: 150 }, common, {});
+  assert.equal(common.props.get("font-size"), "160.5%", "Common Room's own step, times the player's");
+  const dim = fakeRoot();
+  applyLook(L.presetRecord("muster", "dim"), dim, {});
+  assert.equal(dim.dataset.ground, "dim");
+  assert.equal(dim.props.get("--ground"), L.dimOf(L.lookOf("muster").dark).ground);
+  assert.equal(dim.props.get("color-scheme"), "dark");
 });
 
 test("the record is kept through prefs; with no prefs it is the default, kept nowhere", async () => {
@@ -276,16 +409,16 @@ const byId = (host, id) => all(host).find((e) => e.attrs?.id === id);
 const fire = async (e, type) => { for (const f of e.on[type] || []) await f({ target: e }); };
 const buttons = (host, words) => all(host).filter((e) => e.tag === "button" && e.textContent === words);
 
-test("Look and layout: sixteen looks, three grounds, an accent row, eleven colours, five layouts, and Clear for itself", async () => {
+test("Look and layout: twenty-one looks, four tones, an accent row, eleven colours, eight layouts, and Clear for itself", async () => {
   const doc = fakeDoc(), host = doc.createElement("div"), seen = [];
   const shell = { prefs: { get: async () => null, set: async (k, v) => seen.push(["set", k, v]) } };
-  const view = settingsView(host, { record: defaultRecord(), shell, sys: {}, delay: 0, onChange: (r) => seen.push(["change", r]) });
+  const view = settingsView(host, { record: L.warTent(), shell, sys: {}, delay: 0, onChange: (r) => seen.push(["change", r]) });
   const radios = (name) => all(host).filter((e) => e.tag === "input" && e.attrs.name === name);
-  assert.equal(radios("lk-look").length, 16);
-  assert.deepEqual(radios("lk-ground").map((r) => r.attrs.value), ["dark", "light", "system"]);
-  assert.deepEqual(radios("lk-layout").map((r) => r.attrs.value), ["rail", "tabs", "tiles", "split", "ledger"]);
-  assert.deepEqual(all(host).filter((e) => e.tag === "label" && e.attrs.for?.startsWith("lk-layout-")).map((l) => l.textContent), ["Side Rail", "Banner Row", "Trunk of Tiles", "Split Desk", "Quartermaster's Ledger"]);
-  assert.equal(all(host).filter((e) => e.attrs.type === "color").length, 11);
+  assert.equal(radios("lk-look").length, 21);
+  assert.deepEqual(radios("lk-ground").map((r) => r.attrs.value), ["dark", "dim", "light", "system"]);
+  assert.deepEqual(radios("lk-layout").map((r) => r.attrs.value), ["split", "rail", "ledger", "tabs", "tiles", "hall", "grid", "pins"]);
+  assert.deepEqual(all(host).filter((e) => e.tag === "label" && e.attrs.for?.startsWith("lk-layout-")).map((l) => l.textContent), ["Split Desk", "Side Rail", "Quartermaster's Ledger", "Banner Row", "Trunk of Tiles", "Hall and Rooms", "Gallery Wall", "Pin Board"], "the theme's own three first");
+  assert.equal(all(host).filter((e) => e.attrs.type === "color" && e.attrs.id !== "lk-any").length, 11);
   for (const k of TOKENS) assert.ok(all(host).some((e) => e.tag === "label" && e.attrs.for === `lk-x-${k}`), `${k} has a label`);
   assert.equal(host.props.get("--ground"), L.lookOf("clear").dark.ground, "this place draws in Clear, on the look's own ground (War Tent is dark)");
   assert.equal(host.dataset.look, "clear");
@@ -461,5 +594,112 @@ test("the launcher gate in tools/check.mjs passes every look, ground and accent"
   const { looksGate } = await import("../tools/check.mjs");
   const v = await looksGate(fileURLToPath(new URL("..", import.meta.url)));
   assert.deepEqual(v.bad, []);
-  assert.ok(v.note.some((n) => /16 looks on two grounds and \d+ ready accents checked on all 17 pairs/.test(n)));
+  assert.ok(v.note.some((n) => /21 looks on 3 tones and \d+ ready accents checked on all 17 pairs/.test(n)));
+});
+
+test("Look and layout, the themes plan: the five then Classic, presets, the new controls, the accent readout, My themes", async () => {
+  const doc = fakeDoc(), host = doc.createElement("div"), sets = [];
+  const kept = {}, shell = { prefs: { get: async (k) => kept[k] ?? null, set: async (k, v) => { sets.push(k); kept[k] = structuredClone(v); } } };
+  const view = settingsView(host, { record: defaultRecord(), shell, sys: {}, delay: 0 });
+  await new Promise((ok) => setTimeout(ok, 0));
+  const radios = (name) => all(host).filter((e) => e.tag === "input" && e.attrs.name === name);
+  const pick = async (name, v) => { const r = radios(name).find((x) => String(x.attrs.value) === String(v)); r.checked = true; await fire(r, "change"); };
+  const status = () => all(host).find((e) => e.attrs.role === "status").textContent;
+  // the picker: Themes (the five), then Classic (folded while the look is a new one)
+  const looks = all(host).find((e) => e.attrs.class === "lk-looks");
+  const groups = looks.kids.filter((k) => /lk-group/.test(k.attrs?.class || ""));
+  assert.deepEqual(groups.map((g) => g.tag), ["div", "details"]);
+  assert.deepEqual(all(groups[0]).filter((e) => e.attrs?.name === "lk-look").map((r) => r.attrs.value), ["muster", "gallery", "watchfire", "common", "faircopy"]);
+  assert.equal(all(groups[1]).filter((e) => e.attrs?.name === "lk-look").length, 16);
+  assert.equal(groups[1].attrs.open, undefined, "Classic is folded on a first visit");
+  assert.equal(radios("lk-look").find((r) => r.checked).attrs.value, "muster");
+  assert.deepEqual(all(host).filter((e) => e.tag === "label" && e.attrs.for?.startsWith("lk-layout-")).slice(0, 3).map((l) => l.textContent), ["Hall and Rooms", "Side Rail", "Quartermaster's Ledger"]);
+  const classicHost = fakeDoc().createElement("div");
+  settingsView(classicHost, { record: L.warTent(), shell: null, sys: {}, delay: 0 });
+  assert.equal(all(classicHost).find((e) => e.tag === "details").attrs.open, "", "and open when the kept look is Classic");
+
+  // presets
+  assert.deepEqual(all(host).filter((e) => e.attrs.class === "lk-btn lk-preset").map((b) => b.textContent), ["Standing orders", "Night post", "Open doors"]);
+  await fire(buttons(host, "Night post")[0], "click");
+  assert.deepEqual([view.state().ground, view.state().density, view.state().name], ["dim", "compact", "Muster Hall, Night post"]);
+  assert.equal(radios("lk-ground").find((r) => r.checked).attrs.value, "dim");
+  assert.equal(radios("lk-density").find((r) => r.checked).attrs.value, "compact");
+  assert.ok(passes(view.state().tokens));
+
+  // the new controls set the record's fields
+  await pick("lk-radius", "slight");
+  await pick("lk-scale", 150);
+  await pick("lk-panel", "hide");
+  await pick("lk-density", "cozy");
+  assert.deepEqual([view.state().radius, view.state().scale, view.state().panel, view.state().density], ["slight", 150, "hide", "cozy"]);
+  assert.match(status(), /cozy/i);
+  const preview = all(host).find((e) => e.attrs.class === "lk-preview");
+  assert.equal(preview.dataset.radius, "slight");
+  assert.equal(preview.props.get("--r"), "4px");
+  assert.equal(preview.props.get("font-size"), "150%");
+  await pick("lk-ground", "light");
+  assert.deepEqual(view.state().tokens, { ...L.lookOf("muster").light });
+  await pick("lk-ground", "dark");
+
+  // the accent: any colour, read out; the nearest readable first, then Keep mine anyway
+  const any = byId(host, "lk-any");
+  any.value = "#203040";
+  await fire(any, "input");
+  assert.match(byId(host, "lk-readout").textContent, /^Accent #203040 on ground \d+\.\d, surface \d+\.\d, raised \d+\.\d to 1\./);
+  assert.match(byId(host, "lk-readout").textContent, /3 pairs are under 4\.5 to 1\. The nearest readable colour of the same hue is #[0-9a-f]{6}\./);
+  const near = view.state().tokens.accent;
+  assert.notEqual(near, "#203040", "the nearest is used first");
+  assert.ok(passes(view.state().tokens));
+  const use = buttons(host, `Use ${near}`)[0];
+  assert.ok(use && !use.hidden);
+  assert.equal(use.attrs["aria-pressed"], "true");
+  await fire(buttons(host, "Keep mine anyway")[0], "click");
+  assert.equal(view.state().tokens.accent, "#203040", "kept as asked");
+  assert.equal(all(host).find((e) => e.attrs.class === "lk-warn").hidden, false, "and the standing warning says so");
+  await fire(buttons(host, `Use ${near}`)[0], "click");
+  assert.equal(view.state().tokens.accent, near);
+  const ownBtn = all(host).find((e) => e.attrs.class === "lk-accent-own");
+  await fire(ownBtn, "click");
+  assert.equal(view.state().tokens.accent, L.lookOf("muster").dark.accent);
+  assert.equal(ownBtn.attrs["aria-pressed"], "true");
+  assert.deepEqual(all(host).filter((e) => e.attrs.class === "lk-accent").map((b) => b.textContent), L.SIGNALS.map((x) => x[0]), "the brighter row for a new theme");
+
+  // My themes: keep the look under a name, then use it again
+  const slotsShown = () => all(host).filter((e) => e.attrs.class === "lk-slot-name").map((e) => e.textContent);
+  assert.deepEqual(slotsShown(), ["My theme 1: empty", "My theme 2: empty", "My theme 3: empty"]);
+  byId(host, "lk-slot-name").value = "Late <b>watch</b>";
+  await fire(all(host).find((e) => e.attrs["aria-label"] === "Keep this look as My theme 2"), "click");
+  assert.deepEqual(slotsShown(), ["My theme 1: empty", "My theme 2: Late bwatchb", "My theme 3: empty"]);
+  assert.equal(kept.mylooks.slots[1].scale, 150, "the whole record is kept");
+  assert.match(status(), /Kept as My theme 2/);
+  await pick("lk-look", "faircopy");
+  assert.equal(view.state().base, "faircopy");
+  assert.equal(view.state().scale, 150, "a new theme keeps the player's own settings");
+  await fire(all(host).find((e) => e.attrs["aria-label"] === "Use My theme 2, Late bwatchb"), "click");
+  assert.deepEqual([view.state().base, view.state().name, view.state().panel], ["muster", "Late bwatchb", "hide"]);
+  await view.flush();
+  assert.ok(sets.includes("look") && sets.includes("mylooks"));
+});
+
+test("the word after the update: a kept look is told it is kept; no kept look gets one press back to War Tent", async () => {
+  const shown = [];
+  const mkHost = (store = new Map()) => {
+    const body = { kids: [], append(x) { this.kids.push(x); } };
+    const document = { body, getElementById: () => null, createElement: (tag) => ({ tag, kids: [], attrs: {}, on: {}, setAttribute(k, v) { this.attrs[k] = v; }, append(...x) { this.kids.push(...x); }, addEventListener(t, f) { (this.on[t] ||= []).push(f); }, remove() { shown.push("removed"); } }) };
+    return { document, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, setTimeout: () => 0, store };
+  };
+  const words = (h) => h.document.body.kids.at(-1).kids.map((k) => k.textContent);
+  const kept = mkHost();
+  assert.equal(L.welcome(kept, "kept"), "kept");
+  assert.deepEqual(words(kept), ["Five new themes are in Settings. Your look is kept.", "Dismiss"]);
+  assert.equal(L.welcome(kept, "kept"), null, "once");
+  assert.equal(kept.store.get(L.SEEN_KEY), "167");
+  let back = 0;
+  const fresh = mkHost();
+  assert.equal(L.welcome(fresh, "none", { onBack: () => back++ }), "none");
+  assert.deepEqual(words(fresh), ["The launcher has a new look. War Tent is in Settings, under Classic.", "Go back to War Tent", "Dismiss"]);
+  for (const f of fresh.document.body.kids.at(-1).kids[1].on.click) f();
+  assert.equal(back, 1);
+  assert.equal(L.welcome(mkHost(), "app"), null, "nothing where nothing keeps a look");
+  assert.equal(L.welcome(mkHost(), "own"), "own");
 });
