@@ -5,7 +5,7 @@
 // through the waits (src/games/inch/lesson.js says which); the move panel's own tips step aside meanwhile.
 import { CARDS, EASE, MARKS, NONE, agesOf, inkOf } from "../src/games/inch/live.js";
 import { liveBoardFor } from "../src/games/inch/rules.js";
-import { LESSON as GAME, STEPS, rivalsBeside } from "../src/games/inch/lesson.js";
+import { LESSON as GAME, STEPS, rivalsBeside, takeable } from "../src/games/inch/lesson.js";
 import { $ } from "./table.js";
 import { frontTo, slotIn, startOf, useLesson, view } from "./inchlive.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
@@ -14,8 +14,10 @@ import { wording } from "./words.js";
 const pos = (T) => view(T.match.position);
 const clock = (tick) => `${Math.floor(tick / 120)}:${String(Math.floor((tick / 2) % 60)).padStart(2, "0")}`;
 const shown = (e) => (e?.getClientRects().length ? e : null);
-const named = (T) => { const p = pos(T), r = rivalsBeside(p, liveBoardFor(p)); return r.length ? p.names[r.sort((x, y) => p.troops[x] - p.troops[y])[0]] : "a rival"; };
-const weakest = (T) => { const p = pos(T), r = rivalsBeside(p, liveBoardFor(p)); return r.sort((x, y) => p.troops[x] - p.troops[y])[0] ?? NONE; };
+/** The neighbour the lesson points at: the weakest one you can take now (with less strength than yours), or NONE. */
+const weakest = (T) => { const p = pos(T); return takeable(p, liveBoardFor(p))[0] ?? NONE; };
+/** A neighbour by name: the one you can take, or else the nearest rival, which is stronger than you. */
+const named = (T) => { const p = pos(T), w = weakest(T), r = rivalsBeside(p, liveBoardFor(p)); return w !== NONE ? p.names[w] : r.length ? p.names[r.sort((x, y) => p.troops[x] - p.troops[y])[0]] : "a rival"; };
 const gold = (k) => `${k.name}: ${k.line}`;
 
 /** What each step says and points at, by the step's id. at: a cell of the map (as the board's number) or an element; or: the element
@@ -27,8 +29,10 @@ const SAY = {
     say: (T) => { const k = inkOf(pos(T), pos(T).human); return `${k.name ? `Your ink is ${k.name}. Every nation's ink has one rule; yours: ${k.line} ` : ""}Your strength is in the panel. Press Send: a share of it pours into the empty land beside you.`; } },
   meet: { at: () => $("live-about"),
     say: () => `Watch your border creep. Strength refills every half second, up to a limit that grows with your land. Saving pays: strength you keep makes it refill faster. Send again into empty land. The clock runs fast until a rival's border meets yours.` },
-  attack: { at: (T) => slotIn(T, frontTo(T, weakest(T))), or: () => $("live-list"), next: (T) => weakest(T) === NONE,
-    say: (T) => `${named(T)} is beside you now. Attack: choose ${named(T)} in Where to send, or ${wording().tap} their land. Set the slider to 50% or more, then press Send.` },
+  attack: { at: (T) => (weakest(T) === NONE ? $("live-go") : slotIn(T, frontTo(T, weakest(T)))), or: () => $("live-list"), next: (T) => weakest(T) === NONE,
+    say: (T) => (weakest(T) === NONE
+      ? `${named(T)} is beside you now, but stronger than you. An attack on a stronger nation is lost. Keep sending into empty land, and attack a neighbour once you are stronger. Or press Next.`
+      : `${named(T)} is beside you now, and weaker than you. Attack: choose ${named(T)} in Where to send, or ${wording().tap} their land. Set the slider to 50% or more, then press Send. The clock waits for you.`) },
   front: { at: (T) => (shown($("live-runs")) ? $("live-runs") : $("live-go")), next: true,
     say: "That border is now a front. Chevrons in your colour march into their land until the strength you sent is spent. Under way lists your attack: Call back brings it home, less a quarter." },
   age: { at: () => $("round"),
@@ -63,5 +67,5 @@ const on = (T) => !!T.match && !T.demo && T.match.seed === GAME.seed;
 const showing = () => { const c = document.getElementById("coach"); return !!c && !c.hidden && !!c.closest("#act"); };
 useLesson({
   on,
-  pace: (T) => (on(T) && showing() && now >= 0 ? STEPS[now].pace?.(pos(T)) : undefined),
+  pace: (T) => (on(T) && showing() && now >= 0 ? STEPS[now].pace?.(pos(T), liveBoardFor(pos(T))) : undefined),
 });
