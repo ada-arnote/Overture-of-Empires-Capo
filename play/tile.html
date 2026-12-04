@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dd4joGW/SLm+0bwk2tL9nKRcShZs1GZBJeB3can1OwU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cgpZ4PQttrMF/5aTpCOURUX9f3rdAEfUScWclWl7FTo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Hedge and Highway (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4064,7 +4064,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "4948aeb0";
+const BUILD = "4671b8e5";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4172,7 +4172,7 @@ $m[36] = (($x) => {
 // a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
 // it asks info().can. In the app it also passes through keys, ai, aibridge and update: a key goes in and never comes
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
-// page never sees, and update tells of a newer version and installs it. The web has none of these and its can does not
+// page never sees, update tells of a newer version and installs it, and packs gets asset packs. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
 const { VERSION } = $m[32];
 
@@ -4214,7 +4214,7 @@ function webBridge(env = globalThis) {
 function makeBridge(host = globalThis) {
   const shell = host.bridge;
   if (!shell) return webBridge(host);
-  const k = shell.keys, a = shell.ai, m = shell.aibridge, u = shell.update;
+  const k = shell.keys, a = shell.ai, m = shell.aibridge, u = shell.update, p = shell.packs;
   return Object.freeze({
     info: () => shell.info(),
     saves: Object.freeze({
@@ -4231,6 +4231,8 @@ function makeBridge(host = globalThis) {
     // call(at, body, { id, onLine }): one of the page's /capo/ calls; a streamed answer's lines go to onLine (true stops)
     // the app's update check: status() is what it found, apply() installs a ready version (the shell asks first)
     ...(u && { update: Object.freeze({ status: () => u.status(), apply: () => u.apply() }) }),
+    // asset packs: status() lists them, get(id, { onProgress }) installs one, remove(id), url(id, path) to load a file
+    ...(p && { packs: Object.freeze({ status: () => p.status(), get: (id, o) => p.get(id, o), remove: (id) => p.remove(id), url: (id, f) => p.url(id, f) }) }),
     ...(m && { aibridge: Object.freeze({ start: () => m.start(), stop: () => m.stop(), status: () => m.status(), call: (at, body, o) => m.call(at, body, o), cancel: (id) => m.cancel(id) }) }),
   });
 }
