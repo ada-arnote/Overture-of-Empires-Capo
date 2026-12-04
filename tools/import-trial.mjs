@@ -5,7 +5,9 @@
 // How to run the trial
 //   Pick three bundles from the hub (a .json, or a .zip holding one). From the repository folder, run:
 //     node tools/import-trial.mjs path\to\a.json path\to\b.zip path\to\c.json
-//   Options: --turns 10 (turns of the story game to play), --out <folder> (where the report and files go).
+//   Options: --turns 10 (turns of the story game to play), --out <folder> (where the report and files go),
+//   --world <regions.geojson> (the other game's world map, from your own copy: used for bundles with no map inside,
+//   read for the trial only, never copied into the out folder).
 //   The out folder is a new temp folder unless you name one, and never a folder inside the repository.
 //   It prints PASS or FAIL for each step, and a summary. It exits 1 when any step fails. The report is
 //   import-trial.md in the out folder. Nothing is sent anywhere, and no AI is asked: a stand-in plays the turns.
@@ -80,13 +82,13 @@ function shelfFile(type, data, title, about) {
  * One bundle through the importer and every way a player passes the scenario on. Returns {file, ok, checks, card,
  * receipt, credit, scenario, opened}. checks: [{ok, what}].
  */
-export async function trialBundle(file, map, out, log = () => {}) {
+export async function trialBundle(file, map, out, log = () => {}, stock = null) {
   const checks = [], res = { file, checks, ok: false };
   const check = (ok, what) => { checks.push({ ok: !!ok, what }); log(`  ${ok ? "PASS" : "FAIL"}  ${what}`); return !!ok; };
   const got = await readBundleFile(file);
   if (!check(got.ok, got.ok ? `read${got.zip ? ` from the zip (${got.zip.join(", ")})` : ""}` : `read: ${got.why}`)) return res;
   let r;
-  try { r = importBundle(got.raw, map); } catch (e) { r = { ok: false, why: `the importer threw: ${e.message}` }; }
+  try { r = importBundle(got.raw, map, stock); } catch (e) { r = { ok: false, why: `the importer threw: ${e.message}` }; }
   if (!check(r.ok, r.ok ? `imported: ${r.scenario.title}` : `imported: ${r.why}`)) return res;
   const card = res.card = cardOf(r, map);
   res.receipt = { kept: r.receipt.kept, notRewritten: r.receipt.rewrite, dropped: r.receipt.dropped, trimmed: r.receipt.trimmed };
@@ -209,7 +211,7 @@ export function playTrial(scenario, world, map, n, out, log = () => {}) {
 }
 
 /** The whole trial. Returns {ok, bundles, game, out, report}. */
-export async function trial(files, { turns = 10, out, log = () => {}, root = ROOT } = {}) {
+export async function trial(files, { turns = 10, out, log = () => {}, root = ROOT, stock = null } = {}) {
   const { world, map } = loadMap(root);
   mkdirSync(out, { recursive: true });
   const bundles = [];
@@ -217,7 +219,7 @@ export async function trial(files, { turns = 10, out, log = () => {}, root = ROO
     log(`Bundle ${i + 1} of ${files.length}: ${f}`);
     const dir = path.join(out, `bundle-${i + 1}`);
     mkdirSync(dir, { recursive: true });
-    bundles.push(await trialBundle(f, map, dir, log));
+    bundles.push(await trialBundle(f, map, dir, log, stock));
   }
   const pick = bundles.find((b) => b.ok && b.card?.pass);
   let game = null;
@@ -257,19 +259,24 @@ export const insideRepo = (dir, root = ROOT) => { const rel = path.relative(root
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), files = [];
-  let turns = 10, out = null;
+  let turns = 10, out = null, world = null;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--turns") turns = Number(args[++i]);
     else if (args[i] === "--out") out = args[++i];
+    else if (args[i] === "--world") world = args[++i];
     else files.push(args[i]);
   }
   if (!files.length || !Number.isInteger(turns) || turns < 1 || turns > 200) {
-    console.error("Usage: node tools/import-trial.mjs <bundle.json|.zip> [...] [--turns 10] [--out folder]");
+    console.error("Usage: node tools/import-trial.mjs <bundle.json|.zip> [...] [--turns 10] [--out folder] [--world regions.geojson]");
     process.exit(2);
   }
   if (out && insideRepo(out)) { console.error("The out folder must not be inside the repository. Choose another, or leave it out for a temp folder."); process.exit(2); }
   out = path.resolve(out || mkdtempSync(path.join(os.tmpdir(), "import-trial-")));
-  const r = await trial(files.map((f) => path.resolve(f)), { turns, out, log: (s) => console.log(s) });
+  let stock = null;
+  if (world) {
+    try { stock = JSON.parse(readFileSync(path.resolve(world), "utf8")); } catch (e) { console.error(`That world map file could not be read: ${e.message}`); process.exit(2); }
+  }
+  const r = await trial(files.map((f) => path.resolve(f)), { turns, out, stock, log: (s) => console.log(s) });
   console.log("");
   console.log("Summary");
   for (const [i, b] of r.bundles.entries()) console.log(`  ${b.ok ? "PASS" : "FAIL"}  bundle ${i + 1}, ${path.basename(b.file)}: ${b.checks.filter((c) => c.ok).length} of ${b.checks.length} checks${b.card ? `, score ${b.card.score}` : ""}`);
