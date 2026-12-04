@@ -16,7 +16,8 @@ if (bad.length) {
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(dist);
   writeFileSync(path.join(dist, ".made-by-pack"), "");
-  for (const d of ["src", "site"]) cpSync(path.join(root, d), path.join(dist, d), { recursive: true });
+  // the rules shelf (src/shelf) stays out: no page here imports it, and each built game page carries its own game's (tools/bundle.mjs)
+  for (const d of ["src", "site"]) cpSync(path.join(root, d), path.join(dist, d), { recursive: true, filter: (f) => !path.relative(root, f).split(path.sep).join("/").startsWith("src/shelf") });
   for (const f of ["LICENSE", "NOTICES.md", "CREDITS.csv", "ADAPTED.csv"]) if (existsSync(path.join(root, f))) cpSync(path.join(root, f), path.join(dist, f));
   // Hosts open index.html at the top; send them to the page without a script.
   writeFileSync(path.join(dist, "index.html"), '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=site/"><link rel="icon" href="data:,"><title>Overture of Empires: Capo</title><a href="site/">Open</a></html>\n');

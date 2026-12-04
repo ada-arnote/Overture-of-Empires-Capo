@@ -4,7 +4,7 @@
 import { readNeeds } from "./needs.js";
 import { canon } from "./canon.js";
 import { fingerprint } from "./digest.js";
-import { Refusal, createMatch } from "./match.js";
+import { Refusal, createMatch, versionOf } from "./match.js";
 
 const LAYOUT = 2, SALTED = 3, MOST_MOVES = 4000, MOST_BYTES = 32000, CHECK = 8;
 const ROLES = ["host", "friend", "normal", "easy", "hard"];
@@ -72,9 +72,9 @@ export function unpackGame(bytes, games) {
   let h;
   try { h = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(r.take(r.number()))); } catch { throw broken(); }
   if (!h || typeof h !== "object" || !["g,l,o,r,s,v", "g,l,n,o,r,s,v"].includes(Object.keys(h).sort().join()) || (h.n !== undefined && !readNeeds(h.n)) || typeof h.s !== "string" || !h.o || typeof h.o !== "object" || Array.isArray(h.o)) throw broken();
-  const game = games.find((g) => g.id === h.g);
-  if (!game) throw new Refusal("game", "that link is for another game. Open it from that game's page");
-  if (game.version !== h.v) throw new Refusal("version", "that link was made by a different version of this game");
+  if (!games.some((g) => g.id === h.g)) throw new Refusal("game", "that link is for another game. Open it from that game's page");
+  const game = versionOf(games, h.g, h.v); // an older version from the rules shelf plays on under its own rules
+  if (!game) throw new Refusal("version", "that link was made by a different version of this game");
   const n = r.number();
   if (n > MOST_MOVES) throw broken();
   const salts = Array(n).fill("");

@@ -2,6 +2,8 @@
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
 // A game gives its rules, its board and its own move panel.
 import { Refusal, chance, compareGames, createMatch, openSave, packGame, seedState, unpackGame } from "../src/core/index.js";
+import { shelve } from "../src/core/match.js";
+import { OLDER } from "../src/core/line.js";
 import { EMBLEMS, emblem } from "../src/map/board.js";
 import { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } from "../src/map/style.js";
 import { footer } from "./footer.js";
@@ -286,7 +288,9 @@ export function createTable(G) {
   const gateSay = (why, land = false) => { clearTimeout(gateSoon); gateLine.textContent = ""; if (why) gateSoon = setTimeout(() => { gateLine.textContent = why; if (land) gateLine.focus(); }, 50); };
   /** A new game outside the target: nothing is started, and the line says why. */
   const refuse = (why) => { sheet(`Not in ${wording().site}`, el("p", why)); };
-  const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
+  // rules shelf: live play deals and takes games in the version the table plays, which may be an older one (src/core/session.js)
+  shelve(G.game);
+  const live = liveLink({ T, G: Object.create(G, { game: { get: () => T.match?.game ?? G.game } }), begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
   /** Is this game played on a clock? Then there are no turns: no turn keys, no taking back, no turn banner. */
   function realtime(p = T.match?.position) {
     if (!p) return false;
@@ -451,7 +455,7 @@ export function createTable(G) {
   const tally = (p) => Array.from({ length: T.kinds.length }, (_, s) => G.cellsOf(p, s));
   /** The log written again from the moves, in the seats' names as they are now: a change of seat colours renames the seats, and the log follows. */
   const relog = () => {
-    const again = createMatch(G.game, { seed: T.match.seed, options: T.match.options, salts: T.match.salts }), out = [];
+    const again = createMatch(T.match.game, { seed: T.match.seed, options: T.match.options, salts: T.match.salts }), out = [];
     for (const mv of T.match.list) out.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean));
     if (out.length === log.length) { log = out; drawn = -1; }
   };
@@ -623,7 +627,7 @@ export function createTable(G) {
   const linkSheet = () => sheet("Link games", linkBox(), "Back");
   /** Play out what happened since `from`, then go on. */
   async function catchUp(m, from) {
-    const mine = run, all = m.list, show = createMatch(G.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
+    const mine = run, all = m.list, show = createMatch(m.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
     for (const mv of all.slice(0, from)) show.play(mv);
     Object.assign(T, { match: show, busy: true, catching: true });
     G.changed?.(T);
@@ -653,6 +657,10 @@ export function createTable(G) {
     next();
   }
   /** why: the gate's line, for a table outside the target, opened as a replay to watch: no seat is yours, and nothing is kept. */
+  // rules shelf: an old save or link plays on under its own rules (src/shelf), and the page says so in one line
+  const olderLine = el("p", OLDER, "gate-why");
+  olderLine.hidden = true;
+  news.before(olderLine);
   function begin(m, k, link = null, from = -1, look = T.look, why = "", landOn = false) {
     run++;
     T.look = look;
@@ -668,8 +676,9 @@ export function createTable(G) {
     log = []; land = []; mark = -1; drawn = -1; fell = []; held = "";
     unbrief();
     $("status").textContent = ""; // nothing said in the last game lingers in this one
+    olderLine.hidden = m.game.version === G.game.version;
     $("toast").classList.remove("on");
-    const again = createMatch(G.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
+    const again = createMatch(m.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
     land.push(tally(again.position));
     m.list.forEach((mv, i) => { if (i === from) mark = log.length; log.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean)); land.push(tally(again.position)); watch(again.position); });
     if (mark < 0) mark = log.length;
@@ -700,6 +709,7 @@ export function createTable(G) {
     run++;
     real = null; storyN = 0; land = [];
     gateSay("");
+    olderLine.hidden = true;
     Object.assign(T, { demo: true, busy: false, watching: false, link: null, hurry: false, kinds: Array(Math.max(...many)).fill("easy"), match: createMatch(G.game, { seed: "title " + (run % 9), options: { ...chosen(), seats: Math.max(...many) } }) });
     G.changed?.(T);
     makeBoard();

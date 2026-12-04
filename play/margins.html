@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lo5JEY109xLT3atDX0K98Zn354EwZIR7Sm0tmIHrHnc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-q4FjMFx7p4HCLCQgfxZprrpBMD9hPG1OPmi6MAcNwn8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Margins of Trust · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -481,6 +481,390 @@ body.side #toast { top: calc(var(--bar-b, 56px) / var(--ui-scale) + 50px); botto
 const $m = [];
 $m[2] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// needs: an optional list on saves and links naming the desktop-only features a table uses ("custom-map", say).
+// Readers learned it before any writer uses it (ruling 161), so a desktop save or link opens in every build that
+// came after. The gate (gate.js) judges it; everything else carries it and ignores it.
+// It is advisory: a link's check covers its moves, not its header. Taking needs away only leaves the options to judge.
+
+const NAME = /^[a-z][a-z0-9-]{0,31}$/, MOST = 8;
+
+/** The list as given, checked: up to 8 short lower-case names, no repeats. Returns null if it is not one. */
+function readNeeds(x) {
+  if (!Array.isArray(x) || x.length > MOST || !x.every((n) => typeof n === "string" && NAME.test(n))) return null;
+  return new Set(x).size === x.length ? [...x] : null;
+}
+
+$x.readNeeds = readNeeds;
+return $x; })({});
+$m[3] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// One exact way to write a value as text, the same on every machine.
+// Only whole numbers, text, true, false, null, lists and plain objects are allowed:
+// fractions can round differently between browsers.
+
+const MAX_DEPTH = 40;
+
+function canon(value) {
+  return write(value, "value", 0);
+}
+
+function write(v, where, depth) {
+  if (depth > MAX_DEPTH) throw new TypeError(`${where}: nested too deeply`);
+  if (v === null || v === true || v === false) return String(v);
+  if (typeof v === "number") {
+    if (!Number.isSafeInteger(v)) throw new TypeError(`${where}: ${v} is not a whole number`);
+    return String(v === 0 ? 0 : v); // no negative zero
+  }
+  if (typeof v === "string") {
+    if (!wellFormed(v)) throw new TypeError(`${where}: broken text`);
+    return JSON.stringify(v);
+  }
+  if (Array.isArray(v)) {
+    const out = [];
+    for (let i = 0; i < v.length; i++) {
+      if (!Object.hasOwn(v, i)) throw new TypeError(`${where}[${i}]: missing item`);
+      out.push(write(v[i], `${where}[${i}]`, depth + 1));
+    }
+    return "[" + out.join(",") + "]";
+  }
+  if (typeof v === "object") {
+    const proto = Object.getPrototypeOf(v);
+    if (proto !== Object.prototype && proto !== null) throw new TypeError(`${where}: not a plain object`);
+    const keys = Object.keys(v).sort(); // sorts by code unit, not by language
+    return "{" + keys.map((k) => write(k, where, depth + 1) + ":" + write(v[k], `${where}.${k}`, depth + 1)).join(",") + "}";
+  }
+  throw new TypeError(`${where}: ${typeof v} is not allowed`);
+}
+
+function wellFormed(s) {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const d = s.charCodeAt(i + 1);
+      if (!(d >= 0xdc00 && d <= 0xdfff)) return false;
+      i++;
+    } else if (c >= 0xdc00 && c <= 0xdfff) return false;
+  }
+  return true;
+}
+
+/** Freeze a value all the way down, so nobody can change a position by accident. */
+function deepFreeze(v) {
+  if (v && typeof v === "object" && !Object.isFrozen(v)) {
+    Object.freeze(v);
+    for (const k of Object.keys(v)) deepFreeze(v[k]);
+  }
+  return v;
+}
+
+$x.canon = canon; $x.deepFreeze = deepFreeze;
+return $x; })({});
+$m[4] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SHA-256, written out so that it also works on a page without https.
+const { canon } = $m[3];
+
+const K = new Uint32Array(64);
+const START = new Uint32Array(8);
+{
+  // The standard's constants: the first 32 bits of the fractions of square and cube roots of primes.
+  // Found with whole-number roots, so no machine's rounding can matter.
+  const root = (n, k) => {
+    const target = BigInt(n) << BigInt(32 * k);
+    let lo = 0n, hi = 1n << 40n;
+    while (lo < hi) {
+      const mid = (lo + hi + 1n) >> 1n;
+      if (mid ** BigInt(k) <= target) lo = mid; else hi = mid - 1n;
+    }
+    return Number(lo & 0xffffffffn);
+  };
+  let found = 0;
+  for (let n = 2; found < 64; n++) {
+    let prime = true;
+    for (let d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; }
+    if (!prime) continue;
+    if (found < 8) START[found] = root(n, 2);
+    K[found++] = root(n, 3);
+  }
+}
+
+const turn = (x, n) => (x >>> n) | (x << (32 - n));
+
+/** The SHA-256 of some bytes, as 64 hex digits. */
+function sha256(bytes) {
+  const blocks = ((bytes.length + 8) >> 6) + 1;
+  const data = new Uint8Array(blocks * 64), view = new DataView(data.buffer);
+  data.set(bytes);
+  data[bytes.length] = 0x80;
+  view.setUint32(data.length - 8, Math.floor(bytes.length / 0x20000000));
+  view.setUint32(data.length - 4, (bytes.length << 3) >>> 0);
+  const h = Uint32Array.from(START), w = new Uint32Array(64);
+  for (let at = 0; at < data.length; at += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(at + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const a = w[i - 15], b = w[i - 2];
+      w[i] = (w[i - 16] + w[i - 7] + (turn(a, 7) ^ turn(a, 18) ^ (a >>> 3)) + (turn(b, 17) ^ turn(b, 19) ^ (b >>> 10))) | 0;
+    }
+    let [a, b, c, d, e, f, g, x] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (x + (turn(e, 6) ^ turn(e, 11) ^ turn(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((turn(a, 2) ^ turn(a, 13) ^ turn(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      x = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += x;
+  }
+  return Array.from(h, (n) => n.toString(16).padStart(8, "0")).join("");
+}
+
+/** A short code for any value: the same value gives the same code on every machine. */
+const fingerprint = (value) => sha256(new TextEncoder().encode(canon(value))).slice(0, 16);
+
+$x.sha256 = sha256; $x.fingerprint = fingerprint;
+return $x; })({});
+$m[5] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Seeded chance, in whole numbers only. The state is four numbers kept beside the position,
+// so a replay rolls the same dice.
+const { sha256 } = $m[4];
+
+function seedState(seed) {
+  const hex = sha256(new TextEncoder().encode("capo/" + String(seed)));
+  return [0, 1, 2, 3].map((i) => parseInt(hex.slice(i * 8, i * 8 + 8), 16));
+}
+
+/** The small fast counter generator (sfc32). Returns [number from 0 to 2^32 - 1, next state]. */
+function next([a, b, c, d]) {
+  const t = (((a + b) | 0) + d) | 0;
+  return [t >>> 0, [(b ^ (b >>> 9)) >>> 0, (c + (c << 3)) >>> 0, ((((c << 21) | (c >>> 11)) + t) | 0) >>> 0, (d + 1) >>> 0]];
+}
+
+/** A chance source for one move. Every draw is fair: no remainder bias. */
+function chance(state) {
+  let now = state;
+  const below = (n) => {
+    if (!Number.isInteger(n) || n < 1 || n > 0x100000000) throw new RangeError("below() needs a whole number from 1 to 2^32");
+    const limit = 0x100000000 - (0x100000000 % n);
+    for (;;) {
+      const [v, s] = next(now);
+      now = s;
+      if (v < limit) return v % n;
+    }
+  };
+  return {
+    below,
+    die: (sides = 6) => below(sides) + 1,
+    pick: (list) => list[below(list.length)],
+    shuffle(list) {
+      const out = [...list];
+      for (let i = out.length - 1; i > 0; i--) {
+        const j = below(i + 1);
+        [out[i], out[j]] = [out[j], out[i]];
+      }
+      return out;
+    },
+    get state() { return now; },
+  };
+}
+
+$x.seedState = seedState; $x.next = next; $x.chance = chance;
+return $x; })({});
+$m[1] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// One game being played. It keeps the options, the seed and the list of moves; everything else follows from them.
+//
+// A game is a plain object:
+//   id, version          text
+//   options              { name: { values: [...], normal } }   house rules, as plain data
+//                        or { name: { check(value) -> true or false, normal } }   an open option, such as a campaign's marks:
+//                        any value its check accepts; it is in a match's options only when it was given
+//   setup(options, dice) the first position
+//   turn(position)       the seat to move, or null when the game is over
+//   moves(position)      every legal move for that seat, as plain data
+//   apply(position, move, dice) -> { position, events }
+//   result(position)     { winners: [seat], why } when over, else null
+//   allows(position, move) optional: a quick yes or no, for games whose list of moves is long
+//   draws(move)          optional: true when the move shows something hidden without throwing dice (a card from a
+//                        deck shuffled at setup). Such a move counts as rolled, so take back stops at it.
+const { readNeeds } = $m[2];
+const { canon, deepFreeze } = $m[3];
+const { fingerprint } = $m[4];
+const { chance, seedState } = $m[5];
+
+const FORMAT = 1;
+const MAX_MOVES = 20000, MAX_FILE = 2000000;
+const NEEDED = { setup: "function", turn: "function", moves: "function", apply: "function", result: "function", id: "string", version: "string", options: "object" };
+const same = (a, b) => canon(a) === canon(b);
+
+/** A refusal is a normal answer: bad move, bad file. Anything else that is thrown is a bug. */
+class Refusal extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = "Refusal";
+    this.code = code;
+  }
+}
+
+function checkGame(game) {
+  for (const [k, type] of Object.entries(NEEDED)) if (typeof game?.[k] !== type) throw new TypeError(`game is missing ${k}`);
+  if (!/^[a-z][a-z0-9-]{0,31}$/.test(game.id)) throw new TypeError("game id must be short lower-case text");
+  for (const [k, o] of Object.entries(game.options)) {
+    if (o.check ? typeof o.check !== "function" || !o.check(o.normal) : !Array.isArray(o.values) || !o.values.some((v) => same(v, o.normal))) throw new TypeError(`option ${k}: its normal value is not in its list`);
+  }
+  return game;
+}
+
+/** Fill in normal values and refuse anything unknown. */
+function readOptions(game, given = {}) {
+  const out = {};
+  for (const k of Object.keys(given)) if (!Object.hasOwn(game.options, k)) throw new Refusal("option", `unknown option "${k.slice(0, 40)}"`);
+  for (const [k, o] of Object.entries(game.options)) {
+    if (o.check) { // an open option: left out unless given, so every match without it keeps the options and fingerprint it had
+      if (!Object.hasOwn(given, k)) continue;
+      let v;
+      try { v = JSON.parse(canon(given[k])); } catch { v = undefined; }
+      if (v === undefined || !o.check(v)) throw new Refusal("option", `option "${k}" cannot have that value`);
+      out[k] = v;
+      continue;
+    }
+    const v = Object.hasOwn(given, k) ? given[k] : o.normal;
+    const found = o.values.find((x) => { try { return same(x, v); } catch { return false; } });
+    if (found === undefined) throw new Refusal("option", `option "${k}" cannot have that value`);
+    out[k] = found;
+  }
+  return out;
+}
+
+/** A salt mixes fresh chance into one move's dice: eight hex digits that two players drew together (src/core/session.js). */
+const SALT = /^[0-9a-f]{8}$/;
+
+/** salts: for each move, a salt or "" (a game played live); a replay passes the same list and rolls the same dice. */
+function createMatch(game, { options = {}, seed = "", salts = [] } = {}) {
+  checkGame(game);
+  if (!Array.isArray(salts) || salts.length > MAX_MOVES || salts.some((s) => s !== "" && !SALT.test(s))) throw new Refusal("shape", "those salts are not right");
+  const given = [...salts];
+  const chosen = deepFreeze(readOptions(game, options)), theSeed = String(seed).slice(0, 200);
+  const dice = chance(seedState(`${game.id}/${theSeed}`));
+  const opening = deepFreeze(game.setup(chosen, dice));
+  canon(opening); // a bad first position fails here, not ten moves later
+  const steps = [{ position: opening, dice: dice.state, events: [] }], played = [], mixed = [];
+  const now = () => steps[steps.length - 1];
+
+  return {
+    game, options: chosen, seed: theSeed,
+    get position() { return now().position; },
+    get events() { return now().events; },
+    get turn() { return game.turn(now().position); },
+    get result() { return game.result(now().position); },
+    get list() { return played.map((m) => structuredClone(m)); },
+    /** For each move, the salt its dice were mixed with, or "" (most moves: no salt, or no dice). */
+    get salts() { return [...mixed]; },
+    legal() { return this.turn === null ? [] : game.moves(now().position); },
+    isLegal(move) { const want = canon(move); return this.legal().some((m) => canon(m) === want); },
+    fingerprint: () => fingerprint([game.id, game.version, chosen, now().position, now().dice]),
+
+    /** Play one move, or refuse it and change nothing. A salt, if any, mixes into this move's dice; else the one given at the start. */
+    play(move, salt = given[played.length] || "") {
+      if (this.turn === null) throw new Refusal("over", "the game is over");
+      if (played.length >= MAX_MOVES) throw new Refusal("long", "the list of moves is full");
+      let copy;
+      try { copy = JSON.parse(canon(move)); } catch (e) { throw new Refusal("shape", `that is not a move: ${e.message}`); }
+      if (game.allows ? !game.allows(now().position, copy) : !this.isLegal(copy)) throw new Refusal("illegal", `that move is not allowed now: ${canon(copy).slice(0, 120)}`);
+      if (salt !== "" && !SALT.test(salt)) throw new Refusal("shape", "that salt is not right");
+      const before = now().dice, start = salt ? seedState(`${before.join(".")}/${salt}`) : before;
+      const d = chance(start), made = game.apply(now().position, copy, d), used = d.state.join() !== start.join();
+      canon(made.position);
+      canon(made.events || []);
+      // a salt counts only where dice were thrown: a move without chance keeps the dice as they were, and no salt
+      steps.push({ position: deepFreeze(made.position), dice: used ? d.state : before, events: deepFreeze(made.events || []) });
+      played.push(deepFreeze(copy));
+      mixed.push(used ? salt : "");
+      return now().events;
+    },
+    /** Whether the last move rolled any dice, or drew something hidden (game.draws). In a game between people such a move is not taken back. */
+    get rolled() { const n = steps.length; return n > 1 && (steps[n - 1].dice.join() !== steps[n - 2].dice.join() || !!game.draws?.(played[n - 2])); },
+    /** Take back the last move. Playing it again rolls the same dice. */
+    undo() {
+      if (!played.length) return false;
+      steps.pop();
+      played.pop();
+      mixed.pop();
+      return true;
+    },
+    /** The position after the first n moves. */
+    at(n) {
+      if (!Number.isInteger(n) || n < 0 || n >= steps.length) throw new RangeError("no such moment");
+      return steps[n].position;
+    },
+    /** needs: the desktop-only features the game uses (needs.js); left out of the file when there are none. */
+    save(needs = []) {
+      if (readNeeds(needs) === null) throw new TypeError("needs: up to 8 short lower-case names");
+      return canon({ format: FORMAT, game: game.id, version: game.version, options: chosen, seed: theSeed, moves: played, ...(mixed.some(Boolean) ? { salts: mixed } : {}), ...(needs.length ? { needs } : {}), end: this.fingerprint() });
+    },
+  };
+}
+
+/**
+ * A saved game stops making sense at one of its moves. What should happen?
+ * "refuse" loses the whole file; "keep" opens the part before that move, with a warning.
+ * @param {{code: string, index: number, total: number}} problem
+ *   code is "illegal", "shape", "over" or "end" (the moves work but lead somewhere else)
+ */
+function whenReplayFails(problem) {
+  if (problem.code === "end") return "refuse"; // no single move is at fault, so no part can be trusted
+  return problem.index > 0 ? "keep" : "refuse"; // with no good move there is nothing to keep
+}
+
+const FIELDS = ["end", "format", "game", "moves", "options", "seed", "version"];
+
+// The rules shelf (src/shelf): older versions of a game that this copy can still play, each put here once when its frozen
+// rules load. A save or link opens under the version it names, never converted; a version not here is refused.
+const SHELF = new Map();
+/** Put games on the shelf, each by its id and version. Returns them. */
+function shelve(...games) {
+  for (const g of games) { checkGame(g); if (!SHELF.has(g.id)) SHELF.set(g.id, new Map()); SHELF.get(g.id).set(g.version, g); }
+  return games;
+}
+/** A version of a game from the shelf, or null. */
+const shelved = (id, version) => SHELF.get(id)?.get(version) ?? null;
+/** The game a file names: one given in that version, else that version from the shelf when the game is one given, else null. */
+const versionOf = (games, id, version) => games.find((g) => g.id === id && g.version === version) ?? (games.some((g) => g.id === id) ? shelved(id, version) : null);
+
+/** Open a saved game by replaying every move. Returns { match, warning }. */
+function openSave(text, games) {
+  const notASave = () => new Refusal("file", "that is not a saved game");
+  if (typeof text !== "string" || text.length > MAX_FILE) throw new Refusal("file", "that file is too large or not text");
+  let f;
+  try { f = JSON.parse(text); } catch { throw notASave(); }
+  if (!f || typeof f !== "object" || Array.isArray(f) || Object.keys(f).filter((k) => k !== "salts" && k !== "needs").sort().join() !== FIELDS.join()) throw notASave();
+  if (f.needs !== undefined && !readNeeds(f.needs)) throw notASave();
+  const needs = f.needs ?? []; // desktop-only features the game uses (needs.js); carried, judged only by the gate
+  if (f.salts !== undefined && (!Array.isArray(f.salts) || !Array.isArray(f.moves) || f.salts.length !== f.moves.length || !f.salts.every((s) => s === "" || SALT.test(s)))) throw notASave();
+  if (f.format !== FORMAT) throw new Refusal("format", "this save was made by a different version of these games");
+  if (!Array.isArray(f.moves) || f.moves.length > MAX_MOVES || typeof f.seed !== "string" || typeof f.end !== "string") throw notASave();
+  if (!f.options || typeof f.options !== "object" || Array.isArray(f.options)) throw notASave();
+  const ours = games.find((g) => g.id === f.game), game = versionOf(games, f.game, f.version);
+  if (!ours) throw new Refusal("game", "this copy does not have that game");
+  if (!game) throw new Refusal("version", `this save needs version ${String(f.version).slice(0, 20)} of ${ours.id}; this copy has ${ours.version}`);
+
+  const match = createMatch(game, { options: f.options, seed: f.seed, salts: f.salts || [] }), total = f.moves.length;
+  const fail = (code, index, message) => {
+    if (whenReplayFails({ code, index, total }) === "keep") return { match, needs, warning: `${message}. Kept ${index} of ${total} moves.` };
+    throw new Refusal(code, message);
+  };
+  for (let i = 0; i < total; i++) {
+    try { match.play(f.moves[i]); } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      return fail(e.code, i, `move ${i + 1}: ${e.message}`);
+    }
+  }
+  if (match.fingerprint() !== f.end) return fail("end", total, "the moves lead to a different position than the file says");
+  return { match, needs, warning: "" };
+}
+
+$x.FORMAT = FORMAT; $x.Refusal = Refusal; $x.checkGame = checkGame; $x.readOptions = readOptions; $x.createMatch = createMatch; $x.whenReplayFails = whenReplayFails; $x.shelve = shelve; $x.shelved = shelved; $x.versionOf = versionOf; $x.openSave = openSave;
+return $x; })({});
+$m[7] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Promise forms: the fixed shapes a promise can take, so the game can judge it against the orders after a reveal.
 // A form is a small piece of data: { form, by, to, at, a, b }. `to` is a seat, or -1 for a promise made to everyone
 // (a public pledge). The game records promises and marks them kept, broken or void after the reveal; it never
@@ -553,7 +937,7 @@ function judge(f, results, owner) {
 
 $x.FORMS = FORMS; $x.MARKS = MARKS; $x.CAST = CAST; $x.formText = formText; $x.judge = judge;
 return $x; })({});
-$m[3] = (($x) => {
+$m[8] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The land of Margins of Trust: rings of provinces round an inner sea, one equal share (a march) for each seat.
 // Every march has the same shape, turned about the sea, so each seat has two neighbours and nobody sits in a corner.
@@ -598,7 +982,7 @@ const bySea = (map, a, b) => a !== b && map.port[a] && map.port[b] && !map.near[
 
 $x.RINGS = RINGS; $x.HOME = HOME; $x.START = START; $x.SEA = SEA; $x.mapOf = mapOf; $x.bySea = bySea;
 return $x; })({});
-$m[4] = (($x) => {
+$m[9] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The season's reveal: every sheet at once, in one pass, with one plain reason for every order.
 // Movers always leave 1 behind and support adds 1, so what stays to defend never hangs on another move:
@@ -727,7 +1111,355 @@ function resolve(map, owner, str, sheets) {
 
 $x.resolve = resolve;
 return $x; })({});
-$m[1] = (($x) => {
+$m[6] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Frozen copy of margins rules version 2 from v0.10.13 (src/games/margins/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// Margins of Trust: three to five seats round an inner sea. Each season has three stages. Talk: each seat in turn may
+// make promises, in the fixed forms of forms.js, to one seat or to everyone, and ask promises of a seat in return.
+// Answers: a seat asked for something accepts or declines each bargain (accepted, both sides' promises stand;
+// declined, neither does). Orders: every seat writes one order for each province it holds, in secret; when the last
+// sheet is sealed, all are revealed and resolved at once (resolve.js), each order with its reason, and every promise
+// in force is marked kept, broken or void in the ledger. Spring, autumn, then winter: ports grow, supply trims.
+// Whole numbers only, no dice, no clock. The game records promises; it never enforces one.
+//
+// Talk: { do: "promise", form, to, at | a, b } and { do: "ask", form, to, at | a, b }, at most WORDS a season, then
+// { do: "done" }. Answers: { do: "answer", from, yes }. Orders: one order a move ({ do: "order", at, kind, ... }), then
+// { do: "done" } seals the sheet. In each stage the seat to act is the lowest one still in that has not finished.
+// Unordered provinces hold.
+//   hold                      { kind: "hold" }
+//   move n to a neighbour     { kind: "move", to, n }      leaving at least 1; port to port across the sea needs a transport
+//   support a seat            { kind: "support", to, seat } its move into `to`, or its hold of `to` if it holds it
+//   transport (ports only)    { kind: "transport", a, b }  carries a move between two ports, a < b
+// Traditional: more than half the ports at a winter wins; from the third winter, so does holding more ports than
+// every other seat; when the years run out, the most ports (ties shared).
+// Capo: points at each winter (1 a port; in each land, 3 for the most provinces and 1 for the next); the most after
+// the last winter wins; ties go to more ports, then the better word (promises kept less broken), then more provinces.
+const { CAST, FORMS, judge } = $m[7];
+const { bySea, mapOf } = $m[8];
+const { resolve } = $m[9];
+
+$x.mapOf = $m[8].mapOf; $x.bySea = $m[8].bySea;
+const VERSION = "2";
+const NONE = -1;
+const YEARS = { classic: 8, ours: 4 };
+const HALVES = ["Spring", "Autumn"];
+const KINDS = ["hold", "move", "support", "transport"];
+const STAGES = ["talk", "answer", "write"];
+const WORDS = 6; // promises and asks one seat may make in a season
+
+const boardOf = (p) => mapOf(p.seats);
+const nameOf = (p, i) => boardOf(p).names[i];
+const mineOf = (p, s) => p.owner.flatMap((o, i) => (o === s ? [i] : []));
+const portsOf = (p, s) => p.owner.reduce((n, o, i) => n + (o === s && boardOf(p).port[i] ? 1 : 0), 0);
+const strengthOf = (p, s) => p.owner.reduce((n, o, i) => n + (o === s ? p.str[i] : 0), 0);
+const alive = (p, s) => p.owner.includes(s);
+/** Supply: what a seat may keep through winter. 1 for each province, 2 more for each port. */
+const supplyOf = (p, s) => mineOf(p, s).length + 2 * portsOf(p, s);
+const toWin = (p) => Math.floor(boardOf(p).ports / 2) + 1;
+/** Traditional: from this winter on, holding more ports than every other seat wins. */
+const LEADS = 3;
+const seasonText = (p) => `${HALVES[p.half]}, year ${p.year} of ${p.years}`;
+/** A seat's word: promises it kept, less those it broke, over the game so far. */
+/** The ledger as one seat may see it: public pledges, and private promises it made or was made. */
+const ledgerFor = (p, s) => p.ledger.filter((e) => e.to < 0 || e.by === s || e.to === s);
+const wordOf = (p, s) => p.ledger.reduce((n, e) => n + (e.by === s ? (e.mark === "kept" ? 1 : e.mark === "broken" ? -1 : 0) : 0), 0);
+
+// the ledger only grows, by a new list each season, so it is shared between copies and never changed in place
+const copy = (p) => ({ ...p, owner: [...p.owner], str: [...p.str], orders: p.orders.map((l) => l.map((o) => ({ ...o }))), done: [...p.done], points: p.points && [...p.points], talk: p.talk.map((l) => l.map((w) => ({ ...w }))), replies: p.replies.map((r) => ({ ...r })), pledges: p.pledges.map((f) => ({ ...f })) });
+const next = (p) => { for (let s = 0; s < p.seats; s++) if (!p.done[s]) return s; return NONE; };
+const isInt = (v) => Number.isSafeInteger(v);
+
+/** Every order one province may be given now, by the seat that holds it. */
+function ordersAt(p, at) {
+  const b = boardOf(p), s = p.owner[at], out = [{ at, kind: "hold" }], str = p.str[at];
+  if (s < 0) return [];
+  for (let to = 0; to < b.n; to++) {
+    if (!(b.near[at].includes(to) || bySea(b, at, to))) continue;
+    for (let n = 1; n < str; n++) out.push({ at, kind: "move", to, n });
+  }
+  for (const to of b.near[at]) for (let k = 0; k < p.seats; k++) if (alive(p, k)) out.push({ at, kind: "support", to, seat: k });
+  if (b.port[at]) for (let a = 0; a < b.n; a++) for (let c = a + 1; c < b.n; c++) if (bySea(b, a, c)) out.push({ at, kind: "transport", a, b: c });
+  return out;
+}
+
+/** A quick yes or no for one order, the same answer the full list gives. */
+function orderOk(p, o) {
+  const b = boardOf(p), s = p.seat, keys = Object.keys(o).sort().join();
+  if (!o || p.stage !== "write" || !isInt(o.at) || o.at < 0 || o.at >= b.n || p.owner[o.at] !== s || p.orders[s].some((x) => x.at === o.at)) return false;
+  if (o.kind === "hold") return keys === "at,do,kind";
+  if (o.kind === "move") return keys === "at,do,kind,n,to" && isInt(o.to) && isInt(o.n) && o.n >= 1 && o.n < p.str[o.at] && o.to >= 0 && o.to < b.n && (b.near[o.at].includes(o.to) || bySea(b, o.at, o.to));
+  if (o.kind === "support") return keys === "at,do,kind,seat,to" && isInt(o.to) && isInt(o.seat) && b.near[o.at].includes(o.to) && o.seat >= 0 && o.seat < p.seats && alive(p, o.seat);
+  if (o.kind === "transport") return keys === "a,at,b,do,kind" && b.port[o.at] && isInt(o.a) && isInt(o.b) && o.a < o.b && o.a >= 0 && o.b < b.n && bySea(b, o.a, o.b);
+  return false;
+}
+
+// ---- talk ----
+const sorted = (set) => [...set].sort((x, y) => x - y);
+const wordKey = (w) => `${w.form}/${w.at ?? ""}/${w.a ?? ""}/${w.b ?? ""}`;
+const WORD_KEYS = { carry: "a,b,do,form,to", "no-strike": "do,form,to" };
+
+/** Every promise seat `by` may make to `to` (a seat, or -1 for everyone) on this board, as { form, to, at | a, b }. */
+function formsOf(p, by, to) {
+  const b = boardOf(p), mine = mineOf(p, by), out = [];
+  if (!alive(p, by) || to === by || to < -1 || to >= p.seats || (to >= 0 && !alive(p, to))) return out;
+  const near = new Set(mine.flatMap((i) => b.near[i])), reach = new Set(near);
+  for (const i of mine) if (b.port[i]) for (let j = 0; j < b.n; j++) if (bySea(b, i, j)) reach.add(j);
+  for (const at of sorted(reach)) if (p.owner[at] !== by) out.push({ form: "keep-out", to, at });
+  if (to >= 0) {
+    for (const at of sorted(near)) if (p.owner[at] !== by && p.owner[at] !== to) out.push({ form: "back-move", to, at });
+    for (const at of sorted(near)) if (p.owner[at] === to) out.push({ form: "back-hold", to, at });
+  }
+  for (const at of mine) out.push({ form: "stand", to, at });
+  out.push({ form: "no-strike", to });
+  if (to >= 0 && mine.some((i) => b.port[i])) for (let a = 0; a < b.n; a++) for (let c = a + 1; c < b.n; c++) if (bySea(b, a, c) && (p.owner[a] === to || p.owner[c] === to)) out.push({ form: "carry", to, a, b: c });
+  return out;
+}
+
+/** What seat s may still say this season: promises to a seat or to everyone, and asks of a seat. */
+function wordsOf(p, s) {
+  if (p.talk[s].length >= WORDS) return [];
+  const said = new Set(p.talk[s].map((w) => `${w.say}|${w.to}|${wordKey(w)}`)), out = [];
+  for (let to = -1; to < p.seats; to++) {
+    if (to === s || (to >= 0 && !alive(p, to))) continue;
+    for (const f of formsOf(p, s, to)) out.push({ do: "promise", ...f });
+    if (to >= 0) for (const f of formsOf(p, to, s)) out.push({ do: "ask", ...f, to });
+  }
+  return out.filter((m) => !said.has(`${m.do}|${m.to}|${wordKey(m)}`));
+}
+
+function wordOk(p, m) {
+  const s = p.seat, keys = Object.keys(m).sort().join();
+  if (p.stage !== "talk" || p.talk[s].length >= WORDS || !isInt(m.to) || keys !== (WORD_KEYS[m.form] || "at,do,form,to") || !Object.hasOwn(FORMS, m.form)) return false;
+  if (m.do === "ask" && (m.to < 0 || m.to === s)) return false;
+  if (p.talk[s].some((w) => w.say === m.do && w.to === m.to && wordKey(w) === wordKey(m))) return false;
+  const list = m.do === "ask" ? formsOf(p, m.to, s) : formsOf(p, s, m.to);
+  return list.some((f) => wordKey(f) === wordKey(m));
+}
+
+/** The seats whose bargains seat t has still to answer: each asked t for something this season. */
+function pending(p, t) {
+  const out = [];
+  for (let s = 0; s < p.seats; s++) if (s !== t && p.talk[s].some((w) => w.say === "ask" && w.to === t) && !p.replies.some((r) => r.from === s && r.to === t)) out.push(s);
+  return out;
+}
+
+/** A bargain s offered t: what s promises t and what s asks of t. */
+function offerOf(p, s, t) {
+  const words = p.talk[s].filter((w) => w.to === t), strip = ({ say: _, ...w }) => w;
+  return { give: words.filter((w) => w.say === "promise").map(strip), ask: words.filter((w) => w.say === "ask").map(strip) };
+}
+
+/** The talk is over: the bargains answered become the promises in force this season. */
+function settle(p, events) {
+  const out = [];
+  for (let s = 0; s < p.seats; s++) for (let t = -1; t < p.seats; t++) {
+    if (t === s) continue;
+    const { give, ask } = offerOf(p, s, t), yes = !ask.length || p.replies.some((r) => r.from === s && r.to === t && r.yes);
+    if (!yes) continue;
+    for (const w of [...give.map((w) => ({ ...w, by: s, to: t })), ...ask.map((w) => ({ ...w, by: t, to: s }))]) if (!out.some((f) => f.by === w.by && f.to === w.to && wordKey(f) === wordKey(w))) out.push(w); // the same promise twice is one promise
+  }
+  p.pledges = out;
+  p.stage = "write";
+  p.done = Array.from({ length: p.seats }, (_, s) => !alive(p, s));
+  p.seat = next(p);
+  events.push({ kind: "talked", open: out.filter((f) => f.to < 0).length, closed: out.filter((f) => f.to >= 0).length });
+}
+
+function toAnswers(p, events) {
+  p.stage = "answer";
+  p.done = Array.from({ length: p.seats }, (_, s) => !alive(p, s) || !pending(p, s).length);
+  p.seat = next(p);
+  if (p.seat === NONE) settle(p, events);
+}
+
+/** Winter: each port held grows 1 there; then strength past supply is lost from the strongest provinces, never below 1
+ * (of equal ones, the first counting round the sea from the seat's own march). */
+function winter(p, events) {
+  const b = boardOf(p);
+  for (let s = 0; s < p.seats; s++) {
+    if (!alive(p, s)) continue;
+    let grew = 0, lost = 0;
+    for (let i = 0; i < b.n; i++) if (p.owner[i] === s && b.port[i]) { p.str[i]++; grew++; }
+    const cap = supplyOf(p, s);
+    for (let over = strengthOf(p, s) - cap; over > 0; over--) {
+      let top = -1;
+      for (let k = 0; k < b.n; k++) { const i = (k + 8 * s) % b.n; if (p.owner[i] === s && p.str[i] > 1 && (top < 0 || p.str[i] > p.str[top])) top = i; } // counted from the seat's own march, so ties fall alike for every seat
+      if (top < 0) break;
+      p.str[top]--;
+      lost++;
+    }
+    events.push({ kind: "winter", seat: s, grew, lost, supply: cap });
+  }
+  if (p.points) {
+    const got = Array(p.seats).fill(0);
+    for (let s = 0; s < p.seats; s++) got[s] = portsOf(p, s);
+    for (let k = 0; k < b.lands.length; k++) {
+      const held = Array(p.seats).fill(0);
+      p.owner.forEach((o, i) => { if (o >= 0 && b.land[i] === k) held[o]++; });
+      const ranks = [...new Set(held.filter((v) => v > 0))].sort((x, y) => y - x);
+      const first = held.flatMap((v, s) => (v > 0 && v === ranks[0] ? [s] : []));
+      if (first.length === 1) {
+        got[first[0]] += 3;
+        if (ranks[1]) { const second = held.flatMap((v, s) => (v === ranks[1] ? [s] : [])); if (second.length === 1) got[second[0]] += 1; }
+      } else for (const s of first) got[s] += 1; // a tie for the most: each scores as the next
+    }
+    for (let s = 0; s < p.seats; s++) if (alive(p, s)) { p.points[s] += got[s]; events.push({ kind: "score", seat: s, n: got[s], all: p.points[s] }); }
+  }
+}
+
+/** The most of a figure, and who has it. */
+const most = (p, f) => { const v = Array.from({ length: p.seats }, (_, s) => (alive(p, s) ? f(s) : -1)), top = Math.max(...v); return v.flatMap((x, s) => (x === top ? [s] : [])); };
+
+function ending(p, winterNow) {
+  const left = Array.from({ length: p.seats }, (_, s) => s).filter((s) => alive(p, s));
+  if (left.length === 1) return { winners: left, why: "is the last one holding land" };
+  if (!winterNow) return null;
+  if (p.style === "classic") {
+    const big = left.find((s) => portsOf(p, s) >= toWin(p));
+    if (big !== undefined) return { winners: [big], why: `held ${portsOf(p, big)} of the ${boardOf(p).ports} ports at a winter` };
+    const top = most(p, (s) => portsOf(p, s));
+    if (top.length === 1 && p.year >= LEADS) return { winners: top, why: `held the most ports, ${portsOf(p, top[0])}, at a winter` };
+    if (p.year >= p.years) return { winners: top, why: "held the most ports when the years ran out" };
+    return null;
+  }
+  if (p.year < p.years) return null;
+  // ties: more ports, then the better word, then more provinces
+  let best = most(p, (s) => p.points[s]), why = "scored the most points";
+  for (const [f, said] of [[(s) => portsOf(p, s), "scored the most points, and held more ports"], [(s) => wordOf(p, s), "scored the most points, and kept its word better"], [(s) => mineOf(p, s).length, "scored the most points, and held more provinces"]]) {
+    if (best.length < 2) break;
+    const top = Math.max(...best.map(f)), fewer = best.filter((s) => f(s) === top);
+    if (fewer.length < best.length) { best = fewer; why = said; }
+  }
+  return { winners: best, why: best.length > 1 ? "share the most points, ports, word and provinces" : why };
+}
+
+/** All sheets are in: reveal them, then winter after autumn, then the next season. */
+function season(p, events) {
+  const b = boardOf(p), r = resolve(b, p.owner, p.str, p.orders);
+  events.push({ kind: "reveal", year: p.year, half: p.half });
+  for (const x of r.results) events.push({ kind: "order", seat: x.of, r: x });
+  for (const t of r.takes) events.push({ kind: "take", ...t });
+  const marks = p.pledges.map((f) => ({ year: p.year, half: p.half, ...f, mark: judge(f, r.results, p.owner) }));
+  for (const e of marks) events.push({ kind: "promise", ...e });
+  p.ledger = [...p.ledger, ...marks];
+  const was = Array.from({ length: p.seats }, (_, s) => alive(p, s));
+  p.owner = r.owner;
+  p.str = r.str;
+  const winterNow = p.half === 1;
+  if (winterNow) winter(p, events);
+  for (let s = 0; s < p.seats; s++) if (was[s] && !alive(p, s)) events.push({ kind: "out", seat: s });
+  p.over = ending(p, winterNow);
+  if (p.over) { Object.assign(p, { seat: NONE, orders: p.orders.map(() => []), talk: p.talk.map(() => []), replies: [], pledges: [] }); return; }
+  if (winterNow) { p.year++; p.half = 0; } else p.half = 1;
+  p.round++;
+  p.orders = p.orders.map(() => []);
+  Object.assign(p, { stage: "talk", talk: p.talk.map(() => []), replies: [], pledges: [] });
+  p.done = Array.from({ length: p.seats }, (_, s) => !alive(p, s));
+  p.seat = next(p);
+}
+
+const margins = {
+  id: "margins", version: VERSION,
+  options: { style: { values: ["classic", "ours"], normal: "classic" }, seats: { values: [3, 4, 5], normal: 4 }, years: { values: [0, 2, 3, 4, 6, 8], normal: 0 } },
+
+  setup(o, dice) {
+    // key: drawn from the seed, for the bots' own choices; the land and the starts are the same in every game
+    // cast: each seat's character, for a bot that sits there (forms.js CAST), drawn without repeats
+    const b = mapOf(o.seats), p = { key: dice.below(0x40000000), cast: dice.shuffle(CAST.map((_, i) => i)).slice(0, o.seats), style: o.style, classic: o.style === "classic", seats: o.seats, years: o.years || YEARS[o.style], year: 1, half: 0, round: 1, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(0), orders: Array.from({ length: o.seats }, () => []), done: Array(o.seats).fill(false), seat: 0, points: o.style === "ours" ? Array(o.seats).fill(0) : null, over: null, stage: "talk", talk: Array.from({ length: o.seats }, () => []), replies: [], pledges: [], ledger: [] };
+    b.starts.forEach((list, s) => { for (const [at, n] of list) { p.owner[at] = s; p.str[at] = n; } });
+    return p;
+  },
+  turn: (p) => (p.over ? null : p.seat),
+  moves(p) {
+    if (p.over) return [];
+    if (p.stage === "talk") return [{ do: "done" }, ...wordsOf(p, p.seat)];
+    if (p.stage === "answer") return pending(p, p.seat).flatMap((from) => [{ do: "answer", from, yes: true }, { do: "answer", from, yes: false }]);
+    const s = p.seat, written = new Set(p.orders[s].map((o) => o.at));
+    return [{ do: "done" }, ...mineOf(p, s).filter((at) => !written.has(at)).flatMap((at) => ordersAt(p, at).map((o) => ({ do: "order", ...o })))];
+  },
+  allows(p, m) {
+    if (p.over || !m || typeof m !== "object") return false;
+    if (m.do === "done") return Object.keys(m).length === 1 && p.stage !== "answer";
+    if (m.do === "promise" || m.do === "ask") return wordOk(p, m);
+    if (m.do === "answer") return p.stage === "answer" && Object.keys(m).sort().join() === "do,from,yes" && typeof m.yes === "boolean" && pending(p, p.seat).includes(m.from);
+    return m.do === "order" && orderOk(p, m);
+  },
+  apply(before, m) {
+    const p = copy(before), events = [], s = p.seat;
+    if (m.do === "promise" || m.do === "ask") { const { do: say, ...w } = m; p.talk[s].push({ say, ...w }); return { position: p, events }; } // said in private until the answers
+    if (m.do === "answer") {
+      p.replies.push({ from: m.from, to: s, yes: m.yes });
+      if (!pending(p, s).length) { p.done[s] = true; p.seat = next(p); if (p.seat === NONE) settle(p, events); }
+      return { position: p, events };
+    }
+    if (p.stage === "talk") {
+      p.done[s] = true;
+      p.seat = next(p);
+      if (p.seat === NONE) toAnswers(p, events);
+      return { position: p, events };
+    }
+    if (m.do === "order") {
+      const { do: _, ...o } = m;
+      p.orders[s].push(o);
+      return { position: p, events }; // a sealed sheet says nothing until the reveal
+    }
+    p.done[s] = true;
+    events.push({ kind: "sealed", seat: s });
+    p.seat = next(p);
+    if (p.seat === NONE) season(p, events);
+    return { position: p, events };
+  },
+  result: (p) => p.over,
+};
+
+/** One plain sentence for an order's outcome. name(i): a place's name; who(s): a seat's name. */
+function reason(r, name, who) {
+  const at = name(r.at), to = r.to !== undefined ? name(r.to) : "";
+  const home = r.kind === "move" && r.code !== "took" && r.code !== "joined" && r.code !== "fell" ? (r.gone ? ` ${at} was taken meanwhile, so they were lost.` : r.back ? ` ${r.back} came home to ${at}.` : " None came home: a bounce costs 1.") : "";
+  const by = r.by !== undefined ? name(r.by) : "";
+  switch (`${r.kind}/${r.code}`) {
+    case "hold/held": return `${at} held. Nobody attacked it.`;
+    case "hold/stood": return `${at} held: attacked with ${r.power}, defended with ${r.against}.`;
+    case "hold/lost": return `${at} was taken by ${who(r.with)}: ${r.power} against ${r.against}.`;
+    case "move/took": return `${r.n} moved from ${at}${r.sea ? " by sea" : ""} and took ${to}${r.was >= 0 ? ` from ${who(r.was)}` : ""}: ${r.power} against ${r.against}.`;
+    case "move/joined": return `${r.n} moved from ${at} into ${to}, already yours.`;
+    case "move/fell": return `${r.n} moved from ${at} into ${to}, but ${to} fell to ${who(r.with)} and they fell with it.`;
+    case "move/held-off": return `${r.n} from ${at} bounced off ${to}: ${r.power} against a defence of ${r.against}.${home}`;
+    case "move/tie": return `${r.n} from ${at} bounced off ${to}: tied with ${who(r.with)} at ${r.power}.${home}`;
+    case "move/outdone": return `${r.n} from ${at} bounced off ${to}: ${who(r.with)} came stronger, ${r.against} against ${r.power}.${home}`;
+    case "move/swap": return `${r.n} from ${at} bounced: ${who(r.with)} moved from ${to} the other way, ${r.against} against ${r.power}.${home}`;
+    case "move/no-transport": return `${r.n} from ${at} could not cross to ${to}: ${r.by !== undefined ? `the transport at ${by} was cut` : "no transport stood for that crossing"}.${home}`;
+    case "support/given": return r.hold ? `${at} supported ${who(r.seat)}'s hold of ${to}: 1 more to defend.` : `${at} supported ${who(r.seat)}'s move into ${to}: 1 more to attack.`;
+    case "support/cut": return `${at}'s support was cut: ${at} was attacked from ${by}.`;
+    case "support/void": return `${at}'s support went unused: ${who(r.seat)} neither moved into nor held ${to}.`;
+    case "transport/carried": return `${at} carried the crossing between ${name(r.a)} and ${name(r.b)}.`;
+    case "transport/cut": return `${at}'s transport was cut: ${at} was attacked from ${by}.`;
+    case "transport/void": return `${at} stood ready to carry between ${name(r.a)} and ${name(r.b)}, but nobody crossed.`;
+    default: return `${at}: ${r.kind}.`;
+  }
+}
+
+/** An order as written, in a few words. */
+function orderText(o, name, who) {
+  if (o.kind === "move") return `Move ${o.n} to ${name(o.to)}`;
+  if (o.kind === "support") return `Support ${who(o.seat)} at ${name(o.to)}`;
+  if (o.kind === "transport") return `Carry ${name(o.a)} to ${name(o.b)}`;
+  return "Hold";
+}
+
+$x.VERSION = VERSION; $x.NONE = NONE; $x.YEARS = YEARS; $x.HALVES = HALVES; $x.KINDS = KINDS; $x.STAGES = STAGES; $x.WORDS = WORDS; $x.boardOf = boardOf; $x.nameOf = nameOf; $x.mineOf = mineOf; $x.portsOf = portsOf; $x.strengthOf = strengthOf; $x.alive = alive; $x.supplyOf = supplyOf; $x.toWin = toWin; $x.LEADS = LEADS; $x.seasonText = seasonText; $x.ledgerFor = ledgerFor; $x.wordOf = wordOf; $x.ordersAt = ordersAt; $x.orderOk = orderOk; $x.formsOf = formsOf; $x.pending = pending; $x.offerOf = offerOf; $x.margins = margins; $x.reason = reason; $x.orderText = orderText;
+return $x; })({});
+$m[0] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The rules shelf for margins: each older version, frozen (src/shelf/index.js). Made by node tools/manifest.mjs --freeze.
+const { shelve } = $m[1];
+const { margins: v2 } = $m[6];
+
+const VERSIONS = shelve(v2);
+
+$x.VERSIONS = VERSIONS;
+return $x; })({});
+$m[11] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Margins of Trust: three to five seats round an inner sea. Each season has three stages. Talk: each seat in turn may
 // make promises, in the fixed forms of forms.js, to one seat or to everyone, and ask promises of a seat in return.
@@ -749,11 +1481,11 @@ $m[1] = (($x) => {
 // every other seat; when the years run out, the most ports (ties shared).
 // Capo: points at each winter (1 a port; in each land, 3 for the most provinces and 1 for the next); the most after
 // the last winter wins; ties go to more ports, then fewer promises broken, then more provinces, then more strength.
-const { CAST, FORMS, judge } = $m[2];
-const { bySea, mapOf } = $m[3];
-const { resolve } = $m[4];
+const { CAST, FORMS, judge } = $m[7];
+const { bySea, mapOf } = $m[8];
+const { resolve } = $m[9];
 
-$x.mapOf = $m[3].mapOf; $x.bySea = $m[3].bySea;
+$x.mapOf = $m[8].mapOf; $x.bySea = $m[8].bySea;
 const VERSION = "3";
 const NONE = -1;
 const YEARS = { classic: 8, ours: 4 };
@@ -1064,385 +1796,14 @@ function orderText(o, name, who) {
 
 $x.VERSION = VERSION; $x.NONE = NONE; $x.YEARS = YEARS; $x.HALVES = HALVES; $x.KINDS = KINDS; $x.STAGES = STAGES; $x.WORDS = WORDS; $x.boardOf = boardOf; $x.nameOf = nameOf; $x.mineOf = mineOf; $x.portsOf = portsOf; $x.strengthOf = strengthOf; $x.alive = alive; $x.supplyOf = supplyOf; $x.toWin = toWin; $x.LEADS = LEADS; $x.seasonText = seasonText; $x.ledgerFor = ledgerFor; $x.wordOf = wordOf; $x.ordersAt = ordersAt; $x.orderOk = orderOk; $x.formsOf = formsOf; $x.pending = pending; $x.offerOf = offerOf; $x.margins = margins; $x.reason = reason; $x.orderText = orderText;
 return $x; })({});
-$m[7] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// One exact way to write a value as text, the same on every machine.
-// Only whole numbers, text, true, false, null, lists and plain objects are allowed:
-// fractions can round differently between browsers.
-
-const MAX_DEPTH = 40;
-
-function canon(value) {
-  return write(value, "value", 0);
-}
-
-function write(v, where, depth) {
-  if (depth > MAX_DEPTH) throw new TypeError(`${where}: nested too deeply`);
-  if (v === null || v === true || v === false) return String(v);
-  if (typeof v === "number") {
-    if (!Number.isSafeInteger(v)) throw new TypeError(`${where}: ${v} is not a whole number`);
-    return String(v === 0 ? 0 : v); // no negative zero
-  }
-  if (typeof v === "string") {
-    if (!wellFormed(v)) throw new TypeError(`${where}: broken text`);
-    return JSON.stringify(v);
-  }
-  if (Array.isArray(v)) {
-    const out = [];
-    for (let i = 0; i < v.length; i++) {
-      if (!Object.hasOwn(v, i)) throw new TypeError(`${where}[${i}]: missing item`);
-      out.push(write(v[i], `${where}[${i}]`, depth + 1));
-    }
-    return "[" + out.join(",") + "]";
-  }
-  if (typeof v === "object") {
-    const proto = Object.getPrototypeOf(v);
-    if (proto !== Object.prototype && proto !== null) throw new TypeError(`${where}: not a plain object`);
-    const keys = Object.keys(v).sort(); // sorts by code unit, not by language
-    return "{" + keys.map((k) => write(k, where, depth + 1) + ":" + write(v[k], `${where}.${k}`, depth + 1)).join(",") + "}";
-  }
-  throw new TypeError(`${where}: ${typeof v} is not allowed`);
-}
-
-function wellFormed(s) {
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c >= 0xd800 && c <= 0xdbff) {
-      const d = s.charCodeAt(i + 1);
-      if (!(d >= 0xdc00 && d <= 0xdfff)) return false;
-      i++;
-    } else if (c >= 0xdc00 && c <= 0xdfff) return false;
-  }
-  return true;
-}
-
-/** Freeze a value all the way down, so nobody can change a position by accident. */
-function deepFreeze(v) {
-  if (v && typeof v === "object" && !Object.isFrozen(v)) {
-    Object.freeze(v);
-    for (const k of Object.keys(v)) deepFreeze(v[k]);
-  }
-  return v;
-}
-
-$x.canon = canon; $x.deepFreeze = deepFreeze;
-return $x; })({});
-$m[9] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// needs: an optional list on saves and links naming the desktop-only features a table uses ("custom-map", say).
-// Readers learned it before any writer uses it (ruling 161), so a desktop save or link opens in every build that
-// came after. The gate (gate.js) judges it; everything else carries it and ignores it.
-// It is advisory: a link's check covers its moves, not its header. Taking needs away only leaves the options to judge.
-
-const NAME = /^[a-z][a-z0-9-]{0,31}$/, MOST = 8;
-
-/** The list as given, checked: up to 8 short lower-case names, no repeats. Returns null if it is not one. */
-function readNeeds(x) {
-  if (!Array.isArray(x) || x.length > MOST || !x.every((n) => typeof n === "string" && NAME.test(n))) return null;
-  return new Set(x).size === x.length ? [...x] : null;
-}
-
-$x.readNeeds = readNeeds;
-return $x; })({});
-$m[10] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// SHA-256, written out so that it also works on a page without https.
-const { canon } = $m[7];
-
-const K = new Uint32Array(64);
-const START = new Uint32Array(8);
-{
-  // The standard's constants: the first 32 bits of the fractions of square and cube roots of primes.
-  // Found with whole-number roots, so no machine's rounding can matter.
-  const root = (n, k) => {
-    const target = BigInt(n) << BigInt(32 * k);
-    let lo = 0n, hi = 1n << 40n;
-    while (lo < hi) {
-      const mid = (lo + hi + 1n) >> 1n;
-      if (mid ** BigInt(k) <= target) lo = mid; else hi = mid - 1n;
-    }
-    return Number(lo & 0xffffffffn);
-  };
-  let found = 0;
-  for (let n = 2; found < 64; n++) {
-    let prime = true;
-    for (let d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; }
-    if (!prime) continue;
-    if (found < 8) START[found] = root(n, 2);
-    K[found++] = root(n, 3);
-  }
-}
-
-const turn = (x, n) => (x >>> n) | (x << (32 - n));
-
-/** The SHA-256 of some bytes, as 64 hex digits. */
-function sha256(bytes) {
-  const blocks = ((bytes.length + 8) >> 6) + 1;
-  const data = new Uint8Array(blocks * 64), view = new DataView(data.buffer);
-  data.set(bytes);
-  data[bytes.length] = 0x80;
-  view.setUint32(data.length - 8, Math.floor(bytes.length / 0x20000000));
-  view.setUint32(data.length - 4, (bytes.length << 3) >>> 0);
-  const h = Uint32Array.from(START), w = new Uint32Array(64);
-  for (let at = 0; at < data.length; at += 64) {
-    for (let i = 0; i < 16; i++) w[i] = view.getUint32(at + i * 4);
-    for (let i = 16; i < 64; i++) {
-      const a = w[i - 15], b = w[i - 2];
-      w[i] = (w[i - 16] + w[i - 7] + (turn(a, 7) ^ turn(a, 18) ^ (a >>> 3)) + (turn(b, 17) ^ turn(b, 19) ^ (b >>> 10))) | 0;
-    }
-    let [a, b, c, d, e, f, g, x] = h;
-    for (let i = 0; i < 64; i++) {
-      const t1 = (x + (turn(e, 6) ^ turn(e, 11) ^ turn(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
-      const t2 = ((turn(a, 2) ^ turn(a, 13) ^ turn(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
-      x = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
-    }
-    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += x;
-  }
-  return Array.from(h, (n) => n.toString(16).padStart(8, "0")).join("");
-}
-
-/** A short code for any value: the same value gives the same code on every machine. */
-const fingerprint = (value) => sha256(new TextEncoder().encode(canon(value))).slice(0, 16);
-
-$x.sha256 = sha256; $x.fingerprint = fingerprint;
-return $x; })({});
-$m[12] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Seeded chance, in whole numbers only. The state is four numbers kept beside the position,
-// so a replay rolls the same dice.
-const { sha256 } = $m[10];
-
-function seedState(seed) {
-  const hex = sha256(new TextEncoder().encode("capo/" + String(seed)));
-  return [0, 1, 2, 3].map((i) => parseInt(hex.slice(i * 8, i * 8 + 8), 16));
-}
-
-/** The small fast counter generator (sfc32). Returns [number from 0 to 2^32 - 1, next state]. */
-function next([a, b, c, d]) {
-  const t = (((a + b) | 0) + d) | 0;
-  return [t >>> 0, [(b ^ (b >>> 9)) >>> 0, (c + (c << 3)) >>> 0, ((((c << 21) | (c >>> 11)) + t) | 0) >>> 0, (d + 1) >>> 0]];
-}
-
-/** A chance source for one move. Every draw is fair: no remainder bias. */
-function chance(state) {
-  let now = state;
-  const below = (n) => {
-    if (!Number.isInteger(n) || n < 1 || n > 0x100000000) throw new RangeError("below() needs a whole number from 1 to 2^32");
-    const limit = 0x100000000 - (0x100000000 % n);
-    for (;;) {
-      const [v, s] = next(now);
-      now = s;
-      if (v < limit) return v % n;
-    }
-  };
-  return {
-    below,
-    die: (sides = 6) => below(sides) + 1,
-    pick: (list) => list[below(list.length)],
-    shuffle(list) {
-      const out = [...list];
-      for (let i = out.length - 1; i > 0; i--) {
-        const j = below(i + 1);
-        [out[i], out[j]] = [out[j], out[i]];
-      }
-      return out;
-    },
-    get state() { return now; },
-  };
-}
-
-$x.seedState = seedState; $x.next = next; $x.chance = chance;
-return $x; })({});
-$m[11] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// One game being played. It keeps the options, the seed and the list of moves; everything else follows from them.
-//
-// A game is a plain object:
-//   id, version          text
-//   options              { name: { values: [...], normal } }   house rules, as plain data
-//                        or { name: { check(value) -> true or false, normal } }   an open option, such as a campaign's marks:
-//                        any value its check accepts; it is in a match's options only when it was given
-//   setup(options, dice) the first position
-//   turn(position)       the seat to move, or null when the game is over
-//   moves(position)      every legal move for that seat, as plain data
-//   apply(position, move, dice) -> { position, events }
-//   result(position)     { winners: [seat], why } when over, else null
-//   allows(position, move) optional: a quick yes or no, for games whose list of moves is long
-//   draws(move)          optional: true when the move shows something hidden without throwing dice (a card from a
-//                        deck shuffled at setup). Such a move counts as rolled, so take back stops at it.
-const { readNeeds } = $m[9];
-const { canon, deepFreeze } = $m[7];
-const { fingerprint } = $m[10];
-const { chance, seedState } = $m[12];
-
-const FORMAT = 1;
-const MAX_MOVES = 20000, MAX_FILE = 2000000;
-const NEEDED = { setup: "function", turn: "function", moves: "function", apply: "function", result: "function", id: "string", version: "string", options: "object" };
-const same = (a, b) => canon(a) === canon(b);
-
-/** A refusal is a normal answer: bad move, bad file. Anything else that is thrown is a bug. */
-class Refusal extends Error {
-  constructor(code, message) {
-    super(message);
-    this.name = "Refusal";
-    this.code = code;
-  }
-}
-
-function checkGame(game) {
-  for (const [k, type] of Object.entries(NEEDED)) if (typeof game?.[k] !== type) throw new TypeError(`game is missing ${k}`);
-  if (!/^[a-z][a-z0-9-]{0,31}$/.test(game.id)) throw new TypeError("game id must be short lower-case text");
-  for (const [k, o] of Object.entries(game.options)) {
-    if (o.check ? typeof o.check !== "function" || !o.check(o.normal) : !Array.isArray(o.values) || !o.values.some((v) => same(v, o.normal))) throw new TypeError(`option ${k}: its normal value is not in its list`);
-  }
-  return game;
-}
-
-/** Fill in normal values and refuse anything unknown. */
-function readOptions(game, given = {}) {
-  const out = {};
-  for (const k of Object.keys(given)) if (!Object.hasOwn(game.options, k)) throw new Refusal("option", `unknown option "${k.slice(0, 40)}"`);
-  for (const [k, o] of Object.entries(game.options)) {
-    if (o.check) { // an open option: left out unless given, so every match without it keeps the options and fingerprint it had
-      if (!Object.hasOwn(given, k)) continue;
-      let v;
-      try { v = JSON.parse(canon(given[k])); } catch { v = undefined; }
-      if (v === undefined || !o.check(v)) throw new Refusal("option", `option "${k}" cannot have that value`);
-      out[k] = v;
-      continue;
-    }
-    const v = Object.hasOwn(given, k) ? given[k] : o.normal;
-    const found = o.values.find((x) => { try { return same(x, v); } catch { return false; } });
-    if (found === undefined) throw new Refusal("option", `option "${k}" cannot have that value`);
-    out[k] = found;
-  }
-  return out;
-}
-
-/** A salt mixes fresh chance into one move's dice: eight hex digits that two players drew together (src/core/session.js). */
-const SALT = /^[0-9a-f]{8}$/;
-
-/** salts: for each move, a salt or "" (a game played live); a replay passes the same list and rolls the same dice. */
-function createMatch(game, { options = {}, seed = "", salts = [] } = {}) {
-  checkGame(game);
-  if (!Array.isArray(salts) || salts.length > MAX_MOVES || salts.some((s) => s !== "" && !SALT.test(s))) throw new Refusal("shape", "those salts are not right");
-  const given = [...salts];
-  const chosen = deepFreeze(readOptions(game, options)), theSeed = String(seed).slice(0, 200);
-  const dice = chance(seedState(`${game.id}/${theSeed}`));
-  const opening = deepFreeze(game.setup(chosen, dice));
-  canon(opening); // a bad first position fails here, not ten moves later
-  const steps = [{ position: opening, dice: dice.state, events: [] }], played = [], mixed = [];
-  const now = () => steps[steps.length - 1];
-
-  return {
-    game, options: chosen, seed: theSeed,
-    get position() { return now().position; },
-    get events() { return now().events; },
-    get turn() { return game.turn(now().position); },
-    get result() { return game.result(now().position); },
-    get list() { return played.map((m) => structuredClone(m)); },
-    /** For each move, the salt its dice were mixed with, or "" (most moves: no salt, or no dice). */
-    get salts() { return [...mixed]; },
-    legal() { return this.turn === null ? [] : game.moves(now().position); },
-    isLegal(move) { const want = canon(move); return this.legal().some((m) => canon(m) === want); },
-    fingerprint: () => fingerprint([game.id, game.version, chosen, now().position, now().dice]),
-
-    /** Play one move, or refuse it and change nothing. A salt, if any, mixes into this move's dice; else the one given at the start. */
-    play(move, salt = given[played.length] || "") {
-      if (this.turn === null) throw new Refusal("over", "the game is over");
-      if (played.length >= MAX_MOVES) throw new Refusal("long", "the list of moves is full");
-      let copy;
-      try { copy = JSON.parse(canon(move)); } catch (e) { throw new Refusal("shape", `that is not a move: ${e.message}`); }
-      if (game.allows ? !game.allows(now().position, copy) : !this.isLegal(copy)) throw new Refusal("illegal", `that move is not allowed now: ${canon(copy).slice(0, 120)}`);
-      if (salt !== "" && !SALT.test(salt)) throw new Refusal("shape", "that salt is not right");
-      const before = now().dice, start = salt ? seedState(`${before.join(".")}/${salt}`) : before;
-      const d = chance(start), made = game.apply(now().position, copy, d), used = d.state.join() !== start.join();
-      canon(made.position);
-      canon(made.events || []);
-      // a salt counts only where dice were thrown: a move without chance keeps the dice as they were, and no salt
-      steps.push({ position: deepFreeze(made.position), dice: used ? d.state : before, events: deepFreeze(made.events || []) });
-      played.push(deepFreeze(copy));
-      mixed.push(used ? salt : "");
-      return now().events;
-    },
-    /** Whether the last move rolled any dice, or drew something hidden (game.draws). In a game between people such a move is not taken back. */
-    get rolled() { const n = steps.length; return n > 1 && (steps[n - 1].dice.join() !== steps[n - 2].dice.join() || !!game.draws?.(played[n - 2])); },
-    /** Take back the last move. Playing it again rolls the same dice. */
-    undo() {
-      if (!played.length) return false;
-      steps.pop();
-      played.pop();
-      mixed.pop();
-      return true;
-    },
-    /** The position after the first n moves. */
-    at(n) {
-      if (!Number.isInteger(n) || n < 0 || n >= steps.length) throw new RangeError("no such moment");
-      return steps[n].position;
-    },
-    /** needs: the desktop-only features the game uses (needs.js); left out of the file when there are none. */
-    save(needs = []) {
-      if (readNeeds(needs) === null) throw new TypeError("needs: up to 8 short lower-case names");
-      return canon({ format: FORMAT, game: game.id, version: game.version, options: chosen, seed: theSeed, moves: played, ...(mixed.some(Boolean) ? { salts: mixed } : {}), ...(needs.length ? { needs } : {}), end: this.fingerprint() });
-    },
-  };
-}
-
-/**
- * A saved game stops making sense at one of its moves. What should happen?
- * "refuse" loses the whole file; "keep" opens the part before that move, with a warning.
- * @param {{code: string, index: number, total: number}} problem
- *   code is "illegal", "shape", "over" or "end" (the moves work but lead somewhere else)
- */
-function whenReplayFails(problem) {
-  if (problem.code === "end") return "refuse"; // no single move is at fault, so no part can be trusted
-  return problem.index > 0 ? "keep" : "refuse"; // with no good move there is nothing to keep
-}
-
-const FIELDS = ["end", "format", "game", "moves", "options", "seed", "version"];
-
-/** Open a saved game by replaying every move. Returns { match, warning }. */
-function openSave(text, games) {
-  const notASave = () => new Refusal("file", "that is not a saved game");
-  if (typeof text !== "string" || text.length > MAX_FILE) throw new Refusal("file", "that file is too large or not text");
-  let f;
-  try { f = JSON.parse(text); } catch { throw notASave(); }
-  if (!f || typeof f !== "object" || Array.isArray(f) || Object.keys(f).filter((k) => k !== "salts" && k !== "needs").sort().join() !== FIELDS.join()) throw notASave();
-  if (f.needs !== undefined && !readNeeds(f.needs)) throw notASave();
-  const needs = f.needs ?? []; // desktop-only features the game uses (needs.js); carried, judged only by the gate
-  if (f.salts !== undefined && (!Array.isArray(f.salts) || !Array.isArray(f.moves) || f.salts.length !== f.moves.length || !f.salts.every((s) => s === "" || SALT.test(s)))) throw notASave();
-  if (f.format !== FORMAT) throw new Refusal("format", "this save was made by a different version of these games");
-  if (!Array.isArray(f.moves) || f.moves.length > MAX_MOVES || typeof f.seed !== "string" || typeof f.end !== "string") throw notASave();
-  if (!f.options || typeof f.options !== "object" || Array.isArray(f.options)) throw notASave();
-  const game = games.find((g) => g.id === f.game);
-  if (!game) throw new Refusal("game", "this copy does not have that game");
-  if (game.version !== f.version) throw new Refusal("version", `this save needs version ${String(f.version).slice(0, 20)} of ${game.id}; this copy has ${game.version}`);
-
-  const match = createMatch(game, { options: f.options, seed: f.seed, salts: f.salts || [] }), total = f.moves.length;
-  const fail = (code, index, message) => {
-    if (whenReplayFails({ code, index, total }) === "keep") return { match, needs, warning: `${message}. Kept ${index} of ${total} moves.` };
-    throw new Refusal(code, message);
-  };
-  for (let i = 0; i < total; i++) {
-    try { match.play(f.moves[i]); } catch (e) {
-      if (!(e instanceof Refusal)) throw e;
-      return fail(e.code, i, `move ${i + 1}: ${e.message}`);
-    }
-  }
-  if (match.fingerprint() !== f.end) return fail("end", total, "the moves lead to a different position than the file says");
-  return { match, needs, warning: "" };
-}
-
-$x.FORMAT = FORMAT; $x.Refusal = Refusal; $x.checkGame = checkGame; $x.readOptions = readOptions; $x.createMatch = createMatch; $x.whenReplayFails = whenReplayFails; $x.openSave = openSave;
-return $x; })({});
-$m[8] = (($x) => {
+$m[14] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A whole game as a few hundred bytes, small enough for one chat message. Each move is stored as its place in the
 // list of legal moves, so a link cannot hold a move that is not allowed.
-const { readNeeds } = $m[9];
-const { canon } = $m[7];
-const { fingerprint } = $m[10];
-const { Refusal, createMatch } = $m[11];
+const { readNeeds } = $m[2];
+const { canon } = $m[3];
+const { fingerprint } = $m[4];
+const { Refusal, createMatch, versionOf } = $m[1];
 
 const LAYOUT = 2, SALTED = 3, MOST_MOVES = 4000, MOST_BYTES = 32000, CHECK = 8;
 const ROLES = ["host", "friend", "normal", "easy", "hard"];
@@ -1510,9 +1871,9 @@ function unpackGame(bytes, games) {
   let h;
   try { h = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(r.take(r.number()))); } catch { throw broken(); }
   if (!h || typeof h !== "object" || !["g,l,o,r,s,v", "g,l,n,o,r,s,v"].includes(Object.keys(h).sort().join()) || (h.n !== undefined && !readNeeds(h.n)) || typeof h.s !== "string" || !h.o || typeof h.o !== "object" || Array.isArray(h.o)) throw broken();
-  const game = games.find((g) => g.id === h.g);
-  if (!game) throw new Refusal("game", "that link is for another game. Open it from that game's page");
-  if (game.version !== h.v) throw new Refusal("version", "that link was made by a different version of this game");
+  if (!games.some((g) => g.id === h.g)) throw new Refusal("game", "that link is for another game. Open it from that game's page");
+  const game = versionOf(games, h.g, h.v); // an older version from the rules shelf plays on under its own rules
+  if (!game) throw new Refusal("version", "that link was made by a different version of this game");
   const n = r.number();
   if (n > MOST_MOVES) throw broken();
   const salts = Array(n).fill("");
@@ -1547,32 +1908,46 @@ function compareGames(ours, theirs) {
 
 $x.packGame = packGame; $x.unpackGame = unpackGame; $x.compareGames = compareGames;
 return $x; })({});
-$m[15] = (($x) => {
+$m[17] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "dbf2343f28df6cb87c6875522f33f607615e92b3ae6e5d971e893b2c517a6003";
+const LINE = "b88014f6840a865b08b5705f59e7acb1de0e8ce6f2fd62474849a1a774288969";
 const RULES = {
-  banners: { version: "9", hash: "be5992d354b163bc7529bc97c0cea3349ad0ce444827ff4a7e31401433513e6c" },
-  fable: { version: "9", hash: "7d504fc7b146f930b717024cb58267cb92d2af255b3c4ef07add12506fcfbf9d" },
-  garden: { version: "2", hash: "0da1492027d5e5e3dc5116bf1cb7a5e5fe0b2f22d80e07bf19319bec7a39cffd" },
-  glass: { version: "6", hash: "9219cd3a73a25035952dd5fad4c0fd839633365337bc95e69766797649fb067a" },
-  inch: { version: "13", hash: "7006cb914feb3e460ad109e694201c44e9625d20ca4221cefc8d24643756478d" },
-  margins: { version: "3", hash: "ce7b743b6d2228c51cdc17f96abf7d4374c61a27a0f604f0a695904278c33a3c" },
-  stacking: { version: "4", hash: "29957c25cb941fe98cc0d620f49f1a92151d369e458a44bf5a53f163c59e2f4c" },
-  tile: { version: "3", hash: "9f9b5671538eaaf23642ad570119464adf7b841d8fccf6f07cab51867e6e01e4" },
+  banners: { version: "9", hash: "31b04e43bb9ad5304e58285bf24fa2c6c2cedfff21f391ba2e4dcfcd6bc5b2c8" },
+  fable: { version: "9", hash: "e249708da5839a12aab2e9acbe0267099a35bfc9d0cebc2b8a5cbcbe3696fbcd" },
+  garden: { version: "2", hash: "151b25da7bd84ee3d2b5fc8c0601cb003717a010920f0de377cfebc91064b190" },
+  glass: { version: "6", hash: "33f7de51dbccd45bcc50501c494b7d40d28bbcd2d320cad682713f5775fc70aa" },
+  inch: { version: "13", hash: "7fefdd06987a162c71ef81a504778150330b9c5d88f67c3896f5106f18ff92f3" },
+  margins: { version: "3", hash: "6d46244dc9967d2a108b016082ff02d3bce794fa565e605d619e5a195c2bc056" },
+  stacking: { version: "4", hash: "bfe8784285acc915d1bbd497f2004d027cf71b7ecc611a6544eddffbc6b7a67b" },
+  tile: { version: "3", hash: "7d892fdf07807d8317f7564ad913fab4655914842a016effa691bad33f2150e2" },
+};
+const SHELF = {
+  banners: [{ version: "8", hash: "6b21ea16b497129cbcd2c447d754952cb38ae8a2f3e90b5133a03f298ce4924a" }],
+  fable: [{ version: "8", hash: "2c18be89e31bb9b2022222cab64e245ad87d666d2d750079c4d8f90e68033643" }],
+  garden: [{ version: "1", hash: "09e4b0bd5fd17cc4fa7876b59e54879289b5541e25ed131f2c51bd728226385c" }],
+  inch: [{ version: "12", hash: "6583a22fb946ad2ab1847c925f10fee650edd02d05c4646f958bde034ff87fa9" }],
+  margins: [{ version: "2", hash: "fb03cd603f0fb7b30390ebf86e946b034ba521507e4df0b2acf7ceed66c378c1" }],
+  stacking: [{ version: "3", hash: "ab64cd7f51d118a10b4017874edca46c4c63c67ead9df18129ebb40d68f0182f" }],
+  tile: [{ version: "1", hash: "040174b8fac17649c4a156ffef12dad9944628711ce61c0d104d18f46bb6758c" }],
 };
 
-$x.LINE = LINE; $x.RULES = RULES;
+$x.LINE = LINE; $x.RULES = RULES; $x.SHELF = SHELF;
 return $x; })({});
-$m[14] = (($x) => {
+$m[16] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The line this copy runs: one hash over the core and every game's rules, and for each game its version and rules hash.
 // Worked out at build time by node tools/manifest.mjs --gen, never in the browser, and read here from line.gen.js.
 // Live play compares the hash of the one game being played: two copies may differ in other games and still play this one.
-const { LINE, RULES } = $m[15];
+// A copy may also hold older versions of a game on its rules shelf (src/shelf, in line.gen.js's SHELF): each side sends every
+// version it holds, and a table not yet begun runs the newest both hold with the same hash (newestShared).
+const { LINE, RULES, SHELF } = $m[17];
+const { shelved } = $m[1];
 
 const DIFFERENT = "You and your friend have different versions of this game. Update, then try again.";
-const HASH = /^[0-9a-f]{64}$/;
+/** The page's one-line note for a game played under a version from the rules shelf. */
+const OLDER = "This game uses an older version of the rules.";
+const HASH = /^[0-9a-f]{64}$/, VERSION = /^\d{1,9}$/, MOST = 16;
 
 /** This copy's line. */
 const line = () => LINE;
@@ -1589,9 +1964,28 @@ function rulesDiffer(ours, theirs) {
   return `${DIFFERENT} ${Number(y) > Number(x) ? "Your friend's is newer." : "Yours is newer."}`;
 }
 
-$x.DIFFERENT = DIFFERENT; $x.line = line; $x.rulesOf = rulesOf; $x.rulesDiffer = rulesDiffer;
+/** Every version of a game this copy holds, newest first: its own, then each shelf version whose rules are loaded here.
+ *  [{ version, hash }], empty for a game it does not have. */
+function heldOf(id) {
+  const own = rulesOf(id);
+  if (!own) return [];
+  return [own, ...(Object.hasOwn(SHELF, id) ? SHELF[id] : []).filter((s) => shelved(id, s.version))].sort((a, b) => b.version - a.version);
+}
+/** The list a greeting carries: its list of versions when it sent a good one, else what an older copy sent (one version,
+ *  perhaps with no hash) as a list of one. */
+function listOf(h) {
+  const ok = Array.isArray(h?.held) && h.held.length >= 1 && h.held.length <= MOST && h.held.every((x) => x && VERSION.test(x.version) && HASH.test(x.hash));
+  return ok ? h.held.map((x) => ({ version: x.version, hash: x.hash })) : [{ version: h?.version, hash: h?.rules }];
+}
+/** The newest version two lists both hold with the same rules hash, or null when they share none. */
+function newestShared(ours, theirs) {
+  const both = ours.filter((a) => VERSION.test(String(a?.version)) && HASH.test(String(a?.hash)) && theirs.some((b) => b?.version === a.version && b?.hash === a.hash));
+  return both.length ? both.reduce((x, y) => (Number(y.version) > Number(x.version) ? y : x)) : null;
+}
+
+$x.DIFFERENT = DIFFERENT; $x.OLDER = OLDER; $x.line = line; $x.rulesOf = rulesOf; $x.rulesDiffer = rulesDiffer; $x.heldOf = heldOf; $x.listOf = listOf; $x.newestShared = newestShared;
 return $x; })({});
-$m[13] = (($x) => {
+$m[15] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A table played live between two browsers, over any channel that carries plain messages in order (site/livelink.js uses WebRTC).
 // Both sides keep the whole game and check every move by the rules, so neither can send a move that is not allowed.
@@ -1599,10 +1993,13 @@ $m[13] = (($x) => {
 // with its secret, the other answers with its own, and that move's dice are mixed with both (the match's salts). A game dealt
 // live gets its seed the same way, so neither side chooses the deal. Hidden things (cards in hand) are still in both browsers.
 // Each side's greeting carries its rules hash for this game (line.js); different rules, or none (an older copy), stop before any move.
-const { canon } = $m[7];
-const { sha256 } = $m[10];
-const { rulesDiffer, rulesOf } = $m[14];
-const { Refusal, createMatch } = $m[11];
+// It also lists every version of the game this copy holds (its own and the rules shelf's, src/shelf). A game begun on either side
+// goes on in the version it was begun in; a table not yet begun runs the newest version both sides hold with the same hash, so a
+// copy holding only an older version still plays one that holds both. An older copy sends one version: a list of one.
+const { canon } = $m[3];
+const { sha256 } = $m[4];
+const { heldOf, listOf, newestShared, rulesDiffer, rulesOf } = $m[16];
+const { Refusal, createMatch, readOptions, shelved } = $m[1];
 
 const V = 1, SECRET = /^[0-9a-f]{32}$/, HASH = /^[0-9a-f]{64}$/, MOST = 20000;
 const hex = (text) => sha256(new TextEncoder().encode(text));
@@ -1615,6 +2012,16 @@ const DEALT = "live:";
 const seedOf = (host, guest) => DEALT + hex(canon(["capo-deal", host, guest])).slice(0, 24);
 
 const isN = (n) => Number.isInteger(n) && n >= 0 && n <= MOST;
+/** A table's options read under another version of its game: only what that version knows, and anything it lacks must stand at
+ *  its normal value. Refuses otherwise. */
+function carry(from, to, options) {
+  const o = {};
+  for (const [k, v] of Object.entries(options)) {
+    if (Object.hasOwn(to.options, k)) o[k] = v;
+    else if (canon(v) !== canon(from.options[k]?.normal)) throw new Refusal("option", `option "${k}" is not in version ${to.version}`);
+  }
+  return readOptions(to, o);
+}
 /** The moves of a game as places in the list of legal moves, as in a link. */
 function places(m) {
   const again = createMatch(m.game, { options: m.options, seed: m.seed, salts: m.salts });
@@ -1631,14 +2038,18 @@ function rebuild(game, options, seed, list, salts) {
  * secret(): 32 fresh hex digits. What the table is told:
  *   moved(move): a move from the other side is final, play it. dealt(seed): a game not yet begun gets a fresh seed.
  *   adopt(match): the other side is further on; take a copy of its game (this one stays the session's own). trouble(text, stop): something to say; stop ends live play.
- * rules(id): this copy's { version, hash } for a game (line.js; a test may give another).
+ * rules(id): this copy's { version, hash } for a game (line.js; a test may give another). held(id): every version it holds, newest
+ * first (heldOf; given rules, just that one). versions(id, version): the game object for a version held (the engine's shelf).
+ * A table not yet begun that changes version is handed over as adopt(match), in the version both hold.
  */
-function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules = rulesOf }) {
+function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules = rulesOf, held = (id) => (rules === rulesOf ? heldOf(id) : [rules(id)].filter(Boolean)), versions = shelved }) {
   let m = null, send = null, synced = false, pending = null, sent = null, told = null, deal = null;
   const mine = new Map(), theirs = new Map(), done = new Map(), asked = new Map();
   const both = (a, b) => (side === "host" ? [a, b] : [b, a]);
   const stop = (text) => { trouble(text, true); s.detach(); };
   const at = () => m.list.length;
+  /** This copy's { version, hash } for a game object: the current version's from rules, a shelf version's from the list held. */
+  const ownOf = (g) => (g.version === rulesOf(g.id)?.version ? rules(g.id) : held(g.id).find((x) => x.version === g.version)) ?? null;
 
   function commit(n) {
     if (!send || !synced || at() !== n || m.turn === null) return;
@@ -1664,9 +2075,22 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
     if (h.v !== V) return stop("The other browser has a different version of the live table. Play goes on by links.");
     if (h.side === side) return stop("Both browsers think they made this game, so live play stopped.");
     if (h.game !== m.game.id) return stop("The other browser has a different game open, so live play stopped.");
-    const differ = rulesDiffer(rules(m.game.id), { version: h.version, hash: h.rules });
-    if (differ) return stop(differ);
-    if (canon(h.options) !== canon(m.options) || !Array.isArray(h.moves) || !Array.isArray(h.salts) || h.moves.length > MOST) return stop("The other browser has a different game open, so live play stopped.");
+    if (!Array.isArray(h.moves) || !Array.isArray(h.salts) || h.moves.length > MOST) return stop("The other browser has a different game open, so live play stopped.");
+    // which version: the one a game was begun in, else the newest both hold
+    const ours = held(m.game.id), own = ownOf(m.game), theirs = listOf(h), apart = () => rulesDiffer(own, { version: h.version, hash: h.rules }) || rulesDiffer({}, {});
+    const fixed = at() ? m.game.version : h.moves.length ? h.version : null;
+    const pick = fixed === null ? newestShared(ours, theirs) : newestShared(ours.filter((x) => x.version === fixed), theirs);
+    if (!pick || (at() && h.moves.length && h.version !== m.game.version)) return stop(apart());
+    let to = m.game, options = m.options;
+    if (pick.version !== m.game.version) {
+      to = versions(m.game.id, pick.version);
+      if (!to || to.id !== m.game.id || to.version !== pick.version) return stop(apart());
+      try { options = carry(m.game, to, m.options); } catch { return stop("This table's options are not in the version of the rules you both hold, so live play stopped."); }
+    }
+    // their options as they stand, or read the same way when they change version too
+    const known = (o) => canon(Object.fromEntries(Object.entries(o || {}).filter(([k]) => Object.hasOwn(to.options, k))));
+    if (h.version === pick.version ? canon(h.options) !== canon(options) : known(h.options) !== known(options)) return stop("The other browser has a different game open, so live play stopped.");
+    if (to !== m.game) { m = createMatch(to, { options, seed: m.seed }); adopt(m); }
     let them;
     if (h.seed !== m.seed) { // only a game not begun: undealt on both sides is dealt now; dealt on one side is taken by the other
       const ours = m.seed.startsWith(DEALT), theirsDealt = String(h.seed).startsWith(DEALT);
@@ -1710,8 +2134,8 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
     /** A channel is open: say where we stand. */
     attach(out) {
       send = out; synced = false;
-      const own = rules(m.game.id);
-      send({ t: "hello", v: V, side, game: m.game.id, version: own?.version ?? m.game.version, rules: own?.hash ?? null, options: m.options, seed: m.seed, moves: places(m), salts: m.salts, told });
+      const own = ownOf(m.game);
+      send({ t: "hello", v: V, side, game: m.game.id, version: own?.version ?? m.game.version, rules: own?.hash ?? null, held: held(m.game.id), options: m.options, seed: m.seed, moves: places(m), salts: m.salts, told });
     },
     detach() {
       send = null; synced = false;
@@ -1788,18 +2212,18 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
 
 $x.commitOf = commitOf; $x.saltOf = saltOf; $x.DEALT = DEALT; $x.seedOf = seedOf; $x.createSession = createSession;
 return $x; })({});
-$m[6] = (($x) => {
+$m[13] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-$x.canon = $m[7].canon; $x.deepFreeze = $m[7].deepFreeze;
-$x.compareGames = $m[8].compareGames; $x.packGame = $m[8].packGame; $x.unpackGame = $m[8].unpackGame;
-$x.fingerprint = $m[10].fingerprint; $x.sha256 = $m[10].sha256;
-$x.chance = $m[12].chance; $x.next = $m[12].next; $x.seedState = $m[12].seedState;
-$x.FORMAT = $m[11].FORMAT; $x.Refusal = $m[11].Refusal; $x.checkGame = $m[11].checkGame; $x.readOptions = $m[11].readOptions; $x.createMatch = $m[11].createMatch; $x.openSave = $m[11].openSave; $x.whenReplayFails = $m[11].whenReplayFails;
-$x.DEALT = $m[13].DEALT; $x.commitOf = $m[13].commitOf; $x.createSession = $m[13].createSession; $x.saltOf = $m[13].saltOf; $x.seedOf = $m[13].seedOf;
+$x.canon = $m[3].canon; $x.deepFreeze = $m[3].deepFreeze;
+$x.compareGames = $m[14].compareGames; $x.packGame = $m[14].packGame; $x.unpackGame = $m[14].unpackGame;
+$x.fingerprint = $m[4].fingerprint; $x.sha256 = $m[4].sha256;
+$x.chance = $m[5].chance; $x.next = $m[5].next; $x.seedState = $m[5].seedState;
+$x.FORMAT = $m[1].FORMAT; $x.Refusal = $m[1].Refusal; $x.checkGame = $m[1].checkGame; $x.readOptions = $m[1].readOptions; $x.createMatch = $m[1].createMatch; $x.openSave = $m[1].openSave; $x.whenReplayFails = $m[1].whenReplayFails;
+$x.DEALT = $m[15].DEALT; $x.commitOf = $m[15].commitOf; $x.createSession = $m[15].createSession; $x.saltOf = $m[15].saltOf; $x.seedOf = $m[15].seedOf;
 
 
 return $x; })({});
-$m[5] = (($x) => {
+$m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Bots for Margins of Trust. A bot plans from the open board, the talk and the ledger alone. It never reads anyone's
 // sheet, its own excepted, so sealed sheets cannot sway it; the same board and talk always give the same choices.
@@ -1812,9 +2236,9 @@ $m[5] = (($x) => {
 // promise stands in the bot's way, whether it keeps it or breaks it, exactly as its public line says; and which
 // bargains it offers and accepts. Promises made to a bot count as far as it trusts the seat that made them: a seat
 // trusted not to strike is not guarded against, and a support promised to a bot's attack is counted.
-const { chance, seedState } = $m[6];
-const { CAST } = $m[2];
-const { NONE, WORDS, alive, boardOf, bySea, mineOf, offerOf, pending, portsOf, strengthOf } = $m[1];
+const { chance, seedState } = $m[13];
+const { CAST } = $m[7];
+const { NONE, WORDS, alive, boardOf, bySea, mineOf, offerOf, pending, portsOf, strengthOf } = $m[11];
 
 const TIERS = ["easy", "normal", "hard"];
 const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 }; // halves of the threat kept back at home
@@ -2057,7 +2481,7 @@ function* thinking(p, dice, kind) {
 
 $x.TIERS = TIERS; $x.characterOf = characterOf; $x.record = record; $x.threats = threats; $x.victimOf = victimOf; $x.plan = plan; $x.sheetOf = sheetOf; $x.talkOf = talkOf; $x.accepts = accepts; $x.choose = choose; $x.thinking = thinking;
 return $x; })({});
-$m[18] = (($x) => {
+$m[20] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One camera for every look. Board point (x, y) in board pixels, height Z in screen pixels.
 // The *To methods write into fields and make no objects, so picking makes no garbage.
@@ -2126,7 +2550,7 @@ function pick(cam, m, sx, sy, top, unit, most) {
 
 $x.Camera = Camera; $x.pick = pick;
 return $x; })({});
-$m[19] = (($x) => {
+$m[21] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns a list of hexes into what the painter needs: a picture of cell numbers and a picture of heights.
 const ROOT3 = Math.sqrt(3);
@@ -2178,7 +2602,7 @@ function hexPicture(cells, rough, sea = [], size = 44) {
 
 $x.noise = noise; $x.hexPicture = hexPicture;
 return $x; })({});
-$m[20] = (($x) => {
+$m[22] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The mesh layer: real shapes standing on the ground, shared by every game. Each model is sent to the graphics card once and
 // drawn many times (instanced), lit by the same lamp as the ground, hidden by raised cells through the depth the ground writes,
@@ -2356,7 +2780,7 @@ class Meshes {
 
 $x.HEAD = HEAD; $x.SHADE = SHADE; $x.program = program; $x.DEPTH = DEPTH; $x.aim = aim; $x.Meshes = Meshes;
 return $x; })({});
-$m[22] = (($x) => {
+$m[24] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The geometry kit: models made in code, our own work. A shape is a flat list of corners, three to a triangle,
 // ten numbers a corner: place (x, y, z with z up), which way it faces, colour (a slot in the style's palette, a shade about 128, and a spare), and finish
@@ -2457,7 +2881,7 @@ function bake(v) {
 
 $x.ears = ears; $x.lathe = lathe; $x.prism = prism; $x.box = box; $x.move = move; $x.bake = bake;
 return $x; })({});
-$m[23] = (($x) => {
+$m[25] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Styles, as data. A style is a palette, a set of finishes, a lamp, a surface, a table to lie on and a named set of models:
 // nothing in the grounds, the mesh layer or the recipes knows one style from another, so a new style is a new entry here
@@ -2604,13 +3028,13 @@ function seatsOf(chosen, style) { const s = styleOf(style), set = SEATS[seatSet(
 
 $x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.wear = wear; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
 return $x; })({});
-$m[21] = (($x) => {
+$m[23] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The recipes: every model the boards stand on the table, made in code with the kit (our own work, in the manner of painted
 // war-game miniatures: metal bases, matte paint, the owner's colour as enamel). One cell's radius is 1; z is up; +y is toward the player.
 // A recipe paints with the style's palette slots, so another style recolours all of them at once.
-const { bake, box, lathe, move, prism } = $m[22];
-const { SLOT } = $m[23];
+const { bake, box, lathe, move, prism } = $m[24];
+const { SLOT } = $m[25];
 
 const c = (slot, shade = 128) => [SLOT[slot], shade, 0], TAU = Math.PI * 2, UP = Math.PI / 2;
 const ring = (n, r, f) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; f(Math.cos(a) * r, Math.sin(a) * r, a, i); } };
@@ -2778,7 +3202,7 @@ function models(kit = {}) {
 
 $x.unpack = unpack; $x.models = models;
 return $x; })({});
-$m[25] = (($x) => {
+$m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by tools/models.mjs from tools/figures.json; do not edit by hand. The sculpted models on the shelf (site/models/), each
 // fetched only when a board in 3D shows it, with its licence and the credit line the credits panel shows players.
@@ -2803,13 +3227,13 @@ const SHELF = {
 
 $x.SHELF = SHELF;
 return $x; })({});
-$m[24] = (($x) => {
+$m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Sculpted pieces in place of the recipes made in code, where they are better: which model stands for a piece in each era and
 // region, and fetching each one only when a board in 3D first shows it. Looks only: no rule ever reads a model. The recipes stay
 // as the fallback (Flat, a page with no shelf, a style that keeps to its own set, a model not yet arrived) and nothing waits on one.
-const { SHELF } = $m[25];
-const { unpack } = $m[21];
+const { SHELF } = $m[27];
+const { unpack } = $m[23];
 
 /** Which shelf model takes a recipe's place, by era. A name missing here, or from the shelf, keeps its recipe. */
 const ERAS = {
@@ -2864,11 +3288,11 @@ function figures(era, fetch, got) {
 
 $x.ERAS = ERAS; $x.REGIONS = REGIONS; $x.SORT = SORT; $x.eraOf = eraOf; $x.figures = figures;
 return $x; })({});
-$m[26] = (($x) => {
+$m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The painter: WebGL2 by hand. One full-screen triangle; the shader undoes the camera and walks down to the first cell top.
 // It writes the depth of what it found, so that the mesh layer's real shapes are hidden by raised cells, and it takes their shadows.
-const { DEPTH, SHADE } = $m[20];
+const { DEPTH, SHADE } = $m[22];
 const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
@@ -3071,13 +3495,13 @@ class Painter {
 
 $x.Painter = Painter;
 return $x; })({});
-$m[27] = (($x) => {
+$m[29] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a board at a glance: the goods' own symbols and their key, pips under a number, a port's rate on a plate by its flag,
 // a seat's routes as links between hexes, and flags on what can still act. Our own simple shapes, drawn in code.
 // Looks only: no rule ever reads them.
-const { bake, box } = $m[22];
-const { SLOT } = $m[23];
+const { bake, box } = $m[24];
+const { SLOT } = $m[25];
 
 const TAU = Math.PI * 2, INK = "#1a1411", PALE = "#fdf6e4";
 const oval = (c, x, y, rx, ry, a = 0) => { c.moveTo(x + rx * Math.cos(a), y + rx * Math.sin(a)); c.ellipse(x, y, rx, ry, a, 0, TAU); c.closePath(); };
@@ -3235,7 +3659,7 @@ function legend(items, title = "Goods") {
 
 $x.GLYPHS = GLYPHS; $x.glyph = glyph; $x.stamp = stamp; $x.pips = pips; $x.portPlate = portPlate; $x.flag = flag; $x.linkModels = linkModels; $x.linkEnds = linkEnds; $x.stageLinks = stageLinks; $x.drawLinks = drawLinks; $x.legend = legend;
 return $x; })({});
-$m[28] = (($x) => {
+$m[30] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Names on the map and number plates that keep out of each other's way. A plate that would cover another is moved to the
 // nearest free place and tied back to its piece by a thin line; a name that has no room, or no room in its province, is left out.
@@ -3327,21 +3751,21 @@ function drawNames(ctx, cam, m, show, unit, places, taken, hover, plates, tall) 
 
 $x.spread = spread; $x.tie = tie; $x.reach = reach; $x.nameFont = nameFont; $x.word = word; $x.drawNames = drawNames;
 return $x; })({});
-$m[17] = (($x) => {
+$m[19] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A hex board on a page: the painted surface, standing pieces and emblems, picking, looks and animation.
 // It never changes a game. It is told what to show and says which cell was pointed at.
-const { Camera, pick } = $m[18];
-const { hexPicture } = $m[19];
-const { Meshes } = $m[20];
-const { models, unpack } = $m[21];
+const { Camera, pick } = $m[20];
+const { hexPicture } = $m[21];
+const { Meshes } = $m[22];
+const { models, unpack } = $m[23];
 // figures hook
-const { figures } = $m[24];
-const { Painter } = $m[26];
-const { STYLES, styleOf, wear } = $m[23];
+const { figures } = $m[26];
+const { Painter } = $m[28];
+const { STYLES, styleOf, wear } = $m[25];
 // reading hook (p10-reading): the goods, pips, ports, links and flags; names and plates that keep clear of each other
-const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[27];
-const { drawNames, spread, tie } = $m[28];
+const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[29];
+const { drawNames, spread, tie } = $m[30];
 
 const DEG = Math.PI / 180;
 const LOOKS = {
@@ -3926,7 +4350,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
 
 $x.LOOKS = LOOKS; $x.EMBLEMS = EMBLEMS; $x.emblem = emblem; $x.seatPattern = seatPattern; $x.canDraw = canDraw; $x.createBoard = createBoard;
 return $x; })({});
-$m[30] = (($x) => {
+$m[32] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -3934,7 +4358,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "9a215169";
+const BUILD = "23735f8a";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -3996,7 +4420,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[31] = (($x) => {
+$m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
@@ -4016,10 +4440,10 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[29] = (($x) => {
+$m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-const { BUILD, SOURCE_URL, VERSION } = $m[30];
-const { guard } = $m[31];
+const { BUILD, SOURCE_URL, VERSION } = $m[32];
+const { guard } = $m[33];
 
 /** Every page shows its version and where its source can be read. */
 function footer() {
@@ -4035,7 +4459,7 @@ function footer() {
 
 $x.footer = footer;
 return $x; })({});
-$m[34] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -4044,7 +4468,7 @@ $m[34] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, and update tells of a newer version and installs it. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[30];
+const { VERSION } = $m[32];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -4130,12 +4554,12 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[33] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[34];
+const { bridge } = $m[36];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -4193,13 +4617,13 @@ const known = () => (asked ??= wordingReady());
 
 $x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
 return $x; })({});
-$m[32] = (($x) => {
+$m[34] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Games played by pasting a link. The whole game is in the part after #, which browsers do not send to the host.
 // With a password the game is locked (AES-GCM, the key made from the password by PBKDF2) before it goes in the link.
-const { Refusal } = $m[6];
-const { SITE_URL } = $m[30];
-const { say } = $m[33];
+const { Refusal } = $m[13];
+const { SITE_URL } = $m[32];
+const { say } = $m[35];
 
 const ID = 6, SALT = 16, IV = 12, ROUNDS = 250000, PLACE = "capo-link-";
 const broken = () => new Refusal("link", "that link is broken or not complete");
@@ -4259,12 +4683,12 @@ const linkGames = {
 
 $x.canLock = canLock; $x.newId = newId; $x.makeLink = makeLink; $x.readLink = readLink; $x.linkGames = linkGames;
 return $x; })({});
-$m[35] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
 // is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
-const { bridge } = $m[34];
+const { bridge } = $m[36];
 
 const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
 
@@ -4430,7 +4854,7 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[36] = (($x) => {
+$m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
@@ -4572,11 +4996,11 @@ function coach(T, L, key, go) {
 
 $x.coach = coach;
 return $x; })({});
-$m[37] = (($x) => {
+$m[39] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
-const { SHELF } = $m[25];
+const { SHELF } = $m[27];
 
 // the built pages point this at the site's own shelf when served, and at nothing when a page is opened by double-click (no fetching there)
 const SHELF_URL = "../site/models/";
@@ -4601,7 +5025,7 @@ function shelfCredits() {
 
 $x.shelf = shelf; $x.shelfCredits = shelfCredits;
 return $x; })({});
-$m[38] = (($x) => {
+$m[40] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -4703,13 +5127,13 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[40] = (($x) => {
+$m[42] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
 // It never changes a game and never holds one up: the board already shows the new position, and motion only follows it.
 // Places are asked for every frame (where(i, dx, dy) gives a point and a piece's size there), so a board that pans keeps them.
-const { emblem } = $m[17];
+const { emblem } = $m[19];
 
 const out3 = (k) => 1 - (1 - k) ** 3, smooth = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k, shade = (rgb, f, add = 0) => `rgb(${rgb.map((v) => Math.round(clamp(v * f + add, 0, 255)))})`;
@@ -5013,11 +5437,11 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
 
 $x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[41] = (($x) => {
+$m[43] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
 // player's sound switch and volume (site/shell.js), and silent until a press has woken them.
-const { audio, settings } = $m[38];
+const { audio, settings } = $m[40];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -5116,7 +5540,7 @@ function voice(key, events, move, p, moving, at = {}) {
 
 $x.CUES = CUES; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
-$m[39] = (($x) => {
+$m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion and sound for the table games: what each game's events look like as they happen, played over the board.
 // The rules have already moved when this is called, and the panel already shows where things stand: nothing here holds up a
@@ -5124,9 +5548,9 @@ $m[39] = (($x) => {
 // person can act meanwhile), and a bot waits for the moment to be told (stageLeft) before its next move. With motion reduced
 // (the setting, or the system's wish) nothing moves; with the sound off nothing sounds. The camera follows a rival's move only
 // while the player has not moved the map lately.
-const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[40];
-const { settings } = $m[38];
-const { voice } = $m[41];
+const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[42];
+const { settings } = $m[40];
+const { voice } = $m[43];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
 let ends = 0, run = null, walkIn = 0, gate = { m: null, at: -1 }; // p12: when the moment being told is over; the fight being thrown, and when its army walks in; where the toll gate stood
@@ -5398,18 +5822,18 @@ function hail(box, colours) {
 
 $x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
 return $x; })({});
-$m[42] = (($x) => {
+$m[44] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
 // to each other over a data channel. No server of ours is involved; the one outside address is the STUN service in config.js,
 // reached only after a player asks for live play. If no direct path is found, nothing is lost: the game goes on by links.
 // The rules of the exchange (dealing, salted dice, checks, catching up) are in src/core/session.js.
-const { Refusal, createMatch, createSession, openSave, packGame } = $m[6];
-const { DIFFERENT } = $m[14];
-const { LIVE_ADDRESSES } = $m[30];
-const { makeLink, readLink } = $m[32];
-const { say: spoken } = $m[33];
+const { Refusal, createMatch, createSession, openSave, packGame } = $m[13];
+const { DIFFERENT } = $m[16];
+const { LIVE_ADDRESSES } = $m[32];
+const { makeLink, readLink } = $m[34];
+const { say: spoken } = $m[35];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, HAND = "capo-live-reply", MOST = 2000000;
 const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
@@ -5682,7 +6106,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[45] = (($x) => {
+$m[47] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -5715,14 +6139,14 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[44] = (($x) => {
+$m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address
 // (one exception, behind CREDIT_LINKS_ON_SHELF: the two addresses in a scenario's credit).
-const { crosses } = $m[45];
+const { crosses } = $m[47];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -5858,15 +6282,15 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[43] = (($x) => {
+$m[45] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[44];
-const { SOURCE_URL } = $m[30];
-const { SAVE_NAMES, webBridge } = $m[34];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[46];
+const { SOURCE_URL } = $m[32];
+const { SAVE_NAMES, webBridge } = $m[36];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -6000,7 +6424,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[48] = (($x) => {
+$m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -6047,7 +6471,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[47] = (($x) => {
+$m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -6058,7 +6482,7 @@ $m[47] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[48];
+const { CATALOGUE, TARGETS } = $m[50];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -6094,16 +6518,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[46] = (($x) => {
+$m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
-const { WEB_TRIM } = $m[30];
-const { bridge } = $m[34];
-const { WHY, gate } = $m[47];
-const { CATALOGUE, TARGETS } = $m[48];
+const { WEB_TRIM } = $m[32];
+const { bridge } = $m[36];
+const { WHY, gate } = $m[49];
+const { CATALOGUE, TARGETS } = $m[50];
 
-$x.WHY = $m[47].WHY;
+$x.WHY = $m[49].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -6146,32 +6570,34 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
-$m[16] = (($x) => {
+$m[18] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
 // A game gives its rules, its board and its own move panel.
-const { Refusal, chance, compareGames, createMatch, openSave, packGame, seedState, unpackGame } = $m[6];
-const { EMBLEMS, emblem } = $m[17];
-const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[23];
-const { footer } = $m[29];
-const { canLock, linkGames, makeLink, newId, readLink } = $m[32];
-const { BUILD, SOURCE_URL, VERSION } = $m[30];
-const { SAVE_NAMES, saveTo } = $m[34];
-const { continueHanded, openHanded, pickSave, wayIn } = $m[35];
-const { coach } = $m[36];
+const { Refusal, chance, compareGames, createMatch, openSave, packGame, seedState, unpackGame } = $m[13];
+const { shelve } = $m[1];
+const { OLDER } = $m[16];
+const { EMBLEMS, emblem } = $m[19];
+const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[25];
+const { footer } = $m[31];
+const { canLock, linkGames, makeLink, newId, readLink } = $m[34];
+const { BUILD, SOURCE_URL, VERSION } = $m[32];
+const { SAVE_NAMES, saveTo } = $m[36];
+const { continueHanded, openHanded, pickSave, wayIn } = $m[37];
+const { coach } = $m[38];
 // figures hook
-const { shelfCredits } = $m[37];
-const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[38];
+const { shelfCredits } = $m[39];
+const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[40];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, stageLeft, stir } = $m[39];
+const { hail, stageLeft, stir } = $m[41];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[42];
+const { liveLink } = $m[44];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[43];
+const { shareView, shelfView } = $m[45];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[46];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[48];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
-const { wording, wordingReady } = $m[33];
+const { wording, wordingReady } = $m[35];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -6435,7 +6861,9 @@ function createTable(G) {
   const gateSay = (why, land = false) => { clearTimeout(gateSoon); gateLine.textContent = ""; if (why) gateSoon = setTimeout(() => { gateLine.textContent = why; if (land) gateLine.focus(); }, 50); };
   /** A new game outside the target: nothing is started, and the line says why. */
   const refuse = (why) => { sheet(`Not in ${wording().site}`, el("p", why)); };
-  const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
+  // rules shelf: live play deals and takes games in the version the table plays, which may be an older one (src/core/session.js)
+  shelve(G.game);
+  const live = liveLink({ T, G: Object.create(G, { game: { get: () => T.match?.game ?? G.game } }), begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
   /** Is this game played on a clock? Then there are no turns: no turn keys, no taking back, no turn banner. */
   function realtime(p = T.match?.position) {
     if (!p) return false;
@@ -6600,7 +7028,7 @@ function createTable(G) {
   const tally = (p) => Array.from({ length: T.kinds.length }, (_, s) => G.cellsOf(p, s));
   /** The log written again from the moves, in the seats' names as they are now: a change of seat colours renames the seats, and the log follows. */
   const relog = () => {
-    const again = createMatch(G.game, { seed: T.match.seed, options: T.match.options, salts: T.match.salts }), out = [];
+    const again = createMatch(T.match.game, { seed: T.match.seed, options: T.match.options, salts: T.match.salts }), out = [];
     for (const mv of T.match.list) out.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean));
     if (out.length === log.length) { log = out; drawn = -1; }
   };
@@ -6772,7 +7200,7 @@ function createTable(G) {
   const linkSheet = () => sheet("Link games", linkBox(), "Back");
   /** Play out what happened since `from`, then go on. */
   async function catchUp(m, from) {
-    const mine = run, all = m.list, show = createMatch(G.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
+    const mine = run, all = m.list, show = createMatch(m.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
     for (const mv of all.slice(0, from)) show.play(mv);
     Object.assign(T, { match: show, busy: true, catching: true });
     G.changed?.(T);
@@ -6802,6 +7230,10 @@ function createTable(G) {
     next();
   }
   /** why: the gate's line, for a table outside the target, opened as a replay to watch: no seat is yours, and nothing is kept. */
+  // rules shelf: an old save or link plays on under its own rules (src/shelf), and the page says so in one line
+  const olderLine = el("p", OLDER, "gate-why");
+  olderLine.hidden = true;
+  news.before(olderLine);
   function begin(m, k, link = null, from = -1, look = T.look, why = "", landOn = false) {
     run++;
     T.look = look;
@@ -6817,8 +7249,9 @@ function createTable(G) {
     log = []; land = []; mark = -1; drawn = -1; fell = []; held = "";
     unbrief();
     $("status").textContent = ""; // nothing said in the last game lingers in this one
+    olderLine.hidden = m.game.version === G.game.version;
     $("toast").classList.remove("on");
-    const again = createMatch(G.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
+    const again = createMatch(m.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
     land.push(tally(again.position));
     m.list.forEach((mv, i) => { if (i === from) mark = log.length; log.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean)); land.push(tally(again.position)); watch(again.position); });
     if (mark < 0) mark = log.length;
@@ -6849,6 +7282,7 @@ function createTable(G) {
     run++;
     real = null; storyN = 0; land = [];
     gateSay("");
+    olderLine.hidden = true;
     Object.assign(T, { demo: true, busy: false, watching: false, link: null, hurry: false, kinds: Array(Math.max(...many)).fill("easy"), match: createMatch(G.game, { seed: "title " + (run % 9), options: { ...chosen(), seats: Math.max(...many) } }) });
     G.changed?.(T);
     makeBoard();
@@ -7275,18 +7709,18 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[0] = (($x) => {
+$m[10] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Margins of Trust on the table (early): talk in the fixed promise forms, answer the bargains offered you, write your
 // orders in secret and seal them, then step through the reveal, where every order says what happened to it and why,
 // and the ledger marks every promise kept, broken or void. A flat board of three rings round an inner sea, drawn here in SVG.
-const { HALVES, LEADS, NONE, WORDS, YEARS, alive, boardOf, formsOf, ledgerFor, margins, mineOf, nameOf, offerOf, orderText, ordersAt, pending, portsOf, reason, seasonText, strengthOf, toWin } = $m[1];
-const { characterOf, choose, thinking, threats } = $m[5];
-const { formText } = $m[2];
-const { SEA } = $m[3];
-const { resolve } = $m[4];
-const { $, NAMES, RGB, createTable, el, radio, sheet, sign, toast } = $m[16];
-const { say } = $m[33];
+const { HALVES, LEADS, NONE, WORDS, YEARS, alive, boardOf, formsOf, ledgerFor, margins, mineOf, nameOf, offerOf, orderText, ordersAt, pending, portsOf, reason, seasonText, strengthOf, toWin } = $m[11];
+const { characterOf, choose, thinking, threats } = $m[12];
+const { formText } = $m[7];
+const { SEA } = $m[8];
+const { resolve } = $m[9];
+const { $, NAMES, RGB, createTable, el, radio, sheet, sign, toast } = $m[18];
+const { say } = $m[35];
 
 const PAPER = [233, 221, 190], INK = "#2b2219";
 const BAD = ["lost", "held-off", "tie", "outdone", "swap", "no-transport", "cut", "void", "fell"];

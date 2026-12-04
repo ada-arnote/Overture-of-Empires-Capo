@@ -5,10 +5,13 @@
 // with its secret, the other answers with its own, and that move's dice are mixed with both (the match's salts). A game dealt
 // live gets its seed the same way, so neither side chooses the deal. Hidden things (cards in hand) are still in both browsers.
 // Each side's greeting carries its rules hash for this game (line.js); different rules, or none (an older copy), stop before any move.
+// It also lists every version of the game this copy holds (its own and the rules shelf's, src/shelf). A game begun on either side
+// goes on in the version it was begun in; a table not yet begun runs the newest version both sides hold with the same hash, so a
+// copy holding only an older version still plays one that holds both. An older copy sends one version: a list of one.
 import { canon } from "./canon.js";
 import { sha256 } from "./digest.js";
-import { rulesDiffer, rulesOf } from "./line.js";
-import { Refusal, createMatch } from "./match.js";
+import { heldOf, listOf, newestShared, rulesDiffer, rulesOf } from "./line.js";
+import { Refusal, createMatch, readOptions, shelved } from "./match.js";
 
 const V = 1, SECRET = /^[0-9a-f]{32}$/, HASH = /^[0-9a-f]{64}$/, MOST = 20000;
 const hex = (text) => sha256(new TextEncoder().encode(text));
@@ -21,6 +24,16 @@ export const DEALT = "live:";
 export const seedOf = (host, guest) => DEALT + hex(canon(["capo-deal", host, guest])).slice(0, 24);
 
 const isN = (n) => Number.isInteger(n) && n >= 0 && n <= MOST;
+/** A table's options read under another version of its game: only what that version knows, and anything it lacks must stand at
+ *  its normal value. Refuses otherwise. */
+function carry(from, to, options) {
+  const o = {};
+  for (const [k, v] of Object.entries(options)) {
+    if (Object.hasOwn(to.options, k)) o[k] = v;
+    else if (canon(v) !== canon(from.options[k]?.normal)) throw new Refusal("option", `option "${k}" is not in version ${to.version}`);
+  }
+  return readOptions(to, o);
+}
 /** The moves of a game as places in the list of legal moves, as in a link. */
 function places(m) {
   const again = createMatch(m.game, { options: m.options, seed: m.seed, salts: m.salts });
@@ -37,14 +50,18 @@ function rebuild(game, options, seed, list, salts) {
  * secret(): 32 fresh hex digits. What the table is told:
  *   moved(move): a move from the other side is final, play it. dealt(seed): a game not yet begun gets a fresh seed.
  *   adopt(match): the other side is further on; take a copy of its game (this one stays the session's own). trouble(text, stop): something to say; stop ends live play.
- * rules(id): this copy's { version, hash } for a game (line.js; a test may give another).
+ * rules(id): this copy's { version, hash } for a game (line.js; a test may give another). held(id): every version it holds, newest
+ * first (heldOf; given rules, just that one). versions(id, version): the game object for a version held (the engine's shelf).
+ * A table not yet begun that changes version is handed over as adopt(match), in the version both hold.
  */
-export function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules = rulesOf }) {
+export function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules = rulesOf, held = (id) => (rules === rulesOf ? heldOf(id) : [rules(id)].filter(Boolean)), versions = shelved }) {
   let m = null, send = null, synced = false, pending = null, sent = null, told = null, deal = null;
   const mine = new Map(), theirs = new Map(), done = new Map(), asked = new Map();
   const both = (a, b) => (side === "host" ? [a, b] : [b, a]);
   const stop = (text) => { trouble(text, true); s.detach(); };
   const at = () => m.list.length;
+  /** This copy's { version, hash } for a game object: the current version's from rules, a shelf version's from the list held. */
+  const ownOf = (g) => (g.version === rulesOf(g.id)?.version ? rules(g.id) : held(g.id).find((x) => x.version === g.version)) ?? null;
 
   function commit(n) {
     if (!send || !synced || at() !== n || m.turn === null) return;
@@ -70,9 +87,22 @@ export function createSession({ side, owns, secret, moved, dealt, adopt, trouble
     if (h.v !== V) return stop("The other browser has a different version of the live table. Play goes on by links.");
     if (h.side === side) return stop("Both browsers think they made this game, so live play stopped.");
     if (h.game !== m.game.id) return stop("The other browser has a different game open, so live play stopped.");
-    const differ = rulesDiffer(rules(m.game.id), { version: h.version, hash: h.rules });
-    if (differ) return stop(differ);
-    if (canon(h.options) !== canon(m.options) || !Array.isArray(h.moves) || !Array.isArray(h.salts) || h.moves.length > MOST) return stop("The other browser has a different game open, so live play stopped.");
+    if (!Array.isArray(h.moves) || !Array.isArray(h.salts) || h.moves.length > MOST) return stop("The other browser has a different game open, so live play stopped.");
+    // which version: the one a game was begun in, else the newest both hold
+    const ours = held(m.game.id), own = ownOf(m.game), theirs = listOf(h), apart = () => rulesDiffer(own, { version: h.version, hash: h.rules }) || rulesDiffer({}, {});
+    const fixed = at() ? m.game.version : h.moves.length ? h.version : null;
+    const pick = fixed === null ? newestShared(ours, theirs) : newestShared(ours.filter((x) => x.version === fixed), theirs);
+    if (!pick || (at() && h.moves.length && h.version !== m.game.version)) return stop(apart());
+    let to = m.game, options = m.options;
+    if (pick.version !== m.game.version) {
+      to = versions(m.game.id, pick.version);
+      if (!to || to.id !== m.game.id || to.version !== pick.version) return stop(apart());
+      try { options = carry(m.game, to, m.options); } catch { return stop("This table's options are not in the version of the rules you both hold, so live play stopped."); }
+    }
+    // their options as they stand, or read the same way when they change version too
+    const known = (o) => canon(Object.fromEntries(Object.entries(o || {}).filter(([k]) => Object.hasOwn(to.options, k))));
+    if (h.version === pick.version ? canon(h.options) !== canon(options) : known(h.options) !== known(options)) return stop("The other browser has a different game open, so live play stopped.");
+    if (to !== m.game) { m = createMatch(to, { options, seed: m.seed }); adopt(m); }
     let them;
     if (h.seed !== m.seed) { // only a game not begun: undealt on both sides is dealt now; dealt on one side is taken by the other
       const ours = m.seed.startsWith(DEALT), theirsDealt = String(h.seed).startsWith(DEALT);
@@ -116,8 +146,8 @@ export function createSession({ side, owns, secret, moved, dealt, adopt, trouble
     /** A channel is open: say where we stand. */
     attach(out) {
       send = out; synced = false;
-      const own = rules(m.game.id);
-      send({ t: "hello", v: V, side, game: m.game.id, version: own?.version ?? m.game.version, rules: own?.hash ?? null, options: m.options, seed: m.seed, moves: places(m), salts: m.salts, told });
+      const own = ownOf(m.game);
+      send({ t: "hello", v: V, side, game: m.game.id, version: own?.version ?? m.game.version, rules: own?.hash ?? null, held: held(m.game.id), options: m.options, seed: m.seed, moves: places(m), salts: m.salts, told });
     },
     detach() {
       send = null; synced = false;

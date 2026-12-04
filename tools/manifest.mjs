@@ -9,15 +9,22 @@
 // node tools/manifest.mjs --gen            write src/core/line.gen.js (npm run check stops while it is not current)
 // node tools/manifest.mjs --out file       write it to a file
 // node tools/manifest.mjs --check file     exit 1, naming each file, when this tree differs from a saved manifest
+// node tools/manifest.mjs --freeze v0.10.13 put each game's rules from that tag on the rules shelf (src/shelf), where its version differs
+//
+// The rules shelf (src/shelf): a frozen copy of each older rules version, so an old save or link plays on under its own rules
+// and a shared table can run the newest version both sides hold. Each frozen file is the tag's bytes with one line added at
+// the top and its import paths changed (to its own frozen neighbours, or to today's file where that is byte for byte the
+// tag's). src/shelf/frozen.json keeps each file's hash; npm run check stops when one differs (shelfStale).
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const FORMAT = 1;
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 // import ... from "x", export ... from "x", import "x". Dynamic import() is not followed: rules code has none.
-export const GEN = "src/core/line.gen.js";
+export const GEN = "src/core/line.gen.js", FROZEN = "src/shelf/frozen.json";
 const IMPORT = /^\s*(?:(?:import|export)\s+[\w$*\s{},]*?\s*from\s*|import\s*)["']([^"']+)["']/gm;
 const sha = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 const rel = (root, file) => path.relative(root, file).split(path.sep).join("/");
@@ -39,6 +46,17 @@ export function graph(root, start) {
   return [...seen].map((f) => rel(root, f)).sort();
 }
 
+/** The versions on a tree's rules shelf: { id: [version, ...] }, newest first, from its folders src/shelf/<id>/v<N>/rules.js. */
+export function shelfOf(root = ROOT) {
+  const dir = path.join(root, "src/shelf"), out = {};
+  if (!existsSync(dir)) return out;
+  for (const id of readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
+    const vs = readdirSync(path.join(dir, id)).filter((v) => /^v\d{1,9}$/.test(v) && existsSync(path.join(dir, id, v, "rules.js"))).map((v) => v.slice(1)).sort((a, b) => b - a);
+    if (vs.length) out[id] = vs;
+  }
+  return out;
+}
+
 /** The manifest of a tree, as a plain object with its keys in a fixed order. */
 export async function manifest(root = ROOT) {
   const hashes = (list) => sorted(Object.fromEntries(list.map((f) => [f, sha(path.join(root, f))])));
@@ -49,8 +67,17 @@ export async function manifest(root = ROOT) {
     const files = hashes([...new Set([...graph(root, file), ...graph(root, "src/core/match.js")])]);
     games[id] = { version: game.version, rules: createHash("sha256").update(JSON.stringify({ version: game.version, files })).digest("hex"), files };
   }
+  const shelf = {};
+  for (const [id, versions] of Object.entries(shelfOf(root))) {
+    for (const v of versions) {
+      const file = `src/shelf/${id}/v${v}/rules.js`, game = (await import(pathToFileURL(path.join(root, file)).href))[id];
+      if (game?.id !== id || game.version !== v) throw new Error(`${file}: exports no game called ${id} in version ${v}`);
+      const files = hashes([...new Set([...graph(root, file), ...graph(root, "src/core/match.js")])]);
+      (shelf[id] ??= {})[v] = { rules: createHash("sha256").update(JSON.stringify({ version: v, files })).digest("hex"), files };
+    }
+  }
   const core = hashes(readdirSync(path.join(root, "src/core")).filter((f) => f.endsWith(".js") && `src/core/${f}` !== GEN).map((f) => `src/core/${f}`));
-  const body = { core, games };
+  const body = { core, games, ...(Object.keys(shelf).length ? { shelf } : {}) };
   return { format: FORMAT, line: createHash("sha256").update(JSON.stringify(body)).digest("hex"), ...body };
 }
 
@@ -71,13 +98,21 @@ export function compare(saved, now) {
     if (a.version !== b.version) out.add(`${id}: rules version ${a.version} -> ${b.version}`);
     files(a.files, b.files);
   }
+  for (const id of [...new Set([...Object.keys(saved.shelf || {}), ...Object.keys(now.shelf || {})])].sort()) {
+    for (const v of [...new Set([...Object.keys(saved.shelf?.[id] || {}), ...Object.keys(now.shelf?.[id] || {})])]) {
+      const a = saved.shelf?.[id]?.[v], b = now.shelf?.[id]?.[v];
+      if (!a || !b) out.add(`${id} ${v}: shelf version ${a ? "removed" : "added"}`);
+      else files(a.files, b.files);
+    }
+  }
   return [...out];
 }
 
-/** The text of src/core/line.gen.js for a manifest: the line, and each game's version and rules hash. */
+/** The text of src/core/line.gen.js for a manifest: the line, each game's version and rules hash, and each shelf version's, newest first. */
 export function lineModule(m) {
   const rules = Object.entries(m.games).map(([id, g]) => `  ${id}: { version: ${JSON.stringify(g.version)}, hash: "${g.rules}" },`);
-  return ["// SPDX-License-Identifier: AGPL-3.0-or-later", "// Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.", `export const LINE = "${m.line}";`, "export const RULES = {", ...rules, "};", ""].join("\n");
+  const shelf = Object.entries(m.shelf || {}).map(([id, vs]) => `  ${id}: [${Object.keys(vs).sort((a, b) => b - a).map((v) => `{ version: ${JSON.stringify(v)}, hash: "${vs[v].rules}" }`).join(", ")}],`);
+  return ["// SPDX-License-Identifier: AGPL-3.0-or-later", "// Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.", `export const LINE = "${m.line}";`, "export const RULES = {", ...rules, "};", "export const SHELF = {", ...shelf, "};", ""].join("\n");
 }
 /** Whether a tree's src/core/line.gen.js is current: empty when it is, else one line saying what to do. */
 export async function lineStale(root = ROOT) {
@@ -91,8 +126,81 @@ export async function writeLine(root = ROOT) {
   return m;
 }
 
+const posix = path.posix, sha8 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+/** The line a frozen file starts with, after its licence mark. */
+export const frozenMark = (id, version, tag, from) => `// Frozen copy of ${id} rules version ${version} from ${tag} (${from}), changed only in its import paths. Do not edit: npm run check stops when it differs.`;
+/** A file's imports rewritten: to(spec) gives the new spec for each, or the same one. */
+export const rewrite = (text, to) => text.replace(IMPORT, (all, spec) => { const n = to(spec), i = all.lastIndexOf(spec); return all.slice(0, i) + n + all.slice(i + spec.length); });
+
+/**
+ * Put on the rules shelf each game's rules as a tag shipped them, where that version is not today's. Writes
+ * src/shelf/<id>/v<N>/... (one frozen copy of every file the rules read that is not, with all it reads, byte for byte the
+ * same today), src/shelf/<id>/index.js (which shelves every version there) and the hashes in src/shelf/frozen.json.
+ * src/core is never frozen: the engine plays every version, and a core file the rules read must be the tag's still.
+ */
+export async function freeze(root, tag) {
+  const at = (p) => { try { return execFileSync("git", ["show", `${tag}:${p}`], { cwd: root, stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1 << 26 }); } catch { return null; } };
+  const now = (p) => (existsSync(path.join(root, p)) ? readFileSync(path.join(root, p)) : null);
+  const deps = (p, bytes) => [...bytes.toString("utf8").matchAll(IMPORT)].map(([, s]) => posix.normalize(posix.join(posix.dirname(p), s)));
+  const same = new Map(), done = [];
+  const shareable = (p) => { // today's file may stand in for the tag's: the same bytes, and so is everything it reads (outside src/core)
+    if (same.has(p)) return same.get(p);
+    same.set(p, true);
+    const old = at(p), cur = now(p);
+    const ok = !!old && !!cur && old.equals(cur) && (p.startsWith("src/core/") || deps(p, old).every(shareable));
+    same.set(p, ok);
+    return ok;
+  };
+  const kept = existsSync(path.join(root, FROZEN)) ? JSON.parse(readFileSync(path.join(root, FROZEN), "utf8")) : {};
+  const ids = execFileSync("git", ["ls-tree", "--name-only", `${tag}:src/games`], { cwd: root, encoding: "utf8" }).split("\n").filter((d) => d && at(`src/games/${d}/rules.js`));
+  for (const id of ids) {
+    const rules = `src/games/${id}/rules.js`, text = at(rules).toString("utf8"), v = text.match(/\bversion:\s*"(\d{1,9})"/)?.[1] ?? text.match(/\bVERSION\s*=\s*"(\d{1,9})"/)?.[1];
+    if (!v || !now(rules)) continue;
+    const today = (await import(pathToFileURL(path.join(root, rules)).href))[id];
+    if (today?.version === v) continue;
+    const base = `src/shelf/${id}/v${v}`, place = (p) => (p.startsWith(`src/games/${id}/`) ? `${base}/${p.slice(`src/games/${id}/`.length)}` : `${base}/src/${p.slice(4)}`);
+    const todo = [rules], seen = new Set();
+    while (todo.length) {
+      const p = todo.pop();
+      if (seen.has(p)) continue;
+      seen.add(p);
+      const out = place(p), body = rewrite(at(p).toString("utf8"), (spec) => {
+        const t = posix.normalize(posix.join(posix.dirname(p), spec));
+        if (t.startsWith("src/core/") && !shareable(t)) throw new Error(`${p} reads ${t}, which changed since ${tag}: freeze it by hand`);
+        const dest = t.startsWith("src/core/") || shareable(t) ? t : (todo.push(t), place(t)), r = posix.relative(posix.dirname(out), dest);
+        return r.startsWith(".") ? r : `./${r}`;
+      });
+      const lines = body.split("\n"), marked = [lines[0], frozenMark(id, v, tag, p), ...lines.slice(1)].join("\n");
+      mkdirSync(path.join(root, posix.dirname(out)), { recursive: true });
+      writeFileSync(path.join(root, out), marked);
+      kept[out.slice("src/shelf/".length)] = { from: `${tag}:${p}`, sha256: sha8(marked) };
+      done.push(out);
+    }
+    const vs = shelfOf(root)[id], name = (x) => `v${x}`;
+    writeFileSync(path.join(root, `src/shelf/${id}/index.js`), ["// SPDX-License-Identifier: AGPL-3.0-or-later", `// The rules shelf for ${id}: each older version, frozen (src/shelf/index.js). Made by node tools/manifest.mjs --freeze.`, `import { shelve } from "../../core/match.js";`, ...vs.map((x) => `import { ${id} as ${name(x)} } from "./${name(x)}/rules.js";`), "", `export const VERSIONS = shelve(${vs.map(name).join(", ")});`, ""].join("\n"));
+  }
+  writeFileSync(path.join(root, FROZEN), JSON.stringify(Object.fromEntries(Object.entries(kept).sort(([a], [b]) => (a < b ? -1 : 1))), null, 1) + "\n");
+  return done;
+}
+
+/** Whether every frozen file is as it was frozen: empty when it is, else one line for each that is not. */
+export function shelfStale(root = ROOT) {
+  const dir = path.join(root, "src/shelf");
+  if (!existsSync(dir)) return [];
+  const out = [], kept = existsSync(path.join(root, FROZEN)) ? JSON.parse(readFileSync(path.join(root, FROZEN), "utf8")) : {};
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  const frozen = walk(dir).map((f) => rel(dir, f)).filter((f) => /^[^/]+\/v\d+\//.test(f));
+  for (const f of frozen) {
+    if (!kept[f]) out.push(`src/shelf/${f}: a file on the rules shelf that was not frozen. Shelf files come only from node tools/manifest.mjs --freeze.`);
+    else if (sha8(readFileSync(path.join(dir, f))) !== kept[f].sha256) out.push(`src/shelf/${f}: a frozen copy of ${kept[f].from} was edited. Frozen rules never change: undo the edit.`);
+  }
+  for (const f of Object.keys(kept)) if (!frozen.includes(f)) out.push(`src/shelf/${f}: frozen from ${kept[f].from}, now missing`);
+  return out;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
+  if (arg("--freeze")) { const done = await freeze(ROOT, arg("--freeze")); console.log(`Froze ${done.length} file(s) from ${arg("--freeze")}:\n${done.join("\n")}\nNow run node tools/manifest.mjs --gen.`); process.exit(0); }
   if (process.argv.includes("--gen")) { const m = await writeLine(); console.log(`Wrote ${GEN}: line ${m.line.slice(0, 16)}.`); process.exit(0); }
   const now = await manifest(), text = JSON.stringify(now, null, 2) + "\n";
   if (arg("--check")) {

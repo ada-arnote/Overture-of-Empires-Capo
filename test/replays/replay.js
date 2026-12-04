@@ -11,17 +11,20 @@ import { inch } from "../../src/games/inch/rules.js";
 import { margins } from "../../src/games/margins/rules.js";
 import { stacking } from "../../src/games/stacking/rules.js";
 import { tile } from "../../src/games/tile/rules.js";
+import { OLD, gameAt } from "../../src/shelf/index.js";
 
 export const GAMES = { banners, fable, garden, glass, inch, margins, stacking, tile };
 export const STYLES = ["classic", "ours"];
-/** One fixture for each game and rule set: banners-classic.json and so on. */
-export const NAMES = Object.keys(GAMES).flatMap((g) => STYLES.map((s) => `${g}-${s}`));
+/** One fixture for each version on the rules shelf (src/shelf), played under its frozen rules: shelf-fable-8.json and so on. */
+export const SHELVED = Object.entries(OLD).flatMap(([id, list]) => list.map((g) => `shelf-${id}-${g.version}`));
+/** One fixture for each game and rule set: banners-classic.json and so on; then the shelf's. */
+export const NAMES = [...Object.keys(GAMES).flatMap((g) => STYLES.map((s) => `${g}-${s}`)), ...SHELVED];
 
 /** Play one fixture again. Returns { name, ok, end, why }: end is the fingerprint reached, or "" when the replay broke. */
 export function replay(name, f) {
-  const game = GAMES[f?.game], fail = (why, end = "") => ({ name, ok: false, end, why });
-  if (!game) return fail(`no game called ${f?.game}`);
-  if (game.version !== f.version) return fail(`rules version ${f.version} in the file, ${game.version} here`);
+  const now = GAMES[f?.game], game = gameAt(f?.game, f?.version), fail = (why, end = "") => ({ name, ok: false, end, why });
+  if (!now) return fail(`no game called ${f?.game}`);
+  if (!game) return fail(`rules version ${f.version} in the file, ${now.version} here`);
   let m;
   try {
     m = createMatch(game, { seed: f.seed, options: f.options, salts: f.salts || [] });

@@ -4,6 +4,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- Rules shelf: saves and links from v0.10.13 (Fable 8, Ink 12, Banners 8, tile 1, garden 1, stacking 3, Margins 2) open and play on under their own rules, frozen in `src/shelf/`, with a note that the game uses an older version of the rules; a live table runs the newest version both sides hold, and `npm run check` stops if a frozen file is edited.
 - Desktop app: half-written temp files left by a save the app was killed in are deleted at start once they are an hour old (`saves.sweep()`, `desktop/saves.js`). They were never listed or opened; now they do not pile up either.
 - Desktop app: a new end-to-end check, `desktop/test/e2e/kill-save.mjs`, kills the app hard (taskkill) during 50 saves and removes; every save opened whole afterwards (the old one or the new one), and no temp file was listed.
 - Contributors: `desktop/test/e2e/all-sets.mjs` starts every game, rule set, expansion alone and fewest and most seats in a real build of the desktop app, plus the Banners campaign and each Capo start, and checks saves reopen from the app's list. All 125 starts work.

@@ -32,7 +32,8 @@ function declared(text, from) {
   return names;
 }
 
-export function bundle(entry) {
+/** extras: modules loaded first, for what they do when they load (a game's rules shelf, src/shelf/<game>/index.js). */
+export function bundle(entry, extras = []) {
   const done = new Map(), parts = [], gives = [];
   const need = (file, list, id) => { for (const x of list.split(",").map((s) => s.trim().split(/\s+as\s+/)[0]).filter(Boolean)) if (!gives[id].includes(x)) throw new Error(`${file}: ${x} is not exported where it is imported from`); };
   const add = (file) => {
@@ -49,6 +50,7 @@ export function bundle(entry) {
     parts.push(`$m[${id}] = (($x) => {\n${t}\n${names.filter((n) => !t.includes(`$x.${n} = $m`)).map((n) => `$x.${n} = ${n};`).join(" ")}\nreturn $x; })({});`);
     return id;
   };
+  for (const x of extras) add(path.resolve(x));
   add(path.resolve(entry));
   return `"use strict";\nconst $m = [];\n${parts.join("\n")}`;
 }
@@ -90,7 +92,9 @@ if (process.argv[1]?.endsWith("bundle.mjs")) {
   pages.push("garden", "stacking", "tile", "margins"); // new-game hooks (garden, stacking, tile, margins): the garden game (early), built like the others but reached only by its own address
   for (const name of pages) {
     // each page is stamped with a short fingerprint of its own code, so the footer says exactly which build is live
-    let raw = `(() => {\n${bundle(path.join(root, "site", `${name}.js`))}\n})();`;
+    // rules shelf: a game's page carries its own game's older rules versions (src/shelf/<game>/index.js), so an old save or link opens
+    const shelf = path.join(root, "src/shelf", name, "index.js");
+    let raw = `(() => {\n${bundle(path.join(root, "site", `${name}.js`), existsSync(shelf) ? [shelf] : [])}\n})();`;
     if (name === "stacking") raw = raw.replace('const BOT_CODE = "";', () => `const BOT_CODE = ${JSON.stringify(`"use strict";\n(() => {\n${bundle(path.join(root, "site", "stackbot.js"))}\n})();`)};`); // stacking hook: the helper's code inside its page
     const stamp = createHash("sha256").update(raw).digest("hex").slice(0, 8);
     const fetches = ["world", "game"].includes(name), js = raw.replace('const BUILD = "dev";', `const BUILD = "${stamp}";`), text = page(at(`${name}.html`), at("table.css"), js, "", fetches);

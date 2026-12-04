@@ -13,7 +13,7 @@
 // Every SUM frames each side sends a short sum of the game; sums that differ stop live play (a desync). A dropped channel stalls
 // the clock on both sides alike; joined again, each side sends what the other has not had, and play goes on from the same frame.
 import { canon } from "./canon.js";
-import { rulesDiffer, rulesOf } from "./line.js";
+import { heldOf, listOf, newestShared, rulesDiffer, rulesOf } from "./line.js";
 import { DEALT, commitOf, saltOf, seedOf } from "./session.js";
 
 export const FRAME_MS = 250, DELAY = 2, TICK = 2, SUM = 4;
@@ -46,9 +46,11 @@ export function quickSum(match) {
  * lost its game (a page reloaded) or holds an older copy, so it takes the other's, as a saved game, where both now stand; paused(on, side): the
  * clock was paused or resumed, at the same frame on both sides; stop(text): live play stopped (a desync, a broken promise);
  * note(text): something to say. rules(id): this copy's { version, hash } for a game (line.js; a test may give another): the greetings
- * compare them, and different rules, or none (an older copy), stop live play before any move.
+ * compare them, and different rules, or none (an older copy), stop live play before any move. held(id): every version this copy
+ * holds (heldOf, with the rules shelf's): each greeting lists them, and the newest both hold must be the page's game, as the page
+ * plays one version only; else live play stops before any move.
  */
-export function createLockstep({ side, secret, game, options, match, play, clock, tick = { do: "tick", n: 1 }, sum = quickSum, now = () => 0, dealt, adopt, paused, stop, note = () => {}, rules = rulesOf }) {
+export function createLockstep({ side, secret, game, options, match, play, clock, tick = { do: "tick", n: 1 }, sum = quickSum, now = () => 0, dealt, adopt, paused, stop, note = () => {}, rules = rulesOf, held = (id) => (rules === rulesOf ? heldOf(id) : [rules(id)].filter(Boolean)) }) {
   const me = side === "host" ? 0 : 1, them = 1 - me;
   let send = null, up = false, over = false, deal = null, theirDeal = null, asked = false;
   let sent = 0, done = 0, run = 0, heard = 0, acked = 0, halted = false, ask = null, queue = [];
@@ -56,6 +58,8 @@ export function createLockstep({ side, secret, game, options, match, play, clock
   const figures = { rtt: [], lag: [], stalls: 0, checked: 0, frames: 0 };
   const quit = (text) => { if (over) return; over = true; up = false; stop(text); };
   const out = (x) => send?.(x);
+  /** This copy's { version, hash } for the page's game: the current version's from rules, a shelf version's from the list held. */
+  const ownOf = () => (game.version === rulesOf(game.id)?.version ? rules(game.id) : held(game.id).find((x) => x.version === game.version)) ?? null;
   const reset = () => {
     sent = done = run = heard = acked = 0; halted = false; ask = null; queue = [];
     for (const map of [mine, theirs, opens, sums, theirSums]) map.clear();
@@ -73,8 +77,8 @@ export function createLockstep({ side, secret, game, options, match, play, clock
     if (h.v !== V) return quit("The other browser has a different version of live real-time play.");
     if (h.side === side) return quit("Both browsers think they made this game, so live play stopped.");
     if (h.game !== game.id) return quit("The other browser has a different game open, so live play stopped.");
-    const differ = rulesDiffer(rules(game.id), { version: h.version, hash: h.rules });
-    if (differ) return quit(differ);
+    const own = ownOf(), pick = newestShared(held(game.id), listOf(h));
+    if (!pick || pick.version !== game.version || h.version !== game.version) return quit(rulesDiffer(own, { version: h.version, hash: h.rules }) || rulesDiffer({}, {}));
     if (canon(h.options) !== canon(options)) return quit("The other browser has a different game open, so live play stopped.");
     if ((h.seed !== null && typeof h.seed !== "string") || typeof h.fresh !== "boolean" || !isF(h.moves)) return quit("The other browser sent a greeting this one cannot read, so live play stopped.");
     const ours = m ? m.seed : null, us = { seed: ours, fresh: sent === 0 && done === 0, moves: m ? m.list.length : 0 };
@@ -143,8 +147,8 @@ export function createLockstep({ side, secret, game, options, match, play, clock
     attach(o) {
       send = o; up = false;
       const m = match();
-      const own = rules(game.id);
-      out({ t: "hello", v: V, side, game: game.id, version: own?.version ?? game.version, rules: own?.hash ?? null, options, seed: m ? m.seed : null, fresh: sent === 0 && done === 0, moves: m ? m.list.length : 0, done, sent, got: Math.max(done, heard) });
+      const own = ownOf();
+      out({ t: "hello", v: V, side, game: game.id, version: own?.version ?? game.version, rules: own?.hash ?? null, held: held(game.id), options, seed: m ? m.seed : null, fresh: sent === 0 && done === 0, moves: m ? m.list.length : 0, done, sent, got: Math.max(done, heard) });
     },
     /** The channel is gone: the clock stalls here and on the other side alike, until it is joined again. */
     detach() { send = null; up = false; },
