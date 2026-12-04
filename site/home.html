@@ -9,6 +9,7 @@
 <link rel="preload" href="fonts/tent-roman/tent-roman.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="front.css">
 <link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="launcher.css">
 <link rel="icon" href="icons/tent/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="icons/tent/mark.svg" type="image/svg+xml">
 <meta name="theme-color" content="#22364f">
 <script type="module" src="home.js"></script>
@@ -21,50 +22,108 @@
   </div>
 </header>
 
-<main id="main" class="in h-main">
-  <h1>Home</h1>
+<!-- The launcher's places (site/launcher.js). One list in one order for every layout; only the app shows it. -->
+<nav id="places" class="l-nav" aria-label="Places" hidden>
+  <ul class="l-list" id="place-list">
+    <li><a id="to-home" href="#home" data-to="home"><span class="l-name">Home</span></a></li>
+    <li><a id="to-continue" href="#continue" data-to="continue"><span class="l-name">Continue</span><span class="l-sub" id="to-continue-sub"></span></a></li>
+    <li><a id="to-library" href="#library" data-to="library"><span class="l-name">Library</span><span class="l-sub">Every game</span></a></li>
+    <li><a id="to-shelf" href="#shelf" data-to="shelf"><span class="l-name">Shelf</span><span class="l-sub">What players shared</span></a></li>
+    <li><a id="to-ai" href="#ai" data-to="ai"><span class="l-name">AI desk</span><span class="l-sub">Keys, backups, cost and cap</span></a></li>
+    <li><a id="to-packs" href="#packs" data-to="packs"><span class="l-name">Packs and updates</span><span class="l-sub">Packs, render quality, the version</span></a></li>
+    <li><a id="to-settings" href="#settings" data-to="settings"><span class="l-name">Settings</span><span class="l-sub">Look and layout</span></a></li>
+    <li><a id="to-coda" href="#coda" data-to="coda" class="l-later"><span class="l-name">Coda (later)</span><span class="l-sub">Not ready yet</span></a></li>
+  </ul>
+  <button type="button" id="more" class="l-more" aria-expanded="false" aria-controls="place-list">More</button>
+</nav>
+
+<main id="main" class="in h-main" tabindex="-1">
+  <h1 id="room-h" tabindex="-1">Home</h1>
   <section id="web" class="h-web">
     <p>This page is the home screen of the Overture of Empires desktop app.</p>
     <p><a class="btn" href="./">Go to the front page</a></p>
   </section>
 
   <div id="app" hidden>
-    <section id="go" aria-labelledby="go-h">
-      <h2 id="go-h">Continue</h2>
+    <p id="find" class="l-find" hidden><label for="filter">Filter games and saves</label> <input id="filter" type="search" autocomplete="off" spellcheck="false"> <span id="found" role="status"></span></p>
+
+    <section id="p-home" class="l-place" data-place="home" aria-labelledby="home-h">
+      <h2 id="home-h" class="l-ph">What is new</h2>
+      <p id="news">Pick up a game where you left it, or start one from the library.</p>
+      <p id="update" hidden></p>
+    </section>
+
+    <section id="go" class="l-place" data-place="continue" aria-labelledby="go-h">
+      <h2 id="go-h" class="l-ph" tabindex="-1">Continue</h2>
       <p id="saves-say" role="status">Looking for your games.</p>
-      <ul class="h-saves" id="going" hidden></ul>
+      <ul class="h-saves" id="going" aria-label="Games in progress" hidden></ul>
       <h3 id="saves-h" class="h-sub" hidden>Saved in the app</h3>
-      <ul class="h-saves" id="saves" hidden></ul>
+      <ul class="h-saves" id="saves" aria-label="Saved in the app" hidden></ul>
       <div id="bring" class="h-bring">
         <h3 class="h-sub">Games from the website</h3>
       </div>
     </section>
 
-    <section id="play" aria-labelledby="play-h">
-      <h2 id="play-h">Play</h2>
-      <ul class="h-games" id="games"></ul>
+    <section id="play" class="l-place" data-place="library" aria-labelledby="play-h">
+      <h2 id="play-h" class="l-ph" tabindex="-1">Library</h2>
+      <ul class="h-games" id="games" aria-label="Games"></ul>
       <div class="h-early-box">
         <h3>Early games</h3>
         <p>These are early. Their rules and looks may still change.</p>
-        <ul class="h-earlies" id="early"></ul>
+        <ul class="h-earlies" id="early" aria-label="Early games"></ul>
+      </div>
+      <div class="h-early-box">
+        <h3>Campaigns and scenarios</h3>
+        <ul class="h-links">
+          <li><a href="../play/banners.html">Legacy campaigns (early)</a><p>In Brass and Banners: choose Campaign (early) in the setup. A campaign you saved also shows under Continue.</p></li>
+          <li><a class="btn" href="../play/game.html#import">Import a scenario</a><p>Bring a scenario from another game into Capo, or write your own. Scenarios you saved show under Continue.</p></li>
+        </ul>
       </div>
     </section>
 
-    <section aria-labelledby="import-h">
-      <h2 id="import-h">Import</h2>
-      <p>Bring a scenario from another game into Capo, or write your own.</p>
-      <p><a class="btn" href="../play/game.html#import">Import a scenario</a></p>
+    <section id="p-shelf" class="l-place" data-place="shelf" aria-labelledby="shelf-h" hidden>
+      <h2 id="shelf-h" class="l-ph">Shelf</h2>
+      <p>The community shelf holds scenarios, stories and games players shared. It opens inside each game, so what you choose plays at once: in Capo on the first screen, and in a table game from its menu, under Community shelf.</p>
+      <ul class="h-links" id="shelf-games"></ul>
     </section>
 
-    <section aria-labelledby="app-h">
-      <h2 id="app-h">The app</h2>
+    <section id="p-ai" class="l-place" data-place="ai" aria-labelledby="ai-h" hidden>
+      <h2 id="ai-h" class="l-ph">AI desk</h2>
+      <p>How Capo reaches an AI: the service and its key, backup routes, the daily cap on calls nobody asked for, and what the calls cost. The app keeps each key encrypted on this computer.</p>
+      <div id="desk" class="l-desk"><p>The AI desk opens when you come here.</p></div>
+    </section>
+
+    <section id="p-packs" class="l-place" data-place="packs" aria-labelledby="packs-h" hidden>
+      <h2 id="packs-h" class="l-ph">Packs and updates</h2>
+      <h3>The app</h3>
       <ul class="h-facts">
         <li id="version">Overture of Empires.</li>
-        <li id="update" hidden></li>
         <li>About and Keyboard shortcuts are in the Help menu. Press Alt to reach the menu.</li>
-        <li>Overture of Empires: Coda is coming later.</li>
       </ul>
+      <div id="upd" class="l-box" aria-live="polite"></div>
+      <h3>Render quality</h3>
+      <div id="tier" class="l-box"></div>
+      <h3>Asset packs</h3>
+      <div id="pack-list" class="l-box"><p>Looking for asset packs.</p></div>
     </section>
+
+    <section id="p-settings" class="l-place" data-place="settings" aria-labelledby="settings-h" hidden>
+      <h2 id="settings-h" class="l-ph">Settings</h2>
+      <div id="look"></div>
+      <p>The games keep their own settings, such as sound and motion, inside each game. The look and layout here change the launcher only, never the games.</p>
+    </section>
+
+    <section id="p-coda" class="l-place" data-place="coda" aria-labelledby="coda-h" hidden>
+      <h2 id="coda-h" class="l-ph">Coda (later)</h2>
+      <p>Overture of Empires: Coda is coming later. When it is ready, you will download it, check it and start it from here.</p>
+      <p><button type="button" class="btn ghost small" aria-disabled="true" aria-describedby="coda-why">Download Coda</button></p>
+      <p id="coda-why">Switched off until Coda is ready.</p>
+    </section>
+
+    <aside id="detail" class="l-detail" aria-labelledby="detail-h" hidden>
+      <h2 id="detail-h">Details</h2>
+      <div id="detail-body"></div>
+    </aside>
   </div>
 </main>
 </body>

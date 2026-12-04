@@ -10,6 +10,7 @@
     "check": "node tools/check.mjs",
     "serve": "node tools/serve.mjs",
     "pack": "node tools/pack.mjs",
-    "browsers": "node tools/browsers.mjs"
+    "browsers": "node tools/browsers.mjs",
+    "launcher": "node tools/launcher-run.mjs"
   }
 }

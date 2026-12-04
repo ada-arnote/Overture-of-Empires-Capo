@@ -47,23 +47,26 @@ const TABLE_GAMES = [...GAMES, ...EARLY].filter((g) => g.key !== "game");
 /** A small element tree: [tag, attributes, ...children], children being trees or text. */
 const h = (tag, attrs, ...kids) => [tag, attrs || {}, ...kids.filter((k) => k !== null && k !== undefined && k !== false)];
 
-/** One listed game's card: its picture, name, kind, a line, and Play. */
-export function card(g) {
+// data-cell and data-wrap: the parts a row is made of when the launcher's ledger shows a list as a table (site/launcher.js).
+
+/** One listed game's card: its picture, name, kind, a line, where a game in progress stands, and Play. */
+export function card(g, now = null) {
   const [file, w, hh] = g.shot;
-  return h("li", { class: `h-card g-${g.key}` }, h("article", { class: "h-game" },
+  return h("li", { class: `h-card g-${g.key}` }, h("article", { class: "h-game", "data-wrap": "" },
     h("div", { class: "h-pic" }, h("img", { src: `shots/${file}`, width: String(w), height: String(hh), alt: g.alt, loading: "lazy", decoding: "async" })),
-    h("div", { class: "h-body" },
-      h("h3", {}, g.name),
-      h("p", { class: "kind" }, g.kind),
-      h("p", {}, g.says),
-      h("a", { class: "btn", href: pageOf(g.key) }, "Play", h("span", { class: "vh" }, ` ${g.name}`)))));
+    h("div", { class: "h-body", "data-wrap": "" },
+      h("h3", { "data-cell": "name" }, g.name),
+      h("p", { class: "kind", "data-cell": "kind" }, g.kind),
+      h("p", { "data-cell": "about" }, g.says),
+      h("p", { class: "h-state", "data-cell": "state" }, now?.line ? `In progress: ${now.line}` : ""),
+      h("div", { class: "h-go", "data-cell": "open" }, h("a", { class: "btn", href: pageOf(g.key) }, "Play", h("span", { class: "vh" }, ` ${g.name}`))))));
 }
 
 /** One early game: a smaller row, marked early. */
 export function early(g) {
   return h("li", { class: "h-early" },
-    h("a", { href: pageOf(g.key) }, g.name, h("span", { class: "h-tag" }, " (early)")),
-    h("p", {}, g.says));
+    h("div", { "data-cell": "name" }, h("a", { href: pageOf(g.key) }, g.name, h("span", { class: "h-tag" }, " (early)"))),
+    h("p", { "data-cell": "about" }, g.says));
 }
 
 // What each save is and where it opens.
@@ -127,17 +130,17 @@ export function storyLine(s, countries = {}) {
 /** One game in progress under Continue. The story game opens it on its own; a table game's link (#continue) resumes it. */
 export function goingRow(g) {
   return h("li", { class: "h-save h-going" },
-    h("h3", {}, g.game),
-    h("p", {}, g.line),
-    h("a", { class: "btn small", href: g.page }, "Continue", h("span", { class: "vh" }, `: ${g.game}`)));
+    h("h3", { "data-cell": "name" }, g.game),
+    h("p", { "data-cell": "state" }, g.line),
+    h("div", { "data-cell": "open" }, h("a", { class: "btn small", href: g.page }, "Continue", h("span", { class: "vh" }, `: ${g.game}`))));
 }
 
 /** One row under Continue. */
 export function saveRow(s, when = whenWords) {
   return h("li", { class: "h-save" },
-    h("h3", {}, s.game),
-    h("p", {}, `${s.name}. Saved ${when(s.when)}.`),
-    h("a", { class: "btn ghost small", href: s.page }, "Continue", h("span", { class: "vh" }, `: ${s.game}, ${s.name}`)));
+    h("h3", { "data-cell": "name" }, s.game),
+    h("p", { "data-cell": "state" }, `${s.name}. Saved ${when(s.when)}.`),
+    h("div", { "data-cell": "open" }, h("a", { class: "btn ghost small", href: s.page }, "Continue", h("span", { class: "vh" }, `: ${s.game}, ${s.name}`))));
 }
 
 /**
@@ -182,23 +185,23 @@ export function build(doc, t) {
   return e;
 }
 
-/** Fills the page. d is gather()'s answer. Continue leads when there is something to go back to; when there is not, it says
- *  so in one line, after Play. */
+/** Fills the page. d is gather()'s answer. Continue always leads (the launcher's order is fixed, ruling 164); when there is
+ *  nothing to go back to, it says so in one line. */
 export function show(doc, d) {
   const $ = (id) => doc.getElementById(id), fill = (id, trees) => $(id).replaceChildren(...trees.map((t) => build(doc, t)));
   if (!d.app) return; // the website: the note in the page stays, and nothing else shows
   $("web").hidden = true;
   $("app").hidden = false;
-  fill("games", GAMES.map(card));
-  fill("early", EARLY.map(early));
   const now = d.going || [], saves = d.saves || [];
+  fill("games", GAMES.map((g) => card(g, now.find((x) => x.key === g.key))));
+  fill("early", EARLY.map(early));
+  fill("shelf-games", [...GAMES, ...EARLY].map((g) => h("li", {}, h("a", { href: pageOf(g.key) }, g.name))));
   fill("going", now.map(goingRow));
   fill("saves", saves.map((s) => saveRow(s)));
   $("going").hidden = !now.length;
   $("saves").hidden = !saves.length;
   $("saves-h").hidden = !saves.length || !now.length; // a heading only to tell the two lists apart
   const none = !now.length && !saves.length;
-  if (none) $("play").after($("go")); // nothing to continue: Play leads, and Continue is one line under it
   $("saves-say").textContent = none
     ? (d.saves === null && d.can.includes("saves.list") ? "No game in progress. The app's saves could not be listed." : "No game in progress or saved yet.")
     : d.saves === null && d.can.includes("saves.list") ? "The app's saves could not be listed." : "";
@@ -206,6 +209,8 @@ export function show(doc, d) {
   $("version").textContent = `This is version ${VERSION} of Overture of Empires.`;
   $("update").textContent = d.update || "";
   $("update").hidden = !d.update;
+  const sub = $("to-continue-sub"); // the Continue tile's second line, in Trunk of Tiles
+  if (sub) sub.textContent = now[0]?.game || saves[0]?.game || "Nothing in progress";
 }
 
 if (globalThis.document?.getElementById("app")) {
@@ -215,8 +220,31 @@ if (globalThis.document?.getElementById("app")) {
   // the story game's country by name, from the map it is played on; only fetched when a story game is in progress
   const countries = () => fetch("../maps/world.json").then((r) => (r.ok ? r.json() : null)).then((w) => w?.countries || {});
   const b = makeBridge(), $ = (id) => document.getElementById(id);
-  const fill = () => gather(b, store, countries).then((d) => { $("play").before($("go")); show(document, d); });
+  let shell = null;
+  const fill = () => gather(b, store, countries).then((d) => { show(document, d); if (shell) shell.dress(); return d; });
   // carry hook: Bring in games from the website, under Continue (site/carryin.js); Help, About links here with #bring
   const part = bringPart($("bring"), { store, b, names: countries, done: fill });
-  fill().then(() => { if (location.hash === "#bring") { $("bring").scrollIntoView(); part.start.focus(); } });
+  fill().then(async (d) => {
+    if (d.app) shell = await launch(d);
+    if (location.hash === "#bring") { $("bring").scrollIntoView(); part.start.focus(); }
+  });
+  /** The app: the launcher's places and layout (site/launcher.js). The look comes first, so the page is drawn once in it. */
+  async function launch(d) {
+    const [{ createShell, placeOf }, places] = await Promise.all([import("./launcher.js"), import("./places.js")]);
+    // looks hook: site/looks.js keeps the look and the layout through the bridge (ruling 164.5); without it, this app's storage
+    const looks = await import("./looks.js").catch(() => null);
+    let look = null;
+    try { look = looks?.loadLook ? await looks.loadLook() : null; if (look) looks.applyLook?.(look); } catch { look = null; }
+    let kept = null;
+    try { kept = store?.getItem("capo-launcher-layout"); } catch { kept = null; }
+    let desk = false;
+    const s = createShell(document, { store, hist: history, onPlace: (p) => { if (p === "ai" && !desk) { desk = true; places.mountDesk(document, $("desk")); } } });
+    s.setLayout(look?.layout || kept || "split");
+    places.mountPacks(document, b, d.can, VERSION);
+    places.mountSettings(document, $("look"), { layout: () => s.layout, setLayout: s.setLayout });
+    const at = location.hash === "#bring" ? "continue" : placeOf(location.hash) || "home";
+    s.go(at, { focus: null });
+    s.arrive();
+    return s;
+  }
 }
