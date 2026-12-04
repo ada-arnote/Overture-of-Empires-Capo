@@ -65,6 +65,17 @@ export function turnOf(match, n) {
   return out;
 }
 /**
+ * p68: a turn that passed on its last action, with no end move (a game with an action limit): that turn's moves, the last one
+ * included, as turnOf gives them; or null when the last move did not pass the turn that way.
+ */
+export function passedTurn(match) {
+  const n = match.list.length;
+  if (!n) return null;
+  const move = match.list[n - 1], before = match.at(n - 1);
+  if (move.do === "end" || move.do === "concede" || began(before, match.position) < 0) return null;
+  return [...turnOf(match, n), { before, move }];
+}
+/**
  * A bot's turn in one line: what it took, raised and made, and the land it holds now. steps: from turnOf; after: the position at
  * its end; names: the seats' names. "Rust took 3 hexes, 1 from Ochre. Raised 2 scouts, made a guard. Holds 14 hexes, 3 more."
  */

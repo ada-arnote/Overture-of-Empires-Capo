@@ -81,5 +81,5 @@ test("the wiring: coach, live play, options, tooltips, the launcher and the tabl
   assert.match(settings, /el\(doc, "legend", \{\}, "Words and look"\)/);
   assert.match(settings, /skinSet\.hidden = shown\.length < 2/, "shown only while test skins are on");
   assert.match(settings, /changes the words and the board look in every game, and nothing else/);
-  assert.match(settings, /access, skinSet, accentSet/);
+  assert.match(settings, /part\("words", "Words and look", skinSet\)/); // p68: its own part of Settings
 });

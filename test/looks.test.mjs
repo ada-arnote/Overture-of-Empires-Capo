@@ -393,6 +393,29 @@ test("Look and layout: a change made before the kept record is read is not undon
   assert.equal(sets.at(-1).base, "trunk", "and it is what is kept");
 });
 
+test("p68: Settings in five parts under a sticky index; a link moves the focus to its part and never the page's address", async () => {
+  const doc = fakeDoc(), host = doc.createElement("div"), sound = doc.createElement("div");
+  sound.attrs.id = "sound";
+  settingsView(host, { record: defaultRecord(), shell: null, sys: {}, delay: 0, sound });
+  const index = all(host).find((e) => e.tag === "nav");
+  assert.equal(index.attrs.class, "lk-index");
+  const links = all(index).filter((e) => e.tag === "a");
+  assert.deepEqual(links.map((a) => a.textContent), ["Look", "Layout", "Colours", "Words and look", "Sound and motion"]);
+  const parts = all(host).filter((e) => e.tag === "section" && e.attrs.class === "lk-part");
+  assert.deepEqual(parts.map((p) => p.attrs.id), links.map((a) => a.attrs.href.slice(1)));
+  assert.ok(parts[0].kids.some((k) => k.attrs?.class === "lk-looks"), "the looks under Look");
+  assert.ok(all(parts[2]).some((e) => e.attrs?.id === "lk-sum"), "the contrast check under Colours");
+  assert.ok(parts[4].kids.includes(sound), "the launcher's Sounds box moved into Sound and motion");
+  assert.ok(all(parts[4]).some((e) => e.attrs?.id === "lk-hc"));
+  assert.equal(parts[3].hidden, true, "Words and look only with the test skins");
+  assert.equal(all(index).find((e) => e.tag === "li" && e.kids.includes(links[3])).hidden, true, "and so is its link");
+  let stopped = 0;
+  for (const f of links[2].on.click) f({ preventDefault: () => stopped++ });
+  assert.equal(stopped, 1);
+  assert.equal(doc.activeElement, parts[2].kids[0], "the focus lands on the part's heading");
+  assert.deepEqual(links.map((a) => a.attrs["aria-current"]), ["false", "false", "true", "false", "false"]);
+});
+
 test("Look and layout imports a theme file, refuses a bad one, and exports through the bridge's saves", async () => {
   const doc = fakeDoc(), host = doc.createElement("div"), wrote = [];
   const page = { saves: { write: async (kind, name, data) => { wrote.push([kind, name, data]); return { id: `${kind}/${name}.json` }; } } };

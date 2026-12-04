@@ -28,7 +28,9 @@ export const BANDS = ["clean", "costly", "failed"];
 // the one who holds it even while another schemes; in the succession storyline only the one passed over is sent
 // abroad; up to three orders read from one typed line; the papers judge an earlier answer by how it turned out, and
 // place names read as places (front.js, events.js, arcs.js, typed.js, names.js).
-export const RULES = 9;
+// 10: the papers judge an answer two or three turns on, against the trend of the gauges before it, with half its own
+// push expected, so a push that merely held is not a success; each turn keeps the player's gauges (front.js).
+export const RULES = 10;
 
 /** A roll's name: the same name always draws the same number in the same game. */
 export const drawKey = ({ turn, mission, checkpoint = "main", person = "-" }) => `${turn}:${mission}:${checkpoint}:${person}`;

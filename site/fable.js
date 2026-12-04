@@ -11,7 +11,7 @@ import { groundOf } from "../src/map/style.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { wording, skinned } from "./words.js";
 // p62: the feel of the game: a turn's pay, land cut off, a bot's turn in a line, how the game turned (site/fableview.js)
-import { aheadLine, began, cutOff, fallen, payLine, payday, storyLines, storyOf, tellTurn, turnOf } from "./fableview.js";
+import { aheadLine, began, cutOff, fallen, passedTurn, payLine, payday, storyLines, storyOf, tellTurn, turnOf } from "./fableview.js";
 
 const SEA = [72, 110, 122], SHALLOW = [98, 138, 146], GRASS = [[150, 186, 104], [142, 180, 98], [158, 190, 112]], RANK = ["", "Scout", "Guard", "Captain", "Marshal"];
 let source = null, where = null, build = "raise", give = null, sure = false, listed = false, lister = null; // listed: the places shown as a list too (the map is the main way) // source: "h12" a hall, "u7" a unit; give: the concede button, sure: tapped once
@@ -191,13 +191,28 @@ function countTable(T) {
  * is told its pay. Only for the move just played: the log written again from the moves keeps the plain line.
  */
 let table = null; // the table, once made: a line asked for while it is being made is the plain one
+/** The turn's line: a bot's turn in one line, or the plain one for a person; then the pay of a person whose turn begins. */
+function turnText(T, seat, steps, before, p, plain) {
+  const next = began(before, p), out = [T.kinds[seat] === "you" ? plain : tellTurn(steps, p, seat, NAMES)];
+  const pay = next >= 0 && T.kinds[next] === "you" ? payLine(payday(before, p)) : "";
+  if (pay) out.push(`${T.solo() ? "Your pay" : `${NAMES[next]}'s pay`}: ${pay[0].toLowerCase()}${pay.slice(1)}`);
+  return out.filter(Boolean).join(" ");
+}
 function doneLine(e, p) {
   const plain = `${NAMES[e.seat]} ends the turn.`, m = table?.match, T = table;
   if (!m || T.demo || m.position !== p || !m.list.length) return plain;
-  const n = m.list.length, before = m.at(n - 1), next = began(before, p), out = [T.kinds[e.seat] === "you" ? plain : tellTurn(turnOf(m, n), p, e.seat, NAMES)];
-  const pay = next >= 0 && T.kinds[next] === "you" ? payLine(payday(before, p)) : "";
-  if (pay) out.push(`${T.solo() ? "Your pay" : `${NAMES[next]}'s pay`}: ${pay[0].toLowerCase()}${pay.slice(1)}`);
-  return out.join(" ");
+  const n = m.list.length;
+  return turnText(T, e.seat, turnOf(m, n), m.at(n - 1), p, plain);
+}
+/**
+ * p68: with an action limit the turn passes on the last action, with no end move: the turn's line comes after that action's lines
+ * all the same (G.tail). Only for the move just played.
+ */
+function tail(T, events) {
+  const m = T.match, steps = T.demo || events.some((e) => e.kind === "done" || e.kind === "end") ? null : passedTurn(m);
+  if (!steps) return [];
+  const before = steps.at(-1).before, t = turnText(T, before.seat, steps, before, m.position, "");
+  return t ? [[{ kind: "passed", seat: before.seat }, t]] : [];
 }
 /** p62: how the game turned, at the end, under the chart of land held over the game. */
 function storyBox(T) {
@@ -350,6 +365,8 @@ const T = createTable({
     const won = T.match.result.winners.includes(0);
     return won && n < ISLANDS ? { label: "Next island", go: () => sail(n + 1) } : won ? null : { label: "Sail again", go: () => sail(n) };
   },
+  tail, // p68: the turn's line when the last action passes the turn
+  keeps: (T, e) => (e.kind === "done" || e.kind === "passed") && T.kinds[e.seat] !== "you", // p68: a bot's turn line stays in the summary, and shows when its turn is cut short
   seen(T, events) {
     const n = stepOf(T.match.seed), end = events.find((e) => e.kind === "end");
     if (end && !T.demo && T.solo() && T.kinds.some((k) => k === "easy" || k === "normal" || k === "hard") && end.winners.length === 1 && T.kinds[end.winners[0]] === "you") try { localStorage.setItem(FIRST, "won"); } catch { /* Play keeps its easy bot */ }

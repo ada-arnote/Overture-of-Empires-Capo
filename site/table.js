@@ -18,7 +18,7 @@ import { continueHanded, openHanded, pickSave, wayIn } from "./savelist.js";
 import { coach } from "./coach.js";
 // figures hook
 import { shelfCredits } from "./shelf.js";
-import { CHOICES, PACE, SCALE, boardFirst, boardRoom, cue, heraldKey, landing, linesOf, ranked, resultText, saveSettings, settings, sfx, shownOf, takeBack, wake } from "./shell.js";
+import { CHOICES, PACE, SCALE, boardFirst, boardRoom, briefOf, closingOf, cue, heraldKey, landing, linesOf, ranked, resultText, saveSettings, settings, sfx, shownOf, takeBack, wake } from "./shell.js";
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
 import { hail, settle, stageLeft, stir } from "./motion.js";
 // world fill hook (p59): a wide map board first: Whole map, the overview, the edge buttons and markers (site/worldview.js)
@@ -173,7 +173,9 @@ const closeSheet = () => { if ($("sheet").open) $("sheet").close(); };
  *    The board may add centre(cell) and focus(seat), so a map opens on, and goes home to, your own land.
  *    nameOf(p, cell): the name of a place, shown on the board beside the place the game lights as aimed or chosen (shell p10).
  *    p60: answering(p): the person only answers a question in another's turn (an offer), so no turn banner yet;
- *    quiet(T, event): that event's line goes to the log only, with no pop-up; landing(T): where the keyboard goes in a panel
+ * p68: tail(T, events): [event, line] pairs said after a move's own lines (a turn that passed on its last action);
+ *    quiet(T, event): that event's line goes to the log only, with no pop-up; p68: keeps(T, event): "Since your last turn" keeps that
+ *    event's line whoever it names (a bot's turn in one line that says "you"); landing(T): where the keyboard goes in a panel
  *    that has lost it (a card of the game's own), before the first choice or the main button.
  */
 export function createTable(G) {
@@ -305,6 +307,7 @@ export function createTable(G) {
   $("title").querySelector(".links").append(setButton);
   const KEY = `capo-${G.key}-2`, LOOK = `capo-${G.key}-look`, many = G.seats || [2, 3], setup = { seats: G.normal || 2, style: G.style || "classic" /* stacking hook: a game with one rule set names it */, rounds: G.lengths[1]?.[0], who: ["you", "normal", "normal", "normal", "normal", "normal"], look: LOOK0.map((x) => [...x]), extra: Object.fromEntries([...(G.choices || []), ...(G.switches || [])].map((c) => [c.key, c.normal])), on: {} };
   let resting = false; // the title's board was held still
+  let keepers = new Set(); // p68: lines the game marked for the summary since your last turn (G.keeps)
   let sureEnd = 0, log = [], land = [], board = null, run = 0, mark = 0, drawn = -1, fell = [], fellAt = [], heralded = "", tab = "game";
   const T = {
     match: null, kinds: [], look: LOOK0, hurry: false, link: null, demo: true, busy: false, watching: false /* a replay outside the target (gate hook) */, RGB, NAMES, read: () => read(LOOK),
@@ -488,7 +491,7 @@ export function createTable(G) {
   let since = null; // the part of the log the summary tells, to tell it again in new seat names
   function brief(again = null) {
     if (T.demo || !T.human()) return;
-    const [from, to] = again || [mark, log.length], all = log.slice(from, to).filter((t) => !t.endsWith(" ends the turn.")), you = all.filter((t) => t.includes(NAMES[T.match.turn])), show = (all.length > 5 && you.length ? you : all).slice(-5), u = el("ul");
+    const [from, to] = again || [mark, log.length], { all, show } = briefOf(log.slice(from, to), NAMES[T.match.turn], keepers), u = el("ul");
     if (!again) { mark = log.length; since = [from, to]; }
     if (!show.length) return;
     u.append(...show.map((t) => el("li", t)));
@@ -544,6 +547,7 @@ export function createTable(G) {
   function flow(move, salt) { // inchlive hook: a move played live in lockstep comes with the salt both browsers drew for its dice
     const events = T.match.play(move, salt), said = linesOf(events, (e) => G.line(e, T.match.position)), words = said.map(([, t]) => t);
     log.push(...words);
+    for (const [e, t] of said) if (G.keeps?.(T, e)) keepers.add(t);
     if (T.match.list.length % 10 === 0 || T.match.turn === null) { land.push(tally(T.match.position)); keep(); }
     G.seen?.(T, events);
     board.show([], false);
@@ -563,10 +567,11 @@ export function createTable(G) {
     let salt;
     if (T.live.on()) { try { salt = await T.live.salt(move, T.match.list.length); } catch (e) { if (!(e instanceof Refusal)) throw e; T.busy = false; toast(e.code === "down" ? "The live connection dropped before that move went across." : "That cannot be done now."); panel(); return; } if (mine !== run) return; }
     try { events = T.match.play(move, salt); } catch (e) { if (!(e instanceof Refusal) || T.demo || !person) throw e; T.busy = false; toast("That cannot be done now."); return; }
-    const said = linesOf(events, (e) => G.line(e, T.match.position)), words = said.map(([, t]) => t);
+    const said = [...linesOf(events, (e) => G.line(e, T.match.position)), ...(G.tail?.(T, events) || [])], words = said.map(([, t]) => t); // p68: G.tail, a line said after the move's own
     // in a game by link, a move that rolled dice is final: nobody can look at the dice, take it back and choose again
     if (T.link && T.match.rolled) T.link.floor = T.match.list.length;
     log.push(...words);
+    for (const [e, t] of said) if (G.keeps?.(T, e)) keepers.add(t);
     lesson?.seen(events, person);
     if (person) mark = log.length;
     land.push(tally(T.match.position));
@@ -579,6 +584,7 @@ export function createTable(G) {
     if (!person && !T.demo) world?.offView(G.order(events), RGB[seat], NAMES[seat]); // world fill hook (p59): a move out of sight is marked at the edge
     const shown = shownOf(said, (e) => G.quiet?.(T, e)); // p60: lines marked log only (offers between others, repeated offers) stay in the log
     if (!T.demo && !rush && shown.length && (!person || T.match.turn !== seat)) toast(shown.slice(0, 2).join(" "), person);
+    else if (!T.demo && T.brisk && !T.hurry && !person) { const end = closingOf(said, (e) => G.keeps?.(T, e)); if (end.length) toast(end.join(" ")); } // p68: a bot turn cut short still shows its closing line
     if (T.human()) T.hurry = false;
     const own = person ? Math.max(0, took - after) : took; // motion hook p12: a person is never kept waiting for the dice
     await sleep(T.hurry || speed === "instant" ? 0 : T.demo ? Math.max(G.pace(T.match.position), took + 120) : speed === "fast" ? Math.max(90, own / 2) : Math.max(160, own + 60));
@@ -768,7 +774,7 @@ export function createTable(G) {
     live.begun(); // livelink hook
     real = null; storyN = 0;
     G.fresh?.(T);
-    log = []; land = []; mark = -1; drawn = -1; fell = []; fellAt = []; held = "";
+    log = []; keepers = new Set(); land = []; mark = -1; drawn = -1; fell = []; fellAt = []; held = "";
     unbrief();
     $("status").textContent = ""; // nothing said in the last game lingers in this one
     olderLine.hidden = m.game.version === G.game.version;

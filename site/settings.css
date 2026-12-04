@@ -110,3 +110,21 @@
 .sk-field { display: flex; gap: 10px; align-items: center; flex-wrap: wrap } .sk-field label { min-width: 7em } .sk-field input, .sk-field select, .sk-words input { min-height: 44px }
 .sk-words { width: 100%; border-collapse: collapse } .sk-words caption { text-align: left; font-weight: 700 } .sk-words th, .sk-words td { padding: 4px; text-align: left } .sk-words input { width: 100% }
 .sk-files { display: flex; flex-wrap: wrap; gap: 8px; align-items: center } .sk-out { width: 100%; font: .875rem/1.4 ui-monospace, Consolas, monospace }
+
+/* p68: the place in parts under a sticky index. The index scrolls with nothing: it stays at the top while the parts move under it. */
+.lk-index { position: sticky; top: 0; z-index: 2; margin: 0 -4px; padding: 8px 4px; background: var(--surface); border-bottom: 1px solid var(--line) }
+.lk-dialog .lk-index { top: 65px } /* under the dialog's own sticky head */
+.lk-index ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none }
+.lk-index li[hidden] { display: none }
+.lk-to { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--raised); color: var(--ink); font: 700 .9375rem/1.2 var(--fu); text-decoration: none }
+.lk-to:hover { border-color: var(--ink) }
+.lk-to[aria-current=true] { border: 3px solid var(--accent); padding: 0 12px }
+.lk-part { display: grid; gap: 16px; min-width: 0; scroll-margin-top: 76px }
+.lk-dialog .lk-part { scroll-margin-top: 140px }
+.lk-part[hidden] { display: none }
+.lk-part-h { margin: 0; font: 700 1.25rem/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink) }
+.lk-part-h:focus { outline: none }
+.lk-part-h:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+/* a part named by its heading does not say its name twice: the group's legend is kept for a screen reader only */
+:is(#lk-part-look .lk-looks, #lk-part-layout .lk-row, #lk-part-words .lk-row) > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+.lk-part > .l-box { margin: 0 }

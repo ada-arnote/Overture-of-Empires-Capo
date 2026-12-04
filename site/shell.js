@@ -70,6 +70,18 @@ export const heraldKey = ({ seed, round, seat, solo, off = false, answering = fa
 /** p60: a move's lines as [event, text] pairs, and those shown in a pop-up: a game marks some lines log only (G.quiet). */
 export const linesOf = (events, line) => events.flatMap((e) => { const t = line(e); return t ? [[e, t]] : []; });
 export const shownOf = (pairs, quiet) => pairs.flatMap(([e, t]) => (quiet?.(e) ? [] : [t]));
+/**
+ * p68: "Since your last turn": the lines since, without the plain "ends the turn" ones; past five, only those that name the seat whose
+ * turn it is, or that the game marked to keep (G.keeps: a bot's turn told in one line, which may say "you" and not the seat's name).
+ * The last five of those are shown. kept: a set of lines, or a test of one.
+ */
+export function briefOf(lines, name, kept) {
+  const keeps = typeof kept === "function" ? kept : (t) => !!kept?.has(t);
+  const all = lines.filter((t) => !t.endsWith(" ends the turn.")), you = all.filter((t) => keeps(t) || t.includes(name));
+  return { all, show: (all.length > 5 && you.length ? you : all).slice(-5) };
+}
+/** p68: the lines a game marked to keep (G.keeps), shown when a bot's turn is played at once and no other line pops up. */
+export const closingOf = (pairs, keeps) => pairs.flatMap(([e, t]) => (keeps?.(e) ? [t] : []));
 /** p60: where the keyboard lands in a panel that has lost it: the first of the places given that can take it (a function is asked only when reached). */
 export function landing(ok, ...places) {
   for (const p of places) { const e = typeof p === "function" ? p() : p; if (ok(e)) return e; }

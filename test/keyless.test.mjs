@@ -29,7 +29,7 @@ const game = (seed, extra = {}, who = "PER") => ({ ...newWorldGame(who, "nation"
 const rules = (g, months = 1) => { const d = new Date(`${g.date}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + months); return { rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: d.toISOString().slice(0, 10) }; };
 const play = (g, n, months = 1) => { const G = geoOf(g), out = []; for (let i = 0; i < n; i++) out.push(closeTurn(g, rules(g, months), G, [])); return out; };
 
-test("the rules version is 9", () => { assert.equal(RULES, 9); });
+test("the rules version is 10", () => { assert.equal(RULES, 10); });
 
 // ---- the gazette ----
 test("dates and spans in words, the same everywhere", () => {
