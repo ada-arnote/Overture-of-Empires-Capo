@@ -2,7 +2,7 @@
 // Overture of Empires, desktop shell: the saves folder behind bridge.saves (docs/plans/bridge.md, calls 2 to 5).
 // Plain Node, no Electron, so tests can run it and another shell could reuse it.
 // Layout under the root folder: saves/<kind>/<name>.json, and removed saves in bin/saves/<kind>/.
-import { mkdir, open, readdir, readFile, stat } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, rm, stat } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { renameHard } from "./files.js";
@@ -15,6 +15,9 @@ export const MAX_NAME = 64;
 const KIND_SET = new Set(KINDS);
 // A save's file name: letters, digits and dashes, then .json. Temp files start with a dot, so they never match.
 const FILE = /^[A-Za-z0-9-]{1,64}\.json$/;
+// A temp file a write left behind when the app was killed before its rename (see write below).
+const TEMP = /^\.[A-Za-z0-9-]{1,64}\.[0-9a-f]{12}\.tmp$/;
+export const STALE_MS = 60 * 60 * 1000;
 
 const refuse = (why) => { throw new Error(`refused: ${why}`); };
 
@@ -100,5 +103,21 @@ export function createSaves(root) {
     return { ok: true };
   }
 
-  return Object.freeze({ write, list, read, remove, savesDir, binDir });
+  // Deletes temp files left by writes that never finished (the app killed before the rename), once they are older
+  // than an hour, so no write still running can lose its file. Returns how many went. Never throws.
+  async function sweep(now = Date.now(), age = STALE_MS) {
+    let gone = 0;
+    for (const kind of KINDS) {
+      let names = [];
+      try { names = await readdir(folder(kind)); } catch { continue; }
+      for (const n of names) {
+        if (!TEMP.test(n)) continue;
+        const p = path.join(folder(kind), n);
+        try { if (now - (await stat(p)).mtimeMs > age) { await rm(p, { force: true }); gone++; } } catch { /* gone already, or busy */ }
+      }
+    }
+    return gone;
+  }
+
+  return Object.freeze({ write, list, read, remove, sweep, savesDir, binDir });
 }

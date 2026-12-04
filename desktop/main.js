@@ -198,6 +198,7 @@ app.whenReady().then(async () => {
     return fn(...args);
   });
   const data = app.getPath("userData"), saves = createSaves(data);
+  saves.sweep().catch(() => {}); // temp files left by a write the app was killed in (desktop/test/e2e/kill-save.mjs)
   const depot = path.join(data, "depot");
   updates = createUpdates({ root: depot, keys: UPDATE_KEYS, shell: app.getVersion(), shipped: VERSION, fetch: globalThis.fetch });
   // Counted as a start first (two failed starts roll back), then the copy to serve is chosen, once.

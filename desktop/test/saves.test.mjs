@@ -112,3 +112,16 @@ test("saves over 2 MB are refused and nothing is written", async (t) => {
   const { id } = await saves.write("story", "fits", "x".repeat(MAX_BYTES - 2));
   assert.equal((await saves.read(id)).length, MAX_BYTES - 2);
 });
+
+test("sweep removes temp files a killed write left, once they are an hour old, and nothing else", async (t) => {
+  const { root, saves } = await fresh(t);
+  await saves.write("story", "kept", { a: 1 });
+  const dir = path.join(saves.savesDir, "story");
+  await writeFile(path.join(dir, ".kept.0123456789ab.tmp"), "half a save");
+  await writeFile(path.join(dir, ".other.json"), "not ours");
+  assert.equal(await saves.sweep(Date.now(), 60 * 60 * 1000), 0, "a fresh temp file stays: a write may still be running");
+  assert.equal(await saves.sweep(Date.now() + 2 * 60 * 60 * 1000), 1);
+  assert.deepEqual((await readdir(dir)).sort(), [".other.json", "kept.json"]);
+  assert.deepEqual(await saves.read("story/kept.json"), { a: 1 });
+  void root;
+});
