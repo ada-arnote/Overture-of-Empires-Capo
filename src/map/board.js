@@ -480,7 +480,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     cam.set({ W: host.clientWidth || 1, H: host.clientHeight || 1, left: 0, right: 0, top: 0, bottom: 0, ...room });
     cam.set({ tilt: L.tilt, yaw: L.yaw, q: near() });
     cam.fit(ends, 14);
-    base = cam.s; staged = false;
+    base = cam.s; staged = false; home = [cam.cx, cam.cy];
     const was = rest, fx = cam.cx, fy = cam.cy, clamp = (z) => Math.max(1, Math.min(7, z));
     rest = 1;
     if (least > 0) { // measured on the screen as the tilt and the perspective draw it, at the far edge of the view, and tried again until it holds
@@ -535,17 +535,26 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
   /** A change of look puts back the zoom and middle it had (rule 3). */
   function restore(keep) { if (!keep) return; zoomed(keep.zoom); cam.cx = keep.cx; cam.cy = keep.cy; redraw(); }
   // Zoom with the wheel or two fingers, then drag. At the widest the whole board is in view.
-  let base = 1, zoom = 1, dragged = false;
+  let base = 1, zoom = 1, dragged = false, home = null; // home: the middle of the whole board's view
   const fingers = new Map();
   function zoomed(z, sx = cam.mx, sy = cam.my) {
     z = Math.max(1, Math.min(7, z));
     if (z === 1) { if (zoom !== 1) { zoom = 1; cam.fit(ends, 14); base = cam.s; } redraw(); return; }
+    const out = z < zoom, from = zoom;
     cam.unprojectTo(sx, sy, 0);
     const x = cam.ox, y = cam.oy;
     zoom = z;
     cam.s = base * z;
     cam.unprojectTo(sx, sy, 0);
     slide(x - cam.ox, y - cam.oy);
+    if (out) settle(from);
+  }
+  /** Zooming out draws the view back toward the whole board's middle, all the way there at the widest, so the map never drifts off to one side. */
+  function settle(from) {
+    const k = from > 1 ? Math.max(0, Math.min(1, (zoom - 1) / (from - 1))) : 0; // the share of the way to the widest view still left
+    if (!home) return;
+    cam.cx = home[0] + (cam.cx - home[0]) * k; cam.cy = home[1] + (cam.cy - home[1]) * k;
+    redraw();
   }
   function slide(dx, dy) { cam.cx = Math.max(0, Math.min(m.w, cam.cx + dx)); cam.cy = Math.max(0, Math.min(m.h, cam.cy + dy)); redraw(); }
   const spot = (e) => { const r = under.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };

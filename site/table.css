@@ -337,6 +337,15 @@ body.side .seat dl { flex: none; margin: 0 } body.side .seat dl div + div, body.
 body.side #act { --px: 12px; --pb: 12px; top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); left: auto; width: calc(var(--side-w) / var(--ui-scale)); max-height: none; padding: 10px var(--px) var(--pb); border-radius: var(--r-2); border-bottom: 1px solid var(--edge-soft) }
 body.side #act #coach { top: -10px }
 body.side .tray { display: none }
+/* An Inch of Ink (atlas) beside its map: a narrower panel, and its handle folds it to a thin column with only what sends, so the map has most of the screen */
+body.side.atlas { --side-w: min(300px, 36vw) } body.side.atlas.shut { --side-w: min(250px, 32vw) } body.atlas.shut #act { overflow-x: hidden } body.atlas .live-row input { min-width: 0 }
+body.side.atlas .tray { display: block; width: calc(100% + 2 * var(--px)); height: 30px; margin: -10px calc(-1 * var(--px)) 4px; border: 0; background: none; cursor: pointer }
+@media (min-width: 821px) {
+  body.atlas.shut:not(.side) #act { width: 250px }
+  body.atlas:not(.side) .tray { display: block; width: calc(100% + 2 * var(--px)); height: 30px; margin: -14px calc(-1 * var(--px)) 4px; border: 0; background: none; cursor: pointer }
+}
+body.atlas .tray::before { content: ""; display: block; width: 48px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--edge) } body.atlas.shut .tray::before { background: var(--accent) }
+body.atlas.shut #act :is(#news, .live-title, .live-guide, .live-info, #live-ink, #live-pact, .speed, #leaders) { display: none }
 body.side .board-zoom { left: max(8px, env(safe-area-inset-left)); right: auto; bottom: max(8px, env(safe-area-inset-bottom)); grid-auto-flow: column }
 body.side #toast { top: calc(var(--bar-b, 56px) / var(--ui-scale) + 50px); bottom: auto; left: calc((100vw - var(--side-w) - 16px) / 2); width: max-content; max-width: calc(100vw - var(--side-w) - 40px); font-size: 15px }
 

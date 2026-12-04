@@ -605,8 +605,9 @@ export function panel(T) {
   c.fast.hidden = c.fast.hidden || shared; // both browsers run at one speed
   c.heading.textContent = out ? "" : hold ? "The clock waits for your first order. Choose where to send a share of your strength." : shared ? (still ? "Paused for you both. You can still send orders." : "Choose where to send a share of your strength.") : paused ? `${held === T.match ? "Paused where you left it. Resume, or press Space, to go on." : "Paused."} You can still send orders.` : "Choose where to send a share of your strength.";
   c.pause.textContent = hold ? "Start the clock" : still ? "Resume" : "Pause";
-  // on a phone the map comes in close on your land once you have it (and on a game brought back), not the whole world in a strip
-  if (framed !== T.match && !T.demo && p.land[s]) { framed = T.match; if (innerWidth <= 820) requestAnimationFrame(() => { if (T.match?.position.live) frame(T, pos(T), b, centre(pos(T), b), 13); }); }
+  // the map comes in close on your land once you have it (and on a game brought back), not the whole world as a small tray: on a phone
+  // as on a wide screen, where Find me frames it the same way
+  if (framed !== T.match && !T.demo && p.land[s]) { framed = T.match; requestAnimationFrame(() => { if (T.match?.position.live) frame(T, pos(T), b, centre(pos(T), b), innerWidth > 820 ? 18 : 13); }); }
   const page = p.dries ? (p.tick < DRIES.from ? `The page dries from ${clockOf(DRIES.from)}. ` : `${Math.round((100 * wetOf(p)) / p.total)}% of the page is still wet. `) : "";
   const strength = have > top ? `Strength ${have}, over your limit of ${top}, so it falls back slowly.` : `Strength ${have} of a limit of ${top}, +${gainOf(p, s)} every half second. Land and saving make it grow faster.`;
   c.querySelector(".live-info").textContent = out ? "The other nations play on to the end. Speed up the clock, or start again from the menu." : `${strength} ${page}${ageLine(p)}${mine.name ? `Your ink, ${mine.name}: ${mine.line}` : ""}${p.boats ? ` Your boats cross ${rangeOf(p, b, s)} cells of sea.` : ""}`;

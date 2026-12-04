@@ -337,7 +337,7 @@ export function createTable(G) {
     // the move panel (with the lesson and the news in it) keeps a column of its own, so nothing floats on the board
     else if (side()) free = { left: 0, right: innerWidth - r("act").left + 4, top: r("seats").bottom + 2, bottom: 2 };
     // layout hook (p12-layout): a wide map opens whole, right of the move panel; the record of what happened floats above it (below)
-    else if (wide && atlas) free = { left: 372 * z, right: 16, top: r("seats").bottom + 2, bottom: 4 };
+    else if (wide && atlas) free = { left: document.body.classList.contains("shut") ? r("act").right + 16 : 372 * z, right: 16, top: r("seats").bottom + 2, bottom: 4 }; // a folded panel gives the map its room
     else if (wide) free = { left: 232 * z, right: 372 * z, top: 12 + 74 * z, bottom: 6 };
     else { const top = r("seats").bottom + 2, sheet = Math.round(Math.max(innerHeight * 0.26, innerHeight - top - innerHeight * BOARD)); document.body.style.setProperty("--act", `${sheet}px`); free = { left: 0, right: 0, top, bottom: sheet + BAND }; }
     if (!T.demo) Object.assign(free, { at: focus(), phone: phone() }); // the opening view centres on your land when it is zoomed in
