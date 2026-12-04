@@ -206,6 +206,8 @@ export function createTable(G) {
   $("choice").querySelector(".go")?.prepend(back);
   // the finished game, move by move: every game replays from its seed and moves, so any moment of it can be shown again
   const story = el("div", undefined, "story"), storyRange = el("input"), storyAt = el("output"), storyHead = el("label", "The game again, move by move", "cap"), storyRow = el("div", undefined, "story-row");
+  // G.dock (Grain and Glass): on a wide screen the move's lists scroll as one part, and the row that ends a move stands below it, never over it
+  if (G.dock) { const c = $("choice"), body = el("div", undefined, "act-scroll"); body.append(...[...c.children].filter((e) => !e.classList.contains("go"))); c.prepend(body); document.body.classList.add("docked"); }
   const storyBack = el("button", "‹", "quiet"), storyOn = el("button", "›", "quiet");
   Object.assign(storyRange, { type: "range", min: "0", step: "1", id: "story" });
   storyHead.htmlFor = "story";

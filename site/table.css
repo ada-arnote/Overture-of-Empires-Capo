@@ -160,6 +160,16 @@ dialog hr { border: 0; border-top: 1px solid var(--edge); margin: 6px 0 } #sheet
 /* the row that ends a move (End turn, the main button, Take back) stays at the panel's foot however far its lists scroll */
 #act #choice > .go, #act > #after { position: sticky; z-index: 1; bottom: calc(-1 * var(--pb)); margin: 0 calc(-1 * var(--px)) calc(-1 * var(--pb)); padding: 10px var(--px) var(--pb); background: var(--plate); box-shadow: 0 -10px 12px -10px rgba(0, 0, 0, .5); border-radius: 0 0 var(--r-2) var(--r-2) }
 #act #choice > .go:not(:last-child) { margin-bottom: 0 } /* a line after the row (Concede) scrolls up from under it */
+/* docked (G.dock): a wide screen keeps one scrolling part, and the row that ends a move below it, not over it */
+@media (min-width: 821px) {
+  body.docked:not(.side) #act:not([hidden]):has(> #choice:not([hidden])) { display: flex; flex-direction: column }
+  body.docked:not(.side) #act > * { flex: none }
+  body.docked:not(.side) #act > #choice:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column }
+  body.docked:not(.side) #act .act-scroll { flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; margin: 0 calc(-1 * var(--px)); padding: 2px var(--px) 10px; scroll-padding-block: 8px }
+  body.docked:not(.side) #act .act-scroll .strip { max-height: none; overflow: visible }
+  body.docked:not(.side) #act #choice > .go { position: static; flex: none }
+  body.docked:not(.side) #act #coach { position: static }
+}
 #act #live-go { position: sticky; z-index: 1; bottom: calc(8px - var(--pb)); box-shadow: 0 0 0 8px var(--plate), 0 2px 0 rgba(0, 0, 0, .4), inset 0 1px 0 #fff } /* real time: Send stays in view */
 /* the finished game again, move by move */
 .story { margin-bottom: var(--sp-2) } .story .cap { display: block; margin-bottom: 2px }
