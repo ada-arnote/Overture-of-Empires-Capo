@@ -343,7 +343,9 @@ export function standingWarning(doc, record, onFix, sys = system(doc?.defaultVie
  *  website it does nothing at all. Answers the record, or null on the website. */
 export async function startLook(host = globalThis) {
   if (!canKeep(host.bridge)) return null;
-  const doc = host.document;
+  const doc = host.document, root = doc.documentElement;
+  // no fade from the default colours into the kept look at start: transitions are held until the first paint has settled
+  if (root?.dataset) root.dataset.booting = "";
   sheet(doc, "looks.css");
   standingBox(doc); // in the page before any words, which a slow prefs.get could hold back
   let current = await loadLook(host.bridge);
@@ -357,6 +359,8 @@ export async function startLook(host = globalThis) {
     });
   };
   paint();
+  const settle = () => { if (root?.dataset) delete root.dataset.booting; };
+  if (host.requestAnimationFrame) host.requestAnimationFrame(() => host.requestAnimationFrame(settle)); else settle();
   for (const q of ["(prefers-color-scheme: dark)", "(prefers-contrast: more)", "(prefers-reduced-motion: reduce)", "(forced-colors: active)"]) {
     try { host.matchMedia?.(q).addEventListener("change", paint); } catch { /* an old engine: the look stands as painted */ }
   }

@@ -36,10 +36,12 @@ export function settingsView(host, opts = {}) {
   let rec = given.ok ? given.record : presetRecord("tent", "dark", { layout: "split" });
   let timer = null, waiting = null;
 
-  // this place draws in Clear, on the system's ground, whatever the player picks, by its own sheet (the launcher's place
-  // and the dialog alike)
+  // this place draws in Clear, on the system's ground, whatever the player picks; raised with the rest when high contrast is
+  // on. Its own sheets are added here, so the launcher's Settings place is styled as the dialog is.
+  sheet(doc, "looks.css");
   sheet(doc, "settings.css");
-  applyLook(presetRecord("clear", sys.dark ? "dark" : "light"), host, sys);
+  const clear = () => applyLook(presetRecord("clear", sys.dark ? "dark" : "light", { highContrast: rec.highContrast }), host, sys);
+  clear();
   host.setAttribute("class", `${host.getAttribute?.("class") || ""} lk-set`.trim());
 
   const status = el(doc, "p", { class: "lk-status", role: "status", "aria-live": "polite" });
@@ -132,8 +134,10 @@ export function settingsView(host, opts = {}) {
     });
     return waiting;
   }
+  let touched = false; // a change made before the kept record has been read wins over it
   function change(next, words) {
     const was = warnText.textContent;
+    touched = true;
     rec = next;
     paint();
     onChange(rec);
@@ -197,6 +201,7 @@ export function settingsView(host, opts = {}) {
   /* ---- drawing ---- */
   function paint() {
     const g = groundNow(rec, sys);
+    clear();
     for (const r of lookRadios) r.checked = r.value === rec.base;
     for (const r of groundRadios) r.checked = r.value === rec.ground;
     for (const r of layoutRadios) r.checked = r.value === rec.layout;
@@ -233,7 +238,7 @@ export function settingsView(host, opts = {}) {
     warnText.textContent = bad.length ? `This theme is hard to read. ${pairWords(bad[0])}${bad.length > 1 ? ` ${bad.length - 1} more ${bad.length === 2 ? "pair fails" : "pairs fail"}.` : ""} You may keep it; Fix mends it.` : "";
   }
   paint();
-  if (!opts.record && shell) loadLook(shell).then((r) => { rec = r; paint(); });
+  if (!opts.record && shell) loadLook(shell).then((r) => { if (!touched) { rec = r; paint(); } });
   return {
     state: () => rec,
     flush: () => (timer ? keep() : waiting || Promise.resolve(false)),

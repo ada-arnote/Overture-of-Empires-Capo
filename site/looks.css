@@ -26,3 +26,5 @@
   :root[data-look] :focus-visible { outline: 3px solid Highlight; box-shadow: none }
   .lk-standing { border-bottom-color: CanvasText }
 }
+/* the first paint of the kept look at start: no fade from the default colours (site/looks.js startLook) */
+:root[data-booting] *, :root[data-booting] *::before, :root[data-booting] *::after { transition: none !important }

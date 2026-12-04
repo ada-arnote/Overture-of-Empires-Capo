@@ -49,3 +49,6 @@
 /* the app: plain lines */
 .h-facts { display: grid; gap: 8px; color: var(--soft); max-width: 44em }
 .h-facts li { padding-left: 16px; border-left: 1px solid var(--line-2) }
+/* the desktop app paints its kept look at start with no fade from the default colours (site/looks.js startLook sets
+   data-booting until the first paint settles; the website never sets it) */
+:root[data-booting] *, :root[data-booting] *::before, :root[data-booting] *::after { transition: none !important }

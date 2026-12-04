@@ -35,7 +35,7 @@ function check(ok, what) {
 }
 
 /** A free port between 20000 and 40000, picked at random and tried first. */
-async function freePort() {
+export async function freePort() {
   for (let i = 0; i < 50; i++) {
     const port = 20000 + Math.floor(Math.random() * 20000);
     const free = await new Promise((ok) => { const s = createServer().once("error", () => ok(false)).listen(port, "127.0.0.1", () => s.close(() => ok(true))); });
@@ -45,11 +45,15 @@ async function freePort() {
 }
 
 /** One DevTools connection to a page, kept open across its navigations. */
-async function attach(url) {
-  const ws = new WebSocket(url), waiting = new Map();
+export async function attach(url) {
+  const ws = new WebSocket(url), waiting = new Map(), heard = new Map();
   let id = 0;
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error(`DevTools: cannot connect to ${url}`)); });
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); const w = waiting.get(d.id); if (w) { waiting.delete(d.id); w(d); } };
+  ws.onmessage = (m) => {
+    const d = JSON.parse(m.data);
+    if (d.id === undefined) { for (const f of heard.get(d.method) ?? []) f(d.params); return; }
+    const w = waiting.get(d.id); if (w) { waiting.delete(d.id); w(d); }
+  };
   const send = (method, params = {}) => new Promise((ok, no) => {
     const n = ++id, t = setTimeout(() => { waiting.delete(n); no(new Error(`DevTools: ${method} gave no answer`)); }, 60000);
     waiting.set(n, (d) => { clearTimeout(t); if (d.error) no(new Error(`${method}: ${d.error.message}`)); else ok(d.result); });
@@ -61,11 +65,13 @@ async function attach(url) {
     if (r.exceptionDetails) throw new Error(`in the page: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);
     return r.result.value;
   };
-  return { send, run, close: () => ws.close() };
+  /** Hears a DevTools event, such as Runtime.exceptionThrown, with its params. */
+  const on = (method, fn) => heard.set(method, [...(heard.get(method) ?? []), fn]);
+  return { send, run, on, close: () => ws.close() };
 }
 
 /** Waits until fn() answers something truthy, or throws with what. */
-async function until(fn, what, ms = 30000) {
+export async function until(fn, what, ms = 30000) {
   const end = Date.now() + ms;
   for (;;) {
     let v;
@@ -77,7 +83,7 @@ async function until(fn, what, ms = 30000) {
 }
 
 /** Starts a Chromium (Edge or the app) with a DevTools port, and answers its first page whose address starts with prefix. */
-async function startBrowser(exe, args, prefix, name) {
+export async function startBrowser(exe, args, prefix, name) {
   const port = await freePort();
   const child = spawn(exe, [...args, `--remote-debugging-port=${port}`], { stdio: "ignore" });
   const gone = new Promise((ok) => child.once("exit", ok));
@@ -131,12 +137,12 @@ async function replays(edge, app, serverAt, answered) {
 }
 
 // In-page helpers: find a visible button by its first words, and record what the toast and the sheet say.
-const H = `const $ = (id) => document.getElementById(id);
+export const H = `const $ = (id) => document.getElementById(id);
 const shown = (e) => !!e && e.getClientRects().length > 0;
 const btn = (text, root = document) => [...root.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(text) && !b.disabled && shown(b));
 const press = (text, root) => { const b = btn(text, root); if (b) b.click(); return !!b; };
 `;
-const LISTEN = `(() => { if (window.__said) return true; window.__said = [];
+export const LISTEN = `(() => { if (window.__said) return true; window.__said = [];
   const note = (t) => { t = t.trim(); if (t && window.__said.at(-1) !== t) window.__said.push(t); };
   for (const id of ["toast", "sheet-title"]) { const e = document.getElementById(id); if (!e) return false; new MutationObserver(() => note(e.textContent)).observe(e, { childList: true, subtree: true, characterData: true }); }
   const s = document.getElementById("sheet"); new MutationObserver(() => { if (s.open) note("sheet: " + document.getElementById("sheet-title").textContent + ": " + document.getElementById("sheet-body").textContent.slice(0, 200)); }).observe(s, { attributes: true });
@@ -145,7 +151,7 @@ const LISTEN = `(() => { if (window.__said) return true; window.__said = [];
 // One step of a person's turn, by the panel's own buttons: hand in cards when nothing else can be done, attack at most
 // three times a turn where the odds are even or better, else end the turn; place, claim and move in as offered.
 // Answers "move" (a move was sent), "pick" (a choice made), "wait", "over", or "sheet: ..." / "stuck: ...".
-const STEP = `(() => { ${H}
+export const STEP = `(() => { ${H}
   if ($("sheet").open) return "sheet: " + $("sheet-title").textContent;
   if (!$("after").hidden) return "over";
   if ($("choice").hidden || $("act").hidden) return "wait";
@@ -177,12 +183,12 @@ const STEP = `(() => { ${H}
 
 /** The link game kept by the page (site/link.js linkGames). The game pages' policy allows only their own inline script, so
  *  the page cannot import the engine again here: each side's save is opened in Node, and the two must be the same game. */
-const KEPT = `(() => {
+export const KEPT = `(() => {
   const k = Object.keys(localStorage).filter((x) => x.startsWith("capo-link-"));
   if (k.length !== 1) return { error: k.length + " link games kept" };
   return { id: k[0], save: JSON.parse(localStorage.getItem(k[0])).save };
 })()`;
-const opened = (r) => { const m = openSave(r.save, [banners]).match; return { ...r, moves: m.list.length, over: m.turn === null, fingerprint: m.fingerprint(), seed: m.seed }; };
+export const opened = (r) => { const m = openSave(r.save, [banners]).match; return { ...r, moves: m.list.length, over: m.turn === null, fingerprint: m.fingerprint(), seed: m.seed }; };
 
 /** The addresses a page finds for live play with the site's STUN service: "host" always, "srflx" when STUN answered. */
 const GATHER = `(async () => {
@@ -204,42 +210,43 @@ async function stun(web, app) {
   check(a.includes("srflx"), "the app reaches the STUN service as the website does");
 }
 
-async function live(web, app, serverAt, cap) {
-  say(`live: Brass and Banners, Traditional, 2 seats, the website against the app, to the end or ${cap} moves`);
+export async function live(web, app, serverAt, cap, { names = ["website", "app"], makerPage = `${serverAt}/play/banners.html`, joinerPage = "overture://app/play/banners.html", checkStun = true } = {}) {
+  const [mk, jn] = names, MK = mk[0].toUpperCase() + mk.slice(1);
+  say(`live: Brass and Banners, Traditional, 2 seats, the ${mk} against the ${jn}, to the end or ${cap} moves`);
   // The website makes the game: you, and a friend by link.
-  await web.send("Page.navigate", { url: `${serverAt}/play/banners.html` });
-  await until(() => web.run(`(() => { ${H} return !!$("start") && $("count").querySelectorAll("[role=radio]").length > 0 && !!$("who").querySelector("select"); })()`), "the website's Brass and Banners opens");
-  await until(() => web.run(LISTEN), "the website's page is listened to");
+  await web.send("Page.navigate", { url: makerPage });
+  await until(() => web.run(`(() => { ${H} return !!$("start") && $("count").querySelectorAll("[role=radio]").length > 0 && !!$("who").querySelector("select"); })()`), `the ${mk}'s Brass and Banners opens`);
+  await until(() => web.run(LISTEN), `the ${mk}'s page is listened to`);
   await until(() => web.run(`(() => { ${H} const b = [...$("style").children].find((x) => x.textContent.startsWith("Traditional")); b?.click(); return b?.getAttribute("aria-checked") === "true"; })()`), "Traditional is chosen");
   await until(() => web.run(`(() => { ${H} const b = [...$("count").children].find((x) => x.textContent.trim() === "2"); b?.click(); return b?.getAttribute("aria-checked") === "true"; })()`), "2 players are chosen");
   await until(() => web.run(`(() => { ${H} const s = [...$("who").querySelectorAll("select")]; if (s.length !== 2) return false;
     s[0].value = "you"; s[0].dispatchEvent(new Event("change")); s[1].value = "away"; s[1].dispatchEvent(new Event("change")); return !$("start").disabled; })()`), "you and a friend by link");
   await web.run(`(() => { ${H} $("start").click(); })()`);
-  await until(() => web.run(`(() => { ${H} return $("title").hidden; })()`), "the website's game begins");
-  await until(() => web.run(`(() => { ${H} if (!$("sheet").open) $("menu").click(); const t = [...document.querySelectorAll("[role=tab]")].find((x) => x.textContent === "Link play"); if (t && t.getAttribute("aria-selected") !== "true") t.click(); return press("Play live", $("sheet-body")); })()`), "the website offers Play live in Link play");
-  const invitation = await until(() => web.run(`document.querySelector('textarea[aria-label="invitation"]')?.value || ""`), "the website makes an invitation");
-  check(/\/play\/banners\.html#t=[\w-]+&o=[\w-]+$/.test(invitation), `the website's invitation carries the game and an offer (${invitation.length} characters)`);
+  await until(() => web.run(`(() => { ${H} return $("title").hidden; })()`), `the ${mk}'s game begins`);
+  await until(() => web.run(`(() => { ${H} if (!$("sheet").open) $("menu").click(); const t = [...document.querySelectorAll("[role=tab]")].find((x) => x.textContent === "Link play"); if (t && t.getAttribute("aria-selected") !== "true") t.click(); return press("Play live", $("sheet-body")); })()`), `the ${mk} offers Play live in Link play`);
+  const invitation = await until(() => web.run(`document.querySelector('textarea[aria-label="invitation"]')?.value || ""`), `the ${mk} makes an invitation`);
+  check(/\/play\/banners\.html#t=[\w-]+&o=[\w-]+$/.test(invitation), `the ${mk}'s invitation carries the game and an offer (${invitation.length} characters)`);
 
   // The app's player pastes it into Link games, takes the friend's seat and answers.
-  await app.run(`location.href = "overture://app/play/banners.html"`);
-  await until(() => app.run(`(() => { ${H} return location.href.startsWith("overture://app/play/banners.html") && !!btn("Link games"); })()`), "the app's Brass and Banners opens");
-  await until(() => app.run(LISTEN), "the app's page is listened to");
-  await stun(web, app);
+  await app.run(`location.href = ${JSON.stringify(joinerPage)}`);
+  await until(() => app.run(`(() => { ${H} return location.href.startsWith(${JSON.stringify(joinerPage)}) && !!btn("Link games"); })()`), `the ${jn}'s Brass and Banners opens`);
+  await until(() => app.run(LISTEN), `the ${jn}'s page is listened to`);
+  if (checkStun) await stun(web, app);
   await app.run(`(() => { ${H} press("Link games"); })()`);
-  await until(() => app.run(`(() => { ${H} const t = document.querySelector('#sheet-body textarea[placeholder="Paste it here"]'); if (!t) return false; t.value = ${JSON.stringify(invitation)}; return press("Open the link", $("sheet-body")); })()`), "the app opens the pasted invitation");
-  await until(() => app.run(`(() => { ${H} if (!$("sheet").open) return false; const b = [...$("sheet-body").querySelectorAll("button")].find((x) => shown(x) && !/who made the game|Only watch/.test(x.textContent)); b?.click(); return !!b; })()`), "the app offers the friend's seat");
-  await until(() => app.run(`(() => { ${H} return $("sheet").open && press("Play live", $("sheet-body")); })()`), "the app asks to play live, from the pasted invitation");
-  const reply = await until(() => app.run(`document.querySelector('textarea[aria-label="reply"]')?.value || ""`), "the app makes a reply");
-  check(reply.startsWith("overture://app/play/banners.html#a="), `the app's reply is a reply link (${reply.length} characters)`);
+  await until(() => app.run(`(() => { ${H} const t = document.querySelector('#sheet-body textarea[placeholder="Paste it here"]'); if (!t) return false; t.value = ${JSON.stringify(invitation)}; return press("Open the link", $("sheet-body")); })()`), `the ${jn} opens the pasted invitation`);
+  await until(() => app.run(`(() => { ${H} if (!$("sheet").open) return false; const b = [...$("sheet-body").querySelectorAll("button")].find((x) => shown(x) && !/who made the game|Only watch/.test(x.textContent)); b?.click(); return !!b; })()`), `the ${jn} offers the friend's seat`);
+  await until(() => app.run(`(() => { ${H} return $("sheet").open && press("Play live", $("sheet-body")); })()`), `the ${jn} asks to play live, from the pasted invitation`);
+  const reply = await until(() => app.run(`document.querySelector('textarea[aria-label="reply"]')?.value || ""`), `the ${jn} makes a reply`);
+  check(reply.startsWith("overture://app/play/banners.html#a="), `the ${jn}'s reply is a reply link (${reply.length} characters)`);
 
   // The website's player pastes the reply and joins.
-  await until(() => web.run(`(() => { ${H} const t = document.querySelector('textarea[placeholder="Paste the reply here"]'); if (!t) return false; t.value = ${JSON.stringify(reply)}; return press("Join", $("sheet-body")); })()`), "the website takes the reply");
+  await until(() => web.run(`(() => { ${H} const t = document.querySelector('textarea[placeholder="Paste the reply here"]'); if (!t) return false; t.value = ${JSON.stringify(reply)}; return press("Join", $("sheet-body")); })()`), `the ${mk} takes the reply`);
   const joined = (p) => p.run(`(window.__said || []).some((t) => t.startsWith("Live with"))`);
   try {
     await until(async () => (await joined(web)) && (await joined(app)), "both pages say the browsers are joined directly", 45000);
   } catch (e) {
-    say(`  website said: ${JSON.stringify(await web.run("window.__said"))}`);
-    say(`  app said: ${JSON.stringify(await app.run("window.__said"))}`);
+    say(`  ${mk} said: ${JSON.stringify(await web.run("window.__said"))}`);
+    say(`  ${jn} said: ${JSON.stringify(await app.run("window.__said"))}`);
     throw e;
   }
   say("  ok: both pages say they are joined directly");
@@ -250,13 +257,13 @@ async function live(web, app, serverAt, cap) {
 
   // Play, each side by its own buttons, until the end or the cap.
   let moves = 0, told = 0, idle = Date.now(), last = "";
-  const sides = [["website", web], ["app", app]];
+  const sides = [[mk, web], [jn, app]];
   while (moves < cap) {
     let acted = false, over = 0;
     for (const [name, p] of sides) {
       const s = await p.run(STEP);
       if (s === "move") { moves++; acted = true; } else if (s === "pick") acted = true;
-      else if (s === "over") over++;
+      else if (s === "over" || /^sheet: (Victory|Defeat|The end)$/.test(s)) over++; // the end, its sheet still open
       else if (s.startsWith("stuck") || s.startsWith("sheet")) {
         if (s !== last) say(`  ${name}: ${s}`);
         last = s;
@@ -278,8 +285,8 @@ async function live(web, app, serverAt, cap) {
     const [ox, oy] = [opened(x), opened(y)];
     return ox.moves === oy.moves && ox.moves >= moves - 10 ? [ox, oy] : null;
   }, "both pages keep the game at the same move", 60000);
-  say(`  website: ${a.moves} moves${a.over ? ", over" : ""}, ${a.fingerprint}`);
-  say(`  app:     ${b.moves} moves${b.over ? ", over" : ""}, ${b.fingerprint}`);
+  say(`  ${mk}: ${a.moves} moves${a.over ? ", over" : ""}, ${a.fingerprint}`);
+  say(`  ${jn}: ${b.moves} moves${b.over ? ", over" : ""}, ${b.fingerprint}`);
   check(a.id === b.id, "the same game on both sides");
   check(a.seed.startsWith(DEALT) && a.seed === b.seed, "the game was dealt live, the same seed on both sides");
   check(a.moves >= 40, `a long game: ${a.moves} moves kept`);
