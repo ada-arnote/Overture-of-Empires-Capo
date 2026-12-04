@@ -7,6 +7,7 @@
 // game's pages, a save, a link or a replay. The website keeps its one look: startLook does nothing where there is no prefs.
 // Nothing here touches the page when imported, so the gate (tools/check.mjs) and the tests read it as plain data.
 
+import { toast as sharedToast } from "./launcher.js";
 /** The eleven colours, in the theme file's order. */
 export const TOKENS = Object.freeze(["ground", "surface", "raised", "ink", "muted", "accent", "accentInk", "focus", "danger", "success", "line"]);
 /** Each colour's name in words. */
@@ -491,28 +492,12 @@ export function standingWarning(doc, record, onFix, sys = system(doc?.defaultVie
   return box;
 }
 
-/** A simple toast (plan 4.7): bottom right, never takes the focus, a Dismiss button; one with an action stays until it is
- *  answered, any other goes after six seconds. TODO(p75): move onto the launcher's shared toast when it lands. */
+/** A toast (plan 4.7), on the launcher's shared one: bottom right, never takes the focus. One with an action stays until
+ *  it is answered or put away; any other goes after six seconds. Answers the toast's element, or null. */
 export function toast(doc, words, { action = null, onAction = null, host = doc?.defaultView || globalThis, ms = 6000 } = {}) {
   if (!doc?.body) return null;
-  doc.getElementById("lk-toast")?.remove();
-  const box = doc.createElement("div"), p = doc.createElement("p"), close = doc.createElement("button");
-  box.id = "lk-toast"; box.className = "lk-toast";
-  box.setAttribute("role", "status");
-  p.textContent = words;
-  close.type = "button"; close.className = "btn small ghost"; close.textContent = "Dismiss";
-  const gone = () => box.remove();
-  close.addEventListener("click", gone);
-  box.append(p);
-  if (action) {
-    const go = doc.createElement("button");
-    go.type = "button"; go.className = "btn small"; go.textContent = action;
-    go.addEventListener("click", () => { gone(); onAction?.(); });
-    box.append(go);
-  } else host.setTimeout?.(gone, ms);
-  box.append(close);
-  doc.body.append(box);
-  return box;
+  const later = (f, t) => host.setTimeout?.(f, t);
+  return sharedToast(doc, words, action ? { label: action, act: () => onAction?.(), later } : { ms, later }).el;
 }
 /** Once only: the word "seen" in this app's storage. Losing it only shows the toast again (plan section 6). */
 export const SEEN_KEY = "capo-looks-seen";
@@ -522,12 +507,12 @@ const SEEN = "167";
  *  read says so. Answers the words shown, or null. */
 export function welcome(host, how, { onBack } = {}) {
   const doc = host.document;
-  if (how === "own") return toast(doc, "Your theme could not be read. Its own colours are back.") && "own";
+  if (how === "own") return toast(doc, "Your theme could not be read. Its own colours are back.", { host }) && "own";
   if (how !== "kept" && how !== "none") return null;
   let store = null;
   try { store = host.localStorage; if (store?.getItem(SEEN_KEY) === SEEN) return null; store?.setItem(SEEN_KEY, SEEN); } catch { /* shown again next time */ }
-  if (how === "kept") return toast(doc, "Five new themes are in Settings. Your look is kept.") && "kept";
-  return toast(doc, "The launcher has a new look. War Tent is in Settings, under Classic.", { action: "Go back to War Tent", onAction: onBack }) && "none";
+  if (how === "kept") return toast(doc, "Five new themes are in Settings. Your look is kept.", { host }) && "kept";
+  return toast(doc, "The launcher has a new look. War Tent is in Settings, under Classic.", { action: "Go back to War Tent", onAction: onBack, host }) && "none";
 }
 
 /** Home's one call: in the app, the kept look is painted at once, and again when the system's light, contrast or motion

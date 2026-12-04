@@ -30,6 +30,3 @@
 :root[data-booting] *, :root[data-booting] *::before, :root[data-booting] *::after { transition: none !important }
 
 /* a simple toast (site/looks.js toast): bottom right, never takes the focus. TODO(p75): the launcher's shared toast */
-.lk-toast { position: fixed; right: 16px; bottom: 16px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; max-width: min(32rem, calc(100vw - 32px)); padding: 12px 14px; border: var(--bw, 1px) solid var(--muted); border-left: 4px solid var(--accent); border-radius: var(--r, 6px); background: var(--raised); color: var(--ink); box-shadow: var(--sh, none) }
-.lk-toast p { flex: 1 1 16em; margin: 0 }
-@media (forced-colors: active) { .lk-toast { border-color: CanvasText } }
