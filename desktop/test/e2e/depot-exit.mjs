@@ -11,6 +11,8 @@
 //   (b) a pack with one damaged chunk is refused with a plain reason, and nothing is installed.
 //   (c) a game update that never starts well is rolled back after two failed starts (update-start.mjs has the rest).
 //   (d) an update head with a wrong signature is refused with a reason, and nothing changes.
+//   (e) the launcher's Packs and updates place, by keyboard: the channel's offer is listed, Download shows progress and
+//       lands on "installed", a damaged pack is refused in plain words, and Remove asks in the page before it removes.
 // Exits 1 on the first check that fails. The work folder is kept, to look at.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -32,6 +34,8 @@ const PICTURE = path.join(ROOT, "site", "textures", "walnut.webp");
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const say = (s) => console.log(s);
 const hash = (b) => createHash("sha256").update(b).digest("hex");
+/** What the scratch copy's channel offers (packs.js PACK_LIST), for (e). */
+const OFFERED = [{ id: "e2e-art", name: "Test art" }, { id: "e2e-bad", name: "Damaged test pack" }];
 
 /** A port from 20000 to 40000 that nothing listens on now. */
 async function freePort() {
@@ -69,6 +73,7 @@ function aim(work) {
     writeFileSync(p, s.replace(from, to));
   };
   edit("packs.js", 'export const PACKS_URL = "";', 'export const PACKS_URL = "https://packs.e2e.invalid/";');
+  edit("packs.js", "export const PACK_LIST = Object.freeze([]);", `export const PACK_LIST = Object.freeze(${JSON.stringify(OFFERED)});`);
   edit("updates.js", 'export const CHANNEL_URL = "";', 'export const CHANNEL_URL = "https://updates.e2e.invalid/";');
   edit("main.js", "const E2E = process.env.OVERTURE_E2E_OUT;\n", "const E2E = process.env.OVERTURE_E2E_OUT;\n"
     + "const e2eFetch = (u, o) => globalThis.fetch(String(u).replace(/^https:\\/\\/(packs|updates)\\.e2e\\.invalid\\//, (_m, k) => `${process.env.OVERTURE_E2E_CHANNEL}${k}/`), o);\n");
@@ -124,8 +129,14 @@ async function withApp(exe, profile, channel, steps = async () => {}) {
       if (r.result?.exceptionDetails) throw new Error(`in the page: ${r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails.text}`);
       return r.result?.result?.value;
     };
-    const title = await evaluate("document.title");
-    return await steps(evaluate, { about, title });
+    // the title of the home page as served (the launcher sets document.title to the place it shows, so that is not it)
+    const title = await evaluate(`fetch(location.href).then((r) => r.text()).then((t) => t.split("<title>")[1]?.split("<")[0] ?? null)`);
+    /** A key pressed in the page, as the keyboard would: down, then up. */
+    const press = async (key, shift = false) => {
+      const code = { Enter: 13, Tab: 9, Escape: 27 }[key];
+      for (const type of ["keyDown", "keyUp"]) await cdp(page.webSocketDebuggerUrl, "Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code, modifiers: shift ? 8 : 0, ...(key === "Enter" && type === "keyDown" ? { text: "\r" } : {}) });
+    };
+    return await steps(evaluate, { about, title, press });
   } finally {
     try { execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch { /* gone already */ }
     await gone;
@@ -202,6 +213,62 @@ async function packs(exe, work, key, channel, base) {
   });
 }
 
+/** (e) The launcher's own buttons, by keyboard, on a new profile; the channel is the one packs() published. */
+async function launcherButtons(exe, work, base) {
+  say("(e) the launcher's Packs and updates place: Download, a refusal, and Remove asked in the page");
+  const profile = path.join(work, "ud-launcher"), packsDir = path.join(profile, "depot", "packs");
+  await withApp(exe, profile, base, async (evaluate, { press }) => {
+    const wait = async (js, why, ms = 60000) => {
+      for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) { const v = await evaluate(js); if (v) return v; }
+      throw new Error(`${why}: not in ${ms / 1000} s`);
+    };
+    const row = (id) => `document.querySelector('#pack-list [data-pack=${id}]')`;
+    const named = () => evaluate("document.activeElement?.getAttribute('aria-label')");
+    await evaluate(`(document.getElementById("to-packs").click(), true)`);
+    await wait(`${row("e2e-art")}?.querySelector('[data-k=get]')`, "the place lists e2e-art with Download");
+    const facts = await evaluate(`[...document.querySelectorAll('#pack-list li')].map((li) => [li.querySelector('h4').textContent, li.querySelector('p').textContent])`);
+    say(`  listed: ${JSON.stringify(facts)}`);
+    check(facts.length === 2 && facts[0][0] === "Test art" && /^Not installed\. Version 1\.0\.0, \d+(\.\d)? MB\.$/.test(facts[0][1]) && facts[1][0] === "Damaged test pack", "both offered packs are listed with name, version and size, not installed");
+    // hear the polite status line, and see the bar, while it downloads
+    await evaluate(`(() => { const s = document.querySelector('#pack-list [role=status]'); window.__heard = []; window.__bar = false;
+      new MutationObserver(() => { if (s.textContent && s.textContent !== window.__heard.at(-1)) window.__heard.push(s.textContent); if (document.querySelector('#pack-list progress')) window.__bar = true; }).observe(document.getElementById("pack-list"), { subtree: true, childList: true, characterData: true }); return true; })()`);
+    await evaluate(`(${row("e2e-art")}.querySelector('[data-k=get]').focus(), true)`);
+    check(await named() === "Download Test art", "the Download button is named for its pack");
+    await press("Enter");
+    const done = await wait(`${row("e2e-art")}?.querySelector('[data-k=said]')?.textContent`, "the download ended");
+    const heard = await evaluate("window.__heard"), bar = await evaluate("window.__bar"), at = await evaluate("document.activeElement.textContent");
+    say(`  said: ${done}; heard: ${JSON.stringify(heard)}`);
+    check(done === "Test art version 1.0.0 is installed." && at === done, "Enter on Download installs it, and the keyboard lands on what happened");
+    const tenths = heard.filter((h) => / percent\.$/.test(h));
+    check(bar && heard[0] === "Downloading Test art." && tenths.length >= 1 && tenths.length <= 9, "a progress bar showed, and progress was told politely, at most every 10 percent");
+    check(existsSync(path.join(packsDir, "e2e-art", "1.0.0", "img", "walnut.webp")), "the pack is on disk");
+    check(await evaluate(`[...${row("e2e-art")}.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')).join()`) === "Remove Test art", "installed: Remove, and no Download");
+
+    await evaluate(`(${row("e2e-bad")}.querySelector('[data-k=get]').focus(), true)`);
+    await press("Enter");
+    const bad = await wait(`${row("e2e-bad")}?.querySelector('[data-k=said]')?.textContent`, "the damaged pack's download ended");
+    const detail = await evaluate(`${row("e2e-bad")}.querySelector('.l-note')?.textContent`);
+    say(`  refused: ${bad} / ${detail}`);
+    check(bad === "Damaged test pack arrived damaged, so nothing was installed. Try again later." && /chunk 1 of models\/big\.bin is damaged/.test(detail), "a damaged pack is refused in plain words, the shell's reason after");
+    check(!existsSync(path.join(packsDir, "e2e-bad", "current")), "nothing of it is installed");
+
+    await evaluate(`(${row("e2e-art")}.querySelector('[data-k=remove]').focus(), true)`);
+    await press("Enter");
+    const q = await evaluate(`(() => { const g = ${row("e2e-art")}.querySelector('[role=group]'); return g && document.getElementById(g.getAttribute('aria-labelledby')).textContent; })()`);
+    check(q?.startsWith("Remove Test art?") && await named() === "Keep Test art" && existsSync(path.join(packsDir, "e2e-art")), "Remove asks in the page first, the keyboard on Keep, nothing removed yet");
+    await press("Escape");
+    check(await named() === "Remove Test art" && existsSync(path.join(packsDir, "e2e-art")), "Escape keeps it, back on Remove");
+    await press("Enter");
+    await press("Tab", true);
+    check(await named() === "Yes, remove Test art", "Shift+Tab reaches Yes, remove");
+    await press("Enter");
+    const gone = await wait(`(() => { const t = ${row("e2e-art")}?.querySelector('[data-k=said]')?.textContent; return /removed/.test(t || "") && t; })()`, "the removal ended");
+    say(`  said: ${gone}`);
+    check(gone === "Test art is removed." && !existsSync(path.join(packsDir, "e2e-art")), "Yes removes it, folder and all");
+    check(await evaluate(`${row("e2e-art")}.querySelector('[data-k=get]')?.getAttribute('aria-label')`) === "Download Test art", "and it can be downloaded again");
+  });
+}
+
 async function rollback(exe, work, key, base) {
   say("(c) a bad game build rolls back after two failed starts");
   const profile = path.join(work, "ud-rollback"), v = "60.0.0";
@@ -255,6 +322,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     server = fake.server;
     say(`fake channel at ${fake.base}`);
     await packs(exe, work, key, channel, fake.base);
+    await launcherButtons(exe, work, fake.base);
     await rollback(exe, work, key, fake.base);
     await wrongSignature(exe, work, key, channel, fake.base);
     say(`All checks passed. Work folder: ${work}`);

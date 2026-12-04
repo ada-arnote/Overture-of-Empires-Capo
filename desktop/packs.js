@@ -16,6 +16,12 @@ import { channelBase, getBytes, plain } from "./updates.js";
 /** Where packs come from (https only). Empty: no address is set, and downloads are off. Installed packs still load. */
 export const PACKS_URL = "";
 
+/**
+ * The packs this copy offers: an id and a name in plain words, both shipped with the app. The channel tells each one's
+ * version and size, from its signed head and manifest. None yet: the first packs are still being made.
+ */
+export const PACK_LIST = Object.freeze([]);
+
 /** The only kinds of file a pack may hold, with the type each is served as. No code, no pages, no styles, no SVG. */
 export const PACK_TYPES = Object.freeze({
   ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg",
@@ -28,6 +34,7 @@ export const PACK_FILE_MAX = 64 * 1024 * 1024;
 export const PACK_MAX = 512 * 1024 * 1024;
 export const PACK_FILES_MAX = 4096;
 const MANIFEST_MAX = 8 * 1024 * 1024, HEAD_MAX = 16 * 1024;
+const OFFER_FOR = 10 * 60 * 1000; // how long what the channel offers is kept before it is read again
 
 const ID = /^[a-z0-9][a-z0-9-]{0,23}$/;
 /** A pack id: lowercase letters, digits and "-", up to 24, starting with a letter or digit. */
@@ -95,13 +102,14 @@ export async function choosePack(depot, id, keys, shell) {
 /**
  * Asset packs. o: { depot (the depot folder), url (PACKS_URL), keys (the shipped update keys), shell (this shell's
  * version), fetch, now () => milliseconds }. Every answer is a plain object; nothing throws.
- *   status()            { off, why, packs: [{ id, version, size, files, why }] }: installed packs, and refusals
+ *   status()            { off, why, packs: [{ id, version, size, files, why }], offered: [{ id, name, version, size, files, why }] }:
+ *                       installed packs and refusals; then what the channel offers of o.list (PACK_LIST), none when off
  *   get(id, progress)   download, check and install; progress({ id, step, bytes, total }) as it goes. { ok, why, version }
  *   remove(id)          { ok, why }
  *   read(p)             a decoded URL path "/packs/<id>/<path>": { bytes, type }, or null if refused
  */
 export function createPacks(o) {
-  const { depot, url = PACKS_URL, keys = [], shell, fetch = globalThis.fetch, now = () => Date.now() } = o;
+  const { depot, url = PACKS_URL, keys = [], shell, fetch = globalThis.fetch, now = () => Date.now(), list = PACK_LIST } = o;
   const trusted = keys.filter((k) => typeof k === "string" && /^[0-9a-f]{64}$/.test(k));
   const base = url ? channelBase(url) : null;
   const off = !url ? "Downloads are off. No pack address is set."
@@ -110,6 +118,9 @@ export function createPacks(o) {
   const chosen = new Map(); // id -> choosePack's answer, until the pack changes
   const refused = new Map(); // id -> the last get's refusal, in words
   const busy = new Set(); // ids being downloaded or removed
+  const offers = new Map(); // id -> { at, offer }: what the channel offers, read again after OFFER_FOR
+  const known = (Array.isArray(list) ? list : []).filter((k) => isPackId(k?.id) && typeof k.name === "string" && k.name.trim())
+    .map((k) => ({ id: k.id, name: k.name.trim() }));
 
   const pack = (id) => {
     if (!chosen.has(id)) chosen.set(id, choosePack(depot, id, trusted, shell));
@@ -127,7 +138,33 @@ export function createPacks(o) {
       if (!p.ok && !why) continue; // a folder left by a download that never finished, with nothing to say
       packs.push({ id, version: p.ok ? p.version : null, size: p.size, files: p.files ? p.files.size : 0, why });
     }
-    return { off: !!off, why: off, packs };
+    const offered = off ? [] : await Promise.all(known.map(async (k) => ({ ...k, ...(await offer(k.id)) })));
+    return { off: !!off, why: off, packs, offered };
+  }
+
+  /** What the channel offers of one pack: its signed head and manifest, checked, never installed. Kept for OFFER_FOR. */
+  async function offer(id) {
+    const had = offers.get(id);
+    if (had && now() - had.at < OFFER_FOR) return had.offer;
+    const none = (why) => ({ version: null, size: 0, files: 0, why });
+    let answer;
+    try {
+      const at = `${base}${id}/`;
+      const headBytes = await getBytes(fetch, `${at}head.json`, HEAD_MAX);
+      const sigBytes = await getBytes(fetch, `${at}head.json.sig`, 64);
+      const all = [...trusted, ...(await readLearnedKeys(depot, trusted))];
+      const h = checkHead(headBytes, sigBytes, all, { channel: packChannel(id), shell, now: now() });
+      if (!h.ok) return none(`The channel's offer of ${id} is refused: ${h.why}.`);
+      const m = checkManifest(await getBytes(fetch, `${at}manifest.json`, MANIFEST_MAX), h.head);
+      if (!m.ok) return none(`The channel's offer of ${id} is refused: ${m.why}.`);
+      const p = checkPackManifest(m.manifest);
+      if (!p.ok) return none(`The channel's offer of ${id} is refused: ${p.why}.`);
+      answer = { version: h.head.version, size: m.manifest.files.reduce((n, e) => n + e.size, 0), files: m.manifest.files.length, why: "" };
+    } catch (err) {
+      return none(`The channel could not be read for ${id}: ${plain(err)}.`);
+    }
+    offers.set(id, { at: now(), offer: answer }); // only a good answer is kept; a failure is asked again next time
+    return answer;
   }
 
   async function get(id, progress = () => {}) {

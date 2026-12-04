@@ -75,8 +75,8 @@ contextBridge.exposeInMainWorld("bridge", Object.freeze({
     status: () => ipcRenderer.invoke("bridge:update.status"),
     apply: () => ipcRenderer.invoke("bridge:update.apply"),
   }),
-  // Asset packs (phase 2). status: { off, why, packs: [{ id, version, size, files, why }] }. get and remove answer
-  // { ok, why }. url(id, path) is where a page loads a pack's file; the shell checks each read against the pack's manifest.
+  // Asset packs (phase 2). status: { off, why, packs: [{ id, version, size, files, why }], offered: [{ id, name, version,
+  // size, files, why }] }. get and remove answer { ok, why }. url(id, path) is where a page loads a pack's file; the shell checks each read against the pack's manifest.
   packs: Object.freeze({
     status: () => ipcRenderer.invoke("bridge:packs.status"),
     get: getPack,

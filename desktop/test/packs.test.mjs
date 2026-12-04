@@ -9,7 +9,7 @@ import path from "node:path";
 import { CHUNK } from "../depot/verify.js";
 import { readCurrent } from "../depot/stage.js";
 import { bytes, keyPair, tempDir } from "../depot/test/fixtures.mjs";
-import { checkPackManifest, choosePack, createPacks, isPackId, PACK_FILE_MAX, PACK_FILES_MAX, PACK_TYPES, PACKS_URL, packChannel, packsDir } from "../packs.js";
+import { checkPackManifest, choosePack, createPacks, isPackId, PACK_FILE_MAX, PACK_FILES_MAX, PACK_LIST, PACK_TYPES, PACKS_URL, packChannel, packsDir } from "../packs.js";
 import { signAssetPack, signPack } from "../tools/build.mjs";
 
 const URL0 = "https://packs.test/";
@@ -112,7 +112,7 @@ test("a pack downloads with progress, installs under packs/<id>/<version>/, and 
   assert.equal(f.type, "image/png");
   assert.equal((await packs.read("/packs/art/models/big.bin")).bytes.length, CHUNK * 2 + 77);
   assert.equal((await packs.read("/packs/art/sounds/hit.ogg")).type, "audio/ogg");
-  assert.deepEqual(await packs.status(), { off: false, why: "", packs: [{ id: "art", version: "1.0.0", size: total, files: 4, why: "" }] });
+  assert.deepEqual(await packs.status(), { off: false, why: "", packs: [{ id: "art", version: "1.0.0", size: total, files: 4, why: "" }], offered: [] });
   // the same version again installs nothing
   const again = await packs.get("art");
   assert.ok(again.ok);
@@ -238,4 +238,30 @@ test("choosePack refuses an install whose head is not signed by a trusted key", 
   const p = s.make({ keys: [stranger.pub] });
   assert.equal(await p.read("/packs/art/img/a.png"), null);
   assert.match((await p.status()).packs[0].why, /Pack art is not used: version 1\.0\.0 is refused/);
+});
+
+test("what the channel offers: each listed pack's version and size from its signed head, kept a while, none when off", async (t) => {
+  const s = await setup(t);
+  assert.deepEqual(PACK_LIST, [], "no pack is offered in the source yet");
+  const { manifest } = await s.publish("art", "1.2.0");
+  const stranger = await keyPair(s.dir, "x");
+  await s.publish("odd", "1.0.0");
+  let clock = Date.now();
+  const list = [{ id: "art", name: "Test art" }, { id: "odd", name: "Odd one" }, { id: "gone", name: "Not on the channel" }, { id: "../x", name: "bad id" }, { id: "nameless", name: " " }];
+  const packs = s.make({ list, now: () => clock });
+  const st = await packs.status();
+  assert.deepEqual(st.packs, [], "nothing installed");
+  assert.deepEqual(st.offered.map((o) => o.id), ["art", "odd", "gone"], "only good ids with a name");
+  assert.deepEqual(st.offered[0], { id: "art", name: "Test art", version: "1.2.0", size: manifest.files.reduce((n, e) => n + e.size, 0), files: 4, why: "" });
+  assert.equal(st.offered[2].version, null);
+  assert.match(st.offered[2].why, /^The channel could not be read for gone: /);
+  const asked = s.asked.length;
+  await packs.status();
+  assert.equal(s.asked.filter((u) => u.includes("/art/")).length, s.asked.slice(0, asked).filter((u) => u.includes("/art/")).length, "a good offer is kept, not asked again at once");
+  clock += 11 * 60 * 1000;
+  await packs.status();
+  assert.ok(s.asked.filter((u) => u.endsWith("/art/head.json")).length >= 2, "asked again after ten minutes");
+  const other = s.make({ list, keys: [stranger.pub] });
+  assert.match((await other.status()).offered[0].why, /^The channel's offer of art is refused: signature does not match/);
+  assert.deepEqual((await s.make({ list, url: "" }).status()).offered, [], "off: nothing is offered");
 });
