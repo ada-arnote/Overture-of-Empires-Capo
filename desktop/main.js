@@ -48,9 +48,20 @@ app.on("second-instance", (_e, argv) => {
   const to = targetFromArgs(argv, ORIGIN);
   if (!win || win.isDestroyed()) { if (to) linked = to; return; }
   if (to) win.loadURL(to);
-  if (win.isMinimized()) win.restore();
-  win.show(); win.focus();
+  front(win);
 });
+
+// Brings the window to the front for a link. Windows may refuse focus to a program it did not see the player start
+// (a link opened from a browser), so the window is lifted above the others for a moment, then focused.
+function front(w) {
+  if (!w || w.isDestroyed()) return;
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.setAlwaysOnTop(true);
+  w.focus();
+  w.moveTop();
+  setTimeout(() => { if (!w.isDestroyed()) w.setAlwaysOnTop(false); }, 200);
+}
 
 const fromApp = (url) => typeof url === "string" && url.startsWith(ORIGIN + "/");
 const external = (url) => { try { return ["https:", "mailto:"].includes(new URL(url).protocol); } catch { return false; } };
@@ -170,7 +181,7 @@ async function open(winstate) {
   win.webContents.once("did-finish-load", () => {
     const good = game.fromDepot && served.home && !serve.broken();
     (good ? updates.started() : Promise.resolve()).then(() => updates.check());
-    if (linked && !win.isDestroyed()) { const to = linked; linked = null; win.loadURL(to); win.focus(); }
+    if (linked && !win.isDestroyed()) { const to = linked; linked = null; win.loadURL(to); front(win); }
   });
   win.loadURL(START);
 }
