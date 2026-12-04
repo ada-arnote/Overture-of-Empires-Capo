@@ -7,7 +7,8 @@ import { mkdtemp, readdir, readFile, rm, utimes, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { BASES, checkLook, createPrefs, DEFAULT_GROUND, LAYOUTS, LOOK_GROUNDS, MAX_BYTES, NAMES, TOKENS, windowGround } from "../prefs.js";
+import { LOOKS, LAYOUTS as PAGE_LAYOUTS } from "../../site/looks.js";
+import { checkLook, createPrefs, DEFAULT_GROUND, LAYOUTS, LOOK_GROUNDS, MAX_BYTES, NAMES, TOKENS, windowGround } from "../prefs.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -41,8 +42,8 @@ test("set then get gives the same record back, and nothing before it is null", a
   assert.deepEqual(r, { ok: true, data: look() });
   assert.deepEqual(await prefs.get("look"), look());
   assert.deepEqual(await readdir(prefs.dir), ["look.json"]);
-  await prefs.set("look", look({ base: "brass", layout: "desk", ground: "system", motion: "reduced", highContrast: true, name: "Lamp & table" }));
-  assert.equal((await prefs.get("look")).base, "brass");
+  await prefs.set("look", look({ base: "lamp", layout: "split", ground: "system", motion: "reduced", highContrast: true, name: "Lamp & table" }));
+  assert.equal((await prefs.get("look")).base, "lamp");
   assert.deepEqual(await readdir(prefs.dir), ["look.json"], "one file, no temp left");
 });
 
@@ -66,7 +67,7 @@ test("a bad record is refused with a reason, and the one kept stays", async (t) 
     [look({ name: "" }), /name is empty/], [look({ name: "   " }), /name is empty/], [look({ name: 7 }), /name must be text/],
     [look({ name: "x".repeat(41) }), /longer than 40/], [look({ name: "<b>bold</b>" }), /simple punctuation/],
     [look({ name: "see https://x.y" }), /simple punctuation/], [look({ name: "line\nbreak" }), /simple punctuation/],
-    [look({ base: "neon" }), /base must be one of/], [look({ layout: "grid" }), /layout must be one of/],
+    [look({ base: "Neon!" }), /base must be a short look word/], [look({ layout: "grid" }), /layout must be one of/],
     [look({ ground: "dusk" }), /ground must be one of/], [look({ motion: "fast" }), /motion must be one of/],
     [look({ highContrast: "yes" }), /highContrast/], [look({ highContrast: undefined }), /highContrast/],
     [look({ tokens: null }), /tokens must be an object/], [look({ tokens: [] }), /tokens must be an object/],
@@ -92,11 +93,16 @@ test("names: up to 40 plain characters, trimmed, letters of any script", () => {
   assert.equal(checkLook(look({ name: "It's mine!" })).name, "It's mine!");
 });
 
-test("every look and layout word is taken, with any pairing", () => {
-  assert.equal(BASES.length, 10);
+test("every look and layout word the page ships is taken, with any pairing, and the grounds match the page", () => {
+  const bases = LOOKS.map((l) => l.key);
   assert.equal(LAYOUTS.length, 8);
-  for (const base of BASES) for (const layout of LAYOUTS) assert.equal(checkLook(look({ base, layout })).layout, layout);
-  assert.deepEqual(Object.keys(LOOK_GROUNDS).sort(), [...BASES].sort());
+  for (const [k] of PAGE_LAYOUTS) assert.ok(LAYOUTS.includes(k), `layout ${k}`);
+  for (const base of bases) for (const layout of LAYOUTS) assert.equal(checkLook(look({ base, layout })).layout, layout);
+  assert.deepEqual(Object.keys(LOOK_GROUNDS).sort(), [...bases].sort());
+  for (const l of LOOKS) assert.deepEqual(LOOK_GROUNDS[l.key], { dark: l.dark.ground, light: l.light.ground }, l.key);
+  for (const bad of ["", "Tent", "a b", "x".repeat(25), "<b>", 7]) assert.throws(() => checkLook(look({ base: bad })), /refused: base/);
+  // a look the shell's table does not know yet still opens on its own ground
+  assert.equal(windowGround(look({ base: "future-look", ground: "system", tokens: { ...look().tokens, ground: "#ffffff" } }), true), "#ffffff");
 });
 
 test("records over 4 KB are refused and nothing is written", async (t) => {
@@ -108,7 +114,7 @@ test("records over 4 KB are refused and nothing is written", async (t) => {
   assert.deepEqual(data, look());
   // A file on disk over the cap, or damaged, or not a valid look, reads as null and stays as it is.
   const file = path.join(prefs.dir, "look.json");
-  for (const text of [JSON.stringify(look({ padding: "x".repeat(MAX_BYTES) })), "{ not json", JSON.stringify(look({ base: "neon" }))]) {
+  for (const text of [JSON.stringify(look({ padding: "x".repeat(MAX_BYTES) })), "{ not json", JSON.stringify(look({ base: "Not A Word" }))]) {
     await writeFile(file, text);
     assert.equal(await prefs.get("look"), null);
     assert.equal(await readFile(file, "utf8"), text);

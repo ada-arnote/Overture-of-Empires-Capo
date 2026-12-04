@@ -230,6 +230,34 @@ export async function styleGate(root) {
   return { bad, note };
 }
 
+// The launcher's looks (site/looks.js, ruling 164): every look on both grounds, all 17 pairs, and every ready accent, as a
+// hard stop; Signal Lamp also at the high-contrast bar. Fonts only those shipped. A note when two marks fall together under
+// one of the colour-vision models above (a mark and a word always carry them too).
+export async function looksGate(root) {
+  const bad = [], note = [], close = [];
+  const { LOOKS, ACCENTS, FONTS, PAIRS, check: pairs } = await import(pathToFileURL(path.join(root, "site/looks.js")).href);
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  if (PAIRS.length !== 17) bad.push(`looks: ${PAIRS.length} checked pairs, not 17`);
+  let accents = 0;
+  for (const L of LOOKS) {
+    for (const f of [L.fd, L.ft, L.fu]) for (const fam of f.split(",").map((x) => x.trim().replace(/"/g, ""))) if (!FONTS.includes(fam)) bad.push(`look ${L.name}: font ${fam} is not one the app ships`);
+    for (const g of ["light", "dark"]) {
+      const fail = (t, hc) => pairs(t, { hc }).filter((p) => !p.ok).map((p) => `${p.a} on ${p.b} ${p.ratio.toFixed(2)}:1, needs ${p.need}`);
+      for (const f of fail(L[g], false)) bad.push(`look ${L.name}, ${g}: ${f}`);
+      if (L.high) for (const f of fail(L[g], true)) bad.push(`look ${L.name}, ${g}, high contrast: ${f}`);
+      const row = ACCENTS(L.key, g);
+      accents += row.length;
+      if (row.length < 8 || row.length > 12) bad.push(`look ${L.name}, ${g}: ${row.length} ready accents, not 8 to 12`);
+      for (const a of row) for (const f of fail(a.tokens, false)) bad.push(`look ${L.name}, ${g}, ${a.name} accent: ${f}`);
+      const marks = ["ink", "accent", "focus", "danger", "success"], rgbs = marks.map((k) => hex(L[g][k]));
+      for (const [v, m] of Object.entries(VISION)) { const [d, i, j] = nearest(rgbs, m); if (d < 0.02) close.push(`${L.name} ${g} ${marks[i]} and ${marks[j]} ${d.toFixed(3)} in ${v}`); }
+    }
+  }
+  if (close.length) note.push(`looks: marks close under colour vision (the mark and word carry them): ${close.join(", ")}`);
+  note.push(`looks: ${LOOKS.length} looks on two grounds and ${accents} ready accents checked on all ${PAIRS.length} pairs`);
+  return { bad, note };
+}
+
 /** Text files in src, site and play written with Windows line endings (CR LF). Their bytes feed the pages' script hashes. */
 export function crlf(root) {
   const out = [], text = /\.(js|mjs|cjs|html|css|json|txt|csv|svg)$/i;
@@ -259,6 +287,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   r.bad.push(...(await import("./manifest.mjs")).shelfStale(root)); // the rules shelf: every frozen file as it was frozen
   r.bad.push(...crlf(root)); // the pages carry hashes of their scripts: a file with Windows line endings breaks one
   if (existsSync(path.join(root, "src/map/style.js"))) { const v = await styleGate(root); r.bad.push(...v.bad); r.note.push(...v.note); }
+  if (existsSync(path.join(root, "site/looks.js"))) { const v = await looksGate(root); r.bad.push(...v.bad); r.note.push(...v.note); }
   for (const n of r.note) console.log("note  " + n);
   for (const b of r.bad) console.log("STOP  " + b);
   console.log(`${r.files} files ship, ${(r.total / KB).toFixed(1)} kB compressed (guide ${LIMITS.first / KB}, not a limit). ${r.bad.length ? r.bad.length + " to fix" : "All clear"}.`);

@@ -10,22 +10,28 @@ import { writeWhole } from "./files.js";
 export const MAX_BYTES = 4 * 1024;
 export const STALE_MS = 60 * 60 * 1000;
 
-// The looks and layouts by their short words (plan 5.1 and 6). A new look or layout is added here.
-export const BASES = Object.freeze(["tent", "parchment", "brass", "chart", "plate", "dispatch", "trunk", "slate", "clear", "signal"]);
-export const LAYOUTS = Object.freeze(["rail", "banner", "tiles", "shelves", "ledger", "map", "desk", "stage"]);
+// A look's short word: the page's looks (site/looks.js LOOKS) decide which exist; the shell checks only its shape, so a
+// new look needs no change here. The layouts by their short words, as site/looks.js and the shell page use them
+// (the five shipped first, and the three kept for later: plan 6, ruling 164.7).
+export const BASE = /^[a-z][a-z0-9-]{0,23}$/;
+export const LAYOUTS = Object.freeze(["rail", "tabs", "tiles", "split", "ledger", "shelf", "map", "stage"]);
 export const GROUNDS = Object.freeze(["light", "dark", "system"]);
 export const MOTIONS = Object.freeze(["system", "reduced"]);
 export const TOKENS = Object.freeze(["ground", "surface", "raised", "ink", "muted", "accent", "accentInk", "focus", "danger", "success", "line"]);
 export const MAX_LOOK_NAME = 40;
 
 // Each look's own ground colour on its light and dark ground (plan 5.2): what the window shows before the page,
-// when the record follows the system and its stored colours are for the other ground.
+// when the record follows the system and its stored colours are for the other ground. Kept equal to site/looks.js
+// by a test; a look missing here falls back to the record's own ground colour.
 export const LOOK_GROUNDS = Object.freeze({
-  tent: { dark: "#1b2c43", light: "#e9edf2" }, parchment: { light: "#efe4cb", dark: "#1e1912" },
-  brass: { dark: "#17120d", light: "#f3ead8" }, chart: { light: "#dfeaea", dark: "#0c2229" },
-  plate: { light: "#f4f2ee", dark: "#111111" }, dispatch: { light: "#e6dfcf", dark: "#1a1c18" },
-  trunk: { light: "#ecd9b8", dark: "#2a1b10" }, slate: { dark: "#1f2526", light: "#e8ebe8" },
-  clear: { light: "#f2f3f5", dark: "#101216" }, signal: { dark: "#000000", light: "#ffffff" },
+  tent: { dark: "#1b2c43", light: "#e9edf2" }, parchment: { dark: "#1e1912", light: "#efe4cb" },
+  lamp: { dark: "#17120d", light: "#f3ead8" }, chart: { dark: "#0c2229", light: "#dfeaea" },
+  plate: { dark: "#111111", light: "#f4f2ee" }, dispatch: { dark: "#1a1c18", light: "#e6dfcf" },
+  trunk: { dark: "#2a1b10", light: "#ecd9b8" }, slate: { dark: "#1f2526", light: "#e8ebe8" },
+  clear: { dark: "#101216", light: "#f2f3f5" }, signal: { dark: "#000000", light: "#ffffff" },
+  winter: { dark: "#121a22", light: "#e4e9ee" }, seal: { dark: "#1d0f10", light: "#f2e6e1" },
+  copper: { dark: "#10201d", light: "#e3ece8" }, harvest: { dark: "#1f1a0c", light: "#efe3bf" },
+  cipher: { dark: "#15121f", light: "#ebe8f2" }, stones: { dark: "#1c1e1b", light: "#e7e6df" },
 });
 // No record yet: War Tent on its dark ground (ruling 164, point 11).
 export const DEFAULT_GROUND = LOOK_GROUNDS.tent.dark;
@@ -59,7 +65,7 @@ export function checkLook(r) {
   }
   return {
     format: "overture-look", version: 1, name,
-    base: oneOf(r.base, BASES, "base"), layout: oneOf(r.layout, LAYOUTS, "layout"), ground: oneOf(r.ground, GROUNDS, "ground"),
+    base: typeof r.base === "string" && BASE.test(r.base) ? r.base : refuse("base must be a short look word like tent"), layout: oneOf(r.layout, LAYOUTS, "layout"), ground: oneOf(r.ground, GROUNDS, "ground"),
     highContrast: r.highContrast, motion: oneOf(r.motion, MOTIONS, "motion"), tokens,
   };
 }
@@ -79,7 +85,7 @@ export function windowGround(record, systemDark) {
   if (r.ground !== "system") return r.tokens.ground;
   const isDark = luminance(r.tokens.ground) < 0.18;
   if (isDark === !!systemDark) return r.tokens.ground;
-  return LOOK_GROUNDS[r.base][systemDark ? "dark" : "light"];
+  return LOOK_GROUNDS[r.base]?.[systemDark ? "dark" : "light"] ?? r.tokens.ground;
 }
 
 // The records the pages may keep, each with its check. Anything else is refused.

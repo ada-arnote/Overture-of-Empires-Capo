@@ -29,7 +29,7 @@ function check(ok, what) { if (!ok) throw new Error(`FAILED: ${what}`); say(`  o
 
 // Parchment and Ink on its light ground (plan 5.2), so the window's colour is plainly not the default.
 const LOOK = {
-  format: "overture-look", version: 1, name: "Clerk's page", base: "parchment", layout: "desk", ground: "light", highContrast: false, motion: "reduced",
+  format: "overture-look", version: 1, name: "Clerk's page", base: "parchment", layout: "split", ground: "light", highContrast: false, motion: "reduced",
   tokens: { ground: "#efe4cb", surface: "#f6eedb", raised: "#fbf6e9", ink: "#2a2118", muted: "#5c4d3a", accent: "#8a2a1c", accentInk: "#fdf6e6", focus: "#1f4f7a", danger: "#9a1f14", success: "#2f5f2a", line: "#c9b78f" },
 };
 

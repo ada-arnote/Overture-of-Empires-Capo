@@ -1,0 +1,261 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Look and layout: the launcher's settings place (docs/plans/launcher-ui.md section 3.2, ruling 164). The player picks a
+// look, a ground, a ready accent or any of the eleven colours, sees every pair's contrast as they go, mends a failing pair
+// with one press, raises contrast, stills motion, picks a layout, and exports or imports a theme file. A failing theme may be
+// kept, with a standing warning (ruling 164.4). This place always draws in the Clear look, so the way back stays readable.
+// It is shown only in the desktop app; the website keeps its one look and never shows it.
+import { ACCENTS, LAYOUTS, LOOKS, NAMES, THEME_MAX, TOKENS, applyLook, check, fixAll, fixPair, fromAccent, loadLook, lookOf, normalise, pairWords, presetRecord, readTheme, saveLook, sheet, system, writeTheme } from "./looks.js";
+import { makeBridge } from "./bridge.js";
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Builds one element: el(doc, tag, attributes, ...children), children being elements or text. Text is always text. */
+function el(doc, tag, attrs = {}, ...kids) {
+  const e = doc.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== false && v !== null && v !== undefined) e.setAttribute(k, v === true ? "" : String(v));
+  for (const k of kids) if (k !== null && k !== undefined && k !== false) e.append(typeof k === "string" ? doc.createTextNode(k) : k);
+  return e;
+}
+const swatch = (doc, hex) => { const s = el(doc, "span", { class: "lk-sw", "aria-hidden": "true" }); s.style.setProperty("background", hex); return s; };
+
+/** The ground a record draws on now: light or dark. */
+const groundNow = (rec, sys) => (rec.ground === "system" ? (sys.dark ? "dark" : "light") : rec.ground);
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "look";
+
+/**
+ * Draws the settings place into host. opts: { onChange(record), record, bridge (the page's bridge, for the theme file),
+ * shell (the shell's bridge, for prefs; globalThis.bridge by default), sys (what the system asks), delay (ms before a change
+ * is kept) }. Answers { state(), flush() }: state() is the record now, flush() keeps any change still waiting.
+ */
+export function settingsView(host, opts = {}) {
+  const doc = host.ownerDocument || globalThis.document, onChange = opts.onChange || (() => {}), delay = opts.delay ?? 300;
+  const sys = opts.sys || system(doc?.defaultView || globalThis), shell = opts.shell === undefined ? globalThis.bridge : opts.shell;
+  let b = opts.bridge || null;
+  const bridge = () => (b ||= makeBridge());
+  const given = normalise(opts.record);
+  let rec = given.ok ? given.record : presetRecord("tent", "dark", { layout: "split" });
+  let timer = null, waiting = null;
+
+  // this place draws in Clear, on the system's ground, whatever the player picks
+  applyLook(presetRecord("clear", sys.dark ? "dark" : "light"), host, sys);
+  host.setAttribute("class", `${host.getAttribute?.("class") || ""} lk-set`.trim());
+
+  const status = el(doc, "p", { class: "lk-status", role: "status", "aria-live": "polite" });
+  const say = (w) => { status.textContent = w; };
+  const warn = el(doc, "div", { class: "lk-warn", hidden: true });
+  const warnText = el(doc, "p", {}), fixEvery = el(doc, "button", { type: "button", class: "lk-btn" }, "Fix every failing pair");
+  warn.append(el(doc, "span", { class: "lk-mark", "aria-hidden": "true" }, "✕"), warnText, fixEvery);
+
+  // the look: sixteen, each with its name, its spirit and a strip of its colours
+  const lookSet = el(doc, "fieldset", { class: "lk-looks" }, el(doc, "legend", {}, "Look"));
+  const lookRadios = LOOKS.map((L) => {
+    const r = el(doc, "input", { type: "radio", name: "lk-look", value: L.key, id: `lk-look-${L.key}` });
+    const strip = el(doc, "span", { class: "lk-strip", "aria-hidden": "true" }, ...["ground", "surface", "ink", "accent", "focus"].map((k) => swatch(doc, L[L.home][k])));
+    lookSet.append(el(doc, "label", { for: `lk-look-${L.key}`, class: "lk-look" }, r, el(doc, "span", { class: "lk-look-name" }, L.name), el(doc, "span", { class: "lk-look-says" }, L.spirit), strip));
+    r.addEventListener("change", () => { if (r.checked) pickLook(L.key); });
+    return r;
+  });
+
+  // the ground
+  const groundSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Ground"));
+  const groundRadios = [["dark", "Dark"], ["light", "Light"], ["system", "Follow the system"]].map(([k, n]) => {
+    const r = el(doc, "input", { type: "radio", name: "lk-ground", value: k, id: `lk-ground-${k}` });
+    groundSet.append(el(doc, "label", { for: `lk-ground-${k}`, class: "lk-choice" }, r, n));
+    r.addEventListener("change", () => { if (r.checked) pickGround(k); });
+    return r;
+  });
+
+  // the ready accents, each a whole set already checked
+  const accentSet = el(doc, "fieldset", { class: "lk-accents" }, el(doc, "legend", {}, "Ready accents"), el(doc, "p", { class: "lk-note" }, "Each one is checked: every pair passes. Picking one starts again from the look's own colours."));
+  const accentRow = el(doc, "div", { class: "lk-accent-row" });
+  accentSet.append(accentRow);
+
+  // the eleven colours
+  const colourSet = el(doc, "fieldset", { class: "lk-colours" }, el(doc, "legend", {}, "Colours"));
+  const pickers = {}, hexes = {};
+  for (const k of TOKENS) {
+    const pick = el(doc, "input", { type: "color", id: `lk-c-${k}`, "aria-label": `${NAMES[k]}, colour picker` });
+    const hex = el(doc, "input", { type: "text", id: `lk-x-${k}`, maxlength: 7, spellcheck: "false", autocomplete: "off", inputmode: "text", "aria-describedby": "lk-hex-help" });
+    colourSet.append(el(doc, "div", { class: "lk-colour" }, el(doc, "label", { for: `lk-x-${k}` }, NAMES[k]), pick, hex));
+    pick.addEventListener("input", () => setColour(k, pick.value));
+    hex.addEventListener("input", () => { const v = hex.value.trim(); if (HEX.test(v)) setColour(k, v.toLowerCase()); });
+    pickers[k] = pick; hexes[k] = hex;
+  }
+  colourSet.append(el(doc, "p", { class: "lk-note", id: "lk-hex-help" }, "Six-digit hex, such as #1b2c43."));
+  const buildBtn = el(doc, "button", { type: "button", class: "lk-btn" }, "Build the rest from one accent");
+  colourSet.append(el(doc, "p", { class: "lk-note" }, "Pick the accent above, then build: the rest is made from its hue and always passes."), buildBtn);
+
+  // the live contrast table
+  const body = el(doc, "tbody", {});
+  const sum = el(doc, "p", { class: "lk-sum", id: "lk-sum" });
+  const table = el(doc, "table", { class: "lk-pairs", "aria-describedby": "lk-sum" },
+    el(doc, "caption", {}, "Contrast, pair by pair"),
+    el(doc, "thead", {}, el(doc, "tr", {}, ...["Pair", "Ratio", "Needs", "Result", "Mend"].map((h) => el(doc, "th", { scope: "col" }, h)))), body);
+  const fixAllBtn = el(doc, "button", { type: "button", class: "lk-btn" }, "Fix every failing pair");
+
+  // contrast and motion
+  const hc = el(doc, "input", { type: "checkbox", id: "lk-hc" }), still = el(doc, "input", { type: "checkbox", id: "lk-still" });
+  const access = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Reading and motion"),
+    el(doc, "label", { for: "lk-hc", class: "lk-choice" }, hc, "High contrast: text 7 to 1, focus 4.5 to 1"),
+    el(doc, "label", { for: "lk-still", class: "lk-choice" }, still, "Reduce motion"),
+    el(doc, "p", { class: "lk-note" }, "The system's own settings for contrast and motion are always honoured."));
+
+  // the layout
+  const layoutSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Layout"));
+  const layoutRadios = LAYOUTS.map(([k, n]) => {
+    const r = el(doc, "input", { type: "radio", name: "lk-layout", value: k, id: `lk-layout-${k}` });
+    layoutSet.append(el(doc, "label", { for: `lk-layout-${k}`, class: "lk-choice" }, r, n));
+    r.addEventListener("change", () => { if (r.checked) change({ ...rec, layout: k }); });
+    return r;
+  });
+
+  // the theme file, and the way back
+  const exportBtn = el(doc, "button", { type: "button", class: "lk-btn" }, "Export this theme");
+  const file = el(doc, "input", { type: "file", id: "lk-file", accept: ".json,application/json" });
+  const out = el(doc, "textarea", { class: "lk-out", readonly: true, rows: 6, "aria-label": "Theme file text", hidden: true });
+  const resetBtn = el(doc, "button", { type: "button", class: "lk-btn" }, "Back to the preset");
+  const files = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Theme file"),
+    exportBtn, el(doc, "label", { for: "lk-file", class: "lk-file" }, "Import a theme file", file), out);
+
+  host.replaceChildren(warn, lookSet, groundSet, accentSet, colourSet, el(doc, "section", { class: "lk-check", "aria-label": "Contrast" }, table, sum, fixAllBtn), access, layoutSet, files, el(doc, "p", {}, resetBtn), status);
+
+  /* ---- changes ---- */
+  let told = false;
+  function keep() {
+    clearTimeout(timer);
+    timer = null;
+    waiting = saveLook(rec, shell).then((ok) => {
+      if (!ok && !told) { told = true; say(`${status.textContent} This app cannot keep your look yet: it lasts until the window closes.`.trim()); }
+      return ok;
+    });
+    return waiting;
+  }
+  function change(next, words) {
+    rec = next;
+    paint();
+    onChange(rec);
+    clearTimeout(timer);
+    if (delay > 0) timer = setTimeout(keep, delay); else keep();
+    if (words) say(words);
+  }
+  const lifted = (t) => (rec.highContrast ? fixAll(t, { hc: true }) : t);
+  function pickLook(key) {
+    const g = groundNow(rec, sys), next = presetRecord(key, g, { layout: rec.layout, motion: rec.motion, highContrast: rec.highContrast });
+    next.ground = rec.ground;
+    next.tokens = lifted(next.tokens);
+    change(next, `${lookOf(key).name}.`);
+  }
+  function pickGround(k) {
+    const g = k === "system" ? (sys.dark ? "dark" : "light") : k, L = lookOf(rec.base);
+    change({ ...rec, ground: k, name: L.name, tokens: lifted({ ...L[g] }) });
+  }
+  function setColour(k, v) { change({ ...rec, name: "My look", tokens: { ...rec.tokens, [k]: v } }); }
+  const failing = () => check(rec.tokens, { hc: rec.highContrast }).filter((p) => !p.ok);
+  function mendAll() {
+    const n = failing().length;
+    change({ ...rec, name: "My look", tokens: fixAll(rec.tokens, { hc: rec.highContrast }) }, n ? `Mended ${n === 1 ? "1 pair" : `${n} pairs`}. Every pair passes.` : "Every pair already passes.");
+  }
+
+  fixEvery.addEventListener("click", mendAll);
+  fixAllBtn.addEventListener("click", mendAll);
+  buildBtn.addEventListener("click", () => change({ ...rec, name: "My look", tokens: lifted(fromAccent(rec.tokens.accent, groundNow(rec, sys))) }, "Built from the accent. Every pair passes."));
+  hc.addEventListener("change", () => change({ ...rec, highContrast: hc.checked, tokens: hc.checked ? fixAll(rec.tokens, { hc: true }) : rec.tokens }, hc.checked ? "High contrast is on." : "High contrast is off. Back to the preset gives the look's own colours."));
+  still.addEventListener("change", () => change({ ...rec, motion: still.checked ? "reduced" : "system" }, still.checked ? "Motion is reduced." : "Motion follows the system."));
+  resetBtn.addEventListener("click", () => {
+    const L = lookOf(rec.base), g = groundNow(rec, sys);
+    change({ ...rec, name: L.name, tokens: lifted({ ...L[g] }) }, `Back to ${L.name}'s own colours.`);
+  });
+  exportBtn.addEventListener("click", async () => {
+    const text = writeTheme(rec);
+    out.hidden = true;
+    try {
+      const r = await bridge().saves.write("theme", `overture-look-${slug(rec.name)}`, JSON.parse(text));
+      say(r ? "The theme file is saved." : "Not saved.");
+    } catch {
+      out.value = text; out.hidden = false;
+      say("The app could not save the theme file. Its text is below: copy it into a file ending in .json.");
+    }
+  });
+  file.addEventListener("change", async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    if (f.size > THEME_MAX) { say("That file is too large to be a theme. A theme is at most 2 KB."); file.value = ""; return; }
+    let text = "";
+    try { text = await f.text(); } catch { say("That file could not be read."); return; }
+    file.value = "";
+    const got = readTheme(text);
+    if (!got.ok) { say(`Not imported. ${got.why}`); return; }
+    const n = check(got.record.tokens, { hc: got.record.highContrast }).filter((p) => !p.ok).length;
+    change(got.record, `Imported ${got.record.name}. ${n ? `${n === 1 ? "1 pair fails" : `${n} pairs fail`} the contrast check; Fix mends them.` : "Every pair passes."}`);
+  });
+
+  /* ---- drawing ---- */
+  function paint() {
+    const g = groundNow(rec, sys);
+    for (const r of lookRadios) r.checked = r.value === rec.base;
+    for (const r of groundRadios) r.checked = r.value === rec.ground;
+    for (const r of layoutRadios) r.checked = r.value === rec.layout;
+    hc.checked = rec.highContrast;
+    still.checked = rec.motion === "reduced";
+    accentRow.replaceChildren(...ACCENTS(rec.base, g).map((a) => {
+      const btn = el(doc, "button", { type: "button", class: "lk-accent", "aria-pressed": String(rec.tokens.accent === a.accent) }, swatch(doc, a.accent), a.name);
+      btn.addEventListener("click", () => change({ ...rec, name: `${lookOf(rec.base).name}, ${a.name}`, tokens: lifted({ ...a.tokens }) }, `${a.name} accent.`));
+      return btn;
+    }));
+    for (const k of TOKENS) {
+      pickers[k].value = rec.tokens[k];
+      if (doc.activeElement !== hexes[k]) hexes[k].value = rec.tokens[k];
+    }
+    const rows = check(rec.tokens, { hc: rec.highContrast });
+    body.replaceChildren(...rows.map((p) => {
+      const sample = el(doc, "span", { class: "lk-sample", "aria-hidden": "true" }, "Aa");
+      sample.style.setProperty("color", rec.tokens[p.a]);
+      sample.style.setProperty("background", rec.tokens[p.b]);
+      const mend = el(doc, "td", {});
+      if (!p.ok) {
+        const fix = el(doc, "button", { type: "button", class: "lk-btn lk-sm", "aria-label": `Fix ${NAMES[p.a].toLowerCase()} on ${NAMES[p.b].toLowerCase()}` }, "Fix");
+        fix.addEventListener("click", () => { change({ ...rec, name: "My look", tokens: fixPair(rec.tokens, p.a, p.b, { hc: rec.highContrast }) }, `Mended: ${NAMES[p.a].toLowerCase()} on ${NAMES[p.b].toLowerCase()}.`); fixAllBtn.focus?.(); });
+        mend.append(fix);
+      }
+      return el(doc, "tr", { class: p.ok ? "lk-ok" : "lk-no" },
+        el(doc, "th", { scope: "row" }, sample, `${NAMES[p.a]} on ${NAMES[p.b].toLowerCase()}`),
+        el(doc, "td", {}, `${p.ratio.toFixed(2)} to 1`), el(doc, "td", {}, `${p.need} to 1`),
+        el(doc, "td", { class: "lk-res" }, p.ok ? "✓ Pass" : "✕ Fail"), mend);
+    }));
+    const bad = rows.filter((p) => !p.ok);
+    sum.textContent = bad.length ? `${bad.length} of ${rows.length} pairs fail.` : `All ${rows.length} pairs pass${rec.highContrast ? " at the high-contrast bar" : ""}.`;
+    warn.hidden = !bad.length;
+    warnText.textContent = bad.length ? `This theme is hard to read. ${pairWords(bad[0])}${bad.length > 1 ? ` ${bad.length - 1} more ${bad.length === 2 ? "pair fails" : "pairs fail"}.` : ""} You may keep it; Fix mends it.` : "";
+  }
+  paint();
+  if (!opts.record && shell) loadLook(shell).then((r) => { rec = r; paint(); });
+  return {
+    state: () => rec,
+    flush: () => (timer ? keep() : waiting || Promise.resolve(false)),
+  };
+}
+
+/** Opens Look and layout in a dialog over the page. Each change is painted on the page at once and told to the page's
+ *  startLook (an "overture-look" event), so the standing warning and the system's changes follow it. */
+export async function openSettings(doc = globalThis.document, shell = globalThis.bridge) {
+  sheet(doc, "looks.css");
+  sheet(doc, "settings.css");
+  let dlg = doc.getElementById("lk-dialog");
+  if (!dlg) {
+    dlg = el(doc, "dialog", { id: "lk-dialog", class: "lk-dialog", "aria-labelledby": "lk-title" });
+    const close = el(doc, "button", { type: "button", class: "lk-btn" }, "Close");
+    const place = el(doc, "div", {});
+    dlg.append(el(doc, "header", { class: "lk-head" }, el(doc, "h2", { id: "lk-title" }, "Look and layout"), close),
+      el(doc, "p", { class: "lk-note" }, "These settings always draw in the Clear look, so they stay readable whatever you choose."), place);
+    close.addEventListener("click", () => dlg.close());
+    doc.body.append(dlg);
+    const win = doc.defaultView || globalThis, sys = system(win), record = await loadLook(shell);
+    applyLook(presetRecord("clear", sys.dark ? "dark" : "light"), dlg, sys);
+    settingsView(place, { record, shell, onChange: (r) => {
+      applyLook(r);
+      try { win.dispatchEvent(new win.CustomEvent("overture-look", { detail: r })); } catch { /* nothing listens */ }
+    } });
+  }
+  dlg.showModal();
+  return dlg;
+}
