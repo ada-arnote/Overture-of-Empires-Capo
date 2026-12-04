@@ -18,10 +18,11 @@ test("with no AI, one press of Advance plays the turn by the rules: no question 
   assert.doesNotMatch(tour, /first Advance asks/);
 });
 
-test("with no AI, Actions offers no ideas the rules ignore, and says plainly what needs an AI", () => {
+test("with no AI, Actions offers no ideas the rules ignore, and reads words in your own words by rule (rules version 8)", () => {
   const a = body("actions");
   assert.match(a, /if \(ai\) for \(const t of \["Strengthen the army\."/);
-  assert.match(a, /Writing actions in your own words needs an AI to read them/);
+  assert.match(a, /with no AI the rules read it at once/);
+  assert.match(a, /takeTyped\(state, geo\(\), t\)/);
   assert.match(a, /\.\.\.\(ai \? \[el\("h3", "Ideas"\), ideas\] : \[\]\)/);
 });
 

@@ -1,0 +1,327 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// More event cards (rules version 8), in the same form as the first deck in events.js: each told three ways, and
+// each plain result told two ways. None of them leads to another card; storylines live in arcs.js.
+export const MORE_CARDS = (C, ch, risk, any) => [
+  // ---- home affairs ----
+  C("railway", (x) => x.t >= 1, "the railway line", "A railway to {prov}", [
+    "A company asks for a state guarantee to lay a railway from {home} to {prov}. The surveyors are already in the hills.",
+    "Merchants in {prov} want a railway to {home}, and a company stands ready to build it if the state stands behind the loan.",
+    "The line to {prov} has been talked about for twenty years. Now a company says it will build it, with the state's guarantee.",
+  ], [
+    ch("Guarantee the loan", { t: -1, s: 1 }, ["{me} stands behind the railway company. Rails reach toward {prov}.", "The state guarantees the line to {prov}, and the first sleepers are laid within the month."]),
+    ch("Build it as a state line", { t: -1, m: 1 }, ["The railway to {prov} will belong to {me}. The ministers ride the first train out.", "{me} builds the line itself. The station in {home} gets a new clock and a brass band."]),
+    ch("Let the company find its own money", {}, ["The company goes looking for bankers, and the surveyors go home.", "Without the state behind it, the railway to {prov} stays on the maps."], true),
+  ]),
+  C("cholera", any, "the bad water", "Bad water in {home}", [
+    "Doctors in {home} trace a sickness to the old wells of the poorer quarters. They want new pipes, and soon.",
+    "A sickness spreads through the crowded streets of {home}. The doctors blame the water, and the water board blames the doctors.",
+    "Children in the lower town of {home} are falling ill. The wells there have not been cleaned in a generation.",
+  ], [
+    ch("Lay new pipes", { t: -1, s: 1 }, ["Trenches open across {home} and clean water follows. The sickness ebbs by autumn.", "{me} pays for new pipes in {home}. The doctors are thanked in a speech."]),
+    ch("Close the old wells", { s: -1 }, ["The old wells are sealed. People queue at the fountains in the square, and complain.", "Soldiers guard the closed wells of {home}. The sickness slows, and tempers rise."]),
+    ch("Wait for the report", { m: -1 }, ["A commission is formed to study the water of {home}. The sickness does not wait for it.", "{me} asks for a report. The papers count the sick each morning."], true),
+  ]),
+  C("prison", (x) => x.s <= 2, "the prison riot", "A riot in the prison of {prov}", [
+    "Prisoners in {prov} have seized a wing of the old fortress jail. They want food, light and a judge.",
+    "The guards of the prison in {prov} have been driven into the yard. The prisoners hold the keys.",
+    "Smoke rises over the fortress jail in {prov}. The men inside say they will talk only to someone from {home}.",
+  ], [
+    ch("Send someone to talk", { s: 1, m: -1 }, ["An official from {home} goes into the yard and comes out with a list of demands. Most are met.", "The prisoners in {prov} lay down their keys after a long night of talking."]),
+    risk("Storm the wing", 3, { m: 1 }, { s: -1, m: -1 }, ["The guards retake the prison in {prov} in an hour, and nobody dies.", "The storming of the prison in {prov} goes badly. The funerals are in the papers."]),
+    ch("Starve them out", { s: -1 }, ["The prison in {prov} is cut off. It takes eleven days, and the town remembers every one.", "The prisoners give up when the water runs out. The guards are not proud of it."], true),
+  ]),
+  C("heatwave", any, "the heatwave", "A summer of heat", [
+    "The heat has not broken in five weeks. Wells run low in {prov}, and the old suffer in the towns.",
+    "A burning summer has dried the streams of {prov}. Farmers watch the sky and pray.",
+    "It is the hottest summer anyone can remember. In {home}, the trams stop at noon.",
+  ], [
+    ch("Ration the water", { s: 1, m: -1 }, ["Water is rationed across {prov}. Nobody likes it, and everybody gets some.", "The taps run two hours a day in {prov}. It is enough, just."]),
+    ch("Bring water by train", { t: -1, s: 1 }, ["Water trains roll into {prov} day and night. The state pays the bill.", "Tank cars of water reach the towns of {prov}. People cheer them at the stations."]),
+    ch("Leave it to the weather", {}, ["The heat breaks in its own time, after a hard month in {prov}.", "{me} waits for rain. It comes late, but it comes."], true),
+  ]),
+  C("census2", (x) => x.m >= 1, "the language question", "A language for {prov}", [
+    "People in {prov} want their own tongue taught in the schools and spoken in the courts. Teachers in {home} are not sure.",
+    "A league in {prov} asks that the old language of the province be taught again. The petition has thirty thousand names.",
+    "In {prov}, children speak one language at home and another at school. Their parents want that to change.",
+  ], [
+    ch("Allow it in the schools", { s: 1, m: -1 }, ["The schools of {prov} may teach in the old tongue. The province is grateful.", "Teachers in {prov} unpack old grammars. The critics in {home} call it a slippery road."]),
+    ch("Keep one language for all", { m: 1, s: -1 }, ["{me} keeps one language in every school. In {prov}, people speak the old one more loudly.", "The petition from {prov} is refused. Its league holds a quiet march."]),
+    ch("Study the question", {}, ["A committee will study the matter of the language in {prov}, for a year or two.", "The question of {prov}'s language is sent to a committee, which meets on Thursdays."], true),
+  ]),
+  C("bridge", any, "the fallen bridge", "A bridge falls in {prov}", [
+    "The great bridge over the river in {prov} has fallen in a storm. A cart and its driver went with it.",
+    "Engineers warned for years about the old bridge in {prov}. Last night it fell into the river.",
+    "The bridge in {prov} is gone. Traffic between the two banks now goes forty miles round.",
+  ], [
+    ch("Rebuild it in stone", { t: -1, m: 1 }, ["A new stone bridge rises in {prov}. It will stand a hundred years.", "{me} rebuilds the bridge in {prov}, larger than before. The engineers are given medals."]),
+    ch("Put up a timber one", { s: 1 }, ["A timber bridge goes up in {prov} within weeks. It creaks, but it carries.", "Soldiers build a wooden bridge in {prov}. Traffic moves again by the end of the month."]),
+    ch("Run a ferry", { m: -1 }, ["A ferry crosses the river in {prov}. People wait an hour for it, and grumble.", "{me} hires a ferry in place of the bridge. The ferryman grows rich."], true),
+  ]),
+  C("police", (x) => x.s >= 1, "the police pay", "The police want more pay", [
+    "Police officers in {home} say their pay has not risen in eight years. They threaten to work to rule.",
+    "The constables of {home} have formed an association and sent a letter. It is polite, and it mentions a strike.",
+    "Officers in {home} are moonlighting as guards to make ends meet. Their chiefs want a raise for them.",
+  ], [
+    ch("Raise their pay", { t: -1, s: 1 }, ["The police of {home} get their raise. Their patrols are brisk again.", "{me} raises police pay. The association sends a letter of thanks."]),
+    ch("Refuse, and warn them", { m: 1, s: -1 }, ["The police are told that officers do not strike. Patrols slow down all the same.", "{me} refuses the raise. In {home}, the constables work exactly to rule."]),
+    ch("Promise a review", {}, ["A review of police pay is promised for next year. The association waits.", "The police are told their case will be heard. They have heard that before."], true),
+  ], { seat: "home" }),
+  // ---- money ----
+  C("lottery", (x) => x.t <= 2, "the state lottery", "A state lottery", [
+    "{person}, your {seat}, proposes a state lottery to fill the treasury. The churches are against it.",
+    "A lottery, says {person}, would raise money without a tax. The preachers say it would raise sin.",
+    "{person} brings a plan for a national lottery with a draw each month in {home}.",
+  ], [
+    ch("Start the lottery", { t: 1, m: -1, fav: { person: 1 } }, ["The first draw is held in {home}. Tickets sell out by noon.", "{me} runs a state lottery. The money comes in, and so do the sermons."]),
+    ch("Forbid it", { m: 1, fav: { person: -1 } }, ["{me} will have no lottery. The churches approve; {person} does not.", "The lottery plan is torn up in public. {person} keeps a copy."], true),
+  ], { seat: "treasury" }),
+  C("coinage", (x) => x.t <= 2, "the new coinage", "Clipping the coin", [
+    "{person}, your {seat}, suggests minting coins with a little less silver. Nobody, they say, would notice.",
+    "The mint could stretch the silver further. {person} says it would carry the treasury through the year.",
+    "A quiet change at the mint would pay the bills. {person} thinks it worth the risk.",
+  ], [
+    risk("Thin the coins quietly", 3, { t: 1 }, { m: -1, s: -1 }, ["The new coins pass from hand to hand, and nobody weighs them.", "A jeweller in {home} weighs the new coins and tells the papers. Prices rise at once."]),
+    ch("Keep the coin honest", { fav: { person: -1 } }, ["The coin of {me} stays as it was. {person} goes back to the ledgers.", "{me} will not touch the silver. {person} sighs, and looks for savings elsewhere."], true),
+  ], { seat: "treasury" }),
+  C("salt", any, "the salt tax", "The salt tax", [
+    "The old tax on salt is the most hated in {me}. Every household pays it, and the poorest pay most.",
+    "Pamphlets in {prov} call the salt tax a tax on tears. It also pays a tenth of the army.",
+    "Fishermen in {prov} cannot cure their catch for the price of salt. They ask for the tax to go.",
+  ], [
+    ch("Abolish it", { t: -1, s: 1 }, ["The salt tax is gone. Fishermen in {prov} drink to {me}.", "{me} ends the salt tax. The treasury feels the hole at once."]),
+    ch("Halve it", { m: 1 }, ["The salt tax is halved. Half the grumbling stops.", "{me} cuts the salt tax by half. It is called fair, mostly."]),
+    ch("Keep it", { s: -1 }, ["The salt tax stays. In {prov}, salt is smuggled in barrels of flour.", "{me} keeps the salt tax. The pamphlets get angrier."], true),
+  ]),
+  C("debtors", (x) => x.t <= 1, "the creditors", "The creditors call", [
+    "Banks that lent {me} money are uneasy. They want a plan for the debt, in writing.",
+    "The great banks have begun to sell the bonds of {me}. Their price is falling.",
+    "A letter from the bankers says, politely, that they would like to see the accounts of {me}.",
+  ], [
+    ch("Show them a hard budget", { t: 1, s: -1 }, ["{me} cuts spending to calm the banks. The bonds steady; the people do not.", "A hard budget is shown to the bankers. They smile; the unions do not."]),
+    ch("Borrow from {ally}", { t: 1, rel: { ally: -1 } }, ["{ally} lends {me} enough to quiet the banks, and lets it be known.", "{me} turns to {ally} for money. The loan is quick, and the lender is not shy about it."]),
+    ch("Tell them to wait", { m: -1 }, ["{me} tells the bankers to wait. They wait, and charge for it.", "The banks are told the accounts are not ready. The bonds fall again."], true),
+  ]),
+  C("tariff", any, "the tariff quarrel", "Cheap cloth from {rival}", [
+    "Cloth from {rival} is flooding the markets of {me}. The mills of {prov} are laying off workers.",
+    "The weavers of {prov} say they cannot match the prices of {rival}. They want a duty on its cloth.",
+    "Shops in {home} sell cloth from {rival} at half the price of our own. The mill towns are angry.",
+  ], [
+    ch("Put a duty on it", { t: 1, rel: { rival: -1 } }, ["{me} puts a duty on the cloth of {rival}. The mills of {prov} start up again.", "A tariff on {rival}'s cloth is passed. {rival} talks of a tariff of its own."]),
+    ch("Help the mills instead", { t: -1, s: 1 }, ["{me} pays the mills of {prov} to modernise. The trade with {rival} goes on.", "The weavers of {prov} get new looms from the state. Prices stay low."]),
+    ch("Let the market decide", { s: -1 }, ["The cloth of {rival} keeps coming. Two mills in {prov} close their doors.", "{me} does nothing about the cloth. The mill towns hold a meeting, and then another."], true),
+  ]),
+  // ---- culture and science ----
+  C("orchestra", (x) => x.t >= 2, "the opera house", "An opera house for {home}", [
+    "Patrons want a grand opera house in {home}, with the state paying half. Critics want the money spent on schools.",
+    "Architects have drawn an opera house of marble and glass for {home}. They need the state to say yes.",
+    "{home} has no great hall for music. A society of patrons wants to change that, with public money.",
+  ], [
+    ch("Pay half", { t: -1, m: 1 }, ["The opera house of {home} rises in marble. Its first night is a triumph.", "{me} pays half the opera house. The critics are invited to the opening, and come."]),
+    ch("Give the land, not the money", {}, ["The patrons get a plot of land in {home}. They will raise the rest themselves.", "{me} gives land for the opera house and no more. The patrons are a little disappointed."]),
+    ch("Spend it on schools", { s: 1, m: -1 }, ["The money goes to schools. The patrons call {me} a country of philistines.", "{me} builds schools in place of the opera house. The parents are pleased; the patrons are not."], true),
+  ]),
+  C("observatory", (x) => x.t >= 2, "the observatory", "Astronomers ask for a telescope", [
+    "The university of {home} wants the largest telescope ever built, on a mountain in {prov}.",
+    "Astronomers say a great telescope in the clear air of {prov} would make {me} famous among scientists.",
+    "A professor from {home} has lectured the cabinet about the stars for an hour. He wants a telescope.",
+  ], [
+    ch("Build the telescope", { t: -1, m: 1 }, ["The great telescope is built in {prov}. Its first photographs are printed on every front page.", "{me} pays for the telescope. Scientists from abroad come to see it."]),
+    ch("Ask {ally} to share the cost", { rel: { ally: 1 } }, ["{ally} and {me} build the telescope together. Its astronomers argue in two languages.", "The telescope in {prov} is a joint project with {ally}. The two flags fly over the dome."]),
+    ch("Not this year", {}, ["The astronomers are told to wait. They go back to their small telescopes.", "{me} has other things to pay for. The professor writes a sad letter to the papers."], true),
+  ]),
+  C("novel", any, "the banned novel", "A novel the censors dislike", [
+    "A novel set in {home} mocks the ministers and has sold out three times. The censors want it banned.",
+    "Everyone in {home} is reading a novel about a foolish government. The government has noticed.",
+    "The censors have marked forty pages of a bestselling novel. Its author, {fig}, says they missed the best ones.",
+  ], [
+    ch("Ban the book", { m: 1, s: -1, fig: "a novelist whose book was banned in {home}" }, ["The novel is banned. Copies sell under the counter at twice the price.", "{fig}'s novel is pulled from the shops. The author gives interviews to foreign papers."]),
+    ch("Let it be sold", { s: 1, m: -1 }, ["The novel stays in the shops. Ministers pretend not to have read it.", "{me} lets the book be. Its sales slow once it is no longer forbidden."], true),
+    ch("Invite the author to dinner", { m: 1, fig: "a novelist invited to dine with the government" }, ["{fig} dines with the government and is charming. The next book is kinder.", "The government invites {fig} to dinner. The papers are delighted; the censors are not."]),
+  ]),
+  C("vaccine", any, "the vaccine", "A new vaccine", [
+    "Doctors in {home} have a vaccine against the fever of the lowlands. They want to give it to every child.",
+    "A laboratory in {home} has made a vaccine that works. It costs money to make, and some parents fear it.",
+    "The fever that kills children in {prov} each summer may be beaten. The doctors have a vaccine and a plan.",
+  ], [
+    ch("Vaccinate every child", { t: -1, s: 1 }, ["Every child in {me} is vaccinated. The next summer, the fever ward in {prov} is almost empty.", "{me} pays for the vaccine. Queues of parents stretch around the clinics."]),
+    ch("Offer it to those who want it", { s: 1, m: -1 }, ["The vaccine is offered freely. Most parents take it; some loudly do not.", "Clinics in {prov} give the vaccine to those who ask. It is a start."]),
+    ch("Sell it abroad", { t: 1 }, ["{me} sells the vaccine to other countries. The laboratory becomes famous, and rich.", "The vaccine goes abroad first, for a good price. At home, people ask why."], true),
+  ]),
+  C("games", (x) => x.t >= 2, "the great games", "{me} could host the games", [
+    "{me} is invited to host the next great sporting games. Stadiums would rise in {home}, and so would the bills.",
+    "The committee of the great games wants {home}. The cabinet is split down the middle.",
+    "Hosting the games would put {me} before the whole world for a fortnight. It would also cost a fortune.",
+  ], [
+    ch("Host the games", { t: -1, m: 1 }, ["The games open in {home} to a roaring crowd. For two weeks, the world watches {me}.", "{me} hosts the games. The stadium is finished the night before the opening."]),
+    ch("Bid with {ally}", { t: -1, rel: { ally: 1 } }, ["{me} and {ally} host the games together. The flags fly side by side.", "The games are shared with {ally}. Each side claims the better stadium."]),
+    ch("Decline", {}, ["{me} declines the games. Another country takes them, and the bills.", "The invitation is turned down politely. Sports fans in {home} are glum."], true),
+  ]),
+  // ---- disasters ----
+  C("quake", any, "the earthquake", "An earthquake in {prov}", [
+    "An earthquake has shaken {prov} before dawn. Whole streets have fallen, and people sleep in the fields.",
+    "The ground in {prov} shook for a minute this morning. The old town is in ruins.",
+    "A great earthquake has struck {prov}. The telegraph lines are down, and the first news is grim.",
+  ], [
+    ch("Send everything", { t: -1, s: 1 }, ["Trains of tents, bread and doctors reach {prov}. The province will rebuild.", "{me} sends all it can to {prov}. Rebuilding begins before the dust has settled."]),
+    ch("Accept help from {ally}", { rel: { ally: 1 }, m: -1 }, ["Rescuers from {ally} dig in the ruins of {prov}. Some at home feel ashamed to need them.", "{ally} sends doctors and engineers to {prov}. The friendship between the two is warm again."]),
+    ch("Leave it to the province", { s: -1 }, ["{prov} digs itself out, slowly, and with bitterness.", "The help from {home} is small and late. {prov} will not forget it."], true),
+  ]),
+  C("fire", any, "the great fire", "Fire in {home}", [
+    "A fire has burned through the old quarter of {home} for two days. Thousands have lost their homes.",
+    "The wooden houses of {home}'s old market caught fire on Sunday. By Tuesday, the market was gone.",
+    "Smoke still hangs over {home}. The fire took the docks, the warehouses and half the old town.",
+  ], [
+    ch("Rebuild in brick", { t: -1, m: 1 }, ["{home} rebuilds its old quarter in brick and stone, with wide streets.", "{me} pays to rebuild in brick. The new quarter is handsome, and fireproof."]),
+    ch("House the homeless", { t: -1, s: 1 }, ["Camps and kitchens go up for those the fire left homeless. Nobody sleeps in the street.", "The homeless of {home} are housed in barracks and schools until spring."]),
+    risk("Blame arsonists", 3, { m: 1 }, { s: -1 }, ["Arrests are made, and {home} believes them. The anger has somewhere to go.", "The arrests convince nobody. The people of {home} blame the government instead."]),
+    ch("Let the owners rebuild", { s: -1 }, ["The landlords rebuild, slowly, and raise the rents.", "{home} rebuilds as its owners please. The poor move further out."], true),
+  ]),
+  C("locusts", any, "the locusts", "Locusts over {prov}", [
+    "A cloud of locusts has come down on the fields of {prov}. Farmers beat pans to drive them off.",
+    "The sky over {prov} went dark at noon. By evening, the locusts had eaten the wheat.",
+    "Locusts are crossing {prov} toward the richest farmland of {me}. They move a few miles a day.",
+  ], [
+    ch("Burn a firebreak", { t: -1, s: 1 }, ["Soldiers burn a wide strip ahead of the swarm. It turns, and the farms beyond are saved.", "A firebreak stops the locusts at the edge of {prov}. The burned fields are paid for."]),
+    ch("Pay for the lost crops", { t: -1, m: 1 }, ["The farmers of {prov} are paid for their crops. They will plant again in spring.", "{me} pays the farmers of {prov} what the locusts took."]),
+    ch("Let them pass", { s: -1 }, ["The locusts eat their way across {prov} and move on. The farmers are left with nothing.", "{me} waits for the swarm to leave. It leaves only stalks behind."], true),
+  ]),
+  C("mine2", any, "the mine disaster", "A mine collapses in {prov}", [
+    "A coal mine has collapsed in {prov}. Forty men are trapped below, and their families wait at the gate.",
+    "There was a roar under the hills of {prov} this morning. A mine has fallen in, with its shift inside.",
+    "Rescuers are digging toward miners trapped in {prov}. The owners say the mine was safe.",
+  ], [
+    risk("Dig them out", 3, { s: 1, m: 1 }, { s: -1 }, ["After four days, the miners of {prov} walk out into the light. The whole country cheers.", "The rescuers reach the miners too late. {prov} buries its dead."]),
+    ch("Try the owners", { m: 1, t: -1 }, ["The owners of the mine stand trial in {home}. New safety laws follow.", "{me} brings the mine owners to court. The other owners hire better engineers."]),
+    ch("Leave it to the company", { s: -1 }, ["The company runs the rescue its own way. The miners' union does not forgive it.", "{me} lets the company handle the mine. The funerals are paid for, and little else."], true),
+  ]),
+  // ---- the court ----
+  C("memoirs", any, "the memoirs", "A former minister writes", [
+    "A former minister is writing memoirs that will name names. {person}, your {seat}, is in several chapters.",
+    "A publisher in {home} has bought the memoirs of a fallen minister. {person} has heard what they say.",
+    "Pages of a forthcoming memoir are passed around {home}. They are unkind to {person}.",
+  ], [
+    ch("Buy the manuscript", { t: -1, fav: { person: 1 } }, ["The manuscript is bought and locked away. {person} breathes again.", "{me} pays for the memoirs never to appear. {person} is grateful, and in debt."]),
+    ch("Let it be published", { m: -1, fav: { person: -1 } }, ["The memoirs come out. {person} reads them at breakfast, and loses the appetite.", "The book is published, and {person} is the talk of {home} for all the wrong reasons."], true),
+    ch("Answer it in public", { m: 1 }, ["The government answers the memoirs point by point. The book is soon forgotten.", "{me} publishes a reply before the book is out. The memoirs land flat."]),
+  ]),
+  C("rivalry", any, "the rivalry at court", "{person} and {person2} compete", [
+    "{person} and {person2} both want the same new ministry building. Each has a plan, a model and friends.",
+    "There is room for one new department, and both {person} and {person2} want it.",
+    "{person} and {person2} each claim the credit for the last good year. The quarrel is spreading to their staff.",
+  ], [
+    ch("Give it to {person}", { fav: { person: 1, person2: -1 } }, ["{person} gets the new department. {person2} smiles thinly.", "{me} decides for {person}. {person2} begins keeping notes."]),
+    ch("Give it to {person2}", { fav: { person: -1, person2: 1 } }, ["{person2} gets the new department. {person} takes a long holiday.", "{me} decides for {person2}. {person} is silent in the next meeting."]),
+    ch("Split it between them", { m: -1 }, ["The department is split in two. Neither half works well.", "{person} and {person2} each get half. The corridors are full of messengers."], true),
+  ]),
+  C("portrait", (x) => x.m >= 2, "the portrait", "A portrait for the ministry", [
+    "The great hall of the ministry in {home} wants a portrait of the government. Painters have been asked.",
+    "A famous painter, {fig}, offers to paint the government for the great hall. The fee is famous too.",
+    "{fig}, a painter much admired in {home}, would like to paint the cabinet. The cabinet is flattered.",
+  ], [
+    ch("Commission {fig}", { t: -1, m: 1, fig: "a painter commissioned by the government" }, ["{fig}'s portrait hangs in the great hall. Visitors stand before it for a long time.", "The portrait by {fig} is unveiled in {home}. Even the critics like it."]),
+    ch("Choose a young painter", { s: 1 }, ["A young painter from {prov} gets the commission. The portrait is bold, and talked about.", "{me} gives the portrait to an unknown. The art schools are thrilled."]),
+    ch("No portrait", {}, ["The wall in the great hall stays bare. Some think that modest; some think it mean.", "{me} declines a portrait. There is work to do."], true),
+  ]),
+  C("bribe", (x) => x.m <= 3, "the bribe", "{person} is offered a bribe", [
+    "A contractor has offered {person}, your {seat}, a villa by the sea. {person} has told you, which is something.",
+    "{person} reports that a company wants the harbour contract badly enough to pay for it.",
+    "An envelope was left on {person}'s desk. {person} has brought it to you, unopened.",
+  ], [
+    ch("Praise them and prosecute", { m: 1, fav: { person: 1 } }, ["The contractor is charged. {person} is praised in public, and pleased.", "{me} makes an example of the contractor and a hero of {person}."]),
+    ch("Return it quietly", { fav: { person: 1 } }, ["The envelope goes back with a cold note. Nobody else hears of it.", "{person} returns the bribe, and the contractor bids honestly next time."], true),
+    ch("Keep the money for the treasury", { t: 1, m: -1, fav: { person: -1 } }, ["The money goes to the treasury, and the story to the papers. {person} is mortified.", "{me} keeps the bribe for the state. It is legal, just, and nobody likes it."]),
+  ]),
+  // ---- diplomacy ----
+  C("ambassador", any, "the rude ambassador", "The ambassador of {rival}", [
+    "The new ambassador of {rival} has called the government of {me} provincial, at a dinner, within earshot.",
+    "{rival}'s ambassador in {home} gave a speech about our roads, our food and our manners.",
+    "Diplomats in {home} are repeating what the ambassador of {rival} said about {me}. It was not kind.",
+  ], [
+    ch("Expel the ambassador", { m: 1, rel: { rival: -1 } }, ["The ambassador of {rival} is put on the night train home. {rival} is furious.", "{me} expels {rival}'s ambassador. The crowds in {home} approve."]),
+    ch("Complain to {rival}", { rel: { rival: 1 } }, ["{rival} recalls its ambassador quietly and sends a gentler one.", "A note to {rival} brings an apology and a new ambassador."]),
+    ch("Ignore it", { m: -1 }, ["The remarks are ignored. The ambassador makes more of them.", "{me} lets the remarks pass. The papers do not."], true),
+  ]),
+  C("treatyfair", any, "the trade fair", "A trade fair in {ally}", [
+    "{ally} holds a trade fair and offers {me} the best pavilion, if it fills it well.",
+    "Merchants of {me} want a great pavilion at the fair in {ally}. They want the state to pay for it.",
+    "The fair in {ally} is the largest in years. A pavilion for {me} would cost money and earn friends.",
+  ], [
+    ch("Build a great pavilion", { t: -1, rel: { ally: 1 } }, ["The pavilion of {me} is the talk of the fair. Orders follow.", "{me}'s pavilion in {ally} draws crowds. Its merchants come home with contracts."]),
+    ch("Let the merchants pay", { t: 1 }, ["The merchants build their own pavilion, and keep their own profits.", "A modest pavilion, paid for by the merchants, does modest business."]),
+    ch("Stay away", { rel: { ally: -1 } }, ["{me} has no pavilion at the fair. {ally} notices the empty space.", "The best pavilion goes to someone else. {ally} is cooler for a while."], true),
+  ]),
+  C("fishing", any, "the fishing grounds", "Boats of {rival} in our waters", [
+    "Fishing boats from {rival} have been working the grounds off {border}. Our fishermen want them chased off.",
+    "The fishermen of {border} say the boats of {rival} are taking their catch. They have rammed one.",
+    "Nets were cut off {border} last week. Each side blames the boats of the other.",
+  ], [
+    ch("Send gunboats", { m: 1, rel: { rival: -1 } }, ["Gunboats chase the boats of {rival} from the grounds off {border}. {rival} protests.", "{me} sends the navy to guard its fish. {rival} sends a sharp note."]),
+    ch("Agree a fishing line", { rel: { rival: 1 }, s: -1 }, ["{me} and {rival} draw a line across the sea. The fishermen of {border} say it is in the wrong place.", "A fishing treaty with {rival} keeps the peace. The fishermen of {border} grumble."]),
+    ch("Leave the fishermen to it", {}, ["The fishermen sort it out with fists and nets. Nobody drowns, this time.", "{me} stays out of it. The quarrel goes on, on the water."], true),
+  ], { needs: ["border"] }),
+  C("bordershots", (x) => x.m <= 3, "the shots at the border", "Shots near {border}", [
+    "Guards of {rival} fired over the heads of a shepherd near {border}. His flock ran into their side, and they kept it.",
+    "There was shooting at a post near {border} last night. Each side says the other fired first.",
+    "A patrol of {rival} came too close to {border}. Words were shouted, then shots.",
+  ], [
+    ch("Make it an incident", { incident: "rival" }, ["{me} takes the shooting at {border} up with {rival} as a formal matter.", "The shots near {border} become a diplomatic incident, and {rival} must answer."]),
+    ch("Reinforce the post", { t: -1, m: 1 }, ["More soldiers go to the post near {border}. The nights are quieter.", "{me} doubles the guard at {border}. {rival} does the same on its side."]),
+    ch("Let it pass", { m: -1 }, ["Nothing is said about the shots near {border}. The shepherd never gets his sheep back.", "{me} lets the shots pass. Guards on the other side grow bolder."], true),
+  ], { needs: ["border"] }),
+  C("claim", (x) => x.m >= 2, "the old map", "An old map of {border}", [
+    "Historians in {rival} have found an old map that puts {border} on their side of the line. Their press is excited.",
+    "{rival}'s papers print a map from two centuries ago. It shows {border} as theirs.",
+    "A professor in {rival} says {border} was always theirs, and has a map to prove it. Politicians there agree.",
+  ], [
+    ch("Print our own maps", { m: 1, rel: { rival: -1 } }, ["{me} prints older maps still, and better ones. The quarrel over {border} grows.", "Our historians answer {rival}'s with maps of their own. The papers love it."]),
+    ch("Offer to talk", { rel: { rival: 1 }, m: -1 }, ["{me} offers to talk about the old maps. {rival} is pleased; some at home call it weakness.", "Talks over the maps of {border} begin. They are mostly about tea."]),
+    ch("Ignore the maps", {}, ["{me} says nothing of the maps. In {rival}, the talk of {border} grows.", "The old map is ignored. {rival} keeps printing it."], true, ),
+    risk("Laugh it away", 3, { m: 1 }, { demand: "rival" }, ["The government of {me} jokes about the old map. Even in {rival}, people laugh.", "The joke falls flat in {rival}, which now demands {border} outright."]),
+  ], { needs: ["border"] }),
+  C("rivalstrike", any, "the strikes abroad", "Strikes in {rival}", [
+    "Workers in {rival} are on strike across the country. Their leaders ask {me} for help, quietly.",
+    "{rival} is shaken by strikes. Some in {home} say this is the moment to press it.",
+    "Strike leaders from {rival} have come to {home} looking for money and friends.",
+  ], [
+    risk("Fund the strikers in secret", 3, { hit: { rival: { s: -1 } } }, { rel: { rival: -1 }, m: -1 }, ["Money from {home} keeps the strikes in {rival} going for weeks.", "The money is traced to {home}. {rival} is outraged, and says so to everyone."]),
+    ch("Offer {rival} help", { rel: { rival: 1 }, t: -1 }, ["{me} offers {rival} grain for its striking towns. It is gratefully taken.", "{rival} accepts {me}'s help in its hour of trouble. It remembers."]),
+    ch("Stay out of it", {}, ["{me} stays out of {rival}'s troubles. They end on their own.", "The strikes in {rival} are its own affair. {me} watches."], true),
+  ]),
+  // ---- war ----
+  C("hospital", any, "the field hospitals", "The wounded from {foe}", [
+    "The hospitals behind the front against {foe} are full. Wounded men lie in corridors.",
+    "Nurses write from the front against {foe} that they have no bandages left.",
+    "Trains of wounded from the war with {foe} arrive in {home} every night.",
+  ], [
+    ch("Build field hospitals", { t: -1, s: 1 }, ["New hospitals open behind the front. The nurses have beds and bandages again.", "{me} pays for field hospitals. Fewer men die of their wounds."]),
+    ch("Call for volunteers", { m: 1 }, ["Thousands volunteer to nurse the wounded. The papers print their pictures.", "The call for nurses is answered across {me}. The hospitals fill with help."]),
+    ch("Make do", { s: -1 }, ["The hospitals make do. The letters from the front grow bitter.", "{me} has no money for hospitals. Families learn what that means."], true),
+  ]),
+  C("medal", any, "the hero", "A hero of the war", [
+    "Sergeant {fig} held a bridge against {foe} for two days with a handful of men. The country wants to thank him.",
+    "The story of {fig}, who carried six wounded men from the field under fire, is in every paper.",
+    "{fig} is the hero of the war with {foe}. The crowds want to see him in {home}.",
+  ], [
+    ch("Give him the highest medal", { m: 1, fig: "a hero of the war with {foe}" }, ["{fig} receives the highest medal in {home}. The crowds roar.", "{me} decorates {fig} in front of the whole cabinet. Recruitment doubles."]),
+    ch("Send him on a tour", { s: 1, fig: "a war hero who toured {me}" }, ["{fig} tours the towns of {me}, shaking hands. The war feels nearer, and better.", "{fig} speaks in every town square. People stand a little straighter."]),
+    ch("Keep him at the front", {}, ["{fig} stays with his men. He says that is where he belongs.", "The hero goes back to the front against {foe}. The papers move on."], true),
+  ]),
+  C("ceasefireday", any, "the holiday truce", "A truce for the holiday", [
+    "Soldiers of {me} and {foe} sang to each other across the lines last night. Officers on both sides want a truce for the holiday.",
+    "A message has come across the lines from {foe}: a truce for three days, for the holiday.",
+    "Along the front with {foe}, men have stopped shooting for the holiday. The generals want to know what to do.",
+  ], [
+    ch("Allow the truce", { s: 1, rel: { foe: 1 } }, ["The guns fall quiet for three days. The soldiers of {me} and {foe} trade bread and tobacco.", "A holiday truce holds along the front. Both sides return to their trenches a little gentler."]),
+    ch("Forbid it", { m: 1 }, ["The truce is forbidden. The guns start again at dawn.", "{me} will not stop the war for a holiday. The generals approve."], true),
+    risk("Attack during the truce", 3, { m: 1, rel: { foe: -1 } }, { m: -1, rel: { foe: -1 } }, ["The attack takes {foe} by surprise and gains ground.", "The attack during the truce fails, and {me} is called treacherous everywhere."]),
+  ]),
+  C("conscription", (x) => x.s >= 1, "the draft", "The army needs men", [
+    "The generals want more men for the war with {foe}. They ask for a draft of every man under thirty.",
+    "Volunteers for the war with {foe} have dried up. The army wants conscription.",
+    "The front against {foe} is thin. A draft would fill it, and empty the farms of {prov}.",
+  ], [
+    ch("Order the draft", { m: 1, s: -1 }, ["The draft is ordered. Young men leave {prov} in their thousands.", "{me} calls up its young men. The army is grateful; the mothers are not."]),
+    ch("Pay a bounty for volunteers", { t: -1 }, ["A bounty brings in enough volunteers. The treasury pays for each one.", "Volunteers come for the bounty. Some leave when it is spent."]),
+    ch("Hold the line with what we have", { m: -1 }, ["The army holds with what it has. The generals complain to anyone who listens.", "{me} refuses the draft. The front against {foe} is stretched thin."], true),
+  ]),
+];

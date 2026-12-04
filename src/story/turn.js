@@ -190,6 +190,7 @@ export function closeTurn(g, r, geo, actions) {
   remember(g, entry);
   try { noteYear(g, entry, geo); } catch { /* prose never stops a turn */ } // depth hook
   g.date = r.stop; g.turn++; g.actions = []; g.orders = [];
+  if (g.queue) { g.orders = [g.queue]; g.actions = [g.queue.text]; delete g.queue; } // arcs hook: an order of war a card put before the player, which they may remove
   return entry;
 }
 

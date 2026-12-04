@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Events with choices, by rule (rules version 7). No AI writes them and none is needed: a deck of authored cards,
 // each with a condition on what the rules keep, two or three choices and what each choice does.
+// Rules version 8 widens the deck to a hundred and more cards, each told in three or more ways (the text is drawn
+// from the seed when the card opens, and the result from the seed and the state when it is carried out: a second
+// sentence fits the gauge the answer moved and where it stood). Storylines run over several turns: an answer may
+// bring a follow-up card a few turns later (then, after), so a succession crisis, a spy affair or a border war
+// grows in three to five linked cards. Some of those cards reach land through the rules already in place: a
+// neighbour's demand for a province (crisis.js), a border incident (pressure.js), a push on another country's
+// gauges (state.js, and from there its unrest and risings, home.js), or an order of war put before the player for
+// the next turn, which they may remove. A card left unanswered never pushes a gauge below its second step.
 // The draw. At the end of a turn with no card open, the rules may open one: always at the end of the first turn,
 // then on half the turns (drawn from the game's seed). A card that follows from an answer comes next, with no draw;
 // a card with its own chance (a scheme at court) is tried before the rest. Among the cards whose condition holds
@@ -24,8 +32,13 @@ import { atWar, treatiesOf, turnKey, warsOf } from "./worldrules.js";
 import { beside } from "./pressure.js";
 import { nameFor } from "./names.js";
 import { seatsFor } from "./talk.js";
+import { demandAnswer, addMonths } from "./crisis.js";
+// rules version 8: more cards (deckcards.js), more ways to tell the first ones (decktexts.js), storylines (arcs.js)
+import { MORE_CARDS } from "./deckcards.js";
+import { TEXTS, SAIDS } from "./decktexts.js";
+import { ARCS } from "./arcs.js";
 
-export const EVENT = { chance: 50, rest: 15, kept: 60 };
+export const EVENT = { chance: 50, rest: 15, kept: 60, floor: 1 };
 const C = (id, when, short, title, text, choices, more = {}) => ({ id, when, short, title, text, choices, ...more });
 const ch = (label, fx, said, idle = false) => ({ label, fx, said, ...(idle ? { idle: true } : {}) });
 const risk = (label, diff, win, lose, said) => ({ label, risk: diff, win, lose, said }); // said: [when it works, when it fails]
@@ -264,16 +277,24 @@ export const DECK = [
     ch("Refuse the offer", { m: 1 }, "{me} refuses General {fig}'s offer. He returns to barracks, smiling.", true),
   ]),
 ];
+DECK.push(...MORE_CARDS(C, ch, risk, any), ...ARCS(C, ch, risk, any));
+// more ways to tell the first deck's cards and their results (deckmore.js): a card's text becomes a list
+for (const c of DECK) {
+  if (TEXTS[c.id]) c.text = [...[].concat(c.text), ...TEXTS[c.id]];
+  for (const [k, more] of Object.entries(SAIDS[c.id] || {})) { const x = c.choices[k]; if (x && !x.risk) x.said = [...[].concat(x.said), ...[].concat(more)]; }
+}
 const BY_ID = new Map(DECK.map((c) => [c.id, c]));
 export const cardOf = (id) => BY_ID.get(id) || null;
 
 const SLOTS = /\{(\w+)\}/g;
+const all = (t) => [].concat(t).flat().join(" ");
 const found = (text) => [...new Set(String(text).match(SLOTS) || [])].map((k) => k.slice(1, -1)).filter((k) => k !== "me" && k !== "home").map((k) => (k === "seat" ? "person" : k === "seat2" ? "person2" : k));
-const fxSlots = (fx = {}) => [...Object.keys(fx.rel || {}), ...Object.keys(fx.fav || {}), ...(fx.cause ? [fx.cause] : []), ...(fx.dismiss ? [fx.dismiss] : [])];
-const choiceSlots = (x) => [...new Set([...found(`${x.label} ${[].concat(x.said).join(" ")}`), ...fxSlots(x.fx), ...fxSlots(x.win), ...fxSlots(x.lose)])];
+const fxSlots = (fx = {}) => [...Object.keys(fx.rel || {}), ...Object.keys(fx.fav || {}), ...Object.keys(fx.hit || {}), ...(fx.cause ? [fx.cause] : []), ...(fx.dismiss ? [fx.dismiss] : []), ...(fx.demand ? [fx.demand, "border"] : []), ...(fx.incident ? [fx.incident, "border"] : []), ...(fx.war ? [fx.war] : [])];
+const choiceSlots = (x) => [...new Set([...found(`${x.label} ${all(x.said)}`), ...fxSlots(x.fx), ...fxSlots(x.win), ...fxSlots(x.lose)])];
 // the slots a card needs filled to come at all (its title, its text, and any it asks for), and all the slots it may use
-const NEEDS = new Map(DECK.map((c) => [c.id, [...new Set([...found(`${c.title} ${c.text}`), ...(c.needs || [])])]]));
+const NEEDS = new Map(DECK.map((c) => [c.id, [...new Set([...found(`${c.title} ${all(c.text)}`), ...(c.needs || [])])]]));
 const USES = new Map(DECK.map((c) => [c.id, [...new Set([...NEEDS.get(c.id), ...c.choices.flatMap(choiceSlots)])]]));
+const LEADS = new Set(DECK.filter((c) => c.choices.some((y) => [y.fx, y.win, y.lose].some((f) => f?.then))).map((c) => c.id));
 const filled = (x, k) => x[k] !== undefined && x[k] !== "";
 /** Whether a choice can be offered: every slot it names is filled (a partner to buy grain from, say). */
 export const canChoose = (c, k, x) => !!c.choices[k] && choiceSlots(c.choices[k]).every((s) => filled(x, s));
@@ -309,6 +330,33 @@ export function factsFor(g, geo, tk = turnKey(g)) {
 }
 
 /** The card's words with its slots filled: names of countries, provinces and people, never codes. */
+/** The words a card opened with: one of its texts, the one drawn when it opened. */
+export const textOf = (c, ev) => { const list = [].concat(c.text); return list[(ev?.v || 0) % list.length]; };
+/** One of a result's tellings, drawn from the seed: said may be a sentence or a list of them. */
+const tellOf = (said, key, seed) => { const list = [].concat(said); return list[hash32(seed, key) % list.length]; };
+
+// a second sentence for a result, fitted to what it moved and where that gauge stood: [effect, sign] -> {any, low, high}
+const CODA = {
+  "s+": { any: ["Shops open late again in {home}.", "The police have a quiet week.", "For now, people talk of other things."], low: ["After the troubles, the calm is welcome.", "It is a first steady step in a shaky year."], high: ["The country was calm already; now it is content."] },
+  "s-": { any: ["There is grumbling in the markets of {home}.", "The police double their patrols.", "Windows are broken in a few streets that night."], low: ["The country can bear little more of this.", "The streets were restless already, and this does not help."], high: ["The country is calm enough to bear it, for now."] },
+  "t+": { any: ["The treasury clerks allow themselves a smile.", "The money is counted twice and banked.", "The bankers of {home} take note."], low: ["It is the first good news the treasury has had in months."], high: ["The vaults of {home} are fuller than they have been in years."] },
+  "t-": { any: ["The treasury feels it.", "Somewhere a clerk crosses out a line in next year's budget.", "The bill comes due within the month."], low: ["The treasury was thin already; now it is thinner.", "The clerks warn there is little left to spend."], high: ["The treasury can afford it, this once."] },
+  "m+": { any: ["The papers of {home} are kind for once.", "The government's friends are louder this week.", "In the cafés of {home}, people nod."], low: ["Some who doubted the government begin to think again."], high: ["Even the opposition finds little to say."] },
+  "m-": { any: ["The opposition makes the most of it.", "The cartoonists of {home} have a busy week.", "Some of the government's friends go quiet."], low: ["Few now defend the government in public.", "Doubts that were whispered are now said aloud."], high: ["The government has goodwill to spend, and spends some of it."] },
+  "r+": { any: ["Diplomats on both sides call it a good week.", "A dinner is planned at an embassy.", "Letters between the capitals grow warmer."] },
+  "r-": { any: ["An ambassador is called in for an unhappy talk.", "The two capitals exchange stiff notes.", "Diplomats speak of a chill."] },
+  "f": { any: ["At court, people notice who was listened to.", "The council talks of little else that evening.", "Some at court take note, and say nothing."] },
+  "0": { any: ["Few outside the ministries notice.", "The matter is filed, and life goes on.", "The papers give it a paragraph."] },
+};
+/** The second sentence a result may have: drawn from the seed among those that fit, or none. */
+function codaOf(g, fx, key, me) {
+  const k = ["s", "t", "m"].find((n) => fx[n]), v = k ? gaugeOf(g, me, k) : 2;
+  const lead = k ? `${k}${fx[k] > 0 ? "+" : "-"}` : Object.values(fx.rel || {}).some(Boolean) ? (Object.values(fx.rel).reduce((a, b) => a + b, 0) >= 0 ? "r+" : "r-") : fx.fav ? "f" : "0";
+  const band = (fx[k] < 0 && v <= 1) || (fx[k] > 0 && v <= 1) ? "low" : v >= 3 ? "high" : "";
+  const pool = [...CODA[lead].any, ...((band && CODA[lead][band]) || [])], n = hash32(g.seed, `${key}:coda`) % (pool.length + 2);
+  return n < pool.length ? pool[n] : ""; // two in (pool + 2) results have no second sentence
+}
+
 export function fillCard(text, x, geo, g) {
   const seat = (k) => g.council?.seats?.[k];
   const nm = (c) => (c ? geo.name(c) : ""), v = { me: nm(x.me || g.player), foe: nm(x.foe), rival: nm(x.rival), ally: nm(x.ally), prov: geo.place(x.prov)?.name || "the provinces", border: geo.place(x.border)?.name || "the border", home: geo.town?.(x.home) || geo.place(x.home)?.name || "the capital",
@@ -320,9 +368,18 @@ export function fillCard(text, x, geo, g) {
 export function drawCard(g, geo) {
   if (g.mode === "citizen" || g.deck === false || !geo.holds(g.player)) return null;
   const tk = turnKey(g);
-  if (g.follow) { const c = cardOf(g.follow.id); return c ? { card: c, x: g.follow.x } : null; }
-  const x = factsFor(g, geo, tk), past = g.cards || [], rested = (c) => past.some(([id, t]) => id === c.id && g.turn - t < EVENT.rest);
-  const open = DECK.filter((c) => !c.only && !rested(c) && fits(c, x));
+  const x = factsFor(g, geo, tk);
+  // a follow-up comes when it is due, with no draw: the slots it kept (the same rival, the same adviser), and today's
+  // facts for any it did not; when a country it names holds no land now, or a slot cannot be filled, it is dropped
+  if (g.follow && (g.follow.at ?? 0) <= g.turn) {
+    const c = cardOf(g.follow.id), y = { ...x, ...g.follow.x, s: x.s, t: x.t, m: x.m, unrest: x.unrest, turn: x.turn, mode: x.mode };
+    const alive = ["foe", "rival", "ally"].every((k) => !g.follow.x[k] || geo.holds(g.follow.x[k])), seats = ["person", "person2"].every((k) => !g.follow.x[k] || g.council?.seats?.[g.follow.x[k]]);
+    if (c && alive && seats && NEEDS.get(c.id).every((k) => filled(y, k)) && offered(c, y).length >= 2) return { card: c, x: y };
+    delete g.follow;
+  }
+  const past = g.cards || [], rested = (c) => past.some(([id, t]) => id === c.id && g.turn - t < EVENT.rest);
+  // while a storyline waits for its next card, no card that would begin another is drawn
+  const open = DECK.filter((c) => !c.only && !rested(c) && !(g.follow && LEADS.has(c.id)) && fits(c, x));
   for (const c of open.filter((k) => k.push)) if (draw100(g.seed, `${tk}:event:push:${c.id}`) <= c.push) return { card: c, x };
   if (past.length && draw100(g.seed, `${tk}:event`) > EVENT.chance) return null;
   const plain = open.filter((c) => !c.push), card = plain.length ? plain[hash32(g.seed, `${tk}:event:pick`) % plain.length] : null;
@@ -339,9 +396,13 @@ export function fxWords(fx, ev, geo, g) {
   for (const k of ["s", "t", "m"]) if (fx[k]) out.push(`${GAUGE[k]} ${SIGNED(Math.sign(fx[k]))}`);
   for (const [slot, d] of Object.entries(fx.rel || {})) if (ev.x[slot]) out.push(`relations with ${geo.name(ev.x[slot])} ${SIGNED(d)}`);
   for (const [slot, d] of Object.entries(fx.fav || {})) out.push(`${fillCard(`{${slot}}`, ev.x, geo, g)}'s favour ${SIGNED(d)}`);
+  for (const [slot, gs] of Object.entries(fx.hit || {})) if (ev.x[slot]) for (const k of ["s", "t", "m"]) if (gs[k]) out.push(`${geo.name(ev.x[slot])}'s ${GAUGE[k]} ${SIGNED(Math.sign(gs[k]))}`);
   if (fx.cause && ev.x[fx.cause]) out.push(`a cause for war against ${geo.name(ev.x[fx.cause])}`);
+  if (fx.demand && ev.x[fx.demand]) out.push(`${geo.name(ev.x[fx.demand])} demands ${geo.place(ev.x.border)?.name || "a province"} of you`);
+  if (fx.incident && ev.x[fx.incident]) out.push(`a border incident with ${geo.name(ev.x[fx.incident])}`);
+  if (fx.war && ev.x[fx.war]) out.push(`an order of war on ${geo.name(ev.x[fx.war])} for next turn`);
   if (fx.dismiss) out.push(`${fillCard(`{${fx.dismiss}}`, ev.x, geo, g)} leaves your council`);
-  if (fx.then) out.push("more to come");
+  if (fx.then) out.push(fx.after > 1 ? "more to come, in a few turns" : "more to come");
   return out.join(", ") || "nothing changes";
 }
 
@@ -379,9 +440,31 @@ export function answerCard(g, k) {
 const clampFav = (n) => Math.max(-3, Math.min(3, n));
 const pairOf = (a, b) => [a, b].sort().join("|");
 /** Carry out a choice's effects. Returns {gauge, did}: gauge pushes for state.js, and the words for the receipt. */
-function apply(g, ev, fx, geo, to, why) {
+function apply(g, ev, fx, geo, to, why, idle = false) {
   const me = g.player, gauge = [], did = [], name = geo.name;
-  for (const k of ["s", "t", "m"]) if (fx[k]) gauge.push([me, k, Math.sign(fx[k]), why]);
+  // a card left unanswered never pushes a gauge below its second step (rules version 8)
+  for (const k of ["s", "t", "m"]) if (fx[k]) gauge.push([me, k, Math.sign(fx[k]), why, 4, idle ? EVENT.floor : 0]);
+  for (const [slot, gs] of Object.entries(fx.hit || {})) {
+    const c = ev.x[slot];
+    if (!c || c === me || !geo.known(c) || !geo.holds(c)) continue;
+    for (const k of ["s", "t", "m"]) if (gs[k]) { gauge.push([c, k, Math.sign(gs[k]), why]); did.push(`${name(c)}'s ${GAUGE[k]} ${gs[k] > 0 ? "rises" : "falls"} a step`); }
+  }
+  // land, through the rules already in place: a demand for a province, a border incident, an order of war for next turn
+  if (fx.demand) {
+    const c = ev.x[fx.demand], id = ev.x.border;
+    if (c && id && !g.crisis && geo.owner(id) === me && !atWar(g, me, c) && !demandAnswer(g, geo, c, me, id, to).no) {
+      const due = addMonths(to, 3); g.crisis = { a: c, b: me, id, since: to, due, by: "rules" };
+      did.push(`${name(c)} demands ${geo.place(id).name}, to be answered by ${due}`);
+    }
+  }
+  if (fx.incident) {
+    const c = ev.x[fx.incident], id = ev.x.border;
+    if (c && id && !g.incident && geo.owner(id) === me && !atWar(g, me, c) && geo.holds(c)) { g.incident = { from: c, id, since: to }; did.push(`a border incident with ${name(c)} at ${geo.place(id).name} waits for your answer`); }
+  }
+  if (fx.war) {
+    const c = ev.x[fx.war];
+    if (c && geo.holds(c) && !atWar(g, me, c)) { g.queue = { text: `Declare war on ${name(c)}.`, verb: "WAR", target: c, detail: "" }; did.push(`an order of war on ${name(c)} waits in your actions for next turn; remove it to hold back`); }
+  }
   for (const [slot, d] of Object.entries(fx.rel || {})) {
     const c = ev.x[slot];
     if (!c || !geo.known(c) || !geo.holds(c) || atWar(g, me, c)) continue;
@@ -401,7 +484,7 @@ function apply(g, ev, fx, geo, to, why) {
   if (fx.cause && ev.x[fx.cause] && geo.holds(ev.x[fx.cause])) { setCause(g, me, ev.x[fx.cause], `${cardOf(ev.id).short} in ${to.slice(0, 4)}`, to); did.push(`${name(me)} holds a cause against ${name(ev.x[fx.cause])}`); }
   if (fx.dismiss) { const hit = member(fx.dismiss); if (hit) { leave(g, hit[0], hit[1], "dismissed", to); did.push(`${hit[1].name} leaves your council`); } }
   if (fx.fig) { remember(g, { name: ev.x.fig, role: fillCard(fx.fig, ev.x, geo, g).slice(0, 40), country: me, line: cardOf(ev.id).title ? fillCard(cardOf(ev.id).title, ev.x, geo, g) : "" }); }
-  if (fx.then && cardOf(fx.then)) g.follow = { id: fx.then, x: ev.x };
+  if (fx.then && cardOf(fx.then)) g.follow = { id: fx.then, x: ev.x, at: g.turn + (fx.after || 0) };
   return { gauge, did };
 }
 /** An adviser leaves the council: resigned, dismissed, retired or dead. */
@@ -437,7 +520,9 @@ export function settleEvents(g, to, geo) {
         fx = band === "failed" ? x.lose : { ...x.win, ...(band === "costly" ? { t: (x.win.t || 0) - 1 } : {}) };
         said = x.said[band === "failed" ? 1 : 0];
       }
-      const r = apply(g, ev, fx, geo, to, why), words = [...["s", "t", "m"].filter((k2) => fx[k2]).map((k2) => `${GAUGE[k2]} ${SIGNED(Math.sign(fx[k2]))}`), ...r.did];
+      const idle = !Number.isInteger(ev.pick), key = `${turnKey(g)}:event:said:${c.id}:${k}`, coda = codaOf(g, fx, key, me);
+      said = `${tellOf(said, key, g.seed)}${coda ? ` ${coda}` : ""}`;
+      const r = apply(g, ev, fx, geo, to, why, idle), words = [...["s", "t", "m"].filter((k2) => fx[k2]).map((k2) => `${GAUGE[k2]} ${SIGNED(Math.sign(fx[k2]))}`), ...r.did];
       lines.push({ ok: true, country: me, text: `${name(me)}: "${fillCard(c.title, ev.x, geo, g)}": ${Number.isInteger(ev.pick) ? "chose" : "left unanswered, so"} ${label.toLowerCase()}${band ? `, ${band} (chance ${beat.chance}; drew ${beat.roll})` : ""}; ${words.join(", ") || "nothing changes"}`,
         ...(r.gauge.length ? { gauge: r.gauge } : {}), ...(beat ? { roll: beat } : {}), event: { how: "done", id: c.id, k, band, x: ev.x, said: fillCard(said, ev.x, geo, g) }, fact: ["card", me, c.short, label.toLowerCase()] });
     }
@@ -448,9 +533,9 @@ export function settleEvents(g, to, geo) {
       if (g.follow?.id === got.card.id) delete g.follow;
       const names = got.x.names || Object.fromEntries(["person", "person2"].filter((s) => got.x[s] && g.council?.seats?.[got.x[s]]).map((s) => [s, g.council.seats[got.x[s]].name]));
       const x = { ...pick(got.x, USES.get(got.card.id)), me, names };
-      g.event = { id: got.card.id, turn: g.turn, since: to, x };
+      g.event = { id: got.card.id, turn: g.turn, since: to, x, v: hash32(g.seed, `${turnKey(g)}:event:v:${got.card.id}`) % 840 };
       g.cards = [...(g.cards || []), [got.card.id, g.turn]].slice(-EVENT.kept);
-      lines.push({ ok: true, country: me, text: `${name(me)}: faces "${fillCard(got.card.title, x, geo, g)}"; answer it under Actions before the next turn ends`, event: { how: "open", id: got.card.id, x, said: fillCard(got.card.text, x, geo, g) } });
+      lines.push({ ok: true, country: me, text: `${name(me)}: faces "${fillCard(got.card.title, x, geo, g)}"; answer it under Actions before the next turn ends`, event: { how: "open", id: got.card.id, x, said: fillCard(textOf(got.card, g.event), x, geo, g) } });
     }
   }
   return lines;
@@ -462,7 +547,7 @@ const pick = (x, keys) => Object.fromEntries([...keys, "home"].filter((k) => x[k
 export function eventLines(g, geo) {
   const ev = g.event, c = ev && cardOf(ev.id);
   if (!c) return [];
-  return [`- An event card, kept by the rules: "${fillCard(c.title, ev.x, geo, g)}": ${fillCard(c.text, ev.x, geo, g)} The player answers it by card; the rules carry out the answer when the turn ends. Write the mood around it; never say how it ends.`];
+  return [`- An event card, kept by the rules: "${fillCard(c.title, ev.x, geo, g)}": ${fillCard(textOf(c, ev), ev.x, geo, g)} The player answers it by card; the rules carry out the answer when the turn ends. Write the mood around it; never say how it ends.`];
 }
 
 /** Cards from a save: a card that is in the deck, with slots that fit the map; what does not fit is dropped. */
@@ -481,8 +566,9 @@ export function keepEvents(s, known, isProvince) {
   const e = s.event, ex = e && typeof e === "object" && cardOf(e.id) && Number.isInteger(e.turn) && DATE.test(e.since || "") ? slots(e.x) : null;
   const f = s.follow, fx = f && typeof f === "object" && cardOf(f.id) ? slots(f.x) : null;
   return {
-    event: ex ? { id: e.id, turn: e.turn, since: e.since, x: ex, ...(Number.isInteger(e.pick) && canChoose(cardOf(e.id), e.pick, ex) ? { pick: e.pick } : {}) } : null,
-    follow: fx ? { id: f.id, x: fx } : undefined,
+    event: ex ? { id: e.id, turn: e.turn, since: e.since, x: ex, ...(Number.isInteger(e.v) && e.v >= 0 && e.v < 840 ? { v: e.v } : {}), ...(Number.isInteger(e.pick) && canChoose(cardOf(e.id), e.pick, ex) ? { pick: e.pick } : {}) } : null,
+    follow: fx ? { id: f.id, x: fx, ...(Number.isInteger(f.at) ? { at: f.at } : {}) } : undefined,
+    queue: s.queue && typeof s.queue === "object" && s.queue.verb === "WAR" && known(s.queue.target) && typeof s.queue.text === "string" ? { text: s.queue.text.slice(0, 120), verb: "WAR", target: s.queue.target, detail: "" } : undefined,
     ...(s.deck === false ? { deck: false } : {}),
     cards: (Array.isArray(s.cards) ? s.cards : []).filter((c) => Array.isArray(c) && cardOf(c[0]) && Number.isInteger(c[1])).slice(-EVENT.kept).map((c) => [c[0], c[1]]),
   };
