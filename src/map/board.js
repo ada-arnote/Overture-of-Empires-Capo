@@ -163,7 +163,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       if (s.kind === "tree") [[-0.36, 0.14, 0.95], [0.32, 0.22, 0.9], [0.02, -0.24, 1.2]].forEach(([x, y, k], n) => put(rnd(at, n) > 0.7 ? "oak" : "tree", at, x + (rnd(at, n + 3) - 0.5) * 0.14, y, k * (0.9 + rnd(at, n + 6) * 0.2), null, rnd(at, n) * 6));
       else if (["cairn", "farm", "fort", "gate", "well", "quay", "watch", "archive"].includes(s.kind)) put(s.kind === "watch" ? "tower" : s.kind, at, 0, 0, s.kind === "farm" ? 0.8 : 0.95);
       else if (s.kind === "tower") put("hall", at, 0, 0, 1.25, rgb);
-      else if (s.kind === "unit") put(`unit${Math.min(4, s.rank)}`, at, 0, 0.08, 1.02 + s.rank * 0.05, rgb, s.rank === 3 ? -0.5 : 0, s.tired ? 0.66 : 1);
+      else if (s.kind === "unit") { if (!reading.figures) put(`unit${Math.min(4, s.rank)}`, at, 0, 0.08, 1.02 + s.rank * 0.05, rgb, s.rank === 3 ? -0.5 : 0, s.tired ? 0.66 : 1); }
       else if (s.kind === "army") {
         if (s.fort) put("wall", at, 0, 0, 0.82);
         if (s.cap) put("castle", at, -0.62, -0.5, 0.8, rgb);
@@ -226,7 +226,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     if (swing && zoom !== 1 && !swing.keep) { zoom = 1; }
     if (swing) {
       const k = Math.min(1, (t - swing.t) / 420), e = ease(k);
-      cam.set({ tilt: swing.a.tilt + (L.tilt - swing.a.tilt) * e, yaw: swing.a.yaw + (L.yaw - swing.a.yaw) * e, q: swing.a.q + (near() - swing.a.q) * e });
+      cam.set({ tilt: swing.a.tilt + (swing.lean - swing.a.tilt) * e, yaw: swing.a.yaw + (L.yaw - swing.a.yaw) * e, q: swing.a.q + (near() - swing.a.q) * e });
       cam.fit(ends, 14);
       base = cam.s;
       if (swing.keep) { cam.s = base * swing.keep.zoom; cam.cx = swing.keep.cx; cam.cy = swing.keep.cy; } // layout hook (p12-layout): a change of look keeps the view
@@ -259,13 +259,18 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     ctx.beginPath(); ctx.ellipse(x + h * 0.08, y, h * 0.34, h * 0.13, 0, 0, 7); ctx.fillStyle = "rgba(12,9,7,.42)"; ctx.fill();
     if (s.now) { ctx.beginPath(); ctx.ellipse(x, y, h * 0.42, h * 0.17, 0, 0, 7); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(238,243,248,.95)"; ctx.stroke(); }
     ctx.save(); ctx.translate(x, y); ctx.scale(h, h);
+    const c = s.rgb, d = s.tired ? 0.72 : 1, ink = "rgba(20,15,12,.95)", pale = `rgb(${c.map((v) => Math.round(Math.min(255, v * 1.2 + 40) * d))})`;
+    // each rank its own outline, behind the pawn: a guard's shield, a captain's spear and pennant, a marshal's banner (and crown)
+    ctx.lineJoin = "round";
+    if (s.rank >= 3) { ctx.beginPath(); ctx.moveTo(-0.36, 0.02); ctx.lineTo(-0.36, -1.22); ctx.lineWidth = 0.07; ctx.strokeStyle = ink; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-0.36, -1.22); ctx.lineTo(s.rank >= 4 ? -0.86 : -0.72, s.rank >= 4 ? -1.08 : -1.12); ctx.lineTo(-0.36, s.rank >= 4 ? -0.92 : -1.0); ctx.closePath(); ctx.fillStyle = pale; ctx.fill(); ctx.lineWidth = 2.4 / h; ctx.stroke(); }
     ctx.beginPath(); ctx.moveTo(-0.27, 0); ctx.quadraticCurveTo(-0.25, -0.34, -0.17, -0.58); ctx.lineTo(-0.1, -0.62); ctx.arc(0, -0.8, 0.19, 2.1, 7.32); ctx.lineTo(0.17, -0.58); ctx.quadraticCurveTo(0.25, -0.34, 0.27, 0); ctx.closePath();
-    ctx.lineWidth = 3.2 / h; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(20,15,12,.95)"; ctx.stroke();
-    const g = ctx.createLinearGradient(-0.28, 0, 0.3, 0), c = s.rgb, d = s.tired ? 0.72 : 1;
+    ctx.lineWidth = 3.2 / h; ctx.strokeStyle = ink; ctx.stroke();
+    const g = ctx.createLinearGradient(-0.28, 0, 0.3, 0);
     g.addColorStop(0, `rgb(${c.map((v) => Math.round(Math.min(255, v * 1.45 + 30) * d))})`); g.addColorStop(1, `rgb(${c.map((v) => Math.round(v * 0.62 * d))})`);
     ctx.fillStyle = g; ctx.fill();
     ctx.fillStyle = s.tired ? "#cfc4aa" : "#fff6dd"; ctx.strokeStyle = "rgba(20,15,12,.9)"; ctx.lineWidth = 1.2 / h;
     for (let i = 0; i < Math.min(3, s.rank); i++) { ctx.beginPath(); ctx.rect(-0.14, -0.2 - i * 0.14, 0.28, 0.085); ctx.fill(); ctx.stroke(); }
+    if (s.rank >= 2) { ctx.beginPath(); ctx.moveTo(0.14, -0.5); ctx.lineTo(0.46, -0.5); ctx.lineTo(0.46, -0.24); ctx.quadraticCurveTo(0.44, -0.06, 0.3, 0.02); ctx.quadraticCurveTo(0.16, -0.06, 0.14, -0.24); ctx.closePath(); ctx.fillStyle = pale; ctx.fill(); ctx.lineWidth = 2.6 / h; ctx.strokeStyle = ink; ctx.stroke(); ctx.beginPath(); ctx.moveTo(0.3, -0.46); ctx.lineTo(0.3, -0.04); ctx.moveTo(0.18, -0.3); ctx.lineTo(0.42, -0.3); ctx.lineWidth = 1.8 / h; ctx.stroke(); }
     if (s.rank >= 4) { ctx.beginPath(); [[-0.17, -0.96], [-0.17, -1.12], [-0.08, -1.03], [0, -1.15], [0.08, -1.03], [0.17, -1.12], [0.17, -0.96]].forEach(([u, v], i) => ctx[i ? "lineTo" : "moveTo"](u, v)); ctx.closePath(); ctx.fillStyle = "#ffd76a"; ctx.fill(); ctx.stroke(); }
     ctx.restore();
   }
@@ -326,15 +331,6 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       ctx.fill("evenodd");
       ctx.lineWidth = 1; ctx.strokeStyle = bright ? `rgba(252,247,234,${0.4 * k.seen})` : `rgba(20,16,14,${0.4 * k.seen})`; ctx.stroke();
     });
-    const inked = []; // reading hook (p10-reading): where the lands' names lie, for the places' names to keep clear of
-    for (const l of labels) { // names printed on the map
-      cam.projectTo(l.at[0], l.at[1], unit());
-      const px = Math.max(11, Math.min(30, size * 0.62));
-      ctx.font = `italic 600 ${px}px "Palatino Linotype",Palatino,Georgia,serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-      if (!l.sea) { ctx.lineWidth = px * 0.22; ctx.strokeStyle = "rgba(252,245,222,.62)"; ctx.strokeText(l.text, cam.px, cam.py); }
-      ctx.fillStyle = l.sea ? "rgba(244,236,210,.92)" : "rgba(40,26,18,.86)"; ctx.fillText(l.text, cam.px, cam.py);
-      if (reading.places) { const w = ctx.measureText(l.text).width / 2 + 2; inked.push({ x0: cam.px - w, x1: cam.px + w, y0: cam.py - px * 0.6, y1: cam.py + px * 0.6 }); }
-    }
     for (const [a, b] of lines) { // crossings over water
       cam.projectTo(a[0], a[1], 0.6 * unit()); const x = cam.px, y = cam.py; cam.projectTo(b[0], b[1], 0.6 * unit());
       ctx.setLineDash([7, 6]); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(250,240,214,.8)"; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cam.px, cam.py); ctx.stroke(); ctx.setLineDash([]);
@@ -402,7 +398,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     }
     for (const s of spots) if (s.kind === "dot" && !numbered.has(s.at)) { // a numbered hex is ringed round its number instead
       cam.projectTo(m.mid[s.at][0], m.mid[s.at][1], show[s.at].top * unit());
-      const held = spots.some((x) => x.at === s.at && (x.kind === "unit" || x.kind === "tower" || x.kind === "army")), r = size * (held ? 0.62 : s.small ? 0.1 : 0.15);
+      const held = spots.some((x) => x.at === s.at && (x.kind === "unit" || x.kind === "tower" || x.kind === "army")), r = size * (held ? 0.62 : s.small ? 0.1 : reading.figures ? 0.24 : 0.15); // reading.figures (Fable): a step played on the map is lit large
       ctx.beginPath(); ctx.ellipse(cam.px, cam.py, r, r * flat, 0, 0, 7);
       if (held) { ctx.lineWidth = 5; ctx.strokeStyle = "rgba(24,20,18,.55)"; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(238,243,248,.95)"; ctx.stroke(); continue; }
       ctx.fillStyle = "rgba(238,243,248,.95)"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(24,20,18,.8)"; ctx.stroke();
@@ -427,8 +423,21 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     }
     const taken = lay.size ? spread([...lay].sort(([a], [b]) => (b.now ? 1 : 0) - (a.now ? 1 : 0) || (b.count || 0) - (a.count || 0)).map(([, v]) => v), cam.W, cam.H) : [];
     for (const p of lay.values()) if (p.moved) tie(ctx, p.ax, p.ay, p.x, p.y);
+    // the lands' names, laid out after the plates: a name that would sit under a number moves just above or below it, or a little aside
+    const inked = [], px = Math.max(11, Math.min(30, size * 0.62)), font = `italic 600 ${px}px "Palatino Linotype",Palatino,Georgia,serif`;
+    ctx.font = font;
+    const named = labels.map((l) => { cam.projectTo(l.at[0], l.at[1], unit()); const w = ctx.measureText(l.text).width / 2 + 2, h = px * 0.6; return { l, it: { x: cam.px, y: cam.py, l: w, r: w, t: h, b: h, spots: [[0, 0], [0, -2.1 * h], [0, 2.1 * h], [-w * 0.6, 0], [w * 0.6, 0], [0, -3.6 * h], [0, 3.6 * h]] } }; });
+    spread(named.map((n) => n.it), cam.W, cam.H, taken);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    for (const { l, it } of named) { // names printed on the map
+      ctx.font = font;
+      if (!l.sea) { ctx.lineWidth = px * 0.22; ctx.strokeStyle = "rgba(252,245,222,.62)"; ctx.strokeText(l.text, it.x, it.y); }
+      ctx.fillStyle = l.sea ? "rgba(244,236,210,.92)" : "rgba(40,26,18,.86)"; ctx.fillText(l.text, it.x, it.y);
+      if (reading.places) inked.push({ x0: it.x - it.l, x1: it.x + it.r, y0: it.y - it.t, y1: it.y + it.b });
+    }
     for (const { s, x, y, k } of stand) {
       if (on) { // the piece is a model: the page adds what must stay sharp, its number on a plate above it, and the owner's sign
+        if (s.kind === "unit" && reading.figures) { const H = Math.max(36, size * (0.86 + s.rank * 0.12) * k), foot = y + size * 0.24 * flat; ctx.beginPath(); ctx.ellipse(x, foot, H * 0.4, H * 0.16, 0, 0, 7); ctx.fillStyle = "rgba(246,238,219,.92)"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(20,15,12,.85)"; ctx.stroke(); figure(s, x, foot, H); if (s.ready) flag(ctx, x + H * 0.06, foot - H * 1.0, Math.min(28, Math.max(18, H * 0.5)), "ready"); continue; } // reading.figures: units drawn as the Flat look draws them, larger, in every look
         if (s.kind === "unit") {
           if (s.now) { ctx.beginPath(); ctx.ellipse(x, y + size * 0.08 * flat, size * 0.36 * k, size * 0.36 * k * flat, 0, 0, 7); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(238,243,248,.95)"; ctx.stroke(); }
           if (s.ready) { cam.projectTo(m.mid[s.at][0] + R3 * 0.16, m.mid[s.at][1] + R3 * 0.08, show[s.at].top * unit() + R3 * look3.scale * cam.s * (0.92 + s.rank * 0.05)); flag(ctx, cam.px, cam.py, Math.min(28, Math.max(18, size * 0.42 * k)), "ready"); } // reading hook (p10-reading)
@@ -478,7 +487,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     const { least = 0, tall = false, at = -1, phone, ...room } = (asked = free); // phone: the shell's word to a game's own board, not the camera's
     const kept = zoom > 1 && zoom !== rest ? [cam.cx, cam.cy] : null; // hook (Inch lane, p8): a view zoomed away from its opening keeps its middle when the panels change size
     cam.set({ W: host.clientWidth || 1, H: host.clientHeight || 1, left: 0, right: 0, top: 0, bottom: 0, ...room });
-    cam.set({ tilt: L.tilt, yaw: L.yaw, q: near() });
+    cam.set({ tilt: leanOf(L), yaw: L.yaw, q: near() });
     cam.fit(ends, 14);
     base = cam.s; staged = false; home = [cam.cx, cam.cy];
     const was = rest, fx = cam.cx, fy = cam.cy, clamp = (z) => Math.max(1, Math.min(7, z));
@@ -494,6 +503,18 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     under.style.width = over.style.width = cam.W + "px";
     under.style.height = over.style.height = cam.H + "px";
     redraw();
+  }
+  /**
+   * The tilt a look takes in the room it has: its own, or less, down to half, when the board is much wider than the room is tall,
+   * so that a wide map stands up into the height it would leave empty (Brass and Banners' world at 1280 by 800). Changes the camera.
+   */
+  function leanOf(look) {
+    const room = cam.H - cam.top - cam.bottom - 28, tall = (t) => { cam.set({ tilt: t, yaw: look.yaw, q: look.near / Math.max(cam.H, cam.W * 0.8) }); cam.fit(ends, 14); const b = extent(); return b.bottom - b.top; };
+    if (!look.tilt || look.yaw || tall(look.tilt) >= room * 0.8) return look.tilt;
+    let lo = look.tilt * 0.5, hi = look.tilt;
+    if (tall(lo) < room * 0.9) return lo;
+    for (let i = 0; i < 10; i++) { const t = (lo + hi) / 2; if (tall(t) >= room * 0.9) lo = t; else hi = t; }
+    return lo;
   }
   /** How many pixels apart two neighbouring places are drawn at the far (top) edge of the free part, where they are smallest. */
   function across() {
@@ -598,7 +619,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     zoom(f) { touched(); zoomed(f ? zoom * f : rest); if (!f) centre(asked.at ?? -1); }, pan(dx, dy) { touched(); if (zoom > 1) slide((dx * m.w) / zoom, (dy * m.h) / zoom); }, on(what, f) { (listeners[what] ||= []).push(f); },
     centre, come, // layout hook (p12-layout): rule 2 of the camera policy; bounds, where the whole board lies on the screen now
     get bounds() { return extent(); },
-    setLook(name) { if (!LOOKS[name]) return; const a = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q }, keep = zoom > 1 ? { zoom, cx: cam.cx, cy: cam.cy } : null; lookName = name; L = LOOKS[name]; glide = null; if (calm()) { layout(asked); restore(keep); for (const c of [under, over]) c.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return; } swing = { t: performance.now(), a, keep }; redraw(); }, // layout hook (p12-layout): keep, the view it had
+    setLook(name) { if (!LOOKS[name]) return; const a = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q }, keep = zoom > 1 ? { zoom, cx: cam.cx, cy: cam.cy } : null; lookName = name; L = LOOKS[name]; glide = null; if (calm()) { layout(asked); restore(keep); for (const c of [under, over]) c.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return; } const was = { tilt: cam.tilt, yaw: cam.yaw, q: cam.q, s: cam.s, cx: cam.cx, cy: cam.cy }, lean = leanOf(L); cam.set(was); swing = { t: performance.now(), a, keep, lean }; redraw(); }, // layout hook (p12-layout): keep, the view it had
     /** Seat patterns over owned land, so colour is never the only sign of whose it is. */
     patterns(on) { pat = !!on; redraw(); },
     /** "system" (the default) follows the system's reduced-motion wish, "reduced" and "full" override it. */

@@ -10,6 +10,7 @@ import { settings } from "./shell.js";
 import { voice } from "./sound.js";
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
+let spree = { turn: "", n: 0 }; // the fights of the bot turn being told, to tell the later ones briefly
 let ends = 0, run = null, walkIn = 0, gate = { m: null, at: -1 }; // p12: when the moment being told is over; the fight being thrown, and when its army walks in; where the toll gate stood
 const PALE = [206, 196, 170], GOODS = [[226, 196, 96], [176, 208, 216], [196, 120, 82], [228, 226, 214]], GOLD = [226, 184, 92];
 const still = () => document.documentElement.classList.contains("still");
@@ -30,7 +31,7 @@ function room(b) {
 
 /** Will motion play for a move? Not with motion reduced, not behind the title, not when bots are hurried or set to instant. */
 export function moving(T, person = T.human?.()) {
-  if (still() || T.demo || T.hurry || T.catching) return false;
+  if (still() || T.demo || T.hurry || T.brisk || T.catching) return false; // brisk: the rest of a bot's long turn (table.js)
   if (!person && settings.speed === "instant") return false;
   return !!T.board?.moving;
 }
@@ -105,11 +106,17 @@ export function bannersDice(T, e, tieBoth) {
   if (!b || !moving(T, person)) return false;
   ready().drop("fight");
   b.release?.();
-  const f = pace(person), p = T.match.position, per = losses(e, tieBoth), n = e.rolls.length, first = Math.max(0, n - 8), m = n - first;
+  const p = T.match.position, per = losses(e, tieBoth), n = e.rolls.length;
+  // a bot's turn is told more briefly as it goes on: its first two fights with their last few throws, later ones by the
+  // last throw alone and quicker, so a turn of many fights stays short. Fast shows each bot fight by its last throw.
+  if (spree.turn !== `${p.round}/${e.seat}`) spree = { turn: `${p.round}/${e.seat}`, n: 0 };
+  const told = person ? 0 : ++spree.n, fast = !person && settings.speed === "fast";
+  const keep = person ? 8 : fast || told > 2 ? 1 : 4, f = person ? 1 : fast ? 0.5 : told > 6 ? 0.5 : told > 2 ? 0.7 : 1;
+  const first = Math.max(0, n - keep), m = n - first, rest = person ? 500 : 150;
   const aRgb = rgbOf(e.seat), dRgb = rgbOf(e.was), S = big(b, 0.075, 30, 58);
   let a = p.str[e.from] + e.lost.attacker + (e.won ? 1 : 0), d = e.won ? e.lost.defender : p.str[e.to] + e.lost.defender;
   for (let j = 0; j < first; j++) { a -= per[j][0]; d -= per[j][1]; }
-  const a0 = a, d0 = d, roll0 = 620 * f, step = m > 1 ? clamp(2600 / m, 330, 560) * f : 0, rollK = Math.min(step * 0.7, 340 * f);
+  const a0 = a, d0 = d, roll0 = 620 * f, step = m > 1 ? (person ? clamp(2600 / m, 330, 560) : clamp(1500 / m, 300, 440)) * f : 0, rollK = Math.min(step * 0.7, 340 * f);
   const start = (j) => (j ? roll0 + 160 * f + (j - 1) * step : 0), landAt = (j) => start(j) + (j ? rollK : roll0), E = landAt(m - 1);
   const seen = room(b), mid = () => { const x = b.place(e.from), y = b.place(e.to), v = seen; return { x: clamp(lerp(x.x, y.x, 0.62), v.x - v.w / 2 + S * 2.2, v.x + v.w / 2 - S * 2.2), y: clamp(lerp(x.y, y.y, 0.62) - S * 1.1, v.y - v.h / 2 + S * 1.6, v.y + v.h / 2 - S * 1.6) }; };
   const lay = (k, cnt) => (_, i) => () => { const c = mid(); return { x: c.x + (i - (cnt - 1) / 2) * S * 1.18, y: c.y + (k ? 0.62 : -0.62) * S }; };
@@ -132,7 +139,7 @@ export function bannersDice(T, e, tieBoth) {
   layer.add(Object.assign(tally((i) => b.place(i), e.to, { rgb: dRgb, start: d0, steps: dSteps, ms: tail }), { tag: "fight" }));
   queueMicrotask(() => { b.hold([e.from], tail, ["army"]); b.hold([e.to], e.won ? go + 440 * f : tail, ["army"]); if (b.solid) b.hold([e.to], E + 1000 * f, ["model"]); });
   run = { to: e.to, go, times, f };
-  mark(e.won ? go + 440 * f + 500 : tail + 300); // a capture holds the game half a second more before a bot moves on
+  mark(e.won ? go + 440 * f + rest : tail + rest * 0.6); // a capture holds the game a moment more before a bot moves on (half a second after a person's)
   return true;
 }
 

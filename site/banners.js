@@ -131,7 +131,7 @@ function onMap(T, e) {
 /** The battle record: every fight of the game counted again from its seed and moves, so a game opened from a save has it too. */
 function record(T) {
   const m = T.match, again = createMatch(banners, { seed: m.seed, options: m.options, salts: m.salts }), seats = m.options.seats;
-  const rows = Array.from({ length: seats }, () => ({ faces: [0, 0, 0, 0, 0, 0, 0], dice: 0, fights: 0, won: 0, taken: 0, gone: 0, struck: 0, fallen: 0, luck: 0 }));
+  const rows = Array.from({ length: seats }, () => ({ faces: [0, 0, 0, 0, 0, 0, 0], dice: 0, throws: 0, fights: 0, won: 0, taken: 0, gone: 0, struck: 0, fallen: 0, luck: 0 }));
   let bold = null;
   for (const move of m.list) {
     const p = again.position;
@@ -146,13 +146,16 @@ function record(T) {
       for (const [A, D] of e.rolls) {
         const [a, d] = meet(A, D, how), [ea, ed] = fair(A.length, D.length, how), swing = 1000 * (d - a) - (ed - ea); // how far the throw went the attacker's way, past what the odds give
         for (const v of A) { me.faces[v]++; me.dice++; }
-        me.luck += swing;
-        if (you) { for (const v of D) { you.faces[v]++; you.dice++; } you.luck -= swing; }
+        me.luck += swing; me.throws++;
+        if (you) { for (const v of D) { you.faces[v]++; you.dice++; } you.luck -= swing; you.throws++; }
       }
     }
   }
   return { rows, bold };
 }
+// p49: luck is told for every 100 throws a player was in. Its sum over a whole game grows with the number of throws (a long
+// four-player game reached -86 and +90 over about a thousand throws each, which is ordinary chance but read as rigged)
+const per100 = (r) => (r.throws ? (r.luck * 100) / r.throws : 0);
 const signed = (n) => { const v = Math.round(n / 100) / 10; return v > 0 ? `+${v.toFixed(1)}` : v < 0 ? `−${Math.abs(v).toFixed(1)}` : "0.0"; };
 function grid(head, rows, label) {
   const box = el("div", undefined, "ranks"), t = el("table"), tr = el("tr");
@@ -166,8 +169,8 @@ function grid(head, rows, label) {
 function tally(T) {
   const { rows } = record(T), box = el("div");
   if (!rows.some((r) => r.dice)) { box.append(el("p", "No dice have been thrown yet.")); return box; }
-  box.append(grid(["Player", "Dice", "1", "2", "3", "4", "5", "6", "Average", "Luck"], rows.map((r, s) => [NAMES[s], r.dice, ...r.faces.slice(1), r.dice ? (r.faces.reduce((n, c, v) => n + c * v, 0) / r.dice).toFixed(2) : "", signed(r.luck)]), "Every die thrown"),
-    el("p", "A fair die averages 3.50. Luck is the strength your dice won or saved beyond what the odds give: above zero the dice ran your way, below zero against you. The same seed and moves always throw the same dice."));
+  box.append(grid(["Player", "Dice", "1", "2", "3", "4", "5", "6", "Average", "Luck"], rows.map((r, s) => [NAMES[s], r.dice, ...r.faces.slice(1), r.dice ? (r.faces.reduce((n, c, v) => n + c * v, 0) / r.dice).toFixed(2) : "", signed(per100(r))]), "Every die thrown"),
+    el("p", "A fair die averages 3.50. Luck is the strength your dice won or saved beyond what the odds give, for every 100 throws you were in: above zero the dice ran your way, below zero against you. Most players end a game within 10 of zero. The same seed and moves always throw the same dice."));
   return box;
 }
 
@@ -250,7 +253,7 @@ const T = createTable({
   roundText: (p) => (p.points ? `Round ${Math.min(p.round, p.rounds)} of ${p.rounds}` : ""),
   report(T) {
     const { rows, bold } = record(T), p = T.match.position, box = el("div");
-    box.append(grid(["Player", "Taken", "Lost", "Fights won", "Struck down", "Fallen", "Dice luck"], rows.map((r, s) => [NAMES[s], r.taken, r.gone, `${r.won} of ${r.fights}`, r.struck, r.fallen, signed(r.luck)]), "The battle record"));
+    box.append(grid(["Player", "Taken", "Lost", "Fights won", "Struck down", "Fallen", "Luck per 100 throws"], rows.map((r, s) => [NAMES[s], r.taken, r.gone, `${r.won} of ${r.fights}`, r.struck, r.fallen, signed(per100(r))]), "The battle record"));
     if (bold && bold.chance < 600000) box.append(el("p", `Boldest win: ${NAMES[bold.seat]} took ${nameOf(p, bold.at)} at ${percent(bold.chance)} in 100.`, "about"));
     return box;
   },

@@ -138,8 +138,8 @@ function* plan(p, dice, tier) {
   return attack(p, dice, noise, floor) || move(p) || { do: "end" };
 }
 
-// ---- the hard bot: it plans a whole march, not one fight at a time ----
-const H = { floor: 450000, deep: 5, bare: 30, least: 20 }; // the least chance it will march on, how many fights ahead it looks, what an outmatched stopping place costs for each strength short, and the least a march must be worth
+// ---- the hard bot: it plans a whole march, not one fight at a time, and counts the thin places it leaves behind ----
+const H = { floor: 600000, deep: 5, bare: 30, least: 20, trail: 40 }; // the least chance it will march on, how many fights ahead it looks, what an outmatched stopping place costs for each strength short, the least a march must be worth, and what each strength of the strongest foe beside a place it leaves with one costs (the march's wake)
 /** The best march from a place with `force` able to attack: each fight's worth by the chance of getting that far, less what is left open where it stops. Returns [value, first target]. `q` is a scratch position and is put back as it was. */
 function march(q, s, from, force, deep) {
   let top = 0, to = -1;
@@ -151,8 +151,9 @@ function march(q, s, from, force, deep) {
     if (left < 1) continue;
     q.owner[m] = s; q.str[m] = left;
     const on = deep > 1 && left > 1 ? march(q, s, m, left - 1, deep - 1)[0] : 0, open = on ? 0 : H.bare * Math.max(0, strongest(q, s, m) - left);
+    const behind = H.trail * Math.min(8, Math.max(0, strongest(q, s, from) - 1));
     q.owner[m] = was; q.str[m] = had;
-    const v = Math.floor((o * (w + on - open)) / MILLION);
+    const v = Math.floor((o * (w + on - open - behind)) / MILLION);
     if (v > top) { top = v; to = m; }
   }
   return [top, to];

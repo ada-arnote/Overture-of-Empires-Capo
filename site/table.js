@@ -286,7 +286,7 @@ export function createTable(G) {
   $("title").querySelector(".links").append(setButton);
   const KEY = `capo-${G.key}-2`, LOOK = `capo-${G.key}-look`, many = G.seats || [2, 3], setup = { seats: G.normal || 2, style: G.style || "classic" /* stacking hook: a game with one rule set names it */, rounds: G.lengths[1]?.[0], who: ["you", "normal", "normal", "normal", "normal", "normal"], look: LOOK0.map((x) => [...x]), extra: Object.fromEntries([...(G.choices || []), ...(G.switches || [])].map((c) => [c.key, c.normal])), on: {} };
   let resting = false; // the title's board was held still
-  let sureEnd = 0, log = [], land = [], board = null, run = 0, mark = 0, drawn = -1, fell = [], heralded = "", tab = "game";
+  let sureEnd = 0, log = [], land = [], board = null, run = 0, mark = 0, drawn = -1, fell = [], fellAt = [], heralded = "", tab = "game";
   const T = {
     match: null, kinds: [], look: LOOK0, hurry: false, link: null, demo: true, busy: false, watching: false /* a replay outside the target (gate hook) */, RGB, NAMES, read: () => read(LOOK),
     get board() { return board; },
@@ -321,7 +321,7 @@ export function createTable(G) {
     dock.hidden = T.demo || T.catching || innerWidth <= 1180;
     zoom.hidden = T.demo || !board?.looks.length; // the still board is all in view already
     fold.setAttribute("aria-expanded", String(!list.hidden));
-    if (!dock.hidden && !list.hidden && drawn !== log.length) { drawn = log.length; list.replaceChildren(...log.slice(-80).reverse().map((t) => el("li", t))); }
+    if (!dock.hidden && !list.hidden && drawn !== log.length) { drawn = log.length; list.start = log.length; list.replaceChildren(...log.slice(-80).reverse().map((t) => el("li", t))); } // numbered from the start of the game, though only the last 80 are kept
   }
   /**
    * Three layouts. Wide: seats and the move panel in columns either side of the board (an atlas: seats along the top).
@@ -353,14 +353,20 @@ export function createTable(G) {
     if (key === room) return;
     room = key;
     board.layout(free);
-    // the record, open beside a wide map, keeps to the table above the map; where there is too little room there it takes a column
-    if (wide && atlas && !T.demo && !dock.hidden && !list.hidden) {
-      const b = board.bounds, above = b ? b.top - dock.getBoundingClientRect().top - 10 : 0;
-      if (above >= 150) dock.style.maxHeight = `${Math.round(above / z)}px`;
-      else { dock.style.maxHeight = ""; board.layout({ ...free, right: 360 * z }); }
-    } else dock.style.maxHeight = "";
+    column();
     homed = free.at >= 0;
   };
+  /** Beside a wide map the record sits in the move panel's column, above the panel, never on the map; with no room there it waits in the menu. */
+  function column() {
+    const on = !T.demo && !side() && innerWidth > 1180 && document.body.classList.contains("atlas") && !dock.hidden;
+    let short = false;
+    if (on) {
+      const z = SCALE[settings.text], top = $("seats").getBoundingClientRect().bottom + 10, room = $("act").getBoundingClientRect().top - 10 - top;
+      short = room < (list.hidden ? 50 : 110);
+      dock.style.top = `${Math.round(top / z)}px`; dock.style.maxHeight = `${Math.max(0, Math.round(room / z))}px`;
+    } else dock.style.top = dock.style.maxHeight = "";
+    dock.classList.toggle("short", short); document.body.classList.toggle("logmenu", short);
+  }
   function makeBoard() {
     board?.destroy();
     $("stage").replaceChildren();
@@ -431,14 +437,16 @@ export function createTable(G) {
     docked();
   }
   /** Back to a person after others have moved: what happened since, the moves that touched them first. */
-  function brief() {
+  let since = null; // the part of the log the summary tells, to tell it again in new seat names
+  function brief(again = null) {
     if (T.demo || !T.human()) return;
-    const all = log.slice(mark).filter((t) => !t.endsWith(" ends the turn.")), you = all.filter((t) => t.includes(NAMES[T.match.turn])), show = (all.length > 5 && you.length ? you : all).slice(-5), u = el("ul");
-    mark = log.length;
+    const [from, to] = again || [mark, log.length], all = log.slice(from, to).filter((t) => !t.endsWith(" ends the turn.")), you = all.filter((t) => t.includes(NAMES[T.match.turn])), show = (all.length > 5 && you.length ? you : all).slice(-5), u = el("ul");
+    if (!again) { mark = log.length; since = [from, to]; }
     if (!show.length) return;
     u.append(...show.map((t) => el("li", t)));
     told.textContent = `Since your last turn (${all.length})`;
     recap.replaceChildren(u, ...(all.length > show.length ? [el("small", `${all.length - show.length} more in the log.`)] : []));
+    if (again) return;
     news.classList.remove("none");
     unfold(innerWidth > 820 && innerHeight > 860); // open where there is room for it beside the board
   }
@@ -462,7 +470,8 @@ export function createTable(G) {
     clearTimeout(gone); gone = setTimeout(unherald, 950);
   }
   const down = (p, s) => (G.outOf ? G.outOf(p, s) : !G.cellsOf(p, s));
-  const watch = (p) => { for (let s = 0; s < T.kinds.length; s++) if (fell[s] === undefined && down(p, s)) fell[s] = p.round; };
+  // fellAt: the move a seat fell at, so two that fall in the same round are placed by which held on longer (p49: no tied places)
+  const watch = (p, at = T.match.list.length) => { for (let s = 0; s < T.kinds.length; s++) if (fell[s] === undefined && down(p, s)) { fell[s] = p.round; fellAt[s] = at; } };
   const still = () => settings.motion === "reduced" || (settings.motion === "system" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   /** Settings take effect at once. The board is told the motion choice and draws its own reduced motion. */
   function apply() {
@@ -497,7 +506,7 @@ export function createTable(G) {
   }
   T.flow = flow;
   async function play(move) {
-    const mine = run, seat = T.match.turn, person = T.human(), speed = T.demo || person ? "normal" : settings.speed;
+    const mine = run, seat = T.match.turn, person = T.human(), speed = T.demo || person ? "normal" : T.brisk ? "instant" : settings.speed;
     T.busy = true;
     let events;
     // a key can ask for a move the rules do not allow just now (E in an opening that has no end of turn): it is refused, and nothing is lost
@@ -528,12 +537,21 @@ export function createTable(G) {
     if (!T.demo) { score(); panel(); brief(); herald(); if (T.match.turn === null) finish(); }
     next();
   }
+  // a bot's long turn: once it has had its time (by the speed setting), the rest of that turn is played at once, so no turn drags
+  const BRISK = { normal: 20000, fast: 6000 };
+  let turnFrom = { key: "", t: 0 };
+  function brisk() {
+    const key = `${T.match.turn}/${T.match.position.round}`;
+    if (turnFrom.key !== key) turnFrom = { key, t: performance.now() };
+    return performance.now() - turnFrom.t > (BRISK[settings.speed] ?? Infinity);
+  }
   async function next() {
     const mine = run;
     // with motion reduced, the board behind the title holds still; it plays on when motion is wanted again (apply)
     if (T.demo && still()) { resting = true; return; }
     resting = false;
     if (T.match.turn === null) { if (T.demo) { await sleep(2500); if (mine === run && T.demo) attract(); } return; }
+    T.brisk = !T.demo && !T.human() && brisk();
     if (T.human()) return;
     if (T.away() || T.watching) { panel(); return; } // gate hook: a replay to watch plays no further
     if (T.live.waits(T.match.turn)) { panel(); return; } // livelink hook: the other browser plays this seat
@@ -551,7 +569,7 @@ export function createTable(G) {
         if (typeof s.value?.then === "function") { await s.value; if (mine !== run) return; slice = performance.now(); continue; } // stacking hook: a bot thinking in a worker hands over a promise
         if (performance.now() - slice > 7) { await sleep(0); if (mine !== run) return; slice = performance.now(); }
       }
-      if (!T.hurry) await sleep(Math.max(0, G.pace(T.match.position) * PACE[settings.speed] - (performance.now() - from), settings.speed === "normal" ? Math.min(3500, stageLeft()) : 0)); // motion hook p12: at normal speed a bot waits for the dice, the raid or the capture to be seen
+      if (!T.hurry && !T.brisk) await sleep(Math.max(0, G.pace(T.match.position) * PACE[settings.speed] - (performance.now() - from), settings.speed === "normal" ? Math.min(3500, stageLeft()) : 0)); // motion hook p12: at normal speed a bot waits for the dice, the raid or the capture to be seen
     }
     if (mine === run) play(move);
   }
@@ -698,14 +716,14 @@ export function createTable(G) {
     live.begun(); // livelink hook
     real = null; storyN = 0;
     G.fresh?.(T);
-    log = []; land = []; mark = -1; drawn = -1; fell = []; held = "";
+    log = []; land = []; mark = -1; drawn = -1; fell = []; fellAt = []; held = "";
     unbrief();
     $("status").textContent = ""; // nothing said in the last game lingers in this one
     olderLine.hidden = m.game.version === G.game.version;
     $("toast").classList.remove("on");
     const again = createMatch(m.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
     land.push(tally(again.position));
-    m.list.forEach((mv, i) => { if (i === from) mark = log.length; log.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean)); land.push(tally(again.position)); watch(again.position); });
+    m.list.forEach((mv, i) => { if (i === from) mark = log.length; log.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean)); land.push(tally(again.position)); watch(again.position, i + 1); });
     if (mark < 0) mark = log.length;
     document.body.classList.remove("menu");
     $("title").hidden = true;
@@ -776,7 +794,7 @@ export function createTable(G) {
     for (const m of marks) if (m.room > 26) { x.drawImage(sign(m.s), m.at, m.y - 13, 26, 26); x.fillStyle = inkOf(RGB[m.s]); x.fillText(nameOf(m.s), m.at + 32, m.y + 1); }
     c.setAttribute("role", "img"); c.setAttribute("aria-label", `Land held over the game. At the end: ${tally(p).map((v, s) => `${nameOf(s)} ${v}`).join(", ")}.`);
     // places
-    let rows = ranked(Array.from({ length: names ? names.length : T.kinds.length }, (_, s) => ({ seat: s, won: r.winners.includes(s), score: (G.placeOf || G.cellsOf)(p, s), land: G.cellsOf(p, s), fell: fell[s] }))); // G.placeOf: what places are ranked by, when it is not land
+    let rows = ranked(Array.from({ length: names ? names.length : T.kinds.length }, (_, s) => ({ seat: s, won: r.winners.includes(s), score: (G.placeOf || G.cellsOf)(p, s), land: G.cellsOf(p, s), fell: fell[s], gone: fellAt[s] }))); // G.placeOf: what places are ranked by, when it is not land
     if (names) rows = rows.filter((w, i) => i < 8 || mine(w.seat));
     rows = rows.map((w) => ({ ...w, name: nameOf(w.seat), figures: [[G.unit || "Land", w.land], ...(G.figures?.(T, w.seat) || G.stats(p, w.seat)), ...(rounds ? [["Rounds", w.fell ?? last]] : [])] }));
     const scroll = el("div", undefined, "ranks"), table = el("table"), head = el("tr");
@@ -946,7 +964,7 @@ export function createTable(G) {
     row("Motion", ...bind("motion"), CHOICES.motion);
     if (board?.looks.length) row("Board look", () => board.look, (v) => { store(LOOK, v); board.setLook(v); }, board.looks);
     if (board?.qualities?.length) row("Render quality", () => board.quality, (v) => board.setQuality(v), board.qualities); // tier hook (src/map/tier.js): High in the app only
-    const reseat = () => { dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); } }; // styles hook: seat colours follow the style until chosen
+    const reseat = () => { dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); panel(); if (briefed() && since) brief(since); } }; // styles hook: seat colours follow the style until chosen; p49: every name on the page follows
     if (board?.styles?.length) row("Board style", () => board.style, (v) => { board.setStyle(v); reseat(); }, board.styles); // 3D hook: styles are data (src/map/style.js)
     // skins hook: Words and look (src/skins/skins.js). Traditional (for testing) shows only with a test flag, and wears its own
     // style pack where this board has it; otherwise the look stays. The rules, saves and links never change with it.
@@ -1136,7 +1154,7 @@ export function createTable(G) {
   list.hidden = read("capo-log") === "shut";
   fold.onclick = () => { list.hidden = !list.hidden; store("capo-log", list.hidden ? "shut" : null); drawn = -1; place(); };
   // layout hook (p12-layout): on a phone held upright the sheet keeps a set height (place) and the board does not follow it
-  new ResizeObserver(() => { document.body.style.setProperty("--ah", `${$("act").offsetHeight}px`); document.body.style.setProperty("--tray", `${Math.round($("act").getBoundingClientRect().height)}px`); }).observe($("act"));
+  new ResizeObserver(() => { document.body.style.setProperty("--ah", `${$("act").offsetHeight}px`); document.body.style.setProperty("--tray", `${Math.round($("act").getBoundingClientRect().height)}px`); column(); }).observe($("act"));
   // shell hook p10: the bar's foot, so the seats under it follow it down when the round takes two lines at larger text (table.css --bar-b)
   new ResizeObserver(() => { const r = $("bar").getBoundingClientRect(); if (!r.height) return; document.body.style.setProperty("--bar-b", `${Math.round(r.bottom)}px`); place(); }).observe($("bar"));
   $("how").onclick = rules;

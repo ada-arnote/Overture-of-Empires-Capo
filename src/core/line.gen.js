@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-export const LINE = "1d69550d66dcd3ac57e65bf74f5fb7ee0756eab5e565600d77ed49d46cc89c97";
+export const LINE = "71939b2065e649a03b3a30ed000fa67526a52ab2d9fcd712a8ae50e580163f6f";
 export const RULES = {
   banners: { version: "9", hash: "398fe709975b470d2434f43412ede78fd478d086306b08f37a7862bd22616ffc" },
-  fable: { version: "9", hash: "e249708da5839a12aab2e9acbe0267099a35bfc9d0cebc2b8a5cbcbe3696fbcd" },
+  fable: { version: "9", hash: "833796695cb10dc7f7ca027fc4f6440c5fc98c0727252d5825641a1317459572" },
   garden: { version: "2", hash: "151b25da7bd84ee3d2b5fc8c0601cb003717a010920f0de377cfebc91064b190" },
   glass: { version: "6", hash: "33f7de51dbccd45bcc50501c494b7d40d28bbcd2d320cad682713f5775fc70aa" },
   inch: { version: "13", hash: "981f82aec9b90c006027d0876a5fcacede3adae70f81f357565de53b57c3b197" },
@@ -13,7 +13,7 @@ export const RULES = {
 };
 export const SHELF = {
   banners: [{ version: "8", hash: "3515bfb88d98ef59e442c5468d986a65cf7831b742e76f655326881471a50f2d" }],
-  fable: [{ version: "8", hash: "2c18be89e31bb9b2022222cab64e245ad87d666d2d750079c4d8f90e68033643" }],
+  fable: [{ version: "8", hash: "d0a166982dcba3836aaa9ee316d57ef92484f189df72c7cb18f510b1ae92a2ce" }],
   garden: [{ version: "1", hash: "09e4b0bd5fd17cc4fa7876b59e54879289b5541e25ed131f2c51bd728226385c" }],
   inch: [{ version: "12", hash: "c9c40c4e7924f19fc3c824d23a5906e20d202af9b96ae3b000cea3deaa58c769" }],
   margins: [{ version: "2", hash: "fb03cd603f0fb7b30390ebf86e946b034ba521507e4df0b2acf7ceed66c378c1" }],
