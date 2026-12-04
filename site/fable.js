@@ -10,6 +10,8 @@ import { hexBoard } from "./hexboard.js";
 import { groundOf } from "../src/map/style.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { wording, skinned } from "./words.js";
+// p62: the feel of the game: a turn's pay, land cut off, a bot's turn in a line, how the game turned (site/fableview.js)
+import { aheadLine, began, cutOff, fallen, payLine, payday, storyLines, storyOf, tellTurn, turnOf } from "./fableview.js";
 
 const SEA = [72, 110, 122], SHALLOW = [98, 138, 146], GRASS = [[150, 186, 104], [142, 180, 98], [158, 190, 112]], RANK = ["", "Scout", "Guard", "Captain", "Marshal"];
 let source = null, where = null, build = "raise", give = null, sure = false, listed = false, lister = null; // listed: the places shown as a list too (the map is the main way) // source: "h12" a hall, "u7" a unit; give: the concede button, sure: tapped once
@@ -184,6 +186,28 @@ function countTable(T) {
   box.append(t, el("p", "Most: the most land held at once. Taken and Lost: rival hexes. Raised: scouts bought. Starved: units lost to an empty purse. Cuts: times a rival's land was cut in two.", "about"));
   return box;
 }
+/**
+ * p62: a turn ends. A bot's turn is told in one line (what it took, raised and made, the land it holds); a person's turn that begins
+ * is told its pay. Only for the move just played: the log written again from the moves keeps the plain line.
+ */
+let table = null; // the table, once made: a line asked for while it is being made is the plain one
+function doneLine(e, p) {
+  const plain = `${NAMES[e.seat]} ends the turn.`, m = table?.match, T = table;
+  if (!m || T.demo || m.position !== p || !m.list.length) return plain;
+  const n = m.list.length, before = m.at(n - 1), next = began(before, p), out = [T.kinds[e.seat] === "you" ? plain : tellTurn(turnOf(m, n), p, e.seat, NAMES)];
+  const pay = next >= 0 && T.kinds[next] === "you" ? payLine(payday(before, p)) : "";
+  if (pay) out.push(`${T.solo() ? "Your pay" : `${NAMES[next]}'s pay`}: ${pay[0].toLowerCase()}${pay.slice(1)}`);
+  return out.join(" ");
+}
+/** p62: how the game turned, at the end, under the chart of land held over the game. */
+function storyBox(T) {
+  if (T.demo || !T.match.list.length) return null;
+  const lines = storyLines(storyOf(T.match), NAMES);
+  if (!lines.length) return null;
+  const box = el("div", undefined, "turned");
+  box.append(el("h3", "How the game turned"), ...lines.map((t) => el("p", skinned(t))));
+  return box;
+}
 // ---- the voyage: the ladder of islands (src/games/fable/ladder.js); what is won is kept in this browser ----
 const VOYAGE = "capo-fable-voyage", SHAPE = { round: "round", lakes: "with lakes", crescent: "a crescent", arms: "long arms", chain: "a chain", isles: "a chain" }, BOT = { gentle: "gentle", easy: "easy", normal: "", hard: "hard" };
 const INSPIRED = "Traditional rules are inspired by Slay, the hex island game by Sean O'Connor. Not affiliated with or endorsed by its makers. Our own map, names, numbers and art.";
@@ -314,6 +338,7 @@ const T = createTable({
   stats(p, s) { const t = territories(p, s); return [["Coin", t.reduce((n, x) => n + x.purse, 0)], ["A turn", `${t.reduce((n, x) => n + x.net, 0) >= 0 ? "+" : ""}${t.reduce((n, x) => n + x.net, 0)}`]]; },
   figures: (T, s) => { const c = count(T)[s]; return [["Most", c.peak], ["Taken", c.took], ["Lost", c.lost], ["Raised", c.raised], ["Starved", c.starved], ["Cuts", c.cuts]]; },
   more: { label: "The count so far", body: countTable },
+  report: storyBox,
   summary(T) {
     const r = T.match.result, p = T.match.position, n = stepOf(T.match.seed), me = T.kinds.indexOf("you"), c = me >= 0 && T.solo() ? count(T)[me] : null, why = String(r.why);
     const head = n ? `Island ${n} of ${ISLANDS}, ${step(n).name}: ${r.winners.includes(0) ? `yours in ${p.round} rounds (par ${step(n).par})` : `lost in round ${p.round}`}.` : r.winners.length > 1 ? `They ${why}.` : `${why[0].toUpperCase()}${why.slice(1)}, in ${p.round} rounds.`;
@@ -345,7 +370,7 @@ const T = createTable({
     if (e.kind === "fort") return `${who} builds a fort at ${name(e.at)}.`;
     if (e.kind === "farm") return `${who} plants a farm at ${name(e.at)}.`;
     if (e.kind === "gale") return "A gale: no boats this round.";
-    if (e.kind === "done") return `${who} ends the turn.`;
+    if (e.kind === "done") return doneLine(e, p);
     if (e.kind === "concede") return `${who} concedes. Their land is anyone's to claim.`;
     return "";
   },
@@ -355,6 +380,7 @@ const T = createTable({
     for (let q = -R; q <= R; q++) for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) === R) ring.push([q, r]);
     const cells = [...land, ...ring], sea = cells.map((_, i) => i >= land.length || !!p.water[i]), none = cells.map(() => false);
     document.body.classList.remove("atlas");
+    T.motionHints = { say: skinned, ranks: RANK, payday, cutOff, fallen }; // p62: the pay, land cut off and what falls, for the motion (site/motion.js)
     return hexBoard(T, stage, {
       era: "fable", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
       cells, rough: none, sea, ground: (i, st) => (sea[i] ? (i < land.length ? groundOf(st, "fable", "shallow", SHALLOW) : groundOf(st, "fable", "sea", SEA)) : groundOf(st, "fable", "land", printed ? GRASS : PAPER)[(i * 7 + (i >> 2)) % 3]), // styles hook: Traditional, plain green land
@@ -385,7 +411,7 @@ const T = createTable({
     const idleUnits = sources.filter((x) => x[0] === "u").length, buyers = sources.filter((x) => x[0] === "h").length, lost = doomed(p);
     $("status").textContent = skinned(`${T.solo() ? "Your turn" : `${NAMES[p.seat]}'s turn`}: ${p.rule.actions < 99 ? `${p.left} of ${p.rule.actions} ${p.left === 1 ? "action" : "actions"} left, ` : ""}${idleUnits} ${idleUnits === 1 ? "unit" : "units"} ready, ${buyers} ${buyers === 1 ? "village" : "villages"} can buy${lost.length ? `. ${lost.map((x) => villageName(p, x.hall)).join(" and ")} cannot pay next turn` : ""}.`);
     // fable first hook: a rival's two turns running, said before they come, and one tip; the lesson says its own
-    const lessoned = T.match.seed === LESSON.seed, w = lessoned ? "" : warning(p), folded = innerWidth <= 820 && document.body.classList.contains("shut"), hint = lessoned || folded ? "" : tip(T, p), say = [w && el("span", w), hint && el("span", hint)].filter(Boolean);
+    const lessoned = T.match.seed === LESSON.seed, w = lessoned ? "" : warning(p), folded = innerWidth <= 820 && document.body.classList.contains("shut"), hint = lessoned || folded ? "" : tip(T, p), broke = aheadLine(p, p.seat), say = [w && el("span", w), broke && el("span", broke, "broke"), hint && el("span", hint)].filter(Boolean); // p62: a village going broke, a turn ahead
     if (w && twice(p) >= 0) say[0].style.color = "var(--danger)";
     $("ahead").hidden = !say.length;
     $("ahead").replaceChildren(...say);
@@ -447,6 +473,7 @@ const T = createTable({
     ...(classic ? [INSPIRED] : []),
   ],
 });
+table = T;
 function voyageButton() { const won = wonSteps(); $("voyage").textContent = skinned(won.length >= ISLANDS ? "The voyage: all won" : `The voyage: island ${Math.min(ISLANDS, Math.max(0, ...won) + 1)} of ${ISLANDS}`); }
 $("voyage").onclick = voyageSheet;
 $("sheet").addEventListener("close", voyageButton);

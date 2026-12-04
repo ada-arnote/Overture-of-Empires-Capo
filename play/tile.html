@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fk+OGoCoCc5lpdBJmEJFKDSoWMwwpsCOgNcaFP1+9Lg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-StFkQbrSBPgR/7ww/NHHtH9fUUDtX+Ou/VWTXlFRrcc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Hedge and Highway (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4971,7 +4971,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "6160d6ab";
+const BUILD = "8b1cbf41";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6864,7 +6864,7 @@ function counter(at, { steps, ms }) {
     },
   };
 }
-/** A piece set down on its hex: it drops from above onto its shadow, lands with a small bounce and a puff of dust. kind: depot, town or route. */
+/** A piece set down on its hex: it drops from above onto its shadow, lands with a small bounce and a puff of dust. kind: depot, town, route, fort or unit. */
 function setDown(where, at, { rgb, kind, ms = 560 }) {
   const puffs = [0.3, 1.4, 2.5, 3.6, 4.7, 5.8];
   return {
@@ -6876,11 +6876,13 @@ function setDown(where, at, { rgb, kind, ms = 560 }) {
       c.beginPath(); c.ellipse(p.x, p.y + s * 0.2, s * (0.6 + f * 0.6), s * (0.25 + f * 0.25), 0, 0, 7); c.fillStyle = `rgba(12,9,7,${0.15 + f * 0.25})`; c.fill();
       const x = p.x, y = p.y - drop;
       c.beginPath();
-      if (kind === "route") c.roundRect(x - s * 1.3, y - s * 0.32, s * 2.6, s * 0.64, s * 0.3);
+      if (kind === "unit") { pawn(c, x, y + s * 0.2, s * 0.62, rgb, 1); c.beginPath(); }
+      else if (kind === "fort") { c.moveTo(x - s, y + s * 0.2); for (const [u, v] of [[-1, -0.7], [-0.6, -0.7], [-0.6, -0.95], [-0.2, -0.95], [-0.2, -0.7], [0.2, -0.7], [0.2, -0.95], [0.6, -0.95], [0.6, -0.7], [1, -0.7], [1, 0.2]]) c.lineTo(x + u * s, y + v * s); c.closePath(); }
+      else if (kind === "route") c.roundRect(x - s * 1.3, y - s * 0.32, s * 2.6, s * 0.64, s * 0.3);
       else if (kind === "town") { c.moveTo(x - s, y + s * 0.2); c.lineTo(x - s, y - s * 0.55); c.lineTo(x - s * 0.4, y - s * 1.1); c.lineTo(x + s * 0.2, y - s * 0.55); c.lineTo(x + s * 0.2, y - s * 0.3); c.lineTo(x + s, y - s * 0.3); c.lineTo(x + s, y + s * 0.2); c.closePath(); }
       else { c.moveTo(x - s * 0.7, y + s * 0.2); c.lineTo(x - s * 0.7, y - s * 0.45); c.lineTo(x, y - s * 1.05); c.lineTo(x + s * 0.7, y - s * 0.45); c.lineTo(x + s * 0.7, y + s * 0.2); c.closePath(); }
       const g = c.createLinearGradient(x - s, y - s, x + s, y + s); g.addColorStop(0, tint(rgb, 1.25, 26)); g.addColorStop(1, tint(rgb, 0.75));
-      c.fillStyle = g; c.fill(); c.lineWidth = 2.5; c.lineJoin = "round"; c.strokeStyle = INK; c.stroke();
+      if (kind !== "unit") { c.fillStyle = g; c.fill(); c.lineWidth = 2.5; c.lineJoin = "round"; c.strokeStyle = INK; c.stroke(); }
       if (after > 0) {
         c.globalAlpha = (1 - after) * 0.8; c.fillStyle = "rgba(236,222,190,1)"; c.strokeStyle = "rgba(60,44,30,.5)"; c.lineWidth = 1;
         for (const a of puffs) { const d = s * (0.8 + out3(after) * 1.1); c.beginPath(); c.arc(p.x + Math.cos(a) * d, p.y + s * 0.15 + Math.sin(a) * d * 0.4, s * 0.16 * (1 - after * 0.5), 0, 7); c.fill(); c.stroke(); }
@@ -6907,6 +6909,92 @@ function barTag(s, { text, down = false, delay = 0, ms = 1900 }) {
 /** The seat's fill on the score bar brightens a moment as its points change. */
 function fillGlow(s) {
   document.querySelectorAll("#fills > i")[s]?.animate?.([{ filter: "brightness(1)" }, { filter: "brightness(1.7)", offset: 0.3 }, { filter: "brightness(1)" }], { duration: 900, easing: "ease-out" });
+}
+
+// ---- The Island Fable's own moments (p62): a hex changing hands, a piece falling, land cut off, a rank growing, a move out of sight ----
+/** A point just above a cell, for a chip; lift moves it further up. */
+const above = (where, at, lift = 0) => () => { const q = where(at); return { x: q.x, y: q.y - clamp(q.r * 0.6, 14, 34) - lift }; };
+/** A pawn standing at x, y (its foot), r its size; rank bands on its chest. */
+function pawn(c, x, y, r, rgb, rank = 1) {
+  c.save(); c.translate(x, y); c.scale(r * 1.6, r * 1.6);
+  c.beginPath(); c.moveTo(-0.27, 0); c.quadraticCurveTo(-0.25, -0.34, -0.17, -0.58); c.lineTo(-0.1, -0.62); c.arc(0, -0.8, 0.19, 2.1, 7.32); c.lineTo(0.17, -0.58); c.quadraticCurveTo(0.25, -0.34, 0.27, 0); c.closePath();
+  const g = c.createLinearGradient(-0.28, 0, 0.3, 0); g.addColorStop(0, tint(rgb, 1.45, 30)); g.addColorStop(1, tint(rgb, 0.62));
+  c.lineWidth = 3 / (r * 1.6); c.lineJoin = "round"; c.strokeStyle = INK; c.stroke(); c.fillStyle = g; c.fill();
+  c.fillStyle = CREAM; c.lineWidth = 1.2 / (r * 1.6);
+  for (let i = 0; i < Math.min(4, rank); i++) { c.beginPath(); c.rect(-0.14, -0.2 - i * 0.12, 0.28, 0.075); c.fill(); c.stroke(); }
+  c.restore();
+}
+/** A hex taken: a flash of the new colour on it and rings going out, like a stone dropped in water. */
+function ripple(where, at, { rgb, ms = 900 }) {
+  return {
+    ms,
+    draw(c, k) {
+      const p = where(at), R = clamp(p.r, 12, 60);
+      c.globalAlpha = Math.max(0, 1 - k * 2.4) * 0.6; c.beginPath(); c.ellipse(p.x, p.y, R * 0.95, R * 0.95 * 0.62, 0, 0, 7); c.fillStyle = tint(rgb, 1.15, 30); c.fill();
+      for (const lag of [0, 0.16, 0.32]) {
+        const q = clamp((k - lag) / (1 - lag), 0, 1); if (!q || q >= 1) continue;
+        const s = 0.5 + out3(q) * 1.3;
+        c.globalAlpha = (1 - q) * 0.9; c.beginPath(); c.ellipse(p.x, p.y, R * s, R * s * 0.6, 0, 0, 7);
+        c.lineWidth = 5; c.strokeStyle = "rgba(20,15,12,.4)"; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = tint(rgb, 1.2, 36); c.stroke();
+      }
+    },
+  };
+}
+/** A unit or a village falls: it stands until `stand` (a share of ms), then tips over, greys and fades in a puff of dust. */
+function topple(where, at, { rgb, rank = 1, village = false, ms = 900, stand = 0 }) {
+  return {
+    ms,
+    draw(c, k) {
+      const p = where(at), R = clamp(p.r, 12, 54), q = clamp((k - stand) / (1 - stand), 0, 1), turn = out3(Math.min(1, q * 1.6)) * (Math.PI / 2) * 0.95, s = clamp(R * 0.42, 9, 22);
+      c.globalAlpha = q < 0.6 ? 1 : (1 - q) / 0.4;
+      c.save(); c.translate(p.x + s * 0.3, p.y + s * 0.4); c.rotate(turn);
+      const grey = q > 0 ? rgb.map((v, i) => lerp(v, [128, 122, 116][i], Math.min(1, q * 2))) : rgb;
+      if (village) { c.beginPath(); c.moveTo(-s * 0.9, 0); c.lineTo(-s * 0.9, -s * 0.8); c.lineTo(-s * 0.3, -s * 1.4); c.lineTo(s * 0.3, -s * 0.8); c.lineTo(s * 0.3, 0); c.closePath(); c.fillStyle = tint(grey, 1); c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke(); }
+      else pawn(c, -s * 0.3, 0, s * 0.62, grey, rank);
+      c.restore();
+      if (q > 0.35) {
+        const d = (q - 0.35) / 0.65; c.globalAlpha = (1 - d) * 0.7; c.fillStyle = "rgba(220,206,180,1)";
+        for (const a of [0.2, 1.3, 2.4, 3.5, 4.6, 5.7]) { c.beginPath(); c.arc(p.x + Math.cos(a) * s * (0.6 + d), p.y + s * 0.35 + Math.sin(a) * s * 0.4 * (0.6 + d), s * 0.14 * (1 - d * 0.5), 0, 7); c.fill(); }
+      }
+    },
+  };
+}
+/** Land cut off from its village: a grey wash over each of its hexes, that comes, holds and goes. */
+function wash(where, cells, { ms = 1800 }) {
+  return {
+    ms,
+    draw(c, k) {
+      c.globalAlpha = Math.min(1, k / 0.15, (1 - k) / 0.3) * 0.55; c.fillStyle = "rgb(96,92,88)";
+      for (const at of cells) { const p = where(at), R = clamp(p.r, 10, 60); c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; c[i ? "lineTo" : "moveTo"](p.x + Math.cos(a) * R * 0.98, p.y + Math.sin(a) * R * 0.98 * 0.62); } c.closePath(); c.fill(); }
+    },
+  };
+}
+/** A higher rank made: a ring round the unit grows out to its new rank's size, one band for each rank, and settles. */
+function grow(where, at, { rgb, rank, ms = 800 }) {
+  return {
+    ms,
+    draw(c, k) {
+      const p = where(at), R = clamp(p.r, 12, 54), from = 0.45 + (rank - 1) * 0.16, top = 0.45 + rank * 0.16, e = out3(clamp(k / 0.5, 0, 1)), s = lerp(from, top, e) + Math.sin(Math.PI * clamp(k / 0.5, 0, 1)) * 0.08;
+      c.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+      for (let i = 0; i < rank; i++) {
+        const r = R * (s - i * 0.09);
+        c.beginPath(); c.ellipse(p.x, p.y, r, r * 0.6, 0, 0, 7); c.lineWidth = i ? 2 : 5; c.strokeStyle = "rgba(20,15,12,.5)"; c.stroke(); c.lineWidth = i ? 1.4 : 3; c.strokeStyle = tint(rgb, 1.25, 40); c.stroke();
+      }
+    },
+  };
+}
+/** A rival's move out of sight: an arrow at the edge of the free board, in its colour, pointing the way. Nothing when it is in view. */
+function edgeArrow(b, at, rgb, f) {
+  const v = room(b), q = b.place(at), w = v.w / 2 - 34, h = v.h / 2 - 34, dx = q.x - v.x, dy = q.y - v.y;
+  if (Math.abs(dx) < w && Math.abs(dy) < h) return;
+  const k = Math.min(w / Math.max(1, Math.abs(dx)), h / Math.max(1, Math.abs(dy))), x = v.x + dx * k, y = v.y + dy * k, a = Math.atan2(dy, dx), ms = Math.round(2200 * f);
+  layer.add({ ms, draw(c, t) {
+    c.globalAlpha = Math.min(1, t / 0.1, (1 - t) / 0.25); c.save(); c.translate(x, y); c.rotate(a);
+    const bob = Math.sin(t * Math.PI * 4) * 3;
+    c.beginPath(); c.arc(-4 + bob, 0, 17, 0, 7); c.fillStyle = tint(rgb, 1); c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+    c.beginPath(); c.moveTo(-10 + bob, -7); c.lineTo(4 + bob, 0); c.lineTo(-10 + bob, 7); c.lineWidth = 3; c.strokeStyle = CREAM; c.lineJoin = "round"; c.stroke();
+    c.restore();
+  } });
 }
 
 const PLANS = {
@@ -6936,20 +7024,75 @@ const PLANS = {
     }
     if (!person) follow(b, focus, T);
   },
-  fable(T, events, move, b, where, f, person) {
-    const p = T.match.position, to = move?.to ?? -1;
-    const took = events.find((e) => e.kind === "take" && e.at === to);
+  fable(T, events, move, b, where, f, person, told) {
+    // p62: land changing hands, the pay at a turn's start, building and promoting, and a bot's moves out of sight, each a short moment
+    const p = T.match.position, n = T.match.list.length, before = n ? T.match.at(n - 1) : null, hint = T.motionHints || {}, say = hint.say || ((t) => t), to = move?.to ?? -1;
+    const took = events.find((e) => e.kind === "take" && e.at === to), rgb = rgbOf(p.owner[to]);
+    let t0 = 0, end = 0, focus = to;
     if (move?.do === "move" && move.from >= 0) {
       const ms = Math.round((move.sea ? 520 : 320) * f);
-      layer.add(travel(where, move.from, to, { rgb: rgbOf(p.owner[to]), label: p.unit[to], kind: "unit", ms }));
+      layer.add(travel(where, move.from, to, { rgb, label: before ? before.unit[move.from] : p.unit[to], kind: "unit", ms }));
       queueMicrotask(() => b.hold([to], ms, ["unit"]));
-      if (took) layer.add(took.was >= 0 ? capture(where, to, { rgb: rgbOf(took.seat), icon: ICONS[took.seat] ?? -1, ms: 560 }) : pulse(where, to, { rgb: rgbOf(took.seat), out: true }), ms - 30);
-      mark(ms + (took ? 300 : 0));
-    } else if (move?.do === "raise") {
-      layer.add(took?.was >= 0 ? capture(where, to, { rgb: rgbOf(took.seat), icon: ICONS[took.seat] ?? -1, ms: 560 }) : build(where, to, { rgb: rgbOf(p.owner[to]), small: true, ms: 520 }));
-    } else if (move?.do === "fort" || move?.do === "farm") layer.add(build(where, to, {}));
-    for (const e of events) if (e.kind === "starve") for (const c of e.cells) layer.add(pulse(where, c, { rgb: [70, 62, 56], out: true, ms: 520 }));
-    if (!person) follow(b, to, T);
+      t0 = ms;
+    } else if (move?.do === "raise" || move?.do === "fort" || move?.do === "farm") {
+      // the new piece is set down on its hex: it drops onto its shadow and lands with a puff of dust
+      const ms = Math.round(520 * f), kind = move.do === "raise" ? "unit" : move.do === "fort" ? "fort" : "depot", merged = move.do === "raise" && before?.unit[to] && before.owner[to] === p.seat;
+      if (!merged) {
+        layer.add(setDown(where, to, { rgb: move.do === "farm" ? [214, 184, 96] : rgb, kind, ms }));
+        queueMicrotask(() => b.hold([to], Math.round(ms * 0.55), [move.do === "raise" ? "unit" : move.do]));
+        layer.add(build(where, to, { rgb, small: move.do === "raise", ms: 640 }), Math.round(ms * 0.5));
+      } else layer.add(setDown(where, to, { rgb, kind: "unit", ms }));
+      t0 = Math.round(ms * 0.55);
+    }
+    if (took) {
+      // the hex takes its new colour as the unit arrives, with a ripple; what stood there falls; land cut away from its village greys
+      told.after = t0;
+      layer.add(ripple(where, to, { rgb: rgbOf(took.seat), ms: Math.round(900 * f) }), Math.max(0, t0 - 30));
+      end = t0 + 420 * f; // a bot moves on once the hex has turned; the rings finish under its next move
+      if (took.was >= 0 && before) {
+        const lost = hint.fallen ? hint.fallen(before, to) : { rank: before.unit[to], village: !!before.hall[to] }, gone = rgbOf(took.was), ms = Math.round(1000 * f);
+        if (lost.rank || lost.village) { layer.add(topple(where, to, { rgb: gone, rank: lost.rank, village: !lost.rank && lost.village, ms: t0 + ms, stand: t0 / (t0 + ms) })); end = Math.max(end, t0 + 700 * f); }
+        if (lost.village) layer.add(chip(above(where, to, 10), { text: say("Village falls"), red: true, ms: 1400 }), t0 + 120);
+        const cut = hint.cutOff ? hint.cutOff(before, p, took.was) : [];
+        if (cut.length) {
+          const at = t0 + Math.round((lost.village ? 900 : 260) * f), ms2 = Math.round(1900 * f), mid = cut.reduce((a, c) => { const q = where(c); return { x: a.x + q.x / cut.length, y: a.y + q.y / cut.length }; }, { x: 0, y: 0 });
+          layer.add(wash(where, cut, { ms: ms2 }), at);
+          for (const c of cut) if (p.unit[c]) layer.add(pulse(where, c, { rgb: [120, 112, 104], out: true, ms: 700 }), at + 300);
+          const near = cut.reduce((a, c) => { const q = where(c), r = where(a); return Math.hypot(q.x - mid.x, q.y - mid.y) < Math.hypot(r.x - mid.x, r.y - mid.y) ? c : a; });
+          layer.add(chip(above(where, near), { text: say(cut.some((c) => p.unit[c]) ? "Cut off: no pay" : "Cut off"), red: true, ms: ms2 }), at + 200);
+          end = Math.max(end, at + ms2 * 0.5);
+        }
+      }
+    }
+    // two units on one hex join: the outline grows to the new rank, and the rank is named
+    for (const e of events) if (e.kind === "merge") {
+      const at = Math.max(t0, 60);
+      layer.add(grow(where, e.at, { rgb: rgbOf(e.seat), rank: e.rank, ms: Math.round(820 * f) }), at);
+      layer.add(chip(above(where, e.at), { text: say(hint.ranks?.[e.rank] || `Rank ${e.rank}`), ms: 1400 }), at + 160);
+      end = Math.max(end, at + 820 * f);
+    }
+    // a turn begins: each village's pay, coins in and wages out to its units (round tokens), then the purse; a village that cannot pay loses its units one by one
+    const rows = before && hint.payday ? hint.payday(before, p) : [];
+    let late = Math.round(end);
+    for (const r of rows) {
+      const tower = () => where(r.hall), coins = Math.min(5, Math.ceil(r.income / 3)), units = r.cells.filter((c) => p.unit[c]);
+      for (let i = 0; i < coins; i++) layer.add(fly(() => { const q = tower(); return { x: q.x + (i - (coins - 1) / 2) * 14, y: q.y + 70 }; }, tower, { rgb: GOLD, kind: "army", size: 8, ms: Math.round(520 * f) }), late + i * Math.round(70 * f));
+      layer.add(chip(above(where, r.hall), { text: `+${r.income}`, ms: Math.round(1300 * f) }), late + Math.round(200 * f));
+      const out = late + Math.round(560 * f);
+      units.slice(0, 6).forEach((c, i) => layer.add(fly(tower, () => where(c), { rgb: [214, 150, 96], kind: "army", size: 7, ms: Math.round(480 * f) }), out + i * Math.round(60 * f)));
+      if (r.upkeep) layer.add(chip(above(where, r.hall, 26), { text: `−${r.upkeep}`, red: true, ms: Math.round(1300 * f) }), out);
+      layer.add(chip(above(where, r.hall, -6), { text: say(`Purse ${r.now}`), rgb: r.broke.length ? [242, 160, 140] : [246, 238, 219], ms: Math.round(1600 * f), rise: 14 }), out + Math.round(520 * f));
+      let fall = out + Math.round(700 * f);
+      for (const c of r.broke) { layer.add(topple(where, c, { rgb: [150, 142, 134], rank: before.unit[c], ms: Math.round(700 * f), stand: 0.1 }), fall); fall += Math.round(260 * f); }
+      if (r.broke.length) { layer.add(chip(above(where, r.hall, 52), { text: say("Cannot pay"), red: true, ms: 1600 }), out + Math.round(600 * f)); focus = r.hall; }
+      late = Math.max(late, fall) + Math.round(120 * f);
+      end = Math.max(end, fall);
+    }
+    // units left alone on one hex starve too, one by one
+    let lone = Math.round(end);
+    for (const e of events) if (e.kind === "stranded") for (const c of e.cells) { layer.add(topple(where, c, { rgb: [150, 142, 134], rank: before?.unit[c] || 1, ms: Math.round(700 * f), stand: 0.1 }), lone); lone += Math.round(260 * f); end = Math.max(end, lone); }
+    if (end) mark(end + 200 * f);
+    if (!person) { follow(b, focus, T); if (focus >= 0 && move?.do !== "end") edgeArrow(b, focus, rgbOf(T.match.position.owner[focus]), f); }
   },
   glass(T, events, move, b, where, f, person, told) {
     // p58: the roll a clear moment, the yield and the theft seen travelling, each build set down, points shown on the score bar
