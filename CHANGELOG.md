@@ -4,6 +4,8 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- Desktop app: a new end-to-end check, `desktop/test/e2e/kill-save.mjs`, kills the app hard (taskkill) during 50 saves and removes; every save opened whole afterwards (the old one or the new one), and no temp file was listed.
+
 ## v0.11.1 (2026-12-03): keyboards, screen readers and phones, from a second check
 
 **Players**
