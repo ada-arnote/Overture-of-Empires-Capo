@@ -402,7 +402,7 @@ const T = createTable({
       era: "fable", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
       cells, rough: none, sea, ground: (i, st) => (sea[i] ? (i < land.length ? groundOf(st, "fable", "shallow", SHALLOW) : groundOf(st, "fable", "sea", SEA)) : groundOf(st, "fable", "land", printed ? GRASS : PAPER)[(i * 7 + (i >> 2)) % 3]), // styles hook: Traditional, plain green land
       owner: () => [...T.match.position.owner, ...ring.map(() => NONE)],
-      reading: { rim: true, figures: true }, // reading hook (p10-reading): an owner's colour as each tile's rim and sides, so the land still reads; units drawn large and by rank in every look
+      reading: { rim: (st) => !groundOf(st, "fable", "fill", 0), figures: true }, // reading hook (p10-reading): an owner's colour as each tile's rim and sides, so the land still reads (a style may fill it instead: Traditional, the genre's flat owner fill); units drawn large and by rank in every look
       fit: land.flatMap((_, i) => (p.water[i] ? [] : [i, ...b.near[i].filter((m) => m < land.length)])), // the island and the sea beside it fill the view, not the whole ring of sea
       pieces() {
         const q = T.match.position, out = [], can = new Set(T.human() ? legal(T).map(from) : []); // reading hook (p10-reading): what can still act, flagged

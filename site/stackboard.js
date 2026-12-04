@@ -6,7 +6,7 @@
 // It answers the table as a board does (site/table.js): show, light, clear, layout, at, looks, styles, destroy.
 import { COURIER, KINDS, LODE, SLINGER, WARDEN, boardOf, kindOf, nameOf, ownerOf, sideOf } from "../src/games/stacking/rules.js";
 import { canDraw, createBoard } from "../src/map/board.js";
-import { STYLES, STYLE_KEY } from "../src/map/style.js";
+import { STYLES, STYLE_KEY, groundOf } from "../src/map/style.js";
 import { stoneModels } from "../src/map/stones.js";
 import { RGB } from "./table.js";
 // skins hook: the stack's tooltip names its stones in the current skin's words
@@ -100,7 +100,7 @@ function litTable(T, stage, o, look, lost) {
   const root = document.documentElement, night = matchMedia("(prefers-color-scheme: dark)"), lamp = () => ((root.dataset.theme ? root.dataset.theme === "dark" : night.matches) ? "lamp" : "day");
   let b;
   try {
-    b = createBoard(stage, { cells: list, seats: RGB, ground: (i) => SLATE[(i * 7 + (i >> 2)) % 3], style: get(STYLE_KEY) || "war", wood: "textures/walnut.webp", probe: !get("capo-3d-slow"), look, icons: [0, 1] });
+    b = createBoard(stage, { cells: list, seats: RGB, ground: (i, st) => groundOf(st, "stacking", "cells", SLATE)[(i * 7 + (i >> 2)) % 3], style: get(STYLE_KEY) || "war", game: "stacking", wood: "textures/walnut.webp", probe: !get("capo-3d-slow"), look, icons: [0, 1] });
     if (!b.add(stoneModels())) { b.destroy(); return null; } // no models here: the flat board reads better
   } catch (e) { b?.destroy(); console.warn("The lit table did not start; the flat board stands:", e); return null; }
   b.setLight(lamp());

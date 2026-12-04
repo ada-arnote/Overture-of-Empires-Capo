@@ -191,6 +191,7 @@ export const nearest = (rgbs, m) => { let best = [9, 0, 0]; rgbs.forEach((a, i) 
 export async function styleGate(root) {
   const bad = [], note = [], at = (f) => pathToFileURL(path.join(root, f)).href;
   const { STYLES, SEATS, LANDS, washed, darkBoard, seatsOf } = await import(at("src/map/style.js")), { models } = await import(at("src/map/models.js"));
+  const { GLYPHS } = await import(at("src/map/glyphs.js")), { TILE_SLOT } = await import(at("src/map/tilemodels.js"));
   const W = STYLES.war, names = new Set(Object.keys(models())), shown = [], told = new Map(), tell = (k, v) => told.set(k, [...(told.get(k) || []), v]); // notes, one line a kind
   const colour = (v) => Array.isArray(v) && v.length >= 3 && v.slice(0, 3).every((x) => Number.isFinite(x) && x >= 0 && x <= 255);
   const same = (want, got, where) => { // the shape War table gives: the same keys, numbers where numbers, arrays of the same length
@@ -201,10 +202,20 @@ export async function styleGate(root) {
   };
   const { models: _m, lamp: _l, lands: _g, ...root0 } = W;
   const tint = (v) => (colour(v) && v.length === 3) || (Array.isArray(v) && v.length > 0 && v.every((x) => colour(x) && x.length === 3)); // a game's ground: one colour or a list of them
+  const table = (v) => v && typeof v === "object" && !Array.isArray(v);
+  /** A game's entry, role by role: its own table and surface (War table's keys, only those it changes), the goods' symbols, the tiles'
+   *  colours by name, a share (fill, tint), else a colour or a list of them. */
+  const ground = (game, role, v, where) => {
+    if (role === "table" || role === "surface") { if (!table(v)) return bad.push(`${where}: wants a table`); for (const [k, x] of Object.entries(v)) if (!(k in W[role])) bad.push(`${where}.${k}: not a key War table has`); else same(W[role][k], x, `${where}.${k}`); return; }
+    if (role === "glyphs") { if (!Array.isArray(v) || !v.every((k) => Number.isInteger(k) && k >= 0 && k < GLYPHS.length)) bad.push(`${where}: wants a list of symbols (src/map/glyphs.js)`); return; }
+    if (role === "pal" || role === "flat") { if (!table(v)) return bad.push(`${where}: wants a table of colours`); for (const [k, x] of Object.entries(v)) if (!tint(x) || !colour(x)) bad.push(`${where}.${k}: not a colour`); else if (role === "pal" && game === "tile" && !(k in TILE_SLOT)) bad.push(`${where}.${k}: not a slot of the tiles' palette`); return; }
+    if (role === "fill" || role === "tint") { if (!(Number.isFinite(v) && v >= 0 && v <= 1)) bad.push(`${where}: wants a share from 0 to 1`); return; }
+    if (!tint(v)) bad.push(`${where}: wants a colour or a list of colours`);
+  };
   for (const [key, s] of Object.entries(STYLES)) {
     const { models: swap, lamp, lands: grounds = {}, ...rest } = s;
     same(root0, rest, key);
-    for (const [game, roles] of Object.entries(grounds)) for (const [role, v] of Object.entries(roles || {})) if (!tint(v)) bad.push(`style ${key}.lands.${game}.${role}: wants a colour or a list of colours`);
+    for (const [game, roles] of Object.entries(grounds)) for (const [role, v] of Object.entries(roles || {})) ground(game, role, v, `style ${key}.lands.${game}.${role}`);
     for (const [k, v] of Object.entries(swap)) if (!names.has(k) || (v !== "" && !names.has(v))) bad.push(`style ${key}.models: ${k} to ${v} is not a model`);
     for (const [k, v] of Object.entries(lamp)) if (["name", "set", "pack", "models", "kit", "seats", "lamp", "lands"].includes(k) || !(k in W)) bad.push(`style ${key}.lamp.${k}: lamplight may change light, colour and surfaces only`); else same(W[k], v, `${key}.lamp.${k}`);
     for (const c of [...s.pal, s.table.baize, s.table.rule, s.table.tone, s.surface.wash, s.surface.rim, s.surface.contour, s.surface.sea, s.map.wash]) if (!colour(c)) bad.push(`style ${key}: ${JSON.stringify(c)} is not a colour`);

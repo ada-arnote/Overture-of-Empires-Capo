@@ -11,7 +11,8 @@ const rect = (c, x0, y0, x1, y1) => { c.moveTo(x0, y0); c.lineTo(x1, y0); c.line
 
 /**
  * The goods' symbols, drawn about (0, 0) at a size of about 1: each a filled shape, and lines cut into it in the paper colour.
- * Grain is an ear of wheat, Glass a goblet, Clay three bricks, Salt a crystal.
+ * Grain is an ear of wheat, Glass a goblet, Clay three bricks, Salt a crystal. After the four goods, two plain symbols a style may
+ * put on a good in their place (style.js lands[game].glyphs): a rock and a tree.
  */
 export const GLYPHS = [
   ["Wheat", (c) => {
@@ -26,7 +27,15 @@ export const GLYPHS = [
   ["Bricks", (c) => { rect(c, -0.47, 0.03, -0.025, 0.33); rect(c, 0.025, 0.03, 0.47, 0.33); rect(c, -0.22, -0.33, 0.22, -0.03); }],
   ["Crystal", (c) => { [[0, -0.47], [0.41, -0.235], [0.41, 0.235], [0, 0.47], [-0.41, 0.235], [-0.41, -0.235]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); },
     (c) => { c.moveTo(-0.41, -0.235); c.lineTo(0, 0); c.lineTo(0.41, -0.235); c.moveTo(0, 0); c.lineTo(0, 0.47); }],
+  ["Rock", (c) => { [[-0.46, 0.36], [-0.3, -0.06], [-0.1, -0.2], [0.02, -0.42], [0.24, -0.3], [0.34, -0.02], [0.46, 0.36]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); },
+    (c) => { c.moveTo(0.02, -0.42); c.lineTo(-0.04, -0.02); c.lineTo(0.16, 0.22); c.moveTo(-0.3, -0.06); c.lineTo(-0.2, 0.2); }],
+  ["Tree", (c) => {
+    c.moveTo(0, -0.48); c.lineTo(0.22, -0.16); c.lineTo(0.12, -0.16); c.lineTo(0.34, 0.14); c.lineTo(0.06, 0.14); c.lineTo(0.06, 0.46);
+    c.lineTo(-0.06, 0.46); c.lineTo(-0.06, 0.14); c.lineTo(-0.34, 0.14); c.lineTo(-0.12, -0.16); c.lineTo(-0.22, -0.16); c.closePath();
+  }],
 ];
+/** How many goods there are: the symbols past them are a style's stand-ins, never a good of their own. */
+export const GOODS = 4;
 
 /** A good's symbol, upright, at (x, y), about `size` pixels high: dark ink with a pale halo so it reads on every ground. */
 export function glyph(ctx, good, x, y, size, ink = INK, halo = "rgba(253,246,228,.9)") {
@@ -68,9 +77,10 @@ export function pips(ctx, n, x, y, r, hot) {
   ctx.fill();
 }
 
-/** A port's rate on a small plate: "3:1", or "2:1" and the symbol of its good on that good's colour. h: the plate's height in pixels. */
-export function portPlate(ctx, x, y, h, good, rgb) {
-  const own = good >= 0 && good < GLYPHS.length, text = own ? "2:1" : "3:1";
+/** A port's rate on a small plate: "3:1", or "2:1" and the symbol of its good on that good's colour. h: the plate's height in pixels.
+ *  mark: the symbol drawn for the good, if the style gives it another (its glyphs). */
+export function portPlate(ctx, x, y, h, good, rgb, mark = good) {
+  const own = good >= 0 && good < GOODS, text = own ? "2:1" : "3:1";
   ctx.font = `700 ${Math.round(h * 0.62)}px system-ui,"Segoe UI",sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const tw = ctx.measureText(text).width, sw = own ? h * 0.95 : 0, w = tw + h * 0.6 + sw, x0 = x - w / 2, y0 = y - h / 2, r = h * 0.28;
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, w, h, r) : ctx.rect(x0, y0, w, h);
@@ -79,7 +89,7 @@ export function portPlate(ctx, x, y, h, good, rgb) {
     ctx.save(); ctx.beginPath(); ctx.rect(x0 + w - sw, y0, sw, h); ctx.clip();
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, w, h, r) : ctx.rect(x0, y0, w, h); ctx.fillStyle = `rgb(${rgb})`; ctx.fill(); ctx.restore();
     ctx.beginPath(); ctx.moveTo(x0 + w - sw, y0); ctx.lineTo(x0 + w - sw, y0 + h); ctx.lineWidth = 1.2; ctx.strokeStyle = INK; ctx.stroke();
-    glyph(ctx, good, x0 + w - sw / 2, y, h * 0.66, INK, null);
+    glyph(ctx, mark, x0 + w - sw / 2, y, h * 0.66, INK, null);
   }
   ctx.fillStyle = INK; ctx.fillText(text, x0 + h * 0.3 + tw / 2, y + 0.5);
 }
@@ -139,7 +149,7 @@ export function drawLinks(ctx, cam, m, show, unit, spots, size, numbered = null)
 }
 
 /**
- * The key to the goods: each symbol on its own colour, and its name. items: [{ name, rgb }] by good.
+ * The key to the goods: each symbol on its own colour, and its name. items: [{ name, rgb, glyph? }] by good (glyph: the symbol, if not the good's own).
  * Built from elements and text only. Returns the element, for the page to place.
  */
 export function legend(items, title = "Goods") {
@@ -150,7 +160,7 @@ export function legend(items, title = "Goods") {
   items.forEach((it, k) => {
     const row = document.createElement("span"), cv = document.createElement("canvas"), c = cv.getContext("2d"), n = 20;
     cv.width = cv.height = Math.round(n * dpr); cv.style.width = cv.style.height = `${n}px`; cv.setAttribute("aria-hidden", "true");
-    if (c) { c.scale(dpr, dpr); c.beginPath(); c.roundRect ? c.roundRect(1, 1, n - 2, n - 2, 4) : c.rect(1, 1, n - 2, n - 2); c.fillStyle = `rgb(${it.rgb})`; c.fill(); c.lineWidth = 1; c.strokeStyle = "rgba(26,20,17,.6)"; c.stroke(); glyph(c, k, n / 2, n / 2, n * 0.74, INK, null); }
+    if (c) { c.scale(dpr, dpr); c.beginPath(); c.roundRect ? c.roundRect(1, 1, n - 2, n - 2, 4) : c.rect(1, 1, n - 2, n - 2); c.fillStyle = `rgb(${it.rgb})`; c.fill(); c.lineWidth = 1; c.strokeStyle = "rgba(26,20,17,.6)"; c.stroke(); glyph(c, it.glyph ?? k, n / 2, n / 2, n * 0.74, INK, null); }
     const name = document.createElement("span");
     name.textContent = it.name;
     Object.assign(row.style, { display: "inline-flex", alignItems: "center", gap: "5px" });

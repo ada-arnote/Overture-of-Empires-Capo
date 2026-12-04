@@ -7,7 +7,7 @@
 // A player may make a skin of their own: a skin file (format overture-skin, version 1), data only, read by readSkin below. Custom
 // skins are test skins too, and are kept in localStorage capo-skins-custom (the app also keeps each as a save of kind "skin").
 // Nothing here touches the page except those kept choices, so it is tested in Node.
-import { STYLES } from "../map/style.js";
+import { STYLES, STYLE_KEY } from "../map/style.js";
 
 /** Each game's words, ours (lower case) to the family's. A one-word singular also matches its simple plural, and a word given as
  *  itself keeps a phrase as it is (so "as well" is never a feature). Longer phrases are matched first. */
@@ -117,16 +117,20 @@ export const skinStyle = () => currentSkin().style;
 export const WORN_KEY = "capo-skin-worn";
 let wornMemo = null;
 /** The style pack to put on a board now, once after the skin changed, or null. `styles` is the board's [key, name] list. A skin is
- *  marked worn when its style is put on, or when it has none; a board without the style leaves it for one that has it. */
+ *  marked worn when its style is put on, or when it has none; a board without the style leaves it for one that has it. A skin that
+ *  names no style takes off the one the last skin put on: the default style again, unless the player chose another since. */
 export function wearSkin(styles = []) {
   const s = currentSkin(), chosen = kept();
   if (chosen && chosen !== s.id) return null; // a test skin kept while test skins are off (or not known yet): wait, mark nothing
   let w; try { w = globalThis.localStorage?.getItem(WORN_KEY) ?? wornMemo; } catch { w = wornMemo; }
   if ((w ?? "ours") === s.id) return null;
-  if (s.style && !(styles || []).some(([k]) => k === s.style)) return null;
+  const was = SKINS[w ?? "ours"]?.style || null;
+  let now = was; try { if (globalThis.localStorage) now = globalThis.localStorage.getItem(STYLE_KEY); } catch { /* not kept: as the last skin left it */ }
+  const want = s.style || (was && now === was ? "war" : null);
+  if (want && !(styles || []).some(([k]) => k === want)) return null;
   wornMemo = s.id;
   try { globalThis.localStorage?.setItem(WORN_KEY, s.id); } catch { /* this visit only */ }
-  return s.style;
+  return want;
 }
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

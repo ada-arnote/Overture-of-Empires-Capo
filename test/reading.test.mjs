@@ -2,7 +2,7 @@
 // Reading the boards at a glance, the parts that run without a page: plates and names kept apart, links between hexes, the goods' symbols.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GLYPHS, linkEnds, linkModels, stageLinks } from "../src/map/glyphs.js";
+import { GLYPHS, GOODS, linkEnds, linkModels, stageLinks } from "../src/map/glyphs.js";
 import { reach, spread } from "../src/map/labels.js";
 
 const box = (x, y, w = 10, h = 6) => ({ x, y, l: w, r: w, t: h, b: h });
@@ -38,8 +38,9 @@ test("a link runs from hex to hex, seats on one edge side by side, each half on 
 });
 
 test("every good has its own symbol, and a place's size is counted from the picture", () => {
-  assert.equal(GLYPHS.length, 4);
-  assert.equal(new Set(GLYPHS.map((g) => g[0])).size, 4);
+  assert.equal(GOODS, 4);
+  assert.equal(GLYPHS.length, 6, "the four goods, then a rock and a tree a style may put in their place");
+  assert.equal(new Set(GLYPHS.map((g) => g[0])).size, 6);
   const m = { mid: [[0, 0], [1, 1]], ids: new Uint16Array([1, 1, 1, 1, 2, 0, 0, 0, 0]) };
   assert.deepEqual(reach(m), [2, 1]);
 });

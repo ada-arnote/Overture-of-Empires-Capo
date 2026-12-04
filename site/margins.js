@@ -7,6 +7,7 @@ import { characterOf, choose, thinking, threats } from "../src/games/margins/bot
 import { formText } from "../src/games/margins/forms.js";
 import { SEA } from "../src/games/margins/map.js";
 import { resolve } from "../src/games/margins/resolve.js";
+import { STYLE_KEY, STYLES, groundOf, stylesFor } from "../src/map/style.js";
 import { $, NAMES, RGB, createTable, el, radio, sheet, sign, toast } from "./table.js";
 import { say, skinned } from "./words.js";
 
@@ -23,7 +24,10 @@ const named = (p) => (i) => nameOf(p, i), who = (s) => NAMES[s];
 const covered = (T) => !T.solo() && opened !== keyOf(T.match.position);
 const writing = (T) => T.ready() && !covered(T) && !replaying(T) && T.match.position.stage === "write" && draftKey === keyOf(T.match.position);
 const replaying = (T) => !!reveal && !reveal.done && !T.demo && T.ready();
-const mix = (rgb, k) => rgb.map((v, i) => Math.round(v * k + PAPER[i] * (1 - k)));
+const mix = (rgb, k, under = PAPER) => rgb.map((v, i) => Math.round(v * k + under[i] * (1 - k)));
+/** styles hook: the style worn (kept for every game), and this board's colours in it (style.js lands.margins), or our own. Looks only. */
+const worn = () => { try { return localStorage.getItem(STYLE_KEY) || "war"; } catch { return "war"; } };
+const look = (st = worn()) => ({ land: groundOf(st, "margins", "land", null), sea: groundOf(st, "margins", "sea", null), shore: groundOf(st, "margins", "shore", null), tint: groundOf(st, "margins", "tint", 0.62), cloth: groundOf(st, "margins", "cloth", null), rule: groundOf(st, "margins", "rule", null) });
 const inkOn = (rgb) => (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114 > 140000 ? INK : "#fdf6e4");
 const button = (text, cls, go) => { const b = el("button", text, cls); b.type = "button"; b.onclick = go; return b; };
 /** The seat whose private promises this screen may show: the one person in a solo game; with several people, none (public only). */
@@ -61,7 +65,7 @@ function ringBoard(T, stage) {
     return { owner: p.owner, str: p.str, arrows };
   }
   function draw() {
-    const p = T.match.position, g = geo(), { b } = g, defs = make("defs"), v = view(p);
+    const p = T.match.position, g = geo(), { b } = g, defs = make("defs"), v = view(p), L = look();
     for (let s = 0; s < p.seats; s++) {
       const m = make("marker", { id: `head-${s}`, viewBox: "0 0 10 10", refX: 7, refY: 5, markerWidth: 3.2, markerHeight: 3.2, orient: "auto-start-reverse" });
       m.append(make("path", { d: "M0 0L10 5L0 10z", fill: `rgb(${RGB[s]})` }));
@@ -69,11 +73,13 @@ function ringBoard(T, stage) {
       c.append(make("circle", { cx: 5, cy: 5, r: 4, fill: `rgb(${RGB[s]})` }));
       defs.append(m, c);
     }
-    const sea = make("circle", { cx: 0, cy: 0, r: R[0], class: "sea" }), label = make("text", { x: 0, y: 0, class: "lands" });
+    const sea = make("circle", { cx: 0, cy: 0, r: R[0], class: "sea", ...(L.sea ? { style: `fill: rgb(${L.sea}); stroke: rgb(${L.shore || L.sea})` } : {}) }), label = make("text", { x: 0, y: 0, class: "lands" });
     label.textContent = skinned(SEA);
-    const parts = [defs, sea, label], tops = [];
+    const parts = [defs], tops = [];
+    if (L.cloth) parts.push(make("rect", { x: -100, y: -100, width: 200, height: 200, rx: 4, fill: `rgb(${L.cloth})` }), make("rect", { x: -97, y: -97, width: 194, height: 194, rx: 3, fill: "none", stroke: `rgb(${L.rule || L.cloth})`, "stroke-width": 0.6 })); // styles hook: the cloth the map lies on
+    parts.push(sea, label);
     for (let i = 0; i < b.n; i++) {
-      const o = v.owner[i], fill = o === NONE ? mix([206, 190, 150], 0.35 + 0.1 * (b.land[i] % 2)) : mix(RGB[o], 0.62), path = make("path", { d: wedge(g, i), fill: `rgb(${fill})`, class: `prov${hi.cells.includes(i) ? " can" : ""}${hi.ring === i ? " chosen" : ""}` });
+      const o = v.owner[i], ground = L.land?.[b.land[i] % L.land.length], fill = o === NONE ? ground || mix([206, 190, 150], 0.35 + 0.1 * (b.land[i] % 2)) : mix(RGB[o], L.tint, ground), path = make("path", { d: wedge(g, i), fill: `rgb(${fill})`, class: `prov${hi.cells.includes(i) ? " can" : ""}${hi.ring === i ? " chosen" : ""}` });
       path.addEventListener("click", () => tap(T, i));
       const title = make("title");
       title.textContent = skinned(`${nameOf(p, i)}${b.port[i] ? ", a port" : ""}: ${o === NONE ? "nobody's" : `${NAMES[o]}, ${v.str[i]} strong`}`);
@@ -113,6 +119,10 @@ function ringBoard(T, stage) {
   draw();
   return {
     looks: [], look: "flat", setLook() {},
+    /** styles hook: the styles with colours for this board (our own and Traditional's printed map), the one worn, and a change (kept for every game). */
+    get styles() { return stylesFor("margins"); },
+    get style() { return STYLES[worn()] && stylesFor("margins").some(([k]) => k === worn()) ? worn() : "war"; },
+    setStyle(k) { if (!STYLES[k]) return; try { localStorage.setItem(STYLE_KEY, k); } catch { /* this visit only */ } draw(); },
     layout(free) { room = free || {}; fit(); draw(); },
     show() { draw(); return 0; },
     light(cells, o = {}) { hi = { cells: cells || [], ring: o.ring ?? -1 }; draw(); },

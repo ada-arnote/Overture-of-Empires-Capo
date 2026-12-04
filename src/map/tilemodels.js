@@ -12,6 +12,8 @@ export const TILE_PAL = [
   [58, 102, 132], [170, 166, 156], [50, 92, 58], [104, 76, 52], [48, 92, 164], [70, 48, 34], [255, 232, 160], [128, 104, 74],
 ];
 const S = { meadow: 0, grass: 1, lane: 2, cobble: 3, plaster: 4, wall: 5, roof: 6, dark: 7, water: 8, stone: 9, pine: 10, trunk: 11, flag: 12, table: 13, light: 14, earth: 15 };
+/** The palette's slots by name, so a style may give its own colour for any of them (style.js lands.tile.pal). */
+export const TILE_SLOT = Object.freeze({ ...S });
 const c = (slot, shade = 128) => [S[slot], shade, 0], UP = Math.PI / 2;
 /** The slab's top: everything on a tile stands on it. */
 export const TOP = 0.08;

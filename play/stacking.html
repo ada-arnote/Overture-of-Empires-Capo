@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XCHkIcosxzJ3WiQeXL1Y6RMhH7hh83mJBczJYxlBOfk='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5TU45UnMw2Utnpq+vZ4SUCtMOJ3zv3snx/hy7dwS1zY='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The stacking game (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3941,7 +3941,8 @@ const WAR = {
   // the cloth, the line round it, and the wood: how bright, how far toned to one colour (tone); grid: faint lines on the table
   table: { baize: [14, 27, 51], rule: [184, 196, 212], wood: [0.8, 0.35], tone: [77, 48, 31], grid: 0 },
   seats: "standard", // the seat colours this style shows until the player chooses (SEATS)
-  // a game's own ground colours, by game and role ({ glass: { sea: rgb, goods: [rgb, ...] } }); a game keeps its own where none is given (groundOf)
+  // a game's own ground colours, by game and role ({ glass: { sea: rgb, goods: [rgb, ...] } }); a game keeps its own where none is given (groundOf).
+  // A game's entry may also give its own table and surface (only the values it changes), laid over the style's on that game's board (wear)
   lands: {},
   // lamplight: what changes when the page is in its Lamplight theme (any of the keys above; tables and surfaces as a whole)
   lamp: { sun: [-0.9, -0.5, 0.9], amb: [0.46, 0.12, 0.78], grade: [1.05, 0.94, 0.8, 0.22] },
@@ -4028,13 +4029,27 @@ const STYLES = {
     lands: {
       // settle and trade: grain yellow, ore grey, brick red, lumber green for our four goods (Grain, Glass, Clay, Salt), matching the
       // Traditional words (src/skins/skins.js: glass ore, clay brick, salt lumber); desert sand for waste
-      glass: { sea: [56, 120, 190], goods: [[236, 196, 58], [150, 152, 158], [198, 92, 60], [52, 128, 62]], waste: [222, 202, 150] },
+      // glyphs: each good's symbol under those names (src/map/glyphs.js): the ear of wheat, a rock for ore, the bricks, a tree for lumber
+      glass: { sea: [56, 120, 190], goods: [[236, 196, 58], [150, 152, 158], [198, 92, 60], [52, 128, 62]], waste: [222, 202, 150], glyphs: [0, 4, 2, 5] },
       // world conquest: each continent its own flat colour, on a pale blue sea
       banners: { sea: [126, 172, 214], continents: [[232, 204, 84], [124, 178, 92], [222, 138, 76], [164, 130, 192], [214, 112, 112], [176, 136, 96], [96, 170, 186], [200, 196, 96], [222, 150, 186], [140, 160, 210]] },
-      // hex island war: plain green land, blue sea
-      fable: { sea: [52, 112, 184], shallow: [84, 144, 204], land: [[118, 178, 82], [118, 178, 82], [118, 178, 82]] },
+      // hex island war: plain green land, blue sea; fill: owned land in its owner's flat colour, not a rim (seat patterns stay over it)
+      fable: { sea: [52, 112, 184], shallow: [84, 144, 204], land: [[118, 178, 82], [118, 178, 82], [118, 178, 82]], fill: 1 },
       // real-time territory: flat solid fills
       inch: { sea: [70, 130, 196], land: [[224, 224, 216], [224, 224, 216], [224, 224, 216]], hill: [176, 172, 160] },
+      // secret orders: a classic printed map, pale cream land lightly tinted by its holder (tint: how much), a clear blue sea, on a dark blue cloth with a pale rule
+      margins: { land: [[240, 230, 204], [232, 220, 190]], sea: [92, 156, 212], shore: [40, 82, 128], tint: 0.5, cloth: [34, 62, 104], rule: [214, 224, 238] },
+      // tile laying: a sunny countryside, bright green fields, pale sandy roads, tan towns in brown walls, red roofs; the tiles on a plain
+      // wooden board. pal: the tabletop's colours by name (src/map/tilemodels.js TILE_SLOT); flat: the flat board's (site/squareboard.js)
+      tile: {
+        pal: { meadow: [108, 164, 62], grass: [90, 146, 52], lane: [240, 230, 200], cobble: [190, 172, 140], plaster: [230, 208, 162], wall: [150, 118, 84], roof: [184, 62, 44], water: [66, 128, 180], stone: [204, 200, 190], pine: [40, 104, 48], trunk: [112, 80, 50], earth: [124, 98, 66] },
+        flat: { meadow: [108, 164, 62], meadow2: [92, 148, 52], lane: [240, 230, 200], laneEdge: [150, 128, 92], town: [222, 192, 140], wall: [118, 86, 54], roof: [184, 62, 44], roof2: [148, 48, 34], well: [66, 128, 180], stone: [204, 200, 190] },
+        table: { baize: [176, 138, 92], rule: [244, 232, 204], tone: [150, 104, 62] },
+      },
+      // stacking: a pale wooden board with thin dark ruled lines between the cells, on a darker wooden table
+      stacking: { cells: [[222, 190, 138], [214, 181, 128], [228, 197, 146]], surface: { wood: 1, grain: 0, relief: 0.2, rim: [74, 48, 28, 0.8], edge: 0.8 }, table: { baize: [118, 82, 50], rule: [236, 220, 186], tone: [104, 68, 40] } },
+      // garden: a pale wooden board with a darker bed, a clear blue-green pond and thin lines between the cells, on a deep red cloth
+      garden: { soil: [[226, 196, 148], [218, 188, 138], [232, 203, 156]], bed: [196, 156, 104], water: [86, 150, 172], surface: { wood: 1, grain: 0, rim: [96, 64, 36, 0.55] }, table: { baize: [120, 40, 36], rule: [236, 214, 170], tone: [110, 72, 44] } },
     },
     lamp: { amb: [0.6, 0.1, 0.55], grade: [1.03, 0.97, 0.9, 0.12] },
   }),
@@ -4045,8 +4060,13 @@ const STYLE_KEY = "capo-style";
 const styleOf = (name) => STYLES[name] || STYLES.war;
 /** A game's own ground colour in a style: the style's (lands[game][role]) if it gives one, else the game's own. Looks only. */
 const groundOf = (name, game, role, own) => styleOf(name).lands?.[game]?.[role] ?? own;
-/** A style as it is worn: in daylight as written, in lamplight with its lamp's values over it. */
-const wear = (name, light = "day", pieces = null) => { const s = withPieces(styleOf(name), pieces); return light === "lamp" ? { ...s, ...s.lamp } : s; };
+/** The styles a board that only takes a game's own colours can wear: the default and every style with an entry for that game (any entry, with no game). */
+const stylesFor = (game = "") => Object.entries(STYLES).filter(([k, v]) => k === "war" || (game ? v.lands?.[game] : Object.keys(v.lands || {}).length)).map(([k, v]) => [k, v.name]);
+/** A style as it is worn: in daylight as written, in lamplight with its lamp's values over it; on a game's board, with that game's own table and surface over those. */
+const wear = (name, light = "day", pieces = null, game = "") => {
+  const s = withPieces(styleOf(name), pieces), lit = light === "lamp" ? { ...s, ...s.lamp } : s, own = game ? s.lands?.[game] : null;
+  return own && (own.table || own.surface) ? { ...lit, table: { ...lit.table, ...own.table }, surface: { ...lit.surface, ...own.surface } } : lit;
+};
 /** A style with another piece set: "models" the default (War table's), "tokens" the Traditional pack's simple tokens; anything
  *  else keeps the style's own. Only which models stand on the board changes (a skin file's pieces field, src/skins/skins.js). */
 const withPieces = (s, pieces) => {
@@ -4084,7 +4104,7 @@ const seatSet = (chosen, style) => (SEATS[chosen] ? chosen : styleOf(style).seat
 /** The colours a seat set puts on seats 0 to 5, [name, rgb] each, for this style's board; null for Standard (each seat as chosen). */
 function seatsOf(chosen, style) { const s = styleOf(style), set = SEATS[seatSet(chosen, style)]; return set.light ? (darkBoard(s) && set.dark) || set.light : null; }
 
-$x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.groundOf = groundOf; $x.wear = wear; $x.withPieces = withPieces; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
+$x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.groundOf = groundOf; $x.stylesFor = stylesFor; $x.wear = wear; $x.withPieces = withPieces; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
 return $x; })({});
 $m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -4666,7 +4686,8 @@ const rect = (c, x0, y0, x1, y1) => { c.moveTo(x0, y0); c.lineTo(x1, y0); c.line
 
 /**
  * The goods' symbols, drawn about (0, 0) at a size of about 1: each a filled shape, and lines cut into it in the paper colour.
- * Grain is an ear of wheat, Glass a goblet, Clay three bricks, Salt a crystal.
+ * Grain is an ear of wheat, Glass a goblet, Clay three bricks, Salt a crystal. After the four goods, two plain symbols a style may
+ * put on a good in their place (style.js lands[game].glyphs): a rock and a tree.
  */
 const GLYPHS = [
   ["Wheat", (c) => {
@@ -4681,7 +4702,15 @@ const GLYPHS = [
   ["Bricks", (c) => { rect(c, -0.47, 0.03, -0.025, 0.33); rect(c, 0.025, 0.03, 0.47, 0.33); rect(c, -0.22, -0.33, 0.22, -0.03); }],
   ["Crystal", (c) => { [[0, -0.47], [0.41, -0.235], [0.41, 0.235], [0, 0.47], [-0.41, 0.235], [-0.41, -0.235]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); },
     (c) => { c.moveTo(-0.41, -0.235); c.lineTo(0, 0); c.lineTo(0.41, -0.235); c.moveTo(0, 0); c.lineTo(0, 0.47); }],
+  ["Rock", (c) => { [[-0.46, 0.36], [-0.3, -0.06], [-0.1, -0.2], [0.02, -0.42], [0.24, -0.3], [0.34, -0.02], [0.46, 0.36]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); },
+    (c) => { c.moveTo(0.02, -0.42); c.lineTo(-0.04, -0.02); c.lineTo(0.16, 0.22); c.moveTo(-0.3, -0.06); c.lineTo(-0.2, 0.2); }],
+  ["Tree", (c) => {
+    c.moveTo(0, -0.48); c.lineTo(0.22, -0.16); c.lineTo(0.12, -0.16); c.lineTo(0.34, 0.14); c.lineTo(0.06, 0.14); c.lineTo(0.06, 0.46);
+    c.lineTo(-0.06, 0.46); c.lineTo(-0.06, 0.14); c.lineTo(-0.34, 0.14); c.lineTo(-0.12, -0.16); c.lineTo(-0.22, -0.16); c.closePath();
+  }],
 ];
+/** How many goods there are: the symbols past them are a style's stand-ins, never a good of their own. */
+const GOODS = 4;
 
 /** A good's symbol, upright, at (x, y), about `size` pixels high: dark ink with a pale halo so it reads on every ground. */
 function glyph(ctx, good, x, y, size, ink = INK, halo = "rgba(253,246,228,.9)") {
@@ -4723,9 +4752,10 @@ function pips(ctx, n, x, y, r, hot) {
   ctx.fill();
 }
 
-/** A port's rate on a small plate: "3:1", or "2:1" and the symbol of its good on that good's colour. h: the plate's height in pixels. */
-function portPlate(ctx, x, y, h, good, rgb) {
-  const own = good >= 0 && good < GLYPHS.length, text = own ? "2:1" : "3:1";
+/** A port's rate on a small plate: "3:1", or "2:1" and the symbol of its good on that good's colour. h: the plate's height in pixels.
+ *  mark: the symbol drawn for the good, if the style gives it another (its glyphs). */
+function portPlate(ctx, x, y, h, good, rgb, mark = good) {
+  const own = good >= 0 && good < GOODS, text = own ? "2:1" : "3:1";
   ctx.font = `700 ${Math.round(h * 0.62)}px system-ui,"Segoe UI",sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const tw = ctx.measureText(text).width, sw = own ? h * 0.95 : 0, w = tw + h * 0.6 + sw, x0 = x - w / 2, y0 = y - h / 2, r = h * 0.28;
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, w, h, r) : ctx.rect(x0, y0, w, h);
@@ -4734,7 +4764,7 @@ function portPlate(ctx, x, y, h, good, rgb) {
     ctx.save(); ctx.beginPath(); ctx.rect(x0 + w - sw, y0, sw, h); ctx.clip();
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, w, h, r) : ctx.rect(x0, y0, w, h); ctx.fillStyle = `rgb(${rgb})`; ctx.fill(); ctx.restore();
     ctx.beginPath(); ctx.moveTo(x0 + w - sw, y0); ctx.lineTo(x0 + w - sw, y0 + h); ctx.lineWidth = 1.2; ctx.strokeStyle = INK; ctx.stroke();
-    glyph(ctx, good, x0 + w - sw / 2, y, h * 0.66, INK, null);
+    glyph(ctx, mark, x0 + w - sw / 2, y, h * 0.66, INK, null);
   }
   ctx.fillStyle = INK; ctx.fillText(text, x0 + h * 0.3 + tw / 2, y + 0.5);
 }
@@ -4794,7 +4824,7 @@ function drawLinks(ctx, cam, m, show, unit, spots, size, numbered = null) {
 }
 
 /**
- * The key to the goods: each symbol on its own colour, and its name. items: [{ name, rgb }] by good.
+ * The key to the goods: each symbol on its own colour, and its name. items: [{ name, rgb, glyph? }] by good (glyph: the symbol, if not the good's own).
  * Built from elements and text only. Returns the element, for the page to place.
  */
 function legend(items, title = "Goods") {
@@ -4805,7 +4835,7 @@ function legend(items, title = "Goods") {
   items.forEach((it, k) => {
     const row = document.createElement("span"), cv = document.createElement("canvas"), c = cv.getContext("2d"), n = 20;
     cv.width = cv.height = Math.round(n * dpr); cv.style.width = cv.style.height = `${n}px`; cv.setAttribute("aria-hidden", "true");
-    if (c) { c.scale(dpr, dpr); c.beginPath(); c.roundRect ? c.roundRect(1, 1, n - 2, n - 2, 4) : c.rect(1, 1, n - 2, n - 2); c.fillStyle = `rgb(${it.rgb})`; c.fill(); c.lineWidth = 1; c.strokeStyle = "rgba(26,20,17,.6)"; c.stroke(); glyph(c, k, n / 2, n / 2, n * 0.74, INK, null); }
+    if (c) { c.scale(dpr, dpr); c.beginPath(); c.roundRect ? c.roundRect(1, 1, n - 2, n - 2, 4) : c.rect(1, 1, n - 2, n - 2); c.fillStyle = `rgb(${it.rgb})`; c.fill(); c.lineWidth = 1; c.strokeStyle = "rgba(26,20,17,.6)"; c.stroke(); glyph(c, it.glyph ?? k, n / 2, n / 2, n * 0.74, INK, null); }
     const name = document.createElement("span");
     name.textContent = it.name;
     Object.assign(row.style, { display: "inline-flex", alignItems: "center", gap: "5px" });
@@ -4815,7 +4845,7 @@ function legend(items, title = "Goods") {
   return box;
 }
 
-$x.GLYPHS = GLYPHS; $x.glyph = glyph; $x.stamp = stamp; $x.pips = pips; $x.portPlate = portPlate; $x.flag = flag; $x.linkModels = linkModels; $x.linkEnds = linkEnds; $x.stageLinks = stageLinks; $x.drawLinks = drawLinks; $x.legend = legend;
+$x.GLYPHS = GLYPHS; $x.GOODS = GOODS; $x.glyph = glyph; $x.stamp = stamp; $x.pips = pips; $x.portPlate = portPlate; $x.flag = flag; $x.linkModels = linkModels; $x.linkEnds = linkEnds; $x.stageLinks = stageLinks; $x.drawLinks = drawLinks; $x.legend = legend;
 return $x; })({});
 $m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -5157,20 +5187,25 @@ function canHigh() {
 /**
  * terrain(i): what the land of a cell is, shown as a shape on its top (2 grain, 3 clay, 4 sand, 5 salt, 6 rock, 7 hills). wood: the address of the table's picture. probe: time the first frames and say "slow" if they drag.
  * reading (p10-reading): goods(i) the good a cell yields (its symbol is drawn on it), colours the goods' own colours (for a port's plate),
- * places [{ at, text }] names printed where there is room, rim: an owner's colour as each tile's rim and sides rather than a flood.
+ * places [{ at, text }] names printed where there is room, rim: an owner's colour as each tile's rim and sides rather than a flood
+ * (or rim(style), so a style may fill owned land instead); glyphs(style): the symbol each good shows in that style, if not its own.
+ * ground(i, style): a cell's colour in the style worn. game: whose board this is, so a style's own table and surface for it are worn (style.js lands).
  */
-function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null, tier = "standard" }) {
+function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null, tier = "standard", game = "" }) {
   const under = host.appendChild(document.createElement("canvas")), over = host.appendChild(document.createElement("canvas")), ctx = over.getContext("2d");
   for (const c of [under, over]) c.className = "board-layer";
   over.style.pointerEvents = "none";
   const m = picture || hexPicture(cells, rough, sea, size), painter = new Painter(under), cam = new Camera(), system = matchMedia("(prefers-reduced-motion: reduce)");
   painter.load(m);
   const ends = m.ends || (fit ? fit.map((i) => m.mid[i]) : m.mid).flatMap(([x, y]) => [[x - m.R, y], [x + m.R, y], [x, y - m.R], [x, y + m.R]]); // fit: the cells worth framing (an island without most of its sea)
-  const show = m.mid.map((_, i) => ({ land: lands?.[i], kind: sea[i] ? 1 : terrain?.(i) || 0, rgb: ground(i), from: ground(i), to: ground(i), owner: -1, top: sea[i] ? 0.2 : 1, topTo: sea[i] ? 0.2 : 1, glow: 0, wet: 0, start: 0, ends: 0 }));
+  let styleName = STYLES[style] ? style : "war";
+  const show = m.mid.map((_, i) => ({ land: lands?.[i], kind: sea[i] ? 1 : terrain?.(i) || 0, rgb: ground(i, styleName), from: ground(i, styleName), to: ground(i, styleName), owner: -1, top: sea[i] ? 0.2 : 1, topTo: sea[i] ? 0.2 : 1, glow: 0, wet: 0, start: 0, ends: 0 }));
   if (wood) { const img = new Image(); img.onload = () => { if (alive) { painter.wood(img); redraw(); } }; img.src = wood; }
   let timed = probe ? [] : null;
   // The mesh layer: real shapes for scenery and pieces, in every look but Flat (where the drawn pieces stay, as the plain and accessible view).
-  let light = "day", pieces = null, look3 = wear(style, light), styleName = STYLES[style] ? style : "war"; // styles hook: worn in daylight or lamplight
+  let light = "day", pieces = null, look3 = wear(style, light, null, game); // styles hook: worn in daylight or lamplight
+  /** styles hook: is an owner shown as a rim here (the reading's choice, which a style may answer), and a good's symbol in the style worn. */
+  const rimmed = () => (typeof reading.rim === "function" ? !!reading.rim(styleName) : !!reading.rim), markOf = (g) => reading.glyphs?.(styleName)?.[g] ?? g;
   const lift = () => 9 * L.rise;
   let meshes = null, staged = false;
   // tier hook: High's level (0 is Standard), its first frames timed, and frames in motion watched; each step down is said (on "tier")
@@ -5285,7 +5320,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     if (dirty) { painter.send(show); dirty = false; }
     const on = solid();
     if (on) { if (!staged) stage(); meshes.cast([-72, -72, m.w + 144, m.h + 144], lift(), look3.sun); }
-    painter.draw(cam, dpr(), { style: look3, lamp: on ? (u) => meshes.lamp(u, true, look3.sun) : null, unit: unit(), most: L.rise ? most() : 0, relief: L.relief, time: beat, pat, bevel: L.rise ? Math.max(1.5, Math.min(5, m.R * 0.1)) : 0, table: L.rise > 0, ink: [24, 20, 18], pale: [250, 244, 228], wall: [34, 27, 24], glow: [226, 233, 241], land: [255, 226, 150], rim: reading.rim ? seats : null }); // reading hook (p10-reading): rim // silver marks what can be chosen; the lands keep their own line
+    painter.draw(cam, dpr(), { style: look3, lamp: on ? (u) => meshes.lamp(u, true, look3.sun) : null, unit: unit(), most: L.rise ? most() : 0, relief: L.relief, time: beat, pat, bevel: L.rise ? Math.max(1.5, Math.min(5, m.R * 0.1)) : 0, table: L.rise > 0, ink: [24, 20, 18], pale: [250, 244, 228], wall: [34, 27, 24], glow: [226, 233, 241], land: [255, 226, 150], rim: rimmed() ? seats : null }); // reading hook (p10-reading): rim // silver marks what can be chosen; the lands keep their own line
     if (on) meshes.draw(cam, lift(), look3);
     painter.resolve(); // tier hook: High's many samples onto the canvas
     drawOver(t);
@@ -5390,7 +5425,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       if (!(g >= 0)) return;
       cam.projectTo(m.mid[i][0], m.mid[i][1] - m.R * 0.64, c.top * unit());
       const gs = size * 0.3 * cam.pk;
-      if (gs >= 7) stamp(ctx, g, cam.px, cam.py - gs * 0.1, Math.min(40, Math.max(9, gs)));
+      if (gs >= 7) stamp(ctx, markOf(g), cam.px, cam.py - gs * 0.1, Math.min(40, Math.max(9, gs)));
     });
     for (const s of spots) { // things that grow or are built on the ground
       const kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[s.kind] || s.kind; // An Inch of Ink's places, as they are drawn flat
@@ -5439,7 +5474,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     for (const s of spots) { // reading hook (p10-reading): a port's rate on a plate over the water beside its flag
       if (s.kind !== "port" || !s.toward) continue;
       cam.projectTo(m.mid[s.at][0] + s.toward[0] * m.R * 1.22, m.mid[s.at][1] + s.toward[1] * m.R * 1.22, show[s.at].top * unit());
-      portPlate(ctx, cam.px, cam.py, Math.min(22, Math.max(11, size * 0.4 * cam.pk)), s.good, reading.colours?.[s.good] || [240, 232, 210]);
+      portPlate(ctx, cam.px, cam.py, Math.min(22, Math.max(11, size * 0.4 * cam.pk)), s.good, reading.colours?.[s.good] || [240, 232, 210], markOf(s.good));
     }
     for (const s of spots) if (s.kind === "dot" && !numbered.has(s.at)) { // a numbered hex is ringed round its number instead
       cam.projectTo(m.mid[s.at][0], m.mid[s.at][1], show[s.at].top * unit());
@@ -5736,7 +5771,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       const t = performance.now(), slow = !quick && !calm(), fade = !quick && !slow, step = Math.min(90, 900 / Math.max(1, order.length)), place = new Map(order.map((c, i) => [c, i]));
       let last = 0;
       owner.forEach((o, i) => {
-        const c = show[i], to = o < 0 || reading.rim ? ground(i) : mix(seats[o], ground(i), rough[i] ? 0.1 : 0), tall = sea[i] ? 0.2 : (homes.has(i) ? 1.5 : o < 0 ? 0.75 : 1.2) + (c.kind === 7 ? 0.3 : 0); // hills stand a little above the plain
+        const c = show[i], to = o < 0 || rimmed() ? ground(i, styleName) : mix(seats[o], ground(i, styleName), rough[i] ? 0.1 : 0), tall = sea[i] ? 0.2 : (homes.has(i) ? 1.5 : o < 0 ? 0.75 : 1.2) + (c.kind === 7 ? 0.3 : 0); // hills stand a little above the plain
         if (c.owner === o && c.topTo === tall) return;
         const wait = slow && place.has(i) ? place.get(i) * step + after : 0, long = slow ? 320 : fade ? 200 : 1; // reduced motion: all at once, a quick fade, no hop
         Object.assign(c, { from: c.rgb, to, topFrom: slow ? c.top : tall, topTo: tall, hop: slow ? 0.5 : 0, start: t + wait, ends: t + wait + long, soak: slow && o >= 0 && c.owner !== o });
@@ -5782,11 +5817,11 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     add(more) { if (!meshes) return false; meshes.add(more); staged = false; redraw(); return true; },
     get style() { return look3; }, get styleName() { return styleName; },
     /** Another style: the same board and pieces, in other materials. */
-    setStyle(name) { if (!STYLES[name]) return; const kit = models(look3.kit, fine()); styleName = name; look3 = wear(name, light, pieces); show.forEach((c) => { c.owner = -2; }); /* a style may give a game's ground its own colours: every cell takes them at the next show */ if (meshes && models(look3.kit, fine()) !== kit) meshes.add(models(look3.kit, fine())); staged = false; dirty = true; redraw(); },
+    setStyle(name) { if (!STYLES[name]) return; const kit = models(look3.kit, fine()); styleName = name; look3 = wear(name, light, pieces, game); show.forEach((c) => { c.owner = -2; }); /* a style may give a game's ground its own colours: every cell takes them at the next show */ if (meshes && models(look3.kit, fine()) !== kit) meshes.add(models(look3.kit, fine())); staged = false; dirty = true; redraw(); },
     /** styles hook: "day" or "lamp", the style's lighting for the page's Daylight or Lamplight. */
-    setLight(v) { light = v === "lamp" ? "lamp" : "day"; look3 = wear(styleName, light, pieces); staged = false; dirty = true; redraw(); },
+    setLight(v) { light = v === "lamp" ? "lamp" : "day"; look3 = wear(styleName, light, pieces, game); staged = false; dirty = true; redraw(); },
     /** skins hook: which pieces stand ("models", "tokens", or null for the style's own); looks only (src/map/style.js withPieces). */
-    setPieces(p) { pieces = p === "models" || p === "tokens" ? p : null; look3 = wear(styleName, light, pieces); staged = false; dirty = true; redraw(); },
+    setPieces(p) { pieces = p === "models" || p === "tokens" ? p : null; look3 = wear(styleName, light, pieces, game); staged = false; dirty = true; redraw(); },
     /** styles hook: the seats' colours have changed; owned land takes them at the next show. */
     recolour() { show.forEach((c) => { if (c.owner >= 0) c.owner = -2; }); },
     /** era hook: which era's sculpted pieces stand in 3D (a key of ERAS in figures.js); looks only. */
@@ -5808,7 +5843,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.12.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "8faf6e40";
+const BUILD = "d2f56052";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6102,7 +6137,7 @@ $m[44] = (($x) => {
 // A player may make a skin of their own: a skin file (format overture-skin, version 1), data only, read by readSkin below. Custom
 // skins are test skins too, and are kept in localStorage capo-skins-custom (the app also keeps each as a save of kind "skin").
 // Nothing here touches the page except those kept choices, so it is tested in Node.
-const { STYLES } = $m[28];
+const { STYLES, STYLE_KEY } = $m[28];
 
 /** Each game's words, ours (lower case) to the family's. A one-word singular also matches its simple plural, and a word given as
  *  itself keeps a phrase as it is (so "as well" is never a feature). Longer phrases are matched first. */
@@ -6212,16 +6247,20 @@ const skinStyle = () => currentSkin().style;
 const WORN_KEY = "capo-skin-worn";
 let wornMemo = null;
 /** The style pack to put on a board now, once after the skin changed, or null. `styles` is the board's [key, name] list. A skin is
- *  marked worn when its style is put on, or when it has none; a board without the style leaves it for one that has it. */
+ *  marked worn when its style is put on, or when it has none; a board without the style leaves it for one that has it. A skin that
+ *  names no style takes off the one the last skin put on: the default style again, unless the player chose another since. */
 function wearSkin(styles = []) {
   const s = currentSkin(), chosen = kept();
   if (chosen && chosen !== s.id) return null; // a test skin kept while test skins are off (or not known yet): wait, mark nothing
   let w; try { w = globalThis.localStorage?.getItem(WORN_KEY) ?? wornMemo; } catch { w = wornMemo; }
   if ((w ?? "ours") === s.id) return null;
-  if (s.style && !(styles || []).some(([k]) => k === s.style)) return null;
+  const was = SKINS[w ?? "ours"]?.style || null;
+  let now = was; try { if (globalThis.localStorage) now = globalThis.localStorage.getItem(STYLE_KEY); } catch { /* not kept: as the last skin left it */ }
+  const want = s.style || (was && now === was ? "war" : null);
+  if (want && !(styles || []).some(([k]) => k === want)) return null;
   wornMemo = s.id;
   try { globalThis.localStorage?.setItem(WORN_KEY, s.id); } catch { /* this visit only */ }
-  return s.style;
+  return want;
 }
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -11209,7 +11248,7 @@ function createTable(G) {
   };
   brandWords();
   // skins hook: the app says whether it is a test build only now, so a kept test skin is worn and said from here on
-  wordingReady().then(() => (testSkins() ? syncSkins(bridge) : 0)).then(() => { brandWords(); if (currentSkin().id === "ours") return; board?.setPieces?.(skinPieces()); const st = board && wearSkin(board.styles); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
+  wordingReady().then(() => (testSkins() ? syncSkins(bridge) : 0)).then(() => { brandWords(); const st = board && wearSkin(board.styles); if (currentSkin().id === "ours" && !st) return; board?.setPieces?.(skinPieces()); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
   apply();
   titleCard();
   resumeButton();
@@ -11304,7 +11343,7 @@ $m[69] = (($x) => {
 // It answers the table as a board does (site/table.js): show, light, clear, layout, at, looks, styles, destroy.
 const { COURIER, KINDS, LODE, SLINGER, WARDEN, boardOf, kindOf, nameOf, ownerOf, sideOf } = $m[11];
 const { canDraw, createBoard } = $m[22];
-const { STYLES, STYLE_KEY } = $m[28];
+const { STYLES, STYLE_KEY, groundOf } = $m[28];
 const { stoneModels } = $m[70];
 const { RGB } = $m[20];
 // skins hook: the stack's tooltip names its stones in the current skin's words
@@ -11398,7 +11437,7 @@ function litTable(T, stage, o, look, lost) {
   const root = document.documentElement, night = matchMedia("(prefers-color-scheme: dark)"), lamp = () => ((root.dataset.theme ? root.dataset.theme === "dark" : night.matches) ? "lamp" : "day");
   let b;
   try {
-    b = createBoard(stage, { cells: list, seats: RGB, ground: (i) => SLATE[(i * 7 + (i >> 2)) % 3], style: get(STYLE_KEY) || "war", wood: "../site/textures/walnut.webp", probe: !get("capo-3d-slow"), look, icons: [0, 1] });
+    b = createBoard(stage, { cells: list, seats: RGB, ground: (i, st) => groundOf(st, "stacking", "cells", SLATE)[(i * 7 + (i >> 2)) % 3], style: get(STYLE_KEY) || "war", game: "stacking", wood: "../site/textures/walnut.webp", probe: !get("capo-3d-slow"), look, icons: [0, 1] });
     if (!b.add(stoneModels())) { b.destroy(); return null; } // no models here: the flat board reads better
   } catch (e) { b?.destroy(); console.warn("The lit table did not start; the flat board stands:", e); return null; }
   b.setLight(lamp());

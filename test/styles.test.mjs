@@ -6,7 +6,9 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SEATS, STYLES, darkBoard, seatSet, seatsOf, groundOf, styleOf, wear } from "../src/map/style.js";
+import { SEATS, STYLES, darkBoard, seatSet, seatsOf, groundOf, styleOf, stylesFor, wear } from "../src/map/style.js";
+import { GLYPHS, GOODS } from "../src/map/glyphs.js";
+import { TILE_SLOT } from "../src/map/tilemodels.js";
 import { models } from "../src/map/models.js";
 import { contrast, nearest, styleGate } from "../tools/check.mjs";
 
@@ -18,6 +20,25 @@ test("seven packs, War table the default; each lists only what differs and still
   assert.equal(styleOf("nonsense"), STYLES.war);
   for (const s of Object.values(STYLES)) for (const k of Object.keys(STYLES.war.surface)) assert.ok(k in s.surface, `${s.name} ${k}`);
   assert.equal(STYLES.campaign.surface.hatch, 0.55); assert.equal(STYLES.campaign.surface.rim.length, 4); // its own value, and War table's for the rest
+});
+
+test("Traditional dresses every game: the four early games' boards, the goods' symbols and the island's owner fill", () => {
+  const T = STYLES.traditional.lands;
+  for (const g of ["glass", "banners", "fable", "inch", "margins", "tile", "stacking", "garden"]) assert.ok(T[g], g);
+  // a game's own table and surface lie over the style's on its board only, by day and by lamp
+  assert.deepEqual(wear("traditional", "day", null, "stacking").table.baize, T.stacking.table.baize);
+  assert.equal(wear("traditional", "lamp", null, "garden").surface.wood, 1);
+  assert.equal(wear("traditional", "day", null, "garden").surface.sea.length, 4, "the rest of the style's surface is kept");
+  assert.deepEqual(wear("traditional").table, STYLES.traditional.table); assert.equal(wear("war", "day", null, "stacking"), STYLES.war);
+  assert.equal(groundOf("traditional", "stacking", "cells", []).length, 3); assert.equal(groundOf("traditional", "garden", "soil", []).length, 3);
+  for (const k of Object.keys(T.tile.pal)) assert.ok(TILE_SLOT[k] >= 0, `tile slot ${k}`);
+  // ore shows a rock and lumber a tree, never the goblet or the salt crystal; grain and brick keep theirs
+  assert.deepEqual(T.glass.glyphs.map((k) => GLYPHS[k][0]), ["Wheat", "Rock", "Bricks", "Tree"]);
+  assert.ok(T.glass.glyphs.every((k, good) => good === k || k >= GOODS));
+  assert.equal(groundOf("traditional", "fable", "fill", 0), 1); assert.equal(groundOf("war", "fable", "fill", 0), 0);
+  // a flat board offers the default and the styles that colour it
+  assert.deepEqual(stylesFor("margins"), [["war", "War table"], ["traditional", "Traditional"]]);
+  assert.deepEqual(stylesFor().map(([k]) => k), ["war", "traditional"]);
 });
 
 test("lamplight changes light and colour, never the models; Clear stays as it is", () => {
@@ -54,8 +75,8 @@ test("the gate: every pack passes; a broken pack or a fading seat set is stopped
   try {
     cpSync(path.join(root, "src/map"), path.join(dir, "src/map"), { recursive: true });
     const f = path.join(dir, "src/map/style.js");
-    writeFileSync(f, readFileSync(f, "utf8").replace(`seats: "safe",`, `seats: "nope", shine: 2,`).replace(`["White", [255, 255, 255]]`, `["Night", [30, 34, 40]]`).replace(`hill: "", peak: "" },\n    pal: [[72`, `hill: "", peak: "", foot: "robot" },\n    pal: [[72`));
+    writeFileSync(f, readFileSync(f, "utf8").replace(`seats: "safe",`, `seats: "nope", shine: 2,`).replace(`["White", [255, 255, 255]]`, `["Night", [30, 34, 40]]`).replace(`hill: "", peak: "" },\n    pal: [[72`, `hill: "", peak: "", foot: "robot" },\n    pal: [[72`).replace("glyphs: [0, 4, 2, 5]", "glyphs: [0, 9]").replace("table: { baize: [118, 82, 50]", "table: { felt: 1, baize: [118, 82, 50]"));
     const bad = (await styleGate(dir)).bad.join("\n");
-    for (const want of ["modern.seats: nope", "modern.shine: not a key", "High contrast seats", "foot to robot"]) assert.ok(bad.includes(want), want);
+    for (const want of ["modern.seats: nope", "modern.shine: not a key", "High contrast seats", "foot to robot", "glass.glyphs: wants a list of symbols", "stacking.table.felt: not a key"]) assert.ok(bad.includes(want), want);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

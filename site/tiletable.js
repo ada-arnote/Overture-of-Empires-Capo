@@ -5,8 +5,8 @@
 // the one a device that cannot draw in 3D always gets. Drag to move, the wheel or two fingers to zoom, a tap to choose.
 import { Camera } from "../src/map/camera.js";
 import { Meshes } from "../src/map/mesh.js";
-import { wear } from "../src/map/style.js";
-import { TILE_PAL, TOP, shapesOf, spotOf, tileModels } from "../src/map/tilemodels.js";
+import { STYLES, STYLE_KEY, groundOf, wear } from "../src/map/style.js";
+import { TILE_PAL, TILE_SLOT, TOP, shapesOf, spotOf, tileModels } from "../src/map/tilemodels.js";
 import { KINDS } from "../src/games/tile/tiles.js";
 import { TINTS, cellOf, plate, squareBoard, wedges } from "./squareboard.js";
 
@@ -95,8 +95,10 @@ function tabletop(T, stage, o) {
   function draw(now = performance.now()) {
     raf = 0;
     if (!alive) return;
-    const worn = wear("war", lamp()), st = worn.table, wood = WALNUT.map((v, i) => Math.round((v + (st.tone[i] - v) * st.wood[1]) * st.wood[0]));
-    const pal = TILE_PAL.map((x, i) => (i === 13 ? wood : x)), look = { ...worn, pal, outline: 0 }, [win, moving] = stage3(now, st); // the table's wood as the style tones it
+    const name = get(STYLE_KEY) || "war", worn = wear(name, lamp(), null, "tile"), st = worn.table, wood = WALNUT.map((v, i) => Math.round((v + (st.tone[i] - v) * st.wood[1]) * st.wood[0]));
+    const own = groundOf(name, "tile", "pal", {}), mine = TILE_PAL.map((x) => x); // styles hook: the style's own colours for the tiles, by slot
+    for (const [k, rgb] of Object.entries(own)) if (TILE_SLOT[k] >= 0) mine[TILE_SLOT[k]] = rgb;
+    const pal = mine.map((x, i) => (i === 13 ? wood : x)), look = { ...worn, pal, outline: 0 }, [win, moving] = stage3(now, st); // the table's wood as the style tones it
     meshes.cast(win, 1, look.sun, 0.9 * U);
     g.bindFramebuffer(g.FRAMEBUFFER, null);
     g.viewport(0, 0, cv.width, cv.height);
@@ -224,6 +226,10 @@ export function tileBoard(T, stage, o) {
   return {
     get looks() { return can ? [["table", "Tabletop"], ["flat", "Flat"]] : []; },
     get look() { return look; },
+    /** styles hook: the styles the board can wear (the tabletop takes a style's light, cloth and the game's own colours; Flat its cloth and colours), kept for every game. */
+    get styles() { return Object.entries(STYLES).map(([k, v]) => [k, v.name]); },
+    get style() { return get(STYLE_KEY) || "war"; },
+    setStyle(k) { if (!STYLES[k]) return; try { localStorage.setItem(STYLE_KEY, k); } catch { /* this visit only */ } b.redraw(); },
     setLook(k) { if (k === look || (k === "table" && !can) || !["table", "flat"].includes(k)) return; look = k; make(); b.show([], true); },
     layout(free) { room = free; b.layout(free); },
     show: (order, quick) => b.show(order, quick),

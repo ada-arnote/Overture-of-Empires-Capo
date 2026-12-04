@@ -5,7 +5,7 @@
 // instead; it answers the table the same way, so the page never knows which it has. The plants join the board's models by its
 // `add` (the stacking hook in src/map/board.js), so the shared layer needs nothing of its own for this game.
 import { LOOKS, canDraw, createBoard } from "../src/map/board.js";
-import { STYLES, STYLE_KEY } from "../src/map/style.js";
+import { STYLES, STYLE_KEY, groundOf } from "../src/map/style.js";
 import { gardenModels } from "../src/map/garden.js";
 import { NONE, boardOf, linksOf, meterOf } from "../src/games/garden/rules.js";
 import { ICONS, RGB } from "./table.js";
@@ -54,7 +54,7 @@ export function gardenTable(T, stage, o) {
     stage.replaceChildren();
     const p = T.match?.position, g = bedOf(p), probe = !LOOKS[kept] && !weak;
     try {
-      b = createBoard(stage, { cells: g.cells, rough: [], sea: g.pond, ground: (i) => (g.pond[i] ? WATER : bedCell(p, g, i) ? BED : SOIL[(i * 7 + (i >> 2)) % 3]), seats: RGB, icons: ICONS, style: get(STYLE_KEY) || "war", wood: "textures/walnut.webp", probe, look });
+      b = createBoard(stage, { cells: g.cells, rough: [], sea: g.pond, ground: (i, st) => (g.pond[i] ? groundOf(st, "garden", "water", WATER) : bedCell(p, g, i) ? groundOf(st, "garden", "bed", BED) : groundOf(st, "garden", "soil", SOIL)[(i * 7 + (i >> 2)) % 3]), seats: RGB, icons: ICONS, style: get(STYLE_KEY) || "war", game: "garden", wood: "textures/walnut.webp", probe, look });
     } catch (e) { console.warn("The moving garden did not start:", e); toFlat(); return; }
     if (!b.add(gardenModels())) { toFlat(); return; } // the plants are models: a board that draws none gives way to the flat one
     b.setLight(lamp());
