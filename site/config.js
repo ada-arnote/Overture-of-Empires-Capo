@@ -10,6 +10,9 @@ export const BUILD = "dev";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 export const WEB_TRIM = false;
+// The slip rule (RELEASING.md): pages under their bar in release/standing.json (site/early.js) show "Early: still being
+// polished" with a small badge (site/earlymark.js). Off in the repository; tools/release.mjs turns it on in the release's copy.
+export const MARK_EARLY = false;
 // skins hook: test skins (src/skins/skins.js, the Traditional words and look) may be shown at all. Even on, one shows only
 // with a test flag (site/words.js). A public release build turns this off, so they never appear there.
 export const SHOW_TEST_SKINS = true;

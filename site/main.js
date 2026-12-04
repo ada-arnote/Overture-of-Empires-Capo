@@ -4,6 +4,7 @@
 // The board on the desk is a link into that game; its Pause button sits outside the link, in the caption.
 import { footer } from "./footer.js";
 import { VERSION } from "./config.js";
+import { markCards } from "./earlymark.js";
 
 footer();
 
@@ -12,6 +13,7 @@ const $ = (id) => document.getElementById(id);
 if ($("burger")) {
   document.documentElement.classList.add("js");
   $("version").textContent = `Version ${VERSION}`; // the front page names its version only; the build stamp is for the game pages
+  markCards(document, "website"); // the game cards of pages under their bar, once MARK_EARLY is on
   menu();
   saved();
   desk();

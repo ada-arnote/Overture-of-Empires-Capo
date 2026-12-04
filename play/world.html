@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MclqxLh63eMX0FuXuL3+rVODPyDQejUlNQI9a0HDMjY='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nZxkneYOfASdsyD90rHXWLHglQA4+AxsJ936dts7aKc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The world map · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -463,6 +463,8 @@ body.bf.filled:not(.side) #seats { right: calc(222px / var(--ui-scale)) }
 @keyframes edge-mark { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--seat, #fff) 40%, transparent) } }
 @media (prefers-reduced-motion: reduce) { .edge-mark { animation: none } }
 :is(#overview, .edge-pan, .edge-mark)[hidden], body:not(.bf) :is(#overview, .edge-pan, .edge-mark), body.side :is(#overview, .edge-pan, .edge-mark) { display: none !important }
+/* marked early (the slip rule, site/earlymark.js): a small badge and one plain line in the footer or the credit line */
+.early-mark { display: inline-flex; align-items: center; gap: 6px } .early-badge { padding: 1px 7px; border: 1px solid currentColor; border-radius: 999px; font-weight: 700; font-size: .85em; letter-spacing: .06em; text-transform: uppercase } .early-mark .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 </style>
 <link rel="icon" href="../site/icons/tent/mark.svg">
 <style>
@@ -3622,10 +3624,13 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "676f5e53";
+const BUILD = "bfced321";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
+// The slip rule (RELEASING.md): pages under their bar in release/standing.json (site/early.js) show "Early: still being
+// polished" with a small badge (site/earlymark.js). Off in the repository; tools/release.mjs turns it on in the release's copy.
+const MARK_EARLY = false;
 // skins hook: test skins (src/skins/skins.js, the Traditional words and look) may be shown at all. Even on, one shows only
 // with a test flag (site/words.js). A public release build turns this off, so they never appear there.
 const SHOW_TEST_SKINS = true;
@@ -3687,9 +3692,81 @@ const PLAY_ADDRESSES = [
   { name: "worker", address: "", reason: "room codes, a relay for pairs that cannot connect directly, play by turn with a 'your turn' notice, and saves by code (server/worker/)" },
 ];
 
-$x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
+$x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.MARK_EARLY = MARK_EARLY; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
+return $x; })({});
+$m[21] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Written by tools/early.mjs from release/standing.json: do not edit by hand. The pages under their bar, or with no score
+// yet (the slip rule), by surface, as page keys. Scores: beta-1, before the fix round.
+// They are shown as early only when MARK_EARLY in site/config.js is on (site/earlymark.js).
+const EARLY = { desktop: ["game", "home", "glass", "inch", "banners", "fable"], website: ["glass", "game", "world"] };
+
+$x.EARLY = EARLY;
 return $x; })({});
 $m[20] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// "Marked early" (the slip rule, RELEASING.md): a small badge and one plain line on a page under its bar. Which pages are
+// early is in site/early.js (written by tools/early.mjs from release/standing.json). Nothing is shown until MARK_EARLY in
+// site/config.js is on: off in the repository, on in the release's copy (tools/release.mjs).
+const { MARK_EARLY } = $m[19];
+const { EARLY } = $m[21];
+
+/** The one plain line the mark reads as. */
+const EARLY_LINE = "Early: still being polished";
+
+/** True when a page is to be shown as early: surface "desktop" or "website", key a page key (glass, game, index, home). */
+function isEarly(surface, key, on = MARK_EARLY, early = EARLY) {
+  return !!on && !!early[surface]?.includes(key);
+}
+
+/** Where this page runs: in the desktop app (its shell gives the page a bridge), or on the website. */
+const surfaceOf = (win = globalThis) => (win.bridge ? "desktop" : "website");
+
+/** This page's key from its address: play/glass.html, dist/play-glass.html and site/glass.html all give "glass". */
+function pageKey(at = globalThis.location?.pathname || "") {
+  const m = /(?:^|\/)(?:play-)?([\w-]+)\.html$/.exec(at);
+  return m ? m[1] : "index";
+}
+
+/** The mark: a badge reading "Early", then the line. Its text is EARLY_LINE. */
+function earlyMark(doc, tag = "p") {
+  const p = doc.createElement(tag), b = doc.createElement("span"), colon = doc.createElement("span");
+  p.className = "early-mark";
+  b.className = "early-badge";
+  colon.className = "vh";
+  colon.textContent = ":";
+  b.append("Early", colon);
+  p.append(b, ` ${EARLY_LINE.slice("Early: ".length)}`);
+  return p;
+}
+
+/**
+ * Marks every element with data-early="<key>" whose page is early on this surface, once: the mark goes just after its
+ * [data-early-at] child (a card's title), or at its end. Answers the keys marked.
+ */
+function markCards(doc, surface = "website", on = MARK_EARLY, early = EARLY) {
+  const done = [];
+  for (const el of doc.querySelectorAll("[data-early]")) {
+    const key = el.getAttribute("data-early");
+    if (!isEarly(surface, key, on, early) || el.querySelector(".early-mark")) continue;
+    const slot = el.querySelector("[data-early-at]");
+    if (slot) slot.after(earlyMark(doc)); else el.append(earlyMark(doc));
+    done.push(key);
+  }
+  return done;
+}
+
+/** A game page's own mark, first in its footer (#foot, or the credit line), when the page is early here. Answers true when marked. */
+function markPage(doc, key = pageKey(), surface = surfaceOf(), on = MARK_EARLY, early = EARLY) {
+  const at = doc.getElementById("foot") || doc.querySelector("footer, .credit"); // the story game and the world map have a credit line
+  if (!at || !isEarly(surface, key, on, early) || at.querySelector(".early-mark")) return false;
+  at.prepend(earlyMark(doc, "span"));
+  return true;
+}
+
+$x.EARLY_LINE = EARLY_LINE; $x.isEarly = isEarly; $x.surfaceOf = surfaceOf; $x.pageKey = pageKey; $x.earlyMark = earlyMark; $x.markCards = markCards; $x.markPage = markPage;
+return $x; })({});
+$m[22] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
@@ -3709,7 +3786,7 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[22] = (($x) => {
+$m[24] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -3809,7 +3886,7 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[23] = (($x) => {
+$m[25] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Game skins: the words a table game shows and the look it wears, never its rules. A skin changes no rule, rule key, save,
 // link, replay, match record or hash: it only renames what is shown, and may name a style pack (src/map/style.js) to wear.
@@ -4097,14 +4174,14 @@ const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.p
 
 $x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
-$m[21] = (($x) => {
+$m[23] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[22];
+const { bridge } = $m[24];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
-const { setTestSkins, skinSay, term: skinTerm } = $m[23];
+const { setTestSkins, skinSay, term: skinTerm } = $m[25];
 const { SHOW_TEST_SKINS } = $m[19];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
@@ -4203,8 +4280,9 @@ $m[0] = (($x) => {
 // A first look at the world province map that Capo's story worlds will be played on.
 const { loadWorld, worldMap } = $m[1];
 const { BUILD, SOURCE_URL, VERSION } = $m[19];
-const { guard } = $m[20];
-const { known, say } = $m[21];
+const { markPage } = $m[20];
+const { guard } = $m[22];
+const { known, say } = $m[23];
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -4251,7 +4329,7 @@ async function start() {
 }
 guard();
 // the credit line also names the build and links the source
-{ const c = document.querySelector(".credit"), a = document.createElement("a"); a.href = SOURCE_URL; a.textContent = "source"; a.style.color = "inherit"; c.append(`. Version ${VERSION}, build ${BUILD}, `, a); }
+{ const c = document.querySelector(".credit"), a = document.createElement("a"); a.href = SOURCE_URL; a.textContent = "source"; a.style.color = "inherit"; c.append(`. Version ${VERSION}, build ${BUILD}, `, a); markPage(document); }
 start();
 
 

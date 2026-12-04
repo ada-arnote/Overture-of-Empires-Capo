@@ -5,7 +5,10 @@
 //     tree/            a copy of the tree with the release changes: the desktop app's version (desktop/package.json), the
 //                      website's version (package.json and site/config.js), WEB_TRIM on, every noindex removed, "Late 2026"
 //                      rolled forward to the release month (rollRule below), the CHANGELOG's Unreleased notes under the new
-//                      version, and play/ built again (tools/bundle.mjs)
+//                      version, MARK_EARLY on (the slip rule's labels, site/early.js written again from
+//                      release/standing.json), the download page and the front page's desktop-app box switched to the
+//                      release's link (downloadUrls: the code host's releases, read from the repository's remote), with
+//                      the zip's size and SHA-256 put in once the zip is made, and play/ built again (tools/bundle.mjs)
 //     release.patch    those changes, for the owner to apply on main (git apply --index)
 //     website/         the website as it will be served, trimmed (tools/trim-preview.mjs)
 //     build/           the desktop app (desktop/tools/build.mjs)
@@ -24,6 +27,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 import { crc32 } from "../src/import/zip.js";
+import { earlyModule, earlyPages } from "./early.mjs";
 import { APP, changes, writeZip } from "./freeze.mjs";
 import { freshFolder, gateLinks, inside, listFiles, patchConfig, stageWebsite } from "./trim-preview.mjs";
 
@@ -108,6 +112,69 @@ const NOINDEX = /[ \t]*<meta name="robots" content="noindex">[ \t]*(\r?\n)?/g;
 export function dropNoindex(text) {
   let n = 0;
   return { text: text.replace(NOINDEX, () => (n++, "")), n };
+}
+
+/** MARK_EARLY in site/config.js set to on (true) or off. There must be exactly one such line. */
+export function setMarkEarly(text, on) {
+  if ((text.match(/^export const MARK_EARLY = (?:true|false);$/gm) || []).length !== 1) throw new Error("site/config.js: expected one MARK_EARLY line");
+  return text.replace(/^export const MARK_EARLY = (?:true|false);$/m, () => `export const MARK_EARLY = ${!!on};`);
+}
+
+/** The code host's owner and repository from a remote's address (https or ssh). Answers { host, owner, repo, web } or null. */
+export function hostOf(remote) {
+  const m = /^(?:https:\/\/(?:[^@/]+@)?|ssh:\/\/git@|git@)(github\.com)[/:]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(String(remote || "").trim());
+  return m ? { host: m[1], owner: m[2], repo: m[3], web: `https://${m[1]}/${m[2]}/${m[3]}` } : null;
+}
+
+/** The repository's remote address, from git config: origin's, or else the first remote's. Answers "" when there is none. */
+export function remoteOf(root) {
+  const get = (...a) => { try { return git(root, ...a); } catch { return ""; } };
+  const name = get("config", "--get", "remote.origin.url") ? "origin" : get("remote").split("\n")[0];
+  return name ? get("config", "--get", `remote.${name}.url`) : "";
+}
+
+/** Where the release's zip will be: the code host's release for the tag desktop-v<version>. */
+export function downloadUrls(remote, version) {
+  const h = hostOf(remote);
+  if (!h) throw new Error(`the remote ${remote || "(none)"} is not a GitHub address; the download link cannot be made`);
+  const tag = `desktop-v${version}`, zip = `Overture-of-Empires-${version}-windows.zip`;
+  return { tag, zip, page: `${h.web}/releases/tag/${tag}`, file: `${h.web}/releases/download/${tag}/${zip}`, owner: h.owner, repo: h.repo };
+}
+
+const block = (name) => new RegExp(`([ \\t]*)<!-- release:${name}\\b[^>]*-->[\\s\\S]*?<!-- /release:${name} -->`);
+/** Puts lines in place of a release block (<!-- release:name ... --> to <!-- /release:name -->), at its indent. Throws without one. */
+function swap(text, name, lines, file) {
+  if (!block(name).test(text)) throw new Error(`${file}: no <!-- release:${name} --> block`);
+  return text.replace(block(name), (all, pad) => lines.map((l) => pad + l).join("\n"));
+}
+
+/** The download page as released: the link, the zip's name, and places for its size and SHA-256 (fillDownload). */
+export function releaseDownload(html, { version, urls }) {
+  const short = version.replace(/\.0$/, "");
+  return swap(html, "download", [
+    '<div class="note" id="get">',
+    `  <p class="kind">Version ${version}, for Windows 10 and 11</p>`,
+    `  <p><a class="btn" href="${urls.file}">Download Overture of Empires ${short}</a></p>`,
+    `  <p><code>${urls.zip}</code>, <span id="zipsize">its size is on the release page</span>. Also on our <a href="${urls.page}">release page</a>, with its notes.</p>`,
+    '  <p>Its SHA-256: <code id="sha256">in SHA256SUMS.txt on the release page</code></p>',
+    "</div>",
+  ], "site/download.html").replaceAll("Overture-of-Empires-&lt;version&gt;-windows.zip", urls.zip);
+}
+
+/** The zip's size and SHA-256 put in the released download page. Each must apply. */
+export function fillDownload(html, { hash, bytes }) {
+  if (!/<code id="sha256">[^<]*<\/code>/.test(html) || !/<span id="zipsize">[^<]*<\/span>/.test(html)) throw new Error("site/download.html: no place for the SHA-256 and size; it was not switched");
+  return html.replace(/<code id="sha256">[^<]*<\/code>/, () => `<code id="sha256">${hash}</code>`).replace(/<span id="zipsize">[^<]*<\/span>/, () => `<span id="zipsize">${Math.round(bytes / 1048576)} MB</span>`);
+}
+
+/** The front page's desktop-app box as released: out, free, and a way to the download page. */
+export function releaseFront(html, { version }) {
+  return swap(html, "app", [
+    `<p class="kind">Version ${version.replace(/\.0$/, "")}, free</p>`,
+    "<h3>Download it for Windows</h3>",
+    "<p>The desktop app is out: free and open source, like this site. For Windows 10 and 11, 64-bit.</p>",
+    '<a class="btn" href="download.html">Download the app</a>',
+  ], "site/index.html");
 }
 
 /** The CHANGELOG's Unreleased notes: each bullet's text, in order. */
@@ -222,7 +289,7 @@ export function publishCommands({ out, web, version, zip, branch = "main" }) {
  * must apply, or it throws. root: the repository; the copy takes its files as they are on disk (those git keeps and those
  * it does not ignore).
  */
-export function prepare({ root, out, version, web, date }) {
+export function prepare({ root, out, version, web, date, remote = remoteOf(root) }) {
   const tree = path.join(out, "tree"), rows = [];
   const list = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0").filter((f) => f && existsSync(path.join(root, f)) && statSync(path.join(root, f)).isFile());
   for (const f of [...new Set(list)]) { mkdirSync(path.dirname(path.join(tree, f)), { recursive: true }); cpSync(path.join(root, f), path.join(tree, f)); }
@@ -240,6 +307,30 @@ export function prepare({ root, out, version, web, date }) {
   rows.push({ what: "Versions bumped", ok: now.web === web && now.config === web && now.desktop === version, say: `desktop app ${was.desktop} to ${now.desktop}; website ${was.web} to ${now.web} (site/config.js ${now.config})` });
   const due = trimDue(now.desktop);
   rows.push({ what: "WEB_TRIM on", ok: now.trim && due, say: !now.trim ? "WEB_TRIM is not on" : due ? "site/config.js: WEB_TRIM = true, as due from the desktop app's 1.0" : `WEB_TRIM is on, but the desktop app's ${now.desktop} is before 1.0, so the tests expect it off` });
+
+  // the slip rule's labels: on, from the scores as they stand (site/early.js written again; bundle.mjs writes the same)
+  const standingFile = path.join(tree, "release", "standing.json");
+  if (existsSync(path.join(tree, "site", "early.js")) || /MARK_EARLY/.test(read("site/config.js"))) {
+    try {
+      write("site/config.js", setMarkEarly(read("site/config.js"), true));
+      const standing = JSON.parse(read("release/standing.json")), e = earlyPages(standing);
+      write("site/early.js", earlyModule(standing));
+      const say = (s) => (e[s].length ? e[s].join(", ") : "none");
+      rows.push({ what: "Marked early on", ok: /^export const MARK_EARLY = true;$/m.test(read("site/config.js")), say: `MARK_EARLY on; early in the app: ${say("desktop")}; on the website: ${say("website")}` });
+    } catch (err) { rows.push({ what: "Marked early on", ok: false, say: existsSync(standingFile) ? err.message.split("\n")[0] : "release/standing.json is missing" }); }
+  } else rows.push({ what: "Marked early on", ok: false, say: "site/config.js has no MARK_EARLY switch" });
+
+  // the download page and the front page's desktop-app box: the release's link; its size and SHA-256 come once the zip is made
+  let urls = null;
+  try {
+    urls = downloadUrls(remote, version);
+    if (!existsSync(path.join(tree, "site", "download.html"))) throw new Error("site/download.html is missing");
+    write("site/download.html", releaseDownload(read("site/download.html"), { version, urls }));
+    write("site/index.html", releaseFront(read("site/index.html"), { version }));
+    const page = read("site/download.html"), front = read("site/index.html");
+    const ok = page.includes(`href="${urls.file}"`) && !/Not out yet/.test(page) && front.includes('href="download.html"') && !/Not ready to download yet/.test(front);
+    rows.push({ what: "Download page switched", ok, say: ok ? `link to ${urls.owner}/${urls.repo}, release ${urls.tag}; the front page's box points to it` : "the link or the front page's box did not change" });
+  } catch (err) { rows.push({ what: "Download page switched", ok: false, say: err.message.split("\n")[0] }); urls = null; }
 
   // noindex: every page, and the static pack's top page and robots.txt
   let gone = 0, filesTouched = 0;
@@ -266,7 +357,7 @@ export function prepare({ root, out, version, web, date }) {
   const log = read("CHANGELOG.md"), notes = unreleased(log);
   if (!/^## Unreleased[ \t]*$/m.test(log)) throw new Error("CHANGELOG.md: no ## Unreleased heading");
   write("CHANGELOG.md", log.replace(/^## Unreleased[ \t]*$/m,() => `## Unreleased\n\n## v${web} (${date}): the desktop app ${version}, and the website listed beside it`));
-  return { tree, base, rows, roll, notes, web, was, noindex: { gone, files: filesTouched }, rolled: sayRoll };
+  return { tree, base, rows, roll, notes, web, was, urls, noindex: { gone, files: filesTouched }, rolled: sayRoll };
 }
 
 const run = (cwd, args, log) => {
@@ -332,7 +423,8 @@ export async function dryRun({ root = ROOT, version, web, date, out, electron, b
   const built = await step("Pages built", S.bundle);
   git(p.tree, "add", "-A"); git(p.tree, "commit", "-q", "--allow-empty", "-m", "the release changes");
   // the patch as git writes it (not trimmed: a last context line may be a lone space)
-  writeFileSync(path.join(out, "release.patch"), execFileSync("git", ["-c", "core.autocrlf=false", "diff", "--binary", p.base, "HEAD"], { cwd: p.tree, maxBuffer: 1 << 30 }));
+  const writePatch = () => writeFileSync(path.join(out, "release.patch"), execFileSync("git", ["-c", "core.autocrlf=false", "diff", "--binary", p.base, "HEAD"], { cwd: p.tree, maxBuffer: 1 << 30 }));
+  writePatch();
   const files = git(p.tree, "diff", "--name-only", p.base, "HEAD").split("\n").filter(Boolean).length;
   rows.push({ what: "release.patch written", ok: built && files > 0, say: `${files} files change` });
   await step("Gate (check.mjs --release)", S.gate);
@@ -358,6 +450,20 @@ export async function dryRun({ root = ROOT, version, web, date, out, electron, b
       rows.push({ what: "SHA256SUMS.txt written", ok: true, say: `${hash.slice(0, 16)}...` });
     } catch (e) { rows.push({ what: "Zip made and read back", ok: false, say: e.message.split("\n")[0] }); }
   } else rows.push({ what: "Zip made and read back", ok: false, say: "no build to zip" });
+
+  // the download page's size and SHA-256, in the copy and the website as served, and in the patch. The app's own copy of
+  // the page cannot hold its zip's hash (the hash would change), so it keeps "in SHA256SUMS.txt on the release page".
+  if (hash && p.urls) {
+    try {
+      const bytes = statSync(path.join(out, zip)).size, page = path.join(p.tree, "site", "download.html");
+      writeFileSync(page, fillDownload(readFileSync(page, "utf8"), { hash, bytes }));
+      const served = path.join(out, "website", "site", "download.html");
+      if (existsSync(served)) writeFileSync(served, readFileSync(page));
+      git(p.tree, "add", "-A"); git(p.tree, "commit", "-q", "-m", "the download page's size and SHA-256");
+      writePatch();
+      rows.push({ what: "Download page has its SHA-256", ok: readFileSync(page, "utf8").includes(hash), say: `${Math.round(bytes / 1048576)} MB, ${hash.slice(0, 16)}...; in release.patch${existsSync(served) ? " and the website copy" : ""}` });
+    } catch (e) { rows.push({ what: "Download page has its SHA-256", ok: false, say: e.message.split("\n")[0] }); }
+  } else rows.push({ what: "Download page has its SHA-256", ok: false, say: hash ? "the download page was not switched" : "no zip, so no SHA-256" });
 
   // the slip rule
   const sfile = path.join(root, "release", "standing.json"), standing = existsSync(sfile) ? JSON.parse(readFileSync(sfile, "utf8")) : null;

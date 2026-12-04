@@ -75,6 +75,10 @@ Desktop 1.0 goes out as a release on the code host: a zip of the Windows build, 
 
 **The trim follows the app's version.** From the desktop app's 1.0 on, `WEB_TRIM` must be on; before it, off. The tests that guard the switch read that rule, so the release commit passes them.
 
+**Marked early.** `tools/early.mjs` writes `site/early.js` from `release/standing.json` (so does `tools/bundle.mjs`): the pages under their bar, or with no score yet. A page on that list shows a small "Early" badge and one line, "Early: still being polished": on the front page's game cards, in a game page's footer or credit line, and in the app's own list. `MARK_EARLY` in `site/config.js` is off in the repository; the dry run turns it on in the release's copy.
+
+**The download page.** `site/download.html` says what the app is, what it needs, the first-run note below, how to check the SHA-256, and the licence. In the repository it says "Not out yet" and has no link. The dry run switches it in the copy: the link to the zip on the code host's release (`desktop-vX.Y.Z`, from the repository's remote), the zip's size and SHA-256, and the front page's desktop-app box pointing to it. The app's own copy of the page cannot carry its zip's hash, so it points to `SHA256SUMS.txt` on the release page.
+
 1. The fix round is merged, and `release/standing.json` has the latest scores.
 2. "Late 2026"'s leaders and facts are checked against the news of the release month, and its "Holders as of" line says so.
 3. The dry run, from a clean tree:

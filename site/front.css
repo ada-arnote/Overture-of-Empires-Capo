@@ -248,3 +248,15 @@ main > section:not(.hero, .figures) { padding-block: var(--gap) }
   *, *::before, *::after { transition-duration: .01ms !important }
   .game:hover, .btn:hover { translate: none } .game:hover .pic img { scale: none }
 }
+/* marked early (the slip rule, site/earlymark.js): a small badge and one plain line on a game's card */
+.early-mark { display: flex; align-items: center; gap: 8px; font: .9375rem/1.4 var(--ui); color: var(--soft) }
+.early-badge { padding: 1px 8px; border: 1px solid var(--line-2); border-radius: 999px; font: 700 .75rem/1.5 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--brass) }
+/* the download page (download.html) */
+.dl { padding-block: var(--gap) }
+.dl .in > * + * { margin-top: 28px }
+.dl h1 { font: 400 clamp(2rem, 1.4rem + 2.4vw, 3.2rem)/1.15 var(--display) }
+.dl h2 { font: 400 clamp(1.4rem, 1.1rem + 1vw, 1.9rem)/1.2 var(--display); margin-top: 48px }
+.dl p, .dl li { max-width: 40em; color: var(--soft) }
+.dl ol { list-style: decimal; padding-left: 1.4em } .dl ul.needs { list-style: disc; padding-left: 1.4em } .dl li + li { margin-top: 6px }
+.dl code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; overflow-wrap: anywhere; color: var(--ink) }
+.dl .note { padding: 20px 24px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--raised) }

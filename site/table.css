@@ -453,3 +453,5 @@ body.bf.filled:not(.side) #seats { right: calc(222px / var(--ui-scale)) }
 @keyframes edge-mark { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--seat, #fff) 40%, transparent) } }
 @media (prefers-reduced-motion: reduce) { .edge-mark { animation: none } }
 :is(#overview, .edge-pan, .edge-mark)[hidden], body:not(.bf) :is(#overview, .edge-pan, .edge-mark), body.side :is(#overview, .edge-pan, .edge-mark) { display: none !important }
+/* marked early (the slip rule, site/earlymark.js): a small badge and one plain line in the footer or the credit line */
+.early-mark { display: inline-flex; align-items: center; gap: 6px } .early-badge { padding: 1px 7px; border: 1px solid currentColor; border-radius: 999px; font-weight: 700; font-size: .85em; letter-spacing: .06em; text-transform: uppercase } .early-mark .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
