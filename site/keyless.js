@@ -21,8 +21,8 @@ import { oddsLine } from "../src/story/check.js";
 import { fictionTag } from "./accept.js";
 // depth hook: the front page, event cards and what the council says of them (rules version 7)
 import { frontPage } from "../src/story/front.js";
-import { answerCard, cardOf, choicesOf, fillCard } from "../src/story/events.js";
-import { cardViews } from "../src/story/lives.js";
+import { answerCard, cardOf, choicesOf, fillCard, textOf } from "../src/story/events.js";
+import { cardDebate, cardViews } from "../src/story/lives.js";
 
 const words = (t) => String(t).replace(/\b(\d{4}-\d{2}(?:-\d{2})?)\b/g, (d) => wordDate(d)); // dates in words, wherever the receipt wrote them as numbers
 const facing = (g) => g.mode !== "citizen";
@@ -89,8 +89,11 @@ export function eventNotice(x) {
     li.append(el("span", `${ch.label}${ch.idle ? " (if you do not answer)" : ""}. ${ch.fx[0].toUpperCase()}${ch.fx.slice(1)}${ch.odds ? `. Odds: ${ch.odds}` : ""}.${backers.length ? ` Backed by ${backers.join(", ")}.` : ""}`), b);
     list.append(li);
   }
-  box.append(el("h3", fillCard(c.title, ev.x, G, g)), el("p", fillCard(c.text, ev.x, G, g)), list, el("p", `Answered when this turn ends; left alone, it takes the choice marked "if you do not answer". The rules carry it out and the receipt says what changed.`, "note"));
+  box.append(el("h3", fillCard(c.title, ev.x, G, g)), el("p", fillCard(textOf(c, ev), ev.x, G, g)), list, el("p", `Answered when this turn ends; left alone, it takes the choice marked "if you do not answer". The rules carry it out and the receipt says what changed.`, "note"));
   if (views.length) { const ul = el("ul", undefined, "list"); ul.append(...views.map((v) => { const li = el("li"); li.append(el("b", `${v.word}: `), el("span", v.text)); return li; })); box.append(el("h4", "Your council says"), ul); }
+  // rules version 8: those who back different choices answer each other
+  const quarrel = views.length ? cardDebate(g, G) : [];
+  if (quarrel.length) { const ul = el("ul", undefined, "list"); ul.append(...quarrel.map((q) => { const li = el("li"); li.append(el("b", `${q.name}, to ${q.toName}: `), el("span", q.text)); return li; })); box.append(el("h4", "And they disagree"), ul); }
   else if (!g.council) box.append(el("p", "Form a council in Advisors and each member will say which choice they back, and why.", "note"));
   return [box];
 }
