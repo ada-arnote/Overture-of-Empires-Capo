@@ -130,7 +130,7 @@ const order = (doc) => [...doc.body.all()].filter((e) => !e.closest("[data-head]
 const focused = (doc) => doc.activeElement;
 
 test("the plain parts: places, layouts, and the moves of each keyboard model", () => {
-  assert.deepEqual(PLACES.map(([k]) => k), ["home", "continue", "library", "shelf", "ai", "packs", "settings", "coda"], "the fixed order (ruling 164)");
+  assert.deepEqual(PLACES.map(([k]) => k), ["home", "continue", "library", "shelf", "ai", "packs", "settings", "testers", "coda"], "the fixed order (ruling 164)");
   assert.deepEqual(LAYOUTS.map(([k]) => k), ["rail", "tabs", "tiles", "split", "ledger"]);
   assert.equal(DEFAULT_LAYOUT, "split", "War Tent with Split Desk (ruling 164.3)");
   assert.equal(layoutOf("ledger"), "ledger");

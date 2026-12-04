@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The tester's kit, in the launcher's Settings (phase 5, "play and review"): Your play record (site/plays.js) with Save a
+// The tester's kit, in the launcher's For testers place (phase 5, "play and review"): Your play record (site/plays.js) with Save a
 // report, Tell us what happened (a feedback file), and For testers (how to install, what to try, what to send).
 // Nothing here sends anything: a file is written through the bridge's save call (in the app, the saves folder's "report";
 // on the website, a download), or the text is shown to copy. The player hands a file over by hand, if they choose.
@@ -20,7 +20,7 @@ export const GUIDE = [
   ["The first-run warning", ["Windows warns you the first time, because the app is not signed with a paid certificate.", "Choose More info, then Run anyway. It does not ask again."]],
   ["What to try", ["Play each of the nine games to its end. A win and a loss both count, and the early games count too.", "In Capo, the story game, play until you meet an ambition or lose your country. You may play by the rules alone, or with an AI if you have one.", "Your play record, above, shows which games you have finished."]],
   ["When something goes wrong", ["Write it down in Tell us what happened, above, while you remember it. Help, Tell us what happened opens it too.", "Say what you were doing, what went wrong or felt off, and how bad it was."]],
-  ["Send us the files", [`In the app, Save a report and Save the feedback file put a small file in the app's own folder. On Windows it is ${REPORT_FOLDER}: paste that into the address bar of a File Explorer window.`, "Send the files to the person who gave you the beta, by email or a message. Or copy the text the page shows and paste it in.", "The app sends nothing by itself. The files hold only what they show: no names, and nothing about your computer."]],
+  ["Send us the files", [`In the app, Save a report and Save the feedback file put a small file in the app's own folder. On Windows it is usually ${REPORT_FOLDER}: paste that into the address bar of a File Explorer window.`, "Send the files to the person who gave you the beta, by email or a message. Or copy the text the page shows and paste it in.", "The app sends nothing by itself. The files hold only what they show: no names, and nothing about your computer."]],
 ];
 
 const el = (doc, tag, text, cls) => { const e = doc.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };

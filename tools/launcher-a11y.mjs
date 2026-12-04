@@ -36,7 +36,7 @@ if (!exe || !existsSync(exe)) { console.log(`No Chrome or Edge found${exe ? " at
 
 const only = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1].split(",") : null; };
 const LAYOUTS = ["rail", "tabs", "tiles", "split", "ledger"];
-const PLACES = ["home", "continue", "library", "shelf", "ai", "packs", "settings", "coda"];
+const PLACES = ["home", "continue", "library", "shelf", "ai", "packs", "settings", "testers", "coda"];
 const PARTS = only("--parts") || ["tree", "zoom", "motion", "contrast", "forced"];
 const LOOK_KEYS = only("--looks") || LOOKS.map((l) => l.key);
 
@@ -385,7 +385,7 @@ async function partZoom() {
         stops += walked.length;
       }
     } catch (e) { out.push(e.message); }
-    report(`zoom ${layout} 200%`, [...pg.problems, ...out], t, `8 places without sideways scroll, ${stops} Tab stops in view and uncovered`);
+    report(`zoom ${layout} 200%`, [...pg.problems, ...out], t, `9 places without sideways scroll, ${stops} Tab stops in view and uncovered`);
     await pg.close();
   }
 }
@@ -416,7 +416,7 @@ async function partMotion() {
         if (running.length) out.push(`${place}: running: ${running.join(", ")}`);
       }
     } catch (e) { out.push(e.message); }
-    report(`motion ${layout} (${how})`, [...pg.problems, ...out], t, "nothing moves in 8 places");
+    report(`motion ${layout} (${how})`, [...pg.problems, ...out], t, "nothing moves in 9 places");
     await pg.close();
   }
 }
@@ -458,7 +458,7 @@ async function partContrast() {
   const t = Date.now(), pg = await open(rec("tent", "dark", { layout: "split" }), { media: [{ name: "prefers-contrast", value: "more" }, ...STILL] });
   const out = [];
   for (const place of PLACES) { await run(GO(place), pg.s); for (const p of (await run(TEXT(7, 7), pg.s)).out) out.push(`${place}: ${p}`); }
-  report("contrast system more", [...pg.problems, ...out], t, "the system's high contrast: text at 7 to 1 in 8 places");
+  report("contrast system more", [...pg.problems, ...out], t, "the system's high contrast: text at 7 to 1 in 9 places");
   await pg.close();
 }
 

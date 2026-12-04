@@ -246,13 +246,13 @@ if (globalThis.document?.getElementById("app")) {
     s.setLayout((looks?.canKeep?.() && look?.layout) || kept || "split"); // a look kept through the bridge wins; else this app's storage
     places.mountPacks(document, b, d.can, VERSION);
     places.mountSettings(document, $("look"), { layout: () => s.layout, setLayout: s.setLayout });
-    // tester's kit hook: the play record, Tell us what happened and For testers, in Settings (site/kit.js); Help opens #feedback or #testers
+    // tester's kit hook: the play record, Tell us what happened and the guide, in For testers (site/kit.js); Help opens #feedback or #testers
     const kit = await import("./kit.js").catch(() => null), part = () => kit?.kitTarget(location.hash);
-    try { await kit?.mountKit(document, $("kit"), { b, can: d.can, store }); } catch { /* Settings keeps its look and layout */ }
-    const at = location.hash === "#bring" ? "continue" : part() ? "settings" : placeOf(location.hash) || "home", to = part();
+    try { await kit?.mountKit(document, $("kit"), { b, can: d.can, store }); } catch { /* the place keeps its words */ }
+    const at = location.hash === "#bring" ? "continue" : part() ? "testers" : placeOf(location.hash) || "home", to = part();
     s.go(at, { focus: null });
     if (to && $(to)) $(to).focus(); else s.arrive();
-    addEventListener("hashchange", () => { const t = part(); if (t && $(t)) { s.go("settings", { focus: null }); $(t).focus(); } });
+    addEventListener("hashchange", () => { const t = part(); if (t && $(t)) { s.go("testers", { focus: null }); $(t).focus(); } });
     return s;
   }
 }
