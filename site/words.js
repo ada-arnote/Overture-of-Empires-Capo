@@ -33,18 +33,28 @@ export const wordingReady = (b = bridge, host = globalThis) => Promise.resolve()
 // skins hook: the Traditional skin is for testing. It shows only when SHOW_TEST_SKINS (site/config.js) lets test skins ship
 // at all, and a test flag is on: the app's own test build (info().test: not packaged, or OVERTURE_DEV=1), or on the website
 // ?test=1 in the address, which is kept in this browser until ?test=0 (capo-test).
-const TEST_KEY = "capo-test";
+const TEST_KEY = "capo-test", SEEN_KEY = "capo-test-seen";
 let appTest = false;
-/** Is a test flag on? `app` true: the app said it is a test build. Sets the skins' switch to match. */
-export function testFlag(host = globalThis, app = false) {
+/** Is a test flag on? `app` true: the app said it is a test build. Sets the skins' switch to match. `address` false reads the kept flag alone. */
+export function testFlag(host = globalThis, app = false, address = true) {
   let on = (appTest ||= app);
   try {
-    const q = new URLSearchParams(host.location?.search || "").get("test");
-    if (q === "1") host.localStorage?.setItem(TEST_KEY, "1"); else if (q === "0") host.localStorage?.removeItem(TEST_KEY);
+    const q = address ? new URLSearchParams(host.location?.search || "").get("test") : null;
+    if (q === "1") { host.localStorage?.setItem(TEST_KEY, "1"); host.localStorage?.setItem(SEEN_KEY, "1"); } else if (q === "0") host.localStorage?.removeItem(TEST_KEY);
     on ||= host.localStorage?.getItem(TEST_KEY) === "1";
   } catch { /* no storage: the address alone */ }
   setTestSkins(SHOW_TEST_SKINS && on);
   return SHOW_TEST_SKINS && on;
+}
+/** Has this browser ever been given the website's test flag (?test=1)? Then the table Settings shows a small Testing switch. */
+export function testSeen(host = globalThis) {
+  if (!SHOW_TEST_SKINS) return false;
+  try { return host.localStorage?.getItem(SEEN_KEY) === "1" || host.localStorage?.getItem(TEST_KEY) === "1"; } catch { return false; }
+}
+/** The Testing switch: turn the kept test flag on or off, the same as ?test=1 and ?test=0. Answers whether test skins are on now. */
+export function setTestFlag(on, host = globalThis) {
+  try { if (on) { host.localStorage?.setItem(TEST_KEY, "1"); host.localStorage?.setItem(SEEN_KEY, "1"); } else host.localStorage?.removeItem(TEST_KEY); } catch { /* this visit only */ }
+  return testFlag(host, false, false);
 }
 testFlag();
 /** The game whose words this page shows (a table game sets it once); none leaves every line as written. */

@@ -32,9 +32,9 @@ import { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } from "./targe
 import { offerApp } from "./openapp.js";
 import { withOldNote } from "./oldrules.js";
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
-import { skinned, useGame, wording, wordingReady } from "./words.js";
+import { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } from "./words.js";
 // skins hook: words and look without changing the rules (src/skins/skins.js); shown text goes through skinned(), the rules never do
-import { currentSkin, setSkin, skinStyle, skinsShown } from "../src/skins/skins.js";
+import { currentSkin, setSkin, skinsShown, testSkins, wearSkin } from "../src/skins/skins.js";
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -95,7 +95,7 @@ const inkOf = (rgb) => (rgb.reduce((s, v, i) => s + [0.21, 0.72, 0.07][i] * (v /
  */
 export function radio(host, items, chosen, pick, tabs = false) {
   const had = host.contains(document.activeElement), left = host.scrollLeft, top = host.scrollTop, state = tabs ? "aria-selected" : "aria-checked";
-  host.replaceChildren(...items.map(({ value, label, note, rgb, off, soon }) => {
+  host.replaceChildren(...items.map(({ value, label, note, rgb, off, soon, own }) => {
     const b = el("button");
     b.type = "button";
     b.setAttribute("role", tabs ? "tab" : "radio");
@@ -104,7 +104,7 @@ export function radio(host, items, chosen, pick, tabs = false) {
     b.disabled = !!off;
     if (soon) b.setAttribute("aria-disabled", "true");
     if (rgb) { const d = el("i", undefined, "dot"); d.style.background = `rgb(${rgb})`; b.append(d); }
-    b.append(skinned(label));
+    b.append(own ? label : skinned(label)); // skins hook: `own` keeps a name as written (the rule sets)
     if (note) b.append(el("small", note));
     b.onclick = () => pick(value);
     return b;
@@ -372,6 +372,7 @@ export function createTable(G) {
     if (unlight) board.clear = () => { aimAt(-1); return unlight(); };
     room = ""; // a new board is laid out afresh
     board.patterns?.(settings.patterns === "on"); board.motion?.(settings.motion);
+    { const st = wearSkin(board.styles); if (st) board.setStyle(st); } // skins hook: a skin chosen elsewhere (the launcher) puts its look on once
     $("look").hidden = !board.looks.length;
     place();
   }
@@ -926,7 +927,7 @@ export function createTable(G) {
     const box = el("div", undefined, "set"), vol = el("input"), volLine = el("label", undefined, "line");
     const row = (label, get, set, items) => {
       const line = el("div", undefined, "line"), host = el("div", undefined, "pick small");
-      host.setAttribute("role", "radiogroup"); host.setAttribute("aria-label", label);
+      host.setAttribute("role", "radiogroup"); host.setAttribute("aria-label", skinned(label));
       const draw = () => radio(host, items.map(([value, text]) => ({ value, label: text })), get(), (v) => { set(v); draw(); });
       draw();
       line.append(el("span", label), host);
@@ -951,7 +952,7 @@ export function createTable(G) {
     // style pack where this board has it; otherwise the look stays. The rules, saves and links never change with it.
     const skins = skinsShown();
     if (skins.length > 1) {
-      row("Words and look", () => currentSkin().id, (v) => { setSkin(v); const st = skinStyle(); if (st && board?.styles?.some(([k]) => k === st)) board.setStyle(st); reseat(); if (T.match && !T.demo) panel(); else titleCard(); }, skins.map((k) => [k.id, k.name]));
+      row("Words and look", () => currentSkin().id, (v) => { setSkin(v); const st = wearSkin(board?.styles); if (st) board.setStyle(st); reseat(); if (T.match && !T.demo) panel(); else titleCard(); }, skins.map((k) => [k.id, k.name]));
       box.append(el("p", "Only the words and the look change. The rules, saves, links and replays are the same in every choice.", "about"));
     }
     for (const s of G.settings || []) { row(s.label, s.get, s.set, s.values); if (s.note) box.append(el("p", s.note, "about")); } // era hook: a game's own looks (Banners' era)
@@ -964,6 +965,17 @@ export function createTable(G) {
     // daylight or lamplight, kept in this browser for every table game (the front page has one dark blue)
     row("Light", () => read(THEME) || "system", (v) => { store(THEME, v === "system" ? null : v); if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v; }, [["system", "Follow the system"], ["light", "Daylight"], ["dark", "Lamplight"]]);
     box.append(el("hr"), ...exportPart(document, toast)); // carry hook
+    // skins hook: a small Testing switch at the very bottom, only in a browser that was once given ?test=1 (site/words.js).
+    // It turns the test flag on or off here, so Words and look can offer Traditional (for testing) without the address.
+    if (testSeen()) {
+      row("Testing", () => (testSkins() ? "on" : "off"), (v) => {
+        setTestFlag(v === "on");
+        reseat(); if (T.match && !T.demo) panel(); else titleCard();
+        const fresh = settingsTab(); box.replaceWith(fresh);
+        fresh.querySelector('[aria-label="Testing"] [aria-checked="true"]')?.focus();
+      }, [["off", "Off"], ["on", "On"]]);
+      box.append(el("p", "Test choices, such as the Traditional words and look. Nothing here changes the rules.", "about"));
+    }
     return box;
   }
   function aboutTab() {
@@ -986,7 +998,7 @@ export function createTable(G) {
     const sets = Object.keys(STYLES).filter((k) => G.about[k] && offer().set(k)), none = offer().none;
     if (!sets.includes(setup.style) && sets.some((k) => k !== "coda")) setup.style = sets.find((k) => k !== "coda");
     radio($("count"), many.map((n) => ({ value: n, label: String(n) })), setup.seats, (v) => { setup.seats = v; titleCard(); });
-    radio($("style"), Object.entries(STYLES).filter(([k]) => sets.includes(k)).map(([value, label]) => ({ value, label, note: value === "coda" ? "coming soon" : undefined, soon: value === "coda" })), setup.style, (v) => { if (v === setup.style) return; setup.style = v; titleCard(); if (v !== "coda") attract(); });
+    radio($("style"), Object.entries(STYLES).filter(([k]) => sets.includes(k)).map(([value, label]) => ({ value, label, own: true, note: value === "coda" ? "coming soon" : undefined, soon: value === "coda" })), setup.style, (v) => { if (v === setup.style) return; setup.style = v; titleCard(); if (v !== "coda") attract(); });
     const soon = setup.style === "coda";
     $("about").replaceChildren(...(none ? [WHY] : (setup.style === "coda" ? CAMPAIGNS : G.about[setup.style]).split("\n")).map((x) => plain("span", x))); // skins hook: the "inspired by" lines stay as written. gate hook: a game the target leaves out says why
     for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || none || !!G.alone?.(setup.style, setup.extra);
@@ -996,7 +1008,7 @@ export function createTable(G) {
     $("start").disabled = soon || none;
     $("start").textContent = soon ? "Coming soon" : "Begin";
     $("length-line").hidden = setup.style !== "ours" || !G.lengths.length;
-    const pickOf = (c) => { const line = el("label", undefined, "line"), k = el("select"); k.append(...c.values.map(([v, t]) => new Option(t, String(v)))); k.value = String(c.get ? c.get() : setup.extra[c.key]); k.name = c.key; k.onchange = () => { setup.extra[c.key] = c.values.find(([v]) => String(v) === k.value)[0]; c.set?.(setup.extra[c.key]); titleCard(); more.querySelector(`select[name="${c.key}"]`)?.focus(); if (!c.set) attract(); }; /* era hook: a choice the game keeps itself (get, set) changes the looks, not the game in view */ line.append(el("span", c.label), k); return line; };
+    const pickOf = (c) => { const line = el("label", undefined, "line"), k = el("select"); k.append(...c.values.map(([v, t]) => new Option(skinned(t), String(v)))); /* skins hook: switch and choice options in the skin's words */ k.value = String(c.get ? c.get() : setup.extra[c.key]); k.name = c.key; k.onchange = () => { setup.extra[c.key] = c.values.find(([v]) => String(v) === k.value)[0]; c.set?.(setup.extra[c.key]); titleCard(); more.querySelector(`select[name="${c.key}"]`)?.focus(); if (!c.set) attract(); }; /* era hook: a choice the game keeps itself (get, set) changes the looks, not the game in view */ line.append(el("span", c.label), k); return line; };
     more.replaceChildren(...(soon || none ? [] : (G.choices || []).filter((c) => offer().choice(c.key) && (!c.only || c.only.includes(setup.style)) && (!c.when || c.when(setup.style, setup.extra))).map(pickOf)));
     if (setup.style === "custom") more.append(...G.switches.map(pickOf));
     if (exps().length && !soon && !none && (!G.expansionsFor || G.expansionsFor(setup.style, setup.extra))) {
@@ -1190,7 +1202,8 @@ export function createTable(G) {
     for (const a of $("title").querySelectorAll(".links a")) if (/^(\.\/|\.\.\/site\/|(\.\.\/site\/)?home\.html)$/.test(a.getAttribute("href"))) { if (!a.dataset.web) a.dataset.web = a.getAttribute("href"); a.href = w.app ? w.home : a.dataset.web; }
   };
   brandWords();
-  wordingReady().then(brandWords);
+  // skins hook: the app says whether it is a test build only now, so a kept test skin is worn and said from here on
+  wordingReady().then(() => { brandWords(); if (currentSkin().id === "ours") return; const st = board && wearSkin(board.styles); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
   apply();
   titleCard();
   resumeButton();

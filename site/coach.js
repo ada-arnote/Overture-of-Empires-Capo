@@ -2,8 +2,10 @@
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
 // that only tells). It can be ended at any time; once finished or ended it is not offered again, and the menu teaches again.
+// skins hook: every line the coach shows or speaks is said in the current skin's words for the page's game (site/words.js).
+import { skinned } from "./words.js";
 
-const make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = skinned(text); if (cls) e.className = cls; return e; };
 const press = (text, cls) => { const b = make("button", text, cls); b.type = "button"; return b; };
 const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* offered again next visit */ } };
 const kept = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -29,7 +31,7 @@ export function coach(T, L, key, go) {
   const unlight = () => { lit?.classList.remove("coached"); lit = null; ring.hidden = true; };
   /** Put away; keys on the card go back to the move panel rather than nowhere. */
   const hide = () => { const had = box.contains(document.activeElement); box.hidden = true; unlight(); cancelAnimationFrame(loop); if (had) keys(document.getElementById("act"))?.focus({ preventScroll: true }); };
-  function end(text) { on = false; shown = -1; offer = null; keep(KEY, "1"); hide(); say.textContent = text; }
+  function end(text) { on = false; shown = -1; offer = null; keep(KEY, "1"); hide(); say.textContent = skinned(text); }
   function start() { offer = null; on = true; at = 0; shown = -1; events = []; match = null; starting = true; try { go(); } finally { starting = false; } match = T.match; check(); }
 
   /** The lesson lives at the top of the move panel, so it never lies on the board or takes a tap meant for it. Only the offer floats, over the title. */
@@ -68,12 +70,12 @@ export function coach(T, L, key, go) {
   function draw() {
     const s = steps[at], open = T.ready() && T.match.turn !== null && (!s.when || s.when(T));
     if (!open) { hide(); return; }
-    const text = typeof s.say === "function" ? s.say(T) : s.say, fresh = shown !== at, last = at === steps.length - 1, tells = typeof s.next === "function" ? !!s.next(T) : !!s.next;
+    const text = skinned(typeof s.say === "function" ? s.say(T) : s.say), fresh = shown !== at, last = at === steps.length - 1, tells = typeof s.next === "function" ? !!s.next(T) : !!s.next;
     head.replaceChildren(make("b", "Lesson"), make("small", ` step ${at + 1} of ${steps.length}`));
     words.textContent = text;
     next.hidden = !tells;
-    next.textContent = last ? "Done" : "Next";
-    stop.textContent = "End the lesson";
+    next.textContent = skinned(last ? "Done" : "Next");
+    stop.textContent = skinned("End the lesson");
     stop.hidden = last && !!s.next; // Done says it
     dock();
     box.hidden = false;
@@ -118,10 +120,10 @@ export function coach(T, L, key, go) {
       if (kept(KEY)) return false;
       offer = () => { next.onclick = step; end(""); play(); };
       head.replaceChildren(make("b", "New here?"));
-      words.textContent = "A short guided game teaches you by playing, one step at a time.";
-      stop.textContent = "Just play";
+      words.textContent = skinned("A short guided game teaches you by playing, one step at a time.");
+      stop.textContent = skinned("Just play");
       stop.hidden = false;
-      next.textContent = "Learn by playing";
+      next.textContent = skinned("Learn by playing");
       next.hidden = false;
       next.onclick = () => { next.onclick = step; start(); };
       box.hidden = false;

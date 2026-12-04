@@ -22,7 +22,9 @@ import { saveTo } from "./bridge.js";
 import { $, el, sheet, toast } from "./table.js";
 import { useInviter, useNet } from "./inchlive.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-import { say as spoken, wording } from "./words.js";
+import { say as spoken, skinned, wording } from "./words.js";
+// skins hook: live-play lines that are set straight on the page are said in the current skin's words for An Inch of Ink
+const inked = (t) => skinned(t, "inch");
 
 const { GATHER, HAND, OPEN, blobOf, gathered, secret, squeeze, unsqueeze } = PARTS;
 const V = 1, INVITE = "capo-inch-live-invite", SIDE_KEY = "capo-inch-live", MOST = 400000;
@@ -186,7 +188,7 @@ function channel(dc) {
 function copyRow(url, what) {
   const t = el("textarea"), row = el("div", undefined, "go");
   t.value = url; t.rows = 3; t.readOnly = true; t.className = "paste"; t.setAttribute("aria-label", what); t.id = `live-${what}`;
-  const c = button(`Copy the ${what}`, "main", async () => { try { await navigator.clipboard.writeText(url); c.textContent = "Copied"; } catch { t.select(); toast("Select the text and copy it."); } });
+  const c = button(`Copy the ${what}`, "main", async () => { try { await navigator.clipboard.writeText(url); c.textContent = inked("Copied"); } catch { t.select(); toast("Select the text and copy it."); } });
   row.append(c);
   if (navigator.share) row.append(button("Share", "quiet", () => navigator.share({ url }).catch(() => {})));
   return [t, row];
@@ -211,13 +213,13 @@ async function invite() {
     // rules shelf: an invitation to a game in an older version names it (today's needs no name, as before)
     const terms = new TextEncoder().encode(canon({ v: V, options: g.options, seed: g.seed, side: g.side, ...((g.rules || inch) === inch ? {} : { version: g.rules.version }) }));
     url = `${(await makeLink("inch", g.id, terms)).replace("#t=", "#i=")}&o=${blobOf(await makeLink("inch", g.id, await squeeze(pc.localDescription.sdp)))}`;
-  } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : `${wording().keeper} could not make an invitation for live play.`; } return; }
+  } catch (e) { if (wire === w) { end(); say.textContent = inked(e instanceof Refusal ? `${cap(e.message)}.` : `${wording().keeper} could not make an invitation for live play.`); } return; }
   if (wire !== w) return;
   w.waiting = true;
   const reply = el("textarea"), named = el("label", undefined, "stack"), status = el("p", "", "line");
-  reply.rows = 2; reply.className = "paste"; reply.placeholder = "Paste the reply here"; reply.id = "live-reply-in";
+  reply.rows = 2; reply.className = "paste"; reply.placeholder = inked("Paste the reply here"); reply.id = "live-reply-in";
   named.append(el("span", "The reply from your friend"), reply);
-  say.textContent = g.seed ? "Send this invitation to your friend. Opening it brings their browser back into this game; their reply joins you again." : `Send this invitation to your friend: ${about(g.options)} Opening it on their side makes a reply link; when it comes back, open it or paste it here. The map is dealt by both browsers once you are joined.`;
+  say.textContent = inked(g.seed ? "Send this invitation to your friend. Opening it brings their browser back into this game; their reply joins you again." : `Send this invitation to your friend: ${about(g.options)} Opening it on their side makes a reply link; when it comes back, open it or paste it here. The map is dealt by both browsers once you are joined.`);
   box.append(...copyRow(url, "invitation"), named, button("Join", "main", () => answered(reply.value, status)), status, el("small", spoken(PRIVACY)), el("small", FAIR_RT));
   if (rooms) { // the room server: a room code instead of the invitation and the reply
     box.append(button("Use a room code instead", "quiet", () => roomInvite(g)));
@@ -250,9 +252,9 @@ function seatRoom(g, code, peer, say) {
       },
       detach: () => { if (wire === w && w.open) dropped(); },
     },
-    on: { closed: (reason) => { if (wire !== w) return; if (w.open) dropped(); else { end(); say.textContent = `${cap(reason)}.`; } } },
+    on: { closed: (reason) => { if (wire !== w) return; if (w.open) dropped(); else { end(); say.textContent = inked(`${cap(reason)}.`); } } },
   });
-  say.textContent = "Waiting for your friend at the room's table...";
+  say.textContent = inked("Waiting for your friend at the room's table...");
 }
 /** Make a room for this game: the friend joins with its code. It offers only the version this game is played in. */
 async function roomInvite(g) {
@@ -262,7 +264,7 @@ async function roomInvite(g) {
   sheet("Play live by room code", box, "Not now");
   const rules = g.rules || inch;
   let room;
-  try { room = await rooms.create({ game: inch.id, line: lineFor(inch.id, rules.version), options: g.options, roles: g.seat === 0 ? ["host", "friend"] : ["friend", "host"], mode: "live" }); } catch (e) { say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : "The room could not be made."; return; }
+  try { room = await rooms.create({ game: inch.id, line: lineFor(inch.id, rules.version), options: g.options, roles: g.seat === 0 ? ["host", "friend"] : ["friend", "host"], mode: "live" }); } catch (e) { say.textContent = inked(e instanceof Refusal ? `${cap(e.message)}.` : "The room could not be made."); return; }
   const code = el("p", room.code, "code");
   code.setAttribute("aria-label", `Room code ${room.code.split("").join(" ")}`);
   box.append(el("p", g.seed ? "Tell your friend this room code. They type it under Play live with a friend, in this game." : `Tell your friend this room code: ${about(g.options)} They open An Inch of Ink, choose Play live with a friend, and type it.`), code, ...copyRow(room.code, "room code"), el("small", ROOM_PRIVACY), el("small", FAIR_RT));
@@ -278,7 +280,7 @@ function joinRow(code = "") {
 /** Join a friend's room. Versions that cannot be shared are refused with the live link's words. */
 async function joinRoom(text, status) {
   if (!rooms) return;
-  status.textContent = "Joining...";
+  status.textContent = inked("Joining...");
   let r, rules, options;
   try {
     r = await rooms.join(text, "", { game: inch.id });
@@ -286,7 +288,7 @@ async function joinRoom(text, status) {
     if (!rules) throw new Refusal("version", DIFFERENT);
     options = readOptions(rules, r.options);
     if (options.people !== 2) throw new Refusal("live", "that room is not for a live game");
-  } catch (e) { if (!(e instanceof Refusal)) throw e; status.textContent = e.message.startsWith(DIFFERENT) ? e.message : `${cap(e.message)}.`; return; }
+  } catch (e) { if (!(e instanceof Refusal)) throw e; status.textContent = inked(e.message.startsWith(DIFFERENT) ? e.message : `${cap(e.message)}.`); return; }
   const side = r.seat === 0 ? "host" : "guest", same = game && game.seed && game.seat === r.seat && T.match === game.m && !game.alone && !game.lock?.stopped && canon(game.options) === canon(options);
   end();
   if (!same) game = { id: `room-${r.code}`, side, seat: r.seat, options, seed: null, m: null, lock: null, alone: false, rules };
@@ -300,15 +302,15 @@ async function answered(text, status) {
   const w = wire;
   if (!w || w.open || !w.waiting) return false;
   const m = String(text).trim().match(/#a=([\w-]{12,60000})/);
-  if (!m) { status.textContent = "That is not a reply to this invitation."; return false; }
+  if (!m) { status.textContent = inked("That is not a reply to this invitation."); return false; }
   try {
     const l = readLink(`#t=${m[1]}`);
     if (l.id !== game.id) throw new Refusal("live", "that reply is for another game");
     const sdp = await unsqueeze(await l.open(""));
     w.waiting = false;
     await w.pc.setRemoteDescription({ type: "answer", sdp });
-  } catch (e) { status.textContent = e instanceof Refusal ? `${cap(e.message)}.` : "That reply could not be read."; return false; }
-  status.textContent = "Joining...";
+  } catch (e) { status.textContent = inked(e instanceof Refusal ? `${cap(e.message)}.` : "That reply could not be read."); return false; }
+  status.textContent = inked("Joining...");
   w.timer = setTimeout(() => { if (wire === w && !w.open) noPath(); }, OPEN);
   return true;
 }
@@ -373,9 +375,9 @@ async function reply(inv, box) {
     await pc.setLocalDescription(await pc.createAnswer());
     await gathered(pc);
     url = (await makeLink("inch", g.id, await squeeze(pc.localDescription.sdp))).replace("#t=", "#a=");
-  } catch (e) { if (wire === w) { end(); say.textContent = e instanceof Refusal ? `${cap(e.message)}.` : `${wording().keeper} could not answer the invitation.`; } return; }
+  } catch (e) { if (wire === w) { end(); say.textContent = inked(e instanceof Refusal ? `${cap(e.message)}.` : `${wording().keeper} could not answer the invitation.`); } return; }
   if (wire !== w) return;
-  say.textContent = "Send this reply to your friend. You are joined as soon as they open it.";
+  say.textContent = inked("Send this reply to your friend. You are joined as soon as they open it.");
   box.append(...copyRow(url, "reply"), el("p", "Waiting for your friend...", "line"), button("Not now", "quiet", () => { end(); closeSheet(); }));
   w.timer = setTimeout(() => { if (wire === w && !w.open) noPath(); }, OPEN + GATHER);
 }

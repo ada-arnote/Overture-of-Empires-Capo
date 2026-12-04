@@ -51,7 +51,7 @@
 .lk-no .lk-res { color: var(--danger); font-weight: 700 }
 .lk-sum { font-weight: 700 }
 .lk-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 14px; border: 1px solid var(--danger); border-left-width: 6px; border-radius: var(--r); background: var(--raised) }
-.lk-warn[hidden], .lk-out[hidden] { display: none }
+.lk-warn[hidden], .lk-out[hidden], .lk-skins[hidden] { display: none }
 .lk-warn p { flex: 1 1 20em }
 .lk-mark { color: var(--danger); font-weight: 700 }
 .lk-out { width: 100%; font: .875rem/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink); background: var(--raised); border: 1px solid var(--muted) }

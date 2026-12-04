@@ -8,6 +8,10 @@
 // It is shown only in the desktop app; the website keeps its one look and never shows it.
 import { ACCENTS, LAYOUTS, LOOKS, NAMES, THEME_MAX, TOKENS, applyLook, check, fixAll, fixPair, fromAccent, loadLook, lookOf, normalise, pairWords, presetRecord, readTheme, saveLook, sheet, system, writeTheme } from "./looks.js";
 import { makeBridge } from "./bridge.js";
+// skins hook: Words and look for every game at once (src/skins/skins.js, the one kept capo-skin choice). Shown only while test
+// skins are on (site/words.js: the app's test build, or the website's test flag), so a player never meets a test skin.
+import { currentSkin, setSkin, skinsShown } from "../src/skins/skins.js";
+import { known } from "./words.js";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 /** The colours shown under each look's name. */
@@ -145,6 +149,24 @@ export function settingsView(host, opts = {}) {
     el(doc, "label", { for: "lk-still", class: "lk-choice" }, still, "Reduce motion"),
     el(doc, "p", { class: "lk-note" }, "The system's own settings for contrast and motion are always honoured."));
 
+  // skins hook: the words and look of every table game, a test choice; it waits for the test flag (opts.skinsReady, else words.js known())
+  const skinSet = el(doc, "fieldset", { class: "lk-row lk-skins", hidden: true }, el(doc, "legend", {}, "Words and look"));
+  const skinsNote = el(doc, "p", { class: "lk-note" }, "For testing. It changes the words and the board look in every game, and nothing else: the rules, saves, links and replays stay the same.");
+  const drawSkins = () => {
+    const shown = skinsShown();
+    skinSet.hidden = shown.length < 2;
+    if (skinSet.hidden) return;
+    const labels = shown.map((s) => {
+      const r = el(doc, "input", { type: "radio", name: "lk-skin", value: s.id, id: `lk-skin-${s.id}` });
+      r.checked = currentSkin().id === s.id;
+      r.addEventListener("change", () => { if (r.checked && setSkin(s.id)) say(`${s.name}. Every game now uses these words and its look.`); });
+      return el(doc, "label", { for: `lk-skin-${s.id}`, class: "lk-choice" }, r, s.name);
+    });
+    skinSet.replaceChildren(skinSet.firstChild, ...labels, skinsNote);
+  };
+  drawSkins();
+  Promise.resolve().then(() => (opts.skinsReady || known)()).then(drawSkins, () => {});
+
   // the layout
   const layoutSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Layout"));
   const layoutRadios = LAYOUTS.map(([k, n]) => {
@@ -162,7 +184,7 @@ export function settingsView(host, opts = {}) {
   const files = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Theme file"),
     exportBtn, el(doc, "label", { for: "lk-file", class: "lk-file" }, "Import a theme file", file), out);
 
-  host.replaceChildren(warn, preview, el(doc, "div", { class: "lk-edit" }, lookSet, groundSet, layoutSet, access, accentSet, colourSet, el(doc, "section", { class: "lk-check", "aria-label": "Contrast" }, table, sum, fixAllBtn), files, el(doc, "p", {}, resetBtn), status));
+  host.replaceChildren(warn, preview, el(doc, "div", { class: "lk-edit" }, lookSet, groundSet, layoutSet, access, skinSet, accentSet, colourSet, el(doc, "section", { class: "lk-check", "aria-label": "Contrast" }, table, sum, fixAllBtn), files, el(doc, "p", {}, resetBtn), status));
 
   /* ---- changes ---- */
   let told = false;

@@ -9,6 +9,8 @@ import { canDraw, createBoard } from "../src/map/board.js";
 import { STYLES, STYLE_KEY } from "../src/map/style.js";
 import { stoneModels } from "../src/map/stones.js";
 import { RGB } from "./table.js";
+// skins hook: the stack's tooltip names its stones in the current skin's words
+import { skinned } from "./words.js";
 
 const NS = "http://www.w3.org/2000/svg", S = 30, W = Math.sqrt(3) * S;
 const GROUND = [[176, 184, 192], [166, 175, 184], [184, 191, 198]], SLATE = [[132, 140, 150], [124, 133, 143], [140, 147, 156]], LIT = "#f2c14e";
@@ -154,7 +156,7 @@ function towerChip(stage) {
       const name = make("text", { x: 6, y: 12 + h * 22, fill: "currentColor", "font-size": 10, "font-weight": 700 }, svg);
       name.textContent = `${nameOf(p, at)}, ${h} high`;
       box.replaceChildren(svg);
-      box.title = [...c].reverse().map((st) => KINDS[kindOf(st)]).join(", ");
+      box.title = skinned([...c].reverse().map((st) => KINDS[kindOf(st)]).join(", "), "stacking");
     },
     place(room) { Object.assign(box.style, { left: `${(room.left || 0) + 8}px`, top: `${(room.top || 0) + 8}px` }); },
     remove: () => box.remove(),

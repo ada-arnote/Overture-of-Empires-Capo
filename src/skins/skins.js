@@ -107,6 +107,22 @@ export function setSkin(id) {
 /** The style pack the skin wears (a key of src/map/style.js STYLES), or null to keep the current look. */
 export const skinStyle = () => currentSkin().style;
 
+/** Which skin's look was last put on the boards (localStorage capo-skin-worn): a skin chosen anywhere, the launcher too, is worn once. */
+export const WORN_KEY = "capo-skin-worn";
+let wornMemo = null;
+/** The style pack to put on a board now, once after the skin changed, or null. `styles` is the board's [key, name] list. A skin is
+ *  marked worn when its style is put on, or when it has none; a board without the style leaves it for one that has it. */
+export function wearSkin(styles = []) {
+  const s = currentSkin(), chosen = kept();
+  if (chosen && chosen !== s.id) return null; // a test skin kept while test skins are off (or not known yet): wait, mark nothing
+  let w; try { w = globalThis.localStorage?.getItem(WORN_KEY) ?? wornMemo; } catch { w = wornMemo; }
+  if ((w ?? "ours") === s.id) return null;
+  if (s.style && !(styles || []).some(([k]) => k === s.style)) return null;
+  wornMemo = s.id;
+  try { globalThis.localStorage?.setItem(WORN_KEY, s.id); } catch { /* this visit only */ }
+  return s.style;
+}
+
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** The simple plural: -ies after a consonant and y, -es after s, x, ch or sh, else -s. */
 export const plural = (w) => (/[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /(?:s|x|ch|sh)$/.test(w) ? `${w}es` : `${w}s`);
