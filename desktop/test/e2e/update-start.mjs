@@ -81,9 +81,15 @@ export const current = (profile) => {
   try { return JSON.parse(readFileSync(path.join(profile, "depot", "current"), "utf8")); } catch { return null; }
 };
 
-const freePort = () => new Promise((ok, no) => {
-  const s = createServer().once("error", no).listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); });
-});
+/** A port from 20000 to 40000 that nothing listens on now, picked at random (other runs may use the ports near it). */
+async function freePort() {
+  for (let i = 0; i < 50; i++) {
+    const port = 20000 + Math.floor(Math.random() * 20001);
+    const free = await new Promise((ok) => { const s = createServer().once("error", () => ok(false)).listen(port, "127.0.0.1", () => s.close(() => ok(true))); });
+    if (free) return port;
+  }
+  throw new Error("no free port from 20000 to 40000");
+}
 
 /** One DevTools call over Node's WebSocket. */
 async function cdp(url, method, params = {}) {

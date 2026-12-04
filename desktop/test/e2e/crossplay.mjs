@@ -335,6 +335,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   } finally {
     for (const b of [edge, app]) { b?.page.close(); await b?.stop(); }
     server?.close(); server?.closeAllConnections();
-    if (!failed) { try { rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch { say(`(left the work folder: ${work})`); } }
+    // headless Edge lets its profile go some seconds after it ends, so the delete is tried for up to 20 seconds
+    if (!failed) { try { rmSync(work, { recursive: true, force: true, maxRetries: 40, retryDelay: 500 }); } catch { say(`(left the work folder: ${work})`); } }
   }
 }
