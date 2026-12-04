@@ -11,7 +11,7 @@ import { $, NAMES, RGB, createTable, el, radio, toast } from "./table.js";
 import { stackBoard } from "./stackboard.js";
 import { ask, slowly, work } from "./stackhelp.js";
 import { hintBot } from "./oldrules.js";
-import { say as spoken } from "./words.js";
+import { say as spoken, skinned } from "./words.js";
 
 let from = null, pick = null, seen = -1, told = null; // from: a cell, "d1".."d4" a pouch kind to drop, "p0".."p4" a kind to place, "swap" or "stop"; pick: the chosen move's key; seen: the stack in the strip; told: a hint
 const SOLVED = "capo-stacking-puzzles";
@@ -105,7 +105,7 @@ async function hint(T) {
   const p = T.match.position, at = T.match.list.length, seed = (at * 7919 + 13) >>> 0;
   $("hint").disabled = true;
   told = { at, text: "Thinking..." };
-  $("told").textContent = told.text;
+  $("told").textContent = skinned(told.text);
   let got = null;
   try { got = await (B.hinting === hinting ? work({ kind: "hint", p, seed }, () => hinting(p, seed)) : slowly(B.hinting(p, seed))); } catch { got = null; }
   if (!T.match || T.match.list.length !== at || !T.ready()) return;
@@ -122,7 +122,7 @@ function panel(T) {
   const list = from === null ? [] : all.filter((m) => sourceOf(m) === from);
   if (!list.some((m) => keyOf(m) === pick)) pick = list.length === 1 ? keyOf(list[0]) : null;
   const danger = threatened(p, p.seat), who = T.solo() ? "Your turn" : `${NAMES[p.seat]}'s turn`;
-  $("status").textContent = placing ? `${who}: place a stone in your home rows${p.placed[p.seat] ? "" : ", your Lodestone first"}.${p.placed[p.seat] >= PLACE_LEAST ? " You may stop; the rest wait in your pouch." : ""}`
+  $("status").textContent = skinned(placing ? `${who}: place a stone in your home rows${p.placed[p.seat] ? "" : ", your Lodestone first"}.${p.placed[p.seat] >= PLACE_LEAST ? " You may stop); the rest wait in your pouch." : ""}`
     : `${who}${danger ? ": your Lodestone is open to a strike. Make it safe." : ". Choose a stone, then what it does."}`;
   radio($("sources"), sources.map((s) => {
     if (s === "swap") return { value: s, label: "Swap sides", note: "take the side that has moved" };
@@ -136,12 +136,12 @@ function panel(T) {
   radio($("wheres"), list.map((m) => ({ value: keyOf(m), label: verb(p, m), note: note(p, m) })), pick, (v) => { pick = v; const m = list.find((x) => keyOf(x) === v); if (m?.to >= 0) seen = m.to; T.refresh(); });
   const m = list.find((x) => keyOf(x) === pick);
   $("do").disabled = !m;
-  $("do").textContent = m ? verb(p, m) : from !== null ? "Choose what it does" : "Choose a stone";
+  $("do").textContent = skinned(m ? verb(p, m) : from !== null ? "Choose what it does" : "Choose a stone");
   $("do").onclick = () => { const now = legal(T).find((x) => sourceOf(x) === from && keyOf(x) === pick); if (now) T.play(now); };
   $("hint").hidden = placing || !hints(T);
   $("hint").disabled = told?.at === T.match.list.length && told.text === "Thinking...";
   $("hint").onclick = () => hint(T);
-  $("told").textContent = told?.at === T.match.list.length ? told.text : "";
+  $("told").textContent = skinned(told?.at === T.match.list.length ? told.text : "");
   T.board.light(list.filter((x) => x.to >= 0).map((x) => x.to), { ring: /^\d+$/.test(from ?? "") ? Number(from) : -1, aim: m?.to ?? -1 });
   tower(T);
 }
@@ -168,13 +168,13 @@ function review(T) {
   const box = el("div", undefined, "review"), go = el("button", "Review the game", "quiet"), out = el("ol"), line = el("p", "The normal bot weighs each of your moves and marks the three that cost most, and any trap you missed.", "about");
   go.type = "button";
   go.onclick = async () => {
-    go.disabled = true; go.textContent = "Weighing each move...";
+    go.disabled = true; go.textContent = skinned("Weighing each move...");
     const game = { seed: m.seed, options: m.options, moves: m.list };
     let marks = null;
     try { marks = await (B.reviewing === reviewing ? work({ kind: "review", game, people }, () => reviewing(game, people)) : slowly(B.reviewing(game, people))); } catch { marks = null; }
     go.hidden = true;
-    if (!marks) { line.textContent = "The review could not be made."; return; }
-    line.textContent = marks.length ? "Where the game turned:" : "No move of yours cost much by the bot's count. Well played.";
+    if (!marks) { line.textContent = skinned("The review could not be made."); return; }
+    line.textContent = skinned(marks.length ? "Where the game turned:" : "No move of yours cost much by the bot's count. Well played.");
     out.replaceChildren(...marks.map((x) => {
       const before = m.at(x.n - 1), size = x.lost >= 150 ? "a big loss" : x.lost >= 60 ? "a clear loss" : "a small loss";
       return el("li", `Move ${x.n}, ${NAMES[x.seat]}: ${told1(before, x.played)}. ${x.trap ? `A trap in ${x.trap} turn${x.trap > 1 ? "s" : ""} was there: ${told1(before, x.best)}.` : `Better: ${told1(before, x.best)}; this was ${size}.`} Step through the game to see it.`);

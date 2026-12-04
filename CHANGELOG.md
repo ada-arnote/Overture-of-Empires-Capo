@@ -4,6 +4,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- Table games: **game skins**, words and look without changing the rules. Settings has a Words and look choice: Our own, or Traditional (for testing), which says each game in the plain words of its family of games (territories and armies, settlements and roads, followers and fields) and wears the traditional style pack where there is one. Traditional shows only in a test build of the app or with ?test=1 on the website, and site/config.js SHOW_TEST_SKINS lets a release drop it. Saves, links, replays and hashes are the same under every skin.
 - Front page: What is new lists v0.11.1; the road map says most of its games are not on this site yet; a full-page picture or print no longer shows blank panels where blocks fade in.
 - Front page: **The desktop app**, a new part (and a menu link) that says what the app is, what it adds, how it and the website play together, and that it is in a private beta and cannot be downloaded yet. The Coda card on the road map now says it is a separate game. The gate's "Open in the desktop app" offer and the Export my games line link to it, in a new tab.
 - Table games: the rules choice that said "Coda, coming soon" now says **Campaigns, coming soon**, with the same words at every table (ruling 159: Coda is only the name of the Godot game). Only the label changed: saves and links keep the same rule key and open as before.

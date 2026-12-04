@@ -6,7 +6,7 @@ import { LOW } from "../src/games/inch/live.js";
 import { $, NAMES, PAPER, RGB, createTable, radio, toast } from "./table.js";
 import { hexBoard } from "./hexboard.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-import { wording } from "./words.js";
+import { wording, skinned } from "./words.js";
 import { board as liveBoard, continueText, ending as liveEnding, engineOf as liveEngine, hold as liveHold, key as liveKey, leave as liveLeave, lineOf as liveLine, liveGoal, liveLand, nudge, panel as livePanel, record, rules as liveRules, seen as liveSeen, stats as liveStats, summary as liveSummary, time as liveTime, view } from "./inchlive.js";
 import { begun as liveBegun, inchPlay } from "./inchplay.js";
 // inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
@@ -103,7 +103,7 @@ const table = createTable({
     if (T.match.position.live) return livePanel(T);
     const list = offers(T), shares = sharesOf(T.match.position), targets = [...new Set(list.map((m) => m.to))];
     const of = (s) => list.find((m) => m.to === target && m.share === s);
-    $("status").textContent = T.solo() ? (list.length ? "Where will your ink run?" : "Nothing in reach. Wait and grow.") : `${NAMES[T.match.turn]}, your move`;
+    $("status").textContent = skinned(T.solo() ? (list.length ? "Where will your ink run?" : "Nothing in reach. Wait and grow.") : `${NAMES[T.match.turn]}, your move`);
     if (!targets.includes(target)) target = targets.includes(NONE) ? NONE : targets[0] ?? null;
     const can = shares.filter(of);
     if (!can.includes(share) && can.length) share = can.includes("half") ? "half" : can[can.length - 1];
@@ -112,7 +112,7 @@ const table = createTable({
     radio($("shares"), shares.map((s) => { const m = of(s); return { value: s, label: SHARE[s], note: m ? `takes ${outcome(T, m).taken.length}` : "takes none", off: !m }; }), share, (v) => { share = v; T.refresh(); });
     const m = of(share), e = m && outcome(T, m);
     $("pour").disabled = !m;
-    $("pour").textContent = m ? `Pour ${e.spent}, take ${e.taken.length}` : "Pour";
+    $("pour").textContent = skinned(m ? `Pour ${e.spent}, take ${e.taken.length}` : "Pour");
     $("pour").onclick = () => { const now = offer(T); if (now) T.play(now); };
     $("wait").onclick = () => { if (T.ready()) T.play({ do: "wait" }); };
     T.board.light(e ? e.taken : []);

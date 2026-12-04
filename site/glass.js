@@ -3,6 +3,8 @@
 import { AWARD, BUSY, COST, EXPANSIONS, GOODS, NONE, SWITCHES, TERMS, WASTE, boardOf, glass, goalOf, pointsOf, rateOf, roadOf, sellPrice, total } from "../src/games/glass/rules.js";
 import { choose, thinking } from "../src/games/glass/bot.js";
 import { $, NAMES, RGB, createTable, el, radio, sheet, toast } from "./table.js";
+// skins hook: shown words in the current skin
+import { skinned } from "./words.js";
 import { createMatch } from "../src/core/match.js";
 import { hexBoard } from "./hexboard.js";
 import { hexPicture } from "../src/map/hexes.js";
@@ -208,7 +210,7 @@ const LESSON = {
 // The points to win, read from the rules and never written by hand: each rule set's, and the first lesson's.
 const GOALS = Object.fromEntries(["classic", "ours"].map((style) => [style, createMatch(glass, { options: { style } }).position.rule.goal]));
 const tag = document.querySelector("#title .tag");
-if (tag) tag.textContent = `A settle-and-trade game. Roll for goods, build, trade, and race to the points: ${GOALS.classic} in Traditional, ${GOALS.ours} in Capo's own rules. The short first lesson plays to ${LESSON.options.goal}.`;
+if (tag) tag.textContent = skinned(`A settle-and-trade game. Roll for goods, build, trade, and race to the points: ${GOALS.classic} in Traditional, ${GOALS.ours} in Capo's own rules. The short first lesson plays to ${LESSON.options.goal}.`);
 
 createTable({
   game: glass, key: "glass", title: "Grain and Glass", won: "The island's trade is yours.", outOf: () => false /* nobody is knocked out of a trading game */, seats: [2, 3, 4, 5, 6], normal: 3, lengths: [], pace: () => 420,
@@ -309,7 +311,7 @@ createTable({
     const phase = { open: `Place your ${p.opened % 2 ? "route" : "depot"}`, toll: p.played ? "Move the toll gate: block a hex and take a good from a rival beside it." : `${raidText(p)}: move the toll gate, block a hex and take a good from a rival beside it.${roll}`, works: "Lay your free routes",
       spoil: `${raidText(p)}: spoilage. ${NAMES[s]} holds more than ${p.rule.hand} goods and loses ${p.spoil[s]} more.`,
       answer: a && (a.countered ? `${NAMES[a.to]} counters ${NAMES[s]}'s offer: ${a.k} ${GOODS[a.get]} for ${a.n} ${GOODS[a.give]}.` : `${NAMES[a.from]} offers ${NAMES[s]} ${deal(a)}.`) }[p.phase];
-    $("status").textContent = phase || `${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}.${roll}`;
+    $("status").textContent = skinned(phase || `${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}.${roll}`);
     const tally = el("button", "Rolls");
     tally.type = "button"; tally.id = "tally"; tally.title = "Rolls and goods (L)"; tally.onclick = () => ledger(T);
     $("info").replaceChildren(...GOODS.map((g, k) => { const b = el("span", `${h[k]} ${g}`); b.style.background = `rgb(${TILE[k]})`; return b; }), ...(p.rule.market === "falling" ? [el("span", `${p.coin[s]} coin`)] : []), el("span", `${pointsOf(p, s)} of ${goalOf(p)} points`),
@@ -377,7 +379,7 @@ createTable({
     $("desk").replaceChildren(...rows);
     m ||= list.find((x) => keyOf(x) === where) || null;
     $("do").disabled = !m;
-    $("do").textContent = m ? label(p, m) : none;
+    $("do").textContent = skinned(m ? label(p, m) : none);
     $("do").onclick = () => { if (!m || !T.ready()) return; if (m.do === "spoils") spoilAll(T, m.picks); else T.play(m); };
     $("end").hidden = p.phase !== "main";
     $("end").onclick = () => { if (T.ready()) T.play({ do: "end" }); };

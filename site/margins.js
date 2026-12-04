@@ -8,7 +8,7 @@ import { formText } from "../src/games/margins/forms.js";
 import { SEA } from "../src/games/margins/map.js";
 import { resolve } from "../src/games/margins/resolve.js";
 import { $, NAMES, RGB, createTable, el, radio, sheet, sign, toast } from "./table.js";
-import { say } from "./words.js";
+import { say, skinned } from "./words.js";
 
 const PAPER = [233, 221, 190], INK = "#2b2219";
 const BAD = ["lost", "held-off", "tie", "outdone", "swap", "no-transport", "cut", "void", "fell"];
@@ -70,25 +70,25 @@ function ringBoard(T, stage) {
       defs.append(m, c);
     }
     const sea = make("circle", { cx: 0, cy: 0, r: R[0], class: "sea" }), label = make("text", { x: 0, y: 0, class: "lands" });
-    label.textContent = SEA;
+    label.textContent = skinned(SEA);
     const parts = [defs, sea, label], tops = [];
     for (let i = 0; i < b.n; i++) {
       const o = v.owner[i], fill = o === NONE ? mix([206, 190, 150], 0.35 + 0.1 * (b.land[i] % 2)) : mix(RGB[o], 0.62), path = make("path", { d: wedge(g, i), fill: `rgb(${fill})`, class: `prov${hi.cells.includes(i) ? " can" : ""}${hi.ring === i ? " chosen" : ""}` });
       path.addEventListener("click", () => tap(T, i));
       const title = make("title");
-      title.textContent = `${nameOf(p, i)}${b.port[i] ? ", a port" : ""}: ${o === NONE ? "nobody's" : `${NAMES[o]}, ${v.str[i]} strong`}`;
+      title.textContent = skinned(`${nameOf(p, i)}${b.port[i] ? ", a port" : ""}: ${o === NONE ? "nobody's" : `${NAMES[o]}, ${v.str[i]} strong`}`);
       path.append(title);
       parts.push(path);
       const [x, y] = g.mid(i);
       if (b.port[i]) { const [dx, dy] = g.pt(R[0] + 2.6, g.turn((b.from[i] + b.to[i]) / 2)); tops.push(make("circle", { cx: dx.toFixed(2), cy: dy.toFixed(2), r: 1.5, class: "dock" })); }
       const name = make("text", { x: x.toFixed(2), y: (y + 4.6).toFixed(2), class: "name" });
-      name.textContent = nameOf(p, i);
+      name.textContent = skinned(nameOf(p, i));
       tops.push(name);
       if (o !== NONE) {
         const rgb = RGB[o];
         tops.push(make("circle", { cx: x.toFixed(2), cy: (y - 0.8).toFixed(2), r: 3.6, fill: `rgb(${rgb})`, stroke: INK, "stroke-width": 0.4 }));
         const n = make("text", { x: x.toFixed(2), y: (y - 0.6).toFixed(2), class: "count", fill: inkOn(rgb) });
-        n.textContent = String(v.str[i]);
+        n.textContent = skinned(String(v.str[i]));
         tops.push(n);
       }
     }
@@ -102,7 +102,7 @@ function ringBoard(T, stage) {
       }
       const path = make("path", { d, class: cls, stroke, ...(a.kind === "transport" ? {} : { "marker-end": `url(#${a.kind === "move" ? "head" : "dot"}-${s})` }) });
       // a revealed order says what happened to it: hover, or tap
-      if (a.code) { const t = make("title"), said = reason(a, named(p), who); t.textContent = said; path.append(t); path.addEventListener("click", (e) => { e.stopPropagation(); toast(said); }); }
+      if (a.code) { const t = make("title"), said = reason(a, named(p), who); t.textContent = skinned(said); path.append(t); path.addEventListener("click", (e) => { e.stopPropagation(); toast(said); }); }
       parts.push(path);
     }
     svg.classList.toggle("tight", Math.min(svg.clientWidth, svg.clientHeight) < 520);
@@ -171,8 +171,8 @@ function pledgeText(p, f, viewer = -1) {
 function talkPanel(T) {
   const p = T.match.position, s = p.seat, asking = mode === "ask", seats = Array.from({ length: p.seats }, (_, k) => k).filter((k) => k !== s && alive(p, k));
   const left = WORDS - said.length;
-  $("status").textContent = headline(T, s, "talk, before anyone writes");
-  $("talk-say").textContent = `${seasonText(p)}. Promise, or ask a promise in return. A seat you ask accepts or declines all you said to it. Promises are marked kept or broken after the reveal, never enforced. ${left ? `${left} more this season.` : "That is all for this season."}`;
+  $("status").textContent = skinned(headline(T, s, "talk, before anyone writes"));
+  $("talk-say").textContent = skinned(`${seasonText(p)}. Promise, or ask a promise in return. A seat you ask accepts or declines all you said to it. Promises are marked kept or broken after the reveal, never enforced. ${left ? `${left} more this season.` : "That is all for this season."}`);
   // who sits here, for a solo player reading the bots
   const cast = seats.filter((k) => isBot(T, k)).map((k) => { const li = el("li"); li.append(sign(k), el("b", NAMES[k]), ` ${castLine(T, p, k)}`); return li; });
   $("talk-cast").replaceChildren(...cast);
@@ -194,12 +194,12 @@ function talkPanel(T) {
   radio($("talk-where"), places.map((f) => ({ value: placeOf(f), label: f.form === "carry" ? `${nameOf(p, f.a)} and ${nameOf(p, f.b)}` : nameOf(p, f.at), rgb: f.at !== undefined && p.owner[f.at] >= 0 ? RGB[p.owner[f.at]] : null })), where, (v) => { where = v; T.refresh(); });
   const word = form && (needs ? places.find((f) => placeOf(f) === where) : places[0]);
   const dup = word && said.some((w) => w.do === mode && w.to === whom && w.form === word.form && placeOf(w) === placeOf(word));
-  $("talk-preview").textContent = word ? `${asking ? `You ask ${NAMES[whom]}: ` : whom < 0 ? "You pledge to everyone: " : `You promise ${NAMES[whom]}: `}${formText({ ...word, to: whom }, named(p), asking)}` : "Choose whom, then a form.";
+  $("talk-preview").textContent = skinned(word ? `${asking ? `You ask ${NAMES[whom]}: ` : whom < 0 ? "You pledge to everyone: " : `You promise ${NAMES[whom]}: `}${formText({ ...word, to: whom }, named(p), asking)}` : "Choose whom, then a form.");
   $("talk-add").disabled = !word || dup || !left;
-  $("talk-add").textContent = dup ? "Already said" : "Say it";
+  $("talk-add").textContent = skinned(dup ? "Already said" : "Say it");
   $("talk-add").onclick = () => { if (!word || dup || !left) return; said.push({ do: mode, ...word, to: whom }); form = where = null; T.refresh(); };
   $("talk-list").replaceChildren(...said.map((w, i) => { const li = el("li"); li.append(el("span", `${w.do === "ask" ? `Ask ${NAMES[w.to]}` : w.to < 0 ? "To everyone" : `To ${NAMES[w.to]}`}: ${formText(w, named(p), w.do === "ask")}`), button("Take back", "quiet", () => { said.splice(i, 1); T.refresh(); })); return li; }));
-  $("talk-done").textContent = said.length ? `Say ${said.length === 1 ? "it" : `these ${said.length}`} and finish` : "Say nothing this season";
+  $("talk-done").textContent = skinned(said.length ? `Say ${said.length === 1 ? "it" : `these ${said.length}`} and finish` : "Say nothing this season");
   $("talk-done").onclick = () => finishTalk(T);
   T.board.clear();
 }
@@ -212,7 +212,7 @@ function finishTalk(T) {
 
 function answerPanel(T) {
   const p = T.match.position, s = p.seat, from = pending(p, s);
-  $("status").textContent = headline(T, s, "answer the bargains offered you");
+  $("status").textContent = skinned(headline(T, s, "answer the bargains offered you"));
   $("answer").replaceChildren(el("p", "Accept, and both sides' promises stand this season. Decline, and none of them does."), ...from.map((k) => {
     const box = el("div", undefined, "offer"), { give, ask } = offerOf(p, k, s), h = el("h3");
     h.append(sign(k), NAMES[k], ...(isBot(T, k) ? [el("small", ` ${characterOf(p, k).name}`)] : []));
@@ -248,9 +248,9 @@ function stepsOf(T, p, events, before) {
 }
 function replayPanel(T) {
   const p = T.match.position, n = reveal.steps.length, s = reveal.steps[reveal.step];
-  $("status").textContent = `The reveal: ${reveal.title}`;
-  $("replay-title").textContent = `Step ${reveal.step + 1} of ${n}: ${s.title}`;
-  $("replay-say").textContent = s.say;
+  $("status").textContent = skinned(`The reveal: ${reveal.title}`);
+  $("replay-title").textContent = skinned(`Step ${reveal.step + 1} of ${n}: ${s.title}`);
+  $("replay-say").textContent = skinned(s.say);
   const bar = $("replay-bar");
   bar.max = String(n - 1); bar.value = String(reveal.step);
   bar.setAttribute("aria-valuetext", `Step ${reveal.step + 1} of ${n}: ${s.title}`);
@@ -258,7 +258,7 @@ function replayPanel(T) {
   $("replay-lines").replaceChildren(...(s.lines.length || !reveal.step ? [] : [el("li", "Nothing of this kind this season.", "void")]), ...s.lines.map((t, i) => el("li", t, s.marks ? s.marks[i] || "" : /bounced|was cut|went unused|could not cross|was taken by|fell to/.test(t) ? "bad" : "")));
   $("replay-back").disabled = reveal.step === 0;
   $("replay-back").onclick = () => { reveal.step--; T.refresh(); T.board.show(); };
-  $("replay-next").textContent = reveal.step === n - 1 ? (p.stage === "talk" ? "On to the talk" : "Done") : "Next";
+  $("replay-next").textContent = skinned(reveal.step === n - 1 ? (p.stage === "talk" ? "On to the talk" : "Done") : "Next");
   $("replay-next").onclick = () => { if (reveal.step < n - 1) reveal.step++; else reveal.done = true; T.refresh(); T.board.show(); };
   $("replay-skip").hidden = reveal.step === n - 1;
   $("replay-skip").onclick = () => { reveal.done = true; T.refresh(); T.board.show(); };
@@ -382,9 +382,9 @@ const table = createTable({
     $("choice").hidden = cover;
     if (replay) { $("replay").hidden = false; replayPanel(T); return; }
     if (cover) {
-      $("status").textContent = `Pass to ${NAMES[s]}`;
-      $("cover-say").textContent = `${NAMES[s]} ${p.stage === "talk" ? "talks" : p.stage === "answer" ? "answers" : "writes"} next, in secret. Only ${NAMES[s]} should look until ${p.stage === "write" ? "the sheet is sealed" : "it is done"}.`;
-      $("open-sheet").textContent = `I am ${NAMES[s]}: open`;
+      $("status").textContent = skinned(`Pass to ${NAMES[s]}`);
+      $("cover-say").textContent = skinned(`${NAMES[s]} ${p.stage === "talk" ? "talks" : p.stage === "answer" ? "answers" : "writes"} next, in secret. Only ${NAMES[s]} should look until ${p.stage === "write" ? "the sheet is sealed" : "it is done"}.`);
+      $("open-sheet").textContent = skinned(`I am ${NAMES[s]}: open`);
       $("open-sheet").onclick = () => { opened = keyOf(T.match.position); T.refresh(); };
       T.board.clear();
       return;
@@ -394,12 +394,12 @@ const table = createTable({
     $("orders").hidden = false;
     const mine = mineOf(p, s), b = boardOf(p), threat = threats(p, s);
     if (chosen !== null && p.owner[chosen] !== s) chosen = null;
-    $("status").textContent = headline(T, s, "write your orders");
+    $("status").textContent = skinned(headline(T, s, "write your orders"));
     const o = chosen === null ? null : offers(p, chosen), now = chosen === null ? null : draft.get(chosen) || { kind: "hold" };
     const kinds = chosen === null ? [] : ["hold", ...(o.move.length ? ["move"] : []), ...(o.support.length ? ["support"] : []), ...(o.transport.length ? ["transport"] : [])];
     if (chosen !== null && !kinds.includes(kind)) kind = now.kind;
-    $("info").textContent = chosen === null
-      ? `${seasonText(p)}. ${draft.size ? `${draft.size} of ${mine.length} provinces have orders; the rest hold.` : "Provinces you give no order hold."} Choose a province of yours, on the map or in the list, then seal your sheet.`
+    $("info").textContent = skinned(chosen === null
+      ? `${seasonText(p)}. ${draft.size ? `${draft.size} of ${mine.length} provinces have orders); the rest hold.` : "Provinces you give no order hold."} Choose a province of yours, on the map or in the list, then seal your sheet.`
       : `${nameOf(p, chosen)}: ${p.str[chosen]} strong${b.port[chosen] ? ", a port" : ""}${threat[chosen] ? `; a rival beside it could bring ${threat[chosen]}` : ""}. Order: ${orderText(now, named(p), who)}.`;
     const vows = p.pledges.filter((f) => f.by === s || f.to === s || f.to < 0);
     $("vows").replaceChildren(...(vows.length ? [el("b", "Promises this season"), ...vows.map((f) => el("p", pledgeText(p, f, s)))] : []));
@@ -421,7 +421,7 @@ const table = createTable({
     if (moving) radio($("counts"), Array.from({ length: p.str[chosen] - 1 }, (_, k) => ({ value: k + 1, label: String(k + 1) })), now.n, (v) => { draft.set(chosen, { ...now, n: v }); T.refresh(); });
     $("clear").disabled = !draft.size;
     $("clear").onclick = () => { draft = new Map(); chosen = null; T.refresh(); };
-    $("do").textContent = draft.size ? `Seal my orders (${draft.size})` : "Seal: everything holds";
+    $("do").textContent = skinned(draft.size ? `Seal my orders (${draft.size})` : "Seal: everything holds");
     $("do").onclick = () => seal(T);
     const reach = chosen === null ? [] : kind === "move" ? o.move.map((x) => x.value) : kind === "support" ? [...new Set(o.support.map((x) => x.o.to))] : [];
     T.board.light(reach, { ring: chosen ?? -1 });
