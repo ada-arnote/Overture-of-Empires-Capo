@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lSFlAuEfIPyT0lL8LHxxzVzeaBWV2tVS2tKCufwUX6o='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-k3ohYKWSzugpij5j3dmj6UbPcdzv4G85hQcXL5m5vXQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The Garden (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -425,6 +425,23 @@ body.side #toast { top: calc(var(--bar-b, 56px) / var(--ui-scale) + 50px); botto
 const $m = [];
 $m[2] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// needs: an optional list on saves and links naming the desktop-only features a table uses ("custom-map", say).
+// Readers learned it before any writer uses it (ruling 161), so a desktop save or link opens in every build that
+// came after. The gate (gate.js) judges it; everything else carries it and ignores it.
+// It is advisory: a link's check covers its moves, not its header. Taking needs away only leaves the options to judge.
+
+const NAME = /^[a-z][a-z0-9-]{0,31}$/, MOST = 8;
+
+/** The list as given, checked: up to 8 short lower-case names, no repeats. Returns null if it is not one. */
+function readNeeds(x) {
+  if (!Array.isArray(x) || x.length > MOST || !x.every((n) => typeof n === "string" && NAME.test(n))) return null;
+  return new Set(x).size === x.length ? [...x] : null;
+}
+
+$x.readNeeds = readNeeds;
+return $x; })({});
+$m[3] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // One exact way to write a value as text, the same on every machine.
 // Only whole numbers, text, true, false, null, lists and plain objects are allowed:
 // fractions can round differently between browsers.
@@ -488,25 +505,8 @@ $x.canon = canon; $x.deepFreeze = deepFreeze;
 return $x; })({});
 $m[4] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// needs: an optional list on saves and links naming the desktop-only features a table uses ("custom-map", say).
-// Readers learned it before any writer uses it (ruling 161), so a desktop save or link opens in every build that
-// came after. The gate (gate.js) judges it; everything else carries it and ignores it.
-// It is advisory: a link's check covers its moves, not its header. Taking needs away only leaves the options to judge.
-
-const NAME = /^[a-z][a-z0-9-]{0,31}$/, MOST = 8;
-
-/** The list as given, checked: up to 8 short lower-case names, no repeats. Returns null if it is not one. */
-function readNeeds(x) {
-  if (!Array.isArray(x) || x.length > MOST || !x.every((n) => typeof n === "string" && NAME.test(n))) return null;
-  return new Set(x).size === x.length ? [...x] : null;
-}
-
-$x.readNeeds = readNeeds;
-return $x; })({});
-$m[5] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
 // SHA-256, written out so that it also works on a page without https.
-const { canon } = $m[2];
+const { canon } = $m[3];
 
 const K = new Uint32Array(64);
 const START = new Uint32Array(8);
@@ -565,11 +565,11 @@ const fingerprint = (value) => sha256(new TextEncoder().encode(canon(value))).sl
 
 $x.sha256 = sha256; $x.fingerprint = fingerprint;
 return $x; })({});
-$m[7] = (($x) => {
+$m[5] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Seeded chance, in whole numbers only. The state is four numbers kept beside the position,
 // so a replay rolls the same dice.
-const { sha256 } = $m[5];
+const { sha256 } = $m[4];
 
 function seedState(seed) {
   const hex = sha256(new TextEncoder().encode("capo/" + String(seed)));
@@ -612,7 +612,7 @@ function chance(state) {
 
 $x.seedState = seedState; $x.next = next; $x.chance = chance;
 return $x; })({});
-$m[6] = (($x) => {
+$m[1] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One game being played. It keeps the options, the seed and the list of moves; everything else follows from them.
 //
@@ -629,10 +629,10 @@ $m[6] = (($x) => {
 //   allows(position, move) optional: a quick yes or no, for games whose list of moves is long
 //   draws(move)          optional: true when the move shows something hidden without throwing dice (a card from a
 //                        deck shuffled at setup). Such a move counts as rolled, so take back stops at it.
-const { readNeeds } = $m[4];
-const { canon, deepFreeze } = $m[2];
-const { fingerprint } = $m[5];
-const { chance, seedState } = $m[7];
+const { readNeeds } = $m[2];
+const { canon, deepFreeze } = $m[3];
+const { fingerprint } = $m[4];
+const { chance, seedState } = $m[5];
 
 const FORMAT = 1;
 const MAX_MOVES = 20000, MAX_FILE = 2000000;
@@ -760,6 +760,19 @@ function whenReplayFails(problem) {
 
 const FIELDS = ["end", "format", "game", "moves", "options", "seed", "version"];
 
+// The rules shelf (src/shelf): older versions of a game that this copy can still play, each put here once when its frozen
+// rules load. A save or link opens under the version it names, never converted; a version not here is refused.
+const SHELF = new Map();
+/** Put games on the shelf, each by its id and version. Returns them. */
+function shelve(...games) {
+  for (const g of games) { checkGame(g); if (!SHELF.has(g.id)) SHELF.set(g.id, new Map()); SHELF.get(g.id).set(g.version, g); }
+  return games;
+}
+/** A version of a game from the shelf, or null. */
+const shelved = (id, version) => SHELF.get(id)?.get(version) ?? null;
+/** The game a file names: one given in that version, else that version from the shelf when the game is one given, else null. */
+const versionOf = (games, id, version) => games.find((g) => g.id === id && g.version === version) ?? (games.some((g) => g.id === id) ? shelved(id, version) : null);
+
 /** Open a saved game by replaying every move. Returns { match, warning }. */
 function openSave(text, games) {
   const notASave = () => new Refusal("file", "that is not a saved game");
@@ -773,9 +786,9 @@ function openSave(text, games) {
   if (f.format !== FORMAT) throw new Refusal("format", "this save was made by a different version of these games");
   if (!Array.isArray(f.moves) || f.moves.length > MAX_MOVES || typeof f.seed !== "string" || typeof f.end !== "string") throw notASave();
   if (!f.options || typeof f.options !== "object" || Array.isArray(f.options)) throw notASave();
-  const game = games.find((g) => g.id === f.game);
-  if (!game) throw new Refusal("game", "this copy does not have that game");
-  if (game.version !== f.version) throw new Refusal("version", `this save needs version ${String(f.version).slice(0, 20)} of ${game.id}; this copy has ${game.version}`);
+  const ours = games.find((g) => g.id === f.game), game = versionOf(games, f.game, f.version);
+  if (!ours) throw new Refusal("game", "this copy does not have that game");
+  if (!game) throw new Refusal("version", `this save needs version ${String(f.version).slice(0, 20)} of ${ours.id}; this copy has ${ours.version}`);
 
   const match = createMatch(game, { options: f.options, seed: f.seed, salts: f.salts || [] }), total = f.moves.length;
   const fail = (code, index, message) => {
@@ -792,16 +805,353 @@ function openSave(text, games) {
   return { match, needs, warning: "" };
 }
 
-$x.FORMAT = FORMAT; $x.Refusal = Refusal; $x.checkGame = checkGame; $x.readOptions = readOptions; $x.createMatch = createMatch; $x.whenReplayFails = whenReplayFails; $x.openSave = openSave;
+$x.FORMAT = FORMAT; $x.Refusal = Refusal; $x.checkGame = checkGame; $x.readOptions = readOptions; $x.createMatch = createMatch; $x.whenReplayFails = whenReplayFails; $x.shelve = shelve; $x.shelved = shelved; $x.versionOf = versionOf; $x.openSave = openSave;
 return $x; })({});
-$m[3] = (($x) => {
+$m[7] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A hexagon of hexes. Cells are numbered row by row; neighbours are worked out once for each size.
+const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+const made = new Map();
+
+function hexBoard(radius) {
+  if (made.has(radius)) return made.get(radius);
+  const cells = [], at = new Map(), R = radius;
+  for (let q = -R; q <= R; q++) {
+    for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) {
+      at.set(`${q},${r}`, cells.length);
+      cells.push([q, r]);
+    }
+  }
+  const id = (q, r) => at.get(`${q},${r}`);
+  const near = cells.map(([q, r]) => STEPS.map(([a, b]) => id(q + a, r + b)).filter((x) => x !== undefined));
+  const corners = [[R, 0], [0, R], [-R, R], [-R, 0], [0, -R], [R, -R]].map(([q, r]) => id(q, r)); // in order round the edge
+  const board = Object.freeze({ radius, size: cells.length, cells, near, corners });
+  made.set(radius, board);
+  return board;
+}
+
+/** Every cell joined to `start` through cells that pass the test. */
+function joined(near, start, ok) {
+  if (!ok(start)) return [];
+  const seen = new Set([start]), list = [start];
+  for (let i = 0; i < list.length; i++) for (const m of near[list[i]]) if (!seen.has(m) && ok(m)) { seen.add(m); list.push(m); }
+  return list;
+}
+
+$x.hexBoard = hexBoard; $x.joined = joined;
+return $x; })({});
+$m[6] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Frozen copy of garden rules version 1 from v0.10.13 (src/games/garden/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// The garden game (working name; early). Two gardeners share a hex bed round a pond. Five kinds of plant stand on one wheel:
+// each links with the kinds either side of it, overgrows the kind two steps on, and is overgrown by the kind two steps back.
+// A turn sows a plant from your pouch, or shifts one of yours in a straight line; a shift may end on a rival plant it
+// overgrows, which goes back to its owner's pouch. Two of your plants on one line with nothing between, of linking kinds,
+// are linked, and a shift that makes a new link earns one free sow. Close a chain of links right round the pond to win;
+// otherwise, at the turn limit, the count decides. The second gardener may swap sides after the first sow.
+// Traditional is the genre as it is remembered: a wide bed, home beds to sow from, long shifts, most links at the end.
+// Capo is our own quick game: a smaller bed, sow on any rim cell, short shifts, points at the end. Custom is every switch.
+const { hexBoard } = $m[7];
+
+const NONE = -1, KINDS = 5, EACH = 3, POND = 1, WIN = 1000000;
+/** The kinds, in order round the wheel. Working names. */
+const PLANTS = ["Reed", "Fern", "Sedge", "Thistle", "Clover"];
+/** Two kinds link when they stand side by side on the wheel. */
+const linking = (a, b) => (a - b + KINDS) % KINDS === 1 || (b - a + KINDS) % KINDS === 1;
+/** A kind overgrows the kind two steps on round the wheel. */
+const overgrows = (a, b) => (b - a + KINDS) % KINDS === 2;
+/** What the rule sets set. Custom takes each of these as it is given. */
+const SWITCHES = {
+  size: { values: [4, 5], normal: 5 }, // the bed's radius: 61 or 91 cells, the pond in the middle
+  sowing: { values: ["beds", "rim"], normal: "beds" }, // beds: your three home beds; rim: any empty cell on the edge
+  reach: { values: [2, 3, 4], normal: 3 }, // how far a shift may go
+  bonus: { values: [true, false], normal: true }, // a shift that makes a new link earns a free sow
+  overgrow: { values: ["pouch", "removed", "off"], normal: "pouch" }, // what happens to an overgrown plant
+  limit: { values: [16, 24, 32, 40, 60], normal: 40 }, // turns each
+  score: { values: ["links", "points"], normal: "links" }, // at the limit: links standing, or 1 a link standing and 2 an overgrowth
+  swap: { values: [true, false], normal: true }, // the second gardener may take the first sow as their own
+  called: { values: [true, false], normal: true }, // the game says when a gardener can close the ring with one move
+};
+const normal = () => Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal]));
+const SETS = {
+  classic: () => normal(),
+  ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points" }),
+};
+
+// ---- the bed: cells, lines, the pond, the rim, home beds and the six parts round the pond ----
+const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]]; // round the compass: d and d + 3 are opposite ways
+const beds = new Map();
+/** The bed of a radius, worked out once. */
+function bedOf(radius) {
+  if (beds.has(radius)) return beds.get(radius);
+  const b = hexBoard(radius), at = new Map(b.cells.map(([q, r], i) => [`${q},${r}`, i]));
+  const ring = b.cells.map(([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)));
+  const step = b.cells.map(([q, r]) => DIRS.map(([a, c]) => at.get(`${q + a},${r + c}`) ?? NONE));
+  const pond = ring.map((d) => d <= POND), rim = ring.map((d) => d === radius);
+  const turn = b.cells.map(([q, r]) => at.get(`${-r},${q + r}`)); // a sixth of a turn round the pond: corner k goes to corner k + 1
+  // each gardener's home beds: alternate corners of the rim, each with the rim cells beside it
+  const home = [0, 1].map((s) => {
+    const mine = b.cells.map(() => false);
+    b.corners.forEach((c, k) => { if (k % 2 === s) for (const x of [c, ...b.near[c].filter((m) => rim[m])]) mine[x] = true; });
+    return mine;
+  });
+  // the part round the pond a cell is in: the wedge between direction k and direction k + 1
+  const sector = b.cells.map(([q, r]) => {
+    for (let k = 0; k < 6; k++) {
+      const [x1, y1] = DIRS[k], [x2, y2] = DIRS[(k + 1) % 6], a = q * y2 - r * x2, c = x1 * r - y1 * q; // the determinant is 1
+      if (a >= 1 && c >= 0) return k;
+    }
+    return NONE;
+  });
+  const made = Object.freeze({ radius, size: b.size, cells: b.cells, near: b.near, corners: b.corners, ring, step, pond, rim, turn, home, sector });
+  beds.set(radius, made);
+  return made;
+}
+const boardOf = (p) => bedOf(p.rule.size);
+const nameOf = (p, i) => { const [q, r] = boardOf(p).cells[i], R = p.rule.size; return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
+
+// ---- links, chains and the ring ----
+/** A gardener's links: [a, b, direction], each once. Two of their plants on one line, nothing between, of linking kinds. */
+function linksOf(p, seat) {
+  const g = boardOf(p), out = [];
+  for (let c = 0; c < p.owner.length; c++) {
+    if (p.owner[c] !== seat) continue;
+    for (let d = 0; d < 3; d++) {
+      let x = g.step[c][d];
+      while (x !== NONE && !g.pond[x] && p.owner[x] === NONE) x = g.step[x][d];
+      if (x !== NONE && p.owner[x] === seat && linking(p.kind[c], p.kind[x])) out.push([c, x, d]);
+    }
+  }
+  return out;
+}
+/**
+ * Does a link cross the line from a point inside the pond, (1/2, 1/4) in the bed's own coordinates, going on in the first
+ * direction? Counted in quarters, so in whole numbers. A chain that closes round the pond crosses it an odd number of times.
+ */
+function crosses(g, a, b) {
+  const [qa, ra] = g.cells[a], [qb, rb] = g.cells[b];
+  if ((ra <= 0) === (rb <= 0)) return 0;
+  const x1 = 4 * qa, y1 = 4 * ra, x2 = 4 * qb, y2 = 4 * rb, d = y2 - y1, n = x1 * d + (x2 - x1) * (1 - y1) - 2 * d;
+  return n * d > 0 ? 1 : 0;
+}
+/** A chain of a gardener's links that goes right round the pond, as its cells in order; or null. */
+function ringOf(p, seat, links = linksOf(p, seat)) {
+  const g = boardOf(p), near = new Map();
+  for (const [a, b] of links) {
+    const w = crosses(g, a, b);
+    if (!near.has(a)) near.set(a, []);
+    if (!near.has(b)) near.set(b, []);
+    near.get(a).push([b, w]);
+    near.get(b).push([a, w]);
+  }
+  const side = new Map(), up = new Map();
+  const path = (c) => { const out = []; for (let x = c; x !== undefined; x = up.get(x)) out.push(x); return out; };
+  for (const start of [...near.keys()].sort((x, y) => x - y)) {
+    if (side.has(start)) continue;
+    side.set(start, 0);
+    const list = [start];
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      for (const [x, w] of near.get(c)) {
+        if (!side.has(x)) { side.set(x, side.get(c) ^ w); up.set(x, c); list.push(x); continue; }
+        if ((side.get(c) ^ side.get(x) ^ w) === 0) continue;
+        // two ways round: the walk from c back to the start and from x back to it, joined where they meet
+        const pc = path(c), px = path(x), seen = new Set(pc);
+        const meet = px.find((y) => seen.has(y));
+        return [...pc.slice(0, pc.indexOf(meet) + 1), ...px.slice(0, px.indexOf(meet)).reverse()];
+      }
+    }
+  }
+  return null;
+}
+/** How far round the pond a gardener's best chain reaches: the six parts it touches, plants and lines both; and the links. */
+function meterOf(p, seat, links = linksOf(p, seat)) {
+  const g = boardOf(p), root = new Map(), find = (c) => { while (root.get(c) !== c) c = root.get(c); return c; };
+  for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === seat) root.set(c, c);
+  for (const [a, b] of links) root.set(find(a), find(b));
+  const parts = new Map(), add = (c, k) => { const r = find(c); parts.set(r, (parts.get(r) || 0) | (1 << k)); };
+  for (const [a, b, d] of links) for (let x = a; ; x = g.step[x][d]) { add(a, g.sector[x]); if (x === b) break; }
+  for (const c of root.keys()) add(c, g.sector[c]);
+  let best = 0, mask = 0;
+  for (const m of parts.values()) { let n = 0; for (let k = 0; k < 6; k++) if (m & (1 << k)) n++; if (n > best) { best = n; mask = m; } }
+  return { links: links.length, parts: best, mask };
+}
+const plantsOf = (p, seat) => p.owner.reduce((n, o) => n + (o === seat ? 1 : 0), 0);
+const pouchOf = (p, seat) => p.pouch[seat].reduce((n, k) => n + k, 0);
+/** What the count at the limit counts: links standing, and in points 2 for each overgrowth as well. */
+const scoreOf = (p, seat) => linksOf(p, seat).length + (p.rule.score === "points" ? 2 * p.took[seat] : 0);
+
+// ---- moves ----
+/** The empty cells a gardener may sow on. */
+function sowable(p, seat) {
+  const g = boardOf(p), out = [];
+  for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === NONE && !g.pond[c] && (p.rule.sowing === "rim" ? g.rim[c] : g.home[seat][c])) out.push(c);
+  return out;
+}
+/** Where a plant may shift: along a line through empty cells, up to the reach; the last may hold a rival plant it overgrows. */
+function shiftsFrom(p, c) {
+  const g = boardOf(p), out = [], seat = p.owner[c];
+  for (let d = 0; d < 6; d++) {
+    let x = c;
+    for (let n = 0; n < p.rule.reach; n++) {
+      x = g.step[x][d];
+      if (x === NONE || g.pond[x]) break;
+      if (p.owner[x] === NONE) { out.push(x); continue; }
+      if (p.owner[x] !== seat && p.rule.overgrow !== "off" && overgrows(p.kind[c], p.kind[x])) out.push(x);
+      break;
+    }
+  }
+  return out;
+}
+/** Every sow and shift open to a gardener, whether or not it is their turn. */
+function movesFor(p, seat, { sow = true, shift = true } = {}) {
+  const out = [];
+  if (sow) {
+    const cells = sowable(p, seat);
+    for (let k = 0; k < KINDS; k++) if (p.pouch[seat][k] > 0) for (const to of cells) out.push({ do: "sow", kind: k, to });
+  }
+  if (shift) for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === seat) for (const to of shiftsFrom(p, c)) out.push({ do: "shift", from: c, to });
+  return out;
+}
+/** The moves that would close a ring for a gardener at once, if it were their turn. With `one`, stop at the first. */
+function closers(p, seat, one = false) {
+  const out = [], q = { ...p, seat, free: false, offer: false };
+  if (plantsOf(p, seat) + (pouchOf(p, seat) ? 1 : 0) < 4) return out; // the shortest ring has four plants
+  for (const m of movesFor(q, seat)) {
+    if (ringOf(place(q, m).position, seat)) { out.push(m); if (one) break; }
+  }
+  return out;
+}
+
+const copy = (p) => ({ ...p, owner: [...p.owner], kind: [...p.kind], pouch: p.pouch.map((x) => [...x]), took: [...p.took], made: [...p.made], warned: [...p.warned] });
+const key = (a, b) => (a < b ? `${a}.${b}` : `${b}.${a}`);
+
+/** Put a sow or shift on the bed, nothing more: no turn passes and no ring is looked for. */
+function place(before, m) {
+  const p = copy(before), s = p.seat, events = [];
+  if (m.do === "sow") {
+    p.owner[m.to] = s; p.kind[m.to] = m.kind; p.pouch[s][m.kind] -= 1;
+    events.push({ kind: "sow", seat: s, plant: m.kind, at: m.to });
+    return { position: p, events, fresh: 0 };
+  }
+  const had = new Set(linksOf(before, s).map(([a, b]) => key(a === m.from ? m.to : a, b === m.from ? m.to : b))), plant = p.kind[m.from];
+  if (p.owner[m.to] !== NONE) {
+    const was = p.owner[m.to], lost = p.kind[m.to];
+    if (p.rule.overgrow === "pouch") p.pouch[was][lost] += 1;
+    p.took[s] += 1;
+    events.push({ kind: "overgrow", seat: s, plant, was, lost, at: m.to, back: p.rule.overgrow === "pouch" });
+  }
+  p.owner[m.to] = s; p.kind[m.to] = plant; p.owner[m.from] = NONE; p.kind[m.from] = NONE;
+  events.unshift({ kind: "shift", seat: s, plant, from: m.from, at: m.to });
+  const fresh = linksOf(p, s).filter(([a, b]) => !had.has(key(a, b))).length; // a link carried along by the shifted plant is not new
+  if (fresh) { p.made[s] += fresh; events.push({ kind: "link", seat: s, n: fresh }); }
+  return { position: p, events, fresh };
+}
+
+function finish(p, winners, why, events) {
+  p.over = { winners, why };
+  events.push({ kind: "end", winners, why });
+}
+
+/**
+ * One move, with what follows it: the ring, the free sow, the turn passing and the limit. `call` also says when a
+ * gardener has come within one move of closing (the bots leave it out: it does not change the game).
+ */
+function step(before, m, call = false) {
+  let made;
+  if (m.do === "swap") {
+    // the second gardener takes the first sow as their own: the bed turns a sixth round, so it stands on their side, and the pouches change hands
+    const g = boardOf(before), p = copy(before);
+    p.owner = p.owner.map(() => NONE); p.kind = p.kind.map(() => NONE);
+    before.owner.forEach((o, c) => { if (o !== NONE) { p.owner[g.turn[c]] = 1 - o; p.kind[g.turn[c]] = before.kind[c]; } });
+    p.pouch = [before.pouch[1], before.pouch[0]].map((x) => [...x]);
+    made = { position: p, events: [{ kind: "swap", seat: p.seat }], fresh: 0 };
+  } else if (m.do === "skip" || m.do === "pass") made = { position: copy(before), events: [{ kind: m.do, seat: before.seat }], fresh: 0 };
+  else made = place(before, m);
+  const { position: p, events, fresh } = made, s = p.seat;
+  p.offer = false;
+  const mine = ringOf(p, s), theirs = mine ? null : ringOf(p, 1 - s);
+  if (mine || theirs) {
+    const w = mine ? s : 1 - s;
+    events.push({ kind: "ring", seat: w, cells: mine || theirs });
+    finish(p, [w], "closed a ring round the pond", events);
+    return { position: p, events };
+  }
+  if (m.do === "shift" && fresh && p.rule.bonus && pouchOf(p, s) && sowable(p, s).length) {
+    p.free = true;
+    events.push({ kind: "free", seat: s });
+    return { position: p, events };
+  }
+  p.free = false;
+  p.done += 1;
+  if (p.done >= 2 * p.rounds) {
+    const a = scoreOf(p, 0), b = scoreOf(p, 1), what = p.rule.score === "points" ? "points" : "links";
+    finish(p, a === b ? [0, 1] : [a > b ? 0 : 1], a === b ? `had as many ${what} at the end` : `had the most ${what} at the end`, events);
+    return { position: p, events };
+  }
+  p.seat = 1 - s;
+  p.round = Math.floor(p.done / 2) + 1;
+  p.offer = p.rule.swap && p.done === 1;
+  if (call && p.rule.called) {
+    for (const x of [p.seat, 1 - p.seat]) {
+      const now = closers(p, x, true).length > 0;
+      if (now && !p.warned[x]) events.push({ kind: "threat", seat: x });
+      p.warned[x] = now ? 1 : 0;
+    }
+  }
+  return { position: p, events };
+}
+
+const garden = {
+  id: "garden", version: "1",
+  options: {
+    style: { values: ["classic", "ours", "custom"], normal: "ours" }, seats: { values: [2], normal: 2 }, rounds: { values: [16, 24, 32], normal: 24 },
+    ...SWITCHES,
+  },
+
+  setup(o) {
+    const rule = SETS[o.style] ? SETS[o.style](o) : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]]));
+    const g = bedOf(rule.size), none = () => g.cells.map(() => NONE);
+    return {
+      style: o.style, classic: o.style !== "ours", rule, seats: 2, owner: none(), kind: none(), pouch: [0, 1].map(() => Array(KINDS).fill(EACH)),
+      took: [0, 0], made: [0, 0], warned: [0, 0], seat: 0, done: 0, round: 1, rounds: rule.limit, free: false, offer: false, over: null,
+    };
+  },
+  turn: (p) => (p.over ? null : p.seat),
+
+  /** A sow or a shift; after a shift that made a link, a free sow or a skip; for the second gardener's first turn, a swap too. */
+  moves(p) {
+    if (p.over) return [];
+    if (p.free) return [...movesFor(p, p.seat, { shift: false }), { do: "skip" }];
+    const out = movesFor(p, p.seat);
+    if (p.offer) out.push({ do: "swap" });
+    return out.length ? out : [{ do: "pass" }];
+  },
+
+  apply: (before, m) => step(before, m, true),
+  result: (p) => p.over,
+};
+
+$x.NONE = NONE; $x.KINDS = KINDS; $x.EACH = EACH; $x.POND = POND; $x.WIN = WIN; $x.PLANTS = PLANTS; $x.linking = linking; $x.overgrows = overgrows; $x.SWITCHES = SWITCHES; $x.bedOf = bedOf; $x.boardOf = boardOf; $x.nameOf = nameOf; $x.linksOf = linksOf; $x.ringOf = ringOf; $x.meterOf = meterOf; $x.plantsOf = plantsOf; $x.pouchOf = pouchOf; $x.scoreOf = scoreOf; $x.sowable = sowable; $x.shiftsFrom = shiftsFrom; $x.movesFor = movesFor; $x.closers = closers; $x.step = step; $x.garden = garden;
+return $x; })({});
+$m[0] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The rules shelf for garden: each older version, frozen (src/shelf/index.js). Made by node tools/manifest.mjs --freeze.
+const { shelve } = $m[1];
+const { garden: v1 } = $m[6];
+
+const VERSIONS = shelve(v1);
+
+$x.VERSIONS = VERSIONS;
+return $x; })({});
+$m[10] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A whole game as a few hundred bytes, small enough for one chat message. Each move is stored as its place in the
 // list of legal moves, so a link cannot hold a move that is not allowed.
-const { readNeeds } = $m[4];
-const { canon } = $m[2];
-const { fingerprint } = $m[5];
-const { Refusal, createMatch } = $m[6];
+const { readNeeds } = $m[2];
+const { canon } = $m[3];
+const { fingerprint } = $m[4];
+const { Refusal, createMatch, versionOf } = $m[1];
 
 const LAYOUT = 2, SALTED = 3, MOST_MOVES = 4000, MOST_BYTES = 32000, CHECK = 8;
 const ROLES = ["host", "friend", "normal", "easy", "hard"];
@@ -869,9 +1219,9 @@ function unpackGame(bytes, games) {
   let h;
   try { h = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(r.take(r.number()))); } catch { throw broken(); }
   if (!h || typeof h !== "object" || !["g,l,o,r,s,v", "g,l,n,o,r,s,v"].includes(Object.keys(h).sort().join()) || (h.n !== undefined && !readNeeds(h.n)) || typeof h.s !== "string" || !h.o || typeof h.o !== "object" || Array.isArray(h.o)) throw broken();
-  const game = games.find((g) => g.id === h.g);
-  if (!game) throw new Refusal("game", "that link is for another game. Open it from that game's page");
-  if (game.version !== h.v) throw new Refusal("version", "that link was made by a different version of this game");
+  if (!games.some((g) => g.id === h.g)) throw new Refusal("game", "that link is for another game. Open it from that game's page");
+  const game = versionOf(games, h.g, h.v); // an older version from the rules shelf plays on under its own rules
+  if (!game) throw new Refusal("version", "that link was made by a different version of this game");
   const n = r.number();
   if (n > MOST_MOVES) throw broken();
   const salts = Array(n).fill("");
@@ -906,32 +1256,46 @@ function compareGames(ours, theirs) {
 
 $x.packGame = packGame; $x.unpackGame = unpackGame; $x.compareGames = compareGames;
 return $x; })({});
-$m[10] = (($x) => {
+$m[13] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "dbf2343f28df6cb87c6875522f33f607615e92b3ae6e5d971e893b2c517a6003";
+const LINE = "b88014f6840a865b08b5705f59e7acb1de0e8ce6f2fd62474849a1a774288969";
 const RULES = {
-  banners: { version: "9", hash: "be5992d354b163bc7529bc97c0cea3349ad0ce444827ff4a7e31401433513e6c" },
-  fable: { version: "9", hash: "7d504fc7b146f930b717024cb58267cb92d2af255b3c4ef07add12506fcfbf9d" },
-  garden: { version: "2", hash: "0da1492027d5e5e3dc5116bf1cb7a5e5fe0b2f22d80e07bf19319bec7a39cffd" },
-  glass: { version: "6", hash: "9219cd3a73a25035952dd5fad4c0fd839633365337bc95e69766797649fb067a" },
-  inch: { version: "13", hash: "7006cb914feb3e460ad109e694201c44e9625d20ca4221cefc8d24643756478d" },
-  margins: { version: "3", hash: "ce7b743b6d2228c51cdc17f96abf7d4374c61a27a0f604f0a695904278c33a3c" },
-  stacking: { version: "4", hash: "29957c25cb941fe98cc0d620f49f1a92151d369e458a44bf5a53f163c59e2f4c" },
-  tile: { version: "3", hash: "9f9b5671538eaaf23642ad570119464adf7b841d8fccf6f07cab51867e6e01e4" },
+  banners: { version: "9", hash: "31b04e43bb9ad5304e58285bf24fa2c6c2cedfff21f391ba2e4dcfcd6bc5b2c8" },
+  fable: { version: "9", hash: "e249708da5839a12aab2e9acbe0267099a35bfc9d0cebc2b8a5cbcbe3696fbcd" },
+  garden: { version: "2", hash: "151b25da7bd84ee3d2b5fc8c0601cb003717a010920f0de377cfebc91064b190" },
+  glass: { version: "6", hash: "33f7de51dbccd45bcc50501c494b7d40d28bbcd2d320cad682713f5775fc70aa" },
+  inch: { version: "13", hash: "7fefdd06987a162c71ef81a504778150330b9c5d88f67c3896f5106f18ff92f3" },
+  margins: { version: "3", hash: "6d46244dc9967d2a108b016082ff02d3bce794fa565e605d619e5a195c2bc056" },
+  stacking: { version: "4", hash: "bfe8784285acc915d1bbd497f2004d027cf71b7ecc611a6544eddffbc6b7a67b" },
+  tile: { version: "3", hash: "7d892fdf07807d8317f7564ad913fab4655914842a016effa691bad33f2150e2" },
+};
+const SHELF = {
+  banners: [{ version: "8", hash: "6b21ea16b497129cbcd2c447d754952cb38ae8a2f3e90b5133a03f298ce4924a" }],
+  fable: [{ version: "8", hash: "2c18be89e31bb9b2022222cab64e245ad87d666d2d750079c4d8f90e68033643" }],
+  garden: [{ version: "1", hash: "09e4b0bd5fd17cc4fa7876b59e54879289b5541e25ed131f2c51bd728226385c" }],
+  inch: [{ version: "12", hash: "6583a22fb946ad2ab1847c925f10fee650edd02d05c4646f958bde034ff87fa9" }],
+  margins: [{ version: "2", hash: "fb03cd603f0fb7b30390ebf86e946b034ba521507e4df0b2acf7ceed66c378c1" }],
+  stacking: [{ version: "3", hash: "ab64cd7f51d118a10b4017874edca46c4c63c67ead9df18129ebb40d68f0182f" }],
+  tile: [{ version: "1", hash: "040174b8fac17649c4a156ffef12dad9944628711ce61c0d104d18f46bb6758c" }],
 };
 
-$x.LINE = LINE; $x.RULES = RULES;
+$x.LINE = LINE; $x.RULES = RULES; $x.SHELF = SHELF;
 return $x; })({});
-$m[9] = (($x) => {
+$m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The line this copy runs: one hash over the core and every game's rules, and for each game its version and rules hash.
 // Worked out at build time by node tools/manifest.mjs --gen, never in the browser, and read here from line.gen.js.
 // Live play compares the hash of the one game being played: two copies may differ in other games and still play this one.
-const { LINE, RULES } = $m[10];
+// A copy may also hold older versions of a game on its rules shelf (src/shelf, in line.gen.js's SHELF): each side sends every
+// version it holds, and a table not yet begun runs the newest both hold with the same hash (newestShared).
+const { LINE, RULES, SHELF } = $m[13];
+const { shelved } = $m[1];
 
 const DIFFERENT = "You and your friend have different versions of this game. Update, then try again.";
-const HASH = /^[0-9a-f]{64}$/;
+/** The page's one-line note for a game played under a version from the rules shelf. */
+const OLDER = "This game uses an older version of the rules.";
+const HASH = /^[0-9a-f]{64}$/, VERSION = /^\d{1,9}$/, MOST = 16;
 
 /** This copy's line. */
 const line = () => LINE;
@@ -948,9 +1312,28 @@ function rulesDiffer(ours, theirs) {
   return `${DIFFERENT} ${Number(y) > Number(x) ? "Your friend's is newer." : "Yours is newer."}`;
 }
 
-$x.DIFFERENT = DIFFERENT; $x.line = line; $x.rulesOf = rulesOf; $x.rulesDiffer = rulesDiffer;
+/** Every version of a game this copy holds, newest first: its own, then each shelf version whose rules are loaded here.
+ *  [{ version, hash }], empty for a game it does not have. */
+function heldOf(id) {
+  const own = rulesOf(id);
+  if (!own) return [];
+  return [own, ...(Object.hasOwn(SHELF, id) ? SHELF[id] : []).filter((s) => shelved(id, s.version))].sort((a, b) => b.version - a.version);
+}
+/** The list a greeting carries: its list of versions when it sent a good one, else what an older copy sent (one version,
+ *  perhaps with no hash) as a list of one. */
+function listOf(h) {
+  const ok = Array.isArray(h?.held) && h.held.length >= 1 && h.held.length <= MOST && h.held.every((x) => x && VERSION.test(x.version) && HASH.test(x.hash));
+  return ok ? h.held.map((x) => ({ version: x.version, hash: x.hash })) : [{ version: h?.version, hash: h?.rules }];
+}
+/** The newest version two lists both hold with the same rules hash, or null when they share none. */
+function newestShared(ours, theirs) {
+  const both = ours.filter((a) => VERSION.test(String(a?.version)) && HASH.test(String(a?.hash)) && theirs.some((b) => b?.version === a.version && b?.hash === a.hash));
+  return both.length ? both.reduce((x, y) => (Number(y.version) > Number(x.version) ? y : x)) : null;
+}
+
+$x.DIFFERENT = DIFFERENT; $x.OLDER = OLDER; $x.line = line; $x.rulesOf = rulesOf; $x.rulesDiffer = rulesDiffer; $x.heldOf = heldOf; $x.listOf = listOf; $x.newestShared = newestShared;
 return $x; })({});
-$m[8] = (($x) => {
+$m[11] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A table played live between two browsers, over any channel that carries plain messages in order (site/livelink.js uses WebRTC).
 // Both sides keep the whole game and check every move by the rules, so neither can send a move that is not allowed.
@@ -958,10 +1341,13 @@ $m[8] = (($x) => {
 // with its secret, the other answers with its own, and that move's dice are mixed with both (the match's salts). A game dealt
 // live gets its seed the same way, so neither side chooses the deal. Hidden things (cards in hand) are still in both browsers.
 // Each side's greeting carries its rules hash for this game (line.js); different rules, or none (an older copy), stop before any move.
-const { canon } = $m[2];
-const { sha256 } = $m[5];
-const { rulesDiffer, rulesOf } = $m[9];
-const { Refusal, createMatch } = $m[6];
+// It also lists every version of the game this copy holds (its own and the rules shelf's, src/shelf). A game begun on either side
+// goes on in the version it was begun in; a table not yet begun runs the newest version both sides hold with the same hash, so a
+// copy holding only an older version still plays one that holds both. An older copy sends one version: a list of one.
+const { canon } = $m[3];
+const { sha256 } = $m[4];
+const { heldOf, listOf, newestShared, rulesDiffer, rulesOf } = $m[12];
+const { Refusal, createMatch, readOptions, shelved } = $m[1];
 
 const V = 1, SECRET = /^[0-9a-f]{32}$/, HASH = /^[0-9a-f]{64}$/, MOST = 20000;
 const hex = (text) => sha256(new TextEncoder().encode(text));
@@ -974,6 +1360,16 @@ const DEALT = "live:";
 const seedOf = (host, guest) => DEALT + hex(canon(["capo-deal", host, guest])).slice(0, 24);
 
 const isN = (n) => Number.isInteger(n) && n >= 0 && n <= MOST;
+/** A table's options read under another version of its game: only what that version knows, and anything it lacks must stand at
+ *  its normal value. Refuses otherwise. */
+function carry(from, to, options) {
+  const o = {};
+  for (const [k, v] of Object.entries(options)) {
+    if (Object.hasOwn(to.options, k)) o[k] = v;
+    else if (canon(v) !== canon(from.options[k]?.normal)) throw new Refusal("option", `option "${k}" is not in version ${to.version}`);
+  }
+  return readOptions(to, o);
+}
 /** The moves of a game as places in the list of legal moves, as in a link. */
 function places(m) {
   const again = createMatch(m.game, { options: m.options, seed: m.seed, salts: m.salts });
@@ -990,14 +1386,18 @@ function rebuild(game, options, seed, list, salts) {
  * secret(): 32 fresh hex digits. What the table is told:
  *   moved(move): a move from the other side is final, play it. dealt(seed): a game not yet begun gets a fresh seed.
  *   adopt(match): the other side is further on; take a copy of its game (this one stays the session's own). trouble(text, stop): something to say; stop ends live play.
- * rules(id): this copy's { version, hash } for a game (line.js; a test may give another).
+ * rules(id): this copy's { version, hash } for a game (line.js; a test may give another). held(id): every version it holds, newest
+ * first (heldOf; given rules, just that one). versions(id, version): the game object for a version held (the engine's shelf).
+ * A table not yet begun that changes version is handed over as adopt(match), in the version both hold.
  */
-function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules = rulesOf }) {
+function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules = rulesOf, held = (id) => (rules === rulesOf ? heldOf(id) : [rules(id)].filter(Boolean)), versions = shelved }) {
   let m = null, send = null, synced = false, pending = null, sent = null, told = null, deal = null;
   const mine = new Map(), theirs = new Map(), done = new Map(), asked = new Map();
   const both = (a, b) => (side === "host" ? [a, b] : [b, a]);
   const stop = (text) => { trouble(text, true); s.detach(); };
   const at = () => m.list.length;
+  /** This copy's { version, hash } for a game object: the current version's from rules, a shelf version's from the list held. */
+  const ownOf = (g) => (g.version === rulesOf(g.id)?.version ? rules(g.id) : held(g.id).find((x) => x.version === g.version)) ?? null;
 
   function commit(n) {
     if (!send || !synced || at() !== n || m.turn === null) return;
@@ -1023,9 +1423,22 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
     if (h.v !== V) return stop("The other browser has a different version of the live table. Play goes on by links.");
     if (h.side === side) return stop("Both browsers think they made this game, so live play stopped.");
     if (h.game !== m.game.id) return stop("The other browser has a different game open, so live play stopped.");
-    const differ = rulesDiffer(rules(m.game.id), { version: h.version, hash: h.rules });
-    if (differ) return stop(differ);
-    if (canon(h.options) !== canon(m.options) || !Array.isArray(h.moves) || !Array.isArray(h.salts) || h.moves.length > MOST) return stop("The other browser has a different game open, so live play stopped.");
+    if (!Array.isArray(h.moves) || !Array.isArray(h.salts) || h.moves.length > MOST) return stop("The other browser has a different game open, so live play stopped.");
+    // which version: the one a game was begun in, else the newest both hold
+    const ours = held(m.game.id), own = ownOf(m.game), theirs = listOf(h), apart = () => rulesDiffer(own, { version: h.version, hash: h.rules }) || rulesDiffer({}, {});
+    const fixed = at() ? m.game.version : h.moves.length ? h.version : null;
+    const pick = fixed === null ? newestShared(ours, theirs) : newestShared(ours.filter((x) => x.version === fixed), theirs);
+    if (!pick || (at() && h.moves.length && h.version !== m.game.version)) return stop(apart());
+    let to = m.game, options = m.options;
+    if (pick.version !== m.game.version) {
+      to = versions(m.game.id, pick.version);
+      if (!to || to.id !== m.game.id || to.version !== pick.version) return stop(apart());
+      try { options = carry(m.game, to, m.options); } catch { return stop("This table's options are not in the version of the rules you both hold, so live play stopped."); }
+    }
+    // their options as they stand, or read the same way when they change version too
+    const known = (o) => canon(Object.fromEntries(Object.entries(o || {}).filter(([k]) => Object.hasOwn(to.options, k))));
+    if (h.version === pick.version ? canon(h.options) !== canon(options) : known(h.options) !== known(options)) return stop("The other browser has a different game open, so live play stopped.");
+    if (to !== m.game) { m = createMatch(to, { options, seed: m.seed }); adopt(m); }
     let them;
     if (h.seed !== m.seed) { // only a game not begun: undealt on both sides is dealt now; dealt on one side is taken by the other
       const ours = m.seed.startsWith(DEALT), theirsDealt = String(h.seed).startsWith(DEALT);
@@ -1069,8 +1482,8 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
     /** A channel is open: say where we stand. */
     attach(out) {
       send = out; synced = false;
-      const own = rules(m.game.id);
-      send({ t: "hello", v: V, side, game: m.game.id, version: own?.version ?? m.game.version, rules: own?.hash ?? null, options: m.options, seed: m.seed, moves: places(m), salts: m.salts, told });
+      const own = ownOf(m.game);
+      send({ t: "hello", v: V, side, game: m.game.id, version: own?.version ?? m.game.version, rules: own?.hash ?? null, held: held(m.game.id), options: m.options, seed: m.seed, moves: places(m), salts: m.salts, told });
     },
     detach() {
       send = null; synced = false;
@@ -1147,51 +1560,18 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
 
 $x.commitOf = commitOf; $x.saltOf = saltOf; $x.DEALT = DEALT; $x.seedOf = seedOf; $x.createSession = createSession;
 return $x; })({});
-$m[1] = (($x) => {
+$m[9] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-$x.canon = $m[2].canon; $x.deepFreeze = $m[2].deepFreeze;
-$x.compareGames = $m[3].compareGames; $x.packGame = $m[3].packGame; $x.unpackGame = $m[3].unpackGame;
-$x.fingerprint = $m[5].fingerprint; $x.sha256 = $m[5].sha256;
-$x.chance = $m[7].chance; $x.next = $m[7].next; $x.seedState = $m[7].seedState;
-$x.FORMAT = $m[6].FORMAT; $x.Refusal = $m[6].Refusal; $x.checkGame = $m[6].checkGame; $x.readOptions = $m[6].readOptions; $x.createMatch = $m[6].createMatch; $x.openSave = $m[6].openSave; $x.whenReplayFails = $m[6].whenReplayFails;
-$x.DEALT = $m[8].DEALT; $x.commitOf = $m[8].commitOf; $x.createSession = $m[8].createSession; $x.saltOf = $m[8].saltOf; $x.seedOf = $m[8].seedOf;
+$x.canon = $m[3].canon; $x.deepFreeze = $m[3].deepFreeze;
+$x.compareGames = $m[10].compareGames; $x.packGame = $m[10].packGame; $x.unpackGame = $m[10].unpackGame;
+$x.fingerprint = $m[4].fingerprint; $x.sha256 = $m[4].sha256;
+$x.chance = $m[5].chance; $x.next = $m[5].next; $x.seedState = $m[5].seedState;
+$x.FORMAT = $m[1].FORMAT; $x.Refusal = $m[1].Refusal; $x.checkGame = $m[1].checkGame; $x.readOptions = $m[1].readOptions; $x.createMatch = $m[1].createMatch; $x.openSave = $m[1].openSave; $x.whenReplayFails = $m[1].whenReplayFails;
+$x.DEALT = $m[11].DEALT; $x.commitOf = $m[11].commitOf; $x.createSession = $m[11].createSession; $x.saltOf = $m[11].saltOf; $x.seedOf = $m[11].seedOf;
 
 
 return $x; })({});
-$m[12] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// A hexagon of hexes. Cells are numbered row by row; neighbours are worked out once for each size.
-const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
-const made = new Map();
-
-function hexBoard(radius) {
-  if (made.has(radius)) return made.get(radius);
-  const cells = [], at = new Map(), R = radius;
-  for (let q = -R; q <= R; q++) {
-    for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) {
-      at.set(`${q},${r}`, cells.length);
-      cells.push([q, r]);
-    }
-  }
-  const id = (q, r) => at.get(`${q},${r}`);
-  const near = cells.map(([q, r]) => STEPS.map(([a, b]) => id(q + a, r + b)).filter((x) => x !== undefined));
-  const corners = [[R, 0], [0, R], [-R, R], [-R, 0], [0, -R], [R, -R]].map(([q, r]) => id(q, r)); // in order round the edge
-  const board = Object.freeze({ radius, size: cells.length, cells, near, corners });
-  made.set(radius, board);
-  return board;
-}
-
-/** Every cell joined to `start` through cells that pass the test. */
-function joined(near, start, ok) {
-  if (!ok(start)) return [];
-  const seen = new Set([start]), list = [start];
-  for (let i = 0; i < list.length; i++) for (const m of near[list[i]]) if (!seen.has(m) && ok(m)) { seen.add(m); list.push(m); }
-  return list;
-}
-
-$x.hexBoard = hexBoard; $x.joined = joined;
-return $x; })({});
-$m[11] = (($x) => {
+$m[14] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game (working name; early). Two gardeners share a hex bed round a pond. Five kinds of plant stand on one wheel:
 // each links with the kinds either side of it, overgrows the kind two steps on, and is overgrown by the kind two steps back.
@@ -1201,7 +1581,7 @@ $m[11] = (($x) => {
 // otherwise, at the turn limit, the count decides. The second gardener may swap sides after the first sow.
 // Traditional is the genre as it is remembered: a wide bed, home beds to sow from, long shifts, most links at the end.
 // Capo is our own quick game: a smaller bed, sow on any rim cell, short shifts, points at the end. Custom is every switch.
-const { hexBoard } = $m[12];
+const { hexBoard } = $m[7];
 
 const NONE = -1, KINDS = 5, EACH = 3, POND = 1, WIN = 1000000;
 /** The kinds, in order round the wheel. Working names. */
@@ -1544,7 +1924,7 @@ const garden = {
 
 $x.NONE = NONE; $x.KINDS = KINDS; $x.EACH = EACH; $x.POND = POND; $x.WIN = WIN; $x.PLANTS = PLANTS; $x.linking = linking; $x.overgrows = overgrows; $x.SWITCHES = SWITCHES; $x.bedOf = bedOf; $x.boardOf = boardOf; $x.nameOf = nameOf; $x.linksOf = linksOf; $x.crosses = crosses; $x.ringOf = ringOf; $x.meterOf = meterOf; $x.plantsOf = plantsOf; $x.pouchOf = pouchOf; $x.scoreOf = scoreOf; $x.sowable = sowable; $x.hedgesOf = hedgesOf; $x.shiftsFrom = shiftsFrom; $x.movesFor = movesFor; $x.closers = closers; $x.step = step; $x.garden = garden;
 return $x; })({});
-$m[13] = (($x) => {
+$m[15] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Bots for the garden game. Each move is tried on a copy and the bed is read in whole numbers; no clock, so a seed replays.
 // Easy reads one move with a lot of noise and never looks at the rival's reply. Normal reads one move, stops a ring the
@@ -1553,7 +1933,7 @@ $m[13] = (($x) => {
 // The gentle bot is the lesson's: it plays as easy, but overgrows nothing and lets rings be.
 // The swap: the first gardener opens where its book says the game is nearest even, and the second swaps only when the
 // opening it was given wins more often than not for the one who made it (the book is from bot games with the swap off).
-const { NONE, PLANTS, WIN, boardOf, closers, crosses, garden, hedgesOf, linksOf, meterOf, plantsOf, scoreOf, shiftsFrom, step } = $m[11];
+const { NONE, PLANTS, WIN, boardOf, closers, crosses, garden, hedgesOf, linksOf, meterOf, plantsOf, scoreOf, shiftsFrom, step } = $m[14];
 
 const TIERS = ["easy", "normal", "hard"];
 
@@ -1769,7 +2149,7 @@ function hint(p, dice) {
 
 $x.TIERS = TIERS; $x.gapOf = gapOf; $x.value = value; $x.openingOf = openingOf; $x.BOOK = BOOK; $x.thinking = thinking; $x.choose = choose; $x.explain = explain; $x.hint = hint;
 return $x; })({});
-$m[16] = (($x) => {
+$m[18] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One camera for every look. Board point (x, y) in board pixels, height Z in screen pixels.
 // The *To methods write into fields and make no objects, so picking makes no garbage.
@@ -1838,7 +2218,7 @@ function pick(cam, m, sx, sy, top, unit, most) {
 
 $x.Camera = Camera; $x.pick = pick;
 return $x; })({});
-$m[17] = (($x) => {
+$m[19] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns a list of hexes into what the painter needs: a picture of cell numbers and a picture of heights.
 const ROOT3 = Math.sqrt(3);
@@ -1890,7 +2270,7 @@ function hexPicture(cells, rough, sea = [], size = 44) {
 
 $x.noise = noise; $x.hexPicture = hexPicture;
 return $x; })({});
-$m[18] = (($x) => {
+$m[20] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The mesh layer: real shapes standing on the ground, shared by every game. Each model is sent to the graphics card once and
 // drawn many times (instanced), lit by the same lamp as the ground, hidden by raised cells through the depth the ground writes,
@@ -2068,7 +2448,7 @@ class Meshes {
 
 $x.HEAD = HEAD; $x.SHADE = SHADE; $x.program = program; $x.DEPTH = DEPTH; $x.aim = aim; $x.Meshes = Meshes;
 return $x; })({});
-$m[20] = (($x) => {
+$m[22] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The geometry kit: models made in code, our own work. A shape is a flat list of corners, three to a triangle,
 // ten numbers a corner: place (x, y, z with z up), which way it faces, colour (a slot in the style's palette, a shade about 128, and a spare), and finish
@@ -2169,7 +2549,7 @@ function bake(v) {
 
 $x.ears = ears; $x.lathe = lathe; $x.prism = prism; $x.box = box; $x.move = move; $x.bake = bake;
 return $x; })({});
-$m[21] = (($x) => {
+$m[23] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Styles, as data. A style is a palette, a set of finishes, a lamp, a surface, a table to lie on and a named set of models:
 // nothing in the grounds, the mesh layer or the recipes knows one style from another, so a new style is a new entry here
@@ -2316,13 +2696,13 @@ function seatsOf(chosen, style) { const s = styleOf(style), set = SEATS[seatSet(
 
 $x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.wear = wear; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
 return $x; })({});
-$m[19] = (($x) => {
+$m[21] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The recipes: every model the boards stand on the table, made in code with the kit (our own work, in the manner of painted
 // war-game miniatures: metal bases, matte paint, the owner's colour as enamel). One cell's radius is 1; z is up; +y is toward the player.
 // A recipe paints with the style's palette slots, so another style recolours all of them at once.
-const { bake, box, lathe, move, prism } = $m[20];
-const { SLOT } = $m[21];
+const { bake, box, lathe, move, prism } = $m[22];
+const { SLOT } = $m[23];
 
 const c = (slot, shade = 128) => [SLOT[slot], shade, 0], TAU = Math.PI * 2, UP = Math.PI / 2;
 const ring = (n, r, f) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; f(Math.cos(a) * r, Math.sin(a) * r, a, i); } };
@@ -2490,7 +2870,7 @@ function models(kit = {}) {
 
 $x.unpack = unpack; $x.models = models;
 return $x; })({});
-$m[23] = (($x) => {
+$m[25] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by tools/models.mjs from tools/figures.json; do not edit by hand. The sculpted models on the shelf (site/models/), each
 // fetched only when a board in 3D shows it, with its licence and the credit line the credits panel shows players.
@@ -2515,13 +2895,13 @@ const SHELF = {
 
 $x.SHELF = SHELF;
 return $x; })({});
-$m[22] = (($x) => {
+$m[24] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Sculpted pieces in place of the recipes made in code, where they are better: which model stands for a piece in each era and
 // region, and fetching each one only when a board in 3D first shows it. Looks only: no rule ever reads a model. The recipes stay
 // as the fallback (Flat, a page with no shelf, a style that keeps to its own set, a model not yet arrived) and nothing waits on one.
-const { SHELF } = $m[23];
-const { unpack } = $m[19];
+const { SHELF } = $m[25];
+const { unpack } = $m[21];
 
 /** Which shelf model takes a recipe's place, by era. A name missing here, or from the shelf, keeps its recipe. */
 const ERAS = {
@@ -2576,11 +2956,11 @@ function figures(era, fetch, got) {
 
 $x.ERAS = ERAS; $x.REGIONS = REGIONS; $x.SORT = SORT; $x.eraOf = eraOf; $x.figures = figures;
 return $x; })({});
-$m[24] = (($x) => {
+$m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The painter: WebGL2 by hand. One full-screen triangle; the shader undoes the camera and walks down to the first cell top.
 // It writes the depth of what it found, so that the mesh layer's real shapes are hidden by raised cells, and it takes their shadows.
-const { DEPTH, SHADE } = $m[18];
+const { DEPTH, SHADE } = $m[20];
 const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
@@ -2783,13 +3163,13 @@ class Painter {
 
 $x.Painter = Painter;
 return $x; })({});
-$m[25] = (($x) => {
+$m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a board at a glance: the goods' own symbols and their key, pips under a number, a port's rate on a plate by its flag,
 // a seat's routes as links between hexes, and flags on what can still act. Our own simple shapes, drawn in code.
 // Looks only: no rule ever reads them.
-const { bake, box } = $m[20];
-const { SLOT } = $m[21];
+const { bake, box } = $m[22];
+const { SLOT } = $m[23];
 
 const TAU = Math.PI * 2, INK = "#1a1411", PALE = "#fdf6e4";
 const oval = (c, x, y, rx, ry, a = 0) => { c.moveTo(x + rx * Math.cos(a), y + rx * Math.sin(a)); c.ellipse(x, y, rx, ry, a, 0, TAU); c.closePath(); };
@@ -2947,7 +3327,7 @@ function legend(items, title = "Goods") {
 
 $x.GLYPHS = GLYPHS; $x.glyph = glyph; $x.stamp = stamp; $x.pips = pips; $x.portPlate = portPlate; $x.flag = flag; $x.linkModels = linkModels; $x.linkEnds = linkEnds; $x.stageLinks = stageLinks; $x.drawLinks = drawLinks; $x.legend = legend;
 return $x; })({});
-$m[26] = (($x) => {
+$m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Names on the map and number plates that keep out of each other's way. A plate that would cover another is moved to the
 // nearest free place and tied back to its piece by a thin line; a name that has no room, or no room in its province, is left out.
@@ -3039,21 +3419,21 @@ function drawNames(ctx, cam, m, show, unit, places, taken, hover, plates, tall) 
 
 $x.spread = spread; $x.tie = tie; $x.reach = reach; $x.nameFont = nameFont; $x.word = word; $x.drawNames = drawNames;
 return $x; })({});
-$m[15] = (($x) => {
+$m[17] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A hex board on a page: the painted surface, standing pieces and emblems, picking, looks and animation.
 // It never changes a game. It is told what to show and says which cell was pointed at.
-const { Camera, pick } = $m[16];
-const { hexPicture } = $m[17];
-const { Meshes } = $m[18];
-const { models, unpack } = $m[19];
+const { Camera, pick } = $m[18];
+const { hexPicture } = $m[19];
+const { Meshes } = $m[20];
+const { models, unpack } = $m[21];
 // figures hook
-const { figures } = $m[22];
-const { Painter } = $m[24];
-const { STYLES, styleOf, wear } = $m[21];
+const { figures } = $m[24];
+const { Painter } = $m[26];
+const { STYLES, styleOf, wear } = $m[23];
 // reading hook (p10-reading): the goods, pips, ports, links and flags; names and plates that keep clear of each other
-const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[25];
-const { drawNames, spread, tie } = $m[26];
+const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[27];
+const { drawNames, spread, tie } = $m[28];
 
 const DEG = Math.PI / 180;
 const LOOKS = {
@@ -3638,7 +4018,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
 
 $x.LOOKS = LOOKS; $x.EMBLEMS = EMBLEMS; $x.emblem = emblem; $x.seatPattern = seatPattern; $x.canDraw = canDraw; $x.createBoard = createBoard;
 return $x; })({});
-$m[28] = (($x) => {
+$m[30] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -3646,7 +4026,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "5f677819";
+const BUILD = "ee1d08f1";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -3708,7 +4088,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[29] = (($x) => {
+$m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
@@ -3728,10 +4108,10 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[27] = (($x) => {
+$m[29] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-const { BUILD, SOURCE_URL, VERSION } = $m[28];
-const { guard } = $m[29];
+const { BUILD, SOURCE_URL, VERSION } = $m[30];
+const { guard } = $m[31];
 
 /** Every page shows its version and where its source can be read. */
 function footer() {
@@ -3747,7 +4127,7 @@ function footer() {
 
 $x.footer = footer;
 return $x; })({});
-$m[32] = (($x) => {
+$m[34] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -3756,7 +4136,7 @@ $m[32] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, and update tells of a newer version and installs it. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[28];
+const { VERSION } = $m[30];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -3842,12 +4222,12 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[31] = (($x) => {
+$m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[32];
+const { bridge } = $m[34];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -3905,13 +4285,13 @@ const known = () => (asked ??= wordingReady());
 
 $x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
 return $x; })({});
-$m[30] = (($x) => {
+$m[32] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Games played by pasting a link. The whole game is in the part after #, which browsers do not send to the host.
 // With a password the game is locked (AES-GCM, the key made from the password by PBKDF2) before it goes in the link.
-const { Refusal } = $m[1];
-const { SITE_URL } = $m[28];
-const { say } = $m[31];
+const { Refusal } = $m[9];
+const { SITE_URL } = $m[30];
+const { say } = $m[33];
 
 const ID = 6, SALT = 16, IV = 12, ROUNDS = 250000, PLACE = "capo-link-";
 const broken = () => new Refusal("link", "that link is broken or not complete");
@@ -3971,12 +4351,12 @@ const linkGames = {
 
 $x.canLock = canLock; $x.newId = newId; $x.makeLink = makeLink; $x.readLink = readLink; $x.linkGames = linkGames;
 return $x; })({});
-$m[33] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
 // is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
-const { bridge } = $m[32];
+const { bridge } = $m[34];
 
 const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
 
@@ -4142,7 +4522,7 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[34] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
@@ -4284,11 +4664,11 @@ function coach(T, L, key, go) {
 
 $x.coach = coach;
 return $x; })({});
-$m[35] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
-const { SHELF } = $m[23];
+const { SHELF } = $m[25];
 
 // the built pages point this at the site's own shelf when served, and at nothing when a page is opened by double-click (no fetching there)
 const SHELF_URL = "../site/models/";
@@ -4313,7 +4693,7 @@ function shelfCredits() {
 
 $x.shelf = shelf; $x.shelfCredits = shelfCredits;
 return $x; })({});
-$m[36] = (($x) => {
+$m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -4415,13 +4795,13 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[38] = (($x) => {
+$m[40] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
 // It never changes a game and never holds one up: the board already shows the new position, and motion only follows it.
 // Places are asked for every frame (where(i, dx, dy) gives a point and a piece's size there), so a board that pans keeps them.
-const { emblem } = $m[15];
+const { emblem } = $m[17];
 
 const out3 = (k) => 1 - (1 - k) ** 3, smooth = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k, shade = (rgb, f, add = 0) => `rgb(${rgb.map((v) => Math.round(clamp(v * f + add, 0, 255)))})`;
@@ -4725,11 +5105,11 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
 
 $x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[39] = (($x) => {
+$m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
 // player's sound switch and volume (site/shell.js), and silent until a press has woken them.
-const { audio, settings } = $m[36];
+const { audio, settings } = $m[38];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -4828,7 +5208,7 @@ function voice(key, events, move, p, moving, at = {}) {
 
 $x.CUES = CUES; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
-$m[37] = (($x) => {
+$m[39] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion and sound for the table games: what each game's events look like as they happen, played over the board.
 // The rules have already moved when this is called, and the panel already shows where things stand: nothing here holds up a
@@ -4836,9 +5216,9 @@ $m[37] = (($x) => {
 // person can act meanwhile), and a bot waits for the moment to be told (stageLeft) before its next move. With motion reduced
 // (the setting, or the system's wish) nothing moves; with the sound off nothing sounds. The camera follows a rival's move only
 // while the player has not moved the map lately.
-const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[38];
-const { settings } = $m[36];
-const { voice } = $m[39];
+const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[40];
+const { settings } = $m[38];
+const { voice } = $m[41];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
 let ends = 0, run = null, walkIn = 0, gate = { m: null, at: -1 }; // p12: when the moment being told is over; the fight being thrown, and when its army walks in; where the toll gate stood
@@ -5110,18 +5490,18 @@ function hail(box, colours) {
 
 $x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
 return $x; })({});
-$m[40] = (($x) => {
+$m[42] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
 // to each other over a data channel. No server of ours is involved; the one outside address is the STUN service in config.js,
 // reached only after a player asks for live play. If no direct path is found, nothing is lost: the game goes on by links.
 // The rules of the exchange (dealing, salted dice, checks, catching up) are in src/core/session.js.
-const { Refusal, createMatch, createSession, openSave, packGame } = $m[1];
-const { DIFFERENT } = $m[9];
-const { LIVE_ADDRESSES } = $m[28];
-const { makeLink, readLink } = $m[30];
-const { say: spoken } = $m[31];
+const { Refusal, createMatch, createSession, openSave, packGame } = $m[9];
+const { DIFFERENT } = $m[12];
+const { LIVE_ADDRESSES } = $m[30];
+const { makeLink, readLink } = $m[32];
+const { say: spoken } = $m[33];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, HAND = "capo-live-reply", MOST = 2000000;
 const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
@@ -5394,7 +5774,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[43] = (($x) => {
+$m[45] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -5427,14 +5807,14 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[42] = (($x) => {
+$m[44] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address
 // (one exception, behind CREDIT_LINKS_ON_SHELF: the two addresses in a scenario's credit).
-const { crosses } = $m[43];
+const { crosses } = $m[45];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -5570,15 +5950,15 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[41] = (($x) => {
+$m[43] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[42];
-const { SOURCE_URL } = $m[28];
-const { SAVE_NAMES, webBridge } = $m[32];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[44];
+const { SOURCE_URL } = $m[30];
+const { SAVE_NAMES, webBridge } = $m[34];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -5712,7 +6092,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[45] = (($x) => {
+$m[47] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Anything shaped like an AI key, taken out of a text. Its own small module so a page that only needs this
 // (site/carry.js, on every table game) does not carry the whole AI desk; site/ai.js gives it on as its own scrub().
@@ -5722,7 +6102,7 @@ const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join
 
 $x.scrub = scrub;
 return $x; })({});
-$m[44] = (($x) => {
+$m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -5733,9 +6113,9 @@ $m[44] = (($x) => {
 // The file: { kind: "overture-export", v: 1, made, version, items: { <storage key>: <the text stored under it> } }.
 // Left out on purpose: games by link and rooms (capo-link-*, capo-room-*, capo-inch-live*, capo-live-reply), which belong
 // to the browser that holds the seat, and this device's speed notes (capo-3d-slow, capo-map-flat).
-const { scrub } = $m[45];
-const { webBridge } = $m[32];
-const { VERSION } = $m[28];
+const { scrub } = $m[47];
+const { webBridge } = $m[34];
+const { VERSION } = $m[30];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -5838,7 +6218,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[48] = (($x) => {
+$m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -5885,7 +6265,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[47] = (($x) => {
+$m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -5896,7 +6276,7 @@ $m[47] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[48];
+const { CATALOGUE, TARGETS } = $m[50];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -5932,16 +6312,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[46] = (($x) => {
+$m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
-const { WEB_TRIM } = $m[28];
-const { bridge } = $m[32];
-const { WHY, gate } = $m[47];
-const { CATALOGUE, TARGETS } = $m[48];
+const { WEB_TRIM } = $m[30];
+const { bridge } = $m[34];
+const { WHY, gate } = $m[49];
+const { CATALOGUE, TARGETS } = $m[50];
 
-$x.WHY = $m[47].WHY;
+$x.WHY = $m[49].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -5984,7 +6364,7 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
-$m[49] = (($x) => {
+$m[51] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -6026,35 +6406,37 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[14] = (($x) => {
+$m[16] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
 // A game gives its rules, its board and its own move panel.
-const { Refusal, chance, compareGames, createMatch, openSave, packGame, seedState, unpackGame } = $m[1];
-const { EMBLEMS, emblem } = $m[15];
-const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[21];
-const { footer } = $m[27];
-const { canLock, linkGames, makeLink, newId, readLink } = $m[30];
-const { BUILD, SOURCE_URL, VERSION } = $m[28];
-const { SAVE_NAMES, saveTo } = $m[32];
-const { continueHanded, openHanded, pickSave, wayIn } = $m[33];
-const { coach } = $m[34];
+const { Refusal, chance, compareGames, createMatch, openSave, packGame, seedState, unpackGame } = $m[9];
+const { shelve } = $m[1];
+const { OLDER } = $m[12];
+const { EMBLEMS, emblem } = $m[17];
+const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[23];
+const { footer } = $m[29];
+const { canLock, linkGames, makeLink, newId, readLink } = $m[32];
+const { BUILD, SOURCE_URL, VERSION } = $m[30];
+const { SAVE_NAMES, saveTo } = $m[34];
+const { continueHanded, openHanded, pickSave, wayIn } = $m[35];
+const { coach } = $m[36];
 // figures hook
-const { shelfCredits } = $m[35];
-const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[36];
+const { shelfCredits } = $m[37];
+const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[38];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, stageLeft, stir } = $m[37];
+const { hail, stageLeft, stir } = $m[39];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[40];
+const { liveLink } = $m[42];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[41];
+const { shareView, shelfView } = $m[43];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[44];
+const { exportPart } = $m[46];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[46];
-const { offerApp } = $m[49];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[48];
+const { offerApp } = $m[51];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
-const { wording, wordingReady } = $m[31];
+const { wording, wordingReady } = $m[33];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -6318,7 +6700,9 @@ function createTable(G) {
   const gateSay = (why, land = false) => { clearTimeout(gateSoon); gateLine.textContent = ""; if (why) gateSoon = setTimeout(() => { gateLine.textContent = why; if (land) gateLine.focus(); }, 50); };
   /** A new game outside the target: nothing is started, and the line says why. */
   const refuse = (why) => { sheet(`Not in ${wording().site}`, el("p", why)); };
-  const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
+  // rules shelf: live play deals and takes games in the version the table plays, which may be an older one (src/core/session.js)
+  shelve(G.game);
+  const live = liveLink({ T, G: Object.create(G, { game: { get: () => T.match?.game ?? G.game } }), begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
   /** Is this game played on a clock? Then there are no turns: no turn keys, no taking back, no turn banner. */
   function realtime(p = T.match?.position) {
     if (!p) return false;
@@ -6483,7 +6867,7 @@ function createTable(G) {
   const tally = (p) => Array.from({ length: T.kinds.length }, (_, s) => G.cellsOf(p, s));
   /** The log written again from the moves, in the seats' names as they are now: a change of seat colours renames the seats, and the log follows. */
   const relog = () => {
-    const again = createMatch(G.game, { seed: T.match.seed, options: T.match.options, salts: T.match.salts }), out = [];
+    const again = createMatch(T.match.game, { seed: T.match.seed, options: T.match.options, salts: T.match.salts }), out = [];
     for (const mv of T.match.list) out.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean));
     if (out.length === log.length) { log = out; drawn = -1; }
   };
@@ -6655,7 +7039,7 @@ function createTable(G) {
   const linkSheet = () => sheet("Link games", linkBox(), "Back");
   /** Play out what happened since `from`, then go on. */
   async function catchUp(m, from) {
-    const mine = run, all = m.list, show = createMatch(G.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
+    const mine = run, all = m.list, show = createMatch(m.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
     for (const mv of all.slice(0, from)) show.play(mv);
     Object.assign(T, { match: show, busy: true, catching: true });
     G.changed?.(T);
@@ -6685,6 +7069,10 @@ function createTable(G) {
     next();
   }
   /** why: the gate's line, for a table outside the target, opened as a replay to watch: no seat is yours, and nothing is kept. */
+  // rules shelf: an old save or link plays on under its own rules (src/shelf), and the page says so in one line
+  const olderLine = el("p", OLDER, "gate-why");
+  olderLine.hidden = true;
+  news.before(olderLine);
   function begin(m, k, link = null, from = -1, look = T.look, why = "", landOn = false) {
     run++;
     T.look = look;
@@ -6700,8 +7088,9 @@ function createTable(G) {
     log = []; land = []; mark = -1; drawn = -1; fell = []; held = "";
     unbrief();
     $("status").textContent = ""; // nothing said in the last game lingers in this one
+    olderLine.hidden = m.game.version === G.game.version;
     $("toast").classList.remove("on");
-    const again = createMatch(G.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
+    const again = createMatch(m.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
     land.push(tally(again.position));
     m.list.forEach((mv, i) => { if (i === from) mark = log.length; log.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean)); land.push(tally(again.position)); watch(again.position); });
     if (mark < 0) mark = log.length;
@@ -6732,6 +7121,7 @@ function createTable(G) {
     run++;
     real = null; storyN = 0; land = [];
     gateSay("");
+    olderLine.hidden = true;
     Object.assign(T, { demo: true, busy: false, watching: false, link: null, hurry: false, kinds: Array(Math.max(...many)).fill("easy"), match: createMatch(G.game, { seed: "title " + (run % 9), options: { ...chosen(), seats: Math.max(...many) } }) });
     G.changed?.(T);
     makeBoard();
@@ -7159,13 +7549,13 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[50] = (($x) => {
+$m[52] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game's flat board: soil tiles round a pond, plants drawn in code, links as lines, and the pond meter.
 // Each kind has its own outline and each gardener their own base (a round one, a square one), so colour is never the only sign.
 // It answers the table as a board does (site/table.js): show, light, clear, layout, at, destroy; it has no looks to choose.
-const { NONE, boardOf, linksOf, meterOf } = $m[11];
-const { RGB } = $m[14];
+const { NONE, boardOf, linksOf, meterOf } = $m[14];
+const { RGB } = $m[16];
 
 const NS = "http://www.w3.org/2000/svg", S = 30, W = Math.sqrt(3) * S;
 const SOIL = ["#8a6a48", "#836444", "#8f6f4c"], BED = "#a5845a", WATER = "#4f7f95", WATER2 = "#6f9db0", EDGE = "#3a2b1e";
@@ -7267,14 +7657,14 @@ function gardenBoard(T, stage, o) {
 
 $x.glyph = glyph; $x.plantMark = plantMark; $x.gardenBoard = gardenBoard;
 return $x; })({});
-$m[52] = (($x) => {
+$m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game's models (early): five plants made in code with the geometry kit, each on a base in its gardener's enamel,
 // and the pond meter's stone. Our own shapes. Each kind has its own outline, so colour is never the only sign:
 // Reed tall spikes with seed heads, Fern a fan of fronds, Sedge a low tuft, Thistle a ball on a stem, Clover three round leaves.
 // One cell's radius is 1; z is up. Looks only: no rule ever reads a model. Named "garden-" so they never take another game's place.
-const { bake, lathe, move, prism } = $m[20];
-const { SLOT } = $m[21];
+const { bake, lathe, move, prism } = $m[22];
+const { SLOT } = $m[23];
 
 const c = (slot, shade = 128) => [SLOT[slot], shade, 0], TAU = Math.PI * 2, UP = Math.PI / 2;
 /** The base every plant stands on: a low disc in the gardener's enamel (round for the first, eight-sided for the second, as on the flat board's round and square). */
@@ -7320,19 +7710,19 @@ function gardenModels() {
 
 $x.gardenModels = gardenModels;
 return $x; })({});
-$m[51] = (($x) => {
+$m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game's board on the shared 3D layer (src/map/board.js), early: the bed as tilted tiles round a sunk pond, the plants
 // as models on their gardeners' bases, links as low bars in the gardener's colour (a closed ring in gold), and the pond meter as
 // stones in the pond. Where the device cannot draw it, or the player chooses Flat, the flat board (site/gardenboard.js) stands
 // instead; it answers the table the same way, so the page never knows which it has. The plants join the board's models by its
 // `add` (the stacking hook in src/map/board.js), so the shared layer needs nothing of its own for this game.
-const { LOOKS, canDraw, createBoard } = $m[15];
-const { STYLES, STYLE_KEY } = $m[21];
-const { gardenModels } = $m[52];
-const { NONE, boardOf, linksOf, meterOf } = $m[11];
-const { ICONS, RGB } = $m[14];
-const { gardenBoard } = $m[50];
+const { LOOKS, canDraw, createBoard } = $m[17];
+const { STYLES, STYLE_KEY } = $m[23];
+const { gardenModels } = $m[54];
+const { NONE, boardOf, linksOf, meterOf } = $m[14];
+const { ICONS, RGB } = $m[16];
+const { gardenBoard } = $m[52];
 
 const SOIL = [[138, 106, 72], [131, 100, 68], [143, 111, 76]], BED = [165, 132, 90], WATER = [79, 127, 149], GOLD = [242, 207, 99], NOBODY = [96, 120, 128];
 const SLOW = "capo-3d-slow", get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -7423,18 +7813,18 @@ function gardenTable(T, stage, o) {
 
 $x.gardenTable = gardenTable;
 return $x; })({});
-$m[0] = (($x) => {
+$m[8] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game on the table (early): choose a plant from your pouch or one on the bed, then where it goes.
 // Not on the front page or the list of games yet: reached only by its own address, play/garden.html.
 // The board stands on the shared 3D layer where the device can draw it (site/garden3d.js), flat otherwise (site/gardenboard.js).
 // A first game is taught by the coach (site/coach.js); Hint shows the hard bot's move for you and says why.
-const { chance, seedState } = $m[1];
-const { KINDS, NONE, PLANTS, SWITCHES, boardOf, garden, hedgesOf, linksOf, meterOf, nameOf, pouchOf, scoreOf, shiftsFrom } = $m[11];
-const { choose, explain, thinking } = $m[13];
-const { $, NAMES, createTable, el, radio, toast } = $m[14];
-const { plantMark } = $m[50];
-const { gardenTable } = $m[51];
+const { chance, seedState } = $m[9];
+const { KINDS, NONE, PLANTS, SWITCHES, boardOf, garden, hedgesOf, linksOf, meterOf, nameOf, pouchOf, scoreOf, shiftsFrom } = $m[14];
+const { choose, explain, thinking } = $m[15];
+const { $, NAMES, createTable, el, radio, toast } = $m[16];
+const { plantMark } = $m[52];
+const { gardenTable } = $m[53];
 
 let source = null, where = null; // source: "k2" a kind from the pouch, "c17" a plant on the bed; where: the aimed cell
 let hints = { match: null, n: 0, at: -1, busy: false }; // hints taken in this game, counted and shown, never held against you

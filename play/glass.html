@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ImQDu1el76fAfUEKLgf2PIpMPFyCSKzZHa39cfDXri4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VzjuHQ7F4abn5cq9QHMz2f4AoUrL9kEONwrfkCiYnIM='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Grain and Glass · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1257,6 +1257,19 @@ function whenReplayFails(problem) {
 
 const FIELDS = ["end", "format", "game", "moves", "options", "seed", "version"];
 
+// The rules shelf (src/shelf): older versions of a game that this copy can still play, each put here once when its frozen
+// rules load. A save or link opens under the version it names, never converted; a version not here is refused.
+const SHELF = new Map();
+/** Put games on the shelf, each by its id and version. Returns them. */
+function shelve(...games) {
+  for (const g of games) { checkGame(g); if (!SHELF.has(g.id)) SHELF.set(g.id, new Map()); SHELF.get(g.id).set(g.version, g); }
+  return games;
+}
+/** A version of a game from the shelf, or null. */
+const shelved = (id, version) => SHELF.get(id)?.get(version) ?? null;
+/** The game a file names: one given in that version, else that version from the shelf when the game is one given, else null. */
+const versionOf = (games, id, version) => games.find((g) => g.id === id && g.version === version) ?? (games.some((g) => g.id === id) ? shelved(id, version) : null);
+
 /** Open a saved game by replaying every move. Returns { match, warning }. */
 function openSave(text, games) {
   const notASave = () => new Refusal("file", "that is not a saved game");
@@ -1270,9 +1283,9 @@ function openSave(text, games) {
   if (f.format !== FORMAT) throw new Refusal("format", "this save was made by a different version of these games");
   if (!Array.isArray(f.moves) || f.moves.length > MAX_MOVES || typeof f.seed !== "string" || typeof f.end !== "string") throw notASave();
   if (!f.options || typeof f.options !== "object" || Array.isArray(f.options)) throw notASave();
-  const game = games.find((g) => g.id === f.game);
-  if (!game) throw new Refusal("game", "this copy does not have that game");
-  if (game.version !== f.version) throw new Refusal("version", `this save needs version ${String(f.version).slice(0, 20)} of ${game.id}; this copy has ${game.version}`);
+  const ours = games.find((g) => g.id === f.game), game = versionOf(games, f.game, f.version);
+  if (!ours) throw new Refusal("game", "this copy does not have that game");
+  if (!game) throw new Refusal("version", `this save needs version ${String(f.version).slice(0, 20)} of ${ours.id}; this copy has ${ours.version}`);
 
   const match = createMatch(game, { options: f.options, seed: f.seed, salts: f.salts || [] }), total = f.moves.length;
   const fail = (code, index, message) => {
@@ -1289,7 +1302,7 @@ function openSave(text, games) {
   return { match, needs, warning: "" };
 }
 
-$x.FORMAT = FORMAT; $x.Refusal = Refusal; $x.checkGame = checkGame; $x.readOptions = readOptions; $x.createMatch = createMatch; $x.whenReplayFails = whenReplayFails; $x.openSave = openSave;
+$x.FORMAT = FORMAT; $x.Refusal = Refusal; $x.checkGame = checkGame; $x.readOptions = readOptions; $x.createMatch = createMatch; $x.whenReplayFails = whenReplayFails; $x.shelve = shelve; $x.shelved = shelved; $x.versionOf = versionOf; $x.openSave = openSave;
 return $x; })({});
 $m[7] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -1298,7 +1311,7 @@ $m[7] = (($x) => {
 const { readNeeds } = $m[8];
 const { canon } = $m[6];
 const { fingerprint } = $m[9];
-const { Refusal, createMatch } = $m[10];
+const { Refusal, createMatch, versionOf } = $m[10];
 
 const LAYOUT = 2, SALTED = 3, MOST_MOVES = 4000, MOST_BYTES = 32000, CHECK = 8;
 const ROLES = ["host", "friend", "normal", "easy", "hard"];
@@ -1366,9 +1379,9 @@ function unpackGame(bytes, games) {
   let h;
   try { h = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(r.take(r.number()))); } catch { throw broken(); }
   if (!h || typeof h !== "object" || !["g,l,o,r,s,v", "g,l,n,o,r,s,v"].includes(Object.keys(h).sort().join()) || (h.n !== undefined && !readNeeds(h.n)) || typeof h.s !== "string" || !h.o || typeof h.o !== "object" || Array.isArray(h.o)) throw broken();
-  const game = games.find((g) => g.id === h.g);
-  if (!game) throw new Refusal("game", "that link is for another game. Open it from that game's page");
-  if (game.version !== h.v) throw new Refusal("version", "that link was made by a different version of this game");
+  if (!games.some((g) => g.id === h.g)) throw new Refusal("game", "that link is for another game. Open it from that game's page");
+  const game = versionOf(games, h.g, h.v); // an older version from the rules shelf plays on under its own rules
+  if (!game) throw new Refusal("version", "that link was made by a different version of this game");
   const n = r.number();
   if (n > MOST_MOVES) throw broken();
   const salts = Array(n).fill("");
@@ -1406,29 +1419,43 @@ return $x; })({});
 $m[14] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "dbf2343f28df6cb87c6875522f33f607615e92b3ae6e5d971e893b2c517a6003";
+const LINE = "b88014f6840a865b08b5705f59e7acb1de0e8ce6f2fd62474849a1a774288969";
 const RULES = {
-  banners: { version: "9", hash: "be5992d354b163bc7529bc97c0cea3349ad0ce444827ff4a7e31401433513e6c" },
-  fable: { version: "9", hash: "7d504fc7b146f930b717024cb58267cb92d2af255b3c4ef07add12506fcfbf9d" },
-  garden: { version: "2", hash: "0da1492027d5e5e3dc5116bf1cb7a5e5fe0b2f22d80e07bf19319bec7a39cffd" },
-  glass: { version: "6", hash: "9219cd3a73a25035952dd5fad4c0fd839633365337bc95e69766797649fb067a" },
-  inch: { version: "13", hash: "7006cb914feb3e460ad109e694201c44e9625d20ca4221cefc8d24643756478d" },
-  margins: { version: "3", hash: "ce7b743b6d2228c51cdc17f96abf7d4374c61a27a0f604f0a695904278c33a3c" },
-  stacking: { version: "4", hash: "29957c25cb941fe98cc0d620f49f1a92151d369e458a44bf5a53f163c59e2f4c" },
-  tile: { version: "3", hash: "9f9b5671538eaaf23642ad570119464adf7b841d8fccf6f07cab51867e6e01e4" },
+  banners: { version: "9", hash: "31b04e43bb9ad5304e58285bf24fa2c6c2cedfff21f391ba2e4dcfcd6bc5b2c8" },
+  fable: { version: "9", hash: "e249708da5839a12aab2e9acbe0267099a35bfc9d0cebc2b8a5cbcbe3696fbcd" },
+  garden: { version: "2", hash: "151b25da7bd84ee3d2b5fc8c0601cb003717a010920f0de377cfebc91064b190" },
+  glass: { version: "6", hash: "33f7de51dbccd45bcc50501c494b7d40d28bbcd2d320cad682713f5775fc70aa" },
+  inch: { version: "13", hash: "7fefdd06987a162c71ef81a504778150330b9c5d88f67c3896f5106f18ff92f3" },
+  margins: { version: "3", hash: "6d46244dc9967d2a108b016082ff02d3bce794fa565e605d619e5a195c2bc056" },
+  stacking: { version: "4", hash: "bfe8784285acc915d1bbd497f2004d027cf71b7ecc611a6544eddffbc6b7a67b" },
+  tile: { version: "3", hash: "7d892fdf07807d8317f7564ad913fab4655914842a016effa691bad33f2150e2" },
+};
+const SHELF = {
+  banners: [{ version: "8", hash: "6b21ea16b497129cbcd2c447d754952cb38ae8a2f3e90b5133a03f298ce4924a" }],
+  fable: [{ version: "8", hash: "2c18be89e31bb9b2022222cab64e245ad87d666d2d750079c4d8f90e68033643" }],
+  garden: [{ version: "1", hash: "09e4b0bd5fd17cc4fa7876b59e54879289b5541e25ed131f2c51bd728226385c" }],
+  inch: [{ version: "12", hash: "6583a22fb946ad2ab1847c925f10fee650edd02d05c4646f958bde034ff87fa9" }],
+  margins: [{ version: "2", hash: "fb03cd603f0fb7b30390ebf86e946b034ba521507e4df0b2acf7ceed66c378c1" }],
+  stacking: [{ version: "3", hash: "ab64cd7f51d118a10b4017874edca46c4c63c67ead9df18129ebb40d68f0182f" }],
+  tile: [{ version: "1", hash: "040174b8fac17649c4a156ffef12dad9944628711ce61c0d104d18f46bb6758c" }],
 };
 
-$x.LINE = LINE; $x.RULES = RULES;
+$x.LINE = LINE; $x.RULES = RULES; $x.SHELF = SHELF;
 return $x; })({});
 $m[13] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The line this copy runs: one hash over the core and every game's rules, and for each game its version and rules hash.
 // Worked out at build time by node tools/manifest.mjs --gen, never in the browser, and read here from line.gen.js.
 // Live play compares the hash of the one game being played: two copies may differ in other games and still play this one.
-const { LINE, RULES } = $m[14];
+// A copy may also hold older versions of a game on its rules shelf (src/shelf, in line.gen.js's SHELF): each side sends every
+// version it holds, and a table not yet begun runs the newest both hold with the same hash (newestShared).
+const { LINE, RULES, SHELF } = $m[14];
+const { shelved } = $m[10];
 
 const DIFFERENT = "You and your friend have different versions of this game. Update, then try again.";
-const HASH = /^[0-9a-f]{64}$/;
+/** The page's one-line note for a game played under a version from the rules shelf. */
+const OLDER = "This game uses an older version of the rules.";
+const HASH = /^[0-9a-f]{64}$/, VERSION = /^\d{1,9}$/, MOST = 16;
 
 /** This copy's line. */
 const line = () => LINE;
@@ -1445,7 +1472,26 @@ function rulesDiffer(ours, theirs) {
   return `${DIFFERENT} ${Number(y) > Number(x) ? "Your friend's is newer." : "Yours is newer."}`;
 }
 
-$x.DIFFERENT = DIFFERENT; $x.line = line; $x.rulesOf = rulesOf; $x.rulesDiffer = rulesDiffer;
+/** Every version of a game this copy holds, newest first: its own, then each shelf version whose rules are loaded here.
+ *  [{ version, hash }], empty for a game it does not have. */
+function heldOf(id) {
+  const own = rulesOf(id);
+  if (!own) return [];
+  return [own, ...(Object.hasOwn(SHELF, id) ? SHELF[id] : []).filter((s) => shelved(id, s.version))].sort((a, b) => b.version - a.version);
+}
+/** The list a greeting carries: its list of versions when it sent a good one, else what an older copy sent (one version,
+ *  perhaps with no hash) as a list of one. */
+function listOf(h) {
+  const ok = Array.isArray(h?.held) && h.held.length >= 1 && h.held.length <= MOST && h.held.every((x) => x && VERSION.test(x.version) && HASH.test(x.hash));
+  return ok ? h.held.map((x) => ({ version: x.version, hash: x.hash })) : [{ version: h?.version, hash: h?.rules }];
+}
+/** The newest version two lists both hold with the same rules hash, or null when they share none. */
+function newestShared(ours, theirs) {
+  const both = ours.filter((a) => VERSION.test(String(a?.version)) && HASH.test(String(a?.hash)) && theirs.some((b) => b?.version === a.version && b?.hash === a.hash));
+  return both.length ? both.reduce((x, y) => (Number(y.version) > Number(x.version) ? y : x)) : null;
+}
+
+$x.DIFFERENT = DIFFERENT; $x.OLDER = OLDER; $x.line = line; $x.rulesOf = rulesOf; $x.rulesDiffer = rulesDiffer; $x.heldOf = heldOf; $x.listOf = listOf; $x.newestShared = newestShared;
 return $x; })({});
 $m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -1455,10 +1501,13 @@ $m[12] = (($x) => {
 // with its secret, the other answers with its own, and that move's dice are mixed with both (the match's salts). A game dealt
 // live gets its seed the same way, so neither side chooses the deal. Hidden things (cards in hand) are still in both browsers.
 // Each side's greeting carries its rules hash for this game (line.js); different rules, or none (an older copy), stop before any move.
+// It also lists every version of the game this copy holds (its own and the rules shelf's, src/shelf). A game begun on either side
+// goes on in the version it was begun in; a table not yet begun runs the newest version both sides hold with the same hash, so a
+// copy holding only an older version still plays one that holds both. An older copy sends one version: a list of one.
 const { canon } = $m[6];
 const { sha256 } = $m[9];
-const { rulesDiffer, rulesOf } = $m[13];
-const { Refusal, createMatch } = $m[10];
+const { heldOf, listOf, newestShared, rulesDiffer, rulesOf } = $m[13];
+const { Refusal, createMatch, readOptions, shelved } = $m[10];
 
 const V = 1, SECRET = /^[0-9a-f]{32}$/, HASH = /^[0-9a-f]{64}$/, MOST = 20000;
 const hex = (text) => sha256(new TextEncoder().encode(text));
@@ -1471,6 +1520,16 @@ const DEALT = "live:";
 const seedOf = (host, guest) => DEALT + hex(canon(["capo-deal", host, guest])).slice(0, 24);
 
 const isN = (n) => Number.isInteger(n) && n >= 0 && n <= MOST;
+/** A table's options read under another version of its game: only what that version knows, and anything it lacks must stand at
+ *  its normal value. Refuses otherwise. */
+function carry(from, to, options) {
+  const o = {};
+  for (const [k, v] of Object.entries(options)) {
+    if (Object.hasOwn(to.options, k)) o[k] = v;
+    else if (canon(v) !== canon(from.options[k]?.normal)) throw new Refusal("option", `option "${k}" is not in version ${to.version}`);
+  }
+  return readOptions(to, o);
+}
 /** The moves of a game as places in the list of legal moves, as in a link. */
 function places(m) {
   const again = createMatch(m.game, { options: m.options, seed: m.seed, salts: m.salts });
@@ -1487,14 +1546,18 @@ function rebuild(game, options, seed, list, salts) {
  * secret(): 32 fresh hex digits. What the table is told:
  *   moved(move): a move from the other side is final, play it. dealt(seed): a game not yet begun gets a fresh seed.
  *   adopt(match): the other side is further on; take a copy of its game (this one stays the session's own). trouble(text, stop): something to say; stop ends live play.
- * rules(id): this copy's { version, hash } for a game (line.js; a test may give another).
+ * rules(id): this copy's { version, hash } for a game (line.js; a test may give another). held(id): every version it holds, newest
+ * first (heldOf; given rules, just that one). versions(id, version): the game object for a version held (the engine's shelf).
+ * A table not yet begun that changes version is handed over as adopt(match), in the version both hold.
  */
-function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules = rulesOf }) {
+function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules = rulesOf, held = (id) => (rules === rulesOf ? heldOf(id) : [rules(id)].filter(Boolean)), versions = shelved }) {
   let m = null, send = null, synced = false, pending = null, sent = null, told = null, deal = null;
   const mine = new Map(), theirs = new Map(), done = new Map(), asked = new Map();
   const both = (a, b) => (side === "host" ? [a, b] : [b, a]);
   const stop = (text) => { trouble(text, true); s.detach(); };
   const at = () => m.list.length;
+  /** This copy's { version, hash } for a game object: the current version's from rules, a shelf version's from the list held. */
+  const ownOf = (g) => (g.version === rulesOf(g.id)?.version ? rules(g.id) : held(g.id).find((x) => x.version === g.version)) ?? null;
 
   function commit(n) {
     if (!send || !synced || at() !== n || m.turn === null) return;
@@ -1520,9 +1583,22 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
     if (h.v !== V) return stop("The other browser has a different version of the live table. Play goes on by links.");
     if (h.side === side) return stop("Both browsers think they made this game, so live play stopped.");
     if (h.game !== m.game.id) return stop("The other browser has a different game open, so live play stopped.");
-    const differ = rulesDiffer(rules(m.game.id), { version: h.version, hash: h.rules });
-    if (differ) return stop(differ);
-    if (canon(h.options) !== canon(m.options) || !Array.isArray(h.moves) || !Array.isArray(h.salts) || h.moves.length > MOST) return stop("The other browser has a different game open, so live play stopped.");
+    if (!Array.isArray(h.moves) || !Array.isArray(h.salts) || h.moves.length > MOST) return stop("The other browser has a different game open, so live play stopped.");
+    // which version: the one a game was begun in, else the newest both hold
+    const ours = held(m.game.id), own = ownOf(m.game), theirs = listOf(h), apart = () => rulesDiffer(own, { version: h.version, hash: h.rules }) || rulesDiffer({}, {});
+    const fixed = at() ? m.game.version : h.moves.length ? h.version : null;
+    const pick = fixed === null ? newestShared(ours, theirs) : newestShared(ours.filter((x) => x.version === fixed), theirs);
+    if (!pick || (at() && h.moves.length && h.version !== m.game.version)) return stop(apart());
+    let to = m.game, options = m.options;
+    if (pick.version !== m.game.version) {
+      to = versions(m.game.id, pick.version);
+      if (!to || to.id !== m.game.id || to.version !== pick.version) return stop(apart());
+      try { options = carry(m.game, to, m.options); } catch { return stop("This table's options are not in the version of the rules you both hold, so live play stopped."); }
+    }
+    // their options as they stand, or read the same way when they change version too
+    const known = (o) => canon(Object.fromEntries(Object.entries(o || {}).filter(([k]) => Object.hasOwn(to.options, k))));
+    if (h.version === pick.version ? canon(h.options) !== canon(options) : known(h.options) !== known(options)) return stop("The other browser has a different game open, so live play stopped.");
+    if (to !== m.game) { m = createMatch(to, { options, seed: m.seed }); adopt(m); }
     let them;
     if (h.seed !== m.seed) { // only a game not begun: undealt on both sides is dealt now; dealt on one side is taken by the other
       const ours = m.seed.startsWith(DEALT), theirsDealt = String(h.seed).startsWith(DEALT);
@@ -1566,8 +1642,8 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
     /** A channel is open: say where we stand. */
     attach(out) {
       send = out; synced = false;
-      const own = rules(m.game.id);
-      send({ t: "hello", v: V, side, game: m.game.id, version: own?.version ?? m.game.version, rules: own?.hash ?? null, options: m.options, seed: m.seed, moves: places(m), salts: m.salts, told });
+      const own = ownOf(m.game);
+      send({ t: "hello", v: V, side, game: m.game.id, version: own?.version ?? m.game.version, rules: own?.hash ?? null, held: held(m.game.id), options: m.options, seed: m.seed, moves: places(m), salts: m.salts, told });
     },
     detach() {
       send = null; synced = false;
@@ -4075,7 +4151,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "86561c38";
+const BUILD = "7b9c15d9";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6460,6 +6536,8 @@ $m[16] = (($x) => {
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
 // A game gives its rules, its board and its own move panel.
 const { Refusal, chance, compareGames, createMatch, openSave, packGame, seedState, unpackGame } = $m[5];
+const { shelve } = $m[10];
+const { OLDER } = $m[13];
 const { EMBLEMS, emblem } = $m[17];
 const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[23];
 const { footer } = $m[29];
@@ -6747,7 +6825,9 @@ function createTable(G) {
   const gateSay = (why, land = false) => { clearTimeout(gateSoon); gateLine.textContent = ""; if (why) gateSoon = setTimeout(() => { gateLine.textContent = why; if (land) gateLine.focus(); }, 50); };
   /** A new game outside the target: nothing is started, and the line says why. */
   const refuse = (why) => { sheet(`Not in ${wording().site}`, el("p", why)); };
-  const live = liveLink({ T, G, begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
+  // rules shelf: live play deals and takes games in the version the table plays, which may be an older one (src/core/session.js)
+  shelve(G.game);
+  const live = liveLink({ T, G: Object.create(G, { game: { get: () => T.match?.game ?? G.game } }), begin, sheet, closeSheet, toast, el, names: NAMES, send, allowed: () => !T.match || may(T.match.options, { needs: T.link?.needs, purpose: "join", mode: "live" }).ok }); // livelink hook: sets T.live
   /** Is this game played on a clock? Then there are no turns: no turn keys, no taking back, no turn banner. */
   function realtime(p = T.match?.position) {
     if (!p) return false;
@@ -6912,7 +6992,7 @@ function createTable(G) {
   const tally = (p) => Array.from({ length: T.kinds.length }, (_, s) => G.cellsOf(p, s));
   /** The log written again from the moves, in the seats' names as they are now: a change of seat colours renames the seats, and the log follows. */
   const relog = () => {
-    const again = createMatch(G.game, { seed: T.match.seed, options: T.match.options, salts: T.match.salts }), out = [];
+    const again = createMatch(T.match.game, { seed: T.match.seed, options: T.match.options, salts: T.match.salts }), out = [];
     for (const mv of T.match.list) out.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean));
     if (out.length === log.length) { log = out; drawn = -1; }
   };
@@ -7084,7 +7164,7 @@ function createTable(G) {
   const linkSheet = () => sheet("Link games", linkBox(), "Back");
   /** Play out what happened since `from`, then go on. */
   async function catchUp(m, from) {
-    const mine = run, all = m.list, show = createMatch(G.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
+    const mine = run, all = m.list, show = createMatch(m.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
     for (const mv of all.slice(0, from)) show.play(mv);
     Object.assign(T, { match: show, busy: true, catching: true });
     G.changed?.(T);
@@ -7114,6 +7194,10 @@ function createTable(G) {
     next();
   }
   /** why: the gate's line, for a table outside the target, opened as a replay to watch: no seat is yours, and nothing is kept. */
+  // rules shelf: an old save or link plays on under its own rules (src/shelf), and the page says so in one line
+  const olderLine = el("p", OLDER, "gate-why");
+  olderLine.hidden = true;
+  news.before(olderLine);
   function begin(m, k, link = null, from = -1, look = T.look, why = "", landOn = false) {
     run++;
     T.look = look;
@@ -7129,8 +7213,9 @@ function createTable(G) {
     log = []; land = []; mark = -1; drawn = -1; fell = []; held = "";
     unbrief();
     $("status").textContent = ""; // nothing said in the last game lingers in this one
+    olderLine.hidden = m.game.version === G.game.version;
     $("toast").classList.remove("on");
-    const again = createMatch(G.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
+    const again = createMatch(m.game, { seed: m.seed, options: m.options, salts: m.salts }); // livelink hook: salts
     land.push(tally(again.position));
     m.list.forEach((mv, i) => { if (i === from) mark = log.length; log.push(...again.play(mv).map((e) => G.line(e, again.position)).filter(Boolean)); land.push(tally(again.position)); watch(again.position); });
     if (mark < 0) mark = log.length;
@@ -7161,6 +7246,7 @@ function createTable(G) {
     run++;
     real = null; storyN = 0; land = [];
     gateSay("");
+    olderLine.hidden = true;
     Object.assign(T, { demo: true, busy: false, watching: false, link: null, hurry: false, kinds: Array(Math.max(...many)).fill("easy"), match: createMatch(G.game, { seed: "title " + (run % 9), options: { ...chosen(), seats: Math.max(...many) } }) });
     G.changed?.(T);
     makeBoard();

@@ -8,18 +8,23 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chance, createMatch, seedState } from "../src/core/index.js";
 import { GAMES, NAMES } from "../test/replays/replay.js";
+import { gameAt } from "../src/shelf/index.js";
 
 const dir = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "test/replays");
 const SIZE = 2500, CAP = 400;
 const bots = { banners: "../src/games/banners/bot.js", fable: "../src/games/fable/bot.js", garden: "../src/games/garden/bot.js", glass: "../src/games/glass/bot.js", inch: "../src/games/inch/bot.js", margins: "../src/games/margins/bot.js", stacking: "../src/games/stacking/bot.js", tile: "../src/games/tile/bot.js" };
 
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : NAMES) {
-  const [id, style] = name.split("-"), game = GAMES[id], { choose } = await import(bots[id]);
+  // shelf-<id>-<version>: a version on the rules shelf, Traditional, its frozen rules played by today's bot; where that bot's move
+  // does not fit the older rules, a legal move drawn by the same dice
+  const shelf = name.startsWith("shelf-"), [id, style] = shelf ? [name.split("-")[1], "classic"] : name.split("-");
+  const game = shelf ? gameAt(id, name.split("-")[2]) : GAMES[id], { choose } = await import(bots[id]);
   const options = { style, seats: game.options.seats.values[0] }, seed = `replay ${name}`;
   const m = createMatch(game, { seed, options }), dice = chance(seedState("bots/" + seed));
   const fixture = () => ({ game: id, version: game.version, seed, options: m.options, over: m.turn === null, end: m.fingerprint(), ...(m.salts.some(Boolean) ? { salts: m.salts } : {}), moves: m.list });
   while (m.turn !== null && m.list.length < CAP) {
-    m.play(choose(m.position, dice, "easy"));
+    if (!shelf) m.play(choose(m.position, dice, "easy"));
+    else { let mv = null; try { mv = choose(m.position, dice, "easy"); } catch { /* a bot for today's rules */ } if (!mv || !m.isLegal(mv)) mv = dice.pick(m.legal()); m.play(mv); }
     if (JSON.stringify(fixture()).length > SIZE) { m.undo(); break; }
   }
   const text = JSON.stringify(fixture()) + "\n";

@@ -1,0 +1,38 @@
+{
+ "banners/v8/rules.js": {
+  "from": "v0.10.13:src/games/banners/rules.js",
+  "sha256": "f650cdeb587040e607b9ffe15935b80d5919916531b23b4d90c57232f6cc0f9a"
+ },
+ "fable/v8/rules.js": {
+  "from": "v0.10.13:src/games/fable/rules.js",
+  "sha256": "e51fd391541d8cb51b630a2045ad0cef5487614fdb412f78485d9965cd489910"
+ },
+ "garden/v1/rules.js": {
+  "from": "v0.10.13:src/games/garden/rules.js",
+  "sha256": "0c8841bd43037df00c7c3341293236e6d5c3b27078955090da20d7d084f00c3d"
+ },
+ "inch/v12/live.js": {
+  "from": "v0.10.13:src/games/inch/live.js",
+  "sha256": "88eae5612c7954f8d9bc1716f2ca2cfb7b2c34b55eeb26714b1ff7b6fc9c1bda"
+ },
+ "inch/v12/rules.js": {
+  "from": "v0.10.13:src/games/inch/rules.js",
+  "sha256": "e5f7a9242a6364547db51fde3ddc93015ce31b60bc4b357b35eb88336adff288"
+ },
+ "margins/v2/rules.js": {
+  "from": "v0.10.13:src/games/margins/rules.js",
+  "sha256": "82a2b443317139cff688010fdf1b043f7fbd7eb20ae65de29c31c2978282f78f"
+ },
+ "stacking/v3/rules.js": {
+  "from": "v0.10.13:src/games/stacking/rules.js",
+  "sha256": "902f641265ad911de4e8ab706ca4962dfbe3cb9a12f0e4199c915d827eccd81d"
+ },
+ "tile/v1/rules.js": {
+  "from": "v0.10.13:src/games/tile/rules.js",
+  "sha256": "86a0a0d9e577ad42bf79ab69ba146361666df69a7bd995cfccd5de1d442ecabc"
+ },
+ "tile/v1/tiles.js": {
+  "from": "v0.10.13:src/games/tile/tiles.js",
+  "sha256": "620e3042b930ef5eb350d6eaf50f97a658187982516fe90aa9d745b8e12d0dfc"
+ }
+}

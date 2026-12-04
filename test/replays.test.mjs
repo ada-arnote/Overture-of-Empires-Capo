@@ -4,14 +4,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { NAMES, STYLES, GAMES, answerOf, replay } from "./replays/replay.js";
+import { NAMES, SHELVED, STYLES, GAMES, answerOf, replay } from "./replays/replay.js";
+import { OLD } from "../src/shelf/index.js";
 
 const dir = new URL("./replays/", import.meta.url);
 const load = (name) => JSON.parse(readFileSync(new URL(`${name}.json`, dir), "utf8"));
 
-test("replays: the folder holds one small fixture for each game and rule set, and nothing else", () => {
+test("replays: the folder holds one small fixture for each game and rule set, one for each version on the rules shelf, and nothing else", () => {
   assert.equal(Object.keys(GAMES).length, 8);
-  assert.equal(NAMES.length, 8 * STYLES.length);
+  assert.equal(SHELVED.length, Object.values(OLD).flat().length);
+  assert.ok(SHELVED.length >= 7);
+  assert.equal(NAMES.length, 8 * STYLES.length + SHELVED.length);
   assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith(".json")).sort(), NAMES.map((n) => `${n}.json`).sort());
   for (const n of NAMES) assert.ok(readFileSync(new URL(`${n}.json`, dir)).length < 4000, `${n} is too large`);
 });
@@ -29,6 +32,9 @@ test("replays: a changed move, seed or version is caught", () => {
   assert.equal(replay("x", { ...f, seed: "other" }).ok, false);
   assert.equal(replay("x", { ...f, moves: f.moves.slice(0, -1) }).ok, false);
   assert.equal(replay("x", { ...f, game: "none" }).ok, false);
+  const old = load("shelf-fable-8"); // a shelf version plays under its frozen rules, and under no other
+  assert.ok(replay("x", old).ok);
+  assert.equal(replay("x", { ...old, version: "9" }).ok, false);
   const a = answerOf(NAMES.map((n) => replay(n, load(n))));
   assert.equal(Object.keys(a).length, NAMES.length + 1);
   assert.ok(Object.values(a).every((v) => !v.startsWith("FAIL")));

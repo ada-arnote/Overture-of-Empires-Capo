@@ -27,7 +27,8 @@ const SHIPPED = ["src", "site"];
 const TYPES = new Set([".js", ".css", ".html", ".json", ".svg", ".png", ".webp", ".ogg", ".mp3", ".woff2", ".bin", ".rl", ".csv", ".txt", ".webmanifest", ".ico", ".jpg"]);
 const MEDIA = new Set([".svg", ".png", ".webp", ".ogg", ".mp3", ".woff2", ".ico", ".jpg"]);
 const LIVE_SHAPE = /^(?:stun|turns?):[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d{1,5})?$/; // ruling 155
-const WHO_MAY_IMPORT = { "src/core": ["src/core"], "src/games": ["src/core", "src/games"], "src/map": ["src/map"] };
+const WHO_MAY_IMPORT = { "src/core": ["src/core"], "src/games": ["src/core", "src/games"], "src/shelf": ["src/core", "src/games", "src/shelf"], "src/map": ["src/map"] };
+const SHELF = "src/shelf/"; // the rules shelf: older rules versions, frozen. Not in the website's pack (tools/pack.mjs): each game page carries its own game's (tools/bundle.mjs)
 
 function walk(dir) {
   if (!existsSync(dir)) return [];
@@ -58,11 +59,11 @@ export function check(root, { release = false } = {}) {
   // a page rule writes them as stun://host:port, the form browsers read (they warn about stun:host and ignore it)
   const liveRule = live.map((u) => u.replace(/^(\w+):/, "$1://"));
 
-  let total = 0;
+  let total = 0, shelved = 0, shelfFiles = 0;
   const code = Object.fromEntries(Object.keys(LIMITS.code).map((k) => [k, 0])), assets = Object.fromEntries(Object.keys(LIMITS.assets).map((k) => [k, 0]));
   for (const f of files) {
     const name = rel(f), ext = path.extname(f).toLowerCase(), size = statSync(f).size, body = readFileSync(f), zip = PACKED.has(ext) ? size : gzipSync(body).length;
-    total += zip;
+    if (name.startsWith(SHELF)) { shelved += zip; shelfFiles++; } else total += zip;
     const shelf = Object.keys(assets).find((k) => name.startsWith(k + "/"));
     if (shelf) { assets[shelf] += zip; if (!LIMITS.assets[shelf].types.includes(ext)) bad.push(`${name}: only ${LIMITS.assets[shelf].types.join(" ")} go in ${shelf}/`); }
     else { for (const k of Object.keys(code)) if (name.startsWith(k + "/")) code[k] += zip; }
@@ -95,7 +96,7 @@ export function check(root, { release = false } = {}) {
     for (const m of text.matchAll(/\b(?:stun|turns?):(?:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d{1,5})?/gi)) if (!live.includes(m[0].replace("://", ":")) &&name !== "site/config.js") bad.push(`${name}: names an outside address, ${m[0].slice(0, 60)}`);
     if (ext === ".js") {
       for (const [re, why] of [[/\beval\s*\(|\bnew\s+Function\b/, "runs text as code"], [/\.(?:innerHTML|outerHTML)\s*=|insertAdjacentHTML|document\.write/, "writes markup from text"]]) if (re.test(plain)) bad.push(`${name}: ${why}`);
-      if (/^src\/(core|games)\//.test(name)) {
+      if (/^src\/(core|games|shelf)\//.test(name)) {
         for (const [re, why] of [[/\bMath\.random\b/, "uses chance that cannot be replayed"], [/\bDate\b|\bperformance\b/, "reads the clock"], [/\bMath\.(?:sin|cos|tan|exp|log|pow|sqrt|cbrt|hypot|atan2?)\b/, "uses maths that differs between machines"], [/\b(?:document|window|localStorage|fetch|navigator)\b/, "touches the page"], [/\.toLocale|\bIntl\b|localeCompare/, "depends on language settings"]]) if (re.test(plain)) bad.push(`${name}: rules code ${why}`);
       }
       for (const [area, may] of Object.entries(WHO_MAY_IMPORT)) {
@@ -116,6 +117,7 @@ export function check(root, { release = false } = {}) {
   for (const [k, n] of Object.entries(assets)) if (n > LIMITS.assets[k].max) note.push(`${k}: ${Math.round(n / KB)} kB, above its ${LIMITS.assets[k].max / KB} kB asset guide`);
   if (total > LIMITS.first) note.push(`everything shipped: ${Math.round(total / KB)} kB compressed, above the ${LIMITS.first / KB} kB guide`);
   // sizes are reported, not limited (ruling 141): efficiency stays a focus, so every check shows where the weight is
+  if (shelfFiles) note.push(`rules shelf (src/shelf): ${shelfFiles} files, ${(shelved / KB).toFixed(1)} kB compressed, apart from the total: not in the website's pack; each game page carries its own game's older versions`);
   note.push(`sizes: ${Object.entries(code).map(([k, n]) => `${k} ${(n / KB).toFixed(1)}`).join(", ")}; ${Object.entries(assets).map(([k, n]) => `${k.replace("site/", "")} ${(n / KB).toFixed(1)}`).join(", ")} (kB)`);
 
   for (const [area, max] of Object.entries(LIMITS.lines)) {
@@ -254,6 +256,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     r.note.push(...shelf.note);
   }
   if (existsSync(path.join(root, "src/games"))) r.bad.push(...(await (await import("./manifest.mjs")).lineStale(root))); // the shared line: src/core/line.gen.js is current
+  r.bad.push(...(await import("./manifest.mjs")).shelfStale(root)); // the rules shelf: every frozen file as it was frozen
   r.bad.push(...crlf(root)); // the pages carry hashes of their scripts: a file with Windows line endings breaks one
   if (existsSync(path.join(root, "src/map/style.js"))) { const v = await styleGate(root); r.bad.push(...v.bad); r.note.push(...v.note); }
   for (const n of r.note) console.log("note  " + n);

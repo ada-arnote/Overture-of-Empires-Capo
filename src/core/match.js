@@ -145,6 +145,19 @@ export function whenReplayFails(problem) {
 
 const FIELDS = ["end", "format", "game", "moves", "options", "seed", "version"];
 
+// The rules shelf (src/shelf): older versions of a game that this copy can still play, each put here once when its frozen
+// rules load. A save or link opens under the version it names, never converted; a version not here is refused.
+const SHELF = new Map();
+/** Put games on the shelf, each by its id and version. Returns them. */
+export function shelve(...games) {
+  for (const g of games) { checkGame(g); if (!SHELF.has(g.id)) SHELF.set(g.id, new Map()); SHELF.get(g.id).set(g.version, g); }
+  return games;
+}
+/** A version of a game from the shelf, or null. */
+export const shelved = (id, version) => SHELF.get(id)?.get(version) ?? null;
+/** The game a file names: one given in that version, else that version from the shelf when the game is one given, else null. */
+export const versionOf = (games, id, version) => games.find((g) => g.id === id && g.version === version) ?? (games.some((g) => g.id === id) ? shelved(id, version) : null);
+
 /** Open a saved game by replaying every move. Returns { match, warning }. */
 export function openSave(text, games) {
   const notASave = () => new Refusal("file", "that is not a saved game");
@@ -158,9 +171,9 @@ export function openSave(text, games) {
   if (f.format !== FORMAT) throw new Refusal("format", "this save was made by a different version of these games");
   if (!Array.isArray(f.moves) || f.moves.length > MAX_MOVES || typeof f.seed !== "string" || typeof f.end !== "string") throw notASave();
   if (!f.options || typeof f.options !== "object" || Array.isArray(f.options)) throw notASave();
-  const game = games.find((g) => g.id === f.game);
-  if (!game) throw new Refusal("game", "this copy does not have that game");
-  if (game.version !== f.version) throw new Refusal("version", `this save needs version ${String(f.version).slice(0, 20)} of ${game.id}; this copy has ${game.version}`);
+  const ours = games.find((g) => g.id === f.game), game = versionOf(games, f.game, f.version);
+  if (!ours) throw new Refusal("game", "this copy does not have that game");
+  if (!game) throw new Refusal("version", `this save needs version ${String(f.version).slice(0, 20)} of ${ours.id}; this copy has ${ours.version}`);
 
   const match = createMatch(game, { options: f.options, seed: f.seed, salts: f.salts || [] }), total = f.moves.length;
   const fail = (code, index, message) => {

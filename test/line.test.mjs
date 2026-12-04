@@ -104,7 +104,7 @@ test("live turns: different rules stop both sides before any move, with the line
 });
 
 test("live turns: an older copy that sends no rules hash is refused with the same line", async () => {
-  const p = sessions({ tamper: (from, x) => { if (from === "guest" && x.t === "hello") { delete x.rules; delete x.version; } return x; } });
+  const p = sessions({ tamper: (from, x) => { if (from === "guest" && x.t === "hello") { delete x.rules; delete x.version; delete x.held; } return x; } });
   await settle();
   assert.ok(p.notes.includes(`host: ${DIFFERENT}`), p.notes.join(" | "));
   assert.ok(p.host.stopped);
@@ -142,7 +142,7 @@ test("live real time: the same rules deal; different rules or none stop before t
   const newer = locks({ rules: { guest: (id) => ({ version: "99", hash: "f".repeat(64) }) } });
   assert.deepEqual(newer.host.stops, [`${DIFFERENT} Your friend's is newer.`]);
 
-  const old = locks({ tamper: (from, x) => { if (from === "guest" && x.t === "hello") delete x.rules; return x; } });
+  const old = locks({ tamper: (from, x) => { if (from === "guest" && x.t === "hello") { delete x.rules; delete x.held; } return x; } });
   assert.deepEqual(old.host.stops, [DIFFERENT]);
   assert.ok(!old.host.m);
 });
