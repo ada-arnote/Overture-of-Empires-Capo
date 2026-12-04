@@ -145,6 +145,23 @@ test("desktop: packs pass through, with get's progress; the web has none", async
   assert.equal(webBridge(fakeWeb().env).packs, undefined);
 });
 
+test("desktop: prefs pass through; the web has none and its can does not name them", async () => {
+  const d = fakeShell(["info", "prefs.get", "prefs.set"]), calls = [];
+  d.host.bridge.prefs = {
+    get: async (name) => { calls.push(["get", name]); return null; },
+    set: async (name, data) => { calls.push(["set", name, data]); return { ok: true, data }; },
+  };
+  const b = makeBridge(d.host);
+  assert.equal(await b.prefs.get("look"), null);
+  assert.deepEqual(await b.prefs.set("look", { format: "overture-look" }), { ok: true, data: { format: "overture-look" } });
+  assert.deepEqual(calls, [["get", "look"], ["set", "look", { format: "overture-look" }]]);
+  assert.ok(Object.isFrozen(b.prefs));
+  assert.equal(makeBridge(fakeShell().host).prefs, undefined);
+  const w = webBridge(fakeWeb().env);
+  assert.equal(w.prefs, undefined);
+  assert.equal((await w.info()).can.some((c) => c.startsWith("prefs")), false);
+});
+
 test("web: info says what the browser does, and no list or remove", async () => {
   const b = webBridge(fakeWeb().env);
   assert.deepEqual(await b.info(), { kind: "web", version: VERSION, can: ["info", "saves.write", "saves.read"] });
