@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XNKrwDpZBszrWvN3pN6FfSqJxr6FmS5sMYk96urP4S0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xSXXTsr5X5/EFTVGW6ZaTGcbVIQ13gYrb/wrOpbcpX8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Grain and Glass · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4379,7 +4379,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "debeb32d";
+const BUILD = "472ac842";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7291,7 +7291,8 @@ function createTable(G) {
     let move;
     if (T.demo) move = G.choose(T.match.position, dice, "easy");
     else {
-      const t = G.thinking(T.match.position, dice, T.kinds[T.match.turn]);
+      // rules shelf: a game at an older version is played by the bot frozen beside its rules (src/shelf, game.frozen.bot)
+      const t = (T.match.game.frozen?.bot || G).thinking(T.match.position, dice, T.kinds[T.match.turn]);
       for (let slice = performance.now(); ;) {
         const s = t.next();
         if (s.done) { move = s.value; break; }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HavvPGSJSB0mnjWTXJoBYym7BD/x7TAufBap8t/P0Os='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7wJJ+nPLyNScJU1+Z/k1eYiIu3o49Aib4JYiLl9sCEg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The stacking game (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1186,17 +1186,577 @@ const towersOf = (p) => p.cells.flatMap((c, i) => (c.length > 1 ? [i] : []));
 
 $x.KINDS = KINDS; $x.LODE = LODE; $x.WARDEN = WARDEN; $x.COURIER = COURIER; $x.SLINGER = SLINGER; $x.PEBBLE = PEBBLE; $x.COUNT = COUNT; $x.SMALL = SMALL; $x.RADIUS = RADIUS; $x.TALLEST = TALLEST; $x.LODE_TOP = LODE_TOP; $x.QUIET = QUIET; $x.LONGEST = LONGEST; $x.FIRST = FIRST; $x.firstOf = firstOf; $x.PLACE_LEAST = PLACE_LEAST; $x.DIRS = DIRS; $x.FORWARD = FORWARD; $x.LAYOUTS = LAYOUTS; $x.LAYOUTS_SMALL = LAYOUTS_SMALL; $x.stoneOf = stoneOf; $x.ownerOf = ownerOf; $x.kindOf = kindOf; $x.sizeOf = sizeOf; $x.boardOf = boardOf; $x.stepsOf = stepsOf; $x.rowOf = rowOf; $x.cellAt = cellAt; $x.nameOf = nameOf; $x.sideOf = sideOf; $x.homeOf = homeOf; $x.topOf = topOf; $x.lodeOf = lodeOf; $x.reachOf = reachOf; $x.rawMoves = rawMoves; $x.threatened = threatened; $x.hasMove = hasMove; $x.legalOf = legalOf; $x.make = make; $x.countOf = countOf; $x.ruleOf = ruleOf; $x.stacking = stacking; $x.stonesOf = stonesOf; $x.setOf = setOf; $x.towersOf = towersOf;
 return $x; })({});
+$m[9] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Frozen copy of stacking rules version 3 from v0.10.13 (src/games/stacking/search.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// The stacking game's search: its own flat position (three tiers a cell in one typed array) with make and unmake, the
+// same moves as rules.js (the tests compare them on many positions), and an alpha-beta search held to a count of
+// positions looked at, never to time, so the same position and seed give the same move on any device, in a worker or not.
+// Whole numbers only. A move here is a number: kind of move (3 bits), from, to, and a stone kind or a direction.
+const { FIRST, FORWARD, LODE, LONGEST, QUIET, WARDEN, COURIER, SLINGER, PEBBLE, stepsOf } = $m[6];
+
+const MOVE = 0, STRIKE = 1, SLING = 2, TOPPLE = 3, DROP = 4, SWAP = 5;
+const code = (t, from, to, x = 0) => t | (from << 3) | (to << 10) | (x << 17);
+const typeOf = (m) => m & 7, fromOf = (m) => (m >> 3) & 127, toOf = (m) => (m >> 10) & 127, xOf = (m) => (m >> 17) & 7;
+const WIN = 1000000;
+/** A stone on the board is worth this much, by kind; height and place add to it. */
+const WORTH = [0, 30, 44, 40, 14];
+const BUSY = 2400; // more steps a search may go below its root than this, and it stops going deeper
+
+/** A small seeded stream, for the hash keys and for ties. */
+function stream(seed) {
+  let a = seed >>> 0 || 0x9e3779b9;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return (t ^ (t >>> 14)) >>> 0; };
+}
+const KEYS = new Map();
+function keysOf(n) {
+  if (KEYS.has(n)) return KEYS.get(n);
+  const r = stream(0x51ac), k = { stone: Uint32Array.from({ length: n * 30 }, r), pouch: Uint32Array.from({ length: 10 * 16 }, r), seat: r(), south: r() };
+  KEYS.set(n, k);
+  return k;
+}
+const near2 = new Map();
+/** For each cell, the cells one or two steps away. */
+function ringsOf(size) {
+  if (near2.has(size)) return near2.get(size);
+  const step = stepsOf(size), out = step.map((_, i) => { const s = new Set(); for (const a of step[i]) if (a >= 0) { s.add(a); for (const b of step[a]) if (b >= 0 && b !== i) s.add(b); } return Int16Array.from(s); });
+  near2.set(size, out);
+  return out;
+}
+
+/** The flat position, from a position of rules.js (in play, not in free placement). */
+function flat(p) {
+  const size = p.size || 4, steps = stepsOf(size), n = steps.length, f = {
+    n, size, step: Int16Array.from(steps.flat()), st: new Int8Array(n * 3).fill(-1), h: new Int8Array(n), pouch: new Int8Array(10), rows: Int8Array.from(steps.map((_, i) => rowAt(size, i))),
+    seat: p.seat, south: p.south, ply: p.ply, began: p.began || 0, quiet: p.quiet, swapped: p.swapped ? 1 : 0, lode: [-1, -1], hash: 0,
+    swap: !!p.rule.swap, drops: p.rule.drops !== false, topple: p.rule.topple !== false, limit: p.rule.limit || 0, goal: p.goal ? [p.goal.seat, p.goal.turns] : null,
+    keys: keysOf(n), rings: ringsOf(size), undo: [], forward: 0,
+  };
+  p.cells.forEach((c, i) => c.forEach((st) => push(f, i, st)));
+  for (let k = 0; k < 10; k++) { f.pouch[k] = p.pouch[k >= 5 ? 1 : 0][k % 5]; f.hash ^= f.keys.pouch[k * 16 + f.pouch[k]]; }
+  if (f.seat) f.hash ^= f.keys.seat;
+  if (f.south) f.hash ^= f.keys.south;
+  return f;
+}
+const ROWS = new Map();
+function rowAt(size, i) {
+  if (!ROWS.has(size)) { const cells = []; for (let q = -size; q <= size; q++) for (let r = Math.max(-size, -q - size); r <= Math.min(size, -q + size); r++) cells.push(r); ROWS.set(size, cells); }
+  return ROWS.get(size)[i];
+}
+function push(f, i, v) {
+  const k = i * 3 + f.h[i];
+  f.st[k] = v; f.h[i]++;
+  f.hash ^= f.keys.stone[k * 10 + v];
+  if (v % 5 === LODE) f.lode[v >= 5 ? 1 : 0] = i;
+}
+function pop(f, i) {
+  f.h[i]--;
+  const k = i * 3 + f.h[i], v = f.st[k];
+  f.st[k] = -1;
+  f.hash ^= f.keys.stone[k * 10 + v];
+  return v;
+}
+function pouchAdd(f, k, d) { f.hash ^= f.keys.pouch[k * 16 + f.pouch[k]]; f.pouch[k] += d; f.hash ^= f.keys.pouch[k * 16 + f.pouch[k]]; }
+const top = (f, i) => f.st[i * 3 + f.h[i] - 1];
+const own = (v) => (v >= 5 ? 1 : 0);
+const fwd = (f, s) => (s === f.south ? FORWARD.south : FORWARD.north);
+
+function canLand(f, j, tier, kind) {
+  const H = f.h[j];
+  if (!H) return true;
+  const k = top(f, j) % 5;
+  if (k === LODE || k === WARDEN || kind === WARDEN) return false;
+  return H + 1 <= 3 && H <= tier && (kind !== LODE || H + 1 <= 2);
+}
+function canStrike(f, j, tier, kind, s) {
+  const H = f.h[j];
+  if (!H || own(top(f, j)) === s || H > tier + 1) return false;
+  if (kind === LODE) return H <= 2;
+  if (kind === WARDEN) return H === 1;
+  return true;
+}
+/** Can seat `by` strike the top stone of cell `at`? Looks outward from the cell: the first stone each way. */
+function attacked(f, at, by) {
+  const H = f.h[at], step = f.step;
+  if (!H) return false;
+  for (let d = 0; d < 6; d++) {
+    let j = at;
+    for (let k = 1; k <= 4; k++) {
+      j = step[j * 6 + d];
+      if (j < 0) break;
+      const t = f.h[j];
+      if (!t) continue;
+      const v = top(f, j);
+      if (own(v) === by && H <= t + 1) {
+        const kind = v % 5;
+        if (kind === COURIER || kind === SLINGER) { if (k <= t + 1) return true; }
+        else if (k === 1) {
+          if (kind === PEBBLE) { const back = (d + 3) % 6, w = fwd(f, by); if (w[0] === back || w[1] === back) return true; }
+          else if (kind === LODE) { if (H <= 2) return true; }
+          else if (H === 1) return true; // a Warden
+        }
+      }
+      break;
+    }
+  }
+  return false;
+}
+const inDanger = (f, s) => f.lode[s] >= 0 && attacked(f, f.lode[s], 1 - s);
+
+/** Every move of the seat to move before the Lodestone rule, into `out` from `n`; returns the new length. `loud` only strikes and slings. */
+function moves(f, out, n = 0, loud = false) {
+  const s = f.seat, step = f.step, N = f.n;
+  for (let i = 0; i < N; i++) {
+    const H = f.h[i];
+    if (!H) continue;
+    const v = top(f, i);
+    if (own(v) !== s) continue;
+    const kind = v % 5;
+    if (kind === COURIER || kind === SLINGER) {
+      for (let d = 0; d < 6; d++) {
+        let j = i;
+        for (let k = 0; k <= H; k++) {
+          j = step[j * 6 + d];
+          if (j < 0) break;
+          const there = f.h[j];
+          if (kind === COURIER) {
+            if (!loud && canLand(f, j, H, kind)) out[n++] = code(MOVE, i, j);
+            if (there && top(f, j) % 5 !== LODE && canStrike(f, j, H, kind, s)) out[n++] = code(STRIKE, i, j);
+            if (there) break;
+            continue;
+          }
+          if (k === 0 && !loud && canLand(f, j, H, kind)) out[n++] = code(MOVE, i, j);
+          if (there) { if (top(f, j) % 5 !== LODE && canStrike(f, j, H, kind, s)) out[n++] = code(SLING, i, j); break; }
+        }
+      }
+    } else {
+      const dirs = kind === PEBBLE ? fwd(f, s) : null;
+      for (let e = 0; e < (dirs ? 2 : 6); e++) {
+        const d = dirs ? dirs[e] : e, j = step[i * 6 + d];
+        if (j < 0) continue;
+        if (!loud && canLand(f, j, H, kind)) out[n++] = code(MOVE, i, j);
+        if (f.h[j] && top(f, j) % 5 !== LODE && canStrike(f, j, H, kind, s)) out[n++] = code(STRIKE, i, j);
+      }
+    }
+    if (loud || !f.topple) continue;
+    for (let d = 0; d < 6; d++) {
+      const j = step[i * 6 + d];
+      if (j < 0 || !f.h[j]) continue;
+      const t = top(f, j);
+      if (own(t) === s || t % 5 === WARDEN || f.h[j] > H) continue;
+      const b = step[j * 6 + d];
+      if (b >= 0 && canLand(f, b, 3, t % 5 === LODE ? LODE : PEBBLE)) out[n++] = code(TOPPLE, i, j, d);
+    }
+  }
+  if (loud) return n;
+  const base = s * 5;
+  if (f.drops && (f.pouch[base + 1] | f.pouch[base + 2] | f.pouch[base + 3] | f.pouch[base + 4])) {
+    const rival = f.lode[1 - s];
+    for (let j = 0; j < N; j++) {
+      if (f.h[j]) continue;
+      let mine = false, near = false;
+      for (let d = 0; d < 6; d++) { const m = step[j * 6 + d]; if (m < 0) continue; if (m === rival) near = true; if (f.h[m] && own(top(f, m)) === s) mine = true; }
+      if (!mine || near) continue;
+      for (let k = 1; k < 5; k++) if (f.pouch[base + k] > 0) out[n++] = code(DROP, 0, j, k);
+    }
+  }
+  if (f.ply === f.began + 1 && f.swap && !f.swapped) out[n++] = code(SWAP, 0, 0);
+  return n;
+}
+
+/** Make a move; unmake takes the last one back. */
+function make(f, m) {
+  const t = typeOf(m), from = fromOf(m), to = toOf(m), x = xOf(m), s = f.seat;
+  const rec = [m, f.quiet, f.lode[0], f.lode[1], -1];
+  let loud = false;
+  if (t === MOVE) push(f, to, pop(f, from));
+  else if (t === STRIKE) { const v = pop(f, from), struck = pop(f, to); push(f, to, v); pouchAdd(f, s * 5 + (struck % 5), 1); rec[4] = struck; loud = true; }
+  else if (t === SLING) { const struck = pop(f, to); pouchAdd(f, s * 5 + (struck % 5), 1); rec[4] = struck; loud = true; }
+  else if (t === TOPPLE) { const v = pop(f, to); push(f, f.step[to * 6 + x], v); rec[4] = v; loud = true; }
+  else if (t === DROP) { pouchAdd(f, s * 5 + x, -1); push(f, to, s * 5 + x); }
+  else swapSides(f);
+  f.quiet = loud ? 0 : f.quiet + 1;
+  f.ply++;
+  f.seat = 1 - s;
+  f.hash ^= f.keys.seat;
+  f.undo.push(rec);
+}
+function swapSides(f) {
+  for (let i = 0; i < f.n * 3; i++) if (f.st[i] >= 0) { f.hash ^= f.keys.stone[i * 10 + f.st[i]]; f.st[i] = (f.st[i] + 5) % 10; f.hash ^= f.keys.stone[i * 10 + f.st[i]]; }
+  for (let k = 0; k < 5; k++) { const a = f.pouch[k], b = f.pouch[k + 5]; pouchAdd(f, k, b - a); pouchAdd(f, k + 5, a - b); }
+  f.south = 1 - f.south; f.hash ^= f.keys.south;
+  f.swapped ^= 1;
+  f.lode = [f.lode[1], f.lode[0]];
+}
+function unmake(f) {
+  const [m, quiet, l0, l1, extra] = f.undo.pop(), t = typeOf(m), from = fromOf(m), to = toOf(m), x = xOf(m);
+  f.seat = 1 - f.seat; f.hash ^= f.keys.seat;
+  f.ply--; f.quiet = quiet;
+  const s = f.seat;
+  if (t === MOVE) push(f, from, pop(f, to));
+  else if (t === STRIKE) { const v = pop(f, to); push(f, to, extra); push(f, from, v); pouchAdd(f, s * 5 + (extra % 5), -1); }
+  else if (t === SLING) { push(f, to, extra); pouchAdd(f, s * 5 + (extra % 5), -1); }
+  else if (t === TOPPLE) push(f, to, pop(f, f.step[to * 6 + x]));
+  else if (t === DROP) { pop(f, to); pouchAdd(f, s * 5 + x, 1); }
+  else swapSides(f);
+  f.lode[0] = l0; f.lode[1] = l1;
+}
+/** The legal moves of the seat to move: its own Lodestone is safe after each. */
+function legal(f) {
+  const buf = new Int32Array(512), n = moves(f, buf), out = [], s = f.seat;
+  for (let k = 0; k < n; k++) { make(f, buf[k]); if (!inDanger(f, s)) out.push(buf[k]); unmake(f); }
+  return out;
+}
+/** A move as rules.js writes it. */
+function moveOf(f, m) {
+  const t = typeOf(m), from = fromOf(m), to = toOf(m), x = xOf(m);
+  if (t === MOVE) return { do: "move", from, to };
+  if (t === STRIKE) return { do: "strike", from, to };
+  if (t === SLING) return { do: "sling", from, to };
+  if (t === TOPPLE) return { do: "topple", from, to };
+  if (t === DROP) return { do: "drop", kind: x, to };
+  return { do: "swap" };
+}
+
+/** How the board stands for the seat to move. */
+function evaluate(f) {
+  const s = f.seat, N = f.n, size = f.size;
+  let v = 0;
+  for (let i = 0; i < N; i++) {
+    const H = f.h[i];
+    for (let k = 0; k < H; k++) {
+      const st = f.st[i * 3 + k], kind = st % 5, mine = own(st) === s ? 1 : -1, last = k === H - 1;
+      let w = WORTH[kind] - (last ? 0 : 7);
+      if (last && kind !== LODE) w += 5 * k; // height is reach
+      if (kind === PEBBLE) { const r = f.rows[i]; w += Math.max(0, own(st) === f.south ? size - 2 - r : r + size - 2) * 2; }
+      v += mine * w;
+    }
+  }
+  for (let k = 1; k < 5; k++) v += (f.pouch[s * 5 + k] - f.pouch[(1 - s) * 5 + k]) * ((WORTH[k] * 4) / 5 | 0);
+  for (let t = 0; t < 2; t++) v += (t === s ? 1 : -1) * guard(f, t);
+  if (f.limit) { // the count at the limit: tiers topped, worth more as it nears
+    const left = f.limit * 2 - (f.ply - f.began);
+    let c = s === 0 ? FIRST[f.size] : -FIRST[f.size];
+    for (let i = 0; i < N; i++) if (f.h[i]) c += (own(top(f, i)) === s ? 1 : -1) * f.h[i];
+    v += c * (left < 12 ? 24 : left < 30 ? 10 : 4);
+  }
+  return v;
+}
+/** The weights of a Lodestone's safety: a rival stone beside it and close by (and per tier), room to step, no room, one way out, open now. */
+const TUNE = { beside: 6, close: 4, tall: 2, room: 6, shut: 30, one: 12, open: 40 };
+/** A Lodestone's safety, for its own seat: room to step to, friends beside it, rival stones close by, and whether it is open now. */
+function guard(f, t) {
+  const at = f.lode[t];
+  if (at < 0) return 0;
+  const step = f.step, tier = f.h[at];
+  let v = 0, room = 0;
+  for (let d = 0; d < 6; d++) {
+    const m = step[at * 6 + d];
+    if (m < 0) { v -= 3; continue; } // the edge hems it in
+    if (!f.h[m]) { v += 2; if (!attacked0(f, m, 1 - t, at)) room++; continue; }
+    const x = top(f, m);
+    v += own(x) === t ? 3 : -TUNE.beside;
+    if (own(x) !== t && f.h[m] <= tier + 1 && (f.h[m] <= 2) && x % 5 !== LODE) room++; // it could strike its way out
+  }
+  for (const m of f.rings[at]) if (f.h[m] && own(top(f, m)) !== t) v -= TUNE.close + TUNE.tall * f.h[m]; // rival stones close in
+  v += room * TUNE.room - (room === 0 ? TUNE.shut : room === 1 ? TUNE.one : 0);
+  if (attacked(f, at, 1 - t)) v -= TUNE.open;
+  return v;
+}
+/** Would seat `by` strike an empty cell if the Lodestone of the other seat stood there (stepping from `from`)? */
+function attacked0(f, m, by, from) {
+  const k = m * 3;
+  f.st[k] = (1 - by) * 5; f.h[m] = 1;
+  const lift = f.h[from], hidden = f.st[from * 3 + lift - 1]; // the Lodestone leaves its cell, which may open a line
+  f.h[from] = lift - 1; f.st[from * 3 + lift - 1] = -1;
+  const hit = attacked(f, m, by);
+  f.h[from] = lift; f.st[from * 3 + lift - 1] = hidden;
+  f.st[k] = -1; f.h[m] = 0;
+  return hit;
+}
+
+/** Has the game ended here? Its score for the seat to move, or null. */
+function ended(f) {
+  const played = f.ply - f.began;
+  if (f.goal && f.seat === f.goal[0] && played >= f.goal[1] * 2) return -WIN + 500;
+  if (f.quiet >= QUIET) return 0;
+  if (f.limit && played >= f.limit * 2) {
+    let c = f.seat === 0 ? FIRST[f.size] : -FIRST[f.size], held = 0; // the first player's addition; a tie goes to the side holding more stones
+    for (let i = 0; i < f.n; i++) { if (f.h[i]) c += (own(top(f, i)) === f.seat ? 1 : -1) * f.h[i]; for (let k = 0; k < f.h[i]; k++) held += own(f.st[i * 3 + k]) === f.seat ? 1 : -1; }
+    for (let k = 0; k < 5; k++) held += f.pouch[f.seat * 5 + k] - f.pouch[(1 - f.seat) * 5 + k];
+    const lead = c || held;
+    return lead > 0 ? WIN - 500 : lead < 0 ? -WIN + 500 : 0;
+  }
+  if (played >= LONGEST) return 0;
+  return null;
+}
+
+/**
+ * Search the flat position. o: { budget (positions to look at), depth (deepest, plies), table (keep seen positions),
+ * noise (added to each root move's score, for the easy steps), seed }. Returns { move, score, depth, nodes, rank }.
+ * A generator: it pauses after each move at the root, so a page without a worker can draw between them.
+ */
+function* thinking(f, o = {}) {
+  const budget = o.budget ?? 4000, most = o.depth ?? 64, rnd = stream((o.seed ?? 1) >>> 0), size = 1 << 16;
+  const tKey = o.table ? new Uint32Array(size) : null, tData = o.table ? new Int32Array(size * 3) : null;
+  const bufs = Array.from({ length: 96 }, () => new Int32Array(512)), killers = new Int32Array(96 * 2).fill(-1);
+  let nodes = 0, out = false;
+  const kindAt = (i) => (f.h[i] ? top(f, i) % 5 : -1);
+  /** Strikes first, the best stone taken by the least; then topples, the remembered move, the killers, and the rest. */
+  function order(buf, n, ply, hint) {
+    const score = new Int32Array(n);
+    for (let k = 0; k < n; k++) {
+      const m = buf[k], t = typeOf(m);
+      let v = 0;
+      if (m === hint) v = 1e6;
+      else if (t === STRIKE || t === SLING) v = 1e5 + WORTH[kindAt(toOf(m))] * 16 - WORTH[kindAt(fromOf(m))];
+      else if (t === TOPPLE) v = 9e4;
+      else if (m === killers[ply * 2] || m === killers[ply * 2 + 1]) v = 8e4;
+      else if (t === DROP) v = 100 + xOf(m);
+      else if (t === MOVE && f.h[toOf(m)]) v = 300; // a climb
+      score[k] = v;
+    }
+    for (let a = 1; a < n; a++) { const m = buf[a], v = score[a]; let b = a - 1; while (b >= 0 && score[b] < v) { buf[b + 1] = buf[b]; score[b + 1] = score[b]; b--; } buf[b + 1] = m; score[b + 1] = v; }
+  }
+  function quiet(alpha, beta, ply, q) {
+    const stand = evaluate(f);
+    if (stand >= beta || q >= 4 || ply >= 90) return stand;
+    if (stand > alpha) alpha = stand;
+    const buf = bufs[ply], n = moves(f, buf, 0, true), s = f.seat;
+    let best = stand;
+    order(buf, n, ply, -1);
+    for (let k = 0; k < n; k++) {
+      make(f, buf[k]);
+      if (inDanger(f, s)) { unmake(f); continue; }
+      nodes++;
+      const v = -quiet(-beta, -alpha, ply + 1, q + 1);
+      unmake(f);
+      if (v > best) best = v;
+      if (v >= beta) return v;
+      if (v > alpha) alpha = v;
+    }
+    return best;
+  }
+  function search(depth, alpha, beta, ply, ext) {
+    if (nodes >= budget) { out = true; return 0; }
+    const done = ended(f);
+    if (done !== null) return done;
+    if (depth <= 0 || ply >= 80) return quiet(alpha, beta, ply, 0);
+    const slot = tKey ? f.hash & (size - 1) : 0;
+    let hint = -1;
+    if (tKey && tKey[slot] === (f.hash ^ (f.quiet << 20)) >>> 0) {
+      const d = tData[slot * 3], v = tData[slot * 3 + 1], flag = d & 3;
+      hint = tData[slot * 3 + 2];
+      if (d >> 2 >= depth && Math.abs(v) < WIN - 2000) { if (flag === 0 || (flag === 1 && v >= beta) || (flag === 2 && v <= alpha)) return v; }
+    }
+    const buf = bufs[ply], n = moves(f, buf), s = f.seat, a0 = alpha;
+    order(buf, n, ply, hint);
+    let best = -WIN * 2, bestMove = -1, count = 0;
+    const held = o.reduce && inDanger(f, s); // no shortcuts while our own Lodestone is open
+    for (let k = 0; k < n; k++) {
+      const m = buf[k];
+      make(f, m);
+      if (inDanger(f, s)) { unmake(f); continue; }
+      count++; nodes++;
+      const check = ext < 3 && inDanger(f, 1 - s) ? 1 : 0; // a move that opens the rival Lodestone is looked at one step deeper
+      let v;
+      if (o.reduce && count > 1) { // the strongest step: later moves first with a narrow window, quiet late ones a step or two shallower, again in full if they surprise
+        const t = typeOf(m), cut = !held && !check && depth >= 3 && count > 3 && (t === MOVE || t === DROP) && m !== killers[ply * 2] && m !== killers[ply * 2 + 1] ? (count > 10 ? 2 : 1) : 0;
+        v = -search(depth - 1 + check - cut, -alpha - 1, -alpha, ply + 1, ext + check);
+        if (!out && v > alpha && (cut || v < beta)) v = -search(depth - 1 + check, -beta, -alpha, ply + 1, ext + check);
+      } else v = -search(depth - 1 + check, -beta, -alpha, ply + 1, ext + check);
+      unmake(f);
+      if (out) return 0;
+      if (v > best) { best = v; bestMove = m; }
+      if (v > alpha) alpha = v;
+      if (alpha >= beta) { if (typeOf(m) === MOVE || typeOf(m) === DROP) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = m; } break; }
+    }
+    if (!count) return -WIN + ply; // no legal move: lost, and sooner is worse
+    if (tKey) { tKey[slot] = (f.hash ^ (f.quiet << 20)) >>> 0; tData[slot * 3] = (depth << 2) | (best <= a0 ? 2 : best >= beta ? 1 : 0); tData[slot * 3 + 1] = best; tData[slot * 3 + 2] = bestMove; }
+    return best;
+  }
+  // the root: every legal move, in a seeded order so equal moves vary from game to game
+  const all = legal(f);
+  if (!all.length) return { move: -1, score: -WIN, depth: 0, nodes: 0, line: [] };
+  for (let k = all.length - 1; k > 0; k--) { const j = rnd() % (k + 1); [all[k], all[j]] = [all[j], all[k]]; }
+  const noise = all.map(() => (o.noise ? rnd() % (o.noise + 1) : 0));
+  let rank = all.map((m, k) => ({ m, v: 0, k })), best = rank[0], reached = 0;
+  for (let depth = 1; depth <= most && depth <= 64; depth++) {
+    let alpha = -WIN * 2;
+    const done = [];
+    const prev = depth > 1 ? rank : null;
+    if (depth === 1) { const b = new Int32Array(all), n = all.length; order(b, n, 0, -1); rank = Array.from(b.subarray(0, n), (m) => rank.find((r) => r.m === m)); }
+    for (const r of rank) {
+      make(f, r.m);
+      nodes++;
+      const check = inDanger(f, f.seat) ? 1 : 0;
+      const v = -search(depth - 1 + check, -WIN * 2, o.noise ? WIN * 2 : -alpha, 1, check);
+      unmake(f);
+      if (out) break;
+      r.v = (done.length && !o.noise && v <= alpha ? Math.min(v, alpha - 1) : v) + noise[r.k]; // a move no better than the best so far is known only to be no better
+      done.push(r);
+      if (r.v > alpha) alpha = r.v;
+      yield;
+    }
+    if (out) { // a part-searched depth: a move that beat the last best at this depth is taken
+      const top1 = done.reduce((a, r) => (r.v > a.v ? r : a), done[0]);
+      if (prev && top1 && top1 !== done[0]) best = top1;
+      break;
+    }
+    rank = done.sort((a, b) => b.v - a.v || a.k - b.k);
+    best = rank[0];
+    reached = depth;
+    if (Math.abs(best.v) >= WIN - 2000 || nodes >= budget) break;
+    if (nodes * 4 > budget * 3) break; // the next depth would not finish
+  }
+  return { move: best.m, score: best.v, depth: reached, nodes, rank: rank.map((r) => [r.m, r.v]) };
+}
+function think(f, o) {
+  const t = thinking(f, o);
+  for (;;) { const s = t.next(); if (s.done) return s.value; }
+}
+
+$x.MOVE = MOVE; $x.STRIKE = STRIKE; $x.SLING = SLING; $x.TOPPLE = TOPPLE; $x.DROP = DROP; $x.SWAP = SWAP; $x.WIN = WIN; $x.WORTH = WORTH; $x.flat = flat; $x.attacked = attacked; $x.inDanger = inDanger; $x.moves = moves; $x.make = make; $x.unmake = unmake; $x.legal = legal; $x.moveOf = moveOf; $x.evaluate = evaluate; $x.TUNE = TUNE; $x.thinking = thinking; $x.think = think;
+return $x; })({});
+$m[8] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Frozen copy of stacking rules version 3 from v0.10.13 (src/games/stacking/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// Bots for the stacking game, in five steps, on the search in search.js. Each step is held to a count of positions it may
+// look at, never to time, so a bot's move is the same on any device and in a worker or not:
+//   1 easy: one move ahead, with noise. 2: two moves ahead. 3 normal: a search to 3,000 positions, strikes and threats first.
+//   4 hard: 20,000 positions and a table of positions seen. 5 strongest: 80,000 positions.
+// A move that opens the rival Lodestone is always looked at one step deeper, so a trap in two is not missed from step 3 up.
+// Also here: free placement (by a plain plan), a hint that says why, and a review of a finished game.
+const { createMatch } = $m[1];
+const { KINDS, LODE, PLACE_LEAST, WARDEN, boardOf, hasMove, kindOf, legalOf, lodeOf, make, nameOf, sizeOf, stacking, stepsOf, threatened, topOf } = $m[6];
+const { WIN, flat, legal, make: makeFlat, moveOf, thinking: searching } = $m[9];
+
+const TIERS = ["easy", "normal", "hard", "master"];
+/** What each step may look at. gentle is the lesson's bot: one move ahead, very loose. */
+const STEPS = {
+  gentle: { depth: 1, noise: 240 }, easy: { depth: 1, noise: 30 }, two: { depth: 2, budget: 1e9 },
+  normal: { budget: 8000 }, hard: { budget: 20000, table: true }, master: { budget: 80000, table: true, reduce: true },
+};
+const STEP_OF = { gentle: 1, easy: 1, two: 2, normal: 3, hard: 4, master: 5 };
+
+/** Free placement by a plain plan: the Lodestone at the back with the Warden beside it, Pebbles in front, the rest between. */
+function placing(p, dice) {
+  const s = p.seat, all = legalOf(p), size = sizeOf(p), keep = size === 3 ? 1 : 2, left = p.hand[s].reduce((a, b) => a + b, 0);
+  if (p.placed[s] >= PLACE_LEAST && left <= keep) return all.find((m) => m.do === "stop");
+  const lode = lodeOf(p, s), step = stepsOf(size), cells = boardOf(size).cells;
+  let best = -Infinity, pick = all[0];
+  for (const m of all) {
+    if (m.do !== "place") continue;
+    const [q, r] = cells[m.to], depth = size - Math.abs(r); // 0 on the back row
+    const want = [0, 0, 1, 1, 2][m.kind], first = [50, 30, 8, 12, 16][m.kind];
+    let v = first - 12 * Math.abs(depth - want) + dice.below(7);
+    if (lode >= 0 && step[m.to].includes(lode)) v += m.kind === WARDEN ? 24 : 6;
+    if (m.kind === LODE) v -= Math.abs(2 * q + r) * 2; // near the middle
+    if (v > best) { best = v; pick = m; }
+  }
+  return pick;
+}
+
+/** The search's settings for a step, and its seed, drawn from the dice before anything else so both ways of thinking draw alike. */
+const askOf = (tier, dice) => ({ ...(STEPS[tier] || STEPS.normal), seed: dice.below(0x40000000) });
+
+/** Thinks in parts, so a page can draw between them; returns the chosen move. */
+function* thinking(p, dice, tier = "normal") {
+  if (p.phase === "place") return placing(p, dice);
+  return yield* deciding(p, askOf(tier, dice));
+}
+/** The search's choice for settings already drawn: the same here and in a worker. */
+function* deciding(p, o) {
+  const f = flat(p), r = yield* searching(f, o);
+  return r.move < 0 ? legalOf(p)[0] : moveOf(f, r.move);
+}
+function choose(p, dice, tier) {
+  const t = thinking(p, dice, tier);
+  for (;;) { const s = t.next(); if (s.done) return s.value; }
+}
+
+/** A move as the search writes it, found in the flat position's list. */
+function codeOf(f, m) {
+  const want = JSON.stringify(m);
+  return legal(f).find((c) => JSON.stringify(moveOf(f, c)) === want) ?? -1;
+}
+/** Plies to a trap, from a search's score, or 0. */
+const trapIn = (v) => (v >= WIN - 2000 ? WIN - v : 0);
+
+/** Why a move is good, in one sentence, for a hint. */
+function why(p, m, score = 0) {
+  const s = p.seat, q = make(p, m).position, kind = (st) => KINDS[kindOf(st)], at = (i) => nameOf(p, i), plies = trapIn(score);
+  if (m.do !== "swap" && !hasMove(q)) return "It traps the rival Lodestone: they have no legal move left.";
+  if (plies) return `It leads to a trap in ${(plies + 1) >> 1} of your turns, whatever they do.`;
+  if (score <= -WIN + 2000) return "Every move loses against best play; this one holds out longest.";
+  const parts = [];
+  if (threatened(p, s)) parts.push("your Lodestone is open, and this makes it safe");
+  if (m.do === "strike" || m.do === "sling") parts.push(`it takes their ${kind(topOf(p, m.to))} on ${at(m.to)}`);
+  else if (m.do === "topple") parts.push(`it knocks their ${kind(topOf(p, m.to))} off ${at(m.to)}`);
+  else if (m.do === "drop") parts.push(`it brings a ${KINDS[m.kind]} back from your pouch`);
+  else if (m.do === "move" && p.cells[m.to].length) parts.push(`it climbs to tier ${p.cells[m.to].length + 1}, so its reach grows`);
+  else if (m.do === "swap") parts.push("the side that moved first stands better");
+  if (threatened(q, 1 - s)) parts.push("it puts the rival Lodestone in reach, so they must answer");
+  if (!parts.length) return "Nothing to take this turn; this is the bot's best by its count of the board.";
+  const text = parts.join(", and ");
+  return `${text[0].toUpperCase()}${text.slice(1)}.`;
+}
+
+/** A hint for the seat to move: the normal bot's choice and why, or null in free placement. */
+function* hinting(p, seed = 1) {
+  if (p.phase === "place") return null;
+  const f = flat(p), r = yield* searching(f, { ...STEPS.normal, seed });
+  if (r.move < 0) return null;
+  const m = moveOf(f, r.move);
+  return { move: m, why: why(p, m, r.score) };
+}
+
+/**
+ * A review of a finished game: { seed, options, moves } and the seats played by people. Each of their moves is weighed by
+ * a short search; returns the three largest swings and every missed trap: [{ n (the move's number, from 1), seat, played,
+ * best, lost (points), trap (turns to a trap that was missed, or 0) }].
+ */
+function* reviewing(game, people = [0, 1], budget = 1500) {
+  const m = createMatch(stacking, { seed: game.seed, options: game.options }), out = [];
+  for (let n = 0; n < game.moves.length; n++) {
+    const p = m.position, mv = game.moves[n];
+    if (p.phase !== "place" && people.includes(p.seat) && mv.do !== "swap") {
+      const f = flat(p), r = yield* searching(f, { budget, table: true, seed: 7 }), played = codeOf(f, mv);
+      let got = r.score;
+      if (played >= 0 && played !== r.move) {
+        makeFlat(f, played);
+        const after = yield* searching(f, { budget, table: true, seed: 7 });
+        got = after.move < 0 ? (after.score <= -WIN ? WIN : 0) : -after.score;
+      }
+      const lost = Math.max(0, r.score - got), trap = trapIn(r.score) && !trapIn(got) ? (trapIn(r.score) + 1) >> 1 : 0;
+      if (lost > 0 || trap) out.push({ n: n + 1, seat: p.seat, played: mv, best: moveOf(flat(p), r.move), lost: Math.min(lost, 9999), trap });
+    }
+    m.play(mv);
+    yield;
+  }
+  const traps = out.filter((x) => x.trap), swings = out.filter((x) => !x.trap && x.lost >= 30).sort((a, b) => b.lost - a.lost || a.n - b.n).slice(0, 3);
+  return [...traps, ...swings].sort((a, b) => a.n - b.n);
+}
+const drain = (t) => { for (;;) { const s = t.next(); if (s.done) return s.value; } };
+
+$x.TIERS = TIERS; $x.STEPS = STEPS; $x.STEP_OF = STEP_OF; $x.askOf = askOf; $x.thinking = thinking; $x.deciding = deciding; $x.choose = choose; $x.why = why; $x.hinting = hinting; $x.reviewing = reviewing; $x.drain = drain;
+return $x; })({});
 $m[0] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The rules shelf for stacking: each older version, frozen (src/shelf/index.js). Made by node tools/manifest.mjs --freeze.
+// Each version also carries what was frozen beside its rules, as game.frozen: its bot, which plays an old game against
+// bots (site/table.js), and any other module of the game's own, such as inch's live engine (site/inchlive.js).
 const { shelve } = $m[1];
 const { stacking: v3 } = $m[6];
+const { STEPS: v3_bot_STEPS, STEP_OF: v3_bot_STEP_OF, TIERS: v3_bot_TIERS, askOf: v3_bot_askOf, choose: v3_bot_choose, deciding: v3_bot_deciding, drain: v3_bot_drain, hinting: v3_bot_hinting, reviewing: v3_bot_reviewing, thinking: v3_bot_thinking, why: v3_bot_why } = $m[8];
+const { DROP: v3_search_DROP, MOVE: v3_search_MOVE, SLING: v3_search_SLING, STRIKE: v3_search_STRIKE, SWAP: v3_search_SWAP, TOPPLE: v3_search_TOPPLE, TUNE: v3_search_TUNE, WIN: v3_search_WIN, WORTH: v3_search_WORTH, attacked: v3_search_attacked, evaluate: v3_search_evaluate, flat: v3_search_flat, inDanger: v3_search_inDanger, legal: v3_search_legal, make: v3_search_make, moveOf: v3_search_moveOf, moves: v3_search_moves, think: v3_search_think, thinking: v3_search_thinking, unmake: v3_search_unmake } = $m[9];
 
 const VERSIONS = shelve(v3);
+Object.defineProperty(v3, "frozen", { value: Object.freeze({ bot: Object.freeze({ STEPS: v3_bot_STEPS, STEP_OF: v3_bot_STEP_OF, TIERS: v3_bot_TIERS, askOf: v3_bot_askOf, choose: v3_bot_choose, deciding: v3_bot_deciding, drain: v3_bot_drain, hinting: v3_bot_hinting, reviewing: v3_bot_reviewing, thinking: v3_bot_thinking, why: v3_bot_why }), search: Object.freeze({ DROP: v3_search_DROP, MOVE: v3_search_MOVE, SLING: v3_search_SLING, STRIKE: v3_search_STRIKE, SWAP: v3_search_SWAP, TOPPLE: v3_search_TOPPLE, TUNE: v3_search_TUNE, WIN: v3_search_WIN, WORTH: v3_search_WORTH, attacked: v3_search_attacked, evaluate: v3_search_evaluate, flat: v3_search_flat, inDanger: v3_search_inDanger, legal: v3_search_legal, make: v3_search_make, moveOf: v3_search_moveOf, moves: v3_search_moves, think: v3_search_think, thinking: v3_search_thinking, unmake: v3_search_unmake }) }) });
 
 $x.VERSIONS = VERSIONS;
 return $x; })({});
-$m[9] = (($x) => {
+$m[11] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game (an early version; its name is not chosen yet). Two players on a hex board.
 // Stones climb onto stones up to three high. Only the top stone of a stack acts, and each tier above the first adds 1 to
@@ -1523,13 +2083,13 @@ const towersOf = (p) => p.cells.flatMap((c, i) => (c.length > 1 ? [i] : []));
 
 $x.KINDS = KINDS; $x.LODE = LODE; $x.WARDEN = WARDEN; $x.COURIER = COURIER; $x.SLINGER = SLINGER; $x.PEBBLE = PEBBLE; $x.COUNT = COUNT; $x.SMALL = SMALL; $x.RADIUS = RADIUS; $x.TALLEST = TALLEST; $x.LODE_TOP = LODE_TOP; $x.QUIET = QUIET; $x.LONGEST = LONGEST; $x.FIRST = FIRST; $x.firstOf = firstOf; $x.LAST = LAST; $x.lastOf = lastOf; $x.turnsOf = turnsOf; $x.PLACE_LEAST = PLACE_LEAST; $x.DIRS = DIRS; $x.FORWARD = FORWARD; $x.LAYOUTS = LAYOUTS; $x.LAYOUTS_SMALL = LAYOUTS_SMALL; $x.stoneOf = stoneOf; $x.ownerOf = ownerOf; $x.kindOf = kindOf; $x.sizeOf = sizeOf; $x.boardOf = boardOf; $x.stepsOf = stepsOf; $x.rowOf = rowOf; $x.cellAt = cellAt; $x.nameOf = nameOf; $x.sideOf = sideOf; $x.homeOf = homeOf; $x.topOf = topOf; $x.lodeOf = lodeOf; $x.reachOf = reachOf; $x.rawMoves = rawMoves; $x.threatened = threatened; $x.hasMove = hasMove; $x.legalOf = legalOf; $x.make = make; $x.countOf = countOf; $x.ruleOf = ruleOf; $x.stacking = stacking; $x.stonesOf = stonesOf; $x.setOf = setOf; $x.towersOf = towersOf;
 return $x; })({});
-$m[11] = (($x) => {
+$m[13] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game's search: its own flat position (three tiers a cell in one typed array) with make and unmake, the
 // same moves as rules.js (the tests compare them on many positions), and an alpha-beta search held to a count of
 // positions looked at, never to time, so the same position and seed give the same move on any device, in a worker or not.
 // Whole numbers only. A move here is a number: kind of move (3 bits), from, to, and a stone kind or a direction.
-const { FIRST, LAST, FORWARD, LODE, LONGEST, QUIET, WARDEN, COURIER, SLINGER, PEBBLE, stepsOf } = $m[9];
+const { FIRST, LAST, FORWARD, LODE, LONGEST, QUIET, WARDEN, COURIER, SLINGER, PEBBLE, stepsOf } = $m[11];
 
 const MOVE = 0, STRIKE = 1, SLING = 2, TOPPLE = 3, DROP = 4, SWAP = 5;
 const code = (t, from, to, x = 0) => t | (from << 3) | (to << 10) | (x << 17);
@@ -1954,7 +2514,7 @@ function think(f, o) {
 
 $x.MOVE = MOVE; $x.STRIKE = STRIKE; $x.SLING = SLING; $x.TOPPLE = TOPPLE; $x.DROP = DROP; $x.SWAP = SWAP; $x.WIN = WIN; $x.WORTH = WORTH; $x.flat = flat; $x.attacked = attacked; $x.inDanger = inDanger; $x.moves = moves; $x.make = make; $x.unmake = unmake; $x.legal = legal; $x.moveOf = moveOf; $x.evaluate = evaluate; $x.TUNE = TUNE; $x.thinking = thinking; $x.think = think;
 return $x; })({});
-$m[10] = (($x) => {
+$m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Bots for the stacking game, in five steps, on the search in search.js. Each step is held to a count of positions it may
 // look at, never to time, so a bot's move is the same on any device and in a worker or not:
@@ -1963,8 +2523,8 @@ $m[10] = (($x) => {
 // A move that opens the rival Lodestone is always looked at one step deeper, so a trap in two is not missed from step 3 up.
 // Also here: free placement (by a plain plan), a hint that says why, and a review of a finished game.
 const { createMatch } = $m[1];
-const { KINDS, LODE, PLACE_LEAST, WARDEN, boardOf, hasMove, kindOf, legalOf, lodeOf, make, nameOf, sizeOf, stacking, stepsOf, threatened, topOf } = $m[9];
-const { WIN, flat, legal, make: makeFlat, moveOf, thinking: searching } = $m[11];
+const { KINDS, LODE, PLACE_LEAST, WARDEN, boardOf, hasMove, kindOf, legalOf, lodeOf, make, nameOf, sizeOf, stacking, stepsOf, threatened, topOf } = $m[11];
+const { WIN, flat, legal, make: makeFlat, moveOf, thinking: searching } = $m[13];
 
 const TIERS = ["easy", "normal", "hard", "master"];
 /** What each step may look at. gentle is the lesson's bot: one move ahead, very loose. */
@@ -2076,7 +2636,7 @@ const drain = (t) => { for (;;) { const s = t.next(); if (s.done) return s.value
 
 $x.TIERS = TIERS; $x.STEPS = STEPS; $x.STEP_OF = STEP_OF; $x.askOf = askOf; $x.thinking = thinking; $x.deciding = deciding; $x.choose = choose; $x.why = why; $x.hinting = hinting; $x.reviewing = reviewing; $x.drain = drain;
 return $x; })({});
-$m[12] = (($x) => {
+$m[14] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game's first puzzles, on the small board: positions met in games between bots, each with exactly one first
 // move that traps the rival Lodestone in time, whatever they answer (the tests check it by trying every line). Each is the
@@ -2095,7 +2655,7 @@ const optionOf = (z) => ({ cells: z.cells, pouch: z.pouch, seat: z.seat, south: 
 
 $x.PUZZLES = PUZZLES; $x.optionOf = optionOf;
 return $x; })({});
-$m[14] = (($x) => {
+$m[16] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A whole game as a few hundred bytes, small enough for one chat message. Each move is stored as its place in the
 // list of legal moves, so a link cannot hold a move that is not allowed.
@@ -2207,7 +2767,7 @@ function compareGames(ours, theirs) {
 
 $x.packGame = packGame; $x.unpackGame = unpackGame; $x.compareGames = compareGames;
 return $x; })({});
-$m[17] = (($x) => {
+$m[19] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
 const LINE = "b88014f6840a865b08b5705f59e7acb1de0e8ce6f2fd62474849a1a774288969";
@@ -2233,14 +2793,14 @@ const SHELF = {
 
 $x.LINE = LINE; $x.RULES = RULES; $x.SHELF = SHELF;
 return $x; })({});
-$m[16] = (($x) => {
+$m[18] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The line this copy runs: one hash over the core and every game's rules, and for each game its version and rules hash.
 // Worked out at build time by node tools/manifest.mjs --gen, never in the browser, and read here from line.gen.js.
 // Live play compares the hash of the one game being played: two copies may differ in other games and still play this one.
 // A copy may also hold older versions of a game on its rules shelf (src/shelf, in line.gen.js's SHELF): each side sends every
 // version it holds, and a table not yet begun runs the newest both hold with the same hash (newestShared).
-const { LINE, RULES, SHELF } = $m[17];
+const { LINE, RULES, SHELF } = $m[19];
 const { shelved } = $m[1];
 
 const DIFFERENT = "You and your friend have different versions of this game. Update, then try again.";
@@ -2284,7 +2844,7 @@ function newestShared(ours, theirs) {
 
 $x.DIFFERENT = DIFFERENT; $x.OLDER = OLDER; $x.line = line; $x.rulesOf = rulesOf; $x.rulesDiffer = rulesDiffer; $x.heldOf = heldOf; $x.listOf = listOf; $x.newestShared = newestShared;
 return $x; })({});
-$m[15] = (($x) => {
+$m[17] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A table played live between two browsers, over any channel that carries plain messages in order (site/livelink.js uses WebRTC).
 // Both sides keep the whole game and check every move by the rules, so neither can send a move that is not allowed.
@@ -2297,7 +2857,7 @@ $m[15] = (($x) => {
 // copy holding only an older version still plays one that holds both. An older copy sends one version: a list of one.
 const { canon } = $m[3];
 const { sha256 } = $m[4];
-const { heldOf, listOf, newestShared, rulesDiffer, rulesOf } = $m[16];
+const { heldOf, listOf, newestShared, rulesDiffer, rulesOf } = $m[18];
 const { Refusal, createMatch, readOptions, shelved } = $m[1];
 
 const V = 1, SECRET = /^[0-9a-f]{32}$/, HASH = /^[0-9a-f]{64}$/, MOST = 20000;
@@ -2511,18 +3071,18 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, rules
 
 $x.commitOf = commitOf; $x.saltOf = saltOf; $x.DEALT = DEALT; $x.seedOf = seedOf; $x.createSession = createSession;
 return $x; })({});
-$m[13] = (($x) => {
+$m[15] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 $x.canon = $m[3].canon; $x.deepFreeze = $m[3].deepFreeze;
-$x.compareGames = $m[14].compareGames; $x.packGame = $m[14].packGame; $x.unpackGame = $m[14].unpackGame;
+$x.compareGames = $m[16].compareGames; $x.packGame = $m[16].packGame; $x.unpackGame = $m[16].unpackGame;
 $x.fingerprint = $m[4].fingerprint; $x.sha256 = $m[4].sha256;
 $x.chance = $m[5].chance; $x.next = $m[5].next; $x.seedState = $m[5].seedState;
 $x.FORMAT = $m[1].FORMAT; $x.Refusal = $m[1].Refusal; $x.checkGame = $m[1].checkGame; $x.readOptions = $m[1].readOptions; $x.createMatch = $m[1].createMatch; $x.openSave = $m[1].openSave; $x.whenReplayFails = $m[1].whenReplayFails;
-$x.DEALT = $m[15].DEALT; $x.commitOf = $m[15].commitOf; $x.createSession = $m[15].createSession; $x.saltOf = $m[15].saltOf; $x.seedOf = $m[15].seedOf;
+$x.DEALT = $m[17].DEALT; $x.commitOf = $m[17].commitOf; $x.createSession = $m[17].createSession; $x.saltOf = $m[17].saltOf; $x.seedOf = $m[17].seedOf;
 
 
 return $x; })({});
-$m[19] = (($x) => {
+$m[21] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Go back to a round, in a table game against bots (plan phase 2: restore points for table games).
 // A match is a seed and a list of moves, so any earlier point is rebuilt exactly by playing the first n moves again:
@@ -2536,7 +3096,7 @@ $m[19] = (($x) => {
 // after those it shares with the line in hand (keep: how many it shares, tail: the rest), so a branch costs only what
 // it played after it parted. A Brass and Banners game to the end is about 36 kB; eight whole lines would be under 300 kB.
 // Not offered in live or link play (the other player has a say), nor in a game on the clock.
-const { canon, createMatch, openSave: openCore } = $m[13];
+const { canon, createMatch, openSave: openCore } = $m[15];
 
 const MOST = 8;
 const MAX_MOVES = 20000, SALT = /^[0-9a-f]{8}$/;
@@ -2744,7 +3304,7 @@ function restoreView(x) {
 
 $x.MOST = MOST; $x.treeFor = treeFor; $x.rebuild = rebuild; $x.pointsOf = pointsOf; $x.offered = offered; $x.costOf = costOf; $x.goBack = goBack; $x.switchTo = switchTo; $x.branchName = branchName; $x.rename = rename; $x.pin = pin; $x.rows = rows; $x.packTree = packTree; $x.readTree = readTree; $x.adopt = adopt; $x.saveWith = saveWith; $x.openSave = openSave; $x.restoreView = restoreView;
 return $x; })({});
-$m[21] = (($x) => {
+$m[23] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One camera for every look. Board point (x, y) in board pixels, height Z in screen pixels.
 // The *To methods write into fields and make no objects, so picking makes no garbage.
@@ -2813,7 +3373,7 @@ function pick(cam, m, sx, sy, top, unit, most) {
 
 $x.Camera = Camera; $x.pick = pick;
 return $x; })({});
-$m[22] = (($x) => {
+$m[24] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns a list of hexes into what the painter needs: a picture of cell numbers and a picture of heights.
 const ROOT3 = Math.sqrt(3);
@@ -2865,7 +3425,7 @@ function hexPicture(cells, rough, sea = [], size = 44) {
 
 $x.noise = noise; $x.hexPicture = hexPicture;
 return $x; })({});
-$m[23] = (($x) => {
+$m[25] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The mesh layer: real shapes standing on the ground, shared by every game. Each model is sent to the graphics card once and
 // drawn many times (instanced), lit by the same lamp as the ground, hidden by raised cells through the depth the ground writes,
@@ -3043,7 +3603,7 @@ class Meshes {
 
 $x.HEAD = HEAD; $x.SHADE = SHADE; $x.program = program; $x.DEPTH = DEPTH; $x.aim = aim; $x.Meshes = Meshes;
 return $x; })({});
-$m[25] = (($x) => {
+$m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The geometry kit: models made in code, our own work. A shape is a flat list of corners, three to a triangle,
 // ten numbers a corner: place (x, y, z with z up), which way it faces, colour (a slot in the style's palette, a shade about 128, and a spare), and finish
@@ -3144,7 +3704,7 @@ function bake(v) {
 
 $x.ears = ears; $x.lathe = lathe; $x.prism = prism; $x.box = box; $x.move = move; $x.bake = bake;
 return $x; })({});
-$m[26] = (($x) => {
+$m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Styles, as data. A style is a palette, a set of finishes, a lamp, a surface, a table to lie on and a named set of models:
 // nothing in the grounds, the mesh layer or the recipes knows one style from another, so a new style is a new entry here
@@ -3291,13 +3851,13 @@ function seatsOf(chosen, style) { const s = styleOf(style), set = SEATS[seatSet(
 
 $x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.wear = wear; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
 return $x; })({});
-$m[24] = (($x) => {
+$m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The recipes: every model the boards stand on the table, made in code with the kit (our own work, in the manner of painted
 // war-game miniatures: metal bases, matte paint, the owner's colour as enamel). One cell's radius is 1; z is up; +y is toward the player.
 // A recipe paints with the style's palette slots, so another style recolours all of them at once.
-const { bake, box, lathe, move, prism } = $m[25];
-const { SLOT } = $m[26];
+const { bake, box, lathe, move, prism } = $m[27];
+const { SLOT } = $m[28];
 
 const c = (slot, shade = 128) => [SLOT[slot], shade, 0], TAU = Math.PI * 2, UP = Math.PI / 2;
 const ring = (n, r, f) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; f(Math.cos(a) * r, Math.sin(a) * r, a, i); } };
@@ -3465,7 +4025,7 @@ function models(kit = {}) {
 
 $x.unpack = unpack; $x.models = models;
 return $x; })({});
-$m[28] = (($x) => {
+$m[30] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by tools/models.mjs from tools/figures.json; do not edit by hand. The sculpted models on the shelf (site/models/), each
 // fetched only when a board in 3D shows it, with its licence and the credit line the credits panel shows players.
@@ -3490,13 +4050,13 @@ const SHELF = {
 
 $x.SHELF = SHELF;
 return $x; })({});
-$m[27] = (($x) => {
+$m[29] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Sculpted pieces in place of the recipes made in code, where they are better: which model stands for a piece in each era and
 // region, and fetching each one only when a board in 3D first shows it. Looks only: no rule ever reads a model. The recipes stay
 // as the fallback (Flat, a page with no shelf, a style that keeps to its own set, a model not yet arrived) and nothing waits on one.
-const { SHELF } = $m[28];
-const { unpack } = $m[24];
+const { SHELF } = $m[30];
+const { unpack } = $m[26];
 
 /** Which shelf model takes a recipe's place, by era. A name missing here, or from the shelf, keeps its recipe. */
 const ERAS = {
@@ -3551,11 +4111,11 @@ function figures(era, fetch, got) {
 
 $x.ERAS = ERAS; $x.REGIONS = REGIONS; $x.SORT = SORT; $x.eraOf = eraOf; $x.figures = figures;
 return $x; })({});
-$m[29] = (($x) => {
+$m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The painter: WebGL2 by hand. One full-screen triangle; the shader undoes the camera and walks down to the first cell top.
 // It writes the depth of what it found, so that the mesh layer's real shapes are hidden by raised cells, and it takes their shadows.
-const { DEPTH, SHADE } = $m[23];
+const { DEPTH, SHADE } = $m[25];
 const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
@@ -3758,13 +4318,13 @@ class Painter {
 
 $x.Painter = Painter;
 return $x; })({});
-$m[30] = (($x) => {
+$m[32] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a board at a glance: the goods' own symbols and their key, pips under a number, a port's rate on a plate by its flag,
 // a seat's routes as links between hexes, and flags on what can still act. Our own simple shapes, drawn in code.
 // Looks only: no rule ever reads them.
-const { bake, box } = $m[25];
-const { SLOT } = $m[26];
+const { bake, box } = $m[27];
+const { SLOT } = $m[28];
 
 const TAU = Math.PI * 2, INK = "#1a1411", PALE = "#fdf6e4";
 const oval = (c, x, y, rx, ry, a = 0) => { c.moveTo(x + rx * Math.cos(a), y + rx * Math.sin(a)); c.ellipse(x, y, rx, ry, a, 0, TAU); c.closePath(); };
@@ -3922,7 +4482,7 @@ function legend(items, title = "Goods") {
 
 $x.GLYPHS = GLYPHS; $x.glyph = glyph; $x.stamp = stamp; $x.pips = pips; $x.portPlate = portPlate; $x.flag = flag; $x.linkModels = linkModels; $x.linkEnds = linkEnds; $x.stageLinks = stageLinks; $x.drawLinks = drawLinks; $x.legend = legend;
 return $x; })({});
-$m[31] = (($x) => {
+$m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Names on the map and number plates that keep out of each other's way. A plate that would cover another is moved to the
 // nearest free place and tied back to its piece by a thin line; a name that has no room, or no room in its province, is left out.
@@ -4014,21 +4574,21 @@ function drawNames(ctx, cam, m, show, unit, places, taken, hover, plates, tall) 
 
 $x.spread = spread; $x.tie = tie; $x.reach = reach; $x.nameFont = nameFont; $x.word = word; $x.drawNames = drawNames;
 return $x; })({});
-$m[20] = (($x) => {
+$m[22] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A hex board on a page: the painted surface, standing pieces and emblems, picking, looks and animation.
 // It never changes a game. It is told what to show and says which cell was pointed at.
-const { Camera, pick } = $m[21];
-const { hexPicture } = $m[22];
-const { Meshes } = $m[23];
-const { models, unpack } = $m[24];
+const { Camera, pick } = $m[23];
+const { hexPicture } = $m[24];
+const { Meshes } = $m[25];
+const { models, unpack } = $m[26];
 // figures hook
-const { figures } = $m[27];
-const { Painter } = $m[29];
-const { STYLES, styleOf, wear } = $m[26];
+const { figures } = $m[29];
+const { Painter } = $m[31];
+const { STYLES, styleOf, wear } = $m[28];
 // reading hook (p10-reading): the goods, pips, ports, links and flags; names and plates that keep clear of each other
-const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[30];
-const { drawNames, spread, tie } = $m[31];
+const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[32];
+const { drawNames, spread, tie } = $m[33];
 
 const DEG = Math.PI / 180;
 const LOOKS = {
@@ -4613,7 +5173,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
 
 $x.LOOKS = LOOKS; $x.EMBLEMS = EMBLEMS; $x.emblem = emblem; $x.seatPattern = seatPattern; $x.canDraw = canDraw; $x.createBoard = createBoard;
 return $x; })({});
-$m[33] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -4621,7 +5181,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "7c0a93d7";
+const BUILD = "ad87e45a";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4683,7 +5243,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[34] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
@@ -4703,10 +5263,10 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[32] = (($x) => {
+$m[34] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-const { BUILD, SOURCE_URL, VERSION } = $m[33];
-const { guard } = $m[34];
+const { BUILD, SOURCE_URL, VERSION } = $m[35];
+const { guard } = $m[36];
 
 /** Every page shows its version and where its source can be read. */
 function footer() {
@@ -4722,7 +5282,7 @@ function footer() {
 
 $x.footer = footer;
 return $x; })({});
-$m[37] = (($x) => {
+$m[39] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -4731,7 +5291,7 @@ $m[37] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, update tells of a newer version and installs it, and packs gets asset packs. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[33];
+const { VERSION } = $m[35];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -4819,12 +5379,12 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[36] = (($x) => {
+$m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[37];
+const { bridge } = $m[39];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -4882,13 +5442,13 @@ const known = () => (asked ??= wordingReady());
 
 $x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
 return $x; })({});
-$m[35] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Games played by pasting a link. The whole game is in the part after #, which browsers do not send to the host.
 // With a password the game is locked (AES-GCM, the key made from the password by PBKDF2) before it goes in the link.
-const { Refusal } = $m[13];
-const { SITE_URL } = $m[33];
-const { say } = $m[36];
+const { Refusal } = $m[15];
+const { SITE_URL } = $m[35];
+const { say } = $m[38];
 
 const ID = 6, SALT = 16, IV = 12, ROUNDS = 250000, PLACE = "capo-link-";
 const broken = () => new Refusal("link", "that link is broken or not complete");
@@ -4948,12 +5508,12 @@ const linkGames = {
 
 $x.canLock = canLock; $x.newId = newId; $x.makeLink = makeLink; $x.readLink = readLink; $x.linkGames = linkGames;
 return $x; })({});
-$m[38] = (($x) => {
+$m[40] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
 // is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
-const { bridge } = $m[37];
+const { bridge } = $m[39];
 
 const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
 
@@ -5119,7 +5679,7 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[39] = (($x) => {
+$m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
@@ -5261,11 +5821,11 @@ function coach(T, L, key, go) {
 
 $x.coach = coach;
 return $x; })({});
-$m[40] = (($x) => {
+$m[42] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
-const { SHELF } = $m[28];
+const { SHELF } = $m[30];
 
 // the built pages point this at the site's own shelf when served, and at nothing when a page is opened by double-click (no fetching there)
 const SHELF_URL = "../site/models/";
@@ -5290,7 +5850,7 @@ function shelfCredits() {
 
 $x.shelf = shelf; $x.shelfCredits = shelfCredits;
 return $x; })({});
-$m[41] = (($x) => {
+$m[43] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -5392,13 +5952,13 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[43] = (($x) => {
+$m[45] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
 // It never changes a game and never holds one up: the board already shows the new position, and motion only follows it.
 // Places are asked for every frame (where(i, dx, dy) gives a point and a piece's size there), so a board that pans keeps them.
-const { emblem } = $m[20];
+const { emblem } = $m[22];
 
 const out3 = (k) => 1 - (1 - k) ** 3, smooth = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k, shade = (rgb, f, add = 0) => `rgb(${rgb.map((v) => Math.round(clamp(v * f + add, 0, 255)))})`;
@@ -5702,11 +6262,11 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
 
 $x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[44] = (($x) => {
+$m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
 // player's sound switch and volume (site/shell.js), and silent until a press has woken them.
-const { audio, settings } = $m[41];
+const { audio, settings } = $m[43];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -5805,7 +6365,7 @@ function voice(key, events, move, p, moving, at = {}) {
 
 $x.CUES = CUES; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
-$m[42] = (($x) => {
+$m[44] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion and sound for the table games: what each game's events look like as they happen, played over the board.
 // The rules have already moved when this is called, and the panel already shows where things stand: nothing here holds up a
@@ -5813,9 +6373,9 @@ $m[42] = (($x) => {
 // person can act meanwhile), and a bot waits for the moment to be told (stageLeft) before its next move. With motion reduced
 // (the setting, or the system's wish) nothing moves; with the sound off nothing sounds. The camera follows a rival's move only
 // while the player has not moved the map lately.
-const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[43];
-const { settings } = $m[41];
-const { voice } = $m[44];
+const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[45];
+const { settings } = $m[43];
+const { voice } = $m[46];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
 let ends = 0, run = null, walkIn = 0, gate = { m: null, at: -1 }; // p12: when the moment being told is over; the fight being thrown, and when its army walks in; where the toll gate stood
@@ -6087,18 +6647,18 @@ function hail(box, colours) {
 
 $x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.stir = stir; $x.hail = hail;
 return $x; })({});
-$m[45] = (($x) => {
+$m[47] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
 // to each other over a data channel. No server of ours is involved; the one outside address is the STUN service in config.js,
 // reached only after a player asks for live play. If no direct path is found, nothing is lost: the game goes on by links.
 // The rules of the exchange (dealing, salted dice, checks, catching up) are in src/core/session.js.
-const { Refusal, createMatch, createSession, openSave, packGame } = $m[13];
-const { DIFFERENT } = $m[16];
-const { LIVE_ADDRESSES } = $m[33];
-const { makeLink, readLink } = $m[35];
-const { say: spoken } = $m[36];
+const { Refusal, createMatch, createSession, openSave, packGame } = $m[15];
+const { DIFFERENT } = $m[18];
+const { LIVE_ADDRESSES } = $m[35];
+const { makeLink, readLink } = $m[37];
+const { say: spoken } = $m[38];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, HAND = "capo-live-reply", MOST = 2000000;
 const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
@@ -6371,7 +6931,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[48] = (($x) => {
+$m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -6404,14 +6964,14 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[47] = (($x) => {
+$m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address
 // (one exception, behind CREDIT_LINKS_ON_SHELF: the two addresses in a scenario's credit).
-const { crosses } = $m[48];
+const { crosses } = $m[50];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -6547,15 +7107,15 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[46] = (($x) => {
+$m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[47];
-const { SOURCE_URL } = $m[33];
-const { SAVE_NAMES, webBridge } = $m[37];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[49];
+const { SOURCE_URL } = $m[35];
+const { SAVE_NAMES, webBridge } = $m[39];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -6689,7 +7249,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[50] = (($x) => {
+$m[52] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Anything shaped like an AI key, taken out of a text. Its own small module so a page that only needs this
 // (site/carry.js, on every table game) does not carry the whole AI desk; site/ai.js gives it on as its own scrub().
@@ -6699,7 +7259,7 @@ const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join
 
 $x.scrub = scrub;
 return $x; })({});
-$m[49] = (($x) => {
+$m[51] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -6710,9 +7270,9 @@ $m[49] = (($x) => {
 // The file: { kind: "overture-export", v: 1, made, version, items: { <storage key>: <the text stored under it> } }.
 // Left out on purpose: games by link and rooms (capo-link-*, capo-room-*, capo-inch-live*, capo-live-reply), which belong
 // to the browser that holds the seat, and this device's speed notes (capo-3d-slow, capo-map-flat).
-const { scrub } = $m[50];
-const { webBridge } = $m[37];
-const { VERSION } = $m[33];
+const { scrub } = $m[52];
+const { webBridge } = $m[39];
+const { VERSION } = $m[35];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -6815,7 +7375,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[53] = (($x) => {
+$m[55] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -6862,7 +7422,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[52] = (($x) => {
+$m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -6873,7 +7433,7 @@ $m[52] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[53];
+const { CATALOGUE, TARGETS } = $m[55];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -6909,16 +7469,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[51] = (($x) => {
+$m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
-const { WEB_TRIM } = $m[33];
-const { bridge } = $m[37];
-const { WHY, gate } = $m[52];
-const { CATALOGUE, TARGETS } = $m[53];
+const { WEB_TRIM } = $m[35];
+const { bridge } = $m[39];
+const { WHY, gate } = $m[54];
+const { CATALOGUE, TARGETS } = $m[55];
 
-$x.WHY = $m[52].WHY;
+$x.WHY = $m[54].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -6961,7 +7521,7 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
-$m[54] = (($x) => {
+$m[56] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -7003,40 +7563,40 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[18] = (($x) => {
+$m[20] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
 // A game gives its rules, its board and its own move panel.
-const { Refusal, chance, compareGames, createMatch, packGame, seedState, unpackGame } = $m[13];
+const { Refusal, chance, compareGames, createMatch, packGame, seedState, unpackGame } = $m[15];
 const { shelve } = $m[1];
-const { OLDER } = $m[16];
+const { OLDER } = $m[18];
 // restore hook: go back to a round against bots, and the branches kept; its openSave wraps the core one (shelf versions
 // included) and also reads the branches a save kept (site/restore.js)
-const { MOST: BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin: pinBranch, rename: renameBranch, restoreView, saveWith, switchTo } = $m[19];
-const { EMBLEMS, emblem } = $m[20];
-const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[26];
-const { footer } = $m[32];
-const { canLock, linkGames, makeLink, newId, readLink } = $m[35];
-const { BUILD, SOURCE_URL, VERSION } = $m[33];
-const { SAVE_NAMES, saveTo } = $m[37];
-const { continueHanded, openHanded, pickSave, wayIn } = $m[38];
-const { coach } = $m[39];
+const { MOST: BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin: pinBranch, rename: renameBranch, restoreView, saveWith, switchTo } = $m[21];
+const { EMBLEMS, emblem } = $m[22];
+const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[28];
+const { footer } = $m[34];
+const { canLock, linkGames, makeLink, newId, readLink } = $m[37];
+const { BUILD, SOURCE_URL, VERSION } = $m[35];
+const { SAVE_NAMES, saveTo } = $m[39];
+const { continueHanded, openHanded, pickSave, wayIn } = $m[40];
+const { coach } = $m[41];
 // figures hook
-const { shelfCredits } = $m[40];
-const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[41];
+const { shelfCredits } = $m[42];
+const { CHOICES, PACE, SCALE, cue, ranked, resultText, saveSettings, settings, sfx, takeBack, turnKey, wake } = $m[43];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, stageLeft, stir } = $m[42];
+const { hail, stageLeft, stir } = $m[44];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[45];
+const { liveLink } = $m[47];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[46];
+const { shareView, shelfView } = $m[48];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[49];
+const { exportPart } = $m[51];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[51];
-const { offerApp } = $m[54];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[53];
+const { offerApp } = $m[56];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
-const { wording, wordingReady } = $m[36];
+const { wording, wordingReady } = $m[38];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -7533,7 +8093,8 @@ function createTable(G) {
     let move;
     if (T.demo) move = G.choose(T.match.position, dice, "easy");
     else {
-      const t = G.thinking(T.match.position, dice, T.kinds[T.match.turn]);
+      // rules shelf: a game at an older version is played by the bot frozen beside its rules (src/shelf, game.frozen.bot)
+      const t = (T.match.game.frozen?.bot || G).thinking(T.match.position, dice, T.kinds[T.match.turn]);
       for (let slice = performance.now(); ;) {
         const s = t.next();
         if (s.done) { move = s.value; break; }
@@ -8187,7 +8748,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[56] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game's stones for the lit table, made in code with the kit (our own work). Every stone sits on a pewter base
 // ring with one, two or three dark notches for its tier, repeated round the ring so its height reads from any side; above it,
@@ -8196,8 +8757,8 @@ $m[56] = (($x) => {
 // Courier two bars; Slinger an arrow; Pebble a smaller disc with a chevron that points forward. A stone lower in a stack is
 // a plain disc, so each tier sits on the one below with a visible lip. One cell's radius is 1; z is up.
 // Models are named `stone<kind><tier>` (the top stone) and `disc<tier>` (one under it), tier 0 to 2: their height is built in.
-const { bake, box, lathe, move, prism } = $m[25];
-const { SLOT } = $m[26];
+const { bake, box, lathe, move, prism } = $m[27];
+const { SLOT } = $m[28];
 
 const c = (slot, shade = 128) => [SLOT[slot], shade, 0], TAU = Math.PI * 2;
 /** How high one stone stands: each tier sits this far above the one below. */
@@ -8251,18 +8812,18 @@ function stoneModels() {
 
 $x.RISE = RISE; $x.stoneModels = stoneModels;
 return $x; })({});
-$m[55] = (($x) => {
+$m[57] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game's boards. A lit table on the shared 3D layer (src/map/board.js) with turned stones (src/map/stones.js),
 // where every stone carries notches for its tier and only the top stone shows its kind; and a flat board drawn as a picture,
 // which is the fallback (no graphics, a slow device, a lost context) and one tap away as the Flat look. Both show the tower
 // chip: the stack last touched, side on, stone by stone, in the corner of the board, so height reads on a phone without hover.
 // It answers the table as a board does (site/table.js): show, light, clear, layout, at, looks, styles, destroy.
-const { COURIER, KINDS, LODE, SLINGER, WARDEN, boardOf, kindOf, nameOf, ownerOf, sideOf } = $m[9];
-const { canDraw, createBoard } = $m[20];
-const { STYLES, STYLE_KEY } = $m[26];
-const { stoneModels } = $m[56];
-const { RGB } = $m[18];
+const { COURIER, KINDS, LODE, SLINGER, WARDEN, boardOf, kindOf, nameOf, ownerOf, sideOf } = $m[11];
+const { canDraw, createBoard } = $m[22];
+const { STYLES, STYLE_KEY } = $m[28];
+const { stoneModels } = $m[58];
+const { RGB } = $m[20];
 
 const NS = "http://www.w3.org/2000/svg", S = 30, W = Math.sqrt(3) * S;
 const GROUND = [[176, 184, 192], [166, 175, 184], [184, 191, 198]], SLATE = [[132, 140, 150], [124, 133, 143], [140, 147, 156]], LIT = "#f2c14e";
@@ -8461,7 +9022,7 @@ function stackBoard(T, stage, o) {
 
 $x.ink = ink; $x.mark = mark; $x.stackBoard = stackBoard;
 return $x; })({});
-$m[57] = (($x) => {
+$m[59] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game's helper in a worker (site/stackbot.js): the bots from step 3 up, hints and reviews think there, held to
 // counts of positions, so the result is the same as on the page. A page that cannot start a worker (opened as a file, an
@@ -8510,20 +9071,20 @@ async function work(job, here) {
 
 $x.ask = ask; $x.slowly = slowly; $x.work = work;
 return $x; })({});
-$m[8] = (($x) => {
+$m[10] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The stacking game on the table, an early version: a lit table of turned stones (or the flat board), a tower strip that lists
 // the stack you last touched stone by stone (top first), and a move panel: choose a stone (or a pouch stone to drop, or a stone
 // to place), then what it does. Bots from step 3 up, hints and reviews think in a worker (site/stackhelp.js). A guided
 // first game (site/coach.js) and puzzles (src/games/stacking/puzzles.js) teach it.
-const { KINDS, LAYOUTS, PLACE_LEAST, QUIET, countOf, turnsOf, kindOf, lodeOf, nameOf, ownerOf, setOf, stacking, stonesOf, threatened, topOf, towersOf } = $m[9];
-const { askOf, choose, deciding, hinting, reviewing, thinking: plan } = $m[10];
-const { PUZZLES, optionOf } = $m[12];
-const { createMatch } = $m[13];
-const { $, NAMES, RGB, createTable, el, radio, toast } = $m[18];
-const { stackBoard } = $m[55];
-const { ask, work } = $m[57];
-const { say: spoken } = $m[36];
+const { KINDS, LAYOUTS, PLACE_LEAST, QUIET, countOf, turnsOf, kindOf, lodeOf, nameOf, ownerOf, setOf, stacking, stonesOf, threatened, topOf, towersOf } = $m[11];
+const { askOf, choose, deciding, hinting, reviewing, thinking: plan } = $m[12];
+const { PUZZLES, optionOf } = $m[14];
+const { createMatch } = $m[15];
+const { $, NAMES, RGB, createTable, el, radio, toast } = $m[20];
+const { stackBoard } = $m[57];
+const { ask, work } = $m[59];
+const { say: spoken } = $m[38];
 
 let from = null, pick = null, seen = -1, told = null; // from: a cell, "d1".."d4" a pouch kind to drop, "p0".."p4" a kind to place, "swap" or "stop"; pick: the chosen move's key; seen: the stack in the strip; told: a hint
 const SOLVED = "capo-stacking-puzzles";
