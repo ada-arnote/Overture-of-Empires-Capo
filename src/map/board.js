@@ -163,7 +163,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       if (s.kind === "tree") [[-0.36, 0.14, 0.95], [0.32, 0.22, 0.9], [0.02, -0.24, 1.2]].forEach(([x, y, k], n) => put(rnd(at, n) > 0.7 ? "oak" : "tree", at, x + (rnd(at, n + 3) - 0.5) * 0.14, y, k * (0.9 + rnd(at, n + 6) * 0.2), null, rnd(at, n) * 6));
       else if (["cairn", "farm", "fort", "gate", "well", "quay", "watch", "archive"].includes(s.kind)) put(s.kind === "watch" ? "tower" : s.kind, at, 0, 0, s.kind === "farm" ? 0.8 : 0.95);
       else if (s.kind === "tower") put("hall", at, 0, 0, 1.25, rgb);
-      else if (s.kind === "unit") put(`unit${Math.min(4, s.rank)}`, at, 0, 0.08, 1.02 + s.rank * 0.05, rgb, s.rank === 3 ? -0.5 : 0, s.tired ? 0.66 : 1);
+      else if (s.kind === "unit") { if (!reading.figures) put(`unit${Math.min(4, s.rank)}`, at, 0, 0.08, 1.02 + s.rank * 0.05, rgb, s.rank === 3 ? -0.5 : 0, s.tired ? 0.66 : 1); }
       else if (s.kind === "army") {
         if (s.fort) put("wall", at, 0, 0, 0.82);
         if (s.cap) put("castle", at, -0.62, -0.5, 0.8, rgb);
@@ -259,13 +259,18 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     ctx.beginPath(); ctx.ellipse(x + h * 0.08, y, h * 0.34, h * 0.13, 0, 0, 7); ctx.fillStyle = "rgba(12,9,7,.42)"; ctx.fill();
     if (s.now) { ctx.beginPath(); ctx.ellipse(x, y, h * 0.42, h * 0.17, 0, 0, 7); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(238,243,248,.95)"; ctx.stroke(); }
     ctx.save(); ctx.translate(x, y); ctx.scale(h, h);
+    const c = s.rgb, d = s.tired ? 0.72 : 1, ink = "rgba(20,15,12,.95)", pale = `rgb(${c.map((v) => Math.round(Math.min(255, v * 1.2 + 40) * d))})`;
+    // each rank its own outline, behind the pawn: a guard's shield, a captain's spear and pennant, a marshal's banner (and crown)
+    ctx.lineJoin = "round";
+    if (s.rank >= 3) { ctx.beginPath(); ctx.moveTo(-0.36, 0.02); ctx.lineTo(-0.36, -1.22); ctx.lineWidth = 0.07; ctx.strokeStyle = ink; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-0.36, -1.22); ctx.lineTo(s.rank >= 4 ? -0.86 : -0.72, s.rank >= 4 ? -1.08 : -1.12); ctx.lineTo(-0.36, s.rank >= 4 ? -0.92 : -1.0); ctx.closePath(); ctx.fillStyle = pale; ctx.fill(); ctx.lineWidth = 2.4 / h; ctx.stroke(); }
     ctx.beginPath(); ctx.moveTo(-0.27, 0); ctx.quadraticCurveTo(-0.25, -0.34, -0.17, -0.58); ctx.lineTo(-0.1, -0.62); ctx.arc(0, -0.8, 0.19, 2.1, 7.32); ctx.lineTo(0.17, -0.58); ctx.quadraticCurveTo(0.25, -0.34, 0.27, 0); ctx.closePath();
-    ctx.lineWidth = 3.2 / h; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(20,15,12,.95)"; ctx.stroke();
-    const g = ctx.createLinearGradient(-0.28, 0, 0.3, 0), c = s.rgb, d = s.tired ? 0.72 : 1;
+    ctx.lineWidth = 3.2 / h; ctx.strokeStyle = ink; ctx.stroke();
+    const g = ctx.createLinearGradient(-0.28, 0, 0.3, 0);
     g.addColorStop(0, `rgb(${c.map((v) => Math.round(Math.min(255, v * 1.45 + 30) * d))})`); g.addColorStop(1, `rgb(${c.map((v) => Math.round(v * 0.62 * d))})`);
     ctx.fillStyle = g; ctx.fill();
     ctx.fillStyle = s.tired ? "#cfc4aa" : "#fff6dd"; ctx.strokeStyle = "rgba(20,15,12,.9)"; ctx.lineWidth = 1.2 / h;
     for (let i = 0; i < Math.min(3, s.rank); i++) { ctx.beginPath(); ctx.rect(-0.14, -0.2 - i * 0.14, 0.28, 0.085); ctx.fill(); ctx.stroke(); }
+    if (s.rank >= 2) { ctx.beginPath(); ctx.moveTo(0.14, -0.5); ctx.lineTo(0.46, -0.5); ctx.lineTo(0.46, -0.24); ctx.quadraticCurveTo(0.44, -0.06, 0.3, 0.02); ctx.quadraticCurveTo(0.16, -0.06, 0.14, -0.24); ctx.closePath(); ctx.fillStyle = pale; ctx.fill(); ctx.lineWidth = 2.6 / h; ctx.strokeStyle = ink; ctx.stroke(); ctx.beginPath(); ctx.moveTo(0.3, -0.46); ctx.lineTo(0.3, -0.04); ctx.moveTo(0.18, -0.3); ctx.lineTo(0.42, -0.3); ctx.lineWidth = 1.8 / h; ctx.stroke(); }
     if (s.rank >= 4) { ctx.beginPath(); [[-0.17, -0.96], [-0.17, -1.12], [-0.08, -1.03], [0, -1.15], [0.08, -1.03], [0.17, -1.12], [0.17, -0.96]].forEach(([u, v], i) => ctx[i ? "lineTo" : "moveTo"](u, v)); ctx.closePath(); ctx.fillStyle = "#ffd76a"; ctx.fill(); ctx.stroke(); }
     ctx.restore();
   }
@@ -393,7 +398,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     }
     for (const s of spots) if (s.kind === "dot" && !numbered.has(s.at)) { // a numbered hex is ringed round its number instead
       cam.projectTo(m.mid[s.at][0], m.mid[s.at][1], show[s.at].top * unit());
-      const held = spots.some((x) => x.at === s.at && (x.kind === "unit" || x.kind === "tower" || x.kind === "army")), r = size * (held ? 0.62 : s.small ? 0.1 : 0.15);
+      const held = spots.some((x) => x.at === s.at && (x.kind === "unit" || x.kind === "tower" || x.kind === "army")), r = size * (held ? 0.62 : s.small ? 0.1 : reading.figures ? 0.24 : 0.15); // reading.figures (Fable): a step played on the map is lit large
       ctx.beginPath(); ctx.ellipse(cam.px, cam.py, r, r * flat, 0, 0, 7);
       if (held) { ctx.lineWidth = 5; ctx.strokeStyle = "rgba(24,20,18,.55)"; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(238,243,248,.95)"; ctx.stroke(); continue; }
       ctx.fillStyle = "rgba(238,243,248,.95)"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(24,20,18,.8)"; ctx.stroke();
@@ -432,6 +437,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     }
     for (const { s, x, y, k } of stand) {
       if (on) { // the piece is a model: the page adds what must stay sharp, its number on a plate above it, and the owner's sign
+        if (s.kind === "unit" && reading.figures) { const H = Math.max(36, size * (0.86 + s.rank * 0.12) * k), foot = y + size * 0.24 * flat; ctx.beginPath(); ctx.ellipse(x, foot, H * 0.4, H * 0.16, 0, 0, 7); ctx.fillStyle = "rgba(246,238,219,.92)"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(20,15,12,.85)"; ctx.stroke(); figure(s, x, foot, H); if (s.ready) flag(ctx, x + H * 0.06, foot - H * 1.0, Math.min(28, Math.max(18, H * 0.5)), "ready"); continue; } // reading.figures: units drawn as the Flat look draws them, larger, in every look
         if (s.kind === "unit") {
           if (s.now) { ctx.beginPath(); ctx.ellipse(x, y + size * 0.08 * flat, size * 0.36 * k, size * 0.36 * k * flat, 0, 0, 7); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(238,243,248,.95)"; ctx.stroke(); }
           if (s.ready) { cam.projectTo(m.mid[s.at][0] + R3 * 0.16, m.mid[s.at][1] + R3 * 0.08, show[s.at].top * unit() + R3 * look3.scale * cam.s * (0.92 + s.rank * 0.05)); flag(ctx, cam.px, cam.py, Math.min(28, Math.max(18, size * 0.42 * k)), "ready"); } // reading hook (p10-reading)

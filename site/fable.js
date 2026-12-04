@@ -11,7 +11,7 @@ import { hexBoard } from "./hexboard.js";
 import { wording } from "./words.js";
 
 const SEA = [72, 110, 122], SHALLOW = [98, 138, 146], GRASS = [[150, 186, 104], [142, 180, 98], [158, 190, 112]], RANK = ["", "Scout", "Guard", "Captain", "Marshal"];
-let source = null, where = null, build = "raise", give = null, sure = false; // source: "h12" a hall, "u7" a unit; give: the concede button, sure: tapped once
+let source = null, where = null, build = "raise", give = null, sure = false, listed = false, lister = null; // listed: the places shown as a list too (the map is the main way) // source: "h12" a hall, "u7" a unit; give: the concede button, sure: tapped once
 /** Concede, once pressed, waits a few seconds for the second press; any other press, key or wheel puts it back, as E's question does. */
 function disarm(T) {
   const off = (e) => { if (e?.target === give) return; stop(); if (sure) { sure = false; T.refresh(); } };
@@ -99,9 +99,10 @@ const costOf = (p, m, t) => (m.do === "fort" ? p.rule.fort : m.do === "farm" ? f
 function tap(T, i) {
   if (!T.ready() || i >= boardOf(T.match.position).size) return;
   const p = T.match.position, go = source && options(T).find((m) => m.to === i), ready = p.owner[i] === p.seat && p.unit[i] && legal(T).some((m) => from(m) === `u${i}`);
-  // a unit's step goes at once; anything paid for is aimed by the first tap and bought by a second (or by the button), and a ready unit of yours is chosen rather than joined
+  // a unit's step goes at once, and so does a purchase that leaves its purse able to pay; one that would not is aimed by the first tap
+  // (the panel says why, in red) and bought by a second (or by the button); a ready unit of yours is chosen rather than joined
   if (go && !(source[0] === "h" && ready)) {
-    if (go.do === "move" || where === i) return T.play(go);
+    if (go.do === "move" || where === i || !short(p, go)) return T.play(go);
     where = i;
     return T.refresh();
   }
@@ -117,6 +118,8 @@ function tap(T, i) {
   if (p.water[i]) return undefined;
   return toast(source ? refusal(p, i) : "Choose one of your villages or units first.");
 }
+/** Would this move leave its territory unable to pay its units next turn? */
+function short(p, m) { const q = act(p, m).position, u = territories(q, p.seat).find((x) => x.cells.includes(m.to)); return !!u && u.purse + u.net < 0 && u.cells.some((c) => q.unit[c]); }
 /** What the chosen village or unit has, and what the aimed move would leave: the purse is seen before it is spent. */
 function ledger(T, p, m, ts) {
   const at = source ? Number(source.slice(1)) : -1, t = ts.find((x) => x.cells.includes(at)), out = [];
@@ -181,7 +184,7 @@ function countTable(T) {
   return box;
 }
 // ---- the voyage: the ladder of islands (src/games/fable/ladder.js); what is won is kept in this browser ----
-const VOYAGE = "capo-fable-voyage", SHAPE = { round: "round", lakes: "with lakes", crescent: "a crescent", arms: "long arms", chain: "a chain" }, BOT = { gentle: "gentle", easy: "easy", normal: "", hard: "hard" };
+const VOYAGE = "capo-fable-voyage", SHAPE = { round: "round", lakes: "with lakes", crescent: "a crescent", arms: "long arms", chain: "a chain", isles: "a chain" }, BOT = { gentle: "gentle", easy: "easy", normal: "", hard: "hard" };
 const INSPIRED = "Traditional rules are inspired by Slay, the hex island game by Sean O'Connor. Not affiliated with or endorsed by its makers. Our own map, names, numbers and art.";
 function voyage() { try { const v = JSON.parse(localStorage.getItem(VOYAGE) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } }
 function keepVoyage(v) { try { localStorage.setItem(VOYAGE, JSON.stringify(v)); } catch { /* the voyage is then only for this visit */ } }
@@ -242,24 +245,26 @@ const LESSON = {
   steps: [
     { at: (T) => richest(pos(T)), or: () => $("sources"), done: (T, ev) => source?.[0] === "h" || has(ev, "raise", "clear", "take", "merge"),
       say: "Joined land is a territory with one village, and the number on its tower is its purse: choose your village, on the map or in the list." },
-    { at: (T) => (source?.[0] !== "h" ? richest(pos(T)) : where === null ? $("wheres") : $("do")), or: () => $("sources"), done: (T, ev) => has(ev, "raise", "clear", "take", "merge"),
-      say: (T) => `A scout costs ${raiseOf(pos(T))} from that purse: choose where it stands, in the list or on the map, then press the button. Take back undoes a move.` },
+    { at: (T) => (source?.[0] !== "h" ? richest(pos(T)) : where === null ? (options(T)[0]?.to ?? $("wheres")) : $("do")), or: () => $(source ? "lister" : "sources"), done: (T, ev) => has(ev, "raise", "clear", "take", "merge"),
+      say: (T) => `A scout costs ${raiseOf(pos(T))} from that purse: ${wording().tap} a lit hex on the map and the scout stands there (the list does the same). Take back undoes a move.` },
     // the steps that ask for a move wait for it; Next shows only while it cannot be made this turn
     // fable first hook: joining is done, not only said
-    { at: (T) => (source?.[0] !== "h" ? joinable(T)?.hall ?? richest(pos(T)) : where === null ? joinable(T)?.to ?? $("wheres") : $("do")), or: () => $(source ? "wheres" : "sources"), next: (T) => !joinable(T), done: (T, ev) => has(ev, "merge"),
+    { at: (T) => (source?.[0] !== "h" ? joinable(T)?.hall ?? richest(pos(T)) : where === null ? joinable(T)?.to ?? $("lister") : $("do")), or: () => $(source ? "lister" : "sources"), next: (T) => !joinable(T), done: (T, ev) => has(ev, "merge"),
       say: (T) => `Two units on one hex join into a higher rank: two scouts make a guard, which can take land a scout guards. ${joinable(T) ? `Buy a second scout onto your first: choose the village, then the scout's hex ("Join"). A guard's wages are ${upkeepOf(pos(T), 2)} a turn.` : "Nothing of yours can join just now: press Next, and join two units when their land is guarded."}` },
-    { at: (T) => (source?.[0] === "u" ? $("wheres") : idle(T) ?? null), or: () => $("sources"), next: (T) => !legal(T).some((m) => m.do === "move"), done: (T, ev) => ev.some((e) => e.kind === "move" || (e.kind === "merge" && !e.raised)), // a scout bought onto another is not a walk
-      say: (T) => `Units walk anywhere inside your own land and can still act after; taking land or clearing a wood ends a unit's turn. ${legal(T).some((m) => m.do === "move") ? "Choose a unit, then where it goes." : "No unit of yours can move just now: press Next."}` },
+    { at: (T) => (source?.[0] === "u" ? (options(T).find((m) => pos(T).owner[m.to] === pos(T).seat)?.to ?? $("lister")) : idle(T) ?? null), or: () => $(source ? "lister" : "sources"), next: (T) => !legal(T).some((m) => m.do === "move"), done: (T, ev) => ev.some((e) => e.kind === "move" || (e.kind === "merge" && !e.raised)), // a scout bought onto another is not a walk
+      say: (T) => `Units walk anywhere inside your own land and can still act after; taking land or clearing a wood ends a unit's turn. ${legal(T).some((m) => m.do === "move") ? `Choose a unit, then ${wording().tap} where it goes.` : "No unit of yours can move just now: press Next."}` },
     { at: () => document.querySelector("#seats li"), next: true,
       say: (T) => `Every turn a territory earns 1 coin a hex without woods and pays its units' wages (a scout ${upkeepOf(pos(T), 1)}, a guard ${upkeepOf(pos(T), 2)}); a purse that cannot pay loses all its units.` },
     // fable first hook: defending, done on the board: a unit on the border, before the turn ends
-    { when: (T) => pos(T).round === 1, pass: (T) => pos(T).round > 1, at: (T) => (source ? $("wheres") : guardable(T) ?? richest(pos(T))), or: () => $(source ? "wheres" : "sources"), next: (T) => !guardable(T), done: (T, ev) => ev.some((e) => ["raise", "clear", "move", "merge"].includes(e.kind) && edgeOf(pos(T), e.at)),
+    { when: (T) => pos(T).round === 1, pass: (T) => pos(T).round > 1, at: (T) => (source ? (options(T).find((m) => !pos(T).unit[m.to] && edgeOf(pos(T), m.to))?.to ?? $("lister")) : guardable(T) ?? richest(pos(T))), or: () => $(source ? "lister" : "sources"), next: (T) => !guardable(T), done: (T, ev) => ev.some((e) => ["raise", "clear", "move", "merge"].includes(e.kind) && edgeOf(pos(T), e.at)),
       say: (T) => `A unit guards its own hex and every hex beside it: a rival needs a higher rank to take them. In a real game the first player changes every round, so a rival can move twice in a row; the move panel warns you, in red. ${guardable(T) ? "Stand a unit on your border, beside their land." : "Nothing of yours can reach the border now: press Next."}` },
-    { at: () => $("end"), done: (T, ev) => has(ev, "done"),
-      say: (T) => (pos(T).round === 1 && pos(T).rule.opening === "truce" ? "Nobody may take a rival's land in the first round, so press End turn now." : "Press End turn when you are done.") },
-    { when: (T) => pos(T).round > 1, at: (T) => strike(T, false), or: () => $(source ? "wheres" : "sources"), next: (T) => !strikes(T, false).length, done: (T, ev) => ev.some((e) => e.kind === "take" && e.was !== NONE),
-      say: (T) => `Take a rival hex beside your land: your unit must outrank every unit on and beside it, and a village guards like a scout. With a unit chosen, the numbers on rival land are its guard; a red one is too strong for that unit. ${strikes(T, false).length ? "Do it now." : "Nothing of yours can take one this turn: join scouts into a guard and try next turn, or press Next."}` },
-    { when: (T) => pos(T).round > 1, at: (T) => strike(T, true), or: () => $(source ? "wheres" : "sources"), next: (T) => !strikes(T, true).length, done: (T, ev) => has(ev, "split"),
+    // fable lesson fix (p49): End turn belongs to round 1 and is left out after it; taking and cutting count only once they are shown,
+    // so each is taught by the player doing it (no step is passed by a move made before it was said)
+    { when: (T) => pos(T).round === 1, pass: (T) => pos(T).round > 1, at: () => $("end"), done: (T, ev) => has(ev, "done"),
+      say: (T) => (pos(T).rule.opening === "truce" ? "Nobody may take a rival's land in the first round, so press End turn now." : "Press End turn when you are done.") },
+    { when: (T) => pos(T).round > 1, seen: true, at: (T) => strike(T, false), or: () => $(source ? "lister" : "sources"), next: (T) => !strikes(T, false).length, done: (T, ev) => ev.some((e) => e.kind === "take" && e.was !== NONE),
+      say: (T) => `Take a rival hex beside your land: your unit must outrank every unit on and beside it. A village guards like a scout, a fort like a guard. With a unit chosen, the numbers on rival land are its guard; a red one is too strong for that unit. ${strikes(T, false).length ? `Choose the ringed unit, then ${wording().tap} a lit rival hex to take it.` : "Nothing of yours can take one this turn: join scouts into a guard and try next turn, or press Next."}` },
+    { when: (T) => pos(T).round > 1, seen: true, at: (T) => strike(T, true), or: () => $(source ? "lister" : "sources"), next: (T) => !strikes(T, true).length, done: (T, ev) => has(ev, "split"),
       say: (T) => `Cut a rival's territory in two: the part left without its village has no purse, so its units starve next turn. ${strikes(T, true).length ? "The ring shows a move that cuts: make it." : "No move of yours cuts their land this turn: look again next turn, or press Next."}` },
     { at: () => (give && !give.hidden ? give : $("land")), next: true,
       say: "Win by being the last one standing: a bot concedes when it is far behind, and Concede lets you give up. That is the lesson; play on." },
@@ -268,7 +273,7 @@ const LESSON = {
 // fable first hook: Play's first game. Its rival is an easy bot until a game against bots is won in this browser, then the usual one.
 const FIRST = "capo-fable-first";
 const beaten = () => { try { return localStorage.getItem(FIRST) === "won"; } catch { return false; } };
-const SHAPES = [["round", "Round"], ["lakes", "With lakes"], ["crescent", "A crescent"], ["arms", "Long arms"], ["chain", "A chain of islands"]];
+const SHAPES = [["round", "Round"], ["lakes", "With lakes"], ["crescent", "A crescent"], ["arms", "Long arms"], ["isles", "A chain of islands"]]; // isles, not chain: its islands have sea between them (src/games/fable/islands.js)
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 const T = createTable({
@@ -353,7 +358,8 @@ const T = createTable({
       era: "fable", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
       cells, rough: none, sea, ground: (i) => (sea[i] ? (i < land.length ? SHALLOW : SEA) : (printed ? GRASS : PAPER)[(i * 7 + (i >> 2)) % 3]),
       owner: () => [...T.match.position.owner, ...ring.map(() => NONE)],
-      reading: { rim: true }, // reading hook (p10-reading): an owner's colour as each tile's rim and sides, so the land still reads
+      reading: { rim: true, figures: true }, // reading hook (p10-reading): an owner's colour as each tile's rim and sides, so the land still reads; units drawn large and by rank in every look
+      fit: land.flatMap((_, i) => (p.water[i] ? [] : [i, ...b.near[i].filter((m) => m < land.length)])), // the island and the sea beside it fill the view, not the whole ring of sea
       pieces() {
         const q = T.match.position, out = [], can = new Set(T.human() ? legal(T).map(from) : []); // reading hook (p10-reading): what can still act, flagged
         q.tree.forEach((t, at) => { if (t) out.push({ kind: t === WOOD ? "tree" : "cairn", at }); });
@@ -374,7 +380,7 @@ const T = createTable({
     const t = source && source[0] === "h" ? ts.find((x) => x.hall === Number(source.slice(1))) : null, kinds = t ? ["raise", "fort", "farm"].filter((k) => all.some((m) => from(m) === source && m.do === k)) : [];
     if (t && !kinds.includes(build)) build = kinds[0] || "raise";
     const list = source ? options(T).sort((a, b) => worth(p, a) - worth(p, b) || a.to - b.to) : [];
-    if (!list.some((m) => m.to === where)) where = list[0]?.do === "move" ? list[0].to : null; // a unit's best step is offered; nothing paid for is chosen for you
+    if (!list.some((m) => m.to === where)) where = null; // nothing is chosen for you: the lit hexes on the map, or the list
     const idleUnits = sources.filter((x) => x[0] === "u").length, buyers = sources.filter((x) => x[0] === "h").length, lost = doomed(p);
     $("status").textContent = `${T.solo() ? "Your turn" : `${NAMES[p.seat]}'s turn`}: ${p.rule.actions < 99 ? `${p.left} of ${p.rule.actions} ${p.left === 1 ? "action" : "actions"} left, ` : ""}${idleUnits} ${idleUnits === 1 ? "unit" : "units"} ready, ${buyers} ${buyers === 1 ? "village" : "villages"} can buy${lost.length ? `. ${lost.map((x) => villageName(p, x.hall)).join(" and ")} cannot pay next turn` : ""}.`;
     // fable first hook: a rival's two turns running, said before they come, and one tip; the lesson says its own
@@ -390,11 +396,16 @@ const T = createTable({
     }), source, (v) => { source = source === v ? null : v; where = null; T.refresh(); });
     $("builds").hidden = kinds.length < 2;
     radio($("builds"), kinds.map((k) => ({ value: k, label: { raise: "Scout", fort: "Fort", farm: "Farm" }[k], note: String(costOf(p, { do: k }, t || { cells: [] })) })), build, (v) => { build = v; where = null; T.refresh(); });
-    $("wheres").hidden = !list.length;
+    // the places are played on the map: lit hexes to take or claim, dots for the rest. The list is there too, folded, for the keyboard
+    if (!lister) { lister = el("button", "", "text"); lister.type = "button"; lister.id = "lister"; $("wheres").before(lister); lister.onclick = () => { listed = !listed; T.refresh(); if (listed) $("wheres").querySelector("button")?.focus(); }; }
+    lister.hidden = !list.length;
+    lister.textContent = listed ? "Hide the list" : `${wording().Tap} a lit hex on the map, or show them as a list (${list.length})`;
+    lister.setAttribute("aria-expanded", String(listed));
+    $("wheres").hidden = !list.length || !listed;
     radio($("wheres"), list.map((m) => ({ value: m.to, label: `${verb(p, m)} ${nameOf(p, m.to)}${m.sea ? " by boat" : ""}`, note: [whatAt(p, m.to), p.owner[m.to] !== p.seat && guardOf(p, m.to).n ? `guard ${guardOf(p, m.to).n}` : "", borderOf(p, m.to)].filter(Boolean).join(", "), rgb: p.owner[m.to] === NONE ? PAPER[0] : RGB[p.owner[m.to]] })), where, (v) => { where = v; T.refresh(); });
     const m = list.find((x) => x.to === where);
     $("do").disabled = !m;
-    $("do").replaceChildren(m ? `${verb(p, m)} ${nameOf(p, m.to)}` : source && list.length ? "Choose where" : sources.length ? "Choose a village or unit" : "Nothing to do");
+    $("do").replaceChildren(m ? `${verb(p, m)} ${nameOf(p, m.to)}` : source && list.length ? "Choose where on the map" : sources.length ? "Choose a village or unit" : "Nothing to do");
     if (m && m.do !== "move") $("do").append(el("small", ` for ${costOf(p, m, t)}`));
     $("do").onclick = () => { const now = options(T).find((x) => x.to === where); if (now) T.play(now); };
     ledger(T, p, m, ts);

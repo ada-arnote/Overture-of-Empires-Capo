@@ -3,7 +3,9 @@
 import { hexBoard, joined } from "../hex.js";
 
 export const SIZES = { tiny: { radius: 3, land: 32 }, small: { radius: 5, land: 48 }, medium: { radius: 7, land: 92 }, large: { radius: 8, land: 132 }, huge: { radius: 10, land: 180 } };
-export const ISLES = ["round", "lakes", "crescent", "arms", "chain"];
+// isles: a chain of islands with open sea between them (p49). "chain" stays as it was, for the games already made with it: on a
+// board of its size its islands grow into one another, so it reads as one landmass.
+export const ISLES = ["round", "lakes", "crescent", "arms", "chain", "isles"];
 const far = ([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
 
 /** Drop some cells into the sea, keeping the island in one piece and some cells dry. */
@@ -107,7 +109,7 @@ export function island(isle, size, seats, dice, homes) {
   const middle = b.cells.findIndex((c) => far(c) === 0), touch = (i, s) => b.near[i].filter((m) => s.has(m)).length, sea = (i) => far(b.cells[i]) < radius || dice.below(3) === 0;
   const inside = (i) => far(b.cells[i]) < radius || land > 3 * radius * (radius - 1) + 1; // the rim too, when inside it is too small
   let dry;
-  if (isle === "chain") { // islands in a row, each joined to the next by a causeway, so that nobody is stuck on one
+  if (isle === "chain" || (isle === "isles" && size === "tiny")) { // islands in a row, each joined to the next by a causeway, so that nobody is stuck on one
     const many = size === "huge" || size === "large" ? 4 : 3, spots = dice.shuffle(b.corners.map((_, k) => k)).slice(0, many), seeds = spots.map((k) => { const [q, r] = b.cells[b.corners[k]]; const h = (v) => Math.trunc((v * 5) / 8); return b.cells.findIndex((c) => c[0] === h(q) && c[1] === h(r)); });
     const score = (i, set) => touch(i, set) * 2 - Math.floor(far(b.cells[i]) / 2), parts = [], each = land - 2 * (many - 1);
     dry = new Set();
@@ -118,6 +120,24 @@ export function island(isle, size, seats, dice, homes) {
     }
     for (let n = 1; n < parts.length; n++) for (const i of causeway(b, parts[n - 1], parts[n])) dry.add(i);
     if (dry.size < land) dry = grow(b, [...dry], land, score, dice, inside);
+  } else if (isle === "isles" && size !== "tiny") { // islands spread round the board, two hexes of sea apart, each joined to the next by a short causeway
+    const many = size === "large" || size === "huge" ? 4 : 3, k = dice.below(6), turn = many === 3 ? [0, 2, 4] : [0, 1, 3, 4];
+    const seeds = turn.map((t) => { const [q, r] = b.cells[b.corners[(k + t) % 6]]; const h = (v) => Math.round(v * 0.55); return b.cells.findIndex((c) => c[0] === h(q) && c[1] === h(r)); });
+    const of = b.cells.map(() => -1), parts = seeds.map((c, n) => { of[c] = n; return new Set([c]); }), each = Math.floor((land - 2 * (many - 1)) / many);
+    const clear = (i, n, gap) => { if (of[i] >= 0) return false; for (const m of b.near[i]) { if (of[m] >= 0 && of[m] !== n) return false; if (gap > 1) for (const x of b.near[m]) if (of[x] >= 0 && of[x] !== n) return false; } return true; };
+    for (const gap of [2, 1]) for (let grew = true; grew;) {
+      grew = false;
+      for (const [n, part] of parts.entries()) {
+        if (part.size >= each + (n ? 0 : land - 2 * (many - 1) - each * many)) continue;
+        const edge = [...new Set([...part].flatMap((i) => b.near[i]))].filter((i) => clear(i, n, gap));
+        if (!edge.length) continue;
+        const pick = edge.map((i) => [touch(i, part) * 2 + dice.below(5), i]).reduce((x, y) => (y[0] > x[0] ? y : x))[1];
+        part.add(pick); of[pick] = n; grew = true;
+      }
+    }
+    dry = new Set(parts.flatMap((p) => [...p]));
+    for (let n = 1; n < parts.length; n++) for (const i of causeway(b, parts[n - 1], parts[n])) dry.add(i);
+    if (dry.size < land) dry = grow(b, [...dry], land, (i, set) => touch(i, set) * 2, dice);
   } else if (isle === "crescent") {
     const bay = b.corners[dice.below(6)], [bq, br] = b.cells[bay], gap = (i) => { const [q, r] = b.cells[i]; return far([q - Math.trunc(bq / 2), r - Math.trunc(br / 2)]); };
     const start = b.cells.map((_, i) => i).filter((i) => far(b.cells[i]) < radius).reduce((x, y) => (gap(y) > gap(x) ? y : x));

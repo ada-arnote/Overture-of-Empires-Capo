@@ -11,7 +11,8 @@ const kept = (k) => { try { return localStorage.getItem(k); } catch { return nul
 /**
  * L: { seed, options, kinds, steps: [{ at(T) -> a cell, an element or nothing; or(T) -> the element for a cell out of sight; say: text or (T) -> text; when(T): shown only then;
  *      done(T, events): the player did it, even while not shown; pass(T, events): it can no longer be done, so it is left out;
- *      next: a step that only tells, or (T) -> true while a step that asks for a move cannot be done just now, so Next lets it by }] }
+ *      next: a step that only tells, or (T) -> true while a step that asks for a move cannot be done just now, so Next lets it by;
+ *      seen: done counts only once the step has been shown }] }
  * `events` are what the player's own moves did since the last look. go() starts the lesson's game.
  */
 export function coach(T, L, key, go) {
@@ -98,7 +99,8 @@ export function coach(T, L, key, go) {
     if (!T.ready()) { hide(); return; } // judged only on the player's own turn, with what their moves did meanwhile
     const ev = events;
     events = [];
-    while (at < steps.length && (steps[at].pass?.(T, ev) || steps[at].done?.(T, ev))) at++;
+    // seen: a step that must be shown before what the player does counts for it (so it is taught by doing it, not skipped)
+    while (at < steps.length && (steps[at].pass?.(T, ev) || ((!steps[at].seen || shown === at) && steps[at].done?.(T, ev)))) at++;
     if (at >= steps.length) { end(fin); return; }
     draw();
   }
