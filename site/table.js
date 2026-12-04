@@ -23,6 +23,7 @@ import { shareView, shelfView } from "./community.js";
 import { exportPart } from "./carry.js";
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
 import { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } from "./target.js";
+import { offerApp } from "./openapp.js";
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 import { wording, wordingReady } from "./words.js";
 
@@ -568,7 +569,7 @@ export function createTable(G) {
       const { match: m, roles, look, needs } = got, link = { id: l.id, roles, pass: l.locked ? pass : "", floor: m.list.length, needs };
       // gate hook: a table outside this page's target opens as a replay to watch; a link game kept here goes on
       const said = linkOpens(target, G.game.id, got, !!mine, purpose);
-      if (!said.ok) { closeSheet(); return begin(m, seatsFor(roles, -1), null, 0, look, said.why, purpose === "link"); }
+      if (!said.ok) { closeSheet(); begin(m, seatsFor(roles, -1), null, 0, look, said.why, purpose === "link"); offerApp(gateLine, G.key, text); return undefined; } // openapp hook: the same table in the app, on the website
       if (mine) {
         const old = openSave(mine.save, [G.game]).match, how = compareGames(old, m);
         if (how === "other") throw new Refusal("other", "this link tells the game differently from the one you have, so it was not opened");
