@@ -51,6 +51,26 @@ export function emblem(ctx, icon, x, y, size, flat = 1) {
 }
 /** The six seat patterns for things drawn on the page, the same as the painter's: /, dots, |, x, \, -. Light lines on dark colours. */
 const TILES = new Map();
+/**
+ * bold (Grain and Glass): a depot or a town drawn large beside the hex's number, in the seat's colour with a dark edge and a pale
+ * halo, so it reads on any ground. A depot is one house; a town is a wider hall with a tall tower, a different shape at a glance.
+ */
+function building(ctx, kind, s, x, y, h, pat) {
+  const town = kind === "town", X = x + h * 0.78, Y = y + h * 0.5, k = town ? 1.15 : 1.05, P = (u, v) => [X + u * h * k, Y + v * h * k];
+  const outline = town
+    ? [[-0.62, 0], [-0.62, -0.5], [-0.24, -0.86], [0.12, -0.5], [0.12, -1.02], [0.2, -1.02], [0.2, -1.12], [0.32, -1.12], [0.32, -1.02], [0.44, -1.02], [0.44, -1.12], [0.56, -1.12], [0.56, -1.02], [0.64, -1.02], [0.64, 0]]
+    : [[-0.42, 0], [-0.42, -0.48], [0, -0.88], [0.42, -0.48], [0.42, 0]];
+  ctx.beginPath(); outline.forEach(([u, v], i) => ctx[i ? "lineTo" : "moveTo"](...P(u, v))); ctx.closePath();
+  ctx.lineJoin = "round"; ctx.lineWidth = 5.5; ctx.strokeStyle = "rgba(253,246,228,.92)"; ctx.stroke();
+  ctx.fillStyle = `rgb(${s.rgb})`; ctx.fill(); if (pat && s.seat >= 0) { ctx.fillStyle = seatPattern(ctx, s.seat, s.rgb); ctx.fill(); }
+  ctx.lineWidth = 2.4; ctx.strokeStyle = "#1a1411"; ctx.stroke();
+  ctx.beginPath(); // a door, and on a town a window in the tower
+  ctx.rect(...P(town ? -0.32 : -0.1, -0.3), 0.2 * h * k, 0.3 * h * k);
+  if (town) ctx.rect(...P(0.3, -0.78), 0.12 * h * k, 0.2 * h * k);
+  ctx.fillStyle = "#1a1411"; ctx.fill();
+  if (s.harbour) { ctx.beginPath(); ctx.arc(...P(town ? -0.24 : 0, -0.6), h * 0.1, 0, 7); ctx.fillStyle = "#fdf6e4"; ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke(); }
+}
+
 export function seatPattern(ctx, seat, rgb) {
   const k = seat % 6, light = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 > 0.45, key = k * 2 + light;
   if (!TILES.has(key)) {
@@ -150,6 +170,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
         if (s.leader) put("unit4", at, 0.62, -0.3, 0.74, rgb);
         if (s.seat >= 0) put(s.count >= 10 ? "gun" : s.count >= 5 ? "horse" : "foot", at, 0, 0, 0.92, rgb, s.count >= 5 ? -0.45 : 0);
       } else if (s.kind === "token") put("token", at, 0, 0, 1.18);
+      else if (reading.bold && ["route", "depot", "town"].includes(s.kind)) continue; // bold (Grain and Glass): routes and buildings are drawn over the board, outlined, so they read at a glance in every look
       else if (s.kind === "route") { if (s.joins) stageLinks(out, s, m, show); s.seats.forEach((c, k) => { const a = -0.9 + k * 0.62; put("bar", at, Math.cos(a) * 0.62, Math.sin(a) * 0.62 - 0.1, 1, c, a + Math.PI / 2); }); } // reading hook (p10-reading): links, and a short bar for a seat whose route joins nothing yet
       else if (s.kind === "depot" || s.kind === "town") put(s.kind, at, R < 20 ? 0 : 0.5, R < 20 ? 0 : 0.36, R < 20 ? 0.8 : 0.72, rgb, 0.35);
       else if (s.kind === "port" && s.toward) put("port", at, (s.toward[0] * 0.6) / big, (s.toward[1] * 0.6) / big, 0.7, null, Math.atan2(s.toward[0], -s.toward[1])); // reading hook (p10-reading): the jetty runs out to the sea it serves
@@ -321,7 +342,8 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     const chosen = new Set(spots.flatMap((s) => (s.kind === "dot" && !s.small ? [s.at] : []))), numbered = new Set(spots.flatMap((s) => (s.kind === "token" ? [s.at] : [])));
     const on = solid(), R3 = m.R * grown();
     // reading hook (p10-reading): the links flat (models stand for them in the tilted looks), each good's symbol at the top of its hex
-    if (!on) drawLinks(ctx, cam, m, show, unit(), spots, size);
+    const bold = !!reading.bold && on; // bold: the tilted looks draw routes and buildings as the Flat look does, larger
+    if (!on || bold) drawLinks(ctx, cam, m, show, unit(), spots, size, bold ? numbered : null);
     if (reading.goods) show.forEach((c, i) => {
       const g = reading.goods(i);
       if (!(g >= 0)) return;
@@ -331,7 +353,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     });
     for (const s of spots) { // things that grow or are built on the ground
       const kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[s.kind] || s.kind; // An Inch of Ink's places, as they are drawn flat
-      if (!["tree", "cairn", "farm", "fort", "token", "route", "depot", "town", "gate", "port"].includes(kind) || (on && kind !== "token")) continue;
+      if (!["tree", "cairn", "farm", "fort", "token", "route", "depot", "town", "gate", "port"].includes(kind) || (on && kind !== "token" && !(bold && ["route", "depot", "town"].includes(kind)))) continue;
       cam.projectTo(m.mid[s.at][0], m.mid[s.at][1], show[s.at].top * unit());
       const x = cam.px, y = cam.py, h = size * 0.62 * cam.pk;
       ctx.lineJoin = "round"; ctx.lineWidth = 2; ctx.strokeStyle = "#1a1411";
@@ -348,6 +370,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       }
       if (kind === "route") { s.seats.forEach((rgb, k) => { const a = -0.9 + k * 0.55; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * h * 0.8, y + Math.sin(a) * h * 0.55 - h * 0.35, h * 0.2, h * 0.11, a, 0, 7); ctx.fillStyle = `rgb(${rgb})`; ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke(); }); continue; }
       if (kind === "depot" || kind === "town") { // a house, or a house with a hall
+        if (reading.bold) { building(ctx, kind, s, x, y, h, pat); continue; }
         const X = x + h * 0.55, Y = y + h * 0.45, k = kind === "town" ? 1.25 : 0.9;
         ctx.beginPath(); [[-0.4, 0], [-0.4, -0.45], [0, -0.85], [0.4, -0.45], [0.4, 0]].forEach(([u, v], i) => ctx[i ? "lineTo" : "moveTo"](X + u * h * k, Y + v * h * k)); ctx.closePath();
         if (kind === "town") { ctx.moveTo(X + 0.4 * h * k, Y); ctx.lineTo(X + 0.95 * h * k, Y); ctx.lineTo(X + 0.95 * h * k, Y - 0.35 * h * k); ctx.lineTo(X + 0.4 * h * k, Y - 0.35 * h * k); }

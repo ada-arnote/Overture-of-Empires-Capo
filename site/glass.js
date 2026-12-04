@@ -252,6 +252,7 @@ createTable({
     if (e.kind === "award") return `${who} takes the ${AWARDS[e.what]} (${e.n} ${e.what === "road" ? "routes joined" : "tolls"})${e.from === NONE ? "" : ` from ${NAMES[e.from]}`}.`;
     if (e.kind === "depot") return `${who} builds a depot at ${at(e.at)}.`;
     if (e.kind === "town") return `${who} makes ${at(e.at)} a town.`;
+    if (e.kind === "route") return `${who} builds a ${e.sea ? "sea route" : "route"} at ${at(e.at)}.`;
     if (e.kind === "harbour") return `${who} builds a harbour at ${at(e.at)}.`;
     if (e.kind === "toll") return `${who} moves the toll gate to ${at(e.at)}${e.from === NONE ? "" : ` and takes 1 ${GOODS[e.good]} from ${NAMES[e.from]}`}.`;
     if (e.kind === "plan") return e.seal ? `${who} draws a seal: a point.` : `${who} draws a plan.`;
@@ -279,7 +280,7 @@ createTable({
       era: "medieval", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
       cells: b.cells, rough: none, sea, picture, terrain: (i) => (sea[i] ? 1 : p.good[i] === WASTE ? 6 : [2, 4, 3, 5][p.good[i]]), ground: (i) => (sea[i] ? SEA : p.good[i] === WASTE ? WASTEG : TILE[p.good[i]]),
       owner: () => b.cells.map(() => NONE),
-      reading: { goods: (i) => (p.land[i] && p.good[i] !== WASTE ? p.good[i] : -1), colours: TILE, key: GOODS.map((name, k) => ({ name, rgb: TILE[k] })) }, // reading hook (p10-reading)
+      reading: { goods: (i) => (p.land[i] && p.good[i] !== WASTE ? p.good[i] : -1), colours: TILE, key: GOODS.map((name, k) => ({ name, rgb: TILE[k] })), bold: true }, // reading hook (p10-reading); bold: routes and buildings large and outlined in every look
       pieces() {
         const q = T.match.position, out = [], joins = links(q);
         q.land.forEach((l, at) => {
