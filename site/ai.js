@@ -8,6 +8,7 @@
 // and every call goes through bridge.ai, where the shell adds the key. Everything else here works the same.
 import { AI_BASES } from "./config.js";
 import { bridge as pageBridge } from "./bridge.js";
+import { scrub as scrubKeys } from "./scrub.js";
 import { formatOf, linesFrom, toolOf } from "../src/story/replyform.js";
 import { SHAPES, splitEvents } from "../src/story/wire.js";
 // mcp and plugins hook: the bridge to the player's own AI app, and data-only plugins (site/aimore.js)
@@ -143,8 +144,8 @@ export function forgetKeys() {
   keying = went.then(() => {});
   return went;
 }
-/** A text with the key, and anything shaped like a key, taken out: for every message shown. */
-export const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join("[your key]") : String(text)).replace(/\b(?:sk|gsk|csk|xai|AIza)[-_A-Za-z0-9*.]{10,}/g, "[a key]");
+/** A text with the key, and anything shaped like a key, taken out: for every message shown (site/scrub.js). */
+export const scrub = scrubKeys;
 
 export const presetOf = (r) => PRESETS.find((p) => p.id === r.preset) || PRESETS.at(-1);
 // "localhost:8000/v1" is taken as http://localhost:8000/v1: a server on this computer speaks plain http

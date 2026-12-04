@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1/o3juka/2yXipbO+ljJYMIL65uYJrJ0O291ngUSweE='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gwyUFdzSpcC7axRE3X///nI7yjQMJiwqWrh0nKPFg6A='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4091,7 +4091,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "fcaa298f";
+const BUILD = "586e82fd";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6157,7 +6157,133 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[48] = (($x) => {
+$m[47] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Anything shaped like an AI key, taken out of a text. Its own small module so a page that only needs this
+// (site/carry.js, on every table game) does not carry the whole AI desk; site/ai.js gives it on as its own scrub().
+
+/** A text with the key, and anything shaped like a key, taken out: for every message shown. */
+const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join("[your key]") : String(text)).replace(/\b(?:sk|gsk|csk|xai|AIza)[-_A-Za-z0-9*.]{10,}/g, "[a key]");
+
+$x.scrub = scrub;
+return $x; })({});
+$m[46] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
+// their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
+// with every kept game, save-like record and setting of this site's own storage keys, all listed here in one place (CARRY).
+// The app's Home brings the file in (site/carryin.js).
+// Never an AI key: the keys' own place (capo-ai-key) is never read, as nothing outside CARRY is; the AI settings lose any key
+// field; and every value is scrubbed of anything shaped like a key (site/scrub.js, site/ai.js's scrub()).
+// The file: { kind: "overture-export", v: 1, made, version, items: { <storage key>: <the text stored under it> } }.
+// Left out on purpose: games by link and rooms (capo-link-*, capo-room-*, capo-inch-live*, capo-live-reply), which belong
+// to the browser that holds the seat, and this device's speed notes (capo-3d-slow, capo-map-flat).
+const { scrub } = $m[47];
+const { webBridge } = $m[34];
+const { VERSION } = $m[30];
+
+const KIND = "overture-export", V = 1;
+const MB = 1000000;
+/** The table games, in Home's order, by their keys: [key, name]. */
+const TABLES = [["banners", "Brass and Banners"], ["fable", "The Island Fable"], ["glass", "Grain and Glass"], ["inch", "An Inch of Ink"],
+  ["margins", "Margins of Trust"], ["stacking", "The stacking game"], ["tile", "Hedge and Highway"], ["garden", "The Garden"]];
+
+// what: "keep" is a game or record, asked about one by one before the app's own is replaced; "setting" is asked about once
+// for all. game: a kept game (story, or a table game's key). save: the save kind the record also goes in as, in the app.
+// most: the longest text taken. json: the page reads it as JSON. session: also looked for in this tab's storage (site/ai.js).
+const keep = (label, o) => ({ what: "keep", label, most: 2.5 * MB, json: true, ...o });
+const set = (label, o) => ({ what: "setting", label, most: 64000, ...o });
+
+/** Every storage key that goes in the file, and what it is. */
+const CARRY = new Map([
+  ["capo-game-1", keep("Capo, the story game", { game: "story", most: 5 * MB })], // site/game.js KEEP
+  ...TABLES.map(([k, name]) => [`capo-${k}-2`, keep(name, { game: k })]), // site/table.js KEY
+  ["capo-banners-campaign", keep("the Brass and Banners campaign", { save: "campaign", most: 4 * MB })], // site/legacy.js
+  ["capo-inch-ledger", keep("the Inch of Ink ledger", { save: "ledger", most: MB })], // site/ledger.js
+  ["capo-scenarios-1", keep("your opened scenarios", { save: "scenario", most: 4 * MB })], // site/game.js SHELF
+  ["capo-own-draft-1", keep("your own scenario, half made", { most: MB })], // site/importer.js DRAFT_KEY
+  ["capo-settings", set("the table games' settings", { json: true })], // site/shell.js
+  ["capo-story-prefs", set("Capo's view", { json: true })], // site/game.js PREFS
+  ["capo-rules-ok", set("Capo's rules, read")],
+  ["capo-guide-1", set("Capo's guide, seen")],
+  ["capo-accept-1", set("Capo's first step, accepted")], // site/accept.js
+  ["capo-ai", set("the AI settings", { json: true, session: true })], // site/ai.js PLACE: never its key (KEYS)
+  ["capo-ai-log", set("the AI call log", { json: true, most: 400000 })], // site/ai.js LOG: counts only
+  ["capo-plugins-1", set("your styles, tones and services", { json: true, most: 400000 })], // site/aimore.js
+  ["capo-style", set("the board style")], // src/map/style.js
+  ["capo-seats", set("the seat colours")],
+  ["capo-tent-theme", set("the light")], // site/table.js THEME
+  ["capo-tray", set("the tray")],
+  ["capo-log", set("the log")],
+  ["capo-banners-era", set("Brass and Banners' era")],
+  ["capo-fable-voyage", set("The Island Fable's voyage", { json: true })],
+  ["capo-fable-first", set("The Island Fable, won")],
+  ["capo-inch-tips", set("An Inch of Ink's tips")],
+  ["capo-inch-choice", set("An Inch of Ink's choice", { json: true })],
+  ["capo-stacking-puzzles", set("the stacking puzzles solved")],
+  ["capo-tile-daily", set("Hedge and Highway's daily best", { json: true })],
+  ...TABLES.flatMap(([k, name]) => [[`capo-${k}-look`, set(`${name}'s board look`)], [`capo-${k}-coach`, set(`${name}'s first game, done`)]]),
+]);
+
+/** A storage key's name that says it holds a key, a token or a secret: never taken, whatever list it is on. */
+const KEYISH = /key|token|secret|pass/i;
+const read = (s, k) => { try { return s?.getItem(k) ?? null; } catch { return null; } };
+const shelf = (k) => { try { return globalThis[k] || null; } catch { return null; } }; // a browser that blocks storage throws on the name alone
+
+/** One stored text, ready for the file: no key field, nothing shaped like a key, and JSON where the page reads JSON. Or null. */
+function cleanValue(key, text, c = CARRY.get(key)) {
+  if (!c || KEYISH.test(key) || typeof text !== "string" || !text || text.length > c.most) return null;
+  if (key === "capo-ai") {
+    let o; try { o = JSON.parse(text); } catch { return null; }
+    if (!o || typeof o !== "object" || Array.isArray(o)) return null;
+    delete o.key; delete o.remember; delete o.keys; // the key once lived in the settings (site/ai.js loadRoute)
+    text = JSON.stringify(o);
+  }
+  const out = scrub(text);
+  if (c.json) { try { JSON.parse(out); } catch { return null; } }
+  return out;
+}
+
+/** The export: every kept text of CARRY's keys, cleaned. local and session are the browser's two stores (or fakes). */
+function exportOf(local = shelf("localStorage"), session = shelf("sessionStorage"), now = new Date()) {
+  const items = {};
+  for (const [k, c] of CARRY) {
+    let v = read(local, k);
+    if (v === null && c.session) v = read(session, k);
+    const out = cleanValue(k, v, c);
+    if (out !== null) items[k] = out;
+  }
+  return { kind: KIND, v: V, made: now.toISOString(), version: VERSION, items };
+}
+
+const two = (n) => String(n).padStart(2, "0");
+/** The file's name, without ".json": overture-export-2026-12-03, by the local date. */
+const fileName = (now = new Date()) => `overture-export-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+
+/**
+ * Writes the export as a download (in the app too: the app's saves folder keeps only games). Answers a sentence for the player.
+ * o: { local, session, now, b (a bridge with saves.write; default the web's download) }.
+ */
+async function exportGames(o = {}) {
+  const now = o.now || new Date(), file = exportOf(o.local ?? shelf("localStorage"), o.session ?? shelf("sessionStorage"), now), n = Object.keys(file.items).length;
+  if (!n) return "Nothing to export yet: no game or setting is kept here.";
+  try { await (o.b || webBridge()).saves.write("export", fileName(now), file); } catch { return "Not exported: the file could not be written."; }
+  return `Exported to ${fileName(now)}.json. In the desktop app, open Home and choose Bring in games from the website.`;
+}
+
+/** The Export my games part of a settings menu: a line and a button; the sentence goes to say(). */
+function exportPart(doc, say, cls = "quiet") {
+  const p = doc.createElement("p"), b = doc.createElement("button");
+  p.className = "about note";
+  p.textContent = "Every game and setting kept here, in one file for the desktop app. Never an AI key.";
+  b.type = "button"; b.className = cls; b.textContent = "Export my games";
+  b.onclick = async () => { b.disabled = true; try { say(await exportGames()); } finally { b.disabled = false; } };
+  return [p, b];
+}
+
+$x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
+return $x; })({});
+$m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -6204,7 +6330,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[47] = (($x) => {
+$m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -6215,7 +6341,7 @@ $m[47] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[48];
+const { CATALOGUE, TARGETS } = $m[50];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -6251,16 +6377,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[46] = (($x) => {
+$m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
 const { WEB_TRIM } = $m[30];
 const { bridge } = $m[34];
-const { WHY, gate } = $m[47];
-const { CATALOGUE, TARGETS } = $m[48];
+const { WHY, gate } = $m[49];
+const { CATALOGUE, TARGETS } = $m[50];
 
-$x.WHY = $m[47].WHY;
+$x.WHY = $m[49].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -6325,8 +6451,10 @@ const { hail, stageLeft, stir } = $m[39];
 const { liveLink } = $m[42];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
 const { shareView, shelfView } = $m[43];
+// carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
+const { exportPart } = $m[46];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[46];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[48];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 const { wording, wordingReady } = $m[33];
 
@@ -7189,6 +7317,7 @@ function createTable(G) {
     row("Text size", ...bind("text"), CHOICES.text);
     // daylight or lamplight, kept in this browser for every table game (the front page has one dark blue)
     row("Light", () => read(THEME) || "system", (v) => { store(THEME, v === "system" ? null : v); if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v; }, [["system", "Follow the system"], ["light", "Daylight"], ["dark", "Lamplight"]]);
+    box.append(el("hr"), ...exportPart(document, toast)); // carry hook
     return box;
   }
   function aboutTab() {
@@ -7432,7 +7561,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.sleep = sleep; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[49] = (($x) => {
+$m[51] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
 const { LOOKS, canDraw, createBoard } = $m[17];
@@ -7570,7 +7699,7 @@ function hexBoard(T, stage, o) {
 
 $x.hexBoard = hexBoard;
 return $x; })({});
-$m[51] = (($x) => {
+$m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's lesson: a short guided game in real time, and the words a newcomer meets, each with a short plain meaning.
 // Only reads positions: the lesson's game is an ordinary Custom real-time game on the same rules. The page (site/inchlesson.js)
@@ -7633,7 +7762,7 @@ function terms(p) {
 
 $x.LESSON = LESSON; $x.rivalsBeside = rivalsBeside; $x.STEPS = STEPS; $x.terms = terms;
 return $x; })({});
-$m[52] = (($x) => {
+$m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns provinces made of small hexes into what the painter needs. Borders are bent a little so they look drawn,
 // never enough to make two provinces touch that did not, or part two that did.
@@ -7685,7 +7814,7 @@ function areaPicture(cells, of, mids, size = 26, flat = false) {
 
 $x.areaPicture = areaPicture;
 return $x; })({});
-$m[53] = (($x) => {
+$m[55] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's ledger: a record of your real-time games, kept in this browser only, and titles for what you have done.
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
@@ -7787,7 +7916,7 @@ function ledger(again) {
 
 $x.title = title; $x.note = note; $x.ledger = ledger;
 return $x; })({});
-$m[54] = (($x) => {
+$m[56] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink: the fronts, drawn on the map as moving edges. Wherever one nation is attacking another, small chevrons in the
 // attacker's colour lie along the border they are fighting over and march into the defender's land; the more strength behind the
@@ -7921,7 +8050,7 @@ function draw(t) {
 
 $x.frontsOf = frontsOf; $x.showFronts = showFronts; $x.clearFronts = clearFronts;
 return $x; })({});
-$m[50] = (($x) => {
+$m[52] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, on the table: a clock, a share to send, a click on where it goes, and a leaderboard.
 // Traditional adds an ink to choose at the start, places on the map, and a mark and a card that wait in gold.
@@ -7932,15 +8061,15 @@ $m[50] = (($x) => {
 // five tips that follow your first minute; and, at the end, your figures and every leading nation's share over the game, read back from the moves.
 const { ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } = $m[13];
 const { inch, liveBoardFor } = $m[1];
-const { terms } = $m[51];
+const { terms } = $m[53];
 const { createMatch } = $m[3];
 const { $, RGB, el, radio, sheet, toast } = $m[16];
 const { settings } = $m[38];
-const { hexBoard } = $m[49];
-const { areaPicture } = $m[52];
-const { ledger, note, title } = $m[53];
+const { hexBoard } = $m[51];
+const { areaPicture } = $m[54];
+const { ledger, note, title } = $m[55];
 // inch arc hook: the fronts as moving edges
-const { clearFronts, frontsOf, showFronts } = $m[54];
+const { clearFronts, frontsOf, showFronts } = $m[56];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording } = $m[33];
 
@@ -8785,7 +8914,7 @@ function rules(p, dries = false) {
 
 $x.useNet = useNet; $x.useInviter = useInviter; $x.useLesson = useLesson; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.slotIn = slotIn; $x.startOf = startOf; $x.frontTo = frontTo; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.rules = rules;
 return $x; })({});
-$m[56] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A real-time game played live between two browsers, in lockstep, over any channel that carries plain messages in order
 // (site/inchplay.js uses the live link's WebRTC). Turn games use session.js; a game on a clock needs a different exchange.
@@ -9036,7 +9165,7 @@ function createLockstep({ side, secret, game, options, match, play, clock, tick 
 
 $x.FRAME_MS = FRAME_MS; $x.DELAY = DELAY; $x.TICK = TICK; $x.SUM = SUM; $x.quickSum = quickSum; $x.createLockstep = createLockstep;
 return $x; })({});
-$m[55] = (($x) => {
+$m[57] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, live between two browsers (ruling 155; the servers paper's real-time lockstep). Two people share one
 // map and the bots fill the other nations, played the same on both sides. The invitation and the reply are the live link's
@@ -9045,14 +9174,14 @@ $m[55] = (($x) => {
 // orders in frames four times a second, a short input delay, the clock in game ticks, dice from both browsers' secrets, a check
 // every second, a pause both see, and joining again after a drop. If no direct path is found, the page says so and nothing is lost.
 const { Refusal, canon, createMatch, openSave, readOptions } = $m[3];
-const { DELAY, FRAME_MS, createLockstep } = $m[56];
+const { DELAY, FRAME_MS, createLockstep } = $m[58];
 const { DEALT } = $m[10];
 const { inch } = $m[1];
 const { LIVE_ADDRESSES } = $m[30];
 const { makeLink, newId, readLink } = $m[32];
 const { PARTS, PRIVACY, canLive } = $m[42];
 const { $, el, sheet, toast } = $m[16];
-const { useInviter, useNet } = $m[50];
+const { useInviter, useNet } = $m[52];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { say: spoken, wording } = $m[33];
 
@@ -9355,7 +9484,7 @@ function begun(table) {
 
 $x.FAIR_RT = FAIR_RT; $x.inchPlay = inchPlay; $x.begun = begun;
 return $x; })({});
-$m[57] = (($x) => {
+$m[59] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's lesson: "New here? Learn by playing", a short guided game in real time, taught by the coach (site/coach.js)
 // as the other table games are. Ten steps, each done on the board or in the move panel: start, spread, meet a rival, attack,
@@ -9363,9 +9492,9 @@ $m[57] = (($x) => {
 // through the waits (src/games/inch/lesson.js says which); the move panel's own tips step aside meanwhile.
 const { CARDS, EASE, MARKS, NONE, agesOf, inkOf } = $m[13];
 const { liveBoardFor } = $m[1];
-const { LESSON: GAME, STEPS, rivalsBeside } = $m[51];
+const { LESSON: GAME, STEPS, rivalsBeside } = $m[53];
 const { $ } = $m[16];
-const { frontTo, slotIn, startOf, useLesson, view } = $m[50];
+const { frontTo, slotIn, startOf, useLesson, view } = $m[52];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording } = $m[33];
 
@@ -9433,13 +9562,13 @@ const { NONE, boardOf, cellsOf, goalOf, growth, inch, liveBoardFor, poolLimit, s
 const { choose, thinking } = $m[15];
 const { LOW } = $m[13];
 const { $, NAMES, PAPER, RGB, createTable, radio, toast } = $m[16];
-const { hexBoard } = $m[49];
+const { hexBoard } = $m[51];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording } = $m[33];
-const { board: liveBoard, continueText, ending: liveEnding, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[50];
-const { begun: liveBegun, inchPlay } = $m[55];
+const { board: liveBoard, continueText, ending: liveEnding, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[52];
+const { begun: liveBegun, inchPlay } = $m[57];
 // inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
-const { LESSON } = $m[57];
+const { LESSON } = $m[59];
 
 const SHARE = { quarter: "Quarter", third: "A third", half: "Half", most: "Most", all: "All" }, HILL = [201, 178, 140];
 const cells = (n) => `${n} ${n === 1 ? "cell" : "cells"}`, place = (to) => (to === NONE ? "empty land" : NAMES[to]);

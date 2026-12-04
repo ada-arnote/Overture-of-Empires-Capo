@@ -4,6 +4,8 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- **Take your games to the desktop app:** Export my games (a table game's Settings, Capo's Game menu) writes one file with every kept game, record and setting of this site, never an AI key; the app's Home brings it in under Continue (and Help, About links there), checks it first, and asks before replacing a game it already has.
+
 ## v0.11.1 (2026-12-03): keyboards, screen readers and phones, from a second check
 
 **Players**

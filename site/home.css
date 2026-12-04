@@ -35,6 +35,9 @@
 /* Continue: the games in progress, then the newest saves, each with where to open it */
 #app [hidden] { display: none }
 .h-sub { font-size: 1.125rem; margin-top: 8px }
+.h-bring { margin-top: 16px }
+.h-bring fieldset { display: grid; gap: 8px; border: 1px solid currentColor; border-radius: 6px; padding: 8px 12px; margin: 8px 0 }
+.h-bring label { display: flex; gap: 8px; align-items: flex-start; min-height: 44px }
 .h-going { border-left-width: 5px }
 .h-saves { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) }
 @media (min-width: 800px) { .h-saves { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
