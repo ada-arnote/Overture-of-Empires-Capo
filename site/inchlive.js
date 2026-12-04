@@ -6,7 +6,7 @@
 // to send to, and a button, so the game is played the same with a keyboard or a screen reader.
 // Beside them: the attacks under way, yours to call back and a rival's to answer; Find me, which shows and says where your land is;
 // five tips that follow your first minute; and, at the end, your figures and every leading nation's share over the game, read back from the moves.
-import { ARC as ARC0, CARDS as CARDS0, DRIES as DRIES0, EASE as EASE0, INKS as INKS0, LOW as LOW0, MARKS as MARKS0, NONE as NONE0, PACT as PACT0, PCTS as PCTS0, PLACES as PLACES0, RIVALS as RIVALS0, SAFE as SAFE0, TICK_MS as TICK_MS0, ageOf as ageOf0, agesOf as agesOf0, apart as apart0, bordersOf as bordersOf0, cardDue as cardDue0, cityPrice as cityPrice0, dryRank as dryRank0, driedOf as driedOf0, gainOf as gainOf0, goalOf as goalOf0, inkOf as inkOf0, landingPrice as landingPrice0, landings as landings0, liveMovesOf as liveMovesOf0, markDue as markDue0, markOf as markOf0, maxOf as maxOf0, pactIn as pactIn0, pactOn as pactOn0, pactWhy as pactWhy0, rangeOf as rangeOf0, recallLoss as recallLoss0, recallable as recallable0, shores as shores0, wetAt as wetAt0, wetOf as wetOf0 } from "../src/games/inch/live.js";
+import { ARC as ARC0, CARDS as CARDS0, DRIES as DRIES0, EASE as EASE0, INKS as INKS0, LOW as LOW0, MARKS as MARKS0, NONE as NONE0, PACT as PACT0, PCTS as PCTS0, PLACES as PLACES0, RIVALS as RIVALS0, SAFE as SAFE0, TICK_MS as TICK_MS0, ageOf as ageOf0, agesOf as agesOf0, apart as apart0, bordersOf as bordersOf0, cardDue as cardDue0, cityPrice as cityPrice0, costOf as costOf0, dryRank as dryRank0, driedOf as driedOf0, gainOf as gainOf0, goalOf as goalOf0, inkOf as inkOf0, landingPrice as landingPrice0, landings as landings0, liveMovesOf as liveMovesOf0, markDue as markDue0, markOf as markOf0, maxOf as maxOf0, pactIn as pactIn0, pactOn as pactOn0, pactWhy as pactWhy0, rangeOf as rangeOf0, recallLoss as recallLoss0, recallable as recallable0, shores as shores0, wetAt as wetAt0, wetOf as wetOf0 } from "../src/games/inch/live.js";
 import { inch, liveBoardFor } from "../src/games/inch/rules.js";
 import { terms } from "../src/games/inch/lesson.js";
 import { createMatch } from "../src/core/index.js";
@@ -17,21 +17,21 @@ import { groundOf } from "../src/map/style.js";
 import { areaPicture } from "../src/map/areas.js";
 import { ledger, note, title } from "./ledger.js";
 // inch arc hook: the fronts as moving edges
-import { clearFronts, frontsOf, showFronts } from "./inchfronts.js";
+import { bordersAlong, clearFronts, flashLand, frontsOf, landMoved, showFronts } from "./inchfronts.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { wording, skinned } from "./words.js";
 
 // rules shelf: the live engine's figures and helpers for the version the game on the table plays: today's, or the one frozen
 // beside an older version's rules (src/shelf/inch, game.frozen.live), so an old real-time game is shown by its own rules.
 // What an older engine lacks keeps today's (ARC, only in words).
-const NOW = { ARC: ARC0, CARDS: CARDS0, DRIES: DRIES0, EASE: EASE0, INKS: INKS0, LOW: LOW0, MARKS: MARKS0, NONE: NONE0, PACT: PACT0, PCTS: PCTS0, PLACES: PLACES0, RIVALS: RIVALS0, SAFE: SAFE0, TICK_MS: TICK_MS0, ageOf: ageOf0, agesOf: agesOf0, apart: apart0, bordersOf: bordersOf0, cardDue: cardDue0, cityPrice: cityPrice0, dryRank: dryRank0, driedOf: driedOf0, gainOf: gainOf0, goalOf: goalOf0, inkOf: inkOf0, landingPrice: landingPrice0, landings: landings0, liveMovesOf: liveMovesOf0, markDue: markDue0, markOf: markOf0, maxOf: maxOf0, pactIn: pactIn0, pactOn: pactOn0, pactWhy: pactWhy0, rangeOf: rangeOf0, recallLoss: recallLoss0, recallable: recallable0, shores: shores0, wetAt: wetAt0, wetOf: wetOf0 };
-let ARC = ARC0, CARDS = CARDS0, DRIES = DRIES0, EASE = EASE0, INKS = INKS0, LOW = LOW0, MARKS = MARKS0, NONE = NONE0, PACT = PACT0, PCTS = PCTS0, PLACES = PLACES0, RIVALS = RIVALS0, SAFE = SAFE0, TICK_MS = TICK_MS0, ageOf = ageOf0, agesOf = agesOf0, apart = apart0, bordersOf = bordersOf0, cardDue = cardDue0, cityPrice = cityPrice0, dryRank = dryRank0, driedOf = driedOf0, gainOf = gainOf0, goalOf = goalOf0, inkOf = inkOf0, landingPrice = landingPrice0, landings = landings0, liveMovesOf = liveMovesOf0, markDue = markDue0, markOf = markOf0, maxOf = maxOf0, pactIn = pactIn0, pactOn = pactOn0, pactWhy = pactWhy0, rangeOf = rangeOf0, recallLoss = recallLoss0, recallable = recallable0, shores = shores0, wetAt = wetAt0, wetOf = wetOf0, engine = NOW;
+const NOW = { ARC: ARC0, CARDS: CARDS0, DRIES: DRIES0, EASE: EASE0, INKS: INKS0, LOW: LOW0, MARKS: MARKS0, NONE: NONE0, PACT: PACT0, PCTS: PCTS0, PLACES: PLACES0, RIVALS: RIVALS0, SAFE: SAFE0, TICK_MS: TICK_MS0, ageOf: ageOf0, agesOf: agesOf0, apart: apart0, bordersOf: bordersOf0, cardDue: cardDue0, cityPrice: cityPrice0, costOf: costOf0, dryRank: dryRank0, driedOf: driedOf0, gainOf: gainOf0, goalOf: goalOf0, inkOf: inkOf0, landingPrice: landingPrice0, landings: landings0, liveMovesOf: liveMovesOf0, markDue: markDue0, markOf: markOf0, maxOf: maxOf0, pactIn: pactIn0, pactOn: pactOn0, pactWhy: pactWhy0, rangeOf: rangeOf0, recallLoss: recallLoss0, recallable: recallable0, shores: shores0, wetAt: wetAt0, wetOf: wetOf0 };
+let ARC = ARC0, CARDS = CARDS0, DRIES = DRIES0, EASE = EASE0, INKS = INKS0, LOW = LOW0, MARKS = MARKS0, NONE = NONE0, PACT = PACT0, PCTS = PCTS0, PLACES = PLACES0, RIVALS = RIVALS0, SAFE = SAFE0, TICK_MS = TICK_MS0, ageOf = ageOf0, agesOf = agesOf0, apart = apart0, bordersOf = bordersOf0, cardDue = cardDue0, cityPrice = cityPrice0, costOf = costOf0, dryRank = dryRank0, driedOf = driedOf0, gainOf = gainOf0, goalOf = goalOf0, inkOf = inkOf0, landingPrice = landingPrice0, landings = landings0, liveMovesOf = liveMovesOf0, markDue = markDue0, markOf = markOf0, maxOf = maxOf0, pactIn = pactIn0, pactOn = pactOn0, pactWhy = pactWhy0, rangeOf = rangeOf0, recallLoss = recallLoss0, recallable = recallable0, shores = shores0, wetAt = wetAt0, wetOf = wetOf0, engine = NOW;
 /** Read the engine of a game's version: called for each game the table shows. */
 export function engineOf(game) {
   const L = game?.frozen?.live || NOW;
   if (L === engine) return;
   engine = L;
-  ({ ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } = { ...NOW, ...L });
+  ({ ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, costOf, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } = { ...NOW, ...L });
 }
 
 const SEA = [64, 104, 128], DRY = [238, 232, 216], LAND = [[214, 204, 170], [206, 198, 162], [220, 210, 178]], HILL = [178, 160, 128], GLYPH = ["well", "quay", "watch", "archive"];
@@ -356,13 +356,45 @@ function mark(T) {
   T.board?.light(glow.map(put), { ring: put(ring), aim: put(at), arrow: arrow && arrow[0] >= 0 && arrow[1] >= 0 ? arrow.map(put) : null });
 }
 
-/** inch arc hook: every front on the map, in the attacker's colour, worked out once a position (site/inchfronts.js). */
-const frontMemo = new WeakMap();
+/** inch arc hook: every front on the map, in the attacker's colour, worked out once a position (site/inchfronts.js); your own borders
+ *  with your strength against each neighbour's and what the share would send at the one you aim at; and land taken or lost, flashed. */
+const frontMemo = new WeakMap(), edgeMemo = new WeakMap();
+let lastSeen = null, lastGame = null;
 function lines(T, p, b, slot) {
-  if (p.phase !== "play" || p.over || !T.board?.moving) { clearFronts(); return; }
+  if (p.phase !== "play" || p.over || !T.board?.moving) { clearFronts(); lastSeen = null; return; }
   if (!frontMemo.has(p)) frontMemo.set(p, frontsOf(p, b, p.human));
+  if (lastSeen !== p) { // land that changed hands since the last position drawn flashes, with its count
+    if (lastSeen && lastGame === T.match && !T.demo) {
+      const { took, lost } = landMoved(lastSeen, p, p.human), put = (cells) => cells.map((c) => slot.get(c) ?? -1);
+      for (const [from, cells] of took) flashLand(put(cells), 1, `t${from}`);
+      for (const [to, cells] of lost) flashLand(put(cells), -1, `l${to}`);
+    }
+    lastSeen = p; lastGame = T.match;
+  }
   const shared = !!p.people && !!net && !net.alone;
-  showFronts(T.board.moving, $("stage"), frontMemo.get(p), { slot, rgb: colours(p), names: p.names, h: p.human, paused: (shared ? net.paused() : paused) || waiting(T) || held2(T) });
+  showFronts(T.board.moving, $("stage"), frontMemo.get(p), { slot, rgb: colours(p), names: p.names, h: p.human, paused: (shared ? net.paused() : paused) || waiting(T) || held2(T), borders: edgesOf(p, b), left: beside() });
+}
+/** How far from the left the move panel covers the map on a wide screen (a phone's sheet sits below, and plates may pass over it). */
+const beside = () => { const r = innerWidth > 820 ? $("act")?.getBoundingClientRect() : null; return r && r.width && r.left < innerWidth / 3 ? Math.round(r.right) : 0; };
+/** Your borders, each with its plate: your strength and the neighbour's, the attacks across it, and on the one you aim at what the
+ *  share on the slider sends and about how many cells it takes. */
+function edgesOf(p, b) {
+  const h = p.human;
+  if (!p.alive[h] || !p.land[h]) return [];
+  if (!edgeMemo.has(p)) edgeMemo.set(p, bordersAlong(p, b, h));
+  const amount = Math.floor((p.troops[h] * pct) / 100), kept = pactOn(p);
+  return edgeMemo.get(p).map((e) => {
+    const out = p.attacks.find((a) => a.by === h && a.to === e.to), hit = e.to !== NONE && p.attacks.find((a) => a.by === e.to && a.to === h), at = aim === `n${e.to}`;
+    let send = "";
+    if (e.to !== NONE && e.to === kept) send = `Truce: ${clockOf(pactIn(p).until - p.tick)} left`;
+    else if (at) {
+      let sum = 0, n = 0;
+      for (let j = 1; j < e.pairs.length; j += 2) { sum += costOf(p, b, e.pairs[j], h); n++; }
+      const each = n ? sum / n : 1, cells = Math.floor(amount / Math.max(1, each));
+      send = `Send ${pct}%: ${amount}, ${cells ? `about ${word(cells, "cell", "cells")}` : "not enough for a cell"}`;
+    }
+    return { ...e, mine: p.troops[h], theirs: e.to === NONE ? 0 : p.troops[e.to], aim: at, send, out: out ? out.left : 0, in: hit ? hit.left : 0 };
+  });
 }
 
 /** A nation's card: its ink, its mark and its card, opened from the leaderboard. */
@@ -599,6 +631,8 @@ export function panel(T) {
     return;
   }
   due(T, p);
+  // the ages, said where they first show (the time at the top reads "Age I"): once, as a fresh game's clock waits for its first order
+  if (p.ages && !p.dries && aged !== T.match && !T.demo && !lesson?.on(T) && p.tick < 10 && !p.people) { aged = T.match; toast(ageSay(p, 1)); }
   const mine = inkOf(p, s), top = maxOf(p, s), have = p.troops[s];
   // the shell blanks the spoken status while a move plays out, so in play it holds only what lasts: that you are out
   state(out ? "You are out. Watching to the end" : "");
@@ -635,6 +669,14 @@ export function panel(T) {
   if (!clock) start(T);
 }
 
+/** Each age as it begins, in a few plain sentences: what it is and what to do. */
+let aged = null;
+const ageSay = (p, age) => {
+  const [, two, three] = agesOf(p);
+  return age === 1 ? `The game has three ages. Age I: grow. Age II, at ${clockOf(two)}: choose a mark, a bonus for the rest of the game. Age III, at ${clockOf(three)}: play one card, and the map can be won.`
+    : age === 2 ? `Age II. Choose your mark in gold in the panel: ${MARKS.map((k) => k.name).join(" or ")}. Nobody can win before Age III, at ${clockOf(three)}.`
+    : `Age III. The map can be won now, and the goal eases a little every ${span(EASE)}. Your card is ready in gold: ${CARDS.map((k) => k.name).join(" or ")}. It works once.`;
+};
 /** The age in plain words, and what the next one brings: the ages and the seal, explained where they show. */
 const ageLine = (p) => {
   if (!p.ages || p.dries) return "";
@@ -691,7 +733,7 @@ function figures(T) {
       if (share > st.best) { st.best = share; st.bestAt = r.tick; }
       st.top = Math.max(st.top, r.troops[h]);
       for (const e of events) if (e.kind === "out") { if (e.seat === h) st.outAt = r.tick; else if (q.attacks.some((a) => a.by === h && a.to === e.seat)) st.ended.push(e.seat); }
-      if (r.tick - last >= every || r.over) { last = r.tick; st.series.push([r.tick, wetOf(r), [...r.land], goalOf(r)]); }
+      if (r.tick - last >= every || r.over) { last = r.tick; st.series.push([r.tick, wetOf(r), [...r.land], goalOf(r), [...r.troops]]); }
     }
     if (k < m.list.length) return void setTimeout(step);
     const place = 1 + p.land.filter((n) => n > p.land[h]).length, dl = el("dl"), row = (a, b) => { const d = el("div"); d.append(el("dt", a), el("dd", String(b))); dl.append(d); };
@@ -702,46 +744,89 @@ function figures(T) {
     row("Most strength held", st.top);
     row("Land gained and lost", `${st.took} and ${st.lost}`);
     row("Nations you finished", st.ended.length ? `${st.ended.length}: ${st.ended.slice(0, 3).map((s) => p.names[s]).join(", ")}${st.ended.length > 3 ? " and more" : ""}` : "None");
-    wait.replaceWith(dl, shares(p, st));
+    const turned = el("p", turnsOf(p, st), "live-info");
+    turned.id = "live-turns";
+    wait.replaceWith(dl, turned, el("h3", "Land over the game"), shares(p, st), el("h3", "Strength over the game"), strengths(p, st));
     return undefined;
   };
   setTimeout(step);
 }
+/** How the game turned, in two or three plain sentences read off the samples: who took the lead for good and when, how long you led,
+ *  and your best moment. */
+function turnsOf(p, st) {
+  const all = st.series, h = p.human, w = p.over.winners[0], top = (land) => land.reduce((x, v, n) => (v > land[x] ? n : x), 0), out = [];
+  const s = all.filter((r) => r[0] >= 120).length > 1 ? all.filter((r) => r[0] >= 120) : all; // from the first minute: before it every start is the same size
+  if (s.length < 2) return "";
+  let since = s[0][0], led = 0, first = -1;
+  for (let k = 0; k < s.length; k++) {
+    const t = top(s[k][2]);
+    if (k && t !== top(s[k - 1][2]) && t === w) since = s[k][0];
+    if (k && t !== w && top(s[k - 1][2]) === w) since = -1;
+    if (t === h) { if (first < 0) first = s[k][0]; if (k) led += s[k][0] - s[k - 1][0]; }
+  }
+  if (since < 0) since = s[s.length - 1][0];
+  const name = (n) => (n === h ? "You" : p.names[n]);
+  out.push(since <= s[0][0] ? `${name(w)} held the most land from ${clockOf(s[0][0])} to the end.` : `${name(w)} took the lead for good at ${clockOf(since)}.`);
+  if (w !== h) out.push(first < 0 ? "You never held the most land." : `You held the most land for ${led < 120 ? `${Math.max(1, Math.round(led / 2))} seconds` : `${Math.round(led / 120)} ${Math.round(led / 120) === 1 ? "minute" : "minutes"}`}, first at ${clockOf(first)}.`);
+  const peak = all.reduce((x, r) => (r[4][h] > x[4][h] ? r : x), all[0]);
+  out.push(`Your strength was highest at ${clockOf(peak[0])}: ${peak[4][h]}.`);
+  return out.join(" ");
+}
+/** The nations a chart follows: you, and the four largest of the others at their best share of the land. */
+const followed = (p, s) => { const h = p.human, best = p.troops.map((_, n) => Math.max(...s.map(([, wet, land]) => land[n] / wet))); return { best, who: [h, ...best.map((v, n) => [v, n]).filter(([, n]) => n !== h).sort((a, b) => b[0] - a[0]).slice(0, 4).map(([, n]) => n)] }; };
 /** Share of the land over the game: a line for you and for the four largest of the others at their best, each named at its end. */
 function shares(p, st) {
-  const c = el("canvas"), W = 880, H = 300, L = 44, Rm = 150, T0 = 14, B = 30, x = c.getContext("2d"), cs = colours(p), h = p.human, s = st.series, ink = "#e8e0cc";
-  c.id = "live-chart"; c.width = W; c.height = H;
-  const best = p.troops.map((_, n) => Math.max(...s.map(([, wet, land]) => land[n] / wet))), who = [h, ...best.map((v, n) => [v, n]).filter(([, n]) => n !== h).sort((a, b) => b[0] - a[0]).slice(0, 4).map(([, n]) => n)];
-  const goal = Math.max(...s.map(([, wet, , g]) => g / wet)), top = Math.min(1, Math.max(0.2, ...who.map((n) => best[n]), goal) * 1.05), end = s[s.length - 1][0] || 1;
+  const s = st.series, { best, who } = followed(p, s), goal = Math.max(...s.map(([, wet, , g]) => g / wet)), top = Math.min(1, Math.max(0.2, ...who.map((n) => best[n]), goal) * 1.05);
+  const c = lineChart(p, s, who, { id: "live-chart", top, value: (r, n) => r[2][n] / r[1], grid: top > 0.5 ? 0.2 : 0.1, label: (v) => `${Math.round(v * 100)}%`, goal: true });
+  c.setAttribute("aria-label", `Share of the land over the game. Your best was ${st.best}% at ${clockOf(st.bestAt)}. At the end: ${who.map((n) => `${p.names[n]} ${Math.round((100 * s[s.length - 1][2][n]) / s[s.length - 1][1])}%`).join(", ")}.`);
+  return c;
+}
+/** Strength over the game, for the same nations: who saved, who spent, and when. */
+function strengths(p, st) {
+  const s = st.series, { who } = followed(p, s), most = Math.max(10, ...s.flatMap((r) => who.map((n) => r[4][n]))), grid = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((g) => most / g <= 6) || 10000;
+  const c = lineChart(p, s, who, { id: "live-strength", top: most * 1.05, value: (r, n) => r[4][n], grid, label: (v) => String(Math.round(v)), goal: false });
+  c.setAttribute("aria-label", `Strength over the game. Your most was ${st.top}. At the end: ${who.map((n) => `${p.names[n]} ${s[s.length - 1][4][n]}`).join(", ")}.`);
+  return c;
+}
+/** One chart over the game's samples: a line for each nation in `who` (yours bold and on top), each named at its end with its last
+ *  value, the ages marked where they began, and the goal as a broken line when asked. */
+function lineChart(p, s, who, { id, top, value, grid, label, goal }) {
+  const c = el("canvas"), W = 880, H = 300, L = 50, Rm = 150, T0 = 14, B = 30, x = c.getContext("2d"), cs = colours(p), h = p.human, ink = "#e8e0cc", end = s[s.length - 1][0] || 1;
+  c.id = id; c.className = "live-chart"; c.width = W; c.height = H;
   const px = (t) => L + ((W - L - Rm) * t) / end, py = (v) => H - B - ((H - B - T0) * v) / top;
   x.font = "16px system-ui, sans-serif"; x.textBaseline = "middle"; x.lineJoin = "round";
   x.globalAlpha = 0.25; x.strokeStyle = ink; x.lineWidth = 1;
-  for (let v = 0; v <= top; v += top > 0.5 ? 0.2 : 0.1) { x.beginPath(); x.moveTo(L, py(v)); x.lineTo(W - Rm, py(v)); x.stroke(); }
+  for (let v = 0; v <= top; v += grid) { x.beginPath(); x.moveTo(L, py(v)); x.lineTo(W - Rm, py(v)); x.stroke(); }
   x.globalAlpha = 0.8; x.fillStyle = ink; x.textAlign = "right";
-  for (let v = 0; v <= top; v += top > 0.5 ? 0.2 : 0.1) x.fillText(`${Math.round(v * 100)}%`, L - 6, py(v));
+  for (let v = 0; v <= top; v += grid) x.fillText(label(v), L - 6, py(v));
   x.textAlign = "center";
   const mins = Math.max(1, Math.ceil(end / 120 / 6));
   for (let t = 0; t <= end; t += mins * 120) x.fillText(`${t / 120}:00`, px(t), H - B / 2);
-  // the goal, as a broken line that follows its easing and the drying page
-  x.globalAlpha = 0.9; x.setLineDash([6, 5]); x.strokeStyle = "#d8ae3c"; x.lineWidth = 2; x.beginPath();
-  s.forEach(([t, wet, , g], k) => (k ? x.lineTo(px(t), py(g / wet)) : x.moveTo(px(t), py(g / wet)))); x.stroke(); x.setLineDash([]);
+  if (p.ages && !p.dries) { // where each age began
+    x.font = "13px system-ui, sans-serif"; x.textAlign = "left";
+    agesOf(p).slice(1).forEach((t, k) => { if (t >= end) return; x.globalAlpha = 0.35; x.beginPath(); x.moveTo(px(t), T0); x.lineTo(px(t), H - B); x.stroke(); x.globalAlpha = 0.8; x.fillText(`Age ${k ? "III" : "II"}`, px(t) + 4, T0 + 6); });
+    x.font = "16px system-ui, sans-serif";
+  }
+  if (goal) { // the goal, as a broken line that follows its easing and the drying page
+    x.globalAlpha = 0.9; x.setLineDash([6, 5]); x.strokeStyle = "#d8ae3c"; x.lineWidth = 2; x.beginPath();
+    s.forEach(([t, wet, , g], k) => (k ? x.lineTo(px(t), py(g / wet)) : x.moveTo(px(t), py(g / wet)))); x.stroke(); x.setLineDash([]);
+  }
   x.globalAlpha = 1;
   const ends = [];
   for (const n of [...who].reverse()) { // yours last, so it lies on top
     // a dark line under each, so pale inks show on the panel
-    for (const [colour, more] of [["rgba(13, 22, 35, .7)", 2], [`rgb(${cs[n]})`, 0]]) { x.beginPath(); x.strokeStyle = colour; x.lineWidth = (n === h ? 5 : 2.5) + more; s.forEach(([t, wet, land], k) => (k ? x.lineTo(px(t), py(land[n] / wet)) : x.moveTo(px(t), py(land[n] / wet)))); x.stroke(); }
-    const [, wet, land] = s[s.length - 1];
-    ends.push({ n, y: py(land[n] / wet), v: Math.round((100 * land[n]) / wet) });
+    for (const [colour, more] of [["rgba(13, 22, 35, .7)", 2], [`rgb(${cs[n]})`, 0]]) { x.beginPath(); x.strokeStyle = colour; x.lineWidth = (n === h ? 5 : 2.5) + more; s.forEach((r, k) => (k ? x.lineTo(px(r[0]), py(value(r, n))) : x.moveTo(px(r[0]), py(value(r, n))))); x.stroke(); }
+    const v = value(s[s.length - 1], n);
+    ends.push({ n, y: py(v), v: label(v) });
   }
   ends.sort((a, b) => a.y - b.y);
   for (let k = 1; k < ends.length; k++) ends[k].y = Math.max(ends[k].y, ends[k - 1].y + 18); // names never sit on each other
   ends[ends.length - 1].y = Math.min(ends[ends.length - 1].y, H - B);
   for (let k = ends.length - 2; k >= 0; k--) ends[k].y = Math.min(ends[k].y, ends[k + 1].y - 18); // and the lowest stays on the chart
   x.textAlign = "left";
-  for (const e of ends) { x.fillStyle = `rgb(${cs[e.n]})`; x.beginPath(); x.arc(W - Rm + 12, e.y, 5, 0, 7); x.fill(); x.strokeStyle = ink; x.lineWidth = 1; x.stroke(); x.fillStyle = ink; x.font = `${e.n === h ? "700 " : ""}16px system-ui, sans-serif`; x.fillText(`${p.names[e.n]} ${e.v}%`, W - Rm + 22, e.y); }
-  x.fillStyle = "#d8ae3c"; x.font = "14px system-ui, sans-serif"; x.fillText("goal", L + 6, py(s[0][3] / s[0][1]) + 12);
+  for (const e of ends) { x.fillStyle = `rgb(${cs[e.n]})`; x.beginPath(); x.arc(W - Rm + 12, e.y, 5, 0, 7); x.fill(); x.strokeStyle = ink; x.lineWidth = 1; x.stroke(); x.fillStyle = ink; x.font = `${e.n === h ? "700 " : ""}16px system-ui, sans-serif`; x.fillText(`${p.names[e.n]} ${e.v}`, W - Rm + 22, e.y); }
+  if (goal) { x.fillStyle = "#d8ae3c"; x.font = "14px system-ui, sans-serif"; x.fillText("goal", L + 6, py(s[0][3] / s[0][1]) + 12); }
   c.setAttribute("role", "img");
-  c.setAttribute("aria-label", `Share of the land over the game. Your best was ${st.best}% at ${clockOf(st.bestAt)}. At the end: ${ends.map((e) => `${p.names[e.n]} ${e.v}%`).join(", ")}.`);
   return c;
 }
 /** "Holm attacks you.", once in half a minute for each attacker, so the log names who comes at you without filling up. */
@@ -762,6 +847,8 @@ export function seen(T, events) {
   const p = pos(T);
   if (p.over && events.some((e) => e.kind === "end") && !T.demo && T.kinds[0] === "you" && !p.dries && !p.people) note({ seed: T.match.seed, map: p.map, rivals: p.rivals, ticks: p.tick, ink: p.ink[0], mark: p.mark[0], nations: p.troops.length, won: p.over.winners[0] === p.human }) && (me = null);
   // a new attack on you, or land of yours that has begun to soak away (said once in half a minute)
+  const age = events.find((e) => e.kind === "age");
+  if (age && !T.demo && !lesson?.on(T) && p.alive[p.human] && !p.over) toast(ageSay(p, age.age)); // the lesson says its own
   const hit = events.find((e) => e.to === p.human && (e.kind === "attacked" || (e.kind === "soaked" && told.get(`s${e.by}`) === p.tick)));
   if (hit && p.alive[p.human] && !T.demo) strike(T, hit.by);
   const end = events.find((e) => e.kind === "out" && e.seat === p.human);
@@ -859,7 +946,7 @@ export function rules(p, dries = false) {
     ...(ages ? [`Three ages. At ${clockOf(at[1])} choose a mark: ${MARKS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. At ${clockOf(at[2])} you get one card to play when you like: ${CARDS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. A choice waits in gold; the game never stops for it.`] : []),
     `Win by holding 80% of the land, or by being the last one left. Your chip shows your land and the goal.${ages ? ` The map can be won only in Age III, from ${clockOf(at[2])}: before then, holding the goal wins nothing yet.` : ""}${ease ? ` From ${clockOf(at[2])} the goal eases a point every ${span(EASE)}, down to ${LOW}%.` : ""}`,
     `${ages ? "Before Age III, once" : "Once"} a nation holds ${ARC.lead === 25 ? "a quarter" : `${ARC.lead}%`} of the land, the bots beside it band against it: they push at it before anyone else.${ages ? " In Age III it is every nation for itself." : ""}`,
-    "Fronts: where one nation attacks another, chevrons in the attacker's colour march into the defender's land along the border they fight over, bolder for more strength. An attack on you also shows an arrow and the attacker's name and strength.",
+    "Fronts: where one nation attacks another, chevrons in the attacker's colour march into the defender's land along the border they fight over, bolder for more strength. An attack on you also shows an arrow and the attacker's name and strength. Your own border with each neighbour is a clear line with a plate: your strength against theirs, and a bar for the balance. The one you aim at is gold and says what your share sends. Land you take flashes and counts up; land you lose flashes red.",
     limit ? `If nobody has after ${Math.floor(limit / 120)} minutes${limit % 120 ? ` ${(limit % 120) / 2} seconds` : ""}, the biggest nation wins.` : "There is no time limit.",
     `Land wholly inside one nation, with no sea beside it, soaks into that nation from its edge, up to ${ARC.soak} cells every half second. A landing on the ring breaks the circle.`,
     "If you lose all your land you are out: watch the others play on to the end, or start again.",
