@@ -316,9 +316,9 @@ createTable({
       answer: a && (a.countered ? `${NAMES[a.to]} counters ${NAMES[s]}'s offer: ${a.k} ${GOODS[a.get]} for ${a.n} ${GOODS[a.give]}.` : `${NAMES[a.from]} offers ${NAMES[s]} ${deal(a)}.`) }[p.phase];
     $("status").textContent = skinned(phase || `${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}.${roll}`);
     const tally = el("button", "Rolls");
-    tally.type = "button"; tally.id = "tally"; tally.title = "Rolls and goods (L)"; tally.onclick = () => ledger(T);
+    tally.type = "button"; tally.id = "tally"; tally.title = skinned("Rolls and goods (L)"); tally.onclick = () => ledger(T);
     $("info").replaceChildren(...GOODS.map((g, k) => { const b = el("span", `${h[k]} ${g}`); b.style.background = `rgb(${tiles()[k]})`; return b; }), ...(p.rule.market === "falling" ? [el("span", `${p.coin[s]} coin`)] : []), el("span", `${pointsOf(p, s)} of ${goalOf(p)} points`),
-      ...(p.rule.awards ? awardsOf(p, s).map(([text, close, more]) => { const c = el("span", text, close ? "close" : ""); if (more) c.title = more; return c; }) : []), ...(p.deals.length ? [el("span", `${p.deals.length} open ${p.deals.length === 1 ? "offer" : "offers"}`)] : []), ...(p.roll ? [tally] : []));
+      ...(p.rule.awards ? awardsOf(p, s).map(([text, close, more]) => { const c = el("span", text, close ? "close" : ""); if (more) c.title = skinned(more); return c; }) : []), ...(p.deals.length ? [el("span", `${p.deals.length} open ${p.deals.length === 1 ? "offer" : "offers"}`)] : []), ...(p.roll ? [tally] : []));
     $("sources").hidden = p.phase !== "main" || !kinds.length;
     radio($("sources"), shown.map((k) => ({ value: k, label: KINDS[k], off: !kinds.includes(k), note: !kinds.includes(k) ? why(k) : COST[k] ? costText(COST[k]) : undefined })), kind, (v) => { kind = v; where = null; T.refresh(); });
     // what the second row lists, and the move chosen: places for a build, answers to an offer, or one side of the trade desk
