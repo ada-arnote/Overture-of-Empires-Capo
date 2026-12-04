@@ -164,7 +164,8 @@ test("the table marks the owner's items unchecked, and the publish commands are 
 test("the download link comes from the repository's remote; the switches each apply or say why", () => {
   assert.deepEqual(hostOf("git@github.com:some-one/some-repo.git"), { host: "github.com", owner: "some-one", repo: "some-repo", web: "https://github.com/some-one/some-repo" });
   assert.equal(hostOf("https://example.org/x/y.git"), null);
-  assert.match(remoteOf(root), /^(https:\/\/|git@|ssh:)/, "this repository has a remote");
+  const remote = remoteOf(root); // the release's copy is a fresh repository with no remote
+  if (remote) assert.match(remote, /^(https:\/\/|git@|ssh:)/);
   const u = downloadUrls("https://github.com/o/r.git", "1.2.0");
   assert.deepEqual(u, { tag: "desktop-v1.2.0", zip: "Overture-of-Empires-1.2.0-windows.zip", page: "https://github.com/o/r/releases/tag/desktop-v1.2.0", file: "https://github.com/o/r/releases/download/desktop-v1.2.0/Overture-of-Empires-1.2.0-windows.zip", owner: "o", repo: "r" });
   assert.throws(() => downloadUrls("", "1.0.0"), /not a GitHub address/);
@@ -173,7 +174,8 @@ test("the download link comes from the repository's remote; the switches each ap
   assert.throws(() => releaseFront("<p>none</p>", { version: "1.0.0" }), /release:app/);
   assert.equal(setMarkEarly("export const MARK_EARLY = false;\n", true), "export const MARK_EARLY = true;\n");
   assert.throws(() => setMarkEarly("nothing\n", true), /MARK_EARLY/);
-  // the repository's own pages take the switches
+  // the repository's own pages take the switches (in the release's copy they are already switched)
+  if (!readFileSync(path.join(root, "site", "download.html"), "utf8").includes("<!-- release:download")) return;
   const own = releaseDownload(readFileSync(path.join(root, "site", "download.html"), "utf8"), { version: "1.0.0", urls: u });
   assert.match(fillDownload(own, { hash: "f".repeat(64), bytes: 150 * 1048576 }), /150 MB[\s\S]*<code id="sha256">f{64}<\/code>/);
   assert.match(releaseFront(readFileSync(path.join(root, "site", "index.html"), "utf8"), { version: "1.0.0" }), /Download it for Windows/);

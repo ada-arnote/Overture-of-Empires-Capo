@@ -13,6 +13,10 @@ import { EARLY_LINE, earlyMark, isEarly, markCards, markPage, pageKey, surfaceOf
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (f) => readFileSync(path.join(root, f), "utf8");
+// The release's copy (tools/release.mjs) turns the marks on and switches the download page, from the desktop app's 1.0 on,
+// as it turns the trim on: these tests follow that rule, so they pass in the repository and in the release's copy alike.
+const shell = (() => { try { return JSON.parse(read("desktop/package.json")); } catch { return null; } })();
+const RELEASED = shell ? Number(String(shell.version).split(".")[0]) >= 1 : MARK_EARLY;
 
 /** A small stand-in for the page: elements with a tag, classes, attributes, children and text. */
 class El {
@@ -67,15 +71,15 @@ test("a page with no score yet is early; one at its bar is not; a surface outsid
 });
 
 test("MARK_EARLY is off in the repository, so nothing is marked; on, the pages under their bar are", () => {
-  assert.equal(MARK_EARLY, false, "the switch is turned on only in the release's copy (tools/release.mjs)");
-  assert.match(read("site/config.js"), /^export const MARK_EARLY = false;$/m);
-  assert.equal(isEarly("website", "glass"), false);
+  assert.equal(MARK_EARLY, RELEASED, "the switch is turned on only in the release's copy (tools/release.mjs)");
+  assert.match(read("site/config.js"), new RegExp(`^export const MARK_EARLY = ${RELEASED};$`, "m"));
+  assert.equal(isEarly("website", "glass"), RELEASED && EARLY.website.includes("glass"));
   assert.equal(isEarly("website", "glass", true), true);
   assert.equal(isEarly("website", "fable", true), false);
   assert.equal(isEarly("desktop", "fable", true), true);
   assert.equal(isEarly("elsewhere", "glass", true), false);
   const d = page(card("glass"), card("fable"));
-  assert.deepEqual(markCards(d, "website"), [], "off: no card marked");
+  assert.deepEqual(markCards(d, "website", false), [], "off: no card marked");
   assert.equal(d.querySelectorAll(".early-mark").length, 0);
 });
 
@@ -99,7 +103,7 @@ test("a game page marks itself in its footer, or the credit line, from its own a
   assert.equal(surfaceOf({}), "website");
   assert.equal(surfaceOf({ bridge: {} }), "desktop");
   const foot = new El("footer", { id: "foot" }), d = page(foot);
-  assert.equal(markPage(d, "glass", "website"), false, "off in the repository");
+  assert.equal(markPage(d, "glass", "website", false), false, "off: nothing");
   assert.equal(markPage(d, "glass", "website", true), true);
   assert.equal(foot.kids[0].textContent, EARLY_LINE);
   assert.equal(markPage(d, "glass", "website", true), false, "once");
@@ -121,6 +125,13 @@ test("the pages are wired: the front page's cards, the game pages' footers, the 
 
 test("the download page: not out yet in the repository, with no download link; the first-run note, the checksum, the licence", () => {
   const html = read("site/download.html"), front = read("site/index.html");
+  if (RELEASED) {
+    // the release's copy: the link to the code host's release, and the front page's box points here
+    assert.match(html, /<a class="btn" href="https:\/\/[^"]+\/releases\/download\/desktop-v[\d.]+\/Overture-of-Empires-[\d.]+-windows\.zip">/);
+    assert.doesNotMatch(html, /Not out yet|release:download/);
+    assert.match(front, /href="download\.html">Download the app</);
+    return;
+  }
   assert.match(html, /<!-- release:download\b[\s\S]*Not out yet[\s\S]*<!-- \/release:download -->/);
   assert.doesNotMatch(html, /releases\/download|\.zip"/, "no download link until the release");
   assert.doesNotMatch(html, /<script/, "a page of words only");
