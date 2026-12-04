@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Capo with no AI, in depth (rules version 7): event cards with choices, people by rule (a council the rules form,
+// Capo with no AI, in depth (rules version 7, and 8 since): event cards with choices, people by rule (a council the rules form,
 // counsel on the card, lives that age, end and scheme), the front page and the year's chronicle, chats and scenes
 // by rule. Seeded and repeatable: the same seed gives the same cards, a save reopens to the same game, an old save opens.
 import { test } from "node:test";
@@ -36,9 +36,9 @@ const rules = (g, months = 3) => { const d = new Date(`${g.date}T00:00:00Z`); d.
 const play = (g, n, answer = true) => { const out = []; for (let i = 0; i < n; i++) { const G = geoOf(g); if (answer && g.event) { const ch = choicesOf(g, G); answerCard(g, ch[(g.turn * 7) % ch.length].k); } out.push(closeTurn(g, rules(g), G, [])); } return out; };
 const save = (g) => keepMore(checkSave(JSON.parse(JSON.stringify(g)), isProvince, known), isProvince, known);
 
-test("the rules version is 7, and a game saved under 6 is told what changed", () => {
-  assert.equal(RULES, 7);
-  assert.match(convertNote({ turn: 5, rules: 6 }), /^This game was saved under rules version 6\..*event.*council can be formed without an AI.*chronicle\.$/);
+test("the rules version is 8, and a game saved under 6 is told what changed", () => {
+  assert.equal(RULES, 8);
+  assert.match(convertNote({ turn: 5, rules: 6 }), /^This game was saved under rules version 6\..*event.*council can be formed without an AI.*chronicle\. .*can no longer push your country into revolt\.$/);
 });
 
 test("the deck: at least forty cards in plain words, each with two or three choices, an idle one, and slots the rules can fill", () => {
@@ -49,14 +49,14 @@ test("the deck: at least forty cards in plain words, each with two or three choi
   for (const c of DECK) {
     assert.ok(c.choices.length >= 2 && c.choices.length <= 4, c.id);
     assert.ok(c.choices.some((x) => x.idle) || c.choices.length, `${c.id} has a choice it takes unanswered`);
-    const words = [c.title, c.text, c.short, ...c.choices.flatMap((x) => [x.label, ...[].concat(x.said)])];
+    const words = [c.title, ...[].concat(c.text), c.short, ...c.choices.flatMap((x) => [x.label, ...[].concat(x.said).flat()])];
     for (const w of words) {
       assert.doesNotMatch(w, /—|–/, `${c.id}: no long dashes`);
       for (const [, k] of w.matchAll(/\{(\w+)\}/g)) assert.ok(SLOTS.has(k), `${c.id}: slot {${k}}`);
     }
-    for (const t of [c.text, ...c.choices.flatMap((x) => [].concat(x.said))]) assert.match(t, /^[{A-Z].*[.]$/, `${c.id}: "${t}" is a sentence`);
-    for (const x of c.choices) for (const fx of [x.fx, x.win, x.lose].filter(Boolean)) for (const k of Object.keys(fx)) assert.ok(["s", "t", "m", "rel", "fav", "cause", "dismiss", "then", "fig"].includes(k), `${c.id}: effect ${k}`);
-    for (const x of c.choices) if (x.fx?.then) assert.ok(cardOf(x.fx.then)?.only, `${c.id} leads to ${x.fx.then}`);
+    for (const t of [...[].concat(c.text), ...c.choices.flatMap((x) => [].concat(x.said).flat())]) assert.match(t, /^[{A-Z].*[.]$/, `${c.id}: "${t}" is a sentence`);
+    for (const x of c.choices) for (const fx of [x.fx, x.win, x.lose].filter(Boolean)) for (const k of Object.keys(fx)) assert.ok(["s", "t", "m", "rel", "fav", "cause", "dismiss", "then", "after", "fig", "hit", "demand", "incident", "war"].includes(k), `${c.id}: effect ${k}`);
+    for (const x of c.choices) for (const fx of [x.fx, x.win, x.lose].filter(Boolean)) if (fx.then) assert.ok(cardOf(fx.then)?.only, `${c.id} leads to ${fx.then}`);
   }
 });
 
@@ -128,7 +128,7 @@ test("a save keeps the open card, the answer, the deck's history and the years, 
   for (let i = 0; i < 12 && !g.event; i++) play(g, 1);
   assert.ok(g.event, "a card is open");
   answerCard(g, choicesOf(g, geoOf(g))[0].k);
-  const back = save(g);
+  const opened = structuredClone(g.event), back = save(g);
   assert.deepEqual(back.event, g.event);
   assert.deepEqual(back.cards, g.cards);
   assert.deepEqual(back.lives, g.lives);
@@ -142,7 +142,7 @@ test("a save keeps the open card, the answer, the deck's history and the years, 
   assert.equal(bad.event, null);
   assert.deepEqual(bad.cards, [["harvest", 2]]);
   assert.deepEqual(bad.annals, [{ y: 2027, text: "A year." }]);
-  assert.equal(keepMore(checkSave({ ...JSON.parse(JSON.stringify(g)), event: { ...g.event, x: { ...g.event.x, prov: "XXX-9" } } }, isProvince, known), isProvince, known).event, null, "a card whose province is not on the map is dropped");
+  assert.equal(keepMore(checkSave({ ...JSON.parse(JSON.stringify(g)), event: { ...opened, x: { ...opened.x, prov: "XXX-9" } } }, isProvince, known), isProvince, known).event, null, "a card whose province is not on the map is dropped");
 });
 
 test("an old save (rules version 6, no cards, no ages) opens, is told what changed, and plays on by the new rules", () => {
@@ -153,7 +153,7 @@ test("an old save (rules version 6, no cards, no ages) opens, is told what chang
   for (const t of old.log) for (const r of t.receipt) { delete r.event; delete r.court; }
   assert.match(convertNote(old), /rules version 6/);
   const back = save(old);
-  assert.equal(back.rules, 7);
+  assert.equal(back.rules, 8);
   assert.equal(back.event, null);
   for (const m of Object.values(back.council.seats).filter(Boolean)) { const a = ageOf(back, m); assert.ok(a >= LIFE.young && a < LIFE.young + LIFE.span, `${m.name} is ${a}`); }
   const next = play(back, 3);
@@ -198,13 +198,13 @@ test("counsel by rule: each adviser backs a choice of the open card from what th
   g.event = { id: "strike", turn: g.turn, since: g.date, x: { me: "PER", prov: "PER-1", home: "PER-2" } };
   const v = cardViews(g, G), offered = choicesOf(g, G).map((x) => x.k);
   assert.equal(v.length, 5);
-  for (const x of v) { assert.ok(offered.includes(x.k)); assert.ok(["favourable", "unclear", "against"].includes(x.word)); assert.match(x.text, new RegExp(`^${x.name}, your [a-z ]+, would [a-z].*\\.$`)); }
+  for (const x of v) { assert.ok(offered.includes(x.k)); assert.ok(["favourable", "unclear", "against"].includes(x.word)); assert.match(x.text, new RegExp(`^${x.name}, your [a-z ]+, would [a-z].*\\."?$`)); }
   assert.deepEqual(cardViews(g, G), v, "the same every time");
   const treasurer = v.find((x) => x.seat === "treasury");
   assert.notEqual(choicesOf(g, G).find((x) => x.k === treasurer.k).fx, "stability +1, treasury -1", "the treasurer does not back paying from the treasury");
   const members = Object.entries(g.council.seats), says = rulesAsk(g, G, members, "Should we declare war on Chile?");
   assert.equal(says.length, 5);
-  for (const s of says) assert.match(s.text, new RegExp(`^${s.name} .+\\.$`));
+  for (const s of says) assert.match(s.text, new RegExp(`^${s.name} .+\\."?$`));
   assert.equal(rulesAnswers(g, says.slice(0, 3)).length, 3);
 });
 

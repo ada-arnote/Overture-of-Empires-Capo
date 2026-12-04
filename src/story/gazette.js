@@ -100,6 +100,7 @@ export function gazette(g, entry, geo) {
     if (x.over) return add("over", {}, true);
     // rules version 7: an event card opened or answered, and lives at court (events.js, lives.js)
     if (x.event) return items.push({ key: x.event.how === "open" ? "card" : "answer", home: true, v: { id: x.event.id, me: name(me) }, text: x.event.said });
+    if (kind === "policy") return items.push({ key: "plain", home: true, text: `${name(me)} chose to ${b}. ${cap(x.text.replace(/^[^:]+: /, "").split(";")[0])}.` }); // rules version 8: a policy at home (typed.js)
     if (x.court) return items.push({ key: "court", home: true, v: { me: name(me), who: x.court[1], seat: x.court[2], age: x.court[3], how: x.court[0] }, text: fill(x.court[0], { who: x.court[1], seat: x.court[2], age: x.court[3] }, i) });
     if (x.met) return add("met", { k: (x.text.match(/"([^"]+)"/) || [])[1] || "its goal" }, true);
     if (x.press === "incident") return add("incident", { a: name(who), p: place(x.at) }, true);

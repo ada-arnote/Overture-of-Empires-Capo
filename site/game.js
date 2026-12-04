@@ -57,6 +57,8 @@ import { storyOf } from "../src/story/shelf.js";
 import { importView, cameFrom } from "./importer.js";
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
 import { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } from "./keyless.js";
+// typed hook: with no AI, actions in your own words are read by rule (src/story/typed.js; rules version 8)
+import { takeTyped } from "../src/story/typed.js";
 // depth hook: with no AI, the council, counsel and chats by rule (src/story/lives.js, src/story/rulestalk.js; rules version 7)
 import { rulesAsk, rulesCouncil } from "../src/story/lives.js";
 import { rulesChat } from "../src/story/rulestalk.js";
@@ -787,7 +789,8 @@ function actions(box) {
   const input = el("textarea", undefined, "plain"), list = el("ul", undefined, "list"), ai = connected(route);
   input.rows = 3; input.maxLength = 600; input.placeholder = "What do you do? For example: Offer our neighbours a trade pact, and quietly move troops to the border.";
   input.setAttribute("aria-label", "A new action");
-  const add = () => { const t = input.value.trim(); if (!t) return; state.actions = [...(state.actions || []), t]; save(); open("actions"); };
+  // typed hook: with no AI the rules read the words at once and say what they made of them; nothing that does not match is kept
+  const add = () => { const t = input.value.trim(); if (!t) return; if (ai) state.actions = [...(state.actions || []), t]; else { const r = takeTyped(state, geo(), t); state.typed = [...(state.typed || []), { text: t.slice(0, 200), said: r.said, turn: state.turn }].slice(-6); toast(r.said); } save(); open("actions"); };
   input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); add(); } };
   list.append(...(state.actions || []).map((a, i) => {
     const li = el("li"), o = (state.orders || []).find((x) => x.text === a), plan = o?.verb === "ATTACK" && attackPlan(state, geo(), state.player, o.target, o, turnAttacks());
@@ -801,7 +804,7 @@ function actions(box) {
   // ideas are actions in your own words: only an AI reads them, so with no AI they are not offered (beta-1 review S6)
   if (ai) for (const t of ["Strengthen the army.", "Spend on schools and hospitals."]) ideas.append(button(t, () => { state.actions = [...(state.actions || []), t]; save(); open("actions"); }));
   const go = el("div", undefined, "row");
-  go.append(...(ai ? [button("Add", add)] : []), button(jump.key === "custom" ? `Advance ${jump.n} ${jump.unit}` : `Advance: ${JUMPS.find((j) => j[0] === jump.key)[1].toLowerCase()}`, advance, "go"), ...connectLink());
+  go.append(button(ai ? "Add" : "Add (read by the rules)", add), button(jump.key === "custom" ? `Advance ${jump.n} ${jump.unit}` : `Advance: ${JUMPS.find((j) => j[0] === jump.key)[1].toLowerCase()}`, advance, "go"), ...connectLink());
   // offers as cards: one tap accepts, and the rules carry it out whether or not the AI writes it down
   const offers = el("ul", undefined, "list");
   offers.append(...state.offers.map((o) => {
@@ -812,8 +815,10 @@ function actions(box) {
     return li;
   }));
   const lead = ai ? el("p", "Write what you do, in your own words, as many as you like. The AI reads them all and proposes moves; the rules decide what stands: wars, peace, treaties, attacks and handovers.", "note")
-    : el("p", "Give orders from a province's card: treaties, pacts, demands, war, attacks and missions. The rules carry them out when you advance. Writing actions in your own words needs an AI to read them; connect one from Menu to use them.", "note");
-  box.append(el("h2", "Actions"), ...(state.offers.length ? [el("h3", "Offers to you"), offers] : []), lead, ...(list.children.length ? [list] : ai ? [list] : []), ...(ai ? [input] : []), go, ...(hints.children.length ? [el("h3", "Suggested, with the rules' answer"), hints] : []), ...(ai ? [el("h3", "Ideas"), ideas] : []));
+    : el("p", "Give orders from a province's card: treaties, pacts, demands, war, attacks and missions. Or write what you do in your own words: with no AI the rules read it at once, as an answer to the open card, an order a card would give, or a policy at home, and say plainly what they understood. The rules carry it out when you advance.", "note");
+  const heard = (state.typed || []).filter((x) => x.turn === state.turn), understood = el("ul", undefined, "list");
+  understood.append(...heard.map((x) => { const li = el("li"); li.append(el("span", `"${x.text}": ${x.said}`)); return li; }));
+  box.append(el("h2", "Actions"), ...(state.offers.length ? [el("h3", "Offers to you"), offers] : []), lead, ...(list.children.length ? [list] : ai ? [list] : []), input, ...(heard.length && !ai ? [el("h3", "What the rules made of your words"), understood] : []), go, ...(hints.children.length ? [el("h3", "Suggested, with the rules' answer"), hints] : []), ...(ai ? [el("h3", "Ideas"), ideas] : []));
   if (pending) box.append(pending.review ? reviewBox() : turnBox());
   // after an AI fails, the rules-only turn waits here
   if (pending && !pending.review && !calling && connected(route)) { const r = el("div", undefined, "row"); r.append(button("Advance by the rules alone", rulesOnly)); box.append(r); }
@@ -845,7 +850,7 @@ function rulesOnly() {
   try { localStorage.setItem(RULES_OK, "1"); } catch { /* said again next time */ }
   if (pending.tried) logRules(); // airun hook: the AI was asked this turn and gave nothing usable
   // orders by card are read; actions in the player's own words wait for a turn told by an AI
-  const cards = new Set([...(state.orders || []), ...(state.sends || []), ...(state.plans || []), state.crisis].filter(Boolean).map((x) => x.text));
+  const cards = new Set([...(state.orders || []), ...(state.sends || []), ...(state.plans || []), state.crisis, state.policy].filter(Boolean).map((x) => x.text)); // typed hook: a policy read by rule is carried out
   const own = pending.actions.filter((a) => !cards.has(a));
   pending.actions = pending.actions.filter((a) => cards.has(a));
   settleTurn({ rules: true, events: [], moves: [], news: [], summary: "", dropped: [], stop: pending.to }, // keyless hook: the turn's summary is the gazette's first sentence
@@ -872,7 +877,7 @@ function turnBox() {
 function advance() {
   if (calling) return toast("Capo is already waiting for the AI.");
   const typed = (sheet === "actions" && $("sheet").querySelector("textarea[aria-label='A new action']")?.value.trim()) || "";
-  if (typed) { state.actions = [...(state.actions || []), typed]; save(); }
+  if (typed) { if (connected(route)) state.actions = [...(state.actions || []), typed]; else { const r = takeTyped(state, geo(), typed); state.typed = [...(state.typed || []), { text: typed.slice(0, 200), said: r.said, turn: state.turn }].slice(-6); toast(r.said); } save(); } // typed hook
   const acts = state.actions || [], bad = crossesLine(acts);
   if (bad.length) return toast(`Action ${bad.join(", ")} is refused: nothing sexual involving minors.`);
   const to = jumpFrom(state.date, jump);
@@ -1368,7 +1373,7 @@ const GUIDE = [
   [() => $("top").querySelector(".who"), "Your goal", () => "Choose an ambition here, under your country's name: a greater country, a ring of friends, five years of peace, and more. The rules count it and say when it is met. Your country's state, crises and causes for war are here too."],
   [() => $("map"), "The world", () => "Drag to move and pinch or scroll to zoom. Tap any province to see who holds it, its neighbours, and anything disputed. Your land has a silver edge."],
   [() => $("map"), "The province card", () => "Tap a foreign province to open its card. From there you propose treaties, make demands, declare or join a war, attack when at war and send missions, and the card shows the rules' answer or the odds before you order. These orders work with no AI at all."],
-  [dockButton(0), "1. Decide", () => (connected(route) ? "Give orders from the cards, or write what you do in Actions, in your own words, as many as you like. Ideas are there to start you off." : "Give orders from the province cards. Actions lists them, with suggested orders and the rules' answer to each. With an AI connected you can also write actions in your own words.")],
+  [dockButton(0), "1. Decide", () => (connected(route) ? "Give orders from the cards, or write what you do in Actions, in your own words, as many as you like. Ideas are there to start you off." : "Give orders from the province cards, or write what you do in Actions in your own words: the rules read it at once and say what they understood. Actions lists your orders, with suggested ones and the rules' answer to each.")],
   [() => $("top").querySelector("select"), "2. Choose how far", () => "Jump a week, a month, a year, any length, or until something happens."],
   [() => $("top").querySelector("button.go"), "3. Advance", () => (connected(route) ? "Advance asks your AI to tell the turn as a story; the rules decide what stands, and your card orders are carried out." : `Advance moves the world by the rules, at once: your card orders are carried out and other countries move by rule. No AI is needed. To have each turn told as a story, use Connect an AI${$("top").querySelector("button.connect")?.offsetParent ? " beside Advance" : ""} or the Menu.`)],
   [dockButton(2), "4. Read what happened", () => "The Ledger tells the turn: with no AI as a short gazette written by the rules, with the sums under Why; with an AI as a story, with what the rules decided beneath. The rules keep the facts either way."],

@@ -7,8 +7,8 @@ import { treatyName } from "./relations.js";
 
 export const KEEP = { recent: 3, turns: 6, eras: 4, span: 10, line: 130, era: 110, told: 320, facts: 8 };
 // round 3: "formed" (a rising founds a country), "pact" and "tribute" (clauses that bind, pacts.js)
-// rules version 7: "card" (an event answered), "died" and "retired" (lives at court)
-const ORDER = ["fell", "formed", "war", "peace", "took", "treaty", "broke", "gave", "tribute", "pact", "died", "retired", "card", "no", "thread"];
+// rules version 7: "card" (an event answered), "died" and "retired" (lives at court); 8: "policy" (a policy at home)
+const ORDER = ["fell", "formed", "war", "peace", "took", "treaty", "broke", "gave", "tribute", "pact", "died", "retired", "card", "policy", "no", "thread"];
 const clip = (s, n) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 3).trimEnd()}...` : t; };
 const key = (f) => f.slice(0, f[0] === "treaty" || f[0] === "no" ? 4 : 3).join(":");
 const counted = (k) => k === "took" || k === "gave";
@@ -43,6 +43,7 @@ const WORDS = {
   card: (n, a, short, label) => `${n(a)} met ${short}: ${label}`,
   died: (n, who, seat) => `${who}, the ${seat}, died`,
   retired: (n, who, seat) => `${who}, the ${seat}, retired`,
+  policy: (n, a, what) => `${n(a)} chose to ${what}`,
 };
 /** Facts in words, with country names from name(code). */
 export const factWords = (facts, name) => (facts || []).map(([k, ...rest]) => WORDS[k](name, ...rest)).join("; ");

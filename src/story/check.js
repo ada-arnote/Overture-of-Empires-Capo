@@ -20,7 +20,11 @@ export const BANDS = ["clean", "costly", "failed"];
 // country with no land is over.
 // 7: event cards with choices drawn by the rules, advisers who age, retire, die and scheme, a council the rules can
 // form, and the year's chronicle (events.js, lives.js, front.js).
-export const RULES = 7;
+// 8: a deck of over a hundred cards, each told in three or more ways; storylines of linked cards over several turns,
+// some reaching land by the rules in place; advisers who speak at length and quarrel over the card; actions in the
+// player's own words read by rule, with policies at home; a card left unanswered never pushes a gauge below its
+// second step (events.js, deckcards.js, decktexts.js, arcs.js, lives.js, typed.js).
+export const RULES = 8;
 
 /** A roll's name: the same name always draws the same number in the same game. */
 export const drawKey = ({ turn, mission, checkpoint = "main", person = "-" }) => `${turn}:${mission}:${checkpoint}:${person}`;

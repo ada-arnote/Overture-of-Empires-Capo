@@ -531,7 +531,7 @@ test("threads: opened and moved by optional THREAD lines, six open, closed by ru
 });
 
 test("the prompt bar with people and threads full, and the fixed order in which a long prompt gives things up", () => {
-  const g = game4("bar-1", { council: circle() }), size = {};
+  const g = game4("bar-1", { council: circle(), deck: false }), size = {}; // no event card dismisses a member here
   const told = "The capital argued about the budget while the border stayed quiet and the papers looked for a scandal to print.";
   for (let t = 1; t <= 60; t++) {
     const moves = t % 6 === 1 ? [mv("BOL", "WAR", "CHL")] : [];
