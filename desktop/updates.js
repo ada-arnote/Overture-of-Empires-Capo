@@ -28,7 +28,7 @@ export function channelBase(url) {
 }
 
 /** The bytes at url, at most max of them. No redirects: the address checked is the address read. */
-async function getBytes(fetch, url, max) {
+export async function getBytes(fetch, url, max) {
   const res = await fetch(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(WAIT) });
   const name = url.slice(url.lastIndexOf("/") + 1);
   if (!res.ok) throw new Error(`the server answered ${res.status} for ${name}`);
@@ -43,7 +43,7 @@ async function getBytes(fetch, url, max) {
   return Buffer.concat(parts);
 }
 
-const plain = (err) => String(err?.cause?.code || err?.message || err).replace(/\.$/, "");
+export const plain = (err) => String(err?.cause?.code || err?.message || err).replace(/\.$/, "");
 
 /**
  * The update check. o: { root (the depot folder), url (CHANNEL_URL), channel, keys (the shipped public keys),

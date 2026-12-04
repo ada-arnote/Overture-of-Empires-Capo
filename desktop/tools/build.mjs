@@ -4,6 +4,9 @@
 // node desktop/tools/build.mjs [--out folder] [--electron folder]
 // node desktop/tools/build.mjs --update-pack <out> --version <a.b.c> [--min-shell <a.b.c>]
 //   For tests only: an update (the game folders and the bridge script, never the shell) signed with a throwaway key.
+// node desktop/tools/build.mjs --pack <folder> --id <id> --out <out> [--version <a.b.c>]
+//   For tests only: an asset pack (packs.js) of the folder's files, as channel pack-<id> in <out>/channel, signed with
+//   a throwaway key written to <out>/key.pem. No real pack is made this way.
 // The out folder defaults to desktop/build/Overture of Empires (out of dist/, which the website pack keeps to itself); Electron's files to desktop/node_modules/electron/dist.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -13,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { BRIDGE_SCRIPT } from "../game.js";
 import { CHUNK } from "../depot/verify.js";
 import { buildManifest, makeHead, makeKeys, signHead } from "../depot/tools/sign.mjs";
+import { checkPackManifest, isPackId, packChannel } from "../packs.js";
 
 export const NAME = "Overture of Empires";
 
@@ -176,10 +180,29 @@ export async function signPack(dir, out, { version, minShell, channel = "stable"
   return { channel: channelDir, pub, version };
 }
 
+/**
+ * Sign a folder as an asset pack, for tests: out/channel is the pack's channel (pack-<id>). The folder must hold only
+ * what a pack may (packs.js). key: { pem, pub } or left out, and a throwaway pair is made in out. Answers signPack's.
+ */
+export async function signAssetPack(dir, out, { id, version = "1.0.0", minShell = "0.0.1", key, days } = {}) {
+  if (!isPackId(id)) throw new Error(`${id} is not a pack id`);
+  const p = checkPackManifest(JSON.parse(await buildManifest(dir, version)));
+  if (!p.ok) throw new Error(p.why);
+  return signPack(dir, out, { version, minShell, channel: packChannel(id), key, days });
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
   const arg = (name, d) => { const i = process.argv.indexOf(name); return i > 0 && process.argv[i + 1] ? path.resolve(process.argv[i + 1]) : d; };
   const word = (name, d) => { const i = process.argv.indexOf(name); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
+  const assets = arg("--pack", null);
+  if (assets) {
+    const id = word("--id", null), out = arg("--out", null);
+    if (!id || !out) throw new Error("--pack needs --id <id> and --out <folder>");
+    const r = await signAssetPack(assets, out, { id, version: word("--version", "1.0.0") });
+    console.log(`Packed ${assets} as pack ${id} version ${r.version}: a channel in ${r.channel}, signed by the throwaway key ${r.pub}. For tests only.`);
+    process.exit(0);
+  }
   const pack = arg("--update-pack", null);
   if (pack) {
     const shellVersion = JSON.parse(readFileSync(path.join(root, "desktop", "package.json"), "utf8")).version;

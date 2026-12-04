@@ -27,7 +27,7 @@ const no = (why) => ({ ok: false, why });
 
 export const versionsDir = (root) => path.join(root, "versions");
 export const versionDir = (root, v) => path.join(versionsDir(root), v);
-const partialDir = (root, v) => path.join(versionsDir(root), `${v}.partial`);
+const partialDir = (at, v) => path.join(at, `${v}.partial`);
 const pointer = (root) => path.join(root, "current");
 const keysFile = (root) => path.join(root, "keys.json");
 const lockFile = (root) => path.join(root, "install.lock");
@@ -264,7 +264,9 @@ async function stageFile(entry, dest, old, fetchChunk, head, count) {
  * Only one install runs at a time: a second is refused while the lock is held.
  * opts: headBytes, sigBytes, manifestBytes, keys (shipped public keys), channel, shell, fetchChunk,
  * now (optional; the time in milliseconds, this computer's clock if left out),
- * onStep (optional; called with "staged", "checked", "renamed", "switched").
+ * onStep (optional; called with "staged", "checked", "renamed", "switched"),
+ * versionsAt (optional; the folder that holds the version folders, versions/ under root if left out; asset packs
+ * keep theirs straight under the pack's own root).
  * Returns { ok, why, version, fetched, reused, kept }. A refusal leaves the installed version as it was.
  */
 export async function install(root, opts) {
@@ -305,8 +307,9 @@ async function installLocked(root, opts) {
   }
 
   const count = { fetched: 0, reused: 0, kept: 0 };
-  const part = partialDir(root, v);
-  const oldDir = cur?.version ? versionDir(root, cur.version) : null;
+  const at = opts.versionsAt ?? versionsDir(root);
+  const part = partialDir(at, v);
+  const oldDir = cur?.version ? path.join(at, cur.version) : null;
   try {
     await mkdir(part, { recursive: true });
     for (const e of m.manifest.files)
@@ -327,7 +330,7 @@ async function installLocked(root, opts) {
     await writeFile(path.join(part, META, "manifest.json"), opts.manifestBytes);
     await step("checked");
 
-    const final = versionDir(root, v);
+    const final = path.join(at, v);
     if (await exists(final)) await rm(final, { recursive: true, force: true });
     await rename(part, final);
     await step("renamed");
@@ -373,21 +376,22 @@ export async function noteGoodStart(root) {
   await writeCurrent(root, { ...cur, tries: 0 });
 }
 
-/** Remove staged versions other than current and previous. Partial folders are kept for resuming. */
-export async function prune(root) {
+/** Remove staged versions other than current and previous. Partial folders are kept for resuming.
+ *  at: the folder that holds the version folders (versions/ under root if left out). */
+export async function prune(root, at = versionsDir(root)) {
   const cur = await readCurrent(root);
   if (!cur) return [];
   const keep = new Set([cur.version, cur.previous].filter(Boolean));
   const gone = [];
   let names = [];
   try {
-    names = await readdir(versionsDir(root));
+    names = await readdir(at);
   } catch {
     return gone;
   }
   for (const n of names)
     if (isVersion(n) && !keep.has(n)) {
-      await rm(versionDir(root, n), { recursive: true, force: true });
+      await rm(path.join(at, n), { recursive: true, force: true });
       gone.push(n);
     }
   return gone;

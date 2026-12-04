@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The only thing a page gets from the shell: the bridge (docs/plans/bridge.md). The spike carries info, saves, keys, ai, aibridge and update.
+// The only thing a page gets from the shell: the bridge (docs/plans/bridge.md). The spike carries info, saves, keys, ai, aibridge, update and packs.
 // Sandboxed preloads must be CommonJS, hence .cjs.
 const { contextBridge, ipcRenderer } = require("electron");
 
@@ -22,6 +22,14 @@ function ask(route, prompt, opts) {
   const hear = (_e, aid, part) => { if (aid === id) onText(part); };
   ipcRenderer.on("bridge:ai.part", hear);
   return ipcRenderer.invoke("bridge:ai.ask", route, prompt, { ...rest, askId: id, stream: true }).finally(() => ipcRenderer.removeListener("bridge:ai.part", hear));
+}
+
+/** Download, check and install an asset pack. o.onProgress({ id, step, bytes, total }) hears how it goes. */
+function getPack(id, o) {
+  const on = o && typeof o.onProgress === "function" ? o.onProgress : null;
+  const hear = (_e, p) => { if (p && p.id === id) on(p); };
+  if (on) ipcRenderer.on("bridge:packs.progress", hear);
+  return ipcRenderer.invoke("bridge:packs.get", id).finally(() => ipcRenderer.removeListener("bridge:packs.progress", hear));
 }
 
 contextBridge.exposeInMainWorld("bridge", Object.freeze({
@@ -60,5 +68,13 @@ contextBridge.exposeInMainWorld("bridge", Object.freeze({
   update: Object.freeze({
     status: () => ipcRenderer.invoke("bridge:update.status"),
     apply: () => ipcRenderer.invoke("bridge:update.apply"),
+  }),
+  // Asset packs (phase 2). status: { off, why, packs: [{ id, version, size, files, why }] }. get and remove answer
+  // { ok, why }. url(id, path) is where a page loads a pack's file; the shell checks each read against the pack's manifest.
+  packs: Object.freeze({
+    status: () => ipcRenderer.invoke("bridge:packs.status"),
+    get: getPack,
+    remove: (id) => ipcRenderer.invoke("bridge:packs.remove", id),
+    url: (id, p) => `overture://app/packs/${encodeURIComponent(String(id))}/${String(p).split("/").map(encodeURIComponent).join("/")}`,
   }),
 }));
