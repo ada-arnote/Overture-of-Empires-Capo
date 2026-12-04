@@ -90,7 +90,7 @@ export async function open() {
   listeners.add(({ method, params: p, sessionId }) => {
     if (sessionId !== s) return;
     if (method === "Page.javascriptDialogOpening") { send("Page.handleJavaScriptDialog", { accept: true }, s).catch(() => {}); return; } // "Leave this page?" as a game is left: yes
-    if (method === "Runtime.exceptionThrown") problems.push(`${p.exceptionDetails.url?.split("/").pop() || "page"}: uncaught: ` +  + (p.exceptionDetails.exception?.description || p.exceptionDetails.text).split("\n")[0]);
+    if (method === "Runtime.exceptionThrown") problems.push(`${p.exceptionDetails.url?.split("/").pop() || "page"}: uncaught: ` + (p.exceptionDetails.exception?.description || p.exceptionDetails.text).split("\n")[0]);
     else if (method === "Runtime.consoleAPICalled" && p.type === "error") problems.push("console: " + p.args.map((a) => a.value ?? a.description ?? a.type).join(" "));
   });
   for (const m of ["Page.enable", "Runtime.enable"]) await send(m, {}, s);
