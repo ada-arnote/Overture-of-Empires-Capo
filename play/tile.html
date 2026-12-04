@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-w2mpXpXaoJwb/Dg4mun8hF3EkkvH3k09GYRR8W6zQFo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nlZleWOgHiwuwP9JPtH9AJqudo3Gq0r63qyN+6eAR5Q='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Hedge and Highway (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -170,6 +170,16 @@ dialog hr { border: 0; border-top: 1px solid var(--edge); margin: 6px 0 } #sheet
 /* the row that ends a move (End turn, the main button, Take back) stays at the panel's foot however far its lists scroll */
 #act #choice > .go, #act > #after { position: sticky; z-index: 1; bottom: calc(-1 * var(--pb)); margin: 0 calc(-1 * var(--px)) calc(-1 * var(--pb)); padding: 10px var(--px) var(--pb); background: var(--plate); box-shadow: 0 -10px 12px -10px rgba(0, 0, 0, .5); border-radius: 0 0 var(--r-2) var(--r-2) }
 #act #choice > .go:not(:last-child) { margin-bottom: 0 } /* a line after the row (Concede) scrolls up from under it */
+/* docked (G.dock): a wide screen keeps one scrolling part, and the row that ends a move below it, not over it */
+@media (min-width: 821px) {
+  body.docked:not(.side) #act:not([hidden]):has(> #choice:not([hidden])) { display: flex; flex-direction: column }
+  body.docked:not(.side) #act > * { flex: none }
+  body.docked:not(.side) #act > #choice:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column }
+  body.docked:not(.side) #act .act-scroll { flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; margin: 0 calc(-1 * var(--px)); padding: 2px var(--px) 10px; scroll-padding-block: 8px }
+  body.docked:not(.side) #act .act-scroll .strip { max-height: none; overflow: visible }
+  body.docked:not(.side) #act #choice > .go { position: static; flex: none }
+  body.docked:not(.side) #act #coach { position: static }
+}
 #act #live-go { position: sticky; z-index: 1; bottom: calc(8px - var(--pb)); box-shadow: 0 0 0 8px var(--plate), 0 2px 0 rgba(0, 0, 0, .4), inset 0 1px 0 #fff } /* real time: Send stays in view */
 /* the finished game again, move by move */
 .story { margin-bottom: var(--sp-2) } .story .cap { display: block; margin-bottom: 2px }
@@ -222,7 +232,7 @@ h1 { font-size: clamp(2.6rem, 1.1rem + 5vw, 5.5rem); line-height: 1; letter-spac
 .exps { display: grid; gap: var(--sp-2); margin-bottom: var(--sp-2) } .exp { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center } .exp button { min-width: 88px } .more .exp .about { margin: 0; line-height: 1.35 } /* an expansion and what it adds, side by side */
 #quick { min-height: 58px; font-size: 20px; letter-spacing: .04em } #preset { margin: 10px 0 4px } #own > summary { min-height: var(--tap); display: flex; align-items: center; color: var(--text-2); cursor: pointer } #own > summary::before { content: "+"; width: 1.2em; color: var(--accent) } #own[open] > summary::before { content: "\2212" } #own[open] > summary { margin-bottom: var(--sp-2) } #own .go > * { flex: 1 }
 .title .card > .text { display: block; margin: 2px 0 -6px; color: var(--accent-hi) }
-#foot { position: fixed; z-index: 5; right: 16px; bottom: 10px; display: none; gap: 14px; font-size: var(--fs-1); color: var(--text-3) } .menu #foot { display: flex } #foot a { color: inherit; display: inline-block; padding: 13px 6px; margin: -13px -6px } /* a 44 px target in the same line */
+#foot { position: fixed; z-index: 5; right: 16px; bottom: 10px; display: none; gap: 14px; font-size: var(--fs-1); color: var(--text-3) } .menu #foot { display: flex; flex-wrap: wrap; justify-content: flex-end; left: 0; right: 0; bottom: 0; padding: 8px 16px; background: var(--ground) } /* a solid strip: it never lies over the title's panel or its Begin */ #foot a { color: inherit; display: inline-block; padding: 13px 6px; margin: -13px -6px } /* a 44 px target in the same line */
 .broken { position: fixed; inset: auto 16px 16px; z-index: 9; padding: 12px 16px; background: #5a2318; border-radius: var(--r-2); opacity: 0; animation: late 0s 2.5s forwards } @keyframes late { to { opacity: 1 } }
 .set .line { margin-bottom: 10px } .set .pick { margin: 0 } .set input { flex: 1; max-width: 260px; height: var(--tap) } .set .about { margin: -4px 0 10px }
 
@@ -337,6 +347,15 @@ body.side .seat dl { flex: none; margin: 0 } body.side .seat dl div + div, body.
 body.side #act { --px: 12px; --pb: 12px; top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); left: auto; width: calc(var(--side-w) / var(--ui-scale)); max-height: none; padding: 10px var(--px) var(--pb); border-radius: var(--r-2); border-bottom: 1px solid var(--edge-soft) }
 body.side #act #coach { top: -10px }
 body.side .tray { display: none }
+/* An Inch of Ink (atlas) beside its map: a narrower panel, and its handle folds it to a thin column with only what sends, so the map has most of the screen */
+body.side.atlas { --side-w: min(300px, 36vw) } body.side.atlas.shut { --side-w: min(250px, 32vw) } body.atlas.shut #act { overflow-x: hidden } body.atlas .live-row input { min-width: 0 }
+body.side.atlas .tray { display: block; width: calc(100% + 2 * var(--px)); height: 30px; margin: -10px calc(-1 * var(--px)) 4px; border: 0; background: none; cursor: pointer }
+@media (min-width: 821px) {
+  body.atlas.shut:not(.side) #act { width: 250px }
+  body.atlas:not(.side) .tray { display: block; width: calc(100% + 2 * var(--px)); height: 30px; margin: -14px calc(-1 * var(--px)) 4px; border: 0; background: none; cursor: pointer }
+}
+body.atlas .tray::before { content: ""; display: block; width: 48px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--edge) } body.atlas.shut .tray::before { background: var(--accent) }
+body.atlas.shut #act :is(#news, .live-title, .live-guide, .live-info, #live-ink, #live-pact, .speed, #leaders) { display: none }
 body.side .board-zoom { left: max(8px, env(safe-area-inset-left)); right: auto; bottom: max(8px, env(safe-area-inset-bottom)); grid-auto-flow: column }
 body.side #toast { top: calc(var(--bar-b, 56px) / var(--ui-scale) + 50px); bottom: auto; left: calc((100vw - var(--side-w) - 16px) / 2); width: max-content; max-width: calc(100vw - var(--side-w) - 40px); font-size: 15px }
 
@@ -3794,16 +3813,17 @@ function stageLinks(out, s, m, show) {
 }
 
 /** The links drawn flat, for the Flat look: a dark edge and the seat's colour, under the numbers and houses. */
-function drawLinks(ctx, cam, m, show, unit, spots, size) {
-  const w = Math.min(10, Math.max(3, size * 0.11));
+function drawLinks(ctx, cam, m, show, unit, spots, size, numbered = null) {
+  const w = numbered ? Math.min(12, Math.max(4.5, size * 0.17)) : Math.min(10, Math.max(3, size * 0.11));
   ctx.lineCap = "round";
   for (const s of spots) {
     if (s.kind !== "route" || !s.joins) continue;
     for (const j of s.joins) {
-      const e = linkEnds(m, s.at, j.to, j.lane, j.of);
-      cam.projectTo(e.x0, e.y0, show[s.at].top * unit); const x = cam.px, y = cam.py;
-      cam.projectTo(e.x1, e.y1, show[j.to].top * unit);
+      const e = linkEnds(m, s.at, j.to, j.lane, j.of), cut = (i) => (numbered?.has(i) ? (m.R * 0.42) / e.l : 0), a = cut(s.at), b = 1 - cut(j.to); // numbered: a link stops at a number's disc, which stands under it
+      cam.projectTo(e.x0 + (e.x1 - e.x0) * a, e.y0 + (e.y1 - e.y0) * a, show[s.at].top * unit); const x = cam.px, y = cam.py;
+      cam.projectTo(e.x0 + (e.x1 - e.x0) * b, e.y0 + (e.y1 - e.y0) * b, show[j.to].top * unit);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cam.px, cam.py);
+      if (numbered) { ctx.lineWidth = w + 7; ctx.strokeStyle = "rgba(253,246,228,.8)"; ctx.stroke(); } // a pale halo, so it reads on dark ground too
       ctx.lineWidth = w + 3; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = w; ctx.strokeStyle = `rgb(${j.rgb})`; ctx.stroke();
     }
   }
@@ -4036,6 +4056,26 @@ function emblem(ctx, icon, x, y, size, flat = 1) {
 }
 /** The six seat patterns for things drawn on the page, the same as the painter's: /, dots, |, x, \, -. Light lines on dark colours. */
 const TILES = new Map();
+/**
+ * bold (Grain and Glass): a depot or a town drawn large beside the hex's number, in the seat's colour with a dark edge and a pale
+ * halo, so it reads on any ground. A depot is one house; a town is a wider hall with a tall tower, a different shape at a glance.
+ */
+function building(ctx, kind, s, x, y, h, pat) {
+  const town = kind === "town", X = x + h * 0.78, Y = y + h * 0.5, k = town ? 1.15 : 1.05, P = (u, v) => [X + u * h * k, Y + v * h * k];
+  const outline = town
+    ? [[-0.62, 0], [-0.62, -0.5], [-0.24, -0.86], [0.12, -0.5], [0.12, -1.02], [0.2, -1.02], [0.2, -1.12], [0.32, -1.12], [0.32, -1.02], [0.44, -1.02], [0.44, -1.12], [0.56, -1.12], [0.56, -1.02], [0.64, -1.02], [0.64, 0]]
+    : [[-0.42, 0], [-0.42, -0.48], [0, -0.88], [0.42, -0.48], [0.42, 0]];
+  ctx.beginPath(); outline.forEach(([u, v], i) => ctx[i ? "lineTo" : "moveTo"](...P(u, v))); ctx.closePath();
+  ctx.lineJoin = "round"; ctx.lineWidth = 5.5; ctx.strokeStyle = "rgba(253,246,228,.92)"; ctx.stroke();
+  ctx.fillStyle = `rgb(${s.rgb})`; ctx.fill(); if (pat && s.seat >= 0) { ctx.fillStyle = seatPattern(ctx, s.seat, s.rgb); ctx.fill(); }
+  ctx.lineWidth = 2.4; ctx.strokeStyle = "#1a1411"; ctx.stroke();
+  ctx.beginPath(); // a door, and on a town a window in the tower
+  ctx.rect(...P(town ? -0.32 : -0.1, -0.3), 0.2 * h * k, 0.3 * h * k);
+  if (town) ctx.rect(...P(0.3, -0.78), 0.12 * h * k, 0.2 * h * k);
+  ctx.fillStyle = "#1a1411"; ctx.fill();
+  if (s.harbour) { ctx.beginPath(); ctx.arc(...P(town ? -0.24 : 0, -0.6), h * 0.1, 0, 7); ctx.fillStyle = "#fdf6e4"; ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke(); }
+}
+
 function seatPattern(ctx, seat, rgb) {
   const k = seat % 6, light = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 > 0.45, key = k * 2 + light;
   if (!TILES.has(key)) {
@@ -4135,6 +4175,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
         if (s.leader) put("unit4", at, 0.62, -0.3, 0.74, rgb);
         if (s.seat >= 0) put(s.count >= 10 ? "gun" : s.count >= 5 ? "horse" : "foot", at, 0, 0, 0.92, rgb, s.count >= 5 ? -0.45 : 0);
       } else if (s.kind === "token") put("token", at, 0, 0, 1.18);
+      else if (reading.bold && ["route", "depot", "town"].includes(s.kind)) continue; // bold (Grain and Glass): routes and buildings are drawn over the board, outlined, so they read at a glance in every look
       else if (s.kind === "route") { if (s.joins) stageLinks(out, s, m, show); s.seats.forEach((c, k) => { const a = -0.9 + k * 0.62; put("bar", at, Math.cos(a) * 0.62, Math.sin(a) * 0.62 - 0.1, 1, c, a + Math.PI / 2); }); } // reading hook (p10-reading): links, and a short bar for a seat whose route joins nothing yet
       else if (s.kind === "depot" || s.kind === "town") put(s.kind, at, R < 20 ? 0 : 0.5, R < 20 ? 0 : 0.36, R < 20 ? 0.8 : 0.72, rgb, 0.35);
       else if (s.kind === "port" && s.toward) put("port", at, (s.toward[0] * 0.6) / big, (s.toward[1] * 0.6) / big, 0.7, null, Math.atan2(s.toward[0], -s.toward[1])); // reading hook (p10-reading): the jetty runs out to the sea it serves
@@ -4306,7 +4347,8 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     const chosen = new Set(spots.flatMap((s) => (s.kind === "dot" && !s.small ? [s.at] : []))), numbered = new Set(spots.flatMap((s) => (s.kind === "token" ? [s.at] : [])));
     const on = solid(), R3 = m.R * grown();
     // reading hook (p10-reading): the links flat (models stand for them in the tilted looks), each good's symbol at the top of its hex
-    if (!on) drawLinks(ctx, cam, m, show, unit(), spots, size);
+    const bold = !!reading.bold && on; // bold: the tilted looks draw routes and buildings as the Flat look does, larger
+    if (!on || bold) drawLinks(ctx, cam, m, show, unit(), spots, size, bold ? numbered : null);
     if (reading.goods) show.forEach((c, i) => {
       const g = reading.goods(i);
       if (!(g >= 0)) return;
@@ -4316,7 +4358,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     });
     for (const s of spots) { // things that grow or are built on the ground
       const kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[s.kind] || s.kind; // An Inch of Ink's places, as they are drawn flat
-      if (!["tree", "cairn", "farm", "fort", "token", "route", "depot", "town", "gate", "port"].includes(kind) || (on && kind !== "token")) continue;
+      if (!["tree", "cairn", "farm", "fort", "token", "route", "depot", "town", "gate", "port"].includes(kind) || (on && kind !== "token" && !(bold && ["route", "depot", "town"].includes(kind)))) continue;
       cam.projectTo(m.mid[s.at][0], m.mid[s.at][1], show[s.at].top * unit());
       const x = cam.px, y = cam.py, h = size * 0.62 * cam.pk;
       ctx.lineJoin = "round"; ctx.lineWidth = 2; ctx.strokeStyle = "#1a1411";
@@ -4333,6 +4375,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       }
       if (kind === "route") { s.seats.forEach((rgb, k) => { const a = -0.9 + k * 0.55; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * h * 0.8, y + Math.sin(a) * h * 0.55 - h * 0.35, h * 0.2, h * 0.11, a, 0, 7); ctx.fillStyle = `rgb(${rgb})`; ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke(); }); continue; }
       if (kind === "depot" || kind === "town") { // a house, or a house with a hall
+        if (reading.bold) { building(ctx, kind, s, x, y, h, pat); continue; }
         const X = x + h * 0.55, Y = y + h * 0.45, k = kind === "town" ? 1.25 : 0.9;
         ctx.beginPath(); [[-0.4, 0], [-0.4, -0.45], [0, -0.85], [0.4, -0.45], [0.4, 0]].forEach(([u, v], i) => ctx[i ? "lineTo" : "moveTo"](X + u * h * k, Y + v * h * k)); ctx.closePath();
         if (kind === "town") { ctx.moveTo(X + 0.4 * h * k, Y); ctx.lineTo(X + 0.95 * h * k, Y); ctx.lineTo(X + 0.95 * h * k, Y - 0.35 * h * k); ctx.lineTo(X + 0.4 * h * k, Y - 0.35 * h * k); }
@@ -4442,7 +4485,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     cam.set({ W: host.clientWidth || 1, H: host.clientHeight || 1, left: 0, right: 0, top: 0, bottom: 0, ...room });
     cam.set({ tilt: L.tilt, yaw: L.yaw, q: near() });
     cam.fit(ends, 14);
-    base = cam.s; staged = false;
+    base = cam.s; staged = false; home = [cam.cx, cam.cy];
     const was = rest, fx = cam.cx, fy = cam.cy, clamp = (z) => Math.max(1, Math.min(7, z));
     rest = 1;
     if (least > 0) { // measured on the screen as the tilt and the perspective draw it, at the far edge of the view, and tried again until it holds
@@ -4497,17 +4540,26 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   /** A change of look puts back the zoom and middle it had (rule 3). */
   function restore(keep) { if (!keep) return; zoomed(keep.zoom); cam.cx = keep.cx; cam.cy = keep.cy; redraw(); }
   // Zoom with the wheel or two fingers, then drag. At the widest the whole board is in view.
-  let base = 1, zoom = 1, dragged = false;
+  let base = 1, zoom = 1, dragged = false, home = null; // home: the middle of the whole board's view
   const fingers = new Map();
   function zoomed(z, sx = cam.mx, sy = cam.my) {
     z = Math.max(1, Math.min(7, z));
     if (z === 1) { if (zoom !== 1) { zoom = 1; cam.fit(ends, 14); base = cam.s; } redraw(); return; }
+    const out = z < zoom, from = zoom;
     cam.unprojectTo(sx, sy, 0);
     const x = cam.ox, y = cam.oy;
     zoom = z;
     cam.s = base * z;
     cam.unprojectTo(sx, sy, 0);
     slide(x - cam.ox, y - cam.oy);
+    if (out) settle(from);
+  }
+  /** Zooming out draws the view back toward the whole board's middle, all the way there at the widest, so the map never drifts off to one side. */
+  function settle(from) {
+    const k = from > 1 ? Math.max(0, Math.min(1, (zoom - 1) / (from - 1))) : 0; // the share of the way to the widest view still left
+    if (!home) return;
+    cam.cx = home[0] + (cam.cx - home[0]) * k; cam.cy = home[1] + (cam.cy - home[1]) * k;
+    redraw();
   }
   function slide(dx, dy) { cam.cx = Math.max(0, Math.min(m.w, cam.cx + dx)); cam.cy = Math.max(0, Math.min(m.h, cam.cy + dy)); redraw(); }
   const spot = (e) => { const r = under.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -4636,7 +4688,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "04d0c61f";
+const BUILD = "47778bc6";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4856,7 +4908,7 @@ function wordsFor(app, touch) {
     keeper: app ? "The app" : "This browser", // what keeps them, at the start of a sentence
     site: app ? "the app" : "this site",
     brand: app ? "Overture of Empires" : "Overture of Empires: Capo",
-    home: app ? "home.html" : "./", // All games: the app's own Home, or the website's front page
+    home: app ? "../site/home.html" : "./", // All games: the app's own Home (from site/ and the built play/ copy alike), or the website's front page
   });
 }
 
@@ -5300,9 +5352,9 @@ function coach(T, L, key, go) {
   function float() { if (box.parentNode !== document.body) document.body.append(box); box.style.left = `${Math.round((innerWidth - box.offsetWidth) / 2)}px`; box.style.top = `${Math.round(Math.max(8, (innerHeight - box.offsetHeight) / 2))}px`; }
   /** A control the step asks for, in the move panel: scrolled into sight below the lesson, which stays at the panel's top. */
   function show(e) {
-    const act = document.getElementById("act");
+    const panel = document.getElementById("act"), inner = e.closest?.(".act-scroll"), act = inner && inner.scrollHeight > inner.clientHeight ? inner : panel; // docked (G.dock): the lists scroll on their own
     if (!act || !act.contains(e) || act.scrollHeight <= act.clientHeight) return;
-    const a = act.getBoundingClientRect(), r = e.getBoundingClientRect(), top = box.getBoundingClientRect().bottom + 8;
+    const a = act.getBoundingClientRect(), r = e.getBoundingClientRect(), top = act === inner ? a.top + 8 : box.getBoundingClientRect().bottom + 8;
     if (r.bottom > a.bottom - 8) act.scrollTop += r.bottom - a.bottom + 8;
     else if (r.top < top) act.scrollTop -= top - r.top;
   }
@@ -7575,6 +7627,10 @@ const FAMILY = {
   inch: "real-time territory games played in a browser, where borders creep across a map as strength grows",
 };
 /** The save promise, said beside the save controls. */
+/** Where All games goes: the app's Home in the app; on the website, where the title page's own link goes (site/ and the built play/ copy differ). */
+const homeHref = () => { const w = wording(), a = document.querySelector("#title .links a[data-web]"); return w.app ? w.home : a?.dataset.web || w.home; };
+/** What Play does while Choose your own is open. */
+const OWN = "Play starts the game as chosen below.";
 const SAVED = () => `Your games are kept only ${wording().here} and are never sent anywhere. Save to a file to keep a copy or move it.`;
 const familyLine = (key) => FAMILY[key] && `Inspired by the family of games such as ${FAMILY[key]}. Not affiliated with or endorsed by the makers of any of them: the rules text, names and art are our own.`;
 const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* files still work */ } };
@@ -7715,6 +7771,8 @@ function createTable(G) {
   $("choice").querySelector(".go")?.prepend(back);
   // the finished game, move by move: every game replays from its seed and moves, so any moment of it can be shown again
   const story = el("div", undefined, "story"), storyRange = el("input"), storyAt = el("output"), storyHead = el("label", "The game again, move by move", "cap"), storyRow = el("div", undefined, "story-row");
+  // G.dock (Grain and Glass): on a wide screen the move's lists scroll as one part, and the row that ends a move stands below it, never over it
+  if (G.dock) { const c = $("choice"), body = el("div", undefined, "act-scroll"); body.append(...[...c.children].filter((e) => !e.classList.contains("go"))); c.prepend(body); document.body.classList.add("docked"); }
   const storyBack = el("button", "‹", "quiet"), storyOn = el("button", "›", "quiet");
   Object.assign(storyRange, { type: "range", min: "0", step: "1", id: "story" });
   storyHead.htmlFor = "story";
@@ -7842,7 +7900,7 @@ function createTable(G) {
     // the move panel (with the lesson and the news in it) keeps a column of its own, so nothing floats on the board
     else if (side()) free = { left: 0, right: innerWidth - r("act").left + 4, top: r("seats").bottom + 2, bottom: 2 };
     // layout hook (p12-layout): a wide map opens whole, right of the move panel; the record of what happened floats above it (below)
-    else if (wide && atlas) free = { left: 372 * z, right: 16, top: r("seats").bottom + 2, bottom: 4 };
+    else if (wide && atlas) free = { left: document.body.classList.contains("shut") ? r("act").right + 16 : 372 * z, right: 16, top: r("seats").bottom + 2, bottom: 4 }; // a folded panel gives the map its room
     else if (wide) free = { left: 232 * z, right: 372 * z, top: 12 + 74 * z, bottom: 6 };
     else { const top = r("seats").bottom + 2, sheet = Math.round(Math.max(innerHeight * 0.26, innerHeight - top - innerHeight * BOARD)); document.body.style.setProperty("--act", `${sheet}px`); free = { left: 0, right: 0, top, bottom: sheet + BAND }; }
     if (!T.demo) Object.assign(free, { at: focus(), phone: phone() }); // the opening view centres on your land when it is zoomed in
@@ -8297,7 +8355,7 @@ function createTable(G) {
     // what next: the same three in the same places every time, then two smaller ones
     const go = el("div", undefined, "go ends"), all = el("a", "All games", "quiet"), change = el("button", "Change setup", "quiet"), again = el("button", "Rematch", "main");
     const minor = el("div", undefined, "go minor"), look = el("button", "See the board", "text"), steps = el("button", "Step through the game", "text"), copyIt = el("button", "Copy result", "text"), text = resultText(G.title, rows);
-    all.href = wording().home; // words hook: the app's Home, or the website's front page
+    all.href = homeHref(); // words hook: the app's Home, or the website's front page
     change.type = again.type = look.type = steps.type = copyIt.type = "button";
     steps.onclick = () => { closeSheet(); panel(); moment(0); storyRange.focus(); };
     again.onclick = () => { closeSheet(); restart(); };
@@ -8483,7 +8541,7 @@ function createTable(G) {
     for (const id of ["count", "who"]) $(id).closest(".line, ul").hidden = soon || none || !!G.alone?.(setup.style, setup.extra);
     // gate hook: a game the target leaves out keeps Play in reach, marked unavailable, and says why under it
     if (none) { $("quick").setAttribute("aria-disabled", "true"); $("quick").setAttribute("aria-describedby", "preset"); } else { $("quick").removeAttribute("aria-disabled"); $("quick").removeAttribute("aria-describedby"); }
-    if (presetKids) $("preset").replaceChildren(...(none ? [el("span", WHY)] : presetKids));
+    if (presetKids) $("preset").replaceChildren(...(none ? [el("span", WHY)] : $("own").open ? [el("span", OWN)] : presetKids));
     $("start").disabled = soon || none;
     $("start").textContent = soon ? "Coming soon" : "Begin";
     $("length-line").hidden = setup.style !== "ours" || !G.lengths.length;
@@ -8583,7 +8641,9 @@ function createTable(G) {
   const fast = () => launch(quick, quick, G.kindsOf?.(quick) || G.quickKinds?.() || ["you", ...Array(them).fill("normal")]); // fable first hook: a game may name Play's rivals
   // the guided first game (coach.js), when the game has one: offered on the title card, at the first Play, and in the menu
   const lesson = G.lesson && coach(T, G.lesson, G.key, () => begin(createMatch(G.game, { seed: G.lesson.seed, options: G.lesson.options }), [...G.lesson.kinds], null, -1, LOOK0.map((x) => [...x])));
-  $("quick").onclick = () => { if (offer().none) return; lesson?.first(fast) || replacing(fast); };
+  // Play with Choose your own open starts the game chosen there, as Begin does: a choice in view (Rivals: Normal) is never passed over
+  $("quick").onclick = () => { if (offer().none) return; if ($("own").open && !$("start").disabled) { $("start").click(); return; } lesson?.first(fast) || replacing(fast); };
+  $("own").addEventListener("toggle", () => { if (presetKids && !offer().none) $("preset").replaceChildren(...($("own").open ? [el("span", OWN)] : presetKids)); });
   presetKids = [el("span", G.quickText?.() || `${STYLES[quick.style]} rules, you against ${them || "the"} bot${them === 1 ? "" : "s"}.`)];
   $("preset").replaceChildren(...presetKids);
   // words hook (p21-table): the line that says whose game this is not goes to the page's foot, smaller, and stays in view there
@@ -8676,7 +8736,7 @@ function createTable(G) {
     const w = wording(), top = $("title").querySelector(".eyebrow")?.firstChild;
     if (top?.nodeType === 3) top.nodeValue = top.nodeValue.replace(/Overture of Empires(: Capo)?/, w.brand);
     document.title = document.title.replace(/Overture of Empires(: Capo)?$/, w.brand);
-    for (const a of $("title").querySelectorAll(".links a")) if (/^(\.\/|home\.html)$/.test(a.getAttribute("href"))) a.href = w.home;
+    for (const a of $("title").querySelectorAll(".links a")) if (/^(\.\/|\.\.\/site\/|(\.\.\/site\/)?home\.html)$/.test(a.getAttribute("href"))) { if (!a.dataset.web) a.dataset.web = a.getAttribute("href"); a.href = w.app ? w.home : a.dataset.web; }
   };
   brandWords();
   wordingReady().then(brandWords);
