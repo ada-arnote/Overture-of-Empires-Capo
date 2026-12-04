@@ -32,6 +32,7 @@
     <li><a id="to-ai" href="#ai" data-to="ai"><span class="l-name">AI desk</span><span class="l-sub">Keys, backups, cost and cap</span></a></li>
     <li><a id="to-packs" href="#packs" data-to="packs"><span class="l-name">Packs and updates</span><span class="l-sub">Packs, render quality, the version</span></a></li>
     <li><a id="to-settings" href="#settings" data-to="settings"><span class="l-name">Settings</span><span class="l-sub">Look and layout</span></a></li>
+    <li><a id="to-testers" href="#testers" data-to="testers"><span class="l-name">For testers</span><span class="l-sub">Play record and feedback</span></a></li>
     <li><a id="to-coda" href="#coda" data-to="coda" class="l-later"><span class="l-name">Coda (later)</span><span class="l-sub">Not ready yet</span></a></li>
   </ul>
   <button type="button" id="more" class="l-more" aria-expanded="false" aria-controls="place-list">More</button>
@@ -49,7 +50,8 @@
     <p id="find" class="l-find" hidden><label for="filter">Filter games and saves</label> <input id="filter" type="search" autocomplete="off" spellcheck="false"> <span id="found" role="status"></span></p>
 
     <section id="p-home" class="l-place" data-place="home" aria-labelledby="home-h">
-      <h2 id="home-h" class="l-ph">What is new</h2>
+      <h2 id="home-h" class="l-ph">Featured</h2>
+      <div id="hero" class="l-hero" hidden></div>
       <p id="news">Pick up a game where you left it, or start one from the library.</p>
       <p id="update" hidden></p>
     </section>
@@ -110,8 +112,13 @@
 
     <section id="p-settings" class="l-place" data-place="settings" aria-labelledby="settings-h" hidden>
       <h2 id="settings-h" class="l-ph">Settings</h2>
+      <p>The look and layout change the launcher only, never the games. Each game keeps its own settings, such as sound and motion.</p>
       <div id="look"></div>
-      <p>The games keep their own settings, such as sound and motion, inside each game. The look and layout here change the launcher only, never the games.</p>
+    </section>
+
+    <section id="p-testers" class="l-place" data-place="testers" aria-labelledby="testers-h" hidden>
+      <h2 id="testers-h" class="l-ph">For testers</h2>
+      <p>Your play record, a way to tell us what happened, and the testers' guide. Everything here stays on this computer until you send it.</p>
       <!-- The tester's kit (site/kit.js): the play record, Tell us what happened, For testers. Kept here, sent nowhere. -->
       <div id="kit" class="l-desk"><p>Your play record opens when you come here.</p></div>
     </section>

@@ -57,7 +57,7 @@ test("the nine games are Home's nine, in Home's order", () => {
 test("a line keeps only its known fields; a bad one is refused", () => {
   assert.deepEqual(checkPlay(line({ name: "Sam", host: "pc-1", note: "hi" })), line());
   assert.deepEqual(checkPlay(line({ lesson: true })), line({ lesson: true }));
-  for (const bad of [line({ game: "chess" }), line({ result: "draw" }), line({ seats: 0 }), line({ moves: -1 }), line({ minutes: 1.5 }), line({ version: "dev" }), line({ date: "2026-12-04T10:00" }), line({ ruleSet: "" }), line({ ruleSet: "<script>" }), line({ id: "A B" }), null, [], "x"]) assert.equal(checkPlay(bad), null, JSON.stringify(bad));
+  for (const bad of [line({ game: "chess" }), line({ result: "draw" }), line({ seats: 0 }), line({ moves: -1 }), line({ minutes: 1.5 }), line({ version: "dev" }), line({ version: "0.12.0-<b>" }), line({ version: "0.12.0-" }), line({ date: "2026-12-04T10:00" }), line({ ruleSet: "" }), line({ ruleSet: "<script>" }), line({ id: "A B" }), null, [], "x"]) assert.equal(checkPlay(bad), null, JSON.stringify(bad));
 });
 
 test("the same game at its end twice counts once; the record keeps the newest 200", () => {
@@ -68,6 +68,8 @@ test("the same game at its end twice counts once; the record keeps the newest 20
   assert.equal(r.length, MOST);
   assert.equal(r[r.length - 1].id, `n${MOST + 4}`);
   assert.deepEqual(recordOf({ format: "overture-plays", version: 1, plays: [line(), { bad: 1 }] }), [line()]);
+  // a beta's version counts: the frozen beta-1 is 0.12.0-beta.1, and its finished games were once all refused (cold review S2)
+  assert.deepEqual(checkPlay(line({ version: "0.12.0-beta.1" })), line({ version: "0.12.0-beta.1" }));
   assert.deepEqual(recordOf("nonsense"), []);
 });
 

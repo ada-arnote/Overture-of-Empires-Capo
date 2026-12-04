@@ -330,6 +330,8 @@ export function standingWarning(doc, record, onFix, sys = system(doc?.defaultVie
   const r = resolve(record, sys), bad = r.forced ? [] : check(r.tokens, { hc: r.hc }).filter((p) => !p.ok);
   const box = standingBox(doc);
   if (!bad.length) { box.replaceChildren(); return null; }
+  // the warning itself draws in Clear, on the theme's ground, so it stays readable in the ink it warns of (cold review M5)
+  applyLook(presetRecord("clear", r.ground, { highContrast: r.hc }), box, sys);
   const p = doc.createElement("p"), btn = doc.createElement("button");
   p.textContent = `This theme is hard to read. ${pairWords(bad[0])}${bad.length > 1 ? ` ${bad.length - 1} more ${bad.length === 2 ? "pair fails" : "pairs fail"}.` : ""}`;
   btn.type = "button"; btn.className = "btn small"; btn.textContent = "Fix it";

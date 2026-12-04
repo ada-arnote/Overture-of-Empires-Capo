@@ -1,6 +1,6 @@
 # Testing the Overture of Empires beta
 
-Thank you for trying the beta. This page says how to install it, what to try, and what to send back. The same guide is in the app: Settings, For testers, or Help, For testers.
+Thank you for trying the beta. This page says how to install it, what to try, and what to send back. The same guide is in the app: the For testers place, or Help, For testers.
 
 The app sends no reports and keeps no watch on you. Your play record and your notes stay on your computer until you choose to hand over a file.
 
@@ -27,15 +27,15 @@ The app sends no reports and keeps no watch on you. Your play record and your no
   - [ ] Hedge and Highway (early)
   - [ ] The Garden (early)
 - In Capo, the story game, play until you meet an ambition or lose your country. You may play by the rules alone, or with an AI if you have one.
-- **Settings, Your play record** shows which games you have finished.
+- **For testers, Your play record** shows which games you have finished.
 
 ## When something goes wrong
 
-- Write it down in **Settings, Tell us what happened** while you remember it. **Help, Tell us what happened** opens it too.
+- Write it down in **For testers, Tell us what happened** while you remember it. **Help, Tell us what happened** opens it too.
 - Say what you were doing, what went wrong or felt off, and how bad it was: blocking, annoying or small.
 
 ## Send us the files
 
-- **Save a report** (under Your play record) and **Save the feedback file** each put a small file in the app's own folder. On Windows it is `%APPDATA%\overture-of-empires\saves\report`: paste that into the address bar of a File Explorer window.
+- **Save a report** (under Your play record) and **Save the feedback file** each put a small file in the app's own folder. On Windows it is usually `%APPDATA%\overture-of-empires\saves\report`: paste that into the address bar of a File Explorer window.
 - Send the files to the person who gave you the beta, by email or a message. Or copy the text the page shows and paste it in.
 - The app sends nothing by itself. The files hold only what they show: no names, and nothing about your computer. The report holds each finished game's name, rule set, seats, result, moves or turns, minutes, version and day, and your note if you wrote one.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nhKWOddbciwTjS+ezdC24xR6WWdOlzd/0QUXf8x9JN0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MdE/bWRiSZLskf3g4OdtnNq4XpMwbPAEe1X2MKDxWiw='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Margins of Trust · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5185,7 +5185,7 @@ const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.11.1";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code
-const BUILD = "322afd8d";
+const BUILD = "8f90d26b";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -5541,6 +5541,9 @@ const MOST = 200;
 const KEYS = new Set(NINE.map(([k]) => k));
 const PLAIN = /^[\p{L}\p{N} ,.'()-]{1,40}$/u;
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+/** A version as this copy shows it: 0.11.1, or a beta's 0.12.0-beta.1 (tools/freeze.mjs). The beta's version once failed
+ *  this check, so no finished game was kept in the beta's record (cold review beta-1, S2). */
+const VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?:-[0-9a-z]{1,12}(?:\.[0-9a-z]{1,12}){0,3})?$/;
 
 /** The local day, 2026-12-04. */
 const dayOf = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -5557,7 +5560,7 @@ const minutesOf = (from, to = Date.now()) => (Number.isFinite(from) ? Math.min(1
 function checkPlay(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) return null;
   if (!KEYS.has(p.game) || typeof p.ruleSet !== "string" || !PLAIN.test(p.ruleSet) || !int(p.seats, 1, 64) || !RESULTS.includes(p.result)) return null;
-  if (!int(p.moves, 0, 1000000) || !int(p.minutes, 0, 10080) || typeof p.version !== "string" || !/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(p.version)) return null;
+  if (!int(p.moves, 0, 1000000) || !int(p.minutes, 0, 10080) || typeof p.version !== "string" || !VERSION_RE.test(p.version)) return null;
   if (typeof p.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.date) || typeof p.id !== "string" || !/^[0-9a-z]{1,13}$/.test(p.id)) return null;
   const out = { game: p.game, ruleSet: p.ruleSet, seats: p.seats, result: p.result, moves: p.moves, minutes: p.minutes, version: p.version, date: p.date, id: p.id };
   if (p.lesson === true) out.lesson = true;
@@ -5631,7 +5634,7 @@ function finishedOf(plays) {
   return NINE.map(([k, name]) => [k, name, plays.filter((p) => p.game === k && !p.lesson).length]);
 }
 
-$x.NINE = NINE; $x.RESULTS = RESULTS; $x.FORMAT = FORMAT; $x.STORE_KEY = STORE_KEY; $x.MOST = MOST; $x.dayOf = dayOf; $x.shortId = shortId; $x.minutesOf = minutesOf; $x.checkPlay = checkPlay; $x.recordOf = recordOf; $x.addPlay = addPlay; $x.readPlays = readPlays; $x.recordPlay = recordPlay; $x.tableEnd = tableEnd; $x.capoEnd = capoEnd; $x.finishedOf = finishedOf;
+$x.NINE = NINE; $x.RESULTS = RESULTS; $x.FORMAT = FORMAT; $x.STORE_KEY = STORE_KEY; $x.MOST = MOST; $x.VERSION_RE = VERSION_RE; $x.dayOf = dayOf; $x.shortId = shortId; $x.minutesOf = minutesOf; $x.checkPlay = checkPlay; $x.recordOf = recordOf; $x.addPlay = addPlay; $x.readPlays = readPlays; $x.recordPlay = recordPlay; $x.tableEnd = tableEnd; $x.capoEnd = capoEnd; $x.finishedOf = finishedOf;
 return $x; })({});
 $m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later

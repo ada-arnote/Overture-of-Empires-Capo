@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher shell: the desktop app's Home (site/home.html) as places, in five layouts (docs/plans/launcher-ui.md,
 // sections 2 and 6; ruling 164). The places are one document in one order in every layout: Home, Continue, Library,
-// Shelf, AI desk, Packs and updates, Settings, Coda. A layout is launcher.css plus the keyboard model here:
+// Shelf, AI desk, Packs and updates, Settings, For testers, Coda. For testers holds the tester's kit (site/kit.js), which
+// was once at the foot of Settings (cold review beta-1, S4). A layout is launcher.css plus the keyboard model here:
 //   rail    Side Rail: Up and Down along the rail, Enter or Right goes into the room.
 //   tabs    Banner Row: a tab list with one tab stop; Left, Right, Home and End change the place.
 //   tiles   Trunk of Tiles: each group of tiles is one grid; the arrows move four ways, Home and End along a row.
@@ -11,7 +12,7 @@
 // Only roles, tab stops and the ledger's own row order (a sort the player asks for) change with the layout: no element
 // is moved, so the reading order is the same in all five. The website never runs any of this.
 
-export const PLACES = [["home", "Home"], ["continue", "Continue"], ["library", "Library"], ["shelf", "Shelf"], ["ai", "AI desk"], ["packs", "Packs and updates"], ["settings", "Settings"], ["coda", "Coda (later)"]];
+export const PLACES = [["home", "Home"], ["continue", "Continue"], ["library", "Library"], ["shelf", "Shelf"], ["ai", "AI desk"], ["packs", "Packs and updates"], ["settings", "Settings"], ["testers", "For testers"], ["coda", "Coda (later)"]];
 export const LAYOUTS = [
   ["rail", "Side Rail", "Every place down the left, the room on the right."],
   ["tabs", "Banner Row", "The places as tabs across the top."],

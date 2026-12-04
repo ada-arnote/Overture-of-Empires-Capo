@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { EARLY, GAMES, KINDS, STORY_KEY, build, card, early, gather, going, goingRow, newest, pageOf, saveRow, show, storyLine, tableKey, updateWords, where } from "../site/home.js";
+import { EARLY, GAMES, KINDS, STORY_KEY, build, card, early, gather, going, goingRow, hero, newest, pageOf, saveRow, show, storyLine, tableKey, updateWords, where } from "../site/home.js";
 import { KINDS as SHELL_KINDS } from "../desktop/saves.js";
 import { VERSION } from "../site/config.js";
 
@@ -75,6 +75,13 @@ test("Continue shows the newest saves over all kinds, newest first, at most six"
   assert.doesNotMatch(text(row), /There, /, "the row does not say which button to press");
   assert.match(text(row), /capo-a-turn-2\. Saved 3 Dec 2026, 10:00\./);
   assert.match(text(find(row, "a")[0]), /^Continue: Capo, the story game, capo-a-turn-2$/, "each link is told apart by its name");
+  // a saved scenario is a start: its name in words, and Start (cold review M4)
+  const sc = saveRow(where(e("scenario/capo-scenario-the-amber-coast.json", 9)), () => "3 Dec 2026, 10:00");
+  assert.match(text(sc), /The amber coast. Saved 3 Dec 2026, 10:00./);
+  assert.equal(text(find(sc, "a")[0]), "Start: Capo, a scenario, The amber coast");
+  // each row shows its game's picture, unread: its words are the row's
+  assert.equal(find(row, "img")[0][1].src, "shots/capo.webp");
+  assert.equal(find(row, "img")[0][1].alt, "");
 });
 
 /** A fake bridge that records each call. */
@@ -142,11 +149,29 @@ test("Continue finds the games in progress: the story game first, then the table
   assert.match(storyLine(g[0], {}), /^POL, turn 12/, "no name to hand: the code");
   const own = going(storeOf({ [STORY_KEY]: JSON.stringify({ state: { player: "NEW", turn: 3, custom: { code: "NEW", name: "Free Isles" } } }) }));
   assert.equal(storyLine(own[0]), "Free Isles, turn 3.");
+  // a country a scenario renamed goes by its new name (cold review M3)
+  const renamed = going(storeOf({ [STORY_KEY]: JSON.stringify({ state: { player: "LTU", turn: 2, alt: { lands: { LTU: { name: "Amber League" } } } } }) }));
+  assert.equal(storyLine(renamed[0], { LTU: "Lithuania" }), "Amber League, turn 2.");
   // what is not a game in progress is left out, and nothing throws
   const junk = going(storeOf({ [STORY_KEY]: "{", [tableKey("fable")]: JSON.stringify({ save: "nope", kinds: ["you"] }), [tableKey("tile")]: JSON.stringify({ save: JSON.parse(tableSave("tile", 2)).save, kinds: ["you", "away"] }), [tableKey("inch")]: "null" }));
   assert.deepEqual(junk, []);
   assert.deepEqual(going(null), []);
   assert.deepEqual(going({ getItem: () => { throw new Error("off"); } }), []);
+});
+
+test("Home's hero: the game in progress, else the newest save, else Capo, each with its picture and one way in", () => {
+  const one = hero([{ key: "banners", game: "Brass and Banners", line: "42 moves in.", page: "../play/banners.html#continue" }], []);
+  assert.equal(one.head, "Last played");
+  assert.equal(find(one.tree, "a")[0][1].href, "../play/banners.html#continue");
+  assert.equal(text(find(one.tree, "a")[0]), "Continue: Brass and Banners");
+  assert.equal(find(one.tree, "img")[0][1].src, "shots/banners.webp");
+  const saved = hero([], [where({ id: "table/glass-14.json", name: "glass-14", when: 5 })], () => "today");
+  assert.equal(saved.head, "Last saved");
+  assert.equal(find(saved.tree, "a")[0][1].href, "../play/glass.html#open=table/glass-14.json");
+  const none = hero([], []);
+  assert.equal(none.head, "Featured");
+  assert.equal(text(find(none.tree, "a")[0]), "Play: Capo, the story game");
+  assert.equal(find(none.tree, "a")[0][1].href, "../play/game.html");
 });
 
 test("a game in progress opens its page and continues: the story game on its own, a table game by #continue", () => {
