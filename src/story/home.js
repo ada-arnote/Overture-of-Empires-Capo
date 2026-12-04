@@ -53,12 +53,13 @@ export function moodOf(g, seat, m) {
   return { mood: parts.reduce((n, [, v]) => n + v, 0), parts };
 }
 
-const TITLES = ["Colonel", "Governor", "Mayor", "Judge", "Captain", "Tribune", "Deputy", "Preacher"];
+// beta-1 review S7: who the unrest gathers around, in plain words: a person or a body by role ("a rebel colonel"); each line says the place beside it
+export const LEADERS = ["a rebel colonel", "a defiant governor", "a dismissed judge", "a strike committee", "a popular preacher", "a renegade captain", "a regional assembly", "a student movement"];
 /** Where trouble gathers in a country and around whom: land taken from another first, else away from its heartland. */
 function seatOf(g, geo, c, to) {
   const held = (geo.all || []).filter((id) => geo.owner(id) === c).sort(), taken = held.filter((id) => geo.place(id).country !== c), away = held.filter((id) => id !== geo.home?.(c));
   const pool = taken.length ? taken : away.length ? away : held, id = pool[hash32(g.seed, `unrest:${c}:${to}`) % (pool.length || 1)];
-  return id ? { id, who: `the ${TITLES[hash32(g.seed, `rebel:${c}:${to}`) % TITLES.length]} of ${geo.place(id).name}`, since: to } : null;
+  return id ? { id, who: LEADERS[hash32(g.seed, `rebel:${c}:${to}`) % LEADERS.length], since: to } : null;
 }
 
 /** What moving against the unrest would take, before it is ordered: the plan the check will use and its chance. */
@@ -78,12 +79,13 @@ export const termsFor = (g, c = g.player) => (!g.unrest?.[c] ? "there is no unre
  */
 export function settleUnrest(g, to, geo, plans = []) {
   const lines = [], me = g.player, name = geo.name, own = g.mode !== "citizen", mine = g.unrest?.[me], calmed = new Set();
+  const at = (u) => `${u.who} in ${geo.place(u.id)?.name || "the provinces"}`; // who, and where: "a rebel colonel in Lublin"
   // the two answers, the same for every country: terms the treasury pays, or a move against it on the check
-  const terms = (c, u) => { calmed.add(c); lines.push({ ok: true, country: c, text: `${name(c)}: meets the terms of ${u.who}, and the treasury pays`, gauge: [[c, "t", -1, "terms paid to end unrest"], [c, "s", 1, "the unrest's terms met"]] }); };
+  const terms = (c, u) => { calmed.add(c); lines.push({ ok: true, country: c, text: `${name(c)}: meets the terms of ${at(u)}, and the treasury pays`, gauge: [[c, "t", -1, "terms paid to end unrest"], [c, "s", 1, "the unrest's terms met"]] }); };
   const quell = (c, u, shown) => {
     const q = quellPlan(g, geo, c), beat = check(g.seed, { ...q.plan, turn: turnKey(g) }), how = `(${checkLine(beat)})`, lost = [c, "m", -1, beat.band === "costly" ? "blood in the streets" : "a crackdown that failed"], roll = shown ? { roll: beat } : {};
-    if (beat.band === "failed") lines.push({ ok: true, country: c, ...roll, text: `${name(c)}: moves against ${u.who} and fails ${how}`, gauge: [lost, ...(u.rising ? [] : [[c, "s", -1, "a crackdown that failed"]])] });
-    else { calmed.add(c); lines.push({ ok: true, country: c, ...roll, text: `${name(c)}: moves against ${u.who} and scatters them${beat.band === "costly" ? ", at a price in blood" : ""} ${how}`, gauge: [[c, "s", 1, "unrest put down"], ...(beat.band === "costly" ? [lost] : [])] }); }
+    if (beat.band === "failed") lines.push({ ok: true, country: c, ...roll, text: `${name(c)}: moves against ${at(u)} and fails ${how}`, gauge: [lost, ...(u.rising ? [] : [[c, "s", -1, "a crackdown that failed"]])] });
+    else { calmed.add(c); lines.push({ ok: true, country: c, ...roll, text: `${name(c)}: moves against ${at(u)} and scatters them${beat.band === "costly" ? ", at a price in blood" : ""} ${how}`, gauge: [[c, "s", 1, "unrest put down"], ...(beat.band === "costly" ? [lost] : [])] }); }
   };
   if (mine && own && plans.some((p) => p.kind === "terms") && !termsFor(g)) terms(me, mine);
   else if (mine && own && plans.some((p) => p.kind === "quell")) quell(me, mine, true);
@@ -125,7 +127,7 @@ export function settleHome(g, to, geo) {
   g.unrest ||= {};
   for (const c of [...new Set([...Object.keys(g.gauge || {}), ...Object.keys(g.unrest)])].sort()) {
     const s = gaugeOf(g, c, "s"), u = g.unrest[c], word = `stability ${gaugeWord("s", s)}`;
-    if (u && (s >= 2 || !geo.known(c) || geo.owner(u.id) !== c)) { delete g.unrest[c]; if (s >= 2) say(c, `the unrest around ${u.who} fades (${word})`); continue; }
+    if (u && (s >= 2 || !geo.known(c) || geo.owner(u.id) !== c)) { delete g.unrest[c]; if (s >= 2) say(c, `the unrest around ${u.who} in ${geo.place(u.id)?.name || "the provinces"} fades (${word})`); continue; }
     if (!u && s <= 1) {
       const n = seatOf(g, geo, c, to);
       if (!n) continue;

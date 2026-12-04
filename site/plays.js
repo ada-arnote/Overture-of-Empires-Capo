@@ -23,7 +23,8 @@ const PLAIN = /^[\p{L}\p{N} ,.'()-]{1,40}$/u;
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 /** A version as this copy shows it: 0.11.1, or a beta's 0.12.0-beta.1 (tools/freeze.mjs). The beta's version once failed
  *  this check, so no finished game was kept in the beta's record (cold review beta-1, S2). */
-export const VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?:-[0-9a-z]{1,12}(?:\.[0-9a-z]{1,12}){0,3})?$/;
+export const VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?:-(?:beta|rc)\.\d{1,3})?$/; // tools/freeze.mjs's beta and rc numbers
+export const VERSIONS = VERSION_RE; // the same check, by the name the Capo fix used
 
 /** The local day, 2026-12-04. */
 export const dayOf = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;

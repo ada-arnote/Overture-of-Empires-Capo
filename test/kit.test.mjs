@@ -9,6 +9,8 @@ import { GUIDE, HOW_BAD, REPORT_FOLDER, feedbackOf, feedbackText, kitTarget, mou
 import { EARLY, GAMES } from "../site/home.js";
 import { TABLES } from "../site/carry.js";
 import { VERSION } from "../site/config.js";
+import { endingOf } from "../site/keyless.js";
+import { settleAmbition } from "../src/story/ambitions.js";
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const line = (o = {}) => ({ game: "fable", ruleSet: "classic", seats: 3, result: "won", moves: 120, minutes: 18, version: "0.11.1", date: "2026-12-04", id: "abc123", ...o });
@@ -128,6 +130,23 @@ test("Capo's endings make a line: an ambition met or a country lost", () => {
   assert.equal(capoEnd(state, "lost", { now }).ruleSet, "nation, with an AI");
   assert.equal(capoEnd(state, "", { now }), null);
   assert.notEqual(capoEnd(state, "won", { now }).id, capoEnd({ ...state, turn: 52 }, "won", { now }).id);
+});
+
+test("beta-1 review S2: a met ambition is counted in a beta build (0.12.0-beta.1), from the receipt the rules wrote", async () => {
+  const g = { turn: 12, player: "POL", mode: "nation", seed: "s2", date: "2032-02-01", wars: [], treaties: [], goal: { id: "peace", since: "2027-01-01", mark: "2027-01-01", base: 16, need: 5 } };
+  const geo = { holds: () => 16, name: () => "Poland", place: () => null, owner: () => "POL" };
+  const receipt = settleAmbition(g, [], g.date, geo);
+  assert.equal(receipt.length, 1, "the long peace is met after five years");
+  assert.equal(endingOf({ receipt }), "won");
+  assert.equal(endingOf({ receipt: [{ ok: true, text: "x", over: 1 }] }), "lost");
+  assert.equal(endingOf({ receipt: [] }), "");
+  for (const version of ["0.12.0-beta.1", "0.12.0-rc.2", "1.0.0"]) {
+    const store = fakeStore(), kept = await recordPlay(capoEnd(g, endingOf({ receipt }), { rules: true, began: 0, now: Date.UTC(2026, 11, 4), version }), { store });
+    assert.ok(kept, `${version}: kept`);
+    assert.deepEqual(finishedOf(await readPlays({ store })).find(([k]) => k === "game")[2], 1, `${version}: Capo counts as finished`);
+  }
+  for (const version of ["0.12.0-beta", "0.12.0-alpha.1", "0.12", "v1.0.0"]) assert.equal(checkPlay(line({ version })), null, version);
+  assert.equal(checkPlay(line({ version: VERSION })).version, VERSION, "this copy's own version is always taken");
 });
 
 test("the hooks sit where each game ends: the table's finish (all eight table games) and Capo's endings", () => {

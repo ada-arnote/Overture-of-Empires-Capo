@@ -14,6 +14,7 @@ import { checkSave } from "../src/story/saves.js";
 import { suggest } from "../src/story/suggest.js";
 import { gaugeOf } from "../src/story/state.js";
 import { RULES } from "../src/story/check.js";
+import { BEATS } from "../src/story/beats.js";
 
 // a small world: Peru (might 3) beside Chile (4), Bolivia (2) and Brazil (6); Peru holds two provinces
 const P = { "PER-1": { name: "Tacna", country: "PER" }, "PER-2": { name: "Lima", country: "PER" }, "CHL-1": { name: "Arica", country: "CHL" }, "CHL-2": { name: "Iquique", country: "CHL" }, "BOL-1": { name: "La Paz", country: "BOL" }, "BOL-2": { name: "Oruro", country: "BOL" }, "BRA-1": { name: "Acre", country: "BRA" }, "BRA-2": { name: "Manaus", country: "BRA" } };
@@ -56,7 +57,9 @@ test("a turn by the rules is told as prose: names, no codes, no sums, the same e
   // every sentence is drawn from a set by the seed: another seed may word it another way, and a quiet turn says so
   const q = game("gaz-quiet", {}), QG = { ...geoOf(q), all: [] }, qe = closeTurn(q, rules(q), QG, []), qz = gazette(q, qe, QG);
   assert.equal(qz.abroad.length, 0);
-  assert.match(qz.home[0], /quiet month|month passes|this month/);
+  // a quiet month says so, unless the turn's beat brings something: then the beat stands alone (beta-1 review S7)
+  assert.ok(/quiet month|month passes|this month/.test(qz.home[0]) || BEATS.some(([, , t]) => qz.home[0] === `${t[0].toUpperCase()}${t.slice(1)}.`), qz.home[0]);
+  assert.ok(!(qz.home.length > 1 && /quiet|passes|troubled|easy one/.test(qz.home[0])), "never \"nothing troubled\" beside a beat");
 });
 
 test("the gazette tells a war with those who join it as one sentence, a battle by its result, and a demand with its date in words", () => {
@@ -75,7 +78,7 @@ test("the gazette tells a war with those who join it as one sentence, a battle b
   const z = gazette(g, e, G), home = z.home.join(" "), abroad = z.abroad.join(" ");
   assert.match(home, /Brazil.*Chile.*Peru and Bolivia (take Chile's side, as their treaties require|join the war against Brazil)\./);
   assert.match(home, /Chile.*(offers Peru a trade treaty|offer of a trade treaty)/);
-  assert.match(home, /Peru's treasury rises to full: a year of trade\./);
+  assert.match(home, /Peru's treasury rises to full, after a year of trade\./);
   assert.match(abroad, /price|hard fighting/);
   assert.match(abroad, /thrown back|holds against Chile|breaks on the defenders/);
   assert.match(abroad, /1 May 2027/);
@@ -109,7 +112,7 @@ test("something is done to the player within the first five turns, on every seed
   assert.match(bloc.line.text, /sign a defence treaty, each wary of Peru \(.*a neighbour both fear \+2: \d+, needing 2\)$/);
   assert.equal(bloc.g.treaties.find((t) => t.pair === `${a}|${b}`).kind, "defence");
   assert.deepEqual([relOf(bloc.g, "PER", a), relOf(bloc.g, "PER", b)], [-1, -1], "each cools a step toward the player");
-  assert.match(gazette(bloc.g, { turn: 2, from: "2027-01-01", to: "2027-02-01", receipt: [bloc.line] }, geoOf(bloc.g, strong)).home[0], /wary of Peru/i);
+  assert.match(gazette(bloc.g, { turn: 2, from: "2027-01-01", to: "2027-02-01", receipt: [bloc.line] }, geoOf(bloc.g, strong)).home[0], /weaker than Peru and wary of it|wary of their stronger neighbour Peru/i);
   // a citizen does not lead the country, and is not pressed as one
   const c = { ...game("press-c"), mode: "citizen" };
   assert.ok(play(c, 5).every((t) => !t.receipt.some((r) => r.press)));

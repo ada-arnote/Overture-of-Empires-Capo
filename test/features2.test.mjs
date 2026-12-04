@@ -12,7 +12,7 @@ import { checkScenario, scenarioFrom, scenarioText } from "../src/story/scenario
 import { gaugeOf, settleState } from "../src/story/state.js";
 import { ambitionsFor, chooseAmbition, progress } from "../src/story/ambitions.js";
 import { WHEN, beatFor, beatLines, keepScript, noteBeat } from "../src/story/beats.js";
-import { CARES, caresOf, moodOf, quellPlan, settleHome, settleUnrest, termsFor } from "../src/story/home.js";
+import { CARES, LEADERS, caresOf, moodOf, quellPlan, settleHome, settleUnrest, termsFor } from "../src/story/home.js";
 import { TIERS, fogLines, keepFog, knowledge, learn, seenGauge, seenWords, setFog, settleFog } from "../src/story/fog.js";
 import { chooseScene, openScene, readScene, sceneLines, scenePlan, sceneProblem, scenePrompt, sceneWith, settleScene } from "../src/story/scenes.js";
 import { MEANS, meansOf, meansTarget, scaleProblem, settleSelf, switchScale } from "../src/story/scale.js";
@@ -74,7 +74,7 @@ test("unrest: shaken names a figure and a province, revolt is a rising, a rising
   let lines = settleHome(g, "2027-01-01", G).map((l) => l.text);
   const u = g.unrest.PER;
   assert.equal(u.id, "CHL-1", "trouble gathers in land taken from another");
-  assert.match(u.who, /^the (Colonel|Governor|Mayor|Judge|Captain|Tribune|Deputy|Preacher) of Arica$/);
+  assert.ok(LEADERS.includes(u.who), u.who); // beta-1 review S7: a role in words, not "the Deputy of Arica"
   assert.deepEqual(lines, [`Peru: unrest gathers in Arica around ${u.who} (stability shaken)`]);
   assert.deepEqual(settleHome(g, "2027-02-01", G), [], "it is named once");
   const again = game("unrest-1", { owners: { "CHL-1": "PER" } }); gauges(again, "PER", 1); settleHome(again, "2027-01-01", geoOf(again));
@@ -84,7 +84,7 @@ test("unrest: shaken names a figure and a province, revolt is a rising, a rising
   lines = settleHome(g, "2027-03-01", G).map((l) => l.text);
   assert.deepEqual(lines, [`Peru: ${u.who} raises Arica in revolt (stability in revolt)`]);
   assert.equal(g.unrest.PER.rising, true);
-  assert.match(moreFacts(g, G, ["CHL"]).join("\n"), /- Unrest, kept by the rules: in PER, a rising in CHL-1 Arica around the .* of Arica\. .*Never say how it ends/);
+  assert.match(moreFacts(g, G, ["CHL"]).join("\n"), /- Unrest, kept by the rules: in PER, a rising in CHL-1 Arica around an? [a-z ]+\. .*Never say how it ends/);
   // a year unanswered: the taken province goes back, as a handover the chronicle and relations read
   assert.deepEqual(settleUnrest(g, "2028-02-28", G), []);
   lines = settleUnrest(g, "2028-03-01", G);
@@ -132,7 +132,7 @@ test("unrest answered: terms cost a step of treasury, and moving against it is a
   const p = game("terms-1"), PG = geoOf(p); gauges(p, "PER", 1, 2, 2); settleHome(p, p.date, PG);
   plan(p, { kind: "terms", text: "Meet their terms." });
   const r = closeTurn(p, reply(p), PG, ["Meet their terms."]).receipt.map((x) => x.text);
-  assert.ok(r.some((x) => /^Peru: meets the terms of the .*, and the treasury pays$/.test(x)), r.join(" / "));
+  assert.ok(r.some((x) => /^Peru: meets the terms of an? .* in Tacna, and the treasury pays$/.test(x)), r.join(" / "));
   assert.deepEqual([gaugeOf(p, "PER", "s"), gaugeOf(p, "PER", "t")], [2, 1]);
   assert.ok(r.some((x) => /the unrest around .* fades/.test(x)));
   // an order whose action was removed is never carried out; an empty treasury has nothing to offer

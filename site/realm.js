@@ -13,7 +13,7 @@ import { pactAnswer } from "../src/story/pacts.js";
 import { cardMore, reads, realmMore, sceneSheet } from "./court.js";
 import { say } from "./words.js";
 export { backMore, keepMore } from "../src/story/more.js";
-export { councilMore, dimBox, gameMore, knownFor, viewFill, viewTint, viewsInit } from "./court.js";
+export { RELATION, councilMore, dimBox, gameMore, knownFor, viewFill, viewTint, viewsInit } from "./court.js";
 /** The words a converted game is told, once: which round of rules it was saved before. */
 export const noteOf = (g) => (g.told === 2 ? NOTE2 : NOTE);
 /** The sheets this lane adds to the page: the country's, and the scene. */

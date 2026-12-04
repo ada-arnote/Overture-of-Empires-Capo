@@ -13,7 +13,8 @@
 // sabotaged country's might is one lower for a year; a rescue brings home everyone that country holds.
 // Alert, 0 to 3, belongs to the target: +1 when a mission ends at alarm 2 or more (and relations fall a step,
 // unless at war), -1 each turn nothing is noticed. Two missions a turn at most, one a person, one a country.
-// Receipt: "Heron's scouting of Chile: in unseen, the papers copied, out but seen: costly; its watch is known until 2027-12".
+// Receipt: "Heron's scouting mission in Chile succeeded at a cost: slipped in unseen, copied the papers and got out, but was seen;
+// how closely Chile keeps watch is known until December 2027".
 import { bandOf, chanceOf, check, odds, replays } from "./check.js";
 import { addMonths } from "./crisis.js";
 import { relOf } from "./relations.js";
@@ -21,6 +22,9 @@ import { strengthOf } from "./war.js";
 import { commandOf, turnKey } from "./worldrules.js";
 import { TIMES, agents, mark, settleRoster, statusOf } from "./roster.js";
 import { headline } from "./missiontext.js";
+import { wordDate } from "./gazette.js";
+// how roused a country is after a noticed mission, in words: 1 to 3
+const ALERT = ["", "on watch", "on alert", "on high alert"];
 
 export const STEPS = ["enter", "task", "leave"], GRADES = ["clean", "costly", "failed", "disaster"];
 export const KINDS = { scout: ["Scout", ["foreign", "outsider", "region"]], sabotage: ["Sabotage", ["war", "home", "staff", "deputy"]], rescue: ["Rescue", ["war", "foreign", "staff"]] };
@@ -125,16 +129,16 @@ export function settleMissions(g, to, geo, actions) {
     const plan = planMission(g, geo, m);
     if (!plan.ok) { lines.push({ ok: false, country: me, text: `${m.who}'s mission is not sent: ${plan.why}` }); continue; }
     const r = resolve(g, geo, m, plan.p), c = m.target, fx = [];
-    if (r.done && m.kind === "scout") { g.intel = { ...(g.intel || {}), [c]: last }; fx.push(`its watch is known until ${last.slice(0, 7)}`); }
-    if (r.done && m.kind === "sabotage") { g.sabot = { ...(g.sabot || {}), [c]: last }; fx.push(`its might is one lower until ${last.slice(0, 7)}`); }
+    if (r.done && m.kind === "scout") { g.intel = { ...(g.intel || {}), [c]: last }; fx.push(`how closely ${geo.name(c)} keeps watch is known until ${wordDate(last.slice(0, 7))}`); }
+    if (r.done && m.kind === "sabotage") { g.sabot = { ...(g.sabot || {}), [c]: last }; fx.push(`${geo.name(c)} is a step weaker until ${wordDate(last.slice(0, 7))}`); }
     if (r.done && m.kind === "rescue") for (const n of heldBy(g, c)) { mark(g, n, { st: "hurt", until: g.turn + 2, by: "" }); fx.push(`${n} is home, and rests a turn`); }
     if (r.alarm >= 2) {
-      woke.add(c); g.alert = { ...(g.alert || {}), [c]: Math.min(3, alertOf(g, c) + 1) }; fx.push(`${geo.name(c)} is on alert (${g.alert[c]} of 3)`);
+      woke.add(c); g.alert = { ...(g.alert || {}), [c]: Math.min(3, alertOf(g, c) + 1) }; fx.push(`${geo.name(c)} is ${ALERT[g.alert[c]]}`);
       const rel = relOf(g, me, c), k = [me, c].sort().join("|");
       if (rel > -3) { g.rel = { ...(g.rel || {}), [k]: [rel - 1, to] }; if (!g.rel[k][0]) delete g.rel[k]; fx.push("it knows whose hand it was, and relations fall a step"); }
     }
     mark(g, m.who, r.held ? { st: "held", until: g.turn + 1 + TIMES.held, by: c } : r.hurt ? { st: "hurt", until: g.turn + 1 + TIMES.hurt } : m.way === "patient" ? { st: "away", until: g.turn + 2 } : null, r.grade);
-    if (r.held) fx.push(`${m.who} is held: send a rescue, or wait ${TIMES.held} turns`); else if (r.hurt) fx.push(`${m.who} is hurt for ${TIMES.hurt} turns`);
+    if (r.held) fx.push(`${m.who} is held: send a rescue, or wait ${TIMES.held} turns`); else if (r.hurt) fx.push(`${m.who} is hurt, and out of action for ${TIMES.hurt} turns`);
     const rec = { f: 1, turn: turnKey(g), kind: m.kind, target: c, who: m.who, way: m.way, fail: m.fail, hunted: m.hunted, beats: r.beats, grade: r.grade, alarm: r.alarm };
     lines.push({ ok: true, country: me, text: `${headline(g.seed, rec, geo.name(c))}${fx.length ? `; ${fx.join("; ")}` : ""}`, mission: rec });
   }

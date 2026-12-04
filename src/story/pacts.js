@@ -70,7 +70,7 @@ export function pactAnswer(g, geo, from, to, kind) {
     if (treatyOf(g, from, to) && treatyOf(g, from, to).kind !== "trade") return { no: "a stronger treaty already binds you" };
     const a = treatyAnswer(g, from, to, "trade", (c) => strengthOf(g, geo, c)), fear = fearOf(g, geo, from, to);
     const parts = [...a.parts, ...(fear ? [[`${geo.name(fear)} beside both and stronger than both`, 1]] : [])], score = parts.reduce((n, [, v]) => n + v, 0);
-    return { ok: score >= PACT.need, score, need: PACT.need, why: `${parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ")}: ${score}, needing ${PACT.need}` };
+    return { ok: score >= PACT.need, score, need: PACT.need, parts, why: `${parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ")}: ${score}, needing ${PACT.need}` };
   }
   if (tributeOf(g, from, to)) return { no: "it already pays you tribute" };
   const lord = (g.pacts || []).find((p) => p.kind === "tribute" && p.b === to)?.a; // round 3: one country is paid, not two
@@ -86,7 +86,7 @@ export function pactAnswer(g, geo, from, to, kind) {
   if (shield) parts.push([`${geo.name(shield.with)} stands behind it`, -2]);
   if (t < 2) parts.push([`its treasury ${gaugeWord("t", t)}`, -2]);
   const score = parts.reduce((n, [, v]) => n + v, 0);
-  return { ok: score >= PACT.tribute, score, need: PACT.tribute, why: `${parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ")}: ${score}, needing ${PACT.tribute}` };
+  return { ok: score >= PACT.tribute, score, need: PACT.tribute, parts, why: `${parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ")}: ${score}, needing ${PACT.tribute}` };
 }
 
 const sour = (g, a, b, most, to) => { const k = pairOf(a, b), n = Math.min(g.rel?.[k]?.[0] || 0, most); g.rel = { ...(g.rel || {}), [k]: [Math.max(-3, n), to] }; };

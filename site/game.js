@@ -8,6 +8,8 @@ import { peaceAnswer, strength, strengthLine, strengthOf } from "../src/story/wa
 import { pin } from "../src/story/people.js";
 import { suggest } from "../src/story/suggest.js";
 import { NEED, relOf, relWord, treatyAnswer, treatyName } from "../src/story/relations.js";
+// beta-1 review S7: the rules' answers and orders in plain words (src/story/answers.js)
+import { answerWords, shownText } from "../src/story/answers.js";
 import { factWords, factsOf } from "../src/story/chronicle.js";
 import { oddsLine, partsLine } from "../src/story/check.js";
 import { crossesLine } from "../src/story/line.js";
@@ -24,7 +26,6 @@ import { aiPanel, ask, connectBox, connected, loadRoute, onHeld, waitBox, watch 
 // airun hook: this game's AI log, each call counted and how it went (site/airun.js); never a prompt or a key
 import { airunHost, logCalls, logRules } from "./airun.js";
 import { MENDS } from "../src/story/airun.js";
-import { sampleReply } from "../src/story/replyform.js";
 import { BUILD, SOURCE_URL, VERSION } from "./config.js";
 // figures hook
 import { shelfCredits } from "./shelf.js";
@@ -35,10 +36,12 @@ import { SAVE_NAMES, bridge, saveTo } from "./bridge.js";
 import { capoEnd, recordPlay } from "./plays.js";
 import { known as wordsKnown, pick as either, say as said } from "./words.js";
 // desktop hook (p14-open): in the app, opening a save lists the app's saves first
-import { openHanded, pickSave, wayIn } from "./savelist.js";
+import { listable, openHanded, pickSave, wayIn } from "./savelist.js";
+// beta-1 review B1: the web's list of saved games, offered before another game takes the kept one's place
+import { addSave, listSaves, readSave, removeSave } from "./storysaves.js";
 import { checkPack } from "../src/story/plugins.js";
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
-import { backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } from "./realm.js";
+import { RELATION, backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } from "./realm.js";
 // phase 4 hook: storage that says when it is full (site/keep.js), solo missions (site/missions.js), the accept step and "Fiction" (site/accept.js)
 import { keeper } from "./keep.js";
 import { fatten, slim } from "../src/story/keep.js";
@@ -94,8 +97,19 @@ const remember = (why) => { past.push(slim(snap(why))); past = past.slice(-20); 
 let saveFailed = false;
 // phase 4 hook: the save is measured, made smaller before the browser refuses it, and says so when it cannot be kept
 const keep = keeper(KEEP, { el, button, toast });
-const save = () => { past = keep.save(state, past); saveFailed = keep.state().failed; };
+// One game is kept here at a time. holding is the seed of the game the page keeps: a game with another seed takes its place
+// only through replaceKept(), which asks first and offers to save it (beta-1 review B1). A save of another game that did not
+// come that way is held back and asked about, so no path can replace the game in progress in silence.
+let holding = null;
+const save = () => {
+  if (state && holding && state.seed !== holding) return replaceKept("This game", claim, () => toast("Not saved. The game in progress is kept as it was."));
+  past = keep.save(state, past); saveFailed = keep.state().failed; if (state) holding = state.seed;
+};
+/** A new game takes the kept game's place, once replaceKept() has asked. */
+const claim = () => { holding = state.seed; save(); };
 const load = () => { try { return JSON.parse(localStorage.getItem(KEEP) || "null"); } catch { return null; } };
+const keptNow = () => { const k = load(); return k?.state && typeof k.state === "object" && typeof k.state.seed === "string" && Number.isInteger(k.state.turn) ? k : null; };
+const browser = () => { try { return globalThis.localStorage || null; } catch { return null; } };
 const checkSave0 = (s) => keepMore(checkSaveOf(s, (id) => world.provinces.has(id), (c) => onMap.has(c) || homes.has(c)), (id) => world.provinces.has(id), (c) => onMap.has(c) || homes.has(c) || s?.custom?.code === c); // features hook: keepMore
 const checkSave = (s) => { const k = checkSave0(s); return keepMissions(k, (c) => onMap.has(c) || homes.has(c) || s?.custom?.code === c || !!k?.lands?.[c]); }; // phase 4 hook; round 3 hook: a country founded in the game
 const keptPast = keptRecords;
@@ -112,6 +126,56 @@ function sure(text, yes, then) {
   r.append(button(yes, () => { d.close(); then(); }, "go"), no);
   text = said(text);
   d.append(nameBy(d, el("p", text)), r); document.body.append(d); d.showModal(); no.focus();
+}
+/** A kept game in a few words: "Poland, turn 17, February 1, 2032". */
+function gameLine(s) {
+  const who = s.custom?.code === s.player ? s.custom.name : s.lands?.[s.player]?.name || (worldKey(s.world) === on && world?.countries?.[s.player]) || "Your country";
+  return `${who}, turn ${s.turn}${/^\d{4}-\d{2}-\d{2}$/.test(s.date || "") ? `, ${fmtDate(s.date)}` : ""}`;
+}
+/** Saves a game before another takes its place: into the app's saves, or this browser's list on the web (a file when that is full). */
+async function setAside(s) {
+  if (listable() !== true) {
+    const r = addSave(browser(), s, gameLine(s));
+    if (r.ok) { toast("Saved. Open it again from Menu, Saved games."); return true; }
+    toast(`${r.why} Saved to a file instead.`);
+  }
+  return !!(await saveTo("story", SAVE_NAMES.story(s), s, toast));
+}
+/**
+ * Every way a new game takes the place of the game in progress comes through here: a new game, a scenario begun, a story
+ * from the shelf, a saved game opened, a game handed by the app's Home. With a game kept, it asks in the page first and
+ * offers to save that game; go() runs once the player says so, no() when they keep things as they were.
+ */
+function replaceKept(what, go, no = () => {}) {
+  const s = state && saveFailed ? state : keptNow()?.state;
+  if (!s) return go();
+  const d = el("dialog", undefined, "panel sure"), r = el("div", undefined, "row"), back = document.activeElement;
+  let chosen = false;
+  const pick = (then) => { chosen = true; d.close(); then(); };
+  d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); if (!chosen) no(); };
+  d.onclick = (e) => { if (e.target === d) d.close(); };
+  const first = button("Save it, then go on", () => pick(async () => { if (await setAside(s)) go(); else no(); }), "go");
+  r.append(first, button("Go on without saving", () => pick(go)), button("Not now", () => d.close()));
+  d.append(nameBy(d, el("h2", "Replace the game in progress?")), el("p", said(`${what} takes the place of your game in progress: ${gameLine(s)}. That game is lost unless you save it first.`)),
+    el("p", listable() === true ? "Saved, it goes in the app's saves: open it again from Menu, Open a file." : "Saved, it goes in this browser's saved games: open it again from Menu or the first screen.", "note"), r);
+  document.body.append(d); d.showModal(); first.focus();
+}
+/** The saved games in this browser, each with Open and Remove; nothing in the app, where Open a file lists the app's saves. */
+function savedList(again) {
+  if (listable() === true) return [];
+  const all = listSaves(browser());
+  if (!all.length) return [];
+  const ul = el("ul", undefined, "list");
+  ul.setAttribute("aria-label", "Saved games in this browser");
+  for (const x of all) {
+    const li = el("li"), open1 = button("Open", () => { const g = readSave(browser(), x.id); if (!g) return toast("That save could not be read."); take(structuredClone(g), "That save could not be read."); });
+    open1.setAttribute("aria-label", `Open ${x.label}`);
+    const rm = button("Remove", () => sure(`Remove ${x.label} from this browser's saved games? It cannot be brought back.`, "Remove", () => { removeSave(browser(), x.id); again(); }));
+    rm.setAttribute("aria-label", `Remove ${x.label}`);
+    li.append(el("span", `${x.label}. Saved ${new Date(x.when).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.`), open1, rm);
+    ul.append(li);
+  }
+  return [el("h3", "Saved games"), ul];
 }
 /** The app's saves of one kind (site/savelist.js), in a dialog made as sure() makes its own. Returns what closes it.
  *  `back` gets the keyboard when it closes: what was pressed, when a question before it has gone. */
@@ -333,7 +397,6 @@ function importHash() {
 addEventListener("hashchange", importHash);
 
 // ---- map views: countries in their own colours, friends and foes of the player, or might ----
-const RELATION = { you: "#d3dbe4", alliance: "#4f9a6b", defence: "#5fa08a", trade: "#4a7fa8", war: "#c9553f", none: "#4b5354" };
 function viewColour(code) {
   if (!state || view === "countries") return colourOf(code);
   { const c = viewFill(view, X, code); if (c) return c; } // features hook: stability, fronts, land changed, claims, spheres, what you know
@@ -357,10 +420,10 @@ function takeStory(raw, id) {
   const go = async () => {
     const g = (await enter(raw?.world)) && checkSave(raw);
     if (!g) { toast("That story could not be read."); return draft ? choose(draft.scenario) : enter(); }
-    state = markTurn({ ...g, shelf: id }); past = []; draft = null; save(); // branches hook: a restore point where it begins
+    state = markTurn({ ...g, shelf: id }); past = []; draft = null; claim(); // branches hook: a restore point where it begins
     $("start").classList.remove("open"); map.refresh(); play(); toast(convertNote(raw) || "Opened from the shelf. It is yours now: play on from here, or read its chronicle in the Ledger.");
   };
-  if (load()?.state) sure("Open this story? It takes the place of the game kept in this browser. Save that one to a file first to keep it.", "Open the story", go); else go();
+  replaceKept("This story from the shelf", go); // beta-1 review B1
 }
 /** The shelf entry the game in hand came from, if any: a story opened from it, or the scenario it began with. */
 const shelfFrom = () => state?.shelf || (String(state?.scenario || "").startsWith("shelf-") ? state.scenario.slice(6) : undefined);
@@ -469,6 +532,7 @@ function stepScenario(box) {
   // the game kept in this browser may be on another world than the one shown; it is checked on its own world when carried on
   const same = worldKey(kept?.state?.world) === on, good = kept?.state && (same ? checkSave(kept.state) : kept.state);
   if (good) { const r = el("div", undefined, "row"); r.append(button(same ? `Continue as ${good.custom?.name || name(good.player)}, ${fmtDate(good.date)}` : said("Continue the game kept in this browser"), async () => { const g = (await enter(kept.state.world)) && checkSave(kept.state); if (!g) { toast("That game could not be read."); return choose(draft.scenario); } state = g; past = keptPast(kept); draft = null; $("start").classList.remove("open"); map.refresh(); play(); })); box.append(el("h3", "Or carry on"), r); }
+  box.append(...savedList(startScreen)); // beta-1 review B1: the games saved in this browser
 }
 
 function countryProblem() {
@@ -617,6 +681,10 @@ function stepBegin(box) {
 function begin() {
   const why = countryProblem() || youProblem(); if (why) return toast(why);
   if (!accepted()) return acceptStep({ el, button, toast, box: $("start-box"), shell: $("start") }, begin, startScreen); // phase 4 hook: adults only, once
+  replaceKept("A new game", beginNow);
+}
+function beginNow() {
+  if (!draft) return;
   const s = scen(), own = draft.kind === "own", seed = [...crypto.getRandomValues(new Uint32Array(2))].map((v) => v.toString(36)).join("");
   const o = draft.own, code = own ? o.code : draft.country;
   const character = draft.mode === "nation" ? null : Object.fromEntries(Object.entries(draft.character).map(([k, v]) => [k, v.trim()]));
@@ -627,7 +695,7 @@ function begin() {
     character,
   });
   markTurn(state); // branches hook: the first restore point
-  past = []; draft = null; save();
+  past = []; draft = null; claim();
   $("start").classList.remove("open"); map.refresh(); play(); guideOnce();
 }
 
@@ -709,7 +777,7 @@ function toAmbition() {
 }
 
 function actions(box) {
-  const input = el("textarea", undefined, "plain"), list = el("ul", undefined, "list");
+  const input = el("textarea", undefined, "plain"), list = el("ul", undefined, "list"), ai = connected(route);
   input.rows = 3; input.maxLength = 600; input.placeholder = "What do you do? For example: Offer our neighbours a trade pact, and quietly move troops to the border.";
   input.setAttribute("aria-label", "A new action");
   const add = () => { const t = input.value.trim(); if (!t) return; state.actions = [...(state.actions || []), t]; save(); open("actions"); };
@@ -717,15 +785,16 @@ function actions(box) {
   list.append(...(state.actions || []).map((a, i) => {
     const li = el("li"), o = (state.orders || []).find((x) => x.text === a), plan = o?.verb === "ATTACK" && attackPlan(state, geo(), state.player, o.target, o, turnAttacks());
     const ans = o?.verb === "TREATY" && !state.offers.some((x) => x.from === o.target && x.kind === o.detail) && answer(o.target, o.detail);
-    li.append(el("span", plan?.ok ? `${a} Odds: ${oddsLine(plan.chance)}.` : ans ? `${a} ${name(o.target)} would ${ans.ok ? "agree" : "refuse"} (${ans.why}).` : a), button("Remove", () => { state.actions.splice(i, 1); state.orders = (state.orders || []).filter((x) => x.text !== a); save(); open("actions"); }));
+    li.append(el("span", plan?.ok ? `${shownText(a)} Odds: ${oddsLine(plan.chance)}.` : ans ? `${shownText(a)} ${answerWords(ans, { who: name(o.target), what: treatyName(o.detail), asker: name(state.player), name, short: true })}` : shownText(a)), button("Remove", () => { state.actions.splice(i, 1); state.orders = (state.orders || []).filter((x) => x.text !== a); save(); open("actions"); }));
     return li;
   }));
   // suggested orders, built from the state of the game, each with the answer or the odds the rules would give today
   const ideas = el("div", undefined, "row"), hints = el("ul", undefined, "list");
-  hints.append(...suggest(state, geo()).map(({ note, ...o }) => { const li = el("li"); li.append(el("span", `${o.text} ${note[0].toUpperCase()}${note.slice(1)}.`), button("Order", () => order(o))); return li; }));
-  for (const t of ["Strengthen the army.", "Spend on schools and hospitals."]) ideas.append(button(t, () => { state.actions = [...(state.actions || []), t]; save(); open("actions"); }));
+  hints.append(...suggest(state, geo()).map(({ note, ...o }) => { const li = el("li"); li.append(el("span", `${shownText(o.text)} ${note}`), button("Order", () => order(o))); return li; }));
+  // ideas are actions in your own words: only an AI reads them, so with no AI they are not offered (beta-1 review S6)
+  if (ai) for (const t of ["Strengthen the army.", "Spend on schools and hospitals."]) ideas.append(button(t, () => { state.actions = [...(state.actions || []), t]; save(); open("actions"); }));
   const go = el("div", undefined, "row");
-  go.append(button("Add", add), button(jump.key === "custom" ? `Advance ${jump.n} ${jump.unit}` : `Advance: ${JUMPS.find((j) => j[0] === jump.key)[1].toLowerCase()}`, advance, "go"), ...connectLink());
+  go.append(...(ai ? [button("Add", add)] : []), button(jump.key === "custom" ? `Advance ${jump.n} ${jump.unit}` : `Advance: ${JUMPS.find((j) => j[0] === jump.key)[1].toLowerCase()}`, advance, "go"), ...connectLink());
   // offers as cards: one tap accepts, and the rules carry it out whether or not the AI writes it down
   const offers = el("ul", undefined, "list");
   offers.append(...state.offers.map((o) => {
@@ -735,10 +804,12 @@ function actions(box) {
       button("Decline", () => { state.offers = state.offers.filter((x) => x !== o); const old = (state.orders || []).find((x) => x.verb === verb && x.target === o.from); state.orders = (state.orders || []).filter((x) => x !== old); state.actions = (state.actions || []).filter((x) => x !== old?.text); save(); open("actions"); }));
     return li;
   }));
-  box.append(el("h2", "Actions"), ...(state.offers.length ? [el("h3", "Offers to you"), offers] : []), el("p", "Write what you do, in your own words, as many as you like. The AI reads them all and proposes moves; the rules decide what stands: wars, peace, treaties, attacks and handovers.", "note"), list, input, go, ...(hints.children.length ? [el("h3", "Suggested, with the rules' answer"), hints] : []), el("h3", "Ideas"), ideas);
-  if (pending) box.append(pending.review ? reviewBox() : pending.rulesAsk ? rulesAskBox() : turnBox());
-  // the rules-only turn (Phase 4): with no AI it heads the connect wall (turnBox); after an AI fails it waits here
-  if (pending && !pending.review && !pending.rulesAsk && !calling && connected(route)) { const r = el("div", undefined, "row"); r.append(button("Advance by the rules alone", rulesOnly)); box.append(r); }
+  const lead = ai ? el("p", "Write what you do, in your own words, as many as you like. The AI reads them all and proposes moves; the rules decide what stands: wars, peace, treaties, attacks and handovers.", "note")
+    : el("p", "Give orders from a province's card: treaties, pacts, demands, war, attacks and missions. The rules carry them out when you advance. Writing actions in your own words needs an AI to read them; connect one from Menu to use them.", "note");
+  box.append(el("h2", "Actions"), ...(state.offers.length ? [el("h3", "Offers to you"), offers] : []), lead, ...(list.children.length ? [list] : ai ? [list] : []), ...(ai ? [input] : []), go, ...(hints.children.length ? [el("h3", "Suggested, with the rules' answer"), hints] : []), ...(ai ? [el("h3", "Ideas"), ideas] : []));
+  if (pending) box.append(pending.review ? reviewBox() : turnBox());
+  // after an AI fails, the rules-only turn waits here
+  if (pending && !pending.review && !calling && connected(route)) { const r = el("div", undefined, "row"); r.append(button("Advance by the rules alone", rulesOnly)); box.append(r); }
 }
 
 /** The moves the AI read for the player's country, each with a tick, before the rules run. */
@@ -763,50 +834,31 @@ function loadPrefs(select) {
 }
 const rulesSeen = () => { try { return localStorage.getItem(RULES_OK) === "1"; } catch { return false; } };
 function rulesOnly() {
-  if (!rulesSeen() && !pending.rulesAsk) { pending.rulesAsk = true; open("actions"); return; }
-  try { localStorage.setItem(RULES_OK, "1"); } catch { /* asked again next time */ }
+  const first = !rulesSeen(); // said once a browser: what moved the world, and where an AI is set up
+  try { localStorage.setItem(RULES_OK, "1"); } catch { /* said again next time */ }
   if (pending.tried) logRules(); // airun hook: the AI was asked this turn and gave nothing usable
   // orders by card are read; actions in the player's own words wait for a turn told by an AI
   const cards = new Set([...(state.orders || []), ...(state.sends || []), ...(state.plans || []), state.crisis].filter(Boolean).map((x) => x.text));
   const own = pending.actions.filter((a) => !cards.has(a));
   pending.actions = pending.actions.filter((a) => cards.has(a));
   settleTurn({ rules: true, events: [], moves: [], news: [], summary: "", dropped: [], stop: pending.to }, // keyless hook: the turn's summary is the gazette's first sentence
-    own.length ? ` ${own.length} action${own.length > 1 ? "s" : ""} in your own words kept for a turn told by an AI.` : "");
+    `${own.length ? ` ${own.length} action${own.length > 1 ? "s" : ""} in your own words kept for a turn told by an AI.` : ""}${first ? " The rules moved the world. To have turns told as a story, use Connect an AI." : ""}`);
   if (own.length) { state.actions = own; save(); }
 }
-/** With no AI, once the first rules-only turn is past: a small way to connect one, beside Advance (ruling 151). */
+/** With no AI: a small way to connect one, beside Advance from the first turn (ruling 151; beta-1 review M17: the tour points at it). */
 function connectLink() {
-  if (connected(route) || !rulesSeen()) return [];
+  if (connected(route)) return [];
   const b = button("Connect an AI", () => { open("game"); const p = $("sheet").querySelector(".aipanel"); p?.scrollIntoView?.({ block: "start" }); land(p?.querySelector("h3")); }, "connect");
   b.title = "How Capo reaches an AI, in the Game menu";
   return [b];
 }
-/** The in-page word before the first rules-only turn. */
-function rulesAskBox() {
-  const wrap = el("div", undefined, "connectbox"), head = el("h3", "Play by the rules, no AI"), r = el("div", undefined, "row");
-  r.append(button("Advance by the rules", rulesOnly, "go"), button("Back", () => { pending.rulesAsk = false; open("actions"); }));
-  wrap.append(head, el("p", "Orders you gave by card are carried out: treaties, demands, attacks and missions from a province's card, and answers from your country's sheet. Other countries move by rule, and the Ledger tells the turn as a short gazette written by the rules, with the sums behind it under Why.", "note"),
-    el("p", "Actions in your own words are not read: they are kept for a turn told by an AI. This is asked once; after this Advance moves the world at once, and Connect an AI beside it, or the Game menu, sets one up.", "note"), r);
-  setTimeout(() => { if (wrap.isConnected) { wrap.scrollIntoView?.({ block: "start" }); land(head); } }, 0);
-  return wrap;
-}
-/** The keyless ways forward, first on the connect wall. */
-function rulesFirst() {
-  const wrap = el("div", undefined, "rulesfirst"), r = el("div", undefined, "row");
-  r.append(button("Play by the rules, no AI", rulesOnly, "go"),
-    ...(state.turn === 1 ? [button("Play a sample turn", () => finish(sampleReply(state, pending.to, pending.auto, name, landNeighbours(state.player))))] : []));
-  wrap.append(r, el("p", "No AI needed: orders from a province's card (treaties, demands, attacks, missions) are carried out and other countries move by rule. Or connect an AI below to have the turn told as a story.", "note"));
-  return wrap;
-}
 
 // ---- AI wiring (p5-ai): the connect box, the waiting box and the AI settings are built in site/ai.js ----
 function waiting() { return waitBox(stopCall); }
-/** A turn waiting for its reply: the waiting box, the connect step when no AI is connected, or the error and Ask again. */
+/** A turn waiting for the AI's reply: the waiting box, or the error and Ask again. With no AI a turn never waits: the rules move it at once. */
 function turnBox() {
   if (calling) return waiting();
-  // with no AI, the rules-only turn and (on the first turn) Capo's own sample reply come first, above the connect form
-  const on = connected(route);
-  return connectBox({ route, title: on ? undefined : "Move the world, or connect an AI", error: pending.error, again: viaAddress, connected: viaAddress, note: toast, lead: on ? [] : [rulesFirst()],
+  return connectBox({ route, error: pending.error, again: viaAddress, connected: viaAddress, note: toast,
     cancel: () => { pending = null; open("actions"); } });
 }
 
@@ -820,10 +872,10 @@ function advance() {
   const g = geo();
   const auto = jump.key === "auto";
   pending = { prompt: worldPrompt(state, { name, neighbours: landNeighbours, across: seaNeighbours, size: (c) => held(c).length, geo: g, places: placesFor(state, g, [...world.provinces.keys()]), talk: talkLines(state, { name }), disputes: disputeLines() }, acts, to, auto), to, auto, actions: acts };
-  // with no AI, only the first Advance in this browser asks; after that the rules move the world at once (ruling 151)
-  if (!connected(route) && rulesSeen()) return rulesOnly();
+  // with no AI, Advance moves the world by the rules at once, the first time too (beta-1 review M15: one press, no question)
+  if (!connected(route)) return rulesOnly();
   open("actions");
-  if (connected(route)) viaAddress();
+  viaAddress();
 }
 // one call to an AI at a time, which can be stopped; ask() gives up when nothing arrives for two minutes
 let calling = null, fell = [], tried = []; // fell: a line for each route that could not answer the last call, before a backup did; tried: each attempt, as counts (airun hook)
@@ -1177,22 +1229,23 @@ function about() {
 
 /** A saved game, from a file or from the app's saves, in place of the game in hand or of the first screen. */
 async function take(raw, not = "That file is not a Capo game.") {
+  // the world shown again as it was, when the save cannot be read or the player keeps the game in progress
+  const stay = async () => { if (state) await enter(state.world); else if (draft) await choose(draft.scenario); else await enter(); map.refresh(); };
   try {
     const s = (await enter(raw?.world)) && checkSave(raw);
-    if (!s) { if (state) await enter(state.world); else if (draft) await choose(draft.scenario); else await enter(); throw new Error(); }
-    state = s; past = []; draft = null; save(); toast(convertNote(raw) || "Opened.");
-    $("start").classList.remove("open"); if (sheet) open(null); play();
+    if (!s) { await stay(); throw new Error(); }
+    replaceKept("The saved game you chose", () => { // beta-1 review B1: asked first, with the offer to save the game in progress
+      state = s; past = []; draft = null; claim(); toast(convertNote(raw) || "Opened.");
+      $("start").classList.remove("open"); if (sheet) open(null); play();
+    }, () => { stay(); });
   } catch { toast(not); }
 }
 // desktop hook (p19-continue): a story or scenario handed by the app's home (#open=story/<file>.json) opens as its list opens
-// it; over a game in hand, asked first, as Open a file and New game ask
-wayIn("story", { open: (raw) => {
-  const go = () => take(raw, "That save is not a Capo game.");
-  if (state) sure("Open this saved game? It takes the place of this one. Save this one to a file first to keep it.", "Open the saved game", go); else go();
-} });
+// it; over a game in progress, take() asks first and offers to save it
+wayIn("story", { open: (raw) => take(raw, "That save is not a Capo game.") });
 wayIn("scenario", { open: (raw) => {
   if (!state) return void scenarioIn(raw);
-  sure("Open this scenario? You leave this game. It stays saved until you begin another.", "Open the scenario", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); scenarioIn(raw); }); });
+  sure("Open this scenario? You leave this game for the first screen. It stays kept, and you are asked before another game begins.", "Open the scenario", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); scenarioIn(raw); }); });
 } });
 
 function gameSheet(box) {
@@ -1202,9 +1255,9 @@ function gameSheet(box) {
   let opener = null;
   saves.append(button(past.length ? `Take back ${past[past.length - 1].why}` : "Take back the last turn", () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open("game"); map.refresh(); }),
     button("Save to a file", () => saveTo("story", SAVE_NAMES.story(state), state, toast)),
-    opener = button("Open a file", () => sure("Open a saved game? It takes the place of this one. Save this one to a file first to keep it.", "Choose a file", () => pickSave({ kind: "story", show: (v) => savesDialog("Open a saved game", v, opener), open: (raw) => take(raw, "That save is not a Capo game."), elsewhere: () => file.click() }))),
+    opener = button("Open a file", () => pickSave({ kind: "story", show: (v) => savesDialog("Open a saved game", v, opener), open: (raw) => take(raw, "That save is not a Capo game."), elsewhere: () => file.click() })), // take() asks before it replaces this game
     button("Share this story", () => { sharing = { type: "story", game: "capo", data: storyOf(state), title: `${state.custom?.name || name(state.player)}, ${fmtDate(state.date)}`, about: "", from: shelfFrom(), what: "this story, as far as it has gone (your chats with the AI and the counsel you asked for are left out)" }; open("shelf"); }), // shelf hook
-    button("New game", () => sure("Leave this game? It stays saved until you begin another.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
+    button("New game", () => sure("Leave this game for the first screen? It stays kept until another game begins, and you are asked before that.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
   const sTitle = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 60, placeholder: "Title, for example: The Andean War of 2027" });
   const sBlurb = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 200, placeholder: "One line on what it is" });
   const sOpen = Object.assign(el("textarea", undefined, "plain"), { rows: 3, maxLength: 1000, value: state.log[state.log.length - 1]?.summary || state.opening || "", placeholder: "How the story begins" });
@@ -1223,7 +1276,7 @@ function gameSheet(box) {
   }));
   const again = el("div", undefined, "row"); again.append(button("Show the guide", () => { open(null); guide(0); }));
   const carry = el("div", undefined, "row"), [carryNote, carryGo] = exportPart(document, toast, "plain"); carry.append(carryGo); // carry hook
-  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `${said("Kept in this browser")}. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, carryNote, carry, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
+  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `${said("Kept in this browser")}. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, ...savedList(() => open("game")), carryNote, carry, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
     el("h3", "Save the world as a scenario"), el("p", `A starting point others can play: today's date, who holds what, wars, treaties, story facts and might${state.custom ? `, and ${state.custom.name}` : ""}. Not your actions, chats or council.`, "note"), ...(state.credit ? [el("p", `It keeps the credit of the work this game began from. ${creditLine(state.credit)}`, "note")] : []), sTitle, sBlurb, sOpen, sRow,
     ...gameMore(X), // features hook: the scale of play, and the scenario's own beats
     aiPanel(route, toast), // how Capo reaches an AI: site/ai.js (p5-ai)
@@ -1293,11 +1346,11 @@ const GUIDE = [
   [() => $("top").querySelector(".who"), "Your goal", () => "Choose an ambition here, under your country's name: a greater country, a ring of friends, five years of peace, and more. The rules count it and say when it is met. Your country's state, crises and causes for war are here too."],
   [() => $("map"), "The world", () => "Drag to move and pinch or scroll to zoom. Tap any province to see who holds it, its neighbours, and anything disputed. Your land has a silver edge."],
   [() => $("map"), "The province card", () => "Tap a foreign province to open its card. From there you propose treaties, make demands, declare or join a war, attack when at war and send missions, and the card shows the rules' answer or the odds before you order. These orders work with no AI at all."],
-  [dockButton(0), "1. Decide", () => "Give orders from the cards, or write what you do in Actions, in your own words, as many as you like. Ideas are there to start you off."],
+  [dockButton(0), "1. Decide", () => (connected(route) ? "Give orders from the cards, or write what you do in Actions, in your own words, as many as you like. Ideas are there to start you off." : "Give orders from the province cards. Actions lists them, with suggested orders and the rules' answer to each. With an AI connected you can also write actions in your own words.")],
   [() => $("top").querySelector("select"), "2. Choose how far", () => "Jump a week, a month, a year, any length, or until something happens."],
-  [() => $("top").querySelector("button.go"), "3. Advance", () => "With no AI, the first Advance asks once: play by the rules, or connect an AI. After that Advance moves the world by the rules at once: your card orders are carried out and other countries move by rule. To have each turn told as a story, use Connect an AI beside Advance, or the Game menu: a service with your own key (some have free tiers) or an AI on your own computer."],
+  [() => $("top").querySelector("button.go"), "3. Advance", () => (connected(route) ? "Advance asks your AI to tell the turn as a story; the rules decide what stands, and your card orders are carried out." : `Advance moves the world by the rules, at once: your card orders are carried out and other countries move by rule. No AI is needed. To have each turn told as a story, use Connect an AI${$("top").querySelector("button.connect")?.offsetParent ? " beside Advance" : ""} or the Menu.`)],
   [dockButton(2), "4. Read what happened", () => "The Ledger tells the turn: with no AI as a short gazette written by the rules, with the sums under Why; with an AI as a story, with what the rules decided beneath. The rules keep the facts either way."],
-  [dockButton(3), "Your people", () => "Form a council in Advisors and choose whom you trust. In Chats, talk with any country. Words only: only actions change the world."],
+  [dockButton(3), "Your people", () => (connected(route) ? "Form a council in Advisors and choose whom you trust. In Chats, talk with any country. Words only: only actions change the world." : "Advisors and Chats are voices an AI plays: a council to ask, and any country to talk with. They open once an AI is connected.")],
   [dockButton(4), "Game Master", () => "Tell the story something true, or change the world by hand. Hand changes mark the game Sandbox, and every one can be undone."],
   [() => $("top").querySelector("button.menu"), "That's it", () => "Saves, scenario files and how Capo reaches an AI are in the Game menu, under Menu, along with this guide. Good luck."],
 ];
@@ -1366,12 +1419,13 @@ function order(o) {
   save(); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions");
 }
 const answer = (c, kind) => treatyAnswer(state, state.player, c, kind, (x) => strengthOf(state, geo(), x));
-const stand = (c) => { const r = relOf(state, state.player, c); return `${relWord(r)} (${r > 0 ? "+" : ""}${r})`; };
+const stand = (c) => relWord(relOf(state, state.player, c)); // beta-1 review: a word, not a score
 /** Where you stand with a country, and what it would answer to each kind of treaty, before you ask. */
 function treatyBox(c) {
   const box = el("div"), row = el("div", undefined, "row"), has = treatiesOf(state, state.player).find((x) => x.with === c)?.kind;
   for (const k of Object.keys(NEED)) if (k !== has) row.append(button(`${k[0].toUpperCase()}${k.slice(1)}: would ${answer(c, k).ok ? "agree" : "refuse"}`, () => order({ text: `Propose ${treatyName(k)} to ${name(c)} (${c}).`, verb: "TREATY", target: c, detail: k })));
-  box.append(el("h3", "Treaties"), el("p", `Relations: ${stand(c)}. Its answer, by the rules: ${answer(c, "alliance").why.replace(/, needing.*/, "")}. Trade needs 0, defence 2, an alliance 4.`, "note"), row, ...treatyMeans(c, X)); // keyless hook: what a treaty does, in numbers
+  const next = Object.keys(NEED).find((k) => k !== has && !answer(c, k).ok) || "alliance"; // the first treaty it would refuse is the one worth explaining
+  box.append(el("h3", "Treaties"), el("p", `Relations: ${stand(c)}. ${answerWords(answer(c, next), { who: name(c), what: treatyName(next), asker: name(state.player), name })} Each treaty asks for warmer relations than the one before.`, "note"), row, ...treatyMeans(c, X)); // keyless hook: what a treaty does
   return box;
 }
 
@@ -1408,6 +1462,7 @@ async function start() {
   // presets hook: a kept game opens on its own world; anything else starts on the real one
   try { if (!(await enter(kept?.state?.world))) await enter(); } catch (e) { toast(`${e.message} Capo needs its web address, not a file opened by double-click.`); return; }
   map = worldMap($("map"), world, { owner: ownerOf, name, colour: viewColour, pick: card, picked: () => picked, mine: () => state?.player, tint: (id) => viewTint(view, X, id), // features hook: tint
+    landTint: (base) => Math.max(base, 0.78), // beta-1 review S5: on the lit map each owner's colour lies clearly over the land, in every view
     year: () => (state ? Number(String(state.date).slice(0, 4)) : 9999), // figures hook: the era of the sculpted ships
     // 3D hook: fronts as lines, and capitals, armies, fleets, air wings and commanders as pieces, all read off the state
     wars: () => (state ? state.wars.map((w) => w.pair.split("|")) : []),
@@ -1421,6 +1476,7 @@ async function start() {
   $("out").onclick = () => map.zoomBy(1 / 1.6);
   $("home").onclick = () => (state ? showCountry(state.player) : map.reset());
   const good = kept?.state ? checkSave(kept.state) : null;
+  holding = keptNow()?.state.seed || null; // beta-1 review B1: the game kept here, which only replaceKept() may replace
   if (good) { state = good; past = keptPast(kept); play(); const note = convertNote(kept.state); if (note) { save(); toast(note); } }
   else { if (kept) toast("The saved game in this browser could not be read, so a new one starts. Any game saved to a file can still be opened."); startScreen(); }
   importHash(); // game.html#import: the import screen, once the map is up

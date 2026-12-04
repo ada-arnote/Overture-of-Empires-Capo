@@ -17,6 +17,9 @@ import { landsOf, rebelLand } from "../src/story/polity.js";
 import { WHEN, keepScript } from "../src/story/beats.js";
 import { oddsLine, partsLine } from "../src/story/check.js";
 import { NEED, treatyName } from "../src/story/relations.js";
+import { GAUGES, gaugeWord } from "../src/story/state.js";
+import { warsOf } from "../src/story/worldrules.js";
+import { answerWords, listWords } from "../src/story/answers.js";
 import { MODES } from "../src/story/turn.js";
 import { plan } from "../src/story/more.js";
 import { crosses } from "../src/story/line.js";
@@ -34,9 +37,12 @@ const give = (x, p) => { plan(x.g(), p); x.act(p.text); };
 
 // ---- what you know ----
 /** One country as the player's side knows it, in a sentence. */
+// beta-1 review S7: in sentences, with the gauges named and any war beside them, so "steady" never stands alone beside a war
 export function knownLine(x, c) {
-  const g = x.g(), k = knowledge(g, c, x.near()), w = seenWords(g, c, k.tier), u = k.tier >= 2 && g.unrest?.[c];
-  return `${x.name(c)}: ${k.word} (${k.why})${w ? `: ${w}` : ""}${u ? `; ${u.rising ? "a rising" : "unrest"} around ${u.who}` : ""}.`;
+  const g = x.g(), k = knowledge(g, c, x.near()), u = k.tier >= 2 && g.unrest?.[c], wars = k.tier >= 1 ? warsOf(g, c) : [];
+  const gauges = k.tier >= 1 ? Object.keys(GAUGES).map((key) => `${GAUGES[key][0].toLowerCase()} ${gaugeWord(key, seenGauge(g, c, key, k.tier)[0])}`) : [];
+  return [`${x.name(c)}: known ${k.tier >= 3 ? "clearly" : k.tier === 2 ? "by report" : k.tier === 1 ? "by rumour" : "not at all"}, ${k.why.replace(/^no border/, "with no border")}.`,
+    gauges.length ? `${k.tier < 2 ? "Said to be: " : ""}${cap(listWords(gauges))}.` : "", wars.length ? `At war with ${listWords(wars.map(x.name))}.` : "", u ? `${u.rising ? "A rising" : "Unrest"} gathers around ${u.who}.` : ""].filter(Boolean).join(" ");
 }
 /** Whether the player's side knows a country well enough to read its answers before asking. */
 export const reads = (x, c) => knowledge(x.g(), c, x.near()).tier >= 2;
@@ -82,7 +88,7 @@ function pactRows(x) {
   // round 3: the clauses that bind the countries beside you, and the countries founded in this game
   const others = (g.pacts || []).filter((p) => p.a !== me && p.b !== me && (near.has(p.a) || near.has(p.b))).slice(0, 12).map((p) => (p.kind === "peace" ? `${x.name(p.a)} and ${x.name(p.b)}: a pact of non-aggression until ${Number(p.since.slice(0, 4)) + PACT.years}.` : `${x.name(p.b)} pays tribute to ${x.name(p.a)}, since ${x.fmtDate(p.since)}.`));
   const born = Object.entries(landsOf(g)).map(([c, l]) => `${l.name} (${c}): founded by a rising in ${x.name(l.from)}${l.since ? `, ${x.fmtDate(l.since)}` : ""}. ${G.holds(c) ? `It holds ${G.holds(c)} province${G.holds(c) > 1 ? "s" : ""}.` : "It has since lost its land."}`);
-  return [rows(x, list, "No pact binds you. Propose one from a foreign province's card."),
+  return [rows(x, list, "No pact of non-aggression or tribute binds you. Treaties are listed above. Propose a pact from a foreign province's card."),
     x.el("h3", "Pacts among your neighbours"), rows(x, others, "None. Other countries bind each other by the same rules you do; the map view \"pacts and tribute\" shows them all."),
     ...(born.length ? [x.el("h3", "Countries founded in this game"), rows(x, born), x.el("p", "A rising left a year unanswered founds a country of its own from the provinces around it. A truce of two years follows; after it, the country it left holds a cause.", "note")] : []),
     x.el("h3", "Spheres of influence"), rows(x, around, "None near you."),
@@ -222,7 +228,7 @@ export function cardMore(p, x) {
     const a = pactAnswer(g, G, me, b, sub);
     if (a.no) continue;
     row.append(x.button(planned(g, "pact", sub, b) ? `${label}: ordered` : see ? `${label}: would ${a.ok ? "agree" : "refuse"}` : `${label}: ask`, () => give(x, { kind: "pact", sub, target: b, text })));
-    if (see) notes.push(`${label}: ${a.why}.`);
+    if (see) notes.push(answerWords(a, sub === "peace" ? { who: x.name(b), what: "a pact of non-aggression", asker: x.name(me), name: x.name } : { who: x.name(b), what: "pay a yearly tribute", verb: true, asker: x.name(me), name: x.name }));
   }
   const stands = pactOf(g, me, b) ? `A pact of non-aggression stands until ${Number(pactOf(g, me, b).since.slice(0, 4)) + PACT.years}. ` : tributeOf(g, me, b) ? `${x.name(b)} pays you tribute. ` : tributeOf(g, b, me) ? `You pay ${x.name(b)} tribute. ` : "";
   if (row.children.length || stands) { box.append(x.el("h3", "Pacts"), x.el("p", `${stands}${notes.join(" ")}${row.children.length ? " A pact of non-aggression lasts five years, and war between you would be a breach. A refused demand for tribute costs you a step of mandate and of relations." : ""}`.trim(), "note"), row); more.append(box); }
@@ -230,6 +236,10 @@ export function cardMore(p, x) {
 }
 
 // ---- map views ----
+/** Friends and foes: the player's own land pale, each kind of treaty its own colour, war red, everyone else dim, so the view
+ *  reads at a glance as different from the countries' own colours (beta-1 review S5). */
+export const RELATION = { you: "#e8eef5", alliance: "#2f9e5b", defence: "#63b39a", trade: "#3f7fc0", war: "#d2402b", none: "#3a4144" };
+const RELATION_KEY = [["you", "your country"], ["alliance", "an alliance with you"], ["defence", "a defence treaty with you"], ["trade", "a trade treaty with you"], ["war", "at war with you"], ["none", "no treaty"]];
 const MUTE = "#39434a", MINE = "#5b6a74", STATE = ["#b2452f", "#c98a3c", "#5d6b6e", "#4d8f77", "#3f9a5c"], TIER = ["#2a3236", "#6a6447", "#4a7fa8", "#d3dbe4"];
 export const VIEWS = {
   fronts: ["Map: war fronts", { yours: ["#dfe5ec", "your side of a front"], foe: ["#c9553f", "your enemy's side"], other: ["#d9a43a", "other wars"] }],
@@ -275,7 +285,7 @@ export function viewsInit(select, x, shown) {
   select.after(box);
   Object.assign(document.getElementById("card").style, { maxHeight: "calc(100dvh - 300px)", overflowY: "auto" }); // a long card scrolls inside itself, never off the screen
   const draw = () => {
-    const v = VIEWS[shown()], g = x.g(), small = matchMedia("(max-width: 640px)").matches;
+    const v = shown() === "relations" ? ["", Object.fromEntries(RELATION_KEY.map(([k, w]) => [k, [RELATION[k], w]]))] : VIEWS[shown()], g = x.g(), small = matchMedia("(max-width: 640px), (max-height: 500px)").matches;
     box.replaceChildren();
     if (!v || !g) { box.style.display = "none"; return; }
     for (const [, [colour, words]] of Object.entries(v[1])) {
@@ -283,7 +293,8 @@ export function viewsInit(select, x, shown) {
       Object.assign(dot.style, { display: "inline-block", width: "10px", height: "10px", marginRight: "6px", borderRadius: "2px", background: colour || "linear-gradient(90deg, #8a5fb5, #cfd6da)" });
       item.append(dot, words); box.append(item);
     }
-    Object.assign(box.style, { display: "block", top: small ? "auto" : "118px", bottom: small ? "276px" : "auto" });
+    // on a phone the legend sits above the map view menu, at the left, clear of the zoom buttons
+    Object.assign(box.style, { display: "block", top: small ? "auto" : "118px", bottom: small ? (matchMedia("(max-width: 640px)").matches ? "128px" : "140px") : "auto", left: small ? "8px" : "auto", right: small ? "auto" : "8px" });
   };
   select.addEventListener("change", draw);
   return draw;
