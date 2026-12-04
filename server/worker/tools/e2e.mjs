@@ -11,7 +11,7 @@ import { DIFFERENT, rulesOf } from "../../../src/core/line.js";
 import { glass } from "../../../src/games/glass/rules.js";
 import { choose } from "../../../src/games/glass/bot.js";
 import { roomsAt } from "../../../site/rooms.js";
-import { relayLive } from "../../../site/roomlive.js";
+import { ready, relayLive } from "../../../site/roomlive.js";
 
 const base = (process.argv[2] || "").replace(/\/+$/, "");
 if (!/^https:\/\/[\w.-]+$|^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(base)) {
@@ -54,10 +54,12 @@ await desk.join(room.code, "", { game: "glass" });
 console.log(`room ${room.code}: made by the website page, joined by the desktop page`);
 const host = side("host"), guest = side("guest");
 const a = relayLive(web, room.code, { peer: 1, live: host.s }), b = relayLive(desk, room.code, { peer: 0, live: guest.s });
-for (let i = 0; i < 200 && !(host.s.up() && guest.s.up()); i++) await wait(50);
-if (!host.s.up()) fail("the two pages did not meet at the room's table");
+// joined and dealt, as site/livelink.js waits: a move asked for while the deal is on its way is thrown out by the deal
+for (let i = 0; i < 200 && !(ready(host.s) && ready(guest.s)); i++) await wait(50);
+if (!ready(host.s)) fail("the two pages did not meet at the room's table");
 for (let k = 0; k < 2000 && host.tm.turn !== null && !host.stops.length && !guest.stops.length; k++) {
   const mover = host.tm.turn === 0 ? host : guest, other = mover === host ? guest : host, at = mover.tm.list.length;
+  for (let i = 0; i < 200 && !ready(mover.s); i++) await wait(10);
   const mv = choose(mover.tm.position, chance(seedState(`${mover.tm.seed}/${at}`)), "easy");
   try { mover.tm.play(mv, await mover.s.salt(mv, at)); } catch (e) { if (e instanceof Refusal) { fail(e.message); break; } throw e; }
   for (let i = 0; i < 200 && other.tm.list.length <= at; i++) await wait(10);

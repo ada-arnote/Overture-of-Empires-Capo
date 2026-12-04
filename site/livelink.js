@@ -13,7 +13,7 @@ import { saveTo } from "./bridge.js";
 import { LIVE_ADDRESSES } from "./config.js";
 import { makeLink, readLink } from "./link.js";
 import { lineFor, roomsAt } from "./rooms.js";
-import { relayLive } from "./roomlive.js";
+import { ready, relayLive } from "./roomlive.js";
 import { say as spoken } from "./words.js";
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, PART = 3000, HAND = "capo-live-reply", MOST = 2000000;
@@ -66,7 +66,7 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
   // joined: from the moment the channel opens, so the table holds its moves until both sides stand at the same move
   const on = () => !!wire?.open && !!wire.session;
   async function inStep() {
-    while (on() && !wire.session.up()) await new Promise((r) => setTimeout(r, 40));
+    while (on() && !ready(wire.session)) await new Promise((r) => setTimeout(r, 40));
     if (!on()) throw new Refusal("down", "the live connection dropped");
   }
 
@@ -155,12 +155,12 @@ export function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, sen
   }
   /** One message of the live exchange, from a data channel or a room's relay. */
   function heard(w, x) {
-    const was = w.session.up();
+    const was = ready(w.session);
     try {
       w.session.receive(x);
       // the games parted: the other side's record comes in a moment, or not at all (an older copy); keep this side's then
       if (w.session.parting && !w.part) w.part = setTimeout(() => { if (wire === w) w.session.detach(); }, PART);
-      if (!was && w.session.up()) { toast(spoken(w.room ? `Live with ${other()}: your browsers are joined through the room.` : `Live with ${other()}: your browsers are joined directly.`)); T.refresh(); } // both sides now stand at the same move
+      if (!was && ready(w.session)) { toast(spoken(w.room ? `Live with ${other()}: your browsers are joined through the room.` : `Live with ${other()}: your browsers are joined directly.`)); T.refresh(); } // both sides now stand at the same move, dealt
     } catch (err) { if (!(err instanceof Refusal)) throw err; end(); fallback("The other browser sent something the rules do not allow, so live play stopped."); }
   }
 
