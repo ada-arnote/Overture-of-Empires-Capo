@@ -50,7 +50,7 @@ const THE = /^(united |netherlands$|philippines$|czech republic$|dominican repub
 export const theName = (n) => { const s = String(n || ""); return /^the /i.test(s) ? `the ${s.slice(4)}` : THE.test(s) ? `the ${s}` : s; };
 /**
  * Fill {slots} in prose: v holds the words, countries names the slots that hold a country (given "the" where it
- * needs one). A slot at the start of a sentence is capitalised; a possessive after a name ending in s is a bare '.
+ * needs one). A slot at the start of a sentence is capitalised; a possessive after a plural name (the Netherlands) is a bare '.
  */
 export function fillProse(text, v, countries = []) {
   const t = String(text), set = new Set(countries);
@@ -58,6 +58,6 @@ export function fillProse(text, v, countries = []) {
     let w = String(v[k] ?? "");
     if (set.has(k)) w = theName(w);
     if (w && (off === 0 || /[.!?]["”]?\s+$/.test(t.slice(0, off)) || /^["“]$/.test(t.slice(Math.max(0, off - 1), off)))) w = w[0].toUpperCase() + w.slice(1);
-    return pos ? (/s$/.test(w) ? `${w}'` : `${w}'s`) : w;
+    return pos ? (/^the .*s$/i.test(w) ? `${w}'` : `${w}'s`) : w;
   });
 }

@@ -679,7 +679,7 @@ function takeCharacter(text) {
 }
 
 function stepBegin(box) {
-  const s = scen(), c = draft.character, who = draft.mode === "nation" ? "the nation" : `${c.name || "a person the AI will name"}, ${MODES[draft.mode][0].toLowerCase()}`;
+  const s = scen(), c = draft.character, who = draft.mode === "nation" ? "the nation" : `${c.name || (connected(route) ? "a person the AI will name" : "a person with no name yet (you can give one under You)")}, ${MODES[draft.mode][0].toLowerCase()}`;
   const list = el("ul", undefined, "list");
   for (const t of [`Scenario: ${s.title}, from ${fmtDate(s.start)}.`, `Country: ${ownName()}${draft.kind === "own" ? ` (${draft.own.code}), your own, with ${draft.own.provinces.size} province${draft.own.provinces.size > 1 ? "s" : ""}` : ""}.`, `You play as ${who}.`,
     draft.mode === "citizen" ? "Your goal: an ambition you choose once in play, such as becoming a national figure or a house in order. The rules count it and say when it is met." : "Your goal: an ambition you choose once in play, such as a greater country, a ring of friends or five years of peace. The rules count it and say when it is met."]) { const li = el("li"); li.append(el("span", t)); list.append(li); }

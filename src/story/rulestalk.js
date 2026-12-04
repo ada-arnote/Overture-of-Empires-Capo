@@ -45,7 +45,7 @@ const WHY = (parts, asker = "you", name = (c) => c) => {
 const PERSON = {
   talk: ["{p} listens, and answers with a story of their own.", "{p} nods, and asks what you really want."],
   help: ["{p} says they will help where they can, which may not be far.", "{p} asks what is in it for them."],
-  threat: ["{p} goes pale, then angry, and leaves the room.", "{p} says they will remember that."],
+  threat: ["{p} goes pale at the words, and says nothing for a while.", "{p} says that words like those are easier said than taken back."],
   peace: ["{p} says peace would be welcome, and that it is not theirs to make.", "{p} says that everyone is tired of it, themselves included."],
 };
 

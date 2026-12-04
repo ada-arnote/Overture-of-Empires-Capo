@@ -28,7 +28,7 @@ const HEAD = [
   ["card", ["{title}"]], ["unrest", ["Trouble at home"]], ["treaty", ["{a} and {b} sign"]], ["broke", ["{a} breaks with {b}"]], ["offer", ["An offer from {a}"]], ["due", ["{a} wants tribute"]],
 ];
 const QUIET = ["A quiet {span} in {me}", "All quiet in {home}", "{me} at rest"];
-const STATE = ["At home {me} is {s}, its treasury {t}, its mandate {m}.", "The country stands {s}, with a treasury {t} and a mandate {m}.", "By the latest count {me} is {s}; the treasury is {t}, and the mandate {m}."];
+const STATE = ["For now {me} is {s}, its treasury {t}, its mandate {m}.", "The country stands {s}, with a treasury {t} and a mandate {m}.", "By the latest count {me} is {s}; the treasury is {t}, and the mandate {m}."];
 const BRIEF = {
   spring: ["Spring sowing is under way in the provinces.", "The rivers run high with the thaw.", "The first market of the year opens in {home} under a cold sun.", "Lambing keeps the hill farms busy."],
   summer: ["The heat empties the offices of {home} by noon.", "The harvest is being brought in.", "The squares of {home} are full late into the evening.", "Holiday trains leave {home} for the coast every hour."],

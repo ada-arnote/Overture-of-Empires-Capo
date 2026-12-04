@@ -122,8 +122,8 @@ export function cardViews(g, geo) {
   return seated.map(([seat, m]) => {
     const scored = list.map((x) => ({ x, w: weigh(g, seat, m, c.choices[x.k], ev) })).sort((a, b) => b.w.score - a.w.score || a.x.k - b.x.k), top = scored[0];
     if (!top) return null;
-    const why = top.w.self ? "" : top.w.bold ? ": fortune favours the bold, they say" : top.w.care ? `${top.w.sign > 0 ? ": " : ", though "}${pickOf(g, `view:${ev.id}:${seat}`, REASON[top.w.care][top.w.sign > 0 ? 0 : 1])}` : `: ${pickOf(g, `view:${ev.id}:${seat}`, ["it does the least harm", "nothing here touches what they care for", "they see no better road, and say so"])}`;
     const word = WORD(top.w.score - (scored[1]?.w.score ?? 0) >= 2 ? 1 : top.w.score < 0 ? -1 : 0);
+    const why = top.w.self ? "" : top.w.bold ? ": fortune favours the bold, they say" : top.w.care ? `${top.w.sign > 0 ? ": " : ", though "}${pickOf(g, `view:${ev.id}:${seat}`, REASON[top.w.care][top.w.sign > 0 ? 0 : 1])}` : `: ${pickOf(g, `view:${ev.id}:${seat}`, word === "favourable" ? ["it does the least harm", "it is the safest road", "it leaves the fewest loose ends"] : ["it does the least harm", "nothing here touches what they care for", "they see no better road, and say so"])}`;
     const label = seatWord(g, seat);
     const voice = voiceOf(m), pool = AFTER[voice][word === "unclear" ? 1 : 0], more = [0, 1, 2].map((i) => pool[(hash32(g.seed, `voice:${ev.id}:${seat}`) + i) % pool.length]).find((q) => !used.has(q)) || pool[0];
     used.add(more);

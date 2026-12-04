@@ -72,7 +72,7 @@ const GAUGE = /^its (stability|treasury|mandate) (rises|falls) to ([a-z ]+?) \((
 // why a gauge moved, after its new word: "after a year of trade", "as time passes"
 const BECAUSE = (why) => (/^the policy: /.test(why) ? "as a result" : /^time passes$/.test(why) ? "as time passes" : /^(?:peace|war)$/.test(why) ? `with ${why}` : /^(?:land|unrest|terms) /.test(why) ? `with ${why}` : /^(?:a|an|the) /.test(why) ? `after ${why}` : why);
 function plain(raw, rest) {
-  const name = cap(theName(raw)), of = /s$/.test(name) ? `${name}'` : `${name}'s`, g = rest.match(GAUGE);
+  const name = cap(theName(raw)), of = /^the .*s$/i.test(name) ? `${name}'` : `${name}'s`, g = rest.match(GAUGE);
   if (g) { const why = BECAUSE(bare(g[4])); return `${of} ${g[1]} ${g[2]} to ${g[3]}${why === "as a result" ? "" : ","} ${why}.`; }
   const t = bare(rest);
   if (/^with time, its /.test(t)) return `With time, ${theName(raw)}${of.slice(name.length)} ${t.slice(15)}.`;
@@ -113,7 +113,7 @@ export function gazette(g, entry, geo) {
     if (x.offer) return add("offer", { a: name(who), k: x.offer === "peace" ? "peace" : x.offer === "pact" ? "a pact of non-aggression" : treatyName(x.offer) }, true);
     if (!x.ok && kind === "no") return add("no", { a: name(a), b: name(b), k: treatyName(n) });
     if (!x.ok && x.verb === "PEACE" && /, which refuses/.test(x.text)) return add("nopeace", { a: name(who), b: (x.text.match(/^[^:]+: asks (.+?) for peace/) || [])[1] || "its enemy" });
-    if (!x.ok) return mine && who === me && x.verb ? items.push({ key: "plain", home: true, text: `An order was not carried out: ${bare(x.text.replace(/^[^:]+: /, ""))}.` }) : null;
+    if (!x.ok) { const t = bare(x.text.replace(/^[^:]+: /, "")); return mine && who === me && x.verb ? items.push({ key: "plain", home: true, text: `An order was not carried out: ${/^(already|is|has|cannot|may not|must) /.test(t) ? `${theName(name(me))} ${t}` : t}.` }) : null; }
     if (x.asks) return add("asks", { a: name(x.asks[0]), b: name(x.asks[1]), p: place(x.asks[2]), d: wordDate(x.asks[3]) });
     if (x.crisis) return add(x.crisis[0], { a: name(x.crisis[1]), b: name(x.crisis[2]), p: place(x.land) });
     if (x.check && x.verb === "ATTACK") return add(x.check.band, { a: name(who), b: name(b), p: place(x.at) });
