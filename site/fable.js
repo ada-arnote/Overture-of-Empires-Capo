@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Island Fable on the table: choose a hall or a unit, then what to build or where it goes.
-import { EDGE, EXPANSIONS, FORT_GUARD, NONE, SAFETY, SWITCHES, WOOD, act, beats, boardOf, cellsOf, defence, edgeOf as startEdge, fable, farmPrice, goalOf, landOf, nameOf, raiseOf, territories, topOf, upcoming, upkeepOf } from "../src/games/fable/rules.js";
+import { EDGE, EXPANSIONS, FORT_GUARD, NONE, SAFETY, SLAY, SWITCHES, TWO, WOOD, act, beats, boardOf, cellsOf, defence, edgeOf as startEdge, fable, farmPrice, goalOf, landOf, nameOf, raiseOf, palmAt, territories, topOf, upcoming, upkeepOf } from "../src/games/fable/rules.js";
 import { choose, thinking } from "../src/games/fable/bot.js";
 import { villageName } from "../src/games/fable/names.js";
 import { ISLANDS, SEAS, island, open, step, stepOf } from "../src/games/fable/ladder.js";
@@ -31,7 +31,7 @@ const verb = (p, m) => (m.do === "fort" ? "Fort at" : m.do === "farm" ? "Farm at
 const weight = { Take: 0, Claim: 1, Clear: 2, Join: 3, Stand: 4, "Fort at": 5, "Farm at": 5 };
 const worth = (p, m) => weight[verb(p, m)] * 100 - (p.hall[m.to] ? 60 : 0) - (p.owner[m.to] !== NONE && p.owner[m.to] !== p.seat ? p.unit[m.to] * 10 : 0);
 /** A hex in words: whose it is and what stands on it. */
-const whatAt = (p, i) => [p.owner[i] === NONE ? "No one's" : p.owner[i] === p.seat ? "Yours" : NAMES[p.owner[i]], p.hall[i] ? "village" : p.unit[i] ? RANK[p.unit[i]].toLowerCase() : p.fort[i] ? "fort" : p.farm[i] ? "farm" : p.tree[i] ? (p.tree[i] === WOOD ? "wood" : "cairn") : ""].filter(Boolean).join(", ");
+const whatAt = (p, i) => [p.owner[i] === NONE ? "No one's" : p.owner[i] === p.seat ? "Yours" : NAMES[p.owner[i]], p.hall[i] ? "village" : p.unit[i] ? RANK[p.unit[i]].toLowerCase() : p.fort[i] ? "fort" : p.farm[i] ? "farm" : p.tree[i] ? (p.tree[i] === WOOD ? (p.palm ? (palmAt(p, i) ? "palm" : "pine") : "wood") : "cairn") : ""].filter(Boolean).join(", ");
 /** Which border a hex of yours, or no one's, is on: "on the border with Rust", or "" inland. A plain hint beside its grid code. */
 const borderOf = (p, i) => {
   if (p.owner[i] !== NONE && p.owner[i] !== p.seat) return "";
@@ -324,7 +324,7 @@ const T = createTable({
   // where the Traditional rules come from: shown in the How to play sheet, and for the menu's About tab
   inspired: INSPIRED,
   about: {
-    classic: "Traditional: inspired by Slay.\nThe hex island rules as players know them: the island is dealt out, villages keep purses, soldiers cost wages and merge into higher ranks, woods spread over idle land, you act as often as you like and move freely inside your own land, and you play until one is left or the rest concede. Ours: four ranks of our own, our prices and wages, forts of our own, and a first round of truce.",
+    classic: "Traditional: inspired by Slay.\nThe hex island rules as players know them: the island is dealt out, villages keep purses, soldiers cost wages and merge into higher ranks, woods spread over idle land, you act as often as you like and move freely inside your own land, and you play until one is left or the rest concede. Ours: our own names for the four ranks, a start coin that evens the seats out, a first player who moves on each round, and a first round of truce.",
     custom: "Custom: your own rules.\nSet every rule yourself: island shape and size, the start, actions a turn, ranks, prices, wages, woods, forts, the goal, the number of rounds, turn order, the first round and moving at home. Add any expansions on top.",
     ours: "Capo: our own variation.\nA small island settled from one village each, three actions a turn, no woods and no forts. A quick game of about ten rounds.",
     coda: "Campaigns: coming soon.", // names hook: the words shown are table.js CAMPAIGNS
@@ -341,8 +341,8 @@ const T = createTable({
     { key: "ranks", label: "Ranks", normal: SWITCHES.ranks.normal, values: [[3, "Up to captain"], [4, "Up to marshal"]] },
     { key: "price", label: "A scout costs", normal: SWITCHES.price.normal, values: [[5, "5"], [8, "8"], [10, "10"]] },
     { key: "wages", label: "Wages", normal: SWITCHES.wages.normal, values: [["mild", "Mild"], ["fair", "Fair"], ["harsh", "Harsh"], ["steep", "Steep"]] },
-    { key: "woods", label: "Woods", normal: SWITCHES.woods.normal, values: [["none", "None"], ["slow", "Spread slowly"], ["fast", "Spread fast"]] },
-    { key: "fort", label: "Forts", normal: SWITCHES.fort.normal, values: [[0, "None"], [12, "Cost 12"], [18, "Cost 18"]] },
+    { key: "woods", label: "Woods", normal: SWITCHES.woods.normal, values: [["none", "None"], ["slow", "Spread slowly"], ["fast", "Spread fast"], [TWO, "Pines and palms"]] },
+    { key: "fort", label: "Forts", normal: SWITCHES.fort.normal, values: [[0, "None"], [12, "Cost 12"], [15, "Cost 15"], [18, "Cost 18"]] },
     { key: "goal", label: "To win", normal: SWITCHES.goal.normal, values: [["last", "Last one standing"], [60, "60%"], [75, "75%"], [90, "90%"], [100, "All of it"]] },
     { key: "limit", label: "Rounds", normal: SWITCHES.limit.normal, values: [[0, "No limit"], [15, "15"], [30, "30"], [50, "50"]] },
     { key: "order", label: "Turn order", normal: SWITCHES.order.normal, values: [["rotate", "First player moves on each round"], ["fixed", "Same first player every round"]] },
@@ -406,7 +406,7 @@ const T = createTable({
       fit: land.flatMap((_, i) => (p.water[i] ? [] : [i, ...b.near[i].filter((m) => m < land.length)])), // the island and the sea beside it fill the view, not the whole ring of sea
       pieces() {
         const q = T.match.position, out = [], can = new Set(T.human() ? legal(T).map(from) : []); // reading hook (p10-reading): what can still act, flagged
-        q.tree.forEach((t, at) => { if (t) out.push({ kind: t === WOOD ? "tree" : "cairn", at }); });
+        q.tree.forEach((t, at) => { if (t) out.push({ kind: t === WOOD ? "tree" : "cairn", at, ...(palmAt(q, at) ? { palm: true } : {}) }); }); // p77 hook: a palm (rules 10) is drawn as a tree until the board draws { palm: true } (p76)
         q.farm.forEach((f, at) => { if (f) out.push({ kind: "farm", at }); });
         q.fort.forEach((f, at) => { if (f) out.push({ kind: "fort", at, rgb: RGB[q.owner[at]] }); });
         for (let s = 0; s < q.seats; s++) for (const t of territories(q, s)) out.push({ kind: "tower", at: t.hall, rgb: RGB[s], count: t.purse, now: s === T.match.turn, warn: t.purse + t.net < 0, buy: can.has(`h${t.hall}`) });
@@ -475,12 +475,12 @@ const T = createTable({
     (p ? p.rule.order === "rotate" : classic) ? "Whoever moves first changes every round. Of two players, the last of a round is also the first of the next, so each in turn moves twice in a row; the move panel says so in red before a rival does, and that is the time to guard your border." : "The same order every round.",
     "Land that is joined up is a territory. Each has one village and its own purse, the number on the tower.",
     ...((p ? p.rule.start === "dealt" : classic) ? [`Every side starts with the same coin, shared among its villages by their land. Of two or three players, all but the second start ${EDGE} richer, because the second strikes first after the truce. Of four, the first starts ${startEdge(4, 0)} richer, and of five ${startEdge(5, 0)}, because it moves last in round 2. Each side is paid at the start of its own turn, so your purses look fuller than a rival's while it waits.`] : []),
-    `Every turn a territory earns 1 coin for each hex without a wood${p?.farms ? ", and 3 for each farm" : ""}, and pays its units: ${[1, 2, 3, 4].slice(0, p ? p.rule.ranks : 4).map((r) => `${upkeepOf(p || { rule: { wages: SWITCHES.wages.normal } }, r)} for a ${RANK[r].toLowerCase()}`).join(", ")}. If it cannot pay, all its units disband and leave a cairn, which grows into a wood.`,
-    `${p && p.rule.actions < 99 ? `You have ${p.rule.actions} actions a turn.` : "Act as often as you like, then end your turn."} ${wording().Tap} a village to raise a scout for ${p ? raiseOf(p) : 8}${p?.rule.fort ? ` or build a fort for ${p.rule.fort}` : ""}, or ${wording().tap} a unit to move it, then ${wording().tap} where.`,
+    `Every turn a territory earns 1 coin for each hex without a wood${p?.farms ? ", and 3 for each farm" : ""}, and pays its units: ${[1, 2, 3, 4].slice(0, p ? p.rule.ranks : 4).map((r) => `${upkeepOf(p || { rule: { wages: classic ? SLAY.wages : SWITCHES.wages.normal } }, r)} for a ${RANK[r].toLowerCase()}`).join(", ")}. If it cannot pay, all its units disband and leave a cairn, which grows into a wood.`,
+    `${p && p.rule.actions < 99 ? `You have ${p.rule.actions} actions a turn.` : "Act as often as you like, then end your turn."} ${wording().Tap} a village to raise a scout for ${p ? raiseOf(p) : classic ? SLAY.price : SWITCHES.price.normal}${p?.rule.fort ? ` or build a fort for ${p.rule.fort}` : ""}, or ${wording().tap} a unit to move it, then ${wording().tap} where.`,
     "A unit moves anywhere in its territory, or takes a hex beside it. Two units on one hex join: scout and scout make a guard, and so on up to the top rank.",
     (p ? p.rule.walk === "free" : classic) ? "Moving inside your own land does not use a unit up, so two units can join and still strike. Taking land or clearing a wood ends its turn; a new scout can act at once." : "Each unit moves once a turn.",
-    "A unit guards its own hex and every hex beside it. A village guards like a scout and a fort like a guard. You need a higher rank to take guarded land; a marshal can take anything.",
-    "Woods earn nothing and spread over empty land. A unit that steps in clears them, and its move is done.",
+    `A unit guards its own hex and every hex beside it. A village guards like a scout and a fort like a guard. You need a higher rank to take guarded land${(p ? p.rule.ranks < 4 : !classic) ? "" : p && p.rule.top !== "stronger" ? "; a marshal can take anything" : ", so a marshal cannot take what a marshal guards"}.`,
+    (p ? p.rule.woods === TWO : classic) ? "Woods earn nothing. Pines fill any empty hex with two or more pines beside it; palms spread along the coast, from palm to palm; a cairn grows into a palm on the coast and a pine inland. A unit that steps in clears them, and its move is done." : "Woods earn nothing and spread over empty land. A unit that steps in clears them, and its move is done.",
     "Cut a rival's land in two, and the part without the village starts with no money. Take a village, and its purse is lost.",
     `With a village or unit chosen, each guarded rival hex beside its land shows its guard as a number: red where that village or unit cannot take it. ${wording().Tapping} one says what guards it and what rank it takes.`,
     "The move panel shows the chosen village's purse, what it earns and pays, and what the move you are aiming would leave, before you pay for it. A purse turning red on the map cannot pay next turn, and End turn names such a village once before it goes on.",

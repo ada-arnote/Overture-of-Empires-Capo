@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chance, createMatch, packGame, seedState, unpackGame } from "../src/core/index.js";
-import { CAIRN, EDGE, EXPANSIONS, NONE, SAFETY, SWITCHES, WOOD, act, beats, boardOf, cellsOf, defence, edgeOf, fable, goalOf, groupsOf, raiseOf, territories, topOf, upcoming, upkeepOf } from "../src/games/fable/rules.js";
+import { CAIRN, EDGE, EXPANSIONS, NONE, SAFETY, SLAY, SWITCHES, WOOD, act, beats, boardOf, cellsOf, defence, edgeOf, fable, goalOf, groupsOf, raiseOf, territories, topOf, upcoming, upkeepOf } from "../src/games/fable/rules.js";
 import { TIERS, choose, hopeless, keen, value } from "../src/games/fable/bot.js";
 import { villageName } from "../src/games/fable/names.js";
 import { ISLANDS, island, open, step, stepOf } from "../src/games/fable/ladder.js";
@@ -87,13 +87,13 @@ test("the same seed and bots play the same game, and replaying the moves passes 
   assert.notEqual(run("other").fingerprint(), a.fingerprint());
   sameEachStep(a);
 });
-test("rule sets: Custom takes each switch as given; Traditional only the island's shape and size; Capo none", () => {
+test("rule sets: Custom takes each switch as given; Traditional only the island's shape and size, with its own numbers; Capo none", () => {
   const odd = Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.values.find((v) => v !== o.normal)]));
   const normal = Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal]));
   const rule = (o) => createMatch(fable, { seed: "s", options: { seats: 2, ...o } }).position.rule;
   assert.deepEqual(rule({ style: "custom", ...odd }), odd);
   assert.deepEqual(rule({ style: "custom" }), normal);
-  assert.deepEqual(rule({ style: "classic", ...odd }), { ...normal, isle: odd.isle, size: odd.size });
+  assert.deepEqual(rule({ style: "classic", ...odd }), { ...normal, ...SLAY, isle: odd.isle, size: odd.size }); // rules 10: the original's numbers
   assert.deepEqual(rule({ style: "ours", ...odd }), rule({ style: "ours" }));
   assert.equal(rule({ style: "ours", rounds: 10 }).limit, 10);
 });
