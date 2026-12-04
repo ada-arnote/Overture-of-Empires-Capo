@@ -20,6 +20,7 @@
 // a rising answered in that turn has not held, and takes no toll.
 import { chanceOf, check, checkLine } from "./check.js";
 import { hash32 } from "./line.js";
+import { placeName } from "./names.js";
 import { monthsApart } from "./relations.js";
 import { gaugeOf, gaugeWord } from "./state.js";
 import { commandOf, turnKey } from "./worldrules.js";
@@ -79,7 +80,7 @@ export const termsFor = (g, c = g.player) => (!g.unrest?.[c] ? "there is no unre
  */
 export function settleUnrest(g, to, geo, plans = []) {
   const lines = [], me = g.player, name = geo.name, own = g.mode !== "citizen", mine = g.unrest?.[me], calmed = new Set();
-  const at = (u) => `${u.who} in ${geo.place(u.id)?.name || "the provinces"}`; // who, and where: "a rebel colonel in Lublin"
+  const at = (u) => `${u.who} in ${placeName(geo.place(u.id)?.name) || "the provinces"}`; // who, and where: "a rebel colonel in Lublin"
   // the two answers, the same for every country: terms the treasury pays, or a move against it on the check
   const terms = (c, u) => { calmed.add(c); lines.push({ ok: true, country: c, text: `${name(c)}: meets the terms of ${at(u)}, and the treasury pays`, gauge: [[c, "t", -1, "terms paid to end unrest"], [c, "s", 1, "the unrest's terms met"]] }); };
   const quell = (c, u, shown) => {
@@ -127,13 +128,13 @@ export function settleHome(g, to, geo) {
   g.unrest ||= {};
   for (const c of [...new Set([...Object.keys(g.gauge || {}), ...Object.keys(g.unrest)])].sort()) {
     const s = gaugeOf(g, c, "s"), u = g.unrest[c], word = `stability ${gaugeWord("s", s)}`;
-    if (u && (s >= 2 || !geo.known(c) || geo.owner(u.id) !== c)) { delete g.unrest[c]; if (s >= 2) say(c, `the unrest around ${u.who} in ${geo.place(u.id)?.name || "the provinces"} fades (${word})`); continue; }
+    if (u && (s >= 2 || !geo.known(c) || geo.owner(u.id) !== c)) { delete g.unrest[c]; if (s >= 2) say(c, `the unrest around ${u.who} in ${placeName(geo.place(u.id)?.name) || "the provinces"} fades (${word})`); continue; }
     if (!u && s <= 1) {
       const n = seatOf(g, geo, c, to);
       if (!n) continue;
       g.unrest[c] = s === 0 ? { ...n, rising: true, at: to } : n;
-      say(c, s === 0 ? `${n.who} raises ${geo.place(n.id).name} in revolt (${word})` : `unrest gathers in ${geo.place(n.id).name} around ${n.who} (${word})`);
-    } else if (u && s === 0 && !u.rising) { Object.assign(u, { rising: true, at: to }); say(c, `${u.who} raises ${geo.place(u.id).name} in revolt (${word})`); }
+      say(c, s === 0 ? `${n.who} raises ${placeName(geo.place(n.id).name)} in revolt (${word})` : `unrest gathers in ${placeName(geo.place(n.id).name)} around ${n.who} (${word})`);
+    } else if (u && s === 0 && !u.rising) { Object.assign(u, { rising: true, at: to }); say(c, `${u.who} raises ${placeName(geo.place(u.id).name)} in revolt (${word})`); }
     else if (u?.rising && s >= 1) { delete u.rising; delete u.at; say(c, `the rising of ${u.who} is over, though the unrest is not (${word})`); }
   }
   const h = (g.home ||= { at: to });

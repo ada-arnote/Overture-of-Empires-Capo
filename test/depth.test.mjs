@@ -37,8 +37,8 @@ const play = (g, n, answer = true) => { const out = []; for (let i = 0; i < n; i
 const save = (g) => keepMore(checkSave(JSON.parse(JSON.stringify(g)), isProvince, known), isProvince, known);
 
 test("the rules version is 8, and a game saved under 6 is told what changed", () => {
-  assert.equal(RULES, 8);
-  assert.match(convertNote({ turn: 5, rules: 6 }), /^This game was saved under rules version 6\..*event.*council can be formed without an AI.*chronicle\. .*can no longer push your country into revolt\.$/);
+  assert.equal(RULES, 9);
+  assert.match(convertNote({ turn: 5, rules: 6 }), /^This game was saved under rules version 6\..*event.*council can be formed without an AI.*chronicle\. .*can no longer push your country into revolt. .*only the one passed over can be sent abroad.$/);
 });
 
 test("the deck: at least forty cards in plain words, each with two or three choices, an idle one, and slots the rules can fill", () => {
@@ -55,7 +55,7 @@ test("the deck: at least forty cards in plain words, each with two or three choi
       for (const [, k] of w.matchAll(/\{(\w+)\}/g)) assert.ok(SLOTS.has(k), `${c.id}: slot {${k}}`);
     }
     for (const t of [...[].concat(c.text), ...c.choices.flatMap((x) => [].concat(x.said).flat())]) assert.match(t, /^[{A-Z].*[.]$/, `${c.id}: "${t}" is a sentence`);
-    for (const x of c.choices) for (const fx of [x.fx, x.win, x.lose].filter(Boolean)) for (const k of Object.keys(fx)) assert.ok(["s", "t", "m", "rel", "fav", "cause", "dismiss", "then", "after", "fig", "hit", "demand", "incident", "war"].includes(k), `${c.id}: effect ${k}`);
+    for (const x of c.choices) for (const fx of [x.fx, x.win, x.lose].filter(Boolean)) for (const k of Object.keys(fx)) assert.ok(["s", "t", "m", "rel", "fav", "cause", "dismiss", "then", "after", "fig", "hit", "demand", "incident", "war", "mark"].includes(k), `${c.id}: effect ${k}`);
     for (const x of c.choices) for (const fx of [x.fx, x.win, x.lose].filter(Boolean)) if (fx.then) assert.ok(cardOf(fx.then)?.only, `${c.id} leads to ${fx.then}`);
   }
 });
@@ -90,14 +90,14 @@ test("an answer is carried out by the rules: the chosen effects, or the idle cho
   assert.equal(relOf(g, "PER", "BRA"), 1);
   assert.equal(gaugeOf(g, "PER", "t"), 1, "the treasury paid a step");
   assert.match(gazette(g, e, G).home.join(" "), /Peru buys grain from Brazil\. The ships arrive in time\./);
-  assert.deepEqual(e.receipt.find((r) => r.fact?.[0] === "card").fact, ["card", "PER", "the failed harvest", "buy grain from brazil"]);
+  assert.deepEqual(e.receipt.find((r) => r.fact?.[0] === "card").fact, ["card", "PER", "the failed harvest", "buy grain from Brazil"]);
   // left alone: the idle choice
   const h = council(game("ans-2"));
   h.turn = 2; h.event = { id: "harvest", turn: 1, since: h.date, x: { me: "PER", prov: "PER-1", home: "PER-2" } };
   assert.equal(idleOf(cardOf("harvest"), h.event.x), 2);
   assert.deepEqual(choicesOf(h, geoOf(h)).map((x) => x.k), [0, 2], "with no partner, buying grain from one is not offered");
   const f = closeTurn(h, rules(h), geoOf(h), []);
-  assert.match(f.receipt.find((r) => r.event?.how === "done").text, /left unanswered, so let prices find their level; stability -1$/);
+  assert.match(f.receipt.find((r) => r.event?.how === "done").text, /left unanswered, so let bread prices find their level; stability -1$/);
 });
 
 test("a risky choice is a check with its odds shown first, and it replays; a dismissal empties a seat; a loan brings its follow-up", () => {
@@ -153,7 +153,7 @@ test("an old save (rules version 6, no cards, no ages) opens, is told what chang
   for (const t of old.log) for (const r of t.receipt) { delete r.event; delete r.court; }
   assert.match(convertNote(old), /rules version 6/);
   const back = save(old);
-  assert.equal(back.rules, 8);
+  assert.equal(back.rules, 9);
   assert.equal(back.event, null);
   for (const m of Object.values(back.council.seats).filter(Boolean)) { const a = ageOf(back, m); assert.ok(a >= LIFE.young && a < LIFE.young + LIFE.span, `${m.name} is ${a}`); }
   const next = play(back, 3);

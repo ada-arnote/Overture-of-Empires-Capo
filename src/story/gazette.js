@@ -10,7 +10,7 @@
 import { hash32 } from "./line.js";
 import { monthsApart, treatyName } from "./relations.js";
 import { BEATS } from "./beats.js";
-import { fillProse, theName } from "./names.js";
+import { fillProse, placeName, theName } from "./names.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** A date in words, the same in every browser: "1 October 2027". A year and month alone gives "October 2027". */
@@ -87,7 +87,7 @@ const ORDER = ["over", "met", "fell", "formed", "war", "clean", "costly", "faile
  * Returns {lead, home: [sentences], abroad: [sentences], more: how many matters abroad went untold, span}.
  */
 export function gazette(g, entry, geo) {
-  const me = g.player, name = (c) => (c ? geo.name(c) || c : ""), place = (id) => geo.place?.(id)?.name || id || "the border", rec = entry.receipt || [];
+  const me = g.player, name = (c) => (c ? geo.name(c) || c : ""), place = (id) => placeName(geo.place?.(id)?.name) || id || "the border", rec = entry.receipt || [];
   const draw = (set, label) => set[hash32(g.seed, `gazette:${entry.turn}:${entry.branch || 0}:${label}`) % set.length];
   const fill = (key, v, label) => cap(fillProse(draw(T[key], `${key}:${label}`), v, ["a", "b", "me"]));
   // what a treaty of the player's changes, in a clause: the numbers are on the country's sheet

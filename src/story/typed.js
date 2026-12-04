@@ -12,12 +12,15 @@
 //      speech one) when the turn ends, through state.js as every gauge moves. One policy a turn; the same one
 //      rests four turns.
 // When nothing fits, the answer says so plainly and nothing is done.
+// Rules version 9: a choice is read by its full words too ("Lend Brazil engineers and money for its port", not only
+// "Lend them"), and one line may hold up to three orders, split at "and", "then" or a full stop where each part reads
+// as an order alone ("cut taxes and propose a trade treaty to Chile"); each part is confirmed with its own line.
 import { answerCard, cardOf, choicesOf, fillCard, textOf } from "./events.js";
 import { atWar, attackPlan, treatiesOf, treatyOf, warsOf } from "./worldrules.js";
 import { demand } from "./crisis.js";
 import { treatyName } from "./relations.js";
 import { seatsFor } from "./talk.js";
-import { theName } from "./names.js";
+import { placeName, theName } from "./names.js";
 import { quellPlan, termsFor } from "./home.js";
 
 // letters read without their accents, and curly quotes as straight ones: "Lodz" is Łódź, "can’t" is "can't"
@@ -96,7 +99,7 @@ const PHRASES = [[/\b(cannot|can't|can not|won't|will not|don't|do not|shall not
 const CANON = new Map(SYN.flatMap((list) => list.map((w) => [w, list[0]])));
 const STOP = new Set("the a an to of and or with our we us them their they it its in on for by from as at be is are let i you your my this that all do some any more most so then but not into out up over him her his hers he she should would must could will shall just please".split(" "));
 const stem = (w) => (w.length > 5 ? w.replace(/(ings?|ed|es|s)$/, "") : w.length > 3 ? w.replace(/s$/, "") : w);
-const words = (t) => PHRASES.reduce((x, [re, w]) => x.replace(re, w), String(t).toLowerCase().replace(ACCENT, plain)).replace(/[^a-z' ]+/g, " ").split(/\s+/).filter((w) => w && !STOP.has(w));
+const words = (t) => PHRASES.reduce((x, [re, w]) => x.replace(re, w), String(t).toLowerCase().replace(ACCENT, plain)).replace(/[^a-z' ]+/g, " ").split(/\s+/).map((w) => w.replace(/'s?$/, "")).filter((w) => w && !STOP.has(w)); // "the dockers' pay" and "Brazil's port" read as dockers and Brazil
 const keys = (t) => new Set(words(t).map((w) => CANON.get(w) || CANON.get(stem(w)) || stem(w)));
 const ORD = [/\b(first|1st|one)\b/, /\b(second|2nd|two)\b/, /\b(third|3rd|three)\b/, /\b(fourth|4th|four)\b/];
 
@@ -107,28 +110,30 @@ function cardMatch(g, geo, text) {
   const list = choicesOf(g, geo, ev), low = text.toLowerCase().replace(ACCENT, plain);
   const num = low.match(/\b(?:choice|option|answer|choose|pick)\s*(?:number\s*)?(\d)\b/);
   const opt = /\b(choice|option|answer)\b/.test(low), letter = low.match(/\b(?:choice|option|answer)\s+([a-d])\b/), ord = opt ? (letter ? "abcd".indexOf(letter[1]) : /\b(last|final)\b/.test(low) ? list.length - 1 : ORD.findIndex((re, i) => i < 4 && re.test(low.replace(/\b(a|an)\b(?! *$)/g, " ")))) : -1, at = num ? Number(num[1]) - 1 : ord;
-  if (at >= 0 && list[at]) return { k: list[at].k, label: list[at].label };
+  if (at >= 0 && list[at]) return { k: list[at].k, label: list[at].label, full: list[at].full };
   // names alone do not answer a card ("offer Brazil an alliance" is not "buy grain from Brazil"): they only add to words that match
   const names = new Set(["foe", "rival", "ally", "me"].flatMap((s) => (ev.x[s] ? [...keys(geo.name(ev.x[s]))] : [])).concat(["prov", "border", "home"].flatMap((s) => (ev.x[s] && geo.place(ev.x[s]) ? [...keys(geo.place(ev.x[s]).name)] : [])))), want = keys(text);
   for (const s of ["person", "person2"]) {
     const seat = ev.x[s], label = seat && seatsFor(g).find(([k]) => k === seat)?.[1], who = ev.x.names?.[s] || g.council?.seats?.[seat]?.name;
     if (label && who && said(low, String(label).toLowerCase().replace(ACCENT, plain))) for (const w of keys(who)) want.add(w);
   }
-  const scored = list.map((x) => {
-    const own = [...keys(x.label)], hit = own.filter((w) => want.has(w) && !names.has(w)).length;
+  // a choice's own words: its label, and the words of its full form that no other choice of the card shares
+  const lk = list.map((x) => keys(x.label)), fk = list.map((x) => keys(x.full || "")), mine = (i) => new Set([...lk[i], ...[...fk[i]].filter((w) => !list.some((_, j) => j !== i && (lk[j].has(w) || fk[j].has(w))))]);
+  const scored = list.map((x, i) => {
+    const own = [...mine(i)], hit = own.filter((w) => want.has(w) && !names.has(w)).length;
     return { x, n: hit ? hit + own.filter((w) => want.has(w) && names.has(w)).length : 0 };
   }).sort((a, b) => b.n - a.n);
-  if ((!scored[0] || scored[0].n < 1) && want.has("ignore") && want.size <= 3) { const idle = list.find((x) => x.idle); if (idle) return { k: idle.k, label: idle.label, strong: true }; }
+  if ((!scored[0] || scored[0].n < 1) && want.has("ignore") && want.size <= 3) { const idle = list.find((x) => x.idle); if (idle) return { k: idle.k, label: idle.label, full: idle.full, strong: true }; }
   // words that say not to do what a choice says ("we cannot pay them more") never pick that choice: the refusal, or ask
   if (scored[0]?.n >= 1 && /\b(not|cannot|can't|won't|don't|never|no longer)\b/.test(low) && !keys(scored[0].x.label).has("refuse") && !/\bnot\b/i.test(scored[0].x.label)) {
-    const no = list.find((x) => keys(x.label).has("refuse")), rest = scored.filter((x) => x.n === 0).map((x) => x.x.label);
-    if (no) return { k: no.k, label: no.label, strong: true };
+    const no = list.find((x) => keys(x.label).has("refuse")), rest = scored.filter((x) => x.n === 0).map((x) => x.x.full || x.x.label);
+    if (no) return { k: no.k, label: no.label, full: no.full, strong: true };
     if (rest.length) return { tie: rest, strong: true };
   }
   if (!scored[0] || scored[0].n < 1) return yesOrNo(g, geo, c, ev, list, want, names);
   const strong = scored[0].n > 1;
-  if (scored[1] && scored[1].n === scored[0].n) return { tie: scored.filter((s) => s.n === scored[0].n).map((s) => s.x.label), strong };
-  return { k: scored[0].x.k, label: scored[0].x.label, strong };
+  if (scored[1] && scored[1].n === scored[0].n) return { tie: scored.filter((s) => s.n === scored[0].n).map((s) => s.x.full || s.x.label), strong };
+  return { k: scored[0].x.k, label: scored[0].x.label, full: scored[0].x.full, strong };
 }
 
 // other names a player may type for a country the map names one way: short forms, old names and the adjective
@@ -157,10 +162,10 @@ function yesOrNo(g, geo, c, ev, list, want, names) {
   const about = [...keys(fillCard(`${c.title} ${textOf(c, ev)}`, ev.x, geo, g))].filter((w) => want.has(w) && w.length > 3), named = [...want].some((w) => names.has(w));
   if (!named && about.length < 2) return null;
   const kind = (x) => { const k = keys(x.label); return k.has("refuse") ? "no" : k.has("ignore") || x.idle ? "wait" : "yes"; };
-  if (want.has("refuse")) { const no = list.find((x) => kind(x) === "no") || list.find((x) => x.idle); return no ? { k: no.k, label: no.label, strong: false, about: true } : null; }
+  if (want.has("refuse")) { const no = list.find((x) => kind(x) === "no") || list.find((x) => x.idle); return no ? { k: no.k, label: no.label, full: no.full, strong: false, about: true } : null; }
   if (!YESWORDS.some((w) => want.has(w))) return null;
   const yes = list.filter((x) => kind(x) === "yes");
-  return yes.length === 1 ? { k: yes[0].k, label: yes[0].label, strong: false, about: true } : null;
+  return yes.length === 1 ? { k: yes[0].k, label: yes[0].label, full: yes[0].full, strong: false, about: true } : null;
 }
 
 /** Every country on the map with land, and every province, by name: [[lower-case name, code or id]]. */
@@ -169,7 +174,8 @@ function namesOf(geo) {
   const also = named.flatMap(([n, c]) => (ALIAS[n] || []).map((a) => [a, c]));
   return {
     countries: [...named, ...also].filter(([n]) => n.length > 2).sort((a, b) => b[0].length - a[0].length),
-    places: ids.map((id) => [String(geo.place(id)?.name || "").toLowerCase().replace(ACCENT, plain), id]).filter(([n]) => n.length > 2).sort((a, b) => b[0].length - a[0].length),
+    // a province by its map name or by the name prose gives it ("Pomeranian" or "Pomerania")
+    places: ids.flatMap((id) => { const n = String(geo.place(id)?.name || ""), p = placeName(n).replace(/^the | region$/g, ""); return [n, ...(p !== n ? [p] : [])].map((x) => [x.toLowerCase().replace(ACCENT, plain), id]); }).filter(([n]) => n.length > 2).sort((a, b) => b[0].length - a[0].length),
   };
 }
 const said = (t, n) => new RegExp(`(^|[^a-z])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`).test(t);
@@ -282,10 +288,10 @@ export function readTyped(g, geo, text) {
   if (press) return { kind: "press", ...press };
   const card0 = cardMatch(g, geo, t), early = card0 && !card0.strong && !/\b(choice|option|answer|card)\b/i.test(t) ? orderMatch(g, geo, t) : null, card = early || (card0 && !card0.strong && !card0.about && !/\b(choice|option|answer|card)\b/i.test(t) && policyMatch(t)) ? null : card0, ev = g.event, title = ev && cardOf(ev.id) ? fillCard(cardOf(ev.id).title, ev.x, geo, g) : "";
   if (card?.tie) return { kind: "none", said: `That could answer the card "${title}" as ${card.tie.map((l) => `"${l}"`).join(" or ")}. Choose one on the card, or write it more plainly.` };
-  if (card) return { kind: "card", k: card.k, said: `Understood as your answer to "${title}": ${card.label}.` };
+  if (card) return { kind: "card", k: card.k, label: card.label, said: `Understood as your answer to "${title}": ${card.full || card.label}.` };
   const o = early || orderMatch(g, geo, t);
   if (o?.why) return { kind: "none", said: `Understood as an order, but the rules cannot give it: ${o.why}.` };
-  if (o?.demand) return { kind: "demand", id: o.demand, said: `Understood as a demand: ${geo.place(o.demand).name}, of ${geo.name(geo.owner(o.demand))}.` };
+  if (o?.demand) return { kind: "demand", id: o.demand, said: `Understood as a demand: ${placeName(geo.place(o.demand).name)}, of ${geo.name(geo.owner(o.demand))}.` };
   if (o?.order) return { kind: "order", order: { ...o.order, text: o.order.text }, said: `Understood as the order: ${o.order.text}${o.note ? ` (${o.note})` : ""}` };
   const p = policyMatch(t);
   if (p) {
@@ -304,6 +310,49 @@ const words2 = (fx) => Object.entries(fx).map(([k, v]) => `${GAUGE[k]} ${v > 0 ?
  * gives it), a demand made, a policy set. Returns what readTyped returned, with said changed when the rules refuse.
  */
 export function takeTyped(g, geo, text) {
+  const parts = partsOf(g, geo, String(text || "").trim().slice(0, 600));
+  if (parts.length < 2) return takeOne(g, geo, text);
+  // several orders in one line: each is read and acted on in turn, and each says what it was understood as
+  const done = [], out = [];
+  for (const p of parts.slice(0, TYPED.most)) {
+    const r = takeOne(g, geo, p.text);
+    if (r.kind === "card" && done.some((d) => d.kind === "card")) { out.push(`"${p.text}": the card has one answer, and the first one given stands.`); continue; }
+    done.push(r); out.push(r.said);
+  }
+  if (parts.length > TYPED.most) out.push(`At most ${TYPED.most} orders are read from one line, so the rest was left: "${parts.slice(TYPED.most).map((p) => p.text).join(" ")}".`);
+  const kinds = new Set(done.map((r) => r.kind).filter((k) => k !== "none"));
+  return { kind: kinds.size ? "many" : "none", parts: done, said: out.join(" ") };
+}
+
+export const TYPED = { most: 3 };
+// where a line may be cut into orders: a full stop or semicolon, "and then", "then", "also", or a plain "and"
+const CUTS = /\s*(?:[.;!]+\s+|,?\s+and then\s+|,?\s+then\s+|,?\s+also\s+|,?\s+and\s+)/i;
+/**
+ * The orders a line holds, read as the rules would read each one alone: [{text, r}]. A part that reads as nothing
+ * by itself ("Bolivia" in "make peace with Peru and Bolivia"), or that reads the same as the part before it
+ * ("schools" and "hospitals"), is joined back to it, so "and" splits only where both sides are orders.
+ */
+function partsOf(g, geo, text) {
+  const bits = [], re = new RegExp(CUTS.source, "gi");
+  let at = 0, m;
+  while ((m = re.exec(text))) { if (m.index > at) bits.push(text.slice(at, m.index)); at = m.index + m[0].length; }
+  bits.push(text.slice(at));
+  const clean = bits.map((b) => b.trim().replace(/[.;!]+$/, "")).filter((b) => /[a-z]/i.test(b));
+  if (clean.length < 2) return [{ text }];
+  const same = (a, b) => a.kind === b.kind && (a.k ?? a.id ?? a.what ?? a.order?.text) === (b.k ?? b.id ?? b.what ?? b.order?.text);
+  const out = [];
+  for (const b of clean) {
+    const r = readTyped(g, geo, b), last = out[out.length - 1];
+    if (last && (r.kind === "none" || same(r, last.r) || (r.kind === "card" && last.r.kind === "card"))) { last.text = `${last.text} and ${b}`; last.r = readTyped(g, geo, last.text); if (last.r.kind === "none") last.r = r.kind === "none" ? last.r : r; continue; }
+    out.push({ text: b, r });
+  }
+  // a first part that read as nothing joins the next ("Tell Brazil, and lend them the money")
+  if (out.length > 1 && out[0].r.kind === "none") { out[1].text = `${out[0].text} and ${out[1].text}`; out.shift(); }
+  return out.length > 1 ? out : [{ text }];
+}
+
+/** One order in the player's words, read and acted on. */
+function takeOne(g, geo, text) {
   const r = readTyped(g, geo, text), t = String(text || "").trim().slice(0, 600);
   if (r.kind === "card") { const no = answerCard(g, r.k); if (no) return { kind: "none", said: no }; }
   if (r.kind === "press") {

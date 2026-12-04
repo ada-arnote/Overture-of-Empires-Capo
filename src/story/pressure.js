@@ -21,6 +21,7 @@
 // mandate won, and relations warm a step) or does not: the treaty is cut back one rung (alliance to defence,
 // defence to trade). The same partner does not call against the same enemy again for two years.
 import { draw100, hash32 } from "./line.js";
+import { placeName } from "./names.js";
 import { monthsApart, relate, treatyAnswer } from "./relations.js";
 import { addMonths, demandAnswer } from "./crisis.js";
 import { gaugeOf, setCause } from "./state.js";
@@ -70,14 +71,14 @@ const MAKE = {
     if (!list.length) return null;
     const [c, id] = list[pick("whom", list.length)], due = addMonths(to, PRESS.due);
     g.crisis = { a: c, b: me, id, since: to, due, by: "rules" };
-    return { ok: true, country: c, text: `${name(c)}: demands ${geo.place(id).name} from ${name(me)}, to be answered by ${due}`, asks: [c, me, id, due], press: "demand" };
+    return { ok: true, country: c, text: `${name(c)}: demands ${placeName(geo.place(id).name)} from ${name(me)}, to be answered by ${due}`, asks: [c, me, id, due], press: "demand" };
   },
   incident(g, to, geo, near, pick) {
     const me = g.player, list = [...near].filter(([c]) => !treatyOf(g, me, c) && !atWar(g, me, c) && geo.holds(c));
     if (!list.length || g.incident) return null;
     const [c, ids] = list[pick("whom", list.length)], id = ids[0];
     g.incident = { from: c, id, since: to };
-    return { ok: true, country: c, text: `${geo.name(c)}: its patrols cross into ${geo.place(id).name}, and shots are exchanged; ${geo.name(me)} must answer`, press: "incident", at: id };
+    return { ok: true, country: c, text: `${geo.name(c)}: its patrols cross into ${placeName(geo.place(id).name)}, and shots are exchanged; ${geo.name(me)} must answer`, press: "incident", at: id };
   },
   bloc(g, to, geo, near, pick) {
     const me = g.player, mm = mightOf(geo, me), free = [...near.keys()].filter((c) => geo.holds(c) && !atWar(g, me, c) && mightOf(geo, c) <= mm && !["defence", "alliance"].includes(treatyOf(g, me, c)?.kind)), pairs = [];
@@ -106,7 +107,7 @@ function settleIncident(g, to, geo) {
   const k = g.incident, me = g.player, name = geo.name;
   if (!k || k.since >= to) return [];
   delete g.incident;
-  const place = geo.place(k.id)?.name || "the border";
+  const place = placeName(geo.place(k.id)?.name) || "the border";
   if (atWar(g, me, k.from) || !geo.holds(k.from)) return [];
   if (k.answer !== "protest") return [{ ok: true, country: me, text: `${name(me)}: lets the incident at ${place} pass`, gauge: [[me, "m", -1, "a border incident left unanswered"]], incident: ["pass", k.from], at: k.id }];
   const a = protestAnswer(g, geo, k.from);

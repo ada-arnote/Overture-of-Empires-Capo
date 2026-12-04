@@ -11,6 +11,7 @@
 // The world also moves on its own: after six quiet months the rules may open a crisis over land that changed
 // hands or land in dispute (an even chance each turn, drawn from the game's seed), near the player when they can.
 import { draw100, hash32 } from "./line.js";
+import { placeName } from "./names.js";
 import { monthsApart } from "./relations.js";
 import { atWar, mightOf, treatiesOf, treatyOf, turnKey, warsOf } from "./worldrules.js";
 import { causeOf, gaugeOf, gaugeWord, setCause } from "./state.js";
@@ -33,7 +34,7 @@ export function addMonths(iso, n) {
  * Returns {no} when the demand cannot be made at all, else {ok, score, need, parts, why}.
  */
 export function demandAnswer(g, geo, a, b, id, now = g.date) {
-  const place = geo.place(id)?.name;
+  const place = placeName(geo.place(id)?.name);
   if (!place || geo.owner(id) !== b || a === b || !geo.holds(a)) return { no: "that land is not held by another country" };
   if (atWar(g, a, b)) return { no: `at war with ${geo.name(b)}: land is taken by arms now` };
   if (treatyOf(g, a, b)) return { no: `bound to ${geo.name(b)} by treaty; it must be ended first` };
@@ -73,7 +74,7 @@ const stored = (g, a, b) => g.rel?.[[a, b].sort().join("|")]?.[0] || 0;
 export function settleCrisis(g, to, geo, actions = []) {
   const k = g.crisis, lines = [], me = g.player, name = geo.name;
   if (k) {
-    const place = geo.place(k.id)?.name, opened = k.by === "you" && k.since === g.date, ans = demandAnswer(g, geo, k.a, k.b, k.id, to);
+    const place = placeName(geo.place(k.id)?.name), opened = k.by === "you" && k.since === g.date, ans = demandAnswer(g, geo, k.a, k.b, k.id, to);
     if (opened && !actions.includes(k.text)) { g.crisis = null; return lines; }
     if (ans.no) { g.crisis = null; g.calm = to; return [{ ok: true, country: k.a, text: `${name(k.a)}: its demand for ${place || "the province"} is overtaken by events` }]; }
     if (opened) lines.push({ ok: true, country: k.a, text: `${name(k.a)}: demands ${place} from ${name(k.b)}, to be answered by ${k.due}`, asks: [k.a, k.b, k.id, k.due] });
@@ -108,7 +109,7 @@ export function settleCrisis(g, to, geo, actions = []) {
   if (!from.length) return lines;
   const [a, b, id] = from[hash32(g.seed, `${turnKey(g)}:crisis:pick`) % from.length];
   g.crisis = { a, b, id, since: to, due: addMonths(to, CRISIS.due), by: "rules" };
-  return [{ ok: true, country: a, text: `${name(a)}: demands ${geo.place(id).name} from ${name(b)}, to be answered by ${g.crisis.due}`, asks: [a, b, id, g.crisis.due] }];
+  return [{ ok: true, country: a, text: `${name(a)}: demands ${placeName(geo.place(id).name)} from ${name(b)}, to be answered by ${g.crisis.due}`, asks: [a, b, id, g.crisis.due] }];
 }
 
 /** A line for the prompt while a crisis is open. */
