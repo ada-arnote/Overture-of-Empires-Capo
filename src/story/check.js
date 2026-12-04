@@ -24,7 +24,11 @@ export const BANDS = ["clean", "costly", "failed"];
 // some reaching land by the rules in place; advisers who speak at length and quarrel over the card; actions in the
 // player's own words read by rule, with policies at home; a card left unanswered never pushes a gauge below its
 // second step (events.js, deckcards.js, decktexts.js, arcs.js, lives.js, typed.js).
-export const RULES = 8;
+// 9: a card's choices quoted in full words wherever they are told (decklabels.js); a card about an office goes to
+// the one who holds it even while another schemes; in the succession storyline only the one passed over is sent
+// abroad; up to three orders read from one typed line; the papers judge an earlier answer by how it turned out, and
+// place names read as places (front.js, events.js, arcs.js, typed.js, names.js).
+export const RULES = 9;
 
 /** A roll's name: the same name always draws the same number in the same game. */
 export const drawKey = ({ turn, mission, checkpoint = "main", person = "-" }) => `${turn}:${mission}:${checkpoint}:${person}`;

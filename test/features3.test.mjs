@@ -44,13 +44,13 @@ const texts = (lines) => lines.map((l) => l.text);
 const QUIET = [mv("CHL", "PEACE", "BRA")];
 
 test("the rules version is 8, and a game saved under 7, 6, 5 or 4 is told what changed", () => {
-  assert.equal(RULES, 8);
-  assert.match(convertNote({ rules: 6 }), /^This game was saved under rules version 6\. It has been brought up to date: its past turns keep the results they had\..*event.*age and may retire, die or scheme.*without an AI.*chronicle\. .*into revolt\.$/);
+  assert.equal(RULES, 9);
+  assert.match(convertNote({ rules: 6 }), /^This game was saved under rules version 6\. It has been brought up to date: its past turns keep the results they had\..*event.*age and may retire, die or scheme.*without an AI.*chronicle\. .*into revolt. .*only the one passed over can be sent abroad.$/);
   assert.match(convertNote({ rules: 5 }), /^This game was saved under rules version 5\. It has been brought up to date: its past turns keep the results they had\..*a year old.*press your country.*call you to arms.*is over\.$/);
   assert.match(convertNote({ rules: 4 }), /^This game was saved under rules version 4\. It has been brought up to date: its past turns keep the results they had\..*pacts of non-aggression and tribute.*found a new country\.$/);
   assert.match(convertNote({ rules: 3 }), /saved under older rules/);
-  assert.match(convertNote({ rules: 7 }), /^This game was saved under rules version 7\. It has been brought up to date: its past turns keep the results they had\..*several ways.*your own words.*into revolt\.$/);
-  assert.equal(convertNote({ rules: 8 }), "");
+  assert.match(convertNote({ rules: 7 }), /^This game was saved under rules version 7\. It has been brought up to date: its past turns keep the results they had\..*several ways.*your own words.*into revolt. .*only the one passed over can be sent abroad.$/);
+  assert.equal(convertNote({ rules: 9 }), "");
   assert.equal(convertNote(game("v")), "");
 });
 

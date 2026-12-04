@@ -11,8 +11,8 @@ export const ARCS = (C, ch, risk, any) => [
     "A cold that would not pass kept you in bed for a fortnight. In that fortnight, {person} and {person2} both began to talk as if the chair were empty.",
     "The papers of {home} have started to print lists of who might lead {me} next. Two names top every list: {person} and {person2}.",
   ], [
-    ch("Name {person} your heir", { fav: { person: 2, person2: -1 }, s: 1, then: "heir-2", after: 2 }, ["You name {person} as the one to follow you. {person2} congratulates them in public and says nothing in private.", "{me} has an heir: {person}. The lists in the papers stop, and a quieter count begins."]),
-    ch("Name {person2} your heir", { fav: { person: -1, person2: 2 }, s: 1, then: "heir-2", after: 2 }, ["You name {person2} as the one to follow you. {person} smiles for the cameras and leaves early.", "The choice falls on {person2}. {person}'s friends begin to meet in the evenings."]),
+    ch("Name {person} your heir", { fav: { person: 2, person2: -1 }, s: 1, then: "heir-2", after: 2, mark: { won: "person" } }, ["You name {person} as the one to follow you. {person2} congratulates them in public and says nothing in private.", "{me} has an heir: {person}. The lists in the papers stop, and a quieter count begins."]),
+    ch("Name {person2} your heir", { fav: { person: -1, person2: 2 }, s: 1, then: "heir-2", after: 2, mark: { won: "person2" } }, ["You name {person2} as the one to follow you. {person} smiles for the cameras and leaves early.", "The choice falls on {person2}. {person}'s friends begin to meet in the evenings."]),
     ch("Say you are going nowhere", { m: 1, then: "heir-2", after: 3 }, ["You tell {home} you are going nowhere. The talk goes quiet, and waits.", "{me} is told its leader is in good health and better spirits. The two camps keep counting all the same."], true),
   ], { arc: "heir" }),
   C("heir-2", any, "the two camps", "Two camps at court", [
@@ -30,8 +30,10 @@ export const ARCS = (C, ch, risk, any) => [
     "{home} is tired of the succession. The papers want it over, and so do you.",
   ], [
     ch("Write the succession into law", { s: 1, m: 1 }, ["The succession is written into law. Whatever happens, {me} knows who will follow.", "A short law settles the succession. The country breathes out."]),
-    ch("Send {person2} abroad as an ambassador", { fav: { person2: -1 }, s: 1 }, ["{person2} is offered a fine embassy far from {home}, and takes it with a tight smile.", "{person2}'s camp loses its leader to a post abroad. Its members drift back to work."]),
+    // rules version 9: the loser of the succession is the one sent abroad, and only when there was a winner
+    { ...ch("Send {person2} abroad as an ambassador", { fav: { person2: -1 }, s: 1 }, ["{person2} is offered a fine embassy far from {home}, and takes it with a tight smile.", "{person2}'s camp loses its leader to a post abroad. Its members drift back to work."]), won: "person" },
     ch("Leave it open", { m: -1 }, ["You leave the question open. It will come back, as such questions do.", "Nothing is written down. Both camps take heart from that."], true),
+    { ...ch("Send {person} abroad as an ambassador", { fav: { person: -1 }, s: 1 }, ["{person} is offered a fine embassy far from {home}, and takes it with a tight smile.", "{person}'s camp loses its leader to a post abroad. Its members drift back to work."]), won: "person2" },
   ], { only: true, arc: "heir" }),
 
   // ---- a spy affair ----

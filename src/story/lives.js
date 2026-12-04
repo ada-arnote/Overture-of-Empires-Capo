@@ -128,7 +128,9 @@ export function cardViews(g, geo) {
     const voice = voiceOf(m), pool = AFTER[voice][word === "unclear" ? 1 : 0], more = [0, 1, 2].map((i) => pool[(hash32(g.seed, `voice:${ev.id}:${seat}`) + i) % pool.length]).find((q) => !used.has(q)) || pool[0];
     used.add(more);
     const third = top.w.self ? " It is their own name on the line, and they know it." : m.favour <= -2 ? " They do not look at you while they say it." : m.favour >= 2 ? " They add that they trust you to choose well." : "";
-    return { seat, name: m.name, k: top.x.k, label: top.x.label, word, care: top.w.care, voice, text: `${m.name}, your ${label}, ${top.w.self || top.x.label.includes(m.name) ? `backs "${top.x.label}"` : `would ${lower(top.x.label)}`}${why}${m.favour <= -2 ? ", though they say it coldly" : ""}.${third} In their words: "${more}"` };
+    // the full words of the choice (rules version 9): an adviser quoted alone names what they would do
+    const say = top.x.full || top.x.label;
+    return { seat, name: m.name, k: top.x.k, label: top.x.label, full: say, word, care: top.w.care, voice, text: `${m.name}, your ${label}, ${top.w.self || say.includes(m.name) ? `backs "${say}"` : `would ${lower(say)}`}${why}${m.favour <= -2 ? ", though they say it coldly" : ""}.${third} In their words: "${more}"` };
   }).filter(Boolean);
 }
 const lower = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
@@ -154,7 +156,7 @@ export function cardDebate(g, geo) {
     const pool = against && against[1] < 0 ? REASON[against[0]][1] : plain, i0 = hash32(g.seed, `deb:${ev.id}:${a.seat}`) % pool.length;
     const why = [0, 1, 2, 3].map((d) => pool[(i0 + d) % pool.length]).find((w) => !said.has(w)) || pool[i0];
     said.add(why);
-    const line = pickOf(g, `debl:${ev.id}:${a.seat}`, REPLY[a.voice]).replaceAll("{them}", b.name).replaceAll("{what}", lower(b.label)).replaceAll("{why}", why);
+    const line = pickOf(g, `debl:${ev.id}:${a.seat}`, REPLY[a.voice]).replaceAll("{them}", b.name).replaceAll("{what}", lower(b.full || b.label)).replaceAll("{why}", why);
     out.push({ seat: a.seat, name: a.name, to: b.seat, toName: b.name, text: cap(line) });
   }
   return out;

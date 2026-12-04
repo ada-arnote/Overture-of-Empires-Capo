@@ -19,7 +19,8 @@ const game = (seed, extra = {}) => {
   return g;
 };
 const card = (g, id) => { g.turn = 3; g.event = { id, turn: 2, since: g.date, x: { ...X, person: "home", person2: "foreign" } }; return g; };
-const pick = (g, t) => { const r = readTyped(g, G, t); return r.kind === "card" ? r.said.replace(/^.*": /, "").replace(/\.$/, "") : r.kind; };
+// the short label of the choice read (the line itself quotes its full words, rules version 9)
+const pick = (g, t) => { const r = readTyped(g, G, t); return r.kind === "card" ? r.label : r.kind; };
 
 test("more words for the same choices, phrases read whole, and the choice left alone when nothing else fits", () => {
   const g = game("t2-words");
@@ -45,7 +46,7 @@ test("a 'not' is heard: the refusal, or a question back, never the choice it den
   card(g, "strike");
   const r = readTyped(g, G, "we cannot pay the dockers more");
   assert.equal(r.kind, "none");
-  assert.match(r.said, /"Break the strike" or "Wait them out"/);
+  assert.match(r.said, /"Break the dock strike" or "Wait out the striking dockers"/);
 });
 
 test("answers to what presses: a demand, an incident, an offer, a call to arms, unrest at home", () => {

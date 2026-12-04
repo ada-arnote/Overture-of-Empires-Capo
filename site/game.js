@@ -347,6 +347,7 @@ let ids = [];
 // depth hook: the chief town of each province, from the real map's cities (none on an invented world)
 let towns = null;
 const townOf = (id) => { if (!world?.cities) return ""; if (!towns || towns.src !== world.cities) { towns = new Map(); towns.src = world.cities; for (const c of [...world.cities].sort((a, b) => a.rank - b.rank)) if (!towns.has(c.at)) towns.set(c.at, c.name); } return (state || scen())?.alt ? "" : towns.get(id) || ""; };
+const capitalOf = (c) => { if (!world?.cities || (state || scen())?.alt) return ""; let best = null; for (const x of world.cities) if (ownerOf(x.at) === c && (!best || x.rank < best.rank)) best = x; return best?.name || ""; };
 /** What the rules may ask of the map. */
 function geo() {
   return {
@@ -354,6 +355,7 @@ function geo() {
     home: (c) => homes.get(c)?.id || founded(c)?.seat, holds: (c) => held(c).length, known: (c) => homes.has(c) || custom()?.code === c || !!founded(c), // round 3 hook: founded countries
     hasCoast: (c) => held(c).some((id) => world.coast.has(id)), might: (c) => (state || scen())?.might?.[c],
     town: (id) => townOf(id), // depth hook: the chief town of a province, on the real map, for the rules' own prose
+    capital: (c) => capitalOf(c), // gaps hook: a country's largest town on the map it holds, for a heartland with no town
     claims: (id, c) => (claimsOf.get(id) || []).some((d) => d.claimants.includes(c) && ownerOf(id) !== c),
     claimed: () => [...claimsOf].flatMap(([id, ds]) => [...new Set(ds.flatMap((d) => d.claimants))].filter((c) => homes.has(c) && ownerOf(id) !== c).map((c) => [id, c])), // features hook: disputed land, as [province, claimant]
     find: (s) => { const k = String(s || "").trim(); if (world.provinces.has(k)) return k; const low = k.toLowerCase(), hits = [...world.provinces.values()].filter((p) => p.name.toLowerCase() === low); return hits.length === 1 ? hits[0].id : null; },

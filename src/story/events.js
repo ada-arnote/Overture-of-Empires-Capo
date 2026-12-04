@@ -30,13 +30,15 @@ import { gaugeOf, gaugeWord, setCause } from "./state.js";
 import { relOf } from "./relations.js";
 import { atWar, treatiesOf, turnKey, warsOf } from "./worldrules.js";
 import { beside } from "./pressure.js";
-import { fillProse, nameFor } from "./names.js";
+import { fillProse, nameFor, placeName, townName } from "./names.js";
 import { seatsFor } from "./talk.js";
 import { demandAnswer, addMonths } from "./crisis.js";
 // rules version 8: more cards (deckcards.js), more ways to tell the first ones (decktexts.js), storylines (arcs.js)
 import { MORE_CARDS } from "./deckcards.js";
 import { TEXTS, SAIDS } from "./decktexts.js";
 import { ARCS } from "./arcs.js";
+// rules version 9: each choice's full words, naming what it acts on, for receipts, papers, advisers and typed words
+import { FULL } from "./decklabels.js";
 
 export const EVENT = { chance: 50, rest: 15, kept: 60, floor: 1 };
 const C = (id, when, short, title, text, choices, more = {}) => ({ id, when, short, title, text, choices, ...more });
@@ -283,6 +285,7 @@ for (const c of DECK) {
   if (TEXTS[c.id]) c.text = [...[].concat(c.text), ...TEXTS[c.id]];
   for (const [k, more] of Object.entries(SAIDS[c.id] || {})) { const x = c.choices[k]; if (x && !x.risk) x.said = [...[].concat(x.said), ...[].concat(more)]; }
 }
+for (const c of DECK) c.choices.forEach((x, k) => { if (FULL[c.id]?.[k]) x.full = FULL[c.id][k]; });
 const BY_ID = new Map(DECK.map((c) => [c.id, c]));
 export const cardOf = (id) => BY_ID.get(id) || null;
 
@@ -297,7 +300,11 @@ const USES = new Map(DECK.map((c) => [c.id, [...new Set([...NEEDS.get(c.id), ...
 const LEADS = new Set(DECK.filter((c) => c.choices.some((y) => [y.fx, y.win, y.lose].some((f) => f?.then))).map((c) => c.id));
 const filled = (x, k) => x[k] !== undefined && x[k] !== "";
 /** Whether a choice can be offered: every slot it names is filled (a partner to buy grain from, say). */
-export const canChoose = (c, k, x) => !!c.choices[k] && choiceSlots(c.choices[k]).every((s) => filled(x, s));
+// a choice may hang on an earlier answer in its storyline (rules version 9): won says who won the succession
+export const canChoose = (c, k, x) => !!c.choices[k] && choiceSlots(c.choices[k]).every((s) => filled(x, s)) && (!c.choices[k].won || x.won === c.choices[k].won);
+/** A choice's full words with their slots, or its short label when the full words name a slot this card left empty. */
+export const fullOf = (c, k, x) => { const y = c.choices[k]; return y?.full && found(y.full).every((s) => filled(x, s)) ? y.full : y?.label || ""; };
+const lower = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 const offered = (c, x) => c.choices.map((_, k) => k).filter((k) => canChoose(c, k, x));
 /** The choice a card takes when it is left unanswered: its idle one, or else the last that can be offered. */
 export function idleOf(c, x) {
@@ -359,7 +366,7 @@ function codaOf(g, fx, key, me) {
 
 export function fillCard(text, x, geo, g) {
   const seat = (k) => g.council?.seats?.[k];
-  const nm = (c) => (c ? geo.name(c) : ""), v = { me: nm(x.me || g.player), foe: nm(x.foe), rival: nm(x.rival), ally: nm(x.ally), prov: geo.place(x.prov)?.name || "the provinces", border: geo.place(x.border)?.name || "the border", home: geo.town?.(x.home) || geo.place(x.home)?.name || "the capital",
+  const nm = (c) => (c ? geo.name(c) : ""), v = { me: nm(x.me || g.player), foe: nm(x.foe), rival: nm(x.rival), ally: nm(x.ally), prov: placeName(geo.place(x.prov)?.name) || "the provinces", border: placeName(geo.place(x.border)?.name) || "the border", home: townName(geo, x.home, x.me || g.player) || "the capital",
     person: x.names?.person || seat(x.person)?.name || "an adviser", person2: x.names?.person2 || seat(x.person2)?.name || "another adviser", seat: labelOf(g, x.person), seat2: labelOf(g, x.person2), fig: x.fig };
   return fillProse(text, v, ["me", "foe", "rival", "ally"]);
 }
@@ -384,7 +391,8 @@ export function drawCard(g, geo) {
   if (past.length && draw100(g.seed, `${tk}:event`) > EVENT.chance) return null;
   const plain = open.filter((c) => !c.push), card = plain.length ? plain[hash32(g.seed, `${tk}:event:pick`) % plain.length] : null;
   // a card about an office goes to the one who holds it, when that seat is filled (the Treasurer for a tax plan)
-  if (card?.seat && card.seat !== x.person && g.council?.seats?.[card.seat] && !x.schemer) return { card, x: { ...x, person: card.seat, person2: x.person2 === card.seat ? x.person : x.person2 } };
+  // rules version 9: even when someone at court is scheming, so the rumours on the exchange reach the Treasurer
+  if (card?.seat && card.seat !== x.person && g.council?.seats?.[card.seat]) return { card, x: { ...x, person: card.seat, person2: x.person2 === card.seat ? x.person : x.person2 } };
   return card ? { card, x } : null;
 }
 
@@ -398,7 +406,7 @@ export function fxWords(fx, ev, geo, g) {
   for (const [slot, d] of Object.entries(fx.fav || {})) out.push(`${fillCard(`{${slot}}`, ev.x, geo, g)}'s favour ${SIGNED(d)}`);
   for (const [slot, gs] of Object.entries(fx.hit || {})) if (ev.x[slot]) for (const k of ["s", "t", "m"]) if (gs[k]) out.push(`${geo.name(ev.x[slot])}'s ${GAUGE[k]} ${SIGNED(Math.sign(gs[k]))}`);
   if (fx.cause && ev.x[fx.cause]) out.push(`a cause for war against ${geo.name(ev.x[fx.cause])}`);
-  if (fx.demand && ev.x[fx.demand]) out.push(`${geo.name(ev.x[fx.demand])} demands ${geo.place(ev.x.border)?.name || "a province"} of you`);
+  if (fx.demand && ev.x[fx.demand]) out.push(`${geo.name(ev.x[fx.demand])} demands ${placeName(geo.place(ev.x.border)?.name) || "a province"} of you`);
   if (fx.incident && ev.x[fx.incident]) out.push(`a border incident with ${geo.name(ev.x[fx.incident])}`);
   if (fx.war && ev.x[fx.war]) out.push(`an order of war on ${geo.name(ev.x[fx.war])} for next turn`);
   if (fx.dismiss) out.push(`${fillCard(`{${fx.dismiss}}`, ev.x, geo, g)} leaves your council`);
@@ -422,7 +430,7 @@ export function choicesOf(g, geo, ev = g.event) {
   if (!c) return [];
   return c.choices.map((x, k) => [x, k]).filter(([, k]) => canChoose(c, k, ev.x)).map(([x, k]) => {
     const p = x.risk ? eventPlan(g, ev, k, g.turn) : null;
-    return { k, label: fillCard(x.label, ev.x, geo, g), idle: !!x.idle, risk: !!x.risk,
+    return { k, label: fillCard(x.label, ev.x, geo, g), full: fillCard(fullOf(c, k, ev.x), ev.x, geo, g), idle: !!x.idle, risk: !!x.risk,
       fx: x.risk ? `if it works: ${fxWords(x.win, ev, geo, g)}; if it fails: ${fxWords(x.lose, ev, geo, g)}` : fxWords(x.fx, ev, geo, g), ...(p ? { odds: p.odds, chance: p.chance } : {}) };
   });
 }
@@ -437,6 +445,8 @@ export function answerCard(g, k) {
   return "";
 }
 
+/** What an answer aimed at, kept small for the log: the gauges and relations it moved, by sign. */
+const aimOf = (fx = {}) => ({ ...Object.fromEntries(["s", "t", "m"].filter((k) => fx[k]).map((k) => [k, Math.sign(fx[k])])), ...(fx.rel && Object.keys(fx.rel).length ? { rel: Object.fromEntries(Object.entries(fx.rel).map(([k, v]) => [k, Math.sign(v)])) } : {}) });
 const clampFav = (n) => Math.max(-3, Math.min(3, n));
 const pairOf = (a, b) => [a, b].sort().join("|");
 /** Carry out a choice's effects. Returns {gauge, did}: gauge pushes for state.js, and the words for the receipt. */
@@ -454,12 +464,12 @@ function apply(g, ev, fx, geo, to, why, idle = false) {
     const c = ev.x[fx.demand], id = ev.x.border;
     if (c && id && !g.crisis && geo.owner(id) === me && !atWar(g, me, c) && !demandAnswer(g, geo, c, me, id, to).no) {
       const due = addMonths(to, 3); g.crisis = { a: c, b: me, id, since: to, due, by: "rules" };
-      did.push(`${name(c)} demands ${geo.place(id).name}, to be answered by ${due}`);
+      did.push(`${name(c)} demands ${placeName(geo.place(id).name)}, to be answered by ${due}`);
     }
   }
   if (fx.incident) {
     const c = ev.x[fx.incident], id = ev.x.border;
-    if (c && id && !g.incident && geo.owner(id) === me && !atWar(g, me, c) && geo.holds(c)) { g.incident = { from: c, id, since: to }; did.push(`a border incident with ${name(c)} at ${geo.place(id).name} waits for your answer`); }
+    if (c && id && !g.incident && geo.owner(id) === me && !atWar(g, me, c) && geo.holds(c)) { g.incident = { from: c, id, since: to }; did.push(`a border incident with ${name(c)} at ${placeName(geo.place(id).name)} waits for your answer`); }
   }
   if (fx.war) {
     const c = ev.x[fx.war];
@@ -484,6 +494,7 @@ function apply(g, ev, fx, geo, to, why, idle = false) {
   if (fx.cause && ev.x[fx.cause] && geo.holds(ev.x[fx.cause])) { setCause(g, me, ev.x[fx.cause], `${cardOf(ev.id).short} in ${to.slice(0, 4)}`, to); did.push(`${name(me)} holds a cause against ${name(ev.x[fx.cause])}`); }
   if (fx.dismiss) { const hit = member(fx.dismiss); if (hit) { leave(g, hit[0], hit[1], "dismissed", to); did.push(`${hit[1].name} leaves your council`); } }
   if (fx.fig) { remember(g, { name: ev.x.fig, role: fillCard(fx.fig, ev.x, geo, g).slice(0, 40), country: me, line: cardOf(ev.id).title ? fillCard(cardOf(ev.id).title, ev.x, geo, g) : "" }); }
+  if (fx.mark) Object.assign(ev.x, fx.mark);
   if (fx.then && cardOf(fx.then)) g.follow = { id: fx.then, x: ev.x, at: g.turn + (fx.after || 0) };
   return { gauge, did };
 }
@@ -513,7 +524,9 @@ export function settleEvents(g, to, geo) {
     g.event = null;
     const c = cardOf(ev.id), k = c && Number.isInteger(ev.pick) && canChoose(c, ev.pick, ev.x) ? ev.pick : c ? idleOf(c, ev.x) : -1, x = c?.choices[k];
     if (x && geo.holds(me)) {
-      const why = `the answer to ${c.short}`, label = fillCard(x.label, ev.x, geo, g);
+      const why = `the answer to ${c.short}`, label = lower(fillCard(fullOf(c, k, ev.x), ev.x, geo, g));
+      // where things stood before the answer, so a later paper can say whether it worked (rules version 9)
+      const was = { s: gaugeOf(g, me, "s"), t: gaugeOf(g, me, "t"), m: gaugeOf(g, me, "m"), rel: Object.fromEntries(["foe", "rival", "ally"].filter((s) => ev.x[s]).map((s) => [ev.x[s], relOf(g, me, ev.x[s])])) };
       let fx = x.fx, said = x.said, beat = null, band = "";
       if (x.risk) {
         beat = check(g.seed, eventPlan(g, ev, k).plan); band = beat.band;
@@ -523,8 +536,8 @@ export function settleEvents(g, to, geo) {
       const idle = !Number.isInteger(ev.pick), key = `${turnKey(g)}:event:said:${c.id}:${k}`, coda = codaOf(g, fx, key, me);
       said = `${tellOf(said, key, g.seed)}${coda ? ` ${coda}` : ""}`;
       const r = apply(g, ev, fx, geo, to, why, idle), words = [...["s", "t", "m"].filter((k2) => fx[k2]).map((k2) => `${GAUGE[k2]} ${SIGNED(Math.sign(fx[k2]))}`), ...r.did];
-      lines.push({ ok: true, country: me, text: `${name(me)}: "${fillCard(c.title, ev.x, geo, g)}": ${Number.isInteger(ev.pick) ? "chose" : "left unanswered, so"} ${label.toLowerCase()}${band ? `, ${band} (chance ${beat.chance}; drew ${beat.roll})` : ""}; ${words.join(", ") || "nothing changes"}`,
-        ...(r.gauge.length ? { gauge: r.gauge } : {}), ...(beat ? { roll: beat } : {}), event: { how: "done", id: c.id, k, band, x: ev.x, said: fillCard(said, ev.x, geo, g) }, fact: ["card", me, c.short, label.toLowerCase()] });
+      lines.push({ ok: true, country: me, text: `${name(me)}: "${fillCard(c.title, ev.x, geo, g)}": ${Number.isInteger(ev.pick) ? "chose" : "left unanswered, so"} ${label}${band ? `, ${band} (chance ${beat.chance}; drew ${beat.roll})` : ""}; ${words.join(", ") || "nothing changes"}`,
+        ...(r.gauge.length ? { gauge: r.gauge } : {}), ...(beat ? { roll: beat } : {}), event: { how: "done", id: c.id, k, band, x: ev.x, said: fillCard(said, ev.x, geo, g), was, fx: aimOf(fx) }, fact: ["card", me, c.short, label] });
     }
   }
   if (!g.event) {
@@ -541,7 +554,7 @@ export function settleEvents(g, to, geo) {
   return lines;
 }
 // only the slots a card uses go into the save, with the heartland it names
-const pick = (x, keys) => Object.fromEntries([...keys, "home"].filter((k) => x[k] !== undefined && x[k] !== "").map((k) => [k, x[k]]));
+const pick = (x, keys) => Object.fromEntries([...keys, "home", "won"].filter((k) => x[k] !== undefined && x[k] !== "").map((k) => [k, x[k]]));
 
 /** A line for the prompt while a card is open or was answered this turn. */
 export function eventLines(g, geo) {
@@ -560,6 +573,7 @@ export function keepEvents(s, known, isProvince) {
     for (const k of ["prov", "border", "home"]) if (x[k] !== undefined) { if (!isProvince(x[k])) return null; out[k] = x[k]; }
     for (const k of ["person", "person2"]) if (str(x[k])) out[k] = x[k].slice(0, 20);
     if (str(x.fig)) out.fig = x.fig.slice(0, 60);
+    if (x.won === "person" || x.won === "person2") out.won = x.won;
     if (x.names && typeof x.names === "object") out.names = Object.fromEntries(Object.entries(x.names).filter(([k, v]) => ["person", "person2"].includes(k) && str(v)).map(([k, v]) => [k, v.slice(0, 60)]));
     return out;
   };

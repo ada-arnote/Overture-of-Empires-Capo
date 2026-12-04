@@ -61,3 +61,29 @@ export function fillProse(text, v, countries = []) {
     return pos ? (/^the .*s$/i.test(w) ? `${w}'` : `${w}'s`) : w;
   });
 }
+
+// Place names in prose (rules version 9). The map names some provinces by an adjective, in English ("Subcarpathian",
+// "Pomeranian") or in the country's own tongue ("Plzeňský", "Zadarska"): fine on a map label, wrong in a sentence
+// ("the docks of Pomeranian"). Prose says the land's own name where there is a usual one, and else "the ... region".
+const PLACE = {
+  Pomeranian: "Pomerania", "West Pomeranian": "West Pomerania", "Lower Silesian": "Lower Silesia", Silesian: "Silesia", Masovian: "Masovia", Podlachian: "Podlachia",
+  "Warmian-Masurian": "Warmia and Masuria", "Kuyavian-Pomeranian": "Kuyavia and Pomerania", Subcarpathian: "the Subcarpathian region", "Świętokrzyskie": "the Holy Cross region",
+  "Ústecký": "the Ústí region", "Plzeňský": "the Plzeň region", "Jihomoravský": "South Moravia", "Zlínský": "the Zlín region", "Olomoucký": "the Olomouc region", "Pardubický": "the Pardubice region",
+  "Karlovarský": "the Karlovy Vary region", "Jihočeský": "South Bohemia", "Středočeský": "Central Bohemia", "Královéhradecký": "the Hradec Králové region", "Moravskoslezský": "Moravia-Silesia",
+  "Bratislavský": "the Bratislava region", "Banskobystrický": "the Banská Bystrica region", "Žilinský": "the Žilina region", "Nitriansky": "the Nitra region", "Trenciansky": "the Trenčín region", "Trnavský": "the Trnava region", "Košický": "the Košice region",
+  Moskovskaya: "the Moscow region",
+};
+// an adjective in the country's own tongue, by its ending: -ský, -cký, -ska, -ski, -sko... ("Zadarska" is "the Zadarska region")
+const OWN_ADJ = /^[^\s()]+(?:sk[aáéiíoýy]|ck[ayý]|šk[aiy]|čk[aiy]|sk[iy]j|skaya|skoye)(?:\s*\(|$)/u;
+/** A province's name as it reads in a sentence: "Pomerania", "the Subcarpathian region", "Lima". */
+export function placeName(name) {
+  const n = String(name || "");
+  if (Object.hasOwn(PLACE, n)) return PLACE[n];
+  const m = !/^(Alaska|Nebraska|Kentucky)$/.test(n) && n.match(OWN_ADJ);
+  return m ? `the ${n.replace(/\s*\(.*\)$/, "")} region` : n;
+}
+/**
+ * The town a turn's prose names for a province of a country: its chief town on the map; for the heartland with no
+ * town of its own, the country's largest town (the capital, where the map has one); else the province by name.
+ */
+export const townName = (geo, id, c = "") => (id && geo.town?.(id)) || (c && id && id === geo.home?.(c) && geo.capital?.(c)) || placeName(geo.place?.(id)?.name || "");

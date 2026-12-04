@@ -6,11 +6,12 @@
 // drawn from the game's seed and the turn, so a turn always reads the same. It changes no fact and decides nothing.
 // The year's paragraph is the one thing kept (g.annals): the log forgets turns after sixty, and the years stay.
 import { hash32 } from "./line.js";
-import { fillProse, theName } from "./names.js";
+import { fillProse, placeName, theName, townName } from "./names.js";
 import { gazette } from "./gazette.js";
 import { papers } from "./beats.js";
 import { gaugeOf, gaugeWord } from "./state.js";
-import { cardOf, fillCard } from "./events.js";
+import { cardOf, fillCard, fullOf } from "./events.js";
+import { relOf } from "./relations.js";
 import { warsOf } from "./worldrules.js";
 import { treatyName } from "./relations.js";
 
@@ -46,19 +47,26 @@ const ED = {
   treaty: [["A treaty with {b}: patient work by the government, well rewarded.", "{me} and {b} sign, and the country is safer for it."], ["A treaty with {b}. Fine words; let us see what they are worth.", "The treaty with {b} binds us. Was anyone asked?"], ["The treaty with {b} is good for business. This paper welcomes it.", "Merchants cheer the treaty with {b}."], ["{me} and {b} close ranks. Others are left outside.", "The treaty between {me} and {b} changes the balance here."]],
   peace: [["Peace with {b}, on honourable terms. The government kept its nerve.", "The war with {b} is over, and {me} stands."], ["Peace with {b} at last. The war should never have been fought.", "Peace, and nothing gained. The opposition asks what the war was for."], ["Peace with {b} reopens the roads. Prices should fall.", "The markets rise on the news of peace with {b}."], ["Peace between {me} and {b}. For how long?", "The guns are quiet between {me} and {b}, for now."]],
   card: [["On {title}, the government's answer was “{choice}”. It was the right call.", "The government met {title} with a firm answer, “{choice}”, and a wise one."], ["On {title}, the government's answer was “{choice}”. Others would have answered better.", "On {title} the government answered “{choice}”, and has blundered again."], ["The answer to {title}, “{choice}”, will be felt in every ledger.", "On {title} the government answered “{choice}”. Count the cost before you cheer."], ["Abroad, the answer of {me} to {title}, “{choice}”, is read with interest.", "On {title}, {me} answered “{choice}”. Foreign capitals took note."]],
+  // rules version 9: an earlier answer judged by how it turned out (noteOutcome): [verdict][stance]
+  after: {
+    worked: [["The answer to {title}, “{choice}”, has borne fruit. This paper said it would.", "Remember {title}? The government answered “{choice}”, and it worked. The critics have gone quiet."], ["On {title} the government answered “{choice}”, and it worked, we admit. Credit where it is due, this once.", "On {title} it was “{choice}”, and it has held up. Even this government gets one right now and then."], ["The answer to {title} has paid off, and the ledgers show it: “{choice}” was money well spent.", "The answer to {title}, “{choice}”, has worked out. The markets have noticed."], ["Abroad, the answer of {me} to {title}, “{choice}”, is now called shrewd.", "{me} answered {title} with “{choice}”, and capitals that doubted it have changed their tune."]],
+    backfired: [["The answer to {title}, “{choice}”, has not gone as hoped. A wise government learns from it.", "On {title}, “{choice}” has not borne fruit yet. This paper asks for patience."], ["On {title} the government answered “{choice}”. It has backfired, as this paper warned it would.", "They said “{choice}” on {title}. Look where it has left us."], ["The answer to {title}, “{choice}”, has cost more than it brought. The ledgers do not lie.", "On {title} it was “{choice}”, and it has gone badly. The markets have marked the country down."], ["The answer of {me} to {title}, “{choice}”, has backfired, and its neighbours have noticed.", "Abroad, “{choice}”, the answer of {me} to {title}, is now told as a warning."]],
+    mixed: [["The answer to {title}, “{choice}”, has held. Steady government is good government.", "On {title} it was “{choice}”, and things are as they were. That is no small thing."], ["On {title} the government answered “{choice}”. Nothing has come of it, for good or ill.", "On {title} it was “{choice}”: much talk, and nothing changed."], ["The answer to {title}, “{choice}”, has changed little in the ledgers either way.", "On {title} it was “{choice}”, which neither helped trade nor hurt it."], ["Abroad, the answer of {me} to {title}, “{choice}”, is already forgotten.", "{me} answered {title} with “{choice}”. Foreign capitals have stopped asking about it."]],
+  },
   idle: [["The government waits and watches. Patience is a virtue.", "No rash moves this {span}. This paper approves."], ["Another {span} of drift. Does this government do anything at all?", "Questions went unanswered this {span}. The government hopes nobody noticed."], ["A {span} without surprises suits the markets.", "Business likes a quiet government, and this {span} it had one."], ["{me} keeps its head down. Its neighbours wonder what it is planning.", "{me} is quiet this {span}. Too quiet, some say abroad."]],
 };
-const TOPIC = ["war", "won", "lost", "peace", "treaty", "card", "idle"];
+const TOPIC = ["war", "won", "lost", "peace", "treaty", "after", "card", "idle"];
 
 /** What the player did this turn that a paper would write about: [topic, values], the gravest first. */
 function doneBy(g, entry, geo) {
-  const me = g.player, rec = entry.receipt || [], name = (c) => geo.name(c), place = (id) => geo.place?.(id)?.name || id;
+  const me = g.player, rec = entry.receipt || [], name = (c) => geo.name(c), place = (id) => placeName(geo.place?.(id)?.name) || id;
   for (const t of TOPIC) {
     if (t === "war") { const x = rec.find((r) => r.fact?.[0] === "war" && r.fact[1] === me); if (x) return [t, { b: name(x.fact[2]) }]; }
     if (t === "won" || t === "lost") { const x = rec.find((r) => r.check && r.verb === "ATTACK" && r.country === me && ((r.check.band === "failed") === (t === "lost"))); if (x) return [t, { p: place(x.at) }]; }
     if (t === "peace") { const x = rec.find((r) => r.fact?.[0] === "peace" && r.fact.slice(1, 3).includes(me)); if (x) return [t, { b: name(x.fact[1] === me ? x.fact[2] : x.fact[1]) }]; }
     if (t === "treaty") { const x = rec.find((r) => r.fact?.[0] === "treaty" && r.fact.slice(1, 3).includes(me)); if (x) return [t, { b: name(x.fact[1] === me ? x.fact[2] : x.fact[1]) }]; }
-    if (t === "card") { const x = rec.find((r) => r.event?.how === "done"); const c = x && cardOf(x.event.id); if (c) return [t, { title: c.short, choice: fillCard(c.choices[x.event.k].label, x.event.x, geo, g) }]; }
+    if (t === "after" && entry.after && cardOf(entry.after.id)) { const a = entry.after, c = cardOf(a.id); if (c.choices[a.k] && ED.after[a.v]) return [t, { title: c.short, choice: fillCard(fullOf(c, a.k, a.x), a.x, geo, g), v: a.v }]; }
+    if (t === "card") { const x = rec.find((r) => r.event?.how === "done"); const c = x && cardOf(x.event.id); if (c) return [t, { title: c.short, choice: fillCard(fullOf(c, x.event.k, x.event.x), x.event.x, geo, g) }]; }
   }
   return ["idle", {}];
 }
@@ -70,7 +78,7 @@ const lower = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
  */
 export function frontPage(g, entry, geo) {
   const z = gazette(g, entry, geo), me = g.player, nm = geo.name(me), draw = (set, label) => set[hash32(g.seed, `front:${entry.turn}:${entry.branch || 0}:${label}`) % set.length];
-  const home = geo.town?.(geo.home?.(me)) || geo.place?.(geo.home?.(me))?.name || nm, v0 = { me: nm, home, span: z.span };
+  const home = townName(geo, geo.home?.(me), me) || nm, v0 = { me: nm, home, span: z.span };
   const items = z.items || [], mine = items.filter((x) => x.home), far = items.filter((x) => !x.home);
   const top = HEAD.map(([k, set]) => [k, set, items.find((x) => x.key === k && (x.home || !["treaty", "broke", "offer"].includes(k)))]).find(([, , x]) => x);
   const vals = (x) => ({ ...v0, ...(x?.v || {}), ...(x?.v?.id && cardOf(x.v.id) ? { title: titleOf(g, entry, geo, x) } : {}) });
@@ -95,13 +103,43 @@ export function frontPage(g, entry, geo) {
   if (stories.length < 3) stories.push({ head: "Letters", size: "short", text: fillIn(draw(["A reader in {home} asks why the trams never run on time.", "A reader writes that the parks of {home} need more benches.", "A reader asks the government to mind the price of bread."], "letters"), v0) });
   // the editorial, from one of the four papers by turn, on what the player did
   const ps = papers(g, geo), i = hash32(g.seed, `front:${entry.turn}:${entry.branch || 0}:paper`) % ps.length, [topic, tv] = doneBy(g, entry, geo);
-  const editorial = { paper: cap(ps[i][0]), stance: ps[i][1], text: fillIn(draw(ED[topic][i], `ed:${topic}`), { ...v0, ...tv }) };
+  const editorial = { paper: cap(ps[i][0]), stance: ps[i][1], text: fillIn(draw((topic === "after" ? ED.after[tv.v] : ED[topic])[i], `ed:${topic}`), { ...v0, ...tv }) };
   // the story that holds the headline's matter leads, under the headline
   const at = Math.max(0, stories.findIndex((x) => (lead && x.item === lead) || (lead && !aside.includes(lead.key) && (lead.home ? x.key === "home" : x.key === "abroad")) || (lead?.key === "court" && x.key === "court")));
   const first = { ...stories[at], head: headline, size: "lead" }, rest = stories.filter((_, i2) => i2 !== at);
   return { paper: cap(ps[0][0]), headline, stories: [first, ...rest].slice(0, 5).map(({ head, size, text }) => ({ head, size, text })), editorial, year: entry.annal || "" };
 }
 const titleOf = (g, entry, geo, item) => { const r = (entry.receipt || []).find((x) => x.event?.id === item.v.id && x.event.said === item.text); return r ? fillCard(cardOf(r.event.id).title, r.event.x, geo, g) : cardOf(item.v.id)?.title || ""; };
+
+// ---- how an answer turned out (rules version 9) ----
+/**
+ * After a turn closes (turn.js), once its gauges have moved: the latest answer to a card one to three turns before,
+ * not judged yet, is judged from the state now and kept on the entry (entry.after), so the editorial can say whether
+ * it worked or backfired, and say the same thing whenever the page is read again. A failed gamble backfired; else
+ * each gauge or relation the answer meant to raise counts for it if it stands higher now, against it if lower, and
+ * a cost that has run on (two steps or more below where it stood) counts against it. An answer that meant to raise
+ * nothing is judged by whether stability and the mandate held. Returns the verdict or "".
+ */
+export function noteOutcome(g, entry) {
+  if (g.mode === "citizen") return "";
+  const me = g.player, judged = new Set((g.log || []).map((t) => t.after && `${t.after.turn}:${t.after.id}`).filter(Boolean));
+  for (const t of [...(g.log || [])].reverse()) {
+    if (t === entry || !(t.turn < entry.turn) || entry.turn - t.turn > 3) continue;
+    const r = (t.receipt || []).find((x) => x.event?.how === "done" && x.event.was && cardOf(x.event.id));
+    if (!r || judged.has(`${t.turn}:${r.event.id}`)) continue;
+    const e = r.event, aim = e.fx || {}, was = e.was;
+    let score = 0;
+    const up = ["s", "t", "m"].filter((k) => aim[k] > 0), down = ["s", "t", "m"].filter((k) => aim[k] < 0);
+    for (const k of up) score += Math.sign(gaugeOf(g, me, k) - was[k]);
+    for (const k of down) if (gaugeOf(g, me, k) <= was[k] - 2) score -= 1;
+    for (const [slot, d] of Object.entries(aim.rel || {})) { const c = e.x?.[slot]; if (c && d > 0 && Number.isInteger(was.rel?.[c])) score += Math.sign(relOf(g, me, c) - was.rel[c]); }
+    if (!up.length && !Object.values(aim.rel || {}).some((d) => d > 0)) score += Math.sign(gaugeOf(g, me, "s") - was.s) + Math.sign(gaugeOf(g, me, "m") - was.m);
+    const v = e.band === "failed" || score < 0 ? "backfired" : score > 0 ? "worked" : "mixed";
+    entry.after = { turn: t.turn, id: e.id, k: e.k, x: e.x, v };
+    return v;
+  }
+  return "";
+}
 
 // ---- the year's chronicle ----
 const YEAR = {
