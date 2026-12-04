@@ -17,7 +17,7 @@
 .lk-choice, .lk-file { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer }
 .lk-file { flex-wrap: wrap }
 .lk-file input { min-width: 0; max-width: 100% } /* the file field wraps under its words in a narrow window */
-.lk-set input[type=radio], .lk-set input[type=checkbox] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent) }
+.lk-set input[type=radio], .lk-set input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent) }
 .lk-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--muted); border-radius: var(--r); background: var(--raised); color: var(--ink); font: 700 .9375rem/1.2 var(--fu); cursor: pointer }
 .lk-btn:hover { border-color: var(--ink) }
 .lk-btn.lk-sm { min-height: 44px; padding: 0 12px }
@@ -56,6 +56,49 @@
 .lk-mark { color: var(--danger); font-weight: 700 }
 .lk-out { width: 100%; font: .875rem/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink); background: var(--raised); border: 1px solid var(--muted) }
 .lk-status { min-height: 1.5em; font-weight: 700 }
+.lk-colour input[aria-invalid=true] { border: 2px solid var(--danger); background-color: var(--surface) }
+
+/* the editor, and beside it on a wide window the preview, which stays in view while the editor scrolls */
+.lk-edit { display: grid; gap: 24px; min-width: 0 }
+@media (min-width: 1100px) {
+  .lk-set { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; column-gap: 28px }
+  .lk-set > .lk-warn { grid-column: 1 / -1 }
+  .lk-set > .lk-edit { grid-column: 1; grid-row: 2 }
+  .lk-set > .lk-preview { grid-column: 2; grid-row: 2; position: sticky; top: 96px }
+}
+
+/* the preview: a small launcher drawn only with the chosen look's colours, type and shape (set on .lk-preview itself) */
+.lk-preview { display: grid; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r); background: var(--ground); color: var(--ink); font: 400 .875rem/1.3 var(--fu); box-shadow: var(--sh); user-select: none }
+.lk-preview * { box-sizing: border-box }
+.lk-pv-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface); border-bottom: var(--bw) var(--bs) var(--line); font: 400 1rem/1.2 var(--fd) }
+.lk-pv-mark { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent) }
+.lk-pv-body { display: grid; min-width: 0 }
+.lk-pv-nav { display: flex; gap: 4px; padding: 6px 8px; background: var(--surface); border-bottom: var(--bw) var(--bs) var(--line); font-weight: 700 }
+.lk-pv-nav span { padding: 4px 8px; border-radius: var(--r) }
+.lk-pv-nav .lk-pv-here { background: var(--raised); box-shadow: inset 0 -3px 0 var(--accent) }
+.lk-pv-room { display: grid; gap: 10px; padding: 12px; min-width: 0 }
+.lk-pv-hero { display: grid; grid-template-columns: 44% minmax(0, 1fr); overflow: hidden; border: var(--bw) var(--bs) var(--line); border-radius: var(--r); background: var(--surface) }
+.lk-pv-pic { min-height: 84px; background: var(--raised) }
+.lk-pv-pic img { display: block; width: 100%; height: 100%; object-fit: cover }
+.lk-pv-says { display: grid; gap: 2px; align-content: center; justify-items: start; padding: 8px 10px }
+.lk-pv-eye { color: var(--accent); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase }
+.lk-pv-h { font: 400 1.25rem/1.1 var(--fd); text-transform: var(--hcase); letter-spacing: var(--hls) }
+.lk-pv-p { color: var(--muted) }
+.lk-pv-btn, .lk-pv-ghost { margin-top: 6px; padding: 4px 12px; border: var(--bw) solid var(--accent); border-radius: var(--r); background: var(--accent); color: var(--accent-ink); font-weight: 700 }
+.lk-pv-ghost { background: none; border-color: var(--muted); color: var(--ink) }
+.lk-pv-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.lk-pv-card { display: grid; gap: 2px; justify-items: start; padding: 8px 10px; border: var(--bw) var(--bs) var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--sh) }
+.lk-pv-name { font: 400 1rem/1.15 var(--fd); text-transform: var(--hcase); letter-spacing: var(--hls) }
+.lk-pv-focus { justify-self: start; padding: 2px 8px; border-radius: var(--r); background: var(--raised); color: var(--ink); outline: 3px solid var(--focus); outline-offset: 2px; margin: 4px }
+/* the layout picked, in small: the places down the side, as tiles, or as a ledger's lines */
+.lk-preview[data-layout=rail] .lk-pv-body { grid-template-columns: 76px minmax(0, 1fr) }
+.lk-preview[data-layout=rail] .lk-pv-nav { flex-direction: column; border-bottom: 0; border-right: var(--bw) var(--bs) var(--line) }
+.lk-preview[data-layout=rail] .lk-pv-nav .lk-pv-here { box-shadow: inset 3px 0 0 var(--accent) }
+.lk-preview[data-layout=tiles] .lk-pv-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: none }
+.lk-preview[data-layout=tiles] .lk-pv-nav span { min-height: 40px; display: flex; align-items: flex-end; border: var(--bw) var(--bs) var(--line); background: var(--surface) }
+.lk-preview[data-layout=ledger] .lk-pv-cards { grid-template-columns: minmax(0, 1fr); gap: 0 }
+.lk-preview[data-layout=ledger] .lk-pv-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; border-width: 0 0 1px; border-radius: 0; box-shadow: none; background: none }
+.lk-preview[data-layout=ledger] .lk-pv-card .lk-pv-ghost { margin: 0 }
 @media (forced-colors: active) {
   .lk-set, .lk-dialog { --ground: Canvas; --surface: Canvas; --raised: Canvas; --ink: CanvasText; --muted: CanvasText; --accent: Highlight; --accent-ink: Canvas; --focus: Highlight; --danger: CanvasText; --success: CanvasText; --line: CanvasText }
   .lk-sw, .lk-sample { forced-color-adjust: none } /* the swatches are the colours being chosen */

@@ -287,7 +287,7 @@ test("Look and layout: sixteen looks, three grounds, an accent row, eleven colou
   assert.deepEqual(all(host).filter((e) => e.tag === "label" && e.attrs.for?.startsWith("lk-layout-")).map((l) => l.textContent), ["Side Rail", "Banner Row", "Trunk of Tiles", "Split Desk", "Quartermaster's Ledger"]);
   assert.equal(all(host).filter((e) => e.attrs.type === "color").length, 11);
   for (const k of TOKENS) assert.ok(all(host).some((e) => e.tag === "label" && e.attrs.for === `lk-x-${k}`), `${k} has a label`);
-  assert.equal(host.props.get("--ground"), L.lookOf("clear").light.ground, "this place draws in Clear");
+  assert.equal(host.props.get("--ground"), L.lookOf("clear").dark.ground, "this place draws in Clear, on the look's own ground (War Tent is dark)");
   assert.equal(host.dataset.look, "clear");
   assert.equal(radios("lk-look").find((r) => r.checked).attrs.value, "tent");
   assert.equal(radios("lk-layout").find((r) => r.checked).attrs.value, "split");

@@ -2,12 +2,16 @@
 // Look and layout: the launcher's settings place (docs/plans/launcher-ui.md section 3.2, ruling 164). The player picks a
 // look, a ground, a ready accent or any of the eleven colours, sees every pair's contrast as they go, mends a failing pair
 // with one press, raises contrast, stills motion, picks a layout, and exports or imports a theme file. A failing theme may be
-// kept, with a standing warning (ruling 164.4). This place always draws in the Clear look, so the way back stays readable.
+// kept, with a standing warning (ruling 164.4). This place always draws in the Clear look, on the chosen ground, so the way
+// back stays readable; beside it a small launcher drawn in the chosen colours shows the look as it is picked (cold review
+// beta-1, S3).
 // It is shown only in the desktop app; the website keeps its one look and never shows it.
 import { ACCENTS, LAYOUTS, LOOKS, NAMES, THEME_MAX, TOKENS, applyLook, check, fixAll, fixPair, fromAccent, loadLook, lookOf, normalise, pairWords, presetRecord, readTheme, saveLook, sheet, system, writeTheme } from "./looks.js";
 import { makeBridge } from "./bridge.js";
 
 const HEX = /^#[0-9a-f]{6}$/i;
+/** The colours shown under each look's name. */
+const STRIP = ["ground", "surface", "ink", "accent", "focus"];
 
 /** Builds one element: el(doc, tag, attributes, ...children), children being elements or text. Text is always text. */
 function el(doc, tag, attrs = {}, ...kids) {
@@ -17,6 +21,23 @@ function el(doc, tag, attrs = {}, ...kids) {
   return e;
 }
 const swatch = (doc, hex) => { const s = el(doc, "span", { class: "lk-sw", "aria-hidden": "true" }); s.style.setProperty("background", hex); return s; };
+
+/** The preview: a small launcher in the chosen look and layout, made of plain boxes and words, read as one picture. */
+function previewOf(doc, picture) {
+  const box = el(doc, "div", { class: "lk-preview", role: "img" });
+  const pic = picture ? el(doc, "img", { src: picture, alt: "", width: "160", height: "100" }) : null;
+  const hero = el(doc, "div", { class: "lk-pv-hero" }, el(doc, "div", { class: "lk-pv-pic" }, pic),
+    el(doc, "div", { class: "lk-pv-says" }, el(doc, "span", { class: "lk-pv-eye" }, "Last played"), el(doc, "span", { class: "lk-pv-h" }, "Capo"),
+      el(doc, "span", { class: "lk-pv-p" }, "Poland, turn 12."), el(doc, "span", { class: "lk-pv-btn" }, "Continue")));
+  const card = (name, says) => el(doc, "div", { class: "lk-pv-card" }, el(doc, "span", { class: "lk-pv-name" }, name), el(doc, "span", { class: "lk-pv-p" }, says), el(doc, "span", { class: "lk-pv-ghost" }, "Play"));
+  box.append(
+    el(doc, "div", { class: "lk-pv-top" }, el(doc, "span", { class: "lk-pv-mark" }), "Overture of Empires"),
+    el(doc, "div", { class: "lk-pv-body" },
+      el(doc, "div", { class: "lk-pv-nav" }, el(doc, "span", { class: "lk-pv-here" }, "Home"), el(doc, "span", {}, "Continue"), el(doc, "span", {}, "Library")),
+      el(doc, "div", { class: "lk-pv-room" }, hero, el(doc, "div", { class: "lk-pv-cards" }, card("Brass and Banners", "Take the world map."), card("The Island Fable", "A hex island war.")),
+        el(doc, "span", { class: "lk-pv-focus" }, "Focus"))));
+  return box;
+}
 
 /** The ground a record draws on now: light or dark. */
 const groundNow = (rec, sys) => (rec.ground === "system" ? (sys.dark ? "dark" : "light") : rec.ground);
@@ -36,11 +57,17 @@ export function settingsView(host, opts = {}) {
   let rec = given.ok ? given.record : presetRecord("tent", "dark", { layout: "split" });
   let timer = null, waiting = null;
 
-  // this place draws in Clear, on the system's ground, whatever the player picks; raised with the rest when high contrast is
-  // on. Its own sheets are added here, so the launcher's Settings place is styled as the dialog is.
+  // this place draws in Clear, on the chosen ground, whatever look the player picks; raised with the rest when high contrast
+  // is on. The preview beside it draws in the look itself. Its own sheets are added here, so the launcher's Settings place is
+  // styled as the dialog is.
   sheet(doc, "looks.css");
   sheet(doc, "settings.css");
-  const clear = () => applyLook(presetRecord("clear", sys.dark ? "dark" : "light", { highContrast: rec.highContrast }), host, sys);
+  const preview = previewOf(doc, opts.picture);
+  const clear = () => {
+    applyLook(presetRecord("clear", groundNow(rec, sys), { highContrast: rec.highContrast }), host, sys);
+    applyLook(rec, preview, sys);
+    preview.setAttribute("aria-label", `Preview: ${rec.name}, ${groundNow(rec, sys)} ground, ${(LAYOUTS.find(([k]) => k === rec.layout) || LAYOUTS[3])[1]}.`);
+  };
   clear();
   host.setAttribute("class", `${host.getAttribute?.("class") || ""} lk-set`.trim());
 
@@ -52,9 +79,11 @@ export function settingsView(host, opts = {}) {
 
   // the look: sixteen, each with its name, its spirit and a strip of its colours
   const lookSet = el(doc, "fieldset", { class: "lk-looks" }, el(doc, "legend", {}, "Look"));
+  const strips = [];
   const lookRadios = LOOKS.map((L) => {
     const r = el(doc, "input", { type: "radio", name: "lk-look", value: L.key, id: `lk-look-${L.key}` });
-    const strip = el(doc, "span", { class: "lk-strip", "aria-hidden": "true" }, ...["ground", "surface", "ink", "accent", "focus"].map((k) => swatch(doc, L[L.home][k])));
+    const sws = STRIP.map((k) => swatch(doc, L[L.home][k])), strip = el(doc, "span", { class: "lk-strip", "aria-hidden": "true" }, ...sws);
+    strips.push([L, sws]);
     lookSet.append(el(doc, "label", { for: `lk-look-${L.key}`, class: "lk-look" }, r, el(doc, "span", { class: "lk-look-name" }, L.name), el(doc, "span", { class: "lk-look-says" }, L.spirit), strip));
     r.addEventListener("change", () => { if (r.checked) pickLook(L.key); });
     return r;
@@ -68,6 +97,7 @@ export function settingsView(host, opts = {}) {
     r.addEventListener("change", () => { if (r.checked) pickGround(k); });
     return r;
   });
+  groundSet.append(el(doc, "p", { class: "lk-note" }, "Every look has a dark and a light ground. The colours under each look follow the ground you pick."));
 
   // the ready accents, each a whole set already checked
   const accentSet = el(doc, "fieldset", { class: "lk-accents" }, el(doc, "legend", {}, "Ready accents"), el(doc, "p", { class: "lk-note" }, "Each one is checked: every pair passes. Picking one starts again from the look's own colours."));
@@ -82,7 +112,18 @@ export function settingsView(host, opts = {}) {
     const hex = el(doc, "input", { type: "text", id: `lk-x-${k}`, maxlength: 7, spellcheck: "false", autocomplete: "off", inputmode: "text", "aria-describedby": "lk-hex-help" });
     colourSet.append(el(doc, "div", { class: "lk-colour" }, el(doc, "label", { for: `lk-x-${k}` }, NAMES[k]), pick, hex));
     pick.addEventListener("input", () => setColour(k, pick.value));
-    hex.addEventListener("input", () => { const v = hex.value.trim(); if (HEX.test(v)) setColour(k, v.toLowerCase()); });
+    hex.addEventListener("input", () => {
+      const v = hex.value.trim(), ok = HEX.test(v);
+      hex.setAttribute("aria-invalid", String(!ok));
+      if (ok) setColour(k, v.toLowerCase());
+    });
+    // a field left holding something that is not a colour goes back to the colour in use, and says so
+    hex.addEventListener("blur", () => {
+      if (hex.getAttribute("aria-invalid") !== "true") return;
+      hex.setAttribute("aria-invalid", "false");
+      hex.value = rec.tokens[k];
+      say(`Not a colour. ${NAMES[k]} stays ${rec.tokens[k]}.`);
+    });
     pickers[k] = pick; hexes[k] = hex;
   }
   colourSet.append(el(doc, "p", { class: "lk-note", id: "lk-hex-help" }, "Six-digit hex, such as #1b2c43."));
@@ -121,7 +162,7 @@ export function settingsView(host, opts = {}) {
   const files = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Theme file"),
     exportBtn, el(doc, "label", { for: "lk-file", class: "lk-file" }, "Import a theme file", file), out);
 
-  host.replaceChildren(warn, lookSet, groundSet, accentSet, colourSet, el(doc, "section", { class: "lk-check", "aria-label": "Contrast" }, table, sum, fixAllBtn), access, layoutSet, files, el(doc, "p", {}, resetBtn), status);
+  host.replaceChildren(warn, preview, el(doc, "div", { class: "lk-edit" }, lookSet, groundSet, layoutSet, access, accentSet, colourSet, el(doc, "section", { class: "lk-check", "aria-label": "Contrast" }, table, sum, fixAllBtn), files, el(doc, "p", {}, resetBtn), status));
 
   /* ---- changes ---- */
   let told = false;
@@ -203,6 +244,7 @@ export function settingsView(host, opts = {}) {
     const g = groundNow(rec, sys);
     clear();
     for (const r of lookRadios) r.checked = r.value === rec.base;
+    for (const [L, sws] of strips) STRIP.forEach((k, i) => sws[i].style.setProperty("background", L[g][k])); // each look's colours on the ground picked
     for (const r of groundRadios) r.checked = r.value === rec.ground;
     for (const r of layoutRadios) r.checked = r.value === rec.layout;
     hc.checked = rec.highContrast;
