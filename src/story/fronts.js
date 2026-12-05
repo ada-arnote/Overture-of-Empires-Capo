@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Fronts, postures and held land (story rules 13, ruling 180; plan capo-improve.md 1.2). Rules only: whole numbers, no AI.
+// A war is fought on fronts: one for each country against each enemy it can reach (land beside land it holds, a narrow
+// sea, or open sea with a fleet: might 6 and a coast). A country has army weight to place: half its strength, rounded
+// up, plus one. Each front takes a posture: hold (weight 1), press (2) or main effort (3), within the total.
+// Left alone, its generals place it by rule, for the player's country as for any other: every front first gets hold,
+// in rank order (an enemy standing on its own land first, then the larger lead in strength, then the code); then each
+// front it can press (strength at most one below the enemy's, or the enemy stands on its own land) is raised to main
+// effort, or to press, while weight lasts. A front with no weight left is thin (weight 0). The player may set a front
+// by the POSTURE move; that weight is placed first. The AI never places an army (ruling 180.6).
+// A front on press or main effort pushes once a calendar month, by rule (rivals.js), on the province the rules pick.
+// The push's chance gains 5 for each point of weight over the defender's on that front (worldrules.js attackPlan).
+// A province taken in war is held, not owned: g.held[id] = {by, of, since, worth, map}. geo.owner stays the legal owner
+// (stability, treaties, size and ambitions read it); reach, fronts, attacks and the map read the holder. It changes
+// owner only by the terms of a peace (terms.js).
+import { strengthOf, mightOf } from "./war.js";
+
+export const POSTURES = { hold: 1, press: 2, main: 3 };
+export const FRONT = { bonus: 5, lag: 1 };
+const SAY = { hold: "hold", press: "press", main: "main effort", thin: "thin" };
+export const postureWord = (k) => SAY[k] || "the generals' choice";
+const pair = (a, b) => [a, b].sort().join("|");
+const warOf = (g, a, b) => g.wars.find((w) => w.pair === pair(a, b));
+const foesOf = (g, c) => g.wars.filter((w) => w.pair.split("|").includes(c)).map((w) => w.pair.split("|").find((x) => x !== c));
+
+/** Who stands in a province: the country holding it in war, or its owner. */
+export const holderOf = (g, geo, id) => g.held?.[id]?.by || geo.owner(id);
+/** Held land as a list, sorted by id: [{id, by, of, since, worth}]; with c, only land c holds or c owns that another holds. */
+export const heldList = (g, c = "") => Object.entries(g.held || {}).filter(([, h]) => !c || h.by === c || h.of === c).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, h]) => ({ id, ...h }));
+/** How many provinces `c` owns that nobody else holds. 0: every province it has is held, and it gives in (terms.js). */
+export function freeLand(g, geo, c) {
+  let n = geo.holds(c);
+  for (const h of Object.values(g.held || {})) if (h.of === c && h.by !== c) n--;
+  return n;
+}
+/** Whether `foe` stands on land `c` owns or began the game with. */
+export function standsOn(g, geo, foe, c) {
+  for (const h of Object.values(g.held || {})) if (h.by === foe && h.of === c) return true;
+  for (const [id, o] of Object.entries(g.owners || {})) if (o === foe && (g.start?.[id] || g.base?.[id] || geo.place(id)?.country) === c) return true;
+  return false;
+}
+
+/**
+ * Keep held land true to the map: a province whose owner changed some other way follows its new owner, and land held by
+ * a country no longer at war with its owner goes home. Called at the start of every turn's moves.
+ */
+export function tidyHeld(g, geo) {
+  for (const [id, h] of Object.entries(g.held || {})) {
+    const o = geo.owner(id);
+    if (o !== h.of) h.of = o;
+    if (h.by === o || !warOf(g, h.by, o)) delete g.held[id];
+  }
+}
+
+/** A country's army weight: {weight, parts}, half its strength rounded up, plus one. */
+export function armyWeight(g, geo, c) {
+  const might = strengthOf(g, geo, c), half = Math.ceil(might / 2);
+  return { weight: half + 1, parts: [[`half its might ${might}, rounded up`, half], ["one more", 1]] };
+}
+
+/** How `c` reaches each enemy it can: Map(foe -> "land" | "strait" | "sea"). One pass over the map. */
+export function contacts(g, geo, c) {
+  const foes = new Set(foesOf(g, c)), out = new Map();
+  if (!foes.size) return out;
+  const coastal = new Set();
+  let coast = false;
+  for (const id of geo.all || []) {
+    const h = holderOf(g, geo, id);
+    if (h === c) {
+      coast ||= !!geo.coastal?.(id);
+      for (const n of geo.neighbours(id)) { const o = holderOf(g, geo, n); if (foes.has(o)) out.set(o, "land"); }
+      for (const n of geo.across?.(id) || []) { const o = holderOf(g, geo, n); if (foes.has(o) && out.get(o) !== "land") out.set(o, "strait"); }
+    } else if (foes.has(h) && geo.coastal?.(id)) coastal.add(h);
+  }
+  if (coast && mightOf(geo, c) >= 6) for (const f of [...coastal].sort()) if (!out.has(f)) out.set(f, "sea");
+  return out;
+}
+
+/** The posture the player (or an order) set on `c`'s front against `foe`: "hold" | "press" | "main" | "" (the generals). */
+export const setOn = (g, c, foe) => { const k = warOf(g, c, foe)?.posture?.[c]; return POSTURES[k] ? k : ""; };
+/** Set `c`'s posture on its front against `foe`: hold, press, main or generals (which clears it). Returns the posture kept. */
+export function setPosture(g, c, foe, k) {
+  const w = warOf(g, c, foe);
+  if (!w) return "";
+  const rest = { ...(w.posture || {}) };
+  if (POSTURES[k]) rest[c] = k; else delete rest[c];
+  if (Object.keys(rest).length) w.posture = rest; else delete w.posture;
+  return POSTURES[k] ? k : "";
+}
+
+/** The largest posture that fits in `left` weight: [posture, weight]. */
+const fit = (want, left) => (left >= POSTURES[want] ? [want, POSTURES[want]] : left >= 2 ? ["press", 2] : left >= 1 ? ["hold", 1] : ["thin", 0]);
+
+/**
+ * Where `c`'s army weight stands: {weight, used, fronts}. fronts: [{foe, way, posture, weight, set, pushes, next, why}],
+ * in rank order. set: "you" when the player (or an order) chose it, else "generals". pushes: on press or main effort.
+ * main: an enemy whose front is on main effort for this one push (an ATTACK order means "main effort toward here").
+ */
+export function placeWeight(g, geo, c, { main = "" } = {}) {
+  const { weight } = armyWeight(g, geo, c), ways = contacts(g, geo, c), might = strengthOf(g, geo, c);
+  const list = [...ways].map(([foe, way]) => ({ foe, way, set: foe === main ? "main" : setOn(g, c, foe), lost: standsOn(g, geo, foe, c), lead: might - strengthOf(g, geo, foe) }))
+    .sort((a, b) => b.lost - a.lost || b.lead - a.lead || (a.foe < b.foe ? -1 : 1));
+  let left = weight;
+  const put = new Map();
+  for (const f of list.filter((x) => x.set)) { const [k, n] = fit(f.set, left); put.set(f.foe, k); left -= n; }
+  const gen = list.filter((x) => !x.set);
+  for (const f of gen) { const [k, n] = fit("hold", left); put.set(f.foe, k); left -= n; }
+  for (const f of gen) {
+    if (put.get(f.foe) !== "hold" || !(f.lost || f.lead >= -FRONT.lag)) continue;
+    if (left >= 2) { put.set(f.foe, "main"); left -= 2; } else if (left >= 1) { put.set(f.foe, "press"); left -= 1; }
+  }
+  const fronts = list.map((f) => {
+    const posture = put.get(f.foe), why = f.set ? (posture === f.set ? "as you set it" : `set to ${postureWord(f.set)}, but only ${postureWord(posture)} fits in the weight left`)
+      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (f.lost || f.lead >= -FRONT.lag ? "held: no weight left to press" : `held: ${f.lead < 0 ? `${-f.lead} weaker` : "no stronger"} than the enemy`) : f.lost ? "pressed: the enemy stands on its own land" : "pressed: strong enough to push";
+    return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", next: warOf(g, c, f.foe)?.next?.[c] || "", why };
+  });
+  return { weight, used: weight - left, fronts };
+}
+/** `c`'s fronts, as placeWeight lists them. */
+export const frontsOf = (g, geo, c) => placeWeight(g, geo, c).fronts;
+/** The weight `c` has on its front against `foe` (0 when it cannot reach it). */
+export const weightOn = (g, geo, c, foe, opts = {}) => placeWeight(g, geo, c, opts).fronts.find((f) => f.foe === foe)?.weight || 0;
+
+/** The push's part for weight: [label, +5 a point of weight over the defender's on that front], or ["", 0]. */
+export function pushBonus(g, geo, c, foe, opts = {}) {
+  const mine = weightOn(g, geo, c, foe, opts), theirs = weightOn(g, geo, foe, c);
+  return mine > theirs ? [`weight ${mine} against ${theirs}`, FRONT.bonus * (mine - theirs)] : ["", 0];
+}
+
+/** One line on a front, for the prompt and the war sheet: "against Russia, main effort (weight 3 of 4), pushes each month". */
+export const frontLine = (f, total, name) => `against ${name(f.foe)}, ${postureWord(f.posture)} (weight ${f.weight} of ${total}${f.set === "you" ? ", as set" : ", by the generals"})${f.pushes ? ", pushes each month" : ""}${f.way === "land" ? "" : f.way === "strait" ? ", across a narrow sea" : ", by open sea"}`;

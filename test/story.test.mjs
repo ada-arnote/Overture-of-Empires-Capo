@@ -95,7 +95,7 @@ test("the check: 50 + 10 x (skill - difficulty) + approach + parts, held between
   assert.equal(chanceOf({ skill: 10, difficulty: 2 }).chance, 75, "never above 75: no plan is certain");
   assert.equal(chanceOf({ skill: 2, difficulty: 10 }).chance, 10, "never below 10");
   assert.equal(chanceOf({ skill: 10, difficulty: 2 }).raw, 130, "the unclamped sum is kept");
-  assert.throws(() => chanceOf({ skill: 3, difficulty: 3, parts: [["a", 1], ["b", 1], ["c", 1], ["d", 1], ["e", 1]] }), /at most 4/);
+  assert.throws(() => chanceOf({ skill: 3, difficulty: 3, parts: [["a", 1], ["b", 1], ["c", 1], ["d", 1], ["e", 1], ["f", 1]] }), /at most 5/); // story rules 13: a fifth, the weight on a front
   assert.throws(() => chanceOf({ skill: 3, difficulty: 3, parts: [["luck", 0.5]] }), /whole number/);
   assert.equal(chanceOf({ skill: 3, difficulty: 3, parts: [["", 0], ["a", 5]] }).parts.length, 1, "zero parts are left out");
 });
@@ -189,8 +189,8 @@ test("receipts read right: one sentence, whole numbers, the result in words", ()
     found[r.check.band] ||= { r, g };
   }
   const { clean, costly, failed } = found, c = (x) => x.r.check;
-  assert.equal(clean.r.text, `Peru: attacks Arica and takes it from Chile cleanly (might 3 against 4, commander Iva Rojas +${2 * commandOf(clean.g, council.seats.war)}: chance ${c(clean).chance}; drew ${c(clean).roll}; clean)`);
-  assert.match(costly.r.text, /^Peru: attacks Arica and takes it from Chile, but its army is spent for the turn \(might 3 against 4, commander Iva Rojas \+\d+: chance \d+; drew \d+; costly\)$/);
+  assert.equal(clean.r.text, `Peru: attacks Arica and takes it from Chile cleanly, to hold until a peace (might 3 against 4, commander Iva Rojas +${2 * commandOf(clean.g, council.seats.war)}: chance ${c(clean).chance}; drew ${c(clean).roll}; clean)`);
+  assert.match(costly.r.text, /^Peru: attacks Arica and takes it from Chile, but its army is spent for the turn, to hold until a peace \(might 3 against 4, commander Iva Rojas \+\d+: chance \d+; drew \d+; costly\)$/);
   assert.match(failed.r.text, /^Peru: attacks Arica and is thrown back \(might 3 against 4, commander Iva Rojas \+\d+: chance \d+; drew \d+; failed\)$/);
   for (const { r } of [clean, costly, failed]) assert.doesNotMatch(r.text, /\d\.\d|\.\s/, "no fractions and no second sentence");
   // counsel is a whole number, at most 5
@@ -578,32 +578,33 @@ test("wars end by rule: weariness, a peace that is answered, a white peace at si
   assert.deepEqual([weariness(g, "BOL", "CHL", "2027-06-01"), weariness(g, "CHL", "BOL", "2027-06-01")], [2, 1], "and one for every two provinces lost");
   const loser = peaceAnswer(g, "CHL", "BOL", "2027-06-01"), winner = peaceAnswer(g, "BOL", "CHL", "2027-06-01");
   assert.deepEqual([loser.ok, loser.why], [true, "weary of war 2 of 6 +2, it is 2 behind and losing land +2: 4, needing 4"]);
-  assert.deepEqual([winner.ok, winner.why], [false, "weary of war 1 of 6 +1, it is 2 ahead and keeps what it took +2: 3, needing 4"]);
-  assert.deepEqual(settleWars(g, "2027-06-01", name4), [], "one side ready is not peace");
+  assert.deepEqual([winner.ok, winner.why], [false, "weary of war 1 of 6 +1, it is 2 ahead in land taken +2: 3, needing 4"]);
+  assert.deepEqual(settleWars(g, "2027-05-01", name4), [], "nobody ready yet");
   g.date = "2027-06-01";
-  assert.equal(applyMoves(g, [mv("BOL", "PEACE", "CHL")], G, [], 1)[0].text, "Bolivia: asks Chile for peace, which refuses (weary of war 1 of 6 +1, it is 2 ahead and keeps what it took +2: 3, needing 4)");
-  const done = settleWars(g, "2027-12-01", name4);
+  assert.equal(applyMoves(g, [mv("BOL", "PEACE", "CHL")], G, [], 1)[0].text, "Bolivia: asks Chile for peace, which refuses (weary of war 1 of 6 +1, it is 2 ahead in land taken +2: 3, needing 4); the war goes on");
+  // story rules 13: the side ahead on the war score asks; the side asked answers by its sum
+  const done = settleWars(g, "2027-06-01", name4);
   assert.equal(done.length, 1);
-  assert.match(done[0].text, /^Bolivia and Chile: make peace by rule, both ready to stop \(.*\); each keeps the land it holds$/);
-  assert.deepEqual([done[0].fact, g.wars.length, relOf(g, "BOL", "CHL"), g.truce], [["peace", "BOL", "CHL"], 0, -2, { "BOL|CHL": "2027-12-01" }]);
+  assert.equal(done[0].text, "Chile and Bolivia: make peace by rule, a white peace (Bolivia: weary of war 2 of 6 +2, it is 2 behind and losing land +2: 4, needing 4); held land not named goes home");
+  assert.deepEqual([done[0].fact, done[0].peace.how, g.wars.length, relOf(g, "BOL", "CHL"), g.truce], [["peace", "BOL", "CHL"], "white", 0, -2, { "BOL|CHL": "2027-06-01" }]);
   // the truce: two years in which war between the two is refused
   g.date = "2028-06-01";
-  assert.equal(truceUntil(g, "CHL", "BOL"), "2029-12");
-  assert.equal(applyMoves(g, [mv("CHL", "WAR", "BOL")], G, [], 1)[0].text, "Chile: war on Bolivia refused: a truce holds between them until 2029-12");
-  g.date = "2029-12-01";
+  assert.equal(truceUntil(g, "CHL", "BOL"), "2029-06");
+  assert.equal(applyMoves(g, [mv("CHL", "WAR", "BOL")], G, [], 1)[0].text, "Chile: war on Bolivia refused: a truce holds between them until 2029-06");
+  g.date = "2029-06-01";
   assert.equal(applyMoves(g, [mv("CHL", "WAR", "BOL")], G, [], 1)[0].ok, true);
   // the player's wars: a foe that would say yes offers peace, once; the player's own request is answered by the same sum
   const p = warGame("war-2", { wars: [{ pair: "CHL|PER", since: "2025-06-01", by: "PER", took: { PER: 2 } }] });
-  assert.equal(applyMoves({ ...structuredClone(p), wars: [{ pair: "CHL|PER", since: "2026-11-01", by: "PER" }] }, [mv("PER", "PEACE", "CHL", "", 1)], geoOf(p), ["Peace"], 1)[0].text, "Peru: asks Chile for peace, which refuses (no reason yet to stop: 0, needing 4)");
+  assert.equal(applyMoves({ ...structuredClone(p), wars: [{ pair: "CHL|PER", since: "2026-11-01", by: "PER" }] }, [mv("PER", "PEACE", "CHL", "", 1)], geoOf(p), ["Peace"], 1)[0].text, "Peru: asks Chile for peace, which refuses (no reason yet to stop: 0, needing 4); the war goes on");
   const offer = settleWars(p, "2027-01-01", name4);
-  assert.equal(offer[0].text, "Chile: offers you peace by rule (weary of war 4 of 6 +4, it is 2 behind and losing land +2: 6, needing 4); accept it from your actions");
-  assert.deepEqual([p.offers, p.wars.length, settleWars(p, "2027-01-01", name4)], [[{ from: "CHL", kind: "peace", date: "2027-01-01" }], 1, []]);
-  assert.equal(applyMoves(p, [mv("PER", "PEACE", "CHL", "", 1)], geoOf(p), ["Peace"], 1)[0].text, "Peru: makes peace with Chile, as offered; each keeps the land it holds");
+  assert.equal(offer[0].text, "Chile: offers you peace by rule, a white peace (weary of war 4 of 6 +4, it is 2 behind and losing land +2: 6, needing 4); accept it from your actions");
+  assert.deepEqual([p.offers, p.wars.length, settleWars(p, "2027-01-01", name4)], [[{ from: "CHL", kind: "peace", date: "2027-01-01", terms: [] }], 1, []]);
+  assert.equal(applyMoves(p, [mv("PER", "PEACE", "CHL", "", 1)], geoOf(p), ["Peace"], 1)[0].text, "Peru: makes peace with Chile, as offered: a white peace");
   assert.deepEqual([p.wars.length, p.offers.length, !!p.truce["CHL|PER"]], [0, 0, true]);
   // at six the rules stop the war, the player's too
   const w = warGame("war-3", { wars: [{ pair: "CHL|PER", since: "2023-12-01", by: "PER" }] });
   const e = closeTurn(w, reply(w), geoOf(w), []);
-  assert.equal(e.receipt.find((x) => x.fact)?.text, "Chile and Peru: worn out by their war (weariness 6 and 6 of 6), they stop by rule; a white peace, each keeps the land it holds");
+  assert.equal(e.receipt.find((x) => x.fact)?.text, "Chile and Peru: worn out by their war (weariness 6 and 6 of 6), they stop by rule: a white peace, the war score even; held land not named goes home");
   assert.deepEqual([w.wars.length, relOf(w, "PER", "CHL"), WAR.most], [0, -2, 6]);
   assert.match(chronicleLines(w, name4)[0], /Chile and Peru made peace/);
   // a province taken is counted in the war's score
