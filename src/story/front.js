@@ -11,7 +11,7 @@ import { gazette } from "./gazette.js";
 import { papers } from "./beats.js";
 import { gaugeOf, gaugeWord } from "./state.js";
 import { cardOf, fillCard, fullOf } from "./events.js";
-import { relOf } from "./relations.js";
+import { monthsApart, relOf } from "./relations.js";
 import { warsOf } from "./worldrules.js";
 import { treatyName } from "./relations.js";
 
@@ -113,15 +113,20 @@ const titleOf = (g, entry, geo, item) => { const r = (entry.receipt || []).find(
 
 // ---- how an answer turned out (rules version 9; judged against the trend from rules version 10) ----
 const GS = ["s", "t", "m"];
-/** The player's three gauges, as kept on each turn's entry when it closes (rules version 10), or null for an older turn. */
-const snapOf = (g, turn) => { const t = (g.log || []).find((x) => x.turn === turn && Array.isArray(x.gs)); return t ? t.gs : null; };
+/**
+ * When the papers judge an answer, in months from the end of the turn it was given to the end of the turn that judges
+ * it (from, to), and how far back before it the trend it came into is read (trend). Counted in months, not turns, since
+ * cards come by the calendar month: a one-month turn and a three-month turn judge alike.
+ */
+export const JUDGE = { from: 2, to: 6, trend: 3 };
+const dated = (t) => /^\d{4}-\d{2}-\d{2}$/.test(t?.to || "") && /^\d{4}-\d{2}-\d{2}$/.test(t?.from || "");
 /**
  * After a turn closes (turn.js), once its gauges have moved: the player's gauges are kept on the entry (entry.gs), and
- * the latest answer to a card two or three turns before, not judged yet, is judged and kept on the entry (entry.after),
+ * the latest answer to a card given two to six months before (JUDGE), not judged yet, is judged and kept on the entry (entry.after),
  * so the editorial can say whether it worked or backfired, and say the same thing whenever the page is read again.
  * Rules version 10: the answer is judged against how things were going before it, not by its own push alone. Each gauge
- * is carried on from where it stood by the trend of the turns before the answer (flat when they are not known; for no more
- * turns than it was measured over), plus
+ * is carried on from where it stood by its trend a month in the months before the answer (flat when they are not known;
+ * for no more months than it was measured over), plus
  * half the answer's own push (a push that merely held is not yet a success); it counts for the answer where it stands above that now, against where below. A gauge the
  * answer meant to raise counts in full; a cost it accepted counts only if it ran on past the trend; with nothing to
  * raise, stability and the mandate are read. A relation it meant to warm counts if it warmed further, or cooled. A
@@ -131,15 +136,19 @@ export function noteOutcome(g, entry) {
   const me = g.player;
   entry.gs = GS.map((k) => gaugeOf(g, me, k));
   if (g.mode === "citizen") return "";
-  const judged = new Set((g.log || []).map((t) => t.after && `${t.after.turn}:${t.after.id}`).filter(Boolean));
-  for (const t of [...(g.log || [])].reverse()) {
-    const gone = entry.turn - t.turn;
-    if (t === entry || gone < 2 || gone > 3) continue;
+  const judged = new Set((g.log || []).map((t) => t.after && `${t.after.turn}:${t.after.id}`).filter(Boolean)), log = g.log || [];
+  for (const t of [...log].reverse()) {
+    // the window is counted in months (JUDGE), not turns, so a three-month turn and a one-month turn judge alike
+    const gone = dated(t) && dated(entry) ? monthsApart(t.to, entry.to) : -1;
+    if (t === entry || gone < JUDGE.from || gone > JUDGE.to) continue;
     const r = (t.receipt || []).find((x) => x.event?.how === "done" && x.event.was && cardOf(x.event.id));
     if (!r || judged.has(`${t.turn}:${r.event.id}`)) continue;
-    const e = r.event, aim = e.fx || {}, was = e.was, far = snapOf(g, t.turn - 3), near = snapOf(g, t.turn - 2), from = far || near, span = far ? 2 : 1;
+    // the trend it came into: from the earliest kept snapshot one to JUDGE.trend months before the answer's turn began
+    const e = r.event, aim = e.fx || {}, was = e.was, start = dated(t) ? t.from : "";
+    const back = start ? log.filter((x) => x.turn < t.turn && Array.isArray(x.gs) && dated(x) && monthsApart(x.to, start) >= 1 && monthsApart(x.to, start) <= JUDGE.trend) : [];
+    const fromT = back.sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0))[0], from = fromT?.gs, span = fromT ? monthsApart(fromT.to, start) : 1;
     // where each gauge would stand now had things gone on as before, with half the answer's own push
-    const ahead = (k, i) => { const trend = from ? (was[k] - from[i]) / span : 0; return Math.max(0, Math.min(4, was[k] + trend * Math.min(gone + 1, span) + (aim[k] || 0) / 2)); };
+    const ahead = (k, i) => { const trend = from ? (was[k] - from[i]) / span : 0; return Math.max(0, Math.min(4, was[k] + trend * Math.min(monthsApart(start || entry.to, entry.to), span) + (aim[k] || 0) / 2)); };
     const off = Object.fromEntries(GS.map((k, i) => [k, gaugeOf(g, me, k) - ahead(k, i)]));
     const up = GS.filter((k) => aim[k] > 0), down = GS.filter((k) => aim[k] < 0), warm = Object.entries(aim.rel || {}).filter(([, d]) => d > 0);
     let score = 0;

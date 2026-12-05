@@ -3,8 +3,10 @@
 // rule chat answers more topics (joining a war, troops, aid, a third country, praise, insults, apologies, aims, news).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newWorldGame } from "../src/story/turn.js";
-import { DECK, choicesOf } from "../src/story/events.js";
+import { closeTurn, newWorldGame } from "../src/story/turn.js";
+import { DECK, answerCard, choicesOf } from "../src/story/events.js";
+import { JUDGE, noteOutcome } from "../src/story/front.js";
+import { hash32 } from "../src/story/line.js";
 import { KINDS, cardViews, kindOf, quotesFor, rulesAsk, rulesCouncil, voiceOf } from "../src/story/lives.js";
 import { rulesChat, topicOf } from "../src/story/rulestalk.js";
 import { seatsFor } from "../src/story/talk.js";
@@ -155,4 +157,36 @@ test("the era voice: a year picks a profile; 912 has no gazette, budget or carto
   // a scenario's voice block overrides what it names, and keeps the rest
   const own = voiceFor("0912-06-01", { over: { sources: [["the Abbot's letters"]], home: "reeve" } });
   assert.deepEqual(own.sources[0], ["the Abbot's letters"]); assert.deepEqual(own.sources[1], old.sources[1]); assert.equal(own.home, "reeve"); assert.equal(own.seats.war, "Marshal");
+});
+
+// ---- the papers' judging window, in months (lane B's request: cards come by the calendar month) ----
+test("the papers judge an answer two to six months on, however long the turns are", () => {
+  assert.deepEqual(JUDGE, { from: 2, to: 6, trend: 3 });
+  const ev = { how: "done", id: "bank", k: 0, band: "", x: { me: "PER", home: "PER-2" }, said: "", was: { s: 1, t: 2, m: 2, rel: {} }, fx: { t: -1, s: 1 } };
+  const at = (m) => { const d = new Date(Date.UTC(2027, m, 1)); return d.toISOString().slice(0, 10); };
+  // the answer's turn ends in month `a`; the judging turn ends `gone` months later; turns of `len` months
+  const judged = (len, gone) => { const g = council(game("window")), t = { turn: 3, from: at(3 * len - len), to: at(3 * len), receipt: [{ ok: true, event: ev }] }, e = { turn: 3 + Math.ceil(gone / len), from: at(3 * len + gone - len), to: at(3 * len + gone), receipt: [] }; g.log = [t, e]; return noteOutcome(g, e) !== ""; };
+  assert.equal(judged(1, 1), false, "a month on is too soon");
+  assert.equal(judged(1, 2), true, "two monthly turns on");
+  assert.equal(judged(3, 3), true, "the next quarterly turn");
+  assert.equal(judged(6, 6), true, "the next half-yearly turn");
+  assert.equal(judged(12, 12), false, "a year on is too late");
+});
+
+test("the verdict mix stays even at one-month and three-month turns", () => {
+  for (const months of [1, 3]) {
+    const n = { worked: 0, mixed: 0, backfired: 0 };
+    for (let i = 0; i < 16; i++) {
+      const g = council(game(`mix ${i}`, { treaties: [{ pair: "BRA|PER", kind: "trade", since: "2026-12-01" }] }));
+      for (let t = 0; t < 30 && g.gauge?.PER?.s?.[0] !== 0; t++) {
+        if (g.event) { const cs = choicesOf(g, geoOf(g)); if (cs.length) answerCard(g, cs[hash32(g.seed, `pick:${g.turn}`) % cs.length].k); }
+        const d = new Date(`${g.date}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + months);
+        const e = closeTurn(g, { rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: d.toISOString().slice(0, 10) }, geoOf(g), g.actions || []);
+        if (e.after) n[e.after.v]++;
+      }
+    }
+    const all = n.worked + n.mixed + n.backfired;
+    assert.ok(all > 120, `${months}-month turns: ${all} verdicts`);
+    for (const [v, k] of Object.entries(n)) assert.ok(k / all > 0.22 && k / all < 0.45, `${months}-month turns, ${v}: ${k} of ${all}`);
+  }
 });
