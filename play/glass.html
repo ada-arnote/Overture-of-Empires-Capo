@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-L1ZgoeeWMNIEIVHHyr44jwyU2wG7eyMo5s9P7NRPPwo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WhddKCbXWorGaIkFR9JdOel+O8m7dnZotq8tcjarp+A='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Grain and Glass · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5886,7 +5886,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.13.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "3d37aafc";
+const BUILD = "85459561";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -5896,6 +5896,9 @@ const MARK_EARLY = false;
 // skins hook: test skins (src/skins/skins.js, the Traditional words and look) may be shown at all. Even on, one shows only
 // with a test flag (site/words.js). A public release build turns this off, so they never appear there.
 const SHOW_TEST_SKINS = true;
+// Test skins for everyone (owner, 4 December 2026: "Add to public website fully for now for testing"): with this on, the
+// Traditional skin is offered to every visitor without ?test=1; ?test=0 or the Testing switch still turns it off in a browser.
+const PUBLIC_TEST_SKINS = true;
 // guide hook (ruling 153.8): each AI service's own pages, for links in the Choose an AI guide (site/aiguide.js). A player
 // follows them in a new tab; the page never fetches them, and its rule does not reach them. Kept above the list of services
 // the page may call, because the gate reads every address in that list as one the page calls.
@@ -5954,7 +5957,7 @@ const PLAY_ADDRESSES = [
   { name: "worker", address: "https://capo-rooms.ada-arnote.workers.dev", reason: "room codes, a relay for pairs that cannot connect directly, play by turn with a 'your turn' notice, and saves by code (server/worker/)" },
 ];
 
-$x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.MARK_EARLY = MARK_EARLY; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
+$x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.MARK_EARLY = MARK_EARLY; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.PUBLIC_TEST_SKINS = PUBLIC_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
 $m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -6494,7 +6497,7 @@ $m[42] = (($x) => {
 const { bridge } = $m[43];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
 const { setTestSkins, skinSay, term: skinTerm } = $m[44];
-const { SHOW_TEST_SKINS } = $m[37];
+const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[37];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -6521,7 +6524,8 @@ const wordingReady = (b = bridge, host = globalThis) => Promise.resolve().then((
 
 // skins hook: the Traditional skin is for testing. It shows only when SHOW_TEST_SKINS (site/config.js) lets test skins ship
 // at all, and a test flag is on: the app's own test build (info().test: not packaged, or OVERTURE_DEV=1), or on the website
-// ?test=1 in the address, which is kept in this browser until ?test=0 (capo-test).
+// ?test=1 in the address, which is kept in this browser until ?test=0 (capo-test). With PUBLIC_TEST_SKINS every visitor has
+// the flag unless this browser turned it off (capo-test "0").
 const TEST_KEY = "capo-test", SEEN_KEY = "capo-test-seen";
 let appTest = false;
 /** Is a test flag on? `app` true: the app said it is a test build. Sets the skins' switch to match. `address` false reads the kept flag alone. */
@@ -6529,20 +6533,22 @@ function testFlag(host = globalThis, app = false, address = true) {
   let on = (appTest ||= app);
   try {
     const q = address ? new URLSearchParams(host.location?.search || "").get("test") : null;
-    if (q === "1") { host.localStorage?.setItem(TEST_KEY, "1"); host.localStorage?.setItem(SEEN_KEY, "1"); } else if (q === "0") host.localStorage?.removeItem(TEST_KEY);
-    on ||= host.localStorage?.getItem(TEST_KEY) === "1";
-  } catch { /* no storage: the address alone */ }
+    if (q === "1") { host.localStorage?.setItem(TEST_KEY, "1"); host.localStorage?.setItem(SEEN_KEY, "1"); } else if (q === "0") { if (PUBLIC_TEST_SKINS) host.localStorage?.setItem(TEST_KEY, "0"); else host.localStorage?.removeItem(TEST_KEY); }
+    const kept = host.localStorage?.getItem(TEST_KEY);
+    on ||= kept === "1" || (PUBLIC_TEST_SKINS && kept !== "0");
+  } catch { on ||= PUBLIC_TEST_SKINS; /* no storage: the address alone, or everyone */ }
   setTestSkins(SHOW_TEST_SKINS && on);
   return SHOW_TEST_SKINS && on;
 }
 /** Has this browser ever been given the website's test flag (?test=1)? Then the table Settings shows a small Testing switch. */
 function testSeen(host = globalThis) {
   if (!SHOW_TEST_SKINS) return false;
+  if (PUBLIC_TEST_SKINS) return true;
   try { return host.localStorage?.getItem(SEEN_KEY) === "1" || host.localStorage?.getItem(TEST_KEY) === "1"; } catch { return false; }
 }
 /** The Testing switch: turn the kept test flag on or off, the same as ?test=1 and ?test=0. Answers whether test skins are on now. */
 function setTestFlag(on, host = globalThis) {
-  try { if (on) { host.localStorage?.setItem(TEST_KEY, "1"); host.localStorage?.setItem(SEEN_KEY, "1"); } else host.localStorage?.removeItem(TEST_KEY); } catch { /* this visit only */ }
+  try { if (on) { host.localStorage?.setItem(TEST_KEY, "1"); host.localStorage?.setItem(SEEN_KEY, "1"); } else if (PUBLIC_TEST_SKINS) host.localStorage?.setItem(TEST_KEY, "0"); else host.localStorage?.removeItem(TEST_KEY); } catch { /* this visit only */ }
   return testFlag(host, false, false);
 }
 testFlag();

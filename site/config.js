@@ -16,6 +16,9 @@ export const MARK_EARLY = false;
 // skins hook: test skins (src/skins/skins.js, the Traditional words and look) may be shown at all. Even on, one shows only
 // with a test flag (site/words.js). A public release build turns this off, so they never appear there.
 export const SHOW_TEST_SKINS = true;
+// Test skins for everyone (owner, 4 December 2026: "Add to public website fully for now for testing"): with this on, the
+// Traditional skin is offered to every visitor without ?test=1; ?test=0 or the Testing switch still turns it off in a browser.
+export const PUBLIC_TEST_SKINS = true;
 // guide hook (ruling 153.8): each AI service's own pages, for links in the Choose an AI guide (site/aiguide.js). A player
 // follows them in a new tab; the page never fetches them, and its rule does not reach them. Kept above the list of services
 // the page may call, because the gate reads every address in that list as one the page calls.

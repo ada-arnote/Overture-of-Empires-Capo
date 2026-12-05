@@ -5,7 +5,7 @@
 import { bridge } from "./bridge.js";
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
 import { setTestSkins, skinSay, term as skinTerm } from "../src/skins/skins.js";
-import { SHOW_TEST_SKINS } from "./config.js";
+import { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } from "./config.js";
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 export function wordsFor(app, touch) {
@@ -32,7 +32,8 @@ export const wordingReady = (b = bridge, host = globalThis) => Promise.resolve()
 
 // skins hook: the Traditional skin is for testing. It shows only when SHOW_TEST_SKINS (site/config.js) lets test skins ship
 // at all, and a test flag is on: the app's own test build (info().test: not packaged, or OVERTURE_DEV=1), or on the website
-// ?test=1 in the address, which is kept in this browser until ?test=0 (capo-test).
+// ?test=1 in the address, which is kept in this browser until ?test=0 (capo-test). With PUBLIC_TEST_SKINS every visitor has
+// the flag unless this browser turned it off (capo-test "0").
 const TEST_KEY = "capo-test", SEEN_KEY = "capo-test-seen";
 let appTest = false;
 /** Is a test flag on? `app` true: the app said it is a test build. Sets the skins' switch to match. `address` false reads the kept flag alone. */
@@ -40,20 +41,22 @@ export function testFlag(host = globalThis, app = false, address = true) {
   let on = (appTest ||= app);
   try {
     const q = address ? new URLSearchParams(host.location?.search || "").get("test") : null;
-    if (q === "1") { host.localStorage?.setItem(TEST_KEY, "1"); host.localStorage?.setItem(SEEN_KEY, "1"); } else if (q === "0") host.localStorage?.removeItem(TEST_KEY);
-    on ||= host.localStorage?.getItem(TEST_KEY) === "1";
-  } catch { /* no storage: the address alone */ }
+    if (q === "1") { host.localStorage?.setItem(TEST_KEY, "1"); host.localStorage?.setItem(SEEN_KEY, "1"); } else if (q === "0") { if (PUBLIC_TEST_SKINS) host.localStorage?.setItem(TEST_KEY, "0"); else host.localStorage?.removeItem(TEST_KEY); }
+    const kept = host.localStorage?.getItem(TEST_KEY);
+    on ||= kept === "1" || (PUBLIC_TEST_SKINS && kept !== "0");
+  } catch { on ||= PUBLIC_TEST_SKINS; /* no storage: the address alone, or everyone */ }
   setTestSkins(SHOW_TEST_SKINS && on);
   return SHOW_TEST_SKINS && on;
 }
 /** Has this browser ever been given the website's test flag (?test=1)? Then the table Settings shows a small Testing switch. */
 export function testSeen(host = globalThis) {
   if (!SHOW_TEST_SKINS) return false;
+  if (PUBLIC_TEST_SKINS) return true;
   try { return host.localStorage?.getItem(SEEN_KEY) === "1" || host.localStorage?.getItem(TEST_KEY) === "1"; } catch { return false; }
 }
 /** The Testing switch: turn the kept test flag on or off, the same as ?test=1 and ?test=0. Answers whether test skins are on now. */
 export function setTestFlag(on, host = globalThis) {
-  try { if (on) { host.localStorage?.setItem(TEST_KEY, "1"); host.localStorage?.setItem(SEEN_KEY, "1"); } else host.localStorage?.removeItem(TEST_KEY); } catch { /* this visit only */ }
+  try { if (on) { host.localStorage?.setItem(TEST_KEY, "1"); host.localStorage?.setItem(SEEN_KEY, "1"); } else if (PUBLIC_TEST_SKINS) host.localStorage?.setItem(TEST_KEY, "0"); else host.localStorage?.removeItem(TEST_KEY); } catch { /* this visit only */ }
   return testFlag(host, false, false);
 }
 testFlag();
