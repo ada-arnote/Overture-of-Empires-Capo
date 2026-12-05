@@ -77,6 +77,19 @@ dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto;
 #top button.needs { min-height: var(--tap); padding: 0 10px; border-color: var(--accent); color: var(--accent); font-size: var(--fs-1); white-space: nowrap }
 .come small { color: var(--text-3); font-size: var(--fs-1) } .come .list li.news { border-left: 3px solid var(--edge) }
 
+/* sheets hook (capo-improve.md 1.2 and 2.6, mock-up 1): the war sheet, the peace table, the AI desk's estimate and the recording switch */
+#top button.atwar { min-height: var(--tap); padding: 0 10px; border-color: var(--danger); color: var(--danger); font-size: var(--fs-1); white-space: nowrap }
+#top .mode.recording { border-color: var(--danger); color: var(--danger) }
+.warpart { margin: 4px 0 16px; padding: 2px 10px 8px; border: 1px solid var(--edge); border-left: 3px solid var(--danger); border-radius: var(--r-1) }
+.warpart h4 { margin: 12px 0 4px; font: 700 var(--fs-1)/1.2 var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--text-3) }
+.warpart .fronts li { display: grid; gap: 4px; padding: 6px 0 } .warpart .fronts .link { justify-self: start; height: auto; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--text); text-align: left; white-space: normal }
+.warpart .pips { color: var(--text-3); font-size: var(--fs-1); letter-spacing: 1px }
+.warpart .chips { flex-wrap: wrap; gap: 6px } .warpart .chip { min-height: var(--tap); padding: 0 12px; border-radius: 999px; font-size: var(--fs-1) } .warpart .chip:disabled { opacity: .55; cursor: default } .warpart .chip[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent) }
+.warpart .score { font-variant-numeric: tabular-nums; margin: 4px 0 }
+.peacetable .terms li { display: flex; justify-content: space-between; gap: 12px } .peacetable .terms .price { font-variant-numeric: tabular-nums; color: var(--text-2) }
+.peacetable .after.yes { color: var(--good); font-weight: 700 } .peacetable .after.no { color: var(--danger); font-weight: 700 }
+.estimate { margin: 8px 0 } .estimate p { margin: 2px 0 } .warpart .warn, .estimate .warn, .deskpart .warn { color: var(--danger) }
+
 /* AI wiring (p5-ai, site/ai.js) */
 .aipanel .field { display: grid; gap: 4px } .aipanel label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; min-height: var(--tap) }
 .list li.stack { display: grid; gap: 4px } .list li.stack > * { min-width: 0 } .aipanel .field > :is(select, input) { min-width: 0; max-width: 100% } #sheet { overflow-wrap: break-word } /* a backup route stacks its fields, and a long address breaks, so the sheet never scrolls sideways */ .connectbox .aipanel { margin-top: 8px } .connectbox { scroll-margin-top: 64px } /* clear of the sheet's sticky head */ .choices { border: 0; padding: 0; display: grid; gap: 4px }
