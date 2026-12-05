@@ -9,6 +9,9 @@ import { fileURLToPath } from "node:url";
 import * as L from "../site/looks.js";
 import { settingsView } from "../site/settings.js";
 import { contrast } from "../tools/check.mjs";
+import { setTestSkins } from "../src/skins/skins.js";
+// These pages are drawn with the test skins off, as an ordinary visitor before PUBLIC_TEST_SKINS (site/config.js).
+setTestSkins(false);
 
 const { LOOKS, TOKENS, PAIRS, ACCENTS, ratio, check, fixPair, fixAll, fromAccent, defaultRecord, readTheme, writeTheme, applyLook, loadLook, saveLook, startLook } = L;
 const at = (p) => new URL(`../${p}`, import.meta.url);
