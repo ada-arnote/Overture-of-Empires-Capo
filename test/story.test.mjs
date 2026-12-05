@@ -191,7 +191,7 @@ test("receipts read right: one sentence, whole numbers, the result in words", ()
   const { clean, costly, failed } = found, c = (x) => x.r.check;
   assert.equal(clean.r.text, `Peru: attacks Arica and takes it from Chile cleanly, to hold until a peace (might 3 against 4, commander Iva Rojas +${2 * commandOf(clean.g, council.seats.war)}: chance ${c(clean).chance}; drew ${c(clean).roll}; clean)`);
   assert.match(costly.r.text, /^Peru: attacks Arica and takes it from Chile, but its army is spent for the turn, to hold until a peace \(might 3 against 4, commander Iva Rojas \+\d+: chance \d+; drew \d+; costly\)$/);
-  assert.match(failed.r.text, /^Peru: attacks Arica and is thrown back \(might 3 against 4, commander Iva Rojas \+\d+: chance \d+; drew \d+; failed\)$/);
+  assert.match(failed.r.text, /^Peru: attacks Arica and is thrown back \(might 3 against 4, commander Iva Rojas \+\d+: chance \d+; drew \d+; failed\); it rests a month, and pushes again from \d{4}-\d{2}-\d{2}$/);
   for (const { r } of [clean, costly, failed]) assert.doesNotMatch(r.text, /\d\.\d|\.\s/, "no fractions and no second sentence");
   // counsel is a whole number, at most 5
   const adv = warGame("c", { council: structuredClone(council), log: [{ advice: { word: "favourable", name: "Iva Rojas" } }] });

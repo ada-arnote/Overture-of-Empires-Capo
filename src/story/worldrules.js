@@ -11,7 +11,7 @@ import { chanceOf, check, checkLine } from "./check.js";
 import { relate, relationLines, treatyAnswer, treatyName } from "./relations.js";
 import { countTaken, mightOf, monthKey, peaceAnswer, plusMonths, stopOf, strengthOf, truceUntil, useGeo } from "./war.js";
 // story rules 13 (ruling 180): fronts and postures, held land, war score and terms
-import { freeLand, frontLine, heldList, holderOf, placeWeight, postureWord, pushBonus, setPosture, tidyHeld } from "./fronts.js";
+import { FRONT, everyOf, freeLand, frontLine, heldList, holderOf, placeWeight, postureWord, pushBonus, setPosture, tidyHeld } from "./fronts.js";
 import { fallen, makePeace, readTerms, ruleTerms, termsWords, warScore, worthOf } from "./terms.js";
 export { MIGHT, mightOf, monthKey, monthsIn, plusMonths } from "./war.js";
 // round 3 hook: pacts of non-aggression and tribute as moves, for every country
@@ -432,7 +432,7 @@ function attack(g, m, geo, { attacks, spent, from = g.date, to = stopOf(g.date, 
   const order = c === g.player && g.mode !== "citizen" ? (g.orders || []).find((x) => x.target === id) || {} : {};
   const o = holderOf(g, geo, id), w = warOf(g, c, o), key = `${c}>${o}`;
   const left = w ? frontPushes(g, c, o, to, from) : 1;
-  const a = attackPlan(g, geo, c, id, order, left);
+  const a = attackPlan(g, geo, c, id, c === g.player && g.mode !== "citizen" && !m.push ? { ...order, target: id } : order, left); // an order is the front's main effort
   if (!a.ok) return a;
   if (spent[c]) return { ok: false, why: `attack on ${a.place} refused: its army is spent after a costly victory this turn` };
   // the push is made on the front's next free day, and counted by its calendar month
@@ -444,13 +444,17 @@ function attack(g, m, geo, { attacks, spent, from = g.date, to = stopOf(g.date, 
   const also = [];
   // the front's next push: a month on (two for a patient attack); a country other than the player's rests or regroups
   const run = won ? (w.run?.[c] || 0) + 1 : 0, rests = !mine && won && (beat.band === "costly" || run >= TEMPO.run);
-  w.next = { ...(w.next || {}), [c]: plusMonths(slot, rests ? TEMPO.rest : a.cost) };
+  // slower fronts (owner, amending ruling 180): main effort (an order, or the posture) every month, press every second
+  // month, and a push thrown back rests a month more
+  const stance = m.push?.[2] || (mine && !m.push ? "main" : placeWeight(g, geo, c).fronts.find((f) => f.foe === o)?.posture), every = Math.max(a.cost, everyOf(stance) || 1);
+  const gap = Math.max(rests ? TEMPO.rest : 0, every) + (won ? 0 : FRONT.rest);
+  w.next = { ...(w.next || {}), [c]: plusMonths(slot, gap) };
   w.run = { ...(w.run || {}), [c]: rests ? 0 : run };
-  const pause = rests ? (beat.band === "costly" ? "; its army rests a month after the cost" : "; after two victories running it regroups for a month") : "";
+  const pause = !won ? `; it rests a month, and pushes again from ${w.next[c]}` : rests ? (beat.band === "costly" ? "; its army rests a month after the cost" : "; after two victories running it regroups for a month") : every === 2 ? `; pressing, it pushes again from ${w.next[c]}` : "";
   if (beat.band === "failed" && a.approach === "bold" && a.boss.seat !== "generals") also.push(...blame(g, a.boss.seat));
   // story rules 13: the war score counts clean wins and attacks thrown back
   const tally = (k) => { w[k] = { ...(w[k] || {}), [c]: (w[k]?.[c] || 0) + 1 }; };
-  if (!won) { tally("lost"); return { ok: true, why: `attacks ${a.place}${from_} and is thrown back ${how}`, check: beat, also, at: id }; }
+  if (!won) { tally("lost"); return { ok: true, why: `attacks ${a.place}${from_} and is thrown back ${how}${pause}`, check: beat, also, at: id }; }
   if (beat.band === "clean") tally("won");
   if (beat.band === "costly" && mine) spent[c] = true;
   countTaken(g, c, o);

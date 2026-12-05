@@ -4,9 +4,11 @@
 // sea, or open sea with a fleet: might 6 and a coast). A country has army weight to place: half its strength, rounded
 // up, plus one. Each front takes a posture: hold (weight 1), press (2) or main effort (3), within the total.
 // Left alone, its generals place it by rule, for the player's country as for any other: every front first gets hold,
-// in rank order (an enemy standing on its own land first, then the larger lead in strength, then the code); then each
-// front it can press (strength at most one below the enemy's, or the enemy stands on its own land) is raised to main
-// effort, or to press, while weight lasts. A front with no weight left is thin (weight 0). The player may set a front
+// in rank order (an enemy standing on its own land first, then the larger lead in army weight, then the code); then a
+// front where it is clearly stronger (a weight lead of 2 or more) or the enemy stands on its own land is raised to
+// press, and to main effort with a lead of 3 or more, while weight lasts.
+// A front on main effort pushes every calendar month, one on press every second month; a push thrown back rests a
+// month more (worldrules.js attack). Owner, "Slower fronts", amending ruling 180. A front with no weight left is thin (weight 0). The player may set a front
 // by the POSTURE move; that weight is placed first. The AI never places an army (ruling 180.6).
 // A front on press or main effort pushes once a calendar month, by rule (rivals.js), on the province the rules pick.
 // The push's chance gains 5 for each point of weight over the defender's on that front (worldrules.js attackPlan).
@@ -16,7 +18,14 @@
 import { strengthOf, mightOf } from "./war.js";
 
 export const POSTURES = { hold: 1, press: 2, main: 3 };
-export const FRONT = { bonus: 5, lag: 1 };
+// bonus: +5 a point of weight over the defender's. Slower fronts (owner, "Slower fronts", amending ruling 180): press
+// pushes every second month (every: 2), main effort every month; a push thrown back rests a month more (rest: 1); the
+// generals press only with a weight lead of 2 or more (edge), or the enemy on their own land, and make it their main
+// effort only with a lead of 3 or more (main).
+export const FRONT = { bonus: 5, edge: 2, main: 3, rest: 1 };
+export const EVERY = { press: 2, main: 1 };
+/** How many months apart a front pushes on its posture: 2 on press, 1 on main effort, 0 when it does not push. */
+export const everyOf = (k) => EVERY[k] || 0;
 const SAY = { hold: "hold", press: "press", main: "main effort", thin: "thin" };
 export const postureWord = (k) => SAY[k] || "the generals' choice";
 const pair = (a, b) => [a, b].sort().join("|");
@@ -97,8 +106,8 @@ const fit = (want, left) => (left >= POSTURES[want] ? [want, POSTURES[want]] : l
  * main: an enemy whose front is on main effort for this one push (an ATTACK order means "main effort toward here").
  */
 export function placeWeight(g, geo, c, { main = "" } = {}) {
-  const { weight } = armyWeight(g, geo, c), ways = contacts(g, geo, c), might = strengthOf(g, geo, c);
-  const list = [...ways].map(([foe, way]) => ({ foe, way, set: foe === main ? "main" : setOn(g, c, foe), lost: standsOn(g, geo, foe, c), lead: might - strengthOf(g, geo, foe) }))
+  const { weight } = armyWeight(g, geo, c), ways = contacts(g, geo, c);
+  const list = [...ways].map(([foe, way]) => ({ foe, way, set: foe === main ? "main" : setOn(g, c, foe), lost: standsOn(g, geo, foe, c), lead: weight - armyWeight(g, geo, foe).weight }))
     .sort((a, b) => b.lost - a.lost || b.lead - a.lead || (a.foe < b.foe ? -1 : 1));
   let left = weight;
   const put = new Map();
@@ -106,13 +115,13 @@ export function placeWeight(g, geo, c, { main = "" } = {}) {
   const gen = list.filter((x) => !x.set);
   for (const f of gen) { const [k, n] = fit("hold", left); put.set(f.foe, k); left -= n; }
   for (const f of gen) {
-    if (put.get(f.foe) !== "hold" || !(f.lost || f.lead >= -FRONT.lag)) continue;
-    if (left >= 2) { put.set(f.foe, "main"); left -= 2; } else if (left >= 1) { put.set(f.foe, "press"); left -= 1; }
+    if (put.get(f.foe) !== "hold" || !(f.lost || f.lead >= FRONT.edge)) continue;
+    if (f.lead >= FRONT.main && left >= 2) { put.set(f.foe, "main"); left -= 2; } else if (left >= 1) { put.set(f.foe, "press"); left -= 1; }
   }
   const fronts = list.map((f) => {
     const posture = put.get(f.foe), why = f.set ? (posture === f.set ? "as you set it" : `set to ${postureWord(f.set)}, but only ${postureWord(posture)} fits in the weight left`)
-      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (f.lost || f.lead >= -FRONT.lag ? "held: no weight left to press" : `held: ${f.lead < 0 ? `${-f.lead} weaker` : "no stronger"} than the enemy`) : f.lost ? "pressed: the enemy stands on its own land" : "pressed: strong enough to push";
-    return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", next: warOf(g, c, f.foe)?.next?.[c] || "", why };
+      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (f.lost || f.lead >= FRONT.edge ? "held: no weight left to press" : `held: ${f.lead < 0 ? `${-f.lead} less weight` : f.lead === 0 ? "no more weight" : `only ${f.lead} more weight`} than the enemy, and ${FRONT.edge} more is needed to press`) : f.lost ? "pressed: the enemy stands on its own land" : posture === "main" ? `main effort: ${f.lead} more weight than the enemy` : `pressed: ${f.lead} more weight than the enemy`;
+    return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", every: everyOf(posture), next: warOf(g, c, f.foe)?.next?.[c] || "", why };
   });
   return { weight, used: weight - left, fronts };
 }
@@ -127,5 +136,5 @@ export function pushBonus(g, geo, c, foe, opts = {}) {
   return mine > theirs ? [`weight ${mine} against ${theirs}`, FRONT.bonus * (mine - theirs)] : ["", 0];
 }
 
-/** One line on a front, for the prompt and the war sheet: "against Russia, main effort (weight 3 of 4), pushes each month". */
-export const frontLine = (f, total, name) => `against ${name(f.foe)}, ${postureWord(f.posture)} (weight ${f.weight} of ${total}${f.set === "you" ? ", as set" : ", by the generals"})${f.pushes ? ", pushes each month" : ""}${f.way === "land" ? "" : f.way === "strait" ? ", across a narrow sea" : ", by open sea"}`;
+/** One line on a front, for the prompt and the war sheet: "against Russia, main effort (weight 3 of 4), pushes every month, next 2027-04-01". */
+export const frontLine = (f, total, name) => `against ${name(f.foe)}, ${postureWord(f.posture)} (weight ${f.weight} of ${total}${f.set === "you" ? ", as set" : ", by the generals"})${f.pushes ? `, pushes ${f.every === 2 ? "every second month" : "every month"}${f.next ? `, next ${f.next}` : ""}` : ""}${f.way === "land" ? "" : f.way === "strait" ? ", across a narrow sea" : ", by open sea"}`;

@@ -151,7 +151,8 @@ test("one clock: months are calendar months, one push a month on each front, wha
 });
 
 test("the rivals draw once a calendar month: a week's turn rarely, six months' six times; the enemy rests and picks no target by map order", () => {
-  const run = (months, n) => { const g = game("months-1", { wars: [{ pair: "BOL|CHL", since: "2026-12-01", by: "CHL" }] }); let pushes = 0; for (let i = 0; i < n; i++) { const e = closeTurn(g, quiet(g, months), geoOf(g, { ...MIGHT, CHL: 6, BOL: 3 }), []); pushes += e.receipt.filter((x) => x.verb === "ATTACK").length; if (!g.wars.length) break; } return { g, pushes }; };
+  // slower fronts: Chile must be clearly stronger (weight 6 against 3) for its generals to push
+  const run = (months, n) => { const g = game("months-1", { wars: [{ pair: "BOL|CHL", since: "2026-12-01", by: "CHL" }] }); let pushes = 0; for (let i = 0; i < n; i++) { const e = closeTurn(g, quiet(g, months), geoOf(g, { ...MIGHT, CHL: 9, BOL: 3 }), []); pushes += e.receipt.filter((x) => x.verb === "ATTACK").length; if (!g.wars.length) break; } return { g, pushes }; };
   const monthly = run(1, 6), half = run(6, 1);
   assert.ok(monthly.pushes >= 1 && monthly.pushes <= 6, `${monthly.pushes} pushes in six months of monthly turns`);
   assert.ok(half.pushes >= 1 && half.pushes <= 6, `${half.pushes} pushes in one turn of six months`);
@@ -161,7 +162,7 @@ test("the rivals draw once a calendar month: a week's turn rarely, six months' s
   assert.ok(rivalMoves(g, geoOf(g), "2027-01-01").every((m) => m.rule), "a month's moves are marked as the rules' own");
   // weekly: four weeks, at most one month's moves
   const w = game("months-3", { wars: [{ pair: "BOL|CHL", since: "2026-12-01", by: "CHL" }] });
-  let weekly = 0; for (let i = 0; i < 4; i++) weekly += closeTurn(w, { ...quiet(w), stop: stopOf(w.date, 7 / 30.44) }, geoOf(w, { ...MIGHT, CHL: 6, BOL: 3 }), []).receipt.filter((x) => x.verb === "ATTACK").length;
+  let weekly = 0; for (let i = 0; i < 4; i++) weekly += closeTurn(w, { ...quiet(w), stop: stopOf(w.date, 7 / 30.44) }, geoOf(w, { ...MIGHT, CHL: 9, BOL: 3 }), []).receipt.filter((x) => x.verb === "ATTACK").length;
   assert.ok(weekly <= 1, `${weekly} pushes in four weekly turns`);
   // the tie-break: its own lost land first, then a draw from the seed, never the first on the map
   const t = game("tie-1", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "CHL" }], owners: { "CHL-1": "PER" } }), T = geoOf(t, { ...MIGHT, CHL: 9 });
