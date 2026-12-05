@@ -28,9 +28,9 @@ const look = (o = {}) => ({
 const up = (r) => { const { tokens, ...rest } = r; return { ...rest, version: 2, density: "cozy", radius: "look", scale: 100, panel: "show", tokens }; };
 const v2 = (o = {}) => ({ ...up(look()), ...o });
 
-test("the allow-list holds look, mylooks and plays only; anything else is refused", async (t) => {
+test("the allow-list holds look, mylooks, plays and session only; anything else is refused", async (t) => {
   const { prefs } = await fresh(t);
-  assert.deepEqual(NAMES, ["look", "mylooks", "plays"]);
+  assert.deepEqual(NAMES, ["look", "mylooks", "plays", "session"]);
   for (const name of ["", "Look", "theme", "../look", "look.json", "constructor", "__proto__", "toString", null, 3, {}]) {
     await assert.rejects(prefs.get(name), /refused: unknown prefs name/, String(name));
     await assert.rejects(prefs.set(name, look()), /refused: unknown prefs name/, String(name));
@@ -204,6 +204,22 @@ test("the play record: set then get, unknown fields dropped, a bad line refused 
   assert.deepEqual(await prefs.get("plays"), data, "the record before stays whole");
   assert.equal(MAX.plays, 64 * 1024);
   assert.deepEqual(checkPlays(plays([])), plays([]));
+});
+
+// The session log (site/sessionlog.js, ruling 173): times and fixed names only, written whole.
+test("the session log: set then get, a line with words in it refused and nothing written, 2,000 lines fit", async (t) => {
+  const { prefs } = await fresh(t);
+  assert.equal(await prefs.get("session"), null);
+  const log = (lines, on = true) => ({ format: "overture-session", version: 1, on, lines });
+  const { data } = await prefs.set("session", { ...log([{ t: 0, e: "page" }, { t: 12, e: "ledger", text: "hi" }]), who: "Sam" });
+  assert.deepEqual(data, log([{ t: 0, e: "page" }, { t: 12, e: "ledger" }]), "anything beyond a time and a fixed name is dropped");
+  for (const bad of [{ t: 1, e: "typed: attack France" }, { t: -1, e: "page" }, { t: 1.5, e: "page" }, "page"]) await assert.rejects(prefs.set("session", log([bad])), /refused: a session log/);
+  await assert.rejects(prefs.set("session", { ...log([]), on: "yes" }), /refused: a session log/);
+  assert.deepEqual(await prefs.get("session"), data, "the log before stays whole");
+  const full = log(Array.from({ length: 2000 }, (_, i) => ({ t: 86400, e: i % 2 ? "first-advance" : "advisers" })));
+  await prefs.set("session", full);
+  assert.equal((await prefs.get("session")).lines.length, 2000);
+  await assert.rejects(prefs.set("session", log([...full.lines, { t: 1, e: "page" }])), /refused/);
 });
 
 test("a full play record of 200 lines fits its size", async (t) => {

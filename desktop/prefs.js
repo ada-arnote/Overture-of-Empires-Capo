@@ -3,7 +3,8 @@
 // Plain Node, no Electron, so tests can run it. Layout under the root folder: prefs/<name>.json.
 // Three records: "look", the launcher's colours and layout (docs/plans/launcher-ui.md, 3.4; version 2 by
 // docs/plans/launcher-themes.md 5.4, ruling 167), "mylooks", up to three of the player's own looks, and "plays", the play
-// record (site/plays.js): one line for each game finished, kept on this computer and sent nowhere.
+// record (site/plays.js): one line for each game finished, kept on this computer and sent nowhere. And "session", the
+// opt-in session log for a cold-player test (site/sessionlog.js, ruling 173): off unless switched on, times and fixed names.
 // A record is checked here as well as in the page: data, never code. Unknown fields are dropped; a bad record is refused on
 // writing. On reading, a look's wrong word takes its default (ruling 167.8), and a look whose colours cannot be read falls
 // back to the last good copy, prefs/look.prev.json, kept just before each write.
@@ -11,10 +12,11 @@ import { readdir, readFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { writeWhole } from "./files.js";
 import { FORMAT as PLAYS_FORMAT, MOST as MOST_PLAYS, checkPlay } from "../site/plays.js";
+import { checkSession as checkSessionLines } from "../site/sessionlog.js";
 
 export const MAX_BYTES = 4 * 1024;
-// Each record's own most: a look is small; the play record holds up to 200 short lines.
-export const MAX = Object.freeze({ look: MAX_BYTES, mylooks: 16 * 1024, plays: 64 * 1024 });
+// Each record's own most: a look is small; the play record holds up to 200 short lines; the session log up to 2,000 tiny ones.
+export const MAX = Object.freeze({ look: MAX_BYTES, mylooks: 16 * 1024, plays: 64 * 1024, session: 96 * 1024 });
 export const STALE_MS = 60 * 60 * 1000;
 
 // A look's short word: the page's looks (site/looks.js LOOKS) decide which exist; the shell checks only its shape, so a
@@ -135,6 +137,12 @@ export function checkPlays(r) {
   return { format: PLAYS_FORMAT, version: 1, plays: r.plays.map((p, i) => checkPlay(p) || refuse(`play ${i + 1} is not a finished game's line`)) };
 }
 
+/** Checks the session log: { format: "overture-session", version: 1, on, lines: [{ t, e }] }, as site/sessionlog.js checks
+ *  it. A clean copy, or throws "refused: why". */
+export function checkSession(r) {
+  return checkSessionLines(r) || refuse("a session log holds only on, and up to 2,000 lines of seconds and a fixed event name");
+}
+
 /** Checks the My themes record: { format: "overture-mylooks", version: 1, slots: [look or null] }, at most three slots.
  *  A slot that fails its check is dropped alone (left empty); the others are kept. A clean copy, or throws "refused: why". */
 export function checkMyLooks(r, { mendWords = false } = {}) {
@@ -147,8 +155,8 @@ export function checkMyLooks(r, { mendWords = false } = {}) {
 }
 
 // The records the pages may keep, each with its check (on writing) and its reading (words mended). Anything else is refused.
-const CHECKS = Object.freeze({ look: checkLook, mylooks: checkMyLooks, plays: checkPlays });
-const READS = Object.freeze({ look: readLook, mylooks: (r) => checkMyLooks(r, { mendWords: true }), plays: checkPlays });
+const CHECKS = Object.freeze({ look: checkLook, mylooks: checkMyLooks, plays: checkPlays, session: checkSession });
+const READS = Object.freeze({ look: readLook, mylooks: (r) => checkMyLooks(r, { mendWords: true }), plays: checkPlays, session: checkSession });
 export const NAMES = Object.freeze(Object.keys(CHECKS));
 const checkName = (name) => { if (typeof name !== "string" || !Object.hasOwn(CHECKS, name)) refuse("unknown prefs name"); return name; };
 

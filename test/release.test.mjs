@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeZip } from "../tools/freeze.mjs";
 import {
-  checkZip, draftNotes, dropNoindex, dryRun, factsFresh, forContributors, MANUAL, nextWeb, parseArgs, plainBullet, publishCommands, trimDue,
+  checkZip, draftNotes, dropNoindex, dryRun, factsFresh, forContributors, legible, MANUAL, people, nextWeb, parseArgs, plainBullet, publishCommands, trimDue,
   renameLate, rollAuthored, rollRule, slip, table, unreleased, downloadUrls, fillDownload, hostOf, releaseDownload, releaseFront, remoteOf, setMarkEarly,
 } from "../tools/release.mjs";
 
@@ -45,7 +45,7 @@ const FRONT = '<article class="coda">\n  <!-- release:app (released words here) 
 const DOWNLOAD = '<head>\n<meta name="robots" content="noindex">\n</head>\n<main>\n    <!-- release:download (the link here) -->\n    <div class="note" id="get">\n      <p class="kind">Not out yet</p>\n    </div>\n    <!-- /release:download -->\n    <p><code>Get-FileHash .\\Overture-of-Empires-&lt;version&gt;-windows.zip</code></p>\n</main>\n';
 
 /** A small repository with the shapes the release changes: versions, the trim, noindex, "Late 2026", the CHANGELOG. */
-function fixture(t, capo = 5) {
+function fixture(t, capo = 5, people = null) {
   const repo = path.join(temp(t), "capo"), put = (f, text) => { mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); writeFileSync(path.join(repo, f), text); };
   put("package.json", '{\n  "name": "capo",\n  "version": "0.11.1"\n}\n');
   put("desktop/package.json", '{\n  "name": "overture-of-empires",\n  "version": "0.0.1"\n}\n');
@@ -62,6 +62,7 @@ function fixture(t, capo = 5) {
   put("test/capo4.test.mjs", 'assert.equal(AUTHORED[0].start, "2026-12-01", "the present day starts in late 2026");\n');
   put("CHANGELOG.md", "# Changelog\n\n## Unreleased\n\n- **Export my games**: one file with every game. It goes to the app.\n- Contributors: `node tools/freeze.mjs` freezes a beta.\n- Desktop app, the exit test: `node desktop/test/e2e/all.mjs` runs them all.\n\n## v0.11.1 (2026-12-03): before\n\n- Older.\n");
   put("release/standing.json", STANDING(capo));
+  if (people) put("release/people.json", JSON.stringify(people, null, 2) + "\n");
   git(repo, "init", "-q"); git(repo, "add", "-A"); git(repo, "commit", "-q", "-m", "fixture");
   git(repo, "remote", "add", "origin", "https://github.com/example-owner/example-game.git"); // only read, never reached
   return repo;
@@ -231,6 +232,8 @@ test("the dry run on a fixture: the copy takes every change, the repository none
   assert.equal(row("Capo in the app at its bar").ok, false);
   assert.match(r.verdict, /^NO LAUNCH: Capo in the app is under its bar/);
   assert.equal(r.rows.filter((x) => x.ok === null).length, MANUAL.length);
+  assert.equal(row("People: legibility gate").say, "legibility: release/people.json is missing");
+  assert.equal(row("People: legibility gate").ok, "info");
   assert.match(r.text, /^\[ \] owner +Room server deployed .*no room server address yet/m);
   // the files
   const zip = readFileSync(path.join(out, r.zip));
@@ -246,11 +249,44 @@ test("the dry run on a fixture: the copy takes every change, the repository none
   assert.ok(r.commands.every((c) => typeof c === "string"));
 });
 
+// A sample of the cold-player test's results (beta/COLD-PLAYERS.md, ruling 173): four people, three pass.
+const PEOPLE = { about: "sample", as_of: "2026-12-12", freeze: "0.12.0-beta.2", sessions: [
+  { id: "P1", date: "2026-12-12", surface: "desktop", warm: true, legibility: { who: "right", why: "partly", away: "right" }, passed: true, finished: ["game", "fable"], again: 7 },
+  { id: "P2", date: "2026-12-12", surface: "desktop", warm: false, legibility: { who: "right", why: "right", away: "right" }, passed: true, finished: ["game"], again: 5 },
+  { id: "P3", date: "2026-12-13", surface: "desktop", warm: false, legibility: { who: "right", why: "wrong", away: "right" }, passed: true, finished: [], again: 4 },
+  { id: "P4", date: "2026-12-13", surface: "desktop", warm: true, legibility: { who: "right", why: "right", away: "partly" }, passed: true, finished: ["game"], again: 9 },
+] };
+
+test("the people's results: the legibility gate and each game's finishes, as information; scores stay out of the verdict", () => {
+  const p = people(PEOPLE);
+  assert.equal(p.legibility, "passes (3 of 4)", "P3 has one wrong: two right is not enough");
+  assert.deepEqual(p.finished.filter(([, , n]) => n).map(([k, , n]) => [k, n]), [["fable", 1], ["game", 3]]);
+  assert.match(p.finishedSay, /^Brass and Banners 0, The Island Fable 1, .*Capo 3, .*\(3 each for the bar\)$/);
+  assert.ok(p.lines.includes("  legibility: passes (3 of 4)"));
+  assert.ok(p.lines.some((l) => /"passed" as written disagrees with the grades for P3/.test(l)));
+  assert.ok(p.lines.some((l) => /1 to 10: 7, 5, 4, 9 \(not a score/.test(l)));
+  assert.equal(legible({ who: "right", why: "right", away: "wrong" }), false);
+  assert.equal(legible({ who: "partly", why: "right", away: "partly" }), false);
+  assert.equal(people({ sessions: PEOPLE.sessions.slice(0, 2) }).legibility, "not yet (2 of 2; 3 must pass)");
+  assert.equal(people({ sessions: [] }).legibility, "no sessions yet");
+  // the repository's own file: no sessions, no names, no free text
+  const own = JSON.parse(readFileSync(path.join(root, "release", "people.json"), "utf8"));
+  assert.deepEqual(Object.keys(own), ["about", "as_of", "freeze", "sessions"]);
+  assert.deepEqual(own.sessions, []);
+  assert.equal(people(own).legibility, "no sessions yet");
+  assert.match(table([{ what: "People: legibility gate", ok: "info", say: "legibility: passes (3 of 4)" }]), /^info +People: legibility gate +legibility: passes \(3 of 4\)$/);
+});
+
 test("the dry run says GO for the owner only when every automatic check passes and Capo meets its bar; a dirty tree fails its row", async (t) => {
-  const repo = fixture(t, 8);
+  const repo = fixture(t, 8, PEOPLE);
   const r = await dryRun({ root: repo, version: "1.0.0", date: "2026-12-04", out: path.join(temp(t), "rc"), steps: STUBS });
   assert.equal(r.rows.filter((x) => x.ok === false).length, 0, r.text);
   assert.match(r.verdict, /^GO for the owner/);
+  // the people's rows: information beside the slip rule; the owner's item about people stays theirs to tick
+  assert.match(r.text, /^info +People: legibility gate +legibility: passes \(3 of 4\)$/m);
+  assert.match(r.text, /^info +People: finished each game +Brass and Banners 0, /m);
+  assert.match(r.text, /^\[ \] owner +Phase 5's people tests +three people finish each game/m);
+  assert.match(r.text, /^People: 4 sessions, 2026-12-12 \(0\.12\.0-beta\.2\)\. Information only\.$/m);
   assert.match(r.rows.find((x) => x.what === '"Late 2026" rolled forward').say, /already current/);
   writeFileSync(path.join(repo, "stray.txt"), "not committed\n");
   const d = await dryRun({ root: repo, version: "1.0.0", date: "2026-12-04", out: path.join(temp(t), "rc"), steps: { ...STUBS, gate: () => ({ ok: false, say: "1 to fix." }) } });

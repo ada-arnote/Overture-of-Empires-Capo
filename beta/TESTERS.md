@@ -38,4 +38,5 @@ The app sends no reports and keeps no watch on you. Your play record and your no
 
 - **Save a report** (under Your play record) and **Save the feedback file** each put a small file in the app's own folder. On Windows it is usually `%APPDATA%\overture-of-empires\saves\report`: paste that into the address bar of a File Explorer window.
 - Send the files to the person who gave you the beta, by email or a message. Or copy the text the page shows and paste it in.
+- If you are doing a test with the person who gave you the beta, they may ask you to switch on **For testers, A session log, for a test**. It keeps the times of the screens you open in Capo, on this computer only, never what you type; it is off unless switched on, and **Save the session log as a file** and **Wipe the session log** sit beside the switch.
 - The app sends nothing by itself. The files hold only what they show: no names, and nothing about your computer. The report holds each finished game's name, rule set, seats, result, moves or turns, minutes, version and day, and your note if you wrote one.

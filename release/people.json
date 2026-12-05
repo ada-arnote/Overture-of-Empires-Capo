@@ -1,0 +1,6 @@
+{
+  "about": "The cold-player test's results (beta/COLD-PLAYERS.md, ruling 173), for tools/release.mjs to print beside the slip rule as information. One session per person, P1 to P5: no names and no free text (those stay in the owner's private notes). legibility: who, why and away, each graded right, partly or wrong against the save; a person passes with two right and none wrong, and the gate passes when at least three people pass. finished: the games a person finished at home, from their play record (keys as site/plays.js names them; Capo is game). again: question 6, 1 to 10, information only: scores in release/standing.json come only from cold reviews.",
+  "as_of": "no sessions yet",
+  "freeze": "",
+  "sessions": []
+}
