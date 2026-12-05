@@ -70,6 +70,6 @@ test("old help: the note shows only in a game older than the page's, with its ve
     assert.equal(oldNote(CURRENT[id], CURRENT[id]), "", `${id} today: no note`);
     assert.equal(oldNote(null, CURRENT[id]), "", `${id} on the title: no note`);
   }
-  assert.match(oldNote(OLD.inch[0], CURRENT.inch), /version 12 of the rules/);
+  assert.match(oldNote(OLD.inch[0], CURRENT.inch), /version 13 of the rules/);
   assert.match(page("table.js"), /sheet\("How to play", withOldNote\([\s\S]*?, T\.demo \? null : T\.match\.game, G\.game\)/, "every table game's How to play");
 });

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink, as its rules stand: the turn duel (Custom on turns, with its normal switches and with the others) and the
-// real-time games (Traditional, Capo's The Ink Dries, and Custom with live on). These check what should survive coming tweaks to growth and turn order:
+// real-time games (Traditional, the plain game; Capo's Ages on a clock and The Ink Dries; and Custom with live on). These check what should survive coming tweaks to growth and turn order:
 // no win rates, prices, turn orders or whole-game fingerprints are written down here.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Refusal, canon, chance, createMatch, fingerprint, openSave, packGame, seedState, unpackGame } from "../src/core/index.js";
 import { NONE, SWITCHES, boardOf, cellsOf, goalOf, inch, liveBoardFor } from "../src/games/inch/rules.js";
-import { AGE_AT, ARC, CARDS, ageOf, DRIES, INKS, LIVE_MAPS, MARKS, NONE as N, PACT, PCTS, PLACES, RIVALS, SAFE, agesOf, apart, bordersOf, cityPrice, costOf, driedOf, dryRank, gainOf, goalOf as liveGoalOf, goalPercent, held, landingPrice, leaderOf, sealed, landings, liveAllows, liveApply, liveMoves, maxOf, pactOn, pactWhy, rangeOf, recallLoss, recallable, wetAt, wetOf } from "../src/games/inch/live.js";
+import { AGE_AT, ARC, CARDS, CLIMB, CURVE, GEARS, MATCHES, ageOf, gearOf, humpOf, DRIES, INKS, LIVE_MAPS, MARKS, NONE as N, PACT, PCTS, PLACES, RIVALS, SAFE, agesOf, apart, bordersOf, cityPrice, costOf, driedOf, dryRank, gainOf, goalOf as liveGoalOf, goalPercent, held, landingPrice, leaderOf, sealed, landings, liveAllows, liveApply, liveMoves, maxOf, pactOn, pactWhy, rangeOf, recallLoss, recallable, wetAt, wetOf } from "../src/games/inch/live.js";
 import { TIERS, choose } from "../src/games/inch/bot.js";
 import { SLOW, botGame, direct, ended, inList, passive, refused, refusedListed, replays, same, sameEachStep } from "./fixtures/bots.js";
 
@@ -14,7 +14,10 @@ import { SLOW, botGame, direct, ended, inList, passive, refused, refusedListed, 
 const PLAIN = Object.fromEntries(Object.entries(SWITCHES).filter(([k]) => k !== "live").map(([k, o]) => [k, o.values.find((v) => v !== o.normal)]));
 const DUELS = ["custom", "plain"], opts = (style) => (style === "plain" ? { style: "custom", ...PLAIN } : { style });
 const duel = (seats = 2, style = "custom", seed = "d", more = {}) => createMatch(inch, { seed, options: { seats, ...opts(style), ...more } });
-const live = (more = {}, seed = "L") => createMatch(inch, { seed, options: { style: "classic", ...more } });
+// The Ages (Capo's long match, version 14) carry what Traditional had until version 13: inks, places, ages, the seal and the easing goal
+const AGES = { style: "ours", match: "standard" }, STANDARD = MATCHES.standard;
+const live = (more = {}, seed = "L") => createMatch(inch, { seed, options: { ...AGES, ...more } });
+const plain = (more = {}, seed = "P") => createMatch(inch, { seed, options: { style: "classic", ...more } });
 
 // The turn duel's quick check compares a move as JSON text, so the order of its keys matters. A match hands it each move
 // with its keys sorted, so a pour listed as {do, to, share} arrives as {do, share, to} and is refused.
@@ -137,7 +140,7 @@ test("turn duel: a pour listed is a move the match takes", { skip: BUG }, () => 
 });
 
 // ---- the real-time game ----
-const LIVE = [[{}, "Traditional, world"], [{ style: "custom", live: true, map: "islands", inks: "drawn", places: "many" }, "Custom live, islands"], [{ map: "continents", nations: 8 }, "Traditional, continents, 8 nations"], [{ style: "custom", live: true, nations: 50, cities: true, boats: true, ages: false, inks: "off", places: "none" }, "Custom, 50 nations, cities and boats, plain"]];
+const LIVE = [[{}, "Traditional, world"], [{ style: "ours", match: "sprint", nations: 12 }, "Capo, the Ages, Sprint"], [{ style: "custom", live: true, map: "islands", inks: "drawn", places: "many" }, "Custom live, islands"], [{ map: "continents", nations: 8 }, "Traditional, continents, 8 nations"], [{ style: "custom", live: true, nations: 50, cities: true, boats: true, ages: false, inks: "off", places: "none" }, "Custom, 50 nations, cities and boats, plain"]];
 test("real time: bots play to an end within the time limit, the land counts stay true, and the save replays", () => {
   for (const [more, name] of SLOW ? LIVE : LIVE.slice(0, 3)) {
     const m = botGame(inch, choose, { seed: "live " + name, options: { style: "classic", ...more }, each: soundLive });
@@ -161,7 +164,7 @@ test("real time: the same seed and moves tick the same way, and the ticks are pu
 });
 test("real time: with nobody else pressing, land changes hands between nations within 400 ticks", () => {
   for (const [more, name] of [[{}, "20 nations"], [{ nations: 8 }, "8 nations"], [{ map: "islands" }, "islands"]]) {
-    const m = live(more, "swap " + name), d = chance(seedState("swap"));
+    const m = plain(more, "swap " + name), d = chance(seedState("swap"));
     m.play(choose(m.position, d, "normal"));
     let swapped = false;
     while (!swapped && m.turn !== null && m.position.tick < 400) {
@@ -242,22 +245,107 @@ function ticked(more, ticks, seed = "v7") {
 }
 const mutable = (p) => structuredClone(p);
 
-test("version 13: saves from version 12 are refused with a plain message", () => {
+test("version 14: saves from version 13 are refused with a plain message by today's rules alone (the rules shelf opens them)", () => {
   const m = live({}, "old");
   m.play(m.legal()[0]);
   const old = JSON.parse(m.save());
-  old.version = "12";
-  assert.throws(() => openSave(JSON.stringify(old), [inch]), (e) => e instanceof Refusal && e.code === "version" && /version 12/.test(e.message));
-  assert.equal(inch.version, "13");
+  old.version = "13";
+  assert.throws(() => openSave(JSON.stringify(old), [inch]), (e) => e instanceof Refusal && e.code === "version" && /version 13/.test(e.message));
+  assert.equal(inch.version, "14");
 });
-test("version 13: the world's ages come at 3:00 and 7:00, and a game that sees them still replays from its seed and moves", () => {
+test("version 14: Custom's ages still come by the map; the world's at 3:00 and 7:00, and a game that sees them replays", () => {
   assert.deepEqual(AGE_AT.world, [0, 360, 840]);
-  const m = live({}, "age three"), ages = [];
+  const m = live({ style: "custom", live: true }, "age three"), ages = [];
   m.play(m.legal()[0]);
   while (!m.position.over && m.position.tick < 840) for (const e of m.play({ do: "tick", n: 4 })) if (e.kind === "age") ages.push([e.age, m.position.tick]);
   assert.deepEqual(ages, [[2, 360], [3, 840]]);
   assert.equal(ageOf(m.position), 3);
   assert.equal(openSave(m.save(), [inch]).match.fingerprint(), m.fingerprint());
+});
+
+// ---- version 14: the plain game (Traditional), the curve, and the Ages' clock ----
+test("plain: Traditional has no inks, places, ages, marks, cards, seal, easing or banding; 80% wins at any time; the 30-minute end", () => {
+  const m = plain({}, "plain"), p = m.position, b = liveBoardFor(p);
+  assert.deepEqual([p.choose, p.ages, p.ease, p.band, p.dries, p.places.length, p.limit, p.match], [false, false, false, false, false, 0, SAFE, undefined]);
+  assert.ok(p.ink.every((k) => k === N));
+  assert.ok(m.legal().every((x) => x.do === "spawn" && !("ink" in x)), "no ink to choose");
+  const { p: q, d } = ticked({ style: "classic" }, 6, "plain go"), x = mutable(q);
+  assert.equal(sealed(x), false);
+  for (const tick of [10, 840, 2000, SAFE - 1]) assert.equal(goalPercent({ ...x, tick }), 80, "80% flat");
+  for (const i of b.dry) if (x.owner[i] === N && x.land[3] * 100 < wetOf(x) * 30) { x.owner[i] = 3; x.land[3]++; }
+  assert.equal(leaderOf(x), N, "no leader to band against");
+  const y = mutable(q);
+  y.attacks = [];
+  for (const i of b.dry) if (y.owner[i] === N && y.land[0] < liveGoalOf(y) + 5) { y.owner[i] = 0; y.land[0]++; }
+  assert.deepEqual(liveApply(y, b, { do: "tick", n: 1 }, d).position.over, { winners: [0], why: "held most of the map" }, "won at 0:03");
+  assert.ok(!liveMoves(liveApply(mutable(q), b, { do: "tick", n: 1 }, d).position, b).some((y) => y.do === "mark" || y.do === "card"));
+});
+test("curve: growth from land is best at half the limit, three times its rate at either end; The Ink Dries keeps its own numbers", () => {
+  assert.deepEqual([humpOf(0, 100), humpOf(25, 100), humpOf(50, 100), humpOf(75, 100), humpOf(100, 100), humpOf(130, 100)], [0, 750, 1000, 750, 0, 0]);
+  const { p: q } = ticked({ style: "classic" }, 4, "curve"), p = mutable(q);
+  const root = (n) => { let r = 0; while ((r + 1) * (r + 1) <= n) r++; return r; };
+  for (const land of [1, 9, 100, 1600]) {
+    const at = (troops) => { const x = { ...p, land: p.land.map((v, s) => (s ? v : land)), troops: p.troops.map((v, s) => (s ? v : troops)), places: [], wind: p.wind.map(() => 0) }; return [gainOf(x, 0), maxOf(x, 0)]; };
+    const [, top] = at(0), base = 1 + Math.floor(root(land * ARC.root) / 10);
+    for (const troops of [0, Math.floor(top / 4), Math.floor(top / 2), top - 1, top]) assert.equal(at(troops)[0], Math.max(1, Math.floor((base * (CURVE.low * 1000 + (CURVE.high - CURVE.low) * humpOf(troops, top))) / 10000)), `${land} cells, ${troops} strength`);
+    assert.ok(at(Math.floor(top / 2))[0] > at(0)[0] || base < 2, "half full grows faster than empty");
+    assert.ok(at(Math.floor(top / 2))[0] >= at(top - 1)[0], "and than nearly full");
+    const dry = { ...p, dries: true, land: p.land.map((v, s) => (s ? v : land)), troops: p.troops.map((v, s) => (s ? v : 90)), places: [] };
+    assert.equal(gainOf(dry, 0), 1 + Math.floor(land / 10) + Math.floor(90 / 60), "The Ink Dries grows as it did");
+  }
+});
+test("the Ages: Sprint, Standard and Long page clocks; ages, easing and the seal by the clock; growth gears up, announced", () => {
+  for (const [id, m] of Object.entries(MATCHES)) {
+    const p = live({ match: id }, "clock " + id).position;
+    assert.deepEqual([p.match, p.ages, p.ease, p.band, p.choose, p.limit], [id, true, true, true, true, SAFE], id);
+    assert.deepEqual(agesOf(p), m.ages, id);
+    assert.ok(m.ages[1] < m.ages[2] && m.ages[2] < m.ease[0] && m.ease[0] < m.ease[1] && m.ease[1] < m.clock && m.clock < SAFE, id);
+    assert.deepEqual([m.ages[2], m.ease[0], m.ease[1], m.clock].map((t) => goalPercent({ ...p, tick: t })), [80, 80, 50, 50], id);
+  }
+  assert.deepEqual([STANDARD.ages[2], STANDARD.ease, STANDARD.clock], [1260, [1620, 1920], 2160], "Standard: the seal at 10:30, easing 13:30 to 16:00, the clock at 18:00");
+  assert.equal(goalPercent({ ...live().position, tick: STANDARD.ease[0] + 10 }), 79, "a point every 5 seconds");
+  const { p: q, b, d } = ticked({}, STANDARD.ages[1] - 1, "gears"), gears = [];
+  let p = q;
+  assert.equal(gearOf(p), GEARS[0]);
+  for (const e of liveApply(p, b, { do: "tick", n: 1 }, d).events) if (e.kind === "gear") gears.push(e.gear);
+  assert.deepEqual(gears, [GEARS[1]], "Age II gears up, said as it comes");
+  p = mutable(q);
+  p.wind = p.wind.map(() => 0);
+  const one = gainOf(p, 0);
+  p.tick = STANDARD.ages[2];
+  assert.equal(gainOf(p, 0), Math.floor((one * GEARS[2]) / 2), "Age III");
+  assert.equal(gainOf({ ...p, sudden: 1 }, 0), Math.floor((one * GEARS[3]) / 2), "sudden death");
+  assert.equal(gainOf({ ...p, match: undefined, ages: true }, 0), one, "Custom has no gears");
+});
+test("the Ages: land costs 1 more for each CLIMB cells the taker holds, empty or held; not in Traditional or Custom", () => {
+  const { p: q, b } = ticked({}, 4, "climb"), p = mutable(q), empty = b.dry.find((i) => p.owner[i] === N && !b.hill[i]);
+  p.ink[0] = INKS.findIndex((k) => k.id === "sepia");
+  const theirs = b.dry.find((i) => p.owner[i] === 1 && !b.hill[i] && !p.places.some(([at]) => at === i || b.near[at].includes(i)));
+  const was = [costOf(p, b, empty, 0), costOf(p, b, theirs, 0)];
+  p.land[0] += 2 * CLIMB;
+  assert.deepEqual([costOf(p, b, empty, 0), costOf(p, b, theirs, 0)], was.map((c) => c + 2));
+  assert.equal(costOf({ ...p, match: undefined }, b, empty, 0), was[0], "no climb outside the long match");
+});
+test("the Ages: at the clock the most land wins the tally; a tie plays on in sudden death until one leads", () => {
+  const { p: q, b, d } = ticked({}, 6, "tally"), at = (more) => { const p = mutable({ ...q, ...more }); p.attacks = []; return p; };
+  const lead = at({ tick: STANDARD.clock - 1 });
+  const top = lead.land.reduce((x, v, s) => (v > lead.land[x] ? s : x), 0);
+  if (lead.land.filter((v) => v === lead.land[top]).length > 1) { const i = b.dry.find((c) => lead.owner[c] === N); lead.owner[i] = top; lead.land[top]++; }
+  assert.deepEqual(liveApply(lead, b, { do: "tick", n: 1 }, d).position.over, { winners: [top], why: "led the tally of land at the clock" });
+  const tie = at({ tick: STANDARD.clock - 1, temper: q.temper.map(() => 0) });
+  const [x, y] = [0, 1], cells = b.dry.filter((c) => tie.owner[c] === N);
+  // two nations level on far more land than any other, with the rest of the map left as it was
+  for (const s of [x, y]) for (let k = 0; tie.land[s] < 400; k++) { const c = cells.pop(); tie.owner[c] = s; tie.land[s]++; }
+  tie.troops = tie.troops.map(() => 0);
+  const r = liveApply(tie, b, { do: "tick", n: 1 }, d);
+  if (r.position.land[x] === r.position.land[y]) {
+    assert.equal(r.position.over, null, "a tie plays on");
+    assert.equal(r.position.sudden, 1);
+    assert.deepEqual(r.events.filter((e) => e.kind === "sudden" || e.kind === "gear").map((e) => e.kind), ["sudden", "gear"]);
+    const one = mutable(r.position), c = b.dry.find((i) => one.owner[i] === N);
+    one.owner[c] = x; one.land[x]++;
+    assert.deepEqual(liveApply(one, b, { do: "tick", n: 1 }, d).position.over, { winners: [x], why: "led the land in sudden death" });
+  }
 });
 test("inks: the start carries your ink; bots' inks are drawn evenly by the seed; Custom can draw yours or leave inks off", () => {
   const m = live({ nations: 12 }, "inks"), p = m.position;
@@ -319,7 +407,7 @@ test("places: dealt by the seed, about one per 120 land cells, away from bots' s
   assert.equal(held(q, 0), 3, "archive, quay and tower");
 });
 test("ages: a mark at Age II and a card at Age III, each once; bots pick theirs; Flood doubles the next attack, Second wind doubles growth", () => {
-  const AGES = AGE_AT.world;
+  const AGES = STANDARD.ages;
   let { p, b, d } = ticked({}, AGES[1] - 1, "ages");
   assert.deepEqual(agesOf(p), AGES);
   assert.ok(p.alive[0] && !p.over, "still playing at Age II");
@@ -344,8 +432,8 @@ test("ages: a mark at Age II and a card at Age III, each once; bots pick theirs;
   assert.equal(a.left - had, 2 * Math.floor((flood.troops[0] * 50) / 100));
   assert.equal(sent.armed[0], 0);
 });
-test("the goal eases in the last age only where easing is on; Traditional ends at 30 minutes; Custom's switches", () => {
-  const p = live({}, "ease").position, AGES = agesOf(p);
+test("the goal eases in the last age only where easing is on; Custom's switches", () => {
+  const p = live({ style: "custom", live: true }, "ease").position, AGES = agesOf(p);
   assert.equal(p.limit, SAFE);
   const at = (tick, more = {}) => goalPercent({ ...p, ...more, tick });
   // version 13: a point every 10 seconds (it was 30), down to 50% (it was 66%)
@@ -357,6 +445,7 @@ test("the goal eases in the last age only where easing is on; Traditional ends a
   const { p: q, b } = ticked({ style: "custom", live: true, ages: false }, AGES[1] + 2, "plain");
   if (!q.over) assert.ok(!liveMoves(q, b).some((x) => x.do === "mark" || x.do === "card"));
   assert.equal(live({ cities: true }, "c").position.building, false, "cities are Custom only");
+  assert.equal(plain({ cities: true }, "c").position.building, false);
   assert.equal(live({ style: "custom", live: true, places: "none" }, "c").position.places.length, 0);
 });
 test("soaking: land wholly inside one nation passes to it from the edge in; a pocket open to the sea does not", () => {
@@ -396,7 +485,7 @@ test("soaking: on gentle, your land does not soak during the truce", () => {
 
 test("ages come by the map: each map's ages are in order, the world's last longest, and the age a position is in follows its map", () => {
   for (const map of LIVE_MAPS) {
-    const a = AGE_AT[map], p = live({ map }, "by map " + map).position;
+    const a = AGE_AT[map], p = live({ style: "custom", live: true, map }, "by map " + map).position;
     assert.ok(a[0] === 0 && a[0] < a[1] && a[1] < a[2] && a[2] < SAFE, map);
     assert.deepEqual(agesOf(p), a);
     assert.ok(a[2] <= AGE_AT.world[2], "no map's last age comes later than the world's");
@@ -519,7 +608,7 @@ test("recall: an attack under way comes home less a quarter; nothing else is lis
   assert.equal(fingerprint(again.position), fingerprint(m.position));
 });
 test("recall: a Flood cannot be called back, so the doubling is never cashed in", () => {
-  const { p, b, d } = ticked({ map: "continents" }, AGE_AT.continents[2] + 1, "flood-back");
+  const { p, b, d } = ticked({ style: "custom", live: true, map: "continents" }, AGE_AT.continents[2] + 1, "flood-back");
   if (p.over || !p.alive[0] || !bordersOf(p, b)[0].size) return; // this seed's game ended early: nothing to check
   const to = [...bordersOf(p, b)[0]][0], q = liveApply(mutable({ ...p, card: p.card.map((c, s) => (s ? c : -1)) }), b, { do: "card", card: "flood" }, d).position;
   const sent = liveApply(q, b, { do: "attack", to, pct: 50 }, d).position, a = sent.attacks.find((x) => x.by === 0 && x.to === to);
@@ -538,8 +627,8 @@ test("tiers: no rival attacks you during its tier's truce (Hard's is 20 seconds)
     const m = live({ rivals }, "pile " + rivals), b = liveBoardFor(m.position), d = chance(seedState("pile " + rivals)), t = RIVALS[rivals];
     let p = liveApply(m.position, b, m.legal()[0], d).position, first = -1, most = 0;
     // version 13: the land rush is slower (empty land costs 6), so the bots come for an idle player later; a landing that is
-    // spent in its own tick counts too
-    while (!p.over && p.alive[0] && p.tick < t.truce + 1600) {
+    // spent in its own tick counts too. Version 14: the curve slows a full pool, so a bot is full (and turns on a sitting player) later still
+    while (!p.over && p.alive[0] && p.tick < t.truce + 2400) {
       const r = liveApply(p, b, { do: "tick", n: 1 }, d);
       p = r.position;
       const on = p.attacks.filter((a) => a.to === 0).length;
@@ -602,16 +691,9 @@ test("truce: one neighbour at a time, kept by the rules for its span; attacks be
 });
 
 // ---- version 13: the arc (ARC in live.js; tools/inchtiers.mjs measures its length, its early leaders and its fairness) ----
-test("arc: empty land costs ARC.empty, growth from land and from saving is a whole square root, and The Ink Dries keeps its own numbers", () => {
-  const { p: q, b } = ticked({}, 4, "arc"), p = mutable(q), empty = b.dry.find((i) => p.owner[i] === N && !b.hill[i]);
-  p.ink[0] = INKS.findIndex((k) => k.id === "sepia");
+test("arc: empty land costs ARC.empty, and The Ink Dries keeps its own price", () => {
+  const { p: q, b } = ticked({ style: "classic" }, 4, "arc"), p = mutable(q), empty = b.dry.find((i) => p.owner[i] === N && !b.hill[i]);
   assert.equal(costOf(p, b, empty, 0), ARC.empty);
-  const root = (n) => { let r = 0; while ((r + 1) * (r + 1) <= n) r++; return r; };
-  for (const [land, troops] of [[1, 0], [9, 30], [100, 440], [1600, 6440], [2000, 100000]]) {
-    const x = { ...p, land: p.land.map((v, s) => (s ? v : land)), troops: p.troops.map((v, s) => (s ? v : troops)), places: [], mark: p.mark.map(() => N), wind: p.wind.map(() => 0) };
-    assert.equal(gainOf(x, 0), 1 + Math.floor(root(land * ARC.root) / 10) + Math.floor(root(troops * ARC.save) / 10), `${land} cells, ${troops} strength`);
-    assert.equal(gainOf({ ...x, dries: true }, 0), 1 + Math.floor(land / 10) + Math.floor(troops / 60), "The Ink Dries grows as it did");
-  }
   assert.equal(costOf({ ...p, dries: true, cap: p.troops.map(() => N) }, b, empty, 0), 2, "The Ink Dries' empty land still costs 2");
 });
 test("arc: the seal: before Age III the goal wins nothing; from it the goal wins; the last one left wins at any time; Custom without ages has no seal", () => {
@@ -642,6 +724,7 @@ test("arc: the bots band against a nation holding ARC.lead hundredths of the lan
   assert.equal(leaderOf(p), 3);
   assert.equal(leaderOf({ ...p, tick: agesOf(p)[2] }), N);
   assert.equal(leaderOf({ ...p, dries: true }), N);
+  assert.equal(leaderOf({ ...p, band: false }), N, "nor in the plain game");
 });
 test("fronts: each attack between two nations is drawn along the border it is fought over, attacker's cell then defender's, yours first, thinned", async () => {
   const { frontsOf } = await import("../site/inchfronts.js");

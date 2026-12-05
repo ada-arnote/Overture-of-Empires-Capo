@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink (working name). Each seat has one pool of strength. On your turn land cut off from
 // your home falls, your pool grows, and you pour part of it over a border, or wait.
-// That is the turn duel, played under Custom with the clock on turns. Traditional ("classic") and Capo ("ours", The Ink Dries) are
-// the real-time games in live.js.
+// That is the turn duel, played under Custom with the clock on turns. Traditional ("classic", the plain game) and Capo ("ours": The Ink
+// Dries, or the Ages on a Sprint, Standard or Long page clock, by the option `match`) are the real-time games in live.js.
 import { hexBoard, joined } from "../hex.js";
 import { canon, chance, seedState } from "../../core/index.js";
-import { LIVE_MAPS, PLACE_RATE, liveAllows, liveApply, liveBoardOf, liveMoves, liveSetup } from "./live.js";
+import { LIVE_MAPS, MATCHES, PLACE_RATE, liveAllows, liveApply, liveBoardOf, liveMoves, liveSetup } from "./live.js";
 
 const roller = (text) => chance(seedState(text));
 export const liveBoardFor = (p) => liveBoardOf(p, roller);
@@ -132,8 +132,10 @@ function advance(p, events, dice) {
 }
 
 export const inch = {
-  id: "inch", version: "13",
-  options: { style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3], normal: 2 }, map: { values: LIVE_MAPS, normal: "world" }, nations: { values: [8, 12, 20, 30, 50], normal: 20 }, cities: { values: [false, true], normal: false }, boats: { values: [false, true], normal: false }, rivals: { values: ["gentle", "even", "hard"], normal: "gentle" }, time: { values: [600, 800, 1800, 0], normal: 1800 }, ...LIVE_SWITCHES, ...SWITCHES,
+  id: "inch", version: "14",
+  options: { style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3], normal: 2 },
+    // Capo's two sets (version 14): The Ink Dries, or the Ages on one of its clocks (live.js MATCHES)
+    match: { values: ["dries", ...Object.keys(MATCHES)], normal: "dries" }, map: { values: LIVE_MAPS, normal: "world" }, nations: { values: [8, 12, 20, 30, 50], normal: 20 }, cities: { values: [false, true], normal: false }, boats: { values: [false, true], normal: false }, rivals: { values: ["gentle", "even", "hard"], normal: "gentle" }, time: { values: [600, 800, 1800, 0], normal: 1800 }, ...LIVE_SWITCHES, ...SWITCHES,
     // inchlive hook: two people in one real-time game, played live between two browsers. An open option, so a game for one keeps its options and fingerprint
     people: { check: (v) => v === 1 || v === 2, normal: 1 } },
 
