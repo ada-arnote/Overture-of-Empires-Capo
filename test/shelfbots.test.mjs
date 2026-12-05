@@ -16,9 +16,9 @@ import { FROZEN, shelfStale } from "../tools/manifest.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const page = (f) => readFileSync(path.join(root, "site", f), "utf8");
-// each game's newest shelf version, and the commit it was frozen from: v0.10.13, d5d1b62 for the versions ruling 165 replaced, 42e7ea0 for fable 9, 03fd0df for glass 7, or b44b069 for margins 3 and banners 10
-const WANT = { banners: "10", fable: "9", garden: "1", glass: "7", inch: "12", margins: "3", stacking: "3", tile: "1" };
-const FROM = (id) => ({ banners: "b44b069", glass: "03fd0df", fable: "42e7ea0", margins: "b44b069" })[id] || "v0.10.13", esc = (x) => x.replace(/[.]/g, "\$&");
+// each game's newest shelf version, and the commit it was frozen from: v0.10.13, d5d1b62 for the versions ruling 165 replaced, 42e7ea0 for fable 9, 03fd0df for glass 7, b44b069 for margins 3, or a3d7bcb for banners 11
+const WANT = { banners: "11", fable: "9", garden: "1", glass: "7", inch: "12", margins: "3", stacking: "3", tile: "1" };
+const FROM = (id) => ({ banners: "a3d7bcb", glass: "03fd0df", fable: "42e7ea0", margins: "b44b069" })[id] || "v0.10.13", esc = (x) => x.replace(/[.]/g, "\$&");
 // an old game for bots only: inch on turns (its real-time games have their bots inside the live engine, below)
 const optionsOf = (g) => (g.id === "inch" ? { style: "custom", live: false, seats: 3 } : { style: "classic", seats: g.options.seats.values[0] });
 
