@@ -37,7 +37,8 @@ const TRADITIONAL = {
   },
   // settle-and-trade games
   glass: {
-    glass: "ore", clay: "brick", salt: "lumber",
+    glass: "ore", clay: "brick", salt: "lumber", fleece: "wool", waste: "desert",
+    "toll plan": "knight", "works plan": "road building", "harvest plan": "year of plenty", "market plan": "monopoly", // Traditional's development cards (ruling 175)
     depot: "settlement", town: "city", route: "road",
     "toll gate": "robber", gate: "robber", "great road": "longest road", "toll warden": "largest army",
     plan: "development card", toll: "knight", seal: "victory point card",

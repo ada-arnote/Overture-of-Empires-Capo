@@ -81,7 +81,7 @@ test("take back stops at chance and at other seats' moves, and the game still re
 });
 
 test("take back stops at a drawn plan in Grain and Glass: the deck was shuffled at setup, so no dice change, but the card was seen", () => {
-  const m = createMatch(glass, { seed: "peek", options: { seats: 3, style: "classic" } }), dice = chance(seedState("bots/peek")), kinds = ["you", "you", "you"];
+  const m = createMatch(glass, { seed: "peek", options: { seats: 3, style: "custom" } }), dice = chance(seedState("bots/peek")), kinds = ["you", "you", "you"];
   while (m.turn !== null && !m.legal().some((x) => x.do === "plan")) m.play(choose(m.position, dice, "normal"));
   assert.ok(m.turn !== null, "a plan could be drawn at some point");
   const top = m.position.deck.at(-1);

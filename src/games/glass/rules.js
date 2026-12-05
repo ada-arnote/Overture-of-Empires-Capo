@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Grain and Glass (working name). Hexes yield goods when their number is rolled. Build routes from hex to hex,
 // depots and towns in the hexes they reach, trade, and race to a points total.
-// Traditional is the genre as it is played, on our own island, with our own goods, costs, cards and total: a raid roll
-// that spoils big hands and moves the toll gate, which takes a good; two awards; a lean opening; offers that stand,
-// at one for one or up to three for one, and one counter-offer to each.
-// Capo adds a market with falling prices and public charters. Custom is every switch by hand.
+// Traditional (rules version 8, ruling 175) is the original's own game on corners and edges, in corner.js: this file hands it
+// the work whenever a position says `corner`. Custom is every switch of the hex-centre game by hand; its normal switches are
+// what Traditional was until version 7 (a raid roll that spoils big hands and moves the toll gate, which takes a good; two
+// awards; a lean opening; offers that stand, at one for one or up to three for one, and one counter-offer to each).
+// Capo adds a market with falling prices and public charters.
 import { hexBoard, joined } from "../hex.js";
+import { LAYOUTS, cornerApply, cornerMoves, cornerPoints, setupCorner } from "./corner.js";
 
 export const NONE = -1, GOODS = ["Grain", "Glass", "Clay", "Salt"], WASTE = -1;
 export const COST = { route: [0, 0, 2, 2], depot: [2, 2, 2, 0], town: [0, 4, 0, 4], plan: [1, 2, 0, 2], ship: [0, 2, 0, 2], harbour: [2, 0, 4, 0] }; // a depot gathers from seven hexes, so things cost more
@@ -30,8 +32,8 @@ export const SWITCHES = {
   opening: { values: ["lean", "full"], normal: "lean" }, // the second depot starts you with one of each good beside it, or one for every hex
   spare: { values: [0, 2, 3], normal: 0 }, // the gentle gate: it takes nothing from a seat with this many points or fewer; 0: it takes from anyone
 };
+// Traditional is not a set of switches: it is the corner game (corner.js). Custom's normal switches are version 7's Traditional.
 const SETS = {
-  classic: () => ({ size: "medium", roll: "sum", goal: 10, market: "fixed", charters: false, gate: true, plans: true, offers: 2, limit: 40, actions: 99, order: "fixed", hand: 12, awards: true, opening: "lean", spare: 0 }),
   ours: () => ({ size: "small", roll: "high", goal: 14, market: "falling", charters: true, gate: false, plans: false, offers: 1, limit: 16, actions: 3, order: "fixed", hand: 0, awards: false, opening: "full", spare: 0 }),
 };
 export const EXPANSIONS = ["ships", "harbours", "seasons"];
@@ -39,7 +41,7 @@ const off = { values: [false, true], normal: false };
 
 // a small island grows by one ring at six seats, or its land would not fit inside the rim
 const radiusOf = (size, seats) => SIZES[size].radius + (size === "small" && seats > 5 ? 1 : 0);
-export const boardOf = (p) => hexBoard(radiusOf(p.rule.size, p.seats));
+export const boardOf = (p) => hexBoard(p.corner ? LAYOUTS[p.layout].radius : radiusOf(p.rule.size, p.seats));
 export const goalOf = (p) => p.rule.goal;
 const add = (a, b, k = 1) => a.map((v, i) => v + k * b[i]);
 export const canPay = (hand, cost) => hand.every((v, i) => v >= cost[i]);
@@ -51,6 +53,7 @@ export const raidRoll = (rule, [a, b]) => (rule.roll === "sum" ? a + b === 7 : a
 
 /** Points: depots, towns, seals, charters, two for joining two ports, two for each award held. */
 export function pointsOf(p, s) {
+  if (p.corner) return cornerPoints(p, s); // Traditional: settlements, cities, the two awards and the point cards held
   let n = p.seals[s] + 2 * p.charted[s] + (p.road === s ? 2 : 0) + (p.warden === s ? 2 : 0);
   p.depot.forEach((o, i) => { if (o === s) n += p.town[i] ? 2 : 1; });
   if (p.rule.charters && joinedPorts(p, s)) n += 2;
@@ -264,14 +267,15 @@ function island(rule, dice, seats) {
 }
 
 export const glass = {
-  id: "glass", version: "7",
-  /** A plan comes off a deck shuffled at setup, with no dice thrown: once seen, it is not taken back. */
-  draws: (m) => m.do === "plan",
+  id: "glass", version: "8",
+  /** A plan (or, in Traditional, a development card) comes off a deck shuffled at setup, with no dice thrown: once seen, it is not taken back. */
+  draws: (m) => m.do === "plan" || m.do === "card",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 3 },
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
   },
   setup(o, dice) {
+    if (o.style === "classic") return setupCorner(o, dice);
     const rule = SETS[o.style] ? SETS[o.style](o) : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]]));
     const isle = island(rule, dice, o.seats), first = dice.below(o.seats), n = isle.land.length, zero = () => Array(n).fill(0);
     const p = { style: o.style, classic: o.style !== "ours", rule, seats: o.seats, ...isle, gate: rule.gate ? isle.gate : NONE, ships: o.ships, harbours: o.harbours,
@@ -285,6 +289,7 @@ export const glass = {
   turn: (p) => (p.over ? null : p.seat),
 
   moves(p) {
+    if (p.corner) return cornerMoves(p);
     const s = p.seat, h = p.hands[s], out = [];
     if (p.phase === "answer") { // the asked player answers for themselves, or counters once: the same good, for another of theirs or on other terms
       const a = p.ask;
@@ -333,6 +338,7 @@ export const glass = {
   },
 
   apply(before, m, dice) {
+    if (before.corner) return cornerApply(before, m, dice);
     const p = copy(before), s = p.seat, events = [];
     const spend = (cost) => { p.hands[s] = add(p.hands[s], cost, -1); };
     if (m.do === "depot") {

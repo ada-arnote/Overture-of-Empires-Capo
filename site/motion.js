@@ -561,7 +561,7 @@ const PLANS = {
         // the count at each player's card goes up as each good lands, and ends on everything gathered (more than were drawn, on a big harvest)
         for (const [s, list] of per) {
           list.sort((a, c) => a[0] - c[0]);
-          const run = [0, 0, 0, 0], t0 = list[0][0], steps = list.map(([t, good]) => { run[good]++; return [t - t0, sum(run, "+")]; });
+          const run = (names.length ? names : [0, 0, 0, 0]).map(() => 0), t0 = list[0][0], steps = list.map(([t, good]) => { run[good]++; return [t - t0, sum(run, "+")]; });
           steps[steps.length - 1][1] = sum(e.got[s], "+");
           layer.add(crop(counter(card(b, s, true), { steps, ms: steps[steps.length - 1][0] + Math.round(1500 * f) })), t0);
         }

@@ -15,8 +15,11 @@ import { settings } from "./shell.js";
 import { countsOf as rollCounts, recordOf as rollRecord } from "../src/games/glass/rolls.js";
 import { SPREAD_NOTE, checkOf, chiText } from "../src/games/rolls.js";
 import { hush, hushed, noteOffers, offerBook, offerCard, quietOffer, seenGood, viewerOf, yieldFlights } from "./glassview.js";
+// p84 (ruling 175): Traditional on corners and edges, rules version 8, drawn and played by its own half of the table
+import { WARES } from "../src/games/glass/corner.js";
+import { cornerFlights, cornerTable, seenPoints } from "./glasscorner.js";
 
-const SEA = [70, 116, 140], TILE = [[226, 196, 96], [176, 206, 214], [196, 120, 82], [228, 226, 214]], WASTEG = [150, 140, 120];
+const SEA = [70, 116, 140], TILE = [[226, 196, 96], [176, 206, 214], [196, 120, 82], [228, 226, 214], [168, 196, 120]], WASTEG = [150, 140, 120];
 /** styles hook: the goods' colours in the style worn (Traditional gives the genre's own), for the hexes, the key and the hand alike. Looks only. */
 const worn = () => { try { return localStorage.getItem(STYLE_KEY); } catch { return null; } }, tiles = (st = worn()) => groundOf(st, "glass", "goods", TILE);
 /** styles hook: the goods' symbols in a style (Traditional: a rock on ore and a tree on lumber), or null for our own. Looks only. */
@@ -52,7 +55,7 @@ const nameOf = (p, i) => { const [q, r] = boardOf(p).cells[i], R = boardOf(p).ra
 // where the Traditional rules come from: the last line of How to play under them (as The Island Fable says it)
 const INSPIRED = "Traditional rules are inspired by Catan. Not affiliated with or endorsed by its makers. Our own island, names and art.";
 /** The goods key at the foot of the board (src/map/glyphs.js legend) in the skin's words, as the panel says them: the skin may change after the board is made. */
-const keyWords = () => document.querySelectorAll(".board-key > span").forEach((row, k) => { const n = row.lastElementChild; if (n && GOODS[k] && n.textContent !== skinned(GOODS[k])) n.textContent = skinned(GOODS[k]); });
+const keyWords = (names = GOODS) => document.querySelectorAll(".board-key > span").forEach((row, k) => { const n = row.lastElementChild; if (n && names[k] && n.textContent !== skinned(names[k])) n.textContent = skinned(names[k]); });
 const costText = (c) => c.flatMap((n, k) => (n ? [`${n} ${GOODS[k]}`] : [])).join(", ");
 /** The builds this game has, and what a hand still lacks for one. */
 const buildsOf = (p) => Object.keys(BUILDS).filter((k) => (k === "harbour" ? p.harbours : k !== "plan" || (p.rule.plans && p.deck.length)));
@@ -183,14 +186,15 @@ function card(T) {
   const key = document.querySelector(".board-key"); // the board's goods key, at the foot of the stage (hexboard.js)
   if (key) key.style.marginLeft = "";
   if (costs.hidden) { rolls.hidden = true; return; }
-  costs.replaceChildren(el("h2", "Costs"), ...buildsOf(p).map((k) => {
+  if (p.corner) costs.replaceChildren(el("h2", "Costs"), ...C.costRows(p, me)); // p84: Traditional's builds, pieces left and bank rates
+  else costs.replaceChildren(el("h2", "Costs"), ...buildsOf(p).map((k) => {
     const short = p.phase === "open" ? "" : missing(p.hands[me], k), row = el("p", undefined, short ? "short" : ""); // the opening is free
     row.append(el("b", BUILDS[k][0]), `${BUILDS[k][1] ? `, ${BUILDS[k][1]}` : ""}: ${costText(COST[k])}`, ...(short ? [el("small", `Missing ${short}`)] : []));
     return row;
   }));
   const bank = el("p"), seats = $("seats").getBoundingClientRect(), over = () => { const a = costs.getBoundingClientRect(); return a.height && seats.height && a.bottom + 8 > seats.top; };
-  bank.append(el("b", "Bank"), `: ${GOODS.map((g, k) => `${rateOf(p, me, k)} ${g}`).join(", ")} for 1`);
-  if (p.rule.market === "fixed" && p.phase !== "open") costs.append(bank);
+  if (!p.corner) bank.append(el("b", "Bank"), `: ${GOODS.map((g, k) => `${rateOf(p, me, k)} ${g}`).join(", ")} for 1`);
+  if (!p.corner && p.rule.market === "fixed" && p.phase !== "open") costs.append(bank);
   if (over()) bank.remove(); // a short screen: the trade desk shows the rates too
   if (over()) costs.hidden = true; // many seats on a short screen: the greyed builds in the move panel say the same
   // the rolls so far, under the seats where there is room; always a press away under Rolls
@@ -237,7 +241,7 @@ function ledger(T) {
       grid(["Single dice", "1", "2", "3", "4", "5", "6", "Fair dice, each", "Spread"], c.seats.flatMap((x, s) => (x.faces.n ? [[NAMES[s], ...x.faces.counts, fair(x.faces.fair), WORD[x.faces.spread.word]]] : [])), "Each player's single dice against fair dice"),
       el("p", SPREAD_NOTE));
   }
-  table.append(tr(["Gathered", ...GOODS, "All"], "th"), ...p.gained.map((g, s) => tr([NAMES[s], ...g, total(g)])));
+  table.append(tr(["Gathered", ...(p.corner ? WARES : GOODS), "All"], "th"), ...p.gained.map((g, s) => tr([NAMES[s], ...g, total(g)])));
   table.setAttribute("aria-label", "Goods gathered from the harvest");
   wrap.append(table);
   body.append(el("h3", "Goods"), el("p", "Goods each player has gathered from the harvest. Trades, plans and the toll gate are not counted."), wrap);
@@ -291,18 +295,22 @@ const LESSON = {
 };
 
 // The points to win, read from the rules and never written by hand: each rule set's, and the first lesson's.
+/** p84: the Rolls button, which both halves of the table show among the counts. */
+const tallyOf = (T) => { const b = el("button", "Rolls"); b.type = "button"; b.id = "tally"; b.title = skinned("Rolls and goods (L)"); b.onclick = () => ledger(T); return b; };
+const C = cornerTable({ tiles, marks, worn, groundOf, tally: tallyOf });
 const GOALS = Object.fromEntries(["classic", "ours"].map((style) => [style, createMatch(glass, { options: { style } }).position.rule.goal]));
 const tag = document.querySelector("#title .tag");
 if (tag) tag.textContent = skinned(`A settle-and-trade game. Roll for goods, build, trade, and race to the points: ${GOALS.classic} in Traditional, ${GOALS.ours} in Capo's own rules. The short first lesson plays to ${LESSON.options.goal}.`);
 
 createTable({
   game: glass, key: "glass", title: "Grain and Glass", won: "The island's trade is yours.", outOf: () => false /* nobody is knocked out of a trading game */, seats: [2, 3, 4, 5, 6], normal: 3, lengths: [], pace: () => 420,
-  unit: "Points", cellsOf: pointsOf, goalOf, nameOf, landOf: (p) => goalOf(p) + 3, choose, thinking, lesson: LESSON,
+  // p84: Traditional's seals stay hidden until the end
+  unit: "Points", cellsOf: (p, s) => (p.corner ? seenPoints(p, s) : pointsOf(p, s)), goalOf, nameOf, landOf: (p) => goalOf(p) + 3, choose, thinking, lesson: LESSON,
   dock: true, // the move panel: one scrolling part, its end row below it (table.js)
   stands: "That move stands: a roll, a draw or a steal, once seen, is not taken back.", // take back stops here (table.js)
   roundText: (p, wide = innerWidth > 820) => (p.over ? null : `Round ${p.round}${p.classic ? "" : `${wide ? " of " : "/"}${p.rounds}`}, ${goalOf(p)}${wide ? " points" : ""} to win`), // the goal in view all game
   about: {
-    classic: "Traditional: inspired by Catan.\nThe settle-and-trade rules as players know them: hexes yield goods when their number is rolled, you build routes, depots and towns, trade with the bank and the other players, buy cards, and race to 10 points. A 7 spoils big hands and sends the toll gate to block a hex and take a good; the Great Road and the Toll Warden are worth 2 points to whoever leads; two free depots and routes to start, in order and back; offers can stay open. Ours: depots and towns stand in hexes and gather from the hexes beside them, our own goods, costs and plans, and the first player drawn by dice.\nNot affiliated with or endorsed by its makers. Our own island, names and art.",
+    classic: "Traditional: inspired by Catan.\nThe settle-and-trade rules as players know them, on corners and edges: 19 hexes in a frame of sea, five goods, depots and towns on the corners where hexes meet and routes on the edges, the original's costs, pieces, bank and 25 plans, harbours on the coast, a 7 that halves hands over 7 and moves the toll gate, the Great Road at 5 and the Toll Warden at 3 toll plans, and 10 points to win. Ours: our own island dealt at random, names and art, one-good trade offers, three a turn.\nNot affiliated with or endorsed by its makers. Our own island, names and art.",
     custom: "Custom: your own rules.\nSet every rule yourself: the island, the harvest roll, the points to win, the market, charters, the toll gate, plans, spoilage, awards, the opening, trade offers, actions a turn and the number of rounds. Add any expansions on top.",
     ours: "Capo: our own variation.\nA smaller island where the higher of two dice is the number and doubles pay double. A market with coin and prices that fall as you sell, public charters worth points, joining two ports scores, three actions a turn, and 14 points to win.",
     coda: "Coda: legacy campaigns, coming soon.\nPlay a run of games where each one changes the next: the map, the rules and the pieces carry the marks of what happened. Start from a premade legacy story, one shared by other players, or design your own with an AI assistant. Campaigns can always be played on without AI.",
@@ -325,8 +333,9 @@ createTable({
     { key: "limit", label: "Rounds", normal: SWITCHES.limit.normal, values: [[12, "12"], [16, "16"], [24, "24"], [40, "40"]] },
   ],
   expansions: EXPANSIONS.map((key) => ({ key, label: { ships: "Ships", harbours: "Harbours", seasons: "Seasons" }[key], note: { ships: "Routes may cross the sea beside the coast, for 2 Glass and 2 Salt.", harbours: "Build a harbour on a coastal depot: swap 2 of anything for 1.", seasons: "Each round may bring plenty of one good (one each), a drought (each loses one of it), or fair trade (better rates and prices)." }[key] })),
-  stats: (p, s) => [["Goods", p.hands[s].reduce((n, v) => n + v, 0)], p.rule.market === "falling" ? ["Coin", p.coin[s]] : ["Plans", p.held[s].length], ...(p.rule.awards ? [["Awards", Object.keys(AWARDS).filter((k) => p[k] === s).map((k) => AWARDS[k]).join(", ") || "None"]] : []), ...(p.over ? [["Gathered", total(p.gained[s])]] : [])],
+  stats: (p, s) => (p.corner ? C.stats(p, s) : [["Goods", p.hands[s].reduce((n, v) => n + v, 0)], p.rule.market === "falling" ? ["Coin", p.coin[s]] : ["Plans", p.held[s].length], ...(p.rule.awards ? [["Awards", Object.keys(AWARDS).filter((k) => p[k] === s).map((k) => AWARDS[k]).join(", ") || "None"]] : []), ...(p.over ? [["Gathered", total(p.gained[s])]] : [])]),
   line(e, p) {
+    if (p.corner) return C.line(e, p, viewer);
     const who = NAMES[e.seat], at = (i) => nameOf(p, i);
     if (e.kind === "roll") return `${who} rolls ${e.dice[0]} and ${e.dice[1]}: ${e.n}${e.raid ? `, a raid roll${p.rule.gate ? ": the toll gate moves" : ""}` : ""}.`;
     if (e.kind === "harvest") {
@@ -357,6 +366,13 @@ createTable({
   },
   order: (events) => events.flatMap((e) => (e.at !== undefined && ["depot", "town", "route"].includes(e.kind) ? [e.at] : [])),
   board(T, stage) {
+    if (T.match.position.corner) { // p84: Traditional's board of corners and edges
+      document.body.classList.remove("atlas");
+      card(T);
+      viewer = T.demo ? -1 : viewerOf(T.kinds, T.solo());
+      T.motionHints = { near: (i) => boardOf(T.match.position).near[i], flights: cornerFlights, goods: WARES, tile: tiles(), say: skinned, points: (q, s) => seenPoints(q, s), sees: (e) => seenGood(e, viewer) };
+      return C.board(T, stage);
+    }
     const p = T.match.position, b = boardOf(p), sea = b.cells.map((_, i) => !p.land[i]), none = b.cells.map(() => false), picture = hexPicture(b.cells, none, sea);
     const sides = seaward(p, picture);
     document.body.classList.remove("atlas");
@@ -386,6 +402,7 @@ createTable({
     });
   },
   panel(T) {
+    if (T.match.position.corner) { keyWords(WARES); card(T); return C.panel(T); }
     keyWords();
     const p = T.match.position, all = legal(T), s = p.seat, h = p.hands[s], kinds = [...new Set(all.filter((m) => m.do !== "end").map(kindOf))];
     // an answer asked of you in your own turn (a counter to your offer) puts the build tabs aside; after it, the tab you had comes back
@@ -487,8 +504,8 @@ createTable({
     T.board.light(list.filter((x) => x.at !== undefined).map((x) => x.at), { aim: m?.at ?? -1 });
     if (kind !== seenKind) { seenKind = kind; [$("desk"), $("wheres")].find((e) => !e.hidden)?.scrollIntoView({ block: "nearest" }); } // a new choice brings its rows into view, clear of the row below
   },
-  listing: (T) => { const p = T.match.position; return { head: ["Hex", "Gives", "In 36 rolls", "Port", "Built"], rows: p.land.map((l, i) => i).filter((i) => p.land[i]).map((i) => [nameOf(p, i), yieldOf(p, i) || "waste", pips(p, i), p.port[i] === NONE ? "" : portText(p.port[i]), [p.depot[i] !== NONE && `${NAMES[p.depot[i]]}'s ${p.town[i] ? "town" : "depot"}`, p.route[i].length && `routes: ${p.route[i].map((s) => NAMES[s]).join(", ")}`, p.gate === i && "the toll gate"].filter(Boolean).join("; ")]) }; },
-  changed: (T) => { where = null; card(T); },
+  listing: (T) => { if (T.match.position.corner) return C.listing(T); const p = T.match.position; return { head: ["Hex", "Gives", "In 36 rolls", "Port", "Built"], rows: p.land.map((l, i) => i).filter((i) => p.land[i]).map((i) => [nameOf(p, i), yieldOf(p, i) || "waste", pips(p, i), p.port[i] === NONE ? "" : portText(p.port[i]), [p.depot[i] !== NONE && `${NAMES[p.depot[i]]}'s ${p.town[i] ? "town" : "depot"}`, p.route[i].length && `routes: ${p.route[i].map((s) => NAMES[s]).join(", ")}`, p.gate === i && "the toll gate"].filter(Boolean).join("; ")]) }; },
+  changed: (T) => { where = null; C.changed(); card(T); },
   // p60: answering an offer in another's turn is not your turn: the banner waits. Trades between others, and repeated offers to
   // you, go to the log only. A new offer card takes the keyboard.
   answering: (p) => p.phase === "answer",
@@ -501,6 +518,7 @@ createTable({
     viewer = viewerOf(T.kinds, T.solo());
     noteOffers(book, events, p.round, viewer);
     if (me < 0) return;
+    if (p.corner) { const said = C.seenSay(T, events, me), rolled = events.some((e) => e.kind === "harvest"); if (said.length) setTimeout(() => toast(said.join(" ")), rolled && moving(T) ? 1500 : 0); return; }
     for (const e of events) {
       if (e.kind === "harvest" && e.got.some((g) => g.some((v) => v))) { // the summary line: your goods first, then the others'
         const others = e.got.flatMap((g, s) => (s !== me && g.some((v) => v) ? [`${NAMES[s]} gets ${costText(g)}.`] : []));
@@ -518,11 +536,12 @@ createTable({
   keys(T, k, e) {
     if (k === "e") $("end").click();
     else if (k === "l" && T.match.position.roll) ledger(T);
+    else if (k === "t" && T.match.position.corner && !$("sources").hidden) { C.kind("trade"); T.refresh(); }
     else if (k === "t" && !$("sources").hidden && legal(T).some((m) => kindOf(m) === "trade")) { kind = "trade"; where = null; T.refresh(); }
     else if (k === "enter" && $("wheres").contains(document.activeElement) && document.activeElement.matches("[role=radio]")) { e.preventDefault(); document.activeElement.click(); if (!$("do").disabled) $("do").click(); } // Enter on a place chooses it and acts
     else if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.id !== "do")) { e.preventDefault(); $("do").click(); }
   },
-  rules: (classic, p) => { const r = p?.rule || Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])); return [ // before a game: Traditional's
+  rules: (classic, p) => { if (p ? p.corner : classic) return [...C.rules(p), ...(classic ? [INSPIRED] : [])]; const r = p?.rule || Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])); return [ // before a game: Traditional's
     `The first to ${r.goal} points wins. A depot is worth 1, a town 2, each award 2, a seal 1.`,
     "Each turn begins with a roll. Every hex showing that number gives one of its good to each depot on it or beside it. A town takes two from its own hex, and one from each hex beside it. A dark hex gives nothing.",
     `Build: a route (${costText(COST.route)}) on a hex beside your routes or depots; a depot (${costText(COST.depot)}) on a hex your routes reach, with no depot on it or beside it; a town (${costText(COST.town)}) in place of a depot.`,

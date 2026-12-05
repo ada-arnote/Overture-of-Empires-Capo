@@ -3,8 +3,9 @@
 // spoilage line, send the toll gate where it hurts the leader most, chase the awards when they are close, and leave an
 // offer standing when nobody takes one now. A bot trades only when the swap brings its next build closer (or is plain
 // profit), never with a seat about to win, counters once when it wants the good but not the terms, draws a plan when
-// the price is goods it can spare, and keeps a harvest plan until it finishes a build.
+// the price is goods it can spare, and keeps a harvest plan until it finishes a build. Traditional's bots are in cornerbot.js.
 import { steps } from "../areas.js";
+import { cornerThinking } from "./cornerbot.js";
 import { AWARD, COST, NONE, WASTE, answer, boardOf, canPay, depotSpots, glass, harvestOf, pointsOf, rateOf, roadOf, routeSpots, total } from "./rules.js";
 
 export const TIERS = ["random", "easy", "normal"];
@@ -151,6 +152,7 @@ function* plan(p, dice, tier) {
 }
 
 export function* thinking(p, dice, tier = "normal") {
+  if (p.corner) return yield* cornerThinking(p, dice, tier); // Traditional, on corners and edges (cornerbot.js)
   // a bot answers an offer now and never leaves one open. The easy bot answers by the plain rule; the full bot by what
   // its next build needs, and names other terms once when it wants the good: another good of its own, or two for one from the leader.
   if (p.phase === "answer") {
