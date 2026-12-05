@@ -68,10 +68,23 @@ import { theName } from "../src/story/names.js";
 // depth hook: with no AI, the council, counsel and chats by rule (src/story/lives.js, src/story/rulestalk.js; rules version 7)
 import { rulesAsk, rulesCouncil } from "../src/story/lives.js";
 import { rulesChat } from "../src/story/rulestalk.js";
+// stage hook (ruling 166.5): Now playing in the desktop app; the card's line, and hidden, shown and close (site/stagelink.js)
+import { onStage, stageHidden, tellStage } from "./stagelink.js";
+// look hook (ruling 166): in the desktop app the launcher's look draws Capo's bars, sheets and dialogs, never the map (site/tablelook.js)
+import { startTableLook } from "./tablelook.js";
+// screen hook (capo-improve.md 4 and 1.1): "Needs your answer", the card's line, the map held while hidden, "Who would come" (site/capostage.js)
+import { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount, stageLine, whoWouldCome } from "./capostage.js";
+import { cardOf as eventCardOf, fillCard } from "../src/story/events.js";
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } from "../src/story/branches.js";
 
 const KEEP = "capo-game-1";
+// look hook: painted before anything is drawn; on the website it does nothing. The map is a board and keeps its own style, so
+// "Table cloth follows the look" never reaches it (ruling 166.2): Capo has no cloth round its map to give.
+startTableLook({ bridge, skin: () => false });
+// story rules 12 hook (lane A): "Who would come" reads callAnswer from here. At merge: import { callAnswer } from
+// "../src/story/allies.js" and set ALLIES = { callAnswer }. Until then each partner reads "Not called", as the rules stand.
+const ALLIES = {};
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text, on, cls = "plain") => { const b = el("button", text, cls); b.type = "button"; b.onclick = on; return b; };
@@ -479,6 +492,7 @@ const STEPS = [["scenario", "Scenario"], ["country", "Country"], ["you", "You"],
 function startScreen() {
   draft = draft || { step: "scenario", scenario: firstId(), kind: "map", country: null, own: { name: "", code: "", colour: PALETTE[0], history: "", provinces: new Set() }, mode: "nation", character: blankCharacter(), fill: null, seeds: {} };
   stage();
+  if (!state) tellStage({ ...stageLine(null), line: said(stageLine(null).line) }); // stage hook: no game yet
   const box = $("start-box"), pills = el("div", undefined, "row"), at = STEPS.findIndex(([k]) => k === draft.step);
   // while picking on the map, the wizard shrinks to a bar so the map can be tapped, even on a phone
   $("start").classList.toggle("min", !!draft.picking);
@@ -748,7 +762,48 @@ function topBar() {
   const menu = button("", () => open(sheet === "game" ? null : "game"), "plain menu"); menu.append(icon("menu"), el("span", "Menu")); menu.setAttribute("aria-label", "Game menu: saves, scenarios and the AI"); menu.setAttribute("aria-expanded", String(sheet === "game")); menu.title = "Game menu";
   const amb = ambitionChip(X); /* keyless hook: the ambition and how far along */
   if (amb.classList.contains("ask")) amb.onclick = toAmbition; // straight to the choices
-  top.replaceChildren(who, amb, el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
+  const asks = button("", () => open(sheet === "actions" ? null : "actions"), "plain needs"); // screen hook: how many matters wait, on the band
+  top.replaceChildren(who, amb, asks, el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
+  markNeeds();
+}
+
+// ---- screen hook (capo-improve.md 4): one "Needs your answer" list, its count on the band, and the Now playing card's line ----
+const offerWords = (k) => (k === "peace" ? "peace" : k === "pact" ? "a pact of non-aggression" : treatyName(k));
+const needs = () => (state ? needsAnswer(state, { name, place: (id) => world.provinces.get(id)?.name || id, what: offerWords, date: fmtDate, seats: seatsFor(state),
+  card: (ev) => { const c = eventCardOf(ev.id); return c ? fillCard(c.title, ev.x, geo(), state) : ""; } }) : []);
+/** The band's count and the card's line, as the game stands now. */
+function markNeeds() {
+  const n = state ? openCount(needs()) : 0, chip = $("top").querySelector("button.needs");
+  if (chip) { chip.hidden = !n; chip.textContent = `${n} to answer`; chip.setAttribute("aria-label", said(countWords(n))); chip.title = said(countWords(n)); }
+  tellStage({ ...stageLine(state, { name, open: n, calling: !!calling }), line: said(stageLine(state, { name, open: n, calling: !!calling }).line) });
+}
+// where each kind of matter is answered on its sheet: the heading of its card there
+const ANSWERED_AT = { call: "A call to arms", demand: "A demand on you", tribute: "A demand for tribute", incident: "A border incident", offer: "Offers to you" };
+/** The list at the top of the drawer: each row opens the sheet that answers it, at the place it is answered. Null when none waits. */
+function needsBox() {
+  const rows = needs();
+  if (!rows.length) return null;
+  const box = el("section", undefined, "needs"), n = openCount(rows), h = el("h3", "Needs your answer"), list = el("ul", undefined, "list");
+  h.append(" ", el("span", String(n), "count"));
+  box.setAttribute("aria-label", said(countWords(n)));
+  list.append(...rows.map((r) => {
+    const li = el("li", undefined, r.done ? "done" : ""), b = button("", () => goAnswer(r), "plain");
+    b.append(el("span", r.text, "what"), el("small", r.sub), el("span", r.done ? "Answered" : r.tag, "tag"));
+    b.setAttribute("aria-label", `${r.text}. ${r.sub}. ${r.done ? "Answered, and can be changed" : r.tag}.`);
+    li.append(b);
+    return li;
+  }));
+  box.append(h, list);
+  return box;
+}
+function goAnswer(r) {
+  if (r.tab) ledgerTab = r.tab;
+  open(r.sheet);
+  const box = $("sheet"), at = r.kind === "card" ? box.querySelector(".eventcard h3") : r.kind === "owed" ? box.querySelector(".eventcard.owed h3") : [...box.querySelectorAll("h3")].find((x) => x.textContent === ANSWERED_AT[r.kind]);
+  if (!at) return;
+  at.style.scrollMarginTop = `${box.querySelector(".head")?.offsetHeight || 0}px`;
+  at.scrollIntoView({ block: "start" });
+  land(at);
 }
 
 const DOCK = [["actions", "Actions"], ["chats", "Chats"], ["ledger", "Ledger"], ["advisors", "Advisors"], ["master", "Game Master"]];
@@ -776,11 +831,18 @@ function open(which) {
   box.replaceChildren();
   ({ actions, chats, ledger, advisors, master, game: gameSheet, shelf: shelfSheet, ...moreSheets(X) }[which])(box); // shelf hook: shelfSheet // features hook: the country sheet and the scene
   if (which === "actions") { box.prepend(...notices(X), ...eventNotice(X), ...pressNotices(X)); for (const b of box.querySelectorAll("button")) if (b.textContent === "Choose an ambition") b.onclick = toAmbition; } // features hook: a converted game's note, a demand on you, the ambition nudge; keyless hook: a border incident, a call to arms
+  if (which === "actions" && state.owed && (!state.event || Number.isInteger(state.event.pick))) { // cards hook (lane B, story rules 12): a turn of several months may owe a second card, offered once the first is answered
+    const owed = eventNotice({ ...X, g: () => ({ ...state, event: state.owed }) }), first = box.querySelector(".eventcard");
+    for (const e of owed) e.classList?.add("owed");
+    if (first) first.after(...owed); else box.prepend(...owed);
+  }
+  if (state && which !== "game" && which !== "shelf") { const n = needsBox(); if (n) box.prepend(n); } // screen hook: one list at the top of the drawer
   const head = el("div", undefined, "head"), title = box.querySelector("h2"), shut = button("", () => open(null), "ic");
   shut.append(icon("close")); shut.setAttribute("aria-label", "Close");
   head.append(title || el("h2", ""), shut); box.prepend(head);
   box.classList.add("open");
   if (was !== which) land(head.firstChild);
+  if (state) markNeeds(); // an answer given on a sheet changes the count
 }
 
 /** Choose an ambition: the country sheet, scrolled to its choices, with the first one in hand. */
@@ -1455,7 +1517,7 @@ function card(p) {
   if (state && owner !== state.player) rows.push(el("div", undefined, "row")), rows[rows.length - 1].append(button(`Talk to ${name(owner)}`, () => open("chats")));
   if (state && state.mode !== "citizen" && owner !== state.player) rows.push(warsOf(state, state.player).includes(owner) ? attackBox(p) : dimBox(owner, X) || treatyBox(owner)); // features hook: dimBox
   if (state) rows.push(...cardExtras(p, X)); // features hook: terrain, what you know, a demand, pacts
-  if (state) rows.push(...warCard(p, X)); // keyless hook: declare a war or join one, with the cause, the sides and the odds
+  if (state) { const w = warCard(p, X); rows.push(...w); if (w.length && !warsOf(state, state.player).includes(owner)) rows.push(comeBox(owner)); } // keyless hook: declare a war or join one, with the cause, the sides and the odds; screen hook: who would come
   { const m = state && missionBox(owner, X, () => card(p)); if (m) rows.push(m); } // phase 4 hook: send someone
   const shut = button("", shutCard, "ic shut"); shut.append(icon("close")); shut.setAttribute("aria-label", "Close the card");
   box.replaceChildren(shut, ...rows);
@@ -1470,7 +1532,7 @@ function order(o) {
   const old = (state.orders || []).find((x) => x.verb === o.verb && x.target === o.target);
   state.actions = [...(state.actions || []).filter((x) => x !== old?.text), o.text];
   state.orders = [...(state.orders || []).filter((x) => x !== old), o];
-  save(); note("card"); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions"); // session log hook
+  save(); note("card"); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions"); else markNeeds(); // session log hook; screen hook: an offer accepted, a call joined
 }
 const answer = (c, kind) => treatyAnswer(state, state.player, c, kind, (x) => strengthOf(state, geo(), x));
 const stand = (c) => relWord(relOf(state, state.player, c)); // beta-1 review: a word, not a score
@@ -1480,6 +1542,19 @@ function treatyBox(c) {
   for (const k of Object.keys(NEED)) if (k !== has) row.append(button(`${k[0].toUpperCase()}${k.slice(1)}: would ${answer(c, k).ok ? "agree" : "refuse"}`, () => order({ text: `Propose ${treatyName(k)} to ${name(c)} (${c}).`, verb: "TREATY", target: c, detail: k })));
   const next = Object.keys(NEED).find((k) => k !== has && !answer(c, k).ok) || "alliance"; // the first treaty it would refuse is the one worth explaining
   box.append(el("h3", "Treaties"), el("p", `Relations: ${stand(c)}. ${answerWords(answer(c, next), { who: name(c), what: treatyName(next), asker: name(state.player), name })} Each treaty asks for warmer relations than the one before.`, "note"), row, ...treatyMeans(c, X)); // keyless hook: what a treaty does
+  return box;
+}
+
+/** "Who would come" (story rules 12, ruling 181 point 1): each partner pledged to you, yes or no with the sum, in a war with enemy. */
+function comeBox(enemy) {
+  const c = whoWouldCome(state, geo(), state.player, enemy, ALLIES), box = el("div", undefined, "come"), list = el("ul", undefined, "list");
+  list.append(...c.rows.map((r) => {
+    const [who, word, sum] = comeRow(r, name), li = el("li", undefined, r.ok === true ? "yes" : r.ok === false ? "no" : "news"), sp = el("span");
+    sp.append(el("b", `${who}: ${word}.`), " ", el("small", sum));
+    li.append(sp);
+    return li;
+  }));
+  box.append(el("h3", "Who would come"), ...(c.rows.length ? [list] : []), el("p", comeNote(c, name), "note"));
   return box;
 }
 
@@ -1495,6 +1570,7 @@ function attackBox(p) {
   who.onchange = () => { attackPick.seat = who.value; card(p); }; how.onchange = () => { attackPick.approach = how.value; card(p); };
   const foe = ownerOf(p.id), ans = peaceAnswer(state, state.player, foe), offered = state.offers.some((o) => o.from === foe && o.kind === "peace"), talks = el("div", undefined, "row");
   if (!offered) talks.append(button(`Peace: would ${ans.ok ? "agree" : "refuse"}`, () => order({ text: `Propose peace to ${name(foe)} (${foe}).`, verb: "PEACE", target: foe, detail: "" })));
+  box.append(comeBox(foe)); // screen hook: who would come, were they called
   box.append(el("h3", "Peace"), el("p", offered ? `${name(foe)} has offered peace: answer it under Actions.` : `Its answer, by the rules: ${ans.why}. Each side would keep the land it holds, and a truce of two years follows.`, "note"), talks);
   const a = attackPlan(state, geo(), state.player, p.id, attackPick, turnAttacks());
   if (!a.ok) { box.append(el("p", `${a.why.replace(/^attack on [^:]+ refused: /, "Cannot attack: ")}.`, "note")); return box; }
@@ -1509,6 +1585,8 @@ function attackBox(p) {
   return box;
 }
 
+/** The game is out of sight: the launcher's menus are over it, or the window is hidden. */
+const hiddenNow = () => stageHidden() || document.hidden;
 async function start() {
   // session log hook: the switch is read once; the page, Why opened under the Ledger, and an error the page could not handle
   sessionNoter({ b: bridge }).then((f) => { note = f; note("page"); }, () => {});
@@ -1519,14 +1597,17 @@ async function start() {
   const kept = load();
   // presets hook: a kept game opens on its own world; anything else starts on the real one
   try { if (!(await enter(kept?.state?.world))) await enter(); } catch (e) { note("error"); toast(`${e.message} Capo needs its web address, not a file opened by double-click.`); return; }
-  map = worldMap($("map"), world, { owner: ownerOf, name, colour: viewColour, pick: card, picked: () => picked, mine: () => state?.player, tint: (id) => viewTint(view, X, id), // features hook: tint
+  map = holdWhileHidden(worldMap($("map"), world, { owner: ownerOf, name, colour: viewColour, pick: card, picked: () => picked, mine: () => state?.player, tint: (id) => viewTint(view, X, id), // features hook: tint
     landTint: (base) => Math.max(base, 0.78), // beta-1 review S5: on the lit map each owner's colour lies clearly over the land, in every view
     year: () => (state ? Number(String(state.date).slice(0, 4)) : 9999), // figures hook: the era of the sculpted ships
     // 3D hook: fronts as lines, and capitals, armies, fleets, air wings and commanders as pieces, all read off the state
     wars: () => (state ? state.wars.map((w) => w.pair.split("|")) : []),
     allies: () => pledged(state), // keyless hook: the player's pledged partners, edged in green
     pieces: () => mapPieces({ world, homes, owner: ownerOf, might: (c) => mightOf(geo(), c), wars: state ? state.wars.map((w) => w.pair.split("|")) : [], player: state?.player, staff: state ? commanders(state).filter((x) => !x.off && x.seat !== "generals").length : 0,
-      strength: state ? (c) => strengthOf(state, geo(), c) : null, g: state, cities: on === "" && !(state || scen())?.alt ? world.cities : null }) }); // capomap hook: strength pips, and missions read off the game for pins; mapdata hook: real cities on the real map only
+      strength: state ? (c) => strengthOf(state, geo(), c) : null, g: state, cities: on === "" && !(state || scen())?.alt ? world.cities : null }) }), hiddenNow); // capomap hook: strength pips, and missions read off the game for pins; mapdata hook: real cities on the real map only
+  // stage hook (risk R3): hidden, the map draws nothing; shown, it draws once. Close keeps the game before the frame goes.
+  onStage((kind) => { if (kind === "shown") map.wake(); else if (kind === "close" && state && state.seed === holding) save(); });
+  document.addEventListener("visibilitychange", () => { if (!hiddenNow()) map.wake(); });
   $("view").onchange = (e) => { view = e.target.value; keepPrefs(); map.refresh(); };
   legend = viewsInit($("view"), X, () => view); // features hook: more map views, and their legend
   loadPrefs($("view"));
