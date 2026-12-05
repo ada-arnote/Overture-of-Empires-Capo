@@ -37,7 +37,7 @@ import { fillProse, nameFor, placeName, soundsOf, townName } from "./names.js";
 // story rules 13, the era voice (lane C, voice.js): cards that fit the age, names from the world's own sounds, words in its era
 import { inEra, voiceOf } from "./voice.js";
 import { seatsFor } from "./talk.js";
-import { trimPeople } from "./people.js";
+import { markMade, trimPeople } from "./people.js";
 import { demandAnswer, addMonths } from "./crisis.js";
 // rules version 8: more cards (deckcards.js), more ways to tell the first ones (decktexts.js), storylines (arcs.js)
 import { MORE_CARDS, cardFits } from "./deckcards.js";
@@ -516,7 +516,7 @@ function apply(g, ev, fx, geo, to, why, idle = false) {
   }
   if (fx.cause && ev.x[fx.cause] && geo.holds(ev.x[fx.cause])) { setCause(g, me, ev.x[fx.cause], `${cardOf(ev.id).short} in ${to.slice(0, 4)}`, to); did.push(`${name(me)} holds a cause against ${name(ev.x[fx.cause])}`); }
   if (fx.dismiss) { const hit = member(fx.dismiss); if (hit) { leave(g, hit[0], hit[1], "dismissed", to); did.push(`${hit[1].name} leaves your council`); } }
-  if (fx.fig) { remember(g, { name: ev.x.fig, role: fillCard(fx.fig, ev.x, geo, g).slice(0, 40), country: me, line: cardOf(ev.id).title ? fillCard(cardOf(ev.id).title, ev.x, geo, g) : "" }); }
+  if (fx.fig) { remember(g, { name: ev.x.fig, role: fillCard(fx.fig, ev.x, geo, g).slice(0, 40), country: me, line: cardOf(ev.id).title ? fillCard(cardOf(ev.id).title, ev.x, geo, g) : "", made: true }); } // invented by the rules (people.js markMade): under rules 13 they may die by rule
   if (fx.mark) Object.assign(ev.x, fx.mark);
   // story rules 12: due in a month, after months; at (a turn) is kept for an older copy reading the save
   if (fx.then && cardOf(fx.then)) g.follow = { id: fx.then, x: ev.x, at: g.turn + (fx.after || 0), ...(monthOf(to) !== null ? { due: monthOf(to) + (fx.after || 0) } : {}) };
@@ -535,6 +535,7 @@ export function remember(g, p) {
   if (old && old.status && !p.status) old.seen = g.turn; // a dead or retired name stays as it was
   else if (old) Object.assign(old, { role: p.role || old.role, line: p.line || old.line, seen: g.turn, ...(p.status ? { status: p.status } : {}) });
   else list.push({ name: p.name, role: p.role || "", country: p.country || "", line: String(p.line || "").slice(0, 100), first: g.turn, seen: g.turn, ...(p.status ? { status: p.status } : {}) });
+  if (p.made) markMade(g, p.name); // lane D: someone the rules invented (a governor from a card) may die by rule (lives.js, story rules 13)
   trimPeople(g);
 }
 

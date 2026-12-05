@@ -50,12 +50,18 @@ export function progress(g, geo, now = g.date) {
 /** The end of a turn: count what the turn did for the reckoning, and say so when the ambition is met. */
 export function settleAmbition(g, receipt, to, geo) {
   const me = g.player, t = (g.tally ||= { from: g.date, base: geo.holds(me), wars: 0, won: 0, lost: 0, pacts: 0, peaces: 0 }), o = g.goal, a = o && AMBITIONS[o.id];
-  for (const { fact: [kind, x, y] = [] } of receipt) {
+  for (const line of receipt) {
+    const [kind, x, y, n] = line.fact || [];
     if (kind === "war" && (x === me || y === me)) t.wars++;
     if (kind === "peace" && (x === me || y === me)) t.peaces++;
     if (kind === "treaty" && (x === me || y === me)) t.pacts++;
-    if ((kind === "took" && x === me) || (kind === "gave" && y === me)) t.won++;
-    if ((kind === "took" && y === me) || (kind === "gave" && x === me)) t.lost++;
+    // story rules 13: land taken in war is held, not won (a "took" line tagged held or freed); it changes owner by "ceded", at the
+    // peace, which counts as land won or lost: ["ceded", of, by, n]. Before rules 13, "took" changed the owner and counts as it did.
+    const owned = kind === "took" && !(line.held || line.freed);
+    if ((owned && x === me) || (kind === "gave" && y === me)) t.won++;
+    if ((owned && y === me) || (kind === "gave" && x === me)) t.lost++;
+    if (kind === "ceded" && y === me) t.won += n || 1;
+    if (kind === "ceded" && x === me) t.lost += n || 1;
   }
   // keyless hook: a country that holds no land is over (rules version 6); the world may still be watched
   if (g.mode !== "citizen" && !g.over && geo.holds(me) === 0) { g.over = { turn: g.turn, date: to }; g.goal = null; return [{ ok: true, country: me, text: `${geo.name(me)}: holds no land; its story as a country ends here`, over: 1 }]; }

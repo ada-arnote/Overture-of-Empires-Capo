@@ -75,6 +75,7 @@ export function newWorldGame(player, mode, seed, extra = {}) {
     ...(sc.beats?.length ? { script: structuredClone(sc.beats) } : {}), // features hook: the scenario's own beats
     ...(sc.lands ? { lands: structuredClone(sc.lands) } : {}), // round 3 hook: countries founded in the game the scenario was saved from
     ...(sc.credit ? { credit: { ...sc.credit } } : {}), // import hook: the credit of the work the scenario came from, kept for its exports
+    ...(sc.voice && typeof sc.voice === "object" ? { voice: structuredClone(sc.voice) } : {}), // era voice (lane C): a scenario's own voice, kept by the game (voice.js voiceOf reads g.voice)
     ...(sc.alt ? { alt: structuredClone(sc.alt), base } : {}), owners, ...(sc.world ? { world: sc.world } : {}), custom: extra.custom || sc.custom || null, character: extra.character || null,
     wars: structuredClone(sc.wars || []), treaties: (sc.treaties || []).map((t) => ({ ...t, old: 1 })), offers: [], log: [],
     standing: STANDING[mode] || 5, council: null, chats: [], counsel: [], facts: structuredClone(sc.facts || []), might: { ...(sc.might || {}) }, edits: [], sandbox: false };

@@ -3,19 +3,20 @@
 // countries at war, the teeth that point at the side under pressure, and a turn's receipt told as a short list of moments.
 // Looks only: nothing here is a rule, and no rule, save, link or replay reads it.
 //
-// The data shapes are story rules 13's (capo-improve 1.2): g.held = { province: [holder, month] } for land held and not owned,
-// and fronts with postures (hold 1, press 2, main effort 3) or weights. Older games have neither: then nothing is held, every
-// front is plain, and the moments are told from today's facts (war, took, thrown back, peace).
+// The data shapes are story rules 13's (capo-improve 1.2, rules13-api.md 1): g.held = { province: { by, of, since, worth, map } }
+// for land held and not owned (by: who holds it), and fronts with postures (hold 1, press 2, main effort 3) or weights, which
+// site/game.js lends from fronts.js placeWeight. Older games have neither: then nothing is held, every front is plain, and the
+// moments are told from today's facts (war, took, thrown back, peace).
 
 /** Army weight by posture (capo-improve 1.2). */
 export const POSTURE = { hold: 1, press: 2, main: 3, "main effort": 3 };
 /** At most this many moments are told; the rest are counted ("and 5 more"). */
 export const MOST = 8;
 
-/** Land held and not owned: Map province -> holder. Reads g.held ({ id: [holder, month] }, or { id: holder }). */
+/** Land held and not owned: Map province -> holder. Reads g.held as the rules keep it ({ id: { by, of, since } }), or { id: [holder, month] } or { id: holder }. */
 export function heldOf(g) {
   const out = new Map();
-  for (const [id, v] of Object.entries(g?.held || {})) { const who = Array.isArray(v) ? v[0] : typeof v === "string" ? v : v?.holder; if (typeof who === "string" && who) out.set(id, who); }
+  for (const [id, v] of Object.entries(g?.held || {})) { const who = Array.isArray(v) ? v[0] : typeof v === "string" ? v : v?.by ?? v?.holder; if (typeof who === "string" && who) out.set(id, who); }
   return out;
 }
 
