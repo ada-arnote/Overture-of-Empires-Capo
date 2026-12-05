@@ -28,7 +28,7 @@ const SAY = {
   spread: { at: () => $("live-go"),
     say: (T) => { const k = inkOf(pos(T), pos(T).human); return `${k.name ? `Your ink is ${k.name}. Every nation's ink has one rule; yours: ${k.line} ` : ""}Your strength is in the panel. Press Send: a share of it pours into the empty land beside you.`; } },
   meet: { at: () => $("live-about"),
-    say: () => `Watch your border creep. Strength refills every half second, up to a limit that grows with your land. Saving pays: strength you keep makes it refill faster. Send again into empty land. The clock runs fast until a rival's border meets yours.` },
+    say: () => `Watch your border creep. Strength refills every half second, up to a limit that grows with your land. It refills fastest near half your limit, so send when you pass half. Send again into empty land. The clock runs fast until a rival's border meets yours.` },
   attack: { at: (T) => (weakest(T) === NONE ? $("live-go") : slotIn(T, frontTo(T, weakest(T)))), or: () => $("live-list"), next: (T) => weakest(T) === NONE,
     say: (T) => (weakest(T) === NONE
       ? `${named(T)} is beside you now, but stronger than you. An attack on a stronger nation is lost. Keep sending into empty land, and attack a neighbour once you are stronger. Or press Next.`

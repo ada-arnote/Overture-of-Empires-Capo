@@ -26,8 +26,8 @@ function step(m, dice) {
 const begin = (g, seed = "shelf") => createMatch(g, { seed, options: { style: "classic", seats: g.options.seats.values[0] } });
 
 test("rules shelf: each older version, where it differs from today's, each with its own hash in the line", async () => {
-  // v0.10.13's versions, then banners 9 and glass 6 (ruling 165), fable 9 (the Slay numbers), glass 7 (ruling 175), margins 3 (ruling 177) and banners 10 (ruling 176), newest first
-  const want = { banners: "10,9,8", fable: "9,8", garden: "1", glass: "7,6", inch: "12", margins: "3,2", stacking: "3", tile: "1" };
+  // v0.10.13's versions, then banners 9 and glass 6 (ruling 165), fable 9 (the Slay numbers), glass 7 (ruling 175), margins 3 (ruling 177) banners 10 (ruling 176) and inch 13 (ruling 174), newest first
+  const want = { banners: "10,9,8", fable: "9,8", garden: "1", glass: "7,6", inch: "13,12", margins: "3,2", stacking: "3", tile: "1" };
   assert.deepEqual(Object.fromEntries(Object.entries(OLD).map(([id, l]) => [id, l.map((g) => g.version).join()])), want);
   assert.deepEqual(Object.fromEntries(Object.entries(shelfOf(root)).map(([id, l]) => [id, l.join()])), want);
   const m = await manifest();

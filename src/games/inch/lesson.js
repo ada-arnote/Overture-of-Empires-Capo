@@ -35,14 +35,14 @@ const clock = (tick) => `${Math.floor(tick / 120)}:${String(Math.floor((tick / 2
 const lower = (t) => t.toLowerCase().replace(/\.$/, "");
 /**
  * The words on the screen, each with what it means, for How to play: [word, meaning]. With a position, only what its game has;
- * without one, Traditional's.
+ * without one, every word, or (full false) only the plain game's.
  */
-export function terms(p) {
-  const ages = p ? p.ages : true, inks = p ? p.ink.some((k) => k >= 0) : true, places = p ? p.places.length > 0 : true, at = agesOf(p || { map: "world" });
+export function terms(p, full = true) {
+  const ages = p ? p.ages : full, inks = p ? p.ink.some((k) => k >= 0) : full, places = p ? p.places.length > 0 : full, at = agesOf(p || { map: "world" });
   return [
     ["Strength", "the number in the move panel. You send a share of it to take land. It refills every half second."],
     ["Limit", "the most strength you can hold. More land raises it."],
-    ["Saving", "strength you keep instead of sending. It makes your strength refill faster, so waiting is a move too."],
+    ["Half full", "your strength refills fastest near half your limit, and slowest when nearly empty or nearly full. Send when you pass half."],
     ["Share", "the part of your strength one order sends, set with the slider: 10% to 100%."],
     ["Front", "a border where an attack is under way. Chevrons in the attacker's colour march into the defender's land."],
     ["Under way", "the list of attacks going on now. Call back brings yours home, less a quarter. Answer aims at an attacker."],

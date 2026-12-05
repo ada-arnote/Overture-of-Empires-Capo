@@ -50,6 +50,11 @@
   #inch-top .inch-map { margin-bottom: 6px } #inch-top #leaders { margin: 0 } #inch-top #leaders button { min-height: 34px; padding: 2px 8px } #inch-top #leaders button small { display: none }
   #live-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden } #live-about:hover, #live-about:focus { display: block; -webkit-line-clamp: unset; outline-offset: 2px }
 }
+/* the share: a slim bar along the foot of the map on a wide screen, the keys 1 to 0 marked under the slider */
+.live-track { flex: 1; display: flex; flex-direction: column; min-width: 0 } .live-track input { width: 100% }
+.live-keys { display: flex; justify-content: space-between; padding: 0 6px; font: 600 11px/1 var(--sans); color: var(--text-3); font-style: normal } .live-keys i { font-style: normal; width: 1ch; text-align: center }
+.live-row.live-bar { position: fixed; z-index: 6; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, 44vw); margin: 0; padding: 4px 14px; border: 1px solid var(--edge); border-radius: 999px; background: var(--lacquer); box-shadow: 0 2px 10px rgba(0, 0, 0, .35); color: var(--text) }
+.live-row.live-bar input { height: 28px } .live-row.live-bar[hidden], body:not(.atlas) .live-row.live-bar { display: none }
 </style>
 </head>
 <body class="menu">

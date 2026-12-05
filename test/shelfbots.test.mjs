@@ -16,9 +16,9 @@ import { FROZEN, shelfStale } from "../tools/manifest.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const page = (f) => readFileSync(path.join(root, "site", f), "utf8");
-// each game's newest shelf version, and the commit it was frozen from: v0.10.13, d5d1b62 for the versions ruling 165 replaced, 42e7ea0 for fable 9, 03fd0df for glass 7, or b44b069 for margins 3 and banners 10
-const WANT = { banners: "10", fable: "9", garden: "1", glass: "7", inch: "12", margins: "3", stacking: "3", tile: "1" };
-const FROM = (id) => ({ banners: "b44b069", glass: "03fd0df", fable: "42e7ea0", margins: "b44b069" })[id] || "v0.10.13", esc = (x) => x.replace(/[.]/g, "\$&");
+// each game's newest shelf version, and the commit it was frozen from: v0.10.13, d5d1b62 for the versions ruling 165 replaced, 42e7ea0 for fable 9, 03fd0df for glass 7, or b44b069 for margins 3, banners 10 and inch 13
+const WANT = { banners: "10", fable: "9", garden: "1", glass: "7", inch: "13", margins: "3", stacking: "3", tile: "1" };
+const FROM = (id) => ({ banners: "b44b069", glass: "03fd0df", fable: "42e7ea0", margins: "b44b069", inch: "b44b069" })[id] || "v0.10.13", esc = (x) => x.replace(/[.]/g, "\\$&");
 // an old game for bots only: inch on turns (its real-time games have their bots inside the live engine, below)
 const optionsOf = (g) => (g.id === "inch" ? { style: "custom", live: false, seats: 3 } : { style: "classic", seats: g.options.seats.values[0] });
 
@@ -99,7 +99,7 @@ test("shelf bots: an edited frozen bot fails the check", () => {
 });
 
 // ---- real-time An Inch of Ink at version 12 ----
-const V12 = OLD.inch[0], INCH = CURRENT.inch;
+const V12 = OLD.inch.find((g) => g.version === "12"), INCH = CURRENT.inch;
 /** A real-time game: the person starts where the engine offers, then the clock runs and the bots in the live engine play. */
 function runLive(m, ticks) {
   while (m.position.phase === "spawn") m.play(m.legal()[0]);
@@ -144,7 +144,7 @@ test("real-time inch at version 12: two browsers holding both versions play a ga
     });
     sides[side] = me;
   }
-  assert.deepEqual(heldOf("inch").map((x) => x.version), ["13", "12"], "this copy holds both");
+  assert.deepEqual(heldOf("inch").map((x) => x.version), ["14", "13", "12"], "this copy holds all three");
   const deliver = () => { for (let again = true; again;) { again = false; for (const s of ["host", "guest"]) while (wire[s].length && wire[s][0].at <= t) { again = true; sides[s].lock.receive(wire[s].shift().x); } } };
   for (const s of ["host", "guest"]) sides[s].lock.attach((x) => wire[other(s)].push({ at: t + 1, x: JSON.parse(JSON.stringify(x)) }));
   for (let k = 0; k < 20; k++) { t++; deliver(); }

@@ -79,6 +79,18 @@
   "from": "v0.10.13:src/games/inch/rules.js",
   "sha256": "e5f7a9242a6364547db51fde3ddc93015ce31b60bc4b357b35eb88336adff288"
  },
+ "inch/v13/bot.js": {
+  "from": "b44b069:src/games/inch/bot.js",
+  "sha256": "e92ce18b359e0020220fb6a43e341e53cb4589ec886e7bc9702a5958a4299222"
+ },
+ "inch/v13/live.js": {
+  "from": "b44b069:src/games/inch/live.js",
+  "sha256": "737f5cdf8b83c5f27305f606d7861793ae87083a96c0d31cc5c74b5fcd2e0c2a"
+ },
+ "inch/v13/rules.js": {
+  "from": "b44b069:src/games/inch/rules.js",
+  "sha256": "cb2078b40cecc97c0d11bbc4853a5262df56cf4d201d082bf461d680721260ae"
+ },
  "margins/v2/bot.js": {
   "from": "v0.10.13:src/games/margins/bot.js",
   "sha256": "72fe29980bae416fe238b0434c1ae1981d533d97b401fda36a61ac993856e36b"

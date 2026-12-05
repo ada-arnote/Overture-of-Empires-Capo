@@ -85,7 +85,7 @@ test("the lesson completes on other seeds too, so a change to the map or the bot
 
 test("every word a newcomer meets has a meaning in How to play", () => {
   const all = terms(), words = new Map(all), text = all.map(([w, t]) => `${w}: ${t}`).join("\n");
-  for (const w of ["Strength", "Limit", "Saving", "Front", "Soak", "Ages", "Seal", "Mark", "Card", "Ink", "Goal", "Truce", "Under way"]) assert.ok(words.get(w)?.length > 20, w);
+  for (const w of ["Strength", "Limit", "Half full", "Front", "Soak", "Ages", "Seal", "Mark", "Card", "Ink", "Goal", "Truce", "Under way"]) assert.ok(words.get(w)?.length > 20, w);
   for (const k of [...MARKS, ...CARDS, ...INKS, ...PLACES]) assert.ok(text.includes(k.name), k.name);
   assert.match(words.get("Mark"), /Full pot: your limit is a quarter higher/);
   for (const [w, t] of all) for (const s of t.split(/(?<=\.) /)) assert.ok(s.split(" ").length <= 26, `${w}: a short plain sentence, not "${s}"`);
@@ -94,7 +94,7 @@ test("every word a newcomer meets has a meaning in How to play", () => {
   assert.deepEqual(terms(plain).map(([w]) => w).filter((w) => ["Ages", "Seal", "Mark", "Card", "Ink", "Places"].includes(w)), []);
   // the rules sheet lists them, the gold choices and the panel say what they are, the end says what Ink and Mark mean
   const live = page("inchlive.js");
-  assert.match(live, /"Words on the screen:",\n\s*\.\.\.terms\(p\)/);
+  assert.match(live, /"Words on the screen:",\n\s*\.\.\.terms\(p[,)]/);
   assert.match(live, /Age II: choose a mark\. It is a bonus you keep for the rest of the game\./);
   assert.match(live, /Age II\. The map is sealed: nobody can win before Age III/);
   assert.match(live, /Mark: the bonus chosen in Age II\./);

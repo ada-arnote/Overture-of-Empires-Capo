@@ -11,6 +11,7 @@
 //                                           strength: game n seats them turned round by n, and wins are counted by bot, not seat
 // node tools/fair.mjs tile --order          wins by place in the turn order rather than by seat, for a game whose first seat is drawn
 // node tools/fair.mjs banners --style ours --with events,secrets   expansions switched on (a game's on/off options)
+// node tools/fair.mjs inch --style ours --with match=standard     or an option set to one of its values (inch: the Ages' Standard clock)
 // Exit code 1 when any spread is over 10 points. Games are played on the rules alone (as test/fixtures/bots.js `direct`
 // does), seeded "fair <game> <rules> <seats> <n>", so the same command always gives the same table.
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
@@ -41,12 +42,14 @@ export const STYLES = { classic: "Traditional", ours: "Capo" };
 export const LINE = 10; // points between the best and worst seat
 const CAP = 20000, CHUNK = 20;
 
+/** An expansion to switch on ("events"), or an option and its value ("match=standard"), as [key, value]. */
+const withOf = (x) => (x.includes("=") ? [x.split("=")[0], x.split("=")[1]] : [x, true]);
 /** One game, bots on every seat. Returns the winners, its length (rounds, or ticks in real time) and why it ended. */
 // with: expansions switched on. They join the seed, so a row without them keeps the games it always had.
 // tiers: one bot level for each seat, turned round by one seat each game; winners are then counted by place in that list
 export function playOne(name, style, seats, i, order = false, extra = [], tiers = null) {
   const [game, choose] = GAMES[name], seed = `fair ${name} ${style} ${seats} ${i}${extra.length ? ` with ${extra.join(",")}` : ""}`;
-  let p = createMatch(game, { seed, options: { style, seats, ...Object.fromEntries(extra.map((x) => [x, true])) } }).position;
+  let p = createMatch(game, { seed, options: { style, seats, ...Object.fromEntries(extra.map(withOf)) } }).position;
   const rules = chance(seedState("fair rules/" + seed)), bots = chance(seedState("bots/" + seed));
   for (let n = 0; game.turn(p) !== null; n++) {
     if (n > CAP) throw new Error(`no end after ${CAP} moves: ${seed}`);
@@ -76,9 +79,9 @@ export function plan(names, { styles = Object.keys(STYLES), seats = null, order 
   const rows = [];
   for (const name of names) {
     const [game] = GAMES[name], offered = game.options.seats.values;
-    for (const x of extra) if (!game.options[x]?.values?.includes(true)) throw new Error(`${name} has no expansion "${x}" to switch on`);
+    for (const x of extra) { const [k, v] = withOf(x); if (!game.options[k]?.values?.includes(v)) throw new Error(x.includes("=") ? `${name} has no option value "${x}" to set` : `${name} has no expansion "${x}" to switch on`); }
     for (const style of styles.filter((s) => game.options.style.values.includes(s))) {
-      const probe = createMatch(game, { seed: "probe", options: { style, seats: offered[0] } }).position;
+      const probe = createMatch(game, { seed: "probe", options: { style, seats: offered[0], ...Object.fromEntries(extra.map(withOf)) } }).position;
       if (probe.live) rows.push({ name, style, seats: offered[0], slots: probe.troops.length, live: true, extra });
       else for (const n of offered.filter((x) => (tiers ? x === tiers.length : !seats || seats.includes(x)))) rows.push({ name, style, seats: n, slots: n, live: false, order, extra, tiers });
     }

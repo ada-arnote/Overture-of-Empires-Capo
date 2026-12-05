@@ -2,10 +2,13 @@
 // An Inch of Ink in real time: the genre as it is played in a browser. Many nations, one pool of strength each,
 // borders that creep, and a share of your strength sent with every attack. Time passes in ticks of half a second,
 // so a game is still a list of moves and replays the same anywhere.
-// Traditional is our own form of it: each nation an ink with one rule, places dealt by the seed, three ages with a mark
-// and a card, a goal that eases late, and encircled land that soaks through ring by ring.
-// Capo is "The Ink Dries": the short plain game. Wells only, no inks or marks; a capital whose cut-off land fades, and a page
-// that dries from its edges inward until someone holds most of what is still wet.
+// Traditional is the plain game (version 14): every nation the same, nothing dealt but the starts, 80% of the land wins at any
+// time, and growth that is best at half full, so you send when you pass the mark.
+// Capo has two sets. The Ages (version 14, what Traditional was until 13) is the long match on a clock: each nation an ink with one
+// rule, places dealt by the seed, three ages with a mark and a card, the seal, a goal that eases late, growth that gears up at each
+// age, and a tally of land at the clock (Sprint 9:00, Standard 18:00, Long page 27:00). "The Ink Dries" is the short plain game:
+// wells only, no inks or marks; a capital whose cut-off land fades, and a page that dries from its edges inward until someone holds
+// most of what is still wet. Encircled land soaks through ring by ring in all of them.
 import { CELLS, COLS, ROWS } from "../maps/world.js";
 
 export const NONE = -1, PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], TICK_MS = 500;
@@ -17,7 +20,11 @@ const START = 30, GOAL = 80, RANGE = 9, DEAL = 12, SPREAD = 14, EVEN = 12;
  *  down to LOW (half the land; it was 66%), so a long last age ends by 12 minutes or so.
  *  SAFE: the safety end, 30 minutes. WIND: how long Second wind lasts. */
 export const AGE_AT = { world: [0, 360, 840], continents: [0, 300, 600], islands: [0, 330, 660] }, EASE = 20, LOW = 50, SAFE = 3600, WIND = 120;
-export const agesOf = (p) => AGE_AT[p.map] || AGE_AT.world;
+export const agesOf = (p) => MATCHES[p.match]?.ages || AGE_AT[p.map] || AGE_AT.world;
+/** The Ages' clock for a position, or undefined outside the long match. */
+export const matchOf = (p) => MATCHES[p.match];
+/** The gear growth runs in now, in halves: 2 outside the long match. */
+export const gearOf = (p) => (!MATCHES[p.match] ? 2 : p.sudden ? GEARS[3] : GEARS[ageOf(p) - 1]);
 /** The arc of a game (version 13), for every real-time game but The Ink Dries, which keeps its own short rules.
  *  empty: what a cell of empty land costs (it was 2), so the land rush lasts long enough to read the tips; root: growth from land is the
  *  whole square root of land times this, in tenths (it was a tenth of the land), so a big nation grows slower for its size and the start
@@ -25,6 +32,22 @@ export const agesOf = (p) => AGE_AT[p.map] || AGE_AT.world;
  *  encircled piece gives up a tick (it was its whole outer ring); lead: once a nation holds this share of the land (in hundredths) the
  *  bots beside it see it as the one to stop, and look on its strength as mob tenths of what it is. */
 export const ARC = { empty: 6, hold: 5, root: 100, save: 9, front: 8, soak: 4, lead: 25, mob: 6 };
+/** Growth that is best at half full (version 14; it replaced a bonus for saving, which pulled the other way). Growth from land is
+ *  multiplied by `low` tenths when the pool is empty or full, rising evenly to `high` tenths at half the limit. The Ink Dries keeps its own. */
+export const CURVE = { low: 5, high: 15 };
+/** The Ages' clocks (version 14), in ticks: when Age II and Age III begin (the seal opens at Age III), when the goal starts to ease and
+ *  when it reaches LOW, and the clock, where the tally of land decides. A tie for the most land at the clock plays on in sudden death,
+ *  until one nation holds the most, or the safety end. Sprint and Long page are Standard scaled, rounded to the half minute. */
+export const MATCHES = {
+  sprint: { clock: 1080, ages: [0, 240, 600], ease: [780, 960] },
+  standard: { clock: 2160, ages: [0, 360, 1260], ease: [1620, 1920] },
+  long: { clock: 3240, ages: [0, 480, 1800], ease: [2340, 2820] },
+};
+/** The Ages' gears (version 14), in halves: growth in Age I, Age II, Age III and sudden death, each change announced as it comes.
+ *  CLIMB: in the long match every cell, empty or held, costs 1 more for each this many cells the taker holds. The folio asked it of
+ *  empty land only, at 200; tools/inchtiers.mjs match found the leader then ran from 38% at Age III to 80% inside two minutes (median
+ *  12:01, the half-time leader winning 83%), and 100 on all land holds a Standard match to a median near 16 minutes. */
+export const GEARS = [2, 3, 4, 6], CLIMB = 100;
 /** The whole square root, in whole numbers only (no Math.sqrt, which may differ between machines): Newton's steps down from above. */
 const iroot = (n) => { if (n < 2) return n; let x = 1; while (x * x < n) x *= 2; for (let y = Math.floor((x + Math.floor(n / x)) / 2); y < x; y = Math.floor((x + Math.floor(n / x)) / 2)) x = y; return x; };
 /** The Ink Dries. nations: how many; from: the tick the page starts to dry; span: ticks to dry it all, though a tenth (core) stays wet;
@@ -206,21 +229,38 @@ const cities = (p, s) => p.cities.reduce((n, c) => n + (p.owner[c] === s ? 1 : 0
 const part = (x, f) => (f ? Math.floor((x * f[0]) / f[1]) : x);
 /** The most strength a nation can hold: land, cities and archives, then its ink and its mark. */
 export const maxOf = (p, s) => part(part(40 + 4 * p.land[s] + 80 * cities(p, s) + PLACES[3].top * held(p, s, 3), inkOf(p, s).top), markOf(p, s).top);
-/** Growth each half second: land, saving, cities, wells, gold leaf and Full pot; doubled while Second wind blows. */
-export const gainOf = (p, s) => (1 + (p.dries ? Math.floor(p.land[s] / 10) + Math.floor(p.troops[s] / 60) : Math.floor(iroot(p.land[s] * ARC.root) / 10) + Math.floor(iroot(p.troops[s] * ARC.save) / 10)) + cities(p, s) + PLACES[0].grow * held(p, s, 0) + (Array.isArray(inkOf(p, s).each) ? part(held(p, s), inkOf(p, s).each) : (inkOf(p, s).each || 0) * held(p, s)) + (markOf(p, s).grow || 0)) * (p.wind?.[s] > p.tick ? 2 : 1);
+/** How full a pool is, as a hump in thousandths: 0 when empty or at the limit (or over it), 1000 at half the limit. */
+export const humpOf = (troops, top) => (troops <= 0 || troops >= top ? 0 : Math.floor((4000 * troops * (top - troops)) / (top * top)));
+/** Growth from land and the pool: in The Ink Dries a tenth of the land and a sixtieth of the pool; else the whole square root of the land,
+ *  times the curve (CURVE), best at half full. */
+export const poolGainOf = (p, s) => {
+  if (p.dries) return 1 + Math.floor(p.land[s] / 10) + Math.floor(p.troops[s] / 60);
+  const land = 1 + Math.floor(iroot(p.land[s] * ARC.root) / 10);
+  return Math.max(1, Math.floor((land * (CURVE.low * 1000 + (CURVE.high - CURVE.low) * humpOf(p.troops[s], maxOf(p, s)))) / 10000));
+};
+/** Growth each half second: land and the pool's curve, cities, wells, gold leaf and Full pot; doubled while Second wind blows; in the
+ *  long match, times the gear. */
+export const gainOf = (p, s) => Math.floor(((poolGainOf(p, s) + cities(p, s) + PLACES[0].grow * held(p, s, 0) + (Array.isArray(inkOf(p, s).each) ? part(held(p, s), inkOf(p, s).each) : (inkOf(p, s).each || 0) * held(p, s)) + (markOf(p, s).grow || 0)) * (p.wind?.[s] > p.tick ? 2 : 1) * gearOf(p)) / 2);
 /** What a cell costs `by` to take: more for hills, more where the owner holds much strength on little land, and the owner's guards.
  *  k: how many cells the attack has taken so far; for lampblack one empty cell in every `empty` costs 1 less. */
 export function costOf(p, b, i, by, k = 0) {
   const o = p.owner[i], hill = b.hill[i] ? 3 : 0;
   const e = inkOf(p, by).empty;
-  if (o === NONE) return (p.dries ? 2 : ARC.empty) + hill - (e && (k + 1) % e === 0 ? 1 : 0);
+  if (o === NONE) return (p.dries ? 2 : ARC.empty) + hill - (e && (k + 1) % e === 0 ? 1 : 0) + (MATCHES[p.match] ? Math.floor(p.land[by] / CLIMB) : 0);
   let tower = 0;
   for (const [at, k] of p.places) if (k === 2 && p.owner[at] === o && (at === i || b.near[at].includes(i))) { tower = PLACES[2].guard; break; }
-  const price = (p.dries ? 2 : ARC.hold) + hill + Math.floor(p.troops[o] / Math.max(1, p.land[o])) + (inkOf(p, o).guard || 0) + tower, c = p.cap ? p.cap[o] : NONE;
+  const price = (p.dries ? 2 : ARC.hold) + (MATCHES[p.match] ? Math.floor(p.land[by] / CLIMB) : 0) + hill + Math.floor(p.troops[o] / Math.max(1, p.land[o])) + (inkOf(p, o).guard || 0) + tower, c = p.cap ? p.cap[o] : NONE;
   return c >= 0 && (c === i || b.near[c].includes(i)) ? price * DRIES.wall : price;
 }
-/** The share of the land that wins: 80%, easing a point every 10 seconds of the last age, down to 50%. */
-export const goalPercent = (p) => { if (p.dries) return DRIES.goal; const at = agesOf(p)[2]; return p.ease && p.tick > at ? Math.max(LOW, GOAL - Math.floor((p.tick - at) / EASE)) : GOAL; };
+/** The share of the land that wins: 80%; with easing, a point every 10 seconds of the last age, down to 50%; in the long match, down
+ *  to 50% evenly across its own stretch of the clock. */
+export const goalPercent = (p) => {
+  if (p.dries) return DRIES.goal;
+  const m = MATCHES[p.match];
+  if (m) return p.tick > m.ease[0] ? Math.max(LOW, GOAL - Math.floor(((p.tick - m.ease[0]) * (GOAL - LOW)) / (m.ease[1] - m.ease[0]))) : GOAL;
+  const at = agesOf(p)[2];
+  return p.ease && p.tick > at ? Math.max(LOW, GOAL - Math.floor((p.tick - at) / EASE)) : GOAL;
+};
 /** The seal (version 13): with the ages on, the goal can be reached only in the last age; before it the most land wins nothing yet.
  *  Being the last one left still wins at any time. */
 export const sealed = (p) => !!p.ages && !p.dries && p.tick < agesOf(p)[2];
@@ -297,9 +337,10 @@ function think(p, b, dice, borders, events) {
   }
 }
 
-/** The nation the bots band against: the one holding the most land, once that is ARC.lead hundredths of the land still counted. Never in The Ink Dries. */
+/** The nation the bots band against: the one holding the most land, once that is ARC.lead hundredths of the land still counted. Never in The Ink Dries,
+ *  nor in the plain game (Traditional, since version 14: p.band). */
 export function leaderOf(p) {
-  if (p.dries || p.phase !== "play" || (p.ages && p.tick >= agesOf(p)[2])) return NONE; // in the last age it is every nation for itself
+  if (p.dries || !p.band || p.phase !== "play" || (p.ages && p.tick >= agesOf(p)[2])) return NONE; // in the last age it is every nation for itself
   const top = p.land.reduce((x, v, s) => (v > p.land[x] ? s : x), 0);
   return p.land[top] * 100 >= wetOf(p) * ARC.lead ? top : NONE;
 }
@@ -420,6 +461,7 @@ function tick(p, b, dice, events) {
     events.push({ kind: "age", age: p.tick === ages[1] ? 2 : 3 });
     // calm bots pick Full pot, fierce ones Broad stroke
     if (p.tick === ages[1]) for (let s = 0; s < p.troops.length; s++) if (!person(p, s) && p.land[s]) p.mark[s] = p.temper[s] < 2 ? 1 : 0;
+    if (MATCHES[p.match]) events.push({ kind: "gear", gear: gearOf(p) }); // the long match: growth gears up with each age, as the clock shows ahead
   }
   const borders = bordersOf(p, b);
   for (const h of peopleOf(p)) { const x = pactIn(p, h); if (x && p.tick === x.until && p.alive[x.to]) events.push({ kind: "pactend", to: x.to, ...(p.people ? { seat: h } : {}) }); }
@@ -466,6 +508,12 @@ function tick(p, b, dice, events) {
   const top = p.land.reduce((x, v, s) => (v > p.land[x] ? s : x), 0);
   if (p.land[top] >= goalOf(p) && !sealed(p)) return finish(p, [top], "held most of the map", events);
   if (p.alive.filter(Boolean).length === 1) return finish(p, [top], "the only one left", events);
+  // the long match: at the clock the tally of land decides; a tie for the most plays on in sudden death, a higher gear, until one leads
+  const m = MATCHES[p.match];
+  if (m && p.tick >= m.clock && p.tick < p.limit) {
+    if (p.land.filter((v) => v === p.land[top]).length === 1) return finish(p, [top], p.sudden ? "led the land in sudden death" : "led the tally of land at the clock", events);
+    if (!p.sudden) { p.sudden = 1; events.push({ kind: "sudden" }, { kind: "gear", gear: GEARS[3] }); }
+  }
   if (p.limit && p.tick >= p.limit) return finish(p, [top], "held the most land when time ran out", events);
   return undefined;
 }
@@ -496,20 +544,24 @@ export const landingPrice = (p, b, at, s = p.human) => part(costOf(p, b, at, s),
 /** The board a live position is played on. */
 export const liveBoardOf = (p, chance) => liveBoard(p.map, p.key, chance);
 
-/** Traditional fixes its own rules; Custom takes each switch as given. */
+/** Which game a set of options plays: "plain" (Traditional), "dries" or "ages" (Capo, by its match), or "custom". */
+export const setOf = (o) => (o.style === "classic" ? "plain" : o.style === "custom" ? "custom" : MATCHES[o.match] ? "ages" : "dries");
+/** Traditional and Capo fix their own rules; Custom takes each switch as given. */
 export function liveSetup(o, dice, chance) {
-  // Traditional and Capo fix their own rules; Capo (The Ink Dries) draws its map and has no inks, places but wells, or ages
-  const ours = o.style !== "custom", dries = o.style === "ours", two = o.people === 2, key = dice.below(0x40000000), map = dries ? LIVE_MAPS[dice.below(LIVE_MAPS.length)] : o.map;
-  const b = liveBoard(map, key, chance), n = dries ? DRIES.nations : o.nations, inks = dries ? "off" : ours ? "chosen" : o.inks;
+  // Traditional is the plain game; Capo is the Ages, on its match's clock, or The Ink Dries, which draws its map and has no inks, places but wells, or ages
+  const set = setOf(o), plain = set === "plain", dries = set === "dries", ages = set === "ages", two = o.people === 2, key = dice.below(0x40000000), map = dries ? LIVE_MAPS[dice.below(LIVE_MAPS.length)] : o.map;
+  const b = liveBoard(map, key, chance), n = dries ? DRIES.nations : o.nations, inks = dries || plain ? "off" : ages ? "chosen" : o.inks;
   // boats are always on where the map has more than one landmass, so that every map can be won
-  const p = { live: true, classic: true, style: o.style, map, key: map === "world" ? 0 : key, human: 0, total: b.total, owner: Array(b.n).fill(NONE), order: dice.shuffle(b.cells.map((_, i) => i)), troops: Array(n).fill(START), land: Array(n).fill(0), alive: Array(n).fill(1), temper: Array.from({ length: n }, () => dice.below(4)), names: two ? dice.shuffle(NATIONS).slice(0, n) : ["You", ...dice.shuffle(NATIONS).slice(0, n - 1)], attacks: [], cities: [], boats: !!o.boats || b.masses > 1, building: !ours && !!o.cities, rivals: RIVALS[o.rivals] ? o.rivals : "gentle", tick: 0, limit: dries ? DRIES.from + DRIES.span : ours ? SAFE : 2 * o.time, phase: "spawn", seat: 0, round: 1, over: null, pact: null };
+  const p = { live: true, classic: true, style: o.style, map, key: map === "world" ? 0 : key, human: 0, total: b.total, owner: Array(b.n).fill(NONE), order: dice.shuffle(b.cells.map((_, i) => i)), troops: Array(n).fill(START), land: Array(n).fill(0), alive: Array(n).fill(1), temper: Array.from({ length: n }, () => dice.below(4)), names: two ? dice.shuffle(NATIONS).slice(0, n) : ["You", ...dice.shuffle(NATIONS).slice(0, n - 1)], attacks: [], cities: [], boats: !!o.boats || b.masses > 1, building: set === "custom" && !!o.cities, rivals: RIVALS[o.rivals] ? o.rivals : "gentle", tick: 0, limit: dries ? DRIES.from + DRIES.span : set === "custom" ? 2 * o.time : SAFE, phase: "spawn", seat: 0, round: 1, over: null, pact: null };
   p.rounds = p.limit;
+  if (ages) p.match = o.match;
   if (two) { p.people = [0, 1]; p.pacts = [null, null]; } // two people: seat 1 is the second, who starts where they choose, as you do
   // inks drawn by the seed from an even deck, so that six nations hold one of each; yours is drawn too, for "Draw for me"
   p.ink = inks === "off" ? Array(n).fill(NONE) : dice.shuffle(Array.from({ length: Math.ceil(n / 6) * 6 }, (_, k) => k % 6)).slice(0, n);
   p.choose = inks === "chosen";
-  p.ages = !dries && (ours || !!o.ages);
-  p.ease = !dries && (ours || !!o.ease);
+  p.ages = ages || (set === "custom" && !!o.ages);
+  p.ease = ages || (set === "custom" && !!o.ease);
+  p.band = !plain && !dries; // the plain game has no leader for the bots to band against
   p.dries = dries;
   for (const k of ["mark", "card"]) p[k] = Array(n).fill(NONE);
   p.armed = Array(n).fill(0);
@@ -522,7 +574,7 @@ export function liveSetup(o, dice, chance) {
   p.starts = spots;
   if (dries) { p.cap = spots.map((at, s) => (person(p, s) ? NONE : at)); p.fade = Array(b.n).fill(0); }
   // places: at least 6 cells from any bot's start and 4 from each other, the four kinds in turn
-  const rate = PLACE_RATE[ours ? "normal" : o.places], want = rate ? Math.floor(b.total / rate) : 0;
+  const rate = PLACE_RATE[plain ? "none" : set === "custom" ? o.places : "normal"], want = rate ? Math.floor(b.total / rate) : 0;
   p.places = [];
   for (let t = 0; p.places.length < want && t < want * 40; t++) {
     const at = dice.pick(b.dry);

@@ -14,15 +14,16 @@ const two = (seed = "two", more = {}) => createMatch(inch, { seed, options: { ..
 
 test("one person: the rules for two leave a game for one exactly as it was (fingerprints taken before the change)", () => {
   // played by a fixed script of every kind of order. Taken under version 12 as it stood before games for two, and taken again under
-  // version 13, whose arc changes the classic and custom games. The Ink Dries plays the same moves to the same position: its
-  // fingerprint changed only because the version is part of it (under the label "12" it is still e124640cc97c55d3)
-  const before = { "golden classic": [90, 336, "737e04ef972836c2"], "golden dries": [69, 255, "a6e092f96e20b9db"], "golden custom": [90, 292, "ad42d514b8bdfd36"] };
+  // version 13, whose arc changes the classic and custom games, and again under version 14, where Traditional is the plain game, the
+  // Ages (Capo) take what it was, and the curve changes growth. The Ink Dries plays the same moves to the same position each time: its
+  // fingerprint changed only because the version and the options (match, since 14) are part of it
+  const before = { "golden classic": [90, 324, "7e307390dc5cf688"], "golden dries": [69, 255, "742125084b13f00f"], "golden ages": [90, 304, "2adb7bee7afe40f7"], "golden custom": [90, 292, "693c253d1183adb4"] };
   for (const [o, seed] of SCRIPTS) {
     const m = scripted(o, seed);
     assert.deepEqual([m.list.length, m.position.tick, m.fingerprint()], before[seed], seed);
     assert.ok(!("people" in m.options) && !("people" in m.position), "a game for one has no people");
   }
-  assert.equal(inch.version, "13");
+  assert.equal(inch.version, "14");
 });
 
 test("two people: both start where they choose, every order names its person, and the list and the quick check agree", () => {
@@ -281,7 +282,7 @@ const WORD = ["no", "one", "two", "three", "four", "five", "six", "seven", "eigh
 test("handicaps: the setup line and the rules sheet say every tier's numbers from RIVALS, and follow a changed table", async () => {
   const { handicaps, rivalsSetup, rules } = await page();
   for (const k of Object.keys(RIVALS)) {
-    const t = RIVALS[k], line = rivalsSetup({ style: "classic", rivals: k });
+    const t = RIVALS[k], line = rivalsSetup({ style: "ours", match: "standard", rivals: k });
     if (t.grow !== 10) assert.match(line, new RegExp(`grow ${WORD[t.grow]} tenths as fast as you`), k);
     if (t.you !== 10) assert.match(line, new RegExp(`see you as ${WORD[t.you]} tenths of your real strength`), k);
     assert.match(line, t.pile === 1 ? /only one attacks you at a time/ : new RegExp(`no more than ${t.pile} attack you at once`), k);
@@ -290,6 +291,17 @@ test("handicaps: the setup line and the rules sheet say every tier's numbers fro
     assert.ok(sheet.includes(`they ${handicaps(k).grow}, ${handicaps(k).you}`), `${k}: the rules sheet`);
   }
   assert.doesNotMatch(rivalsSetup({ style: "ours", rivals: "even" }), /band against/, "The Ink Dries has no leader");
+  assert.match(rivalsSetup({ style: "ours", match: "dries", rivals: "even" }), /and then only one attacks you at a time\.$|and then no more than \d attack you at once\.$/, "nor a word of one");
+  assert.match(rivalsSetup({ style: "classic", rivals: "even" }), /They never band together against a leader\./, "Traditional, the plain game, says it has none");
+  assert.match(rivalsSetup({ style: "classic", rivals: "hard" }), /grow nine tenths as fast as you/, "and still prints the handicaps");
+  const plain = rules(createMatch(inch, { seed: "plain", options: { style: "classic", rivals: "even" } }).position).join("\n");
+  assert.ok(plain.includes(`they ${handicaps("even").grow}, ${handicaps("even").you}`), "the plain rules sheet prints them too");
+  assert.match(plain, /The bots never band together against a leader/);
+  assert.doesNotMatch(plain, /Age III|♛/);
+  const ages = rules(null, "standard").join("\n");
+  assert.match(ages, /this match runs to 18:00/);
+  assert.match(ages, /Age I at its own pace, Age II half as fast again, Age III twice as fast, and sudden death three times as fast/);
+  assert.match(ages, /Before Age III, once a nation holds a quarter of the land/);
   assert.match(rivalsSetup({ style: "custom", rivals: "even", ages: false }), /They band against/, "without ages, all game");
   const other = { even: { ...RIVALS.even, grow: 7, you: 14 } }, h = handicaps("even", false, other);
   assert.equal(h.grow, "grow seven tenths as fast as you");
@@ -301,7 +313,7 @@ test("handicaps: the setup line and the rules sheet say every tier's numbers fro
 
 test("cards: every bot says its tier and temper, a person grows at the full rate, and the leader alone carries the mark", async () => {
   const { cardLines } = await page();
-  const m = createMatch(inch, { seed: "lead", options: { style: "classic", map: "continents", nations: 8, rivals: "hard" } }), b = liveBoardFor(m.position);
+  const m = createMatch(inch, { seed: "lead", options: { style: "ours", match: "standard", map: "continents", nations: 8, rivals: "hard" } }), b = liveBoardFor(m.position);
   m.play(liveMoves(m.position, b)[0]);
   m.play({ do: "tick", n: 4 });
   const p = structuredClone(m.position);

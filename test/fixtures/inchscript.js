@@ -7,6 +7,7 @@ import { inch } from "../../src/games/inch/rules.js";
 export const SCRIPTS = [
   [{ style: "classic", nations: 12 }, "golden classic"],
   [{ style: "ours" }, "golden dries"],
+  [{ style: "ours", match: "standard", nations: 12 }, "golden ages"], // version 14: the Ages, what Traditional was until 13
   [{ style: "custom", live: true, cities: true, boats: true, map: "islands", nations: 8, rivals: "hard" }, "golden custom"],
 ];
 
