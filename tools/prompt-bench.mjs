@@ -38,8 +38,11 @@ import { standIn, storyMap } from "./import-trial.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** The scenarios benched: the clean slate, the three authored starts, an alternate history and an invented world. */
 export const BENCHED = ["today", "late-2026", "nile-horn-2027", "cold-peace-2029", "althist-kaiser", "world-throne"];
-const ACTIONS = ["Raise the army's pay and drill the reserves.", "Send envoys to every neighbour to talk about trade.", "Build roads and a new port.",
+export const ACTIONS = ["Raise the army's pay and drill the reserves.", "Send envoys to every neighbour to talk about trade.", "Build roads and a new port.",
   "Hold elections early to calm the cities.", "Spend on schools and hospitals.", "Ask the largest neighbour for a defence treaty.", "Crack down on smugglers at the border."];
+
+/** The scripted player's two actions for turn t (from 0), in the player's own words: shared with tools/narrator-run.mjs. */
+export const actionsFor = (t) => [ACTIONS[t % ACTIONS.length], ACTIONS[(t + 3) % ACTIONS.length]];
 
 /** The real map, and every preset as the game lays it on that map. */
 export function benchWorlds(root = ROOT) {
@@ -72,7 +75,7 @@ function disputeLines(world, areas, geo, me) {
   return out.slice(0, 12);
 }
 /** The fuller stand-in: the import trial's reply, with more events, news, a person and a thread, as a real AI writes. */
-function fuller(prompt, g, others, plain) {
+export function fuller(prompt, g, others, plain) {
   const base = standIn(prompt, g, others[0]).split("\n");
   if (plain) return base.join("\n");
   const t = g.turn, extra = others.slice(1, 4).map((c, i) => `EVENT: ${g.date} | ${c} | Its ministers argue over the budget for the coming season, and the papers take sides. Trade talks with its neighbours go on, slowly, number ${t}-${i}.`);
@@ -111,29 +114,47 @@ export function keptOf(prompt, held) {
 const heldOf = (g) => ({ eras: g.chron?.eras?.length || 0, people: peopleLines(g).length, threads: threadLines(g).length });
 
 /**
+ * A game of one scenario begun as the bench begins it: as the country with the most land neighbours. Returns
+ * { sc, g, player, countries }, or null when the scenario is not found. Shared with tools/narrator-run.mjs.
+ */
+export function benchGame(id, w, seed = `b${id.replace(/[^a-z0-9]/g, "")}`) {
+  const sc = scenarioOf(id, w);
+  if (!sc) return null;
+  const probe = newWorldGame("AAA", "nation", "bench", { scenario: sc.s }), pick = storyMap(sc.world, probe);
+  const countries = [...new Set(sc.world.provinces.map((p) => pick.geo.owner(p.id)))].filter((c) => pick.held(c).length);
+  const player = countries.map((c) => [c, pick.view.neighbours(c).length, pick.held(c).length]).sort((a, b) => b[1] - a[1] || b[2] - a[2] || (a[0] < b[0] ? -1 : 1))[0][0];
+  const g = newWorldGame(player, "nation", seed, { scenario: sc.s }); // a seed of letters and digits: the turn code is read from it
+  markTurn(g, "2026-12-01T00:00:00.000Z");
+  return { sc, g, player, countries };
+}
+/** One turn's map, the prompt's world (as the game builds it) and the turn's end: { m, view, to }. */
+export function benchView(b, limit = 0) {
+  const { sc, g, player } = b, m = storyMap(sc.world, g), to = jumpFrom(g.date, { key: "1m" });
+  const view = { ...m.view, places: placesFor(g, m.geo, m.geo.all), talk: talkLines(g, { name: m.view.name }), disputes: disputeLines(sc.world, sc.disputes, m.geo, player), ...(limit ? { limit } : {}) };
+  return { m, view, to };
+}
+/** The other countries, nearest first, for the stand-in's events. */
+export const othersOf = (b, view) => [...view.neighbours(b.player), ...view.across(b.player), ...b.countries.filter((c) => c !== b.player)].filter((c, i, a) => c !== b.player && a.indexOf(c) === i);
+
+/**
  * n turns of one scenario. Returns { id, title, player, turns, tokens: [per turn], stats, sections: {mean chars},
  * kept: what the last turn's prompt kept of the memory, trimmed: how many turns' prompts left any of it out }.
  * limit: the prompt's limit in characters, as the game passes it (none: the default).
  */
 export function benchScenario(id, n, w, { plain = false, limit = 0 } = {}) {
-  const sc = scenarioOf(id, w);
-  if (!sc) return { id, error: "not found, or broken" };
-  const probe = newWorldGame("AAA", "nation", "bench", { scenario: sc.s }), pick = storyMap(sc.world, probe);
-  const countries = [...new Set(sc.world.provinces.map((p) => pick.geo.owner(p.id)))].filter((c) => pick.held(c).length);
-  const player = countries.map((c) => [c, pick.view.neighbours(c).length, pick.held(c).length]).sort((a, b) => b[1] - a[1] || b[2] - a[2] || (a[0] < b[0] ? -1 : 1))[0][0];
-  const g = newWorldGame(player, "nation", `b${id.replace(/[^a-z0-9]/g, "")}`, { scenario: sc.s }); // a seed of letters and digits: the turn code is read from it
-  markTurn(g, "2026-12-01T00:00:00.000Z");
+  const b = benchGame(id, w);
+  if (!b) return { id, error: "not found, or broken" };
+  const { sc, g, player } = b;
   const tokens = [], parts = {}; let kept = null, trimmed = 0;
   for (let t = 0; t < n; t++) {
-    const m = storyMap(sc.world, g), to = jumpFrom(g.date, { key: "1m" });
-    const view = { ...m.view, places: placesFor(g, m.geo, m.geo.all), talk: talkLines(g, { name: m.view.name }), disputes: disputeLines(sc.world, sc.disputes, m.geo, player), ...(limit ? { limit } : {}) };
-    const actions = [ACTIONS[t % ACTIONS.length], ACTIONS[(t + 3) % ACTIONS.length]];
+    const { m, view, to } = benchView(b, limit);
+    const actions = actionsFor(t);
     const prompt = worldPrompt(g, view, actions, to), system = ""; // no style or tone chosen
     tokens.push(tokensOf(prompt + system));
     kept = keptOf(prompt, heldOf(g));
     if (Object.values(kept).some(([k, h]) => k < h)) trimmed++;
     for (const [k, v] of Object.entries(sections(prompt))) parts[k] = (parts[k] || 0) + v;
-    const others = [...view.neighbours(player), ...view.across(player), ...countries.filter((c) => c !== player)].filter((c, i, a) => c !== player && a.indexOf(c) === i);
+    const others = othersOf(b, view);
     const r = readWorldReply(fuller(prompt, g, others, plain), g, m.known, to, false, m.codeOf);
     if (!r.matched || !r.events.length) return { id, error: `turn ${g.turn}: the stand-in's reply was not read` };
     closeTurn(g, r, m.geo, actions);
