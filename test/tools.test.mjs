@@ -138,6 +138,14 @@ test("site pages keep their rule: nothing by default, trusted types, fonts and s
   stops({ "site/x.html": meta(ok.replace("; require-trusted-types-for 'script'", "")) }, /require-trusted-types-for/);
   stops({ "site/x.html": meta(ok.replace("default-src 'none'", "default-src 'self'")) }, /default-src 'none'/);
 });
+test("the stage's one frame rule (ruling 166.6): frame-src 'self' in site/home.html only, and no child-src anywhere", () => {
+  const meta = (rule) => `<meta http-equiv="Content-Security-Policy" content="${rule}">`, ok = "default-src 'none'; script-src 'self'; font-src 'self'; media-src 'self'; require-trusted-types-for 'script'";
+  const home = readFileSync(path.join(root, "site/home.html"), "utf8");
+  stops({ "site/x.html": meta(ok.replace("script-src 'self'", "script-src 'self'; frame-src 'self'")) }, /only site\/home\.html may name frame-src/);
+  stops({ "site/home.html": home.replace("frame-src 'self'", "frame-src 'self' https:") }, /only site\/home\.html may name frame-src, and only as 'self'/);
+  stops({ "site/home.html": home.replace("frame-src 'self'; ", "") }, /must name frame-src 'self', the one frame rule/);
+  stops({ "site/x.html": meta(ok.replace("script-src 'self'", "script-src 'self'; child-src 'self'")) }, /no page rule may name child-src/);
+});
 test("bundled pages: served ones take fonts and sounds from their site, double-click ones carry them as data:", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "capo-assets-"));
   try {

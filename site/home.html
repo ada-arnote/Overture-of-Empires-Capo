@@ -4,18 +4,47 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Home · Overture of Empires</title>
 <link rel="preload" href="fonts/tent-roman/tent-roman.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="front.css">
 <link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="launcher.css">
+<link rel="stylesheet" href="stage.css">
 <link rel="icon" href="icons/tent/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="icons/tent/mark.svg" type="image/svg+xml">
 <meta name="theme-color" content="#22364f">
 <script type="module" src="home.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
+
+<!-- Now playing (ruling 166.5; site/stage.js): the one game on in the app. On the stage it fills the window under a slim bar;
+     in the menus the stage is hidden at its size and the card docks where the layout puts it (site/stage.css). Not a place:
+     it shows only while a game is on, and the website never shows it. The frame is made here once and never moved. -->
+<section id="now" class="now" aria-labelledby="now-h" hidden>
+  <div id="now-card" class="now-card">
+    <h2 id="now-h" class="now-h">Now playing</h2>
+    <div class="now-body">
+      <div class="now-pic" id="now-pic"></div>
+      <div class="now-words">
+        <p id="now-game" class="now-game"></p>
+        <p id="now-line" class="now-line"></p>
+        <p id="now-flag" class="now-flag" hidden></p>
+      </div>
+    </div>
+    <p class="now-acts">
+      <button type="button" id="now-back" class="btn small">Return</button>
+      <button type="button" id="now-pause" class="btn ghost small" hidden>Pause</button>
+      <button type="button" id="now-close" class="btn ghost small">Save and close</button>
+    </p>
+  </div>
+  <div id="now-stage" class="now-stage">
+    <div class="now-bar">
+      <p id="now-title" class="now-title"></p>
+      <button type="button" id="now-menus" class="btn ghost small" aria-keyshortcuts="Alt+Home">Menus</button>
+    </div>
+  </div>
+</section>
 <header class="top">
   <div class="in">
     <p class="brand"><span class="mk rose" aria-hidden="true"></span><span>Overture of Empires</span></p>

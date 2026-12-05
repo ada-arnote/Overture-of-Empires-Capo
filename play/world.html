@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1klT+IIK0P8aHSIy5t6boV7JoPHxWTsSoJhVLH26Md8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XKRQLluAIq84ExbG+Op65L3fqXS/zGhgwr6mXFYguro='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The world map · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3870,7 +3870,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.12.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "af18e871";
+const BUILD = "d23450ac";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4012,9 +4012,81 @@ function markPage(doc, key = pageKey(), surface = surfaceOf(), on = MARK_EARLY, 
 
 $x.EARLY_LINE = EARLY_LINE; $x.isEarly = isEarly; $x.surfaceOf = surfaceOf; $x.pageKey = pageKey; $x.earlyMark = earlyMark; $x.markCards = markCards; $x.markPage = markPage;
 return $x; })({});
+$m[24] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A game's page on the launcher's stage (ruling 166.5; docs/plans/unified-ui.md, B1): its side of the messages. The launcher's
+// side is site/stage.js. A page joins only when the desktop app's launcher (overture://app/site/home.html) is its parent and
+// the top page; anywhere else (the website, a page at the top, any other frame) nothing here runs, and site/guard.js still
+// refuses to be shown in a frame.
+// The messages are window messages on the app's own origin, from a fixed list; no bridge call is added (ruling 166.6).
+//   launcher to game: shown, hidden (the menus are open), close (Save and close), pause (the card's Pause, for a live game's
+//                     shared pause). The look goes as its own message, { type: "look", record }, which site/tablelook.js takes.
+//   game to launcher: ready, state ({ line, turn, live, clock, paused, over }), menus (All games or Home in the game), closed
+// A game listens with onStage(fn) and tells how it stands with tellStage(state); stageHidden() is true while the menus are open.
+
+const IN = ["shown", "hidden", "close", "pause"];
+let joined = false, hidden = false, last = "";
+const hear = new Set();
+
+/** Is this page framed by the app's launcher, which is the top page? */
+function staged(w = globalThis) {
+  try {
+    return w.location.protocol === "overture:" && w.parent !== w && w.parent === w.top && w.parent.location.origin === w.location.origin
+      && w.parent.location.pathname === "/site/home.html";
+  } catch { return false; }
+}
+/** Whether this page is on the stage, and whether the menus are open over it. */
+const onTheStage = () => joined;
+const stageHidden = () => joined && hidden;
+/** fn(kind) hears each message from the launcher: shown, hidden, close or pause. */
+const onStage = (fn) => { hear.add(fn); return () => hear.delete(fn); };
+
+const post = (data) => { try { parent.postMessage(data, location.origin); } catch { /* the launcher has gone */ } };
+
+/** How the game stands, for the card; sent only when it changes. line: words; turn, live, clock, paused, over: flags. */
+function tellStage(st = {}) {
+  if (!joined) return;
+  const s = { line: String(st.line || "").slice(0, 160), turn: !!st.turn, live: !!st.live, clock: !!st.clock, paused: !!st.paused, over: !!st.over };
+  const k = JSON.stringify(s);
+  if (k === last) return;
+  last = k;
+  post({ stage: "state", ...s });
+}
+
+/** Joins the stage, once, if this page is on it. Answers whether it did. */
+function joinStage() {
+  if (joined || !staged()) return false;
+  joined = true;
+  addEventListener("message", (e) => {
+    if (e.source !== parent || e.origin !== location.origin) return;
+    const kind = e.data?.stage;
+    if (!IN.includes(kind)) return;
+    if (kind === "hidden") hidden = true;
+    if (kind === "shown") hidden = false;
+    for (const fn of hear) { try { fn(kind); } catch { /* one listener never stops the rest */ } }
+    if (kind === "close") post({ stage: "closed" }); // each game keeps itself as it goes; the frame's pagehide follows
+  });
+  // All games and Home inside the game: the launcher's menus, not the launcher inside itself
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.("a[href]");
+    if (!a || e.defaultPrevented) return;
+    let u;
+    try { u = new URL(a.href); } catch { return; }
+    if (u.origin === location.origin && u.pathname === "/site/home.html") { e.preventDefault(); post({ stage: "menus" }); }
+  }, true);
+  post({ stage: "ready" });
+  return true;
+}
+
+$x.staged = staged; $x.onTheStage = onTheStage; $x.stageHidden = stageHidden; $x.onStage = onStage; $x.tellStage = tellStage; $x.joinStage = joinStage;
+return $x; })({});
 $m[23] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
+// The one frame it stands aside for is the desktop app's own stage: an app page framed by the app's launcher, which is the top
+// page (site/stagelink.js, ruling 166.6). The shell keeps everything else out (desktop/frames.js); on the website the protocol is
+// https, so nothing changes there.
+const { joinStage, staged } = $m[24];
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
 try { const t = localStorage.getItem("capo-tent-theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch { /* no page, or storage is off: the system's choice stands */ }
 
@@ -4022,6 +4094,7 @@ function guard() {
   let framed = false;
   try { framed = window.top !== window.self; } catch { framed = true; }
   if (!framed) return;
+  if (staged()) { joinStage(); return; }
   const p = document.createElement("p"), a = document.createElement("a");
   a.href = location.href; a.target = "_top"; a.rel = "noopener"; a.textContent = "Open this game in its own tab";
   p.append("This page cannot be shown inside another site. ", a);
@@ -4032,7 +4105,7 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[25] = (($x) => {
+$m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -4132,7 +4205,7 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[26] = (($x) => {
+$m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Game skins: the words a table game shows and the look it wears, never its rules. A skin changes no rule, rule key, save,
 // link, replay, match record or hash: it only renames what is shown, and may name a style pack (src/map/style.js) to wear.
@@ -4460,14 +4533,14 @@ const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.p
 
 $x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.aOrAn = aOrAn; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
-$m[24] = (($x) => {
+$m[25] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[25];
+const { bridge } = $m[26];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
-const { setTestSkins, skinSay, term: skinTerm } = $m[26];
+const { setTestSkins, skinSay, term: skinTerm } = $m[27];
 const { SHOW_TEST_SKINS } = $m[20];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
@@ -4568,7 +4641,7 @@ const { loadWorld, worldMap } = $m[1];
 const { BUILD, SOURCE_URL, VERSION } = $m[20];
 const { markPage } = $m[21];
 const { guard } = $m[23];
-const { known, say } = $m[24];
+const { known, say } = $m[25];
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };

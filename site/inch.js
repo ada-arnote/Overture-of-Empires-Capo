@@ -8,7 +8,7 @@ import { hexBoard } from "./hexboard.js";
 import { groundOf } from "../src/map/style.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { wording, skinned } from "./words.js";
-import { board as liveBoard, continueText, ending as liveEnding, engineOf as liveEngine, hold as liveHold, key as liveKey, leave as liveLeave, lineOf as liveLine, liveGoal, liveLand, nudge, panel as livePanel, record, rules as liveRules, seen as liveSeen, stats as liveStats, summary as liveSummary, rivalsSetup, time as liveTime, view } from "./inchlive.js";
+import { board as liveBoard, continueText, ending as liveEnding, engineOf as liveEngine, clockHeld as liveHeld, hold as liveHold, key as liveKey, leave as liveLeave, lineOf as liveLine, liveGoal, liveLand, nudge, panel as livePanel, record, rules as liveRules, seen as liveSeen, stats as liveStats, summary as liveSummary, rivalsSetup, time as liveTime, view } from "./inchlive.js";
 import { begun as liveBegun, inchPlay } from "./inchplay.js";
 // inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
 import { LESSON } from "./inchlesson.js";
@@ -42,6 +42,8 @@ const table = createTable({
   ending: (T) => (T.match.position.live ? liveEnding(T) : null),
   // a quick win against gentle rivals suggests normal ones
   report: (T) => (T.match.position.live ? nudge(T) : null),
+  // stage hook: a real-time game's clock is held (the card says so)
+  held: (T) => (T.match?.position.live ? liveHeld(T) : false),
   // Continue brings a real-time game back paused, and says so
   continueText: (p) => (p.live ? continueText(p) : null),
   // real time shows game time, not a round; a nation is out only once it has lost the land it had

@@ -12,6 +12,8 @@ import { terms } from "../src/games/inch/lesson.js";
 import { createMatch } from "../src/core/index.js";
 import { $, RGB, el, radio, sheet, toast } from "./table.js";
 import { settings } from "./shell.js";
+// stage hook (ruling 166.5): on the app's stage, a game alone stops its clock while the menus are open; a game with a friend runs on
+import { onStage, stageHidden } from "./stagelink.js";
 import { hexBoard } from "./hexboard.js";
 import { groundOf } from "../src/map/style.js";
 import { areaPicture } from "../src/map/areas.js";
@@ -234,7 +236,7 @@ export function start(T) {
   clearInterval(clock);
   clock = setInterval(() => {
     const p = T.match?.position;
-    if (!p?.live || T.demo || paused || p.phase !== "play" || document.querySelector("#sheet").open || !T.ready() || waiting(T) || (p.people && !net?.alone)) return; // inchlive hook
+    if (!p?.live || T.demo || paused || stageHidden() || p.phase !== "play" || document.querySelector("#sheet").open || !T.ready() || waiting(T) || (p.people && !net?.alone)) return; // inchlive hook // stage hook
     const rush = lesson?.pace(T);
     if (rush === "hold") return;
     if (typeof rush === "number") { for (let n = rush; n > 0 && T.match?.position.phase === "play" && !T.match.position.over; n -= 4) T.flow({ do: "tick", n: Math.min(4, n) }); return; }
@@ -877,6 +879,10 @@ export function seen(T, events) {
   sheet("You are out", box, "Watch");
 }
 /** Out of real time (a new game, or the duel): the turn game's controls back, and this game's choices forgotten. */
+/** stage hook: is the clock held? With a friend, the pause you both see; alone, the player's own pause. */
+export const clockHeld = (T) => { const p = T.match?.position; return p?.people && net && !net.alone ? !!net.paused() : paused; };
+/** stage hook: the Now playing card's Pause is the shared pause of a game with a friend, as this page's own Pause button is. */
+onStage((kind) => { if (kind === "pause" && net?.joined?.()) net.pause(); });
 /** A real-time game brought back (Continue, or a saved file) opens paused: a new game's list of moves is empty. */
 export const hold = (T) => { const m = T.match; if (m?.position.live && m.position.phase === "play" && !m.position.over && m.list.length) { paused = true; held = m; } };
 /** The Continue button's words for a kept real-time game: where it stands, and that it opens paused. */

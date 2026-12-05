@@ -1,7 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The only thing a page gets from the shell: the bridge (docs/plans/bridge.md). The spike carries info, saves, prefs, keys, ai, aibridge, update and packs.
 // Sandboxed preloads must be CommonJS, hence .cjs.
+// It runs in frames too, for the launcher's stage (desktop/frames.js), but gives the bridge only to the app's own pages: the
+// shell refuses a call from anything else as well (it checks the calling frame's address on every call).
 const { contextBridge, ipcRenderer } = require("electron");
+const APP = "overture://app";
+
+// This page's open calls. A page or frame that goes cancels them itself, so a game taken off the stage stops its asks at once;
+// the shell's own watch (frames.js asker) stays as the second line.
+const open = { ask: new Set(), call: new Set() };
+addEventListener("pagehide", () => {
+  for (const id of open.ask) ipcRenderer.invoke("bridge:ai.cancel", id).catch(() => {});
+  for (const id of open.call) ipcRenderer.invoke("bridge:aibridge.cancel", id).catch(() => {});
+});
 
 let calls = 0;
 /** One call to the Capo bridge, made by the shell. o.onLine(obj) gets each line of a streamed answer (true to stop); o.id names it for cancel. */
@@ -9,7 +20,8 @@ function relay(at, body, o = {}) {
   const id = typeof o.id === "string" ? o.id : `c${Date.now().toString(36)}${++calls}`, onLine = typeof o.onLine === "function" ? o.onLine : null;
   const hear = (_e, cid, d) => { if (cid === id && onLine && onLine(d) === true) ipcRenderer.invoke("bridge:aibridge.cancel", id); };
   if (onLine) ipcRenderer.on("bridge:aibridge.line", hear);
-  return ipcRenderer.invoke("bridge:aibridge.call", id, at, body).finally(() => ipcRenderer.removeListener("bridge:aibridge.line", hear));
+  open.call.add(id);
+  return ipcRenderer.invoke("bridge:aibridge.call", id, at, body).finally(() => { open.call.delete(id); ipcRenderer.removeListener("bridge:aibridge.line", hear); });
 }
 
 let asks = 0;
@@ -21,7 +33,8 @@ function ask(route, prompt, opts) {
   const id = typeof rest.askId === "string" ? rest.askId : `a${Date.now().toString(36)}${++asks}`;
   const hear = (_e, aid, part) => { if (aid === id) onText(part); };
   ipcRenderer.on("bridge:ai.part", hear);
-  return ipcRenderer.invoke("bridge:ai.ask", route, prompt, { ...rest, askId: id, stream: true }).finally(() => ipcRenderer.removeListener("bridge:ai.part", hear));
+  open.ask.add(id);
+  return ipcRenderer.invoke("bridge:ai.ask", route, prompt, { ...rest, askId: id, stream: true }).finally(() => { open.ask.delete(id); ipcRenderer.removeListener("bridge:ai.part", hear); });
 }
 
 /** Download, check and install an asset pack. o.onProgress({ id, step, bytes, total }) hears how it goes. */
@@ -32,7 +45,9 @@ function getPack(id, o) {
   return ipcRenderer.invoke("bridge:packs.get", id).finally(() => ipcRenderer.removeListener("bridge:packs.progress", hear));
 }
 
-contextBridge.exposeInMainWorld("bridge", Object.freeze({
+// A frame's first, empty document (about:blank) is kept as the window of the app page it then loads, so the bridge is put
+// there too; a frame that goes to any other origin gets a new window, and this preload again, which leaves it without one.
+if (location.origin === APP || location.href === "about:blank") contextBridge.exposeInMainWorld("bridge", Object.freeze({
   info: () => ipcRenderer.invoke("bridge:info"),
   saves: Object.freeze({
     write: (kind, name, data) => ipcRenderer.invoke("bridge:saves.write", kind, name, data),

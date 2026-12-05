@@ -384,7 +384,8 @@ if (globalThis.document?.getElementById("app")) {
   const b = makeBridge(), $ = (id) => document.getElementById(id);
   let shell = null;
   let last = null; // the newest fill, for a game's page
-  const fill = () => gather(b, store, countries).then((d) => { last = d; show(document, d); if (shell) shell.dress(); return d; });
+  let stage = null; // Now playing (site/stage.js), in the app only
+  const fill = () => gather(b, store, countries).then((d) => { last = d; show(document, d); if (shell) shell.dress(); stage?.redraw(); return d; });
   // carry hook: Bring in games from the website, under Continue (site/carryin.js); Help, About links here with #bring
   const part = bringPart($("bring"), { store, b, names: countries, done: fill });
   fill().then(async (d) => {
@@ -394,7 +395,7 @@ if (globalThis.document?.getElementById("app")) {
   });
   /** The app: the launcher's places and layout (site/launcher.js). The look comes first, so the page is drawn once in it. */
   async function launch(d) {
-    const [{ createShell, placeOf, gameOf }, places] = await Promise.all([import("./launcher.js"), import("./places.js")]);
+    const [{ createShell, placeOf, gameOf, say }, places, { createStage }] = await Promise.all([import("./launcher.js"), import("./places.js"), import("./stage.js")]);
     // looks hook: site/looks.js keeps the look and the layout through the bridge (ruling 164.5); without it, this app's storage
     const looks = await import("./looks.js").catch(() => null);
     let look = null;
@@ -407,6 +408,17 @@ if (globalThis.document?.getElementById("app")) {
       if (p === "ai" && !desk) { desk = true; places.mountDesk(document, $("desk")); }
       if (p === "game") showGame(document, last || d, g);
     } });
+    // Now playing (ruling 166.5; site/stage.js): a game's page opens in the launcher's stage, and the places stay a press away.
+    // Every link to a game's page is the stage's; Alt+Home (Game, Home) switches between the game and the menus.
+    let session = null;
+    try { session = globalThis.sessionStorage; } catch { /* a reload starts at the launcher */ }
+    stage = createStage(document, { gameName, shotOf, look, store: session, room: () => $("room-h"), say: (w) => say(document, w), onMenus: fill, onClose: fill });
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest?.("a[href]");
+      if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.hasAttribute("download")) return;
+      if (stage.open(a.href)) e.preventDefault();
+    });
+    addEventListener("overture-menus", () => { if (!stage.game) s.go("home"); }); // with no game on, Game, Home is Home, as before
     // sounds hook: the launcher's own click and hover sounds, off unless turned on in Settings (site/launchsound.js)
     const snd = await import("./launchsound.js").catch(() => null);
     if (snd) {
@@ -425,6 +437,7 @@ if (globalThis.document?.getElementById("app")) {
     const at = location.hash === "#bring" ? "continue" : part() ? "testers" : gameOf(location.hash) ? "game" : placeOf(location.hash) || "home", to = part();
     s.go(at, { focus: null, game: gameOf(location.hash) });
     if (to && $(to)) $(to).focus(); else s.arrive();
+    stage.resume(); // after a reload, the game that was on opens again at its Continue
     addEventListener("hashchange", () => { const t = part(), g = gameOf(location.hash); if (t && $(t)) { s.go("testers", { focus: null }); $(t).focus(); } else if (g && g !== s.game) s.go("game", { game: g }); });
     return s;
   }
