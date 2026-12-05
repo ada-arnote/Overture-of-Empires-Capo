@@ -20,13 +20,19 @@
 // could fight too, it calls once. The player joins by declaring that war before the next turn ends (a step of
 // mandate won, and relations warm a step) or does not: the treaty is cut back one rung (alliance to defence,
 // defence to trade). The same partner does not call against the same enemy again for two years.
+// Story rules 12 (ruling 181): one clock. The first pressure comes in the game's second, third or fourth month, and
+// after six quiet months the chance is drawn once for each calendar month the turn crosses, not once a turn. Demands,
+// protests and the pact against the player read strength as it stands today (war.js strength), as attacks do. A call
+// to arms may also come when a partner of the player's is declared on, or loses the first of its own provinces
+// (worldrules.js, allies.js); the player answers each the same way.
 import { draw100, hash32 } from "./line.js";
 import { placeName } from "./names.js";
 import { monthsApart, relate, treatyAnswer } from "./relations.js";
 import { addMonths, demandAnswer } from "./crisis.js";
 import { gaugeOf, setCause } from "./state.js";
-import { mightOf, strengthOf, truceUntil } from "./war.js";
-import { atWar, treatiesOf, treatyOf, turnKey, warsOf } from "./worldrules.js";
+import { monthKey, monthsIn, strengthOf, truceUntil } from "./war.js";
+import { atWar, treatiesOf, treatyOf, warsOf } from "./worldrules.js";
+import { keepCalls } from "./allies.js";
 import { paceOf } from "./rivals.js";
 
 export const PRESS = { first: 2, span: 3, quiet: 6, chance: { calm: 15, lively: 30, stormy: 50 }, due: 3, again: 24, need: 1, fear: 2 };
@@ -52,8 +58,8 @@ export const standBy = (g, c, foe) => treatiesOf(g, c).filter((t) => t.kind !== 
 
 /** What `c` would answer to the player's protest over a border incident, and why: {ok, score, need, why}. */
 export function protestAnswer(g, geo, c) {
-  const me = g.player, mm = mightOf(geo, me), mc = mightOf(geo, c), parts = [[`might ${mm} against ${mc}`, Math.max(-3, Math.min(3, mm - mc))]];
-  const friend = treatiesOf(g, me).find((t) => t.kind !== "trade" && t.with !== c && mightOf(geo, t.with) >= mc);
+  const might = (x) => strengthOf(g, geo, x), me = g.player, mm = might(me), mc = might(c), parts = [[`might ${mm} against ${mc}`, Math.max(-3, Math.min(3, mm - mc))]];
+  const friend = treatiesOf(g, me).find((t) => t.kind !== "trade" && t.with !== c && might(t.with) >= mc);
   if (friend) parts.push([`${geo.name(friend.with)} stands behind it`, 2]);
   if (warsOf(g, c).length) parts.push(["another war to fight", 1]);
   const score = parts.reduce((n, [, v]) => n + v, 0);
@@ -63,11 +69,11 @@ export function protestAnswer(g, geo, c) {
 // ---- the four that are drawn: each returns a receipt line, or null when it cannot happen today ----
 const MAKE = {
   demand(g, to, geo, near, pick) {
-    const me = g.player, name = geo.name;
+    const me = g.player, name = geo.name, might = (x) => strengthOf(g, geo, x);
     if (g.crisis) return null;
-    const list = [...near].filter(([c]) => !treatyOf(g, me, c) && !atWar(g, me, c) && geo.holds(c) && gaugeOf(g, c, "s") > 0 && mightOf(geo, c) >= mightOf(geo, me) - 1 && !(g.asked?.[`${c}>${me}`] && monthsApart(g.asked[`${c}>${me}`], to) < PRESS.again))
+    const list = [...near].filter(([c]) => !treatyOf(g, me, c) && !atWar(g, me, c) && geo.holds(c) && gaugeOf(g, c, "s") > 0 && might(c) >= might(me) - 1 && !(g.asked?.[`${c}>${me}`] && monthsApart(g.asked[`${c}>${me}`], to) < PRESS.again))
       .map(([c, ids]) => [c, ids.find((id) => id !== geo.home?.(me)) || ids[0]]).filter(([c, id]) => !demandAnswer(g, geo, c, me, id, to).no)
-      .sort((x, y) => mightOf(geo, y[0]) - mightOf(geo, x[0]) || (x[0] < y[0] ? -1 : 1)).slice(0, 2);
+      .sort((x, y) => might(y[0]) - might(x[0]) || (x[0] < y[0] ? -1 : 1)).slice(0, 2);
     if (!list.length) return null;
     const [c, id] = list[pick("whom", list.length)], due = addMonths(to, PRESS.due);
     g.crisis = { a: c, b: me, id, since: to, due, by: "rules" };
@@ -81,7 +87,7 @@ const MAKE = {
     return { ok: true, country: c, text: `${geo.name(c)}: its patrols cross into ${placeName(geo.place(id).name)}, and shots are exchanged; ${geo.name(me)} must answer`, press: "incident", at: id };
   },
   bloc(g, to, geo, near, pick) {
-    const me = g.player, mm = mightOf(geo, me), free = [...near.keys()].filter((c) => geo.holds(c) && !atWar(g, me, c) && mightOf(geo, c) <= mm && !["defence", "alliance"].includes(treatyOf(g, me, c)?.kind)), pairs = [];
+    const me = g.player, mm = strengthOf(g, geo, me), free = [...near.keys()].filter((c) => geo.holds(c) && !atWar(g, me, c) && strengthOf(g, geo, c) <= mm && !["defence", "alliance"].includes(treatyOf(g, me, c)?.kind)), pairs = [];
     for (const c of free) for (const t of free) {
       if (c >= t || atWar(g, c, t) || ["defence", "alliance"].includes(treatyOf(g, c, t)?.kind)) continue;
       const a = treatyAnswer(g, c, t, "defence", (x) => strengthOf(g, geo, x));
@@ -152,9 +158,10 @@ export function settlePressure(g, receipt, to, geo) {
   // the world is already pressing: a war, a demand, tribute asked, unrest, an incident or a call still open
   const busy = warsOf(g, me).length > 0 || g.crisis?.b === me || !!g.due || !!g.unrest?.[me] || !!g.incident || !!g.call || receipt.some((r) => r.fact?.[0] === "took" && r.fact[2] === me);
   if (busy) { g.press = { at: to, n: p?.n || 1 }; return lines; }
-  const due = p ? monthsApart(p.at, to) >= PRESS.quiet && draw100(g.seed, `${turnKey(g)}:press`) <= PRESS.chance[paceOf(g)] : g.turn >= PRESS.first + (hash32(g.seed, "press:first") % PRESS.span);
-  if (!due) return lines;
-  const near = beside(g, geo), pick = (label, n) => hash32(g.seed, `${turnKey(g)}:press:${label}`) % n, kinds = Object.keys(MAKE), from = pick("kind", kinds.length);
+  // story rules 12: drawn once for each calendar month the turn crosses; the first in the game's month 2, 3 or 4
+  const opened = g.opened || g.date, month = monthsIn(g.date, to).find((ym) => (p ? monthsApart(p.at, `${ym}-01`) >= PRESS.quiet && draw100(g.seed, `${monthKey(g, ym)}:press`) <= PRESS.chance[paceOf(g)] : monthsApart(opened, `${ym}-01`) >= PRESS.first + (hash32(g.seed, "press:first") % PRESS.span)));
+  if (!month) return lines;
+  const near = beside(g, geo), pick = (label, n) => hash32(g.seed, `${monthKey(g, month)}:press:${label}`) % n, kinds = Object.keys(MAKE), from = pick("kind", kinds.length);
   for (let i = 0; i < kinds.length; i++) {
     const line = MAKE[kinds[(from + i) % kinds.length]](g, to, geo, near, pick);
     if (line) { lines.push(line); g.press = { at: to, n: (p?.n || 0) + 1 }; break; }
@@ -178,5 +185,7 @@ export function keepPressure(s, known, isProvince) {
     incident: i && typeof i === "object" && known(i.from) && isProvince(i.id) && DATE.test(i.since || "") ? { from: i.from, id: i.id, since: i.since, ...(i.answer === "protest" ? { answer: "protest" } : {}) } : undefined,
     call: c && typeof c === "object" && known(c.from) && known(c.on) && DATE.test(c.since || "") ? { from: c.from, on: c.on, since: c.since } : undefined,
     called: Object.fromEntries(Object.entries(s.called && typeof s.called === "object" ? s.called : {}).filter(([k, d]) => k.split(">").length === 2 && k.split(">").every(known) && DATE.test(d || ""))),
+    // story rules 12: every call made between countries (the day the game began and the rivals' clock are checked in saves.js)
+    ...keepCalls(s, known),
   };
 }

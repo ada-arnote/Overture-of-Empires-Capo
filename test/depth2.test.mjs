@@ -36,7 +36,7 @@ const X = { me: "PER", rival: "CHL", ally: "BRA", prov: "PER-3", border: "PER-1"
 const setCard = (g, id, x = {}) => { g.turn = Math.max(g.turn, 2); const names = Object.fromEntries(["person", "person2"].filter((s) => x[s]).map((s) => [s, g.council.seats[x[s]].name])); g.event = { id, turn: g.turn - 1, since: g.date, x: { ...X, ...x, names } }; };
 
 test("rules version 8, and a game saved under 7 is told what changed", () => {
-  assert.equal(RULES, 11);
+  assert.equal(RULES, 12);
   assert.match(convertNote({ turn: 9, rules: 7 }), /^This game was saved under rules version 7\..*own words.*into revolt. .*only the one passed over can be sent abroad.$/);
 });
 
@@ -170,7 +170,7 @@ test("an old save (rules version 7: no text drawn, no delay, no policy) opens an
   old.follow = { id: "loandue", x: { me: "PER", home: "PER-2" } }; // a follow-up from rules 7: no day set, so it comes at once
   assert.match(convertNote(old), /rules version 7/);
   const back = save(old);
-  assert.equal(back.rules, 11);
+  assert.equal(back.rules, 12);
   assert.equal(back.follow.at, undefined);
   if (back.event) assert.match(textOf(cardOf(back.event.id), back.event), /\./, "a card opened under 7 reads its first text");
   back.event = null;

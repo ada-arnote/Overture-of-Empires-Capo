@@ -44,7 +44,7 @@ const texts = (lines) => lines.map((l) => l.text);
 const QUIET = [mv("CHL", "PEACE", "BRA")];
 
 test("the rules version is 8, and a game saved under 7, 6, 5 or 4 is told what changed", () => {
-  assert.equal(RULES, 11);
+  assert.equal(RULES, 12);
   assert.match(convertNote({ rules: 6 }), /^This game was saved under rules version 6\. It has been brought up to date: its past turns keep the results they had\..*event.*age and may retire, die or scheme.*without an AI.*chronicle\. .*into revolt. .*only the one passed over can be sent abroad.$/);
   assert.match(convertNote({ rules: 5 }), /^This game was saved under rules version 5\. It has been brought up to date: its past turns keep the results they had\..*a year old.*press your country.*call you to arms.*is over\.$/);
   assert.match(convertNote({ rules: 4 }), /^This game was saved under rules version 4\. It has been brought up to date: its past turns keep the results they had\..*pacts of non-aggression and tribute.*found a new country\.$/);
@@ -52,7 +52,7 @@ test("the rules version is 8, and a game saved under 7, 6, 5 or 4 is told what c
   assert.match(convertNote({ rules: 7 }), /^This game was saved under rules version 7\. It has been brought up to date: its past turns keep the results they had\..*several ways.*your own words.*into revolt. .*only the one passed over can be sent abroad.$/);
   assert.match(convertNote({ rules: 9 }), /^This game was saved under rules version 9\..*two or three turns.*how things were going before it/);
   assert.match(convertNote({ rules: 10 }), /^This game was saved under rules version 10./);
-  assert.equal(convertNote({ rules: 11 }), "");
+  assert.equal(convertNote({ rules: 12 }), "");
   assert.equal(convertNote(game("v")), "");
 });
 
@@ -326,6 +326,7 @@ test("a rising that holds a year founds a country: a code, a name, a colour, lan
   const read = readWorldReply(`TURN: ${turnCode(g)}\nMOVE: m1 | 0 | ${code} | TREATY | PER | trade\nEVENT: 2028-01-10 | ${code} | The new government of the rebel provinces meets for the first time and sends envoys abroad.\nEND`, g, G.known, "2028-02-01");
   assert.deepEqual([read.moves[0].country, read.events[0].at], [code, code]);
   // and it is a country like any other: it signs, it can be bound, it can be attacked once the truce is over
+  g.rel = { ...(g.rel || {}), [[code, "PER"].sort().join("|")]: [1, g.date] }; // story rules 12: trade wants warm relations
   const r = applyMoves(g, [mv(code, "TREATY", "PER", "trade")], G, [], 1);
   assert.match(r[0].text, new RegExp(`^${born.name}: signs a trade treaty with Peru, which agrees`));
 });

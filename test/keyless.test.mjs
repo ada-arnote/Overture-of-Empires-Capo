@@ -29,7 +29,7 @@ const game = (seed, extra = {}, who = "PER") => ({ ...newWorldGame(who, "nation"
 const rules = (g, months = 1) => { const d = new Date(`${g.date}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + months); return { rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: d.toISOString().slice(0, 10) }; };
 const play = (g, n, months = 1) => { const G = geoOf(g), out = []; for (let i = 0; i < n; i++) out.push(closeTurn(g, rules(g, months), G, [])); return out; };
 
-test("the rules version is 11", () => { assert.equal(RULES, 11); });
+test("the rules version is 12", () => { assert.equal(RULES, 12); });
 
 // ---- the gazette ----
 test("dates and spans in words, the same everywhere", () => {
@@ -40,7 +40,7 @@ test("dates and spans in words, the same everywhere", () => {
 });
 
 test("a turn by the rules is told as prose: names, no codes, no sums, the same every time, and a summary of its own", () => {
-  const g = game("gaz-1", { wars: [{ pair: "BOL|BRA", since: "2026-12-01", by: "BRA" }] }), G = geoOf(g);
+  const g = game("gaz-1", { wars: [{ pair: "BOL|BRA", since: "2026-12-01", by: "BRA" }], rel: { "CHL|PER": [1, "2026-12-01"] } }), G = geoOf(g);
   g.orders = [{ text: "Propose a trade treaty to Chile (CHL).", verb: "TREATY", target: "CHL", detail: "trade" }];
   const e = closeTurn(g, rules(g), G, ["Propose a trade treaty to Chile (CHL)."]);
   assert.equal(e.rules, 1);
@@ -177,14 +177,18 @@ test("a partner at war calls the player to arms: joining is a pledge kept, stayi
   assert.deepEqual(standBy(j, "CHL", "BRA"), ["PER"], "who would join Chile if Brazil declared war on it");
 });
 
-test("a pledge has a price: the ink must dry, and an asker pledged to many is trusted less", () => {
-  const g = game("price-1", { rel: { "CHL|PER": [2, "2026-12-01"] }, treaties: [{ pair: "CHL|PER", kind: "defence", since: "2026-12-01" }] });
-  const might = (c) => MIGHT[c];
-  assert.match(treatyAnswer(g, "PER", "CHL", "alliance", might).why, /the ink still wet on their last treaty -2/);
+test("a pledge has a price: a step up waits two years (story rules 12), and an asker pledged to many is trusted less", () => {
+  const g = game("price-1", { rel: { "CHL|PER": [3, "2026-12-01"] }, treaties: [{ pair: "CHL|PER", kind: "defence", since: "2026-12-01" }] });
+  const might = (c) => MIGHT[c], wet = /a step up waits two years from their last treaty, until 2028-12-01$/;
+  const a = treatyAnswer(g, "PER", "CHL", "alliance", might);
+  assert.deepEqual([a.ok, a.score, a.wait], [false, 6, "2028-12-01"], "the sum is enough; the wait is not over");
+  assert.match(a.why, wet);
   g.date = "2027-12-01";
-  assert.doesNotMatch(treatyAnswer(g, "PER", "CHL", "alliance", might).why, /ink/);
-  assert.doesNotMatch(treatyAnswer({ ...g, date: "2026-12-01", treaties: [{ pair: "CHL|PER", kind: "defence", since: "2026-12-01", old: 1 }] }, "PER", "CHL", "alliance", might).why, /ink/, "a treaty the game began with is never new");
-  assert.doesNotMatch(treatyAnswer({ ...g, date: "2026-12-01", treaties: [{ pair: "CHL|PER", kind: "trade", since: "2026-12-01" }] }, "PER", "CHL", "trade", might).why, /ink|pledges/, "trade is never held back");
+  assert.match(treatyAnswer(g, "PER", "CHL", "alliance", might).why, wet, "a year is not enough");
+  g.date = "2028-12-01";
+  assert.equal(treatyAnswer(g, "PER", "CHL", "alliance", might).ok, true, "two years are");
+  assert.doesNotMatch(treatyAnswer({ ...g, date: "2026-12-01", treaties: [{ pair: "CHL|PER", kind: "defence", since: "2026-12-01", old: 1 }] }, "PER", "CHL", "alliance", might).why, /waits/, "a treaty the game began with is never new");
+  assert.doesNotMatch(treatyAnswer({ ...g, date: "2026-12-01", treaties: [{ pair: "CHL|PER", kind: "trade", since: "2026-12-01" }] }, "PER", "CHL", "trade", might).why, /waits|pledges/, "the same treaty again is never held back");
   g.treaties.push({ pair: "BOL|PER", kind: "defence", since: "2020-01-01" });
   assert.equal(pledges(g, "PER"), 2);
   assert.equal(pledges(g, "PER", "CHL"), 1);
@@ -218,8 +222,8 @@ test("an ambition met is marked on its line, and a country with no land is over,
 test("a save keeps pressure and war orders by card, and drops what does not fit the map", () => {
   const known = (c) => !!NAMES[c], isProvince = (id) => !!P[id];
   const kept = keepPressure({ press: { at: "2027-01-01", n: 2 }, incident: { from: "CHL", id: "PER-1", since: "2027-01-01", answer: "protest", extra: 1 }, call: { from: "CHL", on: "BOL", since: "2027-01-01" }, called: { "CHL>BOL": "2027-01-01", "CHL>XXX": "2027-01-01", junk: 1 } }, known, isProvince);
-  assert.deepEqual(kept, { press: { at: "2027-01-01", n: 2 }, incident: { from: "CHL", id: "PER-1", since: "2027-01-01", answer: "protest" }, call: { from: "CHL", on: "BOL", since: "2027-01-01" }, called: { "CHL>BOL": "2027-01-01" } });
-  assert.deepEqual(keepPressure({ press: "x", incident: { from: "XXX", id: "PER-1", since: "2027-01-01" }, call: { from: "CHL", on: "BOL" } }, known, isProvince), { press: undefined, incident: undefined, call: undefined, called: {} });
+  assert.deepEqual(kept, { press: { at: "2027-01-01", n: 2 }, incident: { from: "CHL", id: "PER-1", since: "2027-01-01", answer: "protest" }, call: { from: "CHL", on: "BOL", since: "2027-01-01" }, called: { "CHL>BOL": "2027-01-01" }, calls: {} });
+  assert.deepEqual(keepPressure({ press: "x", incident: { from: "XXX", id: "PER-1", since: "2027-01-01" }, call: { from: "CHL", on: "BOL" } }, known, isProvince), { press: undefined, incident: undefined, call: undefined, called: {}, calls: {} });
   const g = game("save-1"); g.orders = [{ text: "Declare war on Chile.", verb: "WAR", target: "CHL", detail: "" }, { text: "End our trade treaty with Bolivia.", verb: "BREAK", target: "BOL", detail: "" }]; g.actions = g.orders.map((o) => o.text); g.incident = { from: "CHL", id: "PER-1", since: g.date };
   const back = keepMore(checkSave(JSON.parse(JSON.stringify(g)), isProvince, known), isProvince, known);
   assert.deepEqual(back.orders.map((o) => [o.verb, o.target]), [["WAR", "CHL"], ["BREAK", "BOL"]]);

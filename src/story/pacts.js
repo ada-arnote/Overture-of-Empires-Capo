@@ -22,6 +22,7 @@
 // turn as a card (g.due), and the player answers. Paying binds it as any tribute does. Refusing (the answer when
 // none is given) gives the asker a cause and costs a step of relations; the same country does not ask again for
 // two years.
+// Story rules 12: tribute reads strength as it stands today (war.js), as an attack does, not the table's might.
 import { monthsApart, treatyAnswer } from "./relations.js";
 import { gaugeOf, gaugeWord, setCause } from "./state.js";
 import { mightOf, strengthOf } from "./war.js";
@@ -76,10 +77,11 @@ export function pactAnswer(g, geo, from, to, kind) {
   const lord = (g.pacts || []).find((p) => p.kind === "tribute" && p.b === to)?.a; // round 3: one country is paid, not two
   if (lord) return { no: `${geo.name(to)} already pays tribute to ${geo.name(lord)}` };
   if (treatyOf(g, from, to)) return { no: `bound to ${geo.name(to)} by treaty; it must be ended first` };
-  const ma = mightOf(geo, from), mb = mightOf(geo, to), s = gaugeOf(g, to, "s"), t = gaugeOf(g, to, "t");
+  // story rules 12: strength as it stands today, as in an attack
+  const ma = strengthOf(g, geo, from), mb = strengthOf(g, geo, to), s = gaugeOf(g, to, "s"), t = gaugeOf(g, to, "t");
   if (ma <= mb) return { no: `${geo.name(to)} is not the weaker of the two` };
   if (!(geo.all || []).some((id) => geo.owner(id) === from && [...geo.neighbours(id), ...(geo.across?.(id) || [])].some((n) => geo.owner(n) === to))) return { no: `${geo.name(to)} is not beside you by land or narrow sea` };
-  const shield = treatiesOf(g, to).find((x) => x.kind !== "trade" && x.with !== from && mightOf(geo, x.with) >= ma);
+  const shield = treatiesOf(g, to).find((x) => x.kind !== "trade" && x.with !== from && strengthOf(g, geo, x.with) >= ma);
   const parts = [[`might ${ma} against ${mb}`, Math.min(3, ma - mb)]];
   if (warsOf(g, to).length) parts.push(["another war to fight", 1]);
   if (s < 2) parts.push([`${gaugeWord("s", s)} at home`, 2 - s]);
@@ -166,9 +168,10 @@ export function settlePacts(g, receipt, to, geo, plans = []) {
     if (p.kind === "peace" && months >= PACT.years * 12) { drop(g, p); if (mine) lines.push({ ok: true, text: `The pact of non-aggression between ${name(p.a)} and ${name(p.b)} runs out after ${PACT.years} years` }); }
     if (p.kind !== "tribute") continue;
     const stops = plans.some((x) => x.kind === "pact" && x.sub === "stop" && x.target === p.a && p.b === me);
-    if (stops || mightOf(geo, p.b) >= mightOf(geo, p.a)) {
+    const pb = strengthOf(g, geo, p.b), pa = strengthOf(g, geo, p.a);
+    if (stops || pb >= pa) {
       drop(g, p); setCause(g, p.a, p.b, `tribute refused in ${year}`, to); sour(g, p.a, p.b, -2, to);
-      lines.push({ ok: true, country: p.b, text: `${name(p.b)}: stops paying tribute to ${name(p.a)}${stops ? "" : ` (might ${mightOf(geo, p.b)} against ${mightOf(geo, p.a)}: no longer the weaker)`}` });
+      lines.push({ ok: true, country: p.b, text: `${name(p.b)}: stops paying tribute to ${name(p.a)}${stops ? "" : ` (might ${pb} against ${pa}: no longer the weaker)`}` });
     } else if (months >= PACT.most * 12) { drop(g, p); if (mine) lines.push({ ok: true, text: `The tribute ${name(p.b)} paid ${name(p.a)} ends after ${PACT.most} years` }); }
   }
   // a demand for tribute on the player, made in an earlier turn, is answered now: by the player, never by the sum

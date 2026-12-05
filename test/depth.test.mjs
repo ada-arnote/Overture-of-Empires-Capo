@@ -37,7 +37,7 @@ const play = (g, n, answer = true) => { const out = []; for (let i = 0; i < n; i
 const save = (g) => keepMore(checkSave(JSON.parse(JSON.stringify(g)), isProvince, known), isProvince, known);
 
 test("the rules version is 8, and a game saved under 6 is told what changed", () => {
-  assert.equal(RULES, 11);
+  assert.equal(RULES, 12);
   assert.match(convertNote({ turn: 5, rules: 6 }), /^This game was saved under rules version 6\..*event.*council can be formed without an AI.*chronicle\. .*can no longer push your country into revolt. .*only the one passed over can be sent abroad.$/);
 });
 
@@ -153,7 +153,7 @@ test("an old save (rules version 6, no cards, no ages) opens, is told what chang
   for (const t of old.log) for (const r of t.receipt) { delete r.event; delete r.court; }
   assert.match(convertNote(old), /rules version 6/);
   const back = save(old);
-  assert.equal(back.rules, 11);
+  assert.equal(back.rules, 12);
   assert.equal(back.event, null);
   for (const m of Object.values(back.council.seats).filter(Boolean)) { const a = ageOf(back, m); assert.ok(a >= LIFE.young && a < LIFE.young + LIFE.span, `${m.name} is ${a}`); }
   const next = play(back, 3);
@@ -233,7 +233,11 @@ test("chats and scenes by rule: a country answers from where it stands; a scene 
   const g = game("talk-1"), G = geoOf(g), chat = { id: "c1", with: ["CHL"], person: "", messages: [] };
   const [a] = rulesChat(g, G, chat, "Would you sign a trade treaty with us?");
   assert.equal(a.who, "CHL");
-  assert.match(a.text, /Chile (would sign|is open to) a trade treaty.*\(Relations: neutral\.\)$/);
+  assert.match(a.text, /Chile (is not ready for|declines to talk of) a trade treaty.*\(Relations: neutral\.\)$/, "story rules 12: trade needs warm relations");
+  g.rel = { "CHL|PER": [1, g.date] };
+  const [a2] = rulesChat(g, G, { ...chat, id: "c1b" }, "Would you sign a trade treaty with us?");
+  assert.match(a2.text, /Chile (would sign|is open to) a trade treaty.*\(Relations: warm\.\)$/);
+  delete g.rel["CHL|PER"];
   const [b] = rulesChat(g, G, chat, "Make an alliance with us.");
   assert.match(b.text, /Chile (is not ready for|declines to talk of) an alliance treaty/);
   assert.deepEqual(rulesChat(g, G, chat, "Make an alliance with us."), [b], "the same message, the same answer");
