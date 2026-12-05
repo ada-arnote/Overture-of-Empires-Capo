@@ -4,6 +4,8 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- **Capo joins Now playing and the look (ruling 166; capo-improve.md 4, phase 1, desktop app):** Capo's bars, sheets and dialogs now take the launcher's look, and its map never does. The Now playing card reads where Capo stands ("Poland, March 2027, turn 14. 2 matters need your answer."), says when the narrator is writing the turn and when the story has ended, and the map draws nothing while the game is hidden, then once when it is shown; Save and close keeps the game first. A new "Needs your answer" list at the top of the drawer gathers offers, demands, a call to arms, a border incident, the open card, unrest, promises falling due within three months and an empty council seat; each row opens the sheet that answers it, and the count shows on the top band. The war card and the attack preview gain "Who would come": each defence or alliance partner, which joins by story rules 12's sum once those rules land; until then it says plainly that partners are not drawn into a war you declare. Rules and saves are unchanged.
+
 ## v0.14.0 (2026-12-04): the originals' own games in Traditional, the Ages on a clock, and an Inch of Ink you can read
 
 Play Grain and Glass on corners and edges, Brass and Banners on a world of 42 provinces, the Margins of Trust land game and An Inch of Ink's plain game in Traditional; race the Ages on a clock in An Inch of Ink and read its map at a glance; and meet the originals' own words under the Traditional skin.
