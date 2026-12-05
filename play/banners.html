@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9y/xvg4Dt7qxOIdVADxFM3gbSERKT3B0bNZAj7K9Idk='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-do96nmEhxZmhVh4ozV/HLfztGMj4NaUL34qszmUgtq0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Brass and Banners · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1050,9 +1050,9 @@ return $x; })({});
 $m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "adcc80ad605a377f579c7f15cea87ea2a19a16180e51184f5a602bf22ee0121a";
+const LINE = "6a2c25f0fda1ccadd099e89f54e2c43acaff37ad8246325ab28be26081994305";
 const RULES = {
-  banners: { version: "12", hash: "55cc47aaeab2408aeea96edf207c8e4b35533963c0dca7fa31a2f17d95932e04" },
+  banners: { version: "12", hash: "8a239fd88a694da26be05457c7c229ffa59ff3bdc5e90df195f74f0db3c16f69" },
   fable: { version: "10", hash: "2e24d84ad6b40f30004668a0917dbe423ca7759811f90db2e21469279be61803" },
   garden: { version: "2", hash: "151b25da7bd84ee3d2b5fc8c0601cb003717a010920f0de377cfebc91064b190" },
   glass: { version: "8", hash: "017bd1bd5f2e07ab5e6c3ab57cc7bbb60299f23a1b3c112fd6c7b2f77a1392d9" },
@@ -4789,7 +4789,8 @@ const BAG = { each: 6, low: 12 };
 // (ruling 176; src/games/maps/atlas.js). Capo and Custom keep the world of 57. The map option is unchanged, so a table set
 // up under version 10 reads the same under 11 and moves up.
 // From version 12, the trailing hand (ruling 170): in Capo and Custom, a player holding the fewest provinces, and fewer than two
-// thirds of an equal share of the land, places TRAIL more at the start of their turn. Traditional is unchanged. It is not a
+// thirds of an equal share of the land, places TRAIL more at the start of their turn, at tables of three or more seats.
+// Traditional is unchanged. It is not a
 // switch, so the options are those of version 11 and a table set up under 11 but not begun moves up.
 const TRAIL = 2;
 const SETS = {
@@ -4824,9 +4825,11 @@ function wholeOf(p, seat) {
 }
 /**
  * The trailing hand (ruling 170): a seat still in the game that holds the fewest provinces of those still in it, while some
- * player holds more, and fewer than two thirds of an equal share of the land (the land over the seats at the table).
+ * player holds more, and fewer than two thirds of an equal share of the land (the land over the seats at the table). Only at
+ * tables of three or more seats, counted at the start: at two seats nobody trails (the owner, after the fairness run).
  */
 function trailing(p, seat) {
+  if (p.seats < 3) return false;
   const live = living(p), mine = cellsOf(p, seat);
   if (!live.includes(seat) || !live.some((s) => cellsOf(p, s) > mine) || live.some((s) => cellsOf(p, s) < mine)) return false;
   return 3 * mine * p.seats < 2 * landOf(p);
@@ -8630,7 +8633,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.13.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "c4879ae7";
+const BUILD = "8d2362e8";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -16593,8 +16596,8 @@ const T = createTable({
   landText: (c, goal) => `${c}, goal ${goal}`, // the goal said as one: "14/46" read as a map of 46 provinces
   about: {
     classic: "Traditional: inspired by Risk.\nThe standard world-conquest rules as players know them, on our own world at the classic size, 42 provinces in 6 lands: all land dealt out, place your armies, attack with up to 3 dice against up to 2, move once, cards in sets for more armies (put a player out and you take theirs), and play until one player holds 80% of the land. Ours: the map, the lands and what they pay, and our own card values.\nNot affiliated with or endorsed by its makers. Our own map, names and art.",
-    custom: "Custom: your own rules.\nSet every rule yourself: how the game starts, the dice and their luck, what each turn brings, the cards, how much land wins, the number of rounds, and how strongly empty land is held. Add any expansions on top. Whoever trails far behind places 2 more each turn.",
-    ours: "Capo: our own variation.\nTen scored rounds. Each player starts alone on one province in empty land. From round 2 you score at the start of your turn for what you still hold: 1 for every three provinces and each whole land's bonus. After round 10 everyone scores once more and the most points wins; holding 65% of the land wins at once. Nobody is put out: your last province cannot be attacked, so you can always build up there and come back, and whoever holds the fewest provinces, under two thirds of an equal share, places 2 more each turn. Ties cost both sides, cards are always worth the same, and in the first round whoever moves later places more.",
+    custom: "Custom: your own rules.\nSet every rule yourself: how the game starts, the dice and their luck, what each turn brings, the cards, how much land wins, the number of rounds, and how strongly empty land is held. Add any expansions on top. At three or more players, whoever trails far behind places 2 more each turn.",
+    ours: "Capo: our own variation.\nTen scored rounds. Each player starts alone on one province in empty land. From round 2 you score at the start of your turn for what you still hold: 1 for every three provinces and each whole land's bonus. After round 10 everyone scores once more and the most points wins; holding 65% of the land wins at once. Nobody is put out: your last province cannot be attacked, so you can always build up there and come back, and at three or more players whoever holds the fewest provinces, under two thirds of an equal share, places 2 more each turn. Ties cost both sides, cards are always worth the same, and in the first round whoever moves later places more.",
     coda: "Campaigns: coming soon.", // names hook: the words shown are table.js CAMPAIGNS
   },
   choices: [{ key: "map", label: "Map", normal: "world", values: [["world", "The world"], ["isles", "An archipelago"], ["grown", "An inland sea"]] },
@@ -16763,7 +16766,7 @@ const T = createTable({
       `To attack, ${wording().tap} a province of yours with 2 or more, then one beside it. Dashed lines over water are crossings.`,
       `You throw a die for each of your strength but one, ${d.a} at most. The defender throws one for each of theirs, ${d.d} at most. Highest meets highest: the lower one loses 1. ${d.tie === "both" ? "If they tie, both lose 1." : "Ties go to the defender."}`,
       ...(p?.points ? [`Scored rounds: from round 2, at the start of your turn you score for what you still hold: 1 for every three provinces, and each whole land's bonus${p.caps ? ", and 2 for each capital" : ""}. After round ${p.rounds} everyone left scores once more. Level on points, the most land wins.`] : []),
-      ...(r?.trail ? [`The trailing hand: at the start of your turn, if you hold the fewest provinces and fewer than two thirds of an equal share of the land (under ${Math.ceil((2 * p.owner.length) / (3 * p.seats))} of ${p.owner.length} at ${p.seats} players), you place ${r.trail} more. Players tied for the fewest all get it; when everyone holds the same, nobody trails.`] : []),
+      ...(r?.trail && p.seats >= 3 ? [`The trailing hand, at three or more players: at the start of your turn, if you hold the fewest provinces and fewer than two thirds of an equal share of the land (under ${Math.ceil((2 * p.owner.length) / (3 * p.seats))} of ${p.owner.length} at ${p.seats} players), you place ${r.trail} more. Players tied for the fewest all get it; when everyone holds the same, nobody trails.`] : []),
       ...(r?.last === "stands" ? ["The last stand: nobody is put out. A player's last province cannot be attacked, so whoever is driven back to one province keeps it, places there each turn and can break out again. Their points stay, and the game runs all its rounds unless someone holds enough of the land."] : []),
       "Roll once, or roll it out until somebody has won. The chance and the likely cost are shown first; the dice and the losses appear on the map. When you win, choose exactly how many move in: drag the slider, press - and +, or type the number.",
       "Rolls (the button by the dice, L, or Lands and dice in the menu) shows every die thrown: each player's faces against what fair dice give, split into dice thrown attacking, defending and against them, with a plain word on whether the spread is ordinary chance; every throw in order; and the seed's fingerprint, then the seed itself when the game ends. All of it is counted again from the seed and moves, the same in a save, a replay and node tools/rolls.mjs.",

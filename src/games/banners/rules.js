@@ -36,7 +36,8 @@ export const BAG = { each: 6, low: 12 };
 // (ruling 176; src/games/maps/atlas.js). Capo and Custom keep the world of 57. The map option is unchanged, so a table set
 // up under version 10 reads the same under 11 and moves up.
 // From version 12, the trailing hand (ruling 170): in Capo and Custom, a player holding the fewest provinces, and fewer than two
-// thirds of an equal share of the land, places TRAIL more at the start of their turn. Traditional is unchanged. It is not a
+// thirds of an equal share of the land, places TRAIL more at the start of their turn, at tables of three or more seats.
+// Traditional is unchanged. It is not a
 // switch, so the options are those of version 11 and a table set up under 11 but not begun moves up.
 export const TRAIL = 2;
 const SETS = {
@@ -71,9 +72,11 @@ export function wholeOf(p, seat) {
 }
 /**
  * The trailing hand (ruling 170): a seat still in the game that holds the fewest provinces of those still in it, while some
- * player holds more, and fewer than two thirds of an equal share of the land (the land over the seats at the table).
+ * player holds more, and fewer than two thirds of an equal share of the land (the land over the seats at the table). Only at
+ * tables of three or more seats, counted at the start: at two seats nobody trails (the owner, after the fairness run).
  */
 export function trailing(p, seat) {
+  if (p.seats < 3) return false;
   const live = living(p), mine = cellsOf(p, seat);
   if (!live.includes(seat) || !live.some((s) => cellsOf(p, s) > mine) || live.some((s) => cellsOf(p, s) < mine)) return false;
   return 3 * mine * p.seats < 2 * landOf(p);

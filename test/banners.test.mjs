@@ -270,7 +270,7 @@ test("muster: Traditional gives one for every three provinces with a floor of 3,
       const m = muster(p, 0), lands = wholeOf(p, 0).reduce((n, x) => n + bonusOf(board, x), 0);
       assert.equal(m.lands, lands);
       assert.equal(m.all, (plus ? 3 + Math.floor(k / 3) : Math.max(3, Math.floor(k / 3))) + lands + m.trail, `${style}, ${k} provinces`);
-      assert.equal(m.trail, style !== "classic" && 3 * k * p.seats < 2 * board.n ? TRAIL : 0, `${style}, ${k} provinces: the trailing hand`);
+      assert.equal(m.trail, style !== "classic" && p.seats >= 3 && 3 * k * p.seats < 2 * board.n ? TRAIL : 0, `${style}, ${k} provinces: the trailing hand`);
     }
   }
 });
@@ -502,6 +502,10 @@ test("the trailing hand: the fewest provinces, under two thirds of an equal shar
   assert.ok(!trailing(at([3, 3, 3]), 0), "level: nobody trails");
   assert.equal(muster(at([2, 20, 5], "custom"), 0).trail, 2, "Custom too");
   assert.equal(muster(at([2, 20, 5], "classic"), 0).trail, 0, "never in Traditional");
+  // only at three or more seats, counted at the start: at two seats nobody trails, and a three-seat game with one put out still does
+  assert.ok(!trailing(at([2, 40]), 0) && !trailing(at([2, 40], "custom"), 0), "two seats: nobody trails");
+  assert.equal(muster(at([2, 40]), 0).trail, 0);
+  assert.ok(trailing(at([2, 40, 0], "custom"), 0), "three seats at the start, one out: the trailing hand still counts");
   assert.equal(start(3, "classic").position.rule.trail, undefined, "Traditional's rules are as they were");
   // not a switch: the options are those of rules 11, so a table set up under 11 but not begun moves up, and a game begun keeps 11
   const old = shelved("banners", "11");

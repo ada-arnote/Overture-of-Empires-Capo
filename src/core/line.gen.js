@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-export const LINE = "adcc80ad605a377f579c7f15cea87ea2a19a16180e51184f5a602bf22ee0121a";
+export const LINE = "6a2c25f0fda1ccadd099e89f54e2c43acaff37ad8246325ab28be26081994305";
 export const RULES = {
-  banners: { version: "12", hash: "55cc47aaeab2408aeea96edf207c8e4b35533963c0dca7fa31a2f17d95932e04" },
+  banners: { version: "12", hash: "8a239fd88a694da26be05457c7c229ffa59ff3bdc5e90df195f74f0db3c16f69" },
   fable: { version: "10", hash: "2e24d84ad6b40f30004668a0917dbe423ca7759811f90db2e21469279be61803" },
   garden: { version: "2", hash: "151b25da7bd84ee3d2b5fc8c0601cb003717a010920f0de377cfebc91064b190" },
   glass: { version: "8", hash: "017bd1bd5f2e07ab5e6c3ab57cc7bbb60299f23a1b3c112fd6c7b2f77a1392d9" },
