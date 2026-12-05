@@ -48,7 +48,7 @@ test("a turn's strength is said with its reasons, and the reasons add up", () =>
   for (const { steps } of games) for (const { after, events } of steps) for (const e of events.filter((x) => x.kind === "muster")) {
     const parts = musterParts(e, after);
     assert.equal(parts.reduce((n, [v]) => n + v, 0), e.all, "the parts add up to what is given");
-    assert.deepEqual(muster(after, e.seat), { base: e.base, land: e.land, lands: e.lands, event: e.event, all: e.all });
+    assert.deepEqual(muster(after, e.seat), { base: e.base, land: e.land, lands: e.lands, event: e.event, trail: e.trail, all: e.all });
     const line = musterLine(e, after, NAMES, 0);
     assert.match(line, e.seat === 0 ? /^You get \d+: / : /^\w+ gets \d+: /);
     if (e.lands) { lands++; assert.match(line, /for holding the /); }

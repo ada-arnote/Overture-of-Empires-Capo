@@ -35,9 +35,14 @@ export const BAG = { each: 6, low: 12 };
 // From version 11, Traditional plays the world on the atlas: our own world at the genre's size, 42 provinces in 6 lands
 // (ruling 176; src/games/maps/atlas.js). Capo and Custom keep the world of 57. The map option is unchanged, so a table set
 // up under version 10 reads the same under 11 and moves up.
+// From version 12, the trailing hand (ruling 170): in Capo and Custom, a player holding the fewest provinces, and fewer than two
+// thirds of an equal share of the land, places TRAIL more at the start of their turn, at tables of three or more seats.
+// Traditional is unchanged. It is not a
+// switch, so the options are those of version 11 and a table set up under 11 but not begun moves up.
+export const TRAIL = 2;
 const SETS = {
   classic: { start: "dealt", dice: "standard", muster: "floor", cards: "rising", goal: 80, rounds: 0, neutral: 2, order: "fixed", opening: "lean", spoils: "trade", score: "land", luck: "fair", last: "out" },
-  ours: { start: "far", dice: "even", muster: "plus", cards: "flat", goal: 65, rounds: 10, neutral: 3, order: "fixed", opening: "grade", spoils: "wait", score: "rounds", luck: "fair", last: "stands" },
+  ours: { start: "far", dice: "even", muster: "plus", cards: "flat", goal: 65, rounds: 10, neutral: 3, order: "fixed", opening: "grade", spoils: "wait", score: "rounds", luck: "fair", last: "stands", trail: TRAIL },
 };
 export const EXPANSIONS = ["forts", "leaders", "capitals", "secrets", "events"];
 const off = { values: [false, true], normal: false };
@@ -65,11 +70,22 @@ export function wholeOf(p, seat) {
   const b = boardOf(p);
   return b.sizes.map((_, k) => k).filter((k) => p.owner.every((o, i) => b.region[i] !== k || o === seat));
 }
+/**
+ * The trailing hand (ruling 170): a seat still in the game that holds the fewest provinces of those still in it, while some
+ * player holds more, and fewer than two thirds of an equal share of the land (the land over the seats at the table). Only at
+ * tables of three or more seats, counted at the start: at two seats nobody trails (the owner, after the fairness run).
+ */
+export function trailing(p, seat) {
+  if (p.seats < 3) return false;
+  const live = living(p), mine = cellsOf(p, seat);
+  if (!live.includes(seat) || !live.some((s) => cellsOf(p, s) > mine) || live.some((s) => cellsOf(p, s) < mine)) return false;
+  return 3 * mine * p.seats < 2 * landOf(p);
+}
 /** What a seat will be given to place at its turn, and why. Cards come on top. */
 export function muster(p, seat) {
   const b = boardOf(p), plus = p.rule.muster === "plus", base = plus ? BASE : 0, land = plus ? Math.floor(cellsOf(p, seat) / PER) : Math.max(BASE, Math.floor(cellsOf(p, seat) / PER));
-  const lands = wholeOf(p, seat).reduce((n, k) => n + bonusOf(b, k), 0), event = p.event === "harvest" ? 2 : 0;
-  return { base, land, lands, event, all: base + land + lands + event };
+  const lands = wholeOf(p, seat).reduce((n, k) => n + bonusOf(b, k), 0), event = p.event === "harvest" ? 2 : 0, trail = p.rule.trail && trailing(p, seat) ? p.rule.trail : 0;
+  return { base, land, lands, event, trail, all: base + land + lands + event + trail };
 }
 /** What a seat scores for what it holds now, under scored rounds: 1 for every three provinces, each whole land's bonus, 2 for each capital. */
 export function gain(p, seat) {
@@ -300,7 +316,7 @@ function fight(p, m, dice, events) {
 export const amounts = (n) => Array.from({ length: Math.max(0, n) }, (_, i) => i + 1);
 
 export const banners = {
-  id: "banners", version: "11",
+  id: "banners", version: "12",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 4 }, map: { values: MAPS, normal: "world" },
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
@@ -309,7 +325,7 @@ export const banners = {
 
   setup(o, dice) {
     const key = dice.below(0x40000000), map = mapOf(o), b = boardOf({ key, map }), all = b.near.map((_, i) => i);
-    const rule = SETS[o.style] ? { ...SETS[o.style] } : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]])), each = Math.floor(b.n / o.seats);
+    const rule = SETS[o.style] ? { ...SETS[o.style] } : { ...Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]])), trail: TRAIL }, each = Math.floor(b.n / o.seats);
     const p = { classic: true, style: o.style, rule, key, map, seats: o.seats, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(rule.neutral), hands: Array.from({ length: o.seats }, () => []), deck: [], spent: [], traded: 0, reserve: Array(o.seats).fill(0), outBy: Array(o.seats).fill(NONE), seat: 0, step: 0, round: 1, rounds: rule.rounds, phase: "place", left: 0, took: 0, pend: null, over: null, forts: null, leaders: null, back: Array(o.seats).fill(0), caps: null, goals: null, points: rule.score === "rounds" && rule.rounds ? Array(o.seats).fill(0) : null, bag: rule.luck === "bag" ? Array(6).fill(BAG.each) : null };
     if (rule.cards !== "none") p.deck = dice.shuffle([...all, b.n, b.n + 1]);
     if (o.forts) p.forts = all.map(() => 0);

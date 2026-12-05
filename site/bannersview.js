@@ -54,6 +54,7 @@ export function musterParts(e, p) {
   out.push([e.land, "for land"]);
   for (const k of wholeOf(p, e.seat)) out.push([bonusOf(b, k), `for holding ${b.lands[k]}`]);
   if (e.event) out.push([e.event, "for the harvest"]);
+  if (e.trail) out.push([e.trail, "for trailing"]); // the trailing hand, Capo and Custom from rules 12 (ruling 170)
   return out;
 }
 /** "You get 9: 5 for land, 4 for holding the Steppe." viewer: the seat watching this screen alone, or -1. */

@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chance, createMatch, seedState } from "../src/core/index.js";
-import { BAG, EXPANSIONS, HAND, NONE, SAFETY, SWITCHES, amounts, banners, stands, boardOf, bonusOf, bordersOf, cellsOf, gain, goalOf, muster, nearOf, odds, setWorth, setsOf, toll, wholeOf } from "../src/games/banners/rules.js";
+import { BAG, EXPANSIONS, HAND, NONE, SAFETY, SWITCHES, TRAIL, amounts, banners, stands, trailing, boardOf, bonusOf, bordersOf, cellsOf, gain, goalOf, muster, nearOf, odds, setWorth, setsOf, toll, wholeOf } from "../src/games/banners/rules.js";
 import { DICE, fair, meet, odds as diceOdds, toll as diceToll } from "../src/games/banners/dice.js";
 import { areaBoard } from "../src/games/areas.js";
 import { TIERS, choose } from "../src/games/banners/bot.js";
@@ -77,8 +77,9 @@ test("the same seed and bots play the same game, and replaying the moves passes 
 test("rule sets: Traditional and Capo fix their own rules; Custom takes each switch as given", () => {
   const odd = Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.values.find((v) => v !== o.normal)]));
   const rule = (o) => createMatch(banners, { seed: "s", options: o }).position.rule;
-  assert.deepEqual(rule({ style: "custom", ...odd }), odd);
-  assert.deepEqual(rule({ style: "custom" }), Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])));
+  // the trailing hand is not a switch: Custom always has it (ruling 170)
+  assert.deepEqual(rule({ style: "custom", ...odd }), { ...odd, trail: TRAIL });
+  assert.deepEqual(rule({ style: "custom" }), { ...Object.fromEntries(Object.entries(SWITCHES).map(([k, o]) => [k, o.normal])), trail: TRAIL });
   for (const style of ["classic", "ours"]) assert.deepEqual(rule({ style, ...odd }), rule({ style }));
   assert.notDeepEqual(rule({ style: "classic" }), rule({ style: "ours" }));
 });
@@ -268,7 +269,8 @@ test("muster: Traditional gives one for every three provinces with a floor of 3,
       p.owner = p.owner.map((_, i) => (i < k ? 0 : 1));
       const m = muster(p, 0), lands = wholeOf(p, 0).reduce((n, x) => n + bonusOf(board, x), 0);
       assert.equal(m.lands, lands);
-      assert.equal(m.all, (plus ? 3 + Math.floor(k / 3) : Math.max(3, Math.floor(k / 3))) + lands, `${style}, ${k} provinces`);
+      assert.equal(m.all, (plus ? 3 + Math.floor(k / 3) : Math.max(3, Math.floor(k / 3))) + lands + m.trail, `${style}, ${k} provinces`);
+      assert.equal(m.trail, style !== "classic" && p.seats >= 3 && 3 * k * p.seats < 2 * board.n ? TRAIL : 0, `${style}, ${k} provinces: the trailing hand`);
     }
   }
 });
@@ -481,4 +483,34 @@ test("the atlas: 42 provinces in 6 lands of our own, joined, with crossings only
   assert.equal(createMatch(old, { seed: "v10", options: o }).position.owner.length, 57, "a game begun under 10 keeps its world");
   assert.equal(createMatch(banners, { seed: "v10", options: o }).position.owner.length, 42);
   for (const seats of [2, 3, 4, 5, 6]) { const p = start(seats, "classic").position; assert.equal(p.owner.filter((x) => x === NONE).length, 42 % seats, `${seats} seats: the rest stays neutral`); }
+});
+
+// ruling 170: the trailing hand, in Capo and Custom from rules 12. Traditional is unchanged.
+test("the trailing hand: the fewest provinces, under two thirds of an equal share, places 2 more; never in Traditional", async () => {
+  const { readOptions, shelved } = await import("../src/core/match.js");
+  await import("../src/shelf/index.js");
+  const at = (counts, style = "ours") => made(counts.flatMap((n, s) => Array.from({ length: n }, (_, k) => [counts.slice(0, s).reduce((x, y) => x + y, 0) + k, s, 2])), { seats: counts.length, style });
+  // 57 provinces at 3 seats: an equal share is 19, two thirds of it 12.67, so 12 or fewer trails
+  const p = at([2, 20, 5]);
+  assert.equal(TRAIL, 2);
+  assert.ok(trailing(p, 0) && !trailing(p, 1) && !trailing(p, 2));
+  assert.equal(muster(p, 0).trail, 2);
+  assert.equal(muster(p, 0).all, muster({ ...p, rule: { ...p.rule, trail: 0 } }, 0).all + 2);
+  assert.equal(muster(p, 2).trail, 0, "not the fewest");
+  assert.ok(trailing(at([12, 20, 20]), 0) && !trailing(at([13, 20, 20]), 0), "under two thirds of an equal share, not at it");
+  assert.ok(trailing(at([4, 4, 20]), 0) && trailing(at([4, 4, 20]), 1), "tied for the fewest, both trail");
+  assert.ok(!trailing(at([3, 3, 3]), 0), "level: nobody trails");
+  assert.equal(muster(at([2, 20, 5], "custom"), 0).trail, 2, "Custom too");
+  assert.equal(muster(at([2, 20, 5], "classic"), 0).trail, 0, "never in Traditional");
+  // only at three or more seats, counted at the start: at two seats nobody trails, and a three-seat game with one put out still does
+  assert.ok(!trailing(at([2, 40]), 0) && !trailing(at([2, 40], "custom"), 0), "two seats: nobody trails");
+  assert.equal(muster(at([2, 40]), 0).trail, 0);
+  assert.ok(trailing(at([2, 40, 0], "custom"), 0), "three seats at the start, one out: the trailing hand still counts");
+  assert.equal(start(3, "classic").position.rule.trail, undefined, "Traditional's rules are as they were");
+  // not a switch: the options are those of rules 11, so a table set up under 11 but not begun moves up, and a game begun keeps 11
+  const old = shelved("banners", "11");
+  assert.ok(old, "rules 11 is on the shelf");
+  assert.deepEqual(Object.keys(banners.options), Object.keys(old.options));
+  for (const style of STYLES) { const o = readOptions(old, { style, seats: 3 }); assert.deepEqual(readOptions(banners, o), o); }
+  assert.equal(createMatch(old, { seed: "v11", options: { style: "ours", seats: 3 } }).position.rule.trail, undefined, "a game begun under 11 has no trailing hand");
 });
