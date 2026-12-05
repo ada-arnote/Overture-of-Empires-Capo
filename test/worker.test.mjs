@@ -486,9 +486,10 @@ test("a real game: Brass and Banners by turn, the host moving for a bot, checked
 });
 
 test("the pages' side: no worker address, nothing at all; with one, rooms, sockets and saves through the worker", async () => {
-  assert.deepEqual(PLAY_ADDRESSES.map((a) => [a.name, a.address]), [["worker", ""]], "the placeholder names the worker with no address yet");
-  assert.equal(workerAddress(), null);
-  assert.equal(roomsAt(), null, "no address: the site stays fully static");
+  assert.deepEqual(PLAY_ADDRESSES.map((a) => [a.name, a.address]), [["worker", "https://capo-rooms.ada-arnote.workers.dev"]], "the worker's deployed address (ruling 179)");
+  assert.equal(workerAddress(), "https://capo-rooms.ada-arnote.workers.dev");
+  assert.equal(workerAddress([{ name: "worker", address: "" }]), null);
+  assert.equal(roomsAt(null), null, "no address: the site stays fully static");
   for (const bad of ["http://rooms.example", "https://rooms.example/path", "javascript:alert(1)", "https://a b"]) assert.equal(workerAddress([{ name: "worker", address: bad }]), null, bad);
   for (const good of ["https://capo-rooms.studio.workers.dev", "http://localhost:8787"]) assert.equal(workerAddress([{ name: "worker", address: good }]), good);
 

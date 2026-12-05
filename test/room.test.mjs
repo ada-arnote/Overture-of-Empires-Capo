@@ -119,10 +119,14 @@ test("the worker's games and versions come from the shared line, never kept by h
   }
 });
 
-test("the room server's address is set in one place, empty by default; the desktop lets through that address only", () => {
-  assert.equal(workerAddress(), null, "empty until the owner deploys");
-  assert.deepEqual(workerSources(), []);
-  assert.equal(toWorker("https://capo-rooms.example.workers.dev/health"), false, "no address: nothing goes out");
+test("the room server's address is set in one place; the desktop lets through that address only", () => {
+  const set = "https://capo-rooms.ada-arnote.workers.dev";
+  assert.equal(workerAddress(), set, "the deployed worker (ruling 179)");
+  assert.deepEqual(workerSources(), [set, "wss://capo-rooms.ada-arnote.workers.dev"]);
+  assert.equal(toWorker("https://capo-rooms.example.workers.dev/health"), false, "only the set address goes out");
+  assert.equal(workerAddress([{ name: "worker", address: "" }]), null, "empty: no address");
+  assert.deepEqual(workerSources(null), []);
+  assert.equal(toWorker(`${set}/health`, null), false, "no address: nothing goes out");
   const base = "https://capo-rooms.example.workers.dev";
   assert.deepEqual(workerSources(base), [base, "wss://capo-rooms.example.workers.dev"]);
   for (const ok of [`${base}/health`, `${base}/rooms/BCDFGH/join`, "wss://capo-rooms.example.workers.dev/rooms/BCDFGH/socket"]) assert.ok(toWorker(ok, base), ok);

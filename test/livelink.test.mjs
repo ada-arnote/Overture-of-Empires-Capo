@@ -173,6 +173,7 @@ test("gate: the room server's address, set once in config, must be in every live
   assert.deepEqual(site(NAMED, "'self' stun://stun.example.org:3478"), [], "no address set: the pages list none");
   assert.ok(site(NAMED, "'self' stun://stun.example.org:3478", "", W).some((b) => /room server's address/.test(b)), "set, but a live page does not list it");
   assert.deepEqual(site(NAMED, `'self' ${W} wss://capo-rooms.example.workers.dev stun://stun.example.org:3478`, "", W), [], "set, and listed with its socket form");
+  assert.deepEqual(site(NAMED, "'self' https://api.openai.com http://localhost:* http://127.0.0.1:*", "", W), [], "set, it is not read as an AI service: the story page's rule stays the AI list");
   assert.ok(site(NAMED, `'self' ${W} wss://capo-rooms.example.workers.dev stun://stun.example.org:3478`).some((b) => /room server's address|connect-src/.test(b)), "listed, but no address is set");
   assert.ok(site(NAMED, "'self' https://other.example wss://other.example stun://stun.example.org:3478", "", W).some((b) => /connect-src|room server/.test(b)), "another address in its place");
 });
