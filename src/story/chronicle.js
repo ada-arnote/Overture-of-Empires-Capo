@@ -8,10 +8,11 @@ import { treatyName } from "./relations.js";
 export const KEEP = { recent: 3, turns: 6, eras: 4, span: 10, line: 130, era: 110, told: 320, facts: 8 };
 // round 3: "formed" (a rising founds a country), "pact" and "tribute" (clauses that bind, pacts.js)
 // rules version 7: "card" (an event answered), "died" and "retired" (lives at court); 8: "policy" (a policy at home)
-const ORDER = ["fell", "formed", "war", "peace", "took", "treaty", "broke", "gave", "tribute", "pact", "died", "retired", "card", "policy", "no", "thread"];
+// story rules 13: "ceded" (land that changes owner by a peace's terms: ["ceded", of, by, n]), counted like land handed over
+const ORDER = ["fell", "formed", "war", "peace", "ceded", "took", "treaty", "broke", "gave", "tribute", "pact", "died", "retired", "card", "policy", "no", "thread"];
 const clip = (s, n) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 3).trimEnd()}...` : t; };
 const key = (f) => f.slice(0, f[0] === "treaty" || f[0] === "no" ? 4 : 3).join(":");
-const counted = (k) => k === "took" || k === "gave";
+const counted = (k) => k === "took" || k === "gave" || k === "ceded";
 
 /** Facts joined into one short list: land taken and handed over is counted, the rest named once; the gravest first. */
 export function joinFacts(lists) {
@@ -38,6 +39,7 @@ const WORDS = {
   treaty: (n, a, b, k) => `${n(a)} and ${n(b)} signed ${treatyName(k)}`,
   broke: (n, a, b) => `${n(a)} ended its treaty with ${n(b)}`,
   gave: (n, a, b, k) => `${n(a)} handed ${k} province${k > 1 ? "s" : ""} to ${n(b)}`,
+  ceded: (n, a, b, k) => `${n(a)} ceded ${k} province${k > 1 ? "s" : ""} to ${n(b)} by the peace`,
   no: (n, a, b, k) => `${n(b)} refused ${n(a)} ${treatyName(k)}`,
   thread: (n, a) => `the thread "${a}" closed`,
   card: (n, a, short, label) => `${n(a)} met ${short}: ${label}`,

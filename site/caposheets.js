@@ -67,12 +67,16 @@ export function standIn(peaceAnswer) {
 
 /**
  * Story rules 13 as an R, from lane A's exports (docs/plans/rules13-api.md): { frontsOf, placeWeight, heldList, warScore,
- * termList, termWords, termsText, peaceAnswer, weariness, ruleTerms }. site/game.js builds it at merge:
- *   const RULES13 = rules13From({ frontsOf, placeWeight, heldList, warScore, termList, termWords, termsText, peaceAnswer, weariness, ruleTerms });
+ * termList, termWords, termsText, peaceAnswer, weariness, ruleTerms }, and where given { forcedPeace, capTerms, CAP_WORDS,
+ * termLabel }: the forced peace is then the rules' own (terms within the cap, and `over`, the land the cap sends home); terms
+ * past the cap are answered as the rules would make them, and the land past it goes home; termLabel(g, geo, t) words a
+ * term in the game's era (warwords.js termPhrase) in place of termWords. heldList is (g, c), as fronts.js has it.
+ *   const RULES13 = rules13From({ frontsOf, placeWeight, heldList, warScore, termList, termWords, termsText, peaceAnswer, weariness, ruleTerms, forcedPeace, capTerms, CAP_WORDS });
  */
 export function rules13From(A) {
   const front = (g, geo, c, foe) => (A.frontsOf(g, geo, c) || []).find((f) => f.foe === foe) || null;
-  const list = (g, geo, me, foe) => (A.termList(g, geo, me, foe) || []).map((t) => ({ key: A.termsText([t]), label: A.termWords(t, geo), price: t.price, kind: t.k, ...(t.id ? { province: t.id } : {}), term: t }));
+  const label = (g, geo, t) => (A.termLabel ? A.termLabel(g, geo, t) : A.termWords(t, geo));
+  const list = (g, geo, me, foe) => (A.termList(g, geo, me, foe) || []).map((t) => ({ key: A.termsText([t]), label: label(g, geo, t), price: t.price, kind: t.k, ...(t.id ? { province: t.id } : {}), term: t }));
   return {
     ready: true,
     fronts(g, geo, me, foe) {
@@ -90,14 +94,21 @@ export function rules13From(A) {
       return { posture: by === "player" ? f.posture : "generals", placed: f.posture, weight: f.weight, by };
     },
     nextPush: (g, geo, c, foe) => { const f = front(g, geo, c, foe); return f?.pushes ? f.next || "" : ""; },
-    held: (g, geo, me, foe) => (A.heldList(g, geo, me) || []).filter((h) => (h.by === me && h.of === foe) || (h.by === foe && h.of === me)).map((h) => ({ id: h.id, holder: h.by, since: h.since })),
+    cap: A.CAP_WORDS || "",
+    held: (g, geo, me, foe) => (A.heldList(g, me) || []).filter((h) => (h.by === me && h.of === foe) || (h.by === foe && h.of === me)).map((h) => ({ id: h.id, holder: h.by, since: h.since })),
     score: (g, geo, me, foe) => { const s = A.warScore(g, me, foe, geo); return s ? { score: s.score, parts: s.parts || [] } : null; },
     terms: list,
     answer(g, geo, me, foe, keys) {
-      const terms = list(g, geo, me, foe).filter((t) => keys.includes(t.key)).map((t) => t.term);
-      return A.peaceAnswer(g, me, foe, { date: g.date, geo, terms });
+      const asked = list(g, geo, me, foe).filter((t) => keys.includes(t.key)).map((t) => t.term), { terms, over = [] } = A.capTerms ? A.capTerms(g, geo, asked) : { terms: asked };
+      return { ...A.peaceAnswer(g, me, foe, { date: g.date, geo, terms }), over: over.map((t) => t.id).filter(Boolean) };
     },
     forced(g, geo, me, foe) {
+      if (A.forcedPeace) { // the rules' own forced peace (terms.js), the cap of a third included
+        const f = A.forcedPeace(g, geo, me, foe);
+        if (!f?.due) return null;
+        const ids = (ts) => (ts || []).filter((t) => t.id && (t.k === "keep" || t.k === "back")).map((t) => t.id);
+        return { due: true, who: A.weariness(g, foe, me) >= 6 ? foe : me, ahead: f.by || "", keeps: ids(f.terms), over: ids(f.over), terms: f.terms || [], score: f.score || 0 };
+      }
       const mine = A.weariness(g, me, foe), theirs = A.weariness(g, foe, me);
       if (Math.max(mine, theirs) < 6) return null;
       const s = A.warScore(g, me, foe, geo)?.score || 0, [ahead, behind] = s >= 0 ? [me, foe] : [foe, me];
@@ -172,7 +183,8 @@ export function peaceTable(g, geo, me, foe, keys, R) {
   const white = list.find((t) => t.kind === "white")?.key, ask = (k) => safe(() => R.answer(g, geo, me, foe, k), null);
   const named = new Set(terms.filter((t) => t.on && t.province).map((t) => t.province));
   const home = (safe(() => R.held(g, geo, me, foe), []) || []).filter((h) => h.holder === me && !named.has(h.id)).map((h) => h.id);
-  return { ready: !!R.ready, score, terms, picked, asked, over: !!score && asked > Math.max(0, score.score), before: ask(white ? [white] : []), after: ask(picked.length ? picked : white ? [white] : []), home, forced: safe(() => R.forced(g, geo, me, foe), null) };
+  const before = ask(white ? [white] : []), after = ask(picked.length ? picked : white ? [white] : []), capped = after?.over || []; // the cap: land asked past a third of theirs goes home
+  return { ready: !!R.ready, score, terms, picked, asked, over: !!score && asked > Math.max(0, score.score), before, after, home: [...home, ...capped.filter((id) => !home.includes(id))], capped, cap: R.cap || "", forced: safe(() => R.forced(g, geo, me, foe), null) };
 }
 
 /** An answer in words: "weary of war +5, another war to fight +1: 6, needing 4. Yes." */

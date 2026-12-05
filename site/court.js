@@ -24,7 +24,7 @@ import { NEED, treatyName } from "../src/story/relations.js";
 import { GAUGES, gaugeWord } from "../src/story/state.js";
 import { warsOf } from "../src/story/worldrules.js";
 import { answerWords, listWords } from "../src/story/answers.js";
-import { MODES } from "../src/story/turn.js";
+import { MODES, sieveSaid } from "../src/story/turn.js";
 import { plan } from "../src/story/more.js";
 import { crosses } from "../src/story/line.js";
 
@@ -149,7 +149,7 @@ export function sceneSheet(box, x) {
     const why = sceneProblem(g), w = withs.find((o) => `${o.kind}:${o.key}` === pick.value), hope = ask.value.trim();
     if (why || !w) return x.toast(why || "Choose who the scene is with.");
     if (crosses(hope)) return x.toast("Refused: nothing sexual involving minors.");
-    x.ask(scenePrompt(g, { name: x.name }, w, hope), (text) => { const r = readScene(text); if (!r.ok) return r.why; openScene(g, w, hope, r.scene); sceneDraft = { key: "", ask: "" }; return ""; }, "scene",
+    x.ask(scenePrompt(g, { name: x.name }, w, hope), (text) => { const r = readScene(text); if (!r.ok) return r.why; const kept = sieveSaid(g, "scene", r.scene, x.name).got; if (!kept) return "No scene was kept: it went against the story's record."; openScene(g, w, hope, kept); /* lane D: the record's checks on scenes */ sceneDraft = { key: "", ask: "" }; return ""; }, "scene",
       () => { openScene(g, w, hope, rulesScene(g, G, w, hope)); sceneDraft = { key: "", ask: "" }; return ""; }); // depth hook: a scene by rule
   }, "go");
   box.append(el("p", `A moment lived in person, once a turn. ${x.ai?.() ? "The AI writes where it is, how it opens, two or three things you could do and how each could end." : "With no AI, the rules open one of their own short scenes: where it is, three things you could do, and how each could end."} The rules set the odds from what they keep (favour, relations, mandate, your means), show them before you choose, and roll once.`, "note"),
@@ -166,7 +166,7 @@ export function councilMore(x) {
     const q = (document.getElementById("council-question")?.value || "").trim();
     if (!q) return x.toast("Write the decision to argue in the Ask box above.");
     if (crosses(q)) return x.toast("Refused: nothing sexual involving minors.");
-    x.ask(debatePrompt(g, { name: x.name }, who, q, knownFor(x, [])), (text) => { const d = readDebate(text, who); if (!d) return "No debate could be read: at least two advisers must open with a SAYS line."; g.counsel = [...(g.counsel || []), { turn: g.turn, question: q, ...d }].slice(-30); return ""; }, "advisors",
+    x.ask(debatePrompt(g, { name: x.name }, who, q, knownFor(x, [])), (text) => { const read = readDebate(text, who); if (!read) return "No debate could be read: at least two advisers must open with a SAYS line."; const d = sieveSaid(g, "debate", read, x.name).got; if (!d) return "No debate was kept: too little of it agreed with the story's record."; /* lane D: the record's checks on debates */ g.counsel = [...(g.counsel || []), { turn: g.turn, question: q, ...d }].slice(-30); return ""; }, "advisors",
       () => { const says = rulesAsk(g, x.geo(), who, q); g.counsel = [...(g.counsel || []), { turn: g.turn, question: q, says, answers: rulesAnswers(g, says), rules: 1 }].slice(-30); return ""; }); // depth hook: argued by rule
   }, "go");
   return [

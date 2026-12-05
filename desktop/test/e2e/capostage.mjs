@@ -11,10 +11,18 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { createServer as netServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args[i + 1]; };
-const EXE = opt("exe");
+// --exe runs a built app; --electron <Electron's dist folder> builds one first into --work (or a temp folder), as all.mjs runs it
+const EXE = opt("exe") || (() => {
+  const electron = opt("electron");
+  if (!electron) { console.error("needs --exe <the built app> or --electron <Electron's dist folder>"); process.exit(2); }
+  const root = fileURLToPath(new URL("../../..", import.meta.url)), build = path.join(path.resolve(opt("work") ?? mkdtempSync(path.join(os.tmpdir(), "overture-capo-"))), "build");
+  execFileSync(process.execPath, [path.join(root, "desktop", "tools", "build.mjs"), "--out", build, "--electron", path.resolve(electron)], { stdio: "inherit" });
+  return path.join(build, "Overture of Empires.exe");
+})();
 const START = "overture://app/site/home.html";
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let failed = 0;

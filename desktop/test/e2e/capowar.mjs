@@ -6,17 +6,26 @@
 // The checks: a kept game at war shows "At war" on the band; it opens the war sheet; each front is listed with its posture
 // control, the generals' choice pressed; the weight and push line, held land and the war score are there; the peace table lists
 // its terms each with a price, and the answer before and after as sums; proposing puts a PEACE order in the game; the Game menu
-// has "Deal the colours again" and the recording switch, off. Before story rules 13 is merged it checks the rules 12 stand-in:
-// postures other than the generals' are shown and not offered, and the one term is "each keeps the land it holds".
+// has "Deal the colours again" and the recording switch, off. The posture chips carry the era's words (warwords.js postureLabel:
+// "Leave it to the generals" in a game of today). Run on a copy before story rules 13 it checks the rules 12 stand-in: postures
+// other than the generals' are shown and not offered, and the one term is "each keeps the land it holds".
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer as netServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args[i + 1]; };
-const EXE = opt("exe");
+// --exe runs a built app; --electron <Electron's dist folder> builds one first into --work (or a temp folder), as all.mjs runs it
+const EXE = opt("exe") || (() => {
+  const electron = opt("electron");
+  if (!electron) { console.error("needs --exe <the built app> or --electron <Electron's dist folder>"); process.exit(2); }
+  const root = fileURLToPath(new URL("../../..", import.meta.url)), build = path.join(path.resolve(opt("work") ?? mkdtempSync(path.join(os.tmpdir(), "overture-capo-"))), "build");
+  execFileSync(process.execPath, [path.join(root, "desktop", "tools", "build.mjs"), "--out", build, "--electron", path.resolve(electron)], { stdio: "inherit" });
+  return path.join(build, "Overture of Empires.exe");
+})();
 const START = "overture://app/site/home.html";
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let failed = 0;
@@ -130,7 +139,7 @@ async function main() {
       return { title: s.querySelector('h2').textContent, fronts, heads: [...w.querySelectorAll('h4')].map((h) => h.textContent), score: w.querySelector('.score').textContent, held: w.querySelector('.held').textContent };
     })()`);
     check("the war sheet opens on the war with Russia", !!sheet && sheet.title === "War", sheet);
-    check("each front is named, with its posture control", !!sheet && sheet.fronts.length >= 1 && sheet.fronts.every((x) => /against Russia, \d+ provinces? of yours$/.test(x.label) && x.chips.map((c) => c[0]).join("|") === "Let the generals decide|Hold|Press|Main effort"), sheet?.fronts);
+    check("each front is named, with its posture control", !!sheet && sheet.fronts.length >= 1 && sheet.fronts.every((x) => /against Russia, \d+ provinces? of yours$/.test(x.label) && x.chips.map((c) => c[0]).join("|") === "Leave it to the generals|Hold|Press|Main effort"), sheet?.fronts);
     const auto = sheet?.fronts.every((x) => x.chips[0][1] === "true");
     check("the generals' choice stands until the player sets one", !!auto, sheet?.fronts);
     const rules12 = sheet?.fronts.every((x) => x.chips.slice(1).every((c) => c[2] === true));

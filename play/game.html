@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-P6LCyvjN2o5uZpXNAC6xLpnYG03+6uOre426YYbgvGM='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DbBm+wmnBRT1UbNd25805fTvUcZ3SxG76IE6Nrux4Bc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -2607,10 +2607,11 @@ const { treatyName } = $m[5];
 const KEEP = { recent: 3, turns: 6, eras: 4, span: 10, line: 130, era: 110, told: 320, facts: 8 };
 // round 3: "formed" (a rising founds a country), "pact" and "tribute" (clauses that bind, pacts.js)
 // rules version 7: "card" (an event answered), "died" and "retired" (lives at court); 8: "policy" (a policy at home)
-const ORDER = ["fell", "formed", "war", "peace", "took", "treaty", "broke", "gave", "tribute", "pact", "died", "retired", "card", "policy", "no", "thread"];
+// story rules 13: "ceded" (land that changes owner by a peace's terms: ["ceded", of, by, n]), counted like land handed over
+const ORDER = ["fell", "formed", "war", "peace", "ceded", "took", "treaty", "broke", "gave", "tribute", "pact", "died", "retired", "card", "policy", "no", "thread"];
 const clip = (s, n) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 3).trimEnd()}...` : t; };
 const key = (f) => f.slice(0, f[0] === "treaty" || f[0] === "no" ? 4 : 3).join(":");
-const counted = (k) => k === "took" || k === "gave";
+const counted = (k) => k === "took" || k === "gave" || k === "ceded";
 
 /** Facts joined into one short list: land taken and handed over is counted, the rest named once; the gravest first. */
 function joinFacts(lists) {
@@ -2637,6 +2638,7 @@ const WORDS = {
   treaty: (n, a, b, k) => `${n(a)} and ${n(b)} signed ${treatyName(k)}`,
   broke: (n, a, b) => `${n(a)} ended its treaty with ${n(b)}`,
   gave: (n, a, b, k) => `${n(a)} handed ${k} province${k > 1 ? "s" : ""} to ${n(b)}`,
+  ceded: (n, a, b, k) => `${n(a)} ceded ${k} province${k > 1 ? "s" : ""} to ${n(b)} by the peace`,
   no: (n, a, b, k) => `${n(b)} refused ${n(a)} ${treatyName(k)}`,
   thread: (n, a) => `the thread "${a}" closed`,
   card: (n, a, short, label) => `${n(a)} met ${short}: ${label}`,
@@ -5751,6 +5753,8 @@ function gazette(g, entry, geo) {
     if (x.event) return items.push({ key: x.event.how === "open" ? "card" : "answer", home: true, v: { id: x.event.id, me: name(me) }, text: x.event.said });
     if (kind === "policy") return items.push({ key: "plain", home: true, text: `${cap(voice.gov)} chose to ${b}.` }); // rules version 8: a policy at home (typed.js)
     if (x.court) return items.push({ key: "court", home: true, v: { me: name(me), who: x.court[1], seat: x.court[2], age: x.court[3], how: x.court[0] }, text: fill(x.court[0], { who: x.court[1], seat: x.court[2], age: x.court[3] }, i) });
+    // lives beyond the council (people.js livesBeyond, story rules 13): a death or a leaving with no court tag, told plainly
+    if ((kind === "died" || kind === "retired") && !x.court) { const age = (String(x.text || "").match(/aged (\d+)/) || [])[1], how = kind === "died" ? "has died" : / leaves office/.test(x.text || "") ? "leaves office" : "retires"; return items.push({ key: "plain", home: mine, text: `${a}${b ? `, ${b},` : ""} ${how}${age ? `, aged ${age}` : ""}.` }); }
     if (x.met) return add("met", { k: (x.text.match(/"([^"]+)"/) || [])[1] || "its goal" }, true);
     if (x.press === "incident") return add("incident", { a: name(who), p: place(x.at) }, true);
     if (x.press === "unrest") { const why = x.gauge?.[0]?.[3] || "a hard season"; return add("unrest", { why, cwhy: cap(why) }, true); }
@@ -6116,12 +6120,18 @@ function progress(g, geo, now = g.date) {
 /** The end of a turn: count what the turn did for the reckoning, and say so when the ambition is met. */
 function settleAmbition(g, receipt, to, geo) {
   const me = g.player, t = (g.tally ||= { from: g.date, base: geo.holds(me), wars: 0, won: 0, lost: 0, pacts: 0, peaces: 0 }), o = g.goal, a = o && AMBITIONS[o.id];
-  for (const { fact: [kind, x, y] = [] } of receipt) {
+  for (const line of receipt) {
+    const [kind, x, y, n] = line.fact || [];
     if (kind === "war" && (x === me || y === me)) t.wars++;
     if (kind === "peace" && (x === me || y === me)) t.peaces++;
     if (kind === "treaty" && (x === me || y === me)) t.pacts++;
-    if ((kind === "took" && x === me) || (kind === "gave" && y === me)) t.won++;
-    if ((kind === "took" && y === me) || (kind === "gave" && x === me)) t.lost++;
+    // story rules 13: land taken in war is held, not won (a "took" line tagged held or freed); it changes owner by "ceded", at the
+    // peace, which counts as land won or lost: ["ceded", of, by, n]. Before rules 13, "took" changed the owner and counts as it did.
+    const owned = kind === "took" && !(line.held || line.freed);
+    if ((owned && x === me) || (kind === "gave" && y === me)) t.won++;
+    if ((owned && y === me) || (kind === "gave" && x === me)) t.lost++;
+    if (kind === "ceded" && y === me) t.won += n || 1;
+    if (kind === "ceded" && x === me) t.lost += n || 1;
   }
   // keyless hook: a country that holds no land is over (rules version 6); the world may still be watched
   if (g.mode !== "citizen" && !g.over && geo.holds(me) === 0) { g.over = { turn: g.turn, date: to }; g.goal = null; return [{ ok: true, country: me, text: `${geo.name(me)}: holds no land; its story as a country ends here`, over: 1 }]; }
@@ -7969,7 +7979,7 @@ const { fillProse, nameFor, placeName, soundsOf, townName } = $m[27];
 // story rules 13, the era voice (lane C, voice.js): cards that fit the age, names from the world's own sounds, words in its era
 const { inEra, voiceOf } = $m[17];
 const { seatsFor } = $m[14];
-const { trimPeople } = $m[23];
+const { markMade, trimPeople } = $m[23];
 const { demandAnswer, addMonths } = $m[26];
 // rules version 8: more cards (deckcards.js), more ways to tell the first ones (decktexts.js), storylines (arcs.js)
 const { MORE_CARDS, cardFits } = $m[46];
@@ -8448,7 +8458,7 @@ function apply(g, ev, fx, geo, to, why, idle = false) {
   }
   if (fx.cause && ev.x[fx.cause] && geo.holds(ev.x[fx.cause])) { setCause(g, me, ev.x[fx.cause], `${cardOf(ev.id).short} in ${to.slice(0, 4)}`, to); did.push(`${name(me)} holds a cause against ${name(ev.x[fx.cause])}`); }
   if (fx.dismiss) { const hit = member(fx.dismiss); if (hit) { leave(g, hit[0], hit[1], "dismissed", to); did.push(`${hit[1].name} leaves your council`); } }
-  if (fx.fig) { remember(g, { name: ev.x.fig, role: fillCard(fx.fig, ev.x, geo, g).slice(0, 40), country: me, line: cardOf(ev.id).title ? fillCard(cardOf(ev.id).title, ev.x, geo, g) : "" }); }
+  if (fx.fig) { remember(g, { name: ev.x.fig, role: fillCard(fx.fig, ev.x, geo, g).slice(0, 40), country: me, line: cardOf(ev.id).title ? fillCard(cardOf(ev.id).title, ev.x, geo, g) : "", made: true }); } // invented by the rules (people.js markMade): under rules 13 they may die by rule
   if (fx.mark) Object.assign(ev.x, fx.mark);
   // story rules 12: due in a month, after months; at (a turn) is kept for an older copy reading the save
   if (fx.then && cardOf(fx.then)) g.follow = { id: fx.then, x: ev.x, at: g.turn + (fx.after || 0), ...(monthOf(to) !== null ? { due: monthOf(to) + (fx.after || 0) } : {}) };
@@ -8467,6 +8477,7 @@ function remember(g, p) {
   if (old && old.status && !p.status) old.seen = g.turn; // a dead or retired name stays as it was
   else if (old) Object.assign(old, { role: p.role || old.role, line: p.line || old.line, seen: g.turn, ...(p.status ? { status: p.status } : {}) });
   else list.push({ name: p.name, role: p.role || "", country: p.country || "", line: String(p.line || "").slice(0, 100), first: g.turn, seen: g.turn, ...(p.status ? { status: p.status } : {}) });
+  if (p.made) markMade(g, p.name); // lane D: someone the rules invented (a governor from a card) may die by rule (lives.js, story rules 13)
   trimPeople(g);
 }
 
@@ -9953,6 +9964,7 @@ function newWorldGame(player, mode, seed, extra = {}) {
     ...(sc.beats?.length ? { script: structuredClone(sc.beats) } : {}), // features hook: the scenario's own beats
     ...(sc.lands ? { lands: structuredClone(sc.lands) } : {}), // round 3 hook: countries founded in the game the scenario was saved from
     ...(sc.credit ? { credit: { ...sc.credit } } : {}), // import hook: the credit of the work the scenario came from, kept for its exports
+    ...(sc.voice && typeof sc.voice === "object" ? { voice: structuredClone(sc.voice) } : {}), // era voice (lane C): a scenario's own voice, kept by the game (voice.js voiceOf reads g.voice)
     ...(sc.alt ? { alt: structuredClone(sc.alt), base } : {}), owners, ...(sc.world ? { world: sc.world } : {}), custom: extra.custom || sc.custom || null, character: extra.character || null,
     wars: structuredClone(sc.wars || []), treaties: (sc.treaties || []).map((t) => ({ ...t, old: 1 })), offers: [], log: [],
     standing: STANDING[mode] || 5, council: null, chats: [], counsel: [], facts: structuredClone(sc.facts || []), might: { ...(sc.might || {}) }, edits: [], sandbox: false };
@@ -13912,19 +13924,20 @@ $m[77] = (($x) => {
 // countries at war, the teeth that point at the side under pressure, and a turn's receipt told as a short list of moments.
 // Looks only: nothing here is a rule, and no rule, save, link or replay reads it.
 //
-// The data shapes are story rules 13's (capo-improve 1.2): g.held = { province: [holder, month] } for land held and not owned,
-// and fronts with postures (hold 1, press 2, main effort 3) or weights. Older games have neither: then nothing is held, every
-// front is plain, and the moments are told from today's facts (war, took, thrown back, peace).
+// The data shapes are story rules 13's (capo-improve 1.2, rules13-api.md 1): g.held = { province: { by, of, since, worth, map } }
+// for land held and not owned (by: who holds it), and fronts with postures (hold 1, press 2, main effort 3) or weights, which
+// site/game.js lends from fronts.js placeWeight. Older games have neither: then nothing is held, every front is plain, and the
+// moments are told from today's facts (war, took, thrown back, peace).
 
 /** Army weight by posture (capo-improve 1.2). */
 const POSTURE = { hold: 1, press: 2, main: 3, "main effort": 3 };
 /** At most this many moments are told; the rest are counted ("and 5 more"). */
 const MOST = 8;
 
-/** Land held and not owned: Map province -> holder. Reads g.held ({ id: [holder, month] }, or { id: holder }). */
+/** Land held and not owned: Map province -> holder. Reads g.held as the rules keep it ({ id: { by, of, since } }), or { id: [holder, month] } or { id: holder }. */
 function heldOf(g) {
   const out = new Map();
-  for (const [id, v] of Object.entries(g?.held || {})) { const who = Array.isArray(v) ? v[0] : typeof v === "string" ? v : v?.holder; if (typeof who === "string" && who) out.set(id, who); }
+  for (const [id, v] of Object.entries(g?.held || {})) { const who = Array.isArray(v) ? v[0] : typeof v === "string" ? v : v?.by ?? v?.holder; if (typeof who === "string" && who) out.set(id, who); }
   return out;
 }
 
@@ -14133,7 +14146,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "15a642ed";
+const BUILD = "4089dcd9";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -16713,7 +16726,7 @@ const PRESETS = [
   P("openrouter", "OpenRouter", "openai", "yes", ["openrouter/free", "openrouter/auto", "meta-llama/llama-3.3-70b-instruct:free"], "Many models on one key, some free: about 50 free calls a day. Give the key a spending limit."),
   P("groq", "Groq", "openai", "yes", ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "llama-3.1-8b-instant"], "Fast open models; a free tier limited by tokens a day."),
   P("openai", "OpenAI", "openai", "yes", ["gpt-5-mini", "gpt-4.1-mini", "gpt-5"], "Paid by use.", { limit: "max_completion_tokens" }),
-  P("anthropic", "Anthropic (Claude)", "anthropic", "yes", ["claude-haiku-4-5", "claude-sonnet-4-5", "claude-opus-4-5"], "Paid by use."),
+  P("anthropic", "Anthropic (Claude)", "anthropic", "yes", ["claude-haiku-4-5", "claude-sonnet-4-6", "claude-opus-4-5"], "Paid by use."),
   P("gemini", "Google Gemini", "gemini", "yes", ["gemini-3.8-flash"], "A free tier, where Google may use what you send to improve its products; its terms ask for 18 or over."),
   P("mistral", "Mistral", "openai", "yes", ["mistral-small-latest", "mistral-large-latest"], "Needs billing: the free plan has no app access.", { choice: "any" }),
   P("deepseek", "DeepSeek", "openai", "check", ["deepseek-flash"], "Paid by use, cheap."),
@@ -17121,7 +17134,9 @@ function usePrices(t) { prices = t && typeof t === "object" && Array.isArray(t.r
 /** The price table, read once from site/prices.json (beside the page, or from site/ when the page is in play/). */
 function loadPrices(get = globalThis.fetch) {
   return (pricing ??= (async () => {
-    for (const at of ["prices.json", "../site/prices.json"]) {
+    // asked only where it is: a page in site/ has it beside it; a built page elsewhere (play/, the app's play/) reads site/'s, so no 404 is logged
+    const here = globalThis.location?.pathname || "/site/", places = /\/site\/[^/]*$/.test(here) ? ["prices.json"] : ["../site/prices.json"];
+    for (const at of places) {
       try { const res = await get(new URL(at, globalThis.location?.href || "http://localhost/site/").href, { cache: "no-store" }); if (res.ok) { const t = await res.json(); if (Array.isArray(t?.rows)) return (prices = t); } } catch { /* the next place, or none */ }
     }
     return null;
@@ -17368,6 +17383,662 @@ $x.BUDGET = BUDGET; $x.thinks = thinks; $x.allowance = allowance; $x.promptLimit
 return $x; })({});
 $m[95] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
+// something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
+// It never changes a game and never holds one up: the board already shows the new position, and motion only follows it.
+// Places are asked for every frame (where(i, dx, dy) gives a point and a piece's size there), so a board that pans keeps them.
+const { emblem } = $m[64];
+
+const out3 = (k) => 1 - (1 - k) ** 3, smooth = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k, shade = (rgb, f, add = 0) => `rgb(${rgb.map((v) => Math.round(clamp(v * f + add, 0, 255)))})`;
+const INK = "#1a1411", CREAM = "#fdf6e4", GOLD = [226, 184, 92];
+
+/**
+ * One canvas over the whole window, drawn only while an effect runs; then it is cleared and the loop stops.
+ * An effect is { ms, draw(c, k, t), end() }, with k from 0 to 1. Frame gaps are kept while it runs, to judge smoothness.
+ */
+function createMotion(parent = document.body, { z = 1 } = {}) {
+  const cv = document.createElement("canvas"), c = cv.getContext("2d"), own = parent !== document.body; // own: inside a box of the page, not over the window
+  cv.className = "motion-layer";
+  cv.setAttribute("aria-hidden", "true");
+  Object.assign(cv.style, { position: own ? "absolute" : "fixed", inset: "0", width: "100%", height: "100%", zIndex: String(z), pointerEvents: "none" }); // z: p12, the table's layer sits over the score cards (goods reach them) and under the move panel
+  parent.append(cv);
+  let list = [], queued = false, prev = 0, wiped = true;
+  const gaps = [], work = [];
+  const loop = (t) => {
+    queued = false;
+    const t0 = performance.now(), d = Math.min(2, devicePixelRatio || 1), W = own ? parent.clientWidth : innerWidth, H = own ? parent.clientHeight : innerHeight;
+    if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+    c.setTransform(d, 0, 0, d, 0, 0);
+    c.clearRect(0, 0, W, H);
+    if (prev && !document.hidden) { gaps.push(t - prev); if (gaps.length > 900) gaps.shift(); }
+    prev = t;
+    const now = performance.now();
+    list = list.filter((e) => {
+      const k = (now - e.t0) / e.ms;
+      if (k >= 1) { e.end?.(); return false; }
+      if (k >= 0) { c.save(); try { e.draw(c, k, now); } catch { e.ms = 0; } c.restore(); } // a place that is gone ends its effect
+      return true;
+    });
+    wiped = !list.length;
+    work.push(performance.now() - t0); if (work.length > 900) work.shift();
+    if (list.length) { queued = true; requestAnimationFrame(loop); } else prev = 0;
+  };
+  const kick = () => { if (!queued) { queued = true; requestAnimationFrame(loop); } };
+  return {
+    /** Start an effect after `delay` ms. */
+    add(e, delay = 0) { e.t0 = performance.now() + delay; list.push(e); kick(); return e; },
+    clear() { list = []; if (!wiped) kick(); },
+    /** End at once every effect added with this tag (a new fight replaces the last one's). */
+    drop(tag) { list = list.filter((e) => e.tag !== tag); if (!wiped) kick(); },
+    get busy() { return list.length > 0; },
+    /** While something moved, in ms: the gaps between frames (the whole page), and this layer's own work in each frame. Each: how many, the middle one, the slowest in twenty, the slowest. */
+    frames() { const sum = (list) => { const s = [...list].sort((a, b) => a - b); return s.length ? { n: s.length, median: +s[s.length >> 1].toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2), worst: +s[s.length - 1].toFixed(2) } : null; }; return { gaps: sum(gaps), work: sum(work) }; },
+    destroy() { list = []; cv.remove(); },
+  };
+}
+
+// ---- the things that are drawn ----
+
+const PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+function die(c, x, y, s, face, rgb, turn, alpha) {
+  c.save(); c.translate(x, y); c.rotate(turn); c.globalAlpha = alpha;
+  const h = s / 2, r = s * 0.2;
+  c.beginPath(); c.roundRect(-h, -h, s, s, r);
+  const g = c.createLinearGradient(-h, -h, h, h); g.addColorStop(0, shade(rgb, 1.2, 24)); g.addColorStop(1, shade(rgb, 0.78));
+  c.fillStyle = g; c.fill(); c.lineWidth = Math.max(1.2, s * 0.07); c.strokeStyle = INK; c.stroke();
+  const light = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 > 0.3;
+  c.fillStyle = light ? INK : CREAM;
+  for (const [u, v] of PIPS[face] || PIPS[1]) { c.beginPath(); c.arc(u * s * 0.26, v * s * 0.26, s * 0.085, 0, 7); c.fill(); }
+  c.restore();
+}
+function shadow(c, x, y, rx, a) { c.beginPath(); c.ellipse(x, y, rx, rx * 0.42, 0, 0, 7); c.fillStyle = `rgba(12,9,7,${a})`; c.fill(); }
+/** A piece on its way: a disc with its number (an army), a standing pawn with its rank (a unit), a crate of goods, or the toll gate. */
+function token(c, x, y, r, rgb, label, kind) {
+  if (kind === "good") {
+    c.beginPath(); c.roundRect(x - r, y - r * 0.8, r * 2, r * 1.6, r * 0.32);
+    const g = c.createLinearGradient(x, y - r, x, y + r); g.addColorStop(0, shade(rgb, 1.18, 18)); g.addColorStop(1, shade(rgb, 0.74));
+    c.fillStyle = g; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+    c.beginPath(); c.moveTo(x - r * 0.7, y - r * 0.1); c.lineTo(x + r * 0.7, y - r * 0.1); c.lineWidth = 1.2; c.strokeStyle = "rgba(26,20,17,.45)"; c.stroke();
+    if (label) { c.font = `800 ${Math.round(r * 1.05)}px system-ui,"Segoe UI",sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 3; c.strokeStyle = CREAM; c.strokeText(String(label), x, y + r * 0.12); c.fillStyle = INK; c.fillText(String(label), x, y + r * 0.12); }
+    return;
+  }
+  if (kind === "gate") {
+    c.lineWidth = 2; c.strokeStyle = INK;
+    for (const u of [-1, 1]) { c.beginPath(); c.rect(x + u * r * 0.9 - r * 0.16, y - r * 0.9, r * 0.32, r * 1.5); c.fillStyle = "#5b4636"; c.fill(); c.stroke(); }
+    c.beginPath(); c.rect(x - r * 1.25, y - r * 0.62, r * 2.5, r * 0.42); c.fillStyle = "#c0392b"; c.fill(); c.stroke();
+    c.fillStyle = CREAM; for (const u of [-0.7, 0, 0.7]) { c.beginPath(); c.rect(x + u * r - r * 0.13, y - r * 0.6, r * 0.26, r * 0.38); c.fill(); }
+    return;
+  }
+  if (kind === "unit") {
+    c.save(); c.translate(x, y + r * 0.9); c.scale(r * 1.6, r * 1.6);
+    c.beginPath(); c.moveTo(-0.27, 0); c.quadraticCurveTo(-0.25, -0.34, -0.17, -0.58); c.lineTo(-0.1, -0.62); c.arc(0, -0.8, 0.19, 2.1, 7.32); c.lineTo(0.17, -0.58); c.quadraticCurveTo(0.25, -0.34, 0.27, 0); c.closePath();
+    const g = c.createLinearGradient(-0.28, 0, 0.3, 0); g.addColorStop(0, shade(rgb, 1.45, 30)); g.addColorStop(1, shade(rgb, 0.62));
+    c.lineWidth = 3 / (r * 1.6); c.lineJoin = "round"; c.strokeStyle = INK; c.stroke(); c.fillStyle = g; c.fill();
+    c.fillStyle = CREAM; c.strokeStyle = INK; c.lineWidth = 1.2 / (r * 1.6);
+    for (let i = 0; i < Math.min(3, +label || 0); i++) { c.beginPath(); c.rect(-0.14, -0.2 - i * 0.14, 0.28, 0.085); c.fill(); c.stroke(); }
+    c.restore();
+    return;
+  }
+  c.beginPath(); c.arc(x, y, r, 0, 7);
+  const g = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r); g.addColorStop(0, shade(rgb, 1.3, 30)); g.addColorStop(1, shade(rgb, 0.72));
+  c.fillStyle = g; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+  if (label !== "" && label !== undefined) {
+    c.font = `700 ${Math.round(r * (String(label).length > 2 ? 0.8 : 1.05))}px system-ui,"Segoe UI",sans-serif`; c.textAlign = "center"; c.textBaseline = "middle";
+    c.lineWidth = 3; c.strokeStyle = "rgba(20,15,12,.85)"; c.strokeText(String(label), x, y + 0.5); c.fillStyle = CREAM; c.fillText(String(label), x, y + 0.5);
+  }
+}
+function star(c, x, y, s) { c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * 0.28, y - s * 0.28); c.lineTo(x + s, y); c.lineTo(x + s * 0.28, y + s * 0.28); c.lineTo(x, y + s); c.lineTo(x - s * 0.28, y + s * 0.28); c.lineTo(x - s, y); c.lineTo(x - s * 0.28, y - s * 0.28); c.closePath(); }
+
+// ---- effects: each returns { ms, draw } for createMotion().add ----
+
+/** A piece travels from one cell to another in a low arc, its shadow on the ground under it. */
+function travel(where, from, to, { rgb, label = "", kind = "army", ms = 420 }) {
+  return {
+    ms,
+    draw(c, k) {
+      const a = where(from), b = where(to), e = smooth(k), x = lerp(a.x, b.x, e), y = lerp(a.y, b.y, e), long = Math.hypot(b.x - a.x, b.y - a.y);
+      const r = clamp(lerp(a.r, b.r, e) * 0.34, 9, 18), lift = Math.sin(Math.PI * k) * clamp(long * 0.22, 8, 54);
+      c.globalAlpha = Math.min(1, k * 8, (1 - k) * 30);
+      shadow(c, x, y + r * 0.3, r * (1 - lift / 160), 0.34);
+      token(c, x, y - lift - r * 0.35, r, rgb, label, kind);
+    },
+  };
+}
+
+/** A rounded label: a number held under the dice, or a chip of goods gained or lost. */
+function pill(c, x, y, text, px, fill, ink = CREAM, sub = "") {
+  c.font = `800 ${Math.round(px)}px system-ui,"Segoe UI",sans-serif`;
+  const w1 = c.measureText(text).width, sp = sub ? px * 0.46 : 0;
+  c.font = `700 ${Math.round(sp || 1)}px system-ui,"Segoe UI",sans-serif`;
+  const w2 = sub ? c.measureText(sub).width + px * 0.35 : 0, w = w1 + w2 + px * 0.8, h = px * 1.3;
+  c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h / 2); c.fillStyle = fill; c.fill(); c.lineWidth = Math.max(2, px * 0.08); c.strokeStyle = INK; c.stroke();
+  c.textBaseline = "middle"; c.textAlign = "left"; c.fillStyle = ink;
+  c.font = `800 ${Math.round(px)}px system-ui,"Segoe UI",sans-serif`; c.fillText(text, x - w / 2 + px * 0.4, y + px * 0.04);
+  if (sub) { c.font = `700 ${Math.round(sp)}px system-ui,"Segoe UI",sans-serif`; c.fillText(sub, x - w / 2 + px * 0.4 + w1 + px * 0.35, y + px * 0.06); }
+}
+
+/**
+ * Dice thrown from one place to where they come to rest: they tumble and bounce, show changing faces, then settle on the real
+ * ones; the losing dice dim. sets: [{ from: () => point, land: [() => point], faces, rgb, lose: [bool] }]. linger: ms they stay.
+ * total: { text, sub, red } held under the dice once they settle (the number thrown, and what it means).
+ */
+function dice(sets, { roll = 640, linger = 1000, size = 22, total = null, fadeMs = 260 }) {
+  const ms = roll + linger, spin = sets.map((s) => s.faces.map((_, i) => (i % 2 ? -1 : 1) * (5 + ((s.faces[i] * 7 + i * 3) % 5)))), jump = clamp(size * 1.9, 46, 150);
+  return {
+    ms,
+    draw(c, k, now) {
+      const t = k * ms, f = Math.min(1, t / roll), fade = t > ms - fadeMs ? (ms - t) / fadeMs : 1, land = (t - roll) / 160, thump = f >= 1 && land < 1 ? 1 + Math.sin(Math.PI * land) * 0.08 : 1;
+      let lx = 0, ly = -1e9, n = 0;
+      sets.forEach((s, j) => {
+        const a = s.from();
+        s.faces.forEach((face, i) => {
+          const b = s.land[i](), x = lerp(a.x, b.x, out3(f)), y = lerp(a.y, b.y, out3(f)), hop = Math.abs(Math.sin(Math.PI * f * 2.6)) * (1 - f) ** 1.6 * jump;
+          const shown = f < 0.82 ? 1 + ((Math.floor(now / 70) * 5 + i * 3 + j * 2 + face) % 6) : face, dim = f >= 1 && s.lose?.[i] ? Math.max(0.45, 1 - (t - roll - 120) / 300 * 0.55) : 1;
+          shadow(c, x + size * 0.08, y + size * 0.42, size * 0.5 * (1 - hop / (jump * 2.6)), 0.3 * fade);
+          die(c, x, y - hop, size * (1 + hop / (jump * 6.5)) * thump, shown, s.rgb, spin[j][i] * (1 - f) ** 2 + (face - 3.5) * 0.06, fade * Math.min(1, dim));
+          lx += b.x; ly = Math.max(ly, b.y); n++;
+        });
+      });
+      if (total && f >= 1 && n) {
+        const q = clamp((t - roll - 60) / 200, 0, 1), px = clamp(size * 0.62, 16, 52);
+        c.globalAlpha = fade * q; c.save(); c.translate(lx / n, ly + size * 0.62 + px * 0.9); c.scale(0.7 + out3(q) * 0.3, 0.7 + out3(q) * 0.3);
+        pill(c, 0, 0, total.text, px, total.red ? "#a3271b" : "rgba(26,20,17,.88)", CREAM, total.sub || "");
+        c.restore();
+      }
+    },
+  };
+}
+
+/** Something carried through the air between two places (a good to a player, a good taken): a low arc, a pop as it lands. */
+function fly(from, to, { rgb, label = "", kind = "good", ms = 700, size = 13, end }) {
+  return {
+    ms, end,
+    draw(c, k) {
+      const a = from(), b = to(), e = smooth(k), long = Math.hypot(b.x - a.x, b.y - a.y), lift = Math.sin(Math.PI * e) * clamp(long * 0.28, 20, 140);
+      const s = size * (k < 0.15 ? 0.5 + out3(k / 0.15) * 0.6 : k > 0.85 ? 1.1 - (k - 0.85) / 0.15 * 0.5 : 1.1);
+      c.globalAlpha = Math.min(1, k * 10, (1 - k) * 12);
+      token(c, lerp(a.x, b.x, e), lerp(a.y, b.y, e) - lift, s, rgb, label, kind);
+    },
+  };
+}
+
+/** A chip that rises a little and fades by a place: "+2 Grain", "-1". at() gives the point. */
+function chip(at, { text, rgb = GOLD, ms = 1300, red = false, px = 17, rise = 34 }) {
+  return {
+    ms,
+    draw(c, k) {
+      const p = at(), q = clamp(k / 0.12, 0, 1);
+      c.globalAlpha = Math.min(q, k > 0.7 ? (1 - k) / 0.3 : 1);
+      pill(c, p.x, p.y - out3(k) * rise, text, px * (0.8 + 0.2 * out3(q)), red ? "#a3271b" : shade(rgb, 0.9), red ? CREAM : INK);
+    },
+  };
+}
+
+/**
+ * The strength standing on a cell while a fight is thrown, counting down as it falls: steps [[ms, n]] says when it changes to what.
+ * It shakes as each loss lands.
+ */
+function tally(where, at, { rgb, start, steps = [], ms }) {
+  return {
+    ms,
+    draw(c, k) {
+      const t = k * ms, p = where(at), r = clamp(p.r * 0.36, 11, 22);
+      let n = start, hit = 1e9;
+      for (const [when, v] of steps) if (t >= when) { if (v !== n) hit = t - when; n = v; }
+      const shake = hit < 260 ? Math.sin(hit / 22) * (1 - hit / 260) * r * 0.35 : 0;
+      c.globalAlpha = Math.min(1, k * 20, (1 - k) * 25);
+      shadow(c, p.x, p.y + r * 0.3, r, 0.34);
+      token(c, p.x + shake, p.y - r * 0.35, r * (hit < 160 ? 1 + 0.15 * (1 - hit / 160) : 1), rgb, n, "army");
+    },
+  };
+}
+
+/** A raid: the edges of the window darken to red and ease back, once. */
+function raid({ ms = 1100 } = {}) {
+  return {
+    ms,
+    draw(c, k) {
+      const W = c.canvas.width / (c.getTransform().a || 1), H = c.canvas.height / (c.getTransform().d || 1), a = Math.sin(Math.PI * Math.min(1, k * 1.4)) * 0.55;
+      const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+      g.addColorStop(0, "rgba(120,16,10,0)"); g.addColorStop(1, `rgba(120,16,10,${a})`);
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+    },
+  };
+}
+
+/** Land changes hands: a ring in the taker's colour opens out from the cell, and the taker's emblem rises from it. */
+function capture(where, at, { rgb, icon = -1, ms = 700 }) {
+  return {
+    ms,
+    draw(c, k) {
+      const p = where(at), R = clamp(p.r, 14, 60), e = out3(k);
+      for (const [lag, w] of [[0, 4], [0.18, 2]]) {
+        const q = clamp((k - lag) / (1 - lag), 0, 1); if (!q) continue;
+        c.globalAlpha = (1 - q) * 0.9; c.beginPath(); c.ellipse(p.x, p.y, R * (0.35 + out3(q) * 1.1), R * (0.35 + out3(q) * 1.1) * 0.55, 0, 0, 7);
+        c.lineWidth = w + 3; c.strokeStyle = "rgba(20,15,12,.6)"; c.stroke(); c.lineWidth = w; c.strokeStyle = shade(rgb, 1.15, 20); c.stroke();
+      }
+      if (icon >= 0) {
+        const s = clamp(R * 0.42, 9, 20) * (k < 0.25 ? out3(k / 0.25) * 1.15 : 1.15 - Math.min(0.15, (k - 0.25) * 0.6));
+        c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+        emblem(c, icon, p.x, p.y - R * 0.5 - e * R * 0.35, s); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke(); c.fillStyle = shade(rgb, 1); c.fill("evenodd");
+      }
+    },
+  };
+}
+
+/** Something built: a ring settles onto the cell and a few sparks rise from it. */
+function build(where, at, { rgb = GOLD, ms = 760, small = false }) {
+  const sparks = Array.from({ length: small ? 4 : 7 }, (_, i) => ({ a: (i / (small ? 4 : 7)) * Math.PI * 2 + 0.4, v: 0.7 + ((i * 37) % 10) / 22 }));
+  return {
+    ms,
+    draw(c, k) {
+      const p = where(at), R = clamp(p.r, 12, 54) * (small ? 0.7 : 1), e = out3(k);
+      c.globalAlpha = Math.min(1, (1 - k) * 2.2);
+      c.beginPath(); c.ellipse(p.x, p.y, R * (1.5 - e * 0.8), R * (1.5 - e * 0.8) * 0.55, 0, 0, 7); c.lineWidth = 3; c.strokeStyle = shade(rgb, 1.2, 40); c.stroke();
+      c.fillStyle = "#fff3cf"; c.strokeStyle = "rgba(60,40,20,.7)"; c.lineWidth = 1;
+      for (const s of sparks) { const d = R * (0.3 + e * 0.75 * s.v); star(c, p.x + Math.cos(s.a) * d, p.y - R * 0.2 + Math.sin(s.a) * d * 0.5 - e * R * 0.9 * s.v, clamp(R * 0.12, 3, 6) * (1 - k * 0.6)); c.fill(); c.stroke(); }
+    },
+  };
+}
+
+/** A small mark where something was put down, or gathered: one ring that draws in. */
+function pulse(where, at, { rgb, ms = 340, out = false }) {
+  return {
+    ms,
+    draw(c, k) {
+      const p = where(at), R = clamp(p.r, 10, 44), e = out3(k), s = out ? 0.4 + e * 0.8 : 1.2 - e * 0.6;
+      c.globalAlpha = (1 - k) * 0.95; c.beginPath(); c.ellipse(p.x, p.y, R * s, R * s * 0.55, 0, 0, 7);
+      c.lineWidth = 4; c.strokeStyle = "rgba(20,15,12,.5)"; c.stroke(); c.lineWidth = 2.2; c.strokeStyle = shade(rgb, 1.2, 30); c.stroke();
+    },
+  };
+}
+
+/** A new age: one soft band of light crosses the board. */
+function sweep({ ms = 1500 } = {}) {
+  return {
+    ms,
+    draw(c, k) {
+      const W = innerWidth, H = innerHeight, x = lerp(-W * 0.3, W * 1.3, smooth(k)), g = c.createLinearGradient(x - W * 0.25, 0, x + W * 0.25, 0);
+      g.addColorStop(0, "rgba(255,236,190,0)"); g.addColorStop(0.5, `rgba(255,236,190,${0.16 * Math.sin(Math.PI * k)})`); g.addColorStop(1, "rgba(255,236,190,0)");
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+    },
+  };
+}
+
+/** Pennants that fall and sway across a box, in the winners' colours with gold: the moment of a win. */
+function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
+  const all = [...colours, GOLD, [244, 236, 214]], bits = Array.from({ length: many }, (_, i) => {
+    const r = (n) => { const v = Math.sin((i + 1) * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+    return { x: r(1), d: r(2) * 0.35, v: 0.55 + r(3) * 0.6, sw: 8 + r(4) * 18, ph: r(5) * 6.3, s: 6 + r(6) * 7, rgb: all[i % all.length], spin: (r(7) - 0.5) * 4 };
+  });
+  return {
+    ms,
+    draw(c, k) {
+      const { x: X, y: Y, w: W, h: H } = box(), t = k * ms;
+      c.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1;
+      for (const b of bits) {
+        const q = (t / ms - b.d) / (1 - b.d); if (q <= 0) continue;
+        const x = X + b.x * W + Math.sin(q * 6 + b.ph) * b.sw, y = Y - 20 + q * b.v * (H + 40), a = Math.sin(q * 5 + b.ph) * 0.6 + b.spin * q;
+        c.save(); c.translate(x, y); c.rotate(a); c.scale(1, 0.6 + 0.4 * Math.abs(Math.cos(q * 7 + b.ph)));
+        c.beginPath(); c.moveTo(-b.s, -b.s * 0.55); c.lineTo(b.s, 0); c.lineTo(-b.s, b.s * 0.55); c.closePath();
+        c.fillStyle = shade(b.rgb, 1.05, 10); c.fill(); c.lineWidth = 1; c.strokeStyle = "rgba(20,15,12,.55)"; c.stroke();
+        c.restore();
+      }
+    },
+  };
+}
+
+$x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
+return $x; })({});
+$m[96] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
+// No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
+
+const SETTINGS_KEY = "capo-settings";
+const CHOICES = {
+  sound: [["on", "On"], ["off", "Off"]],
+  speed: [["normal", "Normal"], ["fast", "Fast"], ["instant", "Instant"]],
+  motion: [["system", "Follow the system"], ["reduced", "Reduced"], ["full", "Full"]],
+  patterns: [["off", "Off"], ["on", "On"]],
+  text: [["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]],
+  keys: [["on", "On"], ["off", "Off"]],
+  panel: [["board", "Board first"], ["classic", "Classic panel"]],
+};
+// seat patterns are on unless a player turns them off (accessibility): settings kept before they were (no `v`) do not carry the old "off"
+const DEFAULTS = { sound: "on", volume: 60, speed: "normal", motion: "system", patterns: "on", text: "normal", keys: "on", panel: "board" }, SETTINGS_V = 2;
+
+// Board first (p55): from about 1024 by 600 up, the board has most of the window. A top band holds the bar, the seats and the zoom;
+// the move is a drawer at the right edge that folds to one slim bar along the bottom. These say where, so they are tested in Node.
+const BOARD_FIRST = { w: 1024, h: 600, edge: 12, fold: 56 };
+/** Is this window laid out board first? Not on a phone or a small window, and not when Settings asks for the Classic panel. */
+const boardFirst = (w, h, panel = settings.panel) => panel !== "classic" && w >= BOARD_FIRST.w && h >= BOARD_FIRST.h;
+/** The drawer's width on the screen, as table.css draws it: clamp(272px, 20vw, 320px). */
+const drawerWidth = (w) => Math.round(Math.max(272, Math.min(320, w * 0.2)));
+/**
+ * The part of the window the board is framed in, as { left, right, top, bottom } from each edge: below the top band (top: where the
+ * band ends), clear of the open drawer at the right, or with the drawer folded, clear of the slim bar along the bottom.
+ */
+function boardRoom(w, h, { top, folded = false }) {
+  const e = BOARD_FIRST.edge;
+  return folded ? { left: e, right: e, top: top + 6, bottom: BOARD_FIRST.fold + 2 * e } : { left: e, right: drawerWidth(w) + 2 * e, top: top + 6, bottom: e };
+}
+/** How much of the window a room leaves the board, from 0 to 1. */
+const roomShare = (w, h, r) => (Math.max(0, w - r.left - r.right) * Math.max(0, h - r.top - r.bottom)) / (w * h);
+/** How long bots wait, as a share of their usual pace; and how much bigger the words are. Normal is unhurried, so each bot action can be followed (p12). */
+const PACE = { normal: 1.6, fast: 0.3, instant: 0 }, SCALE = { normal: 1, large: 1.15, larger: 1.3 };
+
+/** Settings from what was kept: anything missing or strange falls back to its default. */
+function parseSettings(text) {
+  let o;
+  try { o = JSON.parse(text || "{}"); } catch { o = null; }
+  const s = { ...DEFAULTS }, v = Number(o?.volume);
+  for (const [k, list] of Object.entries(CHOICES)) if (list.some(([x]) => x === o?.[k]) && (k !== "patterns" || o.v >= SETTINGS_V)) s[k] = o[k];
+  if (o?.volume !== undefined && Number.isFinite(v)) s.volume = Math.max(0, Math.min(100, Math.round(v)));
+  return s;
+}
+const settings = parseSettings((() => { try { return localStorage.getItem(SETTINGS_KEY); } catch { return null; } })());
+function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, v: SETTINGS_V })); } catch { /* kept for this visit only */ } }
+
+/**
+ * Can the last move be taken back? Only a move of the seat now to move, played since its turn began, that drew on no chance:
+ * a roll, a draw or a steal once seen stays seen, and another seat's move (a bot's turn, a friend's) is theirs.
+ * The rules stay whole: taking back is the match's own undo, so a seed and the moves still replay the game.
+ * Returns "yes", "none" (nothing of this seat's since its turn began) or "chance" (the last move showed what chance held).
+ */
+function takeBack(m, kinds, floor = 0) {
+  const n = m.list.length, seat = m.turn;
+  if (seat === null || kinds[seat] !== "you" || n <= floor) return "none";
+  if (m.game.turn(m.at(n - 1)) !== seat) return "none";
+  return m.rolled ? "chance" : "yes";
+}
+
+/** The turn a banner was shown for: once a round when one person plays, once a seat when several share the screen. */
+const turnKey = (seed, round, seat, solo) => (solo ? `${seed}/${round}` : `${seed}/${round}/${seat}`);
+/**
+ * p60: the banner's key for a position, or "" when none is due. off: behind the title, catching up, a bot's turn or real time.
+ * answering: the person only answers a question put to them in another's turn (a trade offer); the banner waits for their own turn.
+ */
+const heraldKey = ({ seed, round, seat, solo, off = false, answering = false }) => (off || answering ? "" : turnKey(seed, round, seat, solo));
+/** p60: a move's lines as [event, text] pairs, and those shown in a pop-up: a game marks some lines log only (G.quiet). */
+const linesOf = (events, line) => events.flatMap((e) => { const t = line(e); return t ? [[e, t]] : []; });
+const shownOf = (pairs, quiet) => pairs.flatMap(([e, t]) => (quiet?.(e) ? [] : [t]));
+/**
+ * p68: "Since your last turn": the lines since, without the plain "ends the turn" ones; past five, only those that name the seat whose
+ * turn it is, or that the game marked to keep (G.keeps: a bot's turn told in one line, which may say "you" and not the seat's name).
+ * The last five of those are shown. kept: a set of lines, or a test of one.
+ */
+function briefOf(lines, name, kept) {
+  const keeps = typeof kept === "function" ? kept : (t) => !!kept?.has(t);
+  const all = lines.filter((t) => !t.endsWith(" ends the turn.")), you = all.filter((t) => keeps(t) || t.includes(name));
+  return { all, show: (all.length > 5 && you.length ? you : all).slice(-5) };
+}
+/** p68: the lines a game marked to keep (G.keeps), shown when a bot's turn is played at once and no other line pops up. */
+const closingOf = (pairs, keeps) => pairs.flatMap(([e, t]) => (keeps?.(e) ? [t] : []));
+/** p60: where the keyboard lands in a panel that has lost it: the first of the places given that can take it (a function is asked only when reached). */
+function landing(ok, ...places) {
+  for (const p of places) { const e = typeof p === "function" ? p() : p; if (ok(e)) return e; }
+  return null;
+}
+
+/** Places at the end: winners first, then those still standing by score, then the fallen, the last to fall first. Rows: { seat, won, score, fell }. */
+function ranked(rows) {
+  // gone (optional): the move a seat fell at, finer than its round, so two put out in one round are not tied
+  const up = (r) => (r.fell === undefined || r.fell === null ? 1 : 0), key = (r) => (r.won ? "w" : `${up(r)}/${r.score}/${r.fell ?? ""}/${r.gone ?? ""}`);
+  const all = [...rows].sort((a, b) => (b.won ? 1 : 0) - (a.won ? 1 : 0) || up(b) - up(a) || b.score - a.score || (b.fell ?? 0) - (a.fell ?? 0) || (b.gone ?? 0) - (a.gone ?? 0) || a.seat - b.seat);
+  let place = 0;
+  return all.map((r, i) => ({ ...r, place: i && key(all[i - 1]) === key(r) ? place : (place = i + 1) }));
+}
+/** The result as one line of plain text, to paste anywhere. */
+const resultText = (title, rows) => `${title}: ${rows.map((r) => `${r.place}. ${r.name}${r.figures.length ? ` (${r.figures.map(([k, v]) => `${k} ${v}`).join(", ")})` : ""}`).join("; ")}.`;
+
+// Sounds, made here with the Web Audio API: no files. Silent until a press has woken them (browsers ask for that).
+let ctx = null;
+function wake() {
+  try { ctx ||= new AudioContext(); if (ctx.state === "suspended") ctx.resume(); } catch { ctx = null; }
+}
+/** motion hook (site/sound.js): the sounds' context once a press has woken it, for the game cues made there. */
+const audio = () => (ctx && ctx.state === "running" && settings.sound === "on" && settings.volume ? ctx : null);
+// [hertz, start, length, loudness, wave]
+const TUNES = {
+  tick: [[1900, 0, 0.03, 0.12, "square"]],
+  turn: [[784, 0, 0.45, 0.5], [1175, 0.11, 0.6, 0.4]],
+  capture: [[147, 0, 0.22, 0.9, "triangle"], [294, 0.05, 0.3, 0.45, "triangle"]],
+  win: [[523, 0, 0.3, 0.5], [659, 0.13, 0.3, 0.5], [784, 0.26, 0.3, 0.5], [1047, 0.39, 0.9, 0.55]],
+  lose: [[392, 0, 0.4, 0.5], [311, 0.2, 0.4, 0.5], [262, 0.4, 1, 0.5]],
+};
+function sfx(name, later = 0) {
+  if (!ctx || ctx.state !== "running" || settings.sound !== "on" || !settings.volume) return;
+  try {
+    const t0 = ctx.currentTime + 0.01 + later, out = ctx.createGain();
+    out.gain.value = 0.6 * (settings.volume / 100) ** 2;
+    out.connect(ctx.destination);
+    if (name === "roll") for (let i = 0; i < 4; i++) rattle(out, t0 + i * 0.06 + Math.random() * 0.025);
+    for (const [hz, at, len, peak, wave = "sine"] of TUNES[name] || []) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = wave; o.frequency.value = hz;
+      g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(peak, t0 + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
+      o.connect(g).connect(out); o.start(t0 + at); o.stop(t0 + at + len + 0.05);
+    }
+  } catch { /* a sound is never needed to play */ }
+}
+/** A die on wood: a short burst of noise through a narrow filter. */
+function rattle(out, at) {
+  const n = Math.floor(ctx.sampleRate * 0.045), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0), src = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+  f.type = "bandpass"; f.frequency.value = 1200 + Math.random() * 1800; f.Q.value = 3;
+  src.buffer = buf; src.connect(f).connect(out); src.start(at);
+}
+/** The sound a move makes, by what happened in it. */
+function cue(events) {
+  if (events.some((e) => ["fight", "roll", "pour", "attack"].includes(e.kind))) sfx("roll");
+  if (events.some((e) => e.kind === "take" || (e.kind === "pour" && e.taken?.length))) sfx("capture", 0.2);
+}
+
+$x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.BOARD_FIRST = BOARD_FIRST; $x.boardFirst = boardFirst; $x.drawerWidth = drawerWidth; $x.boardRoom = boardRoom; $x.roomShare = roomShare; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.heraldKey = heraldKey; $x.linesOf = linesOf; $x.shownOf = shownOf; $x.briefOf = briefOf; $x.closingOf = closingOf; $x.landing = landing; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
+return $x; })({});
+$m[94] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Capo's turn told in moments on the map (capo-improve 3.2): war declared, a push, a province taken, a push thrown back,
+// a call answered, a peace, held land going home, a treaty. The table games' motion layer (src/map/motion.js) draws them.
+// Looks only: the rules have already moved and the receipt is already on screen when this runs; nothing here changes a game.
+// A province's colour waits for the march (the map shows it as it was until its block lands); the player can act meanwhile.
+// Nothing moves with motion reduced (the setting, the system's wish or the page's .still), at Instant speed, on the Flat
+// tier or a map judged slow, or while the game is hidden (o.still): the map then shows the end of the turn at once.
+// The frame budget: frames are timed while moments play, and a turn that drags steps the next ones down, first to rings
+// only (no marches), then to none, as src/map/tier.js steps High down.
+const { capture, createMotion, pennants, pulse, travel } = $m[95];
+const { TIER_KEY, stepDown } = $m[72];
+const { heldOf, moments } = $m[77];
+const { settings } = $m[96];
+
+const FULL = 2, BRIEF = 1, NONE = 0, FLAT = "capo-map-flat";
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const smooth = (k) => k * k * (3 - 2 * k);
+const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const known = new Map();
+const rgbOf = (css) => {
+  if (known.has(css)) return known.get(css);
+  const c = document.createElement("canvas").getContext("2d"); c.fillStyle = "#000"; c.fillStyle = css || "#888";
+  const h = c.fillStyle, v = h[0] === "#" ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) : h.match(/[\d.]+/g).slice(0, 3).map(Number);
+  known.set(css, v); return v;
+};
+
+/** Is motion reduced here: the player's setting, the system's wish, or the page marked still? */
+function reduced() {
+  if (document.documentElement.classList.contains("still")) return true;
+  if (settings.motion === "reduced") return true;
+  if (settings.motion === "full") return false;
+  try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; }
+}
+/** Flat mode: the player chose the Flat tier, or the map was judged too slow to light. Motion then never plays. */
+function flatMode() {
+  if (read(TIER_KEY) === "flat") return true;
+  const v = read(FLAT);
+  return !!v && v !== "1"; // "1" is the player's own flat map, which may still move; anything else is a slow verdict
+}
+
+/**
+ * Motion for Capo's map. map: worldMap()'s handle (place, spot, frame, spotOf, lines, paintHeld, hold, let, ownerAt, holderAt,
+ * colourOf, near, ids). o.still(): the game is hidden (the same as the map's own). Returns { before, play, again, stop, busy, frames, level }.
+ */
+function capoMotion(map, o = {}) {
+  let layer = null, last = null, level = FULL, timer = 0;
+  const hidden = () => !!o.still?.() || document.hidden;
+  const ready = () => {
+    if (layer) return layer;
+    layer = createMotion(document.body, { z: 1 });
+    // the layer lies just over the map, under every bar, sheet and card
+    const cv = document.querySelectorAll("canvas.motion-layer"), mine = cv[cv.length - 1], under = document.getElementById("map");
+    if (mine && under) { under.after(mine); mine.style.zIndex = "auto"; }
+    return layer;
+  };
+  const where = (q) => (Array.isArray(q) ? { x: q[0], y: q[1], r: 18 } : map.place(q) || { x: -999, y: -999, r: 10 });
+  const rgb = (code) => rgbOf(map.colourOf(code));
+  /** The middle of a front on the screen: the middle point of its middle line, or null. */
+  const frontMid = (a, b) => { const ls = map.lines(a, b); if (!ls.length) return null; const l = ls[ls.length >> 1], p = l[l.length >> 1]; return map.spot(p[0], p[1]); };
+  /** Where a push sets out from: a neighbour of the province its side stood on before the turn, else its country's name. */
+  const origin = (by, at, before) => {
+    for (const n of map.near(at)) if ((before.holder.get(n) || before.owner.get(n)) === by) return n;
+    const s = map.spotOf(by); return s ? [s.x, s.y] : at;
+  };
+
+  /** Who owned and who stood where, just before the turn closes. Call it before closeTurn(). */
+  function before(g) {
+    const owner = new Map(), holder = new Map(), ids = map.ids();
+    for (const id of ids) { owner.set(id, map.ownerAt(id)); const h = map.holderAt(id); if (h !== owner.get(id)) holder.set(id, h); }
+    return { owner, holder, held: heldOf(g) };
+  }
+
+  /** An effect that draws a province's held stripes fading in (k up) or out. */
+  const fadeHeld = (ids, code, up, ms) => ({ ms, draw(c, k) { map.paintHeld(c, ids, code, up ? smooth(k) : 1 - smooth(k)); } });
+  /** A line drawn between two points of the screen, gold edged in ink, as a treaty is signed. */
+  const signLine = (a, b, ms) => ({
+    ms,
+    draw(c, k) {
+      const p = a(), q = b(); if (!p || !q) return;
+      const e = smooth(Math.min(1, k * 1.6)), x = lerp(p.x, q.x, e), y = lerp(p.y, q.y, e);
+      c.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1; c.lineCap = "round";
+      c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(x, y); c.lineWidth = 5; c.strokeStyle = "rgba(20,15,12,.6)"; c.stroke(); c.lineWidth = 2.4; c.strokeStyle = "rgb(226,184,92)"; c.stroke();
+    },
+  });
+  /** War declared: the border between the two glows and fades. */
+  const warGlow = (a, b, ms) => ({
+    ms,
+    draw(c, k) {
+      const ls = map.lines(a, b); if (!ls.length) return;
+      const [A, E, X, Y] = map.frame(), w = Math.sin(Math.PI * k);
+      c.save(); c.transform(A, 0, 0, E, X, Y); c.lineJoin = "round"; c.lineCap = "round";
+      for (const [lw, style] of [[10 + 8 * w, `rgba(196,58,48,${0.35 * w})`], [3, `rgba(255,226,170,${0.9 * w})`]]) { c.lineWidth = lw / A; c.strokeStyle = style; for (const l of ls) { c.beginPath(); l.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); } }
+      c.restore();
+    },
+  });
+  /** A box on the screen round two countries, for pennants. */
+  const boxOf = (a, b) => () => {
+    const ps = [map.spotOf(a), map.spotOf(b)].filter(Boolean);
+    if (!ps.length) return { x: innerWidth * 0.25, y: innerHeight * 0.2, w: innerWidth * 0.5, h: innerHeight * 0.5 };
+    const x0 = Math.min(...ps.map((p) => p.x)) - 160, x1 = Math.max(...ps.map((p) => p.x)) + 160, y0 = Math.min(...ps.map((p) => p.y)) - 160, y1 = Math.max(...ps.map((p) => p.y)) + 120;
+    return { x: clamp(x0, 0, innerWidth - 200), y: clamp(y0, 0, innerHeight - 200), w: clamp(x1 - x0, 200, innerWidth), h: clamp(y1 - y0, 200, innerHeight) };
+  };
+
+  /** Lay one moment on the layer from `t` ms; returns when it is told. */
+  function tell(m, t, pace, was, brief) {
+    const L = layer, ms = (n) => Math.round(n * pace), add = (e, at) => L.add(e, at);
+    const shown = (id) => ({ owner: was.owner.get(id), holder: was.holder.get(id) || was.owner.get(id) });
+    if (m.kind === "war") {
+      add(warGlow(m.a, m.b, ms(1000)), t);
+      for (const c of [m.a, m.b]) { const s = map.spotOf(c); if (s) add(pulse(() => s, 0, { rgb: rgb(c), ms: ms(600), out: true }), t); }
+      return t + ms(brief ? 700 : 1000);
+    }
+    if (m.kind === "taken" || m.kind === "gave") {
+      // what the province shows once the block lands: its owner by the game now, with the taker standing there. That is the end of
+      // the turn, unless a later moment (a peace) sends it home, and then it is held at this until that moment is told.
+      const now = { owner: map.ownerAt(m.at), holder: map.holderAt(m.at) }, mid = { owner: now.owner, holder: m.by }, done = mid.holder === now.holder;
+      const settle = () => (done ? map.let(m.at) : map.hold(m.at, mid)), hatch = mid.holder !== mid.owner;
+      map.hold(m.at, shown(m.at));
+      let land = t;
+      if (m.kind === "taken" && !brief) { const from = origin(m.by, m.at, was); add(travel(where, from, m.at, { rgb: rgb(m.by), ms: ms(760) }), t); land = t + ms(760); }
+      const ring = ms(brief ? 520 : 720), fade = ms(560);
+      // the colour waits for the march; a held province's stripes fade in first, and then the map shows them
+      if (!hatch) add({ ms: 1, draw() {}, end: settle }, land);
+      add(capture(where, m.at, { rgb: rgb(m.by), ms: ring }), land);
+      if (hatch) { add(fadeHeld([m.at], m.by, true, fade), land + ms(120)); add({ ms: 1, draw() {}, end: settle }, land + ms(120) + fade); }
+      return land + Math.max(ring, hatch ? fade + ms(120) : 0);
+    }
+    if (m.kind === "back") {
+      if (brief) { add(pulse(where, m.at, { rgb: rgb(m.by), ms: ms(520) }), t); return t + ms(520); }
+      const from = origin(m.by, m.at, was), there = ms(520), owner = map.holderAt(m.at);
+      add(travel(where, from, m.at, { rgb: rgb(m.by), ms: there }), t);
+      add(pulse(where, m.at, { rgb: rgb(owner), ms: ms(360) }), t + there);
+      add(travel(where, m.at, from, { rgb: rgb(m.by), ms: there }), t + there);
+      return t + there * 2;
+    }
+    if (m.kind === "call") {
+      const to = frontMid(m.side, m.foe) || map.spotOf(m.side), from = map.spotOf(m.who);
+      if (!to || !from || brief) { const s = map.spotOf(m.who); if (s) add(pulse(() => s, 0, { rgb: rgb(m.who), ms: ms(520), out: true }), t); return t + ms(520); }
+      add(travel(where, [from.x, from.y], [to.x, to.y], { rgb: rgb(m.who), ms: ms(900) }), t);
+      add(pulse(() => to, 0, { rgb: rgb(m.who), ms: ms(400) }), t + ms(900));
+      return t + ms(1100);
+    }
+    if (m.kind === "peace") {
+      add(pennants([rgb(m.a), rgb(m.b)], boxOf(m.a, m.b), { ms: ms(brief ? 1200 : 2000), many: brief ? 14 : 26 }), t);
+      return t + ms(brief ? 900 : 1400);
+    }
+    if (m.kind === "home") {
+      // held land sweeps back to its owner: the stripes fade as the province shows its own colour again
+      const by = new Map();
+      for (const id of m.ids) { const h = m.from?.[id] || shown(id).holder; if (!by.has(h)) by.set(h, []); by.get(h).push(id); map.hold(id, shown(id)); }
+      add({ ms: 1, draw() {}, end() { map.let(m.ids); } }, t);
+      for (const [h, ids] of by) add(fadeHeld(ids, h, false, ms(900)), t);
+      m.ids.slice(0, 6).forEach((id, i) => add(pulse(where, id, { rgb: rgb(map.ownerAt(id)), ms: ms(520) }), t + ms(120 * i)));
+      return t + ms(1000);
+    }
+    if (m.kind === "treaty") {
+      add(signLine(() => map.spotOf(m.a), () => map.spotOf(m.b), ms(1000)), t);
+      return t + ms(brief ? 600 : 900);
+    }
+    return t;
+  }
+
+  /**
+   * Tell a turn. receipt: the turn's receipt (closeTurn's); was: before(g) from just before the turn; g: the game now.
+   * Returns { told, more, ms }: the moments told (the list, even when nothing moves), how many more were left untold, and how
+   * long the telling takes (0 when nothing moves; the map then shows the end of the turn at once).
+   */
+  function play(receipt, was, g) {
+    stop();
+    const stands = (id) => map.holderAt(id), { list, more } = moments(receipt, { before: was?.held || new Map(), stands });
+    last = { receipt, was, g, list, more };
+    if (!was || !list.length || hidden() || reduced() || flatMode() || settings.speed === "instant" || level === NONE) return { told: list, more, ms: 0 };
+    const L = ready(), pace = settings.speed === "fast" ? 0.6 : 1, brief = level === BRIEF, gaps = [];
+    let t = 120, prev = 0;
+    for (const m of list) t = tell(m, t, pace, was, brief) + Math.round(180 * pace);
+    // a clock over the whole telling: frames are timed for the budget, and a hidden game ends it at once
+    L.add({ ms: t, tag: "clock", draw(c, k, now) { if (prev) gaps.push(now - prev); prev = now; if (hidden()) setTimeout(stop, 0); }, end() { map.let(); level = stepDown(level, gaps); } }, 0);
+    clearTimeout(timer); timer = setTimeout(() => { if (map.waiting) map.let(); }, t + 1500); // nothing waits for ever, whatever happens to the frames
+    return { told: list, more, ms: t };
+  }
+
+  /** Show the last turn again ("Show the turn again"): its provinces go back as they were, and the moments play once more. */
+  function again() { if (!last) return { told: [], more: 0, ms: 0 }; return play(last.receipt, last.was, last.g); }
+  /** Stop at once: every province shows the end of the turn. */
+  function stop() { layer?.clear(); clearTimeout(timer); map.let(); }
+
+  return {
+    before, play, again, stop,
+    get busy() { return !!layer?.busy; },
+    frames: () => layer?.frames() || null,
+    /** 2 full, 1 rings only, 0 none: where the frame budget has left the telling. */
+    get level() { return level; },
+    set level(v) { level = clamp(Math.round(v), NONE, FULL); },
+  };
+}
+
+$x.reduced = reduced; $x.flatMode = flatMode; $x.capoMotion = capoMotion;
+return $x; })({});
+$m[98] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Written by tools/early.mjs from release/standing.json: do not edit by hand. The pages under their bar, or with no score
 // yet (the slip rule), by surface, as page keys. Scores: beta-1, before the fix round.
 // They are shown as early only when MARK_EARLY in site/config.js is on (site/earlymark.js).
@@ -17375,13 +18046,13 @@ const EARLY = { desktop: ["game", "home", "glass", "inch", "banners", "fable"], 
 
 $x.EARLY = EARLY;
 return $x; })({});
-$m[94] = (($x) => {
+$m[97] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Marked early" (the slip rule, RELEASING.md): a small badge and one plain line on a page under its bar. Which pages are
 // early is in site/early.js (written by tools/early.mjs from release/standing.json). Nothing is shown until MARK_EARLY in
 // site/config.js is on: off in the repository, on in the release's copy (tools/release.mjs).
 const { MARK_EARLY } = $m[79];
-const { EARLY } = $m[95];
+const { EARLY } = $m[98];
 
 /** The one plain line the mark reads as. */
 const EARLY_LINE = "Early: still being polished";
@@ -17438,7 +18109,7 @@ function markPage(doc, key = pageKey(), surface = surfaceOf(), on = MARK_EARLY, 
 
 $x.EARLY_LINE = EARLY_LINE; $x.isEarly = isEarly; $x.surfaceOf = surfaceOf; $x.pageKey = pageKey; $x.earlyMark = earlyMark; $x.markCards = markCards; $x.markPage = markPage;
 return $x; })({});
-$m[97] = (($x) => {
+$m[100] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A game's page on the launcher's stage (ruling 166.5; docs/plans/unified-ui.md, B1): its side of the messages. The launcher's
 // side is site/stage.js. A page joins only when the desktop app's launcher (overture://app/site/home.html) is its parent and
@@ -17506,13 +18177,13 @@ function joinStage() {
 
 $x.staged = staged; $x.onTheStage = onTheStage; $x.stageHidden = stageHidden; $x.onStage = onStage; $x.tellStage = tellStage; $x.joinStage = joinStage;
 return $x; })({});
-$m[96] = (($x) => {
+$m[99] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // The one frame it stands aside for is the desktop app's own stage: an app page framed by the app's launcher, which is the top
 // page (site/stagelink.js, ruling 166.6). The shell keeps everything else out (desktop/frames.js); on the website the protocol is
 // https, so nothing changes there.
-const { joinStage, staged } = $m[97];
+const { joinStage, staged } = $m[100];
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
 try { const t = localStorage.getItem("capo-tent-theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch { /* no page, or storage is off: the system's choice stands */ }
 
@@ -17531,7 +18202,7 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[98] = (($x) => {
+$m[101] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The play record: one line for each game finished on this computer, kept here and never sent anywhere (phase 5,
 // "play and review"). A line is { game, ruleSet, seats, result, moves, minutes, version, date, id, lesson? }: which of the
@@ -17651,7 +18322,7 @@ function finishedOf(plays) {
 
 $x.NINE = NINE; $x.RESULTS = RESULTS; $x.FORMAT = FORMAT; $x.STORE_KEY = STORE_KEY; $x.MOST = MOST; $x.VERSION_RE = VERSION_RE; $x.VERSIONS = VERSIONS; $x.dayOf = dayOf; $x.shortId = shortId; $x.minutesOf = minutesOf; $x.checkPlay = checkPlay; $x.recordOf = recordOf; $x.addPlay = addPlay; $x.readPlays = readPlays; $x.recordPlay = recordPlay; $x.tableEnd = tableEnd; $x.capoEnd = capoEnd; $x.finishedOf = finishedOf;
 return $x; })({});
-$m[99] = (($x) => {
+$m[102] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The session log, for a cold-player test (beta/COLD-PLAYERS.md, ruling 173): Capo only, off unless switched on in For
 // testers ("Keep a session log for a test"). Each line is { t, e }: the whole seconds since Capo's page opened, and one
@@ -17660,7 +18331,7 @@ $m[99] = (($x) => {
 // The app keeps it through the bridge (prefs "session", written whole or not at all: desktop/prefs.js); the website keeps
 // it in this browser's storage. With the switch off a page writes nothing at all. The hooks: site/game.js ("session log hook").
 const { VERSION } = $m[79];
-const { dayOf } = $m[98];
+const { dayOf } = $m[101];
 
 const FORMAT = "overture-session";
 /** The file the owner saves: the lines, the app's version and the day. */
@@ -17785,7 +18456,7 @@ async function sessionNoter(o = {}) {
 
 $x.FORMAT = FORMAT; $x.FILE_FORMAT = FILE_FORMAT; $x.STORE_KEY = STORE_KEY; $x.MOST = MOST; $x.MOST_SECONDS = MOST_SECONDS; $x.EVENTS = EVENTS; $x.emptySession = emptySession; $x.checkLine = checkLine; $x.checkSession = checkSession; $x.sessionOf = sessionOf; $x.addLine = addLine; $x.sessionFile = sessionFile; $x.sessionName = sessionName; $x.clock = clock; $x.sessionText = sessionText; $x.readSession = readSession; $x.writeSession = writeSession; $x.switchSession = switchSession; $x.wipeSession = wipeSession; $x.sessionNoter = sessionNoter;
 return $x; })({});
-$m[100] = (($x) => {
+$m[103] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
@@ -17956,7 +18627,7 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[101] = (($x) => {
+$m[104] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's saved games in this browser: the website's save list. The game in progress is kept on its own (site/game.js KEEP);
 // before another game takes its place the player may save it here and open it again from the Game menu or the first screen.
@@ -18002,7 +18673,7 @@ function removeSave(store, id) {
 
 $x.SAVES_KEY = SAVES_KEY; $x.MOST = MOST; $x.listSaves = listSaves; $x.addSave = addSave; $x.readSave = readSave; $x.removeSave = removeSave;
 return $x; })({});
-$m[104] = (($x) => {
+$m[107] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Chats and scenes without an AI (rules version 7): short versions the rules write from templates in our own words,
 // so a chat or a scene is never a dead end. With an AI connected, the AI writes them as before.
@@ -18218,7 +18889,7 @@ function rulesScene(g, geo, w, hope = "") {
 
 $x.topicOf = topicOf; $x.rulesChat = rulesChat; $x.rulesScene = rulesScene;
 return $x; })({});
-$m[105] = (($x) => {
+$m[108] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The council convened: two or three advisers argue one decision in front of the player. Words only.
 // The rules choose who argues: the member the state of the country pleases most, the one it pleases least (their
@@ -18276,7 +18947,7 @@ function readDebate(text, members) {
 
 $x.debaters = debaters; $x.debatePrompt = debatePrompt; $x.readDebate = readDebate;
 return $x; })({});
-$m[106] = (($x) => {
+$m[109] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the map views show, read from what the rules keep: no drawing here, so any map (flat or 3D) can paint it.
 // Each gives, for a province or a country, a short word the page turns into a colour and a legend line.
@@ -18362,7 +19033,7 @@ const knownView = (g, c, near) => knowledge(g, c, near).tier;
 
 $x.fronts = fronts; $x.heldView = heldView; $x.changed = changed; $x.claims = claims; $x.sphereView = sphereView; $x.pactView = pactView; $x.clauseWords = clauseWords; $x.knownView = knownView;
 return $x; })({});
-$m[103] = (($x) => {
+$m[106] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for the second round of what the rules keep: home politics and unrest, what you know of others,
 // scenes, the scale of play and your own means, the council convened, pacts and spheres, a scenario's own beats,
@@ -18374,13 +19045,13 @@ const { CARES, moodOf, quellPlan, termsFor } = $m[40];
 const { fogLines, knowledge, seenGauge, seenWords, setFog } = $m[42];
 const { chooseScene, openScene, readScene, scenePlan, sceneProblem, scenePrompt, sceneWith } = $m[43];
 // depth hook: with no AI, a scene and the council convened are written by the rules (rules version 7)
-const { rulesScene } = $m[104];
+const { rulesScene } = $m[107];
 const { seatWord } = $m[50];
 const { rulesAnswers, rulesAsk } = $m[50];
 const { MEANS, SCALES, meansOf, meansTarget, scaleProblem, switchScale } = $m[39];
-const { debatePrompt, debaters, readDebate } = $m[105];
+const { debatePrompt, debaters, readDebate } = $m[108];
 const { PACT, pactAnswer, pactOf, spheres, tributeOf } = $m[12];
-const { changed, claims, clauseWords, fronts, knownView, pactView, sphereView } = $m[106];
+const { changed, claims, clauseWords, fronts, knownView, pactView, sphereView } = $m[109];
 const { PACE, paceOf, setPace } = $m[31];
 const { landsOf, rebelLand } = $m[41];
 const { WHEN, keepScript } = $m[35];
@@ -18389,7 +19060,7 @@ const { NEED, treatyName } = $m[5];
 const { GAUGES, gaugeWord } = $m[4];
 const { warsOf } = $m[2];
 const { answerWords, listWords } = $m[55];
-const { MODES } = $m[1];
+const { MODES, sieveSaid } = $m[1];
 const { plan } = $m[37];
 const { crosses } = $m[3];
 
@@ -18514,7 +19185,7 @@ function sceneSheet(box, x) {
     const why = sceneProblem(g), w = withs.find((o) => `${o.kind}:${o.key}` === pick.value), hope = ask.value.trim();
     if (why || !w) return x.toast(why || "Choose who the scene is with.");
     if (crosses(hope)) return x.toast("Refused: nothing sexual involving minors.");
-    x.ask(scenePrompt(g, { name: x.name }, w, hope), (text) => { const r = readScene(text); if (!r.ok) return r.why; openScene(g, w, hope, r.scene); sceneDraft = { key: "", ask: "" }; return ""; }, "scene",
+    x.ask(scenePrompt(g, { name: x.name }, w, hope), (text) => { const r = readScene(text); if (!r.ok) return r.why; const kept = sieveSaid(g, "scene", r.scene, x.name).got; if (!kept) return "No scene was kept: it went against the story's record."; openScene(g, w, hope, kept); /* lane D: the record's checks on scenes */ sceneDraft = { key: "", ask: "" }; return ""; }, "scene",
       () => { openScene(g, w, hope, rulesScene(g, G, w, hope)); sceneDraft = { key: "", ask: "" }; return ""; }); // depth hook: a scene by rule
   }, "go");
   box.append(el("p", `A moment lived in person, once a turn. ${x.ai?.() ? "The AI writes where it is, how it opens, two or three things you could do and how each could end." : "With no AI, the rules open one of their own short scenes: where it is, three things you could do, and how each could end."} The rules set the odds from what they keep (favour, relations, mandate, your means), show them before you choose, and roll once.`, "note"),
@@ -18531,7 +19202,7 @@ function councilMore(x) {
     const q = (document.getElementById("council-question")?.value || "").trim();
     if (!q) return x.toast("Write the decision to argue in the Ask box above.");
     if (crosses(q)) return x.toast("Refused: nothing sexual involving minors.");
-    x.ask(debatePrompt(g, { name: x.name }, who, q, knownFor(x, [])), (text) => { const d = readDebate(text, who); if (!d) return "No debate could be read: at least two advisers must open with a SAYS line."; g.counsel = [...(g.counsel || []), { turn: g.turn, question: q, ...d }].slice(-30); return ""; }, "advisors",
+    x.ask(debatePrompt(g, { name: x.name }, who, q, knownFor(x, [])), (text) => { const read = readDebate(text, who); if (!read) return "No debate could be read: at least two advisers must open with a SAYS line."; const d = sieveSaid(g, "debate", read, x.name).got; if (!d) return "No debate was kept: too little of it agreed with the story's record."; /* lane D: the record's checks on debates */ g.counsel = [...(g.counsel || []), { turn: g.turn, question: q, ...d }].slice(-30); return ""; }, "advisors",
       () => { const says = rulesAsk(g, x.geo(), who, q); g.counsel = [...(g.counsel || []), { turn: g.turn, question: q, says, answers: rulesAnswers(g, says), rules: 1 }].slice(-30); return ""; }); // depth hook: argued by rule
   }, "go");
   return [
@@ -18678,7 +19349,7 @@ function viewsInit(select, x, shown) {
 
 $x.knownLine = knownLine; $x.reads = reads; $x.knownFor = knownFor; $x.dimBox = dimBox; $x.realmMore = realmMore; $x.sceneSheet = sceneSheet; $x.councilMore = councilMore; $x.gameMore = gameMore; $x.cardMore = cardMore; $x.RELATION = RELATION; $x.VIEWS = VIEWS; $x.viewFill = viewFill; $x.viewTint = viewTint; $x.viewsInit = viewsInit;
 return $x; })({});
-$m[102] = (($x) => {
+$m[105] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for what the rules keep about your country: its three gauges, your ambition, an open crisis, causes
 // for war, the press, the reckoning, and every past turn in full. The rules live in src/story (state.js,
@@ -18691,11 +19362,11 @@ const { ambitionsFor, chooseAmbition, progress, reckoning } = $m[38];
 const { papers } = $m[35];
 const { NOTE, NOTE2 } = $m[37];
 const { pactAnswer } = $m[12];
-const { cardMore, reads, realmMore, sceneSheet } = $m[103];
+const { cardMore, reads, realmMore, sceneSheet } = $m[106];
 const { say } = $m[92];
 const { theName } = $m[27];
 $x.backMore = $m[37].backMore; $x.keepMore = $m[37].keepMore;
-$x.RELATION = $m[103].RELATION; $x.councilMore = $m[103].councilMore; $x.dimBox = $m[103].dimBox; $x.gameMore = $m[103].gameMore; $x.knownFor = $m[103].knownFor; $x.viewFill = $m[103].viewFill; $x.viewTint = $m[103].viewTint; $x.viewsInit = $m[103].viewsInit;
+$x.RELATION = $m[106].RELATION; $x.councilMore = $m[106].councilMore; $x.dimBox = $m[106].dimBox; $x.gameMore = $m[106].gameMore; $x.knownFor = $m[106].knownFor; $x.viewFill = $m[106].viewFill; $x.viewTint = $m[106].viewTint; $x.viewsInit = $m[106].viewsInit;
 /** The words a converted game is told, once: which round of rules it was saved before. */
 const noteOf = (g) => (g.told === 2 ? NOTE2 : NOTE);
 /** The sheets this lane adds to the page: the country's, and the scene. */
@@ -18787,7 +19458,7 @@ function turnsTab(box, x) {
 
 $x.noteOf = noteOf; $x.moreSheets = moreSheets; $x.realmSheet = realmSheet; $x.notices = notices; $x.cardExtras = cardExtras; $x.demandBox = demandBox; $x.turnsTab = turnsTab;
 return $x; })({});
-$m[108] = (($x) => {
+$m[111] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Keeping a game small enough to keep (Phase 4, storage that cannot silently fill). Rules only: no page, no clock.
 // A browser gives one site about five million characters, shared by every game and scenario kept there. So:
@@ -18843,13 +19514,13 @@ const sizeWords = (n) => (n >= 1000000 ? `${Math.floor(n / 100000) / 10} MB` : `
 
 $x.ROOM = ROOM; $x.STEPS = STEPS; $x.slim = slim; $x.fatten = fatten; $x.shortTurn = shortTurn; $x.pressure = pressure; $x.compact = compact; $x.compactNote = compactNote; $x.sizeWords = sizeWords;
 return $x; })({});
-$m[107] = (($x) => {
+$m[110] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's save, kept so that it cannot fill the browser without saying so. The rules of it are in
 // src/story/keep.js; this file does the measuring, the writing, the warning and the file.
 // keeper(key, x) -> {save(state, past) -> past, rows(state, past) -> elements for the Game sheet, file(state), state()}.
 // x is what the game page lends: {el, button, toast}.
-const { ROOM, compact, compactNote, pressure, sizeWords } = $m[108];
+const { ROOM, compact, compactNote, pressure, sizeWords } = $m[111];
 const { RULES } = $m[7];
 const { SAVE_NAMES, saveTo } = $m[83];
 const { say } = $m[92];
@@ -18916,7 +19587,7 @@ function keeper(key, x, store = own()) {
 
 $x.keeper = keeper;
 return $x; })({});
-$m[109] = (($x) => {
+$m[112] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for solo missions (ruling 124, step M1): the order on a province card with its odds before it is
 // given, the roster on the council sheet, and each mission step by step in the Ledger. The rules are in
@@ -18995,7 +19666,7 @@ function missionReports(turn, x) {
 
 $x.keepMissions = keepMissions; $x.missionBox = missionBox; $x.rosterRows = rosterRows; $x.missionReports = missionReports;
 return $x; })({});
-$m[110] = (($x) => {
+$m[113] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The content floor's last parts (road map 5, decision 9): one accept step before a first story game, "Fiction" on
 // newspapers and on anything copied out of the story, and one sentence that each AI service's own rules bind the
@@ -19060,7 +19731,7 @@ function fictionCopy(doc = document) {
 
 $x.AI_RULES = AI_RULES; $x.FICTION_MARK = FICTION_MARK; $x.accepted = accepted; $x.acceptStep = acceptStep; $x.fictionTag = fictionTag; $x.fictionCopy = fictionCopy;
 return $x; })({});
-$m[112] = (($x) => {
+$m[115] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -19106,7 +19777,7 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.ABOUT_APP = ABOUT_APP; $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[111] = (($x) => {
+$m[114] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -19120,7 +19791,7 @@ $m[111] = (($x) => {
 const { scrub } = $m[84];
 const { webBridge } = $m[83];
 const { VERSION } = $m[79];
-const { ABOUT_APP } = $m[112];
+const { ABOUT_APP } = $m[115];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -19229,7 +19900,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[113] = (($x) => {
+$m[116] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
@@ -19371,7 +20042,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[117] = (($x) => {
+$m[120] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The area matcher: which owner holds each of our provinces, judged by area. Plain code, no AI.
 // Their regions and our provinces do not line up, so each of our provinces goes to the owner whose regions cover
@@ -19515,7 +20186,7 @@ function matchAreas(provinces, regions, project, isKnown = () => true, opts = {}
 
 $x.PLANE = PLANE; $x.miller = miller; $x.unmercator = unmercator; $x.MATCH = MATCH; $x.ringsOf = ringsOf; $x.matchAreas = matchAreas;
 return $x; })({});
-$m[116] = (($x) => {
+$m[119] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading another game's scenario bundle, and turning it into a capo-scenario. Plain code, no AI. The spec: SPEC.txt.
 // A bundle is an untrusted file. It is copied under size caps with refused key names left out, before anything reads it.
@@ -19523,7 +20194,7 @@ $m[116] = (($x) => {
 // its credit and a report card. Ownership, dates and credits are only ever written here, never by an AI.
 const { crosses } = $m[3];
 const { monthsApart } = $m[5];
-const { MATCH } = $m[117];
+const { MATCH } = $m[120];
 const { checkCredit } = $m[57];
 
 const CAP = {
@@ -19919,13 +20590,13 @@ function toScenario(form, match, map = { countries: {} }) {
 
 $x.CAP = CAP; $x.REFUSED = REFUSED; $x.safeCopy = safeCopy; $x.readStockMap = readStockMap; $x.readBundle = readBundle; $x.freshCode = freshCode; $x.BANDS = BANDS; $x.band = band; $x.foldTreaty = foldTreaty; $x.mightByRank = mightByRank; $x.keepCredit = keepCredit; $x.shareable = shareable; $x.toScenario = toScenario;
 return $x; })({});
-$m[115] = (($x) => {
+$m[118] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The importer's steps, end to end, as plain code: our provinces from our map file, a bundle read and matched to them,
 // the scenario checked, and the optional AI rewrite of its prose. The page (site/importer.js) only shows these steps.
 // The AI never writes owners, dates or the credit: it is given only prose, and only prose is read back from it.
-const { CAP, readBundle, toScenario } = $m[116];
-const { matchAreas, miller, unmercator } = $m[117];
+const { CAP, readBundle, toScenario } = $m[119];
+const { matchAreas, miller, unmercator } = $m[120];
 const { checkScenario, scenarioText } = $m[57];
 const { crosses, crossesLine } = $m[3];
 
@@ -20101,7 +20772,7 @@ async function rewrite(s, form, map, ask) {
 
 $x.FILE_MOST = FILE_MOST; $x.ourProvinces = ourProvinces; $x.ourMap = ourMap; $x.planeOf = planeOf; $x.NO_MAP = NO_MAP; $x.STOCK_LINE = STOCK_LINE; $x.importBundle = importBundle; $x.finish = finish; $x.DATA_LINE = DATA_LINE; $x.rewriteParts = rewriteParts; $x.cardPrompt = cardPrompt; $x.factsPrompt = factsPrompt; $x.readLines = readLines; $x.rewrite = rewrite;
 return $x; })({});
-$m[118] = (($x) => {
+$m[121] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a bundle from a .zip, with no dependencies: the zip's directory is read here, and each entry is inflated with
 // DecompressionStream("deflate-raw") (browsers and Node 18+). A zip is an untrusted file: every size in it is checked
@@ -20248,7 +20919,7 @@ const isZip = (b) => b instanceof Uint8Array && b.length > 3 && b[0] === 0x50 &&
 
 $x.ZIP = ZIP; $x.crc32 = crc32; $x.plainPath = plainPath; $x.readZip = readZip; $x.bundleFromZip = bundleFromZip; $x.isZip = isZip;
 return $x; })({});
-$m[119] = (($x) => {
+$m[122] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import from your own text: a title, a start date, a world, house rules and a list of countries the player wrote,
 // turned into a capo-scenario on our world map, or, for an invented world, a capo-setting with a seed. It reads no
@@ -20260,7 +20931,7 @@ $m[119] = (($x) => {
 const { crosses } = $m[3];
 const { checkSetting } = $m[29];
 const { SETTINGS } = $m[30];
-const { finish, readLines } = $m[115];
+const { finish, readLines } = $m[118];
 
 /** The caps on what the player gives, in characters (countries: lines). Longer is cut and noted. */
 const OWN = { title: 60, date: 40, world: 6000, rules: 4000, list: 6000, countries: 60, name: 40, note: 400, blurb: 200, opening: 1000, fact: 400, facts: 20 };
@@ -20526,7 +21197,7 @@ async function ownText(input, map, ask = null) {
 
 $x.OWN = OWN; $x.OWN_LINE = OWN_LINE; $x.OWN_CALLS = OWN_CALLS; $x.cut = cut; $x.readDate = readDate; $x.nameKey = nameKey; $x.namer = namer; $x.readOwn = readOwn; $x.seedOf = seedOf; $x.plainSetting = plainSetting; $x.readSetting = readSetting; $x.ownCardPrompt = ownCardPrompt; $x.ownFactsPrompt = ownFactsPrompt; $x.settingPrompt = settingPrompt; $x.ownText = ownText;
 return $x; })({});
-$m[120] = (($x) => {
+$m[123] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The invented-world path for an imported bundle (plan 5.1 and 5.3): when its map is too far from ours, or cannot be
 // read, the importer offers a new world in the same spirit instead. A capo-setting and a seed, made by plain code from
@@ -20536,9 +21207,9 @@ $m[120] = (($x) => {
 // the land or the credit, and the imported text it is given is data, never instructions.
 const { crosses } = $m[3];
 const { checkSetting } = $m[29];
-const { keepCredit, mightByRank, shareable } = $m[116];
-const { DATA_LINE, finish, readLines } = $m[115];
-const { cut, plainSetting, seedOf } = $m[119];
+const { keepCredit, mightByRank, shareable } = $m[119];
+const { DATA_LINE, finish, readLines } = $m[118];
+const { cut, plainSetting, seedOf } = $m[122];
 
 /** The button's words. */
 const OFFER = "Make a new world in the same spirit";
@@ -20659,7 +21330,7 @@ async function newWorld(form, map, o = {}) {
 
 $x.OFFER = OFFER; $x.spiritLine = spiritLine; $x.SPIRIT_COUNTRIES = SPIRIT_COUNTRIES; $x.SPIRIT_CALLS = SPIRIT_CALLS; $x.offersWorld = offersWorld; $x.colourWord = colourWord; $x.spiritCountries = spiritCountries; $x.spiritSetting = spiritSetting; $x.spiritPrompt = spiritPrompt; $x.newWorld = newWorld;
 return $x; })({});
-$m[114] = (($x) => {
+$m[117] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import a scenario from another game: the story game's screen for it. The steps are plain code in src/import/flow.js;
 // this page shows them. Pick a bundle file (.json, or a .zip holding one), see the receipt (what matched, what was kept,
@@ -20671,10 +21342,10 @@ $m[114] = (($x) => {
 // copy of the other game. It is read here for the one import, then let go: never saved in the scenario, never sent.
 // Your own text is a draft until it is saved as a scenario: kept in this page's memory and in this browser's storage
 // (DRAFT_KEY) as it is typed, so Back and closing the page lose nothing. Only Discard, asked first, throws it away.
-const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[115];
-const { bundleFromZip, isZip } = $m[118];
-const { OWN, OWN_CALLS, ownText } = $m[119];
-const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[120];
+const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[118];
+const { bundleFromZip, isZip } = $m[121];
+const { OWN, OWN_CALLS, ownText } = $m[122];
+const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[123];
 const { creditLine, creditWhere } = $m[57];
 
 let mapOnce = null;
@@ -21028,7 +21699,7 @@ function importView(o) {
 
 $x.cameFrom = cameFrom; $x.DRAFT_KEY = DRAFT_KEY; $x.DRAFT_FIELDS = DRAFT_FIELDS; $x.cleanDraft = cleanDraft; $x.drafts = drafts; $x.importView = importView;
 return $x; })({});
-$m[121] = (($x) => {
+$m[124] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo with no AI, as a game on its own terms (cold review 3, fixes 6 to 8). This file only shows and takes
 // orders; the rules live in src/story (gazette.js, pressure.js, ambitions.js, relations.js).
@@ -21049,7 +21720,7 @@ const { pactOf } = $m[12];
 const { strengthOf, truceUntil } = $m[8];
 const { atWar, attackPlan, treatiesOf, treatyOf, warsOf } = $m[2];
 const { oddsLine } = $m[7];
-const { fictionTag } = $m[110];
+const { fictionTag } = $m[113];
 // depth hook: the front page, event cards and what the council says of them (rules version 7)
 const { frontPage } = $m[51];
 const { theName } = $m[27];
@@ -21245,7 +21916,7 @@ function endings(x, entry) {
 
 $x.gazetteView = gazetteView; $x.eventNotice = eventNotice; $x.pressNotices = pressNotices; $x.warCard = warCard; $x.treatyMeans = treatyMeans; $x.pledged = pledged; $x.ambitionChip = ambitionChip; $x.endScreen = endScreen; $x.endingOf = endingOf; $x.endings = endings;
 return $x; })({});
-$m[124] = (($x) => {
+$m[127] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher shell: the desktop app's Home (site/home.html) as places, in five layouts (docs/plans/launcher-ui.md,
 // sections 2 and 6; ruling 164). The places are one document in one order in every layout: Home, Continue, Library,
@@ -21739,7 +22410,7 @@ function createShell(doc, o = {}) {
 
 $x.PLACES = PLACES; $x.LAYOUTS = LAYOUTS; $x.DEFAULT_LAYOUT = DEFAULT_LAYOUT; $x.LAYOUT_KEY = LAYOUT_KEY; $x.LISTS = LISTS; $x.layoutOf = layoutOf; $x.GAME = GAME; $x.gameOf = gameOf; $x.placeOf = placeOf; $x.nameOf = nameOf; $x.shows = shows; $x.along = along; $x.gridMove = gridMove; $x.matches = matches; $x.typing = typing; $x.nextRegion = nextRegion; $x.statusBox = statusBox; $x.say = say; $x.TOAST_MS = TOAST_MS; $x.toast = toast; $x.setLayout = setLayout; $x.createShell = createShell;
 return $x; })({});
-$m[123] = (($x) => {
+$m[126] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher's looks (docs/plans/launcher-ui.md sections 3 to 5, ruling 164; docs/plans/launcher-themes.md, ruling 167):
 // five themes and the sixteen Classic looks, each with a light and a dark set and a Dim tone worked out from the dark,
@@ -21749,7 +22420,7 @@ $m[123] = (($x) => {
 // game's pages, a save, a link or a replay. The website keeps its one look: startLook does nothing where there is no prefs.
 // Nothing here touches the page when imported, so the gate (tools/check.mjs) and the tests read it as plain data.
 
-const { toast: sharedToast } = $m[124];
+const { toast: sharedToast } = $m[127];
 /** The eleven colours, in the theme file's order. */
 const TOKENS = Object.freeze(["ground", "surface", "raised", "ink", "muted", "accent", "accentInk", "focus", "danger", "success", "line"]);
 /** Each colour's name in words. */
@@ -22296,7 +22967,7 @@ async function startLook(host = globalThis) {
 
 $x.TOKENS = TOKENS; $x.NAMES = NAMES; $x.PAIRS = PAIRS; $x.LAYOUTS = LAYOUTS; $x.FONTS = FONTS; $x.LOOKS = LOOKS; $x.DEFAULT_LOOK = DEFAULT_LOOK; $x.lookOf = lookOf; $x.GROUPS = GROUPS; $x.lookGroup = lookGroup; $x.ratio = ratio; $x.hsl = hsl; $x.unhsl = unhsl; $x.push = push; $x.needOf = needOf; $x.check = check; $x.pairWords = pairWords; $x.fixPair = fixPair; $x.fixAll = fixAll; $x.fromAccent = fromAccent; $x.dimOf = dimOf; $x.TONES = TONES; $x.tonesOf = tonesOf; $x.PIGMENTS = PIGMENTS; $x.SIGNALS = SIGNALS; $x.inkOn = inkOn; $x.nearest = nearest; $x.hueOn = hueOn; $x.accentReadout = accentReadout; $x.withAccent = withAccent; $x.ACCENTS = ACCENTS; $x.VERSION = VERSION; $x.GROUNDS = GROUNDS; $x.MOTIONS = MOTIONS; $x.DENSITIES = DENSITIES; $x.RADII = RADII; $x.RADIUS_PX = RADIUS_PX; $x.SCALES = SCALES; $x.PANELS = PANELS; $x.defaultRecord = defaultRecord; $x.presetRecord = presetRecord; $x.warTent = warTent; $x.presetOf = presetOf; $x.normalise = normalise; $x.mend = mend; $x.THEME_MAX = THEME_MAX; $x.readTheme = readTheme; $x.writeTheme = writeTheme; $x.MYLOOKS_FORMAT = MYLOOKS_FORMAT; $x.SLOTS = SLOTS; $x.normaliseSlots = normaliseSlots; $x.slotsRecord = slotsRecord; $x.system = system; $x.resolve = resolve; $x.properties = properties; $x.applyLook = applyLook; $x.canKeep = canKeep; $x.readLook = readLook; $x.loadLook = loadLook; $x.saveLook = saveLook; $x.loadMyLooks = loadMyLooks; $x.saveMyLooks = saveMyLooks; $x.sheet = sheet; $x.standingBox = standingBox; $x.standingWarning = standingWarning; $x.toast = toast; $x.SEEN_KEY = SEEN_KEY; $x.welcome = welcome; $x.startLook = startLook;
 return $x; })({});
-$m[122] = (($x) => {
+$m[125] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The look in every game (ruling 166, docs/plans/unified-ui.md 3.1, option A1): the token map. In the desktop app a game's
 // page takes the launcher's kept look: its eleven colours, its type and its shape, and the player's density, corners and
@@ -22316,7 +22987,7 @@ $m[122] = (($x) => {
 //   paintTable(record, root, sys)    - paints one record onto an element and answers what was drawn; nothing is kept.
 //   tableLook(record, sys)           - the record resolved and mended, with the guards run: no page needed.
 //   tableProperties(state)           - the custom properties for that state.
-const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } = $m[123];
+const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } = $m[126];
 const { clothOver } = $m[22];
 
 const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -22499,7 +23170,7 @@ function startTableLook({ host = globalThis, bridge = host.bridge, skin = () => 
 
 $x.LACQUER = LACQUER; $x.panelOver = panelOver; $x.guardPanels = guardPanels; $x.checkPanels = checkPanels; $x.tableLook = tableLook; $x.tableProperties = tableProperties; $x.paintTable = paintTable; $x.unpaintTable = unpaintTable; $x.CLOTH_KEY = CLOTH_KEY; $x.CLOTHS = CLOTHS; $x.clothChosen = clothChosen; $x.clothOf = clothOf; $x.startTableLook = startTableLook;
 return $x; })({});
-$m[125] = (($x) => {
+$m[128] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's screen in the desktop frame (ruling 166; docs/plans/capo-improve.md 4 and 1.1), the parts that are plain sums of the
 // game and are tested in Node (test/capostage.test.mjs). No page is touched when this is loaded; site/game.js draws them.
@@ -22629,7 +23300,7 @@ function comeNote(c, name = (x) => x) {
 
 $x.monthYear = monthYear; $x.DUE_SOON = DUE_SOON; $x.needsAnswer = needsAnswer; $x.openCount = openCount; $x.countWords = countWords; $x.stageLine = stageLine; $x.HELD = HELD; $x.holdWhileHidden = holdWhileHidden; $x.whoWouldCome = whoWouldCome; $x.comeRow = comeRow; $x.comeNote = comeNote;
 return $x; })({});
-$m[126] = (($x) => {
+$m[129] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's war sheet, peace table and the AI desk's estimate and recording switch (docs/plans/capo-improve.md 1.2 and 2.6,
 // rulings 180 and 183 (2)), the parts that are plain sums of the game and are tested in Node (test/caposheets.test.mjs). No
@@ -22699,12 +23370,16 @@ function standIn(peaceAnswer) {
 
 /**
  * Story rules 13 as an R, from lane A's exports (docs/plans/rules13-api.md): { frontsOf, placeWeight, heldList, warScore,
- * termList, termWords, termsText, peaceAnswer, weariness, ruleTerms }. site/game.js builds it at merge:
- *   const RULES13 = rules13From({ frontsOf, placeWeight, heldList, warScore, termList, termWords, termsText, peaceAnswer, weariness, ruleTerms });
+ * termList, termWords, termsText, peaceAnswer, weariness, ruleTerms }, and where given { forcedPeace, capTerms, CAP_WORDS,
+ * termLabel }: the forced peace is then the rules' own (terms within the cap, and `over`, the land the cap sends home); terms
+ * past the cap are answered as the rules would make them, and the land past it goes home; termLabel(g, geo, t) words a
+ * term in the game's era (warwords.js termPhrase) in place of termWords. heldList is (g, c), as fronts.js has it.
+ *   const RULES13 = rules13From({ frontsOf, placeWeight, heldList, warScore, termList, termWords, termsText, peaceAnswer, weariness, ruleTerms, forcedPeace, capTerms, CAP_WORDS });
  */
 function rules13From(A) {
   const front = (g, geo, c, foe) => (A.frontsOf(g, geo, c) || []).find((f) => f.foe === foe) || null;
-  const list = (g, geo, me, foe) => (A.termList(g, geo, me, foe) || []).map((t) => ({ key: A.termsText([t]), label: A.termWords(t, geo), price: t.price, kind: t.k, ...(t.id ? { province: t.id } : {}), term: t }));
+  const label = (g, geo, t) => (A.termLabel ? A.termLabel(g, geo, t) : A.termWords(t, geo));
+  const list = (g, geo, me, foe) => (A.termList(g, geo, me, foe) || []).map((t) => ({ key: A.termsText([t]), label: label(g, geo, t), price: t.price, kind: t.k, ...(t.id ? { province: t.id } : {}), term: t }));
   return {
     ready: true,
     fronts(g, geo, me, foe) {
@@ -22722,14 +23397,21 @@ function rules13From(A) {
       return { posture: by === "player" ? f.posture : "generals", placed: f.posture, weight: f.weight, by };
     },
     nextPush: (g, geo, c, foe) => { const f = front(g, geo, c, foe); return f?.pushes ? f.next || "" : ""; },
-    held: (g, geo, me, foe) => (A.heldList(g, geo, me) || []).filter((h) => (h.by === me && h.of === foe) || (h.by === foe && h.of === me)).map((h) => ({ id: h.id, holder: h.by, since: h.since })),
+    cap: A.CAP_WORDS || "",
+    held: (g, geo, me, foe) => (A.heldList(g, me) || []).filter((h) => (h.by === me && h.of === foe) || (h.by === foe && h.of === me)).map((h) => ({ id: h.id, holder: h.by, since: h.since })),
     score: (g, geo, me, foe) => { const s = A.warScore(g, me, foe, geo); return s ? { score: s.score, parts: s.parts || [] } : null; },
     terms: list,
     answer(g, geo, me, foe, keys) {
-      const terms = list(g, geo, me, foe).filter((t) => keys.includes(t.key)).map((t) => t.term);
-      return A.peaceAnswer(g, me, foe, { date: g.date, geo, terms });
+      const asked = list(g, geo, me, foe).filter((t) => keys.includes(t.key)).map((t) => t.term), { terms, over = [] } = A.capTerms ? A.capTerms(g, geo, asked) : { terms: asked };
+      return { ...A.peaceAnswer(g, me, foe, { date: g.date, geo, terms }), over: over.map((t) => t.id).filter(Boolean) };
     },
     forced(g, geo, me, foe) {
+      if (A.forcedPeace) { // the rules' own forced peace (terms.js), the cap of a third included
+        const f = A.forcedPeace(g, geo, me, foe);
+        if (!f?.due) return null;
+        const ids = (ts) => (ts || []).filter((t) => t.id && (t.k === "keep" || t.k === "back")).map((t) => t.id);
+        return { due: true, who: A.weariness(g, foe, me) >= 6 ? foe : me, ahead: f.by || "", keeps: ids(f.terms), over: ids(f.over), terms: f.terms || [], score: f.score || 0 };
+      }
       const mine = A.weariness(g, me, foe), theirs = A.weariness(g, foe, me);
       if (Math.max(mine, theirs) < 6) return null;
       const s = A.warScore(g, me, foe, geo)?.score || 0, [ahead, behind] = s >= 0 ? [me, foe] : [foe, me];
@@ -22804,7 +23486,8 @@ function peaceTable(g, geo, me, foe, keys, R) {
   const white = list.find((t) => t.kind === "white")?.key, ask = (k) => safe(() => R.answer(g, geo, me, foe, k), null);
   const named = new Set(terms.filter((t) => t.on && t.province).map((t) => t.province));
   const home = (safe(() => R.held(g, geo, me, foe), []) || []).filter((h) => h.holder === me && !named.has(h.id)).map((h) => h.id);
-  return { ready: !!R.ready, score, terms, picked, asked, over: !!score && asked > Math.max(0, score.score), before: ask(white ? [white] : []), after: ask(picked.length ? picked : white ? [white] : []), home, forced: safe(() => R.forced(g, geo, me, foe), null) };
+  const before = ask(white ? [white] : []), after = ask(picked.length ? picked : white ? [white] : []), capped = after?.over || []; // the cap: land asked past a third of theirs goes home
+  return { ready: !!R.ready, score, terms, picked, asked, over: !!score && asked > Math.max(0, score.score), before, after, home: [...home, ...capped.filter((id) => !home.includes(id))], capped, cap: R.cap || "", forced: safe(() => R.forced(g, geo, me, foe), null) };
 }
 
 /** An answer in words: "weary of war +5, another war to fight +1: 6, needing 4. Yes." */
@@ -22853,9 +23536,14 @@ $m[0] = (($x) => {
 // Capo's game screen: the world map full-screen, a top bar, the dock and the province card, as in the original
 // Ancient Kingdom: choose any country and a mode, write actions, jump time, read what happened. The AI proposes
 // moves; the rules in src/story/worldrules.js decide which stand, and the map follows.
-const { JUMPS, MODES, UNITS, closeTurn, jumpFrom, monthsBetween, newWorldGame, readWorldReply, turnCode, worldPrompt } = $m[1];
+const { JUMPS, MODES, UNITS, closeTurn, jumpFrom, monthsBetween, newWorldGame, readWorldReply, sieveSaid, turnCode, worldPrompt } = $m[1];
 const { APPROACHES, atWar: warNow, attackPlan, commanders, mightOf, placesFor, reviewMoves, treatiesOf, untick, warsOf } = $m[2];
-const { peaceAnswer, strength, strengthLine, strengthOf } = $m[8];
+const { peaceAnswer, strength, strengthLine, strengthOf, weariness } = $m[8];
+// story rules 13 (lane A; docs/plans/rules13-api.md): fronts, held land, the war score and peace by terms, with the cap of a third
+const { frontsOf, heldList, holderOf, placeWeight } = $m[11];
+const { CAP_WORDS, capTerms, forcedPeace, ruleTerms, termList, termWords, termsText, warScore } = $m[10];
+// the words of rules 13's war in the game's era (lane C)
+const { answerSentence, frontSentence, heldSentence, postureLabel, scoreSentence, termPhrase, termsClause } = $m[36];
 const { forget, pin } = $m[23];
 // story rules 11 hook: the Promises tab
 const { promiseWords } = $m[25];
@@ -22875,59 +23563,63 @@ const { FIRST, KINDS, PRESETS, checkSetting, madeWorld, settingScenario, staged,
 const { loadWorld, ownerColour, unpackWorld, worldMap } = $m[63];
 // 3D hook: what stands on the lit map
 const { mapPieces } = $m[81];
-const { aiPanel, allowance, ask, connectBox, connected, loadRoute, onHeld, promptLimit, waitBox, watch } = $m[82];
+const { aiPanel, ask, connectBox, connected, loadRoute, onHeld, promptLimit, waitBox, watch } = $m[82];
+// AI desk (lane D, plan 2.6 and ruling 183 (2)): the dated price table, the estimate before a turn, a price of the player's own, the recording switch
+const { loadPrices, priceFor, recordingOn, recordingWords, setPrice, setRecording, turnEstimate } = $m[82];
 // airun hook: this game's AI log, each call counted and how it went (site/airun.js); never a prompt or a key
-const { airunHost, logCalls, logRules } = $m[87];
-const { MENDS } = $m[53];
+const { airunHost, logCalls, logOf, logRules } = $m[87];
+const { DECLINED, MENDS, declined } = $m[53];
+// map motion (lane E, capo-improve 3.2): a closed turn told in moments on the map
+const { capoMotion } = $m[94];
 const { BUILD, SOURCE_URL, VERSION } = $m[79];
-const { markPage } = $m[94];
+const { markPage } = $m[97];
 // figures hook
 const { shelfCredits } = $m[80];
-const { guard } = $m[96];
+const { guard } = $m[99];
 // mcp and plugins hook: orders an AI app proposes through the bridge, and scenario packs (site/aimore.js, src/story/plugins.js)
 const { aiHost } = $m[88];
 const { SAVE_NAMES, bridge, saveTo } = $m[83];
-const { capoEnd, recordPlay } = $m[98];
+const { capoEnd, recordPlay } = $m[101];
 // session log hook: off unless switched on in For testers; times and fixed names only, kept on this computer (site/sessionlog.js, ruling 173)
-const { sessionNoter } = $m[99];
+const { sessionNoter } = $m[102];
 const { known: wordsKnown, pick: either, say: said } = $m[92];
 // desktop hook (p14-open): in the app, opening a save lists the app's saves first
-const { listable, openHanded, pickSave, wayIn } = $m[100];
+const { listable, openHanded, pickSave, wayIn } = $m[103];
 // beta-1 review B1: the web's list of saved games, offered before another game takes the kept one's place
-const { addSave, listSaves, readSave, removeSave } = $m[101];
+const { addSave, listSaves, readSave, removeSave } = $m[104];
 const { checkPack } = $m[90];
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
-const { RELATION, backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[102];
+const { RELATION, backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[105];
 // phase 4 hook: storage that says when it is full (site/keep.js), solo missions (site/missions.js), the accept step and "Fiction" (site/accept.js)
-const { keeper } = $m[107];
-const { fatten, slim } = $m[108];
-const { keepMissions, missionBox, missionReports, rosterRows } = $m[109];
+const { keeper } = $m[110];
+const { fatten, slim } = $m[111];
+const { keepMissions, missionBox, missionReports, rosterRows } = $m[112];
 const { unfit } = $m[6];
-const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[110];
+const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[113];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[111];
+const { exportPart } = $m[114];
 // shelf hook: the community shelf, to browse and open scenarios and stories and to share your own (site/community.js, ruling 155)
-const { shareView, shelfView } = $m[113];
+const { shareView, shelfView } = $m[116];
 const { storyOf } = $m[58];
 // import hook: a scenario from another game's bundle (site/importer.js, src/import/)
-const { importView, cameFrom } = $m[114];
+const { importView, cameFrom } = $m[117];
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
-const { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[121];
+const { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[124];
 // typed hook: with no AI, actions in your own words are read by rule (src/story/typed.js; rules version 8)
 const { takeTyped } = $m[52];
 const { theName } = $m[27];
 // depth hook: with no AI, the council, counsel and chats by rule (src/story/lives.js, src/story/rulestalk.js; rules version 7)
 const { rulesAsk, rulesCouncil } = $m[50];
-const { rulesChat } = $m[104];
+const { rulesChat } = $m[107];
 // stage hook (ruling 166.5): Now playing in the desktop app; the card's line, and hidden, shown and close (site/stagelink.js)
-const { onStage, stageHidden, tellStage } = $m[97];
+const { onStage, stageHidden, tellStage } = $m[100];
 // look hook (ruling 166): in the desktop app the launcher's look draws Capo's bars, sheets and dialogs, never the map (site/tablelook.js)
-const { startTableLook } = $m[122];
+const { startTableLook } = $m[125];
 // screen hook (capo-improve.md 4 and 1.1): "Needs your answer", the card's line, the map held while hidden, "Who would come" (site/capostage.js)
-const { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount, stageLine, whoWouldCome } = $m[125];
+const { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount, stageLine, whoWouldCome } = $m[128];
 const { callAnswer: rulesCall } = $m[13];
 // sheets hook (capo-improve.md 1.2 and 2.6, rulings 180 and 183 (2)): the war sheet, the peace table, the AI desk's estimate and recording switch
-const { POSTURES, answerLine, canTake, estimate, peaceTable, postureWords, recording, scoreLine, standIn, warSheet: warSheetOf, weightLine } = $m[126];
+const { POSTURES, answerLine, canTake, peaceTable, rules13From, warSheet: warSheetOf, weightLine } = $m[129];
 const { cardOf: eventCardOf, fillCard } = $m[45];
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 const { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } = $m[59];
@@ -22940,18 +23632,16 @@ startTableLook({ bridge, skin: () => false });
 // "../src/story/allies.js" and set ALLIES = { callAnswer }. Until then each partner reads "Not called", as the rules stand.
 // A war not yet declared is the player's to declare (ruling 181 (9): a defence treaty never covers it); a war on already keeps its own declarer.
 const ALLIES = { callAnswer: (g, G, me, partner, enemy) => rulesCall(g, G, me, partner, enemy, warNow(g, me, enemy) ? {} : { by: me }) };
-// story rules 13 hook (lane A, src/story/fronts.js and terms.js; docs/plans/rules13-api.md): the war sheet and the peace table read
-// the rules through RULES13, whose shape is written at the top of site/caposheets.js. At merge: import rules13From from
-// ./caposheets.js and set RULES13 = rules13From({ frontsOf, placeWeight, heldList, warScore, termList, termWords, termsText,
-// peaceAnswer, weariness, ruleTerms }); and the geo adapter gains holder: (id) => holderOf(state, geo, id). Until then standIn() is story rules 12: fronts found from the map, the generals place the army, no war score,
-// and the one term "each keeps the land it holds", answered by peaceAnswer.
-const RULES13 = standIn(peaceAnswer);
-// AI hook (lane D, site/ai.js, site/prices.json, recording): the price row of the route in hand, what this game has spent, and the
-// recorder. At merge: priceRow(route) -> a site/prices.json row or null; spent(game) -> { cost, turns }; record({ kind, prompt,
-// reply, game }) writes to the player's own data folder. Until then no price is known and the switch says it is not yet wired.
-const AIDESK = { priceRow: () => null, spent: () => ({ cost: 0, turns: 0 }), record: null };
-// motion hook (lane E, site/capomotion.js): a front shown on the map when picked on the war sheet. At merge: front(id, sides).
-const MOTION = { front: () => {} };
+// story rules 13 (lane A, src/story/fronts.js and terms.js; docs/plans/rules13-api.md): the war sheet and the peace table read
+// the rules through RULES13, whose shape is written at the top of site/caposheets.js. The forced peace is the rules' own
+// (forcedPeace), within the cap of a third; terms are worded in the game's era (warwords.js termPhrase).
+const RULES13 = rules13From({ frontsOf, placeWeight, heldList, warScore, termList, termWords, termsText, peaceAnswer, weariness, ruleTerms, forcedPeace, capTerms, CAP_WORDS, termLabel: (g, geo, t) => termPhrase(g, geo, t) });
+/** One of a set of tellings, the same each time for a game and a key (warwords.js asks for it). */
+const pickOne = (list, key) => { let h = 2166136261; for (const ch of `${state?.seed ?? ""}:${key}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return list[(h >>> 0) % list.length]; };
+// map motion (lane E): made with the map in start(); a closed turn is told in moments, and "Show the turn again" tells it once more
+let motion = null, shownTurn = false;
+/** "Show the turn again": the last closed turn's moments, once more (lane E). */
+const showAgain = () => { if (!motion || !shownTurn) return; open(null); motion.again(); };
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text, on, cls = "plain") => { const b = el("button", text, cls); b.type = "button"; b.onclick = on; return b; };
@@ -22984,7 +23674,7 @@ const mend = mendGame;
 // A take-back record is the game without its log (the log only grows; the record keeps its length), so twenty
 // of them cost about what one full copy used to. Each says what it takes back.
 const snap = (why) => snapGame(state, why);
-const restore = (rec) => backMore(takeBack(state, fatten(rec, state)), state); // phase 4 and features hooks: a record leaves out chats and counsel; a roll taken back is drawn fresh
+const restore = (rec) => { motion?.stop(); return backMore(takeBack(state, fatten(rec, state)), state); }; // phase 4 and features hooks: a record leaves out chats and counsel; a roll taken back is drawn fresh
 const remember = (why) => { past.push(slim(snap(why))); past = past.slice(-20); };
 let saveFailed = false;
 // phase 4 hook: the save is measured, made smaller before the browser refuses it, and says so when it cannot be kept
@@ -23236,7 +23926,7 @@ const townOf = (id) => { if (!world?.cities) return ""; if (!towns || towns.src 
 const capitalOf = (c) => { if (!world?.cities || (state || scen())?.alt) return ""; let best = null; for (const x of world.cities) if (ownerOf(x.at) === c && (!best || x.rank < best.rank)) best = x; return best?.name || ""; };
 /** What the rules may ask of the map. */
 function geo() {
-  return {
+  const g = {
     name, all: ids, place: (id) => world.provinces.get(id), owner: ownerOf, neighbours: (id) => world.neighbours.get(id), across: (id) => world.across.get(id), coastal: (id) => world.coast.has(id),
     home: (c) => homes.get(c)?.id || founded(c)?.seat, holds: (c) => held(c).length, known: (c) => homes.has(c) || custom()?.code === c || !!founded(c), // round 3 hook: founded countries
     hasCoast: (c) => held(c).some((id) => world.coast.has(id)), might: (c) => (state || scen())?.might?.[c],
@@ -23246,12 +23936,16 @@ function geo() {
     claimed: () => [...claimsOf].flatMap(([id, ds]) => [...new Set(ds.flatMap((d) => d.claimants))].filter((c) => homes.has(c) && ownerOf(id) !== c).map((c) => [id, c])), // features hook: disputed land, as [province, claimant]
     find: (s) => { const k = String(s || "").trim(); if (world.provinces.has(k)) return k; const low = k.toLowerCase(), hits = [...world.provinces.values()].filter((p) => p.name.toLowerCase() === low); return hits.length === 1 ? hits[0].id : null; },
   };
+  g.holder = (id) => (state ? holderOf(state, g, id) : ownerOf(id)); // story rules 13: who stands there, held in war or owned
+  return g;
 }
+/** Who stands in a province now: its holder in war, else its owner (story rules 13). */
+const holderNow = (id) => (state ? holderOf(state, { owner: ownerOf }, id) : ownerOf(id));
 
 // features hook: what site/realm.js borrows from this page
 const X = { order: (o) => order(o), ask: (p, take, where, rules) => askAI(p, take, where, rules), ai: () => connected(route), asking: () => asking, askBox: () => askBox(), colour: (c) => colourOf(c) || ownerColour(c), refresh: () => map.refresh(), bar: () => topBar(), g: () => state, geo, name, near: () => [...landNeighbours(state.player), ...seaNeighbours(state.player)], el, button, fmtDate, save: () => save(), toast, sure, open, act: (t) => { state.actions = [...(state.actions || []), t]; save(); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions"); } };
 // keyless hook: what site/keyless.js borrows beyond that: take a turn back, begin again, a turn's mission reports
-Object.assign(X, { back: () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open(null); map.refresh(); }, fresh: () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); }, reports: (t) => missionReports(t, X) });
+Object.assign(X, { back: () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open(null); map.refresh(); }, fresh: () => { open(null); $("top").hidden = true; $("dock").hidden = true; motion?.stop(); state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); }, reports: (t) => missionReports(t, X) });
 aiHost({ g: () => state, geo, route: () => route, most: () => turnAttacks(), order, toast });
 airunHost({ game: () => (state ? { id: state.seed, turn: state.turn, player: state.player } : null) }); // airun hook: the game in hand, for its AI log // mcp hook: an order an AI app proposes is weighed by the rules and given only when the player accepts it
 // plugins hook: a scenario pack is several scenarios in one file; each is checked exactly as a single scenario file is
@@ -23287,7 +23981,7 @@ function importHash() {
   if (calling) return toast("A turn is being told. Choose Import again once it is done.");
   const go = () => {
     if (!state) { if (!draft || !$("start").classList.contains("open")) startScreen(); return importStart(); }
-    open(null); shutCard(); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null;
+    open(null); shutCard(); $("top").hidden = true; $("dock").hidden = true; motion?.stop(); state = null; draft = null;
     return enter().then(() => { map.refresh(); startScreen(); importStart(); });
   };
   if (state && saveFailed) sure("Import a scenario? This game could not be kept, so leaving it loses it. Save it to a file first to keep it.", "Import anyway", go); else go();
@@ -23634,8 +24328,8 @@ function topBar() {
   // sheets hook: the war sheet from the band while the player is at war, and the recording switch says so while it is on (ruling 183 (2))
   const foes = state.mode === "citizen" ? [] : warsOf(state, state.player), war = foes.length ? button(`At war: ${foes.length === 1 ? name(foes[0]) : `${foes.length} wars`}`, () => open(sheet === "war" ? null : "war"), "plain atwar") : null;
   if (war) { war.setAttribute("aria-expanded", String(sheet === "war")); war.title = "The war sheet: fronts, held land, the war score and the peace table"; }
-  const rec = recordOn() ? el("span", "Recording", "mode recording") : null;
-  if (rec) rec.title = recording(true).line;
+  const rec = recordingOn(route) ? el("span", "Recording", "mode recording") : null;
+  if (rec) rec.title = recordingWords(route);
   top.replaceChildren(who, amb, asks, ...(war ? [war] : []), ...(rec ? [rec] : []),el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
   markNeeds();
 }
@@ -23776,24 +24470,34 @@ function actions(box) {
 }
 
 // ---- sheets hook: the AI desk's estimate before a turn, and the recording switch (capo-improve.md 2.6, ruling 183 (2)) ----
-const RECORD = "capo-record-1";
-const recordOn = () => { if (!AIDESK.record) return false; try { return localStorage.getItem(RECORD) === "1"; } catch { return false; } }; // never "on" with nothing to write
-function setRecord(on) { try { if (on) localStorage.setItem(RECORD, "1"); else localStorage.removeItem(RECORD); } catch { /* this visit only */ } topBar(); }
-/** "This turn: about 6,200 tokens in, up to 1,800 out; about $0.03.", the game so far, and the date of the price. */
+// Lane D's site/ai.js keeps the price table (site/prices.json), the player's own prices and the switch, and ask() writes the
+// recording itself while the switch is on; this page only shows them.
+loadPrices().then(() => { if (state && (sheet === "actions" || sheet === "game")) open(sheet); }, () => {});
+/** "This turn: about 6,200 tokens in, up to 1,800 out; about 0.030 US dollars.", the game so far, fifty turns, and the date of the price. */
 function estimatePart() {
   let e = null;
-  try { const acts = state.actions || []; e = estimate({ prompt: turnPrompt(acts, jumpFrom(state.date, jump), jump.key === "auto"), outMax: allowance(route, "turn"), row: AIDESK.priceRow(route), spent: AIDESK.spent(state), today: new Date().toISOString().slice(0, 10) }); } catch { return el("p", "This turn: no estimate could be made.", "note estimate"); }
+  try { const acts = state.actions || []; e = turnEstimate(route, turnPrompt(acts, jumpFrom(state.date, jump), jump.key === "auto"), logOf(state.seed), "turn"); } catch { return el("p", "This turn: no estimate could be made.", "note estimate"); }
   const p = el("div", undefined, "estimate");
-  p.append(el("p", e.line, "note"), ...(e.game ? [el("p", e.game, "note")] : []), ...(e.note ? [el("p", e.note, e.stale ? "warn" : "note")] : []), ...(recordOn() ? [el("p", recording(true).line, "warn recording")] : []));
+  p.append(...e.words.map((w) => el("p", w, e.price?.old && /may be out of date/.test(w) ? "warn" : "note")), ...(recordingOn(route) ? [el("p", recordingWords(route), "warn recording")] : []));
   return p;
 }
-/** The AI desk's own part in the Game menu: the estimate, and the switch, off by default. */
+/** The AI desk's own part in the Game menu: the estimate, a price of the player's own, and the recording switch, off by default. */
 function deskPart() {
-  const box = el("div", undefined, "deskpart"), r = recording(recordOn()), l = el("label", undefined, "row"), c = Object.assign(el("input"), { type: "checkbox", checked: r.on });
-  c.disabled = !AIDESK.record; c.onchange = () => { setRecord(c.checked); open("game"); };
-  l.append(c, ` ${r.label}`);
-  box.append(el("h3", "The AI desk"), ...(connected(route) && state ? [estimatePart()] : [el("p", "With an AI connected, each turn shows its likely size and price here and under Actions before you advance.", "note")]), l,
-    el("p", r.on ? r.line : `Off. When on, the prompts sent and the replies read are kept in your own data folder, for you to look over. Nothing is sent anywhere else.${AIDESK.record ? "" : " (Not yet wired in this build: nothing is written.)"}`, r.on ? "warn" : "note"));
+  const box = el("div", undefined, "deskpart"), on = recordingOn(route), l = el("label", undefined, "row"), c = Object.assign(el("input"), { type: "checkbox", checked: on });
+  c.onchange = () => { setRecording(route, c.checked); topBar(); open("game"); };
+  l.append(c, " Record prompts and replies");
+  box.append(el("h3", "The AI desk"), ...(connected(route) && state ? [estimatePart(), pricePart()] : [el("p", "With an AI connected, each turn shows its likely size and price here and under Actions before you advance.", "note")]), l,
+    el("p", on ? recordingWords(route) : "Off. When on, the prompts sent and the replies read are kept on this computer (in the app, in its data folder), for you to look over. Nothing is sent anywhere else.", on ? "warn" : "note"));
+  return box;
+}
+/** The model's price as Capo knows it, and the player's own price for it (US dollars a million tokens), or the table's again. */
+function pricePart() {
+  const p = priceFor(route), row = el("div", undefined, "row price"), box = el("div", undefined, "ownprice");
+  const field = (label, v) => { const i = Object.assign(el("input"), { type: "number", min: "0", step: "0.01", value: v ?? "" }); i.style.width = "6em"; i.setAttribute("aria-label", label); return i; };
+  const inP = field("Your price for a million tokens in", p?.own ? p.in : ""), outP = field("Your price for a million tokens out", p?.own ? p.out : "");
+  row.append(el("span", "In"), inP, el("span", "out"), outP, button("Use my price", () => { if (inP.value === "" || outP.value === "") return toast("Give both prices, in US dollars a million tokens."); setPrice(route, { in: inP.value, out: outP.value }); open("game"); }),
+    ...(p?.own ? [button("Use the table's price", () => { setPrice(route, null); open("game"); })] : []));
+  box.append(el("p", p ? (p.own ? `Your own price: ${p.in} in, ${p.out} out, US dollars a million tokens.` : `The table's price: ${p.in} in, ${p.out} out, US dollars a million tokens, checked ${p.checked || "on an unknown day"}.`) : "No price is known for this model. You may enter its price yourself.", "note"), row);
   return box;
 }
 
@@ -23895,9 +24599,7 @@ async function call(prompt, kind = "turn") {
   const w = watch(route); // the waiting box's clock and the text as it arrives (p5-ai)
   topBar(); if (sheet) open(sheet);
   try {
-    const reply = await ask(route, prompt, calling.signal, { kind, ...w, onFall: (lines) => { fell = lines; }, onCall: (x) => tried.push(x) });
-    if (recordOn() && AIDESK.record) try { AIDESK.record({ kind, prompt, reply, game: state ? { id: state.seed, turn: state.turn } : null }); } catch { /* a recording that fails never stops the turn */ } // AI hook (ruling 183 (2))
-    return reply;
+    return await ask(route, prompt, calling.signal, { kind, ...w, onFall: (lines) => { fell = lines; }, onCall: (x) => tried.push(x) }); // ask() records the call itself while the switch is on (ruling 183 (2))
   }
   finally { w.done(); calling = null; topBar(); }
 }
@@ -23908,13 +24610,15 @@ async function viaAddress() {
   try { const text = await call(pending.prompt); pending.falls = fell; pending.tried = tried; finish(text); } catch (e) { logCalls("turn", tried); note("error"); if (pending) { pending.tried = true; pending.error = e.message; open("actions"); } toast(e.message); }
 }
 function finish(text) {
-  const r = readWorldReply(text, state, (c) => homes.has(c) || custom()?.code === c || !!founded(c) /* round 3 hook */, pending.to, pending.auto, codeOf, name);
+  // lane D: the province lookup lets the record's checks know held land told as annexed by the place's name
+  const r = readWorldReply(text, state, (c) => homes.has(c) || custom()?.code === c || !!founded(c) /* round 3 hook */, pending.to, pending.auto, codeOf, name, (id) => world.provinces.get(id)?.name || "");
   // airun hook: the AI's reply, as the game read it (a sample reply asks no AI and is not logged)
   const calls = Array.isArray(pending.tried) ? pending.tried : null, end = (outcome, why) => { if (calls) { logCalls("turn", calls, { outcome, why }); pending.tried = true; } };
+  if (!r.matched && declined(text)) { end("refused", MENDS.declined); pending.error = DECLINED; open("actions"); return; } // plan 2.6: a plain refusal is named
   if (!r.matched) { end("failed", MENDS.unmatched); pending.error = `That reply is not for this turn: it must start with TURN: ${turnCode(state)}.`; open("actions"); return; }
-  if (!r.events.length) { end("failed", MENDS.noevents); pending.error = `No event could be read${r.dropped.length ? `: ${r.dropped.slice(0, 3).join("; ")}` : ""}.`; open("actions"); return; }
+  if (!r.events.length && !r.thin) { end("failed", MENDS.noevents); pending.error = `No event could be read${r.dropped.length ? `: ${r.dropped.slice(0, 3).join("; ")}` : ""}.`; open("actions"); return; } // thin: the gazette tells the turn
   { // p98 hook: the trim and the states check join the reasons
-    const why = [...(r.dropped.length ? [MENDS.dropped(r.dropped.length)] : []), ...(r.left?.dead ? [MENDS.dead(r.left.dead)] : []), ...(r.left?.pact ? [MENDS.pact(r.left.pact)] : []), ...(r.left?.states ? [MENDS.states(r.left.states)] : []), ...(r.trim ? [MENDS.trimmed(r.trim.lines)] : [])];
+    const why = [...(r.dropped.length ? [MENDS.dropped(r.dropped.length)] : []), ...(r.left?.dead ? [MENDS.dead(r.left.dead)] : []), ...(r.left?.pact ? [MENDS.pact(r.left.pact)] : []), ...(r.left?.states ? [MENDS.states(r.left.states)] : []), ...(r.trim ? [MENDS.trimmed(r.trim.lines)] : []), ...(r.thin ? [MENDS.thin] : [])];
     end(r.dropped.length ? "repaired" : "ok", why.length ? why : "");
   }
   // moves the AI wrote for the player's country, beyond the orders given by card, are shown for a tick first
@@ -23924,10 +24628,14 @@ function finish(text) {
 }
 function settleTurn(r, note = "") {
   remember(`turn ${state.turn}`);
+  let was = null;
+  try { was = motion?.before(state) || null; } catch { /* looks only: a turn never waits on the map */ } // lane E: who stood where, before the turn closes
   const { receipt } = closeTurn(state, r, geo(), pending.actions);
   if (pending.falls?.length) state.log[state.log.length - 1].falls = pending.falls.slice(0, 4); // the receipt names each backup route used
   markTurn(state); // branches hook: a restore point at the start of the turn now beginning
-  pending = null; save(); topBar(); ledgerTab = "events"; open("ledger"); map.refresh();
+  pending = null; save(); topBar(); ledgerTab = "events"; map.refresh();
+  try { shownTurn = motion && was ? motion.play(receipt, was, state).told.length > 0 : false; } catch { shownTurn = false; } // lane E: the turn told in moments
+  open("ledger");
   const how = endings(X, state.log[state.log.length - 1]); // keyless hook: an ambition met, or the end of a country
   if (how) recordPlay(capoEnd(state, how, { rules: !!r.rules, began: opened }), { b: bridge }); // play record hook: kept on this computer, never sent
   if (picked && $("card").style.display === "block") card(world.provinces.get(picked)); // the card as the world now stands: no stale order
@@ -23941,6 +24649,7 @@ function ledger(box) {
   box.append(el("h2", "Ledger"), tabs);
   { const b = button("Turns", () => { ledgerTab = "turns"; open("ledger"); }); b.setAttribute("aria-pressed", String(ledgerTab === "turns")); tabs.append(b); if (ledgerTab === "turns") { turnsTab(box, X); return; } } // features hook: every past turn in full
   const last = state.log[state.log.length - 1];
+  if (ledgerTab === "events" && shownTurn) { const r = el("div", undefined, "row again"); r.append(button("Show the turn again", showAgain)); box.append(r); } // lane E: the map tells the last turn once more
   if (ledgerTab === "world") { worldTab(box); return; }
   if (ledgerTab === "people") { peopleTab(box); return; }
   if (ledgerTab === "promises") { promisesTab(box); return; } // story rules 11 hook
@@ -24171,8 +24880,8 @@ function chatView(box, chat) {
     chat.draft = t;
     const prompt = chatPrompt(state, talkWorld(), chat, t);
     askAI(prompt, (text) => {
-      const got = readChat(text, chat, name);
-      if (!got.length) return "No answer could be read: each must be a REPLY line from someone in the chat.";
+      const read = readChat(text, chat, name), { got, left } = sieveSaid(state, "chat", read, name); // lane D: the record's checks on chat replies
+      if (!got.length) return read.length ? `No answer was kept: ${left[0] || "each reply went against the story's record"}.` : "No answer could be read: each must be a REPLY line from someone in the chat.";
       chat.messages.push({ who: "you", text: t, turn: state.turn }, ...got.map((g) => ({ ...g, turn: state.turn })));
       chat.messages = chat.messages.slice(-60); delete chat.draft;
       return "";
@@ -24250,8 +24959,8 @@ function askCouncil(members) {
   const q = ($("council-question")?.value || "").trim() || "What should we do next?";
   if (crossesLine([q]).length) return toast("Refused: nothing sexual involving minors.");
   askAI(askPrompt(state, talkWorld(), members, q), (text) => {
-    const says = readAsk(text, members);
-    if (!says.length) return "No answer could be read: each must be a SAYS line from an adviser asked.";
+    const read = readAsk(text, members), { got: says, left } = sieveSaid(state, "ask", read, name); // lane D: the record's checks on council answers
+    if (!says.length) return read.length ? `No answer was kept: ${left[0] || "each answer went against the story's record"}.` : "No answer could be read: each must be a SAYS line from an adviser asked.";
     state.counsel = [...(state.counsel || []), { turn: state.turn, question: q, says }].slice(-30);
     return "";
   }, "advisors", () => { // depth hook: each answers by rule, from what they care for
@@ -24286,7 +24995,7 @@ async function take(raw, not = "That file is not a Capo game.") {
 wayIn("story", { open: (raw) => take(raw, "That save is not a Capo game.") });
 wayIn("scenario", { open: (raw) => {
   if (!state) return void scenarioIn(raw);
-  sure("Open this scenario? You leave this game for the first screen. It stays kept, and you are asked before another game begins.", "Open the scenario", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); scenarioIn(raw); }); });
+  sure("Open this scenario? You leave this game for the first screen. It stays kept, and you are asked before another game begins.", "Open the scenario", () => { open(null); $("top").hidden = true; $("dock").hidden = true; motion?.stop(); state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); scenarioIn(raw); }); });
 } });
 
 function gameSheet(box) {
@@ -24298,7 +25007,7 @@ function gameSheet(box) {
     button("Save to a file", () => { note("saved"); return saveTo("story", SAVE_NAMES.story(state), state, toast); }), // session log hook
     opener = button("Open a file", () => pickSave({ kind: "story", show: (v) => savesDialog("Open a saved game", v, opener), open: (raw) => take(raw, "That save is not a Capo game."), elsewhere: () => file.click() })), // take() asks before it replaces this game
     button("Share this story", () => { sharing = { type: "story", game: "capo", data: storyOf(state), title: `${state.custom?.name || name(state.player)}, ${fmtDate(state.date)}`, about: "", from: shelfFrom(), what: "this story, as far as it has gone (your chats with the AI and the counsel you asked for are left out)" }; open("shelf"); }), // shelf hook
-    button("New game", () => sure("Leave this game for the first screen? It stays kept until another game begins, and you are asked before that.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
+    button("New game", () => sure("Leave this game for the first screen? It stays kept until another game begins, and you are asked before that.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; motion?.stop(); state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
   const sTitle = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 60, placeholder: "Title, for example: The Andean War of 2027" });
   const sBlurb = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 200, placeholder: "One line on what it is" });
   const sOpen = Object.assign(el("textarea", undefined, "plain"), { rows: 3, maxLength: 1000, value: state.log[state.log.length - 1]?.summary || state.opening || "", placeholder: "How the story begins" });
@@ -24335,7 +25044,7 @@ let allPoints = false;
  */
 function onBranch(g, said) {
   if (!checkSave(structuredClone(g))) return toast("That could not be read. Nothing has changed.");
-  state = g; past = []; pending = null; save();
+  motion?.stop(); state = g; past = []; pending = null; save();
   topBar(); dock(); legend(); map.refresh(); open("game"); land($("branches"));
   toast(said);
 }
@@ -24443,7 +25152,10 @@ function card(p) {
   const wars = state ? warsOf(state, owner) : [], pacts = state ? treatiesOf(state, owner) : [];
   const rows = [el("h2", p.name), ...(p.disputes || []).map((a) => el("p", `${{ disputed: "Disputed", breakaway: "Breakaway", unsettled: "Unsettled" }[a.kind]}: ${a.name}. ${a.note}`, "warn")), el("p", `${name(owner)}${owner !== p.country ? `, taken from ${name(p.country)}` : ""}.${wars.length ? ` At war with ${wars.map(name).join(", ")}.` : ""}${pacts.length ? ` Treaties: ${pacts.map((x) => `${name(x.with)} (${x.kind})`).join(", ")}.` : ""}${state ? ` Its ${strengthLine(strength(state, geo(), owner))}.` : ""}`, "note"), el("p", near.children.length ? "Borders by land:" : "No land borders.", "note"), near, ...(over.children.length ? [el("p", "Across a narrow sea:", "note"), over] : [])];
   if (state && owner !== state.player) rows.push(el("div", undefined, "row")), rows[rows.length - 1].append(button(`Talk to ${name(owner)}`, () => open("chats")));
-  if (state && state.mode !== "citizen" && owner !== state.player) rows.push(warsOf(state, state.player).includes(owner) ? attackBox(p) : dimBox(owner, X) || treatyBox(owner)); // features hook: dimBox
+  // story rules 13: land taken in war is held, not owned; an attack goes at whoever stands there, the holder
+  const holder = holderNow(p.id), hold = state && holder !== owner ? state.held?.[p.id] : null;
+  if (hold) rows.splice(2, 0, el("p", `Held in war by ${name(holder)}${hold.since ? ` since ${fmtDate(hold.since)}` : ""}; ${name(owner)} still owns it, and the peace decides whose it is.`, "warn held"));
+  if (state && state.mode !== "citizen" && holder !== state.player) { if (warsOf(state, state.player).includes(holder)) rows.push(attackBox(p, holder)); else if (owner !== state.player) rows.push(dimBox(owner, X) || treatyBox(owner)); } // features hook: dimBox
   if (state) rows.push(...cardExtras(p, X)); // features hook: terrain, what you know, a demand, pacts
   if (state) { const w = warCard(p, X); rows.push(...w); if (w.length && !warsOf(state, state.player).includes(owner)) rows.push(comeBox(owner)); } // keyless hook: declare a war or join one, with the cause, the sides and the odds; screen hook: who would come
   { const m = state && missionBox(owner, X, () => card(p)); if (m) rows.push(m); } // phase 4 hook: send someone
@@ -24495,7 +25207,7 @@ const postureNow = (f) => (state.orders || []).find((o) => o.verb === "POSTURE" 
 function setPosture(foe, f, p) {
   const old = (state.orders || []).find((o) => o.verb === "POSTURE" && o.target === f.id);
   if (p === f.posture) { state.orders = (state.orders || []).filter((o) => o !== old); state.actions = (state.actions || []).filter((a) => a !== old?.text); save(); open("war"); return; } // back to what stands: no order
-  order({ text: `${p === "generals" ? "Let the generals decide" : `Set ${POSTURES.find(([k]) => k === p)[1].toLowerCase()}`} on ${f.label}.`, verb: "POSTURE", target: f.id, detail: p }); // rules13-api 2: POSTURE | foe | hold, press, main or generals
+  order({ text: `${p === "generals" ? postureLabel(state, "generals") : `Set ${postureLabel(state, p).toLowerCase()}`} on ${f.label}.`, verb: "POSTURE", target: f.id, detail: p }); // rules13-api 2: POSTURE | foe | hold, press, main or generals
   open("war");
 }
 function warSheet(box) {
@@ -24507,37 +25219,36 @@ function warSheet(box) {
 function warPart(w, ready) {
   const part = el("section", undefined, "warpart"), fronts = el("ul", undefined, "list fronts");
   part.dataset.foe = w.foe;
+  const G = geo(), me = state.player, rules = ready ? frontsOf(state, G, me) : []; // the rules' own fronts, for the words (warwords.js)
   fronts.append(...w.fronts.map((f) => {
-    const li = el("li"), chips = el("div", undefined, "row chips"), now = postureNow(f);
+    const li = el("li"), chips = el("div", undefined, "row chips"), now = postureNow(f), raw = rules.find((x) => x.foe === f.id);
     li.dataset.front = f.id;
-    for (const [k, words] of POSTURES) {
-      const b = button(words, () => setPosture(w.foe, f, k), "plain chip");
+    for (const [k] of POSTURES) {
+      const b = button(postureLabel(state, k), () => setPosture(w.foe, f, k), "plain chip");
       b.setAttribute("aria-pressed", String(now === k));
       if (!ready && k !== "generals") { b.disabled = true; b.title = "Postures come with story rules 13"; }
       else if (now !== k && !canTake({ ...f, weight: f.weight }, w.weight, k)) { b.disabled = true; b.title = "Not enough weight free"; }
       chips.append(b);
     }
     const pips = f.weight === null ? "" : ` ${"●".repeat(f.weight || 0)} against ${"●".repeat(f.foeWeight || 0)}`;
-    const head = button(f.label, () => { MOTION.front(f.id, { mine: f.mine, theirs: f.theirs }); if (f.mine[0]) map.show(f.mine[0]); }, "plain link"); // motion hook
+    const head = button(f.label, () => { if (f.mine[0]) map.show(f.mine[0]); }, "plain link"); // lane E has no single-front showing: the map goes to it
     head.title = "Show on the map";
-    const stands = f.placed === "thin" ? "Thin: no weight is left to hold it." : f.by === "generals" && f.placed ? `The generals have it on ${postureWords(f.placed).toLowerCase()}.` : "";
-    const sub = `${stands} ${f.push ? `Next push ${fmtDate(f.push)}.` : ready ? "Does not press." : ""}${pips}`.trim();
+    const stands = raw ? frontSentence(state, G, me, raw) : f.placed === "thin" ? `${postureLabel(state, "thin")}: no weight is left to hold it.` : "";
+    const sub = `${stands}${f.push && !raw ? ` Next push ${fmtDate(f.push)}.` : ""}${pips}`.trim(); // the rules' sentence names the next push itself
     li.append(head, ...(sub ? [el("small", sub, "pips")] : []), chips);
     return li;
   }));
   const held = el("p", undefined, "note held");
-  held.textContent = ready
-    ? `${w.held.mine.length ? `You hold ${placeList(w.held.mine)}.` : "You hold none of their land."} ${w.held.theirs.length ? `They hold ${placeList(w.held.theirs)}.` : "They hold none of yours."} Held land is not owned: a peace decides it.`
-    : "Land taken in this war changes owner at once under story rules 12. From story rules 13, it is held until a peace decides it.";
-  const push = w.push ? `The next push: ${fmtDate(w.push)}.` : ready ? "No front presses: there is no push this month." : "With story rules 13, a front that presses makes one push a month; until then, attack by order from a province's card.";
-  const score = el("p", scoreLine(w.score), "score");
+  const both = heldList(state, me).filter((h) => (h.by === me && h.of === w.foe) || (h.by === w.foe && h.of === me));
+  held.textContent = `${heldSentence(state, G, both, me) || "Neither side holds the other's land."} Held land is not owned: a peace decides it.`;
+  const push = w.push ? `The next push: ${fmtDate(w.push)}.` : "No front presses: there is no push this month.";
+  const score = el("p", scoreSentence(state, G, warScore(state, me, w.foe, G)), "score");
   part.append(el("h3", `Against ${name(w.foe)}`), el("h4", "Fronts"), fronts, el("p", `${weightLine(w.weight)} ${push}`, "note"),
     el("h4", "Held land"), held, el("h4", "War score"), score, peacePart(w.foe));
   return part;
 }
 function peacePart(foe) {
-  const t = peaceTable(state, geo(), state.player, foe, peacePick[foe] || [], RULES13), box = el("div", undefined, "peacetable"), list = el("ul", undefined, "list terms");
-  if (!peacePick[foe] && !t.ready) peacePick[foe] = t.terms.filter((x) => x.kind === "white").map((x) => x.key);
+  const G = geo(), t = peaceTable(state, G, state.player, foe, peacePick[foe] || [], RULES13), box = el("div", undefined, "peacetable"), list = el("ul", undefined, "list terms");
   const picked = new Set(peacePick[foe] || []);
   list.append(...t.terms.map((x) => {
     const li = el("li"), l = el("label"), c = Object.assign(el("input"), { type: "checkbox", checked: picked.has(x.key) || (!t.ready && x.kind === "white") });
@@ -24550,38 +25261,41 @@ function peacePart(foe) {
   const offered = state.offers.some((o) => o.from === foe && o.kind === "peace"), proposed = (state.orders || []).find((o) => o.verb === "PEACE" && o.target === foe);
   const sums = el("div", undefined, "sums");
   sums.append(el("p", `${t.score ? `Asked ${t.asked} of ${Math.max(0, t.score.score)}.` : `Asked ${t.asked}.`}${t.over ? " More than your war score: they are less likely to agree." : ""}`, t.over ? "warn" : "note"),
-    el("p", `${name(foe)} would answer a white peace: ${answerLine(t.before)}`, "note before"),
-    el("p", `${name(foe)} would answer these terms: ${answerLine(t.after)}`, `after ${t.after?.ok ? "yes" : "no"}`));
-  if (t.ready) sums.append(el("p", t.home.length ? `Land you hold and do not ask for goes home: ${placeList(t.home)}.` : "Land you hold and do not ask for goes home.", "note"));
-  else sums.append(el("p", "Each would keep the land it holds, and a truce of two years follows. Terms with prices come with story rules 13.", "note"));
-  if (t.forced?.due) sums.append(el("p", `A forced peace is due: ${name(t.forced.who)} is weary of war 6 of 6. ${t.forced.ahead === state.player ? "You are" : `${name(t.forced.ahead)} is`} ahead. The side ahead keeps held land up to its score${t.forced.keeps?.length ? `: ${placeList(t.forced.keeps)}` : ""}; the rest goes home. It binds you too.`, "warn forced"));
+    el("p", `A white peace: ${answerLine(t.before)}`, "note before"),
+    el("p", `${t.after ? answerSentence(state, G, foe, t.after, pickOne) : ""} The sum: ${answerLine(t.after)}`.trim(), `after ${t.after?.ok ? "yes" : "no"}`));
+  if (t.capped?.length) sums.append(el("p", `${t.cap[0].toUpperCase()}${t.cap.slice(1)}: ${placeList(t.capped)} would go home all the same.`, "warn capped"));
+  sums.append(el("p", t.home.length ? `Land you hold and do not ask for goes home: ${placeList(t.home)}.` : "Land you hold and do not ask for goes home.", "note"));
+  if (t.forced?.due) {
+    const f = t.forced, ahead = f.ahead ? (f.ahead === state.player ? "You are ahead" : `${name(f.ahead)} is ahead`) : "Neither side is ahead";
+    sums.append(el("p", `A forced peace is due: ${name(f.who)} is weary of war 6 of 6. ${ahead}, and the peace follows the war score: ${termsClause(state, G, f.terms || [])}.${f.over?.length ? ` ${CAP_WORDS[0].toUpperCase()}${CAP_WORDS.slice(1)}, so ${placeList(f.over)} goes home.` : ""} It binds you too.`, "warn forced"));
+  }
   const go = el("div", undefined, "row");
   if (offered) go.append(el("p", `${name(foe)} has offered peace: answer it under Actions.`, "note"));
   else go.append(button(proposed ? "Terms proposed: change them" : "Propose these terms", () => {
     const keys = t.picked.length ? t.picked : t.terms.filter((x) => x.kind === "white").map((x) => x.key);
-    const words = t.terms.filter((x) => keys.includes(x.key)).map((x) => x.label.toLowerCase());
-    order({ text: `Propose peace to ${name(foe)} (${foe})${words.length ? `: ${andList(words)}` : ""}.`, verb: "PEACE", target: foe, detail: t.ready ? keys.join(",") : "" }); // rules13-api 5: the detail is termsText(terms)
+    const asked = t.terms.filter((x) => keys.includes(x.key)).map((x) => x.term).filter(Boolean);
+    order({ text: `Propose peace to ${name(foe)} (${foe}): ${termsClause(state, G, asked)}.`, verb: "PEACE", target: foe, detail: termsText(asked) }); // rules13-api 5: the detail is termsText(terms)
     open("war");
   }, proposed ? "plain" : "go"));
-  box.append(el("h4", "Peace table"), ...(t.ready ? [el("p", "Each term has a price in war score. Tick the terms to ask for; the answer is worked out before you propose.", "note")] : []), list, sums, go);
+  box.append(el("h4", "Peace table"), el("p", `Each term has a price in war score. Tick the terms to ask for; the answer is worked out before you propose. ${t.cap ? `${t.cap[0].toUpperCase()}${t.cap.slice(1)}.` : ""}`.trim(), "note"), list, sums, go);
   return box;
 }
 
 // ---- the attack order: who leads, how, and the odds out of 100 before it is given (ruling 124) ----
 const turnAttacks = () => Math.max(1, Math.ceil(monthsBetween(state.date, jumpFrom(state.date, jump))));
 let attackPick = { seat: "", approach: "steady" };
-function attackBox(p) {
+function attackBox(p, holder = holderNow(p.id)) {
   const box = el("div"), who = el("select", undefined, "plain"), how = el("select", undefined, "plain"), list = commanders(state);
   if (!list.some((c) => c.seat === attackPick.seat)) attackPick.seat = (list.find((c) => c.seat === "war") || list[list.length - 1]).seat;
   who.append(...list.map((c) => new Option(`${c.seat === "generals" ? "Your generals" : c.name}: skill ${c.command}${c.off ? ", out of role (-10)" : ""}`, c.seat)));
   how.append(...Object.entries(APPROACHES).map(([k, [, said]]) => new Option(`${k[0].toUpperCase()}${k.slice(1)}: ${said}`, k)));
   who.value = attackPick.seat; how.value = attackPick.approach; who.style.maxWidth = how.style.maxWidth = "100%"; who.setAttribute("aria-label", "Who leads the attack"); how.setAttribute("aria-label", "How to attack");
   who.onchange = () => { attackPick.seat = who.value; card(p); }; how.onchange = () => { attackPick.approach = how.value; card(p); };
-  const foe = ownerOf(p.id), ans = peaceAnswer(state, state.player, foe), offered = state.offers.some((o) => o.from === foe && o.kind === "peace"), talks = el("div", undefined, "row");
+  const foe = holder, ans = peaceAnswer(state, state.player, foe), offered = state.offers.some((o) => o.from === foe && o.kind === "peace"), talks = el("div", undefined, "row");
   talks.append(button("The war sheet and peace table", () => { shutCard(); open("war"); })); // sheets hook
   if (!offered) talks.append(button(`Peace: would ${ans.ok ? "agree" : "refuse"}`, () => order({ text: `Propose peace to ${name(foe)} (${foe}).`, verb: "PEACE", target: foe, detail: "" })));
   box.append(comeBox(foe)); // screen hook: who would come, were they called
-  box.append(el("h3", "Peace"), el("p", offered ? `${name(foe)} has offered peace: answer it under Actions.` : `Its answer, by the rules: ${ans.why}. Each side would keep the land it holds, and a truce of two years follows.`, "note"), talks);
+  box.append(el("h3", "Peace"), el("p", offered ? `${name(foe)} has offered peace: answer it under Actions.` : `${answerSentence(state, geo(), foe, ans, pickOne)}${ans.ok ? ` By the rules: ${ans.why}.` : ""} A white peace sends held land home, and a truce of two years follows; the war sheet sets terms.`, "note"), talks);
   const a = attackPlan(state, geo(), state.player, p.id, attackPick, turnAttacks());
   if (!a.ok) { box.append(el("p", `${a.why.replace(/^attack on [^:]+ refused: /, "Cannot attack: ")}.`, "note")); return box; }
   const odds = el("p", `Odds: ${oddsLine(a.chance)}. Clean: taken. Costly: taken, but your army is spent for the turn. Failed: thrown back.`), row = el("div", undefined, "row");
@@ -24597,6 +25311,21 @@ function attackBox(p) {
 
 /** The game is out of sight: the launcher's menus are over it, or the window is hidden. */
 const hiddenNow = () => stageHidden() || document.hidden;
+/**
+ * The weight each side has placed on each front (story rules 13's placeWeight), as the map reads it: [{ a, b, weight: { A, B } }].
+ * Worked out once for a state of the wars and held land, since the map asks on every draw.
+ */
+let weights = { key: "", list: [] };
+function frontWeights() {
+  if (!state?.wars?.length) return [];
+  const key = `${state.seed}:${state.turn}:${state.date}:${JSON.stringify(state.wars)}:${JSON.stringify(state.held || {})}:${(state.orders || []).filter((o) => o.verb === "POSTURE").map((o) => `${o.target}=${o.detail}`).join()}`;
+  if (weights.key === key) return weights.list;
+  const G = geo(), placed = new Map(), list = [];
+  const on = (c) => { if (!placed.has(c)) { try { placed.set(c, new Map(placeWeight(state, G, c).fronts.map((f) => [f.foe, f.weight]))); } catch { placed.set(c, new Map()); } } return placed.get(c); };
+  for (const w of state.wars) { const [a, b] = w.pair.split("|"); list.push({ a, b, weight: { [a]: on(a).get(b) || 0, [b]: on(b).get(a) || 0 } }); }
+  weights = { key, list };
+  return list;
+}
 async function start() {
   // session log hook: the switch is read once; the page, Why opened under the Ledger, and an error the page could not handle
   sessionNoter({ b: bridge }).then((f) => { note = f; note("page"); }, () => {});
@@ -24613,11 +25342,13 @@ async function start() {
     // 3D hook: fronts as lines, and capitals, armies, fleets, air wings and commanders as pieces, all read off the state
     wars: () => (state ? state.wars.map((w) => w.pair.split("|")) : []),
     allies: () => pledged(state), // keyless hook: the player's pledged partners, edged in green
+    holder: (id) => holderNow(id), fronts: () => frontWeights(), // lane E: held land striped in the holder's colour, front lines between holders with weight pips
     pieces: () => mapPieces({ world, homes, owner: ownerOf, might: (c) => mightOf(geo(), c), wars: state ? state.wars.map((w) => w.pair.split("|")) : [], player: state?.player, staff: state ? commanders(state).filter((x) => !x.off && x.seat !== "generals").length : 0,
       strength: state ? (c) => strengthOf(state, geo(), c) : null, g: state, cities: on === "" && !(state || scen())?.alt ? world.cities : null }) }), hiddenNow); // capomap hook: strength pips, and missions read off the game for pins; mapdata hook: real cities on the real map only
   // stage hook (risk R3): hidden, the map draws nothing; shown, it draws once. Close keeps the game before the frame goes.
   onStage((kind) => { if (kind === "shown") map.wake(); else if (kind === "close" && state && state.seed === holding) save(); });
   document.addEventListener("visibilitychange", () => { if (!hiddenNow()) map.wake(); });
+  motion = capoMotion(map, { still: hiddenNow }); // lane E: a closed turn told in moments; nothing moves while the game is hidden
   $("view").onchange = (e) => { view = e.target.value; keepPrefs(); map.refresh(); };
   legend = viewsInit($("view"), X, () => view); // features hook: more map views, and their legend
   loadPrefs($("view"));
