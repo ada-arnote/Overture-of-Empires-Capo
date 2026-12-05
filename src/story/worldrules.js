@@ -11,7 +11,7 @@ import { chanceOf, check, checkLine } from "./check.js";
 import { relate, relationLines, treatyAnswer, treatyName } from "./relations.js";
 import { countTaken, mightOf, monthKey, peaceAnswer, plusMonths, stopOf, strengthOf, truceUntil, useGeo } from "./war.js";
 // story rules 13 (ruling 180): fronts and postures, held land, war score and terms
-import { FRONT, everyOf, freeLand, frontLine, heldList, holderOf, placeWeight, postureWord, pushBonus, setPosture, tidyHeld } from "./fronts.js";
+import { FRONT, everyOf, freeLand, standsOn, frontLine, heldList, holderOf, placeWeight, postureWord, pushBonus, setPosture, tidyHeld } from "./fronts.js";
 import { fallen, makePeace, readTerms, ruleTerms, termsWords, warScore, worthOf } from "./terms.js";
 export { MIGHT, mightOf, monthKey, monthsIn, plusMonths } from "./war.js";
 // round 3 hook: pacts of non-aggression and tribute as moves, for every country
@@ -446,11 +446,11 @@ function attack(g, m, geo, { attacks, spent, from = g.date, to = stopOf(g.date, 
   const run = won ? (w.run?.[c] || 0) + 1 : 0, rests = !mine && won && (beat.band === "costly" || run >= TEMPO.run);
   // slower fronts (owner, amending ruling 180): main effort (an order, or the posture) every month, press every second
   // month, and a push thrown back rests a month more
-  const stance = m.push?.[2] || (mine && !m.push ? "main" : placeWeight(g, geo, c).fronts.find((f) => f.foe === o)?.posture), every = Math.max(a.cost, everyOf(stance) || 1);
+  const stance = m.push?.[2] || (mine && !m.push ? "main" : placeWeight(g, geo, c).fronts.find((f) => f.foe === o)?.posture), soil = standsOn(g, geo, o, c), every = Math.max(a.cost, everyOf(stance, soil) || 1); // on its own soil, press pushes monthly
   const gap = Math.max(rests ? TEMPO.rest : 0, every) + (won ? 0 : FRONT.rest);
   w.next = { ...(w.next || {}), [c]: plusMonths(slot, gap) };
   w.run = { ...(w.run || {}), [c]: rests ? 0 : run };
-  const pause = !won ? `; it rests a month, and pushes again from ${w.next[c]}` : rests ? (beat.band === "costly" ? "; its army rests a month after the cost" : "; after two victories running it regroups for a month") : every === 2 ? `; pressing, it pushes again from ${w.next[c]}` : "";
+  const pause = !won ? `; it rests a month, and pushes again from ${w.next[c]}` : rests ? (beat.band === "costly" ? "; its army rests a month after the cost" : "; after two victories running it regroups for a month") : every === 2 ? `; pressing, it pushes again from ${w.next[c]}` : stance === "press" && soil ? `; on its own soil, it pushes again from ${w.next[c]}` : "";
   if (beat.band === "failed" && a.approach === "bold" && a.boss.seat !== "generals") also.push(...blame(g, a.boss.seat));
   // story rules 13: the war score counts clean wins and attacks thrown back
   const tally = (k) => { w[k] = { ...(w[k] || {}), [c]: (w[k]?.[c] || 0) + 1 }; };

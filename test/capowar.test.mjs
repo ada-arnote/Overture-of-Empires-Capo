@@ -212,7 +212,8 @@ test("the Poland game (plan 1.1's light test): Russia takes a Polish province, a
     const card = whoWouldCome(g, G, "POL", "RUS", { by: "POL" });
     applyMoves(g, [mv("POL", "WAR", "RUS", "", 1)], G, act, 1);
     const shown = whoWouldCome(g, G, "POL", "RUS");
-    const e = closeTurn(g, quiet(g), geoFor(sh, g), []);
+    // story rules 13 (owner, "All three"): Russia's generals hold against Poland (weight 6 against 4), so the story's move pushes
+    const e = closeTurn(g, { ...quiet(g), moves: [mv("RUS", "ATTACK", bestAttack(g, geoFor(sh, g), "RUS", "POL").id)] }, geoFor(sh, g), []);
     return { g, card, shown, lines: e.receipt.filter((x) => x.ally && x.ally[2] === "POL" && x.ally[3] === "RUS") };
   };
   const one = play(), two = play();

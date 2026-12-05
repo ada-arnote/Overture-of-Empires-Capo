@@ -174,7 +174,7 @@ export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
   const me = player || playerFor(sc.id, sh, probe), g = newWorldGame(me, "nation", seed, { scenario: sc });
   if (pace !== "lively") g.pace = pace;
   const began = g.date, rec = { joined: 0, declared: "" }, out = { wars: 0, ended: [], moved: 0, warsAll: 0, treaties: 0, lost: 0, met: null, defended: [0, 0], defended2: [0, 0], quiet: 0, loss12: 0, calls: [0, 0], kept: 0, peace: { terms: 0, white: 0, forced: 0, capitulation: 0, agreed: 0 }, owned: 0, gone: 0 };
-  const open = new Map(), losses = [], g0 = geoFor(sh, g), land0 = new Map();
+  const open = new Map(), losses = [], ceded = [], g0 = geoFor(sh, g), land0 = new Map();
   for (const id of sh.ids) land0.set(g0.owner(id), (land0.get(g0.owner(id)) || 0) + 1);
   let quiet = 0;
   // a war a country began on another: [attacker, defender, the defender's partners free to come, joined yet]
@@ -196,6 +196,8 @@ export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
       const f = r.fact || [];
       if (f[0] === "treaty") out.treaties++;
       if (f[0] === "took" || f[0] === "gave") { const lost = f[0] === "took" ? f[2] : f[1], n = f[3] || 1; losses.push([lost, to, n]); if (lost === me) out.lost += n; }
+      // land lost for good: ceded by a peace (story rules 13) or handed over; before 13 a province taken was lost at once
+      if (f[0] === "ceded" || f[0] === "gave" || (f[0] === "took" && RULES < 13)) ceded.push([f[0] === "took" ? f[2] : f[1], to, f[3] || 1]);
       if (r.met && !out.met) out.met = monthsApart(began, to) / 12;
       // how a peace was made: story rules 13 tags it; before, a forced peace said "worn out" and any other kept the land held
       if (f[0] === "peace") out.peace[r.peace?.how || (/worn out/.test(r.text || "") ? "forced" : "agreed")]++;
@@ -220,15 +222,21 @@ export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
   }
   for (const w of open.values()) { if (w.moved) out.moved++; if (w.kept) out.kept++; }
   for (const x of watch) { out.defended[0]++; if (x.joined) out.defended[1]++; if (x.ready.length >= 2) { out.defended2[0]++; if (x.joined) out.defended2[1]++; } }
-  // the largest loss of land by any country in twelve months
-  const by = new Map(); for (const [c, d, n] of losses) by.set(c, [...(by.get(c) || []), [d, n]]);
-  // and how often a country of three provinces or more lost more than a third of what it began with inside twelve months
-  out.third = 0;
-  for (const [c, list] of by) {
-    let worst = 0;
-    for (let i = 0; i < list.length; i++) { let s = 0; for (let j = i; j < list.length && monthsApart(list[i][0], list[j][0]) < 12; j++) s += list[j][1]; out.loss12 = Math.max(out.loss12, s); worst = Math.max(worst, s); }
-    if ((land0.get(c) || 0) >= 3 && worst * 3 > land0.get(c)) out.third++;
-  }
+  // the largest loss of land by any country in twelve months, and how often a country of three provinces or more lost
+  // more than a third of what it began with inside twelve months: the bar counts land lost for good (owner, "All
+  // three": ceded by a peace); land taken and held in war is counted beside it, for information
+  const thirds = (list0, most) => {
+    const by = new Map(); for (const [c, d, n] of list0) by.set(c, [...(by.get(c) || []), [d, n]]);
+    let count = 0;
+    for (const [c, list] of by) {
+      let worst = 0;
+      for (let i = 0; i < list.length; i++) { let s = 0; for (let j = i; j < list.length && monthsApart(list[i][0], list[j][0]) < 12; j++) s += list[j][1]; if (most) out.loss12 = Math.max(out.loss12, s); worst = Math.max(worst, s); }
+      if ((land0.get(c) || 0) >= 3 && worst * 3 > land0.get(c)) count++;
+    }
+    return count;
+  };
+  out.thirdHeld = thirds(losses, true);
+  out.third = thirds(ceded, false);
   out.years = monthsApart(began, g.date) / 12;
   return { out, hash: hash32("storyrun", JSON.stringify(g)), player: me };
 }
@@ -260,15 +268,15 @@ export function storyrun({ ids, paces = ["lively"], kinds = Object.keys(SCRIPTS)
       const d = o.reduce((s, x) => [s[0] + x.defended[0], s[1] + x.defended[1]], [0, 0]), d2 = o.reduce((s, x) => [s[0] + x.defended2[0], s[1] + x.defended2[1]], [0, 0]);
       const met = o.map((x) => x.met).filter((x) => x !== null), allWars = sum("warsAll");
       const row = { id, pace, kind, player: all[0].player, games, warsYear: sum("wars") / yrs, warLength: median(o.flatMap((x) => x.ended)), moved: pct(sum("moved"), allWars), loss12: Math.max(0, ...o.map((x) => x.loss12)),
-        warsAll: allWars, kept: pct(sum("kept"), allWars), third: sum("third"), lost: sum("lost") / games, gone: sum("gone") / games, ownedYear: sum("owned") / yrs, peace: ["terms", "white", "agreed", "forced", "capitulation"].map((k) => o.reduce((s, x) => s + x.peace[k], 0)), treatiesYear: sum("treaties") / yrs, goal: SCRIPTS[kind], met: met.length, goalYears: median(met), early: met.filter((y) => y < 3).length, joined: pct(d[1], d[0]), wars1: d[0], joined2: pct(d2[1], d2[0]), wars2: d2[0], quiet: median(o.map((x) => x.quiet)), calls: o.reduce((s, x) => [s[0] + x.calls[0], s[1] + x.calls[1]], [0, 0]) };
+        warsAll: allWars, kept: pct(sum("kept"), allWars), third: sum("third"), thirdHeld: sum("thirdHeld"), lost: sum("lost") / games, gone: sum("gone") / games, ownedYear: sum("owned") / yrs, peace: ["terms", "white", "agreed", "forced", "capitulation"].map((k) => o.reduce((s, x) => s + x.peace[k], 0)), treatiesYear: sum("treaties") / yrs, goal: SCRIPTS[kind], met: met.length, goalYears: median(met), early: met.filter((y) => y < 3).length, joined: pct(d[1], d[0]), wars1: d[0], joined2: pct(d2[1], d2[0]), wars2: d2[0], quiet: median(o.map((x) => x.quiet)), calls: o.reduce((s, x) => [s[0] + x.calls[0], s[1] + x.calls[1]], [0, 0]) };
       rows.push(row);
       log(line(row));
     }
   }
   return { rows, replays: [same, of] };
 }
-const HEAD = "| start | pace | script | player | wars a year | median war (months) | wars moving land % | wars ending with land kept % | most land lost in 12 months | player's provinces lost a game | of them for good | owner changes a year | peace: terms/white/agreed/forced/capitulation | treaties a year | goal met (games) | median years to goal | goal in under 3 years | defender joined % (wars) | with 2+ partners % (wars) | calls answered yes/no | longest quiet (months) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|";
-export const line = (r) => `| ${r.id} | ${r.pace} | ${r.kind} | ${r.player} | ${fix(r.warsYear, 2)} | ${fix(r.warLength, 0)} | ${fix(r.moved, 0)} | ${fix(r.kept, 0)} | ${r.loss12} | ${fix(r.lost, 1)} | ${fix(r.gone, 1)} | ${fix(r.ownedYear, 1)} | ${r.peace.join("/")} | ${fix(r.treatiesYear, 2)} | ${r.met} of ${r.games} | ${fix(r.goalYears, 1)} | ${r.early} | ${fix(r.joined, 0)} (${r.wars1}) | ${fix(r.joined2, 0)} (${r.wars2}) | ${r.calls[0]}/${r.calls[1]} | ${fix(r.quiet, 0)} |`;
+const HEAD = "| start | pace | script | player | wars a year | median war (months) | wars moving land % | wars ending with land kept % | most land taken in 12 months | a third lost for good / taken in 12 months (times) | player's provinces lost a game | of them for good | owner changes a year | peace: terms/white/agreed/forced/capitulation | treaties a year | goal met (games) | median years to goal | goal in under 3 years | defender joined % (wars) | with 2+ partners % (wars) | calls answered yes/no | longest quiet (months) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|";
+export const line = (r) => `| ${r.id} | ${r.pace} | ${r.kind} | ${r.player} | ${fix(r.warsYear, 2)} | ${fix(r.warLength, 0)} | ${fix(r.moved, 0)} | ${fix(r.kept, 0)} | ${r.loss12} | ${r.third}/${r.thirdHeld} | ${fix(r.lost, 1)} | ${fix(r.gone, 1)} | ${fix(r.ownedYear, 1)} | ${r.peace.join("/")} | ${fix(r.treatiesYear, 2)} | ${r.met} of ${r.games} | ${fix(r.goalYears, 1)} | ${r.early} | ${fix(r.joined, 0)} (${r.wars1}) | ${fix(r.joined2, 0)} (${r.wars2}) | ${r.calls[0]}/${r.calls[1]} | ${fix(r.quiet, 0)} |`;
 
 /** The pass lines: each bar over the rows it applies to. */
 export function bars(rows, replays) {
@@ -288,7 +296,9 @@ export function bars(rows, replays) {
     const k = Math.round((100 * rows.reduce((s, r) => s + Math.round(((r.kept || 0) * r.warsAll) / 100), 0)) / wars);
     out.push(`${p >= BARS.land.low && p <= BARS.land.high ? "pass" : "FAIL"}: ${BARS.land.said}, taken in war (${p} in 100, ${wars} wars)${counts}`);
     out.push(`${k >= BARS.land.low && k <= BARS.land.high ? "pass" : "FAIL"}: ${BARS.land.said}, kept by the peace (${k} in 100)${counts}`);
-    out.push(`${q <= BARS.third.most ? "pass" : "FAIL"}: ${BARS.third.said} (${third} times in ${wars} wars, ${q} in 100)${counts}`);
+    const held = rows.reduce((s, r) => s + (r.thirdHeld || 0), 0);
+    out.push(`${q <= BARS.third.most ? "pass" : "FAIL"}: ${BARS.third.said}, lost for good (${third} times in ${wars} wars, ${q} in 100)${counts}`);
+    out.push(`for information: a third of a country's land taken and held within twelve months ${held} times in ${wars} wars (${Math.round((100 * held) / wars)} in 100)`);
   }
   return out;
 }
