@@ -8,7 +8,7 @@ import { hexBoard } from "./hexboard.js";
 import { groundOf } from "../src/map/style.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { wording, skinned } from "./words.js";
-import { board as liveBoard, continueText, ending as liveEnding, engineOf as liveEngine, hold as liveHold, key as liveKey, leave as liveLeave, lineOf as liveLine, liveGoal, liveLand, nudge, panel as livePanel, record, rules as liveRules, seen as liveSeen, stats as liveStats, summary as liveSummary, time as liveTime, view } from "./inchlive.js";
+import { board as liveBoard, continueText, ending as liveEnding, engineOf as liveEngine, hold as liveHold, key as liveKey, leave as liveLeave, lineOf as liveLine, liveGoal, liveLand, nudge, panel as livePanel, record, rules as liveRules, seen as liveSeen, stats as liveStats, summary as liveSummary, rivalsSetup, time as liveTime, view } from "./inchlive.js";
 import { begun as liveBegun, inchPlay } from "./inchplay.js";
 // inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
 import { LESSON } from "./inchlesson.js";
@@ -58,7 +58,7 @@ const table = createTable({
     { key: "live", label: "Clock", normal: false, only: ["custom"], values: [[false, "Turns"], [true, "Real time"]] },
     { key: "map", label: "Map", normal: "world", only: ["classic", "custom"], when: LIVE, values: [["world", "The world"], ["continents", "Continents"], ["islands", "Islands"]] },
     { key: "nations", label: "Nations", normal: 20, only: ["classic", "custom"], when: LIVE, values: [[8, "8"], [12, "12"], [20, "20"], [30, "30"], [50, "50"]] },
-    { key: "rivals", label: "Rivals", normal: "gentle", only: ["classic", "custom", "ours"], when: LIVE, values: [["gentle", "Gentle"], ["even", "Normal"], ["hard", "Hard"]] }, // "even" is the saved name of Normal
+    { key: "rivals", label: "Rivals", normal: "gentle", only: ["classic", "custom", "ours"], when: LIVE, values: [["gentle", "Gentle"], ["even", "Normal"], ["hard", "Hard"]], note: (rivals, style, extra) => rivalsSetup({ ...extra, rivals, style }) }, // "even" is the saved name of Normal; the note says the tier's handicaps (ruling 171)
     { key: "inks", label: "Inks", normal: "chosen", only: ["custom"], when: CUSTOM, values: [["chosen", "You choose yours"], ["drawn", "Drawn for everyone"], ["off", "Off"]] },
     { key: "places", label: "Places", normal: "normal", only: ["custom"], when: CUSTOM, values: [["none", "None"], ["few", "Few"], ["normal", "Normal"], ["many", "Many"]] },
     { key: "ages", label: "Ages and marks", normal: true, only: ["custom"], when: CUSTOM, values: [[true, "On"], [false, "Off"]] },

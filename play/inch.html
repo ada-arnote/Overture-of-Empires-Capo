@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PEm1EpxndQA6lpMkvcYYNZ7ClkJFRLLALXt7z//Y5do='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5o8hMdIB36Go87JQLo2g+x+rghp1ngWW+OmJjJUFc28='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -478,8 +478,9 @@ body.bf.filled:not(.side) #seats { right: calc(222px / var(--ui-scale)) }
 #live-go { width: 100%; margin-bottom: var(--sp-2); white-space: normal }
 #live-ink { width: 100%; margin-bottom: var(--sp-2); text-align: left }
 #live .speed { margin: var(--sp-2) 0 0; justify-content: flex-start } #live .speed .pick button { min-width: 52px; padding: 0 8px }
-#leaders { grid-template-columns: 1fr 1fr; gap: 4px } #leaders li { display: block } #leaders button { width: 100%; min-height: var(--tap); padding: 4px 8px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 6px; text-align: left; font: inherit }
+#leaders { grid-template-columns: 1fr 1fr; gap: 4px } #leaders li { display: block } #leaders button { width: 100%; min-height: var(--tap); padding: 4px 8px; display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; column-gap: 6px; text-align: left; font: inherit }
 #leaders button b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700 } #leaders li.me b { color: var(--accent-hi) }
+#leaders button > span:not(.lead) { grid-row: 1; grid-column: 4 } #leaders .lead { grid-row: 1; grid-column: 3; font-size: 15px; line-height: 1; color: var(--accent-hi) } #leaders .lead[hidden] { display: none }
 #leaders button small { grid-column: 1 / -1; color: var(--text-3); font-size: 12px; line-height: 1.2 } #leaders small:empty { display: none }
 #leaders .dot, .inks .dot, #live .list .dot { box-shadow: 0 0 0 1px rgba(246, 240, 224, .85), 0 0 0 2px rgba(0, 0, 0, .5) } #leaders .ink { width: 8px; height: 8px; margin-right: 5px }
 .inks { flex-direction: column; flex-wrap: nowrap } .inks small { flex-basis: 100% }
@@ -6176,7 +6177,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.12.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "6621dba4";
+const BUILD = "282797d0";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -11410,7 +11411,7 @@ function createTable(G) {
     $("start").disabled = soon || none;
     $("start").textContent = soon ? "Coming soon" : "Begin";
     $("length-line").hidden = setup.style !== "ours" || !G.lengths.length;
-    const pickOf = (c) => { const line = el("label", undefined, "line"), k = el("select"); k.append(...c.values.map(([v, t]) => new Option(skinned(t), String(v)))); /* skins hook: switch and choice options in the skin's words */ k.value = String(c.get ? c.get() : setup.extra[c.key]); k.name = c.key; k.onchange = () => { setup.extra[c.key] = c.values.find(([v]) => String(v) === k.value)[0]; c.set?.(setup.extra[c.key]); titleCard(); more.querySelector(`select[name="${c.key}"]`)?.focus(); if (!c.set) attract(); }; /* era hook: a choice the game keeps itself (get, set) changes the looks, not the game in view */ line.append(el("span", c.label), k); return line; };
+    const pickOf = (c) => { const line = el("label", undefined, "line"), k = el("select"); k.append(...c.values.map(([v, t]) => new Option(skinned(t), String(v)))); /* skins hook: switch and choice options in the skin's words */ k.value = String(c.get ? c.get() : setup.extra[c.key]); k.name = c.key; k.onchange = () => { setup.extra[c.key] = c.values.find(([v]) => String(v) === k.value)[0]; c.set?.(setup.extra[c.key]); titleCard(); more.querySelector(`select[name="${c.key}"]`)?.focus(); if (!c.set) attract(); }; /* era hook: a choice the game keeps itself (get, set) changes the looks, not the game in view */ line.append(el("span", c.label), k); if (!c.note) return line; /* a choice may say what its value means, under it (inch: the rivals' handicaps) */ const says = el("p", c.note(setup.extra[c.key], setup.style, setup.extra), "about"); says.id = `choice-${c.key}`; k.setAttribute("aria-describedby", says.id); const both = el("div"); both.append(line, says); return both; };
     more.replaceChildren(...(soon || none ? [] : (G.choices || []).filter((c) => offer().choice(c.key) && (!c.only || c.only.includes(setup.style)) && (!c.when || c.when(setup.style, setup.extra))).map(pickOf)));
     if (setup.style === "custom") more.append(...G.switches.map(pickOf));
     if (exps().length && !soon && !none && (!G.expansionsFor || G.expansionsFor(setup.style, setup.extra))) {
@@ -12426,7 +12427,7 @@ $m[72] = (($x) => {
 // to send to, and a button, so the game is played the same with a keyboard or a screen reader.
 // Beside them: the attacks under way, yours to call back and a rival's to answer; Find me, which shows and says where your land is;
 // five tips that follow your first minute; and, at the end, your figures and every leading nation's share over the game, read back from the moves.
-const { ARC: ARC0, CARDS: CARDS0, DRIES: DRIES0, EASE: EASE0, INKS: INKS0, LOW: LOW0, MARKS: MARKS0, NONE: NONE0, PACT: PACT0, PCTS: PCTS0, PLACES: PLACES0, RIVALS: RIVALS0, SAFE: SAFE0, TICK_MS: TICK_MS0, ageOf: ageOf0, agesOf: agesOf0, apart: apart0, bordersOf: bordersOf0, cardDue: cardDue0, cityPrice: cityPrice0, costOf: costOf0, dryRank: dryRank0, driedOf: driedOf0, gainOf: gainOf0, goalOf: goalOf0, inkOf: inkOf0, landingPrice: landingPrice0, landings: landings0, liveMovesOf: liveMovesOf0, markDue: markDue0, markOf: markOf0, maxOf: maxOf0, pactIn: pactIn0, pactOn: pactOn0, pactWhy: pactWhy0, rangeOf: rangeOf0, recallLoss: recallLoss0, recallable: recallable0, shores: shores0, wetAt: wetAt0, wetOf: wetOf0 } = $m[18];
+const { ARC: ARC0, CARDS: CARDS0, DRIES: DRIES0, EASE: EASE0, INKS: INKS0, LOW: LOW0, MARKS: MARKS0, NONE: NONE0, PACT: PACT0, PCTS: PCTS0, PLACES: PLACES0, RIVALS: RIVALS0, SAFE: SAFE0, TICK_MS: TICK_MS0, ageOf: ageOf0, agesOf: agesOf0, apart: apart0, bordersOf: bordersOf0, cardDue: cardDue0, cityPrice: cityPrice0, costOf: costOf0, dryRank: dryRank0, driedOf: driedOf0, gainOf: gainOf0, goalOf: goalOf0, inkOf: inkOf0, landingPrice: landingPrice0, landings: landings0, leaderOf: leaderOf0, liveMovesOf: liveMovesOf0, markDue: markDue0, markOf: markOf0, maxOf: maxOf0, pactIn: pactIn0, pactOn: pactOn0, pactWhy: pactWhy0, person: person0, rangeOf: rangeOf0, recallLoss: recallLoss0, recallable: recallable0, shores: shores0, wetAt: wetAt0, wetOf: wetOf0 } = $m[18];
 const { inch, liveBoardFor } = $m[17];
 const { terms } = $m[73];
 const { createMatch } = $m[8];
@@ -12443,15 +12444,16 @@ const { wording, skinned } = $m[43];
 
 // rules shelf: the live engine's figures and helpers for the version the game on the table plays: today's, or the one frozen
 // beside an older version's rules (src/shelf/inch, game.frozen.live), so an old real-time game is shown by its own rules.
-// What an older engine lacks keeps today's (ARC, only in words).
-const NOW = { ARC: ARC0, CARDS: CARDS0, DRIES: DRIES0, EASE: EASE0, INKS: INKS0, LOW: LOW0, MARKS: MARKS0, NONE: NONE0, PACT: PACT0, PCTS: PCTS0, PLACES: PLACES0, RIVALS: RIVALS0, SAFE: SAFE0, TICK_MS: TICK_MS0, ageOf: ageOf0, agesOf: agesOf0, apart: apart0, bordersOf: bordersOf0, cardDue: cardDue0, cityPrice: cityPrice0, costOf: costOf0, dryRank: dryRank0, driedOf: driedOf0, gainOf: gainOf0, goalOf: goalOf0, inkOf: inkOf0, landingPrice: landingPrice0, landings: landings0, liveMovesOf: liveMovesOf0, markDue: markDue0, markOf: markOf0, maxOf: maxOf0, pactIn: pactIn0, pactOn: pactOn0, pactWhy: pactWhy0, rangeOf: rangeOf0, recallLoss: recallLoss0, recallable: recallable0, shores: shores0, wetAt: wetAt0, wetOf: wetOf0 };
-let ARC = ARC0, CARDS = CARDS0, DRIES = DRIES0, EASE = EASE0, INKS = INKS0, LOW = LOW0, MARKS = MARKS0, NONE = NONE0, PACT = PACT0, PCTS = PCTS0, PLACES = PLACES0, RIVALS = RIVALS0, SAFE = SAFE0, TICK_MS = TICK_MS0, ageOf = ageOf0, agesOf = agesOf0, apart = apart0, bordersOf = bordersOf0, cardDue = cardDue0, cityPrice = cityPrice0, costOf = costOf0, dryRank = dryRank0, driedOf = driedOf0, gainOf = gainOf0, goalOf = goalOf0, inkOf = inkOf0, landingPrice = landingPrice0, landings = landings0, liveMovesOf = liveMovesOf0, markDue = markDue0, markOf = markOf0, maxOf = maxOf0, pactIn = pactIn0, pactOn = pactOn0, pactWhy = pactWhy0, rangeOf = rangeOf0, recallLoss = recallLoss0, recallable = recallable0, shores = shores0, wetAt = wetAt0, wetOf = wetOf0, engine = NOW;
+// What an older engine lacks keeps today's (ARC, only in words), but for the leader, which it never had.
+const NOW = { ARC: ARC0, CARDS: CARDS0, DRIES: DRIES0, EASE: EASE0, INKS: INKS0, LOW: LOW0, MARKS: MARKS0, NONE: NONE0, PACT: PACT0, PCTS: PCTS0, PLACES: PLACES0, RIVALS: RIVALS0, SAFE: SAFE0, TICK_MS: TICK_MS0, ageOf: ageOf0, agesOf: agesOf0, apart: apart0, bordersOf: bordersOf0, cardDue: cardDue0, cityPrice: cityPrice0, costOf: costOf0, dryRank: dryRank0, driedOf: driedOf0, gainOf: gainOf0, goalOf: goalOf0, inkOf: inkOf0, landingPrice: landingPrice0, landings: landings0, leaderOf: leaderOf0, liveMovesOf: liveMovesOf0, markDue: markDue0, markOf: markOf0, maxOf: maxOf0, pactIn: pactIn0, pactOn: pactOn0, pactWhy: pactWhy0, person: person0, rangeOf: rangeOf0, recallLoss: recallLoss0, recallable: recallable0, shores: shores0, wetAt: wetAt0, wetOf: wetOf0 };
+let ARC = ARC0, CARDS = CARDS0, DRIES = DRIES0, EASE = EASE0, INKS = INKS0, LOW = LOW0, MARKS = MARKS0, NONE = NONE0, PACT = PACT0, PCTS = PCTS0, PLACES = PLACES0, RIVALS = RIVALS0, SAFE = SAFE0, TICK_MS = TICK_MS0, ageOf = ageOf0, agesOf = agesOf0, apart = apart0, bordersOf = bordersOf0, cardDue = cardDue0, cityPrice = cityPrice0, costOf = costOf0, dryRank = dryRank0, driedOf = driedOf0, gainOf = gainOf0, goalOf = goalOf0, inkOf = inkOf0, landingPrice = landingPrice0, landings = landings0, leaderOf = leaderOf0, liveMovesOf = liveMovesOf0, markDue = markDue0, markOf = markOf0, maxOf = maxOf0, pactIn = pactIn0, pactOn = pactOn0, pactWhy = pactWhy0, person = person0, rangeOf = rangeOf0, recallLoss = recallLoss0, recallable = recallable0, shores = shores0, wetAt = wetAt0, wetOf = wetOf0, engine = NOW;
 /** Read the engine of a game's version: called for each game the table shows. */
 function engineOf(game) {
   const L = game?.frozen?.live || NOW;
   if (L === engine) return;
   engine = L;
-  ({ ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, costOf, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } = { ...NOW, ...L });
+  ({ ARC, CARDS, DRIES, EASE, INKS, LOW, MARKS, NONE, PACT, PCTS, PLACES, RIVALS, SAFE, TICK_MS, ageOf, agesOf, apart, bordersOf, cardDue, cityPrice, costOf, dryRank, driedOf, gainOf, goalOf, inkOf, landingPrice, landings, leaderOf, liveMovesOf, markDue, markOf, maxOf, pactIn, pactOn, pactWhy, person, rangeOf, recallLoss, recallable, shores, wetAt, wetOf } = { ...NOW, ...L });
+  if (!L.leaderOf) leaderOf = () => NONE; // an engine before the arc (version 12) had no leader for the bots to band against
 }
 
 const SEA = [64, 104, 128], DRY = [238, 232, 216], LAND = [[214, 204, 170], [206, 198, 162], [220, 210, 178]], HILL = [178, 160, 128], GLYPH = ["well", "quay", "watch", "archive"];
@@ -12817,11 +12819,25 @@ function edgesOf(p, b) {
   });
 }
 
-/** A nation's card: its ink, its mark and its card, opened from the leaderboard. */
+/** A nation's card: its ink, its mark and its card, opened from the leaderboard; how a bot plays against you, read from its tier
+ *  (ruling 171); and, for the nation the bots band against, the leader mark (ruling 169). */
 function card(p, s) {
-  const u = el("ul"), i = inkOf(p, s), m = markOf(p, s);
-  u.append(...[i.name && `${i.name}: ${i.line}`, m.name && `${m.name}: ${m.line}`, p.card[s] >= 0 && `Played ${CARDS[p.card[s]].name}.`, `${p.land[s]} cells, ${p.troops[s]} strength.`, s !== p.human && pactOn(p) === s && `At truce with you for ${clockOf(pactIn(p).until - p.tick)} more.`].filter(Boolean).map((t) => el("li", t)));
+  const u = el("ul");
+  u.append(...cardLines(p, s).map((t) => el("li", t)));
   sheet(s === p.human ? "You" : p.names[s], u);
+}
+function cardLines(p, s) {
+  const i = inkOf(p, s), m = markOf(p, s);
+  return [leaderOf(p) === s && `${LEAD} ${leads(p, s)}`, ...plays(p, s), i.name && `${i.name}: ${i.line}`, m.name && `${m.name}: ${m.line}`, p.card[s] >= 0 && `Played ${CARDS[p.card[s]].name}.`, `${p.land[s]} cells, ${p.troops[s]} strength.`, s !== p.human && pactOn(p) === s && `At truce with you for ${clockOf(pactIn(p).until - p.tick)} more.`].filter(Boolean);
+}
+/** The leader mark: a shape and a word, never colour alone. */
+const LEAD = "♛ Leader:";
+const leads = (p, s) => `${s === p.human ? "you hold" : "it holds"} the most land, ${ARC.lead === 25 ? "a quarter" : `${ARC.lead}%`} or more, so the bots beside ${s === p.human ? "you push at you" : "it push at it"} first and see ${s === p.human ? "you" : "it"} as ${tenths(ARC.mob)} of ${s === p.human ? "your" : "its"} real strength${p.ages ? ", until Age III" : ""}.`;
+/** How a nation plays against you: a person grows at the full rate; a bot by its tier's handicaps and its temper (calm or fierce). */
+function plays(p, s) {
+  if (person(p, s)) return [s === p.human ? "You grow at the full rate. The bots' handicaps are in the rules." : "Grows at the full rate, as you do."];
+  const t = RIVALS[p.rivals] || RIVALS.even, h = handicaps(p.rivals, true), fierce = p.temper?.[s] > 2, edge = (fierce ? t.bold : t.dare) - (inkOf(p, s).guard ? 1 : 0);
+  return [`How this ${h.name} rival plays: it ${h.grow}, and ${h.you}.`, `${fierce ? "Fierce" : "Calm"}: it attacks once it holds ${tenths(edge)} of its target's strength${fierce ? ", and sends more" : ""}.`];
 }
 /** Find me: the map moves to your land when it is out of sight, your border glows, and a line says where you are and who is beside you. */
 function find(T) {
@@ -12965,7 +12981,7 @@ const speak = (t) => { const s = $("live-say"); if (s) s.textContent = skinned(t
 /** The leaderboard: a button for each of the largest nations, held still while the pointer or the keyboard is on it. */
 const rowsOf = new Map();
 function leaders(p) {
-  const list = $("leaders"), s = p.human, cs = colours(p), wet = wetOf(p), hold = list.matches(":hover") || list.contains(document.activeElement);
+  const list = $("leaders"), s = p.human, cs = colours(p), wet = wetOf(p), lead = leaderOf(p), hold = list.matches(":hover") || list.contains(document.activeElement);
   let top = p.land.map((n, k) => [n, k]).filter(([n]) => n).sort((x, y) => y[0] - x[0]).slice(0, 8).map(([, k]) => k);
   if (!top.includes(s) && p.land[s]) top.push(s);
   if (hold && list.children.length) top = [...list.children].map((li) => Number(li.dataset.s));
@@ -12976,7 +12992,8 @@ function leaders(p) {
       li.dataset.s = String(k);
       dot.style.background = `rgb(${cs[k]})`;
       if (i.rgb) sw.style.background = `rgb(${i.rgb})`;
-      b.append(dot, el("b"), el("span"), info);
+      const crown = el("span", "♛", "lead"); crown.setAttribute("aria-hidden", "true"); crown.title = "The leader: the bots beside it push at it first";
+      b.append(dot, el("b"), el("span"), info, crown); // the leader mark (ruling 169): a shape, said in the button's name too
       if (i.name) info.prepend(sw);
       b.onclick = () => card(pos(T0), k);
       li.append(b);
@@ -12987,7 +13004,8 @@ function leaders(p) {
     b.children[1].textContent = skinned(name); b.children[2].textContent = skinned(`${n}%`);
     if (b.children[3].lastChild?.nodeType !== 3) b.children[3].append(""); // the ink's name, as words beside its dot
     b.children[3].lastChild.data = i.name ? skinned(`${i.name} ink`) : "";
-    b.setAttribute("aria-label", skinned(`${name}${i.name ? `, ${i.name} ink` : ""}, ${n}% of the land`));
+    b.children[4].hidden = k !== lead;
+    b.setAttribute("aria-label", skinned(`${name}${i.name ? `, ${i.name} ink` : ""}, ${n}% of the land${k === lead ? ", the leader the bots band against" : ""}`));
   }
   const want = top.map((k) => rowsOf.get(k));
   if (want.length !== list.children.length || want.some((li, k) => list.children[k] !== li)) list.replaceChildren(...want);
@@ -13121,7 +13139,7 @@ function nudge(T) {
   if (!p.live || p.people || T.demo || T.kinds[0] !== "you" || p.rivals !== "gentle" || !p.over || p.over.winners[0] !== p.human || p.tick >= quick(p)) return null;
   const wrap = el("section", undefined, "stack"), go = button("Try Normal rivals", "quiet");
   go.onclick = () => { $("sheet").close(); T.begin(createMatch(inch, { seed: [...crypto.getRandomValues(new Uint32Array(2))].map((v) => v.toString(36)).join(""), options: { ...m.options, rivals: "even" } }), [...T.kinds]); };
-  wrap.append(el("p", `A win in ${clockOf(p.tick)}: gentle rivals may be too easy for you now. Normal rivals leave you alone for ${span(RIVALS.even.truce)}, then up to ${RIVALS.even.pile} attack you at once.`, "live-info"), go);
+  wrap.append(el("p", `A win in ${clockOf(p.tick)}: gentle rivals may be too easy for you now. Normal rivals ${(({ grow, you, truce, pile }) => `${grow}, ${you}, ${truce}, and then ${pile}`)(handicaps("even"))}.`, "live-info"), go);
   return wrap;
 }
 /** inch arc hook: a quick win is one within a minute and a half of the map opening to be won (Age III), or three minutes without ages. */
@@ -13326,11 +13344,33 @@ function key(T, k) {
   return true;
 }
 
-/** How the rivals play, in words, read from the rules' own table. "even" is Normal's saved name. */
-const rivalsLine = (p) => {
-  const k = p ? p.rivals : "gentle", t = RIVALS[k] || RIVALS.even, secs = (n) => (n % 120 ? `${n / 2} seconds` : `${n / 120} ${n === 120 ? "minute" : "minutes"}`);
-  return `Rivals are ${k === "even" ? "normal" : k}: they grow ${t.grow === 10 ? "as fast as you" : `${["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen"][t.grow] || t.grow} tenths as fast as you`}, leave you alone for the first ${secs(t.truce)} of the clock, and then ${t.pile === 1 ? "only one attacks you at a time" : `no more than ${t.pile} attack you at once`}.`;
-};
+/** How the rivals play, in words, read from the rules' own tables (RIVALS, ARC), so the words follow the numbers: the setup line, the
+ *  rules sheet, every bot's card and the end screen's note all say them from here (ruling 171). "even" is Normal's saved name.
+ *  one: said of one rival ("it grows"), not of them all ("they grow"). */
+const NUMBER = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+const tenths = (n) => `${NUMBER[n] || n} tenths`, secs = (n) => (n % 120 ? `${n / 2} seconds` : `${n / 120} ${n === 120 ? "minute" : "minutes"}`);
+function handicaps(k, one = false, R = RIVALS) {
+  const t = R[k] || R.even, v = (w) => (one ? `${w}s` : w), them = one ? "it" : "them";
+  return {
+    name: k === "even" ? "normal" : R[k] ? k : "normal",
+    grow: `${v("grow")} ${t.grow === 10 ? "as fast as you" : `${tenths(t.grow)} as fast as you`}`,
+    you: t.you === 10 ? `${v("see")} your strength as it is` : `${v("see")} you as ${tenths(t.you)} of your real strength${t.you > 10 ? `, which keeps ${them} off you` : `, which brings ${them} on sooner`}`,
+    truce: `${one ? "leaves" : "leave"} you alone for the first ${secs(t.truce)} of the clock`,
+    pile: t.pile === 1 ? "only one attacks you at a time" : `no more than ${t.pile} attack you at once`,
+  };
+}
+/** The leader rule in words (ARC.lead, ARC.mob): who the bots band against, how they see it, and until when. */
+const leadRule = (ages, A = ARC) => `${ages ? "Before Age III, once" : "Once"} a nation holds ${A.lead === 25 ? "a quarter" : `${A.lead}%`} of the land, the bots beside it band against it: they push at it before anyone else, and see it as only ${tenths(A.mob)} of its real strength.${ages ? " In Age III it is every nation for itself." : ""}`;
+/** Whether the game's engine has the leader rule: today's, and every version from the arc (13) on. */
+const bands = () => engine === NOW || !!engine.ARC;
+const rivalsLine = (p) => { const h = handicaps(p ? p.rivals : "gentle"); return `Rivals are ${h.name}: they ${h.grow}, ${h.you}, ${h.truce}, and then ${h.pile}.`; };
+/** The setup line: a tier's handicaps for the game about to start, always today's rules. Read by the Rivals choice and the live invitation. */
+function rivalsSetup(o) {
+  const h = handicaps(o.rivals, false, RIVALS0), dries = o.style === "ours", ages = !dries && (o.style !== "custom" || !!o.ages);
+  return `${h.name[0].toUpperCase()}${h.name.slice(1)} rivals ${h.grow}, ${h.you}, ${h.truce}, and then ${h.pile}.${dries ? "" : ` ${ages ? "Before Age III they" : "They"} band against any nation holding ${ARC0.lead === 25 ? "a quarter" : `${ARC0.lead}%`} of the land.`}`;
+}
+/** No gifts (ruling 169): stated in both rules sheets. */
+const GIFTS = "No gifts: no move hands strength, land or a card from one nation to another by choice. A truce is kept only between a person and a bot, never between two people.";
 const TRUCE = `Truce: choose a neighbour in the list and offer it a truce. It holds for ${span(PACT.long)}, kept by the rules: neither of you can attack the other, and attacks between you come home whole. One truce at a time, and ${span(PACT.gap)} after one ends before the next. A neighbour holding more than ${PACT.most === 2 ? "twice" : `${PACT.most} times`} your strength will not take one.`;
 const KEYS = "Without a mouse: the move panel lists good places to start, then the empty land, neighbours and coasts you can reach. Choose one with the arrow keys and press the button under the share. Under the button, the attacks under way: call yours back, or answer one against you. Keys: 1 to 0 choose the share, Space pauses, S tells your strength, land and goal, F finds your land.";
 /** The rules sheet for The Ink Dries, read from the same table as the rules. */
@@ -13347,6 +13387,7 @@ const driesRules = (p) => [
   `From ${clockOf(DRIES.from)} the page dries from its edges inward, the land farthest from the middle first, until a tenth is left. Dried land is lost to everyone and no longer counts.`,
   `Win by holding ${DRIES.goal}% of the land still wet, or by being the last one left. Your chip shows your land and the goal. At ${clockOf(DRIES.from + DRIES.span)} the biggest nation wins.`,
   rivalsLine(p),
+  GIFTS,
   ...(!p || p.boats ? [`Boats: where the map has more than one landmass, choose a coast across the water${p ? `, up to ${rangeOf(p, liveBoardFor(p), p.human)} cells of sea or dried land away` : ""}. Landing costs double the cell.`] : []),
   KEYS,
 ];
@@ -13366,12 +13407,13 @@ function rules(p, dries = false) {
     ...(places ? [`Places on the map help whoever holds them. Take the cell to take the place; ${wording().tap} one to read it.`, ...PLACES.map((k) => `${k.name}: ${k.line}`)] : []),
     ...(ages ? [`Three ages. At ${clockOf(at[1])} choose a mark: ${MARKS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. At ${clockOf(at[2])} you get one card to play when you like: ${CARDS.map((k) => `${k.name} (${k.line.toLowerCase().replace(/\.$/, "")})`).join(" or ")}. A choice waits in gold; the game never stops for it.`] : []),
     `Win by holding 80% of the land, or by being the last one left. Your chip shows your land and the goal.${ages ? ` The map can be won only in Age III, from ${clockOf(at[2])}: before then, holding the goal wins nothing yet.` : ""}${ease ? ` From ${clockOf(at[2])} the goal eases a point every ${span(EASE)}, down to ${LOW}%.` : ""}`,
-    `${ages ? "Before Age III, once" : "Once"} a nation holds ${ARC.lead === 25 ? "a quarter" : `${ARC.lead}%`} of the land, the bots beside it band against it: they push at it before anyone else.${ages ? " In Age III it is every nation for itself." : ""}`,
+    ...(bands() ? [`${leadRule(ages)} The leader is marked ♛ on the leaderboard and its card.`] : []),
     "Fronts: where one nation attacks another, chevrons in the attacker's colour march into the defender's land along the border they fight over, bolder for more strength. An attack on you also shows an arrow and the attacker's name and strength. Your own border with each neighbour is a clear line with a plate: your strength against theirs, and a bar for the balance. The one you aim at is gold and says what your share sends. Land you take flashes and counts up; land you lose flashes red.",
     limit ? `If nobody has after ${Math.floor(limit / 120)} minutes${limit % 120 ? ` ${(limit % 120) / 2} seconds` : ""}, the biggest nation wins.` : "There is no time limit.",
     `Land wholly inside one nation, with no sea beside it, soaks into that nation from its edge, up to ${ARC.soak} cells every half second. A landing on the ring breaks the circle.`,
     "If you lose all your land you are out: watch the others play on to the end, or start again.",
     rivalsLine(p),
+    GIFTS,
     ...(p?.building ? [`Cities: ${wording().tap} Build a city, then one of your cells. A city holds more and grows faster; each costs more than the last.`] : []),
     ...(!p || p.boats ? [`Boats: choose a coast across the water, ${p ? `up to ${rangeOf(p, liveBoardFor(p), p.human)} cells of sea away` : "within the map's reach"}. Landing costs double the cell (Indigo: only the cell); boats that cannot pay it lose one cell's price, and the rest come home.`] : []),
     `Your record and titles are kept ${wording().here} only, under Your record in the menu. Nothing there changes a game.`,
@@ -13382,7 +13424,7 @@ function rules(p, dries = false) {
   ];
 }
 
-$x.engineOf = engineOf; $x.useNet = useNet; $x.useInviter = useInviter; $x.useLesson = useLesson; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.slotIn = slotIn; $x.startOf = startOf; $x.frontTo = frontTo; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.rules = rules;
+$x.engineOf = engineOf; $x.useNet = useNet; $x.useInviter = useInviter; $x.useLesson = useLesson; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.slotIn = slotIn; $x.startOf = startOf; $x.frontTo = frontTo; $x.cardLines = cardLines; $x.plays = plays; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.handicaps = handicaps; $x.leadRule = leadRule; $x.rivalsSetup = rivalsSetup; $x.rules = rules;
 return $x; })({});
 $m[78] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -13706,7 +13748,7 @@ const { lineFor, roomsAt } = $m[56];
 const { relayLive } = $m[58];
 const { saveTo } = $m[44];
 const { $, el, sheet, toast } = $m[20];
-const { useInviter, useNet } = $m[72];
+const { rivalsSetup, useInviter, useNet } = $m[72];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { say: spoken, skinned, wording } = $m[43];
 // skins hook: live-play lines that are set straight on the page are said in the current skin's words for An Inch of Ink
@@ -13719,7 +13761,8 @@ const button = (text, cls, go) => { const b = el("button", text, cls); b.type = 
 const closeSheet = () => { if ($("sheet").open) $("sheet").close(); };
 const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
 const STYLE = { classic: "Traditional", ours: "Capo, The Ink Dries", custom: "Custom" }, MAP = { world: "the world map", continents: "a map of continents", islands: "a map of islands" }, RIVAL = { gentle: "gentle", even: "normal", hard: "hard" };
-const about = (o) => `${STYLE[o.style] || "Real time"}${o.style === "ours" ? "" : `, on ${MAP[o.map] || o.map}, ${o.nations} nations`}, ${RIVAL[o.rivals] || o.rivals} rivals.`;
+// the setup line says the rivals' handicaps, read from the rules' own tables (ruling 171)
+const about = (o) => `${STYLE[o.style] || "Real time"}${o.style === "ours" ? "" : `, on ${MAP[o.map] || o.map}, ${o.nations} nations`}. ${RIVAL[o.rivals] ? rivalsSetup(o) : `${o.rivals} rivals.`}`;
 
 let T = null, game = null, wire = null, driver = 0, budget = 0, last = 0, hand = null, shown = "", rooms = null;
 const useNetLine = () => (game ? handle(game).line() : "");
@@ -14187,7 +14230,7 @@ const { hexBoard } = $m[70];
 const { groundOf } = $m[29];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording, skinned } = $m[43];
-const { board: liveBoard, continueText, ending: liveEnding, engineOf: liveEngine, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, time: liveTime, view } = $m[72];
+const { board: liveBoard, continueText, ending: liveEnding, engineOf: liveEngine, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, rivalsSetup, time: liveTime, view } = $m[72];
 const { begun: liveBegun, inchPlay } = $m[77];
 // inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
 const { LESSON } = $m[79];
@@ -14237,7 +14280,7 @@ const table = createTable({
     { key: "live", label: "Clock", normal: false, only: ["custom"], values: [[false, "Turns"], [true, "Real time"]] },
     { key: "map", label: "Map", normal: "world", only: ["classic", "custom"], when: LIVE, values: [["world", "The world"], ["continents", "Continents"], ["islands", "Islands"]] },
     { key: "nations", label: "Nations", normal: 20, only: ["classic", "custom"], when: LIVE, values: [[8, "8"], [12, "12"], [20, "20"], [30, "30"], [50, "50"]] },
-    { key: "rivals", label: "Rivals", normal: "gentle", only: ["classic", "custom", "ours"], when: LIVE, values: [["gentle", "Gentle"], ["even", "Normal"], ["hard", "Hard"]] }, // "even" is the saved name of Normal
+    { key: "rivals", label: "Rivals", normal: "gentle", only: ["classic", "custom", "ours"], when: LIVE, values: [["gentle", "Gentle"], ["even", "Normal"], ["hard", "Hard"]], note: (rivals, style, extra) => rivalsSetup({ ...extra, rivals, style }) }, // "even" is the saved name of Normal; the note says the tier's handicaps (ruling 171)
     { key: "inks", label: "Inks", normal: "chosen", only: ["custom"], when: CUSTOM, values: [["chosen", "You choose yours"], ["drawn", "Drawn for everyone"], ["off", "Off"]] },
     { key: "places", label: "Places", normal: "normal", only: ["custom"], when: CUSTOM, values: [["none", "None"], ["few", "Few"], ["normal", "Normal"], ["many", "Many"]] },
     { key: "ages", label: "Ages and marks", normal: true, only: ["custom"], when: CUSTOM, values: [[true, "On"], [false, "Off"]] },

@@ -20,7 +20,7 @@ import { lineFor, roomsAt } from "./rooms.js";
 import { relayLive } from "./roomlive.js";
 import { saveTo } from "./bridge.js";
 import { $, el, sheet, toast } from "./table.js";
-import { useInviter, useNet } from "./inchlive.js";
+import { rivalsSetup, useInviter, useNet } from "./inchlive.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { say as spoken, skinned, wording } from "./words.js";
 // skins hook: live-play lines that are set straight on the page are said in the current skin's words for An Inch of Ink
@@ -33,7 +33,8 @@ const button = (text, cls, go) => { const b = el("button", text, cls); b.type = 
 const closeSheet = () => { if ($("sheet").open) $("sheet").close(); };
 const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
 const STYLE = { classic: "Traditional", ours: "Capo, The Ink Dries", custom: "Custom" }, MAP = { world: "the world map", continents: "a map of continents", islands: "a map of islands" }, RIVAL = { gentle: "gentle", even: "normal", hard: "hard" };
-const about = (o) => `${STYLE[o.style] || "Real time"}${o.style === "ours" ? "" : `, on ${MAP[o.map] || o.map}, ${o.nations} nations`}, ${RIVAL[o.rivals] || o.rivals} rivals.`;
+// the setup line says the rivals' handicaps, read from the rules' own tables (ruling 171)
+const about = (o) => `${STYLE[o.style] || "Real time"}${o.style === "ours" ? "" : `, on ${MAP[o.map] || o.map}, ${o.nations} nations`}. ${RIVAL[o.rivals] ? rivalsSetup(o) : `${o.rivals} rivals.`}`;
 
 let T = null, game = null, wire = null, driver = 0, budget = 0, last = 0, hand = null, shown = "", rooms = null;
 const useNetLine = () => (game ? handle(game).line() : "");

@@ -21,8 +21,9 @@
 #live-go { width: 100%; margin-bottom: var(--sp-2); white-space: normal }
 #live-ink { width: 100%; margin-bottom: var(--sp-2); text-align: left }
 #live .speed { margin: var(--sp-2) 0 0; justify-content: flex-start } #live .speed .pick button { min-width: 52px; padding: 0 8px }
-#leaders { grid-template-columns: 1fr 1fr; gap: 4px } #leaders li { display: block } #leaders button { width: 100%; min-height: var(--tap); padding: 4px 8px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 6px; text-align: left; font: inherit }
+#leaders { grid-template-columns: 1fr 1fr; gap: 4px } #leaders li { display: block } #leaders button { width: 100%; min-height: var(--tap); padding: 4px 8px; display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; column-gap: 6px; text-align: left; font: inherit }
 #leaders button b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700 } #leaders li.me b { color: var(--accent-hi) }
+#leaders button > span:not(.lead) { grid-row: 1; grid-column: 4 } #leaders .lead { grid-row: 1; grid-column: 3; font-size: 15px; line-height: 1; color: var(--accent-hi) } #leaders .lead[hidden] { display: none }
 #leaders button small { grid-column: 1 / -1; color: var(--text-3); font-size: 12px; line-height: 1.2 } #leaders small:empty { display: none }
 #leaders .dot, .inks .dot, #live .list .dot { box-shadow: 0 0 0 1px rgba(246, 240, 224, .85), 0 0 0 2px rgba(0, 0, 0, .5) } #leaders .ink { width: 8px; height: 8px; margin-right: 5px }
 .inks { flex-direction: column; flex-wrap: nowrap } .inks small { flex-basis: 100% }
