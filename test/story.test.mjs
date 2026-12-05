@@ -44,7 +44,8 @@ test("a reply for another turn is not read", () => {
 test("events outside the turn, off the map, or crossing the hard line are dropped with a reason", () => {
   const r = read([`TURN: ${code}`, "EVENT: 2027-02-01 | PER | Too late for this turn, after its last day.", "EVENT: 2026-12-05 | XXX | Somewhere not on the map does something.", "EVENT: 2026-12-06 | PER | Lima is calm and the markets are steady."].join("\n"));
   assert.equal(r.events.length, 1);
-  assert.equal(r.dropped.length, 2);
+  assert.equal(r.dropped.length, 3, "two lines, and the fallback's note: one narrator line is too few, so the gazette tells the turn");
+  assert.equal(r.thin, true);
 });
 
 test("dates in words", () => {

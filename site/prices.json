@@ -1,0 +1,34 @@
+{
+ "format": "capo-prices",
+ "v": 1,
+ "about": "What each service charges for the models Capo offers, in US dollars a million tokens: in (input), cached (input read from the service's cache), write (input written to it, where the service charges for that), out (output). Each row was read from the page it names on the day it names (decision 9: the owner checks this table before each release). A row older than ninety days says it may be out of date; a model with no row shows no price. The player may enter their own price for a model on the AI desk. Servers on the player's own computer cost nothing and need no row.",
+ "checked": "2026-12-05",
+ "rows": [
+  { "service": "openai", "model": "gpt-5-mini", "in": 0.25, "cached": 0.025, "out": 2.0, "checked": "2026-12-05", "page": "https://developers.openai.com/api/docs/pricing", "note": "Standard tier" },
+  { "service": "openai", "model": "gpt-4.1-mini", "in": 0.4, "cached": 0.1, "out": 1.6, "checked": "2026-12-05", "page": "https://developers.openai.com/api/docs/pricing", "note": "Standard tier" },
+  { "service": "openai", "model": "gpt-5", "in": 1.25, "cached": 0.125, "out": 10.0, "checked": "2026-12-05", "page": "https://developers.openai.com/api/docs/pricing", "note": "Standard tier" },
+  { "service": "anthropic", "model": "claude-haiku-4-5", "in": 1.0, "cached": 0.1, "write": 1.25, "out": 5.0, "checked": "2026-12-05", "page": "https://platform.claude.com/docs/en/about-claude/pricing", "note": "write is the five-minute cache" },
+  { "service": "anthropic", "model": "claude-sonnet-4-5", "in": 3.0, "cached": 0.3, "write": 3.75, "out": 15.0, "checked": "2026-12-05", "page": "https://platform.claude.com/docs/en/about-claude/pricing", "note": "the page marks this model retired on Anthropic's own service" },
+  { "service": "anthropic", "model": "claude-opus-4-5", "in": 5.0, "cached": 0.5, "write": 6.25, "out": 25.0, "checked": "2026-12-05", "page": "https://platform.claude.com/docs/en/about-claude/pricing", "note": "write is the five-minute cache" },
+  { "service": "gemini", "model": "gemini-3.8-flash", "in": 0.75, "cached": 0.075, "out": 3.75, "checked": "2026-12-05", "until": "2026-12-31", "page": "https://aistudio.google.com/docs/pricing", "note": "paid tier, the price until the end of 2026" },
+  { "service": "gemini", "model": "gemini-3.8-flash", "in": 1.5, "cached": 0.15, "out": 7.5, "checked": "2026-12-05", "from": "2027-01-01", "page": "https://aistudio.google.com/docs/pricing", "note": "paid tier, the price from 1 January 2027" },
+  { "service": "deepseek", "model": "deepseek-flash", "in": 0.3, "cached": 0.006, "out": 1.2, "checked": "2026-12-05", "page": "https://api-docs.deepseek.com/quick_start/pricing", "note": "the peak-hours price; off-peak hours cost half" },
+  { "service": "groq", "model": "openai/gpt-oss-120b", "in": 0.33, "cached": 0.165, "out": 0.71, "checked": "2026-12-05", "page": "https://console.groq.com/docs/models", "note": "cached input at half price, from console.groq.com/docs/prompt-caching" },
+  { "service": "mistral", "model": "mistral-small-latest", "in": 0.15, "out": 0.6, "checked": "2026-12-05", "page": "https://docs.mistral.ai/inference/pricing", "note": "Mistral Small 4's price; the page does not say which model -latest names" },
+  { "service": "mistral", "model": "mistral-large-latest", "in": 0.7, "cached": 0.07, "out": 2.1, "checked": "2026-12-05", "page": "https://docs.mistral.ai/inference/pricing", "note": "Mistral Large 4's price; the page does not say which model -latest names" }
+ ],
+ "unpriced": [
+  { "service": "groq", "models": ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"], "checked": "2026-12-05", "page": "https://console.groq.com/docs/models", "why": "the page lists no price for them (it says to contact sales)" },
+  { "service": "openrouter", "models": ["openrouter/free", "openrouter/auto", "meta-llama/llama-3.3-70b-instruct:free"], "checked": "2026-12-05", "page": "https://openrouter.ai/pricing", "why": "auto charges whichever model answers; the page gives no price for the free models" },
+  { "service": "together", "models": ["meta-llama/Llama-3.3-70B-Instruct-Turbo"], "checked": "2026-12-05", "page": "https://www.together.ai/pricing", "why": "the pricing page and the serverless model list name no price for it" },
+  { "service": "cerebras", "models": ["llama-3.3-70b", "gpt-oss-120b"], "checked": "2026-12-05", "page": "https://www.cerebras.ai/pricing", "why": "the page showed no figures for the pay-as-you-go tier" }
+ ],
+ "caching": [
+  { "service": "openai", "how": "automatic for a repeated start of at least 1,024 tokens; reported as prompt_tokens_details.cached_tokens", "checked": "2026-12-05", "page": "https://developers.openai.com/api/docs/guides/prompt-caching" },
+  { "service": "anthropic", "how": "only up to a cache_control mark on a content block (Capo marks the end of the turn prompt's fixed part); at least 4,096 tokens for Haiku 4.5 and Opus 4.5; reads at a tenth of the input price, five-minute writes at 1.25 times; reported as cache_read_input_tokens and cache_creation_input_tokens", "checked": "2026-12-05", "page": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching" },
+  { "service": "gemini", "how": "implicit caching, automatic on Gemini 2.5 and newer, from 4,096 tokens on Gemini 3 models; reported as cachedContentTokenCount", "checked": "2026-12-05", "page": "https://aistudio.google.com/docs/caching" },
+  { "service": "deepseek", "how": "automatic for every request; reported as prompt_cache_hit_tokens", "checked": "2026-12-05", "page": "https://api-docs.deepseek.com/guides/kv_cache" },
+  { "service": "groq", "how": "automatic on the GPT-OSS models, at half price; reported as prompt_tokens_details.cached_tokens", "checked": "2026-12-05", "page": "https://console.groq.com/docs/prompt-caching" },
+  { "service": "openrouter", "how": "automatic for OpenAI, DeepSeek and Gemini 2.5 models; Claude and Gemini models take the same cache_control mark (Capo adds it); reported as prompt_tokens_details.cached_tokens", "checked": "2026-12-05", "page": "https://openrouter.ai/docs/features/prompt-caching" }
+ ]
+}

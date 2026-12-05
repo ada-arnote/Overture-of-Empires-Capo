@@ -78,7 +78,7 @@ test("each outcome: answered, mended, refused, fell back to the rules and failed
 
 test("an entry keeps only its own fields and fixed words: no prompt, reply or key gets in", () => {
   const e = entryOf({ turn: 2, task: "chat", service: "openrouter", model: FAKE + " " + PROMPT, size: 9, tokensIn: 5, tokensOut: 1, ms: 20, outcome: "ok", why: [PROMPT, "too many requests", FAKE], prompt: PROMPT, key: FAKE, reply: "the reply" });
-  assert.deepEqual(Object.keys(e).sort(), ["at", "cost", "estimated", "model", "ms", "outcome", "service", "size", "task", "tokensIn", "tokensOut", "turn", "why"]);
+  assert.deepEqual(Object.keys(e).sort(), ["at", "cached", "cost", "estimated", "model", "ms", "outcome", "service", "size", "task", "tokensIn", "tokensOut", "turn", "why"]);
   assert.equal(e.model, "", "a model name with spaces is not a model name");
   assert.equal(e.why, "too many requests");
   clean(JSON.stringify(e));

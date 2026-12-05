@@ -6,7 +6,7 @@
 // cannot send a key anywhere else. Every error text has the key taken out (scrub, from site/ai.js).
 // site/ai.js and src/story/wire.js import cleanly in Node (no page is touched when they load), so the presets, the
 // request shapes and the error words are the website's own, not copies.
-import { readFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { BUDGET, PRESETS, allowance, baseOf, cachedOf, explain, scrub } from "../site/ai.js";
 import { SHAPES, splitEvents } from "../src/story/wire.js";
@@ -45,12 +45,23 @@ export function hereAddress(preset, base) {
 }
 
 export const LOG_MAX = 400; // calls kept one by one, for the cost panel: today's and yesterday's
+/**
+ * The recording switch (ruling 183 (2)): the page turns it on for a route, and while it is on each ask carries
+ * opts.record { game, turn }. The shell then appends the prompt and the reply, one JSON line a call, to
+ * <data folder>/recordings/capo-<game>.jsonl. Off by default; never a key (the reply is scrubbed); never sent anywhere.
+ */
+export const RECORDINGS = "recordings";
+const recordOf = (r) => {
+  if (r == null || r === false) return null;
+  if (!plainObject(r) || typeof r.game !== "string" || !/^[A-Za-z0-9-]{1,40}$/.test(r.game) || (r.turn != null && !(Number.isInteger(r.turn) && r.turn >= 0 && r.turn < 1e6))) refuse("bad record");
+  return { game: r.game, turn: r.turn ?? 0 };
+};
 const DAYS_KEPT = 60; // days of totals by task
 
 /** root: the data folder (absolute). keys: createKeys(...). fetch: Node's fetch. now: a clock, for tests. */
 export function createAi({ root, keys, fetch, now = Date.now }) {
   if (typeof root !== "string" || !path.isAbsolute(root)) throw new Error("ai root must be an absolute path");
-  const file = path.join(root, "ai.json");
+  const file = path.join(root, "ai.json"), recordings = path.join(root, RECORDINGS);
   const live = new Map(); // askId -> AbortController
   let state = null, queue = Promise.resolve(), n = 0;
   const session = `s${now().toString(36)}`; // this run of the app: the cost panel shows its calls apart
@@ -99,6 +110,14 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
     for (const d of Object.keys(state.days).sort().slice(0, -DAYS_KEPT)) delete state.days[d];
     await save();
   }
+  /** One recorded call, appended to the game's file under recordings. The key is never in it: the reply is scrubbed. */
+  async function keepRecord(e) {
+    const key = await keys.reveal(e.preset).catch(() => "");
+    const line = JSON.stringify({ ...e, ...(e.reply != null && { reply: scrub(e.reply, key) }), ...(e.args != null && { args: scrub(e.args, key) }) });
+    await mkdir(recordings, { recursive: true });
+    await appendFile(path.join(recordings, `capo-${e.game}.jsonl`), `${line}\n`, "utf8");
+  }
+
   /**
    * The cost panel's counts (bridge.ai.usage): every call today and yesterday, and totals by day and task.
    * Counts, presets, model names, times and result kinds only: never a key, a prompt or a reply.
@@ -111,7 +130,8 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
   /**
    * One prompt to the route's preset. route: { preset, model?, think? }.
    * opts: { kind?, askId?, system?, tool? (a structured reply's form), loose? (no reply allowance), stream?,
-   * unasked? (true: a call nobody asked for, marked so in the log) }.
+   * unasked? (true: a call nobody asked for, marked so in the log), record? ({ game, turn }: the recording switch is on,
+   * so the prompt and the reply are appended to the game's file under recordings) }.
    * onPart({ text, args, thinking }) is the shell's own (main.js), never the page's: it hears a streamed reply as it comes.
    * Returns { text, args?, end, usage: { in, out, cached }, model, ms } or { error, kind, wait? } (wait: ms the service
    * asked for before a retry). The page retries, as on the web. Bad arguments are refused (thrown).
@@ -128,7 +148,7 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
     if (route.model != null && (typeof route.model !== "string" || route.model.length > MAX_MODEL || /[\0-\x1f]/.test(route.model))) refuse("bad model");
     if (opts.askId != null && (typeof opts.askId !== "string" || !ID.test(opts.askId))) refuse("bad ask id");
     if (opts.askId != null && live.has(opts.askId)) refuse("ask id in use");
-    const kind = Object.hasOwn(BUDGET, opts.kind ?? "") ? opts.kind : "turn", tool = toolFrom(opts.tool), stream = opts.stream === true && typeof onPart === "function";
+    const kind = Object.hasOwn(BUDGET, opts.kind ?? "") ? opts.kind : "turn", tool = toolFrom(opts.tool), stream = opts.stream === true && typeof onPart === "function", rec = recordOf(opts.record);
     const model = route.model?.trim() || p.models[0] || "", unasked = opts.unasked === true;
     const t0 = now();
     let tried = false; // true once the call reaches for the service: only then is it logged
@@ -136,6 +156,8 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
     if (tried) {
       const u = out.usage || { in: 0, out: 0, cached: 0 };
       await record({ at: t0, s: session, kind, preset: p.id, model, in: u.in, out: u.out, cached: u.cached, ms: Math.max(0, now() - t0), result: out.error ? out.kind : "ok", ...(unasked && { unasked: true }) }).catch(() => {});
+      // the recording switch: the prompt and what came back, kept for the player in their own data folder
+      if (rec) await keepRecord({ at: t0, game: rec.game, turn: rec.turn, kind, preset: p.id, model, system, prompt, ...(out.error ? { error: out.kind } : { reply: out.text, ...(out.args ? { args: out.args } : {}), usage: out.usage }) }).catch(() => {});
     }
     return out;
     async function reach() {
@@ -175,7 +197,7 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
           const x = explain(res.status, said, { p, key, model, code: e?.code || e?.type || e?.status || "" });
           return fail(x.kind, x.message, Math.min(60, Number(res.headers.get("retry-after")) || 0) * 1000);
         }
-        const a = { text: "", args: "", thinking: 0, end: "", sent: 0, got: 0 };
+        const a = { text: "", args: "", thinking: 0, end: "", sent: 0, got: 0, written: 0 };
         let cached = 0, named = "", told = 0;
         const read = (d) => {
           shape.take(d, a);
@@ -206,7 +228,7 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
         }
         if (a.end === "filter") return fail("filter", `${p.name}'s safety filter stopped the reply. Ask again, or choose another model or service.`);
         if (kind !== "check" && !a.text.trim() && !a.args.trim()) return a.end === "length" ? fail("cut", "The model spent its whole allowance before writing, as thinking models do. Ask again as a thinking model.") : fail("empty", `${p.name} sent no text back.`);
-        const use = { in: Number(a.sent) || Math.ceil((prompt.length + system.length) / 4), out: Number(a.got) || Math.ceil((a.text || a.args).length / 4), cached: Number(cached) || 0 };
+        const use = { in: Number(a.sent) || Math.ceil((prompt.length + system.length) / 4), out: Number(a.got) || Math.ceil((a.text || a.args).length / 4), cached: Number(cached) || 0, ...(Number(a.written) > 0 && { written: Number(a.written) }) };
         await count(p.id, use);
         const est = { in: !Number(a.sent), out: !Number(a.got) }; // which counts are the estimate, for the game's AI log
         return { text: a.text, ...(tool && { args: a.args }), end: a.end, usage: use, ...((est.in || est.out) && { est }), model: named || model, ms: now() - t0 };
@@ -261,5 +283,5 @@ export function createAi({ root, keys, fetch, now = Date.now }) {
     return { ok: true };
   }
 
-  return Object.freeze({ ask, cancel, setAddress, models, usage, calls, file });
+  return Object.freeze({ ask, cancel, setAddress, models, usage, calls, file, recordings });
 }

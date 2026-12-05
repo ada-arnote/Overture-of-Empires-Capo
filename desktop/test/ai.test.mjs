@@ -52,7 +52,7 @@ test("Anthropic and Gemini presets get their own shapes and key headers", async 
   assert.equal(calls[0].headers.Authorization, undefined);
   assert.equal(calls[0].body.model, "claude-haiku-4-5");
   assert.equal(calls[0].body.system, "Be brief.");
-  assert.deepEqual(a.usage, { in: 9, out: 2, cached: 5 });
+  assert.deepEqual(a.usage, { in: 14, out: 2, cached: 5 }, "the input in all: 9 after the cache mark and 5 read from the cache (plan 2.6)");
   assert.equal(a.text, "Aye.");
   const g = await ai.ask({ preset: "gemini" }, "Hail");
   assert.equal(calls[1].url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent");

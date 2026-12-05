@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { newWorldGame, readWorldReply, turnCode } from "../src/story/turn.js";
+import { THIN, newWorldGame, readWorldReply, turnCode } from "../src/story/turn.js";
 import { remember } from "../src/story/events.js";
 import { settlePromises } from "../src/story/promises.js";
 import { clausesOf, statesIn } from "../src/story/recordcheck.js";
@@ -26,6 +26,7 @@ function game() {
   settlePromises(g, [], g.date, geo(g));
   g.wars = [{ pair: "BOL|CHL", since: "2026-06-01" }];
   g.treaties = [{ pair: "BRA|PER", kind: "trade", since: "2025-01-01" }];
+  g.held = { "CHL-1": ["BOL", "2027-01"] }; // story rules 13's shape (plan 1.2): held, not annexed
   return g;
 }
 const G = game();
@@ -41,7 +42,7 @@ test("clauses: a line splits at stops, semicolons, but and yet", () => {
 });
 
 test("the plan's two light tests: both left out now, as both passed before", () => {
-  assert.deepEqual(readLine("PER", "The late Ana Ruiz was mourned as Ana Ruiz signed the decree."), { kept: false, why: "dead", dropped: ['a line left out because it names Ana Ruiz, who has died (died in 2027): "The late Ana Ruiz was mourned as Ana Ruiz signed the decree."'] });
+  assert.deepEqual(readLine("PER", "The late Ana Ruiz was mourned as Ana Ruiz signed the decree."), { kept: false, why: "dead", dropped: ['a line left out because it names Ana Ruiz, who has died (died in 2027): "The late Ana Ruiz was mourned as Ana Ruiz signed the decree."', THIN] });
   const r = readLine("PER", "Peru would never break its pact, yet its army crossed into Chile.");
   assert.equal(r.why, "pact");
   assert.match(r.dropped[0], /tells of war between (?:Peru and Chile|Chile and Peru), who are bound by a pact of non-aggression/);
