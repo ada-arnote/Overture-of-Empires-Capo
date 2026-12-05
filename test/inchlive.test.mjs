@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { DEALT, Refusal, chance, createMatch, openSave, seedState } from "../src/core/index.js";
 import { DELAY, SUM, TICK, createLockstep, quickSum } from "../src/core/lockstep.js";
 import { inch, liveBoardFor } from "../src/games/inch/rules.js";
-import { NONE, RIVALS, liveAllows, liveMoves, liveMovesOf, pactOn, person } from "../src/games/inch/live.js";
+import { NONE, RIVALS, leaderOf, liveAllows, liveMoves, liveMovesOf, pactOn, person } from "../src/games/inch/live.js";
 import { SCRIPTS, scripted } from "./fixtures/inchscript.js";
 
 const TWO = { style: "custom", live: true, nations: 8, map: "continents", rivals: "even", people: 2 };
@@ -266,4 +266,55 @@ test("lockstep: a quick sum tells games apart and is quick", () => {
   for (let i = 0; i < 20; i++) quickSum(c);
   assert.ok((performance.now() - t0) / 20 < 15, "well under a frame");
   assert.notEqual(NONE, 0);
+});
+
+// ---- the bots' handicaps and the leader, on screen (rulings 169 and 171; display only) ----
+// the page's words come from site/inchlive.js, loaded here with the little of a browser it touches on import
+async function page() {
+  globalThis.addEventListener ??= () => {};
+  globalThis.document ??= { addEventListener() {}, createElement: () => ({ style: {}, setAttribute() {}, append() {} }), querySelector: () => null, getElementById: () => null };
+  globalThis.localStorage ??= { getItem: () => null, setItem() {} };
+  return import("../site/inchlive.js");
+}
+const WORD = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen"];
+
+test("handicaps: the setup line and the rules sheet say every tier's numbers from RIVALS, and follow a changed table", async () => {
+  const { handicaps, rivalsSetup, rules } = await page();
+  for (const k of Object.keys(RIVALS)) {
+    const t = RIVALS[k], line = rivalsSetup({ style: "classic", rivals: k });
+    if (t.grow !== 10) assert.match(line, new RegExp(`grow ${WORD[t.grow]} tenths as fast as you`), k);
+    if (t.you !== 10) assert.match(line, new RegExp(`see you as ${WORD[t.you]} tenths of your real strength`), k);
+    assert.match(line, t.pile === 1 ? /only one attacks you at a time/ : new RegExp(`no more than ${t.pile} attack you at once`), k);
+    assert.match(line, /Before Age III they band against any nation holding a quarter of the land/, k);
+    const sheet = rules({ ...two(`r${k}`, { rivals: k }).position }).join("\n");
+    assert.ok(sheet.includes(`they ${handicaps(k).grow}, ${handicaps(k).you}`), `${k}: the rules sheet`);
+  }
+  assert.doesNotMatch(rivalsSetup({ style: "ours", rivals: "even" }), /band against/, "The Ink Dries has no leader");
+  assert.match(rivalsSetup({ style: "custom", rivals: "even", ages: false }), /They band against/, "without ages, all game");
+  const other = { even: { ...RIVALS.even, grow: 7, you: 14 } }, h = handicaps("even", false, other);
+  assert.equal(h.grow, "grow seven tenths as fast as you");
+  assert.match(h.you, /fourteen tenths of your real strength/);
+  const sheet = rules(two("gifts").position).join("\n");
+  assert.match(sheet, /No gifts: no move hands strength, land or a card/);
+  assert.match(sheet, /see it as only six tenths of its real strength/, "the leader rule says how the bots see the leader (ARC.mob)");
+});
+
+test("cards: every bot says its tier and temper, a person grows at the full rate, and the leader alone carries the mark", async () => {
+  const { cardLines } = await page();
+  const m = createMatch(inch, { seed: "lead", options: { style: "classic", map: "continents", nations: 8, rivals: "hard" } }), b = liveBoardFor(m.position);
+  m.play(liveMoves(m.position, b)[0]);
+  m.play({ do: "tick", n: 4 });
+  const p = structuredClone(m.position);
+  assert.equal(leaderOf(p), NONE, "nobody leads at the start");
+  for (let s = 1; s < p.land.length; s++) {
+    const lines = cardLines(p, s).join(" ");
+    assert.match(lines, new RegExp(`How this hard rival plays: it grows ${WORD[RIVALS.hard.grow]} tenths as fast as you`), `seat ${s}`);
+    assert.match(lines, p.temper[s] > 2 ? /^.*Fierce: it attacks once it holds/ : /Calm: it attacks once it holds/, `seat ${s}`);
+    assert.doesNotMatch(lines, /♛/);
+  }
+  assert.match(cardLines(p, p.human)[0], /You grow at the full rate/);
+  p.land[3] = Math.ceil((p.total * 30) / 100); // a fixture position: seat 3 holds 30% of the land
+  assert.equal(leaderOf(p), 3);
+  for (let s = 0; s < p.land.length; s++) assert.equal(cardLines(p, s)[0].startsWith("♛ Leader:"), s === 3, `seat ${s}`);
+  assert.match(cardLines(p, 3)[0], /push at it first and see it as six tenths of its real strength, until Age III/);
 });
