@@ -4,6 +4,8 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- **Capo, the AI's turn prompt keeps its memory (plan 2.2; no rules version):** the prompt's limit is now the 8,000-token target (32,000 characters, never above the 40,000 ceiling) instead of 14,000 characters, so no built-in scenario trims anything at turn 50. A route marked "Small model" on the AI desk keeps 14,000. A prompt over its limit gives up its memory one line at a time: the oldest era lines, then people beyond the council, chats and pinned (the longest unseen first), then threads beyond the four most recent; never the rules, moves, facts, receipt or actions. The turn's Left out says so ("memory trimmed to fit: 3 era lines"). A ninth EVENT line is skipped with one note, and the PERSON, NEWS, SUMMARY, THREAD and IF lines after it are still read. `tools/prompt-bench.mjs` reports what each scenario's last prompt kept, and takes `--small` and `--limit`.
+
 ## v0.14.0 (2026-12-04): the originals' own games in Traditional, the Ages on a clock, and an Inch of Ink you can read
 
 Play Grain and Glass on corners and edges, Brass and Banners on a world of 42 provinces, the Margins of Trust land game and An Inch of Ink's plain game in Traditional; race the Ages on a clock in An Inch of Ink and read its map at a glance; and meet the originals' own words under the Traditional skin.

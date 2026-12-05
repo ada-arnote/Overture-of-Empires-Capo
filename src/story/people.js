@@ -37,11 +37,15 @@ function fixed(g) {
 }
 const line = (p) => `${p.name}${p.role ? `, ${p.role}` : ""}${p.country ? ` (${p.country})` : ""}${p.line ? `: ${p.line}` : ""}`;
 
-/** The people a prompt carries, as lines: at most twelve. With rest false, only those never trimmed. */
+/**
+ * The people a prompt carries, as lines: at most twelve. With rest false, only those never trimmed. A number leaves out
+ * that many of the others, the longest unseen first, so a prompt gives them up one at a time.
+ */
 export function peopleLines(g, rest = true) {
-  const out = fixed(g);
-  if (rest) for (const p of (g.people || []).filter((x) => !x.pin).sort((a, b) => b.seen - a.seen)) if (out.length < PEOPLE.sent && !out.some((x) => same(x.name, p.name))) out.push({ name: p.name, text: clip(line(p), PEOPLE.line) });
-  return out.map((p) => `- ${p.text}`);
+  const out = fixed(g), fixedN = out.length;
+  if (rest !== false) for (const p of (g.people || []).filter((x) => !x.pin).sort((a, b) => b.seen - a.seen)) if (out.length < PEOPLE.sent && !out.some((x) => same(x.name, p.name))) out.push({ name: p.name, text: clip(line(p), PEOPLE.line) });
+  const drop = rest === true || rest === false ? 0 : Math.max(0, Math.floor(Number(rest) || 0));
+  return out.slice(0, Math.max(fixedN, out.length - drop)).map((p) => `- ${p.text}`);
 }
 
 /** Pin or unpin someone the game holds. Returns "" when done, or why not, in plain words. */
@@ -131,8 +135,8 @@ export function noteThreads(g, entry, reply = []) {
   return lines;
 }
 
-/** Open threads as prompt lines, the most recently touched first: at most six. */
-export const threadLines = (g) => (g.threads || []).slice().sort((a, b) => b.t - a.t).slice(0, THREADS.open).map((th) => `- ${th.title}: ${th.state} (open since turn ${th.t0})`);
+/** Open threads as prompt lines, the most recently touched first: at most six, or `most`. */
+export const threadLines = (g, most = THREADS.open) => (g.threads || []).slice().sort((a, b) => b.t - a.t).slice(0, Math.min(THREADS.open, most)).map((th) => `- ${th.title}: ${th.state} (open since turn ${th.t0})`);
 
 // a status from a save; a game saved under rules 10 or before told it only in the role, which is read once here
 const statusOf = (p) => { const st = GONE.includes(p.status) ? p.status : /^the late /i.test(p.role || "") ? "dead" : /^former /i.test(p.role || "") ? "retired" : ""; return st ? { status: st } : {}; };

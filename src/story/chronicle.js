@@ -75,12 +75,14 @@ const line = (facts, told, n) => clip([facts, told].filter(Boolean).join(". "), 
 /**
  * The chronicle as prompt lines, oldest first: eras, then older turns, then the last three turns told more fully.
  * Never more than four eras and nine turns, each clipped, whatever the length of the game. With eras false the era
- * lines are left out: they are the first thing a prompt that has grown too long gives up.
+ * lines are left out: they are the first thing a prompt that has grown too long gives up. A number leaves out that
+ * many of the oldest era lines, so a prompt gives them up one at a time.
  */
 export function chronicleLines(g, name, eras = true) {
   const c = g.chron || { eras: [], turns: [] }, cut = Math.max(0, c.turns.length - KEEP.recent);
+  const skip = eras === true ? 0 : eras === false ? c.eras.length : Math.max(0, Math.floor(Number(eras) || 0));
   return [
-    ...(eras ? c.eras : []).map((e) => `- ${e.from.slice(0, 7)} to ${e.to.slice(0, 7)}, turns ${e.t0} to ${e.t1}: ${line(factWords(e.f, name), [...new Set(e.s)].filter(Boolean).join(" ... "), KEEP.era)}`),
+    ...c.eras.slice(skip).map((e) => `- ${e.from.slice(0, 7)} to ${e.to.slice(0, 7)}, turns ${e.t0} to ${e.t1}: ${line(factWords(e.f, name), [...new Set(e.s)].filter(Boolean).join(" ... "), KEEP.era)}`),
     ...c.turns.map((t, i) => `- ${t.from} to ${t.to}: ${line(factWords(t.f, name), t.s, i < cut ? KEEP.line : KEEP.told) || "no summary"}`),
   ];
 }

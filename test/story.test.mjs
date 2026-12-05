@@ -544,16 +544,22 @@ test("the prompt bar with people and threads full, and the fixed order in which 
   assert.ok(Math.abs(pct) <= 10, `turn 50 is ${pct} percent larger than turn 10`);
   assert.equal(peopleLines(g).length, 12);
   assert.equal(threadLines(g).length, 6);
-  // too long: era lines go first, then people beyond those never trimmed, then threads; nothing else, ever
-  const at = (limit) => worldPrompt(g, world4(g, { limit }), ["Hold the line."], "2099-01-01"), p0 = at(0), p1 = at(p0.length - 1), p2 = at(p1.length - 1), p3 = at(p2.length - 1);
-  assert.match(p0, /turns 1 to /);
-  assert.doesNotMatch(p1, /turns 1 to /);
-  assert.match(p1, /Envoy Number60/);
-  assert.doesNotMatch(p2, /Envoy Number60/);
-  assert.match(p2, /- Iva Rojas[^\n]*\n- Minister Number1, a clerk/, "the council and the pinned stay");
-  assert.match(p2, /The matter of the river/);
-  assert.match(p3, /THREADS \(matters still open in the story\)\n- none yet/);
-  assert.equal(at(1), p3, "and no further");
+  // too long (plan 2.2): the oldest era lines go first, one at a time; then people beyond those never trimmed, the
+  // longest unseen first; then threads beyond the four most recent; nothing else, ever
+  const at = (limit) => worldPrompt(g, world4(g, { limit }), ["Hold the line."], "2099-01-01"), p0 = at(0), p1 = at(p0.length - 1);
+  const eras = chronicleLines(g, name4).filter((l) => / turns \d+ to \d+:/.test(l)), rest = peopleLines(g).slice(peopleLines(g, false).length);
+  assert.ok(eras.length >= 2 && rest.length >= 2, `${eras.length} eras, ${rest.length} others`);
+  assert.ok(p0.includes(eras[0]));
+  assert.ok(!p1.includes(eras[0]) && p1.includes(eras[1]), "only the oldest era line goes first");
+  let p = p1; while (eras.some((e) => p.includes(e))) p = at(p.length - 1);
+  assert.ok(p.includes(rest.at(-1)) && p.includes(rest[0]), "all era lines go before any person");
+  p = at(p.length - 1);
+  assert.ok(!p.includes(rest.at(-1)) && p.includes(rest.at(-2)), "the longest unseen goes first");
+  const p3 = at(1);
+  assert.doesNotMatch(p3, /Envoy Number60/);
+  assert.match(p3, /- Iva Rojas[^\n]*\n- Minister Number1, a clerk/, "the council and the pinned stay");
+  assert.equal(p3.split("THREADS (matters still open in the story)\n")[1].split("\n\n")[0].split("\n").length, 4, "the four most recent threads stay");
+  assert.equal(at(2), p3, "and no further");
   for (const part of ["RULES FOR YOU", "\nMOVES\n", "RECEIPT (what the rules decided last turn)", "1. Hold the line.", "- Iva Rojas", "Turn 60."]) assert.ok(p3.includes(part), part);
 });
 
