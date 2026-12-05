@@ -35,7 +35,7 @@ export const LETTERS_OFF = "Letter keys can be turned off in each game's Setting
 
 /** Each game's own keys, grouped by game, in Home's order. From each game's keys() and its own Keys line in the rules. */
 export const GAME_KEYS = [
-  { key: "banners", name: "Brass and Banners", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["R", "Roll once"], ["Plus and minus", "Change how many"], ["E, twice", "End the turn"], ["Escape", "Let go"], ["U", "Take back"]] },
+  { key: "banners", name: "Brass and Banners", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["R", "Roll once"], ["Plus and minus", "Change how many"], ["E, twice", "End the turn"], ["L", "Every roll of the game"], ["Escape", "Let go"], ["U", "Take back"]] },
   { key: "fable", name: "The Island Fable", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["E, twice", "End the turn"], ["Escape", "Let go"], ["U", "Take back"]] },
   { key: "glass", name: "Grain and Glass", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["T", "Trade"], ["L", "Show the rolls"], ["E, twice", "End the turn"], ["U", "Take back"]] },
   { key: "inch", name: "An Inch of Ink", keys: [["Tab and arrows", "Choose where"], ["1, 2, 3 or 4", "Choose how much, in turns"], ["Enter", "Pour"], ["W", "Wait"], ["U", "Take back"], ["1 to 0", "Choose the share, in real time"], ["Space", "Pause, in real time"], ["S", "Say your strength, land and goal, in real time"], ["F", "Find your land, in real time"]] },

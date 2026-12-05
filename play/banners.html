@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+/pMOrhAayNC9uVuo4/ymMy87eoFiEF43Kq2AWgFkXA='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aSTIDfSzGaoq6gfz+JnLKAGwwDK3vISuLgXVmPPyYoI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Brass and Banners · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3635,14 +3635,64 @@ const banners = {
 
 $x.NONE = NONE; $x.HAND = HAND; $x.FORT = FORT; $x.SWITCHES = SWITCHES; $x.BAG = BAG; $x.EXPANSIONS = EXPANSIONS; $x.boardOf = boardOf; $x.cellsOf = cellsOf; $x.landOf = landOf; $x.goalOf = goalOf; $x.nameOf = nameOf; $x.suitOf = suitOf; $x.stands = stands; $x.nearOf = nearOf; $x.wholeOf = wholeOf; $x.muster = muster; $x.gain = gain; $x.terms = terms; $x.odds = odds; $x.toll = toll; $x.setsOf = setsOf; $x.setWorth = setWorth; $x.reached = reached; $x.capsToWin = capsToWin; $x.capsHeld = capsHeld; $x.SAFETY = SAFETY; $x.amounts = amounts; $x.banners = banners;
 return $x; })({});
+$m[23] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The leader of Brass and Banners (ruling 169): the one definition, read by the page (the mark) and by the bots (who cool toward a
+// clear leader). Not imported by rules.js: the mark and the bots are outside the rules hash, so no rules version.
+const { NONE, cellsOf } = $m[21];
+
+/** A leader holds at least this share of the land, in hundredths, or at least half again the next player's provinces. */
+const LEAD = { share: 40, over: 3, under: 2 };
+
+/** The leader: the one seat with the most provinces, once that is at least 40% of the land or half again the next player's;
+ *  else NONE. A tie at the top has no leader. */
+function leaderOf(p) {
+  let top = NONE, most = 0, next = 0;
+  for (let s = 0; s < p.seats; s++) {
+    const n = cellsOf(p, s);
+    if (n > most) { next = most; most = n; top = s; } else if (n > next) next = n;
+  }
+  if (top === NONE || most === next) return NONE;
+  return 100 * most >= LEAD.share * p.owner.length || LEAD.under * most >= LEAD.over * next ? top : NONE;
+}
+
+/** Whether a seat holds a province beside one of the leader's. */
+function besideOf(p, seat, leader, near) {
+  if (leader === NONE || leader === seat) return false;
+  for (let i = 0; i < p.owner.length; i++) if (p.owner[i] === seat && near[i].some((j) => p.owner[j] === leader)) return true;
+  return false;
+}
+
+$x.LEAD = LEAD; $x.leaderOf = leaderOf; $x.besideOf = besideOf;
+return $x; })({});
 $m[22] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Bots for Brass and Banners. They see only what a player sees, and work out the same odds the player is shown.
 const { FORT, HAND, NONE, banners, boardOf, bonusOf, cellsOf, goalOf, nearOf, odds, setsOf, setWorth, stands, toll } = $m[21];
 const { steps } = $m[7];
+const { besideOf, leaderOf } = $m[23];
 
 const TIERS = ["random", "easy", "normal", "hard"];
 const MILLION = 1000000;
+
+// Ruling 169: bots cool toward a clear leader (src/games/banners/lead.js). A bot that is not the leader weighs the leader's places
+// more; and when it stands beside the leader, it gives no extra for finishing off a weaker player and leaves a much weaker one be.
+// Bot only: outside the rules hash, so no rules version, but the fairness rows are run again (node tools/fair.mjs banners).
+const COOL = { lead: 100, weak: 2 }; // what a leader's place adds; "much weaker": the bot holds at least this many times its land
+const seen = new WeakMap(); // the leader for a position's land, and for each seat whether it stands beside the leader
+/** { leader, beside, mine }: worked out once for each holding of land (the hard bot's scratch march keeps its first answer). */
+function cool(p, seat) {
+  let at = seen.get(p.owner);
+  if (!at) { at = { leader: leaderOf(p), seats: new Map() }; seen.set(p.owner, at); }
+  let c = at.seats.get(seat);
+  if (!c) { c = { leader: at.leader, beside: besideOf(p, seat, at.leader, boardOf(p).near), mine: cellsOf(p, seat) }; at.seats.set(seat, c); }
+  return c;
+}
+/** Whether a bot beside the leader leaves this place be: it belongs to a much weaker player who is not the leader. */
+function spared(p, seat, at) {
+  const o = p.owner[at], c = cool(p, seat);
+  return c.beside && o !== NONE && o !== c.leader && COOL.weak * cellsOf(p, o) <= c.mine;
+}
 
 /** How much a seat wants a place, in hundredths of one ordinary place. */
 function worth(p, seat, at) {
@@ -3656,8 +3706,9 @@ function worth(p, seat, at) {
   if (o !== NONE) {
     v += 60;
     if (whole) v += 120 * bonus;
-    const n = cellsOf(p, o);
-    if (n <= 3 && p.rule.last !== "stands") v += 400 - 100 * n + 60 * p.hands[o].length + (p.rule.spoils === "trade" && p.hands[seat].length + p.hands[o].length >= HAND ? 150 : 0); // about to be put out, and their cards handed in at once
+    const n = cellsOf(p, o), c = cool(p, seat);
+    if (o === c.leader && seat !== c.leader) v += COOL.lead; // press the leader
+    if (n <= 3 && p.rule.last !== "stands" && !(c.beside && o !== c.leader)) v += 400 - 100 * n + 60 * p.hands[o].length + (p.rule.spoils === "trade" && p.hands[seat].length + p.hands[o].length >= HAND ? 150 : 0); // about to be put out, and their cards handed in at once
     if (g?.kind === "rival" && g.seat === o) v += 70;
     if (p.leaders && p.leaders[o] === at) v += 70;
     v += Math.max(0, n * 3 - cellsOf(p, seat)); // hold back whoever is ahead
@@ -3671,7 +3722,7 @@ const strongest = (p, seat, at) => nearOf(p, at).reduce((n, m) => (p.owner[m] !=
 function best(p, seat, from, extra, floor) {
   let top = 0, to = -1;
   for (const m of nearOf(p, from)) {
-    if (p.owner[m] === seat || stands(p, m)) continue; // a last stand cannot be attacked
+    if (p.owner[m] === seat || stands(p, m) || spared(p, seat, m)) continue; // a last stand cannot be attacked
     const o = odds(p, from, m, p.str[from] - 1 + extra);
     if (o < floor) continue;
     const v = Math.floor((worth(p, seat, m) * o) / MILLION);
@@ -3718,7 +3769,7 @@ function attack(p, dice, noise, floor, ranks) {
     if (p.owner[i] !== s || p.str[i] < 2) continue;
     if (p.caps && p.caps[s] === i && p.str[i] < 2 * strongest(p, s, i) && risk(p, i, 0) < 600000 && strongest(p, s, i) > 2) continue; // a capital is not emptied
     for (const m of nearOf(p, i)) {
-      if (p.owner[m] === s || stands(p, m)) continue;
+      if (p.owner[m] === s || stands(p, m) || spared(p, s, m)) continue;
       const o = odds(p, i, m);
       if (o < (goal <= 2 ? Math.min(floor, 400000) : floor)) continue;
       // attack from where the rest of the strength is least needed
@@ -3782,7 +3833,7 @@ const H = { floor: 600000, deep: 5, bare: 30, least: 20, trail: 40 }; // the lea
 function march(q, s, from, force, deep) {
   let top = 0, to = -1;
   for (const m of nearOf(q, from)) {
-    if (q.owner[m] === s || stands(q, m)) continue;
+    if (q.owner[m] === s || stands(q, m) || spared(q, s, m)) continue;
     const o = odds(q, from, m, force);
     if (o < H.floor) continue;
     const left = force - Math.floor((toll(q, from, m, force) + 500) / 1000), w = worth(q, s, m), was = q.owner[m], had = q.str[m];
@@ -3849,9 +3900,142 @@ function choose(p, dice, tier) {
   for (;;) { const s = t.next(); if (s.done) return s.value; }
 }
 
-$x.TIERS = TIERS; $x.worth = worth; $x.thinking = thinking; $x.choose = choose;
+$x.TIERS = TIERS; $x.cool = cool; $x.spared = spared; $x.worth = worth; $x.thinking = thinking; $x.choose = choose;
 return $x; })({});
-$m[23] = (($x) => {
+$m[25] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Dice you can check (ruling 168): counts against fair dice, a plain word on the spread, and what proves the dice were fixed
+// before play began. Shared by Brass and Banners (banners/rolls.js) and Grain and Glass (glass/rolls.js). Display only: no
+// rules file imports this, so the rules hash does not change. Every number is a whole number; the spread is in thousandths.
+const { sha256 } = $m[8];
+
+/** A face of one die: each of six comes up one way in six. */
+const FACE = { ways: [1, 1, 1, 1, 1, 1], den: 6 };
+/** The chi-square line that fair dice pass 19 games in 20, in thousandths, by degrees of freedom (cells less one). */
+const LINE = { 5: 11070, 10: 18307 };
+/** Each cell must expect at least this many before the spread means anything. */
+const LEAST = 5;
+
+/** How many of `n` throws fair dice give to each cell, in thousandths: n x ways / den. */
+const expected = (n, { ways, den }) => ways.map((w) => Math.round((1000 * n * w) / den));
+
+/**
+ * The chi-square of counts against fair dice, in thousandths, worked in whole numbers so every machine gives the same.
+ * counts: one count per cell; ways and den: the cell's chance is ways / den. With n throws, a cell expects e = n x w / den,
+ * and adds (o - e)^2 / e = (o x den - n x w)^2 / (den x n x w).
+ */
+function chiSquare(counts, { ways, den }) {
+  const n = counts.reduce((a, c) => a + c, 0);
+  if (!n) return 0;
+  let top = 0n;
+  const bottom = BigInt(den) * BigInt(n) * BigInt(ways.reduce((a, w) => a * w, 1)); // a common denominator: den x n x every w
+  ways.forEach((w, k) => { const d = BigInt(counts[k] * den - n * w), others = ways.reduce((a, x, j) => (j === k ? a : a * BigInt(x)), 1n); top += d * d * others; });
+  return Number((top * 1000n + bottom / 2n) / bottom);
+}
+
+/**
+ * The plain word on a spread: "few" (too few rolls to say), "usual" or "unusual". It never says for or against whom.
+ * Returns { word, chi, line, text }.
+ */
+function spread(counts, dice) {
+  const n = counts.reduce((a, c) => a + c, 0), line = LINE[dice.ways.length - 1], chi = chiSquare(counts, dice);
+  if (dice.ways.some((w) => n * w < LEAST * dice.den)) return { word: "few", chi, line, text: "Too few rolls to say yet." };
+  return chi > line
+    ? { word: "unusual", chi, line, text: "Unusual: fair dice spread this far about one game in twenty." }
+    : { word: "usual", chi, line, text: "Within what fair dice usually do." };
+}
+/** The spread as text: "4.2 (the line is 11.1)". */
+const chiText = (s) => `${(s.chi / 1000).toFixed(1)} (the one-in-twenty line is ${(s.line / 1000).toFixed(1)})`;
+
+/** The words under every count: what the line means, and that one honest game in twenty crosses it. */
+const SPREAD_NOTE = "The spread is a chi-square: how far the counts stand from what fair dice give, all cells together. Fair dice cross the one-in-twenty line in about one game in twenty, so a game past it is unusual, not proof of anything. The word is said only once every number expects at least 5.";
+
+/** The fingerprint of a seed: its SHA-256, so the dice are shown to be fixed before play without telling the next roll. */
+const seedPrint = (seed) => sha256(new TextEncoder().encode(String(seed)));
+
+/**
+ * What lets anyone check the dice: the rules version, the game's fingerprint, and the seed (in full once the game is over,
+ * else its fingerprint), and whether a live table mixed both players' secrets in. Returns { version, fingerprint, over, seed,
+ * print, live, lines }.
+ */
+function checkOf(match) {
+  const over = match.turn === null, live = match.salts.some(Boolean), version = match.game.version, fingerprint = match.fingerprint();
+  const lines = [
+    `Rules version ${version}. This game's fingerprint: ${fingerprint}.`,
+    over ? `The seed: ${match.seed}. Open the saved game, or run node tools/rolls.mjs on it, and the same seed and moves throw the same dice.`
+      : `The seed's fingerprint (SHA-256): ${seedPrint(match.seed)}. The seed itself is shown when the game ends; its fingerprint, shown now, proves the dice were fixed before play began. It does not stop anyone reading the seed from the saved file.`,
+    ...(live ? ["These dice were also mixed with both players' secrets, move by move, so neither side could see or choose them."] : []),
+    "Bots see what you see and throw the same dice from the same seed.",
+  ];
+  return { version, fingerprint, over, seed: over ? match.seed : null, print: seedPrint(match.seed), live, lines };
+}
+
+$x.FACE = FACE; $x.LINE = LINE; $x.LEAST = LEAST; $x.expected = expected; $x.chiSquare = chiSquare; $x.spread = spread; $x.chiText = chiText; $x.SPREAD_NOTE = SPREAD_NOTE; $x.seedPrint = seedPrint; $x.checkOf = checkOf;
+return $x; })({});
+$m[24] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The Rolls sheet of Brass and Banners (ruling 168): every fight of a game counted again from its seed and moves, so a game opened
+// from a save, a replay and node tools/rolls.mjs give the same numbers. The battle record (moved here from site/banners.js),
+// every throw in the order thrown, and each player's faces against fair dice. Display only: rules.js does not import this.
+const { createMatch } = $m[8];
+const { NONE, odds, terms } = $m[21];
+const { fair, meet } = $m[15];
+const { FACE, spread } = $m[25];
+
+const blank = () => [0, 0, 0, 0, 0, 0, 0]; // by face, 1 to 6 (0 unused)
+/**
+ * The battle record of a match: for each seat its faces, dice, throws, fights won, provinces taken and lost, strength struck down
+ * and fallen, and luck (the strength its dice won or saved beyond the odds, in thousandths); the boldest win; and every throw in
+ * order. Each seat's faces are also split: thrown attacking, thrown defending, and thrown against it by the other side.
+ */
+function record(m) {
+  const again = createMatch(m.game, { seed: m.seed, options: m.options, salts: m.salts }), seats = m.options.seats;
+  const rows = Array.from({ length: seats }, () => ({ faces: blank(), attack: blank(), defend: blank(), against: blank(), dice: 0, throws: 0, fights: 0, won: 0, taken: 0, gone: 0, struck: 0, fallen: 0, luck: 0 }));
+  const list = [];
+  let bold = null;
+  m.list.forEach((move, k) => {
+    const p = again.position;
+    for (const e of again.play(move)) {
+      if (e.kind === "take") { rows[e.seat].taken++; if (e.was !== NONE) rows[e.was].gone++; }
+      if (e.kind !== "fight") continue;
+      const how = terms(p, e.from, e.to), me = rows[e.seat], you = e.was === NONE ? null : rows[e.was], chance = odds(p, e.from, e.to);
+      me.fights++; if (e.won) me.won++;
+      me.struck += e.lost.defender; me.fallen += e.lost.attacker;
+      if (you) { you.struck += e.lost.attacker; you.fallen += e.lost.defender; }
+      if (e.won && move.roll === "all" && (!bold || chance < bold.chance)) bold = { chance, seat: e.seat, at: e.to };
+      e.rolls.forEach(([A, D], i) => {
+        const [a, d] = meet(A, D, how), [ea, ed] = fair(A.length, D.length, how), swing = 1000 * (d - a) - (ed - ea); // how far the throw went the attacker's way, past what the odds give
+        for (const v of A) { me.faces[v]++; me.attack[v]++; me.dice++; if (you) you.against[v]++; }
+        me.luck += swing; me.throws++;
+        for (const v of D) { me.against[v]++; if (you) { you.faces[v]++; you.defend[v]++; you.dice++; } }
+        if (you) { you.luck -= swing; you.throws++; }
+        list.push({ move: k + 1, round: p.round, seat: e.seat, was: e.was, from: e.from, to: e.to, attack: A, defend: D, lost: [a, d], won: e.won && i === e.rolls.length - 1 });
+      });
+    }
+  });
+  return { rows, bold, list };
+}
+
+/** A seat's counts against fair dice: for each of attacking, defending, against it, and all its own dice, the count of each face
+ *  (1 to 6), how many, what fair dice give in thousandths, and the word on the spread. */
+function countsOf(row) {
+  const one = (faces) => { const counts = faces.slice(1), n = counts.reduce((a, c) => a + c, 0); return { counts, n, fair: Math.round((1000 * n) / 6), spread: spread(counts, FACE) }; };
+  return { own: one(row.faces), attack: one(row.attack), defend: one(row.defend), against: one(row.against) };
+}
+
+const cache = new WeakMap();
+/** The record, counted once for each position a match reaches (a long game replays thousands of moves), not on every open. */
+function recordOf(m) {
+  const key = `${m.list.length}/${m.fingerprint()}`, had = cache.get(m);
+  if (had?.key === key) return had.value;
+  const value = record(m);
+  cache.set(m, { key, value });
+  return value;
+}
+
+$x.record = record; $x.countsOf = countsOf; $x.recordOf = recordOf;
+return $x; })({});
+$m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -3998,7 +4182,7 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.BOARD_FIRST = BOARD_FIRST; $x.boardFirst = boardFirst; $x.drawerWidth = drawerWidth; $x.boardRoom = boardRoom; $x.roomShare = roomShare; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.heraldKey = heraldKey; $x.linesOf = linesOf; $x.shownOf = shownOf; $x.briefOf = briefOf; $x.closingOf = closingOf; $x.landing = landing; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[25] = (($x) => {
+$m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns a list of hexes into what the painter needs: a picture of cell numbers and a picture of heights.
 const ROOT3 = Math.sqrt(3);
@@ -4050,11 +4234,11 @@ function hexPicture(cells, rough, sea = [], size = 44) {
 
 $x.noise = noise; $x.hexPicture = hexPicture;
 return $x; })({});
-$m[24] = (($x) => {
+$m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns provinces made of small hexes into what the painter needs. Borders are bent a little so they look drawn,
 // never enough to make two provinces touch that did not, or part two that did.
-const { noise } = $m[25];
+const { noise } = $m[28];
 
 const ROOT3 = Math.sqrt(3);
 
@@ -4102,7 +4286,7 @@ function areaPicture(cells, of, mids, size = 26, flat = false) {
 
 $x.areaPicture = areaPicture;
 return $x; })({});
-$m[27] = (($x) => {
+$m[30] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Go back to a round, in a table game against bots (plan phase 2: restore points for table games).
 // A match is a seed and a list of moves, so any earlier point is rebuilt exactly by playing the first n moves again:
@@ -4324,7 +4508,7 @@ function restoreView(x) {
 
 $x.MOST = MOST; $x.treeFor = treeFor; $x.rebuild = rebuild; $x.pointsOf = pointsOf; $x.offered = offered; $x.costOf = costOf; $x.goBack = goBack; $x.switchTo = switchTo; $x.branchName = branchName; $x.rename = rename; $x.pin = pin; $x.rows = rows; $x.packTree = packTree; $x.readTree = readTree; $x.adopt = adopt; $x.saveWith = saveWith; $x.openSave = openSave; $x.restoreView = restoreView;
 return $x; })({});
-$m[29] = (($x) => {
+$m[32] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One camera for every look. Board point (x, y) in board pixels, height Z in screen pixels.
 // The *To methods write into fields and make no objects, so picking makes no garbage.
@@ -4393,7 +4577,7 @@ function pick(cam, m, sx, sy, top, unit, most) {
 
 $x.Camera = Camera; $x.pick = pick;
 return $x; })({});
-$m[31] = (($x) => {
+$m[34] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // p76: one hover and selection language for the boards in the desktop app (docs/plans/unified-ui.md 11.3). A mark is drawn in
 // the style's two fixed inks together, a dark line inside a pale one, so it reads on any land and any seat colour; the chosen
@@ -4422,13 +4606,13 @@ const ringRound = (ctx, pts, heavy = false) => ring(ctx, () => { ctx.beginPath()
 
 $x.MARK_DARK = MARK_DARK; $x.MARK_PALE = MARK_PALE; $x.GHOST = GHOST; $x.ringWidths = ringWidths; $x.ring = ring; $x.ringAt = ringAt; $x.ringRound = ringRound;
 return $x; })({});
-$m[30] = (($x) => {
+$m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The mesh layer: real shapes standing on the ground, shared by every game. Each model is sent to the graphics card once and
 // drawn many times (instanced), lit by the same lamp as the ground, hidden by raised cells through the depth the ground writes,
 // and casting soft shadows by way of one height picture seen from the lamp, redrawn only when a piece moves.
 // A style is data (style.js): its palette, finishes and lamp go in as numbers; no code here knows one style from another.
-const { GHOST } = $m[31];
+const { GHOST } = $m[34];
 const HEAD = `#version 300 es
 precision highp float;
 uniform vec2 uView,uMid,uC,uYaw,uTilt; uniform vec3 uSun; uniform vec4 uWin; uniform float uS,uQ,uK,uLift,uTall,uOut;
@@ -4638,7 +4822,7 @@ class Meshes {
 
 $x.HEAD = HEAD; $x.SHADE = SHADE; $x.withParts = withParts; $x.program = program; $x.DEPTH = DEPTH; $x.aim = aim; $x.Meshes = Meshes;
 return $x; })({});
-$m[33] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The geometry kit: models made in code, our own work. A shape is a flat list of corners, three to a triangle,
 // ten numbers a corner: place (x, y, z with z up), which way it faces, colour (a slot in the style's palette, a shade about 128, and a spare), and finish
@@ -4743,7 +4927,7 @@ function bake(v) {
 
 $x.ears = ears; $x.sides = sides; $x.lathe = lathe; $x.prism = prism; $x.box = box; $x.move = move; $x.bake = bake;
 return $x; })({});
-$m[34] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Styles, as data. A style is a palette, a set of finishes, a lamp, a surface, a table to lie on and a named set of models:
 // nothing in the grounds, the mesh layer or the recipes knows one style from another, so a new style is a new entry here
@@ -4946,13 +5130,13 @@ function seatsOf(chosen, style) { const s = styleOf(style), set = SEATS[seatSet(
 
 $x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.groundOf = groundOf; $x.stylesFor = stylesFor; $x.wear = wear; $x.withPieces = withPieces; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
 return $x; })({});
-$m[32] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The recipes: every model the boards stand on the table, made in code with the kit (our own work, in the manner of painted
 // war-game miniatures: metal bases, matte paint, the owner's colour as enamel). One cell's radius is 1; z is up; +y is toward the player.
 // A recipe paints with the style's palette slots, so another style recolours all of them at once.
-const { bake, box, lathe, move, prism, sides } = $m[33];
-const { SLOT } = $m[34];
+const { bake, box, lathe, move, prism, sides } = $m[36];
+const { SLOT } = $m[37];
 
 const c = (slot, shade = 128) => [SLOT[slot], shade, 0], TAU = Math.PI * 2, UP = Math.PI / 2;
 const ring = (n, r, f) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; f(Math.cos(a) * r, Math.sin(a) * r, a, i); } };
@@ -5151,7 +5335,7 @@ function models(kit = {}, fine = false) {
 
 $x.unpack = unpack; $x.models = models;
 return $x; })({});
-$m[36] = (($x) => {
+$m[39] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by tools/models.mjs from tools/figures.json; do not edit by hand. The sculpted models on the shelf (site/models/), each
 // fetched only when a board in 3D shows it, with its licence and the credit line the credits panel shows players.
@@ -5176,13 +5360,13 @@ const SHELF = {
 
 $x.SHELF = SHELF;
 return $x; })({});
-$m[35] = (($x) => {
+$m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Sculpted pieces in place of the recipes made in code, where they are better: which model stands for a piece in each era and
 // region, and fetching each one only when a board in 3D first shows it. Looks only: no rule ever reads a model. The recipes stay
 // as the fallback (Flat, a page with no shelf, a style that keeps to its own set, a model not yet arrived) and nothing waits on one.
-const { SHELF } = $m[36];
-const { unpack } = $m[32];
+const { SHELF } = $m[39];
+const { unpack } = $m[35];
 
 /** Which shelf model takes a recipe's place, by era. A name missing here, or from the shelf, keeps its recipe. */
 const ERAS = {
@@ -5240,12 +5424,12 @@ function figures(era, fetch, got) {
 
 $x.ERAS = ERAS; $x.REGIONS = REGIONS; $x.SORT = SORT; $x.eraOf = eraOf; $x.figures = figures;
 return $x; })({});
-$m[37] = (($x) => {
+$m[40] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The painter: WebGL2 by hand. One full-screen triangle; the shader undoes the camera and walks down to the first cell top.
 // It writes the depth of what it found, so that the mesh layer's real shapes are hidden by raised cells, and it takes their shadows.
-const { DEPTH, SHADE, withParts } = $m[30];
-const { noise } = $m[25];
+const { DEPTH, SHADE, withParts } = $m[33];
+const { noise } = $m[28];
 const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
@@ -5599,13 +5783,13 @@ class Painter {
 
 $x.joinSea = joinSea; $x.shoreField = shoreField; $x.Painter = Painter;
 return $x; })({});
-$m[38] = (($x) => {
+$m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a board at a glance: the goods' own symbols and their key, pips under a number, a port's rate on a plate by its flag,
 // a seat's routes as links between hexes, and flags on what can still act. Our own simple shapes, drawn in code.
 // Looks only: no rule ever reads them.
-const { bake, box } = $m[33];
-const { SLOT } = $m[34];
+const { bake, box } = $m[36];
+const { SLOT } = $m[37];
 
 const TAU = Math.PI * 2, INK = "#1a1411", PALE = "#fdf6e4";
 const oval = (c, x, y, rx, ry, a = 0) => { c.moveTo(x + rx * Math.cos(a), y + rx * Math.sin(a)); c.ellipse(x, y, rx, ry, a, 0, TAU); c.closePath(); };
@@ -5774,7 +5958,7 @@ function legend(items, title = "Goods") {
 
 $x.GLYPHS = GLYPHS; $x.GOODS = GOODS; $x.glyph = glyph; $x.stamp = stamp; $x.pips = pips; $x.portPlate = portPlate; $x.flag = flag; $x.linkModels = linkModels; $x.linkEnds = linkEnds; $x.stageLinks = stageLinks; $x.drawLinks = drawLinks; $x.legend = legend;
 return $x; })({});
-$m[39] = (($x) => {
+$m[42] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Names on the map and number plates that keep out of each other's way. A plate that would cover another is moved to the
 // nearest free place and tied back to its piece by a thin line; a name that has no room, or no room in its province, is left out.
@@ -5866,7 +6050,7 @@ function drawNames(ctx, cam, m, show, unit, places, taken, hover, plates, tall, 
 
 $x.spread = spread; $x.tie = tie; $x.reach = reach; $x.nameFont = nameFont; $x.word = word; $x.drawNames = drawNames;
 return $x; })({});
-$m[40] = (($x) => {
+$m[43] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Render quality: Flat, Standard (the board as it always was) and High (the desktop app's finer board).
 // Looks only: no rule, seed or saved game ever reads it. A page says where it runs (bridge.info().kind) and what the
@@ -5922,7 +6106,7 @@ function stepDown(level, frames, budget = 18.5) {
 
 $x.TIERS = TIERS; $x.TIER_KEY = TIER_KEY; $x.HIGH_SLOW = HIGH_SLOW; $x.tiersFor = tiersFor; $x.chooseTier = chooseTier; $x.LEVELS = LEVELS; $x.TOP = TOP; $x.stepDown = stepDown;
 return $x; })({});
-$m[41] = (($x) => {
+$m[44] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // World fill (p59): a map much wider than its room opens as tall as the room, on your own land, and pans. The sums are here, so
 // Node can test them; src/map/board.js and site/table.js use them.
@@ -6009,28 +6193,28 @@ function drawnShare(poly, room, w, h) {
 
 $x.DISC = DISC; $x.HOUSE = HOUSE; $x.deskSizes = deskSizes; $x.tileFrame = tileFrame; $x.fillZoom = fillZoom; $x.holdSpan = holdSpan; $x.canMove = canMove; $x.edgeSpot = edgeSpot; $x.miniSize = miniSize; $x.clippedArea = clippedArea; $x.drawnShare = drawnShare;
 return $x; })({});
-$m[28] = (($x) => {
+$m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A hex board on a page: the painted surface, standing pieces and emblems, picking, looks and animation.
 // It never changes a game. It is told what to show and says which cell was pointed at.
-const { Camera, pick } = $m[29];
-const { hexPicture } = $m[25];
-const { Meshes } = $m[30];
-const { models, unpack } = $m[32];
+const { Camera, pick } = $m[32];
+const { hexPicture } = $m[28];
+const { Meshes } = $m[33];
+const { models, unpack } = $m[35];
 // figures hook
-const { figures } = $m[35];
-const { Painter } = $m[37];
-const { STYLES, styleOf, wear } = $m[34];
+const { figures } = $m[38];
+const { Painter } = $m[40];
+const { STYLES, styleOf, wear } = $m[37];
 // reading hook (p10-reading): the goods, pips, ports, links and flags; names and plates that keep clear of each other
-const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[38];
-const { drawNames, spread, tie } = $m[39];
+const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[41];
+const { drawNames, spread, tie } = $m[42];
 // tier hook: High, the desktop app's finer board (src/map/tier.js)
-const { LEVELS, TOP, stepDown } = $m[40];
+const { LEVELS, TOP, stepDown } = $m[43];
 // world fill (p59): a wide map opens as tall as its room and pans, kept on the map
-const { canMove, fillZoom, holdSpan } = $m[41];
+const { canMove, fillZoom, holdSpan } = $m[44];
 // p76: the desktop board pass: one hover and selection language, preview pieces, number discs clear of buildings
-const { GHOST, ringAt, ringRound } = $m[31];
-const { DISC, HOUSE, deskSizes } = $m[41];
+const { GHOST, ringAt, ringRound } = $m[34];
+const { DISC, HOUSE, deskSizes } = $m[44];
 
 const DEG = Math.PI / 180;
 const LOOKS = {
@@ -6818,7 +7002,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
 
 $x.LOOKS = LOOKS; $x.EMBLEMS = EMBLEMS; $x.emblem = emblem; $x.seatPattern = seatPattern; $x.canDraw = canDraw; $x.canHigh = canHigh; $x.createBoard = createBoard;
 return $x; })({});
-$m[43] = (($x) => {
+$m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -6827,7 +7011,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.12.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "8d5910c5";
+const BUILD = "c894f865";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6897,7 +7081,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.MARK_EARLY = MARK_EARLY; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[44] = (($x) => {
+$m[47] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
@@ -6917,7 +7101,7 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[46] = (($x) => {
+$m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Written by tools/early.mjs from release/standing.json: do not edit by hand. The pages under their bar, or with no score
 // yet (the slip rule), by surface, as page keys. Scores: beta-1, before the fix round.
@@ -6926,13 +7110,13 @@ const EARLY = { desktop: ["game", "home", "glass", "inch", "banners", "fable"], 
 
 $x.EARLY = EARLY;
 return $x; })({});
-$m[45] = (($x) => {
+$m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Marked early" (the slip rule, RELEASING.md): a small badge and one plain line on a page under its bar. Which pages are
 // early is in site/early.js (written by tools/early.mjs from release/standing.json). Nothing is shown until MARK_EARLY in
 // site/config.js is on: off in the repository, on in the release's copy (tools/release.mjs).
-const { MARK_EARLY } = $m[43];
-const { EARLY } = $m[46];
+const { MARK_EARLY } = $m[46];
+const { EARLY } = $m[49];
 
 /** The one plain line the mark reads as. */
 const EARLY_LINE = "Early: still being polished";
@@ -6989,11 +7173,11 @@ function markPage(doc, key = pageKey(), surface = surfaceOf(), on = MARK_EARLY, 
 
 $x.EARLY_LINE = EARLY_LINE; $x.isEarly = isEarly; $x.surfaceOf = surfaceOf; $x.pageKey = pageKey; $x.earlyMark = earlyMark; $x.markCards = markCards; $x.markPage = markPage;
 return $x; })({});
-$m[42] = (($x) => {
+$m[45] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-const { BUILD, SOURCE_URL, VERSION } = $m[43];
-const { guard } = $m[44];
-const { markPage } = $m[45];
+const { BUILD, SOURCE_URL, VERSION } = $m[46];
+const { guard } = $m[47];
+const { markPage } = $m[48];
 
 /** Every page shows its version and where its source can be read. */
 function footer() {
@@ -7011,7 +7195,7 @@ function footer() {
 
 $x.footer = footer;
 return $x; })({});
-$m[49] = (($x) => {
+$m[52] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -7020,7 +7204,7 @@ $m[49] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, update tells of a newer version and installs it, packs gets asset packs, and prefs keeps the launcher's look. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[43];
+const { VERSION } = $m[46];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -7111,7 +7295,7 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[50] = (($x) => {
+$m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Game skins: the words a table game shows and the look it wears, never its rules. A skin changes no rule, rule key, save,
 // link, replay, match record or hash: it only renames what is shown, and may name a style pack (src/map/style.js) to wear.
@@ -7121,7 +7305,7 @@ $m[50] = (($x) => {
 // A player may make a skin of their own: a skin file (format overture-skin, version 1), data only, read by readSkin below. Custom
 // skins are test skins too, and are kept in localStorage capo-skins-custom (the app also keeps each as a save of kind "skin").
 // Nothing here touches the page except those kept choices, so it is tested in Node.
-const { STYLES, STYLE_KEY } = $m[34];
+const { STYLES, STYLE_KEY } = $m[37];
 
 /** Each game's words, ours (lower case) to the family's. A one-word singular also matches its simple plural, and a word given as
  *  itself keeps a phrase as it is (so "as well" is never a feature). Longer phrases are matched first. */
@@ -7427,15 +7611,15 @@ const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.p
 
 $x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.aOrAn = aOrAn; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
-$m[48] = (($x) => {
+$m[51] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[49];
+const { bridge } = $m[52];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
-const { setTestSkins, skinSay, term: skinTerm } = $m[50];
-const { SHOW_TEST_SKINS } = $m[43];
+const { setTestSkins, skinSay, term: skinTerm } = $m[53];
+const { SHOW_TEST_SKINS } = $m[46];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -7528,13 +7712,13 @@ const known = () => (asked ??= wordingReady());
 
 $x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.testFlag = testFlag; $x.testSeen = testSeen; $x.setTestFlag = setTestFlag; $x.useGame = useGame; $x.skinned = skinned; $x.term = term; $x.swap = swap; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
 return $x; })({});
-$m[47] = (($x) => {
+$m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Games played by pasting a link. The whole game is in the part after #, which browsers do not send to the host.
 // With a password the game is locked (AES-GCM, the key made from the password by PBKDF2) before it goes in the link.
 const { Refusal } = $m[8];
-const { SITE_URL } = $m[43];
-const { say } = $m[48];
+const { SITE_URL } = $m[46];
+const { say } = $m[51];
 
 const ID = 6, SALT = 16, IV = 12, ROUNDS = 250000, PLACE = "capo-link-";
 const broken = () => new Refusal("link", "that link is broken or not complete");
@@ -7594,7 +7778,7 @@ const linkGames = {
 
 $x.canLock = canLock; $x.newId = newId; $x.makeLink = makeLink; $x.readLink = readLink; $x.linkGames = linkGames;
 return $x; })({});
-$m[51] = (($x) => {
+$m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The play record: one line for each game finished on this computer, kept here and never sent anywhere (phase 5,
 // "play and review"). A line is { game, ruleSet, seats, result, moves, minutes, version, date, id, lesson? }: which of the
@@ -7603,7 +7787,7 @@ $m[51] = (($x) => {
 // counts once. No names, no machine details, nothing the player typed.
 // The app keeps it through the bridge (prefs "plays", written whole or not at all: desktop/prefs.js); the website keeps it
 // in this browser's storage. The hooks: each table game's end (site/table.js finish) and Capo's endings (site/game.js).
-const { VERSION } = $m[43];
+const { VERSION } = $m[46];
 
 /** The nine games, in Home's order, by their page keys. Capo's page key is "game". */
 const NINE = [["banners", "Brass and Banners"], ["fable", "The Island Fable"], ["glass", "Grain and Glass"], ["inch", "An Inch of Ink"], ["game", "Capo, the story game"],
@@ -7714,12 +7898,12 @@ function finishedOf(plays) {
 
 $x.NINE = NINE; $x.RESULTS = RESULTS; $x.FORMAT = FORMAT; $x.STORE_KEY = STORE_KEY; $x.MOST = MOST; $x.VERSION_RE = VERSION_RE; $x.VERSIONS = VERSIONS; $x.dayOf = dayOf; $x.shortId = shortId; $x.minutesOf = minutesOf; $x.checkPlay = checkPlay; $x.recordOf = recordOf; $x.addPlay = addPlay; $x.readPlays = readPlays; $x.recordPlay = recordPlay; $x.tableEnd = tableEnd; $x.capoEnd = capoEnd; $x.finishedOf = finishedOf;
 return $x; })({});
-$m[52] = (($x) => {
+$m[55] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
 // is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
-const { bridge } = $m[49];
+const { bridge } = $m[52];
 
 const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
 
@@ -7885,13 +8069,13 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[53] = (($x) => {
+$m[56] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
 // that only tells). It can be ended at any time; once finished or ended it is not offered again, and the menu teaches again.
 // skins hook: every line the coach shows or speaks is said in the current skin's words for the page's game (site/words.js).
-const { skinned } = $m[48];
+const { skinned } = $m[51];
 
 const make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = skinned(text); if (cls) e.className = cls; return e; };
 const press = (text, cls) => { const b = make("button", text, cls); b.type = "button"; return b; };
@@ -8031,11 +8215,11 @@ function coach(T, L, key, go) {
 
 $x.coach = coach;
 return $x; })({});
-$m[54] = (($x) => {
+$m[57] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
-const { SHELF } = $m[36];
+const { SHELF } = $m[39];
 
 // the built pages point this at the site's own shelf when served, and at nothing when a page is opened by double-click (no fetching there)
 const SHELF_URL = "../site/models/";
@@ -8060,13 +8244,13 @@ function shelfCredits() {
 
 $x.shelf = shelf; $x.shelfCredits = shelfCredits;
 return $x; })({});
-$m[56] = (($x) => {
+$m[59] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
 // It never changes a game and never holds one up: the board already shows the new position, and motion only follows it.
 // Places are asked for every frame (where(i, dx, dy) gives a point and a piece's size there), so a board that pans keeps them.
-const { emblem } = $m[28];
+const { emblem } = $m[31];
 
 const out3 = (k) => 1 - (1 - k) ** 3, smooth = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k, shade = (rgb, f, add = 0) => `rgb(${rgb.map((v) => Math.round(clamp(v * f + add, 0, 255)))})`;
@@ -8370,11 +8554,11 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
 
 $x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[57] = (($x) => {
+$m[60] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
 // player's sound switch and volume (site/shell.js), and silent until a press has woken them.
-const { audio, settings } = $m[23];
+const { audio, settings } = $m[26];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -8473,7 +8657,7 @@ function voice(key, events, move, p, moving, at = {}) {
 
 $x.CUES = CUES; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
-$m[55] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion and sound for the table games: what each game's events look like as they happen, played over the board.
 // The rules have already moved when this is called, and the panel already shows where things stand: nothing here holds up a
@@ -8481,9 +8665,9 @@ $m[55] = (($x) => {
 // person can act meanwhile), and a bot waits for the moment to be told (stageLeft) before its next move. With motion reduced
 // (the setting, or the system's wish) nothing moves; with the sound off nothing sounds. The camera follows a rival's move only
 // while the player has not moved the map lately.
-const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[56];
-const { settings } = $m[23];
-const { voice } = $m[57];
+const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[59];
+const { settings } = $m[26];
+const { voice } = $m[60];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
 let spree = { turn: "", n: 0 }; // the fights of the bot turn being told, to tell the later ones briefly
@@ -9132,12 +9316,12 @@ function hail(box, colours) {
 
 $x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.barTag = barTag; $x.stir = stir; $x.settle = settle; $x.hail = hail;
 return $x; })({});
-$m[58] = (($x) => {
+$m[61] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // World fill (p59): board first, a map much wider than its room opens as tall as the room, on your own land (src/map/board.js fill).
 // This is what the page adds round it: a Whole map button in the zoom row, an overview in a corner (the whole world, your view as a
 // box: click to go there), buttons at the room's edges to move the view, and a marker at the edge for a move made out of sight.
-const { edgeSpot, miniSize } = $m[41];
+const { edgeSpot, miniSize } = $m[44];
 
 const NS = "http://www.w3.org/2000/svg";
 /** A small line icon, drawn in the button's own colour. */
@@ -9271,14 +9455,14 @@ function worldView({ T, board, on, room, zoom, el }) {
 
 $x.worldView = worldView;
 return $x; })({});
-$m[61] = (($x) => {
+$m[64] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The room server's address (ruling 155; server/worker/), read from the one place it is set: the entry named "worker" in
 // PLAY_ADDRESSES (site/config.js). Empty there, everything here says "none" and nothing is ever contacted.
 // Plain code with no page and no network, so the website (site/rooms.js), the desktop shell (desktop/main.js lets the pages
 // reach this address and nothing else) and the tools (tools/roompolicy.mjs writes it into the table pages' rule; npm run check
 // holds them equal) all read it the same way.
-const { PLAY_ADDRESSES } = $m[43];
+const { PLAY_ADDRESSES } = $m[46];
 
 /** The worker's address from the named list, or null. Only a secure address, or this computer while trying it out. */
 function workerAddress(list = PLAY_ADDRESSES) {
@@ -9302,7 +9486,7 @@ function toWorker(url, base = workerAddress()) {
 
 $x.workerAddress = workerAddress; $x.workerSources = workerSources; $x.toWorker = toWorker;
 return $x; })({});
-$m[60] = (($x) => {
+$m[63] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rooms on the small worker (ruling 155; server/worker/): a short room code in place of pasted links, who is at the
 // table, signals for a direct connection and the room as relay when none opens, play by turn with a "your turn" notice,
@@ -9314,15 +9498,15 @@ $m[60] = (($x) => {
 // their rules hashes, as a live greeting does, and the room runs the newest all hold or refuses with the live link's words.
 const { Refusal } = $m[8];
 const { heldOf, rulesOf } = $m[11];
-const { workerAddress } = $m[61];
-const { say } = $m[48];
+const { workerAddress } = $m[64];
+const { say } = $m[51];
 
 const WIRE = 1; // as server/worker/wire.js
 const ROOM = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{6}$/;
 const SAVE = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{5}(?:-[2-9BCDFGHJKLMNPQRSTVWXZ]{5}){3}$/;
 const PLACE = "capo-room-", offline = () => new Refusal("offline", "the rooms cannot be reached just now: play by link instead");
 
-$x.workerAddress = $m[61].workerAddress;
+$x.workerAddress = $m[64].workerAddress;
 /** What a page sends of the line for one game: its version and rules hash, and every version it holds. Given a version, only that
  *  one is offered (a table begun in it, or a page that plays one version only). */
 function lineFor(game, version) {
@@ -9452,7 +9636,7 @@ function roomsAt(base = workerAddress(), { fetcher = globalThis.fetch?.bind(glob
 
 $x.WIRE = WIRE; $x.ROOM = ROOM; $x.SAVE = SAVE; $x.lineFor = lineFor; $x.localSeats = localSeats; $x.passDigest = passDigest; $x.roomsAt = roomsAt;
 return $x; })({});
-$m[62] = (($x) => {
+$m[65] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play through a room (ruling 155; server/worker/): the same live exchange as a direct connection, carried by the room's
 // relay instead of a WebRTC data channel. Tables by turns run src/core/session.js, real time runs src/core/lockstep.js; either
@@ -9514,7 +9698,7 @@ function relayLive(rooms, code, { peer, live, on = {} }) {
 
 $x.MOST = MOST; $x.ready = ready; $x.relayLive = relayLive;
 return $x; })({});
-$m[59] = (($x) => {
+$m[62] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
@@ -9526,12 +9710,12 @@ $m[59] = (($x) => {
 // links: the same session runs through the room's relay (site/roomlive.js), with the same greeting, checks and words.
 const { Refusal, SPLIT, createMatch, createSession, openSave, packGame, splitFile } = $m[8];
 const { DIFFERENT } = $m[11];
-const { saveTo } = $m[49];
-const { LIVE_ADDRESSES } = $m[43];
-const { makeLink, readLink } = $m[47];
-const { lineFor, roomsAt } = $m[60];
-const { ready, relayLive } = $m[62];
-const { say: spoken } = $m[48];
+const { saveTo } = $m[52];
+const { LIVE_ADDRESSES } = $m[46];
+const { makeLink, readLink } = $m[50];
+const { lineFor, roomsAt } = $m[63];
+const { ready, relayLive } = $m[65];
+const { say: spoken } = $m[51];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, PART = 3000, HAND = "capo-live-reply", MOST = 2000000;
 const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
@@ -9895,7 +10079,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.splitName = splitName; $x.ROOM_PRIVACY = ROOM_PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[65] = (($x) => {
+$m[68] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -9928,14 +10112,14 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[64] = (($x) => {
+$m[67] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address
 // (one exception, behind CREDIT_LINKS_ON_SHELF: the two addresses in a scenario's credit).
-const { crosses } = $m[65];
+const { crosses } = $m[68];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -10076,15 +10260,15 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.OPEN_CREDIT = OPEN_CREDIT; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[63] = (($x) => {
+$m[66] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[64];
-const { SOURCE_URL } = $m[43];
-const { SAVE_NAMES, webBridge } = $m[49];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[67];
+const { SOURCE_URL } = $m[46];
+const { SAVE_NAMES, webBridge } = $m[52];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -10218,7 +10402,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[67] = (($x) => {
+$m[70] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Anything shaped like an AI key, taken out of a text. Its own small module so a page that only needs this
 // (site/carry.js, on every table game) does not carry the whole AI desk; site/ai.js gives it on as its own scrub().
@@ -10228,7 +10412,7 @@ const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join
 
 $x.scrub = scrub;
 return $x; })({});
-$m[68] = (($x) => {
+$m[71] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -10274,7 +10458,7 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.ABOUT_APP = ABOUT_APP; $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[66] = (($x) => {
+$m[69] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -10285,10 +10469,10 @@ $m[66] = (($x) => {
 // The file: { kind: "overture-export", v: 1, made, version, items: { <storage key>: <the text stored under it> } }.
 // Left out on purpose: games by link and rooms (capo-link-*, capo-room-*, capo-inch-live*, capo-live-reply), which belong
 // to the browser that holds the seat, and this device's speed notes (capo-3d-slow, capo-map-flat).
-const { scrub } = $m[67];
-const { webBridge } = $m[49];
-const { VERSION } = $m[43];
-const { ABOUT_APP } = $m[68];
+const { scrub } = $m[70];
+const { webBridge } = $m[52];
+const { VERSION } = $m[46];
+const { ABOUT_APP } = $m[71];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -10397,7 +10581,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[71] = (($x) => {
+$m[74] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -10444,7 +10628,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[70] = (($x) => {
+$m[73] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -10455,7 +10639,7 @@ $m[70] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[71];
+const { CATALOGUE, TARGETS } = $m[74];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -10491,16 +10675,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[69] = (($x) => {
+$m[72] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
-const { WEB_TRIM } = $m[43];
-const { bridge } = $m[49];
-const { WHY, gate } = $m[70];
-const { CATALOGUE, TARGETS } = $m[71];
+const { WEB_TRIM } = $m[46];
+const { bridge } = $m[52];
+const { WHY, gate } = $m[73];
+const { CATALOGUE, TARGETS } = $m[74];
 
-$x.WHY = $m[70].WHY;
+$x.WHY = $m[73].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -10543,7 +10727,7 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
-$m[72] = (($x) => {
+$m[75] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A table game open at an older version of its rules (the rules shelf, src/shelf): its hints come from the bot frozen beside
 // that version (game.frozen.bot), or there are none when that version had none; and How to play says it may describe the newer version.
@@ -10575,15 +10759,15 @@ function withOldNote(body, game, today) {
 
 $x.olderThan = olderThan; $x.hintBot = hintBot; $x.oldNote = oldNote; $x.withOldNote = withOldNote;
 return $x; })({});
-$m[73] = (($x) => {
+$m[76] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Make my own words: a small editor for a skin file (src/skins/skins.js, format overture-skin). Pick a game, see its terms as
 // two columns (our word, shown word), change the shown word, add or remove a row, name the skin, then Save, Export or Import.
 // Only words, a board style and a piece set: the rules, saves, links and replays never see a skin. A custom skin is a test
 // skin, so the pages show this editor only while test skins are on. Text is always text: no markup is written.
 // On the desktop a saved skin is also kept as a save of kind "skin"; syncSkins reads those back into this page's skins.
-const { GAMES, PIECES, SKINS, SKIN_MAX, addCustomSkin, customSkins, gameTerms, plainWord, readSkin, removeCustomSkin, setSkin, writeSkin } = $m[50];
-const { STYLES } = $m[34];
+const { GAMES, PIECES, SKINS, SKIN_MAX, addCustomSkin, customSkins, gameTerms, plainWord, readSkin, removeCustomSkin, setSkin, writeSkin } = $m[53];
+const { STYLES } = $m[37];
 
 /** Each game's name, as written (a skin never changes a title). */
 const GAME_NAMES = { banners: "Brass and Banners", fable: "The Island Fable", glass: "Grain and Glass", inch: "An Inch of Ink", margins: "Margins of Trust", tile: "Hedge and Highway", stacking: "The stacking game", garden: "The Garden" };
@@ -10796,7 +10980,7 @@ function skinEditor(doc, opts = {}) {
 
 $x.GAME_NAMES = GAME_NAMES; $x.syncSkins = syncSkins; $x.recordOf = recordOf; $x.skinEditor = skinEditor;
 return $x; })({});
-$m[26] = (($x) => {
+$m[29] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
 // A game gives its rules, its board and its own move panel.
@@ -10805,39 +10989,39 @@ const { shelve } = $m[1];
 const { OLDER } = $m[11];
 // restore hook: go back to a round against bots, and the branches kept; its openSave wraps the core one (shelf versions
 // included) and also reads the branches a save kept (site/restore.js)
-const { MOST: BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin: pinBranch, rename: renameBranch, restoreView, saveWith, switchTo } = $m[27];
-const { EMBLEMS, emblem } = $m[28];
-const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[34];
-const { footer } = $m[42];
-const { canLock, linkGames, makeLink, newId, readLink } = $m[47];
-const { BUILD, SOURCE_URL, VERSION } = $m[43];
-const { SAVE_NAMES, bridge, saveTo } = $m[49];
-const { recordPlay, tableEnd } = $m[51];
-const { continueHanded, openHanded, pickSave, wayIn } = $m[52];
-const { coach } = $m[53];
+const { MOST: BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin: pinBranch, rename: renameBranch, restoreView, saveWith, switchTo } = $m[30];
+const { EMBLEMS, emblem } = $m[31];
+const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[37];
+const { footer } = $m[45];
+const { canLock, linkGames, makeLink, newId, readLink } = $m[50];
+const { BUILD, SOURCE_URL, VERSION } = $m[46];
+const { SAVE_NAMES, bridge, saveTo } = $m[52];
+const { recordPlay, tableEnd } = $m[54];
+const { continueHanded, openHanded, pickSave, wayIn } = $m[55];
+const { coach } = $m[56];
 // figures hook
-const { shelfCredits } = $m[54];
-const { CHOICES, PACE, SCALE, boardFirst, boardRoom, briefOf, closingOf, cue, heraldKey, landing, linesOf, ranked, resultText, saveSettings, settings, sfx, shownOf, takeBack, wake } = $m[23];
+const { shelfCredits } = $m[57];
+const { CHOICES, PACE, SCALE, boardFirst, boardRoom, briefOf, closingOf, cue, heraldKey, landing, linesOf, ranked, resultText, saveSettings, settings, sfx, shownOf, takeBack, wake } = $m[26];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, settle, stageLeft, stir } = $m[55];
+const { hail, settle, stageLeft, stir } = $m[58];
 // world fill hook (p59): a wide map board first: Whole map, the overview, the edge buttons and markers (site/worldview.js)
-const { worldView } = $m[58];
+const { worldView } = $m[61];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[59];
+const { liveLink } = $m[62];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[63];
+const { shareView, shelfView } = $m[66];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[66];
+const { exportPart } = $m[69];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[69];
-const { offerApp } = $m[68];
-const { withOldNote } = $m[72];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[72];
+const { offerApp } = $m[71];
+const { withOldNote } = $m[75];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
-const { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } = $m[48];
+const { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } = $m[51];
 // skins hook: words and look without changing the rules (src/skins/skins.js); shown text goes through skinned(), the rules never do
-const { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } = $m[50];
+const { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } = $m[53];
 // skins hook: Make my own words, with the test skins
-const { skinEditor, syncSkins } = $m[73];
+const { skinEditor, syncSkins } = $m[76];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -10987,6 +11171,8 @@ const closeSheet = () => { if ($("sheet").open) $("sheet").close(); };
  *    quiet(T, event): that event's line goes to the log only, with no pop-up; p68: keeps(T, event): "Since your last turn" keeps that
  *    event's line whoever it names (a bot's turn in one line that says "you"); landing(T): where the keyboard goes in a panel
  *    that has lost it (a card of the game's own), before the first choice or the main button.
+ * p81: markOf(p, seat): a mark beside a seat's name in the seat cards and the turn banner, as { node, say } (say: its words, for
+ *    the card's tooltip), or null.
  */
 function createTable(G) {
   $("broken")?.remove();
@@ -11289,8 +11475,9 @@ function createTable(G) {
       const c = G.cellsOf(p, s), out = G.outOf ? G.outOf(p, s) : !c, li = el("li", undefined, `seat${s === T.match.turn ? " now" : ""}${out ? " out" : ""}`), dl = el("dl");
       const figures = [[G.unit || "Land", G.landText ? G.landText(c, goal) : innerWidth > 820 || seats < 3 ? `${c}/${goal}` : c], ...G.stats(p, s)], kind = T.kinds[s] === "you" && T.solo() ? "You" : WORDS[T.kinds[s]];
       for (const [k, v] of figures) { const d = el("div"); d.append(el("dt", k), el("dd", String(v))); dl.append(d); }
-      li.append(sign(s), el("b", NAMES[s]), el("small", kind), dl);
-      li.title = [`${NAMES[s]}${kind ? `, ${kind}` : ""}`, ...figures.map(([k, v]) => `${k}: ${v}`)].join("\n"); // every figure, for a card too narrow to show them all (p63)
+      const mark = G.markOf?.(p, s); // p81: a mark beside the name, such as Brass and Banners' leader: { node, say }
+      li.append(sign(s), el("b", NAMES[s]), ...(mark ? [mark.node] : []), el("small", kind), dl);
+      li.title = [`${NAMES[s]}${kind ? `, ${kind}` : ""}${mark ? `, ${mark.say}` : ""}`, ...figures.map(([k, v]) => `${k}: ${v}`)].join("\n"); // every figure, for a card too narrow to show them all (p63)
       li.style.setProperty("--seat", `rgb(${RGB[s]})`);
       if (s === T.match.turn) li.setAttribute("aria-current", "true");
       return li;
@@ -11322,7 +11509,8 @@ function createTable(G) {
     say.textContent = `${T.solo() ? "Your turn" : `${NAMES[s]}, your turn`}. Round ${p.round}.`;
     sfx("turn");
     if (settings.speed !== "normal") return;
-    banner.replaceChildren(sign(s), el("small", "Your turn"), el("b", NAMES[s]), el("span", `Round ${p.round}`));
+    const mark = G.markOf?.(p, s); // p81: the same mark in the turn banner
+    banner.replaceChildren(sign(s), el("small", "Your turn"), el("b", NAMES[s]), ...(mark ? [mark.node] : []), el("span", `Round ${p.round}`));
     banner.style.setProperty("--seat", `rgb(${RGB[s]})`);
     banner.classList.remove("go");
     banner.hidden = false;
@@ -12145,13 +12333,13 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.plain = plain; $x.sleep = sleep; $x.inspiredCaption = inspiredCaption; $x.attribution = attribution; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[75] = (($x) => {
+$m[78] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Render quality for a page's board (src/map/tier.js): which tier opens, and the player's choice kept.
 // Where the page runs comes from the bridge (info().kind); the first guess, before it answers, is whether a shell is there,
 // as site/target.js guesses. The website offers Flat and Standard; the app adds High. Nothing here draws.
-const { bridge } = $m[49];
-const { HIGH_SLOW, TIERS, TIER_KEY, chooseTier, tiersFor } = $m[40];
+const { bridge } = $m[52];
+const { HIGH_SLOW, TIERS, TIER_KEY, chooseTier, tiersFor } = $m[43];
 
 /** The guess before the bridge answers: the app's shell puts globalThis.bridge in place before any page code runs. */
 const firstKind = (host = globalThis) => (host.bridge ? "desktop" : "web");
@@ -12189,18 +12377,18 @@ const tierItems = (kind) => tiersFor(kind).map((k) => [k, TIERS[k]]);
 
 $x.firstKind = firstKind; $x.kindReady = kindReady; $x.onDesk = onDesk; $x.kept = kept; $x.openTier = openTier; $x.keepTier = keepTier; $x.markSlow = markSlow; $x.tierItems = tierItems;
 return $x; })({});
-$m[74] = (($x) => {
+$m[77] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
-const { LOOKS, canDraw, canHigh, createBoard } = $m[28];
+const { LOOKS, canDraw, canHigh, createBoard } = $m[31];
 // tier hook: render quality, Flat, Standard or High (src/map/tier.js)
-const { firstKind, keepTier, kept: keeper, kindReady, markSlow, onDesk, openTier, tierItems } = $m[75];
-const { STYLES, STYLE_KEY, stylesFor } = $m[34];
-const { ICONS, RGB } = $m[26];
+const { firstKind, keepTier, kept: keeper, kindReady, markSlow, onDesk, openTier, tierItems } = $m[78];
+const { STYLES, STYLE_KEY, stylesFor } = $m[37];
+const { ICONS, RGB } = $m[29];
 // reading hook (p10-reading)
-const { legend } = $m[38];
+const { legend } = $m[41];
 // figures hook
-const { shelf } = $m[54];
+const { shelf } = $m[57];
 
 /** The seats' patterns for the still board, the same six as on the moving board and the score bar: /, dots, |, x, \, -. */
 function patterns(make, f) {
@@ -12407,7 +12595,7 @@ function hexBoard(T, stage, o) {
 
 $x.stillMarks = stillMarks; $x.hexBoard = hexBoard;
 return $x; })({});
-$m[77] = (($x) => {
+$m[80] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A legacy campaign: a run of 5 or 10 games where each game leaves marks the next one keeps (early: the basic structure).
 // The record is a plain file every player holds: the story it follows, the rules version it began on, and each finished
@@ -12589,7 +12777,7 @@ function standings(state) {
 
 $x.CAMPAIGN = CAMPAIGN; $x.TESTS = TESTS; $x.beginCampaign = beginCampaign; $x.opens = opens; $x.advance = advance; $x.foldCampaign = foldCampaign; $x.nextGame = nextGame; $x.addGame = addGame; $x.nameLast = nameLast; $x.takeBack = takeBack; $x.writeCampaign = writeCampaign; $x.readCampaign = readCampaign; $x.standings = standings;
 return $x; })({});
-$m[78] = (($x) => {
+$m[81] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Brass and Banners as a legacy campaign (early: the basic structure). The campaign record and its fold are
 // src/core/campaign.js; this is what Banners adds: its first story as data, the options each game is played with,
@@ -12658,19 +12846,19 @@ const chapterOf = (n) => LONG_MUSTER.chapters[Math.min(n, LONG_MUSTER.chapters.l
 
 $x.LONG_MUSTER = LONG_MUSTER; $x.RULES = RULES; $x.LEGACY = LEGACY; $x.chapterOf = chapterOf;
 return $x; })({});
-$m[76] = (($x) => {
+$m[79] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Brass and Banners' campaign screens (early): start a campaign of 5 or 10 games, play each with the campaign's rules,
 // save and open the campaign file, and break the seals a finished game opens. Reached only from "Campaign (early)" in
 // Banners' own setup. The record and its fold: src/core/campaign.js; the story and the marks: src/games/banners/legacy.js.
 const { Refusal, createMatch } = $m[8];
-const { addGame, beginCampaign, foldCampaign, nameLast, nextGame, readCampaign, standings, takeBack, writeCampaign } = $m[77];
-const { LEGACY, LONG_MUSTER: S, chapterOf } = $m[78];
+const { addGame, beginCampaign, foldCampaign, nameLast, nextGame, readCampaign, standings, takeBack, writeCampaign } = $m[80];
+const { LEGACY, LONG_MUSTER: S, chapterOf } = $m[81];
 const { areaBoard } = $m[7];
-const { $, NAMES, el, radio, sheet, sign, toast } = $m[26];
-const { SAVE_NAMES, saveTo } = $m[49];
-const { say } = $m[48];
-const { pickSave, wayIn } = $m[52];
+const { $, NAMES, el, radio, sheet, sign, toast } = $m[29];
+const { SAVE_NAMES, saveTo } = $m[52];
+const { say } = $m[51];
+const { pickSave, wayIn } = $m[55];
 
 const KEY = "capo-banners-campaign", KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"]];
 const SWITCHED = { capitals: "Capitals are on", forts: "Forts can be built", leaders: "Leaders take the field" };
@@ -12886,7 +13074,7 @@ const campaign = {
 
 $x.campaign = campaign;
 return $x; })({});
-$m[79] = (($x) => {
+$m[82] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Brass and Banners, what the table shows (p65): a battle as a run of throws, the strength a turn brings and why, lands won
 // whole or broken, the hand at a glance, a bot's turn in one line, and how the game turned. Looks only: nothing here changes a
@@ -13076,25 +13264,28 @@ $m[20] = (($x) => {
 // Brass and Banners on the table: place strength, attack with dice, move in, move once.
 const { BAG, EXPANSIONS, FORT, HAND, NONE, SAFETY, SWITCHES, banners, bonusOf, bordersOf, boardOf, capsHeld, capsToWin, cellsOf, gain, goalOf, landOf, muster, nameOf, odds, setWorth, setsOf, stands, suitOf, terms, toll, wholeOf } = $m[21];
 const { choose, thinking } = $m[22];
-const { DICE, fair, meet } = $m[15];
-const { createMatch } = $m[8];
-const { settings } = $m[23];
-const { areaPicture } = $m[24];
-const { $, ICONS, NAMES, RGB, createTable, el, radio, sheet, toast } = $m[26];
-const { hexBoard } = $m[74];
-const { groundOf } = $m[34];
+const { DICE } = $m[15];
+// p81 (rulings 168 and 169): the Rolls sheet, counted again from the seed and moves, and the leader the bots cool toward
+const { countsOf, recordOf } = $m[24];
+const { SPREAD_NOTE, checkOf, chiText } = $m[25];
+const { leaderOf } = $m[23];
+const { settings } = $m[26];
+const { areaPicture } = $m[27];
+const { $, ICONS, NAMES, RGB, createTable, el, radio, sheet, toast } = $m[29];
+const { hexBoard } = $m[77];
+const { groundOf } = $m[37];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-const { wording, skinned, term } = $m[48];
+const { wording, skinned, term } = $m[51];
 /** A card suit in the skin's words: one card's (Drum) or many (Drums). The skin names them "drum suit" and so on, so a place or a
  *  banner that shares the word keeps it. */
 const SUIT_KEYS = ["drum suit", "horn suit", "banner suit", "crown"];
 const suitName = (k, many = false) => term(many ? (k === 3 ? "crowns" : `${SUIT_KEYS[k]}s`) : SUIT_KEYS[k], many ? `${SUITS[k]}s` : SUITS[k]);
 // motion hook
-const { bannersDice } = $m[55];
+const { bannersDice } = $m[58];
 // legacy hook: campaigns (early), behind "Campaign (early)" in the setup
-const { campaign } = $m[76];
+const { campaign } = $m[79];
 // p65: the feel of the game: a battle throw by throw, strength and why, lands won whole or broken, the hand, a bot's turn, the story (site/bannersview.js)
-const { SUITS, battleOf, battleText, handView, landShift, musterLine, musterParts, percent, shiftLine, storyFor, tellTurn, turnOf } = $m[79];
+const { SUITS, battleOf, battleText, handView, landShift, musterLine, musterParts, percent, shiftLine, storyFor, tellTurn, turnOf } = $m[82];
 
 const SEA = [68, 108, 122], LAND = [[222, 190, 150], [206, 206, 150], [228, 200, 180], [190, 206, 178], [214, 190, 200], [226, 214, 158], [196, 200, 214], [210, 180, 150], [178, 204, 200], [224, 206, 190]];
 let source = null, target = null, much = -1, shown = null, shownTie = false, shownBattle = null; // what is chosen, and the last dice thrown (p65: and that battle, throw by throw)
@@ -13166,7 +13357,9 @@ function showDice(T) {
   box.hidden = $("fought").hidden = !f;
   if (!f) { box.removeAttribute("aria-label"); return; }
   const them = f.was === NONE ? "the defenders" : NAMES[f.was], n = f.rolls.length, place = nameOf(T.match.position, f.to);
-  $("fought").textContent = skinned(shownBattle ? battleText(shownBattle, NAMES, place) : `${n === 1 ? "One throw" : `${n} throws`}: ${NAMES[f.seat]} lost ${f.lost.attacker}, ${them} lost ${f.lost.defender}. ${place} ${f.won ? "is taken" : "holds"}.`); // p65: the two sides, the throws, the chance before and after
+  const every = el("button", "Rolls", "text"); // p81: one press from the dice to every roll of the game
+  every.type = "button"; every.title = "Every roll of the game, against fair dice (L)"; every.onclick = () => rollsSheet(T);
+  $("fought").replaceChildren(skinned(shownBattle ? battleText(shownBattle, NAMES, place) : `${n === 1 ? "One throw" : `${n} throws`}: ${NAMES[f.seat]} lost ${f.lost.attacker}, ${them} lost ${f.lost.defender}. ${place} ${f.won ? "is taken" : "holds"}.`), " ", every); // p65: the two sides, the throws, the chance before and after
   const [A, D] = f.rolls[f.rolls.length - 1], row = (list, other, rgb, tie) => { const d = el("div"); list.forEach((n, i) => { const s = die(n, rgb, i < other.length && (n < other[i] || (n === other[i] && tie))); s.style.animationDelay = `${i * 45}ms`; d.append(s); }); return d; };
   box.setAttribute("role", "img");
   box.setAttribute("aria-label", `${n > 1 ? "The last throw: " : ""}${NAMES[f.seat]} rolled ${A.join(", ")}. ${cap(them)} rolled ${D.join(", ")}.`);
@@ -13212,31 +13405,6 @@ function onMap(T, e) {
   lost(e.lost.defender, d, e.was === NONE ? pale : RGB[e.was]);
 }
 
-/** The battle record: every fight of the game counted again from its seed and moves, so a game opened from a save has it too. */
-function record(T) {
-  const m = T.match, again = createMatch(banners, { seed: m.seed, options: m.options, salts: m.salts }), seats = m.options.seats;
-  const rows = Array.from({ length: seats }, () => ({ faces: [0, 0, 0, 0, 0, 0, 0], dice: 0, throws: 0, fights: 0, won: 0, taken: 0, gone: 0, struck: 0, fallen: 0, luck: 0 }));
-  let bold = null;
-  for (const move of m.list) {
-    const p = again.position;
-    for (const e of again.play(move)) {
-      if (e.kind === "take") { rows[e.seat].taken++; if (e.was !== NONE) rows[e.was].gone++; }
-      if (e.kind !== "fight") continue;
-      const how = terms(p, e.from, e.to), me = rows[e.seat], you = e.was === NONE ? null : rows[e.was], chance = odds(p, e.from, e.to);
-      me.fights++; if (e.won) me.won++;
-      me.struck += e.lost.defender; me.fallen += e.lost.attacker;
-      if (you) { you.struck += e.lost.attacker; you.fallen += e.lost.defender; }
-      if (e.won && move.roll === "all" && (!bold || chance < bold.chance)) bold = { chance, seat: e.seat, at: e.to };
-      for (const [A, D] of e.rolls) {
-        const [a, d] = meet(A, D, how), [ea, ed] = fair(A.length, D.length, how), swing = 1000 * (d - a) - (ed - ea); // how far the throw went the attacker's way, past what the odds give
-        for (const v of A) { me.faces[v]++; me.dice++; }
-        me.luck += swing; me.throws++;
-        if (you) { for (const v of D) { you.faces[v]++; you.dice++; } you.luck -= swing; you.throws++; }
-      }
-    }
-  }
-  return { rows, bold };
-}
 // p49: luck is told for every 100 throws a player was in. Its sum over a whole game grows with the number of throws (a long
 // four-player game reached -86 and +90 over about a thousand throws each, which is ordinary chance but read as rigged)
 const per100 = (r) => (r.throws ? (r.luck * 100) / r.throws : 0);
@@ -13251,11 +13419,59 @@ function grid(head, rows, label) {
 }
 /** Every die thrown so far, by player: how often each face came up, the average, and how far the dice ran ahead of the odds. */
 function tally(T) {
-  const { rows } = record(T), box = el("div");
+  const { rows } = recordOf(T.match), box = el("div");
   if (!rows.some((r) => r.dice)) { box.append(el("p", "No dice have been thrown yet.")); return box; }
   box.append(grid(["Player", "Dice", "1", "2", "3", "4", "5", "6", "Average", "Luck"], rows.map((r, s) => [NAMES[s], r.dice, ...r.faces.slice(1), r.dice ? (r.faces.reduce((n, c, v) => n + c * v, 0) / r.dice).toFixed(2) : "", signed(per100(r))]), "Every die thrown"),
     el("p", "A fair die averages 3.50. Luck is the strength your dice won or saved beyond what the odds give, for every 100 throws you were in: above zero the dice ran your way, below zero against you. Most players end a game within 10 of zero. The same seed and moves always throw the same dice."));
   return box;
+}
+const WORD = { few: "Too few yet", usual: "Usual", unusual: "Unusual" };
+/** p81 (ruling 168): each player's faces against fair dice, split three ways (thrown attacking, thrown defending, thrown against
+ *  them), with the plain word on each spread. */
+function fairness(T) {
+  const { rows } = recordOf(T.match), box = el("div"), out = [];
+  rows.forEach((r, s) => { const c = countsOf(r); for (const [k, how] of [["attack", "attacking"], ["defend", "defending"], ["against", "thrown against them"]]) if (c[k].n) out.push([`${NAMES[s]}, ${how}`, c[k].n, ...c[k].counts, (c[k].fair / 1000).toFixed(1), WORD[c[k].spread.word]]); });
+  if (!out.length) { box.append(el("p", "No dice have been thrown yet.")); return box; }
+  box.append(grid(["Player", "Dice", "1", "2", "3", "4", "5", "6", "Fair dice, each", "Spread"], out, "Each player's dice against fair dice"));
+  const own = rows.map((r, s) => [s, countsOf(r).own]).filter(([, c]) => c.n);
+  box.append(el("p", `Fair dice give each face one time in six: the "Fair dice, each" column. All of a player's own dice together: ${own.map(([s, c]) => `${NAMES[s]} ${chiText(c.spread)}, ${WORD[c.spread.word].toLowerCase()}`).join("; ")}.`), el("p", SPREAD_NOTE));
+  if (T.match.position.bag) box.append(el("p", "This game draws its dice from the open bag, which keeps the faces even over a game, so its counts sit closer to fair than free dice would."));
+  return box;
+}
+/** p81: every throw in the order thrown, newest round first, one fold for each round (its table is made when it is opened). */
+function throwList(T) {
+  const { list } = recordOf(T.match), p = T.match.position, box = el("div");
+  if (!list.length) { box.append(el("p", "No dice have been thrown yet.")); return box; }
+  const by = new Map();
+  for (const t of list) { if (!by.has(t.round)) by.set(t.round, []); by.get(t.round).push(t); }
+  const who = (s) => (s === NONE ? "No one's" : NAMES[s]);
+  [...by.keys()].sort((x, y) => y - x).forEach((round, i) => {
+    const throws = by.get(round), d = el("details"), fill = () => { if (d.childElementCount > 1) return; d.append(grid(["Move", "Attacker", "Dice", "Defender", "Dice", "Lost"], [...throws].reverse().map((t) => [String(t.move), `${who(t.seat)}, ${nameOf(p, t.from)}`, t.attack.join(" "), `${who(t.was)}, ${nameOf(p, t.to)}`, t.defend.join(" "), `${t.lost[0]} and ${t.lost[1]}${t.won ? `: ${nameOf(p, t.to)} taken` : ""}`]), `Round ${round}: every throw, newest first`)); };
+    d.append(el("summary", `Round ${round}: ${throws.length} ${throws.length === 1 ? "throw" : "throws"}`));
+    d.ontoggle = fill;
+    if (!i) { d.open = true; fill(); }
+    box.append(d);
+  });
+  return box;
+}
+/** p81: the Rolls sheet: every die by player, against fair dice, every throw, and what lets anyone check them. */
+function rollsSheet(T) {
+  const box = el("div");
+  box.append(el("h3", "Every die thrown"), tally(T), el("h3", "Against fair dice"), fairness(T), el("h3", "Every throw"), throwList(T), el("h3", "Check it yourself"), ...checkOf(T.match).lines.map((x) => el("p", x)));
+  sheet("Rolls", box, "Close", "paper");
+}
+/** p81 (ruling 169): the leader's mark, a crown and its word, never colour alone. */
+const CROWN = "M2 8 L6 12 L10 4 L14 12 L18 8 L16 17 H4 Z";
+function leadMark(p, s) {
+  if (leaderOf(p) !== s) return null;
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path"), node = el("span", undefined, "lead"), say = "the leader";
+  svg.setAttribute("viewBox", "0 0 20 20"); svg.setAttribute("aria-hidden", "true");
+  Object.assign(svg.style, { width: "1em", height: "1em", verticalAlign: "-0.12em", marginInlineStart: "4px" });
+  path.setAttribute("d", CROWN); path.setAttribute("fill", "#e0b23c"); path.setAttribute("stroke", "#1a1411"); path.setAttribute("stroke-width", "1.4"); path.setAttribute("stroke-linejoin", "round");
+  svg.append(path);
+  node.append(svg, el("span", ", the leader", "sr"));
+  node.title = "The leader: the most provinces, at least 40% of the land or half again the next player's. Bots press the leader.";
+  return { node, say };
 }
 
 const words = (g, p) => { const b = boardOf(p); return g.kind === "lands" ? `Hold ${g.lands.map((k) => b.lands[k]).join(" and ")} whole.` : g.kind === "share" ? `Hold ${g.many} provinces.` : g.kind === "strong" ? `Hold ${g.many} provinces with 3 or more on each.` : `Put ${NAMES[g.seat]} out. If someone else does, hold ${Math.ceil((p.owner.length * 45) / 100)} provinces.`; };
@@ -13350,13 +13566,14 @@ const T = createTable({
   stands: "That move stands: dice once rolled, or a card once drawn, are not taken back.", // take back stops here (table.js)
   roundText: (p) => (p.points ? `Round ${Math.min(p.round, p.rounds)} of ${p.rounds}` : ""),
   report(T) {
-    const { rows, bold } = record(T), p = T.match.position, box = el("div"), story = T.demo || !T.match.list.length ? [] : storyFor(T.match, NAMES);
+    const { rows, bold } = recordOf(T.match), p = T.match.position, box = el("div"), story = T.demo || !T.match.list.length ? [] : storyFor(T.match, NAMES);
     if (story.length) { const t = el("div", undefined, "turned"); t.append(el("h3", "How the game turned"), ...story.map((x) => el("p", skinned(x)))); box.append(t); } // p65: under the chart of land over time
     box.append(grid(["Player", "Taken", "Lost", "Fights won", "Struck down", "Fallen", "Luck per 100 throws"], rows.map((r, s) => [NAMES[s], r.taken, r.gone, `${r.won} of ${r.fights}`, r.struck, r.fallen, signed(per100(r))]), "The battle record"));
     if (bold && bold.chance < 600000) box.append(el("p", `Boldest win: ${NAMES[bold.seat]} took ${nameOf(p, bold.at)} at ${percent(bold.chance)} in 100.`, "about"));
     return box;
   },
   cellsOf, goalOf, landOf, choose, thinking, lesson: LESSON,
+  markOf: (p, s) => leadMark(p, s), // p81: the leader's mark beside the name (ruling 169)
   landText: (c, goal) => `${c}, goal ${goal}`, // the goal said as one: "14/46" read as a map of 46 provinces
   about: {
     classic: "Traditional: inspired by Risk.\nThe standard world-conquest rules as players know them, on our own world map: all land dealt out, place your armies, attack with up to 3 dice against up to 2, move once, cards in sets for more armies (put a player out and you take theirs), and play until one player holds 80% of the land. Ours: the map, the lands and what they pay, and our own card values.\nNot affiliated with or endorsed by its makers. Our own map, names and art.",
@@ -13373,12 +13590,12 @@ const T = createTable({
     { key: "muster", label: "Each turn", normal: SWITCHES.muster.normal, values: [["floor", "1 for every 3 provinces, at least 3"], ["plus", "3, and 1 for every 3 provinces"]] },
     { key: "cards", label: "Cards", normal: SWITCHES.cards.normal, values: [["rising", "Worth more each time"], ["flat", "Always the same"], ["none", "None"]] },
     { key: "goal", label: "To win", normal: SWITCHES.goal.normal, values: [[65, "65% of the land"], [80, "80% of the land"], [100, "All of it"]] },
+    { key: "last", label: "Knockouts", normal: SWITCHES.last.normal, values: [["out", "Lose your last province and you are out"], ["stands", "Nobody knocked out: a last province cannot be attacked"]] }, // p81 (ruling 169): the elimination switch, near the top
     { key: "rounds", label: "Rounds", normal: SWITCHES.rounds.normal, values: [[10, "10, quick"], [12, "12"], [20, "20"], [40, "40"], [0, "No limit"]] },
     { key: "score", label: "Scoring", normal: SWITCHES.score.normal, values: [["land", "Most land when the rounds end"], ["rounds", "Points every round"]] },
     { key: "order", label: "Turn order", normal: SWITCHES.order.normal, values: [["fixed", "The same each round"], ["rotate", "First seat moves on each round"]] },
     { key: "opening", label: "First turn", normal: SWITCHES.opening.normal, values: [["open", "Full strength"], ["lean", "First player gets a third (two players)"], ["grade", "Round 1 grows down the order"], ["truce", "Nobody attacks in round 1"]] },
     { key: "spoils", label: "Put a player out", normal: SWITCHES.spoils.normal, values: [["trade", "Take their cards, hand in at once at five"], ["wait", "Take their cards, hand in next turn"]] },
-    { key: "last", label: "Last province", normal: SWITCHES.last.normal, values: [["out", "Lose it and you are out"], ["stands", "It cannot be attacked: nobody is out"]] },
     { key: "luck", label: "Dice luck", normal: SWITCHES.luck.normal, values: [["fair", "Fair dice, every throw random"], ["bag", "An open bag: each face as often as the others"]] },
     { key: "neutral", label: "Empty land held by", normal: SWITCHES.neutral.normal, values: [[1, "1"], [2, "2"], [3, "3"]] },
   ],
@@ -13512,13 +13729,14 @@ const T = createTable({
   listing: (T) => { const p = T.match.position, b = boardOf(p); return { head: ["Province", "Whose", "Strong", "Borders"], rows: p.owner.map((o, i) => [nameOf(p, i), o === NONE ? "No one's" : NAMES[o], p.str[i], b.near[i].map((j) => nameOf(p, j)).join(", ")]) }; },
   keys(T, k, e) {
     if (k === "e") $("end").click();
+    else if (k === "l") rollsSheet(T); // p81: every roll of the game
     else if (k === "r" && !$("once").hidden) $("once").click();
     else if ((k === "+" || k === "=" || k === "-") && !$("amount").hidden) $(k === "-" ? "less" : "more").click();
     else if (k === "escape") { source = target = null; T.refresh(); } else if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.id !== "do")) { e.preventDefault(); $("do").click(); }
   },
   more: {
     label: "Lands and dice",
-    body(T) { const p = T.match.position, b = boardOf(p), u = el("ul"), box = el("div"); box.append(el("h3", "Every die thrown"), tally(T), ...(p.bag ? [el("h3", "The bag of throws"), el("p", `Left in the bag: ${p.bag.map((c, f) => `${c} ${FACES[f]}`).join(", ")}; ${p.bag.reduce((n, c) => n + c, 0)} in all. Each die is drawn from it at random, by the game's seed. It starts with ${BAG.each} of each face, and a fresh set goes in when fewer than ${BAG.low} are left.`)] : []), el("h3", "The lands"), u); u.append(...b.lands.map((n, k) => { const s = [0, 1, 2, 3, 4, 5].find((x) => x < p.seats && wholeOf(p, x).includes(k)); return el("li", `${cap(n)}: ${b.sizes[k]} provinces, ${bordersOf(b, k)} on its borders, worth ${bonusOf(b, k)} a turn. ${s === undefined ? "Nobody holds it whole." : `${NAMES[s]} holds it whole.`}`); })); return box; },
+    body(T) { const p = T.match.position, b = boardOf(p), u = el("ul"), box = el("div"); const all = el("button", "Every roll, against fair dice"); all.type = "button"; all.onclick = () => rollsSheet(T); box.append(el("h3", "Every die thrown"), tally(T), all, ...(p.bag ? [el("h3", "The bag of throws"), el("p", `Left in the bag: ${p.bag.map((c, f) => `${c} ${FACES[f]}`).join(", ")}; ${p.bag.reduce((n, c) => n + c, 0)} in all. Each die is drawn from it at random, by the game's seed. It starts with ${BAG.each} of each face, and a fresh set goes in when fewer than ${BAG.low} are left.`)] : []), el("h3", "The lands"), u); u.append(...b.lands.map((n, k) => { const s = [0, 1, 2, 3, 4, 5].find((x) => x < p.seats && wholeOf(p, x).includes(k)); return el("li", `${cap(n)}: ${b.sizes[k]} provinces, ${bordersOf(b, k)} on its borders, worth ${bonusOf(b, k)} a turn. ${s === undefined ? "Nobody holds it whole." : `${NAMES[s]} holds it whole.`}`); })); return box; },
   },
   rules: (_, p) => {
     const r = p?.rule, d = DICE[r?.dice || SWITCHES.dice.normal];
@@ -13530,13 +13748,16 @@ const T = createTable({
       `You throw a die for each of your strength but one, ${d.a} at most. The defender throws one for each of theirs, ${d.d} at most. Highest meets highest: the lower one loses 1. ${d.tie === "both" ? "If they tie, both lose 1." : "Ties go to the defender."}`,
       ...(p?.points ? [`Scored rounds: from round 2, at the start of your turn you score for what you still hold: 1 for every three provinces, and each whole land's bonus${p.caps ? ", and 2 for each capital" : ""}. After round ${p.rounds} everyone left scores once more. Level on points, the most land wins.`] : []),
       ...(r?.last === "stands" ? ["The last stand: nobody is put out. A player's last province cannot be attacked, so whoever is driven back to one province keeps it, places there each turn and can break out again. Their points stay, and the game runs all its rounds unless someone holds enough of the land."] : []),
-      "Roll once, or roll it out until somebody has won. The chance and the likely cost are shown first; the dice and the losses appear on the map, and Lands and dice in the menu counts every die thrown. When you win, choose exactly how many move in: drag the slider, press - and +, or type the number.",
+      "Roll once, or roll it out until somebody has won. The chance and the likely cost are shown first; the dice and the losses appear on the map. When you win, choose exactly how many move in: drag the slider, press - and +, or type the number.",
+      "Rolls (the button by the dice, L, or Lands and dice in the menu) shows every die thrown: each player's faces against what fair dice give, split into dice thrown attacking, defending and against them, with a plain word on whether the spread is ordinary chance; every throw in order; and the seed's fingerprint, then the seed itself when the game ends. All of it is counted again from the seed and moves, the same in a save, a replay and node tools/rolls.mjs.",
       ...(r?.luck === "bag" ? [`Dice luck, an open bag: every die is drawn from a bag of throws that starts with ${BAG.each} of each face, so over a game each face comes up about as often as the others. What is left in the bag is shown under the dice. When fewer than ${BAG.low} are left, a fresh set of ${6 * BAG.each} goes in. The chances shown are worked out for fair dice, so the bag can shift them a little.`] : []),
       `Take a province in your turn and you draw a card. Three alike, or one of each, can be handed in for more to place. Crowns stand for any. One more for each card that shows a province of yours. With five cards you must hand in a set.${r?.last === "stands" ? "" : ` Put a player out and you take theirs${r?.spoils === "wait" ? "" : "; if that makes five or more, hand in at once and place what they bring"}.`}`,
       ...EXPANSIONS.filter((x) => !p || (x === "forts" ? p.forts : x === "leaders" ? p.leaders : x === "capitals" ? p.caps : x === "secrets" ? p.goals : p.event !== undefined)).map((x) => `${NICE[x][0]}: ${NICE[x][1]}`),
+      "The leader, marked with a crown beside the name, is the player with the most provinces once that is at least 40% of the land or half again the next player's. The bots weigh attacks on the leader more, and a bot beside the leader neither finishes off nor picks on a much weaker player.",
+      `No gifts: no move hands strength, land or cards to another player by choice.${r?.last === "stands" ? "" : " Cards pass only when a player is put out."}`,
       `A soldier is 1 to 4, a horse 5 to 9, a gun 10 or more. ${wording().zoom}`,
       `${r?.order === "rotate" ? "Whoever moves first changes every round." : "The same order every round."}${r?.opening === "lean" && p.seats === 2 ? " The first player places a third of its strength on its first turn." : r?.opening === "grade" ? " In round 1 each player places a share by its place in the order: the last places it all." : r?.opening === "truce" ? " Nobody attacks in round 1." : ""}`,
-      "Keys: Tab and arrows choose, Enter acts, R rolls once, + and - change how many, E ends the turn, Escape lets go, U takes back.",
+      "Keys: Tab and arrows choose, Enter acts, R rolls once, + and - change how many, E ends the turn, L shows the rolls, Escape lets go, U takes back.",
     ];
   },
 });

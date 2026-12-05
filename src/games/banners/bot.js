@@ -2,9 +2,29 @@
 // Bots for Brass and Banners. They see only what a player sees, and work out the same odds the player is shown.
 import { FORT, HAND, NONE, banners, boardOf, bonusOf, cellsOf, goalOf, nearOf, odds, setsOf, setWorth, stands, toll } from "./rules.js";
 import { steps } from "../areas.js";
+import { besideOf, leaderOf } from "./lead.js";
 
 export const TIERS = ["random", "easy", "normal", "hard"];
 const MILLION = 1000000;
+
+// Ruling 169: bots cool toward a clear leader (src/games/banners/lead.js). A bot that is not the leader weighs the leader's places
+// more; and when it stands beside the leader, it gives no extra for finishing off a weaker player and leaves a much weaker one be.
+// Bot only: outside the rules hash, so no rules version, but the fairness rows are run again (node tools/fair.mjs banners).
+const COOL = { lead: 100, weak: 2 }; // what a leader's place adds; "much weaker": the bot holds at least this many times its land
+const seen = new WeakMap(); // the leader for a position's land, and for each seat whether it stands beside the leader
+/** { leader, beside, mine }: worked out once for each holding of land (the hard bot's scratch march keeps its first answer). */
+export function cool(p, seat) {
+  let at = seen.get(p.owner);
+  if (!at) { at = { leader: leaderOf(p), seats: new Map() }; seen.set(p.owner, at); }
+  let c = at.seats.get(seat);
+  if (!c) { c = { leader: at.leader, beside: besideOf(p, seat, at.leader, boardOf(p).near), mine: cellsOf(p, seat) }; at.seats.set(seat, c); }
+  return c;
+}
+/** Whether a bot beside the leader leaves this place be: it belongs to a much weaker player who is not the leader. */
+export function spared(p, seat, at) {
+  const o = p.owner[at], c = cool(p, seat);
+  return c.beside && o !== NONE && o !== c.leader && COOL.weak * cellsOf(p, o) <= c.mine;
+}
 
 /** How much a seat wants a place, in hundredths of one ordinary place. */
 export function worth(p, seat, at) {
@@ -18,8 +38,9 @@ export function worth(p, seat, at) {
   if (o !== NONE) {
     v += 60;
     if (whole) v += 120 * bonus;
-    const n = cellsOf(p, o);
-    if (n <= 3 && p.rule.last !== "stands") v += 400 - 100 * n + 60 * p.hands[o].length + (p.rule.spoils === "trade" && p.hands[seat].length + p.hands[o].length >= HAND ? 150 : 0); // about to be put out, and their cards handed in at once
+    const n = cellsOf(p, o), c = cool(p, seat);
+    if (o === c.leader && seat !== c.leader) v += COOL.lead; // press the leader
+    if (n <= 3 && p.rule.last !== "stands" && !(c.beside && o !== c.leader)) v += 400 - 100 * n + 60 * p.hands[o].length + (p.rule.spoils === "trade" && p.hands[seat].length + p.hands[o].length >= HAND ? 150 : 0); // about to be put out, and their cards handed in at once
     if (g?.kind === "rival" && g.seat === o) v += 70;
     if (p.leaders && p.leaders[o] === at) v += 70;
     v += Math.max(0, n * 3 - cellsOf(p, seat)); // hold back whoever is ahead
@@ -33,7 +54,7 @@ const strongest = (p, seat, at) => nearOf(p, at).reduce((n, m) => (p.owner[m] !=
 function best(p, seat, from, extra, floor) {
   let top = 0, to = -1;
   for (const m of nearOf(p, from)) {
-    if (p.owner[m] === seat || stands(p, m)) continue; // a last stand cannot be attacked
+    if (p.owner[m] === seat || stands(p, m) || spared(p, seat, m)) continue; // a last stand cannot be attacked
     const o = odds(p, from, m, p.str[from] - 1 + extra);
     if (o < floor) continue;
     const v = Math.floor((worth(p, seat, m) * o) / MILLION);
@@ -80,7 +101,7 @@ function attack(p, dice, noise, floor, ranks) {
     if (p.owner[i] !== s || p.str[i] < 2) continue;
     if (p.caps && p.caps[s] === i && p.str[i] < 2 * strongest(p, s, i) && risk(p, i, 0) < 600000 && strongest(p, s, i) > 2) continue; // a capital is not emptied
     for (const m of nearOf(p, i)) {
-      if (p.owner[m] === s || stands(p, m)) continue;
+      if (p.owner[m] === s || stands(p, m) || spared(p, s, m)) continue;
       const o = odds(p, i, m);
       if (o < (goal <= 2 ? Math.min(floor, 400000) : floor)) continue;
       // attack from where the rest of the strength is least needed
@@ -144,7 +165,7 @@ const H = { floor: 600000, deep: 5, bare: 30, least: 20, trail: 40 }; // the lea
 function march(q, s, from, force, deep) {
   let top = 0, to = -1;
   for (const m of nearOf(q, from)) {
-    if (q.owner[m] === s || stands(q, m)) continue;
+    if (q.owner[m] === s || stands(q, m) || spared(q, s, m)) continue;
     const o = odds(q, from, m, force);
     if (o < H.floor) continue;
     const left = force - Math.floor((toll(q, from, m, force) + 500) / 1000), w = worth(q, s, m), was = q.owner[m], had = q.str[m];

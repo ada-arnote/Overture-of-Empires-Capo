@@ -11,6 +11,9 @@ import { hexPicture } from "../src/map/hexes.js";
 import { STYLE_KEY, groundOf } from "../src/map/style.js";
 import { moving } from "./motion.js";
 import { settings } from "./shell.js";
+// p81 (ruling 168): every roll by player against fair dice, every roll in order, and what lets anyone check them
+import { countsOf as rollCounts, recordOf as rollRecord } from "../src/games/glass/rolls.js";
+import { SPREAD_NOTE, checkOf, chiText } from "../src/games/rolls.js";
 import { hush, hushed, noteOffers, offerBook, offerCard, quietOffer, seenGood, viewerOf, yieldFlights } from "./glassview.js";
 
 const SEA = [70, 116, 140], TILE = [[226, 196, 96], [176, 206, 214], [196, 120, 82], [228, 226, 214]], WASTEG = [150, 140, 120];
@@ -217,16 +220,41 @@ function histogram(p) {
   }));
   return box;
 }
-/** Rolls and goods: every roll so far against the long run, and what each player has gathered from the harvest. */
+const WORD = { few: "too few yet", usual: "usual", unusual: "unusual" };
+/** Rolls and goods: every roll so far against the long run, each player's rolls against fair dice, what each player has gathered
+ *  from the harvest, every roll in order, and what lets anyone check the dice (p81, ruling 168). */
 function ledger(T) {
   const p = T.match.position, body = el("div"), rolled = p.rolls.reduce((a, v) => a + v, 0), wrap = el("div", undefined, "ranks"), table = el("table");
   const tr = (cells, tag = "td") => { const r = el("tr"); r.append(...cells.map((c, i) => { const x = el(i ? tag : "th", String(c)); if (!i) x.scope = tag === "th" ? "col" : "row"; return x; })); return r; };
+  const grid = (head, rows, label) => { const w = el("div", undefined, "ranks"), t = el("table"); t.append(tr(head, "th"), ...rows.map((x) => tr(x))); t.setAttribute("aria-label", label); w.append(t); return w; };
   const raids = p.rule.roll === "sum" ? ` A 7, the raid roll, has come up ${p.rolls[7]} ${p.rolls[7] === 1 ? "time" : "times"}; over the long run it is one roll in six.` : "";
   body.append(el("p", rolled ? `${rolled} ${rolled === 1 ? "roll" : "rolls"} so far. The line across each bar is where the long run would put it.${raids}` : "No rolls yet."), histogram(p));
+  const rec = rollRecord(T.match), c = rollCounts(rec), fair = (n) => (n / 1000).toFixed(1);
+  if (rec.list.length) {
+    body.append(el("h3", "By player, against fair dice"),
+      grid(["Rolled", ...c.table.nums, "Spread"], [...c.seats.flatMap((x, s) => (x.numbers.n ? [[NAMES[s], ...x.numbers.counts, WORD[x.numbers.spread.word]]] : [])), ["All", ...c.table.counts, WORD[c.table.spread.word]], ["Fair dice", ...c.table.fair.map(fair), ""]], "Each player's rolls against fair dice"),
+      el("p", `All rolls together: spread ${chiText(c.table.spread)}. ${c.table.spread.text} The numbers need many rolls before the word means anything (the 2 and 12 come up one time in 36), so each player's single dice are counted too: each face comes up one time in six.`),
+      grid(["Single dice", "1", "2", "3", "4", "5", "6", "Fair dice, each", "Spread"], c.seats.flatMap((x, s) => (x.faces.n ? [[NAMES[s], ...x.faces.counts, fair(x.faces.fair), WORD[x.faces.spread.word]]] : [])), "Each player's single dice against fair dice"),
+      el("p", SPREAD_NOTE));
+  }
   table.append(tr(["Gathered", ...GOODS, "All"], "th"), ...p.gained.map((g, s) => tr([NAMES[s], ...g, total(g)])));
   table.setAttribute("aria-label", "Goods gathered from the harvest");
   wrap.append(table);
-  body.append(el("p", "Goods each player has gathered from the harvest. Trades, plans and the toll gate are not counted."), wrap, el("p", "The dice are fair and come from the game's seed: the same seed and moves always roll the same."));
+  body.append(el("h3", "Goods"), el("p", "Goods each player has gathered from the harvest. Trades, plans and the toll gate are not counted."), wrap);
+  if (rec.list.length) {
+    // every roll in the order rolled, newest round first, one fold for each round (its table is made when it is opened)
+    const by = new Map();
+    for (const r of rec.list) { if (!by.has(r.round)) by.set(r.round, []); by.get(r.round).push(r); }
+    body.append(el("h3", "Every roll"));
+    [...by.keys()].sort((x, y) => y - x).forEach((round, i) => {
+      const list = by.get(round), d = el("details"), fill = () => { if (d.childElementCount > 1) return; d.append(grid(["Move", "Rolled by", "Dice", "Number", "What it did"], [...list].reverse().map((r) => [String(r.move), NAMES[r.seat], r.dice.join(" and "), String(r.n), r.raid ? "A raid roll" : r.got && r.got.some(Boolean) ? r.got.flatMap((n, s) => (n ? [`${NAMES[s]} ${n}`] : [])).join(", ") : "Nothing yields"]), `Round ${round}: every roll, newest first`)); };
+      d.append(el("summary", `Round ${round}: ${list.length} ${list.length === 1 ? "roll" : "rolls"}`));
+      d.ontoggle = fill;
+      if (!i) { d.open = true; fill(); }
+      body.append(d);
+    });
+  }
+  body.append(el("h3", "Check it yourself"), ...checkOf(T.match).lines.map((x) => el("p", x)));
   sheet("Rolls and goods", body, "Close", "paper");
 }
 
@@ -508,7 +536,7 @@ createTable({
     `Openings: each player places a depot and a route, in order and then back again. The second depot starts you with ${r.opening === "full" ? "one good for every hex on it or beside it" : "one of each good on it or beside it"}.`,
     ...(r.spare ? [`The gentle gate: the toll gate takes nothing from a player with ${r.spare} points or fewer.`] : []),
     "Each roll rings the numbers that yield in silver, and the log says who got what. Builds you cannot pay for yet stay in the list, greyed, with what is missing; the cost card shows them all, with your bank rates.",
-    "Rolls and goods (the Rolls button, or L) shows every roll so far against the long run, and what each player has gathered. The dice come from the game's seed and are never adjusted.",
+    "Rolls and goods (the Rolls button, or L) shows every roll so far against the long run, each player's rolls and single dice against fair dice with a plain word on whether the spread is ordinary chance, what each player has gathered, every roll in order, and the seed's fingerprint, then the seed itself when the game ends. The dice come from the game's seed and are never adjusted; all of it is counted again from the seed and moves, the same in a save, a replay and node tools/rolls.mjs. Bots see what you see and roll the same dice from the same seed.",
     "Keys: Tab and arrows choose, Enter acts, T trades, L shows the rolls, E ends the turn, U takes back.",
     ...(classic ? [INSPIRED] : []),
   ]; },
