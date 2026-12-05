@@ -27,6 +27,10 @@
 // it has the same chance against, it prefers its own lost land, then land it claims, then one drawn from the seed,
 // never the first on the map. And a country at war calls a partner, one a month, when the partner would answer yes
 // (allies.js); never the player's country, which is called to arms by pressure.js.
+// Story rules 13 (ruling 180.1): the attacks come from fronts. Each country's generals place its army weight by rule
+// (fronts.js), and every front on press or main effort pushes once a calendar month, on both sides of a war, the
+// player's country too unless the player holds that front. The cap of three attacks a month and the one side a war
+// are gone; a front the generals cannot press (more than one weaker, and no own land to take back) holds.
 import { hash32 } from "./line.js";
 import { treatyAnswer } from "./relations.js";
 import { gaugeOf } from "./state.js";
@@ -34,7 +38,9 @@ import { mayDun, pactAnswer, pactOf } from "./pacts.js";
 import { monthKey, plusMonths, strengthOf, truceUntil } from "./war.js";
 import { atWar, attackPlan, nextPush, treatyOf, turnKey, warsOf } from "./worldrules.js";
 import { callAnswer, joined, mayCall, startOwner } from "./allies.js";
+import { FRONT, holderOf, placeWeight, pushBonus } from "./fronts.js";
 
+// odds and attacks: story rules 12's threshold and monthly cap, kept for older callers; rules 13 pushes by posture (fronts.js)
 export const RIVALS = { odds: 45, attacks: 3, grudge: -2, edge: 2, war: 25, treaties: 2 }; // treaties: two asks a month (story rules 12, tuned)
 // How restless the world is. war, pact, tribute, crisis: the chance out of 100, each turn, of a war by rule, a
 // pact, a demand for tribute, and a crisis opened by the rules (crisis.js). grudge and edge: how bitter a pair must
@@ -65,12 +71,12 @@ export function borders(geo) {
  * The enemy province a country has the best chance against: {id, chance}, or null when it can reach none. Ties go to
  * its own lost land, then land it claims, then a draw from the seed and `key` (story rules 12; before, the first on the map).
  */
-export function bestAttack(g, geo, c, foe, order = {}, key = turnKey(g)) {
+export function bestAttack(g, geo, c, foe, order = {}, key = turnKey(g), weigh = pushBonus(g, geo, c, foe)) {
   let best = null;
   const rank = (id) => [startOwner(g, geo, id) === c ? 2 : geo.claims?.(id, c) ? 1 : 0, hash32(g.seed, `${key}:aim:${c}:${id}`)];
   for (const id of geo.all || []) {
-    if (geo.owner(id) !== foe) continue;
-    const a = attackPlan(g, geo, c, id, order);
+    if (holderOf(g, geo, id) !== foe) continue;
+    const a = attackPlan(g, geo, c, id, order, Infinity, weigh);
     if (!a.ok) continue;
     const r = rank(id);
     if (!best || a.chance > best.chance || (a.chance === best.chance && (r[0] > best.r[0] || (r[0] === best.r[0] && r[1] > best.r[1])))) best = { id, chance: a.chance, plan: a, r };
@@ -88,17 +94,17 @@ export const MONTHS = { action: 0, country: "", verb: "", target: "", detail: ""
 export function rivalMoves(g, geo, at) {
   const key = at ? monthKey(g, at) : turnKey(g), end = plusMonths(at || g.date, 1);
   const me = g.mode === "citizen" ? "" : g.player, near = borders(geo), moves = [], pick = (label, n) => hash32(g.seed, `${key}:rival:${label}`) % n;
-  const move = (country, verb, target, detail = "") => moves.push({ action: 0, country, verb, target, detail, rule: 1 });
+  const move = (country, verb, target, detail = "", more = {}) => moves.push({ action: 0, country, verb, target, detail, rule: 1, ...more });
   const ready = (c, foe) => !(nextPush(g, c, foe) >= end);
-  let n = 0;
-  for (const w of g.wars) {
-    if (n >= RIVALS.attacks) break;
-    const [a, b] = w.pair.split("|"), first = pick(`side:${w.pair}`, 2) ? a : b, second = first === a ? b : a;
-    // one side of each war a month: the drawn side, or the other when the drawn side rests (or is the player's)
-    const who = [first, second].find((c) => c !== me && ready(c, c === a ? b : a));
-    if (!who) continue;
-    const foe = who === a ? b : a, best = bestAttack(g, geo, who, foe, {}, key);
-    if (best && best.chance >= RIVALS.odds) { move(who, "ATTACK", best.id); n++; }
+  // story rules 13: each front on press or main effort pushes once a month, on both sides; the player's too, by its
+  // generals' posture or its own (a citizen's country moves as any other)
+  const placed = new Map(), place = (c) => { if (!placed.has(c)) placed.set(c, placeWeight(g, geo, c)); return placed.get(c); };
+  for (const w of g.wars) for (const c of w.pair.split("|")) {
+    const foe = w.pair.split("|").find((x) => x !== c), f = place(c).fronts.find((x) => x.foe === foe);
+    if (!f?.pushes || !ready(c, foe)) continue;
+    const theirs = place(foe).fronts.find((x) => x.foe === c)?.weight || 0, weigh = f.weight > theirs ? [`weight ${f.weight} against ${theirs}`, FRONT.bonus * (f.weight - theirs)] : ["", 0];
+    const best = bestAttack(g, geo, c, foe, {}, key, weigh);
+    if (best) move(c, "ATTACK", best.id, "", { push: [c, foe, f.posture] });
   }
   // story rules 12: one call a month, by a country at war, to a partner that would answer yes
   const calls = g.wars.filter((w) => !w.join).flatMap((w) => w.pair.split("|").map((c) => [c, w.pair.split("|").find((x) => x !== c)])).filter(([c]) => c !== me)

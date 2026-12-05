@@ -8,7 +8,7 @@
 
 const CELL = 10, W = 192, H = 120, N = W * H;
 /** The generator's version. A change that would make a seed give another world raises it, so an old game is never read onto the wrong map. */
-export const GEN = 1;
+export const GEN = 2; // version 2 (ruling 184): names that never stutter a syllable; worlds made by version 1 are made again by it
 // codes the story's reader spells another way, and the one a country in the making goes by
 const TAKEN = ["YOU", "SSD", "XKX", "ESH", "PSE"];
 
@@ -156,18 +156,36 @@ function seasOf(of, count, pairs, reach) {
 
 // ---- names: each culture has its own sounds; nothing is taken from a real place or from anyone's fiction ----
 const pick = (list, roll) => list[roll(list.length)];
-function namer(roll) {
-  const used = new Set();
+// generator version 2 refuses a syllable said three times running ("Darururun"), not only a letter ("Hallld")
+const STUTTER = { 1: /(.)\1\1/, 2: /(.{1,3})\1\1/ };
+function namer(roll, gen = GEN) {
+  const used = new Set(), stutter = STUTTER[gen] || STUTTER[2];
   return (c) => {
     for (let n = 0; ; n++) {
       let w = "";
       for (let i = 0, parts = 1 + roll(2) + Math.floor(n / 30); i < parts; i++) w += pick(c.a, roll) + pick(c.b, roll) + (i < parts - 1 && !roll(3) ? pick(c.c, roll) : "");
       w += pick(c.z, roll); // always one of the culture's own endings, which keeps made names clear of real ones
-      if (w.length < 4 || w.length > 11 + 4 * Math.floor(n / 30) || /(.)\1\1/.test(w) || used.has(w)) continue;
+      if (w.length < 4 || w.length > 11 + 4 * Math.floor(n / 30) || stutter.test(w) || used.has(w)) continue;
       used.add(w);
       return w[0].toUpperCase() + w.slice(1);
     }
   };
+}
+/**
+ * A person's name from a culture's sounds (plan 2.4): a short given name of a start, a vowel and maybe a close, and a
+ * surname built as the culture builds its places, ending in one of its own endings, so a person of the Harnic
+ * kingdoms is called as the holts and wicks beside them are. roll: dice() for the person. It makes no world, so the
+ * generator's version stays as it was.
+ */
+export function personName(c, roll) {
+  const cap = (w) => w[0].toUpperCase() + w.slice(1);
+  for (let n = 0; n < 60; n++) {
+    const first = pick(c.a, roll) + pick(c.b, roll) + (roll(3) ? pick(c.c, roll) : "") + (roll(4) ? "" : pick(c.b, roll));
+    const last = pick(c.a, roll) + pick(c.b, roll) + (roll(2) ? pick(c.c, roll) : "") + pick(c.z, roll);
+    if (first.length < 3 || first.length > 7 || last.length < 4 || last.length > 11 || STUTTER[2].test(first) || STUTTER[2].test(last)) continue;
+    return `${cap(first)} ${cap(last)}`;
+  }
+  return `${cap(pick(c.a, roll) + pick(c.b, roll) + pick(c.c, roll))} ${cap(pick(c.a, roll) + pick(c.b, roll) + pick(c.z, roll))}`;
 }
 function coder() {
   const used = new Set(TAKEN);
@@ -242,7 +260,8 @@ function terrainOf(of, P, coast, salt) {
  * culture, size 1 to 6, might, at}], minors: ["* March", ...]}. Returns the map in the shape of maps/world.json,
  * with `realms` beside it: [{code, name, home, culture, faction (its place in the recipe, or -1), size}].
  */
-export function makeWorld(recipe, seed) {
+/** The world of a recipe and a seed. gen: the generator's version the world is made by (GEN by default); version 1 keeps its names. */
+export function makeWorld(recipe, seed, gen = GEN) {
   const roll = dice(`${seed}/land`), salt = roll(1 << 20);
   const land = landOf(recipe, roll, salt), [of, seeds] = provincesOf(land, Math.max(40, Math.min(recipe.provinces || 240, 400)), roll, salt), P = seeds.length;
   const { arcs, rings, pairs, coast } = linesOf(of, P, salt), sea = seasOf(of, P, pairs, recipe.reach || 7);
@@ -256,7 +275,7 @@ export function makeWorld(recipe, seed) {
   const size = sum.map((s) => s[2]), { of: owner, homes, lands } = realmsOf(recipe, P, adj, over, coast, label, size, seed);
 
   const terrain = terrainOf(of, P, coast, salt); // features hook: a flavour word a province (ruling 143)
-  const names = dice(`${seed}/names`), name = namer(names), code = coder(), cultures = recipe.cultures, factions = recipe.factions || [], minors = recipe.minors?.length ? recipe.minors : ["*"];
+  const names = dice(`${seed}/names`), name = namer(names, gen), code = coder(), cultures = recipe.cultures, factions = recipe.factions || [], minors = recipe.minors?.length ? recipe.minors : ["*"];
   const realms = homes.map((h, k) => {
     // a lesser country shares the culture of the nearest faction's home
     let culture = Math.min(factions[k]?.culture || 0, cultures.length - 1);

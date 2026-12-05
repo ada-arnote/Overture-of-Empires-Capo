@@ -39,14 +39,17 @@ export const startOwner = (g, geo, id) => g.start?.[id] || g.base?.[id] || geo.p
 export function canReach(g, geo, c, foe) {
   let coast = false;
   for (const id of geo.all || []) {
-    if (geo.owner(id) !== foe) continue;
-    if ([...geo.neighbours(id), ...(geo.across?.(id) || [])].some((n) => geo.owner(n) === c)) return true;
+    if (stands(g, geo, id) !== foe) continue;
+    if ([...geo.neighbours(id), ...(geo.across?.(id) || [])].some((n) => stands(g, geo, n) === c)) return true;
     coast ||= !!geo.coastal?.(id);
   }
   return coast && mightOf(geo, c) >= 6 && !!geo.hasCoast?.(c);
 }
-/** Whether `foe` holds land `c` began the game with: the name of one such province, or "". */
+/** Who stands in a province (story rules 13): its holder in war, or its owner. As fronts.js holderOf. */
+const stands = (g, geo, id) => g.held?.[id]?.by || geo.owner(id);
+/** Whether `foe` holds land `c` began the game with: the name of one such province, or "". Held in war counts (story rules 13). */
 function heldFrom(g, geo, c, foe) {
+  for (const [id, h] of Object.entries(g.held || {}).sort(([a], [b]) => (a < b ? -1 : 1))) if (h.by === foe && startOwner(g, geo, id) === c) return geo.place(id)?.name || id;
   for (const [id, o] of Object.entries(g.owners || {})) if (o === foe && startOwner(g, geo, id) === c) return geo.place(id)?.name || id;
   return "";
 }

@@ -16,7 +16,7 @@ import { mightOf, placesFor } from "../src/story/worldrules.js";
 import { chatPrompt } from "../src/story/talk.js";
 
 const real = JSON.parse(readFileSync(new URL("../maps/world.json", import.meta.url), "utf8"));
-const worlds = SETTINGS.map((s) => [s, makeWorld(s, s.seed)]);
+const worlds = SETTINGS.map((s) => [s, makeWorld(s, s.seed, 1)]); // generator version 1: the worlds saved games were begun on
 const points = (d) => { const pts = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x = i ? x + d[i] : d[0]; y = i ? y + d[i + 1] : d[1]; pts.push([x, y]); } return pts; };
 const links = (w, sea = true) => { const m = new Map(w.provinces.map((p) => [p.id, []])); for (const [a, b] of [...w.neighbours, ...(sea ? w.sea : [])]) { m.get(a).push(b); m.get(b).push(a); } return m; };
 const reach = (net, from, ok = () => true) => { const seen = new Set([from]), q = [from]; for (const id of q) for (const m of net.get(id)) if (!seen.has(m) && ok(m)) { seen.add(m); q.push(m); } return seen; };
@@ -34,7 +34,7 @@ function geoOf(g, w) {
 
 test("a seed and a recipe always make the same world, and another seed makes another", () => {
   for (const [s, w] of worlds) {
-    assert.equal(JSON.stringify(makeWorld(s, s.seed)), JSON.stringify(w), s.title);
+    assert.equal(JSON.stringify(makeWorld(s, s.seed, 1)), JSON.stringify(w), s.title);
     assert.notEqual(JSON.stringify(makeWorld(s, s.seed + "2").arcs), JSON.stringify(w.arcs), s.title);
   }
 });
@@ -42,7 +42,7 @@ test("a seed and a recipe always make the same world, and another seed makes ano
 // A saved game names its world by setting and seed, so the starter worlds must never shift under it. If a change to
 // the generator or to a starter recipe is meant, raise GEN in src/map/worldgen.js and replace these fingerprints.
 test("the starter worlds are the ones saved games expect (generator version 1)", () => {
-  assert.equal(GEN, 1);
+  assert.equal(GEN, 2, "version 2 is today's; version 1 worlds must still come out the same");
   const print = Object.fromEntries(worlds.map(([s, w]) => [s.id, createHash("sha256").update(JSON.stringify(w)).digest("hex").slice(0, 12)]));
   assert.deepEqual(print, FINGERPRINTS);
 });

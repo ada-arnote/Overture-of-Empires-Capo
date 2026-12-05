@@ -2,18 +2,26 @@
 // Wars that end, and strength that changes. Rules only: whole numbers, no chance, no AI.
 // Weariness, 0 to 6, for each side of a war: one point for every six months it has run, and one for every two
 // provinces lost in it.
-// Peace gets an answer, as treaties do. The side asked adds up a score and says it: its weariness, +1 for every
-// province between the two in the war's score, at most +3 (the side ahead keeps what it took, the side behind stops
-// the loss), and +1 when it has another war to fight. It needs 4.
-// The terms are always the same: each keeps the land it holds. So the side ahead keeps what it took, and the side
-// behind may ask for nothing.
-// At the end of every turn, whatever the AI wrote: two other countries that would both say yes make peace; a
-// country at war with the player that would say yes offers peace; and when either side reaches weariness 6 the
-// rules make a white peace, for anyone. A truce of two years follows every peace: war between the two is refused.
+// Peace gets an answer, as treaties do. Story rules 13 (ruling 180): peace is proposed with terms from a fixed list,
+// each priced in war score (terms.js). The side asked adds up a score and says it: its weariness, +1 for every full ten
+// points the asker's war score exceeds the price of what it asks, -1 for every full ten it falls short, +1 for every
+// province between the two in land taken, at most +3, either way, and +1 when it has another war to fight. It needs 4.
+// Held land the terms do not name goes home. (Before story rules 13 the terms were always "each keeps the land it holds".)
+// At the end of every turn, whatever the AI wrote: in a war between two other countries the side ahead asks its own
+// terms (held land, dearest first, up to its score) when it is itself ready to stop on them (its own sum, as if the
+// other side had offered them: both sides ready, as before story rules 13; tuned in the harness, it keeps the median
+// war in 8 to 30 months), and the side behind asks a white peace if those are refused; a
+// country at war with the player offers its own terms when it would take them itself; and when either side reaches
+// weariness 6 the rules make peace, for anyone: the side ahead keeps held land up to its score (ruling 138.7, as
+// amended by 180.5). A truce of two years follows every peace: war between the two is refused.
 // Strength: a country's might in a check is its might from the table, less one while its weariness is 3 or more,
 // less one once it has lost a third of the land it began the game with, plus one once it has gained a third. Still
 // 1 to 10, and shown with its parts.
 import { monthsApart, relate } from "./relations.js";
+// the war's clock lives in weary.js, so terms.js can read it without a loop of imports (tools/bundle.mjs needs none)
+import { WAR, endWar, weariness } from "./weary.js";
+export { WAR, endWar, weariness } from "./weary.js";
+import { forcedPeace, makePeace, priceOf, ruleTerms, termsWords, warScore } from "./terms.js";
 
 // Invented numbers for a fiction, from 1 to 10. Countries not listed get 2, or 3 if they hold twelve provinces or more.
 export const MIGHT = {
@@ -26,7 +34,10 @@ export const MIGHT = {
 // the Game Master may set a country's might; otherwise the table, then size
 export const mightOf = (geo, c) => geo.might?.(c) ?? MIGHT[c] ?? (geo.holds(c) >= 12 ? 3 : 2);
 
-export const WAR = { step: 6, lost: 2, slow: 3, lead: 3, need: 4, most: 6, truce: 24 };
+// The map a game was last played on, so the turn's end (settleWars, called by turn.js with names only) can name land and
+// count capitals. Set by worldrules.js applyMoves; never saved.
+const GEO = new WeakMap();
+export const useGeo = (g, geo) => { GEO.set(g, geo); };
 const pair = (a, b) => [a, b].sort().join("|");
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 const warOf = (g, a, b) => g.wars.find((w) => w.pair === pair(a, b));
@@ -36,11 +47,6 @@ const foes = (g, c) => g.wars.filter((w) => w.pair.split("|").includes(c)).map((
 /** Count one province taken in a war, for the war's score. */
 export function countTaken(g, by, from) { const w = warOf(g, by, from); if (w) w.took = { ...(w.took || {}), [by]: took(w, by) + 1 }; }
 
-/** How weary `c` is of its war with `foe` on a date: 0 to 6. */
-export function weariness(g, c, foe, date = g.date) {
-  const w = warOf(g, c, foe);
-  return w ? Math.min(WAR.most, Math.floor(monthsApart(w.since, date) / WAR.step) + Math.floor(took(w, foe) / WAR.lost)) : 0;
-}
 /** A country's weariness: that of the war that has worn it most. */
 export const wearyOf = (g, c, date = g.date) => Math.max(0, ...foes(g, c).map((f) => weariness(g, c, f, date)));
 
@@ -65,16 +71,26 @@ export const strengthOf = (g, geo, c) => strength(g, geo, c).might;
 /** Strength in words: "might 4 (5 by the table, weary of war -1)". */
 export const strengthLine = (s) => `might ${s.might}${s.parts.length ? ` (${s.base} by the table, ${s.parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ")})` : ""}`;
 
-/** Whether `to` would make peace with `from` on a date, and why: {ok, score, need, parts, why}. */
-export function peaceAnswer(g, from, to, date = g.date) {
-  const w = warOf(g, from, to), tired = weariness(g, to, from, date), net = w ? took(w, to) - took(w, from) : 0, parts = [];
+/**
+ * Whether `to` would make peace with `from` on the terms `from` asks, and why: {ok, score, need, parts, why, terms,
+ * price, war}. terms: what either side gains (terms.js), [] for a white peace. price: what the terms cost `from`, net
+ * (what it gains less what it gives). war: `from`'s war score. Call as (g, from, to, date, terms) or (g, from, to, {date, terms}).
+ */
+export function peaceAnswer(g, from, to, date = g.date, terms = []) {
+  if (date && typeof date === "object") ({ date = g.date, terms = [] } = date);
+  const w = warOf(g, from, to), tired = weariness(g, to, from, date), parts = [];
   if (tired) parts.push([`weary of war ${tired} of ${WAR.most}`, tired]);
-  if (net > 0) parts.push([`it is ${net} ahead and keeps what it took`, Math.min(WAR.lead, net)]);
+  // today's sum (story rules 4 to 12): +1 a province of lead in land taken either way, at most 3
+  const net = w ? took(w, to) - took(w, from) : 0;
+  if (net > 0) parts.push([`it is ${net} ahead in land taken`, Math.min(WAR.lead, net)]);
   if (net < 0) parts.push([`it is ${-net} behind and losing land`, Math.min(WAR.lead, -net)]);
+  const s = w ? warScore(g, from, to).score : 0, price = priceOf(terms.filter((t) => t.by === from)) - priceOf(terms.filter((t) => t.by === to)), d = s - price, k = Math.trunc(d / TERM_STEP);
+  if (k) parts.push([price ? `the terms ask ${Math.abs(d)} ${d > 0 ? "less" : "more"} than the war score of ${s}` : `the asker is ${Math.abs(s)} ${s > 0 ? "ahead" : "behind"} on the war score`, k]);
   if (foes(g, to).length > 1) parts.push(["another war to fight", 1]);
-  const score = parts.reduce((s, [, n]) => s + n, 0);
-  return { ok: !!w && score >= WAR.need, score, need: WAR.need, parts, why: `${parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ") || "no reason yet to stop"}: ${score}, needing ${WAR.need}` };
+  const score = parts.reduce((n, [, v]) => n + v, 0);
+  return { ok: !!w && score >= WAR.need, score, need: WAR.need, parts, why: `${parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ") || "no reason yet to stop"}: ${score}, needing ${WAR.need}`, terms, price, war: s };
 }
+const TERM_STEP = 10;
 
 // ---- one clock (story rules 12, ruling 181.4): what counts by the month counts by the calendar month ----
 // Attacks, cards, pressure and the rivals' draws are counted by the calendar month, not by the turn, so the length of a
@@ -112,30 +128,36 @@ export function truceUntil(g, a, b) {
   return `${String(Number(at.slice(0, 4)) + WAR.truce / 12).padStart(4, "0")}${at.slice(4, 7)}`;
 }
 
-/** End a war on a date: each keeps the land it holds, a truce begins, and a peace offer between them is spent. */
-export function endWar(g, a, b, date = g.date) {
-  g.wars = g.wars.filter((w) => w.pair !== pair(a, b));
-  g.truce = { ...(g.truce || {}), [pair(a, b)]: date };
-  g.offers = (g.offers || []).filter((o) => !(o.kind === "peace" && [a, b].includes(o.from) && [a, b].includes(g.player)));
-}
-
 /**
  * The end of a turn, on its last day: wars end by rule where the rules say they do, and truces run out.
  * Returns receipt lines, each one sentence; a peace carries its fact for relations and the chronicle.
  */
-export function settleWars(g, to, name) {
-  const lines = [], rose = new Set(), me = g.mode === "citizen" ? "" : g.player;
-  const peace = (a, b, text) => { endWar(g, a, b, to); relate(g, ["peace", a, b], rose); lines.push({ ok: true, text, fact: ["peace", a, b] }); };
+export function settleWars(g, to, name, geo = GEO.get(g)) {
+  const lines = [], rose = new Set(), me = g.mode === "citizen" ? "" : g.player, G = geo ? { ...geo, name } : { name, owner: (id) => g.owners?.[id] || "", place: () => null };
+  const peace = (a, b, opts) => { const p = makePeace(g, G, a, b, { date: to, ...opts }); relate(g, ["peace", a, b], rose); lines.push(...p.lines); return p; };
   for (const w of g.wars.slice()) {
-    const [a, b] = w.pair.split("|"), wa = weariness(g, a, b, to), wb = weariness(g, b, a, to);
-    if (wa >= WAR.most || wb >= WAR.most) { peace(a, b, `${name(a)} and ${name(b)}: worn out by their war (weariness ${wa} and ${wb} of ${WAR.most}), they stop by rule; a white peace, each keeps the land it holds`); continue; }
-    if (a === me || b === me) {
-      const foe = a === me ? b : a, ans = peaceAnswer(g, me, foe, to);
-      if (ans.ok && !g.offers.some((o) => o.from === foe && o.kind === "peace")) { g.offers.push({ from: foe, kind: "peace", date: to }); lines.push({ ok: true, country: foe, text: `${name(foe)}: offers you peace by rule (${ans.why}); accept it from your actions`, offer: "peace" }); }
+    const [a, b] = w.pair.split("|"), wa = weariness(g, a, b, to), wb = weariness(g, b, a, to), s = warScore(g, a, b).score;
+    const [ahead, behind] = s > 0 ? [a, b] : s < 0 ? [b, a] : ["", ""];
+    const forced = forcedPeace(g, G, a, b, to);
+    if (forced.due) {
+      // ruling 138.7, as amended by 180.5: the side ahead keeps held land, dearest first, up to its score
+      const terms = forced.full; // makePeace applies the cap of a third and says so
+      peace(a, b, { terms, how: "forced", text: `${name(a)} and ${name(b)}: worn out by their war (weariness ${wa} and ${wb} of ${WAR.most}), they stop by rule: ${ahead ? `${termsWords(forced.terms, G)}, as far as ${name(ahead)}'s war score of ${Math.abs(s)} goes` : "a white peace, the war score even"}; held land not named goes home` });
       continue;
     }
-    const x = peaceAnswer(g, a, b, to), y = peaceAnswer(g, b, a, to);
-    if (x.ok && y.ok) peace(a, b, `${name(a)} and ${name(b)}: make peace by rule, both ready to stop (${name(a)}: ${y.why}; ${name(b)}: ${x.why}); each keeps the land it holds`);
+    if (a === me || b === me) {
+      // the foe offers its own terms when it would take them itself (its answer if the player asked them)
+      const foe = a === me ? b : a, terms = foe === ahead ? ruleTerms(g, G, foe, me) : [], ans = peaceAnswer(g, me, foe, { date: to, terms });
+      if (ans.ok && !g.offers.some((o) => o.from === foe && o.kind === "peace")) { g.offers.push({ from: foe, kind: "peace", date: to, terms }); lines.push({ ok: true, country: foe, text: `${name(foe)}: offers you peace by rule, ${termsWords(terms, G)} (${ans.why}); accept it from your actions`, offer: "peace", terms }); }
+      continue;
+    }
+    // the side ahead asks its own terms; refused, the side behind asks a white peace; with the score even, either may
+    if (ahead) {
+      const terms = ruleTerms(g, G, ahead, behind), x = peaceAnswer(g, ahead, behind, { date: to, terms }), mine = peaceAnswer(g, behind, ahead, { date: to, terms });
+      if (x.ok && mine.ok) { peace(a, b, { terms, how: terms.length ? "terms" : "white", text: `${name(ahead)} and ${name(behind)}: make peace by rule, ${termsWords(terms, G)} (${name(behind)}: ${x.why}); held land not named goes home` }); continue; }
+    }
+    const [p, q] = ahead ? [behind, ahead] : [a, b], y = peaceAnswer(g, p, q, to), z = ahead ? { ok: false } : peaceAnswer(g, q, p, to);
+    if (y.ok || z.ok) peace(a, b, { how: "white", text: `${name(p)} and ${name(q)}: make a white peace by rule (${y.ok ? `${name(q)}: ${y.why}` : `${name(p)}: ${z.why}`}); held land goes home` });
   }
   for (const [k, at] of Object.entries(g.truce || {})) if (monthsApart(at, to) >= WAR.truce) delete g.truce[k];
   return lines;

@@ -30,13 +30,13 @@ const mv = (country, verb, target, detail = "", action = 0) => ({ action, countr
 const quiet = (g, months = 1) => ({ rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: plusMonths(g.date, months) });
 
 test("story rules 12: the version, and a game saved under 11 is told what changed", () => {
-  assert.equal(RULES, 12);
+  assert.equal(RULES, 13);
   assert.match(convertNote({ rules: 11 }), /^This game was saved under story rules 11\. It has been brought up to date: its past turns keep the results they had\. From now on a partner called to a war answers by a sum/);
-  assert.equal(convertNote({ rules: 12 }), "");
+  assert.equal(convertNote({ rules: 13 }), "");
   const old = { ...game("old-11"), rules: 11, log: [{ turn: 1, from: "2026-12-01", to: "2027-01-01", receipt: [] }], turn: 2, date: "2027-01-01", calls: { "PER>BRA>CHL": "2027-01-01", "PER>ZZZ>CHL": "2027-01-01", junk: 1 } };
   delete old.opened;
   const s = checkSave(JSON.parse(JSON.stringify(old)), (id) => !!P[id], (c) => !!NAMES[c]);
-  assert.deepEqual([s.rules, s.opened], [12, "2026-12-01"], "the day it began is read from its first turn");
+  assert.deepEqual([s.rules, s.opened], [13, "2026-12-01"], "the day it began is read from its first turn");
   assert.deepEqual(keepPressure(old, (c) => !!NAMES[c], (id) => !!P[id]).calls, { "PER>BRA>CHL": "2027-01-01" }, "calls off the map are dropped");
 });
 
@@ -101,8 +101,8 @@ test("the second call: when the first of a partner's own provinces falls, its pa
   const before = callAnswer(g, G, "PER", "BOL", "CHL");
   assert.equal(before.ok, false);
   let r = [];
-  for (let i = 0; i < 12 && !g.owners["PER-1"] && !g.owners["PER-2"]; i++) { r = applyMoves(g, [mv("CHL", "ATTACK", "PER-1")], G, [], 1); g.date = plusMonths(g.date, 1); }
-  assert.ok(g.owners["PER-1"] === "CHL", "Chile took Peru's land");
+  for (let i = 0; i < 12 && !g.held?.["PER-1"] && !g.held?.["PER-2"]; i++) { r = applyMoves(g, [mv("CHL", "ATTACK", "PER-1")], G, [], 1); g.date = plusMonths(g.date, 1); }
+  assert.ok(g.held["PER-1"].by === "CHL", "Chile took Peru's land (story rules 13: held, not owned)");
   const again = r.find((x) => x.ally);
   assert.ok(again, r.map((x) => x.text).join(" / "));
   assert.match(again.text, /^Bolivia: asked again by Peru as its land falls, (joins|refuses to join) the war against Chile \(relations warm \+2, Chile holds PER-1, Peru's own \+3/);
@@ -139,7 +139,7 @@ test("one clock: months are calendar months, one push a month on each front, wha
   // the player: a week's turns bring one push a month, not four
   const g = game("clock-1", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "CHL" }] }), G = geoOf(g, { ...MIGHT, PER: 9 });
   assert.equal(frontPushes(g, "PER", "CHL", "2027-06-01"), 6);
-  const week = (n) => { const out = []; for (let i = 0; i < n; i++) { const t = G.owner("CHL-1") === "CHL" ? "CHL-1" : "CHL-2"; out.push(applyMoves(g, [mv("PER", "ATTACK", t, "", 1)], G, ["Attack"], 7 / 30.44)[0]); g.date = stopOf(g.date, 7 / 30.44); } return out; };
+  const week = (n) => { const out = []; for (let i = 0; i < n; i++) { const t = (g.held?.["CHL-1"]?.by || G.owner("CHL-1")) === "CHL" ? "CHL-1" : "CHL-2"; out.push(applyMoves(g, [mv("PER", "ATTACK", t, "", 1)], G, ["Attack"], 7 / 30.44)[0]); g.date = stopOf(g.date, 7 / 30.44); } return out; };
   const four = week(4);
   assert.equal(four.filter((x) => x.check).length, 1, four.map((x) => x.text).join(" / "));
   assert.match(four[1].text, /one push a month on each front, and this front's next push is due 2027-01-01/);
@@ -151,7 +151,8 @@ test("one clock: months are calendar months, one push a month on each front, wha
 });
 
 test("the rivals draw once a calendar month: a week's turn rarely, six months' six times; the enemy rests and picks no target by map order", () => {
-  const run = (months, n) => { const g = game("months-1", { wars: [{ pair: "BOL|CHL", since: "2026-12-01", by: "CHL" }] }); let pushes = 0; for (let i = 0; i < n; i++) { const e = closeTurn(g, quiet(g, months), geoOf(g, { ...MIGHT, CHL: 6, BOL: 3 }), []); pushes += e.receipt.filter((x) => x.verb === "ATTACK").length; if (!g.wars.length) break; } return { g, pushes }; };
+  // slower fronts: Chile must be clearly stronger (weight 6 against 3) for its generals to push
+  const run = (months, n) => { const g = game("months-1", { wars: [{ pair: "BOL|CHL", since: "2026-12-01", by: "CHL" }] }); let pushes = 0; for (let i = 0; i < n; i++) { const e = closeTurn(g, quiet(g, months), geoOf(g, { ...MIGHT, CHL: 9, BOL: 3 }), []); pushes += e.receipt.filter((x) => x.verb === "ATTACK").length; if (!g.wars.length) break; } return { g, pushes }; };
   const monthly = run(1, 6), half = run(6, 1);
   assert.ok(monthly.pushes >= 1 && monthly.pushes <= 6, `${monthly.pushes} pushes in six months of monthly turns`);
   assert.ok(half.pushes >= 1 && half.pushes <= 6, `${half.pushes} pushes in one turn of six months`);
@@ -161,7 +162,7 @@ test("the rivals draw once a calendar month: a week's turn rarely, six months' s
   assert.ok(rivalMoves(g, geoOf(g), "2027-01-01").every((m) => m.rule), "a month's moves are marked as the rules' own");
   // weekly: four weeks, at most one month's moves
   const w = game("months-3", { wars: [{ pair: "BOL|CHL", since: "2026-12-01", by: "CHL" }] });
-  let weekly = 0; for (let i = 0; i < 4; i++) weekly += closeTurn(w, { ...quiet(w), stop: stopOf(w.date, 7 / 30.44) }, geoOf(w, { ...MIGHT, CHL: 6, BOL: 3 }), []).receipt.filter((x) => x.verb === "ATTACK").length;
+  let weekly = 0; for (let i = 0; i < 4; i++) weekly += closeTurn(w, { ...quiet(w), stop: stopOf(w.date, 7 / 30.44) }, geoOf(w, { ...MIGHT, CHL: 9, BOL: 3 }), []).receipt.filter((x) => x.verb === "ATTACK").length;
   assert.ok(weekly <= 1, `${weekly} pushes in four weekly turns`);
   // the tie-break: its own lost land first, then a draw from the seed, never the first on the map
   const t = game("tie-1", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "CHL" }], owners: { "CHL-1": "PER" } }), T = geoOf(t, { ...MIGHT, CHL: 9 });
@@ -211,7 +212,8 @@ test("the Poland game (plan 1.1's light test): Russia takes a Polish province, a
     const card = whoWouldCome(g, G, "POL", "RUS", { by: "POL" });
     applyMoves(g, [mv("POL", "WAR", "RUS", "", 1)], G, act, 1);
     const shown = whoWouldCome(g, G, "POL", "RUS");
-    const e = closeTurn(g, quiet(g), geoFor(sh, g), []);
+    // story rules 13 (owner, "All three"): Russia's generals hold against Poland (weight 6 against 4), so the story's move pushes
+    const e = closeTurn(g, { ...quiet(g), moves: [mv("RUS", "ATTACK", bestAttack(g, geoFor(sh, g), "RUS", "POL").id)] }, geoFor(sh, g), []);
     return { g, card, shown, lines: e.receipt.filter((x) => x.ally && x.ally[2] === "POL" && x.ally[3] === "RUS") };
   };
   const one = play(), two = play();

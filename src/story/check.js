@@ -7,7 +7,7 @@
 // changing one step leaves every other roll alone. The AI never rolls: it tells what the check decided.
 import { draw100 } from "./line.js";
 
-export const LOW = 10, HIGH = 75, COSTLY = 20, MOST_PARTS = 4;
+export const LOW = 10, HIGH = 75, COSTLY = 20, MOST_PARTS = 5; // story rules 13: a fifth, the weight on a front
 export const BANDS = ["clean", "costly", "failed"];
 // Which rules a game is played under. 2: attacks on the check, with odds out of 100 and a commander (ruling 124).
 // 3: relations and treaty answers by rule, a chronicle, one skill a person dealt by rule, take-backs on numbered lines.
@@ -40,7 +40,14 @@ export const BANDS = ["clean", "costly", "failed"];
 // needs warm relations and lifts them once, a step up waits two years; a demand weighs the partner behind the country
 // asked, a claim counts in full for ten years, and demands, tribute and protests read strength (ruling 181; allies.js,
 // worldrules.js, rivals.js, pressure.js, crisis.js, relations.js, pacts.js).
-export const RULES = 12;
+// 13: war on fronts, with occupation, a war score and terms (ruling 180): a country places army weight on each front by
+// a posture (hold, press, main effort), its generals by rule when left alone, and a front that presses pushes once a
+// calendar month with +5 a point of weight over the defender's; a province taken is held, not owned, until a peace;
+// each war keeps a score from land held, clean wins, attacks thrown back and weariness; peace is proposed with terms from
+// a fixed list priced in war score and answered by a sum, and held land not named goes home; the forced peace leaves
+// the side ahead its held land up to its score; a country with all its land held gives in (fronts.js, terms.js,
+// worldrules.js, war.js, rivals.js).
+export const RULES = 13;
 
 /** A roll's name: the same name always draws the same number in the same game. */
 export const drawKey = ({ turn, mission, checkpoint = "main", person = "-" }) => `${turn}:${mission}:${checkpoint}:${person}`;

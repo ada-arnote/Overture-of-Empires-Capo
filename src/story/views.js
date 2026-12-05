@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the map views show, read from what the rules keep: no drawing here, so any map (flat or 3D) can paint it.
 // Each gives, for a province or a country, a short word the page turns into a colour and a legend line.
-//   fronts: the provinces on both sides of every front (land or narrow sea between two countries at war).
+//   fronts: the provinces on both sides of every front (land or narrow sea between two countries at war), by who holds them.
+//   held: land held in war and not owned (story rules 13), for hatching.
 //   changed: land held by another country than the one that held it when the game began.
 //   claims: land in dispute, by who claims it.
 //   spheres: each country by the patron it stands under (pacts.js).
@@ -10,6 +11,7 @@
 import { knowledge } from "./fog.js";
 import { sphereOf } from "./pacts.js";
 
+const stands = (g, geo, id) => g.held?.[id]?.by || geo.owner(id); // story rules 13: fronts follow who stands there (fronts.js holderOf)
 const foes = (g, c) => g.wars.filter((w) => w.pair.split("|").includes(c)).map((w) => w.pair.split("|").find((x) => x !== c));
 
 /** Provinces on a front: Map(id -> "yours" | "foe" | "other"). */
@@ -17,11 +19,21 @@ export function fronts(g, geo) {
   const out = new Map(), me = g.player, at = new Set(g.wars.flatMap((w) => w.pair.split("|")));
   if (!at.size) return out;
   for (const id of geo.all || []) {
-    const o = geo.owner(id);
+    const o = stands(g, geo, id);
     if (!at.has(o)) continue;
     const enemies = foes(g, o);
-    if ([...geo.neighbours(id), ...(geo.across?.(id) || [])].some((n) => enemies.includes(geo.owner(n)))) out.set(id, o === me ? "yours" : enemies.includes(me) ? "foe" : "other");
+    if ([...geo.neighbours(id), ...(geo.across?.(id) || [])].some((n) => enemies.includes(stands(g, geo, n)))) out.set(id, o === me ? "yours" : enemies.includes(me) ? "foe" : "other");
   }
+  return out;
+}
+
+/**
+ * Story rules 13: land held in war, not owned, for hatching: Map(id -> "yours" (the player's side holds another's land)
+ * | "lost" (the player's land, held by a foe) | "other").
+ */
+export function heldView(g, geo) {
+  const out = new Map(), me = g.mode === "citizen" ? "" : g.player;
+  for (const [id, h] of Object.entries(g.held || {})) if (geo.place(id)) out.set(id, h.by === me ? "yours" : h.of === me ? "lost" : "other");
   return out;
 }
 
