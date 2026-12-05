@@ -15,7 +15,8 @@ import { hash32, draw100 } from "./line.js";
 import { CARES, caresOf } from "./home.js";
 import { monthsApart } from "./relations.js";
 import { seatsFor } from "./talk.js";
-import { nameFor } from "./names.js";
+import { nameFor, soundsOf } from "./names.js";
+import { inEra, voiceOf as eraVoice } from "./voice.js";
 import { cardOf, choicesOf, leave, remember } from "./events.js";
 
 export const LIFE = { young: 34, span: 34, year: 12, retire: 70 };
@@ -29,6 +30,8 @@ const SEAT = {
   home: [["stern", "watchful", "careful", "blunt", "tireless", "cold"], ["quiet streets", "a stronger police", "order in the provinces"], ["PEACE", "PACT"], ["WAR", "GIVE"]],
   outsider: [["outspoken", "idealistic", "restless", "witty", "stubborn", "warm"], ["a fairer country", "an end to the old ways", "to be listened to"], ["PEACE", "TREATY"], ["WAR", "TRIBUTE"]],
 };
+// what a seat wants in a world before the papers (voice.js "old" tier): no budget, no bankers, no police
+const OLD_WANTS = { treasury: ["a full treasury", "no debts to the moneylenders", "the merchants' trust"], home: ["quiet roads", "a stronger watch", "order in the shires"] };
 const ANY = [["careful", "bold", "patient", "proud", "shrewd", "warm", "blunt", "loyal"], ["a better life", "to be heard", "a quiet year"], ["PEACE", "TREATY"], ["WAR"]];
 const BOLD = /\b(bold|proud|restless|blunt|outspoken|reckless|rash|fierce|ambitious|brave|hawk\w*|daring|stubborn)\b/i;
 const CAREFUL = /\b(careful|cautious|prudent|patient|frugal|watchful|calm|wary|dry|subtle|exacting)\b/i;
@@ -39,9 +42,11 @@ export const ageOf = (g, m, date = g.date) => Number(date.slice(0, 4)) - (Number
 /** Five members (or those of `open` seats) made by the rules, as readCouncil returns them from an AI. */
 export function rulesCouncil(g, seats, open = seats) {
   const taken = [...Object.values(g.council?.seats || {}).filter(Boolean).map((m) => m.name), ...(g.council?.former || []).map((m) => m.name)], out = {}, year = Number(g.date.slice(0, 4));
+  const old = eraVoice(g).tier === "old", sounds = soundsOf(g);
   for (const [seat] of open) {
-    const [traits, wants, likes, hates] = SEAT[seat] || ANY, h = (k) => hash32(g.seed, `council:${seat}:${k}:${taken.length}`);
-    const name = nameFor(g.seed, g.player, `council:${seat}:${taken.length}`, taken); taken.push(name);
+    const [traits, plain, likes, hates] = SEAT[seat] || ANY, h = (k) => hash32(g.seed, `council:${seat}:${k}:${taken.length}`), wants = (old && OLD_WANTS[seat]) || plain;
+    // a name from the country's language pool, or on an invented world from its own culture's sounds (ruling 184)
+    const name = nameFor(g.seed, g.player, `council:${seat}:${taken.length}`, taken, sounds); taken.push(name);
     const a = traits[h("a") % traits.length], b = traits.filter((t) => t !== a)[h("b") % (traits.length - 1)];
     out[seat] = { name, traits: `${a}, ${b}`, wants: wants[h("w") % wants.length], likes: likes.slice(0, 3), hates: hates.slice(0, 3), favour: 0, since: "", born: year - (LIFE.young + (h("age") % LIFE.span)), rules: 1 };
   }
@@ -215,7 +220,7 @@ function weigh(g, seat, m, choice, ev) {
 export function cardViews(g, geo) {
   const ev = g.event, c = ev && cardOf(ev.id);
   if (!c || !g.council || g.mode === "citizen") return [];
-  const list = choicesOf(g, geo, ev), seated = Object.entries(g.council.seats).filter(([, m]) => m), used = new Set();
+  const list = choicesOf(g, geo, ev), seated = Object.entries(g.council.seats).filter(([, m]) => m), used = new Set(), era = eraVoice(g);
   return seated.map(([seat, m]) => {
     const scored = list.map((x) => ({ x, w: weigh(g, seat, m, c.choices[x.k], ev) })).sort((a, b) => b.w.score - a.w.score || a.x.k - b.x.k), top = scored[0];
     if (!top) return null;
@@ -227,12 +232,12 @@ export function cardViews(g, geo) {
     const third = top.w.self ? " It is their own name on the line, and they know it." : m.favour <= -2 ? " They do not look at you while they say it." : m.favour >= 2 ? " They add that they trust you to choose well." : "";
     // the full words of the choice (rules version 9): an adviser quoted alone names what they would do
     const say = top.x.full || top.x.label;
-    return { seat, name: m.name, k: top.x.k, label: top.x.label, full: say, word, care: top.w.care, voice, kind, text: `${m.name}, your ${label}, ${top.w.self || say.includes(m.name) ? `backs "${say}"` : `would ${lower(say)}`}${why}${m.favour <= -2 ? ", though they say it coldly" : ""}.${third} In their words: "${more}"` };
+    return { seat, name: m.name, k: top.x.k, label: top.x.label, full: say, word, care: top.w.care, voice, kind, text: inEra(era, `${m.name}, your ${label}, ${top.w.self || say.includes(m.name) ? `backs "${say}"` : `would ${lower(say)}`}${why}${m.favour <= -2 ? ", though they say it coldly" : ""}.${third} In their words: "${more}"`) };
   }).filter(Boolean);
 }
 const lower = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 /** A seat as it reads after "your": "interior minister", not "interior". */
-export const seatWord = (g, seat) => { const w = (seatsFor(g).find(([k]) => k === seat)?.[1] || seat || "adviser").toLowerCase(); return w === "interior" ? "interior minister" : w; };
+export const seatWord = (g, seat) => { const w = (seatsFor(g).find(([k]) => k === seat)?.[1] || seat || "adviser").toLowerCase(); return w === "interior" ? eraVoice(g).home : w; };
 
 /**
  * The council's quarrel over the open card, by rule: up to three replies, each from an adviser who backs one choice
@@ -254,7 +259,7 @@ export function cardDebate(g, geo) {
     const why = [0, 1, 2, 3].map((d) => pool[(i0 + d) % pool.length]).find((w) => !said.has(w)) || pool[i0];
     said.add(why);
     const line = pickOf(g, `debl:${ev.id}:${a.seat}`, REPLY[a.voice]).replaceAll("{them}", b.name).replaceAll("{what}", lower(b.full || b.label)).replaceAll("{why}", why);
-    out.push({ seat: a.seat, name: a.name, to: b.seat, toName: b.name, text: cap(line) });
+    out.push({ seat: a.seat, name: a.name, to: b.seat, toName: b.name, text: inEra(eraVoice(g), cap(line)) });
   }
   return out;
 }
@@ -287,7 +292,7 @@ export function rulesAsk(g, geo, members, question) {
     const lead = parts.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0], word = WORD(score);
     const why = lead && lead[1] ? pickOf(g, `ask:${g.turn}:${seat}:${question}`, REASON[lead[0]][lead[1] > 0 ? 0 : 1]) : `they care for ${CARES[cares[0]][0]}, and ${topic ? `${topic[2]} touches it little` : "the question does not touch it"}`;
     const kind = topic && (word === "against" ? OPPOSITE[topic[3]] : topic[3]), more = kind ? pickOf(g, `sayv:${g.turn}:${seat}:${question}`, quotesFor(voiceOf(m), kind, word === "unclear")) : GENERAL[voiceOf(m)];
-    return { seat, name: m.name, word, text: `${pickOf(g, `say:${g.turn}:${seat}:${question}`, SAYS[word]).replace("{name}", m.name).replace("{why}", why)} In their words: "${more}"` };
+    return { seat, name: m.name, word, text: inEra(eraVoice(g), `${pickOf(g, `say:${g.turn}:${seat}:${question}`, SAYS[word]).replace("{name}", m.name).replace("{why}", why)} In their words: "${more}"`) };
   });
 }
 

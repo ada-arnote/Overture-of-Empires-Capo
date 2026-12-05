@@ -1,6 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // More event cards (rules version 8), in the same form as the first deck in events.js: each told three ways, and
 // each plain result told two ways. None of them leads to another card; storylines live in arcs.js.
+import { fitsEra } from "./voice.js";
+
+// ---- the era voice (plan 2.4) ----
+// Cards that belong to an age: one that cannot be told before the papers and the railway (a strike, a run on the
+// banks: "early") or before the machine (a railway, the police, tanks in the square: "new") is left out of older
+// worlds. Every other card is told in any age, read into the era by voice.js (inEra: "the police" become "the
+// watch"), and is left out too when even then it says a word its era forbids. Words and a filter only: which card a
+// world may draw is the draw's to apply (events.js).
+const SINCE = {
+  new: "railway prj-1 prj-2 prj-3 police heatwave vaccine games match gen-3 arms insult leak aff-2 students sec-1 sec-2 sec-3 smugglers prisoner siege-1",
+  early: "strike rivalstrike pan-1 pan-2 pan-3 bank warloan loandue lottery novel observatory orchestra memoirs cholera tariff debtors reform-3 par-2 pre-2 exile bordershots bw-1",
+};
+const SINCE_OF = Object.fromEntries(Object.entries(SINCE).flatMap(([t, ids]) => ids.split(" ").map((id) => [id, t])));
+const RANK = { old: 0, early: 1, new: 2 };
+/** The first age a card can be told in: "old" (any), "early" (from the broadsheets) or "new" (from 1830). */
+export const sinceOf = (id) => SINCE_OF[id] || "old";
+/** Everything a card can say: its title and short name, its texts, and each choice's label, full words and results. */
+export const cardWords = (c) => [c.title, c.short, ...[].concat(c.text), ...c.choices.flatMap((x) => [x.label, x.full || "", ...[].concat(x.said).flat()])].join(" ");
+const fitted = new Map();
+/** Whether a card can come in a world of this voice: its age has come, and read into the era it says nothing forbidden. */
+export function cardFits(c, voice) {
+  const key = `${c.id}|${voice.era}|${voice.forbid.length}`;
+  if (!fitted.has(key)) fitted.set(key, RANK[voice.tier] >= RANK[sinceOf(c.id)] && fitsEra(voice, cardWords(c)));
+  return fitted.get(key);
+}
+
 export const MORE_CARDS = (C, ch, risk, any) => [
   // ---- home affairs ----
   C("railway", (x) => x.t >= 1, "the railway line", "A railway to {prov}", [

@@ -7,14 +7,16 @@
 // A scenario file may script beats of its own (its `beats` list): each has words, a list of conditions from the
 // fixed vocabulary in WHEN, and may wait for a turn. A scripted beat whose conditions all hold comes before any
 // drawn one, with no draw, once in a game: one a turn, in the order the file gives them.
-// The press is four papers fixed for the game, each with a stance it keeps.
+// The press is four papers fixed for the game, each with a stance it keeps: or, before the papers, four voices that
+// stand for them (voice.js), criers, tavern talk and the merchants' guild in 912.
 import { crosses, draw100, hash32 } from "./line.js";
 import { gaugeOf } from "./state.js";
 import { turnKey } from "./worldrules.js";
 import { theName } from "./names.js";
+import { sourcesFor, voiceOf } from "./voice.js";
 
 export const BEAT = { chance: 40, rest: 10 };
-// [id, when it may come, what the AI is asked to write]
+// [id, when it may come, what the AI is asked to write]; a world before the papers is told OLD_BEATS' words instead
 export const BEATS = [
   ["scandal", (x) => x.m <= 2, "a scandal breaks around someone close to the government"],
   ["harvest", (x) => !x.war && x.t >= 2, "a bumper harvest fills the markets and lowers prices"],
@@ -31,6 +33,19 @@ export const BEATS = [
   ["rival", (x) => x.mode === "leader", "a rival inside the government lets it be known they are ready to serve"],
   ["letter", (x) => x.mode === "citizen", "a letter arrives from someone the player has not heard from in years"],
 ];
+
+// the beats as a world of criers and taverns tells them (voice.js "old" tier); the rest read the same in any age
+export const OLD_BEATS = {
+  strike: "unpaid wages bring the porters and boatmen out of the harbour",
+  march: "a crowd in the high town ends the day in broken shutters and men in the stocks",
+  festival: "a great feast day fills the streets, and for a day nobody argues",
+  cheers: "crowds cheer the crown's name after its successes",
+  scandal: "a scandal breaks around someone close to the throne",
+  census: "a new count of hearths shows the country changing faster than its laws",
+  rival: "a rival at court lets it be known they are ready to serve",
+};
+/** A beat's words in a game's voice: the old telling in a world before the papers, else the beat's own. */
+export const beatWords = (g, b) => (b && voiceOf(g).tier === "old" && OLD_BEATS[b[0]]) || b?.[2] || "";
 
 // the words a scenario file may use for when a beat of its own comes
 export const WHEN = { war: (x) => x.war, peace: (x) => !x.war, shaken: (x) => x.s <= 1, calm: (x) => x.s >= 3, poor: (x) => x.t <= 1, rich: (x) => x.t >= 3, doubted: (x) => x.m <= 1, trusted: (x) => x.m >= 3, treaty: (x) => x.pacts > 0, alone: (x) => !x.pacts, unrest: (x) => x.unrest, nation: (x) => x.mode === "nation", leader: (x) => x.mode === "leader", citizen: (x) => x.mode === "citizen" };
@@ -61,18 +76,21 @@ export function noteBeat(g) {
   return b;
 }
 
-const SHEETS = [["National Gazette", "State Herald", "Official Journal"], ["Free Press", "Daily Tribune", "Evening Courier"], ["Exchange", "Commercial Ledger", "Merchant"], ["Overseas Dispatch", "Foreign Wire", "World Observer"]];
-/** The game's four papers: [name, stance]. */
+/**
+ * The game's four papers, or what stands for them in its era (voice.js: criers and tavern talk in 912, broadsheets in
+ * 1700, the papers from 1830): [name, stance]. Today's voice draws today's four papers, as it always has.
+ */
 export function papers(g, geo) {
-  const pick = (i) => `the ${SHEETS[i][hash32(g.seed, `paper:${i}`) % 3]}`;
-  return [[pick(0), "close to the government"], [pick(1), "against the government"], [pick(2), "for trade and a full treasury"], [pick(3), `foreign, and wary of ${theName(geo.name(g.player))}`]];
+  return sourcesFor(g.seed, voiceOf(g), theName(geo.name(g.player)));
 }
 
 /** Lines for the prompt: the turn's beat, when there is one, and the press. */
 export function beatLines(g, geo) {
   const b = beatFor(g);
   return [
-    ...(b ? [`- This turn's beat, ${b[1] ? "chosen by the rules" : "written into this scenario by its author"}: ${b[2].replace(/[.!?]+$/, "")}. Write it as one of your EVENT lines for ${g.player}, in your own words. It changes no fact.`] : []),
-    `- The press, fixed for this game. NEWS lines come from these papers, each keeping its stance, and none may give a result the rules did not decide: ${papers(g, geo).map(([n, s]) => `${n} (${s})`).join("; ")}.`,
+    ...(b ? [`- This turn's beat, ${b[1] ? "chosen by the rules" : "written into this scenario by its author"}: ${(b[1] ? beatWords(g, b) : b[2]).replace(/[.!?]+$/, "")}. Write it as one of your EVENT lines for ${g.player}, in your own words. It changes no fact.`] : []),
+    voiceOf(g).tier !== "old"
+      ? `- The press, fixed for this game. NEWS lines come from these ${voiceOf(g).tier === "early" ? "broadsheets" : "papers"}, each keeping its stance, and none may give a result the rules did not decide: ${papers(g, geo).map(([n, s]) => `${n} (${s})`).join("; ")}.`
+      : `- The news, fixed for this game. Nothing is printed in this age: NEWS lines come from ${voiceOf(g).news} and these voices, each keeping its stance, and none may give a result the rules did not decide: ${papers(g, geo).map(([n, s]) => `${n} (${s})`).join("; ")}.`,
   ];
 }

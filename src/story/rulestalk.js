@@ -14,6 +14,7 @@
 // The check (scenes.js) then works exactly as for a scene an AI wrote.
 import { hash32 } from "./line.js";
 import { fillProse, theName } from "./names.js";
+import { inEra, voiceOf } from "./voice.js";
 import { reason } from "./answers.js";
 import { relOf, relWord, treatyAnswer, treatyName } from "./relations.js";
 import { peaceAnswer, strengthOf, truceUntil } from "./war.js";
@@ -44,7 +45,7 @@ const TONE = {
 const SAY = {
   peaceYes: ["{c} says it is ready to talk peace. An order for peace, given from the card of any of its provinces, would be accepted today.", "{c} is tired of this war and would hear terms. Propose peace, and the answer would be yes."],
   peaceNo: ["{c} says it is not ready for peace: {why}.", "{c} will not stop yet: {why}."],
-  treatyYes: ["{c} would sign {k} with {me} today. Propose it from the card of any of its provinces.", "{c} is open to {k}, and says the papers can be drawn up."],
+  treatyYes: ["{c} would sign {k} with {me} today. Propose it from the card of any of its provinces.", "{c} is open to {k}, and says the terms can be drawn up."],
   treatyNo: ["{c} is not ready for {k}: {why}.", "{c} declines to talk of {k} for now: {why}."],
   has: ["{c} says it values the {kn} treaty it already has with {me}.", "{c} reminds {me}, warmly, that the two countries are already bound by {k}."],
   threatStrong: ["{c} is not frightened by {me}, and says so plainly.", "{c} answers the threat with one of its own."],
@@ -152,10 +153,10 @@ export function rulesChat(g, geo, chat, message, { callAnswer } = {}) {
       }
     }
     else text = say(rel <= -1 ? TONE.cold : rel >= 1 ? TONE.warm : TONE.cool);
-    out.push({ who: c, text: `${text} (Relations: ${relWord(rel)}.)` });
+    out.push({ who: c, text: `${inEra(voiceOf(g), text)} (Relations: ${relWord(rel)}.)` });
   }
   const said = { troops: "join", aid: "help", apology: "talk", intent: "talk", opinion: "talk" }[topic] || topic;
-  if (chat.person) out.push({ who: chat.person, text: fill(pick(g, `chat:${chat.id}:${n}:person:${topic}`, PERSON[said] || PERSON.talk), { p: chat.person.split(",")[0].trim() }) });
+  if (chat.person) out.push({ who: chat.person, text: inEra(voiceOf(g), fill(pick(g, `chat:${chat.id}:${n}:person:${topic}`, PERSON[said] || PERSON.talk), { p: chat.person.split(",")[0].trim() })) });
   return out.slice(0, 3);
 }
 
@@ -205,5 +206,7 @@ export function rulesScene(g, geo, w, hope = "") {
   const rooms = ROOMS[w.kind] || ROOMS.self, fits = rooms.filter(([re]) => re.test(hope)), list = fits.length > 1 ? fits.slice(0, -1) : fits.length ? fits : rooms;
   const [, title, where, intro, choices] = list[hash32(g.seed, `scene:${g.turn}:${w.kind}:${w.key}:${hope}`) % list.length];
   const m = w.kind === "seat" ? g.council?.seats?.[w.key] : null, v = { name: m?.name || w.name || "your guest", c: w.kind === "country" ? geo.name(w.key) : "", me: geo.name(g.player) };
-  return { title, where, intro: fill(intro, v), choices: choices.map(([label, bold, clean, costly, failed], i) => ({ k: "abc"[i], label: fill(label, v), bold, ends: { clean: fill(clean, v), costly: fill(costly, v), failed: fill(failed, v) } })), rules: 1 };
+  // in the game's era voice: a scene of 912 is in the counting room and the tavern, not the finance office and the café
+  const voice = voiceOf(g), say = (t) => inEra(voice, fill(t, v));
+  return { title: inEra(voice, title), where: inEra(voice, where), intro: say(intro), choices: choices.map(([label, bold, clean, costly, failed], i) => ({ k: "abc"[i], label: say(label), bold, ends: { clean: say(clean), costly: say(costly), failed: say(failed) } })), rules: 1 };
 }
