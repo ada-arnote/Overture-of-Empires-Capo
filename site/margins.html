@@ -18,6 +18,9 @@
 .rings .prov.chosen { stroke: #f2c84b; stroke-width: 1.6 }
 .rings .sea { fill: #4f7c8c; stroke: #2f4b55; stroke-width: .6 }
 .rings .dock { fill: #2b2219 }
+.rings .centre { stroke: #2b2219; stroke-width: .5 } .rings .centre.home { stroke-width: .9 }
+.rings .unit { pointer-events: none } .rings .unit.lost { opacity: .8 }
+#talk-clock.bad { color: var(--danger) }
 .rings text { pointer-events: none; font-family: system-ui, sans-serif; text-anchor: middle; dominant-baseline: central }
 .rings .name { font-size: 3.1px; fill: #2b2219 }
 .rings.tight .name { display: none }
@@ -64,7 +67,9 @@
 
 <section id="act" class="panel" hidden aria-label="Your orders">
   <p id="status" role="status"></p>
-  <div id="cover" hidden><p id="cover-say"></p><div class="go"><button id="open-sheet" type="button" class="main"></button></div></div>
+  <div id="cover" hidden><p id="cover-say"></p><div class="go"><button id="open-sheet" type="button" class="main"></button></div>
+    <p class="about">Not here? A bot can stand in for this seat.</p>
+    <div class="go"><button id="stand-in" type="button" class="quiet">A bot plays this season</button><button id="stand-in-all" type="button" class="quiet">A bot plays from now on</button></div></div>
   <div id="choice">
     <div id="replay" hidden>
       <p id="replay-title" class="cap"></p>
@@ -76,6 +81,7 @@
     </div>
     <div id="talk" hidden>
       <p id="talk-say"></p>
+      <p id="talk-clock" class="said" role="timer" hidden></p>
       <ul id="talk-cast" class="cast" aria-label="At this table" hidden></ul>
       <div id="talk-last" class="vows" hidden></div>
       <div class="pick small" id="talk-mode" role="radiogroup" aria-label="Promise or ask"></div>

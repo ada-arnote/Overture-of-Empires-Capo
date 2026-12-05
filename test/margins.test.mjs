@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Margins of Trust (early): the map, the one-pass reveal with a reason for every order, the talk and its bargains, the
+// Margins of Trust (early), Capo's strength rules (Traditional's land game from rules 4 is in margins4.test.mjs): the map, the one-pass reveal with a reason for every order, the talk and its bargains, the
 // season and winter, the ledger, the end, replay from seed and moves, and bots that bargain by their stated characters
 // and play legal, complete games without reading anyone's sheet.
 import { test } from "node:test";
@@ -178,7 +178,7 @@ test("reveal: turning the board one march turns the result one march", () => {
   }
 });
 
-const start = (seats = 3, style = "classic", seed = "m", more = {}) => createMatch(margins, { seed, options: { seats, style, ...more } });
+const start = (seats = 3, style = "ours", seed = "m", more = {}) => createMatch(margins, { seed, options: { seats, style, ...more } });
 /** Nobody says anything: every seat ends its talk. */
 const quiet = (m) => { while (m.turn !== null && m.position.stage === "talk") m.play({ do: "done" }); };
 
@@ -324,26 +324,7 @@ test("winter: each port grows 1, and strength past supply is lost from the stron
   assert.deepEqual([p.year, p.half], [2, 0]);
 });
 
-test("the end: Traditional at more than half the ports, or the most ports alone from the third winter, or when the years run out; Capo by points", () => {
-  const short = start(3, "classic", "end", { years: 2 });
-  while (short.turn !== null) short.play({ do: "done" });
-  assert.deepEqual(short.result.winners, [0, 1, 2], "all level: shared");
-  assert.match(short.result.why, /most ports/);
-  assert.equal(short.position.round, 4);
-  const big = start(3);
-  const p = structuredClone(big.position);
-  for (const at of [0, 2, 8, 9, 10]) { p.owner[at] = 0; p.str[at] = 1; }
-  p.half = 1;
-  p.stage = "write";
-  p.done = [false, false, false];
-  let q = p;
-  for (let s = 0; s < 3; s++) q = margins.apply(q, { do: "done" }).position;
-  assert.ok(portsOf(q, 0) >= toWin(q));
-  assert.deepEqual(q.over.winners, [0]);
-  // one port ahead: not enough before the third winter, enough from it
-  const lead = (year) => { const x = structuredClone(big.position); x.owner[0] = 0; x.str[0] = 1; Object.assign(x, { half: 1, year, stage: "write" }); let y = x; for (let s = 0; s < 3; s++) y = margins.apply(y, { do: "done" }).position; return y; };
-  assert.equal(lead(LEADS - 1).over, null);
-  assert.deepEqual(lead(LEADS).over, { winners: [0], why: "held the most ports, 2, at a winter" });
+test("the end, Capo: by points, then more ports, fewer promises broken, more provinces and more strength (Traditional's land game: margins4.test.mjs)", () => {
   const capo = start(3, "ours", "capo", { years: 2 });
   while (capo.turn !== null) capo.play({ do: "done" });
   assert.deepEqual(capo.position.points, [2 * (1 + 3), 2 * (1 + 3), 2 * (1 + 3)], "1 a port, 3 for the most of a land, each winter");
@@ -443,7 +424,7 @@ test("bots are blind: what others have written this season never changes a bot's
 
 test("bots treat every seat alike: no seat number wins by itself", () => {
   // the same sheet for every seat, turned to its own march, keeps the whole game turned alike to the end
-  const seats = 4, m = start(seats, "classic", "fair"), b = boardOf(m.position), rot = (i, k) => (i + 8 * k) % b.n;
+  const seats = 4, m = start(seats, "ours", "fair"), b = boardOf(m.position), rot = (i, k) => (i + 8 * k) % b.n;
   while (m.turn !== null) {
     if (m.position.stage === "talk") { quiet(m); continue; }
     const p = m.position, mine = plan(p, 0, "normal");

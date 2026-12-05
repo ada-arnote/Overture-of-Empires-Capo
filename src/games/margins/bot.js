@@ -10,9 +10,12 @@
 // promise stands in the bot's way, whether it keeps it or breaks it, exactly as its public line says; and which
 // bargains it offers and accepts. Promises made to a bot count as far as it trusts the seat that made them: a seat
 // trusted not to strike is not guarded against, and a support promised to a bot's attack is counted.
+// The land game (Traditional from rules 4) has its own planner, planUnits: hold the centres that are threatened, take
+// the centres within reach with enough support to beat what could hold them, back the holds and walk the rest to the
+// front; retreat towards centres; build in every free home centre, and leave disbands to the rule (farthest first).
 import { chance, seedState } from "../../core/index.js";
 import { CAST } from "./forms.js";
-import { NONE, WORDS, alive, boardOf, bySea, mineOf, offerOf, pending, portsOf, strengthOf } from "./rules.js";
+import { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, pending, portsOf, retreatsFor, strengthOf } from "./rules.js";
 
 export const TIERS = ["easy", "normal", "hard"];
 const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 }; // halves of the threat kept back at home
@@ -99,6 +102,7 @@ export function victimOf(p, seat) {
  * out of, backs: [{ to, seat }] supports it gives, carries: [{ a, b }] crossings it carries }.
  */
 export function plan(p, seat, tier = "normal", mind = {}) {
+  if (p.units) return planUnits(p, seat, tier, mind);
   const b = boardOf(p), threat = threats(p, seat, mind.allies, mind.safe), lead = leaders(p, seat), care = CARE[tier] ?? 1;
   const dice = chance(seedState(`margins-bot/${p.key}/${p.seats}/${p.year}/${p.half}/${seat}/${tier}/${p.owner.join()}/${p.str.join()}`));
   const avoid = mind.avoid || new Set(), stay = mind.stay || new Set(), victim = mind.victim ?? NONE, easy = tier === "easy";
@@ -161,6 +165,73 @@ export function plan(p, seat, tier = "normal", mind = {}) {
   return sheet.sort((x, y) => x.at - y.at);
 }
 
+/**
+ * The land game's sheet: one unit a province, strength only from support. Promised supports and holds first; then
+ * every threatened centre of its own keeps its unit at home; then the best targets in reach, each with one mover and
+ * as many supports as could be needed to beat its holder (and, for the hard bot, a rival coming in too); then the
+ * idle units back a threatened hold beside them, or walk towards the front over empty land.
+ */
+export function planUnits(p, seat, tier = "normal", mind = {}) {
+  const b = boardOf(p), easy = tier === "easy", avoid = mind.avoid || new Set(), stay = mind.stay || new Set(), victim = mind.victim ?? NONE, allies = mind.allies || new Set();
+  const dice = chance(seedState(`margins-bot/${p.key}/${p.seats}/${p.year}/${p.half}/${seat}/${tier}/${p.owner.join()}/${p.centre.join()}`));
+  const rank = dice.shuffle(b.names.map((_, i) => i)), tie = (x, y) => rank.indexOf(x) - rank.indexOf(y), mine = mineOf(p, seat).sort(tie);
+  const lead = leaders(p, seat), used = new Set(), bound = new Set(), sheet = [];
+  const foe = (j, t) => p.owner[j] >= 0 && p.owner[j] !== seat && !allies.has(p.owner[j]) && !mind.safe?.get(t)?.has(p.owner[j]);
+  const danger = (t) => b.near[t].filter((j) => foe(j, t)).length;
+  const mineCentre = (i) => isCentre(b, i) && p.centre[i] === seat;
+  // promised first: a support, from the unit with least else to do
+  for (const k of mind.backs || []) {
+    const from = p.owner[k.to] === k.seat ? k.to : b.near[k.to].filter((j) => p.owner[j] === k.seat).sort(tie)[0];
+    const by = mine.filter((i) => !used.has(i) && b.near[i].includes(k.to) && i !== from).sort((x, y) => danger(x) - danger(y) || tie(x, y))[0];
+    if (from !== undefined && by !== undefined) { used.add(by); sheet.push({ at: by, kind: "support", from, to: k.to }); }
+  }
+  for (const i of mine) if (stay.has(i)) { used.add(i); bound.add(i); }
+  // stay on what is threatened: in autumn any centre it stands on, and the hard bot its own centres in spring too.
+  // A unit that stays may still support: it holds its province all the same
+  const holders = easy ? [] : mine.filter((i) => !used.has(i) && danger(i) > 0 && ((p.half === 1 && isCentre(b, i)) || (tier === "hard" && mineCentre(i))));
+  for (const i of holders) bound.add(i);
+  // targets: centres not its own first, the pressed rival's and the leader's above the rest
+  const worth = (t) => (isCentre(b, t) && p.centre[t] !== seat ? 30 + (p.centre[t] === NONE ? 6 : 0) + (lead.includes(p.centre[t]) ? 12 : 0) + (victim >= 0 && p.centre[t] === victim ? 18 : 0) : 0) + (victim >= 0 && p.owner[t] === victim ? 8 : 0) + (p.half === 0 && !isCentre(b, t) && p.owner[t] < 0 && danger(t) === 0 ? 4 : 0) + dice.below(easy ? 20 : 8);
+  const guard = (t) => { const d = p.owner[t]; if (d < 0 || easy) return 0; const k = b.near[t].filter((j) => p.owner[j] === d).length; return tier === "hard" ? k : Math.min(1, k); };
+  const rivals = (t) => (!easy && p.owner[t] < 0 && b.near[t].some((j) => foe(j, t)) ? 1 : 0); // someone else may walk in too: bring a support
+  const targets = [...new Set(mine.flatMap((i) => b.near[i]))].filter((t) => p.owner[t] !== seat && !avoid.has(t)).sort(tie);
+  const ranked = targets.map((t) => ({ t, v: worth(t), need: (p.owner[t] >= 0 ? 1 + (tier === "hard" ? guard(t) : 0) : 0) + 1 + rivals(t) })).filter((x) => (x.v > 8 || easy) && (easy || !rivals(x.t) || dice.below(2) === 0)) // an empty centre a rival can reach too: one time in two, so two powers do not stand off there season after season.sort((x, y) => y.v * x.need - x.v * y.need || tie(x.t, y.t));
+  const taken = new Set();
+  for (const { t, need } of ranked) {
+    if (taken.has(t)) continue;
+    const near = mine.filter((i) => !used.has(i) && b.near[i].includes(t)), help = mind.help?.get(t) || 0, go = near.find((i) => !bound.has(i));
+    if (go === undefined) continue;
+    const backers = easy ? [] : near.filter((i) => i !== go).slice(0, Math.max(0, need - 1 - help));
+    if (1 + backers.length + help < need) continue;
+    used.add(go); taken.add(t); sheet.push({ at: go, kind: "move", to: t });
+    for (const h of backers) { used.add(h); sheet.push({ at: h, kind: "support", from: go, to: t }); }
+  }
+  // the rest: back a threatened hold beside it, else walk towards the front over land nobody holds
+  // steps to the nearest centre not its own nor a trusted ally's: the pressed rival's, if it has any
+  const front = Array(b.n).fill(-1), list = [], open = (i) => isCentre(b, i) && p.centre[i] !== seat && !allies.has(p.centre[i]);
+  for (let i = 0; i < b.n; i++) if (open(i) && (victim < 0 || p.centre[i] === victim)) { front[i] = 0; list.push(i); }
+  if (!list.length) for (let i = 0; i < b.n; i++) if (open(i)) { front[i] = 0; list.push(i); }
+  for (let k = 0; k < list.length; k++) for (const j of b.near[list[k]]) if (front[j] < 0) { front[j] = front[list[k]] + 1; list.push(j); }
+  for (const i of mine) {
+    if (used.has(i)) continue;
+    const held = easy ? undefined : [...b.near[i]].sort(tie).find((j) => bound.has(j) && danger(j) > 0 && !sheet.some((o) => o.kind === "support" && o.from === j));
+    if (held !== undefined && danger(i) === 0) { used.add(i); sheet.push({ at: i, kind: "support", from: held, to: held }); continue; }
+    if (front[i] > 0 && !bound.has(i)) {
+      const to = b.near[i].filter((j) => p.owner[j] < 0 && !taken.has(j) && !avoid.has(j) && (easy || danger(j) === 0 || dice.below(3) === 0)).sort((x, y) => front[x] - front[y] || tie(x, y))[0]; // rarely into land a rival could also walk into: that only stands off
+      if (to !== undefined && front[to] < front[i]) { used.add(i); taken.add(to); sheet.push({ at: i, kind: "move", to }); }
+    }
+  }
+  return sheet.sort((x, y) => x.at - y.at);
+}
+
+/** Where a bot sends a dislodged unit: a centre not its own, then an empty centre of its own, then nearest home; else it disbands. */
+function retreatOf(p, seat, d) {
+  const b = boardOf(p), dice = diceFor(p, seat, "retreat"), rank = dice.shuffle(b.names.map((_, i) => i));
+  const score = (t) => (isCentre(b, t) && p.centre[t] !== seat ? (p.half === 1 ? 40 : 10) : 0) + (isCentre(b, t) && p.centre[t] === seat ? 20 : 0) + (homeOf(t) === seat ? 5 : 0) - rank.indexOf(t) / 100;
+  const to = [...d.to].sort((x, y) => score(y) - score(x))[0];
+  return to === undefined ? { do: "order", at: d.at, kind: "disband" } : { do: "order", at: d.at, kind: "retreat", to };
+}
+
 /** Does a sheet already keep a promise? For a support or a transport: is there a province with nothing to do that could give it. */
 function fits(p, seat, f, sheet) {
   const b = boardOf(p), moves = sheet.filter((o) => o.kind === "move"), idle = mineOf(p, seat).filter((i) => !sheet.some((o) => o.at === i));
@@ -210,6 +281,10 @@ export function talkOf(p, seat, tier = "normal") {
   if (tier === "easy") return [];
   return remember(stamp(p, seat, tier, "talk"), () => {
     const b = boardOf(p), v = victimOf(p, seat), free = plan(p, seat, tier, { victim: v }), out = [];
+    if (p.press === "public") { // public only: a pledge to everyone to hold a province it means to hold anyway
+      const quiet = mineOf(p, seat).filter((i) => !free.some((o) => o.at === i && o.kind === "move")).sort((x, y) => p.str[y] - p.str[x] || x - y)[0];
+      return quiet === undefined ? [] : [{ do: "promise", form: "stand", to: -1, at: quiet }];
+    }
     const aim = free.find((o) => o.kind === "move" && v >= 0 && p.owner[o.to] === v)?.to;
     const mine = mineOf(p, seat), touching = (o) => mine.some((i) => b.near[i].some((j) => p.owner[j] === o));
     const others = Array.from({ length: p.seats }, (_, o) => o).filter((o) => o !== seat && o !== v && alive(p, o) && bargains(p, seat, o)).sort((x, y) => touching(y) - touching(x) || record(p, y, seat).kept - record(p, x, seat).kept || ((x - seat + p.seats) % p.seats) - ((y - seat + p.seats) % p.seats));
@@ -245,6 +320,11 @@ export function choose(p, dice, tier = "normal") {
   }
   if (p.stage === "answer") { const from = pending(p, seat)[0]; return { do: "answer", from, yes: accepts(p, seat, from, tier) }; }
   const done = new Set(p.orders[seat].map((o) => o.at));
+  if (p.stage === "retreat") { const d = retreatsFor(p, seat).find((x) => !done.has(x.at)); return d ? retreatOf(p, seat, d) : { do: "done" }; }
+  if (p.stage === "adjust") { // build in every free home centre while owed; disbands are left to the rule, farthest from home first
+    const at = p.need[seat] > p.orders[seat].length ? freeHomes(p, seat).find((i) => !done.has(i)) : undefined;
+    return at !== undefined ? { do: "order", at, kind: "build" } : { do: "done" };
+  }
   const o = sheetOf(p, seat, tier).find((x) => !done.has(x.at));
   return o ? { do: "order", ...o } : { do: "done" };
 }
