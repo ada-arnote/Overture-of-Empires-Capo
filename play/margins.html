@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gctI3OSrgG3+7VE9taprziPpgsVIj6NSk3hFrn4i3Mg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NAzo9gvOH/nV4iTW0+BrmsgyJfJhluVPzpn1V46Dchg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Margins of Trust · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5722,7 +5722,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.12.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "cdd75155";
+const BUILD = "bdf67a7e";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6010,15 +6010,16 @@ $m[44] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Game skins: the words a table game shows and the look it wears, never its rules. A skin changes no rule, rule key, save,
 // link, replay, match record or hash: it only renames what is shown, and may name a style pack (src/map/style.js) to wear.
-// "Our own" is the game as written. "Traditional (for testing)" says each game in the plain words of the family of games it
-// grew from, so a player who knows that family can test ours and spot every difference. It uses generic genre words only:
-// no other game's title, brand, characters or rulebook text. It is a test skin: shown only when a test flag is on.
+// "Our own" is the game as written. "Traditional (for testing)" says each game in its inspiration's own words for pieces, cards,
+// phases and scores (ruling 175), so a player who knows the original can test ours and spot every difference. Words only: no
+// other game's title, logo, art or rulebook text, and the "inspired by" and not-affiliated lines stay as written (ruling 81). The
+// stacking game and The Garden keep their family's plain words (ruling 91). It is a test skin: shown only when a test flag is on.
 // A player may make a skin of their own: a skin file (format overture-skin, version 1), data only, read by readSkin below. Custom
 // skins are test skins too, and are kept in localStorage capo-skins-custom (the app also keeps each as a save of kind "skin").
 // Nothing here touches the page except those kept choices, so it is tested in Node.
 const { STYLES, STYLE_KEY } = $m[19];
 
-/** Each game's words, ours (lower case) to the family's. A one-word singular also matches its simple plural, and a word given as
+/** Each game's words, ours (lower case) to the inspiration's (the family's, for the stacking game and The Garden). A one-word singular also matches its simple plural, and a word given as
  *  itself keeps a phrase as it is (so "as well" is never a feature). Longer phrases are matched first. */
 const TRADITIONAL = {
   // world-conquest dice games
@@ -6034,15 +6035,20 @@ const TRADITIONAL = {
     "drum suit": "infantry", "drum suits": "infantry", "horn suit": "cavalry", "horn suits": "cavalry", "banner suit": "artillery", "banner suits": "artillery",
     "move once": "fortify once", "moves once": "fortifies once", "roll it out": "attack until done",
     "1 strong": "1 army", strong: "armies",
+    // ruling 175: the original's own words for strength, cards, phases and the knocked-out
+    strength: "armies", "full strength": "full strength", "for land": "for territories", "a neighbour that is not yours": "an adjacent territory that is not yours",
+    "three alike": "three of a kind", "secret goal": "secret mission", "secret goals": "secret missions",
+    "moving ends your turn": "fortifying ends your turn", "moving once also ends it": "fortifying also ends it",
+    knockout: "elimination", "is put out": "is eliminated", "you are out": "you are eliminated",
   },
   // hex island war games
   fable: {
     scout: "peasant", "a guard": "a spearman", "make a guard": "make a spearman", captain: "knight", marshal: "baron",
     "up to captain": "up to knight", "up to marshal": "up to baron", rank: "level",
-    village: "capital", hall: "capital", fort: "castle", cairn: "gravestone",
-    coin: "gold", coins: "gold", purse: "treasury", wage: "upkeep", wages: "upkeep",
-    wood: "tree", woods: "trees", "clears the wood": "chops the tree", raise: "buy", raises: "buys", raised: "bought",
-    "cannot pay": "cannot afford upkeep",
+    village: "capital", hall: "capital", fort: "castle", cairn: "grave",
+    // the original's income and wages; a territory that cannot pay them goes bankrupt
+    coin: "gold", coins: "gold", purse: "treasury", upkeep: "wages", "cannot pay": "goes bankrupt",
+    wood: "tree", woods: "trees", "clears the wood": "chops the tree", "clearing a wood": "chopping down a tree", "clear woods": "chop down trees", raise: "buy", raises: "buys", raised: "bought",
   },
   // settle-and-trade games
   glass: {
@@ -6061,6 +6067,7 @@ const TRADITIONAL = {
     ink: "trait", inks: "traits", truce: "ceasefire", // nation and boat are already the genre's own words
     "call back": "retreat", "called back": "retreated", "attacks under way": "attacks in progress",
     "cut off from home": "cut off from the capital", surrounds: "encircles",
+    share: "percentage", tower: "capital", "are out": "are eliminated", "is out": "is eliminated",
   },
   // secret-orders negotiation games
   margins: {
@@ -6068,7 +6075,11 @@ const TRADITIONAL = {
     transport: "convoy", carry: "convoy", carries: "convoys", carried: "convoyed",
     "was taken by": "was dislodged by", "came home": "retreated",
     "grew at its ports": "were built at its supply centres", "were lost past its supply of": "were disbanded past its supply of",
-    "the talk": "the negotiation", "the reveal": "the adjudication", "and is out": "and is eliminated",
+    "the talk": "the diplomatic phase", "the reveal": "the order resolution", "and is out": "and is eliminated",
+    // ruling 175: the powers, the seasons, support, standoffs and builds (lane p88 adds the new phase and order words)
+    seat: "power", seats: "powers", autumn: "fall", "back a move": "support a move", "back the hold": "support the hold", carrier: "convoy",
+    bounce: "standoff", bounces: "stands off", bounced: "stood off", "meet head on": "meet head-to-head", "grows 1": "builds 1", "port grows 1": "supply centre builds 1",
+    "strength past supply is lost": "units past supply are disbanded", "strength past it is lost": "units past it are disbanded",
   },
   // tile-laying landscape games
   tile: {
@@ -6077,6 +6088,7 @@ const TRADITIONAL = {
     steward: "follower", lane: "road", town: "city", meadow: "field", well: "monastery", "as well": "as well",
     "market flag": "pennant", market: "pennant", finished: "completed", unfinished: "incomplete", finish: "complete", finishes: "completes",
     "come home": "return", "comes home": "returns", "at home": "in supply", "the first tile": "the starting tile",
+    junction: "crossing", lay: "place", lays: "places", laid: "placed", laying: "placing", "final scores": "final scoring",
   },
   // abstract stacking-tower games
   stacking: {
