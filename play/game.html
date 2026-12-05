@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SkP/sb39YpXcXvHcuiQR54Ept5tgOUELVlro+eqywc0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/uVh9YC0O5gCMIFvBc6ylKDkLuQiU8AwEF7lLqwXibI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1481,10 +1481,11 @@ $m[11] = (($x) => {
 // up, plus one. Each front takes a posture: hold (weight 1), press (2) or main effort (3), within the total.
 // Left alone, its generals place it by rule, for the player's country as for any other: every front first gets hold,
 // in rank order (an enemy standing on its own land first, then the larger lead in army weight, then the code); then a
-// front where it is clearly stronger (a weight lead of 2 or more) or the enemy stands on its own land is raised to
-// press, and to main effort with a lead of 3 or more, while weight lasts.
-// A front on main effort pushes every calendar month, one on press every second month; a push thrown back rests a
-// month more (worldrules.js attack). Owner, "Slower fronts", amending ruling 180. A front with no weight left is thin (weight 0). The player may set a front
+// front where it is clearly stronger (a weight lead of 3 or more) or the enemy stands on its own land is raised to
+// press, and to main effort with a lead of 4 or more, while weight lasts (owner, "All three": the edge was 2, then 3).
+// A front on main effort pushes every calendar month, one on press every second month, or every month on its own soil
+// (the enemy stands on its own country's land); a push thrown back rests a month more (worldrules.js attack). Owner,
+// "Slower fronts" and "All three", amending ruling 180. A front with no weight left is thin (weight 0). The player may set a front
 // by the POSTURE move; that weight is placed first. The AI never places an army (ruling 180.6).
 // A front on press or main effort pushes once a calendar month, by rule (rivals.js), on the province the rules pick.
 // The push's chance gains 5 for each point of weight over the defender's on that front (worldrules.js attackPlan).
@@ -1495,13 +1496,14 @@ const { strengthOf, mightOf } = $m[8];
 
 const POSTURES = { hold: 1, press: 2, main: 3 };
 // bonus: +5 a point of weight over the defender's. Slower fronts (owner, "Slower fronts", amending ruling 180): press
-// pushes every second month (every: 2), main effort every month; a push thrown back rests a month more (rest: 1); the
-// generals press only with a weight lead of 2 or more (edge), or the enemy on their own land, and make it their main
-// effort only with a lead of 3 or more (main).
-const FRONT = { bonus: 5, edge: 2, main: 3, rest: 1 };
+// pushes every second month (every: 2), main effort every month; a push thrown back rests a month more (rest: 1).
+// Owner, "All three": the generals press only with a weight lead of 3 or more (edge), or the enemy on their own land,
+// and make it their main effort only with a lead of 4 or more (main, kept one above); and a front on press where the
+// enemy stands on its own country's land pushes every month, on its own soil.
+const FRONT = { bonus: 5, edge: 3, main: 4, rest: 1 };
 const EVERY = { press: 2, main: 1 };
-/** How many months apart a front pushes on its posture: 2 on press, 1 on main effort, 0 when it does not push. */
-const everyOf = (k) => EVERY[k] || 0;
+/** How many months apart a front pushes on its posture: 2 on press, 1 on main effort or on press on its own soil, 0 when it does not push. */
+const everyOf = (k, home = false) => (k === "press" && home ? 1 : EVERY[k] || 0);
 const SAY = { hold: "hold", press: "press", main: "main effort", thin: "thin" };
 const postureWord = (k) => SAY[k] || "the generals' choice";
 const pair = (a, b) => [a, b].sort().join("|");
@@ -1597,7 +1599,7 @@ function placeWeight(g, geo, c, { main = "" } = {}) {
   const fronts = list.map((f) => {
     const posture = put.get(f.foe), why = f.set ? (posture === f.set ? "as you set it" : `set to ${postureWord(f.set)}, but only ${postureWord(posture)} fits in the weight left`)
       : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (f.lost || f.lead >= FRONT.edge ? "held: no weight left to press" : `held: ${f.lead < 0 ? `${-f.lead} less weight` : f.lead === 0 ? "no more weight" : `only ${f.lead} more weight`} than the enemy, and ${FRONT.edge} more is needed to press`) : f.lost ? "pressed: the enemy stands on its own land" : posture === "main" ? `main effort: ${f.lead} more weight than the enemy` : `pressed: ${f.lead} more weight than the enemy`;
-    return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", every: everyOf(posture), next: warOf(g, c, f.foe)?.next?.[c] || "", why };
+    return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", every: everyOf(posture, f.lost), home: f.lost && posture === "press", next: warOf(g, c, f.foe)?.next?.[c] || "", why };
   });
   return { weight, used: weight - left, fronts };
 }
@@ -1613,7 +1615,7 @@ function pushBonus(g, geo, c, foe, opts = {}) {
 }
 
 /** One line on a front, for the prompt and the war sheet: "against Russia, main effort (weight 3 of 4), pushes every month, next 2027-04-01". */
-const frontLine = (f, total, name) => `against ${name(f.foe)}, ${postureWord(f.posture)} (weight ${f.weight} of ${total}${f.set === "you" ? ", as set" : ", by the generals"})${f.pushes ? `, pushes ${f.every === 2 ? "every second month" : "every month"}${f.next ? `, next ${f.next}` : ""}` : ""}${f.way === "land" ? "" : f.way === "strait" ? ", across a narrow sea" : ", by open sea"}`;
+const frontLine = (f, total, name) => `against ${name(f.foe)}, ${postureWord(f.posture)} (weight ${f.weight} of ${total}${f.set === "you" ? ", as set" : ", by the generals"})${f.pushes ? `, ${f.home ? "on its own soil, it pushes every month" : `pushes ${f.every === 2 ? "every second month" : "every month"}`}${f.next ? `, next ${f.next}` : ""}` : ""}${f.way === "land" ? "" : f.way === "strait" ? ", across a narrow sea" : ", by open sea"}`;
 
 $x.POSTURES = POSTURES; $x.FRONT = FRONT; $x.EVERY = EVERY; $x.everyOf = everyOf; $x.postureWord = postureWord; $x.holderOf = holderOf; $x.heldList = heldList; $x.freeLand = freeLand; $x.standsOn = standsOn; $x.tidyHeld = tidyHeld; $x.armyWeight = armyWeight; $x.contacts = contacts; $x.setOn = setOn; $x.setPosture = setPosture; $x.placeWeight = placeWeight; $x.frontsOf = frontsOf; $x.weightOn = weightOn; $x.pushBonus = pushBonus; $x.frontLine = frontLine;
 return $x; })({});
@@ -2008,7 +2010,7 @@ const { chanceOf, check, checkLine } = $m[7];
 const { relate, relationLines, treatyAnswer, treatyName } = $m[5];
 const { countTaken, mightOf, monthKey, peaceAnswer, plusMonths, stopOf, strengthOf, truceUntil, useGeo } = $m[8];
 // story rules 13 (ruling 180): fronts and postures, held land, war score and terms
-const { FRONT, everyOf, freeLand, frontLine, heldList, holderOf, placeWeight, postureWord, pushBonus, setPosture, tidyHeld } = $m[11];
+const { FRONT, everyOf, freeLand, standsOn, frontLine, heldList, holderOf, placeWeight, postureWord, pushBonus, setPosture, tidyHeld } = $m[11];
 const { fallen, makePeace, readTerms, ruleTerms, termsWords, warScore, worthOf } = $m[10];
 $x.MIGHT = $m[8].MIGHT; $x.mightOf = $m[8].mightOf; $x.monthKey = $m[8].monthKey; $x.monthsIn = $m[8].monthsIn; $x.plusMonths = $m[8].plusMonths;
 // round 3 hook: pacts of non-aggression and tribute as moves, for every country
@@ -2443,11 +2445,11 @@ function attack(g, m, geo, { attacks, spent, from = g.date, to = stopOf(g.date, 
   const run = won ? (w.run?.[c] || 0) + 1 : 0, rests = !mine && won && (beat.band === "costly" || run >= TEMPO.run);
   // slower fronts (owner, amending ruling 180): main effort (an order, or the posture) every month, press every second
   // month, and a push thrown back rests a month more
-  const stance = m.push?.[2] || (mine && !m.push ? "main" : placeWeight(g, geo, c).fronts.find((f) => f.foe === o)?.posture), every = Math.max(a.cost, everyOf(stance) || 1);
+  const stance = m.push?.[2] || (mine && !m.push ? "main" : placeWeight(g, geo, c).fronts.find((f) => f.foe === o)?.posture), soil = standsOn(g, geo, o, c), every = Math.max(a.cost, everyOf(stance, soil) || 1); // on its own soil, press pushes monthly
   const gap = Math.max(rests ? TEMPO.rest : 0, every) + (won ? 0 : FRONT.rest);
   w.next = { ...(w.next || {}), [c]: plusMonths(slot, gap) };
   w.run = { ...(w.run || {}), [c]: rests ? 0 : run };
-  const pause = !won ? `; it rests a month, and pushes again from ${w.next[c]}` : rests ? (beat.band === "costly" ? "; its army rests a month after the cost" : "; after two victories running it regroups for a month") : every === 2 ? `; pressing, it pushes again from ${w.next[c]}` : "";
+  const pause = !won ? `; it rests a month, and pushes again from ${w.next[c]}` : rests ? (beat.band === "costly" ? "; its army rests a month after the cost" : "; after two victories running it regroups for a month") : every === 2 ? `; pressing, it pushes again from ${w.next[c]}` : stance === "press" && soil ? `; on its own soil, it pushes again from ${w.next[c]}` : "";
   if (beat.band === "failed" && a.approach === "bold" && a.boss.seat !== "generals") also.push(...blame(g, a.boss.seat));
   // story rules 13: the war score counts clean wins and attacks thrown back
   const tally = (k) => { w[k] = { ...(w[k] || {}), [c]: (w[k]?.[c] || 0) + 1 }; };
@@ -13690,7 +13692,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "eb643016";
+const BUILD = "f2d11f69";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
