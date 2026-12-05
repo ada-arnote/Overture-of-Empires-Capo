@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Di9mXRH7mUV6o+ON/NqcpgTU7WKaQcheZNCHlvsLAA0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-v92atvCvQAwfKXiQVGk5Nom3sHoEaZ1RqaiB5owyA4U='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -7273,7 +7273,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "4020455f";
+const BUILD = "de1ba54f";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -14914,6 +14914,114 @@ function landFlashes(now, moving) {
 
 $x.bordersAlong = bordersAlong; $x.landMoved = landMoved; $x.flashLand = flashLand; $x.frontsOf = frontsOf; $x.showFronts = showFronts; $x.clearFronts = clearFronts;
 return $x; })({});
+$m[86] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Dealt colours on any graph of who borders whom: the deal An Inch of Ink made for its starts (src/map/inkmap.js), lifted out so
+// Capo's countries can take it too (capo-improve 3.3). Looks only: nothing here is a rule, and nothing here is read by the rules.
+//
+// The most crowded are dealt first, while there is most choice; each takes the colour least like its neighbours already dealt.
+// A pair that still looks alike gives the later one a second mark (1 to 6, a pattern its neighbours do not wear), so colour
+// is never the only sign between two neighbours.
+
+/** Two colours nearer than this (apartRGB) are told apart by a mark as well. */
+const LIKE = 110;
+
+/** A colour from hue (degrees), saturation and lightness, as [r, g, b] 0 to 255. */
+function hsl(h, s, l) {
+  const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+  return [f(0), f(8), f(4)];
+}
+/** How far apart two colours look, roughly (the "redmean" distance, 0 to about 765). */
+function apartRGB(a, b) {
+  const r = (a[0] + b[0]) / 2, d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  return Math.sqrt((2 + r / 256) * d[0] * d[0] + 4 * d[1] * d[1] + (2 + (255 - r) / 256) * d[2] * d[2]);
+}
+/** A colour as #rrggbb. */
+const hex = (c) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+
+/**
+ * The deal. w: for each node, a Map from neighbour to weight (both ways). o.palette: the colours to deal, [[r, g, b], ...].
+ * o.fixed: { node: [r, g, b] } colours that are their own; palette colours nearer than o.keep (150) to one are left out.
+ * o.group(k): palette slots of one family (same group counts as alike); o.bias(k): a small preference; o.spread: how much a
+ * colour already dealt costs again; o.hard: a near twin of a dealt neighbour is refused while any other colour is left.
+ * Returns { rgb, mark, slot }: a colour for every node, a second mark (0 none, 1 to 6), and the palette slot (-1 for fixed).
+ */
+function dealGraph(w, o) {
+  const n = w.length, P = o.palette, group = o.group || ((k) => k), bias = o.bias || (() => 0), spread = o.spread ?? 0.3, fixed = o.fixed || {};
+  const slot = Array(n).fill(-1), rgb = Array(n), mark = Array(n).fill(0);
+  for (const [s, c] of Object.entries(fixed)) if (s < n) rgb[s] = c;
+  const open = P.map((c, k) => k).filter((k) => Object.values(fixed).every((c) => apartRGB(P[k], c) > (o.keep ?? 150)));
+  const like = (a, b) => { const d = apartRGB(a, b); return d < 90 ? 6 : d < 160 ? 2 : d < 240 ? 0.5 : 0; };
+  const order = Array.from({ length: n }, (_, s) => s).filter((s) => !rgb[s]).sort((a, b) => w[b].size - w[a].size || a - b);
+  const used = new Map();
+  for (const s of order) {
+    let best = -1, cost = Infinity;
+    for (const k of open) {
+      let c = 0;
+      for (const [t, v] of w[s]) if (rgb[t]) c += v * (like(P[k], rgb[t]) + (slot[t] >= 0 && group(slot[t]) === group(k) ? 3 : 0)) + (o.hard && (apartRGB(P[k], rgb[t]) < LIKE || (slot[t] >= 0 && group(slot[t]) === group(k))) ? 1000 : 0);
+      c += spread * (used.get(k) || 0) + bias(k);
+      if (c < cost - 1e-9) { cost = c; best = k; }
+    }
+    slot[s] = best; rgb[s] = P[best]; used.set(best, (used.get(best) || 0) + 1);
+  }
+  for (let s = 0; s < n; s++) {
+    if (slot[s] < 0) continue;
+    const clash = [...w[s].keys()].some((t) => (t < s || slot[t] < 0) && (apartRGB(rgb[s], rgb[t]) < LIKE || (slot[t] >= 0 && group(slot[t]) === group(slot[s]))));
+    if (!clash) continue;
+    const taken = new Set([...w[s].keys()].map((t) => mark[t]));
+    let k = 1 + (s % 6);
+    for (let j = 0; j < 6 && taken.has(k); j++) k = 1 + (k % 6);
+    mark[s] = k;
+  }
+  return { rgb, mark, slot };
+}
+
+// ---- Capo's countries ----
+/** Capo's palette: ten hues in three lightnesses, gentle enough to lie over the lit land, the middle lightness first. */
+const COUNTRY_HUES = [8, 34, 58, 84, 128, 168, 196, 222, 262, 312], COUNTRY_STEPS = [0.46, 0.34, 0.6];
+const COUNTRY_PALETTE = COUNTRY_HUES.flatMap((h, i) => COUNTRY_STEPS.map((l) => hsl(h, 0.44 + (i % 2) * 0.06, l)));
+
+const FAMILY = new Map(COUNTRY_PALETTE.map((c, k) => [String(c), Math.floor(k / 3)]));
+/** Two country colours that read as one on the lit land: near by colour, or one hue of the palette in two lightnesses. */
+function alike(x, y) {
+  const a = FAMILY.get(String(x)), b = FAMILY.get(String(y));
+  return apartRGB(x, y) < LIKE || (a !== undefined && a === b);
+}
+
+/**
+ * Countries dealt by a graph of who touches whom at the start: by land (weight 1, more for a long border) or across a narrow
+ * sea (0.6). provinces: [{ id, country }]; land and sea: [[a, b, ...], ...] pairs of province ids; fixed: { code: [r, g, b] }.
+ * Countries are dealt by how many neighbours they have, then by code, so the deal is the same on every machine.
+ * Returns { colour: Map code -> [r, g, b], mark: Map code -> 0..6, near: Map code -> Set of codes }.
+ */
+function dealCountries(provinces, land, sea = [], fixed = {}) {
+  const of = new Map(provinces.map((p) => [p.id, p.country])), codes = [...new Set(provinces.map((p) => p.country))].sort(), at = new Map(codes.map((c, i) => [c, i]));
+  const count = codes.map(() => new Map()), w = codes.map(() => new Map());
+  const join = (a, b, v) => { const x = at.get(of.get(a)), y = at.get(of.get(b)); if (x === undefined || y === undefined || x === y) return; count[x].set(y, (count[x].get(y) || 0) + v); count[y].set(x, (count[y].get(x) || 0) + v); };
+  for (const [a, b] of land) join(a, b, 1);
+  for (const [a, b] of sea) join(a, b, 0.6);
+  count.forEach((m, x) => m.forEach((v, y) => w[x].set(y, v >= 1 ? 1 + Math.min(1, Math.log2(v) / 4) : v)));
+  const f = Object.fromEntries(Object.entries(fixed).filter(([c]) => at.has(c)).map(([c, rgb]) => [at.get(c), rgb]));
+  const d = dealGraph(w, { palette: COUNTRY_PALETTE, fixed: f, group: (k) => Math.floor(k / 3), spread: 0.05, hard: true, keep: LIKE }); // one hue in two lightnesses still reads as one colour on the lit land
+  return { colour: new Map(codes.map((c, i) => [c, d.rgb[i]])), mark: new Map(codes.map((c, i) => [c, d.mark[i]])), near: new Map(codes.map((c, i) => [c, new Set([...w[i].keys()].map((j) => codes[j]))])) };
+}
+
+/**
+ * Second marks once land has changed hands: no country is recoloured mid-game, so where two like dealt colours (alike) have come to
+ * touch, the later code of the pair wears a mark. touching: [[a, b], ...] owner pairs that meet; dealtOf(code): its dealt
+ * colour, or null where it wears a colour of its own (a scenario's, or a map view's). start: codes marked at the deal.
+ */
+function lateMarks(touching, dealtOf, start = []) {
+  const out = new Set(start.filter((c) => dealtOf(c)));
+  for (const [p, q] of touching) {
+    const [a, b] = p < q ? [p, q] : [q, p], x = dealtOf(a), y = dealtOf(b);
+    if (a !== b && x && y && alike(x, y)) out.add(b);
+  }
+  return out;
+}
+
+$x.LIKE = LIKE; $x.hsl = hsl; $x.apartRGB = apartRGB; $x.hex = hex; $x.dealGraph = dealGraph; $x.COUNTRY_HUES = COUNTRY_HUES; $x.COUNTRY_STEPS = COUNTRY_STEPS; $x.COUNTRY_PALETTE = COUNTRY_PALETTE; $x.alike = alike; $x.dealCountries = dealCountries; $x.lateMarks = lateMarks;
+return $x; })({});
 $m[85] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink, a page you can read (ruling 174, phase C): the sums behind the map's colours, its modes and its live glyph.
@@ -14922,26 +15030,18 @@ $m[85] = (($x) => {
 // Colours are dealt, not taken by seat number (folio PHA-06, PHA-07): eight hues, each in three lightnesses, dealt by a graph of
 // who starts near whom, so that neighbours never wear the same hue when it can be helped. A nation that still shares its hue with
 // a near neighbour also wears a second mark (one of the six seat patterns), so colour is never the only sign between them.
+// The deal itself is src/map/dealmap.js, shared with Capo's countries.
+const { LIKE, apartRGB, dealGraph, hsl } = $m[86];
 
 /** The eight hues, as degrees round the wheel, picked to stay apart on paper and on the sea, and the three lightnesses. */
 const HUES = [4, 28, 48, 92, 150, 196, 232, 290], STEPS = [0.56, 0.42, 0.7], SAT = 0.58;
 /** How many near starts count as neighbours of a nation's start, at most, and how far apart (in cells) still counts. */
 const NEAR = 6, REACH = 30;
-/** Two colours nearer than this (apartRGB) are told apart by a mark as well, as are two lightnesses of one hue. */
-const LIKE = 110;
+/** Two colours nearer than this (apartRGB) are told apart by a mark as well, as are two lightnesses of one hue (src/map/dealmap.js). */
+$x.LIKE = $m[86].LIKE; $x.apartRGB = $m[86].apartRGB; $x.hsl = $m[86].hsl;
 
-/** A colour from hue (degrees), saturation and lightness, as [r, g, b] 0 to 255. */
-function hsl(h, s, l) {
-  const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
-  return [f(0), f(8), f(4)];
-}
 /** The 24 colours of the deal: hue by hue, each in its three lightnesses (the middle one first). */
 const PALETTE = HUES.flatMap((h) => STEPS.map((l) => hsl(h, SAT, l)));
-/** How far apart two colours look, roughly (the "redmean" distance, 0 to about 765). */
-function apartRGB(a, b) {
-  const r = (a[0] + b[0]) / 2, d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  return Math.sqrt((2 + r / 256) * d[0] * d[0] + 4 * d[1] * d[1] + (2 + (255 - r) / 256) * d[2] * d[2]);
-}
 /** The hue of a colour, in degrees. */
 function hueOf([r, g, b]) {
   const x = Math.max(r, g, b), d = x - Math.min(r, g, b) || 1;
@@ -14962,38 +15062,13 @@ function neighbours(starts, apart, near = NEAR, reach = REACH) {
  * six seat patterns), and the slot of the palette each seat was dealt (-1 for a fixed seat). The same starts always deal the same.
  */
 function dealColours(starts, apart, fixed = {}) {
-  const n = starts.length, near = neighbours(starts, apart), hue = Array(n).fill(-1), rgb = Array(n), mark = Array(n).fill(0);
+  const n = starts.length, near = neighbours(starts, apart);
   // symmetric weights: nearer counts more, and a pair either side names counts once
   const w = Array.from({ length: n }, () => new Map());
   near.forEach((list, s) => list.forEach(([t, d], k) => { const v = 1 / (1 + k) + 4 / (4 + d); w[s].set(t, Math.max(w[s].get(t) || 0, v)); w[t].set(s, Math.max(w[t].get(s) || 0, v)); }));
-  for (const [s, c] of Object.entries(fixed)) if (s < n) rgb[s] = c;
-  // the palette, less the colours too like a fixed one: those are yours alone
-  const open = PALETTE.map((c, k) => k).filter((k) => Object.values(fixed).every((c) => apartRGB(PALETTE[k], c) > 150));
-  const like = (a, b) => { const d = apartRGB(a, b); return d < 90 ? 6 : d < 160 ? 2 : d < 240 ? 0.5 : 0; };
-  // the most crowded first, so the hard places choose while there is most choice
-  const order = Array.from({ length: n }, (_, s) => s).filter((s) => !rgb[s]).sort((a, b) => w[b].size - w[a].size || a - b);
-  const used = new Map();
-  for (const s of order) {
-    let best = -1, cost = Infinity;
-    for (const k of open) {
-      let c = 0;
-      for (const [t, v] of w[s]) if (rgb[t]) c += v * (like(PALETTE[k], rgb[t]) + (hue[t] >= 0 && Math.floor(hue[t] / 3) === Math.floor(k / 3) ? 3 : 0));
-      c += 0.3 * (used.get(k) || 0) + (k % 3 ? 0.01 : 0); // spread the palette over the page, the middle lightness first
-      if (c < cost - 1e-9) { cost = c; best = k; }
-    }
-    hue[s] = best; rgb[s] = PALETTE[best]; used.set(best, (used.get(best) || 0) + 1);
-  }
-  // a second mark where a near neighbour still looks alike: the later seat of the pair wears it, a pattern its neighbours do not
-  for (let s = 0; s < n; s++) {
-    if (hue[s] < 0) continue;
-    const clash = [...w[s].keys()].some((t) => (t < s || hue[t] < 0) && (apartRGB(rgb[s], rgb[t]) < LIKE || (hue[t] >= 0 && Math.floor(hue[t] / 3) === Math.floor(hue[s] / 3))));
-    if (!clash) continue;
-    const taken = new Set([...w[s].keys()].map((t) => mark[t]));
-    let k = 1 + (s % 6);
-    for (let j = 0; j < 6 && taken.has(k); j++) k = 1 + (k % 6);
-    mark[s] = k;
-  }
-  return { rgb, mark, hue };
+  // the palette, less the colours too like a fixed one (those are yours alone); hues dealt as families, the middle lightness first
+  const { rgb, mark, slot } = dealGraph(w, { palette: PALETTE, fixed, group: (k) => Math.floor(k / 3), bias: (k) => (k % 3 ? 0.01 : 0) });
+  return { rgb, mark, hue: slot };
 }
 
 // ---- map modes and the live glyph (folio PHA-04, PHA-05; lane 6's scheme C) ----
@@ -15030,7 +15105,7 @@ function pipsOf(attacks, owner, near, h, none = -1) {
   return out;
 }
 
-$x.HUES = HUES; $x.STEPS = STEPS; $x.SAT = SAT; $x.NEAR = NEAR; $x.REACH = REACH; $x.LIKE = LIKE; $x.hsl = hsl; $x.PALETTE = PALETTE; $x.apartRGB = apartRGB; $x.hueOf = hueOf; $x.neighbours = neighbours; $x.dealColours = dealColours; $x.MODES = MODES; $x.BLADE = BLADE; $x.bladeAt = bladeAt; $x.bladeOf = bladeOf; $x.pipsOf = pipsOf;
+$x.HUES = HUES; $x.STEPS = STEPS; $x.SAT = SAT; $x.NEAR = NEAR; $x.REACH = REACH; $x.PALETTE = PALETTE; $x.hueOf = hueOf; $x.neighbours = neighbours; $x.dealColours = dealColours; $x.MODES = MODES; $x.BLADE = BLADE; $x.bladeAt = bladeAt; $x.bladeOf = bladeOf; $x.pipsOf = pipsOf;
 return $x; })({});
 $m[84] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -16222,7 +16297,7 @@ function rules(p, want = "plain") {
 
 $x.engineOf = engineOf; $x.useNet = useNet; $x.useInviter = useInviter; $x.useLesson = useLesson; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.slotIn = slotIn; $x.startOf = startOf; $x.frontTo = frontTo; $x.cardLines = cardLines; $x.plays = plays; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.clockHeld = clockHeld; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.handicaps = handicaps; $x.leadRule = leadRule; $x.rivalsSetup = rivalsSetup; $x.rules = rules;
 return $x; })({});
-$m[87] = (($x) => {
+$m[88] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A real-time game played live between two browsers, in lockstep, over any channel that carries plain messages in order
 // (site/inchplay.js uses the live link's WebRTC). Turn games use session.js; a game on a clock needs a different exchange.
@@ -16521,7 +16596,7 @@ function createLockstep({ side, secret, game, options, match, play, clock, tick 
 
 $x.FRAME_MS = FRAME_MS; $x.DELAY = DELAY; $x.TICK = TICK; $x.SUM = SUM; $x.PRINT = PRINT; $x.PART_WAIT = PART_WAIT; $x.quickSum = quickSum; $x.createLockstep = createLockstep;
 return $x; })({});
-$m[86] = (($x) => {
+$m[87] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, live between two browsers (ruling 155; the servers paper's real-time lockstep). Two people share one
 // map and the bots fill the other nations, played the same on both sides. The invitation and the reply are the live link's
@@ -16532,7 +16607,7 @@ $m[86] = (($x) => {
 // Once the owner has set a room server (PLAY_ADDRESSES in site/config.js; server/worker/), a room code can stand in for the
 // invitation and the reply: the same lockstep runs through the room's relay (site/roomlive.js), with the same checks and words.
 const { Refusal, canon, createMatch, openSave, readOptions, splitFile } = $m[8];
-const { DELAY, FRAME_MS, createLockstep } = $m[87];
+const { DELAY, FRAME_MS, createLockstep } = $m[88];
 const { DEALT } = $m[10];
 const { DIFFERENT, heldOf } = $m[11];
 const { shelved } = $m[1];
@@ -16940,7 +17015,7 @@ function begun(table) {
 
 $x.FAIR_RT = FAIR_RT; $x.inchPlay = inchPlay; $x.begun = begun;
 return $x; })({});
-$m[88] = (($x) => {
+$m[89] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's lesson: "New here? Learn by playing", a short guided game in real time, taught by the coach (site/coach.js)
 // as the other table games are. Ten steps, each done on the board or in the move panel: start, spread, meet a rival, attack,
@@ -17027,9 +17102,9 @@ const { groundOf } = $m[32];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording, skinned } = $m[47];
 const { board: liveBoard, continueText, ending: liveEnding, engineOf: liveEngine, clockHeld: liveHeld, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, rivalsSetup, time: liveTime, view } = $m[79];
-const { begun: liveBegun, inchPlay } = $m[86];
+const { begun: liveBegun, inchPlay } = $m[87];
 // inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
-const { LESSON } = $m[88];
+const { LESSON } = $m[89];
 // inch map hook (p90, ruling 174): M switches the map between Nations and Blade (site/inchmap.js)
 const { mapKey } = $m[84];
 

@@ -13,7 +13,7 @@ export const HUES = [4, 28, 48, 92, 150, 196, 232, 290], STEPS = [0.56, 0.42, 0.
 /** How many near starts count as neighbours of a nation's start, at most, and how far apart (in cells) still counts. */
 export const NEAR = 6, REACH = 30;
 /** Two colours nearer than this (apartRGB) are told apart by a mark as well, as are two lightnesses of one hue (src/map/dealmap.js). */
-export { LIKE, apartRGB, hsl };
+export { LIKE, apartRGB, hsl } from "./dealmap.js";
 
 /** The 24 colours of the deal: hue by hue, each in its three lightnesses (the middle one first). */
 export const PALETTE = HUES.flatMap((h) => STEPS.map((l) => hsl(h, SAT, l)));
