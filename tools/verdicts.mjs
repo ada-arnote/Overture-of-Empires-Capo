@@ -15,7 +15,9 @@ const geoOf = (g) => {
   return { name: (c) => NAMES[c] || c, place: (id) => P[id], find: (s) => (P[s] ? s : null), owner, neighbours: (id) => NB[id], across: () => [], coastal: () => false, all: Object.keys(P), home: (c) => `${c}-2`,
     holds: (c) => Object.keys(P).filter((id) => owner(id) === c).length, known: (c) => !!NAMES[c], hasCoast: () => false, might: (c) => MIGHT[c] };
 };
-const step = (g) => { const d = new Date(`${g.date}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 3); return { rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: d.toISOString().slice(0, 10) }; };
+// turns of a month, the game's default length: since cards come by the calendar month (story rules 12), three-month
+// turns bring a card nearly every turn, and the papers' window of two or three turns then reads mostly worked or backfired
+const step = (g) => { const d = new Date(`${g.date}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); return { rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: d.toISOString().slice(0, 10) }; };
 
 /** The verdicts of `games` games of `turns` turns: { worked, backfired, mixed }. */
 export function verdicts(games = 20, turns = 30) {
