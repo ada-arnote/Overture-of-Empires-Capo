@@ -42,6 +42,10 @@ export const MENDS = {
   noevents: "no event could be read from the reply",
   unread: "the reply could not be read",
   rules: "the AI gave no usable reply, so the rules moved the world",
+  // plan 2.3: fewer than two narrator lines were left, so the gazette told the turn
+  thin: "too few of the narrator's lines were left, so the gazette told the turn",
+  // plan 2.6: a plain refusal in the model's own words, with no TURN line
+  declined: "the model declined to write this turn",
   // plan 2.2: lines of memory a long prompt left out to fit its limit
   trimmed: (n) => `${n} line${n === 1 ? "" : "s"} of memory trimmed to fit the prompt`,
 };
@@ -63,7 +67,7 @@ export function entryOf(x = {}) {
   return {
     turn: int(x.turn, 1e6), task: Object.hasOwn(TASKS, x.task) ? x.task : "turn",
     service: word(x.service, /^[a-z0-9][a-z0-9-]{0,39}$/, 40), model: word(x.model, /^[A-Za-z0-9._:/@+-]{1,80}$/, 80),
-    size: int(x.size, 1e7), tokensIn: int(x.tokensIn), tokensOut: int(x.tokensOut),
+    size: int(x.size, 1e7), tokensIn: int(x.tokensIn), tokensOut: int(x.tokensOut), cached: Math.min(int(x.cached), int(x.tokensIn)),
     estimated: { in: !!x.estimated?.in, out: !!x.estimated?.out },
     ms: int(x.ms, 36e5), cost: Number.isFinite(cost) && cost >= 0 ? Math.round(cost * 1e6) / 1e6 : null,
     outcome: Object.hasOwn(OUTCOMES, x.outcome) ? x.outcome : "failed", why: why.join("; "),
@@ -111,6 +115,74 @@ export function summaryWords(s) {
   return out;
 }
 
+// ---- a plain refusal (plan 2.6) ----
+// the words models use to decline: a reply with no TURN line that says one of these is a refusal, not a broken reply
+const REFUSAL = /\b(I can(?:no|')t (?:help|assist|write|continue|create|do|produce|provide)|I(?:'m| am) (?:not able|unable) to|I won'?t (?:write|help|continue|produce)|I must decline|I(?:'m| am) sorry, but I|cannot (?:assist|comply) with|against (?:my|our) (?:guidelines|policies|usage polic\w+))\b/i;
+/** Whether a reply that is not for this turn is the model declining to write it. */
+export const declined = (text) => REFUSAL.test(String(text || "").slice(0, 2000)) && !/^\s*(?:[-*>]\s*)?\**TURN\s*[:.-]/im.test(String(text || ""));
+/** What the player reads when the model declined (game.js): what happened, and what to try. */
+export const DECLINED = "The model declined to write this turn. Ask again, change the actions that may have worried it, or choose another model; with no answer, the rules can move the world.";
+
+// ---- prices and the estimate before a call (plan 2.6, decision 9) ----
+/** A row older than this many days says it may be out of date. */
+export const STALE_DAYS = 90;
+const DAY = /^\d{4}-\d{2}-\d{2}$/, money = (n) => (Number.isFinite(Number(n)) && Number(n) >= 0 ? Number(n) : null);
+const daysApart = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+/**
+ * The price of a service's model on a day, from a price table (site/prices.json: { rows: [{ service, model, in, out,
+ * cached?, write?, checked, page, note?, from?, until? }] }, US dollars a million tokens), or from the player's own row
+ * (own: { "service/model": { in, out, cached? } }), which wins. A row with from or until counts only on those days.
+ * Returns { in, out, cached, write, checked, page, note, own, old } or null when no price is known. cached is the price
+ * of a token read from a cache (the input price when the service names none); write, of one written to it (Anthropic).
+ */
+export function priceOf(table, service, model, day = new Date().toISOString().slice(0, 10), own = null) {
+  const mine = own && typeof own === "object" ? own[`${service}/${model}`] : null;
+  if (mine && money(mine.in) !== null && money(mine.out) !== null) return { in: money(mine.in), out: money(mine.out), cached: money(mine.cached) ?? money(mine.in), write: money(mine.in), checked: "", page: "", note: "your own price", own: true, old: false };
+  const rows = Array.isArray(table?.rows) ? table.rows : [];
+  const r = rows.find((x) => x && x.service === service && x.model === model && (!DAY.test(x.from || "") || day >= x.from) && (!DAY.test(x.until || "") || day <= x.until));
+  if (!r || money(r.in) === null || money(r.out) === null) return null;
+  const checked = DAY.test(r.checked || "") ? r.checked : "";
+  return { in: money(r.in), out: money(r.out), cached: money(r.cached) ?? money(r.in), write: money(r.write) ?? money(r.in), checked, page: typeof r.page === "string" ? r.page : "", note: typeof r.note === "string" ? r.note : "", own: false, old: !checked || daysApart(checked, day) > STALE_DAYS };
+}
+/**
+ * The cost in US dollars of one call from its tokens: u { in (all input), out, cached (read from a cache), written (to
+ * it) } and a price from priceOf. Tokens read are paid at the cached price, tokens written at the write price, the rest
+ * at the input price. null when no price is known.
+ */
+export function costOf(u, price) {
+  if (!price) return null;
+  const cached = Math.max(0, Number(u.cached) || 0), written = Math.max(0, Number(u.written) || 0), plain = Math.max(0, (Number(u.in) || 0) - cached - written);
+  return (plain * price.in + cached * price.cached + written * (price.write ?? price.in) + Math.max(0, Number(u.out) || 0) * price.out) / 1e6;
+}
+/**
+ * The estimate before a turn's call, for the AI desk: tokensIn (the prompt and system text, or the prompt itself), most
+ * (the reply allowance in tokens), price, and the game's log so far (this game's entries, for the cached share and the
+ * usual reply). Returns { tokensIn, outMost, outLikely, cachedShare, cost (likely), costMost (no cache, the whole
+ * allowance), sofar (the game's priced calls), turns (turn calls so far), fifty (fifty turns at this rate), price }.
+ * The likely cost reads the cached share from the last turn call, and the reply length from the last three.
+ */
+export function estimateTurn({ prompt = "", tokensIn = null, most = 1800, price = null, log = [] } = {}) {
+  const tin = tokensIn ?? tokensOf(prompt), all = (Array.isArray(log) ? log : []).map(entryOf), turns = all.filter((x) => x.task === "turn" && x.tokensIn > 0);
+  const recent = turns.slice(-3), share = recent.length ? Math.min(0.95, recent.at(-1).cached / recent.at(-1).tokensIn) : 0; // the last turn's share: a first turn is never cached
+  const outLikely = recent.length ? Math.min(most, Math.round(recent.reduce((s, x) => s + x.tokensOut, 0) / recent.length)) : most;
+  const cost = costOf({ in: tin, cached: Math.round(tin * share), out: outLikely }, price), costMost = costOf({ in: tin, cached: 0, out: most }, price);
+  const priced = all.filter((x) => x.cost !== null), sofar = priced.length ? priced.reduce((s, x) => s + x.cost, 0) : null;
+  const played = new Set(turns.map((x) => x.turn)).size, each = played && sofar !== null ? sofar / played : cost;
+  return { tokensIn: tin, outMost: most, outLikely, cachedShare: Math.round(share * 100), cost, costMost, sofar, turns: played, fifty: each === null ? null : each * 50, price };
+}
+const dollars = (n) => (n === null ? "" : n < 0.01 ? `under a cent (${n.toFixed(4)} US dollars)` : `about ${n < 1 ? n.toFixed(3) : n.toFixed(2)} US dollars`);
+/** The estimate in plain sentences: this turn, the game so far, fifty turns at this rate, and the price's date. */
+export function estimateWords(e) {
+  const out = [`This turn: about ${n0(e.tokensIn)} tokens in${e.cachedShare ? ` (about ${e.cachedShare}% of them cached, as on the last turns)` : ""}, up to ${n0(e.outMost)} out.`];
+  if (!e.price) return [...out, "No price is known for this model, so Capo cannot say what it costs. You may enter its price yourself."];
+  if (e.price.in === 0 && e.price.out === 0) return [...out, "Free: this model costs nothing to call."];
+  out[0] = `${out[0].slice(0, -1)}; ${dollars(e.cost)}, at most ${dollars(e.costMost).replace(/^about /, "")}.`;
+  if (e.sofar !== null) out.push(`This game so far: ${dollars(e.sofar)}, over ${e.turns} turn${e.turns === 1 ? "" : "s"}.`);
+  if (e.fifty !== null) out.push(`At this rate, fifty turns: ${dollars(e.fifty)}.`);
+  out.push(e.price.own ? "By the price you entered." : `By the price checked on ${e.price.checked || "an unknown day"}${e.price.old ? ", which may be out of date" : ""}${e.price.note ? ` (${e.price.note})` : ""}.`);
+  return out;
+}
+
 export const HEADS = ["Turn", "Task", "Service", "Model", "Prompt characters", "Tokens in", "Tokens out", "Counted", "Wait (s)", "Cost", "Outcome", "Why"];
 /** One entry as a row of words, for the table and the text. */
 export const rowOf = (x) => [String(x.turn), TASKS[x.task] || x.task, x.service || "-", x.model || "-", String(x.size), String(x.tokensIn), String(x.tokensOut),
@@ -135,7 +207,7 @@ export function logFile(list, game = {}) {
 export function entriesFor(turn, task, attempts, end = null) {
   const list = Array.isArray(attempts) ? attempts : [], last = list.length - 1, mended = list.some((a) => a.result === "limit" || a.result === "tools");
   return list.map((a, i) => {
-    const base = { turn, task, service: a.service, model: a.model, size: a.size, tokensIn: a.tokensIn, tokensOut: a.tokensOut, estimated: a.estimated, ms: a.ms, cost: a.cost ?? null, at: a.at };
+    const base = { turn, task, service: a.service, model: a.model, size: a.size, tokensIn: a.tokensIn, tokensOut: a.tokensOut, cached: a.cached || 0, estimated: a.estimated, ms: a.ms, cost: a.cost ?? null, at: a.at };
     if (a.result !== "ok" || i !== last) return { ...base, outcome: outcomeOf(a.result === "ok" ? "other" : a.result), why: WHY[a.result] || WHY.other };
     const why = [...(end?.why ? [].concat(end.why) : []), ...(mended ? [MENDS.asked] : []), ...(list.some((b) => b.result !== "ok" && !["limit", "tools"].includes(b.result)) ? [MENDS.backup] : [])];
     const outcome = end?.outcome && end.outcome !== "ok" ? end.outcome : mended ? "repaired" : "ok";

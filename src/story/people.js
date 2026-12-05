@@ -17,7 +17,7 @@
 export const PEOPLE = { sent: 12, held: 40, line: 120, reply: 2 };
 export const THREADS = { open: 6, rest: 12, reply: 2 };
 export const TOMBS = 400;
-import { actsIn, clausesOf } from "./recordcheck.js";
+import { actsIn, clausesOf, onlyObject } from "./recordcheck.js";
 export const GONE = ["dead", "retired"];
 const clip = (s, n) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 3).trimEnd()}...` : t; };
 const low = (s) => String(s || "").toLowerCase();
@@ -61,6 +61,8 @@ export function pin(g, name, on = true) {
 }
 
 const gone = (p) => GONE.includes(p?.status);
+/** Mark someone the record holds as invented by the rules (a governor from a card, an authored ruler), so they may die by rule. */
+export function markMade(g, name) { const p = (g.people || []).find((x) => same(x.name, name)); if (p) p.made = true; return !!p; }
 /** The dead and retired the game remembers: those still held, then the tombstones. */
 export const goneOf = (g) => [...(g.people || []).filter(gone), ...(g.tombs || [])];
 /** Whether a name is of someone dead or retired: a PERSON line cannot change them. */
@@ -78,6 +80,41 @@ export function trimPeople(g) {
 export function forget(g, p) {
   g.people = (g.people || []).filter((x) => x !== p);
   if (gone(p) && !(g.tombs || []).some((t) => same(t.name, p.name))) g.tombs = [...(g.tombs || []), { name: p.name, status: p.status, role: p.role || "", country: p.country || "", line: p.line || "" }].slice(-TOMBS);
+}
+
+// ---- lives beyond the council (plan 2.3, ruling 183 (4)) ----
+/** [age from, die in 100, retire in 100], once a year: the council's own odds (lives.js), for everyone the record holds. */
+export const BEYOND = { odds: [[80, 20, 40], [72, 10, 30], [65, 4, 12], [55, 2, 3], [0, 1, 0]], retire: 70, years: 10 };
+/**
+ * Lives beyond the council, by the record (story rules 13; turn.js calls it). For each new calendar year a turn passes
+ * into, from its first day `from` to its last `to` (ten at most), each living person the record holds who is not on
+ * the council ages, and may die or retire by the council's odds and its draw (the seed, the name and the year). Only an
+ * invented person may die: one the rules made (made: true), or anyone at all in an invented world (g.world). Anyone else
+ * may be a real person, and is never killed by rule: where the draw would end their life, they leave office (decision 6).
+ * hash(key) is the game's seeded hash (line.js hash32 with the seed). An age is dealt once, as the council's is (34 to
+ * 67 when first seen, kept as born), and the draw is hash(key) % 100 + 1. The record's own status is written, so the
+ * checks know them as dead or retired at once. Returns receipt lines, each with a fact for the chronicle.
+ */
+export function livesBeyond(g, from, to, hash) {
+  const out = [], y0 = Number(String(from).slice(0, 4)), y1 = Number(String(to).slice(0, 4));
+  if (!(y1 > y0)) return out;
+  const council = new Set(Object.values(g.council?.seats || {}).filter(Boolean).map((m) => low(m.name)));
+  for (let y = y0 + 1; y <= Math.min(y1, y0 + BEYOND.years); y++) {
+    for (const p of (g.people || []).slice().sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+      if (gone(p) || council.has(low(p.name))) continue;
+      if (!Number.isInteger(p.born)) p.born = y0 - (34 + (hash(`age:${p.name}`) % 34));
+      const age = y - p.born, [, die, retire] = BEYOND.odds.find(([at]) => age >= at), roll = (hash(`life:${p.name}:${y}`) % 100) + 1;
+      const invented = p.made === true || !!g.world, role = p.role || "figure of the story", where = p.country || g.player;
+      if (roll <= die && invented) {
+        Object.assign(p, { status: "dead", role: clip(`the late ${role}`, 40), line: `died in ${y}, aged ${age}`, seen: g.turn });
+        out.push({ ok: true, country: where, text: `${p.name}, ${role}: dies, aged ${age}`, fact: ["died", p.name, role] });
+      } else if (roll <= die || (age >= BEYOND.retire && roll <= die + retire)) {
+        Object.assign(p, { status: "retired", role: clip(`former ${role}`, 40), line: `retired in ${y}, aged ${age}`, seen: g.turn });
+        out.push({ ok: true, country: where, text: `${p.name}, ${role}: ${invented ? "retires" : "leaves office"}, aged ${age}`, fact: ["retired", p.name, role] });
+      }
+    }
+  }
+  return out;
 }
 
 // the words beside a dead or retired name that make the line one of memory, not of deeds (ruling 172, check 2)
@@ -98,7 +135,9 @@ export function deadIn(g, text) {
   for (const p of dead) {
     const shared = living.some((n) => !same(n, p.name) && lastOf(n) === lastOf(p.name));
     const hits = (t) => t.includes(low(p.name)) || (!shared && named(t, p.name));
-    const acting = clauses.some((t) => hits(t) && (!MEMORY.test(t) || actsIn(t, p.name, memory) || (!shared && lastOf(p.name).length >= 4 && actsIn(t, lastOf(p.name), memory))));
+    // a clause with no word of memory passes only when it names them as what they left (a possessive, "of"), not as a subject
+    const objectOnly = (t) => (t.includes(low(p.name)) ? onlyObject(t, p.name) : onlyObject(t, lastOf(p.name)));
+    const acting = clauses.some((t) => hits(t) && ((!MEMORY.test(t) && !objectOnly(t)) || actsIn(t, p.name, memory) || (!shared && lastOf(p.name).length >= 4 && actsIn(t, lastOf(p.name), memory))));
     if (!acting) continue;
     const when = String(p.line || "").match(/\b(died|retired) in (\d{4})/);
     return `it names ${p.name}, who ${p.status === "dead" ? "has died" : "has retired"}${when ? ` (${when[1]} in ${when[2]})` : ""}`;
@@ -154,7 +193,7 @@ const statusOf = (p) => { const st = GONE.includes(p.status) ? p.status : /^the 
 export function keepMemory(s, known) {
   const str = (v, n) => clip(typeof v === "string" ? v : "", n), int = (v) => (Number.isInteger(v) && v > 0 ? v : 1), list = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === "object");
   return {
-    people: list(s.people).filter((p) => str(p.name, 60)).slice(-PEOPLE.held).map((p) => ({ name: str(p.name, 60), role: str(p.role, 40), country: known(p.country) ? p.country : "", line: str(p.line, 100), first: int(p.first), seen: int(p.seen), ...(p.pin ? { pin: true } : {}), ...statusOf(p) })),
+    people: list(s.people).filter((p) => str(p.name, 60)).slice(-PEOPLE.held).map((p) => ({ name: str(p.name, 60), role: str(p.role, 40), country: known(p.country) ? p.country : "", line: str(p.line, 100), first: int(p.first), seen: int(p.seen), ...(p.pin ? { pin: true } : {}), ...(p.made === true ? { made: true } : {}), ...(Number.isInteger(p.born) && p.born > -5000 && p.born < 5000 ? { born: p.born } : {}), ...statusOf(p) })),
     // tombstones only when the save has the field, so a save without them reads back as it was
     ...(s.tombs !== undefined ? { tombs: list(s.tombs).filter((p) => str(p.name, 60) && GONE.includes(p.status)).slice(-TOMBS).map((p) => ({ name: str(p.name, 60), status: p.status, role: str(p.role, 40), country: known(p.country) ? p.country : "", line: str(p.line, 100) })) } : {}),
     threads: list(s.threads).filter((x) => str(x.title, 60)).slice(-THREADS.open).map((x) => ({ title: str(x.title, 60), state: str(x.state, 100), t0: int(x.t0), t: int(x.t) })),

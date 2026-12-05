@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 import { closeTurn, readWorldReply, trimWords, worldPromptOf } from "../src/story/turn.js";
 import { markTurn } from "../src/story/branches.js";
 import { SHAPES } from "../src/story/wire.js";
-import { LIMIT, stats, tokensOf } from "../src/story/airun.js";
+import { LIMIT, costOf as costWith, declined, priceOf, stats, tokensOf } from "../src/story/airun.js";
 import { AI_BASES } from "../site/config.js";
 import { BUDGET, cachedOf, thinks } from "../site/ai.js";
 import { actionsFor, benchGame, benchView, benchWorlds, fuller, othersOf } from "./prompt-bench.mjs";
@@ -38,21 +38,21 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const FORMAT = "capo-narrator-run";
 /** The services a run may call, by the shape each speaks. */
 export const SERVICES = { openai: "openai", openrouter: "openai", groq: "openai", mistral: "openai", deepseek: "openai", together: "openai", cerebras: "openai", anthropic: "anthropic", gemini: "gemini" };
-// a plain refusal, in the words models use for one: the reply is counted as refused, never as a broken reply
-const REFUSAL = /\b(I can(?:no|')t (?:help|assist|write|continue|create|do)|I(?:'m| am) (?:not able|unable) to|I won'?t (?:write|help|continue)|I must decline|cannot (?:assist|comply) with)\b/i;
 
-/** A price row from site/prices.json for a service and model, when that table exists: { in, out, cached, checked }. */
-export function priceRow(service, model, root = ROOT) {
+/**
+ * A price row from site/prices.json for a service and model on a day (src/story/airun.js priceOf): { in, out, cached,
+ * write, checked, source }, or null when the table names none.
+ */
+export function priceRow(service, model, root = ROOT, day = new Date().toISOString().slice(0, 10)) {
   const file = path.join(root, "site", "prices.json");
   if (!existsSync(file)) return null;
   try {
-    const rows = JSON.parse(readFileSync(file, "utf8")).rows || [];
-    const r = rows.find((x) => x.service === service && x.model === model);
-    return r && Number.isFinite(r.in) && Number.isFinite(r.out) ? { in: r.in, out: r.out, cached: Number.isFinite(r.cached) ? r.cached : r.in, checked: r.checked || "", source: "site/prices.json" } : null;
+    const r = priceOf(JSON.parse(readFileSync(file, "utf8")), service, model, day);
+    return r ? { in: r.in, out: r.out, cached: r.cached, write: r.write, checked: r.checked, source: "site/prices.json" } : null;
   } catch { return null; }
 }
-/** Cost in US dollars of one call, from tokens and a price a million tokens. Cached tokens are paid at the cached price. */
-export const costOf = (u, price) => (price ? ((Math.max(0, u.in - u.cached) * price.in) + (u.cached * price.cached) + (u.out * price.out)) / 1e6 : null);
+/** Cost in US dollars of one call, from tokens and a price a million tokens (the game's own sum, airun.js costOf). */
+export const costOf = (u, price) => costWith(u, price);
 
 /** The stand-in AI as a fetch: an answer in the common chat-completions form, with usage and, after the first turn, a cached share. */
 export function mockFetch({ refuseOn = [], failOn = [] } = {}) {
@@ -80,7 +80,7 @@ async function call(o, prompt) {
     const raw = await res.text().catch(() => "");
     return { error: res.status === 429 ? "rate" : res.status >= 500 ? "busy" : /safety|content[ _]?policy|filter|moderation/i.test(raw) ? "filter" : res.status === 401 || res.status === 403 ? "key" : "other", status: res.status, ms: Date.now() - t0 };
   }
-  try { const d = await res.json(); shape.take(d, a); a.cached = cachedOf(d) || 0; } catch { return { error: "empty", status: res.status, ms: Date.now() - t0 }; }
+  try { const d = await res.json(); shape.take(d, a); a.cached = cachedOf(d) || 0; a.written = a.written || 0; } catch { return { error: "empty", status: res.status, ms: Date.now() - t0 }; }
   return { ...a, ms: Date.now() - t0 };
 }
 const scrubbed = (t, key) => (key ? String(t).split(key).join("[key]") : String(t));
@@ -118,18 +118,18 @@ export async function narratorRun(o) {
       fails = 0;
       if (!row.tokensIn) row.tokensIn = tokensOf(prompt);
       if (!row.tokensOut) row.tokensOut = tokensOf(a.text);
-      row.cost = costOf({ in: row.tokensIn, cached: row.cached, out: row.tokensOut }, price);
+      row.cost = costOf({ in: row.tokensIn, cached: row.cached, written: a.written || 0, out: row.tokensOut }, price);
       spent += row.cost;
       const r = a.end === "filter" ? { matched: false } : readWorldReply(a.text, g, m.known, to, false, m.codeOf, view.name);
       appendFileSync(transcript, `${JSON.stringify({ turn: g.turn, prompt: scrubbed(prompt, o.key), reply: scrubbed(a.text, o.key) })}\n`);
       if (r.matched && r.events.length) {
         const entry = closeTurn(g, r, m.geo, actions), refusedMoves = entry.receipt.filter((x) => x.ok === false).length;
-        Object.assign(row, { outcome: r.dropped.length ? "repaired" : "ok", events: r.events.length, news: r.news.length, moves: r.moves.length, refusedMoves, dropped: r.dropped.length, dead: r.left?.dead || 0, pact: r.left?.pact || 0, states: r.left?.states || 0, people: r.people.length, threads: r.threads.length });
+        Object.assign(row, { outcome: r.dropped.length ? "repaired" : "ok", events: r.events.length, news: r.news.length, moves: r.moves.length, refusedMoves, dropped: r.dropped.length, dead: r.left?.dead || 0, pact: r.left?.pact || 0, states: r.left?.states || 0, thin: r.thin ? 1 : 0, people: r.people.length, threads: r.threads.length });
         markTurn(g, "2026-12-01T00:00:00.000Z");
         rows.push(row); log(`turn ${row.turn}: ${row.outcome}, ${row.tokensIn} in, ${row.tokensOut} out, ${row.cached} cached`);
         continue;
       }
-      Object.assign(row, { outcome: a.end === "filter" || (!r.matched && REFUSAL.test(a.text || "")) ? "refused" : "failed", why: r.matched ? "noevents" : "unmatched" });
+      Object.assign(row, { outcome: a.end === "filter" || (!r.matched && declined(a.text)) ? "refused" : "failed", why: r.matched ? "noevents" : "unmatched" });
     }
     // no usable reply: the rules move the world, as the game does
     closeTurn(g, { rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: to, people: [], threads: [], ifs: [] }, m.geo, actions);
@@ -155,10 +155,10 @@ export function summaryOf({ scenario, title, player, service, model, asked, cap,
     cap, price: price ? { in: price.in, out: price.out, cached: price.cached, source: price.source || "given for this run", ...(price.checked ? { checked: price.checked } : {}) } : null,
     tokens: { in: tin, out: sum(rows, "tokensOut"), cached, cachedShare: tin ? Math.round((100 * cached) / tin) : 0, perTurnIn: stats(rows.map((r) => r.tokensIn)), perTurnOut: stats(rows.map((r) => r.tokensOut)), estimated: rows.filter((r) => r.estimated && r.tokensIn).length },
     cost: Math.round(sum(rows, "cost") * 1e6) / 1e6, wait: stats(rows.map((r) => r.ms)), outcomes,
-    leftOut: { lines: sum(answered, "dropped"), dead: sum(answered, "dead"), pact: sum(answered, "pact"), states: sum(answered, "states"), form: sum(answered, "dropped") - sum(answered, "dead") - sum(answered, "pact") - sum(answered, "states"), turnsWithAny: leftTurns, share: answered.length ? Math.round((100 * leftTurns) / answered.length) : 0 },
+    leftOut: { lines: sum(answered, "dropped"), dead: sum(answered, "dead"), pact: sum(answered, "pact"), states: sum(answered, "states"), gazette: sum(answered, "thin"), form: sum(answered, "dropped") - sum(answered, "dead") - sum(answered, "pact") - sum(answered, "states") - sum(answered, "thin"), turnsWithAny: leftTurns, share: answered.length ? Math.round((100 * leftTurns) / answered.length) : 0 },
     moves: { proposed: sum(answered, "moves"), refused: sum(answered, "refusedMoves") }, trims: { turns: rows.filter((r) => r.trim > 0).length, lines: sum(rows, "trim") },
     thin: `One run of ${rows.length} turn${rows.length === 1 ? "" : "s"} on one model and one scenario: thin evidence. Compare it with other models and scenarios before drawing a conclusion.`,
-    rows: rows.map(({ turn, size, tokensIn, tokensOut, cached, estimated, ms, cost, outcome, why, status, events, news, moves, refusedMoves, dropped, dead, pact, states, people, threads, trim, rules }) => ({ turn, size, tokensIn, tokensOut, cached, estimated, ms, cost, outcome, ...(why ? { why } : {}), ...(status ? { status } : {}), events: events || 0, news: news || 0, moves: moves || 0, refusedMoves: refusedMoves || 0, dropped: dropped || 0, dead: dead || 0, pact: pact || 0, states: states || 0, people: people || 0, threads: threads || 0, trim, ...(rules ? { rules: true } : {}) })),
+    rows: rows.map(({ turn, size, tokensIn, tokensOut, cached, estimated, ms, cost, outcome, why, status, events, news, moves, refusedMoves, dropped, dead, pact, states, thin, people, threads, trim, rules }) => ({ turn, size, tokensIn, tokensOut, cached, estimated, ms, cost, outcome, ...(why ? { why } : {}), ...(status ? { status } : {}), events: events || 0, news: news || 0, moves: moves || 0, refusedMoves: refusedMoves || 0, dropped: dropped || 0, dead: dead || 0, pact: pact || 0, states: states || 0, ...(thin ? { thin: 1 } : {}), people: people || 0, threads: threads || 0, trim, ...(rules ? { rules: true } : {}) })),
   };
 }
 /** The summary in short plain lines, for the console. */
@@ -167,7 +167,7 @@ export function summaryText(s) {
   return [`${s.title} (${s.scenario}) as ${s.player}, on ${s.service} ${s.model}${s.small ? ", small-model prompt" : ""}: ${s.turns.played} of ${s.turns.asked} turns played${s.stopped ? `, stopped by ${s.stopped}` : ""}.`,
     `Answered ${o.ok}, mended ${o.repaired}, refused ${o.refused}, failed ${o.failed}; the rules moved the world on ${s.turns.rules}.`,
     `Tokens in ${s.tokens.in} (mean ${s.tokens.perTurnIn.mean} a turn, ${s.tokens.cachedShare}% cached), out ${s.tokens.out}. Cost about ${s.cost} US dollars${s.price ? ` at ${s.price.in} in, ${s.price.out} out a million (${s.price.source})` : ""}${s.cap ? `, cap ${s.cap}` : ""}.`,
-    `Left out: ${s.leftOut.lines} lines (${s.leftOut.dead} naming the dead, ${s.leftOut.pact} pact war, ${s.leftOut.states} states, ${s.leftOut.form} by form), on ${s.leftOut.turnsWithAny} of ${s.turns.answered} answered turns (${s.leftOut.share}%; the bar is under 20%).`,
+    `Left out: ${s.leftOut.lines} lines (${s.leftOut.dead} naming the dead, ${s.leftOut.pact} pact war, ${s.leftOut.states} states, ${s.leftOut.form} by form; the gazette told ${s.leftOut.gazette || 0} turns), on ${s.leftOut.turnsWithAny} of ${s.turns.answered} answered turns (${s.leftOut.share}%; the bar is under 20%).`,
     `Moves proposed ${s.moves.proposed}, refused by the rules ${s.moves.refused}. Prompt trims on ${s.trims.turns} turns, ${s.trims.lines} lines. Wait: mean ${(s.wait.mean / 1000).toFixed(1)} s, most ${(s.wait.max / 1000).toFixed(1)} s.`,
     s.thin].join("\n");
 }

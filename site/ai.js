@@ -12,7 +12,9 @@ import { scrub as scrubKeys } from "./scrub.js";
 import { formatOf, linesFrom, toolOf } from "../src/story/replyform.js";
 import { SHAPES, splitEvents } from "../src/story/wire.js";
 // airun hook: the app's token estimate, shared with this game's AI log and tools/prompt-bench.mjs
-import { LIMIT, tokensOf } from "../src/story/airun.js";
+import { LIMIT, costOf, estimateTurn, estimateWords, priceOf, tokensOf } from "../src/story/airun.js";
+// plan 2.6 and ruling 183 (2): the game in hand, for the recording switch (site/airun.js keeps it for the AI log)
+import { gameInHand } from "./airun.js";
 // mcp and plugins hook: the bridge to the player's own AI app, and data-only plugins (site/aimore.js)
 import { aiMore, bridgeAsk, bridgePart, deskPart, pluginPart, voiceNow } from "./aimore.js";
 // guide hook (ruling 153.8): Choose an AI, the guide to the services, free routes first (site/aiguide.js)
@@ -27,8 +29,12 @@ export const allowance = (r, kind, tool) => Math.round((BUDGET[kind] || BUDGET.t
  * player marks as a small model, which reads a short prompt better. The game passes it as world.limit.
  */
 export const promptLimit = (r) => (r?.small ? LIMIT.small : LIMIT.prompt);
-/** Cached prompt tokens, where each shape reports them (the shared reader in wire.js does not). */
-export const cachedOf = (d) => d?.usage?.prompt_tokens_details?.cached_tokens ?? d?.usage?.cache_read_input_tokens ?? d?.message?.usage?.cache_read_input_tokens ?? d?.usageMetadata?.cachedContentTokenCount ?? 0;
+/**
+ * Cached prompt tokens, where each service reports them (the shared reader in wire.js does not): the common form's
+ * prompt_tokens_details (OpenAI, Groq, OpenRouter), its Responses form, DeepSeek's prompt_cache_hit_tokens, Anthropic's
+ * cache_read_input_tokens and Gemini's cachedContentTokenCount (plan 2.6, each read from the service's own page).
+ */
+export const cachedOf = (d) => d?.usage?.prompt_tokens_details?.cached_tokens ?? d?.usage?.input_tokens_details?.cached_tokens ?? d?.usage?.prompt_cache_hit_tokens ?? d?.usage?.cache_read_input_tokens ?? d?.message?.usage?.cache_read_input_tokens ?? d?.usageMetadata?.cachedContentTokenCount ?? 0;
 
 // cors: "yes" it answers web pages; "check" not yet seen doing so; "local" on this computer, which must let this page in.
 const P = (id, name, shape, cors, models, about, more) => ({ id, name, shape, cors, tools: true, models, about, base: AI_BASES[id] || "", ...more });
@@ -185,7 +191,7 @@ const pause = (ms, signal) => new Promise((ok, no) => { const t = setTimeout(ok,
 
 /** One request: gives up when nothing arrives for two minutes (o.idle) or at ten in all (o.cap). */
 async function once(c, o) {
-  const shape = SHAPES[c.p.shape], ctl = new AbortController(), a = { text: "", args: "", thinking: 0, end: "", sent: 0, got: 0, cached: 0 };
+  const shape = SHAPES[c.p.shape], ctl = new AbortController(), a = { text: "", args: "", thinking: 0, end: "", sent: 0, got: 0, cached: 0, written: 0 };
   const take = (d) => { shape.take(d, a); a.cached = cachedOf(d) || a.cached; };
   let why = "", timer = 0;
   if (c.signal?.aborted) throw stopped("stop");
@@ -239,13 +245,13 @@ async function shellOnce(c, o, r, kind) {
   let got;
   try {
     got = await shell.ai.ask({ preset: c.p.id, model: c.model, think: thinks(r) }, c.prompt,
-      { kind, askId, system: c.system || "", ...(c.unasked && { unasked: true }), ...(c.tool && { tool: c.tool }), ...(!c.max && { loose: true }), ...(c.stream && { onText: (a) => o.onText?.(a) }) });
+      { kind, askId, system: c.system || "", ...(c.unasked && { unasked: true }), ...(c.record && { record: c.record }), ...(c.tool && { tool: c.tool }), ...(!c.max && { loose: true }), ...(c.stream && { onText: (a) => o.onText?.(a) }) });
   } catch (e) { throw fail("other", scrub(`The app refused the call: ${String(e?.message || e).replace(/^.*refused: /, "").slice(0, 120)}.`)); }
   finally { c.signal?.removeEventListener("abort", stop); }
   if (c.signal?.aborted) throw stopped(c.signal.reason === "time" ? "time" : "stop");
   if (!got || typeof got !== "object") throw fail("empty", `${c.p.name} sent no text back.`);
   if (got.error) throw fail(got.kind || "other", scrub(String(got.error)), { wait: Number(got.wait) || 0 });
-  const a = { text: String(got.text || ""), args: String(got.args || ""), thinking: 0, end: got.end || "", sent: got.usage?.in || 0, got: got.usage?.out || 0, cached: got.usage?.cached || 0, logged: true, est: { in: !!got.est?.in, out: !!got.est?.out } };
+  const a = { text: String(got.text || ""), args: String(got.args || ""), thinking: 0, end: got.end || "", sent: got.usage?.in || 0, got: got.usage?.out || 0, cached: got.usage?.cached || 0, written: got.usage?.written || 0, logged: true, est: { in: !!got.est?.in, out: !!got.est?.out } };
   o.onText?.(a);
   return a;
 }
@@ -357,10 +363,13 @@ async function one(home, r, prompt, signal, o, last) {
   if (!model && p.shape !== "openai") throw fail("model", `Choose a model for ${p.name}.`);
   const fmt = p.tools && home.tools !== false && !home.plain?.[p.id] && kind !== "check" && formatOf(prompt), tool = fmt && toolOf(fmt);
   const c = { p, base, key, model, prompt, signal, tool, unasked: !!o.unasked, stream: !!o.onText && kind !== "check", max: home.loose?.[p.id] ? 0 : allowance(r, kind, !!tool) };
+  const g = recordingOn(home) && kind !== "check" ? gameInHand() : null; // ruling 183 (2): recorded only while the switch is on
+  if (g) c.record = { game: /^[A-Za-z0-9-]{1,40}$/.test(g.id) ? g.id : "game", turn: Number.isInteger(g.turn) ? g.turn : 0 };
   c.system = voiceNow(kind); // plugins hook: the prose style and tone the player chose, as a system message; wording only
   let a, t0 = 0;
   // airun hook: each attempt told to o.onCall as counts only (service, model, the prompt's size, tokens, wait, result)
-  const size = prompt.length + c.system.length, tell = (e, result) => { o.onCall?.({ service: p.id, model, size, ...e, ms: Date.now() - t0, result, at: t0 }); };
+  // plan 2.6: each attempt carries its cached tokens and, where a price is known, its cost
+  const size = prompt.length + c.system.length, tell = (e, result) => { o.onCall?.({ service: p.id, model, size, cached: 0, ...e, cost: e.tokensIn || e.tokensOut ? costOf({ in: e.tokensIn, out: e.tokensOut, cached: e.cached, written: e.written }, priceFor(r)) : null, ms: Date.now() - t0, result, at: t0 }); };
   for (let tries = 0; !a;) {
     t0 = Date.now();
     try { a = app ? await shellOnce(c, o, r, kind) : await once(c, o); } catch (e) {
@@ -377,10 +386,11 @@ async function one(home, r, prompt, signal, o, last) {
     }
     if (!a.logged) note({ at: t0, day: today(), s: SESSION, kind, preset: p.id, model, in: a.sent || tokensOf(prompt + c.system), out: a.got || tokensOf(a.text || a.args), cached: a.cached || 0, ms: Date.now() - t0, result: "ok", ...(o.unasked && { unasked: true }) });
   }
-  const used = { tokensIn: a.sent || tokensOf(prompt + c.system), tokensOut: a.got || tokensOf(a.text || a.args), estimated: { in: !a.sent || !!a.est?.in, out: !a.got || !!a.est?.out } };
+  const used = { tokensIn: a.sent || tokensOf(prompt + c.system), tokensOut: a.got || tokensOf(a.text || a.args), cached: a.cached || 0, written: a.written || 0, estimated: { in: !a.sent || !!a.est?.in, out: !a.got || !!a.est?.out } };
   try {
     const text = read(p, c, a, fmt, kind, home, prompt);
     tell(used, "ok");
+    if (c.record && !app) keepRecord({ ...c.record, kind, service: p.id, model, system: c.system, prompt, reply: scrub(a.text || "", key), ...(a.args ? { args: scrub(a.args, key) } : {}) }); // in the app the shell writes it
     return text;
   } catch (e) { tell(used, e.kind || "other"); e.told = true; throw e; }
 }
@@ -432,6 +442,75 @@ export async function check(r, signal) {
   const said = await ask({ ...r, backups: [], route: "address", model: r.model || (!models.length || models.includes(p.models[0]) ? p.models[0] : models[0]) || "" }, "Reply with the single word READY.", signal, { kind: "check" });
   return { models, said, ms: Date.now() - t0 };
 }
+
+// ---- prices and the estimate before a call (plan 2.6) ----
+let prices = null, pricing = null;
+/** For tests and the app: the price table to use (site/prices.json's shape). */
+export function usePrices(t) { prices = t && typeof t === "object" && Array.isArray(t.rows) ? t : null; pricing = Promise.resolve(prices); return prices; }
+/** The price table, read once from site/prices.json (beside the page, or from site/ when the page is in play/). */
+export function loadPrices(get = globalThis.fetch) {
+  return (pricing ??= (async () => {
+    for (const at of ["prices.json", "../site/prices.json"]) {
+      try { const res = await get(new URL(at, globalThis.location?.href || "http://localhost/site/").href, { cache: "no-store" }); if (res.ok) { const t = await res.json(); if (Array.isArray(t?.rows)) return (prices = t); } } catch { /* the next place, or none */ }
+    }
+    return null;
+  })());
+}
+/** The table in hand (null until loadPrices answers, or when there is none). */
+export const pricesNow = () => prices;
+/**
+ * The price of a route's model today: the player's own row (r.prices["service/model"]), the table's, nothing for a
+ * server on this computer, or null when none is known ("no price known").
+ */
+export function priceFor(r, day = new Date().toISOString().slice(0, 10)) {
+  const p = presetOf(r), model = r.model || p.models[0] || "";
+  if (p.local) return { in: 0, out: 0, cached: 0, write: 0, checked: day, page: "", note: "on your own computer", own: false, old: false };
+  return priceOf(prices, p.id, model, day, r.prices);
+}
+/** The player's own price for the route's model (US dollars a million tokens), or null to use the table's again. */
+export function setPrice(r, price) {
+  const k = `${presetOf(r).id}/${r.model || presetOf(r).models[0] || ""}`, all = { ...(r.prices && typeof r.prices === "object" ? r.prices : {}) };
+  const n = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) < 1e4 ? Number(v) : null);
+  if (price && n(price.in) !== null && n(price.out) !== null) all[k] = { in: n(price.in), out: n(price.out), ...(n(price.cached) !== null ? { cached: n(price.cached) } : {}) };
+  else delete all[k];
+  r.prices = all; saveRoute(r);
+  return priceFor(r);
+}
+/**
+ * The estimate before a call, for the AI desk (lane F places it): { ...estimateTurn, words: [sentences] }. prompt is the
+ * prompt about to go; log the game's AI log (site/airun.js logOf()); kind a key of BUDGET.
+ */
+export function turnEstimate(r, prompt, log = [], kind = "turn") {
+  const p = presetOf(r), tool = !!(p.tools && r.tools !== false && !r.plain?.[p.id]);
+  const e = estimateTurn({ tokensIn: tokensOf(String(prompt || "") + voiceNow(kind)), most: allowance(r, kind, tool), price: priceFor(r), log });
+  return { ...e, words: estimateWords(e) };
+}
+
+// ---- the recording switch (ruling 183 (2)): off by default, and said while it is on ----
+// When the player turns it on, every prompt and reply of their calls is kept for them to study: in the app, by the shell
+// in the app's data folder (desktop/ai.js, under recordings); on the web, in this browser until saved or cleared. Never a
+// key. A save, a share or a link never carries it.
+const RECORD = "capo-ai-record";
+/** How much the web keeps: the newest calls, and no more than this many characters in all. */
+export const RECORDING = { most: 200, chars: 2000000 };
+export const recordingOn = (r) => r?.record === true;
+/** Turns recording on or off for this route, and answers what the desk says (empty when off). */
+export function setRecording(r, on) { if (on) r.record = true; else delete r.record; saveRoute(r); return recordingWords(r); }
+/** The sentence the desk shows while recording is on, and "" when it is off. */
+export const recordingWords = (r) => (!recordingOn(r) ? "" : inShell
+  ? "Recording is on: every prompt and reply goes to a file in the app's data folder, under recordings, on this computer only. Turn it off here when you are done."
+  : "Recording is on: every prompt and reply is kept in this browser, on this computer only, until you save or clear it. Turn it off here when you are done.");
+function keepRecord(e) {
+  const list = [...recordingOf(), { at: Date.now(), ...e }];
+  while (list.length > RECORDING.most || (list.length > 1 && JSON.stringify(list).length > RECORDING.chars)) list.shift();
+  put(L, RECORD, list);
+}
+/** The web's recording: the calls kept in this browser, oldest first. */
+export const recordingOf = () => { const v = get(L, RECORD); return Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []; };
+/** The web's recording as a file to save: data only. */
+export const recordFile = () => ({ format: "capo-ai-recording", v: 1, calls: recordingOf() });
+/** Forget the web's recording. */
+export const clearRecording = () => put(L, RECORD, null);
 
 // ---- on the page: the waiting box, the connect box and the settings, each step spoken through a polite status line ----
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };

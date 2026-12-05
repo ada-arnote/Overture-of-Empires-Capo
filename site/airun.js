@@ -24,6 +24,8 @@ let host = null;
 export function airunHost(h) { host = h; }
 const gameNow = () => { try { const g = host?.game(); return g && typeof g.id === "string" && g.id ? g : null; } catch { return null; } };
 const okId = (id) => /^[A-Za-z0-9-]{1,40}$/.test(id);
+/** The game in hand, { id, turn, player }, or null: for the recording switch in site/ai.js. */
+export const gameInHand = () => gameNow();
 
 /** The game in hand's log: its entries, oldest first. */
 export function logOf(id = gameNow()?.id) {
