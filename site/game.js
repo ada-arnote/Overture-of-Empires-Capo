@@ -5,7 +5,9 @@
 import { JUMPS, MODES, UNITS, closeTurn, jumpFrom, monthsBetween, newWorldGame, readWorldReply, turnCode, worldPrompt } from "../src/story/turn.js";
 import { APPROACHES, attackPlan, commanders, mightOf, placesFor, reviewMoves, treatiesOf, untick, warsOf } from "../src/story/worldrules.js";
 import { peaceAnswer, strength, strengthLine, strengthOf } from "../src/story/war.js";
-import { pin } from "../src/story/people.js";
+import { forget, pin } from "../src/story/people.js";
+// story rules 11 hook: the Promises tab
+import { promiseWords } from "../src/story/promises.js";
 import { suggest } from "../src/story/suggest.js";
 import { NEED, relOf, relWord, treatyAnswer, treatyName } from "../src/story/relations.js";
 // beta-1 review S7: the rules' answers and orders in plain words (src/story/answers.js)
@@ -921,12 +923,12 @@ async function viaAddress() {
   try { const text = await call(pending.prompt); pending.falls = fell; pending.tried = tried; finish(text); } catch (e) { logCalls("turn", tried); note("error"); if (pending) { pending.tried = true; pending.error = e.message; open("actions"); } toast(e.message); }
 }
 function finish(text) {
-  const r = readWorldReply(text, state, (c) => homes.has(c) || custom()?.code === c || !!founded(c) /* round 3 hook */, pending.to, pending.auto, codeOf);
+  const r = readWorldReply(text, state, (c) => homes.has(c) || custom()?.code === c || !!founded(c) /* round 3 hook */, pending.to, pending.auto, codeOf, name);
   // airun hook: the AI's reply, as the game read it (a sample reply asks no AI and is not logged)
   const calls = Array.isArray(pending.tried) ? pending.tried : null, end = (outcome, why) => { if (calls) { logCalls("turn", calls, { outcome, why }); pending.tried = true; } };
   if (!r.matched) { end("failed", MENDS.unmatched); pending.error = `That reply is not for this turn: it must start with TURN: ${turnCode(state)}.`; open("actions"); return; }
   if (!r.events.length) { end("failed", MENDS.noevents); pending.error = `No event could be read${r.dropped.length ? `: ${r.dropped.slice(0, 3).join("; ")}` : ""}.`; open("actions"); return; }
-  end(r.dropped.length ? "repaired" : "ok", r.dropped.length ? MENDS.dropped(r.dropped.length) : "");
+  end(r.dropped.length ? "repaired" : "ok", r.dropped.length ? [MENDS.dropped(r.dropped.length), ...(r.left?.dead ? [MENDS.dead(r.left.dead)] : []), ...(r.left?.pact ? [MENDS.pact(r.left.pact)] : [])] : "");
   // moves the AI wrote for the player's country, beyond the orders given by card, are shown for a tick first
   const list = reviewMoves(state, r.moves, pending.actions, geo()).filter((x) => !x.card);
   if (list.length) { pending.review = { r, list }; pending.error = ""; open("actions"); return; }
@@ -947,12 +949,13 @@ function settleTurn(r, note = "") {
 
 function ledger(box) {
   const tabs = el("div", undefined, "row");
-  for (const [k, t] of [["events", "Events"], ["news", "News"], ["world", "World"], ["log", "Chronicle"], ["people", "People"]]) { const b = button(t, () => { ledgerTab = k; open("ledger"); }); b.setAttribute("aria-pressed", String(ledgerTab === k)); tabs.append(b); }
+  for (const [k, t] of [["events", "Events"], ["news", "News"], ["world", "World"], ["log", "Chronicle"], ["people", "People"], ["promises", "Promises"]]) { const b = button(t, () => { ledgerTab = k; open("ledger"); }); b.setAttribute("aria-pressed", String(ledgerTab === k)); tabs.append(b); }
   box.append(el("h2", "Ledger"), tabs);
   { const b = button("Turns", () => { ledgerTab = "turns"; open("ledger"); }); b.setAttribute("aria-pressed", String(ledgerTab === "turns")); tabs.append(b); if (ledgerTab === "turns") { turnsTab(box, X); return; } } // features hook: every past turn in full
   const last = state.log[state.log.length - 1];
   if (ledgerTab === "world") { worldTab(box); return; }
   if (ledgerTab === "people") { peopleTab(box); return; }
+  if (ledgerTab === "promises") { promisesTab(box); return; } // story rules 11 hook
   if (ledgerTab === "news") {
     const papers = state.log.slice().reverse().flatMap((t) => { const front = (t.receipt || []).filter((x) => x.check).map((x) => `${x.check.band}: ${x.text.replace(/[.!?]$/, "")}.`); return [...(front.length ? [{ outlet: "From the front, as the rules decided", headline: `${front.length} attack${front.length > 1 ? "s" : ""} settled`, text: front.join(" "), when: t.to }] : []), ...(t.news || []).map((n) => ({ ...n, when: t.to }))]; });
     if (!papers.length) { box.append(el("p", "No papers yet. The press writes after each turn.", "note")); return; }
@@ -1000,13 +1003,22 @@ function peopleTab(box) {
   ul.append(...state.people.slice().sort((a, b) => !!b.pin - !!a.pin || b.seen - a.seen).map((p) => {
     const li = el("li");
     li.append(el("span", `${p.name}${p.role ? `, ${p.role}` : ""}${p.country ? ` (${name(p.country)})` : ""}${p.line ? `: ${p.line}` : ""} First met turn ${p.first}, last heard of turn ${p.seen}.`),
-      button(p.pin ? "Unpin" : "Pin", () => { const why = pin(state, p.name, !p.pin); if (why) return toast(why); again(); }), button("Forget", () => { state.people = state.people.filter((x) => x !== p); again(); }));
+      button(p.pin ? "Unpin" : "Pin", () => { const why = pin(state, p.name, !p.pin); if (why) return toast(why); again(); }), button("Forget", () => { forget(state, p); again(); }));
     return li;
   }));
   th.append(...state.threads.map((t) => { const li = el("li"); li.append(el("span", `${t.title}: ${t.state} Open since turn ${t.t0}, last touched turn ${t.t}.`), button("Close", () => { state.threads = state.threads.filter((x) => x !== t); again(); })); return li; }));
   box.append(el("p", "Kept by the game, not by the AI. Twelve people are sent to the AI each turn: your council, the people you chat with and the people you pin, always; the rest by who was mentioned most recently. Up to six threads stay open; one that nothing touches for twelve turns closes by rule and is noted in the chronicle.", "note"),
     el("h3", "People"), state.people.length ? ul : el("p", "Nobody yet. The AI may name people as the story goes; the game then follows each mention.", "note"),
     el("h3", "Open threads"), state.threads.length ? th : el("p", "None yet.", "note"));
+}
+
+/** Promises kept by the rules (story rules 11): open, kept and broken, the player's own first. */
+function promisesTab(box) {
+  const me = state.player, all = (state.promises || []).slice().sort((a, b) => (b.from === me || b.to === me) - (a.from === me || a.to === me) || (a.due < b.due ? -1 : 1));
+  const list = (status, empty) => { const ul = el("ul", undefined, "list"), rows = all.filter((p) => (status === "open" ? p.status === "open" : status === "kept" ? p.status === "kept" : p.status === "broken" || p.status === "lapsed")); ul.append(...(rows.length ? rows.map((p) => { const li = el("li", undefined, p.status === "broken" ? "no" : p.status === "kept" ? "yes" : "news"); li.append(el("span", `${promiseWords(p, name)}.`)); return li; }) : [el("li", empty)])); return ul; };
+  box.append(el("p", "Kept by the rules, never by the AI: promises made by a pact of non-aggression, by tribute, or by your answer on a card. The rules settle each one on the day it falls due, by a fixed test. A line of the AI's that tells of war between pact partners with no move proposing it is left out of the turn, and listed under Left out.", "note"),
+    el("h3", "Open"), list("open", "None open."), el("h3", "Kept"), list("kept", "None kept yet."), el("h3", "Broken or lapsed"), list("broken", "None broken."));
+  if (state.tombs?.length) box.append(el("p", `The game also keeps ${state.tombs.length} of the dead and retired beyond the forty it holds, so no later line can bring them back.`, "note"));
 }
 
 function worldTab(box) {
