@@ -4,6 +4,7 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- **Capo, story rules 12 (part): event cards by the calendar month (ruling 181 (4)).** Each month a turn enters gives one draw at even odds, so a week inside one month draws no card and the length of a turn no longer sets the pace: over eight years, cards opened a year with weekly turns fall from about 29 to 7, monthly turns stay at about 7, three-month turns rise from about 2.3 to 3.8, six-month from 1.2 to 2 and yearly from 0.7 to 1. A turn earns two cards at most; one opens at its end and the second is owed, opening when the first is answered with no draw. A storyline's next card is due a number of months later, not turns ("more to come, in a few months"), and a card rests fifteen months, not fifteen turns; cards kept by older saves rest by turns as they did. The game's first card still opens on its first turn.
 ## v0.14.0 (2026-12-04): the originals' own games in Traditional, the Ages on a clock, and an Inch of Ink you can read
 
 Play Grain and Glass on corners and edges, Brass and Banners on a world of 42 provinces, the Margins of Trust land game and An Inch of Ink's plain game in Traditional; race the Ages on a clock in An Inch of Ink and read its map at a glance; and meet the originals' own words under the Traditional skin.
