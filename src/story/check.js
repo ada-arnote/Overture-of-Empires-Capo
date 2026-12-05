@@ -34,7 +34,13 @@ export const BANDS = ["clean", "costly", "failed"];
 // a status, kept past forty people as a tombstone, and no AI line changes it; promises from pacts, tribute and two
 // card answers, settled by rule on the day they fall due; a reply's line naming the dead as acting, or telling of
 // war between pact partners with no move proposing it, is left out and listed (people.js, promises.js, turn.js).
-export const RULES = 11;
+// 12: allies answer a call by a sum with its reasons, are asked again when the caller's first province falls, and a
+// refusal cuts the treaty back one rung; attacks, cards, pressure and the rivals' draws count by the calendar month, one
+// push a month on each front, and an enemy that rests after a costly victory and after two running; a trade treaty
+// needs warm relations and lifts them once, a step up waits two years; a demand weighs the partner behind the country
+// asked, a claim counts in full for ten years, and demands, tribute and protests read strength (ruling 181; allies.js,
+// worldrules.js, rivals.js, pressure.js, crisis.js, relations.js, pacts.js).
+export const RULES = 12;
 
 /** A roll's name: the same name always draws the same number in the same game. */
 export const drawKey = ({ turn, mission, checkpoint = "main", person = "-" }) => `${turn}:${mission}:${checkpoint}:${person}`;

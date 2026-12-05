@@ -76,6 +76,35 @@ export function peaceAnswer(g, from, to, date = g.date) {
   return { ok: !!w && score >= WAR.need, score, need: WAR.need, parts, why: `${parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ") || "no reason yet to stop"}: ${score}, needing ${WAR.need}` };
 }
 
+// ---- one clock (story rules 12, ruling 181.4): what counts by the month counts by the calendar month ----
+// Attacks, cards, pressure and the rivals' draws are counted by the calendar month, not by the turn, so the length of a
+// turn does not change the pace of a war. Whole numbers only, never a Date, so dates before the year 1000 still work.
+const pad = (v, w) => String(v).padStart(w, "0");
+/** A date some whole months on, the day kept but never past the 28th, so every month has it. */
+export function plusMonths(iso, n) {
+  const [y, m, d] = iso.split("-").map(Number), k = y * 12 + (m - 1) + n;
+  return `${pad(Math.floor(k / 12), 4)}-${pad((k % 12) + 1, 2)}-${pad(Math.min(d, 28), 2)}`;
+}
+/**
+ * The calendar months a stretch of time crosses: "YYYY-MM" for each month whose first day falls after `from` and on
+ * or before `to`. A monthly turn crosses one, a weekly turn one in about four, a turn of six months six. Every day
+ * belongs to one turn only, so no month is counted twice. Cards (events.js), pressure and crises draw once for each.
+ */
+export function monthsIn(from, to) {
+  const out = [];
+  let [y, m] = from.split("-").map(Number);
+  for (;;) { m++; if (m > 12) { m = 1; y++; } const first = `${pad(y, 4)}-${pad(m, 2)}-01`; if (first > to) return out; out.push(first.slice(0, 7)); }
+}
+/** A month's name in every draw: "2027-03", or "2027-03b1" on a line played again after a take-back. */
+export const monthKey = (g, ym) => (g.branch ? `${ym.slice(0, 7)}b${g.branch}` : ym.slice(0, 7));
+/** The last day of a turn from its length in months (as turn.js counts it), to the day for any turn a week or longer. */
+export function stopOf(from, months = 1) {
+  const [y, m, d] = from.split("-").map(Number), t = new Date(Date.UTC(2000, m - 1, d)) ;
+  t.setUTCFullYear(y);
+  t.setUTCDate(t.getUTCDate() + Math.max(1, Math.round(months * 30.44)));
+  return `${pad(t.getUTCFullYear(), 4)}-${pad(t.getUTCMonth() + 1, 2)}-${pad(t.getUTCDate(), 2)}`;
+}
+
 /** Whether a truce stands between two countries on the game's date, and until when ("" when none). */
 export function truceUntil(g, a, b) {
   const at = g.truce?.[pair(a, b)];

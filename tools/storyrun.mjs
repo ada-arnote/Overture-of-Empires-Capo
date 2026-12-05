@@ -1,0 +1,277 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The story harness: whole Capo games played by the rules alone, with no AI, to measure what a rules change does
+// (plan capo-improve.md 1.0; ruling 143's "a 200-turn rules-only run per preset").
+//
+//   node tools/storyrun.mjs                                 every built-in start, lively, every script, 2 games of 200 turns
+//   node tools/storyrun.mjs --games 2 --turns 20 today      one start, quickly
+//   node tools/storyrun.mjs late-2026 --pace all --script friends,expand --jump 1m --json out.json
+//
+// For each start, pace (calm, lively, stormy) and script, N games of T turns are played from seeds named
+// "storyrun <start> <pace> <script> <n>", so the same command always prints the same table. The player's country is
+// scripted: "sit" sits still (and wants the long peace), "friends" makes friends (a ring of friends), "build" sets a
+// policy at home each turn (a golden age), "expand" goes to war on its weakest neighbour (a greater country). Every
+// script answers its cards by a draw from its seed and accepts the peace and treaties it is offered; "friends" and
+// "expand" answer a partner's call to arms. Each game is played twice and its state hash compared ("replays").
+// Measured: wars begun a year; the median length of a war that ended; the share of wars in which land moved; the
+// largest loss of land by any country in twelve months; the player's provinces lost; treaties a year; the years to
+// meet the script's ambition; how often a defender with partners is joined by one; the longest quiet stretch (months
+// with no receipt line about another country). The pass lines are the plan's bars (1.1 and 1.4); a line that does
+// not apply to the rules being run is shown and not counted.
+// The harness reads only what the rules write (receipts, facts, the game's own lists), so it runs on older rules too.
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { closeTurn, jumpFrom, monthsBetween, newWorldGame } from "../src/story/turn.js";
+import { SCENARIOS } from "../src/story/scenarios.js";
+import { PRESETS, madeWorld, staged } from "../src/story/presets.js";
+import { layPresets } from "../src/story/overlay.js";
+import { checkScenario } from "../src/story/scenarios.js";
+import { hash32 } from "../src/story/line.js";
+import { monthsApart, treatyAnswer } from "../src/story/relations.js";
+import { mightOf, strengthOf, truceUntil } from "../src/story/war.js";
+import { atWar, treatyOf, treatiesOf, warsOf } from "../src/story/worldrules.js";
+import { bestAttack } from "../src/story/rivals.js";
+import { answerCard, choicesOf } from "../src/story/events.js";
+import { chooseAmbition } from "../src/story/ambitions.js";
+import { takeTyped } from "../src/story/typed.js";
+import { RULES } from "../src/story/check.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const PACES = ["calm", "lively", "stormy"];
+export const SCRIPTS = { sit: "peace", friends: "friends", build: "golden", expand: "grow" };
+/** The plan's bars (capo-improve.md 1.1 and 1.4), each [label, test, applies to these rules]. */
+export const BARS = {
+  allies: { low: 60, high: 85, said: "a defender with two partners is joined by at least one in 60 to 85 in 100 wars" },
+  friends: { most: 5, said: "with the friends script, a ring of friends in under 3 years in fewer than 5 in 100 games" },
+};
+const POLICY_WORDS = ["Build roads, railways and bridges.", "Spend on schools and hospitals.", "Raise taxes on the banks.", "Speak to the nation."];
+
+// ---- the map, as the game lays it ----
+/** The real map and every preset as the game lays it there; invented worlds are made on demand. */
+export function worlds(root = ROOT) {
+  const earth = JSON.parse(readFileSync(path.join(root, "maps", "world.json"), "utf8"));
+  const disputes = JSON.parse(readFileSync(path.join(root, "maps", "disputes.json"), "utf8")).areas || [];
+  const presets = PRESETS.map((p) => ({ ...p })), onMap = new Set(earth.provinces.map((p) => p.country)), ids = new Set(earth.provinces.map((p) => p.id));
+  layPresets(presets, { countries: earth.countries, provinces: earth.provinces }, (s) => checkScenario(s, (c) => onMap.has(c), (id) => ids.has(id)));
+  return { earth, disputes, presets };
+}
+/** Every built-in start: the clean slate and the presets that lay without fault. */
+export const startIds = (w) => [...SCENARIOS.map((s) => s.id), ...w.presets.filter((p) => !p.broken).map((p) => p.id)];
+
+/** A map's fixed facts, read once: neighbours, narrow seas, coast, each country's home and the land in dispute. */
+export function shape(world, areas) {
+  const byId = new Map(world.provinces.map((p) => [p.id, p])), ids = [...byId.keys()].sort();
+  const nb = new Map(ids.map((id) => [id, []])), sea = new Map(ids.map((id) => [id, []]));
+  for (const [a, b] of world.neighbours) { nb.get(a)?.push(b); nb.get(b)?.push(a); }
+  for (const [a, b] of world.sea || []) if (sea.has(a) && sea.has(b)) { sea.get(a).push(b); sea.get(b).push(a); }
+  // a province on the coast has an edge (an arc) that only it uses
+  const uses = new Map();
+  for (const p of world.provinces) for (const ring of p.rings || []) for (const k of ring) { const a = k >= 0 ? k : ~k; uses.set(a, (uses.get(a) || 0) + 1); }
+  const coast = new Set(world.provinces.filter((p) => (p.rings || []).some((ring) => ring.some((k) => uses.get(k >= 0 ? k : ~k) === 1))).map((p) => p.id));
+  // a country's home: the first province, by id, of its largest group joined by land
+  const byCountry = new Map();
+  for (const id of ids) { const c = byId.get(id).country; if (!byCountry.has(c)) byCountry.set(c, []); byCountry.get(c).push(id); }
+  const homes = new Map();
+  for (const [c, list] of byCountry) {
+    const seen = new Set(); let best = [];
+    for (const s of list) {
+      if (seen.has(s)) continue;
+      const group = [s]; seen.add(s);
+      for (let i = 0; i < group.length; i++) for (const n of nb.get(group[i])) if (byId.get(n)?.country === c && !seen.has(n)) { seen.add(n); group.push(n); }
+      if (group.length > best.length) best = group;
+    }
+    homes.set(c, best.sort()[0]);
+  }
+  // land in dispute: provinces whose label lies in an area's box, claimed by the countries its note names
+  const byName = new Map(Object.entries(world.countries || {}).map(([c, n]) => [String(n).toLowerCase(), c])), claims = new Map();
+  for (const a of areas) {
+    const m = (a.note || "").match(/Claimed by ([^.]+)/), who = m ? m[1].split(/\s+and\s+|,\s*/).map((s) => byName.get(s.trim().replace(/^the\s+/i, "").toLowerCase())).filter(Boolean) : [];
+    if (!who.length) continue;
+    const xs = [], ys = []; for (const r of a.rings || []) for (let i = 0; i + 1 < r.length; i += 2) { xs.push(r[i]); ys.push(r[i + 1]); }
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    for (const p of world.provinces) if (p.label && p.label[0] >= x0 && p.label[0] <= x1 && p.label[1] >= y0 && p.label[1] <= y1) claims.set(p.id, [...new Set([...(claims.get(p.id) || []), ...who])]);
+  }
+  return { world, byId, ids, nb, sea, coast, homes, claims };
+}
+
+/** What the rules may ask of the map, for one game (as site/game.js's geo()). */
+export function geoFor(sh, g) {
+  const base = new Map();
+  const ownerAtStart = (id) => g.base?.[id] || sh.byId.get(id).country;
+  for (const id of sh.ids) { const c = ownerAtStart(id); base.set(c, (base.get(c) || 0) + 1); }
+  const owner = (id) => g.owners[id] || ownerAtStart(id);
+  const holds = (c) => { let n = base.get(c) || 0; for (const [id, o] of Object.entries(g.owners)) { if (ownerAtStart(id) === c) n--; if (o === c) n++; } return n; };
+  const name = (c) => (g.custom?.code === c ? g.custom.name : g.lands?.[c]?.name || g.alt?.lands?.[c]?.name || sh.world.countries?.[c] || c);
+  const known = (c) => base.has(c) || g.custom?.code === c || !!g.lands?.[c] || !!g.alt?.lands?.[c];
+  return {
+    name, all: sh.ids, place: (id) => sh.byId.get(id), owner, neighbours: (id) => sh.nb.get(id) || [], across: (id) => sh.sea.get(id) || [], coastal: (id) => sh.coast.has(id),
+    home: (c) => { const h = sh.homes.get(c); return h && owner(h) === c ? h : sh.ids.find((id) => owner(id) === c); }, holds, known,
+    hasCoast: (c) => sh.ids.some((id) => sh.coast.has(id) && owner(id) === c), might: (c) => g.might?.[c],
+    claims: (id, c) => (sh.claims.get(id) || []).includes(c) && owner(id) !== c,
+    claimed: () => [...sh.claims].flatMap(([id, who]) => who.filter((c) => owner(id) !== c).map((c) => [id, c])),
+    find: (s) => (sh.byId.has(s) ? s : null),
+  };
+}
+
+/** The countries beside `c` by land: sorted codes. */
+function landNear(geo, c) {
+  const out = new Set();
+  for (const id of geo.all) if (geo.owner(id) === c) for (const n of geo.neighbours(id)) { const o = geo.owner(n); if (o !== c) out.add(o); }
+  return [...out].sort();
+}
+
+/** Whom to play: the review's Poland in "Late 2026"; otherwise the country of might 5 or less with the most land neighbours. */
+function playerFor(id, sh, g) {
+  const geo = geoFor(sh, g);
+  if (id === "late-2026" && geo.holds("POL")) return "POL";
+  const list = [...new Set(sh.ids.map(geo.owner))].filter((c) => geo.holds(c) >= 4 && mightOf(geo, c) <= 5);
+  return list.map((c) => [c, landNear(geo, c).length]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] || geo.owner(sh.ids[0]);
+}
+
+// ---- the scripts: what the player's country orders each turn ----
+const order = (g, text, o) => { g.actions = [...(g.actions || []), text]; g.orders = [...(g.orders || []), { text, ...o }]; };
+const NEXT = { "": "trade", trade: "defence", defence: "alliance" };
+function script(kind, g, geo, rec) {
+  const me = g.player, might = (x) => strengthOf(g, geo, x);
+  // every script: a card answered by a draw, offers of peace and treaties accepted
+  if (g.event) { const cs = choicesOf(g, geo); if (cs.length) answerCard(g, cs[hash32(g.seed, `pick:${g.turn}`) % cs.length].k); }
+  for (const o of g.offers || []) {
+    if (o.kind === "peace" && (kind !== "expand" || monthsApart(g.wars.find((w) => w.pair === [me, o.from].sort().join("|"))?.since || g.date, g.date) >= 12)) order(g, `Make peace with ${o.from}`, { verb: "PEACE", target: o.from });
+    else if (["trade", "defence", "alliance"].includes(o.kind)) order(g, `Accept ${o.kind} with ${o.from}`, { verb: "TREATY", target: o.from, detail: o.kind });
+  }
+  // a partner's call to arms: joined by the scripts that go to war
+  if (g.call && (kind === "friends" || kind === "expand") && !atWar(g, me, g.call.on) && !treatyOf(g, me, g.call.on) && !truceUntil(g, me, g.call.on)) { order(g, `Answer ${g.call.from}'s call against ${g.call.on}`, { verb: "WAR", target: g.call.on }); rec.joined++; }
+  if (kind === "friends") {
+    const near = landNear(geo, me), ask = near.map((t) => [t, NEXT[treatyOf(g, me, t)?.kind || ""]]).filter(([t, k]) => k && !atWar(g, me, t) && treatyAnswer(g, me, t, k, might).ok);
+    if (ask.length) order(g, `Propose a ${ask[0][1]} treaty to ${ask[0][0]}`, { verb: "TREATY", target: ask[0][0], detail: ask[0][1] });
+  } else if (kind === "build") {
+    const text = POLICY_WORDS[g.turn % POLICY_WORDS.length];
+    try { takeTyped(g, geo, text); } catch { /* a policy the rules will not take this turn */ }
+    if (!(g.actions || []).includes(text)) g.actions = [...(g.actions || []), text];
+  } else if (kind === "expand") {
+    const foes = warsOf(g, me);
+    if (!foes.length && (!rec.declared || monthsApart(rec.declared, g.date) >= 24)) {
+      const t = landNear(geo, me).filter((c) => geo.holds(c) && !treatyOf(g, me, c) && !truceUntil(g, me, c) && !(g.pacts || []).some((p) => p.kind === "peace" && [p.a, p.b].sort().join("|") === [me, c].sort().join("|")) && might(me) - might(c) >= 1)
+        .sort((a, b) => might(a) - might(b) || (a < b ? -1 : 1))[0];
+      if (t) { order(g, `Declare war on ${t}`, { verb: "WAR", target: t }); rec.declared = g.date; }
+    }
+    for (const f of foes) { const b = bestAttack(g, geo, me, f); if (b) order(g, `Attack ${b.id}`, { verb: "ATTACK", target: b.id, seat: "", approach: "steady" }); }
+  }
+}
+
+// ---- one game ----
+const TO = (g, jump) => jumpFrom(g.date, jump);
+const rulesReply = (to) => ({ rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: to, people: [], threads: [], ifs: [] });
+
+/** One game: returns its measures and its state hash. */
+export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
+  const probe = newWorldGame("AAA", "nation", seed, { scenario: sc });
+  const me = player || playerFor(sc.id, sh, probe), g = newWorldGame(me, "nation", seed, { scenario: sc });
+  if (pace !== "lively") g.pace = pace;
+  const began = g.date, rec = { joined: 0, declared: "" }, out = { wars: 0, ended: [], moved: 0, warsAll: 0, treaties: 0, lost: 0, met: null, defended: [0, 0], defended2: [0, 0], quiet: 0, loss12: 0, calls: [0, 0] };
+  const open = new Map(), losses = [];
+  let quiet = 0;
+  // a war a country began on another: [attacker, defender, the defender's partners free to come, joined yet]
+  const watch = [];
+  const goal = SCRIPTS[kind];
+  for (let t = 0; t < turns; t++) {
+    const geo = geoFor(sh, g);
+    if (!geo.holds(me)) break;
+    if (t === 0 && goal) chooseAmbition(g, geo, goal);
+    script(kind, g, geo, rec);
+    const before = new Map(g.treaties.map((x) => [x.pair, x.kind])), to = TO(g, jump), from = g.date;
+    const e = closeTurn(g, rulesReply(to), geoFor(sh, g), g.actions || []);
+    let others = 0;
+    for (const r of e.receipt) {
+      if (r.country && r.country !== me) others++;
+      const f = r.fact || [];
+      if (f[0] === "treaty") out.treaties++;
+      if (f[0] === "took" || f[0] === "gave") { const lost = f[0] === "took" ? f[2] : f[1], n = f[3] || 1; losses.push([lost, to, n]); if (lost === me) out.lost += n; }
+      if (r.met && !out.met) out.met = monthsApart(began, to) / 12;
+      if (r.ally?.[0] === "join" || r.ally?.[0] === "refuse") out.calls[r.ally[0] === "join" ? 0 : 1]++;
+      else if (!r.ally && /joins the war against/.test(r.text || "")) out.calls[0]++;
+      // a war declared (a move, not a partner joining): who stood ready to come for the defender
+      if (r.verb === "WAR" && r.ok && f[0] === "war") {
+        const [a, d] = [f[1], f[2]], ready = [...before].filter(([p, k]) => k !== "trade" && p.split("|").includes(d)).map(([p]) => p.split("|").find((x) => x !== d)).filter((p) => p !== a);
+        out.wars++;
+        if (ready.length) watch.push({ a, d, ready, joined: false, open: true });
+      }
+    }
+    // wars as they stand at the turn's end: begun, ended, land moved
+    const now = new Set(g.wars.map((w) => w.pair));
+    for (const w of g.wars) if (!open.has(w.pair)) { open.set(w.pair, { since: w.since, moved: false }); out.warsAll++; }
+    for (const r of e.receipt) { const f = r.fact || []; if (f[0] === "took" && open.has([f[1], f[2]].sort().join("|"))) open.get([f[1], f[2]].sort().join("|")).moved = true; }
+    for (const [p, w] of [...open]) if (!now.has(p)) { out.ended.push(monthsApart(w.since, to)); if (w.moved) out.moved++; open.delete(p); }
+    for (const x of watch) if (x.open) { if (x.ready.some((p) => atWar(g, p, x.a))) x.joined = true; if (!atWar(g, x.a, x.d)) x.open = false; }
+    quiet = others ? 0 : quiet + monthsBetween(from, to);
+    out.quiet = Math.max(out.quiet, Math.round(quiet));
+  }
+  for (const w of open.values()) if (w.moved) out.moved++;
+  for (const x of watch) { out.defended[0]++; if (x.joined) out.defended[1]++; if (x.ready.length >= 2) { out.defended2[0]++; if (x.joined) out.defended2[1]++; } }
+  // the largest loss of land by any country in twelve months
+  const by = new Map(); for (const [c, d, n] of losses) by.set(c, [...(by.get(c) || []), [d, n]]);
+  for (const list of by.values()) for (let i = 0; i < list.length; i++) { let s = 0; for (let j = i; j < list.length && monthsApart(list[i][0], list[j][0]) < 12; j++) s += list[j][1]; out.loss12 = Math.max(out.loss12, s); }
+  out.years = monthsApart(began, g.date) / 12;
+  return { out, hash: hash32("storyrun", JSON.stringify(g)), player: me };
+}
+
+// ---- the table ----
+const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+const fix = (n, d = 1) => (n === null || n === undefined || Number.isNaN(n) ? "-" : Number(n).toFixed(d));
+const pct = (a, b) => (b ? Math.round((100 * a) / b) : null);
+
+/** Play a whole matrix. Returns {rows, replays: [same, of]}. */
+export function storyrun({ ids, paces = ["lively"], kinds = Object.keys(SCRIPTS), games = 2, turns = 200, jump = "1m", player = "", log = () => {} } = {}) {
+  const w = worlds(), rows = [], shapes = new Map();
+  let same = 0, of = 0;
+  for (const id of ids || startIds(w)) {
+    const s0 = [...SCENARIOS, ...w.presets].find((x) => x.id === id);
+    if (!s0 || s0.broken) { log(`${id}: not a built-in start, or broken`); continue; }
+    const sc = staged(s0), made = sc.world ? madeWorld(sc.world) : null, key = made ? made.key : "earth";
+    if (!shapes.has(key)) shapes.set(key, shape(made ? made.data : w.earth, made ? [] : w.disputes));
+    const sh = shapes.get(key);
+    for (const pace of paces) for (const kind of kinds) {
+      const all = [];
+      for (let n = 0; n < games; n++) {
+        const opts = { pace, kind, turns, jump, seed: `storyrun ${id} ${pace} ${kind} ${n}`, player };
+        const one = playGame(sc, sh, opts), two = playGame(sc, sh, opts);
+        of++; if (one.hash === two.hash) same++;
+        all.push(one);
+      }
+      const o = all.map((x) => x.out), yrs = o.reduce((s, x) => s + x.years, 0) || 1, sum = (k) => o.reduce((s, x) => s + x[k], 0);
+      const d = o.reduce((s, x) => [s[0] + x.defended[0], s[1] + x.defended[1]], [0, 0]), d2 = o.reduce((s, x) => [s[0] + x.defended2[0], s[1] + x.defended2[1]], [0, 0]);
+      const met = o.map((x) => x.met).filter((x) => x !== null), allWars = sum("warsAll");
+      const row = { id, pace, kind, player: all[0].player, games, warsYear: sum("wars") / yrs, warLength: median(o.flatMap((x) => x.ended)), moved: pct(sum("moved"), allWars), loss12: Math.max(0, ...o.map((x) => x.loss12)),
+        lost: sum("lost") / games, treatiesYear: sum("treaties") / yrs, goal: SCRIPTS[kind], met: met.length, goalYears: median(met), early: met.filter((y) => y < 3).length, joined: pct(d[1], d[0]), wars1: d[0], joined2: pct(d2[1], d2[0]), wars2: d2[0], quiet: median(o.map((x) => x.quiet)), calls: o.reduce((s, x) => [s[0] + x.calls[0], s[1] + x.calls[1]], [0, 0]) };
+      rows.push(row);
+      log(line(row));
+    }
+  }
+  return { rows, replays: [same, of] };
+}
+const HEAD = "| start | pace | script | player | wars a year | median war (months) | wars moving land % | most land lost in 12 months | player's provinces lost a game | treaties a year | goal met (games) | median years to goal | goal in under 3 years | defender joined % (wars) | with 2+ partners % (wars) | calls answered yes/no | longest quiet (months) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|";
+export const line = (r) => `| ${r.id} | ${r.pace} | ${r.kind} | ${r.player} | ${fix(r.warsYear, 2)} | ${fix(r.warLength, 0)} | ${fix(r.moved, 0)} | ${r.loss12} | ${fix(r.lost, 1)} | ${fix(r.treatiesYear, 2)} | ${r.met} of ${r.games} | ${fix(r.goalYears, 1)} | ${r.early} | ${fix(r.joined, 0)} (${r.wars1}) | ${fix(r.joined2, 0)} (${r.wars2}) | ${r.calls[0]}/${r.calls[1]} | ${fix(r.quiet, 0)} |`;
+
+/** The pass lines: each bar over the rows it applies to. */
+export function bars(rows, replays) {
+  const out = [`replays: ${replays[0]} of ${replays[1]}`];
+  const d2 = rows.reduce((s, r) => [s[0] + r.wars2, s[1] + Math.round(((r.joined2 || 0) * r.wars2) / 100)], [0, 0]);
+  if (d2[0]) { const p = Math.round((100 * d2[1]) / d2[0]); out.push(`${p >= BARS.allies.low && p <= BARS.allies.high ? "pass" : "FAIL"}: ${BARS.allies.said} (${p} in 100, ${d2[0]} wars)`); }
+  else out.push(`not measured: ${BARS.allies.said} (no such war)`);
+  const fr = rows.filter((r) => r.kind === "friends"), early = fr.reduce((s, r) => s + r.early, 0), n = fr.reduce((s, r) => s + r.games, 0);
+  if (n) { const p = Math.round((100 * early) / n); out.push(`${p < BARS.friends.most ? "pass" : "FAIL"}: ${BARS.friends.said} (${p} in 100, ${n} games)`); }
+  return out;
+}
+
+if (process.argv[1]?.endsWith("storyrun.mjs")) {
+  const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+  const flags = new Set(["--games", "--turns", "--pace", "--script", "--jump", "--json", "--player"]), ids = argv.filter((a, i) => !a.startsWith("--") && !flags.has(argv[i - 1]));
+  const list = (v, all) => (v === "all" ? all : v.split(","));
+  const t0 = Date.now(), r = storyrun({ ids: ids.length ? ids : undefined, paces: list(arg("--pace", "lively"), PACES), kinds: list(arg("--script", "all"), Object.keys(SCRIPTS)), games: Number(arg("--games", 2)), turns: Number(arg("--turns", 200)), jump: arg("--jump", "1m"), player: arg("--player", ""), log: () => {} });
+  console.log(`Story rules ${RULES}, turns of ${arg("--jump", "1m")}.\n\n${HEAD}\n${r.rows.map(line).join("\n")}\n`);
+  for (const l of bars(r.rows, r.replays)) console.log(l);
+  console.log(`Wall time ${Math.round((Date.now() - t0) / 1000)} s.`);
+  if (arg("--json")) writeFileSync(arg("--json"), JSON.stringify(r, null, 1));
+  process.exitCode = r.replays[0] === r.replays[1] ? 0 : 1;
+}

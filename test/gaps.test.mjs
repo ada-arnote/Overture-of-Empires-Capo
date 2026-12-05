@@ -34,13 +34,13 @@ const setCard = (g, id, x = {}) => { g.turn = Math.max(g.turn, 2); const names =
 const BARE = /^(lend|refuse|decline|grant|host|forbid|negotiate|build|pass|abolish|halve|keep|store|sell|shelve|ignore|stand firm|make do|move on|strike first|do nothing)\b(?: (it|them|him|her|one|politely|firmly))?$/i;
 
 test("rules version 9, and a game saved under 8 opens, is told what changed, and plays on", () => {
-  assert.equal(RULES, 11);
+  assert.equal(RULES, 12);
   assert.match(convertNote({ rules: 8 }), /^This game was saved under rules version 8\. It has been brought up to date: its past turns keep the results they had\. .*quoted in full words.*worked or backfired.*three orders.*treasurer.*sent abroad\.$/);
   const g = council(game("gap-old8")); for (let i = 0; i < 4; i++) { if (g.event) answerCard(g, choicesOf(g, geoOf(g))[0].k); turn(g); }
   const old = JSON.parse(JSON.stringify(g)); old.rules = 8;
   for (const t of old.log) for (const r of t.receipt) if (r.event) { delete r.event.was; delete r.event.fx; } // version 8 kept neither
   const back = save(old);
-  assert.equal(back.rules, 11);
+  assert.equal(back.rules, 12);
   for (let i = 0; i < 4; i++) { const e = turn(back); frontPage(back, e, geoOf(back)); } // an old answer is never judged, and nothing breaks
   assert.ok(back.log.slice(-4).every((t) => !t.after || t.after.turn > 4));
 });
@@ -121,7 +121,9 @@ test("the paper judges an earlier answer by how it turned out, once, and says th
   const g = council(game("gap-after")), was = { s: 1, t: 2, m: 2, rel: {} };
   const ev = { how: "done", id: "bank", k: 0, band: "", x: { me: "PER", home: "PER-2" }, said: "", was, fx: { t: -1, s: 1 } };
   // before: the player's gauges kept on the turn two before the answer (rules version 10), for the trend it came into
-  const judge = (s, band = "", before = null) => { const h = JSON.parse(JSON.stringify(g)); h.turn = 5; h.gauge = { PER: { s: [s, h.date], t: [2, h.date], m: [2, h.date] } }; h.log = [...(before ? [{ turn: 1, from: h.date, to: h.date, receipt: [], gs: before }] : []), { turn: 3, from: h.date, to: h.date, receipt: [{ ok: true, event: { ...ev, band } }] }]; const e = { turn: 5, from: h.date, to: h.date, receipt: [], rules: 1 }; h.log.push(e); return [noteOutcome(h, e), e, h]; };
+  // turns of a month each: turn n runs from month n - 1 to month n (the window is counted in months, JUDGE)
+  const d = (n) => `2027-${String(n + 1).padStart(2, "0")}-01`;
+  const judge = (s, band = "", before = null) => { const h = JSON.parse(JSON.stringify(g)); h.turn = 5; h.gauge = { PER: { s: [s, h.date], t: [2, h.date], m: [2, h.date] } }; h.log = [...(before ? [{ turn: 1, from: d(0), to: d(1), receipt: [], gs: before }] : []), { turn: 3, from: d(2), to: d(3), receipt: [{ ok: true, event: { ...ev, band } }] }]; const e = { turn: 5, from: d(4), to: d(5), receipt: [], rules: 1 }; h.log.push(e); return [noteOutcome(h, e), e, h]; };
   assert.equal(judge(2)[0], "worked", "stability rose past what the answer pushed");
   assert.equal(judge(0)[0], "backfired");
   assert.equal(judge(1)[0], "backfired", "the push did not hold: stability is back where it was");
@@ -131,13 +133,13 @@ test("the paper judges an earlier answer by how it turned out, once, and says th
   assert.equal(judge(2, "", [1, 2, 2])[0], "worked", "flat before, higher now");
   assert.notEqual(judge(2, "", [0, 2, 2])[0], "worked", "it was rising anyway: no credit for that");
   assert.equal(judge(3, "", [0, 2, 2])[0], "worked", "it rose faster than it was rising");
-  const at = { turn: 4, from: g.date, to: g.date, receipt: [] }, h4 = JSON.parse(JSON.stringify(g)); h4.log = [{ turn: 3, from: g.date, to: g.date, receipt: [{ ok: true, event: ev }] }, at];
-  assert.equal(noteOutcome(h4, at), "", "not judged the turn after: two or three turns on");
+  const at = { turn: 4, from: d(3), to: d(4), receipt: [] }, h4 = JSON.parse(JSON.stringify(g)); h4.log = [{ turn: 3, from: d(2), to: d(3), receipt: [{ ok: true, event: ev }] }, at];
+  assert.equal(noteOutcome(h4, at), "", "not judged a month after: two to six months on");
   assert.deepEqual(at.gs, [2, 2, 2], "each turn keeps the player's gauges");
   assert.equal(judge(3, "failed")[0], "backfired", "a failed gamble backfired, whatever else moved");
   const [, e, h] = judge(0);
   assert.deepEqual(e.after, { turn: 3, id: "bank", k: 0, x: ev.x, v: "backfired" });
-  const next = { turn: 6, from: h.date, to: h.date, receipt: [], rules: 1 }; h.log.push(next); h.turn = 6;
+  const next = { turn: 6, from: d(5), to: d(6), receipt: [], rules: 1 }; h.log.push(next); h.turn = 6;
   assert.equal(noteOutcome(h, next), "", "an answer is judged once");
   const f = frontPage(h, e, geoOf(h));
   assert.match(f.editorial.text, /bail(?:ed)? out the failed bank|Bail out the failed bank/i);

@@ -381,13 +381,15 @@ test("map views: fronts, land changed and claims, read from what the rules keep"
 
 test("a pact of non-aggression: answered by rule, lasts five years, and war on a partner is a breach with a price", () => {
   const g = game("pact-1"), G = geoOf(g);
-  assert.equal(pactAnswer(g, G, "PER", "CHL", "peace").ok, false, "neutral relations: 0, needing 1");
-  assert.match(pactAnswer(g, G, "PER", "CHL", "peace").why, /relations neutral 0: 0, needing 1$/);
+  // story rules 12: a pact needs 0, so neutral neighbours may bind each other; cool ones may not
+  assert.match(pactAnswer(g, G, "PER", "CHL", "peace").why, /relations neutral 0: 0, needing 0$/);
+  g.rel = { "CHL|PER": [-1, g.date] };
+  assert.equal(pactAnswer(g, G, "PER", "CHL", "peace").ok, false, "cool relations: -2, needing 0");
   g.rel = { "CHL|PER": [1, g.date] };
   assert.equal(pactAnswer(g, G, "PER", "CHL", "peace").ok, true);
   plan(g, { kind: "pact", sub: "peace", target: "CHL", text: "Propose a pact of non-aggression to Chile (CHL)." });
   let t = closeTurn(g, reply(g), G, ["Propose a pact of non-aggression to Chile (CHL)."]);
-  assert.ok(t.receipt.some((x) => x.ok && /^Peru: signs a pact of non-aggression with Chile, which agrees \(relations warm \+2: 2, needing 1\)$/.test(x.text)), t.receipt.map((x) => x.text).join(" / "));
+  assert.ok(t.receipt.some((x) => x.ok && /^Peru: signs a pact of non-aggression with Chile, which agrees \(relations warm \+2: 2, needing 0\)$/.test(x.text)), t.receipt.map((x) => x.text).join(" / "));
   assert.deepEqual(pactOf(g, "CHL", "PER"), { kind: "peace", a: "CHL", b: "PER", since: "2027-01-01" });
   assert.deepEqual(pactAnswer(g, G, "PER", "CHL", "peace"), { no: "that pact already stands" });
   assert.match(moreFacts(g, G, ["CHL"]).join("\n"), /- Clauses that bind the player's country.*: a pact of non-aggression with CHL until 2032/);

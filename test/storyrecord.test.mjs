@@ -25,14 +25,14 @@ const read = (g, lines, to = "2027-03-01") => readWorldReply([`TURN: ${turnCode(
 const pact = (g) => { g.pacts = [{ kind: "peace", a: "CHL", b: "PER", since: "2026-12-01" }]; settlePromises(g, [], g.date, geoOf(g)); return g; };
 
 test("story rules 11, and a game saved under 10 opens, is told what changed, and keeps its dead as dead", () => {
-  assert.equal(RULES, 11);
+  assert.equal(RULES, 12);
   assert.match(convertNote({ rules: 10 }), /^This game was saved under rules version 10\. .*dead and retired stay so.*promises.*Left out\.$/);
-  assert.equal(convertNote({ rules: 11 }), "");
+  assert.equal(convertNote({ rules: 12 }), "");
   const g = newWorldGame("PER", "nation", "old-ten");
   g.rules = 10; g.people = [{ name: "Ana Ruiz", role: "the late treasurer", country: "PER", line: "died in 2027, aged 71", first: 1, seen: 1 }, { name: "Luis Paz", role: "former marshal", country: "PER", line: "", first: 1, seen: 1 }, { name: "Eva Lima", role: "envoy", country: "PER", line: "", first: 1, seen: 1 }];
   const s = save(g);
   assert.deepEqual(s.people.map((p) => p.status), ["dead", "retired", undefined], "a death told only in the role is read once into a status");
-  assert.equal(s.rules, 11);
+  assert.equal(s.rules, 12);
 });
 
 test("gap 1 and 3: a death is a status, and a later PERSON line cannot change the role back", () => {
@@ -138,6 +138,6 @@ test("the no-AI tier keeps the same record: a pact found by the rules alone is a
   const g = newWorldGame("PER", "nation", "no-ai"), geo = geoOf(g);
   g.pacts = [{ kind: "peace", a: "BOL", b: "PER", since: g.date }];
   closeTurn(g, { rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: "2027-03-01" }, geo, []);
-  assert.equal(g.promises.filter((p) => p.kind === "not-attack").length, 1);
+  assert.ok(g.promises.filter((p) => p.kind === "not-attack").length >= 1, "story rules 12: neutral neighbours may sign pacts of their own too");
   assert.match(String(g.log.at(-1).summary), /./, "the gazette still tells the turn");
 });

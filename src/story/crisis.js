@@ -10,15 +10,22 @@
 // makes one.
 // The world also moves on its own: after six quiet months the rules may open a crisis over land that changed
 // hands or land in dispute (an even chance each turn, drawn from the game's seed), near the player when they can.
+// Story rules 12 (ruling 181.4 and 181.6): the chance is drawn once for each calendar month the turn crosses, not
+// once a turn. Might in the sum is strength as it stands today (war.js), as in an attack. The partner behind the
+// country asked counts when it is at least as strong as the asker or would answer a call against it (allies.js).
+// A claim to land in dispute counts in full (+2) for ten years from the start of the game and +1 after; other causes
+// are unchanged.
 import { draw100, hash32 } from "./line.js";
 import { placeName } from "./names.js";
 import { monthsApart } from "./relations.js";
-import { atWar, mightOf, treatiesOf, treatyOf, turnKey, warsOf } from "./worldrules.js";
+import { atWar, treatiesOf, treatyOf, warsOf } from "./worldrules.js";
+import { monthKey, monthsIn, strengthOf } from "./war.js";
+import { callAnswer } from "./allies.js";
 import { causeOf, gaugeOf, gaugeWord, setCause } from "./state.js";
 // round 3 hook: how restless the world is
 import { crisisChance } from "./rivals.js";
 
-export const CRISIS = { need: 4, quiet: 6, chance: 50, due: 3, mine: 1, again: 24 };
+export const CRISIS = { need: 4, quiet: 6, chance: 50, due: 3, mine: 1, again: 24, claim: 120 };
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 /**
  * A date some whole months on, never past the 28th, so every month has it. Whole numbers only, never a Date: the
@@ -39,10 +46,12 @@ export function demandAnswer(g, geo, a, b, id, now = g.date) {
   if (atWar(g, a, b)) return { no: `at war with ${geo.name(b)}: land is taken by arms now` };
   if (treatyOf(g, a, b)) return { no: `bound to ${geo.name(b)} by treaty; it must be ended first` };
   if (geo.holds(b) <= 1) return { no: `${place} is the last land ${geo.name(b)} holds` };
-  const ma = mightOf(geo, a), mb = mightOf(geo, b), s = gaugeOf(g, b, "s"), cause = causeOf(g, geo, a, b, now), asked = g.asked?.[`${a}>${b}`];
-  const shield = treatiesOf(g, b).find((t) => t.kind !== "trade" && t.with !== a && mightOf(geo, t.with) >= ma);
+  const might = (c) => strengthOf(g, geo, c), ma = might(a), mb = might(b), s = gaugeOf(g, b, "s"), cause = causeOf(g, geo, a, b, now), asked = g.asked?.[`${a}>${b}`];
+  const shield = treatiesOf(g, b).find((t) => t.kind !== "trade" && t.with !== a && (might(t.with) >= ma || callAnswer(g, geo, b, t.with, a, { by: a }).ok));
   const parts = [[`might ${ma} against ${mb}`, Math.max(-3, Math.min(3, ma - mb))]];
-  if (cause) parts.push([`a cause (${cause})`, 2]);
+  // a claim to land in dispute is the one cause that ages: in full for ten years of the game, then half (causeOf words it "it claims ...")
+  const old = cause && cause.startsWith("it claims ") && monthsApart(g.opened || now, now) >= CRISIS.claim;
+  if (cause) parts.push([`a cause (${cause}${old ? ", an old claim" : ""})`, old ? 1 : 2]);
   if (warsOf(g, b).length) parts.push(["another war to fight", 1]);
   if (s < 2) parts.push([`${gaugeWord("s", s)} at home`, 2 - s]);
   if (shield) parts.push([`${geo.name(shield.with)} stands behind it`, -2]);
@@ -94,12 +103,14 @@ export function settleCrisis(g, to, geo, actions = []) {
     return lines;
   }
   if (!g.calm) { g.calm = to; return lines; }
-  if (monthsApart(g.calm, to) < CRISIS.quiet || draw100(g.seed, `${turnKey(g)}:crisis`) > crisisChance(g)) return lines;
+  // story rules 12: one draw for each calendar month the turn crosses, once six months have been quiet
+  const month = monthsIn(g.date, to).find((ym) => monthsApart(g.calm, `${ym}-01`) >= CRISIS.quiet && draw100(g.seed, `${monthKey(g, ym)}:crisis`) <= crisisChance(g));
+  if (!month) return lines;
   // who might press whom: the old holder of land that changed hands, and the claimant of land in dispute
   const pool = [[], []], seen = new Set(), stakes = [...Object.keys(g.owners || {}).map((id) => [id, geo.place(id)?.country]), ...(geo.claimed?.() || [])];
   for (const [id, a] of stakes) {
     const b = geo.owner(id), key = `${a}>${b}`;
-    if (!a || a === me || a === b || seen.has(key) || !geo.known(a) || !geo.holds(a) || gaugeOf(g, a, "s") === 0 || mightOf(geo, a) < mightOf(geo, b) - 1) continue;
+    if (!a || a === me || a === b || seen.has(key) || !geo.known(a) || !geo.holds(a) || gaugeOf(g, a, "s") === 0 || strengthOf(g, geo, a) < strengthOf(g, geo, b) - 1) continue;
     const ans = demandAnswer(g, geo, a, b, id, to);
     if (ans.no || ans.score < CRISIS.need - 2) continue;
     seen.add(key);
@@ -107,7 +118,7 @@ export function settleCrisis(g, to, geo, actions = []) {
   }
   const from = (pool[0].length ? pool[0] : pool[1]).sort((x, y) => (x[2] < y[2] ? -1 : 1));
   if (!from.length) return lines;
-  const [a, b, id] = from[hash32(g.seed, `${turnKey(g)}:crisis:pick`) % from.length];
+  const [a, b, id] = from[hash32(g.seed, `${monthKey(g, month)}:crisis:pick`) % from.length];
   g.crisis = { a, b, id, since: to, due: addMonths(to, CRISIS.due), by: "rules" };
   return [{ ok: true, country: a, text: `${name(a)}: demands ${placeName(geo.place(id).name)} from ${name(b)}, to be answered by ${g.crisis.due}`, asks: [a, b, id, g.crisis.due] }];
 }

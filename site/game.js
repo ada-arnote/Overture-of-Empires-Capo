@@ -3,7 +3,7 @@
 // Ancient Kingdom: choose any country and a mode, write actions, jump time, read what happened. The AI proposes
 // moves; the rules in src/story/worldrules.js decide which stand, and the map follows.
 import { JUMPS, MODES, UNITS, closeTurn, jumpFrom, monthsBetween, newWorldGame, readWorldReply, turnCode, worldPrompt } from "../src/story/turn.js";
-import { APPROACHES, attackPlan, commanders, mightOf, placesFor, reviewMoves, treatiesOf, untick, warsOf } from "../src/story/worldrules.js";
+import { APPROACHES, atWar as warNow, attackPlan, commanders, mightOf, placesFor, reviewMoves, treatiesOf, untick, warsOf } from "../src/story/worldrules.js";
 import { peaceAnswer, strength, strengthLine, strengthOf } from "../src/story/war.js";
 import { forget, pin } from "../src/story/people.js";
 // story rules 11 hook: the Promises tab
@@ -74,6 +74,7 @@ import { onStage, stageHidden, tellStage } from "./stagelink.js";
 import { startTableLook } from "./tablelook.js";
 // screen hook (capo-improve.md 4 and 1.1): "Needs your answer", the card's line, the map held while hidden, "Who would come" (site/capostage.js)
 import { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount, stageLine, whoWouldCome } from "./capostage.js";
+import { callAnswer as rulesCall } from "../src/story/allies.js";
 import { cardOf as eventCardOf, fillCard } from "../src/story/events.js";
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } from "../src/story/branches.js";
@@ -84,7 +85,8 @@ const KEEP = "capo-game-1";
 startTableLook({ bridge, skin: () => false });
 // story rules 12 hook (lane A): "Who would come" reads callAnswer from here. At merge: import { callAnswer } from
 // "../src/story/allies.js" and set ALLIES = { callAnswer }. Until then each partner reads "Not called", as the rules stand.
-const ALLIES = {};
+// A war not yet declared is the player's to declare (ruling 181 (9): a defence treaty never covers it); a war on already keeps its own declarer.
+const ALLIES = { callAnswer: (g, G, me, partner, enemy) => rulesCall(g, G, me, partner, enemy, warNow(g, me, enemy) ? {} : { by: me }) };
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text, on, cls = "plain") => { const b = el("button", text, cls); b.type = "button"; b.onclick = on; return b; };
@@ -1254,7 +1256,7 @@ function chatView(box, chat) {
       chat.messages = chat.messages.slice(-60); delete chat.draft;
       return "";
     }, "chats", () => { // depth hook: answered by the rules, from where each country stands
-      const got = rulesChat(state, geo(), chat, t);
+      const got = rulesChat(state, geo(), chat, t, { callAnswer: rulesCall });
       chat.messages.push({ who: "you", text: t, turn: state.turn }, ...got.map((x) => ({ ...x, turn: state.turn, rules: 1 })));
       chat.messages = chat.messages.slice(-60); delete chat.draft;
       return "";

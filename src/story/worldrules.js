@@ -9,10 +9,12 @@ import { barred } from "./state.js";
 import { unfit } from "./roster.js";
 import { chanceOf, check, checkLine } from "./check.js";
 import { relate, relationLines, treatyAnswer, treatyName } from "./relations.js";
-import { countTaken, endWar, mightOf, peaceAnswer, strengthOf, truceUntil } from "./war.js";
-export { MIGHT, mightOf } from "./war.js";
+import { countTaken, endWar, mightOf, monthKey, peaceAnswer, plusMonths, stopOf, strengthOf, truceUntil } from "./war.js";
+export { MIGHT, mightOf, monthKey, monthsIn, plusMonths } from "./war.js";
 // round 3 hook: pacts of non-aggression and tribute as moves, for every country
 import { clauseMove } from "./pacts.js";
+// story rules 12 (ruling 181): allies who answer a call, and one clock for the rivals
+import { answerCall, callAnswer, callable, comeWords, joined, mayCall, startOwner, whoWouldCome } from "./allies.js";
 
 export const VERBS = {
   WAR: "declare war on a country (target: its country code)",
@@ -24,6 +26,8 @@ export const VERBS = {
   // round 3 hook: two clauses that bind, answered by pacts.js
   PACT: "offer a country a five-year pact of non-aggression (target: its country code)",
   TRIBUTE: "demand a yearly tribute of a weaker country beside it (target: its country code)",
+  // story rules 12: a call to arms, answered by the partner's own sum (allies.js)
+  CALL: "call a defence or alliance partner into one of its wars (target: the partner's country code; detail: the enemy's country code)",
 };
 const KINDS = ["trade", "defence", "alliance"];
 const pair = (a, b) => [a, b].sort().join("|");
@@ -36,53 +40,96 @@ export const treatiesOf = (g, c) => g.treaties.filter((t) => t.pair.split("|").i
 /**
  * Apply one reply's moves to a game, in order. Changes `g` and returns what the rules decided, in plain words.
  * geo: name(code), place(id) -> {name, country}, find(idOrName) -> id, owner(id), neighbours(id), coastal(id), holds(code), known(code).
+ * months: the turn's length in months (turn.js monthsBetween). Moves made by rule for other countries (rivals.js, each
+ * marked `rule`) are not taken as they come: the rivals draw again for every calendar month the turn crosses, month by
+ * month, each month's moves judged before the next month's are drawn (story rules 12: one clock).
  */
-export function applyMoves(g, moves, geo, actions, months) {
-  const receipt = [], used = {}, attacks = {}, spent = {}, rose = new Set(), me = g.player;
+export function applyMoves(g, moves, geo, actions, months = 1) {
+  const receipt = [], used = {}, attacks = {}, spent = {}, rose = new Set(), me = g.player, to = stopOf(g.date, months);
   let rivals = 0;
+  g.opened ||= g.date; // the day the game began, for claims that age (crisis.js) and the first pressure (pressure.js)
   // a fact is the receipt's own record of what changed: [kind, country, other, count or kind]. Relations and the chronicle read it
   const note = (fact) => { if (fact) relate(g, fact, rose); return fact ? { fact } : {}; };
   // as: the country a line speaks for when it is not the mover (the one that answers a demand for tribute)
   const say = (m, ok, why, beat, fact, as = m.country) => receipt.push({ ok, text: `${geo.name(as)}: ${why}`, verb: m.verb, country: as, ...(beat ? { check: beat } : {}), ...note(fact) });
-  for (const m of moves) {
+  const one = (m, span) => {
     // a citizen does not command the country: its government moves on its own, like any other
     const c = m.country, citizen = g.mode === "citizen", isMe = c === me && !citizen, verb = m.verb;
-    if (!VERBS[verb]) { say(m, false, `"${m.verb}" is not a move the rules know`); continue; }
-    if (!geo.known(c) || geo.holds(c) === 0) { say(m, false, `${verb.toLowerCase()} refused: it holds no land`); continue; }
-    if (citizen && c === me && m.action) { say(m, false, `${verb.toLowerCase()} refused: as a citizen, your actions are your own; the government decides for the country`); continue; }
+    if (!VERBS[verb]) return say(m, false, `"${m.verb}" is not a move the rules know`);
+    if (!geo.known(c) || geo.holds(c) === 0) return say(m, false, `${verb.toLowerCase()} refused: it holds no land`);
+    if (citizen && c === me && m.action) return say(m, false, `${verb.toLowerCase()} refused: as a citizen, your actions are your own; the government decides for the country`);
     if (isMe) {
-      if (!(m.action >= 1 && m.action <= actions.length)) { say(m, false, `${verb.toLowerCase()} refused: your country moves only on your own actions`); continue; }
+      if (!(m.action >= 1 && m.action <= actions.length)) return say(m, false, `${verb.toLowerCase()} refused: your country moves only on your own actions`);
       used[m.action] = (used[m.action] || 0) + 1;
-      if (used[m.action] > 3) { say(m, false, `more than three moves from action ${m.action} are not allowed`); continue; }
-    } else if (++rivals > 6) { say(m, false, "more than six moves by other countries in one turn are not allowed"); continue; }
-    if (barred(g, m)) { say(m, false, barred(g, m)); continue; } // features hook
+      if (used[m.action] > 3) return say(m, false, `more than three moves from action ${m.action} are not allowed`);
+    } else if (!span.rule && ++rivals > 6) return say(m, false, "more than six moves by other countries in one turn are not allowed");
+    if (barred(g, m)) return say(m, false, barred(g, m)); // features hook
     const staller = isMe ? stalledBy(g, m, receipt.length) : null;
-    if (staller) { say(m, false, `${verb.toLowerCase()} held back: ${staller.name} (favour ${staller.favour}), who opposes it, stalled the order this turn`); continue; }
-    const r = ({ WAR: war, PEACE: peace, TREATY: treaty, BREAK: unbind, ATTACK: attack, GIVE: give, PACT: clauseMove, TRIBUTE: clauseMove })[verb](g, m, geo, { isMe, attacks, months, spent });
+    if (staller) return say(m, false, `${verb.toLowerCase()} held back: ${staller.name} (favour ${staller.favour}), who opposes it, stalled the order this turn`);
+    const r = ({ WAR: war, PEACE: peace, TREATY: treaty, BREAK: unbind, ATTACK: attack, GIVE: give, PACT: clauseMove, TRIBUTE: clauseMove, CALL: call })[verb](g, m, geo, { isMe, attacks, months, spent, ...span });
     say(m, r.ok, r.why, r.check, r.fact, r.as);
     if (r.at) receipt[receipt.length - 1].at = r.at;
     if (r.offer) receipt[receipt.length - 1].offer = true; // an offer made to the player: not applied yet, and not a failure (game.js marks it as news)
     if (r.gauge) receipt[receipt.length - 1].gauge = r.gauge; // round 3 hook: a clause's push on a gauge, read by state.js
     if (r.offer) receipt[receipt.length - 1].offer = r.offer; // keyless hook: an offer or a demand made to the player, for the gazette
-    for (const extra of r.also || []) receipt.push(typeof extra === "string" ? { ok: true, text: extra } : { ok: true, text: extra.text, ...note(extra.fact) });
+    if (r.ally) receipt[receipt.length - 1].ally = r.ally; // story rules 12: a call and its answer
+    if (r.press) receipt[receipt.length - 1].press = r.press;
+    for (const extra of r.also || []) receipt.push(typeof extra === "string" ? { ok: true, text: extra } : { ok: true, ...extra, text: extra.text, ...note(extra.fact) });
+  };
+  for (const m of moves) if (!m.rule) one(m, { from: g.date, to });
+  // story rules 12: the rivals move by the calendar month. g.clock is the day their next month begins, so a short turn
+  // that ends inside a month leaves that month's moves to the turn that reaches it
+  // the mark (rivals.js MONTHS) carries the rivals' own draw, so this file need not import rivals.js (which imports it)
+  const draw = moves.find((m) => m.rule && m.draw)?.draw;
+  if (draw) {
+    let at = g.clock && g.clock > g.date ? g.clock : g.date;
+    while (at < to) {
+      const end = plusMonths(at, 1);
+      for (const m of draw(g, geo, at)) one(m, { from: at, to: end < to ? end : to, rule: true });
+      at = end;
+    }
+    g.clock = at;
   }
   return receipt;
 }
 
-function war(g, m, geo) {
+function war(g, m, geo, { from = g.date } = {}) {
   const c = m.country, t = m.target;
   if (!geo.known(t) || geo.holds(t) === 0 || t === c) return { ok: false, why: `war refused: "${m.target}" is not a country with land` };
   if (atWar(g, c, t)) return { ok: false, why: `already at war with ${geo.name(t)}` };
   if (treatyOf(g, c, t)) return { ok: false, why: `war on ${geo.name(t)} refused: they have a treaty; it must be ended first` };
   if (truceUntil(g, c, t)) return { ok: false, why: `war on ${geo.name(t)} refused: a truce holds between them until ${truceUntil(g, c, t)}` };
-  g.wars.push({ pair: pair(c, t), since: g.date, by: c });
-  const also = [];
-  for (const { with: ally, kind } of treatiesOf(g, t)) {
-    if (kind === "trade" || ally === c || atWar(g, ally, c) || treatyOf(g, ally, c) || truceUntil(g, ally, c)) continue;
-    g.wars.push({ pair: pair(ally, c), since: g.date, by: ally });
-    also.push({ text: `${geo.name(ally)}: joins the war against ${geo.name(c)}, as its ${kind} treaty with ${geo.name(t)} requires`, fact: ["war", ally, c] });
-  }
+  g.wars.push({ pair: pair(c, t), since: from, by: c });
+  // story rules 12: the country declared on calls every partner free to come, and each answers by its own sum (allies.js).
+  // The player's country is not bound here: a partner at war calls it to arms instead (pressure.js)
+  const also = [], player = g.mode === "citizen" ? "" : g.player;
+  for (const ally of callable(g, geo, t, c, { skip: player })) { const r = answerCall(g, geo, t, ally, c, { now: from }); if (r.ok) also.push(r.line); }
   return { ok: true, why: `declares war on ${geo.name(t)}`, also, fact: ["war", c, t] };
+}
+
+/**
+ * A call to arms (story rules 12): `m.country` calls its partner `m.target` into its war with `m.detail` (or its only
+ * war). A partner of the player's is asked by a call to arms the player answers; any other answers at once by its sum.
+ */
+function call(g, m, geo, { from = g.date } = {}) {
+  const c = m.country, p = m.target, name = geo.name, wars = warsOf(g, c), raw = String(m.detail || "").trim().toUpperCase();
+  const e = wars.includes(raw) ? raw : wars.length === 1 && !raw ? wars[0] : "";
+  if (!geo.known(p) || p === c) return { ok: false, why: `call refused: "${m.target}" is not a country` };
+  if (!e) return { ok: false, why: wars.length ? `call on ${name(p)} refused: name the war, one of ${wars.map(name).join(", ")}` : `call on ${name(p)} refused: it is at war with nobody` };
+  if (joined(g, c, e)) return { ok: false, why: `call on ${name(p)} refused: the war with ${name(e)} was joined at a partner's call, and nobody is called into it in turn` };
+  if (!mayCall(g, c, p, e, from)) return { ok: false, why: `call on ${name(p)} refused: it was called against ${name(e)} less than two years ago` };
+  if (p === g.player && g.mode !== "citizen") {
+    const a = callAnswer(g, geo, c, p, e);
+    if (a.no) return { ok: false, why: `calls on ${name(p)}, which cannot be asked (${a.no})` };
+    if (g.call) return { ok: false, why: `calls on ${name(p)}, which already has a call to answer` };
+    g.call = { from: c, on: e, since: from };
+    g.called = { ...(g.called || {}), [`${c}>${e}`]: from };
+    g.calls = { ...(g.calls || {}), [`${c}>${p}>${e}`]: from };
+    return { ok: true, why: `calls on ${name(p)} to join its war against ${name(e)}; it is for you to answer`, press: "call" };
+  }
+  const r = answerCall(g, geo, c, p, e, { now: from });
+  if (!r.ok) return { ok: false, why: `calls on ${name(p)}, which cannot be asked (${r.no})` };
+  return { ok: true, why: `calls on ${name(p)} to join its war against ${name(e)}`, also: [r.line], ally: ["call", c, p, e] };
 }
 
 function peace(g, m, geo, { isMe }) {
@@ -150,7 +197,7 @@ export function ownMoves(g, moves, actions, geo) {
   return [...add, ...moves];
 }
 
-const SAY = { WAR: "declare war on", PEACE: "make peace with", TREATY: "propose a treaty to", BREAK: "end the treaty with", ATTACK: "attack", GIVE: "hand over", PACT: "offer a pact of non-aggression to", TRIBUTE: "demand tribute of" };
+const SAY = { WAR: "declare war on", PEACE: "make peace with", TREATY: "propose a treaty to", BREAK: "end the treaty with", ATTACK: "attack", GIVE: "hand over", PACT: "offer a pact of non-aggression to", TRIBUTE: "demand tribute of", CALL: "call to arms" };
 /**
  * The moves a reply wrote for the player's own country, in plain words, for the player to tick before the rules run:
  * [{i, text, card}], i the move's place in the list. card: the player ordered it by card, so it stands either way.
@@ -188,12 +235,24 @@ export function worldFacts(g, geo, near = []) {
     `- Treaties: ${treaties}`,
     ...(truces.length ? [`- Truces with the player's country (war between them is refused until): ${truces.join(", ")}`] : []),
     `- Offers waiting for the player: ${g.offers.map((o) => `${o.from} ${o.kind}`).join(", ") || "none"}`,
+    ...comeLines(g, geo),
     ...relationLines(g),
     `- Land that has changed hands${far ? ` (and ${far} more provinces elsewhere)` : ""}: ${moved.length ? "" : "none near the player"}`, ...moved.map((l) => `  - ${l}`),
     "", "RECEIPT (what the rules decided last turn)",
     ...(told.length ? told.map((r) => `- ${r.ok ? "" : "refused: "}${r.check ? r.text.replace(/ \(might [^)]*\)/, "") : r.text}`) : ["- nothing yet"]),
     ...(rec.length > told.length ? [`- and ${rec.length - told.length} more decisions elsewhere`] : []),
   ];
+}
+
+/**
+ * Story rules 12: for each war the player's country fights (three at most), how its partners would answer a call, by
+ * their sums. The story may have them weigh it; only a CALL move asks, and only the rules answer.
+ */
+export function comeLines(g, geo) {
+  if (g.mode === "citizen") return [];
+  const me = g.player;
+  return warsOf(g, me).sort().slice(0, 3).map((e) => [e, whoWouldCome(g, geo, me, e)]).filter(([, list]) => list.length)
+    .map(([e, list]) => `- If the player's country called its partners against ${e} (a CALL move): ${comeWords(list, (c) => c)}${joined(g, me, e) ? "; but this war was joined at a partner's call, so nobody can be called into it" : ""}`);
 }
 
 /**
@@ -263,6 +322,7 @@ export function attackPlan(g, geo, c, id, order = {}, most = Infinity) {
   const o = geo.owner(id), place = geo.place(id).name;
   if (o === c) return { ok: false, why: `${place} is already its own` };
   if (!atWar(g, c, o)) return { ok: false, why: `attack on ${place} refused: not at war with ${geo.name(o)}, which holds it` };
+  if (most < 1) return { ok: false, why: `attack on ${place} refused: one push a month on each front, and this front's next push is due ${nextPush(g, c, o) || "next month"}` };
   const way = reach(geo, c, id);
   if (!way) return { ok: false, why: `attack on ${place} refused: it touches no land ${geo.name(c)} holds, no narrow sea joins them, and ${geo.name(c)} cannot cross open sea in strength` };
   let approach = APPROACHES[order.approach] && c === g.player && g.mode !== "citizen" ? order.approach : "steady", note = "";
@@ -279,32 +339,79 @@ export function attackPlan(g, geo, c, id, order = {}, most = Infinity) {
   return { ok: true, plan, chance: chanceOf(plan).chance, owner: o, place, way, boss, counsel, approach, note, cost: approach === "patient" ? 2 : 1 };
 }
 
-function attack(g, m, geo, { attacks, months, spent }) {
+// ---- the front's tempo (story rules 12, ruling 181.4): one push a month on each front ----
+// Each side of each war may push once a calendar month, whatever the length of the turn: a week's turn may bring
+// none, six months' up to six. After a costly victory a country other than the player's rests a month; after two
+// victories running on one front it regroups for a month. The player's own army is spent for the turn by a costly
+// victory, as before.
+export const TEMPO = { rest: 2, run: 2 };
+const warOf = (g, a, b) => g.wars.find((w) => w.pair === pair(a, b));
+/** The day `c` may next push on its front with `foe`: "" when it may push at once. */
+export const nextPush = (g, c, foe) => warOf(g, c, foe)?.next?.[c] || "";
+/** How many pushes `c` may make on its front with `foe` in a stretch from `from` up to (not on) `to`: 0 or more. */
+export function frontPushes(g, c, foe, to, from = g.date) {
+  if (!warOf(g, c, foe)) return 0;
+  let at = nextPush(g, c, foe) > from ? nextPush(g, c, foe) : from, n = 0;
+  while (at < to) { n++; at = plusMonths(at, 1); }
+  return n;
+}
+
+function attack(g, m, geo, { attacks, spent, from = g.date, to = stopOf(g.date, 1) }) {
   const c = m.country, id = geo.find(m.target);
   if (!id) return { ok: false, why: `attack on "${m.target}" refused: it is not a province on the map` };
-  const most = Math.max(1, Math.ceil(months)), order = c === g.player && g.mode !== "citizen" ? (g.orders || []).find((x) => x.target === id) || {} : {};
-  const a = attackPlan(g, geo, c, id, order, most - (attacks[c] || 0));
+  const order = c === g.player && g.mode !== "citizen" ? (g.orders || []).find((x) => x.target === id) || {} : {};
+  const o = geo.owner(id), w = warOf(g, c, o), key = `${c}>${o}`;
+  const left = w ? frontPushes(g, c, o, to, from) : 1;
+  const a = attackPlan(g, geo, c, id, order, left);
   if (!a.ok) return a;
   if (spent[c]) return { ok: false, why: `attack on ${a.place} refused: its army is spent after a costly victory this turn` };
-  attacks[c] = (attacks[c] || 0) + a.cost;
-  if (attacks[c] > most) return { ok: false, why: `attack on ${a.place} refused: no more than ${most} attack${most > 1 ? "s" : ""} in a turn this long` };
-  const beat = check(g.seed, { ...a.plan, turn: turnKey(g) }), o = a.owner, won = beat.band !== "failed";
+  // the push is made on the front's next free day, and counted by its calendar month
+  const slot = nextPush(g, c, o) > from ? nextPush(g, c, o) : from;
+  attacks[key] = (attacks[key] || 0) + a.cost;
+  const beat = check(g.seed, { ...a.plan, turn: monthKey(g, slot) }), won = beat.band !== "failed", mine = c === g.player && g.mode !== "citizen";
   if (a.counsel) record(a.counsel, won);
-  const from = a.way === "sea" ? " from the sea" : a.way === "strait" ? " across the strait" : "", how = `(${checkLine(beat, "might")})${a.note}`;
+  const from_ = a.way === "sea" ? " from the sea" : a.way === "strait" ? " across the strait" : "", how = `(${checkLine(beat, "might")})${a.note}`;
   const also = [];
+  // the front's next push: a month on (two for a patient attack); a country other than the player's rests or regroups
+  const run = won ? (w.run?.[c] || 0) + 1 : 0, rests = !mine && won && (beat.band === "costly" || run >= TEMPO.run);
+  w.next = { ...(w.next || {}), [c]: plusMonths(slot, rests ? TEMPO.rest : a.cost) };
+  w.run = { ...(w.run || {}), [c]: rests ? 0 : run };
+  const pause = rests ? (beat.band === "costly" ? "; its army rests a month after the cost" : "; after two victories running it regroups for a month") : "";
   if (beat.band === "failed" && a.approach === "bold" && a.boss.seat !== "generals") also.push(...blame(g, a.boss.seat));
-  if (!won) return { ok: true, why: `attacks ${a.place}${from} and is thrown back ${how}`, check: beat, also, at: id };
-  if (beat.band === "costly") spent[c] = true;
+  if (!won) return { ok: true, why: `attacks ${a.place}${from_} and is thrown back ${how}`, check: beat, also, at: id };
+  if (beat.band === "costly" && mine) spent[c] = true;
   countTaken(g, c, o);
+  // story rules 12: the first of a country's starting provinces to fall in a war brings its partners a second call, uncalled
+  const home = startOwner(g, geo, id) === o && !joined(g, c, o) && !w.asked?.[o];
   if (geo.place(id).country === c) delete g.owners[id]; else g.owners[id] = c;
   if (geo.holds(o) === 0) {
-    g.wars = g.wars.filter((w) => !w.pair.split("|").includes(o));
+    g.wars = g.wars.filter((x) => !x.pair.split("|").includes(o));
     g.treaties = g.treaties.filter((t) => !t.pair.split("|").includes(o));
     g.offers = g.offers.filter((x) => x.from !== o);
     also.push({ text: `${geo.name(o)}: has lost the last of its land`, fact: ["fell", o] });
+  } else if (home) {
+    w.asked = { ...(w.asked || {}), [o]: slot };
+    also.push(...askAgain(g, geo, o, c, slot));
   }
-  const price = beat.band === "costly" ? ", but its army is spent for the turn" : " cleanly";
-  return { ok: true, why: `attacks ${a.place}${from} and takes it from ${geo.name(o)}${price} ${how}`, also, at: id, check: beat, fact: ["took", c, o, 1] };
+  const price = beat.band === "costly" ? (mine ? ", but its army is spent for the turn" : ", at a cost") : " cleanly";
+  return { ok: true, why: `attacks ${a.place}${from_} and takes it from ${geo.name(o)}${price} ${how}${pause}`, also, at: id, check: beat, fact: ["took", c, o, 1] };
+}
+/** The first home province lost: every partner of `caller` free to come is asked again; the player's is sent a call to arms. */
+function askAgain(g, geo, caller, enemy, now) {
+  const out = [], me = g.mode === "citizen" ? "" : g.player;
+  for (const p of callable(g, geo, caller, enemy)) {
+    if (p === me) {
+      if (g.call) continue;
+      g.call = { from: caller, on: enemy, since: now };
+      g.called = { ...(g.called || {}), [`${caller}>${enemy}`]: now };
+      g.calls = { ...(g.calls || {}), [`${caller}>${p}>${enemy}`]: now };
+      out.push({ text: `${geo.name(caller)}: losing its own land, calls on ${geo.name(me)} to join its war against ${geo.name(enemy)}; it is for you to answer`, country: caller, press: "call", call: ["asks", caller, enemy] });
+      continue;
+    }
+    const r = answerCall(g, geo, caller, p, enemy, { now, why: "again" });
+    if (r.ok) out.push(r.line);
+  }
+  return out;
 }
 /** A failed bold attack costs its commander one favour; at -3 they resign, as with any other loss of favour. */
 function blame(g, seat) {

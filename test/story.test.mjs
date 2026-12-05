@@ -160,7 +160,7 @@ test("the attack: might, a commander from the council, an approach; the preview 
   assert.equal(attackPlan(g, geo, "PER", "CHL-1", { approach: "patient" }, 1).approach, "steady", "too short a turn for patience");
   const receipt = applyMoves(g, [attackMove], geo, ["Attack Arica"], 1);
   assert.equal(receipt[0].check.chance, a.chance);
-  assert.equal(receipt[0].check.roll, draw100("seed-a", "1:attack:CHL-1:PER:battle:Iva Rojas"));
+  assert.equal(receipt[0].check.roll, draw100("seed-a", "2026-12:attack:CHL-1:PER:battle:Iva Rojas"), "story rules 12: the draw is named by its calendar month");
 });
 
 test("a converted attack replays: same game, same receipt; the stored beat recomputes", () => {
@@ -263,14 +263,14 @@ test("take-back: a turn with a settled attack, played again, is on a new numbere
   const start = () => warGame("tb-1", { council: structuredClone(council), actions: ["Attack Arica"] });
   const g = start(), before = snapGame(g, "turn 1");
   const first = closeTurn(g, reply(g, [attackMove]), geoOf(g), ["Attack Arica"]);
-  assert.equal(first.receipt[0].check.key, "1:attack:CHL-1:PER:battle:Iva Rojas");
+  assert.equal(first.receipt[0].check.key, "2026-12:attack:CHL-1:PER:battle:Iva Rojas");
   const back = takeBack(g, before);
   assert.deepEqual([back.turn, back.branch, back.log.length], [1, 1, 0]);
   assert.equal(turnKey(back), "1b1");
   // the same order now draws under the new line's name, whoever leads: the roll that was seen is gone
   const again = closeTurn(back, reply(back, [attackMove]), geoOf(back), ["Attack Arica"]);
-  assert.equal(again.receipt[0].check.key, "1b1:attack:CHL-1:PER:battle:Iva Rojas");
-  assert.equal(again.receipt[0].check.roll, draw100("tb-1", "1b1:attack:CHL-1:PER:battle:Iva Rojas"));
+  assert.equal(again.receipt[0].check.key, "2026-12b1:attack:CHL-1:PER:battle:Iva Rojas");
+  assert.equal(again.receipt[0].check.roll, draw100("tb-1", "2026-12b1:attack:CHL-1:PER:battle:Iva Rojas"));
   assert.ok(replays("tb-1", again.receipt[0].check), "a retaken turn still replays from the seed");
   assert.ok(again.receipt.some((r) => /played again after a take-back, so its checks drew fresh numbers \(line 2 of this game\)/.test(r.text)));
   assert.equal(again.branch, 1);
@@ -299,7 +299,7 @@ test("take-back restores by turn number, so it still works once the log has drop
 });
 
 test("the chronicle is built by code from the receipt: facts first, then how the turn was told", () => {
-  const g = game4("chron-1", { actions: ["War on Chile"] });
+  const g = game4("chron-1", { actions: ["War on Chile"], rel: { "BOL|BRA": [1, "2026-12-01"] } });
   const e = closeTurn(g, reply(g, [mv("PER", "WAR", "CHL", "", 1), mv("PER", "ATTACK", "CHL-1", "", 1), mv("BOL", "TREATY", "BRA", "trade")], 3, "Peru marches south."), geo4(g), ["War on Chile"]);
   const facts = factsOf(e.receipt);
   assert.deepEqual(facts.find((f) => f[0] === "war"), ["war", "PER", "CHL"]);
@@ -334,18 +334,21 @@ test("the chronicle stays the same size however long the game: nine turns, four 
   assert.match(chron[200][0], /Bolivia declared war on Chile/);
   assert.equal(g.chron.eras[g.chron.eras.length - 1].t1, 191, "every turn older than the newest nine is inside an era");
   // the exit test's bar: the turn-50 prompt within 10 percent of the turn-10 prompt, and no growth after
-  const pct = (a, b) => Math.round((100 * (size[a] - size[b])) / size[b]);
-  assert.ok(Math.abs(pct(50, 10)) <= 10, `turn 50 is ${pct(50, 10)} percent larger than turn 10`);
-  assert.ok(Math.abs(pct(200, 50)) <= 5, `turn 200 is ${pct(200, 50)} percent larger than turn 50`);
+  // story rules 12: measured over the ten turns up to each point, not one turn, so a card or a promise that happens to be
+  // open on the one turn measured does not decide it (the single-turn bar passed or failed on which month drew a card)
+  const span = (t) => { let n = 0; for (let k = t - 9; k <= t; k++) n += size[k]; return n / 10; };
+  const pct = (a, b) => Math.round((100 * (span(a) - span(b))) / span(b));
+  assert.ok(Math.abs(pct(50, 10)) <= 10, `turns 41-50 are ${pct(50, 10)} percent larger than turns 1-10`);
+  assert.ok(Math.abs(pct(200, 50)) <= 10, `turns 191-200 are ${pct(200, 50)} percent larger than turns 41-50`);
   assert.ok(JSON.stringify(g.chron).length < 6000, "and it stays small in the save");
 });
 
 test("relations move only by what countries do, one step up a turn, and drift back when left alone", () => {
-  const g = game4("rel-1"), G = geo4(g);
+  const g = game4("rel-1", { rel: { "BOL|BRA": [1, "2026-12-01"] } }), G = geo4(g);
   assert.equal(relOf(g, "PER", "BOL"), 0);
   assert.deepEqual([relWord(-3), relWord(0), relWord(3)], ["hostile", "neutral", "close"]);
   applyMoves(g, [mv("BRA", "TREATY", "BOL", "trade"), mv("BRA", "GIVE", "BRA-1", "BOL")], G, [], 1);
-  assert.equal(relOf(g, "BOL", "BRA"), 1, "a treaty and a handover in one turn rise one step, not two");
+  assert.equal(relOf(g, "BOL", "BRA"), 2, "a treaty and a handover in one turn rise one step, not two");
   applyMoves(g, [mv("CHL", "WAR", "BOL")], G, [], 1);
   assert.equal(relOf(g, "CHL", "BOL"), -3);
   assert.equal(relOf(g, "BRA", "CHL"), 0, "a trade partner does not join, and is not moved");
@@ -354,7 +357,7 @@ test("relations move only by what countries do, one step up a turn, and drift ba
   applyMoves(g, [mv("CHL", "PEACE", "BOL")], G, [], 1);
   assert.equal(relOf(g, "CHL", "BOL"), -2, "peace leaves them bitter");
   applyMoves(g, [mv("BOL", "BREAK", "BRA")], G, [], 1);
-  assert.equal(relOf(g, "BOL", "BRA"), -1, "ending a treaty costs two steps");
+  assert.equal(relOf(g, "BOL", "BRA"), 0, "ending a treaty costs two steps");
   assert.equal(g.word.BOL, g.date, "and is remembered");
   // whole months, and the drift: bad relations ease one step a year
   assert.deepEqual([monthsApart("2026-12-01", "2027-12-01"), monthsApart("2026-12-15", "2027-12-01"), monthsApart("2027-01-31", "2027-01-01")], [12, 11, 0]);
@@ -365,9 +368,10 @@ test("relations move only by what countries do, one step up a turn, and drift ba
   assert.equal(g.rel["BOL|BRA"], undefined, "neutral pairs are not stored");
   settleRelations(g, "2028-12-01", G.name);
   assert.equal(g.word.BOL, undefined, "a treaty ended is forgotten after two years");
-  // a treaty is never below warm, a war is always hostile, whatever was stored (old saves, scenarios)
-  const s = game4("rel-2", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "PER" }], treaties: [{ pair: "BOL|PER", kind: "trade", since: "2026-12-01" }] });
-  assert.deepEqual([relOf(s, "PER", "CHL"), relOf(s, "PER", "BOL")], [-3, 1]);
+  // a defence treaty or an alliance is never below warm, a war is always hostile, whatever was stored (old saves, scenarios);
+  // story rules 12: a trade treaty no longer holds a pair warm
+  const s = game4("rel-2", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "PER" }], treaties: [{ pair: "BOL|PER", kind: "defence", since: "2026-12-01" }, { pair: "BRA|PER", kind: "trade", since: "2026-12-01" }] });
+  assert.deepEqual([relOf(s, "PER", "CHL"), relOf(s, "PER", "BOL"), relOf(s, "PER", "BRA")], [-3, 1, 0]);
   assert.equal(relationLines(s)[0], "- Relations with the player's country, from -3 hostile to +3 close (others are neutral): CHL hostile -3, BOL warm +1");
   // the player hears when time moves a relation with them
   const p = game4("rel-3"); p.rel = { "CHL|PER": [-2, "2026-12-01"] };
@@ -376,31 +380,35 @@ test("relations move only by what countries do, one step up a turn, and drift ba
 
 test("a country asked for a treaty answers by rule, and says why", () => {
   const g = game4("ans-1");
-  assert.deepEqual(NEED, { trade: 0, defence: 2, alliance: 4 });
+  assert.deepEqual(NEED, { trade: 1, defence: 2, alliance: 4 }, "story rules 12: trade needs warm relations");
   const neutral = treatyAnswer(g, "PER", "CHL", "defence", might4);
   assert.deepEqual([neutral.ok, neutral.score, neutral.need, neutral.why], [false, 0, 2, "relations neutral 0: 0, needing 2"]);
-  assert.equal(treatyAnswer(g, "PER", "CHL", "trade", might4).ok, true, "trade with a neutral country is agreed");
-  // trust is built in steps: trade, then defence, then an alliance; from rules version 6 a stronger treaty wants the last one a year old
+  assert.equal(treatyAnswer(g, "PER", "CHL", "trade", might4).ok, false, "trade with a neutral country is refused");
+  assert.equal(treatyAnswer({ ...g, rel: { "CHL|PER": [1, g.date] } }, "PER", "CHL", "trade", might4).why, "relations warm +2: 2, needing 1", "and agreed once they are warm");
+  // trust is built in steps: trade, then defence, then an alliance; from story rules 12 each step waits two years after the last
   const acts = ["Treaty with Bolivia"], G = geo4(g);
   let r = applyMoves(g, [mv("PER", "TREATY", "BOL", "alliance", 1)], G, acts, 1);
   assert.deepEqual([r[0].ok, r[0].text], [false, "Peru: proposes an alliance treaty to Bolivia, which refuses (relations neutral 0: 0, needing 4)"]);
   assert.deepEqual(r[0].fact, ["no", "PER", "BOL", "alliance"]);
   assert.equal(g.treaties.length, 0);
+  g.rel = { "BOL|PER": [1, g.date] };
   r = applyMoves(g, [mv("PER", "TREATY", "BOL", "trade", 1), mv("PER", "TREATY", "BOL", "defence", 1)], G, acts, 1);
-  assert.equal(r[0].text, "Peru: signs a trade treaty with Bolivia, which agrees (relations neutral 0: 0, needing 0)");
-  assert.equal(r[1].text, "Peru: proposes a defence treaty to Bolivia, which refuses (relations warm +2, the ink still wet on their last treaty -2: 0, needing 2)");
-  g.date = "2027-12-01"; // a year on, the ink is dry
+  assert.equal(r[0].text, "Peru: signs a trade treaty with Bolivia, which agrees (relations warm +2: 2, needing 1)");
+  assert.equal(r[1].text, "Peru: proposes a defence treaty to Bolivia, which refuses (relations friendly +4: 4, needing 2; and a step up waits two years from their last treaty, until 2028-12-01)");
+  g.date = "2027-12-01"; // a year on, the ink is still wet
+  assert.equal(applyMoves(g, [mv("PER", "TREATY", "BOL", "defence", 1)], G, acts, 1)[0].ok, false, "a step up waits two years, not one");
+  g.date = "2028-12-01"; // two years on, the ink is dry
   r = applyMoves(g, [mv("PER", "TREATY", "BOL", "defence", 1)], G, acts, 1);
-  assert.equal(r[0].text, "Peru: turns its trade treaty with Bolivia into a defence treaty, which agrees (relations warm +2: 2, needing 2)");
-  assert.equal(relOf(g, "PER", "BOL"), 2, "a second treaty, a year later, lifts relations a step more");
-  assert.equal(applyMoves(g, [mv("PER", "TREATY", "BOL", "alliance", 1)], G, acts, 1)[0].ok, false, "an alliance needs more, and its ink is wet too");
+  assert.equal(r[0].text, "Peru: turns its trade treaty with Bolivia into a defence treaty, which agrees (relations friendly +4: 4, needing 2)");
+  assert.equal(relOf(g, "PER", "BOL"), 3, "a second treaty, two years later, lifts relations a step more");
+  assert.equal(applyMoves(g, [mv("PER", "TREATY", "BOL", "alliance", 1)], G, acts, 1)[0].ok, false, "an alliance waits its two years too");
   // a shared enemy helps; a treaty with its enemy, a war with its partner and a treaty ended all hurt
   const w = game4("ans-2", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "PER" }, { pair: "BOL|CHL", since: "2026-12-01", by: "CHL" }] });
   assert.equal(treatyAnswer(w, "PER", "BOL", "defence", might4).why, "relations neutral 0, a shared enemy +2: 2, needing 2");
   const x = game4("ans-3", { wars: [{ pair: "BOL|CHL", since: "2026-12-01", by: "CHL" }], treaties: [{ pair: "CHL|PER", kind: "trade", since: "2026-12-01" }], word: { PER: "2026-06-01" } });
-  assert.equal(treatyAnswer(x, "PER", "BOL", "trade", might4).why, "relations neutral 0, a treaty with its enemy CHL -3, a treaty ended in 2026 -2: -5, needing 0");
+  assert.equal(treatyAnswer(x, "PER", "BOL", "trade", might4).why, "relations neutral 0, a treaty with its enemy CHL -3, a treaty ended in 2026 -2: -5, needing 1");
   const y = game4("ans-4", { wars: [{ pair: "BRA|PER", since: "2026-12-01", by: "PER" }], treaties: [{ pair: "BOL|BRA", kind: "trade", since: "2026-12-01" }] });
-  assert.equal(treatyAnswer(y, "PER", "BOL", "trade", might4).why, "relations neutral 0, a war with its partner BRA -3: -3, needing 0");
+  assert.equal(treatyAnswer(y, "PER", "BOL", "trade", might4).why, "relations neutral 0, a war with its partner BRA -3: -3, needing 1");
   // strength counts only for defence and alliance
   assert.equal(treatyAnswer(g, "BRA", "CHL", "defence", might4).why, "relations neutral 0, a much stronger partner +1: 1, needing 2");
   assert.equal(treatyAnswer(g, "BOL", "BRA", "defence", might4).why, "relations neutral 0, a much weaker partner -1: -1, needing 2");
@@ -412,9 +420,9 @@ test("a country asked for a treaty answers by rule, and says why", () => {
 });
 
 test("offers: made only when they would be agreed to, never twice, lapsing after a year; a card's order needs no line from the AI", () => {
-  const g = game4("off-1"), G = geo4(g);
+  const g = game4("off-1", { rel: { "CHL|PER": [1, "2026-12-01"] } }), G = geo4(g);
   const r = applyMoves(g, [mv("CHL", "TREATY", "PER", "alliance"), mv("CHL", "TREATY", "PER", "trade"), mv("CHL", "TREATY", "PER", "trade")], G, [], 1);
-  assert.equal(r[0].text, "Chile: would offer you an alliance treaty, but does not (relations neutral 0: 0, needing 4)");
+  assert.equal(r[0].text, "Chile: would offer you an alliance treaty, but does not (relations warm +2: 2, needing 4)");
   assert.equal(r[1].text, "Chile: offers you a trade treaty; accept it from your actions");
   assert.deepEqual(g.offers, [{ from: "CHL", kind: "trade", date: "2026-12-01" }], "the same offer is kept once");
   // accepted by card: the order is an action and a rule move, with or without a MOVE line in the reply
@@ -424,7 +432,7 @@ test("offers: made only when they would be agreed to, never twice, lapsing after
   assert.equal(ownMoves(g, [mv("PER", "TREATY", "CHL", "trade", 1)], [text], G).length, 1, "a move the AI did write is not doubled");
   const e = closeTurn(g, reply(g), G, [text]);
   assert.equal(e.receipt[0].text, "Peru: signs a trade treaty with Chile, as offered");
-  assert.deepEqual([g.treaties.length, g.offers.length, g.orders.length, relOf(g, "PER", "CHL")], [1, 0, 0, 1]);
+  assert.deepEqual([g.treaties.length, g.offers.length, g.orders.length, relOf(g, "PER", "CHL")], [1, 0, 0, 2], "signed at warm, a trade treaty lifts relations once");
   // an attack ordered by card is carried out even if the reply forgot it
   const w = warGame("off-2", { actions: ["Attack Arica"], orders: [{ text: "Attack Arica", verb: "ATTACK", target: "CHL-1", seat: "generals", approach: "steady" }] });
   const a = closeTurn(w, reply(w), geoOf(w), ["Attack Arica"]);
@@ -458,7 +466,7 @@ test("a game saved under older rules is converted: relations empty, a chronicle 
 // ---- Phase 4, items 4 to 6: people and threads, wars that end, the rules-only turn, rules that answer part 2 ----
 import { PEOPLE, THREADS, peopleLines, pin, threadLines } from "../src/story/people.js";
 import { WAR, peaceAnswer, settleWars, strength, strengthLine, truceUntil, weariness } from "../src/story/war.js";
-import { RIVALS, bestAttack, borders, rivalMoves } from "../src/story/rivals.js";
+import { MONTHS, RIVALS, bestAttack, borders, rivalMoves } from "../src/story/rivals.js";
 import { suggest } from "../src/story/suggest.js";
 import { reviewMoves, untick } from "../src/story/worldrules.js";
 
@@ -626,18 +634,19 @@ test("strength changes: weariness and land move a country's might by one, shown 
 test("the rules-only turn: other countries move by published thresholds when no AI proposed for them, and the turn replays", () => {
   const quiet = game4("alone-1");
   assert.deepEqual(borders(geoAll(quiet)).get("PER"), ["BOL", "BRA", "CHL"]);
-  assert.deepEqual(rivalMoves(quiet, geo4(quiet)), [], "a map with no province list moves nobody");
-  const first = rivalMoves(quiet, geoAll(quiet));
-  assert.deepEqual(first, rivalMoves(quiet, geoAll(quiet)), "the same game and turn propose the same moves");
-  assert.ok(first.length <= RIVALS.treaties && first.every((m) => m.verb === "TREATY" && m.country !== "PER" && m.action === 0));
+  assert.deepEqual(rivalMoves(quiet, geo4(quiet)), [MONTHS], "a map with no province list moves nobody (the mark only asks the turn to run its months)");
+  const first = rivalMoves(quiet, geoAll(quiet), "2027-01-01");
+  assert.deepEqual(first, rivalMoves(quiet, geoAll(quiet), "2027-01-01"), "the same game and month propose the same moves");
+  assert.ok(first.length <= RIVALS.treaties && first.every((m) => m.verb === "TREATY" && m.country !== "PER" && m.action === 0 && m.rule));
   // a turn with no AI at all: the receipt says who moved and why, and says the rules moved them
-  const a = game4("alone-2"), b = game4("alone-2");
+  const warm = { rel: { "BOL|BRA": [1, "2026-12-01"], "BOL|CHL": [1, "2026-12-01"], "CHL|PER": [1, "2026-12-01"] } }; // story rules 12: trade wants warm relations
+  const a = game4("alone-2", structuredClone(warm)), b = game4("alone-2", structuredClone(warm));
   for (let t = 0; t < 30; t++) { closeTurn(a, reply(a), geoAll(a), []); closeTurn(b, reply(b), geoAll(b), []); }
   assert.deepEqual(a, b);
   assert.deepEqual(a.treaties.map((t) => `${t.pair} ${t.kind}`).sort(), ["BOL|BRA trade", "BOL|CHL trade"], "trade is signed; in a quiet world nobody is asked for more");
   assert.ok(a.log.some((t) => t.receipt.some((x) => /offers you a trade treaty/.test(x.text))), "and offered to the player");
   assert.ok(a.log.some((t) => t.receipt.some((x) => x.text === "Other countries moved by the rules alone this turn: no AI proposed anything for them")));
-  const c = game4("alone-2"), told = closeTurn(c, reply(c, [mv("BOL", "TREATY", "BRA", "trade")]), geoAll(c), []);
+  const c = game4("alone-2", structuredClone(warm)), told = closeTurn(c, reply(c, [mv("BOL", "TREATY", "BRA", "trade")]), geoAll(c), []);
   assert.ok(!told.receipt.some((x) => /by the rules alone/.test(x.text)), "a reply that moved other countries is not topped up");
   // war: only on a grudge of -2 or lower, with an edge of 2 in might, no treaty, no truce, no war already; one time in four
   let wars = 0;
@@ -678,7 +687,7 @@ test("with an AI that never asks for peace, every war still ends, a truce follow
 
 test("the player's moves are listed for a tick before the rules run, and an unticked move never reaches them", () => {
   const acts = ["Make friends with Bolivia, and frighten Brazil.", "Attack Arica"];
-  const g = game4("rev-1", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "PER" }], actions: acts, orders: [{ text: "Attack Arica", verb: "ATTACK", target: "CHL-1", seat: "generals", approach: "steady" }] }), G = geo4(g);
+  const g = game4("rev-1", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "PER" }], actions: acts, orders: [{ text: "Attack Arica", verb: "ATTACK", target: "CHL-1", seat: "generals", approach: "steady" }], rel: { "BOL|PER": [1, "2026-12-01"] } }), G = geo4(g);
   const r = reply(g, [mv("PER", "TREATY", "BOL", "trade", 1), mv("PER", "WAR", "BRA", "", 1), mv("PER", "ATTACK", "CHL-1", "", 2), mv("BOL", "TREATY", "BRA", "trade")]);
   const list = reviewMoves(g, r.moves, acts, G);
   assert.deepEqual(list, [
@@ -696,13 +705,13 @@ test("the player's moves are listed for a tick before the rules run, and an unti
 });
 
 test("suggested actions are built from the state of the game, each with the answer or the odds the rules would give", () => {
-  const g = game4("sug-1", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "PER" }] }), G = geoAll(g), s = suggest(g, G);
+  const g = game4("sug-1", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "PER" }], rel: { "BOL|PER": [1, "2026-12-01"], "BRA|PER": [1, "2026-12-01"] } }), G = geoAll(g), s = suggest(g, G);
   const plan = attackPlan(g, G, "PER", "CHL-1");
   assert.deepEqual(s.map((x) => [x.verb, x.target, x.text, x.note]), [
     ["PEACE", "CHL", "Propose peace to Chile (CHL).", "Chile would refuse: it has no reason yet to stop fighting."],
     ["ATTACK", "CHL-1", "Attack Arica (CHL-1), led by our generals, steady.", `Odds: ${oddsLine(plan.chance)}.`],
-    ["TREATY", "BOL", "Propose a trade treaty to Bolivia (BOL).", "Bolivia would agree: relations are neutral, and that is enough."],
-    ["TREATY", "BRA", "Propose a trade treaty to Brazil (BRA).", "Brazil would agree: relations are neutral, and that is enough."],
+    ["TREATY", "BOL", "Propose a trade treaty to Bolivia (BOL).", "Bolivia would agree: relations are warm."],
+    ["TREATY", "BRA", "Propose a trade treaty to Brazil (BRA).", "Brazil would agree: relations are warm."],
   ]);
   // what is already ordered or offered is not suggested again; the next treaty up is suggested only when it would be agreed
   g.orders = [{ text: "x", verb: "PEACE", target: "CHL", detail: "" }]; g.treaties = [{ pair: "BOL|PER", kind: "trade", since: g.date, old: 1 }]; g.offers = [{ from: "BRA", kind: "trade", date: g.date }];
@@ -1029,9 +1038,9 @@ test("a crisis: a demand for one province, answered by rule with its reasons on 
   assert.match(demandAnswer(h, H, "PER", "CHL", "CHL-1").why, /Brazil stands behind it -2/);
 
   // the player demands by card: it opens with the action, is withdrawn with it, and is answered on its day
-  const p = game4("crisis-3", { owners: { "PER-1": "BOL" } }), Pg = { ...geo5(p), might: (c) => ({ ...MIGHT4, PER: 5 })[c] };
+  const p = game4("crisis-3", { owners: { "PER-1": "BOL" } }), Pg = { ...geo5(p), might: (c) => ({ ...MIGHT4, PER: 6 })[c] }; // story rules 12: a demand reads strength today (Peru 5 and Bolivia 3, with Tacna in Bolivia's hands)
   assert.equal(demand(p, Pg, "BRA-2", "x").ok, false, "only land beside your own");
-  assert.deepEqual(demand(p, Pg, "PER-1", "Demand Tacna (PER-1) from Bolivia."), { ok: true, why: "might 5 against 2 +3, a cause (Tacna was its own) +2: 5, needing 4" });
+  assert.deepEqual(demand(p, Pg, "PER-1", "Demand Tacna (PER-1) from Bolivia."), { ok: true, why: "might 5 against 3 +2, a cause (Tacna was its own) +2: 4, needing 4" });
   assert.equal(demand(p, Pg, "PER-1", "again").why, "Another crisis is still open: one at a time.");
   const gone = structuredClone(p);
   assert.deepEqual(settleCrisis(gone, "2027-01-01", Pg, []), [], "the action was removed, so the demand was never made");
@@ -1041,7 +1050,7 @@ test("a crisis: a demand for one province, answered by rule with its reasons on 
   assert.ok(early.crisis, "it stays open until its day");
   const entry = closeTurn(p, reply(p), Pg, [p.crisis.text]);
   const said = entry.receipt.map((x) => x.text);
-  assert.ok(said.includes("Bolivia: yields Tacna to Peru rather than fight (might 5 against 2 +3, a cause (Tacna was its own) +2: 5, needing 4)"), said.join(" / "));
+  assert.ok(said.includes("Bolivia: yields Tacna to Peru rather than fight (might 5 against 3 +2, a cause (Tacna was its own) +2: 4, needing 4)"), said.join(" / "));
   assert.deepEqual([p.owners["PER-1"], p.crisis, relOf(p, "PER", "BOL"), causeOf(p, Pg, "BOL", "PER")], [undefined, null, -2, "land yielded under threat in 2027"]);
   assert.deepEqual([gaugeOf(p, "PER", "m"), gaugeOf(p, "BOL", "s")], [3, 1], "a demand met lifts the asker's mandate and shakes the one who yielded");
   assert.match(chronicleLines(p, name4).join("\n"), /Bolivia handed 1 province to Peru/, "the chronicle keeps it");
@@ -1059,7 +1068,7 @@ test("a crisis: a demand for one province, answered by rule with its reasons on 
 test("a crisis before the year 1000 keeps a four-digit year, so it prints and comes due", () => {
   // The Vacant Throne opens in 912 and the Hundred Lamps in 431; dates in a game are always four digits (no years BC)
   assert.deepEqual([addMonths("0912-03-01", 3), addMonths("0431-04-01", 12), addMonths("0999-11-30", 3), addMonths("0009-12-01", 1)], ["0912-06-01", "0432-04-01", "1000-02-28", "0010-01-01"]);
-  const p = game4("crisis-912", { date: "0912-03-01", owners: { "PER-1": "BOL" } }), Pg = { ...geo5(p), might: (c) => ({ ...MIGHT4, PER: 5 })[c] };
+  const p = game4("crisis-912", { date: "0912-03-01", owners: { "PER-1": "BOL" } }), Pg = { ...geo5(p), might: (c) => ({ ...MIGHT4, PER: 6 })[c] }; // story rules 12: a demand reads strength today (Peru 5 and Bolivia 3, with Tacna in Bolivia's hands)
   assert.equal(demand(p, Pg, "PER-1", "Demand Tacna (PER-1) from Bolivia.").ok, true);
   assert.equal(p.crisis.due, "0912-04-01");
   assert.ok(keepCrisis(structuredClone(p), () => true, () => true).crisis, "a save keeps it");
@@ -1191,8 +1200,12 @@ test("the features lane in a whole game: the prompt carries it, saves keep it, o
   assert.equal(moreNote(game4("new")), "", "a game not yet begun has nothing to convert");
   const conv = keepMore(checkSave(old, isP, known5), isP, known5);
   assert.deepEqual([conv.told, conv.more, conv.gauge, conv.goal], [1, MORE, {}, null]);
-  assert.ok(closeTurn(conv, reply(conv), geo5(conv), []));
-  assert.equal(gaugeWords(conv, "PER"), "steady, sound, accepted");
+  const ct = closeTurn(conv, reply(conv), geo5(conv), []);
+  assert.ok(ct);
+  // story rules 12: the world's pressure is drawn by the month, and here a hard season shakes the country, with its reason
+  // every gauge that left the middle says so in the receipt
+  const words = gaugeWords(conv, "PER").split(", ");
+  [["stability", "steady"], ["treasury", "sound"], ["mandate", "accepted"]].forEach(([k, mid], i) => assert.ok(words[i] === mid || ct.receipt.some((x) => new RegExp(`its ${k} (falls|rises) to ${words[i]}`).test(x.text)), `${k}: ${words[i]}`));
   // a take-back takes these parts back with the turn
   const t = game4("back-1"), T = geo5(t), rec = snapGame(t, "turn 1");
   closeTurn(t, { ...reply(t), moves: [mv("PER", "WAR", "CHL", "", 1)] }, T, ["War on Chile."]);

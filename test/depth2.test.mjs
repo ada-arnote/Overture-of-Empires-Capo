@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { closeTurn, newWorldGame } from "../src/story/turn.js";
-import { DECK, answerCard, cardOf, choicesOf, textOf } from "../src/story/events.js";
+import { DECK, answerCard, cardOf, choicesOf, monthOf, textOf } from "../src/story/events.js";
 import { cardDebate, cardViews, rulesCouncil } from "../src/story/lives.js";
 import { POLICY, readTyped, takeTyped } from "../src/story/typed.js";
 import { keepMore } from "../src/story/more.js";
@@ -36,7 +36,7 @@ const X = { me: "PER", rival: "CHL", ally: "BRA", prov: "PER-3", border: "PER-1"
 const setCard = (g, id, x = {}) => { g.turn = Math.max(g.turn, 2); const names = Object.fromEntries(["person", "person2"].filter((s) => x[s]).map((s) => [s, g.council.seats[x[s]].name])); g.event = { id, turn: g.turn - 1, since: g.date, x: { ...X, ...x, names } }; };
 
 test("rules version 8, and a game saved under 7 is told what changed", () => {
-  assert.equal(RULES, 11);
+  assert.equal(RULES, 12);
   assert.match(convertNote({ turn: 9, rules: 7 }), /^This game was saved under rules version 7\..*own words.*into revolt. .*only the one passed over can be sent abroad.$/);
 });
 
@@ -61,7 +61,7 @@ test("the deck: over a hundred cards, eighty and more drawn, each told three or 
   for (const r of results) assert.match(r, /^[A-Z].*\.$/);
 });
 
-test("storylines: at least twelve, three to five linked cards each, the next card coming the turns later it says", () => {
+test("storylines: at least twelve, three to five linked cards each, the next card coming the months later it says", () => {
   const arcs = new Map();
   for (const c of DECK.filter((k) => k.arc)) arcs.set(c.arc, [...(arcs.get(c.arc) || []), c]);
   assert.ok(arcs.size >= 12, `${arcs.size} arcs`);
@@ -70,7 +70,7 @@ test("storylines: at least twelve, three to five linked cards each, the next car
     assert.equal(cards.filter((c) => !c.only).length, 1, `${arc} begins with one drawn card`);
   }
   assert.ok([...arcs.values()].filter((c) => c.length >= 3).length >= 12, "twelve run to three cards or more");
-  // the war loan's follow-up still comes at once; an arc's comes after its delay, with no draw
+  // the war loan's follow-up still comes at once; an arc's comes after its delay in months (story rules 12), with no draw
   const start = DECK.find((c) => c.arc && !c.only && c.choices.some((x) => x.fx?.then && x.fx.after >= 2 && !x.risk));
   assert.ok(start, "an arc with a delay of two turns or more");
   const k = start.choices.findIndex((x) => x.fx?.then && x.fx.after >= 2 && !x.risk), { then, after } = start.choices[k].fx;
@@ -79,12 +79,15 @@ test("storylines: at least twelve, three to five linked cards each, the next car
     const g = council(game(`arc-${i}`)); setCard(g, start.id, { person: start.seat || "home", person2: "foreign" });
     if (!choicesOf(g, geoOf(g)).some((x) => x.k === k)) continue;
     answerCard(g, k); const t0 = g.turn; turn(g);
-    assert.equal(g.follow?.id, then); assert.equal(g.follow.at, t0 + after);
+    assert.equal(g.follow?.id, then); assert.equal(g.follow.at, t0 + after); assert.equal(g.follow.due, monthOf(g.date) + after); const due = g.follow.due;
     for (let n = 0; n < after + 1 && g.event?.id !== then; n++) { g.event = null; turn(g); }
-    if (g.event?.id === then) done = { g, t0 };
+    if (g.event?.id === then) done = { g, t0, due };
   }
   assert.ok(done, `${start.id} led on to ${then}`);
-  assert.equal(done.g.event.turn, done.t0 + after, "it opened on the turn it was due");
+  // three-month turns: a delay of two months is met at the end of the next turn, the first to reach its month
+  assert.equal(done.g.event.turn, done.t0 + 1, "it opened on the first turn that reached its month");
+  const at = monthOf(done.g.event.since);
+  assert.ok(at >= done.due && at - 3 < done.due, "in the turn that reached the month it was due, and no later");
   assert.equal(done.g.follow, undefined);
 });
 
@@ -170,7 +173,7 @@ test("an old save (rules version 7: no text drawn, no delay, no policy) opens an
   old.follow = { id: "loandue", x: { me: "PER", home: "PER-2" } }; // a follow-up from rules 7: no day set, so it comes at once
   assert.match(convertNote(old), /rules version 7/);
   const back = save(old);
-  assert.equal(back.rules, 11);
+  assert.equal(back.rules, 12);
   assert.equal(back.follow.at, undefined);
   if (back.event) assert.match(textOf(cardOf(back.event.id), back.event), /\./, "a card opened under 7 reads its first text");
   back.event = null;
