@@ -66,22 +66,46 @@ export function termList(g, geo, by, of) {
 /** The price of a list of terms, in war score. */
 export const priceOf = (terms) => (terms || []).reduce((n, t) => n + (t.price || 0), 0);
 /** The rules' own ask: held land of `of`'s that `by` holds, dearest first, up to `most` (its score by default). [] is white peace. */
-export function ruleTerms(g, geo, by, of, most = warScore(g, by, of, geo).score) {
+export function ruleTerms(g, geo, by, of, most = warScore(g, by, of, geo).score, { cap: capped = true } = {}) {
   const land = termList(g, geo, by, of).filter((t) => t.k === "keep" || t.k === "back").sort((x, y) => y.price - x.price || (x.id < y.id ? -1 : 1));
-  const out = [];
+  const out = [], cap = capped ? landCap(g, geo, of) : Infinity;
   let left = most;
-  for (const t of land) if (t.price <= left) { out.push(t); left -= t.price; }
+  for (const t of land) if (t.price <= left && out.length < cap) { out.push(t); left -= t.price; }
   return out;
 }
 
+// ---- the cap (owner, "Cap at a third, then merge", amending ruling 180) ----
+// No single peace, by terms, forced or by capitulation, cedes more than a third of the loser's land, rounded down and
+// at least one province. Land named over the cap goes home, and the receipt and the peace table say so.
+export const CAP_WORDS = "at most a third of its land may change hands at one peace";
+/** How many provinces `of` may cede at one peace: a third of what it owns, rounded down, at least 1 (no limit without a map). */
+export function landCap(g, geo, of) {
+  const n = geo?.holds?.(of);
+  return Number.isInteger(n) ? Math.max(1, Math.floor(n / 3)) : Infinity;
+}
+/** Terms within the cap: {terms, over}. Land terms past the cap, in the order given, are moved to `over`. */
+export function capTerms(g, geo, terms) {
+  const out = [], over = [], n = new Map();
+  for (const t of terms || []) {
+    if (t.k !== "keep" && t.k !== "back") { out.push(t); continue; }
+    const k = n.get(t.of) || 0;
+    if (k >= landCap(g, geo, t.of)) { over.push(t); continue; }
+    n.set(t.of, k + 1); out.push(t);
+  }
+  return { terms: out, over };
+}
+
 /**
- * The forced peace (ruling 138.7 as amended by 180.5), as settleWars makes it: {due, by, of, terms, score}. due: either side
+ * The forced peace (ruling 138.7 as amended by 180.5), as settleWars makes it: {due, by, of, terms, over, full, score}.
+ * terms: what changes hands, within the cap of a third of the loser's land; over: held land its score would have kept
+ * but the cap sends home; full: both. due: either side
  * is at weariness 6 on `date`. by: the side ahead on the war score ("" when even), of: the other. terms: by's ruleTerms,
  * held land dearest first up to its score ([] is a white peace). The war sheet may show it before it falls due.
  */
 export function forcedPeace(g, geo, a, b, date = g.date) {
   const s = warScore(g, a, b).score, [by, of] = s > 0 ? [a, b] : s < 0 ? [b, a] : ["", ""];
-  return { due: weariness(g, a, b, date) >= WAR.most || weariness(g, b, a, date) >= WAR.most, by, of, terms: by ? ruleTerms(g, geo, by, of) : [], score: Math.abs(s) };
+  const full = by ? ruleTerms(g, geo, by, of, undefined, { cap: false }) : [], { terms, over } = capTerms(g, geo, full);
+  return { due: weariness(g, a, b, date) >= WAR.most || weariness(g, b, a, date) >= WAR.most, by, of, terms, over, full, score: Math.abs(s) };
 }
 
 /** Terms as a move's detail: "keep:POL-3,tribute,cut:DEU". */
@@ -94,7 +118,7 @@ export function readTerms(text, g, geo, by, of) {
     const t = may.find((x) => x.k === k.toLowerCase() && x.k !== "white" && (x.id || x.with || "") === (k.toLowerCase() === "keep" || k.toLowerCase() === "back" ? geo.find?.(arg) || arg : arg.toUpperCase()));
     if (t && !out.includes(t)) out.push(t);
   }
-  return out;
+  return capTerms(g, geo, out).terms; // the cap: land past a third of the loser's is not asked
 }
 /** Terms from a save or an offer: plain objects of the known kinds with whole prices. */
 export const keepTerms = (v, isProvince, known) => (Array.isArray(v) ? v : []).filter((t) => t && KINDS.includes(t.k) && known(t.by) && known(t.of) && Number.isInteger(t.price) && t.price >= 0 && t.price <= TERMS.most
@@ -118,7 +142,8 @@ export const termsWords = (terms, geo) => ((terms || []).filter((t) => t.k !== "
 export function makePeace(g, geo, a, b, { terms = [], how = "terms", date = g.date, text = "" } = {}) {
   const name = nameOf(geo), place = placeOf(geo), score = warScore(g, a, b, geo).score;
   const keepOk = (t) => g.held?.[t.id]?.by === t.by && g.held[t.id].of === t.of;
-  const done = terms.filter((t) => [a, b].includes(t.by) && [a, b].includes(t.of) && t.by !== t.of && (t.k === "keep" || t.k === "back" ? keepOk(t) : t.k !== "white"));
+  const valid = terms.filter((t) => [a, b].includes(t.by) && [a, b].includes(t.of) && t.by !== t.of && (t.k === "keep" || t.k === "back" ? keepOk(t) : t.k !== "white"));
+  const { terms: done, over } = capTerms(g, geo, valid); // the cap: at most a third of the loser's land at one peace
   const kept = [], home = [];
   for (const t of done) {
     if (t.k === "keep" || t.k === "back") {
@@ -133,7 +158,8 @@ export function makePeace(g, geo, a, b, { terms = [], how = "terms", date = g.da
   endWar(g, a, b, date);
   const by = done[0]?.by || (score > 0 ? a : score < 0 ? b : ""), of = by === a ? b : by === b ? a : "";
   const words = termsWords(done, geo), back = home.length ? `; ${plural(home.length, "held province")} ${home.length === 1 ? "goes" : "go"} home` : "";
-  const lines = [{ ok: true, text: text || `${name(a)} and ${name(b)}: make peace, ${words}${back}`, fact: ["peace", ...pair(a, b).split("|")], peace: { how, by, of, terms: done, price: priceOf(done), score, kept, home } }];
+  const capped = over.length ? `; ${CAP_WORDS}, so ${over.map((t) => place(t.id)).join(", ")} ${over.length === 1 ? "goes" : "go"} home` : "";
+  const lines = [{ ok: true, text: `${text || `${name(a)} and ${name(b)}: make peace, ${words}${back}`}${capped}`, fact: ["peace", ...pair(a, b).split("|")], peace: { how, by, of, terms: done, price: priceOf(done), score, kept, home, ...(over.length ? { capped: over.map((t) => t.id) } : {}) } }];
   if (kept.length) lines.push({ ok: true, country: by, text: `${name(of)}: cedes ${kept.map(place).join(", ")} to ${name(by)} by the terms of the peace`, fact: ["ceded", of, by, kept.length], ceded: kept });
   return { lines, kept, home, terms: done };
 }

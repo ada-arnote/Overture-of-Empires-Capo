@@ -141,8 +141,8 @@ export function settleWars(g, to, name, geo = GEO.get(g)) {
     const forced = forcedPeace(g, G, a, b, to);
     if (forced.due) {
       // ruling 138.7, as amended by 180.5: the side ahead keeps held land, dearest first, up to its score
-      const terms = forced.terms;
-      peace(a, b, { terms, how: "forced", text: `${name(a)} and ${name(b)}: worn out by their war (weariness ${wa} and ${wb} of ${WAR.most}), they stop by rule: ${ahead ? `${termsWords(terms, G)}, as far as ${name(ahead)}'s war score of ${Math.abs(s)} goes` : "a white peace, the war score even"}; held land not named goes home` });
+      const terms = forced.full; // makePeace applies the cap of a third and says so
+      peace(a, b, { terms, how: "forced", text: `${name(a)} and ${name(b)}: worn out by their war (weariness ${wa} and ${wb} of ${WAR.most}), they stop by rule: ${ahead ? `${termsWords(forced.terms, G)}, as far as ${name(ahead)}'s war score of ${Math.abs(s)} goes` : "a white peace, the war score even"}; held land not named goes home` });
       continue;
     }
     if (a === me || b === me) {

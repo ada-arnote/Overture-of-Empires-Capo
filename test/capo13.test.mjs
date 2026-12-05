@@ -9,7 +9,7 @@ import { applyMoves, worldFacts } from "../src/story/worldrules.js";
 import { RULES, MOST_PARTS } from "../src/story/check.js";
 import { checkSave, convertNote } from "../src/story/saves.js";
 import { armyWeight, freeLand, frontLine, frontsOf, holderOf, placeWeight, pushBonus } from "../src/story/fronts.js";
-import { TERMS, forcedPeace, makePeace, priceOf, readTerms, ruleTerms, termList, termsText, warScore } from "../src/story/terms.js";
+import { TERMS, landCap, forcedPeace, makePeace, priceOf, readTerms, ruleTerms, termList, termsText, warScore } from "../src/story/terms.js";
 import { peaceAnswer, plusMonths, settleWars } from "../src/story/war.js";
 import { rivalMoves } from "../src/story/rivals.js";
 import { heldView } from "../src/story/views.js";
@@ -100,7 +100,9 @@ test("terms: a fixed list with prices, the rules' own ask, the answer by a sum, 
   assert.deepEqual(termList(g, G, "BRA", "PER").map((t) => [t.k, t.id || t.with || "", t.price]), [["white", "", 0], ["keep", "PER-1", 10], ["keep", "PER-2", 2], ["tribute", "", 10], ["cut", "BOL", 10]]);
   // score 17 (12 held, 4 for two clean wins, Peru weary 1): the rules ask both, dearest first; with 11, the capital only
   assert.equal(warScore(g, "BRA", "PER").score, 17);
-  assert.deepEqual(ruleTerms(g, G, "BRA", "PER").map((t) => t.id), ["PER-1", "PER-2"]);
+  // the cap (owner, "Cap at a third"): Peru owns 2, so at most 1 changes hands at one peace; uncapped, both fit the score
+  assert.deepEqual([landCap(g, G, "PER"), ruleTerms(g, G, "BRA", "PER").map((t) => t.id), ruleTerms(g, G, "BRA", "PER", undefined, { cap: false }).map((t) => t.id)], [1, ["PER-1"], ["PER-1", "PER-2"]]);
+  assert.deepEqual(readTerms("keep:PER-1,keep:PER-2", g, G, "BRA", "PER").map((t) => t.id), ["PER-1"], "the peace table cannot ask past the cap");
   assert.deepEqual(ruleTerms(g, G, "BRA", "PER", 11).map((t) => t.id), ["PER-1"]);
   const ask = readTerms("keep:PER-2,tribute,keep:ARG-1,nonsense", g, G, "BRA", "PER");
   assert.deepEqual([termsText(ask), priceOf(ask)], ["keep:PER-2,tribute", 12]);
@@ -129,18 +131,20 @@ test("the forced peace binds: the side ahead keeps held land up to its score; ca
   const g = game("forced-1", { wars: [{ ...war("BRA", "PER"), since: "2024-01-01", took: { BRA: 2 } }], held }, "PER"), G = geoOf(g);
   // nearly three years: Peru weary 6 (5 by time, 1 for two provinces lost), Brazil 5. Brazil's score: 12 held + 6 - 5 = 13, so it keeps both
   const f = forcedPeace(g, G, "BRA", "PER");
-  assert.deepEqual([f.due, f.by, f.of, f.terms.map((t) => t.id), f.score], [true, "BRA", "PER", ["PER-1", "PER-2"], 13]);
-  const lines = settleWars(g, g.date, (c) => NAMES[c]);
-  assert.equal(lines[0].peace.how, "forced");
-  assert.deepEqual([g.owners["PER-1"], g.owners["PER-2"], g.wars.length], ["BRA", "BRA", 0], "it binds the player");
+  assert.deepEqual([f.due, f.by, f.of, f.terms.map((t) => t.id), f.over.map((t) => t.id), f.score], [true, "BRA", "PER", ["PER-1"], ["PER-2"], 13], "its score keeps both; the cap of a third keeps one");
+  const lines = settleWars(g, g.date, (c) => NAMES[c], G);
+  assert.deepEqual([lines[0].peace.how, lines[0].peace.capped], ["forced", ["PER-2"]]);
+  assert.match(lines[0].text, /; at most a third of its land may change hands at one peace, so PER-2 goes home$/);
+  assert.deepEqual([g.owners["PER-1"], g.owners["PER-2"], g.wars.length], ["BRA", undefined, 0], "it binds the player");
   // a country with every province held gives in at once
   const c = game("cap-1", { wars: [war("BRA", "PER")], held: { "PER-2": { by: "BRA", of: "PER", since: "2026-12-01", worth: 2, map: "PER" } } }, "BRA"), C = geoOf(c, { ...MIGHT, BRA: 10 });
   let r = [];
   for (let i = 0; i < 12 && c.wars.length; i++) { r = applyMoves(c, [mv("BRA", "ATTACK", "PER-1", "", 1)], C, ["Attack"], 1); c.date = plusMonths(c.date, 1); }
   const give = r.find((x) => x.peace);
   assert.equal(give.peace.how, "capitulation");
-  assert.deepEqual(give.peace.kept.sort(), ["PER-1", "PER-2"]);
-  assert.ok(r.some((x) => x.fact?.[0] === "fell" && x.fact[1] === "PER"), "all of it kept: Peru is gone");
+  assert.deepEqual([give.peace.kept, give.peace.capped], [["PER-1"], ["PER-2"]], "up to 100, but a third at most: the capital, and the rest goes home");
+  assert.match(give.text, /at most a third of its land may change hands at one peace/);
+  assert.ok(!r.some((x) => x.fact?.[0] === "fell"), "Peru keeps a province and stays on the map");
 });
 
 test("a foe offers its own terms, and the player takes the offer as made", () => {

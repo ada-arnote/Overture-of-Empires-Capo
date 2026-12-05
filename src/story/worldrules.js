@@ -12,7 +12,7 @@ import { relate, relationLines, treatyAnswer, treatyName } from "./relations.js"
 import { countTaken, mightOf, monthKey, peaceAnswer, plusMonths, stopOf, strengthOf, truceUntil, useGeo } from "./war.js";
 // story rules 13 (ruling 180): fronts and postures, held land, war score and terms
 import { FRONT, everyOf, freeLand, standsOn, frontLine, heldList, holderOf, placeWeight, postureWord, pushBonus, setPosture, tidyHeld } from "./fronts.js";
-import { fallen, makePeace, readTerms, ruleTerms, termsWords, warScore, worthOf } from "./terms.js";
+import { capTerms, fallen, makePeace, readTerms, ruleTerms, termsWords, warScore, worthOf } from "./terms.js";
 export { MIGHT, mightOf, monthKey, monthsIn, plusMonths } from "./war.js";
 // round 3 hook: pacts of non-aggression and tribute as moves, for every country
 import { clauseMove } from "./pacts.js";
@@ -479,7 +479,7 @@ function attack(g, m, geo, { attacks, spent, from = g.date, to = stopOf(g.date, 
 function capitulate(g, geo, c, date) {
   const out = [], holders = [...new Set(heldList(g, c).filter((h) => h.of === c && h.by !== c).map((h) => h.by))].filter((x) => atWar(g, x, c));
   for (const by of holders) {
-    const terms = ruleTerms(g, geo, by, c, 100), p = makePeace(g, geo, by, c, { terms, how: "capitulation", date, text: `${geo.name(c)}: every province it has is held, and it gives in to ${geo.name(by)}: ${termsWords(terms, geo)}` });
+    const terms = ruleTerms(g, geo, by, c, 100, { cap: false }), p = makePeace(g, geo, by, c, { terms, how: "capitulation", date, text: `${geo.name(c)}: every province it has is held, and it gives in to ${geo.name(by)}: ${termsWords(capTerms(g, geo, terms).terms, geo)}` });
     for (const l of p.lines) out.push(l);
   }
   if (geo.holds(c) === 0) out.push(fallen(g, geo, c));
