@@ -33,12 +33,14 @@ import { gaugeOf, gaugeWord, setCause } from "./state.js";
 import { relOf } from "./relations.js";
 import { atWar, treatiesOf, turnKey, warsOf } from "./worldrules.js";
 import { beside } from "./pressure.js";
-import { fillProse, nameFor, placeName, townName } from "./names.js";
+import { fillProse, nameFor, placeName, soundsOf, townName } from "./names.js";
+// story rules 13, the era voice (lane C, voice.js): cards that fit the age, names from the world's own sounds, words in its era
+import { inEra, voiceOf } from "./voice.js";
 import { seatsFor } from "./talk.js";
 import { trimPeople } from "./people.js";
 import { demandAnswer, addMonths } from "./crisis.js";
 // rules version 8: more cards (deckcards.js), more ways to tell the first ones (decktexts.js), storylines (arcs.js)
-import { MORE_CARDS } from "./deckcards.js";
+import { MORE_CARDS, cardFits } from "./deckcards.js";
 import { TEXTS, SAIDS } from "./decktexts.js";
 import { ARCS } from "./arcs.js";
 // story rules 12: the rules' one month count (lane A, war.js)
@@ -322,7 +324,7 @@ export function idleOf(c, x) {
   return i >= 0 && list.includes(i) ? i : list[list.length - 1] ?? -1;
 }
 // a card comes only when its slots are filled, its condition holds, and two of its choices can be offered
-const fits = (c, x) => NEEDS.get(c.id).every((k) => filled(x, k)) && c.when(x) && offered(c, x).length >= 2;
+const fits = (c, x, g) => NEEDS.get(c.id).every((k) => filled(x, k)) && c.when(x) && offered(c, x).length >= 2 && (!g || cardFits(c, voiceOf(g)));
 
 const seated = (g) => (g.mode !== "citizen" && g.council ? Object.entries(g.council.seats).filter(([, m]) => m) : []);
 const labelOf = (g, seat) => { const w = String(seatsFor(g).find(([k]) => k === seat)?.[1] || seat || "adviser").toLowerCase(); return w === "interior" ? "interior minister" : w; }; // "your interior minister", not "your interior"
@@ -342,7 +344,7 @@ export function factsFor(g, geo, tk = turnKey(g)) {
   return {
     me, foe, rival, ally, prov: u && geo.owner(u.id) === me ? u.id : prov, border, home: home && geo.owner(home) === me ? home : mine[0] || "", person: schemer || person, person2: person2 && person2 !== schemer ? person2 : seats.find((k) => k !== (schemer || person)) || "",
     schemer, happy: seated(g).some(([k, m]) => k === (schemer || person) && m.favour >= 1),
-    fig: nameFor(g.seed, me, `${tk}:fig`), s: gaugeOf(g, me, "s"), t: gaugeOf(g, me, "t"), m: gaugeOf(g, me, "m"), mode: g.mode, unrest: !!u, turn: g.turn,
+    fig: nameFor(g.seed, me, `${tk}:fig`, [], soundsOf(g)), s: gaugeOf(g, me, "s"), t: gaugeOf(g, me, "t"), m: gaugeOf(g, me, "m"), mode: g.mode, unrest: !!u, turn: g.turn,
   };
 }
 
@@ -371,14 +373,14 @@ function codaOf(g, fx, key, me) {
   const lead = k ? `${k}${fx[k] > 0 ? "+" : "-"}` : Object.values(fx.rel || {}).some(Boolean) ? (Object.values(fx.rel).reduce((a, b) => a + b, 0) >= 0 ? "r+" : "r-") : fx.fav ? "f" : "0";
   const band = (fx[k] < 0 && v <= 1) || (fx[k] > 0 && v <= 1) ? "low" : v >= 3 ? "high" : "";
   const pool = [...CODA[lead].any, ...((band && CODA[lead][band]) || [])], n = hash32(g.seed, `${key}:coda`) % (pool.length + 2);
-  return n < pool.length ? pool[n] : ""; // two in (pool + 2) results have no second sentence
+  return n < pool.length ? inEra(voiceOf(g), pool[n]) : ""; // two in (pool + 2) results have no second sentence
 }
 
 export function fillCard(text, x, geo, g) {
   const seat = (k) => g.council?.seats?.[k];
   const nm = (c) => (c ? geo.name(c) : ""), v = { me: nm(x.me || g.player), foe: nm(x.foe), rival: nm(x.rival), ally: nm(x.ally), prov: placeName(geo.place(x.prov)?.name) || "the provinces", border: placeName(geo.place(x.border)?.name) || "the border", home: townName(geo, x.home, x.me || g.player) || "the capital",
     person: x.names?.person || seat(x.person)?.name || "an adviser", person2: x.names?.person2 || seat(x.person2)?.name || "another adviser", seat: labelOf(g, x.person), seat2: labelOf(g, x.person2), fig: x.fig };
-  return fillProse(text, v, ["me", "foe", "rival", "ally"]);
+  return inEra(voiceOf(g), fillProse(text, v, ["me", "foe", "rival", "ally"]));
 }
 
 /**
@@ -407,7 +409,7 @@ export function drawCard(g, geo, to) {
   // a card rests fifteen months (a card kept by an older save, with no month, fifteen turns)
   const rested = (c) => past.some(([id, t, m]) => id === c.id && (Number.isInteger(m) && now !== null ? now - m < EVENT.rest : g.turn - t < EVENT.rest));
   // while a storyline waits for its next card, no card that would begin another is drawn
-  const open = DECK.filter((c) => !c.only && !rested(c) && !(g.follow && LEADS.has(c.id)) && fits(c, x));
+  const open = DECK.filter((c) => !c.only && !rested(c) && !(g.follow && LEADS.has(c.id)) && fits(c, x, g));
   if (months) for (const c of open.filter((k) => k.push)) if (draw100(g.seed, `${tk}:event:push:${c.id}`) <= c.push) return rest({ card: c, x });
   if (past.length && !earned) return null;
   const plain = open.filter((c) => !c.push), card = plain.length ? plain[hash32(g.seed, `${tk}:event:pick`) % plain.length] : null;

@@ -8,7 +8,7 @@
 
 const CELL = 10, W = 192, H = 120, N = W * H;
 /** The generator's version. A change that would make a seed give another world raises it, so an old game is never read onto the wrong map. */
-export const GEN = 1;
+export const GEN = 2; // version 2 (ruling 184): names that never stutter a syllable; worlds made by version 1 are made again by it
 // codes the story's reader spells another way, and the one a country in the making goes by
 const TAKEN = ["YOU", "SSD", "XKX", "ESH", "PSE"];
 

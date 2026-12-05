@@ -12,7 +12,7 @@ const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 const tell = (g, set) => byTier(voiceOf(g), set);
 const said = (g, t) => cap(inEra(voiceOf(g), t));
-const nameOf = (geo, c) => theName(geo.name(c) || c);
+const nameOf = (geo, c) => (c ? theName(geo.name(c) || c) : "");
 const placeOf = (geo, id) => placeName(geo.place?.(id)?.name) || id;
 
 // ---- postures ----

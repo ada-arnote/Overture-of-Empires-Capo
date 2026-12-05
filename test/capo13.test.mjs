@@ -183,3 +183,13 @@ test("the review's Poland game, a year by rule: Russia's gains are held, not own
   assert.equal(owned, 0, "nothing Polish is owned by Russia while the war goes on");
   assert.ok(Object.values(g.held || {}).some((h) => h.of === "POL"), "Russia stands on Polish land");
 });
+
+test("ruling 184: a game begun on generator version 1 keeps its world; a new one is made by version 2", async () => {
+  const { worldRef, madeWorld } = await import("../src/story/settings.js");
+  const { SETTINGS } = await import("../src/map/worlds.js");
+  const { GEN, makeWorld } = await import("../src/map/worldgen.js");
+  const s = SETTINGS[0], old = worldRef({ setting: s.id, seed: s.seed, gen: 1 }), now = worldRef({ setting: s.id, seed: s.seed });
+  assert.deepEqual([GEN, old.gen, now.gen, worldRef({ setting: s.id, seed: s.seed, gen: 3 })], [2, 1, 2, null]);
+  assert.deepEqual(madeWorld(old).data.provinces.map((p) => p.name), makeWorld(s, s.seed, 1).provinces.map((p) => p.name));
+  assert.deepEqual(madeWorld(now).data.provinces.map((p) => p.name), makeWorld(s, s.seed, 2).provinces.map((p) => p.name));
+});

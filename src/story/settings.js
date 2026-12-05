@@ -39,19 +39,23 @@ export function checkSetting(s) {
 const settingText = (s) => [s.title, s.blurb, s.where, s.premise, s.tone, s.level, ...s.cultures.map((c) => c.name), ...s.factions.flatMap((x) => [x.name, x.what]), ...s.minors];
 
 const settingOf = (v) => (typeof v === "string" ? SETTINGS.find((s) => s.id === v) || null : (checkSetting(v).setting || null));
-/** Which world a game or scenario is played on, checked: {setting (a starter's id, or a whole setting), seed, gen, where}, or null. */
+/**
+ * Which world a game or scenario is played on, checked: {setting (a starter's id, or a whole setting), seed, gen, where}, or null.
+ * gen: the generator's version the world was made by. A game begun on version 1 keeps its world for good (ruling 184);
+ * a reference with no version (a new game, a scenario) takes today's.
+ */
 export function worldRef(r) {
-  const s = r && typeof r.seed === "string" && SEED.test(r.seed) && (r.gen === undefined || r.gen === GEN) ? settingOf(r.setting) : null;
-  return s ? { setting: typeof r.setting === "string" ? s.id : s, seed: r.seed, gen: GEN, where: `${s.title}, ${s.where}. Everything in it is invented: no real country, person or event exists there, and nothing from anyone else's fiction` } : null;
+  const gen = r?.gen === undefined ? GEN : r.gen, s = r && typeof r.seed === "string" && SEED.test(r.seed) && Number.isInteger(gen) && gen >= 1 && gen <= GEN ? settingOf(r.setting) : null;
+  return s ? { setting: typeof r.setting === "string" ? s.id : s, seed: r.seed, gen, where: `${s.title}, ${s.where}. Everything in it is invented: no real country, person or event exists there, and nothing from anyone else's fiction` } : null;
 }
-export const worldKey = (r) => (r ? `${typeof r.setting === "string" ? r.setting : JSON.stringify(r.setting)}/${r.seed}` : "");
+export const worldKey = (r) => (r ? `${typeof r.setting === "string" ? r.setting : JSON.stringify(r.setting)}/${r.seed}${r.gen && r.gen !== 1 ? `/g${r.gen}` : ""}` : "");
 
 const made = [];
 /** The world a reference stands for, made once and kept: {key, data (as maps/world.json), might, facts}, or null. */
 export function madeWorld(r) {
   const ref = worldRef(r), key = worldKey(ref), hit = made.find((m) => m.key === key);
   if (!ref || hit) return hit || null;
-  const s = settingOf(ref.setting), data = makeWorld(s, ref.seed), line = (x) => `${x.name} (${x.code})`;
+  const s = settingOf(ref.setting), data = makeWorld(s, ref.seed, ref.gen), line = (x) => `${x.name} (${x.code})`;
   const great = data.realms.filter((x) => x.faction >= 0), small = data.realms.filter((x) => x.faction < 0), facts = [`Tone: ${s.tone}`, `What exists: ${s.level}`, `Peoples: ${s.cultures.map((c) => c.name).join(", ")}. New names of people and places follow the sounds of the names on the map.`];
   // the powers, a few to a fact so no fact outgrows what a scenario file may hold
   for (let i = 0; i < great.length; i += 3) facts.push(`Powers: ${great.slice(i, i + 3).map((x) => `${line(x)}, ${s.factions[x.faction].what}`).join("; ")}.`.slice(0, 400));

@@ -106,7 +106,7 @@ export function geoFor(sh, g) {
   for (const id of sh.ids) { const c = ownerAtStart(id); base.set(c, (base.get(c) || 0) + 1); }
   const owner = (id) => g.owners[id] || ownerAtStart(id);
   const holds = (c) => { let n = base.get(c) || 0; for (const [id, o] of Object.entries(g.owners)) { if (ownerAtStart(id) === c) n--; if (o === c) n++; } return n; };
-  const name = (c) => (g.custom?.code === c ? g.custom.name : g.lands?.[c]?.name || g.alt?.lands?.[c]?.name || sh.world.countries?.[c] || c);
+  const name = (c) => (c && g.custom?.code === c ? g.custom.name : g.lands?.[c]?.name || g.alt?.lands?.[c]?.name || sh.world.countries?.[c] || c);
   const known = (c) => base.has(c) || g.custom?.code === c || !!g.lands?.[c] || !!g.alt?.lands?.[c];
   return {
     name, all: sh.ids, place: (id) => sh.byId.get(id), owner, neighbours: (id) => sh.nb.get(id) || [], across: (id) => sh.sea.get(id) || [], coastal: (id) => sh.coast.has(id),

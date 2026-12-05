@@ -165,10 +165,11 @@ test("an invented world's people are made from its own sounds; every country for
 });
 
 test("the name recipe: version 2 refuses a syllable three times running; version 1 worlds stay as they were", () => {
-  assert.equal(GEN, 1, "the generator's version is raised with settings.js, which must still open version-1 worlds");
+  assert.equal(GEN, 2, "version 2 is today's (ruling 184); settings.js still opens version-1 worlds");
   for (const s of SETTINGS) {
-    const one = makeWorld(s, s.seed), same = makeWorld(s, s.seed, 1), two = makeWorld(s, s.seed, 2);
+    const one = makeWorld(s, s.seed, 1), same = makeWorld(s, s.seed, 1), two = makeWorld(s, s.seed);
     assert.deepEqual(one.provinces.map((p) => p.name), same.provinces.map((p) => p.name), s.id);
+    assert.deepEqual(two.provinces.map((p) => p.name), makeWorld(s, s.seed, 2).provinces.map((p) => p.name), s.id);
     for (const p of two.provinces) assert.doesNotMatch(p.name, /(.{1,3})\1\1/i, `${s.id}: ${p.name}`);
     assert.equal(two.provinces.length, one.provinces.length);
   }
