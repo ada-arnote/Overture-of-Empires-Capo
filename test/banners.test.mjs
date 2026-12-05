@@ -425,3 +425,33 @@ test("the hard bot plays whole legal games in every rule set, the same way from 
   const all = Object.fromEntries(EXPANSIONS.map((x) => [x, true]));
   ended(botGame(banners, choose, { seed: "hard all", options: { seats: 4, style: "ours", ...all }, tiers: ["hard"], each: sound }), 4);
 });
+
+// p81 (ruling 169): the leader, and bots that cool toward a clear leader. Bot only: no rules version.
+test("the leader: the most provinces, at 40% of the land or half again the next; a tie at the top has none", async () => {
+  const { leaderOf } = await import("../src/games/banners/lead.js");
+  const n = b.near.length, all = b.near.map((_, i) => i), deal = (counts) => { let k = 0; return made(counts.flatMap((c, s) => all.slice(k, (k += c)).map((i) => [i, s, 2])), { seats: 3, style: "classic" }); };
+  assert.equal(leaderOf(deal([2, 2])), NONE, "level: no leader");
+  assert.equal(leaderOf(deal([3, 2])), 0, "3 is half again 2");
+  assert.equal(leaderOf(deal([3, 4, 1])), NONE, "4 is not half again 3, and far below 40%");
+  const k = Math.ceil((n * 40) / 100);
+  assert.equal(leaderOf(deal([k - 1, k])), 1, "40% of the land leads, even a single province ahead");
+  assert.equal(leaderOf(deal([k - 2, k - 1])), NONE, "a province short of 40%, and not half again: no leader");
+});
+test("bots beside a clear leader do not pick on a much weaker player; with no leader they do", async () => {
+  const { leaderOf } = await import("../src/games/banners/lead.js");
+  const others = b.near.map((_, i) => i).filter((i) => ![A, B, far].includes(i) && !b.near[B].includes(i) && !b.near[far].includes(i));
+  const mine = others.filter((i) => !b.near[A].includes(i)).slice(0, 3), rest = b.near.map((_, i) => i).filter((i) => ![A, B, far, ...mine].includes(i));
+  // seat 1 holds two provinces, B beside the bot's A; everything else is the leader's, too strong to attack from A
+  const lead = made([[A, 0, 6], ...mine.map((i) => [i, 0, 1]), [B, 1, 1], [far, 1, 1], ...rest.map((i) => [i, 2, 30])], { seats: 3, style: "classic" });
+  assert.equal(leaderOf(lead), 2);
+  for (const tier of ["easy", "normal", "hard"]) for (let i = 0; i < 6; i++) {
+    const m = choose(lead, roller(`cool ${tier} ${i}`), tier);
+    assert.ok(inList(banners.moves(lead), m), `${tier}: a legal move`);
+    assert.ok(!(m.do === "attack" && lead.owner[m.to] === 1), `${tier}: no attack on the two-province player beside the leader`);
+  }
+  // the same, the big holding split level between two seats: no leader, so the weak player's province is fair game
+  const split = rest.filter((_, k) => k < rest.length - (rest.length % 2)), level = made([[A, 0, 6], ...mine.map((i) => [i, 0, 1]), [B, 1, 1], [far, 1, 1], ...split.map((i, k) => [i, 2 + (k % 2), 30])], { seats: 4, style: "classic" });
+  assert.equal(leaderOf(level), NONE);
+  const m = choose(level, roller("cool level"), "normal");
+  assert.deepEqual([m.do, m.to], ["attack", B]);
+});

@@ -2,8 +2,11 @@
 // Brass and Banners on the table: place strength, attack with dice, move in, move once.
 import { BAG, EXPANSIONS, FORT, HAND, NONE, SAFETY, SWITCHES, banners, bonusOf, bordersOf, boardOf, capsHeld, capsToWin, cellsOf, gain, goalOf, landOf, muster, nameOf, odds, setWorth, setsOf, stands, suitOf, terms, toll, wholeOf } from "../src/games/banners/rules.js";
 import { choose, thinking } from "../src/games/banners/bot.js";
-import { DICE, fair, meet } from "../src/games/banners/dice.js";
-import { createMatch } from "../src/core/index.js";
+import { DICE } from "../src/games/banners/dice.js";
+// p81 (rulings 168 and 169): the Rolls sheet, counted again from the seed and moves, and the leader the bots cool toward
+import { countsOf, recordOf } from "../src/games/banners/rolls.js";
+import { SPREAD_NOTE, checkOf, chiText } from "../src/games/rolls.js";
+import { leaderOf } from "../src/games/banners/lead.js";
 import { settings } from "./shell.js";
 import { areaPicture } from "../src/map/areas.js";
 import { $, ICONS, NAMES, RGB, createTable, el, radio, sheet, toast } from "./table.js";
@@ -92,7 +95,9 @@ function showDice(T) {
   box.hidden = $("fought").hidden = !f;
   if (!f) { box.removeAttribute("aria-label"); return; }
   const them = f.was === NONE ? "the defenders" : NAMES[f.was], n = f.rolls.length, place = nameOf(T.match.position, f.to);
-  $("fought").textContent = skinned(shownBattle ? battleText(shownBattle, NAMES, place) : `${n === 1 ? "One throw" : `${n} throws`}: ${NAMES[f.seat]} lost ${f.lost.attacker}, ${them} lost ${f.lost.defender}. ${place} ${f.won ? "is taken" : "holds"}.`); // p65: the two sides, the throws, the chance before and after
+  const every = el("button", "Rolls", "text"); // p81: one press from the dice to every roll of the game
+  every.type = "button"; every.title = "Every roll of the game, against fair dice (L)"; every.onclick = () => rollsSheet(T);
+  $("fought").replaceChildren(skinned(shownBattle ? battleText(shownBattle, NAMES, place) : `${n === 1 ? "One throw" : `${n} throws`}: ${NAMES[f.seat]} lost ${f.lost.attacker}, ${them} lost ${f.lost.defender}. ${place} ${f.won ? "is taken" : "holds"}.`), " ", every); // p65: the two sides, the throws, the chance before and after
   const [A, D] = f.rolls[f.rolls.length - 1], row = (list, other, rgb, tie) => { const d = el("div"); list.forEach((n, i) => { const s = die(n, rgb, i < other.length && (n < other[i] || (n === other[i] && tie))); s.style.animationDelay = `${i * 45}ms`; d.append(s); }); return d; };
   box.setAttribute("role", "img");
   box.setAttribute("aria-label", `${n > 1 ? "The last throw: " : ""}${NAMES[f.seat]} rolled ${A.join(", ")}. ${cap(them)} rolled ${D.join(", ")}.`);
@@ -138,31 +143,6 @@ function onMap(T, e) {
   lost(e.lost.defender, d, e.was === NONE ? pale : RGB[e.was]);
 }
 
-/** The battle record: every fight of the game counted again from its seed and moves, so a game opened from a save has it too. */
-function record(T) {
-  const m = T.match, again = createMatch(banners, { seed: m.seed, options: m.options, salts: m.salts }), seats = m.options.seats;
-  const rows = Array.from({ length: seats }, () => ({ faces: [0, 0, 0, 0, 0, 0, 0], dice: 0, throws: 0, fights: 0, won: 0, taken: 0, gone: 0, struck: 0, fallen: 0, luck: 0 }));
-  let bold = null;
-  for (const move of m.list) {
-    const p = again.position;
-    for (const e of again.play(move)) {
-      if (e.kind === "take") { rows[e.seat].taken++; if (e.was !== NONE) rows[e.was].gone++; }
-      if (e.kind !== "fight") continue;
-      const how = terms(p, e.from, e.to), me = rows[e.seat], you = e.was === NONE ? null : rows[e.was], chance = odds(p, e.from, e.to);
-      me.fights++; if (e.won) me.won++;
-      me.struck += e.lost.defender; me.fallen += e.lost.attacker;
-      if (you) { you.struck += e.lost.attacker; you.fallen += e.lost.defender; }
-      if (e.won && move.roll === "all" && (!bold || chance < bold.chance)) bold = { chance, seat: e.seat, at: e.to };
-      for (const [A, D] of e.rolls) {
-        const [a, d] = meet(A, D, how), [ea, ed] = fair(A.length, D.length, how), swing = 1000 * (d - a) - (ed - ea); // how far the throw went the attacker's way, past what the odds give
-        for (const v of A) { me.faces[v]++; me.dice++; }
-        me.luck += swing; me.throws++;
-        if (you) { for (const v of D) { you.faces[v]++; you.dice++; } you.luck -= swing; you.throws++; }
-      }
-    }
-  }
-  return { rows, bold };
-}
 // p49: luck is told for every 100 throws a player was in. Its sum over a whole game grows with the number of throws (a long
 // four-player game reached -86 and +90 over about a thousand throws each, which is ordinary chance but read as rigged)
 const per100 = (r) => (r.throws ? (r.luck * 100) / r.throws : 0);
@@ -177,11 +157,59 @@ function grid(head, rows, label) {
 }
 /** Every die thrown so far, by player: how often each face came up, the average, and how far the dice ran ahead of the odds. */
 function tally(T) {
-  const { rows } = record(T), box = el("div");
+  const { rows } = recordOf(T.match), box = el("div");
   if (!rows.some((r) => r.dice)) { box.append(el("p", "No dice have been thrown yet.")); return box; }
   box.append(grid(["Player", "Dice", "1", "2", "3", "4", "5", "6", "Average", "Luck"], rows.map((r, s) => [NAMES[s], r.dice, ...r.faces.slice(1), r.dice ? (r.faces.reduce((n, c, v) => n + c * v, 0) / r.dice).toFixed(2) : "", signed(per100(r))]), "Every die thrown"),
     el("p", "A fair die averages 3.50. Luck is the strength your dice won or saved beyond what the odds give, for every 100 throws you were in: above zero the dice ran your way, below zero against you. Most players end a game within 10 of zero. The same seed and moves always throw the same dice."));
   return box;
+}
+const WORD = { few: "Too few yet", usual: "Usual", unusual: "Unusual" };
+/** p81 (ruling 168): each player's faces against fair dice, split three ways (thrown attacking, thrown defending, thrown against
+ *  them), with the plain word on each spread. */
+function fairness(T) {
+  const { rows } = recordOf(T.match), box = el("div"), out = [];
+  rows.forEach((r, s) => { const c = countsOf(r); for (const [k, how] of [["attack", "attacking"], ["defend", "defending"], ["against", "thrown against them"]]) if (c[k].n) out.push([`${NAMES[s]}, ${how}`, c[k].n, ...c[k].counts, (c[k].fair / 1000).toFixed(1), WORD[c[k].spread.word]]); });
+  if (!out.length) { box.append(el("p", "No dice have been thrown yet.")); return box; }
+  box.append(grid(["Player", "Dice", "1", "2", "3", "4", "5", "6", "Fair dice, each", "Spread"], out, "Each player's dice against fair dice"));
+  const own = rows.map((r, s) => [s, countsOf(r).own]).filter(([, c]) => c.n);
+  box.append(el("p", `Fair dice give each face one time in six: the "Fair dice, each" column. All of a player's own dice together: ${own.map(([s, c]) => `${NAMES[s]} ${chiText(c.spread)}, ${WORD[c.spread.word].toLowerCase()}`).join("; ")}.`), el("p", SPREAD_NOTE));
+  if (T.match.position.bag) box.append(el("p", "This game draws its dice from the open bag, which keeps the faces even over a game, so its counts sit closer to fair than free dice would."));
+  return box;
+}
+/** p81: every throw in the order thrown, newest round first, one fold for each round (its table is made when it is opened). */
+function throwList(T) {
+  const { list } = recordOf(T.match), p = T.match.position, box = el("div");
+  if (!list.length) { box.append(el("p", "No dice have been thrown yet.")); return box; }
+  const by = new Map();
+  for (const t of list) { if (!by.has(t.round)) by.set(t.round, []); by.get(t.round).push(t); }
+  const who = (s) => (s === NONE ? "No one's" : NAMES[s]);
+  [...by.keys()].sort((x, y) => y - x).forEach((round, i) => {
+    const throws = by.get(round), d = el("details"), fill = () => { if (d.childElementCount > 1) return; d.append(grid(["Move", "Attacker", "Dice", "Defender", "Dice", "Lost"], [...throws].reverse().map((t) => [String(t.move), `${who(t.seat)}, ${nameOf(p, t.from)}`, t.attack.join(" "), `${who(t.was)}, ${nameOf(p, t.to)}`, t.defend.join(" "), `${t.lost[0]} and ${t.lost[1]}${t.won ? `: ${nameOf(p, t.to)} taken` : ""}`]), `Round ${round}: every throw, newest first`)); };
+    d.append(el("summary", `Round ${round}: ${throws.length} ${throws.length === 1 ? "throw" : "throws"}`));
+    d.ontoggle = fill;
+    if (!i) { d.open = true; fill(); }
+    box.append(d);
+  });
+  return box;
+}
+/** p81: the Rolls sheet: every die by player, against fair dice, every throw, and what lets anyone check them. */
+function rollsSheet(T) {
+  const box = el("div");
+  box.append(el("h3", "Every die thrown"), tally(T), el("h3", "Against fair dice"), fairness(T), el("h3", "Every throw"), throwList(T), el("h3", "Check it yourself"), ...checkOf(T.match).lines.map((x) => el("p", x)));
+  sheet("Rolls", box, "Close", "paper");
+}
+/** p81 (ruling 169): the leader's mark, a crown and its word, never colour alone. */
+const CROWN = "M2 8 L6 12 L10 4 L14 12 L18 8 L16 17 H4 Z";
+function leadMark(p, s) {
+  if (leaderOf(p) !== s) return null;
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path"), node = el("span", undefined, "lead"), say = "the leader";
+  svg.setAttribute("viewBox", "0 0 20 20"); svg.setAttribute("aria-hidden", "true");
+  Object.assign(svg.style, { width: "1em", height: "1em", verticalAlign: "-0.12em", marginInlineStart: "4px" });
+  path.setAttribute("d", CROWN); path.setAttribute("fill", "#e0b23c"); path.setAttribute("stroke", "#1a1411"); path.setAttribute("stroke-width", "1.4"); path.setAttribute("stroke-linejoin", "round");
+  svg.append(path);
+  node.append(svg, el("span", ", the leader", "sr"));
+  node.title = "The leader: the most provinces, at least 40% of the land or half again the next player's. Bots press the leader.";
+  return { node, say };
 }
 
 const words = (g, p) => { const b = boardOf(p); return g.kind === "lands" ? `Hold ${g.lands.map((k) => b.lands[k]).join(" and ")} whole.` : g.kind === "share" ? `Hold ${g.many} provinces.` : g.kind === "strong" ? `Hold ${g.many} provinces with 3 or more on each.` : `Put ${NAMES[g.seat]} out. If someone else does, hold ${Math.ceil((p.owner.length * 45) / 100)} provinces.`; };
@@ -276,13 +304,14 @@ const T = createTable({
   stands: "That move stands: dice once rolled, or a card once drawn, are not taken back.", // take back stops here (table.js)
   roundText: (p) => (p.points ? `Round ${Math.min(p.round, p.rounds)} of ${p.rounds}` : ""),
   report(T) {
-    const { rows, bold } = record(T), p = T.match.position, box = el("div"), story = T.demo || !T.match.list.length ? [] : storyFor(T.match, NAMES);
+    const { rows, bold } = recordOf(T.match), p = T.match.position, box = el("div"), story = T.demo || !T.match.list.length ? [] : storyFor(T.match, NAMES);
     if (story.length) { const t = el("div", undefined, "turned"); t.append(el("h3", "How the game turned"), ...story.map((x) => el("p", skinned(x)))); box.append(t); } // p65: under the chart of land over time
     box.append(grid(["Player", "Taken", "Lost", "Fights won", "Struck down", "Fallen", "Luck per 100 throws"], rows.map((r, s) => [NAMES[s], r.taken, r.gone, `${r.won} of ${r.fights}`, r.struck, r.fallen, signed(per100(r))]), "The battle record"));
     if (bold && bold.chance < 600000) box.append(el("p", `Boldest win: ${NAMES[bold.seat]} took ${nameOf(p, bold.at)} at ${percent(bold.chance)} in 100.`, "about"));
     return box;
   },
   cellsOf, goalOf, landOf, choose, thinking, lesson: LESSON,
+  markOf: (p, s) => leadMark(p, s), // p81: the leader's mark beside the name (ruling 169)
   landText: (c, goal) => `${c}, goal ${goal}`, // the goal said as one: "14/46" read as a map of 46 provinces
   about: {
     classic: "Traditional: inspired by Risk.\nThe standard world-conquest rules as players know them, on our own world map: all land dealt out, place your armies, attack with up to 3 dice against up to 2, move once, cards in sets for more armies (put a player out and you take theirs), and play until one player holds 80% of the land. Ours: the map, the lands and what they pay, and our own card values.\nNot affiliated with or endorsed by its makers. Our own map, names and art.",
@@ -299,12 +328,12 @@ const T = createTable({
     { key: "muster", label: "Each turn", normal: SWITCHES.muster.normal, values: [["floor", "1 for every 3 provinces, at least 3"], ["plus", "3, and 1 for every 3 provinces"]] },
     { key: "cards", label: "Cards", normal: SWITCHES.cards.normal, values: [["rising", "Worth more each time"], ["flat", "Always the same"], ["none", "None"]] },
     { key: "goal", label: "To win", normal: SWITCHES.goal.normal, values: [[65, "65% of the land"], [80, "80% of the land"], [100, "All of it"]] },
+    { key: "last", label: "Knockouts", normal: SWITCHES.last.normal, values: [["out", "Lose your last province and you are out"], ["stands", "Nobody knocked out: a last province cannot be attacked"]] }, // p81 (ruling 169): the elimination switch, near the top
     { key: "rounds", label: "Rounds", normal: SWITCHES.rounds.normal, values: [[10, "10, quick"], [12, "12"], [20, "20"], [40, "40"], [0, "No limit"]] },
     { key: "score", label: "Scoring", normal: SWITCHES.score.normal, values: [["land", "Most land when the rounds end"], ["rounds", "Points every round"]] },
     { key: "order", label: "Turn order", normal: SWITCHES.order.normal, values: [["fixed", "The same each round"], ["rotate", "First seat moves on each round"]] },
     { key: "opening", label: "First turn", normal: SWITCHES.opening.normal, values: [["open", "Full strength"], ["lean", "First player gets a third (two players)"], ["grade", "Round 1 grows down the order"], ["truce", "Nobody attacks in round 1"]] },
     { key: "spoils", label: "Put a player out", normal: SWITCHES.spoils.normal, values: [["trade", "Take their cards, hand in at once at five"], ["wait", "Take their cards, hand in next turn"]] },
-    { key: "last", label: "Last province", normal: SWITCHES.last.normal, values: [["out", "Lose it and you are out"], ["stands", "It cannot be attacked: nobody is out"]] },
     { key: "luck", label: "Dice luck", normal: SWITCHES.luck.normal, values: [["fair", "Fair dice, every throw random"], ["bag", "An open bag: each face as often as the others"]] },
     { key: "neutral", label: "Empty land held by", normal: SWITCHES.neutral.normal, values: [[1, "1"], [2, "2"], [3, "3"]] },
   ],
@@ -438,13 +467,14 @@ const T = createTable({
   listing: (T) => { const p = T.match.position, b = boardOf(p); return { head: ["Province", "Whose", "Strong", "Borders"], rows: p.owner.map((o, i) => [nameOf(p, i), o === NONE ? "No one's" : NAMES[o], p.str[i], b.near[i].map((j) => nameOf(p, j)).join(", ")]) }; },
   keys(T, k, e) {
     if (k === "e") $("end").click();
+    else if (k === "l") rollsSheet(T); // p81: every roll of the game
     else if (k === "r" && !$("once").hidden) $("once").click();
     else if ((k === "+" || k === "=" || k === "-") && !$("amount").hidden) $(k === "-" ? "less" : "more").click();
     else if (k === "escape") { source = target = null; T.refresh(); } else if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.id !== "do")) { e.preventDefault(); $("do").click(); }
   },
   more: {
     label: "Lands and dice",
-    body(T) { const p = T.match.position, b = boardOf(p), u = el("ul"), box = el("div"); box.append(el("h3", "Every die thrown"), tally(T), ...(p.bag ? [el("h3", "The bag of throws"), el("p", `Left in the bag: ${p.bag.map((c, f) => `${c} ${FACES[f]}`).join(", ")}; ${p.bag.reduce((n, c) => n + c, 0)} in all. Each die is drawn from it at random, by the game's seed. It starts with ${BAG.each} of each face, and a fresh set goes in when fewer than ${BAG.low} are left.`)] : []), el("h3", "The lands"), u); u.append(...b.lands.map((n, k) => { const s = [0, 1, 2, 3, 4, 5].find((x) => x < p.seats && wholeOf(p, x).includes(k)); return el("li", `${cap(n)}: ${b.sizes[k]} provinces, ${bordersOf(b, k)} on its borders, worth ${bonusOf(b, k)} a turn. ${s === undefined ? "Nobody holds it whole." : `${NAMES[s]} holds it whole.`}`); })); return box; },
+    body(T) { const p = T.match.position, b = boardOf(p), u = el("ul"), box = el("div"); const all = el("button", "Every roll, against fair dice"); all.type = "button"; all.onclick = () => rollsSheet(T); box.append(el("h3", "Every die thrown"), tally(T), all, ...(p.bag ? [el("h3", "The bag of throws"), el("p", `Left in the bag: ${p.bag.map((c, f) => `${c} ${FACES[f]}`).join(", ")}; ${p.bag.reduce((n, c) => n + c, 0)} in all. Each die is drawn from it at random, by the game's seed. It starts with ${BAG.each} of each face, and a fresh set goes in when fewer than ${BAG.low} are left.`)] : []), el("h3", "The lands"), u); u.append(...b.lands.map((n, k) => { const s = [0, 1, 2, 3, 4, 5].find((x) => x < p.seats && wholeOf(p, x).includes(k)); return el("li", `${cap(n)}: ${b.sizes[k]} provinces, ${bordersOf(b, k)} on its borders, worth ${bonusOf(b, k)} a turn. ${s === undefined ? "Nobody holds it whole." : `${NAMES[s]} holds it whole.`}`); })); return box; },
   },
   rules: (_, p) => {
     const r = p?.rule, d = DICE[r?.dice || SWITCHES.dice.normal];
@@ -456,13 +486,16 @@ const T = createTable({
       `You throw a die for each of your strength but one, ${d.a} at most. The defender throws one for each of theirs, ${d.d} at most. Highest meets highest: the lower one loses 1. ${d.tie === "both" ? "If they tie, both lose 1." : "Ties go to the defender."}`,
       ...(p?.points ? [`Scored rounds: from round 2, at the start of your turn you score for what you still hold: 1 for every three provinces, and each whole land's bonus${p.caps ? ", and 2 for each capital" : ""}. After round ${p.rounds} everyone left scores once more. Level on points, the most land wins.`] : []),
       ...(r?.last === "stands" ? ["The last stand: nobody is put out. A player's last province cannot be attacked, so whoever is driven back to one province keeps it, places there each turn and can break out again. Their points stay, and the game runs all its rounds unless someone holds enough of the land."] : []),
-      "Roll once, or roll it out until somebody has won. The chance and the likely cost are shown first; the dice and the losses appear on the map, and Lands and dice in the menu counts every die thrown. When you win, choose exactly how many move in: drag the slider, press - and +, or type the number.",
+      "Roll once, or roll it out until somebody has won. The chance and the likely cost are shown first; the dice and the losses appear on the map. When you win, choose exactly how many move in: drag the slider, press - and +, or type the number.",
+      "Rolls (the button by the dice, L, or Lands and dice in the menu) shows every die thrown: each player's faces against what fair dice give, split into dice thrown attacking, defending and against them, with a plain word on whether the spread is ordinary chance; every throw in order; and the seed's fingerprint, then the seed itself when the game ends. All of it is counted again from the seed and moves, the same in a save, a replay and node tools/rolls.mjs.",
       ...(r?.luck === "bag" ? [`Dice luck, an open bag: every die is drawn from a bag of throws that starts with ${BAG.each} of each face, so over a game each face comes up about as often as the others. What is left in the bag is shown under the dice. When fewer than ${BAG.low} are left, a fresh set of ${6 * BAG.each} goes in. The chances shown are worked out for fair dice, so the bag can shift them a little.`] : []),
       `Take a province in your turn and you draw a card. Three alike, or one of each, can be handed in for more to place. Crowns stand for any. One more for each card that shows a province of yours. With five cards you must hand in a set.${r?.last === "stands" ? "" : ` Put a player out and you take theirs${r?.spoils === "wait" ? "" : "; if that makes five or more, hand in at once and place what they bring"}.`}`,
       ...EXPANSIONS.filter((x) => !p || (x === "forts" ? p.forts : x === "leaders" ? p.leaders : x === "capitals" ? p.caps : x === "secrets" ? p.goals : p.event !== undefined)).map((x) => `${NICE[x][0]}: ${NICE[x][1]}`),
+      "The leader, marked with a crown beside the name, is the player with the most provinces once that is at least 40% of the land or half again the next player's. The bots weigh attacks on the leader more, and a bot beside the leader neither finishes off nor picks on a much weaker player.",
+      `No gifts: no move hands strength, land or cards to another player by choice.${r?.last === "stands" ? "" : " Cards pass only when a player is put out."}`,
       `A soldier is 1 to 4, a horse 5 to 9, a gun 10 or more. ${wording().zoom}`,
       `${r?.order === "rotate" ? "Whoever moves first changes every round." : "The same order every round."}${r?.opening === "lean" && p.seats === 2 ? " The first player places a third of its strength on its first turn." : r?.opening === "grade" ? " In round 1 each player places a share by its place in the order: the last places it all." : r?.opening === "truce" ? " Nobody attacks in round 1." : ""}`,
-      "Keys: Tab and arrows choose, Enter acts, R rolls once, + and - change how many, E ends the turn, Escape lets go, U takes back.",
+      "Keys: Tab and arrows choose, Enter acts, R rolls once, + and - change how many, E ends the turn, L shows the rolls, Escape lets go, U takes back.",
     ];
   },
 });

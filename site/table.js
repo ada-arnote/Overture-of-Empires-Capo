@@ -188,6 +188,8 @@ const closeSheet = () => { if ($("sheet").open) $("sheet").close(); };
  *    quiet(T, event): that event's line goes to the log only, with no pop-up; p68: keeps(T, event): "Since your last turn" keeps that
  *    event's line whoever it names (a bot's turn in one line that says "you"); landing(T): where the keyboard goes in a panel
  *    that has lost it (a card of the game's own), before the first choice or the main button.
+ * p81: markOf(p, seat): a mark beside a seat's name in the seat cards and the turn banner, as { node, say } (say: its words, for
+ *    the card's tooltip), or null.
  */
 export function createTable(G) {
   $("broken")?.remove();
@@ -490,8 +492,9 @@ export function createTable(G) {
       const c = G.cellsOf(p, s), out = G.outOf ? G.outOf(p, s) : !c, li = el("li", undefined, `seat${s === T.match.turn ? " now" : ""}${out ? " out" : ""}`), dl = el("dl");
       const figures = [[G.unit || "Land", G.landText ? G.landText(c, goal) : innerWidth > 820 || seats < 3 ? `${c}/${goal}` : c], ...G.stats(p, s)], kind = T.kinds[s] === "you" && T.solo() ? "You" : WORDS[T.kinds[s]];
       for (const [k, v] of figures) { const d = el("div"); d.append(el("dt", k), el("dd", String(v))); dl.append(d); }
-      li.append(sign(s), el("b", NAMES[s]), el("small", kind), dl);
-      li.title = [`${NAMES[s]}${kind ? `, ${kind}` : ""}`, ...figures.map(([k, v]) => `${k}: ${v}`)].join("\n"); // every figure, for a card too narrow to show them all (p63)
+      const mark = G.markOf?.(p, s); // p81: a mark beside the name, such as Brass and Banners' leader: { node, say }
+      li.append(sign(s), el("b", NAMES[s]), ...(mark ? [mark.node] : []), el("small", kind), dl);
+      li.title = [`${NAMES[s]}${kind ? `, ${kind}` : ""}${mark ? `, ${mark.say}` : ""}`, ...figures.map(([k, v]) => `${k}: ${v}`)].join("\n"); // every figure, for a card too narrow to show them all (p63)
       li.style.setProperty("--seat", `rgb(${RGB[s]})`);
       if (s === T.match.turn) li.setAttribute("aria-current", "true");
       return li;
@@ -523,7 +526,8 @@ export function createTable(G) {
     say.textContent = `${T.solo() ? "Your turn" : `${NAMES[s]}, your turn`}. Round ${p.round}.`;
     sfx("turn");
     if (settings.speed !== "normal") return;
-    banner.replaceChildren(sign(s), el("small", "Your turn"), el("b", NAMES[s]), el("span", `Round ${p.round}`));
+    const mark = G.markOf?.(p, s); // p81: the same mark in the turn banner
+    banner.replaceChildren(sign(s), el("small", "Your turn"), el("b", NAMES[s]), ...(mark ? [mark.node] : []), el("span", `Round ${p.round}`));
     banner.style.setProperty("--seat", `rgb(${RGB[s]})`);
     banner.classList.remove("go");
     banner.hidden = false;
