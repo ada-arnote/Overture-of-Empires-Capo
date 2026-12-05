@@ -9,7 +9,10 @@
 // (beats.js) as colour.
 import { hash32 } from "./line.js";
 import { monthsApart, treatyName } from "./relations.js";
-import { BEATS } from "./beats.js";
+import { BEATS, beatWords } from "./beats.js";
+import { byTier, inEra, voiceOf } from "./voice.js";
+// story rules 13 (lane A, docs/plans/rules13-api.md): pushes, held land, terms and peace in words (warwords.js)
+import { cededSentence, offerSentence, peaceSentence, postureSentence, pushSentence } from "./warwords.js";
 import { fillProse, placeName, theName } from "./names.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -67,6 +70,11 @@ const T = {
   calm: ["Nothing troubled {me} this {span}.", "At home the {span} passes quietly.", "For {me} the {span} is an easy one."],
   quiet: ["A quiet {span}: no army marched and nothing was signed.", "The {span} passes without a war begun or a treaty signed.", "Little to report this {span}; the borders stand where they stood."],
 };
+// the cases a world before the papers tells otherwise (voice.js "old" tier): no shots fired before the gun
+const OLD_T = {
+  incident: ["Riders from {a} cross into {p} and blood is drawn. {me} must protest or let it pass.", "A border clash at {p}: men of {a} fall on a frontier watch. The answer is {me}'s to give."],
+  white: ["Worn out, {a} and {b} stop fighting: a white peace, each keeping the land it holds.", "{a} and {b} have fought each other to a standstill, and the swords are sheathed."],
+};
 // a line with no case of its own, in plain words: the receipt's text after the country's name
 const GAUGE = /^its (stability|treasury|mandate) (rises|falls) to ([a-z ]+?) \((.+)\)$/;
 // why a gauge moved, after its new word: "after a year of trade", "as time passes"
@@ -80,7 +88,7 @@ function plain(raw, rest) {
   if (/^(?:the |unrest |an? )/.test(t)) return `In ${theName(raw)}, ${t}.`;
   return `${name} ${t}.`;
 }
-const ORDER = ["over", "met", "fell", "formed", "war", "clean", "costly", "failed", "peace", "white", "asks", "yield", "refuse", "bloc", "treaty", "broke", "pact", "tribute", "gave", "no", "plain"];
+const ORDER = ["over", "met", "fell", "formed", "war", "clean", "costly", "failed", "peace", "white", "ceded", "asks", "yield", "refuse", "bloc", "treaty", "broke", "pact", "tribute", "gave", "no", "plain"];
 
 /**
  * A turn as prose. g: the game (its seed and player); entry: the turn's log entry; geo: name(code), place(id).
@@ -88,8 +96,9 @@ const ORDER = ["over", "met", "fell", "formed", "war", "clean", "costly", "faile
  */
 export function gazette(g, entry, geo) {
   const me = g.player, name = (c) => (c ? geo.name(c) || c : ""), place = (id) => placeName(geo.place?.(id)?.name) || id || "the border", rec = entry.receipt || [];
-  const draw = (set, label) => set[hash32(g.seed, `gazette:${entry.turn}:${entry.branch || 0}:${label}`) % set.length];
-  const fill = (key, v, label) => cap(fillProse(draw(T[key], `${key}:${label}`), v, ["a", "b", "me"]));
+  const draw = (set, label) => set[hash32(g.seed, `gazette:${entry.turn}:${entry.branch || 0}:${label}`) % set.length], voice = voiceOf(g);
+  // each case in the game's era voice: its own old telling where it has one, and every sentence read into the era
+  const fill = (key, v, label) => cap(fillProse(draw(byTier(voice, { new: T[key], old: OLD_T[key] || T[key] }), `${key}:${label}`), v, ["a", "b", "me"]));
   // what a treaty of the player's changes, in a clause: the numbers are on the country's sheet
   const means = (k) => (k === "trade" ? " Trade lets the treasury fill further." : ` Each will fight if the other is attacked, and may call the other to its wars.`);
   const items = [], span = spanWord(entry.from, entry.to);
@@ -101,7 +110,7 @@ export function gazette(g, entry, geo) {
     if (x.over) return add("over", {}, true);
     // rules version 7: an event card opened or answered, and lives at court (events.js, lives.js)
     if (x.event) return items.push({ key: x.event.how === "open" ? "card" : "answer", home: true, v: { id: x.event.id, me: name(me) }, text: x.event.said });
-    if (kind === "policy") return items.push({ key: "plain", home: true, text: `The government chose to ${b}.` }); // rules version 8: a policy at home (typed.js)
+    if (kind === "policy") return items.push({ key: "plain", home: true, text: `${cap(voice.gov)} chose to ${b}.` }); // rules version 8: a policy at home (typed.js)
     if (x.court) return items.push({ key: "court", home: true, v: { me: name(me), who: x.court[1], seat: x.court[2], age: x.court[3], how: x.court[0] }, text: fill(x.court[0], { who: x.court[1], seat: x.court[2], age: x.court[3] }, i) });
     if (x.met) return add("met", { k: (x.text.match(/"([^"]+)"/) || [])[1] || "its goal" }, true);
     if (x.press === "incident") return add("incident", { a: name(who), p: place(x.at) }, true);
@@ -110,6 +119,14 @@ export function gazette(g, entry, geo) {
     if (x.incident) return add(x.incident[0], { a: name(x.incident[1]), p: place(x.at) }, true);
     if (x.call) return add(x.call[0] === "asks" ? "call" : x.call[0], { a: name(x.call[1]), b: name(x.call[2]) }, true);
     if (x.offer === "due") return add("due", { a: name(who) }, true);
+    // story rules 13: a peace offered with its terms, a posture ordered, a push or an attack that holds land, a peace
+    // by terms and land ceded by it, each told by warwords.js; lines without these tags keep the words below
+    const pick = (set, label) => draw(set, `${label}:${i}`);
+    if (x.offer === "peace" && Array.isArray(x.terms)) return items.push({ key: "offer", home: true, v: { me: name(me), a: name(x.country || who), k: "peace" }, text: offerSentence(g, geo, { ...x, country: x.country || who }) });
+    if (x.verb === "POSTURE" && x.front) { const t = mine && x.front[0] === me ? postureSentence(g, geo, x) : ""; return t ? items.push({ key: "plain", home: true, text: t }) : null; }
+    { const t = pushSentence(g, geo, x, pick); if (t) { const band = x.check.band === "failed" ? "failed" : "clean"; return items.push({ key: band, home: mine, v: { me: name(me), a: name(who || x.push?.[0]), b: name(x.held?.of || b || x.push?.[1]), p: place(x.at) }, text: t }); } }
+    if (kind === "peace" && x.peace) return items.push({ key: x.peace.how === "white" ? "white" : "peace", home: mine, v: { me: name(me), a: name(a), b: name(b) }, text: peaceSentence(g, geo, x, pick) });
+    if (kind === "ceded") return items.push({ key: "ceded", home: mine, v: { me: name(me), a: name(b), b: name(a) }, text: cededSentence(g, geo, x) });
     if (x.offer) return add("offer", { a: name(who), k: x.offer === "peace" ? "peace" : x.offer === "pact" ? "a pact of non-aggression" : treatyName(x.offer) }, true);
     if (!x.ok && kind === "no") return add("no", { a: name(a), b: name(b), k: treatyName(n) });
     if (!x.ok && x.verb === "PEACE" && /, which refuses/.test(x.text)) return add("nopeace", { a: name(who), b: (x.text.match(/^[^:]+: asks (.+?) for peace/) || [])[1] || "its enemy" });
@@ -138,11 +155,13 @@ export function gazette(g, entry, geo) {
     if (!m || !who || /played again after a take-back/.test(x.text)) return null;
     return items.push({ key: /^(?:warms to you|cools toward you|resigns from your council|leaks your plans)/.test(m[2]) ? "court" : "plain", home: mine, v: { who: m[1] }, text: plain(m[1], m[2]) });
   });
+  // the last word is the era's: a card's or a receipt's modern phrase is read into the game's age ("the papers" are its criers)
+  for (const x of items) x.text = inEra(voice, x.text);
   const rank = (x) => { const k = ORDER.indexOf(x.key); return k < 0 ? ORDER.length : k; };
   const home = items.filter((x) => x.home).map((x) => x.text), far = items.filter((x) => !x.home).sort((x, y) => rank(x) - rank(y)), abroad = far.slice(0, 7).map((x) => x.text);
-  const beat = (g.beats || []).find(([, t]) => t === entry.turn), told = beat && (BEATS.find(([id]) => id === beat[0])?.[2] || (g.script || []).find((s) => s.id === beat[0])?.text), colour = told && !/\bplayer\b/.test(told) ? told : "";
+  const beat = (g.beats || []).find(([, t]) => t === entry.turn), told = beat && (beatWords(g, BEATS.find(([id]) => id === beat[0])) || (g.script || []).find((s) => s.id === beat[0])?.text), colour = told && !/\bplayer\b/.test(told) ? told : "";
   // a quiet turn at home says so, unless the turn's beat brings something: then the beat leads, and "nothing troubled" is not said beside it
-  if (colour && home.length < 3) home.push(`${cap(colour.replace(/[.!?]$/, ""))}.`);
+  if (colour && home.length < 3) home.push(inEra(voice, `${cap(colour.replace(/[.!?]$/, ""))}.`));
   else if (!home.length) home.push(fill(abroad.length ? "calm" : "quiet", { span, me: name(me) }, "quiet"));
   const front = items.filter((x) => ["clean", "costly", "failed"].includes(x.key)).map((x) => x.text);
   return { lead: (home[0] || abroad[0]).slice(0, 200), home, abroad, more: far.length - abroad.length, span, front, items, colour };

@@ -137,7 +137,10 @@ test("aid, a third country, praise, insults, apologies, aims and news are each a
 // ---- the era voice (plan 2.4, started) ----
 test("the era voice: a year picks a profile; 912 has no gazette, budget or cartoonist; today's voice gives today's papers", () => {
   assert.deepEqual(["0300-01-01", "0912-06-01", "1700-01-01", "1900-01-01", "2026-12-01"].map((d) => voiceFor(d).era), ["ancient", "medieval", "early", "industrial", "modern"]);
-  assert.equal(voiceFor("2026-12-01", { invented: true }).era, "fable");
+  // an invented world speaks by its setting's year (The Vacant Throne, 912), and by the fable profile with none
+  assert.equal(voiceFor("0912-03-01", { invented: true }).era, "medieval");
+  assert.equal(voiceFor("", { invented: true }).era, "fable");
+  assert.equal(voiceFor("1847-02-01").era, "industrial", "an age of steam speaks of its railways");
   for (const era of ERAS) {
     const v = era === "fable" ? voiceFor("", { invented: true }) : voiceFor({ ancient: "0300", medieval: "0912", early: "1700", industrial: "1900", modern: "2026" }[era]);
     assert.equal(v.sources.length, 4); for (const s of v.sources) assert.equal(s.length, 3);
@@ -147,8 +150,8 @@ test("the era voice: a year picks a profile; 912 has no gazette, budget or carto
     assert.deepEqual(outOfEra(v, own), [], `${era} says what it forbids`);
   }
   const old = voiceFor("0912-06-01");
-  assert.deepEqual(outOfEra(old, "The National Gazette's cartoonists mock the new department's budget."), ["department", "budget", "cartoonist", "gazette"]);
-  for (const w of ["department", "budget", "cartoonist", "minister", "parliament", "railway", "radio"]) assert.ok(old.forbid.includes(w), w);
+  assert.deepEqual(outOfEra(old, "The National Gazette's cartoonists mock the new department's budget.").sort(), ["budget", "cartoonist", "department", "gazette", "national"]);
+  for (const w of ["department", "budget", "cartoonists", "ministers", "parliament", "railway", "radio"]) assert.equal(outOfEra(old, w).length, 1, w);
   const g = game("voice-1"), G = geoOf(g);
   assert.deepEqual(sourcesFor(g.seed, voiceFor(g.date), "Peru"), papers(g, G), "the modern voice draws the same four papers as today");
   assert.ok(!sourcesFor(g.seed, old).some(([n]) => /gazette|press|journal|herald\b/i.test(n)));
