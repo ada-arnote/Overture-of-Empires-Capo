@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fgdCK0toBnasLgxuhQCFJfzVjyy5VtdqMPbFl4u4BI4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-l6/v3O6taqFL2g1nZuIlOpHhlaWLY1F0GHegAlZRRfU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5892,16 +5892,113 @@ const VOICES = [
   ["blunt", /\b(blunt|outspoken)\b/i],
 ];
 const voiceOf = (m) => VOICES.find(([, re]) => re.test(m.traits || ""))?.[0] || "plain";
-// what each voice adds after its reason: [when sure, when torn]
+// what each voice adds after its reason, by the kind of choice it backs (plan 2.5): {kind: [[sure, sure], torn]}.
+// The kind comes from the choice (kindOf), so a line about acting never follows a choice to wait, nor one about
+// spending a choice to save. Words only: nothing here is kept in state but as said.
 const AFTER = {
-  bold: [["Waiting has never won anything.", "Nobody ever governed well by waiting to be sure.", "Act now, and let the others catch up."], ["Better to choose badly than not at all.", "Pick one and stand by it."]],
-  proud: [["The country's name is at stake, and I will not see it cheapened.", "I have served long enough to know what is owed to us.", "Others may bend; we should not."], ["I do not like any of these, but I like weakness less.", "None of this is worthy of us, but this is the least unworthy."]],
-  careful: [["I have read the papers twice, and they say the same thing both times.", "A small cost now spares a larger one later.", "Let us not do anything we cannot undo."], ["I would sleep on it, if we had the night.", "There is no safe road here, only a less dangerous one."]],
-  sharp: [["The arithmetic is not complicated.", "Everyone else at this table knows it too; they are only slower to say so.", "It is the only choice that does not cost us twice."], ["None of these is clever. This one is merely less foolish.", "Ask me again when we know more, and I will have something wiser to say."]],
-  warm: [["People will remember how we treated them.", "There is a kinder road here, and it is also the wiser one.", "I have spoken to the people who will live with this, and they would thank us."], ["Whatever we do, let us explain it to people plainly.", "I wish there were a gentler choice."]],
-  blunt: [["That is all there is to it.", "I will not dress it up.", "Anyone who tells you otherwise wants something from you."], ["None of these is good. This is the least bad.", "I do not like it, and I will say so in the minutes."]],
-  plain: [["That is my advice.", "I see no better road.", "It is what I would do in your place."], ["It is a close thing.", "I could be persuaded otherwise."]],
+  bold: {
+    act: [["Waiting has never won anything.", "Act now, and let the others catch up."], "Better to choose badly than not at all."],
+    wait: [["It galls me, but this is not the fight to pick.", "Save our strength for a day that matters."], "I hate to sit still, but I see nothing here worth the charge."],
+    spend: [["Money is for spending, and this is worth it.", "A full treasury never won anything by sitting in a vault."], "It costs too much, but we can find more."],
+    save: [["Keep the money for something worth doing.", "Coin in hand is a weapon; let us not throw it away."], "I would rather spend it on something bolder, but keep it for now."],
+    yield: [["Give a little now, and take it back with interest later.", "Let them have this; we will choose the next fight."], "It sticks in my throat, but I would give way."],
+    refuse: [["Let them do their worst; we will not bow.", "Give an inch here and they will want the rest."], "Standing firm may cost us, but I would stand."],
+    fight: [["Strike first, and strike hard.", "They chose this. Let us finish it."], "War is a poor road, but the others are worse."],
+    peace: [["Even I can see there is nothing to win here.", "Make friends now, and fight later on better ground."], "It is not my road, but I would take it."],
+  },
+  proud: {
+    act: [["A country that does nothing is soon told what to do.", "Let it be said that we moved first."], "None of this is worthy of us, but standing still is worse."],
+    wait: [["We need not answer every noise at our door.", "It is beneath us to jump at this."], "I would rather act, but not on these terms."],
+    spend: [["We are not so poor that we must count every coin over this.", "Let no one say we were too mean to pay what was owed."], "I resent the cost, but our name is worth more."],
+    save: [["We do not pay for what we can do without.", "Our treasury is not a purse for every hand held out."], "It is a mean choice, but not an unworthy one."],
+    yield: [["Give them this, and lose nothing that matters.", "A great country can afford to be generous."], "I hate to bend, but better to bend than to break."],
+    refuse: [["Others may bend; we should not.", "We were not made to take this quietly."], "None of the roads is pleasant, but bowing is the worst of them."],
+    fight: [["The country's name is at stake, and I will not see it cheapened.", "We were not made to be pushed."], "I take no joy in it, but our honour asks it."],
+    peace: [["A strong country can afford a kind word.", "Peace on our terms is no shame."], "I would rather we were feared, but friends will do."],
+  },
+  careful: {
+    act: [["Here, doing nothing is the greater risk.", "We have weighed it; now it must be done, and done properly."], "I would rather wait, but I do not think we can."],
+    wait: [["Let us not do anything we cannot undo.", "Patience costs nothing here, and haste would."], "I would sleep on it, if we had the night."],
+    spend: [["A small cost now spares a larger one later.", "It is dear, but cheaper than what comes if we do not pay."], "I do not like the price, and I like the other roads less."],
+    save: [["Every coin we keep is a coin we will need.", "The treasury is thinner than anyone at this table thinks."], "Saving is not always wise, but here it is the safer road."],
+    yield: [["A little given now spares a great deal later.", "Let them have it; it buys us quiet."], "Giving way has its own dangers, but fewer."],
+    refuse: [["Once we give way, they will never stop pushing.", "Better a firm line drawn now than a fight later."], "Standing firm has its risks, but giving way has more."],
+    fight: [["I do not reach for arms lightly, and I reach for them now.", "If it must be war, let it be soon, while we are ready."], "I would avoid war if I could see a way; I cannot."],
+    peace: [["A friend abroad is worth two armies.", "Every quarrel we avoid is one we cannot lose."], "Peace may not last, but it is worth trying."],
+  },
+  sharp: {
+    act: [["Every day we leave it, the price goes up.", "The others will move if we do not; better it is us."], "It is not clever, but it is less foolish than sitting still."],
+    wait: [["Doing nothing is the cheapest thing on offer, and the cleverest.", "Let the others make the first mistake."], "Ask me again when we know more, and I will have something wiser to say."],
+    spend: [["It costs us once now, or twice later.", "It is the only choice that does not cost us twice."], "It is dear. Let us at least get our money's worth."],
+    save: [["The arithmetic is not complicated.", "Anyone can spend; it takes sense to keep."], "It saves little, but little is something."],
+    yield: [["Give them what they want, and let them owe us for it.", "Concede the small thing; it makes the large one easier."], "It is not a good bargain, but it is the best on the table."],
+    refuse: [["They are testing us, and we should not fail the test.", "They need this quarrel less than we do; let them feel it."], "It is not clever to quarrel, only less foolish than giving way."],
+    fight: [["They are weaker than they look, and we are stronger than they think.", "Better a short war now than a long one later."], "War is a costly answer, but it is an answer."],
+    peace: [["Friends cost less than enemies, and pay better.", "Make peace now; it will be dearer later."], "It may not hold, but it costs little to try."],
+  },
+  warm: {
+    act: [["People are waiting to see us do something; let us not disappoint them.", "It will be hard on some, and I will see them looked after, but it must be done."], "I wish there were a gentler way to do it."],
+    wait: [["Nobody is hurt by waiting, and someone would be hurt by the rest.", "Give it time; tempers cool."], "I do not like leaving it, but I like the other roads less."],
+    spend: [["Money spent on people is never wasted.", "It is a fair price for what it buys us."], "I wish it were cheaper, but people need it."],
+    save: [["We must keep something by for the hard years.", "A careful hand now is a kind one later."], "I would spend it if I could, but we cannot."],
+    yield: [["Meet them halfway; they will remember it.", "Generosity is the cheapest way to make a friend."], "I would give way, and hope it is remembered kindly."],
+    refuse: [["We can stand firm and still be fair.", "Our people expect us to stand up for them."], "I would stand firm, but leave a door open."],
+    fight: [["I hate it, but our people must be defended.", "There are things worth fighting for, and this is one."], "I wish there were another way. I do not see one."],
+    peace: [["People will remember how we treated them.", "There is a kinder road here, and it is also the wiser one."], "Let us at least try to be friends."],
+  },
+  blunt: {
+    act: [["Stop talking and do it.", "It needs doing. That is all there is to it."], "It is a poor choice, but standing still is poorer."],
+    wait: [["Leave it alone.", "It is not worth our trouble. Let it pass."], "I would rather do nothing than do this badly."],
+    spend: [["Pay it and be done.", "It costs what it costs. I will not dress it up."], "Too dear, but I would pay."],
+    save: [["We cannot afford the rest. That is all.", "Keep the money."], "Nobody will like it, but the money is not there."],
+    yield: [["Give them it. It is not worth a quarrel.", "Let them have it and move on."], "I do not like giving in, but I like the quarrel less."],
+    refuse: [["No. And they know why.", "Stand firm, and say it to their face."], "Stand firm, though it will cost us."],
+    fight: [["Fight. The talking is done.", "We fight. Anyone who tells you otherwise wants something from you."], "War, then. I will not pretend it is good."],
+    peace: [["Shake hands and get on with it.", "Enough quarrelling. Make it up."], "It may not last. Do it anyway."],
+  },
+  plain: {
+    act: [["Something must be done, and this is it.", "I would act, and soon."], "It is a close thing, but I would act."],
+    wait: [["I would wait and see.", "There is no need to move yet."], "It is a close thing; I lean to waiting."],
+    spend: [["The cost is worth it.", "I would pay."], "It is dear, but I would pay."],
+    save: [["I would keep the money.", "Better to save it."], "It is close, but I would save."],
+    yield: [["I would give way on this.", "Let them have it."], "It is close, but I would give way."],
+    refuse: [["I would stand firm.", "We should not give way."], "It is close, but I would stand firm."],
+    fight: [["I would fight.", "It has come to arms, I think."], "It is close, but I would fight."],
+    peace: [["I would make friends where we can.", "Peace is the better road."], "It is close, but I would seek peace."],
+  },
 };
+// a question with no topic in it: words that back nothing in particular, by voice
+const GENERAL = {
+  bold: "Pick one and stand by it.", proud: "Whatever we do, let us do it as ourselves.", careful: "There is no safe road here, only a less dangerous one.",
+  sharp: "None of these is clever yet. Tell me more.", warm: "Whatever we do, let us explain it to people plainly.", blunt: "Ask me something I can answer.", plain: "I could be persuaded either way.",
+};
+/** The eight kinds of choice a quote can follow. */
+const KINDS = ["act", "wait", "spend", "save", "yield", "refuse", "fight", "peace"];
+/** The other side of each kind: what an adviser against a course of action backs instead. */
+const OPPOSITE = { act: "wait", wait: "act", spend: "save", save: "spend", yield: "refuse", refuse: "yield", fight: "peace", peace: "fight" };
+/**
+ * The kind of a card choice, from what it does: a war order is "fight"; a gamble is "act"; a choice worded as a
+ * refusal ("Decline...", "Rebuff...") is "refuse"; the idle choice is "wait"; then standing up to someone (relations
+ * lost with anyone but a partner, a cause, an incident, a demand) is "refuse"; relations bought with money "yield";
+ * relations won "peace"; money spent "spend"; money kept "save"; quiet at home bought with standing "yield"; and
+ * anything else that does something "act".
+ */
+function kindOf(x) {
+  if (!x) return "act";
+  const f = (x.risk ? x.win : x.fx) || {}, rel = sum(f.rel), cross = Object.entries(f.rel || {}).some(([k, v]) => v < 0 && k !== "ally");
+  if (f.war) return "fight";
+  if (x.risk) return "act";
+  if (/^(refuse|reject|deny|decline|rebuff|turn \S+ (down|away))\b/i.test(x.label || "")) return "refuse";
+  if (x.idle || !Object.keys(f).length) return "wait";
+  if (f.cause || f.incident || f.demand || cross) return "refuse";
+  if (rel > 0) return (f.t || 0) < 0 ? "yield" : "peace";
+  if ((f.t || 0) < 0) return "spend";
+  if ((f.t || 0) > 0) return "save";
+  if ((f.s || 0) > 0 && (f.m || 0) < 0) return "yield";
+  return "act";
+}
+/** What a voice says after its reason for a kind of choice: the sure lines, or the torn one. */
+const quotesFor = (voice, kind, torn = false) => { const [sure, t] = (AFTER[voice] || AFTER.plain)[kind] || AFTER.plain.act; return torn ? [t] : sure; };
 // how one adviser answers another who backs a different choice, by voice: {them} the other's name, {what} their choice, {why} the reason against
 const REPLY = {
   bold: ["{them} would have us {what}, but {why}. We did not come here to flinch.", "With respect, {them} is too cautious: {why}."],
@@ -5945,12 +6042,12 @@ function cardViews(g, geo) {
     const word = WORD(top.w.score - (scored[1]?.w.score ?? 0) >= 2 ? 1 : top.w.score < 0 ? -1 : 0);
     const why = top.w.self ? "" : top.w.bold ? ": fortune favours the bold, they say" : top.w.care ? `${top.w.sign > 0 ? ": " : ", though "}${pickOf(g, `view:${ev.id}:${seat}`, REASON[top.w.care][top.w.sign > 0 ? 0 : 1])}` : `: ${pickOf(g, `view:${ev.id}:${seat}`, word === "favourable" ? ["it does the least harm", "it is the safest road", "it leaves the fewest loose ends"] : ["it does the least harm", "nothing here touches what they care for", "they see no better road, and say so"])}`;
     const label = seatWord(g, seat);
-    const voice = voiceOf(m), pool = AFTER[voice][word === "unclear" ? 1 : 0], more = [0, 1, 2].map((i) => pool[(hash32(g.seed, `voice:${ev.id}:${seat}`) + i) % pool.length]).find((q) => !used.has(q)) || pool[0];
+    const voice = voiceOf(m), kind = kindOf(c.choices[top.x.k]), pool = quotesFor(voice, kind, word === "unclear"), more = [0, 1, 2].map((i) => pool[(hash32(g.seed, `voice:${ev.id}:${seat}`) + i) % pool.length]).find((q) => !used.has(q)) || pool[0];
     used.add(more);
     const third = top.w.self ? " It is their own name on the line, and they know it." : m.favour <= -2 ? " They do not look at you while they say it." : m.favour >= 2 ? " They add that they trust you to choose well." : "";
     // the full words of the choice (rules version 9): an adviser quoted alone names what they would do
     const say = top.x.full || top.x.label;
-    return { seat, name: m.name, k: top.x.k, label: top.x.label, full: say, word, care: top.w.care, voice, text: `${m.name}, your ${label}, ${top.w.self || say.includes(m.name) ? `backs "${say}"` : `would ${lower(say)}`}${why}${m.favour <= -2 ? ", though they say it coldly" : ""}.${third} In their words: "${more}"` };
+    return { seat, name: m.name, k: top.x.k, label: top.x.label, full: say, word, care: top.w.care, voice, kind, text: `${m.name}, your ${label}, ${top.w.self || say.includes(m.name) ? `backs "${say}"` : `would ${lower(say)}`}${why}${m.favour <= -2 ? ", though they say it coldly" : ""}.${third} In their words: "${more}"` };
   }).filter(Boolean);
 }
 const lower = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
@@ -5982,14 +6079,15 @@ function cardDebate(g, geo) {
   return out;
 }
 
-// topics a question in the player's own words may be about, and what they would do to the things advisers care for
+// topics a question in the player's own words may be about, what they would do to the things advisers care for, and
+// the kind of choice it is (kindOf): an adviser for it speaks to that kind, one against it to the other side
 const TOPICS = [
-  [/\b(war|attack|invade|march|army|troops|fight|strike at)\b/i, { m: 1, t: -1, rel: { x: -1 }, cause: 1 }, "war"],
-  [/\b(peace|truce|ceasefire|end the war|negotiat\w*|talks?)\b/i, { s: 1, m: -1, rel: { x: 1 } }, "peace"],
-  [/\b(treaty|alliance|ally|trade|pact|friend\w*)\b/i, { t: 1, rel: { x: 1 } }, "a treaty"],
-  [/\b(tax\w*|spend\w*|money|budget|loan|debt|schools?|hospitals?|roads?|build\w*)\b/i, { t: -1, s: 1 }, "spending"],
-  [/\b(unrest|riot\w*|protest\w*|rebels?|police|crack ?down|streets?|order)\b/i, { s: 1, m: -1 }, "order at home"],
-  [/\b(dismiss|replace|sack|appoint|council|minister|court|succession|heir)\b/i, { m: 1, s: -1 }, "the court"],
+  [/\b(war|attack|invade|march|army|troops|fight|strike at)\b/i, { m: 1, t: -1, rel: { x: -1 }, cause: 1 }, "war", "fight"],
+  [/\b(peace|truce|ceasefire|end the war|negotiat\w*|talks?)\b/i, { s: 1, m: -1, rel: { x: 1 } }, "peace", "peace"],
+  [/\b(treaty|alliance|ally|trade|pact|friend\w*)\b/i, { t: 1, rel: { x: 1 } }, "a treaty", "peace"],
+  [/\b(tax\w*|spend\w*|money|budget|loan|debt|schools?|hospitals?|roads?|build\w*)\b/i, { t: -1, s: 1 }, "spending", "spend"],
+  [/\b(unrest|riot\w*|protest\w*|rebels?|police|crack ?down|streets?|order)\b/i, { s: 1, m: -1 }, "order at home", "act"],
+  [/\b(dismiss|replace|sack|appoint|council|minister|court|succession|heir)\b/i, { m: 1, s: -1 }, "the court", "act"],
 ];
 const SAYS = {
   favourable: ["{name} is for it: {why}.", "{name} would go ahead: {why}."],
@@ -6008,7 +6106,7 @@ function rulesAsk(g, geo, members, question) {
     const fx = topic ? topic[1] : { s: 0 }, cares = caresOf(g, seat, m), parts = cares.map((k) => [k, WEIGH[k](fx)]), score = parts.reduce((n, [, v]) => n + v, 0) + (topic?.[2] === "war" ? (BOLD.test(m.traits) ? 1 : CAREFUL.test(m.traits) ? -1 : 0) : 0);
     const lead = parts.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0], word = WORD(score);
     const why = lead && lead[1] ? pickOf(g, `ask:${g.turn}:${seat}:${question}`, REASON[lead[0]][lead[1] > 0 ? 0 : 1]) : `they care for ${CARES[cares[0]][0]}, and ${topic ? `${topic[2]} touches it little` : "the question does not touch it"}`;
-    const more = pickOf(g, `sayv:${g.turn}:${seat}:${question}`, AFTER[voiceOf(m)][word === "unclear" ? 1 : 0]);
+    const kind = topic && (word === "against" ? OPPOSITE[topic[3]] : topic[3]), more = kind ? pickOf(g, `sayv:${g.turn}:${seat}:${question}`, quotesFor(voiceOf(m), kind, word === "unclear")) : GENERAL[voiceOf(m)];
     return { seat, name: m.name, word, text: `${pickOf(g, `say:${g.turn}:${seat}:${question}`, SAYS[word]).replace("{name}", m.name).replace("{why}", why)} In their words: "${more}"` };
   });
 }
@@ -6055,7 +6153,7 @@ function settleLives(g, to, geo) {
 /** The clock of lives from a save. */
 const keepLives = (s) => ({ lives: /^\d{4}-\d{2}-\d{2}$/.test(s.lives?.at || "") ? { at: s.lives.at } : undefined });
 
-$x.LIFE = LIFE; $x.ageOf = ageOf; $x.rulesCouncil = rulesCouncil; $x.voiceOf = voiceOf; $x.cardViews = cardViews; $x.seatWord = seatWord; $x.cardDebate = cardDebate; $x.rulesAsk = rulesAsk; $x.rulesAnswers = rulesAnswers; $x.settleLives = settleLives; $x.keepLives = keepLives;
+$x.LIFE = LIFE; $x.ageOf = ageOf; $x.rulesCouncil = rulesCouncil; $x.voiceOf = voiceOf; $x.KINDS = KINDS; $x.kindOf = kindOf; $x.quotesFor = quotesFor; $x.cardViews = cardViews; $x.seatWord = seatWord; $x.cardDebate = cardDebate; $x.rulesAsk = rulesAsk; $x.rulesAnswers = rulesAnswers; $x.settleLives = settleLives; $x.keepLives = keepLives;
 return $x; })({});
 $m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -6071,7 +6169,7 @@ const { gazette } = $m[20];
 const { papers } = $m[21];
 const { gaugeOf, gaugeWord } = $m[4];
 const { cardOf, fillCard, fullOf } = $m[30];
-const { relOf } = $m[5];
+const { monthsApart, relOf } = $m[5];
 const { warsOf } = $m[2];
 const { treatyName } = $m[5];
 
@@ -6173,15 +6271,20 @@ const titleOf = (g, entry, geo, item) => { const r = (entry.receipt || []).find(
 
 // ---- how an answer turned out (rules version 9; judged against the trend from rules version 10) ----
 const GS = ["s", "t", "m"];
-/** The player's three gauges, as kept on each turn's entry when it closes (rules version 10), or null for an older turn. */
-const snapOf = (g, turn) => { const t = (g.log || []).find((x) => x.turn === turn && Array.isArray(x.gs)); return t ? t.gs : null; };
+/**
+ * When the papers judge an answer, in months from the end of the turn it was given to the end of the turn that judges
+ * it (from, to), and how far back before it the trend it came into is read (trend). Counted in months, not turns, since
+ * cards come by the calendar month: a one-month turn and a three-month turn judge alike.
+ */
+const JUDGE = { from: 2, to: 6, trend: 3 };
+const dated = (t) => /^\d{4}-\d{2}-\d{2}$/.test(t?.to || "") && /^\d{4}-\d{2}-\d{2}$/.test(t?.from || "");
 /**
  * After a turn closes (turn.js), once its gauges have moved: the player's gauges are kept on the entry (entry.gs), and
- * the latest answer to a card two or three turns before, not judged yet, is judged and kept on the entry (entry.after),
+ * the latest answer to a card given two to six months before (JUDGE), not judged yet, is judged and kept on the entry (entry.after),
  * so the editorial can say whether it worked or backfired, and say the same thing whenever the page is read again.
  * Rules version 10: the answer is judged against how things were going before it, not by its own push alone. Each gauge
- * is carried on from where it stood by the trend of the turns before the answer (flat when they are not known; for no more
- * turns than it was measured over), plus
+ * is carried on from where it stood by its trend a month in the months before the answer (flat when they are not known;
+ * for no more months than it was measured over), plus
  * half the answer's own push (a push that merely held is not yet a success); it counts for the answer where it stands above that now, against where below. A gauge the
  * answer meant to raise counts in full; a cost it accepted counts only if it ran on past the trend; with nothing to
  * raise, stability and the mandate are read. A relation it meant to warm counts if it warmed further, or cooled. A
@@ -6191,15 +6294,19 @@ function noteOutcome(g, entry) {
   const me = g.player;
   entry.gs = GS.map((k) => gaugeOf(g, me, k));
   if (g.mode === "citizen") return "";
-  const judged = new Set((g.log || []).map((t) => t.after && `${t.after.turn}:${t.after.id}`).filter(Boolean));
-  for (const t of [...(g.log || [])].reverse()) {
-    const gone = entry.turn - t.turn;
-    if (t === entry || gone < 2 || gone > 3) continue;
+  const judged = new Set((g.log || []).map((t) => t.after && `${t.after.turn}:${t.after.id}`).filter(Boolean)), log = g.log || [];
+  for (const t of [...log].reverse()) {
+    // the window is counted in months (JUDGE), not turns, so a three-month turn and a one-month turn judge alike
+    const gone = dated(t) && dated(entry) ? monthsApart(t.to, entry.to) : -1;
+    if (t === entry || gone < JUDGE.from || gone > JUDGE.to) continue;
     const r = (t.receipt || []).find((x) => x.event?.how === "done" && x.event.was && cardOf(x.event.id));
     if (!r || judged.has(`${t.turn}:${r.event.id}`)) continue;
-    const e = r.event, aim = e.fx || {}, was = e.was, far = snapOf(g, t.turn - 3), near = snapOf(g, t.turn - 2), from = far || near, span = far ? 2 : 1;
+    // the trend it came into: from the earliest kept snapshot one to JUDGE.trend months before the answer's turn began
+    const e = r.event, aim = e.fx || {}, was = e.was, start = dated(t) ? t.from : "";
+    const back = start ? log.filter((x) => x.turn < t.turn && Array.isArray(x.gs) && dated(x) && monthsApart(x.to, start) >= 1 && monthsApart(x.to, start) <= JUDGE.trend) : [];
+    const fromT = back.sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0))[0], from = fromT?.gs, span = fromT ? monthsApart(fromT.to, start) : 1;
     // where each gauge would stand now had things gone on as before, with half the answer's own push
-    const ahead = (k, i) => { const trend = from ? (was[k] - from[i]) / span : 0; return Math.max(0, Math.min(4, was[k] + trend * Math.min(gone + 1, span) + (aim[k] || 0) / 2)); };
+    const ahead = (k, i) => { const trend = from ? (was[k] - from[i]) / span : 0; return Math.max(0, Math.min(4, was[k] + trend * Math.min(monthsApart(start || entry.to, entry.to), span) + (aim[k] || 0) / 2)); };
     const off = Object.fromEntries(GS.map((k, i) => [k, gaugeOf(g, me, k) - ahead(k, i)]));
     const up = GS.filter((k) => aim[k] > 0), down = GS.filter((k) => aim[k] < 0), warm = Object.entries(aim.rel || {}).filter(([, d]) => d > 0);
     let score = 0;
@@ -6256,7 +6363,7 @@ function noteYear(g, entry, geo) {
 /** The year's paragraphs from a save: whole years and short text. */
 const keepAnnals = (s) => ({ annals: (Array.isArray(s.annals) ? s.annals : []).filter((a) => a && Number.isInteger(a.y) && typeof a.text === "string").slice(-40).map((a) => ({ y: a.y, text: a.text.slice(0, 900) })) });
 
-$x.frontPage = frontPage; $x.noteOutcome = noteOutcome; $x.noteYear = noteYear; $x.keepAnnals = keepAnnals;
+$x.frontPage = frontPage; $x.JUDGE = JUDGE; $x.noteOutcome = noteOutcome; $x.noteYear = noteYear; $x.keepAnnals = keepAnnals;
 return $x; })({});
 $m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -12251,7 +12358,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "730b9560";
+const BUILD = "1ca519d6";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -15376,20 +15483,35 @@ $m[94] = (($x) => {
 // peace answer would be today (war.js); asked for a treaty, what its treaty answer would be (relations.js); threatened,
 // it answers by the balance of might; otherwise it answers in the tone its relations give. A person answers by the
 // topic. Words only, as always: nothing said changes a fact, and the answer points to the order that would.
+// More topics (plan 2.5): asked to join a war or send troops, a country answers from its pledge to the player and
+// the war as it stands, or from the call's sum when the caller passes one (callAnswer, rules 12); asked for aid, by
+// relations and its own wars; asked about a third country, from where it stands with that one; and it answers
+// praise, insults, apologies, questions about its aims and a request for news, each from the facts.
 // A scene by rule: one of a few authored rooms for the one it is with (an adviser, an envoy, or the player alone),
 // chosen by what the player hopes for and the seed, each with three choices (bold or careful) and three endings.
 // The check (scenes.js) then works exactly as for a scene an AI wrote.
 const { hash32 } = $m[3];
 const { fillProse, theName } = $m[16];
 const { reason } = $m[39];
-const { relOf, relWord, treatyAnswer } = $m[5];
-const { peaceAnswer, strengthOf } = $m[8];
-const { atWar, treatyOf } = $m[2];
+const { relOf, relWord, treatyAnswer, treatyName } = $m[5];
+const { peaceAnswer, strengthOf, truceUntil } = $m[8];
+const { atWar, treatyOf, warsOf } = $m[2];
 
-const fill = (t, v) => fillProse(t, v, ["c", "me"]);
+const fill = (t, v) => fillProse(t, v, ["c", "me", "x", "foe"]);
 const pick = (g, label, list) => list[hash32(g.seed, label) % list.length];
-const TOPIC = [["peace", /\b(peace|truce|ceasefire|terms|stop the war|end the war)\b/i], ["alliance", /\b(alliance|ally|allies)\b/i], ["defence", /\b(defen[cs]e|protect|mutual)\b/i], ["trade", /\b(trade|treaty|deal|market|export|import|tariff)\b/i],
-  ["threat", /\b(war|attack|invade|threat\w*|warn\w*|or else|regret|destroy|crush)\b/i], ["land", /\b(give|hand over|cede|province|border|land|claim)\b/i], ["help", /\b(help|aid|support|loan|money|grain)\b/i]];
+// first match wins: joining a war comes before peace and threats, which share its words
+const TOPIC = [
+  ["join", /\b(join (us|our|the|this|in)\b|fight (beside|alongside|with) us|march (with|beside) us|come to our (aid|side|defen[cs]e)|call to arms|honou?r (the|your|our) (treaty|pledge|alliance|word)|stand (by|with) us in)/i],
+  ["troops", /\b(troops|soldiers|regiments|legions|men[- ]at[- ]arms|warriors|send (your )?(army|armies|men|forces|ships|fleet))\b/i],
+  ["peace", /\b(peace|truce|ceasefire|terms|stop the war|end the war)\b/i], ["alliance", /\b(alliance|ally|allies)\b/i], ["defence", /\b(defen[cs]e|protect|mutual)\b/i], ["trade", /\b(trade|treaty|deal|market|export|import|tariff)\b/i],
+  ["apology", /\b(sorry|apologi[sz]\w*|forgive\w*|pardon us|we regret)\b/i],
+  ["insult", /\b(fools?|cowards?|liars?|pathetic|disgrace\w*|contempt\w*|traitors?|weaklings?)\b/i],
+  ["threat", /\b(war|attack|invade|threat\w*|warn\w*|or else|regret|destroy|crush)\b/i], ["land", /\b(give|hand over|cede|province|border|land|claim)\b/i],
+  ["aid", /\b(help|aid|support|loan|money|grain|gold|silver|supplies|arms|food)\b/i],
+  ["praise", /\b(thanks?|thank you|congratulat\w*|admire|grateful|well done|praise|honou?red)\b/i],
+  ["intent", /\b(intend\w*|intentions?|plans?|aims?|ambitions?|what do you want|what are you after)\b/i],
+  ["news", /\b(news|rumou?rs?|gossip|what do you hear|heard anything|what is happening)\b/i],
+  ["opinion", /\b(think of|make of|your view|opinion|feel about|trust)\b/i]];
 const topicOf = (text) => TOPIC.find(([, re]) => re.test(text || ""))?.[0] || "talk";
 
 const TONE = {
@@ -15407,13 +15529,50 @@ const SAY = {
   threatWeak: ["{c} answers carefully. It does not want trouble with {me}.", "{c} protests, quietly, at the tone of the message from {me}."],
   warTreaty: ["{c} says there can be no treaty while the two countries are at war. Peace first.", "{c} answers that it signs no treaty with an enemy."],
   land: ["{c} will not discuss its land in a chat. A demand would have to be made openly.", "{c} says its borders are not for talking about."],
+  peaceNone: ["{c} reminds {me} that there is no war between them to end.", "{c} answers that the two countries are at peace already, and means to keep it so."],
+  // joining a war and sending troops
+  noWar: ["{c} asks which war {me} means: {me} fights no one.", "{c} answers that there is no war to join, and hopes there will not be."],
+  noArmy: ["{c} asks what its soldiers would be for, since {me} fights no war.", "{c} says it keeps its soldiers at home while there is no war to send them to."],
+  enemy: ["{c} answers that it is the one {me} is fighting, and will not take up arms against itself.", "{c} says it is already in this war, on the other side."],
+  beside: ["{c} reminds {me} that it is already at war with {foe}, beside it.", "{c} says it is in the fight against {foe} already, and asks {me} to hold its own line."],
+  callYes: ["{c} says it would answer a call to arms against {foe} today. Make the call from the war's card.", "{c} is ready to stand with {me} against {foe}, if {me} calls on it."],
+  callNo: ["{c} will not join the war against {foe}: {why}.", "{c} says it is not ready to fight {foe}: {why}."],
+  noPledge: ["{c} has given {me} no pledge of arms, and will not march into a war that is not its own.", "{c} answers that a trade treaty is not a promise to fight, and it made no other."],
+  notBound: ["{c} says its {kn} treaty binds it to defend {me}, not to follow {me} into a war {me} began against {foe}.", "{c} answers that {me} chose this war with {foe}; its pledge covers an attack on {me}, not one by it."],
+  heldBack: ["{c} keeps out of the war with {foe}: {why}.", "{c} says it cannot march on {foe}: {why}."],
+  // aid
+  aidEnemy: ["{c} sends no help to an enemy.", "{c} answers that it will help {me} when the war between them is over."],
+  aidBusy: ["{c} says it has a war of its own to pay for, and nothing to spare.", "{c} answers that every spare hand it has is at the front."],
+  aidWarm: ["{c} says it will do what a friend can, and that a treaty would make it easier to give.", "{c} answers kindly: there may be something to spare, if {me} asks through its envoys."],
+  aidCold: ["{c} answers that it has nothing to spare for {me}.", "{c} asks, coldly, why it should help {me} at all."],
   help: ["{c} says it will see what it can do, and promises nothing.", "{c} asks what {me} would offer in return."],
+  // words exchanged
+  praise: ["{c} thanks {me} for the kind words, and returns them.", "{c} is pleased, and says so in a warm reply."],
+  praiseCold: ["{c} takes the kind words, and waits to see them matched by deeds.", "{c} answers politely; kind words are not yet enough between them."],
+  insult: ["{c} takes offence, and says it will remember the words.", "{c} answers that it expected no better from {me}."],
+  apology: ["{c} accepts the words, and says it will judge {me} by what it does next.", "{c} hears the apology, and answers that deeds would mean more."],
+  apologyNone: ["{c} says there is nothing to forgive.", "{c} answers that it holds nothing against {me}."],
+  // a third country
+  xWar: ["{c} is at war with {x}, and has nothing good to say of it.", "{c} answers that {x} is its enemy, and that is all it will say."],
+  xTreaty: ["{c} is bound to {x} by {k}, and will hear nothing against it.", "{c} speaks of {x} as a partner, which it is: they hold {k}."],
+  xWarm: ["{c} speaks well of {x}: relations between them are {w}.", "{c} says it gets on with {x}, and relations are {w}."],
+  xCold: ["{c} speaks of {x} with little warmth: relations between them are {w}.", "{c} says it does not trust {x}, and relations are {w}."],
+  xNone: ["{c} says it has no quarrel with {x}, and no great friendship either.", "{c} has little to say of {x}, good or bad."],
+  // aims and news
+  aimsWar: ["{c} says its first aim is to end its war with {x} on good terms.", "{c} answers that nothing matters to it now but the war with {x}."],
+  aimsPeace: ["{c} says it wants quiet borders and good trade, and asks the same of {me}.", "{c} answers that its aims are its own, and peaceful for now."],
+  newsWar: ["{c} says the talk in its capital is all of the war between {x} and {foe}.", "{c} passes on what everyone is saying: the war between {x} and {foe} goes on."],
+  newsNone: ["{c} says the talk in its capital is of the harvest and the weather, and little else.", "{c} answers that it has heard nothing worth repeating; the world is quiet."],
 };
 const WHY = (parts, asker = "you", name = (c) => c) => {
   const worst = parts.filter(([, n]) => n < 0).sort((a, b) => a[1] - b[1])[0], best = parts.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
   return worst ? reason(worst[0], worst[1], asker, name) || "nothing yet moves it to say yes" : best ? `${best[0]} is not enough yet` : "nothing yet moves it to say yes";
 };
 const PERSON = {
+  join: ["{p} says armies are not theirs to send.", "{p} answers that they would stand beside you, for what one more pair of hands is worth."],
+  praise: ["{p} smiles at the kind words, and is plainly pleased.", "{p} thanks you, a little awkwardly."],
+  insult: ["{p} hears the words, and does not answer them.", "{p} says that you will want them as a friend one day."],
+  news: ["{p} leans in and passes on what they have heard, most of it about the court.", "{p} says the talk is of prices, quarrels and who is in favour."],
   talk: ["{p} listens, and answers with a story of their own.", "{p} nods, and asks what you really want."],
   help: ["{p} says they will help where they can, which may not be far.", "{p} asks what is in it for them."],
   threat: ["{p} goes pale at the words, and says nothing for a while.", "{p} says that words like those are easier said than taken back."],
@@ -15423,8 +15582,14 @@ const PERSON = {
 /**
  * Answers to one message in a chat, by rule: [{who, text}] as readChat returns an AI's. geo gives names and might.
  */
-function rulesChat(g, geo, chat, message) {
+function rulesChat(g, geo, chat, message, { callAnswer } = {}) {
   const me = g.player, topic = topicOf(message), n = (chat.messages || []).length, out = [], used = new Set(), asker = theName(geo.name(me));
+  // a country the message names, other than the player and the one answering: from `among` when given, else any known
+  const third = (among, but = "") => {
+    const all = among ? among : [...new Set([...(geo.all || []).map((id) => geo.owner(id)), ...g.wars.flatMap((w) => w.pair.split("|")), ...g.treaties.flatMap((t) => t.pair.split("|"))])];
+    const low = String(message || "").toLowerCase();
+    return all.filter((x) => x && x !== me && x !== but && geo.name(x)).sort((a, b) => geo.name(b).length - geo.name(a).length).find((x) => new RegExp(`\\b${geo.name(x).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(low)) || "";
+  };
   for (const c of chat.with.slice(0, 2)) {
     const v = { c: geo.name(c), me: geo.name(me) }, rel = relOf(g, me, c);
     // the second country in a chat does not say the first one's words: it takes the other telling when there is one
@@ -15439,11 +15604,36 @@ function rulesChat(g, geo, chat, message) {
     } else if (["trade", "defence", "alliance"].includes(topic)) text = say(SAY.warTreaty);
     else if (topic === "threat") text = say(strengthOf(g, geo, c) >= strengthOf(g, geo, me) ? SAY.threatStrong : SAY.threatWeak);
     else if (topic === "land") text = say(SAY.land);
-    else if (topic === "help") text = say(SAY.help);
+    else if (topic === "peace") text = say(SAY.peaceNone);
+    else if (topic === "join" || topic === "troops") {
+      const mine = warsOf(g, me), foe = third(mine) || mine[0] || "", w = { ...v, foe: foe ? geo.name(foe) : "" }, tr = treatyOf(g, me, c), war = foe && g.wars.find((x) => x.pair === [me, foe].sort().join("|"));
+      const sayW = (set, more = {}) => fill(pickNew(`chat:${chat.id}:${n}:${c}:j`, set), { ...w, ...more });
+      if (atWar(g, me, c)) text = sayW(SAY.enemy);
+      else if (!foe) text = sayW(topic === "troops" ? SAY.noArmy : SAY.noWar);
+      else if (atWar(g, c, foe)) text = sayW(SAY.beside);
+      else if (callAnswer) { const a = callAnswer(g, geo, me, c, foe); text = a.ok ? sayW(SAY.callYes) : sayW(SAY.callNo, { why: WHY(a.parts || [], asker, geo.name) }); }
+      else if (!tr || tr.kind === "trade") text = sayW(SAY.noPledge);
+      else if (war?.by === me) text = sayW(SAY.notBound, { kn: tr.kind });
+      else text = sayW(SAY.heldBack, { why: treatyOf(g, c, foe) ? `it is bound by treaty to ${geo.name(foe)} as well` : truceUntil(g, c, foe) ? `a truce with ${geo.name(foe)} holds until ${truceUntil(g, c, foe)}` : `its ${tr.kind} treaty came after the war began, and it will not reopen what was agreed then` });
+    } else if (topic === "aid") text = say(atWar(g, me, c) ? SAY.aidEnemy : warsOf(g, c).length ? SAY.aidBusy : rel >= 2 ? SAY.aidWarm : rel <= -1 ? SAY.aidCold : SAY.help);
+    else if (topic === "praise") text = say(rel >= 0 ? SAY.praise : SAY.praiseCold);
+    else if (topic === "insult") text = say(SAY.insult);
+    else if (topic === "apology") text = say(rel <= -1 || g.cause?.[`${c}>${me}`] ? SAY.apology : SAY.apologyNone);
+    else if (topic === "intent") { const at = warsOf(g, c)[0]; text = at ? fill(pickNew(`chat:${chat.id}:${n}:${c}:i`, SAY.aimsWar), { ...v, x: geo.name(at) }) : say(SAY.aimsPeace); }
+    else if (topic === "news") { const w = g.wars.find((x) => x.pair.includes(c)) || g.wars.at(-1), [a, b] = w ? w.pair.split("|") : []; text = w ? fill(pickNew(`chat:${chat.id}:${n}:${c}:n`, SAY.newsWar), { ...v, x: geo.name(a), foe: geo.name(b) }) : say(SAY.newsNone); }
+    else if (topic === "opinion" || (topic === "talk" && third(null, c))) {
+      const x = third(null, c);
+      if (!x) text = say(rel <= -1 ? TONE.cold : rel >= 1 ? TONE.warm : TONE.cool);
+      else {
+        const has = treatyOf(g, c, x), rx = relOf(g, c, x), vx = { ...v, x: geo.name(x), w: relWord(rx), k: has ? treatyName(has.kind) : "" };
+        text = fill(pickNew(`chat:${chat.id}:${n}:${c}:o`, atWar(g, c, x) ? SAY.xWar : has ? SAY.xTreaty : rx >= 1 ? SAY.xWarm : rx <= -1 ? SAY.xCold : SAY.xNone), vx);
+      }
+    }
     else text = say(rel <= -1 ? TONE.cold : rel >= 1 ? TONE.warm : TONE.cool);
     out.push({ who: c, text: `${text} (Relations: ${relWord(rel)}.)` });
   }
-  if (chat.person) out.push({ who: chat.person, text: fill(pick(g, `chat:${chat.id}:${n}:person:${topic}`, PERSON[topic] || PERSON.talk), { p: chat.person.split(",")[0].trim() }) });
+  const said = { troops: "join", aid: "help", apology: "talk", intent: "talk", opinion: "talk" }[topic] || topic;
+  if (chat.person) out.push({ who: chat.person, text: fill(pick(g, `chat:${chat.id}:${n}:person:${topic}`, PERSON[said] || PERSON.talk), { p: chat.person.split(",")[0].trim() }) });
   return out.slice(0, 3);
 }
 
