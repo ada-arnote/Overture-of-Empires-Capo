@@ -274,13 +274,39 @@ test("feedbackOf takes no more than it is given: no name, no machine details", (
 });
 
 // ---- the guide ----
+// ---- the session log for a test (site/sessionlog.js, ruling 173) ----
+test("the session log: off to begin with; the switch, Save as a file and Wipe sit beside the play record", async () => {
+  const b = fakeBridge(), doc = fakeDoc(), host = new Node(doc, "div"), now = new Date(2026, 11, 4, 14, 5);
+  await mountKit(doc, host, { b, can: ["saves.write", "saves.list"], now: () => now });
+  const part = host.byId("kit-session"), sw = part.byId("kit-session-on");
+  assert.equal(sw.type, "checkbox"); assert.equal(sw.checked, false, "off by default");
+  assert.equal(part.querySelectorAll("label").find((l) => l.getAttribute("for") === "kit-session-on").textContent.trim(), "Keep a session log for a test");
+  assert.match(part.textContent, /Off unless you switch it on\..*never what you type.*Nothing is sent\./);
+  assert.match(part.textContent, /Off\. Nothing kept\./);
+  assert.equal(b.kept.session, undefined, "drawing the kit writes nothing");
+  sw.checked = true; await sw.fire("change");
+  assert.deepEqual(b.kept.session, { format: "overture-session", version: 1, on: true, lines: [] });
+  assert.match(part.textContent, /It starts the next time Capo's page opens\./);
+  b.kept.session = { ...b.kept.session, lines: [{ t: 0, e: "page" }, { t: 75, e: "first-advance" }] };
+  await button(part, "Save the session log as a file").fire("click");
+  const [kind, name, data] = b.wrote.at(-1);
+  assert.deepEqual([kind, name], ["report", "session-log-2026-12-04-1405"]);
+  assert.deepEqual(data, { format: "overture-session-log", version: 1, app: VERSION, made: "2026-12-04", lines: [{ t: 0, e: "page" }, { t: 75, e: "first-advance" }] });
+  assert.match(part.byId("kit-session-text").value, /1:15 {2}the first Advance/);
+  await button(part, "Wipe the session log").fire("click");
+  assert.deepEqual(b.kept.session.lines, []); assert.equal(b.kept.session.on, true, "a wipe leaves the switch");
+  sw.checked = false; await sw.fire("change");
+  assert.equal(b.kept.session.on, false);
+  assert.match(part.textContent, /Off\. Nothing kept\./);
+});
+
 test("the guide: in the page, in beta/TESTERS.md, and Help's hashes land on it", async () => {
   const doc = fakeDoc(), host = new Node(doc, "div");
   await mountKit(doc, host, { b: fakeBridge(), can: ["saves.list"] });
   for (const [head, lines] of GUIDE) { assert.ok(host.querySelectorAll("h4").some((h) => h.textContent === head), head); for (const l of lines) assert.ok(host.textContent.includes(l)); }
-  assert.deepEqual(host.kids.map((s) => [s.id, s.getAttribute("aria-labelledby")]), [["kit-plays", "kit-plays-h"], ["kit-feedback", "kit-feedback-h"], ["kit-testers", "kit-testers-h"]]);
+  assert.deepEqual(host.kids.map((s) => [s.id, s.getAttribute("aria-labelledby")]), [["kit-plays", "kit-plays-h"], ["kit-session", "kit-session-h"], ["kit-feedback", "kit-feedback-h"], ["kit-testers", "kit-testers-h"]]);
   for (const s of host.kids) assert.equal(s.querySelector("h3").id, s.getAttribute("aria-labelledby"));
-  assert.equal(kitTarget("#feedback"), "kit-feedback-h"); assert.equal(kitTarget("#testers"), "kit-testers-h"); assert.equal(kitTarget("#settings"), null);
+  assert.equal(kitTarget("#feedback"), "kit-feedback-h"); assert.equal(kitTarget("#session"), "kit-session-h"); assert.equal(kitTarget("#testers"), "kit-testers-h"); assert.equal(kitTarget("#settings"), null);
   const md = src("beta/TESTERS.md");
   for (const [head] of GUIDE) assert.ok(md.includes(head), `TESTERS.md has ${head}`);
   assert.ok(md.includes(REPORT_FOLDER), "the same folder");
@@ -298,13 +324,13 @@ test("beta/ ships nowhere: not served by the app, not in the gate's shipped fold
 
 // ---- nothing is sent ----
 test("the play record and the kit send nothing: no fetch, no beacon, no socket, no request of any kind", () => {
-  const files = ["site/plays.js", "site/kit.js"];
+  const files = ["site/plays.js", "site/kit.js", "site/sessionlog.js"];
   for (const f of files) {
     const code = src(f);
     for (const word of [/\bfetch\s*\(/, /sendBeacon/, /XMLHttpRequest/, /WebSocket/, /EventSource/, /RTCPeerConnection/, /new Image\b/, /navigator\.(?!clipboard)\w+/, /https?:\/\//, /import\(/, /\.src\s*=/, /\.href\s*=/]) assert.doesNotMatch(code, word, `${f}: ${word}`);
   }
   // and the hooks added to the game pages are only the record's own calls
-  for (const f of ["site/table.js", "site/game.js"]) for (const l of src(f).split("\n").filter((x) => x.includes("play record hook"))) assert.doesNotMatch(l, /fetch|sendBeacon|XMLHttpRequest|WebSocket/, l);
+  for (const f of ["site/table.js", "site/game.js"]) for (const l of src(f).split("\n").filter((x) => x.includes("play record hook") || x.includes("session log hook"))) assert.doesNotMatch(l, /fetch|sendBeacon|XMLHttpRequest|WebSocket/, l);
 });
 
 test("dayOf is the local day, and shortId is short and steady", () => {

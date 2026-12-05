@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The tester's kit, in the launcher's For testers place (phase 5, "play and review"): Your play record (site/plays.js) with Save a
-// report, Tell us what happened (a feedback file), and For testers (how to install, what to try, what to send).
+// report, the session log for a cold-player test (site/sessionlog.js: a switch, Save and Wipe; ruling 173), Tell us what
+// happened (a feedback file), and For testers (how to install, what to try, what to send).
 // Nothing here sends anything: a file is written through the bridge's save call (in the app, the saves folder's "report";
 // on the website, a download), or the text is shown to copy. The player hands a file over by hand, if they choose.
 // Help, Tell us what happened and Help, For testers open home.html at #feedback and #testers (desktop/menu.js).
 import { VERSION } from "./config.js";
 import { NINE, dayOf, finishedOf, readPlays } from "./plays.js";
+import { readSession, sessionFile, sessionName, sessionText, switchSession, wipeSession } from "./sessionlog.js";
 
 export const HOW_BAD = [["blocking", "Blocking", "I could not go on."], ["annoying", "Annoying", "I could go on, but it got in the way."], ["small", "Small", "A small thing."]];
 export const MOST_TEXT = 2000;
 /** Where the app keeps the files on Windows: its data folder, then saves, then report. */
 export const REPORT_FOLDER = "%APPDATA%\\overture-of-empires\\saves\\report";
 /** The hashes that open a part of the kit, and the heading each lands on. */
-export const KIT_HASH = { "#plays": "kit-plays-h", "#feedback": "kit-feedback-h", "#testers": "kit-testers-h" };
+export const KIT_HASH = { "#plays": "kit-plays-h", "#session": "kit-session-h", "#feedback": "kit-feedback-h", "#testers": "kit-testers-h" };
 
 /** The tester's guide, also in beta/TESTERS.md: [heading, lines]. */
 export const GUIDE = [
@@ -107,6 +109,42 @@ async function playsPart(doc, host, o) {
     el(doc, "p", "A game counts when you play it to the end, won or lost. The record stays on this computer and is sent nowhere.", "l-note"), table, nl, nt, go, said, copy.wrap);
 }
 
+/** The session log for a test: off unless switched on here; Save it as a file, or Wipe it. Nothing is sent. */
+async function sessionPart(doc, host, o) {
+  const h = el(doc, "h3", "A session log, for a test"), said = status(doc), count = el(doc, "p"), l = el(doc, "label"), sw = el(doc, "input");
+  h.id = "kit-session-h"; h.tabIndex = -1;
+  Object.assign(sw, { type: "checkbox", id: "kit-session-on" });
+  l.setAttribute("for", sw.id);
+  l.append(sw, el(doc, "span", " Keep a session log for a test"));
+  const tell = (r) => { sw.checked = r.on; count.textContent = `${r.on ? "On" : "Off"}. ${r.lines.length ? `${r.lines.length} line${r.lines.length === 1 ? "" : "s"} kept.` : "Nothing kept."}`; };
+  tell(await readSession({ b: o.b, store: o.store }));
+  sw.addEventListener("change", async () => {
+    const ok = await switchSession(sw.checked, { b: o.b, store: o.store });
+    said.textContent = !ok ? "The switch could not be kept on this computer." : sw.checked ? "On. It starts the next time Capo's page opens." : "Off. Nothing more is kept; the lines so far stay until you wipe them.";
+    tell(await readSession({ b: o.b, store: o.store }));
+  });
+  const save = el(doc, "button", o.app ? "Save the session log as a file" : "Save the session log as a download"), wipe = el(doc, "button", "Wipe the session log");
+  const copy = copyPart(doc, "kit-session-text", "The session log as text", (t) => { said.textContent = t; });
+  save.type = wipe.type = "button";
+  save.addEventListener("click", async () => {
+    const now = o.now?.() || new Date(), f = sessionFile(await readSession({ b: o.b, store: o.store }), now), name = sessionName(now);
+    save.disabled = true;
+    try {
+      await o.b.saves.write("report", name, f);
+      said.textContent = o.app ? `Saved as ${name}.json, in the app's folder for reports.` : `Saved as ${name}.json in your downloads.`;
+    } catch { said.textContent = "The log could not be saved. Its text is below to copy."; }
+    finally { save.disabled = false; }
+    copy.show(sessionText(f));
+  });
+  wipe.addEventListener("click", async () => {
+    const ok = await wipeSession({ b: o.b, store: o.store });
+    said.textContent = ok ? "Wiped. The log is empty." : "The log could not be wiped.";
+    tell(await readSession({ b: o.b, store: o.store }));
+  });
+  host.append(h, el(doc, "p", "For a test the person who gave you the beta runs with you. Off unless you switch it on. It keeps, on this computer only, the seconds since Capo's page opened and the names of the screens and buttons used: never what you type, no names, nothing about your computer. Nothing is sent.", "l-note"),
+    l, count, save, wipe, said, copy.wrap);
+}
+
 /** Tell us what happened: three questions, then a file (the app) or text to copy (the website). */
 function feedbackPart(doc, host, o) {
   const h = el(doc, "h3", "Tell us what happened"), form = el(doc, "form"), said = status(doc);
@@ -165,7 +203,7 @@ function guidePart(doc, host) {
  */
 export async function mountKit(doc, host, o = {}) {
   const can = Array.isArray(o.can) ? o.can : [], app = can.includes("saves.list");
-  const parts = [["kit-plays", (s) => playsPart(doc, s, { ...o, app })], ["kit-feedback", (s) => feedbackPart(doc, s, { ...o, app })], ["kit-testers", (s) => guidePart(doc, s)]];
+  const parts = [["kit-plays", (s) => playsPart(doc, s, { ...o, app })], ["kit-session", (s) => sessionPart(doc, s, { ...o, app })], ["kit-feedback", (s) => feedbackPart(doc, s, { ...o, app })], ["kit-testers", (s) => guidePart(doc, s)]];
   const sections = [];
   for (const [id, fill] of parts) {
     const s = el(doc, "section", undefined, "l-kit");
@@ -177,5 +215,5 @@ export async function mountKit(doc, host, o = {}) {
   return sections;
 }
 
-/** The heading a hash lands on (#feedback, #testers, #plays), or null. */
+/** The heading a hash lands on (#feedback, #testers, #plays, #session), or null. */
 export const kitTarget = (hash) => KIT_HASH[String(hash || "")] || null;

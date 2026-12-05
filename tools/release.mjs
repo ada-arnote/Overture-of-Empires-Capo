@@ -17,7 +17,8 @@
 //     RELEASE-NOTES.md a draft, players first, from the CHANGELOG's Unreleased notes
 //     GO-NO-GO.txt     the table printed at the end
 //   Then runs the gate (check.mjs --release), the tests, the smoke test with --links and the trimmed-site check in the copy,
-//   reads release/standing.json for the slip rule, and prints a go/no-go table. It never pushes, tags or publishes: it prints
+//   reads release/standing.json for the slip rule and release/people.json for the cold-player rows (information only, ruling
+//   173), and prints a go/no-go table. It never pushes, tags or publishes: it prints
 //   the commands the owner would run. The repository is not changed.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -27,6 +28,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 import { crc32 } from "../src/import/zip.js";
+import { NINE } from "../site/plays.js";
 import { earlyModule, earlyPages } from "./early.mjs";
 import { APP, changes, writeZip } from "./freeze.mjs";
 import { freshFolder, gateLinks, inside, listFiles, patchConfig, stageWebsite } from "./trim-preview.mjs";
@@ -44,7 +46,7 @@ export const trimDue = (version) => Number(String(version).split(".")[0]) >= 1;
 export const MANUAL = [
   { what: "Signing key made, channels set", say: "the update key kept offline, its public key in desktop/keys/update-keys.js, CHANNEL_URL in desktop/updates.js" },
   { what: "Room server deployed", say: "server/worker/DEPLOY.md; its address in site/config.js (PLAY_ADDRESSES)" },
-  { what: "Phase 5's people tests", say: "three people finish each game; a live game finishes across two real networks" },
+  { what: "Phase 5's people tests", say: "three people finish each game (release/people.json counts them; the tick is yours); a live game finishes across two real networks" },
   { what: "The owner's approval", say: "of this release, after reading the table, the patch and the notes" },
 ];
 
@@ -208,6 +210,33 @@ export function slip(standing) {
   return { early, unscored, noLaunch, must, lines };
 }
 
+/** The cold-player test (beta/COLD-PLAYERS.md, ruling 173): the three graded questions, and how many must pass. */
+export const LEGIBILITY = ["who", "why", "away"];
+export const GRADES = ["right", "partly", "wrong"];
+export const PEOPLE_NEEDED = 3;
+/** One person passes the legibility gate with two of the three right and none wrong. */
+export const legible = (l) => LEGIBILITY.every((k) => GRADES.includes(l?.[k])) && !LEGIBILITY.some((k) => l[k] === "wrong") && LEGIBILITY.filter((k) => l[k] === "right").length >= 2;
+/**
+ * The people's results, read from release/people.json: information beside the slip rule, never a blocker, and never a score
+ * (release/standing.json keeps the cold reviews'). Answers { pass, of, passes, legibility, finished, finishedSay, lines }.
+ * Only graded sessions count for the gate; each game's finishes count the sessions that name it.
+ */
+export function people(data) {
+  const all = Array.isArray(data?.sessions) ? data.sessions.filter((x) => x && typeof x === "object") : [];
+  const graded = all.filter((x) => LEGIBILITY.every((k) => GRADES.includes(x.legibility?.[k]))), pass = graded.filter((x) => legible(x.legibility)).length;
+  const passes = pass >= PEOPLE_NEEDED;
+  const legibility = graded.length ? `${passes ? "passes" : "not yet"} (${pass} of ${graded.length}${passes ? "" : `; ${PEOPLE_NEEDED} must pass`})` : "no sessions yet";
+  const finished = NINE.map(([k, name]) => [k, name, all.filter((x) => Array.isArray(x.finished) && x.finished.includes(k)).length]);
+  const finishedSay = all.length ? `${finished.map(([, name, n]) => `${name.split(",")[0]} ${n}`).join(", ")} (${PEOPLE_NEEDED} each for the bar)` : "no sessions yet";
+  const odd = graded.filter((x) => typeof x.passed === "boolean" && x.passed !== legible(x.legibility)).map((x) => x.id);
+  const again = all.map((x) => x.again).filter((n) => Number.isInteger(n) && n >= 1 && n <= 10);
+  const lines = [`People: ${all.length ? `${all.length} session${all.length === 1 ? "" : "s"}, ${data.as_of || "no date"}${data.freeze ? ` (${data.freeze})` : ""}` : "no cold-player sessions yet"}. Information only.`,
+    `  legibility: ${legibility}`, `  finished, by people: ${finishedSay}`];
+  if (again.length) lines.push(`  play again tomorrow, 1 to 10: ${again.join(", ")} (not a score: standing.json keeps the cold reviews')`);
+  if (odd.length) lines.push(`  "passed" as written disagrees with the grades for ${odd.join(", ")}: the grades count`);
+  return { pass, of: graded.length, passes, legibility, finished, finishedSay, lines };
+}
+
 /** The draft release notes, players first. */
 export function draftNotes({ version, web, date, bullets, zip, hash, source, slipped }) {
   const plain = bullets.map((b) => ({ text: plainBullet(b), contrib: forContributors(b) }));
@@ -263,9 +292,9 @@ export function checkZip(file, dir, top) {
   return want.size ? { ok: false, say: `${want.size} files of the build are not in it` } : { ok: true, say: `${seen} files, each read back` };
 }
 
-/** The table: each row { what, ok (true, false or null for the owner's), say }. */
+/** The table: each row { what, ok (true, false, null for the owner's, or "info" for information only), say }. */
 export function table(rows) {
-  const mark = (r) => (r.ok === null ? "[ ] owner" : r.ok ? "PASS" : "FAIL"), w = Math.max(...rows.map((r) => r.what.length));
+  const mark = (r) => (r.ok === null ? "[ ] owner" : r.ok === "info" ? "info" : r.ok ? "PASS" : "FAIL"), w = Math.max(...rows.map((r) => r.what.length));
   return rows.map((r) => `${mark(r).padEnd(9)}  ${r.what.padEnd(w)}  ${r.say || ""}`.trimEnd()).join("\n");
 }
 
@@ -471,6 +500,14 @@ export async function dryRun({ root = ROOT, version, web, date, out, electron, b
   const bar = slipped.must && standing.bars[slipped.must.surface];
   rows.push({ what: "Capo in the app at its bar", ok: !slipped.noLaunch, say: slipped.must ? `${slipped.must.score ?? "no score"} of ${bar} (${standing.as_of})${slipped.noLaunch ? ": no launch" : ""}` : "no score for Capo in the app: no launch" });
 
+  // the cold-player rows, beside the slip rule: information only, never counted in the verdict (ruling 173)
+  const pfile = path.join(root, "release", "people.json");
+  let met;
+  try { met = existsSync(pfile) ? people(JSON.parse(readFileSync(pfile, "utf8"))) : { legibility: "release/people.json is missing", finishedSay: "release/people.json is missing", lines: ["People: release/people.json is missing."] }; }
+  catch (e) { met = { legibility: "release/people.json could not be read", finishedSay: e.message.split("\n")[0], lines: ["People: release/people.json could not be read."] }; }
+  rows.push({ what: "People: legibility gate", ok: "info", say: `legibility: ${met.legibility}` });
+  rows.push({ what: "People: finished each game", ok: "info", say: met.finishedSay });
+
   writeFileSync(path.join(out, "RELEASE-NOTES.md"), draftNotes({ version, web, date, bullets: p.notes, zip, hash, source, slipped }));
   rows.push({ what: "Release notes drafted", ok: p.notes.length > 0, say: `RELEASE-NOTES.md, from ${p.notes.length} Unreleased notes` });
   // the owner's items, with what the tree says of the two that leave a mark in it
@@ -479,11 +516,11 @@ export async function dryRun({ root = ROOT, version, web, date, out, electron, b
   const seen = [keys ? "a public key is in the list" : "no public key in the list yet", room ? "a room server address is set" : "no room server address yet"];
   MANUAL.forEach((m, i) => rows.push({ what: m.what, ok: null, say: i < 2 ? `${m.say} (the tree: ${seen[i]})` : m.say }));
 
-  const auto = rows.filter((r) => r.ok !== null), passed = auto.filter((r) => r.ok).length;
+  const auto = rows.filter((r) => r.ok === true || r.ok === false), passed = auto.filter((r) => r.ok).length;
   const verdict = slipped.noLaunch ? `NO LAUNCH: Capo in the app is under its bar (the slip rule). ${passed} of ${auto.length} automatic checks pass.`
     : passed < auto.length ? `NO-GO: ${auto.length - passed} of ${auto.length} automatic checks fail.`
     : "GO for the owner: every automatic check passes. The owner's items above are still theirs to tick.";
-  const text = [table(rows), "", ...slipped.lines, "", verdict].join("\n");
+  const text = [table(rows), "", ...slipped.lines, ...met.lines, "", verdict].join("\n");
   writeFileSync(path.join(out, "GO-NO-GO.txt"), text + "\n");
   return { rows, slipped, out, zip, hash, web, verdict, text, commands: publishCommands({ out, web, version, zip }) };
 }

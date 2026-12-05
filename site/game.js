@@ -35,6 +35,8 @@ import { guard } from "./guard.js";
 import { aiHost } from "./aimore.js";
 import { SAVE_NAMES, bridge, saveTo } from "./bridge.js";
 import { capoEnd, recordPlay } from "./plays.js";
+// session log hook: off unless switched on in For testers; times and fixed names only, kept on this computer (site/sessionlog.js, ruling 173)
+import { sessionNoter } from "./sessionlog.js";
 import { known as wordsKnown, pick as either, say as said } from "./words.js";
 // desktop hook (p14-open): in the app, opening a save lists the app's saves first
 import { listable, openHanded, pickSave, wayIn } from "./savelist.js";
@@ -92,6 +94,7 @@ function icon(key) {
 }
 let legend = () => {}; // features hook
 const opened = Date.now(); // play record hook: a finished game's minutes count from when the page opened
+let note = () => {}; // session log hook: does nothing unless the log is switched on
 let world, map, state = null, past = [], route = loadRoute(), sheet = null, pending = null, jump = { key: "1m", n: 2, unit: "weeks" }, hush = 0, ledgerTab = "events", view = "countries";
 
 // games saved before wars and treaties existed get empty lists
@@ -224,7 +227,7 @@ async function enter(ref) {
 }
 /** Choose where the story starts, and move to that world. A world of our own may be made again from another seed. */
 async function choose(id, seed) {
-  draft.scenario = id; if (seed) draft.seeds[id] = seed;
+  draft.scenario = id; if (seed) draft.seeds[id] = seed; note("scenario"); // session log hook
   const s = scen(), was = on;
   if (s.custom && draft.kind === "own") draft.kind = "map";
   if (!(await enter(s.world))) toast("That world could not be made.");
@@ -708,7 +711,7 @@ function beginNow() {
     character,
   });
   markTurn(state); // branches hook: the first restore point
-  past = []; draft = null; claim();
+  past = []; draft = null; claim(); note("country"); // session log hook
   $("start").classList.remove("open"); map.refresh(); play(); guideOnce();
 }
 
@@ -767,6 +770,7 @@ function open(which) {
   if (was === "realm" && state) topBar(); // keyless hook: an ambition chosen or given up on the sheet shows beside the country's name
   if (!which) { box.classList.remove("open"); land(was === "game" ? $("top").querySelector("button[aria-label^=Game]") : (was === "realm" && $("top").querySelector(".amb")) || $("dock").children[DOCK.findIndex(([k]) => k === was)]); return; }
   if (which === "ledger" && state.seen !== state.turn) { state.seen = state.turn; save(); dock(); }
+  if (was !== which) note({ ledger: "ledger", chats: "chats", advisors: "advisers" }[which]); // session log hook
   box.replaceChildren();
   ({ actions, chats, ledger, advisors, master, game: gameSheet, shelf: shelfSheet, ...moreSheets(X) }[which])(box); // shelf hook: shelfSheet // features hook: the country sheet and the scene
   if (which === "actions") { box.prepend(...notices(X), ...eventNotice(X), ...pressNotices(X)); for (const b of box.querySelectorAll("button")) if (b.textContent === "Choose an ambition") b.onclick = toAmbition; } // features hook: a converted game's note, a demand on you, the ambition nudge; keyless hook: a border incident, a call to arms
@@ -799,7 +803,7 @@ function actions(box) {
   input.rows = 3; input.maxLength = 600; input.placeholder = ai ? "What do you do? For example: Offer our neighbours a trade pact, and quietly move troops to the border." : "What do you do? For example: answer the open card in your own words, propose a trade treaty to a neighbour by name, or raise taxes.";
   input.setAttribute("aria-label", "A new action");
   // typed hook: with no AI the rules read the words at once and say what they made of them; nothing that does not match is kept
-  const add = () => { const t = input.value.trim(); if (!t) return; if (ai) state.actions = [...(state.actions || []), t]; else { const r = takeTyped(state, geo(), t); state.typed = [...(state.typed || []), { text: t.slice(0, 200), said: r.said, turn: state.turn }].slice(-6); toast(r.said); } save(); open("actions"); };
+  const add = () => { const t = input.value.trim(); if (!t) return; if (ai) state.actions = [...(state.actions || []), t]; else { const r = takeTyped(state, geo(), t); note(r.kind === "none" ? "typed-not" : "typed"); state.typed = [...(state.typed || []), { text: t.slice(0, 200), said: r.said, turn: state.turn }].slice(-6); toast(r.said); } save(); open("actions"); };
   input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); add(); } };
   list.append(...(state.actions || []).map((a, i) => {
     const li = el("li"), o = (state.orders || []).find((x) => x.text === a), plan = o?.verb === "ATTACK" && attackPlan(state, geo(), state.player, o.target, o, turnAttacks());
@@ -886,9 +890,10 @@ function turnBox() {
 function advance() {
   if (calling) return toast("Capo is already waiting for the AI.");
   const typed = (sheet === "actions" && $("sheet").querySelector("textarea[aria-label='A new action']")?.value.trim()) || "";
-  if (typed) { if (connected(route)) state.actions = [...(state.actions || []), typed]; else { const r = takeTyped(state, geo(), typed); state.typed = [...(state.typed || []), { text: typed.slice(0, 200), said: r.said, turn: state.turn }].slice(-6); toast(r.said); } save(); } // typed hook
+  if (typed) { if (connected(route)) state.actions = [...(state.actions || []), typed]; else { const r = takeTyped(state, geo(), typed); note(r.kind === "none" ? "typed-not" : "typed"); state.typed = [...(state.typed || []), { text: typed.slice(0, 200), said: r.said, turn: state.turn }].slice(-6); toast(r.said); } save(); } // typed hook
   const acts = state.actions || [], bad = crossesLine(acts);
   if (bad.length) return toast(`Action ${bad.join(", ")} is refused: nothing sexual involving minors.`);
+  note("advance"); // session log hook: the first since the page opened is written as the first Advance
   const to = jumpFrom(state.date, jump);
   const g = geo();
   const auto = jump.key === "auto";
@@ -913,7 +918,7 @@ const stopCall = () => calling?.abort("stop");
 async function viaAddress() {
   if (calling) return toast("Capo is already waiting for the AI.");
   pending.error = "";
-  try { const text = await call(pending.prompt); pending.falls = fell; pending.tried = tried; finish(text); } catch (e) { logCalls("turn", tried); if (pending) { pending.tried = true; pending.error = e.message; open("actions"); } toast(e.message); }
+  try { const text = await call(pending.prompt); pending.falls = fell; pending.tried = tried; finish(text); } catch (e) { logCalls("turn", tried); note("error"); if (pending) { pending.tried = true; pending.error = e.message; open("actions"); } toast(e.message); }
 }
 function finish(text) {
   const r = readWorldReply(text, state, (c) => homes.has(c) || custom()?.code === c || !!founded(c) /* round 3 hook */, pending.to, pending.auto, codeOf);
@@ -1290,7 +1295,7 @@ function gameSheet(box) {
   const saves = el("div", undefined, "row");
   let opener = null;
   saves.append(button(past.length ? `Take back ${past[past.length - 1].why}` : "Take back the last turn", () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open("game"); map.refresh(); }),
-    button("Save to a file", () => saveTo("story", SAVE_NAMES.story(state), state, toast)),
+    button("Save to a file", () => { note("saved"); return saveTo("story", SAVE_NAMES.story(state), state, toast); }), // session log hook
     opener = button("Open a file", () => pickSave({ kind: "story", show: (v) => savesDialog("Open a saved game", v, opener), open: (raw) => take(raw, "That save is not a Capo game."), elsewhere: () => file.click() })), // take() asks before it replaces this game
     button("Share this story", () => { sharing = { type: "story", game: "capo", data: storyOf(state), title: `${state.custom?.name || name(state.player)}, ${fmtDate(state.date)}`, about: "", from: shelfFrom(), what: "this story, as far as it has gone (your chats with the AI and the counsel you asked for are left out)" }; open("shelf"); }), // shelf hook
     button("New game", () => sure("Leave this game for the first screen? It stays kept until another game begins, and you are asked before that.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
@@ -1395,6 +1400,7 @@ function guide(i) {
   const box = $("guide");
   if (lit) { lit.classList.remove("lit"); lit = null; }
   if (i < 0 || i >= GUIDE.length) { guideAt = -1; box.classList.remove("open"); try { localStorage.setItem(GUIDED, "1"); } catch { /* shown again next time */ } return; }
+  if (guideAt < 0) note("help"); // session log hook: the guide opened
   guideAt = i;
   const [target, title, words] = GUIDE[i], t = target();
   if (t && t !== $("map")) { lit = t; lit.classList.add("lit"); }
@@ -1452,7 +1458,7 @@ function order(o) {
   const old = (state.orders || []).find((x) => x.verb === o.verb && x.target === o.target);
   state.actions = [...(state.actions || []).filter((x) => x !== old?.text), o.text];
   state.orders = [...(state.orders || []).filter((x) => x !== old), o];
-  save(); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions");
+  save(); note("card"); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions"); // session log hook
 }
 const answer = (c, kind) => treatyAnswer(state, state.player, c, kind, (x) => strengthOf(state, geo(), x));
 const stand = (c) => relWord(relOf(state, state.player, c)); // beta-1 review: a word, not a score
@@ -1492,11 +1498,15 @@ function attackBox(p) {
 }
 
 async function start() {
+  // session log hook: the switch is read once; the page, Why opened under the Ledger, and an error the page could not handle
+  sessionNoter({ b: bridge }).then((f) => { note = f; note("page"); }, () => {});
+  $("sheet").addEventListener("toggle", (e) => { if (e.target?.open && e.target.classList?.contains("why")) note("why"); }, true);
+  addEventListener("error", () => note("error")); addEventListener("unhandledrejection", () => note("error"));
   await wordsKnown(); // the app's words and its Home, before anything is drawn
   $("map").setAttribute("aria-label", said($("map").getAttribute("aria-label")));
   const kept = load();
   // presets hook: a kept game opens on its own world; anything else starts on the real one
-  try { if (!(await enter(kept?.state?.world))) await enter(); } catch (e) { toast(`${e.message} Capo needs its web address, not a file opened by double-click.`); return; }
+  try { if (!(await enter(kept?.state?.world))) await enter(); } catch (e) { note("error"); toast(`${e.message} Capo needs its web address, not a file opened by double-click.`); return; }
   map = worldMap($("map"), world, { owner: ownerOf, name, colour: viewColour, pick: card, picked: () => picked, mine: () => state?.player, tint: (id) => viewTint(view, X, id), // features hook: tint
     landTint: (base) => Math.max(base, 0.78), // beta-1 review S5: on the lit map each owner's colour lies clearly over the land, in every view
     year: () => (state ? Number(String(state.date).slice(0, 4)) : 9999), // figures hook: the era of the sculpted ships
