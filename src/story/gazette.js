@@ -112,6 +112,8 @@ export function gazette(g, entry, geo) {
     if (x.event) return items.push({ key: x.event.how === "open" ? "card" : "answer", home: true, v: { id: x.event.id, me: name(me) }, text: x.event.said });
     if (kind === "policy") return items.push({ key: "plain", home: true, text: `${cap(voice.gov)} chose to ${b}.` }); // rules version 8: a policy at home (typed.js)
     if (x.court) return items.push({ key: "court", home: true, v: { me: name(me), who: x.court[1], seat: x.court[2], age: x.court[3], how: x.court[0] }, text: fill(x.court[0], { who: x.court[1], seat: x.court[2], age: x.court[3] }, i) });
+    // lives beyond the council (people.js livesBeyond, story rules 13): a death or a leaving with no court tag, told plainly
+    if ((kind === "died" || kind === "retired") && !x.court) { const age = (String(x.text || "").match(/aged (\d+)/) || [])[1], how = kind === "died" ? "has died" : / leaves office/.test(x.text || "") ? "leaves office" : "retires"; return items.push({ key: "plain", home: mine, text: `${a}${b ? `, ${b},` : ""} ${how}${age ? `, aged ${age}` : ""}.` }); }
     if (x.met) return add("met", { k: (x.text.match(/"([^"]+)"/) || [])[1] || "its goal" }, true);
     if (x.press === "incident") return add("incident", { a: name(who), p: place(x.at) }, true);
     if (x.press === "unrest") { const why = x.gauge?.[0]?.[3] || "a hard season"; return add("unrest", { why, cwhy: cap(why) }, true); }

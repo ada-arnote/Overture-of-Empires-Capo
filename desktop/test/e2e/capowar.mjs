@@ -6,8 +6,9 @@
 // The checks: a kept game at war shows "At war" on the band; it opens the war sheet; each front is listed with its posture
 // control, the generals' choice pressed; the weight and push line, held land and the war score are there; the peace table lists
 // its terms each with a price, and the answer before and after as sums; proposing puts a PEACE order in the game; the Game menu
-// has "Deal the colours again" and the recording switch, off. Before story rules 13 is merged it checks the rules 12 stand-in:
-// postures other than the generals' are shown and not offered, and the one term is "each keeps the land it holds".
+// has "Deal the colours again" and the recording switch, off. The posture chips carry the era's words (warwords.js postureLabel:
+// "Leave it to the generals" in a game of today). Run on a copy before story rules 13 it checks the rules 12 stand-in: postures
+// other than the generals' are shown and not offered, and the one term is "each keeps the land it holds".
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer as netServer } from "node:net";
@@ -138,7 +139,7 @@ async function main() {
       return { title: s.querySelector('h2').textContent, fronts, heads: [...w.querySelectorAll('h4')].map((h) => h.textContent), score: w.querySelector('.score').textContent, held: w.querySelector('.held').textContent };
     })()`);
     check("the war sheet opens on the war with Russia", !!sheet && sheet.title === "War", sheet);
-    check("each front is named, with its posture control", !!sheet && sheet.fronts.length >= 1 && sheet.fronts.every((x) => /against Russia, \d+ provinces? of yours$/.test(x.label) && x.chips.map((c) => c[0]).join("|") === "Let the generals decide|Hold|Press|Main effort"), sheet?.fronts);
+    check("each front is named, with its posture control", !!sheet && sheet.fronts.length >= 1 && sheet.fronts.every((x) => /against Russia, \d+ provinces? of yours$/.test(x.label) && x.chips.map((c) => c[0]).join("|") === "Leave it to the generals|Hold|Press|Main effort"), sheet?.fronts);
     const auto = sheet?.fronts.every((x) => x.chips[0][1] === "true");
     check("the generals' choice stands until the player sets one", !!auto, sheet?.fronts);
     const rules12 = sheet?.fronts.every((x) => x.chips.slice(1).every((c) => c[2] === true));
