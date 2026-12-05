@@ -9,54 +9,53 @@
 //   estimate(o)                           - the AI desk's line before a turn: tokens in and out, and a price where one is known
 //   recording(on)                         - the recording switch's words (ruling 183 (2)): off by default, says so while on
 //
-// R is story rules 13 (lane A: src/story/fronts.js and terms.js), lent by site/game.js through one adapter object. Until those
-// rules are merged, game.js lends standIn(), built from story rules 12: fronts are found from the map, nothing is placed or
-// held, there is no score, and the one term is today's ("each keeps the land it holds"). The shape game.js expects of R:
+// R is story rules 13 (lane A: src/story/fronts.js, terms.js and war.js, as docs/plans/rules13-api.md gives them), lent by
+// site/game.js through one adapter object. rules13From(api) builds it from lane A's exports; until those are merged, game.js
+// lends standIn(), built from story rules 12: one front a foe found from the map, nothing placed or held, no score, and the one
+// term today's ("each keeps the land it holds"). The shape the sheet reads of R:
 //   ready                                   true once story rules 13 is in
-//   fronts(g, geo, me, foe)          -> [{ id, sea, mine: [province ids], theirs: [province ids] }]
+//   fronts(g, geo, me, foe)          -> [{ id, way: "land" | "strait" | "sea", mine: [province ids], theirs: [province ids] }]
+//                                       one front a foe (rules13-api 2); id is the foe's code, the POSTURE order's target
 //   weight(g, geo, c)                -> { total, placed }   army weight to place, and placed now
-//   posture(g, geo, c, frontId)      -> { posture: "hold" | "press" | "main" | "auto", weight, by: "player" | "generals" }
+//   posture(g, geo, c, frontId)      -> { posture: "generals" | "hold" | "press" | "main", placed, weight, by: "player" | "generals" }
+//                                       placed: the posture standing now, "thin" when no weight is left to hold it
 //   nextPush(g, geo, c, frontId)     -> "YYYY-MM-DD", or "" when the front does not press
 //   held(g, geo, me, foe)            -> [{ id, holder, since }]   land held, not owned, either way in this war
 //   score(g, geo, me, foe)           -> { score, parts: [[label, n]] }   -100 to 100, from me's side
 //   terms(g, geo, me, foe)           -> [{ key, label, price, kind, province? }]   the fixed list, priced; kind "white" for white peace
 //   answer(g, geo, me, foe, keys)    -> { ok, score, need, parts, why }   the shape peaceAnswer() answers
 //   forced(g, geo, me, foe)          -> null, or { due, why, keeps: [province ids] }   ruling 138.7, binding the player
-// The player's choices go through orders, as every other: { verb: "POSTURE", target: frontId, detail: posture } and
-// { verb: "PEACE", target: foe, detail: "", terms: [keys] }.
+// The player's choices go through orders, as every other (rules13-api 2 and 5): { verb: "POSTURE", target: foe, detail:
+// "hold" | "press" | "main" | "generals" } and { verb: "PEACE", target: foe, detail: termsText(terms) }, a term's key being its
+// own termsText, so the detail is the keys joined by commas.
 
-/** The postures, in the order the sheet shows them: [key, words, weight]. "auto" lets the generals place it by rule. */
-export const POSTURES = Object.freeze([["auto", "Let the generals decide", 0], ["hold", "Hold", 1], ["press", "Press", 2], ["main", "Main effort", 3]]);
-export const postureWords = (k) => POSTURES.find(([p]) => p === k)?.[1] || "Let the generals decide";
+/** The postures, in the order the sheet shows them: [key, words, weight]. "generals" lets them place it by rule. */
+export const POSTURES = Object.freeze([["generals", "Let the generals decide", 0], ["hold", "Hold", 1], ["press", "Press", 2], ["main", "Main effort", 3]]);
+export const postureWords = (k) => (k === "thin" ? "Thin" : POSTURES.find(([p]) => p === k)?.[1] || "Let the generals decide");
 
-const pair = (a, b) => [a, b].sort().join("|");
 const signed = (n) => (n >= 0 ? `+${n}` : `${n}`); // "+0", as the mock-up writes a part that adds nothing
 const foesOf = (g, c) => (g?.wars || []).filter((w) => w.pair.split("|").includes(c)).map((w) => w.pair.split("|").find((x) => x !== c));
 const safe = (f, d) => { try { const v = f(); return v === undefined ? d : v; } catch { return d; } }; // a rules fault never stops the sheet
 
-/**
- * Story rules 12 as an R: the fronts from the map (one by land and one by sea, a foe), and nothing rules 13 adds.
- * fronts: provinces of mine that touch the foe's, and the foe's that touch mine, by land, else across a narrow sea.
- */
+/** The provinces either side of the border between me and foe: by land, else across a narrow sea. The holder stands for the owner where the map lends one. */
+function borderOf(geo, me, foe) {
+  const at = geo.holder || geo.owner, land = { mine: new Set(), theirs: new Set() }, sea = { mine: new Set(), theirs: new Set() };
+  for (const id of geo.all || []) {
+    if (at(id) !== me) continue;
+    for (const n of geo.neighbours(id) || []) if (at(n) === foe) { land.mine.add(id); land.theirs.add(n); }
+    for (const n of geo.across?.(id) || []) if (at(n) === foe) { sea.mine.add(id); sea.theirs.add(n); }
+  }
+  const way = land.mine.size ? "land" : sea.mine.size ? "strait" : "sea", s = land.mine.size ? land : sea;
+  return { way, mine: [...s.mine].sort(), theirs: [...s.theirs].sort() };
+}
+
+/** Story rules 12 as an R: one front a foe from the map, and nothing rules 13 adds. */
 export function standIn(peaceAnswer) {
   return {
     ready: false,
-    fronts(g, geo, me, foe) {
-      const land = { mine: new Set(), theirs: new Set() }, sea = { mine: new Set(), theirs: new Set() };
-      for (const id of geo.all || []) {
-        if (geo.owner(id) !== me) continue;
-        for (const n of geo.neighbours(id) || []) if (geo.owner(n) === foe) { land.mine.add(id); land.theirs.add(n); }
-        for (const n of geo.across?.(id) || []) if (geo.owner(n) === foe) { sea.mine.add(id); sea.theirs.add(n); }
-      }
-      for (const id of land.mine) sea.mine.delete(id);
-      for (const id of land.theirs) sea.theirs.delete(id);
-      const out = [];
-      if (land.mine.size) out.push({ id: `${pair(me, foe)}:land`, sea: false, mine: [...land.mine].sort(), theirs: [...land.theirs].sort() });
-      if (sea.mine.size) out.push({ id: `${pair(me, foe)}:sea`, sea: true, mine: [...sea.mine].sort(), theirs: [...sea.theirs].sort() });
-      return out;
-    },
+    fronts: (g, geo, me, foe) => { const b = borderOf(geo, me, foe); return b.mine.length ? [{ id: foe, ...b }] : []; },
     weight: () => null,
-    posture: () => ({ posture: "auto", weight: null, by: "generals" }),
+    posture: () => ({ posture: "generals", placed: "", weight: null, by: "generals" }),
     nextPush: () => "",
     held: () => [],
     score: () => null,
@@ -66,10 +65,52 @@ export function standIn(peaceAnswer) {
   };
 }
 
-/** One front in words: "The land border against Russia, 4 provinces" or "By a narrow sea against Russia, 2 provinces". */
+/**
+ * Story rules 13 as an R, from lane A's exports (docs/plans/rules13-api.md): { frontsOf, placeWeight, heldList, warScore,
+ * termList, termWords, termsText, peaceAnswer, weariness, ruleTerms }. site/game.js builds it at merge:
+ *   const RULES13 = rules13From({ frontsOf, placeWeight, heldList, warScore, termList, termWords, termsText, peaceAnswer, weariness, ruleTerms });
+ */
+export function rules13From(A) {
+  const front = (g, geo, c, foe) => (A.frontsOf(g, geo, c) || []).find((f) => f.foe === foe) || null;
+  const list = (g, geo, me, foe) => (A.termList(g, geo, me, foe) || []).map((t) => ({ key: A.termsText([t]), label: A.termWords(t, geo), price: t.price, kind: t.k, ...(t.id ? { province: t.id } : {}), term: t }));
+  return {
+    ready: true,
+    fronts(g, geo, me, foe) {
+      const f = front(g, geo, me, foe);
+      if (!f) return [];
+      const b = borderOf(geo, me, foe);
+      return [{ id: foe, way: f.way, mine: b.mine, theirs: b.theirs }];
+    },
+    weight: (g, geo, c) => { const w = A.placeWeight(g, geo, c); return w ? { total: w.weight, placed: w.used } : null; },
+    posture(g, geo, c, foe) {
+      // the foe's side of the same front is its own front against me
+      const f = front(g, geo, c, foe) || null;
+      if (!f) return { posture: "generals", placed: "", weight: null, by: "generals" };
+      const by = f.set === "you" ? "player" : "generals";
+      return { posture: by === "player" ? f.posture : "generals", placed: f.posture, weight: f.weight, by };
+    },
+    nextPush: (g, geo, c, foe) => { const f = front(g, geo, c, foe); return f?.pushes ? f.next || "" : ""; },
+    held: (g, geo, me, foe) => (A.heldList(g, geo, me) || []).filter((h) => (h.by === me && h.of === foe) || (h.by === foe && h.of === me)).map((h) => ({ id: h.id, holder: h.by, since: h.since })),
+    score: (g, geo, me, foe) => { const s = A.warScore(g, me, foe, geo); return s ? { score: s.score, parts: s.parts || [] } : null; },
+    terms: list,
+    answer(g, geo, me, foe, keys) {
+      const terms = list(g, geo, me, foe).filter((t) => keys.includes(t.key)).map((t) => t.term);
+      return A.peaceAnswer(g, me, foe, { date: g.date, geo, terms });
+    },
+    forced(g, geo, me, foe) {
+      const mine = A.weariness(g, me, foe), theirs = A.weariness(g, foe, me);
+      if (Math.max(mine, theirs) < 6) return null;
+      const s = A.warScore(g, me, foe, geo)?.score || 0, [ahead, behind] = s >= 0 ? [me, foe] : [foe, me];
+      const keeps = (A.ruleTerms(g, geo, ahead, behind) || []).filter((t) => t.id && (t.k === "keep" || t.k === "back")).map((t) => t.id);
+      return { due: true, who: theirs >= 6 ? foe : me, ahead, keeps };
+    },
+  };
+}
+
+/** One front in words: "The land border against Russia, 4 provinces of yours"; by a narrow sea, or by open sea with a fleet. */
 export function frontLabel(f, foe, name = (c) => c) {
-  const n = f.mine?.length || 0;
-  return `${f.label || (f.sea ? "By a narrow sea" : "The land border")} against ${name(foe)}, ${n} ${n === 1 ? "province" : "provinces"} of yours`;
+  const n = f.mine?.length || 0, way = f.label || (f.way === "strait" || f.sea ? "By a narrow sea" : f.way === "sea" ? "By open sea" : "The land border");
+  return `${way} against ${name(foe)}${n ? `, ${n} ${n === 1 ? "province" : "provinces"} of yours` : ""}`;
 }
 
 /**
@@ -82,8 +123,8 @@ export function warSheet(g, geo, me, R, name = (c) => c) {
   if (!g || g.mode === "citizen" || !R) return { ready: !!R?.ready, wars: [] };
   const wars = foesOf(g, me).map((foe) => {
     const fronts = safe(() => R.fronts(g, geo, me, foe), []).map((f) => {
-      const mine = safe(() => R.posture(g, geo, me, f.id), {}) || {}, theirs = safe(() => R.posture(g, geo, foe, f.id), {}) || {};
-      return { ...f, label: frontLabel(f, foe, name), posture: mine.posture || "auto", by: mine.by || "generals", weight: mine.weight ?? null, foeWeight: theirs.weight ?? null, push: safe(() => R.nextPush(g, geo, me, f.id), "") || "" };
+      const mine = safe(() => R.posture(g, geo, me, f.id), {}) || {}, theirs = safe(() => R.posture(g, geo, foe, me), {}) || {}; // the foe's own front against me
+      return { ...f, label: frontLabel(f, foe, name), posture: mine.posture || "generals", placed: mine.placed || "", by: mine.by || "generals", weight: mine.weight ?? null, foeWeight: theirs.weight ?? null, push: safe(() => R.nextPush(g, geo, me, f.id), "") || "" };
     });
     const w = safe(() => R.weight(g, geo, me), null), held = safe(() => R.held(g, geo, me, foe), []) || [];
     return {
@@ -100,7 +141,7 @@ export function warSheet(g, geo, me, R, name = (c) => c) {
 /** The weight a posture asks, and whether it fits what is free: a change from one posture to another frees the old one's weight. */
 export function canTake(front, weight, posture) {
   const ask = POSTURES.find(([k]) => k === posture)?.[2] ?? 0;
-  if (!weight || posture === "auto") return true;
+  if (!weight || posture === "generals") return true;
   return ask - (front.weight || 0) <= weight.free;
 }
 

@@ -76,7 +76,7 @@ import { startTableLook } from "./tablelook.js";
 import { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount, stageLine, whoWouldCome } from "./capostage.js";
 import { callAnswer as rulesCall } from "../src/story/allies.js";
 // sheets hook (capo-improve.md 1.2 and 2.6, rulings 180 and 183 (2)): the war sheet, the peace table, the AI desk's estimate and recording switch
-import { POSTURES, answerLine, canTake, estimate, peaceTable, recording, scoreLine, standIn, warSheet as warSheetOf, weightLine } from "./caposheets.js";
+import { POSTURES, answerLine, canTake, estimate, peaceTable, postureWords, recording, scoreLine, standIn, warSheet as warSheetOf, weightLine } from "./caposheets.js";
 import { cardOf as eventCardOf, fillCard } from "../src/story/events.js";
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } from "../src/story/branches.js";
@@ -90,8 +90,9 @@ startTableLook({ bridge, skin: () => false });
 // A war not yet declared is the player's to declare (ruling 181 (9): a defence treaty never covers it); a war on already keeps its own declarer.
 const ALLIES = { callAnswer: (g, G, me, partner, enemy) => rulesCall(g, G, me, partner, enemy, warNow(g, me, enemy) ? {} : { by: me }) };
 // story rules 13 hook (lane A, src/story/fronts.js and terms.js; docs/plans/rules13-api.md): the war sheet and the peace table read
-// the rules through RULES13, whose shape is written at the top of site/caposheets.js. At merge: build it from lane A's exports,
-// with ready: true. Until then standIn() is story rules 12: fronts found from the map, the generals place the army, no war score,
+// the rules through RULES13, whose shape is written at the top of site/caposheets.js. At merge: import rules13From from
+// ./caposheets.js and set RULES13 = rules13From({ frontsOf, placeWeight, heldList, warScore, termList, termWords, termsText,
+// peaceAnswer, weariness, ruleTerms }); and the geo adapter gains holder: (id) => holderOf(state, geo, id). Until then standIn() is story rules 12: fronts found from the map, the generals place the army, no war score,
 // and the one term "each keeps the land it holds", answered by peaceAnswer.
 const RULES13 = standIn(peaceAnswer);
 // AI hook (lane D, site/ai.js, site/prices.json, recording): the price row of the route in hand, what this game has spent, and the
@@ -1643,7 +1644,7 @@ const postureNow = (f) => (state.orders || []).find((o) => o.verb === "POSTURE" 
 function setPosture(foe, f, p) {
   const old = (state.orders || []).find((o) => o.verb === "POSTURE" && o.target === f.id);
   if (p === f.posture) { state.orders = (state.orders || []).filter((o) => o !== old); state.actions = (state.actions || []).filter((a) => a !== old?.text); save(); open("war"); return; } // back to what stands: no order
-  order({ text: `${p === "auto" ? "Let the generals decide" : `Set ${POSTURES.find(([k]) => k === p)[1].toLowerCase()}`} on ${f.label}.`, verb: "POSTURE", target: f.id, detail: p });
+  order({ text: `${p === "generals" ? "Let the generals decide" : `Set ${POSTURES.find(([k]) => k === p)[1].toLowerCase()}`} on ${f.label}.`, verb: "POSTURE", target: f.id, detail: p }); // rules13-api 2: POSTURE | foe | hold, press, main or generals
   open("war");
 }
 function warSheet(box) {
@@ -1661,14 +1662,15 @@ function warPart(w, ready) {
     for (const [k, words] of POSTURES) {
       const b = button(words, () => setPosture(w.foe, f, k), "plain chip");
       b.setAttribute("aria-pressed", String(now === k));
-      if (!ready && k !== "auto") { b.disabled = true; b.title = "Postures come with story rules 13"; }
+      if (!ready && k !== "generals") { b.disabled = true; b.title = "Postures come with story rules 13"; }
       else if (now !== k && !canTake({ ...f, weight: f.weight }, w.weight, k)) { b.disabled = true; b.title = "Not enough weight free"; }
       chips.append(b);
     }
     const pips = f.weight === null ? "" : ` ${"●".repeat(f.weight || 0)} against ${"●".repeat(f.foeWeight || 0)}`;
     const head = button(f.label, () => { MOTION.front(f.id, { mine: f.mine, theirs: f.theirs }); if (f.mine[0]) map.show(f.mine[0]); }, "plain link"); // motion hook
     head.title = "Show on the map";
-    const sub = `${f.push ? `Next push ${fmtDate(f.push)}.` : ready ? "Does not press." : ""}${pips}`.trim();
+    const stands = f.placed === "thin" ? "Thin: no weight is left to hold it." : f.by === "generals" && f.placed ? `The generals have it on ${postureWords(f.placed).toLowerCase()}.` : "";
+    const sub = `${stands} ${f.push ? `Next push ${fmtDate(f.push)}.` : ready ? "Does not press." : ""}${pips}`.trim();
     li.append(head, ...(sub ? [el("small", sub, "pips")] : []), chips);
     return li;
   }));
@@ -1679,7 +1681,6 @@ function warPart(w, ready) {
   const push = w.push ? `The next push: ${fmtDate(w.push)}.` : ready ? "No front presses: there is no push this month." : "With story rules 13, a front that presses makes one push a month; until then, attack by order from a province's card.";
   const score = el("p", scoreLine(w.score), "score");
   part.append(el("h3", `Against ${name(w.foe)}`), el("h4", "Fronts"), fronts, el("p", `${weightLine(w.weight)} ${push}`, "note"),
-    ...(ready ? [(() => { const r = el("div", undefined, "row"); r.append(button("Let the generals decide", () => { for (const f of w.fronts) if (postureNow(f) !== "auto") setPosture(w.foe, f, "auto"); }, "plain")); return r; })()] : []),
     el("h4", "Held land"), held, el("h4", "War score"), score, peacePart(w.foe));
   return part;
 }
@@ -1702,13 +1703,13 @@ function peacePart(foe) {
     el("p", `${name(foe)} would answer these terms: ${answerLine(t.after)}`, `after ${t.after?.ok ? "yes" : "no"}`));
   if (t.ready) sums.append(el("p", t.home.length ? `Land you hold and do not ask for goes home: ${placeList(t.home)}.` : "Land you hold and do not ask for goes home.", "note"));
   else sums.append(el("p", "Each would keep the land it holds, and a truce of two years follows. Terms with prices come with story rules 13.", "note"));
-  if (t.forced?.due) sums.append(el("p", `A forced peace is due: ${t.forced.why}. The side ahead keeps held land up to its score${t.forced.keeps?.length ? `: ${placeList(t.forced.keeps)}` : ""}; the rest goes home. It binds you too.`, "warn forced"));
+  if (t.forced?.due) sums.append(el("p", `A forced peace is due: ${name(t.forced.who)} is weary of war 6 of 6. ${t.forced.ahead === state.player ? "You are" : `${name(t.forced.ahead)} is`} ahead. The side ahead keeps held land up to its score${t.forced.keeps?.length ? `: ${placeList(t.forced.keeps)}` : ""}; the rest goes home. It binds you too.`, "warn forced"));
   const go = el("div", undefined, "row");
   if (offered) go.append(el("p", `${name(foe)} has offered peace: answer it under Actions.`, "note"));
   else go.append(button(proposed ? "Terms proposed: change them" : "Propose these terms", () => {
     const keys = t.picked.length ? t.picked : t.terms.filter((x) => x.kind === "white").map((x) => x.key);
     const words = t.terms.filter((x) => keys.includes(x.key)).map((x) => x.label.toLowerCase());
-    order({ text: `Propose peace to ${name(foe)} (${foe})${words.length ? `: ${andList(words)}` : ""}.`, verb: "PEACE", target: foe, detail: "", ...(t.ready ? { terms: keys } : {}) });
+    order({ text: `Propose peace to ${name(foe)} (${foe})${words.length ? `: ${andList(words)}` : ""}.`, verb: "PEACE", target: foe, detail: t.ready ? keys.join(",") : "" }); // rules13-api 5: the detail is termsText(terms)
     open("war");
   }, proposed ? "plain" : "go"));
   box.append(el("h4", "Peace table"), ...(t.ready ? [el("p", "Each term has a price in war score. Tick the terms to ask for; the answer is worked out before you propose.", "note")] : []), list, sums, go);
