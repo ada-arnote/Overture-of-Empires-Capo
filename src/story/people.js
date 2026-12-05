@@ -11,10 +11,13 @@
 // PERSON line cannot change a dead or retired person, and past forty the dead and retired are kept as tombstones
 // (name, status, role, country, line), four hundred at most, so a dead name stays dead. A reply's line that names
 // one of them as acting or speaking, with none of the words of memory beside the name, is left out (deadIn).
+// Plan 2.3 (ruling 183): the words of memory count only in the clause that names the dead, and never when the name is
+// the subject of an acting verb with no word of memory between (recordcheck.js).
 
 export const PEOPLE = { sent: 12, held: 40, line: 120, reply: 2 };
 export const THREADS = { open: 6, rest: 12, reply: 2 };
 export const TOMBS = 400;
+import { actsIn, clausesOf } from "./recordcheck.js";
 export const GONE = ["dead", "retired"];
 const clip = (s, n) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 3).trimEnd()}...` : t; };
 const low = (s) => String(s || "").toLowerCase();
@@ -79,18 +82,24 @@ export function forget(g, p) {
 
 // the words beside a dead or retired name that make the line one of memory, not of deeds (ruling 172, check 2)
 const MEMORY = /\b(late|died|dies|dead|death|funeral|memory|memorial|grave|former|formerly|retired|retirement|mourn\w*|buried|burial|obituar\w*|posthumous\w*|remembered|in memoriam)\b/i;
+const MEMORY_WORD = new RegExp(`^(?:${MEMORY.source})$`, "i"); // one word of memory
 /**
  * Why a line names a dead or retired person as acting or speaking, or "" when it does not. A full name always counts;
- * a surname alone counts only when no living person the game holds (or sits on the council) shares it.
+ * a surname alone counts only when no living person the game holds (or sits on the council) shares it. The line is
+ * read clause by clause (plan 2.3): a clause that names them passes only with a word of memory in that same clause,
+ * and not even then when the name is the subject of an acting verb (said, signed, ordered...) with no word of memory
+ * between.
  */
 export function deadIn(g, text) {
-  const t = low(text), dead = goneOf(g);
-  if (!dead.length || MEMORY.test(t)) return "";
+  const dead = goneOf(g);
+  if (!dead.length) return "";
   const living = [...(g.people || []).filter((p) => !gone(p)).map((p) => p.name), ...Object.values(g.council?.seats || {}).filter(Boolean).map((m) => m.name)];
-  const lastOf = (n) => low(n).split(" ").pop();
+  const lastOf = (n) => low(n).split(" ").pop(), clauses = clausesOf(text).map(low), memory = (w) => MEMORY_WORD.test(w);
   for (const p of dead) {
     const shared = living.some((n) => !same(n, p.name) && lastOf(n) === lastOf(p.name));
-    if (!(t.includes(low(p.name)) || (!shared && named(t, p.name)))) continue;
+    const hits = (t) => t.includes(low(p.name)) || (!shared && named(t, p.name));
+    const acting = clauses.some((t) => hits(t) && (!MEMORY.test(t) || actsIn(t, p.name, memory) || (!shared && lastOf(p.name).length >= 4 && actsIn(t, lastOf(p.name), memory))));
+    if (!acting) continue;
     const when = String(p.line || "").match(/\b(died|retired) in (\d{4})/);
     return `it names ${p.name}, who ${p.status === "dead" ? "has died" : "has retired"}${when ? ` (${when[1]} in ${when[2]})` : ""}`;
   }

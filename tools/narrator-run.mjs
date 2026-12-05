@@ -124,7 +124,7 @@ export async function narratorRun(o) {
       appendFileSync(transcript, `${JSON.stringify({ turn: g.turn, prompt: scrubbed(prompt, o.key), reply: scrubbed(a.text, o.key) })}\n`);
       if (r.matched && r.events.length) {
         const entry = closeTurn(g, r, m.geo, actions), refusedMoves = entry.receipt.filter((x) => x.ok === false).length;
-        Object.assign(row, { outcome: r.dropped.length ? "repaired" : "ok", events: r.events.length, news: r.news.length, moves: r.moves.length, refusedMoves, dropped: r.dropped.length, dead: r.left?.dead || 0, pact: r.left?.pact || 0, people: r.people.length, threads: r.threads.length });
+        Object.assign(row, { outcome: r.dropped.length ? "repaired" : "ok", events: r.events.length, news: r.news.length, moves: r.moves.length, refusedMoves, dropped: r.dropped.length, dead: r.left?.dead || 0, pact: r.left?.pact || 0, states: r.left?.states || 0, people: r.people.length, threads: r.threads.length });
         markTurn(g, "2026-12-01T00:00:00.000Z");
         rows.push(row); log(`turn ${row.turn}: ${row.outcome}, ${row.tokensIn} in, ${row.tokensOut} out, ${row.cached} cached`);
         continue;
@@ -155,10 +155,10 @@ export function summaryOf({ scenario, title, player, service, model, asked, cap,
     cap, price: price ? { in: price.in, out: price.out, cached: price.cached, source: price.source || "given for this run", ...(price.checked ? { checked: price.checked } : {}) } : null,
     tokens: { in: tin, out: sum(rows, "tokensOut"), cached, cachedShare: tin ? Math.round((100 * cached) / tin) : 0, perTurnIn: stats(rows.map((r) => r.tokensIn)), perTurnOut: stats(rows.map((r) => r.tokensOut)), estimated: rows.filter((r) => r.estimated && r.tokensIn).length },
     cost: Math.round(sum(rows, "cost") * 1e6) / 1e6, wait: stats(rows.map((r) => r.ms)), outcomes,
-    leftOut: { lines: sum(answered, "dropped"), dead: sum(answered, "dead"), pact: sum(answered, "pact"), form: sum(answered, "dropped") - sum(answered, "dead") - sum(answered, "pact"), turnsWithAny: leftTurns, share: answered.length ? Math.round((100 * leftTurns) / answered.length) : 0 },
+    leftOut: { lines: sum(answered, "dropped"), dead: sum(answered, "dead"), pact: sum(answered, "pact"), states: sum(answered, "states"), form: sum(answered, "dropped") - sum(answered, "dead") - sum(answered, "pact") - sum(answered, "states"), turnsWithAny: leftTurns, share: answered.length ? Math.round((100 * leftTurns) / answered.length) : 0 },
     moves: { proposed: sum(answered, "moves"), refused: sum(answered, "refusedMoves") }, trims: { turns: rows.filter((r) => r.trim > 0).length, lines: sum(rows, "trim") },
     thin: `One run of ${rows.length} turn${rows.length === 1 ? "" : "s"} on one model and one scenario: thin evidence. Compare it with other models and scenarios before drawing a conclusion.`,
-    rows: rows.map(({ turn, size, tokensIn, tokensOut, cached, estimated, ms, cost, outcome, why, status, events, news, moves, refusedMoves, dropped, dead, pact, people, threads, trim, rules }) => ({ turn, size, tokensIn, tokensOut, cached, estimated, ms, cost, outcome, ...(why ? { why } : {}), ...(status ? { status } : {}), events: events || 0, news: news || 0, moves: moves || 0, refusedMoves: refusedMoves || 0, dropped: dropped || 0, dead: dead || 0, pact: pact || 0, people: people || 0, threads: threads || 0, trim, ...(rules ? { rules: true } : {}) })),
+    rows: rows.map(({ turn, size, tokensIn, tokensOut, cached, estimated, ms, cost, outcome, why, status, events, news, moves, refusedMoves, dropped, dead, pact, states, people, threads, trim, rules }) => ({ turn, size, tokensIn, tokensOut, cached, estimated, ms, cost, outcome, ...(why ? { why } : {}), ...(status ? { status } : {}), events: events || 0, news: news || 0, moves: moves || 0, refusedMoves: refusedMoves || 0, dropped: dropped || 0, dead: dead || 0, pact: pact || 0, states: states || 0, people: people || 0, threads: threads || 0, trim, ...(rules ? { rules: true } : {}) })),
   };
 }
 /** The summary in short plain lines, for the console. */
@@ -167,7 +167,7 @@ export function summaryText(s) {
   return [`${s.title} (${s.scenario}) as ${s.player}, on ${s.service} ${s.model}${s.small ? ", small-model prompt" : ""}: ${s.turns.played} of ${s.turns.asked} turns played${s.stopped ? `, stopped by ${s.stopped}` : ""}.`,
     `Answered ${o.ok}, mended ${o.repaired}, refused ${o.refused}, failed ${o.failed}; the rules moved the world on ${s.turns.rules}.`,
     `Tokens in ${s.tokens.in} (mean ${s.tokens.perTurnIn.mean} a turn, ${s.tokens.cachedShare}% cached), out ${s.tokens.out}. Cost about ${s.cost} US dollars${s.price ? ` at ${s.price.in} in, ${s.price.out} out a million (${s.price.source})` : ""}${s.cap ? `, cap ${s.cap}` : ""}.`,
-    `Left out: ${s.leftOut.lines} lines (${s.leftOut.dead} naming the dead, ${s.leftOut.pact} pact war, ${s.leftOut.form} by form), on ${s.leftOut.turnsWithAny} of ${s.turns.answered} answered turns (${s.leftOut.share}%; the bar is under 20%).`,
+    `Left out: ${s.leftOut.lines} lines (${s.leftOut.dead} naming the dead, ${s.leftOut.pact} pact war, ${s.leftOut.states} states, ${s.leftOut.form} by form), on ${s.leftOut.turnsWithAny} of ${s.turns.answered} answered turns (${s.leftOut.share}%; the bar is under 20%).`,
     `Moves proposed ${s.moves.proposed}, refused by the rules ${s.moves.refused}. Prompt trims on ${s.trims.turns} turns, ${s.trims.lines} lines. Wait: mean ${(s.wait.mean / 1000).toFixed(1)} s, most ${(s.wait.max / 1000).toFixed(1)} s.`,
     s.thin].join("\n");
 }

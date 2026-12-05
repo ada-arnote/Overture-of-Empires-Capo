@@ -34,6 +34,8 @@ export const MENDS = {
   // story rules 11 (ruling 178): how many of those each new check of the story record left out, for the pilot's measure
   dead: (n) => `${n} line${n === 1 ? "" : "s"} naming the dead or retired left out`,
   pact: (n) => `${n} line${n === 1 ? "" : "s"} telling war between pact partners left out`,
+  // plan 2.3: the third check, "states"
+  states: (n) => `${n} line${n === 1 ? "" : "s"} telling a state the record does not hold left out`,
   asked: "answered after Capo asked again without the allowance or the form",
   backup: "a backup route answered",
   unmatched: "the reply was not for this turn",
@@ -48,7 +50,7 @@ const REFUSED = new Set(["filter", "denied"]);
 export const outcomeOf = (kind) => (!kind || kind === "ok" ? "ok" : REFUSED.has(kind) ? "refused" : "failed");
 
 const KNOWN_WHY = new Set([...Object.values(WHY), ...Object.values(MENDS).filter((v) => typeof v === "string")]);
-const okWhy = (w) => KNOWN_WHY.has(w) || /^\d{1,3} lines? (?:of the reply left out by the reader|naming the dead or retired left out|telling war between pact partners left out|of memory trimmed to fit the prompt)$/.test(w);
+const okWhy = (w) => KNOWN_WHY.has(w) || /^\d{1,3} lines? (?:of the reply left out by the reader|naming the dead or retired left out|telling war between pact partners left out|telling a state the record does not hold left out|of memory trimmed to fit the prompt)$/.test(w);
 const int = (n, most = 1e9) => (Number.isFinite(Number(n)) ? Math.max(0, Math.min(most, Math.round(Number(n)))) : 0);
 const word = (s, re, most) => (typeof s === "string" && re.test(s) ? s.slice(0, most) : "");
 /**

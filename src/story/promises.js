@@ -14,6 +14,8 @@
 // promise is settled, never edited; a settled one is kept for sixty turns, then forgotten. The reply check below
 // leaves out a narrator's line that tells of war between two countries bound by an open pact when no move in the
 // same reply proposes it (turn.js lists it under Left out).
+// plan 2.3: the shared reader, clause by clause
+import { clausesOf } from "./recordcheck.js";
 import { monthsApart } from "./relations.js";
 import { addMonths } from "./crisis.js";
 import { pactOf } from "./pacts.js";
@@ -95,8 +97,9 @@ export function promiseLines(g, geo) {
 }
 
 // ---- the check of a reply (ruling 178): war told between pact partners, with no move proposing it ----
-const WAR = /\b(wars?|invad\w*|invasion|attack\w*|offensive|bombard\w*|shell(?:s|ed|ing)|hostilities|fighting|declares? war|marche[sd] (?:on|into)|cross(?:es|ed)? the border|(?:break|breaks|broke|broken|breach\w*|tears? up|tore up|torn up|repudiat\w*)\b[^.!?]{0,40}\b(?:pact|promise|pledge|non-aggression))\b/i;
-const NOT = /\b(not|no|never|nor|neither|without|reaffirm\w*|avoid\w*|avert\w*|fear\w*|rumou?r\w*|den(?:y|ies|ied)|refus\w*|rul\w* out|instead|rather than|would|could|might|threat\w*|warn\w*|talk of|peace\w*)\b|n't\b/i;
+const WAR = /\b(wars?|invad\w*|invasion|attack\w*|offensive|bombard\w*|shell(?:s|ed|ing)?|hostilities|fighting|declares? war|marche[sd] (?:on|into)|cross(?:es|ed)? (?:the border|into)|(?:break|breaks|broke|broken|breach\w*|tears? up|tore up|torn up|repudiat\w*)\b[^.!?]{0,40}\b(?:pact|promise|pledge|non-aggression))\b/i;
+// plan 2.3: a softening word clears a war line only in a clause that names both partners; "peace" alone clears nothing
+const NOT = /\b(not|no|never|nor|neither|without|reaffirm\w*|avoid\w*|avert\w*|fear\w*|rumou?r\w*|den(?:y|ies|ied)|refus\w*|rul\w* out|instead|rather than|would|could|might|threat\w*|warn\w*|talk of)\b|n't\b/i;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Whether a sentence names a country: its code, or its name at the start of a word (so "Chilean" names Chile). */
 function names(s, c, nameOf) {
@@ -110,8 +113,8 @@ const holderOf = (g, id) => (g.owners || {})[id] || String(id).split("-")[0];
 /**
  * Why a narrator's line contradicts an open pact of non-aggression, or "" when it does not. text is the line, at the
  * country an EVENT line is placed in ("" for a SUMMARY), moves the reply's MOVE lines as read, nameOf(code) a name.
- * A sentence names both partners and a word of war, with no word that makes it a fear, a threat or a denial, and no
- * WAR or ATTACK move between the two is in the reply. A sentence that also names a third country one of them is at
+ * A sentence names both partners and a word of war, and no WAR or ATTACK move between the two is in the reply. A word
+ * that makes it a fear, a threat or a denial clears it only in a clause that names both partners (plan 2.3). A sentence that also names a third country one of them is at
  * war with is about that war, and passes.
  */
 export function pactWar(g, text, at, moves = [], nameOf = null) {
@@ -119,10 +122,11 @@ export function pactWar(g, text, at, moves = [], nameOf = null) {
   if (!open.length) return "";
   const proposed = (a, b) => moves.some((m) => m.country === a && ((m.verb === "WAR" && m.target === b) || (m.verb === "ATTACK" && holderOf(g, m.target) === b)));
   for (const s of String(text || "").split(/(?<=[.!?;])\s+/)) {
-    if (!WAR.test(s) || NOT.test(s)) continue;
+    if (!WAR.test(s)) continue;
     for (const p of open) {
-      const [a, b] = [p.from, p.to], hasA = at === a || names(s, a, nameOf), hasB = at === b || names(s, b, nameOf);
-      if (!hasA || !hasB || proposed(a, b) || proposed(b, a)) continue;
+      const [a, b] = [p.from, p.to], both = (t) => (at === a || names(t, a, nameOf)) && (at === b || names(t, b, nameOf));
+      if (!both(s) || proposed(a, b) || proposed(b, a)) continue;
+      if (clausesOf(s).some((c) => NOT.test(c) && both(c))) continue;
       const third = (g.wars || []).map((w) => w.pair.split("|")).filter((w) => w.includes(a) || w.includes(b)).flat().filter((c) => c !== a && c !== b);
       if (third.some((c) => names(s, c, nameOf))) continue;
       const nm = (c) => (nameOf && nameOf(c)) || c;

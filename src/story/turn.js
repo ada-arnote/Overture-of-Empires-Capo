@@ -8,6 +8,8 @@ import { settleRelations } from "./relations.js";
 import { deadIn, isGone, notePeople, noteThreads, peopleLines, threadLines } from "./people.js";
 // story rules 11 (ruling 178): promises kept by the rules, and the check of war told between pact partners
 import { pactWar } from "./promises.js";
+// plan 2.3 (ruling 183 (3)): the third check, "states"
+import { statesIn } from "./recordcheck.js";
 import { settleWars } from "./war.js";
 import { rivalMoves } from "./rivals.js";
 import { crosses } from "./line.js";
@@ -260,7 +262,9 @@ function clean(line) {
  * Story rules 11 (ruling 178): every EVENT, NEWS, SUMMARY and ADVICE line is checked against the story's record. One
  * that names a dead or retired person as acting or speaking is left out, and so is a narrator's line (EVENT or
  * SUMMARY) that tells of war between two countries bound by a pact of non-aggression when no move in the reply
- * proposes it; a PERSON line about the dead or retired is left out too. Each goes under Left out with its reason in
+ * proposes it; a PERSON line about the dead or retired is left out too. Plan 2.3 (ruling 183 (3)): a narrator's line
+ * that tells a war as ended or a treaty as signed against the record, with no move proposing it, is left out
+ * (recordcheck.js statesIn), and the checks read a line clause by clause. Each goes under Left out with its reason in
  * plain words and the line itself, clipped to 200 characters; `left` counts them by check. nameOf(code) gives a
  * country's name, so the check knows it in words as well as by its code.
  */
@@ -272,7 +276,7 @@ export function readWorldReply(text, g, known, to, auto = false, codeOf = (s) =>
   // the turn's own code proves the reply belongs to this turn, wherever on the TURN line it sits
   const turn = lines.find((l) => is(l, "TURN"));
   if (!turn || !turn.includes(turnCode(g))) return { matched: false, events, moves: [], news: [], summary: "", dropped, stop: to };
-  const left = { dead: 0, pact: 0 }, leftOut = (why, t) => `a line left out because ${why}: "${cut(t, 200)}"`;
+  const left = { dead: 0, pact: 0, states: 0 }, leftOut = (why, t) => `a line left out because ${why}: "${cut(t, 200)}"`;
   const people = [], threads = [], ifs = [], cut = (t, n) => String(t || "").replace(/\s+/g, " ").trim().slice(0, n);
   let summary = "", advice = null, stop = to, standing = null, over = false;
   const moves = [], news = [], line = (t) => (crosses(t) ? (dropped.push("a line left out because it crossed the hard line"), "") : t);
@@ -334,7 +338,7 @@ export function readWorldReply(text, g, known, to, auto = false, codeOf = (s) =>
     events.push({ date, at, text: said });
   }
   // the story record's checks (rules 11): read after every line, since a MOVE may come after the line it allows
-  const story = (t, at, narrator) => { const d = deadIn(g, t); if (d) { left.dead++; return d; } const w = narrator ? pactWar(g, t, at, moves, nameOf) : ""; if (w) left.pact++; return w; };
+  const story = (t, at, narrator) => { const d = deadIn(g, t); if (d) { left.dead++; return d; } const w = narrator ? pactWar(g, t, at, moves, nameOf) : ""; if (w) { left.pact++; return w; } const s = narrator ? statesIn(g, t, at, moves, nameOf) : ""; if (s) left.states++; return s; };
   const keep = (t, at, narrator) => { const why = story(t, at, narrator); if (why) dropped.push(leftOut(why, t)); return !why; };
   const told = events.filter((e) => keep(e.text, e.at, true)), papers = news.filter((n) => keep(`${n.headline} ${n.text}`, "", false));
   if (summary && !keep(summary, "", true)) summary = "";
