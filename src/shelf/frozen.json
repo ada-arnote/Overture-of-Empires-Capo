@@ -1,4 +1,16 @@
 {
+ "banners/v10/bot.js": {
+  "from": "b44b069:src/games/banners/bot.js",
+  "sha256": "69b1e2b4906944565a1c631c949f3a006cc554ffcb8ec3115dd0dc15daae33df"
+ },
+ "banners/v10/lead.js": {
+  "from": "b44b069:src/games/banners/lead.js",
+  "sha256": "64a9742640a22582977f91947cdce4799b0c1a82e76bda532b3f46333ef574b7"
+ },
+ "banners/v10/rules.js": {
+  "from": "b44b069:src/games/banners/rules.js",
+  "sha256": "4030f72890a53f9b6fb87d476bb3d2b97a3948b1b9938c129697002164699091"
+ },
  "banners/v8/bot.js": {
   "from": "v0.10.13:src/games/banners/bot.js",
   "sha256": "8da60623ed5829f067a5c359df216061dbb52aa60c8500556df89127d460dd2f"

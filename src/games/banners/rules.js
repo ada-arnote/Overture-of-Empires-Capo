@@ -3,6 +3,7 @@
 // Three sets of rules: Traditional is the genre as it is remembered, Capo is our own quicker game, Coda is every switch by hand.
 // Expansions are added to any of them.
 import { MAPS, areaBoard, bonusOf, bordersOf } from "../areas.js";
+import { atlasBoard } from "../atlas.js";
 // what a land pays is kept with the board maker, which reads the same rule to keep lands even
 export { bonusOf, bordersOf } from "../areas.js";
 import { DICE, odds as chanceOf, meet, toll as tollOf } from "./dice.js";
@@ -31,6 +32,9 @@ export const SWITCHES = {
 export const BAG = { each: 6, low: 12 };
 // Traditional is won at 80% of the land (version 9: all of it, and a four-player game ran 16 rounds at the median with
 // normal bots, 90th percentile 24).
+// From version 11, Traditional plays the world on the atlas: our own world at the genre's size, 42 provinces in 6 lands
+// (ruling 176; src/games/maps/atlas.js). Capo and Custom keep the world of 57. The map option is unchanged, so a table set
+// up under version 10 reads the same under 11 and moves up.
 const SETS = {
   classic: { start: "dealt", dice: "standard", muster: "floor", cards: "rising", goal: 80, rounds: 0, neutral: 2, order: "fixed", opening: "lean", spoils: "trade", score: "land", luck: "fair", last: "out" },
   ours: { start: "far", dice: "even", muster: "plus", cards: "flat", goal: 65, rounds: 10, neutral: 3, order: "fixed", opening: "grade", spoils: "wait", score: "rounds", luck: "fair", last: "stands" },
@@ -38,7 +42,9 @@ const SETS = {
 export const EXPANSIONS = ["forts", "leaders", "capitals", "secrets", "events"];
 const off = { values: [false, true], normal: false };
 
-export const boardOf = (p) => areaBoard(p.key, p.map);
+export const boardOf = (p) => (p.map === "atlas" ? atlasBoard() : areaBoard(p.key, p.map));
+/** The board a game is played on: Traditional's world is the atlas. */
+export const mapOf = (o) => (o.style === "classic" && o.map === "world" ? "atlas" : o.map);
 export const cellsOf = (p, seat) => p.owner.reduce((n, o) => n + (o === seat ? 1 : 0), 0);
 export const landOf = (p) => p.owner.length;
 export const goalOf = (p) => Math.ceil((p.owner.length * p.rule.goal) / 100);
@@ -294,7 +300,7 @@ function fight(p, m, dice, events) {
 export const amounts = (n) => Array.from({ length: Math.max(0, n) }, (_, i) => i + 1);
 
 export const banners = {
-  id: "banners", version: "10",
+  id: "banners", version: "11",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 4 }, map: { values: MAPS, normal: "world" },
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
@@ -302,9 +308,9 @@ export const banners = {
   },
 
   setup(o, dice) {
-    const key = dice.below(0x40000000), b = areaBoard(key, o.map), all = b.near.map((_, i) => i);
+    const key = dice.below(0x40000000), map = mapOf(o), b = boardOf({ key, map }), all = b.near.map((_, i) => i);
     const rule = SETS[o.style] ? { ...SETS[o.style] } : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]])), each = Math.floor(b.n / o.seats);
-    const p = { classic: true, style: o.style, rule, key, map: o.map, seats: o.seats, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(rule.neutral), hands: Array.from({ length: o.seats }, () => []), deck: [], spent: [], traded: 0, reserve: Array(o.seats).fill(0), outBy: Array(o.seats).fill(NONE), seat: 0, step: 0, round: 1, rounds: rule.rounds, phase: "place", left: 0, took: 0, pend: null, over: null, forts: null, leaders: null, back: Array(o.seats).fill(0), caps: null, goals: null, points: rule.score === "rounds" && rule.rounds ? Array(o.seats).fill(0) : null, bag: rule.luck === "bag" ? Array(6).fill(BAG.each) : null };
+    const p = { classic: true, style: o.style, rule, key, map, seats: o.seats, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(rule.neutral), hands: Array.from({ length: o.seats }, () => []), deck: [], spent: [], traded: 0, reserve: Array(o.seats).fill(0), outBy: Array(o.seats).fill(NONE), seat: 0, step: 0, round: 1, rounds: rule.rounds, phase: "place", left: 0, took: 0, pend: null, over: null, forts: null, leaders: null, back: Array(o.seats).fill(0), caps: null, goals: null, points: rule.score === "rounds" && rule.rounds ? Array(o.seats).fill(0) : null, bag: rule.luck === "bag" ? Array(6).fill(BAG.each) : null };
     if (rule.cards !== "none") p.deck = dice.shuffle([...all, b.n, b.n + 1]);
     if (o.forts) p.forts = all.map(() => 0);
     if (o.leaders) p.leaders = Array(o.seats).fill(NONE);

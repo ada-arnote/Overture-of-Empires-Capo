@@ -241,9 +241,10 @@ export function sweep({ seeds = 40 } = {}) {
   };
   const open = (game, options, seed) => createMatch(game, { seed, options }).position, many = (k) => Array.from({ length: k }, (_, i) => `card ${i + 1}`);
   const seatsOf = (game) => game.options.seats.values;
-  for (const map of banners.options.map.values) {
-    for (const seed of many(map === "world" ? 1 : seeds)) note(`banners ${map}`, seed, areaCard(areaOf(open(banners, { map, seats: 2 }, seed)), { seats: seatsOf(banners) }));
+  for (const map of banners.options.map.values) { // Custom, so the world is the world of 57; Traditional plays it on the atlas (rules 11)
+    for (const seed of many(map === "world" ? 1 : seeds)) note(`banners ${map}`, seed, areaCard(areaOf(open(banners, { style: "custom", map, seats: 2 }, seed)), { seats: seatsOf(banners) }));
   }
+  note("banners atlas", "card 1", areaCard(areaOf(open(banners, { style: "classic", map: "world", seats: 2 }, "card 1")), { seats: seatsOf(banners) }));
   const fableSeeds = Math.max(1, Math.ceil(seeds / 4));
   for (const seats of seatsOf(fable)) {
     for (const seed of many(fableSeeds)) {

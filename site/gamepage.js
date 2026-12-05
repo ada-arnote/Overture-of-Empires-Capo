@@ -7,7 +7,7 @@
 /** What each page says, by page key. rules and extras are the names the game's own setup uses. */
 export const ABOUT = {
   banners: {
-    pitch: "Muster, attack and raise your banner over the map. Fifty-seven provinces, ten lands worth holding, and cards to hand in when the moment comes.",
+    pitch: "Muster, attack and raise your banner over the map. Forty-two provinces in six lands for the classic game, fifty-seven in ten for our own, and cards to hand in when the moment comes.",
     how: ["Each turn brings new armies for the land you hold. Place them.", "Attack a neighbour with dice. Win, and you move in.", "Hold 80 per cent of the land to win, or score the most in ten rounds."],
     players: "2 to 6, bots or friends", rules: ["Traditional", "Capo, our own", "Custom"], extras: ["Forts", "Leaders", "Capitals", "Secret goals", "Seasons"], lesson: true,
     more: [["../play/banners.html", "Legacy campaigns (early): choose Campaign in the setup."]],
