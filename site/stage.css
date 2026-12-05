@@ -1,0 +1,78 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Now playing (site/stage.js; ruling 166.5): the game on the launcher's stage, and its card while the menus are open. Every
+   rule waits for data-now on the page, which only the app's launcher sets while a game is on, so the website's Home never draws
+   any of it. Colours, type and shape are the launcher's --l- names (site/launcher.css).
+   The stage fills the window under a slim bar. In the menus it is hidden with visibility and keeps its size, so the game's
+   layout and canvas are not disturbed, and the frame is never moved: only the card docks, by CSS alone, in the same document
+   order in every layout (docs/plans/unified-ui.md 6; docs/plans/launcher-themes.md 4.6):
+     split, tabs, tiles, ledger   under the places, heading the room (Split Desk: above Continue; the Ledger: a pinned row)
+     rail                         first on the rail, above the places
+     hall                         heading the list column, the game's tile on the rail ringed
+     grid                         heading the library list beside the wall */
+.now[hidden], .now-card[hidden] { display: none }
+
+/* the stage: the whole window, the launcher's bar above the game */
+.now-stage { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--l-ground) }
+:root[data-now=menus] .now-stage { visibility: hidden; pointer-events: none }
+:root[data-now=stage], :root[data-now=stage] body { overflow: hidden }
+:root[data-now=stage] .l-toasts { z-index: 60 }
+.now-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--l-s3); min-height: 40px; padding: 2px var(--l-s3); background: var(--l-surface); border-bottom: var(--l-edge); color: var(--l-ink) }
+.now-title { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--l-t2)/1.2 var(--l-fu) }
+.now-title::before { content: "Now playing: "; color: var(--l-muted); font-weight: 400 }
+[data-layout] .now-bar .btn { min-height: 36px; flex: none }
+.now-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--l-ground) }
+
+/* the card */
+.now { min-width: 0 }
+.now-card { container-type: inline-size; display: grid; gap: var(--l-s2); padding: var(--l-s3); background: var(--l-surface); border: var(--l-edge); border-left: 3px solid var(--l-accent); border-radius: var(--l-r); box-shadow: var(--l-sh); color: var(--l-ink) }
+[data-layout] .now-h { margin: 0; color: var(--l-accent); font: 700 var(--l-t1)/1.2 var(--l-fu); letter-spacing: .08em; text-transform: uppercase }
+.now-body { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--l-s3); align-items: start }
+.now-body:has(> .now-pic:empty) { grid-template-columns: minmax(0, 1fr) }
+.now-pic:empty { display: none }
+.now-pic img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: calc(var(--l-r) / 2) }
+.now-words { display: grid; gap: var(--l-s1); min-width: 0 }
+.now-words p, .now-acts { margin: 0 }
+.now-game { font: 700 var(--l-t4)/1.2 var(--l-fd); overflow-wrap: anywhere }
+.now-line { color: var(--l-muted); overflow-wrap: anywhere }
+.now-flag { font-weight: 700 }
+.now-acts { display: flex; flex-wrap: wrap; gap: var(--l-s2) }
+@container (max-width: 300px) { .now-body { grid-template-columns: minmax(0, 1fr) } .now-pic { max-width: 160px } }
+
+/* docked: under the places and over the room, where the page flows top to bottom */
+:root[data-now]:is([data-layout=split], [data-layout=tabs], [data-layout=tiles], [data-layout=ledger]) body { display: flex; flex-direction: column }
+:root[data-now] :is(.lk-standing, .top) { order: -3 }
+:root[data-now] .l-rail { order: -2 }
+:root[data-now] .l-nav { order: -1 }
+[data-now] .now { margin: var(--l-s4) var(--gutter) 0 }
+@media (min-width: 900px) { [data-now][data-layout=split] .now { max-width: calc(44% - 14px) } } /* the width of Continue below it */
+[data-now][data-layout=ledger] .now-body { grid-template-columns: 72px minmax(0, 1fr) }
+@media (max-width: 719.98px) {
+  :root[data-now]:is([data-layout=rail], [data-layout=hall], [data-layout=grid]) body { display: flex; flex-direction: column }
+}
+/* Side Rail: first on the rail */
+@media (min-width: 720px) {
+  :root[data-now][data-layout=rail] body { grid-template-rows: auto auto auto 1fr }
+  [data-now][data-layout=rail] .now { grid-column: 1; grid-row: 3; margin: 0; padding: var(--l-s3) 10px 0; border-right: var(--l-edge) }
+  [data-now][data-layout=rail] .l-nav { grid-row: 4 }
+  [data-now][data-layout=rail] .h-main { grid-row: 2 / span 3 }
+  /* Hall and Rooms: heading the list column */
+  :root[data-now][data-layout=hall] body { grid-template-rows: auto auto auto 1fr }
+  [data-now][data-layout=hall] .now { grid-column: 2; grid-row: 3; margin: 0; padding: var(--l-s3) var(--l-s2) 0; border-right: var(--l-edge) }
+  [data-now][data-layout=hall] .l-nav { grid-row: 4 }
+  :root[data-now][data-layout=hall] :is(.l-rail, .h-main, .l-side) { grid-row: 2 / span 3 }
+  /* Gallery Wall: heading the library list */
+  :root[data-now][data-layout=grid] body { grid-template-rows: auto auto auto auto 1fr }
+  [data-now][data-layout=grid] .now { grid-column: 1; grid-row: 3; margin: 0; padding: var(--l-s3) var(--l-s2) 0; border-right: var(--l-edge) }
+  [data-now][data-layout=grid] .l-rail { grid-row: 4 }
+  [data-now][data-layout=grid] .l-nav { grid-row: 5 }
+  [data-now][data-layout=grid] .h-main { grid-row: 2 / span 4 }
+}
+[data-layout=hall] .l-rail a[data-now] .l-mono { outline: 2px dashed var(--l-accent); outline-offset: 3px }
+[data-layout=grid] .l-rail a[data-now] { font-weight: 700 }
+
+/* one game at a time: the question before another opens */
+.now-ask { max-width: min(32rem, calc(100vw - 32px)); padding: var(--l-s5); background: var(--l-surface); color: var(--l-ink); border: var(--l-edge); border-radius: var(--l-r); box-shadow: var(--l-sh) }
+.now-ask::backdrop { background: rgb(0 0 0 / .55) }
+[data-layout] .now-ask h2 { margin: 0 0 var(--l-s2); font-size: var(--l-t4) }
+.now-ask p { margin: 0 0 var(--l-s3) }
+@media (forced-colors: active) { .now-card { border-left-color: CanvasText } }

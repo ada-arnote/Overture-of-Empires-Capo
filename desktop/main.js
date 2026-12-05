@@ -17,6 +17,7 @@ import { CHANNEL, createUpdates } from "./updates.js";
 import { BRIDGE_SCRIPT, chooseGame, createServe, NO_UPDATE, servedVersion } from "./game.js";
 import { UPDATE_KEYS } from "./keys/update-keys.js";
 import { createPacks } from "./packs.js";
+import { asker, frameAllowed, pageHeaders } from "./frames.js";
 import { createQuit } from "./quit.js";
 import { SCHEME as LINK_SCHEME, targetFromArgs } from "./openlink.js";
 import { SOURCE_URL, VERSION } from "../site/config.js";
@@ -78,7 +79,7 @@ const fromApp = (url) => typeof url === "string" && url.startsWith(ORIGIN + "/")
 const external = (url) => { try { return ["https:", "mailto:"].includes(new URL(url).protocol); } catch { return false; } };
 
 const HOME = `${ORIGIN}/site/index.html`; // the website's front page: About, Credits opens it
-const START = `${ORIGIN}/site/home.html`; // the app's own home: the first page, and Game, Home
+const START = `${ORIGIN}/site/home.html`; // the app's own home: the first page, and Game, Home; it holds the stage (frames.js)
 const ABOUT = `${ORIGIN}/site/about.html`; // Help, About and Help, Keyboard shortcuts (#keys): a page in a small window of its own
 const DEV = process.env.OVERTURE_DEV === "1" && !app.isPackaged;
 
@@ -165,7 +166,10 @@ async function open(winstate, prefs) {
   win = new BrowserWindow({
     width: at.width, height: at.height, ...(at.x !== undefined && { x: at.x, y: at.y }), minWidth: MIN.width, minHeight: MIN.height,
     show: false, backgroundColor: windowGround(look, nativeTheme.shouldUseDarkColors), title: "Overture of Empires",
-    webPreferences: { preload: path.join(HERE, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, spellcheck: false },
+    // The preload also runs in frames, for the launcher's stage (frames.js): each frame gets its own isolated world and its own
+    // bridge. Every page stays sandboxed and isolated, and Node is off everywhere. backgroundThrottling is left alone: the
+    // engine switches at the top keep a hidden page's timers running and still stop its drawing.
+    webPreferences: { preload: path.join(HERE, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, nodeIntegrationInSubFrames: true, webSecurity: true, spellcheck: false },
   });
   // Shown once the page has painted (maximize() would show it early, so it waits too). A page that never paints
   // still gets its window after three seconds.
@@ -175,6 +179,9 @@ async function open(winstate, prefs) {
   // Leaving the app origin: web and mail links go to the system browser, everything else is dropped.
   win.webContents.on("will-navigate", (e, url) => { if (!fromApp(url)) { e.preventDefault(); if (external(url)) shell.openExternal(url); } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (external(url)) shell.openExternal(url); return { action: "deny" }; });
+  // The stage's rule (frames.js): a frame loads only an app page, as a direct child of the launcher. Anything else (a frame in a
+  // game page, a frame in a frame, a frame of another origin, the launcher inside itself) stops before it loads.
+  win.webContents.on("will-frame-navigate", (d) => { if (!d.isMainFrame && !frameAllowed(d.url, d.frame?.parent ?? null, START, fromApp)) d.preventDefault(); });
   // The size, place and maximised state, kept in memory as they change outside full screen; nothing is re-applied,
   // so a window manager that moves or tiles the window is never fought. Written once, on close.
   let kept = null;
@@ -219,7 +226,7 @@ app.whenReady().then(async () => {
     const file = p.startsWith("/packs/") ? await packs?.read(p) : await serve.read(p);
     if (!file) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
     if (`${ORIGIN}${u.pathname}` === START) served.home = true; // the first page the app opens
-    return new Response(file.bytes, { headers: { "Content-Type": file.type, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });
+    return new Response(file.bytes, { headers: pageHeaders(file.type) }); // a page also says it may be framed by the app alone
   });
 
   // No page request leaves this computer, but for the room server once the owner has set its address (PLAY_ADDRESSES in
@@ -232,7 +239,8 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_wc, perm, done) => done(allowed.has(perm)));
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => allowed.has(perm));
 
-  // Every bridge call checks that it comes from the app origin. saves.js, keys.js and ai.js check the arguments.
+  // Every bridge call checks that it comes from the app origin: the frame that made it, so a frame of anything else (which the
+  // frame rule stops anyway) is refused too. saves.js, keys.js and ai.js check the arguments.
   const handle = (channel, fn) => ipcMain.handle(channel, (e, ...args) => {
     if (!fromApp(e.senderFrame?.url)) throw new Error("refused");
     return fn(...args);
@@ -271,15 +279,14 @@ app.whenReady().then(async () => {
   handle("bridge:keys.set", (preset, key) => keys.set(preset, key));
   handle("bridge:keys.has", (preset) => keys.has(preset));
   handle("bridge:keys.forget", (preset) => keys.forget(preset));
-  // A streamed reply comes back as bridge:ai.part events, by the ask's id; a page that goes stops its asks.
+  // A streamed reply comes back as bridge:ai.part events, by the ask's id, to the page or frame that asked (frames.js asker);
+  // a page or frame that goes stops its asks.
   ipcMain.handle("bridge:ai.ask", (e, route, prompt, opts) => {
     if (!fromApp(e.senderFrame?.url)) throw new Error("refused");
-    const id = opts?.askId, wc = e.sender;
+    const id = opts?.askId;
     if (typeof id !== "string") return ai.ask(route, prompt, opts);
-    const drop = () => { try { ai.cancel(id); } catch { /* a bad id: ask refuses it */ } };
-    wc.once("destroyed", drop); wc.once("did-navigate", drop);
-    return ai.ask(route, prompt, opts, (part) => { if (!wc.isDestroyed()) wc.send("bridge:ai.part", id, part); })
-      .finally(() => { if (!wc.isDestroyed()) { wc.off("destroyed", drop); wc.off("did-navigate", drop); } });
+    const to = asker(e, () => { try { ai.cancel(id); } catch { /* a bad id: ask refuses it */ } });
+    return ai.ask(route, prompt, opts, (part) => to.send("bridge:ai.part", id, part)).finally(to.done);
   });
   handle("bridge:ai.cancel", (askId) => ai.cancel(askId));
   handle("bridge:ai.setAddress", (preset, base) => ai.setAddress(preset, base));
@@ -298,10 +305,11 @@ app.whenReady().then(async () => {
   ipcMain.handle("bridge:aibridge.call", (e, id, at, body) => {
     if (!fromApp(e.senderFrame?.url)) throw new Error("refused");
     if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || relays.has(id)) throw new Error("refused: bad call id");
-    const ctl = new AbortController(), wc = e.sender, drop = () => ctl.abort();
-    relays.set(id, ctl); wc.once("destroyed", drop); wc.once("did-navigate", drop); // a page that goes takes its calls with it
-    return aibridge.call(at, body, { signal: ctl.signal, onLine: (d) => { if (!wc.isDestroyed()) wc.send("bridge:aibridge.line", id, d); } })
-      .finally(() => { relays.delete(id); if (!wc.isDestroyed()) { wc.off("destroyed", drop); wc.off("did-navigate", drop); } });
+    const ctl = new AbortController();
+    relays.set(id, ctl);
+    const to = asker(e, () => ctl.abort()); // a page or frame that goes takes its calls with it
+    return aibridge.call(at, body, { signal: ctl.signal, onLine: (d) => to.send("bridge:aibridge.line", id, d) })
+      .finally(() => { relays.delete(id); to.done(); });
   });
   handle("bridge:aibridge.cancel", (id) => { relays.get(id)?.abort(); return true; });
   // Updates: status says what the last check found; apply asks the player in a native box first, and installs only on yes.
@@ -312,8 +320,8 @@ app.whenReady().then(async () => {
   handle("bridge:packs.status", () => packs.status());
   ipcMain.handle("bridge:packs.get", (e, id) => {
     if (!fromApp(e.senderFrame?.url)) throw new Error("refused");
-    const wc = e.sender;
-    return packs.get(id, (p) => { if (!wc.isDestroyed()) wc.send("bridge:packs.progress", p); });
+    const to = asker(e, () => {}); // the download goes on; only its progress follows the asker
+    return packs.get(id, (p) => to.send("bridge:packs.progress", p)).finally(to.done);
   });
   handle("bridge:packs.remove", (id) => packs.remove(id));
   // Once will-quit has run, Node stops: a save still being written was dropped. So the quit waits (briefly) for
@@ -326,7 +334,13 @@ app.whenReady().then(async () => {
   });
 
   const template = menu({
-    home: () => { if (win && !win.isDestroyed()) win.loadURL(START); },
+    // Game, Home: on the launcher with a game on the stage, a switch between the game and the menus (site/stage.js listens);
+    // anywhere else, the launcher
+    home: () => {
+      if (!win || win.isDestroyed()) return;
+      if (win.webContents.getURL().split("#")[0] === START) win.webContents.executeJavaScript('dispatchEvent(new Event("overture-menus"))').catch(() => {});
+      else win.loadURL(START);
+    },
     feedback: () => { if (win && !win.isDestroyed()) win.loadURL(`${START}#feedback`); }, // site/kit.js: Tell us what happened, in For testers
     testers: () => { if (win && !win.isDestroyed()) win.loadURL(`${START}#testers`); },
     about: () => { showHelp("about", template); },

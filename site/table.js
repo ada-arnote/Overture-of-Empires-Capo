@@ -10,6 +10,8 @@ import { MOST as BRANCHES, adopt, costOf, goBack, branchName, offered, openSave,
 import { EMBLEMS, emblem } from "../src/map/board.js";
 import { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } from "../src/map/style.js";
 import { footer } from "./footer.js";
+// stage hook (ruling 166.5): on the desktop app's stage, how the game stands goes to the launcher's Now playing card
+import { onTheStage, tellStage } from "./stagelink.js";
 import { canLock, linkGames, makeLink, newId, readLink } from "./link.js";
 import { BUILD, SOURCE_URL, VERSION } from "./config.js";
 import { SAVE_NAMES, bridge, saveTo } from "./bridge.js";
@@ -479,6 +481,13 @@ export function createTable(G) {
       board.clear();
     } else { back.hidden = !canUndo(); G.panel(T); refocus(); }
     lesson?.check();
+    toStage();
+  }
+  /** stage hook: the card's line and flags (site/stagelink.js). A game on a clock says so, and G.held(T) says it is paused. */
+  function toStage() {
+    if (!onTheStage() || !T.match || T.demo) return;
+    const p = T.match.position, over = T.match.turn === null, round = $("round").textContent.trim(), now = $("status").textContent.trim();
+    tellStage({ line: [round, now].filter(Boolean).map((t) => t.replace(/\.$/, "")).join(". ") + ".", turn: !over && T.human(), live: !!T.live?.on?.() || !!p.people, clock: realtime(p), paused: !!G.held?.(T), over });
   }
   function score() {
     const p = T.match.position, goal = G.goalOf(p), n = G.landOf(p), seats = T.kinds.length, over = T.match.turn === null;

@@ -26,6 +26,8 @@ export const LICENCES = ["CC0-1.0", "CC-BY-4.0", "CC-BY-3.0", "OFL-1.1", "MIT", 
 const TEXT = { "OFL-1.1": /SIL OPEN FONT LICENSE[\s\S]*Version 1\.1/i, MIT: /Permission is hereby granted, free of charge/, ISC: /Permission to use, copy, modify, and\/or distribute/ };
 const PACKED = new Set([".woff2", ".ogg", ".mp3", ".png", ".webp", ".jpg"]); // already compressed: counted at full size
 const SHIPPED = ["src", "site"];
+/** The one page that may hold a frame: the app's launcher, for its stage (ruling 166.6). */
+const STAGE_PAGE = "site/home.html";
 const TYPES = new Set([".js", ".css", ".html", ".json", ".svg", ".png", ".webp", ".ogg", ".mp3", ".woff2", ".bin", ".rl", ".csv", ".txt", ".webmanifest", ".ico", ".jpg"]);
 const MEDIA = new Set([".svg", ".png", ".webp", ".ogg", ".mp3", ".woff2", ".ico", ".jpg"]);
 const LIVE_SHAPE = /^(?:stun|turns?):[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d{1,5})?$/; // ruling 155
@@ -65,7 +67,7 @@ export function check(root, { release = false } = {}) {
   liveRule.push(...room);
   for (const s of roomStale(root)) bad.push(`${s.file}: its connect-src must list the room server's address as set in site/config.js (PLAY_ADDRESSES), and no other: run node tools/bundle.mjs`);
 
-  let total = 0, shelved = 0, shelfFiles = 0;
+  let total = 0, shelved = 0, shelfFiles = 0, framers = 0;
   const code = Object.fromEntries(Object.keys(LIMITS.code).map((k) => [k, 0])), assets = Object.fromEntries(Object.keys(LIMITS.assets).map((k) => [k, 0]));
   for (const f of files) {
     const name = rel(f), ext = path.extname(f).toLowerCase(), size = statSync(f).size, body = readFileSync(f), zip = PACKED.has(ext) ? size : gzipSync(body).length;
@@ -87,6 +89,9 @@ export function check(root, { release = false } = {}) {
       for (const k of ["font-src", "media-src"]) if (!rule[k] || rule[k].some((v) => !["'self'", "data:"].includes(v))) bad.push(`${name}: its page rule needs ${k} with only 'self' or data:`);
       const reach = rule["connect-src"] || [], want = ["'self'", ...aiOrigins, "http://localhost:*", "http://127.0.0.1:*"]; // past its own site: exactly the AI services and this computer
       // or, on a table page, only 'self' and addresses named for live play (ruling 155)
+      // the stage (ruling 166.6): the launcher's page, and no other, may hold a frame, and only of its own site's pages
+      if (rule["child-src"]) bad.push(`${name}: no page rule may name child-src`);
+      if (rule["frame-src"]) { framers++; if (name !== STAGE_PAGE || rule["frame-src"].join(" ") !== "'self'") bad.push(`${name}: only ${STAGE_PAGE} may name frame-src, and only as 'self'`); }
       if (reach.some((v) => v !== "'self'") && [...reach].sort().join(" ") !== [...want].sort().join(" ") && !reach.every((v) => v === "'self'" || liveRule.includes(v))) bad.push(`${name}: its connect-src must list exactly 'self', the AI services in site/config.js and this computer, or only 'self', addresses named in LIVE_ADDRESSES (written stun://host:port) and the room server's`);
     }
     if (ext === ".js" && !text.startsWith("// SPDX-License-Identifier: AGPL-3.0-or-later")) bad.push(`${name}: first line must be the licence mark`);
@@ -114,6 +119,7 @@ export function check(root, { release = false } = {}) {
       }
     }
   }
+  if (framers !== 1 && files.some((f) => rel(f) === STAGE_PAGE)) bad.push(`${STAGE_PAGE}: its page rule must name frame-src 'self', the one frame rule (ruling 166.6)`);
   for (const f of walk(path.join(root, "maps"))) {
     const zip = gzipSync(readFileSync(f)).length;
     if (![".json", ".webp", ".bin"].includes(path.extname(f))) bad.push(`${rel(f)}: only map data (JSON, and baked pictures and tables as .webp and .bin) goes in maps/`); // ruling 140
