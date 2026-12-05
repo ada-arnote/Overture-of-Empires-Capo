@@ -91,6 +91,8 @@ export function stillMarks(make, list, mid, S) {
  */
 export function hexBoard(T, stage, o) {
   let b = null, svg = null, pat = false, room = {}, given = {}; // layout hook: given, the free part as the shell gave it
+  let seatsNow = o.seats || null; // p90: a game's own seat colours (An Inch of Ink deals one for every nation), else the seats'
+  const seatRGB = (s) => (seatsNow ? seatsNow[s] : RGB[s]) || RGB[s % RGB.length] || [150, 150, 150];
   // reading hook (p10-reading): the key to the symbols on the board, at the foot of the free part of the screen
   const key = o.reading?.key ? legend(o.reading.key) : null;
   if (key) { key.classList.add("paper"); Object.assign(key.style, { position: "absolute", zIndex: 1, padding: "4px 8px", borderRadius: "var(--r-2)", boxShadow: "var(--lift-1)", font: "600 var(--fs-1)/1.2 var(--sans)", pointerEvents: "none" }); }
@@ -125,20 +127,31 @@ export function hexBoard(T, stage, o) {
     const grow = o.fine ? fineSize / 15 : Math.max(1, (Math.max(...xs) + W - x0) / 1400);
     const where = new Map(o.pieces().map((p) => [p.at, p])), all = new Map();
     for (const p of o.pieces()) (all.get(p.at) || all.set(p.at, []).get(p.at)).push(p); // reading hook (p10-reading): every piece on a cell is read
-    if (pat) svg.append(patterns(make, svg.viewBox.baseVal.width / Math.max(240, stage.clientWidth)));
+    const marked = (s) => (o.rims ? (s >= 0 && o.marks?.[s]) || 0 : pat && s >= 0 ? 1 + (s % 6) : 0); // p90: a game that deals second marks draws those, whatever the setting
+    if (pat || (o.rims && o.marks?.some(Boolean))) svg.append(patterns(make, svg.viewBox.baseVal.width / Math.max(240, stage.clientWidth)));
     const words = [], laid = [], rimmed = typeof o.reading?.rim === "function" ? !!o.reading.rim(worn) : !!o.reading?.rim; // styles hook: a style may fill owned land instead
     // p60: the cells' middles, for the pieces drawn as shapes; on a board of fine cells, each place's middle cell, and shapes sized to the map
     const mids = new Map();
     list.forEach(([q, r], k) => { const i = o.fine ? o.fine.of[k] : k; if (i >= 0 && (!o.fine || o.fine.mid[i] === k)) mids.set(i, [W * (q + r / 2), S * 1.5 * r]); });
     const [links, marks] = stillMarks(make, o.pieces(), (i) => mids.get(i) || null, o.fine ? S * grow * 0.8 : S);
+    const cellAt = o.rims && o.fine ? new Map(list.map(([q2, r2], k2) => [`${q2},${r2}`, k2])) : null; // p90: the rim's neighbours
     list.forEach(([q, r], k) => {
       const i = o.fine ? o.fine.of[k] : k, x = W * (q + r / 2), y = S * 1.5 * r;
       if (i < 0) return;
-      const s = owner[i], p = !o.fine || o.fine.mid[i] === k ? where.get(i) : null, rim = o.fine && s >= 0 ? `rgb(${RGB[s]})` : o.fine ? `rgb(${ground(i)})` : "#12171a";
+      const s = owner[i], p = !o.fine || o.fine.mid[i] === k ? where.get(i) : null, own = s >= 0 ? seatRGB(s) : null, rim = o.fine && s >= 0 ? `rgb(${own})` : o.fine ? `rgb(${ground(i)})` : "#12171a";
       const ring = rimmed && s >= 0, corner = (k, f = 1) => { const a = (Math.PI / 180) * (60 * k - 90); return `${x + S * f * Math.cos(a)},${y + S * f * Math.sin(a)}`; }; // reading hook (p10-reading): rim, not flood
-      const g = make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k)).join(" "), fill: `rgb(${s < 0 || ring ? ground(i) : RGB[s]})`, stroke: rim, "stroke-width": 2 });
+      const g = make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k)).join(" "), fill: `rgb(${s < 0 || ring ? ground(i) : own})`, stroke: rim, "stroke-width": 2 });
+      if (o.rims && o.fine && s >= 0) { // p90: one darker rim of the owner's colour on each side where owners differ, none inside
+        const at = cellAt, dark = `rgb(${own.map((v) => Math.round(v * 0.5))})`;
+        [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]].forEach(([dq, dr], e) => {
+          const n = at.get(`${q + dq},${r + dr}`), t = n === undefined ? -1 : o.fine.of[n];
+          if (t >= 0 && owner[t] === s) return;
+          const [ax, ay] = corner(e, 0.93).split(",").map(Number), [bx, by] = corner(e + 1, 0.93).split(",").map(Number);
+          laid.push(make("line", { x1: ax.toFixed(1), y1: ay.toFixed(1), x2: bx.toFixed(1), y2: by.toFixed(1), stroke: dark, "stroke-width": 4, "stroke-linecap": "round", "pointer-events": "none" }));
+        });
+      }
       if (ring) laid.push(make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k, 0.86)).join(" "), fill: "none", stroke: `rgb(${RGB[s]})`, "stroke-width": 5, "pointer-events": "none" }));
-      const over = pat && s >= 0 ? make("polygon", { points: g.getAttribute("points"), fill: `url(#seat-${s % 6})`, "pointer-events": "none" }) : null;
+      const over = marked(s) ? make("polygon", { points: g.getAttribute("points"), fill: `url(#seat-${marked(s) - 1})`, "pointer-events": "none" }) : null;
       g.addEventListener("click", (e) => { // p84: and where in the hex, in hex radii from its middle, for a game of corners and edges
         let off = null;
         try { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); off = [(q.x - x) / S, (q.y - y) / S]; } catch { /* the hex alone */ }
@@ -163,7 +176,7 @@ export function hexBoard(T, stage, o) {
   seen.observe(root, { attributes: true, attributeFilter: ["data-theme"] }); night.addEventListener("change", relight);
   if (canDraw()) {
     try {
-      b = createBoard(stage, { size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: tier === "flat" ? "flat" : LOOKS[kept] ? kept : "relief", era: o.era || "", shelf, tier: tier === "high" ? "high" : "standard", desk: firstKind() === "desktop" }); // tier hook // figures hook: era, and the sculpted pieces' shelf
+      b = createBoard(stage, { rims: !!o.rims, hills: o.hills || "model", marks: o.marks || null, size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: tier === "flat" ? "flat" : LOOKS[kept] ? kept : "relief", era: o.era || "", shelf, tier: tier === "high" ? "high" : "standard", desk: firstKind() === "desktop" }); // tier hook // figures hook: era, and the sculpted pieces' shelf
       if (b.style.pack) fetch(`models/${b.style.pack}`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => { if (buf) b?.pack(buf); }).catch(() => {}); // a style's sculpted models come after the board is up; the code-made ones stand meanwhile
       b.setLight(lamp()); // styles hook: the board's lighting follows the page's Daylight or Lamplight
       b.on("slow", () => { try { localStorage.setItem(SLOW, "1"); } catch { /* it will be timed again next time */ } tier = "flat"; b?.setLook("flat"); });
@@ -189,6 +202,10 @@ export function hexBoard(T, stage, o) {
     get quality() { return b ? tier : null; },
     setQuality(v) { if (!tierItems(kind).some(([k]) => k === v)) return; keepTier(store, v); toTier(v); },
     patterns(on) { pat = !!on; if (b) b.patterns(pat); else if (svg) still(); },
+    /** p90: new seat colours at once (a map mode), the live pip by cell, and the second marks by seat; looks only. */
+    repaint(list) { seatsNow = list; if (b) b.repaint(list); else if (svg) still(); },
+    pips: (map) => b?.pips(map),
+    setMarks: (list) => b?.setMarks(list),
     motion: (mode) => b?.motion(mode),
     // layout hook (p12-layout): places it can read at the opening view, a hex or a province 36 px across on a phone and 24 px on a
     // wider screen (a map of fine cells, Inch's world, opens whole, or as tall as the free part on a phone, and its game frames your

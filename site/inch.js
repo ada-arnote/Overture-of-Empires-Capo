@@ -12,6 +12,8 @@ import { board as liveBoard, continueText, ending as liveEnding, engineOf as liv
 import { begun as liveBegun, inchPlay } from "./inchplay.js";
 // inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
 import { LESSON } from "./inchlesson.js";
+// inch map hook (p90, ruling 174): M switches the map between Nations and Blade (site/inchmap.js)
+import { mapKey } from "./inchmap.js";
 
 const SHARE = { quarter: "Quarter", third: "A third", half: "Half", most: "Most", all: "All" }, HILL = [201, 178, 140];
 const cells = (n) => `${n} ${n === 1 ? "cell" : "cells"}`, place = (to) => (to === NONE ? "empty land" : NAMES[to]);
@@ -121,7 +123,7 @@ const table = createTable({
     T.board.light(e ? e.taken : []);
   },
   keys(T, k, e) {
-    if (T.match.position.live) { if (liveKey(T, k)) e.preventDefault(); return; }
+    if (T.match.position.live) { if (mapKey(T, k) || liveKey(T, k)) e.preventDefault(); return; } // inch map hook (p90): M, the map's mode
     const s = T.match && sharesOf(T.match.position)[Number(k) - 1];
     if (s) {
       if (offers(T).some((m) => m.to === target && m.share === s)) { share = s; T.refresh(); }

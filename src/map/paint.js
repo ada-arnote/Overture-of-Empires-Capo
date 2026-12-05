@@ -13,7 +13,8 @@ uniform float uSunK;
 #endif
 float dep(vec2 p,float z){ vec2 d=(p-uC)*uS; float D=(d.x*uYaw.y+d.y*uYaw.x)*uTilt.y+z*uTilt.x; return .5-.5*uK*D/(1.-uQ*D); }
 uniform vec3 uInk,uPale,uWall,uGlow,uLand; out vec4 o;
-uniform float uOwnRim; uniform vec3 uSeat[16]; // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
+uniform float uOwnRim; uniform vec3 uSeat[16];
+uniform float uRimOne,uHillMark; // p90 (An Inch of Ink, ruling 174): one rim where owners differ and none inside; hills as a pen mark, not a lump // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
 vec3 seatOf(float aa){ return uSeat[min(((int(aa*255.+.5)-20)*154)%211,15)]; }
 int raw(ivec2 t){ if(t.x<0||t.y<0||t.x>=int(uSize.x)||t.y>=int(uSize.y)) return 0; vec4 v=texelFetch(uId,t,0); return int(v.r*255.+.5)+256*int(v.g*255.+.5); }
 int idAt(vec2 p){ return raw(ivec2(floor(p))); }
@@ -71,6 +72,7 @@ vec3 face(vec2 p,int id,float foot){
 #else
   vec2 g=vec2(ht(p+vec2(e,0.))-ht(p-vec2(e,0.)),ht(p+vec2(0.,e))-ht(p-vec2(0.,e)))/100.;
 #endif
+  if(uHillMark>0.&&int(tab(id,2).r*255.+.5)!=7) g*=.12; // p90: the plain lies calm (no groove at each cell's edge), so a hill's relief is what reads
   vec4 t2=tab(id,2),t3=tab(id,3); int kd=int(t2.r*255.+.5); vec2 q=(p-vec2(t3.r+t3.g*256.,t3.b+t3.a*256.)*15.9375)/uCell; float fm=0.;
   if(kd==1){ c=mix(c,uSea.rgb,uSea.a); c=mix(c,uCont.rgb,uMore.w*.22*max(hatch(p.x*uS,40.*uS),hatch(p.y*uS,40.*uS))); } // styles hook: the sea in a colour of the style's, and a sparse grid on it
   // p76 (desktop): the sea as one body of water. sd: how far the land is, from a picture made once (0 at the coast, 1 far out)
@@ -81,6 +83,9 @@ vec3 face(vec2 p,int id,float foot){
   if(kd>1){ float sd=t2.g,rim=kd>5?1.:smoothstep(.93,.78,max(abs(q.x),abs(q.x)*.5+abs(q.y)*.866)/.866); fm=form(kd,p,q,sd);
     g+=vec2(form(kd,p+vec2(1.,0.),q+vec2(1.,0.)/uCell,sd)-fm,form(kd,p+vec2(0.,1.),q+vec2(0.,1.)/uCell,sd)-fm)*rim*(kd==3?.5:kd>5?.2:.16);
     c*=mix(1.,kd==2?.84+.24*fm:kd==3?.66+.42*fm:kd==5?1.04-.16*fm:.86+.22*fm,rim); if(kd==5) c=mix(c,vec3(.96,.97,.95),.35*rim*(1.-fm)*grain(floor(q*3.6+sd)*7.)); }
+  if(uHillMark>0.&&kd==7){ float cp=uCell*.476/(foot*uDpr),lw=1.1/cp,on=0.; vec2 qh=q/.476; // p90: a hill is two small carets in ink, the land's own colour kept; at the smallest only a shade. qh: 1 at a hex's rim (the cell picture's R is 2.1 hexes)
+    for(int j=0;j<2;j++){ vec2 h=qh-(j==0?vec2(-.3,.16):vec2(.26,-.14)); float ax=abs(h.x); if(ax<.32) on=max(on,1.-smoothstep(lw*.5,lw*1.3,abs(h.y+.13-1.15*ax)/1.52)); }
+    c*=.93; c=mix(c,uInk,uHillMark*.5*on*smoothstep(4.,8.,cp)); }
 #ifdef FINE
   float k0=1.-dot(g,uLight)*2.3*uRelief*uSurf.y,k=.96+.4*tanh((k0-.96)/.4); c*=k*(1.-.3*occ(p)); // High: light that eases into its limits, and shade in the hollows
 #else
@@ -101,22 +106,35 @@ vec3 face(vec2 p,int id,float foot){
       c=mix(c*.88,c*1.16+vec3(0.,.035,.03),min(1.,sh/3.+ao/6.)); if(ao>3.) c=mix(c,vec3(.9,.95,.94),.4); c+=.3*uSurf.w*shine(g*4.,50.); c=mix(c,uInk,uMark.y*hatch((p.y-uC.y)*uS*uTilt.x,7.)); } // water: deep away from land, pale and foaming at the shore, and the only gloss on the board
     else c*=1.-.045*ao;
     if(bv!=vec2(0.)){ float f=dot(normalize(bv),uLight)*min(1.,length(bv)/2.5)*(1.+wet); c*=1.+.3*uSurf.z*f; c+=max(f,0.)*.05*uSurf.z; } }
-  bool owned=a.a<.99;
-  if(owned&&uPat>0.){ vec2 d=(p-uC)*uS; int s=((int(a.a*255.+.5)-20)*154)%211; // 154 undoes the 37 the owner was stored with
+  bool owned=a.a<.99; int mk=int(t2.a*255.+.5),pp=int(t2.b*255.+.5); // p90: mk, a second mark a nation wears beside a neighbour of a like colour (1 to 6, a seat pattern); pp, the live pip
+  if(owned&&(uRimOne>0.?mk>0:uPat>0.)){ vec2 d=(p-uC)*uS; int s=mk>0?mk-1:((int(a.a*255.+.5)-20)*154)%211; // 154 undoes the 37 the owner was stored with
     float l=dot(a.rgb,vec3(.2126,.7152,.0722)); c=mix(c,l>.45?uInk:uPale,pattern(vec2(d.x*uYaw.x-d.y*uYaw.y,(d.x*uYaw.y+d.y*uYaw.x)*uTilt.x),s%6)*(l>.45?.32:.27)); }
+  bool edge=false;
+  if(uRimOne>0.){ // p90 (An Inch of Ink): one darker rim of a nation's own colour where owners differ, drawn half on each side, so two
+    // nations meet in one line; none between cells of one nation; a faint line between empty cells, and the coast as it was
+    float px=foot*uDpr,hw=px*clamp(uCell*.476/px/12.,1.,2.); bool rim=false,dry=false;
+    if(owned){ for(int i=0;i<6;i++){ float t=float(i)*1.0471976+.5236; int n=idSoft(p+vec2(cos(t),sin(t))*hw); if(n>0&&n!=id&&abs(tab(n,0).a-a.a)>.002) rim=true; }
+      if(rim){ c*=.5; edge=true; } }
+    else { float w=max(1.6,foot*1.1)*uMark.z; bool sw=false; for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*w*1.3); if(n!=id){ edge=true; if(n<=0||int(tab(n,2).r*255.+.5)!=1) dry=true; else sw=true; } }
+      if(kd==1&&uWater>0.&&!dry) edge=false;
+      if(edge) c=mix(c,uInk,kd==1||sw?.16:.07); } }
+  else {
   // borders: a firm line where the owner changes, a faint one between cells of one owner.
   // Owned land is ringed by an ink line and a paper line, whatever its colour: paper outside where it meets dark sea, else ink.
-  float w=max(1.6,foot*1.1)*uMark.z,px=foot*uDpr,r2=owned?max(w*2.6,min(px*3.2,uCell*.2)):w*2.6; bool edge=false,own=false,land=false,them=false,dark=false,dry=false;
+  float w=max(1.6,foot*1.1)*uMark.z,px=foot*uDpr,r2=owned?max(w*2.6,min(px*3.2,uCell*.2)):w*2.6; bool own=false,land=false,them=false,dark=false,dry=false;
   for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r2); if(n!=id){ edge=true; if(n<=0||int(tab(n,2).r*255.+.5)!=1) dry=true; float o2=tab(max(n,0),0).a; if(n<=0||abs(o2-a.a)>.002){ own=true; if(n>0&&o2<.99) them=true; if(n>0&&o2>.99&&dot(tab(n,0).rgb,vec3(.3,.6,.1))<.42) dark=true; } if(n>0){ float m=tab(n,1).a; if((m>.99)!=(b.a>.99)) own=true; else if(abs(m-b.a)>.002) land=true; } } }
   if(kd==1&&uWater>0.&&!dry) edge=false; // p76: no line between two cells of sea
   if(own){ bool near=false; float r1=owned?max(w*1.5,min(px*1.8,uCell*.11)):w*1.5; for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r1); if(n!=id) near=true; }
     if(owned) c=near!=dark?uInk*.5:mix(c,uPale,dark?.9:.6);
     // beside owned land only the owned side draws the edge, so the ink meets the ground as it is
     else if(!them){ float l=dot(a.rgb,vec3(.3,.6,.1)); vec3 line=l>.36?uInk:uPale; c=mix(c,near?line:mix(line,a.rgb,.55),near?.42:.15); } }
-  else if(edge) c=uRim.a>0.?mix(c,uRim.rgb,uRim.a):mix(c,uInk,b.a<.99?.46:.16); // a style may draw the line between cells as wire or light
+  else if(edge) c=uRim.a>0.?mix(c,uRim.rgb,uRim.a):mix(c,uInk,b.a<.99?.476:.16); // a style may draw the line between cells as wire or light
   if(land) c=mix(c,uLand,own?.6:.92);
+  }
   if(owned&&uOwnRim>0.){ vec3 sc=mix(seatOf(a.a),uWash.rgb,uWash.a*.6); float hd=max(abs(q.x),abs(q.x)*.5+abs(q.y)*.866)/.866; c=mix(c,sc,.16); c=mix(c,sc*clamp(k,.9,1.12),smoothstep(.68,.74,hd)); } // reading hook (p10-reading)
   float gl=b.g; if(gl>0.){ float pulse=uTime<=0.?1.:.72+.28*cos(uTime*6.2832); c=mix(c,uGlow,gl*(edge?.95:.34*pulse)); }
+  if(pp>0){ float cp=uCell*.476/(foot*uDpr); vec2 d=abs(q/.476-(cp>9.?vec2(.34,-.34):vec2(0.)))*cp; float hs=clamp(cp*.16,1.5,3.),bx=max(d.x,d.y); // p90: the live pip, a square in the cell's corner (pale: yours is taking it; dark: yours is being taken)
+    if(bx<hs+1.) c=bx<hs?(pp==1?vec3(.98,.96,.9):vec3(.09,.08,.07)):(pp==1?uInk:uPale); }
   return c; }
 void main(){
   vec2 uv=vec2(gl_FragCoord.x/uDpr,uView.y-gl_FragCoord.y/uDpr)-uMid;
@@ -321,7 +339,7 @@ export class Painter {
       const id = i + 1, o = ((id >> 6) * 256 + (id & 63) * 4) * 4, [x, y] = this.m.mid[i].map((v) => Math.round(v * 16));
       T[o] = c.rgb[0]; T[o + 1] = c.rgb[1]; T[o + 2] = c.rgb[2]; T[o + 3] = c.owner < 0 ? 255 : 20 + ((c.owner * 37) % 211); // different for every owner, up to 211 of them
       T[o + 4] = Math.min(255, Math.round(c.top * 32)); T[o + 5] = c.glow * 255; T[o + 6] = c.wet * 255; T[o + 7] = c.land === undefined ? 255 : 40 + c.land * 30;
-      T[o + 8] = c.kind || 0; T[o + 9] = (i * 89) % 251; T[o + 12] = x & 255; T[o + 13] = x >> 8; T[o + 14] = y & 255; T[o + 15] = y >> 8;
+      T[o + 8] = c.kind || 0; T[o + 9] = (i * 89) % 251; T[o + 10] = c.pip || 0; T[o + 11] = c.mark || 0; T[o + 12] = x & 255; T[o + 13] = x >> 8; T[o + 14] = y & 255; T[o + 15] = y >> 8; // p90: 10 and 11, the live pip and a second mark
     });
     g.activeTexture(g.TEXTURE2);
     g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, this.rows, g.RGBA, g.UNSIGNED_BYTE, T);
@@ -347,6 +365,7 @@ export class Painter {
     const f3 = (k, c) => g.uniform3f(u[k], c[0] / 255, c[1] / 255, c[2] / 255);
     if (u.uOwnRim) { g.uniform1f(u.uOwnRim, o.rim ? 1 : 0); if (o.rim) g.uniform3fv(u["uSeat[0]"], Float32Array.from({ length: 48 }, (_, i) => (o.rim[(i / 3) | 0]?.[i % 3] ?? 0) / 255)); } // reading hook (p10-reading)
     if (u.uSunK) { g.uniform1f(u.uSunK, o.style.ground * 0.95); if (!o.lamp) g.uniform3f(u.uSun, ...o.style.sun); } // High: raised land shades the ground as a piece's shadow does
+    if (u.uRimOne) g.uniform1f(u.uRimOne, o.rims ? 1 : 0); if (u.uHillMark) g.uniform1f(u.uHillMark, o.hills === "mark" ? 1 : 0); // p90
     f3("uInk", o.ink); f3("uPale", o.pale); f3("uWall", o.wall); f3("uGlow", o.glow); f3("uLand", o.land || o.glow);
     g.drawArrays(g.TRIANGLES, 0, 3);
     g.disable(g.DEPTH_TEST);
