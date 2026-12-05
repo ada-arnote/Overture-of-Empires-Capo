@@ -19,7 +19,7 @@ export function actsIn(clause, name, memory) {
   const re = new RegExp(`(^|[^\\p{L}])${esc(String(name).toLowerCase())}(?![\\p{L}])`, "gu"), low = clause.toLowerCase();
   for (let m; (m = re.exec(low));) {
     const after = low.slice(m.index + m[0].length);
-    if (/^\s*[,(—–-]/.test(after) || /^['’]s\b/.test(after)) continue; // an apposition ("Ana Ruiz, the late minister, ...") or a possessive ("Ana Ruiz's budget") is not the subject
+    if (/^\s*[,(\u2014\u2013-]/.test(after) || /^['\u2019]s\b/.test(after)) continue; // an apposition ("Ana Ruiz, the late minister, ...") or a possessive ("Ana Ruiz's budget") is not the subject
     for (const w of after.split(/\s+/).filter(Boolean).slice(0, 3)) {
       const word = w.replace(/[^\p{L}']/gu, "");
       if (memory(word)) break;
