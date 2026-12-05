@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8yf7th44gJm7OIiPtdR0vYvi6Tm4dpghDhXe7cMqx50='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1SLODK6yJA6+nmsphdMc13v0WFtWHJ+AWJuc0ZBzX00='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The world map · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -67,6 +67,18 @@ dialog.panel { background: var(--slate); border-color: var(--edge); box-shadow: 
   --accent: var(--paper-accent); --accent-hi: var(--paper-accent); --accent-wash: rgba(43, 66, 99, .14); --focus: var(--paper-ink); --halo: var(--paper); --danger: #8f2b22;
   background: var(--paper); color: var(--text); border: 1px solid var(--paper-edge); backdrop-filter: none; -webkit-backdrop-filter: none; color-scheme: light;
 }
+/* the look (ruling 166, site/tablelook.js): only in the desktop app, where a game's root is marked data-tablelook and the roles
+   above take the look's colours. These rules carry the look where a colour or a width is written out. The website never has
+   the mark, so nothing here applies there. Never a board, a seat's colour or a hand's size. */
+:root[data-tablelook] :is(.paper, #news, #coach, #hand > *) {
+  --edge: color-mix(in srgb, var(--paper-ink) 60%, transparent); --edge-soft: color-mix(in srgb, var(--paper-ink) 24%, transparent); --raise: color-mix(in srgb, var(--paper-ink) 6%, transparent);
+  --accent-wash: color-mix(in srgb, var(--paper-accent) 14%, transparent); --danger: var(--paper-danger); color-scheme: var(--paper-scheme);
+}
+:root[data-tablelook] :is(.panel, .glass, .seat, #toast) { border-width: var(--bw); border-style: var(--bs) }
+:root[data-tablelook] :is(.main, button.go):not(:disabled, [aria-disabled=true]) { background: var(--accent); border-color: var(--accent-lo); color: var(--on-accent); box-shadow: 0 2px 0 rgba(0, 0, 0, .4) }
+/* compact density: the sheets' spacing and their row buttons (34 px, ruling 167 point 7); main buttons stay full size */
+:root[data-tablelook][data-density="compact"] dialog { --sp-3: 8px; --sp-4: 12px; --sp-5: 16px; --sp-6: 24px }
+:root[data-tablelook][data-density="compact"] dialog .pick button { min-height: var(--row) }
 
 /* ---- 3. components ---- */
 /* buttons: one silver plate a view (.main, Capo's .go), lacquer for the rest (.quiet, .plain), words alone (.text), a mark alone (.icon, .ic) */
@@ -1134,8 +1146,14 @@ const stylesFor = (game = "") => Object.entries(STYLES).filter(([k, v]) => k ===
 /** A style as it is worn: in daylight as written, in lamplight with its lamp's values over it; on a game's board, with that game's own table and surface over those. */
 const wear = (name, light = "day", pieces = null, game = "") => {
   const s = withPieces(styleOf(name), pieces), lit = light === "lamp" ? { ...s, ...s.lamp } : s, own = game ? s.lands?.[game] : null;
-  return own && (own.table || own.surface) ? { ...lit, table: { ...lit.table, ...own.table }, surface: { ...lit.surface, ...own.surface } } : lit;
+  const worn = own && (own.table || own.surface) ? { ...lit, table: { ...lit.table, ...own.table }, surface: { ...lit.surface, ...own.surface } } : lit;
+  return cloth ? { ...worn, table: { ...worn.table, baize: cloth.baize, rule: cloth.rule } } : worn;
 };
+let cloth = null;
+/** "Table cloth follows the look" (ruling 166 point 2, site/tablelook.js): the cloth and the rule round the board in the
+ *  look's ground and line, as [r, g, b] each; null (the default) for the style's own. Nothing else on a board changes:
+ *  land, water, models, finishes, lamp and seat colours stay the style pack's. */
+const clothOver = (c) => { cloth = c ? Object.freeze({ baize: Object.freeze([...c.baize]), rule: Object.freeze([...c.rule]) }) : null; };
 /** A style with another piece set: "models" the default (War table's), "tokens" the Traditional pack's simple tokens; anything
  *  else keeps the style's own. Only which models stand on the board changes (a skin file's pieces field, src/skins/skins.js). */
 const withPieces = (s, pieces) => {
@@ -1173,7 +1191,7 @@ const seatSet = (chosen, style) => (SEATS[chosen] ? chosen : styleOf(style).seat
 /** The colours a seat set puts on seats 0 to 5, [name, rgb] each, for this style's board; null for Standard (each seat as chosen). */
 function seatsOf(chosen, style) { const s = styleOf(style), set = SEATS[seatSet(chosen, style)]; return set.light ? (darkBoard(s) && set.dark) || set.light : null; }
 
-$x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.groundOf = groundOf; $x.stylesFor = stylesFor; $x.wear = wear; $x.withPieces = withPieces; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
+$x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.groundOf = groundOf; $x.stylesFor = stylesFor; $x.wear = wear; $x.clothOver = clothOver; $x.withPieces = withPieces; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
 return $x; })({});
 $m[7] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -3852,7 +3870,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.12.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "e58a9d1a";
+const BUILD = "1042f946";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;

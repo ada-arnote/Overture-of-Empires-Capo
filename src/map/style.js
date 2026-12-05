@@ -159,8 +159,14 @@ export const stylesFor = (game = "") => Object.entries(STYLES).filter(([k, v]) =
 /** A style as it is worn: in daylight as written, in lamplight with its lamp's values over it; on a game's board, with that game's own table and surface over those. */
 export const wear = (name, light = "day", pieces = null, game = "") => {
   const s = withPieces(styleOf(name), pieces), lit = light === "lamp" ? { ...s, ...s.lamp } : s, own = game ? s.lands?.[game] : null;
-  return own && (own.table || own.surface) ? { ...lit, table: { ...lit.table, ...own.table }, surface: { ...lit.surface, ...own.surface } } : lit;
+  const worn = own && (own.table || own.surface) ? { ...lit, table: { ...lit.table, ...own.table }, surface: { ...lit.surface, ...own.surface } } : lit;
+  return cloth ? { ...worn, table: { ...worn.table, baize: cloth.baize, rule: cloth.rule } } : worn;
 };
+let cloth = null;
+/** "Table cloth follows the look" (ruling 166 point 2, site/tablelook.js): the cloth and the rule round the board in the
+ *  look's ground and line, as [r, g, b] each; null (the default) for the style's own. Nothing else on a board changes:
+ *  land, water, models, finishes, lamp and seat colours stay the style pack's. */
+export const clothOver = (c) => { cloth = c ? Object.freeze({ baize: Object.freeze([...c.baize]), rule: Object.freeze([...c.rule]) }) : null; };
 /** A style with another piece set: "models" the default (War table's), "tokens" the Traditional pack's simple tokens; anything
  *  else keeps the style's own. Only which models stand on the board changes (a skin file's pieces field, src/skins/skins.js). */
 export const withPieces = (s, pieces) => {

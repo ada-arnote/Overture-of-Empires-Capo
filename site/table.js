@@ -39,6 +39,8 @@ import { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } from "
 import { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } from "../src/skins/skins.js";
 // skins hook: Make my own words, with the test skins
 import { skinEditor, syncSkins } from "./skinedit.js";
+// look hook (ruling 166): in the desktop app the launcher's look draws this screen's chrome, never the board (site/tablelook.js)
+import { CLOTHS, startTableLook } from "./tablelook.js";
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -61,6 +63,10 @@ export const el = (tag, text, cls) => { const e = document.createElement(tag); i
 export const plain = (tag, text, cls) => { const e = el(tag, undefined, cls); if (text !== undefined) e.textContent = text; return e; };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const THEME = "capo-tent-theme";
+// look hook: painted before any game is made; on the website it does nothing. Under a test skin the cloth switch is ignored.
+const tableLook = startTableLook({ bridge, skin: () => currentSkin().id === "ours" });
+/** The chrome's zoom: the game's Text size, times the look's text size in the app (1 on the website). The board does not scale. */
+const chromeZoom = () => SCALE[settings.text] * tableLook.scale;
 const KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"], ["master", "Strongest bot"], ["away", "A friend, by link"]]; // stacking hook: master, only where G.master
 // gentle is the lessons' bot, not offered in the setup
 const WORDS = { you: "A person", normal: "Bot", easy: "Easy bot", hard: "Hard bot", master: "Strongest bot", gentle: "Gentle bot", away: "By link" }, STYLES = { classic: "Traditional", custom: "Custom", ours: "Capo", coda: "Campaigns" }; // names hook (ruling 159): the "coda" key stays for saves and links; players read Campaigns
@@ -388,7 +394,7 @@ export function createTable(G) {
     classes();
     docked();
     if (!board) return;
-    const wide = innerWidth > 820, r = (id) => $(id).getBoundingClientRect(), z = SCALE[settings.text], atlas = document.body.classList.contains("atlas");
+    const wide = innerWidth > 820, r = (id) => $(id).getBoundingClientRect(), z = chromeZoom(), atlas = document.body.classList.contains("atlas");
     let free;
     if (T.demo) free = wide ? { left: Math.min(innerWidth / 2, $("title").querySelector(".card").getBoundingClientRect().right), right: 0, top: 20, bottom: 20 } : { left: 0, right: 0, top: 10, bottom: innerHeight * 0.5 };
     // the move panel (with the lesson and the news in it) keeps a column of its own, so nothing floats on the board
@@ -419,7 +425,7 @@ export function createTable(G) {
     const on = !T.demo && !side() && !first() && innerWidth > 1180 && document.body.classList.contains("atlas") && !dock.hidden;
     let short = false;
     if (on) {
-      const z = SCALE[settings.text], top = $("seats").getBoundingClientRect().bottom + 10, room = $("act").getBoundingClientRect().top - 10 - top;
+      const z = chromeZoom(), top = $("seats").getBoundingClientRect().bottom + 10, room = $("act").getBoundingClientRect().top - 10 - top;
       short = room < (list.hidden ? 50 : 110);
       dock.style.top = `${Math.round(top / z)}px`; dock.style.maxHeight = `${Math.max(0, Math.round(room / z))}px`;
     } else dock.style.top = dock.style.maxHeight = "";
@@ -544,7 +550,7 @@ export function createTable(G) {
     const h = document.documentElement;
     h.classList.toggle("still", still());
     h.classList.toggle("patterns", settings.patterns === "on");
-    h.style.setProperty("--ui-scale", String(SCALE[settings.text]));
+    h.style.setProperty("--ui-scale", String(chromeZoom()));
     board?.patterns?.(settings.patterns === "on"); board?.motion?.(settings.motion);
     place();
     if (resting && T.demo && !still()) next();
@@ -1016,7 +1022,7 @@ export function createTable(G) {
     return box;
   }
   /** skins hook: the current skin on the board and page now: its look once, its pieces, its words. */
-  function wearNow() { const st = wearSkin(board?.styles); if (st) board.setStyle(st); board?.setPieces?.(skinPieces()); dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); panel(); if (briefed() && since) brief(since); } else titleCard(); }
+  function wearNow() { tableLook.recloth(); const st = wearSkin(board?.styles); if (st) board.setStyle(st); board?.setPieces?.(skinPieces()); dress(); board?.recolour?.(); board?.show([], true); if (T.match && !T.demo) { relog(); score(); panel(); if (briefed() && since) brief(since); } else titleCard(); }
   let skinEdit = null; // the editor is kept across redraws of this tab, so its draft and status stay
   /** Each setting is kept in this browser (or the app) and takes effect at once. */
   function settingsTab() {
@@ -1061,7 +1067,12 @@ export function createTable(G) {
     row("Panel", ...bind("panel"), CHOICES.panel);
     box.append(el("p", "Board first gives the board most of a wide window. The move is a drawer at the right edge, and the log opens from its line at the top. Classic panel puts the seats and the move in columns beside the board.", "about"));
     // daylight or lamplight, kept in this browser for every table game (the front page has one dark blue)
-    row("Light", () => read(THEME) || "system", (v) => { store(THEME, v === "system" ? null : v); if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v; }, [["system", "Follow the system"], ["light", "Daylight"], ["dark", "Lamplight"]]);
+    // look hook: while a look is on (the app), its ground decides light or dark, and the cloth may follow it
+    if (tableLook.active && board?.styles?.length && currentSkin().id === "ours") {
+      row("Table cloth", () => tableLook.cloth, (v) => tableLook.setCloth(v), CLOTHS);
+      box.append(el("p", "Follows the look gives the cloth and the rule round the board the look's ground and line. Nothing else on the board changes.", "about"));
+    }
+    if (!tableLook.active) row("Light", () => read(THEME) || "system", (v) => { store(THEME, v === "system" ? null : v); if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v; }, [["system", "Follow the system"], ["light", "Daylight"], ["dark", "Lamplight"]]);
     box.append(el("hr"), ...exportPart(document, toast)); // carry hook
     // skins hook: a small Testing switch at the very bottom, only in a browser that was once given ?test=1 (site/words.js).
     // It turns the test flag on or off here, so Words and look can offer Traditional (for testing) without the address.
@@ -1329,6 +1340,9 @@ export function createTable(G) {
   brandWords();
   // skins hook: the app says whether it is a test build only now, so a kept test skin is worn and said from here on
   wordingReady().then(() => (testSkins() ? syncSkins(bridge) : 0)).then(() => { brandWords(); const st = board && wearSkin(board.styles); if (currentSkin().id === "ours" && !st) { if (testSkins() && !(T.match && !T.demo)) titleCard(); return; } board?.setPieces?.(skinPieces()); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
+  // look hook: a new look repaints the chrome at once; the board is drawn again only when its cloth changed (the switch, off by default)
+  let clothWas = tableLook.clothWorn;
+  tableLook.on(() => { apply(); if (tableLook.clothWorn !== clothWas && board?.styles?.length) board.setStyle(board.style); clothWas = tableLook.clothWorn; });
   apply();
   titleCard();
   resumeButton();
