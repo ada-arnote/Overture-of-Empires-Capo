@@ -37,6 +37,19 @@
 .live-end dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; margin: 0 0 12px } .live-end dt { color: var(--text-3); font-size: var(--fs-1) } .live-end dd { margin: 0; font: 700 var(--fs-3)/1.3 var(--sans); font-variant-numeric: tabular-nums }
 .live-chart { display: block; width: 100%; height: auto; aspect-ratio: 880 / 300; border-radius: var(--r-1); background: rgba(13, 22, 35, .55); margin-bottom: 12px } #live-turns { margin: 0 0 12px } .end #chart[hidden] { display: none }
 @media (max-width: 820px) { .shut #live :is(.cap, #live-ink, .speed) { display: none } #live .list { max-height: 26vh } }
+/* inch map hook (p90, ruling 174): the map's chips and the Blade's key; on a wide screen the chips and the leaderboard stay at the top
+   of the panel while the rest scrolls under them, and the figures fold to two lines (the rest on hover or focus); a phone's strip */
+.inch-map { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 var(--sp-2) } .inch-map-h { font: 700 var(--fs-1)/1 var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--text-3) }
+.inch-map .pick { flex-wrap: nowrap; gap: 4px; margin: 0 } .inch-map .pick button { min-height: 32px; padding: 0 12px }
+.inch-key { flex-basis: 100%; margin: 0; font-size: var(--fs-1); line-height: 1.3; color: var(--text-2) } .inch-key[hidden] { display: none }
+.inch-key::before { content: ""; display: inline-block; width: 56px; height: 8px; margin-right: 6px; border-radius: 2px; background: linear-gradient(90deg, rgb(242, 228, 206), rgb(226, 170, 132), rgb(196, 96, 70), rgb(128, 32, 34)); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35) }
+#inch-strip { position: fixed; z-index: 2; right: max(8px, env(safe-area-inset-right)); min-height: 0; padding: 3px; line-height: 0; border: 1px solid var(--edge); border-radius: var(--r-1); background: var(--plate); box-shadow: var(--lift-1) } #inch-strip[hidden] { display: none } #inch-strip canvas { display: block; border-radius: 2px }
+@media (min-width: 821px) {
+  #inch-top { position: sticky; z-index: 2; top: -14px; margin: 0 calc(-1 * var(--px, 16px)) var(--sp-2); padding: 4px var(--px, 16px) 8px; background: var(--plate); box-shadow: 0 10px 12px -10px rgba(0, 0, 0, .5) }
+  body.bf #inch-top { top: 26px } body.side #inch-top { top: -10px }
+  #inch-top .inch-map { margin-bottom: 6px } #inch-top #leaders { margin: 0 } #inch-top #leaders button { min-height: 34px; padding: 2px 8px } #inch-top #leaders button small { display: none }
+  #live-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden } #live-about:hover, #live-about:focus { display: block; -webkit-line-clamp: unset; outline-offset: 2px }
+}
 </style>
 </head>
 <body class="menu">

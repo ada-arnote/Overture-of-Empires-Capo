@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TEvF//AB8bPOfvtA6co/sAPoE5jiz+EWkKaZoZY8OKo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0vV0RdYsMipbHi6Z3XeiHDULs013NwjmYQtGjlBNvbQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>An Inch of Ink · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -506,6 +506,19 @@ body.bf.filled:not(.side) #seats { right: calc(222px / var(--ui-scale)) }
 .live-end dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; margin: 0 0 12px } .live-end dt { color: var(--text-3); font-size: var(--fs-1) } .live-end dd { margin: 0; font: 700 var(--fs-3)/1.3 var(--sans); font-variant-numeric: tabular-nums }
 .live-chart { display: block; width: 100%; height: auto; aspect-ratio: 880 / 300; border-radius: var(--r-1); background: rgba(13, 22, 35, .55); margin-bottom: 12px } #live-turns { margin: 0 0 12px } .end #chart[hidden] { display: none }
 @media (max-width: 820px) { .shut #live :is(.cap, #live-ink, .speed) { display: none } #live .list { max-height: 26vh } }
+/* inch map hook (p90, ruling 174): the map's chips and the Blade's key; on a wide screen the chips and the leaderboard stay at the top
+   of the panel while the rest scrolls under them, and the figures fold to two lines (the rest on hover or focus); a phone's strip */
+.inch-map { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 var(--sp-2) } .inch-map-h { font: 700 var(--fs-1)/1 var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--text-3) }
+.inch-map .pick { flex-wrap: nowrap; gap: 4px; margin: 0 } .inch-map .pick button { min-height: 32px; padding: 0 12px }
+.inch-key { flex-basis: 100%; margin: 0; font-size: var(--fs-1); line-height: 1.3; color: var(--text-2) } .inch-key[hidden] { display: none }
+.inch-key::before { content: ""; display: inline-block; width: 56px; height: 8px; margin-right: 6px; border-radius: 2px; background: linear-gradient(90deg, rgb(242, 228, 206), rgb(226, 170, 132), rgb(196, 96, 70), rgb(128, 32, 34)); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35) }
+#inch-strip { position: fixed; z-index: 2; right: max(8px, env(safe-area-inset-right)); min-height: 0; padding: 3px; line-height: 0; border: 1px solid var(--edge); border-radius: var(--r-1); background: var(--plate); box-shadow: var(--lift-1) } #inch-strip[hidden] { display: none } #inch-strip canvas { display: block; border-radius: 2px }
+@media (min-width: 821px) {
+  #inch-top { position: sticky; z-index: 2; top: -14px; margin: 0 calc(-1 * var(--px, 16px)) var(--sp-2); padding: 4px var(--px, 16px) 8px; background: var(--plate); box-shadow: 0 10px 12px -10px rgba(0, 0, 0, .5) }
+  body.bf #inch-top { top: 26px } body.side #inch-top { top: -10px }
+  #inch-top .inch-map { margin-bottom: 6px } #inch-top #leaders { margin: 0 } #inch-top #leaders button { min-height: 34px; padding: 2px 8px } #inch-top #leaders button small { display: none }
+  #live-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden } #live-about:hover, #live-about:focus { display: block; -webkit-line-clamp: unset; outline-offset: 2px }
+}
 </style>
 </head>
 <body class="menu">
@@ -4624,7 +4637,8 @@ uniform float uSunK;
 #endif
 float dep(vec2 p,float z){ vec2 d=(p-uC)*uS; float D=(d.x*uYaw.y+d.y*uYaw.x)*uTilt.y+z*uTilt.x; return .5-.5*uK*D/(1.-uQ*D); }
 uniform vec3 uInk,uPale,uWall,uGlow,uLand; out vec4 o;
-uniform float uOwnRim; uniform vec3 uSeat[16]; // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
+uniform float uOwnRim; uniform vec3 uSeat[16];
+uniform float uRimOne,uHillMark; // p90 (An Inch of Ink, ruling 174): one rim where owners differ and none inside; hills as a pen mark, not a lump // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
 vec3 seatOf(float aa){ return uSeat[min(((int(aa*255.+.5)-20)*154)%211,15)]; }
 int raw(ivec2 t){ if(t.x<0||t.y<0||t.x>=int(uSize.x)||t.y>=int(uSize.y)) return 0; vec4 v=texelFetch(uId,t,0); return int(v.r*255.+.5)+256*int(v.g*255.+.5); }
 int idAt(vec2 p){ return raw(ivec2(floor(p))); }
@@ -4682,6 +4696,7 @@ vec3 face(vec2 p,int id,float foot){
 #else
   vec2 g=vec2(ht(p+vec2(e,0.))-ht(p-vec2(e,0.)),ht(p+vec2(0.,e))-ht(p-vec2(0.,e)))/100.;
 #endif
+  if(uHillMark>0.&&int(tab(id,2).r*255.+.5)!=7) g*=.12; // p90: the plain lies calm (no groove at each cell's edge), so a hill's relief is what reads
   vec4 t2=tab(id,2),t3=tab(id,3); int kd=int(t2.r*255.+.5); vec2 q=(p-vec2(t3.r+t3.g*256.,t3.b+t3.a*256.)*15.9375)/uCell; float fm=0.;
   if(kd==1){ c=mix(c,uSea.rgb,uSea.a); c=mix(c,uCont.rgb,uMore.w*.22*max(hatch(p.x*uS,40.*uS),hatch(p.y*uS,40.*uS))); } // styles hook: the sea in a colour of the style's, and a sparse grid on it
   // p76 (desktop): the sea as one body of water. sd: how far the land is, from a picture made once (0 at the coast, 1 far out)
@@ -4692,6 +4707,9 @@ vec3 face(vec2 p,int id,float foot){
   if(kd>1){ float sd=t2.g,rim=kd>5?1.:smoothstep(.93,.78,max(abs(q.x),abs(q.x)*.5+abs(q.y)*.866)/.866); fm=form(kd,p,q,sd);
     g+=vec2(form(kd,p+vec2(1.,0.),q+vec2(1.,0.)/uCell,sd)-fm,form(kd,p+vec2(0.,1.),q+vec2(0.,1.)/uCell,sd)-fm)*rim*(kd==3?.5:kd>5?.2:.16);
     c*=mix(1.,kd==2?.84+.24*fm:kd==3?.66+.42*fm:kd==5?1.04-.16*fm:.86+.22*fm,rim); if(kd==5) c=mix(c,vec3(.96,.97,.95),.35*rim*(1.-fm)*grain(floor(q*3.6+sd)*7.)); }
+  if(uHillMark>0.&&kd==7){ float cp=uCell*.476/(foot*uDpr),lw=1.1/cp,on=0.; vec2 qh=q/.476; // p90: a hill is two small carets in ink, the land's own colour kept; at the smallest only a shade. qh: 1 at a hex's rim (the cell picture's R is 2.1 hexes)
+    for(int j=0;j<2;j++){ vec2 h=qh-(j==0?vec2(-.3,.16):vec2(.26,-.14)); float ax=abs(h.x); if(ax<.32) on=max(on,1.-smoothstep(lw*.5,lw*1.3,abs(h.y+.13-1.15*ax)/1.52)); }
+    c*=.93; c=mix(c,uInk,uHillMark*.5*on*smoothstep(4.,8.,cp)); }
 #ifdef FINE
   float k0=1.-dot(g,uLight)*2.3*uRelief*uSurf.y,k=.96+.4*tanh((k0-.96)/.4); c*=k*(1.-.3*occ(p)); // High: light that eases into its limits, and shade in the hollows
 #else
@@ -4712,22 +4730,35 @@ vec3 face(vec2 p,int id,float foot){
       c=mix(c*.88,c*1.16+vec3(0.,.035,.03),min(1.,sh/3.+ao/6.)); if(ao>3.) c=mix(c,vec3(.9,.95,.94),.4); c+=.3*uSurf.w*shine(g*4.,50.); c=mix(c,uInk,uMark.y*hatch((p.y-uC.y)*uS*uTilt.x,7.)); } // water: deep away from land, pale and foaming at the shore, and the only gloss on the board
     else c*=1.-.045*ao;
     if(bv!=vec2(0.)){ float f=dot(normalize(bv),uLight)*min(1.,length(bv)/2.5)*(1.+wet); c*=1.+.3*uSurf.z*f; c+=max(f,0.)*.05*uSurf.z; } }
-  bool owned=a.a<.99;
-  if(owned&&uPat>0.){ vec2 d=(p-uC)*uS; int s=((int(a.a*255.+.5)-20)*154)%211; // 154 undoes the 37 the owner was stored with
+  bool owned=a.a<.99; int mk=int(t2.a*255.+.5),pp=int(t2.b*255.+.5); // p90: mk, a second mark a nation wears beside a neighbour of a like colour (1 to 6, a seat pattern); pp, the live pip
+  if(owned&&(uRimOne>0.?mk>0:uPat>0.)){ vec2 d=(p-uC)*uS; int s=mk>0?mk-1:((int(a.a*255.+.5)-20)*154)%211; // 154 undoes the 37 the owner was stored with
     float l=dot(a.rgb,vec3(.2126,.7152,.0722)); c=mix(c,l>.45?uInk:uPale,pattern(vec2(d.x*uYaw.x-d.y*uYaw.y,(d.x*uYaw.y+d.y*uYaw.x)*uTilt.x),s%6)*(l>.45?.32:.27)); }
+  bool edge=false;
+  if(uRimOne>0.){ // p90 (An Inch of Ink): one darker rim of a nation's own colour where owners differ, drawn half on each side, so two
+    // nations meet in one line; none between cells of one nation; a faint line between empty cells, and the coast as it was
+    float px=foot*uDpr,hw=px*clamp(uCell*.476/px/12.,1.,2.); bool rim=false,dry=false;
+    if(owned){ for(int i=0;i<6;i++){ float t=float(i)*1.0471976+.5236; int n=idSoft(p+vec2(cos(t),sin(t))*hw); if(n>0&&n!=id&&abs(tab(n,0).a-a.a)>.002) rim=true; }
+      if(rim){ c*=.5; edge=true; } }
+    else { float w=max(1.6,foot*1.1)*uMark.z; bool sw=false; for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*w*1.3); if(n!=id){ edge=true; if(n<=0||int(tab(n,2).r*255.+.5)!=1) dry=true; else sw=true; } }
+      if(kd==1&&uWater>0.&&!dry) edge=false;
+      if(edge) c=mix(c,uInk,kd==1||sw?.16:.07); } }
+  else {
   // borders: a firm line where the owner changes, a faint one between cells of one owner.
   // Owned land is ringed by an ink line and a paper line, whatever its colour: paper outside where it meets dark sea, else ink.
-  float w=max(1.6,foot*1.1)*uMark.z,px=foot*uDpr,r2=owned?max(w*2.6,min(px*3.2,uCell*.2)):w*2.6; bool edge=false,own=false,land=false,them=false,dark=false,dry=false;
+  float w=max(1.6,foot*1.1)*uMark.z,px=foot*uDpr,r2=owned?max(w*2.6,min(px*3.2,uCell*.2)):w*2.6; bool own=false,land=false,them=false,dark=false,dry=false;
   for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r2); if(n!=id){ edge=true; if(n<=0||int(tab(n,2).r*255.+.5)!=1) dry=true; float o2=tab(max(n,0),0).a; if(n<=0||abs(o2-a.a)>.002){ own=true; if(n>0&&o2<.99) them=true; if(n>0&&o2>.99&&dot(tab(n,0).rgb,vec3(.3,.6,.1))<.42) dark=true; } if(n>0){ float m=tab(n,1).a; if((m>.99)!=(b.a>.99)) own=true; else if(abs(m-b.a)>.002) land=true; } } }
   if(kd==1&&uWater>0.&&!dry) edge=false; // p76: no line between two cells of sea
   if(own){ bool near=false; float r1=owned?max(w*1.5,min(px*1.8,uCell*.11)):w*1.5; for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r1); if(n!=id) near=true; }
     if(owned) c=near!=dark?uInk*.5:mix(c,uPale,dark?.9:.6);
     // beside owned land only the owned side draws the edge, so the ink meets the ground as it is
     else if(!them){ float l=dot(a.rgb,vec3(.3,.6,.1)); vec3 line=l>.36?uInk:uPale; c=mix(c,near?line:mix(line,a.rgb,.55),near?.42:.15); } }
-  else if(edge) c=uRim.a>0.?mix(c,uRim.rgb,uRim.a):mix(c,uInk,b.a<.99?.46:.16); // a style may draw the line between cells as wire or light
+  else if(edge) c=uRim.a>0.?mix(c,uRim.rgb,uRim.a):mix(c,uInk,b.a<.99?.476:.16); // a style may draw the line between cells as wire or light
   if(land) c=mix(c,uLand,own?.6:.92);
+  }
   if(owned&&uOwnRim>0.){ vec3 sc=mix(seatOf(a.a),uWash.rgb,uWash.a*.6); float hd=max(abs(q.x),abs(q.x)*.5+abs(q.y)*.866)/.866; c=mix(c,sc,.16); c=mix(c,sc*clamp(k,.9,1.12),smoothstep(.68,.74,hd)); } // reading hook (p10-reading)
   float gl=b.g; if(gl>0.){ float pulse=uTime<=0.?1.:.72+.28*cos(uTime*6.2832); c=mix(c,uGlow,gl*(edge?.95:.34*pulse)); }
+  if(pp>0){ float cp=uCell*.476/(foot*uDpr); vec2 d=abs(q/.476-(cp>9.?vec2(.34,-.34):vec2(0.)))*cp; float hs=clamp(cp*.16,1.5,3.),bx=max(d.x,d.y); // p90: the live pip, a square in the cell's corner (pale: yours is taking it; dark: yours is being taken)
+    if(bx<hs+1.) c=bx<hs?(pp==1?vec3(.98,.96,.9):vec3(.09,.08,.07)):(pp==1?uInk:uPale); }
   return c; }
 void main(){
   vec2 uv=vec2(gl_FragCoord.x/uDpr,uView.y-gl_FragCoord.y/uDpr)-uMid;
@@ -4932,7 +4963,7 @@ class Painter {
       const id = i + 1, o = ((id >> 6) * 256 + (id & 63) * 4) * 4, [x, y] = this.m.mid[i].map((v) => Math.round(v * 16));
       T[o] = c.rgb[0]; T[o + 1] = c.rgb[1]; T[o + 2] = c.rgb[2]; T[o + 3] = c.owner < 0 ? 255 : 20 + ((c.owner * 37) % 211); // different for every owner, up to 211 of them
       T[o + 4] = Math.min(255, Math.round(c.top * 32)); T[o + 5] = c.glow * 255; T[o + 6] = c.wet * 255; T[o + 7] = c.land === undefined ? 255 : 40 + c.land * 30;
-      T[o + 8] = c.kind || 0; T[o + 9] = (i * 89) % 251; T[o + 12] = x & 255; T[o + 13] = x >> 8; T[o + 14] = y & 255; T[o + 15] = y >> 8;
+      T[o + 8] = c.kind || 0; T[o + 9] = (i * 89) % 251; T[o + 10] = c.pip || 0; T[o + 11] = c.mark || 0; T[o + 12] = x & 255; T[o + 13] = x >> 8; T[o + 14] = y & 255; T[o + 15] = y >> 8; // p90: 10 and 11, the live pip and a second mark
     });
     g.activeTexture(g.TEXTURE2);
     g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, this.rows, g.RGBA, g.UNSIGNED_BYTE, T);
@@ -4958,6 +4989,7 @@ class Painter {
     const f3 = (k, c) => g.uniform3f(u[k], c[0] / 255, c[1] / 255, c[2] / 255);
     if (u.uOwnRim) { g.uniform1f(u.uOwnRim, o.rim ? 1 : 0); if (o.rim) g.uniform3fv(u["uSeat[0]"], Float32Array.from({ length: 48 }, (_, i) => (o.rim[(i / 3) | 0]?.[i % 3] ?? 0) / 255)); } // reading hook (p10-reading)
     if (u.uSunK) { g.uniform1f(u.uSunK, o.style.ground * 0.95); if (!o.lamp) g.uniform3f(u.uSun, ...o.style.sun); } // High: raised land shades the ground as a piece's shadow does
+    if (u.uRimOne) g.uniform1f(u.uRimOne, o.rims ? 1 : 0); if (u.uHillMark) g.uniform1f(u.uHillMark, o.hills === "mark" ? 1 : 0); // p90
     f3("uInk", o.ink); f3("uPale", o.pale); f3("uWall", o.wall); f3("uGlow", o.glow); f3("uLand", o.land || o.glow);
     g.drawArrays(g.TRIANGLES, 0, 3);
     g.disable(g.DEPTH_TEST);
@@ -5504,8 +5536,11 @@ function canHigh() {
  * places [{ at, text }] names printed where there is room, rim: an owner's colour as each tile's rim and sides rather than a flood
  * (or rim(style), so a style may fill owned land instead); glyphs(style): the symbol each good shows in that style, if not its own.
  * ground(i, style): a cell's colour in the style worn. game: whose board this is, so a style's own table and surface for it are worn (style.js lands).
+ * p90 (An Inch of Ink, ruling 174), looks only: rims, one darker rim of each owner's colour where owners differ and no line inside
+ * an owner's land; hills "mark", hills drawn as a pen mark on the land, never as a lump in its owner's colour; marks, a second mark
+ * by seat (0 none, 1 to 6 a seat pattern) drawn whatever the seat patterns setting, where a game deals one.
  */
-function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null, tier = "standard", game = "", desk = false }) {
+function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null, tier = "standard", game = "", desk = false, rims = false, hills = "model", marks: seatMarks = null }) {
   const under = host.appendChild(document.createElement("canvas")), over = host.appendChild(document.createElement("canvas")), ctx = over.getContext("2d");
   for (const c of [under, over]) c.className = "board-layer";
   over.style.pointerEvents = "none";
@@ -5543,7 +5578,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     const out = [], R = m.R, big = grown(), rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
     const put = (name, at, dx = 0, dy = 0, s = 1, rgb = null, t = 0, dim = 1) => (look3.models[name] ?? name) && out.push({ m: fig.pick(look3.models[name] ?? name, show[at].kind, look3, solid()), x: m.mid[at][0] + dx * R * big, y: m.mid[at][1] + dy * R * big, z: show[at].top, s: s * R * big * look3.scale, rgb, t, dim });
     show.forEach((c, i) => {
-      if (c.kind === 7) put("hill", i, 0, 0, (R < 20 ? 0.62 : 0.9) / big, c.rgb.map((v) => v * 0.94), rnd(i, 1) * 6);
+      if (c.kind === 7) { if (hills !== "mark") put("hill", i, 0, 0, (R < 20 ? 0.62 : 0.9) / big, c.rgb.map((v) => v * 0.94), rnd(i, 1) * 6); } // p90: or a pen mark, drawn on the ground
       else if (c.kind === 6 || c.kind === 10) put("peak", i, 0, -0.05, c.kind === 6 ? 0.62 : 1, null, rnd(i, 2) * 6);
       else if (c.kind === 2) put("hut", i, -0.5, -0.42, 0.62, null, 0.3 + rnd(i, 3));
       else if (c.kind === 9) put("sheep", i, 0, 0, 0.9, null, rnd(i, 4) * 6);
@@ -5580,6 +5615,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   // what would stand there ({ kind, rgb, seat } drawn as the Flat look draws it, or { model, rgb, size } in 3D); built, the places
   // whose number sits aside for a building (Grain and Glass), a preview building's place too
   let deskOn = !!desk, mark = -1, ghost = null, built = new Set();
+  let pipAt = null; // p90: the live pip by cell (1 pale, 2 dark), or null
   const rebuild = () => { built = new Set(deskOn && reading.bold ? spots.flatMap((s) => (s.kind === "depot" || s.kind === "town" ? [s.at] : [])) : []); if (deskOn && reading.bold && mark >= 0 && (ghost?.kind === "depot" || ghost?.kind === "town")) built.add(mark); };
   /** Where a hex's number sits: [dx, dy] in cell radii and its size, aside when a building stands on the hex (desktop only). */
   const discOf = (at) => (built.has(at) ? DISC : null);
@@ -5640,10 +5676,10 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     if (!swing) hold();
     const beat = calm() || !lit ? 0 : Math.max(0, 1.5 - (t - lit) / 1000); // a preview pulses briefly, then the board is still
     if (beat > 0) moving = true;
-    if (dirty) { painter.send(show); if (deskOn) painter.shore(show); dirty = false; } // p76: the sea's distance from land, made once
+    if (dirty) { if (seatMarks || pipAt) show.forEach((c, i) => { c.mark = seatMarks && c.owner >= 0 ? seatMarks[c.owner] || 0 : 0; c.pip = pipAt?.get(i) || 0; }); painter.send(show); if (deskOn) painter.shore(show); dirty = false; } // p76: the sea's distance from land, made once // p90: marks and the live pip
     const on = solid();
     if (on) { if (!staged) stage(); meshes.cast([-72, -72, m.w + 144, m.h + 144], lift(), look3.sun); }
-    painter.draw(cam, dpr(), { style: look3, lamp: on ? (u) => meshes.lamp(u, true, look3.sun) : null, unit: unit(), most: L.rise ? most() : 0, relief: L.relief, time: beat, pat, bevel: L.rise ? Math.max(1.5, Math.min(5, m.R * 0.1)) : 0, table: L.rise > 0, ink: [24, 20, 18], pale: [250, 244, 228], wall: [34, 27, 24], glow: [226, 233, 241], land: [255, 226, 150], rim: rimmed() ? seats : null, water: deskOn }); // p76: water: the sea as one body with a shore, desktop only // reading hook (p10-reading): rim // silver marks what can be chosen; the lands keep their own line
+    painter.draw(cam, dpr(), { style: look3, lamp: on ? (u) => meshes.lamp(u, true, look3.sun) : null, unit: unit(), most: L.rise ? most() : 0, relief: L.relief, time: beat, pat, bevel: L.rise ? Math.max(1.5, Math.min(5, m.R * 0.1)) : 0, table: L.rise > 0, ink: [24, 20, 18], pale: [250, 244, 228], wall: [34, 27, 24], glow: [226, 233, 241], land: [255, 226, 150], rim: rimmed() ? seats : null, water: deskOn, rims, hills }); // p76: water: the sea as one body with a shore, desktop only // reading hook (p10-reading): rim // silver marks what can be chosen; the lands keep their own line
     if (on) meshes.draw(cam, lift(), look3);
     painter.resolve(); // tier hook: High's many samples onto the canvas
     drawOver(t);
@@ -6122,7 +6158,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       const t = performance.now(), slow = !quick && !calm(), fade = !quick && !slow, step = Math.min(90, 900 / Math.max(1, order.length)), place = new Map(order.map((c, i) => [c, i]));
       let last = 0;
       owner.forEach((o, i) => {
-        const c = show[i], to = o < 0 || rimmed() ? ground(i, styleName) : mix(seats[o], ground(i, styleName), rough[i] ? 0.1 : 0), tall = sea[i] ? 0.2 : (homes.has(i) ? 1.5 : o < 0 ? 0.75 : 1.2) + (c.kind === 7 ? 0.3 : 0); // hills stand a little above the plain
+        const c = show[i], to = o < 0 || rimmed() ? ground(i, styleName) : mix(seats[o], ground(i, styleName), rough[i] ? 0.1 : 0), tall = sea[i] ? 0.2 : (homes.has(i) ? 1.5 : o < 0 ? 0.75 : 1.2) + (c.kind === 7 && hills !== "mark" ? 0.3 : 0); // hills stand a little above the plain (p90: or lie flat, marked in ink)
         if (c.owner === o && c.topTo === tall) return;
         const wait = slow && place.has(i) ? place.get(i) * step + after : 0, long = slow ? 320 : fade ? 200 : 1; // reduced motion: all at once, a quick fade, no hop
         Object.assign(c, { from: c.rgb, to, topFrom: slow ? c.top : tall, topTo: tall, hop: slow ? 0.5 : 0, start: t + wait, ends: t + wait + long, soak: slow && o >= 0 && c.owner !== o });
@@ -6174,6 +6210,15 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     setLight(v) { light = v === "lamp" ? "lamp" : "day"; look3 = wear(styleName, light, pieces, game); staged = false; dirty = true; redraw(); },
     /** skins hook: which pieces stand ("models", "tokens", or null for the style's own); looks only (src/map/style.js withPieces). */
     setPieces(p) { pieces = p === "models" || p === "tokens" ? p : null; look3 = wear(styleName, light, pieces, game); staged = false; dirty = true; redraw(); },
+    /** p90: the seats' colours, changed at once with no ripple (a map mode): every owned cell takes its new colour now. */
+    repaint(list) {
+      seats = list;
+      show.forEach((c, i) => { if (c.owner < 0) return; const to = rimmed() ? ground(i, styleName) : mix(seats[c.owner] || c.to, ground(i, styleName), rough[i] ? 0.1 : 0); if (c.start || c.ends) c.to = to; else c.rgb = c.from = c.to = to; });
+      dirty = true; redraw();
+    },
+    /** p90: the live pip, a Map from cell to 1 (pale) or 2 (dark), or null for none; and the second marks by seat. */
+    pips(map) { pipAt = map && map.size ? map : null; dirty = true; redraw(); },
+    setMarks(list) { seatMarks = list; dirty = true; redraw(); },
     /** styles hook: the seats' colours have changed; owned land takes them at the next show. */
     recolour() { show.forEach((c) => { if (c.owner >= 0) c.owner = -2; }); },
     /** era hook: which era's sculpted pieces stand in 3D (a key of ERAS in figures.js); looks only. */
@@ -6195,7 +6240,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.12.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "c5620f96";
+const BUILD = "bd1ac3cf";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -13064,6 +13109,8 @@ function stillMarks(make, list, mid, S) {
  */
 function hexBoard(T, stage, o) {
   let b = null, svg = null, pat = false, room = {}, given = {}; // layout hook: given, the free part as the shell gave it
+  let seatsNow = o.seats || null; // p90: a game's own seat colours (An Inch of Ink deals one for every nation), else the seats'
+  const seatRGB = (s) => (seatsNow ? seatsNow[s] : RGB[s]) || RGB[s % RGB.length] || [150, 150, 150];
   // reading hook (p10-reading): the key to the symbols on the board, at the foot of the free part of the screen
   const key = o.reading?.key ? legend(o.reading.key) : null;
   if (key) { key.classList.add("paper"); Object.assign(key.style, { position: "absolute", zIndex: 1, padding: "4px 8px", borderRadius: "var(--r-2)", boxShadow: "var(--lift-1)", font: "600 var(--fs-1)/1.2 var(--sans)", pointerEvents: "none" }); }
@@ -13098,20 +13145,31 @@ function hexBoard(T, stage, o) {
     const grow = o.fine ? fineSize / 15 : Math.max(1, (Math.max(...xs) + W - x0) / 1400);
     const where = new Map(o.pieces().map((p) => [p.at, p])), all = new Map();
     for (const p of o.pieces()) (all.get(p.at) || all.set(p.at, []).get(p.at)).push(p); // reading hook (p10-reading): every piece on a cell is read
-    if (pat) svg.append(patterns(make, svg.viewBox.baseVal.width / Math.max(240, stage.clientWidth)));
+    const marked = (s) => (o.rims ? (s >= 0 && o.marks?.[s]) || 0 : pat && s >= 0 ? 1 + (s % 6) : 0); // p90: a game that deals second marks draws those, whatever the setting
+    if (pat || (o.rims && o.marks?.some(Boolean))) svg.append(patterns(make, svg.viewBox.baseVal.width / Math.max(240, stage.clientWidth)));
     const words = [], laid = [], rimmed = typeof o.reading?.rim === "function" ? !!o.reading.rim(worn) : !!o.reading?.rim; // styles hook: a style may fill owned land instead
     // p60: the cells' middles, for the pieces drawn as shapes; on a board of fine cells, each place's middle cell, and shapes sized to the map
     const mids = new Map();
     list.forEach(([q, r], k) => { const i = o.fine ? o.fine.of[k] : k; if (i >= 0 && (!o.fine || o.fine.mid[i] === k)) mids.set(i, [W * (q + r / 2), S * 1.5 * r]); });
     const [links, marks] = stillMarks(make, o.pieces(), (i) => mids.get(i) || null, o.fine ? S * grow * 0.8 : S);
+    const cellAt = o.rims && o.fine ? new Map(list.map(([q2, r2], k2) => [`${q2},${r2}`, k2])) : null; // p90: the rim's neighbours
     list.forEach(([q, r], k) => {
       const i = o.fine ? o.fine.of[k] : k, x = W * (q + r / 2), y = S * 1.5 * r;
       if (i < 0) return;
-      const s = owner[i], p = !o.fine || o.fine.mid[i] === k ? where.get(i) : null, rim = o.fine && s >= 0 ? `rgb(${RGB[s]})` : o.fine ? `rgb(${ground(i)})` : "#12171a";
+      const s = owner[i], p = !o.fine || o.fine.mid[i] === k ? where.get(i) : null, own = s >= 0 ? seatRGB(s) : null, rim = o.fine && s >= 0 ? `rgb(${own})` : o.fine ? `rgb(${ground(i)})` : "#12171a";
       const ring = rimmed && s >= 0, corner = (k, f = 1) => { const a = (Math.PI / 180) * (60 * k - 90); return `${x + S * f * Math.cos(a)},${y + S * f * Math.sin(a)}`; }; // reading hook (p10-reading): rim, not flood
-      const g = make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k)).join(" "), fill: `rgb(${s < 0 || ring ? ground(i) : RGB[s]})`, stroke: rim, "stroke-width": 2 });
+      const g = make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k)).join(" "), fill: `rgb(${s < 0 || ring ? ground(i) : own})`, stroke: rim, "stroke-width": 2 });
+      if (o.rims && o.fine && s >= 0) { // p90: one darker rim of the owner's colour on each side where owners differ, none inside
+        const at = cellAt, dark = `rgb(${own.map((v) => Math.round(v * 0.5))})`;
+        [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]].forEach(([dq, dr], e) => {
+          const n = at.get(`${q + dq},${r + dr}`), t = n === undefined ? -1 : o.fine.of[n];
+          if (t >= 0 && owner[t] === s) return;
+          const [ax, ay] = corner(e, 0.93).split(",").map(Number), [bx, by] = corner(e + 1, 0.93).split(",").map(Number);
+          laid.push(make("line", { x1: ax.toFixed(1), y1: ay.toFixed(1), x2: bx.toFixed(1), y2: by.toFixed(1), stroke: dark, "stroke-width": 4, "stroke-linecap": "round", "pointer-events": "none" }));
+        });
+      }
       if (ring) laid.push(make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k, 0.86)).join(" "), fill: "none", stroke: `rgb(${RGB[s]})`, "stroke-width": 5, "pointer-events": "none" }));
-      const over = pat && s >= 0 ? make("polygon", { points: g.getAttribute("points"), fill: `url(#seat-${s % 6})`, "pointer-events": "none" }) : null;
+      const over = marked(s) ? make("polygon", { points: g.getAttribute("points"), fill: `url(#seat-${marked(s) - 1})`, "pointer-events": "none" }) : null;
       g.addEventListener("click", () => o.tap(i));
       svg.append(g);
       if (over) laid.push(over);
@@ -13132,7 +13190,7 @@ function hexBoard(T, stage, o) {
   seen.observe(root, { attributes: true, attributeFilter: ["data-theme"] }); night.addEventListener("change", relight);
   if (canDraw()) {
     try {
-      b = createBoard(stage, { size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "../site/textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: tier === "flat" ? "flat" : LOOKS[kept] ? kept : "relief", era: o.era || "", shelf, tier: tier === "high" ? "high" : "standard", desk: firstKind() === "desktop" }); // tier hook // figures hook: era, and the sculpted pieces' shelf
+      b = createBoard(stage, { rims: !!o.rims, hills: o.hills || "model", marks: o.marks || null, size: o.size, picture: o.picture, lands: o.lands, lines: o.lines, labels: o.labels, icons: ICONS, cells: o.cells, fit: o.fit, rough: o.rough, sea: o.sea, seats: o.seats || RGB, ground, terrain: o.terrain, style: get(STYLE_KEY) || "war", reading: o.reading, wood: "../site/textures/walnut.webp", probe: !LOOKS[kept] && !weak, look: tier === "flat" ? "flat" : LOOKS[kept] ? kept : "relief", era: o.era || "", shelf, tier: tier === "high" ? "high" : "standard", desk: firstKind() === "desktop" }); // tier hook // figures hook: era, and the sculpted pieces' shelf
       if (b.style.pack) fetch(`models/${b.style.pack}`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => { if (buf) b?.pack(buf); }).catch(() => {}); // a style's sculpted models come after the board is up; the code-made ones stand meanwhile
       b.setLight(lamp()); // styles hook: the board's lighting follows the page's Daylight or Lamplight
       b.on("slow", () => { try { localStorage.setItem(SLOW, "1"); } catch { /* it will be timed again next time */ } tier = "flat"; b?.setLook("flat"); });
@@ -13158,6 +13216,10 @@ function hexBoard(T, stage, o) {
     get quality() { return b ? tier : null; },
     setQuality(v) { if (!tierItems(kind).some(([k]) => k === v)) return; keepTier(store, v); toTier(v); },
     patterns(on) { pat = !!on; if (b) b.patterns(pat); else if (svg) still(); },
+    /** p90: new seat colours at once (a map mode), the live pip by cell, and the second marks by seat; looks only. */
+    repaint(list) { seatsNow = list; if (b) b.repaint(list); else if (svg) still(); },
+    pips: (map) => b?.pips(map),
+    setMarks: (list) => b?.setMarks(list),
     motion: (mode) => b?.motion(mode),
     // layout hook (p12-layout): places it can read at the opening view, a hex or a province 36 px across on a phone and 24 px on a
     // wider screen (a map of fine cells, Inch's world, opens whole, or as tall as the free part on a phone, and its game frames your
@@ -13708,6 +13770,288 @@ function landFlashes(now, moving) {
 
 $x.bordersAlong = bordersAlong; $x.landMoved = landMoved; $x.flashLand = flashLand; $x.frontsOf = frontsOf; $x.showFronts = showFronts; $x.clearFronts = clearFronts;
 return $x; })({});
+$m[81] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// An Inch of Ink, a page you can read (ruling 174, phase C): the sums behind the map's colours, its modes and its live glyph.
+// Looks only: nothing here is a rule, and nothing here is read by the rules or the bots. Node can test it; site/inchmap.js uses it.
+//
+// Colours are dealt, not taken by seat number (folio PHA-06, PHA-07): eight hues, each in three lightnesses, dealt by a graph of
+// who starts near whom, so that neighbours never wear the same hue when it can be helped. A nation that still shares its hue with
+// a near neighbour also wears a second mark (one of the six seat patterns), so colour is never the only sign between them.
+
+/** The eight hues, as degrees round the wheel, picked to stay apart on paper and on the sea, and the three lightnesses. */
+const HUES = [4, 28, 48, 92, 150, 196, 232, 290], STEPS = [0.56, 0.42, 0.7], SAT = 0.58;
+/** How many near starts count as neighbours of a nation's start, at most, and how far apart (in cells) still counts. */
+const NEAR = 6, REACH = 30;
+/** Two colours nearer than this (apartRGB) are told apart by a mark as well, as are two lightnesses of one hue. */
+const LIKE = 110;
+
+/** A colour from hue (degrees), saturation and lightness, as [r, g, b] 0 to 255. */
+function hsl(h, s, l) {
+  const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+  return [f(0), f(8), f(4)];
+}
+/** The 24 colours of the deal: hue by hue, each in its three lightnesses (the middle one first). */
+const PALETTE = HUES.flatMap((h) => STEPS.map((l) => hsl(h, SAT, l)));
+/** How far apart two colours look, roughly (the "redmean" distance, 0 to about 765). */
+function apartRGB(a, b) {
+  const r = (a[0] + b[0]) / 2, d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  return Math.sqrt((2 + r / 256) * d[0] * d[0] + 4 * d[1] * d[1] + (2 + (255 - r) / 256) * d[2] * d[2]);
+}
+/** The hue of a colour, in degrees. */
+function hueOf([r, g, b]) {
+  const x = Math.max(r, g, b), d = x - Math.min(r, g, b) || 1;
+  return ((x === r ? (g - b) / d + 6 : x === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60) % 360;
+}
+
+/**
+ * Who starts near whom: for each start, up to NEAR other starts within REACH cells, nearest first, as [[seat, cells apart], ...].
+ * starts: a cell for each seat (-1 for none); apart(i, j): cells between two cells.
+ */
+function neighbours(starts, apart, near = NEAR, reach = REACH) {
+  return starts.map((a, s) => (a < 0 ? [] : starts.flatMap((b, t) => (t === s || b < 0 ? [] : [[t, apart(a, b)]])).filter(([, d]) => d <= reach).sort((x, y) => x[1] - y[1] || x[0] - y[0]).slice(0, near)));
+}
+
+/**
+ * The deal. starts and apart as for neighbours; fixed: seats whose colour is their own (you, and a second person), as
+ * { seat: [r, g, b] }. Returns { rgb, mark, hue }: a colour for every seat, a second mark for every seat (0 none, 1 to 6 one of the
+ * six seat patterns), and the slot of the palette each seat was dealt (-1 for a fixed seat). The same starts always deal the same.
+ */
+function dealColours(starts, apart, fixed = {}) {
+  const n = starts.length, near = neighbours(starts, apart), hue = Array(n).fill(-1), rgb = Array(n), mark = Array(n).fill(0);
+  // symmetric weights: nearer counts more, and a pair either side names counts once
+  const w = Array.from({ length: n }, () => new Map());
+  near.forEach((list, s) => list.forEach(([t, d], k) => { const v = 1 / (1 + k) + 4 / (4 + d); w[s].set(t, Math.max(w[s].get(t) || 0, v)); w[t].set(s, Math.max(w[t].get(s) || 0, v)); }));
+  for (const [s, c] of Object.entries(fixed)) if (s < n) rgb[s] = c;
+  // the palette, less the colours too like a fixed one: those are yours alone
+  const open = PALETTE.map((c, k) => k).filter((k) => Object.values(fixed).every((c) => apartRGB(PALETTE[k], c) > 150));
+  const like = (a, b) => { const d = apartRGB(a, b); return d < 90 ? 6 : d < 160 ? 2 : d < 240 ? 0.5 : 0; };
+  // the most crowded first, so the hard places choose while there is most choice
+  const order = Array.from({ length: n }, (_, s) => s).filter((s) => !rgb[s]).sort((a, b) => w[b].size - w[a].size || a - b);
+  const used = new Map();
+  for (const s of order) {
+    let best = -1, cost = Infinity;
+    for (const k of open) {
+      let c = 0;
+      for (const [t, v] of w[s]) if (rgb[t]) c += v * (like(PALETTE[k], rgb[t]) + (hue[t] >= 0 && Math.floor(hue[t] / 3) === Math.floor(k / 3) ? 3 : 0));
+      c += 0.3 * (used.get(k) || 0) + (k % 3 ? 0.01 : 0); // spread the palette over the page, the middle lightness first
+      if (c < cost - 1e-9) { cost = c; best = k; }
+    }
+    hue[s] = best; rgb[s] = PALETTE[best]; used.set(best, (used.get(best) || 0) + 1);
+  }
+  // a second mark where a near neighbour still looks alike: the later seat of the pair wears it, a pattern its neighbours do not
+  for (let s = 0; s < n; s++) {
+    if (hue[s] < 0) continue;
+    const clash = [...w[s].keys()].some((t) => (t < s || hue[t] < 0) && (apartRGB(rgb[s], rgb[t]) < LIKE || (hue[t] >= 0 && Math.floor(hue[t] / 3) === Math.floor(hue[s] / 3))));
+    if (!clash) continue;
+    const taken = new Set([...w[s].keys()].map((t) => mark[t]));
+    let k = 1 + (s % 6);
+    for (let j = 0; j < 6 && taken.has(k); j++) k = 1 + (k % 6);
+    mark[s] = k;
+  }
+  return { rgb, mark, hue };
+}
+
+// ---- map modes and the live glyph (folio PHA-04, PHA-05; lane 6's scheme C) ----
+/** The map's modes: the owners, as dealt; and the Blade, the whole map as a heat of each nation's strength for its land. */
+const MODES = [
+  { id: "owners", name: "Nations", key: "Each nation in its own colour." },
+  { id: "blade", name: "Blade", key: "Strength for the land held: pale is soft to take, deep is hard." },
+];
+/** The Blade's ramp: pale (soft) to deep (hard). */
+const BLADE = [[242, 228, 206], [226, 170, 132], [196, 96, 70], [128, 32, 34]];
+/** A point on the Blade's ramp, t from 0 to 1. */
+function bladeAt(t) {
+  const x = Math.max(0, Math.min(1, t)) * (BLADE.length - 1), k = Math.min(BLADE.length - 2, Math.floor(x)), f = x - k;
+  return BLADE[k].map((v, i) => Math.round(v + (BLADE[k + 1][i] - v) * f));
+}
+/** Each nation's strength for its land, on the Blade's ramp: 0 is one strength a cell or less, 1 is forty or more. */
+function bladeOf(troops, land) {
+  return troops.map((t, s) => (land[s] > 0 ? Math.max(0, Math.min(1, Math.log2(Math.max(1, t / land[s])) / Math.log2(40))) : 0));
+}
+/**
+ * The live glyph: one pip on a cell where the Blade is winning there now. 1 (pale): yours is taking it; 2 (dark): someone's is
+ * taking yours. attacks: [{ by, to }]; owner by cell; near: the cells beside each cell; h: your seat; none: the empty owner.
+ * Returns a Map from cell to 1 or 2.
+ */
+function pipsOf(attacks, owner, near, h, none = -1) {
+  const out = new Map(), mine = attacks.filter((a) => a.by === h && a.to !== none), on = attacks.filter((a) => a.to === h);
+  if (!mine.length && !on.length) return out;
+  const want = new Set(mine.map((a) => a.to)), from = new Set(on.map((a) => a.by));
+  for (let i = 0; i < owner.length; i++) {
+    const o = owner[i];
+    if (want.has(o) && near[i].some((m) => owner[m] === h)) out.set(i, 1);
+    else if (o === h && from.size && near[i].some((m) => from.has(owner[m]))) out.set(i, 2);
+  }
+  return out;
+}
+
+$x.HUES = HUES; $x.STEPS = STEPS; $x.SAT = SAT; $x.NEAR = NEAR; $x.REACH = REACH; $x.LIKE = LIKE; $x.hsl = hsl; $x.PALETTE = PALETTE; $x.apartRGB = apartRGB; $x.hueOf = hueOf; $x.neighbours = neighbours; $x.dealColours = dealColours; $x.MODES = MODES; $x.BLADE = BLADE; $x.bladeAt = bladeAt; $x.bladeOf = bladeOf; $x.pipsOf = pipsOf;
+return $x; })({});
+$m[80] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// An Inch of Ink, a page you can read (ruling 174, phase C; folio "Fill, rim, pip"). Display only: no rule, save or bot reads this.
+// The map's colours, dealt by who starts near whom (src/map/inkmap.js); its two modes, Nations and Blade, with one live pip; the
+// leaderboard and the map's chips kept at the top of the move panel on a wide screen, so they never fall off the foot at 1080p;
+// and on a phone, a strip with the whole page and your window on it, tapped to look elsewhere.
+// Room is left at the foot of the screen for the share bar (lane p89): nothing here sits along the bottom edge.
+const { MODES, bladeAt, bladeOf, dealColours, hueOf, pipsOf } = $m[81];
+const { $, RGB, el, radio, toast } = $m[20];
+
+const MODE_KEY = "capo-inch-mode";
+let mode = (() => { try { const v = localStorage.getItem(MODE_KEY); return MODES.some((m) => m.id === v) ? v : "owners"; } catch { return "owners"; } })();
+/** The map's mode now: "owners" or "blade". */
+const modeNow = () => mode;
+
+// ---- colours ----
+const dealtMemo = new Map();
+/** The colours of the old deal, by seat number round the wheel: kept for a game whose rules engine has no dealt starts. */
+function wheel(n) {
+  const mine = hueOf(RGB[0]);
+  return Array.from({ length: n }, (_, s) => {
+    if (s === 0) return RGB[0];
+    let h = (s * 137.508) % 360;
+    if (Math.min(Math.abs(h - mine), 360 - Math.abs(h - mine)) < 28) h = (h + 56) % 360;
+    const l = Math.floor(s / 6) % 2 ? 0.42 : 0.58, f = (k0) => { const k = (k0 + h / 30) % 12; return Math.round(255 * (l - 0.3 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    return [f(0), f(8), f(4)];
+  });
+}
+/**
+ * Every nation's colour and second mark for a position: you in your seat's colour (and a second person in theirs), the rest dealt
+ * by where they start, so neighbours differ. The same game always deals the same. apart(i, j): cells between two cells.
+ */
+function dealt(p, apart) {
+  const n = p.troops.length, fixed = p.people ? { 0: RGB[0], 1: RGB[1] } : { 0: RGB[0] };
+  if (!Array.isArray(p.starts) || p.starts.length !== n) return { rgb: wheel(n).map((c, s) => fixed[s] || c), mark: Array(n).fill(0) };
+  const key = `${p.map}|${p.key}|${p.starts.join(",")}|${Object.values(fixed).flat().join(",")}`;
+  if (!dealtMemo.has(key)) { if (dealtMemo.size > 8) dealtMemo.clear(); dealtMemo.set(key, dealColours(p.starts, apart, fixed)); }
+  return dealtMemo.get(key);
+}
+
+// ---- the board: its mode, the pip, the marks ----
+let shown = { board: null, key: "", pips: null, at: null };
+/** The colours the board wears in a mode: the dealt colours, or the Blade's heat of strength for land (in twelve steps, so a small
+ *  change of strength does not repaint the page). The dried page keeps its own last colour. */
+function paintOf(p, cs, extra = []) {
+  if (mode !== "blade") return [...cs, ...extra];
+  return [...bladeOf(p.troops, p.land).map((t) => bladeAt(Math.round(t * 12) / 12)), ...extra];
+}
+/**
+ * Called with each position the panel shows: the board takes the mode's colours when they change, and the live pip on every cell
+ * where an attack is taking land (pale: you are taking it; dark: yours is being taken). slot: a cell to the board's own number.
+ */
+function mapNow(T, p, b, cs, slot, extra) {
+  const B = T.board;
+  if (!B?.repaint) return;
+  const list = paintOf(p, cs, extra), key = `${mode}|${list.map((c) => c.join(",")).join(";")}`;
+  if (shown.board !== B) shown = { board: B, key: "", pips: null, at: null };
+  if (key !== shown.key) { shown.key = key; B.repaint(list); }
+  if (shown.at !== p) {
+    shown.at = p;
+    const on = p.phase === "play" && !p.over ? pipsOf(p.attacks, p.owner, b.near, p.human, -1) : new Map(), out = new Map();
+    for (const [i, v] of on) if (slot.has(i)) out.set(slot.get(i), v);
+    const sig = [...out].join(";");
+    if (sig !== shown.pips) { shown.pips = sig; B.pips(out); }
+  }
+  chips(T);
+  strip(T);
+  standings();
+}
+
+// ---- the chips: Nations and Blade, with a key for the Blade ----
+let chipBox = null;
+function chips(T) {
+  if (!chipBox) {
+    chipBox = el("div", undefined, "inch-map");
+    chipBox.id = "inch-map";
+    const row = el("div", undefined, "pick small"), key = el("p", "", "inch-key");
+    row.setAttribute("role", "radiogroup"); row.setAttribute("aria-label", "The map shows");
+    chipBox.append(el("span", "Map", "inch-map-h"), row, key);
+    Object.assign(chipBox, { row, key });
+  }
+  const at = MODES.find((m) => m.id === mode);
+  if (chipBox.dataset.mode !== mode) {
+    chipBox.dataset.mode = mode;
+    radio(chipBox.row, MODES.map((m) => ({ value: m.id, label: m.name })), mode, (v) => setMode(T, v));
+    chipBox.key.textContent = mode === "blade" ? at.key : "";
+    chipBox.key.hidden = mode !== "blade";
+  }
+}
+/** Change the map's mode, keep it in this browser, and say it. */
+function setMode(T, v) {
+  if (!MODES.some((m) => m.id === v) || v === mode) return;
+  mode = v;
+  try { localStorage.setItem(MODE_KEY, v); } catch { /* this visit only */ }
+  const m = MODES.find((x) => x.id === v);
+  toast(`The map shows: ${m.name}. ${m.key}`);
+  if (chipBox) chipBox.dataset.mode = "";
+  T.refresh();
+}
+/** M switches the map's mode. */
+function mapKey(T, k) {
+  if (k !== "m") return false;
+  setMode(T, MODES[(MODES.findIndex((x) => x.id === mode) + 1) % MODES.length].id);
+  return true;
+}
+
+// ---- the leaderboard and the chips at the top of the panel on a wide screen ----
+let top = null;
+function standings() {
+  const box = $("live"), list = $("leaders");
+  if (!box || !list || !chipBox) return;
+  const wide = innerWidth > 820;
+  if (!top) { top = el("div", undefined, "inch-top"); top.id = "inch-top"; }
+  if (wide) {
+    if (top.parentNode !== box || box.firstChild !== top) box.prepend(top);
+    if (chipBox.parentNode !== top) top.append(chipBox);
+    if (list.parentNode !== top) top.append(list);
+  } else {
+    if (chipBox.parentNode !== box || box.firstChild !== chipBox) box.prepend(chipBox);
+    if (list.parentNode !== box || box.lastChild !== list) box.append(list);
+    top.remove();
+  }
+  const about = $("live-about");
+  if (about) { about.tabIndex = wide ? 0 : -1; if (about.title !== about.textContent) about.title = about.textContent; } // the figures fold to two lines; the rest on hover or focus
+}
+
+// ---- the phone's strip: the whole page, your window on it ----
+let strip0 = null, flatAt = 0;
+function strip(T) {
+  const B = T.board, v = B?.view?.(), phone = innerWidth <= 820 && !document.body.classList.contains("bf");
+  if (!strip0) {
+    const b = el("button", undefined, "inch-strip"), pic = document.createElement("canvas"), flat = document.createElement("canvas");
+    b.type = "button"; b.id = "inch-strip"; b.hidden = true; b.append(pic);
+    b.setAttribute("aria-label", "The whole page, with your window as a box. Tap to look there.");
+    b.onclick = (e) => { const w = B0()?.view?.(); if (!w) return; const r = pic.getBoundingClientRect(); if (!e.detail) { B0()?.whole?.(); return; } B0()?.lookAt?.(((e.clientX - r.left) / r.width) * w.w, ((e.clientY - r.top) / r.height) * w.h); };
+    document.body.append(b);
+    strip0 = { b, pic, flat, T };
+  }
+  strip0.T = T;
+  const show = phone && !!v && v.zoom > 1.01 && !T.demo && T.match?.position.live;
+  strip0.b.hidden = !show;
+  if (!show) return;
+  const W = Math.min(150, Math.round(innerWidth * 0.36)), H = Math.max(28, Math.round((W * v.h) / v.w)), k = Math.min(2, devicePixelRatio || 1), { pic, flat } = strip0;
+  if (flat.width !== W || flat.height !== H || performance.now() - flatAt > 1000) { flat.width = W; flat.height = H; B.overview(flat); flatAt = performance.now(); }
+  if (pic.width !== Math.round(W * k)) { pic.width = Math.round(W * k); pic.height = Math.round(H * k); }
+  pic.style.width = `${W}px`; pic.style.height = `${H}px`;
+  const seats = $("seats")?.getBoundingClientRect(), bar = $("bar")?.getBoundingClientRect(), at = Math.max(seats && !$("seats").hidden ? seats.bottom : 0, bar ? bar.bottom : 0) + 8;
+  strip0.b.style.top = `${Math.round(at)}px`;
+  const g = pic.getContext("2d"), sx = pic.width / v.w, sy = pic.height / v.h;
+  g.clearRect(0, 0, pic.width, pic.height);
+  g.drawImage(flat, 0, 0, pic.width, pic.height);
+  g.beginPath();
+  v.room.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](Math.max(k, Math.min(pic.width - k, x * sx)), Math.max(k, Math.min(pic.height - k, y * sy))));
+  g.closePath();
+  g.fillStyle = "rgba(255,250,236,.18)"; g.fill();
+  g.lineJoin = "round"; g.lineWidth = 2.5 * k; g.strokeStyle = "rgba(18,14,10,.9)"; g.stroke();
+  g.lineWidth = 1.2 * k; g.strokeStyle = "#fbf3dc"; g.stroke();
+}
+const B0 = () => strip0?.T?.board;
+/** A game left: the strip goes. */
+function mapLeave() { if (strip0) strip0.b.hidden = true; shown = { board: null, key: "", pips: null, at: null }; }
+
+$x.modeNow = modeNow; $x.dealt = dealt; $x.paintOf = paintOf; $x.mapNow = mapNow; $x.setMode = setMode; $x.mapKey = mapKey; $x.mapLeave = mapLeave;
+return $x; })({});
 $m[75] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, on the table: a clock, a share to send, a click on where it goes, and a leaderboard.
@@ -13721,7 +14065,7 @@ const { ARC: ARC0, CARDS: CARDS0, DRIES: DRIES0, EASE: EASE0, INKS: INKS0, LOW: 
 const { inch, liveBoardFor } = $m[17];
 const { terms } = $m[76];
 const { createMatch } = $m[8];
-const { $, RGB, el, radio, sheet, toast } = $m[20];
+const { $, el, radio, sheet, toast } = $m[20];
 const { settings } = $m[50];
 const { hexBoard } = $m[73];
 const { groundOf } = $m[29];
@@ -13731,6 +14075,8 @@ const { ledger, note, title } = $m[78];
 const { bordersAlong, clearFronts, flashLand, frontsOf, landMoved, showFronts } = $m[79];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording, skinned } = $m[43];
+// inch map hook (p90, ruling 174): dealt colours, map modes and the live pip, the leaderboard on top, the phone's strip (site/inchmap.js)
+const { dealt, mapLeave, mapNow, paintOf } = $m[80];
 
 // rules shelf: the live engine's figures and helpers for the version the game on the table plays: today's, or the one frozen
 // beside an older version's rules (src/shelf/inch, game.frozen.live), so an old real-time game is shown by its own rules.
@@ -13794,19 +14140,9 @@ const keepChoice = () => { try { localStorage.setItem(CHOICE_KEY, JSON.stringify
   } catch { /* nothing kept: the ink is drawn and the share is 40% */ }
 })();
 
-/** Colours for every nation: yours first, the rest spread round the wheel, never a near twin of yours, in two lightnesses
- *  so that nations sharing one of the six seat patterns also differ in lightness. */
-function colours(p) {
-  const hue = ([r, g, b]) => { const x = Math.max(r, g, b), d = x - Math.min(r, g, b) || 1; return ((x === r ? (g - b) / d + 6 : x === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60) % 360; }, mine = hue(RGB[0]);
-  return p.troops.map((_, s) => {
-    if (s === 0) return RGB[0];
-    if (s === 1 && p.people) return RGB[1]; // inchlive hook: the second person wears the second seat's colour
-    let h = (s * 137.508) % 360;
-    if (Math.min(Math.abs(h - mine), 360 - Math.abs(h - mine)) < 28) h = (h + 56) % 360;
-    const l = Math.floor(s / 6) % 2 ? 0.42 : 0.58, f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - 0.3 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
-    return [f(0), f(8), f(4)];
-  });
-}
+/** Colours for every nation: yours in your seat's colour, the rest dealt by where they start so that neighbours differ, with a
+ *  second mark where a near neighbour still looks alike (site/inchmap.js; looks only). */
+const colours = (p) => dealt(p, (i, j) => apart(liveBoardFor(p), i, j)).rgb;
 const button = (t, cls = "quiet") => { const b = el("button", t, cls); b.type = "button"; return b; };
 const word = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -13995,9 +14331,11 @@ function board(T, stage) {
   drawn = "";
   // dried land is drawn as one more seat, the colour of bare paper; a capital is a tower showing its nation's strength
   const rank = dryRank(b), n = cs.length;
+  // inch map hook (p90): one rim where owners differ, hills as a pen mark, a second mark where neighbours look alike, the mode's colours
   return hexBoard(T, stage, {
+    rims: true, hills: "mark", marks: [...dealt(p, (i, j) => apart(b, i, j)).mark, 0],
     era: "early", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
-    picture, cells: [], rough: [], sea: [...b.dry.map(() => false), true], seats: [...cs, DRY], fine: { cells: b.cells, of, mid: b.dry },
+    picture, cells: [], rough: [], sea: [...b.dry.map(() => false), true], seats: paintOf(p, cs, [DRY]), fine: { cells: b.cells, of, mid: b.dry },
     terrain: (k) => (k < b.dry.length && b.hill[b.dry[k]] ? 7 : 0),
     ground: (k, st) => (k >= b.dry.length ? groundOf(st, "inch", "sea", SEA) : b.hill[b.dry[k]] ? groundOf(st, "inch", "hill", HILL) : groundOf(st, "inch", "land", LAND)[k % 3]), // styles hook: Traditional, flat solid fills
     owner: () => { const q = pos(T), k = driedOf(q); return [...b.dry.map((c) => (rank[c] < k ? n : q.owner[c])), NONE]; },
@@ -14314,6 +14652,7 @@ function linkRow(T, p, c) {
 function panel(T) {
   const p = pos(T), s = p.human, c = controls(T), b = liveBoardFor(p);
   T0 = T;
+  mapNow(T, p, b, colours(p), slotOf(b), [DRY]); // inch map hook (p90)
   linkRow(T, p, c);
   for (const id of ["targets", "shares", "pour", "wait"]) $(id).closest(".go, .pick")?.setAttribute("hidden", "");
   $("targets").hidden = $("shares").hidden = true;
@@ -14594,6 +14933,7 @@ const hold = (T) => { const m = T.match; if (m?.position.live && m.position.phas
 const continueText = (p) => (p.live && p.phase === "play" && !p.over ? `Continue, paused at ${time(p)}` : null);
 const leave = () => {
   clearFronts(); // inch arc hook
+  mapLeave(); // inch map hook (p90)
   if (box) { box.hidden = true; box.list.dataset.keys = ""; box.pause.textContent = skinned("Pause"); }
   for (const id of ["targets", "shares"]) $(id).hidden = false;
   $("pour").parentElement.hidden = false;
@@ -14716,7 +15056,7 @@ function rules(p, dries = false) {
 
 $x.engineOf = engineOf; $x.useNet = useNet; $x.useInviter = useInviter; $x.useLesson = useLesson; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.slotIn = slotIn; $x.startOf = startOf; $x.frontTo = frontTo; $x.cardLines = cardLines; $x.plays = plays; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.handicaps = handicaps; $x.leadRule = leadRule; $x.rivalsSetup = rivalsSetup; $x.rules = rules;
 return $x; })({});
-$m[81] = (($x) => {
+$m[83] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A real-time game played live between two browsers, in lockstep, over any channel that carries plain messages in order
 // (site/inchplay.js uses the live link's WebRTC). Turn games use session.js; a game on a clock needs a different exchange.
@@ -15015,7 +15355,7 @@ function createLockstep({ side, secret, game, options, match, play, clock, tick 
 
 $x.FRAME_MS = FRAME_MS; $x.DELAY = DELAY; $x.TICK = TICK; $x.SUM = SUM; $x.PRINT = PRINT; $x.PART_WAIT = PART_WAIT; $x.quickSum = quickSum; $x.createLockstep = createLockstep;
 return $x; })({});
-$m[80] = (($x) => {
+$m[82] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink in real time, live between two browsers (ruling 155; the servers paper's real-time lockstep). Two people share one
 // map and the bots fill the other nations, played the same on both sides. The invitation and the reply are the live link's
@@ -15026,7 +15366,7 @@ $m[80] = (($x) => {
 // Once the owner has set a room server (PLAY_ADDRESSES in site/config.js; server/worker/), a room code can stand in for the
 // invitation and the reply: the same lockstep runs through the room's relay (site/roomlive.js), with the same checks and words.
 const { Refusal, canon, createMatch, openSave, readOptions, splitFile } = $m[8];
-const { DELAY, FRAME_MS, createLockstep } = $m[81];
+const { DELAY, FRAME_MS, createLockstep } = $m[83];
 const { DEALT } = $m[10];
 const { DIFFERENT, heldOf } = $m[11];
 const { shelved } = $m[1];
@@ -15434,7 +15774,7 @@ function begun(table) {
 
 $x.FAIR_RT = FAIR_RT; $x.inchPlay = inchPlay; $x.begun = begun;
 return $x; })({});
-$m[82] = (($x) => {
+$m[84] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An Inch of Ink's lesson: "New here? Learn by playing", a short guided game in real time, taught by the coach (site/coach.js)
 // as the other table games are. Ten steps, each done on the board or in the move panel: start, spread, meet a rival, attack,
@@ -15521,9 +15861,11 @@ const { groundOf } = $m[29];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 const { wording, skinned } = $m[43];
 const { board: liveBoard, continueText, ending: liveEnding, engineOf: liveEngine, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, rivalsSetup, time: liveTime, view } = $m[75];
-const { begun: liveBegun, inchPlay } = $m[80];
+const { begun: liveBegun, inchPlay } = $m[82];
 // inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
-const { LESSON } = $m[82];
+const { LESSON } = $m[84];
+// inch map hook (p90, ruling 174): M switches the map between Nations and Blade (site/inchmap.js)
+const { mapKey } = $m[80];
 
 const SHARE = { quarter: "Quarter", third: "A third", half: "Half", most: "Most", all: "All" }, HILL = [201, 178, 140];
 const cells = (n) => `${n} ${n === 1 ? "cell" : "cells"}`, place = (to) => (to === NONE ? "empty land" : NAMES[to]);
@@ -15631,7 +15973,7 @@ const table = createTable({
     T.board.light(e ? e.taken : []);
   },
   keys(T, k, e) {
-    if (T.match.position.live) { if (liveKey(T, k)) e.preventDefault(); return; }
+    if (T.match.position.live) { if (mapKey(T, k) || liveKey(T, k)) e.preventDefault(); return; } // inch map hook (p90): M, the map's mode
     const s = T.match && sharesOf(T.match.position)[Number(k) - 1];
     if (s) {
       if (offers(T).some((m) => m.to === target && m.share === s)) { share = s; T.refresh(); }

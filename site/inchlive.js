@@ -10,7 +10,7 @@ import { ARC as ARC0, CARDS as CARDS0, DRIES as DRIES0, EASE as EASE0, INKS as I
 import { inch, liveBoardFor } from "../src/games/inch/rules.js";
 import { terms } from "../src/games/inch/lesson.js";
 import { createMatch } from "../src/core/index.js";
-import { $, RGB, el, radio, sheet, toast } from "./table.js";
+import { $, el, radio, sheet, toast } from "./table.js";
 import { settings } from "./shell.js";
 import { hexBoard } from "./hexboard.js";
 import { groundOf } from "../src/map/style.js";
@@ -20,6 +20,8 @@ import { ledger, note, title } from "./ledger.js";
 import { bordersAlong, clearFronts, flashLand, frontsOf, landMoved, showFronts } from "./inchfronts.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { wording, skinned } from "./words.js";
+// inch map hook (p90, ruling 174): dealt colours, map modes and the live pip, the leaderboard on top, the phone's strip (site/inchmap.js)
+import { dealt, mapLeave, mapNow, paintOf } from "./inchmap.js";
 
 // rules shelf: the live engine's figures and helpers for the version the game on the table plays: today's, or the one frozen
 // beside an older version's rules (src/shelf/inch, game.frozen.live), so an old real-time game is shown by its own rules.
@@ -83,19 +85,9 @@ const keepChoice = () => { try { localStorage.setItem(CHOICE_KEY, JSON.stringify
   } catch { /* nothing kept: the ink is drawn and the share is 40% */ }
 })();
 
-/** Colours for every nation: yours first, the rest spread round the wheel, never a near twin of yours, in two lightnesses
- *  so that nations sharing one of the six seat patterns also differ in lightness. */
-export function colours(p) {
-  const hue = ([r, g, b]) => { const x = Math.max(r, g, b), d = x - Math.min(r, g, b) || 1; return ((x === r ? (g - b) / d + 6 : x === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60) % 360; }, mine = hue(RGB[0]);
-  return p.troops.map((_, s) => {
-    if (s === 0) return RGB[0];
-    if (s === 1 && p.people) return RGB[1]; // inchlive hook: the second person wears the second seat's colour
-    let h = (s * 137.508) % 360;
-    if (Math.min(Math.abs(h - mine), 360 - Math.abs(h - mine)) < 28) h = (h + 56) % 360;
-    const l = Math.floor(s / 6) % 2 ? 0.42 : 0.58, f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - 0.3 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
-    return [f(0), f(8), f(4)];
-  });
-}
+/** Colours for every nation: yours in your seat's colour, the rest dealt by where they start so that neighbours differ, with a
+ *  second mark where a near neighbour still looks alike (site/inchmap.js; looks only). */
+export const colours = (p) => dealt(p, (i, j) => apart(liveBoardFor(p), i, j)).rgb;
 const button = (t, cls = "quiet") => { const b = el("button", t, cls); b.type = "button"; return b; };
 const word = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -284,9 +276,11 @@ export function board(T, stage) {
   drawn = "";
   // dried land is drawn as one more seat, the colour of bare paper; a capital is a tower showing its nation's strength
   const rank = dryRank(b), n = cs.length;
+  // inch map hook (p90): one rim where owners differ, hills as a pen mark, a second mark where neighbours look alike, the mode's colours
   return hexBoard(T, stage, {
+    rims: true, hills: "mark", marks: [...dealt(p, (i, j) => apart(b, i, j)).mark, 0],
     era: "early", // figures hook: which sculpted pieces stand in 3D (src/map/figures.js)
-    picture, cells: [], rough: [], sea: [...b.dry.map(() => false), true], seats: [...cs, DRY], fine: { cells: b.cells, of, mid: b.dry },
+    picture, cells: [], rough: [], sea: [...b.dry.map(() => false), true], seats: paintOf(p, cs, [DRY]), fine: { cells: b.cells, of, mid: b.dry },
     terrain: (k) => (k < b.dry.length && b.hill[b.dry[k]] ? 7 : 0),
     ground: (k, st) => (k >= b.dry.length ? groundOf(st, "inch", "sea", SEA) : b.hill[b.dry[k]] ? groundOf(st, "inch", "hill", HILL) : groundOf(st, "inch", "land", LAND)[k % 3]), // styles hook: Traditional, flat solid fills
     owner: () => { const q = pos(T), k = driedOf(q); return [...b.dry.map((c) => (rank[c] < k ? n : q.owner[c])), NONE]; },
@@ -603,6 +597,7 @@ function linkRow(T, p, c) {
 export function panel(T) {
   const p = pos(T), s = p.human, c = controls(T), b = liveBoardFor(p);
   T0 = T;
+  mapNow(T, p, b, colours(p), slotOf(b), [DRY]); // inch map hook (p90)
   linkRow(T, p, c);
   for (const id of ["targets", "shares", "pour", "wait"]) $(id).closest(".go, .pick")?.setAttribute("hidden", "");
   $("targets").hidden = $("shares").hidden = true;
@@ -883,6 +878,7 @@ export const hold = (T) => { const m = T.match; if (m?.position.live && m.positi
 export const continueText = (p) => (p.live && p.phase === "play" && !p.over ? `Continue, paused at ${time(p)}` : null);
 export const leave = () => {
   clearFronts(); // inch arc hook
+  mapLeave(); // inch map hook (p90)
   if (box) { box.hidden = true; box.list.dataset.keys = ""; box.pause.textContent = skinned("Pause"); }
   for (const id of ["targets", "shares"]) $(id).hidden = false;
   $("pour").parentElement.hidden = false;
