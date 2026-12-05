@@ -101,20 +101,23 @@ async function main() {
     let f = await framed(a, "/play/game.html");
     check("Capo opens on the stage", !!f.ctx && (await P("document.documentElement.dataset.now")) === "stage", await childUrls(a));
     // a kept game: Poland, with one offer waiting, then the page again
-    await a.page.evaluate(`(async () => {
+    // made in the launcher's page (same origin, same storage): the bundled game page imports no modules
+    const made = await P(`(async () => {
       const { newWorldGame } = await import("../src/story/turn.js");
       const g = newWorldGame("POL", "nation", "e2e1");
       g.offers = [{ from: "DEU", kind: "trade", date: g.date }];
       localStorage.setItem("capo-accept-1", "1");
       localStorage.setItem("capo-game-1", JSON.stringify({ state: g, past: [] }));
-      location.reload();
       return true;
-    })()`, f.ctx).catch(() => true);
+    })()`).catch((e) => String(e));
+    if (made !== true) console.log("could not keep a game:", made);
+    await a.page.evaluate("location.reload()", f.ctx).catch(() => true);
     await sleep(1500);
     f = await framed(a, "/play/game.html");
     const E = (x) => a.page.evaluate(x, f.ctx);
     const shown = await until(() => E("!document.getElementById('top').hidden && !!document.querySelector('#top button.needs')"), 150);
-    check("the kept game plays on the stage", !!shown, await E("document.body.innerText.slice(0, 300)").catch((e) => String(e)));
+    check("the kept game plays on the stage", !!shown, await E("[document.getElementById('toast').textContent, (localStorage.getItem('capo-game-1') || '').slice(0, 200)]").catch((e) => String(e)));
+    if (!shown) throw new Error("no game to test");
 
     // the card's line and the band's count
     const line = await until(() => P("(() => { const t = document.getElementById('now-line').textContent; return /turn 1\\./.test(t) ? t : null; })()"));
