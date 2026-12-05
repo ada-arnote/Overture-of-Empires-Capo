@@ -8,8 +8,10 @@ import { AWARD, BUSY, COST, DECK, EXPANSIONS, NONE, PLANS, SWITCHES, TERMS, WAST
 import { TIERS, choose, wants } from "../src/games/glass/bot.js";
 import { SLOW, botGame, ended, inList, passive, refused, replays, same, sameEachStep, slowOnly } from "./fixtures/bots.js";
 
-const STYLES = ["classic", "custom", "ours"]; // Traditional, Custom with its normal switches, Capo
-const start = (seats = 2, style = "classic", seed = "g", more = {}) => createMatch(glass, { seed, options: { seats, style, ...more } });
+// The hex-centre game: Custom with its normal switches (what Traditional was until rules 7) and Capo. Traditional is the corner
+// game since rules 8 (ruling 175), tested in test/glass8.test.mjs.
+const STYLES = ["custom", "ours"];
+const start = (seats = 2, style = "custom", seed = "g", more = {}) => createMatch(glass, { seed, options: { seats, style, ...more } });
 const seatsOf = (p) => Array.from({ length: p.seats }, (_, s) => s);
 /** Setting up a game that cannot be set up throws; a bug in the rules, not a refusal. */
 const setsUp = (options) => { try { createMatch(glass, { seed: "six", options }); return true; } catch (e) { if (e instanceof TypeError) return false; throw e; } };
@@ -22,7 +24,7 @@ const opened = (m) => { while (m.position.phase !== "main") m.play(m.legal()[0])
 const loaded = (faces = [1, 2]) => { let k = 0; return { die: () => faces[k++ % faces.length], below: () => 0, pick: (l) => l[0], shuffle: (l) => [...l] }; };
 /** A position after the opening, thawed, with empty hands and nothing held, for building cases by hand. */
 const bare = (seats = 3, seed = "case") => {
-  const p = structuredClone(opened(start(seats, "classic", seed)).position);
+  const p = structuredClone(opened(start(seats, "custom", seed)).position);
   return Object.assign(p, { hands: p.hands.map(() => [0, 0, 0, 0]), held: p.held.map(() => []) });
 };
 const play = (p, move, dice = loaded()) => { assert.ok(inList(glass.moves(p), move), `not listed: ${JSON.stringify(move)}`); return glass.apply(p, move, dice); };
@@ -143,7 +145,7 @@ test("the opening: every seat lays the same depots and routes, then the first ro
   }
 });
 test("illegal moves are refused and change nothing", () => {
-  const m = start(3, "classic", "bad"), first = m.legal()[0];
+  const m = start(3, "custom", "bad"), first = m.legal()[0];
   m.play(first);
   const p = m.position, before = m.fingerprint(), { near } = boardOf(p), sea = p.land.indexOf(0), beside = near[first.at].find((c) => p.land[c]);
   for (const bad of [{ do: "depot", at: depotSpots(p, p.seat, true)[0] }, { do: "end" }, { do: "town", at: first.at }, { do: "route", at: sea }]) assert.throws(() => m.play(bad), refused("illegal"), JSON.stringify(bad));
@@ -153,7 +155,7 @@ test("illegal moves are refused and change nothing", () => {
   assert.ok(m.fingerprint() !== before && m.list.length === 2);
 });
 test("nothing is built without the goods for it; building spends them", () => {
-  const p = structuredClone(opened(start(3, "classic", "pay")).position), s = p.seat;
+  const p = structuredClone(opened(start(3, "custom", "pay")).position), s = p.seat;
   Object.assign(p, { hands: p.hands.map(() => [0, 0, 0, 0]), coin: p.coin.map(() => 0), held: p.held.map(() => []) });
   assert.deepEqual(glass.moves(p), [{ do: "end" }]);
   const { near } = boardOf(p), at = p.land.findIndex((l, i) => l && [i, ...near[i]].every((c) => p.depot[c] === NONE));
@@ -168,7 +170,7 @@ test("nothing is built without the goods for it; building spends them", () => {
 });
 test("the harvest: each hex with the number rolled gives its good to every depot on it or beside it, twice to a town on it", () => {
   let rolls = 0;
-  for (const style of ["classic", "ours"]) {
+  for (const style of ["custom", "ours"]) {
     botGame(glass, choose, {
       seed: "harvest " + style, options: { seats: 3, style }, tiers: ["normal"],
       each(m) {
@@ -188,7 +190,7 @@ test("an offer is answered by the asked seat, at once, and the goods change hand
   // Every offer to one seat is settled by an "offer" event (taken or turned down, perhaps after one counter) or left
   // open; the easy and random bots answer by the plain rule, and the turn goes back to the one who offered.
   let offers = 0, settled = 0, counters = 0, uneven = 0;
-  for (const style of ["classic", "ours"]) {
+  for (const style of ["custom", "ours"]) {
     for (const seed of ["a", "b", "c"]) botGame(glass, choose, {
       seed: `offer ${style} ${seed}`, options: { seats: 3, style }, tiers: ["normal", "easy", "random"],
       each(m, move) {
@@ -282,7 +284,7 @@ test("plans: five goods, a deck of every kind (no tolls without a gate), a harve
 test("bots draw plans and play them: over a few games the full bot buys, plays every kind, and a harvest brings four goods", () => {
   const seen = { plan: 0, harvest: 0, works: 0, toll: 0, counter: 0 };
   for (const seed of ["p1", "p2", "p3", "p4"]) botGame(glass, choose, {
-    seed, options: { seats: 3, style: "classic" }, tiers: ["normal"],
+    seed, options: { seats: 3, style: "custom" }, tiers: ["normal"],
     each(m, move) {
       if (move.do === "plan") seen.plan++;
       if (move.do === "counter") seen.counter++;
@@ -299,7 +301,7 @@ test("the tallies: every roll is counted under its number, and what each seat ga
   const rolled = Array(13).fill(0);
   let gathered = null;
   const m = botGame(glass, choose, {
-    seed: "tally", options: { seats: 3, style: "classic" }, tiers: ["normal"],
+    seed: "tally", options: { seats: 3, style: "custom" }, tiers: ["normal"],
     each(m) {
       gathered ??= m.position.hands.map(() => [0, 0, 0, 0]);
       for (const e of m.events) {
@@ -321,10 +323,10 @@ test("the gentle gate: with the switch on, the gate takes nothing from a seat on
   const o = (s + 1) % 3; p.seals[o] = 1;
   const hit = glass.moves(p).filter((x) => x.from !== undefined);
   assert.ok(hit.length > 0 && hit.every((x) => x.from === o), "a seat past 2 points can be taken from");
-  assert.equal(opened(start(3, "classic", "gentle")).position.rule.spare, 0);
+  assert.equal(opened(start(3, "custom", "gentle")).position.rule.spare, 0);
 });
 test("reaching the points ends the game at once", () => {
-  const p = structuredClone(opened(start(3, "classic", "goal")).position), s = p.seat, { near } = boardOf(p);
+  const p = structuredClone(opened(start(3, "custom", "goal")).position), s = p.seat, { near } = boardOf(p);
   p.seals[s] += p.rule.goal - 1 - pointsOf(p, s);
   assert.equal(pointsOf(p, s), p.rule.goal - 1);
   const at = p.land.findIndex((l, i) => l && [i, ...near[i]].every((c) => p.depot[c] === NONE));
@@ -348,12 +350,12 @@ test("a game where nobody builds ends after its rounds; each round every seat ro
 
 test("the raid roll: no hex carries a 7; a 7 yields nothing and spoils big hands, then the gate moves", () => {
   for (const seats of [2, 3, 4]) {
-    const p = start(seats, "classic", "sevens " + seats).position;
+    const p = start(seats, "custom", "sevens " + seats).position;
     assert.ok(p.land.every((l, i) => !l || p.num[i] !== 7), "a 7 on the island");
   }
   let raids = 0;
   botGame(glass, choose, {
-    seed: "raids", options: { seats: 4, style: "classic" }, tiers: ["normal"],
+    seed: "raids", options: { seats: 4, style: "custom" }, tiers: ["normal"],
     each(m) {
       const roll = m.events.find((e) => e.kind === "roll");
       if (!roll || !roll.raid) return;
@@ -421,7 +423,7 @@ test("awards: the Great Road and the Toll Warden go to the first to reach the le
 });
 test("the opening goes in order and back from the first seat; the second depot starts you with one of each good beside it", () => {
   for (const seats of [2, 3, 5]) {
-    const m = start(seats, "classic", "snake " + seats), order = [];
+    const m = start(seats, "custom", "snake " + seats), order = [];
     while (m.position.phase === "open") {
       const p = m.position, move = m.legal()[0];
       if (move.do === "depot") order.push(p.seat);
@@ -470,7 +472,7 @@ test("standing offers: open to anyone or left open by the asked player, taken on
 test("the hexes that yield are listed with the roll and kept for the board", () => {
   let lit = 0;
   botGame(glass, choose, {
-    seed: "lit", options: { seats: 3, style: "classic" }, tiers: ["normal"],
+    seed: "lit", options: { seats: 3, style: "custom" }, tiers: ["normal"],
     each(m) {
       const e = m.events.find((x) => x.kind === "harvest");
       if (!e) return;
@@ -488,9 +490,9 @@ test("the page: What happened tells every route built, and the board draws route
   const page = readFileSync(new URL("../site/glass.js", import.meta.url), "utf8"), board = readFileSync(new URL("../src/map/board.js", import.meta.url), "utf8");
   assert.match(page, /if \(e\.kind === "route"\) return `\$\{who\} builds a \$\{e\.sea \? "sea route" : "route"\} at \$\{at\(e\.at\)\}\.`;/, "a route has its line in the log");
   assert.match(page, /bold: true \}/, "Grain and Glass asks for the bold pieces");
-  assert.match(board, /reading\.bold && \["route", "depot", "town"\]\.includes\(s\.kind\)\) continue;/, "the tilted looks leave them to the bold drawing");
+  assert.match(board, /\(reading\.bold && \["route", "depot", "town"\]\.includes\(s\.kind\)\)\) continue;/, "the tilted looks leave them to the bold drawing");
   // the rules do record each route, so the line has something to tell
-  const m = start(2, "classic", "route log");
+  const m = start(2, "custom", "route log");
   const at = m.legal().find((x) => x.do === "depot");
   m.play(at);
   const ev = m.play(m.legal().find((x) => x.do === "route"));

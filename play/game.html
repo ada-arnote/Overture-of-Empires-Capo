@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ampmMBRfgTs34IMImH3Gc4qgoHxD2oAT8naC6xZA4k4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1loMPmmeXEKnJWV0XYsVDhNJYG+GZz0TEQSGCJpNfRo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -9298,7 +9298,8 @@ const STYLES = {
       // settle and trade: grain yellow, ore grey, brick red, lumber green for our four goods (Grain, Glass, Clay, Salt), matching the
       // Traditional words (src/skins/skins.js: glass ore, clay brick, salt lumber); desert sand for waste
       // glyphs: each good's symbol under those names (src/map/glyphs.js): the ear of wheat, a rock for ore, the bricks, a tree for lumber
-      glass: { sea: [56, 120, 190], goods: [[236, 196, 58], [150, 152, 158], [198, 92, 60], [52, 128, 62]], waste: [222, 202, 150], glyphs: [0, 4, 2, 5] },
+      // Traditional's fifth good (ruling 175), wool: a light pasture green beside lumber's darker one, and the fleece's own symbol
+      glass: { sea: [56, 120, 190], goods: [[236, 196, 58], [150, 152, 158], [198, 92, 60], [52, 128, 62], [146, 198, 92]], waste: [222, 202, 150], glyphs: [0, 4, 2, 5, 6] },
       // world conquest: each continent its own flat colour, on a pale blue sea
       banners: { sea: [126, 172, 214], continents: [[232, 204, 84], [124, 178, 92], [222, 138, 76], [164, 130, 192], [214, 112, 112], [176, 136, 96], [96, 170, 186], [200, 196, 96], [222, 150, 186], [140, 160, 210]] },
       // hex island war: plain green land, blue sea; fill: owned land in its owner's flat colour, not a rim (seat patterns stay over it)
@@ -10069,6 +10070,9 @@ const GLYPHS = [
     c.moveTo(0, -0.48); c.lineTo(0.22, -0.16); c.lineTo(0.12, -0.16); c.lineTo(0.34, 0.14); c.lineTo(0.06, 0.14); c.lineTo(0.06, 0.46);
     c.lineTo(-0.06, 0.46); c.lineTo(-0.06, 0.14); c.lineTo(-0.34, 0.14); c.lineTo(-0.12, -0.16); c.lineTo(-0.22, -0.16); c.closePath();
   }],
+  // p84: Fleece, Traditional's fifth good (src/games/glass/corner.js): a tuft of wool, round lobes about a middle
+  ["Fleece", (c) => { for (const [x, y, r] of [[0, -0.2, 0.22], [0.24, -0.06, 0.2], [0.2, 0.22, 0.2], [-0.06, 0.28, 0.2], [-0.26, 0.06, 0.2], [-0.2, -0.2, 0.18], [0, 0.04, 0.24]]) oval(c, x, y, r, r); },
+    (c) => { c.moveTo(-0.1, -0.02); c.quadraticCurveTo(0, -0.12, 0.1, -0.02); c.moveTo(-0.06, 0.12); c.quadraticCurveTo(0.04, 0.04, 0.12, 0.14); }],
 ];
 /** How many goods there are: the symbols past them are a style's stand-ins, never a good of their own. */
 const GOODS = 4;
@@ -10115,8 +10119,8 @@ function pips(ctx, n, x, y, r, hot) {
 
 /** A port's rate on a small plate: "3:1", or "2:1" and the symbol of its good on that good's colour. h: the plate's height in pixels.
  *  mark: the symbol drawn for the good, if the style gives it another (its glyphs). */
-function portPlate(ctx, x, y, h, good, rgb, mark = good) {
-  const own = good >= 0 && good < GOODS, text = own ? "2:1" : "3:1";
+function portPlate(ctx, x, y, h, good, rgb, mark = good, own = good >= 0 && good < GOODS) { // own: 2:1 for this good (Traditional's fifth good says so itself)
+  const text = own ? "2:1" : "3:1";
   ctx.font = `700 ${Math.round(h * 0.62)}px system-ui,"Segoe UI",sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const tw = ctx.measureText(text).width, sw = own ? h * 0.95 : 0, w = tw + h * 0.6 + sw, x0 = x - w / 2, y0 = y - h / 2, r = h * 0.28;
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, w, h, r) : ctx.rect(x0, y0, w, h);
@@ -10627,7 +10631,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
         if (s.leader) put("unit4", at, 0.62, -0.3, 0.74, rgb);
         if (s.seat >= 0) put(s.count >= 10 ? "gun" : s.count >= 5 ? "horse" : "foot", at, 0, 0, 0.92, rgb, s.count >= 5 ? -0.45 : 0);
       } else if (s.kind === "token") { const d = discOf(at); put("token", at, d ? d[0] / big : 0, d ? d[1] / big : 0, 1.18 * (d ? d[2] : 1)); } // p76: aside for a building
-      else if (reading.bold && ["route", "depot", "town"].includes(s.kind)) continue; // bold (Grain and Glass): routes and buildings are drawn over the board, outlined, so they read at a glance in every look
+      else if (s.kind === "edge" || (reading.bold && ["route", "depot", "town"].includes(s.kind))) continue; // p84: an edge piece (a road on a hex edge) is drawn over the board // bold (Grain and Glass): routes and buildings are drawn over the board, outlined, so they read at a glance in every look
       else if (s.kind === "route") { if (s.joins) stageLinks(out, s, m, show); s.seats.forEach((c, k) => { const a = -0.9 + k * 0.62; put("bar", at, Math.cos(a) * 0.62, Math.sin(a) * 0.62 - 0.1, 1, c, a + Math.PI / 2); }); } // reading hook (p10-reading): links, and a short bar for a seat whose route joins nothing yet
       else if (s.kind === "depot" || s.kind === "town") put(s.kind, at, R < 20 ? 0 : 0.5, R < 20 ? 0 : 0.36, R < 20 ? 0.8 : 0.72, rgb, 0.35);
       else if (s.kind === "port" && s.toward) put("port", at, (s.toward[0] * 0.6) / big, (s.toward[1] * 0.6) / big, 0.7, null, Math.atan2(s.toward[0], -s.toward[1])); // reading hook (p10-reading): the jetty runs out to the sea it serves
@@ -10646,7 +10650,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   // what would stand there ({ kind, rgb, seat } drawn as the Flat look draws it, or { model, rgb, size } in 3D); built, the places
   // whose number sits aside for a building (Grain and Glass), a preview building's place too
   let deskOn = !!desk, mark = -1, ghost = null, built = new Set();
-  const rebuild = () => { built = new Set(deskOn && reading.bold ? spots.flatMap((s) => (s.kind === "depot" || s.kind === "town" ? [s.at] : [])) : []); if (deskOn && reading.bold && mark >= 0 && (ghost?.kind === "depot" || ghost?.kind === "town")) built.add(mark); };
+  const rebuild = () => { built = new Set(deskOn && reading.bold ? spots.flatMap((s) => ((s.kind === "depot" || s.kind === "town") && s.dx === undefined ? [s.at] : [])) : []); if (deskOn && reading.bold && mark >= 0 && (ghost?.kind === "depot" || ghost?.kind === "town") && ghost.dx === undefined) built.add(mark); }; // p84: a building on a corner (dx, dy) leaves the number where it is
   /** Where a hex's number sits: [dx, dy] in cell radii and its size, aside when a building stands on the hex (desktop only). */
   const discOf = (at) => (built.has(at) ? DISC : null);
   let holds = []; // motion hook (src/map/motion.js): standing pieces held off the board while a travelling one is on its way to them
@@ -10789,6 +10793,16 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     const i = mark;
     cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit());
     const x = cam.px, y = cam.py, k = cam.pk, h = size * 0.62 * k;
+    if (ghost && ghost.dx !== undefined && !ghost.model) { // p84: a corner or an edge of the hex: a small ring there, and the piece see-through
+      cam.projectTo(m.mid[i][0] + ghost.dx * m.R, m.mid[i][1] + ghost.dy * m.R, show[i].top * unit());
+      const gx = cam.px, gy = cam.py;
+      ringAt(ctx, gx, gy, Math.max(9, size * 0.22 * k), flat);
+      ctx.save(); ctx.globalAlpha = GHOST;
+      if (ghost.kind === "edge") edgeAt(ghost, i, size);
+      else building(ctx, ghost.kind === "town" ? "town" : "depot", { ...ghost, seat: ghost.seat ?? -1, rgb: ghost.rgb || [200, 190, 170] }, gx, gy, h * 0.8, false, [gx, gy + h * 0.3]);
+      ctx.restore();
+      return;
+    }
     if (size * k >= 12 && !spots.some((s) => s.kind === "ring" && s.at === i)) { // a province: a ring round its middle; a hex: its own outline
       if (picture) ringAt(ctx, x, y, Math.max(12, spacing() * 0.3 * cam.s * k), flat);
       else ringRound(ctx, [0, 1, 2, 3, 4, 5].map((n) => { const a = (Math.PI / 3) * n - Math.PI / 2; cam.projectTo(m.mid[i][0] + Math.cos(a) * m.R * 0.9, m.mid[i][1] + Math.sin(a) * m.R * 0.9, show[i].top * unit()); return [cam.px, cam.py]; }));
@@ -10801,6 +10815,16 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     else if (g.kind === "route") { ctx.beginPath(); ctx.ellipse(x, y - h * 0.2, h * 0.55, h * 0.2, -0.5, 0, 7); ctx.fillStyle = `rgb(${g.rgb})`; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke(); }
     else if (g.kind === "gate") { ctx.beginPath(); ctx.rect(x - h * 0.6, y - h * 0.95, h * 0.18, h * 0.9); ctx.rect(x + h * 0.42, y - h * 0.95, h * 0.18, h * 0.9); ctx.fillStyle = "#3a2c22"; ctx.fill(); ctx.beginPath(); ctx.rect(x - h * 0.6, y - h * 0.75, h * 1.2, h * 0.16); ctx.fillStyle = "#e9c46a"; ctx.fill(); ctx.stroke(); }
     ctx.restore();
+  }
+  /** p84: a road on a hex's edge: a thick bar in the seat's colour from a little past one corner to a little short of the other. */
+  function edgeAt(s, at, size) {
+    const end = (u) => { cam.projectTo(m.mid[at][0] + u[0] * m.R, m.mid[at][1] + u[1] * m.R, show[at].top * unit()); return [cam.px, cam.py]; };
+    const [x0, y0] = end(s.a), [x1, y1] = end(s.b), cut = 0.17, w = Math.min(12, Math.max(4.5, size * 0.15));
+    ctx.beginPath(); ctx.moveTo(x0 + (x1 - x0) * cut, y0 + (y1 - y0) * cut); ctx.lineTo(x1 - (x1 - x0) * cut, y1 - (y1 - y0) * cut);
+    ctx.lineCap = "round";
+    ctx.lineWidth = w + 7; ctx.strokeStyle = "rgba(253,246,228,.8)"; ctx.stroke();
+    ctx.lineWidth = w + 3; ctx.strokeStyle = "#1a1411"; ctx.stroke(); ctx.lineWidth = w; ctx.strokeStyle = `rgb(${s.rgb})`; ctx.stroke();
+    ctx.lineCap = "butt";
   }
   function drawOver(t) {
     const d = dpr(), W = Math.round(cam.W * d), H = Math.round(cam.H * d);
@@ -10824,7 +10848,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       cam.projectTo(a[0], a[1], 0.6 * unit()); const x = cam.px, y = cam.py; cam.projectTo(b[0], b[1], 0.6 * unit());
       ctx.setLineDash([7, 6]); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(250,240,214,.8)"; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cam.px, cam.py); ctx.stroke(); ctx.setLineDash([]);
     }
-    const chosen = new Set(spots.flatMap((s) => (s.kind === "dot" && !s.small ? [s.at] : []))), numbered = new Set(spots.flatMap((s) => (s.kind === "token" ? [s.at] : [])));
+    const chosen = new Set(spots.flatMap((s) => (s.kind === "dot" && !s.small && s.dx === undefined ? [s.at] : []))), numbered = new Set(spots.flatMap((s) => (s.kind === "token" ? [s.at] : [])));
     const on = solid(), R3 = m.R * grown();
     // reading hook (p10-reading): the links flat (models stand for them in the tilted looks), each good's symbol at the top of its hex
     const bold = !!reading.bold && on; // bold: the tilted looks draw routes and buildings as the Flat look does, larger
@@ -10838,8 +10862,9 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     });
     for (const s of spots) { // things that grow or are built on the ground
       const kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[s.kind] || s.kind; // An Inch of Ink's places, as they are drawn flat
+      if (kind === "edge") { edgeAt(s, s.at, size); continue; } // p84: roads on edges, under the buildings that follow them
       if (!["tree", "cairn", "farm", "fort", "token", "route", "depot", "town", "gate", "port"].includes(kind) || (on && kind !== "token" && !(bold && ["route", "depot", "town"].includes(kind)))) continue;
-      const d = s.kind === "token" ? discOf(s.at) : null, dx = d ? d[0] * m.R : 0, dy = d ? d[1] * m.R : 0; // p76: a number aside for a building
+      const d = s.kind === "token" ? discOf(s.at) : null, dx = d ? d[0] * m.R : (s.dx ?? 0) * m.R, dy = d ? d[1] * m.R : (s.dy ?? 0) * m.R; // p76: a number aside for a building; p84: a building on a corner
       cam.projectTo(m.mid[s.at][0] + dx, m.mid[s.at][1] + dy, show[s.at].top * unit());
       const x = cam.px, y = cam.py, h = size * 0.62 * cam.pk;
       ctx.lineJoin = "round"; ctx.lineWidth = 2; ctx.strokeStyle = "#1a1411";
@@ -10856,6 +10881,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       }
       if (kind === "route") { s.seats.forEach((rgb, k) => { const a = -0.9 + k * 0.55; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * h * 0.8, y + Math.sin(a) * h * 0.55 - h * 0.35, h * 0.2, h * 0.11, a, 0, 7); ctx.fillStyle = `rgb(${rgb})`; ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke(); }); continue; }
       if (kind === "depot" || kind === "town") { // a house, or a house with a hall
+        if (s.dx !== undefined) { building(ctx, kind, s, x, y, h * 0.8, pat, [x, y + h * 0.3]); continue; } // p84: standing on its corner
         if (reading.bold) { building(ctx, kind, s, x, y, h, pat, built.has(s.at) ? footOf(s.at) : null); continue; } // p76: beside its number
         const X = x + h * 0.55, Y = y + h * 0.45, k = kind === "town" ? 1.25 : 0.9;
         ctx.beginPath(); [[-0.4, 0], [-0.4, -0.45], [0, -0.85], [0.4, -0.45], [0.4, 0]].forEach(([u, v], i) => ctx[i ? "lineTo" : "moveTo"](X + u * h * k, Y + v * h * k)); ctx.closePath();
@@ -10884,9 +10910,15 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     for (const s of spots) { // reading hook (p10-reading): a port's rate on a plate over the water beside its flag
       if (s.kind !== "port" || !s.toward) continue;
       cam.projectTo(m.mid[s.at][0] + s.toward[0] * m.R * 1.22, m.mid[s.at][1] + s.toward[1] * m.R * 1.22, show[s.at].top * unit());
-      portPlate(ctx, cam.px, cam.py, Math.min(22, Math.max(11, size * 0.4 * cam.pk)), s.good, reading.colours?.[s.good] || [240, 232, 210], markOf(s.good));
+      portPlate(ctx, cam.px, cam.py, Math.min(22, Math.max(11, size * 0.4 * cam.pk)), s.good, reading.colours?.[s.good] || [240, 232, 210], markOf(s.good), s.own); // p84: own, a 2:1 port where the good's number does not say
     }
-    for (const s of spots) if (s.kind === "dot" && !numbered.has(s.at)) { // a numbered hex is ringed round its number instead
+    for (const s of spots) if (s.kind === "dot" && s.dx !== undefined) { // p84: a corner or edge that can be chosen, a bright pin; the one aimed at, ringed
+      cam.projectTo(m.mid[s.at][0] + s.dx * m.R, m.mid[s.at][1] + s.dy * m.R, show[s.at].top * unit());
+      const r = Math.max(4, size * 0.09);
+      ctx.beginPath(); ctx.ellipse(cam.px, cam.py, r, r * flat, 0, 0, 7); ctx.fillStyle = "rgba(238,243,248,.95)"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(24,20,18,.85)"; ctx.stroke();
+      if (s.aim) ringAt(ctx, cam.px, cam.py, Math.max(9, size * 0.22), flat, true);
+    }
+    for (const s of spots) if (s.kind === "dot" && s.dx === undefined && !numbered.has(s.at)) { // a numbered hex is ringed round its number instead
       cam.projectTo(m.mid[s.at][0], m.mid[s.at][1], show[s.at].top * unit());
       const held = spots.some((x) => x.at === s.at && (x.kind === "unit" || x.kind === "tower" || x.kind === "army")), r = size * (held ? 0.62 : s.small ? 0.1 : reading.figures ? 0.24 : 0.15); // reading.figures (Fable): a step played on the map is lit large
       ctx.beginPath(); ctx.ellipse(cam.px, cam.py, r, r * flat, 0, 0, 7);
@@ -11133,9 +11165,11 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     fingers.set(e.pointerId, now);
   });
   const at = (e) => { const r = under.getBoundingClientRect(); return pick(cam, m, e.clientX - r.left, e.clientY - r.top, tops, unit(), L.rise ? most() : 0); };
-  under.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const i = at(e); if (i !== hovering) { hovering = i; listeners.hover.forEach((f) => f(i)); if (reading.places) redraw(); } }); // reading hook (p10-reading): the place under the pointer is named
+  /** p84: where in hex i a pointer is, in hex radii from its middle (for a game whose places are corners and edges, reading.spots). */
+  const inside = (e, i) => { if (i < 0) return null; const r = under.getBoundingClientRect(); cam.unprojectTo(e.clientX - r.left, e.clientY - r.top, show[i].top * unit()); return [(cam.ox - m.mid[i][0]) / m.R, (cam.oy - m.mid[i][1]) / m.R]; };
+  under.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const i = at(e); if (i !== hovering || (reading.spots && i >= 0)) { hovering = i; const off = reading.spots ? inside(e, i) : null; listeners.hover.forEach((f) => f(i, off)); if (reading.places) redraw(); } }); // reading hook (p10-reading): the place under the pointer is named
   under.addEventListener("pointerleave", () => { if (hovering !== -1) { hovering = -1; listeners.hover.forEach((f) => f(-1)); if (reading.places) redraw(); } });
-  under.addEventListener("click", (e) => { if (dragged) { dragged = false; return; } listeners.pick.forEach((f) => f(at(e))); });
+  under.addEventListener("click", (e) => { if (dragged) { dragged = false; return; } const i = at(e), off = inside(e, i); listeners.pick.forEach((f) => f(i, off)); });
   under.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     if (!alive) return; // a board put away on purpose also reports its graphics as lost
@@ -11211,12 +11245,12 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       return last;
     },
     /** Light up cells a move would take. */
-    preview(list, { ring = -1, aim = -1, dots = [], arrow: to = null } = {}) {
+    preview(list, { ring = -1, aim = -1, dots = [], arrow: to = null, pins = [] } = {}) { // p84: pins, corners and edges that can be chosen ({ at, dx, dy, aim })
       point = to;
       const on = new Set(list);
       show.forEach((c, i) => { c.glow = on.has(i) ? 1 : 0; });
       lit = list.length ? performance.now() : 0;
-      spots = spots.filter((s) => s.kind !== "dot" && s.kind !== "ring").concat([...on, ...dots].map((c) => ({ kind: "dot", at: c, small: !on.has(c) })), ring >= 0 ? [{ kind: "ring", at: ring }] : [], aim >= 0 ? [{ kind: "ring", at: aim, aim: true }] : []);
+      spots = spots.filter((s) => s.kind !== "dot" && s.kind !== "ring").concat([...on, ...dots].map((c) => ({ kind: "dot", at: c, small: !on.has(c) })), ring >= 0 ? [{ kind: "ring", at: ring }] : [], aim >= 0 ? [{ kind: "ring", at: aim, aim: true }] : [], pins.map((x) => ({ kind: "dot", at: x.at, dx: x.dx, dy: x.dy, aim: !!x.aim })));
       dirty = true;
       redraw();
     },
@@ -12185,7 +12219,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.12.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "b1578db5";
+const BUILD = "64d05837";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -13466,7 +13500,8 @@ const TRADITIONAL = {
   },
   // settle-and-trade games
   glass: {
-    glass: "ore", clay: "brick", salt: "lumber",
+    glass: "ore", clay: "brick", salt: "lumber", fleece: "wool", waste: "desert",
+    "toll plan": "knight", "works plan": "road building", "harvest plan": "year of plenty", "market plan": "monopoly", // Traditional's development cards (ruling 175)
     depot: "settlement", town: "city", route: "road",
     "toll gate": "robber", gate: "robber", "great road": "longest road", "toll warden": "largest army",
     plan: "development card", toll: "knight", seal: "victory point card",

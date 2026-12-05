@@ -33,7 +33,7 @@ test("Traditional dresses every game: the four early games' boards, the goods' s
   assert.equal(groundOf("traditional", "stacking", "cells", []).length, 3); assert.equal(groundOf("traditional", "garden", "soil", []).length, 3);
   for (const k of Object.keys(T.tile.pal)) assert.ok(TILE_SLOT[k] >= 0, `tile slot ${k}`);
   // ore shows a rock and lumber a tree, never the goblet or the salt crystal; grain and brick keep theirs
-  assert.deepEqual(T.glass.glyphs.map((k) => GLYPHS[k][0]), ["Wheat", "Rock", "Bricks", "Tree"]);
+  assert.deepEqual(T.glass.glyphs.map((k) => GLYPHS[k][0]), ["Wheat", "Rock", "Bricks", "Tree", "Fleece"]); // p84: Traditional's fifth good, wool, keeps its own fleece
   assert.ok(T.glass.glyphs.every((k, good) => good === k || k >= GOODS));
   assert.equal(groundOf("traditional", "fable", "fill", 0), 1); assert.equal(groundOf("war", "fable", "fill", 0), 0);
   // a flat board offers the default and the styles that colour it
@@ -75,7 +75,7 @@ test("the gate: every pack passes; a broken pack or a fading seat set is stopped
   try {
     cpSync(path.join(root, "src/map"), path.join(dir, "src/map"), { recursive: true });
     const f = path.join(dir, "src/map/style.js");
-    writeFileSync(f, readFileSync(f, "utf8").replace(`seats: "safe",`, `seats: "nope", shine: 2,`).replace(`["White", [255, 255, 255]]`, `["Night", [30, 34, 40]]`).replace(`hill: "", peak: "" },\n    pal: [[72`, `hill: "", peak: "", foot: "robot" },\n    pal: [[72`).replace("glyphs: [0, 4, 2, 5]", "glyphs: [0, 9]").replace("table: { baize: [118, 82, 50]", "table: { felt: 1, baize: [118, 82, 50]"));
+    writeFileSync(f, readFileSync(f, "utf8").replace(`seats: "safe",`, `seats: "nope", shine: 2,`).replace(`["White", [255, 255, 255]]`, `["Night", [30, 34, 40]]`).replace(`hill: "", peak: "" },\n    pal: [[72`, `hill: "", peak: "", foot: "robot" },\n    pal: [[72`).replace("glyphs: [0, 4, 2, 5, 6]", "glyphs: [0, 9]").replace("table: { baize: [118, 82, 50]", "table: { felt: 1, baize: [118, 82, 50]"));
     const bad = (await styleGate(dir)).bad.join("\n");
     for (const want of ["modern.seats: nope", "modern.shine: not a key", "High contrast seats", "foot to robot", "glass.glyphs: wants a list of symbols", "stacking.table.felt: not a key"]) assert.ok(bad.includes(want), want);
   } finally { rmSync(dir, { recursive: true, force: true }); }

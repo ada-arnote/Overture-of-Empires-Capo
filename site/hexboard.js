@@ -48,7 +48,13 @@ export function stillMarks(make, list, mid, S) {
   for (const p of list || []) {
     const c = mid(p.at);
     if (!c) continue;
-    const [x, y] = c, h = S * 0.62, kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[p.kind] || p.kind; // An Inch of Ink's places
+    if (p.kind === "edge") { // p84: a road on a hex edge, from near one corner to near the other
+      const [ax, ay] = [c[0] + p.a[0] * S, c[1] + p.a[1] * S], [bx, by] = [c[0] + p.b[0] * S, c[1] + p.b[1] * S], k = 0.17;
+      for (const [w, stroke] of [[9, INK], [5.5, `rgb(${p.rgb})`]]) links.push(make("line", { x1: (ax + (bx - ax) * k).toFixed(1), y1: (ay + (by - ay) * k).toFixed(1), x2: (bx - (bx - ax) * k).toFixed(1), y2: (by - (by - ay) * k).toFixed(1), stroke, "stroke-width": w, "stroke-linecap": "round", ...none }));
+      continue;
+    }
+    const corner = p.dx !== undefined; // p84: a building on a corner of its hex
+    const [x, y] = corner ? [c[0] + p.dx * S, c[1] + p.dy * S] : c, h = S * (corner ? 0.5 : 0.62), kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[p.kind] || p.kind; // An Inch of Ink's places
     if (kind === "route") {
       for (const j of p.joins || []) { // a link from hex to hex in the seat's colour, stopping short of a number
         const d = mid(j.to);
@@ -59,7 +65,7 @@ export function stillMarks(make, list, mid, S) {
       }
       (p.seats || []).forEach((rgb, k) => { const t = -0.9 + k * 0.55; marks.push(blob(x + Math.cos(t) * h * 0.8, y + Math.sin(t) * h * 0.55 - h * 0.35, h * 0.24, h * 0.13, `rgb(${rgb})`)); }); // a route not yet tied to anything
     } else if (kind === "depot" || kind === "town") { // a house, or a house with a tower, by the hex's number
-      const town = kind === "town", X = x + h * 0.78, Y = y + h * 0.5, k = town ? 1.15 : 1.05, P = ([u, v]) => [X + u * h * k, Y + v * h * k];
+      const town = kind === "town", X = corner ? x : x + h * 0.78, Y = corner ? y + h * 0.35 : y + h * 0.5, k = town ? 1.15 : 1.05, P = ([u, v]) => [X + u * h * k, Y + v * h * k];
       const outline = town ? [[-0.62, 0], [-0.62, -0.5], [-0.24, -0.86], [0.12, -0.5], [0.12, -1.02], [0.64, -1.02], [0.64, 0]] : [[-0.42, 0], [-0.42, -0.48], [0, -0.88], [0.42, -0.48], [0.42, 0]];
       const halo = shape(outline.map(P), "none", 5.5); halo.setAttribute("stroke", "rgba(253,246,228,.92)");
       marks.push(halo, shape(outline.map(P), p.rgb ? `rgb(${p.rgb})` : "#b9ad93", 2.4));
@@ -133,7 +139,11 @@ export function hexBoard(T, stage, o) {
       const g = make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k)).join(" "), fill: `rgb(${s < 0 || ring ? ground(i) : RGB[s]})`, stroke: rim, "stroke-width": 2 });
       if (ring) laid.push(make("polygon", { points: [0, 1, 2, 3, 4, 5].map((k) => corner(k, 0.86)).join(" "), fill: "none", stroke: `rgb(${RGB[s]})`, "stroke-width": 5, "pointer-events": "none" }));
       const over = pat && s >= 0 ? make("polygon", { points: g.getAttribute("points"), fill: `url(#seat-${s % 6})`, "pointer-events": "none" }) : null;
-      g.addEventListener("click", () => o.tap(i));
+      g.addEventListener("click", (e) => { // p84: and where in the hex, in hex radii from its middle, for a game of corners and edges
+        let off = null;
+        try { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); off = [(q.x - x) / S, (q.y - y) / S]; } catch { /* the hex alone */ }
+        o.tap(i, off);
+      });
       svg.append(g);
       if (over) laid.push(over);
       const lines = !o.fine || o.fine.mid[i] === k ? stillLines(all.get(i)) : []; // reading hook (p10-reading); p60: a place of fine cells is written once, at its middle
@@ -159,8 +169,8 @@ export function hexBoard(T, stage, o) {
       b.on("slow", () => { try { localStorage.setItem(SLOW, "1"); } catch { /* it will be timed again next time */ } tier = "flat"; b?.setLook("flat"); });
       b.on("tier", (level) => { if (!level) { markSlow(store); tier = "standard"; } }); // tier hook: High stepped all the way down
       kindReady().then((k) => { if (k !== kind) { kind = k; const t = tierOf(k); if (t !== tier) toTier(t); } }); // tier hook: the bridge's answer, if the first guess was wrong
-      b.on("pick", (i) => { if (i >= 0) o.tap(i); });
-      b.on("hover", (i) => { const ok = i >= 0 && T.ready() && o.can(i); b?.setCursor(ok); b?.hover(ok ? i : -1, ok ? o.ghost?.(i) || null : null); }); // p76: the shared hover ring and preview piece (desktop only)
+      b.on("pick", (i, off) => { if (i >= 0) o.tap(i, off); }); // p84: off, where in the hex (reading.spots)
+      b.on("hover", (i, off) => { const ok = i >= 0 && T.ready() && o.can(i, off); b?.setCursor(ok); b?.hover(ok ? i : -1, ok ? o.ghost?.(i, off) || null : null); }); // p76: the shared hover ring and preview piece (desktop only)
       onDesk((on) => b?.setDesk(on)); // p76: the desktop board pass, once the bridge says where the page runs
       b.on("lost", () => { b = null; still(); });
     } catch (e) { b = null; console.warn("The moving board did not start:", e); }

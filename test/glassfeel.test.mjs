@@ -20,7 +20,7 @@ test("a stolen good is seen by the thief and the robbed, never by the other seat
 
 test("each good gathered flies from a hex that paid it, and the counts are exactly what each seat gathered", () => {
   for (const seed of ["feel a", "feel b", "feel c"]) {
-    const m = createMatch(glass, { seed, options: { style: "classic", seats: 4 } });
+    const m = createMatch(glass, { seed, options: { style: "custom", seats: 4 } });
     let checked = 0;
     for (let i = 0; i < 600 && m.turn !== null && checked < 12; i++) {
       const events = m.play(m.legal()[0]);

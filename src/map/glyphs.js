@@ -33,6 +33,9 @@ export const GLYPHS = [
     c.moveTo(0, -0.48); c.lineTo(0.22, -0.16); c.lineTo(0.12, -0.16); c.lineTo(0.34, 0.14); c.lineTo(0.06, 0.14); c.lineTo(0.06, 0.46);
     c.lineTo(-0.06, 0.46); c.lineTo(-0.06, 0.14); c.lineTo(-0.34, 0.14); c.lineTo(-0.12, -0.16); c.lineTo(-0.22, -0.16); c.closePath();
   }],
+  // p84: Fleece, Traditional's fifth good (src/games/glass/corner.js): a tuft of wool, round lobes about a middle
+  ["Fleece", (c) => { for (const [x, y, r] of [[0, -0.2, 0.22], [0.24, -0.06, 0.2], [0.2, 0.22, 0.2], [-0.06, 0.28, 0.2], [-0.26, 0.06, 0.2], [-0.2, -0.2, 0.18], [0, 0.04, 0.24]]) oval(c, x, y, r, r); },
+    (c) => { c.moveTo(-0.1, -0.02); c.quadraticCurveTo(0, -0.12, 0.1, -0.02); c.moveTo(-0.06, 0.12); c.quadraticCurveTo(0.04, 0.04, 0.12, 0.14); }],
 ];
 /** How many goods there are: the symbols past them are a style's stand-ins, never a good of their own. */
 export const GOODS = 4;
@@ -79,8 +82,8 @@ export function pips(ctx, n, x, y, r, hot) {
 
 /** A port's rate on a small plate: "3:1", or "2:1" and the symbol of its good on that good's colour. h: the plate's height in pixels.
  *  mark: the symbol drawn for the good, if the style gives it another (its glyphs). */
-export function portPlate(ctx, x, y, h, good, rgb, mark = good) {
-  const own = good >= 0 && good < GOODS, text = own ? "2:1" : "3:1";
+export function portPlate(ctx, x, y, h, good, rgb, mark = good, own = good >= 0 && good < GOODS) { // own: 2:1 for this good (Traditional's fifth good says so itself)
+  const text = own ? "2:1" : "3:1";
   ctx.font = `700 ${Math.round(h * 0.62)}px system-ui,"Segoe UI",sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const tw = ctx.measureText(text).width, sw = own ? h * 0.95 : 0, w = tw + h * 0.6 + sw, x0 = x - w / 2, y0 = y - h / 2, r = h * 0.28;
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, w, h, r) : ctx.rect(x0, y0, w, h);

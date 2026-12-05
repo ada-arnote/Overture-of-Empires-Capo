@@ -124,7 +124,8 @@ export const STYLES = {
       // settle and trade: grain yellow, ore grey, brick red, lumber green for our four goods (Grain, Glass, Clay, Salt), matching the
       // Traditional words (src/skins/skins.js: glass ore, clay brick, salt lumber); desert sand for waste
       // glyphs: each good's symbol under those names (src/map/glyphs.js): the ear of wheat, a rock for ore, the bricks, a tree for lumber
-      glass: { sea: [56, 120, 190], goods: [[236, 196, 58], [150, 152, 158], [198, 92, 60], [52, 128, 62]], waste: [222, 202, 150], glyphs: [0, 4, 2, 5] },
+      // Traditional's fifth good (ruling 175), wool: a light pasture green beside lumber's darker one, and the fleece's own symbol
+      glass: { sea: [56, 120, 190], goods: [[236, 196, 58], [150, 152, 158], [198, 92, 60], [52, 128, 62], [146, 198, 92]], waste: [222, 202, 150], glyphs: [0, 4, 2, 5, 6] },
       // world conquest: each continent its own flat colour, on a pale blue sea
       banners: { sea: [126, 172, 214], continents: [[232, 204, 84], [124, 178, 92], [222, 138, 76], [164, 130, 192], [214, 112, 112], [176, 136, 96], [96, 170, 186], [200, 196, 96], [222, 150, 186], [140, 160, 210]] },
       // hex island war: plain green land, blue sea; fill: owned land in its owner's flat colour, not a rim (seat patterns stay over it)

@@ -39,8 +39,8 @@ test("a link runs from hex to hex, seats on one edge side by side, each half on 
 
 test("every good has its own symbol, and a place's size is counted from the picture", () => {
   assert.equal(GOODS, 4);
-  assert.equal(GLYPHS.length, 6, "the four goods, then a rock and a tree a style may put in their place");
-  assert.equal(new Set(GLYPHS.map((g) => g[0])).size, 6);
+  assert.equal(GLYPHS.length, 7, "the four goods, then a rock and a tree a style may put in their place, then the fleece of Traditional's fifth good");
+  assert.equal(new Set(GLYPHS.map((g) => g[0])).size, 7);
   const m = { mid: [[0, 0], [1, 1]], ids: new Uint16Array([1, 1, 1, 1, 2, 0, 0, 0, 0]) };
   assert.deepEqual(reach(m), [2, 1]);
 });
