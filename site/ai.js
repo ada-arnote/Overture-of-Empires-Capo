@@ -450,7 +450,9 @@ export function usePrices(t) { prices = t && typeof t === "object" && Array.isAr
 /** The price table, read once from site/prices.json (beside the page, or from site/ when the page is in play/). */
 export function loadPrices(get = globalThis.fetch) {
   return (pricing ??= (async () => {
-    for (const at of ["prices.json", "../site/prices.json"]) {
+    // asked only where it is: a page in site/ has it beside it; a built page elsewhere (play/, the app's play/) reads site/'s, so no 404 is logged
+    const here = globalThis.location?.pathname || "/site/", places = /\/site\/[^/]*$/.test(here) ? ["prices.json"] : ["../site/prices.json"];
+    for (const at of places) {
       try { const res = await get(new URL(at, globalThis.location?.href || "http://localhost/site/").href, { cache: "no-store" }); if (res.ok) { const t = await res.json(); if (Array.isArray(t?.rows)) return (prices = t); } } catch { /* the next place, or none */ }
     }
     return null;
