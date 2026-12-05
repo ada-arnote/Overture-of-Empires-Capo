@@ -6,6 +6,7 @@
 // fit: the screen points its province must span before it shows, name and rank: a real city's, for its label }.
 import { KINDS } from "../src/story/missions.js";
 import { statusOf } from "../src/story/roster.js";
+import { frontsOf, heldOf } from "../src/map/warmap.js";
 
 /** Where a fleet lies off a coastal province: out from the middle of its longest stretch of coast. */
 function offshore(world, id) {
@@ -51,8 +52,10 @@ const PIN = { scout: [86, 150, 214], sabotage: [222, 118, 44], rescue: [232, 196
  * strength(code): might now, 1 to 10, for the pips (might when not given). g: the game, for its missions (read only).
  * The list carries `threads`: [[from, to, rgb], ...] in map units, a mission's line from home to where it goes.
  * cities: the real world's cities ([{name, x, y, rank, at}], maps/cities.json), or none where the world is invented or an alternate history.
+ * holder(id): who stands on a province (story rules 13: held land, ruling 180); read from g.held when not given. A war's blocks
+ * stand where the holders meet, with pips for the army weight on that front (g.fronts) where the rules give one.
  */
-export function mapPieces({ world, homes, owner, might, wars = [], player = "", staff = 0, strength = null, g = null, cities = null }) {
+export function mapPieces({ world, homes, owner, might, wars = [], player = "", staff = 0, strength = null, g = null, cities = null, holder = null }) {
   const out = [], rank = [...homes].sort((a, b) => b[1].a - a[1].a), land = new Map(), known = new Map(), pips = (c) => { if (!known.has(c)) known.set(c, Math.max(1, Math.min(10, Math.round((strength || might)(c) || 1)))); return known.get(c); }; // once a country: strength reads the whole map
   for (const p of world.provinces.values()) { const c = owner(p.id); if (!land.has(c)) land.set(c, []); land.get(c).push(p); }
   const seat = new Set(), sat = new Set(), capital = new Map(); // mapdata hook: a country's real capital, its first in the file
@@ -84,17 +87,21 @@ export function mapPieces({ world, homes, owner, might, wars = [], player = "", 
   for (const id of more) if (!seat.has(id)) out.push({ m: "city", at: id, band: 2, size: 0.55, fit: 36 });
   for (const id of towns) if (!seat.has(id)) out.push({ m: "hamlet", at: id, band: 2, size: 0.6, fit: 70 }); // fit: shown once its province is that many screen points across
   }
-  // a war: blocks face each other across the front, with guns behind them once you look closer
+  // a war: blocks face each other across the front, where the holders meet, with guns behind them once you look closer
   let seats = Math.min(7, staff);
+  const held = heldOf(g), stand = typeof holder === "function" ? holder : (id) => held.get(id) || owner(id), on = new Map(), weight = new Map();
+  if (wars.length) for (const p of world.provinces.values()) { const c = stand(p.id); if (!on.has(c)) on.set(c, []); on.get(c).push(p); }
+  for (const f of frontsOf(g)) for (const c of [f.a, f.b]) if (f.weight[c]) weight.set(`${c}>${c === f.a ? f.b : f.a}`, Math.min(10, Math.round(f.weight[c])));
   for (const [a, b] of wars) {
     const pairs = [];
-    for (const p of land.get(a) || []) for (const n of world.neighbours.get(p.id)) if (owner(n) === b) pairs.push([p, world.provinces.get(n)]);
+    for (const p of on.get(a) || []) for (const n of world.neighbours.get(p.id)) if (stand(n) === b) pairs.push([p, world.provinces.get(n)]);
     pairs.sort((x, y) => (x[0].id < y[0].id ? -1 : x[0].id > y[0].id ? 1 : 0));
     const picks = pairs.length > 6 ? [pairs[Math.floor(pairs.length / 4)], pairs[Math.floor((pairs.length * 3) / 4)]] : pairs.slice(0, 1);
     for (const [pa, pb] of picks) for (const [p, c, q] of [[pa, a, pb], [pb, b, pa]]) {
       const turn = Math.atan2(q.label[1] - p.label[1], q.label[0] - p.label[0]) + Math.PI / 2;
-      out.push({ m: (might(c) || 0) >= 5 ? "armour" : "army", at: p.id, owner: c, turn, band: 0, size: 0.8, pips: pips(c) });
-      out.push({ m: "guns", at: p.id, owner: c, turn, dx: -Math.sin(turn) * -0.9, dy: Math.cos(turn) * -0.9, band: 2, size: 0.7, pips: pips(c) });
+      const w = weight.get(`${c}>${c === a ? b : a}`) || pips(c); // capomotion: the army weight on this front, where the rules place it
+      out.push({ m: (might(c) || 0) >= 5 ? "armour" : "army", at: p.id, owner: c, turn, band: 0, size: 0.8, pips: w });
+      out.push({ m: "guns", at: p.id, owner: c, turn, dx: -Math.sin(turn) * -0.9, dy: Math.cos(turn) * -0.9, band: 2, size: 0.7, pips: w });
       if (c === player && seats > 0) { seats--; out.push({ m: "leader", at: p.id, owner: c, dx: 0.8, dy: 0.5, band: 1, size: 0.8 }); } // a commander stands with the army they lead
     }
   }

@@ -21,6 +21,19 @@ export function apartRGB(a, b) {
 }
 /** A colour as #rrggbb. */
 export const hex = (c) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+/**
+ * A colour as [r, g, b] from the ways a game writes one: #rrggbb, #rgb, rgb(...) or hsl(...), or null when it is none of these.
+ * A scenario's, a custom country's and a founded country's colours are #rrggbb; a map view's may be hsl().
+ */
+export function parseColour(text) {
+  const s = String(text || "").trim().toLowerCase();
+  let m;
+  if ((m = /^#([0-9a-f]{6})$/.exec(s))) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+  if ((m = /^#([0-9a-f]{3})$/.exec(s))) return [...m[1]].map((c) => parseInt(c + c, 16));
+  if ((m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(s))) return [m[1], m[2], m[3]].map((v) => Math.max(0, Math.min(255, Math.round(+v))));
+  if ((m = /^hsla?\(\s*(-?[\d.]+)(?:deg)?[\s,]+([\d.]+)%[\s,]+([\d.]+)%/.exec(s))) return hsl((((+m[1]) % 360) + 360) % 360, Math.min(1, +m[2] / 100), Math.min(1, +m[3] / 100));
+  return null;
+}
 
 /**
  * The deal. w: for each node, a Map from neighbour to weight (both ways). o.palette: the colours to deal, [[r, g, b], ...].

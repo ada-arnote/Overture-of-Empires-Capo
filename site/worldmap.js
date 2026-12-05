@@ -11,7 +11,8 @@ import { Meshes } from "../src/map/mesh.js";
 import { models } from "../src/map/models.js";
 import { STYLE_KEY, wear } from "../src/map/style.js";
 import { WorldGround } from "../src/map/world.js";
-import { dealCountries, hex, lateMarks } from "../src/map/dealmap.js";
+import { dealCountries, hex, lateMarks, parseColour } from "../src/map/dealmap.js";
+import { frontArcs, frontsOf, leftOf, pressed, teeth } from "../src/map/warmap.js";
 import { areaOf, nameSpot } from "../src/map/countrylabel.js";
 import { VERSION } from "./config.js";
 // figures hook
@@ -89,12 +90,15 @@ export function unpackWorld(w, disputes = { areas: [] }) {
 let dealt = null;
 /**
  * Deal the world's countries their colours by who touches whom at the start, by land or a narrow sea, so neighbours never
- * share one. fixed: { code: "#rrggbb" } colours that are their own (a scenario's, the player's); the deal works round them.
+ * share one. fixed: { code: colour } colours that are their own (a scenario's, a custom country's, a founded one's; #rrggbb,
+ * #rgb, rgb() or hsl()); the deal works round them. owner(id), if given, says who holds each province at the game's start
+ * (a scenario's owners, a custom country's land), so the graph is the game's and not the map file's; else the file's countries.
  */
-export function dealWorld(world, fixed = {}) {
+export function dealWorld(world, fixed = {}, owner = null) {
   const pairs = (m) => [...m].flatMap(([a, bs]) => bs.filter((b) => a < b).map((b) => [a, b])), fx = {};
-  for (const [c, v] of Object.entries(fixed || {})) if (/^#[0-9a-f]{6}$/i.test(v || "")) fx[c] = [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
-  const d = dealCountries([...world.provinces.values()], pairs(world.neighbours), pairs(world.across), fx);
+  for (const [c, v] of Object.entries(fixed || {})) { const rgb = parseColour(v); if (rgb) fx[c] = rgb; }
+  const list = typeof owner === "function" ? [...world.provinces.values()].map((p) => ({ id: p.id, country: owner(p.id) || p.country })) : [...world.provinces.values()];
+  const d = dealCountries(list, pairs(world.neighbours), pairs(world.across), fx);
   world.dealt = { ...d, css: new Map([...d.colour].map(([c, rgb]) => [c, hex(rgb)])) };
   return (dealt = world.dealt);
 }
@@ -107,6 +111,24 @@ function hatch() {
   c.strokeStyle = "rgba(255,244,214,.55)"; c.lineWidth = 1.4;
   c.beginPath(); c.moveTo(0, 8); c.lineTo(8, 0); c.moveTo(-2, 2); c.lineTo(2, -2); c.moveTo(6, 10); c.lineTo(10, 6); c.stroke();
   return tile;
+}
+
+const stripeTiles = new Map();
+/**
+ * Held land (ruling 180 (2)): broad stripes in the holder's colour, edged in ink, laid over the owner's colour. k undoes the
+ * map's scale, so the stripes are the same size on screen at every zoom.
+ */
+function stripes(c, css, k) {
+  if (!stripeTiles.has(css)) {
+    const t = document.createElement("canvas"), x = t.getContext("2d"), n = 12;
+    t.width = t.height = n;
+    const band = (w, style) => { x.strokeStyle = style; x.lineWidth = w; x.beginPath(); for (const o of [-n, 0, n]) { x.moveTo(o, n); x.lineTo(o + n, 0); } x.stroke(); };
+    band(6.4, "rgba(14,10,8,.55)"); band(4.2, css);
+    stripeTiles.set(css, t);
+  }
+  const pat = c.createPattern(stripeTiles.get(css), "repeat");
+  pat.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
+  return pat;
 }
 
 let dots = null;
@@ -132,13 +154,24 @@ export function ownerColour(code) {
  * Draw a world on a canvas and keep it moving.
  * o.owner(id) gives each province's owner code; o.pick(province) is called on a tap; o.picked() names the chosen one.
  * o.still(), if given, holds every frame while it returns true (the game hidden behind the launcher); the page calls redraw() after.
+ * o.holder(id), if given, says who stands on a province held and not owned (story rules 13, ruling 180): it is hatched in the
+ * holder's colour over the owner's, and fronts run between holders. o.fronts() gives the fronts' weights (rules 13's g.fronts),
+ * for the teeth that point at the side under pressure. o.fixed(), if given, gives the game's own colours ({ code: colour }) and
+ * the colours are dealt round them by o.owner, when the map starts and when it shows another world.
  */
 export function worldMap(canvas, world, o) {
   const ctx = canvas.getContext("2d"), probe = document.createElement("canvas").getContext("2d");
   const base = document.createElement("canvas"), bctx = base.getContext("2d");
   const WARM = 30, view = { x: 0, y: 0, s: 1 }, touches = new Map(), FLAT = "capo-map-flat", read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   let queued = false, moved = 0, last = null, pinch = null, drawn = null, settle = 0, layers = null, signature = "", later = 0, wide = 1, lit = null, timed = [], pieces = null, ratio = devicePixelRatio || 1, tries = 0, retry = 0, held = false;
-  dealt = world.dealt || dealWorld(world);
+  const dealFor = (w) => (o.fixed ? dealWorld(w, o.fixed() || {}, o.owner) : w.dealt || dealWorld(w));
+  dealt = dealFor(world);
+  // capomotion: what a province shows until its moment is told ({ owner, holder }), so its colour waits for the march
+  const staged = new Map();
+  let stagedKey = 0;
+  const ownerNow = (id) => (staged.has(id) ? staged.get(id).owner : o.owner(id));
+  const holderNow = (id) => (staged.has(id) ? staged.get(id).holder || staged.get(id).owner : o.holder?.(id) || o.owner(id));
+  const colourOf = (who) => o.colour?.(who) || ownerColour(who);
   /** Flat for now: the player's own choice is kept; a slow verdict only for this version and thirty days, then tried again. */
   const flatNow = () => {
     const v = read(FLAT);
@@ -218,17 +251,26 @@ export function worldMap(canvas, world, o) {
 
   // One path per owner and three line sets, made again only when someone's land changes hands.
   function build() {
-    const owners = new Map(), fills = new Map();
-    for (const p of world.provinces.values()) {
-      const who = o.owner(p.id); owners.set(p.id, who);
-      if (!fills.has(who)) fills.set(who, { path: new Path2D(), box: [Infinity, Infinity, -Infinity, -Infinity] });
-      const f = fills.get(who); f.path.addPath(p.path);
+    const owners = new Map(), fills = new Map(), holders = new Map(), held = new Map();
+    const grow = (m, who, p) => {
+      if (!m.has(who)) m.set(who, { path: new Path2D(), box: [Infinity, Infinity, -Infinity, -Infinity] });
+      const f = m.get(who); f.path.addPath(p.path);
       f.box = [Math.min(f.box[0], p.box[0]), Math.min(f.box[1], p.box[1]), Math.max(f.box[2], p.box[2]), Math.max(f.box[3], p.box[3])];
+    };
+    for (const p of world.provinces.values()) {
+      const who = ownerNow(p.id), on = holderNow(p.id); owners.set(p.id, who); holders.set(p.id, on);
+      grow(fills, who, p);
+      if (on !== who) grow(held, on, p); // held, not owned: hatched in the holder's colour (ruling 180 (2))
     }
-    const inner = new Path2D(), outer = new Path2D(), coast = new Path2D(), mine = new Path2D(), front = new Path2D(), me = o.mine?.(), wars = new Set((o.wars?.() || []).flatMap(([x, y]) => [`${x}|${y}`, `${y}|${x}`]));
+    const inner = new Path2D(), outer = new Path2D(), coast = new Path2D(), mine = new Path2D(), me = o.mine?.();
+    // fronts: where land held by two countries at war meets, each drawn in both sides' colours, with teeth toward the side under pressure
+    const weights = new Map(frontsOf({ fronts: o.fronts?.() }).map((f) => [`${f.a}|${f.b}`, f]));
+    const fronts = [...frontArcs(world, (id) => holders.get(id), o.wars?.() || []).values()].map((f) => {
+      const path = new Path2D(); for (const k of f.arcs) path.addPath(world.lines[k]);
+      return { ...f, path, pressed: pressed(weights.get(`${f.a}|${f.b}`)) };
+    });
     const ally = new Path2D(), friends = new Set(o.allies?.() || []); // keyless hook: the outer edge of the countries pledged to the player
     world.sides.forEach((ids, k) => {
-      if (ids.length === 2 && wars.has(`${owners.get(ids[0])}|${owners.get(ids[1])}`)) front.addPath(world.lines[k]); // a front: where two countries at war meet
       (ids.length < 2 ? coast : owners.get(ids[0]) === owners.get(ids[1]) ? inner : outer).addPath(world.lines[k]);
       // the edge of the player's land, coast included, outlined in silver
       if (me && ids.some((id) => owners.get(id) === me) && !(ids.length === 2 && owners.get(ids[0]) === owners.get(ids[1]))) mine.addPath(world.lines[k]);
@@ -244,7 +286,7 @@ export function worldMap(canvas, world, o) {
     const spots = new Map(), lands = new Map();
     for (const [id, who] of owners) { if (!lands.has(who)) lands.set(who, []); lands.get(who).push(id); }
     for (const [who, ids] of lands) spots.set(who, nameSpot(ids, (id) => world.neighbours.get(id), (id) => world.provinces.get(id)));
-    layers = { owners, fills, inner, outer, coast, mine, front, ally, dots: marked.size ? dotsPath : null, spots };
+    layers = { owners, holders, fills, held, inner, outer, coast, mine, fronts, ally, dots: marked.size ? dotsPath : null, spots };
     if (lit) litColours(true);
   }
   /** The lit map's colours, one texel a province: painted again when land changes hands, or when the page's colours change
@@ -311,7 +353,7 @@ export function worldMap(canvas, world, o) {
   // and the map is painted again once things are still.
   function paint() {
     const t0 = performance.now(), d = ratio, cw = base.width / d, ch = base.height / d, s = view.s, c = bctx;
-    const sig = `${o.mine?.() || ""}:${o.wars?.() || ""}:${o.allies?.() || ""}:${[...world.provinces.keys()].map((id) => o.owner(id)).join()}`;
+    const sig = `${o.mine?.() || ""}:${o.wars?.() || ""}:${o.allies?.() || ""}:${stagedKey}:${o.fronts ? JSON.stringify(o.fronts() || null) : ""}:${[...world.provinces.keys()].map((id) => (o.holder ? `${ownerNow(id)}/${holderNow(id)}` : ownerNow(id))).join()}`;
     if (!layers || sig !== signature) { build(); signature = sig; pieces = null; }
     else if (lit) litColours(false);
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -349,15 +391,45 @@ export function worldMap(canvas, world, o) {
       }
       c.setLineDash([]);
     }
+    // held land: the holder's stripes over the owner's colour (ruling 180 (2)), under the borders
+    for (const [who, f] of layers.held) {
+      if (f.box[2] < vx0 || f.box[0] > vx1 || f.box[3] < vy0 || f.box[1] > vy1) continue;
+      c.fillStyle = stripes(c, colourOf(who), 1 / (d * s)); c.fill(f.path, "evenodd");
+    }
     if (lit) { c.strokeStyle = "rgba(24,18,14,.5)"; c.lineWidth = 3 / s; c.stroke(layers.outer); } // a firm border: ink under a pale line
     c.strokeStyle = lit ? "rgba(250,242,220,.86)" : "rgba(255,244,214,.7)"; c.lineWidth = (lit ? 1.2 : 1.4) / s; c.stroke(layers.outer);
-    c.strokeStyle = "rgba(196,58,48,.95)"; c.lineWidth = 2.6 / s; c.setLineDash([5 / s, 3 / s]); c.stroke(layers.front); c.setLineDash([]);
+    fronts(c, s, near);
     if (o.allies) { c.strokeStyle = "rgba(8,34,20,.7)"; c.lineWidth = 4.6 / s; c.stroke(layers.ally); c.strokeStyle = "#84f2ae"; c.lineWidth = 2.4 / s; c.stroke(layers.ally); } // keyless hook: pledged partners in green
     if (o.mine?.()) { c.strokeStyle = "#dfe5ec"; c.lineWidth = 2.2 / s; c.stroke(layers.mine); }
     threads(c, s);
     labels(c, cw, ch, layers.owners);
     drawn = { ...view };
     canvas.dataset.paintMs = Math.round(performance.now() - t0); // how long a full paint takes, for checking on slow phones
+  }
+
+  /**
+   * The front lines (capo-improve 3.2): ink under, then the two sides' colours in turn along the line; from the region band,
+   * teeth in the pressing side's colour point at the side under pressure. The line bows by itself when a province falls,
+   * as it runs between holders.
+   */
+  function fronts(c, s, near) {
+    const dash = 9 / s;
+    c.lineJoin = "round"; c.lineCap = "butt";
+    for (const f of layers.fronts) {
+      c.strokeStyle = "rgba(14,10,8,.82)"; c.lineWidth = 7 / s; c.stroke(f.path);
+      c.lineWidth = 4.2 / s; c.setLineDash([dash, dash]);
+      c.strokeStyle = colourOf(f.a); c.lineDashOffset = 0; c.stroke(f.path);
+      c.strokeStyle = colourOf(f.b); c.lineDashOffset = dash; c.stroke(f.path);
+      c.setLineDash([]); c.lineDashOffset = 0;
+      if (!f.pressed || near < 1) continue;
+      const tri = new Path2D(), by = f.pressed === f.a ? f.b : f.a;
+      for (const k of f.arcs) {
+        const left = leftOf(world, k), into = left && layers.holders.get(left) === f.pressed;
+        for (const [x0, y0, x1, y1, tx, ty] of teeth(world.arcs[k], { gap: 24 / s, size: 8 / s, left: !!into })) { tri.moveTo(x0, y0); tri.lineTo(tx, ty); tri.lineTo(x1, y1); tri.closePath(); }
+      }
+      c.fillStyle = colourOf(by); c.fill(tri); c.strokeStyle = "rgba(14,10,8,.85)"; c.lineWidth = 1.1 / s; c.stroke(tri);
+    }
+    c.lineCap = "round";
   }
 
   /** capomap: a mission's thread, home to where it goes: a dotted arc in the pin's colour, on the lit map and the flat one. */
@@ -491,12 +563,47 @@ export function worldMap(canvas, world, o) {
   const api = {
     redraw,
     /** Show another world on the same canvas. */
-    world(w) { world = w; dealt = w.dealt || dealWorld(w); pieces = null; layers = null; signature = ""; drawn = null; if (lit) shape(); fit(); redraw(); },
+    world(w) { world = w; dealt = dealFor(w); staged.clear(); stagedKey++; pieces = null; layers = null; signature = ""; drawn = null; if (lit) shape(); fit(); redraw(); },
     /** The lit relief map, or the plain drawn one: the player's choice, kept. */
     get lit() { return !!lit; },
     flat(on) { try { if (on) localStorage.setItem(FLAT, "1"); else localStorage.removeItem(FLAT); } catch { /* this visit only */ } if (on) dark(); else { timed = null; light(); layers = null; signature = ""; drawn = null; redraw(); } },
-    /** Deal the colours again round a game's own (fixed: { code: "#rrggbb" }), or false for the old colours by code (an older game). */
-    deal(fixed = {}) { dealt = fixed === false ? null : dealWorld(world, fixed); if (fixed === false) world.dealt = null; layers = null; signature = ""; drawn = null; redraw(); },
+    /**
+     * Deal the colours again round a game's own (fixed: { code: colour }: a scenario's, a custom country's, a founded one's),
+     * by who holds what at the game's start (start(id); the map's own owner when not given), or false for the old colours by
+     * code (an older game).
+     */
+    deal(fixed = {}, start = o.owner) { dealt = fixed === false ? null : dealWorld(world, fixed, start); if (fixed === false) world.dealt = null; layers = null; signature = ""; drawn = null; redraw(); },
+    // ---- for site/capomotion.js: where things are on the screen, and a province's colour held until its moment is told ----
+    /** A province on the screen, in CSS pixels: its middle and about half its size. */
+    place(id) { const p = world.provinces.get(id); if (!p) return null; const [x, y] = spot(p.label[0], p.label[1]); return { x, y, r: Math.max(8, Math.min(60, (Math.min(p.box[2] - p.box[0], p.box[3] - p.box[1]) * view.s) / 2)) }; },
+    /** A point of the map on the screen, in CSS pixels. */
+    spot: (mx, my) => spot(mx, my),
+    /** The map's transform to CSS pixels now: [a, e, x, y] for setTransform(a, 0, 0, e, x, y). */
+    frame: () => frame(view, 1),
+    /** Where a country's name stands, on the screen (the middle of its largest body), or null. */
+    spotOf(code) { const q = layers?.spots.get(code)?.at; return q ? spot(q[0], q[1]) : null; },
+    /** The front between two countries at war as it is drawn now: its lines, each [[x, y], ...] in map units. */
+    lines(a, b) { const f = layers?.fronts.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a)); return f ? f.arcs.map((k) => world.arcs[k]) : []; },
+    /** Paint provinces with a holder's stripes on another canvas (one whose transform is its own pixel ratio), at alpha. */
+    paintHeld(c, ids, code, alpha = 1) {
+      const d = c.getTransform().a, [a, e, x, y] = frame(view, 1), path = new Path2D();
+      for (const id of ids) { const p = world.provinces.get(id); if (p) path.addPath(p.path); }
+      c.save(); c.globalAlpha *= alpha; c.transform(a, 0, 0, e, x, y); c.fillStyle = stripes(c, colourOf(code), 1 / (d * view.s)); c.fill(path, "evenodd"); c.restore();
+    },
+    /** A province's neighbours by land, and every province's id. */
+    near: (id) => world.neighbours.get(id) || [],
+    ids: () => [...world.provinces.keys()],
+    /** Who owns and who stands on a province by the game now (not what is shown while a moment waits). */
+    ownerAt: (id) => o.owner(id),
+    holderAt: (id) => o.holder?.(id) || o.owner(id),
+    /** A country's colour on the map now. */
+    colourOf: (code) => colourOf(code),
+    /** Show a province as it was ({ owner, holder }) until let(): its colour waits for the march. */
+    hold(id, shown) { if (!world.provinces.has(id) || !shown) return; staged.set(id, shown); stagedKey++; drawn = null; redraw(); },
+    /** Show provinces as the game has them now: the ids given, or every one held back. */
+    let(ids) { const list = ids === undefined ? [...staged.keys()] : [].concat(ids); let n = 0; for (const id of list) if (staged.delete(id)) n++; if (n) { stagedKey++; drawn = null; redraw(); } return n; },
+    /** How many provinces wait for their moment. */
+    get waiting() { return staged.size; },
     /** Paint again now: land has changed hands, so the picture is out of date. */
     refresh: () => { drawn = null; pieces = null; redraw(); },
     zoomBy: (f) => zoom(f, canvas.clientWidth / 2, canvas.clientHeight / 2),
