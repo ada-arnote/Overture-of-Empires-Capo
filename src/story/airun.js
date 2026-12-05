@@ -8,6 +8,11 @@
 /** About 8,000 tokens sent each turn is the target, and 10,000 the ceiling (road map, phase 5). */
 export const TARGET = 8000;
 export const CEILING = 10000;
+/**
+ * The turn prompt's limit in characters (a token for every four): the target by default, never above the ceiling, and
+ * 14,000 for a route the AI desk marks as a small model (plan 2.2). Past it the prompt trims its memory (turn.js).
+ */
+export const LIMIT = { prompt: TARGET * 4, most: CEILING * 4, small: 14000 };
 /** The app's token estimate when a service reports none: a token for every four characters (a text, or its length). */
 export const tokensOf = (text) => Math.ceil((typeof text === "number" ? Math.max(0, text) : String(text ?? "").length) / 4);
 /** At most this many entries are kept for one game: the newest. */
@@ -29,19 +34,23 @@ export const MENDS = {
   // story rules 11 (ruling 178): how many of those each new check of the story record left out, for the pilot's measure
   dead: (n) => `${n} line${n === 1 ? "" : "s"} naming the dead or retired left out`,
   pact: (n) => `${n} line${n === 1 ? "" : "s"} telling war between pact partners left out`,
+  // plan 2.3: the third check, "states"
+  states: (n) => `${n} line${n === 1 ? "" : "s"} telling a state the record does not hold left out`,
   asked: "answered after Capo asked again without the allowance or the form",
   backup: "a backup route answered",
   unmatched: "the reply was not for this turn",
   noevents: "no event could be read from the reply",
   unread: "the reply could not be read",
   rules: "the AI gave no usable reply, so the rules moved the world",
+  // plan 2.2: lines of memory a long prompt left out to fit its limit
+  trimmed: (n) => `${n} line${n === 1 ? "" : "s"} of memory trimmed to fit the prompt`,
 };
 const REFUSED = new Set(["filter", "denied"]);
 /** The outcome of one call from the kind of error it ended with ("ok" when none). */
 export const outcomeOf = (kind) => (!kind || kind === "ok" ? "ok" : REFUSED.has(kind) ? "refused" : "failed");
 
 const KNOWN_WHY = new Set([...Object.values(WHY), ...Object.values(MENDS).filter((v) => typeof v === "string")]);
-const okWhy = (w) => KNOWN_WHY.has(w) || /^\d{1,3} lines? (?:of the reply left out by the reader|naming the dead or retired left out|telling war between pact partners left out)$/.test(w);
+const okWhy = (w) => KNOWN_WHY.has(w) || /^\d{1,3} lines? (?:of the reply left out by the reader|naming the dead or retired left out|telling war between pact partners left out|telling a state the record does not hold left out|of memory trimmed to fit the prompt)$/.test(w);
 const int = (n, most = 1e9) => (Number.isFinite(Number(n)) ? Math.max(0, Math.min(most, Math.round(Number(n)))) : 0);
 const word = (s, re, most) => (typeof s === "string" && re.test(s) ? s.slice(0, most) : "");
 /**

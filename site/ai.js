@@ -12,7 +12,7 @@ import { scrub as scrubKeys } from "./scrub.js";
 import { formatOf, linesFrom, toolOf } from "../src/story/replyform.js";
 import { SHAPES, splitEvents } from "../src/story/wire.js";
 // airun hook: the app's token estimate, shared with this game's AI log and tools/prompt-bench.mjs
-import { tokensOf } from "../src/story/airun.js";
+import { LIMIT, tokensOf } from "../src/story/airun.js";
 // mcp and plugins hook: the bridge to the player's own AI app, and data-only plugins (site/aimore.js)
 import { aiMore, bridgeAsk, bridgePart, deskPart, pluginPart, voiceNow } from "./aimore.js";
 // guide hook (ruling 153.8): Choose an AI, the guide to the services, free routes first (site/aiguide.js)
@@ -22,6 +22,11 @@ import { guidePart } from "./aiguide.js";
 export const BUDGET = { turn: 1800, chat: 400, council: 500, ask: 500, character: 300, check: 300 };
 export const thinks = (r) => !!r.think || /gpt-5|\bo[134]\b|o[134]-|reasoner|gemini-[23]|thinking|gpt-oss|qwen3|\br1\b/i.test(r.model || "");
 export const allowance = (r, kind, tool) => Math.round((BUDGET[kind] || BUDGET.turn) * (thinks(r) ? 4 : 1) * (tool ? 1.5 : 1));
+/**
+ * The turn prompt's limit in characters for a route (plan 2.2): the 8,000-token target, or 14,000 for a route the
+ * player marks as a small model, which reads a short prompt better. The game passes it as world.limit.
+ */
+export const promptLimit = (r) => (r?.small ? LIMIT.small : LIMIT.prompt);
 /** Cached prompt tokens, where each shape reports them (the shared reader in wire.js does not). */
 export const cachedOf = (d) => d?.usage?.prompt_tokens_details?.cached_tokens ?? d?.usage?.cache_read_input_tokens ?? d?.message?.usage?.cache_read_input_tokens ?? d?.usageMetadata?.cachedContentTokenCount ?? 0;
 
@@ -563,6 +568,10 @@ export function aiPanel(r, done = () => {}, o = {}) {
     think.dataset.k = "think"; think.onchange = () => { r.think = think.checked; keep(); };
     tl.append(think, ` Thinking model: allow four times the reply length${!r.think && thinks(r) ? " (on already for this model's name)" : ""}`);
     out.push(tl);
+    const small = Object.assign(el("input"), { type: "checkbox", checked: !!r.small }), sl = el("label", undefined, "note");
+    small.dataset.k = "small"; small.onchange = () => { r.small = small.checked; keep(); };
+    sl.append(small, " Small model: send a shorter turn prompt, trimming the oldest of the story's memory first");
+    out.push(sl);
     if (p.tools) {
       const tools = Object.assign(el("input"), { type: "checkbox", checked: r.tools !== false }), l = el("label", undefined, "note");
       tools.dataset.k = "tools"; tools.onchange = () => { r.tools = tools.checked; if (r.plain) delete r.plain[p.id]; keep(); };
