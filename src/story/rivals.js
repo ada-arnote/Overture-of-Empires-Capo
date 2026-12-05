@@ -78,8 +78,8 @@ export function bestAttack(g, geo, c, foe, order = {}, key = turnKey(g)) {
   return best && { id: best.id, chance: best.chance, plan: best.plan };
 }
 
-/** The mark rivalMoves adds when asked for a turn: it tells applyMoves to run the turn's months (story rules 12). */
-export const MONTHS = { action: 0, country: "", verb: "", target: "", detail: "", rule: 1 };
+/** The mark rivalMoves adds when asked for a turn: it tells applyMoves to run the turn's months, with this draw (story rules 12). */
+export const MONTHS = { action: 0, country: "", verb: "", target: "", detail: "", rule: 1, draw: (g, geo, at) => rivalMoves(g, geo, at) };
 /**
  * The moves other countries make by rule, as the AI would have proposed them, each marked `rule`. at: the first day of
  * the month they are drawn for (story rules 12); without it, the moves are drawn for the turn and the mark MONTHS is

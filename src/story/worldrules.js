@@ -15,7 +15,6 @@ export { MIGHT, mightOf, monthKey, monthsIn, plusMonths } from "./war.js";
 import { clauseMove } from "./pacts.js";
 // story rules 12 (ruling 181): allies who answer a call, and one clock for the rivals
 import { answerCall, callAnswer, callable, comeWords, joined, mayCall, startOwner, whoWouldCome } from "./allies.js";
-import { rivalMoves } from "./rivals.js";
 
 export const VERBS = {
   WAR: "declare war on a country (target: its country code)",
@@ -80,11 +79,13 @@ export function applyMoves(g, moves, geo, actions, months = 1) {
   for (const m of moves) if (!m.rule) one(m, { from: g.date, to });
   // story rules 12: the rivals move by the calendar month. g.clock is the day their next month begins, so a short turn
   // that ends inside a month leaves that month's moves to the turn that reaches it
-  if (moves.some((m) => m.rule)) {
+  // the mark (rivals.js MONTHS) carries the rivals' own draw, so this file need not import rivals.js (which imports it)
+  const draw = moves.find((m) => m.rule && m.draw)?.draw;
+  if (draw) {
     let at = g.clock && g.clock > g.date ? g.clock : g.date;
     while (at < to) {
       const end = plusMonths(at, 1);
-      for (const m of rivalMoves(g, geo, at)) one(m, { from: at, to: end < to ? end : to, rule: true });
+      for (const m of draw(g, geo, at)) one(m, { from: at, to: end < to ? end : to, rule: true });
       at = end;
     }
     g.clock = at;
