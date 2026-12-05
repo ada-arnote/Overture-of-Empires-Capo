@@ -2,6 +2,8 @@
 # Makes src/games/maps/world.js from a public-domain coast (Natural Earth 1:50m land) and our own list of provinces.
 # python tools/world.py <folder with ne_50m_land.shp>
 # python tools/world.py src/games/maps/world.js   tidies the provinces already made again, without the coast file
+# python tools/world.py --atlas                    makes src/games/maps/atlas.js: Traditional's world at the classic size (ruling 176),
+#                                                  42 provinces in 6 lands of our own, on the same coast as world.js (its land cells)
 import math, pathlib, re, struct, sys
 from collections import deque
 
@@ -27,6 +29,31 @@ LEAST, RATIO = 17, 6  # every province at least LEAST small hexes, and none more
 # sea crossings, only between provinces that do not touch by land
 CROSSINGS = [("Yukon", "Kolyma"), ("Ice Cap", "Labrador"), ("Ice Cap", "Albion"), ("Antilles", "Orinoco"), ("Sertao", "Sahel"), ("Albion", "Rhine"), ("Albion", "Fjords"), ("Nile", "Danube"),
              ("Spice Isle", "Zambezi"), ("Spice Isle", "Rift"), ("Mekong", "Sunda"), ("Sunda", "Borneo"), ("Borneo", "Papua"), ("Sunda", "Red Centre"), ("Papua", "Murray"), ("Murray", "Long Cloud"), ("Sunrise Isles", "Amur"), ("Sunrise Isles", "Yangtze"), ("Ice Cap", "Hudson"), ("Patagonia", "Karoo")]
+OUT, EVEN = "world.js", False  # the file made; whether a province too big gives the cells nearest another's middle (else: to its smallest neighbour)
+
+# The classic size (ruling 176): 42 provinces in 6 lands, our own partition, names and crossings, drawn by hand on real geography.
+# The sizes follow the genre's spread (a small land quick to hold, a sprawling one that pays well) but not its list, and the
+# lands are cut our own way: the isthmus goes south, Arabia with Africa, the Volga with Europe, Persia with the steppe, a whole
+# Australia, and the great island off Africa a province of its own.
+ATLAS = {
+    "LANDS": ["the Frost March", "the Sun Coasts", "the Old Kingdoms", "the Middle Sands", "the Silk Lands", "the Far Isles"],
+    "MARKS": [(-150, 44), (-102, -22), (-28, 56), (-26, 8), (92, 74), (88, -28)],
+    "PROVINCES": [
+        ("Beringia", -152, 65, 0), ("Barrens", -112, 64, 0), ("Hudson", -90, 57, 0), ("Laurentia", -70, 52, 0), ("Ice Cap", -42, 72, 0),
+        ("Cordillera", -116, 43, 0), ("Heartland", -96, 42, 0), ("Tidewater", -82, 34, 0),
+        ("Anahuac", -100, 20, 1), ("Llanos", -68, 6, 1), ("Amazonia", -52, -10, 1), ("Altiplano", -70, -16, 1), ("Pampas", -64, -36, 1),
+        ("Fjordland", 15, 63, 2), ("Albion", -2, 53, 2), ("Iberia", -4, 42, 2), ("Rhineland", 8, 49, 2), ("Balkans", 27, 41, 2), ("Sarmatia", 36, 53, 2),
+        ("Atlas", -3, 32, 3), ("Nile", 30, 24, 3), ("Arabia", 45, 23, 3), ("Sahel", 2, 14, 3), ("Rift", 34, 0, 3), ("Cape", 22, -22, 3), ("Red Isle", 47, -19, 3),
+        ("Turan", 60, 40, 4), ("Ob", 76, 60, 4), ("Taiga", 104, 64, 4), ("Lena", 136, 64, 4), ("Amur", 124, 46, 4), ("Indus", 70, 28, 4), ("Deccan", 78, 16, 4),
+        ("High Plateau", 88, 34, 4), ("Yellow River", 112, 33, 4), ("Mekong", 102, 15, 4), ("Sunrise Isles", 138, 37, 4),
+        ("Sunda", 104, -2, 5), ("Borneo", 114, 1, 5), ("Papua", 141, -5, 5), ("Outback", 134, -25, 5), ("Tasman", 172, -42, 5),
+    ],
+    "LEAST": 22, "RATIO": 6,
+    "CROSSINGS": [("Beringia", "Lena"), ("Ice Cap", "Laurentia"), ("Ice Cap", "Albion"), ("Albion", "Rhineland"), ("Albion", "Fjordland"), ("Amazonia", "Sahel"), ("Red Isle", "Rift"), ("Red Isle", "Cape"),
+                  ("Mekong", "Sunda"), ("Sunda", "Borneo"), ("Borneo", "Papua"), ("Papua", "Outback"), ("Sunda", "Outback"), ("Outback", "Tasman"),
+                  ("Sunrise Isles", "Amur"), ("Sunrise Isles", "Yellow River")],
+    "OUT": "atlas.js", "EVEN": True,
+}
 
 
 def rings(folder):
@@ -51,8 +78,11 @@ def mercatorish(lat):  # Miller: a flat map that is not too stretched at the top
 
 def main(source):
     y0, y1 = mercatorish(TOP), mercatorish(BOTTOM)
+    atlas = source == "--atlas"
+    if atlas:  # the same coast as world.js, its land cells as they stand
+        globals().update(ATLAS)
     from_js = source.endswith(".js")
-    edges = [] if from_js else [(p, q) for r in rings(source) for p, q in zip(r, r[1:])]
+    edges = [] if from_js or atlas else [(p, q) for r in rings(source) for p, q in zip(r, r[1:])]
     by_row = {}
     cells = []
     for row in range(ROWS):
@@ -75,7 +105,7 @@ def main(source):
             for dl in (-0.3, 0, 0.3):
                 hits += land(lon + dx * h, lat + dl * (TOP - BOTTOM) / ROWS * 0.9)
         return hits
-    dry = set() if from_js else {(r, c) for r, c, lon, lat in cells if share(r, c, lon, lat) >= 4}
+    dry = set() if from_js else set(read(pathlib.Path(__file__).resolve().parent.parent / "src/games/maps/world.js")) if atlas else {(r, c) for r, c, lon, lat in cells if share(r, c, lon, lat) >= 4}
     spot = {(r, c): (lon, lat) for r, c, lon, lat in cells}
     def near(r, c):
         s = r % 2
@@ -134,7 +164,8 @@ def main(source):
             i = j
         rows.append(out.rstrip("."))
     index = {n: i for i, (n, *_) in enumerate(PROVINCES)}
-    text = "// SPDX-License-Identifier: AGPL-3.0-or-later\n// Made by tools/world.py: our own provinces on a public-domain coast (Natural Earth). Do not edit by hand.\n"
+    made = "python tools/world.py --atlas: the classic size (ruling 176), our own provinces on world.js's coast" if atlas else "tools/world.py: our own provinces on a public-domain coast (Natural Earth)"
+    text = f"// SPDX-License-Identifier: AGPL-3.0-or-later\n// Made by {made}. Do not edit by hand.\n"
     text += f"export const COLS = {COLS}, ROWS = {ROWS};\n"
     import json
     text += "export const LANDS = " + json.dumps(LANDS) + ";\n"
@@ -145,7 +176,7 @@ def main(source):
     text += "// One line a row. A number before a sign repeats it. A dot is sea; ~ marks a sign that is itself a number.\nexport const CELLS = [\n" + "".join(f'  "{r}",\n' for r in rows) + "];\n"
     out = pathlib.Path(__file__).resolve().parent.parent / "src/games/maps"
     out.mkdir(exist_ok=True)
-    (out / "world.js").write_text(text, encoding="utf8", newline="\n")
+    (out / OUT).write_text(text, encoding="utf8", newline="\n")
     print(len(of), "land cells;", "smallest", sorted((len(v), PROVINCES[i][0]) for i, v in keep.items())[:8], "largest", sorted((len(v), PROVINCES[i][0]) for i, v in keep.items())[-5:], len(text), "bytes")
     for r in range(0, ROWS, 2):
         print("".join(letters[of[(r, c)]] if (r, c) in of else " " for c in range(COLS)))
@@ -203,6 +234,18 @@ def tidy(of, near, gap, home):
                 else:
                     del of[k]
     shore = {k for lon, lat in MARKS for m in [home(lon, lat)] for k in [m, *near(*m)]}  # where the lands' names are written stays sea
+    mids, cap = [home(lon, lat) for _, lon, lat, _ in PROVINCES], RATIO * LEAST
+    while EVEN:  # the biggest gives the border cell that sits nearest a smaller neighbour's middle, so borders move and stay smooth
+        size = [len(owned(i)) for i in range(len(PROVINCES))]
+        i = max(range(len(PROVINCES)), key=lambda i: (size[i], -i))
+        if size[i] <= cap:
+            break
+        mine = owned(i)
+        give = sorted((round(gap(k, mids[j]) - gap(k, mids[i]), 3), k, j) for k in mine for j in {of.get(n, i) for n in near(*k)} if j != i and size[j] < cap - 1)
+        move = next(((k, j) for _, k, j in give if len(pieces(mine - {k}, near)) == 1), None)
+        if not move:
+            break
+        of[move[0]] = move[1]
     for i in range(len(PROVINCES)):
         mine = owned(i)
         while len(mine) > RATIO * LEAST:

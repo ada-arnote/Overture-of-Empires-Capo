@@ -16,8 +16,8 @@ const STYLES = ["classic", "custom", "ours"]; // Traditional, Custom with its no
 const start = (seats = 2, style = "ours", seed = "b") => createMatch(banners, { seed, options: { seats, style } });
 /** A bare board in the attack phase: hand out places as [province, seat, strength]. Everything else is neutral, strength 1. */
 function made(list, { seats = 2, style = "ours", ...over } = {}) {
-  const p = structuredClone(start(seats, style).position);
-  Object.assign(p, { owner: p.owner.map(() => NONE), str: p.str.map(() => 1), seat: 0, step: 0, round: 1, phase: "attack", left: 0, took: 0, pend: null, over: null, hands: p.hands.map(() => []), outBy: Array(seats).fill(NONE) });
+  const p = structuredClone(start(seats, style).position), n = b.near.length; // every rule set on the world of 57 (Traditional's own is the atlas)
+  Object.assign(p, { map: "world", owner: Array(n).fill(NONE), str: Array(n).fill(1), seat: 0, step: 0, round: 1, phase: "attack", left: 0, took: 0, pend: null, over: null, hands: p.hands.map(() => []), outBy: Array(seats).fill(NONE) });
   for (const [i, s, n] of list) { p.owner[i] = s; p.str[i] = n; }
   return Object.assign(p, over);
 }
@@ -454,4 +454,31 @@ test("bots beside a clear leader do not pick on a much weaker player; with no le
   assert.equal(leaderOf(level), NONE);
   const m = choose(level, roller("cool level"), "normal");
   assert.deepEqual([m.do, m.to], ["attack", B]);
+});
+
+// ruling 176: Traditional plays the world at the genre's size, on our own atlas; Capo and Custom keep the world of 57.
+test("the atlas: 42 provinces in 6 lands of our own, joined, with crossings only over water and bonuses in the genre's range", async () => {
+  const { readOptions, shelved } = await import("../src/core/match.js");
+  await import("../src/shelf/index.js");
+  const a = boardOf(start(4, "classic").position);
+  assert.equal(a.n, 42);
+  assert.equal(a.lands.length, 6);
+  assert.equal(a.sizes.reduce((x, y) => x + y, 0), 42);
+  assert.ok(Math.min(...a.sizes) >= 4 && Math.max(...a.sizes) <= 12, "a small land and a sprawling one");
+  const pay = a.lands.map((_, k) => bonusOf(a, k));
+  assert.ok(Math.min(...pay) >= 2 && Math.max(...pay) <= 7, `bonuses ${pay}`);
+  assert.equal(new Set(a.names).size, 42, "every name its own");
+  for (const [x, y] of a.links) assert.ok(!a.dry[x].includes(y), `${a.names[x]} and ${a.names[y]} cross water, not land`);
+  const seen = new Set([0]), list = [0];
+  for (let i = 0; i < list.length; i++) for (const m of a.near[list[i]]) if (!seen.has(m)) { seen.add(m); list.push(m); }
+  assert.equal(seen.size, 42, "every province can be reached");
+  for (const style of ["ours", "custom"]) assert.equal(boardOf(start(4, style).position).n, 57, `${style} keeps the world of 57`);
+  // the map option is the same in both versions, so a table set up under 10 reads alike under 11 and moves up onto the atlas
+  const old = shelved("banners", "10");
+  assert.ok(old, "rules 10 is on the shelf");
+  const o = readOptions(old, { style: "classic", seats: 3 });
+  assert.deepEqual(readOptions(banners, o), o);
+  assert.equal(createMatch(old, { seed: "v10", options: o }).position.owner.length, 57, "a game begun under 10 keeps its world");
+  assert.equal(createMatch(banners, { seed: "v10", options: o }).position.owner.length, 42);
+  for (const seats of [2, 3, 4, 5, 6]) { const p = start(seats, "classic").position; assert.equal(p.owner.filter((x) => x === NONE).length, 42 % seats, `${seats} seats: the rest stays neutral`); }
 });
