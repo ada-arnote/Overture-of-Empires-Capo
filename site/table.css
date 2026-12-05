@@ -57,6 +57,18 @@ dialog.panel { background: var(--slate); border-color: var(--edge); box-shadow: 
   --accent: var(--paper-accent); --accent-hi: var(--paper-accent); --accent-wash: rgba(43, 66, 99, .14); --focus: var(--paper-ink); --halo: var(--paper); --danger: #8f2b22;
   background: var(--paper); color: var(--text); border: 1px solid var(--paper-edge); backdrop-filter: none; -webkit-backdrop-filter: none; color-scheme: light;
 }
+/* the look (ruling 166, site/tablelook.js): only in the desktop app, where a game's root is marked data-tablelook and the roles
+   above take the look's colours. These rules carry the look where a colour or a width is written out. The website never has
+   the mark, so nothing here applies there. Never a board, a seat's colour or a hand's size. */
+:root[data-tablelook] :is(.paper, #news, #coach, #hand > *) {
+  --edge: color-mix(in srgb, var(--paper-ink) 60%, transparent); --edge-soft: color-mix(in srgb, var(--paper-ink) 24%, transparent); --raise: color-mix(in srgb, var(--paper-ink) 6%, transparent);
+  --accent-wash: color-mix(in srgb, var(--paper-accent) 14%, transparent); --danger: var(--paper-danger); color-scheme: var(--paper-scheme);
+}
+:root[data-tablelook] :is(.panel, .glass, .seat, #toast) { border-width: var(--bw); border-style: var(--bs) }
+:root[data-tablelook] :is(.main, button.go):not(:disabled, [aria-disabled=true]) { background: var(--accent); border-color: var(--accent-lo); color: var(--on-accent); box-shadow: 0 2px 0 rgba(0, 0, 0, .4) }
+/* compact density: the sheets' spacing and their row buttons (34 px, ruling 167 point 7); main buttons stay full size */
+:root[data-tablelook][data-density="compact"] dialog { --sp-3: 8px; --sp-4: 12px; --sp-5: 16px; --sp-6: 24px }
+:root[data-tablelook][data-density="compact"] dialog .pick button { min-height: var(--row) }
 
 /* ---- 3. components ---- */
 /* buttons: one silver plate a view (.main, Capo's .go), lacquer for the rest (.quiet, .plain), words alone (.text), a mark alone (.icon, .ic) */
