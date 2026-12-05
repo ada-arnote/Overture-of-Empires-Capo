@@ -30,7 +30,11 @@ export const BANDS = ["clean", "costly", "failed"];
 // place names read as places (front.js, events.js, arcs.js, typed.js, names.js).
 // 10: the papers judge an answer two or three turns on, against the trend of the gauges before it, with half its own
 // push expected, so a push that merely held is not a success; each turn keeps the player's gauges (front.js).
-export const RULES = 10;
+// 11: the story keeps a record the AI must obey (ruling 178, the Capo pilot of ruling 172): a death or retirement is
+// a status, kept past forty people as a tombstone, and no AI line changes it; promises from pacts, tribute and two
+// card answers, settled by rule on the day they fall due; a reply's line naming the dead as acting, or telling of
+// war between pact partners with no move proposing it, is left out and listed (people.js, promises.js, turn.js).
+export const RULES = 11;
 
 /** A roll's name: the same name always draws the same number in the same game. */
 export const drawKey = ({ turn, mission, checkpoint = "main", person = "-" }) => `${turn}:${mission}:${checkpoint}:${person}`;

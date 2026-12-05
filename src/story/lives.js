@@ -221,11 +221,11 @@ export function settleLives(g, to, geo) {
     const label = (seatsFor(g).find(([k]) => k === seat)?.[1] || seat).toLowerCase();
     if (roll <= die) {
       leave(g, seat, m, "died", to);
-      remember(g, { name: m.name, role: `the late ${label}`, country: g.player, line: `died in ${year}, aged ${age}` });
+      remember(g, { name: m.name, role: `the late ${label}`, country: g.player, line: `died in ${year}, aged ${age}`, status: "dead" });
       lines.push({ ok: true, country: g.player, text: `${m.name}: your ${label} dies, aged ${age}; the seat is empty`, court: ["died", m.name, label, age], fact: ["died", m.name, label] });
     } else if (age >= LIFE.retire && roll <= die + retire) {
       leave(g, seat, m, "retired", to);
-      remember(g, { name: m.name, role: `former ${label}`, country: g.player, line: `retired in ${year}, aged ${age}` });
+      remember(g, { name: m.name, role: `former ${label}`, country: g.player, line: `retired in ${year}, aged ${age}`, status: "retired" });
       lines.push({ ok: true, country: g.player, text: `${m.name}: your ${label} retires, aged ${age}; the seat is empty`, court: ["retired", m.name, label, age], fact: ["retired", m.name, label] });
     }
   }

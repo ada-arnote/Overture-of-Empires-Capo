@@ -7,9 +7,15 @@
 // recent mention. Forty are held; past that the one mentioned longest ago, and not pinned, is forgotten.
 // Threads: a reply may open or move up to two (THREAD lines, optional). Six stay open. A thread nobody touches for
 // twelve turns closes by rule, and its closing goes into the chronicle like any other thing the rules decided.
+// Story rules 11 (ruling 178): a death or a retirement is a status the rules write (lives.js), never only a role. A
+// PERSON line cannot change a dead or retired person, and past forty the dead and retired are kept as tombstones
+// (name, status, role, country, line), four hundred at most, so a dead name stays dead. A reply's line that names
+// one of them as acting or speaking, with none of the words of memory beside the name, is left out (deadIn).
 
 export const PEOPLE = { sent: 12, held: 40, line: 120, reply: 2 };
 export const THREADS = { open: 6, rest: 12, reply: 2 };
+export const TOMBS = 400;
+export const GONE = ["dead", "retired"];
 const clip = (s, n) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 3).trimEnd()}...` : t; };
 const low = (s) => String(s || "").toLowerCase();
 const same = (a, b) => low(a) === low(b);
@@ -47,6 +53,46 @@ export function pin(g, name, on = true) {
   return "";
 }
 
+const gone = (p) => GONE.includes(p?.status);
+/** The dead and retired the game remembers: those still held, then the tombstones. */
+export const goneOf = (g) => [...(g.people || []).filter(gone), ...(g.tombs || [])];
+/** Whether a name is of someone dead or retired: a PERSON line cannot change them. */
+export const isGone = (g, name) => goneOf(g).some((p) => same(p.name, name));
+/** Past forty held, the one mentioned longest ago and not pinned leaves the list; the dead and retired become tombstones. */
+export function trimPeople(g) {
+  g.people ||= [];
+  while (g.people.length > PEOPLE.held) {
+    const loose = g.people.filter((p) => !p.pin).sort((a, b) => a.seen - b.seen)[0];
+    if (!loose) break;
+    forget(g, loose);
+  }
+}
+/** Take someone off the list (by rule, or the player's Forget): the dead and retired stay as tombstones. */
+export function forget(g, p) {
+  g.people = (g.people || []).filter((x) => x !== p);
+  if (gone(p) && !(g.tombs || []).some((t) => same(t.name, p.name))) g.tombs = [...(g.tombs || []), { name: p.name, status: p.status, role: p.role || "", country: p.country || "", line: p.line || "" }].slice(-TOMBS);
+}
+
+// the words beside a dead or retired name that make the line one of memory, not of deeds (ruling 172, check 2)
+const MEMORY = /\b(late|died|dies|dead|death|funeral|memory|memorial|grave|former|formerly|retired|retirement|mourn\w*|buried|burial|obituar\w*|posthumous\w*|remembered|in memoriam)\b/i;
+/**
+ * Why a line names a dead or retired person as acting or speaking, or "" when it does not. A full name always counts;
+ * a surname alone counts only when no living person the game holds (or sits on the council) shares it.
+ */
+export function deadIn(g, text) {
+  const t = low(text), dead = goneOf(g);
+  if (!dead.length || MEMORY.test(t)) return "";
+  const living = [...(g.people || []).filter((p) => !gone(p)).map((p) => p.name), ...Object.values(g.council?.seats || {}).filter(Boolean).map((m) => m.name)];
+  const lastOf = (n) => low(n).split(" ").pop();
+  for (const p of dead) {
+    const shared = living.some((n) => !same(n, p.name) && lastOf(n) === lastOf(p.name));
+    if (!(t.includes(low(p.name)) || (!shared && named(t, p.name)))) continue;
+    const when = String(p.line || "").match(/\b(died|retired) in (\d{4})/);
+    return `it names ${p.name}, who ${p.status === "dead" ? "has died" : "has retired"}${when ? ` (${when[1]} in ${when[2]})` : ""}`;
+  }
+  return "";
+}
+
 /**
  * After a turn: mark who was mentioned, and take in up to two people the reply named (new, or new word on someone
  * held). entry is the turn's log entry; named is the reply's PERSON lines as read: [{name, role, country, line}].
@@ -55,15 +101,12 @@ export function notePeople(g, entry, reply = []) {
   const text = kept(g, entry), list = (g.people ||= []);
   for (const p of list) if (named(text, p.name)) p.seen = entry.turn;
   for (const n of reply.slice(0, PEOPLE.reply)) {
+    if (isGone(g, n.name)) continue; // rules 11: nothing an AI writes changes the dead or retired
     const old = list.find((p) => same(p.name, n.name));
     if (old) Object.assign(old, { role: n.role || old.role, country: n.country || old.country, line: n.line || old.line, seen: entry.turn });
     else list.push({ name: n.name, role: n.role, country: n.country, line: n.line, first: entry.turn, seen: entry.turn });
   }
-  while (list.length > PEOPLE.held) {
-    const loose = list.filter((p) => !p.pin).sort((a, b) => a.seen - b.seen)[0];
-    if (!loose) break;
-    list.splice(list.indexOf(loose), 1);
-  }
+  trimPeople(g);
 }
 
 /**
@@ -91,11 +134,16 @@ export function noteThreads(g, entry, reply = []) {
 /** Open threads as prompt lines, the most recently touched first: at most six. */
 export const threadLines = (g) => (g.threads || []).slice().sort((a, b) => b.t - a.t).slice(0, THREADS.open).map((th) => `- ${th.title}: ${th.state} (open since turn ${th.t0})`);
 
+// a status from a save; a game saved under rules 10 or before told it only in the role, which is read once here
+const statusOf = (p) => { const st = GONE.includes(p.status) ? p.status : /^the late /i.test(p.role || "") ? "dead" : /^former /i.test(p.role || "") ? "retired" : ""; return st ? { status: st } : {}; };
+
 /** People and threads from a save: only well-formed ones, clipped. known(code) answers for the map. */
 export function keepMemory(s, known) {
   const str = (v, n) => clip(typeof v === "string" ? v : "", n), int = (v) => (Number.isInteger(v) && v > 0 ? v : 1), list = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === "object");
   return {
-    people: list(s.people).filter((p) => str(p.name, 60)).slice(-PEOPLE.held).map((p) => ({ name: str(p.name, 60), role: str(p.role, 40), country: known(p.country) ? p.country : "", line: str(p.line, 100), first: int(p.first), seen: int(p.seen), ...(p.pin ? { pin: true } : {}) })),
+    people: list(s.people).filter((p) => str(p.name, 60)).slice(-PEOPLE.held).map((p) => ({ name: str(p.name, 60), role: str(p.role, 40), country: known(p.country) ? p.country : "", line: str(p.line, 100), first: int(p.first), seen: int(p.seen), ...(p.pin ? { pin: true } : {}), ...statusOf(p) })),
+    // tombstones only when the save has the field, so a save without them reads back as it was
+    ...(s.tombs !== undefined ? { tombs: list(s.tombs).filter((p) => str(p.name, 60) && GONE.includes(p.status)).slice(-TOMBS).map((p) => ({ name: str(p.name, 60), status: p.status, role: str(p.role, 40), country: known(p.country) ? p.country : "", line: str(p.line, 100) })) } : {}),
     threads: list(s.threads).filter((x) => str(x.title, 60)).slice(-THREADS.open).map((x) => ({ title: str(x.title, 60), state: str(x.state, 100), t0: int(x.t0), t: int(x.t) })),
   };
 }

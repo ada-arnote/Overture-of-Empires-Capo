@@ -32,6 +32,7 @@ import { atWar, treatiesOf, turnKey, warsOf } from "./worldrules.js";
 import { beside } from "./pressure.js";
 import { fillProse, nameFor, placeName, townName } from "./names.js";
 import { seatsFor } from "./talk.js";
+import { trimPeople } from "./people.js";
 import { demandAnswer, addMonths } from "./crisis.js";
 // rules version 8: more cards (deckcards.js), more ways to tell the first ones (decktexts.js), storylines (arcs.js)
 import { MORE_CARDS } from "./deckcards.js";
@@ -507,9 +508,11 @@ export function leave(g, seat, m, why, date) {
 /** Someone the rules named, remembered as the AI's people are (people.js): forty at most, the oldest unpinned go. */
 export function remember(g, p) {
   const list = (g.people ||= []), old = list.find((x) => x.name === p.name);
-  if (old) Object.assign(old, { role: p.role || old.role, line: p.line || old.line, seen: g.turn });
-  else list.push({ name: p.name, role: p.role || "", country: p.country || "", line: String(p.line || "").slice(0, 100), first: g.turn, seen: g.turn });
-  while (list.length > 40) { const loose = list.filter((x) => !x.pin).sort((a, b) => a.seen - b.seen)[0]; if (!loose) break; list.splice(list.indexOf(loose), 1); }
+  // rules 11: a death or a retirement is a status the rules write, not only words in the role (people.js)
+  if (old && old.status && !p.status) old.seen = g.turn; // a dead or retired name stays as it was
+  else if (old) Object.assign(old, { role: p.role || old.role, line: p.line || old.line, seen: g.turn, ...(p.status ? { status: p.status } : {}) });
+  else list.push({ name: p.name, role: p.role || "", country: p.country || "", line: String(p.line || "").slice(0, 100), first: g.turn, seen: g.turn, ...(p.status ? { status: p.status } : {}) });
+  trimPeople(g);
 }
 
 /**
