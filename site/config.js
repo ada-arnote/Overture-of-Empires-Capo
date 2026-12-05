@@ -3,7 +3,7 @@
 export const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
 // Where the games can be opened. Links made from a page opened as a file use it.
 export const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
-export const VERSION = "0.13.0";
+export const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
 export const BUILD = "dev";
