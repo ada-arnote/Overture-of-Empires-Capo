@@ -4,6 +4,8 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- **Capo with no AI: council quotes that follow the advice, and a fuller rule chat (plan 2.5; words only, story rules 11 unchanged).** A councillor's quoted line now follows the kind of choice they back (act, wait, spend, save, give way, stand firm, fight or make peace), in their own voice, with a torn line when they are unsure: no more "Waiting has never won anything" from someone backing the quiet choice. Asked a question in your own words, one for a war speaks to fighting and one against it to peace. With no AI, a country in a chat now answers a request to join your war or send troops (from its pledge and how the war began), a request for aid, a question about a third country, praise, insults, apologies, a question about its aims and a request for news, each from the facts. A first era voice (`src/story/voice.js`: words, news sources and forbidden words for the ancient, medieval, early, industrial, modern and invented worlds) is in place for phase 2, not yet read by the game.
+
 ## v0.14.0 (2026-12-04): the originals' own games in Traditional, the Ages on a clock, and an Inch of Ink you can read
 
 Play Grain and Glass on corners and edges, Brass and Banners on a world of 42 provinces, the Margins of Trust land game and An Inch of Ink's plain game in Traditional; race the Ages on a clock in An Inch of Ink and read its map at a glance; and meet the originals' own words under the Traditional skin.
