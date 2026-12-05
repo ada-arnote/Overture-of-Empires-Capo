@@ -24,7 +24,7 @@ import { FIRST, KINDS, PRESETS, checkSetting, madeWorld, settingScenario, staged
 import { loadWorld, ownerColour, unpackWorld, worldMap } from "./worldmap.js";
 // 3D hook: what stands on the lit map
 import { mapPieces } from "./mappieces.js";
-import { aiPanel, ask, connectBox, connected, loadRoute, onHeld, waitBox, watch } from "./ai.js";
+import { aiPanel, ask, connectBox, connected, loadRoute, onHeld, promptLimit, waitBox, watch } from "./ai.js";
 // airun hook: this game's AI log, each call counted and how it went (site/airun.js); never a prompt or a key
 import { airunHost, logCalls, logRules } from "./airun.js";
 import { MENDS } from "../src/story/airun.js";
@@ -961,7 +961,7 @@ function advance() {
   const to = jumpFrom(state.date, jump);
   const g = geo();
   const auto = jump.key === "auto";
-  pending = { prompt: worldPrompt(state, { name, neighbours: landNeighbours, across: seaNeighbours, size: (c) => held(c).length, geo: g, places: placesFor(state, g, [...world.provinces.keys()]), talk: talkLines(state, { name }), disputes: disputeLines() }, acts, to, auto), to, auto, actions: acts };
+  pending = { prompt: worldPrompt(state, { name, neighbours: landNeighbours, across: seaNeighbours, size: (c) => held(c).length, geo: g, places: placesFor(state, g, [...world.provinces.keys()]), talk: talkLines(state, { name }), disputes: disputeLines(), limit: promptLimit(route) }, acts, to, auto), to, auto, actions: acts };
   // with no AI, Advance moves the world by the rules at once, the first time too (beta-1 review M15: one press, no question)
   if (!connected(route)) return rulesOnly();
   open("actions");
@@ -990,7 +990,10 @@ function finish(text) {
   const calls = Array.isArray(pending.tried) ? pending.tried : null, end = (outcome, why) => { if (calls) { logCalls("turn", calls, { outcome, why }); pending.tried = true; } };
   if (!r.matched) { end("failed", MENDS.unmatched); pending.error = `That reply is not for this turn: it must start with TURN: ${turnCode(state)}.`; open("actions"); return; }
   if (!r.events.length) { end("failed", MENDS.noevents); pending.error = `No event could be read${r.dropped.length ? `: ${r.dropped.slice(0, 3).join("; ")}` : ""}.`; open("actions"); return; }
-  end(r.dropped.length ? "repaired" : "ok", r.dropped.length ? [MENDS.dropped(r.dropped.length), ...(r.left?.dead ? [MENDS.dead(r.left.dead)] : []), ...(r.left?.pact ? [MENDS.pact(r.left.pact)] : [])] : "");
+  { // p98 hook: the trim and the states check join the reasons
+    const why = [...(r.dropped.length ? [MENDS.dropped(r.dropped.length)] : []), ...(r.left?.dead ? [MENDS.dead(r.left.dead)] : []), ...(r.left?.pact ? [MENDS.pact(r.left.pact)] : []), ...(r.left?.states ? [MENDS.states(r.left.states)] : []), ...(r.trim ? [MENDS.trimmed(r.trim.lines)] : [])];
+    end(r.dropped.length ? "repaired" : "ok", why.length ? why : "");
+  }
   // moves the AI wrote for the player's country, beyond the orders given by card, are shown for a tick first
   const list = reviewMoves(state, r.moves, pending.actions, geo()).filter((x) => !x.card);
   if (list.length) { pending.review = { r, list }; pending.error = ""; open("actions"); return; }
