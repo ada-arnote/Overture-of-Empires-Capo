@@ -14,8 +14,9 @@
 // A country with every province held gives in at once: each country holding its land makes peace with it and keeps
 // held land up to 100.
 // The rules' own ask (a rival's, and the forced peace's): held land, dearest first, up to the score; else white peace.
-import { weariness, WAR, endWar } from "./war.js";
-import { startOwner } from "./allies.js";
+import { weariness, WAR, endWar } from "./weary.js";
+// no import of war.js or allies.js: war.js imports this file (tools/bundle.mjs takes no loop of imports)
+const startOwner = (g, geo, id) => g.start?.[id] || g.base?.[id] || geo?.place?.(id)?.country;
 
 export const TERMS = { white: 0, tribute: 10, cut: 10, free: 15, base: 2, capital: 10, most: 100, step: 10 };
 const KINDS = ["white", "keep", "back", "tribute", "cut", "free"];

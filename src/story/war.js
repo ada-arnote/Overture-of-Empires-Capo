@@ -18,6 +18,9 @@
 // less one once it has lost a third of the land it began the game with, plus one once it has gained a third. Still
 // 1 to 10, and shown with its parts.
 import { monthsApart, relate } from "./relations.js";
+// the war's clock lives in weary.js, so terms.js can read it without a loop of imports (tools/bundle.mjs needs none)
+import { WAR, endWar, weariness } from "./weary.js";
+export { WAR, endWar, weariness } from "./weary.js";
 import { forcedPeace, makePeace, priceOf, ruleTerms, termsWords, warScore } from "./terms.js";
 
 // Invented numbers for a fiction, from 1 to 10. Countries not listed get 2, or 3 if they hold twelve provinces or more.
@@ -31,7 +34,6 @@ export const MIGHT = {
 // the Game Master may set a country's might; otherwise the table, then size
 export const mightOf = (geo, c) => geo.might?.(c) ?? MIGHT[c] ?? (geo.holds(c) >= 12 ? 3 : 2);
 
-export const WAR = { step: 6, lost: 2, slow: 3, lead: 3, need: 4, most: 6, truce: 24 };
 // The map a game was last played on, so the turn's end (settleWars, called by turn.js with names only) can name land and
 // count capitals. Set by worldrules.js applyMoves; never saved.
 const GEO = new WeakMap();
@@ -45,11 +47,6 @@ const foes = (g, c) => g.wars.filter((w) => w.pair.split("|").includes(c)).map((
 /** Count one province taken in a war, for the war's score. */
 export function countTaken(g, by, from) { const w = warOf(g, by, from); if (w) w.took = { ...(w.took || {}), [by]: took(w, by) + 1 }; }
 
-/** How weary `c` is of its war with `foe` on a date: 0 to 6. */
-export function weariness(g, c, foe, date = g.date) {
-  const w = warOf(g, c, foe);
-  return w ? Math.min(WAR.most, Math.floor(monthsApart(w.since, date) / WAR.step) + Math.floor(took(w, foe) / WAR.lost)) : 0;
-}
 /** A country's weariness: that of the war that has worn it most. */
 export const wearyOf = (g, c, date = g.date) => Math.max(0, ...foes(g, c).map((f) => weariness(g, c, f, date)));
 
@@ -129,14 +126,6 @@ export function truceUntil(g, a, b) {
   const at = g.truce?.[pair(a, b)];
   if (!at || monthsApart(at, g.date) >= WAR.truce) return "";
   return `${String(Number(at.slice(0, 4)) + WAR.truce / 12).padStart(4, "0")}${at.slice(4, 7)}`;
-}
-
-/** End a war on a date: held land between them goes home (terms.js makePeace moves what the terms name first), a truce begins, and a peace offer between them is spent. */
-export function endWar(g, a, b, date = g.date) {
-  for (const [id, h] of Object.entries(g.held || {})) if ([a, b].includes(h.by) && [a, b].includes(h.of)) delete g.held[id];
-  g.wars = g.wars.filter((w) => w.pair !== pair(a, b));
-  g.truce = { ...(g.truce || {}), [pair(a, b)]: date };
-  g.offers = (g.offers || []).filter((o) => !(o.kind === "peace" && [a, b].includes(o.from) && [a, b].includes(g.player)));
 }
 
 /**
