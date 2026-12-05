@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Goals with real pressure, for story rules 14 (ruling 182 (5) and (6); plan capo-improve.md 1.4). Groundwork only:
-// data and pure functions, read by nothing yet. A standing among nations counted each year from what the rules
+// Goals with real pressure, for story rules 14 (ruling 182 (5) and (6); plan capo-improve.md 1.4). Data and pure
+// functions, read by nothing yet. A standing among nations counted each year from what the rules
 // already keep; an age with a reckoning at its end; ambitions that must be held, never met inside three years, with
 // three grades; a world that leans on a leader; and a government that falls after two years rejected.
 
@@ -56,3 +56,56 @@ export const FALL = { years: 2, rejected: 0 };
 export const falls = (yearEnds, on = true) => on && yearEnds.length >= FALL.years && yearEnds.slice(-FALL.years).every((m) => m <= FALL.rejected);
 /** What a fall means by mode: a leader loses office and plays on as a citizen; a nation's council is replaced, its ambition failed and a year's income lost. */
 export const fallOf = (mode) => (mode === "leader" ? { citizen: true } : mode === "nation" ? { council: "replaced", ambition: "failed", income: -1 } : null);
+
+// ---- the designs completed (phase 2): months, the year's table, the age, holding an ambition, the fall ----
+
+/** A day as a whole month count (year * 12 + month - 1), the unit holdState counts in. Works before the year 1000. */
+export const monthOf = (iso) => { const [y, m] = iso.split("-").map(Number); return y * 12 + m - 1; };
+
+/**
+ * The year's standing for every country: {totals: {code: n}, table: [[code, n, rank]], parts: {code: parts}}. counts:
+ * {code: what standing() reads}. Counted once a year, at the year's end, after the treasury's sum.
+ */
+export function yearStanding(counts) {
+  const each = Object.fromEntries(Object.entries(counts).map(([c, v]) => [c, standing(v)]));
+  const totals = Object.fromEntries(Object.entries(each).map(([c, s]) => [c, s.total]));
+  return { totals, table: ranks(totals), parts: Object.fromEntries(Object.entries(each).map(([c, s]) => [c, s.parts])) };
+}
+/** A country's place in the year's table: {rank, of, total}, or null when it is not in it. */
+export const rankOf = (table, code) => { const row = table.find(([c]) => c === code); return row ? { rank: row[2], of: table.length, total: row[1] } : null; };
+/** The top bar's words: "Ranked 3 of 41 among nations". */
+export const rankWords = (r) => (r ? `Ranked ${r.rank} of ${r.of} among nations` : "");
+
+/**
+ * Where the age stands: {end, over, left (whole years to its end, 0 once over), words, reckon}. Past its end the
+ * game plays on; reckon is true only on the turn that crosses it (first: the day that turn began), for the reckoning.
+ */
+export function ageState(start, years, now, first = now) {
+  const end = ageEnd(start, years);
+  if (!end) return { end: null, over: false, left: null, words: "The age has no end", reckon: false };
+  const over = now >= end, left = over ? 0 : Math.floor((monthOf(end) - monthOf(now)) / 12);
+  return { end, over, left, words: over ? `The age ended in ${end.slice(0, 4)}; the game plays on` : `The age ends in ${end.slice(0, 4)}, ${left} year${left === 1 ? "" : "s"} from now`, reckon: over && first < end };
+}
+
+/**
+ * One month of a held ambition: the month its need was first reached and has held since. stands: whether it stands
+ * at its need this month. Returns the new value of `at` for holdState: kept while it stands, set when it first does,
+ * cleared (null) the month it slips.
+ */
+export const holdStep = (at, stands, now) => (stands ? (at === null || at === undefined ? now : at) : null);
+
+// the fall: a setting turns it off (settings.js, in rules 14); on unless the player says otherwise
+export const FALL_SETTING = { key: "fall", on: true };
+/** The mandate's record at the year's end: the last two steps, oldest first. */
+export const mandateYear = (record, step) => [...(record || []), step].slice(-FALL.years);
+/**
+ * Whether the government falls at this year's end, and what follows: {falls, why, then}. record: mandateYear's;
+ * on: the setting; mode: "nation", "leader" or "citizen" (a citizen holds no office to lose).
+ */
+export function fallCheck(record, on = FALL_SETTING.on, mode = "nation") {
+  const then = fallOf(mode);
+  if (!then || !falls(record, on)) return { falls: false, why: on ? "" : "the fall of governments is turned off", then: null };
+  return { falls: true, why: `the mandate stood at rejected at the end of ${FALL.years} years running`, then };
+}
+/** The receipt's line for a fall. */
+export const fallLine = (name, mode) => (mode === "leader" ? `${name}: the government falls; you leave office and go on as a citizen` : `${name}: the government falls; a new council takes its seats, the ambition is failed and a year's income is lost`);
