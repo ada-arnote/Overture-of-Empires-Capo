@@ -69,8 +69,8 @@ test("the same seed draws the same cards and the same answers, turn after turn; 
   assert.notDeepEqual(cards(ta), cards(tc), "another seed, other cards");
   assert.ok(cards(ta).filter((x) => x.startsWith("open")).length >= 6, `cards come often enough: ${cards(ta)}`);
   assert.ok(ta[0].receipt.some((r) => r.event?.how === "open"), "a card opens at the end of the first turn");
-  // a card rests: none comes twice within its rest
-  for (const [id, t] of a.cards) assert.ok(!a.cards.some(([id2, t2]) => id2 === id && t2 > t && t2 - t < EVENT.rest), id);
+  // a card rests: none comes twice within its rest, counted in months (story rules 12)
+  for (const [id, t, m] of a.cards) assert.ok(Number.isInteger(m) && !a.cards.some(([id2, t2, m2]) => id2 === id && t2 > t && m2 - m < EVENT.rest), id);
   // the front page is the same every time it is read
   assert.deepEqual(frontPage(a, a.log[3], geoOf(a)), frontPage(b, b.log[3], geoOf(b)));
 });
