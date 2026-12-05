@@ -9,6 +9,7 @@ export const NEWS = {
   date: "4 December 2026",
   title: "Play live by room code, dice you can check, and the Island Fable's original numbers",
   lines: [
+    "Traditional words and looks for everyone, for testing: every visitor can now pick the Traditional skin under Words and look, which uses the original games' own words for pieces, cards and phases, with the \"inspired by\" line beside each game.",
     "Play live by room code, on the website (ruling 179): the table pages now reach our own room server, so Link play offers Play live by room code: one of you makes a room and gets a six-letter code, the other types it under \"Or join your friend's room\".",
     "Live rooms play through: two fixes found by running the room end to end against the worker under wrangler dev.",
     "An Inch of Ink says what the bots get (rulings 169 and 171; display only, rules 13 unchanged): the Rivals choice and the live invitation say the tier's handicaps: how fast the bots grow against you, how strong you look to them, how long they leave you alone, how many may attack you at once, and the leader they band against until Age III.",
