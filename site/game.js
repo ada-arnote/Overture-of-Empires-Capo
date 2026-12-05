@@ -24,7 +24,7 @@ import { FIRST, KINDS, PRESETS, checkSetting, madeWorld, settingScenario, staged
 import { loadWorld, ownerColour, unpackWorld, worldMap } from "./worldmap.js";
 // 3D hook: what stands on the lit map
 import { mapPieces } from "./mappieces.js";
-import { aiPanel, ask, connectBox, connected, loadRoute, onHeld, promptLimit, waitBox, watch } from "./ai.js";
+import { aiPanel, allowance, ask, connectBox, connected, loadRoute, onHeld, promptLimit, waitBox, watch } from "./ai.js";
 // airun hook: this game's AI log, each call counted and how it went (site/airun.js); never a prompt or a key
 import { airunHost, logCalls, logRules } from "./airun.js";
 import { MENDS } from "../src/story/airun.js";
@@ -75,6 +75,8 @@ import { startTableLook } from "./tablelook.js";
 // screen hook (capo-improve.md 4 and 1.1): "Needs your answer", the card's line, the map held while hidden, "Who would come" (site/capostage.js)
 import { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount, stageLine, whoWouldCome } from "./capostage.js";
 import { callAnswer as rulesCall } from "../src/story/allies.js";
+// sheets hook (capo-improve.md 1.2 and 2.6, rulings 180 and 183 (2)): the war sheet, the peace table, the AI desk's estimate and recording switch
+import { POSTURES, answerLine, canTake, estimate, peaceTable, recording, scoreLine, standIn, warSheet as warSheetOf, weightLine } from "./caposheets.js";
 import { cardOf as eventCardOf, fillCard } from "../src/story/events.js";
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } from "../src/story/branches.js";
@@ -87,6 +89,17 @@ startTableLook({ bridge, skin: () => false });
 // "../src/story/allies.js" and set ALLIES = { callAnswer }. Until then each partner reads "Not called", as the rules stand.
 // A war not yet declared is the player's to declare (ruling 181 (9): a defence treaty never covers it); a war on already keeps its own declarer.
 const ALLIES = { callAnswer: (g, G, me, partner, enemy) => rulesCall(g, G, me, partner, enemy, warNow(g, me, enemy) ? {} : { by: me }) };
+// story rules 13 hook (lane A, src/story/fronts.js and terms.js; docs/plans/rules13-api.md): the war sheet and the peace table read
+// the rules through RULES13, whose shape is written at the top of site/caposheets.js. At merge: build it from lane A's exports,
+// with ready: true. Until then standIn() is story rules 12: fronts found from the map, the generals place the army, no war score,
+// and the one term "each keeps the land it holds", answered by peaceAnswer.
+const RULES13 = standIn(peaceAnswer);
+// AI hook (lane D, site/ai.js, site/prices.json, recording): the price row of the route in hand, what this game has spent, and the
+// recorder. At merge: priceRow(route) -> a site/prices.json row or null; spent(game) -> { cost, turns }; record({ kind, prompt,
+// reply, game }) writes to the player's own data folder. Until then no price is known and the switch says it is not yet wired.
+const AIDESK = { priceRow: () => null, spent: () => ({ cost: 0, turns: 0 }), record: null };
+// motion hook (lane E, site/capomotion.js): a front shown on the map when picked on the war sheet. At merge: front(id, sides).
+const MOTION = { front: () => {} };
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text, on, cls = "plain") => { const b = el("button", text, cls); b.type = "button"; b.onclick = on; return b; };
@@ -739,6 +752,7 @@ function play() {
   stage();
   $("top").hidden = false; $("dock").hidden = false;
   if (state.told) setTimeout(() => state?.told && toast(noteOf(state)), 3600); // features hook: a converted game says so
+  dealColours(); // sheets hook: the deal round the scenario's, the player's and founded countries' own colours
   map.redraw(); showCountry(state.player);
   topBar(); dock(); legend();
 }
@@ -765,7 +779,12 @@ function topBar() {
   const amb = ambitionChip(X); /* keyless hook: the ambition and how far along */
   if (amb.classList.contains("ask")) amb.onclick = toAmbition; // straight to the choices
   const asks = button("", () => open(sheet === "actions" ? null : "actions"), "plain needs"); // screen hook: how many matters wait, on the band
-  top.replaceChildren(who, amb, asks, el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
+  // sheets hook: the war sheet from the band while the player is at war, and the recording switch says so while it is on (ruling 183 (2))
+  const foes = state.mode === "citizen" ? [] : warsOf(state, state.player), war = foes.length ? button(`At war: ${foes.length === 1 ? name(foes[0]) : `${foes.length} wars`}`, () => open(sheet === "war" ? null : "war"), "plain atwar") : null;
+  if (war) { war.setAttribute("aria-expanded", String(sheet === "war")); war.title = "The war sheet: fronts, held land, the war score and the peace table"; }
+  const rec = recordOn() ? el("span", "Recording", "mode recording") : null;
+  if (rec) rec.title = recording(true).line;
+  top.replaceChildren(who, amb, asks, ...(war ? [war] : []), ...(rec ? [rec] : []),el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
   markNeeds();
 }
 
@@ -831,7 +850,7 @@ function open(which) {
   if (which === "ledger" && state.seen !== state.turn) { state.seen = state.turn; save(); dock(); }
   if (was !== which) note({ ledger: "ledger", chats: "chats", advisors: "advisers" }[which]); // session log hook
   box.replaceChildren();
-  ({ actions, chats, ledger, advisors, master, game: gameSheet, shelf: shelfSheet, ...moreSheets(X) }[which])(box); // shelf hook: shelfSheet // features hook: the country sheet and the scene
+  ({ actions, chats, ledger, advisors, master, game: gameSheet, shelf: shelfSheet, war: warSheet, ...moreSheets(X) }[which])(box); // sheets hook: war // shelf hook: shelfSheet // features hook: the country sheet and the scene
   if (which === "actions") { box.prepend(...notices(X), ...eventNotice(X), ...pressNotices(X)); for (const b of box.querySelectorAll("button")) if (b.textContent === "Choose an ambition") b.onclick = toAmbition; } // features hook: a converted game's note, a demand on you, the ambition nudge; keyless hook: a border incident, a call to arms
   if (which === "actions" && state.owed && (!state.event || Number.isInteger(state.event.pick))) { // cards hook (lane B, story rules 12): a turn of several months may owe a second card, offered once the first is answered
     const owed = eventNotice({ ...X, g: () => ({ ...state, event: state.owed }) }), first = box.querySelector(".eventcard");
@@ -898,9 +917,53 @@ function actions(box) {
   const heard = (state.typed || []).filter((x) => x.turn === state.turn), understood = el("ul", undefined, "list");
   understood.append(...heard.map((x) => { const li = el("li"); li.append(el("span", `"${x.text}": ${x.said}`)); return li; }));
   box.append(el("h2", "Actions"), ...(state.offers.length ? [el("h3", "Offers to you"), offers] : []), lead, ...(list.children.length ? [list] : ai ? [list] : []), input, ...(heard.length && !ai ? [el("h3", "What the rules made of your words"), understood] : []), go, ...(hints.children.length ? [el("h3", "Suggested, with the rules' answer"), hints] : []), ...(ai ? [el("h3", "Ideas"), ideas] : []));
+  if (ai && !pending) box.append(estimatePart()); // sheets hook: the price before the turn (capo-improve.md 2.6)
   if (pending) box.append(pending.review ? reviewBox() : turnBox());
   // after an AI fails, the rules-only turn waits here
   if (pending && !pending.review && !calling && connected(route)) { const r = el("div", undefined, "row"); r.append(button("Advance by the rules alone", rulesOnly)); box.append(r); }
+}
+
+// ---- sheets hook: the AI desk's estimate before a turn, and the recording switch (capo-improve.md 2.6, ruling 183 (2)) ----
+const RECORD = "capo-record-1";
+const recordOn = () => { if (!AIDESK.record) return false; try { return localStorage.getItem(RECORD) === "1"; } catch { return false; } }; // never "on" with nothing to write
+function setRecord(on) { try { if (on) localStorage.setItem(RECORD, "1"); else localStorage.removeItem(RECORD); } catch { /* this visit only */ } topBar(); }
+/** "This turn: about 6,200 tokens in, up to 1,800 out; about $0.03.", the game so far, and the date of the price. */
+function estimatePart() {
+  let e = null;
+  try { const acts = state.actions || []; e = estimate({ prompt: turnPrompt(acts, jumpFrom(state.date, jump), jump.key === "auto"), outMax: allowance(route, "turn"), row: AIDESK.priceRow(route), spent: AIDESK.spent(state), today: new Date().toISOString().slice(0, 10) }); } catch { return el("p", "This turn: no estimate could be made.", "note estimate"); }
+  const p = el("div", undefined, "estimate");
+  p.append(el("p", e.line, "note"), ...(e.game ? [el("p", e.game, "note")] : []), ...(e.note ? [el("p", e.note, e.stale ? "warn" : "note")] : []), ...(recordOn() ? [el("p", recording(true).line, "warn recording")] : []));
+  return p;
+}
+/** The AI desk's own part in the Game menu: the estimate, and the switch, off by default. */
+function deskPart() {
+  const box = el("div", undefined, "deskpart"), r = recording(recordOn()), l = el("label", undefined, "row"), c = Object.assign(el("input"), { type: "checkbox", checked: r.on });
+  c.disabled = !AIDESK.record; c.onchange = () => { setRecord(c.checked); open("game"); };
+  l.append(c, ` ${r.label}`);
+  box.append(el("h3", "The AI desk"), ...(connected(route) && state ? [estimatePart()] : [el("p", "With an AI connected, each turn shows its likely size and price here and under Actions before you advance.", "note")]), l,
+    el("p", r.on ? r.line : `Off. When on, the prompts sent and the replies read are kept in your own data folder, for you to look over. Nothing is sent anywhere else.${AIDESK.record ? "" : " (Not yet wired in this build: nothing is written.)"}`, r.on ? "warn" : "note"));
+  return box;
+}
+
+// ---- sheets hook: the map's dealt colours (capo-improve.md 3.3) round the game's own, and "Deal the colours again" ----
+// A game begun under rules older than 12 keeps the old colours by code until its player deals them; the choice is kept by game.
+const COLOURS = "capo-colours-1";
+const oldColours = () => { try { return JSON.parse(localStorage.getItem(COLOURS) || "{}") || {}; } catch { return {}; } };
+function keepColours(seed, old) { const o = oldColours(); o[seed] = old ? 1 : 0; try { localStorage.setItem(COLOURS, JSON.stringify(o)); } catch { /* this visit only */ } } // 0: dealt by the player's choice, never marked old again
+/** The colours that are a game's own: a scenario's lands, the player's own country, and countries founded in play. */
+function ownColours(g = state || scen()) {
+  const out = {};
+  for (const [c, l] of Object.entries(g?.alt?.lands || {})) if (l?.colour) out[c] = l.colour;
+  for (const [c, l] of Object.entries(g?.lands || {})) if (l?.colour) out[c] = l.colour;
+  const me = g?.custom || custom(); if (me?.code && me.colour) out[me.code] = me.colour;
+  return out;
+}
+const dealColours = () => map?.deal(state && oldColours()[state.seed] ? false : ownColours());
+function coloursPart() {
+  const box = el("div"), row = el("div", undefined, "row"), old = !!oldColours()[state.seed];
+  row.append(button("Deal the colours again", () => { keepColours(state.seed, false); dealColours(); toast("The colours are dealt again: neighbours never share one, and your own colours stay."); open("game"); }));
+  box.append(el("h3", "Map colours"), el("p", old ? "This game keeps the colours it began with. Deal them again and no two neighbours share a colour; your country's own colour and the scenario's stay." : "Dealt so no two neighbours share a colour; your country's own colour and the scenario's stay. Deal them again after a game from an older version.", "note"), row);
+  return box;
 }
 
 /** The moves the AI read for the player's country, each with a tick, before the rules run. */
@@ -953,6 +1016,8 @@ function turnBox() {
     cancel: () => { pending = null; open("actions"); } });
 }
 
+/** The turn's prompt as it would be sent now: for Advance, and for the AI desk's estimate before it. */
+const turnPrompt = (acts, to, auto, g = geo()) => worldPrompt(state, { name, neighbours: landNeighbours, across: seaNeighbours, size: (c) => held(c).length, geo: g, places: placesFor(state, g, [...world.provinces.keys()]), talk: talkLines(state, { name }), disputes: disputeLines(), limit: promptLimit(route) }, acts, to, auto);
 function advance() {
   if (calling) return toast("Capo is already waiting for the AI.");
   const typed = (sheet === "actions" && $("sheet").querySelector("textarea[aria-label='A new action']")?.value.trim()) || "";
@@ -963,7 +1028,7 @@ function advance() {
   const to = jumpFrom(state.date, jump);
   const g = geo();
   const auto = jump.key === "auto";
-  pending = { prompt: worldPrompt(state, { name, neighbours: landNeighbours, across: seaNeighbours, size: (c) => held(c).length, geo: g, places: placesFor(state, g, [...world.provinces.keys()]), talk: talkLines(state, { name }), disputes: disputeLines(), limit: promptLimit(route) }, acts, to, auto), to, auto, actions: acts };
+  pending = { prompt: turnPrompt(acts, to, auto, g), to, auto, actions: acts };
   // with no AI, Advance moves the world by the rules at once, the first time too (beta-1 review M15: one press, no question)
   if (!connected(route)) return rulesOnly();
   open("actions");
@@ -977,7 +1042,11 @@ async function call(prompt, kind = "turn") {
   calling = new AbortController(); fell = []; tried = [];
   const w = watch(route); // the waiting box's clock and the text as it arrives (p5-ai)
   topBar(); if (sheet) open(sheet);
-  try { return await ask(route, prompt, calling.signal, { kind, ...w, onFall: (lines) => { fell = lines; }, onCall: (x) => tried.push(x) }); }
+  try {
+    const reply = await ask(route, prompt, calling.signal, { kind, ...w, onFall: (lines) => { fell = lines; }, onCall: (x) => tried.push(x) });
+    if (recordOn() && AIDESK.record) try { AIDESK.record({ kind, prompt, reply, game: state ? { id: state.seed, turn: state.turn } : null }); } catch { /* a recording that fails never stops the turn */ } // AI hook (ruling 183 (2))
+    return reply;
+  }
   finally { w.done(); calling = null; topBar(); }
 }
 const stopCall = () => calling?.abort("stop");
@@ -1400,6 +1469,8 @@ function gameSheet(box) {
     el("h3", "Save the world as a scenario"), el("p", `A starting point others can play: today's date, who holds what, wars, treaties, story facts and might${state.custom ? `, and ${state.custom.name}` : ""}. Not your actions, chats or council.`, "note"), ...(state.credit ? [el("p", `It keeps the credit of the work this game began from. ${creditLine(state.credit)}`, "note")] : []), sTitle, sBlurb, sOpen, sRow,
     ...gameMore(X), // features hook: the scale of play, and the scenario's own beats
     aiPanel(route, toast), // how Capo reaches an AI: site/ai.js (p5-ai)
+    deskPart(), // sheets hook: the estimate and the recording switch
+    coloursPart(), // sheets hook: deal the map's colours again (capo-improve.md 3.3)
     el("p", AI_RULES, "note"), // phase 4 hook
     about(), shelfCredits()); // figures hook: the sculpted pieces' credit lines
 }
@@ -1563,6 +1634,87 @@ function comeBox(enemy) {
   return box;
 }
 
+// ---- sheets hook (capo-improve.md 1.2, ruling 180, mock-up 1): the war sheet and the peace table ----
+const placeName = (id) => world.provinces.get(id)?.name || id;
+const placeList = (ids) => andList(ids.map(placeName));
+const peacePick = {}; // the terms ticked on the peace table, a foe: kept while the page is open, given only by "Propose these terms"
+/** The posture ordered for a front this turn, if any, else the one the rules have. */
+const postureNow = (f) => (state.orders || []).find((o) => o.verb === "POSTURE" && o.target === f.id)?.detail || f.posture;
+function setPosture(foe, f, p) {
+  const old = (state.orders || []).find((o) => o.verb === "POSTURE" && o.target === f.id);
+  if (p === f.posture) { state.orders = (state.orders || []).filter((o) => o !== old); state.actions = (state.actions || []).filter((a) => a !== old?.text); save(); open("war"); return; } // back to what stands: no order
+  order({ text: `${p === "auto" ? "Let the generals decide" : `Set ${POSTURES.find(([k]) => k === p)[1].toLowerCase()}`} on ${f.label}.`, verb: "POSTURE", target: f.id, detail: p });
+  open("war");
+}
+function warSheet(box) {
+  const s = warSheetOf(state, geo(), state.player, RULES13, name);
+  box.append(el("h2", "War"));
+  if (!s.wars.length) { box.append(el("p", state.mode === "citizen" ? "You command no army." : "You are at peace.", "note")); return; }
+  for (const w of s.wars) box.append(warPart(w, s.ready));
+}
+function warPart(w, ready) {
+  const part = el("section", undefined, "warpart"), fronts = el("ul", undefined, "list fronts");
+  part.dataset.foe = w.foe;
+  fronts.append(...w.fronts.map((f) => {
+    const li = el("li"), chips = el("div", undefined, "row chips"), now = postureNow(f);
+    li.dataset.front = f.id;
+    for (const [k, words] of POSTURES) {
+      const b = button(words, () => setPosture(w.foe, f, k), "plain chip");
+      b.setAttribute("aria-pressed", String(now === k));
+      if (!ready && k !== "auto") { b.disabled = true; b.title = "Postures come with story rules 13"; }
+      else if (now !== k && !canTake({ ...f, weight: f.weight }, w.weight, k)) { b.disabled = true; b.title = "Not enough weight free"; }
+      chips.append(b);
+    }
+    const pips = f.weight === null ? "" : ` ${"●".repeat(f.weight || 0)} against ${"●".repeat(f.foeWeight || 0)}`;
+    const head = button(f.label, () => { MOTION.front(f.id, { mine: f.mine, theirs: f.theirs }); if (f.mine[0]) map.show(f.mine[0]); }, "plain link"); // motion hook
+    head.title = "Show on the map";
+    const sub = `${f.push ? `Next push ${fmtDate(f.push)}.` : ready ? "Does not press." : ""}${pips}`.trim();
+    li.append(head, ...(sub ? [el("small", sub, "pips")] : []), chips);
+    return li;
+  }));
+  const held = el("p", undefined, "note held");
+  held.textContent = ready
+    ? `${w.held.mine.length ? `You hold ${placeList(w.held.mine)}.` : "You hold none of their land."} ${w.held.theirs.length ? `They hold ${placeList(w.held.theirs)}.` : "They hold none of yours."} Held land is not owned: a peace decides it.`
+    : "Land taken in this war changes owner at once under story rules 12. From story rules 13, it is held until a peace decides it.";
+  const push = w.push ? `The next push: ${fmtDate(w.push)}.` : ready ? "No front presses: there is no push this month." : "With story rules 13, a front that presses makes one push a month; until then, attack by order from a province's card.";
+  const score = el("p", scoreLine(w.score), "score");
+  part.append(el("h3", `Against ${name(w.foe)}`), el("h4", "Fronts"), fronts, el("p", `${weightLine(w.weight)} ${push}`, "note"),
+    ...(ready ? [(() => { const r = el("div", undefined, "row"); r.append(button("Let the generals decide", () => { for (const f of w.fronts) if (postureNow(f) !== "auto") setPosture(w.foe, f, "auto"); }, "plain")); return r; })()] : []),
+    el("h4", "Held land"), held, el("h4", "War score"), score, peacePart(w.foe));
+  return part;
+}
+function peacePart(foe) {
+  const t = peaceTable(state, geo(), state.player, foe, peacePick[foe] || [], RULES13), box = el("div", undefined, "peacetable"), list = el("ul", undefined, "list terms");
+  if (!peacePick[foe] && !t.ready) peacePick[foe] = t.terms.filter((x) => x.kind === "white").map((x) => x.key);
+  const picked = new Set(peacePick[foe] || []);
+  list.append(...t.terms.map((x) => {
+    const li = el("li"), l = el("label"), c = Object.assign(el("input"), { type: "checkbox", checked: picked.has(x.key) || (!t.ready && x.kind === "white") });
+    c.dataset.key = x.key; c.disabled = !t.ready;
+    c.onchange = () => { const k = new Set(peacePick[foe] || []); if (c.checked) { if (x.kind === "white") k.clear(); else for (const y of t.terms) if (y.kind === "white") k.delete(y.key); k.add(x.key); } else k.delete(x.key); peacePick[foe] = [...k]; open("war"); };
+    l.append(c, ` ${x.label}`);
+    li.append(l, el("span", String(x.price), "price"));
+    return li;
+  }));
+  const offered = state.offers.some((o) => o.from === foe && o.kind === "peace"), proposed = (state.orders || []).find((o) => o.verb === "PEACE" && o.target === foe);
+  const sums = el("div", undefined, "sums");
+  sums.append(el("p", `${t.score ? `Asked ${t.asked} of ${Math.max(0, t.score.score)}.` : `Asked ${t.asked}.`}${t.over ? " More than your war score: they are less likely to agree." : ""}`, t.over ? "warn" : "note"),
+    el("p", `${name(foe)} would answer a white peace: ${answerLine(t.before)}`, "note before"),
+    el("p", `${name(foe)} would answer these terms: ${answerLine(t.after)}`, `after ${t.after?.ok ? "yes" : "no"}`));
+  if (t.ready) sums.append(el("p", t.home.length ? `Land you hold and do not ask for goes home: ${placeList(t.home)}.` : "Land you hold and do not ask for goes home.", "note"));
+  else sums.append(el("p", "Each would keep the land it holds, and a truce of two years follows. Terms with prices come with story rules 13.", "note"));
+  if (t.forced?.due) sums.append(el("p", `A forced peace is due: ${t.forced.why}. The side ahead keeps held land up to its score${t.forced.keeps?.length ? `: ${placeList(t.forced.keeps)}` : ""}; the rest goes home. It binds you too.`, "warn forced"));
+  const go = el("div", undefined, "row");
+  if (offered) go.append(el("p", `${name(foe)} has offered peace: answer it under Actions.`, "note"));
+  else go.append(button(proposed ? "Terms proposed: change them" : "Propose these terms", () => {
+    const keys = t.picked.length ? t.picked : t.terms.filter((x) => x.kind === "white").map((x) => x.key);
+    const words = t.terms.filter((x) => keys.includes(x.key)).map((x) => x.label.toLowerCase());
+    order({ text: `Propose peace to ${name(foe)} (${foe})${words.length ? `: ${andList(words)}` : ""}.`, verb: "PEACE", target: foe, detail: "", ...(t.ready ? { terms: keys } : {}) });
+    open("war");
+  }, proposed ? "plain" : "go"));
+  box.append(el("h4", "Peace table"), ...(t.ready ? [el("p", "Each term has a price in war score. Tick the terms to ask for; the answer is worked out before you propose.", "note")] : []), list, sums, go);
+  return box;
+}
+
 // ---- the attack order: who leads, how, and the odds out of 100 before it is given (ruling 124) ----
 const turnAttacks = () => Math.max(1, Math.ceil(monthsBetween(state.date, jumpFrom(state.date, jump))));
 let attackPick = { seat: "", approach: "steady" };
@@ -1574,6 +1726,7 @@ function attackBox(p) {
   who.value = attackPick.seat; how.value = attackPick.approach; who.style.maxWidth = how.style.maxWidth = "100%"; who.setAttribute("aria-label", "Who leads the attack"); how.setAttribute("aria-label", "How to attack");
   who.onchange = () => { attackPick.seat = who.value; card(p); }; how.onchange = () => { attackPick.approach = how.value; card(p); };
   const foe = ownerOf(p.id), ans = peaceAnswer(state, state.player, foe), offered = state.offers.some((o) => o.from === foe && o.kind === "peace"), talks = el("div", undefined, "row");
+  talks.append(button("The war sheet and peace table", () => { shutCard(); open("war"); })); // sheets hook
   if (!offered) talks.append(button(`Peace: would ${ans.ok ? "agree" : "refuse"}`, () => order({ text: `Propose peace to ${name(foe)} (${foe}).`, verb: "PEACE", target: foe, detail: "" })));
   box.append(comeBox(foe)); // screen hook: who would come, were they called
   box.append(el("h3", "Peace"), el("p", offered ? `${name(foe)} has offered peace: answer it under Actions.` : `Its answer, by the rules: ${ans.why}. Each side would keep the land it holds, and a truce of two years follows.`, "note"), talks);
@@ -1621,6 +1774,7 @@ async function start() {
   $("home").onclick = () => (state ? showCountry(state.player) : map.reset());
   const good = kept?.state ? checkSave(kept.state) : null;
   holding = keptNow()?.state.seed || null; // beta-1 review B1: the game kept here, which only replaceKept() may replace
+  if (good && Number(kept.state.rules) < 12 && !(kept.state.seed in oldColours())) keepColours(kept.state.seed, true); // sheets hook: an older game keeps its colours
   if (good) { state = good; past = keptPast(kept); play(); const note = convertNote(kept.state); if (note) { save(); toast(note); } }
   else { if (kept) toast("The saved game in this browser could not be read, so a new one starts. Any game saved to a file can still be opened."); startScreen(); }
   importHash(); // game.html#import: the import screen, once the map is up
