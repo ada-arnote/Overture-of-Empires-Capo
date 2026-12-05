@@ -84,3 +84,15 @@ test("the dressing stands what the terrain says, only on land in view, the same 
   const sea = grid(2, 100, 4, () => "forest"); sea.provinces.delete("C0-3");
   assert.ok(new Dressing(sea).stand([0, 0, 200, 200], 3, 4, 5000, 40).every((s) => !(s.x > 100 && s.y > 100)), "nothing at sea");
 });
+
+test("the map's rough edges (capo-improve 3.5): the overlay follows the pixel ratio, and flat is tried again", async () => {
+  const { readFileSync } = await import("node:fs"), map = readFileSync(new URL("../site/worldmap.js", import.meta.url), "utf8");
+  assert.match(map, /matchMedia\(`\(resolution: \$\{devicePixelRatio \|\| 1\}dppx\)`\)/, "a query for the pixel ratio, set again each time");
+  assert.match(map, /new ResizeObserver/);
+  assert.match(map, /devicePixelRatio \|\| 1\) !== ratio \|\| canvas\.width !== Math\.round/, "and a size check at the top of every frame");
+  assert.doesNotMatch(map.replace(/ratio = devicePixelRatio \|\| 1|\(devicePixelRatio \|\| 1\) !== ratio|resolution: \$\{devicePixelRatio \|\| 1\}/g, ""), /devicePixelRatio/, "paints read the ratio the canvas was sized with");
+  assert.match(map, /webglcontextrestored/); assert.match(map, /now \? 0 : 5000/);
+  assert.match(map, /WARM = 30/); assert.match(map, /JSON\.stringify\(\{ slow: .*v: VERSION \}\)/, "a slow verdict keeps its date and version");
+  assert.match(map, /if \(v === "1"\) return true/, "the player's own Flat is kept");
+  assert.match(map, /if \(o\.still\?\.\(\)\) \{ held = true; return; \}/, "nothing is drawn while the page says it is hidden (lane F's still)");
+});

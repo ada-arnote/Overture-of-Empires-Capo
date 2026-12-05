@@ -4,6 +4,8 @@ What changed in each tagged version of Overture of Empires: Capo, newest first. 
 
 ## Unreleased
 
+- **Capo's map, display only (capo-improve phase 1, lane E):** countries' colours are dealt by who touches whom by land or a narrow sea, thirty colours in ten hues, so no two neighbours share a colour or a hue (Belarus, Slovakia and Britain no longer all magenta-purple); the deal is the same on every machine, works round a game's own colours, and An Inch of Ink keeps its own deal through the same code (`src/map/dealmap.js`). Land that changes hands never recolours anyone: where two like colours come to touch, the later one wears fine dots. A country's name sits straight in the middle of its largest body joined by land, so "Russia" is printed over Siberia, not in Chukotka, and the United States over the lower 48, not Alaska (`src/map/countrylabel.js`). The overlay follows a change of pixel ratio as well as a resize, so borders no longer drift off the fill when the window moves between screens. A lost WebGL context lights the map again when it returns, or tries once more after five seconds; a slow start no longer means flat for good (the first thirty frames and hidden frames are not judged, and the verdict is tried again after thirty days or a new version; the player's own Flat stays). Rules, saves, links and replays are unchanged.
+
 ## v0.14.0 (2026-12-04): the originals' own games in Traditional, the Ages on a clock, and an Inch of Ink you can read
 
 Play Grain and Glass on corners and edges, Brass and Banners on a world of 42 provinces, the Margins of Trust land game and An Inch of Ink's plain game in Traditional; race the Ages on a clock in An Inch of Ink and read its map at a glance; and meet the originals' own words under the Traditional skin.
