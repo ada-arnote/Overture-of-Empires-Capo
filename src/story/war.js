@@ -8,7 +8,9 @@
 // province between the two in land taken, at most +3, either way, and +1 when it has another war to fight. It needs 4.
 // Held land the terms do not name goes home. (Before story rules 13 the terms were always "each keeps the land it holds".)
 // At the end of every turn, whatever the AI wrote: in a war between two other countries the side ahead asks its own
-// terms (held land, dearest first, up to its score), and the side behind asks a white peace if those are refused; a
+// terms (held land, dearest first, up to its score) when it is itself ready to stop on them (its own sum, as if the
+// other side had offered them: both sides ready, as before story rules 13; tuned in the harness, it keeps the median
+// war in 8 to 30 months), and the side behind asks a white peace if those are refused; a
 // country at war with the player offers its own terms when it would take them itself; and when either side reaches
 // weariness 6 the rules make peace, for anyone: the side ahead keeps held land up to its score (ruling 138.7, as
 // amended by 180.5). A truce of two years follows every peace: war between the two is refused.
@@ -162,8 +164,8 @@ export function settleWars(g, to, name, geo = GEO.get(g)) {
     }
     // the side ahead asks its own terms; refused, the side behind asks a white peace; with the score even, either may
     if (ahead) {
-      const terms = ruleTerms(g, G, ahead, behind), x = peaceAnswer(g, ahead, behind, { date: to, terms });
-      if (x.ok) { peace(a, b, { terms, how: terms.length ? "terms" : "white", text: `${name(ahead)} and ${name(behind)}: make peace by rule, ${termsWords(terms, G)} (${name(behind)}: ${x.why}); held land not named goes home` }); continue; }
+      const terms = ruleTerms(g, G, ahead, behind), x = peaceAnswer(g, ahead, behind, { date: to, terms }), mine = peaceAnswer(g, behind, ahead, { date: to, terms });
+      if (x.ok && mine.ok) { peace(a, b, { terms, how: terms.length ? "terms" : "white", text: `${name(ahead)} and ${name(behind)}: make peace by rule, ${termsWords(terms, G)} (${name(behind)}: ${x.why}); held land not named goes home` }); continue; }
     }
     const [p, q] = ahead ? [behind, ahead] : [a, b], y = peaceAnswer(g, p, q, to), z = ahead ? { ok: false } : peaceAnswer(g, q, p, to);
     if (y.ok || z.ok) peace(a, b, { how: "white", text: `${name(p)} and ${name(q)}: make a white peace by rule (${y.ok ? `${name(q)}: ${y.why}` : `${name(p)}: ${z.why}`}); held land goes home` });

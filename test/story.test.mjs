@@ -579,19 +579,19 @@ test("wars end by rule: weariness, a peace that is answered, a white peace at si
   const loser = peaceAnswer(g, "CHL", "BOL", "2027-06-01"), winner = peaceAnswer(g, "BOL", "CHL", "2027-06-01");
   assert.deepEqual([loser.ok, loser.why], [true, "weary of war 2 of 6 +2, it is 2 behind and losing land +2: 4, needing 4"]);
   assert.deepEqual([winner.ok, winner.why], [false, "weary of war 1 of 6 +1, it is 2 ahead in land taken +2: 3, needing 4"]);
-  assert.deepEqual(settleWars(g, "2027-05-01", name4), [], "nobody ready yet");
+  assert.deepEqual(settleWars(g, "2027-06-01", name4), [], "one side ready is not peace: the side ahead asks only when it would stop too");
   g.date = "2027-06-01";
   assert.equal(applyMoves(g, [mv("BOL", "PEACE", "CHL")], G, [], 1)[0].text, "Bolivia: asks Chile for peace, which refuses (weary of war 1 of 6 +1, it is 2 ahead in land taken +2: 3, needing 4); the war goes on");
-  // story rules 13: the side ahead on the war score asks; the side asked answers by its sum
-  const done = settleWars(g, "2027-06-01", name4);
+  // story rules 13: the side ahead on the war score asks its terms; the side asked answers by its sum
+  const done = settleWars(g, "2027-12-01", name4);
   assert.equal(done.length, 1);
-  assert.equal(done[0].text, "Chile and Bolivia: make peace by rule, a white peace (Bolivia: weary of war 2 of 6 +2, it is 2 behind and losing land +2: 4, needing 4); held land not named goes home");
-  assert.deepEqual([done[0].fact, done[0].peace.how, g.wars.length, relOf(g, "BOL", "CHL"), g.truce], [["peace", "BOL", "CHL"], "white", 0, -2, { "BOL|CHL": "2027-06-01" }]);
+  assert.equal(done[0].text, "Chile and Bolivia: make peace by rule, a white peace (Bolivia: weary of war 3 of 6 +3, it is 2 behind and losing land +2: 5, needing 4); held land not named goes home");
+  assert.deepEqual([done[0].fact, done[0].peace.how, g.wars.length, relOf(g, "BOL", "CHL"), g.truce], [["peace", "BOL", "CHL"], "white", 0, -2, { "BOL|CHL": "2027-12-01" }]);
   // the truce: two years in which war between the two is refused
   g.date = "2028-06-01";
-  assert.equal(truceUntil(g, "CHL", "BOL"), "2029-06");
-  assert.equal(applyMoves(g, [mv("CHL", "WAR", "BOL")], G, [], 1)[0].text, "Chile: war on Bolivia refused: a truce holds between them until 2029-06");
-  g.date = "2029-06-01";
+  assert.equal(truceUntil(g, "CHL", "BOL"), "2029-12");
+  assert.equal(applyMoves(g, [mv("CHL", "WAR", "BOL")], G, [], 1)[0].text, "Chile: war on Bolivia refused: a truce holds between them until 2029-12");
+  g.date = "2029-12-01";
   assert.equal(applyMoves(g, [mv("CHL", "WAR", "BOL")], G, [], 1)[0].ok, true);
   // the player's wars: a foe that would say yes offers peace, once; the player's own request is answered by the same sum
   const p = warGame("war-2", { wars: [{ pair: "CHL|PER", since: "2025-06-01", by: "PER", took: { PER: 2 } }] });
