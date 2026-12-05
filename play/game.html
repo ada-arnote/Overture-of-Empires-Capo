@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fgdCK0toBnasLgxuhQCFJfzVjyy5VtdqMPbFl4u4BI4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-z//FmMVWwUF0yZIiMhZqVUEu6RfNIY1iCyWsaJqZ+1s='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5234,10 +5234,13 @@ $m[30] = (($x) => {
 // gauges (state.js, and from there its unrest and risings, home.js), or an order of war put before the player for
 // the next turn, which they may remove. A card left unanswered never pushes a gauge below its second step.
 // The draw. At the end of a turn with no card open, the rules may open one: always at the end of the first turn,
-// then on half the turns (drawn from the game's seed). A card that follows from an answer comes next, with no draw;
-// a card with its own chance (a scheme at court) is tried before the rest. Among the cards whose condition holds
-// and whose slots can be filled (a rival, a partner, an enemy, a province, a member of the council), one is drawn
-// from the seed. A card rests fifteen turns after it came. The same game and turn always draw the same card.
+// then by the calendar month (ruling 181, story rules 12): each month a turn enters gives a draw at even odds, so a
+// week inside one month gives none and a turn of six months gives six. A turn earns two cards at most; the first
+// opens, and the second is owed and opens when the first has been answered, with no draw. A card that follows from
+// an answer comes next, with no draw, in the month it is due, once a month has turned; a card with its own chance
+// (a scheme at court) is tried before the rest. Among the cards whose condition holds and whose slots can be filled
+// (a rival, a partner, an enemy, a province, a member of the council), one is drawn from the seed. A card rests
+// fifteen months after it came. The same game and turn always draw the same card.
 // The answer. The player picks a choice under Actions before the next turn ends; a card left unanswered takes its
 // idle choice. The rules carry it out when that turn ends and the receipt says what it changed:
 //   a step of stability, treasury or mandate (state.js moves each gauge at most a step a turn, as always);
@@ -5265,7 +5268,11 @@ const { ARCS } = $m[33];
 // rules version 9: each choice's full words, naming what it acts on, for receipts, papers, advisers and typed words
 const { FULL } = $m[34];
 
-const EVENT = { chance: 50, rest: 15, kept: 60, floor: 1 };
+const EVENT = { chance: 50, rest: 15, kept: 60, floor: 1, most: 2 }; // chance: each month; rest: months; most: cards a turn earns
+// story rules 12: the calendar month a day falls in, counted from year 0 (a local helper; lane A's month count may replace it)
+const monthOf = (iso) => { const [y, m] = String(iso || "").split("-").map(Number); return Number.isInteger(y) && Number.isInteger(m) ? y * 12 + m - 1 : null; };
+/** How many calendar months a turn enters, from its first day (g.date) to its last (to): a week inside one month enters none. */
+const monthsIn = (g, to) => { const a = monthOf(g.date), b = monthOf(to); return a === null || b === null ? 1 : Math.max(0, b - a); };
 const C = (id, when, short, title, text, choices, more = {}) => ({ id, when, short, title, text, choices, ...more });
 const ch = (label, fx, said, idle = false) => ({ label, fx, said, ...(idle ? { idle: true } : {}) });
 const risk = (label, diff, win, lose, said) => ({ label, risk: diff, win, lose, said }); // said: [when it works, when it fails]
@@ -5596,29 +5603,40 @@ function fillCard(text, x, geo, g) {
   return fillProse(text, v, ["me", "foe", "rival", "ally"]);
 }
 
-/** The card to open at the end of this turn, with its slots, or null. The same game and turn always give the same. */
-function drawCard(g, geo) {
+/**
+ * The card to open at the end of this turn, with its slots, or null: {card, x, owed}, owed being the cards the turn
+ * earned beyond this one (0 or 1). to: the turn's last day; without it the turn counts as one month. The same game
+ * and turn always give the same.
+ */
+function drawCard(g, geo, to) {
   if (g.mode === "citizen" || g.deck === false || !geo.holds(g.player)) return null;
-  const tk = turnKey(g);
+  const tk = turnKey(g), now = monthOf(to), months = monthsIn(g, to), past = g.cards || [];
+  // story rules 12: a draw for each month the turn enters (the first under the key a month's turn always used)
+  let hits = 0;
+  for (let i = 0; i < months; i++) if (draw100(g.seed, i ? `${tk}:event:${i}` : `${tk}:event`) <= EVENT.chance) hits++;
+  const earned = Math.min(EVENT.most, (g.owed || 0) + hits), rest = (got) => (got ? { ...got, owed: Math.max(0, earned - 1) } : null);
+  // a turn that turns no month, with no card owed, opens none (but the game's first card)
+  if (past.length && !months && !g.owed) return null;
   const x = factsFor(g, geo, tk);
   // a follow-up comes when it is due, with no draw: the slots it kept (the same rival, the same adviser), and today's
   // facts for any it did not; when a country it names holds no land now, or a slot cannot be filled, it is dropped
-  if (g.follow && (g.follow.at ?? 0) <= g.turn) {
+  if (g.follow && (g.follow.due !== undefined && now !== null ? g.follow.due <= now : (g.follow.at ?? 0) <= g.turn)) {
     const c = cardOf(g.follow.id), y = { ...x, ...g.follow.x, s: x.s, t: x.t, m: x.m, unrest: x.unrest, turn: x.turn, mode: x.mode };
     const alive = ["foe", "rival", "ally"].every((k) => !g.follow.x[k] || geo.holds(g.follow.x[k])), seats = ["person", "person2"].every((k) => !g.follow.x[k] || g.council?.seats?.[g.follow.x[k]]);
-    if (c && alive && seats && NEEDS.get(c.id).every((k) => filled(y, k)) && offered(c, y).length >= 2) return { card: c, x: y };
+    if (c && alive && seats && NEEDS.get(c.id).every((k) => filled(y, k)) && offered(c, y).length >= 2) return rest({ card: c, x: y });
     delete g.follow;
   }
-  const past = g.cards || [], rested = (c) => past.some(([id, t]) => id === c.id && g.turn - t < EVENT.rest);
+  // a card rests fifteen months (a card kept by an older save, with no month, fifteen turns)
+  const rested = (c) => past.some(([id, t, m]) => id === c.id && (Number.isInteger(m) && now !== null ? now - m < EVENT.rest : g.turn - t < EVENT.rest));
   // while a storyline waits for its next card, no card that would begin another is drawn
   const open = DECK.filter((c) => !c.only && !rested(c) && !(g.follow && LEADS.has(c.id)) && fits(c, x));
-  for (const c of open.filter((k) => k.push)) if (draw100(g.seed, `${tk}:event:push:${c.id}`) <= c.push) return { card: c, x };
-  if (past.length && draw100(g.seed, `${tk}:event`) > EVENT.chance) return null;
+  if (months) for (const c of open.filter((k) => k.push)) if (draw100(g.seed, `${tk}:event:push:${c.id}`) <= c.push) return rest({ card: c, x });
+  if (past.length && !earned) return null;
   const plain = open.filter((c) => !c.push), card = plain.length ? plain[hash32(g.seed, `${tk}:event:pick`) % plain.length] : null;
   // a card about an office goes to the one who holds it, when that seat is filled (the Treasurer for a tax plan)
   // rules version 9: even when someone at court is scheming, so the rumours on the exchange reach the Treasurer
-  if (card?.seat && card.seat !== x.person && g.council?.seats?.[card.seat]) return { card, x: { ...x, person: card.seat, person2: x.person2 === card.seat ? x.person : x.person2 } };
-  return card ? { card, x } : null;
+  if (card?.seat && card.seat !== x.person && g.council?.seats?.[card.seat]) return rest({ card, x: { ...x, person: card.seat, person2: x.person2 === card.seat ? x.person : x.person2 } });
+  return rest(card ? { card, x } : null);
 }
 
 const SIGNED = (n) => (n > 0 ? `+${n}` : `${n}`);
@@ -5635,7 +5653,7 @@ function fxWords(fx, ev, geo, g) {
   if (fx.incident && ev.x[fx.incident]) out.push(`a border incident with ${geo.name(ev.x[fx.incident])}`);
   if (fx.war && ev.x[fx.war]) out.push(`an order of war on ${geo.name(ev.x[fx.war])} for next turn`);
   if (fx.dismiss) out.push(`${fillCard(`{${fx.dismiss}}`, ev.x, geo, g)} leaves your council`);
-  if (fx.then) out.push(fx.after > 1 ? "more to come, in a few turns" : "more to come");
+  if (fx.then) out.push(fx.after > 1 ? "more to come, in a few months" : "more to come");
   return out.join(", ") || "nothing changes";
 }
 
@@ -5720,7 +5738,8 @@ function apply(g, ev, fx, geo, to, why, idle = false) {
   if (fx.dismiss) { const hit = member(fx.dismiss); if (hit) { leave(g, hit[0], hit[1], "dismissed", to); did.push(`${hit[1].name} leaves your council`); } }
   if (fx.fig) { remember(g, { name: ev.x.fig, role: fillCard(fx.fig, ev.x, geo, g).slice(0, 40), country: me, line: cardOf(ev.id).title ? fillCard(cardOf(ev.id).title, ev.x, geo, g) : "" }); }
   if (fx.mark) Object.assign(ev.x, fx.mark);
-  if (fx.then && cardOf(fx.then)) g.follow = { id: fx.then, x: ev.x, at: g.turn + (fx.after || 0) };
+  // story rules 12: due in a month, after months; at (a turn) is kept for an older copy reading the save
+  if (fx.then && cardOf(fx.then)) g.follow = { id: fx.then, x: ev.x, at: g.turn + (fx.after || 0), ...(monthOf(to) !== null ? { due: monthOf(to) + (fx.after || 0) } : {}) };
   return { gauge, did };
 }
 /** An adviser leaves the council: resigned, dismissed, retired or dead. */
@@ -5768,13 +5787,14 @@ function settleEvents(g, to, geo) {
     }
   }
   if (!g.event) {
-    const got = drawCard(g, geo);
+    const got = drawCard(g, geo, to);
+    if (got?.owed) g.owed = got.owed; else delete g.owed;
     if (got) {
       if (g.follow?.id === got.card.id) delete g.follow;
       const names = got.x.names || Object.fromEntries(["person", "person2"].filter((s) => got.x[s] && g.council?.seats?.[got.x[s]]).map((s) => [s, g.council.seats[got.x[s]].name]));
       const x = { ...pick(got.x, USES.get(got.card.id)), me, names };
       g.event = { id: got.card.id, turn: g.turn, since: to, x, v: hash32(g.seed, `${turnKey(g)}:event:v:${got.card.id}`) % 840 };
-      g.cards = [...(g.cards || []), [got.card.id, g.turn]].slice(-EVENT.kept);
+      g.cards = [...(g.cards || []), [got.card.id, g.turn, ...(monthOf(to) !== null ? [monthOf(to)] : [])]].slice(-EVENT.kept);
       lines.push({ ok: true, country: me, text: `${name(me)}: faces "${fillCard(got.card.title, x, geo, g)}"; answer it under Actions before the next turn ends`, event: { how: "open", id: got.card.id, x, said: fillCard(textOf(got.card, g.event), x, geo, g) } });
     }
   }
@@ -5808,14 +5828,15 @@ function keepEvents(s, known, isProvince) {
   const f = s.follow, fx = f && typeof f === "object" && cardOf(f.id) ? slots(f.x) : null;
   return {
     event: ex ? { id: e.id, turn: e.turn, since: e.since, x: ex, ...(Number.isInteger(e.v) && e.v >= 0 && e.v < 840 ? { v: e.v } : {}), ...(Number.isInteger(e.pick) && canChoose(cardOf(e.id), e.pick, ex) ? { pick: e.pick } : {}) } : null,
-    follow: fx ? { id: f.id, x: fx, ...(Number.isInteger(f.at) ? { at: f.at } : {}) } : undefined,
+    follow: fx ? { id: f.id, x: fx, ...(Number.isInteger(f.at) ? { at: f.at } : {}), ...(Number.isInteger(f.due) ? { due: f.due } : {}) } : undefined,
+    owed: s.owed === 1 ? 1 : undefined,
     queue: s.queue && typeof s.queue === "object" && s.queue.verb === "WAR" && known(s.queue.target) && typeof s.queue.text === "string" ? { text: s.queue.text.slice(0, 120), verb: "WAR", target: s.queue.target, detail: "" } : undefined,
     ...(s.deck === false ? { deck: false } : {}),
-    cards: (Array.isArray(s.cards) ? s.cards : []).filter((c) => Array.isArray(c) && cardOf(c[0]) && Number.isInteger(c[1])).slice(-EVENT.kept).map((c) => [c[0], c[1]]),
+    cards: (Array.isArray(s.cards) ? s.cards : []).filter((c) => Array.isArray(c) && cardOf(c[0]) && Number.isInteger(c[1])).slice(-EVENT.kept).map((c) => (Number.isInteger(c[2]) ? [c[0], c[1], c[2]] : [c[0], c[1]])),
   };
 }
 
-$x.EVENT = EVENT; $x.DECK = DECK; $x.cardOf = cardOf; $x.canChoose = canChoose; $x.fullOf = fullOf; $x.idleOf = idleOf; $x.factsFor = factsFor; $x.textOf = textOf; $x.fillCard = fillCard; $x.drawCard = drawCard; $x.fxWords = fxWords; $x.eventPlan = eventPlan; $x.choicesOf = choicesOf; $x.answerCard = answerCard; $x.leave = leave; $x.remember = remember; $x.settleEvents = settleEvents; $x.eventLines = eventLines; $x.keepEvents = keepEvents;
+$x.EVENT = EVENT; $x.monthOf = monthOf; $x.monthsIn = monthsIn; $x.DECK = DECK; $x.cardOf = cardOf; $x.canChoose = canChoose; $x.fullOf = fullOf; $x.idleOf = idleOf; $x.factsFor = factsFor; $x.textOf = textOf; $x.fillCard = fillCard; $x.drawCard = drawCard; $x.fxWords = fxWords; $x.eventPlan = eventPlan; $x.choicesOf = choicesOf; $x.answerCard = answerCard; $x.leave = leave; $x.remember = remember; $x.settleEvents = settleEvents; $x.eventLines = eventLines; $x.keepEvents = keepEvents;
 return $x; })({});
 $m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -12251,7 +12272,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "730b9560";
+const BUILD = "00ed280c";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
