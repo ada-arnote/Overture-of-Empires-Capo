@@ -1600,7 +1600,7 @@ async function start() {
   const kept = load();
   // presets hook: a kept game opens on its own world; anything else starts on the real one
   try { if (!(await enter(kept?.state?.world))) await enter(); } catch (e) { note("error"); toast(`${e.message} Capo needs its web address, not a file opened by double-click.`); return; }
-  map = holdWhileHidden(worldMap($("map"), world, { owner: ownerOf, name, colour: viewColour, pick: card, picked: () => picked, mine: () => state?.player, tint: (id) => viewTint(view, X, id), // features hook: tint
+  map = holdWhileHidden(worldMap($("map"), world, { still: hiddenNow, owner: ownerOf, name, colour: viewColour, pick: card, picked: () => picked, mine: () => state?.player, tint: (id) => viewTint(view, X, id), // features hook: tint
     landTint: (base) => Math.max(base, 0.78), // beta-1 review S5: on the lit map each owner's colour lies clearly over the land, in every view
     year: () => (state ? Number(String(state.date).slice(0, 4)) : 9999), // figures hook: the era of the sculpted ships
     // 3D hook: fronts as lines, and capitals, armies, fleets, air wings and commanders as pieces, all read off the state

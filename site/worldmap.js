@@ -11,6 +11,9 @@ import { Meshes } from "../src/map/mesh.js";
 import { models } from "../src/map/models.js";
 import { STYLE_KEY, wear } from "../src/map/style.js";
 import { WorldGround } from "../src/map/world.js";
+import { dealCountries, hex, lateMarks } from "../src/map/dealmap.js";
+import { areaOf, nameSpot } from "../src/map/countrylabel.js";
+import { VERSION } from "./config.js";
 // figures hook
 import { eraOf, figures } from "../src/map/figures.js";
 import { shelf } from "./shelf.js";
@@ -60,7 +63,7 @@ export function unpackWorld(w, disputes = { areas: [] }) {
       path.closePath();
       if (line.length > 1 && line[0][0] === line[line.length - 1][0] && line[0][1] === line[line.length - 1][1]) line.pop();
     }
-    byId.set(p.id, { ...p, n, path, poly, box: [x0, y0, x1, y1] }); // n: its number, for the lit map's colours. poly: its outline as points, for its triangles
+    byId.set(p.id, { ...p, n, path, poly, box: [x0, y0, x1, y1], area: areaOf(poly) }); // n: its number, for the lit map's colours. poly: its outline as points, for its triangles. area: for where a name goes
   });
   const lines = arcs.map((pts) => { const l = new Path2D(); pts.forEach(([x, y], i) => (i ? l.lineTo(x, y) : l.moveTo(x, y))); return l; });
   const neighbours = new Map([...byId.keys()].map((id) => [id, []]));
@@ -77,7 +80,23 @@ export function unpackWorld(w, disputes = { areas: [] }) {
     for (const r of a.rings) { for (let i = 0; i < r.length; i += 2) { const x = r[i], y = r[i + 1]; if (i) path.lineTo(x, y); else path.moveTo(x, y); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } path.closePath(); }
     return { ...a, path, box: [x0, y0, x1, y1] };
   });
-  return { width: w.width, height: w.height, view: w.view, countries: w.countries, source: w.source, provinces: byId, lines, arcs, sides, neighbours, across, straits, coast, disputes: areas, relief: w.relief };
+  const world = { width: w.width, height: w.height, view: w.view, countries: w.countries, source: w.source, provinces: byId, lines, arcs, sides, neighbours, across, straits, coast, disputes: areas, relief: w.relief };
+  dealWorld(world);
+  return world;
+}
+
+/** The colours dealt for the world on show (capo-improve 3.3), or null for the old colours by code. */
+let dealt = null;
+/**
+ * Deal the world's countries their colours by who touches whom at the start, by land or a narrow sea, so neighbours never
+ * share one. fixed: { code: "#rrggbb" } colours that are their own (a scenario's, the player's); the deal works round them.
+ */
+export function dealWorld(world, fixed = {}) {
+  const pairs = (m) => [...m].flatMap(([a, bs]) => bs.filter((b) => a < b).map((b) => [a, b])), fx = {};
+  for (const [c, v] of Object.entries(fixed || {})) if (/^#[0-9a-f]{6}$/i.test(v || "")) fx[c] = [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
+  const d = dealCountries([...world.provinces.values()], pairs(world.neighbours), pairs(world.across), fx);
+  world.dealt = { ...d, css: new Map([...d.colour].map(([c, rgb]) => [c, hex(rgb)])) };
+  return (dealt = world.dealt);
 }
 
 let tile = null;
@@ -90,8 +109,20 @@ function hatch() {
   return tile;
 }
 
-/** A gentle colour for every owner code, the same on every machine. */
+let dots = null;
+/** The second mark: fine dots, for a country that has come to touch a neighbour of a like colour. */
+function dotted() {
+  if (dots) return dots;
+  dots = document.createElement("canvas"); dots.width = dots.height = 6;
+  const c = dots.getContext("2d");
+  c.fillStyle = "rgba(14,20,22,.5)"; c.fillRect(1, 1, 2, 2); c.fillStyle = "rgba(255,244,214,.55)"; c.fillRect(4, 4, 1.5, 1.5);
+  return dots;
+}
+
+/** A gentle colour for every owner code, the same on every machine: the dealt one where the world on show has dealt it. */
 export function ownerColour(code) {
+  const c = dealt?.css.get(code);
+  if (c) return c;
   let h = 0;
   for (const c of code) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return `hsl(${(h * 137.508) % 360} ${34 + (h % 5) * 6}% ${36 + (h % 7) * 3}%)`;
@@ -100,17 +131,29 @@ export function ownerColour(code) {
 /**
  * Draw a world on a canvas and keep it moving.
  * o.owner(id) gives each province's owner code; o.pick(province) is called on a tap; o.picked() names the chosen one.
+ * o.still(), if given, holds every frame while it returns true (the game hidden behind the launcher); the page calls redraw() after.
  */
 export function worldMap(canvas, world, o) {
   const ctx = canvas.getContext("2d"), probe = document.createElement("canvas").getContext("2d");
   const base = document.createElement("canvas"), bctx = base.getContext("2d");
-  const view = { x: 0, y: 0, s: 1 }, touches = new Map(), FLAT = "capo-map-flat", read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-  let queued = false, moved = 0, last = null, pinch = null, drawn = null, settle = 0, layers = null, signature = "", later = 0, wide = 1, lit = null, timed = [], pieces = null;
+  const WARM = 30, view = { x: 0, y: 0, s: 1 }, touches = new Map(), FLAT = "capo-map-flat", read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  let queued = false, moved = 0, last = null, pinch = null, drawn = null, settle = 0, layers = null, signature = "", later = 0, wide = 1, lit = null, timed = [], pieces = null, ratio = devicePixelRatio || 1, tries = 0, retry = 0, held = false;
+  dealt = world.dealt || dealWorld(world);
+  /** Flat for now: the player's own choice is kept; a slow verdict only for this version and thirty days, then tried again. */
+  const flatNow = () => {
+    const v = read(FLAT);
+    if (!v) return false;
+    if (v === "1") return true;
+    let j = null; try { j = JSON.parse(v); } catch { /* an old verdict, kept with no date: tried again */ }
+    if (j?.v === VERSION && Date.now() - Date.parse(j.slow) < 30 * 864e5) return true;
+    try { localStorage.removeItem(FLAT); } catch { /* tried again next time too */ }
+    return false;
+  };
 
   // ---- the lit map: its own canvas under this one ----
   const theme = document.documentElement.dataset.theme, style = wear(read(STYLE_KEY), (theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) ? "lamp" : "day"), cam = new Camera(); // the same style as the table games wear, in the page's light (styles hook)
   function light() {
-    if (lit || read(FLAT) || !canDraw()) return;
+    if (lit || flatNow() || !canDraw()) return;
     const under = document.createElement("canvas");
     try {
       under.setAttribute("aria-hidden", "true");
@@ -118,12 +161,19 @@ export function worldMap(canvas, world, o) {
       const ground = new WorldGround(under), meshes = new Meshes(ground.g, { ...models(style.kit), ...capoModels() }); // capomap: Capo's own models beside the shared ones;
       canvas.before(under);
       lit = { under, ground, meshes, rgb: new Map(), key: "", fig: figures(eraOf(o.year?.() ?? 9999), shelf, (got) => { if (lit?.meshes === meshes) { meshes.add(got); redraw(); } }) }; // figures hook: sculpted ships by the year
-      under.addEventListener("webglcontextlost", (e) => { e.preventDefault(); dark(); });
+      under.addEventListener("webglcontextlost", (e) => { e.preventDefault(); dark(); again(0); }); // a lost context is lit again when it comes back, or tried once more after five seconds
+      under.addEventListener("webglcontextrestored", () => again(1));
       const wood = new Image(); wood.onload = () => { if (lit) { lit.ground.wood(wood); redraw(); } }; wood.src = "textures/walnut.webp";
       shape();
     } catch (e) { under.remove(); lit = null; console.warn("The lit map did not start; the drawn map stays:", e); }
   }
   function dark() { if (!lit) return; lit.under.remove(); lit.ground.destroy(); lit = null; drawn = null; redraw(); }
+  /** Light the map again after a lost context: at once when it is restored, else after five seconds; twice a page at most. */
+  function again(now) {
+    clearTimeout(retry);
+    if (tries >= 2) return;
+    retry = setTimeout(() => { if (lit || flatNow()) return; tries++; timed = null; light(); if (lit) { layers = null; signature = ""; drawn = null; redraw(); mark(); } }, now ? 0 : 5000);
+  }
   /** The world's shapes, sent once a world: every province's triangles, and the coast's cut edge. */
   function shape() {
     const list = [...world.provinces.values()].sort((a, b) => a.n - b.n), num = new Map(list.map((p) => [p.id, p.n]));
@@ -149,7 +199,7 @@ export function worldMap(canvas, world, o) {
   const frame = (v, d) => { const t = tilt(v.s), ct = Math.cos(t), my = canvas.clientHeight / 2; return [d * v.s, d * v.s * ct, -v.x * v.s * d, d * (my - (v.y * v.s + my) * ct - rise(v.s) * v.s * Math.sin(t))]; };
   const lay = (c, v, d) => { const [a, e, x, y] = frame(v, d); c.setTransform(a, 0, 0, e, x, y); };
   const spot = (mx, my) => { const [a, e, x, y] = frame(view, 1); return [a * mx + x, e * my + y]; };
-  const size = () => { const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; canvas.width = base.width = Math.round(r.width * d); canvas.height = base.height = Math.round(r.height * d); drawn = null; return [r.width, r.height]; };
+  const size = () => { const r = canvas.getBoundingClientRect(), d = (ratio = devicePixelRatio || 1); canvas.width = base.width = Math.round(r.width * d); canvas.height = base.height = Math.round(r.height * d); drawn = null; return [r.width, r.height]; };
   // the whole world on a wide screen; on a tall phone, the middle of it at a size that can be read
   const fit = () => {
     // a made world says where its middle is and how much of its height to show, in hundredths; the real one is fitted by eye
@@ -184,7 +234,17 @@ export function worldMap(canvas, world, o) {
       if (me && ids.some((id) => owners.get(id) === me) && !(ids.length === 2 && owners.get(ids[0]) === owners.get(ids[1]))) mine.addPath(world.lines[k]);
       if (friends.size && ids.some((id) => friends.has(owners.get(id))) && !(ids.length === 2 && owners.get(ids[0]) === owners.get(ids[1]))) ally.addPath(world.lines[k]); // keyless hook
     });
-    layers = { owners, fills, inner, outer, coast, mine, front, ally };
+    // a second mark where land changing hands has brought two like dealt colours together: the later code wears fine dots
+    const dealtOf = (who) => (o.colour?.(who) ? null : dealt?.colour.get(who)), pairs = new Map();
+    world.sides.forEach((ids) => { if (ids.length === 2) { const a = owners.get(ids[0]), b = owners.get(ids[1]); if (a !== b) pairs.set(a < b ? `${a}|${b}` : `${b}|${a}`, [a, b]); } });
+    const marked = lateMarks(pairs.values(), dealtOf, [...(dealt?.mark || [])].filter(([, k]) => k).map(([c]) => c));
+    const dotsPath = new Path2D();
+    for (const who of marked) if (fills.has(who)) dotsPath.addPath(fills.get(who).path);
+    // where each country's name goes: the middle of its largest body joined by land
+    const spots = new Map(), lands = new Map();
+    for (const [id, who] of owners) { if (!lands.has(who)) lands.set(who, []); lands.get(who).push(id); }
+    for (const [who, ids] of lands) spots.set(who, nameSpot(ids, (id) => world.neighbours.get(id), (id) => world.provinces.get(id)));
+    layers = { owners, fills, inner, outer, coast, mine, front, ally, dots: marked.size ? dotsPath : null, spots };
     if (lit) litColours(true);
   }
   /** The lit map's colours, one texel a province: painted again when land changes hands, or when the page's colours change
@@ -237,7 +297,7 @@ export function worldMap(canvas, world, o) {
   }
   /** One frame of the lit map. */
   function shine() {
-    const d = Math.min(2, devicePixelRatio || 1), cw = canvas.clientWidth, ch = canvas.clientHeight, t = tilt(), [x0, y0] = at(0, 0), [x1, y1] = at(cw, ch);
+    const d = Math.min(2, ratio), cw = canvas.clientWidth, ch = canvas.clientHeight, t = tilt(), [x0, y0] = at(0, 0), [x1, y1] = at(cw, ch);
     cam.set({ W: cw, H: ch, s: view.s, cx: view.x + cw / 2 / view.s, cy: view.y + ch / 2 / view.s, tilt: t, yaw: 0, q: 0 });
     const k = stage([x0, y0, x1, y1]), pad = k * 2;
     lit.meshes.cast([x0 - pad, y0 - pad, x1 - x0 + pad * 2, y1 - y0 + pad * 2], rise(), style.sun, k * 1.4);
@@ -250,7 +310,7 @@ export function worldMap(canvas, world, o) {
   // The whole map is painted into a hidden picture; moving and zooming slide and stretch that picture,
   // and the map is painted again once things are still.
   function paint() {
-    const t0 = performance.now(), d = devicePixelRatio || 1, cw = base.width / d, ch = base.height / d, s = view.s, c = bctx;
+    const t0 = performance.now(), d = ratio, cw = base.width / d, ch = base.height / d, s = view.s, c = bctx;
     const sig = `${o.mine?.() || ""}:${o.wars?.() || ""}:${o.allies?.() || ""}:${[...world.provinces.keys()].map((id) => o.owner(id)).join()}`;
     if (!layers || sig !== signature) { build(); signature = sig; pieces = null; }
     else if (lit) litColours(false);
@@ -263,6 +323,7 @@ export function worldMap(canvas, world, o) {
       if (f.box[2] < vx0 || f.box[0] > vx1 || f.box[3] < vy0 || f.box[1] > vy1) continue;
       c.fillStyle = o.colour?.(who) || ownerColour(who); c.fill(f.path, "evenodd");
     }
+    if (layers.dots) { const pat = c.createPattern(dotted(), "repeat"), k = 1 / (d * s); pat.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0])); c.fillStyle = pat; c.fill(layers.dots, "evenodd"); } // the second mark (capo-improve 3.3)
     if (o.tint) for (const p of world.provinces.values()) { const t = !(p.box[2] < vx0 || p.box[0] > vx1 || p.box[3] < vy0 || p.box[1] > vy1) && o.tint(p.id); if (t) { c.fillStyle = t; c.fill(p.path, "evenodd"); } } // features hook: a map view may tint single provinces
     // lakes, and rivers by rank: the great ones always, the lesser as the map comes close
     if (world.lakes) {
@@ -313,7 +374,11 @@ export function worldMap(canvas, world, o) {
 
   function draw(now) {
     queued = false;
-    const d = devicePixelRatio || 1, still = touches.size === 0 && performance.now() - settle > 140;
+    if (o.still?.()) { held = true; return; } // the page is hidden (lane F: game.js passes still): nothing is drawn; redraw() once shown
+    held = false;
+    // the overlay follows the pixel ratio as well as the size (moving the window between screens), so its lines stay on the fill
+    { const r = canvas.getBoundingClientRect(); if ((devicePixelRatio || 1) !== ratio || canvas.width !== Math.round(r.width * ratio) || canvas.height !== Math.round(r.height * ratio)) resized(); }
+    const d = ratio, still = touches.size === 0 && performance.now() - settle > 140;
     if (!drawn || (still && (drawn.x !== view.x || drawn.y !== view.y || drawn.s !== view.s))) paint();
     else if (!still) { clearTimeout(later); later = setTimeout(redraw, 160); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -322,10 +387,15 @@ export function worldMap(canvas, world, o) {
       shine();
       // the first frames are timed: a device that drags gets the drawn map instead, and is remembered
       // (the quickest quarter of them is judged, so a busy moment on the page is not taken for a slow graphics card)
+      // the first thirty frames are not judged (shaders compiling), nor any while the page is hidden; a verdict of slow is kept
+      // with its date and this version, and the map is tried again when either changes
       if (timed && typeof now === "number") {
-        timed.push(now);
-        if (timed.length < 16 && !document.hidden) redraw();
-        else { const gaps = timed.slice(4).map((v, i) => v - timed[i + 3]).sort((a, b) => a - b), slow = timed.length > 15 && gaps[gaps.length >> 2] > 30; timed = null; if (slow) { try { localStorage.setItem(FLAT, "slow"); } catch { /* timed again next time */ } dark(); return; } }
+        if (document.hidden) timed.length = 0;
+        else {
+          timed.push(now);
+          if (timed.length < WARM + 16) redraw();
+          else { const t = timed.slice(WARM), gaps = t.slice(1).map((v, i) => v - t[i]).sort((a, b) => a - b), slow = gaps[gaps.length >> 2] > 30; timed = null; if (slow) { try { localStorage.setItem(FLAT, JSON.stringify({ slow: new Date().toISOString().slice(0, 10), v: VERSION })); } catch { /* timed again next time */ } dark(); return; } }
+        }
       }
     } else { ctx.fillStyle = "#16242b"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
     // the picture, slid and stretched to where the view is now
@@ -338,7 +408,7 @@ export function worldMap(canvas, world, o) {
 
   // country names when far out, province names when close in; nothing printed over anything else
   function labels(ctx, cw, ch, owners) {
-    const d = devicePixelRatio || 1, s = view.s, taken = [], near = band(), chosen = o.picked?.();
+    const d = ratio, s = view.s, taken = [], near = band(), chosen = o.picked?.();
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
     const put = (text, mx, my, px, weight, sure, lift = 0) => {
@@ -355,14 +425,10 @@ export function worldMap(canvas, world, o) {
     // the chosen province is always named; then countries by size; then provinces, as the zoom allows
     const hit = chosen && world.provinces.get(chosen);
     if (hit && near > 0) put(hit.name, hit.label[0], hit.label[1], 12, 600, true, lit ? 13 : 0);
-    const biggest = new Map();
-    for (const p of world.provinces.values()) {
-      const who = owners.get(p.id), [x0, y0, x1, y1] = p.box, a = (x1 - x0) * (y1 - y0), b = biggest.get(who);
-      if (!b || a > b.a) biggest.set(who, { a, p });
-    }
     let left = near ? 400 : 30; // the whole world names its thirty largest countries at most
     const said = new Map(), once = (text, mx, my, ...a) => { const [x, y] = spot(mx, my), was = said.get(text) || []; if (was.some(([u, v]) => Math.hypot(u - x, v - y) < 160) || !put(text, mx, my, ...a)) return false; said.set(text, [...was, [x, y]]); return true; }; // mapdata hook: a name is not printed twice side by side
-    for (const [who, { a, p }] of [...biggest].sort((m, n) => n[1].a - m[1].a)) if (left > 0 && a * s * s > (near ? 700 : 1500) && once(o.name?.(who) || world.countries[who] || who, p.label[0], p.label[1], near > 1 ? 14 : 12, 600)) left--;
+    // a country's name, straight, in the middle of its largest body joined by land (capo-improve 3.1 A): Russia over Siberia
+    for (const [who, { area: a, at: q }] of [...layers.spots].filter(([, v]) => v).sort((m, n) => n[1].area - m[1].area || (m[0] < n[0] ? -1 : 1))) if (left > 0 && a * s * s > (near ? 700 : 1500) && once(o.name?.(who) || world.countries[who] || who, q[0], q[1], near > 1 ? 14 : 12, 600)) left--;
     // mapdata hook: the real cities that stand are named under them, capitals and the larger first, the rest after the provinces
     const towns = lit && near > 0 ? (pieces ||= o.pieces?.() || []).filter((p) => p.name && (p.band || 0) <= near && (p.until ?? 9) >= near) : [], town = (p) => once(p.name, p.at[0], p.at[1], p.rank > 1 ? 10 : 11, p.rank > 1 ? "italic 500" : "italic 600", false, -11);
     for (const p of towns) if (p.rank < 2) town(p);
@@ -407,7 +473,16 @@ export function worldMap(canvas, world, o) {
   canvas.addEventListener("dblclick", (e) => zoom(2, ...local(e)));
   // the place in the middle stays in the middle when the window changes size or a phone turns (beta-1 review: it jumped away)
   let was = [canvas.clientWidth, canvas.clientHeight];
-  addEventListener("resize", () => { const [ow, oh] = was, mx = view.x + ow / view.s / 2, my = view.y + oh / view.s / 2; size(); const cw = canvas.clientWidth, ch = canvas.clientHeight; if (ow && oh) { view.x = mx - cw / view.s / 2; view.y = my - ch / view.s / 2; } was = [cw, ch]; clamp(); redraw(); });
+  function resized() { const [ow, oh] = was, mx = view.x + ow / view.s / 2, my = view.y + oh / view.s / 2; size(); const cw = canvas.clientWidth, ch = canvas.clientHeight; if (ow && oh) { view.x = mx - cw / view.s / 2; view.y = my - ch / view.s / 2; } was = [cw, ch]; clamp(); redraw(); }
+  addEventListener("resize", resized);
+  // a change of pixel ratio with no resize (the window moved to another screen, the page zoomed): a query for the ratio now, set again each time
+  const ratioWatch = () => { try { matchMedia(`(resolution: ${devicePixelRatio || 1}dppx)`).addEventListener("change", () => { resized(); ratioWatch(); }, { once: true }); } catch { /* the size check in draw() still catches it */ } };
+  ratioWatch();
+  if (typeof ResizeObserver === "function") { // the canvas's size in device pixels: it changes with the ratio too, where the browser can say so
+    const watch = new ResizeObserver(() => { const r = canvas.getBoundingClientRect(); if ((devicePixelRatio || 1) !== ratio || canvas.width !== Math.round(r.width * ratio) || canvas.height !== Math.round(r.height * ratio)) resized(); });
+    try { watch.observe(canvas, { box: "device-pixel-content-box" }); } catch { watch.observe(canvas); }
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && ((lit && timed) || held)) { held = false; redraw(); } });
   light(); fit(); redraw();
   // the switch between the lit map and the flat one, where the page has one (it is hidden where the device cannot light the map)
   const sw = document.getElementById("relief"), mark = () => { if (sw) { sw.hidden = !canDraw(); sw.setAttribute("aria-pressed", String(!!lit)); sw.setAttribute("aria-label", lit ? "Relief map with pieces. Press for the flat map." : "Flat map. Press for the relief map with pieces."); } };
@@ -416,10 +491,12 @@ export function worldMap(canvas, world, o) {
   const api = {
     redraw,
     /** Show another world on the same canvas. */
-    world(w) { world = w; pieces = null; layers = null; signature = ""; drawn = null; if (lit) shape(); fit(); redraw(); },
+    world(w) { world = w; dealt = w.dealt || dealWorld(w); pieces = null; layers = null; signature = ""; drawn = null; if (lit) shape(); fit(); redraw(); },
     /** The lit relief map, or the plain drawn one: the player's choice, kept. */
     get lit() { return !!lit; },
     flat(on) { try { if (on) localStorage.setItem(FLAT, "1"); else localStorage.removeItem(FLAT); } catch { /* this visit only */ } if (on) dark(); else { timed = null; light(); layers = null; signature = ""; drawn = null; redraw(); } },
+    /** Deal the colours again round a game's own (fixed: { code: "#rrggbb" }), or false for the old colours by code (an older game). */
+    deal(fixed = {}) { dealt = fixed === false ? null : dealWorld(world, fixed); if (fixed === false) world.dealt = null; layers = null; signature = ""; drawn = null; redraw(); },
     /** Paint again now: land has changed hands, so the picture is out of date. */
     refresh: () => { drawn = null; pieces = null; redraw(); },
     zoomBy: (f) => zoom(f, canvas.clientWidth / 2, canvas.clientHeight / 2),
