@@ -5,7 +5,7 @@
 //     more; one side of each war a turn, three attacks at most;
 //   war: only on a neighbour it stands at -2 or lower with, is at least 2 stronger than, has no treaty or truce
 //     with, and only when it has no war already; one a turn at most, and then one time in four;
-//   treaty: one country a turn asks one neighbour for the next treaty up, when the answer would be yes; beyond
+//   treaty: one country a turn asks a neighbour for the next treaty up, one that would say yes; beyond
 //     trade, only while one of the two is at war (blocs form around wars, not in a quiet world).
 //   pact (round three, ruling 149): one country a turn, three times in ten, asks one neighbour it has no treaty
 //     with for a pact of non-aggression, when the answer would be yes (pacts.js: the trade sum, +1 for a neighbour
@@ -35,7 +35,7 @@ import { monthKey, plusMonths, strengthOf, truceUntil } from "./war.js";
 import { atWar, attackPlan, nextPush, treatyOf, turnKey, warsOf } from "./worldrules.js";
 import { callAnswer, joined, mayCall, startOwner } from "./allies.js";
 
-export const RIVALS = { odds: 45, attacks: 3, grudge: -2, edge: 2, war: 25, treaties: 1 };
+export const RIVALS = { odds: 45, attacks: 3, grudge: -2, edge: 2, war: 25, treaties: 2 }; // treaties: two asks a month (story rules 12, tuned)
 // How restless the world is. war, pact, tribute, crisis: the chance out of 100, each turn, of a war by rule, a
 // pact, a demand for tribute, and a crisis opened by the rules (crisis.js). grudge and edge: how bitter a pair must
 // be, and how much stronger the one that declares, before a war by rule.
@@ -110,8 +110,11 @@ export function rivalMoves(g, geo, at) {
   if (grudges.length && pick("war", 100) < rate(g, "war")) { const [c, t] = grudges[pick("whom", grudges.length)]; move(c, "WAR", t); }
   const all = [...near.keys()].filter((c) => c !== me);
   for (let k = 0; k < RIVALS.treaties && all.length; k++) {
-    const c = all[pick(`asks:${k}`, all.length)], list = near.get(c), t = list[pick(`of:${k}`, list.length)], kind = NEXT[treatyOf(g, c, t)?.kind || ""];
-    if (kind && (kind === "trade" || warsOf(g, c).length || warsOf(g, t).length) && !atWar(g, c, t) && treatyAnswer(g, c, t, kind, (x) => strengthOf(g, geo, x)).ok) move(c, "TREATY", t, kind);
+    // story rules 12 (tuned): the country drawn asks a neighbour that would say yes, if it has one, not one drawn blind,
+    // now that trade wants warm relations and few pairs are warm
+    const c = all[pick(`asks:${k}`, all.length)], yes = near.get(c).map((t) => [t, NEXT[treatyOf(g, c, t)?.kind || ""]])
+      .filter(([t, kind]) => kind && (kind === "trade" || warsOf(g, c).length || warsOf(g, t).length) && !atWar(g, c, t) && treatyAnswer(g, c, t, kind, (x) => strengthOf(g, geo, x)).ok);
+    if (yes.length) { const [t, kind] = yes[pick(`of:${k}`, yes.length)]; move(c, "TREATY", t, kind); }
   }
   // round 3: a pact of non-aggression between two neighbours with no treaty, when the answer would be yes
   if (all.length && pick("pact", 100) < rate(g, "pact")) {

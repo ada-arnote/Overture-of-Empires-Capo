@@ -5,7 +5,8 @@
 //   relations, 2 a step; +3 when the enemy holds land the caller began the game with; +2 when the caller was the one
 //   declared on; -2 when the caller declared the war and the treaty is only for defence (an alliance asks no such
 //   question); -1 for each war the partner already fights; -2 for a pact of non-aggression with the enemy; -1 when its
-//   treasury is strained or empty; +1 when it is at least 2 stronger than the enemy; -3 when it cannot reach the enemy
+//   treasury is strained or empty; +1 when it is at least 2 stronger than the enemy, -2 when the enemy is the stronger
+//   (tuned in the harness so a defender with two partners is joined 60 to 85 times in 100); -3 when it cannot reach the enemy
 //   at all (no land or narrow sea between them, and no fleet to cross open sea). An alliance needs 3, a defence treaty 4.
 // It cannot be asked at all when it is already in that war, is bound to the enemy by a treaty, or has a truce with it.
 // When a country is declared on, it calls every partner free to come, at once. A partner is asked again, uncalled,
@@ -21,7 +22,7 @@ import { relOf, relWord } from "./relations.js";
 import { gaugeOf, setCause } from "./state.js";
 import { mightOf, strengthOf, truceUntil } from "./war.js";
 
-export const CALL = { alliance: 3, defence: 4, rel: 2, home: 3, struck: 2, struck2: -2, busy: -1, pact: -2, poor: -1, edge: 2, strong: 1, far: -3, again: 24 };
+export const CALL = { alliance: 3, defence: 4, rel: 2, home: 3, struck: 2, struck2: -2, busy: -1, pact: -2, poor: -1, edge: 2, strong: 1, weak: -2, far: -3, again: 24 };
 const DOWN = { alliance: "defence", defence: "trade" };
 const pairOf = (a, b) => [a, b].sort().join("|");
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
@@ -74,9 +75,25 @@ export function callAnswer(g, geo, caller, partner, enemy, { by } = {}) {
   if (gaugeOf(g, partner, "t") <= 1) parts.push(["its treasury strained", CALL.poor]);
   const gap = strengthOf(g, geo, partner) - strengthOf(g, geo, enemy);
   if (gap >= CALL.edge) parts.push([`at least ${CALL.edge} stronger than ${name(enemy)}`, CALL.strong]);
+  if (gap < 0 && CALL.weak) parts.push([`${name(enemy)} is the stronger`, CALL.weak]);
   if (!canReach(g, geo, partner, enemy)) parts.push([`no way to reach ${name(enemy)}`, CALL.far]);
-  const score = parts.reduce((s, [, n]) => s + n, 0), need = CALL[t.kind];
-  return { ok: score >= need, score, need, kind: t.kind, parts, why: `${parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ")}: ${score}, needing ${need}` };
+  const score = parts.reduce((s, [, n]) => s + n, 0), need = CALL[t.kind], ok = score >= need;
+  // the one reason a card can show, for a no: the treaty that does not cover the war first, then the worst part
+  const worst = parts.filter(([, n]) => n < 0).sort((x, y) => x[1] - y[1])[0];
+  const reason = ok ? "" : declared === caller && t.kind === "defence" ? "declared" : worst?.[0].startsWith("no way") ? "far" : worst?.[0].startsWith("a pact") ? "pact" : worst?.[0].includes("of its own") ? "busy" : worst?.[0].startsWith("its treasury") ? "poor" : worst?.[0].endsWith("is the stronger") ? "fear" : "short";
+  return { ok, score, need, kind: t.kind, parts, ...(reason ? { reason } : {}), why: `${parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ")}: ${score}, needing ${need}` };
+}
+
+/**
+ * One short sentence for a card: "Germany would come", "Germany would not come: you declared this war". x: a
+ * callAnswer (or whoWouldCome entry); caller, enemy: codes; name(code); me: the player's code, said as "you".
+ */
+export function comeSay(x, partner, caller, enemy, name, me = "") {
+  const who = name(partner), c = caller === me ? "you" : name(caller), e = name(enemy);
+  if (x.no) return `${who} cannot be called: ${x.no}`;
+  if (x.ok) return `${who} would come (${x.score}, needing ${x.need})`;
+  const why = { declared: `${c} declared this war, and a defence treaty does not cover that`, far: `it has no way to reach ${e}`, pact: `it has a pact with ${e}`, busy: "it has wars of its own", poor: "its treasury is strained", fear: `${e} is the stronger`, short: `its reasons add up to ${x.score}, needing ${x.need}` }[x.reason];
+  return `${who} would not come: ${why}`;
 }
 
 /**

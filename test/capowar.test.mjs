@@ -47,26 +47,26 @@ test("a call is answered by a sum, with its parts, as a treaty is", () => {
   assert.deepEqual([bra.ok, bra.score, bra.need, bra.kind], [true, 5, 4, "defence"]);
   assert.equal(bra.why, "relations warm +2, Peru was declared on +2, at least 2 stronger than Chile +1: 5, needing 4");
   assert.deepEqual(bra.parts, [["relations warm", 2], ["Peru was declared on", 2], ["at least 2 stronger than Chile", 1]], "the same shape as a treaty's answer");
-  assert.equal(callAnswer(g, G, "PER", "BOL", "CHL").why, "relations warm +2, Peru was declared on +2: 4, needing 3");
+  assert.equal(callAnswer(g, G, "PER", "BOL", "CHL").why, "relations warm +2, Peru was declared on +2, Chile is the stronger -2: 2, needing 3", "the harness-tuned part: an enemy stronger than the partner, -2");
   // a war the caller declared: a defence treaty does not cover it; an alliance asks no such question
   const h = game("call-2", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "PER" }], treaties: g.treaties }), H = geoOf(h);
   assert.equal(callAnswer(h, H, "PER", "BRA", "CHL").why, "relations warm +2, Peru declared the war, and a defence treaty does not cover that -2, at least 2 stronger than Chile +1: 1, needing 4");
-  assert.equal(callAnswer(h, H, "PER", "BOL", "CHL").ok, false, "an alliance needs 3: relations warm +2 alone is not enough");
+  assert.equal(callAnswer(h, H, "PER", "BOL", "CHL").ok, false, "an alliance needs 3: relations warm +2 and a stronger enemy -2 are not enough");
   // its own land held by the enemy (+3), wars of its own (-1 each), a strained treasury (-1), no way to reach the enemy (-3)
   const k = game("call-3", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "PER" }, { pair: "BRA|BOL", since: "2026-12-01", by: "BRA" }], owners: { "PER-1": "CHL" }, treaties: [{ pair: "BRA|PER", kind: "alliance", since: "2026-12-01" }, { pair: "ARG|PER", kind: "alliance", since: "2026-12-01" }], gauge: { BRA: { t: [1, "2026-12-01"] } } }), K = geoOf(k);
   assert.equal(callAnswer(k, K, "PER", "BRA", "CHL").why, "relations warm +2, Chile holds PER-1, Peru's own +3, 1 war of its own -1, its treasury strained -1: 3, needing 3", "Chile, a third larger, is 5 today: Brazil (6) is no longer 2 stronger");
   assert.deepEqual([canReach(k, K, "BRA", "CHL"), canReach(k, K, "ARG", "PER")], [true, false], "Argentina touches only Chile");
-  assert.equal(callAnswer(k, K, "PER", "ARG", "CHL").why, "relations warm +2, Chile holds PER-1, Peru's own +3: 5, needing 3", "Argentina borders Chile");
+  assert.equal(callAnswer(k, K, "PER", "ARG", "CHL").why, "relations warm +2, Chile holds PER-1, Peru's own +3, Chile is the stronger -2: 3, needing 3", "Argentina borders Chile; Chile, a third larger, is 5 to its 4");
   const far = game("call-3b", { wars: [{ pair: "BRA|PER", since: "2026-12-01", by: "BRA" }], treaties: [{ pair: "ARG|PER", kind: "alliance", since: "2026-12-01" }] });
-  assert.equal(callAnswer(far, geoOf(far), "PER", "ARG", "BRA").why, `relations warm +2, Peru was declared on +2, no way to reach Brazil ${CALL.far}: 1, needing 3`);
+  assert.equal(callAnswer(far, geoOf(far), "PER", "ARG", "BRA").why, `relations warm +2, Peru was declared on +2, Brazil is the stronger ${CALL.weak}, no way to reach Brazil ${CALL.far}: -1, needing 3`);
   // who cannot be asked at all, and why
   const n = game("call-4", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "CHL" }], treaties: [{ pair: "BRA|PER", kind: "defence", since: "2026-12-01" }, { pair: "BRA|CHL", kind: "trade", since: "2026-12-01" }, { pair: "BOL|PER", kind: "trade", since: "2026-12-01" }] }), N = geoOf(n);
   assert.match(callAnswer(n, N, "PER", "BRA", "CHL").no, /bound by treaty to Chile as well/);
   assert.match(callAnswer(n, N, "PER", "BOL", "CHL").no, /no defence treaty or alliance/);
   // "Who would come", for the war card and the prompt
-  assert.deepEqual(whoWouldCome(g, G, "PER", "CHL").map((x) => [x.partner, x.ok]), [["BOL", true], ["BRA", true]]);
-  assert.equal(comeWords(whoWouldCome(h, H, "PER", "CHL"), (c) => NAMES[c]), "Bolivia no (2, needing 3); Brazil no (1, needing 4)");
-  assert.deepEqual(comeLines(h, H), ["- If the player's country called its partners against CHL (a CALL move): BOL no (2, needing 3); BRA no (1, needing 4)"]);
+  assert.deepEqual(whoWouldCome(g, G, "PER", "CHL").map((x) => [x.partner, x.ok]), [["BOL", false], ["BRA", true]]);
+  assert.equal(comeWords(whoWouldCome(h, H, "PER", "CHL"), (c) => NAMES[c]), "Bolivia no (0, needing 3); Brazil no (1, needing 4)");
+  assert.deepEqual(comeLines(h, H), ["- If the player's country called its partners against CHL (a CALL move): BOL no (0, needing 3); BRA no (1, needing 4)"]);
 });
 
 test("declared on, a country calls its partners at once: a yes joins, a no costs a rung and gives a cause; one step only", () => {
@@ -225,4 +225,34 @@ test("the Poland game (plan 1.1's light test): Russia takes a Polish province, a
     assert.match(l.text, /Russia holds [^,]+, Poland's own \+3/);
   }
   assert.deepEqual(two.g, one.g, "played twice, the same game");
+});
+
+test("relations warm without a treaty (ruling 181 amended): a pact held two years, or a shared enemy, one step a year, with its reason", async () => {
+  const { WARM, warmRelations, relOf } = await import("../src/story/relations.js");
+  const name = (c) => NAMES[c] || c;
+  const g = game("warm-1", { pacts: [{ kind: "peace", a: "BOL", b: "CHL", since: "2026-12-01" }], wars: [{ pair: "BRA|PER", since: "2026-12-01", by: "BRA" }, { pair: "ARG|BRA", since: "2026-12-01", by: "BRA" }] });
+  assert.deepEqual(WARM, { pact: 24, every: 12 });
+  assert.deepEqual(warmRelations(g, "2027-01-01", name).map((x) => x.text), ["Argentina and Peru: both are at war with Brazil, so their relations warm to warm (+1)"]);
+  assert.deepEqual(warmRelations(g, "2027-06-01", name), [], "warm already, and at most a step a year");
+  g.rel["ARG|PER"] = [-1, "2027-06-01"];
+  assert.deepEqual(warmRelations(g, "2027-06-01", name), [], "a step a year, even after a fall");
+  assert.equal(warmRelations(g, "2028-01-01", name).length, 1);
+  assert.equal(relOf(g, "ARG", "PER"), 0, "a step toward warm, not to it");
+  assert.deepEqual(warmRelations(g, "2028-12-01", name).map((x) => x.text), ["Bolivia and Chile: their pact of non-aggression has held for 2 years, so their relations warm to warm (+1)"]);
+  // and a turn says so in its receipt
+  const t = game("warm-2", { pacts: [{ kind: "peace", a: "BOL", b: "CHL", since: "2024-12-01" }] });
+  assert.ok(closeTurn(t, quiet(t), geoOf(t), []).receipt.some((x) => x.warm && /pact of non-aggression has held for 2 years/.test(x.text)));
+});
+
+test("the war card's short reason: who would come, and why not", async () => {
+  const { comeSay } = await import("../src/story/allies.js");
+  const name = (c) => NAMES[c] || c;
+  const g = game("say-1", { treaties: [{ pair: "BRA|PER", kind: "defence", since: "2026-12-01" }, { pair: "ARG|PER", kind: "alliance", since: "2026-12-01" }, { pair: "BOL|PER", kind: "defence", since: "2026-12-01" }, { pair: "BOL|CHL", kind: "trade", since: "2026-12-01" }] }), G = geoOf(g);
+  const card = whoWouldCome(g, G, "PER", "CHL", { by: "PER" }).map((x) => comeSay(x, x.partner, "PER", "CHL", name, "PER"));
+  assert.deepEqual(card, [
+    "Argentina would not come: its reasons add up to 2, needing 3",
+    "Bolivia cannot be called: Bolivia is bound by treaty to Chile as well",
+    "Brazil would not come: you declared this war, and a defence treaty does not cover that",
+  ]);
+  assert.equal(comeSay(callAnswer(g, G, "PER", "BRA", "CHL", { by: "CHL" }), "BRA", "PER", "CHL", name, "PER"), "Brazil would come (5, needing 4)");
 });

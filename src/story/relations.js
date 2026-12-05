@@ -78,6 +78,7 @@ export function settleRelations(g, to, name) {
     if (next) g.rel[k] = [next, to]; else delete g.rel[k];
     if (a === me || b === me) lines.push({ ok: true, text: `${name(a === me ? b : a)}: with time, its relations with ${name(me)} ${next > n ? "ease" : "cool"} to ${relWord(next)} (${signed(next)})` });
   }
+  lines.push(...warmRelations(g, to, name));
   const seen = new Set();
   g.offers = (g.offers || []).filter((o) => {
     const k = `${o.from}:${o.kind}`, war = g.wars.some((w) => w.pair === pair(o.from, me));
@@ -85,6 +86,34 @@ export function settleRelations(g, to, name) {
     seen.add(k); return true;
   });
   for (const [c, at] of Object.entries(g.word || {})) if (monthsApart(at, to) >= 24) delete g.word[c];
+  return lines;
+}
+
+// Story rules 12, amended (owner, 4 December 2026, "Warm + harder calls"): relations can warm without a treaty. A pair
+// that has held a pact of non-aggression for two years, or that fights the same enemy, rises one step toward warm, at
+// most one step a year, and the receipt says why. Nothing else in a quiet world lifts a pair to the warm a trade treaty
+// needs.
+export const WARM = { pact: 24, every: 12 };
+/** The end of a turn: pairs held together by a long pact or a shared enemy warm a step. Returns receipt lines. */
+export function warmRelations(g, to, name) {
+  const lines = [], why = new Map(), rose = (k, reason) => { if (!why.has(k)) why.set(k, reason); };
+  for (const p of g.pacts || []) if (p.kind === "peace" && p.since && monthsApart(p.since, to) >= WARM.pact) rose(pair(p.a, p.b), `their pact of non-aggression has held for ${Math.floor(monthsApart(p.since, to) / 12)} years`);
+  const foes = new Map();
+  for (const w of g.wars) { const [a, b] = w.pair.split("|"); foes.set(a, [...(foes.get(a) || []), b]); foes.set(b, [...(foes.get(b) || []), a]); }
+  const at = [...foes.keys()].sort();
+  for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) {
+    const shared = foes.get(at[i]).filter((e) => foes.get(at[j]).includes(e)).sort()[0];
+    if (shared) rose(pair(at[i], at[j]), `both are at war with ${name(shared)}`);
+  }
+  for (const [k, reason] of [...why].sort(([x], [y]) => (x < y ? -1 : 1))) {
+    const [a, b] = k.split("|"), n = relOf(g, a, b), last = g.warmed?.[k];
+    if (n >= 1 || g.wars.some((w) => w.pair === k) || (last && monthsApart(last, to) < WARM.every)) continue;
+    g.rel = { ...(g.rel || {}) };
+    if (n + 1) g.rel[k] = [n + 1, to]; else delete g.rel[k];
+    g.warmed = { ...(g.warmed || {}), [k]: to };
+    lines.push({ ok: true, text: `${name(a)} and ${name(b)}: ${reason}, so their relations warm to ${relWord(n + 1)} (${signed(n + 1)})`, warm: [a, b] });
+  }
+  for (const [k, d] of Object.entries(g.warmed || {})) if (monthsApart(d, to) >= WARM.every) delete g.warmed[k];
   return lines;
 }
 

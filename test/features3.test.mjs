@@ -71,15 +71,15 @@ test("a pact between two other countries: the same sum the player's card uses, w
   assert.equal(fearOf(g, G, "PER", "BOL"), "BRA");
   assert.equal(fearOf(g, G, "CHL", "BOL"), "", "Peru, beside both, is not much stronger than Chile");
   const a = pactAnswer(g, G, "PER", "BOL", "peace");
-  assert.deepEqual([a.ok, a.why], [true, "relations neutral 0, Brazil beside both and stronger than both +1: 1, needing 1"]);
-  assert.deepEqual([pactAnswer(g, G, "CHL", "BOL", "peace").ok, pactAnswer(g, G, "CHL", "BOL", "peace").why], [false, "relations neutral 0: 0, needing 1"]);
+  assert.deepEqual([a.ok, a.why], [true, "relations neutral 0, Brazil beside both and stronger than both +1: 1, needing 0"]);
+  assert.deepEqual([pactAnswer(g, G, "CHL", "BOL", "peace").ok, pactAnswer(g, G, "CHL", "BOL", "peace").why], [true, "relations neutral 0: 0, needing 0"], "story rules 12: neutral is enough");
   // a protector is not feared: Bolivia, allied to Brazil, has no such reason
   g.treaties = [{ pair: "BOL|BRA", kind: "defence", since: g.date }];
   assert.equal(fearOf(g, G, "PER", "BOL"), "");
   g.treaties = [];
   const receipt = applyMoves(g, [mv("PER", "PACT", "BOL"), mv("CHL", "PACT", "BOL"), mv("PER", "PACT", "BOL"), mv("PER", "PACT", "ZZZ")], G, [], 1);
   assert.deepEqual(texts(receipt), [
-    "Peru: signs a pact of non-aggression with Bolivia, which agrees (relations neutral 0, Brazil beside both and stronger than both +1: 1, needing 1)",
+    "Peru: signs a pact of non-aggression with Bolivia, which agrees (relations neutral 0, Brazil beside both and stronger than both +1: 1, needing 0)",
     "Chile: a pact of non-aggression with Bolivia is refused: at war with nobody, bound by nothing, it is yours to ask from its card",
     "Peru: a pact of non-aggression with Bolivia is refused: that pact already stands",
     "Peru: a pact of non-aggression refused: \"ZZZ\" is not a country",
@@ -93,11 +93,11 @@ test("a pact between two other countries: the same sum the player's card uses, w
 });
 
 test("a pact meant for the player arrives as an offer card, and stands as offered when accepted (ruling 154)", () => {
-  const g = game("pact-2"), G = geoOf(g);
+  const g = game("pact-2", { rel: { "CHL|PER": [-1, "2026-12-01"] } }), G = geoOf(g);
   const r = applyMoves(g, [mv("BOL", "PACT", "PER"), mv("CHL", "PACT", "PER"), mv("BOL", "PACT", "PER")], G, [], 1);
   assert.deepEqual(r.map((x) => x.ok), [false, false, false], "nothing is signed for the player");
   assert.equal(r[0].text, "Bolivia: offers you a pact of non-aggression; accept it from your actions");
-  assert.equal(r[1].text, "Chile: would offer you a pact of non-aggression, but does not (relations neutral 0: 0, needing 1)");
+  assert.equal(r[1].text, "Chile: would offer you a pact of non-aggression, but does not (relations cool -2: -2, needing 0)");
   assert.deepEqual(g.offers, [{ from: "BOL", kind: "pact", date: g.date }], "offered once, however often it is proposed");
   assert.deepEqual(g.pacts || [], []);
   // accepted from the actions, as a treaty offer is: the order is a PACT move, and it stands as offered whatever has changed since
@@ -112,7 +112,7 @@ test("a pact meant for the player arrives as an offer card, and stands as offere
   assert.ok(pactOf(g, "PER", "BOL"));
   assert.deepEqual(g.offers, []);
   // by rule too: Bolivia, which would agree, sooner or later offers; and does not offer again while its offer waits
-  const p = game("pact-2b"), P2 = geoOf(p), asks = () => { let n = 0; for (let k = 1; k <= 80; k++) { p.turn = k; n += rivalMoves(p, P2).filter((m) => m.verb === "PACT" && m.target === "PER").length; } return n; };
+  const p = game("pact-2b"), P2 = geoOf(p), asks = () => { let n = 0; for (let k = 1; k <= 80; k++) { p.turn = k; n += rivalMoves(p, P2).filter((m) => m.verb === "PACT" && m.country === "BOL" && m.target === "PER").length; } return n; };
   assert.ok(asks() > 0);
   p.offers = [{ from: "BOL", kind: "pact", date: p.date }];
   assert.equal(asks(), 0);
@@ -213,16 +213,18 @@ test("tribute between two other countries: the payer answers by its sum, pays on
 });
 
 test("by rule: other countries bind each other, and the same game draws the same moves", () => {
-  // Brazil is the player; Peru and Bolivia, in its shadow, have a reason to bind each other
-  const g = game("rule-1", {}, "BRA"), G = geoOf(g), seen = [];
+  // Brazil is the player; Peru and Bolivia, in its shadow, have a reason to bind each other (story rules 12: a pact needs
+  // only neutral relations, so the other pairs are cool here)
+  const cool = { rel: { "BOL|BRA": [-1, "2026-12-01"], "BOL|CHL": [-1, "2026-12-01"], "BRA|CHL": [-1, "2026-12-01"], "BRA|PER": [-1, "2026-12-01"], "CHL|PER": [-1, "2026-12-01"] } };
+  const g = game("rule-1", cool, "BRA"), G = geoOf(g), seen = [];
   for (let t = 1; t <= 80; t++) { g.turn = t; for (const m of rivalMoves(g, G)) if (m.verb === "PACT" || m.verb === "TRIBUTE") seen.push([t, m.country, m.verb, m.target]); }
   assert.ok(seen.length >= 2 && seen.length <= 24, `a few in seven years, not every month: ${seen.length}`);
   assert.ok(seen.every(([, c, v, t]) => v === "PACT" && [c, t].sort().join() === "BOL,PER"), "the only pair with a reason; Brazil, which nobody would agree with, is not asked");
-  const again = game("rule-1", {}, "BRA"), twice = [];
+  const again = game("rule-1", cool, "BRA"), twice = [];
   for (let t = 1; t <= 80; t++) { again.turn = t; for (const m of rivalMoves(again, geoOf(again))) if (m.verb === "PACT") twice.push([t, m.country, m.verb, m.target]); }
   assert.deepEqual(twice, seen);
   // played out: the pact is signed, written in the receipt, and stands five years
-  const p = game("rule-1", {}, "BRA");
+  const p = game("rule-1", cool, "BRA");
   const [, from, , to] = seen[0], signed = closeTurn(p, reply(p, [mv(from, "PACT", to)]), geoOf(p), []).receipt.filter((x) => x.ok && /signs a pact of non-aggression/.test(x.text)).length;
   assert.equal(signed, 1);
   assert.ok(pactOf(p, "PER", "BOL"));

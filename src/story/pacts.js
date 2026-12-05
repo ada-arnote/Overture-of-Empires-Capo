@@ -5,7 +5,7 @@
 // is read from the treaties. The patron already shields it in a crisis and has a cause when it is attacked.
 // A pact of non-aggression. Asked by card or by a PACT move and answered by the sum a trade treaty uses, +1 when a
 // country at least two stronger than both stands beside both by land (small neighbours bind each other in a great
-// power's shadow), needing 1. It lasts five years. War between the two is not refused: it is a breach. The country that declares it is known for it for two
+// power's shadow), needing 0 (1 before story rules 12). It lasts five years. War between the two is not refused: it is a breach. The country that declares it is known for it for two
 // years (every treaty answer counts it), loses a step of stability, and the other holds a cause for five years.
 // Tribute. A country may demand a yearly tribute of a weaker one beside it, by land or across a narrow sea. The country asked adds up a score and says it:
 // the gap in might (3 at most), +1 for another war to fight, +1 or +2 when it is shaken or in revolt, -2 when a
@@ -22,12 +22,14 @@
 // turn as a card (g.due), and the player answers. Paying binds it as any tribute does. Refusing (the answer when
 // none is given) gives the asker a cause and costs a step of relations; the same country does not ask again for
 // two years.
+// Story rules 12 (tuned with the owner's warming rule, relations.js): a pact of non-aggression needs 0, not 1, so two
+// neighbours with nothing between them may bind each other, and after two years warm toward the trade that needs it.
 // Story rules 12: tribute reads strength as it stands today (war.js), as an attack does, not the table's might.
 import { monthsApart, treatyAnswer } from "./relations.js";
 import { gaugeOf, gaugeWord, setCause } from "./state.js";
 import { mightOf, strengthOf } from "./war.js";
 
-export const PACT = { need: 1, years: 5, tribute: 4, most: 10, gap: 3, fear: 2, again: 24 };
+export const PACT = { need: 0, years: 5, tribute: 4, most: 10, gap: 3, fear: 2, again: 24 };
 /** Whether a country may demand tribute of the player today: none waiting, and none refused in the last two years. */
 export const mayDun = (g, c, now = g.date) => !g.due && !(g.dunned?.[c] && monthsApart(g.dunned[c], now) < PACT.again);
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);

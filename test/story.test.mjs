@@ -1197,7 +1197,9 @@ test("the features lane in a whole game: the prompt carries it, saves keep it, o
   const ct = closeTurn(conv, reply(conv), geo5(conv), []);
   assert.ok(ct);
   // story rules 12: the world's pressure is drawn by the month, and here a hard season shakes the country, with its reason
-  assert.equal(gaugeWords(conv, "PER"), ct.receipt.some((x) => /stability falls to shaken/.test(x.text)) ? "shaken, sound, accepted" : "steady, sound, accepted");
+  // every gauge that left the middle says so in the receipt
+  const words = gaugeWords(conv, "PER").split(", ");
+  [["stability", "steady"], ["treasury", "sound"], ["mandate", "accepted"]].forEach(([k, mid], i) => assert.ok(words[i] === mid || ct.receipt.some((x) => new RegExp(`its ${k} (falls|rises) to ${words[i]}`).test(x.text)), `${k}: ${words[i]}`));
   // a take-back takes these parts back with the turn
   const t = game4("back-1"), T = geo5(t), rec = snapGame(t, "turn 1");
   closeTurn(t, { ...reply(t), moves: [mv("PER", "WAR", "CHL", "", 1)] }, T, ["War on Chile."]);
