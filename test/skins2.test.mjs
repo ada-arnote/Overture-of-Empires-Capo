@@ -2,6 +2,7 @@
 // Skins, further: a skin chosen anywhere (the launcher too) is worn once on the next board, the website's Testing switch,
 // and the helpers that now say their lines in the skin's words (the coach, live play, options, the launcher's Settings).
 import { test } from "node:test";
+import { PUBLIC_TEST_SKINS } from "../site/config.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -58,7 +59,7 @@ test("a kept test skin waits while test skins are off, and marks nothing", () =>
 
 test("the Testing switch: shown once ?test=1 was used, and turns the kept flag off and on", () => {
   const host = { localStorage: new Shelf(), location: { search: "" } };
-  assert.equal(testSeen(host), false);
+  assert.equal(testSeen(host), PUBLIC_TEST_SKINS, "everyone sees the switch while test skins are public");
   host.location.search = "?test=1";
   assert.equal(testFlag(host), true);
   assert.equal(testSeen(host), true);
@@ -67,7 +68,15 @@ test("the Testing switch: shown once ?test=1 was used, and turns the kept flag o
   host.location.search = "";
   assert.equal(setTestFlag(true, host), true);
   assert.equal(host.localStorage.getItem("capo-test"), "1");
-  assert.equal(testSeen({ localStorage: new Shelf() }), false);
+  assert.equal(testSeen({ localStorage: new Shelf() }), PUBLIC_TEST_SKINS);
+  if (PUBLIC_TEST_SKINS) {
+    const fresh = { localStorage: new Shelf(), location: { search: "" } };
+    assert.equal(testFlag(fresh), true, "public: on for a new visitor");
+    fresh.location.search = "?test=0";
+    assert.equal(testFlag(fresh), false, "?test=0 turns it off in this browser");
+    fresh.location.search = "";
+    assert.equal(testFlag(fresh), false, "and it stays off");
+  }
   const old = { localStorage: new Shelf() }; old.localStorage.setItem("capo-test", "1");
   assert.equal(testSeen(old), true, "a browser given ?test=1 before the switch came sees it too");
   setTestSkins(false);

@@ -51,7 +51,7 @@ export function check(root, { release = false } = {}) {
   const bad = [], note = [], rel = (f) => path.relative(root, f).split(path.sep).join("/");
   const files = SHIPPED.flatMap((d) => walk(path.join(root, d)));
   const read = (name) => (existsSync(path.join(root, name)) ? readFileSync(path.join(root, name), "utf8") : null);
-  const ai = (read("site/config.js") || "").split("AI_BASES")[1] || "", aiOrigins = [...new Set([...ai.matchAll(/"(https:\/\/[^/"]+)/g)].map((m) => m[1]))]; // the AI services Capo may call
+  const ai = (read("site/config.js") || "").split("AI_BASES")[1]?.split("};")[0] || "", aiOrigins = [...new Set([...ai.matchAll(/"(https:\/\/[^/"]+)/g)].map((m) => m[1]))]; // the AI services Capo may call
   const home = (read("site/config.js") || "").match(/SITE_URL\s*=\s*"(https:\/\/[^"]*\/)play\/"/)?.[1]; // the site's own public address, for a share card
   // ruling 155: the outside addresses a table page may reach for live play, named in site/config.js, each with its reason, and nothing else
   const named = [...((read("site/config.js") || "").split("LIVE_ADDRESSES")[1]?.split("];")[0] || "").matchAll(/\{([^}]*)\}/g)].map((e) => ({ url: e[1].match(/url:\s*"([^"]*)"/)?.[1] || "", why: e[1].match(/why:\s*"([^"]*)"/)?.[1] || "" }));

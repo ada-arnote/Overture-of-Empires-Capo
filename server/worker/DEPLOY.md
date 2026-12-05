@@ -1,6 +1,6 @@
 # Deploying the small worker
 
-The worker behind room codes, the relay, play by turn with a "your turn" notice, and saves by code (ruling 155). Nothing is deployed until the owner does the steps below. Nothing secret is in this repository: keys are given to Cloudflare directly and kept nowhere else.
+The worker behind room codes, the relay, play by turn with a "your turn" notice, and saves by code (ruling 155). The owner has done the steps below: the worker runs at `https://capo-rooms.ada-arnote.workers.dev`, and the website names it from v0.13.0 (ruling 179). They stay here for deploying again or from scratch. Nothing secret is in this repository: keys are given to Cloudflare directly and kept nowhere else.
 
 ## What you need
 
