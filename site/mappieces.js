@@ -80,16 +80,18 @@ export function mapPieces({ world, homes, owner, might, wars = [], player = "", 
       if (sea) out.push({ m: "fleet", at: sea.at, turn: sea.turn, owner: c, sea: true, band: m >= 5 ? 0 : 1, size: 0.8, pips: pips(c) });
     }
   });
+  // story rules 14 (p115): a town grows with its province's works (g.dev, sparse; looks only): larger, and shown from further out
+  const works = (id) => Math.min(3, g?.dev?.[id]?.works || 0), town = (id, size, fit) => ({ size: size + 0.06 * works(id), fit: Math.max(30, fit - 12 * works(id)) });
   if (cities) { // mapdata hook: the real cities, by rank: other capitals always, the larger from the region band, the rest close in; a town where no city stands
     const has = new Set(cities.map((t) => t.at));
-    for (const t of cities) if (!sat.has(t)) out.push(t.rank > 2 ? { m: "depot", at: [t.x, t.y], band: 3, size: 0.42, name: t.name, rank: 3, kind: world.provinces.get(t.at)?.terrain === "desert" ? 4 : 0 } : { m: "city", at: [t.x, t.y], band: t.rank, size: t.rank > 1 ? 0.45 : 0.55, name: t.name, rank: t.rank }); // capomap3: the smaller towns close in, as the era's houses
-    for (const id of world.provinces.keys()) if (!seat.has(id) && !has.has(id)) out.push({ m: "hamlet", at: id, band: 2, size: 0.6, fit: 70 });
+    for (const t of cities) if (!sat.has(t)) out.push(t.rank > 2 ? { m: "depot", at: [t.x, t.y], band: 3, size: 0.42 + 0.04 * works(t.at), name: t.name, rank: 3, kind: world.provinces.get(t.at)?.terrain === "desert" ? 4 : 0 } : { m: "city", at: [t.x, t.y], band: t.rank, size: t.rank > 1 ? 0.45 : 0.55, name: t.name, rank: t.rank }); // capomap3: the smaller towns close in, as the era's houses
+    for (const id of world.provinces.keys()) if (!seat.has(id) && !has.has(id)) out.push({ m: "hamlet", at: id, band: 2, ...town(id, 0.6, 70) });
   } else {
   // capomap: great cities from the region band, the rest and towns from the country band, where no capital stands
   const { great, cities: more, towns } = townsOf(world);
   for (const id of great) if (!seat.has(id)) out.push({ m: "city", at: id, band: 1, size: 0.55 });
   for (const id of more) if (!seat.has(id)) out.push({ m: "city", at: id, band: 2, size: 0.55, fit: 36 });
-  for (const id of towns) if (!seat.has(id)) out.push({ m: "hamlet", at: id, band: 2, size: 0.6, fit: 70 }); // fit: shown once its province is that many screen points across
+  for (const id of towns) if (!seat.has(id)) out.push({ m: "hamlet", at: id, band: 2, ...town(id, 0.6, 70) }); // fit: shown once its province is that many screen points across
   }
   // capomap3: forts where a province has built them (story rules 14, g.dev), from the country band, larger by level
   for (const [id, d] of Object.entries(g?.dev || {})) if (d?.forts > 0 && world.provinces.has(id)) out.push({ m: "fort", at: id, owner: owner(id), dx: -0.75, dy: 0.6, band: 2, size: 0.4 + 0.08 * Math.min(3, d.forts) });

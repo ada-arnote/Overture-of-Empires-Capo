@@ -29,6 +29,8 @@ import { plan } from "../src/story/more.js";
 import { crosses } from "../src/story/line.js";
 // growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): the country card's temper, aim, might with its cap, standing and the year's sum
 import { WORDS as GROW, buildOrder, countryBuild, countryCard } from "./capogrow.js";
+// story rules 14: what each adviser would build (lane C)
+import { buildCounsel } from "../src/story/lives.js";
 
 const rows = (x, items, empty) => {
   const ul = x.el("ul", undefined, "list");
@@ -67,20 +69,25 @@ export function dimBox(c, x) {
 // ---- the country card (story rules 14; mock-up 3): temper and aim, might with the cap, the standing and the year's sum ----
 /**
  * The country card's rows for c, or [] before story rules 14. x lends, beyond the usual: r14() (site/capogrow.js r14), strength(c)
- * (war.js strength) and strengthLine(s), and grow(c) ({ coastal, might, mine }) for the player's own projects. With build true, the
- * player's own country also shows the army and fleet projects and "Let the council choose".
+ * (war.js strength) and strengthLine(s), grow(c) ({ coastal, might, mine }) for the player's own projects, and aimCount(c, aim)
+ * (rivals.js aimView) for a temper's aim. With build true, the player's own country also shows the army and fleet projects,
+ * "Let the council choose" and what each adviser would build (lives.js buildCounsel). The words are lane C's (buildwords.js).
  */
 export function countryPart(c, x, build = false) {
-  const g = x.g(), R = x.r14(), s = x.strength(c), k = countryCard(g, x.geo(), c, R, s, { line: x.strengthLine, reads: c !== g.player && reads(x, c) });
-  const items = [k.temper && k.temper, (k.cap || k.temper || k.standing) && `Strength: ${k.strength}${k.cap ? `; ${k.cap.words}` : ""}.`, k.standing && `Standing: ${k.standing}${k.parts.length ? ` (${k.parts.map(([w, n]) => `${w} ${n > 0 ? "+" : ""}${n}`).join(", ")})` : ""}.`, k.year && `${cap(k.year)}.`].filter(Boolean);
+  const g = x.g(), G = x.geo(), R = x.r14(), s = x.strength(c), k = countryCard(g, G, c, R, s, { line: x.strengthLine, reads: c !== g.player && reads(x, c), count: x.aimCount });
+  const items = [k.temper && k.temper, (k.cap || k.temper || k.standing) && `Strength: ${k.strength}.`, k.cap && k.cap.words, k.standing, k.year].filter(Boolean);
   const out = items.length ? [x.el("h3", c === g.player ? "Your country's standing" : x.name(c)), rows(x, items)] : [];
   out[0]?.classList.add("growhead");
-  const b = build && c === g.player ? countryBuild(g, x.geo(), R, x.grow(c)) : null;
+  const b = build && c === g.player ? countryBuild(g, G, R, x.grow(c)) : null;
   if (!b) return out;
-  const list = b.building.map((r) => GROW.building(r)), row = x.el("div", undefined, "row build");
-  for (const ch of b.choices) { const btn = x.button(GROW.choice(ch), () => { x.order(buildOrder(g, ch.kind)); x.open("realm"); }); btn.disabled = !ch.ok; if (!ch.ok) btn.title = ch.why; btn.dataset.build = ch.kind; row.append(btn); }
-  if (b.council) { const btn = x.button(GROW.council, () => { x.order(buildOrder(g, b.council.kind, b.council.id, b.council.id ? x.geo().place(b.council.id)?.name : "")); x.open("realm"); }); btn.dataset.build = "council"; btn.title = `The council would begin ${GROW.kind(b.council.kind)}${b.council.id ? ` in ${x.geo().place(b.council.id)?.name}` : ""}.`; row.append(btn); }
-  out.push(x.el("h3", "Projects"), ...(list.length ? [rows(x, list)] : []), x.el("p", `The army stands ${b.army} above its table (2 at most); ${b.fleet ? "a fleet is ready" : "no fleet"}. Works and forts are built from a province's card.`, "note"), row);
+  const list = b.building.map((r) => GROW.building(g, G, r)), row = x.el("div", undefined, "row build");
+  for (const ch of b.choices) { const btn = x.button(GROW.choice(g, ch), () => { x.order(buildOrder(g, ch.kind)); x.open("realm"); }); btn.disabled = !ch.ok; if (!ch.ok) btn.title = ch.why; btn.dataset.build = ch.kind; row.append(btn); }
+  if (b.council) { const btn = x.button(GROW.council, () => { x.order(buildOrder(g, b.council.kind, b.council.id, b.council.id ? G.place(b.council.id)?.name : "")); x.open("realm"); }); btn.dataset.build = "council"; btn.title = `The council would begin ${GROW.kind(g, b.council.kind)}${b.council.id ? ` in ${G.place(b.council.id)?.name}` : ""}.`; row.append(btn); }
+  // the council's view (lane C, lives.js buildCounsel): each seated adviser on what to build of what the sheet offers, by rule
+  const atWar = (g.wars || []).some((w) => w.pair.split("|").includes(g.player)), views = buildCounsel(g, G, b.open, { atWar }), counsel = rows(x, views.map((v) => v.text));
+  counsel.classList.add("counsel");
+  out.push(x.el("h3", "Projects"), ...(list.length ? [rows(x, list)] : []), x.el("p", `The army stands ${b.army} above its table (2 at most); ${b.fleet ? "a fleet is ready" : "no fleet"}. Works and forts are built from a province's card.`, "note"), row,
+    ...(views.length ? [x.el("h3", "The council's view"), counsel] : []));
   return out;
 }
 

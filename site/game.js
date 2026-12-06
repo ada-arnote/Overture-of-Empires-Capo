@@ -91,9 +91,14 @@ import { cardOf as eventCardOf, fillCard } from "../src/story/events.js";
 import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } from "../src/story/branches.js";
 // growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): works, forts and Build on the province card, the country card, the rank and
 // the age on the band, the reckoning at the age's end, and the age's length and the fall switch (site/capogrow.js, site/court.js)
-import { AGE_CHOICES, ageNow, ageOf, ageReckoning, buildOrder, fallOn, provinceGrowth, r14, rankChip, setAge, setFall, WORDS as GROW } from "./capogrow.js";
+import { AGE_CHOICES, FIELDS as GROWN, ageNow, ageOf, ageReckoning, buildOrder, fallOn, provinceGrowth, r14, rankChip, setAge, setFall, yearFrom, WORDS as GROW } from "./capogrow.js";
 import { countryPart } from "./court.js";
-import { reckoning } from "../src/story/ambitions.js";
+// story rules 14, wired (p115): growth set up at Begin and on opening (state.js startGrowth, with the age and the fall from
+// settings.js growthOptions), the rules' own aim count and intent for the country card and the rule chat (rivals.js)
+import { startGrowth } from "../src/story/state.js";
+import { growthOptions } from "../src/story/settings.js";
+import { aimView, intentFor } from "../src/story/rivals.js";
+import { ageLine } from "../src/story/buildwords.js";
 
 const KEEP = "capo-game-1";
 // look hook: painted before anything is drawn; on the website it does nothing. The map is a board and keeps its own style, so
@@ -107,10 +112,19 @@ const ALLIES = { callAnswer: (g, G, me, partner, enemy) => rulesCall(g, G, me, p
 // the rules through RULES13, whose shape is written at the top of site/caposheets.js. The forced peace is the rules' own
 // (forcedPeace), within the cap of a third; terms are worded in the game's era (warwords.js termPhrase).
 const RULES13 = rules13From({ frontsOf, placeWeight, heldList, warScore, termList, termWords, termsText, peaceAnswer, weariness, ruleTerms, forcedPeace, capTerms, CAP_WORDS, termLabel: (g, geo, t) => termPhrase(g, geo, t) });
-// story rules 14 (lanes A and B; docs/plans/rules14-handoff.md): where the rules keep growth, tempers and the year's standing. At merge,
-// pass lane A's own names, e.g. r14({ table: (g) => g.standing14?.table }); until then capogrow.js FIELDS guesses g.dev, g.ledgers,
-// g.tempers, g.ranked and g.years, and a game without them shows nothing new.
-const R14 = r14();
+// story rules 14 (docs/plans/rules14-api.md, "After the merge"): where the rules keep growth, tempers and the year's standing,
+// by rules 14's own names: g.dev (sparse), g.ledgers[c], g.tempers[c] = [temper, aim], g.ranked = {year, table, parts} and
+// g.years[c] = {income, upkeep, net, parts?} (read with the ledger's coin in yearOf's shape) and g.rank (the player's). A game
+// without them shows nothing new.
+const R14 = r14({
+  dev: GROWN.dev, // g.dev
+  ledger: GROWN.ledger, // g.ledgers[c]
+  temper: GROWN.temper, // g.tempers[c], a temper tempers.js knows
+  table: GROWN.table, // g.ranked.table: [[code, total, rank]], the first twenty and the player
+  parts: GROWN.parts, // g.ranked.parts[c]: the player's and the first twelve
+  year: yearFrom, // g.years[c] with g.ledgers[c].coin
+  rank: GROWN.rank, // g.rank: the player's own {rank, of, total}, counted over every nation
+});
 /** One of a set of tellings, the same each time for a game and a key (warwords.js asks for it). */
 const pickOne = (list, key) => { let h = 2166136261; for (const ch of `${state?.seed ?? ""}:${key}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return list[(h >>> 0) % list.length]; };
 // map motion (lane E): made with the map in start(); a closed turn is told in moments, and "Show the turn again" tells it once more
@@ -349,7 +363,21 @@ function codeOf(s) {
   return "";
 }
 const showCountry = (code) => { const h = homes.get(code), first = h ? h.id : held(code)[0]; if (first) map.show(first); };
-const held = (code) => [...world.provinces.keys()].filter((id) => ownerOf(id) === code);
+// p115 (lane E's measure): the close zoom's pieces asked held() for every country on every repaint, a scan of every province
+// each time. In a game the provinces are counted by owner once for each state of the owners (g.owners is changed in place by
+// the rules, so the memo is checked against a copy of it); the first screen's drafts are counted fresh, as before.
+let heldMemo = null;
+function heldBy() {
+  const o = state?.owners;
+  if (!o || !world) return null;
+  const m = heldMemo, keys = Object.keys(o);
+  if (m && m.world === world && m.staged === stagedKey && m.owners === o && m.n === keys.length && keys.every((id) => m.copy[id] === o[id])) return m.by;
+  const by = new Map();
+  for (const id of world.provinces.keys()) { const c = ownerOf(id); if (!by.has(c)) by.set(c, []); by.get(c).push(id); }
+  heldMemo = { world, staged: stagedKey, owners: o, n: keys.length, copy: { ...o }, by };
+  return by;
+}
+const held = (code) => { const by = heldBy(); return by ? [...(by.get(code) || [])] : [...world.provinces.keys()].filter((id) => ownerOf(id) === code); };
 function landNeighbours(code) {
   const out = new Set();
   for (const id of held(code)) for (const n of world.neighbours.get(id)) { const o = ownerOf(n); if (o !== code) out.add(o); }
@@ -422,8 +450,8 @@ const X = { order: (o) => order(o), ask: (p, take, where, rules) => askAI(p, tak
 // keyless hook: what site/keyless.js borrows beyond that: take a turn back, begin again, a turn's mission reports
 Object.assign(X, { back: () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open(null); map.refresh(); }, fresh: () => { open(null); $("top").hidden = true; $("dock").hidden = true; motion?.stop(); state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); }, reports: (t) => missionReports(t, X) });
 // growth hook: what site/court.js's country card borrows: where the rules keep rules 14, strength and its words, and a country's facts for Build
-const growOf = (c) => { const G = geo(); return { coastal: G.hasCoast(c), might: mightOf(G, c), mine: held(c).map((id) => ({ id, border: world.neighbours.get(id).some((n) => ownerOf(n) !== c), capital: homes.get(c)?.id === id })) }; };
-Object.assign(X, { r14: () => R14, strength: (c) => strength(state, geo(), c), strengthLine, grow: growOf });
+const growOf = (c) => { const G = geo(); return { coastal: G.hasCoast(c), might: mightOf(G, c), mine: held(c).filter((id) => holderNow(id) === c).map((id) => ({ id, border: world.neighbours.get(id).some((n) => ownerOf(n) !== c), capital: homes.get(c)?.id === id })) }; };
+Object.assign(X, { r14: () => R14, strength: (c) => strength(state, geo(), c), strengthLine, grow: growOf, aimCount: (c, aim) => aimView(state, geo(), c, aim) });
 aiHost({ g: () => state, geo, route: () => route, most: () => turnAttacks(), order, toast });
 airunHost({ game: () => (state ? { id: state.seed, turn: state.turn, player: state.player } : null) }); // airun hook: the game in hand, for its AI log // mcp hook: an order an AI app proposes is weighed by the rules and given only when the player accepts it
 // plugins hook: a scenario pack is several scenarios in one file; each is checked exactly as a single scenario file is
@@ -765,7 +793,7 @@ function beginNow() {
     custom: own ? { code, name: o.name.trim(), colour: o.colour, history: o.history.trim() } : null,
     character,
   });
-  setAge(state, draft.age === undefined ? ageOf(state).years : draft.age); state.age.from = state.date; setFall(state, draft.fall ?? fallOn(state)); // growth hook: the age's length and the fall switch, chosen at the start
+  startGrowth(state, geo(), { scenario: s, ...growthOptions({ age: draft.age, fall: draft.fall }) }); // story rules 14: works, ledgers, tempers, and the age and the fall chosen at the start, before the first restore point
   markTurn(state); // branches hook: the first restore point
   past = []; draft = null; claim(); note("country"); // session log hook
   $("start").classList.remove("open"); map.refresh(); play(); guideOnce();
@@ -777,6 +805,7 @@ function play() {
   stage();
   $("top").hidden = false; $("dock").hidden = false;
   if (state.told) setTimeout(() => state?.told && toast(noteOf(state)), 3600); // features hook: a converted game says so
+  startGrowth(state, geo(), growthOptions({ fall: state.fall })); // story rules 14: a game opened (or kept before rules 14) has its growth before the first turn, so the cards have something to show
   if (!state.age) setAge(state, ageOf(state).years); // growth hook: a game kept before the age began counts it from its first turn, fixed now
   dealColours(); // sheets hook: the deal round the scenario's, the player's and founded countries' own colours
   map.redraw(); showCountry(state.player);
@@ -1371,7 +1400,7 @@ function chatView(box, chat) {
       chat.messages = chat.messages.slice(-60); delete chat.draft;
       return "";
     }, "chats", () => { // depth hook: answered by the rules, from where each country stands
-      const got = rulesChat(state, geo(), chat, t, { callAnswer: rulesCall });
+      const got = rulesChat(state, geo(), chat, t, { callAnswer: rulesCall, aimOf: (g, G, c) => aimView(g, G, c), intentOf: (g, G, c) => intentFor(g, G, c) }); // story rules 14: what a tempered country wants, and its intent
       chat.messages.push({ who: "you", text: t, turn: state.turn }, ...got.map((x) => ({ ...x, turn: state.turn, rules: 1 })));
       chat.messages = chat.messages.slice(-60); delete chat.draft;
       return "";
@@ -1634,27 +1663,25 @@ function ageFields(on, inGame = false) {
   a.htmlFor = id; f.htmlFor = fall.id; f.prepend(fall);
   const out = [el("div", undefined, "row age"), el("div", undefined, "row"), el("p", "At the age's end comes a reckoning: the standing among nations and your ambition's grade. You may play on. With the fall on, a mandate rejected at two year-ends running ends the government.", "note")];
   out[0].append(a, pick); out[1].append(f);
-  if (inGame) { const st = ageNow(on); out.push(el("p", `${st.words}.`, "note")); if (st.over) out.push(button("The reckoning of the age", ageSheet)); }
+  if (inGame) { const st = ageNow(on); out.push(el("p", ageLine(on, st), "note")); if (st.over) out.push(button("The reckoning of the age", ageSheet)); }
   return out;
 }
 /** The reckoning at the end of an age (mock-up: the standing table, the ambition's grade, and play on). Opened once by the turn that crosses it. */
 function ageSheet() {
-  const e = ageReckoning(state, R14), me = name(state.player), d = el("dialog", undefined, "panel ending age"), back = document.activeElement, row = el("div", undefined, "row");
+  const e = ageReckoning(state, R14, geo()), me = name(state.player), d = el("dialog", undefined, "panel ending age"), back = document.activeElement, row = el("div", undefined, "row");
   document.querySelector("dialog.ending")?.remove();
   d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); };
   const table = el("table", undefined, "standing"), head = el("tr");
   head.append(el("th", "Rank", "n"), el("th", "Nation"), el("th", "Score", "n")); table.append(head);
   for (const r of e.rows) { const tr = el("tr", undefined, r.me ? "me" : ""); tr.append(el("td", String(r.rank), "n"), el("td", name(r.code)), el("td", String(r.total), "n")); table.append(tr); }
   const amb = el("ul", undefined, "list");
-  for (const m of e.ambition.met) { const li = el("li"); li.append(el("span", `${m.title}: met on ${fmtDate(m.date)}. ${GROW.grade(m.grade)}.`)); amb.append(li); }
-  if (e.ambition.now) { const li = el("li"); li.append(el("span", `${e.ambition.now.title}: ${e.ambition.now.words}. ${GROW.grade(e.ambition.now.grade)}.`)); amb.append(li); }
-  const tale = el("ul"); tale.append(...reckoning(state, geo(), fmtDate).map((t) => el("li", t)));
+  for (const m of e.ambition.met) { const li = el("li"); li.append(el("span", `${m.line.replace(/\.$/, "")}, on ${fmtDate(m.date)}.`)); amb.append(li); }
+  if (e.ambition.now) { const li = el("li"); li.append(el("span", e.ambition.now.line)); amb.append(li); }
   row.append(button("Play on", () => d.close(), "go"), button("Save to a file", () => saveTo("story", SAVE_NAMES.story(state), state, toast)));
-  // words swap (lane C): the reckoning's heading and lines are placeholders until lane C's words land
-  d.append(el("p", "The end of the age", "eyebrow"), el("h2", `${me}, ${e.from.slice(0, 4)} to ${e.to.slice(0, 4)}`),
-    el("p", e.rows.length ? `The age of ${e.years} years is over. ${e.rows.some((r) => r.me) ? `${me} is ranked ${e.rows.find((r) => r.me).rank} of ${e.of} among nations.` : `${me} is not in the standing.`} The game plays on for as long as you like.` : `The age of ${e.years} years is over. The game plays on for as long as you like.`),
-    ...(e.rows.length ? [el("h3", "The standing among nations"), table] : []), ...(e.parts.length ? [el("p", `Your score: ${e.parts.map(([w, n]) => `${w} ${n > 0 ? "+" : ""}${n}`).join(", ")}.`, "note")] : []),
-    el("h3", "Your ambition"), amb.children.length ? amb : el("p", "No ambition was held in this age.", "note"), el("h3", "The reckoning"), tale, row);
+  // lane C's words (buildwords.js reckoning and standingLine) in the game's era; the table keeps its numbers
+  d.append(el("p", e.words.head, "eyebrow"), el("h2", `${me}, ${e.from.slice(0, 4)} to ${e.to.slice(0, 4)}`), el("p", e.words.text, "tale"),
+    ...(e.rows.length ? [el("h3", "The standing among nations"), table] : []), ...(e.standing ? [el("p", e.standing, "note")] : []),
+    el("h3", "Your ambition"), amb.children.length ? amb : el("p", "No ambition was held in this age.", "note"), row);
   document.body.append(d); d.showModal();
   const h = d.querySelector("h2"); h.tabIndex = -1; h.focus({ preventScroll: true });
 }
@@ -1708,11 +1735,11 @@ function growthRows(p, owner, holder) {
     li.setAttribute("aria-label", `${GROW.track(k)} ${GROW.level(n)}${k === "forts" && gr.fort ? `, ${GROW.fortNote(gr.fort)}` : ""}`);
     list.append(li);
   }
-  box.append(list, ...gr.building.map((b) => el("p", GROW.building(b), "note building")));
+  box.append(list, ...gr.building.map((b) => el("p", GROW.building(state, G, b), "note building")));
   if (gr.mine) {
     const row = el("div", undefined, "row build");
-    for (const c of gr.choices) { const b = button(GROW.choice(c), () => { order(buildOrder(state, c.kind, p.id, p.name)); card(p); }); b.disabled = !c.ok; b.dataset.build = c.kind; if (!c.ok && c.why) b.title = c.why; row.append(b); }
-    box.append(row, el("p", GROW.slots(gr.slots, gr.coin, gr.word), "note"));
+    for (const c of gr.choices) { const b = button(GROW.choice(state, c), () => { order(buildOrder(state, c.kind, p.id, p.name)); card(p); }); b.disabled = !c.ok; b.dataset.build = c.kind; if (!c.ok && c.why) b.title = c.why; row.append(b); }
+    box.append(row, el("p", GROW.slots(state, gr.slots, gr.coin), "note"));
   }
   return [box];
 }
@@ -1895,8 +1922,8 @@ async function start() {
     wars: () => (state ? state.wars.map((w) => w.pair.split("|")) : []),
     allies: () => pledged(state), // keyless hook: the player's pledged partners, edged in green
     holder: (id) => holderNow(id), fronts: () => frontWeights(), // lane E: held land striped in the holder's colour, front lines between holders with weight pips
-    pieces: () => mapPieces({ world, homes, owner: ownerOf, might: (c) => mightOf(geo(), c), wars: state ? state.wars.map((w) => w.pair.split("|")) : [], player: state?.player, staff: state ? commanders(state).filter((x) => !x.off && x.seat !== "generals").length : 0,
-      strength: state ? (c) => strengthOf(state, geo(), c) : null, g: state, cities: on === "" && !(state || scen())?.alt ? world.cities : null }) }), hiddenNow); // capomap hook: strength pips, and missions read off the game for pins; mapdata hook: real cities on the real map only
+    pieces: () => { const G = geo(); return mapPieces({ world, homes, owner: ownerOf, might: (c) => mightOf(G, c), wars: state ? state.wars.map((w) => w.pair.split("|")) : [], player: state?.player, staff: state ? commanders(state).filter((x) => !x.off && x.seat !== "generals").length : 0,
+      strength: state ? (c) => strengthOf(state, G, c) : null, g: state, cities: on === "" && !(state || scen())?.alt ? world.cities : null }); } }), hiddenNow); // capomap hook: strength pips, and missions read off the game for pins; mapdata hook: real cities on the real map only
   // stage hook (risk R3): hidden, the map draws nothing; shown, it draws once. Close keeps the game before the frame goes.
   onStage((kind) => { if (kind === "shown") map.wake(); else if (kind === "close" && state && state.seed === holding) save(); });
   document.addEventListener("visibilitychange", () => { if (!hiddenNow()) map.wake(); });
