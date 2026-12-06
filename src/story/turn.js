@@ -25,6 +25,8 @@ import { gazette } from "./gazette.js";
 import { LIMIT } from "./airun.js";
 // depth hook: the year's chronicle paragraph (front.js, rules version 7)
 import { noteOutcome, noteYear } from "./front.js";
+// destiny hook (ruling 186): chosen once, when a game begins
+import { newDestiny } from "./destiny.js";
 
 export const JUMPS = [["1w", "A week", 0, 7], ["1m", "A month", 1, 0], ["3m", "Three months", 3, 0], ["6m", "Six months", 6, 0], ["1y", "A year", 12, 0], ["custom", "Other length", 0, 0], ["auto", "Until something happens", 12, 0]];
 export const UNITS = [["days", "days"], ["weeks", "weeks"], ["months", "months"], ["years", "years"]];
@@ -64,7 +66,8 @@ export const monthsBetween = (a, b) => Math.max(0.25, (Date.parse(`${b}T00:00:00
 
 /**
  * A new game. `extra` may carry the scenario ({id, start, opening}), a country of the player's own
- * ({code, name, colour, history}, with `owners` giving it its starting provinces) and a character.
+ * ({code, name, colour, history}, with `owners` giving it its starting provinces), a character, and Destiny
+ * ({armour: bool}, destiny.js), which only a new game can be given.
  */
 export function newWorldGame(player, mode, seed, extra = {}) {
   const sc = extra.scenario || { id: "today", start: "2026-12-01", opening: "" };
@@ -78,6 +81,7 @@ export function newWorldGame(player, mode, seed, extra = {}) {
     ...(sc.voice && typeof sc.voice === "object" ? { voice: structuredClone(sc.voice) } : {}), // era voice (lane C): a scenario's own voice, kept by the game (voice.js voiceOf reads g.voice)
     ...(sc.tempers && typeof sc.tempers === "object" ? { tempers0: structuredClone(sc.tempers) } : {}), ...(sc.dev && typeof sc.dev === "object" ? { dev0: structuredClone(sc.dev) } : {}), // story rules 14: a scenario's own tempers and works, read by state.js startGrowth on the first turn
     ...(sc.alt ? { alt: structuredClone(sc.alt), base } : {}), owners, ...(sc.world ? { world: sc.world } : {}), custom: extra.custom || sc.custom || null, character: extra.character || null,
+    ...(extra.destiny ? { destiny: newDestiny(player, MODES[mode] ? mode : "nation", seed, sc.start, extra.character || null, extra.destiny) } : {}), // destiny hook: only a new game, and only when chosen
     wars: structuredClone(sc.wars || []), treaties: (sc.treaties || []).map((t) => ({ ...t, old: 1 })), offers: [], log: [],
     standing: STANDING[mode] || 5, council: null, chats: [], counsel: [], facts: structuredClone(sc.facts || []), might: { ...(sc.might || {}) }, edits: [], sandbox: false };
 }

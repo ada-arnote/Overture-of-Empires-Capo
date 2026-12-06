@@ -23,6 +23,9 @@
 // order (works at peace, forts and the army at war). Measured besides: might above the table; forts in attacks; the
 // treasury's words; each temper's wars and land; lines a year about the player's neighbours; the player's yearly rank
 // and the falls of government. The game's growth is made by state.js startGrowth.
+// Destiny (ruling 186, hero-mode.md H1): --destiny on (or armour) plays every game with the arc kept; besides the
+// table it reports the acts reached, the low point and the comeback, heirs and armour spent. Off is the default and
+// plays exactly the games it played before.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +49,7 @@ import { chooseBuild, coinStep, councilOrder, worksOf } from "../src/story/devel
 import { TEMPER_IDS, warGate } from "../src/story/tempers.js";
 import { strength } from "../src/story/war.js";
 import { PACE } from "../src/story/rivals.js";
+import { ACTS } from "../src/story/destiny.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const PACES = ["calm", "lively", "stormy"];
@@ -200,9 +204,9 @@ const TO = (g, jump) => jumpFrom(g.date, jump);
 const rulesReply = (to) => ({ rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: to, people: [], threads: [], ifs: [] });
 
 /** One game: returns its measures and its state hash. */
-export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
+export function playGame(sc, sh, { pace, kind, turns, jump, seed, player, destiny = "" }) {
   const probe = newWorldGame("AAA", "nation", seed, { scenario: sc });
-  const me = player || playerFor(sc.id, sh, probe), g = newWorldGame(me, "nation", seed, { scenario: sc });
+  const me = player || playerFor(sc.id, sh, probe), g = newWorldGame(me, "nation", seed, { scenario: sc, ...(destiny ? { destiny: { armour: destiny === "armour" } } : {}) });
   if (pace !== "lively") g.pace = pace;
   if (RULES >= 14) startGrowth(g, geoFor(sh, g), { scenario: sc });
   const began = g.date, rec = { joined: 0, declared: "", built: 0 }, out = { wars: 0, ended: [], moved: 0, warsAll: 0, treaties: 0, lost: 0, met: null, defended: [0, 0], defended2: [0, 0], quiet: 0, loss12: 0, calls: [0, 0], kept: 0, peace: { terms: 0, white: 0, forced: 0, capitulation: 0, agreed: 0, joined: 0 }, owned: 0, gone: 0,
@@ -294,6 +298,8 @@ export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
   out.fell = (g.fell || []).length;
   out.words = [...out.words];
   out.pwars = out.mine15.size; out.pressed = [...out.mine15.values()].filter((w) => w.pushes > 0).length; delete out.mine15;
+  // Destiny: the furthest act, the low point and the comeback reached, heirs, armour spent, the counters at the end
+  if (g.destiny) { const d = g.destiny, at = (k) => ACTS.findIndex(([id]) => id === k); out.destiny = { far: Math.max(...d.acts.map(([k]) => at(k))), low: d.acts.some(([k]) => k === "low"), back: d.acts.some(([k]) => k === "comeback"), acts: d.acts.length - 1, heirs: d.heirs, spent: d.armour - d.charges, c: { ...d.c } }; }
   return { out, hash: hash32("storyrun", JSON.stringify(g)), player: me };
 }
 
@@ -303,7 +309,7 @@ const fix = (n, d = 1) => (n === null || n === undefined || Number.isNaN(n) ? "-
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : null);
 
 /** Play a whole matrix. Returns {rows, replays: [same, of]}. */
-export function storyrun({ ids, paces = ["lively"], kinds = Object.keys(SCRIPTS), games = 2, turns = 200, jump = "1m", player = "", log = () => {} } = {}) {
+export function storyrun({ ids, paces = ["lively"], kinds = Object.keys(SCRIPTS), games = 2, turns = 200, jump = "1m", player = "", destiny = "", log = () => {} } = {}) {
   const w = worlds(), rows = [], shapes = new Map();
   let same = 0, of = 0;
   for (const id of ids || startIds(w)) {
@@ -315,7 +321,7 @@ export function storyrun({ ids, paces = ["lively"], kinds = Object.keys(SCRIPTS)
     for (const pace of paces) for (const kind of kinds) {
       const all = [];
       for (let n = 0; n < games; n++) {
-        const opts = { pace, kind, turns, jump, seed: `storyrun ${id} ${pace} ${kind} ${n}`, player };
+        const opts = { pace, kind, turns, jump, seed: `storyrun ${id} ${pace} ${kind} ${n}`, player, destiny };
         const one = playGame(sc, sh, opts), two = playGame(sc, sh, opts);
         of++; if (one.hash === two.hash) same++;
         all.push(one);
@@ -329,7 +335,8 @@ export function storyrun({ ids, paces = ["lively"], kinds = Object.keys(SCRIPTS)
         over: Math.max(0, ...o.map((x) => x.over)), forts: o.reduce((s, x) => s.map((v, i) => v + x.forts[i]), [0, 0, 0, 0, 0, 0]), words: [...new Set(o.flatMap((x) => x.words))].sort(), nearYear: sum("near") / yrs,
         rash: o.reduce((s, x) => [s[0] + x.rash[0], s[1] + x.rash[1]], [0, 0]), temperWars: TEMPER_IDS.map((t) => o.reduce((s, x) => s + (x.temperWars[t] || 0), 0)), temperLand: TEMPER_IDS.map((t) => o.flatMap((x) => x.temperLand[t])),
         pwars: sum("pwars"), pressed: sum("pressed"), reasoned: sum("reasoned") / games, causeCentury: (100 * sum("causeWars")) / yrs, onMeCentury: (100 * sum("onMe")) / yrs,
-        works: median(o.map((x) => x.mine.works)), might: median(o.map((x) => x.mine.might)), built: sum("done") / games, rank: median(o.map((x) => x.ranks.at(-1)).filter((x) => x !== undefined)), fell: o.filter((x) => x.fell).length };
+        works: median(o.map((x) => x.mine.works)), might: median(o.map((x) => x.mine.might)), built: sum("done") / games, rank: median(o.map((x) => x.ranks.at(-1)).filter((x) => x !== undefined)), fell: o.filter((x) => x.fell).length,
+        ...(o[0].destiny ? { destiny: { far: median(o.map((x) => x.destiny.far)), low: o.filter((x) => x.destiny.low).length, back: o.filter((x) => x.destiny.back).length, acts: o.reduce((s, x) => s + x.destiny.acts, 0) / games, heirs: o.reduce((s, x) => s + x.destiny.heirs, 0), spent: o.reduce((s, x) => s + x.destiny.spent, 0), c: ["bond", "feud", "shame", "resolve"].map((k) => median(o.map((x) => x.destiny.c[k]))) } } : {}) };
       rows.push(row);
       log(line(row));
     }
@@ -342,6 +349,10 @@ export const line = (r) => `| ${r.id} | ${r.pace} | ${r.kind} | ${r.player} | ${
 const HEAD14 = "| start | pace | script | most over table | treasury words seen | lines a year near the player | attacks on forts clean/costly/failed | other attacks clean/costly/failed | projects done a game | player works / might (median) | player's rank at the end (median) | falls (games) | wars by temper " + TEMPER_IDS.map((t) => t.slice(0, 4)).join("/") + " | land change by temper (mean) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|";
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 export const line14 = (r) => `| ${r.id} | ${r.pace} | ${r.kind} | ${r.over} | ${r.words.length} (${r.words.join(",")}) | ${fix(r.nearYear, 1)} | ${r.forts.slice(0, 3).join("/")} | ${r.forts.slice(3).join("/")} | ${fix(r.built, 1)} | ${fix(r.works, 0)} / ${fix(r.might, 0)} | ${fix(r.rank, 0)} | ${r.fell} of ${r.games} | ${r.temperWars.join("/")} | ${r.temperLand.map((a) => fix(mean(a), 1)).join(" / ")} |`;
+
+// Destiny (ruling 186): reported beside the bars, not a bar
+const HEAD_D = "| start | pace | script | furthest act (median) | reached the low point (games) | reached the comeback (games) | acts opened a game | heirs | armour spent | bond/feud/shame/resolve at the end (median) |\n|---|---|---|---|---|---|---|---|---|---|";
+export const lineD = (r) => `| ${r.id} | ${r.pace} | ${r.kind} | ${ACTS[r.destiny.far]?.[1] || "-"} | ${r.destiny.low} of ${r.games} | ${r.destiny.back} of ${r.games} | ${fix(r.destiny.acts, 1)} | ${r.destiny.heirs} | ${r.destiny.spent} | ${r.destiny.c.map((n) => fix(n, 0)).join("/")} |`;
 
 // story rules 15 (ruling 185): reported beside the bars, not a bar
 const HEAD15 = "| start | pace | script | player's wars | of them the enemy pushed % | enemy pushes with a reason a game | wars declared with a cause a century | on the player at peace a century |\n|---|---|---|---|---|---|---|---|";
@@ -419,12 +430,13 @@ if (process.argv[1]?.endsWith("storyrun.mjs")) {
     console.log(`Story rules ${RULES}. Late 2026 as Poland, at war with Russia from the first turn, ${n} monthly turns. Polish provinces Russia stands in, game by game: ${list.join(", ")}; mean ${fix(list.reduce((s, x) => s + x, 0) / list.length, 1)}; ${RULES >= 15 ? `1 to 4 (the bar from story rules 15) in ${list.filter((x) => x >= 1 && x <= 4).length} of ${list.length}` : `fewer than four in ${list.filter((x) => x < 4).length} of ${list.length}`}.`);
     process.exit(0);
   }
-  const flags = new Set(["--games", "--turns", "--pace", "--script", "--jump", "--json", "--player"]), ids = argv.filter((a, i) => !a.startsWith("--") && !flags.has(argv[i - 1]));
+  const flags = new Set(["--games", "--turns", "--pace", "--script", "--jump", "--json", "--player", "--destiny"]), ids = argv.filter((a, i) => !a.startsWith("--") && !flags.has(argv[i - 1]));
   const list = (v, all) => (v === "all" ? all : v.split(","));
-  const t0 = Date.now(), r = storyrun({ ids: ids.length ? ids : undefined, paces: list(arg("--pace", "lively"), PACES), kinds: list(arg("--script", "all"), Object.keys(SCRIPTS)), games: Number(arg("--games", 2)), turns: Number(arg("--turns", 200)), jump: arg("--jump", "1m"), player: arg("--player", ""), log: () => {} });
-  console.log(`Story rules ${RULES}, turns of ${arg("--jump", "1m")}.\n\n${HEAD}\n${r.rows.map(line).join("\n")}\n`);
+  const t0 = Date.now(), r = storyrun({ ids: ids.length ? ids : undefined, paces: list(arg("--pace", "lively"), PACES), kinds: list(arg("--script", "all"), Object.keys(SCRIPTS)), games: Number(arg("--games", 2)), turns: Number(arg("--turns", 200)), jump: arg("--jump", "1m"), player: arg("--player", ""), destiny: ["on", "armour"].includes(arg("--destiny", "")) ? arg("--destiny") : "", log: () => {} });
+  console.log(`Story rules ${RULES}, turns of ${arg("--jump", "1m")}${["on", "armour"].includes(arg("--destiny", "")) ? `, Destiny ${arg("--destiny") === "armour" ? "with armour" : "on"}` : ""}.\n\n${HEAD}\n${r.rows.map(line).join("\n")}\n`);
   if (RULES >= 14) console.log(`${HEAD14}\n${r.rows.map(line14).join("\n")}\n`);
   if (RULES >= 15) console.log(`${HEAD15}\n${r.rows.map(line15).join("\n")}\n`);
+  if (r.rows.some((x) => x.destiny)) console.log(`${HEAD_D}\n${r.rows.filter((x) => x.destiny).map(lineD).join("\n")}\n`);
   for (const l of bars(r.rows, r.replays)) console.log(l);
   console.log(`Wall time ${Math.round((Date.now() - t0) / 1000)} s.`);
   if (arg("--json")) writeFileSync(arg("--json"), JSON.stringify(r, null, 1));
