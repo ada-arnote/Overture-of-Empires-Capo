@@ -52,7 +52,7 @@ async function setup(t) {
       .map(async (d) => [path.relative(r.channel, path.join(d.parentPath ?? d.path, d.name)).split(path.sep).join("/"), await readFile(path.join(d.parentPath ?? d.path, d.name))]))));
     return { channel: to, manifest: JSON.parse(await readFile(path.join(to, "manifest.json"))) };
   };
-  const make = (o = {}) => createPacks({ depot, url: URL0, keys: [key.pub], shell: SHELL, fetch, ...o });
+  const make = (o = {}) => createPacks({ depot, url: URL0, keys: [key.pub], shell: SHELL, fetch, list: [], ...o }); // nothing offered unless a test lists it
   return { dir, depot, key, served, asked, fetch, publish, make };
 }
 
@@ -242,7 +242,7 @@ test("choosePack refuses an install whose head is not signed by a trusted key", 
 
 test("what the channel offers: each listed pack's version and size from its signed head, kept a while, none when off", async (t) => {
   const s = await setup(t);
-  assert.deepEqual(PACK_LIST, [], "no pack is offered in the source yet");
+  assert.deepEqual(PACK_LIST.map((k) => k.id), ["relief-high"], "the packs offered in the source: Capo's large relief");
   const { manifest } = await s.publish("art", "1.2.0");
   const stranger = await keyPair(s.dir, "x");
   await s.publish("odd", "1.0.0");

@@ -1,0 +1,11 @@
+Capo's map, large relief (the relief-high pack): relief-west.webp and relief-east.webp, side by side 4096 by 3000.
+
+Heights and sea floor: ETOPO 2022, 60 arc-second ice-surface elevation, NOAA National Centers for Environmental
+Information (2022), doi:10.25921/fd45-gt74, https://www.ncei.noaa.gov/products/etopo-global-relief-model.
+Licence: CC0-1.0. NOAA waives any potential copyright and related rights in these data worldwide (Creative Commons
+Zero 1.0 Universal Public Domain Dedication). Not to be used for navigation.
+Ice: Natural Earth 1:10m glaciated areas, version 5 (public domain), as drawn into maps/relief.webp. Made with Natural Earth.
+
+Changes: averaged to 2 by 4 arc-minutes, redrawn on the map's Miller projection, heights squeezed into one byte about the
+sea's surface, blurred a little, cut in two halves and saved as lossy WebP, by tools/relief.py --large of Overture of
+Empires: Capo.

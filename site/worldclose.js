@@ -74,6 +74,19 @@ export function fetchTowns(world, done) {
   }).catch(() => { /* the band shows the larger cities only */ });
 }
 
+/**
+ * capo-relief: the real world's relief at twice the size, from the desktop app's relief-high pack (tools/relief.py
+ * --large), as two halves side by side: { w, h, parts: [[url, x], ...] }, or null where the pack is not installed or
+ * there is no app (the website). b: the page's bridge. Never throws.
+ */
+export const RELIEF_PACK = Object.freeze({ id: "relief-high", w: 4096, h: 3000, parts: [["relief-west.webp", 0], ["relief-east.webp", 2048]] });
+export function packRelief(b) {
+  if (!b?.packs?.status || !b.packs.url) return Promise.resolve(null);
+  const k = RELIEF_PACK;
+  return Promise.resolve().then(() => b.packs.status()).then((st) => ((st?.packs || []).some((p) => p.id === k.id && p.version && !p.why)
+    ? { w: k.w, h: k.h, parts: k.parts.map(([f, x]) => [b.packs.url(k.id, f), x]) } : null), () => null);
+}
+
 /** Every town on a world: its cities and, once fetched, its smaller towns. */
 export const townsOn = (world) => (world.towns3?.length ? [...(world.cities || []), ...world.towns3] : world.cities || []);
 
