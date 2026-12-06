@@ -4,15 +4,22 @@
 // A country asked for a treaty answers by rule, with its reasons (relations.js); so does one asked for peace (war.js).
 import { draw100 } from "./line.js";
 // features hook: revolt and an empty treasury stop a war or an attack
-import { barred } from "./state.js";
+import { barred, beginProject, startGrowth } from "./state.js";
 // missions hook: someone away, hurt or held leads no attack
 import { unfit } from "./roster.js";
-import { chanceOf, check, checkLine } from "./check.js";
+import { AFTER, chanceOf, check, checkLine } from "./check.js";
 import { relate, relationLines, treatyAnswer, treatyName } from "./relations.js";
 import { countTaken, mightOf, monthKey, peaceAnswer, plusMonths, stopOf, strengthOf, truceUntil, useGeo } from "./war.js";
 // story rules 13 (ruling 180): fronts and postures, held land, war score and terms
 import { FRONT, everyOf, freeLand, standsOn, frontLine, heldList, holderOf, placeWeight, postureWord, pushBonus, setPosture, tidyHeld } from "./fronts.js";
-import { capTerms, fallen, makePeace, readTerms, ruleTerms, termsWords, warScore, worthOf } from "./terms.js";
+import { capTerms, fallen, makePeace, readTerms, ruleTerms, temperTerms, termsWords, warScore, worthOf } from "./terms.js";
+// story rules 14 (ruling 182): projects, forts in the attack, a fleet across open sea, works sacked, tempers in the prompt
+import { PROJECTS, buildWords, fortPart, sacked } from "./develop.js";
+import { TEMPERS, temperLine } from "./tempers.js";
+// the aims' titles, as ambitions.js names them (not imported: ambitions.js reaches this file through scale.js and talk.js)
+const AIM_TITLES = { grow: "A greater country", restore: "What was ours", friends: "A ring of friends", trade: "A trading power", golden: "A golden age", peace: "The long peace", sphere: "A sphere of your own" };
+import { monthOf } from "./score.js";
+import { aimOf, temperOf } from "./growth.js";
 export { MIGHT, mightOf, monthKey, monthsIn, plusMonths } from "./war.js";
 // round 3 hook: pacts of non-aggression and tribute as moves, for every country
 import { clauseMove } from "./pacts.js";
@@ -33,6 +40,8 @@ export const VERBS = {
   TRIBUTE: "demand a yearly tribute of a weaker country beside it (target: its country code)",
   // story rules 12: a call to arms, answered by the partner's own sum (allies.js)
   CALL: "call a defence or alliance partner into one of its wars (target: the partner's country code; detail: the enemy's country code)",
+  // story rules 14: a project, paid in coin and finished by the rules months later
+  BUILD: "begin a project at home, paid from the treasury (target: one of its provinces for works or a fort, or its own country code for the army or a fleet; detail: works, fort, army or fleet). Other countries build by rule",
 };
 const KINDS = ["trade", "defence", "alliance"];
 const pair = (a, b) => [a, b].sort().join("|");
@@ -54,6 +63,7 @@ export function applyMoves(g, moves, geo, actions, months = 1) {
   let rivals = 0;
   g.opened ||= g.date; // the day the game began, for claims that age (crisis.js) and the first pressure (pressure.js)
   useGeo(g, geo); tidyHeld(g, geo); // story rules 13: the turn's end names held land; land held without a war goes home
+  startGrowth(g, geo); // story rules 14: a new game, or one saved under 13, gets its works, ledgers and tempers before its first move
   // a fact is the receipt's own record of what changed: [kind, country, other, count or kind]. Relations and the chronicle read it
   const note = (fact) => { if (fact) relate(g, fact, rose); return fact ? { fact } : {}; };
   // as: the country a line speaks for when it is not the mover (the one that answers a demand for tribute)
@@ -75,7 +85,8 @@ export function applyMoves(g, moves, geo, actions, months = 1) {
     // story rules 13: a push drawn at the month's start whose province has since changed hands, or whose army is spent
     // for the turn, is not made (and says nothing: it was never an order)
     if (m.push && verb === "ATTACK" && (spent[c] || (geo.find(m.target) && holderOf(g, geo, geo.find(m.target)) !== m.push[1]))) return;
-    const r = ({ WAR: war, PEACE: peace, TREATY: treaty, BREAK: unbind, ATTACK: attack, GIVE: give, PACT: clauseMove, TRIBUTE: clauseMove, CALL: call, POSTURE: posture })[verb](g, m, geo, { isMe, attacks, months, spent, ...span });
+    const r = ({ WAR: war, PEACE: peace, TREATY: treaty, BREAK: unbind, ATTACK: attack, GIVE: give, PACT: clauseMove, TRIBUTE: clauseMove, CALL: call, POSTURE: posture, BUILD: build })[verb](g, m, geo, { isMe, attacks, months, spent, ...span });
+    if (m.quiet && r.ok && !r.fact) return; // story rules 14: a project by rule far from the player is made without a line
     say(m, r.ok, r.why, r.check, r.fact, r.as);
     if (r.at) receipt[receipt.length - 1].at = r.at;
     if (r.offer) receipt[receipt.length - 1].offer = true; // an offer made to the player: not applied yet, and not a failure (game.js marks it as news)
@@ -83,8 +94,9 @@ export function applyMoves(g, moves, geo, actions, months = 1) {
     if (r.offer) receipt[receipt.length - 1].offer = r.offer; // keyless hook: an offer or a demand made to the player, for the gazette
     if (r.ally) receipt[receipt.length - 1].ally = r.ally; // story rules 12: a call and its answer
     if (r.press) receipt[receipt.length - 1].press = r.press;
-    for (const k of ["peace", "held", "freed", "front", "terms"]) if (r[k]) receipt[receipt.length - 1][k] = r[k]; // story rules 13 (docs/plans/rules13-api.md 6)
+    for (const k of ["peace", "held", "freed", "front", "terms", "build", "sacked", "temper"]) if (r[k]) receipt[receipt.length - 1][k] = r[k]; // story rules 13 (docs/plans/rules13-api.md 6)
     if (m.push) receipt[receipt.length - 1].push = m.push;
+    if (m.temper && !receipt[receipt.length - 1].temper) receipt[receipt.length - 1].temper = m.temper; // story rules 14: a rival's move its temper chose
     for (const extra of r.also || []) receipt.push(typeof extra === "string" ? { ok: true, text: extra } : { ok: true, ...extra, text: extra.text, ...note(extra.fact) });
   };
   for (const m of moves) if (!m.rule) one(m, { from: g.date, to });
@@ -111,11 +123,13 @@ function war(g, m, geo, { from = g.date } = {}) {
   if (treatyOf(g, c, t)) return { ok: false, why: `war on ${geo.name(t)} refused: they have a treaty; it must be ended first` };
   if (truceUntil(g, c, t)) return { ok: false, why: `war on ${geo.name(t)} refused: a truce holds between them until ${truceUntil(g, c, t)}` };
   g.wars.push({ pair: pair(c, t), since: from, by: c });
+  // story rules 14: a tempered country's war says what its temper changed in the bar it passed (rivals.js warGate)
+  const gate = (m.gate || []).filter(Boolean), tempered = gate.length ? ` (${gate.map(([l, n]) => `${l} ${n > 0 ? "+" : ""}${n}`).join(", ")})` : "";
   // story rules 12: the country declared on calls every partner free to come, and each answers by its own sum (allies.js).
   // The player's country is not bound here: a partner at war calls it to arms instead (pressure.js)
   const also = [], player = g.mode === "citizen" ? "" : g.player;
   for (const ally of callable(g, geo, t, c, { skip: player })) { const r = answerCall(g, geo, t, ally, c, { now: from }); if (r.ok) also.push(r.line); }
-  return { ok: true, why: `declares war on ${geo.name(t)}`, also, fact: ["war", c, t] };
+  return { ok: true, why: `declares war on ${geo.name(t)}${tempered}`, also, fact: ["war", c, t], ...(gate.length ? { temper: temperOf(g, c) } : {}) };
 }
 
 /**
@@ -152,7 +166,7 @@ function call(g, m, geo, { from = g.date } = {}) {
 function peace(g, m, geo, { isMe }) {
   const c = m.country, t = m.target, name = geo.name;
   if (!atWar(g, c, t)) return { ok: false, why: `peace refused: not at war with ${name(t)}` };
-  const toMe = t === g.player && g.mode !== "citizen" && !isMe, own = (x, y) => (warScore(g, x, y).score > 0 ? ruleTerms(g, geo, x, y) : []);
+  const toMe = t === g.player && g.mode !== "citizen" && !isMe, own = (x, y) => (warScore(g, x, y).score > 0 ? temperTerms(g, geo, x, y) : []); // story rules 14: a temper's own terms
   if (toMe) {
     // a country asks the player: an offer with its own terms, when it would take them itself
     const terms = own(c, t), a = peaceAnswer(g, t, c, { terms });
@@ -231,6 +245,23 @@ function give(g, m, geo) {
 }
 
 /**
+ * Story rules 14 (ruling 182.1): a project begun at home, paid in coin on the day (develop.js begin). target: a province
+ * it owns and stands in (works, fort), or its own code (army, fleet); detail: the kind. The rules finish it months later
+ * (state.js, each calendar month). A rival's move by rule names its temper.
+ */
+function build(g, m, geo, { from = g.date } = {}) {
+  const c = m.country, raw = String(m.detail || "").toLowerCase(), kind = Object.keys(PROJECTS).find((k) => raw.includes(k)) || (/forti|wall/.test(raw) ? "fort" : /ship|navy/.test(raw) ? "fleet" : "");
+  if (!kind) return { ok: false, why: `build refused: "${m.detail || ""}" is not works, a fort, the army or a fleet` };
+  const province = kind === "works" || kind === "fort", id = province ? geo.find(m.target) : null;
+  if (province && !id) return { ok: false, why: `build refused: "${m.target}" is not a province on the map` };
+  if (id && (geo.owner(id) !== c || holderOf(g, geo, id) !== c)) return { ok: false, why: `${buildWords(kind, geo.place(id).name)} refused: it does not hold ${geo.place(id).name}` };
+  const place = id ? geo.place(id).name : "", r = beginProject(g, geo, c, kind, id || "", monthOf(from)); // the coin spent, the treasury's word after it
+  if (!r.ok) return { ok: false, why: `${buildWords(kind, place)} refused: ${r.why}` };
+  const t = temperOf(g, c), why = t ? ` (${TEMPERS[t].words}: ${TEMPERS[t].why})` : "";
+  return { ok: true, why: `${r.line.text.replace(/^[^:]+: /, "")}${why}`, build: r.line.build, ...(t ? { temper: t } : {}) };
+}
+
+/**
  * What the player ordered by card (an attack, an offer accepted, a treaty proposed) stands whether or not the AI wrote
  * it down: any such move the reply left out is added, ahead of the rest. The AI still only narrates it.
  */
@@ -244,7 +275,7 @@ export function ownMoves(g, moves, actions, geo) {
   return [...add, ...moves];
 }
 
-const SAY = { WAR: "declare war on", PEACE: "make peace with", TREATY: "propose a treaty to", BREAK: "end the treaty with", ATTACK: "attack", GIVE: "hand over", PACT: "offer a pact of non-aggression to", TRIBUTE: "demand tribute of", CALL: "call to arms", POSTURE: "set the front against" };
+const SAY = { WAR: "declare war on", PEACE: "make peace with", TREATY: "propose a treaty to", BREAK: "end the treaty with", ATTACK: "attack", GIVE: "hand over", PACT: "offer a pact of non-aggression to", TRIBUTE: "demand tribute of", CALL: "call to arms", POSTURE: "set the front against", BUILD: "build in" };
 /**
  * The moves a reply wrote for the player's own country, in plain words, for the player to tick before the rules run:
  * [{i, text, card}], i the move's place in the list. card: the player ordered it by card, so it stands either way.
@@ -284,6 +315,7 @@ export function worldFacts(g, geo, near = []) {
     `- Offers waiting for the player: ${g.offers.map((o) => `${o.from} ${o.kind}${o.terms?.length ? ` (${termsWords(o.terms, geo)})` : ""}`).join(", ") || "none"}`,
     ...comeLines(g, geo),
     ...warLines(g, geo, close),
+    ...growthLines(g, geo, near),
     ...relationLines(g),
     `- Land that has changed hands${far ? ` (and ${far} more provinces elsewhere)` : ""}: ${moved.length ? "" : "none near the player"}`, ...moved.map((l) => `  - ${l}`),
     "", "RECEIPT (what the rules decided last turn)",
@@ -309,6 +341,33 @@ export function warLines(g, geo, close = new Set([g.player])) {
   const held = heldList(g).filter((h) => close.has(h.by) || close.has(h.of)), shown = held.slice(-8);
   if (held.length) out.push(`- Held in war, not owned: it goes home at peace unless the terms name it${held.length > shown.length ? ` (and ${held.length - shown.length} more near the player)` : ""}:`, ...shown.map((h) => `  - ${h.id} ${geo.place(h.id)?.name || h.id}: held by ${h.by} since ${h.since}, owned by ${h.of}`));
   return out;
+}
+
+/**
+ * Story rules 14 (ruling 182): the player's coin and projects, and the tempers and aims of its neighbours and enemies, so
+ * the story writes them in character. Only the rules begin, finish and pay for a project.
+ */
+export function growthLines(g, geo, near = []) {
+  if (!g.ledgers && !g.tempers) return [];
+  const me = g.player, out = [], l = g.ledgers?.[me], word = (k) => (k === "army" ? "the army raised" : k === "fleet" ? "a fleet" : k === "fort" ? "a fort" : "works");
+  if (l && g.mode !== "citizen") {
+    const run = l.running.map((r) => `${word(r.kind)}${r.id ? ` in ${r.id} ${geo.place(r.id)?.name || ""}` : ""}, due ${dueDate(r.due)}`);
+    out.push(`- Projects of the player's country (coin ${l.coin} of 20; begun by a BUILD move, finished by the rules): ${run.join("; ") || "none under way"}${l.army ? `; army raised +${l.army}` : ""}${l.fleet ? "; a fleet built" : ""}`);
+  }
+  const who = [...new Set([...near, ...warsOf(g, me)])].filter((c) => temperOf(g, c)).sort().slice(0, 10);
+  if (who.length) out.push(`- Tempers of the countries near the player (fixed by the rules; write them in character, never change them): ${who.map((c) => `${c} ${TEMPERS[temperOf(g, c)].words} (${TEMPERS[temperOf(g, c)].why}), aim ${AIM_TITLES[aimOf(g, c)] || aimOf(g, c)}`).join("; ")}`);
+  return out;
+}
+const dueDate = (m) => `${String(Math.floor(m / 12)).padStart(4, "0")}-${String((m % 12) + 1).padStart(2, "0")}`;
+/**
+ * Story rules 14: what the country card shows of a country's temper and aim ({temper, aim, have, need, line}), or null
+ * for a country with none. counts(c, aim): {have, need}, rivals.js aimView (passed in: rivals.js imports this file).
+ */
+export function temperView(g, geo, c, counts = null) {
+  const temper = temperOf(g, c), aim = aimOf(g, c);
+  if (!temper) return null;
+  const n = counts ? counts(c, aim) : {}, title = AIM_TITLES[aim] || "";
+  return { temper, aim, ...n, words: TEMPERS[temper].words, why: TEMPERS[temper].why, line: temperLine(temper, title, n.have, n.need) };
 }
 
 /**
@@ -377,7 +436,7 @@ function commanderFor(g, c, seat) {
 function reach(g, geo, c, id) {
   if (geo.neighbours(id).some((n) => holderOf(g, geo, n) === c)) return "land";
   if ((geo.across?.(id) || []).some((n) => holderOf(g, geo, n) === c)) return "strait";
-  return geo.coastal(id) && mightOf(geo, c) >= 6 && geo.hasCoast(c) ? "sea" : "";
+  return geo.coastal(id) && (mightOf(geo, c) >= 6 || (g.ledgers?.[c]?.fleet || 0) >= 1) && geo.hasCoast(c) ? "sea" : ""; // story rules 14: or a fleet built
 }
 
 /**
@@ -404,6 +463,9 @@ export function attackPlan(g, geo, c, id, order = {}, most = Infinity, weigh = n
     way === "sea" ? ["by open sea", -10] : way === "strait" ? ["across a narrow sea", -5] : ["", 0],
     counsel ? [`${counsel.member.name}'s counsel`, counsel.nudge] : ["", 0],
     weight,
+    // story rules 14: -5 a level of forts, counted here only (never in fronts.js), and after the ceiling of 75, so a fort
+    // always lowers the chance shown (owner, "forts after the ceiling")
+    [...fortPart(g.dev?.[id]?.forts), AFTER],
   ];
   const plan = { mission: `attack:${id}:${c}`, checkpoint: "battle", person: boss.name, who: boss.name, role: "commander", skill: strengthOf(g, geo, c), difficulty: strengthOf(g, geo, o), approach: [approach, APPROACHES[approach][0]], parts };
   return { ok: true, plan, chance: chanceOf(plan).chance, owner: o, place, way, boss, counsel, approach, note, cost: approach === "patient" ? 2 : 1 };
@@ -471,9 +533,12 @@ function attack(g, m, geo, { attacks, spent, from = g.date, to = stopOf(g.date, 
   }
   // a country with every province held gives in at once: each country holding its land keeps held land up to 100
   if (!freed && geo.known(legal) && geo.holds(legal) > 0 && freeLand(g, geo, legal) === 0) also.push(...capitulate(g, geo, legal, slot));
-  const price = beat.band === "costly" ? (mine ? ", but its army is spent for the turn" : ", at a cost") : " cleanly";
+  // story rules 14 (plan 1.3): a province taken by a costly win loses a level of works
+  const sack = beat.band === "costly" && (g.dev?.[id]?.works || 0) > 0;
+  if (sack) g.dev = { ...g.dev, [id]: sacked(g.dev[id]) };
+  const price = beat.band === "costly" ? (mine ? ", but its army is spent for the turn" : ", at a cost") : " cleanly", sackWords = sack ? `; its works are sacked (works ${g.dev[id].works})` : "";
   const what = freed ? `and takes it back, its own land, from ${geo.name(o)}${price}` : `and takes it from ${geo.name(o)}${price}, to hold until a peace`;
-  return { ok: true, why: `attacks ${a.place}${from_} ${what} ${how}${pause}`, also, at: id, check: beat, fact: ["took", c, o, 1], ...(freed ? { freed: id } : { held: { id, by: c, of: legal } }) };
+  return { ok: true, why: `attacks ${a.place}${from_} ${what} ${how}${pause}${sackWords}`, also, at: id, check: beat, fact: ["took", c, o, 1], ...(freed ? { freed: id } : { held: { id, by: c, of: legal } }), ...(sack ? { sacked: id } : {}) };
 }
 /** A country with no free land gives in: peace with each country standing on its land, which keeps held land up to 100. */
 function capitulate(g, geo, c, date) {

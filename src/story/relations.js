@@ -17,6 +17,10 @@
 // waits two years from the last one (the ink is still wet; a treaty the game began with is never new): the answer is
 // no until then, whatever the sum, and it says so.
 
+// story rules 14 (ruling 182.4): the side asked adds its temper's appetite for the treaty (tempers.js), named on the answer
+import { temperPart } from "./tempers.js";
+import { temperOf } from "./growth.js";
+
 export const REL = ["hostile", "bitter", "cool", "neutral", "warm", "friendly", "close"];
 export const NEED = { trade: 1, defence: 2, alliance: 4 };
 /** A kind of treaty in words: "a trade treaty", "an alliance treaty". */
@@ -134,6 +138,8 @@ export function treatyAnswer(g, from, to, kind, might) {
   // rules version 6: an asker pledged to many
   const given = pledges(g, from, to);
   if (kind !== "trade" && given >= 2) parts.push([`${given} pledges already given`, 1 - given]);
+  const mood = temperPart(temperOf(g, to), kind); // story rules 14: the side asked, by its temper's appetite for this treaty
+  if (mood) parts.push(mood);
   const score = parts.reduce((s, [, n]) => s + n, 0), wait = waitUntil(g, from, to, kind);
   return { ok: score >= need && !wait, score, need, parts, ...(wait ? { wait } : {}), why: `${parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ")}: ${score}, needing ${need}${wait ? `; and a step up waits two years from their last treaty, until ${wait}` : ""}` };
 }

@@ -37,7 +37,7 @@ const play = (g, n, answer = true) => { const out = []; for (let i = 0; i < n; i
 const save = (g) => keepMore(checkSave(JSON.parse(JSON.stringify(g)), isProvince, known), isProvince, known);
 
 test("the rules version is 8, and a game saved under 6 is told what changed", () => {
-  assert.equal(RULES, 13);
+  assert.equal(RULES, 14);
   assert.match(convertNote({ turn: 5, rules: 6 }), /^This game was saved under rules version 6\..*event.*council can be formed without an AI.*chronicle\. .*can no longer push your country into revolt. .*only the one passed over can be sent abroad.$/);
 });
 
@@ -153,7 +153,7 @@ test("an old save (rules version 6, no cards, no ages) opens, is told what chang
   for (const t of old.log) for (const r of t.receipt) { delete r.event; delete r.court; }
   assert.match(convertNote(old), /rules version 6/);
   const back = save(old);
-  assert.equal(back.rules, 13);
+  assert.equal(back.rules, 14);
   assert.equal(back.event, null);
   for (const m of Object.values(back.council.seats).filter(Boolean)) { const a = ageOf(back, m); assert.ok(a >= LIFE.young && a < LIFE.young + LIFE.span, `${m.name} is ${a}`); }
   const next = play(back, 3);

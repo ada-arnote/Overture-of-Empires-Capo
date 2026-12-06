@@ -25,18 +25,19 @@ const geoOf = (g, might = MIGHT) => {
   return { name: (c) => NAMES[c] || c, place: (id) => ({ name: id, country: P[id] }), find: (s) => (P[s] ? s : null), owner, neighbours: (id) => NB[id], across: () => [], coastal: () => false,
     all: Object.keys(P), holds: (c) => Object.keys(P).filter((id) => owner(id) === c).length, known: (c) => !!NAMES[c], hasCoast: () => false, might: (c) => might[c], home: (c) => Object.keys(P).find((id) => P[id] === c) };
 };
-const game = (seed, extra = {}, me = "PER") => ({ ...newWorldGame(me, "nation", seed), ...structuredClone(extra) });
+// story rules 14: no tempers here (these sums are story rules 12 and 13's; capo14war.test.mjs tests the tempers)
+const game = (seed, extra = {}, me = "PER") => ({ ...newWorldGame(me, "nation", seed), tempers: {}, ...structuredClone(extra) });
 const mv = (country, verb, target, detail = "", action = 0) => ({ action, country, verb, target, detail });
 const quiet = (g, months = 1) => ({ rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: plusMonths(g.date, months) });
 
 test("story rules 12: the version, and a game saved under 11 is told what changed", () => {
-  assert.equal(RULES, 13);
+  assert.equal(RULES, 14);
   assert.match(convertNote({ rules: 11 }), /^This game was saved under story rules 11\. It has been brought up to date: its past turns keep the results they had\. From now on a partner called to a war answers by a sum/);
-  assert.equal(convertNote({ rules: 13 }), "");
+  assert.equal(convertNote({ rules: 14 }), "");
   const old = { ...game("old-11"), rules: 11, log: [{ turn: 1, from: "2026-12-01", to: "2027-01-01", receipt: [] }], turn: 2, date: "2027-01-01", calls: { "PER>BRA>CHL": "2027-01-01", "PER>ZZZ>CHL": "2027-01-01", junk: 1 } };
   delete old.opened;
   const s = checkSave(JSON.parse(JSON.stringify(old)), (id) => !!P[id], (c) => !!NAMES[c]);
-  assert.deepEqual([s.rules, s.opened], [13, "2026-12-01"], "the day it began is read from its first turn");
+  assert.deepEqual([s.rules, s.opened], [14, "2026-12-01"], "the day it began is read from its first turn");
   assert.deepEqual(keepPressure(old, (c) => !!NAMES[c], (id) => !!P[id]).calls, { "PER>BRA>CHL": "2027-01-01" }, "calls off the map are dropped");
 });
 
@@ -207,7 +208,7 @@ test("the Poland game (plan 1.1's light test): Russia takes a Polish province, a
   const { staged } = await import("../src/story/presets.js");
   const w = worlds(), sc = staged(w.presets.find((p) => p.id === "late-2026")), sh = shape(w.earth, w.disputes);
   const play = () => {
-    const g = newWorldGame("POL", "nation", "poland-1", { scenario: sc }), G = geoFor(sh, g), act = ["Join Ukraine: declare war on Russia."];
+    const g = { ...newWorldGame("POL", "nation", "poland-1", { scenario: sc }), tempers: {} }, G = geoFor(sh, g), act = ["Join Ukraine: declare war on Russia."];
     // Poland joins Ukraine's war; the war card shows who would come, by the same sums
     const card = whoWouldCome(g, G, "POL", "RUS", { by: "POL" });
     applyMoves(g, [mv("POL", "WAR", "RUS", "", 1)], G, act, 1);

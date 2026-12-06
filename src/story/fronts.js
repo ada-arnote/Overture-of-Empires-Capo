@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Fronts, postures and held land (story rules 13, ruling 180; plan capo-improve.md 1.2). Rules only: whole numbers, no AI.
 // A war is fought on fronts: one for each country against each enemy it can reach (land beside land it holds, a narrow
-// sea, or open sea with a fleet: might 6 and a coast). A country has army weight to place: half its strength, rounded
+// sea, or open sea with a fleet: might 6 and a coast, or, from story rules 14, a fleet built). A country has army weight to place: half its strength, rounded
 // up, plus one. Each front takes a posture: hold (weight 1), press (2) or main effort (3), within the total.
 // Left alone, its generals place it by rule, for the player's country as for any other: every front first gets hold,
 // in rank order (an enemy standing on its own land first, then the larger lead in army weight, then the code); then a
@@ -17,6 +17,9 @@
 // (stability, treaties, size and ambitions read it); reach, fronts, attacks and the map read the holder. It changes
 // owner only by the terms of a peace (terms.js).
 import { strengthOf, mightOf } from "./war.js";
+// story rules 14 (ruling 182.4): a tempered country's generals lean to its temper's posture (tempers.js postureFor)
+import { TEMPERS, postureFor } from "./tempers.js";
+import { temperOf } from "./growth.js";
 
 export const POSTURES = { hold: 1, press: 2, main: 3 };
 // bonus: +5 a point of weight over the defender's. Slower fronts (owner, "Slower fronts", amending ruling 180): press
@@ -83,7 +86,7 @@ export function contacts(g, geo, c) {
       for (const n of geo.across?.(id) || []) { const o = holderOf(g, geo, n); if (foes.has(o) && out.get(o) !== "land") out.set(o, "strait"); }
     } else if (foes.has(h) && geo.coastal?.(id)) coastal.add(h);
   }
-  if (coast && mightOf(geo, c) >= 6) for (const f of [...coastal].sort()) if (!out.has(f)) out.set(f, "sea");
+  if (coast && (mightOf(geo, c) >= 6 || (g.ledgers?.[c]?.fleet || 0) >= 1)) for (const f of [...coastal].sort()) if (!out.has(f)) out.set(f, "sea");
   return out;
 }
 
@@ -109,21 +112,29 @@ const fit = (want, left) => (left >= POSTURES[want] ? [want, POSTURES[want]] : l
  */
 export function placeWeight(g, geo, c, { main = "" } = {}) {
   const { weight } = armyWeight(g, geo, c), ways = contacts(g, geo, c);
-  const list = [...ways].map(([foe, way]) => ({ foe, way, set: foe === main ? "main" : setOn(g, c, foe), lost: standsOn(g, geo, foe, c), lead: weight - armyWeight(g, geo, foe).weight }))
+  const temper = temperOf(g, c), list = [...ways].map(([foe, way]) => ({ foe, way, set: foe === main ? "main" : setOn(g, c, foe), lost: standsOn(g, geo, foe, c), lead: weight - armyWeight(g, geo, foe).weight }))
     .sort((a, b) => b.lost - a.lost || b.lead - a.lead || (a.foe < b.foe ? -1 : 1));
+  // story rules 14: a temper moves the generals' bar. Hold (Guardian, Merchant, Isolationist): press only on its own
+  // soil. Where the temper wants its main effort (an Expansionist anywhere, a Revanchist only where its own lost land
+  // lies, an Opportunist only against the weaker): press with a lead of 2, main with 3. Elsewhere the rule as untempered
+  // (tuned: a Revanchist pressing at a lead of 2 off its own land put Russia into Poland in the review's game).
+  const lean = (f) => (temper ? postureFor(temper, { own: f.lost, weaker: f.lead > 0 }) : "");
+  const presses = (f) => f.lost || (lean(f) === "hold" ? false : f.lead >= FRONT.edge - (lean(f) === "main" ? 1 : 0));
+  const mains = (f) => (lean(f) ? lean(f) === "main" && (f.lead >= FRONT.main - 1 || (f.lost && f.lead >= FRONT.edge - 1)) : f.lead >= FRONT.main);
   let left = weight;
   const put = new Map();
   for (const f of list.filter((x) => x.set)) { const [k, n] = fit(f.set, left); put.set(f.foe, k); left -= n; }
   const gen = list.filter((x) => !x.set);
   for (const f of gen) { const [k, n] = fit("hold", left); put.set(f.foe, k); left -= n; }
   for (const f of gen) {
-    if (put.get(f.foe) !== "hold" || !(f.lost || f.lead >= FRONT.edge)) continue;
-    if (f.lead >= FRONT.main && left >= 2) { put.set(f.foe, "main"); left -= 2; } else if (left >= 1) { put.set(f.foe, "press"); left -= 1; }
+    if (put.get(f.foe) !== "hold" || !presses(f)) continue;
+    if (mains(f) && left >= 2) { put.set(f.foe, "main"); left -= 2; } else if (left >= 1) { put.set(f.foe, "press"); left -= 1; }
   }
   const fronts = list.map((f) => {
     const posture = put.get(f.foe), why = f.set ? (posture === f.set ? "as you set it" : `set to ${postureWord(f.set)}, but only ${postureWord(posture)} fits in the weight left`)
-      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (f.lost || f.lead >= FRONT.edge ? "held: no weight left to press" : `held: ${f.lead < 0 ? `${-f.lead} less weight` : f.lead === 0 ? "no more weight" : `only ${f.lead} more weight`} than the enemy, and ${FRONT.edge} more is needed to press`) : f.lost ? "pressed: the enemy stands on its own land" : posture === "main" ? `main effort: ${f.lead} more weight than the enemy` : `pressed: ${f.lead} more weight than the enemy`;
-    return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", every: everyOf(posture, f.lost), home: f.lost && posture === "press", next: warOf(g, c, f.foe)?.next?.[c] || "", why };
+      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (presses(f) ? "held: no weight left to press" : lean(f) === "hold" ? `held: ${TEMPERS[temper].words}, it holds unless the enemy stands on its own land` : `held: ${f.lead < 0 ? `${-f.lead} less weight` : f.lead === 0 ? "no more weight" : `only ${f.lead} more weight`} than the enemy, and ${lean(f) === "main" ? FRONT.edge - 1 : FRONT.edge} more is needed to press`) : f.lost ? "pressed: the enemy stands on its own land" : posture === "main" ? `main effort: ${f.lead} more weight than the enemy` : `pressed: ${f.lead} more weight than the enemy`;
+    const tw = lean(f) && posture !== "thin" ? `; ${TEMPERS[temper].words}, ${TEMPERS[temper].why}` : "";
+    return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", every: everyOf(posture, f.lost), home: f.lost && posture === "press", next: warOf(g, c, f.foe)?.next?.[c] || "", why: f.set ? why : `${why}${tw}`, ...(lean(f) && !f.set ? { temper } : {}) };
   });
   return { weight, used: weight - left, fronts };
 }

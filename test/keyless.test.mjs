@@ -25,11 +25,12 @@ const geoOf = (g, might = MIGHT) => {
   return { name: (c) => NAMES[c] || c, place: (id) => P[id], find: (s) => (P[s] ? s : null), owner, neighbours: (id) => NB[id], across: () => [], coastal: () => false, all: Object.keys(P), home: (c) => `${c}-2`,
     holds: (c) => Object.keys(P).filter((id) => owner(id) === c).length, known: (c) => !!NAMES[c], hasCoast: () => false, might: (c) => might[c] };
 };
-const game = (seed, extra = {}, who = "PER") => ({ ...newWorldGame(who, "nation", seed), ...extra });
+// story rules 14: no tempers here (these sums are story rules 12 and 13's; capo14war.test.mjs tests the tempers)
+const game = (seed, extra = {}, who = "PER") => ({ ...newWorldGame(who, "nation", seed), tempers: {}, ...extra });
 const rules = (g, months = 1) => { const d = new Date(`${g.date}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + months); return { rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: d.toISOString().slice(0, 10) }; };
 const play = (g, n, months = 1) => { const G = geoOf(g), out = []; for (let i = 0; i < n; i++) out.push(closeTurn(g, rules(g, months), G, [])); return out; };
 
-test("the rules version is 13", () => { assert.equal(RULES, 13); });
+test("the rules version is 14", () => { assert.equal(RULES, 14); });
 
 // ---- the gazette ----
 test("dates and spans in words, the same everywhere", () => {
@@ -110,7 +111,7 @@ test("something is done to the player within the first five turns, on every seed
   }
   assert.ok(bloc, "a pact against the player comes on some seed");
   const [, a, b] = bloc.line.fact;
-  assert.match(bloc.line.text, /sign a defence treaty, each wary of Peru \(.*a neighbour both fear \+2: \d+, needing 2\)$/);
+  assert.match(bloc.line.text, /sign a defence treaty, each wary of Peru \(.*a neighbour both fear \+2(, fear of a rising power \([^)]+\) \+1)?: \d+, needing 2\)$/); // story rules 14: and a leader is feared
   assert.equal(bloc.g.treaties.find((t) => t.pair === `${a}|${b}`).kind, "defence");
   assert.deepEqual([relOf(bloc.g, "PER", a), relOf(bloc.g, "PER", b)], [-1, -1], "each cools a step toward the player");
   assert.match(gazette(bloc.g, { turn: 2, from: "2027-01-01", to: "2027-02-01", receipt: [bloc.line] }, geoOf(bloc.g, strong)).home[0], /weaker than Peru and wary of it|wary of their stronger neighbour Peru/i);
@@ -201,7 +202,8 @@ test("an ambition met is marked on its line, and a country with no land is over,
   const g = game("end-1"), G = geoOf(g);
   g.goal = { id: "friends", since: g.date, mark: g.date, base: 2, need: 3 };
   g.treaties = ["BOL", "BRA", "CHL"].map((c) => ({ pair: [c, "PER"].sort().join("|"), kind: "defence", since: "2020-01-01" }));
-  const met = settleAmbition(g, [], "2027-01-01", G);
+  assert.deepEqual(settleAmbition(g, [], "2027-01-01", G), [], "story rules 14: held first, and never inside three years");
+  const met = settleAmbition(g, [], "2030-01-01", G);
   assert.equal(met[0].met, "friends");
   assert.equal(g.goal, null);
   assert.equal(g.done.length, 1);

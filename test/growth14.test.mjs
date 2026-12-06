@@ -88,8 +88,9 @@ test("score: a standing from what the rules keep, ranks, the age, held ambitions
   assert.deepEqual(leaning({ rank: 2 }), { on: true, why: "ranked 2 among nations", pact: 2, fear: 1 });
   assert.equal(leaning({ rank: 9, land: 8, landStart: 6 }).why, "its land has grown by a third");
   assert.equal(leaning({ rank: 9, land: 7, landStart: 6 }).on, false);
-  assert.equal(falls([2, 0, 0]), true);
+  assert.equal(falls([2, 0, 0]), false, "owner, rarer falls: three year-ends, not two");
+  assert.equal(falls([2, 0, 0, 0]), true);
   assert.equal(falls([0, 1, 0]), false);
-  assert.equal(falls([0, 0], false), false, "the setting turns it off");
+  assert.equal(falls([0, 0, 0], false), false, "the setting turns it off");
   assert.deepEqual(fallOf("leader"), { citizen: true });
 });

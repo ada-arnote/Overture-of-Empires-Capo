@@ -53,6 +53,9 @@ export function beside(g, geo) {
   return new Map([...out].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
+/** Story rules 14: the fear a leader stirs (score.js leaning, kept by state.js as g.rank.lean): +1, or 0. */
+const rising = (g) => (g.rank?.lean?.on ? g.rank.lean.fear || 0 : 0);
+
 /** Who would join `c` if `foe` declared war on it today: its defence and alliance partners free to fight. */
 export const standBy = (g, c, foe) => treatiesOf(g, c).filter((t) => t.kind !== "trade" && t.with !== foe && !atWar(g, t.with, foe) && !treatyOf(g, t.with, foe) && !truceUntil(g, t.with, foe)).map((t) => t.with).sort();
 
@@ -91,14 +94,15 @@ const MAKE = {
     for (const c of free) for (const t of free) {
       if (c >= t || atWar(g, c, t) || ["defence", "alliance"].includes(treatyOf(g, c, t)?.kind)) continue;
       const a = treatyAnswer(g, c, t, "defence", (x) => strengthOf(g, geo, x));
-      if (a.score + PRESS.fear >= a.need) pairs.push([c, t, a]);
+      if (a.score + PRESS.fear + rising(g) >= a.need) pairs.push([c, t, a]);
     }
     if (!pairs.length) return null;
     const [c, t, a] = pairs[pick("whom", pairs.length)], name = geo.name;
     g.treaties = [...g.treaties.filter((x) => x.pair !== pairOf(c, t)), { pair: pairOf(c, t), kind: "defence", since: to }];
     relate(g, ["treaty", c, t], new Set());
     for (const x of [c, t]) turnRel(g, me, x, -1, to);
-    return { ok: true, country: c, text: `${name(c)} and ${name(t)}: sign a defence treaty, each wary of ${name(me)} (${a.why.replace(/: -?\d+, needing \d+$/, "")}, a neighbour both fear ${signed(PRESS.fear)}: ${a.score + PRESS.fear}, needing ${a.need})`, fact: ["treaty", c, t, "defence"], press: "bloc", wary: me };
+    const up = rising(g), lean = up ? `, fear of a rising power (${g.rank.lean.why}) ${signed(up)}` : "";
+    return { ok: true, country: c, text: `${name(c)} and ${name(t)}: sign a defence treaty, each wary of ${name(me)} (${a.why.replace(/: -?\d+, needing \d+$/, "")}, a neighbour both fear ${signed(PRESS.fear)}${lean}: ${a.score + PRESS.fear + up}, needing ${a.need})`, fact: ["treaty", c, t, "defence"], press: "bloc", wary: me, ...(up ? { lean: g.rank.lean } : {}) };
   },
   unrest(g, to, geo, near, pick) {
     const me = g.player;
@@ -162,8 +166,11 @@ export function settlePressure(g, receipt, to, geo) {
   const opened = g.opened || g.date, month = monthsIn(g.date, to).find((ym) => (p ? monthsApart(p.at, `${ym}-01`) >= PRESS.quiet && draw100(g.seed, `${monthKey(g, ym)}:press`) <= PRESS.chance[paceOf(g)] : monthsApart(opened, `${ym}-01`) >= PRESS.first + (hash32(g.seed, "press:first") % PRESS.span)));
   if (!month) return lines;
   const near = beside(g, geo), pick = (label, n) => hash32(g.seed, `${monthKey(g, month)}:press:${label}`) % n, kinds = Object.keys(MAKE), from = pick("kind", kinds.length);
-  for (let i = 0; i < kinds.length; i++) {
-    const line = MAKE[kinds[(from + i) % kinds.length]](g, to, geo, near, pick);
+  // story rules 14 (ruling 182.5): the world leans on a leader: a pact against it is tried first one time in three more,
+  // which doubles its chance (one in four becomes one in two)
+  const order = kinds.map((_, i) => kinds[(from + i) % kinds.length]), first = g.rank?.lean?.on && pick("lean", 3) === 0 ? ["bloc", ...order.filter((k) => k !== "bloc")] : order;
+  for (const k of first) {
+    const line = MAKE[k](g, to, geo, near, pick);
     if (line) { lines.push(line); g.press = { at: to, n: (p?.n || 0) + 1 }; break; }
   }
   return lines;

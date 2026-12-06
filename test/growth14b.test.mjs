@@ -31,7 +31,7 @@ test("develop: starts on an invented world, a ledger, a project begun and finish
   assert.deepEqual(l, { coin: 10, running: [], army: 0, fleet: 0, worksStart: 4 });
   // a fort in a border province: 2 coin on the day, 9 months, then "fortified -5" in the attack's sum
   const b = begin(l, "fort", { provinces: 2, id: "P-2", place: "Lublin" }, dev["P-2"], 100);
-  assert.deepEqual([b.ok, b.ledger.coin, b.line], [true, 8, "begins a fort in Lublin: 2 coin, 9 months"]);
+  assert.deepEqual([b.ok, b.ledger.coin, b.line], [true, 8, "begins a fort in Lublin, for 2 coin over 9 months"]);
   assert.match(begin(b.ledger, "works", { provinces: 2, id: "P-1", place: "Warsaw" }, dev["P-1"], 100).why, /1 project already under way/);
   const early = settleProjects(b.ledger, dev, 108);
   assert.deepEqual([early.done, early.ledger.running.length, early.dev], [[], 1, dev], "not yet");
@@ -124,7 +124,7 @@ test("tempers: aims counted for any country, the card's line, intents weighed by
   assert.deepEqual(aimCount("grow", { holds: 30, base: 20 }), { have: 25, need: 25 }, "never past the need");
   assert.deepEqual(aimCount("restore", { wanted: 4, back: 2 }), { have: 2, need: 4 });
   assert.deepEqual(aimCount("trade", { treaties: 7, gauges: { t: 3 } }), { have: 6, need: 6 });
-  assert.deepEqual(aimCount("golden", { gauges: { s: 3, t: 4, m: 2 } }), { have: 2, need: 3 });
+  assert.deepEqual(aimCount("golden", { grown: 5 }), { have: 5, need: 12 }); // story rules 14: works and might grown (owner, "a golden age")
   assert.deepEqual(aimCount("nothing"), { have: 0, need: 0 });
   const r = aimCount("restore", { wanted: 4, back: 2 });
   assert.equal(temperLine("revanchist", AMBITIONS.restore.title, r.have, r.need), "Temper: Revanchist. Aim: What was ours, 2 of 4.");
@@ -168,12 +168,12 @@ test("score: months, the year's table and rank, the age, holding an ambition thr
   }
   assert.equal(holdStep(5, false, 9), null, "it slips: the count starts again");
   let rec = [];
-  for (const step of [2, 0, 0]) rec = mandateYear(rec, step);
-  assert.deepEqual(rec, [0, 0]);
-  assert.deepEqual(fallCheck(rec), { falls: true, why: "the mandate stood at rejected at the end of 2 years running", then: { council: "replaced", ambition: "failed", income: -1 } });
+  for (const step of [2, 0, 0, 0]) rec = mandateYear(rec, step);
+  assert.deepEqual(rec, [0, 0, 0]);
+  assert.deepEqual(fallCheck(rec), { falls: true, why: "the mandate stood at rejected at the end of 3 years running", then: { council: "replaced", ambition: "paused", income: -1 } });
   assert.deepEqual(fallCheck(rec, false), { falls: false, why: "the fall of governments is turned off", then: null });
   assert.equal(fallCheck(rec, true, "citizen").falls, false, "a citizen holds no office");
-  assert.equal(fallCheck([1, 0]).falls, false);
+  assert.equal(fallCheck([1, 0, 0]).falls, false);
   assert.equal(FALL_SETTING.on, true);
   assert.match(fallLine("Poland", "leader"), /you leave office and go on as a citizen/);
 });
@@ -247,7 +247,7 @@ function dryRun(seed, { still = [], fallOn = true, years = 5 } = {}) {
   return { tempers, dev, ledgers, table, fell, log, might: Object.fromEntries(CODES.map((c) => [c, might(c)])) };
 }
 
-test("a dry run over five seeded years: the same every time, coin and tracks in range, might at most 2 over, builders ahead, a fall in year three", () => {
+test("a dry run over five seeded years: the same every time, coin and tracks in range, might at most 2 over, builders ahead, a fall in year four", () => {
   const a = dryRun("dry-1"), b = dryRun("dry-1");
   assert.equal(JSON.stringify(a), JSON.stringify(b), "the same seed plays the same years");
   assert.notDeepEqual(a.tempers, dryRun("dry-2").tempers);
@@ -265,6 +265,6 @@ test("a dry run over five seeded years: the same every time, coin and tracks in 
   assert.ok(score(a) > score(still), `${score(a)} against ${score(still)}`);
   assert.ok(a.might.AAA.might >= still.might.AAA.might);
   // EEE rejected at the end of years two and three: the government falls at the end of year three, unless turned off
-  assert.equal(a.fell, 36);
+  assert.equal(a.fell, 48, "owner, rarer falls: in year four, at the third rejected year-end");
   assert.equal(dryRun("dry-1", { fallOn: false }).fell, null);
 });

@@ -16,6 +16,9 @@
 // The rules' own ask (a rival's, and the forced peace's): held land, dearest first, up to the score; else white peace.
 import { weariness, WAR, endWar } from "./weary.js";
 // no import of war.js or allies.js: war.js imports this file (tools/bundle.mjs takes no loop of imports)
+// story rules 14 (ruling 182.4): a tempered country asks its temper's terms first (tempers.js termsFor)
+import { termsFor } from "./tempers.js";
+import { temperOf } from "./growth.js";
 const startOwner = (g, geo, id) => g.start?.[id] || g.base?.[id] || geo?.place?.(id)?.country;
 
 export const TERMS = { white: 0, tribute: 10, cut: 10, free: 15, base: 2, capital: 10, most: 100, step: 10 };
@@ -71,6 +74,21 @@ export function ruleTerms(g, geo, by, of, most = warScore(g, by, of, geo).score,
   const out = [], cap = capped ? landCap(g, geo, of) : Infinity;
   let left = most;
   for (const t of land) if (t.price <= left && out.length < cap) { out.push(t); left -= t.price; }
+  return out;
+}
+
+/**
+ * Story rules 14: the terms a country asks by rule when it is ahead. A tempered country asks in its temper's order
+ * (land, tribute, or what was its own first), dearest first within each kind, while its score covers them, within the
+ * cap; any other asks ruleTerms. The forced peace never asks these: it keeps held land only (ruling 138.7).
+ * Returns the terms, with `why` (the temper's words) set on the list when a temper chose them.
+ */
+export function temperTerms(g, geo, by, of, most = warScore(g, by, of, geo).score) {
+  const t = temperOf(g, by);
+  if (!t) return ruleTerms(g, geo, by, of, most);
+  const all = termList(g, geo, by, of).filter((x) => x.k !== "white"), r = termsFor(t, all.map((x, i) => ({ id: x.k, price: x.price, i })), most);
+  const picked = r.asks.filter((x) => x.id !== "white").map((x) => all[x.i]), out = capTerms(g, geo, picked).terms;
+  if (r.why && out.length) Object.defineProperty(out, "why", { value: r.why, enumerable: false });
   return out;
 }
 

@@ -31,14 +31,22 @@
 // (fronts.js), and every front on press or main effort pushes once a calendar month, on both sides of a war, the
 // player's country too unless the player holds that front. The cap of three attacks a month and the one side a war
 // are gone; a front the generals cannot press (more than one weaker, and no own land to take back) holds.
+// Story rules 14 (ruling 182.4): the leading countries and the player's neighbours have a temper and an aim. Each month
+// every tempered country weighs one intent (a war, a demand for tribute, a treaty or a project: tempers.js intentOf) and
+// the six most pressing become moves, each named by its temper on the receipt. A war still waits for the pace's draw,
+// and passes the temper's own bar (warGate: how bitter, how much stronger; a Revanchist counts land that was its own);
+// a demand for tribute waits for the pace's draw too. A country with no temper moves by the draws above, as before.
 import { hash32 } from "./line.js";
 import { treatyAnswer } from "./relations.js";
 import { gaugeOf } from "./state.js";
 import { mayDun, pactAnswer, pactOf } from "./pacts.js";
-import { monthKey, plusMonths, strengthOf, truceUntil } from "./war.js";
+import { monthKey, plusMonths, strength, strengthOf, truceUntil } from "./war.js";
 import { atWar, attackPlan, nextPush, treatyOf, turnKey, warsOf } from "./worldrules.js";
 import { callAnswer, joined, mayCall, startOwner } from "./allies.js";
-import { FRONT, holderOf, placeWeight, pushBonus } from "./fronts.js";
+import { FRONT, holderOf, placeWeight, pushBonus, standsOn } from "./fronts.js";
+// story rules 14 (ruling 182.4): tempers and aims (tempers.js) and projects (develop.js), read here by the same rules
+import { aimCount, intentOf, pressing, rivalBuild, warGate } from "./tempers.js";
+import { aimOf, ownedIds, temperOf, worksNow } from "./growth.js";
 
 // odds and attacks: story rules 12's threshold and monthly cap, kept for older callers; rules 13 pushes by posture (fronts.js)
 export const RIVALS = { odds: 45, attacks: 3, grudge: -2, edge: 2, war: 25, treaties: 2 }; // treaties: two asks a month (story rules 12, tuned)
@@ -94,7 +102,7 @@ export const MONTHS = { action: 0, country: "", verb: "", target: "", detail: ""
 export function rivalMoves(g, geo, at) {
   const key = at ? monthKey(g, at) : turnKey(g), end = plusMonths(at || g.date, 1);
   const me = g.mode === "citizen" ? "" : g.player, near = borders(geo), moves = [], pick = (label, n) => hash32(g.seed, `${key}:rival:${label}`) % n;
-  const move = (country, verb, target, detail = "", more = {}) => moves.push({ action: 0, country, verb, target, detail, rule: 1, ...more });
+  const add = (country, verb, target, detail = "", more = {}) => moves.push({ action: 0, country, verb, target, detail, rule: 1, ...more }), move = add;
   const ready = (c, foe) => !(nextPush(g, c, foe) >= end);
   // story rules 13: each front on press or main effort pushes once a month, on both sides; the player's too, by its
   // generals' posture or its own (a citizen's country moves as any other)
@@ -111,9 +119,19 @@ export function rivalMoves(g, geo, at) {
     .flatMap(([c, e]) => g.treaties.filter((t) => t.kind !== "trade" && t.pair.split("|").includes(c)).map((t) => [c, t.pair.split("|").find((x) => x !== c), e]))
     .filter(([c, p, e]) => p !== me && !joined(g, c, e) && mayCall(g, c, p, e, at || g.date) && callAnswer(g, geo, c, p, e).ok).sort((x, y) => (x.join() < y.join() ? -1 : 1));
   if (calls.length) { const [c, p, e] = calls[pick("call", calls.length)]; move(c, "CALL", p, e); }
+  // story rules 14: the tempered countries' intents first, the six most pressing; then the draws of the untempered
+  const base = { grudge: rate(g, "grudge"), edge: rate(g, "edge") }, intents = pressing([...near.keys()].filter((c) => c !== me && temperOf(g, c) && geo.holds(c)).map((c) => intentFor(g, geo, c, near, base)));
+  let warred = false;
+  for (const x of intents) {
+    const c = x.country, t = x.on, move = (country, verb, target, detail = "", more = {}) => add(country, verb, target, detail, { temper: temperOf(g, c), ...more });
+    if (x.kind === "war") { if (warred || pick(`war:${c}`, 100) >= rate(g, "war")) continue; warred = true; move(c, "WAR", t, "", { gate: x.gate }); }
+    else if (x.kind === "demand") { if (pick(`tribute:${c}`, 100) < rate(g, "tribute") && (t !== me || mayDun(g, c)) && pactAnswer(g, geo, c, t, "tribute").ok) move(c, "TRIBUTE", t); }
+    else if (x.kind === "treaty") { const kind = NEXT[treatyOf(g, c, t)?.kind || ""]; if (kind && t !== me && (kind === "trade" || warsOf(g, c).length || warsOf(g, t).length) && treatyAnswer(g, c, t, kind, (y) => strengthOf(g, geo, y)).ok) move(c, "TREATY", t, kind); }
+    else if (x.kind === "build" && x.build) move(c, "BUILD", x.build.id || c, x.build.kind, me && !(near.get(me) || []).includes(c) && !atWar(g, me, c) ? { quiet: 1 } : {}); // far from the player: no receipt line
+  }
   const grudges = Object.entries(g.rel || {}).filter(([, [rel]]) => rel <= rate(g, "grudge")).map(([k]) => k).sort().flatMap((k) => { const [a, b] = k.split("|"); return [[a, b], [b, a]]; })
-    .filter(([c, t]) => c !== me && near.get(c)?.includes(t) && !warsOf(g, c).length && !atWar(g, c, t) && !treatyOf(g, c, t) && !pactOf(g, c, t) && !truceUntil(g, c, t) && strengthOf(g, geo, c) - strengthOf(g, geo, t) >= rate(g, "edge"));
-  if (grudges.length && pick("war", 100) < rate(g, "war")) { const [c, t] = grudges[pick("whom", grudges.length)]; move(c, "WAR", t); }
+    .filter(([c, t]) => c !== me && !temperOf(g, c) && near.get(c)?.includes(t) && !warsOf(g, c).length && !atWar(g, c, t) && !treatyOf(g, c, t) && !pactOf(g, c, t) && !truceUntil(g, c, t) && strengthOf(g, geo, c) - strengthOf(g, geo, t) >= rate(g, "edge"));
+  if (!warred && grudges.length && pick("war", 100) < rate(g, "war")) { const [c, t] = grudges[pick("whom", grudges.length)]; move(c, "WAR", t); }
   const all = [...near.keys()].filter((c) => c !== me);
   for (let k = 0; k < RIVALS.treaties && all.length; k++) {
     // story rules 12 (tuned): the country drawn asks a neighbour that would say yes, if it has one, not one drawn blind,
@@ -134,4 +152,32 @@ export function rivalMoves(g, geo, at) {
     if (asks.length) { const [c, t] = asks[pick("tribute:whom", asks.length)]; move(c, "TRIBUTE", t); }
   }
   return at ? moves : [...moves, { ...MONTHS }];
+}
+
+/**
+ * Story rules 14: where a country's aim stands, for any country ({have, need}, tempers.js aimCount), from what the rules
+ * keep today. "What was ours" counts the land it began with that others own now, and holds none of it yet.
+ */
+export function aimView(g, geo, c, aim = aimOf(g, c)) {
+  const treaties = g.treaties.filter((t) => t.pair.split("|").includes(c)), lost = (geo.all || []).filter((id) => (g.start?.[id] || g.base?.[id] || geo.place(id)?.country) === c && geo.owner(id) !== c).length;
+  const base = (geo.all || []).filter((id) => (g.start?.[id] || g.base?.[id] || geo.place(id)?.country) === c).length;
+  const peaceSince = warsOf(g, c).length ? null : Object.entries(g.truce || {}).filter(([k]) => k.split("|").includes(c)).map(([, d]) => d).sort().pop() || g.opened || g.date;
+  const v = { holds: geo.holds(c), base, wanted: lost, back: 0, pacts: treaties.filter((t) => t.kind !== "trade").length, treaties: treaties.length, gauges: { s: gaugeOf(g, c, "s"), t: gaugeOf(g, c, "t"), m: gaugeOf(g, c, "m") }, years: peaceSince ? Math.floor(monthsBetween(peaceSince, g.date) / 12) : 0, sphere: 0,
+    grown: Math.max(0, worksNow(g, geo, c) - (g.ledgers?.[c]?.worksStart || 0)) + strength(g, geo, c).parts.filter(([l, n]) => n > 0 && (l === "army raised" || l === "its works")).reduce((n, [, v]) => n + v, 0) };
+  return aimCount(aim, v);
+}
+const monthsBetween = (a, b) => { const [y1, m1] = a.split("-").map(Number), [y2, m2] = b.split("-").map(Number); return (y2 - y1) * 12 + m2 - m1; };
+
+/** The one intent a tempered country weighs this month (tempers.js intentOf), with the project it would begin and its war bar. */
+export function intentFor(g, geo, c, near = borders(geo), base = { grudge: rate(g, "grudge"), edge: rate(g, "edge") }) {
+  const temper = temperOf(g, c), aim = aimOf(g, c), might = strengthOf(g, geo, c), l = g.ledgers?.[c];
+  const mine = ownedIds(g, geo, c), set = new Set(mine), coastal = !!geo.hasCoast?.(c);
+  const list = mine.filter((id) => holderOf(g, geo, id) === c).map((id) => ({ id, works: g.dev?.[id]?.works || 0, forts: g.dev?.[id]?.forts || 0, capital: (geo.capital?.(c) ?? geo.home?.(c)) === id, border: geo.neighbours(id).some((n) => !set.has(n)) }));
+  const ctx = l ? { coin: l.coin, running: l.running, provinces: mine.length, coastal, might, army: l.army, fleet: l.fleet } : null, pick = ctx ? rivalBuild(temper, ctx, list, g.dev || {}) : null;
+  const neighbours = (near.get(c) || []).filter((t) => geo.holds(t)).map((t) => ({ code: t, rel: g.rel?.[[c, t].sort().join("|")]?.[0] || 0, lead: might - strengthOf(g, geo, t), own: standsOn(g, geo, t, c), treaty: treatyOf(g, c, t)?.kind || (pactOf(g, c, t) || truceUntil(g, c, t) ? "pact" : ""), war: atWar(g, c, t) }));
+  const { have, need } = aimView(g, geo, c, aim), x = intentOf(c, temper, { aim, have, need, atWar: warsOf(g, c).length > 0, base, neighbours, open: pick?.kind || null });
+  if (!x) return null;
+  if (x.kind === "build") return { ...x, build: pick };
+  if (x.kind === "war") { const n = neighbours.find((y) => y.code === x.on); return { ...x, gate: warGate(temper, base, { own: n?.own }).parts }; }
+  return x;
 }

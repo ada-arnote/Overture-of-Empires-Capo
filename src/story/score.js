@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Goals with real pressure, for story rules 14 (ruling 182 (5) and (6); plan capo-improve.md 1.4). Data and pure
-// functions, read by nothing yet. A standing among nations counted each year from what the rules
+// functions, read by state.js (the year's end) and ambitions.js (held ambitions) in rules 14. A standing among nations counted each year from what the rules
 // already keep; an age with a reckoning at its end; ambitions that must be held, never met inside three years, with
 // three grades; a world that leans on a leader; and a government that falls after two years rejected.
 
@@ -40,7 +40,7 @@ export function holdState(id, since, at, now) {
   return { held, need, met, grade: met ? GRADES.find(([, m]) => now - since <= m)[0] : null };
 }
 /** The words for a held ambition: "held 1 of 3 years". */
-export const holdWords = (s) => `held ${Math.floor(s.held / 12)} of ${Math.ceil(s.need / 12)} year${Math.ceil(s.need / 12) === 1 ? "" : "s"}`;
+export const holdWords = (s) => `held ${Math.floor(Math.min(s.held, s.need) / 12)} of ${Math.ceil(s.need / 12)} year${Math.ceil(s.need / 12) === 1 ? "" : "s"}`;
 
 // the world leans on a leader: a top-three rank, or land grown by a third, doubles the chance of a pact against it
 export const LEAN = { rank: 3, grown: 4 / 3, pact: 2, fear: 1 };
@@ -50,12 +50,13 @@ export function leaning({ rank = 99, land = 0, landStart = 0 } = {}) {
   return top || grown ? { on: true, why: top ? `ranked ${rank} among nations` : "its land has grown by a third", pact: LEAN.pact, fear: LEAN.fear } : { on: false, why: "", pact: 1, fear: 0 };
 }
 
-// a government falls when its mandate stands rejected (step 0) at two year-ends running; a setting turns it off
-export const FALL = { years: 2, rejected: 0 };
+// a government falls when its mandate stands rejected (step 0) at three year-ends running; a setting turns it off
+// (owner, "rarer, no lost goal": three years, not two, and a fall pauses the ambition rather than failing it)
+export const FALL = { years: 3, rejected: 0 };
 /** Whether the government falls, from the mandate's step at each year's end, oldest first. */
 export const falls = (yearEnds, on = true) => on && yearEnds.length >= FALL.years && yearEnds.slice(-FALL.years).every((m) => m <= FALL.rejected);
-/** What a fall means by mode: a leader loses office and plays on as a citizen; a nation's council is replaced, its ambition failed and a year's income lost. */
-export const fallOf = (mode) => (mode === "leader" ? { citizen: true } : mode === "nation" ? { council: "replaced", ambition: "failed", income: -1 } : null);
+/** What a fall means by mode: a leader loses office and plays on as a citizen; a nation's council is replaced, the time its ambition has been held starts again, and a year's income is lost. */
+export const fallOf = (mode) => (mode === "leader" ? { citizen: true } : mode === "nation" ? { council: "replaced", ambition: "paused", income: -1 } : null);
 
 // ---- the designs completed (phase 2): months, the year's table, the age, holding an ambition, the fall ----
 
@@ -96,7 +97,7 @@ export const holdStep = (at, stands, now) => (stands ? (at === null || at === un
 
 // the fall: a setting turns it off (settings.js, in rules 14); on unless the player says otherwise
 export const FALL_SETTING = { key: "fall", on: true };
-/** The mandate's record at the year's end: the last two steps, oldest first. */
+/** The mandate's record at the year's end: the last three steps, oldest first. */
 export const mandateYear = (record, step) => [...(record || []), step].slice(-FALL.years);
 /**
  * Whether the government falls at this year's end, and what follows: {falls, why, then}. record: mandateYear's;
@@ -108,4 +109,4 @@ export function fallCheck(record, on = FALL_SETTING.on, mode = "nation") {
   return { falls: true, why: `the mandate stood at rejected at the end of ${FALL.years} years running`, then };
 }
 /** The receipt's line for a fall. */
-export const fallLine = (name, mode) => (mode === "leader" ? `${name}: the government falls; you leave office and go on as a citizen` : `${name}: the government falls; a new council takes its seats, the ambition is failed and a year's income is lost`);
+export const fallLine = (name, mode) => (mode === "leader" ? `${name}: the government falls; you leave office and go on as a citizen` : `${name}: the government falls; a new council takes its seats, the time the ambition has been held starts again, and a year's income is lost`);
