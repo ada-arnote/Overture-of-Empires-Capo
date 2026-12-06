@@ -1,13 +1,13 @@
 {
   "about": "Each page's latest cold-review score against its bar, for the slip rule: a page under its bar launches marked early; if Capo in the app is under its bar, there is no launch. tools/release.mjs reads it. Update a score only from a new cold review's score line.",
-  "as_of": "beta-1, before the fix round",
-  "review": "docs/reviews/2026-12-04-beta1 (raw-launcher-capo.md, raw-glass-inch.md, raw-website.md)",
+  "as_of": "beta-1, with beta-2's desktop Capo and launcher (2026-12-06)",
+  "review": "docs/reviews/2026-12-04-beta1 (raw-glass-inch.md, raw-website.md); docs/reviews/2026-12-06-beta2 (raw-launcher-capo.md, desktop Capo and launcher)",
   "date": "2026-12-04",
   "bars": { "desktop": 8, "website": 7 },
   "must_launch": { "surface": "desktop", "page": "capo" },
   "pages": [
-    { "surface": "desktop", "page": "capo", "name": "Capo, the story game", "score": 5, "from": "raw-launcher-capo.md" },
-    { "surface": "desktop", "page": "launcher", "name": "The launcher (the app's Home)", "score": 4.5, "from": "raw-launcher-capo.md" },
+    { "surface": "desktop", "page": "capo", "name": "Capo, the story game", "score": 5.5, "from": "2026-12-06-beta2/raw-launcher-capo.md" },
+    { "surface": "desktop", "page": "launcher", "name": "The launcher (the app's Home)", "score": 6.5, "from": "2026-12-06-beta2/raw-launcher-capo.md" },
     { "surface": "desktop", "page": "glass", "name": "Grain and Glass", "score": 6, "from": "raw-glass-inch.md" },
     { "surface": "desktop", "page": "inch", "name": "An Inch of Ink", "score": 5.5, "from": "raw-glass-inch.md" },
     { "surface": "desktop", "page": "banners", "name": "Brass and Banners", "score": 6.5, "from": "raw-banners-fable.md" },

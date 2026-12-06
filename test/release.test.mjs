@@ -142,9 +142,9 @@ test("the slip rule: a page under its bar is marked early; Capo in the app under
   const met = slip(JSON.parse(STANDING(8)));
   assert.equal(met.noLaunch, false);
   assert.equal(slip(JSON.parse(STANDING(null))).noLaunch, true, "no score is no launch");
-  // the repository's own list: beta-1's scores, and its bars
+  // the repository's own list: the latest cold review's scores, and its bars
   const own = JSON.parse(readFileSync(path.join(root, "release", "standing.json"), "utf8"));
-  assert.equal(own.as_of, "beta-1, before the fix round");
+  assert.ok(typeof own.as_of === "string" && own.as_of.length > 0, "says which review the scores are from");
   assert.deepEqual(own.bars, { desktop: 8, website: 7 });
   assert.ok(own.pages.every((p) => ["desktop", "website"].includes(p.surface) && (p.score === null || (p.score >= 0 && p.score <= 10)) && p.name && p.from));
   assert.equal(new Set(own.pages.map((p) => `${p.surface}/${p.page}`)).size, own.pages.length);
