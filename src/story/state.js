@@ -17,7 +17,7 @@
 import { monthsApart } from "./relations.js";
 // story rules 14 (ruling 182): development, the treasury's coin, tempers, the standing, the age and the fall
 import { DEV, PROJECTS, begin, buildWords, coinOf, coinStep, doneWords, keepGrowth, newLedger, settleProjects, startWorld, worksOf, yearLine, yearOf } from "./develop.js";
-import { AGE, ageState, fallCheck, fallLine, leaning, mandateYear, monthOf, rankOf, yearStanding } from "./score.js";
+import { AGE, FALL, ageState, fallCheck, fallLine, leaning, mandateYear, monthOf, rankOf, yearStanding } from "./score.js";
 import { keepTempers, temperedOf } from "./tempers.js";
 import { tempersFor } from "./temperrows.js";
 import { mightOf, monthsIn } from "./war.js";
@@ -299,7 +299,7 @@ function yearEnd(g, geo, at) {
     g.ledgers = { ...g.ledgers, [me]: { ...ledgerOf(g, me), coin: Math.max(0, ledgerOf(g, me).coin - mine.sum.income) } };
     wordOnCoin(g, me, at, "a year's income lost as the government fell");
   }
-  if (f.then.ambition === "failed" && g.goal) { g.failed = [...(g.failed || []), { id: g.goal.id, date: at }].slice(-12); g.goal = null; }
+  if (f.then.ambition === "paused" && g.goal) delete g.goal.at; // the ambition stays; the time it has been held starts again
   g.falling = { mode: g.mode, at }; // scale.js settleSelf carries it out, later in the same turn
   g.fell = [...(g.fell || []), { date: at, mode: f.then.citizen ? "leader" : "nation" }].slice(-12);
   g.mandates = [];
@@ -319,7 +319,7 @@ export function keepGrowthState(s, isProvince = () => true, isCountry = () => tr
     ranked: s?.ranked && Array.isArray(s.ranked.table) ? { year: Number.isInteger(s.ranked.year) ? s.ranked.year : 0, table: s.ranked.table.filter((row) => Array.isArray(row) && isCountry(row[0]) && Number.isInteger(row[1]) && Number.isInteger(row[2])).slice(0, 400).map(([c, n, k]) => [c, n, k]), parts: Object.fromEntries(Object.entries(s.ranked.parts || {}).filter(([c, v]) => isCountry(c) && Array.isArray(v)).slice(0, 16).map(([c, v]) => [c, v.filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isInteger(x[1])).slice(0, 8).map(([w, n]) => [w.slice(0, 40), n])])) } : undefined,
     years: s?.years && typeof s.years === "object" ? Object.fromEntries(Object.entries(s.years).filter(([c, y]) => isCountry(c) && y && [y.income, y.upkeep, y.net].every(Number.isInteger)).map(([c, y]) => [c, { income: y.income, upkeep: y.upkeep, net: y.net, ...(Array.isArray(y.parts) ? { parts: y.parts.filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isInteger(x[1])).slice(0, 8) } : {}) }])) : undefined,
     fall: s?.fall === false ? false : undefined,
-    mandates: Array.isArray(s?.mandates) ? s.mandates.filter((n) => int(n, 0, 4)).slice(-2) : undefined,
+    mandates: Array.isArray(s?.mandates) ? s.mandates.filter((n) => int(n, 0, 4)).slice(-FALL.years) : undefined,
     rank: r && int(r.rank, 1, 999) && int(r.of, 1, 999) && Number.isInteger(r.total) ? { year: int(r.year, 0, 9999) ? r.year : 0, rank: r.rank, of: r.of, total: r.total, ...(int(r.was, 1, 999) ? { was: r.was } : {}), parts: (Array.isArray(r.parts) ? r.parts : []).filter((p) => Array.isArray(p) && typeof p[0] === "string" && Number.isInteger(p[1])).slice(0, 8).map(([w, n]) => [w.slice(0, 40), n]), lean: { ...leaning({}), ...(r.lean?.on ? { on: true, why: String(r.lean.why || "").slice(0, 80), pact: 2, fear: 1 } : {}) } } : undefined,
     reckoned: s?.reckoned && DATE.test(s.reckoned.date || "") ? { turn: int(s.reckoned.turn, 0, 1e6) ? s.reckoned.turn : 0, date: s.reckoned.date } : undefined,
     fell: Array.isArray(s?.fell) ? s.fell.filter((x) => x && DATE.test(x.date || "") && ["nation", "leader"].includes(x.mode)).slice(-12).map((x) => ({ date: x.date, mode: x.mode })) : undefined,

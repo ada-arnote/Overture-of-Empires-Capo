@@ -120,7 +120,7 @@ export const AIM_COUNT = {
   restore: (v) => ({ have: v.back || 0, need: v.wanted || 0 }),
   friends: (v) => ({ have: v.pacts || 0, need: 3 }),
   trade: (v) => ({ have: Math.min(5, v.treaties || 0) + ((v.gauges?.t ?? 2) >= 3 ? 1 : 0), need: 6 }),
-  golden: (v) => ({ have: ["s", "t", "m"].filter((k) => (v.gauges?.[k] ?? 2) >= 3).length, need: 3 }),
+  golden: (v) => ({ have: v.grown || 0, need: 12 }), // story rules 14: works grown and might above the table (ambitions.js GOLDEN)
   peace: (v) => ({ have: v.years || 0, need: 5 }),
   sphere: (v) => ({ have: v.sphere || 0, need: 3 }),
 };

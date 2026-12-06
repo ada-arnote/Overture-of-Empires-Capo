@@ -66,15 +66,18 @@ const whole = (n, what) => {
 
 /**
  * The chance, out of 100, with its labelled parts. approach is [name, value] or null; parts are [label, value]
- * pairs, at most four, none of them zero. skill and difficulty are whole numbers on the same scale.
+ * pairs, at most six, none of them zero. skill and difficulty are whole numbers on the same scale.
+ * A part marked [label, value, "after"] counts once the chance is held at 75 (story rules 14: forts, so a fort always
+ * lowers the chance shown; owner, "forts after the ceiling"); the chance never falls below 10.
  */
+export const AFTER = "after";
 export function chanceOf({ skill, difficulty, approach = null, parts = [] }) {
   whole(skill, "skill"); whole(difficulty, "difficulty");
   const kept = parts.filter(([, n]) => whole(n, "a modifier") !== 0);
   if (kept.length > MOST_PARTS) throw new Error(`a check takes at most ${MOST_PARTS} modifiers`);
-  const base = 50 + 10 * (skill - difficulty), lean = approach ? whole(approach[1], "the approach") : 0;
-  const raw = base + lean + kept.reduce((s, [, n]) => s + n, 0);
-  return { base, raw, chance: Math.min(HIGH, Math.max(LOW, raw)), approach, parts: kept };
+  const base = 50 + 10 * (skill - difficulty), lean = approach ? whole(approach[1], "the approach") : 0, sum = (late) => kept.filter((p) => (p[2] === AFTER) === late).reduce((s, [, n]) => s + n, 0);
+  const raw = base + lean + sum(false), last = sum(true);
+  return { base, raw: raw + last, chance: Math.max(LOW, Math.min(HIGH, Math.max(LOW, raw)) + last), approach, parts: kept };
 }
 
 /** Which of the three results a roll gives at a chance. */

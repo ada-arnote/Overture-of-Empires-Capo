@@ -185,3 +185,46 @@ test("saves keep growth, tempers, BUILD orders and the year's record, and drop w
   const old = checkSave(JSON.parse(JSON.stringify(game("s13", { rules: 13 }))), isProvince, isCountry);
   assert.equal(old.dev, undefined, "a rules-13 save gets its growth on its first turn");
 });
+
+// ---- the owner's tuning (rules 14): rarer falls that pause the ambition, a golden age of works and might, forts after the ceiling ----
+test("forts count after the ceiling of 75: a fort always lowers the chance shown", async () => {
+  const { chanceOf, checkLine, check, replays } = await import("../src/story/check.js");
+  const p = { skill: 9, difficulty: 2, parts: [["its generals", 6], ["fortified", -10, "after"]] };
+  assert.equal(chanceOf(p).chance, 65, "held at 75, then the fort");
+  assert.equal(chanceOf({ ...p, parts: [["its generals", 6]] }).chance, 75);
+  assert.equal(chanceOf({ skill: 1, difficulty: 9, parts: [["fortified", -15, "after"]] }).chance, 10, "never below 10");
+  const beat = check("s", { ...p, turn: 1, mission: "m" });
+  assert.ok(replays("s", beat));
+  assert.match(checkLine(beat, "might"), /fortified -10: chance 65/);
+  const might = { ...MIGHT, BRA: 10 }, g = grown(game("s20", { wars: [war("BRA", "PER")] }), geoOf(game("s20"), might)), geo = geoOf(g, might);
+  const top = attackPlan(g, geo, "BRA", "PER-1").chance;
+  g.dev = { ...g.dev, "PER-1": { works: 2, forts: 1 } };
+  assert.equal(top, 75);
+  assert.equal(attackPlan(g, geo, "BRA", "PER-1").chance, 70);
+});
+
+test("a fall comes after three rejected year-ends, and the ambition waits rather than fails", async () => {
+  const { fallCheck, fallLine, FALL } = await import("../src/story/score.js");
+  assert.equal(FALL.years, 3);
+  assert.equal(fallCheck([0, 0], true, "nation").falls, false);
+  const f = fallCheck([0, 0, 0], true, "nation");
+  assert.equal(f.falls, true);
+  assert.equal(f.then.ambition, "paused");
+  assert.match(fallLine("Peru", "nation"), /the time the ambition has been held starts again/);
+});
+
+test("a golden age counts works grown and might above the table, with its parts", async () => {
+  const { chooseAmbition, progress, GOLDEN, ambitionLines } = await import("../src/story/ambitions.js");
+  const g = grown(game("s21"), geoOf(game("s21"))), geo = geoOf(g);
+  assert.ok(chooseAmbition(g, geo, "golden"));
+  assert.equal(g.goal.need, GOLDEN.need);
+  g.dev = { ...g.dev, "PER-2": { works: 3, forts: 0 } }; // works 2 -> 5: grown by half, so "its works" +1
+  g.ledgers.PER = { ...g.ledgers.PER, army: 1 };
+  const p = progress(g, geo);
+  assert.deepEqual(p.parts, [["works grown", 3], ["might above the table", 2]]);
+  assert.equal(p.have, 5);
+  assert.match(ambitionLines(g, geo)[0], /now 5 of 12: works grown 3, might above the table 2/);
+  const old = grown(game("s22"), geoOf(game("s22")));
+  old.goal = { id: "golden", since: old.date, mark: old.date, base: 2, need: 3 };
+  assert.equal(progress(old, geoOf(old)).need, 12, "a golden age chosen under rules 13 counts from today, to the new need");
+});

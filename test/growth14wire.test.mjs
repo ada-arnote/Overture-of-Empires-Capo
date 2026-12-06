@@ -101,20 +101,23 @@ test("state: the year's end counts the sum, ranks every country and says so; a q
   assert.equal(h.ledgers.ALB.coin, 11);
 });
 
-test("state: a mandate rejected at two year-ends brings the government down, unless the setting is off", () => {
+test("state: a mandate rejected at three year-ends brings the government down, and the ambition waits; unless the setting is off", () => {
   const run = (extra) => {
     const g = game({ date: "2026-12-15", grown: "2026-12", goal: { id: "friends", since: "2026-06-01", mark: "2026-06-01", base: 3, need: 3 }, gauge: { ALB: { s: [2, "2026-01-01", ""], t: [2, "2026-01-01", ""], m: [0, "2026-01-01", ""] } }, ...extra }), geo = world();
     startGrowth(g, geo);
     g.ledgers.ALB = { ...g.ledgers.ALB, coin: 10 };
     const a = settleState(g, [], "2027-01-20", geo); g.date = "2027-01-20";
     g.gauge.ALB.m = [0, "2027-01-20", ""];
+    g.date = "2028-01-20"; g.gauge.ALB.m = [0, "2028-01-20", ""]; g.goal.at = 300;
     const b = settleState(g, [], "2028-01-20", geo);
-    settleSelf(g, "2028-01-20");
-    return { g, lines: [...a, ...b].map((l) => l.text) };
+    g.date = "2028-01-20"; g.gauge.ALB.m = [0, "2028-01-20", ""];
+    const c = settleState(g, [], "2029-01-20", geo);
+    settleSelf(g, "2029-01-20");
+    return { g, lines: [...a, ...b, ...c].map((l) => l.text) };
   };
   const { g, lines } = run();
   assert.ok(lines.some((t) => t.startsWith("Alba: the government falls; a new council takes its seats")), lines.join("\n"));
-  assert.deepEqual([g.goal, g.failed[0].id, g.mandates, g.fell.length, gaugeOf(g, "ALB", "m")], [null, "friends", [], 1, 2]);
+  assert.deepEqual([g.goal.id, g.goal.at, g.failed, g.mandates, g.fell.length, gaugeOf(g, "ALB", "m")], ["friends", undefined, undefined, [], 1, 2], "the goal stays; its time held starts again");
   assert.ok(g.ledgers.ALB.coin <= 10, "a year's income is lost");
   const off = run({ fall: false });
   assert.ok(!off.lines.some((t) => /government falls/.test(t)));

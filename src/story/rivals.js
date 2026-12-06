@@ -40,13 +40,13 @@ import { hash32 } from "./line.js";
 import { treatyAnswer } from "./relations.js";
 import { gaugeOf } from "./state.js";
 import { mayDun, pactAnswer, pactOf } from "./pacts.js";
-import { monthKey, plusMonths, strengthOf, truceUntil } from "./war.js";
+import { monthKey, plusMonths, strength, strengthOf, truceUntil } from "./war.js";
 import { atWar, attackPlan, nextPush, treatyOf, turnKey, warsOf } from "./worldrules.js";
 import { callAnswer, joined, mayCall, startOwner } from "./allies.js";
 import { FRONT, holderOf, placeWeight, pushBonus, standsOn } from "./fronts.js";
 // story rules 14 (ruling 182.4): tempers and aims (tempers.js) and projects (develop.js), read here by the same rules
 import { aimCount, intentOf, pressing, rivalBuild, warGate } from "./tempers.js";
-import { aimOf, ownedIds, temperOf } from "./growth.js";
+import { aimOf, ownedIds, temperOf, worksNow } from "./growth.js";
 
 // odds and attacks: story rules 12's threshold and monthly cap, kept for older callers; rules 13 pushes by posture (fronts.js)
 export const RIVALS = { odds: 45, attacks: 3, grudge: -2, edge: 2, war: 25, treaties: 2 }; // treaties: two asks a month (story rules 12, tuned)
@@ -162,7 +162,8 @@ export function aimView(g, geo, c, aim = aimOf(g, c)) {
   const treaties = g.treaties.filter((t) => t.pair.split("|").includes(c)), lost = (geo.all || []).filter((id) => (g.start?.[id] || g.base?.[id] || geo.place(id)?.country) === c && geo.owner(id) !== c).length;
   const base = (geo.all || []).filter((id) => (g.start?.[id] || g.base?.[id] || geo.place(id)?.country) === c).length;
   const peaceSince = warsOf(g, c).length ? null : Object.entries(g.truce || {}).filter(([k]) => k.split("|").includes(c)).map(([, d]) => d).sort().pop() || g.opened || g.date;
-  const v = { holds: geo.holds(c), base, wanted: lost, back: 0, pacts: treaties.filter((t) => t.kind !== "trade").length, treaties: treaties.length, gauges: { s: gaugeOf(g, c, "s"), t: gaugeOf(g, c, "t"), m: gaugeOf(g, c, "m") }, years: peaceSince ? Math.floor(monthsBetween(peaceSince, g.date) / 12) : 0, sphere: 0 };
+  const v = { holds: geo.holds(c), base, wanted: lost, back: 0, pacts: treaties.filter((t) => t.kind !== "trade").length, treaties: treaties.length, gauges: { s: gaugeOf(g, c, "s"), t: gaugeOf(g, c, "t"), m: gaugeOf(g, c, "m") }, years: peaceSince ? Math.floor(monthsBetween(peaceSince, g.date) / 12) : 0, sphere: 0,
+    grown: Math.max(0, worksNow(g, geo, c) - (g.ledgers?.[c]?.worksStart || 0)) + strength(g, geo, c).parts.filter(([l, n]) => n > 0 && (l === "army raised" || l === "its works")).reduce((n, [, v]) => n + v, 0) };
   return aimCount(aim, v);
 }
 const monthsBetween = (a, b) => { const [y1, m1] = a.split("-").map(Number), [y2, m2] = b.split("-").map(Number); return (y2 - y1) * 12 + m2 - m1; };

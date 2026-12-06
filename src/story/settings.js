@@ -83,12 +83,12 @@ export function staged(s, seed) {
 export const FANTASY = SETTINGS.map((s) => settingScenario(s, s.seed, true));
 
 // ---- story rules 14 (rulings 182 (5) and (6), 184): the game's own settings, the age and the fall of governments ----
-// Both on by default (ruling 184): an age of 25 years, and a government that falls after two years rejected. The
+// Both on by default (ruling 184): an age of 25 years, and a government that falls after three years rejected (owner, "rarer, no lost goal"). The
 // age may be 10, 25 or 50 years or have no end; past it the game plays on. Either may be changed in a running game.
 /** The lengths an age may have, with their words: [[years, words]], null for no end. */
 export const AGES = AGE.choices.map((n) => [n, n ? `${n} years` : "No end"]);
 /** The fall of governments: its words for the settings, and its default (on). */
-export const FALL_WORDS = { on: "A government whose mandate stays rejected for two years falls", off: "Governments do not fall" };
+export const FALL_WORDS = { on: "A government whose mandate stays rejected for three years falls; the ambition waits, and its time held starts again", off: "Governments do not fall" };
 /** A new game's settings from the start screen, checked: {age, fall}. */
 export const growthOptions = (o = {}) => ({ age: AGE.choices.includes(o?.age) ? o.age : AGE.years, fall: o?.fall !== false });
 /** Set the age's length in a running game, counted from the day it began; returns the words to say, or "". */

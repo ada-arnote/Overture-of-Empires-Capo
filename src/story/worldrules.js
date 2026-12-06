@@ -7,7 +7,7 @@ import { draw100 } from "./line.js";
 import { barred, beginProject, startGrowth } from "./state.js";
 // missions hook: someone away, hurt or held leads no attack
 import { unfit } from "./roster.js";
-import { chanceOf, check, checkLine } from "./check.js";
+import { AFTER, chanceOf, check, checkLine } from "./check.js";
 import { relate, relationLines, treatyAnswer, treatyName } from "./relations.js";
 import { countTaken, mightOf, monthKey, peaceAnswer, plusMonths, stopOf, strengthOf, truceUntil, useGeo } from "./war.js";
 // story rules 13 (ruling 180): fronts and postures, held land, war score and terms
@@ -463,7 +463,9 @@ export function attackPlan(g, geo, c, id, order = {}, most = Infinity, weigh = n
     way === "sea" ? ["by open sea", -10] : way === "strait" ? ["across a narrow sea", -5] : ["", 0],
     counsel ? [`${counsel.member.name}'s counsel`, counsel.nudge] : ["", 0],
     weight,
-    fortPart(g.dev?.[id]?.forts), // story rules 14: -5 a level of forts, counted here only (never in fronts.js)
+    // story rules 14: -5 a level of forts, counted here only (never in fronts.js), and after the ceiling of 75, so a fort
+    // always lowers the chance shown (owner, "forts after the ceiling")
+    [...fortPart(g.dev?.[id]?.forts), AFTER],
   ];
   const plan = { mission: `attack:${id}:${c}`, checkpoint: "battle", person: boss.name, who: boss.name, role: "commander", skill: strengthOf(g, geo, c), difficulty: strengthOf(g, geo, o), approach: [approach, APPROACHES[approach][0]], parts };
   return { ok: true, plan, chance: chanceOf(plan).chance, owner: o, place, way, boss, counsel, approach, note, cost: approach === "patient" ? 2 : 1 };

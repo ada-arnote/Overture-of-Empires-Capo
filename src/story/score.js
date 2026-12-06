@@ -50,12 +50,13 @@ export function leaning({ rank = 99, land = 0, landStart = 0 } = {}) {
   return top || grown ? { on: true, why: top ? `ranked ${rank} among nations` : "its land has grown by a third", pact: LEAN.pact, fear: LEAN.fear } : { on: false, why: "", pact: 1, fear: 0 };
 }
 
-// a government falls when its mandate stands rejected (step 0) at two year-ends running; a setting turns it off
-export const FALL = { years: 2, rejected: 0 };
+// a government falls when its mandate stands rejected (step 0) at three year-ends running; a setting turns it off
+// (owner, "rarer, no lost goal": three years, not two, and a fall pauses the ambition rather than failing it)
+export const FALL = { years: 3, rejected: 0 };
 /** Whether the government falls, from the mandate's step at each year's end, oldest first. */
 export const falls = (yearEnds, on = true) => on && yearEnds.length >= FALL.years && yearEnds.slice(-FALL.years).every((m) => m <= FALL.rejected);
-/** What a fall means by mode: a leader loses office and plays on as a citizen; a nation's council is replaced, its ambition failed and a year's income lost. */
-export const fallOf = (mode) => (mode === "leader" ? { citizen: true } : mode === "nation" ? { council: "replaced", ambition: "failed", income: -1 } : null);
+/** What a fall means by mode: a leader loses office and plays on as a citizen; a nation's council is replaced, the time its ambition has been held starts again, and a year's income is lost. */
+export const fallOf = (mode) => (mode === "leader" ? { citizen: true } : mode === "nation" ? { council: "replaced", ambition: "paused", income: -1 } : null);
 
 // ---- the designs completed (phase 2): months, the year's table, the age, holding an ambition, the fall ----
 
@@ -96,7 +97,7 @@ export const holdStep = (at, stands, now) => (stands ? (at === null || at === un
 
 // the fall: a setting turns it off (settings.js, in rules 14); on unless the player says otherwise
 export const FALL_SETTING = { key: "fall", on: true };
-/** The mandate's record at the year's end: the last two steps, oldest first. */
+/** The mandate's record at the year's end: the last three steps, oldest first. */
 export const mandateYear = (record, step) => [...(record || []), step].slice(-FALL.years);
 /**
  * Whether the government falls at this year's end, and what follows: {falls, why, then}. record: mandateYear's;
@@ -108,4 +109,4 @@ export function fallCheck(record, on = FALL_SETTING.on, mode = "nation") {
   return { falls: true, why: `the mandate stood at rejected at the end of ${FALL.years} years running`, then };
 }
 /** The receipt's line for a fall. */
-export const fallLine = (name, mode) => (mode === "leader" ? `${name}: the government falls; you leave office and go on as a citizen` : `${name}: the government falls; a new council takes its seats, the ambition is failed and a year's income is lost`);
+export const fallLine = (name, mode) => (mode === "leader" ? `${name}: the government falls; you leave office and go on as a citizen` : `${name}: the government falls; a new council takes its seats, the time the ambition has been held starts again, and a year's income is lost`);
