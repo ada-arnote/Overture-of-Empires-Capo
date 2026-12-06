@@ -63,7 +63,7 @@ test("Capo: the app's Home, the import address, one Next, the ambition jump and 
   assert.doesNotMatch(step, /pick\.onchange = |el\("datalist"\)/, "choosing a country never redraws the screen under the Next button, and the suggestions are the page's own");
   assert.match(page, /if \(amb\.classList\.contains\("ask"\)\) amb\.onclick = toAmbition;/);
   assert.match(page, /menu\.setAttribute\("aria-label", "Game menu: saves, scenarios and the AI"\)/);
-  assert.match(html, /@media \(min-width: 641px\) and \(max-width: 1180px\) \{\n  #top \{ flex-wrap: nowrap;/);
+  assert.match(html, /@media \(min-width: 641px\) \{\n  #top \{ flex-wrap: nowrap \}/); // beta-2 review: one row at every width from 641px up
 });
 
 test("Capo: in the app the words are the app's", () => {

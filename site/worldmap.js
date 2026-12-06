@@ -164,6 +164,17 @@ export function ownerColour(code) {
  * for the teeth that point at the side under pressure. o.fixed(), if given, gives the game's own colours ({ code: colour }) and
  * the colours are dealt round them by o.owner, when the map starts and when it shows another world.
  */
+/**
+ * How far to move a view so it keeps to the land, along one axis (beta-2 review, Capo 6): a and b are the screen's edges and lo
+ * and hi the land's, in the world's units. A screen narrower than the land keeps each edge within the land but for a margin of
+ * a sixth of the screen; a wider one keeps the land whole on it. Answers the step (0 when the view is fine).
+ */
+export function onLand(a, b, lo, hi) {
+  const half = (b - a) / 2, m = half / 3, c = (a + b) / 2;
+  let l = lo - m + half, h = hi + m - half;
+  if (l > h) [l, h] = [h, l];
+  return Math.max(l, Math.min(h, c)) - c;
+}
 export function worldMap(canvas, world, o) {
   const ctx = canvas.getContext("2d"), probe = document.createElement("canvas").getContext("2d");
   const base = document.createElement("canvas"), bctx = base.getContext("2d");
@@ -257,7 +268,42 @@ export function worldMap(canvas, world, o) {
     view.x = span >= world.width ? (world.width - span) / 2 : Math.max(0, Math.min(world.width - span, view.x));
     clamp();
   };
-  const clamp = () => { const [cw, ch] = [canvas.clientWidth, canvas.clientHeight]; view.s = Math.max(Math.min(cw / world.width, ch / world.height) * 0.9, Math.min(view.s, 60)); view.x = Math.max(-cw / view.s * 0.5, Math.min(world.width - cw / view.s * 0.5, view.x)); view.y = Math.max(-ch / view.s * 0.5, Math.min(world.height - ch / view.s * 0.5, view.y)); };
+  // beta-2 review (Capo 6): the view is kept on the land, so no zoom or drag leaves the screen blank. Zoomed in, each edge of the
+  // screen stays within the land's bounds but for a small margin; zoomed out past the land, the land stays whole on the screen.
+  // Measured on the screen as drawn (at(), tilt and all), so a tilted close view is held as surely as a flat one.
+  let landFor = null, landBox = null;
+  const land = () => {
+    if (landFor !== world) { landFor = world; const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const p of world.provinces.values()) { const q = p.span || p.box; b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[2]); b[3] = Math.max(b[3], q[3]); } landBox = b[0] < b[2] && b[1] < b[3] ? b : [0, 0, world.width, world.height]; }
+    return landBox;
+  };
+  const clamp = () => {
+    const [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
+    view.s = Math.max(Math.min(cw / world.width, ch / world.height) * 0.9, Math.min(view.s, 60));
+    if (!cw || !ch) return;
+    view.x = Math.max(-world.width, Math.min(2 * world.width, view.x)); view.y = Math.max(-world.height, Math.min(2 * world.height, view.y)); // a view far off is first brought near
+    const [x0, y0] = at(0, 0), [x1, y1] = at(cw, ch), L = land();
+    view.x += onLand(x0, x1, L[0], L[2]); view.y += onLand(y0, y1, L[1], L[3]); // a step of the view moves what is shown by the same step, tilt or not
+    const [dx, dy] = seaStep(); view.x += dx; view.y += dy;
+  };
+  /** Close in, open sea fills the screen with no name on it (the review's blank map): the view steps to the nearest land. */
+  function seaStep() {
+    if (band() < 2) return [0, 0]; // out far, the land's bounds keep land in sight
+    const [x0, y0] = at(0, 0), [x1, y1] = at(canvas.clientWidth, canvas.clientHeight), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const near = [...world.provinces.values()].filter((p) => { const b = p.span || p.box; return b[2] >= x0 && b[0] <= x1 && b[3] >= y0 && b[1] <= y1; }); // a wide box may hold only sea here
+    for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) { // is any of the screen land, on a grid of seven by seven?
+      const mx = x0 + ((x1 - x0) * i) / 6, my = y0 + ((y1 - y0) * j) / 6;
+      if (near.some((p) => { const b = p.span || p.box; return mx >= b[0] && mx <= b[2] && my >= b[1] && my <= b[3] && probe.isPointInPath(p.path, mx, my, "evenodd"); })) return [0, 0];
+    }
+    // none: the nearest point of any coast or border comes to the middle of the screen, the nearest boxes searched first
+    const gapTo = (b) => { const ex = Math.max(b[0] - cx, 0, cx - b[2]), ey = Math.max(b[1] - cy, 0, cy - b[3]); return ex * ex + ey * ey; };
+    let best = null, gap = Infinity;
+    for (const [g, p] of [...world.provinces.values()].map((p) => [gapTo(p.span || p.box), p]).sort((a, b) => a[0] - b[0])) {
+      if (g >= gap) break;
+      for (const ring of p.poly || []) for (const [x, y] of ring) { const d = (x - cx) ** 2 + (y - cy) ** 2; if (d < gap) { gap = d; best = [x, y]; } }
+    }
+    return best ? [best[0] - cx, best[1] - cy] : [0, 0];
+  }
+
   const at = (cx, cy) => { const [a, e, x, y] = frame(view, 1); return [(cx - x) / a, (cy - y) / e]; };
 
   // One path per owner and three line sets, made again only when someone's land changes hands.

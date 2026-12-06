@@ -24,7 +24,8 @@ const WHY = { "not found": "This save is no longer there." };
 
 /**
  * The list, as an element for the page's own dialog.
- * o: { kind, open(data, entry) -> maybe a sentence to show on that row, elsewhere(), only(entry) -> keep it?, b, doc, env }
+ * o: { kind, open(data, entry) -> maybe a sentence to show on that row, elsewhere(), only(entry) -> keep it?, label(entry) -> the
+ *   words to show for it in place of its file name (Capo: "Poland, turn 17"), b, doc, env }
  */
 export async function savesList(o) {
   const b = o.b || bridge, doc = o.doc || globalThis.document, env = o.env || globalThis;
@@ -39,7 +40,7 @@ export async function savesList(o) {
   const other = button("Open a file from elsewhere", () => o.elsewhere());
   const count = () => { head.textContent = all === null ? "The app's saves could not be listed." : ul.children.length ? "Saves in the app, newest first." : "No saves here in the app yet."; };
   for (const e of all || []) {
-    const li = el("li"), name = el("b", e.name), about = el("span", `${whenWords(e.when)}, ${sizeWords(e.size)}.`), note = el("span"), row = el("div");
+    const words = o.label?.(e) || e.name, li = el("li"), name = el("b", words), about = el("span", `${whenWords(e.when)}, ${sizeWords(e.size)}.`), note = el("span"), row = el("div");
     Object.assign(li.style, { display: "grid", gap: "4px" });
     Object.assign(row.style, { display: "flex", flexWrap: "wrap", gap: "8px" });
     note.setAttribute("role", "status");
@@ -52,14 +53,14 @@ export async function savesList(o) {
       const back = await o.open(r, e);
       if (typeof back === "string") show(back);
     }, "main");
-    go.setAttribute("aria-label", `Open ${e.name}`);
+    go.setAttribute("aria-label", `Open ${words}`);
     // Remove asks for a second press, as Concede does in fable.js: a few seconds, and any other press or key puts it back
     // the name holds what the button shows, armed or not; putting it back is said, so it never changes in silence
     let armed = false, stop = () => {};
-    const unarm = () => { armed = false; gone.textContent = "Remove"; gone.setAttribute("aria-label", `Remove ${e.name}`); };
+    const unarm = () => { armed = false; gone.textContent = "Remove"; gone.setAttribute("aria-label", `Remove ${words}`); };
     const gone = button("Remove", async () => {
       if (!armed) {
-        armed = true; gone.textContent = "Remove: press again"; gone.setAttribute("aria-label", `Remove: press again, ${e.name}`); show("Press Remove again to move this save to the app's bin.");
+        armed = true; gone.textContent = "Remove: press again"; gone.setAttribute("aria-label", `Remove: press again, ${words}`); show("Press Remove again to move this save to the app's bin.");
         const off = (ev) => { if (ev?.target === gone) return; stop(); if (armed) { unarm(); show("Not removed."); } };
         const t = env.setTimeout(off, 4000);
         stop = () => { env.clearTimeout?.(t); for (const k of ["pointerdown", "keydown", "wheel"]) env.removeEventListener?.(k, off, true); };
@@ -73,7 +74,7 @@ export async function savesList(o) {
       const next = li.nextSibling || li.previousSibling;
       li.remove();
       count();
-      said.textContent = `${e.name} moved to the app's bin.`;
+      said.textContent = `${words} moved to the app's bin.`;
       (next?.querySelector?.("button") || other).focus();
     }, "quiet danger");
     unarm();
