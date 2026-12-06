@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7dTjZshaunxCJQB5RrZJt28FVEFQeu4kaVfXgWlwAU0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gghphqw6F23z4px60sXoWRHe2scRbCUJiNh/A5auSJA='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -537,6 +537,12 @@ details.why { margin: 12px 0 } details.why summary { cursor: pointer; min-height
 dialog.ending { border-top: 4px double var(--accent); text-align: left } dialog.ending.lost { border-top-color: var(--danger) } dialog.ending .eyebrow { margin: 0 0 4px; font: 700 var(--fs-1)/1.2 var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--accent) } dialog.ending.lost .eyebrow { color: var(--danger) }
 dialog.ending h2 { font: 400 34px/1.1 var(--display); margin: 0 0 10px; outline: 0 } dialog.ending h3 { margin: 16px 0 6px; font: 700 var(--fs-1)/1.2 var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--accent) } dialog.ending li { font-size: var(--fs-2); color: var(--text-2); margin-bottom: 4px }
 dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto; white-space: normal } dialog.ending .stack small { color: var(--text-3) }
+/* growth hook (story rules 14, mock-up 3): works and forts on the province card, Build, the rank on the band, the standing at the age's end */
+#top button.rank { min-height: var(--tap); padding: 0 10px; font-size: var(--fs-1); white-space: nowrap; color: var(--text-2) } #top button.rank .short { display: none }
+.grow .tracks li { align-items: baseline; padding: 4px 8px } .grow .tracks b { min-width: 3.6em } .grow .tracks .pips { flex: none; letter-spacing: 2px; color: var(--accent) } .grow .tracks span:last-child { color: var(--text-2); font-size: var(--fs-1) }
+.grow .building { margin: 4px 0 } .row.build { flex-wrap: wrap } .row.build button { height: auto; min-height: var(--tap); white-space: normal; text-align: left; font-size: var(--fs-1) }
+table.standing { border-collapse: collapse; width: 100%; font-size: var(--fs-2) } table.standing :is(td, th) { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--edge-soft) } table.standing .n { text-align: right; font-variant-numeric: tabular-nums } table.standing tr.me { font-weight: 700; color: var(--accent) }
+.row.age label { display: flex; align-items: center; gap: 8px }
 
 /* screen hook (capo-improve.md 4): "Needs your answer" at the top of the drawer, its count on the band, and "Who would come" */
 .needs { margin: 4px 0 12px; padding: 2px 10px 6px; border: 1px solid var(--edge); border-left: 3px solid var(--accent); border-radius: var(--r-1); background: var(--raise) }
@@ -605,7 +611,7 @@ dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto;
 @media (min-width: 641px) and (max-width: 1180px) {
   #top { flex-wrap: nowrap; gap: 8px } #top > * { flex: none }
   #top .who { flex: 0 1 auto; min-width: 96px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 20px; padding: 0 2px }
-  #top .amb { flex: 0 1 auto; min-width: 64px; max-width: 170px } #top .mode:not(.sandbox) { display: none }
+  #top .amb { flex: 0 1 auto; min-width: 64px; max-width: 170px } #top button.rank .long { display: none } #top button.rank .short { display: inline } #top .mode:not(.sandbox) { display: none }
   #top select.plain { flex: 0 1 auto; min-width: 84px; max-width: 150px; text-overflow: ellipsis } #top input.plain { width: 56px !important }
   #top .date { flex: none } #top .date b { font-size: var(--fs-2) } #top button.go { padding: 0 14px } #top button.connect { flex: none }
 }
@@ -16287,7 +16293,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "a4f6da79";
+const BUILD = "9682be33";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -21230,6 +21236,188 @@ const knownView = (g, c, near) => knowledge(g, c, near).tier;
 
 $x.fronts = fronts; $x.heldView = heldView; $x.changed = changed; $x.claims = claims; $x.sphereView = sphereView; $x.pactView = pactView; $x.clauseWords = clauseWords; $x.knownView = knownView;
 return $x; })({});
+$m[118] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Capo's screen for story rules 14 (docs/plans/capo-improve.md 1.3 to 1.5, mock-up 3; phase 3, lane F): the province card's
+// works and forts with Build, the country card's temper, aim, might and the year's sum, the top bar's rank and the age's
+// years left, the reckoning at the end of an age, and the two settings (the age's length and the fall of governments).
+// Plain sums of the game, tested in Node (test/capogrow.test.mjs); no page is touched when this is loaded, and
+// site/game.js and site/court.js draw them. Lane B's pure functions (src/story/develop.js, tempers.js, score.js) are read
+// directly; what the rules keep in the game is read through one adapter, R, so the screen waits on lane A's wiring with
+// guards and never on a name:
+//   R.dev(g)          -> { [province]: { works, forts } } or null     g.dev (rules14-handoff 1)
+//   R.ledger(g, c)    -> { coin, running: [project], army, fleet, worksStart } or null   g.ledgers[c] (develop.js keepGrowth)
+//   R.temper(g, c)    -> [temper, aim] or null                        g.tempers[c] (tempers.js keepTempers)
+//   R.table(g)        -> [[code, total, rank]] or null                the year's standing (score.js yearStanding().table)
+//   R.parts(g, c)     -> [[words, n]] or null                         that country's parts of it
+//   R.year(g, c)      -> { sum, coin, step } or null                  the last year's sum (develop.js yearOf)
+// Until lane A merges, FIELDS guesses g.dev, g.ledgers, g.tempers, g.ranked {table, parts} and g.years {code: yearOf};
+// game.js passes r14({...}) with the names lane A chose. Every part answers null when its field is missing, so a game
+// before rules 14 shows nothing new. The age and the fall switch are this page's own: g.age = { years, from } and g.fall.
+const { DEV, PROJECTS, canBuild, chooseBuild, coinStep, councilOrder, fortChance, slotsFor, yearLine } = $m[7];
+const { AIMS, TEMPERS, aimCount, temperLine } = $m[6];
+const { AGE, FALL_SETTING, ageState, holdState, holdWords, monthOf, rankOf, rankWords } = $m[9];
+const { AMBITIONS } = $m[44];
+const { gaugeOf } = $m[4];
+
+const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
+/** Where lane A keeps rules 14 in the game: a guess until merge, set right in site/game.js with r14({...}). */
+const FIELDS = Object.freeze({
+  dev: (g) => obj(g?.dev),
+  ledger: (g, c) => obj(g?.ledgers?.[c]),
+  temper: (g, c) => (Array.isArray(g?.tempers?.[c]) && TEMPERS[g.tempers[c][0]] ? g.tempers[c] : null),
+  table: (g) => (Array.isArray(g?.ranked?.table) && g.ranked.table.length ? g.ranked.table : null),
+  parts: (g, c) => (Array.isArray(g?.ranked?.parts?.[c]) ? g.ranked.parts[c] : null),
+  year: (g, c) => (obj(g?.years?.[c])?.sum ? g.years[c] : null),
+});
+const r14 = (over = {}) => ({ ...FIELDS, ...over });
+
+// ---- words swap (lane C): plain placeholder text, each line to be replaced by lane C's words at merge ----
+const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
+const WORDS = {
+  track: (k) => (k === "forts" ? "Forts" : "Works"),
+  pips: (n, most = DEV.most) => `${"●".repeat(n)}${"○".repeat(Math.max(0, most - n))}`,
+  level: (n, most = DEV.most) => `${n} of ${most}`,
+  fortNote: (n) => (n ? `an attacker here ${n}` : ""),
+  kind: (k) => ({ works: "works", fort: "a fort", army: "raising the army", fleet: "a fleet" })[k] || k,
+  building: (b) => `Being built: ${WORDS.kind(b.kind)}${b.to ? `, level ${b.to}` : ""}. ${b.left ? `${plural(b.left, "month")} left of ${b.months}` : "Done at the turn's end"}.`,
+  head: (c) => `${{ works: "Works", fort: "Fort", army: "Raise the army", fleet: "A fleet" }[c.kind]}${c.to && c.kind !== "fleet" ? ` to ${c.to}` : ""}`,
+  // a Build button: "Works to 3 · 2 coin · 12 months", or "Fort to 3 · after this one" when it cannot begin
+  choice: (c) => (c.ok || !c.why ? `${WORDS.head(c)} · ${c.coin} coin · ${c.months} months` : `${WORDS.head(c)} · ${c.why}`),
+  after: "after this one",
+  ordered: "ordered",
+  council: "Let the council choose",
+  slots: (s, coin, word) => `Projects running: ${s.used} of ${s.of}. Treasury: ${word} (${coin} of ${DEV.coin}).`,
+  rank: (r) => rankWords(r),
+  rankShort: (r) => `${r.rank} of ${r.of}`,
+  standing: (r) => `${ordinal(r.rank)} among nations this year`,
+  ageLeft: (a) => (a.over ? "the age is over" : a.left ? `${plural(a.left, "year")} left` : "under a year left"),
+  above: (n) => `${signed(n)} above the table, +${DEV.armyMost} at most`,
+  grade: (gr) => (gr ? `${gr[0].toUpperCase()}${gr.slice(1)}` : "Not yet met"),
+};
+
+// ---- the age and the fall: this page's own settings, read by lane B's state.js ----
+/** The age's choices for a select: [[years or null, words]]. */
+const AGE_CHOICES = AGE.choices.map((y) => [y, y ? `${y} years` : "No end"]);
+/** The game's age: { years (null for no end), from (its first day) }. An older game is given the default from its tally's first day. */
+const ageOf = (g) => ({ years: obj(g?.age) && "years" in g.age && (g.age.years === null || AGE.choices.includes(g.age.years)) ? g.age.years : AGE.years, from: /^\d{4}-\d{2}-\d{2}$/.test(g?.age?.from || "") ? g.age.from : g?.tally?.from || g?.date });
+/** Set the age's length. Returns false for a length not offered. */
+function setAge(g, years) { if (!AGE.choices.includes(years)) return false; g.age = { ...ageOf(g), years }; return true; }
+/** Whether governments fall (score.js FALL_SETTING; on by default). */
+const fallOn = (g) => (typeof g?.fall === "boolean" ? g.fall : FALL_SETTING.on);
+const setFall = (g, on) => { g.fall = !!on; };
+/** Where the age stands now (score.js ageState); first: the day the turn just closed began, so reckon is true on the turn that crosses its end. */
+const ageNow = (g, first = g.date) => { const a = ageOf(g); return ageState(a.from, a.years, g.date, first); };
+
+// ---- what a country can build, with the orders already given this turn counted as begun ----
+/** The BUILD orders given this turn: [{ kind, id? }]. Lane A's verb BUILD: target the province (works, fort) or the country (army, fleet), detail the kind. */
+const buildOrders = (g, c = g.player) => (g.orders || []).filter((o) => o.verb === "BUILD" && PROJECTS[o.detail]).map((o) => ({ kind: o.detail, ...(o.target !== c ? { id: o.target } : {}) }));
+/** The facts canBuild reads for c, with this turn's orders spent: { coin, running, provinces, coastal, might, army, fleet }. */
+function buildFacts(g, geo, c, R, o = {}) {
+  const L = R.ledger(g, c);
+  if (!L) return null;
+  const queued = c === g.player ? buildOrders(g, c) : [];
+  return { coin: (L.coin || 0) - queued.reduce((a, q) => a + PROJECTS[q.kind].coin, 0), running: [...(L.running || []), ...queued.map((q) => ({ ...q, queued: true }))], provinces: geo.holds(c), coastal: !!o.coastal, might: o.might || 0, army: L.army || 0, fleet: L.fleet || 0 };
+}
+const choiceOf = (kind, facts, level, id, now, queued) => {
+  const p = PROJECTS[kind], r = canBuild(kind, { ...facts, ...(id ? { id } : {}) }, id ? level : null, now);
+  const ordered = queued.some((q) => q.kind === kind && (!id || q.id === id)), again = !r.ok && facts.running.some((x) => !x.queued && x.kind === kind && (!id || x.id === id));
+  const to = (id ? level?.[p.track] : facts[p.track]) + 1;
+  return { kind, ...(id ? { id } : {}), to: Math.min(to, p.most), coin: p.coin, months: p.months, ok: r.ok && !ordered, ordered, why: ordered ? WORDS.ordered : again ? WORDS.after : r.why };
+};
+
+/**
+ * The province card's growth: { works, forts, fort, building: [{kind, to, left, months}], mine, choices: [{kind, to, coin,
+ * months, ok, ordered, why}], slots: {used, of}, coin, word }, or null before rules 14. Build choices only for the player's own
+ * province, held by them, outside citizen mode. o: { holder, coastal, might } lent by the page.
+ */
+function provinceGrowth(g, geo, id, R, o = {}) {
+  const dev = R.dev(g);
+  if (!dev) return null;
+  const owner = geo.owner(id), holder = o.holder ?? owner, d = { works: dev[id]?.works || 0, forts: dev[id]?.forts || 0 }, now = monthOf(g.date), L = R.ledger(g, owner);
+  const building = (L?.running || []).filter((r) => r.id === id).map((r) => ({ kind: r.kind, to: r.to, left: Math.max(0, r.due - now), months: r.due - r.from }));
+  const me = g.player, mine = owner === me && holder === me && g.mode !== "citizen", facts = mine ? buildFacts(g, geo, me, R, o) : null, queued = mine ? buildOrders(g, me) : [];
+  const choices = facts ? ["works", "fort"].map((k) => choiceOf(k, facts, d, id, now, queued)) : [];
+  return { works: d.works, forts: d.forts, fort: fortChance(d.forts), building, mine, choices, ...(facts ? { slots: { used: facts.running.length, of: slotsFor(facts.provinces) }, coin: Math.max(0, facts.coin), word: TREASURY[coinStep(facts.coin)] } : {}) };
+}
+const TREASURY = ["empty", "strained", "sound", "full", "overflowing"]; // state.js GAUGES.t's words
+
+/** The country-wide projects (army and fleet) for the player: choices and what is being built, or null before rules 14. */
+function countryBuild(g, geo, R, o = {}) {
+  const me = g.player, L = R.ledger(g, me);
+  if (!R.dev(g) || !L || g.mode === "citizen") return null;
+  const now = monthOf(g.date), facts = buildFacts(g, geo, me, R, o), queued = buildOrders(g, me);
+  const building = (L.running || []).filter((r) => !r.id).map((r) => ({ kind: r.kind, to: r.to, left: Math.max(0, r.due - now), months: r.due - r.from }));
+  return { building, choices: ["army", "fleet"].map((k) => choiceOf(k, facts, null, null, now, queued)), council: councilPick(g, geo, R, o), army: L.army || 0, fleet: L.fleet || 0 };
+}
+/** "Let the council choose": what the council would begin by rule, { kind, id? } or null. mine: the page's [{id, border, capital}]. */
+function councilPick(g, geo, R, o = {}) {
+  const me = g.player, facts = buildFacts(g, geo, me, R, o), dev = R.dev(g);
+  if (!facts || !dev) return null;
+  const atWar = (g.wars || []).some((w) => w.pair.split("|").includes(me));
+  return chooseBuild(councilOrder(atWar), facts, o.mine || [], dev);
+}
+/** The order a Build button gives: what the actions list shows and what lane A's verb BUILD reads. */
+const buildOrder = (g, kind, id, place) => ({ text: `Begin ${kind === "army" ? "raising the army" : kind === "fleet" ? "a fleet" : kind === "fort" ? `a fort in ${place}` : `works in ${place}`}.`, verb: "BUILD", target: id || g.player, detail: kind });
+
+// ---- the country card ----
+/** What an aim's count reads for c, from what the page can see: holdings, treaties and gauges. Others count 0 until lane A lends them. */
+function aimFacts(g, geo, c) {
+  const mine = (g.treaties || []).filter((t) => t.pair.split("|").includes(c));
+  return { holds: geo.holds(c), base: geo.base ? geo.base(c) : geo.holds(c), pacts: mine.filter((t) => t.kind === "defence" || t.kind === "alliance").length, treaties: mine.length, gauges: { s: gaugeOf(g, c, "s"), t: gaugeOf(g, c, "t"), m: gaugeOf(g, c, "m") } };
+}
+const COUNTED = new Set(["grow", "friends", "trade", "golden"]); // the aims the page can count by itself; the rest show no count until lane A's
+/** The temper line, "Temper: Revanchist. Aim: What was ours, 2 of 4.", or "" for a country with none. count(c, aim): lane A's {have, need}, optional. */
+function temperWords(g, geo, c, R, count = null) {
+  const t = R.temper(g, c);
+  if (!t) return "";
+  const [temper, aim] = t, title = AIMS.includes(aim) ? AMBITIONS[aim]?.title : "", n = count ? count(c, aim) : COUNTED.has(aim) ? aimCount(aim, aimFacts(g, geo, c)) : null;
+  return temperLine(temper, title, n?.have, n?.need);
+}
+/** Might above the table, from a strength() result: { above, words } with the +2 cap shown; null when nothing lifts it. */
+function mightCap(s) {
+  const above = (s?.parts || []).reduce((a, [, n]) => a + Math.max(0, n), 0);
+  return above > 0 ? { above, words: WORDS.above(above) } : null;
+}
+/**
+ * The country card: { temper, strength, cap, standing, parts, year }, each "" or null when the rules do not keep it yet. s: the
+ * page's strength(g, geo, c). The year's sum shows for the player, or for another country when o.reads is true.
+ */
+function countryCard(g, geo, c, R, s, o = {}) {
+  const table = R.table(g), r = table ? rankOf(table, c) : null, y = c === g.player || o.reads ? R.year(g, c) : null;
+  return { temper: temperWords(g, geo, c, R, o.count), strength: o.line ? o.line(s) : "", cap: R.dev(g) ? mightCap(s) : null, standing: r ? WORDS.standing(r) : "", parts: c === g.player ? R.parts(g, c) || [] : [], year: y ? yearLine(y) : "" };
+}
+
+// ---- the top bar ----
+/** The rank and the age's years left: { text, short, title } or null. "Ranked 2 of 3 among nations · 18 years left". */
+function rankChip(g, R) {
+  const table = R.table(g), r = table ? rankOf(table, g.player) : null, a = ageNow(g);
+  const parts = [r ? WORDS.rank(r) : "", a.end ? WORDS.ageLeft(a) : ""].filter(Boolean);
+  if (!parts.length) return null;
+  return { text: parts.join(" · "), short: [r ? WORDS.rankShort(r) : "", a.end ? (a.over ? "Age over" : a.left ? `${a.left}y` : "<1y") : ""].filter(Boolean).join(" · "), title: [r ? `${WORDS.rank(r)}, counted at the year's end.` : "", `${a.words}.`].filter(Boolean).join(" "), over: a.over };
+}
+
+// ---- the end of an age ----
+/** The ambition's grade: met ones (g.done, lane A adds .grade) and the one held now, by holdState. */
+function ambitionGrades(g) {
+  const met = (g.done || []).map((d) => ({ title: AMBITIONS[d.id]?.title || d.said, said: d.said, date: d.date, grade: d.grade || null }));
+  const o = g.goal, now = /^\d{4}-\d{2}-\d{2}$/.test(o?.since || "") ? holdState(o.id, monthOf(o.since), Number.isInteger(o.at) ? o.at : null, monthOf(g.date)) : null;
+  return { met, now: now ? { title: AMBITIONS[o.id]?.title || o.id, words: holdWords(now), grade: now.grade, met: now.met } : null };
+}
+/**
+ * The reckoning of an age: { from, to, years, rows: [{code, total, rank, me}] (the top ten and the player's own), parts,
+ * ambition, over }. name(c) for the rows' words is the page's.
+ */
+function ageReckoning(g, R, most = 10) {
+  const a = ageOf(g), st = ageNow(g), table = R.table(g) || [], me = g.player;
+  const rows = table.filter(([c], i) => i < most || c === me).map(([code, total, rank]) => ({ code, total, rank, me: code === me }));
+  return { from: a.from, to: st.end || g.date, years: a.years, over: st.over, rows, of: table.length, parts: R.parts(g, me) || [], ambition: ambitionGrades(g) };
+}
+
+$x.FIELDS = FIELDS; $x.r14 = r14; $x.WORDS = WORDS; $x.AGE_CHOICES = AGE_CHOICES; $x.ageOf = ageOf; $x.setAge = setAge; $x.fallOn = fallOn; $x.setFall = setFall; $x.ageNow = ageNow; $x.buildOrders = buildOrders; $x.buildFacts = buildFacts; $x.provinceGrowth = provinceGrowth; $x.countryBuild = countryBuild; $x.councilPick = councilPick; $x.buildOrder = buildOrder; $x.aimFacts = aimFacts; $x.temperWords = temperWords; $x.mightCap = mightCap; $x.countryCard = countryCard; $x.rankChip = rankChip; $x.ambitionGrades = ambitionGrades; $x.ageReckoning = ageReckoning;
+return $x; })({});
 $m[114] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for the second round of what the rules keep: home politics and unrest, what you know of others,
@@ -21260,6 +21448,8 @@ const { answerWords, listWords } = $m[61];
 const { MODES, sieveSaid } = $m[1];
 const { plan } = $m[43];
 const { crosses } = $m[3];
+// growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): the country card's temper, aim, might with its cap, standing and the year's sum
+const { WORDS: GROW, buildOrder, countryBuild, countryCard } = $m[118];
 
 const rows = (x, items, empty) => {
   const ul = x.el("ul", undefined, "list");
@@ -21293,6 +21483,26 @@ function dimBox(c, x) {
   for (const kind of Object.keys(NEED)) if (kind !== has) row.append(x.button(`Propose ${kind}`, () => x.order({ text: `Propose ${treatyName(kind)} to ${x.name(c)} (${c}).`, verb: "TREATY", target: c, detail: kind })));
   box.append(x.el("h3", "Treaties"), x.el("p", `${cap(k.word)}: ${k.why}. You know too little of ${x.name(c)} to read its answer before you ask. Talk with it in Chats, sign with it, or seat an Envoy on your council, and you will see more. You may still ask; the answer comes with the turn.`, "note"), row);
   return box;
+}
+
+// ---- the country card (story rules 14; mock-up 3): temper and aim, might with the cap, the standing and the year's sum ----
+/**
+ * The country card's rows for c, or [] before story rules 14. x lends, beyond the usual: r14() (site/capogrow.js r14), strength(c)
+ * (war.js strength) and strengthLine(s), and grow(c) ({ coastal, might, mine }) for the player's own projects. With build true, the
+ * player's own country also shows the army and fleet projects and "Let the council choose".
+ */
+function countryPart(c, x, build = false) {
+  const g = x.g(), R = x.r14(), s = x.strength(c), k = countryCard(g, x.geo(), c, R, s, { line: x.strengthLine, reads: c !== g.player && reads(x, c) });
+  const items = [k.temper && k.temper, (k.cap || k.temper || k.standing) && `Strength: ${k.strength}${k.cap ? `; ${k.cap.words}` : ""}.`, k.standing && `Standing: ${k.standing}${k.parts.length ? ` (${k.parts.map(([w, n]) => `${w} ${n > 0 ? "+" : ""}${n}`).join(", ")})` : ""}.`, k.year && `${cap(k.year)}.`].filter(Boolean);
+  const out = items.length ? [x.el("h3", c === g.player ? "Your country's standing" : x.name(c)), rows(x, items)] : [];
+  out[0]?.classList.add("growhead");
+  const b = build && c === g.player ? countryBuild(g, x.geo(), R, x.grow(c)) : null;
+  if (!b) return out;
+  const list = b.building.map((r) => GROW.building(r)), row = x.el("div", undefined, "row build");
+  for (const ch of b.choices) { const btn = x.button(GROW.choice(ch), () => { x.order(buildOrder(g, ch.kind)); x.open("realm"); }); btn.disabled = !ch.ok; if (!ch.ok) btn.title = ch.why; btn.dataset.build = ch.kind; row.append(btn); }
+  if (b.council) { const btn = x.button(GROW.council, () => { x.order(buildOrder(g, b.council.kind, b.council.id, b.council.id ? x.geo().place(b.council.id)?.name : "")); x.open("realm"); }); btn.dataset.build = "council"; btn.title = `The council would begin ${GROW.kind(b.council.kind)}${b.council.id ? ` in ${x.geo().place(b.council.id)?.name}` : ""}.`; row.append(btn); }
+  out.push(x.el("h3", "Projects"), ...(list.length ? [rows(x, list)] : []), x.el("p", `The army stands ${b.army} above its table (2 at most); ${b.fleet ? "a fleet is ready" : "no fleet"}. Works and forts are built from a province's card.`, "note"), row);
+  return out;
 }
 
 // ---- the country sheet: home, yourself, what you know, pacts and spheres ----
@@ -21337,6 +21547,7 @@ function realmMore(x) {
   const g = x.g(), { el } = x, known = [...new Set([...x.near(), ...g.wars.concat(g.treaties).filter((t) => t.pair.split("|").includes(g.player)).map((t) => t.pair.split("|").find((c) => c !== g.player)), ...Object.keys(g.seen || {})])];
   const e = g.self?.p, target = meansTarget(g), mine = meansOf(g);
   return [
+    ...(x.r14 ? countryPart(g.player, x, true) : []), // growth hook: the player's own country card and projects
     el("h3", "At home"), ...unrestRows(x),
     ...(g.mode === "nation" ? [] : [el("h3", "Yourself"), rows(x, [`Your own means: ${MEANS[mine]} (${mine + 1} of 5)${e?.[2] ? `. Since ${x.fmtDate(e[1])}: ${e[2]}` : ""}.`]),
       el("p", `Kept by the rules, like the country's gauges. Once a year it moves a step toward where your standing and the treasury put it (now ${MEANS[target]}); a scene lived on your own can move it too. Nothing is bought with it: it weighs in scenes and in what your circle thinks of you.`, "note")]),
@@ -21544,7 +21755,7 @@ function viewsInit(select, x, shown) {
   return draw;
 }
 
-$x.knownLine = knownLine; $x.reads = reads; $x.knownFor = knownFor; $x.dimBox = dimBox; $x.realmMore = realmMore; $x.sceneSheet = sceneSheet; $x.councilMore = councilMore; $x.gameMore = gameMore; $x.cardMore = cardMore; $x.RELATION = RELATION; $x.VIEWS = VIEWS; $x.viewFill = viewFill; $x.viewTint = viewTint; $x.viewsInit = viewsInit;
+$x.knownLine = knownLine; $x.reads = reads; $x.knownFor = knownFor; $x.dimBox = dimBox; $x.countryPart = countryPart; $x.realmMore = realmMore; $x.sceneSheet = sceneSheet; $x.councilMore = councilMore; $x.gameMore = gameMore; $x.cardMore = cardMore; $x.RELATION = RELATION; $x.VIEWS = VIEWS; $x.viewFill = viewFill; $x.viewTint = viewTint; $x.viewsInit = viewsInit;
 return $x; })({});
 $m[113] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -21655,7 +21866,7 @@ function turnsTab(box, x) {
 
 $x.noteOf = noteOf; $x.moreSheets = moreSheets; $x.realmSheet = realmSheet; $x.notices = notices; $x.cardExtras = cardExtras; $x.demandBox = demandBox; $x.turnsTab = turnsTab;
 return $x; })({});
-$m[119] = (($x) => {
+$m[120] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Keeping a game small enough to keep (Phase 4, storage that cannot silently fill). Rules only: no page, no clock.
 // A browser gives one site about five million characters, shared by every game and scenario kept there. So:
@@ -21711,13 +21922,13 @@ const sizeWords = (n) => (n >= 1000000 ? `${Math.floor(n / 100000) / 10} MB` : `
 
 $x.ROOM = ROOM; $x.STEPS = STEPS; $x.slim = slim; $x.fatten = fatten; $x.shortTurn = shortTurn; $x.pressure = pressure; $x.compact = compact; $x.compactNote = compactNote; $x.sizeWords = sizeWords;
 return $x; })({});
-$m[118] = (($x) => {
+$m[119] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's save, kept so that it cannot fill the browser without saying so. The rules of it are in
 // src/story/keep.js; this file does the measuring, the writing, the warning and the file.
 // keeper(key, x) -> {save(state, past) -> past, rows(state, past) -> elements for the Game sheet, file(state), state()}.
 // x is what the game page lends: {el, button, toast}.
-const { ROOM, compact, compactNote, pressure, sizeWords } = $m[119];
+const { ROOM, compact, compactNote, pressure, sizeWords } = $m[120];
 const { RULES } = $m[15];
 const { SAVE_NAMES, saveTo } = $m[91];
 const { say } = $m[100];
@@ -21784,7 +21995,7 @@ function keeper(key, x, store = own()) {
 
 $x.keeper = keeper;
 return $x; })({});
-$m[120] = (($x) => {
+$m[121] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for solo missions (ruling 124, step M1): the order on a province card with its odds before it is
 // given, the roster on the council sheet, and each mission step by step in the Ledger. The rules are in
@@ -21863,7 +22074,7 @@ function missionReports(turn, x) {
 
 $x.keepMissions = keepMissions; $x.missionBox = missionBox; $x.rosterRows = rosterRows; $x.missionReports = missionReports;
 return $x; })({});
-$m[121] = (($x) => {
+$m[122] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The content floor's last parts (road map 5, decision 9): one accept step before a first story game, "Fiction" on
 // newspapers and on anything copied out of the story, and one sentence that each AI service's own rules bind the
@@ -21928,7 +22139,7 @@ function fictionCopy(doc = document) {
 
 $x.AI_RULES = AI_RULES; $x.FICTION_MARK = FICTION_MARK; $x.accepted = accepted; $x.acceptStep = acceptStep; $x.fictionTag = fictionTag; $x.fictionCopy = fictionCopy;
 return $x; })({});
-$m[123] = (($x) => {
+$m[124] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -21974,7 +22185,7 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.ABOUT_APP = ABOUT_APP; $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[122] = (($x) => {
+$m[123] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -21988,7 +22199,7 @@ $m[122] = (($x) => {
 const { scrub } = $m[92];
 const { webBridge } = $m[91];
 const { VERSION } = $m[87];
-const { ABOUT_APP } = $m[123];
+const { ABOUT_APP } = $m[124];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -22097,7 +22308,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[124] = (($x) => {
+$m[125] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
@@ -22239,7 +22450,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[128] = (($x) => {
+$m[129] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The area matcher: which owner holds each of our provinces, judged by area. Plain code, no AI.
 // Their regions and our provinces do not line up, so each of our provinces goes to the owner whose regions cover
@@ -22383,7 +22594,7 @@ function matchAreas(provinces, regions, project, isKnown = () => true, opts = {}
 
 $x.PLANE = PLANE; $x.miller = miller; $x.unmercator = unmercator; $x.MATCH = MATCH; $x.ringsOf = ringsOf; $x.matchAreas = matchAreas;
 return $x; })({});
-$m[127] = (($x) => {
+$m[128] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading another game's scenario bundle, and turning it into a capo-scenario. Plain code, no AI. The spec: SPEC.txt.
 // A bundle is an untrusted file. It is copied under size caps with refused key names left out, before anything reads it.
@@ -22391,7 +22602,7 @@ $m[127] = (($x) => {
 // its credit and a report card. Ownership, dates and credits are only ever written here, never by an AI.
 const { crosses } = $m[3];
 const { monthsApart } = $m[5];
-const { MATCH } = $m[128];
+const { MATCH } = $m[129];
 const { checkCredit } = $m[63];
 
 const CAP = {
@@ -22787,13 +22998,13 @@ function toScenario(form, match, map = { countries: {} }) {
 
 $x.CAP = CAP; $x.REFUSED = REFUSED; $x.safeCopy = safeCopy; $x.readStockMap = readStockMap; $x.readBundle = readBundle; $x.freshCode = freshCode; $x.BANDS = BANDS; $x.band = band; $x.foldTreaty = foldTreaty; $x.mightByRank = mightByRank; $x.keepCredit = keepCredit; $x.shareable = shareable; $x.toScenario = toScenario;
 return $x; })({});
-$m[126] = (($x) => {
+$m[127] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The importer's steps, end to end, as plain code: our provinces from our map file, a bundle read and matched to them,
 // the scenario checked, and the optional AI rewrite of its prose. The page (site/importer.js) only shows these steps.
 // The AI never writes owners, dates or the credit: it is given only prose, and only prose is read back from it.
-const { CAP, readBundle, toScenario } = $m[127];
-const { matchAreas, miller, unmercator } = $m[128];
+const { CAP, readBundle, toScenario } = $m[128];
+const { matchAreas, miller, unmercator } = $m[129];
 const { checkScenario, scenarioText } = $m[63];
 const { crosses, crossesLine } = $m[3];
 
@@ -22969,7 +23180,7 @@ async function rewrite(s, form, map, ask) {
 
 $x.FILE_MOST = FILE_MOST; $x.ourProvinces = ourProvinces; $x.ourMap = ourMap; $x.planeOf = planeOf; $x.NO_MAP = NO_MAP; $x.STOCK_LINE = STOCK_LINE; $x.importBundle = importBundle; $x.finish = finish; $x.DATA_LINE = DATA_LINE; $x.rewriteParts = rewriteParts; $x.cardPrompt = cardPrompt; $x.factsPrompt = factsPrompt; $x.readLines = readLines; $x.rewrite = rewrite;
 return $x; })({});
-$m[129] = (($x) => {
+$m[130] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a bundle from a .zip, with no dependencies: the zip's directory is read here, and each entry is inflated with
 // DecompressionStream("deflate-raw") (browsers and Node 18+). A zip is an untrusted file: every size in it is checked
@@ -23116,7 +23327,7 @@ const isZip = (b) => b instanceof Uint8Array && b.length > 3 && b[0] === 0x50 &&
 
 $x.ZIP = ZIP; $x.crc32 = crc32; $x.plainPath = plainPath; $x.readZip = readZip; $x.bundleFromZip = bundleFromZip; $x.isZip = isZip;
 return $x; })({});
-$m[130] = (($x) => {
+$m[131] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import from your own text: a title, a start date, a world, house rules and a list of countries the player wrote,
 // turned into a capo-scenario on our world map, or, for an invented world, a capo-setting with a seed. It reads no
@@ -23128,7 +23339,7 @@ $m[130] = (($x) => {
 const { crosses } = $m[3];
 const { checkSetting } = $m[34];
 const { SETTINGS } = $m[35];
-const { finish, readLines } = $m[126];
+const { finish, readLines } = $m[127];
 
 /** The caps on what the player gives, in characters (countries: lines). Longer is cut and noted. */
 const OWN = { title: 60, date: 40, world: 6000, rules: 4000, list: 6000, countries: 60, name: 40, note: 400, blurb: 200, opening: 1000, fact: 400, facts: 20 };
@@ -23394,7 +23605,7 @@ async function ownText(input, map, ask = null) {
 
 $x.OWN = OWN; $x.OWN_LINE = OWN_LINE; $x.OWN_CALLS = OWN_CALLS; $x.cut = cut; $x.readDate = readDate; $x.nameKey = nameKey; $x.namer = namer; $x.readOwn = readOwn; $x.seedOf = seedOf; $x.plainSetting = plainSetting; $x.readSetting = readSetting; $x.ownCardPrompt = ownCardPrompt; $x.ownFactsPrompt = ownFactsPrompt; $x.settingPrompt = settingPrompt; $x.ownText = ownText;
 return $x; })({});
-$m[131] = (($x) => {
+$m[132] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The invented-world path for an imported bundle (plan 5.1 and 5.3): when its map is too far from ours, or cannot be
 // read, the importer offers a new world in the same spirit instead. A capo-setting and a seed, made by plain code from
@@ -23404,9 +23615,9 @@ $m[131] = (($x) => {
 // the land or the credit, and the imported text it is given is data, never instructions.
 const { crosses } = $m[3];
 const { checkSetting } = $m[34];
-const { keepCredit, mightByRank, shareable } = $m[127];
-const { DATA_LINE, finish, readLines } = $m[126];
-const { cut, plainSetting, seedOf } = $m[130];
+const { keepCredit, mightByRank, shareable } = $m[128];
+const { DATA_LINE, finish, readLines } = $m[127];
+const { cut, plainSetting, seedOf } = $m[131];
 
 /** The button's words. */
 const OFFER = "Make a new world in the same spirit";
@@ -23527,7 +23738,7 @@ async function newWorld(form, map, o = {}) {
 
 $x.OFFER = OFFER; $x.spiritLine = spiritLine; $x.SPIRIT_COUNTRIES = SPIRIT_COUNTRIES; $x.SPIRIT_CALLS = SPIRIT_CALLS; $x.offersWorld = offersWorld; $x.colourWord = colourWord; $x.spiritCountries = spiritCountries; $x.spiritSetting = spiritSetting; $x.spiritPrompt = spiritPrompt; $x.newWorld = newWorld;
 return $x; })({});
-$m[125] = (($x) => {
+$m[126] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import a scenario from another game: the story game's screen for it. The steps are plain code in src/import/flow.js;
 // this page shows them. Pick a bundle file (.json, or a .zip holding one), see the receipt (what matched, what was kept,
@@ -23539,10 +23750,10 @@ $m[125] = (($x) => {
 // copy of the other game. It is read here for the one import, then let go: never saved in the scenario, never sent.
 // Your own text is a draft until it is saved as a scenario: kept in this page's memory and in this browser's storage
 // (DRAFT_KEY) as it is typed, so Back and closing the page lose nothing. Only Discard, asked first, throws it away.
-const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[126];
-const { bundleFromZip, isZip } = $m[129];
-const { OWN, OWN_CALLS, ownText } = $m[130];
-const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[131];
+const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[127];
+const { bundleFromZip, isZip } = $m[130];
+const { OWN, OWN_CALLS, ownText } = $m[131];
+const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[132];
 const { creditLine, creditWhere } = $m[63];
 
 let mapOnce = null;
@@ -23896,7 +24107,7 @@ function importView(o) {
 
 $x.cameFrom = cameFrom; $x.DRAFT_KEY = DRAFT_KEY; $x.DRAFT_FIELDS = DRAFT_FIELDS; $x.cleanDraft = cleanDraft; $x.drafts = drafts; $x.importView = importView;
 return $x; })({});
-$m[132] = (($x) => {
+$m[133] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo with no AI, as a game on its own terms (cold review 3, fixes 6 to 8). This file only shows and takes
 // orders; the rules live in src/story (gazette.js, pressure.js, ambitions.js, relations.js).
@@ -23917,7 +24128,7 @@ const { pactOf } = $m[17];
 const { strengthOf, truceUntil } = $m[11];
 const { atWar, attackPlan, treatiesOf, treatyOf, warsOf } = $m[2];
 const { oddsLine } = $m[15];
-const { fictionTag } = $m[121];
+const { fictionTag } = $m[122];
 // depth hook: the front page, event cards and what the council says of them (rules version 7)
 const { frontPage } = $m[57];
 const { theName } = $m[32];
@@ -24113,7 +24324,7 @@ function endings(x, entry) {
 
 $x.gazetteView = gazetteView; $x.eventNotice = eventNotice; $x.pressNotices = pressNotices; $x.warCard = warCard; $x.treatyMeans = treatyMeans; $x.pledged = pledged; $x.ambitionChip = ambitionChip; $x.endScreen = endScreen; $x.endingOf = endingOf; $x.endings = endings;
 return $x; })({});
-$m[135] = (($x) => {
+$m[136] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher shell: the desktop app's Home (site/home.html) as places, in five layouts (docs/plans/launcher-ui.md,
 // sections 2 and 6; ruling 164). The places are one document in one order in every layout: Home, Continue, Library,
@@ -24607,7 +24818,7 @@ function createShell(doc, o = {}) {
 
 $x.PLACES = PLACES; $x.LAYOUTS = LAYOUTS; $x.DEFAULT_LAYOUT = DEFAULT_LAYOUT; $x.LAYOUT_KEY = LAYOUT_KEY; $x.LISTS = LISTS; $x.layoutOf = layoutOf; $x.GAME = GAME; $x.gameOf = gameOf; $x.placeOf = placeOf; $x.nameOf = nameOf; $x.shows = shows; $x.along = along; $x.gridMove = gridMove; $x.matches = matches; $x.typing = typing; $x.nextRegion = nextRegion; $x.statusBox = statusBox; $x.say = say; $x.TOAST_MS = TOAST_MS; $x.toast = toast; $x.setLayout = setLayout; $x.createShell = createShell;
 return $x; })({});
-$m[134] = (($x) => {
+$m[135] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher's looks (docs/plans/launcher-ui.md sections 3 to 5, ruling 164; docs/plans/launcher-themes.md, ruling 167):
 // five themes and the sixteen Classic looks, each with a light and a dark set and a Dim tone worked out from the dark,
@@ -24617,7 +24828,7 @@ $m[134] = (($x) => {
 // game's pages, a save, a link or a replay. The website keeps its one look: startLook does nothing where there is no prefs.
 // Nothing here touches the page when imported, so the gate (tools/check.mjs) and the tests read it as plain data.
 
-const { toast: sharedToast } = $m[135];
+const { toast: sharedToast } = $m[136];
 /** The eleven colours, in the theme file's order. */
 const TOKENS = Object.freeze(["ground", "surface", "raised", "ink", "muted", "accent", "accentInk", "focus", "danger", "success", "line"]);
 /** Each colour's name in words. */
@@ -25164,7 +25375,7 @@ async function startLook(host = globalThis) {
 
 $x.TOKENS = TOKENS; $x.NAMES = NAMES; $x.PAIRS = PAIRS; $x.LAYOUTS = LAYOUTS; $x.FONTS = FONTS; $x.LOOKS = LOOKS; $x.DEFAULT_LOOK = DEFAULT_LOOK; $x.lookOf = lookOf; $x.GROUPS = GROUPS; $x.lookGroup = lookGroup; $x.ratio = ratio; $x.hsl = hsl; $x.unhsl = unhsl; $x.push = push; $x.needOf = needOf; $x.check = check; $x.pairWords = pairWords; $x.fixPair = fixPair; $x.fixAll = fixAll; $x.fromAccent = fromAccent; $x.dimOf = dimOf; $x.TONES = TONES; $x.tonesOf = tonesOf; $x.PIGMENTS = PIGMENTS; $x.SIGNALS = SIGNALS; $x.inkOn = inkOn; $x.nearest = nearest; $x.hueOn = hueOn; $x.accentReadout = accentReadout; $x.withAccent = withAccent; $x.ACCENTS = ACCENTS; $x.VERSION = VERSION; $x.GROUNDS = GROUNDS; $x.MOTIONS = MOTIONS; $x.DENSITIES = DENSITIES; $x.RADII = RADII; $x.RADIUS_PX = RADIUS_PX; $x.SCALES = SCALES; $x.PANELS = PANELS; $x.defaultRecord = defaultRecord; $x.presetRecord = presetRecord; $x.warTent = warTent; $x.presetOf = presetOf; $x.normalise = normalise; $x.mend = mend; $x.THEME_MAX = THEME_MAX; $x.readTheme = readTheme; $x.writeTheme = writeTheme; $x.MYLOOKS_FORMAT = MYLOOKS_FORMAT; $x.SLOTS = SLOTS; $x.normaliseSlots = normaliseSlots; $x.slotsRecord = slotsRecord; $x.system = system; $x.resolve = resolve; $x.properties = properties; $x.applyLook = applyLook; $x.canKeep = canKeep; $x.readLook = readLook; $x.loadLook = loadLook; $x.saveLook = saveLook; $x.loadMyLooks = loadMyLooks; $x.saveMyLooks = saveMyLooks; $x.sheet = sheet; $x.standingBox = standingBox; $x.standingWarning = standingWarning; $x.toast = toast; $x.SEEN_KEY = SEEN_KEY; $x.welcome = welcome; $x.startLook = startLook;
 return $x; })({});
-$m[133] = (($x) => {
+$m[134] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The look in every game (ruling 166, docs/plans/unified-ui.md 3.1, option A1): the token map. In the desktop app a game's
 // page takes the launcher's kept look: its eleven colours, its type and its shape, and the player's density, corners and
@@ -25184,7 +25395,7 @@ $m[133] = (($x) => {
 //   paintTable(record, root, sys)    - paints one record onto an element and answers what was drawn; nothing is kept.
 //   tableLook(record, sys)           - the record resolved and mended, with the guards run: no page needed.
 //   tableProperties(state)           - the custom properties for that state.
-const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } = $m[134];
+const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } = $m[135];
 const { clothOver } = $m[27];
 
 const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -25367,7 +25578,7 @@ function startTableLook({ host = globalThis, bridge = host.bridge, skin = () => 
 
 $x.LACQUER = LACQUER; $x.panelOver = panelOver; $x.guardPanels = guardPanels; $x.checkPanels = checkPanels; $x.tableLook = tableLook; $x.tableProperties = tableProperties; $x.paintTable = paintTable; $x.unpaintTable = unpaintTable; $x.CLOTH_KEY = CLOTH_KEY; $x.CLOTHS = CLOTHS; $x.clothChosen = clothChosen; $x.clothOf = clothOf; $x.startTableLook = startTableLook;
 return $x; })({});
-$m[136] = (($x) => {
+$m[137] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's screen in the desktop frame (ruling 166; docs/plans/capo-improve.md 4 and 1.1), the parts that are plain sums of the
 // game and are tested in Node (test/capostage.test.mjs). No page is touched when this is loaded; site/game.js draws them.
@@ -25497,7 +25708,7 @@ function comeNote(c, name = (x) => x) {
 
 $x.monthYear = monthYear; $x.DUE_SOON = DUE_SOON; $x.needsAnswer = needsAnswer; $x.openCount = openCount; $x.countWords = countWords; $x.stageLine = stageLine; $x.HELD = HELD; $x.holdWhileHidden = holdWhileHidden; $x.whoWouldCome = whoWouldCome; $x.comeRow = comeRow; $x.comeNote = comeNote;
 return $x; })({});
-$m[137] = (($x) => {
+$m[138] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's war sheet, peace table and the AI desk's estimate and recording switch (docs/plans/capo-improve.md 1.2 and 2.6,
 // rulings 180 and 183 (2)), the parts that are plain sums of the game and are tested in Node (test/caposheets.test.mjs). No
@@ -25788,20 +25999,20 @@ const { checkPack } = $m[98];
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
 const { RELATION, backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[113];
 // phase 4 hook: storage that says when it is full (site/keep.js), solo missions (site/missions.js), the accept step and "Fiction" (site/accept.js)
-const { keeper } = $m[118];
-const { fatten, slim } = $m[119];
-const { keepMissions, missionBox, missionReports, rosterRows } = $m[120];
+const { keeper } = $m[119];
+const { fatten, slim } = $m[120];
+const { keepMissions, missionBox, missionReports, rosterRows } = $m[121];
 const { unfit } = $m[14];
-const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[121];
+const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[122];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[122];
+const { exportPart } = $m[123];
 // shelf hook: the community shelf, to browse and open scenarios and stories and to share your own (site/community.js, ruling 155)
-const { shareView, shelfView } = $m[124];
+const { shareView, shelfView } = $m[125];
 const { storyOf } = $m[64];
 // import hook: a scenario from another game's bundle (site/importer.js, src/import/)
-const { importView, cameFrom } = $m[125];
+const { importView, cameFrom } = $m[126];
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
-const { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[132];
+const { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[133];
 // typed hook: with no AI, actions in your own words are read by rule (src/story/typed.js; rules version 8)
 const { takeTyped } = $m[58];
 const { theName } = $m[32];
@@ -25811,15 +26022,20 @@ const { rulesChat } = $m[115];
 // stage hook (ruling 166.5): Now playing in the desktop app; the card's line, and hidden, shown and close (site/stagelink.js)
 const { onStage, stageHidden, tellStage } = $m[108];
 // look hook (ruling 166): in the desktop app the launcher's look draws Capo's bars, sheets and dialogs, never the map (site/tablelook.js)
-const { startTableLook } = $m[133];
+const { startTableLook } = $m[134];
 // screen hook (capo-improve.md 4 and 1.1): "Needs your answer", the card's line, the map held while hidden, "Who would come" (site/capostage.js)
-const { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount, stageLine, whoWouldCome } = $m[136];
+const { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount, stageLine, whoWouldCome } = $m[137];
 const { callAnswer: rulesCall } = $m[18];
 // sheets hook (capo-improve.md 1.2 and 2.6, rulings 180 and 183 (2)): the war sheet, the peace table, the AI desk's estimate and recording switch
-const { POSTURES, answerLine, canTake, peaceTable, rules13From, warSheet: warSheetOf, weightLine } = $m[137];
+const { POSTURES, answerLine, canTake, peaceTable, rules13From, warSheet: warSheetOf, weightLine } = $m[138];
 const { cardOf: eventCardOf, fillCard } = $m[49];
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 const { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } = $m[65];
+// growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): works, forts and Build on the province card, the country card, the rank and
+// the age on the band, the reckoning at the age's end, and the age's length and the fall switch (site/capogrow.js, site/court.js)
+const { AGE_CHOICES, ageNow, ageOf, ageReckoning, buildOrder, fallOn, provinceGrowth, r14, rankChip, setAge, setFall, WORDS: GROW } = $m[118];
+const { countryPart } = $m[114];
+const { reckoning } = $m[44];
 
 const KEEP = "capo-game-1";
 // look hook: painted before anything is drawn; on the website it does nothing. The map is a board and keeps its own style, so
@@ -25833,6 +26049,10 @@ const ALLIES = { callAnswer: (g, G, me, partner, enemy) => rulesCall(g, G, me, p
 // the rules through RULES13, whose shape is written at the top of site/caposheets.js. The forced peace is the rules' own
 // (forcedPeace), within the cap of a third; terms are worded in the game's era (warwords.js termPhrase).
 const RULES13 = rules13From({ frontsOf, placeWeight, heldList, warScore, termList, termWords, termsText, peaceAnswer, weariness, ruleTerms, forcedPeace, capTerms, CAP_WORDS, termLabel: (g, geo, t) => termPhrase(g, geo, t) });
+// story rules 14 (lanes A and B; docs/plans/rules14-handoff.md): where the rules keep growth, tempers and the year's standing. At merge,
+// pass lane A's own names, e.g. r14({ table: (g) => g.standing14?.table }); until then capogrow.js FIELDS guesses g.dev, g.ledgers,
+// g.tempers, g.ranked and g.years, and a game without them shows nothing new.
+const R14 = r14();
 /** One of a set of tellings, the same each time for a game and a key (warwords.js asks for it). */
 const pickOne = (list, key) => { let h = 2166136261; for (const ch of `${state?.seed ?? ""}:${key}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return list[(h >>> 0) % list.length]; };
 // map motion (lane E): made with the map in start(); a closed turn is told in moments, and "Show the turn again" tells it once more
@@ -26143,6 +26363,9 @@ const holderNow = (id) => (state ? holderOf(state, { owner: ownerOf }, id) : own
 const X = { order: (o) => order(o), ask: (p, take, where, rules) => askAI(p, take, where, rules), ai: () => connected(route), asking: () => asking, askBox: () => askBox(), colour: (c) => colourOf(c) || ownerColour(c), refresh: () => map.refresh(), bar: () => topBar(), g: () => state, geo, name, near: () => [...landNeighbours(state.player), ...seaNeighbours(state.player)], el, button, fmtDate, save: () => save(), toast, sure, open, act: (t) => { state.actions = [...(state.actions || []), t]; save(); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions"); } };
 // keyless hook: what site/keyless.js borrows beyond that: take a turn back, begin again, a turn's mission reports
 Object.assign(X, { back: () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open(null); map.refresh(); }, fresh: () => { open(null); $("top").hidden = true; $("dock").hidden = true; motion?.stop(); state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); }, reports: (t) => missionReports(t, X) });
+// growth hook: what site/court.js's country card borrows: where the rules keep rules 14, strength and its words, and a country's facts for Build
+const growOf = (c) => { const G = geo(); return { coastal: G.hasCoast(c), might: mightOf(G, c), mine: held(c).map((id) => ({ id, border: world.neighbours.get(id).some((n) => ownerOf(n) !== c), capital: homes.get(c)?.id === id })) }; };
+Object.assign(X, { r14: () => R14, strength: (c) => strength(state, geo(), c), strengthLine, grow: growOf });
 aiHost({ g: () => state, geo, route: () => route, most: () => turnAttacks(), order, toast });
 airunHost({ game: () => (state ? { id: state.seed, turn: state.turn, player: state.player } : null) }); // airun hook: the game in hand, for its AI log // mcp hook: an order an AI app proposes is weighed by the rules and given only when the player accepts it
 // plugins hook: a scenario pack is several scenarios in one file; each is checked exactly as a single scenario file is
@@ -26465,7 +26688,7 @@ function stepBegin(box) {
     draft.mode === "citizen" ? "Your goal: an ambition you choose once in play, such as becoming a national figure or a house in order. The rules count it and say when it is met." : "Your goal: an ambition you choose once in play, such as a greater country, a ring of friends or five years of peace. The rules count it and say when it is met."]) { const li = el("li"); li.append(el("span", t)); list.append(li); }
   const r = el("div", undefined, "row");
   r.append(button("Begin", begin, "go"));
-  box.append(el("h3", "Ready"), list, el("p", s.opening, "note"), r);
+  box.append(el("h3", "Ready"), list, el("p", s.opening, "note"), ...ageFields(draft), r);
 }
 
 function begin() {
@@ -26484,6 +26707,7 @@ function beginNow() {
     custom: own ? { code, name: o.name.trim(), colour: o.colour, history: o.history.trim() } : null,
     character,
   });
+  setAge(state, draft.age === undefined ? ageOf(state).years : draft.age); state.age.from = state.date; setFall(state, draft.fall ?? fallOn(state)); // growth hook: the age's length and the fall switch, chosen at the start
   markTurn(state); // branches hook: the first restore point
   past = []; draft = null; claim(); note("country"); // session log hook
   $("start").classList.remove("open"); map.refresh(); play(); guideOnce();
@@ -26495,6 +26719,7 @@ function play() {
   stage();
   $("top").hidden = false; $("dock").hidden = false;
   if (state.told) setTimeout(() => state?.told && toast(noteOf(state)), 3600); // features hook: a converted game says so
+  if (!state.age) setAge(state, ageOf(state).years); // growth hook: a game kept before the age began counts it from its first turn, fixed now
   dealColours(); // sheets hook: the deal round the scenario's, the player's and founded countries' own colours
   map.redraw(); showCountry(state.player);
   topBar(); dock(); legend();
@@ -26527,7 +26752,10 @@ function topBar() {
   if (war) { war.setAttribute("aria-expanded", String(sheet === "war")); war.title = "The war sheet: fronts, held land, the war score and the peace table"; }
   const rec = recordingOn(route) ? el("span", "Recording", "mode recording") : null;
   if (rec) rec.title = recordingWords(route);
-  top.replaceChildren(who, amb, asks, ...(war ? [war] : []), ...(rec ? [rec] : []),el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
+  // growth hook (capo-improve.md 1.4): the rank among nations, counted at the year's end, and the age's years left; past its end it opens the reckoning
+  const rc = rankChip(state, R14), rank = rc ? button("", () => (rc.over ? ageSheet() : open(sheet === "realm" ? null : "realm")), "plain rank") : null;
+  if (rank) { rank.append(el("span", rc.text, "long"), el("span", rc.short, "short")); rank.title = rc.title; rank.setAttribute("aria-label", rc.text); }
+  top.replaceChildren(who, amb, ...(rank ? [rank] : []), asks, ...(war ? [war] : []), ...(rec ? [rec] : []),el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
   markNeeds();
 }
 
@@ -26827,6 +27055,7 @@ function settleTurn(r, note = "") {
   remember(`turn ${state.turn}`);
   let was = null;
   try { was = motion?.before(state) || null; } catch { /* looks only: a turn never waits on the map */ } // lane E: who stood where, before the turn closes
+  const first = state.date; // growth hook: the day this turn began, so the turn that crosses the age's end reckons it
   const { receipt } = closeTurn(state, r, geo(), pending.actions);
   if (pending.falls?.length) state.log[state.log.length - 1].falls = pending.falls.slice(0, 4); // the receipt names each backup route used
   markTurn(state); // branches hook: a restore point at the start of the turn now beginning
@@ -26835,6 +27064,7 @@ function settleTurn(r, note = "") {
   open("ledger");
   const how = endings(X, state.log[state.log.length - 1]); // keyless hook: an ambition met, or the end of a country
   if (how) recordPlay(capoEnd(state, how, { rules: !!r.rules, began: opened }), { b: bridge }); // play record hook: kept on this computer, never sent
+  else if (ageNow(state, first).reckon) ageSheet(); // growth hook: the end of the age, once, on the turn that crosses it; the game plays on
   if (picked && $("card").style.display === "block") card(world.provinces.get(picked)); // the card as the world now stands: no stale order
   const changed = receipt.filter((x) => x.ok && / takes it from | hands /.test(x.text)).length;
   toast(`Now ${fmtDate(state.date)}.${changed ? ` ${changed} province${changed > 1 ? "s" : ""} changed hands.` : ""}${note}`);
@@ -27227,6 +27457,7 @@ function gameSheet(box) {
     el("h3", "Save the world as a scenario"), el("p", `A starting point others can play: today's date, who holds what, wars, treaties, story facts and might${state.custom ? `, and ${state.custom.name}` : ""}. Not your actions, chats or council.`, "note"), ...(state.credit ? [el("p", `It keeps the credit of the work this game began from. ${creditLine(state.credit)}`, "note")] : []), sTitle, sBlurb, sOpen, sRow,
     ...gameMore(X), // features hook: the scale of play, and the scenario's own beats
     aiPanel(route, toast), // how Capo reaches an AI: site/ai.js (p5-ai)
+    el("h3", "The age"), ...ageFields(state, true), // growth hook: the age's length and the fall switch, and the reckoning once it has ended
     deskPart(), // sheets hook: the estimate and the recording switch
     coloursPart(), // sheets hook: deal the map's colours again (capo-improve.md 3.3)
     el("p", AI_RULES, "note"), // phase 4 hook
@@ -27332,6 +27563,44 @@ function guide(i) {
 }
 const guideOnce = () => { let seen = false; try { seen = localStorage.getItem(GUIDED) === "1"; } catch { /* treat as unseen */ } if (!seen) setTimeout(() => guide(0), 400); };
 
+// ---- growth hook (capo-improve.md 1.4): the age's length, the fall of governments, and the reckoning at the age's end ----
+/** The two settings, for the Begin step (on the draft) or the Game menu (on the game in hand). */
+function ageFields(on, inGame = false) {
+  const pick = el("select", undefined, "plain"), id = `age-${inGame ? "game" : "begin"}`, years = on.age === undefined && !inGame ? ageOf(null).years : inGame ? ageOf(on).years : on.age;
+  pick.id = id; pick.append(...AGE_CHOICES.map(([y, w]) => new Option(w, y === null ? "none" : String(y))));
+  pick.value = years === null ? "none" : String(years);
+  pick.onchange = () => { const y = pick.value === "none" ? null : Number(pick.value); if (inGame) { setAge(on, y); save(); topBar(); } else on.age = y; };
+  const fall = Object.assign(el("input"), { type: "checkbox", id: `${id}-fall`, checked: inGame ? fallOn(on) : on.fall ?? fallOn(null) });
+  fall.onchange = () => { if (inGame) { setFall(on, fall.checked); save(); } else on.fall = fall.checked; };
+  const a = el("label", "The age lasts "), f = el("label", " Governments can fall");
+  a.htmlFor = id; f.htmlFor = fall.id; f.prepend(fall);
+  const out = [el("div", undefined, "row age"), el("div", undefined, "row"), el("p", "At the age's end comes a reckoning: the standing among nations and your ambition's grade. You may play on. With the fall on, a mandate rejected at two year-ends running ends the government.", "note")];
+  out[0].append(a, pick); out[1].append(f);
+  if (inGame) { const st = ageNow(on); out.push(el("p", `${st.words}.`, "note")); if (st.over) out.push(button("The reckoning of the age", ageSheet)); }
+  return out;
+}
+/** The reckoning at the end of an age (mock-up: the standing table, the ambition's grade, and play on). Opened once by the turn that crosses it. */
+function ageSheet() {
+  const e = ageReckoning(state, R14), me = name(state.player), d = el("dialog", undefined, "panel ending age"), back = document.activeElement, row = el("div", undefined, "row");
+  document.querySelector("dialog.ending")?.remove();
+  d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); };
+  const table = el("table", undefined, "standing"), head = el("tr");
+  head.append(el("th", "Rank", "n"), el("th", "Nation"), el("th", "Score", "n")); table.append(head);
+  for (const r of e.rows) { const tr = el("tr", undefined, r.me ? "me" : ""); tr.append(el("td", String(r.rank), "n"), el("td", name(r.code)), el("td", String(r.total), "n")); table.append(tr); }
+  const amb = el("ul", undefined, "list");
+  for (const m of e.ambition.met) { const li = el("li"); li.append(el("span", `${m.title}: met on ${fmtDate(m.date)}. ${GROW.grade(m.grade)}.`)); amb.append(li); }
+  if (e.ambition.now) { const li = el("li"); li.append(el("span", `${e.ambition.now.title}: ${e.ambition.now.words}. ${GROW.grade(e.ambition.now.grade)}.`)); amb.append(li); }
+  const tale = el("ul"); tale.append(...reckoning(state, geo(), fmtDate).map((t) => el("li", t)));
+  row.append(button("Play on", () => d.close(), "go"), button("Save to a file", () => saveTo("story", SAVE_NAMES.story(state), state, toast)));
+  // words swap (lane C): the reckoning's heading and lines are placeholders until lane C's words land
+  d.append(el("p", "The end of the age", "eyebrow"), el("h2", `${me}, ${e.from.slice(0, 4)} to ${e.to.slice(0, 4)}`),
+    el("p", e.rows.length ? `The age of ${e.years} years is over. ${e.rows.some((r) => r.me) ? `${me} is ranked ${e.rows.find((r) => r.me).rank} of ${e.of} among nations.` : `${me} is not in the standing.`} The game plays on for as long as you like.` : `The age of ${e.years} years is over. The game plays on for as long as you like.`),
+    ...(e.rows.length ? [el("h3", "The standing among nations"), table] : []), ...(e.parts.length ? [el("p", `Your score: ${e.parts.map(([w, n]) => `${w} ${n > 0 ? "+" : ""}${n}`).join(", ")}.`, "note")] : []),
+    el("h3", "Your ambition"), amb.children.length ? amb : el("p", "No ambition was held in this age.", "note"), el("h3", "The reckoning"), tale, row);
+  document.body.append(d); d.showModal();
+  const h = d.querySelector("h2"); h.tabIndex = -1; h.focus({ preventScroll: true });
+}
+
 // ---- the province card ----
 function card(p) {
   const box = $("card");
@@ -27352,6 +27621,7 @@ function card(p) {
   // story rules 13: land taken in war is held, not owned; an attack goes at whoever stands there, the holder
   const holder = holderNow(p.id), hold = state && holder !== owner ? state.held?.[p.id] : null;
   if (hold) rows.splice(2, 0, el("p", `Held in war by ${name(holder)}${hold.since ? ` since ${fmtDate(hold.since)}` : ""}; ${name(owner)} still owns it, and the peace decides whose it is.`, "warn held"));
+  if (state) rows.push(...growthRows(p, owner, holder), ...(owner !== state.player ? countryPart(owner, X) : [])); // growth hook: works, forts and Build; the owner's country card
   if (state && state.mode !== "citizen" && holder !== state.player) { if (warsOf(state, state.player).includes(holder)) rows.push(attackBox(p, holder)); else if (owner !== state.player) rows.push(dimBox(owner, X) || treatyBox(owner)); } // features hook: dimBox
   if (state) rows.push(...cardExtras(p, X)); // features hook: terrain, what you know, a demand, pacts
   if (state) { const w = warCard(p, X); rows.push(...w); if (w.length && !warsOf(state, state.player).includes(owner)) rows.push(comeBox(owner)); } // keyless hook: declare a war or join one, with the cause, the sides and the odds; screen hook: who would come
@@ -27367,6 +27637,26 @@ function placeLine(id) {
   if (f?.towns?.length) parts.push(`${f.towns.length > 1 ? "Towns" : "Town"}: ${f.towns.join(", ")}.`);
   if (f?.rivers?.length) parts.push(`${f.rivers.length > 1 ? "Rivers" : "River"}: ${f.rivers.join(", ")}.`);
   return parts.length ? [el("p", parts.join(" "), "note")] : [];
+}
+
+// ---- growth hook (story rules 14, mock-up 3): what stands in a province, what is being built, and Build with cost and months ----
+function growthRows(p, owner, holder) {
+  const G = geo(), gr = provinceGrowth(state, G, p.id, R14, { holder, ...(owner === state.player ? growOf(owner) : {}) });
+  if (!gr) return [];
+  const box = el("div", undefined, "grow"), list = el("ul", undefined, "list tracks");
+  for (const k of ["works", "forts"]) {
+    const li = el("li"), n = gr[k];
+    li.append(el("b", GROW.track(k)), el("span", GROW.pips(n), "pips"), el("span", `${GROW.level(n)}${k === "forts" && gr.fort ? ` · ${GROW.fortNote(gr.fort)}` : ""}`));
+    li.setAttribute("aria-label", `${GROW.track(k)} ${GROW.level(n)}${k === "forts" && gr.fort ? `, ${GROW.fortNote(gr.fort)}` : ""}`);
+    list.append(li);
+  }
+  box.append(list, ...gr.building.map((b) => el("p", GROW.building(b), "note building")));
+  if (gr.mine) {
+    const row = el("div", undefined, "row build");
+    for (const c of gr.choices) { const b = button(GROW.choice(c), () => { order(buildOrder(state, c.kind, p.id, p.name)); card(p); }); b.disabled = !c.ok; b.dataset.build = c.kind; if (!c.ok && c.why) b.title = c.why; row.append(b); }
+    box.append(row, el("p", GROW.slots(gr.slots, gr.coin, gr.word), "note"));
+  }
+  return [box];
 }
 let picked = null;
 function shutCard() { card(null); picked = null; map.refresh(); }

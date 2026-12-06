@@ -27,6 +27,8 @@ import { answerWords, listWords } from "../src/story/answers.js";
 import { MODES, sieveSaid } from "../src/story/turn.js";
 import { plan } from "../src/story/more.js";
 import { crosses } from "../src/story/line.js";
+// growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): the country card's temper, aim, might with its cap, standing and the year's sum
+import { WORDS as GROW, buildOrder, countryBuild, countryCard } from "./capogrow.js";
 
 const rows = (x, items, empty) => {
   const ul = x.el("ul", undefined, "list");
@@ -60,6 +62,26 @@ export function dimBox(c, x) {
   for (const kind of Object.keys(NEED)) if (kind !== has) row.append(x.button(`Propose ${kind}`, () => x.order({ text: `Propose ${treatyName(kind)} to ${x.name(c)} (${c}).`, verb: "TREATY", target: c, detail: kind })));
   box.append(x.el("h3", "Treaties"), x.el("p", `${cap(k.word)}: ${k.why}. You know too little of ${x.name(c)} to read its answer before you ask. Talk with it in Chats, sign with it, or seat an Envoy on your council, and you will see more. You may still ask; the answer comes with the turn.`, "note"), row);
   return box;
+}
+
+// ---- the country card (story rules 14; mock-up 3): temper and aim, might with the cap, the standing and the year's sum ----
+/**
+ * The country card's rows for c, or [] before story rules 14. x lends, beyond the usual: r14() (site/capogrow.js r14), strength(c)
+ * (war.js strength) and strengthLine(s), and grow(c) ({ coastal, might, mine }) for the player's own projects. With build true, the
+ * player's own country also shows the army and fleet projects and "Let the council choose".
+ */
+export function countryPart(c, x, build = false) {
+  const g = x.g(), R = x.r14(), s = x.strength(c), k = countryCard(g, x.geo(), c, R, s, { line: x.strengthLine, reads: c !== g.player && reads(x, c) });
+  const items = [k.temper && k.temper, (k.cap || k.temper || k.standing) && `Strength: ${k.strength}${k.cap ? `; ${k.cap.words}` : ""}.`, k.standing && `Standing: ${k.standing}${k.parts.length ? ` (${k.parts.map(([w, n]) => `${w} ${n > 0 ? "+" : ""}${n}`).join(", ")})` : ""}.`, k.year && `${cap(k.year)}.`].filter(Boolean);
+  const out = items.length ? [x.el("h3", c === g.player ? "Your country's standing" : x.name(c)), rows(x, items)] : [];
+  out[0]?.classList.add("growhead");
+  const b = build && c === g.player ? countryBuild(g, x.geo(), R, x.grow(c)) : null;
+  if (!b) return out;
+  const list = b.building.map((r) => GROW.building(r)), row = x.el("div", undefined, "row build");
+  for (const ch of b.choices) { const btn = x.button(GROW.choice(ch), () => { x.order(buildOrder(g, ch.kind)); x.open("realm"); }); btn.disabled = !ch.ok; if (!ch.ok) btn.title = ch.why; btn.dataset.build = ch.kind; row.append(btn); }
+  if (b.council) { const btn = x.button(GROW.council, () => { x.order(buildOrder(g, b.council.kind, b.council.id, b.council.id ? x.geo().place(b.council.id)?.name : "")); x.open("realm"); }); btn.dataset.build = "council"; btn.title = `The council would begin ${GROW.kind(b.council.kind)}${b.council.id ? ` in ${x.geo().place(b.council.id)?.name}` : ""}.`; row.append(btn); }
+  out.push(x.el("h3", "Projects"), ...(list.length ? [rows(x, list)] : []), x.el("p", `The army stands ${b.army} above its table (2 at most); ${b.fleet ? "a fleet is ready" : "no fleet"}. Works and forts are built from a province's card.`, "note"), row);
+  return out;
 }
 
 // ---- the country sheet: home, yourself, what you know, pacts and spheres ----
@@ -104,6 +126,7 @@ export function realmMore(x) {
   const g = x.g(), { el } = x, known = [...new Set([...x.near(), ...g.wars.concat(g.treaties).filter((t) => t.pair.split("|").includes(g.player)).map((t) => t.pair.split("|").find((c) => c !== g.player)), ...Object.keys(g.seen || {})])];
   const e = g.self?.p, target = meansTarget(g), mine = meansOf(g);
   return [
+    ...(x.r14 ? countryPart(g.player, x, true) : []), // growth hook: the player's own country card and projects
     el("h3", "At home"), ...unrestRows(x),
     ...(g.mode === "nation" ? [] : [el("h3", "Yourself"), rows(x, [`Your own means: ${MEANS[mine]} (${mine + 1} of 5)${e?.[2] ? `. Since ${x.fmtDate(e[1])}: ${e[2]}` : ""}.`]),
       el("p", `Kept by the rules, like the country's gauges. Once a year it moves a step toward where your standing and the treasury put it (now ${MEANS[target]}); a scene lived on your own can move it too. Nothing is bought with it: it weighs in scenes and in what your circle thinks of you.`, "note")]),
