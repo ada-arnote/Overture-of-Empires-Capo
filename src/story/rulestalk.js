@@ -19,6 +19,8 @@ import { reason } from "./answers.js";
 import { relOf, relWord, treatyAnswer, treatyName } from "./relations.js";
 import { peaceAnswer, strengthOf, truceUntil } from "./war.js";
 import { atWar, treatyOf, warsOf } from "./worldrules.js";
+// story rules 14: what a country builds and what it wants, from its ledger, temper and aim (buildwords.js)
+import { buildAnswer, wantAnswer } from "./buildwords.js";
 
 const fill = (t, v) => fillProse(t, v, ["c", "me", "x", "foe"]);
 const pick = (g, label, list) => list[hash32(g.seed, label) % list.length];
@@ -26,7 +28,7 @@ const pick = (g, label, list) => list[hash32(g.seed, label) % list.length];
 const TOPIC = [
   ["join", /\b(join (us|our|the|this|in)\b|fight (beside|alongside|with) us|march (with|beside) us|come to our (aid|side|defen[cs]e)|call to arms|honou?r (the|your|our) (treaty|pledge|alliance|word)|stand (by|with) us in)/i],
   ["troops", /\b(troops|soldiers|regiments|legions|men[- ]at[- ]arms|warriors|send (your )?(army|armies|men|forces|ships|fleet))\b/i],
-  ["peace", /\b(peace|truce|ceasefire|terms|stop the war|end the war)\b/i], ["alliance", /\b(alliance|ally|allies)\b/i], ["defence", /\b(defen[cs]e|protect|mutual)\b/i], ["trade", /\b(trade|treaty|deal|market|export|import|tariff)\b/i],
+  ["peace", /\b(peace|truce|ceasefire|terms|stop the war|end the war)\b/i], ["alliance", /\b(alliance|ally|allies)\b/i], ["build", /\b(build\w*|construct\w*|projects?|fortif\w*|raising (an |your )?army|what are you making)\b/i], ["defence", /\b(defen[cs]e|protect|mutual)\b/i], ["trade", /\b(trade|treaty|deal|market|export|import|tariff)\b/i],
   ["apology", /\b(sorry|apologi[sz]\w*|forgive\w*|pardon us|we regret)\b/i],
   ["insult", /\b(fools?|cowards?|liars?|pathetic|disgrace\w*|contempt\w*|traitors?|weaklings?)\b/i],
   ["threat", /\b(war|attack|invade|threat\w*|warn\w*|or else|regret|destroy|crush)\b/i], ["land", /\b(give|hand over|cede|province|border|land|claim)\b/i],
@@ -85,6 +87,7 @@ const SAY = {
   aimsWar: ["{c} says its first aim is to end its war with {x} on good terms.", "{c} answers that nothing matters to it now but the war with {x}."],
   aimsPeace: ["{c} says it wants quiet borders and good trade, and asks the same of {me}.", "{c} answers that its aims are its own, and peaceful for now."],
   newsWar: ["{c} says the talk in its capital is all of the war between {x} and {foe}.", "{c} passes on what everyone is saying: the war between {x} and {foe} goes on."],
+  buildNone: ["{c} says what it builds is its own affair.", "{c} answers that it builds what any country builds, and no more."],
   newsNone: ["{c} says the talk in its capital is of the harvest and the weather, and little else.", "{c} answers that it has heard nothing worth repeating; the world is quiet."],
 };
 const WHY = (parts, asker = "you", name = (c) => c) => {
@@ -105,7 +108,7 @@ const PERSON = {
 /**
  * Answers to one message in a chat, by rule: [{who, text}] as readChat returns an AI's. geo gives names and might.
  */
-export function rulesChat(g, geo, chat, message, { callAnswer } = {}) {
+export function rulesChat(g, geo, chat, message, { callAnswer, aimOf, intentOf } = {}) {
   const me = g.player, topic = topicOf(message), n = (chat.messages || []).length, out = [], used = new Set(), asker = theName(geo.name(me));
   // a country the message names, other than the player and the one answering: from `among` when given, else any known
   const third = (among, but = "") => {
@@ -142,7 +145,11 @@ export function rulesChat(g, geo, chat, message, { callAnswer } = {}) {
     else if (topic === "praise") text = say(rel >= 0 ? SAY.praise : SAY.praiseCold);
     else if (topic === "insult") text = say(SAY.insult);
     else if (topic === "apology") text = say(rel <= -1 || g.cause?.[`${c}>${me}`] ? SAY.apology : SAY.apologyNone);
-    else if (topic === "intent") { const at = warsOf(g, c)[0]; text = at ? fill(pickNew(`chat:${chat.id}:${n}:${c}:i`, SAY.aimsWar), { ...v, x: geo.name(at) }) : say(SAY.aimsPeace); }
+    else if (topic === "intent") {
+      // story rules 14: a tempered country says what it wants from its aim, how far along it is and its intent (aimOf, intentOf: lane A's)
+      const at = warsOf(g, c)[0], want = !at && wantAnswer(g, geo, c, { count: aimOf?.(g, geo, c) || null, intent: intentOf?.(g, geo, c) || null, label: `${chat.id}:${n}` });
+      text = at ? fill(pickNew(`chat:${chat.id}:${n}:${c}:i`, SAY.aimsWar), { ...v, x: geo.name(at) }) : want || say(SAY.aimsPeace);
+    } else if (topic === "build") text = buildAnswer(g, geo, c, `${chat.id}:${n}`) || say(SAY.buildNone);
     else if (topic === "news") { const w = g.wars.find((x) => x.pair.includes(c)) || g.wars.at(-1), [a, b] = w ? w.pair.split("|") : []; text = w ? fill(pickNew(`chat:${chat.id}:${n}:${c}:n`, SAY.newsWar), { ...v, x: geo.name(a), foe: geo.name(b) }) : say(SAY.newsNone); }
     else if (topic === "opinion" || (topic === "talk" && third(null, c))) {
       const x = third(null, c);
@@ -155,7 +162,7 @@ export function rulesChat(g, geo, chat, message, { callAnswer } = {}) {
     else text = say(rel <= -1 ? TONE.cold : rel >= 1 ? TONE.warm : TONE.cool);
     out.push({ who: c, text: `${inEra(voiceOf(g), text)} (Relations: ${relWord(rel)}.)` });
   }
-  const said = { troops: "join", aid: "help", apology: "talk", intent: "talk", opinion: "talk" }[topic] || topic;
+  const said = { troops: "join", aid: "help", apology: "talk", intent: "talk", opinion: "talk", build: "talk" }[topic] || topic;
   if (chat.person) out.push({ who: chat.person, text: inEra(voiceOf(g), fill(pick(g, `chat:${chat.id}:${n}:person:${topic}`, PERSON[said] || PERSON.talk), { p: chat.person.split(",")[0].trim() })) });
   return out.slice(0, 3);
 }
