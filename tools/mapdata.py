@@ -6,6 +6,7 @@
 #                      1 to 14 the biomes of Ecoregions 2017 by their own numbers, 15 rock and ice
 #   maps/cities.json   the larger real cities: name, x and y in tenths of a map unit, rank (0 capital, 1 major, 2 other),
 #                      and the province of maps/world.json each falls in, snapped onto its land
+#   maps/towns.json    the smaller towns (rank 3, for the close band), in the same shape: --towns bakes only these
 # From: RESOLVE Ecoregions 2017 (CC BY 4.0, https://ecoregions.appspot.com/), and Natural Earth 1:10m populated places,
 #       simple, version 5.1.2 (public domain).
 # python -I tools/mapdata.py <folder with Ecoregions2017.shp and .dbf> <folder with ne_10m_populated_places_simple.shp and .dbf>
@@ -218,7 +219,50 @@ def cities(folder):
     print("cities.json", len(text.encode("utf8")), "bytes;", len(out), "cities", [sum(1 for c in out if c[3] == r) for r in range(3)], "by rank;", moved, "moved onto land; not placed:", lost)
 
 
+def towns(folder, least=10_000):
+    """The third rank (capo-improve 3.1): the smaller towns of the same file, for the close band. maps/towns.json, beside
+    maps/cities.json and in its shape, every town rank 3; only places not already a city, and none on top of another."""
+    rows = table(pathlib.Path(folder) / "ne_10m_populated_places_simple.dbf")
+    pts = list(shapes(pathlib.Path(folder) / "ne_10m_populated_places_simple.shp"))
+    provs = provinces()
+    have = json.loads((ROOT / "maps" / "cities.json").read_text(encoding="utf8"))["cities"]
+    kept = [(c[1] / 10, c[2] / 10) for c in have]
+    names = {(c[0], c[4]) for c in have}
+    pick = []
+    for row, pt in zip(rows, pts):
+        if not pt: continue
+        pop = int(float(row.get("pop_max") or 0))
+        if pop < least: continue
+        pick.append((-pop, " ".join((row.get("name") or row.get("nameascii")).split()), pt, {row.get("adm0_a3"), row.get("sov_a3")}))
+    pick.sort(key=lambda c: c[:2])  # the most people first, so a town beats its suburb
+    out, lost = [], 0
+    grid = {}
+    def close(x, y, r):
+        gx, gy = int(x // 4), int(y // 4)
+        return any(math.hypot(x - a, y - b) < r for dx in (-1, 0, 1) for dy in (-1, 0, 1) for a, b in grid.get((gx + dx, gy + dy), ()))
+    for x, y in kept: grid.setdefault((int(x // 4), int(y // 4)), []).append((x, y))
+    for pop, name, (lon, lat), codes in pick:
+        x, y = (float(v) for v in miller(np.array(lon), np.array(lat)))
+        if close(x, y, 1.2): continue  # on top of a city or a larger town
+        own = [p for p in provs if p["country"] in codes]
+        p = holder(x, y, own) or holder(x, y, provs)
+        if p is None:
+            got = snap(x, y, provs)
+            if got is None: lost += 1; continue
+            x, y, p = got
+        if (name, p["id"]) in names: continue
+        names.add((name, p["id"]))
+        grid.setdefault((int(x // 4), int(y // 4)), []).append((x, y))
+        out.append([name, round(x * 10), round(y * 10), 3, p["id"]])
+    text = json.dumps({"source": "Natural Earth 1:10m populated places, simple, version 5.1.2, public domain. The smaller towns, projected, snapped onto the provinces' land by tools/mapdata.py.", "cities": out}, separators=(",", ":"), ensure_ascii=False)
+    (ROOT / "maps" / "towns.json").write_text(text + "\n", encoding="utf8", newline="")
+    print("towns.json", len(text.encode("utf8")), "bytes;", len(out), "towns;", lost, "not placed")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 3: sys.exit("python -I tools/mapdata.py <Ecoregions 2017 folder> <Natural Earth populated places folder>")
+    if len(sys.argv) == 3 and sys.argv[1] == "--towns":
+        towns(sys.argv[2])
+        sys.exit()
+    if len(sys.argv) != 3: sys.exit("python -I tools/mapdata.py <Ecoregions 2017 folder> <Natural Earth populated places folder>\n   or: python -I tools/mapdata.py --towns <Natural Earth populated places folder>")
     cover(sys.argv[1])
     cities(sys.argv[2])
