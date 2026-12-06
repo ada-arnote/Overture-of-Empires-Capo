@@ -5,13 +5,14 @@
 // as yours), topple (knock a rival top stone to the cell behind), or drop a pouch stone beside one of your own.
 // You may never leave your own Lodestone open to a strike; a player with no legal move loses, so trapping the rival
 // Lodestone wins. Thirty quiet turns each, or two hundred turns each, end in a draw.
-// Traditional: 61 cells, twelve stones a side, a set opening drawn from three (or free placement), and a count after 40 turns
+// Traditional: 61 cells, twelve stones a side, free placement, no swap and no topple (version 5: as the family plays, each
+// side arranges its own stones and nothing is knocked down), and a count after 40 turns
 // each, as in Capo, with 1 added for the first player (version 3: between strong players the trap alone drew nearly every game). Capo: the quick set,
 // 37 cells, nine stones a side, a set opening drawn from three, and the higher count of tiers topped wins after the first
 // player's 31st turn and the second's 30th (version 4: the first player has the last move too, and adds 1; it added 2 to a
 // count after 30 turns each, and the second player won 57% of normal-bot games). A tie goes to the side holding more stones.
-// Custom: size, opening, swap, the count, drops and an extra Pebble for the second player. After the first move of play
-// the second player may swap sides.
+// Custom: size, opening, swap, the count, drops and an extra Pebble for the second player. In Capo and Custom, after the
+// first move of play the second player may swap sides.
 import { hexBoard } from "../hex.js";
 
 export const KINDS = ["Lodestone", "Warden", "Courier", "Slinger", "Pebble"];
@@ -249,10 +250,14 @@ function finish(p, winners, why, events) {
   p.over = { winners, why };
   events.push({ kind: "end", winners, why });
 }
-/** The rules a style stands for: Traditional and Capo are fixed but for Traditional's opening; Custom takes every switch. */
+/**
+ * The rules a style stands for: Traditional and Capo are fixed; Custom takes every switch. Version 5: Traditional is free
+ * placement with no swap and no topple, whatever the opening option says, so the options and their normal values are those
+ * of version 4 and a Traditional table set up under 4 but not begun moves up.
+ */
 export function ruleOf(o) {
   if (o.style === "ours") return { size: 3, opening: "set", swap: true, limit: 30, drops: true, topple: true, extra: false };
-  if (o.style === "classic") return { size: 4, opening: o.opening, swap: true, limit: 40, drops: true, topple: true, extra: false };
+  if (o.style === "classic") return { size: 4, opening: "free", swap: false, limit: 40, drops: true, topple: false, extra: false };
   return { size: o.size, opening: o.opening, swap: o.swap, limit: o.limit, drops: o.drops, topple: true, extra: o.extra };
 }
 const small = (rule) => rule.size === 3;
@@ -266,12 +271,12 @@ function puzzleOk(v, size = 3) {
 
 export const stacking = {
   id: "stacking",
-  version: "4",
+  version: "5",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, // Traditional, Capo (the quick small set), Custom
     seats: { values: [2], normal: 2 },
     size: { values: [4, 3], normal: 4 }, // Custom: the board's radius, 61 or 37 cells
-    opening: { values: ["set", "free"], normal: "set" }, // Traditional and Custom: a set layout, or free placement
+    opening: { values: ["set", "free"], normal: "set" }, // Custom: a set layout, or free placement (Traditional always places freely)
     layout: { values: ["drawn", 0, 1, 2], normal: "drawn" }, // a set opening, drawn from the seed or chosen
     swap: { values: [true, false], normal: true }, // Custom: after the first move the second player may take that side
     limit: { values: [0, 20, 30, 40], normal: 0 }, // Custom: after this many turns each, the higher count of tiers topped wins
