@@ -3,12 +3,12 @@
 // built app, on the launcher's stage. Not part of npm test. The harness is desktop/test/e2e/capowar.mjs's.
 //   node desktop/tools/build.mjs --out <folder>/"Overture of Empires" --electron <Electron's dist folder>
 //   node desktop/test/e2e/capogrow.mjs --exe "<folder>/Overture of Empires/Overture of Empires.exe"
-// The game is kept in the shape lane A is expected to keep rules 14 (site/capogrow.js FIELDS: g.dev, g.ledgers, g.tempers,
-// g.ranked, g.years), so the screen is checked before the rules are wired. The checks: the band shows the rank among nations and
-// the age's years left; the province card shows works and forts as pips, the fort's part, Build with cost and months, and a
-// BUILD order when pressed; a project running shows its months left and the same kind "after this one"; the country sheet shows
-// the standing, the year's sum and the army and fleet projects; a rival's card shows its temper and aim; and once the age is
-// over the band opens the reckoning: the standing table with the player's row marked, the ambition's grade, and Play on.
+// Real data (p115, the wiring pass): a new game of Poland is kept with no growth, and the page sets rules 14 up on opening
+// (state.js startGrowth). The checks: the band shows the age's years left; the province card shows works and forts as pips,
+// Build with cost and months in the era's words, and a BUILD order when pressed; a year's turn begins it and counts the year's
+// sum and the standing, and the band shows the rank among every nation; a neighbour's card shows its temper and aim; the
+// country sheet shows the standing, the year's sum and the army and fleet projects; and once the age is over the band opens
+// the reckoning in lane C's words: the standing table with the player's row marked, the ambition, and Play on.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer as netServer } from "node:net";
@@ -126,20 +126,14 @@ async function main() {
     await P(CLICK("../play/game.html"));
     let f = await framed(a, "/play/game.html");
     check("Capo opens on the stage", !!f.ctx, await childUrls(a));
-    const keep = async (extra) => {
+    const E = (x) => a.page.evaluate(x, f.ctx);
+    // keep a game and open it: extra(g) changes the kept one (as a string of code), or a new game of Poland is kept
+    const keep = async (extra = "") => {
       const made = await P(`(async () => {
         const { newWorldGame } = await import("../src/story/turn.js");
-        const { newLedger } = await import("../src/story/develop.js");
         const old = JSON.parse(localStorage.getItem("capo-game-1") || "null")?.state;
-        const g = old || Object.assign(newWorldGame("POL", "nation", "e2egrow"), { date: "2027-03-14", turn: 14, age: { years: 25, from: "2026-12-01" } });
-        Object.assign(g, {
-          dev: g.dev || {}, ledgers: g.ledgers || { POL: { ...newLedger(10), coin: 9, running: [] } },
-          tempers: Object.fromEntries(["RUS", "BLR", "UKR", "LTU", "DEU", "CZE", "SVK"].map((c) => [c, ["revanchist", "friends"]])),
-          ranked: { table: [["RUS", 40, 1], ["POL", 31, 2], ["DEU", 30, 3]], parts: { POL: [["land", 48], ["works", 2]] } },
-          years: { POL: { sum: { income: 3, upkeep: 1, net: 2, parts: [["works", 3], ["wars", -1]] }, coin: 9, step: 2 } },
-          goal: { id: "friends", since: "2023-01-01", mark: "2023-01-01", base: 16, at: 2024 * 12, need: 3 }, // ambitions.js keepAmbition keeps no at until lane B's saves.js does: held 0 until then
-        }, ${JSON.stringify(extra || {})});
-        if (g.age.years === 10) g.age.from = "2016-12-01";
+        const g = old || newWorldGame("POL", "nation", "e2egrow");
+        ${extra}
         localStorage.setItem("capo-accept-1", "1"); localStorage.setItem("capo-guide-1", "1");
         localStorage.setItem("capo-game-1", JSON.stringify({ state: g, past: [] }));
         return true;
@@ -150,57 +144,64 @@ async function main() {
       f = await framed(a, "/play/game.html");
       await until(() => a.page.evaluate("!!document.querySelector('#top button.go')", f.ctx), 150);
     };
+    const kept = () => E("JSON.parse(localStorage.getItem('capo-game-1')).state");
+
+    // a new game, opened: the page sets up rules 14's growth (state.js startGrowth) before the first turn
     await keep();
-    const E = (x) => a.page.evaluate(x, f.ctx);
+    const band = await until(() => E("document.querySelector('#top button.rank')?.getAttribute('aria-label') || null"), 100);
+    check("before the first year's end the band shows the age's years left", band === "25 years left", band);
 
-    // the band: the rank among nations and the age's years left
-    const rank = await until(() => E("document.querySelector('#top button.rank')?.getAttribute('aria-label') || null"), 100);
-    check("the band shows the rank and the age's years left", rank === "Ranked 2 of 3 among nations · 24 years left", rank);
-
-    // the province card: works and forts, and Build with cost and months
+    // the province card: works and forts from g.dev, and Build with cost and months in the era's words
     await until(() => E(TAP), 50);
-    const card = await E(`(() => { const g = document.querySelector("#card .grow"); return g && { tracks: [...g.querySelectorAll(".tracks li")].map((li) => li.textContent), build: [...g.querySelectorAll(".build button")].map((b) => [b.dataset.build, b.textContent, b.disabled]), note: g.querySelector(".build + .note")?.textContent }; })()`);
+    const card = await E(`(() => { const g = document.querySelector("#card .grow"); return g && { name: document.querySelector("#card h2").textContent, tracks: [...g.querySelectorAll(".tracks li")].map((li) => li.textContent), build: [...g.querySelectorAll(".build button")].map((b) => [b.dataset.build, b.textContent, b.disabled]), note: g.querySelector(".build + .note")?.textContent }; })()`);
     check("the province card shows works and forts, 0 to 3", !!card && card.tracks.length === 2 && /^Works[●○]{3}\d of 3$/.test(card.tracks[0]) && /^Forts[●○]{3}\d of 3/.test(card.tracks[1]), card);
-    check("Build is offered with its cost and months", !!card && card.build.map((b) => b[1]).join("|") === "Works to 1 · 2 coin · 12 months|Fort to 1 · 2 coin · 9 months" && card.build.every((b) => !b[2]), card?.build);
-    check("the card says the projects running and the treasury", /^Projects running: 0 of [123]\. Treasury: sound \(9 of 20\)\.$/.test(card?.note || ""), card?.note);
+    check("a province with a capital or a ranked town starts with works", !!card && !card.tracks[0].startsWith("Works○○○"), card?.tracks);
+    check("Build is offered with its cost and months, in today's words", !!card && /^Roads, rail and ports to \d · 2 coin · 12 months$/.test(card.build[0]?.[1]) && /^Fortifications to \d · 2 coin · 9 months$/.test(card.build[1]?.[1]) && card.build.every((b) => !b[2]), card?.build);
+    check("the card says the projects running and the treasury", /^Projects running: 0 of [123]\. The treasury is \w+: \d+ coin of 20\.$/.test(card?.note || ""), card?.note);
     await E("document.querySelector('#card .build button[data-build=works]').click()");
     await sleep(300);
-    const order = await E("(JSON.parse(localStorage.getItem('capo-game-1')).state.orders || []).filter((o) => o.verb === 'BUILD')");
-    check("pressing Build gives a BUILD order", order.length === 1 && order[0].detail === "works" && /^Begin works in .+\.$/.test(order[0].text), order);
+    const order = (await kept()).orders?.filter((o) => o.verb === "BUILD") || [];
+    check("pressing Build gives a BUILD order as the rules read it", order.length === 1 && order[0].detail === "works" && /^[A-Z]{3}-\d+$/.test(order[0].target) && /^Begin works in .+\.$/.test(order[0].text), order);
     const pressed = await E("[...document.querySelectorAll('#card .build button')].map((b) => [b.textContent, b.disabled])");
-    check("and the card says it is ordered", pressed[0]?.[0] === "Works to 1 · ordered" && pressed[0]?.[1] === true, pressed);
+    check("and the card says it is ordered", / · ordered$/.test(pressed[0]?.[0] || "") && pressed[0]?.[1] === true, pressed);
 
-    // a fort being built in the capital: its months left, and another fort "after this one"
-    const id = order[0]?.target;
-    await keep({ orders: [], actions: [], dev: { [id]: { works: 2, forts: 1 } }, ledgers: { POL: { coin: 9, running: [{ kind: "fort", id, from: 2026 * 12 + 10, due: 2026 * 12 + 19, to: 2 }], army: 0, fleet: 0, worksStart: 10 } } });
-    await until(() => E(TAP), 50);
-    const running = await E(`(() => { const g = document.querySelector("#card .grow"); return g && { building: g.querySelector(".building")?.textContent, tracks: [...g.querySelectorAll(".tracks li")].map((li) => li.textContent), fort: g.querySelector(".build button[data-build=fort]")?.textContent }; })()`);
-    check("a running project shows its months left", running?.building === "Being built: a fort, level 2. 5 months left of 9.", running);
-    check("forts show the attacker's part", /^Forts●○○1 of 3 · an attacker here -5$/.test(running?.tracks?.[1] || ""), running?.tracks);
-    check("the same kind waits: after this one", running?.fort === "Fort to 2 · after this one", running?.fort);
+    // a year's turn: the rules begin the works, count the year's sum and the standing among nations
+    await E("(() => { const j = [...document.querySelectorAll('#top select')].find((s) => [...s.options].some((o) => o.value === '1y')); j.value = '1y'; j.dispatchEvent(new Event('change')); return true; })()");
+    await sleep(200);
+    await E("document.querySelector('#top button.go').click()");
+    const turned = await until(() => E("JSON.parse(localStorage.getItem('capo-game-1')).state.turn > 1 && !!document.querySelector('#top button.go:not([disabled])')"), 1200);
+    const g1 = await kept(), id = order[0]?.target, works = g1.ledgers?.POL?.running?.find((r) => r.kind === "works" && r.id === id);
+    check("the turn closes", !!turned, g1.turn);
+    check("the rules began the works ordered", !!works || (g1.dev?.[id]?.works || 0) > (card ? Number(card.tracks[0].match(/(\d) of 3/)[1]) : 0), [g1.ledgers?.POL?.running, g1.dev?.[id]]);
+    check("the year's end counts the player's standing and year", Number.isInteger(g1.rank?.rank) && g1.rank.of > 20 && Number.isInteger(g1.years?.POL?.net), [g1.rank, g1.years?.POL]);
+    const ranked = await until(() => E("document.querySelector('#top button.rank')?.getAttribute('aria-label') || null"), 100);
+    check("the band shows the rank among every nation and the years left", ranked === `Ranked ${g1.rank?.rank} of ${g1.rank?.of} among nations · 24 years left`, ranked);
 
-    // a rival's card: its temper and aim
+    // a rival's card: its temper and aim, counted by the rules
+    if (!(await E("!!document.querySelector('#card h2')"))) await until(() => E(TAP), 50);
     const abroad = await E(ABROAD);
     const rival = await E("[...document.querySelectorAll('#card li span')].map((s) => s.textContent).find((t) => t.startsWith('Temper:')) || null");
-    check("a rival's card shows its temper and aim", !!abroad && /^Temper: Revanchist\. Aim: A ring of friends, \d of 3\.$/.test(rival || ""), [abroad, rival]);
+    check("a neighbour's card shows its temper and aim", !!abroad && /^Temper: [A-Z][a-z]+\. Aim: [^,]+(, \d+ of \d+)?\.$/.test(rival || ""), [abroad, rival]);
 
-    // the country sheet: the standing, the year's sum, and the country's own projects
+    // the country sheet: the standing and the year's sum in the era's words, and the country's own projects
     await E("document.querySelector('#top .who').click()");
-    await sleep(400);
-    const realm = await E(`(() => { const s = document.getElementById("sheet"), h = [...s.querySelectorAll("h3")].find((x) => x.textContent === "Your country's standing"); return h && { lines: [...h.nextElementSibling.querySelectorAll("li")].map((li) => li.textContent), build: [...s.querySelectorAll(".build button")].map((b) => b.textContent) }; })()`);
-    check("the country sheet shows the standing and the year's sum", !!realm && realm.lines.includes("Standing: 2nd among nations this year (land +48, works +2).") && realm.lines.includes("The year's sum: works +3, wars -1: +2; coin 9, treasury sound."), realm?.lines);
-    check("and the army, the fleet and the council's choice", realm?.build?.join("|") === "Raise the army to 1 · 4 coin · 12 months|A fleet · 3 coin · 12 months|Let the council choose", realm?.build);
+    await sleep(500);
+    const realm = await E(`(() => { const s = document.getElementById("sheet"), h = [...s.querySelectorAll("h3")].find((x) => x.textContent === "Your country's standing"); return h && { lines: [...h.nextElementSibling.querySelectorAll("li")].map((li) => li.textContent), build: [...s.querySelectorAll(".build button")].map((b) => b.textContent), building: [...s.querySelectorAll("h3")].find((x) => x.textContent === "Projects")?.nextElementSibling?.textContent || "" }; })()`);
+    check("the country sheet shows the standing among nations", !!realm && realm.lines.some((t) => new RegExp(`^Poland ranks \\w+ of ${g1.rank?.of} among nations, with a standing of ${g1.rank?.total}: land \\+\\d+`).test(t)), realm?.lines);
+    check("and the year's sum with the coin", !!realm && realm.lines.some((t) => /^The year's (accounts|sum) for Poland: .+; the treasury stands \w+, at \d+ coin\.$/.test(t)), realm?.lines);
+    check("and the army, the fleet and the council's choice", !!realm && /^A larger army to 1 · /.test(realm.build[0] || "") && /^A fleet · /.test(realm.build[1] || "") && realm.build[2] === "Let the council choose", realm?.build);
 
-    // the end of the age: the band opens the reckoning
-    await keep({ age: { years: 10, from: "2016-12-01" } });
+    // the end of the age: the age's first day moved back, so it is over; the band opens the reckoning
+    await keep(`g.age = { start: "2015-01-01", years: 10 }; delete g.reckoned;`);
     const over = await until(() => E("document.querySelector('#top button.rank')?.getAttribute('aria-label') || null"), 100);
-    check("past the age's end the band says so", over === "Ranked 2 of 3 among nations · the age is over", over);
+    check("past the age's end the band says so", over === `Ranked ${g1.rank?.rank} of ${g1.rank?.of} among nations · the age is over`, over);
     await E("document.querySelector('#top button.rank').click()");
     await sleep(400);
-    const end = await E(`(() => { const d = document.querySelector("dialog.ending.age[open]"); return d && { h2: d.querySelector("h2").textContent, rows: [...d.querySelectorAll("table.standing tr")].slice(1).map((tr) => [tr.className, tr.textContent]), heads: [...d.querySelectorAll("h3")].map((h) => h.textContent), amb: [...d.querySelectorAll("h3 + ul.list li")].map((li) => li.textContent), go: [...d.querySelectorAll("button")].map((b) => b.textContent) }; })()`);
-    check("the reckoning opens with the age's years", end?.h2 === "Poland, 2016 to 2026", end?.h2);
-    check("the standing table, the player's row marked", end?.rows?.length === 3 && end.rows[1][0] === "me" && end.rows[1][1] === "2Poland31", end?.rows);
-    check("the ambition's grade", !!end && end.amb.some((t) => /^A ring of friends: held \d of 3 years\. (Gold|Silver|Bronze|Not yet met)\.$/.test(t)), end?.amb);
+    const end = await E(`(() => { const d = document.querySelector("dialog.ending.age[open]"); return d && { eyebrow: d.querySelector(".eyebrow").textContent, h2: d.querySelector("h2").textContent, tale: d.querySelector("p.tale")?.textContent, rows: [...d.querySelectorAll("table.standing tr")].slice(1).map((tr) => [tr.className, tr.textContent]), heads: [...d.querySelectorAll("h3")].map((h) => h.textContent), go: [...d.querySelectorAll("button")].map((b) => b.textContent) }; })()`);
+    check("the reckoning opens with the age's years", end?.h2 === "Poland, 2015 to 2025" && /^The (reckoning of the age|age is over)$/.test(end?.eyebrow || ""), end && [end.eyebrow, end.h2]);
+    check("the reckoning's words, with the rank among every nation", new RegExp(`Poland (ranks \\w+ of ${g1.rank?.of} among nations|\\w+ of ${g1.rank?.of} nations)`).test(end?.tale || ""), end?.tale);
+    check("the standing table, the player's row marked", !!end && end.rows.length >= 3 && end.rows.some(([c, t]) => c === "me" && t.startsWith(`${g1.rank?.rank}Poland`)), end?.rows);
+    check("the ambition heading", !!end && end.heads.includes("Your ambition"), end?.heads);
     check("and Play on", !!end && end.go[0] === "Play on", end?.go);
     await E("[...document.querySelectorAll('dialog.ending.age button')].find((b) => b.textContent === 'Play on').click()");
     await sleep(300);

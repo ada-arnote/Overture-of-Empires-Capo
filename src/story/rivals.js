@@ -172,7 +172,7 @@ const monthsBetween = (a, b) => { const [y1, m1] = a.split("-").map(Number), [y2
 export function intentFor(g, geo, c, near = borders(geo), base = { grudge: rate(g, "grudge"), edge: rate(g, "edge") }) {
   const temper = temperOf(g, c), aim = aimOf(g, c), might = strengthOf(g, geo, c), l = g.ledgers?.[c];
   const mine = ownedIds(g, geo, c), set = new Set(mine), coastal = !!geo.hasCoast?.(c);
-  const list = mine.filter((id) => holderOf(g, geo, id) === c).map((id) => ({ id, works: g.dev?.[id]?.works || 0, forts: g.dev?.[id]?.forts || 0, capital: (geo.capital?.(c) ?? geo.home?.(c)) === id, border: geo.neighbours(id).some((n) => !set.has(n)) }));
+  const list = mine.filter((id) => holderOf(g, geo, id) === c).map((id) => ({ id, works: g.dev?.[id]?.works || 0, forts: g.dev?.[id]?.forts || 0, capital: geo.home?.(c) === id, border: geo.neighbours(id).some((n) => !set.has(n)) }));
   const ctx = l ? { coin: l.coin, running: l.running, provinces: mine.length, coastal, might, army: l.army, fleet: l.fleet } : null, pick = ctx ? rivalBuild(temper, ctx, list, g.dev || {}) : null;
   const neighbours = (near.get(c) || []).filter((t) => geo.holds(t)).map((t) => ({ code: t, rel: g.rel?.[[c, t].sort().join("|")]?.[0] || 0, lead: might - strengthOf(g, geo, t), own: standsOn(g, geo, t, c), treaty: treatyOf(g, c, t)?.kind || (pactOf(g, c, t) || truceUntil(g, c, t) ? "pact" : ""), war: atWar(g, c, t) }));
   const { have, need } = aimView(g, geo, c, aim), x = intentOf(c, temper, { aim, have, need, atWar: warsOf(g, c).length > 0, base, neighbours, open: pick?.kind || null });

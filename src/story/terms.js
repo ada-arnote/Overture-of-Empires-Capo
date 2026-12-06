@@ -31,7 +31,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** What a province is worth in war score: 10 for a capital (its owner's home province), else 2. */
 export function worthOf(g, geo, id) {
-  const o = geo.owner(id), cap = geo.capital?.(o) ?? geo.home?.(o);
+  const o = geo.owner(id), cap = geo.home?.(o); // the home province: geo.capital is a town's name on the page (names.js), never an id
   return cap === id ? TERMS.capital : TERMS.base;
 }
 
