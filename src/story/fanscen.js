@@ -8,6 +8,7 @@
 import { BLOCS } from "./fanblocs.js";
 import { FANWORLDS } from "./fanworlds.js";
 import { NARUTO } from "./fan-naruto.js";
+import { ONEPIECE } from "./fan-one-piece.js";
 
 /** Strength tiers S to D (docs/plans/fanworlds/README.md) as a country's might, 1 to 10. */
 export const TIER = { S: 9, A: 7, B: 5, C: 3, D: 2 };
@@ -43,4 +44,4 @@ function startsOf(world, eras, own) {
   return [...list, fanScenario(world, { ...blend, id: `${world}-own`, title: own.title, start: own.start || blend.start, blurb: own.blurb, opening: own.opening, beyond: false, facts: own.facts || [] })];
 }
 
-export const FANSCEN = [...startsOf("naruto", NARUTO.eras, NARUTO.own)];
+export const FANSCEN = [...startsOf("naruto", NARUTO.eras, NARUTO.own), ...startsOf("one-piece", ONEPIECE.eras, ONEPIECE.own)];

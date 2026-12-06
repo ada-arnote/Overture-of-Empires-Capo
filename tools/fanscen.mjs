@@ -54,9 +54,24 @@ const PLAN = {
   },
   "one-piece": {
     style: "op",
-    rename: {},
+    // the map's seas, read from the named islands: the New World in the west half, Paradise east of the Red Line (which also closes the
+    // map's two ends), East Blue in the north-east, North Blue north-west, West Blue south-west, South Blue south-east. Canon places the
+    // map lacks take the nearest free island (the era notes' place lists, docs/plans/fanworlds/one-piece.md)
+    rename: { "DNQ-264": "Dressrosa", "RED-185": "Mary Geoise", "GNT-47": "Elbaf", "GKN-254": "Dawn Island" },
     countries: {},
-    blocs: [],
+    blocs: [
+      ["wg", 12, ["RDL-122", "RDL-143", "RDL-147", "RDL-164", "RED-185", "RDL-186", "RDL-223", "RDL-233", "RDL-243", [2010, 1180, "Enies Lobby"], [1890, 1620, "Impel Down"], [2040, 600, "Red Port"]]],
+      ["marines", 3, ["MRN-245", [4020, 1300, "G-1"], [3960, 900, "G-5"]]], ["wano", 2, ["BST-44", [1200, 860, "Kano Kuni"]]],
+      ["totto", 8, [[1400, 1500, "Totto Land"], [1300, 1620, "Toroa Island"]]], ["sphinx", 1, [[1700, 1250, "Sphinx Island"]]], ["beehive", 1, [[1000, 700, "Beehive Island"]]],
+      ["elbaf", 1, ["GNT-47"]], ["fishman", 1, [[1900, 1380, "Fish-Man Island"]]], ["dressrosa", 2, ["DNQ-264", "DNQ-64"]],
+      ["alabasta", 1, ["ALB-45"]], ["sky", 1, ["ENL-54"]], ["water7", 3, ["WTR-63", [3560, 1120, "Pucci"], [3430, 1010, "St. Poplar"]]],
+      ["thriller", 2, ["THR-56", [3700, 1150, "Florian Triangle"]]], ["kuja", 2, [[2150, 1700, "Amazon Lily"], [2250, 1740, "Rusukaina"]]],
+      ["kuraigana", 1, [[1000, 1750, "Kuraigana"]]], ["revolution", 2, [[500, 1300, "Baltigo"], [400, 1200, "Momoiro Island"]]],
+      ["germa", 1, ["VNS-11"]], ["goa", 2, ["GKN-254", [3380, 260, "Goat Island"]]], ["foosha", 1, [[3440, 360, "Foosha Village"]]],
+      ["conomi", 3, ["CNM-256"]], ["drum", 1, ["DRM-48"]], ["ohara", 1, ["OHR-90"]], ["cactus", 1, ["BRQ-51"]],
+      ["loguetown", 1, [[3280, 470, "Loguetown"]]], ["laughtale", 3, [[1700, 450, "Laugh Tale"]]], ["godvalley", 1, [[1550, 1700, "God Valley"]]],
+      ["redforce", 1, [[3600, 300, "Red Force Bay"]]], ["egghead", 1, [[1700, 700, "Egghead"]]], ["elegia", 1, [[2200, 1300, "Elegia"]]],
+    ],
   },
 };
 
