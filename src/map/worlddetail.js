@@ -46,7 +46,7 @@ function heap() {
 export function worldDetail(world) {
   const g = world?.grid;
   if (!g || g.gen < 2) return null;
-  const { W, H, CELL, of, high, wet, terrain } = g, N = W * H, P = world.provinces.length;
+  const { W, H, CELL, of, high, wet, terrain, lift } = g, N = W * H, P = world.provinces.length, STEP = g.stream || STREAM;
   const xy = (i) => [i % W, Math.floor(i / W)];
   const around = (i) => { const x = i % W, out = []; if (x > 0) out.push(i - 1); if (x < W - 1) out.push(i + 1); if (i >= W) out.push(i - W); if (i < N - W) out.push(i + W); return out; };
   // how far each cell is from the other side of the coast, in cells
@@ -55,7 +55,8 @@ export function worldDetail(world) {
   for (let q = 0; q < queue.length; q++) for (const j of around(queue[q])) if (dist[j] < 0 && (of[j] < 0) === (of[queue[q]] < 0)) { dist[j] = dist[queue[q]] + 1; queue.push(j); }
   // the land's height: its terrain word's lift, a rise from the coast, and the ground's own roughness; then smoothed twice
   let h = new Int32Array(N).fill(-1);
-  for (let i = 0; i < N; i++) { if (of[i] < 0) continue; const t = terrain[of[i]]; h[i] = Math.max(4, 20 + (LIFT[t] ?? 20) + Math.min(5, dist[i]) * 10 + ((high[i] * (ROUGH[t] ?? 2)) >> 3)); }
+  // a fan world (src/map/fanworld.js) brings its own height a cell, lift, in place of its terrain words' steps
+  for (let i = 0; i < N; i++) { if (of[i] < 0) continue; const t = terrain[of[i]]; h[i] = lift ? Math.max(4, 20 + lift[i] + Math.min(5, dist[i]) * 10) : Math.max(4, 20 + (LIFT[t] ?? 20) + Math.min(5, dist[i]) * 10 + ((high[i] * (ROUGH[t] ?? 2)) >> 3)); }
   for (let pass = 0; pass < 2; pass++) {
     const next = new Int32Array(h);
     for (let i = 0; i < N; i++) { if (of[i] < 0) continue; let s = h[i] * 2, n = 2; for (const j of around(i)) if (of[j] >= 0) { s += h[j]; n++; } next[i] = Math.floor(s / n); }
@@ -77,10 +78,10 @@ export function worldDetail(world) {
   const flow = new Int32Array(N);
   for (let i = 0; i < N; i++) if (of[i] >= 0) flow[i] = 4 + (wet[i] >> 5);
   for (let k = order.length - 1; k >= 0; k--) { const i = order[k], d = down[i]; if (d >= 0 && of[d] >= 0) flow[d] += flow[i]; }
-  const rankOf = (f) => (f >= STREAM * 24 ? 0 : f >= STREAM * 8 ? 1 : f >= STREAM * 3 ? 2 : 3);
+  const rankOf = (f) => (f >= STEP * 24 ? 0 : f >= STEP * 8 ? 1 : f >= STEP * 3 ? 2 : 3);
   // rivers: from each mouth up the stem that carries the most water; every other stream that joins it is a branch of its own,
   // traced the same way up from where it joins
-  const isRiver = (i) => of[i] >= 0 && flow[i] >= STREAM, up = new Map();
+  const isRiver = (i) => of[i] >= 0 && flow[i] >= STEP, up = new Map();
   for (const i of order) if (isRiver(i) && down[i] >= 0 && of[down[i]] >= 0) { if (!up.has(down[i])) up.set(down[i], []); up.get(down[i]).push(i); }
   const at = (i) => { const [x, y] = xy(i); return [x * CELL + CELL / 2 + ((hash(i, 1) % 5) - 2), y * CELL + CELL / 2 + ((hash(i, 2) % 5) - 2)]; };
   const byFlow = (a, b) => flow[b] - flow[a] || a - b, todo = order.filter((i) => isRiver(i) && of[down[i]] < 0).sort(byFlow).map((i) => [i, -1]), rivers = [];
@@ -108,7 +109,7 @@ export function worldDetail(world) {
   for (let i = 0; i < N; i++) if (of[i] >= 0) cells[of[i]].push(i);
   const home = new Set((world.realms || []).map((r) => r.home)), score = (i) => {
     const p = of[i], ns = around(i);
-    return 100 + (dist[i] === 0 ? 70 : 0) + (isRiver(i) ? 40 + Math.min(5, Math.floor(flow[i] / STREAM)) * 12 : 0) - Math.max(0, filled[i] - 300) / 4 + (ns.every((j) => of[j] === p) ? 25 : 0) + (wet[i] >> 4) + (hash(i, 3) % 7);
+    return 100 + (dist[i] === 0 ? 70 : 0) + (isRiver(i) ? 40 + Math.min(5, Math.floor(flow[i] / STEP)) * 12 : 0) - Math.max(0, filled[i] - 300) / 4 + (ns.every((j) => of[j] === p) ? 25 : 0) + (wet[i] >> 4) + (hash(i, 3) % 7);
   };
   const towns = [], near = new Uint8Array(N), chiefs = [];
   for (let p = 0; p < P; p++) {

@@ -82,9 +82,10 @@ export function fetchTowns(world, done) {
 export const RELIEF_PACK = Object.freeze({ id: "relief-high", w: 4096, h: 3000, parts: [["relief-west.webp", 0], ["relief-east.webp", 2048]] });
 /** The large relief that ships with the desktop app (maps/relief-high-*.webp, the relief-high pack's files): beside the map's
  *  own maps/relief.webp. base: that relief's address. Only in the app (b.packs); the website keeps the map's own relief. */
-export function bundledRelief(b, base) {
+export function bundledRelief(b, base, size = null) {
   if (!b?.packs || typeof base !== "string" || !base) return null;
-  const k = RELIEF_PACK, at = (f) => base.replace(/[^/]+$/, `relief-high-${f.replace(/^relief-/, "")}`);
+  // a fan world (maps/worlds/<id>/) brings its own large relief beside its own relief.webp, at the size its world.json gives
+  const k = size ? { w: size[0], h: size[1], parts: [["relief-west.webp", 0], ["relief-east.webp", size[0] / 2]] } : RELIEF_PACK, at = (f) => base.replace(/[^/]+$/, `relief-high-${f.replace(/^relief-/, "")}`);
   return { w: k.w, h: k.h, parts: k.parts.map(([f, x]) => [at(f), x]) };
 }
 /** The large relief: the signed relief-high pack when one is installed, else the copy the app ships (bundledRelief), else null. */

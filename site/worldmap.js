@@ -14,7 +14,7 @@ import { WorldGround } from "../src/map/world.js";
 import { dealCountries, hex, lateMarks, parseColour } from "../src/map/dealmap.js";
 import { frontArcs, frontsOf, leftOf, pressed, teeth } from "../src/map/warmap.js";
 import { areaOf, nameCurve, nameSpot } from "../src/map/countrylabel.js";
-import { boxOf, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } from "./worldclose.js";
+import { boxOf, bundledRelief, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } from "./worldclose.js";
 import { bridge } from "./bridge.js";
 import { VERSION } from "./config.js";
 // figures hook
@@ -86,6 +86,7 @@ export function unpackWorld(w, disputes = { areas: [] }) {
     return { ...a, path, box: [x0, y0, x1, y1] };
   });
   const world = { width: w.width, height: w.height, view: w.view, countries: w.countries, source: w.source, provinces: byId, lines, arcs, sides, neighbours, across, straits, coast, disputes: areas, relief: w.relief };
+  if (w.fan) Object.assign(world, { fan: w.fan, high: w.high, terrain: w.terrain, origin: w.origin }); // a fan world (tools/fanworld.mjs): its credit, its large relief's size, its ground words
   if (w.grid) layDetail(w, world); // capomap3: an invented world's own relief, cover, rivers and towns (generator version 2 on)
   dealWorld(world);
   return world;
@@ -231,9 +232,9 @@ export function worldMap(canvas, world, o) {
     lit.ground.relief(null); lit.key = ""; lit.ground.lakes(world.lakeRings); lit.dress = null; lit.heights = null; // capomap: lakes; the dressing is made when first needed
     lit.fine = 1; // capo-relief: 2 once the desktop pack's relief, twice the size, is on the ground
     if (world.relief) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { if (lit.fine < 2) lit.ground.relief(img); lit.heights = img; redraw(); } }; img.src = world.relief; }
-    if (world.relief && !world.made && world.width === 4000) { // capo-relief: the real world only; the dressing keeps reading the small picture
+    if (world.relief && !world.made && (world.width === 4000 || world.high)) { // capo-relief: the real world, and a fan world with its own large relief; the dressing keeps reading the small picture
       const w = world, load = ([src, x]) => new Promise((ok, no) => { const img = new Image(); img.onload = () => ok([img, x]); img.onerror = no; img.src = src; });
-      packRelief(bridge, world.relief).then((k) => k && Promise.all(k.parts.map(load)).then((p) => { if (lit && world === w && lit.ground.reliefParts(p, k.w, k.h)) { lit.fine = 2; redraw(); } })).catch(() => { /* the map's own relief stays */ });
+      (world.high ? Promise.resolve(bundledRelief(bridge, world.relief, world.high)) : packRelief(bridge, world.relief)).then((k) => k && Promise.all(k.parts.map(load)).then((p) => { if (lit && world === w && lit.ground.reliefParts(p, k.w, k.h)) { lit.fine = 2; redraw(); } })).catch(() => { /* the map's own relief stays */ });
     }
     lit.ground.cover(null); lit.covers = null; // mapdata hook: what grows, on the real world
     if (world.made) { lit.ground.relief(pictureOf(world.made.relief)); lit.ground.cover(pictureOf(world.made.cover)); } // capomap3: an invented world's heights and cover, made from its own grid

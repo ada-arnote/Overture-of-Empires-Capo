@@ -1,0 +1,14 @@
+{
+ "about": "Fan worlds for the beta (ruling 33 as amended, ruling 188): made by tools/fanworld.mjs from fan maps, credited in CREDITS.csv",
+ "worlds": [
+  {
+   "id": "hxh",
+   "title": "Hunter x Hunter",
+   "preset": "lLhGFMwirDTLfkotnOhP",
+   "author": "dFLeB4lQwiTO6gYXpy66j2358fm1",
+   "provinces": 145,
+   "countries": 74,
+   "url": "maps/worlds/hxh/world.json"
+  }
+ ]
+}

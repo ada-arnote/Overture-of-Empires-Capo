@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yRUyU7IeB/pV8O5w67gP2nrx5bW+jylSHaCOzrexR3c='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-56+W98x/SLATb876VrdsQb0fTGPbA1WsjiQfUJJKwgo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The world map · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4150,7 +4150,7 @@ function heap() {
 function worldDetail(world) {
   const g = world?.grid;
   if (!g || g.gen < 2) return null;
-  const { W, H, CELL, of, high, wet, terrain } = g, N = W * H, P = world.provinces.length;
+  const { W, H, CELL, of, high, wet, terrain, lift } = g, N = W * H, P = world.provinces.length, STEP = g.stream || STREAM;
   const xy = (i) => [i % W, Math.floor(i / W)];
   const around = (i) => { const x = i % W, out = []; if (x > 0) out.push(i - 1); if (x < W - 1) out.push(i + 1); if (i >= W) out.push(i - W); if (i < N - W) out.push(i + W); return out; };
   // how far each cell is from the other side of the coast, in cells
@@ -4159,7 +4159,8 @@ function worldDetail(world) {
   for (let q = 0; q < queue.length; q++) for (const j of around(queue[q])) if (dist[j] < 0 && (of[j] < 0) === (of[queue[q]] < 0)) { dist[j] = dist[queue[q]] + 1; queue.push(j); }
   // the land's height: its terrain word's lift, a rise from the coast, and the ground's own roughness; then smoothed twice
   let h = new Int32Array(N).fill(-1);
-  for (let i = 0; i < N; i++) { if (of[i] < 0) continue; const t = terrain[of[i]]; h[i] = Math.max(4, 20 + (LIFT[t] ?? 20) + Math.min(5, dist[i]) * 10 + ((high[i] * (ROUGH[t] ?? 2)) >> 3)); }
+  // a fan world (src/map/fanworld.js) brings its own height a cell, lift, in place of its terrain words' steps
+  for (let i = 0; i < N; i++) { if (of[i] < 0) continue; const t = terrain[of[i]]; h[i] = lift ? Math.max(4, 20 + lift[i] + Math.min(5, dist[i]) * 10) : Math.max(4, 20 + (LIFT[t] ?? 20) + Math.min(5, dist[i]) * 10 + ((high[i] * (ROUGH[t] ?? 2)) >> 3)); }
   for (let pass = 0; pass < 2; pass++) {
     const next = new Int32Array(h);
     for (let i = 0; i < N; i++) { if (of[i] < 0) continue; let s = h[i] * 2, n = 2; for (const j of around(i)) if (of[j] >= 0) { s += h[j]; n++; } next[i] = Math.floor(s / n); }
@@ -4181,10 +4182,10 @@ function worldDetail(world) {
   const flow = new Int32Array(N);
   for (let i = 0; i < N; i++) if (of[i] >= 0) flow[i] = 4 + (wet[i] >> 5);
   for (let k = order.length - 1; k >= 0; k--) { const i = order[k], d = down[i]; if (d >= 0 && of[d] >= 0) flow[d] += flow[i]; }
-  const rankOf = (f) => (f >= STREAM * 24 ? 0 : f >= STREAM * 8 ? 1 : f >= STREAM * 3 ? 2 : 3);
+  const rankOf = (f) => (f >= STEP * 24 ? 0 : f >= STEP * 8 ? 1 : f >= STEP * 3 ? 2 : 3);
   // rivers: from each mouth up the stem that carries the most water; every other stream that joins it is a branch of its own,
   // traced the same way up from where it joins
-  const isRiver = (i) => of[i] >= 0 && flow[i] >= STREAM, up = new Map();
+  const isRiver = (i) => of[i] >= 0 && flow[i] >= STEP, up = new Map();
   for (const i of order) if (isRiver(i) && down[i] >= 0 && of[down[i]] >= 0) { if (!up.has(down[i])) up.set(down[i], []); up.get(down[i]).push(i); }
   const at = (i) => { const [x, y] = xy(i); return [x * CELL + CELL / 2 + ((hash(i, 1) % 5) - 2), y * CELL + CELL / 2 + ((hash(i, 2) % 5) - 2)]; };
   const byFlow = (a, b) => flow[b] - flow[a] || a - b, todo = order.filter((i) => isRiver(i) && of[down[i]] < 0).sort(byFlow).map((i) => [i, -1]), rivers = [];
@@ -4212,7 +4213,7 @@ function worldDetail(world) {
   for (let i = 0; i < N; i++) if (of[i] >= 0) cells[of[i]].push(i);
   const home = new Set((world.realms || []).map((r) => r.home)), score = (i) => {
     const p = of[i], ns = around(i);
-    return 100 + (dist[i] === 0 ? 70 : 0) + (isRiver(i) ? 40 + Math.min(5, Math.floor(flow[i] / STREAM)) * 12 : 0) - Math.max(0, filled[i] - 300) / 4 + (ns.every((j) => of[j] === p) ? 25 : 0) + (wet[i] >> 4) + (hash(i, 3) % 7);
+    return 100 + (dist[i] === 0 ? 70 : 0) + (isRiver(i) ? 40 + Math.min(5, Math.floor(flow[i] / STEP)) * 12 : 0) - Math.max(0, filled[i] - 300) / 4 + (ns.every((j) => of[j] === p) ? 25 : 0) + (wet[i] >> 4) + (hash(i, 3) % 7);
   };
   const towns = [], near = new Uint8Array(N), chiefs = [];
   for (let p = 0; p < P; p++) {
@@ -4395,9 +4396,10 @@ function fetchTowns(world, done) {
 const RELIEF_PACK = Object.freeze({ id: "relief-high", w: 4096, h: 3000, parts: [["relief-west.webp", 0], ["relief-east.webp", 2048]] });
 /** The large relief that ships with the desktop app (maps/relief-high-*.webp, the relief-high pack's files): beside the map's
  *  own maps/relief.webp. base: that relief's address. Only in the app (b.packs); the website keeps the map's own relief. */
-function bundledRelief(b, base) {
+function bundledRelief(b, base, size = null) {
   if (!b?.packs || typeof base !== "string" || !base) return null;
-  const k = RELIEF_PACK, at = (f) => base.replace(/[^/]+$/, `relief-high-${f.replace(/^relief-/, "")}`);
+  // a fan world (maps/worlds/<id>/) brings its own large relief beside its own relief.webp, at the size its world.json gives
+  const k = size ? { w: size[0], h: size[1], parts: [["relief-west.webp", 0], ["relief-east.webp", size[0] / 2]] } : RELIEF_PACK, at = (f) => base.replace(/[^/]+$/, `relief-high-${f.replace(/^relief-/, "")}`);
   return { w: k.w, h: k.h, parts: k.parts.map(([f, x]) => [at(f), x]) };
 }
 /** The large relief: the signed relief-high pack when one is installed, else the copy the app ships (bundledRelief), else null. */
@@ -4464,7 +4466,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "5a95f0e1";
+const BUILD = "78c36f0d";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4698,7 +4700,7 @@ const { WorldGround } = $m[21];
 const { dealCountries, hex, lateMarks, parseColour } = $m[22];
 const { frontArcs, frontsOf, leftOf, pressed, teeth } = $m[23];
 const { areaOf, nameCurve, nameSpot } = $m[24];
-const { boxOf, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } = $m[25];
+const { boxOf, bundledRelief, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } = $m[25];
 const { bridge } = $m[27];
 const { VERSION } = $m[28];
 // figures hook
@@ -4770,6 +4772,7 @@ function unpackWorld(w, disputes = { areas: [] }) {
     return { ...a, path, box: [x0, y0, x1, y1] };
   });
   const world = { width: w.width, height: w.height, view: w.view, countries: w.countries, source: w.source, provinces: byId, lines, arcs, sides, neighbours, across, straits, coast, disputes: areas, relief: w.relief };
+  if (w.fan) Object.assign(world, { fan: w.fan, high: w.high, terrain: w.terrain, origin: w.origin }); // a fan world (tools/fanworld.mjs): its credit, its large relief's size, its ground words
   if (w.grid) layDetail(w, world); // capomap3: an invented world's own relief, cover, rivers and towns (generator version 2 on)
   dealWorld(world);
   return world;
@@ -4915,9 +4918,9 @@ function worldMap(canvas, world, o) {
     lit.ground.relief(null); lit.key = ""; lit.ground.lakes(world.lakeRings); lit.dress = null; lit.heights = null; // capomap: lakes; the dressing is made when first needed
     lit.fine = 1; // capo-relief: 2 once the desktop pack's relief, twice the size, is on the ground
     if (world.relief) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { if (lit.fine < 2) lit.ground.relief(img); lit.heights = img; redraw(); } }; img.src = world.relief; }
-    if (world.relief && !world.made && world.width === 4000) { // capo-relief: the real world only; the dressing keeps reading the small picture
+    if (world.relief && !world.made && (world.width === 4000 || world.high)) { // capo-relief: the real world, and a fan world with its own large relief; the dressing keeps reading the small picture
       const w = world, load = ([src, x]) => new Promise((ok, no) => { const img = new Image(); img.onload = () => ok([img, x]); img.onerror = no; img.src = src; });
-      packRelief(bridge, world.relief).then((k) => k && Promise.all(k.parts.map(load)).then((p) => { if (lit && world === w && lit.ground.reliefParts(p, k.w, k.h)) { lit.fine = 2; redraw(); } })).catch(() => { /* the map's own relief stays */ });
+      (world.high ? Promise.resolve(bundledRelief(bridge, world.relief, world.high)) : packRelief(bridge, world.relief)).then((k) => k && Promise.all(k.parts.map(load)).then((p) => { if (lit && world === w && lit.ground.reliefParts(p, k.w, k.h)) { lit.fine = 2; redraw(); } })).catch(() => { /* the map's own relief stays */ });
     }
     lit.ground.cover(null); lit.covers = null; // mapdata hook: what grows, on the real world
     if (world.made) { lit.ground.relief(pictureOf(world.made.relief)); lit.ground.cover(pictureOf(world.made.cover)); } // capomap3: an invented world's heights and cover, made from its own grid
@@ -6025,7 +6028,9 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 
 async function start() {
   let world;
-  try { world = await loadWorld("../maps/world.json", "../maps/disputes.json"); } catch (e) { $("note").textContent = `${e.message} It needs the web address, not a file opened by double-click.`; return; }
+  // a fan world (ruling 188): world.html?world=<id> shows maps/worlds/<id>/, as listed in maps/worlds/index.json
+  const fan = (new URLSearchParams(location.search).get("world") || "").replace(/[^a-z0-9-]/g, "");
+  try { world = fan ? await loadWorld(`../maps/worlds/${fan}/world.json`) : await loadWorld("../maps/world.json", "../maps/disputes.json"); } catch (e) { $("note").textContent = `${e.message} It needs the web address, not a file opened by double-click.`; return; }
   $("note").remove();
   let chosen = null;
   const card = $("card");
@@ -6036,7 +6041,7 @@ async function start() {
     const go = el("div", undefined, "go"), play = el("a", "Try Capo", "main"), shut = el("button", "Close", "quiet");
     play.href = "../play/game.html"; shut.type = "button"; shut.onclick = () => { card.style.display = "none"; $("find").focus(); };
     go.append(play, shut);
-    card.replaceChildren(el("h2", "The map Capo is played on"), el("p", `${Object.keys(world.countries).length} countries and territories, ${world.provinces.size.toLocaleString("en")} provinces, drawn from Natural Earth.`), el("p", "Drag to move. Scroll or pinch to zoom. Choose a province to see its country and its neighbours, or find one by name."), go);
+    card.replaceChildren(el("h2", world.fan ? world.fan.title : "The map Capo is played on"), el("p", world.fan ? `${Object.keys(world.countries).length} countries and lands, ${world.provinces.size.toLocaleString("en")} provinces. ${world.source}` : `${Object.keys(world.countries).length} countries and territories, ${world.provinces.size.toLocaleString("en")} provinces, drawn from Natural Earth.`), el("p", "Drag to move. Scroll or pinch to zoom. Choose a province to see its country and its neighbours, or find one by name."), go);
     card.style.display = "block";
   };
   const choose = (p) => {
@@ -6047,6 +6052,7 @@ async function start() {
     card.replaceChildren(el("h2", p.name), ...(p.disputes || []).map((a) => el("p", `${{ disputed: "Disputed", breakaway: "Breakaway", unsettled: "Unsettled" }[a.kind]}: ${a.name}. ${a.note}`)), el("p", `${world.countries[p.country] || p.country}${count.get(p.country) > 1 ? `, one of its ${count.get(p.country)} provinces` : ""}.`), el("p", near.children.length ? "Borders by land:" : "No land borders: reached by sea."), near);
     card.style.display = "block";
   };
+  if (world.fan) { document.querySelector(".mapname").textContent = `Capo: ${world.fan.title}`; document.querySelector(".credit").firstChild.textContent = world.source; }
   await known();
   $("map").setAttribute("aria-label", say($("map").getAttribute("aria-label")));
   const map = worldMap($("map"), world, { owner: (id) => world.provinces.get(id).country, pick: choose, picked: () => chosen });

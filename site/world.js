@@ -11,7 +11,9 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 
 async function start() {
   let world;
-  try { world = await loadWorld("../maps/world.json", "../maps/disputes.json"); } catch (e) { $("note").textContent = `${e.message} It needs the web address, not a file opened by double-click.`; return; }
+  // a fan world (ruling 188): world.html?world=<id> shows maps/worlds/<id>/, as listed in maps/worlds/index.json
+  const fan = (new URLSearchParams(location.search).get("world") || "").replace(/[^a-z0-9-]/g, "");
+  try { world = fan ? await loadWorld(`../maps/worlds/${fan}/world.json`) : await loadWorld("../maps/world.json", "../maps/disputes.json"); } catch (e) { $("note").textContent = `${e.message} It needs the web address, not a file opened by double-click.`; return; }
   $("note").remove();
   let chosen = null;
   const card = $("card");
@@ -22,7 +24,7 @@ async function start() {
     const go = el("div", undefined, "go"), play = el("a", "Try Capo", "main"), shut = el("button", "Close", "quiet");
     play.href = "../play/game.html"; shut.type = "button"; shut.onclick = () => { card.style.display = "none"; $("find").focus(); };
     go.append(play, shut);
-    card.replaceChildren(el("h2", "The map Capo is played on"), el("p", `${Object.keys(world.countries).length} countries and territories, ${world.provinces.size.toLocaleString("en")} provinces, drawn from Natural Earth.`), el("p", "Drag to move. Scroll or pinch to zoom. Choose a province to see its country and its neighbours, or find one by name."), go);
+    card.replaceChildren(el("h2", world.fan ? world.fan.title : "The map Capo is played on"), el("p", world.fan ? `${Object.keys(world.countries).length} countries and lands, ${world.provinces.size.toLocaleString("en")} provinces. ${world.source}` : `${Object.keys(world.countries).length} countries and territories, ${world.provinces.size.toLocaleString("en")} provinces, drawn from Natural Earth.`), el("p", "Drag to move. Scroll or pinch to zoom. Choose a province to see its country and its neighbours, or find one by name."), go);
     card.style.display = "block";
   };
   const choose = (p) => {
@@ -33,6 +35,7 @@ async function start() {
     card.replaceChildren(el("h2", p.name), ...(p.disputes || []).map((a) => el("p", `${{ disputed: "Disputed", breakaway: "Breakaway", unsettled: "Unsettled" }[a.kind]}: ${a.name}. ${a.note}`)), el("p", `${world.countries[p.country] || p.country}${count.get(p.country) > 1 ? `, one of its ${count.get(p.country)} provinces` : ""}.`), el("p", near.children.length ? "Borders by land:" : "No land borders: reached by sea."), near);
     card.style.display = "block";
   };
+  if (world.fan) { document.querySelector(".mapname").textContent = `Capo: ${world.fan.title}`; document.querySelector(".credit").firstChild.textContent = world.source; }
   await known();
   $("map").setAttribute("aria-label", say($("map").getAttribute("aria-label")));
   const map = worldMap($("map"), world, { owner: (id) => world.provinces.get(id).country, pick: choose, picked: () => chosen });

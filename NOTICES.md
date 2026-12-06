@@ -68,3 +68,7 @@ Sculpted pieces in site/models/, fetched only when a board in 3D shows them. Eac
 
 CC0 models, no credit needed, thanked all the same: Quaternius and Anker's Assets (site/models/cottage.bin, site/models/townhouse.bin, site/models/adobe.bin).
 <!-- end of models -->
+
+## Fan worlds (beta)
+
+The fan worlds in maps/worlds/ (listed in maps/worlds/index.json) are fan content, used as fair use for the test beta only, like fan fiction (ruling 33 as amended, ruling 188). Each is made by tools/fanworld.mjs from a fan map in a Pax Historia preset capture: the regions' layout and names are the fan map's, credited in CREDITS.csv to the preset and its author as recorded (by name where known, else by author UID). Their coastlines and borders are redrawn by our own code, and their heights, rivers, towns and cover are made by our own code; no picture from the fan maps or the series ships. Hunter x Hunter, One Piece and Naruto belong to their creators and publishers; these worlds are not endorsed by them.
