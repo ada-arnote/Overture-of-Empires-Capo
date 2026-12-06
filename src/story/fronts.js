@@ -114,11 +114,12 @@ export function placeWeight(g, geo, c, { main = "" } = {}) {
   const { weight } = armyWeight(g, geo, c), ways = contacts(g, geo, c);
   const temper = temperOf(g, c), list = [...ways].map(([foe, way]) => ({ foe, way, set: foe === main ? "main" : setOn(g, c, foe), lost: standsOn(g, geo, foe, c), lead: weight - armyWeight(g, geo, foe).weight }))
     .sort((a, b) => b.lost - a.lost || b.lead - a.lead || (a.foe < b.foe ? -1 : 1));
-  // story rules 14: a temper moves the generals' bar by one. Hold (Guardian, Merchant, Isolationist): press only on its
-  // own soil. Press or main (Opportunist, Expansionist, Revanchist): press with a lead of 2, main with 3 where the temper
-  // wants its main effort (a Revanchist only where its own land lies, an Opportunist only against the weaker).
+  // story rules 14: a temper moves the generals' bar. Hold (Guardian, Merchant, Isolationist): press only on its own
+  // soil. Where the temper wants its main effort (an Expansionist anywhere, a Revanchist only where its own lost land
+  // lies, an Opportunist only against the weaker): press with a lead of 2, main with 3. Elsewhere the rule as untempered
+  // (tuned: a Revanchist pressing at a lead of 2 off its own land put Russia into Poland in the review's game).
   const lean = (f) => (temper ? postureFor(temper, { own: f.lost, weaker: f.lead > 0 }) : "");
-  const presses = (f) => f.lost || (lean(f) ? lean(f) !== "hold" && f.lead >= FRONT.edge - 1 : f.lead >= FRONT.edge);
+  const presses = (f) => f.lost || (lean(f) === "hold" ? false : f.lead >= FRONT.edge - (lean(f) === "main" ? 1 : 0));
   const mains = (f) => (lean(f) ? lean(f) === "main" && (f.lead >= FRONT.main - 1 || (f.lost && f.lead >= FRONT.edge - 1)) : f.lead >= FRONT.main);
   let left = weight;
   const put = new Map();
@@ -131,7 +132,7 @@ export function placeWeight(g, geo, c, { main = "" } = {}) {
   }
   const fronts = list.map((f) => {
     const posture = put.get(f.foe), why = f.set ? (posture === f.set ? "as you set it" : `set to ${postureWord(f.set)}, but only ${postureWord(posture)} fits in the weight left`)
-      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (presses(f) ? "held: no weight left to press" : lean(f) === "hold" ? `held: ${TEMPERS[temper].words}, it holds unless the enemy stands on its own land` : `held: ${f.lead < 0 ? `${-f.lead} less weight` : f.lead === 0 ? "no more weight" : `only ${f.lead} more weight`} than the enemy, and ${lean(f) ? FRONT.edge - 1 : FRONT.edge} more is needed to press`) : f.lost ? "pressed: the enemy stands on its own land" : posture === "main" ? `main effort: ${f.lead} more weight than the enemy` : `pressed: ${f.lead} more weight than the enemy`;
+      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (presses(f) ? "held: no weight left to press" : lean(f) === "hold" ? `held: ${TEMPERS[temper].words}, it holds unless the enemy stands on its own land` : `held: ${f.lead < 0 ? `${-f.lead} less weight` : f.lead === 0 ? "no more weight" : `only ${f.lead} more weight`} than the enemy, and ${lean(f) === "main" ? FRONT.edge - 1 : FRONT.edge} more is needed to press`) : f.lost ? "pressed: the enemy stands on its own land" : posture === "main" ? `main effort: ${f.lead} more weight than the enemy` : `pressed: ${f.lead} more weight than the enemy`;
     const tw = lean(f) && posture !== "thin" ? `; ${TEMPERS[temper].words}, ${TEMPERS[temper].why}` : "";
     return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", every: everyOf(posture, f.lost), home: f.lost && posture === "press", next: warOf(g, c, f.foe)?.next?.[c] || "", why: f.set ? why : `${why}${tw}`, ...(lean(f) && !f.set ? { temper } : {}) };
   });

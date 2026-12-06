@@ -136,6 +136,8 @@ test("tempers on the fronts: a Guardian's generals hold; an Expansionist's press
   assert.match(f.why, /Expansionist, wants more land$/);
   g.tempers = { BRA: ["guardian", "friends"] };
   assert.match(placeWeight(g, geo, "BRA").fronts[0].why, /^held: Guardian, it holds unless the enemy stands on its own land/);
+  g.tempers = { BRA: ["revanchist", "restore"] };
+  assert.equal(placeWeight(g, geo, "BRA").fronts[0].posture, "hold", "a Revanchist off its own land keeps the untempered bar of 3");
 });
 
 test("tempers in the answers: terms, calls and treaties each carry the temper's part", () => {
