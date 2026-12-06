@@ -16,7 +16,7 @@
 // line by smooth noise, so no outline of the source ships: ruling 188 (5)), --seed <text>, --raw <folder>.
 // A painted map's hints: { title, preset, crop: [x0, y0, x1, y1], mask: [[x0, y0, x1, y1], ...] (legends, titles),
 // names: [[x, y, "name"], ...] (a point inside each named region, in the image's pixels), countries: { "name": ["region", ...] },
-// places: [[x, y, "name"], ...] }. Needs Python with NumPy, SciPy and Pillow for the pictures.
+// places: [[x, y, "name"], ...], fill: [{ name, rg, rb }] (one-colour land that is one place) }. Needs Python with NumPy, SciPy and Pillow for the pictures.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -75,6 +75,10 @@ export function fromPainted(seg, hints) {
     for (let r = 1; k < 0 && r <= 3; r++) for (let dy = -r; dy <= r && k < 0; dy++) for (let dx = -r; dx <= r && k < 0; dx++) { const u = cx + dx, v = cy + dy; if (u >= 0 && v >= 0 && u < W && v < H) k = of[v * W + u]; } // a label just off its land
     if (k >= 0 && !names[k]) { names[k] = name.trim(); tags[k] = [].concat(more || []); }
   }
+  // fill: land painted in one colour that is a single named place, not islands (One Piece's Red Line): every region still unnamed
+  // whose painted colour has red at least rg over green and rb over blue takes that name (hints.fill: [{ name, rg, rb, except: [region numbers that are brown islands] }])
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(String(h || "#000000").slice(i, i + 2), 16));
+  for (const f of hints.fill || []) seg.regions.forEach((r, k) => { const [R, G, B] = rgb(r.colour); if (!names[k] && !(f.except || []).includes(k) && R - G >= f.rg && R - B >= f.rb) names[k] = f.name; });
   const country = new Map();
   for (const [c, list] of Object.entries(hints.countries || {})) for (const n of list) country.set(n, c);
   let unnamed = 0;
