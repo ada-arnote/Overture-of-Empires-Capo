@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Eo1eW/EEL9oen4NVtZ/UMjXT76c5Z2pLssXem7PHb6s='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9xeQIlAZBbhotV4ypgh1wGeBSzhZUObjGa8PJbeWEAg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Brass and Banners · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -8633,7 +8633,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "46224311";
+const BUILD = "4ec63fa5";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -8971,8 +8971,22 @@ function makeBridge(host = globalThis) {
 const bridge = makeBridge();
 
 /** The names each page gives its saves, without ".json". The web adds it; the app keeps letters, digits and dashes. */
+/** A name as a file name's part: letters, digits and dashes, at most 40 (the app keeps 64 in all). */
+const saveSlug = (t) => String(t || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+/**
+ * A saved game's file name in words, where a name belongs (beta-2 review, Capo 5 and launcher 5): "capo-Barony-of-Reihald-turn-20"
+ * is "Barony of Reihald, turn 20". An older save named by its code ("capo-POL-turn-7") takes the country's name from
+ * `countries` when it is there. Anything else is given back as it is.
+ */
+function storySaveWords(name, countries = {}) {
+  const m = /^capo-(.+)-turn-(\d+)$/.exec(String(name || ""));
+  if (!m) return String(name || "");
+  const code = /^[A-Z]{3}$/.test(m[1]) && Object.hasOwn(countries, m[1]) && typeof countries[m[1]] === "string" ? countries[m[1]] : "";
+  return `${code || m[1].replace(/-+/g, " ")}, turn ${Number(m[2])}`;
+}
 const SAVE_NAMES = {
-  story: (state) => `capo-${state.player}-turn-${state.turn}`,
+  // beta-2 review (Capo 5): the country's name (or the name the player gave the save), not its code: capo-Barony-of-Reihald-turn-20
+  story: (state, label) => `capo-${saveSlug(label || state.playerName || state.player) || state.player}-turn-${state.turn}`,
   scenario: (s) => `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}`,
   campaign: (record) => `banners-campaign-${record.id}-${record.games.length}-of-${record.length}`,
   ledger: () => "inch-ledger",
@@ -8991,7 +9005,7 @@ function saveTo(kind, name, data, say, b = bridge) {
   }, () => { say("Not saved: the app refused it."); return null; });
 }
 
-$x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
+$x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.storySaveWords = storySaveWords; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
 $m[62] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -9639,7 +9653,8 @@ const WHY = { "not found": "This save is no longer there." };
 
 /**
  * The list, as an element for the page's own dialog.
- * o: { kind, open(data, entry) -> maybe a sentence to show on that row, elsewhere(), only(entry) -> keep it?, b, doc, env }
+ * o: { kind, open(data, entry) -> maybe a sentence to show on that row, elsewhere(), only(entry) -> keep it?, label(entry) -> the
+ *   words to show for it in place of its file name (Capo: "Poland, turn 17"), b, doc, env }
  */
 async function savesList(o) {
   const b = o.b || bridge, doc = o.doc || globalThis.document, env = o.env || globalThis;
@@ -9654,7 +9669,7 @@ async function savesList(o) {
   const other = button("Open a file from elsewhere", () => o.elsewhere());
   const count = () => { head.textContent = all === null ? "The app's saves could not be listed." : ul.children.length ? "Saves in the app, newest first." : "No saves here in the app yet."; };
   for (const e of all || []) {
-    const li = el("li"), name = el("b", e.name), about = el("span", `${whenWords(e.when)}, ${sizeWords(e.size)}.`), note = el("span"), row = el("div");
+    const words = o.label?.(e) || e.name, li = el("li"), name = el("b", words), about = el("span", `${whenWords(e.when)}, ${sizeWords(e.size)}.`), note = el("span"), row = el("div");
     Object.assign(li.style, { display: "grid", gap: "4px" });
     Object.assign(row.style, { display: "flex", flexWrap: "wrap", gap: "8px" });
     note.setAttribute("role", "status");
@@ -9667,14 +9682,14 @@ async function savesList(o) {
       const back = await o.open(r, e);
       if (typeof back === "string") show(back);
     }, "main");
-    go.setAttribute("aria-label", `Open ${e.name}`);
+    go.setAttribute("aria-label", `Open ${words}`);
     // Remove asks for a second press, as Concede does in fable.js: a few seconds, and any other press or key puts it back
     // the name holds what the button shows, armed or not; putting it back is said, so it never changes in silence
     let armed = false, stop = () => {};
-    const unarm = () => { armed = false; gone.textContent = "Remove"; gone.setAttribute("aria-label", `Remove ${e.name}`); };
+    const unarm = () => { armed = false; gone.textContent = "Remove"; gone.setAttribute("aria-label", `Remove ${words}`); };
     const gone = button("Remove", async () => {
       if (!armed) {
-        armed = true; gone.textContent = "Remove: press again"; gone.setAttribute("aria-label", `Remove: press again, ${e.name}`); show("Press Remove again to move this save to the app's bin.");
+        armed = true; gone.textContent = "Remove: press again"; gone.setAttribute("aria-label", `Remove: press again, ${words}`); show("Press Remove again to move this save to the app's bin.");
         const off = (ev) => { if (ev?.target === gone) return; stop(); if (armed) { unarm(); show("Not removed."); } };
         const t = env.setTimeout(off, 4000);
         stop = () => { env.clearTimeout?.(t); for (const k of ["pointerdown", "keydown", "wheel"]) env.removeEventListener?.(k, off, true); };
@@ -9688,7 +9703,7 @@ async function savesList(o) {
       const next = li.nextSibling || li.previousSibling;
       li.remove();
       count();
-      said.textContent = `${e.name} moved to the app's bin.`;
+      said.textContent = `${words} moved to the app's bin.`;
       (next?.querySelector?.("button") || other).focus();
     }, "quiet danger");
     unarm();

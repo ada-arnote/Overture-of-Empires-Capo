@@ -53,8 +53,14 @@ export const FIELDS = Object.freeze({
   // and the player, so its length is not the count of nations
   rank: (g, c) => (c === g?.player && Number.isInteger(g?.rank?.rank) && Number.isInteger(g.rank.of) ? { rank: g.rank.rank, of: g.rank.of, total: g.rank.total ?? 0 } : null),
 });
-/** Where c stands in the year's table: R.rank (the player's own count) before the table's row, whose `of` is only the rows kept. */
-const standOf = (g, R, c) => R.rank?.(g, c) || (R.table(g) ? rankOf(R.table(g), c) : null);
+/** Where c stands in the year's table: R.rank (the player's own count) before the table's row, whose `of` is only the rows kept,
+ *  so another country's row is counted out of every nation, as the player's is (beta-2 review: "first of 21" beside "41 of 250"). */
+export const standOf = (g, R, c) => {
+  const mine = R.rank?.(g, c);
+  if (mine) return mine;
+  const row = R.table(g) ? rankOf(R.table(g), c) : null, all = R.rank?.(g, g?.player)?.of;
+  return row && Number.isInteger(all) && all >= row.of ? { ...row, of: all } : row;
+};
 export const r14 = (over = {}) => ({ ...FIELDS, ...over });
 
 // ---- the words: lane C's (src/story/buildwords.js) in the game's era; the numbers on a button or a track stay plain ----
@@ -168,7 +174,10 @@ export function temperWords(g, geo, c, R, count = null) {
   if (!R.temper(g, c)) return "";
   const own = count || ((x, aim) => (COUNTED.has(aim) ? aimCount(aim, aimFacts(g, geo, x)) : {})), v = temperView(g, geo, c, own);
   if (!v) return "";
-  return temperCardLine(g, v.temper, AIMS.includes(v.aim) ? AMBITIONS[v.aim]?.title || "" : "", v.have, v.need);
+  // beta-2 review: an aim with nothing to count (no land lost to win back) says so, never "0 of 0"
+  const title = AIMS.includes(v.aim) ? AMBITIONS[v.aim]?.title || "" : "", none = v.need === 0;
+  const line = temperCardLine(g, v.temper, title, none ? null : v.have, none ? null : v.need);
+  return none && title ? line.replace(/\.$/, ", with nothing to count yet.") : line;
 }
 /** Might above the table in the era's words, with its reasons and the cap of two ("" when nothing lifts it): buildwords.js mightLine. */
 export function mightCap(g, geo, c, s) {

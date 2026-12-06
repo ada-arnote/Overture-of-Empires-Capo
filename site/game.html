@@ -36,7 +36,7 @@ button.connect { min-height: var(--tap); padding: 0 6px; border: 0; background: 
 #dock .dot { position: absolute; top: 5px; right: 16px; width: 9px; height: 9px; margin: 0; background: var(--accent); box-shadow: 0 0 0 2px var(--halo) }
 
 /* the open panel */
-#sheet { position: fixed; left: 8px; top: 70px; bottom: 82px; width: min(440px, calc(100vw - 16px)); padding: 0 16px 16px; overflow: auto; z-index: 5; display: none; box-sizing: border-box; background: var(--slate); scrollbar-width: thin; scrollbar-color: var(--edge) transparent }
+#sheet { position: fixed; left: 8px; top: calc(var(--top-h, 62px) + 8px); bottom: 82px; width: min(440px, calc(100vw - 16px)); padding: 0 16px 16px; overflow: auto; z-index: 5; display: none; box-sizing: border-box; background: var(--slate); scrollbar-width: thin; scrollbar-color: var(--edge) transparent }
 #sheet.open { display: block }
 #sheet .head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -16px 8px; padding: 10px 12px 8px 16px; background: var(--slate); border-bottom: 1px solid var(--edge-soft) }
 #sheet h2 { margin: 0; font-size: 26px; line-height: 1.2 }
@@ -114,7 +114,7 @@ table.standing { border-collapse: collapse; width: 100%; font-size: var(--fs-2) 
 #card h2 { margin: 0 0 4px; font-size: 24px; line-height: 1.2 } #card > .shut { float: right; position: sticky; top: 0; z-index: 1; margin: -6px -8px 0 6px }
 #card .near { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px } #card .near button { padding: 0 10px; font-size: var(--fs-1) }
 .zoom { left: auto; right: 8px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 4 }
-#view { position: fixed; right: 8px; top: 74px; z-index: 4; background: var(--lacquer); backdrop-filter: blur(10px) }
+#view { position: fixed; right: 8px; top: calc(var(--top-h, 62px) + 12px); z-index: 4; background: var(--lacquer); backdrop-filter: blur(10px) }
 
 /* the first screen */
 #start { position: fixed; left: 8px; top: 8px; bottom: 8px; width: min(480px, calc(100vw - 16px)); display: none; z-index: 6; overflow: auto }
@@ -136,18 +136,32 @@ table.standing { border-collapse: collapse; width: 100%; font-size: var(--fs-2) 
 #guide .count { color: var(--text-3); font-size: var(--fs-1); margin-right: auto }
 .lit { position: relative; z-index: 8 !important; box-shadow: 0 0 0 3px var(--focus, #f6f8fb), 0 0 0 9999px rgba(var(--shade), .6) !important }
 
-#toast { top: 76px; z-index: 7 }
+#toast { top: calc(var(--top-h, 62px) + 14px); z-index: 7 }
 .credit { position: fixed; right: 64px; bottom: 2px; font-size: 11px; color: var(--text-3); opacity: .7; z-index: 3 }
-/* a mid-width window keeps the top bar on one line: the long names give way first, the mode label goes, the length select narrows */
+/* beta-2 review (Capo 1): from 641px up the band is one row at every width, whatever chips it holds, so Advance and Menu keep
+   the right end and no open panel ever lies over them. The name gives way first, then the ambition and the rank, and the
+   matters to answer and the war last (each cut short, its full words in its name and title), and the length select narrows;
+   Advance, Menu and the date never shrink. */
+@media (min-width: 641px) {
+  #top { flex-wrap: nowrap } #top > * { flex: none; min-width: 0 }
+  #top .who { flex: 0 8 auto; min-width: 96px; overflow: hidden } #top .who .name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+  #top .amb { flex: 0 4 auto; min-width: 64px } #top button.rank { flex: 0 2 auto }
+  #top :is(button.rank, button.needs, button.atwar) { min-width: 48px; overflow: hidden; text-overflow: ellipsis } #top :is(button.needs, button.atwar) { flex: 0 1 auto }
+  #top select.plain { flex: 0 1 auto; min-width: 84px; text-overflow: ellipsis }
+  #top .date { margin-left: auto } #top :is(button.go, button.menu) { flex: none }
+}
+/* with matters or a war on the band, the mode label and Connect an AI (both in the Menu) give way to them below a wide screen */
+@media (min-width: 641px) and (max-width: 1600px) { #top:has(button.atwar, button.needs:not([hidden])) :is(.mode:not(.sandbox):not(.recording), button.connect) { display: none } }
+/* a mid-width window: the long names give way first, the mode label goes, the length select narrows */
 @media (min-width: 641px) and (max-width: 1180px) {
-  #top { flex-wrap: nowrap; gap: 8px } #top > * { flex: none }
-  #top .who { flex: 0 1 auto; min-width: 96px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 20px; padding: 0 2px }
-  #top .amb { flex: 0 1 auto; min-width: 64px; max-width: 170px } #top button.rank .long { display: none } #top button.rank .short { display: inline } #top .mode:not(.sandbox) { display: none }
+  #top { gap: 8px }
+  #top .who { font-size: 20px; padding: 0 2px }
+  #top .amb { max-width: 170px } #top button.rank .long { display: none } #top button.rank .short { display: inline } #top .mode:not(.sandbox) { display: none }
   #top select.plain { flex: 0 1 auto; min-width: 84px; max-width: 150px; text-overflow: ellipsis } #top input.plain { width: 56px !important }
-  #top .date { flex: none } #top .date b { font-size: var(--fs-2) } #top button.go { padding: 0 14px } #top button.connect { flex: none }
+  #top .date b { font-size: var(--fs-2) } #top button.go { padding: 0 14px }
 }
 @media (min-width: 641px) and (max-width: 960px) { #top button.connect { display: none } } /* Connect an AI is in the Menu too */
-@media (min-width: 641px) and (max-width: 800px) { #top { gap: 6px } #top button.go { padding: 0 10px } #top .amb { flex: none; min-width: 0 } #top .amb .long { display: none } #top .amb .short { display: inline } } /* the ambition says Goal?, as on a phone, and the gaps narrow, so the length select keeps its words */
+@media (min-width: 641px) and (max-width: 800px) { #top { gap: 6px } #top button.go { padding: 0 10px } #top .amb { flex: none; min-width: 0 } #top .amb .long { display: none } #top .amb .short { display: inline } #top .who { min-width: 60px } #top select.plain { min-width: 64px } #top button.rank { display: none } #top button.menu span { display: none } #top button.menu { padding: 0 10px } } /* the ambition says Goal?, as on a phone, and the gaps narrow, so the length select keeps its words */
 @media (max-width: 640px) {
   #start h1 + .row button { font-size: var(--fs-1) }
   /* two lines: who you are, the date and the menu; then how you play, the length and Advance */
@@ -160,21 +174,21 @@ table.standing { border-collapse: collapse; width: 100%; font-size: var(--fs-2) 
   #top .mode:not(.sandbox), #top button.connect { display: none } #top button.menu { padding: 0 10px; flex: none } #top button.menu span { display: none }
   #top .date { margin-left: auto } #top button.go { margin-left: auto } #top select.plain { max-width: 46vw }
   #dock { left: 0; right: 0; bottom: 0; max-width: none; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); border-radius: 0; border-width: 1px 0 0; } #dock button { flex: 1 1 0; min-width: 0; padding: 6px 2px 5px; line-height: 1.1 }
-  #sheet { left: 0; top: auto; width: 100vw; height: 60vh; bottom: 70px; border-radius: var(--r-3) var(--r-3) 0 0 } #card { right: 8px; bottom: 78px; width: calc(100vw - 16px); box-sizing: border-box }
+  #sheet { left: 0; top: auto; width: 100vw; height: 60vh; max-height: calc(100dvh - var(--top-h, 100px) - 78px); bottom: 70px; border-radius: var(--r-3) var(--r-3) 0 0 } /* never over the band's two rows */ #card { right: 8px; bottom: 78px; width: calc(100vw - 16px); box-sizing: border-box }
   .zoom { bottom: 78px } .credit { bottom: 72px; right: 8px }
-  #toast { top: 116px; bottom: auto } /* keyless hook: the shared phone rule pins the bottom too, which stretched the toast over the Ledger */
+  #toast { top: calc(var(--top-h, 100px) + 14px); bottom: auto } /* keyless hook: the shared phone rule pins the bottom too, which stretched the toast over the Ledger */
   #view { top: auto; bottom: 78px; left: 8px; right: auto; max-width: calc(100vw - 80px) } /* clear of the zoom buttons at the right */
   #guide { left: 12px !important; right: 12px; bottom: 80px !important; top: auto !important; width: auto }
 }
 /* a phone on its side (beta-1 review: about 90px were left for the gazette): the open panel takes the right side, top to
    bottom, so the dock stays in reach; the map view menu sits above the dock */
 @media (max-height: 500px) and (min-width: 641px) {
-  #sheet { top: 64px; bottom: 8px; left: auto; right: 60px; width: min(440px, calc(100vw - 340px)) }
+  #sheet { top: calc(var(--top-h, 56px) + 8px); bottom: 8px; left: auto; right: 60px; width: min(440px, calc(100vw - 340px)) }
   /* the dock keeps its marks and drops its words from sight (still its buttons' names), so the panel beside it never covers it */
   #dock button { min-width: 48px; min-height: 48px; padding: 6px } #dock button > span:not(.dot) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
   #view { top: auto; bottom: 92px; left: 8px; right: auto }
   #card { bottom: 8px; max-height: calc(100dvh - 76px) !important }
-  #toast { top: 70px }
+  #toast { top: calc(var(--top-h, 56px) + 8px) }
 }
 </style>
 </head>

@@ -2,7 +2,7 @@
 // End to end, before a release: every script in this folder, one after another, with one Electron.
 // Not part of npm test. Run from the repository, with Electron's own files (nothing is downloaded):
 //   node desktop/test/e2e/all.mjs --electron <Electron's dist folder> [--edge <msedge.exe>] [--only prefs,kill-save,...]
-// The scripts: all-sets, capogrow, capostage, capowar, crossplay, depot-exit, import-trial, kill-save, prefs, update-start (in that order). --only
+// The scripts: all-sets, capofix, capogrow, capostage, capowar, crossplay, depot-exit, import-trial, kill-save, prefs, update-start (in that order). --only
 // runs some of them. --edge goes to crossplay. Each script builds its own copy of the app and starts it on its own
 // profile with a free DevTools port between 20000 and 40000, so other runs on the machine do not get in the way.
 // Each runs as its own Node process, with its output shown as it goes, in its own work folder inside one temp folder
@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..", "..");
-export const SCRIPTS = Object.freeze(["all-sets", "capogrow", "capostage", "capowar", "crossplay", "depot-exit", "import-trial", "kill-save", "prefs", "update-start"]);
+export const SCRIPTS = Object.freeze(["all-sets", "capofix", "capogrow", "capostage", "capowar", "crossplay", "depot-exit", "import-trial", "kill-save", "prefs", "update-start"]);
 
 /** Runs one script to its end; answers its exit code. */
 function run(script, args) {

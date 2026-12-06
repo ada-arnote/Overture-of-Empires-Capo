@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mTOd9tN86SCO/IyS837oOhk/J5CIlPO87pJNOCxwphY='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jLfXu/d+Fje5G4jIZnG1U8+9Z+bR8uJotNgpnqK8AtU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -505,7 +505,7 @@ button.connect { min-height: var(--tap); padding: 0 6px; border: 0; background: 
 #dock .dot { position: absolute; top: 5px; right: 16px; width: 9px; height: 9px; margin: 0; background: var(--accent); box-shadow: 0 0 0 2px var(--halo) }
 
 /* the open panel */
-#sheet { position: fixed; left: 8px; top: 70px; bottom: 82px; width: min(440px, calc(100vw - 16px)); padding: 0 16px 16px; overflow: auto; z-index: 5; display: none; box-sizing: border-box; background: var(--slate); scrollbar-width: thin; scrollbar-color: var(--edge) transparent }
+#sheet { position: fixed; left: 8px; top: calc(var(--top-h, 62px) + 8px); bottom: 82px; width: min(440px, calc(100vw - 16px)); padding: 0 16px 16px; overflow: auto; z-index: 5; display: none; box-sizing: border-box; background: var(--slate); scrollbar-width: thin; scrollbar-color: var(--edge) transparent }
 #sheet.open { display: block }
 #sheet .head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -16px 8px; padding: 10px 12px 8px 16px; background: var(--slate); border-bottom: 1px solid var(--edge-soft) }
 #sheet h2 { margin: 0; font-size: 26px; line-height: 1.2 }
@@ -583,7 +583,7 @@ table.standing { border-collapse: collapse; width: 100%; font-size: var(--fs-2) 
 #card h2 { margin: 0 0 4px; font-size: 24px; line-height: 1.2 } #card > .shut { float: right; position: sticky; top: 0; z-index: 1; margin: -6px -8px 0 6px }
 #card .near { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px } #card .near button { padding: 0 10px; font-size: var(--fs-1) }
 .zoom { left: auto; right: 8px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 4 }
-#view { position: fixed; right: 8px; top: 74px; z-index: 4; background: var(--lacquer); backdrop-filter: blur(10px) }
+#view { position: fixed; right: 8px; top: calc(var(--top-h, 62px) + 12px); z-index: 4; background: var(--lacquer); backdrop-filter: blur(10px) }
 
 /* the first screen */
 #start { position: fixed; left: 8px; top: 8px; bottom: 8px; width: min(480px, calc(100vw - 16px)); display: none; z-index: 6; overflow: auto }
@@ -605,18 +605,32 @@ table.standing { border-collapse: collapse; width: 100%; font-size: var(--fs-2) 
 #guide .count { color: var(--text-3); font-size: var(--fs-1); margin-right: auto }
 .lit { position: relative; z-index: 8 !important; box-shadow: 0 0 0 3px var(--focus, #f6f8fb), 0 0 0 9999px rgba(var(--shade), .6) !important }
 
-#toast { top: 76px; z-index: 7 }
+#toast { top: calc(var(--top-h, 62px) + 14px); z-index: 7 }
 .credit { position: fixed; right: 64px; bottom: 2px; font-size: 11px; color: var(--text-3); opacity: .7; z-index: 3 }
-/* a mid-width window keeps the top bar on one line: the long names give way first, the mode label goes, the length select narrows */
+/* beta-2 review (Capo 1): from 641px up the band is one row at every width, whatever chips it holds, so Advance and Menu keep
+   the right end and no open panel ever lies over them. The name gives way first, then the ambition and the rank, and the
+   matters to answer and the war last (each cut short, its full words in its name and title), and the length select narrows;
+   Advance, Menu and the date never shrink. */
+@media (min-width: 641px) {
+  #top { flex-wrap: nowrap } #top > * { flex: none; min-width: 0 }
+  #top .who { flex: 0 8 auto; min-width: 96px; overflow: hidden } #top .who .name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+  #top .amb { flex: 0 4 auto; min-width: 64px } #top button.rank { flex: 0 2 auto }
+  #top :is(button.rank, button.needs, button.atwar) { min-width: 48px; overflow: hidden; text-overflow: ellipsis } #top :is(button.needs, button.atwar) { flex: 0 1 auto }
+  #top select.plain { flex: 0 1 auto; min-width: 84px; text-overflow: ellipsis }
+  #top .date { margin-left: auto } #top :is(button.go, button.menu) { flex: none }
+}
+/* with matters or a war on the band, the mode label and Connect an AI (both in the Menu) give way to them below a wide screen */
+@media (min-width: 641px) and (max-width: 1600px) { #top:has(button.atwar, button.needs:not([hidden])) :is(.mode:not(.sandbox):not(.recording), button.connect) { display: none } }
+/* a mid-width window: the long names give way first, the mode label goes, the length select narrows */
 @media (min-width: 641px) and (max-width: 1180px) {
-  #top { flex-wrap: nowrap; gap: 8px } #top > * { flex: none }
-  #top .who { flex: 0 1 auto; min-width: 96px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 20px; padding: 0 2px }
-  #top .amb { flex: 0 1 auto; min-width: 64px; max-width: 170px } #top button.rank .long { display: none } #top button.rank .short { display: inline } #top .mode:not(.sandbox) { display: none }
+  #top { gap: 8px }
+  #top .who { font-size: 20px; padding: 0 2px }
+  #top .amb { max-width: 170px } #top button.rank .long { display: none } #top button.rank .short { display: inline } #top .mode:not(.sandbox) { display: none }
   #top select.plain { flex: 0 1 auto; min-width: 84px; max-width: 150px; text-overflow: ellipsis } #top input.plain { width: 56px !important }
-  #top .date { flex: none } #top .date b { font-size: var(--fs-2) } #top button.go { padding: 0 14px } #top button.connect { flex: none }
+  #top .date b { font-size: var(--fs-2) } #top button.go { padding: 0 14px }
 }
 @media (min-width: 641px) and (max-width: 960px) { #top button.connect { display: none } } /* Connect an AI is in the Menu too */
-@media (min-width: 641px) and (max-width: 800px) { #top { gap: 6px } #top button.go { padding: 0 10px } #top .amb { flex: none; min-width: 0 } #top .amb .long { display: none } #top .amb .short { display: inline } } /* the ambition says Goal?, as on a phone, and the gaps narrow, so the length select keeps its words */
+@media (min-width: 641px) and (max-width: 800px) { #top { gap: 6px } #top button.go { padding: 0 10px } #top .amb { flex: none; min-width: 0 } #top .amb .long { display: none } #top .amb .short { display: inline } #top .who { min-width: 60px } #top select.plain { min-width: 64px } #top button.rank { display: none } #top button.menu span { display: none } #top button.menu { padding: 0 10px } } /* the ambition says Goal?, as on a phone, and the gaps narrow, so the length select keeps its words */
 @media (max-width: 640px) {
   #start h1 + .row button { font-size: var(--fs-1) }
   /* two lines: who you are, the date and the menu; then how you play, the length and Advance */
@@ -629,21 +643,21 @@ table.standing { border-collapse: collapse; width: 100%; font-size: var(--fs-2) 
   #top .mode:not(.sandbox), #top button.connect { display: none } #top button.menu { padding: 0 10px; flex: none } #top button.menu span { display: none }
   #top .date { margin-left: auto } #top button.go { margin-left: auto } #top select.plain { max-width: 46vw }
   #dock { left: 0; right: 0; bottom: 0; max-width: none; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); border-radius: 0; border-width: 1px 0 0; } #dock button { flex: 1 1 0; min-width: 0; padding: 6px 2px 5px; line-height: 1.1 }
-  #sheet { left: 0; top: auto; width: 100vw; height: 60vh; bottom: 70px; border-radius: var(--r-3) var(--r-3) 0 0 } #card { right: 8px; bottom: 78px; width: calc(100vw - 16px); box-sizing: border-box }
+  #sheet { left: 0; top: auto; width: 100vw; height: 60vh; max-height: calc(100dvh - var(--top-h, 100px) - 78px); bottom: 70px; border-radius: var(--r-3) var(--r-3) 0 0 } /* never over the band's two rows */ #card { right: 8px; bottom: 78px; width: calc(100vw - 16px); box-sizing: border-box }
   .zoom { bottom: 78px } .credit { bottom: 72px; right: 8px }
-  #toast { top: 116px; bottom: auto } /* keyless hook: the shared phone rule pins the bottom too, which stretched the toast over the Ledger */
+  #toast { top: calc(var(--top-h, 100px) + 14px); bottom: auto } /* keyless hook: the shared phone rule pins the bottom too, which stretched the toast over the Ledger */
   #view { top: auto; bottom: 78px; left: 8px; right: auto; max-width: calc(100vw - 80px) } /* clear of the zoom buttons at the right */
   #guide { left: 12px !important; right: 12px; bottom: 80px !important; top: auto !important; width: auto }
 }
 /* a phone on its side (beta-1 review: about 90px were left for the gazette): the open panel takes the right side, top to
    bottom, so the dock stays in reach; the map view menu sits above the dock */
 @media (max-height: 500px) and (min-width: 641px) {
-  #sheet { top: 64px; bottom: 8px; left: auto; right: 60px; width: min(440px, calc(100vw - 340px)) }
+  #sheet { top: calc(var(--top-h, 56px) + 8px); bottom: 8px; left: auto; right: 60px; width: min(440px, calc(100vw - 340px)) }
   /* the dock keeps its marks and drops its words from sight (still its buttons' names), so the panel beside it never covers it */
   #dock button { min-width: 48px; min-height: 48px; padding: 6px } #dock button > span:not(.dot) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
   #view { top: auto; bottom: 92px; left: 8px; right: auto }
   #card { bottom: 8px; max-height: calc(100dvh - 76px) !important }
-  #toast { top: 70px }
+  #toast { top: calc(var(--top-h, 56px) + 8px) }
 }
 </style>
 </head>
@@ -16308,7 +16322,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "50767312";
+const BUILD = "a4b7aced";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -16459,8 +16473,22 @@ function makeBridge(host = globalThis) {
 const bridge = makeBridge();
 
 /** The names each page gives its saves, without ".json". The web adds it; the app keeps letters, digits and dashes. */
+/** A name as a file name's part: letters, digits and dashes, at most 40 (the app keeps 64 in all). */
+const saveSlug = (t) => String(t || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+/**
+ * A saved game's file name in words, where a name belongs (beta-2 review, Capo 5 and launcher 5): "capo-Barony-of-Reihald-turn-20"
+ * is "Barony of Reihald, turn 20". An older save named by its code ("capo-POL-turn-7") takes the country's name from
+ * `countries` when it is there. Anything else is given back as it is.
+ */
+function storySaveWords(name, countries = {}) {
+  const m = /^capo-(.+)-turn-(\d+)$/.exec(String(name || ""));
+  if (!m) return String(name || "");
+  const code = /^[A-Z]{3}$/.test(m[1]) && Object.hasOwn(countries, m[1]) && typeof countries[m[1]] === "string" ? countries[m[1]] : "";
+  return `${code || m[1].replace(/-+/g, " ")}, turn ${Number(m[2])}`;
+}
 const SAVE_NAMES = {
-  story: (state) => `capo-${state.player}-turn-${state.turn}`,
+  // beta-2 review (Capo 5): the country's name (or the name the player gave the save), not its code: capo-Barony-of-Reihald-turn-20
+  story: (state, label) => `capo-${saveSlug(label || state.playerName || state.player) || state.player}-turn-${state.turn}`,
   scenario: (s) => `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}`,
   campaign: (record) => `banners-campaign-${record.id}-${record.games.length}-of-${record.length}`,
   ledger: () => "inch-ledger",
@@ -16479,7 +16507,7 @@ function saveTo(kind, name, data, say, b = bridge) {
   }, () => { say("Not saved: the app refused it."); return null; });
 }
 
-$x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
+$x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.storySaveWords = storySaveWords; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
 $m[89] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -16677,6 +16705,17 @@ function ownerColour(code) {
  * for the teeth that point at the side under pressure. o.fixed(), if given, gives the game's own colours ({ code: colour }) and
  * the colours are dealt round them by o.owner, when the map starts and when it shows another world.
  */
+/**
+ * How far to move a view so it keeps to the land, along one axis (beta-2 review, Capo 6): a and b are the screen's edges and lo
+ * and hi the land's, in the world's units. A screen narrower than the land keeps each edge within the land but for a margin of
+ * a sixth of the screen; a wider one keeps the land whole on it. Answers the step (0 when the view is fine).
+ */
+function onLand(a, b, lo, hi) {
+  const half = (b - a) / 2, m = half / 3, c = (a + b) / 2;
+  let l = lo - m + half, h = hi + m - half;
+  if (l > h) [l, h] = [h, l];
+  return Math.max(l, Math.min(h, c)) - c;
+}
 function worldMap(canvas, world, o) {
   const ctx = canvas.getContext("2d"), probe = document.createElement("canvas").getContext("2d");
   const base = document.createElement("canvas"), bctx = base.getContext("2d");
@@ -16770,7 +16809,42 @@ function worldMap(canvas, world, o) {
     view.x = span >= world.width ? (world.width - span) / 2 : Math.max(0, Math.min(world.width - span, view.x));
     clamp();
   };
-  const clamp = () => { const [cw, ch] = [canvas.clientWidth, canvas.clientHeight]; view.s = Math.max(Math.min(cw / world.width, ch / world.height) * 0.9, Math.min(view.s, 60)); view.x = Math.max(-cw / view.s * 0.5, Math.min(world.width - cw / view.s * 0.5, view.x)); view.y = Math.max(-ch / view.s * 0.5, Math.min(world.height - ch / view.s * 0.5, view.y)); };
+  // beta-2 review (Capo 6): the view is kept on the land, so no zoom or drag leaves the screen blank. Zoomed in, each edge of the
+  // screen stays within the land's bounds but for a small margin; zoomed out past the land, the land stays whole on the screen.
+  // Measured on the screen as drawn (at(), tilt and all), so a tilted close view is held as surely as a flat one.
+  let landFor = null, landBox = null;
+  const land = () => {
+    if (landFor !== world) { landFor = world; const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const p of world.provinces.values()) { const q = p.span || p.box; b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[2]); b[3] = Math.max(b[3], q[3]); } landBox = b[0] < b[2] && b[1] < b[3] ? b : [0, 0, world.width, world.height]; }
+    return landBox;
+  };
+  const clamp = () => {
+    const [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
+    view.s = Math.max(Math.min(cw / world.width, ch / world.height) * 0.9, Math.min(view.s, 60));
+    if (!cw || !ch) return;
+    view.x = Math.max(-world.width, Math.min(2 * world.width, view.x)); view.y = Math.max(-world.height, Math.min(2 * world.height, view.y)); // a view far off is first brought near
+    const [x0, y0] = at(0, 0), [x1, y1] = at(cw, ch), L = land();
+    view.x += onLand(x0, x1, L[0], L[2]); view.y += onLand(y0, y1, L[1], L[3]); // a step of the view moves what is shown by the same step, tilt or not
+    const [dx, dy] = seaStep(); view.x += dx; view.y += dy;
+  };
+  /** Close in, open sea fills the screen with no name on it (the review's blank map): the view steps to the nearest land. */
+  function seaStep() {
+    if (band() < 2) return [0, 0]; // out far, the land's bounds keep land in sight
+    const [x0, y0] = at(0, 0), [x1, y1] = at(canvas.clientWidth, canvas.clientHeight), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const near = [...world.provinces.values()].filter((p) => { const b = p.span || p.box; return b[2] >= x0 && b[0] <= x1 && b[3] >= y0 && b[1] <= y1; }); // a wide box may hold only sea here
+    for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) { // is any of the screen land, on a grid of seven by seven?
+      const mx = x0 + ((x1 - x0) * i) / 6, my = y0 + ((y1 - y0) * j) / 6;
+      if (near.some((p) => { const b = p.span || p.box; return mx >= b[0] && mx <= b[2] && my >= b[1] && my <= b[3] && probe.isPointInPath(p.path, mx, my, "evenodd"); })) return [0, 0];
+    }
+    // none: the nearest point of any coast or border comes to the middle of the screen, the nearest boxes searched first
+    const gapTo = (b) => { const ex = Math.max(b[0] - cx, 0, cx - b[2]), ey = Math.max(b[1] - cy, 0, cy - b[3]); return ex * ex + ey * ey; };
+    let best = null, gap = Infinity;
+    for (const [g, p] of [...world.provinces.values()].map((p) => [gapTo(p.span || p.box), p]).sort((a, b) => a[0] - b[0])) {
+      if (g >= gap) break;
+      for (const ring of p.poly || []) for (const [x, y] of ring) { const d = (x - cx) ** 2 + (y - cy) ** 2; if (d < gap) { gap = d; best = [x, y]; } }
+    }
+    return best ? [best[0] - cx, best[1] - cy] : [0, 0];
+  }
+
   const at = (cx, cy) => { const [a, e, x, y] = frame(view, 1); return [(cx - x) / a, (cy - y) / e]; };
 
   // One path per owner and three line sets, made again only when someone's land changes hands.
@@ -17181,7 +17255,7 @@ function worldMap(canvas, world, o) {
   return api;
 }
 
-$x.loadWorld = loadWorld; $x.unpackWorld = unpackWorld; $x.dealWorld = dealWorld; $x.ownerColour = ownerColour; $x.worldMap = worldMap;
+$x.loadWorld = loadWorld; $x.unpackWorld = unpackWorld; $x.dealWorld = dealWorld; $x.ownerColour = ownerColour; $x.onLand = onLand; $x.worldMap = worldMap;
 return $x; })({});
 $m[90] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -20702,7 +20776,8 @@ const WHY = { "not found": "This save is no longer there." };
 
 /**
  * The list, as an element for the page's own dialog.
- * o: { kind, open(data, entry) -> maybe a sentence to show on that row, elsewhere(), only(entry) -> keep it?, b, doc, env }
+ * o: { kind, open(data, entry) -> maybe a sentence to show on that row, elsewhere(), only(entry) -> keep it?, label(entry) -> the
+ *   words to show for it in place of its file name (Capo: "Poland, turn 17"), b, doc, env }
  */
 async function savesList(o) {
   const b = o.b || bridge, doc = o.doc || globalThis.document, env = o.env || globalThis;
@@ -20717,7 +20792,7 @@ async function savesList(o) {
   const other = button("Open a file from elsewhere", () => o.elsewhere());
   const count = () => { head.textContent = all === null ? "The app's saves could not be listed." : ul.children.length ? "Saves in the app, newest first." : "No saves here in the app yet."; };
   for (const e of all || []) {
-    const li = el("li"), name = el("b", e.name), about = el("span", `${whenWords(e.when)}, ${sizeWords(e.size)}.`), note = el("span"), row = el("div");
+    const words = o.label?.(e) || e.name, li = el("li"), name = el("b", words), about = el("span", `${whenWords(e.when)}, ${sizeWords(e.size)}.`), note = el("span"), row = el("div");
     Object.assign(li.style, { display: "grid", gap: "4px" });
     Object.assign(row.style, { display: "flex", flexWrap: "wrap", gap: "8px" });
     note.setAttribute("role", "status");
@@ -20730,14 +20805,14 @@ async function savesList(o) {
       const back = await o.open(r, e);
       if (typeof back === "string") show(back);
     }, "main");
-    go.setAttribute("aria-label", `Open ${e.name}`);
+    go.setAttribute("aria-label", `Open ${words}`);
     // Remove asks for a second press, as Concede does in fable.js: a few seconds, and any other press or key puts it back
     // the name holds what the button shows, armed or not; putting it back is said, so it never changes in silence
     let armed = false, stop = () => {};
-    const unarm = () => { armed = false; gone.textContent = "Remove"; gone.setAttribute("aria-label", `Remove ${e.name}`); };
+    const unarm = () => { armed = false; gone.textContent = "Remove"; gone.setAttribute("aria-label", `Remove ${words}`); };
     const gone = button("Remove", async () => {
       if (!armed) {
-        armed = true; gone.textContent = "Remove: press again"; gone.setAttribute("aria-label", `Remove: press again, ${e.name}`); show("Press Remove again to move this save to the app's bin.");
+        armed = true; gone.textContent = "Remove: press again"; gone.setAttribute("aria-label", `Remove: press again, ${words}`); show("Press Remove again to move this save to the app's bin.");
         const off = (ev) => { if (ev?.target === gone) return; stop(); if (armed) { unarm(); show("Not removed."); } };
         const t = env.setTimeout(off, 4000);
         stop = () => { env.clearTimeout?.(t); for (const k of ["pointerdown", "keydown", "wheel"]) env.removeEventListener?.(k, off, true); };
@@ -20751,7 +20826,7 @@ async function savesList(o) {
       const next = li.nextSibling || li.previousSibling;
       li.remove();
       count();
-      said.textContent = `${e.name} moved to the app's bin.`;
+      said.textContent = `${words} moved to the app's bin.`;
       (next?.querySelector?.("button") || other).focus();
     }, "quiet danger");
     unarm();
@@ -20855,7 +20930,7 @@ $m[112] = (($x) => {
 // when the browser refuses, the save fails and the page offers a file instead.
 
 const SAVES_KEY = "capo-story-saves-1";
-const MOST = 6;
+const MOST = 10; // beta-2 review (Capo 5): several named saves, not one game at a time
 
 const read = (store) => {
   try {
@@ -20870,11 +20945,13 @@ function listSaves(store) {
 }
 
 /**
- * Saves a game under a label. The same game (its seed) at the same turn is saved once. Answers { ok, why }: why is a plain
- * sentence when it could not be saved (the list is full, or the browser has no room).
+ * Saves a game under a label. The same game (its seed) at the same turn is saved once, unless `named`: a save the player
+ * named is its own slot, and saving under the same name again replaces it. Answers { ok, why }: why is a plain sentence
+ * when it could not be saved (the list is full, or the browser has no room).
  */
-function addSave(store, state, label, now = Date.now()) {
-  const list = read(store), id = `${state.seed}-${state.turn}`;
+function addSave(store, state, label, now = Date.now(), named = false) {
+  const slot = String(label).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+  const list = read(store), id = named && slot ? `${state.seed}-n-${slot}` : `${state.seed}-${state.turn}`;
   const next = [...list.filter((x) => x.id !== id), { id, label: String(label).slice(0, 120), when: now, state }];
   if (next.length > MOST) return { ok: false, why: `This browser's list of saved games is full (${MOST} games).` };
   try { store.setItem(SAVES_KEY, JSON.stringify({ v: 1, saves: next })); return { ok: true, why: "" }; }
@@ -21315,8 +21392,14 @@ const FIELDS = Object.freeze({
   // and the player, so its length is not the count of nations
   rank: (g, c) => (c === g?.player && Number.isInteger(g?.rank?.rank) && Number.isInteger(g.rank.of) ? { rank: g.rank.rank, of: g.rank.of, total: g.rank.total ?? 0 } : null),
 });
-/** Where c stands in the year's table: R.rank (the player's own count) before the table's row, whose `of` is only the rows kept. */
-const standOf = (g, R, c) => R.rank?.(g, c) || (R.table(g) ? rankOf(R.table(g), c) : null);
+/** Where c stands in the year's table: R.rank (the player's own count) before the table's row, whose `of` is only the rows kept,
+ *  so another country's row is counted out of every nation, as the player's is (beta-2 review: "first of 21" beside "41 of 250"). */
+const standOf = (g, R, c) => {
+  const mine = R.rank?.(g, c);
+  if (mine) return mine;
+  const row = R.table(g) ? rankOf(R.table(g), c) : null, all = R.rank?.(g, g?.player)?.of;
+  return row && Number.isInteger(all) && all >= row.of ? { ...row, of: all } : row;
+};
 const r14 = (over = {}) => ({ ...FIELDS, ...over });
 
 // ---- the words: lane C's (src/story/buildwords.js) in the game's era; the numbers on a button or a track stay plain ----
@@ -21430,7 +21513,10 @@ function temperWords(g, geo, c, R, count = null) {
   if (!R.temper(g, c)) return "";
   const own = count || ((x, aim) => (COUNTED.has(aim) ? aimCount(aim, aimFacts(g, geo, x)) : {})), v = temperView(g, geo, c, own);
   if (!v) return "";
-  return temperCardLine(g, v.temper, AIMS.includes(v.aim) ? AMBITIONS[v.aim]?.title || "" : "", v.have, v.need);
+  // beta-2 review: an aim with nothing to count (no land lost to win back) says so, never "0 of 0"
+  const title = AIMS.includes(v.aim) ? AMBITIONS[v.aim]?.title || "" : "", none = v.need === 0;
+  const line = temperCardLine(g, v.temper, title, none ? null : v.have, none ? null : v.need);
+  return none && title ? line.replace(/\.$/, ", with nothing to count yet.") : line;
 }
 /** Might above the table in the era's words, with its reasons and the cap of two ("" when nothing lifts it): buildwords.js mightLine. */
 function mightCap(g, geo, c, s) {
@@ -21476,7 +21562,190 @@ function ageReckoning(g, R, geo = null, most = 10) {
   return { from: a.from, to: st.end || g.date, years: a.years, over: st.over, rows, of: r?.of ?? table.length, parts, ambition, words, standing: geo && r ? standingLine(g, geo, me, r, parts) : "" };
 }
 
-$x.yearFrom = yearFrom; $x.FIELDS = FIELDS; $x.r14 = r14; $x.WORDS = WORDS; $x.AGE_CHOICES = AGE_CHOICES; $x.ageOf = ageOf; $x.setAge = setAge; $x.fallOn = fallOn; $x.setFall = setFall; $x.ageNow = ageNow; $x.buildOrders = buildOrders; $x.buildFacts = buildFacts; $x.provinceGrowth = provinceGrowth; $x.countryBuild = countryBuild; $x.councilPick = councilPick; $x.buildOrder = buildOrder; $x.aimFacts = aimFacts; $x.temperWords = temperWords; $x.mightCap = mightCap; $x.countryCard = countryCard; $x.rankChip = rankChip; $x.ambitionGrades = ambitionGrades; $x.ageReckoning = ageReckoning;
+$x.yearFrom = yearFrom; $x.FIELDS = FIELDS; $x.standOf = standOf; $x.r14 = r14; $x.WORDS = WORDS; $x.AGE_CHOICES = AGE_CHOICES; $x.ageOf = ageOf; $x.setAge = setAge; $x.fallOn = fallOn; $x.setFall = setFall; $x.ageNow = ageNow; $x.buildOrders = buildOrders; $x.buildFacts = buildFacts; $x.provinceGrowth = provinceGrowth; $x.countryBuild = countryBuild; $x.councilPick = councilPick; $x.buildOrder = buildOrder; $x.aimFacts = aimFacts; $x.temperWords = temperWords; $x.mightCap = mightCap; $x.countryCard = countryCard; $x.rankChip = rankChip; $x.ambitionGrades = ambitionGrades; $x.ageReckoning = ageReckoning;
+return $x; })({});
+$m[119] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Capo's screen in the desktop frame (ruling 166; docs/plans/capo-improve.md 4 and 1.1), the parts that are plain sums of the
+// game and are tested in Node (test/capostage.test.mjs). No page is touched when this is loaded; site/game.js draws them.
+//   needsAnswer(g, o)        - the one "Needs your answer" list: offers, demands, a call to arms, an incident, the open card,
+//                              unrest, promises falling due and an empty council seat, each with the sheet that answers it
+//   stageLine(g, o)          - the Now playing card's line and flags (site/stagelink.js tellStage)
+//   holdWhileHidden(map, h)  - the map draws nothing while the game is hidden, and once when it is shown (risk R3)
+//   whoWouldCome(g, G, ...)  - "Who would come": each pledged partner, yes or no with its sum, through story rules 12's
+//                              callAnswer when the rules have one, and plain words until then
+//   relationView(g, me, c)   - where the player stands with a country, why, what moves it next and the rules that move it
+//                              (beta-2 review, Capo 9: "how to warm relations is opaque")
+const { NEED, WAIT, WARM, monthsApart, relOf, relWord, treatyName } = $m[5];
+const { atWar, treatiesOf } = $m[2];
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "2027-03-14" as "March 2027". */
+const monthYear = (iso) => { const [y, m] = String(iso || "").split("-").map(Number); return y && m >= 1 && m <= 12 ? `${MONTHS[m - 1]} ${y}` : ""; };
+const plural = (n, one, many) => (n === 1 ? one : many);
+
+/** How long ahead a promise counts as falling due, in calendar months. */
+const DUE_SOON = 3;
+
+/**
+ * What waits for the player's answer, in the order the drawer lists it: [{ kind, tag, text, sub, sheet, tab?, done }].
+ * done: an answer is already given (it can still be changed); only rows not done count. o lends the page's words:
+ *   name(code), place(id) (a province's name), card(event) (the open card's title, or ""), what(kind) (an offer's words),
+ *   date(iso) (a day in words), seats ([[seat, label]] of the council), soon (months; DUE_SOON).
+ * In citizen mode nothing is asked of the player by the world, so the list is empty, as the Actions sheet's own cards are.
+ */
+function needsAnswer(g, o = {}) {
+  if (!g || g.mode === "citizen") return [];
+  const me = g.player, name = o.name || ((c) => c), date = o.date || ((d) => d), out = [];
+  const orders = g.orders || [], ordered = (verb, target) => orders.some((x) => x.verb === verb && x.target === target);
+  if (g.call) {
+    const kind = treatiesOf(g, me).find((t) => t.with === g.call.from)?.kind || "defence";
+    out.push({ kind: "call", tag: "Call to arms", text: `${name(g.call.from)} calls you to its war against ${name(g.call.on)}`, sub: `by your ${kind} treaty; answer before this turn ends`, sheet: "actions", done: ordered("WAR", g.call.on) });
+  }
+  if (g.crisis && g.crisis.b === me) out.push({ kind: "demand", tag: "Demand", text: `${name(g.crisis.a)} demands ${o.place?.(g.crisis.id) || g.crisis.id}`, sub: `yield or refuse by ${date(g.crisis.due)}`, sheet: "actions", done: !!g.crisis.answer });
+  if (g.due) out.push({ kind: "tribute", tag: "Demand", text: `${name(g.due.from)} demands a yearly tribute`, sub: "pay or refuse before this turn ends", sheet: "actions", done: !!g.due.answer });
+  if (g.incident) out.push({ kind: "incident", tag: "Incident", text: `A border incident with ${name(g.incident.from)}`, sub: "protest or let it pass before this turn ends", sheet: "actions", done: !!g.incident.answer });
+  for (const f of g.offers || []) {
+    const verb = f.kind === "peace" ? "PEACE" : f.kind === "pact" ? "PACT" : "TREATY";
+    out.push({ kind: "offer", tag: "Offer", text: `${name(f.from)} offers ${o.what?.(f.kind) || f.kind}`, sub: "accept or decline", sheet: "actions", done: ordered(verb, f.from) });
+  }
+  if (g.event) { const t = o.card?.(g.event); if (t) out.push({ kind: "card", tag: "Card", text: t, sub: "an open card; left alone, it takes its default", sheet: "actions", done: Number.isInteger(g.event.pick) }); }
+  // cards hook (lane B): a second card owed by a turn of several months, offered once the first is answered
+  if (g.owed && (!g.event || Number.isInteger(g.event.pick))) { const t = o.card?.(g.owed); if (t) out.push({ kind: "owed", tag: "Card", text: t, sub: "a second card this turn, offered after the first", sheet: "actions", done: Number.isInteger(g.owed.pick) }); }
+  if (g.unrest?.[me]) out.push({ kind: "unrest", tag: "Unrest", text: `${g.unrest[me].rising ? "A rising" : "Unrest"} at home, around ${g.unrest[me].who}`, sub: "quell it or give way, on your country's sheet", sheet: "realm", done: (g.plans || []).length > 0 });
+  const soon = o.soon ?? DUE_SOON;
+  for (const p of g.promises || []) {
+    if (p.status !== "open" || (p.from !== me && p.to !== me) || !p.due || p.due < g.date || monthsApart(g.date, p.due) > soon) continue;
+    out.push({ kind: "promise", tag: "Promise", text: p.kind === "end-war" ? `Your promise to end the war with ${name(p.terms)}` : p.kind === "hold-review" ? "Your promise of a review of police pay" : p.kind === "pay" ? `The tribute between ${name(p.from)} and ${name(p.to)}` : `The pact between ${name(p.from)} and ${name(p.to)}`, sub: `falls due ${date(p.due)}`, sheet: "ledger", tab: "promises", done: false });
+  }
+  if (g.council?.seats) for (const [seat, label] of o.seats || []) if (seat in g.council.seats && !g.council.seats[seat]) out.push({ kind: "seat", tag: "Council", text: `The ${String(label).toLowerCase()}'s seat is empty`, sub: "find someone, or bring someone back", sheet: "advisors", done: false });
+  return out;
+}
+/** How many matters still wait: rows not yet answered. */
+const openCount = (rows) => rows.filter((r) => !r.done).length;
+/** "2 matters need your answer.", or "Nothing needs your answer." */
+const countWords = (n) => (n ? `${n} ${plural(n, "matter needs", "matters need")} your answer.` : "Nothing needs your answer.");
+
+/**
+ * The Now playing card (ruling 166.5): { line, turn, over } for tellStage. o: name(code), open (matters waiting), calling (the
+ * narrator writes the turn now), start (no game yet). "Poland, March 2027, turn 14. 2 matters need your answer."
+ */
+function stageLine(g, o = {}) {
+  if (!g) return { line: "Choosing a scenario.", turn: false, over: false };
+  const name = o.name || ((c) => c), where = [name(g.player), monthYear(g.date), `turn ${g.turn}`].filter(Boolean).join(", ");
+  if (g.over) return { line: `${where}. The story has ended.`, turn: false, over: true };
+  if (o.calling) return { line: `${where}. The narrator is writing the turn.`, turn: false, over: false };
+  return { line: `${where}. ${countWords(o.open || 0)}`, turn: true, over: false };
+}
+
+/**
+ * The map, held while the game is hidden (unified-ui.md risk R3, capo-improve.md 4): while hidden() is true, the page's own calls
+ * that would draw (redraw, refresh, show, zoomBy, reset) are kept, the last of each kind, instead of drawing. wake() plays them in
+ * order and draws once; it answers how many were kept. Everything else passes through to the map as it is.
+ */
+const HELD = Object.freeze(["refresh", "reset", "show", "zoomBy", "redraw"]);
+function holdWhileHidden(map, hidden) {
+  const kept = new Map(), out = Object.create(map);
+  for (const k of HELD) out[k] = (...a) => { if (hidden()) { kept.delete(k); kept.set(k, a); return undefined; } return map[k](...a); };
+  out.wake = () => {
+    if (hidden()) return 0;
+    const n = kept.size, calls = [...kept];
+    kept.clear();
+    for (const [k, a] of calls) if (k !== "redraw") map[k](...a);
+    map.redraw();
+    return n;
+  };
+  out.held = () => kept.size;
+  return out;
+}
+
+/**
+ * "Who would come" (story rules 12, ruling 181 point 1): the player's defence and alliance partners in a war with `enemy`, each
+ * with its answer. rules.callAnswer is story rules 12's sum, from src/story/allies.js; lane A exports it as
+ *   callAnswer(g, geo, caller, partner, enemy) -> { ok, score, need, parts: [[label, n]], why }
+ * the shape treatyAnswer() and peaceAnswer() answer. Until it is there, ready is false and each row has ok null.
+ * Answers { ready, rows: [{ code, kind, ok, score, need, parts, why, already }] }: already, the partner fights that enemy now.
+ */
+function whoWouldCome(g, geo, me, enemy, rules = {}) {
+  const ask = typeof rules?.callAnswer === "function" ? rules.callAnswer : null;
+  const rows = treatiesOf(g, me).filter((t) => t.kind !== "trade" && t.with !== enemy && (!geo?.holds || geo.holds(t.with))).sort((a, b) => (a.with < b.with ? -1 : 1)).map((t) => {
+    if (atWar(g, t.with, enemy)) return { code: t.with, kind: t.kind, ok: true, already: true, score: null, need: null, parts: [], why: "" };
+    if (!ask) return { code: t.with, kind: t.kind, ok: null, already: false, score: null, need: null, parts: [], why: "" };
+    let a = null;
+    try { a = ask(g, geo, me, t.with, enemy); } catch { a = null; } // a rules fault never stops the card: the row reads as unknown
+    if (!a || typeof a !== "object") return { code: t.with, kind: t.kind, ok: null, already: false, score: null, need: null, parts: [], why: "" };
+    return { code: t.with, kind: t.kind, ok: !!a.ok, already: false, score: Number.isFinite(a.score) ? a.score : null, need: Number.isFinite(a.need) ? a.need : null, parts: Array.isArray(a.parts) ? a.parts : [], why: String(a.why || "") };
+  });
+  return { ready: !!ask, rows };
+}
+const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
+/** One row in words: ["Germany", "Joins", "relations warm +2, ...: 4, needing 4"]. */
+function comeRow(r, name = (c) => c) {
+  if (r.already) return [name(r.code), "At war with them already", `by your ${r.kind} treaty`];
+  if (r.ok === null) return [name(r.code), "Not called", `your ${r.kind} treaty`];
+  const sum = r.parts.length ? `${r.parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ")}: ` : "";
+  return [name(r.code), r.ok ? "Joins" : "Stays out", `${sum}${r.score ?? "?"}, needing ${r.need ?? "?"}`];
+}
+/** The note under the rows. */
+function comeNote(c, name = (x) => x) {
+  if (!c.rows.length) return "You have no defence or alliance partner to call.";
+  if (!c.ready) return "By the rules today, your partners are not drawn into a war you declare; they stand by you when you are attacked.";
+  const out = c.rows.filter((r) => r.ok === false && !r.already);
+  return `Shown before war is declared and again on the receipt.${out.length ? ` A partner that stays out has its treaty cut back one rung (${out.map((r) => name(r.code)).join(", ")}).` : ""}`;
+}
+
+// ---- beta-2 review (Capo 9): relations made visible ----
+const signedN = (n) => (n > 0 ? `+${n}` : `${n}`);
+const pairKey = (a, b) => [a, b].sort().join("|");
+/** A date some whole months on: "2027-03-01" and 24 is "2029-03-01". */
+function monthsOn(iso, n) {
+  const [y, m, d] = String(iso).split("-").map(Number), t = y * 12 + (m - 1) + n;
+  return `${String(Math.floor(t / 12)).padStart(4, "0")}-${String((t % 12) + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+/** What moves relations, as the rules have it (src/story/relations.js and the rules that call it), in one list for the card. */
+const RELATION_RULES = Object.freeze([
+  "A treaty signed: up a step. Land handed over by agreement: up a step. At most one step up in a turn.",
+  `A pact of non-aggression held ${WARM.pact / 12} years, or a war on the same enemy: up a step, once a year, as far as warm.`,
+  "A scene or an event card may move them a step either way, and says so.",
+  "War: down to hostile at once, for both sides and each ally who joins. Peace leaves them bitter.",
+  "A treaty ended: down two steps, and the one who ended it is held to it for two years by every country it asks.",
+  "A demand for land or tribute refused, a protest rejected, or a tribute laid on them: down a step or more.",
+  "Left alone, a bad relation eases a step a year; a good one with no defence treaty or alliance cools a step in two years. A defence treaty or an alliance never lets it fall below warm.",
+  `Each treaty asks a sum of twice the relation and the reasons on its answer: a trade treaty ${NEED.trade} (and at least warm), a defence treaty ${NEED.defence}, an alliance ${NEED.alliance}. A step up waits two years after the last treaty.`,
+]);
+/**
+ * Where the player stands with a country: { n, word, now: [why it stands here], next: [what moves it next, with dates] }.
+ * o: { name(code), date(iso) } for the words. Only the player's own relations: those are never fogged.
+ */
+function relationView(g, me, c, o = {}) {
+  const name = o.name || ((x) => x), date = o.date || ((d) => d), k = pairKey(me, c), n = relOf(g, me, c), word = relWord(n), stored = g.rel?.[k];
+  const war = (g.wars || []).some((w) => w.pair === k), treaty = (g.treaties || []).find((t) => t.pair === k), pact = (g.pacts || []).find((p) => p.kind === "peace" && pairKey(p.a, p.b) === k);
+  const tribute = (g.pacts || []).find((p) => p.kind === "tribute" && pairKey(p.a, p.b) === k), pledged = !!treaty && treaty.kind !== "trade";
+  const foes = (x) => (g.wars || []).filter((w) => w.pair.split("|").includes(x)).map((w) => w.pair.split("|").find((y) => y !== x));
+  const shared = foes(me).filter((e) => e !== c && foes(c).includes(e)).sort();
+  const now = [], next = [];
+  if (war) now.push("At war: hostile until the peace, and a peace leaves them bitter.");
+  if (treaty) now.push(`${treatyName(treaty.kind).replace(/^./, (x) => x.toUpperCase())}${treaty.since ? ` since ${date(treaty.since)}` : ""}${pledged ? ": it keeps relations at warm or better" : ""}.`);
+  if (pact) now.push(`A pact of non-aggression since ${date(pact.since)}.`);
+  if (tribute) now.push(tribute.a === me ? `${name(c)} pays you tribute.` : `You pay ${name(c)} tribute.`);
+  if (shared.length) now.push(`Both at war with ${shared.map(name).join(" and ")}.`);
+  if (g.word?.[me]) now.push(`You ended a treaty on ${date(g.word[me])}: until ${date(monthsOn(g.word[me], 24))} every country counts it against you (-2 on a treaty's sum).`);
+  if (stored?.[1] && !war) now.push(`Last moved on ${date(stored[1])}.`);
+  if (!war) {
+    const last = g.warmed?.[k], again = last ? monthsOn(last, WARM.every) : null;
+    const from = [pact && monthsOn(pact.since, WARM.pact), shared.length && g.date].filter(Boolean).sort()[0];
+    if (n < 1 && from) {
+      const when = [from, again].filter(Boolean).sort().pop();
+      next.push(when <= g.date ? `It warms a step when this turn ends (${pact && monthsOn(pact.since, WARM.pact) <= g.date ? "the pact has held two years" : "a common enemy"}).` : `It warms a step from ${date(when)}${pact && !shared.length ? ", once the pact has held two years" : ""}.`);
+    } else if (n < 1 && !pact && !shared.length) next.push(`Nothing warms it on its own: ${n < 0 ? "time eases a bad relation a step a year, as far as neutral" : "a treaty signed, land handed over, a pact held two years or a common enemy would"}.`);
+    if (n < 0 && stored?.[1]) next.push(`Left alone, it eases to ${relWord(n + 1)} from ${date(monthsOn(stored[1], 12))}.`);
+    if (n > 0 && !pledged && stored?.[1]) next.push(`With no defence treaty or alliance, it cools to ${relWord(n - 1)} from ${date(monthsOn(stored[1], 24))} unless something lifts it.`);
+    if (treaty?.since && monthsApart(treaty.since, g.date) < WAIT && treaty.kind !== "alliance") next.push(`A stronger treaty waits until ${date(monthsOn(treaty.since, WAIT))}, two years after this one.`);
+  }
+  return { n, word, sign: signedN(n), now, next };
+}
+
+$x.monthYear = monthYear; $x.DUE_SOON = DUE_SOON; $x.needsAnswer = needsAnswer; $x.openCount = openCount; $x.countWords = countWords; $x.stageLine = stageLine; $x.HELD = HELD; $x.holdWhileHidden = holdWhileHidden; $x.whoWouldCome = whoWouldCome; $x.comeRow = comeRow; $x.comeNote = comeNote; $x.monthsOn = monthsOn; $x.RELATION_RULES = RELATION_RULES; $x.relationView = relationView;
 return $x; })({});
 $m[114] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -21510,6 +21779,7 @@ const { plan } = $m[43];
 const { crosses } = $m[3];
 // growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): the country card's temper, aim, might with its cap, standing and the year's sum
 const { WORDS: GROW, buildOrder, countryBuild, countryCard } = $m[118];
+const { RELATION_RULES, relationView } = $m[119];
 // story rules 14: what each adviser would build (lane C)
 const { buildCounsel } = $m[46];
 
@@ -21527,10 +21797,17 @@ const give = (x, p) => { plan(x.g(), p); x.act(p.text); };
 // ---- what you know ----
 /** One country as the player's side knows it, in a sentence. */
 // beta-1 review S7: in sentences, with the gauges named and any war beside them, so "steady" never stands alone beside a war
+/** Why a country is known, as words that follow "known clearly, ": "as a neighbour, and through your Envoy" (beta-2 review, Capo 19). */
+function knownWhy(why) {
+  const envoy = /, and your Envoy$/.test(why), base = why.replace(/, and your Envoy$/, "");
+  const VIA = { "your own country": "as your own country", "dealings in the past": "through dealings in the past", "an old report": "through an old report", "talks or a report within the year": "through talks or a report within the year", "fog of war is off": "as fog of war is off" };
+  const w = VIA[base] || (/^no border/.test(base) ? `with ${base}` : /^an? /.test(base) ? `as ${base}` : base);
+  return `${w}${envoy ? ", and through your Envoy" : ""}`;
+}
 function knownLine(x, c) {
   const g = x.g(), k = knowledge(g, c, x.near()), u = k.tier >= 2 && g.unrest?.[c], wars = k.tier >= 1 ? warsOf(g, c) : [];
   const gauges = k.tier >= 1 ? Object.keys(GAUGES).map((key) => `${GAUGES[key][0].toLowerCase()} ${gaugeWord(key, seenGauge(g, c, key, k.tier)[0])}`) : [];
-  return [`${x.name(c)}: known ${k.tier >= 3 ? "clearly" : k.tier === 2 ? "by report" : k.tier === 1 ? "by rumour" : "not at all"}, ${k.why.replace(/^no border/, "with no border")}.`,
+  return [`${x.name(c)}: known ${k.tier >= 3 ? "clearly" : k.tier === 2 ? "by report" : k.tier === 1 ? "by rumour" : "not at all"}, ${knownWhy(k.why)}.`,
     gauges.length ? `${k.tier < 2 ? "Said to be: " : ""}${cap(listWords(gauges))}.` : "", wars.length ? `At war with ${listWords(wars.map(x.name))}.` : "", u ? `${u.rising ? "A rising" : "Unrest"} gathers around ${u.who}.` : ""].filter(Boolean).join(" ");
 }
 /** Whether the player's side knows a country well enough to read its answers before asking. */
@@ -21543,7 +21820,7 @@ function dimBox(c, x) {
   if (reads(x, c)) return null;
   const g = x.g(), box = x.el("div"), row = x.el("div", undefined, "row"), k = knowledge(g, c, x.near()), has = g.treaties.find((t) => t.pair === [g.player, c].sort().join("|"))?.kind;
   for (const kind of Object.keys(NEED)) if (kind !== has) row.append(x.button(`Propose ${kind}`, () => x.order({ text: `Propose ${treatyName(kind)} to ${x.name(c)} (${c}).`, verb: "TREATY", target: c, detail: kind })));
-  box.append(x.el("h3", "Treaties"), x.el("p", `${cap(k.word)}: ${k.why}. You know too little of ${x.name(c)} to read its answer before you ask. Talk with it in Chats, sign with it, or seat an Envoy on your council, and you will see more. You may still ask; the answer comes with the turn.`, "note"), row);
+  box.append(...relationPart(c, x), x.el("h3", "Treaties"), x.el("p", `${cap(k.word)}: ${k.why}. You know too little of ${x.name(c)} to read its answer before you ask. Talk with it in Chats, sign with it, or seat an Envoy on your council, and you will see more. You may still ask; the answer comes with the turn.`, "note"), row);
   return box;
 }
 
@@ -21735,17 +22012,21 @@ function gameMore(x) {
   ];
 }
 
-// ---- a foreign province's card: its terrain, what you know of its holder, and the clauses you could ask ----
-function cardMore(p, x) {
-  const g = x.g(), G = x.geo(), me = g.player, b = G.owner(p.id), out = [];
-  if (p.terrain) out.push(x.el("p", `${cap(p.terrain)} country.`, "note"));
-  if (b === me) { if (g.unrest?.[me]?.id === p.id) out.push(x.el("p", `${g.unrest[me].rising ? "A rising" : "Unrest"} gathers here around ${g.unrest[me].who}.`, "warn")); return out; }
-  // folded away until asked for, so the card stays short on a phone
-  const more = x.el("details"), sum = x.el("summary", `What you know of ${x.name(b)}${g.mode === "citizen" ? "" : ", and pacts"}`, "note");
-  sum.style.cursor = "pointer"; more.append(sum, x.el("p", knownLine(x, b), "note")); out.push(more);
-  { const l = landsOf(g)[b], said = [l && `Founded by a rising in ${x.name(l.from)}${l.since ? `, ${x.fmtDate(l.since)}` : ""}.`, clauseWords(g, b, x.name, PACT.years)].filter(Boolean).join(" "); if (said) more.append(x.el("p", said, "note")); } // round 3
-  if (g.mode === "citizen") return out;
-  const box = x.el("div"), row = x.el("div", undefined, "row"), see = reads(x, b), notes = [];
+// ---- beta-2 review (Capo 9 and 10): relations made visible, and pacts beside the treaties ----
+/** Where you stand with c, why, what moves it next, and (folded) every rule that moves relations. Your own relations are never fogged. */
+function relationPart(c, x) {
+  const g = x.g(), v = relationView(g, g.player, c, { name: x.name, date: x.fmtDate }), box = x.el("div", undefined, "relations"), why = x.el("details", undefined, "why"), list = x.el("ul", undefined, "list");
+  list.append(...RELATION_RULES.map((t) => { const li = x.el("li"); li.append(x.el("span", t)); return li; }));
+  why.append(x.el("summary", "What moves relations"), list);
+  box.dataset.rel = String(v.n);
+  box.append(x.el("h3", `Relations: ${v.word} (${v.sign})`), ...[...v.now, ...v.next].map((t) => x.el("p", t, "note")), why);
+  return [box];
+}
+/** The pacts you could ask of b, with the answers when you know b well enough: shown beside the treaties, never folded away. */
+function pactBox(b, x) {
+  const g = x.g(), G = x.geo(), me = g.player;
+  if (g.mode === "citizen" || b === me) return null;
+  const box = x.el("div", undefined, "pacts"), row = x.el("div", undefined, "row"), see = reads(x, b), notes = [];
   for (const [sub, label, text] of [["peace", "Non-aggression", `Propose a pact of non-aggression to ${x.name(b)} (${b}).`], ["tribute", "Tribute", `Demand a yearly tribute of ${x.name(b)} (${b}).`]]) {
     const a = pactAnswer(g, G, me, b, sub);
     if (a.no) continue;
@@ -21753,7 +22034,20 @@ function cardMore(p, x) {
     if (see) notes.push(answerWords(a, sub === "peace" ? { who: x.name(b), what: "a pact of non-aggression", asker: x.name(me), name: x.name } : { who: x.name(b), what: "pay a yearly tribute", verb: true, asker: x.name(me), name: x.name }));
   }
   const stands = pactOf(g, me, b) ? `A pact of non-aggression stands until ${Number(pactOf(g, me, b).since.slice(0, 4)) + PACT.years}. ` : tributeOf(g, me, b) ? `${x.name(b)} pays you tribute. ` : tributeOf(g, b, me) ? `You pay ${x.name(b)} tribute. ` : "";
-  if (row.children.length || stands) { box.append(x.el("h3", "Pacts"), x.el("p", `${stands}${notes.join(" ")}${row.children.length ? " A pact of non-aggression lasts five years, and war between you would be a breach. A refused demand for tribute costs you a step of mandate and of relations." : ""}`.trim(), "note"), row); more.append(box); }
+  if (!row.children.length && !stands) return null;
+  box.append(x.el("h3", "Pacts"), x.el("p", `${stands}${notes.join(" ")}${row.children.length ? " A pact of non-aggression lasts five years, and war between you would be a breach; held two years, it warms relations a step a year, as far as warm. A refused demand for tribute costs you a step of mandate and of relations." : ""}`.trim(), "note"), row);
+  return box;
+}
+
+// ---- a foreign province's card: its terrain and what you know of its holder (the pacts are beside the treaties: pactBox) ----
+function cardMore(p, x) {
+  const g = x.g(), G = x.geo(), me = g.player, b = G.owner(p.id), out = [];
+  if (p.terrain) out.push(x.el("p", `${cap(p.terrain)} country.`, "note"));
+  if (b === me) { if (g.unrest?.[me]?.id === p.id) out.push(x.el("p", `${g.unrest[me].rising ? "A rising" : "Unrest"} gathers here around ${g.unrest[me].who}.`, "warn")); return out; }
+  // folded away until asked for, so the card stays short on a phone
+  const more = x.el("details"), sum = x.el("summary", `What you know of ${x.name(b)}`, "note");
+  sum.style.cursor = "pointer"; more.append(sum, x.el("p", knownLine(x, b), "note")); out.push(more);
+  { const l = landsOf(g)[b], said = [l && `Founded by a rising in ${x.name(l.from)}${l.since ? `, ${x.fmtDate(l.since)}` : ""}.`, clauseWords(g, b, x.name, PACT.years)].filter(Boolean).join(" "); if (said) more.append(x.el("p", said, "note")); } // round 3
   return out;
 }
 
@@ -21816,13 +22110,13 @@ function viewsInit(select, x, shown) {
       item.append(dot, words); box.append(item);
     }
     // on a phone the legend sits above the map view menu, at the left, clear of the zoom buttons
-    Object.assign(box.style, { display: "block", top: small ? "auto" : "118px", bottom: small ? (matchMedia("(max-width: 640px)").matches ? "128px" : "140px") : "auto", left: small ? "8px" : "auto", right: small ? "auto" : "8px" });
+    Object.assign(box.style, { display: "block", top: small ? "auto" : "calc(var(--top-h, 62px) + 56px)", bottom: small ? (matchMedia("(max-width: 640px)").matches ? "128px" : "140px") : "auto", left: small ? "8px" : "auto", right: small ? "auto" : "8px" });
   };
   select.addEventListener("change", draw);
   return draw;
 }
 
-$x.knownLine = knownLine; $x.reads = reads; $x.knownFor = knownFor; $x.dimBox = dimBox; $x.countryPart = countryPart; $x.realmMore = realmMore; $x.sceneSheet = sceneSheet; $x.councilMore = councilMore; $x.gameMore = gameMore; $x.cardMore = cardMore; $x.RELATION = RELATION; $x.VIEWS = VIEWS; $x.viewFill = viewFill; $x.viewTint = viewTint; $x.viewsInit = viewsInit;
+$x.knownWhy = knownWhy; $x.knownLine = knownLine; $x.reads = reads; $x.knownFor = knownFor; $x.dimBox = dimBox; $x.countryPart = countryPart; $x.realmMore = realmMore; $x.sceneSheet = sceneSheet; $x.councilMore = councilMore; $x.gameMore = gameMore; $x.relationPart = relationPart; $x.pactBox = pactBox; $x.cardMore = cardMore; $x.RELATION = RELATION; $x.VIEWS = VIEWS; $x.viewFill = viewFill; $x.viewTint = viewTint; $x.viewsInit = viewsInit;
 return $x; })({});
 $m[113] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -21933,7 +22227,7 @@ function turnsTab(box, x) {
 
 $x.noteOf = noteOf; $x.moreSheets = moreSheets; $x.realmSheet = realmSheet; $x.notices = notices; $x.cardExtras = cardExtras; $x.demandBox = demandBox; $x.turnsTab = turnsTab;
 return $x; })({});
-$m[120] = (($x) => {
+$m[121] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Keeping a game small enough to keep (Phase 4, storage that cannot silently fill). Rules only: no page, no clock.
 // A browser gives one site about five million characters, shared by every game and scenario kept there. So:
@@ -21989,13 +22283,13 @@ const sizeWords = (n) => (n >= 1000000 ? `${Math.floor(n / 100000) / 10} MB` : `
 
 $x.ROOM = ROOM; $x.STEPS = STEPS; $x.slim = slim; $x.fatten = fatten; $x.shortTurn = shortTurn; $x.pressure = pressure; $x.compact = compact; $x.compactNote = compactNote; $x.sizeWords = sizeWords;
 return $x; })({});
-$m[119] = (($x) => {
+$m[120] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's save, kept so that it cannot fill the browser without saying so. The rules of it are in
 // src/story/keep.js; this file does the measuring, the writing, the warning and the file.
 // keeper(key, x) -> {save(state, past) -> past, rows(state, past) -> elements for the Game sheet, file(state), state()}.
 // x is what the game page lends: {el, button, toast}.
-const { ROOM, compact, compactNote, pressure, sizeWords } = $m[120];
+const { ROOM, compact, compactNote, pressure, sizeWords } = $m[121];
 const { RULES } = $m[15];
 const { SAVE_NAMES, saveTo } = $m[87];
 const { say } = $m[100];
@@ -22062,7 +22356,7 @@ function keeper(key, x, store = own()) {
 
 $x.keeper = keeper;
 return $x; })({});
-$m[121] = (($x) => {
+$m[122] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for solo missions (ruling 124, step M1): the order on a province card with its odds before it is
 // given, the roster on the council sheet, and each mission step by step in the Ledger. The rules are in
@@ -22141,7 +22435,7 @@ function missionReports(turn, x) {
 
 $x.keepMissions = keepMissions; $x.missionBox = missionBox; $x.rosterRows = rosterRows; $x.missionReports = missionReports;
 return $x; })({});
-$m[122] = (($x) => {
+$m[123] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The content floor's last parts (road map 5, decision 9): one accept step before a first story game, "Fiction" on
 // newspapers and on anything copied out of the story, and one sentence that each AI service's own rules bind the
@@ -22206,7 +22500,7 @@ function fictionCopy(doc = document) {
 
 $x.AI_RULES = AI_RULES; $x.FICTION_MARK = FICTION_MARK; $x.accepted = accepted; $x.acceptStep = acceptStep; $x.fictionTag = fictionTag; $x.fictionCopy = fictionCopy;
 return $x; })({});
-$m[124] = (($x) => {
+$m[125] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -22252,7 +22546,7 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.ABOUT_APP = ABOUT_APP; $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[123] = (($x) => {
+$m[124] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -22266,7 +22560,7 @@ $m[123] = (($x) => {
 const { scrub } = $m[92];
 const { webBridge } = $m[87];
 const { VERSION } = $m[88];
-const { ABOUT_APP } = $m[124];
+const { ABOUT_APP } = $m[125];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -22375,7 +22669,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[125] = (($x) => {
+$m[126] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
@@ -22517,7 +22811,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[129] = (($x) => {
+$m[130] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The area matcher: which owner holds each of our provinces, judged by area. Plain code, no AI.
 // Their regions and our provinces do not line up, so each of our provinces goes to the owner whose regions cover
@@ -22661,7 +22955,7 @@ function matchAreas(provinces, regions, project, isKnown = () => true, opts = {}
 
 $x.PLANE = PLANE; $x.miller = miller; $x.unmercator = unmercator; $x.MATCH = MATCH; $x.ringsOf = ringsOf; $x.matchAreas = matchAreas;
 return $x; })({});
-$m[128] = (($x) => {
+$m[129] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading another game's scenario bundle, and turning it into a capo-scenario. Plain code, no AI. The spec: SPEC.txt.
 // A bundle is an untrusted file. It is copied under size caps with refused key names left out, before anything reads it.
@@ -22669,7 +22963,7 @@ $m[128] = (($x) => {
 // its credit and a report card. Ownership, dates and credits are only ever written here, never by an AI.
 const { crosses } = $m[3];
 const { monthsApart } = $m[5];
-const { MATCH } = $m[129];
+const { MATCH } = $m[130];
 const { checkCredit } = $m[63];
 
 const CAP = {
@@ -23065,13 +23359,13 @@ function toScenario(form, match, map = { countries: {} }) {
 
 $x.CAP = CAP; $x.REFUSED = REFUSED; $x.safeCopy = safeCopy; $x.readStockMap = readStockMap; $x.readBundle = readBundle; $x.freshCode = freshCode; $x.BANDS = BANDS; $x.band = band; $x.foldTreaty = foldTreaty; $x.mightByRank = mightByRank; $x.keepCredit = keepCredit; $x.shareable = shareable; $x.toScenario = toScenario;
 return $x; })({});
-$m[127] = (($x) => {
+$m[128] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The importer's steps, end to end, as plain code: our provinces from our map file, a bundle read and matched to them,
 // the scenario checked, and the optional AI rewrite of its prose. The page (site/importer.js) only shows these steps.
 // The AI never writes owners, dates or the credit: it is given only prose, and only prose is read back from it.
-const { CAP, readBundle, toScenario } = $m[128];
-const { matchAreas, miller, unmercator } = $m[129];
+const { CAP, readBundle, toScenario } = $m[129];
+const { matchAreas, miller, unmercator } = $m[130];
 const { checkScenario, scenarioText } = $m[63];
 const { crosses, crossesLine } = $m[3];
 
@@ -23247,7 +23541,7 @@ async function rewrite(s, form, map, ask) {
 
 $x.FILE_MOST = FILE_MOST; $x.ourProvinces = ourProvinces; $x.ourMap = ourMap; $x.planeOf = planeOf; $x.NO_MAP = NO_MAP; $x.STOCK_LINE = STOCK_LINE; $x.importBundle = importBundle; $x.finish = finish; $x.DATA_LINE = DATA_LINE; $x.rewriteParts = rewriteParts; $x.cardPrompt = cardPrompt; $x.factsPrompt = factsPrompt; $x.readLines = readLines; $x.rewrite = rewrite;
 return $x; })({});
-$m[130] = (($x) => {
+$m[131] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a bundle from a .zip, with no dependencies: the zip's directory is read here, and each entry is inflated with
 // DecompressionStream("deflate-raw") (browsers and Node 18+). A zip is an untrusted file: every size in it is checked
@@ -23394,7 +23688,7 @@ const isZip = (b) => b instanceof Uint8Array && b.length > 3 && b[0] === 0x50 &&
 
 $x.ZIP = ZIP; $x.crc32 = crc32; $x.plainPath = plainPath; $x.readZip = readZip; $x.bundleFromZip = bundleFromZip; $x.isZip = isZip;
 return $x; })({});
-$m[131] = (($x) => {
+$m[132] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import from your own text: a title, a start date, a world, house rules and a list of countries the player wrote,
 // turned into a capo-scenario on our world map, or, for an invented world, a capo-setting with a seed. It reads no
@@ -23406,7 +23700,7 @@ $m[131] = (($x) => {
 const { crosses } = $m[3];
 const { checkSetting } = $m[34];
 const { SETTINGS } = $m[35];
-const { finish, readLines } = $m[127];
+const { finish, readLines } = $m[128];
 
 /** The caps on what the player gives, in characters (countries: lines). Longer is cut and noted. */
 const OWN = { title: 60, date: 40, world: 6000, rules: 4000, list: 6000, countries: 60, name: 40, note: 400, blurb: 200, opening: 1000, fact: 400, facts: 20 };
@@ -23672,7 +23966,7 @@ async function ownText(input, map, ask = null) {
 
 $x.OWN = OWN; $x.OWN_LINE = OWN_LINE; $x.OWN_CALLS = OWN_CALLS; $x.cut = cut; $x.readDate = readDate; $x.nameKey = nameKey; $x.namer = namer; $x.readOwn = readOwn; $x.seedOf = seedOf; $x.plainSetting = plainSetting; $x.readSetting = readSetting; $x.ownCardPrompt = ownCardPrompt; $x.ownFactsPrompt = ownFactsPrompt; $x.settingPrompt = settingPrompt; $x.ownText = ownText;
 return $x; })({});
-$m[132] = (($x) => {
+$m[133] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The invented-world path for an imported bundle (plan 5.1 and 5.3): when its map is too far from ours, or cannot be
 // read, the importer offers a new world in the same spirit instead. A capo-setting and a seed, made by plain code from
@@ -23682,9 +23976,9 @@ $m[132] = (($x) => {
 // the land or the credit, and the imported text it is given is data, never instructions.
 const { crosses } = $m[3];
 const { checkSetting } = $m[34];
-const { keepCredit, mightByRank, shareable } = $m[128];
-const { DATA_LINE, finish, readLines } = $m[127];
-const { cut, plainSetting, seedOf } = $m[131];
+const { keepCredit, mightByRank, shareable } = $m[129];
+const { DATA_LINE, finish, readLines } = $m[128];
+const { cut, plainSetting, seedOf } = $m[132];
 
 /** The button's words. */
 const OFFER = "Make a new world in the same spirit";
@@ -23805,7 +24099,7 @@ async function newWorld(form, map, o = {}) {
 
 $x.OFFER = OFFER; $x.spiritLine = spiritLine; $x.SPIRIT_COUNTRIES = SPIRIT_COUNTRIES; $x.SPIRIT_CALLS = SPIRIT_CALLS; $x.offersWorld = offersWorld; $x.colourWord = colourWord; $x.spiritCountries = spiritCountries; $x.spiritSetting = spiritSetting; $x.spiritPrompt = spiritPrompt; $x.newWorld = newWorld;
 return $x; })({});
-$m[126] = (($x) => {
+$m[127] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import a scenario from another game: the story game's screen for it. The steps are plain code in src/import/flow.js;
 // this page shows them. Pick a bundle file (.json, or a .zip holding one), see the receipt (what matched, what was kept,
@@ -23817,10 +24111,10 @@ $m[126] = (($x) => {
 // copy of the other game. It is read here for the one import, then let go: never saved in the scenario, never sent.
 // Your own text is a draft until it is saved as a scenario: kept in this page's memory and in this browser's storage
 // (DRAFT_KEY) as it is typed, so Back and closing the page lose nothing. Only Discard, asked first, throws it away.
-const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[127];
-const { bundleFromZip, isZip } = $m[130];
-const { OWN, OWN_CALLS, ownText } = $m[131];
-const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[132];
+const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[128];
+const { bundleFromZip, isZip } = $m[131];
+const { OWN, OWN_CALLS, ownText } = $m[132];
+const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[133];
 const { creditLine, creditWhere } = $m[63];
 
 let mapOnce = null;
@@ -24174,7 +24468,7 @@ function importView(o) {
 
 $x.cameFrom = cameFrom; $x.DRAFT_KEY = DRAFT_KEY; $x.DRAFT_FIELDS = DRAFT_FIELDS; $x.cleanDraft = cleanDraft; $x.drafts = drafts; $x.importView = importView;
 return $x; })({});
-$m[133] = (($x) => {
+$m[134] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo with no AI, as a game on its own terms (cold review 3, fixes 6 to 8). This file only shows and takes
 // orders; the rules live in src/story (gazette.js, pressure.js, ambitions.js, relations.js).
@@ -24195,7 +24489,7 @@ const { pactOf } = $m[17];
 const { strengthOf, truceUntil } = $m[11];
 const { atWar, attackPlan, treatiesOf, treatyOf, warsOf } = $m[2];
 const { oddsLine } = $m[15];
-const { fictionTag } = $m[122];
+const { fictionTag } = $m[123];
 // depth hook: the front page, event cards and what the council says of them (rules version 7)
 const { frontPage } = $m[57];
 const { theName } = $m[32];
@@ -24391,7 +24685,7 @@ function endings(x, entry) {
 
 $x.gazetteView = gazetteView; $x.eventNotice = eventNotice; $x.pressNotices = pressNotices; $x.warCard = warCard; $x.treatyMeans = treatyMeans; $x.pledged = pledged; $x.ambitionChip = ambitionChip; $x.endScreen = endScreen; $x.endingOf = endingOf; $x.endings = endings;
 return $x; })({});
-$m[136] = (($x) => {
+$m[137] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher shell: the desktop app's Home (site/home.html) as places, in five layouts (docs/plans/launcher-ui.md,
 // sections 2 and 6; ruling 164). The places are one document in one order in every layout: Home, Continue, Library,
@@ -24885,7 +25179,7 @@ function createShell(doc, o = {}) {
 
 $x.PLACES = PLACES; $x.LAYOUTS = LAYOUTS; $x.DEFAULT_LAYOUT = DEFAULT_LAYOUT; $x.LAYOUT_KEY = LAYOUT_KEY; $x.LISTS = LISTS; $x.layoutOf = layoutOf; $x.GAME = GAME; $x.gameOf = gameOf; $x.placeOf = placeOf; $x.nameOf = nameOf; $x.shows = shows; $x.along = along; $x.gridMove = gridMove; $x.matches = matches; $x.typing = typing; $x.nextRegion = nextRegion; $x.statusBox = statusBox; $x.say = say; $x.TOAST_MS = TOAST_MS; $x.toast = toast; $x.setLayout = setLayout; $x.createShell = createShell;
 return $x; })({});
-$m[135] = (($x) => {
+$m[136] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher's looks (docs/plans/launcher-ui.md sections 3 to 5, ruling 164; docs/plans/launcher-themes.md, ruling 167):
 // five themes and the sixteen Classic looks, each with a light and a dark set and a Dim tone worked out from the dark,
@@ -24895,7 +25189,7 @@ $m[135] = (($x) => {
 // game's pages, a save, a link or a replay. The website keeps its one look: startLook does nothing where there is no prefs.
 // Nothing here touches the page when imported, so the gate (tools/check.mjs) and the tests read it as plain data.
 
-const { toast: sharedToast } = $m[136];
+const { toast: sharedToast } = $m[137];
 /** The eleven colours, in the theme file's order. */
 const TOKENS = Object.freeze(["ground", "surface", "raised", "ink", "muted", "accent", "accentInk", "focus", "danger", "success", "line"]);
 /** Each colour's name in words. */
@@ -25485,7 +25779,7 @@ async function startLook(host = globalThis) {
 
 $x.TOKENS = TOKENS; $x.NAMES = NAMES; $x.PAIRS = PAIRS; $x.LAYOUTS = LAYOUTS; $x.LATER_LAYOUTS = LATER_LAYOUTS; $x.FONTS = FONTS; $x.LOOKS = LOOKS; $x.DEFAULT_LOOK = DEFAULT_LOOK; $x.lookOf = lookOf; $x.GROUPS = GROUPS; $x.lookGroup = lookGroup; $x.ratio = ratio; $x.hsl = hsl; $x.unhsl = unhsl; $x.push = push; $x.needOf = needOf; $x.check = check; $x.pairWords = pairWords; $x.fixPair = fixPair; $x.fixAll = fixAll; $x.fromAccent = fromAccent; $x.dimOf = dimOf; $x.TONES = TONES; $x.tonesOf = tonesOf; $x.PIGMENTS = PIGMENTS; $x.SIGNALS = SIGNALS; $x.inkOn = inkOn; $x.nearest = nearest; $x.hueOn = hueOn; $x.accentReadout = accentReadout; $x.withAccent = withAccent; $x.ACCENTS = ACCENTS; $x.VERSION = VERSION; $x.GROUNDS = GROUNDS; $x.MOTIONS = MOTIONS; $x.DENSITIES = DENSITIES; $x.RADII = RADII; $x.RADIUS_PX = RADIUS_PX; $x.SCALES = SCALES; $x.PANELS = PANELS; $x.defaultRecord = defaultRecord; $x.presetRecord = presetRecord; $x.warTent = warTent; $x.presetOf = presetOf; $x.normalise = normalise; $x.mend = mend; $x.THEME_MAX = THEME_MAX; $x.readTheme = readTheme; $x.writeTheme = writeTheme; $x.MYLOOKS_FORMAT = MYLOOKS_FORMAT; $x.SLOTS = SLOTS; $x.normaliseSlots = normaliseSlots; $x.slotsRecord = slotsRecord; $x.system = system; $x.resolve = resolve; $x.properties = properties; $x.applyLook = applyLook; $x.canKeep = canKeep; $x.readLook = readLook; $x.loadLook = loadLook; $x.saveLook = saveLook; $x.loadMyLooks = loadMyLooks; $x.saveMyLooks = saveMyLooks; $x.sheet = sheet; $x.standingBox = standingBox; $x.standingWarning = standingWarning; $x.toast = toast; $x.SEEN_KEY = SEEN_KEY; $x.usedBefore = usedBefore; $x.noteBar = noteBar; $x.welcome = welcome; $x.startLook = startLook;
 return $x; })({});
-$m[134] = (($x) => {
+$m[135] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The look in every game (ruling 166, docs/plans/unified-ui.md 3.1, option A1): the token map. In the desktop app a game's
 // page takes the launcher's kept look: its eleven colours, its type and its shape, and the player's density, corners and
@@ -25505,7 +25799,7 @@ $m[134] = (($x) => {
 //   paintTable(record, root, sys)    - paints one record onto an element and answers what was drawn; nothing is kept.
 //   tableLook(record, sys)           - the record resolved and mended, with the guards run: no page needed.
 //   tableProperties(state)           - the custom properties for that state.
-const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } = $m[135];
+const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } = $m[136];
 const { clothOver } = $m[27];
 
 const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -25687,136 +25981,6 @@ function startTableLook({ host = globalThis, bridge = host.bridge, skin = () => 
 }
 
 $x.LACQUER = LACQUER; $x.panelOver = panelOver; $x.guardPanels = guardPanels; $x.checkPanels = checkPanels; $x.tableLook = tableLook; $x.tableProperties = tableProperties; $x.paintTable = paintTable; $x.unpaintTable = unpaintTable; $x.CLOTH_KEY = CLOTH_KEY; $x.CLOTHS = CLOTHS; $x.clothChosen = clothChosen; $x.clothOf = clothOf; $x.startTableLook = startTableLook;
-return $x; })({});
-$m[137] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Capo's screen in the desktop frame (ruling 166; docs/plans/capo-improve.md 4 and 1.1), the parts that are plain sums of the
-// game and are tested in Node (test/capostage.test.mjs). No page is touched when this is loaded; site/game.js draws them.
-//   needsAnswer(g, o)        - the one "Needs your answer" list: offers, demands, a call to arms, an incident, the open card,
-//                              unrest, promises falling due and an empty council seat, each with the sheet that answers it
-//   stageLine(g, o)          - the Now playing card's line and flags (site/stagelink.js tellStage)
-//   holdWhileHidden(map, h)  - the map draws nothing while the game is hidden, and once when it is shown (risk R3)
-//   whoWouldCome(g, G, ...)  - "Who would come": each pledged partner, yes or no with its sum, through story rules 12's
-//                              callAnswer when the rules have one, and plain words until then
-const { monthsApart } = $m[5];
-const { atWar, treatiesOf } = $m[2];
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** "2027-03-14" as "March 2027". */
-const monthYear = (iso) => { const [y, m] = String(iso || "").split("-").map(Number); return y && m >= 1 && m <= 12 ? `${MONTHS[m - 1]} ${y}` : ""; };
-const plural = (n, one, many) => (n === 1 ? one : many);
-
-/** How long ahead a promise counts as falling due, in calendar months. */
-const DUE_SOON = 3;
-
-/**
- * What waits for the player's answer, in the order the drawer lists it: [{ kind, tag, text, sub, sheet, tab?, done }].
- * done: an answer is already given (it can still be changed); only rows not done count. o lends the page's words:
- *   name(code), place(id) (a province's name), card(event) (the open card's title, or ""), what(kind) (an offer's words),
- *   date(iso) (a day in words), seats ([[seat, label]] of the council), soon (months; DUE_SOON).
- * In citizen mode nothing is asked of the player by the world, so the list is empty, as the Actions sheet's own cards are.
- */
-function needsAnswer(g, o = {}) {
-  if (!g || g.mode === "citizen") return [];
-  const me = g.player, name = o.name || ((c) => c), date = o.date || ((d) => d), out = [];
-  const orders = g.orders || [], ordered = (verb, target) => orders.some((x) => x.verb === verb && x.target === target);
-  if (g.call) {
-    const kind = treatiesOf(g, me).find((t) => t.with === g.call.from)?.kind || "defence";
-    out.push({ kind: "call", tag: "Call to arms", text: `${name(g.call.from)} calls you to its war against ${name(g.call.on)}`, sub: `by your ${kind} treaty; answer before this turn ends`, sheet: "actions", done: ordered("WAR", g.call.on) });
-  }
-  if (g.crisis && g.crisis.b === me) out.push({ kind: "demand", tag: "Demand", text: `${name(g.crisis.a)} demands ${o.place?.(g.crisis.id) || g.crisis.id}`, sub: `yield or refuse by ${date(g.crisis.due)}`, sheet: "actions", done: !!g.crisis.answer });
-  if (g.due) out.push({ kind: "tribute", tag: "Demand", text: `${name(g.due.from)} demands a yearly tribute`, sub: "pay or refuse before this turn ends", sheet: "actions", done: !!g.due.answer });
-  if (g.incident) out.push({ kind: "incident", tag: "Incident", text: `A border incident with ${name(g.incident.from)}`, sub: "protest or let it pass before this turn ends", sheet: "actions", done: !!g.incident.answer });
-  for (const f of g.offers || []) {
-    const verb = f.kind === "peace" ? "PEACE" : f.kind === "pact" ? "PACT" : "TREATY";
-    out.push({ kind: "offer", tag: "Offer", text: `${name(f.from)} offers ${o.what?.(f.kind) || f.kind}`, sub: "accept or decline", sheet: "actions", done: ordered(verb, f.from) });
-  }
-  if (g.event) { const t = o.card?.(g.event); if (t) out.push({ kind: "card", tag: "Card", text: t, sub: "an open card; left alone, it takes its default", sheet: "actions", done: Number.isInteger(g.event.pick) }); }
-  // cards hook (lane B): a second card owed by a turn of several months, offered once the first is answered
-  if (g.owed && (!g.event || Number.isInteger(g.event.pick))) { const t = o.card?.(g.owed); if (t) out.push({ kind: "owed", tag: "Card", text: t, sub: "a second card this turn, offered after the first", sheet: "actions", done: Number.isInteger(g.owed.pick) }); }
-  if (g.unrest?.[me]) out.push({ kind: "unrest", tag: "Unrest", text: `${g.unrest[me].rising ? "A rising" : "Unrest"} at home, around ${g.unrest[me].who}`, sub: "quell it or give way, on your country's sheet", sheet: "realm", done: (g.plans || []).length > 0 });
-  const soon = o.soon ?? DUE_SOON;
-  for (const p of g.promises || []) {
-    if (p.status !== "open" || (p.from !== me && p.to !== me) || !p.due || p.due < g.date || monthsApart(g.date, p.due) > soon) continue;
-    out.push({ kind: "promise", tag: "Promise", text: p.kind === "end-war" ? `Your promise to end the war with ${name(p.terms)}` : p.kind === "hold-review" ? "Your promise of a review of police pay" : p.kind === "pay" ? `The tribute between ${name(p.from)} and ${name(p.to)}` : `The pact between ${name(p.from)} and ${name(p.to)}`, sub: `falls due ${date(p.due)}`, sheet: "ledger", tab: "promises", done: false });
-  }
-  if (g.council?.seats) for (const [seat, label] of o.seats || []) if (seat in g.council.seats && !g.council.seats[seat]) out.push({ kind: "seat", tag: "Council", text: `The ${String(label).toLowerCase()}'s seat is empty`, sub: "find someone, or bring someone back", sheet: "advisors", done: false });
-  return out;
-}
-/** How many matters still wait: rows not yet answered. */
-const openCount = (rows) => rows.filter((r) => !r.done).length;
-/** "2 matters need your answer.", or "Nothing needs your answer." */
-const countWords = (n) => (n ? `${n} ${plural(n, "matter needs", "matters need")} your answer.` : "Nothing needs your answer.");
-
-/**
- * The Now playing card (ruling 166.5): { line, turn, over } for tellStage. o: name(code), open (matters waiting), calling (the
- * narrator writes the turn now), start (no game yet). "Poland, March 2027, turn 14. 2 matters need your answer."
- */
-function stageLine(g, o = {}) {
-  if (!g) return { line: "Choosing a scenario.", turn: false, over: false };
-  const name = o.name || ((c) => c), where = [name(g.player), monthYear(g.date), `turn ${g.turn}`].filter(Boolean).join(", ");
-  if (g.over) return { line: `${where}. The story has ended.`, turn: false, over: true };
-  if (o.calling) return { line: `${where}. The narrator is writing the turn.`, turn: false, over: false };
-  return { line: `${where}. ${countWords(o.open || 0)}`, turn: true, over: false };
-}
-
-/**
- * The map, held while the game is hidden (unified-ui.md risk R3, capo-improve.md 4): while hidden() is true, the page's own calls
- * that would draw (redraw, refresh, show, zoomBy, reset) are kept, the last of each kind, instead of drawing. wake() plays them in
- * order and draws once; it answers how many were kept. Everything else passes through to the map as it is.
- */
-const HELD = Object.freeze(["refresh", "reset", "show", "zoomBy", "redraw"]);
-function holdWhileHidden(map, hidden) {
-  const kept = new Map(), out = Object.create(map);
-  for (const k of HELD) out[k] = (...a) => { if (hidden()) { kept.delete(k); kept.set(k, a); return undefined; } return map[k](...a); };
-  out.wake = () => {
-    if (hidden()) return 0;
-    const n = kept.size, calls = [...kept];
-    kept.clear();
-    for (const [k, a] of calls) if (k !== "redraw") map[k](...a);
-    map.redraw();
-    return n;
-  };
-  out.held = () => kept.size;
-  return out;
-}
-
-/**
- * "Who would come" (story rules 12, ruling 181 point 1): the player's defence and alliance partners in a war with `enemy`, each
- * with its answer. rules.callAnswer is story rules 12's sum, from src/story/allies.js; lane A exports it as
- *   callAnswer(g, geo, caller, partner, enemy) -> { ok, score, need, parts: [[label, n]], why }
- * the shape treatyAnswer() and peaceAnswer() answer. Until it is there, ready is false and each row has ok null.
- * Answers { ready, rows: [{ code, kind, ok, score, need, parts, why, already }] }: already, the partner fights that enemy now.
- */
-function whoWouldCome(g, geo, me, enemy, rules = {}) {
-  const ask = typeof rules?.callAnswer === "function" ? rules.callAnswer : null;
-  const rows = treatiesOf(g, me).filter((t) => t.kind !== "trade" && t.with !== enemy && (!geo?.holds || geo.holds(t.with))).sort((a, b) => (a.with < b.with ? -1 : 1)).map((t) => {
-    if (atWar(g, t.with, enemy)) return { code: t.with, kind: t.kind, ok: true, already: true, score: null, need: null, parts: [], why: "" };
-    if (!ask) return { code: t.with, kind: t.kind, ok: null, already: false, score: null, need: null, parts: [], why: "" };
-    let a = null;
-    try { a = ask(g, geo, me, t.with, enemy); } catch { a = null; } // a rules fault never stops the card: the row reads as unknown
-    if (!a || typeof a !== "object") return { code: t.with, kind: t.kind, ok: null, already: false, score: null, need: null, parts: [], why: "" };
-    return { code: t.with, kind: t.kind, ok: !!a.ok, already: false, score: Number.isFinite(a.score) ? a.score : null, need: Number.isFinite(a.need) ? a.need : null, parts: Array.isArray(a.parts) ? a.parts : [], why: String(a.why || "") };
-  });
-  return { ready: !!ask, rows };
-}
-const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
-/** One row in words: ["Germany", "Joins", "relations warm +2, ...: 4, needing 4"]. */
-function comeRow(r, name = (c) => c) {
-  if (r.already) return [name(r.code), "At war with them already", `by your ${r.kind} treaty`];
-  if (r.ok === null) return [name(r.code), "Not called", `your ${r.kind} treaty`];
-  const sum = r.parts.length ? `${r.parts.map(([l, n]) => `${l} ${signed(n)}`).join(", ")}: ` : "";
-  return [name(r.code), r.ok ? "Joins" : "Stays out", `${sum}${r.score ?? "?"}, needing ${r.need ?? "?"}`];
-}
-/** The note under the rows. */
-function comeNote(c, name = (x) => x) {
-  if (!c.rows.length) return "You have no defence or alliance partner to call.";
-  if (!c.ready) return "By the rules today, your partners are not drawn into a war you declare; they stand by you when you are attacked.";
-  const out = c.rows.filter((r) => r.ok === false && !r.already);
-  return `Shown before war is declared and again on the receipt.${out.length ? ` A partner that stays out has its treaty cut back one rung (${out.map((r) => name(r.code)).join(", ")}).` : ""}`;
-}
-
-$x.monthYear = monthYear; $x.DUE_SOON = DUE_SOON; $x.needsAnswer = needsAnswer; $x.openCount = openCount; $x.countWords = countWords; $x.stageLine = stageLine; $x.HELD = HELD; $x.holdWhileHidden = holdWhileHidden; $x.whoWouldCome = whoWouldCome; $x.comeRow = comeRow; $x.comeNote = comeNote;
 return $x; })({});
 $m[138] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -26096,7 +26260,7 @@ const { shelfCredits } = $m[89];
 const { guard } = $m[107];
 // mcp and plugins hook: orders an AI app proposes through the bridge, and scenario packs (site/aimore.js, src/story/plugins.js)
 const { aiHost } = $m[96];
-const { SAVE_NAMES, bridge, saveTo } = $m[87];
+const { SAVE_NAMES, bridge, saveTo, storySaveWords } = $m[87];
 const { capoEnd, recordPlay } = $m[109];
 // session log hook: off unless switched on in For testers; times and fixed names only, kept on this computer (site/sessionlog.js, ruling 173)
 const { sessionNoter } = $m[110];
@@ -26109,20 +26273,20 @@ const { checkPack } = $m[98];
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
 const { RELATION, backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[113];
 // phase 4 hook: storage that says when it is full (site/keep.js), solo missions (site/missions.js), the accept step and "Fiction" (site/accept.js)
-const { keeper } = $m[119];
-const { fatten, slim } = $m[120];
-const { keepMissions, missionBox, missionReports, rosterRows } = $m[121];
+const { keeper } = $m[120];
+const { fatten, slim } = $m[121];
+const { keepMissions, missionBox, missionReports, rosterRows } = $m[122];
 const { unfit } = $m[14];
-const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[122];
+const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[123];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[123];
+const { exportPart } = $m[124];
 // shelf hook: the community shelf, to browse and open scenarios and stories and to share your own (site/community.js, ruling 155)
-const { shareView, shelfView } = $m[125];
+const { shareView, shelfView } = $m[126];
 const { storyOf } = $m[64];
 // import hook: a scenario from another game's bundle (site/importer.js, src/import/)
-const { importView, cameFrom } = $m[126];
+const { importView, cameFrom } = $m[127];
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
-const { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[133];
+const { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[134];
 // typed hook: with no AI, actions in your own words are read by rule (src/story/typed.js; rules version 8)
 const { takeTyped } = $m[58];
 const { theName } = $m[32];
@@ -26132,19 +26296,24 @@ const { rulesChat } = $m[115];
 // stage hook (ruling 166.5): Now playing in the desktop app; the card's line, and hidden, shown and close (site/stagelink.js)
 const { onStage, stageHidden, tellStage } = $m[108];
 // look hook (ruling 166): in the desktop app the launcher's look draws Capo's bars, sheets and dialogs, never the map (site/tablelook.js)
-const { startTableLook } = $m[134];
+const { startTableLook } = $m[135];
 // screen hook (capo-improve.md 4 and 1.1): "Needs your answer", the card's line, the map held while hidden, "Who would come" (site/capostage.js)
-const { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount, stageLine, whoWouldCome } = $m[137];
+const { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount, stageLine, whoWouldCome } = $m[119];
 const { callAnswer: rulesCall } = $m[18];
 // sheets hook (capo-improve.md 1.2 and 2.6, rulings 180 and 183 (2)): the war sheet, the peace table, the AI desk's estimate and recording switch
 const { POSTURES, answerLine, canTake, peaceTable, rules13From, warSheet: warSheetOf, weightLine } = $m[138];
 const { cardOf: eventCardOf, fillCard } = $m[49];
+const { voiceOf } = $m[22];
+// cards lane hooks (p118-capocards): examplesFor (voice.js) and seenIn (events.js) arrive with that branch. Until it is merged
+// they are left undefined here and every call is guarded; AT MERGE delete this line and add examplesFor to the voice.js import
+// above and seenIn to the events.js import (tools/bundle.mjs takes no namespace import, and a missing named one would not load)
+const examplesFor = undefined, seenIn = undefined;
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 const { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } = $m[65];
 // growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): works, forts and Build on the province card, the country card, the rank and
 // the age on the band, the reckoning at the age's end, and the age's length and the fall switch (site/capogrow.js, site/court.js)
 const { AGE_CHOICES, FIELDS: GROWN, ageNow, ageOf, ageReckoning, buildOrder, fallOn, provinceGrowth, r14, rankChip, setAge, setFall, yearFrom, WORDS: GROW } = $m[118];
-const { countryPart } = $m[114];
+const { countryPart, pactBox, relationPart } = $m[114];
 // story rules 14, wired (p115): growth set up at Begin and on opening (state.js startGrowth, with the age and the fall from
 // settings.js growthOptions), the rules' own aim count and intent for the country card and the rule chat (rivals.js)
 const { startGrowth } = $m[4];
@@ -26226,10 +26395,12 @@ const keep = keeper(KEEP, { el, button, toast });
 let holding = null;
 const save = () => {
   if (state && holding && state.seed !== holding) return replaceKept("This game", claim, () => toast("Not saved. The game in progress is kept as it was."));
+  if (state) state.playerName = name(state.player); // beta-2 review (Capo 5): the country's name goes with the game, so a save list or Home names it, never by its code
   past = keep.save(state, past); saveFailed = keep.state().failed; if (state) holding = state.seed;
 };
-/** A new game takes the kept game's place, once replaceKept() has asked. */
-const claim = () => { holding = state.seed; save(); };
+/** A new game takes the kept game's place, once replaceKept() has asked. Any question about the old one still open goes with it
+ *  (beta-2 review, Capo 4: "Replace the game in progress?" stayed up over the new game). */
+const claim = () => { replacing?.(); holding = state.seed; save(); };
 const load = () => { try { return JSON.parse(localStorage.getItem(KEEP) || "null"); } catch { return null; } };
 const keptNow = () => { const k = load(); return k?.state && typeof k.state === "object" && typeof k.state.seed === "string" && Number.isInteger(k.state.turn) ? k : null; };
 const browser = () => { try { return globalThis.localStorage || null; } catch { return null; } };
@@ -26252,7 +26423,7 @@ function sure(text, yes, then) {
 }
 /** A kept game in a few words: "Poland, turn 17, February 1, 2032". */
 function gameLine(s) {
-  const who = s.custom?.code === s.player ? s.custom.name : s.lands?.[s.player]?.name || (worldKey(s.world) === on && world?.countries?.[s.player]) || "Your country";
+  const who = s.custom?.code === s.player ? s.custom.name : s.lands?.[s.player]?.name || (typeof s.playerName === "string" && s.playerName) || (worldKey(s.world) === on && world?.countries?.[s.player]) || "Your country";
   return `${who}, turn ${s.turn}${/^\d{4}-\d{2}-\d{2}$/.test(s.date || "") ? `, ${fmtDate(s.date)}` : ""}`;
 }
 /** Saves a game before another takes its place: into the app's saves, or this browser's list on the web (a file when that is full). */
@@ -26269,19 +26440,45 @@ async function setAside(s) {
  * from the shelf, a saved game opened, a game handed by the app's Home. With a game kept, it asks in the page first and
  * offers to save that game; go() runs once the player says so, no() when they keep things as they were.
  */
+let replacing = null; // closes the open "Replace the game in progress?", answered: there is only ever one
 function replaceKept(what, go, no = () => {}) {
   const s = state && saveFailed ? state : keptNow()?.state;
   if (!s) return go();
+  if (replacing) return; // asked already: a second press (or a second way in) while the question is open adds no second question
   const d = el("dialog", undefined, "panel sure"), r = el("div", undefined, "row"), back = document.activeElement;
   let chosen = false;
   const pick = (then) => { chosen = true; d.close(); then(); };
-  d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); if (!chosen) no(); };
+  replacing = () => { chosen = true; if (d.open) d.close(); else d.remove(); };
+  d.onclose = () => { replacing = null; d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); if (!chosen) no(); };
   d.onclick = (e) => { if (e.target === d) d.close(); };
   const first = button("Save it, then go on", () => pick(async () => { if (await setAside(s)) go(); else no(); }), "go");
   r.append(first, button("Go on without saving", () => pick(go)), button("Not now", () => d.close()));
   d.append(nameBy(d, el("h2", "Replace the game in progress?")), el("p", said(`${what} takes the place of your game in progress: ${gameLine(s)}. That game is lost unless you save it first.`)),
     el("p", listable() === true ? "Saved, it goes in the app's saves: open it again from Menu, Open a file." : "Saved, it goes in this browser's saved games: open it again from Menu or the first screen.", "note"), r);
   document.body.append(d); d.showModal(); first.focus();
+}
+/**
+ * beta-2 review (Capo 5): a copy of the game in hand under a name of the player's, as many as they like: in the app among its
+ * saves (capo-<name>-turn-<n>), on the web in this browser's saved games. The game in progress stays kept as it was.
+ */
+function saveAs(label) {
+  label = String(label || "").replace(/\s+/g, " ").trim().slice(0, 40) || name(state.player);
+  if (crossesLine([label]).length) return toast("That name is refused: nothing sexual involving minors.");
+  note("saved"); // session log hook
+  const words = `${label}, turn ${state.turn}`;
+  if (listable() === true) return saveTo("story", SAVE_NAMES.story(state, label), state, toast);
+  const r = addSave(browser(), state, words, Date.now(), true);
+  if (r.ok) { toast(`Saved as "${words}". Open it again from Menu, Saved games.`); if (sheet === "game") open("game"); return; }
+  toast(`${r.why} Saved to a file instead.`);
+  return saveTo("story", SAVE_NAMES.story(state, label), state, toast);
+}
+function saveAsPart() {
+  const field = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 40, value: name(state.player), placeholder: "A name for this save, for example: The long war" });
+  field.setAttribute("aria-label", "Name of the save");
+  const r = el("div", undefined, "row"), go = button("Save under this name", () => saveAs(field.value));
+  field.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); saveAs(field.value); } };
+  r.append(field, go);
+  return [el("h3", "Save a copy"), el("p", said(listable() === true ? "Keep as many saves as you like, each under its own name and turn: they go in the app's saves, and Open a file lists them. The game in progress stays kept as it is." : "Keep as many saves as you like, each under its own name and turn, in this browser's saved games below (or as a file). The game in progress stays kept as it is."), "note"), r];
 }
 /** The saved games in this browser, each with Open and Remove; nothing in the app, where Open a file lists the app's saves. */
 function savedList(again) {
@@ -26309,6 +26506,16 @@ function savesDialog(title, view, back = document.activeElement) {
   r.append(shut); d.append(nameBy(d, el("h2", title)), view, r); document.body.append(d); d.showModal();
   (view.querySelector("ul button") || view.querySelector("button") || shut).focus();
   return () => d.close();
+}
+/** An example in the game's era, naming a neighbour (cards lane: voice.js examplesFor): field is ask, act, fact, person or title. */
+function example(field, fallback) {
+  try {
+    if (state && typeof examplesFor === "function") {
+      const n = landNeighbours(state.player)[0] || seaNeighbours(state.player)[0], v = examplesFor(voiceOf(state), name(n || state.player))?.[field];
+      if (typeof v === "string" && v.trim()) return v.trim();
+    }
+  } catch { /* the plain example */ }
+  return fallback;
 }
 function toast(t) { t = said(t); const b = $("toast"); b.textContent = t; b.classList.add("on"); clearTimeout(hush); hush = setTimeout(() => b.classList.remove("on"), 3400); }
 // a country still being made goes by YOU (no country on the map uses it) until it has a code of its own
@@ -26847,6 +27054,8 @@ function beginNow() {
   });
   startGrowth(state, geo(), { scenario: s, ...growthOptions({ age: draft.age, fall: draft.fall }) }); // story rules 14: works, ledgers, tempers, and the age and the fall chosen at the start, before the first restore point
   markTurn(state); // branches hook: the first restore point
+  // cards lane hook (events.js seenIn): the cards seen in the other games here, newest first, so a new game does not deal them again at once
+  if (typeof seenIn === "function") { try { const store = browser(), others = [keptNow()?.state, ...listSaves(store).map((x) => readSave(store, x.id))].filter((x) => x && x.seed !== state.seed); state.lately = seenIn(others); } catch { /* none kept */ } }
   past = []; draft = null; claim(); note("country"); // session log hook
   $("start").classList.remove("open"); map.refresh(); play(); guideOnce();
 }
@@ -26867,7 +27076,8 @@ function play() {
 function topBar() {
   const top = $("top"), who = el("button", undefined, "who"), chip = el("span", undefined, "chip");
   chip.style.background = colourOf(state.player) || ownerColour(state.player);
-  who.append(chip, state.character?.name && state.mode !== "nation" ? `${state.character.name}, ${name(state.player)}` : name(state.player)); who.onclick = () => { showCountry(state.player); open(sheet === "realm" ? null : "realm"); }; who.title = "Your country: its state, your ambition, crises"; // features hook
+  const whoText = state.character?.name && state.mode !== "nation" ? `${state.character.name}, ${name(state.player)}` : name(state.player);
+  who.append(chip, el("span", whoText, "name")); who.onclick = () => { showCountry(state.player); open(sheet === "realm" ? null : "realm"); }; who.title = `${whoText}. Your country: its state, your ambition, crises`; // features hook; beta-2 review: the name, cut short on a narrow band, in full
   const jumpPick = el("select", undefined, "plain");
   jumpPick.append(...JUMPS.map(([k, t]) => new Option(t, k))); jumpPick.value = jump.key; jumpPick.onchange = () => { jump = { ...jump, key: jumpPick.value }; keepPrefs(); topBar(); };
   jumpPick.setAttribute("aria-label", "How far to jump");
@@ -26995,10 +27205,10 @@ const andList = (l) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")
 
 function actions(box) {
   const input = el("textarea", undefined, "plain"), list = el("ul", undefined, "list"), ai = connected(route);
-  input.rows = 3; input.maxLength = 600; input.placeholder = ai ? "What do you do? For example: Offer our neighbours a trade pact, and quietly move troops to the border." : "What do you do? For example: answer the open card in your own words, propose a trade treaty to a neighbour by name, or raise taxes.";
+  input.rows = 3; input.maxLength = 600; input.placeholder = ai ? `What do you do? For example: ${example("act", "Offer our neighbours a trade pact, and quietly move troops to the border.")}` : "What do you do? For example: answer the open card in your own words, propose a trade treaty to a neighbour by name, or raise taxes.";
   input.setAttribute("aria-label", "A new action");
   // typed hook: with no AI the rules read the words at once and say what they made of them; nothing that does not match is kept
-  const add = () => { const t = input.value.trim(); if (!t) return; if (ai) state.actions = [...(state.actions || []), t]; else { const r = takeTyped(state, geo(), t); note(r.kind === "none" ? "typed-not" : "typed"); state.typed = [...(state.typed || []), { text: t.slice(0, 200), said: r.said, turn: state.turn }].slice(-6); toast(r.said); } save(); open("actions"); };
+  const add = () => { const t = input.value.trim(); if (!t) return; if (ai) state.actions = [...(state.actions || []), t]; else { const r = takeTyped(state, geo(), t); note(r.kind === "none" ? "typed-not" : "typed"); state.typed = [...(state.typed || []), { text: t.slice(0, 200), said: r.said, turn: state.turn }].slice(-6); toast(shownText(r.said)); } save(); open("actions"); }; // beta-2 review: the echo names a country, never by its code
   input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); add(); } };
   list.append(...(state.actions || []).map((a, i) => {
     const li = el("li"), o = (state.orders || []).find((x) => x.text === a), plan = o?.verb === "ATTACK" && attackPlan(state, geo(), state.player, o.target, o, turnAttacks());
@@ -27017,15 +27227,15 @@ function actions(box) {
   const offers = el("ul", undefined, "list");
   offers.append(...state.offers.map((o) => {
     const li = el("li"), peace = o.kind === "peace", pact = o.kind === "pact", what = peace ? "peace" : pact ? "a pact of non-aggression" : treatyName(o.kind), verb = peace ? "PEACE" : pact ? "PACT" : "TREATY"; // round 3 hook: a pact offered to you
-    const taken = (state.orders || []).some((x) => x.verb === verb && x.target === o.from);
-    li.append(el("span", `${name(o.from)} offers ${what} (${fmtDate(o.date)}).`), ...(taken ? [el("b", "Accepted")] : [button("Accept", () => order({ text: `Accept ${name(o.from)}'s offer of ${what}.`, verb, target: o.from, detail: peace || pact ? "" : o.kind }))]),
+    const mine = (state.orders || []).find((x) => x.verb === verb && x.target === o.from), taken = !!mine, counter = peace && !!mine?.detail; // beta-2 review: your own terms in reply are not an acceptance
+    li.append(el("span", `${name(o.from)} offers ${what} (${fmtDate(o.date)}).`), ...(taken && !counter ? [el("b", "Accepted")] : [...(counter ? [el("b", "Your own terms proposed")] : []), button("Accept", () => order({ text: `Accept ${name(o.from)}'s offer of ${what}.`, verb, target: o.from, detail: peace || pact ? "" : o.kind }))]),
       button("Decline", () => { state.offers = state.offers.filter((x) => x !== o); const old = (state.orders || []).find((x) => x.verb === verb && x.target === o.from); state.orders = (state.orders || []).filter((x) => x !== old); state.actions = (state.actions || []).filter((x) => x !== old?.text); save(); open("actions"); }));
     return li;
   }));
   const lead = ai ? el("p", "Write what you do, in your own words, as many as you like. The AI reads them all and proposes moves; the rules decide what stands: wars, peace, treaties, attacks and handovers.", "note")
     : el("p", "Give orders from a province's card: treaties, pacts, demands, war, attacks and missions. Or write what you do in your own words: with no AI the rules read it at once, as an answer to the open card, an order a card would give, or a policy at home, and say plainly what they understood. The rules carry it out when you advance.", "note");
   const heard = (state.typed || []).filter((x) => x.turn === state.turn), understood = el("ul", undefined, "list");
-  understood.append(...heard.map((x) => { const li = el("li"); li.append(el("span", `"${x.text}": ${x.said}`)); return li; }));
+  understood.append(...heard.map((x) => { const li = el("li"); li.append(el("span", `"${x.text}": ${shownText(x.said)}`)); return li; }));
   box.append(el("h2", "Actions"), ...(state.offers.length ? [el("h3", "Offers to you"), offers] : []), lead, ...(list.children.length ? [list] : ai ? [list] : []), input, ...(heard.length && !ai ? [el("h3", "What the rules made of your words"), understood] : []), go, ...(hints.children.length ? [el("h3", "Suggested, with the rules' answer"), hints] : []), ...(ai ? [el("h3", "Ideas"), ideas] : []));
   if (ai && !pending) box.append(estimatePart()); // sheets hook: the price before the turn (capo-improve.md 2.6)
   if (pending) box.append(pending.review ? reviewBox() : turnBox());
@@ -27323,7 +27533,7 @@ function master(box) {
   // story facts: the AI is told these are true, every turn, until they are removed
   const facts = el("ul", undefined, "list");
   facts.append(...(state.facts || []).map((f, i) => { const li = el("li"); li.append(el("span", f.text), button("Remove", () => { state.facts.splice(i, 1); save(); open("master"); })); return li; }));
-  const fact = Object.assign(el("textarea", undefined, "plain"), { rows: 2, maxLength: 400, placeholder: "Something true in this story, for example: A coup in Peru puts the army in charge." });
+  const fact = Object.assign(el("textarea", undefined, "plain"), { rows: 2, maxLength: 400, placeholder: `Something true in this story, for example: ${example("fact", "A coup in Peru puts the army in charge.")}` });
   fact.setAttribute("aria-label", "A story fact");
   const add = el("div", undefined, "row");
   add.append(button("Tell the story", () => {
@@ -27416,7 +27626,7 @@ function chats(box) {
   const byName = new Map([...homes.keys(), ...(state.custom ? [state.custom.code] : []), ...Object.keys(state.lands || {}) /* round 3 hook */].filter((c) => c !== state.player).map((c) => [name(c), c]));
   dl.append(...[...byName.keys()].sort().map((n) => { const o = document.createElement("option"); o.value = n; return o; }));
   pick.setAttribute("list", "chat-countries"); pick.setAttribute("aria-label", "Add a country to the chat");
-  const shown = el("p", "Nobody yet.", "note"), person = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 80, placeholder: "Or a person, for example: Marta Ríos, union leader" });
+  const shown = el("p", "Nobody yet.", "note"), person = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 80, placeholder: `Or a person, for example: ${example("person", "Marta Ríos, union leader")}` });
   person.setAttribute("aria-label", "A person to talk to");
   const show = () => { shown.textContent = chosen.length ? `With: ${chosen.map(name).join(", ")}` : "Nobody yet."; };
   const add = (c) => { if (c && !chosen.includes(c) && chosen.length < 4) { chosen.push(c); show(); } };
@@ -27492,7 +27702,7 @@ function advisors(box) {
     card.append(li); box.append(card);
   }
   box.append(...rosterRows(X)); // phase 4 hook: who can be sent on a mission
-  const q = Object.assign(el("textarea", undefined, "plain"), { rows: 2, maxLength: 600, placeholder: "Ask the whole council, for example: Should we answer Chile's insult with sanctions?" });
+  const q = Object.assign(el("textarea", undefined, "plain"), { rows: 2, maxLength: 600, placeholder: `Ask the whole council, for example: ${example("ask", "Should we answer Chile's insult with sanctions?")}` });
   q.id = "council-question"; q.setAttribute("aria-label", "Your question");
   const r = el("div", undefined, "row");
   r.append(button("Ask the whole council", () => askCouncil(Object.entries(council.seats).filter(([, m]) => m)), "go"));
@@ -27571,10 +27781,10 @@ function gameSheet(box) {
   let opener = null;
   saves.append(button(past.length ? `Take back ${past[past.length - 1].why}` : "Take back the last turn", () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open("game"); map.refresh(); }),
     button("Save to a file", () => { note("saved"); return saveTo("story", SAVE_NAMES.story(state), state, toast); }), // session log hook
-    opener = button("Open a file", () => pickSave({ kind: "story", show: (v) => savesDialog("Open a saved game", v, opener), open: (raw) => take(raw, "That save is not a Capo game."), elsewhere: () => file.click() })), // take() asks before it replaces this game
+    opener = button("Open a file", () => pickSave({ kind: "story", label: (e) => storySaveWords(e.name, world.countries), show: (v) => savesDialog("Open a saved game", v, opener), open: (raw) => take(raw, "That save is not a Capo game."), elsewhere: () => file.click() })), // take() asks before it replaces this game
     button("Share this story", () => { sharing = { type: "story", game: "capo", data: storyOf(state), title: `${state.custom?.name || name(state.player)}, ${fmtDate(state.date)}`, about: "", from: shelfFrom(), what: "this story, as far as it has gone (your chats with the AI and the counsel you asked for are left out)" }; open("shelf"); }), // shelf hook
     button("New game", () => sure("Leave this game for the first screen? It stays kept until another game begins, and you are asked before that.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; motion?.stop(); state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
-  const sTitle = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 60, placeholder: "Title, for example: The Andean War of 2027" });
+  const sTitle = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 60, placeholder: `Title, for example: ${example("title", "The Andean War of 2027")}` });
   const sBlurb = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 200, placeholder: "One line on what it is" });
   const sOpen = Object.assign(el("textarea", undefined, "plain"), { rows: 3, maxLength: 1000, value: state.log[state.log.length - 1]?.summary || state.opening || "", placeholder: "How the story begins" });
   sTitle.setAttribute("aria-label", "Scenario title"); sBlurb.setAttribute("aria-label", "Scenario line"); sOpen.setAttribute("aria-label", "Scenario opening");
@@ -27592,7 +27802,7 @@ function gameSheet(box) {
   }));
   const again = el("div", undefined, "row"); again.append(button("Show the guide", () => { open(null); guide(0); }));
   const carry = el("div", undefined, "row"), [carryNote, carryGo] = exportPart(document, toast, "plain"); carry.append(carryGo); // carry hook
-  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `${said("Kept in this browser")}. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, ...savedList(() => open("game")), carryNote, carry, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
+  box.append(el("h2", "Game"), home(), again, el("h3", "Your game"), el("p", `${said("Kept in this browser")}. ${past.length} turn${past.length === 1 ? "" : "s"} can be taken back. A turn with a settled attack, played again, draws fresh numbers and is marked in the chronicle.`, "note"), saves, file, ...saveAsPart(), ...savedList(() => open("game")), carryNote, carry, ...branchView(), ...keep.rows(state, past), // branches hook; phase 4 hook: the save's size, the room left, the save promise
     el("h3", "Save the world as a scenario"), el("p", `A starting point others can play: today's date, who holds what, wars, treaties, story facts and might${state.custom ? `, and ${state.custom.name}` : ""}. Not your actions, chats or council.`, "note"), ...(state.credit ? [el("p", `It keeps the credit of the work this game began from. ${creditLine(state.credit)}`, "note")] : []), sTitle, sBlurb, sOpen, sRow,
     ...gameMore(X), // features hook: the scale of play, and the scenario's own beats
     aiPanel(route, toast), // how Capo reaches an AI: site/ai.js (p5-ai)
@@ -27759,7 +27969,7 @@ function card(p) {
   const holder = holderNow(p.id), hold = state && holder !== owner ? state.held?.[p.id] : null;
   if (hold) rows.splice(2, 0, el("p", `Held in war by ${name(holder)}${hold.since ? ` since ${fmtDate(hold.since)}` : ""}; ${name(owner)} still owns it, and the peace decides whose it is.`, "warn held"));
   if (state) rows.push(...growthRows(p, owner, holder), ...(owner !== state.player ? countryPart(owner, X) : [])); // growth hook: works, forts and Build; the owner's country card
-  if (state && state.mode !== "citizen" && holder !== state.player) { if (warsOf(state, state.player).includes(holder)) rows.push(attackBox(p, holder)); else if (owner !== state.player) rows.push(dimBox(owner, X) || treatyBox(owner)); } // features hook: dimBox
+  if (state && state.mode !== "citizen" && holder !== state.player) { if (warsOf(state, state.player).includes(holder)) rows.push(attackBox(p, holder)); else if (owner !== state.player) rows.push(...[dimBox(owner, X) || treatyBox(owner), pactBox(owner, X)].filter(Boolean)); } // features hook: dimBox; beta-2 review (Capo 10): the pacts beside the treaties
   if (state) rows.push(...cardExtras(p, X)); // features hook: terrain, what you know, a demand, pacts
   if (state) { const w = warCard(p, X); rows.push(...w); if (w.length && !warsOf(state, state.player).includes(owner)) rows.push(comeBox(owner)); } // keyless hook: declare a war or join one, with the cause, the sides and the odds; screen hook: who would come
   { const m = state && missionBox(owner, X, () => card(p)); if (m) rows.push(m); } // phase 4 hook: send someone
@@ -27812,7 +28022,8 @@ function treatyBox(c) {
   const box = el("div"), row = el("div", undefined, "row"), has = treatiesOf(state, state.player).find((x) => x.with === c)?.kind;
   for (const k of Object.keys(NEED)) if (k !== has) row.append(button(`${k[0].toUpperCase()}${k.slice(1)}: would ${answer(c, k).ok ? "agree" : "refuse"}`, () => order({ text: `Propose ${treatyName(k)} to ${name(c)} (${c}).`, verb: "TREATY", target: c, detail: k })));
   const next = Object.keys(NEED).find((k) => k !== has && !answer(c, k).ok) || "alliance"; // the first treaty it would refuse is the one worth explaining
-  box.append(el("h3", "Treaties"), el("p", `Relations: ${stand(c)}. ${answerWords(answer(c, next), { who: name(c), what: treatyName(next), asker: name(state.player), name })} Each treaty asks for warmer relations than the one before.`, "note"), row, ...treatyMeans(c, X)); // keyless hook: what a treaty does
+  // beta-2 review (Capo 9): where you stand, why, and what moves it, before the treaties that ask for it
+  box.append(...relationPart(c, X), el("h3", "Treaties"), el("p", `${answerWords(answer(c, next), { who: name(c), what: treatyName(next), asker: name(state.player), name })} Each treaty asks for warmer relations than the one before.`, "note"), row, ...treatyMeans(c, X)); // keyless hook: what a treaty does
   return box;
 }
 
@@ -27900,14 +28111,18 @@ function peacePart(foe) {
     const f = t.forced, ahead = f.ahead ? (f.ahead === state.player ? "You are ahead" : `${name(f.ahead)} is ahead`) : "Neither side is ahead";
     sums.append(el("p", `A forced peace is due: ${name(f.who)} is weary of war 6 of 6. ${ahead}, and the peace follows the war score: ${termsClause(state, G, f.terms || [])}.${f.over?.length ? ` ${CAP_WORDS[0].toUpperCase()}${CAP_WORDS.slice(1)}, so ${placeList(f.over)} goes home.` : ""} It binds you too.`, "warn forced"));
   }
-  const go = el("div", undefined, "row");
-  if (offered) go.append(el("p", `${name(foe)} has offered peace: answer it under Actions.`, "note"));
-  else go.append(button(proposed ? "Terms proposed: change them" : "Propose these terms", () => {
-    const keys = t.picked.length ? t.picked : t.terms.filter((x) => x.kind === "white").map((x) => x.key);
-    const asked = t.terms.filter((x) => keys.includes(x.key)).map((x) => x.term).filter(Boolean);
+  const go = el("div", undefined, "row"), keys = t.picked.length ? t.picked : t.terms.filter((x) => x.kind === "white").map((x) => x.key);
+  const asked = t.terms.filter((x) => keys.includes(x.key)).map((x) => x.term).filter(Boolean), countered = !!proposed?.detail;
+  const propose = (label, cls) => button(label, () => {
     order({ text: `Propose peace to ${name(foe)} (${foe}): ${termsClause(state, G, asked)}.`, verb: "PEACE", target: foe, detail: termsText(asked) }); // rules13-api 5: the detail is termsText(terms)
     open("war");
-  }, proposed ? "plain" : "go"));
+  }, cls);
+  // beta-2 review (Capo 11): a counter-offer while theirs is open. The rules answer a PEACE with terms of its own on its own sum,
+  // offer or no (worldrules.js peace); a PEACE with no terms takes their offer as made, so a white peace is answered there.
+  if (offered) {
+    go.append(el("p", `${name(foe)} has offered peace: accept or decline it under Actions, or ask terms of your own instead. ${countered ? "Your own terms are proposed: they are answered by their sum, and the offer is set aside." : asked.length ? "Proposed, your terms are answered by their sum, in place of the offer." : "Tick a term to ask for: a white peace from you takes their offer as made."}`, "note"));
+    if (asked.length) go.append(propose(countered ? "Counter-offer made: change it" : "Propose these terms instead", countered ? "plain" : "go"));
+  } else go.append(propose(proposed ? "Terms proposed: change them" : "Propose these terms", proposed ? "plain" : "go"));
   box.append(el("h4", "Peace table"), el("p", `Each term has a price in war score. Tick the terms to ask for; the answer is worked out before you propose. ${t.cap ? `${t.cap[0].toUpperCase()}${t.cap.slice(1)}.` : ""}`.trim(), "note"), list, sums, go);
   return box;
 }
@@ -27926,7 +28141,7 @@ function attackBox(p, holder = holderNow(p.id)) {
   talks.append(button("The war sheet and peace table", () => { shutCard(); open("war"); })); // sheets hook
   if (!offered) talks.append(button(`Peace: would ${ans.ok ? "agree" : "refuse"}`, () => order({ text: `Propose peace to ${name(foe)} (${foe}).`, verb: "PEACE", target: foe, detail: "" })));
   box.append(comeBox(foe)); // screen hook: who would come, were they called
-  box.append(el("h3", "Peace"), el("p", offered ? `${name(foe)} has offered peace: answer it under Actions.` : `${answerSentence(state, geo(), foe, ans, pickOne)}${ans.ok ? ` By the rules: ${ans.why}.` : ""} A white peace sends held land home, and a truce of two years follows; the war sheet sets terms.`, "note"), talks);
+  box.append(el("h3", "Peace"), el("p", offered ? `${name(foe)} has offered peace: answer it under Actions, or ask terms of your own on the war sheet's peace table.` : `${answerSentence(state, geo(), foe, ans, pickOne)}${ans.ok ? ` By the rules: ${ans.why}.` : ""} A white peace sends held land home, and a truce of two years follows; the war sheet sets terms.`, "note"), talks);
   const a = attackPlan(state, geo(), state.player, p.id, attackPick, turnAttacks());
   if (!a.ok) { box.append(el("p", `${a.why.replace(/^attack on [^:]+ refused: /, "Cannot attack: ")}.`, "note")); return box; }
   const odds = el("p", `Odds: ${oddsLine(a.chance)}. Clean: taken. Costly: taken, but your army is spent for the turn. Failed: thrown back.`), row = el("div", undefined, "row");
@@ -27964,6 +28179,8 @@ async function start() {
   addEventListener("error", () => note("error")); addEventListener("unhandledrejection", () => note("error"));
   await wordsKnown(); // the app's words and its Home, before anything is drawn
   $("map").setAttribute("aria-label", said($("map").getAttribute("aria-label")));
+  // beta-2 review (Capo 1): the panel, the map view menu and the toast sit under the band at its own height, measured
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => { const h = $("top").offsetHeight; if (h) document.documentElement.style.setProperty("--top-h", `${h}px`); }).observe($("top"));
   const kept = load();
   // presets hook: a kept game opens on its own world; anything else starts on the real one
   try { if (!(await enter(kept?.state?.world))) await enter(); } catch (e) { note("error"); toast(`${e.message} Capo needs its web address, not a file opened by double-click.`); return; }

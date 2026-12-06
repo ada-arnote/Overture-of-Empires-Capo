@@ -40,6 +40,6 @@ test("the phone: two rows that hold still, the map view menu clear of the zoom, 
   assert.match(phone, /#top \.mode:not\(\.sandbox\), #top button\.connect \{ display: none \}/);
   assert.match(phone, /#top button\.menu span \{ display: none \}/);
   assert.match(phone, /#view \{ top: auto; bottom: 78px; left: 8px; right: auto/);
-  assert.match(html, /@media \(max-height: 500px\) and \(min-width: 641px\) \{\n  #sheet \{ top: 64px; bottom: 8px; left: auto; right: 60px/);
+  assert.match(html, /@media \(max-height: 500px\) and \(min-width: 641px\) \{\n  #sheet \{ top: calc\(var\(--top-h, 56px\) \+ 8px\); bottom: 8px; left: auto; right: 60px/); // beta-2 review: under the band at its measured height
   assert.match(src("site/worldmap.js"), /the place in the middle stays in the middle when the window changes size/);
 });

@@ -7,7 +7,9 @@
 //   holdWhileHidden(map, h)  - the map draws nothing while the game is hidden, and once when it is shown (risk R3)
 //   whoWouldCome(g, G, ...)  - "Who would come": each pledged partner, yes or no with its sum, through story rules 12's
 //                              callAnswer when the rules have one, and plain words until then
-import { monthsApart } from "../src/story/relations.js";
+//   relationView(g, me, c)   - where the player stands with a country, why, what moves it next and the rules that move it
+//                              (beta-2 review, Capo 9: "how to warm relations is opaque")
+import { NEED, WAIT, WARM, monthsApart, relOf, relWord, treatyName } from "../src/story/relations.js";
 import { atWar, treatiesOf } from "../src/story/worldrules.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -123,4 +125,55 @@ export function comeNote(c, name = (x) => x) {
   if (!c.ready) return "By the rules today, your partners are not drawn into a war you declare; they stand by you when you are attacked.";
   const out = c.rows.filter((r) => r.ok === false && !r.already);
   return `Shown before war is declared and again on the receipt.${out.length ? ` A partner that stays out has its treaty cut back one rung (${out.map((r) => name(r.code)).join(", ")}).` : ""}`;
+}
+
+// ---- beta-2 review (Capo 9): relations made visible ----
+const signedN = (n) => (n > 0 ? `+${n}` : `${n}`);
+const pairKey = (a, b) => [a, b].sort().join("|");
+/** A date some whole months on: "2027-03-01" and 24 is "2029-03-01". */
+export function monthsOn(iso, n) {
+  const [y, m, d] = String(iso).split("-").map(Number), t = y * 12 + (m - 1) + n;
+  return `${String(Math.floor(t / 12)).padStart(4, "0")}-${String((t % 12) + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+/** What moves relations, as the rules have it (src/story/relations.js and the rules that call it), in one list for the card. */
+export const RELATION_RULES = Object.freeze([
+  "A treaty signed: up a step. Land handed over by agreement: up a step. At most one step up in a turn.",
+  `A pact of non-aggression held ${WARM.pact / 12} years, or a war on the same enemy: up a step, once a year, as far as warm.`,
+  "A scene or an event card may move them a step either way, and says so.",
+  "War: down to hostile at once, for both sides and each ally who joins. Peace leaves them bitter.",
+  "A treaty ended: down two steps, and the one who ended it is held to it for two years by every country it asks.",
+  "A demand for land or tribute refused, a protest rejected, or a tribute laid on them: down a step or more.",
+  "Left alone, a bad relation eases a step a year; a good one with no defence treaty or alliance cools a step in two years. A defence treaty or an alliance never lets it fall below warm.",
+  `Each treaty asks a sum of twice the relation and the reasons on its answer: a trade treaty ${NEED.trade} (and at least warm), a defence treaty ${NEED.defence}, an alliance ${NEED.alliance}. A step up waits two years after the last treaty.`,
+]);
+/**
+ * Where the player stands with a country: { n, word, now: [why it stands here], next: [what moves it next, with dates] }.
+ * o: { name(code), date(iso) } for the words. Only the player's own relations: those are never fogged.
+ */
+export function relationView(g, me, c, o = {}) {
+  const name = o.name || ((x) => x), date = o.date || ((d) => d), k = pairKey(me, c), n = relOf(g, me, c), word = relWord(n), stored = g.rel?.[k];
+  const war = (g.wars || []).some((w) => w.pair === k), treaty = (g.treaties || []).find((t) => t.pair === k), pact = (g.pacts || []).find((p) => p.kind === "peace" && pairKey(p.a, p.b) === k);
+  const tribute = (g.pacts || []).find((p) => p.kind === "tribute" && pairKey(p.a, p.b) === k), pledged = !!treaty && treaty.kind !== "trade";
+  const foes = (x) => (g.wars || []).filter((w) => w.pair.split("|").includes(x)).map((w) => w.pair.split("|").find((y) => y !== x));
+  const shared = foes(me).filter((e) => e !== c && foes(c).includes(e)).sort();
+  const now = [], next = [];
+  if (war) now.push("At war: hostile until the peace, and a peace leaves them bitter.");
+  if (treaty) now.push(`${treatyName(treaty.kind).replace(/^./, (x) => x.toUpperCase())}${treaty.since ? ` since ${date(treaty.since)}` : ""}${pledged ? ": it keeps relations at warm or better" : ""}.`);
+  if (pact) now.push(`A pact of non-aggression since ${date(pact.since)}.`);
+  if (tribute) now.push(tribute.a === me ? `${name(c)} pays you tribute.` : `You pay ${name(c)} tribute.`);
+  if (shared.length) now.push(`Both at war with ${shared.map(name).join(" and ")}.`);
+  if (g.word?.[me]) now.push(`You ended a treaty on ${date(g.word[me])}: until ${date(monthsOn(g.word[me], 24))} every country counts it against you (-2 on a treaty's sum).`);
+  if (stored?.[1] && !war) now.push(`Last moved on ${date(stored[1])}.`);
+  if (!war) {
+    const last = g.warmed?.[k], again = last ? monthsOn(last, WARM.every) : null;
+    const from = [pact && monthsOn(pact.since, WARM.pact), shared.length && g.date].filter(Boolean).sort()[0];
+    if (n < 1 && from) {
+      const when = [from, again].filter(Boolean).sort().pop();
+      next.push(when <= g.date ? `It warms a step when this turn ends (${pact && monthsOn(pact.since, WARM.pact) <= g.date ? "the pact has held two years" : "a common enemy"}).` : `It warms a step from ${date(when)}${pact && !shared.length ? ", once the pact has held two years" : ""}.`);
+    } else if (n < 1 && !pact && !shared.length) next.push(`Nothing warms it on its own: ${n < 0 ? "time eases a bad relation a step a year, as far as neutral" : "a treaty signed, land handed over, a pact held two years or a common enemy would"}.`);
+    if (n < 0 && stored?.[1]) next.push(`Left alone, it eases to ${relWord(n + 1)} from ${date(monthsOn(stored[1], 12))}.`);
+    if (n > 0 && !pledged && stored?.[1]) next.push(`With no defence treaty or alliance, it cools to ${relWord(n - 1)} from ${date(monthsOn(stored[1], 24))} unless something lifts it.`);
+    if (treaty?.since && monthsApart(treaty.since, g.date) < WAIT && treaty.kind !== "alliance") next.push(`A stronger treaty waits until ${date(monthsOn(treaty.since, WAIT))}, two years after this one.`);
+  }
+  return { n, word, sign: signedN(n), now, next };
 }

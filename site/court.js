@@ -29,6 +29,7 @@ import { plan } from "../src/story/more.js";
 import { crosses } from "../src/story/line.js";
 // growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): the country card's temper, aim, might with its cap, standing and the year's sum
 import { WORDS as GROW, buildOrder, countryBuild, countryCard } from "./capogrow.js";
+import { RELATION_RULES, relationView } from "./capostage.js";
 // story rules 14: what each adviser would build (lane C)
 import { buildCounsel } from "../src/story/lives.js";
 
@@ -46,10 +47,17 @@ const give = (x, p) => { plan(x.g(), p); x.act(p.text); };
 // ---- what you know ----
 /** One country as the player's side knows it, in a sentence. */
 // beta-1 review S7: in sentences, with the gauges named and any war beside them, so "steady" never stands alone beside a war
+/** Why a country is known, as words that follow "known clearly, ": "as a neighbour, and through your Envoy" (beta-2 review, Capo 19). */
+export function knownWhy(why) {
+  const envoy = /, and your Envoy$/.test(why), base = why.replace(/, and your Envoy$/, "");
+  const VIA = { "your own country": "as your own country", "dealings in the past": "through dealings in the past", "an old report": "through an old report", "talks or a report within the year": "through talks or a report within the year", "fog of war is off": "as fog of war is off" };
+  const w = VIA[base] || (/^no border/.test(base) ? `with ${base}` : /^an? /.test(base) ? `as ${base}` : base);
+  return `${w}${envoy ? ", and through your Envoy" : ""}`;
+}
 export function knownLine(x, c) {
   const g = x.g(), k = knowledge(g, c, x.near()), u = k.tier >= 2 && g.unrest?.[c], wars = k.tier >= 1 ? warsOf(g, c) : [];
   const gauges = k.tier >= 1 ? Object.keys(GAUGES).map((key) => `${GAUGES[key][0].toLowerCase()} ${gaugeWord(key, seenGauge(g, c, key, k.tier)[0])}`) : [];
-  return [`${x.name(c)}: known ${k.tier >= 3 ? "clearly" : k.tier === 2 ? "by report" : k.tier === 1 ? "by rumour" : "not at all"}, ${k.why.replace(/^no border/, "with no border")}.`,
+  return [`${x.name(c)}: known ${k.tier >= 3 ? "clearly" : k.tier === 2 ? "by report" : k.tier === 1 ? "by rumour" : "not at all"}, ${knownWhy(k.why)}.`,
     gauges.length ? `${k.tier < 2 ? "Said to be: " : ""}${cap(listWords(gauges))}.` : "", wars.length ? `At war with ${listWords(wars.map(x.name))}.` : "", u ? `${u.rising ? "A rising" : "Unrest"} gathers around ${u.who}.` : ""].filter(Boolean).join(" ");
 }
 /** Whether the player's side knows a country well enough to read its answers before asking. */
@@ -62,7 +70,7 @@ export function dimBox(c, x) {
   if (reads(x, c)) return null;
   const g = x.g(), box = x.el("div"), row = x.el("div", undefined, "row"), k = knowledge(g, c, x.near()), has = g.treaties.find((t) => t.pair === [g.player, c].sort().join("|"))?.kind;
   for (const kind of Object.keys(NEED)) if (kind !== has) row.append(x.button(`Propose ${kind}`, () => x.order({ text: `Propose ${treatyName(kind)} to ${x.name(c)} (${c}).`, verb: "TREATY", target: c, detail: kind })));
-  box.append(x.el("h3", "Treaties"), x.el("p", `${cap(k.word)}: ${k.why}. You know too little of ${x.name(c)} to read its answer before you ask. Talk with it in Chats, sign with it, or seat an Envoy on your council, and you will see more. You may still ask; the answer comes with the turn.`, "note"), row);
+  box.append(...relationPart(c, x), x.el("h3", "Treaties"), x.el("p", `${cap(k.word)}: ${k.why}. You know too little of ${x.name(c)} to read its answer before you ask. Talk with it in Chats, sign with it, or seat an Envoy on your council, and you will see more. You may still ask; the answer comes with the turn.`, "note"), row);
   return box;
 }
 
@@ -254,17 +262,21 @@ export function gameMore(x) {
   ];
 }
 
-// ---- a foreign province's card: its terrain, what you know of its holder, and the clauses you could ask ----
-export function cardMore(p, x) {
-  const g = x.g(), G = x.geo(), me = g.player, b = G.owner(p.id), out = [];
-  if (p.terrain) out.push(x.el("p", `${cap(p.terrain)} country.`, "note"));
-  if (b === me) { if (g.unrest?.[me]?.id === p.id) out.push(x.el("p", `${g.unrest[me].rising ? "A rising" : "Unrest"} gathers here around ${g.unrest[me].who}.`, "warn")); return out; }
-  // folded away until asked for, so the card stays short on a phone
-  const more = x.el("details"), sum = x.el("summary", `What you know of ${x.name(b)}${g.mode === "citizen" ? "" : ", and pacts"}`, "note");
-  sum.style.cursor = "pointer"; more.append(sum, x.el("p", knownLine(x, b), "note")); out.push(more);
-  { const l = landsOf(g)[b], said = [l && `Founded by a rising in ${x.name(l.from)}${l.since ? `, ${x.fmtDate(l.since)}` : ""}.`, clauseWords(g, b, x.name, PACT.years)].filter(Boolean).join(" "); if (said) more.append(x.el("p", said, "note")); } // round 3
-  if (g.mode === "citizen") return out;
-  const box = x.el("div"), row = x.el("div", undefined, "row"), see = reads(x, b), notes = [];
+// ---- beta-2 review (Capo 9 and 10): relations made visible, and pacts beside the treaties ----
+/** Where you stand with c, why, what moves it next, and (folded) every rule that moves relations. Your own relations are never fogged. */
+export function relationPart(c, x) {
+  const g = x.g(), v = relationView(g, g.player, c, { name: x.name, date: x.fmtDate }), box = x.el("div", undefined, "relations"), why = x.el("details", undefined, "why"), list = x.el("ul", undefined, "list");
+  list.append(...RELATION_RULES.map((t) => { const li = x.el("li"); li.append(x.el("span", t)); return li; }));
+  why.append(x.el("summary", "What moves relations"), list);
+  box.dataset.rel = String(v.n);
+  box.append(x.el("h3", `Relations: ${v.word} (${v.sign})`), ...[...v.now, ...v.next].map((t) => x.el("p", t, "note")), why);
+  return [box];
+}
+/** The pacts you could ask of b, with the answers when you know b well enough: shown beside the treaties, never folded away. */
+export function pactBox(b, x) {
+  const g = x.g(), G = x.geo(), me = g.player;
+  if (g.mode === "citizen" || b === me) return null;
+  const box = x.el("div", undefined, "pacts"), row = x.el("div", undefined, "row"), see = reads(x, b), notes = [];
   for (const [sub, label, text] of [["peace", "Non-aggression", `Propose a pact of non-aggression to ${x.name(b)} (${b}).`], ["tribute", "Tribute", `Demand a yearly tribute of ${x.name(b)} (${b}).`]]) {
     const a = pactAnswer(g, G, me, b, sub);
     if (a.no) continue;
@@ -272,7 +284,20 @@ export function cardMore(p, x) {
     if (see) notes.push(answerWords(a, sub === "peace" ? { who: x.name(b), what: "a pact of non-aggression", asker: x.name(me), name: x.name } : { who: x.name(b), what: "pay a yearly tribute", verb: true, asker: x.name(me), name: x.name }));
   }
   const stands = pactOf(g, me, b) ? `A pact of non-aggression stands until ${Number(pactOf(g, me, b).since.slice(0, 4)) + PACT.years}. ` : tributeOf(g, me, b) ? `${x.name(b)} pays you tribute. ` : tributeOf(g, b, me) ? `You pay ${x.name(b)} tribute. ` : "";
-  if (row.children.length || stands) { box.append(x.el("h3", "Pacts"), x.el("p", `${stands}${notes.join(" ")}${row.children.length ? " A pact of non-aggression lasts five years, and war between you would be a breach. A refused demand for tribute costs you a step of mandate and of relations." : ""}`.trim(), "note"), row); more.append(box); }
+  if (!row.children.length && !stands) return null;
+  box.append(x.el("h3", "Pacts"), x.el("p", `${stands}${notes.join(" ")}${row.children.length ? " A pact of non-aggression lasts five years, and war between you would be a breach; held two years, it warms relations a step a year, as far as warm. A refused demand for tribute costs you a step of mandate and of relations." : ""}`.trim(), "note"), row);
+  return box;
+}
+
+// ---- a foreign province's card: its terrain and what you know of its holder (the pacts are beside the treaties: pactBox) ----
+export function cardMore(p, x) {
+  const g = x.g(), G = x.geo(), me = g.player, b = G.owner(p.id), out = [];
+  if (p.terrain) out.push(x.el("p", `${cap(p.terrain)} country.`, "note"));
+  if (b === me) { if (g.unrest?.[me]?.id === p.id) out.push(x.el("p", `${g.unrest[me].rising ? "A rising" : "Unrest"} gathers here around ${g.unrest[me].who}.`, "warn")); return out; }
+  // folded away until asked for, so the card stays short on a phone
+  const more = x.el("details"), sum = x.el("summary", `What you know of ${x.name(b)}`, "note");
+  sum.style.cursor = "pointer"; more.append(sum, x.el("p", knownLine(x, b), "note")); out.push(more);
+  { const l = landsOf(g)[b], said = [l && `Founded by a rising in ${x.name(l.from)}${l.since ? `, ${x.fmtDate(l.since)}` : ""}.`, clauseWords(g, b, x.name, PACT.years)].filter(Boolean).join(" "); if (said) more.append(x.el("p", said, "note")); } // round 3
   return out;
 }
 
@@ -335,7 +360,7 @@ export function viewsInit(select, x, shown) {
       item.append(dot, words); box.append(item);
     }
     // on a phone the legend sits above the map view menu, at the left, clear of the zoom buttons
-    Object.assign(box.style, { display: "block", top: small ? "auto" : "118px", bottom: small ? (matchMedia("(max-width: 640px)").matches ? "128px" : "140px") : "auto", left: small ? "8px" : "auto", right: small ? "auto" : "8px" });
+    Object.assign(box.style, { display: "block", top: small ? "auto" : "calc(var(--top-h, 62px) + 56px)", bottom: small ? (matchMedia("(max-width: 640px)").matches ? "128px" : "140px") : "auto", left: small ? "8px" : "auto", right: small ? "auto" : "8px" });
   };
   select.addEventListener("change", draw);
   return draw;
