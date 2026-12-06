@@ -44,7 +44,8 @@ export function cardWords(st = {}) {
   if (st.over) return { line, flag: "The game is over.", pause: "" };
   if (st.live && st.clock) return { line, flag: st.paused ? "Live. Paused for you both." : "Live. The clock is running.", pause: st.paused ? "Start the clock" : "Pause for you both" };
   if (st.live) return { line, flag: "Live with a friend. The game goes on while you are here.", pause: "" };
-  if (st.clock) return { line, flag: "Paused while you are in the menus.", pause: "" };
+  // a solo clock: held in the menus unless the player set it to run on (p123); a game that sends no paused flag is held
+  if (st.clock) return { line, flag: st.paused === false ? "The clock runs while you are in the menus." : "Paused while you are in the menus.", pause: "" };
   if (st.turn) return { line, flag: "Your turn.", pause: "" };
   return { line, flag: "", pause: "" };
 }

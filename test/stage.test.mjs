@@ -23,6 +23,8 @@ test("the card says how a game stands: a solo clock pauses, a live game runs on 
   assert.deepEqual(cardWords(), { line: "In progress.", flag: "", pause: "" });
   assert.equal(cardWords({ line: "Round 3. Your move.", turn: true }).flag, "Your turn.");
   assert.equal(cardWords({ clock: true }).flag, "Paused while you are in the menus.");
+  assert.equal(cardWords({ clock: true, paused: true }).flag, "Paused while you are in the menus.");
+  assert.equal(cardWords({ clock: true, paused: false }).flag, "The clock runs while you are in the menus.", "the player set it to run on (p123)");
   assert.deepEqual(cardWords({ live: true, clock: true }), { line: "In progress.", flag: "Live. The clock is running.", pause: "Pause for you both" });
   assert.deepEqual(cardWords({ live: true, clock: true, paused: true }).pause, "Start the clock");
   assert.match(cardWords({ live: true }).flag, /^Live with a friend/);
