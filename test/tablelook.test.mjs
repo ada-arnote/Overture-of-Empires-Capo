@@ -7,7 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { LOOKS, TONES, check, presetRecord, ratio, warTent } from "../site/looks.js";
-import { CLOTH_KEY, SEAT_NEED, checkPanels, guardPanels, paintTable, seatRing, startTableLook, tableLook, tableProperties, unpaintTable } from "../site/tablelook.js";
+import { CLOTH_KEY, SEAT_NEED, checkPanels, guardPanels, paintClearSheet, paintTable, seatRing, startTableLook, tableLook, tableProperties, unpaintClearSheet, unpaintTable } from "../site/tablelook.js";
 import { SEATS, STYLES, wear } from "../src/map/style.js";
 
 const fakeRoot = () => { const props = new Map(); return { props, dataset: {}, style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) } }; };
@@ -207,4 +207,26 @@ test("the audit: An Inch of Ink's end charts draw in the look's text, accent and
   assert.match(chart, /dataset\.tablelook/);
   for (const k of ["--text", "--accent", "--ground"]) assert.ok(chart.includes(`"${k}"`), k);
   assert.ok(!/"#d8ae3c"|"#e8e0cc"/.test(chart.slice(chart.indexOf("function lineChart"))), "no written-out ink in the chart itself");
+});
+
+test("Settings stays readable: the sheet takes Clear's tokens on light and dark, and the page keeps its look", () => {
+  for (const ground of ["light", "dark"]) {
+    const page = fakeRoot(), sheet = fakeRoot();
+    const st = paintTable(presetRecord("tent", ground), page, {});
+    const before = new Map(page.props);
+    const c = paintClearSheet(sheet, st, {});
+    const clear = tableLook(presetRecord("clear", ground), {});
+    assert.equal(c.look.key, "clear");
+    assert.equal(sheet.props.get("--text"), clear.tokens.ink, `${ground}: the sheet's text is Clear's`);
+    assert.equal(sheet.props.get("--ground"), clear.tokens.ground);
+    assert.equal(sheet.dataset.ground, ground);
+    assert.notEqual(sheet.props.get("--accent"), page.props.get("--accent"));
+    assert.deepEqual([...page.props], [...before], `${ground}: the page keeps the look`);
+    assert.equal(page.dataset.tablelook, "tent");
+    unpaintClearSheet(sheet);
+    assert.equal(sheet.props.size, 0);
+  }
+  const f = fakeRoot(); assert.equal(paintClearSheet(f, { forced: true }, {}), null); assert.equal(f.props.size, 0);
+  const t = readFileSync(new URL("../site/table.js", import.meta.url), "utf8");
+  assert.match(t, /paintClearSheet\(\$\("sheet"\)/);
 });
