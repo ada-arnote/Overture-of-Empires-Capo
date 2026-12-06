@@ -11,6 +11,8 @@
 // It is shown only in the desktop app; the website keeps its one look and never shows it.
 import { ACCENTS, GROUPS, LATER_LAYOUTS, LAYOUTS, NAMES, SLOTS, THEME_MAX, TOKENS, accentReadout, applyLook, check, defaultRecord, ratio, fixAll, fixPair, fromAccent, loadLook, loadMyLooks, lookGroup, lookOf, normalise, pairWords, presetOf, presetRecord, readTheme, saveLook, saveMyLooks, sheet, system, tonesOf, withAccent, writeTheme } from "./looks.js";
 import { makeBridge } from "./bridge.js";
+// "Table cloth follows the look" (ruling 166 point 2, unified-ui.md 3.5): the one switch, kept where every game reads it
+import { CLOTHS, CLOTH_KEY, clothChosen } from "./tablelook.js";
 // skins hook: Words and look for every game at once (src/skins/skins.js, the one kept capo-skin choice). Shown only while test
 // skins are on (site/words.js: the app's test build, or the website's test flag), so a player never meets a test skin.
 import { currentSkin, setSkin, skinsShown, testSkins } from "../src/skins/skins.js";
@@ -140,6 +142,13 @@ export function settingsView(host, opts = {}) {
   const groundSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Surface tone"));
   const groundRadios = choiceRow(groundSet, "lk-ground", TONE_CHOICES, (k) => pickGround(k));
   groundSet.append(el(doc, "p", { class: "lk-note" }, "Every theme has a dark and a light set, and Dim between them. The colours follow the tone you pick."));
+  // the table's cloth (unified-ui.md 3.5): off by default; on, every game's cloth and the rule round it take this theme's ground and line
+  const clothSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Table cloth"));
+  const clothRadios = choiceRow(clothSet, "lk-cloth", CLOTHS, (k) => {
+    try { const st = (doc.defaultView || globalThis).localStorage; if (k === "look") st.setItem(CLOTH_KEY, "look"); else st.removeItem(CLOTH_KEY); } catch { /* storage refused: the games keep their style's cloth */ }
+    say(k === "look" ? "The table cloth follows the theme in every game." : "Each game's table cloth is its board style's own.");
+  });
+  clothSet.append(el(doc, "p", { class: "lk-note" }, "Only the cloth and the line round it change. The board, its pieces and the seat colours keep their style."));
 
   // size and shape: density, corners, text size, the side panel (plan 5.1)
   const densitySet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Density"));
@@ -279,7 +288,7 @@ export function settingsView(host, opts = {}) {
 
   }
   const sections = [
-    part("look", "Look", lookSet, slotSet, presetSet, groundSet),
+    part("look", "Look", lookSet, slotSet, presetSet, groundSet, clothSet),
     part("layout", "Layout", layoutSet, densitySet, radiusSet, scaleSet, panelSet, iconSet),
     part("colours", "Colours", accentSet, colourSet, el(doc, "section", { class: "lk-check", "aria-label": "Contrast" }, table, sum, fixAllBtn), files, el(doc, "p", {}, resetBtn)),
     part("words", "Words and look", skinSet),
@@ -430,7 +439,7 @@ export function settingsView(host, opts = {}) {
     tick(groundRadios, rec.ground);
     orderLayouts();
     tick(layoutRadios, rec.layout);
-    tick(densityRadios, rec.density); tick(radiusRadios, rec.radius); tick(scaleRadios, rec.scale); tick(panelRadios, rec.panel); tick(iconRadios, rec.icons);
+    tick(densityRadios, rec.density); tick(radiusRadios, rec.radius); tick(scaleRadios, rec.scale); tick(panelRadios, rec.panel); tick(iconRadios, rec.icons); tick(clothRadios, clothChosen(doc.defaultView || globalThis));
     presetRow.replaceChildren(...L.presets.map((p, i) => {
       const btn = el(doc, "button", { type: "button", class: "lk-btn lk-preset" }, p.name);
       btn.addEventListener("click", () => pickPreset(i));

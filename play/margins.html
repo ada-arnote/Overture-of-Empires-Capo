@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-O8gVccjgFSHwqnUrJZSR0C4b1sfr8blenaA7brRDHGo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nPkaQmJ8gz5rRVQd42iipbjrFJBazN+5VFdDO8L0JKI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Margins of Trust · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -79,22 +79,6 @@ dialog.panel { background: var(--slate); border-color: var(--edge); box-shadow: 
 /* compact density: the sheets' spacing and their row buttons (34 px, ruling 167 point 7); main buttons stay full size */
 :root[data-tablelook][data-density="compact"] dialog { --sp-3: 8px; --sp-4: 12px; --sp-5: 16px; --sp-6: 24px }
 :root[data-tablelook][data-density="compact"] dialog .pick button { min-height: var(--row) }
-/* the audit (unified-ui.md 7, step 2): chrome whose colour is written out below takes the look's roles. The rest of the written
-   colours are a board's, a seat's or a mark's (art), and stay: the seat fills' dividers, the edge-mark's seat glow, the shadows */
-:root[data-tablelook] .paper :is(.field, .paste, select) { background: color-mix(in srgb, var(--paper-ink) 6%, var(--paper)) }
-:root[data-tablelook] #fills { box-shadow: 0 0 0 1px var(--edge) }
-:root[data-tablelook] .bar-tag { background: var(--accent); color: var(--on-accent); border-color: var(--on-accent) }
-:root[data-tablelook] .bar-tag.down { background: var(--danger); color: var(--ground); border-color: var(--ground) }
-:root[data-tablelook] #act #live-go { box-shadow: 0 0 0 8px var(--plate), 0 2px 0 rgba(0, 0, 0, .4) }
-:root[data-tablelook] .broken { background: var(--slate); border: var(--bw) solid var(--danger); color: var(--text) }
-:root[data-tablelook] #coach-ring { border-color: var(--focus); box-shadow: 0 0 0 3px var(--halo), 0 0 18px var(--focus); animation-name: coach-look }
-:root[data-tablelook] .coached { outline-color: var(--focus) !important }
-@keyframes coach-look { 50% { box-shadow: 0 0 0 3px var(--halo), 0 0 26px 6px var(--focus) } }
-/* guard 3 (unified-ui.md 3.6): a seat colour under 3 to 1 on the chrome gets a ring in ink; the colour itself never changes */
-:root[data-tablelook] .dot.ring { box-shadow: 0 0 0 1px var(--text) }
-:root[data-tablelook] #fills i.ring { box-shadow: inset 0 0 0 1px var(--text) }
-:root[data-tablelook] .seat.ring { box-shadow: inset 1px 0 0 var(--text), var(--lift-1) }
-:root[data-tablelook] .seat.ring.now { box-shadow: inset 1px 0 0 var(--text), 0 0 0 1px var(--accent), var(--lift-2) }
 
 /* ---- 3. components ---- */
 /* buttons: one silver plate a view (.main, Capo's .go), lacquer for the rest (.quiet, .plain), words alone (.text), a mark alone (.icon, .ic) */
@@ -5228,17 +5212,70 @@ function figures(era, fetch, got) {
 
 $x.ERAS = ERAS; $x.REGIONS = REGIONS; $x.SORT = SORT; $x.eraOf = eraOf; $x.figures = figures;
 return $x; })({});
+$m[36] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// p126: the table a 3D board lies on, looks only: a felt top the size of the board and a wooden edge round it, made in code (no
+// picture). Pure: the table's size from a board's bounds and the felt's two tones from its cloth, so they are tested alone
+// (test/table.test.mjs). The painter draws it (src/map/paint.js, the table branch) under every board made by createBoard:
+// Brass and Banners, The Island Fable, Grain and Glass, An Inch of Ink, the stacking game and The Garden. Flat draws no table.
+// The cloth's colour is the style's (style.js table.baize and table.rule), or the look's when "Table cloth follows the look" is on
+// (style.js clothOver, set by site/tablelook.js): nothing here chooses a colour of its own.
+
+/** The board's bounds in its picture ({ w, h, ids }, src/map/hexes.js): the box round every cell, [x0, y0, x1, y1]; the whole
+ *  picture when it holds no cell. Read once, when the board is made. */
+function boundsOf({ w, h, ids }) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let a = -1, b = -1;
+    for (let x = 0; x < w; x++) if (ids[row + x]) { if (a < 0) a = x; b = x; }
+    if (a < 0) continue;
+    if (a < x0) x0 = a;
+    if (b > x1) x1 = b;
+    if (y < y0) y0 = y;
+    y1 = y;
+  }
+  return x1 < 0 ? [0, 0, w, h] : [x0, y0, x1 + 1, y1 + 1];
+}
+
+/**
+ * The table under a board with these bounds ([x0, y0, x1, y1] in picture units) and cells of radius R:
+ *   felt   - the cloth, [x0, y0, x1, y1]: the bounds and a hem round them, so no cell ever lies on the edge
+ *   rail   - how wide the wooden edge is, outside the felt
+ *   round  - the felt's corner radius (the edge follows it)
+ *   rise   - how high the edge stands above the felt (low, so it never hides the board's own edge)
+ *   rule   - how far in from the felt's edge the rule runs, inside the hem and clear of the cells
+ * Everything grows with the board, so a small board and a world map sit alike; the camera is never asked.
+ */
+function tableOf([x0, y0, x1, y1], R = 20) {
+  const span = Math.max(x1 - x0, y1 - y0, 1), r = Math.max(1, R);
+  const hem = Math.max(r * 1.6, span * 0.07), rail = Math.max(r * 0.75, span * 0.035);
+  return { felt: [x0 - hem, y0 - hem, x1 + hem, y1 + hem], rail, round: Math.min(hem, rail * 1.4), rise: rail * 0.3, rule: hem * 0.38 };
+}
+
+const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+/** The felt's two tones from its cloth ([r, g, b], 0 to 255): lo, where the nap lies away from the lamp, and hi, where it
+ *  catches it. The cloth sits between them, so the style's (or the look's) colour is what reads; a very dark cloth is
+ *  given a little more lift, so it reads as cloth and not as empty space. */
+function feltOf(baize) {
+  const lum = (0.2126 * baize[0] + 0.7152 * baize[1] + 0.0722 * baize[2]) / 255, lift = lum < 0.12 ? 10 * (1 - lum / 0.12) : 0;
+  return { lo: baize.map((v) => clamp(v * 0.7)), hi: baize.map((v) => clamp(v * 1.3 + 8 + lift)) };
+}
+
+$x.boundsOf = boundsOf; $x.tableOf = tableOf; $x.feltOf = feltOf;
+return $x; })({});
 $m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The painter: WebGL2 by hand. One full-screen triangle; the shader undoes the camera and walks down to the first cell top.
 // It writes the depth of what it found, so that the mesh layer's real shapes are hidden by raised cells, and it takes their shadows.
 const { DEPTH, SHADE, withParts } = $m[29];
 const { noise } = $m[28];
+const { feltOf } = $m[36];
 const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D uId,uHt,uTab,uWood,uShore; uniform float uWater; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uBaize,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
+uniform sampler2D uId,uHt,uTab,uShore; uniform float uWater; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
 #ifdef MARCH
 uniform float uSunK;
 #endif
@@ -5296,6 +5333,9 @@ float pattern(vec2 q,int k){
   if(k==3) return max(hatch((q.x+q.y)*.7071,8.),hatch((q.x-q.y)*.7071,8.));
   if(k==4) return hatch((q.x-q.y)*.7071,6.5);
   return hatch(q.y,5.5); }
+// p126: the table (src/map/table.js): uFelt the cloth's box; uRail its edge's width, the corners' radius, its rise and the rule's inset
+uniform vec4 uFelt,uRail; uniform vec3 uFeltLo,uFeltHi;
+float tsd(vec2 p){ vec2 hs=(uFelt.zw-uFelt.xy)*.5,d=abs(p-(uFelt.xy+uFelt.zw)*.5)-hs+uRail.y; return length(max(d,0.))+min(max(d.x,d.y),0.)-uRail.y; } // from the felt's edge: below 0 on the felt
 vec3 face(vec2 p,int id,float foot){
   vec4 a=tab(id,0),b=tab(id,1); vec3 c=mix(a.rgb,uWash.rgb,uWash.a*(a.a<.99?uMore.x:1.)); float e=2.; // a style may wash every colour toward its paper; an owner's less, so it still reads
 #ifdef FINE
@@ -5383,13 +5423,34 @@ void main(){
   if(id<=0){ // the table: a soft shadow under the board
     float s=0.; for(int i=0;i<10;i++){ float a=float(i)*.6283; s+=idAt(p0+vec2(cos(a),sin(a)*.8)*26.-vec2(7.,16.))>0?1.:0.; s+=idAt(p0+vec2(cos(a),sin(a)*.8)*12.-vec2(5.,10.))>0?1.:0.; }
     if(uTable<=0.){ o=vec4(0.,0.,0.,s/20.*.55); return; }
-    // walnut, with a blue baize inlay for the board to lie on and a silver rule round it
-    vec2 hs=uSize*.5; float mg=max(hs.x,hs.y)*.16,r=mg*.6; vec2 d=abs(p0-hs)-hs-mg+r; float sd=length(max(d,0.))+min(max(d.x,d.y),0.)-r,fw=foot*uDpr*1.2;
-    vec3 c=texture(uWood,p0/(max(hs.x,hs.y)*vec2(1.3,.65))).rgb; c=mix(c,uTone,uWoodK.y)*uWoodK.x; c*=1.-.3*smoothstep(mg*.5,0.,sd)*step(0.,sd);
-    c=mix(uBaize*(.86+.28*grain(p0*2.)),c,smoothstep(-fw,fw,sd)); c=mix(c,uRule,(1.-smoothstep(mg*.035,mg*.035+fw,abs(sd+mg*.32)))*.8);
-    c=mix(c,uRule,uMore.w*.16*max(hatch(p0.x*uS,48.*uS),hatch(p0.y*uS,48.*uS))); // a faint grid on a glass table
-    gl_FragDepth=dep(p0,0.);
-    o=vec4(c*uGrade.rgb*(1.-s/20.*.62)*(1.-uShade*shd(p0,0.))*(1.-(2.+uGrade.w)*dot(uv/uView,uv/uView)),1.); return; }
+    // p126: a table, made here: a felt top the size of the board and a low wooden edge round it, lit from the lamp's side.
+    // The edge stands up (walked down from its top, as the cells' sides are), but only where no cell is, so it never hides the board.
+    vec2 pt=p0; float zt=0.; int part=0; // 0 the felt, 1 the edge's top, 2 its inner side, 3 its outer side, 4 the floor past it
+    float s0=tsd(p0); vec2 pH=plane(uv,uRail.z*uS); float sH=tsd(pH);
+    if(sH>=0.&&sH<=uRail.x){ part=1; pt=pH; zt=uRail.z; }
+    else { for(int i=1;i<=6;i++){ float t=float(i)/6.; vec2 q=mix(pH,p0,t); float sq=tsd(q); if(sq>=0.&&sq<=uRail.x){ part=sH<0.?2:3; pt=q; zt=uRail.z*(1.-t); break; } }
+      if(part==0&&s0>uRail.x) part=4; }
+    vec2 fc=(uFelt.xy+uFelt.zw)*.5,fh=(uFelt.zw-uFelt.xy)*.5+uRail.x; float pool=1.1-.3*smoothstep(.2,1.05,length((pt-fc)/fh)); // a pool of light on the board
+    vec3 c;
+    if(part==0){ // the felt: a fine nap that fades out far away, slow cloudy patches, the rule, and shade under the edge's lip
+      float fine=smoothstep(1.4,.3,foot),nap=.55*nz(p0*1.9)+.3*nz(p0*vec2(4.3,3.1)+5.)+.15*grain(p0*5.),cloud=.6*nz(p0*.05+11.)+.4*nz(p0*.017+3.);
+      float k=.5+(.9*(nap-.5)*fine+.6*(cloud-.5))*(1.-uMore.w*.8); c=mix(uFeltLo,uFeltHi,clamp(k,0.,1.)); // a glass table keeps only the slow patches
+      float fw=foot*uDpr*1.2,lw=max(uRail.x*.05,fw*.6); c=mix(c,uRule,(1.-smoothstep(lw,lw+fw,abs(s0+uRail.w)))*.75);
+      c=mix(c,uRule,uMore.w*.16*max(hatch(p0.x*uS,48.*uS),hatch(p0.y*uS,48.*uS))); // a faint grid on a glass table
+      c*=1.-.4*smoothstep(-uRail.x*.35,0.,s0); // the lip's shadow
+      float s2=0.; for(int i=0;i<8;i++){ float a=float(i)*.7854+.39; s2+=idAt(p0+vec2(cos(a),sin(a))*4.5-uLight*3.)>0?1.:0.; }
+      c*=(1.-s/20.*.5)*(1.-s2/8.*.3); } // the board's own shadow on the cloth, wide and soft, and close at its foot
+    else if(part<4){ // the wooden edge: grain along its length, a rounded top that catches the lamp, the sides in shade
+      vec2 r=pt-fc; bool up=abs(r.x)/fh.x>abs(r.y)/fh.y; float al=up?pt.y:pt.x,ac=up?pt.x:pt.y;
+      float gr=pow(.5+.5*sin(ac*1.3+nz(vec2(al*.015,ac*.25))*9.),3.),fl=nz(vec2(al*.06,ac*1.6));
+      c=mix(vec3(.44,.29,.18),vec3(.27,.16,.1),gr*.7+fl*.3); c=mix(c,uTone,uWoodK.y)*uWoodK.x*1.25;
+      vec2 dn=normalize(vec2(tsd(pt+vec2(1.,0.))-tsd(pt-vec2(1.,0.)),tsd(pt+vec2(0.,1.))-tsd(pt-vec2(0.,1.)))+1e-5); // outward
+      if(part==1){ float u=clamp(tsd(pt)/uRail.x,0.,1.); vec2 g=dn*(u<.3?(.3-u)/.3:u>.7?-(u-.7)/.3:0.)*.9; c*=clamp(1.-dot(g,uLight)*1.6,.55,1.4); c+=.12*shine(g,24.); }
+      else c*=part==2?.62+.3*dot(-dn,uLight):.45+.25*dot(dn,uLight); }
+    else c=uTone*.2*(.55+.45*smoothstep(0.,uRail.x*3.,s0-uRail.x)); // the floor past the table, in the table's shadow near it
+    if(part<4) c*=pool;
+    gl_FragDepth=dep(pt,zt*uS);
+    o=vec4(c*uGrade.rgb*(1.-uShade*shd(pt,zt))*(1.-(1.+uGrade.w)*.6*dot(uv/uView,uv/uView)),1.); return; }
   vec3 c;
   if(wall){ vec4 a0=tab(id,0); vec3 b=uOwnRim>0.&&a0.a<.99?seatOf(a0.a):a0.rgb; /* reading hook (p10-reading): an owner's colour on the sides */ float l=.36+.30*clamp(z/max(top(id),.01),0.,1.); vec2 n=vec2(0.);
     if(uBev>0.){ for(int i=0;i<6;i++){ float t=float(i)*1.0471976+.5; vec2 d=vec2(cos(t),sin(t)); if(idAt(p+d*1.7)!=id) n+=d; } if(n!=vec2(0.)) l*=1.25+.55*dot(normalize(n),uLight); } // a side that faces the lamp is lighter
@@ -5534,15 +5595,7 @@ class Painter {
     };
     this.rows = Math.ceil((m.n + 1) / 64);
     this.table = new Uint8Array(256 * this.rows * 4);
-    this.textures = [make(0, g.RG8, m.w, m.h, g.RG, new Uint8Array(m.ids.buffer), g.NEAREST), make(1, g.R8, m.hw, m.hh, g.RED, m.height, g.LINEAR), make(2, g.RGBA8, 256, this.rows, g.RGBA, this.table, g.NEAREST), make(3, g.RGBA8, 1, 1, g.RGBA, new Uint8Array([92, 60, 40, 255]), g.LINEAR)];
-  }
-  /** The table's wood, once its picture has come. */
-  wood(img) {
-    const g = this.g;
-    g.activeTexture(g.TEXTURE3);
-    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, img);
-    g.generateMipmap(g.TEXTURE_2D);
-    for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR], [g.TEXTURE_WRAP_S, g.MIRRORED_REPEAT], [g.TEXTURE_WRAP_T, g.MIRRORED_REPEAT]]) g.texParameteri(g.TEXTURE_2D, k, v);
+    this.textures = [make(0, g.RG8, m.w, m.h, g.RG, new Uint8Array(m.ids.buffer), g.NEAREST), make(1, g.R8, m.hw, m.hh, g.RED, m.height, g.LINEAR), make(2, g.RGBA8, 256, this.rows, g.RGBA, this.table, g.NEAREST)];
   }
   /**
    * p76 (desktop): how far each point of the board is from land, in one picture made once (0 on the coast, 255 a little over two
@@ -5584,16 +5637,17 @@ class Painter {
     g.enable(g.DEPTH_TEST); g.depthFunc(g.ALWAYS); // the ground fills the screen and writes every depth, so nothing needs clearing
     g.uniform1f(u.uK, DEPTH); g.uniform1f(u.uShade, o.lamp ? o.style.ground : 0); g.uniform1f(u.uShOn, 0);
     o.lamp?.(u);
+    const f3 = (k, c) => g.uniform3f(u[k], c[0] / 255, c[1] / 255, c[2] / 255);
     const sf = o.style.surface; g.uniform4f(u.uSurf, sf.grain, sf.relief, sf.bevel, sf.gloss); g.uniform4f(u.uWash, sf.wash[0] / 255, sf.wash[1] / 255, sf.wash[2] / 255, sf.wash[3]); g.uniform3f(u.uMark, sf.hatch, sf.ruled, sf.edge);
     const f4 = (k, c, a = c[3]) => g.uniform4f(u[k], c[0] / 255, c[1] / 255, c[2] / 255, a), st = o.style.table; // styles hook: rim, contours, sea, the rest, the grade
     f4("uRim", sf.rim); f4("uCont", sf.contour); f4("uSea", sf.sea); g.uniform4f(u.uMore, sf.own, sf.wood, sf.spacing, st.grid); g.uniform4f(u.uGrade, ...o.style.grade); g.uniform3f(u.uTone, st.tone[0] / 255, st.tone[1] / 255, st.tone[2] / 255);
-    g.uniform3f(u.uBaize, st.baize[0] / 255, st.baize[1] / 255, st.baize[2] / 255); g.uniform3f(u.uRule, st.rule[0] / 255, st.rule[1] / 255, st.rule[2] / 255); g.uniform2f(u.uWoodK, st.wood[0], st.wood[1]);
-    g.uniform1i(u.uId, 0); g.uniform1i(u.uHt, 1); g.uniform1i(u.uTab, 2); g.uniform1i(u.uWood, 3);
+    g.uniform3f(u.uRule, st.rule[0] / 255, st.rule[1] / 255, st.rule[2] / 255); g.uniform2f(u.uWoodK, st.wood[0], st.wood[1]);
+    if (o.table) { const T = o.table, f = feltOf(st.baize); g.uniform4f(u.uFelt, ...T.felt); g.uniform4f(u.uRail, T.rail, T.round, T.rise, T.rule); f3("uFeltLo", f.lo); f3("uFeltHi", f.hi); } // p126: the table, its cloth the style's (or the look's)
+    g.uniform1i(u.uId, 0); g.uniform1i(u.uHt, 1); g.uniform1i(u.uTab, 2);
     if (u.uWater) { g.uniform1f(u.uWater, o.water && this.shoreTex ? 1 : 0); g.uniform1i(u.uShore, 5); if (this.shoreTex) { g.activeTexture(g.TEXTURE5); g.bindTexture(g.TEXTURE_2D, this.shoreTex); } } // p76
     g.uniform2f(u.uSize, m.w, m.h); g.uniform2f(u.uView, cam.W, cam.H); g.uniform2f(u.uMid, cam.mx, cam.my); g.uniform2f(u.uC, cam.cx, cam.cy);
     g.uniform2f(u.uYaw, cam.cw, cam.sw); g.uniform2f(u.uTilt, cam.ct, cam.st); g.uniform2f(u.uLight, o.style.sun[0], o.style.sun[1]);
-    g.uniform1f(u.uS, cam.s); g.uniform1f(u.uQ, cam.q); g.uniform1f(u.uDpr, dpr); g.uniform1f(u.uUnit, o.unit); g.uniform1f(u.uMost, o.most); g.uniform1f(u.uRelief, o.relief); g.uniform1f(u.uTime, o.time); g.uniform1f(u.uPat, o.pat ? 1 : 0); g.uniform1f(u.uCell, m.R); g.uniform1f(u.uBev, o.bevel); g.uniform1f(u.uSlab, m.R < 20 ? 0 : 1); g.uniform1f(u.uTable, o.table ? 1 : 0); // cells too small for a rim of their own are bevelled only where the land's owner or height changes
-    const f3 = (k, c) => g.uniform3f(u[k], c[0] / 255, c[1] / 255, c[2] / 255);
+    g.uniform1f(u.uS, cam.s); g.uniform1f(u.uQ, cam.q); g.uniform1f(u.uDpr, dpr); g.uniform1f(u.uUnit, o.unit); g.uniform1f(u.uMost, o.most); g.uniform1f(u.uRelief, o.relief); g.uniform1f(u.uTime, o.time); g.uniform1f(u.uPat, o.pat ? 1 : 0); g.uniform1f(u.uCell, m.R); g.uniform1f(u.uBev, o.bevel); g.uniform1f(u.uSlab, m.R < 20 ? 0 : 1); g.uniform1f(u.uTable, o.table ? 1 : 0); // p126: o.table, the table's size (src/map/table.js tableOf), or null for none (Flat) // cells too small for a rim of their own are bevelled only where the land's owner or height changes
     if (u.uOwnRim) { g.uniform1f(u.uOwnRim, o.rim ? 1 : 0); if (o.rim) g.uniform3fv(u["uSeat[0]"], Float32Array.from({ length: 48 }, (_, i) => (o.rim[(i / 3) | 0]?.[i % 3] ?? 0) / 255)); } // reading hook (p10-reading)
     if (u.uSunK) { g.uniform1f(u.uSunK, o.style.ground * 0.95); if (!o.lamp) g.uniform3f(u.uSun, ...o.style.sun); } // High: raised land shades the ground as a piece's shadow does
     if (u.uRimOne) g.uniform1f(u.uRimOne, o.rims ? 1 : 0); if (u.uHillMark) g.uniform1f(u.uHillMark, o.hills === "mark" ? 1 : 0); // p90
@@ -5605,28 +5659,6 @@ class Painter {
 }
 
 $x.joinSea = joinSea; $x.shoreField = shoreField; $x.Painter = Painter;
-return $x; })({});
-$m[36] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Boards at rest while the game is hidden (docs/plans/unified-ui.md 9.2, risk R3): on the desktop app's stage a game hidden in
-// the launcher's menus is told so (site/stagelink.js), and nothing on the page that draws the board asks for a frame until it
-// is shown again. A drawing loop that would run meanwhile hands itself to whenAwake() instead, once, and runs on waking.
-// On the website, and anywhere a game is never hidden this way, nothing here changes how a board draws.
-let hushed = false;
-const owed = new Set();
-/** Hush every board on this page (the game is hidden), or wake them and run what each loop handed in meanwhile. */
-function hushBoards(on) {
-  hushed = !!on;
-  if (hushed) return;
-  const due = [...owed];
-  owed.clear();
-  for (const f of due) { try { f(); } catch { /* one board's fault stays its own */ } }
-}
-const boardsHushed = () => hushed;
-/** fn runs when the boards wake; at once if they are awake. The same fn handed in twice runs once. */
-function whenAwake(fn) { if (hushed) owed.add(fn); else fn(); }
-
-$x.hushBoards = hushBoards; $x.boardsHushed = boardsHushed; $x.whenAwake = whenAwake;
 return $x; })({});
 $m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -6136,7 +6168,6 @@ const { models, unpack } = $m[31];
 // figures hook
 const { figures } = $m[33];
 const { Painter } = $m[35];
-const { boardsHushed, whenAwake } = $m[36];
 const { STYLES, styleOf, wear } = $m[23];
 // reading hook (p10-reading): the goods, pips, ports, links and flags; names and plates that keep clear of each other
 const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[37];
@@ -6150,6 +6181,8 @@ const { GHOST, ringAt, ringRound } = $m[30];
 // p122: a ship over a crossing and dice tumbling onto the table, for a moment (looks only)
 const { sailPose, tossPose } = $m[41];
 const { DISC, HOUSE, deskSizes } = $m[40];
+// p126: the table under the board, felt and a wooden edge, sized from the board (looks only)
+const { boundsOf, tableOf } = $m[36];
 
 const DEG = Math.PI / 180;
 const LOOKS = {
@@ -6223,9 +6256,6 @@ function seatPattern(ctx, seat, rgb) {
 }
 const tower = (c) => { c.beginPath(); [[-0.3, 0], [-0.22, -0.62], [-0.31, -0.7], [-0.31, -1.04], [-0.17, -1.04], [-0.17, -0.92], [-0.07, -0.92], [-0.07, -1.04], [0.07, -1.04], [0.07, -0.92], [0.17, -0.92], [0.17, -1.04], [0.31, -1.04], [0.31, -0.7], [0.22, -0.62], [0.3, 0]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
 
-// stage hook (unified-ui.md 9.2, risk R3): while the game is hidden in the launcher's menus no board draws a frame (src/map/hush.js)
-$x.hushBoards = $m[36].hushBoards;
-
 /** Can this device draw the moving board at all? */
 function canDraw() {
   const c = document.createElement("canvas");
@@ -6253,7 +6283,7 @@ function canHigh() {
 }
 
 /**
- * terrain(i): what the land of a cell is, shown as a shape on its top (2 grain, 3 clay, 4 sand, 5 salt, 6 rock, 7 hills). wood: the address of the table's picture. probe: time the first frames and say "slow" if they drag.
+ * terrain(i): what the land of a cell is, shown as a shape on its top (2 grain, 3 clay, 4 sand, 5 salt, 6 rock, 7 hills). wood: kept for callers; p126 makes the table's wood in code. probe: time the first frames and say "slow" if they drag.
  * reading (p10-reading): goods(i) the good a cell yields (its symbol is drawn on it), colours the goods' own colours (for a port's plate),
  * places [{ at, text }] names printed where there is room, rim: an owner's colour as each tile's rim and sides rather than a flood
  * (or rim(style), so a style may fill owned land instead); glyphs(style): the symbol each good shows in that style, if not its own.
@@ -6262,7 +6292,7 @@ function canHigh() {
  * an owner's land; hills "mark", hills drawn as a pen mark on the land, never as a lump in its owner's colour; marks, a second mark
  * by seat (0 none, 1 to 6 a seat pattern) drawn whatever the seat patterns setting, where a game deals one.
  */
-function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, wood = "", probe = false, style = "painted", reading = {}, era = "", shelf = null, tier = "standard", game = "", desk = false, rims = false, hills = "model", marks: seatMarks = null }) {
+function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = "relief", picture = null, lands = null, lines = [], labels = [], icons = [0, 1, 2, 3, 4, 5], size = 44, fit = null, terrain = null, probe = false, style = "painted", reading = {}, era = "", shelf = null, tier = "standard", game = "", desk = false, rims = false, hills = "model", marks: seatMarks = null }) {
   const under = host.appendChild(document.createElement("canvas")), over = host.appendChild(document.createElement("canvas")), ctx = over.getContext("2d");
   for (const c of [under, over]) c.className = "board-layer";
   over.style.pointerEvents = "none";
@@ -6271,7 +6301,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   const ends = m.ends || (fit ? fit.map((i) => m.mid[i]) : m.mid).flatMap(([x, y]) => [[x - m.R, y], [x + m.R, y], [x, y - m.R], [x, y + m.R]]); // fit: the cells worth framing (an island without most of its sea)
   let styleName = STYLES[style] ? style : "war";
   const show = m.mid.map((_, i) => ({ land: lands?.[i], kind: sea[i] ? 1 : terrain?.(i) || 0, rgb: ground(i, styleName), from: ground(i, styleName), to: ground(i, styleName), owner: -1, top: sea[i] ? 0.2 : 1, topTo: sea[i] ? 0.2 : 1, glow: 0, wet: 0, start: 0, ends: 0 }));
-  if (wood) { const img = new Image(); img.onload = () => { if (alive) { painter.wood(img); redraw(); } }; img.src = wood; }
+  const table = tableOf(boundsOf(m), m.R); // p126: the table the board lies on, sized once from its cells (wood: no longer a picture, the edge is made in code)
   let timed = probe ? [] : null;
   // The mesh layer: real shapes for scenery and pieces, in every look but Flat (where the drawn pieces stay, as the plain and accessible view).
   let light = "day", pieces = null, look3 = wear(style, light, null, game); // styles hook: worn in daylight or lamplight
@@ -6365,12 +6395,11 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   /** Reduced motion is the player's choice, or the system's when they follow it. Changes then fade quickly in place instead of moving. */
   const calm = () => motion === "reduced" || (motion === "system" && system.matches);
   const unit = () => 9 * L.rise * cam.s, most = () => unit() * 2.2, dpr = () => Math.min(2, Math.max(1.5, devicePixelRatio || 1)); // thin lines need the extra samples on a plain screen
-  function redraw() { if (!alive) return; if (boardsHushed()) { whenAwake(redraw); return; } if (!queued) { queued = true; requestAnimationFrame(frame); } }
+  function redraw() { if (!queued && alive) { queued = true; requestAnimationFrame(frame); } }
 
   function frame(t) {
     queued = false;
     if (!alive) return;
-    if (boardsHushed()) { whenAwake(redraw); return; } // a frame already asked for when the game was hidden
     let moving = t < until;
     if (holds.length) { for (const h of holds.filter((x) => t >= x.until)) { holds.splice(holds.indexOf(h), 1); spots = spots.concat(h.list.filter((x) => !spots.some((y) => y.at === x.at && y.kind === x.kind))); staged = false; } } // motion hook; p12: a timer brings a held piece back (hold), so the board is not drawn every frame meanwhile
     if (timed && L.rise) { // the first frames, timed: a device that drags is told so, and the page can open flat instead
@@ -6420,7 +6449,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     if (dirty) { if (seatMarks || pipAt) show.forEach((c, i) => { c.mark = seatMarks && c.owner >= 0 ? seatMarks[c.owner] || 0 : 0; c.pip = pipAt?.get(i) || 0; }); painter.send(show); if (deskOn) painter.shore(show); dirty = false; } // p76: the sea's distance from land, made once // p90: marks and the live pip
     const on = solid();
     if (on) { if (!staged) stage(); if (sails.length || tossed.size) { const go = afloat(t); if (!staged) { stage(); afloat(t); } if (go) moving = true; } meshes.cast([-72, -72, m.w + 144, m.h + 144], lift(), look3.sun); }
-    painter.draw(cam, dpr(), { style: look3, lamp: on ? (u) => meshes.lamp(u, true, look3.sun) : null, unit: unit(), most: L.rise ? most() : 0, relief: L.relief, time: beat, pat, bevel: L.rise ? Math.max(1.5, Math.min(5, m.R * 0.1)) : 0, table: L.rise > 0, ink: [24, 20, 18], pale: [250, 244, 228], wall: [34, 27, 24], glow: [226, 233, 241], land: [255, 226, 150], rim: rimmed() ? seats : null, water: deskOn, rims, hills }); // p76: water: the sea as one body with a shore, desktop only // reading hook (p10-reading): rim // silver marks what can be chosen; the lands keep their own line
+    painter.draw(cam, dpr(), { style: look3, lamp: on ? (u) => meshes.lamp(u, true, look3.sun) : null, unit: unit(), most: L.rise ? most() : 0, relief: L.relief, time: beat, pat, bevel: L.rise ? Math.max(1.5, Math.min(5, m.R * 0.1)) : 0, table: L.rise > 0 ? table : null, ink: [24, 20, 18], pale: [250, 244, 228], wall: [34, 27, 24], glow: [226, 233, 241], land: [255, 226, 150], rim: rimmed() ? seats : null, water: deskOn, rims, hills }); // p76: water: the sea as one body with a shore, desktop only // reading hook (p10-reading): rim // silver marks what can be chosen; the lands keep their own line
     if (on) meshes.draw(cam, lift(), look3);
     painter.resolve(); // tier hook: High's many samples onto the canvas
     drawOver(t);
@@ -7032,7 +7061,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "cd32e763";
+const BUILD = "b65ec3d4";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7116,7 +7145,6 @@ $m[45] = (($x) => {
 //                     shared pause). The look goes as its own message, { type: "look", record }, which site/tablelook.js takes.
 //   game to launcher: ready, state ({ line, turn, live, clock, paused, over }), menus (All games or Home in the game), closed
 // A game listens with onStage(fn) and tells how it stands with tellStage(state); stageHidden() is true while the menus are open.
-// The whole protocol, field by field, is in docs/plans/unified-ui-protocol.md.
 
 const IN = ["shown", "hidden", "close", "pause"];
 let joined = false, hidden = false, last = "";
@@ -7134,18 +7162,6 @@ const onTheStage = () => joined;
 const stageHidden = () => joined && hidden;
 /** fn(kind) hears each message from the launcher: shown, hidden, close or pause. */
 const onStage = (fn) => { hear.add(fn); return () => hear.delete(fn); };
-
-/** A game alone on a clock pauses while the menus are open, unless the player sets it to run on (unified-ui.md 4.5). Kept in
- *  this app's storage, which the launcher shares: "run" runs on; anything else, or nothing, pauses. A live game with a friend
- *  never pauses by itself, whatever this says. */
-const MENUS_CLOCK_KEY = "capo-menus-clock";
-const MENUS_CLOCK = Object.freeze([["pause", "Pauses"], ["run", "Runs on"]]);
-const menusClock = (host = globalThis) => { try { return host.localStorage?.getItem(MENUS_CLOCK_KEY) === "run" ? "run" : "pause"; } catch { return "pause"; } };
-function setMenusClock(word, host = globalThis) {
-  try { if (word === "run") host.localStorage?.setItem(MENUS_CLOCK_KEY, "run"); else host.localStorage?.removeItem(MENUS_CLOCK_KEY); } catch { /* kept for this page only */ }
-}
-/** Is a solo clock held by the menus now? */
-const menusHold = () => stageHidden() && menusClock() !== "run";
 
 const post = (data) => { try { parent.postMessage(data, location.origin); } catch { /* the launcher has gone */ } };
 
@@ -7184,7 +7200,7 @@ function joinStage() {
   return true;
 }
 
-$x.staged = staged; $x.onTheStage = onTheStage; $x.stageHidden = stageHidden; $x.onStage = onStage; $x.MENUS_CLOCK_KEY = MENUS_CLOCK_KEY; $x.MENUS_CLOCK = MENUS_CLOCK; $x.menusClock = menusClock; $x.setMenusClock = setMenusClock; $x.menusHold = menusHold; $x.tellStage = tellStage; $x.joinStage = joinStage;
+$x.staged = staged; $x.onTheStage = onTheStage; $x.stageHidden = stageHidden; $x.onStage = onStage; $x.tellStage = tellStage; $x.joinStage = joinStage;
 return $x; })({});
 $m[44] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -8539,7 +8555,6 @@ $m[58] = (($x) => {
 // It never changes a game and never holds one up: the board already shows the new position, and motion only follows it.
 // Places are asked for every frame (where(i, dx, dy) gives a point and a piece's size there), so a board that pans keeps them.
 const { emblem } = $m[26];
-const { boardsHushed, whenAwake } = $m[36];
 
 const out3 = (k) => 1 - (1 - k) ** 3, smooth = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k, shade = (rgb, f, add = 0) => `rgb(${rgb.map((v) => Math.round(clamp(v * f + add, 0, 255)))})`;
@@ -8556,10 +8571,9 @@ function createMotion(parent = document.body, { z = 1 } = {}) {
   Object.assign(cv.style, { position: own ? "absolute" : "fixed", inset: "0", width: "100%", height: "100%", zIndex: String(z), pointerEvents: "none" }); // z: p12, the table's layer sits over the score cards (goods reach them) and under the move panel
   parent.append(cv);
   let list = [], queued = false, prev = 0, wiped = true;
-  const gaps = [], work = [], again = () => requestAnimationFrame(loop);
+  const gaps = [], work = [];
   const loop = (t) => {
     queued = false;
-    if (boardsHushed()) { queued = true; whenAwake(again); return; } // stage hook: hidden in the menus, no frames (risk R3)
     const t0 = performance.now(), d = Math.min(2, devicePixelRatio || 1), W = own ? parent.clientWidth : innerWidth, H = own ? parent.clientHeight : innerHeight;
     if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
     c.setTransform(d, 0, 0, d, 0, 0);
@@ -12420,7 +12434,6 @@ $m[76] = (($x) => {
 //   paintTable(record, root, sys)    - paints one record onto an element and answers what was drawn; nothing is kept.
 //   tableLook(record, sys)           - the record resolved and mended, with the guards run: no page needed.
 //   tableProperties(state)           - the custom properties for that state.
-//   seatRing(rgb, state)             - whether a seat's colour needs a ring in ink on the chrome (guard 3).
 const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } = $m[77];
 const { clothOver } = $m[23];
 
@@ -12459,16 +12472,6 @@ function guardPanels(tokens, { hc = false } = {}) {
 function checkPanels(tokens, { hc = false } = {}) {
   const [b, w] = panelOver(tokens);
   return ON_PANEL.flatMap(([a, bar]) => [["black", b], ["white", w]].map(([over, bg]) => { const r = ratio(tokens[a], bg), need = needOf(bar, hc); return { a, over, ratio: r, need, ok: r >= need }; }));
-}
-
-/** Guard 3 (unified-ui.md 3.6): a seat's colour on the chrome is a mark, read at 3 to 1 against the surface and the raised
- *  ground. A seat that falls short gets a ring in ink (table.css .ring); the seat's own colour never changes. rgb: [r, g, b];
- *  state: what tableLook() answered. Never under forced colours, where the system's colours hold. */
-const SEAT_NEED = 3;
-function seatRing(rgb, state) {
-  if (!state?.tokens || state.forced || !Array.isArray(rgb)) return false;
-  const h = hexOf(rgb);
-  return ratio(h, state.tokens.surface) < SEAT_NEED || ratio(h, state.tokens.raised) < SEAT_NEED;
 }
 
 /** A record as a game draws it (guards 1, 2, 4 and 5 of unified-ui.md 3.6): resolve() for the system's light, contrast and
@@ -12612,7 +12615,7 @@ function startTableLook({ host = globalThis, bridge = host.bridge, skin = () => 
   return c;
 }
 
-$x.LACQUER = LACQUER; $x.panelOver = panelOver; $x.guardPanels = guardPanels; $x.checkPanels = checkPanels; $x.SEAT_NEED = SEAT_NEED; $x.seatRing = seatRing; $x.tableLook = tableLook; $x.tableProperties = tableProperties; $x.paintTable = paintTable; $x.unpaintTable = unpaintTable; $x.CLOTH_KEY = CLOTH_KEY; $x.CLOTHS = CLOTHS; $x.clothChosen = clothChosen; $x.clothOf = clothOf; $x.startTableLook = startTableLook;
+$x.LACQUER = LACQUER; $x.panelOver = panelOver; $x.guardPanels = guardPanels; $x.checkPanels = checkPanels; $x.tableLook = tableLook; $x.tableProperties = tableProperties; $x.paintTable = paintTable; $x.unpaintTable = unpaintTable; $x.CLOTH_KEY = CLOTH_KEY; $x.CLOTHS = CLOTHS; $x.clothChosen = clothChosen; $x.clothOf = clothOf; $x.startTableLook = startTableLook;
 return $x; })({});
 $m[24] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -12624,11 +12627,11 @@ const { OLDER } = $m[15];
 // restore hook: go back to a round against bots, and the branches kept; its openSave wraps the core one (shelf versions
 // included) and also reads the branches a save kept (site/restore.js)
 const { MOST: BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin: pinBranch, rename: renameBranch, restoreView, saveWith, switchTo } = $m[25];
-const { EMBLEMS, emblem, hushBoards } = $m[26];
+const { EMBLEMS, emblem } = $m[26];
 const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[23];
 const { footer } = $m[42];
 // stage hook (ruling 166.5): on the desktop app's stage, how the game stands goes to the launcher's Now playing card
-const { MENUS_CLOCK, menusClock, onStage, onTheStage, setMenusClock, tellStage } = $m[45];
+const { onTheStage, tellStage } = $m[45];
 const { canLock, linkGames, makeLink, newId, readLink } = $m[48];
 const { BUILD, SOURCE_URL, VERSION } = $m[43];
 const { SAVE_NAMES, bridge, saveTo } = $m[50];
@@ -12659,7 +12662,7 @@ const { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } = $m
 // skins hook: Make my own words, with the test skins
 const { skinEditor, syncSkins } = $m[75];
 // look hook (ruling 166): in the desktop app the launcher's look draws this screen's chrome, never the board (site/tablelook.js)
-const { CLOTHS, seatRing, startTableLook } = $m[76];
+const { CLOTHS, startTableLook } = $m[76];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -12686,8 +12689,6 @@ const THEME = "capo-tent-theme";
 const tableLook = startTableLook({ bridge, skin: () => currentSkin().id === "ours" });
 /** The chrome's zoom: the game's Text size, times the look's text size in the app (1 on the website). The board does not scale. */
 const chromeZoom = () => SCALE[settings.text] * tableLook.scale;
-/** look hook (guard 3): a seat colour too faint on the look's chrome gets a ring in ink (table.css .ring); its colour never changes. */
-const ringed = (node, rgb) => { node.classList.toggle("ring", tableLook.active && seatRing(rgb, tableLook.state)); return node; };
 const KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"], ["master", "Strongest bot"], ["away", "A friend, by link"]]; // stacking hook: master, only where G.master
 // gentle is the lessons' bot, not offered in the setup
 const WORDS = { you: "A person", normal: "Bot", easy: "Easy bot", hard: "Hard bot", master: "Strongest bot", gentle: "Gentle bot", away: "By link" }, STYLES = { classic: "Traditional", custom: "Custom", ours: "Capo", coda: "Campaigns" }; // names hook (ruling 159): the "coda" key stays for saves and links; players read Campaigns
@@ -12745,7 +12746,7 @@ function radio(host, items, chosen, pick, tabs = false) {
     b.tabIndex = value === chosen || (chosen === null && value === items[0].value) ? 0 : -1;
     b.disabled = !!off;
     if (soon) b.setAttribute("aria-disabled", "true");
-    if (rgb) { const d = el("i", undefined, "dot"); d.style.background = `rgb(${rgb})`; b.append(ringed(d, rgb)); }
+    if (rgb) { const d = el("i", undefined, "dot"); d.style.background = `rgb(${rgb})`; b.append(d); }
     b.append(own ? label : skinned(label)); // skins hook: `own` keeps a name as written (the rule sets)
     if (note) b.append(el("small", note));
     b.onclick = () => pick(value);
@@ -13117,7 +13118,7 @@ function createTable(G) {
   function score() {
     const p = T.match.position, goal = G.goalOf(p), n = G.landOf(p), seats = T.kinds.length, over = T.match.turn === null;
     $("round").textContent = over ? "The end" : G.roundText?.(p) || (p.classic ? `Round ${p.round}` : `Round ${p.round} of ${p.rounds}`);
-    $("fills").replaceChildren(...Array.from({ length: seats }, (_, s) => { const i = el("i"); i.style.width = `${(100 * G.cellsOf(p, s)) / n}%`; i.style.background = `rgb(${RGB[s]})`; if (inkOf(RGB[s]) !== "#1a1411") i.style.setProperty("--pattern", "rgba(250, 244, 228, .5)"); return ringed(i, RGB[s]); })); // styles hook: light lines on a dark seat colour
+    $("fills").replaceChildren(...Array.from({ length: seats }, (_, s) => { const i = el("i"); i.style.width = `${(100 * G.cellsOf(p, s)) / n}%`; i.style.background = `rgb(${RGB[s]})`; if (inkOf(RGB[s]) !== "#1a1411") i.style.setProperty("--pattern", "rgba(250, 244, 228, .5)"); return i; })); // styles hook: light lines on a dark seat colour
     $("goal").style.left = `${(100 * goal) / n}%`;
     // a map you start on with no land yet (real time) goes to your land once you have some
     if (!homed && !T.demo && board?.centre && document.body.classList.contains("atlas")) { const f = focus(); if (f >= 0) { homed = true; board.centre(f); } }
@@ -13130,7 +13131,6 @@ function createTable(G) {
       li.append(sign(s), el("b", NAMES[s]), ...(mark ? [mark.node] : []), el("small", kind), dl);
       li.title = [`${NAMES[s]}${kind ? `, ${kind}` : ""}${mark ? `, ${mark.say}` : ""}`, ...figures.map(([k, v]) => `${k}: ${v}`)].join("\n"); // every figure, for a card too narrow to show them all (p63)
       li.style.setProperty("--seat", `rgb(${RGB[s]})`);
-      ringed(li, RGB[s]);
       if (s === T.match.turn) li.setAttribute("aria-current", "true");
       return li;
     }));
@@ -13701,8 +13701,6 @@ function createTable(G) {
       row("Table cloth", () => tableLook.cloth, (v) => tableLook.setCloth(v), CLOTHS);
       box.append(el("p", "Follows the look gives the cloth and the rule round the board the look's ground and line. Nothing else on the board changes.", "about"));
     }
-    // stage hook: a game alone on a clock pauses while the launcher's menus are open, unless the player lets it run on
-    if (onTheStage() && realtime()) row("Clock in the menus", () => menusClock(), (v) => { setMenusClock(v); toStage(); }, MENUS_CLOCK);
     if (!tableLook.active) row("Light", () => read(THEME) || "system", (v) => { store(THEME, v === "system" ? null : v); if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v; }, [["system", "Follow the system"], ["light", "Daylight"], ["dark", "Lamplight"]]);
     box.append(el("hr"), ...exportPart(document, toast)); // carry hook
     // skins hook: a small Testing switch at the very bottom, only in a browser that was once given ?test=1 (site/words.js).
@@ -13974,12 +13972,6 @@ function createTable(G) {
   // look hook: a new look repaints the chrome at once; the board is drawn again only when its cloth changed (the switch, off by default)
   let clothWas = tableLook.clothWorn;
   tableLook.on(() => { apply(); if (tableLook.clothWorn !== clothWas && board?.styles?.length) board.setStyle(board.style); clothWas = tableLook.clothWorn; });
-  // stage hook (site/stagelink.js): hidden in the launcher's menus, no board draws (risk R3) and the card hears that a solo clock
-  // is held; shown, the boards draw what they were asked to meanwhile; Save and close keeps the game before the page says closed
-  onStage((kind) => {
-    if (kind === "hidden" || kind === "shown") { hushBoards(kind === "hidden"); toStage(); }
-    else if (kind === "close" && T.match && !T.demo && !T.catching && !T.busy) keep();
-  });
   apply();
   titleCard();
   resumeButton();

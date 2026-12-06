@@ -3,11 +3,12 @@
 // It writes the depth of what it found, so that the mesh layer's real shapes are hidden by raised cells, and it takes their shadows.
 import { DEPTH, SHADE, withParts } from "./mesh.js";
 import { noise } from "./hexes.js";
+import { feltOf } from "./table.js";
 const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D uId,uHt,uTab,uWood,uShore; uniform float uWater; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uBaize,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
+uniform sampler2D uId,uHt,uTab,uShore; uniform float uWater; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
 #ifdef MARCH
 uniform float uSunK;
 #endif
@@ -65,6 +66,9 @@ float pattern(vec2 q,int k){
   if(k==3) return max(hatch((q.x+q.y)*.7071,8.),hatch((q.x-q.y)*.7071,8.));
   if(k==4) return hatch((q.x-q.y)*.7071,6.5);
   return hatch(q.y,5.5); }
+// p126: the table (src/map/table.js): uFelt the cloth's box; uRail its edge's width, the corners' radius, its rise and the rule's inset
+uniform vec4 uFelt,uRail; uniform vec3 uFeltLo,uFeltHi;
+float tsd(vec2 p){ vec2 hs=(uFelt.zw-uFelt.xy)*.5,d=abs(p-(uFelt.xy+uFelt.zw)*.5)-hs+uRail.y; return length(max(d,0.))+min(max(d.x,d.y),0.)-uRail.y; } // from the felt's edge: below 0 on the felt
 vec3 face(vec2 p,int id,float foot){
   vec4 a=tab(id,0),b=tab(id,1); vec3 c=mix(a.rgb,uWash.rgb,uWash.a*(a.a<.99?uMore.x:1.)); float e=2.; // a style may wash every colour toward its paper; an owner's less, so it still reads
 #ifdef FINE
@@ -152,13 +156,34 @@ void main(){
   if(id<=0){ // the table: a soft shadow under the board
     float s=0.; for(int i=0;i<10;i++){ float a=float(i)*.6283; s+=idAt(p0+vec2(cos(a),sin(a)*.8)*26.-vec2(7.,16.))>0?1.:0.; s+=idAt(p0+vec2(cos(a),sin(a)*.8)*12.-vec2(5.,10.))>0?1.:0.; }
     if(uTable<=0.){ o=vec4(0.,0.,0.,s/20.*.55); return; }
-    // walnut, with a blue baize inlay for the board to lie on and a silver rule round it
-    vec2 hs=uSize*.5; float mg=max(hs.x,hs.y)*.16,r=mg*.6; vec2 d=abs(p0-hs)-hs-mg+r; float sd=length(max(d,0.))+min(max(d.x,d.y),0.)-r,fw=foot*uDpr*1.2;
-    vec3 c=texture(uWood,p0/(max(hs.x,hs.y)*vec2(1.3,.65))).rgb; c=mix(c,uTone,uWoodK.y)*uWoodK.x; c*=1.-.3*smoothstep(mg*.5,0.,sd)*step(0.,sd);
-    c=mix(uBaize*(.86+.28*grain(p0*2.)),c,smoothstep(-fw,fw,sd)); c=mix(c,uRule,(1.-smoothstep(mg*.035,mg*.035+fw,abs(sd+mg*.32)))*.8);
-    c=mix(c,uRule,uMore.w*.16*max(hatch(p0.x*uS,48.*uS),hatch(p0.y*uS,48.*uS))); // a faint grid on a glass table
-    gl_FragDepth=dep(p0,0.);
-    o=vec4(c*uGrade.rgb*(1.-s/20.*.62)*(1.-uShade*shd(p0,0.))*(1.-(2.+uGrade.w)*dot(uv/uView,uv/uView)),1.); return; }
+    // p126: a table, made here: a felt top the size of the board and a low wooden edge round it, lit from the lamp's side.
+    // The edge stands up (walked down from its top, as the cells' sides are), but only where no cell is, so it never hides the board.
+    vec2 pt=p0; float zt=0.; int part=0; // 0 the felt, 1 the edge's top, 2 its inner side, 3 its outer side, 4 the floor past it
+    float s0=tsd(p0); vec2 pH=plane(uv,uRail.z*uS); float sH=tsd(pH);
+    if(sH>=0.&&sH<=uRail.x){ part=1; pt=pH; zt=uRail.z; }
+    else { for(int i=1;i<=6;i++){ float t=float(i)/6.; vec2 q=mix(pH,p0,t); float sq=tsd(q); if(sq>=0.&&sq<=uRail.x){ part=sH<0.?2:3; pt=q; zt=uRail.z*(1.-t); break; } }
+      if(part==0&&s0>uRail.x) part=4; }
+    vec2 fc=(uFelt.xy+uFelt.zw)*.5,fh=(uFelt.zw-uFelt.xy)*.5+uRail.x; float pool=1.1-.3*smoothstep(.2,1.05,length((pt-fc)/fh)); // a pool of light on the board
+    vec3 c;
+    if(part==0){ // the felt: a fine nap that fades out far away, slow cloudy patches, the rule, and shade under the edge's lip
+      float fine=smoothstep(1.4,.3,foot),nap=.55*nz(p0*1.9)+.3*nz(p0*vec2(4.3,3.1)+5.)+.15*grain(p0*5.),cloud=.6*nz(p0*.05+11.)+.4*nz(p0*.017+3.);
+      float k=.5+(.9*(nap-.5)*fine+.6*(cloud-.5))*(1.-uMore.w*.8); c=mix(uFeltLo,uFeltHi,clamp(k,0.,1.)); // a glass table keeps only the slow patches
+      float fw=foot*uDpr*1.2,lw=max(uRail.x*.05,fw*.6); c=mix(c,uRule,(1.-smoothstep(lw,lw+fw,abs(s0+uRail.w)))*.75);
+      c=mix(c,uRule,uMore.w*.16*max(hatch(p0.x*uS,48.*uS),hatch(p0.y*uS,48.*uS))); // a faint grid on a glass table
+      c*=1.-.4*smoothstep(-uRail.x*.35,0.,s0); // the lip's shadow
+      float s2=0.; for(int i=0;i<8;i++){ float a=float(i)*.7854+.39; s2+=idAt(p0+vec2(cos(a),sin(a))*4.5-uLight*3.)>0?1.:0.; }
+      c*=(1.-s/20.*.5)*(1.-s2/8.*.3); } // the board's own shadow on the cloth, wide and soft, and close at its foot
+    else if(part<4){ // the wooden edge: grain along its length, a rounded top that catches the lamp, the sides in shade
+      vec2 r=pt-fc; bool up=abs(r.x)/fh.x>abs(r.y)/fh.y; float al=up?pt.y:pt.x,ac=up?pt.x:pt.y;
+      float gr=pow(.5+.5*sin(ac*1.3+nz(vec2(al*.015,ac*.25))*9.),3.),fl=nz(vec2(al*.06,ac*1.6));
+      c=mix(vec3(.44,.29,.18),vec3(.27,.16,.1),gr*.7+fl*.3); c=mix(c,uTone,uWoodK.y)*uWoodK.x*1.25;
+      vec2 dn=normalize(vec2(tsd(pt+vec2(1.,0.))-tsd(pt-vec2(1.,0.)),tsd(pt+vec2(0.,1.))-tsd(pt-vec2(0.,1.)))+1e-5); // outward
+      if(part==1){ float u=clamp(tsd(pt)/uRail.x,0.,1.); vec2 g=dn*(u<.3?(.3-u)/.3:u>.7?-(u-.7)/.3:0.)*.9; c*=clamp(1.-dot(g,uLight)*1.6,.55,1.4); c+=.12*shine(g,24.); }
+      else c*=part==2?.62+.3*dot(-dn,uLight):.45+.25*dot(dn,uLight); }
+    else c=uTone*.2*(.55+.45*smoothstep(0.,uRail.x*3.,s0-uRail.x)); // the floor past the table, in the table's shadow near it
+    if(part<4) c*=pool;
+    gl_FragDepth=dep(pt,zt*uS);
+    o=vec4(c*uGrade.rgb*(1.-uShade*shd(pt,zt))*(1.-(1.+uGrade.w)*.6*dot(uv/uView,uv/uView)),1.); return; }
   vec3 c;
   if(wall){ vec4 a0=tab(id,0); vec3 b=uOwnRim>0.&&a0.a<.99?seatOf(a0.a):a0.rgb; /* reading hook (p10-reading): an owner's colour on the sides */ float l=.36+.30*clamp(z/max(top(id),.01),0.,1.); vec2 n=vec2(0.);
     if(uBev>0.){ for(int i=0;i<6;i++){ float t=float(i)*1.0471976+.5; vec2 d=vec2(cos(t),sin(t)); if(idAt(p+d*1.7)!=id) n+=d; } if(n!=vec2(0.)) l*=1.25+.55*dot(normalize(n),uLight); } // a side that faces the lamp is lighter
@@ -303,15 +328,7 @@ export class Painter {
     };
     this.rows = Math.ceil((m.n + 1) / 64);
     this.table = new Uint8Array(256 * this.rows * 4);
-    this.textures = [make(0, g.RG8, m.w, m.h, g.RG, new Uint8Array(m.ids.buffer), g.NEAREST), make(1, g.R8, m.hw, m.hh, g.RED, m.height, g.LINEAR), make(2, g.RGBA8, 256, this.rows, g.RGBA, this.table, g.NEAREST), make(3, g.RGBA8, 1, 1, g.RGBA, new Uint8Array([92, 60, 40, 255]), g.LINEAR)];
-  }
-  /** The table's wood, once its picture has come. */
-  wood(img) {
-    const g = this.g;
-    g.activeTexture(g.TEXTURE3);
-    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, img);
-    g.generateMipmap(g.TEXTURE_2D);
-    for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR], [g.TEXTURE_WRAP_S, g.MIRRORED_REPEAT], [g.TEXTURE_WRAP_T, g.MIRRORED_REPEAT]]) g.texParameteri(g.TEXTURE_2D, k, v);
+    this.textures = [make(0, g.RG8, m.w, m.h, g.RG, new Uint8Array(m.ids.buffer), g.NEAREST), make(1, g.R8, m.hw, m.hh, g.RED, m.height, g.LINEAR), make(2, g.RGBA8, 256, this.rows, g.RGBA, this.table, g.NEAREST)];
   }
   /**
    * p76 (desktop): how far each point of the board is from land, in one picture made once (0 on the coast, 255 a little over two
@@ -353,16 +370,17 @@ export class Painter {
     g.enable(g.DEPTH_TEST); g.depthFunc(g.ALWAYS); // the ground fills the screen and writes every depth, so nothing needs clearing
     g.uniform1f(u.uK, DEPTH); g.uniform1f(u.uShade, o.lamp ? o.style.ground : 0); g.uniform1f(u.uShOn, 0);
     o.lamp?.(u);
+    const f3 = (k, c) => g.uniform3f(u[k], c[0] / 255, c[1] / 255, c[2] / 255);
     const sf = o.style.surface; g.uniform4f(u.uSurf, sf.grain, sf.relief, sf.bevel, sf.gloss); g.uniform4f(u.uWash, sf.wash[0] / 255, sf.wash[1] / 255, sf.wash[2] / 255, sf.wash[3]); g.uniform3f(u.uMark, sf.hatch, sf.ruled, sf.edge);
     const f4 = (k, c, a = c[3]) => g.uniform4f(u[k], c[0] / 255, c[1] / 255, c[2] / 255, a), st = o.style.table; // styles hook: rim, contours, sea, the rest, the grade
     f4("uRim", sf.rim); f4("uCont", sf.contour); f4("uSea", sf.sea); g.uniform4f(u.uMore, sf.own, sf.wood, sf.spacing, st.grid); g.uniform4f(u.uGrade, ...o.style.grade); g.uniform3f(u.uTone, st.tone[0] / 255, st.tone[1] / 255, st.tone[2] / 255);
-    g.uniform3f(u.uBaize, st.baize[0] / 255, st.baize[1] / 255, st.baize[2] / 255); g.uniform3f(u.uRule, st.rule[0] / 255, st.rule[1] / 255, st.rule[2] / 255); g.uniform2f(u.uWoodK, st.wood[0], st.wood[1]);
-    g.uniform1i(u.uId, 0); g.uniform1i(u.uHt, 1); g.uniform1i(u.uTab, 2); g.uniform1i(u.uWood, 3);
+    g.uniform3f(u.uRule, st.rule[0] / 255, st.rule[1] / 255, st.rule[2] / 255); g.uniform2f(u.uWoodK, st.wood[0], st.wood[1]);
+    if (o.table) { const T = o.table, f = feltOf(st.baize); g.uniform4f(u.uFelt, ...T.felt); g.uniform4f(u.uRail, T.rail, T.round, T.rise, T.rule); f3("uFeltLo", f.lo); f3("uFeltHi", f.hi); } // p126: the table, its cloth the style's (or the look's)
+    g.uniform1i(u.uId, 0); g.uniform1i(u.uHt, 1); g.uniform1i(u.uTab, 2);
     if (u.uWater) { g.uniform1f(u.uWater, o.water && this.shoreTex ? 1 : 0); g.uniform1i(u.uShore, 5); if (this.shoreTex) { g.activeTexture(g.TEXTURE5); g.bindTexture(g.TEXTURE_2D, this.shoreTex); } } // p76
     g.uniform2f(u.uSize, m.w, m.h); g.uniform2f(u.uView, cam.W, cam.H); g.uniform2f(u.uMid, cam.mx, cam.my); g.uniform2f(u.uC, cam.cx, cam.cy);
     g.uniform2f(u.uYaw, cam.cw, cam.sw); g.uniform2f(u.uTilt, cam.ct, cam.st); g.uniform2f(u.uLight, o.style.sun[0], o.style.sun[1]);
-    g.uniform1f(u.uS, cam.s); g.uniform1f(u.uQ, cam.q); g.uniform1f(u.uDpr, dpr); g.uniform1f(u.uUnit, o.unit); g.uniform1f(u.uMost, o.most); g.uniform1f(u.uRelief, o.relief); g.uniform1f(u.uTime, o.time); g.uniform1f(u.uPat, o.pat ? 1 : 0); g.uniform1f(u.uCell, m.R); g.uniform1f(u.uBev, o.bevel); g.uniform1f(u.uSlab, m.R < 20 ? 0 : 1); g.uniform1f(u.uTable, o.table ? 1 : 0); // cells too small for a rim of their own are bevelled only where the land's owner or height changes
-    const f3 = (k, c) => g.uniform3f(u[k], c[0] / 255, c[1] / 255, c[2] / 255);
+    g.uniform1f(u.uS, cam.s); g.uniform1f(u.uQ, cam.q); g.uniform1f(u.uDpr, dpr); g.uniform1f(u.uUnit, o.unit); g.uniform1f(u.uMost, o.most); g.uniform1f(u.uRelief, o.relief); g.uniform1f(u.uTime, o.time); g.uniform1f(u.uPat, o.pat ? 1 : 0); g.uniform1f(u.uCell, m.R); g.uniform1f(u.uBev, o.bevel); g.uniform1f(u.uSlab, m.R < 20 ? 0 : 1); g.uniform1f(u.uTable, o.table ? 1 : 0); // p126: o.table, the table's size (src/map/table.js tableOf), or null for none (Flat) // cells too small for a rim of their own are bevelled only where the land's owner or height changes
     if (u.uOwnRim) { g.uniform1f(u.uOwnRim, o.rim ? 1 : 0); if (o.rim) g.uniform3fv(u["uSeat[0]"], Float32Array.from({ length: 48 }, (_, i) => (o.rim[(i / 3) | 0]?.[i % 3] ?? 0) / 255)); } // reading hook (p10-reading)
     if (u.uSunK) { g.uniform1f(u.uSunK, o.style.ground * 0.95); if (!o.lamp) g.uniform3f(u.uSun, ...o.style.sun); } // High: raised land shades the ground as a piece's shadow does
     if (u.uRimOne) g.uniform1f(u.uRimOne, o.rims ? 1 : 0); if (u.uHillMark) g.uniform1f(u.uHillMark, o.hills === "mark" ? 1 : 0); // p90
