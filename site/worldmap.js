@@ -534,7 +534,9 @@ export function worldMap(canvas, world, o) {
         if (bx1 < 0 || by1 < 0 || bx0 > cw || by0 > ch) continue;
         const pts = r.pts.map(([x, y]) => spot(x, y)), len = pts.reduce((n, q, i) => (i ? n + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0), 0);
         if (len < 90 || pts.every(([x, y]) => x < 0 || y < 0 || x > cw || y > ch)) continue;
-        const mid = pts.length >> 1, part = pts.slice(Math.max(0, mid - 4), mid + 5), was = writ.get(r.name) || [];
+        const seen = pts.map(([x, y], i) => (x > 40 && y > 40 && x < cw - 40 && y < ch - 40 ? i : -1)).filter((i) => i >= 0);
+        if (!seen.length) continue;
+        const mid = seen[seen.length >> 1], part = pts.slice(Math.max(0, mid - 4), mid + 5), was = writ.get(r.name) || []; // the middle of what is on the screen, not of the whole line
         if (was.some(([u, v]) => Math.hypot(u - pts[mid][0], v - pts[mid][1]) < 280)) continue;
         if (writeAlong(ctx, r.name, part, 11, 500, taken, { fill: "#cfe6f2", ink: "rgba(12,30,40,.8)", italic: true, spacing: 0.3 })) writ.set(r.name, [...was, pts[mid]]);
       }
