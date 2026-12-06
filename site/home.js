@@ -20,7 +20,7 @@ import { gamePage } from "./gamepage.js";
 import { CHANGELOG_URL, NEWS } from "./news.js";
 import { readPlays } from "./plays.js";
 import { EARLY_LINE, isEarly } from "./earlymark.js";
-import { GAME_ICONS, iconOf, iconTree } from "./gameicons.js";
+import { GAME_ICONS, iconOf, iconTree, launcherMark } from "./gameicons.js";
 
 const PLAY = "../play/";
 
@@ -466,6 +466,8 @@ if (globalThis.document?.getElementById("app")) {
   });
   /** The app: the launcher's places and layout (site/launcher.js). The look comes first, so the page is drawn once in it. */
   async function launch(d) {
+    const loaded = location.hash; // the address the launcher loaded at ("#play=<key>" after a reload on the stage), before a place rewrites it
+    launcherMark(document, document.querySelector(".top .brand .mk"), "brand-icon"); // the launcher's own icon, once imported (site/gameicons.js)
     const [{ createShell, placeOf, gameOf, say }, places, { createStage }] = await Promise.all([import("./launcher.js"), import("./places.js"), import("./stage.js")]);
     // looks hook: site/looks.js keeps the look and the layout through the bridge (ruling 164.5); without it, this app's storage
     const looks = await import("./looks.js").catch(() => null);
@@ -485,7 +487,7 @@ if (globalThis.document?.getElementById("app")) {
     try { session = globalThis.sessionStorage; } catch { /* a reload starts at the launcher */ }
     // the card's picture: the game's own map when it has one (site/mapthumb.js), else its cover (its icon, or its picture)
     const picOf = (k) => (last?.going || []).find((x) => x.key === k)?.pic || coverOf(k);
-    stage = createStage(document, { gameName, shotOf: picOf, look, store: session, room: () => $("room-h"), say: (w) => say(document, w), onMenus: fill, onClose: fill });
+    stage = createStage(document, { gameName, shotOf: picOf, look, store: session, hist: history, room: () => $("room-h"), say: (w) => say(document, w), onMenus: fill, onClose: fill });
     document.addEventListener("click", (e) => {
       const a = e.target.closest?.("a[href]");
       if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.hasAttribute("download")) return;
@@ -510,7 +512,7 @@ if (globalThis.document?.getElementById("app")) {
     const at = location.hash === "#bring" ? "continue" : part() ? "testers" : gameOf(location.hash) ? "game" : placeOf(location.hash) || "home", to = part();
     s.go(at, { focus: null, game: gameOf(location.hash) });
     if (to && $(to)) $(to).focus(); else s.arrive();
-    stage.resume(); // after a reload, the game that was on opens again at its Continue
+    stage.resume(loaded); // after a reload, the game that was on opens again at its Continue
     addEventListener("hashchange", () => { const t = part(), g = gameOf(location.hash); if (t && $(t)) { s.go("testers", { focus: null }); $(t).focus(); } else if (g && g !== s.game) s.go("game", { game: g }); });
     return s;
   }

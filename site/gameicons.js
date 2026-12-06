@@ -57,3 +57,19 @@ export function iconTree(i, alt = "", cls = "") {
   const a = { class: cls ? `g-icon ${cls}` : "g-icon", "data-g": i.g, ...(alt ? { role: "img", "aria-label": alt } : { "aria-hidden": "true" }) };
   return ["span", a, ...i.layers.map((n) => ["i", { class: `g-l${n}` }])];
 }
+
+/** The launcher's own icon slot: Overture of Empires, the launcher, imported as any game's is, under this key. */
+export const LAUNCHER = "overture";
+/**
+ * The launcher's mark, where it shows (the brand at the top or on the rail, About): el is today's mark, which the launcher's
+ * icon replaces once one is imported. With none, el stays as it is. Answers the element in its place. Never a style attribute.
+ */
+export function launcherMark(doc, el, cls = "", icons = GAME_ICONS, layers = ICON_LAYERS) {
+  const i = el ? iconOf(LAUNCHER, 32, icons, layers) : null;
+  if (!i) return el;
+  const [tag, attrs, ...kids] = iconTree(i, "", cls), span = doc.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) span.setAttribute(k, v);
+  for (const [t, a] of kids) { const x = doc.createElement(t); x.className = a.class; span.append(x); }
+  el.replaceWith(span);
+  return span;
+}

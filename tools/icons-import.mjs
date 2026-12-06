@@ -19,6 +19,8 @@
 // AI-made and temporary. --made-by local is for Capo's icons drawn by tools/icons-shield.py from the Ancient Kingdom shield:
 // they are our own work, not AI-made, and credited so. Importing a game's set again replaces its files and rows. Coda uses
 // Capo's icon (key "game") for now: it is not imported on its own.
+// The launcher has an icon slot of its own, key "overture" (Overture of Empires, the launcher): imported like a game's, it
+// takes the place of the launcher's mark at the top or on the rail and on About; until then the mark stays as it is.
 // Snapping uses Python with Pillow (pip install pillow), which the project's Python tools already use.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -36,8 +38,9 @@ export const SETS = ["emblem", "line"];
 export const LAYERS = [1, 2, 3, 4];
 /** Who drew a set: Gemini (AI-made, temporary), or tools/icons-shield.py (our own, Capo's only). */
 export const MADE_BY = ["gemini", "local"];
-/** The games that take an icon: the launcher's keys (site/home.js), and the world map's page. */
-export const KEYS = ["banners", "fable", "glass", "inch", "game", "margins", "stacking", "tile", "garden", "world"];
+/** What takes an icon: the games by the launcher's keys (site/home.js), the world map's page, and the launcher itself
+ *  ("overture", site/gameicons.js LAUNCHER: its brand and About). */
+export const KEYS = ["banners", "fable", "glass", "inch", "game", "margins", "stacking", "tile", "garden", "world", "overture"];
 const BEGIN = "// icons: begin (tools/icons-import.mjs)", END = "// icons: end";
 const CSS_BEGIN = "/* icons: begin (tools/icons-import.mjs) */", CSS_END = "/* icons: end */";
 const EXTS = ["png", "jpg", "jpeg", "webp"];
@@ -249,7 +252,7 @@ export function styled(text, rows) {
   return `${text.slice(0, a)}${CSS_BEGIN}\n${out.join("\n")}${out.length ? "\n" : ""}${text.slice(b)}`;
 }
 
-const NAMES = { banners: "Brass and Banners", fable: "The Island Fable", glass: "Grain and Glass", inch: "An Inch of Ink", game: "Capo, the story game (also Coda's for now)", margins: "Margins of Trust", stacking: "The stacking game", tile: "Hedge and Highway", garden: "The Garden", world: "The world map" };
+const NAMES = { banners: "Brass and Banners", fable: "The Island Fable", glass: "Grain and Glass", inch: "An Inch of Ink", game: "Capo, the story game (also Coda's for now)", margins: "Margins of Trust", stacking: "The stacking game", tile: "Hedge and Highway", garden: "The Garden", world: "The world map", overture: "Overture of Empires, the launcher" };
 const csv = (v) => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
 
 /** CREDITS.csv with the rows for these files, replacing every row of the same games' sets (and any older single-picture

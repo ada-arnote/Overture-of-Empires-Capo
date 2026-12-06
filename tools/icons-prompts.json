@@ -46,6 +46,10 @@
     "world": {
       "inspired": "a world province map (the map Capo is played on)",
       "prompt": "A world map game icon: a globe seen from the side with chunky continents divided into many small coloured provinces by thin dark borders, oceans in teal, with one small round location pin on a province."
+    },
+    "overture": {
+      "inspired": "the launcher itself: the program that opens every game (an overture before the play)",
+      "prompt": "An app icon for a shelf of strategy board games: a straight brass herald's trumpet held level, with a small square cloth banner hanging from it, the banner showing a simple compass rose, in front of a folded parchment map."
     }
   }
 }

@@ -43,6 +43,8 @@
 [data-layout] .top .in { min-height: 56px; max-width: none }
 [data-layout] .brand { color: var(--l-ink); font-family: var(--l-fd) }
 [data-layout] .brand .mk { color: var(--l-accent) }
+[data-layout] .brand .brand-icon { width: 28px; height: 28px; color: var(--l-accent) } /* the launcher's own icon (site/gameicons.js launcherMark), once imported */
+@media (max-width: 479px) { [data-layout] .brand .brand-icon { display: none } }
 [data-layout] :is(h1, h2, h3) { font-family: var(--l-fd); text-transform: var(--l-hcase); letter-spacing: var(--l-hls) }
 [data-layout] .h-main { max-width: none; width: 100%; min-width: 0; gap: var(--l-s4); padding-block: var(--l-s4) 40px; align-content: start }
 [data-layout] .h-main h1 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem); max-width: none }

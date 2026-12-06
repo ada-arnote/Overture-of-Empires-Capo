@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CLOSE_MS, FRAME_SANDBOX, STAGE_KEY, cardWords, createStage, fromStage, newsOf, resumeUrl, stagePage } from "../site/stage.js";
+import { CLOSE_MS, FRAME_SANDBOX, STAGE_KEY, cardWords, createStage, fromStage, newsOf, playHash, playOf, resumeUrl, stagePage } from "../site/stage.js";
 import { staged } from "../site/stagelink.js";
 
 const HOME = "overture://app/site/home.html";
@@ -213,6 +213,80 @@ test("after a reload the game that was on opens again at its Continue", () => {
   const t = page(), bad = shelf();
   bad.setItem(STAGE_KEY, "../evil");
   assert.equal(createStage(t.doc, { gameName: (k) => NAMES[k] || null, store: bad, later: () => {} }).resume(), false);
+});
+
+// history over the fake page: pushState and replaceState write the hash, and go() steps through the entries firing hashchange
+function history(win) {
+  const list = [win.location.hash || "#home"], log = [];
+  let at = 0;
+  win.location.hash = list[0];
+  const h = {
+    log, list: () => list.slice(), get at() { return at; },
+    pushState(_, __, u) { list.splice(at + 1, Infinity, u); at += 1; win.location.hash = u; log.push(["push", u]); },
+    replaceState(_, __, u) { list[at] = u; win.location.hash = u; log.push(["replace", u]); },
+    go(n) { const was = win.location.hash; at = Math.max(0, Math.min(list.length - 1, at + n)); win.location.hash = list[at]; if (list[at] !== was) win.fire("hashchange", {}); },
+  };
+  return h;
+}
+
+test("the address: #play=<key> on the stage, the place's own in the menus; Back shows the menus, Forward the game, a reload reopens it", async () => {
+  assert.equal(playHash("banners"), "#play=banners");
+  assert.equal(playOf("#play=banners"), "banners");
+  assert.equal(playOf("play=inch"), "inch");
+  for (const no of ["", "#home", "#game=inch", "#play=", "#play=Inch", "#play=../x", "#play=inch&x"]) assert.equal(playOf(no), null, no);
+  const { doc, win, ids } = page(), hist = history(win), store = shelf(), timers = [];
+  win.location.hash = "#library"; hist.replaceState(null, "", "#library"); hist.log.length = 0;
+  const s = createStage(doc, { gameName: (k) => NAMES[k] || null, shotOf: () => null, store, hist, room: () => ids["room-h"], say: () => {}, later: (f, ms) => timers.push([f, ms]) });
+  s.open("../play/inch.html");
+  assert.deepEqual(hist.log, [["push", "#play=inch"]], "a new game is one new entry");
+  s.menus();
+  assert.equal(win.location.hash, "#library", "the menus: the place it was at");
+  s.back();
+  assert.equal(win.location.hash, "#play=inch");
+  assert.deepEqual(hist.list(), ["#library", "#play=inch"], "going to and fro adds no entries");
+  // Back: the menus; Forward: the game again
+  hist.go(-1);
+  assert.equal(s.mode, "menus");
+  assert.equal(win.location.hash, "#library");
+  hist.go(1);
+  assert.equal(s.mode, "stage");
+  assert.equal(s.game, "inch");
+  // another game's address while one is on asks first, and Escape leaves the address as it was
+  s.menus();
+  win.location.hash = "#play=banners"; win.fire("hashchange", {});
+  const ask = doc.body.children.find((n) => n.tagName === "DIALOG");
+  assert.ok(ask?.open);
+  ask.fire("cancel");
+  assert.equal(win.location.hash, "#library");
+  assert.equal(s.game, "inch");
+  // Save and close: the place's address again
+  s.back();
+  ids["now-close"].click();
+  timers.at(-1)[0]();
+  await new Promise((ok) => setImmediate(ok));
+  assert.equal(s.game, null);
+  assert.equal(win.location.hash, "#library");
+  // a reload at #play=<key>: that game, at its Continue, with no new entry; it wins over the one this window kept
+  const t = page(), th = history(t.win), kept = shelf();
+  kept.setItem(STAGE_KEY, "inch");
+  const r = createStage(t.doc, { gameName: (k) => NAMES[k] || null, store: kept, hist: th, room: () => t.ids["room-h"], later: () => {} });
+  assert.equal(r.resume("#play=banners"), true);
+  assert.equal(r.frame.src, "overture://app/play/banners.html#continue");
+  assert.deepEqual(th.list(), ["#play=banners"], "replaced, not pushed");
+  assert.equal(createStage(page().doc, { gameName: (k) => NAMES[k] || null, store: shelf(), later: () => {} }).resume("#play=risk"), false, "no such game");
+  // with no game on, Forward to a game's address opens it again
+  const u = page(), uh = history(u.win);
+  const q = createStage(u.doc, { gameName: (k) => NAMES[k] || null, store: shelf(), hist: uh, room: () => u.ids["room-h"], later: () => {} });
+  u.win.location.hash = "#play=fable"; u.win.fire("hashchange", {});
+  assert.equal(q.game, null, "a game the launcher does not know stays shut");
+  u.win.location.hash = "#play=inch"; u.win.fire("hashchange", {});
+  assert.equal(q.game, "inch");
+  assert.equal(q.frame.src, "overture://app/play/inch.html#continue");
+  // home.js hands the stage history and the address it loaded at, read before a place rewrites it
+  const home = readFileSync(new URL("../site/home.js", import.meta.url), "utf8");
+  assert.match(home, /const loaded = location\.hash;/);
+  assert.match(home, /hist: history/);
+  assert.match(home, /stage\.resume\(loaded\)/);
 });
 
 test("home.html: the one frame rule, Now playing first after the skip link, and its sheet", () => {
