@@ -127,7 +127,7 @@ table.standing { border-collapse: collapse; width: 100%; font-size: var(--fs-2) 
 .suggest { list-style: none; margin: 4px 0 0; padding: 4px; max-height: 260px; overflow: auto; border: 1px solid var(--edge); border-radius: var(--r-1); background: var(--raise) }
 .suggest li { display: flex; align-items: center; min-height: var(--tap); padding: 0 10px; border-radius: var(--r-1); color: var(--text); cursor: pointer } .suggest li:hover, .suggest li[aria-selected=true] { background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent) }
 .modes { display: grid; gap: 6px } #start .modes label { flex-direction: row; align-items: flex-start; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid var(--edge-soft); border-radius: var(--r-1); color: var(--text); background: var(--raise) }
-#start .modes label:has(input:checked) { border-color: var(--accent); background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent) } .modes small { display: block; color: var(--text-3) } .modes input { accent-color: var(--accent) }
+#start .modes label:has(input:checked) { border-color: var(--accent); background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent) } .modes small { display: block; color: var(--text-3) } .modes input { accent-color: var(--accent) } .modes .badge { margin-left: 8px; padding: 1px 7px; border: 1px solid var(--accent); border-radius: 99px; color: var(--accent); font-size: var(--fs-1); font-weight: 700 }
 
 /* the guide: a paper note, like the table games' coach */
 #guide { position: fixed; z-index: 9; width: min(330px, calc(100vw - 24px)); padding: 14px 16px; display: none; border-radius: var(--r-1); box-shadow: var(--lift-3) }
