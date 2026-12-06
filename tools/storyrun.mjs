@@ -204,7 +204,9 @@ export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
   if (RULES >= 14) startGrowth(g, geoFor(sh, g), { scenario: sc });
   const began = g.date, rec = { joined: 0, declared: "", built: 0 }, out = { wars: 0, ended: [], moved: 0, warsAll: 0, treaties: 0, lost: 0, met: null, defended: [0, 0], defended2: [0, 0], quiet: 0, loss12: 0, calls: [0, 0], kept: 0, peace: { terms: 0, white: 0, forced: 0, capitulation: 0, agreed: 0 }, owned: 0, gone: 0,
     // story rules 14
-    forts: [0, 0, 0, 0, 0, 0], words: new Set(), near: 0, rash: [0, 0], temperWars: {}, ranks: [], fell: 0, done: 0 };
+    forts: [0, 0, 0, 0, 0, 0], words: new Set(), near: 0, rash: [0, 0], temperWars: {}, ranks: [], fell: 0, done: 0,
+    // story rules 15: the player's wars and the enemy's pushes in each, pushes with a reason, wars declared with a cause (and on the player at peace)
+    mine15: new Map(), reasoned: 0, causeWars: 0, onMe: 0 };
   const tempered0 = { ...(g.tempers || {}) }, near0 = new Set(landNear(geoFor(sh, g), me));
   const open = new Map(), losses = [], ceded = [], g0 = geoFor(sh, g), land0 = new Map();
   for (const id of sh.ids) land0.set(g0.owner(id), (land0.get(g0.owner(id)) || 0) + 1);
@@ -217,7 +219,7 @@ export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
     if (!geo.holds(me)) break;
     if (t === 0 && goal) chooseAmbition(g, geo, goal);
     script(kind, g, geo, rec);
-    const before = new Map(g.treaties.map((x) => [x.pair, x.kind])), to = TO(g, jump), from = g.date, owned = { ...g.owners };
+    const before = new Map(g.treaties.map((x) => [x.pair, x.kind])), to = TO(g, jump), from = g.date, owned = { ...g.owners }, peaceful = !warsOf(g, me).length;
     const e = closeTurn(g, rulesReply(to), geoFor(sh, g), g.actions || []);
     // land that changed its owner this turn (by annexation under rules 12, by the terms of a peace under 13)
     const after = geoFor(sh, g), was = (id) => owned[id] || g.base?.[id] || sh.byId.get(id).country;
@@ -238,6 +240,9 @@ export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
       // how a peace was made: story rules 13 tags it; before, a forced peace said "worn out" and any other kept the land held
       if (f[0] === "peace") out.peace[r.peace?.how || (/worn out/.test(r.text || "") ? "forced" : "agreed")]++;
       if (r.ally?.[0] === "join" || r.ally?.[0] === "refuse") out.calls[r.ally[0] === "join" ? 0 : 1]++;
+      // story rules 15: an enemy's push on the player, and wars declared with a cause
+      if (r.verb === "ATTACK" && r.push && r.push[1] === me && r.country !== me) { const k = [me, r.country].sort().join("|"); if (!out.mine15.has(k)) out.mine15.set(k, { pushes: 0 }); out.mine15.get(k).pushes++; if (r.reason) out.reasoned++; }
+      if (r.verb === "WAR" && r.ok && r.cause) { out.causeWars++; if (f[2] === me && peaceful) out.onMe++; }
       else if (!r.ally && /joins the war against/.test(r.text || "")) out.calls[0]++;
       // a war declared (a move, not a partner joining): who stood ready to come for the defender
       if (r.verb === "WAR" && r.ok && f[0] === "war") {
@@ -251,6 +256,7 @@ export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
     // wars as they stand at the turn's end: begun, ended, land moved
     const now = new Set(g.wars.map((w) => w.pair));
     for (const w of g.wars) if (!open.has(w.pair)) { open.set(w.pair, { since: w.since, moved: false }); out.warsAll++; }
+    for (const w of g.wars) if (w.pair.split("|").includes(me) && !out.mine15.has(w.pair)) out.mine15.set(w.pair, { pushes: 0 });
     // land taken in a war (held, from story rules 13), and land that changed its owner by it (at once before 13, by the terms after)
     for (const r of e.receipt) { const f = r.fact || [], p = [f[1], f[2]].sort().join("|"); if ((f[0] === "took" || f[0] === "ceded") && open.has(p)) { if (f[0] === "took") open.get(p).moved = true; if (f[0] === "ceded" || RULES < 13) open.get(p).kept = true; } }
     for (const [p, w] of [...open]) if (!now.has(p)) { out.ended.push(monthsApart(w.since, to)); if (w.moved) out.moved++; if (w.kept) out.kept++; open.delete(p); }
@@ -284,6 +290,7 @@ export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
   out.temperLand = Object.fromEntries(TEMPER_IDS.map((t) => [t, Object.entries(tempered0).filter(([, v]) => v[0] === t).map(([c]) => end.holds(c) - (land0.get(c) || 0))]));
   out.fell = (g.fell || []).length;
   out.words = [...out.words];
+  out.pwars = out.mine15.size; out.pressed = [...out.mine15.values()].filter((w) => w.pushes > 0).length; delete out.mine15;
   return { out, hash: hash32("storyrun", JSON.stringify(g)), player: me };
 }
 
@@ -318,6 +325,7 @@ export function storyrun({ ids, paces = ["lively"], kinds = Object.keys(SCRIPTS)
         // story rules 14
         over: Math.max(0, ...o.map((x) => x.over)), forts: o.reduce((s, x) => s.map((v, i) => v + x.forts[i]), [0, 0, 0, 0, 0, 0]), words: [...new Set(o.flatMap((x) => x.words))].sort(), nearYear: sum("near") / yrs,
         rash: o.reduce((s, x) => [s[0] + x.rash[0], s[1] + x.rash[1]], [0, 0]), temperWars: TEMPER_IDS.map((t) => o.reduce((s, x) => s + (x.temperWars[t] || 0), 0)), temperLand: TEMPER_IDS.map((t) => o.flatMap((x) => x.temperLand[t])),
+        pwars: sum("pwars"), pressed: sum("pressed"), reasoned: sum("reasoned") / games, causeCentury: (100 * sum("causeWars")) / yrs, onMeCentury: (100 * sum("onMe")) / yrs,
         works: median(o.map((x) => x.mine.works)), might: median(o.map((x) => x.mine.might)), built: sum("done") / games, rank: median(o.map((x) => x.ranks.at(-1)).filter((x) => x !== undefined)), fell: o.filter((x) => x.fell).length };
       rows.push(row);
       log(line(row));
@@ -331,6 +339,10 @@ export const line = (r) => `| ${r.id} | ${r.pace} | ${r.kind} | ${r.player} | ${
 const HEAD14 = "| start | pace | script | most over table | treasury words seen | lines a year near the player | attacks on forts clean/costly/failed | other attacks clean/costly/failed | projects done a game | player works / might (median) | player's rank at the end (median) | falls (games) | wars by temper " + TEMPER_IDS.map((t) => t.slice(0, 4)).join("/") + " | land change by temper (mean) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|";
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 export const line14 = (r) => `| ${r.id} | ${r.pace} | ${r.kind} | ${r.over} | ${r.words.length} (${r.words.join(",")}) | ${fix(r.nearYear, 1)} | ${r.forts.slice(0, 3).join("/")} | ${r.forts.slice(3).join("/")} | ${fix(r.built, 1)} | ${fix(r.works, 0)} / ${fix(r.might, 0)} | ${fix(r.rank, 0)} | ${r.fell} of ${r.games} | ${r.temperWars.join("/")} | ${r.temperLand.map((a) => fix(mean(a), 1)).join(" / ")} |`;
+
+// story rules 15 (ruling 185): reported beside the bars, not a bar
+const HEAD15 = "| start | pace | script | player's wars | of them the enemy pushed % | enemy pushes with a reason a game | wars declared with a cause a century | on the player at peace a century |\n|---|---|---|---|---|---|---|---|";
+export const line15 = (r) => `| ${r.id} | ${r.pace} | ${r.kind} | ${r.pwars} | ${fix(pct(r.pressed, r.pwars), 0)} | ${fix(r.reasoned, 1)} | ${fix(r.causeCentury, 1)} | ${fix(r.onMeCentury, 1)} |`;
 
 /** The pass lines: each bar over the rows it applies to. */
 export function bars(rows, replays) {
@@ -365,6 +377,10 @@ export function bars(rows, replays) {
     const rash = rows.reduce((s, r) => [s[0] + r.rash[0], s[1] + r.rash[1]], [0, 0]);
     if (rash[0]) { const p = Math.round((100 * rash[1]) / rash[0]); out.push(`${p <= BARS.rash.most ? "pass" : "FAIL"}: ${BARS.rash.said} (${rash[1]} of ${rash[0]} wars)`); }
     const f = rows.reduce((s, r) => s.map((v, i) => v + r.forts[i]), [0, 0, 0, 0, 0, 0]), rate = (a) => (a[0] + a[1] + a[2] ? Math.round((100 * (a[0] + a[1])) / (a[0] + a[1] + a[2])) : null);
+    if (RULES >= 15) {
+      const pw = rows.reduce((s, r) => s + r.pwars, 0), pp = rows.reduce((s, r) => s + r.pressed, 0);
+      out.push(`for information (story rules 15): the enemy pushed in ${pp} of the player's ${pw} wars (${fix(pct(pp, pw), 0)} in 100); wars declared with a cause, median of the rows ${fix(median(rows.map((r) => r.causeCentury)), 1)} a century, on the player at peace ${fix(median(rows.map((r) => r.onMeCentury)), 1)} a century (means ${fix(mean(rows.map((r) => r.causeCentury)), 1)} and ${fix(mean(rows.map((r) => r.onMeCentury)), 1)})`);
+    }
     out.push(`for information: attacks on a fortified province won ${fix(rate(f.slice(0, 3)), 0)} in 100 (${f[0] + f[1] + f[2]} attacks); on any other ${fix(rate(f.slice(3)), 0)} in 100 (${f[3] + f[4] + f[5]})`);
   }
   return out;
@@ -373,7 +389,8 @@ export function bars(rows, replays) {
 /**
  * The review's Poland game (plan 5, phase 1's end test): Late 2026 as Poland, which joins Ukraine's war on Russia on its
  * first turn and then sits, taking no peace and answering its cards by a draw, for `months` monthly turns. For each game,
- * how many provinces Poland began with Russia stands in (holds or owns) at the end. The bar: fewer than four after a year.
+ * how many provinces Poland began with Russia stands in (holds or owns) at the end. The bar: fewer than four after a year;
+ * from story rules 15 (ruling 185, "Russia takes some land and Poland can hold"), about 1 to 4.
  */
 export function polandYear({ games = 8, months = 12 } = {}) {
   const w = worlds(), sh = shape(w.earth, w.disputes), sc = staged(w.presets.find((p) => p.id === "late-2026")), out = [];
@@ -395,7 +412,7 @@ if (process.argv[1]?.endsWith("storyrun.mjs")) {
   const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
   if (argv.includes("--poland")) {
     const n = Number(arg("--turns", 12)), list = polandYear({ games: Number(arg("--games", 8)), months: n });
-    console.log(`Story rules ${RULES}. Late 2026 as Poland, at war with Russia from the first turn, ${n} monthly turns. Polish provinces Russia stands in, game by game: ${list.join(", ")}; mean ${fix(list.reduce((s, x) => s + x, 0) / list.length, 1)}; fewer than four in ${list.filter((x) => x < 4).length} of ${list.length}.`);
+    console.log(`Story rules ${RULES}. Late 2026 as Poland, at war with Russia from the first turn, ${n} monthly turns. Polish provinces Russia stands in, game by game: ${list.join(", ")}; mean ${fix(list.reduce((s, x) => s + x, 0) / list.length, 1)}; ${RULES >= 15 ? `1 to 4 (the bar from story rules 15) in ${list.filter((x) => x >= 1 && x <= 4).length} of ${list.length}` : `fewer than four in ${list.filter((x) => x < 4).length} of ${list.length}`}.`);
     process.exit(0);
   }
   const flags = new Set(["--games", "--turns", "--pace", "--script", "--jump", "--json", "--player"]), ids = argv.filter((a, i) => !a.startsWith("--") && !flags.has(argv[i - 1]));
@@ -403,6 +420,7 @@ if (process.argv[1]?.endsWith("storyrun.mjs")) {
   const t0 = Date.now(), r = storyrun({ ids: ids.length ? ids : undefined, paces: list(arg("--pace", "lively"), PACES), kinds: list(arg("--script", "all"), Object.keys(SCRIPTS)), games: Number(arg("--games", 2)), turns: Number(arg("--turns", 200)), jump: arg("--jump", "1m"), player: arg("--player", ""), log: () => {} });
   console.log(`Story rules ${RULES}, turns of ${arg("--jump", "1m")}.\n\n${HEAD}\n${r.rows.map(line).join("\n")}\n`);
   if (RULES >= 14) console.log(`${HEAD14}\n${r.rows.map(line14).join("\n")}\n`);
+  if (RULES >= 15) console.log(`${HEAD15}\n${r.rows.map(line15).join("\n")}\n`);
   for (const l of bars(r.rows, r.replays)) console.log(l);
   console.log(`Wall time ${Math.round((Date.now() - t0) / 1000)} s.`);
   if (arg("--json")) writeFileSync(arg("--json"), JSON.stringify(r, null, 1));

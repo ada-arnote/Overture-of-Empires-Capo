@@ -12,7 +12,8 @@
 // treaty partner at least as strong as the asker stands behind it, -2 when its treasury is strained or empty. At 4
 // it pays; otherwise it refuses, which costs the asker a step of mandate and of relations. While it pays, the
 // payer's treasury settles one step lower and the receiver's one step higher (state.js), and signing it leaves the
-// pair cool. A country pays one other at a time. It stops when the payer is no longer the weaker, when the two go to war, or after ten years;
+// pair cool. A country pays one other at a time. It stops when the payer is no longer the weaker, when the two go to war, or after ten years
+// (story rules 15: or after the years the pact itself carries, p.years: five for a tribute set at a peace, terms.js);
 // a payer that stops while still bound gives the receiver a cause.
 // Round three (ruling 149): every country is bound by the same rules. A PACT or TRIBUTE move, from the AI or from
 // the rules-only turn (rivals.js), is answered by the sums above and written in the receipt and the chronicle.
@@ -41,6 +42,8 @@ const treatyOf = (g, a, b) => g.treaties.find((t) => t.pair === pairOf(a, b));
 const warsOf = (g, c) => g.wars.filter((w) => w.pair.split("|").includes(c)).map((w) => other(w.pair, c));
 const treatiesOf = (g, c) => g.treaties.filter((t) => t.pair.split("|").includes(c)).map((t) => ({ with: other(t.pair, c), kind: t.kind }));
 export const pactOf = (g, a, b) => (g.pacts || []).find((p) => p.kind === "peace" && pairOf(p.a, p.b) === pairOf(a, b));
+/** How many years a tribute runs: the years its pact carries (a peace's five, story rules 15), else ten. */
+export const yearsOf = (p) => (Number.isInteger(p?.years) && p.years >= 1 && p.years <= PACT.most ? p.years : PACT.most);
 export const tributeOf = (g, to, from) => (g.pacts || []).find((p) => p.kind === "tribute" && p.a === to && p.b === from);
 
 /** Whose sphere a country stands in, or "": the strongest much stronger partner, or the country it pays. */
@@ -174,7 +177,7 @@ export function settlePacts(g, receipt, to, geo, plans = []) {
     if (stops || pb >= pa) {
       drop(g, p); setCause(g, p.a, p.b, `tribute refused in ${year}`, to); sour(g, p.a, p.b, -2, to);
       lines.push({ ok: true, country: p.b, text: `${name(p.b)}: stops paying tribute to ${name(p.a)}${stops ? "" : ` (might ${pb} against ${pa}: no longer the weaker)`}` });
-    } else if (months >= PACT.most * 12) { drop(g, p); if (mine) lines.push({ ok: true, text: `The tribute ${name(p.b)} paid ${name(p.a)} ends after ${PACT.most} years` }); }
+    } else if (months >= yearsOf(p) * 12) { drop(g, p); if (mine) lines.push({ ok: true, text: `The tribute ${name(p.b)} paid ${name(p.a)} ends after ${yearsOf(p)} years` }); }
   }
   // a demand for tribute on the player, made in an earlier turn, is answered now: by the player, never by the sum
   const d = g.due;
@@ -219,4 +222,4 @@ function keepDue(s, known) {
 }
 
 /** Clauses from a save: two countries on the map, a kind the rules know, a date. */
-export const keepPacts = (s, known) => ({ ...keepDue(s, known), pacts: (Array.isArray(s.pacts) ? s.pacts : []).filter((p) => p && ["peace", "tribute"].includes(p.kind) && known(p.a) && known(p.b) && p.a !== p.b && /^\d{4}-\d{2}-\d{2}$/.test(p.since || "")).slice(0, 80).map((p) => ({ kind: p.kind, a: p.a, b: p.b, since: p.since })) });
+export const keepPacts = (s, known) => ({ ...keepDue(s, known), pacts: (Array.isArray(s.pacts) ? s.pacts : []).filter((p) => p && ["peace", "tribute"].includes(p.kind) && known(p.a) && known(p.b) && p.a !== p.b && /^\d{4}-\d{2}-\d{2}$/.test(p.since || "")).slice(0, 80).map((p) => ({ kind: p.kind, a: p.a, b: p.b, since: p.since, ...(p.kind === "tribute" && Number.isInteger(p.years) && p.years >= 1 && p.years <= PACT.most ? { years: p.years } : {}) })) });

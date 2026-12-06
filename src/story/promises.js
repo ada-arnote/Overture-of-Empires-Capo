@@ -4,7 +4,8 @@
 // fixed test for each kind, so every promise can be judged:
 //   not-attack  a pact of non-aggression (pacts.js), between the two, for its five years. Kept when it runs out;
 //               broken when the two go to war; lapsed when one of them no longer holds land.
-//   pay         a yearly tribute (pacts.js), from the payer to the receiver, for its ten years. Kept when it runs
+//   pay         a yearly tribute (pacts.js), from the payer to the receiver, for its years (ten for a demand, five
+//               when set at a peace: story rules 15 reads the pact's own years, pacts.js yearsOf). Kept when it runs
 //               out; broken when the payer stops (or war ends it); lapsed when one of them no longer holds land.
 //   end-war     the player's answer "Promise an end within the year" on the war-weariness card. On the due day,
 //               kept when no war stands between the player and that foe, broken when one does.
@@ -18,7 +19,7 @@
 import { clausesOf } from "./recordcheck.js";
 import { monthsApart } from "./relations.js";
 import { addMonths } from "./crisis.js";
-import { pactOf } from "./pacts.js";
+import { pactOf, yearsOf } from "./pacts.js";
 
 export const PROMISE = { kept: 60, pact: 60, tribute: 120, card: 12 };
 export const KINDS = ["not-attack", "pay", "end-war", "hold-review"];
@@ -63,14 +64,14 @@ export function settlePromises(g, receipt, to, geo) {
   const pacts = new Set((g.pacts || []).map((p) => keyOf(p)));
   for (const p of list.filter((x) => x.status === "open" && x.key)) {
     if (pacts.has(p.key)) continue;
-    const months = monthsApart(p.since, to), full = p.kind === "not-attack" ? PROMISE.pact : PROMISE.tribute;
+    const months = monthsApart(p.since, to), full = p.kind === "not-attack" ? PROMISE.pact : monthsApart(p.since, p.due) || PROMISE.tribute; // story rules 15: to its own due day
     settle(p, months >= full ? "kept" : gone(p.from) || gone(p.to) ? "lapsed" : p.kind === "not-attack" && !atWar(g, p.from, p.to) ? "lapsed" : "broken");
   }
   for (const c of g.pacts || []) {
     const key = keyOf(c);
     if (list.some((x) => x.key === key)) continue;
     if (c.kind === "peace") mint(g, { kind: "not-attack", from: c.a, to: c.b, since: c.since, due: addMonths(c.since, PROMISE.pact), source: "pact", key });
-    else mint(g, { kind: "pay", from: c.b, to: c.a, since: c.since, due: addMonths(c.since, PROMISE.tribute), source: "tribute", key });
+    else mint(g, { kind: "pay", from: c.b, to: c.a, since: c.since, due: addMonths(c.since, yearsOf(c) * 12), source: "tribute", key });
   }
   // answers on cards this turn: one may carry out a promise, one may make one
   for (const r of receipt) {

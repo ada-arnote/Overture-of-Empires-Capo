@@ -96,6 +96,8 @@ export function applyMoves(g, moves, geo, actions, months = 1) {
     if (r.press) receipt[receipt.length - 1].press = r.press;
     for (const k of ["peace", "held", "freed", "front", "terms", "build", "sacked", "temper"]) if (r[k]) receipt[receipt.length - 1][k] = r[k]; // story rules 13 (docs/plans/rules13-api.md 6)
     if (m.push) receipt[receipt.length - 1].push = m.push;
+    if (m.push && m.reason && verb === "ATTACK") receipt[receipt.length - 1].reason = m.reason; // story rules 15: the reason a rival pressed
+    if (m.cause && verb === "WAR" && r.ok) receipt[receipt.length - 1].cause = m.cause; // story rules 15: the cause a rival declared on
     if (m.temper && !receipt[receipt.length - 1].temper) receipt[receipt.length - 1].temper = m.temper; // story rules 14: a rival's move its temper chose
     for (const extra of r.also || []) receipt.push(typeof extra === "string" ? { ok: true, text: extra } : { ok: true, ...extra, text: extra.text, ...note(extra.fact) });
   };
@@ -129,7 +131,7 @@ function war(g, m, geo, { from = g.date } = {}) {
   // The player's country is not bound here: a partner at war calls it to arms instead (pressure.js)
   const also = [], player = g.mode === "citizen" ? "" : g.player;
   for (const ally of callable(g, geo, t, c, { skip: player })) { const r = answerCall(g, geo, t, ally, c, { now: from }); if (r.ok) also.push(r.line); }
-  return { ok: true, why: `declares war on ${geo.name(t)}${tempered}`, also, fact: ["war", c, t], ...(gate.length ? { temper: temperOf(g, c) } : {}) };
+  return { ok: true, why: `declares war on ${geo.name(t)}${m.cause ? `, with a cause: ${m.cause}` : ""}${tempered}`, also, fact: ["war", c, t], ...(gate.length ? { temper: temperOf(g, c) } : {}) };
 }
 
 /**
@@ -503,20 +505,22 @@ function attack(g, m, geo, { attacks, spent, from = g.date, to = stopOf(g.date, 
   const beat = check(g.seed, { ...a.plan, turn: monthKey(g, slot) }), won = beat.band !== "failed", mine = c === g.player && g.mode !== "citizen";
   if (a.counsel) record(a.counsel, won);
   const from_ = a.way === "sea" ? " from the sea" : a.way === "strait" ? " across the strait" : "", how = `(${checkLine(beat, "might")})${a.note}`;
+  // story rules 15 (ruling 185): a push its weight alone would not make says its reason first: "presses with a reason (it claims Brest): attacks ..."
+  const lead = m.reason && m.push ? `presses with a reason (${m.reason}): ` : "";
   const also = [];
   // the front's next push: a month on (two for a patient attack); a country other than the player's rests or regroups
   const run = won ? (w.run?.[c] || 0) + 1 : 0, rests = !mine && won && (beat.band === "costly" || run >= TEMPO.run);
   // slower fronts (owner, amending ruling 180): main effort (an order, or the posture) every month, press every second
   // month, and a push thrown back rests a month more
-  const stance = m.push?.[2] || (mine && !m.push ? "main" : placeWeight(g, geo, c).fronts.find((f) => f.foe === o)?.posture), soil = standsOn(g, geo, o, c), every = Math.max(a.cost, everyOf(stance, soil) || 1); // on its own soil, press pushes monthly
+  const stance = m.push?.[2] || (mine && !m.push ? "main" : placeWeight(g, geo, c).fronts.find((f) => f.foe === o)?.posture), soil = standsOn(g, geo, o, c), every = Math.max(a.cost, m.reason && m.push ? FRONT.reason : everyOf(stance, soil) || 1); // on its own soil, press pushes monthly; story rules 15: a front pressed with a reason, every third month
   const gap = Math.max(rests ? TEMPO.rest : 0, every) + (won ? 0 : FRONT.rest);
   w.next = { ...(w.next || {}), [c]: plusMonths(slot, gap) };
   w.run = { ...(w.run || {}), [c]: rests ? 0 : run };
-  const pause = !won ? `; it rests a month, and pushes again from ${w.next[c]}` : rests ? (beat.band === "costly" ? "; its army rests a month after the cost" : "; after two victories running it regroups for a month") : every === 2 ? `; pressing, it pushes again from ${w.next[c]}` : stance === "press" && soil ? `; on its own soil, it pushes again from ${w.next[c]}` : "";
+  const pause = !won ? `; it rests a month, and pushes again from ${w.next[c]}` : rests ? (beat.band === "costly" ? "; its army rests a month after the cost" : "; after two victories running it regroups for a month") : m.reason && m.push ? `; with a reason, it pushes again from ${w.next[c]}` : every === 2 ? `; pressing, it pushes again from ${w.next[c]}` : stance === "press" && soil ? `; on its own soil, it pushes again from ${w.next[c]}` : "";
   if (beat.band === "failed" && a.approach === "bold" && a.boss.seat !== "generals") also.push(...blame(g, a.boss.seat));
   // story rules 13: the war score counts clean wins and attacks thrown back
   const tally = (k) => { w[k] = { ...(w[k] || {}), [c]: (w[k]?.[c] || 0) + 1 }; };
-  if (!won) { tally("lost"); return { ok: true, why: `attacks ${a.place}${from_} and is thrown back ${how}${pause}`, check: beat, also, at: id }; }
+  if (!won) { tally("lost"); return { ok: true, why: `${lead}attacks ${a.place}${from_} and is thrown back ${how}${pause}`, check: beat, also, at: id }; }
   if (beat.band === "clean") tally("won");
   if (beat.band === "costly" && mine) spent[c] = true;
   countTaken(g, c, o);
@@ -538,7 +542,7 @@ function attack(g, m, geo, { attacks, spent, from = g.date, to = stopOf(g.date, 
   if (sack) g.dev = { ...g.dev, [id]: sacked(g.dev[id]) };
   const price = beat.band === "costly" ? (mine ? ", but its army is spent for the turn" : ", at a cost") : " cleanly", sackWords = sack ? `; its works are sacked (works ${g.dev[id].works})` : "";
   const what = freed ? `and takes it back, its own land, from ${geo.name(o)}${price}` : `and takes it from ${geo.name(o)}${price}, to hold until a peace`;
-  return { ok: true, why: `attacks ${a.place}${from_} ${what} ${how}${pause}${sackWords}`, also, at: id, check: beat, fact: ["took", c, o, 1], ...(freed ? { freed: id } : { held: { id, by: c, of: legal } }), ...(sack ? { sacked: id } : {}) };
+  return { ok: true, why: `${lead}attacks ${a.place}${from_} ${what} ${how}${pause}${sackWords}`, also, at: id, check: beat, fact: ["took", c, o, 1], ...(freed ? { freed: id } : { held: { id, by: c, of: legal } }), ...(sack ? { sacked: id } : {}) };
 }
 /** A country with no free land gives in: peace with each country standing on its land, which keeps held land up to 100. */
 function capitulate(g, geo, c, date) {

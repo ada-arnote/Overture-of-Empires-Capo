@@ -21,7 +21,9 @@ import { termsFor } from "./tempers.js";
 import { temperOf } from "./growth.js";
 const startOwner = (g, geo, id) => g.start?.[id] || g.base?.[id] || geo?.place?.(id)?.country;
 
-export const TERMS = { white: 0, tribute: 10, cut: 10, free: 15, base: 2, capital: 10, most: 100, step: 10 };
+// years: how long a tribute set at a peace runs. Story rules 15: the pact itself carries it (pacts.js reads p.years), so the
+// peace, the papers and the Promises ledger say the same five years; before, the pact ran pacts.js's ten.
+export const TERMS = { white: 0, tribute: 10, cut: 10, free: 15, base: 2, capital: 10, most: 100, step: 10, years: 5 };
 const KINDS = ["white", "keep", "back", "tribute", "cut", "free"];
 const pair = (a, b) => [a, b].sort().join("|");
 const warOf = (g, a, b) => g.wars.find((w) => w.pair === pair(a, b));
@@ -145,7 +147,7 @@ export const keepTerms = (v, isProvince, known) => (Array.isArray(v) ? v : []).f
 /** One term in words: "keeps Lublin (2)". */
 export function termWords(t, geo) {
   const name = nameOf(geo), place = placeOf(geo);
-  const say = { white: () => "a white peace", keep: () => `${name(t.by)} keeps ${place(t.id)}`, back: () => `${name(t.by)} takes back ${place(t.id)}, once its own`, tribute: () => `${name(t.of)} pays ${name(t.by)} tribute for five years`, cut: () => `${name(t.of)} ends its treaty with ${name(t.with)}`, free: () => `${name(t.of)} sets ${name(t.with)} free` }[t.k]();
+  const say = { white: () => "a white peace", keep: () => `${name(t.by)} keeps ${place(t.id)}`, back: () => `${name(t.by)} takes back ${place(t.id)}, once its own`, tribute: () => `${name(t.of)} pays ${name(t.by)} tribute for ${TERMS.years === 5 ? "five" : TERMS.years} years`, cut: () => `${name(t.of)} ends its treaty with ${name(t.with)}`, free: () => `${name(t.of)} sets ${name(t.with)} free` }[t.k]();
   return `${say} (${t.price})`;
 }
 /** A list of terms in words: "a white peace" when it is empty. */
@@ -168,7 +170,7 @@ export function makePeace(g, geo, a, b, { terms = [], how = "terms", date = g.da
       const h = g.held[t.id];
       if (h.map === t.by) delete g.owners[t.id]; else g.owners[t.id] = t.by;
       delete g.held[t.id]; kept.push(t.id);
-    } else if (t.k === "tribute") g.pacts = [...(g.pacts || []).filter((p) => !(p.kind === "tribute" && p.a === t.by && p.b === t.of)), { kind: "tribute", a: t.by, b: t.of, since: date }];
+    } else if (t.k === "tribute") g.pacts = [...(g.pacts || []).filter((p) => !(p.kind === "tribute" && p.a === t.by && p.b === t.of)), { kind: "tribute", a: t.by, b: t.of, since: date, years: TERMS.years }];
     else if (t.k === "cut") g.treaties = g.treaties.filter((x) => x.pair !== pair(t.of, t.with));
     else if (t.k === "free") for (const id of geo?.all || []) if (geo.owner(id) === t.of && geo.place(id)?.country === t.with) delete g.owners[id];
   }

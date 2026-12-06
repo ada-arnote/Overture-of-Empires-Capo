@@ -17,7 +17,8 @@ import { checkCredit } from "./scenarios.js";
 // branches hook: restore points and branches live in the game (src/story/branches.js)
 import { keepTree } from "./branches.js";
 // story rules 13: held land and the terms of an offered peace
-import { keepTerms } from "./terms.js";
+import { TERMS, keepTerms } from "./terms.js";
+const TRIBUTE_YEARS = TERMS.years;
 // story rules 14: province development, ledgers, tempers and the year's record (develop.js, tempers.js; state.js writes them)
 import { PROJECTS } from "./develop.js";
 import { keepGrowthState } from "./state.js";
@@ -33,6 +34,8 @@ const MORE13 = "From now on a war is fought on fronts: your army's weight stands
 const NOTE13 = `This game was saved under story rules 12. It has been brought up to date: its past turns keep the results they had. ${MORE13}`;
 const MORE14 = "From now on each province has works and forts, and your treasury keeps coin behind its word: you may build works, a fort, a larger army or a fleet, each costing coin and taking months, and each year's income and upkeep are shown as a sum. An army raised and works grown lift your strength, by two at most; forts make a province harder to take. The leading countries have a temper and an aim, named on what they do. An ambition must be held for a time, the nations are ranked each year, the game has an age, and a government whose mandate stays rejected for three years falls, though its ambition only waits. Every province starts from the map as it stands today, and every treasury from its word.";
 const NOTE14 = `This game was saved under story rules 13. It has been brought up to date: its past turns keep the results they had. ${MORE14}`;
+const MORE15 = "From now on a country at war with a clear reason (a claim, a cause such as a demand refused, a war declared on it, or an aim to grow) presses its front every third month even when it is not much stronger, and says why; a country given a cause for war sometimes declares, and says which; and a tribute set at a peace runs the five years the peace said, in the ledger's Promises too.";
+const NOTE15 = `This game was saved under story rules 14. It has been brought up to date: its past turns keep the results they had. ${MORE15}`;
 const NOTE11 = "This game was saved under rules version 10. It has been brought up to date: its past turns keep the results they had. From now on the story keeps a record the AI must obey: the dead and retired stay so, even past forty people, and no AI line can bring them back; promises made by pacts, tribute and some answers on cards are kept and settled by the rules; and a line of the AI's that names the dead as acting, or tells of war between countries bound by a pact when no move proposes it, is left out and listed under Left out.";
 const NOTE10 = "This game was saved under rules version 9. It has been brought up to date: its past turns keep the results they had. From now on the papers wait two or three turns before they say whether an answer worked or backfired, and judge it against how things were going before it, not by its own effect alone.";
 const NOTE9 = `This game was saved under rules version 8. It has been brought up to date: its past turns keep the results they had. ${MORE9}`;
@@ -42,7 +45,22 @@ const NOTE6 = "This game was saved under rules version 5. It has been brought up
 const NOTE5 = "This game was saved under rules version 4. It has been brought up to date: its past turns keep the results they had. From now on other countries bind each other by pacts of non-aggression and tribute and answer their own unrest by rule, two small neighbours of a great power agree to a pact more readily, and a rising left a year unanswered may found a new country.";
 const olderNote = (s) => (s && typeof s === "object" && s.rules !== RULES ? s.rules === 10 ? NOTE11 : s.rules === 9 ? NOTE10 : s.rules === 8 ? NOTE9 : s.rules === 7 ? `${NOTE8} ${MORE9}` : s.rules === 6 ? `${NOTE7} ${MORE8} ${MORE9}` : s.rules === 5 ? NOTE6 : s.rules === 4 ? NOTE5 : "This game was saved under older rules. It has been brought up to date: its past turns keep the results they had. From now on countries keep relations and answer treaties and peace by rule, wars end by rule when both sides are worn out, a country's might changes with its land and its wars, and the story keeps a chronicle, people and open threads." : "");
 /** The plain words for a game converted from older rules, or "" when it needs none. Each note tells what its next version changed, as before. */
-export const convertNote = (s) => (s && typeof s === "object" && s.rules !== RULES ? (s.rules === 13 ? NOTE14 : s.rules === 12 ? `${NOTE13} ${MORE14}` : s.rules === 11 ? `${NOTE12} ${MORE13} ${MORE14}` : olderNote(s)) : "");
+export const convertNote = (s) => (s && typeof s === "object" && s.rules !== RULES ? (s.rules === 14 ? NOTE15 : s.rules === 13 ? `${NOTE14} ${MORE15}` : s.rules === 12 ? `${NOTE13} ${MORE14} ${MORE15}` : s.rules === 11 ? `${NOTE12} ${MORE13} ${MORE14} ${MORE15}` : olderNote(s)) : "");
+/**
+ * Story rules 15: a tribute set at a peace runs five years (terms.js TERMS.years), carried by its pact. A pact made at a
+ * peace under older rules has no years: it is known by its day, the day the pair's truce began, and given the five years
+ * the peace said, with its open promise's due day to match. One whose truce has run out keeps the ten it ran under.
+ */
+function tributeYears(s) {
+  if (!(Number(s.rules) < 15) || !Array.isArray(s.pacts)) return {};
+  const truce = s.truce && typeof s.truce === "object" ? s.truce : {}, at = (p) => truce[[p.a, p.b].sort().join("|")];
+  const peace = (p) => p && p.kind === "tribute" && !p.years && typeof p.since === "string" && at(p) === p.since;
+  const fixed = new Set(s.pacts.filter(peace).map((p) => `tribute|${p.a}|${p.b}|${p.since}`));
+  if (!fixed.size) return {};
+  const due = (since) => { const [y, m, d] = since.split("-").map(Number); return `${String(y + TRIBUTE_YEARS).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`; };
+  return { pacts: s.pacts.map((p) => (peace(p) ? { ...p, years: TRIBUTE_YEARS } : p)),
+    ...(Array.isArray(s.promises) ? { promises: s.promises.map((p) => (p && p.status === "open" && fixed.has(p.key) ? { ...p, due: due(p.since) } : p)) } : {}) };
+}
 
 /** A game saved before some part existed gets that part empty. */
 // story rules 12: a game saved before it knew the day it began takes its first turn's day, or its date today
@@ -99,7 +117,7 @@ export function checkSave(s, isProvince, isCountry) {
   // story rules 13: land held in war, each entry checked against the map
   const held = Object.fromEntries(Object.entries(s.held && typeof s.held === "object" ? s.held : {}).filter(([id, h]) => isProvince(id) && h && known(h.by) && known(h.of) && h.by !== h.of && DATE.test(h.since || "") && Number.isInteger(h.worth) && h.worth >= 1 && h.worth <= 20 && typeof h.map === "string")
     .map(([id, h]) => [id, { by: h.by, of: h.of, since: h.since, worth: h.worth, map: h.map }]));
-  return mendGame({ ...s, ...(s.credit !== undefined ? { credit: checkCredit(s.credit) || undefined } : {}), ...(s.world ? { world: worldRef(s.world) } : {}), ...(alt ? { alt, base: Object.fromEntries(Object.entries(s.base && typeof s.base === "object" ? s.base : {}).filter(fits)) } : { alt: undefined, base: undefined }), ...(Object.keys(lands).length ? { lands } : s.lands !== undefined ? { lands: undefined } : {}), owners, ...(s.voice !== undefined ? { voice: s.voice && typeof s.voice === "object" && !Array.isArray(s.voice) ? s.voice : undefined } : {}), ...(s.held && typeof s.held === "object" ? { held } : s.held !== undefined ? { held: undefined } : {}), log, wars: list(s.wars), treaties: list(s.treaties), offers, chats: list(s.chats), counsel: list(s.counsel), facts: list(s.facts), edits: list(s.edits), council, actions: list(s.actions).filter((a) => typeof a === "string"), orders: keepOrders(s.orders, isProvince, known),
+  return mendGame({ ...s, ...tributeYears(s), ...(s.credit !== undefined ? { credit: checkCredit(s.credit) || undefined } : {}), ...(s.world ? { world: worldRef(s.world) } : {}), ...(alt ? { alt, base: Object.fromEntries(Object.entries(s.base && typeof s.base === "object" ? s.base : {}).filter(fits)) } : { alt: undefined, base: undefined }), ...(Object.keys(lands).length ? { lands } : s.lands !== undefined ? { lands: undefined } : {}), owners, ...(s.voice !== undefined ? { voice: s.voice && typeof s.voice === "object" && !Array.isArray(s.voice) ? s.voice : undefined } : {}), ...(s.held && typeof s.held === "object" ? { held } : s.held !== undefined ? { held: undefined } : {}), log, wars: list(s.wars), treaties: list(s.treaties), offers, chats: list(s.chats), counsel: list(s.counsel), facts: list(s.facts), edits: list(s.edits), council, actions: list(s.actions).filter((a) => typeof a === "string"), orders: keepOrders(s.orders, isProvince, known),
     rel: keepRel(s.rel, known), word, truce: dated(s.truce), ...(s.warmed !== undefined ? { warmed: dated(s.warmed) } : {}), opened: DATE.test(s.opened || "") ? s.opened : undefined, clock: DATE.test(s.clock || "") ? s.clock : undefined, ...keepMemory(s, known), start: land(s.start) || startOf({ ...s, owners: { ...(alt && s.base && typeof s.base === "object" ? Object.fromEntries(Object.entries(s.base).filter(fits)) : {}), ...owners } }), branch: Number.isInteger(s.branch) && s.branch > 0 ? s.branch : 0, ...(s.tree !== undefined ? { tree: keepTree(s.tree) } : {}), chron: keepChron(s.chron) || chronicleFrom(log, s.turn), ...keepYear(s, isProvince, known) });
 }
 

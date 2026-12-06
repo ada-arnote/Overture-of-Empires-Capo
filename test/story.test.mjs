@@ -661,8 +661,8 @@ test("the rules-only turn: other countries move by published thresholds when no 
   assert.ok(wars >= 8 && wars <= 32, `${wars} wars in 80 games`);
   // attack: only at a chance of 45 or more
   const f = game4("alone-3", { wars: [{ pair: "BOL|BRA", since: "2026-12-01", by: "BRA" }] });
-  assert.deepEqual([bestAttack(f, geoAll(f), "BRA", "BOL").chance, bestAttack(f, geoAll(f), "BOL", "BRA").chance], [75, 16]);
-  for (let i = 0; i < 20; i++) { f.seed = `alone-3-${i}`; assert.ok(rivalMoves(f, geoAll(f)).filter((m) => m.verb === "ATTACK").every((m) => m.country === "BRA" && m.target === "BOL-1")); }
+  assert.deepEqual([bestAttack(f, geoAll(f), "BRA", "BOL").chance, bestAttack(f, geoAll(f), "BOL", "BRA").chance], [75, 21]); // story rules 15: Bolivia, declared on, presses with a reason (weight 2 against 1, +5)
+  for (let i = 0; i < 20; i++) { f.seed = `alone-3-${i}`; assert.ok(rivalMoves(f, geoAll(f)).filter((m) => m.verb === "ATTACK").every((m) => (m.country === "BRA" && m.target === "BOL-1") || (m.country === "BOL" && m.reason === "Brazil declared war on it"))); } // story rules 15: the weaker side pushes only with a reason
 });
 
 test("with an AI that never asks for peace, every war still ends, a truce follows, and the game replays", () => {

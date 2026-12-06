@@ -29,15 +29,15 @@ const quiet = (g, months = 1) => ({ rules: true, moves: [], events: [], news: []
 const war = (a, b, by = a) => ({ pair: [a, b].sort().join("|"), since: "2026-12-01", by });
 
 test("story rules 13: the version, a fifth part in a check, and a game saved under 12 is told what changed", () => {
-  assert.equal(RULES, 14);
+  assert.equal(RULES, 15);
   assert.equal(MOST_PARTS, 6);
-  assert.match(convertNote({ rules: 12 }), /^This game was saved under story rules 12\. .*From now on a war is fought on fronts: .*Wars already under way are fought on fronts the generals place, and land taken before today stays as it was\. From now on each province has works and forts, .*every treasury from its word\.$/);
+  assert.match(convertNote({ rules: 12 }), /^This game was saved under story rules 12\. .*From now on a war is fought on fronts: .*Wars already under way are fought on fronts the generals place, and land taken before today stays as it was\. From now on each province has works and forts, .*every treasury from its word\. From now on a country at war with a clear reason/);
   assert.match(convertNote({ rules: 11 }), /saved under story rules 11\. .* From now on a war is fought on fronts/);
-  assert.equal(convertNote({ rules: 14 }), "");
+  assert.equal(convertNote({ rules: 15 }), "");
   // a rules-12 game at war opens with the generals placing its fronts and no held land; its annexed land stays
   const old = { ...game("old-12", { wars: [war("CHL", "PER")], owners: { "PER-2": "CHL" } }), rules: 12 };
   const s = checkSave(JSON.parse(JSON.stringify(old)), (id) => !!P[id], (c) => !!NAMES[c]);
-  assert.deepEqual([s.rules, s.held, s.owners], [14, undefined, { "PER-2": "CHL" }], "no held land: a war in an older save holds nothing");
+  assert.deepEqual([s.rules, s.held, s.owners], [15, undefined, { "PER-2": "CHL" }], "no held land: a war in an older save holds nothing");
   assert.deepEqual(frontsOf(s, geoOf(s), "PER").map((f) => [f.foe, f.set]), [["CHL", "generals"]]);
 });
 
@@ -48,7 +48,8 @@ test("army weight and the generals' rule: hold everywhere, then press where it c
   // (a weight lead of 3, owner "All three"), so it is pressed: every second month (slower fronts, owner)
   assert.deepEqual(frontsOf(g, G, "BRA").map((f) => [f.foe, f.posture, f.weight, f.pushes, f.every]), [["BOL", "press", 2, true, 2], ["CHL", "hold", 1, false, 0], ["PER", "hold", 1, false, 0]]);
   assert.equal(frontsOf(g, G, "BRA")[1].why, "held: only 2 more weight than the enemy, and 3 more is needed to press");
-  assert.deepEqual(frontsOf(g, G, "PER").map((f) => [f.foe, f.posture, f.why]), [["BRA", "hold", "held: 2 less weight than the enemy, and 3 more is needed to press"]]);
+  // story rules 15 (ruling 185): Peru, declared on, has a reason, and presses every third month though weaker
+  assert.deepEqual(frontsOf(g, G, "PER").map((f) => [f.foe, f.posture, f.every, f.why]), [["BRA", "press", 3, "pressed every third month with a reason, Brazil declared war on it, though 2 less weight than the enemy"]]);
   // with a lead of 4, main effort, every month
   const big = geoOf(g, { ...MIGHT, BRA: 10 });
   assert.deepEqual(frontsOf(g, big, "BRA").filter((f) => f.foe === "BOL").map((f) => [f.posture, f.every, f.why]), [["main", 1, "main effort: 4 more weight than the enemy"]]);
@@ -61,7 +62,7 @@ test("army weight and the generals' rule: hold everywhere, then press where it c
   const h = game("w-2", { wars: [war("BRA", "PER"), war("BRA", "CHL")] }, "BRA"), H = geoOf(h);
   applyMoves(h, [mv("BRA", "POSTURE", "PER", "main", 1)], H, ["Main effort on Peru"]);
   assert.deepEqual(placeWeight(h, H, "BRA").fronts.map((f) => [f.foe, f.posture, f.set]), [["CHL", "hold", "generals"], ["PER", "main", "you"]]);
-  assert.deepEqual(pushBonus(h, H, "BRA", "PER"), ["weight 3 against 1", 10]);
+  assert.deepEqual(pushBonus(h, H, "BRA", "PER"), ["weight 3 against 2", 5]); // story rules 15: Peru, declared on, presses with a reason
   // the AI never places another country's army
   const r = applyMoves(h, [mv("CHL", "POSTURE", "BRA", "main")], H, []);
   assert.deepEqual([r[0].ok, r[0].text], [false, "Chile: posture refused: the story never places an army; Chile's generals place its weight by rule"]);
@@ -75,7 +76,7 @@ test("a province taken is held, not owned, and the push gains its weight part", 
   assert.equal(G.owner("PER-1"), "PER", "the legal owner does not change");
   assert.equal(holderOf(g, G, "PER-1"), "BRA");
   assert.deepEqual(r[0].held, { id: "PER-1", by: "BRA", of: "PER" });
-  assert.match(r[0].text, /and takes it from Peru( cleanly|, but its army is spent for the turn), to hold until a peace \(might 6 against 3, its generals \+6, weight 3 against 1 \+10/);
+  assert.match(r[0].text, /and takes it from Peru( cleanly|, but its army is spent for the turn), to hold until a peace \(might 6 against 3, its generals \+6, weight 3 against 2 \+5/); // story rules 15: Peru, declared on, presses with its weight 2
   assert.deepEqual(heldView(g, G), new Map([["PER-1", "yours"]]));
   assert.equal(freeLand(g, G, "PER"), 1);
   // Peru takes its own land back: free again, nothing held
@@ -171,11 +172,11 @@ test("a foe offers its own terms, and the player takes the offer as made", () =>
 test("fronts push by rule once a month, the player's too, and the prompt says so", () => {
   const g = game("push-1", { wars: [war("BRA", "PER")] }, "BRA"), G = geoOf(g, { ...MIGHT, BRA: 10, PER: 1 });
   const moves = rivalMoves(g, G, g.date);
-  assert.deepEqual(moves.filter((m) => m.verb === "ATTACK").map((m) => [m.country, m.push]), [["BRA", ["BRA", "PER", "main"]]], "Brazil's generals (weight 6 against 3) make it their main effort; Peru holds");
+  assert.deepEqual(moves.filter((m) => m.verb === "ATTACK").map((m) => [m.country, m.push, m.reason]), [["BRA", ["BRA", "PER", "main"], undefined], ["PER", ["PER", "BRA", "press"], "Brazil declared war on it"]], "Brazil's generals (weight 6 against 2) make it their main effort; Peru, declared on, presses with a reason (story rules 15)");
   const e = closeTurn(g, quiet(g, 3), G, []);
   for (const x of e.receipt.filter((r) => r.push && r.check?.band === "failed")) assert.match(x.text, /; it rests a month, and pushes again from /);
   const pushes = e.receipt.filter((x) => x.push);
-  assert.ok(pushes.length >= 1 && pushes.length <= 3, pushes.map((x) => x.text).join(" / "));
+  assert.ok(pushes.length >= 1 && pushes.length <= 4, pushes.map((x) => x.text).join(" / ")); // Brazil's three and Peru's one, every third month
   const facts = worldFacts(g, G).join("\n");
   assert.match(facts, /- Fronts of the player's country \(army weight 6; the player sets them by POSTURE, else its generals do\): against PER, main effort \(weight 3 of 6, by the generals\), pushes every month, next \d{4}-\d{2}-\d{2}/);
   if (Object.keys(g.held || {}).length) assert.match(facts, /- Held in war, not owned: it goes home at peace unless the terms name it/);
