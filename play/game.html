@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DbBm+wmnBRT1UbNd25805fTvUcZ3SxG76IE6Nrux4Bc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+YT00Td1LqAVjlssnptPSr2mHO0DUg9tv0iiFcdvt5Y='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4450,7 +4450,15 @@ function makeWorld(recipe, seed, gen = GEN) {
   };
   // world.terrain: {province id: a word from TERRAIN}. Kept beside the map data, not in it (it is not listed with the
   // world's own parts), so a world's file shape and fingerprint are what saved games expect
-  return Object.defineProperty(world, "terrain", { value: Object.fromEntries(ids.map((id, p) => [id, terrain[p]])) });
+  Object.defineProperty(world, "terrain", { value: Object.fromEntries(ids.map((id, p) => [id, terrain[p]])) });
+  // world.grid: what the generator worked the world out on, for the map's detail (src/map/worlddetail.js): the cells, which
+  // province each is (-1 the sea), their height and wetness (0 to 255, the same noise the terrain words are ranked by), the
+  // terrain and culture of each province by its place in world.provinces, and a namer in the world's own sounds. Not part of
+  // the map data either, so nothing a save or a fingerprint reads changes; the detail is looks only.
+  const high = new Uint8Array(N), wet = new Uint8Array(N);
+  for (let i = 0; i < N; i++) { const x = i % W, y = (i - x) / W; high[i] = Math.floor((3 * soft(x, y, 28, salt) + 2 * soft(x, y, 13, salt + 1) + 2 * soft(x, y, 6, salt + 2)) / 7); wet[i] = Math.floor((2 * soft(x, y, 34, salt + 40) + soft(x, y, 11, salt + 41)) / 3); }
+  const grid = { W, H, CELL, of, high, wet, gen, seed: String(seed), terrain, culture: provinces.map((_, p) => cultures[realms[owner[p]].culture]), names: () => namer(dice(`${seed}/places`), gen) };
+  return Object.defineProperty(world, "grid", { value: grid });
 }
 
 $x.GEN = GEN; $x.dice = dice; $x.personName = personName; $x.TERRAIN = TERRAIN; $x.makeWorld = makeWorld;
@@ -14135,9 +14143,380 @@ function nameSpot(ids, near, info) {
   return { at: best, area: body.area, total, ids: body.ids };
 }
 
-$x.areaOf = areaOf; $x.inside = inside; $x.bodiesOf = bodiesOf; $x.nameSpot = nameSpot;
+/**
+ * The spine a country's name is written along (capo-improve 3.1, option B): a gentle curve through the middle of its largest
+ * body, along that body's long axis. spot: what nameSpot() gave; info(id): { area, label }. Returns { at, angle, half, sag,
+ * path } in map units: the name's middle, the axis's angle in radians (between -60 and 60 degrees, so it is never read
+ * upside down), half the body's length along the axis, how far the ends bow from the middle (map units), and
+ * seventeen points along the curve from one end to the other, left to right. A round body gets a straight, level spine.
+ */
+function nameCurve(spot, info) {
+  if (!spot) return null;
+  const [ax, ay] = spot.at, pts = spot.ids.map((id) => { const p = info(id); return [p.label[0] - ax, p.label[1] - ay, Math.max(p.area || 0, 1e-6)]; });
+  let w = 0, mx = 0, my = 0;
+  for (const [x, y, a] of pts) { w += a; mx += x * a; my += y * a; }
+  mx /= w; my /= w;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const [x, y, a] of pts) { sxx += a * (x - mx) ** 2; syy += a * (y - my) ** 2; sxy += a * (x - mx) * (y - my); }
+  // the long axis, and how much longer it is than the short one
+  const tr = sxx + syy, det = sxx * syy - sxy * sxy, gap = Math.sqrt(Math.max(0, (tr * tr) / 4 - det)), l1 = tr / 2 + gap, l2 = Math.max(1e-9, tr / 2 - gap);
+  const long = Math.sqrt(l1 / l2);
+  let angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  if (angle > Math.PI / 2) angle -= Math.PI; if (angle < -Math.PI / 2) angle += Math.PI;
+  // a round body reads level; a long one follows its axis, but never steeper than sixty degrees
+  const lean = Math.max(0, Math.min(1, (long - 1.3) / 0.9));
+  angle = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, angle * lean));
+  const ux = Math.cos(angle), uy = Math.sin(angle);
+  // along the axis (t) and across it (v); the body's length is its weighted spread, so a stray island does not stretch it
+  const tv = pts.map(([x, y, a]) => [x * ux + y * uy, -x * uy + y * ux, a]);
+  let st = 0; for (const [t, , a] of tv) st += a * t * t;
+  const sd = Math.sqrt(st / w), half = Math.max(Math.sqrt(spot.area) * 0.35, Math.min(sd * 1.9, Math.sqrt(spot.area) * 1.4));
+  // v = c * t * t through the middle, fitted by weighted least squares; then held gentle
+  let num = 0, den = 0;
+  if (lean > 0 && tv.length > 2) for (const [t, v, a] of tv) { num += a * t * t * v; den += a * t ** 4; }
+  let c = den > 0 ? (num / den) * lean : 0;
+  const most = (0.22 * half) / (half * half);
+  c = Math.max(-most, Math.min(most, c));
+  const path = [];
+  for (let i = 0; i <= 16; i++) { const t = -half + (2 * half * i) / 16, v = c * (t * t - (half * half) / 3); path.push([ax + t * ux - v * uy, ay + t * uy + v * ux]); }
+  return { at: [ax, ay], angle, half, sag: c * half * half, path };
+}
+
+/**
+ * Letters along a spine on the screen: where each one stands and how it turns. pts: the spine in screen points; widths: each
+ * letter's width; spacing: extra room between letters. Returns [{ x, y, a }] for the middle of each letter, or null where the
+ * spine is too short for the name (then it is printed straight).
+ */
+function lettersAlong(pts, widths, spacing = 0) {
+  const len = [0];
+  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = len[len.length - 1], need = widths.reduce((s, x) => s + x, 0) + spacing * Math.max(0, widths.length - 1);
+  if (!(total > 0) || need > total) return null;
+  const out = [];
+  let d = (total - need) / 2, j = 1;
+  for (const wd of widths) {
+    const m = d + wd / 2;
+    while (j < len.length - 1 && len[j] < m) j++;
+    const a = pts[j - 1], b = pts[j], k = (m - len[j - 1]) / Math.max(1e-9, len[j] - len[j - 1]);
+    out.push({ x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k, a: Math.atan2(b[1] - a[1], b[0] - a[0]) });
+    d += wd + spacing;
+  }
+  return out;
+}
+
+$x.areaOf = areaOf; $x.inside = inside; $x.bodiesOf = bodiesOf; $x.nameSpot = nameSpot; $x.nameCurve = nameCurve; $x.lettersAlong = lettersAlong;
+return $x; })({});
+$m[80] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The detail of an invented world (capo-improve 3.4): relief, cover, rivers and towns, made from the grid the generator
+// worked the world out on (makeWorld(...).grid), not from noise picked by a number. Whole-number maths and fixed orders, so
+// one world gives the same detail on every machine. Looks and story flavour only: no rule reads any of it, and the world's
+// shapes, names and save data are untouched. A world made by generator version 1 has no detail: it keeps its old look.
+//   relief: the heights, raised by each province's terrain word, with every hollow filled so that water always finds the sea
+//   cover:  what grows, a class a cell, in the classes maps/cover.webp uses
+//   rivers: traced downhill from where the most rain gathers, to the sea or an inland sea, ranked by what flows into them
+//   towns:  one to three a province, at the best sites (a coast, a river, low and open ground); the capital at a country's home
+
+/** This detail's own version, beside the generator's: a change that would draw a world differently raises it. */
+const DETAIL = 1;
+
+// how far each terrain word lifts its land, and how much of the ground's own roughness it keeps (in eighths)
+const LIFT = { coast: 0, plain: 20, forest: 40, marsh: -10, steppe: 50, desert: 40, hills: 200, mountain: 380 };
+const ROUGH = { coast: 2, plain: 2, forest: 2, marsh: 1, steppe: 2, desert: 3, hills: 5, mountain: 10 };
+// cover classes by terrain word (maps/cover.webp's: 4 broadleaf, 5 conifer, 8 grassland, 9 flooded grassland, 10 upland
+// grass, 12 open country, 13 desert); mountains stand nothing, their heights decide
+const COVER = { coast: 12, plain: 12, forest: 4, marsh: 9, steppe: 8, desert: 13, hills: 10, mountain: 0 };
+/** How much water makes a stream that is drawn: a cell gathers 4 to 11 of rain. */
+const STREAM = 150;
+
+const hash = (i, k) => { let h = Math.imul(i + 11, 374761393) ^ Math.imul(k + 5, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
+
+/** A small heap of whole numbers, least first. */
+function heap() {
+  const a = [];
+  return {
+    get size() { return a.length; },
+    push(v) { a.push(v); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p] <= v) break; a[i] = a[p]; i = p; } a[i] = v; },
+    pop() {
+      const top = a[0], last = a.pop();
+      if (a.length) { let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; const at = (j) => (j === i ? last : a[j]); if (l < a.length && a[l] < at(m)) m = l; if (r < a.length && a[r] < at(m)) m = r; if (m === i) break; a[i] = a[m]; i = m; } a[i] = last; }
+      return top;
+    },
+  };
+}
+
+/**
+ * The detail of a world made by makeWorld(): { DETAIL, heights (a cell's filled height, 0 to 1000 on land, -1 the sea),
+ * relief: { w, h, data } (RGBA, red the height with 96 the sea's surface, as maps/relief.webp), cover: { w, h, data } (RGBA,
+ * red 16 times the class), rivers: [{ rank, pts: [[x, y], ...], name, cells }] (rank 0 the greatest to 3 a stream, in map
+ * units, the last point in the sea), towns: [{ name, x, y, rank, at }] (as maps/cities.json: rank 0 a capital, 1 a large
+ * town, 2 a province's chief town, 3 a lesser one, shown close in) }, or null for a world with no grid or of version 1.
+ */
+function worldDetail(world) {
+  const g = world?.grid;
+  if (!g || g.gen < 2) return null;
+  const { W, H, CELL, of, high, wet, terrain } = g, N = W * H, P = world.provinces.length;
+  const xy = (i) => [i % W, Math.floor(i / W)];
+  const around = (i) => { const x = i % W, out = []; if (x > 0) out.push(i - 1); if (x < W - 1) out.push(i + 1); if (i >= W) out.push(i - W); if (i < N - W) out.push(i + W); return out; };
+  // how far each cell is from the other side of the coast, in cells
+  const dist = new Int32Array(N).fill(-1), queue = [];
+  for (let i = 0; i < N; i++) if (around(i).some((j) => (of[j] < 0) !== (of[i] < 0))) { dist[i] = 0; queue.push(i); }
+  for (let q = 0; q < queue.length; q++) for (const j of around(queue[q])) if (dist[j] < 0 && (of[j] < 0) === (of[queue[q]] < 0)) { dist[j] = dist[queue[q]] + 1; queue.push(j); }
+  // the land's height: its terrain word's lift, a rise from the coast, and the ground's own roughness; then smoothed twice
+  let h = new Int32Array(N).fill(-1);
+  for (let i = 0; i < N; i++) { if (of[i] < 0) continue; const t = terrain[of[i]]; h[i] = Math.max(4, 20 + (LIFT[t] ?? 20) + Math.min(5, dist[i]) * 10 + ((high[i] * (ROUGH[t] ?? 2)) >> 3)); }
+  for (let pass = 0; pass < 2; pass++) {
+    const next = new Int32Array(h);
+    for (let i = 0; i < N; i++) { if (of[i] < 0) continue; let s = h[i] * 2, n = 2; for (const j of around(i)) if (of[j] >= 0) { s += h[j]; n++; } next[i] = Math.floor(s / n); }
+    h = next;
+  }
+  // every hollow filled, from the sea inward, each cell a step above the one its water runs to: water always finds the sea
+  const filled = new Int32Array(N).fill(-1), down = new Int32Array(N).fill(-1), order = [], seen = new Uint8Array(N), pq = heap();
+  for (let i = 0; i < N; i++) if (of[i] < 0) { seen[i] = 1; if (around(i).some((j) => of[j] >= 0)) pq.push(i); }
+  while (pq.size) {
+    const v = pq.pop(), i = v % N, here = Math.floor(v / N), base = of[i] < 0 ? 0 : here;
+    if (of[i] >= 0) order.push(i);
+    for (const j of around(i)) {
+      if (seen[j]) continue;
+      seen[j] = 1; down[j] = i; filled[j] = Math.max(h[j], base + 1);
+      pq.push(filled[j] * N + j);
+    }
+  }
+  // what gathers in each cell: its own rain and all that runs into it
+  const flow = new Int32Array(N);
+  for (let i = 0; i < N; i++) if (of[i] >= 0) flow[i] = 4 + (wet[i] >> 5);
+  for (let k = order.length - 1; k >= 0; k--) { const i = order[k], d = down[i]; if (d >= 0 && of[d] >= 0) flow[d] += flow[i]; }
+  const rankOf = (f) => (f >= STREAM * 24 ? 0 : f >= STREAM * 8 ? 1 : f >= STREAM * 3 ? 2 : 3);
+  // rivers: from each mouth up the stem that carries the most water; every other stream that joins it is a branch of its own,
+  // traced the same way up from where it joins
+  const isRiver = (i) => of[i] >= 0 && flow[i] >= STREAM, up = new Map();
+  for (const i of order) if (isRiver(i) && down[i] >= 0 && of[down[i]] >= 0) { if (!up.has(down[i])) up.set(down[i], []); up.get(down[i]).push(i); }
+  const at = (i) => { const [x, y] = xy(i); return [x * CELL + CELL / 2 + ((hash(i, 1) % 5) - 2), y * CELL + CELL / 2 + ((hash(i, 2) % 5) - 2)]; };
+  const byFlow = (a, b) => flow[b] - flow[a] || a - b, todo = order.filter((i) => isRiver(i) && of[down[i]] < 0).sort(byFlow).map((i) => [i, -1]), rivers = [];
+  const name = g.names(), taken = new Set(world.provinces.map((p) => p.name));
+  const fresh = (c) => { for (let n = 0; n < 40; n++) { const w = name(c); if (!taken.has(w)) { taken.add(w); return w; } } return name(c); };
+  while (todo.length) {
+    const [start, joint] = todo.shift(), stem = [start];
+    for (let c = start; ;) { const kids = (up.get(c) || []).slice().sort(byFlow); if (!kids.length) break; for (const k of kids.slice(1)) todo.push([k, c]); c = kids[0]; stem.push(c); }
+    const cells = stem.reverse();
+    if (cells.length < 4 && joint >= 0) continue;
+    const pts = cells.map(at), ranks = cells.map((c) => rankOf(flow[c]));
+    if (joint >= 0) pts.push(at(joint)); // it ends where it joins
+    else { const d = down[start], [x, y] = xy(d), [px, py] = pts[pts.length - 1]; pts.push([(px + x * CELL + CELL / 2) / 2, (py + y * CELL + CELL / 2) / 2]); } // its mouth, a little way out
+    const big = ranks[ranks.length - 1] <= 1 ? fresh(g.culture[of[start]]) : ""; // a great river is named by the people at its mouth
+    // cut where it grows a rank, so a river is drawn finer near its head than near its mouth
+    for (let from = 0, k = 1; k <= cells.length; k++) {
+      if (k < cells.length && ranks[k] === ranks[from]) continue;
+      rivers.push({ rank: ranks[from], pts: pts.slice(from, k + 1), cells: cells.slice(from, k), name: big, mouth: k === cells.length && joint < 0 });
+      from = k;
+    }
+  }
+  rivers.sort((a, b) => a.rank - b.rank || a.cells[0] - b.cells[0]);
+  // towns: the best sites of each province, kept apart
+  const cells = Array.from({ length: P }, () => []);
+  for (let i = 0; i < N; i++) if (of[i] >= 0) cells[of[i]].push(i);
+  const home = new Set((world.realms || []).map((r) => r.home)), score = (i) => {
+    const p = of[i], ns = around(i);
+    return 100 + (dist[i] === 0 ? 70 : 0) + (isRiver(i) ? 40 + Math.min(5, Math.floor(flow[i] / STREAM)) * 12 : 0) - Math.max(0, filled[i] - 300) / 4 + (ns.every((j) => of[j] === p) ? 25 : 0) + (wet[i] >> 4) + (hash(i, 3) % 7);
+  };
+  const towns = [], near = new Uint8Array(N), chiefs = [];
+  for (let p = 0; p < P; p++) {
+    const list = cells[p].map((i) => [score(i), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]), t = terrain[p], size = cells[p].length;
+    let want = 1 + (size >= 24 ? 1 : 0) + (size >= 60 ? 1 : 0);
+    if (t === "mountain" || t === "desert" || t === "marsh") want = Math.max(1, want - 1);
+    const mine = [];
+    for (const [sc, i] of list) {
+      if (mine.length >= want) break;
+      if (mine.length && near[i]) continue;
+      const [x, y] = xy(i);
+      if (mine.some((j) => { const [u, v] = xy(j); return (u - x) ** 2 + (v - y) ** 2 < 16; })) continue;
+      mine.push(i);
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const u = x + dx, v = y + dy; if (u >= 0 && v >= 0 && u < W && v < H) near[v * W + u] = 1; }
+      const [px, py] = at(i), prov = world.provinces[p], first = mine.length === 1;
+      const town = { name: first ? prov.name : fresh(g.culture[p]), x: px, y: py, rank: first ? (home.has(prov.id) ? 0 : 2) : 3, at: prov.id };
+      towns.push(town);
+      if (first && town.rank) chiefs.push([sc + size, town]);
+    }
+  }
+  // the largest and best placed chief towns are seen from further out
+  chiefs.sort((a, b) => b[0] - a[0] || (a[1].at < b[1].at ? -1 : 1)).slice(0, Math.ceil(chiefs.length * 0.15)).forEach(([, t]) => { t.rank = 1; });
+  towns.sort((a, b) => a.rank - b.rank || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  // the pictures: heights four times finer than the cells, blended between them; cover a class a cell
+  const K = 4, rw = W * K, rh = H * K, relief = new Uint8ClampedArray(rw * rh * 4), cover = new Uint8ClampedArray(N * 4);
+  const byte = (i) => (of[i] >= 0 ? 97 + Math.floor((158 * Math.min(1000, filled[i])) / 1000) : Math.max(16, 92 - 22 * dist[i])); // the sea: a narrow shelf, then deep
+  const bytes = new Int32Array(N);
+  for (let i = 0; i < N; i++) bytes[i] = byte(i);
+  for (let py = 0; py < rh; py++) {
+    const fy = Math.max(0, Math.min((H - 1) * 2 * K, 2 * py + 1 - K)), y0 = Math.floor(fy / (2 * K)), y1 = Math.min(H - 1, y0 + 1), ty = fy - y0 * 2 * K;
+    for (let px = 0; px < rw; px++) {
+      const fx = Math.max(0, Math.min((W - 1) * 2 * K, 2 * px + 1 - K)), x0 = Math.floor(fx / (2 * K)), x1 = Math.min(W - 1, x0 + 1), tx = fx - x0 * 2 * K, D = 2 * K;
+      const top = bytes[y0 * W + x0] * (D - tx) + bytes[y0 * W + x1] * tx, bot = bytes[y1 * W + x0] * (D - tx) + bytes[y1 * W + x1] * tx, o = (py * rw + px) * 4;
+      relief[o] = relief[o + 1] = relief[o + 2] = Math.floor((top * (D - ty) + bot * ty) / (D * D)); relief[o + 3] = 255;
+    }
+  }
+  for (let k = 0; k < 3; k++) blur(relief, rw, rh, K + 1); // three times, near enough a bell curve, so no cell's square or step shows in the light
+  for (let i = 0; i < N; i++) { const t = of[i] >= 0 ? terrain[of[i]] : ""; let k = COVER[t] || 0; if (k === 4 && filled[i] > 260) k = 5; cover[i * 4] = cover[i * 4 + 1] = cover[i * 4 + 2] = k * 16; cover[i * 4 + 3] = 255; }
+  return { DETAIL, heights: filled, flow, down, relief: { w: rw, h: rh, data: relief }, cover: { w: W, h: H, data: cover }, rivers, towns };
+}
+
+/** A box blur of the red channel of an RGBA picture, across then down, r points each way, in whole numbers. */
+function blur(px, w, h, r) {
+  const n = 2 * r + 1, line = new Int32Array(Math.max(w, h));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) line[x] = px[(y * w + x) * 4];
+    let sum = 0;
+    for (let k = -r; k <= r; k++) sum += line[Math.min(w - 1, Math.max(0, k))];
+    for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; px[o] = px[o + 1] = px[o + 2] = Math.floor(sum / n); sum += line[Math.min(w - 1, x + r + 1)] - line[Math.max(0, x - r)]; }
+  }
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) line[y] = px[(y * w + x) * 4];
+    let sum = 0;
+    for (let k = -r; k <= r; k++) sum += line[Math.min(h - 1, Math.max(0, k))];
+    for (let y = 0; y < h; y++) { const o = (y * w + x) * 4; px[o] = px[o + 1] = px[o + 2] = Math.floor(sum / n); sum += line[Math.min(h - 1, y + r + 1)] - line[Math.max(0, y - r)]; }
+  }
+}
+
+/**
+ * What the close band adds to a province, in words (limit 12: nothing is canvas-only): its towns, chief first, and the named
+ * rivers that run through it. world: the unpacked map, with cities (real or made) and riverNames ({ province id: [names] }).
+ */
+function closeFacts(world, id) {
+  const towns = (world.cities || []).filter((t) => t.at === id).sort((a, b) => a.rank - b.rank).map((t) => t.name);
+  return { towns: [...new Set(towns)].slice(0, 6), rivers: (world.riverNames?.[id] || []).slice(0, 3) };
+}
+
+/** The named rivers of a detail, by province id: { id: [names] }, the greater first. */
+function riversBy(world, detail) {
+  const out = {}, of = world.grid.of;
+  for (const r of detail.rivers) if (r.name) for (const c of r.cells) { const id = world.provinces[of[c]]?.id; if (id) (out[id] ||= []).includes(r.name) || out[id].push(r.name); }
+  return out;
+}
+
+/**
+ * Roads (capo-improve 3.1): thin lines joining each town to its nearest, and to its second nearest when that is not much
+ * further, worked out once from the towns. Only between towns of one province or of two provinces that touch by land, so
+ * no road crosses a sea, and none longer than `most` map units. towns: [{ x, y, at }]; touch(a, b): whether two provinces
+ * share a border. Returns [[i, j], ...] of indexes into towns, i < j, in a fixed order.
+ */
+function roadsOf(towns, touch, most = 64) {
+  const n = towns.length;
+  if (n < 2) return [];
+  const S = most, cellOf = (t) => `${Math.floor(t.x / S)},${Math.floor(t.y / S)}`, buckets = new Map();
+  towns.forEach((t, i) => { const k = cellOf(t); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(i); });
+  const out = new Set();
+  towns.forEach((t, i) => {
+    const cx = Math.floor(t.x / S), cy = Math.floor(t.y / S), got = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const j of buckets.get(`${cx + dx},${cy + dy}`) || []) if (j !== i) { const d = Math.hypot(towns[j].x - t.x, towns[j].y - t.y); if (d <= most) got.push([d, j]); }
+    got.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    got.slice(0, 2).forEach(([d, j], k) => { if ((k === 0 || d <= got[0][0] * 1.8) && (t.at === towns[j].at || touch(t.at, towns[j].at))) out.add(i < j ? `${i},${j}` : `${j},${i}`); });
+  });
+  return [...out].map((k) => k.split(",").map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
+
+$x.DETAIL = DETAIL; $x.STREAM = STREAM; $x.worldDetail = worldDetail; $x.closeFacts = closeFacts; $x.riversBy = riversBy; $x.roadsOf = roadsOf;
 return $x; })({});
 $m[79] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The close band of Capo's map (capo-improve 3.1 and 3.4), split from site/worldmap.js: what an invented world's own detail
+// gives the map (relief, cover, rivers and towns from src/map/worlddetail.js), the smaller towns of the real world fetched
+// when first needed, roads between towns, and names written along a curve: a country's along its land, a river's along
+// its course. Looks only: no rule reads any of it.
+const { closeFacts, riversBy, roadsOf, worldDetail } = $m[80];
+const { lettersAlong } = $m[78];
+
+/**
+ * An invented world's detail, laid on its unpacked map: rivers by rank as paths (as maps/waters.json gives the real one),
+ * no lakes, its towns as its cities, the named rivers of each province, and the relief and cover as pictures for the lit
+ * ground. w: the world as made (makeWorld), world: as unpacked. A world of generator version 1 is left as it was.
+ */
+function layDetail(w, world) {
+  const d = worldDetail(w);
+  if (!d) return null;
+  world.rivers = [0, 1, 2, 3].map(() => new Path2D()); world.lakes = new Path2D(); world.lakeRings = [];
+  for (const r of d.rivers) smooth(world.rivers[r.rank], r.pts);
+  world.cities = d.towns; world.riverNames = riversBy(w, d);
+  world.riverLines = d.rivers.filter((r) => r.name && r.pts.length > 5).map((r) => ({ name: r.name, rank: r.rank, pts: r.pts }));
+  world.made = { relief: d.relief, cover: d.cover };
+  return d;
+}
+
+/** A line through points, rounded at its corners (through the middle of each step), so a river made on cells does not zigzag. */
+function smooth(path, pts) {
+  path.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length - 1; i++) path.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
+  path.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+}
+
+/** A picture ({ w, h, data } RGBA) as a canvas, for the lit ground and the dressing. */
+function pictureOf(p) {
+  const c = document.createElement("canvas");
+  c.width = p.w; c.height = p.h;
+  c.getContext("2d").putImageData(new ImageData(p.data, p.w, p.h), 0, 0);
+  return c;
+}
+
+/**
+ * The real world's smaller towns (maps/towns.json, rank 3), fetched once when the map first comes that close; done() is
+ * called when they are in. Kept apart from world.cities, so a province's town and a country's capital read as before.
+ */
+function fetchTowns(world, done) {
+  if (!world.townsUrl || world.towns3) return;
+  world.towns3 = [];
+  fetch(world.townsUrl).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j) return;
+    world.towns3 = j.cities.map(([name, x, y, rank, at]) => ({ name, x: x / 10, y: y / 10, rank, at }));
+    world.roads = null; done();
+  }).catch(() => { /* the band shows the larger cities only */ });
+}
+
+/** Every town on a world: its cities and, once fetched, its smaller towns. */
+const townsOn = (world) => (world.towns3?.length ? [...(world.cities || []), ...world.towns3] : world.cities || []);
+
+/** The roads of a world, as one path, worked out once its towns are in (src/map/worlddetail.js roadsOf). */
+function roadsPath(world) {
+  const list = townsOn(world);
+  if (world.roads && world.roads.n === list.length) return world.roads.path;
+  const touch = (a, b) => (world.neighbours.get(a) || []).includes(b), path = new Path2D();
+  for (const [i, j] of roadsOf(list, touch, world.width / (world.made ? 20 : 130))) { // about 300 km on the real map; a made world's towns stand further apart
+    const a = list[i], b = list[j], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, d = Math.hypot(b.x - a.x, b.y - a.y), bend = (((i * 7 + j * 13) % 5) - 2) * 0.05 * d;
+    path.moveTo(a.x, a.y); path.quadraticCurveTo(mx - ((b.y - a.y) / (d || 1)) * bend, my + ((b.x - a.x) / (d || 1)) * bend, b.x, b.y); // a road bends a little, never a ruled line
+  }
+  world.roads = { n: list.length, path };
+  return path;
+}
+
+/** What the close band adds to a province's card, in words: { towns, rivers }. */
+const facts = (world, id) => closeFacts({ ...world, cities: townsOn(world) }, id);
+
+/**
+ * A name written letter by letter along a line on the screen. ctx: set to the device's pixels; pts: the line in screen
+ * points; px: the letters' size; taken: boxes already used, so nothing is printed over anything else. Returns false where the
+ * line is too short or the room is taken (the caller may print it straight instead).
+ */
+function writeAlong(ctx, text, pts, px, weight, taken, { fill = "#f3ead2", ink = "rgba(14,20,22,.85)", spacing = 0.18, italic = false } = {}) {
+  ctx.font = `${italic ? "italic " : ""}${weight} ${px}px Georgia, serif`;
+  const chars = [...text], widths = chars.map((ch) => ctx.measureText(ch).width);
+  // read left to right: a line that runs right to left is turned round
+  if (pts[pts.length - 1][0] < pts[0][0]) pts = pts.slice().reverse();
+  const at = lettersAlong(pts, widths, px * spacing);
+  if (!at) return false;
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const p of at) { box[0] = Math.min(box[0], p.x - px * 0.6); box[1] = Math.min(box[1], p.y - px * 0.6); box[2] = Math.max(box[2], p.x + px * 0.6); box[3] = Math.max(box[3], p.y + px * 0.6); }
+  if (taken.some((b) => b[0] < box[2] && box[0] < b[2] && b[1] < box[3] && box[1] < b[3])) return false;
+  taken.push(box);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+  for (const pass of [0, 1]) chars.forEach((ch, i) => {
+    const p = at[i];
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+    if (pass) { ctx.fillStyle = fill; ctx.fillText(ch, 0, 0); } else { ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeText(ch, 0, 0); }
+    ctx.restore();
+  });
+  return true;
+}
+
+$x.layDetail = layDetail; $x.pictureOf = pictureOf; $x.fetchTowns = fetchTowns; $x.townsOn = townsOn; $x.roadsPath = roadsPath; $x.facts = facts; $x.writeAlong = writeAlong;
+return $x; })({});
+$m[81] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -14146,7 +14525,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "4089dcd9";
+const BUILD = "494d8cf3";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -14219,7 +14598,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.MARK_EARLY = MARK_EARLY; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.PUBLIC_TEST_SKINS = PUBLIC_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[80] = (($x) => {
+$m[82] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
@@ -14264,11 +14643,12 @@ const { STYLE_KEY, wear } = $m[22];
 const { WorldGround } = $m[75];
 const { dealCountries, hex, lateMarks, parseColour } = $m[76];
 const { frontArcs, frontsOf, leftOf, pressed, teeth } = $m[77];
-const { areaOf, nameSpot } = $m[78];
-const { VERSION } = $m[79];
+const { areaOf, nameCurve, nameSpot } = $m[78];
+const { facts, fetchTowns, layDetail, pictureOf, roadsPath, writeAlong } = $m[79];
+const { VERSION } = $m[81];
 // figures hook
 const { eraOf, figures } = $m[18];
-const { shelf } = $m[80];
+const { shelf } = $m[82];
 
 /** Fetch and unpack a world: absolute points for every arc, a path, box and middle for every province. */
 async function loadWorld(url, disputesUrl = "") {
@@ -14280,6 +14660,7 @@ async function loadWorld(url, disputesUrl = "") {
   // the real world brings its relief (heights baked from open data, a picture) and its rivers and lakes; without them the map still works
   world.relief = url.replace(/[^/]+$/, "relief.webp");
   world.cover = url.replace(/[^/]+$/, "cover.webp"); // mapdata hook: what grows on the land, and the real cities (tools/mapdata.py)
+  world.townsUrl = url.replace(/[^/]+$/, "towns.json"); // capomap3: the smaller towns, fetched when the map first comes that close
   const near = (name) => fetch(url.replace(/[^/]+$/, name)).then((r) => (r.ok ? r.json() : null)).catch(() => null), [waters, towns] = await Promise.all([near("waters.json"), near("cities.json")]);
   if (towns) world.cities = towns.cities.map(([name, x, y, rank, at]) => ({ name, x: x / 10, y: y / 10, rank, at })); // mapdata hook
   if (waters) {
@@ -14333,6 +14714,7 @@ function unpackWorld(w, disputes = { areas: [] }) {
     return { ...a, path, box: [x0, y0, x1, y1] };
   });
   const world = { width: w.width, height: w.height, view: w.view, countries: w.countries, source: w.source, provinces: byId, lines, arcs, sides, neighbours, across, straits, coast, disputes: areas, relief: w.relief };
+  if (w.grid) layDetail(w, world); // capomap3: an invented world's own relief, cover, rivers and towns (generator version 2 on)
   dealWorld(world);
   return world;
 }
@@ -14413,7 +14795,7 @@ function ownerColour(code) {
 function worldMap(canvas, world, o) {
   const ctx = canvas.getContext("2d"), probe = document.createElement("canvas").getContext("2d");
   const base = document.createElement("canvas"), bctx = base.getContext("2d");
-  const WARM = 30, view = { x: 0, y: 0, s: 1 }, touches = new Map(), FLAT = "capo-map-flat", read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const WARM = 30, CLOSE = 16, view = { x: 0, y: 0, s: 1 }, touches = new Map(), FLAT = "capo-map-flat", read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   let queued = false, moved = 0, last = null, pinch = null, drawn = null, settle = 0, layers = null, signature = "", later = 0, wide = 1, lit = null, timed = [], pieces = null, ratio = devicePixelRatio || 1, tries = 0, retry = 0, held = false;
   const dealFor = (w) => (o.fixed ? dealWorld(w, o.fixed() || {}, o.owner) : w.dealt || dealWorld(w));
   dealt = dealFor(world);
@@ -14466,6 +14848,7 @@ function worldMap(canvas, world, o) {
     lit.ground.relief(null); lit.key = ""; lit.ground.lakes(world.lakeRings); lit.dress = null; lit.heights = null; // capomap: lakes; the dressing is made when first needed
     if (world.relief) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { lit.ground.relief(img); lit.heights = img; redraw(); } }; img.src = world.relief; }
     lit.ground.cover(null); lit.covers = null; // mapdata hook: what grows, on the real world
+    if (world.made) { lit.ground.relief(pictureOf(world.made.relief)); lit.ground.cover(pictureOf(world.made.cover)); } // capomap3: an invented world's heights and cover, made from its own grid
     if (world.cover) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { lit.ground.cover(img); lit.covers = img; redraw(); } }; img.src = world.cover; }
   }
   /** A colour as three numbers, whatever way it was written. */
@@ -14477,8 +14860,8 @@ function worldMap(canvas, world, o) {
   /** How far the land stands above the sea, in the world's own units: about six screen points, never a cliff. */
   const rise = (s = view.s) => (lit ? Math.min(2.4, 6 / s) : 0);
   const tilt = (s = view.s) => (lit ? Math.max(0, Math.min(1, (s / wide - 1.25) / 3.2)) * 0.62 : 0);
-  /** 0 the world, 1 a region, 2 a country: what is drawn and named depends on it. */
-  const band = (s = view.s) => (s < wide * 2.2 ? 0 : s < wide * 6.5 ? 1 : 2);
+  /** 0 the world, 1 a region, 2 a country, 3 a province (the close band): what is drawn and named depends on it. */
+  const band = (s = view.s) => (s < wide * 2.2 ? 0 : s < wide * 6.5 ? 1 : s < wide * CLOSE ? 2 : 3);
   // The page's own lines lie on the land's top; the camera has no vanishing point here, so one plain transform places them.
   const frame = (v, d) => { const t = tilt(v.s), ct = Math.cos(t), my = canvas.clientHeight / 2; return [d * v.s, d * v.s * ct, -v.x * v.s * d, d * (my - (v.y * v.s + my) * ct - rise(v.s) * v.s * Math.sin(t))]; };
   const lay = (c, v, d) => { const [a, e, x, y] = frame(v, d); c.setTransform(a, 0, 0, e, x, y); };
@@ -14536,7 +14919,7 @@ function worldMap(canvas, world, o) {
     // where each country's name goes: the middle of its largest body joined by land
     const spots = new Map(), lands = new Map();
     for (const [id, who] of owners) { if (!lands.has(who)) lands.set(who, []); lands.get(who).push(id); }
-    for (const [who, ids] of lands) spots.set(who, nameSpot(ids, (id) => world.neighbours.get(id), (id) => world.provinces.get(id)));
+    for (const [who, ids] of lands) { const at = nameSpot(ids, (id) => world.neighbours.get(id), (id) => world.provinces.get(id)); spots.set(who, at && { ...at, curve: nameCurve(at, (id) => world.provinces.get(id)) }); } // capomap3: and the curve its name follows
     layers = { owners, holders, fills, held, inner, outer, coast, mine, fronts, ally, dots: marked.size ? dotsPath : null, spots };
     if (lit) litColours(true);
   }
@@ -14558,16 +14941,17 @@ function worldMap(canvas, world, o) {
       if (p.fit) { const r = world.provinces.get(p.at)?.box; if (!r || Math.max(r[2] - r[0], r[3] - r[1]) * view.s < p.fit) continue; } // capomap: a town waits until its province is large enough to hold it
       const q = Array.isArray(p.at) ? p.at : world.provinces.get(p.at)?.label;
       if (!q || q[0] < box[0] - pad || q[0] > box[2] + pad || q[1] < box[1] - pad || q[1] > box[3] + pad) continue; // capomap: only what is in view
-      const one = { m: lit.fig.pick(p.m, 0, style, true), x: q[0] + (p.dx || 0) * k, y: q[1] + (p.dy || 0) * k, z: p.sea ? 0 : 1, s: k * (p.size || 1) * style.scale, t: p.turn || 0, rgb: p.owner ? rgbOf(o.colour?.(p.owner) || ownerColour(p.owner)) : p.rgb || null };
+      const one = { m: lit.fig.pick(p.m, p.kind || 0, style, true), x: q[0] + (p.dx || 0) * k, y: q[1] + (p.dy || 0) * k, z: p.sea ? 0 : 1, s: k * (p.size || 1) * style.scale, t: p.turn || 0, rgb: p.owner ? rgbOf(o.colour?.(p.owner) || ownerColour(p.owner)) : p.rgb || null };
       list.push(one);
       if (p.pips && b > 0) list.push({ ...one, m: `${p.sea ? "f" : ""}pips${p.pips}`, rgb: null }); // capomap: strength pips, from the region band
     }
     // capomap: the land's dressing, close in: forest, hills, peaks, dunes, marsh, grass and ice, from the province's terrain or the real heights
-    if (b === 2) {
+    if (b === 3) fetchTowns(world, () => { pieces = null; drawn = null; redraw(); }); // capomap3: the smaller towns, once
+    if (b >= 2) {
       if (!lit.dress) lit.dress = new Dressing(world);
       if (lit.heights && !lit.dress.heights) lit.dress.relief(heightsOf(lit.heights));
       if (lit.covers && !lit.dress.covers) lit.dress.cover(coverOf(lit.covers)); // mapdata hook
-      list.push(...lit.dress.stand([box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad], view.s, k, phone ? 260 : 520, phone ? 66 : 76, style.models || {}));
+      list.push(...lit.dress.stand([box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad], view.s, k, b === 3 ? (phone ? 360 : 900) : phone ? 260 : 520, phone ? 66 : b === 3 ? 58 : 76, style.models || {})); // capomap3: denser close in
     }
     lit.meshes.set(list);
     return k;
@@ -14624,6 +15008,8 @@ function worldMap(canvas, world, o) {
       c.strokeStyle = lit ? "rgba(62,104,128,.9)" : "rgba(22,36,43,.9)"; c.lineJoin = "round"; c.lineCap = "round";
       world.rivers.forEach((path, rank) => { if (rank <= near + (s > wide * 1.4 ? 1 : 0)) { c.lineWidth = Math.max(0.5, 1.9 - rank * 0.45) / s; c.stroke(path); } });
     }
+    // capomap3: roads between towns, close in (a made world shows its few from the country band)
+    if (lit && near >= (world.made ? 2 : 3)) { c.setLineDash([3 / s, 2 / s]); c.strokeStyle = "rgba(78,52,28,.72)"; c.lineWidth = 1.5 / s; c.stroke(roadsPath(world)); c.setLineDash([]); }
     // province lines faint, lines between owners stronger, the coast dark
     c.lineJoin = "round"; c.lineCap = "round";
     if (lit ? near > 0 : s > 0.6) { c.strokeStyle = lit ? "rgba(30,24,18,.3)" : "rgba(255,244,214,.16)"; c.lineWidth = 0.8 / s; c.stroke(layers.inner); } // province hairlines come with the zoom
@@ -14730,8 +15116,10 @@ function worldMap(canvas, world, o) {
   }
 
   // country names when far out, province names when close in; nothing printed over anything else
+  let lctx = null, ltaken = [];
   function labels(ctx, cw, ch, owners) {
     const d = ratio, s = view.s, taken = [], near = band(), chosen = o.picked?.();
+    lctx = ctx; ltaken = taken;
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
     const put = (text, mx, my, px, weight, sure, lift = 0) => {
@@ -14751,7 +15139,13 @@ function worldMap(canvas, world, o) {
     let left = near ? 400 : 30; // the whole world names its thirty largest countries at most
     const said = new Map(), once = (text, mx, my, ...a) => { const [x, y] = spot(mx, my), was = said.get(text) || []; if (was.some(([u, v]) => Math.hypot(u - x, v - y) < 160) || !put(text, mx, my, ...a)) return false; said.set(text, [...was, [x, y]]); return true; }; // mapdata hook: a name is not printed twice side by side
     // a country's name, straight, in the middle of its largest body joined by land (capo-improve 3.1 A): Russia over Siberia
-    for (const [who, { area: a, at: q }] of [...layers.spots].filter(([, v]) => v).sort((m, n) => n[1].area - m[1].area || (m[0] < n[0] ? -1 : 1))) if (left > 0 && a * s * s > (near ? 700 : 1500) && once(o.name?.(who) || world.countries[who] || who, q[0], q[1], near > 1 ? 14 : 12, 600)) left--;
+    // capomap3: written along a gentle curve through its land when the land is long enough on the screen to carry it, sized to it
+    for (const [who, { area: a, at: q, curve }] of [...layers.spots].filter(([, v]) => v).sort((m, n) => n[1].area - m[1].area || (m[0] < n[0] ? -1 : 1))) {
+      if (left <= 0 || a * s * s <= (near ? 700 : 1500)) continue;
+      const text = o.name?.(who) || world.countries[who] || who;
+      if (curve && near < 3 && curved(text, curve, cw, ch)) { left--; continue; }
+      if (once(text, q[0], q[1], near > 1 ? 14 : 12, 600)) left--;
+    }
     // mapdata hook: the real cities that stand are named under them, capitals and the larger first, the rest after the provinces
     const towns = lit && near > 0 ? (pieces ||= o.pieces?.() || []).filter((p) => p.name && (p.band || 0) <= near && (p.until ?? 9) >= near) : [], town = (p) => once(p.name, p.at[0], p.at[1], p.rank > 1 ? 10 : 11, p.rank > 1 ? "italic 500" : "italic 600", false, -11);
     for (const p of towns) if (p.rank < 2) town(p);
@@ -14760,6 +15154,21 @@ function worldMap(canvas, world, o) {
       for (const p of world.provinces.values()) { const [x0, y0, x1, y1] = p.box; if ((x1 - x0) * s > least && (y1 - y0) * s > 14) once(p.name, p.label[0], p.label[1], 11, 500, false, lit ? 13 : 0); } // capomap: above the town that stands there
     }
     for (const p of towns) if (p.rank > 1) town(p); // mapdata hook
+    // capomap3: a made world's great rivers named along their course, from the country band
+    if (near > 1 && world.riverLines) for (const r of world.riverLines) {
+      const pts = r.pts.map(([x, y]) => spot(x, y)), len = pts.reduce((n, q, i) => (i ? n + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0), 0);
+      if (len < 90 || pts.every(([x, y]) => x < 0 || y < 0 || x > cw || y > ch)) continue;
+      const mid = pts.length >> 1, part = pts.slice(Math.max(0, mid - 4), mid + 5);
+      writeAlong(ctx, r.name, part, 11, 500, taken, { fill: "#cfe6f2", ink: "rgba(12,30,40,.8)", italic: true, spacing: 0.3 });
+    }
+  }
+  /** capomap3: a country's name along its curve, its size by the length of its land on the screen; false where it will not fit. */
+  function curved(text, curve, cw, ch) {
+    const pts = curve.path.map(([x, y]) => spot(x, y)), len = Math.hypot(pts[16][0] - pts[0][0], pts[16][1] - pts[0][1]);
+    if (pts.every(([x, y]) => x < -40 || y < -20 || x > cw + 40 || y > ch + 20)) return false;
+    const px = Math.max(12, Math.min(band() > 1 ? 30 : 26, (len * 0.7) / (text.length * 0.95)));
+    if (len < text.length * px * 0.75) return false;
+    return writeAlong(lctx, text, pts, px, 600, ltaken, { spacing: 0.22 + Math.min(0.5, len / (text.length * px) / 6), fill: "rgba(243,234,210,.94)" });
   }
 
   // a page out of sight may get no animation frames, so a timer stands in when none comes
@@ -14832,7 +15241,9 @@ function worldMap(canvas, world, o) {
     /** The map's transform to CSS pixels now: [a, e, x, y] for setTransform(a, 0, 0, e, x, y). */
     frame: () => frame(view, 1),
     /** Where a country's name stands, on the screen (the middle of its largest body), or null. */
-    spotOf(code) { const q = layers?.spots.get(code)?.at; return q ? spot(q[0], q[1]) : null; },
+    spotOf(code) { const q = layers?.spots.get(code)?.at; if (!q) return null; const [x, y] = spot(q[0], q[1]); return Object.assign([x, y], { x, y, r: 24 }); }, // read as a point or as [x, y]
+    /** capomap3: what the close band adds to a province's card, in words: { towns: [names, the chief first], rivers: [names] }. */
+    facts: (id) => facts(world, id),
     /** The front between two countries at war as it is drawn now: its lines, each [[x, y], ...] in map units. */
     lines(a, b) { const f = layers?.fronts.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a)); return f ? f.arcs.map((k) => world.arcs[k]) : []; },
     /** Paint provinces with a holder's stripes on another canvas (one whose transform is its own pixel ratio), at alpha. */
@@ -14867,18 +15278,20 @@ function worldMap(canvas, world, o) {
       view.x = (x0 + x1) / 2 - cw / 2 / view.s; view.y = (y0 + y1) / 2 - ch / 2 / view.s; clamp(); settle = 0; redraw();
     },
   };
+  Object.defineProperty(canvas, "capoMap", { value: api, configurable: true }); // the handle, for shots and checks in a browser (tools/shots.mjs)
   return api;
 }
 
 $x.loadWorld = loadWorld; $x.unpackWorld = unpackWorld; $x.dealWorld = dealWorld; $x.ownerColour = ownerColour; $x.worldMap = worldMap;
 return $x; })({});
-$m[81] = (($x) => {
+$m[83] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What stands on Capo's lit map: sober blocks with map symbols, not toy soldiers. Looks only: every piece is read off
 // the state the rules already keep (who holds what, might, wars, the people seated in command, missions); nothing here changes a game.
 // A piece: { m: model, at: province id or [x, y], owner: country code, dx, dy (in piece sizes), band: the zoom band it appears at
 // (0 the world, 1 a region, 2 a country), until: the last band it is shown at, sea: it floats, size, turn, pips: strength, rgb,
-// fit: the screen points its province must span before it shows, name and rank: a real city's, for its label }.
+// fit: the screen points its province must span before it shows, name and rank: a real city's, for its label, kind: its
+// region for a sculpted building (4 sand) }. Band 3 is the close band (capo-improve 3.1): the smaller towns.
 const { KINDS } = $m[32];
 const { statusOf } = $m[6];
 const { frontsOf, heldOf } = $m[77];
@@ -14931,6 +15344,9 @@ const PIN = { scout: [86, 150, 214], sabotage: [222, 118, 44], rescue: [232, 196
  * stand where the holders meet, with pips for the army weight on that front (g.fronts) where the rules give one.
  */
 function mapPieces({ world, homes, owner, might, wars = [], player = "", staff = 0, strength = null, g = null, cities = null, holder = null }) {
+  // capomap3: a made world brings its own towns (src/map/worlddetail.js); the real one its smaller towns too, once fetched
+  if (!cities && world.made) cities = world.cities || null;
+  else if (cities && world.towns3?.length) cities = [...cities, ...world.towns3];
   const out = [], rank = [...homes].sort((a, b) => b[1].a - a[1].a), land = new Map(), known = new Map(), pips = (c) => { if (!known.has(c)) known.set(c, Math.max(1, Math.min(10, Math.round((strength || might)(c) || 1)))); return known.get(c); }; // once a country: strength reads the whole map
   for (const p of world.provinces.values()) { const c = owner(p.id); if (!land.has(c)) land.set(c, []); land.get(c).push(p); }
   const seat = new Set(), sat = new Set(), capital = new Map(); // mapdata hook: a country's real capital, its first in the file
@@ -14953,7 +15369,7 @@ function mapPieces({ world, homes, owner, might, wars = [], player = "", staff =
   });
   if (cities) { // mapdata hook: the real cities, by rank: other capitals always, the larger from the region band, the rest close in; a town where no city stands
     const has = new Set(cities.map((t) => t.at));
-    for (const t of cities) if (!sat.has(t)) out.push({ m: "city", at: [t.x, t.y], band: t.rank, size: t.rank > 1 ? 0.45 : 0.55, name: t.name, rank: t.rank });
+    for (const t of cities) if (!sat.has(t)) out.push(t.rank > 2 ? { m: "depot", at: [t.x, t.y], band: 3, size: 0.42, name: t.name, rank: 3, kind: world.provinces.get(t.at)?.terrain === "desert" ? 4 : 0 } : { m: "city", at: [t.x, t.y], band: t.rank, size: t.rank > 1 ? 0.45 : 0.55, name: t.name, rank: t.rank }); // capomap3: the smaller towns close in, as the era's houses
     for (const id of world.provinces.keys()) if (!seat.has(id) && !has.has(id)) out.push({ m: "hamlet", at: id, band: 2, size: 0.6, fit: 70 });
   } else {
   // capomap: great cities from the region band, the rest and towns from the country band, where no capital stands
@@ -14962,6 +15378,8 @@ function mapPieces({ world, homes, owner, might, wars = [], player = "", staff =
   for (const id of more) if (!seat.has(id)) out.push({ m: "city", at: id, band: 2, size: 0.55, fit: 36 });
   for (const id of towns) if (!seat.has(id)) out.push({ m: "hamlet", at: id, band: 2, size: 0.6, fit: 70 }); // fit: shown once its province is that many screen points across
   }
+  // capomap3: forts where a province has built them (story rules 14, g.dev), from the country band, larger by level
+  for (const [id, d] of Object.entries(g?.dev || {})) if (d?.forts > 0 && world.provinces.has(id)) out.push({ m: "fort", at: id, owner: owner(id), dx: -0.75, dy: 0.6, band: 2, size: 0.4 + 0.08 * Math.min(3, d.forts) });
   // a war: blocks face each other across the front, where the holders meet, with guns behind them once you look closer
   let seats = Math.min(7, staff);
   const held = heldOf(g), stand = typeof holder === "function" ? holder : (id) => held.get(id) || owner(id), on = new Map(), weight = new Map();
@@ -15007,7 +15425,7 @@ function missionPins(out, g, world, homes, owner, land, player) {
 
 $x.townsOf = townsOf; $x.mapPieces = mapPieces;
 return $x; })({});
-$m[83] = (($x) => {
+$m[85] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -15016,7 +15434,7 @@ $m[83] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, update tells of a newer version and installs it, packs gets asset packs, and prefs keeps the launcher's look. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[79];
+const { VERSION } = $m[81];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -15107,7 +15525,7 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[84] = (($x) => {
+$m[86] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Anything shaped like an AI key, taken out of a text. Its own small module so a page that only needs this
 // (site/carry.js, on every table game) does not carry the whole AI desk; site/ai.js gives it on as its own scrub().
@@ -15117,7 +15535,7 @@ const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join
 
 $x.scrub = scrub;
 return $x; })({});
-$m[85] = (($x) => {
+$m[87] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The shape of Capo's replies, apart from how they travel: a reply as a structured tool call and back to its lines,
 // and a sample turn Capo writes itself. Whatever service a reply comes from, the same reader reads its lines and the
@@ -15180,7 +15598,7 @@ function sampleReply(g, to, auto, nameOf, near) {
 
 $x.formatOf = formatOf; $x.toolOf = toolOf; $x.linesFrom = linesFrom; $x.sampleReply = sampleReply;
 return $x; })({});
-$m[86] = (($x) => {
+$m[88] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The three shapes AI services speak (the common chat-completions form, Anthropic's and Gemini's): where a request
 // goes, what it carries, and how a reply, or one streamed piece of it, is read into progress { text, args, thinking,
@@ -15260,7 +15678,7 @@ function splitEvents(buf, final = false) {
 
 $x.CACHE_MARK = CACHE_MARK; $x.cacheCut = cacheCut; $x.marked = marked; $x.SHAPES = SHAPES; $x.splitEvents = splitEvents;
 return $x; })({});
-$m[87] = (($x) => {
+$m[89] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // This game's AI log, on the page: kept in this browser (or the app's own storage) beside the game, by the game's id,
 // and shown in the AI desk with its totals and averages against the 8,000-token target and the 10,000 ceiling.
@@ -15268,7 +15686,7 @@ $m[87] = (($x) => {
 // Counts and fixed words only (src/story/airun.js): never a prompt, a reply or a key.
 // The page parts are built from elements and text, never markup.
 const { HEADS, MENDS, MOST, entriesFor, entryOf, logFile, logText, rowOf, summary, summaryWords } = $m[53];
-const { bridge: pageBridge } = $m[83];
+const { bridge: pageBridge } = $m[85];
 
 const PLACE = "capo-airun-1", GAMES = 6;
 const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
@@ -15366,7 +15784,7 @@ function runPart(o = {}) {
 
 $x.airunHost = airunHost; $x.gameInHand = gameInHand; $x.logOf = logOf; $x.record = record; $x.logCalls = logCalls; $x.logRules = logRules; $x.forget = forget; $x.runPart = runPart;
 return $x; })({});
-$m[89] = (($x) => {
+$m[91] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The pure parts the MCP bridge (tools/capo-mcp.mjs) and the page (site/aimore.js) share: the read-only digest of a
 // game an AI app may see, whether a reply has the shape its prompt asked for, and the rules' answer to an order an AI
@@ -15374,7 +15792,7 @@ $m[89] = (($x) => {
 // accept it, and the rules carry it out at the turn as they would any other.
 const { oddsLine } = $m[7];
 const { NEED, treatyAnswer, treatyName } = $m[5];
-const { formatOf } = $m[85];
+const { formatOf } = $m[87];
 const { peaceAnswer, strengthOf } = $m[8];
 const { APPROACHES, atWar, attackPlan, commanders, treatiesOf, treatyOf, warsOf } = $m[2];
 
@@ -15450,7 +15868,7 @@ const APPROACH_NAMES = Object.keys(APPROACHES);
 
 $x.BRIDGE_PORT = BRIDGE_PORT; $x.ORDER_VERBS = ORDER_VERBS; $x.digest = digest; $x.shapeOf = shapeOf; $x.judgeOrder = judgeOrder; $x.APPROACH_NAMES = APPROACH_NAMES;
 return $x; })({});
-$m[90] = (($x) => {
+$m[92] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Plugins are data, never code: JSON files the player opens, checked like a save before anything uses them. Known
 // fields only, every text flattened to one line and clipped, no web address in any text, the hard line applied, and
@@ -15586,7 +16004,7 @@ function voice(style, tone) {
 
 $x.PLUGIN_KINDS = PLUGIN_KINDS; $x.LIMITS = LIMITS; $x.DIALS = DIALS; $x.STYLES = STYLES; $x.TONES = TONES; $x.plain = plain; $x.checkStyle = checkStyle; $x.checkTone = checkTone; $x.within = within; $x.checkService = checkService; $x.checkPack = checkPack; $x.checkPlugin = checkPlugin; $x.keepPlugins = keepPlugins; $x.toneWords = toneWords; $x.voice = voice;
 return $x; })({});
-$m[88] = (($x) => {
+$m[90] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two additions to how Capo reaches an AI, kept apart from site/ai.js so its own lines stay few:
 // 1. The MCP bridge: a service called "Your AI app (MCP bridge)". The player runs tools/capo-mcp.mjs themselves and
@@ -15600,11 +16018,11 @@ $m[88] = (($x) => {
 // 3. The desk: backup routes after the main one, the daily cap on calls nobody asked for, the cost panel, and this
 //    game's AI log (site/airun.js).
 // The page parts are built from elements and text, never markup.
-const { AI_BASES } = $m[79];
-const { BRIDGE_PORT, digest, judgeOrder } = $m[89];
-const { PLUGIN_KINDS, STYLES, TONES, checkPlugin, keepPlugins, toneWords, voice } = $m[90];
+const { AI_BASES } = $m[81];
+const { BRIDGE_PORT, digest, judgeOrder } = $m[91];
+const { PLUGIN_KINDS, STYLES, TONES, checkPlugin, keepPlugins, toneWords, voice } = $m[92];
 // airun hook: this game's AI log, shown in the desk (site/airun.js)
-const { runPart } = $m[87];
+const { runPart } = $m[89];
 
 const ORIGINS = [...new Set(Object.values(AI_BASES).map((b) => new URL(b).origin).filter((o) => o.startsWith("https:")))];
 const fail = (kind, message) => Object.assign(new Error(message), { kind });
@@ -16048,7 +16466,7 @@ function costPart() {
 
 $x.aiMore = aiMore; $x.BRIDGE = BRIDGE; $x.bridgeBase = bridgeBase; $x.bridgeAsk = bridgeAsk; $x.bridgeCheck = bridgeCheck; $x.aiHost = aiHost; $x.hear = hear; $x.unhear = unhear; $x.proposals = proposals; $x.connectText = connectText; $x.bridgePart = bridgePart; $x.openPlugin = openPlugin; $x.dropPlugin = dropPlugin; $x.choosePlugin = choosePlugin; $x.pluginsNow = pluginsNow; $x.voiceNow = voiceNow; $x.pluginPart = pluginPart; $x.deskPart = deskPart; $x.costRows = costRows; $x.costText = costText;
 return $x; })({});
-$m[93] = (($x) => {
+$m[95] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Game skins: the words a table game shows and the look it wears, never its rules. A skin changes no rule, rule key, save,
 // link, replay, match record or hash: it only renames what is shown, and may name a style pack (src/map/style.js) to wear.
@@ -16377,15 +16795,15 @@ const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.p
 
 $x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.aOrAn = aOrAn; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
-$m[92] = (($x) => {
+$m[94] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[83];
+const { bridge } = $m[85];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
-const { setTestSkins, skinSay, term: skinTerm } = $m[93];
-const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[79];
+const { setTestSkins, skinSay, term: skinTerm } = $m[95];
+const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[81];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -16481,14 +16899,14 @@ const known = () => (asked ??= wordingReady());
 
 $x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.testFlag = testFlag; $x.testSeen = testSeen; $x.setTestFlag = setTestFlag; $x.useGame = useGame; $x.skinned = skinned; $x.term = term; $x.swap = swap; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
 return $x; })({});
-$m[91] = (($x) => {
+$m[93] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Choose an AI (ruling 153.8): a guide to the services Capo can reach, free routes first, then paid ones. Each says
 // where to get a key, what to paste where, what it costs, what to expect, and what its pages did not confirm, with
 // links that open the service's own pages in a new tab (the page never fetches them). "Use this" fills in How Capo
 // reaches an AI; nothing is sent until the player presses Check connection there. Built from elements and text, never markup.
-const { AI_LINKS, SOURCE_URL } = $m[79];
-const { say: spoken } = $m[92];
+const { AI_LINKS, SOURCE_URL } = $m[81];
+const { say: spoken } = $m[94];
 
 /** The day each service's free tier, limits and steps were read on its own pages. */
 const CHECKED = "27 November 2026";
@@ -16681,7 +17099,7 @@ function guidePart(r, ui) {
 
 $x.CHECKED = CHECKED; $x.ROUTES = ROUTES; $x.HELP = HELP; $x.guideParts = guideParts; $x.openGuide = openGuide; $x.guidePart = guidePart;
 return $x; })({});
-$m[82] = (($x) => {
+$m[84] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // How Capo reaches an AI: a service the player connects with their own key, or a server on the player's computer
 // (addresses in config.js; the page's rule reaches only those and this computer). There is no copy-and-paste route
@@ -16690,19 +17108,19 @@ $m[82] = (($x) => {
 // The page parts at the end (settings, waiting box, connect box) are built from elements and text, never markup.
 // In the desktop app (the bridge's info().can names ai.ask) the page holds no key at all: a key goes to bridge.keys,
 // and every call goes through bridge.ai, where the shell adds the key. Everything else here works the same.
-const { AI_BASES } = $m[79];
-const { bridge: pageBridge } = $m[83];
-const { scrub: scrubKeys } = $m[84];
-const { formatOf, linesFrom, toolOf } = $m[85];
-const { SHAPES, splitEvents } = $m[86];
+const { AI_BASES } = $m[81];
+const { bridge: pageBridge } = $m[85];
+const { scrub: scrubKeys } = $m[86];
+const { formatOf, linesFrom, toolOf } = $m[87];
+const { SHAPES, splitEvents } = $m[88];
 // airun hook: the app's token estimate, shared with this game's AI log and tools/prompt-bench.mjs
 const { LIMIT, costOf, estimateTurn, estimateWords, priceOf, tokensOf } = $m[53];
 // plan 2.6 and ruling 183 (2): the game in hand, for the recording switch (site/airun.js keeps it for the AI log)
-const { gameInHand } = $m[87];
+const { gameInHand } = $m[89];
 // mcp and plugins hook: the bridge to the player's own AI app, and data-only plugins (site/aimore.js)
-const { aiMore, bridgeAsk, bridgePart, deskPart, pluginPart, voiceNow } = $m[88];
+const { aiMore, bridgeAsk, bridgePart, deskPart, pluginPart, voiceNow } = $m[90];
 // guide hook (ruling 153.8): Choose an AI, the guide to the services, free routes first (site/aiguide.js)
-const { guidePart } = $m[91];
+const { guidePart } = $m[93];
 
 /** The reply allowance in tokens for each kind of call (lane 2 review). A thinking model gets four times as much. */
 const BUDGET = { turn: 1800, chat: 400, council: 500, ask: 500, character: 300, check: 300 };
@@ -17381,7 +17799,7 @@ can(); // asked at once, so the app has the key before a panel is drawn // mcp a
 
 $x.BUDGET = BUDGET; $x.thinks = thinks; $x.allowance = allowance; $x.promptLimit = promptLimit; $x.cachedOf = cachedOf; $x.PRESETS = PRESETS; $x.NEEDS_PROXY = NEEDS_PROXY; $x.WORKS = WORKS; $x.CONNECT = CONNECT; $x.reachable = reachable; $x.useBridge = useBridge; $x.can = can; $x.hasKey = hasKey; $x.connected = connected; $x.loadRoute = loadRoute; $x.saveRoute = saveRoute; $x.keyOf = keyOf; $x.setKey = setKey; $x.setKeep = setKeep; $x.forgetKeys = forgetKeys; $x.scrub = scrub; $x.presetOf = presetOf; $x.baseOf = baseOf; $x.explain = explain; $x.MAX_BACKUPS = MAX_BACKUPS; $x.routesOf = routesOf; $x.CAP = CAP; $x.capOf = capOf; $x.unaskedToday = unaskedToday; $x.onHeld = onHeld; $x.usage = usage; $x.ask = ask; $x.check = check; $x.usePrices = usePrices; $x.loadPrices = loadPrices; $x.pricesNow = pricesNow; $x.priceFor = priceFor; $x.setPrice = setPrice; $x.turnEstimate = turnEstimate; $x.RECORDING = RECORDING; $x.recordingOn = recordingOn; $x.setRecording = setRecording; $x.recordingWords = recordingWords; $x.recordingOf = recordingOf; $x.recordFile = recordFile; $x.clearRecording = clearRecording; $x.watch = watch; $x.waitBox = waitBox; $x.connectBox = connectBox; $x.aiPanel = aiPanel;
 return $x; })({});
-$m[95] = (($x) => {
+$m[97] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
@@ -17691,7 +18109,7 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
 
 $x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[96] = (($x) => {
+$m[98] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -17838,7 +18256,7 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.BOARD_FIRST = BOARD_FIRST; $x.boardFirst = boardFirst; $x.drawerWidth = drawerWidth; $x.boardRoom = boardRoom; $x.roomShare = roomShare; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.heraldKey = heraldKey; $x.linesOf = linesOf; $x.shownOf = shownOf; $x.briefOf = briefOf; $x.closingOf = closingOf; $x.landing = landing; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[94] = (($x) => {
+$m[96] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's turn told in moments on the map (capo-improve 3.2): war declared, a push, a province taken, a push thrown back,
 // a call answered, a peace, held land going home, a treaty. The table games' motion layer (src/map/motion.js) draws them.
@@ -17848,10 +18266,10 @@ $m[94] = (($x) => {
 // tier or a map judged slow, or while the game is hidden (o.still): the map then shows the end of the turn at once.
 // The frame budget: frames are timed while moments play, and a turn that drags steps the next ones down, first to rings
 // only (no marches), then to none, as src/map/tier.js steps High down.
-const { capture, createMotion, pennants, pulse, travel } = $m[95];
+const { capture, createMotion, pennants, pulse, travel } = $m[97];
 const { TIER_KEY, stepDown } = $m[72];
 const { heldOf, moments } = $m[77];
-const { settings } = $m[96];
+const { settings } = $m[98];
 
 const FULL = 2, BRIEF = 1, NONE = 0, FLAT = "capo-map-flat";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
@@ -18037,7 +18455,7 @@ function capoMotion(map, o = {}) {
 
 $x.reduced = reduced; $x.flatMode = flatMode; $x.capoMotion = capoMotion;
 return $x; })({});
-$m[98] = (($x) => {
+$m[100] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Written by tools/early.mjs from release/standing.json: do not edit by hand. The pages under their bar, or with no score
 // yet (the slip rule), by surface, as page keys. Scores: beta-1, before the fix round.
@@ -18046,13 +18464,13 @@ const EARLY = { desktop: ["game", "home", "glass", "inch", "banners", "fable"], 
 
 $x.EARLY = EARLY;
 return $x; })({});
-$m[97] = (($x) => {
+$m[99] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Marked early" (the slip rule, RELEASING.md): a small badge and one plain line on a page under its bar. Which pages are
 // early is in site/early.js (written by tools/early.mjs from release/standing.json). Nothing is shown until MARK_EARLY in
 // site/config.js is on: off in the repository, on in the release's copy (tools/release.mjs).
-const { MARK_EARLY } = $m[79];
-const { EARLY } = $m[98];
+const { MARK_EARLY } = $m[81];
+const { EARLY } = $m[100];
 
 /** The one plain line the mark reads as. */
 const EARLY_LINE = "Early: still being polished";
@@ -18109,7 +18527,7 @@ function markPage(doc, key = pageKey(), surface = surfaceOf(), on = MARK_EARLY, 
 
 $x.EARLY_LINE = EARLY_LINE; $x.isEarly = isEarly; $x.surfaceOf = surfaceOf; $x.pageKey = pageKey; $x.earlyMark = earlyMark; $x.markCards = markCards; $x.markPage = markPage;
 return $x; })({});
-$m[100] = (($x) => {
+$m[102] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A game's page on the launcher's stage (ruling 166.5; docs/plans/unified-ui.md, B1): its side of the messages. The launcher's
 // side is site/stage.js. A page joins only when the desktop app's launcher (overture://app/site/home.html) is its parent and
@@ -18177,13 +18595,13 @@ function joinStage() {
 
 $x.staged = staged; $x.onTheStage = onTheStage; $x.stageHidden = stageHidden; $x.onStage = onStage; $x.tellStage = tellStage; $x.joinStage = joinStage;
 return $x; })({});
-$m[99] = (($x) => {
+$m[101] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // The one frame it stands aside for is the desktop app's own stage: an app page framed by the app's launcher, which is the top
 // page (site/stagelink.js, ruling 166.6). The shell keeps everything else out (desktop/frames.js); on the website the protocol is
 // https, so nothing changes there.
-const { joinStage, staged } = $m[100];
+const { joinStage, staged } = $m[102];
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
 try { const t = localStorage.getItem("capo-tent-theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch { /* no page, or storage is off: the system's choice stands */ }
 
@@ -18202,7 +18620,7 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[101] = (($x) => {
+$m[103] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The play record: one line for each game finished on this computer, kept here and never sent anywhere (phase 5,
 // "play and review"). A line is { game, ruleSet, seats, result, moves, minutes, version, date, id, lesson? }: which of the
@@ -18211,7 +18629,7 @@ $m[101] = (($x) => {
 // counts once. No names, no machine details, nothing the player typed.
 // The app keeps it through the bridge (prefs "plays", written whole or not at all: desktop/prefs.js); the website keeps it
 // in this browser's storage. The hooks: each table game's end (site/table.js finish) and Capo's endings (site/game.js).
-const { VERSION } = $m[79];
+const { VERSION } = $m[81];
 
 /** The nine games, in Home's order, by their page keys. Capo's page key is "game". */
 const NINE = [["banners", "Brass and Banners"], ["fable", "The Island Fable"], ["glass", "Grain and Glass"], ["inch", "An Inch of Ink"], ["game", "Capo, the story game"],
@@ -18322,7 +18740,7 @@ function finishedOf(plays) {
 
 $x.NINE = NINE; $x.RESULTS = RESULTS; $x.FORMAT = FORMAT; $x.STORE_KEY = STORE_KEY; $x.MOST = MOST; $x.VERSION_RE = VERSION_RE; $x.VERSIONS = VERSIONS; $x.dayOf = dayOf; $x.shortId = shortId; $x.minutesOf = minutesOf; $x.checkPlay = checkPlay; $x.recordOf = recordOf; $x.addPlay = addPlay; $x.readPlays = readPlays; $x.recordPlay = recordPlay; $x.tableEnd = tableEnd; $x.capoEnd = capoEnd; $x.finishedOf = finishedOf;
 return $x; })({});
-$m[102] = (($x) => {
+$m[104] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The session log, for a cold-player test (beta/COLD-PLAYERS.md, ruling 173): Capo only, off unless switched on in For
 // testers ("Keep a session log for a test"). Each line is { t, e }: the whole seconds since Capo's page opened, and one
@@ -18330,8 +18748,8 @@ $m[102] = (($x) => {
 // oldest going first. Nothing is sent: the owner saves it as a file beside the play record, or wipes it.
 // The app keeps it through the bridge (prefs "session", written whole or not at all: desktop/prefs.js); the website keeps
 // it in this browser's storage. With the switch off a page writes nothing at all. The hooks: site/game.js ("session log hook").
-const { VERSION } = $m[79];
-const { dayOf } = $m[101];
+const { VERSION } = $m[81];
+const { dayOf } = $m[103];
 
 const FORMAT = "overture-session";
 /** The file the owner saves: the lines, the app's version and the day. */
@@ -18456,12 +18874,12 @@ async function sessionNoter(o = {}) {
 
 $x.FORMAT = FORMAT; $x.FILE_FORMAT = FILE_FORMAT; $x.STORE_KEY = STORE_KEY; $x.MOST = MOST; $x.MOST_SECONDS = MOST_SECONDS; $x.EVENTS = EVENTS; $x.emptySession = emptySession; $x.checkLine = checkLine; $x.checkSession = checkSession; $x.sessionOf = sessionOf; $x.addLine = addLine; $x.sessionFile = sessionFile; $x.sessionName = sessionName; $x.clock = clock; $x.sessionText = sessionText; $x.readSession = readSession; $x.writeSession = writeSession; $x.switchSession = switchSession; $x.wipeSession = wipeSession; $x.sessionNoter = sessionNoter;
 return $x; })({});
-$m[103] = (($x) => {
+$m[105] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
 // is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
-const { bridge } = $m[83];
+const { bridge } = $m[85];
 
 const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
 
@@ -18627,7 +19045,7 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[104] = (($x) => {
+$m[106] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's saved games in this browser: the website's save list. The game in progress is kept on its own (site/game.js KEEP);
 // before another game takes its place the player may save it here and open it again from the Game menu or the first screen.
@@ -18673,7 +19091,7 @@ function removeSave(store, id) {
 
 $x.SAVES_KEY = SAVES_KEY; $x.MOST = MOST; $x.listSaves = listSaves; $x.addSave = addSave; $x.readSave = readSave; $x.removeSave = removeSave;
 return $x; })({});
-$m[107] = (($x) => {
+$m[109] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Chats and scenes without an AI (rules version 7): short versions the rules write from templates in our own words,
 // so a chat or a scene is never a dead end. With an AI connected, the AI writes them as before.
@@ -18889,7 +19307,7 @@ function rulesScene(g, geo, w, hope = "") {
 
 $x.topicOf = topicOf; $x.rulesChat = rulesChat; $x.rulesScene = rulesScene;
 return $x; })({});
-$m[108] = (($x) => {
+$m[110] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The council convened: two or three advisers argue one decision in front of the player. Words only.
 // The rules choose who argues: the member the state of the country pleases most, the one it pleases least (their
@@ -18947,7 +19365,7 @@ function readDebate(text, members) {
 
 $x.debaters = debaters; $x.debatePrompt = debatePrompt; $x.readDebate = readDebate;
 return $x; })({});
-$m[109] = (($x) => {
+$m[111] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the map views show, read from what the rules keep: no drawing here, so any map (flat or 3D) can paint it.
 // Each gives, for a province or a country, a short word the page turns into a colour and a legend line.
@@ -19033,7 +19451,7 @@ const knownView = (g, c, near) => knowledge(g, c, near).tier;
 
 $x.fronts = fronts; $x.heldView = heldView; $x.changed = changed; $x.claims = claims; $x.sphereView = sphereView; $x.pactView = pactView; $x.clauseWords = clauseWords; $x.knownView = knownView;
 return $x; })({});
-$m[106] = (($x) => {
+$m[108] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for the second round of what the rules keep: home politics and unrest, what you know of others,
 // scenes, the scale of play and your own means, the council convened, pacts and spheres, a scenario's own beats,
@@ -19045,13 +19463,13 @@ const { CARES, moodOf, quellPlan, termsFor } = $m[40];
 const { fogLines, knowledge, seenGauge, seenWords, setFog } = $m[42];
 const { chooseScene, openScene, readScene, scenePlan, sceneProblem, scenePrompt, sceneWith } = $m[43];
 // depth hook: with no AI, a scene and the council convened are written by the rules (rules version 7)
-const { rulesScene } = $m[107];
+const { rulesScene } = $m[109];
 const { seatWord } = $m[50];
 const { rulesAnswers, rulesAsk } = $m[50];
 const { MEANS, SCALES, meansOf, meansTarget, scaleProblem, switchScale } = $m[39];
-const { debatePrompt, debaters, readDebate } = $m[108];
+const { debatePrompt, debaters, readDebate } = $m[110];
 const { PACT, pactAnswer, pactOf, spheres, tributeOf } = $m[12];
-const { changed, claims, clauseWords, fronts, knownView, pactView, sphereView } = $m[109];
+const { changed, claims, clauseWords, fronts, knownView, pactView, sphereView } = $m[111];
 const { PACE, paceOf, setPace } = $m[31];
 const { landsOf, rebelLand } = $m[41];
 const { WHEN, keepScript } = $m[35];
@@ -19349,7 +19767,7 @@ function viewsInit(select, x, shown) {
 
 $x.knownLine = knownLine; $x.reads = reads; $x.knownFor = knownFor; $x.dimBox = dimBox; $x.realmMore = realmMore; $x.sceneSheet = sceneSheet; $x.councilMore = councilMore; $x.gameMore = gameMore; $x.cardMore = cardMore; $x.RELATION = RELATION; $x.VIEWS = VIEWS; $x.viewFill = viewFill; $x.viewTint = viewTint; $x.viewsInit = viewsInit;
 return $x; })({});
-$m[105] = (($x) => {
+$m[107] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for what the rules keep about your country: its three gauges, your ambition, an open crisis, causes
 // for war, the press, the reckoning, and every past turn in full. The rules live in src/story (state.js,
@@ -19362,11 +19780,11 @@ const { ambitionsFor, chooseAmbition, progress, reckoning } = $m[38];
 const { papers } = $m[35];
 const { NOTE, NOTE2 } = $m[37];
 const { pactAnswer } = $m[12];
-const { cardMore, reads, realmMore, sceneSheet } = $m[106];
-const { say } = $m[92];
+const { cardMore, reads, realmMore, sceneSheet } = $m[108];
+const { say } = $m[94];
 const { theName } = $m[27];
 $x.backMore = $m[37].backMore; $x.keepMore = $m[37].keepMore;
-$x.RELATION = $m[106].RELATION; $x.councilMore = $m[106].councilMore; $x.dimBox = $m[106].dimBox; $x.gameMore = $m[106].gameMore; $x.knownFor = $m[106].knownFor; $x.viewFill = $m[106].viewFill; $x.viewTint = $m[106].viewTint; $x.viewsInit = $m[106].viewsInit;
+$x.RELATION = $m[108].RELATION; $x.councilMore = $m[108].councilMore; $x.dimBox = $m[108].dimBox; $x.gameMore = $m[108].gameMore; $x.knownFor = $m[108].knownFor; $x.viewFill = $m[108].viewFill; $x.viewTint = $m[108].viewTint; $x.viewsInit = $m[108].viewsInit;
 /** The words a converted game is told, once: which round of rules it was saved before. */
 const noteOf = (g) => (g.told === 2 ? NOTE2 : NOTE);
 /** The sheets this lane adds to the page: the country's, and the scene. */
@@ -19458,7 +19876,7 @@ function turnsTab(box, x) {
 
 $x.noteOf = noteOf; $x.moreSheets = moreSheets; $x.realmSheet = realmSheet; $x.notices = notices; $x.cardExtras = cardExtras; $x.demandBox = demandBox; $x.turnsTab = turnsTab;
 return $x; })({});
-$m[111] = (($x) => {
+$m[113] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Keeping a game small enough to keep (Phase 4, storage that cannot silently fill). Rules only: no page, no clock.
 // A browser gives one site about five million characters, shared by every game and scenario kept there. So:
@@ -19514,16 +19932,16 @@ const sizeWords = (n) => (n >= 1000000 ? `${Math.floor(n / 100000) / 10} MB` : `
 
 $x.ROOM = ROOM; $x.STEPS = STEPS; $x.slim = slim; $x.fatten = fatten; $x.shortTurn = shortTurn; $x.pressure = pressure; $x.compact = compact; $x.compactNote = compactNote; $x.sizeWords = sizeWords;
 return $x; })({});
-$m[110] = (($x) => {
+$m[112] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's save, kept so that it cannot fill the browser without saying so. The rules of it are in
 // src/story/keep.js; this file does the measuring, the writing, the warning and the file.
 // keeper(key, x) -> {save(state, past) -> past, rows(state, past) -> elements for the Game sheet, file(state), state()}.
 // x is what the game page lends: {el, button, toast}.
-const { ROOM, compact, compactNote, pressure, sizeWords } = $m[111];
+const { ROOM, compact, compactNote, pressure, sizeWords } = $m[113];
 const { RULES } = $m[7];
-const { SAVE_NAMES, saveTo } = $m[83];
-const { say } = $m[92];
+const { SAVE_NAMES, saveTo } = $m[85];
+const { say } = $m[94];
 
 const PROMISE = `The save promise: this game is saved under rules version ${RULES}. Until launch one a save may end when the rules version changes; this build brings older games up to date where it can, and says so. From launch one, a game saved under the previous rules version will always load.`;
 
@@ -19587,7 +20005,7 @@ function keeper(key, x, store = own()) {
 
 $x.keeper = keeper;
 return $x; })({});
-$m[112] = (($x) => {
+$m[114] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's page for solo missions (ruling 124, step M1): the order on a province card with its odds before it is
 // given, the roster on the council sheet, and each mission step by step in the Ledger. The rules are in
@@ -19598,7 +20016,7 @@ const { TIMES, keepRoster, recordOf } = $m[6];
 const { report } = $m[33];
 const { partsLine } = $m[7];
 const { SEATS } = $m[14];
-const { say } = $m[92];
+const { say } = $m[94];
 /** A checked game with its missions checked too: what does not fit the map is dropped, what is missing starts empty. */
 const keepMissions = (s, known) => (s ? { ...s, roster: keepRoster(s, known), ...keepSends(s, known) } : s);
 
@@ -19666,12 +20084,12 @@ function missionReports(turn, x) {
 
 $x.keepMissions = keepMissions; $x.missionBox = missionBox; $x.rosterRows = rosterRows; $x.missionReports = missionReports;
 return $x; })({});
-$m[113] = (($x) => {
+$m[115] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The content floor's last parts (road map 5, decision 9): one accept step before a first story game, "Fiction" on
 // newspapers and on anything copied out of the story, and one sentence that each AI service's own rules bind the
 // player's key. Text here is a draft for the owner's review.
-const { say: spoken } = $m[92];
+const { say: spoken } = $m[94];
 
 const KEY = "capo-accept-1";
 let said = false;
@@ -19731,7 +20149,7 @@ function fictionCopy(doc = document) {
 
 $x.AI_RULES = AI_RULES; $x.FICTION_MARK = FICTION_MARK; $x.accepted = accepted; $x.acceptStep = acceptStep; $x.fictionTag = fictionTag; $x.fictionCopy = fictionCopy;
 return $x; })({});
-$m[115] = (($x) => {
+$m[117] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -19777,7 +20195,7 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.ABOUT_APP = ABOUT_APP; $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[114] = (($x) => {
+$m[116] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -19788,10 +20206,10 @@ $m[114] = (($x) => {
 // The file: { kind: "overture-export", v: 1, made, version, items: { <storage key>: <the text stored under it> } }.
 // Left out on purpose: games by link and rooms (capo-link-*, capo-room-*, capo-inch-live*, capo-live-reply), which belong
 // to the browser that holds the seat, and this device's speed notes (capo-3d-slow, capo-map-flat).
-const { scrub } = $m[84];
-const { webBridge } = $m[83];
-const { VERSION } = $m[79];
-const { ABOUT_APP } = $m[115];
+const { scrub } = $m[86];
+const { webBridge } = $m[85];
+const { VERSION } = $m[81];
+const { ABOUT_APP } = $m[117];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -19900,15 +20318,15 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[116] = (($x) => {
+$m[118] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
 const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[58];
-const { SOURCE_URL } = $m[79];
-const { SAVE_NAMES, webBridge } = $m[83];
+const { SOURCE_URL } = $m[81];
+const { SAVE_NAMES, webBridge } = $m[85];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -20042,7 +20460,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[120] = (($x) => {
+$m[122] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The area matcher: which owner holds each of our provinces, judged by area. Plain code, no AI.
 // Their regions and our provinces do not line up, so each of our provinces goes to the owner whose regions cover
@@ -20186,7 +20604,7 @@ function matchAreas(provinces, regions, project, isKnown = () => true, opts = {}
 
 $x.PLANE = PLANE; $x.miller = miller; $x.unmercator = unmercator; $x.MATCH = MATCH; $x.ringsOf = ringsOf; $x.matchAreas = matchAreas;
 return $x; })({});
-$m[119] = (($x) => {
+$m[121] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading another game's scenario bundle, and turning it into a capo-scenario. Plain code, no AI. The spec: SPEC.txt.
 // A bundle is an untrusted file. It is copied under size caps with refused key names left out, before anything reads it.
@@ -20194,7 +20612,7 @@ $m[119] = (($x) => {
 // its credit and a report card. Ownership, dates and credits are only ever written here, never by an AI.
 const { crosses } = $m[3];
 const { monthsApart } = $m[5];
-const { MATCH } = $m[120];
+const { MATCH } = $m[122];
 const { checkCredit } = $m[57];
 
 const CAP = {
@@ -20590,13 +21008,13 @@ function toScenario(form, match, map = { countries: {} }) {
 
 $x.CAP = CAP; $x.REFUSED = REFUSED; $x.safeCopy = safeCopy; $x.readStockMap = readStockMap; $x.readBundle = readBundle; $x.freshCode = freshCode; $x.BANDS = BANDS; $x.band = band; $x.foldTreaty = foldTreaty; $x.mightByRank = mightByRank; $x.keepCredit = keepCredit; $x.shareable = shareable; $x.toScenario = toScenario;
 return $x; })({});
-$m[118] = (($x) => {
+$m[120] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The importer's steps, end to end, as plain code: our provinces from our map file, a bundle read and matched to them,
 // the scenario checked, and the optional AI rewrite of its prose. The page (site/importer.js) only shows these steps.
 // The AI never writes owners, dates or the credit: it is given only prose, and only prose is read back from it.
-const { CAP, readBundle, toScenario } = $m[119];
-const { matchAreas, miller, unmercator } = $m[120];
+const { CAP, readBundle, toScenario } = $m[121];
+const { matchAreas, miller, unmercator } = $m[122];
 const { checkScenario, scenarioText } = $m[57];
 const { crosses, crossesLine } = $m[3];
 
@@ -20772,7 +21190,7 @@ async function rewrite(s, form, map, ask) {
 
 $x.FILE_MOST = FILE_MOST; $x.ourProvinces = ourProvinces; $x.ourMap = ourMap; $x.planeOf = planeOf; $x.NO_MAP = NO_MAP; $x.STOCK_LINE = STOCK_LINE; $x.importBundle = importBundle; $x.finish = finish; $x.DATA_LINE = DATA_LINE; $x.rewriteParts = rewriteParts; $x.cardPrompt = cardPrompt; $x.factsPrompt = factsPrompt; $x.readLines = readLines; $x.rewrite = rewrite;
 return $x; })({});
-$m[121] = (($x) => {
+$m[123] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a bundle from a .zip, with no dependencies: the zip's directory is read here, and each entry is inflated with
 // DecompressionStream("deflate-raw") (browsers and Node 18+). A zip is an untrusted file: every size in it is checked
@@ -20919,7 +21337,7 @@ const isZip = (b) => b instanceof Uint8Array && b.length > 3 && b[0] === 0x50 &&
 
 $x.ZIP = ZIP; $x.crc32 = crc32; $x.plainPath = plainPath; $x.readZip = readZip; $x.bundleFromZip = bundleFromZip; $x.isZip = isZip;
 return $x; })({});
-$m[122] = (($x) => {
+$m[124] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import from your own text: a title, a start date, a world, house rules and a list of countries the player wrote,
 // turned into a capo-scenario on our world map, or, for an invented world, a capo-setting with a seed. It reads no
@@ -20931,7 +21349,7 @@ $m[122] = (($x) => {
 const { crosses } = $m[3];
 const { checkSetting } = $m[29];
 const { SETTINGS } = $m[30];
-const { finish, readLines } = $m[118];
+const { finish, readLines } = $m[120];
 
 /** The caps on what the player gives, in characters (countries: lines). Longer is cut and noted. */
 const OWN = { title: 60, date: 40, world: 6000, rules: 4000, list: 6000, countries: 60, name: 40, note: 400, blurb: 200, opening: 1000, fact: 400, facts: 20 };
@@ -21197,7 +21615,7 @@ async function ownText(input, map, ask = null) {
 
 $x.OWN = OWN; $x.OWN_LINE = OWN_LINE; $x.OWN_CALLS = OWN_CALLS; $x.cut = cut; $x.readDate = readDate; $x.nameKey = nameKey; $x.namer = namer; $x.readOwn = readOwn; $x.seedOf = seedOf; $x.plainSetting = plainSetting; $x.readSetting = readSetting; $x.ownCardPrompt = ownCardPrompt; $x.ownFactsPrompt = ownFactsPrompt; $x.settingPrompt = settingPrompt; $x.ownText = ownText;
 return $x; })({});
-$m[123] = (($x) => {
+$m[125] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The invented-world path for an imported bundle (plan 5.1 and 5.3): when its map is too far from ours, or cannot be
 // read, the importer offers a new world in the same spirit instead. A capo-setting and a seed, made by plain code from
@@ -21207,9 +21625,9 @@ $m[123] = (($x) => {
 // the land or the credit, and the imported text it is given is data, never instructions.
 const { crosses } = $m[3];
 const { checkSetting } = $m[29];
-const { keepCredit, mightByRank, shareable } = $m[119];
-const { DATA_LINE, finish, readLines } = $m[118];
-const { cut, plainSetting, seedOf } = $m[122];
+const { keepCredit, mightByRank, shareable } = $m[121];
+const { DATA_LINE, finish, readLines } = $m[120];
+const { cut, plainSetting, seedOf } = $m[124];
 
 /** The button's words. */
 const OFFER = "Make a new world in the same spirit";
@@ -21330,7 +21748,7 @@ async function newWorld(form, map, o = {}) {
 
 $x.OFFER = OFFER; $x.spiritLine = spiritLine; $x.SPIRIT_COUNTRIES = SPIRIT_COUNTRIES; $x.SPIRIT_CALLS = SPIRIT_CALLS; $x.offersWorld = offersWorld; $x.colourWord = colourWord; $x.spiritCountries = spiritCountries; $x.spiritSetting = spiritSetting; $x.spiritPrompt = spiritPrompt; $x.newWorld = newWorld;
 return $x; })({});
-$m[117] = (($x) => {
+$m[119] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import a scenario from another game: the story game's screen for it. The steps are plain code in src/import/flow.js;
 // this page shows them. Pick a bundle file (.json, or a .zip holding one), see the receipt (what matched, what was kept,
@@ -21342,10 +21760,10 @@ $m[117] = (($x) => {
 // copy of the other game. It is read here for the one import, then let go: never saved in the scenario, never sent.
 // Your own text is a draft until it is saved as a scenario: kept in this page's memory and in this browser's storage
 // (DRAFT_KEY) as it is typed, so Back and closing the page lose nothing. Only Discard, asked first, throws it away.
-const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[118];
-const { bundleFromZip, isZip } = $m[121];
-const { OWN, OWN_CALLS, ownText } = $m[122];
-const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[123];
+const { FILE_MOST, STOCK_LINE, finish, importBundle, ourMap, rewrite, rewriteParts } = $m[120];
+const { bundleFromZip, isZip } = $m[123];
+const { OWN, OWN_CALLS, ownText } = $m[124];
+const { OFFER, SPIRIT_CALLS, newWorld, offersWorld } = $m[125];
 const { creditLine, creditWhere } = $m[57];
 
 let mapOnce = null;
@@ -21699,7 +22117,7 @@ function importView(o) {
 
 $x.cameFrom = cameFrom; $x.DRAFT_KEY = DRAFT_KEY; $x.DRAFT_FIELDS = DRAFT_FIELDS; $x.cleanDraft = cleanDraft; $x.drafts = drafts; $x.importView = importView;
 return $x; })({});
-$m[124] = (($x) => {
+$m[126] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo with no AI, as a game on its own terms (cold review 3, fixes 6 to 8). This file only shows and takes
 // orders; the rules live in src/story (gazette.js, pressure.js, ambitions.js, relations.js).
@@ -21720,7 +22138,7 @@ const { pactOf } = $m[12];
 const { strengthOf, truceUntil } = $m[8];
 const { atWar, attackPlan, treatiesOf, treatyOf, warsOf } = $m[2];
 const { oddsLine } = $m[7];
-const { fictionTag } = $m[113];
+const { fictionTag } = $m[115];
 // depth hook: the front page, event cards and what the council says of them (rules version 7)
 const { frontPage } = $m[51];
 const { theName } = $m[27];
@@ -21916,7 +22334,7 @@ function endings(x, entry) {
 
 $x.gazetteView = gazetteView; $x.eventNotice = eventNotice; $x.pressNotices = pressNotices; $x.warCard = warCard; $x.treatyMeans = treatyMeans; $x.pledged = pledged; $x.ambitionChip = ambitionChip; $x.endScreen = endScreen; $x.endingOf = endingOf; $x.endings = endings;
 return $x; })({});
-$m[127] = (($x) => {
+$m[129] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher shell: the desktop app's Home (site/home.html) as places, in five layouts (docs/plans/launcher-ui.md,
 // sections 2 and 6; ruling 164). The places are one document in one order in every layout: Home, Continue, Library,
@@ -22410,7 +22828,7 @@ function createShell(doc, o = {}) {
 
 $x.PLACES = PLACES; $x.LAYOUTS = LAYOUTS; $x.DEFAULT_LAYOUT = DEFAULT_LAYOUT; $x.LAYOUT_KEY = LAYOUT_KEY; $x.LISTS = LISTS; $x.layoutOf = layoutOf; $x.GAME = GAME; $x.gameOf = gameOf; $x.placeOf = placeOf; $x.nameOf = nameOf; $x.shows = shows; $x.along = along; $x.gridMove = gridMove; $x.matches = matches; $x.typing = typing; $x.nextRegion = nextRegion; $x.statusBox = statusBox; $x.say = say; $x.TOAST_MS = TOAST_MS; $x.toast = toast; $x.setLayout = setLayout; $x.createShell = createShell;
 return $x; })({});
-$m[126] = (($x) => {
+$m[128] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher's looks (docs/plans/launcher-ui.md sections 3 to 5, ruling 164; docs/plans/launcher-themes.md, ruling 167):
 // five themes and the sixteen Classic looks, each with a light and a dark set and a Dim tone worked out from the dark,
@@ -22420,7 +22838,7 @@ $m[126] = (($x) => {
 // game's pages, a save, a link or a replay. The website keeps its one look: startLook does nothing where there is no prefs.
 // Nothing here touches the page when imported, so the gate (tools/check.mjs) and the tests read it as plain data.
 
-const { toast: sharedToast } = $m[127];
+const { toast: sharedToast } = $m[129];
 /** The eleven colours, in the theme file's order. */
 const TOKENS = Object.freeze(["ground", "surface", "raised", "ink", "muted", "accent", "accentInk", "focus", "danger", "success", "line"]);
 /** Each colour's name in words. */
@@ -22967,7 +23385,7 @@ async function startLook(host = globalThis) {
 
 $x.TOKENS = TOKENS; $x.NAMES = NAMES; $x.PAIRS = PAIRS; $x.LAYOUTS = LAYOUTS; $x.FONTS = FONTS; $x.LOOKS = LOOKS; $x.DEFAULT_LOOK = DEFAULT_LOOK; $x.lookOf = lookOf; $x.GROUPS = GROUPS; $x.lookGroup = lookGroup; $x.ratio = ratio; $x.hsl = hsl; $x.unhsl = unhsl; $x.push = push; $x.needOf = needOf; $x.check = check; $x.pairWords = pairWords; $x.fixPair = fixPair; $x.fixAll = fixAll; $x.fromAccent = fromAccent; $x.dimOf = dimOf; $x.TONES = TONES; $x.tonesOf = tonesOf; $x.PIGMENTS = PIGMENTS; $x.SIGNALS = SIGNALS; $x.inkOn = inkOn; $x.nearest = nearest; $x.hueOn = hueOn; $x.accentReadout = accentReadout; $x.withAccent = withAccent; $x.ACCENTS = ACCENTS; $x.VERSION = VERSION; $x.GROUNDS = GROUNDS; $x.MOTIONS = MOTIONS; $x.DENSITIES = DENSITIES; $x.RADII = RADII; $x.RADIUS_PX = RADIUS_PX; $x.SCALES = SCALES; $x.PANELS = PANELS; $x.defaultRecord = defaultRecord; $x.presetRecord = presetRecord; $x.warTent = warTent; $x.presetOf = presetOf; $x.normalise = normalise; $x.mend = mend; $x.THEME_MAX = THEME_MAX; $x.readTheme = readTheme; $x.writeTheme = writeTheme; $x.MYLOOKS_FORMAT = MYLOOKS_FORMAT; $x.SLOTS = SLOTS; $x.normaliseSlots = normaliseSlots; $x.slotsRecord = slotsRecord; $x.system = system; $x.resolve = resolve; $x.properties = properties; $x.applyLook = applyLook; $x.canKeep = canKeep; $x.readLook = readLook; $x.loadLook = loadLook; $x.saveLook = saveLook; $x.loadMyLooks = loadMyLooks; $x.saveMyLooks = saveMyLooks; $x.sheet = sheet; $x.standingBox = standingBox; $x.standingWarning = standingWarning; $x.toast = toast; $x.SEEN_KEY = SEEN_KEY; $x.welcome = welcome; $x.startLook = startLook;
 return $x; })({});
-$m[125] = (($x) => {
+$m[127] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The look in every game (ruling 166, docs/plans/unified-ui.md 3.1, option A1): the token map. In the desktop app a game's
 // page takes the launcher's kept look: its eleven colours, its type and its shape, and the player's density, corners and
@@ -22987,7 +23405,7 @@ $m[125] = (($x) => {
 //   paintTable(record, root, sys)    - paints one record onto an element and answers what was drawn; nothing is kept.
 //   tableLook(record, sys)           - the record resolved and mended, with the guards run: no page needed.
 //   tableProperties(state)           - the custom properties for that state.
-const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } = $m[126];
+const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } = $m[128];
 const { clothOver } = $m[22];
 
 const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -23170,7 +23588,7 @@ function startTableLook({ host = globalThis, bridge = host.bridge, skin = () => 
 
 $x.LACQUER = LACQUER; $x.panelOver = panelOver; $x.guardPanels = guardPanels; $x.checkPanels = checkPanels; $x.tableLook = tableLook; $x.tableProperties = tableProperties; $x.paintTable = paintTable; $x.unpaintTable = unpaintTable; $x.CLOTH_KEY = CLOTH_KEY; $x.CLOTHS = CLOTHS; $x.clothChosen = clothChosen; $x.clothOf = clothOf; $x.startTableLook = startTableLook;
 return $x; })({});
-$m[128] = (($x) => {
+$m[130] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's screen in the desktop frame (ruling 166; docs/plans/capo-improve.md 4 and 1.1), the parts that are plain sums of the
 // game and are tested in Node (test/capostage.test.mjs). No page is touched when this is loaded; site/game.js draws them.
@@ -23300,7 +23718,7 @@ function comeNote(c, name = (x) => x) {
 
 $x.monthYear = monthYear; $x.DUE_SOON = DUE_SOON; $x.needsAnswer = needsAnswer; $x.openCount = openCount; $x.countWords = countWords; $x.stageLine = stageLine; $x.HELD = HELD; $x.holdWhileHidden = holdWhileHidden; $x.whoWouldCome = whoWouldCome; $x.comeRow = comeRow; $x.comeNote = comeNote;
 return $x; })({});
-$m[129] = (($x) => {
+$m[131] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's war sheet, peace table and the AI desk's estimate and recording switch (docs/plans/capo-improve.md 1.2 and 2.6,
 // rulings 180 and 183 (2)), the parts that are plain sums of the game and are tested in Node (test/caposheets.test.mjs). No
@@ -23562,64 +23980,64 @@ const { askPrompt, chatPrompt, councilPrompt, readAsk, readChat, readCouncil, se
 const { FIRST, KINDS, PRESETS, checkSetting, madeWorld, settingScenario, staged, startOrder, worldKey } = $m[60];
 const { loadWorld, ownerColour, unpackWorld, worldMap } = $m[63];
 // 3D hook: what stands on the lit map
-const { mapPieces } = $m[81];
-const { aiPanel, ask, connectBox, connected, loadRoute, onHeld, promptLimit, waitBox, watch } = $m[82];
+const { mapPieces } = $m[83];
+const { aiPanel, ask, connectBox, connected, loadRoute, onHeld, promptLimit, waitBox, watch } = $m[84];
 // AI desk (lane D, plan 2.6 and ruling 183 (2)): the dated price table, the estimate before a turn, a price of the player's own, the recording switch
-const { loadPrices, priceFor, recordingOn, recordingWords, setPrice, setRecording, turnEstimate } = $m[82];
+const { loadPrices, priceFor, recordingOn, recordingWords, setPrice, setRecording, turnEstimate } = $m[84];
 // airun hook: this game's AI log, each call counted and how it went (site/airun.js); never a prompt or a key
-const { airunHost, logCalls, logOf, logRules } = $m[87];
+const { airunHost, logCalls, logOf, logRules } = $m[89];
 const { DECLINED, MENDS, declined } = $m[53];
 // map motion (lane E, capo-improve 3.2): a closed turn told in moments on the map
-const { capoMotion } = $m[94];
-const { BUILD, SOURCE_URL, VERSION } = $m[79];
-const { markPage } = $m[97];
+const { capoMotion } = $m[96];
+const { BUILD, SOURCE_URL, VERSION } = $m[81];
+const { markPage } = $m[99];
 // figures hook
-const { shelfCredits } = $m[80];
-const { guard } = $m[99];
+const { shelfCredits } = $m[82];
+const { guard } = $m[101];
 // mcp and plugins hook: orders an AI app proposes through the bridge, and scenario packs (site/aimore.js, src/story/plugins.js)
-const { aiHost } = $m[88];
-const { SAVE_NAMES, bridge, saveTo } = $m[83];
-const { capoEnd, recordPlay } = $m[101];
+const { aiHost } = $m[90];
+const { SAVE_NAMES, bridge, saveTo } = $m[85];
+const { capoEnd, recordPlay } = $m[103];
 // session log hook: off unless switched on in For testers; times and fixed names only, kept on this computer (site/sessionlog.js, ruling 173)
-const { sessionNoter } = $m[102];
-const { known: wordsKnown, pick: either, say: said } = $m[92];
+const { sessionNoter } = $m[104];
+const { known: wordsKnown, pick: either, say: said } = $m[94];
 // desktop hook (p14-open): in the app, opening a save lists the app's saves first
-const { listable, openHanded, pickSave, wayIn } = $m[103];
+const { listable, openHanded, pickSave, wayIn } = $m[105];
 // beta-1 review B1: the web's list of saved games, offered before another game takes the kept one's place
-const { addSave, listSaves, readSave, removeSave } = $m[104];
-const { checkPack } = $m[90];
+const { addSave, listSaves, readSave, removeSave } = $m[106];
+const { checkPack } = $m[92];
 // features hook: the country sheet, crises, ambitions, the Turns tab (site/realm.js)
-const { RELATION, backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[105];
+const { RELATION, backMore, cardExtras, councilMore, demandBox, dimBox, gameMore, keepMore, knownFor, moreSheets, noteOf, notices, realmSheet, turnsTab, viewFill, viewTint, viewsInit } = $m[107];
 // phase 4 hook: storage that says when it is full (site/keep.js), solo missions (site/missions.js), the accept step and "Fiction" (site/accept.js)
-const { keeper } = $m[110];
-const { fatten, slim } = $m[111];
-const { keepMissions, missionBox, missionReports, rosterRows } = $m[112];
+const { keeper } = $m[112];
+const { fatten, slim } = $m[113];
+const { keepMissions, missionBox, missionReports, rosterRows } = $m[114];
 const { unfit } = $m[6];
-const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[113];
+const { AI_RULES, acceptStep, accepted, fictionCopy, fictionTag } = $m[115];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[114];
+const { exportPart } = $m[116];
 // shelf hook: the community shelf, to browse and open scenarios and stories and to share your own (site/community.js, ruling 155)
-const { shareView, shelfView } = $m[116];
+const { shareView, shelfView } = $m[118];
 const { storyOf } = $m[58];
 // import hook: a scenario from another game's bundle (site/importer.js, src/import/)
-const { importView, cameFrom } = $m[117];
+const { importView, cameFrom } = $m[119];
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
-const { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[124];
+const { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[126];
 // typed hook: with no AI, actions in your own words are read by rule (src/story/typed.js; rules version 8)
 const { takeTyped } = $m[52];
 const { theName } = $m[27];
 // depth hook: with no AI, the council, counsel and chats by rule (src/story/lives.js, src/story/rulestalk.js; rules version 7)
 const { rulesAsk, rulesCouncil } = $m[50];
-const { rulesChat } = $m[107];
+const { rulesChat } = $m[109];
 // stage hook (ruling 166.5): Now playing in the desktop app; the card's line, and hidden, shown and close (site/stagelink.js)
-const { onStage, stageHidden, tellStage } = $m[100];
+const { onStage, stageHidden, tellStage } = $m[102];
 // look hook (ruling 166): in the desktop app the launcher's look draws Capo's bars, sheets and dialogs, never the map (site/tablelook.js)
-const { startTableLook } = $m[125];
+const { startTableLook } = $m[127];
 // screen hook (capo-improve.md 4 and 1.1): "Needs your answer", the card's line, the map held while hidden, "Who would come" (site/capostage.js)
-const { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount, stageLine, whoWouldCome } = $m[128];
+const { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount, stageLine, whoWouldCome } = $m[130];
 const { callAnswer: rulesCall } = $m[13];
 // sheets hook (capo-improve.md 1.2 and 2.6, rulings 180 and 183 (2)): the war sheet, the peace table, the AI desk's estimate and recording switch
-const { POSTURES, answerLine, canTake, peaceTable, rules13From, warSheet: warSheetOf, weightLine } = $m[129];
+const { POSTURES, answerLine, canTake, peaceTable, rules13From, warSheet: warSheetOf, weightLine } = $m[131];
 const { cardOf: eventCardOf, fillCard } = $m[45];
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 const { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } = $m[59];
