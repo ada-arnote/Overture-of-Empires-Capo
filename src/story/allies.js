@@ -20,7 +20,7 @@
 // the player answers (pressure.js).
 import { relOf, relWord } from "./relations.js";
 import { gaugeOf, setCause } from "./state.js";
-import { mightOf, strengthOf, truceUntil } from "./war.js";
+import { strengthOf, truceUntil } from "./war.js";
 // story rules 14 (ruling 182.4): a temper answers a call +1 (Guardian) or -1 (Merchant, Opportunist, Isolationist)
 import { temperPart } from "./tempers.js";
 import { temperOf } from "./growth.js";
@@ -38,15 +38,17 @@ const monthsApart = (a, b) => { const [y1, m1, d1] = a.split("-").map(Number), [
 
 /** The country a province began the game with. */
 export const startOwner = (g, geo, id) => g.start?.[id] || g.base?.[id] || geo.place(id)?.country;
-/** Whether `c` can reach `foe` at all: land or a narrow sea between them, or a fleet (might 6 and a coast) and a coast to land on. */
+/**
+ * Whether a partner `c` could reach `foe` in a war it joined at a call: land or a narrow sea between them. Story rules 15,
+ * after the beta-3 cold review (Capo 4): a war joined at a call crosses no open sea (worldrules.js reach), so a fleet no
+ * longer counts here.
+ */
 export function canReach(g, geo, c, foe) {
-  let coast = false;
   for (const id of geo.all || []) {
     if (stands(g, geo, id) !== foe) continue;
     if ([...geo.neighbours(id), ...(geo.across?.(id) || [])].some((n) => stands(g, geo, n) === c)) return true;
-    coast ||= !!geo.coastal?.(id);
   }
-  return coast && mightOf(geo, c) >= 6 && !!geo.hasCoast?.(c);
+  return false;
 }
 /** Who stands in a province (story rules 13): its holder in war, or its owner. As fronts.js holderOf. */
 const stands = (g, geo, id) => g.held?.[id]?.by || geo.owner(id);

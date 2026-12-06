@@ -205,7 +205,7 @@ export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
   const me = player || playerFor(sc.id, sh, probe), g = newWorldGame(me, "nation", seed, { scenario: sc });
   if (pace !== "lively") g.pace = pace;
   if (RULES >= 14) startGrowth(g, geoFor(sh, g), { scenario: sc });
-  const began = g.date, rec = { joined: 0, declared: "", built: 0 }, out = { wars: 0, ended: [], moved: 0, warsAll: 0, treaties: 0, lost: 0, met: null, defended: [0, 0], defended2: [0, 0], quiet: 0, loss12: 0, calls: [0, 0], kept: 0, peace: { terms: 0, white: 0, forced: 0, capitulation: 0, agreed: 0 }, owned: 0, gone: 0,
+  const began = g.date, rec = { joined: 0, declared: "", built: 0 }, out = { wars: 0, ended: [], moved: 0, warsAll: 0, treaties: 0, lost: 0, met: null, defended: [0, 0], defended2: [0, 0], quiet: 0, loss12: 0, calls: [0, 0], kept: 0, peace: { terms: 0, white: 0, forced: 0, capitulation: 0, agreed: 0, joined: 0 }, owned: 0, gone: 0,
     // story rules 14
     forts: [0, 0, 0, 0, 0, 0], words: new Set(), near: 0, rash: [0, 0], temperWars: {}, ranks: [], fell: 0, done: 0,
     // story rules 15: the player's wars and the enemy's pushes in each, pushes with a reason, wars declared with a cause (and on the player at peace)

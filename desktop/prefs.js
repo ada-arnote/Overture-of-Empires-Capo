@@ -32,7 +32,11 @@ export const DENSITIES = Object.freeze(["cozy", "compact"]);
 export const RADII = Object.freeze(["look", "square", "slight", "soft", "round"]);
 export const SCALES = Object.freeze([100, 110, 125, 150]);
 export const PANELS = Object.freeze(["show", "hide"]);
-export const V2 = Object.freeze({ density: "cozy", radius: "look", scale: 100, panel: "show" });
+// The game icons (ruling 187, site/looks.js ICON_SETS): emblems or line art. Added to version 2 after it shipped, so a
+// version 2 record without it reads as emblems; before the beta-3 cold review the shell dropped it, and the choice was lost
+// at every restart.
+export const ICONS = Object.freeze(["emblem", "line"]);
+export const V2 = Object.freeze({ density: "cozy", radius: "look", scale: 100, panel: "show", icons: "emblem" });
 export const MAX_SLOTS = 3;
 export const TOKENS = Object.freeze(["ground", "surface", "raised", "ink", "muted", "accent", "accentInk", "focus", "danger", "success", "line"]);
 export const MAX_LOOK_NAME = 40;
@@ -102,6 +106,7 @@ export function checkLook(r, { mendWords = false } = {}) {
     motion: word(() => oneOf(r.motion, MOTIONS, "motion"), "system"),
     density: later("density", () => oneOf(r.density, DENSITIES, "density")), radius: later("radius", () => oneOf(r.radius, RADII, "radius")),
     scale: later("scale", () => oneNumber(r.scale, SCALES, "scale")), panel: later("panel", () => oneOf(r.panel, PANELS, "panel")),
+    icons: r.icons === undefined ? V2.icons : word(() => oneOf(r.icons, ICONS, "icons"), V2.icons),
     tokens,
   };
 }

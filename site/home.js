@@ -307,13 +307,23 @@ export function updateWords(st) {
 
 /** What is new, on Home: a short note for players, this version's summary from the changelog (site/news.js), and the
  *  full changelog behind a link. */
-export function whatsNew(doc, n) {
+export function whatsNew(doc, n, shown = VERSION) {
   const $ = (id) => doc.getElementById(id);
   if (!$("whatsnew") || !n?.lines?.length) return;
-  $("new-when").textContent = `Version ${n.version}, ${n.date}.`;
+  $("new-when").textContent = newsWhen(n, shown);
   $("new-more")?.setAttribute("href", CHANGELOG_URL);
   $("new-lines").replaceChildren(...n.lines.map((t) => build(doc, h("li", {}, t))));
   $("whatsnew").hidden = false;
+}
+
+/**
+ * The line over What is new. In a release it is the note's own version and day. In a frozen beta the shown version is
+ * the beta's (tools/freeze.mjs sets VERSION and stamps each "Version ${VERSION}" with the beta's name and day), and the
+ * note is still the last release's, so the line says both (beta-3 cold review, launcher 2: Home said 0.14.0 in 0.15.0-beta.3).
+ */
+export function newsWhen(n, shown = VERSION) {
+  if (shown === n.version) return `Version ${n.version}, ${n.date}.`;
+  return `${shown === VERSION ? `Version ${VERSION}` : `Version ${shown}`}. The last release, ${n.version} of ${n.date}, brought:`;
 }
 
 /** A game's page, built into the room (site/gamepage.js). d is gather()'s answer. Answers the game's name, or null. */

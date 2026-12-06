@@ -72,7 +72,7 @@ import { importView, cameFrom } from "./importer.js";
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
 import { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } from "./keyless.js";
 // typed hook: with no AI, actions in your own words are read by rule (src/story/typed.js; rules version 8)
-import { takeTyped } from "../src/story/typed.js";
+import { byRules, takeTyped } from "../src/story/typed.js";
 import { theName } from "../src/story/names.js";
 // depth hook: with no AI, the council, counsel and chats by rule (src/story/lives.js, src/story/rulestalk.js; rules version 7)
 import { rulesAsk, rulesCouncil } from "../src/story/lives.js";
@@ -1102,7 +1102,7 @@ function rulesOnly() {
   try { localStorage.setItem(RULES_OK, "1"); } catch { /* said again next time */ }
   if (pending.tried) logRules(); // airun hook: the AI was asked this turn and gave nothing usable
   // orders by card are read; actions in the player's own words wait for a turn told by an AI
-  const cards = new Set([...(state.orders || []), ...(state.sends || []), ...(state.plans || []), state.crisis, state.policy].filter(Boolean).map((x) => x.text)); // typed hook: a policy read by rule is carried out
+  const cards = byRules(state); // typed hook: orders, a policy and a build read by rule are carried out (beta-3 review Capo 2)
   const own = pending.actions.filter((a) => !cards.has(a));
   pending.actions = pending.actions.filter((a) => cards.has(a));
   settleTurn({ rules: true, events: [], moves: [], news: [], summary: "", dropped: [], stop: pending.to }, // keyless hook: the turn's summary is the gazette's first sentence
@@ -1894,14 +1894,16 @@ function peacePart(foe) {
   const go = el("div", undefined, "row"), keys = t.picked.length ? t.picked : t.terms.filter((x) => x.kind === "white").map((x) => x.key);
   const asked = t.terms.filter((x) => keys.includes(x.key)).map((x) => x.term).filter(Boolean), countered = !!proposed?.detail;
   const propose = (label, cls) => button(label, () => {
-    order({ text: `Propose peace to ${name(foe)} (${foe}): ${termsClause(state, G, asked)}.`, verb: "PEACE", target: foe, detail: termsText(asked) }); // rules13-api 5: the detail is termsText(terms)
+    order({ text: `Propose peace to ${name(foe)} (${foe}): ${termsClause(state, G, asked)}.`, verb: "PEACE", target: foe, detail: termsText(asked) || "white" }); // rules13-api 5: the detail is termsText(terms); "white" for a white peace (beta-3 review Capo 1)
     open("war");
   }, cls);
   // beta-2 review (Capo 11): a counter-offer while theirs is open. The rules answer a PEACE with terms of its own on its own sum,
-  // offer or no (worldrules.js peace); a PEACE with no terms takes their offer as made, so a white peace is answered there.
+  // offer or no (worldrules.js peace). Beta-3 review (Capo 1): a white peace from the table is a proposal too (detail
+  // "white"), answered by the sum shown above, never their offer in its place; Accept under Actions takes the offer.
   if (offered) {
-    go.append(el("p", `${name(foe)} has offered peace: accept or decline it under Actions, or ask terms of your own instead. ${countered ? "Your own terms are proposed: they are answered by their sum, and the offer is set aside." : asked.length ? "Proposed, your terms are answered by their sum, in place of the offer." : "Tick a term to ask for: a white peace from you takes their offer as made."}`, "note"));
-    if (asked.length) go.append(propose(countered ? "Counter-offer made: change it" : "Propose these terms instead", countered ? "plain" : "go"));
+    const white = asked.every((x) => x.k === "white");
+    go.append(el("p", `${name(foe)} has offered peace: accept or decline it under Actions, or ask terms of your own instead. ${countered ? `Your own ${proposed.detail === "white" ? "white peace is" : "terms are"} proposed: answered by the sum above, and the offer is set aside. If they refuse, the war goes on.` : `Proposed, ${white ? "a white peace is" : "your terms are"} answered by the sum above, in place of the offer: if they refuse, the war goes on.`}`, "note"));
+    if (asked.length) go.append(propose(countered ? "Counter-offer made: change it" : white ? "Propose a white peace instead" : "Propose these terms instead", countered ? "plain" : "go"));
   } else go.append(propose(proposed ? "Terms proposed: change them" : "Propose these terms", proposed ? "plain" : "go"));
   box.append(el("h4", "Peace table"), el("p", `Each term has a price in war score. Tick the terms to ask for; the answer is worked out before you propose. ${t.cap ? `${t.cap[0].toUpperCase()}${t.cap.slice(1)}.` : ""}`.trim(), "note"), list, sums, go);
   return box;

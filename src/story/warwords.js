@@ -131,12 +131,14 @@ const PEACE = {
     white: ["{a} and {b} make a white peace: held land goes back to its owners.", "The war between {a} and {b} ends with nothing won: each takes back what it owned."],
     forced: ["Worn out, {a} and {b} stop fighting. {by} is ahead and keeps what its score allows: {terms}.", "Neither {a} nor {b} can fight on. The peace follows the war score: {terms}."],
     capitulation: ["{of} has no free land left and gives in to {by}: {terms}.", "{of} capitulates. {by} dictates the peace: {terms}."],
+    joined: ["Its partner at peace, {a} and {b} end the war it was called into. The peace follows the war score: {terms}.", "Called in by a partner now at peace, {a} and {b} stop fighting, and the war score sets the peace: {terms}."],
   },
   old: {
     terms: ["{a} and {b} make peace and set their seals to it: {terms}.", "Peace between {a} and {b}, sworn on terms: {terms}."],
     white: ["{a} and {b} make a white peace: held land goes back to its lords.", "The war between {a} and {b} ends with nothing won: each takes back what was its own."],
     forced: ["Worn out, {a} and {b} lay down their arms. {by} has the better of it and keeps what it can: {terms}.", "Neither {a} nor {b} can fight on, and the peace follows the fortunes of the war: {terms}."],
     capitulation: ["{of} has no land left free and yields to {by}: {terms}.", "{of} submits. {by} sets the peace: {terms}."],
+    joined: ["Their allies at peace, {a} and {b} lay down the war they were called into, and the fortunes of the war set the peace: {terms}.", "Called to a war their allies have ended, {a} and {b} make peace as the war stood: {terms}."],
   },
 };
 /**

@@ -105,7 +105,8 @@ export function contacts(g, geo, c) {
       for (const n of geo.across?.(id) || []) { const o = holderOf(g, geo, n); if (foes.has(o) && out.get(o) !== "land") out.set(o, "strait"); }
     } else if (foes.has(h) && geo.coastal?.(id)) coastal.add(h);
   }
-  if (coast && (mightOf(geo, c) >= 6 || (g.ledgers?.[c]?.fleet || 0) >= 1)) for (const f of [...coastal].sort()) if (!out.has(f)) out.set(f, "sea");
+  // story rules 15, beta-3 review (Capo 4): no front by open sea in a war joined at a call (worldrules.js reach)
+  if (coast && (mightOf(geo, c) >= 6 || (g.ledgers?.[c]?.fleet || 0) >= 1)) for (const f of [...coastal].sort()) if (!out.has(f) && !warOf(g, c, f)?.join) out.set(f, "sea");
   return out;
 }
 

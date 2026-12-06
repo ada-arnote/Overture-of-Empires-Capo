@@ -181,7 +181,32 @@ export function makePeace(g, geo, a, b, { terms = [], how = "terms", date = g.da
   const capped = over.length ? `; ${CAP_WORDS}, so ${over.map((t) => place(t.id)).join(", ")} ${over.length === 1 ? "goes" : "go"} home` : "";
   const lines = [{ ok: true, text: `${text || `${name(a)} and ${name(b)}: make peace, ${words}${back}`}${capped}`, fact: ["peace", ...pair(a, b).split("|")], peace: { how, by, of, terms: done, price: priceOf(done), score, kept, home, ...(over.length ? { capped: over.map((t) => t.id) } : {}) } }];
   if (kept.length) lines.push({ ok: true, country: by, text: `${name(of)}: cedes ${kept.map(place).join(", ")} to ${name(by)} by the terms of the peace`, fact: ["ceded", of, by, kept.length], ceded: kept });
+  lines.push(...leaveJoined(g, geo, date, [a, b]));
   return { lines, kept, home, terms: done };
+}
+
+/**
+ * Story rules 15, after the beta-3 cold review (Capo 3; rulings 180 and 181): a partner that joined a war at a call
+ * (allies.js answerCall, the war's `join`) fought it for its partner, so when the war it was called into ends in a peace,
+ * it leaves too. The peace follows the war score, as the forced peace does (ruling 180.5): the side ahead keeps held
+ * land, dearest first, up to its score, within the cap of a third; the rest goes home, and a truce follows. One step
+ * only: nobody is called into a joined war, so its own peace calls this again and ends nothing more.
+ * ended: the pair whose peace was just made; without it, every joined war whose caller is no longer at war with the
+ * enemy ends (war.js settleWars, for a war ended another way, or a game saved under rules 15 before this).
+ */
+export function leaveJoined(g, geo, date = g.date, ended = null) {
+  const name = nameOf(geo), out = [];
+  for (const w of g.wars.slice()) {
+    if (!w.join || !g.wars.includes(w)) continue;
+    const caller = w.join, foe = w.pair.split("|").find((c) => c !== w.by), ally = w.by;
+    if (!foe || foe === caller) continue;
+    if (ended ? !(ended.includes(caller) && ended.includes(foe)) : warOf(g, caller, foe)) continue;
+    const s = warScore(g, ally, foe, geo).score, [by, of] = s > 0 ? [ally, foe] : s < 0 ? [foe, ally] : ["", ""];
+    const terms = by ? ruleTerms(g, geo, by, of, undefined, { cap: false }) : [];
+    const p = makePeace(g, geo, ally, foe, { terms, how: "joined", date, text: `${name(ally)} and ${name(foe)}: ${name(ally)} joined the war at ${name(caller)}'s call, and with ${name(caller)} at peace it leaves it; the peace follows the war score: ${by ? `${termsWords(capTerms(g, geo, terms).terms, geo)}, as far as ${name(by)}'s score of ${Math.abs(s)} goes` : "a white peace, the score even"}; held land not named goes home` });
+    out.push(...p.lines);
+  }
+  return out;
 }
 
 /** A country that has lost the last of its land: its wars, treaties and offers end. Returns its receipt line. */
