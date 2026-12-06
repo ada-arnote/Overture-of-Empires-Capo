@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jIIEfx2bMdyPXr6NZOt25tvm/aPvkr4yldaxH8BCPQI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-edFwYzIb8bgyi/L74/1B0wmXo3p7NdmiTVD2djppK14='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The stacking game (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -7252,7 +7252,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "0faf524d";
+const BUILD = "01cd14c7";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7611,14 +7611,15 @@ const saveSlug = (t) => String(t || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/
  * `countries` when it is there. Anything else is given back as it is.
  */
 function storySaveWords(name, countries = {}) {
-  const m = /^capo-(.+)-turn-(\d+)$/.exec(String(name || ""));
-  if (!m) return String(name || "");
+  const n = String(name || ""), dest = /-destiny-turn-\d+$/.test(n), m = /^capo-(.+)-turn-(\d+)$/.exec(dest ? n.replace(/-destiny(-turn-\d+)$/, "$1") : n);
+  if (!m) return n;
   const code = /^[A-Z]{3}$/.test(m[1]) && Object.hasOwn(countries, m[1]) && typeof countries[m[1]] === "string" ? countries[m[1]] : "";
-  return `${code || m[1].replace(/-+/g, " ")}, turn ${Number(m[2])}`;
+  return `${code || m[1].replace(/-+/g, " ")}, turn ${Number(m[2])}${dest ? ", Destiny" : ""}`;
 }
 const SAVE_NAMES = {
   // beta-2 review (Capo 5): the country's name (or the name the player gave the save), not its code: capo-Barony-of-Reihald-turn-20
-  story: (state, label) => `capo-${saveSlug(label || state.playerName || state.player) || state.player}-turn-${state.turn}`,
+  // destiny hook (ruling 186): a Destiny game says so in its name, capo-Poland-destiny-turn-12
+  story: (state, label) => `capo-${saveSlug(label || state.playerName || state.player) || state.player}${state.destiny?.on ? "-destiny" : ""}-turn-${state.turn}`,
   scenario: (s) => `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}`,
   campaign: (record) => `banners-campaign-${record.id}-${record.games.length}-of-${record.length}`,
   ledger: () => "inch-ledger",
@@ -12638,11 +12639,10 @@ $m[77] = (($x) => {
 //     and answers a controller. In a frame of the app's own launcher it also takes the launcher's { type: "look", record }
 //     message (the stage's "look", unified-ui.md 4, B1).
 //   paintTable(record, root, sys)    - paints one record onto an element and answers what was drawn; nothing is kept.
-//   paintClearSheet(el, state, sys) - a game's Settings sheet in Clear on the page's ground (guard 7); unpaintClearSheet(el).
 //   tableLook(record, sys)           - the record resolved and mended, with the guards run: no page needed.
 //   tableProperties(state)           - the custom properties for that state.
 //   seatRing(rgb, state)             - whether a seat's colour needs a ring in ink on the chrome (guard 3).
-const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, presetRecord, ratio, readLook, resolve, system, unhsl } = $m[78];
+const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } = $m[78];
 const { clothOver } = $m[32];
 
 const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -12769,17 +12769,6 @@ function unpaintTable(root = globalThis.document?.documentElement) {
   for (const k of ["tablelook", "ground", "density"]) delete root.dataset[k];
 }
 
-/* ---- Settings stays readable (unified-ui.md 3.6 guard 7) ---- */
-/** Paints an element (a game's Settings sheet) in Clear on the ground the page wears, through the CSS object model, so the
- *  way back is never lost under a hard-to-read theme. Only that element takes the tokens; the page keeps the look. Under
- *  forced colours the system's hold. state: what tableLook() answered for the page. Answers the Clear state, or null. */
-function paintClearSheet(el, state, sys = {}) {
-  if (!el?.style || !state || state.forced) { unpaintTable(el); return null; }
-  return paintTable(presetRecord("clear", state.dark ? "dark" : "light", { highContrast: !!state.hc }), el, { ...sys, dark: !!state.dark, hc: !!state.hc, forced: false });
-}
-/** Takes the Clear tokens off a sheet again. */
-const unpaintClearSheet = unpaintTable;
-
 /* ---- Table cloth follows the look (ruling 166 point 2), off by default ---- */
 /** Where the switch is kept: this app's storage, shared by the launcher and every game, as the board style is. */
 const CLOTH_KEY = "capo-cloth";
@@ -12844,7 +12833,7 @@ function startTableLook({ host = globalThis, bridge = host.bridge, skin = () => 
   return c;
 }
 
-$x.LACQUER = LACQUER; $x.panelOver = panelOver; $x.guardPanels = guardPanels; $x.checkPanels = checkPanels; $x.SEAT_NEED = SEAT_NEED; $x.seatRing = seatRing; $x.tableLook = tableLook; $x.tableProperties = tableProperties; $x.paintTable = paintTable; $x.unpaintTable = unpaintTable; $x.paintClearSheet = paintClearSheet; $x.unpaintClearSheet = unpaintClearSheet; $x.CLOTH_KEY = CLOTH_KEY; $x.CLOTHS = CLOTHS; $x.clothChosen = clothChosen; $x.clothOf = clothOf; $x.startTableLook = startTableLook;
+$x.LACQUER = LACQUER; $x.panelOver = panelOver; $x.guardPanels = guardPanels; $x.checkPanels = checkPanels; $x.SEAT_NEED = SEAT_NEED; $x.seatRing = seatRing; $x.tableLook = tableLook; $x.tableProperties = tableProperties; $x.paintTable = paintTable; $x.unpaintTable = unpaintTable; $x.CLOTH_KEY = CLOTH_KEY; $x.CLOTHS = CLOTHS; $x.clothChosen = clothChosen; $x.clothOf = clothOf; $x.startTableLook = startTableLook;
 return $x; })({});
 $m[23] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -12891,7 +12880,7 @@ const { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } = $m
 // skins hook: Make my own words, with the test skins
 const { skinEditor, syncSkins } = $m[76];
 // look hook (ruling 166): in the desktop app the launcher's look draws this screen's chrome, never the board (site/tablelook.js)
-const { CLOTHS, paintClearSheet, seatRing, startTableLook, unpaintClearSheet } = $m[77];
+const { CLOTHS, seatRing, startTableLook } = $m[77];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -13015,7 +13004,6 @@ let hush = 0;
 function toast(t, spoken = true) { const b = $("toast"); b.setAttribute("aria-live", spoken ? "polite" : "off"); b.textContent = skinned(t); b.classList.add("on"); clearTimeout(hush); hush = setTimeout(() => b.classList.remove("on"), Math.max(4000, 70 * t.length)); } // long enough to read
 /** One sheet at a time. `kind` widens it (the menu, the end); no `close` leaves the closing to the sheet's own buttons and Escape. */
 function sheet(title, body, close = "Close", kind = "") {
-  unpaintClearSheet($("sheet")); // Settings alone is drawn in Clear (unified-ui.md 3.6 guard 7)
   $("sheet").className = kind === "paper" ? kind : `panel ${kind}`; // paper for what is read, lacquer for the rest
   const fresh = !$("sheet").open || $("sheet-body").firstChild !== body;
   $("sheet-title").textContent = skinned(title);
@@ -13850,11 +13838,6 @@ function createTable(G) {
     sheet("How to play", withOldNote(kin ? (() => { const box = el("div"); box.append(u, el("p", kin, "about")); return box; })() : u, T.demo ? null : T.match.game, G.game), "Close", "paper"); // rules shelf: a note atop an older game's help
   }
   /** One menu, the same in every table game: Game, Settings, Link play, About. */
-  /** Guard 7 (unified-ui.md 3.6): the Settings tab draws in Clear on the page's ground, so the way back is never lost. */
-  function clearSettings() {
-    if (!$("sheet").open || !$("sheet-body").contains(menuBox)) return;
-    if (tab === "settings" && tableLook.active) paintClearSheet($("sheet"), tableLook.state); else unpaintClearSheet($("sheet"));
-  }
   function menu(at = tab) {
     tab = at;
     if (!$("sheet").open || !$("sheet-body").contains(menuBox)) sheet(G.title, menuBox, T.demo ? "Close" : "Resume", "wide tabbed");
@@ -13862,7 +13845,6 @@ function createTable(G) {
     for (const b of tabs.children) b.setAttribute("aria-controls", pane.id);
     pane.setAttribute("aria-label", tabs.querySelector("[aria-selected=true]").textContent);
     pane.replaceChildren({ game: gameTab, settings: settingsTab, link: linkBox, about: aboutTab }[tab]());
-    clearSettings();
   }
   function gameTab() {
     const box = el("div", undefined, "stack"), add = (t, f, cls = "quiet") => { const b = el("button", t, cls); b.type = "button"; b.onclick = () => { closeSheet(); f(); }; box.append(b); return b; };
@@ -14212,7 +14194,7 @@ function createTable(G) {
   wordingReady().then(() => (testSkins() ? syncSkins(bridge) : 0)).then(() => { brandWords(); const st = board && wearSkin(board.styles); if (currentSkin().id === "ours" && !st) { if (testSkins() && !(T.match && !T.demo)) titleCard(); return; } board?.setPieces?.(skinPieces()); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
   // look hook: a new look repaints the chrome at once; the board is drawn again only when its cloth changed (the switch, off by default)
   let clothWas = tableLook.clothWorn;
-  tableLook.on(() => { apply(); clearSettings(); if (tableLook.clothWorn !== clothWas && board?.styles?.length) board.setStyle(board.style); clothWas = tableLook.clothWorn; });
+  tableLook.on(() => { apply(); if (tableLook.clothWorn !== clothWas && board?.styles?.length) board.setStyle(board.style); clothWas = tableLook.clothWorn; });
   // stage hook (site/stagelink.js): hidden in the launcher's menus, no board draws (risk R3) and the card hears that a solo clock
   // is held; shown, the boards draw what they were asked to meanwhile; Save and close keeps the game before the page says closed
   onStage((kind) => {

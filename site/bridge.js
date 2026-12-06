@@ -83,14 +83,15 @@ const saveSlug = (t) => String(t || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/
  * `countries` when it is there. Anything else is given back as it is.
  */
 export function storySaveWords(name, countries = {}) {
-  const m = /^capo-(.+)-turn-(\d+)$/.exec(String(name || ""));
-  if (!m) return String(name || "");
+  const n = String(name || ""), dest = /-destiny-turn-\d+$/.test(n), m = /^capo-(.+)-turn-(\d+)$/.exec(dest ? n.replace(/-destiny(-turn-\d+)$/, "$1") : n);
+  if (!m) return n;
   const code = /^[A-Z]{3}$/.test(m[1]) && Object.hasOwn(countries, m[1]) && typeof countries[m[1]] === "string" ? countries[m[1]] : "";
-  return `${code || m[1].replace(/-+/g, " ")}, turn ${Number(m[2])}`;
+  return `${code || m[1].replace(/-+/g, " ")}, turn ${Number(m[2])}${dest ? ", Destiny" : ""}`;
 }
 export const SAVE_NAMES = {
   // beta-2 review (Capo 5): the country's name (or the name the player gave the save), not its code: capo-Barony-of-Reihald-turn-20
-  story: (state, label) => `capo-${saveSlug(label || state.playerName || state.player) || state.player}-turn-${state.turn}`,
+  // destiny hook (ruling 186): a Destiny game says so in its name, capo-Poland-destiny-turn-12
+  story: (state, label) => `capo-${saveSlug(label || state.playerName || state.player) || state.player}${state.destiny?.on ? "-destiny" : ""}-turn-${state.turn}`,
   scenario: (s) => `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}`,
   campaign: (record) => `banners-campaign-${record.id}-${record.games.length}-of-${record.length}`,
   ledger: () => "inch-ledger",

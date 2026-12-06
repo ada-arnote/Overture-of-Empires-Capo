@@ -92,6 +92,8 @@ import { examplesFor, voiceOf } from "../src/story/voice.js";
 import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } from "../src/story/branches.js";
 // growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): works, forts and Build on the province card, the country card, the rank and
 // the age on the band, the reckoning at the age's end, and the age's length and the fall switch (site/capogrow.js, site/court.js)
+// destiny hook (ruling 186, hero-mode.md H1): the setup switch, the save label and the arc on the Game sheet
+import { DESTINY, destinyLine, destinyTag } from "../src/story/destiny.js";
 import { AGE_CHOICES, FIELDS as GROWN, ageNow, ageOf, ageReckoning, buildOrder, fallOn, provinceGrowth, r14, rankChip, setAge, setFall, yearFrom, WORDS as GROW } from "./capogrow.js";
 import { countryPart, pactBox, relationPart } from "./court.js";
 // story rules 14, wired (p115): growth set up at Begin and on opening (state.js startGrowth, with the age and the fall from
@@ -204,7 +206,7 @@ function sure(text, yes, then) {
 /** A kept game in a few words: "Poland, turn 17, February 1, 2032". */
 function gameLine(s) {
   const who = s.custom?.code === s.player ? s.custom.name : s.lands?.[s.player]?.name || (typeof s.playerName === "string" && s.playerName) || (worldKey(s.world) === on && world?.countries?.[s.player]) || "Your country";
-  return `${who}, turn ${s.turn}${/^\d{4}-\d{2}-\d{2}$/.test(s.date || "") ? `, ${fmtDate(s.date)}` : ""}`;
+  return `${who}, turn ${s.turn}${/^\d{4}-\d{2}-\d{2}$/.test(s.date || "") ? `, ${fmtDate(s.date)}` : ""}${destinyTag(s) ? `, ${destinyTag(s)}` : ""}`; // destiny hook: the save's label says so
 }
 /** Saves a game before another takes its place: into the app's saves, or this browser's list on the web (a file when that is full). */
 async function setAside(s) {
@@ -245,7 +247,7 @@ function saveAs(label) {
   label = String(label || "").replace(/\s+/g, " ").trim().slice(0, 40) || name(state.player);
   if (crossesLine([label]).length) return toast("That name is refused: nothing sexual involving minors.");
   note("saved"); // session log hook
-  const words = `${label}, turn ${state.turn}`;
+  const words = `${label}, turn ${state.turn}${destinyTag(state) ? `, ${destinyTag(state)}` : ""}`; // destiny hook
   if (listable() === true) return saveTo("story", SAVE_NAMES.story(state, label), state, toast);
   const r = addSave(browser(), state, words, Date.now(), true);
   if (r.ok) { toast(`Saved as "${words}". Open it again from Menu, Saved games.`); if (sheet === "game") open("game"); return; }
@@ -813,7 +815,7 @@ function stepBegin(box) {
     draft.mode === "citizen" ? "Your goal: an ambition you choose once in play, such as becoming a national figure or a house in order. The rules count it and say when it is met." : "Your goal: an ambition you choose once in play, such as a greater country, a ring of friends or five years of peace. The rules count it and say when it is met."]) { const li = el("li"); li.append(el("span", t)); list.append(li); }
   const r = el("div", undefined, "row");
   r.append(button("Begin", begin, "go"));
-  box.append(el("h3", "Ready"), list, el("p", s.opening, "note"), ...ageFields(draft), r);
+  box.append(el("h3", "Ready"), list, el("p", s.opening, "note"), ...ageFields(draft), ...destinyFields(draft), r);
 }
 
 function begin() {
@@ -831,6 +833,7 @@ function beginNow() {
     owners: own ? Object.fromEntries([...o.provinces].map((id) => [id, code])) : {},
     custom: own ? { code, name: o.name.trim(), colour: o.colour, history: o.history.trim() } : null,
     character,
+    ...(draft.destiny ? { destiny: { armour: !!draft.armour } } : {}), // destiny hook: chosen here, once
   });
   startGrowth(state, geo(), { scenario: s, ...growthOptions({ age: draft.age, fall: draft.fall }) }); // story rules 14: works, ledgers, tempers, and the age and the fall chosen at the start, before the first restore point
   markTurn(state); // branches hook: the first restore point
@@ -1586,6 +1589,7 @@ function gameSheet(box) {
     el("h3", "Save the world as a scenario"), el("p", `A starting point others can play: today's date, who holds what, wars, treaties, story facts and might${state.custom ? `, and ${state.custom.name}` : ""}. Not your actions, chats or council.`, "note"), ...(state.credit ? [el("p", `It keeps the credit of the work this game began from. ${creditLine(state.credit)}`, "note")] : []), sTitle, sBlurb, sOpen, sRow,
     ...gameMore(X), // features hook: the scale of play, and the scenario's own beats
     aiPanel(route, toast), // how Capo reaches an AI: site/ai.js (p5-ai)
+    ...(state.destiny ? [el("h3", "Destiny"), el("p", destinyLine(state), "note"), el("p", "Chosen when this game began; it is not changed in a running game. Every move of the arc is on the receipt.", "note")] : []), // destiny hook
     el("h3", "The age"), ...ageFields(state, true), // growth hook: the age's length and the fall switch, and the reckoning once it has ended
     deskPart(), // sheets hook: the estimate and the recording switch
     coloursPart(), // sheets hook: deal the map's colours again (capo-improve.md 3.3)
@@ -1707,6 +1711,21 @@ function ageFields(on, inGame = false) {
   out[0].append(a, pick); out[1].append(f);
   if (inGame) { const st = ageNow(on); out.push(el("p", ageLine(on, st), "note")); if (st.over) out.push(button("The reckoning of the age", ageSheet)); }
   return out;
+}
+/**
+ * Destiny, on the Begin step only (ruling 186): a story style, not a difficulty, chosen once for the game. Off by default;
+ * armour, its own switch, is off by default too and can be chosen only with Destiny.
+ */
+function destinyFields(on) {
+  const d = Object.assign(el("input"), { type: "checkbox", id: "destiny-begin", checked: !!on.destiny });
+  const a = Object.assign(el("input"), { type: "checkbox", id: "destiny-armour", checked: !!on.armour, disabled: !on.destiny });
+  d.onchange = () => { on.destiny = d.checked; if (!d.checked) on.armour = false; a.disabled = !d.checked; a.checked = !!on.armour; };
+  a.onchange = () => { on.armour = a.checked; };
+  const dl = el("label", " Destiny: the story keeps an arc for you"), al = el("label", ` Armour: ${DESTINY.armour} charges, each turning a fatal blow into a costly setback`);
+  dl.htmlFor = d.id; al.htmlFor = a.id; dl.prepend(d); al.prepend(a);
+  const r1 = el("div", undefined, "row"), r2 = el("div", undefined, "row");
+  r1.append(dl); r2.append(al);
+  return [r1, r2, el("p", `A story style, not a difficulty. The rules keep an arc of seven acts (the call, the rise, the rival, the ordeal, the low point, the comeback, the legacy) and four counters (bond, feud, shame, resolve), all on the receipt. ${on.mode === "nation" || !on.mode ? "The protagonist is the leader seat; when the leader dies, the arc passes to the heir." : "The protagonist is you; when you die, the arc passes to your heir."} Chosen once, shown on the save, never changed mid-game.`, "note")];
 }
 /** The reckoning at the end of an age (mock-up: the standing table, the ambition's grade, and play on). Opened once by the turn that crosses it. */
 function ageSheet() {

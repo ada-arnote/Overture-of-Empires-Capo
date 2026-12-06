@@ -26,6 +26,8 @@ import { keepAnnals } from "./front.js";
 import { keepTyped, settlePolicy } from "./typed.js";
 // story rules 11 hook: promises kept by the rules (ruling 178)
 import { keepPromises, promiseLines, settlePromises } from "./promises.js";
+// destiny hook (ruling 186, hero-mode.md H1): the arc clock, the counters and armour; nothing when the game has no Destiny
+import { guardFall, keepDestiny, settleDestiny } from "./destiny.js";
 
 // Which of these systems a saved game has met. 1: gauges, causes, crises, ambitions, beats and the press.
 // 2: home politics, fog, scenes, the scale of play and means, clauses and spheres, scripted beats.
@@ -58,8 +60,10 @@ export function settleMore(g, receipt, to, geo, actions = []) {
   const cards = [...settleLives(g, to, geo), ...settlePolicy(g, to, geo, actions), ...settleEvents(g, to, geo)]; // depth hook; typed hook
   const vows = settlePromises(g, [...receipt, ...crisis, ...pacts, ...cards], to, geo); // story rules 11 hook
   const all = [...receipt, ...crisis, ...pacts, ...unrest, ...scene.lines, ...press, ...cards, ...vows];
-  const lines = [...crisis, ...pacts, ...unrest, ...scene.lines, ...press, ...cards, ...vows, ...settleState(g, all, to, geo), ...settleHome(g, to, geo), ...settleSelf(g, to, scene.means)];
+  const year = settleState(g, all, to, geo), home = settleHome(g, to, geo), held = guardFall(g, year, to); // destiny hook: armour may hold a falling government
+  const lines = [...crisis, ...pacts, ...unrest, ...scene.lines, ...press, ...cards, ...vows, ...year, ...home, ...held, ...settleSelf(g, to, scene.means)];
   lines.push(...settleAmbition(g, [...receipt, ...lines], to, geo));
+  lines.push(...settleDestiny(g, [...receipt, ...lines], to, geo)); // destiny hook
   settleFog(g, to);
   noteBeat(g);
   g.plans = [];
@@ -86,5 +90,5 @@ export function keepMore(s, isProvince, known0) {
   const beats = (Array.isArray(s.beats) ? s.beats : []).filter((b) => Array.isArray(b) && (BEATS.some(([id]) => id === b[0]) || /^s\d{1,2}$/.test(b[0])) && Number.isInteger(b[1])).slice(-BEATS.length - 12);
   const plans = (Array.isArray(s.plans) ? s.plans : []).filter((p) => p && typeof p.text === "string" && ["quell", "terms", "pact"].includes(p.kind) && (p.kind !== "pact" || (known(p.target) && ["peace", "tribute", "stop"].includes(p.sub)))).slice(0, 12).map((p) => ({ kind: p.kind, text: p.text.slice(0, 300), ...(p.kind === "pact" ? { sub: p.sub, target: p.target } : {}) }));
   const script = keepScript(s.script), note = moreNote(s);
-  return { ...s, ...keepState(s, known), ...keepCrisis(s, known, isProvince), ...keepAmbition(s, isProvince), ...keepHome(s, known, isProvince), ...keepFog(s, known), ...keepScene(s), ...keepSelf(s), ...keepPacts(s, known), ...keepPromises(s, known), ...keepPace(s), ...keepPressure(s, known, isProvince), ...keepEvents(s, known, isProvince), ...keepLives(s), ...keepAnnals(s), ...keepTyped(s), beats, plans, ...(script.length ? { script } : { script: undefined }), ...(note ? { told: note === NOTE ? 1 : 2 } : {}), more: MORE };
+  return { ...s, ...keepState(s, known), ...keepCrisis(s, known, isProvince), ...keepAmbition(s, isProvince), ...keepHome(s, known, isProvince), ...keepFog(s, known), ...keepScene(s), ...keepSelf(s), ...keepPacts(s, known), ...keepPromises(s, known), ...keepPace(s), ...keepPressure(s, known, isProvince), ...keepEvents(s, known, isProvince), ...keepLives(s), ...keepAnnals(s), ...keepTyped(s), ...(s.destiny !== undefined ? { destiny: keepDestiny(s.destiny, s.date) } : {}), beats, plans, ...(script.length ? { script } : { script: undefined }), ...(note ? { told: note === NOTE ? 1 : 2 } : {}), more: MORE };
 }
