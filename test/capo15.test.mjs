@@ -14,6 +14,8 @@ import { TERMS, makePeace, termWords } from "../src/story/terms.js";
 import { rivalMoves } from "../src/story/rivals.js";
 import { settlePacts, yearsOf } from "../src/story/pacts.js";
 import { settlePromises } from "../src/story/promises.js";
+import { keepMore } from "../src/story/more.js";
+import { EVENT } from "../src/story/events.js";
 
 // the small map of capo14war.test.mjs: Peru (the player), Chile, Bolivia, Brazil, Argentina
 const P = { "PER-1": "PER", "PER-2": "PER", "CHL-1": "CHL", "CHL-2": "CHL", "BOL-1": "BOL", "BRA-1": "BRA", "BRA-2": "BRA", "ARG-1": "ARG" };
@@ -32,6 +34,7 @@ test("story rules 15: the version, and a game saved under 14 or 13 is told what 
   assert.equal(RULES, 15);
   assert.match(convertNote({ rules: 14 }), /^This game was saved under story rules 14\. .*presses its front every third month.*sometimes declares.*five years the peace said/);
   assert.match(convertNote({ rules: 13 }), /story rules 13\. .*works and forts.*every third month/);
+  assert.match(convertNote({ rules: 14 }), /a card rests three years.*your other games showed lately/, "the cards lane's draw changes are rules 15's too");
   assert.equal(convertNote({ rules: 15 }), "");
 });
 
@@ -111,4 +114,14 @@ test("a rules-14 save: a tribute made at a peace (its day the truce's) gets its 
   assert.equal(s.rules, 15);
   const again = checkSave(JSON.parse(JSON.stringify(s)), isProvince, isCountry);
   assert.deepEqual(again.pacts, s.pacts, "a rules-15 save is left as it is");
+});
+
+test("a save keeps g.lately, the cards the player's other games showed lately, through checkSave and keepMore", () => {
+  const isProvince = (id) => !!P[id], isCountry = (c) => !!NAMES[c];
+  const g = game("l1", { rules: 14, lately: ["harvest", "nonsense", "flood", 3, "harvest"] });
+  const s = keepMore(checkSave(JSON.parse(JSON.stringify(g)), isProvince, isCountry), isProvince, isCountry);
+  assert.deepEqual(s.lately, ["harvest", "flood"]);
+  assert.ok(s.lately.length <= EVENT.lately);
+  const none = keepMore(checkSave(JSON.parse(JSON.stringify(game("l2"))), isProvince, isCountry), isProvince, isCountry);
+  assert.equal(none.lately, undefined, "a game with none has none");
 });

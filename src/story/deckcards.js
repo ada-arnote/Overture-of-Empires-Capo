@@ -3,29 +3,117 @@
 // each plain result told two ways. None of them leads to another card; storylines live in arcs.js.
 import { fitsEra } from "./voice.js";
 
-// ---- the era voice (plan 2.4) ----
-// Cards that belong to an age: one that cannot be told before the papers and the railway (a strike, a run on the
-// banks: "early") or before the machine (a railway, the police, tanks in the square: "new") is left out of older
-// worlds. Every other card is told in any age, read into the era by voice.js (inEra: "the police" become "the
-// watch"), and is left out too when even then it says a word its era forbids. Words and a filter only: which card a
-// world may draw is the draw's to apply (events.js).
+// ---- the era voice (plan 2.4; tagged card by card after the beta-2 cold review) ----
+// Every card names the ages it can be told in. "old": any age, read into the era by voice.js (inEra: "the police"
+// become "the watch"). "early": from the broadsheets on (a strike, a run on the banks). "new": from the machine (a
+// railway, the police). "then": only before the machine (a relic, a tournament, wolves; never in
+// a world of papers). A card is left out too when, read into its era, it still says a word that era forbids. Words and
+// a filter only: which card a world may draw is the draw's to apply (events.js), for a follow-up as for a fresh draw.
 const SINCE = {
-  new: "railway prj-1 prj-2 prj-3 police heatwave vaccine games match gen-3 arms insult leak aff-2 students sec-1 sec-2 sec-3 smugglers prisoner siege-1",
-  early: "strike rivalstrike pan-1 pan-2 pan-3 bank warloan loandue lottery novel observatory orchestra memoirs cholera tariff debtors reform-3 par-2 pre-2 exile bordershots bw-1",
+  new: "railway prj-1 prj-2 prj-3 police heatwave vaccine games match arms insult leak aff-2 students sec-1 sec-2 sec-3 smugglers prisoner siege-1 observatory",
+  early: "strike rivalstrike pan-1 pan-2 pan-3 bank warloan loandue lottery novel orchestra memoirs cholera tariff debtors reform-3 par-2 pre-2 exile bordershots bw-1",
+  old: "weary deserters profiteers mediator refugees spy water overture mine favour portrights summit harvest bumper flood fever customs taxreform road anniversary gold fair census scandal scheme quarrel illness honours wedding succession governor petition martyr strongman prison census2 bridge coinage salt quake fire locusts mine2 rivalry portrait bribe ambassador treatyfair fishing claim hospital medal ceasefireday conscription heir-1 heir-2 heir-3 mole-1 mole-2 mole-3 mole-4 reform-1 reform-2 bw-2 bw-3 bw-4 fam-1 fam-2 fam-3 fam-4 col-1 col-2 col-3 plg-1 plg-2 plg-3 gen-1 gen-2 gen-3 aff-1 aff-3 pre-1 pre-3 par-1 par-3 siege-2",
+  then: "relic tourney comet wolves preacher robber pilgrims charter",
 };
 const SINCE_OF = Object.fromEntries(Object.entries(SINCE).flatMap(([t, ids]) => ids.split(" ").map((id) => [id, t])));
-const RANK = { old: 0, early: 1, new: 2 };
-/** The first age a card can be told in: "old" (any), "early" (from the broadsheets) or "new" (from 1830). */
-export const sinceOf = (id) => SINCE_OF[id] || "old";
+const RANK = { old: 0, then: 0, early: 1, new: 2 };
+/** The age a card is tagged with: "old" (any), "early" (from the broadsheets), "new" (from 1830) or "then" (before the machine only); "" untagged. */
+export const tagOf = (id) => SINCE_OF[id] || "";
+/** The first age a card can be told in: "old" (any, and "then"), "early" or "new". */
+export const sinceOf = (id) => (SINCE_OF[id] === "then" ? "old" : SINCE_OF[id] || "old");
 /** Everything a card can say: its title and short name, its texts, and each choice's label, full words and results. */
 export const cardWords = (c) => [c.title, c.short, ...[].concat(c.text), ...c.choices.flatMap((x) => [x.label, x.full || "", ...[].concat(x.said).flat()])].join(" ");
 const fitted = new Map();
-/** Whether a card can come in a world of this voice: its age has come, and read into the era it says nothing forbidden. */
+/** Whether a card can come in a world of this voice: its age has come (and, for "then", not gone), and read into the era it says nothing forbidden. */
 export function cardFits(c, voice) {
   const key = `${c.id}|${voice.era}|${voice.forbid.length}`;
-  if (!fitted.has(key)) fitted.set(key, RANK[voice.tier] >= RANK[sinceOf(c.id)] && fitsEra(voice, cardWords(c)));
+  if (!fitted.has(key)) fitted.set(key, RANK[voice.tier] >= RANK[sinceOf(c.id)] && (tagOf(c.id) !== "then" || voice.tier === "old") && fitsEra(voice, cardWords(c)));
   return fitted.get(key);
 }
+
+// Kin: cards of one kind rest together for a year (events.js EVENT.kin), so a sickness does not follow a sickness.
+const KINS = ["fever plg-1 cholera illness", "flood water quake", "census census2", "harvest bumper locusts fam-1", "taxreform salt coinage", "refugees deserters", "mine mine2 gold", "relic pilgrims preacher", "scandal bribe customs"];
+/** Each kin card's family: id -> its family's number. */
+export const KIN = new Map(KINS.flatMap((k, i) => k.split(" ").map((id) => [id, i])));
+
+// ---- cards for the ages before the machine (the beta-2 review: a 912 world drew from a modern deck, thinned) ----
+// Only an old world draws them ("then"), so a world of criers and taverns has cards of its own and repeats less.
+export const OLD_CARDS = (C, ch, risk, any) => [
+  C("relic", any, "the relic", "A relic in {prov}", [
+    "Monks in {prov} say they have found the bones of a saint under their chapel floor. Pilgrims are already on the road.",
+    "A shepherd in {prov} has dug up a box of old bones and a ring. The abbot calls it a relic; the bishop is not so sure.",
+    "The brothers of {prov} carry a newly found relic through the market every morning. The crowds grow, and so do the offerings.",
+  ], [
+    ch("Build a shrine", { t: -1, m: 1 }, ["A shrine rises in {prov}, paid for by {me}. The pilgrims bless the name of the crown.", "{me} gives the relic a house of stone. The abbot says a mass for the treasury, which needs one."]),
+    ch("Bring it to {home}", { m: 1, s: -1 }, ["The relic is carried to {home} under guard. {prov} weeps to see it go, and does not forgive it.", "{me} takes the saint's bones to the capital. The monks of {prov} preach against it all winter."]),
+    ch("Call it a fraud", { s: 1, m: -1 }, ["The bishop declares the bones a pig's. The crowds go home, muttering that the crown fears saints.", "The relic is judged false. {prov} is calmer, and the monks are furious."]),
+    ch("Leave it to the monks", {}, ["The relic stays with the monks of {prov}. Their offering box fills, and nobody else's does.", "{me} says nothing of the bones. The pilgrims come and go."], true),
+  ]),
+  C("tourney", (x) => x.t >= 1, "the tournament", "A tournament in {home}", [
+    "The great lords want a tournament in {home} this summer: a week of jousting, feasting and settling old scores with blunted lances.",
+    "Knights from every corner of {me} ask leave to hold a tourney at {home}. Somebody must pay for the stands, the wine and the bandages.",
+    "A tournament has not been held in {home} for ten years. The young knights say they are forgetting how to ride.",
+  ], [
+    ch("Hold a great tourney", { t: -1, m: 1 }, ["A week of jousting at {home} ends with the crown's champion unhorsed and the crowd delighted. It was costly.", "{me} pays for the tourney. The lords talk of nothing else for a year."]),
+    ch("Let the lords pay for it", { t: 1, s: -1 }, ["The lords pay for their tourney and quarrel over the seats. Two of them draw swords at the feast.", "The tourney at {home} is the lords' own. They behave as if the crown were their guest."]),
+    ch("Forbid it", { s: 1, m: -1 }, ["There will be no tourney. The roads are quieter, and the young knights sulk.", "{me} forbids the jousting. The lords call it a crown of clerks."], true),
+  ]),
+  C("comet", any, "the comet", "A comet over {home}", [
+    "A comet hangs over {home} with a tail like a drawn sword. The priests disagree about what it means.",
+    "For a week a bearded star has burned in the night over {me}. The market says it foretells a king's death.",
+    "Shepherds in {prov} saw the comet first. Now all of {me} watches the sky, and waits.",
+  ], [
+    ch("Pay for masses of thanks", { t: -1, s: 1 }, ["The priests call the comet a blessing, and are paid to say so. The people sleep better.", "Masses are sung across {me}. The comet fades, and the fear with it."]),
+    ch("Say it foretells the fall of {rival}", { m: 1, rel: { rival: -1 } }, ["The criers say the comet is {rival}'s doom. {rival} does not find it amusing.", "{me} reads the comet as a curse on {rival}. Its envoys complain, and our people cheer."]),
+    ch("Say nothing", { s: -1 }, ["The crown keeps silent, and the hedge prophets do not. Fear runs through the villages.", "{me} lets the comet speak for itself. It says many things, none of them good."], true),
+  ]),
+  C("wolves", any, "the wolves", "Wolves in {prov}", [
+    "A hard winter has driven the wolves down into the valleys of {prov}. Flocks are lost every night, and a child was taken at the ford.",
+    "The villages of {prov} keep their sheep indoors and their doors barred. The wolves are bold this year.",
+    "Shepherds from {prov} come to {home} with a cart of wolf skins and a plea: they cannot hold the hills alone.",
+  ], [
+    ch("Pay a bounty on wolves", { t: -1, s: 1 }, ["A silver penny for every wolf's head. By spring the hills of {prov} are quiet.", "{me} pays for wolf heads. Some of them, the clerks suspect, are dogs."]),
+    ch("Send the royal hunt", { m: 1, t: -1 }, ["The royal hunt rides into {prov} with horns and banners. The wolves are scattered, and the songs are written.", "The crown's huntsmen clear the valleys of {prov}. The people see their lord ride by, and remember it."]),
+    ch("Let the villages fend for themselves", { s: -1 }, ["The villages of {prov} are left to their own spears. Some do well; some lose their flocks.", "{me} sends nothing. The shepherds of {prov} say the crown cares only for its own deer."], true),
+  ]),
+  C("preacher", any, "the preacher", "A preacher in {prov}", [
+    "A barefoot preacher in {prov} tells the crowds that the crown is cursed and the great lords are thieves. The crowds grow.",
+    "A wandering friar has set up under an oak in {prov}. He preaches against the tithes, and the bishop wants him silenced.",
+    "In the market of {prov}, a preacher burns a tax roll and calls it the devil's book. Nobody stops him.",
+  ], [
+    ch("Arrest him", { m: 1, s: -1 }, ["The preacher is taken to {home} in chains. His followers sing outside the gaol every night.", "{me} silences the preacher of {prov}. His words travel without him."]),
+    ch("Hand him to the bishop", { s: 1, fav: { person: -1 } }, ["The bishop tries the preacher, and the crown keeps clean hands. {person} calls it weakness.", "The Church takes the preacher. {person} would have done it more firmly."]),
+    ch("Hear him out at court", { s: 1, m: -1 }, ["The preacher comes to court, and the crown listens. The lords are scandalised; the people are not.", "{me} hears the preacher's complaints. Some are just. The great lords never forget it."]),
+    ch("Let him preach", { m: -1 }, ["The preacher of {prov} preaches on. More come to hear him every week.", "{me} lets him be. The lords say the crown is afraid of a barefoot man."], true),
+  ]),
+  C("robber", any, "the robber knight", "A robber knight on the {prov} road", [
+    "A knight with a tower above the road to {prov} has begun to take a toll of every cart that passes, and to keep the carts that cannot pay.",
+    "The merchants of {home} will not send goods to {prov} while the robber knight holds the pass. His men wear no colours.",
+    "A landless knight and forty riders have taken an old tower in {prov}. They call it a toll; the merchants call it robbery.",
+  ], [
+    risk("Besiege his tower", 3, { s: 1, m: 1 }, { s: -1, t: -1 }, ["The tower falls in a week, and the knight hangs from his own gate. The road to {prov} is open.", "The siege drags on into the rains. The knight laughs from his walls, and the crown pays for every day."]),
+    ch("Buy him with a fief", { t: -1, s: 1 }, ["The robber knight is given land and a title, and becomes a lord who keeps the road. The honest knights are disgusted.", "{me} buys the knight's loyalty with a manor. He guards the road he robbed."]),
+    ch("Let the merchants pay his toll", { m: -1 }, ["The merchants pay the toll and raise their prices. Everyone knows who is to blame.", "{me} does nothing. The road to {prov} has a new lord, and he is not ours."], true),
+  ]),
+  C("pilgrims", (x) => x.rival, "the pilgrims", "Pilgrims from {rival}", [
+    "A thousand pilgrims from {rival} ask to cross {me} on their way to a holy shrine. They are poor, hungry and many.",
+    "Pilgrims from {rival} fill the roads of {prov}. Some say there are soldiers among them, dressed in grey.",
+    "{rival} asks safe passage for its pilgrims across {me}. It offers nothing for it but thanks.",
+  ], [
+    ch("Toll them at the border", { t: 1, rel: { rival: -1 } }, ["Every pilgrim from {rival} pays a penny at the border. {rival} calls it a sin; the treasury calls it income.", "{me} tolls the pilgrims of {rival}. They pay, and their priests remember."]),
+    ch("Feed them and let them pass", { rel: { rival: 1 }, t: -1 }, ["The pilgrims of {rival} are fed and sheltered across {me}. {rival} sends a letter of thanks.", "Bread and safe roads for {rival}'s pilgrims. It costs, and it is noticed."]),
+    ch("Close the roads", { s: 1, m: -1 }, ["The roads are closed to {rival}'s pilgrims. The towns are calmer; the bishops are not pleased.", "{me} turns the pilgrims back. Some call it prudence, and some call it impiety."], true),
+  ]),
+  C("charter", any, "the town charter", "A charter for {prov}", [
+    "The burghers of {prov} ask for a charter: their own market, their own court, and the right to keep their walls. They offer gold.",
+    "The town of {prov} has outgrown its lord. Its merchants want a royal charter, and the lord wants it refused.",
+    "Guildsmen from {prov} kneel at {home} with a chest of silver and a parchment: a charter, if the crown will sign it.",
+  ], [
+    ch("Sell them the charter", { t: 1, m: -1 }, ["{prov} has its charter, and the crown has its silver. The great lords call it selling the realm by the yard.", "The charter of {prov} is sealed. The burghers ring every bell they own; the lords grumble."]),
+    ch("Grant it freely", { s: 1, t: -1 }, ["{me} grants {prov} its charter for nothing. The town is the crown's friend for a generation.", "The burghers of {prov} keep their silver and their charter. The treasury is the poorer for it."]),
+    ch("Refuse it", { s: -1 }, ["The charter is refused. The burghers of {prov} go home with their silver, and their anger.", "{me} sides with the lord of {prov}. The town shuts its gates to his bailiffs."], true),
+  ]),
+];
 
 export const MORE_CARDS = (C, ch, risk, any) => [
   // ---- home affairs ----
@@ -80,7 +168,7 @@ export const MORE_CARDS = (C, ch, risk, any) => [
     "The bridge in {prov} is gone. Traffic between the two banks now goes forty miles around.",
   ], [
     ch("Rebuild it in stone", { t: -1, m: 1 }, ["A new stone bridge rises in {prov}. It will stand a hundred years.", "{me} rebuilds the bridge in {prov}, larger than before. The engineers are given medals."]),
-    ch("Put up a timber one", { s: 1 }, ["A timber bridge goes up in {prov} within weeks. It creaks, but it carries.", "Soldiers build a wooden bridge in {prov}. Traffic moves again by the end of the month."]),
+    ch("Put up a timber one", { s: 1, t: -1 }, ["A timber bridge goes up in {prov} within weeks. It creaks, but it carries.", "Soldiers build a wooden bridge in {prov}. Traffic moves again by the end of the month."]),
     ch("Run a ferry", { m: -1 }, ["A ferry crosses the river in {prov}. People wait an hour for it and curse the engineers.", "{me} hires a ferry in place of the bridge. The ferryman grows rich."], true),
   ]),
   C("police", (x) => x.s >= 1, "the police pay", "The police want more pay", [
@@ -115,7 +203,7 @@ export const MORE_CARDS = (C, ch, risk, any) => [
     "Fishermen in {prov} cannot cure their catch for the price of salt. They ask for it to be scrapped.",
   ], [
     ch("Abolish it", { t: -1, s: 1 }, ["The salt tax is gone. Fishermen in {prov} drink to {me}.", "{me} ends the salt tax. The treasury feels the hole at once."]),
-    ch("Halve it", { m: 1 }, ["The salt tax is halved. Half the grumbling stops.", "{me} cuts the salt tax by half. Most call it fair."]),
+    ch("Halve it", { m: 1, t: -1 }, ["The salt tax is halved. Half the grumbling stops.", "{me} cuts the salt tax by half. Most call it fair."]),
     ch("Keep it", { s: -1 }, ["The salt tax stays. In {prov}, salt is smuggled in barrels of flour.", "{me} keeps the salt tax. The pamphlets get angrier."], true),
   ]),
   C("debtors", (x) => x.t <= 1, "the creditors", "The creditors call", [
@@ -152,7 +240,7 @@ export const MORE_CARDS = (C, ch, risk, any) => [
     "A professor from {home} has spent an hour lecturing the cabinet about the stars. The point of it all is a telescope.",
   ], [
     ch("Build the telescope", { t: -1, m: 1 }, ["The great telescope is built in {prov}. Its first photographs are printed on every front page.", "{me} pays for the telescope. Scientists from abroad come to see it."]),
-    ch("Ask {ally} to share the cost", { rel: { ally: 1 } }, ["{ally} and {me} build the telescope together. Its astronomers argue in two languages.", "The telescope in {prov} is a joint project with {ally}. The two flags fly over the dome."]),
+    ch("Ask {ally} to share the cost", { rel: { ally: 1 }, m: -1 }, ["{ally} and {me} build the telescope together. Its astronomers argue in two languages.", "The telescope in {prov} is a joint project with {ally}. The two flags fly over the dome."]),
     ch("Not this year", {}, ["The astronomers are told to wait. They go back to their small telescopes.", "{me} has other things to pay for. A sad letter from the university appears in the press."], true),
   ]),
   C("novel", any, "the banned novel", "A novel the censors dislike", [
@@ -162,7 +250,7 @@ export const MORE_CARDS = (C, ch, risk, any) => [
   ], [
     ch("Ban the book", { m: 1, s: -1, fig: "a novelist whose book was banned in {home}" }, ["The novel is banned. Copies sell under the counter at twice the price.", "{fig}'s novel is pulled from the shops. The author gives interviews to foreign papers."]),
     ch("Let it be sold", { s: 1, m: -1 }, ["The novel stays in the shops. Ministers pretend not to have read it.", "{me} lets the book be. Without a ban to excite them, readers soon move on."], true),
-    ch("Invite the author to dinner", { m: 1, fig: "a novelist invited to dine with the government" }, ["{fig} dines with the government and is charming. The next book is kinder.", "The government invites {fig} to dinner. The press is delighted. The censors are not invited."]),
+    ch("Invite the author to dinner", { m: 1, t: -1, fig: "a novelist invited to dine with the government" }, ["{fig} dines with the government and is charming. The next book is kinder.", "The government invites {fig} to dinner. The press is delighted. The censors are not invited."]),
   ]),
   C("vaccine", any, "the vaccine", "A new vaccine", [
     "Doctors in {home} have a vaccine against the fever of the lowlands. They want to give it to every child.",
@@ -171,7 +259,7 @@ export const MORE_CARDS = (C, ch, risk, any) => [
   ], [
     ch("Vaccinate every child", { t: -1, s: 1 }, ["Every child in {me} is vaccinated. The next summer, the fever ward in {prov} is almost empty.", "{me} pays for the vaccine. Queues of parents stretch around the clinics."]),
     ch("Offer it to those who want it", { s: 1, m: -1 }, ["The vaccine is offered freely. Most parents take it; some loudly do not.", "Clinics in {prov} give the vaccine to those who ask. It is a start."]),
-    ch("Sell it abroad", { t: 1 }, ["{me} sells the vaccine to other countries. The laboratory becomes famous, and rich.", "The vaccine goes abroad first, for a good price. At home, people ask why."], true),
+    ch("Sell it abroad", { t: 1, s: -1 }, ["{me} sells the vaccine to other countries. The laboratory becomes famous, and rich.", "The vaccine goes abroad first, for a good price. At home, people ask why."], true),
   ]),
   C("games", (x) => x.t >= 2, "the great games", "{me} could host the games", [
     "{me} is invited to host the next great sporting games. Stadiums would rise in {home}, and so would the bills.",
@@ -228,7 +316,7 @@ export const MORE_CARDS = (C, ch, risk, any) => [
   ], [
     ch("Buy the manuscript", { t: -1, fav: { person: 1 } }, ["The manuscript is bought and locked away. {person} breathes again.", "{me} pays for the memoirs never to appear. {person} is grateful, and in debt."]),
     ch("Let it be published", { m: -1, fav: { person: -1 } }, ["The memoirs come out. {person} reads them at breakfast, and loses their appetite.", "The book is published, and {person} is the talk of {home} for all the wrong reasons."], true),
-    ch("Answer it in public", { m: 1 }, ["The government answers the memoirs point by point. The book is soon forgotten.", "{me} publishes a reply before the book is out. The memoirs fall flat."]),
+    ch("Answer it in public", { m: 1, fav: { person: -1 } }, ["The government answers the memoirs point by point. The book is soon forgotten.", "{me} publishes a reply before the book is out. The memoirs fall flat."]),
   ]),
   C("rivalry", any, "the rivalry at court", "{person} and {person2} compete", [
     "{person} and {person2} both want charge of the same new department. Each has a plan, a budget and friends.",
@@ -245,7 +333,7 @@ export const MORE_CARDS = (C, ch, risk, any) => [
     "{fig}, a painter much admired in {home}, would like to paint the cabinet. The cabinet is flattered.",
   ], [
     ch("Commission {fig}", { t: -1, m: 1, fig: "a painter commissioned by the government" }, ["{fig}'s portrait hangs in the great hall. Visitors stand before it for a long time.", "The portrait by {fig} is unveiled in {home}. Even the critics like it."]),
-    ch("Choose a young painter", { s: 1 }, ["A young painter from {prov} gets the commission. The portrait is bold, and talked about.", "{me} gives the portrait to an unknown. The art schools are thrilled."]),
+    ch("Choose a young painter", { s: 1, m: -1 }, ["A young painter from {prov} gets the commission. The portrait is bold, and talked about.", "{me} gives the portrait to an unknown. The art schools are thrilled."]),
     ch("No portrait", {}, ["The wall in the great hall stays bare. Some call it modest, others mean.", "{me} declines a portrait. There is work to do."], true),
   ]),
   C("bribe", (x) => x.m <= 3, "the bribe", "{person} is offered a bribe", [
@@ -253,8 +341,8 @@ export const MORE_CARDS = (C, ch, risk, any) => [
     "{person} reports that a company wants the harbour contract badly enough to pay for it.",
     "An envelope was left on {person}'s desk. {person} has brought it to you, unopened.",
   ], [
-    ch("Praise them and prosecute", { m: 1, fav: { person: 1 } }, ["The contractor is charged. {person} is praised in public, and pleased.", "{me} makes an example of the contractor and a hero of {person}."]),
-    ch("Return it quietly", { fav: { person: 1 } }, ["The envelope goes back with a cold note. Nobody else hears of it.", "{person} returns the bribe, and the contractor bids honestly next time."], true),
+    ch("Praise them and prosecute", { m: 1, s: -1, fav: { person: 1 } }, ["The contractor is charged. {person} is praised in public, and pleased.", "{me} makes an example of the contractor and a hero of {person}."]),
+    ch("Return it quietly", { fav: { person: 1 }, t: -1 }, ["The envelope goes back with a cold note. Nobody else hears of it.", "{person} returns the bribe, and the contractor bids honestly next time."], true),
     ch("Keep the money for the treasury", { t: 1, m: -1, fav: { person: -1 } }, ["The money goes to the treasury, and the story to the papers. {person} is mortified.", "{me} keeps the bribe for the state. It is legal, barely, and nobody likes it."]),
   ]),
   // ---- diplomacy ----
@@ -264,7 +352,7 @@ export const MORE_CARDS = (C, ch, risk, any) => [
     "Diplomats in {home} are repeating what the ambassador of {rival} said about {me}. It was not kind.",
   ], [
     ch("Expel the ambassador", { m: 1, rel: { rival: -1 } }, ["The ambassador of {rival} is put on the night train home. {rival} is furious.", "{me} expels the envoy of {rival}. The crowds in {home} approve."]),
-    ch("Complain to {rival}", { rel: { rival: 1 } }, ["{rival} recalls its ambassador quietly and sends a gentler one.", "A note to {rival} brings an apology and a new ambassador."]),
+    ch("Complain to {rival}", { rel: { rival: 1 }, m: -1 }, ["{rival} recalls its ambassador quietly and sends a gentler one.", "A note to {rival} brings an apology and a new ambassador."]),
     ch("Ignore it", { m: -1 }, ["The remarks are ignored. The ambassador makes more of them.", "{me} lets the remarks pass. The papers do not."], true),
   ]),
   C("treatyfair", any, "the trade fair", "A trade fair in {ally}", [
@@ -273,7 +361,7 @@ export const MORE_CARDS = (C, ch, risk, any) => [
     "The fair in {ally} is the largest in years. A pavilion for {me} would cost money and earn friends.",
   ], [
     ch("Build a great pavilion", { t: -1, rel: { ally: 1 } }, ["The pavilion of {me} is the talk of the fair. Orders follow.", "Crowds fill the pavilion in {ally}, and the merchants come home with contracts."]),
-    ch("Let the merchants pay", { t: 1 }, ["The merchants build their own pavilion, and keep their own profits.", "A modest pavilion, paid for by the merchants, does modest business."]),
+    ch("Let the merchants pay", { t: 1, s: -1 }, ["The merchants build their own pavilion, and keep their own profits.", "A modest pavilion, paid for by the merchants, does modest business."]),
     ch("Stay away", { rel: { ally: -1 } }, ["{me} has no pavilion at the fair. {ally} notices the empty space.", "The best pavilion goes to someone else. {ally} is cooler for a while."], true),
   ]),
   C("fishing", any, "the fishing grounds", "Boats of {rival} in our waters", [
@@ -320,7 +408,7 @@ export const MORE_CARDS = (C, ch, risk, any) => [
     "Trains of wounded from the war with {foe} arrive in {home} every night.",
   ], [
     ch("Build field hospitals", { t: -1, s: 1 }, ["New hospitals open behind the front. The nurses have beds and bandages again.", "{me} pays for field hospitals. Fewer men die of their wounds."]),
-    ch("Call for volunteers", { m: 1 }, ["Thousands volunteer to nurse the wounded. Their pictures appear in every newspaper.", "The call for nurses is answered across {me}. The hospitals fill with help."]),
+    ch("Call for volunteers", { m: 1, t: -1 }, ["Thousands volunteer to nurse the wounded. Their pictures appear in every newspaper.", "The call for nurses is answered across {me}. The hospitals fill with help."]),
     ch("Make do", { s: -1 }, ["The hospitals make do. The letters from the front grow bitter.", "{me} has no money for hospitals. Families learn what that means."], true),
   ]),
   C("medal", any, "the hero", "A hero of the war", [
@@ -328,8 +416,8 @@ export const MORE_CARDS = (C, ch, risk, any) => [
     "The story of {fig}, who carried six wounded men from the field under fire, is in every paper.",
     "{fig} is the hero of the war with {foe}. The crowds want to see him in {home}.",
   ], [
-    ch("Give him the highest medal", { m: 1, fig: "a hero of the war with {foe}" }, ["{fig} receives the highest medal in {home}. The crowds roar.", "{me} decorates {fig} in front of the whole cabinet. Recruitment doubles."]),
-    ch("Send him on a tour", { s: 1, fig: "a war hero who toured {me}" }, ["{fig} tours the towns of {me}, shaking hands. The war feels nearer, and more bearable.", "{fig} speaks in every town square. People stand a little straighter."]),
+    ch("Give him the highest medal", { m: 1, t: -1, fig: "a hero of the war with {foe}" }, ["{fig} receives the highest medal in {home}. The crowds roar.", "{me} decorates {fig} in front of the whole cabinet. Recruitment doubles."]),
+    ch("Send him on a tour", { s: 1, m: -1, fig: "a war hero who toured {me}" }, ["{fig} tours the towns of {me}, shaking hands. The war feels nearer, and more bearable.", "{fig} speaks in every town square. People stand a little straighter."]),
     ch("Keep him at the front", {}, ["{fig} stays with his men. He says that is where he belongs.", "The hero goes back to the front against {foe}. The papers move on."], true),
   ]),
   C("ceasefireday", any, "the holiday truce", "A truce for the holiday", [
@@ -337,8 +425,8 @@ export const MORE_CARDS = (C, ch, risk, any) => [
     "A message has come across the lines from {foe}: a truce for three days, for the holiday.",
     "Along the front with {foe}, men have stopped shooting for the holiday. The generals want to know what to do.",
   ], [
-    ch("Allow the truce", { s: 1, rel: { foe: 1 } }, ["The guns fall quiet for three days. The soldiers of {me} and {foe} trade bread and tobacco.", "A holiday truce holds along the front. Both sides return to their trenches a little gentler."]),
-    ch("Forbid it", { m: 1 }, ["The truce is forbidden. The guns start again at dawn.", "{me} will not stop the war for a holiday. The generals approve."], true),
+    ch("Allow the truce", { s: 1, m: -1, rel: { foe: 1 } }, ["The guns fall quiet for three days. The soldiers of {me} and {foe} trade bread and tobacco.", "A holiday truce holds along the front. Both sides return to their trenches a little gentler."]),
+    ch("Forbid it", { m: 1, s: -1 }, ["The truce is forbidden. The guns start again at dawn.", "{me} will not stop the war for a holiday. The generals approve."], true),
     risk("Attack during the truce", 3, { m: 1, rel: { foe: -1 } }, { m: -1, rel: { foe: -1 } }, ["The attack takes {foe} by surprise and gains ground.", "The attack during the truce fails, and {me} is called treacherous everywhere."]),
   ]),
   C("conscription", (x) => x.s >= 1, "the draft", "The army needs men", [
