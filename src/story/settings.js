@@ -7,6 +7,7 @@ import { GEN, makeWorld } from "../map/worldgen.js";
 import { SETTINGS } from "../map/worlds.js";
 import { crosses } from "./line.js";
 import { AGE, ageState } from "./score.js";
+import { FANWORLDS } from "./fanworlds.js";
 
 const text = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const whole = (v, lo, hi, d) => (Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : d);
@@ -46,14 +47,17 @@ const settingOf = (v) => (typeof v === "string" ? SETTINGS.find((s) => s.id === 
  * a reference with no version (a new game, a scenario) takes today's.
  */
 export function worldRef(r) {
+  // a fan world (ruling 188): a start set on { map: "<id>" } is played on maps/worlds/<id>/; nothing is made from a seed
+  if (r && typeof r.map === "string") { const f = FANWORLDS[r.map]; return f ? { map: r.map, seed: "fan", gen: 1, where: f.where } : null; }
   const gen = r?.gen === undefined ? GEN : r.gen, s = r && typeof r.seed === "string" && SEED.test(r.seed) && Number.isInteger(gen) && gen >= 1 && gen <= GEN ? settingOf(r.setting) : null;
   return s ? { setting: typeof r.setting === "string" ? s.id : s, seed: r.seed, gen, where: `${s.title}, ${s.where}. Everything in it is invented: no real country, person or event exists there, and nothing from anyone else's fiction` } : null;
 }
-export const worldKey = (r) => (r ? `${typeof r.setting === "string" ? r.setting : JSON.stringify(r.setting)}/${r.seed}${r.gen && r.gen !== 1 ? `/g${r.gen}` : ""}` : "");
+export const worldKey = (r) => (r?.map ? `fan:${r.map}` : r ? `${typeof r.setting === "string" ? r.setting : JSON.stringify(r.setting)}/${r.seed}${r.gen && r.gen !== 1 ? `/g${r.gen}` : ""}` : "");
 
 const made = [];
 /** The world a reference stands for, made once and kept: {key, data (as maps/world.json), might, facts}, or null. */
 export function madeWorld(r) {
+  if (r?.map) return null; // a fan world is a map in maps/worlds/, not one made here
   const ref = worldRef(r), key = worldKey(ref), hit = made.find((m) => m.key === key);
   if (!ref || hit) return hit || null;
   const s = settingOf(ref.setting), data = makeWorld(s, ref.seed, ref.gen), line = (x) => `${x.name} (${x.code})`;

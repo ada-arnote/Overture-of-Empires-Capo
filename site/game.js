@@ -644,7 +644,7 @@ function stepScenario(box) {
     if (kind !== head && (head = kind)) list.append(el("h3", kind)); // presets hook: a heading for each kind of start
     Object.assign(r, { type: "radio", name: "scenario", value: s.id, checked: s.id === draft.scenario });
     r.onchange = () => choose(s.id);
-    t.append(el("b", s.title), el("small", `${s.alt ? "Fiction. " : ""}${s.blurb || ""}${opened ? ` ${cameFrom(s.id)}; starts ${fmtDate(s.start)}.` : ""}${s.credit ? ` ${creditLine(s.credit)}` : ""}`)); // shelf hook: where it came from; import hook: whose work it was
+    t.append(el("b", s.title), ...(s.tag ? [el("span", s.tag, "badge")] : []), el("small", `${s.alt ? "Fiction. " : ""}${s.blurb || ""}${opened ? ` ${cameFrom(s.id)}; starts ${fmtDate(s.start)}.` : ""}${s.credit ? ` ${creditLine(s.credit)}` : ""}`)); // shelf hook: where it came from; import hook: whose work it was
     l.append(r, t);
     if (opened) l.append(button("Remove", () => { shelve(shelf().filter((x) => x.id !== s.id)); if (draft.scenario === s.id) return choose(firstId()); startScreen(); }));
     list.append(l);
@@ -665,7 +665,7 @@ function stepScenario(box) {
   box.append(el("p", "Lead a country, a leader's life or an ordinary one. You decide what to do; the rules decide wars, borders and treaties, and tell each turn in short; an AI, if you connect one, tells it as a story.", "note"), el("h3", "Choose where the story starts"), list, about, openRow);
   // presets hook: a world of our own is made from a seed, and can be made again from another
   const s = scen();
-  if (s.world && !Object.keys(s.owners || {}).length) {
+  if (s.world && !s.world.map && !Object.keys(s.owners || {}).length) {
     const seed = Object.assign(el("input", undefined, "plain"), { type: "text", value: s.world.seed, maxLength: 12 }), r = el("div", undefined, "row"), roll = (v) => choose(s.id, v.toLowerCase().replace(/[^a-z0-9]/g, "") || s.world.seed);
     seed.setAttribute("aria-label", "This world's seed"); seed.onchange = () => roll(seed.value);
     r.append(seed, button("Roll a new world", () => roll(crypto.getRandomValues(new Uint32Array(1))[0].toString(36))));

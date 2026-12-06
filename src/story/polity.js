@@ -83,7 +83,7 @@ export function found(g, geo, c, u, to) {
 /** A line for the prompt: the countries founded in this story, newest first, six named and the rest counted. */
 export function polityLines(g, geo) {
   const all = Object.entries(landsOf(g)).filter(([c]) => geo.holds(c)).sort(([, a], [, b]) => (a.since < b.since ? 1 : -1)), shown = all.slice(0, 6);
-  return all.length ? [`- Countries founded in this story by a rising, real in it, by code: ${shown.map(([c, l]) => `${c} ${l.name} (broke from ${l.from} in ${l.since.slice(0, 4)})`).join("; ")}${all.length > shown.length ? `; and ${all.length - shown.length} more` : ""}`] : [];
+  return all.length ? [`- Countries founded in this story by a rising, real in it, by code: ${shown.map(([c, l]) => `${c} ${l.name} (${l.from ? `broke from ${l.from} in ` : "held from "}${l.since.slice(0, 4)})`).join("; ")}${all.length > shown.length ? `; and ${all.length - shown.length} more` : ""}`] : [];
 }
 
 /** Founded countries from a save or a scenario: a code, a name, a colour, and where and when each began. */

@@ -18,6 +18,7 @@ export const PEOPLE = { sent: 12, held: 40, line: 120, reply: 2 };
 export const THREADS = { open: 6, rest: 12, reply: 2 };
 export const TOMBS = 400;
 import { actsIn, clausesOf, onlyObject } from "./recordcheck.js";
+import { isFan } from "./fanworlds.js";
 export const GONE = ["dead", "retired"];
 const clip = (s, n) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 3).trimEnd()}...` : t; };
 const low = (s) => String(s || "").toLowerCase();
@@ -89,7 +90,7 @@ export const BEYOND = { odds: [[80, 20, 40], [72, 10, 30], [65, 4, 12], [55, 2, 
  * Lives beyond the council, by the record (story rules 13; turn.js calls it). For each new calendar year a turn passes
  * into, from its first day `from` to its last `to` (ten at most), each living person the record holds who is not on
  * the council ages, and may die or retire by the council's odds and its draw (the seed, the name and the year). Only an
- * invented person may die: one the rules made (made: true), or anyone at all in an invented world (g.world). Anyone else
+ * invented person may die: one the rules made (made: true), or anyone at all in an invented world (g.world) or a fan world (ruling 188 (6)). Anyone else
  * may be a real person, and is never killed by rule: where the draw would end their life, they leave office (decision 6).
  * hash(key) is the game's seeded hash (line.js hash32 with the seed). An age is dealt once, as the council's is (34 to
  * 67 when first seen, kept as born), and the draw is hash(key) % 100 + 1. The record's own status is written, so the
@@ -104,7 +105,7 @@ export function livesBeyond(g, from, to, hash) {
       if (gone(p) || council.has(low(p.name))) continue;
       if (!Number.isInteger(p.born)) p.born = y0 - (34 + (hash(`age:${p.name}`) % 34));
       const age = y - p.born, [, die, retire] = BEYOND.odds.find(([at]) => age >= at), roll = (hash(`life:${p.name}:${y}`) % 100) + 1;
-      const invented = p.made === true || !!g.world, role = p.role || "figure of the story", where = p.country || g.player;
+      const invented = p.made === true || !!g.world || isFan(g), role = p.role || "figure of the story", where = p.country || g.player;
       if (roll <= die && invented) {
         Object.assign(p, { status: "dead", role: clip(`the late ${role}`, 40), line: `died in ${y}, aged ${age}`, seen: g.turn });
         out.push({ ok: true, country: where, text: `${p.name}, ${role}: dies, aged ${age}`, fact: ["died", p.name, role] });
