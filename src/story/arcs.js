@@ -13,7 +13,7 @@ export const ARCS = (C, ch, risk, any) => [
   ], [
     ch("Name {person} your heir", { fav: { person: 2, person2: -1 }, s: 1, then: "heir-2", after: 2, mark: { won: "person" } }, ["You name {person} as the one to follow you. {person2} congratulates them in public and says nothing in private.", "{me} has an heir: {person}. The lists in the papers stop, and a quieter count begins."]),
     ch("Name {person2} your heir", { fav: { person: -1, person2: 2 }, s: 1, then: "heir-2", after: 2, mark: { won: "person2" } }, ["You name {person2} as the one to follow you. {person} smiles for the cameras and leaves early.", "The choice falls on {person2}. {person}'s friends begin to meet in the evenings."]),
-    ch("Say you are going nowhere", { m: 1, then: "heir-2", after: 3 }, ["You tell {home} you are going nowhere. The talk goes quiet, and waits.", "{me} is told its leader is in good health and better spirits. The two camps keep counting all the same."], true),
+    ch("Say you are going nowhere", { m: 1, s: -1, then: "heir-2", after: 3 }, ["You tell {home} you are going nowhere. The talk goes quiet, and waits.", "{me} is told its leader is in good health and better spirits. The two camps keep counting all the same."], true),
   ], { arc: "heir" }),
   C("heir-2", any, "the two camps", "Two camps at court", [
     "Ministers in {home} now sit at two tables at every dinner: one around {person}, one around {person2}. Business is slower for it.",
@@ -29,7 +29,7 @@ export const ARCS = (C, ch, risk, any) => [
     "At last the talk of succession has worn itself out. One more decision will close it, and both {person} and {person2} know it.",
     "{home} is tired of the succession. The papers want it over, and so do you.",
   ], [
-    ch("Write the succession into law", { s: 1, m: 1 }, ["The succession is written into law. Whatever happens, {me} knows who will follow.", "A short law settles the succession. The country breathes out."]),
+    ch("Write the succession into law", { s: 1, m: 1, fav: { person: -1, person2: -1 } }, ["The succession is written into law. Whatever happens, {me} knows who will follow.", "A short law settles the succession. The country breathes out."]),
     // rules version 9: the loser of the succession is the one sent abroad, and only when there was a winner
     { ...ch("Send {person2} abroad as an ambassador", { fav: { person2: -1 }, s: 1 }, ["{person2} is offered a fine embassy far from {home}, and takes it with a tight smile.", "{person2}'s camp loses its leader to a post abroad. Its members drift back to work."]), won: "person" },
     ch("Leave it open", { m: -1 }, ["You leave the question open. It will come back, as such questions do.", "Nothing is written down. Both camps take heart from that."], true),
@@ -61,7 +61,7 @@ export const ARCS = (C, ch, risk, any) => [
     "The clerk's line to {rival} is still open. Your officers want to use it once, for something that matters, before it is found out.",
   ], [
     risk("Feed them a false army plan", 3, { m: 1, hit: { rival: { m: -1 } } }, { rel: { rival: -1 }, m: -1, then: "mole-4", after: 1 }, ["{rival} moves its troops to meet an army that never comes, and its generals are laughed at.", "{rival} sees through the lie and arrests {me}'s agents in reply. Its papers call {me} a nest of liars."]),
-    ch("Trade him for your own agents", { rel: { rival: 1 }, then: "mole-4", after: 1 }, ["{me} offers to trade the clerk for its own people held in {rival}. {rival} agrees to meet.", "A quiet exchange is proposed. {rival} says yes through a third country."]),
+    ch("Trade him for your own agents", { rel: { rival: 1 }, m: -1, then: "mole-4", after: 1 }, ["{me} offers to trade the clerk for its own people held in {rival}. {rival} agrees to meet.", "A quiet exchange is proposed. {rival} says yes through a third country."]),
     ch("Close the game quietly", {}, ["The clerk is given a new name and retired to a small town. The affair ends without a word.", "The double game is closed before it can go wrong. Nobody ever writes about it."], true),
   ], { only: true, arc: "mole" }),
   C("mole-4", any, "the exchange on the bridge", "The exchange on the bridge", [
@@ -69,7 +69,7 @@ export const ARCS = (C, ch, risk, any) => [
     "The exchange with {rival} is set for a foggy morning on a river bridge. Cameras are already waiting on both banks.",
     "A car waits at each end of a border bridge. {rival}'s people and yours are about to change places.",
   ], [
-    ch("Go through with it", { s: 1, rel: { rival: 1 } }, ["The exchange goes smoothly. Families embrace on the far bank, and the affair is closed.", "The prisoners walk across the bridge both ways. {me} gets its people home."]),
+    ch("Go through with it", { s: 1, m: -1, rel: { rival: 1 } }, ["The exchange goes smoothly. Families embrace on the far bank, and the affair is closed.", "The prisoners walk across the bridge both ways. {me} gets its people home."]),
     ch("Demand one more name", { m: 1, rel: { rival: -1 } }, ["{me} asks for one more prisoner at the last minute. {rival} gives way, furious.", "The exchange is held up for an hour while {me} bargains. It gets its extra name, and an enemy."]),
     ch("Call it off", { rel: { rival: -1 } }, ["The cars turn back at the bridge. Nobody crosses, and nobody forgets.", "{me} calls off the exchange. Its people stay in {rival}'s cells."], true),
   ], { only: true, arc: "mole" }),
@@ -99,7 +99,7 @@ export const ARCS = (C, ch, risk, any) => [
     "The day of the reform vote has come. Crowds for and against wait outside the assembly in {home}.",
   ], [
     risk("Whip every vote", 3, { m: 1, fav: { person: 1 } }, { m: -1, fav: { person: -1 } }, ["The reform passes by eleven votes. {person} is carried out of the assembly on supporters' shoulders.", "The reform falls by four votes. {person} sits alone on the bench long after the others have gone."]),
-    ch("Offer a compromise on the floor", { s: 1 }, ["A last compromise wins the vote. The reform passes, smaller and safer.", "Half a reform passes with a large majority. The league claims victory too."]),
+    ch("Offer a compromise on the floor", { s: 1, fav: { person: -1 } }, ["A last compromise wins the vote. The reform passes, smaller and safer.", "Half a reform passes with a large majority. The league claims victory too."]),
     ch("Withdraw it", { m: -1, fav: { person: -1 } }, ["The reform is withdrawn on the morning of the vote. The league cheers in the street.", "{me} pulls the reform rather than lose. {person} is left to explain."], true),
   ], { only: true, arc: "reform" }),
 
@@ -198,7 +198,7 @@ export const ARCS = (C, ch, risk, any) => [
   ], [
     ch("Recognise the new committee", { rel: { rival: 1 }, m: -1, then: "col-3", after: 2 }, ["{me} is the first to recognise the new rulers of {rival}. They will not forget who came first.", "The committee in {rival} gets {me}'s recognition. Others follow, slowly."]),
     ch("Back the old government in exile", { rel: { rival: -1 }, m: 1, hit: { rival: { s: -1 } }, then: "col-3", after: 2 }, ["{me} shelters the fallen ministers of {rival} and calls them its rightful government. The chaos there deepens.", "The old rulers of {rival} set up an office in {home}. The new ones call it an act of war."]),
-    ch("Close the border", { s: 1, then: "col-3", after: 2 }, ["{me} closes its border with {rival} until the dust settles.", "Troops line the border with {rival}. Whatever happens there will happen without {me}."], true),
+    ch("Close the border", { s: 1, t: -1, then: "col-3", after: 2 }, ["{me} closes its border with {rival} until the dust settles.", "Troops line the border with {rival}. Whatever happens there will happen without {me}."], true),
   ], { only: true, arc: "collapse" }),
   C("col-3", any, "the plea from across the border", "A plea from across the border", [
     "Towns across the border in {rival} ask {me} to protect them from the chaos. Some of their people speak your language.",
@@ -207,7 +207,7 @@ export const ARCS = (C, ch, risk, any) => [
   ], [
     ch("March in to restore order", { m: 1, war: "rival", cause: "rival" }, ["{me} decides to march into {rival} to restore order. An order of war waits on your desk for the next turn.", "The generals are told to prepare. {rival}'s chaos may become {me}'s land."]),
     ch("Send aid, not soldiers", { t: -1, rel: { rival: 1 }, s: 1 }, ["Trucks of food and medicine cross into {rival}. The border towns are grateful.", "{me} sends aid across the border. No flags go with it."]),
-    ch("Claim the right, and wait", { cause: "rival", m: 1 }, ["{me} says it has the right to protect those towns, and waits to see if it must.", "A claim is made in the papers of {home}. {rival}'s new rulers hear it clearly."]),
+    ch("Claim the right, and wait", { cause: "rival", m: 1, rel: { rival: -1 } }, ["{me} says it has the right to protect those towns, and waits to see if it must.", "A claim is made in the papers of {home}. {rival}'s new rulers hear it clearly."]),
     ch("Turn them away", { m: -1 }, ["The delegation is thanked and sent home. The border towns are left to their fate.", "{me} turns the mayors away. Some of them weep on the train home."], true),
   ], { only: true, arc: "collapse" }),
 
@@ -246,7 +246,7 @@ export const ARCS = (C, ch, risk, any) => [
     "Posters of {person}, your {seat}, have appeared in {home}. Nobody in the government ordered them.",
     "{person}, your {seat}, gave a speech to the cadets that was printed in every paper. It said more about the country than about the army.",
   ], [
-    ch("Give {person} more to do", { fav: { person: 1 }, m: 1, then: "gen-2", after: 2 }, ["{person} is given new duties and a larger staff. Their star rises with yours, for now.", "{me} puts {person}'s popularity to work. They thank you, and their following grows."]),
+    ch("Give {person} more to do", { fav: { person: 1 }, m: 1, s: -1, then: "gen-2", after: 2 }, ["{person} is given new duties and a larger staff. Their star rises with yours, for now.", "{me} puts {person}'s popularity to work. They thank you, and their following grows."]),
     ch("Rein {person} in", { fav: { person: -1 }, then: "gen-2", after: 2 }, ["{person} is told to keep out of politics. They salute and say nothing.", "A quiet word puts {person} back in their place. Their officers notice."]),
     ch("Let it be", { then: "gen-2", after: 3 }, ["You let {person} enjoy the cheers. Most generals never do more than that.", "Nothing is done about the posters. More appear."], true),
   ], { seat: "war", arc: "general" }),
@@ -275,7 +275,7 @@ export const ARCS = (C, ch, risk, any) => [
     "Shares in the big banks of {home} fell sharply this week. {person}, your {seat}, says a panic is close.",
     "Brokers in {home} whisper that one of the old banks is rotten. {person}, your {seat}, has seen its books and is worried.",
   ], [
-    ch("Say the banks are sound", { m: 1, then: "pan-2", after: 1 }, ["The government declares the banks of {me} sound. The exchange steadies, for a day.", "{person} tells the press there is nothing to fear. Some believe it."]),
+    ch("Say the banks are sound", { m: 1, t: -1, then: "pan-2", after: 1 }, ["The government declares the banks of {me} sound. The exchange steadies, for a day.", "{person} tells the press there is nothing to fear. Some believe it."]),
     ch("Inspect the bank quietly", { fav: { person: 1 }, t: -1, then: "pan-2", after: 2 }, ["Inspectors go into the bank by the back door. What they find is not good.", "{person} sends inspectors. The rumours do not stop, but the facts are known."]),
     ch("Say nothing", { then: "pan-2", after: 1 }, ["{me} says nothing about the banks. The rumours do the talking.", "The exchange is left to itself. It does not calm down."], true),
   ], { seat: "treasury", arc: "panic" }),
@@ -333,7 +333,7 @@ export const ARCS = (C, ch, risk, any) => [
     "{fig} claims the right to rule {me} by descent, and {rival} lets them say so from its capital.",
   ], [
     ch("Demand that {rival} expel them", { m: 1, rel: { rival: -1 }, then: "pre-2", after: 2 }, ["{me} demands that {rival} send {fig} away. {rival} replies that it is a free country.", "A sharp note goes to {rival} about {fig}. {rival} files it."]),
-    ch("Laugh at the claim", { s: 1, then: "pre-2", after: 3 }, ["The government of {me} jokes about {fig} in public. Most people laugh with it.", "{fig}'s claim is mocked in {home}. Some still listen."]),
+    ch("Laugh at the claim", { s: 1, m: -1, then: "pre-2", after: 3 }, ["The government of {me} jokes about {fig} in public. Most people laugh with it.", "{fig}'s claim is mocked in {home}. Some still listen."]),
     ch("Ignore them", { then: "pre-2", after: 2 }, ["{me} ignores {fig}. {fig} does not ignore {me}.", "Nobody in {home} mentions {fig}. The proclamations keep coming."], true),
   ], { arc: "pretender" }),
   C("pre-2", any, "the pamphlets", "Pamphlets cross the border", [
@@ -409,9 +409,9 @@ export const ARCS = (C, ch, risk, any) => [
     "Steady again, {ally} sends a delegation to {home} with thanks and an open offer.",
     "{ally} remembers who stood by it. It asks {me} to name a favour.",
   ], [
-    ch("Ask for trade", { t: 1, rel: { ally: 1 } }, ["{ally} opens its markets to {me}. The merchants of {home} are delighted.", "Trade with {ally} grows. The treasury of {me} feels it."]),
-    ch("Ask for its support abroad", { m: 1, rel: { ally: 1 } }, ["{ally} backs {me} in every forum for a year. {me}'s voice carries further.", "{ally} speaks for {me} abroad. Others listen."]),
-    ch("Ask for nothing", { rel: { ally: 1 } }, ["{me} asks for nothing. {ally} is touched, and remembers.", "The favour is left owing. Both capitals know it."], true),
+    ch("Ask for trade", { t: 1, s: -1, rel: { ally: 1 } }, ["{ally} opens its markets to {me}. The merchants of {home} are delighted.", "Trade with {ally} grows. The treasury of {me} feels it."]),
+    ch("Ask for its support abroad", { m: 1, t: -1, rel: { ally: 1 } }, ["{ally} backs {me} in every forum for a year. {me}'s voice carries further.", "{ally} speaks for {me} abroad. Others listen."]),
+    ch("Ask for nothing", { rel: { ally: 1 }, m: -1 }, ["{me} asks for nothing. {ally} is touched, and remembers.", "The favour is left owing. Both capitals know it."], true),
   ], { only: true, arc: "partner" }),
 
   // ---- a great project ----
@@ -438,8 +438,8 @@ export const ARCS = (C, ch, risk, any) => [
     "After years of work, the line from {home} to {prov} is open. Crowds line the track.",
     "The last rail is laid. {prov} is a day from {home} now, instead of a week.",
   ], [
-    ch("Ride the first train", { m: 1, s: 1 }, ["You ride the first train to {prov}. Crowds cheer at every station.", "The first train arrives in {prov} with you on board. People will talk of it for years."]),
-    ch("Let the workers ride first", { s: 1 }, ["The workers who built the line ride the first train. They are cheered louder than any minister.", "The first passengers are the builders. {home} likes that."]),
+    ch("Ride the first train", { m: 1, t: -1 }, ["You ride the first train to {prov}. Crowds cheer at every station.", "The first train arrives in {prov} with you on board. People will talk of it for years."]),
+    ch("Let the workers ride first", { s: 1, m: -1 }, ["The workers who built the line ride the first train. They are cheered louder than any minister.", "The first passengers are the builders. {home} likes that."]),
     ch("Open it without ceremony", {}, ["The line opens with a timetable and no speeches. Trains start running.", "The railway to {prov} opens quietly, and is full from the first day."], true),
   ], { only: true, arc: "project" }),
 
@@ -458,7 +458,7 @@ export const ARCS = (C, ch, risk, any) => [
     "Inside the besieged town, rations are cut again. {foe} sends a message offering to let the weak leave.",
     "{foe} offers safe passage to the women and children of the besieged town. The townspeople ask {home} what to do.",
   ], [
-    ch("Accept the evacuation", { s: 1, rel: { foe: 1 } }, ["The women and children leave the town under a white flag. The men hold on.", "A truce of a day lets the weak leave. Both sides keep their word."]),
+    ch("Accept the evacuation", { s: 1, m: -1, rel: { foe: 1 } }, ["The women and children leave the town under a white flag. The men hold on.", "A truce of a day lets the weak leave. Both sides keep their word."]),
     ch("Tell them to fight on", { m: 1, s: -1 }, ["The town fights on. Its stand becomes a legend in {me}.", "The town refuses every term. Its name is on every lip in {home}."]),
     ch("Let the town decide", { m: -1 }, ["The town decides for itself and surrenders. Its people walk out thin and proud.", "{me} leaves the choice to the town. It gives in, at last."], true),
   ], { only: true, arc: "siege" }),

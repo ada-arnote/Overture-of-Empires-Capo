@@ -16,7 +16,10 @@
 // an answer comes next, with no draw, in the month it is due, once a month has turned; a card with its own chance
 // (a scheme at court) is tried before the rest. Among the cards whose condition holds and whose slots can be filled
 // (a rival, a partner, an enemy, a province, a member of the council), one is drawn from the seed. A card rests
-// fifteen months after it came. The same game and turn always draw the same card.
+// three years after it came (fifteen months before the beta-2 review), its kin (another sickness, another flood) a
+// year, and a card the player's other games have shown lately (g.seen) rests through this game's first three years.
+// Every card comes only in a world whose age can tell it (deckcards.js cardFits), a follow-up as much as a fresh draw.
+// The same game and turn always draw the same card.
 // The answer. The player picks a choice under Actions before the next turn ends; a card left unanswered takes its
 // idle choice. The rules carry it out when that turn ends and the receipt says what it changed:
 //   a step of stability, treasury or mandate (state.js moves each gauge at most a step a turn, as always);
@@ -40,7 +43,7 @@ import { seatsFor } from "./talk.js";
 import { markMade, trimPeople } from "./people.js";
 import { demandAnswer, addMonths } from "./crisis.js";
 // rules version 8: more cards (deckcards.js), more ways to tell the first ones (decktexts.js), storylines (arcs.js)
-import { MORE_CARDS, cardFits } from "./deckcards.js";
+import { KIN, MORE_CARDS, OLD_CARDS, cardFits } from "./deckcards.js";
 import { TEXTS, SAIDS } from "./decktexts.js";
 import { ARCS } from "./arcs.js";
 // story rules 12: the rules' one month count (lane A, war.js)
@@ -48,7 +51,7 @@ import { monthsIn as monthsCrossed } from "./war.js";
 // rules version 9: each choice's full words, naming what it acts on, for receipts, papers, advisers and typed words
 import { FULL } from "./decklabels.js";
 
-export const EVENT = { chance: 50, rest: 15, kept: 60, floor: 1, most: 2 }; // chance: each month; rest: months; most: cards a turn earns
+export const EVENT = { chance: 50, rest: 36, kin: 12, seen: 40, kept: 60, floor: 1, most: 2 }; // chance: each month; rest, kin: months; seen: ids kept from other games; most: cards a turn earns
 // story rules 12: the calendar month a day falls in, counted from year 0, as a number to compare (rests and follow-ups)
 export const monthOf = (iso) => { const [y, m] = String(iso || "").split("-").map(Number); return Number.isInteger(y) && Number.isInteger(m) ? y * 12 + m - 1 : null; };
 /** How many calendar months a turn enters, from its first day (g.date) to its last (to): a week inside one month enters none. The rules' one month count (war.js monthsIn). */
@@ -74,12 +77,12 @@ export const DECK = [
     ch("Look the other way", { m: -1 }, "{me} lets the matter of the deserters lie. Word of it reaches the front.", true),
   ]),
   C("profiteers", (x) => x.t <= 2, "the war profiteers", "War profiteers", "Contractors are growing rich on the war with {foe}, selling boots that fall apart in a month. {person}, your {seat}, has their names.", [
-    ch("Seize their profits", { t: 1, fav: { person: 1 } }, "The profiteers' accounts are seized. The treasury is a little fuller, and {person} is glad to have been heard."),
-    ch("Make an example of one", { m: 1 }, "One contractor stands trial in {home}. The rest suddenly find better leather."),
+    ch("Seize their profits", { t: 1, s: -1, fav: { person: 1 } }, "The profiteers' accounts are seized. The treasury is a little fuller, and {person} is glad to have been heard."),
+    ch("Make an example of one", { m: 1, t: -1 }, "One contractor stands trial in {home}. The rest suddenly find better leather."),
     ch("Let business run", { fav: { person: -1 } }, "{me} leaves the contractors alone. Soldiers write home about their boots.", true),
   ], { seat: "treasury" }),
   C("prisoner", any, "the captured officer", "An officer of {foe} is taken", "A colonel of {foe} is captured near {border}. He is talkative, well connected, and wants to go home.", [
-    ch("Exchange him for our own", { rel: { foe: 1 }, s: 1 }, "{me} exchanges the colonel for forty of its own men. Their families meet them at the station."),
+    ch("Exchange him for our own", { rel: { foe: 1 }, s: 1, m: -1 }, "{me} exchanges the colonel for forty of its own men. Their families meet them at the station."),
     ch("Parade him in {home}", { m: 1, rel: { foe: -1 } }, "The captured colonel is shown to the crowds in {home}. {foe} calls it a disgrace."),
     risk("Question him quietly", 3, { m: 1 }, { rel: { foe: -1 } }, ["The colonel talks. What he says changes the generals' plans.", "The colonel says nothing useful, and {foe} hears how he was treated."]),
   ], { needs: ["border"] }),
@@ -88,7 +91,7 @@ export const DECK = [
     ch("Decline with thanks", { m: 1, rel: { ally: -1 } }, "{me} declines the offer of talks. {ally} is hurt; the generals are not.", true),
   ]),
   C("warloan", (x) => x.t <= 1, "the war loan", "A loan for the war", "Bankers abroad offer {me} a loan to pay for the war with {foe}. The terms are hard and the money is quick.", [
-    ch("Take the loan", { t: 1, then: "loandue" }, "{me} takes the bankers' loan. The army is paid this month, and the interest starts with the next."),
+    ch("Take the loan", { t: 1, m: -1, then: "loandue" }, "{me} takes the bankers' loan. The army is paid this month, and the interest starts with the next."),
     ch("Raise a war tax", { t: 1, s: -1 }, "A war tax is raised across {me}. The money comes in, and so do the complaints."),
     ch("Make do", { m: -1 }, "{me} refuses the loan and makes do. Shortages reach the front.", true),
   ]),
@@ -106,7 +109,7 @@ export const DECK = [
   ], { needs: ["border"] }),
   C("refugees", any, "the refugees", "Refugees at the border", "Thousands of people from {rival} wait at the border near {border}, fleeing a hard winter and harder officials.", [
     ch("Take them in", { t: -1, m: 1, rel: { rival: -1 } }, "{me} opens its border to the people of {rival}. Camps go up near {border}.", false),
-    ch("Close the border", { s: 1, rel: { rival: 1 } }, "{me} closes the border near {border}. {rival} sends quiet thanks; the press is less kind."),
+    ch("Close the border", { s: 1, m: -1, rel: { rival: 1 } }, "{me} closes the border near {border}. {rival} sends quiet thanks; the press is less kind."),
     ch("Send them on", { m: -1 }, "The refugees are fed for a night and sent on. Few are proud of it.", true),
   ], { needs: ["border"] }),
   C("spy", any, "the spy", "A spy is caught", "A clerk at the ministry in {home} has been selling papers to {rival}. The police have him and his notebook.", [
@@ -120,12 +123,12 @@ export const DECK = [
     ch("Let it be", { t: -1 }, "{me} says nothing about the dam. The fields of {border} go dry in August.", true),
   ], { needs: ["border"] }),
   C("overture", any, "the overture", "A quiet overture", "An envoy of {rival} asks to see {person} privately. {rival} wants better terms with {me}, and says so.", [
-    ch("Hear them out", { rel: { rival: 1 }, fav: { person: 1 } }, "{person} hears out the envoy of {rival}. The tone between the two capitals warms."),
+    ch("Hear them out", { rel: { rival: 1 }, fav: { person: 1 }, m: -1 }, "{person} hears out the envoy of {rival}. The tone between the two capitals warms."),
     ch("Rebuff them", { m: 1, rel: { rival: -1 } }, "{me} sends the envoy of {rival} home unheard. The snub plays well with the public.", true),
   ], { seat: "foreign" }),
   C("insult", any, "the insult", "An insult in the press", "A paper in {rival} prints a cartoon of {me} as a beggar at the door. It is reprinted everywhere.", [
     risk("Demand an apology", 3, { m: 1 }, { rel: { rival: -1 }, cause: "rival" }, ["{rival} apologises through gritted teeth. Honour in {me} is satisfied.", "{rival} refuses to apologise and reprints the cartoon. Feelings run high."]),
-    ch("Laugh it off", { rel: { rival: 1 } }, "The government of {me} laughs at the cartoon in public. {rival} looks a little foolish."),
+    ch("Laugh it off", { rel: { rival: 1 }, m: -1 }, "The government of {me} laughs at the cartoon in public. {rival} looks a little foolish."),
     ch("Ignore it", { m: -1 }, "{me} says nothing about the cartoon. Its silence is read as hurt.", true),
   ]),
   C("mine", any, "the border mine", "A seam on the border", "Prospectors find copper at {border}, a few miles from {rival}. Both sides claim the hill.", [
@@ -144,7 +147,7 @@ export const DECK = [
     ch("Let them pass through", {}, "{fig} is given a visa to go elsewhere, and goes.", true),
   ]),
   C("match", any, "the match", "A match against {rival}", "The national side of {me} plays {rival} in {home}. The whole country is watching, and so are the ministers.", [
-    ch("Attend, and shake hands", { rel: { rival: 1 } }, "The government of {me} shakes hands with the ministers of {rival} at the match. The photograph travels well."),
+    ch("Attend, and shake hands", { rel: { rival: 1 }, m: -1 }, "The government of {me} shakes hands with the ministers of {rival} at the match. The photograph travels well."),
     risk("Promise a win", 3, { m: 1 }, { m: -1 }, ["{me} wins the match, as promised. The crowds are in the streets until dawn.", "{me} loses the match, after promising a win. The cartoonists enjoy themselves."]),
     ch("Stay away", {}, "The ministers stay away from the match. Nobody much notices.", true),
   ]),
@@ -160,7 +163,7 @@ export const DECK = [
   ]),
   C("summit", any, "the summit", "A summit with {ally}", "{ally} proposes a summit in its capital, with flags, a dinner, and a speech about friendship.", [
     ch("Go in person", { rel: { ally: 1 }, m: 1, t: -1 }, "The government of {me} goes to {ally} in person. The speeches are long and the pictures are good."),
-    ch("Send {person}", { rel: { ally: 1 }, fav: { person: 1 } }, "{person} goes to {ally} for {me}, and comes back pleased with themselves."),
+    ch("Send {person}", { rel: { ally: 1 }, fav: { person: 1 }, m: -1 }, "{person} goes to {ally} for {me}, and comes back pleased with themselves."),
     ch("Send regrets", { rel: { ally: -1 } }, "{me} sends its regrets to {ally}. The chair stays empty.", true),
   ], { seat: "foreign" }),
 
@@ -171,8 +174,8 @@ export const DECK = [
     ch("Let prices find their level", { s: -1 }, "{me} lets the price of bread rise. There are queues, and then there are fights.", true),
   ]),
   C("bumper", (x) => x.t >= 2, "the good harvest", "A bumper harvest", "The barns of {prov} are full to the roof. Farmers want a good price; townspeople want cheap bread.", [
-    ch("Sell it abroad", { t: 1 }, "{me} sells its surplus grain abroad, at a good price."),
-    ch("Cut the price of bread", { s: 1 }, "Bread is cheap across {me} this winter. People remember who made it so."),
+    ch("Sell it abroad", { t: 1, s: -1 }, "{me} sells its surplus grain abroad, at a good price."),
+    ch("Cut the price of bread", { s: 1, t: -1 }, "Bread is cheap across {me} this winter. People remember who made it so."),
     ch("Store it", {}, "The harvest of {prov} goes into the state stores, against a bad year.", true),
   ]),
   C("strike", (x) => x.t <= 2, "the dock strike", "A strike in {prov}", "The dockers of {prov} have stopped work. Their pay has not kept up with prices, and ships are waiting offshore.", [
@@ -182,7 +185,7 @@ export const DECK = [
   ]),
   C("flood", any, "the floods", "Floods in {prov}", "The river has broken its banks in {prov}. Whole villages are under water.", [
     ch("Send money and engineers", { t: -1, s: 1 }, "{me} sends money and engineers to {prov}. The waters go down; the bridges go up."),
-    ch("Send the army", { m: 1 }, "Soldiers fill sandbags in {prov}. The pictures are good for the government."),
+    ch("Send the army", { m: 1, t: -1 }, "Soldiers fill sandbags in {prov}. The pictures are good for the government."),
     ch("Leave it to the province", { m: -1 }, "{me} leaves the floods to the governor of {prov}. People there will not forget it.", true),
   ]),
   C("fever", any, "the fever", "A fever in {prov}", "A fever is spreading in the towns of {prov}. Doctors want the province closed.", [
@@ -195,7 +198,7 @@ export const DECK = [
   ], { seat: "treasury" }),
   C("taxreform", any, "the tax reform", "A plan to reform taxes", "{person}, your {seat}, brings a plan to tax land and lift the tax on bread. Landowners are already writing letters.", [
     ch("Pass it", { t: 1, s: -1, fav: { person: 1 } }, "The tax reform passes. The landowners fume and the treasury fills."),
-    ch("Pass half of it", { s: 1 }, "{me} lifts the tax on bread and leaves the land alone. Everyone is half pleased."),
+    ch("Pass half of it", { s: 1, t: -1 }, "{me} lifts the tax on bread and leaves the land alone. Everyone is half pleased."),
     ch("Shelve it", { fav: { person: -1 } }, "The plan goes back to {person}'s desk, unread.", true),
   ], { seat: "treasury" }),
   C("road", (x) => x.t >= 2, "the new road", "A road to {prov}", "Engineers propose a new road from {home} to {prov}, across the hills. It would take years and a great deal of money.", [
@@ -205,7 +208,7 @@ export const DECK = [
   ]),
   C("anniversary", (x) => x.s >= 2, "the anniversary", "The founding day", "The founding day of {me} is close. Some want a great parade in {home}; others want a quiet day and the money spent elsewhere.", [
     ch("Hold a great parade", { t: -1, m: 1 }, "The founding day parade fills {home} with flags and brass bands."),
-    ch("Give everyone a day off", { s: 1 }, "{me} marks its founding day with a holiday and nothing more. People go to the seaside."),
+    ch("Give everyone a day off", { s: 1, t: -1 }, "{me} marks its founding day with a holiday and nothing more. People go to the seaside."),
     ch("Carry on as usual", {}, "The founding day passes like any other.", true),
   ]),
   C("students", any, "the student march", "Students march in {home}", "Students march through {home} demanding cheaper rooms and an end to the censors. Their banners are clever and rude.", [
@@ -216,7 +219,7 @@ export const DECK = [
   C("leak", any, "the leaked papers", "A paper prints secrets", "A newspaper in {home} prints letters from {person}'s office. They are embarrassing, not dangerous.", [
     ch("Shut the paper", { m: 1, s: -1 }, "The paper is shut by order. Its staff start another one by Friday."),
     ch("Let it print, and answer", { m: -1, fav: { person: -1 } }, "{me} lets the paper print and answers it in public. {person} feels hung out to dry."),
-    ch("Find the leaker", { fav: { person: 1 } }, "A junior clerk is found and dismissed. {person} is relieved.", true),
+    ch("Find the leaker", { fav: { person: 1 }, s: -1 }, "A junior clerk is found and dismissed. {person} is relieved.", true),
   ]),
   C("bank", (x) => x.t <= 2, "the bank failure", "A bank fails in {home}", "The largest savings bank in {home} has closed its doors. Small savers are queuing in the rain.", [
     ch("Bail it out", { t: -1, s: 1 }, "{me} pays the bank's debts. The savers get their money back."),
@@ -254,7 +257,7 @@ export const DECK = [
     ch("Let them settle it", { m: -1 }, "{person} and {person2} go on quarrelling, in the papers now.", true),
   ]),
   C("illness", any, "the adviser's illness", "{person} falls ill", "{person}, your {seat}, is ill and asks for a month away from the office.", [
-    ch("Give them leave", { fav: { person: 1 } }, "{person} goes to the mountains to rest, and is grateful."),
+    ch("Give them leave", { fav: { person: 1 }, m: -1 }, "{person} goes to the mountains to rest, and is grateful."),
     ch("Keep them at work", { fav: { person: -1 }, m: 1 }, "{person} stays at the desk, coughing through the meetings. The work gets done.", true),
   ]),
   C("honours", (x) => x.happy, "the honours list", "{person} wants an honour", "{person}, your {seat}, has served well, and lets it be known they would like a title.", [
@@ -262,7 +265,7 @@ export const DECK = [
     ch("Refuse it", { fav: { person: -1 } }, "{person} is told that service is its own reward.", true),
   ]),
   C("wedding", any, "the wedding", "A wedding at court", "{person}, your {seat}, plans to marry into a leading family of {rival}. Tongues are wagging in {home}.", [
-    ch("Bless the match", { rel: { rival: 1 }, fav: { person: 1 } }, "{person} marries in {rival}, with the government's blessing. The two capitals send flowers."),
+    ch("Bless the match", { rel: { rival: 1 }, fav: { person: 1 }, m: -1 }, "{person} marries in {rival}, with the government's blessing. The two capitals send flowers."),
     ch("Forbid it", { fav: { person: -1 }, m: 1 }, "{me} makes it clear the marriage would not be welcome. {person} postpones it, bitterly.", true),
   ]),
   C("succession", (x) => x.mode !== "citizen", "the succession question", "Who comes next?", "Talk in {home} turns to who will lead {me} after you. {person}, your {seat}, is the name most often heard.", [
@@ -288,10 +291,10 @@ export const DECK = [
   ]),
   C("strongman", (x) => x.s <= 1, "the strongman", "A general offers order", "General {fig} offers to restore order in {prov} by any means. The troops adore the general.", [
     ch("Give him the task", { s: 1, m: -1, fig: "a general sent to restore order in {prov}" }, "General {fig} is sent to {prov} to restore order, and does."),
-    ch("Refuse the offer", { m: 1 }, "{me} refuses the offer of General {fig}, who returns to barracks smiling.", true),
+    ch("Refuse the offer", { m: 1, s: -1 }, "{me} refuses the offer of General {fig}, who returns to barracks smiling.", true),
   ]),
 ];
-DECK.push(...MORE_CARDS(C, ch, risk, any), ...ARCS(C, ch, risk, any));
+DECK.push(...MORE_CARDS(C, ch, risk, any), ...ARCS(C, ch, risk, any), ...OLD_CARDS(C, ch, risk, any));
 // more ways to tell the first deck's cards and their results (deckmore.js): a card's text becomes a list
 for (const c of DECK) {
   if (TEXTS[c.id]) c.text = [...[].concat(c.text), ...TEXTS[c.id]];
@@ -403,11 +406,15 @@ export function drawCard(g, geo, to) {
   if (g.follow && (g.follow.due !== undefined && now !== null ? g.follow.due <= now : (g.follow.at ?? 0) <= g.turn)) {
     const c = cardOf(g.follow.id), y = { ...x, ...g.follow.x, s: x.s, t: x.t, m: x.m, unrest: x.unrest, turn: x.turn, mode: x.mode };
     const alive = ["foe", "rival", "ally"].every((k) => !g.follow.x[k] || geo.holds(g.follow.x[k])), seats = ["person", "person2"].every((k) => !g.follow.x[k] || g.council?.seats?.[g.follow.x[k]]);
-    if (c && alive && seats && NEEDS.get(c.id).every((k) => filled(y, k)) && offered(c, y).length >= 2) return rest({ card: c, x: y });
+    // the beta-2 review's tanks in 912: a follow-up came with no look at the world's age; now it must fit it too
+    if (c && alive && seats && NEEDS.get(c.id).every((k) => filled(y, k)) && offered(c, y).length >= 2 && cardFits(c, voiceOf(g))) return rest({ card: c, x: y });
     delete g.follow;
   }
-  // a card rests fifteen months (a card kept by an older save, with no month, fifteen turns)
-  const rested = (c) => past.some(([id, t, m]) => id === c.id && (Number.isInteger(m) && now !== null ? now - m < EVENT.rest : g.turn - t < EVENT.rest));
+  // a card rests three years (a card kept by an older save, with no month, as many turns); its kin a year; and one the
+  // player's other games showed lately, through this game's first three years
+  const ago = (t, m, span) => (Number.isInteger(m) && now !== null ? now - m < span : g.turn - t < span);
+  const begun = monthOf(g.opened || g.log?.[0]?.from || ""), early = now !== null && begun !== null && now - begun < EVENT.rest;
+  const rested = (c) => past.some(([id, t, m]) => (id === c.id ? ago(t, m, EVENT.rest) : KIN.get(id) !== undefined && KIN.get(id) === KIN.get(c.id) && ago(t, m, EVENT.kin))) || (early && (g.seen || []).includes(c.id));
   // while a storyline waits for its next card, no card that would begin another is drawn
   const open = DECK.filter((c) => !c.only && !rested(c) && !(g.follow && LEADS.has(c.id)) && fits(c, x, g));
   if (months) for (const c of open.filter((k) => k.push)) if (draw100(g.seed, `${tk}:event:push:${c.id}`) <= c.push) return rest({ card: c, x });
@@ -592,6 +599,17 @@ export function eventLines(g, geo) {
 }
 
 /** Cards from a save: a card that is in the deck, with slots that fit the map; what does not fit is dropped. */
+/**
+ * The cards a player's other games have shown lately, newest first, for a new game's g.seen: so a second game does not
+ * open on the first one's cards. games: the other saves (each with its cards list), newest first. A site hook
+ * (site/game.js, when a game begins) sets it; the rules only read it.
+ */
+export function seenIn(games) {
+  const out = [];
+  for (const s of games || []) for (const c of [...(Array.isArray(s?.cards) ? s.cards : [])].reverse()) if (Array.isArray(c) && cardOf(c[0]) && !out.includes(c[0])) out.push(c[0]);
+  return out.slice(0, EVENT.seen);
+}
+
 export function keepEvents(s, known, isProvince) {
   const DATE = /^\d{4}-\d{2}-\d{2}$/, str = (v) => typeof v === "string";
   const slots = (x) => {
@@ -613,6 +631,7 @@ export function keepEvents(s, known, isProvince) {
     owed: s.owed === 1 ? 1 : undefined,
     queue: s.queue && typeof s.queue === "object" && s.queue.verb === "WAR" && known(s.queue.target) && typeof s.queue.text === "string" ? { text: s.queue.text.slice(0, 120), verb: "WAR", target: s.queue.target, detail: "" } : undefined,
     ...(s.deck === false ? { deck: false } : {}),
+    seen: Array.isArray(s.seen) ? [...new Set(s.seen.filter((id) => typeof id === "string" && cardOf(id)))].slice(0, EVENT.seen) : undefined,
     cards: (Array.isArray(s.cards) ? s.cards : []).filter((c) => Array.isArray(c) && cardOf(c[0]) && Number.isInteger(c[1])).slice(-EVENT.kept).map((c) => (Number.isInteger(c[2]) ? [c[0], c[1], c[2]] : [c[0], c[1]])),
   };
 }

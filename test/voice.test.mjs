@@ -11,7 +11,7 @@ import { cardDebate, cardViews, rulesAsk, rulesCouncil } from "../src/story/live
 import { seatsFor } from "../src/story/talk.js";
 import { rulesChat, rulesScene } from "../src/story/rulestalk.js";
 import { DECK, answerCard, choicesOf } from "../src/story/events.js";
-import { cardFits, sinceOf } from "../src/story/deckcards.js";
+import { cardFits, sinceOf, tagOf } from "../src/story/deckcards.js";
 import { fitsEra, inEra, outOfEra, voiceFor, voiceOf } from "../src/story/voice.js";
 import { nameFor, poolKey, poolOf, soundsOf, theName } from "../src/story/names.js";
 import { FANTASY, madeWorld, staged } from "../src/story/settings.js";
@@ -128,9 +128,12 @@ test("cards carry their age: none older worlds cannot tell, a full deck today, a
     counts[y] = fit.length;
     for (const c of fit) assert.equal(sinceOf(c.id) === "new" && v.tier !== "new", false, `${c.id} in ${y}`);
   }
-  assert.equal(counts["2026"], DECK.length); assert.equal(counts["1914"], DECK.length);
+  // the machine age draws every card but those made for the ages before it (a relic, a tournament: tagged "then")
+  const then = DECK.filter((c) => tagOf(c.id) === "then").length;
+  assert.ok(then >= 8, `${then} cards for the old ages`);
+  assert.equal(counts["2026"], DECK.length - then); assert.equal(counts["1914"], DECK.length - then);
   assert.ok(counts["0912"] >= 70 && counts["0912"] < counts["1604"], JSON.stringify(counts));
-  for (const id of ["railway", "police", "gen-3", "insult", "vaccine"]) assert.ok(!cardFits(DECK.find((c) => c.id === id), voiceFor("0912-01-01")), id);
+  for (const id of ["railway", "police", "prj-1", "insult", "vaccine"]) assert.ok(!cardFits(DECK.find((c) => c.id === id), voiceFor("0912-01-01")), id);
   for (const id of ["strike", "bank", "pan-2"]) { const c = DECK.find((x) => x.id === id); assert.ok(!cardFits(c, voiceFor("0912-01-01")) && cardFits(c, voiceFor("1700-01-01")), id); }
   for (const id of ["harvest", "succession", "bridge"]) assert.ok(cardFits(DECK.find((c) => c.id === id), voiceFor("0912-01-01")), id);
 });
