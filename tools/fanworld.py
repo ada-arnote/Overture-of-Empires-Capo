@@ -90,6 +90,13 @@ def segment(image, hints, raw, cells):
     for k in range(1, sn + 1):
         keep_sea[k] = k in edge or sizes[k - 1] > hints.get("lake", 400)
     sea = keep_sea[sl]
+    # specks of "land" in open water (the sea's lettering, wave marks, dots) go under; islands keep
+    ll, ln = ndimage.label(~sea)
+    lsize = ndimage.sum(np.ones_like(ll), ll, range(1, ln + 1))
+    grey = (a.max(axis=2) - a.min(axis=2)) < 45  # white or black: lettering, not a land's colour
+    gfrac = ndimage.mean(grey, ll, range(1, ln + 1))
+    drop = (lsize < hints.get("islet", 60)) | ((lsize < hints.get("lettering", 3000)) & (gfrac > 0.45))
+    sea = sea | np.isin(ll, np.flatnonzero(drop) + 1)
     lum = a.sum(axis=2) / 3
     dark = (lum < hints.get("dark", 70)) & ~sea  # border lines and lettering's outlines
     # flat colours: each pixel's colour rounded, then joined where neighbours are close
@@ -172,6 +179,9 @@ def segment(image, hints, raw, cells):
     sea_frac = ndimage.zoom(sea.astype(np.float32), (H / h, cells / w), order=1)[:H, :cells]
     small_lab = np.where(sea_frac > 0.5, 0, small_lab)
     rough = ndimage.zoom(ndimage.gaussian_filter(hatched.astype(np.float32), 3), (H / h, cells / w), order=1)[:H, :cells]
+    # what is left too small to read at this size (glyphs of the sea's names, islets) goes under
+    cnt = np.bincount(small_lab.ravel())
+    small_lab = np.where(cnt[small_lab] < hints.get("least", 8), 0, small_lab)
     ids = sorted(set(np.unique(small_lab)) - {0})
     remap = {u: i for i, u in enumerate(ids)}
     out = np.full(small_lab.shape, -1, np.int32)

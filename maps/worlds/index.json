@@ -9,6 +9,15 @@
    "provinces": 145,
    "countries": 74,
    "url": "maps/worlds/hxh/world.json"
+  },
+  {
+   "id": "naruto",
+   "title": "Naruto World",
+   "preset": "Naruto World map by Michael Madero, as used by the Pax Historia preset Naruto: Live Another Life - A Shinobi Story (FUct7ZF1QAoCM8FoDktd) and the Naruto World preset by JustRussianCreator",
+   "author": "Michael Madero",
+   "provinces": 455,
+   "countries": 455,
+   "url": "maps/worlds/naruto/world.json"
   }
  ]
 }
