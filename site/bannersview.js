@@ -38,6 +38,15 @@ export function battleOf(before, e) {
   return { seat: e.seat, was: e.was, from: e.from, to: e.to, a0, d0, a, d, chance0: chanceOf(a0 - 1, d0, how), chance1: throws.length ? throws[throws.length - 1].chance : 0, throws, outcome };
 }
 export const OUTCOME = { taken: "Taken", held: "Held", off: "Broken off" };
+/**
+ * p122: a fight's last throw as dice lying on the table beside the place fought for: model pieces named for the faces the rules
+ * threw (die1 to die6), the attacker's row nearer, the defender's behind. Never thrown again here. pale: the defenders' colour
+ * when nobody held it. They tumble in under the toss key "fight".
+ */
+export function fightDice(e, rgb, pale = [206, 196, 170]) {
+  if (!e?.rolls?.length) return [];
+  return e.rolls[e.rolls.length - 1].flatMap((list, k) => list.map((n, i) => ({ kind: "model", name: `die${n}`, at: e.to, dx: (i - 1) * 0.5 + k * 0.2, dy: 0.95 + k * 0.5, size: 0.8, turn: (i * 5 + k * 3 + n) % 7 * 0.2 - 0.6, rgb: k ? (e.was === NONE ? pale : rgb[e.was]) : rgb[e.seat], toss: "fight" })));
+}
 /** A battle in plain words, for the panel. names: the seats' names; place: the place fought for. */
 export function battleText(bt, names, place) {
   const me = names[bt.seat], them = bt.was === NONE ? "the defenders" : names[bt.was], n = bt.throws.length, la = bt.a0 - bt.a, ld = bt.d0 - bt.d;

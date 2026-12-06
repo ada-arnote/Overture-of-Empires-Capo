@@ -10,6 +10,8 @@ import { $, NAMES, RGB, el, radio, toast } from "./table.js";
 import { skinned } from "./words.js";
 import { hexBoard } from "./hexboard.js";
 import { hexPicture } from "../src/map/hexes.js";
+// p122: the roll as 3D dice on the table (site/glassview.js)
+import { diceShore, rollDice } from "./glassview.js";
 
 /** Our names for the development cards; the Traditional skin says knight, road building, year of plenty, monopoly, victory point card. */
 export const CARD = { knight: "Toll plan", roads: "Works plan", plenty: "Harvest plan", monopoly: "Market plan", point: "Seal" };
@@ -112,6 +114,7 @@ export function cornerTable(ctx) {
     return m.do === "road" ? { kind: "edge", a: w.a, b: w.b, dx: w.mid[0], dy: w.mid[1], rgb, seat: p.seat } : { kind: m.do === "city" ? "town" : "depot", dx: w.mid[0], dy: w.mid[1], rgb, seat: p.seat };
   }
 
+  let shore = -1; // p122: where the roll's dice lie, by the near shore
   function pieces(q) {
     const sh = shapeFor(q), out = [];
     q.land.forEach((l, i) => { if (l && q.good[i] !== DESERT) out.push({ kind: "token", at: i, n: q.num[i], pips: pips(q, i), hot: HOT.includes(q.num[i]), lit: q.lit.includes(i) }); });
@@ -122,11 +125,13 @@ export function cornerTable(ctx) {
     q.road.forEach((s, e) => { if (s === NONE) return; const [i, j] = sh.edges[e].at; out.push({ kind: "edge", at: i, a: at(j), b: at(j + 1), rgb: RGB[s], seat: s }); });
     q.built.forEach((s, c) => { if (s === NONE) return; const [i, k] = sh.corners[c].at, [dx, dy] = at(k); out.push({ kind: q.city[c] ? "town" : "depot", at: i, dx, dy, seat: s, rgb: RGB[s] }); });
     out.push({ kind: "gate", at: q.robber });
+    out.push(...rollDice(q.roll, shore, RGB[q.seat])); // p122: the roll as 3D dice on its own faces (the tilted looks; Flat and the still picture keep the 2D roll)
     return out;
   }
 
   function board(T, stage) {
     const p = T.match.position, b = boardOf(p), sea = b.cells.map((_, i) => !p.land[i]), none = b.cells.map(() => false), picture = hexPicture(b.cells, none, sea), tiles = ctx.tiles;
+    shore = diceShore(b.cells, sea, b.near);
     return hexBoard(T, stage, {
       era: "medieval",
       cells: b.cells, rough: none, sea, picture, terrain: (i) => (sea[i] ? 1 : p.good[i] === DESERT ? 6 : [2, 4, 3, 5, 9][p.good[i]]),

@@ -71,6 +71,22 @@ function follow(b, at, T) {
 }
 
 /**
+ * p122: a ship over the water for a moment, a crossing or a landing: from a to b (points on the board's picture, or cells), putting
+ * out from cell ta's height and coming in at tb's. Only in the tilted looks and with motion on (the setting, the look's own Reduce
+ * motion, the system's wish): otherwise nothing, and the move is shown as it always was. Returns its ms.
+ */
+export function sail(T, a, b, { ta = -1, tb = -1, rgb = null, person = T.human?.() } = {}) {
+  const board = T.board?.moving;
+  if (!board?.sail || document.documentElement.dataset.motion === "reduced" || !moving(T, person)) return 0;
+  return board.sail({ a, b, ta, tb, rgb, ms: Math.round(1100 * pace(person)) });
+}
+/** p122: the model dice under a toss key tumble onto the table on their own faces, unseen until delay; the same rules as sail. */
+function toss(T, b, key, ms, delay = 0) {
+  if (!b?.toss || !b.solid || document.documentElement.dataset.motion === "reduced") return 0;
+  return b.toss(key, { ms: Math.round(ms), delay: Math.round(delay) });
+}
+
+/**
  * Dice thrown on the table: from one place, landing at points beside another. sets: [{ faces, rgb, lose }]; land(set, i) -> point.
  * size: a die's side in pixels; total: the number held under them. Returns the time they take to settle.
  */
@@ -192,7 +208,8 @@ export function bannersDice(T, e, tieBoth) {
   // the strength on each side, counting down, stands in for the board's own counters until the run is over
   layer.add(Object.assign(tally((i) => b.place(i), e.from, { rgb: aRgb, start: a0, steps: aSteps, ms: tail }), { tag: "fight" }));
   layer.add(Object.assign(tally((i) => b.place(i), e.to, { rgb: dRgb, start: d0, steps: dSteps, ms: tail }), { tag: "fight" }));
-  queueMicrotask(() => { b.hold([e.from], tail, ["army"]); b.hold([e.to], e.won ? go + 440 * f : tail, ["army"]); if (b.solid) b.hold([e.to], E + 1000 * f, ["model"]); });
+  queueMicrotask(() => { b.hold([e.from], tail, ["army"]); b.hold([e.to], e.won ? go + 440 * f : tail, ["army"]); });
+  toss(T, b, "fight", 600 * f, E + 700 * f); // p122: as the thrown dice fade, the same faces tumble onto the table beside the fight, in 3D
   run = { to: e.to, go, times, f };
   mark(e.won ? go + 440 * f + rest : tail + rest * 0.6); // a capture holds the game a moment more before a bot moves on (half a second after a person's)
   return true;
@@ -538,6 +555,7 @@ const PLANS = {
         const seen = room(b), v = () => seen, S = clamp(Math.min(seen.w, seen.h) * 0.15, 60, 112), crop = events.find((x) => x.kind === "harvest"), n = crop ? crop.hexes.length : 0;
         wait = throwDice(T, () => ({ x: v().x - v().w * 0.22, y: v().y + v().h * 0.44, r: 40 }), [{ faces: e.dice, rgb: rgbOf(e.seat) }], (_, i) => ({ x: v().x + (i ? 0.64 : -0.64) * S, y: v().y + (i ? 0.1 : -0.06) * S + S * 0.3, r: 50 }),
           { person, size: S, roll: 760, linger: 1350, tag: "roll" });
+        toss(T, b, "roll", Math.max(300, wait)); // p122: the same two faces tumble onto the table by the island's near shore, in 3D, and stay there for the turn
         const sub = e.raid ? say(T.match.position.rule.gate ? "Raid roll: the toll gate moves" : "Raid roll") : n ? `${n} ${n === 1 ? "hex pays" : "hexes pay"}` : "Nothing pays";
         call = [Object.assign(callout(() => ({ x: v().x, y: v().y - S * 1.12 }), { text: String(e.n), sub, red: e.raid, px: S * 0.82, ms: Math.round(1500 * f) }), { tag: "roll" }), Math.max(0, wait - 30)]; // added last, so it reads over the lit hexes
         if (e.raid) { layer.add(raid({ ms: Math.round(1500 * f) }), wait); told.at.raid = wait / 1000; }
