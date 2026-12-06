@@ -465,7 +465,7 @@
 .h-pic.h-icon { display: grid; place-items: center; background: var(--l-raised) }
 .h-pic.h-icon img, .g-banners .h-pic.h-icon img { width: auto; height: 82%; max-width: 82%; aspect-ratio: 1; object-fit: contain; transform: none }
 .h-thumb img[src^="icons/games/"], .l-hero-pic img[src^="icons/games/"] { object-fit: contain; background: var(--l-raised) }
-:is(.h-early, #shelf-games) .g-icon { width: 32px; height: 32px; flex: none; border-radius: calc(var(--l-r) / 2) }
+.h-early .g-icon, #shelf-games .g-icon { width: 32px; height: 32px; flex: none; border-radius: calc(var(--l-r) / 2) }
 .h-early a:has(> .g-icon) { display: inline-flex; align-items: center; gap: var(--l-s2) }
 #shelf-games a:has(> .g-icon) { display: grid; grid-template-columns: 32px 1fr; column-gap: var(--l-s3); align-items: center; align-content: center }
 #shelf-games a:has(> .g-icon) > .g-icon { grid-row: 1 / span 2 }
