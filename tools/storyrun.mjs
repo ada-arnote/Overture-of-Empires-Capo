@@ -57,6 +57,9 @@ export const BARS = {
   // plan 1.2 (story rules 13)
   length: { low: 8, high: 30, said: "the median war lasts 8 to 30 months" },
   land: { low: 30, high: 60, said: "land changes hands in 30 to 60 in 100 wars" },
+  // ruling 180, amended for story rules 15 (owner, 6 December 2026): rivals with a reason press their wars, so land is taken
+  // in war more often; the lasting measure, land kept by the peace, keeps the bar above
+  taken: { low: 30, high: 90, said: "land is taken in war in 30 to 90 in 100 wars (story rules 15 on; 30 to 60 before)" },
   third: { most: 5, said: "a country loses more than a third of its land inside twelve months in at most 5 in 100 wars" },
   // plan 1.3 and 1.5 (story rules 14)
   might: { most: 2, said: "no country ends more than 2 over its table might" },
@@ -360,7 +363,8 @@ export function bars(rows, replays) {
   if (wars) {
     const p = Math.round((100 * moved) / wars), q = Math.round((100 * third) / wars);
     const k = Math.round((100 * rows.reduce((s, r) => s + Math.round(((r.kept || 0) * r.warsAll) / 100), 0)) / wars);
-    out.push(`${p >= BARS.land.low && p <= BARS.land.high ? "pass" : "FAIL"}: ${BARS.land.said}, taken in war (${p} in 100, ${wars} wars)${counts}`);
+    const tk = RULES >= 15 ? BARS.taken : BARS.land;
+    out.push(`${p >= tk.low && p <= tk.high ? "pass" : "FAIL"}: ${RULES >= 15 ? tk.said : `${tk.said}, taken in war`} (${p} in 100, ${wars} wars)${counts}`);
     out.push(`${k >= BARS.land.low && k <= BARS.land.high ? "pass" : "FAIL"}: ${BARS.land.said}, kept by the peace (${k} in 100)${counts}`);
     const held = rows.reduce((s, r) => s + (r.thirdHeld || 0), 0);
     out.push(`${q <= BARS.third.most ? "pass" : "FAIL"}: ${BARS.third.said}, lost for good (${third} times in ${wars} wars, ${q} in 100)${counts}`);
