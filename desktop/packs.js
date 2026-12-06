@@ -18,9 +18,10 @@ export const PACKS_URL = "";
 
 /**
  * The packs this copy offers: an id and a name in plain words, both shipped with the app. The channel tells each one's
- * version and size, from its signed head and manifest. None yet: the first packs are still being made.
+ * version and size, from its signed head and manifest. relief-high: Capo's relief at twice the size (packs/relief-high,
+ * made by tools/relief.py --large), read by site/worldclose.js packRelief.
  */
-export const PACK_LIST = Object.freeze([]);
+export const PACK_LIST = Object.freeze([Object.freeze({ id: "relief-high", name: "Capo's map, large relief" })]);
 
 /** The only kinds of file a pack may hold, with the type each is served as. No code, no pages, no styles, no SVG. */
 export const PACK_TYPES = Object.freeze({

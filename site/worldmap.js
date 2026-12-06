@@ -14,7 +14,8 @@ import { WorldGround } from "../src/map/world.js";
 import { dealCountries, hex, lateMarks, parseColour } from "../src/map/dealmap.js";
 import { frontArcs, frontsOf, leftOf, pressed, teeth } from "../src/map/warmap.js";
 import { areaOf, nameCurve, nameSpot } from "../src/map/countrylabel.js";
-import { boxOf, facts, fetchTowns, layDetail, layWaters, pictureOf, roadsPath, writeAlong } from "./worldclose.js";
+import { boxOf, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } from "./worldclose.js";
+import { bridge } from "./bridge.js";
 import { VERSION } from "./config.js";
 // figures hook
 import { eraOf, figures } from "../src/map/figures.js";
@@ -217,7 +218,12 @@ export function worldMap(canvas, world, o) {
     const coast = world.sides.flatMap((ids, k) => (ids.length === 1 ? [[num.get(ids[0]), world.arcs[k]]] : []));
     lit.ground.load([world.width, world.height], list.map((p) => ({ rings: p.poly })), coast, (world.arcs.length % 97) / 7);
     lit.ground.relief(null); lit.key = ""; lit.ground.lakes(world.lakeRings); lit.dress = null; lit.heights = null; // capomap: lakes; the dressing is made when first needed
-    if (world.relief) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { lit.ground.relief(img); lit.heights = img; redraw(); } }; img.src = world.relief; }
+    lit.fine = 1; // capo-relief: 2 once the desktop pack's relief, twice the size, is on the ground
+    if (world.relief) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { if (lit.fine < 2) lit.ground.relief(img); lit.heights = img; redraw(); } }; img.src = world.relief; }
+    if (world.relief && !world.made && world.width === 4000) { // capo-relief: the real world only; the dressing keeps reading the small picture
+      const w = world, load = ([src, x]) => new Promise((ok, no) => { const img = new Image(); img.onload = () => ok([img, x]); img.onerror = no; img.src = src; });
+      packRelief(bridge).then((k) => k && Promise.all(k.parts.map(load)).then((p) => { if (lit && world === w && lit.ground.reliefParts(p, k.w, k.h)) { lit.fine = 2; redraw(); } })).catch(() => { /* the map's own relief stays */ });
+    }
     lit.ground.cover(null); lit.covers = null; // mapdata hook: what grows, on the real world
     if (world.made) { lit.ground.relief(pictureOf(world.made.relief)); lit.ground.cover(pictureOf(world.made.cover)); } // capomap3: an invented world's heights and cover, made from its own grid
     if (world.cover) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { lit.ground.cover(img); lit.covers = img; redraw(); } }; img.src = world.cover; }
@@ -351,7 +357,7 @@ export function worldMap(canvas, world, o) {
     lit.meshes.cast([x0 - pad, y0 - pad, x1 - x0 + pad * 2, y1 - y0 + pad * 2], rise(), style.sun, k * 1.4);
     // capomap: close in, fine relief takes over where the picture runs out, so the heights stay lit more strongly than before
     const detail = Math.max(0, Math.min(1, (view.s / wide - 3.5) / 5));
-    lit.ground.draw(cam, d, { style, relief: Math.max(0.2 + 0.25 * detail, Math.min(1, (wide * 2.4) / view.s)), detail, octaves: cw < 600 ? 3 : 4, rise: rise(), tint: o.landTint?.(style.map.tint) ?? style.map.tint, lamp: (u) => lit.meshes.lamp(u, true, style.sun) });
+    lit.ground.draw(cam, d, { style, relief: Math.max(0.2 + 0.25 * detail, Math.min(1, (wide * 2.4 * (lit.fine || 1)) / view.s)), detail, octaves: cw < 600 ? 3 : 4, rise: rise(), tint: o.landTint?.(style.map.tint) ?? style.map.tint, lamp: (u) => lit.meshes.lamp(u, true, style.sun) });
     lit.meshes.draw(cam, rise(), style);
   }
 

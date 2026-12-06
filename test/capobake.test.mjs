@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's map re-baked from the phase 3 downloads (docs/plans/phase3-downloads.md): the rivers' names in maps/waters.json,
 // GeoNames' towns in maps/towns.json, and the provinces' label points and date-line boxes in maps/world.json, with every
-// province id, border and line as it was, so saves and scenarios open as before.
+// province id, border and line as it was, so saves and scenarios open as before. And the relief-high pack: ETOPO's heights
+// at 4096 by 3000 for the desktop app.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { inside } from "../src/map/countrylabel.js";
-import { facts, layWaters } from "../site/worldclose.js";
+import { facts, layWaters, packRelief, RELIEF_PACK } from "../site/worldclose.js";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url));
 const earth = JSON.parse(read("maps/world.json")), waters = JSON.parse(read("maps/waters.json")), towns = JSON.parse(read("maps/towns.json")).cities;
@@ -80,4 +81,25 @@ test("towns: Natural Earth's and GeoNames' together, each once, in a province, n
   const credits = read("CREDITS.csv").toString(), notices = read("NOTICES.md").toString();
   assert.match(credits, /^maps\/towns\.json,.*GeoNames.*CC-BY-4\.0/m); assert.match(notices, /maps\/towns\.json[^\n]*GeoNames[^\n]*CC BY 4\.0/);
   for (const f of ["maps/world.json", "maps/waters.json"]) assert.match(credits, new RegExp(`^${f.replace(".", "\\.")},`, "m"));
+});
+
+test("the relief-high pack: two WebP halves making 4096 by 3000, each under the one-file guide, credited; read only in the app, and only once installed", async () => {
+  const size = (b) => [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)]; // a WebP with alpha (VP8X): the canvas's size
+  let across = 0;
+  for (const [f, x] of RELIEF_PACK.parts) {
+    const b = read(`packs/relief-high/${f}`);
+    assert.equal(b.toString("latin1", 8, 16), "WEBPVP8X", f);
+    assert.ok(b.length < 250 * 1000, `${f}: ${b.length} bytes`);
+    assert.equal(x, across); const [w, h] = size(b); assert.equal(h, RELIEF_PACK.h); across += w;
+  }
+  assert.equal(across, RELIEF_PACK.w);
+  assert.deepEqual([RELIEF_PACK.w / 2, RELIEF_PACK.h / 2], [2048, 1500], "twice maps/relief.webp each way");
+  assert.match(read("CREDITS.csv").toString(), /^packs\/relief-high\/relief-west\.webp,.*ETOPO 2022/m);
+  assert.match(read("packs/relief-high/CREDITS.txt").toString(), /ETOPO 2022.*CC0-1\.0/s);
+  assert.equal(await packRelief(undefined), null, "the website: no bridge, no pack");
+  assert.equal(await packRelief({ packs: { status: async () => ({ packs: [] }), url: () => "x" } }), null, "not installed");
+  assert.equal(await packRelief({ packs: { status: async () => { throw new Error("no"); }, url: () => "x" } }), null, "a shell that fails");
+  assert.equal(await packRelief({ packs: { status: async () => ({ packs: [{ id: "relief-high", version: "1.0.0", why: "Pack relief-high is not used: broken." }] }), url: () => "x" } }), null, "refused");
+  const k = await packRelief({ packs: { status: async () => ({ packs: [{ id: "relief-high", version: "1.0.0", why: "" }] }), url: (id, f) => `overture://app/packs/${id}/${f}` } });
+  assert.deepEqual(k, { w: 4096, h: 3000, parts: [["overture://app/packs/relief-high/relief-west.webp", 0], ["overture://app/packs/relief-high/relief-east.webp", 2048]] });
 });

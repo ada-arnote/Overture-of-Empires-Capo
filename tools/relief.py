@@ -2,12 +2,18 @@
 # Bakes Capo's relief from open data, offline. Nothing here ships; only its two small outputs do:
 #   maps/relief.webp   the world's heights on the map's own projection (Miller, as tools/provinces.py), one byte a point:
 #                      96 is the sea's surface, below it the sea floor, above it the land; alpha marks ice (255 none, 128 ice)
+#   packs/relief-high/relief-west.webp and relief-east.webp
+#                      the same at twice the size, 4096 by 3000, in two halves of 2048 by 3000 (each under check.mjs's
+#                      250 kB guide for one file), for the desktop app (an asset pack, desktop/packs.js; never shipped with
+#                      the website): heights averaged to 2 by 4 arc-minutes, the ice taken from maps/relief.webp
 #   maps/waters.json   the larger rivers and lakes as lines and outlines, in the map's own units, with the rivers' names: names
 #                      (the greater first), of (each line's name, an index into names, or -1) and by (each province of
 #                      maps/world.json: the names of the rivers that run through it, the greater first)
 # From: ETOPO 2022, 60 arc-second ice-surface elevation, NOAA NCEI (CC0-1.0, doi:10.25921/fd45-gt74), and
 #       Natural Earth 1:10m glaciated areas, lakes, and rivers with lake centre lines (public domain).
 # python -I tools/relief.py <ETOPO_2022_v1_60s_N90W180_surface.tif> <folder with the three Natural Earth zips>
+#    or: python -I tools/relief.py --large <ETOPO tif>
+#        the large relief alone, for the pack (needs maps/relief.webp for its ice)
 #    or: python -I tools/relief.py --waters <folder with ne_10m_rivers_lake_centerlines.zip>
 #        the rivers alone, with their names, keeping the lakes already in maps/waters.json (no heights or lakes needed)
 # Needs NumPy and Pillow. -I keeps Python from loading anything out of the download folders.
@@ -18,7 +24,9 @@ from PIL import Image, ImageDraw, ImageFilter
 
 WIDTH, HEIGHT = 4000, 2929          # the world file's own size (tools/provinces.py)
 W, H = 2048, 1500                   # the picture
+LW, LH = 4096, 3000                 # the large picture, for the pack
 SEA = 96
+QUALITY = 80                        # the large picture's WebP quality
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
@@ -27,13 +35,17 @@ def miller(lon, lat):
     return (lon + 180) / 360 * WIDTH, (2.3034125 - y) / (2 * math.pi) * WIDTH
 
 
-def heights(tif):
+def heights(tif, W=W, H=H, ky=5, kx=5):
+    """The heights on the map's projection at W by H, as grey about the sea's surface and as metres. The source's
+    arc-minute points are first averaged ky by kx (5 by 5 for the small picture, 2 by 4 for the large)."""
     Image.MAX_IMAGE_PIXELS = None
     im = Image.open(tif)
     full = np.asarray(im, dtype=np.float32)
     rows, cols = full.shape
-    k = cols // 4320
-    small = full[: rows - rows % k, : cols - cols % k].reshape(rows // k, k, cols // k, k).mean(axis=(1, 3))  # 5 arc-minutes
+    if rows * 2 != cols or cols % 4320: sys.exit(f"not ETOPO's 60 arc-second world grid: {cols} by {rows}")
+    full = np.where(np.isfinite(full) & (np.abs(full) < 12000), full, 0)  # no-data and nonsense read as the sea's surface
+    ky, kx = max(1, ky * cols // 21600), max(1, kx * cols // 21600)
+    small = full[: rows - rows % ky, : cols - cols % kx].reshape(rows // ky, ky, cols // kx, kx).mean(axis=(1, 3))
     del full
     sh, sw = small.shape
     ys = (np.arange(H) + 0.5) / H * HEIGHT
@@ -111,6 +123,37 @@ def packed(line):
     return out
 
 
+def large(tif):
+    """The 4096 by 3000 relief for the pack: the same grey as maps/relief.webp, from finer heights, with its ice."""
+    grey, metres = heights(tif, LW, LH, 2, 4)
+    small = Image.open(ROOT / "maps" / "relief.webp").convert("RGBA")
+    ice = np.asarray(small.getchannel("A").resize((LW, LH), Image.BILINEAR), dtype=np.float32)
+    ice = np.where(metres < 0, 255, ice)
+    lum = Image.fromarray(np.clip(np.rint(grey), 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))
+    alpha = Image.fromarray(np.clip(np.rint(ice), 128, 255).astype(np.uint8))
+    out = ROOT / "packs" / "relief-high"
+    out.mkdir(parents=True, exist_ok=True)
+    pic = Image.merge("RGBA", (lum, lum, lum, alpha))
+    for name, x in (("relief-west.webp", 0), ("relief-east.webp", LW // 2)):
+        pic.crop((x, 0, x + LW // 2, LH)).save(out / name, "WEBP", quality=QUALITY, method=6, exact=True)
+        print("packs/relief-high/" + name, (out / name).stat().st_size, "bytes")
+    (out / "CREDITS.txt").write_text(CREDIT, encoding="utf8", newline="")
+
+
+CREDIT = """Capo's map, large relief (the relief-high pack): relief-west.webp and relief-east.webp, side by side 4096 by 3000.
+
+Heights and sea floor: ETOPO 2022, 60 arc-second ice-surface elevation, NOAA National Centers for Environmental
+Information (2022), doi:10.25921/fd45-gt74, https://www.ncei.noaa.gov/products/etopo-global-relief-model.
+Licence: CC0-1.0. NOAA waives any potential copyright and related rights in these data worldwide (Creative Commons
+Zero 1.0 Universal Public Domain Dedication). Not to be used for navigation.
+Ice: Natural Earth 1:10m glaciated areas, version 5 (public domain), as drawn into maps/relief.webp. Made with Natural Earth.
+
+Changes: averaged to 2 by 4 arc-minutes, redrawn on the map's Miller projection, heights squeezed into one byte about the
+sea's surface, blurred a little, cut in two halves and saved as lossy WebP, by tools/relief.py --large of Overture of
+Empires: Capo.
+"""
+
+
 def main(tif, folder):
     grey, metres = heights(tif)
     # ice: Natural Earth's glaciated areas, drawn on the map's projection
@@ -186,8 +229,11 @@ def waters(folder, lakes):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--large":
+        large(sys.argv[2])
+        sys.exit()
     if len(sys.argv) == 3 and sys.argv[1] == "--waters":
         waters(sys.argv[2], json.loads((ROOT / "maps" / "waters.json").read_text(encoding="utf8"))["lakes"])
         sys.exit()
-    if len(sys.argv) != 3: sys.exit("python -I tools/relief.py <ETOPO tif> <folder with the Natural Earth zips>\n   or: python -I tools/relief.py --waters <folder with the rivers zip>")
+    if len(sys.argv) != 3: sys.exit("python -I tools/relief.py <ETOPO tif> <folder with the Natural Earth zips>\n   or: python -I tools/relief.py --large <ETOPO tif>\n   or: python -I tools/relief.py --waters <folder with the rivers zip>")
     main(sys.argv[1], sys.argv[2])
