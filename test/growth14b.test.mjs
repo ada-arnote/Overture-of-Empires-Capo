@@ -31,7 +31,7 @@ test("develop: starts on an invented world, a ledger, a project begun and finish
   assert.deepEqual(l, { coin: 10, running: [], army: 0, fleet: 0, worksStart: 4 });
   // a fort in a border province: 2 coin on the day, 9 months, then "fortified -5" in the attack's sum
   const b = begin(l, "fort", { provinces: 2, id: "P-2", place: "Lublin" }, dev["P-2"], 100);
-  assert.deepEqual([b.ok, b.ledger.coin, b.line], [true, 8, "begins a fort in Lublin: 2 coin, 9 months"]);
+  assert.deepEqual([b.ok, b.ledger.coin, b.line], [true, 8, "begins a fort in Lublin, for 2 coin over 9 months"]);
   assert.match(begin(b.ledger, "works", { provinces: 2, id: "P-1", place: "Warsaw" }, dev["P-1"], 100).why, /1 project already under way/);
   const early = settleProjects(b.ledger, dev, 108);
   assert.deepEqual([early.done, early.ledger.running.length, early.dev], [[], 1, dev], "not yet");

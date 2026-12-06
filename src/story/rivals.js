@@ -127,7 +127,7 @@ export function rivalMoves(g, geo, at) {
     if (x.kind === "war") { if (warred || pick(`war:${c}`, 100) >= rate(g, "war")) continue; warred = true; move(c, "WAR", t, "", { gate: x.gate }); }
     else if (x.kind === "demand") { if (pick(`tribute:${c}`, 100) < rate(g, "tribute") && (t !== me || mayDun(g, c)) && pactAnswer(g, geo, c, t, "tribute").ok) move(c, "TRIBUTE", t); }
     else if (x.kind === "treaty") { const kind = NEXT[treatyOf(g, c, t)?.kind || ""]; if (kind && t !== me && (kind === "trade" || warsOf(g, c).length || warsOf(g, t).length) && treatyAnswer(g, c, t, kind, (y) => strengthOf(g, geo, y)).ok) move(c, "TREATY", t, kind); }
-    else if (x.kind === "build" && x.build) move(c, "BUILD", x.build.id || c, x.build.kind);
+    else if (x.kind === "build" && x.build) move(c, "BUILD", x.build.id || c, x.build.kind, me && !(near.get(me) || []).includes(c) && !atWar(g, me, c) ? { quiet: 1 } : {}); // far from the player: no receipt line
   }
   const grudges = Object.entries(g.rel || {}).filter(([, [rel]]) => rel <= rate(g, "grudge")).map(([k]) => k).sort().flatMap((k) => { const [a, b] = k.split("|"); return [[a, b], [b, a]]; })
     .filter(([c, t]) => c !== me && !temperOf(g, c) && near.get(c)?.includes(t) && !warsOf(g, c).length && !atWar(g, c, t) && !treatyOf(g, c, t) && !pactOf(g, c, t) && !truceUntil(g, c, t) && strengthOf(g, geo, c) - strengthOf(g, geo, t) >= rate(g, "edge"));

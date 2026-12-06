@@ -108,7 +108,7 @@ export function begin(ledger, kind, c, dev = null, now = 0) {
   const r = canBuild(kind, { ...c, coin: ledger.coin, running: ledger.running, army: ledger.army, fleet: ledger.fleet }, dev, now);
   if (!r.ok) return { ok: false, why: r.why, ledger };
   const p = PROJECTS[kind];
-  return { ok: true, why: "", project: r.project, ledger: { ...ledger, coin: ledger.coin - p.coin, running: [...ledger.running, r.project] }, line: `begins ${buildWords(kind, c.place)}: ${p.coin} coin, ${p.months} months` };
+  return { ok: true, why: "", project: r.project, ledger: { ...ledger, coin: ledger.coin - p.coin, running: [...ledger.running, r.project] }, line: `begins ${buildWords(kind, c.place)}, for ${p.coin} coin over ${p.months} months` };
 }
 /**
  * The month's projects: those due by `now` are finished, each raising its track one level (never past the most); a

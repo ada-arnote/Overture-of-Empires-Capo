@@ -53,7 +53,7 @@ test("state: a fort is paid for on the day, stands nine months on, and the work 
   startGrowth(g, geo);
   const r = beginProject(g, geo, "ALB", "fort", "A2");
   assert.ok(r.ok, r.why);
-  assert.equal(r.line.text, "Alba: begins a fort in Brisk: 2 coin, 9 months");
+  assert.equal(r.line.text, "Alba: begins a fort in Brisk, for 2 coin over 9 months");
   assert.equal(g.ledgers.ALB.coin, 8);
   assert.equal(gaugeOf(g, "ALB", "t"), 2, "8 coin is still sound");
   assert.match(beginProject(g, geo, "ALB", "works", "A1").why, /1 project already under way/);
@@ -77,7 +77,7 @@ test("state: a coin spent past a word moves the treasury, and a push to the trea
   startGrowth(g, geo);
   g.ledgers.ALB = { ...g.ledgers.ALB, coin: 9 };
   const r = beginProject(g, geo, "ALB", "army");
-  assert.match(r.line.text, /begins raising the army: 4 coin, 12 months; its treasury falls to strained/);
+  assert.match(r.line.text, /begins raising the army, for 4 coin over 12 months; its treasury falls to strained/);
   assert.equal(gaugeOf(g, "ALB", "t"), 1);
   // a policy that raises taxes pushes the treasury a step: four coin follow it
   settleState(g, [{ gauge: [["ALB", "t", 1, "the policy: raise taxes"]] }], "2027-02-15", geo);
@@ -154,7 +154,7 @@ test("typed: build orders are read before the policies, and begun when the turn 
   takeTyped(g, geo, "Build a fort in Brisk");
   assert.deepEqual(g.build, { kind: "fort", id: "A2", text: "Build a fort in Brisk" });
   const lines = settlePolicy(g, "2027-02-15", geo, g.actions);
-  assert.equal(lines[0].text, "Alba: begins a fort in Brisk: 2 coin, 9 months");
+  assert.equal(lines[0].text, "Alba: begins a fort in Brisk, for 2 coin over 9 months");
   assert.equal(g.build, undefined);
   // the public works policy begins works and pays in coin, not a treasury step
   const h = game();

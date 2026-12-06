@@ -190,7 +190,9 @@ test("120 turns with no AI on the real map, with 8 branches: the save stays well
   }
   assert.equal(g.tree.list.length, MOST);
   const size = JSON.stringify({ state: g, past: [] }).length, app = 2 * 1024 * 1024; // the app's cap on one save (desktop/saves.js)
-  assert.ok(size < app / 4, `the save is ${size} characters`);
+  // story rules 14 keeps every province's works and every country's ledger, and their yearly changes ride in the restore
+  // points: about 550 thousand characters here against 350 before, so the bound is a third of the cap, not a quarter
+  assert.ok(size < app / 3, `the save is ${size} characters`);
   assert.deepEqual(pressure(size), { pc: Math.floor(size * 100 / ROOM.allow), warn: false, step: 0 }, "no warning in the browser either");
   assert.ok(pointsOf(g).length <= RECENT + Math.ceil(g.turn / 5));
 });

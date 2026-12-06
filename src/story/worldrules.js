@@ -86,6 +86,7 @@ export function applyMoves(g, moves, geo, actions, months = 1) {
     // for the turn, is not made (and says nothing: it was never an order)
     if (m.push && verb === "ATTACK" && (spent[c] || (geo.find(m.target) && holderOf(g, geo, geo.find(m.target)) !== m.push[1]))) return;
     const r = ({ WAR: war, PEACE: peace, TREATY: treaty, BREAK: unbind, ATTACK: attack, GIVE: give, PACT: clauseMove, TRIBUTE: clauseMove, CALL: call, POSTURE: posture, BUILD: build })[verb](g, m, geo, { isMe, attacks, months, spent, ...span });
+    if (m.quiet && r.ok && !r.fact) return; // story rules 14: a project by rule far from the player is made without a line
     say(m, r.ok, r.why, r.check, r.fact, r.as);
     if (r.at) receipt[receipt.length - 1].at = r.at;
     if (r.offer) receipt[receipt.length - 1].offer = true; // an offer made to the player: not applied yet, and not a failure (game.js marks it as news)

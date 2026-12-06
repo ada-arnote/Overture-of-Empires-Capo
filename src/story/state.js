@@ -273,13 +273,16 @@ function yearEnd(g, geo, at) {
     const vows = (g.promises || []).filter((p) => p.from === c);
     counts[c] = { land: ids.length, works: worksOf(g.dev, ids), treaties: pairs(g.treaties || []).length, kept: vows.filter((p) => p.status === "kept").length, broken: vows.filter((p) => p.status === "broken").length, won: 0, gauges: ["s", "t", "m"].map((k) => gaugeOf(g, c, k)) };
   }
-  g.years = years; // each country's last sum: the player's with its parts
+  // each country's last sum, the player's with its parts: kept for the player and the tempered countries only, so a
+  // save's restore points do not carry every country's accounts every year
+  g.years = Object.fromEntries(Object.entries(years).filter(([c]) => c === me || g.tempers?.[c]));
   if (!mine) return lines;
   lines.push({ ok: true, country: me, text: `${name(me)}: ${yearWords(mine)}`, year: mine, sum: yearLine(mine) });
   // the standing among nations, and whether the world leans on the player
   const table = yearStanding(counts), r = rankOf(table.table, me), was = g.rank?.lean?.on, before = g.rank?.rank ?? null;
   // the whole table for the screen, with the parts of the player's and the first twelve
-  g.ranked = { year: Number(at.slice(0, 4)) - 1, table: table.table, parts: Object.fromEntries(table.table.filter(([c, , k]) => c === me || k <= 12).map(([c]) => [c, table.parts[c]])) };
+  // the first twenty and the player's row (the whole table is counted; a save keeps only these)
+  g.ranked = { year: Number(at.slice(0, 4)) - 1, table: table.table.filter(([c], i) => i < 20 || c === me), parts: Object.fromEntries(table.table.filter(([c, , k]) => c === me || k <= 12).map(([c]) => [c, table.parts[c]])) };
   if (r) {
     const lean = leaning({ rank: r.rank, land: counts[me].land, landStart: g.tally?.base || counts[me].land });
     g.rank = { year: Number(at.slice(0, 4)) - 1, ...r, was: before, parts: table.parts[me] || [], lean };

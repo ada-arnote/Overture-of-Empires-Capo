@@ -98,7 +98,7 @@ test("BUILD: the player's order begins a project and pays for it; one past the t
   const r = applyMoves(g, ownMoves(g, [], actions, geo), geo, actions);
   const [fort, army] = r.filter((x) => x.verb === "BUILD");
   assert.ok(fort.ok, fort.text);
-  assert.match(fort.text, /^Peru: begins a fort in PER-1: 2 coin, 9 months; its treasury falls to empty$/);
+  assert.match(fort.text, /^Peru: begins a fort in PER-1, for 2 coin over 9 months; its treasury falls to empty$/);
   assert.deepEqual(fort.build, { how: "begin", kind: "fort", id: "PER-1", level: 1, by: "PER", due: monthOf(g.date) + 9 });
   assert.equal(g.ledgers.PER.coin, 3);
   assert.equal(army.ok, false);
