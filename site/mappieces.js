@@ -3,7 +3,8 @@
 // the state the rules already keep (who holds what, might, wars, the people seated in command, missions); nothing here changes a game.
 // A piece: { m: model, at: province id or [x, y], owner: country code, dx, dy (in piece sizes), band: the zoom band it appears at
 // (0 the world, 1 a region, 2 a country), until: the last band it is shown at, sea: it floats, size, turn, pips: strength, rgb,
-// fit: the screen points its province must span before it shows, name and rank: a real city's, for its label }.
+// fit: the screen points its province must span before it shows, name and rank: a real city's, for its label, kind: its
+// region for a sculpted building (4 sand) }. Band 3 is the close band (capo-improve 3.1): the smaller towns.
 import { KINDS } from "../src/story/missions.js";
 import { statusOf } from "../src/story/roster.js";
 import { frontsOf, heldOf } from "../src/map/warmap.js";
@@ -56,6 +57,9 @@ const PIN = { scout: [86, 150, 214], sabotage: [222, 118, 44], rescue: [232, 196
  * stand where the holders meet, with pips for the army weight on that front (g.fronts) where the rules give one.
  */
 export function mapPieces({ world, homes, owner, might, wars = [], player = "", staff = 0, strength = null, g = null, cities = null, holder = null }) {
+  // capomap3: a made world brings its own towns (src/map/worlddetail.js); the real one its smaller towns too, once fetched
+  if (!cities && world.made) cities = world.cities || null;
+  else if (cities && world.towns3?.length) cities = [...cities, ...world.towns3];
   const out = [], rank = [...homes].sort((a, b) => b[1].a - a[1].a), land = new Map(), known = new Map(), pips = (c) => { if (!known.has(c)) known.set(c, Math.max(1, Math.min(10, Math.round((strength || might)(c) || 1)))); return known.get(c); }; // once a country: strength reads the whole map
   for (const p of world.provinces.values()) { const c = owner(p.id); if (!land.has(c)) land.set(c, []); land.get(c).push(p); }
   const seat = new Set(), sat = new Set(), capital = new Map(); // mapdata hook: a country's real capital, its first in the file
@@ -78,7 +82,7 @@ export function mapPieces({ world, homes, owner, might, wars = [], player = "", 
   });
   if (cities) { // mapdata hook: the real cities, by rank: other capitals always, the larger from the region band, the rest close in; a town where no city stands
     const has = new Set(cities.map((t) => t.at));
-    for (const t of cities) if (!sat.has(t)) out.push({ m: "city", at: [t.x, t.y], band: t.rank, size: t.rank > 1 ? 0.45 : 0.55, name: t.name, rank: t.rank });
+    for (const t of cities) if (!sat.has(t)) out.push(t.rank > 2 ? { m: "depot", at: [t.x, t.y], band: 3, size: 0.42, name: t.name, rank: 3, kind: world.provinces.get(t.at)?.terrain === "desert" ? 4 : 0 } : { m: "city", at: [t.x, t.y], band: t.rank, size: t.rank > 1 ? 0.45 : 0.55, name: t.name, rank: t.rank }); // capomap3: the smaller towns close in, as the era's houses
     for (const id of world.provinces.keys()) if (!seat.has(id) && !has.has(id)) out.push({ m: "hamlet", at: id, band: 2, size: 0.6, fit: 70 });
   } else {
   // capomap: great cities from the region band, the rest and towns from the country band, where no capital stands
@@ -87,6 +91,8 @@ export function mapPieces({ world, homes, owner, might, wars = [], player = "", 
   for (const id of more) if (!seat.has(id)) out.push({ m: "city", at: id, band: 2, size: 0.55, fit: 36 });
   for (const id of towns) if (!seat.has(id)) out.push({ m: "hamlet", at: id, band: 2, size: 0.6, fit: 70 }); // fit: shown once its province is that many screen points across
   }
+  // capomap3: forts where a province has built them (story rules 14, g.dev), from the country band, larger by level
+  for (const [id, d] of Object.entries(g?.dev || {})) if (d?.forts > 0 && world.provinces.has(id)) out.push({ m: "fort", at: id, owner: owner(id), dx: -0.75, dy: 0.6, band: 2, size: 0.4 + 0.08 * Math.min(3, d.forts) });
   // a war: blocks face each other across the front, where the holders meet, with guns behind them once you look closer
   let seats = Math.min(7, staff);
   const held = heldOf(g), stand = typeof holder === "function" ? holder : (id) => held.get(id) || owner(id), on = new Map(), weight = new Map();

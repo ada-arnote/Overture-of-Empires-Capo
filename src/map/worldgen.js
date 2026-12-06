@@ -297,5 +297,13 @@ export function makeWorld(recipe, seed, gen = GEN) {
   };
   // world.terrain: {province id: a word from TERRAIN}. Kept beside the map data, not in it (it is not listed with the
   // world's own parts), so a world's file shape and fingerprint are what saved games expect
-  return Object.defineProperty(world, "terrain", { value: Object.fromEntries(ids.map((id, p) => [id, terrain[p]])) });
+  Object.defineProperty(world, "terrain", { value: Object.fromEntries(ids.map((id, p) => [id, terrain[p]])) });
+  // world.grid: what the generator worked the world out on, for the map's detail (src/map/worlddetail.js): the cells, which
+  // province each is (-1 the sea), their height and wetness (0 to 255, the same noise the terrain words are ranked by), the
+  // terrain and culture of each province by its place in world.provinces, and a namer in the world's own sounds. Not part of
+  // the map data either, so nothing a save or a fingerprint reads changes; the detail is looks only.
+  const high = new Uint8Array(N), wet = new Uint8Array(N);
+  for (let i = 0; i < N; i++) { const x = i % W, y = (i - x) / W; high[i] = Math.floor((3 * soft(x, y, 28, salt) + 2 * soft(x, y, 13, salt + 1) + 2 * soft(x, y, 6, salt + 2)) / 7); wet[i] = Math.floor((2 * soft(x, y, 34, salt + 40) + soft(x, y, 11, salt + 41)) / 3); }
+  const grid = { W, H, CELL, of, high, wet, gen, seed: String(seed), terrain, culture: provinces.map((_, p) => cultures[realms[owner[p]].culture]), names: () => namer(dice(`${seed}/places`), gen) };
+  return Object.defineProperty(world, "grid", { value: grid });
 }

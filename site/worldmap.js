@@ -13,7 +13,8 @@ import { STYLE_KEY, wear } from "../src/map/style.js";
 import { WorldGround } from "../src/map/world.js";
 import { dealCountries, hex, lateMarks, parseColour } from "../src/map/dealmap.js";
 import { frontArcs, frontsOf, leftOf, pressed, teeth } from "../src/map/warmap.js";
-import { areaOf, nameSpot } from "../src/map/countrylabel.js";
+import { areaOf, nameCurve, nameSpot } from "../src/map/countrylabel.js";
+import { facts, fetchTowns, layDetail, pictureOf, roadsPath, writeAlong } from "./worldclose.js";
 import { VERSION } from "./config.js";
 // figures hook
 import { eraOf, figures } from "../src/map/figures.js";
@@ -29,6 +30,7 @@ export async function loadWorld(url, disputesUrl = "") {
   // the real world brings its relief (heights baked from open data, a picture) and its rivers and lakes; without them the map still works
   world.relief = url.replace(/[^/]+$/, "relief.webp");
   world.cover = url.replace(/[^/]+$/, "cover.webp"); // mapdata hook: what grows on the land, and the real cities (tools/mapdata.py)
+  world.townsUrl = url.replace(/[^/]+$/, "towns.json"); // capomap3: the smaller towns, fetched when the map first comes that close
   const near = (name) => fetch(url.replace(/[^/]+$/, name)).then((r) => (r.ok ? r.json() : null)).catch(() => null), [waters, towns] = await Promise.all([near("waters.json"), near("cities.json")]);
   if (towns) world.cities = towns.cities.map(([name, x, y, rank, at]) => ({ name, x: x / 10, y: y / 10, rank, at })); // mapdata hook
   if (waters) {
@@ -82,6 +84,7 @@ export function unpackWorld(w, disputes = { areas: [] }) {
     return { ...a, path, box: [x0, y0, x1, y1] };
   });
   const world = { width: w.width, height: w.height, view: w.view, countries: w.countries, source: w.source, provinces: byId, lines, arcs, sides, neighbours, across, straits, coast, disputes: areas, relief: w.relief };
+  if (w.grid) layDetail(w, world); // capomap3: an invented world's own relief, cover, rivers and towns (generator version 2 on)
   dealWorld(world);
   return world;
 }
@@ -162,7 +165,7 @@ export function ownerColour(code) {
 export function worldMap(canvas, world, o) {
   const ctx = canvas.getContext("2d"), probe = document.createElement("canvas").getContext("2d");
   const base = document.createElement("canvas"), bctx = base.getContext("2d");
-  const WARM = 30, view = { x: 0, y: 0, s: 1 }, touches = new Map(), FLAT = "capo-map-flat", read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const WARM = 30, CLOSE = 16, view = { x: 0, y: 0, s: 1 }, touches = new Map(), FLAT = "capo-map-flat", read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   let queued = false, moved = 0, last = null, pinch = null, drawn = null, settle = 0, layers = null, signature = "", later = 0, wide = 1, lit = null, timed = [], pieces = null, ratio = devicePixelRatio || 1, tries = 0, retry = 0, held = false;
   const dealFor = (w) => (o.fixed ? dealWorld(w, o.fixed() || {}, o.owner) : w.dealt || dealWorld(w));
   dealt = dealFor(world);
@@ -215,6 +218,7 @@ export function worldMap(canvas, world, o) {
     lit.ground.relief(null); lit.key = ""; lit.ground.lakes(world.lakeRings); lit.dress = null; lit.heights = null; // capomap: lakes; the dressing is made when first needed
     if (world.relief) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { lit.ground.relief(img); lit.heights = img; redraw(); } }; img.src = world.relief; }
     lit.ground.cover(null); lit.covers = null; // mapdata hook: what grows, on the real world
+    if (world.made) { lit.ground.relief(pictureOf(world.made.relief)); lit.ground.cover(pictureOf(world.made.cover)); } // capomap3: an invented world's heights and cover, made from its own grid
     if (world.cover) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { lit.ground.cover(img); lit.covers = img; redraw(); } }; img.src = world.cover; }
   }
   /** A colour as three numbers, whatever way it was written. */
@@ -226,8 +230,8 @@ export function worldMap(canvas, world, o) {
   /** How far the land stands above the sea, in the world's own units: about six screen points, never a cliff. */
   const rise = (s = view.s) => (lit ? Math.min(2.4, 6 / s) : 0);
   const tilt = (s = view.s) => (lit ? Math.max(0, Math.min(1, (s / wide - 1.25) / 3.2)) * 0.62 : 0);
-  /** 0 the world, 1 a region, 2 a country: what is drawn and named depends on it. */
-  const band = (s = view.s) => (s < wide * 2.2 ? 0 : s < wide * 6.5 ? 1 : 2);
+  /** 0 the world, 1 a region, 2 a country, 3 a province (the close band): what is drawn and named depends on it. */
+  const band = (s = view.s) => (s < wide * 2.2 ? 0 : s < wide * 6.5 ? 1 : s < wide * CLOSE ? 2 : 3);
   // The page's own lines lie on the land's top; the camera has no vanishing point here, so one plain transform places them.
   const frame = (v, d) => { const t = tilt(v.s), ct = Math.cos(t), my = canvas.clientHeight / 2; return [d * v.s, d * v.s * ct, -v.x * v.s * d, d * (my - (v.y * v.s + my) * ct - rise(v.s) * v.s * Math.sin(t))]; };
   const lay = (c, v, d) => { const [a, e, x, y] = frame(v, d); c.setTransform(a, 0, 0, e, x, y); };
@@ -285,7 +289,7 @@ export function worldMap(canvas, world, o) {
     // where each country's name goes: the middle of its largest body joined by land
     const spots = new Map(), lands = new Map();
     for (const [id, who] of owners) { if (!lands.has(who)) lands.set(who, []); lands.get(who).push(id); }
-    for (const [who, ids] of lands) spots.set(who, nameSpot(ids, (id) => world.neighbours.get(id), (id) => world.provinces.get(id)));
+    for (const [who, ids] of lands) { const at = nameSpot(ids, (id) => world.neighbours.get(id), (id) => world.provinces.get(id)); spots.set(who, at && { ...at, curve: nameCurve(at, (id) => world.provinces.get(id)) }); } // capomap3: and the curve its name follows
     layers = { owners, holders, fills, held, inner, outer, coast, mine, fronts, ally, dots: marked.size ? dotsPath : null, spots };
     if (lit) litColours(true);
   }
@@ -307,16 +311,17 @@ export function worldMap(canvas, world, o) {
       if (p.fit) { const r = world.provinces.get(p.at)?.box; if (!r || Math.max(r[2] - r[0], r[3] - r[1]) * view.s < p.fit) continue; } // capomap: a town waits until its province is large enough to hold it
       const q = Array.isArray(p.at) ? p.at : world.provinces.get(p.at)?.label;
       if (!q || q[0] < box[0] - pad || q[0] > box[2] + pad || q[1] < box[1] - pad || q[1] > box[3] + pad) continue; // capomap: only what is in view
-      const one = { m: lit.fig.pick(p.m, 0, style, true), x: q[0] + (p.dx || 0) * k, y: q[1] + (p.dy || 0) * k, z: p.sea ? 0 : 1, s: k * (p.size || 1) * style.scale, t: p.turn || 0, rgb: p.owner ? rgbOf(o.colour?.(p.owner) || ownerColour(p.owner)) : p.rgb || null };
+      const one = { m: lit.fig.pick(p.m, p.kind || 0, style, true), x: q[0] + (p.dx || 0) * k, y: q[1] + (p.dy || 0) * k, z: p.sea ? 0 : 1, s: k * (p.size || 1) * style.scale, t: p.turn || 0, rgb: p.owner ? rgbOf(o.colour?.(p.owner) || ownerColour(p.owner)) : p.rgb || null };
       list.push(one);
       if (p.pips && b > 0) list.push({ ...one, m: `${p.sea ? "f" : ""}pips${p.pips}`, rgb: null }); // capomap: strength pips, from the region band
     }
     // capomap: the land's dressing, close in: forest, hills, peaks, dunes, marsh, grass and ice, from the province's terrain or the real heights
-    if (b === 2) {
+    if (b === 3) fetchTowns(world, () => { pieces = null; drawn = null; redraw(); }); // capomap3: the smaller towns, once
+    if (b >= 2) {
       if (!lit.dress) lit.dress = new Dressing(world);
       if (lit.heights && !lit.dress.heights) lit.dress.relief(heightsOf(lit.heights));
       if (lit.covers && !lit.dress.covers) lit.dress.cover(coverOf(lit.covers)); // mapdata hook
-      list.push(...lit.dress.stand([box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad], view.s, k, phone ? 260 : 520, phone ? 66 : 76, style.models || {}));
+      list.push(...lit.dress.stand([box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad], view.s, k, b === 3 ? (phone ? 360 : 900) : phone ? 260 : 520, phone ? 66 : b === 3 ? 58 : 76, style.models || {})); // capomap3: denser close in
     }
     lit.meshes.set(list);
     return k;
@@ -373,6 +378,8 @@ export function worldMap(canvas, world, o) {
       c.strokeStyle = lit ? "rgba(62,104,128,.9)" : "rgba(22,36,43,.9)"; c.lineJoin = "round"; c.lineCap = "round";
       world.rivers.forEach((path, rank) => { if (rank <= near + (s > wide * 1.4 ? 1 : 0)) { c.lineWidth = Math.max(0.5, 1.9 - rank * 0.45) / s; c.stroke(path); } });
     }
+    // capomap3: roads between towns, close in (a made world shows its few from the country band)
+    if (lit && near >= (world.made ? 2 : 3)) { c.setLineDash([3 / s, 2 / s]); c.strokeStyle = "rgba(78,52,28,.72)"; c.lineWidth = 1.5 / s; c.stroke(roadsPath(world)); c.setLineDash([]); }
     // province lines faint, lines between owners stronger, the coast dark
     c.lineJoin = "round"; c.lineCap = "round";
     if (lit ? near > 0 : s > 0.6) { c.strokeStyle = lit ? "rgba(30,24,18,.3)" : "rgba(255,244,214,.16)"; c.lineWidth = 0.8 / s; c.stroke(layers.inner); } // province hairlines come with the zoom
@@ -479,8 +486,10 @@ export function worldMap(canvas, world, o) {
   }
 
   // country names when far out, province names when close in; nothing printed over anything else
+  let lctx = null, ltaken = [];
   function labels(ctx, cw, ch, owners) {
     const d = ratio, s = view.s, taken = [], near = band(), chosen = o.picked?.();
+    lctx = ctx; ltaken = taken;
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
     const put = (text, mx, my, px, weight, sure, lift = 0) => {
@@ -500,7 +509,13 @@ export function worldMap(canvas, world, o) {
     let left = near ? 400 : 30; // the whole world names its thirty largest countries at most
     const said = new Map(), once = (text, mx, my, ...a) => { const [x, y] = spot(mx, my), was = said.get(text) || []; if (was.some(([u, v]) => Math.hypot(u - x, v - y) < 160) || !put(text, mx, my, ...a)) return false; said.set(text, [...was, [x, y]]); return true; }; // mapdata hook: a name is not printed twice side by side
     // a country's name, straight, in the middle of its largest body joined by land (capo-improve 3.1 A): Russia over Siberia
-    for (const [who, { area: a, at: q }] of [...layers.spots].filter(([, v]) => v).sort((m, n) => n[1].area - m[1].area || (m[0] < n[0] ? -1 : 1))) if (left > 0 && a * s * s > (near ? 700 : 1500) && once(o.name?.(who) || world.countries[who] || who, q[0], q[1], near > 1 ? 14 : 12, 600)) left--;
+    // capomap3: written along a gentle curve through its land when the land is long enough on the screen to carry it, sized to it
+    for (const [who, { area: a, at: q, curve }] of [...layers.spots].filter(([, v]) => v).sort((m, n) => n[1].area - m[1].area || (m[0] < n[0] ? -1 : 1))) {
+      if (left <= 0 || a * s * s <= (near ? 700 : 1500)) continue;
+      const text = o.name?.(who) || world.countries[who] || who;
+      if (curve && near < 3 && curved(text, curve, cw, ch)) { left--; continue; }
+      if (once(text, q[0], q[1], near > 1 ? 14 : 12, 600)) left--;
+    }
     // mapdata hook: the real cities that stand are named under them, capitals and the larger first, the rest after the provinces
     const towns = lit && near > 0 ? (pieces ||= o.pieces?.() || []).filter((p) => p.name && (p.band || 0) <= near && (p.until ?? 9) >= near) : [], town = (p) => once(p.name, p.at[0], p.at[1], p.rank > 1 ? 10 : 11, p.rank > 1 ? "italic 500" : "italic 600", false, -11);
     for (const p of towns) if (p.rank < 2) town(p);
@@ -509,6 +524,21 @@ export function worldMap(canvas, world, o) {
       for (const p of world.provinces.values()) { const [x0, y0, x1, y1] = p.box; if ((x1 - x0) * s > least && (y1 - y0) * s > 14) once(p.name, p.label[0], p.label[1], 11, 500, false, lit ? 13 : 0); } // capomap: above the town that stands there
     }
     for (const p of towns) if (p.rank > 1) town(p); // mapdata hook
+    // capomap3: a made world's great rivers named along their course, from the country band
+    if (near > 1 && world.riverLines) for (const r of world.riverLines) {
+      const pts = r.pts.map(([x, y]) => spot(x, y)), len = pts.reduce((n, q, i) => (i ? n + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0), 0);
+      if (len < 90 || pts.every(([x, y]) => x < 0 || y < 0 || x > cw || y > ch)) continue;
+      const mid = pts.length >> 1, part = pts.slice(Math.max(0, mid - 4), mid + 5);
+      writeAlong(ctx, r.name, part, 11, 500, taken, { fill: "#cfe6f2", ink: "rgba(12,30,40,.8)", italic: true, spacing: 0.3 });
+    }
+  }
+  /** capomap3: a country's name along its curve, its size by the length of its land on the screen; false where it will not fit. */
+  function curved(text, curve, cw, ch) {
+    const pts = curve.path.map(([x, y]) => spot(x, y)), len = Math.hypot(pts[16][0] - pts[0][0], pts[16][1] - pts[0][1]);
+    if (pts.every(([x, y]) => x < -40 || y < -20 || x > cw + 40 || y > ch + 20)) return false;
+    const px = Math.max(12, Math.min(band() > 1 ? 30 : 26, (len * 0.7) / (text.length * 0.95)));
+    if (len < text.length * px * 0.75) return false;
+    return writeAlong(lctx, text, pts, px, 600, ltaken, { spacing: 0.22 + Math.min(0.5, len / (text.length * px) / 6), fill: "rgba(243,234,210,.94)" });
   }
 
   // a page out of sight may get no animation frames, so a timer stands in when none comes
@@ -581,7 +611,9 @@ export function worldMap(canvas, world, o) {
     /** The map's transform to CSS pixels now: [a, e, x, y] for setTransform(a, 0, 0, e, x, y). */
     frame: () => frame(view, 1),
     /** Where a country's name stands, on the screen (the middle of its largest body), or null. */
-    spotOf(code) { const q = layers?.spots.get(code)?.at; return q ? spot(q[0], q[1]) : null; },
+    spotOf(code) { const q = layers?.spots.get(code)?.at; if (!q) return null; const [x, y] = spot(q[0], q[1]); return Object.assign([x, y], { x, y, r: 24 }); }, // read as a point or as [x, y]
+    /** capomap3: what the close band adds to a province's card, in words: { towns: [names, the chief first], rivers: [names] }. */
+    facts: (id) => facts(world, id),
     /** The front between two countries at war as it is drawn now: its lines, each [[x, y], ...] in map units. */
     lines(a, b) { const f = layers?.fronts.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a)); return f ? f.arcs.map((k) => world.arcs[k]) : []; },
     /** Paint provinces with a holder's stripes on another canvas (one whose transform is its own pixel ratio), at alpha. */
@@ -616,5 +648,6 @@ export function worldMap(canvas, world, o) {
       view.x = (x0 + x1) / 2 - cw / 2 / view.s; view.y = (y0 + y1) / 2 - ch / 2 / view.s; clamp(); settle = 0; redraw();
     },
   };
+  Object.defineProperty(canvas, "capoMap", { value: api, configurable: true }); // the handle, for shots and checks in a browser (tools/shots.mjs)
   return api;
 }
