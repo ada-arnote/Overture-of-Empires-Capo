@@ -93,8 +93,9 @@ test("the shell: registers when installed, reads the command line on a cold star
   assert.match(main, /if \(app\.isPackaged && !app\.isDefaultProtocolClient\(LINK_SCHEME\)\) app\.setAsDefaultProtocolClient\(LINK_SCHEME\);/);
   assert.match(main, /let linked = first \? targetFromArgs\(process\.argv, ORIGIN\) : null;/);
   assert.match(main, /app\.on\("second-instance", \(_e, argv\) => \{\n  const to = targetFromArgs\(argv, ORIGIN\);/);
-  // what a link opens comes only from targetFromArgs: linked is set from it alone, and the second launch loads its own result
+  // what a link opens comes only from targetFromArgs: linked is set from it alone, and the second launch hands its own result to
+  // go(), which loads it, or on the launcher gives it to the stage (desktop/frames.js goTo)
   assert.deepEqual([...main.matchAll(/\blinked = ([^;]+);/g)].map((m) => m[1]), ["first ? targetFromArgs(process.argv, ORIGIN) : null", "to", "null"]);
-  assert.ok(main.includes("const to = targetFromArgs(argv, ORIGIN);\n  if (!win || win.isDestroyed()) { if (to) linked = to; return; }\n  if (to) win.loadURL(to);"));
+  assert.ok(main.includes("const to = targetFromArgs(argv, ORIGIN);\n  if (!win || win.isDestroyed()) { if (to) linked = to; return; }\n  if (to) go(to);"));
   assert.match(main, /const to = linked; linked = null; win\.loadURL\(to\);/);
 });

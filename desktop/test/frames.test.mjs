@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { FRAME_ANCESTORS, asker, frameAllowed, pageHeaders } from "../frames.js";
+import { FRAME_ANCESTORS, asker, frameAllowed, goTo, pageHeaders, stageOn, stageScript } from "../frames.js";
 
 const ORIGIN = "overture://app", START = `${ORIGIN}/site/home.html`;
 const fromApp = (u) => typeof u === "string" && u.startsWith(ORIGIN + "/");
@@ -80,4 +80,40 @@ test("a call with no frame to answer is dropped at once", () => {
   to.send("bridge:ai.part", "a1", "x");
   to.done();
   assert.equal(dropped, 1);
+});
+
+test("the game on the launcher's stage: an app page in a frame of the top-level launcher, else none", () => {
+  const top = (url, frames = []) => ({ url, frames });
+  assert.equal(stageOn(top(`${START}#play=inch`, [{ url: `${ORIGIN}/play/inch.html#continue` }]), START, fromApp), `${ORIGIN}/play/inch.html#continue`);
+  assert.equal(stageOn(top(START), START, fromApp), null, "no frame");
+  assert.equal(stageOn(top(START, [{ url: "about:blank" }]), START, fromApp), null, "a frame not yet loaded");
+  assert.equal(stageOn(top(`${ORIGIN}/play/inch.html`, [{ url: `${ORIGIN}/play/x.html` }]), START, fromApp), null, "not the launcher");
+  assert.equal(stageOn(null, START, fromApp), null);
+});
+
+test("the shell's trips never load over the launcher's game: a place opens in it, a game goes to the stage, any other page asks", () => {
+  const inch = `${ORIGIN}/play/inch.html#t=abcdefghijklmnop`, on = `${ORIGIN}/play/banners.html`;
+  assert.equal(goTo(`${START}#play=banners`, `${START}#feedback`, START, on), "hash");
+  assert.equal(goTo(START, START, START, null), "hash");
+  assert.equal(goTo(`${START}#library`, inch, START, on), "stage", "the stage asks first when another game is on");
+  assert.equal(goTo(START, `${ORIGIN}/play/game.html`, START, null), "stage");
+  assert.equal(goTo(START, `${ORIGIN}/site/index.html`, START, on), "ask");
+  assert.equal(goTo(START, `${ORIGIN}/site/index.html`, START, null), "load", "no game on: as before");
+  assert.equal(goTo(`${ORIGIN}/play/inch.html`, `${START}#testers`, START, null), "load", "not on the launcher: as before");
+  assert.equal(goTo(`${ORIGIN}/play/inch.html`, inch, START, null), "load");
+  assert.equal(goTo(START, `${ORIGIN}/play/../site/x.html`, START, on), "ask", "a path is read after it is resolved");
+});
+
+test("the launcher's scripts: the address goes in quoted, and only two kinds are made", () => {
+  const evil = `${ORIGIN}/play/inch.html#"); alert(1); ("`;
+  const s = stageScript("stage", evil);
+  assert.ok(s.includes(JSON.stringify(evil)));
+  assert.doesNotThrow(() => new Function(s));
+  const h = stageScript("hash", `${START}#feedback`);
+  assert.match(h, /location\.hash = h/);
+  assert.match(h, /"#feedback"/);
+  assert.match(h, /dataset\.now === "stage"/, "the menus are shown only when the game is in front");
+  assert.match(stageScript("hash", START), /dataset\.now !== "menus"/, "Home with the menus open leaves the game where it is");
+  assert.doesNotThrow(() => new Function(h));
+  assert.throws(() => stageScript("load", START));
 });
