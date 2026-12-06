@@ -114,7 +114,7 @@ test("something is done to the player within the first five turns, on every seed
   assert.match(bloc.line.text, /sign a defence treaty, each wary of Peru \(.*a neighbour both fear \+2(, fear of a rising power \([^)]+\) \+1)?: \d+, needing 2\)$/); // story rules 14: and a leader is feared
   assert.equal(bloc.g.treaties.find((t) => t.pair === `${a}|${b}`).kind, "defence");
   assert.deepEqual([relOf(bloc.g, "PER", a), relOf(bloc.g, "PER", b)], [-1, -1], "each cools a step toward the player");
-  assert.match(gazette(bloc.g, { turn: 2, from: "2027-01-01", to: "2027-02-01", receipt: [bloc.line] }, geoOf(bloc.g, strong)).home[0], /weaker than Peru and wary of it|wary of their stronger neighbour Peru/i);
+  { const z = gazette(bloc.g, { turn: 2, from: "2027-01-01", to: "2027-02-01", receipt: [bloc.line] }, geoOf(bloc.g, strong)); assert.match([...z.home, ...z.abroad].join(" "), /weaker than Peru and wary of it|wary of their stronger neighbour Peru/i); } // story rules 14: a rank line may lead the page, so the bloc may sit further down or abroad
   // a citizen does not lead the country, and is not pressed as one
   const c = { ...game("press-c"), mode: "citizen" };
   assert.ok(play(c, 5).every((t) => !t.receipt.some((r) => r.press)));

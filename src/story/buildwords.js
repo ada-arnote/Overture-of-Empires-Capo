@@ -510,7 +510,7 @@ export function tagSentence(g, geo, x, me) {
   if (x.year && mine) return { key: "year", home: true, text: yearSentence(g, geo, c, x.year) };
   if (x.year) return { key: "skip", home: false, text: "" };
   if (x.standing) return { key: "rank", home: true, text: rankSentence(g, geo, me, x.standing, x.standing.was ?? null) };
-  if (x.lean?.on) return { key: "lean", home: true, text: leanSentence(g, geo, c, x.lean) };
+  if (x.lean?.on && !x.fact) return { key: "lean", home: true, text: leanSentence(g, geo, c, x.lean) }; // a lean riding on another event (a bloc, a pact) is that event's reason, told by it
   return null;
 }
 // a rival's move with its temper (x.temper, the temper's id), as a second sentence: why it moved
