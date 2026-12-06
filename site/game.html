@@ -68,6 +68,12 @@ details.why { margin: 12px 0 } details.why summary { cursor: pointer; min-height
 dialog.ending { border-top: 4px double var(--accent); text-align: left } dialog.ending.lost { border-top-color: var(--danger) } dialog.ending .eyebrow { margin: 0 0 4px; font: 700 var(--fs-1)/1.2 var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--accent) } dialog.ending.lost .eyebrow { color: var(--danger) }
 dialog.ending h2 { font: 400 34px/1.1 var(--display); margin: 0 0 10px; outline: 0 } dialog.ending h3 { margin: 16px 0 6px; font: 700 var(--fs-1)/1.2 var(--sans); letter-spacing: var(--caps); text-transform: uppercase; color: var(--accent) } dialog.ending li { font-size: var(--fs-2); color: var(--text-2); margin-bottom: 4px }
 dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto; white-space: normal } dialog.ending .stack small { color: var(--text-3) }
+/* growth hook (story rules 14, mock-up 3): works and forts on the province card, Build, the rank on the band, the standing at the age's end */
+#top button.rank { min-height: var(--tap); padding: 0 10px; font-size: var(--fs-1); white-space: nowrap; color: var(--text-2) } #top button.rank .short { display: none }
+.grow .tracks li { align-items: baseline; padding: 4px 8px } .grow .tracks b { min-width: 3.6em } .grow .tracks .pips { flex: none; letter-spacing: 2px; color: var(--accent) } .grow .tracks span:last-child { color: var(--text-2); font-size: var(--fs-1) }
+.grow .building { margin: 4px 0 } .row.build { flex-wrap: wrap } .row.build button { height: auto; min-height: var(--tap); white-space: normal; text-align: left; font-size: var(--fs-1) }
+table.standing { border-collapse: collapse; width: 100%; font-size: var(--fs-2) } table.standing :is(td, th) { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--edge-soft) } table.standing .n { text-align: right; font-variant-numeric: tabular-nums } table.standing tr.me { font-weight: 700; color: var(--accent) }
+.row.age label { display: flex; align-items: center; gap: 8px }
 
 /* screen hook (capo-improve.md 4): "Needs your answer" at the top of the drawer, its count on the band, and "Who would come" */
 .needs { margin: 4px 0 12px; padding: 2px 10px 6px; border: 1px solid var(--edge); border-left: 3px solid var(--accent); border-radius: var(--r-1); background: var(--raise) }
@@ -136,7 +142,7 @@ dialog.ending .stack button { text-align: left; padding: 8px 12px; height: auto;
 @media (min-width: 641px) and (max-width: 1180px) {
   #top { flex-wrap: nowrap; gap: 8px } #top > * { flex: none }
   #top .who { flex: 0 1 auto; min-width: 96px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 20px; padding: 0 2px }
-  #top .amb { flex: 0 1 auto; min-width: 64px; max-width: 170px } #top .mode:not(.sandbox) { display: none }
+  #top .amb { flex: 0 1 auto; min-width: 64px; max-width: 170px } #top button.rank .long { display: none } #top button.rank .short { display: inline } #top .mode:not(.sandbox) { display: none }
   #top select.plain { flex: 0 1 auto; min-width: 84px; max-width: 150px; text-overflow: ellipsis } #top input.plain { width: 56px !important }
   #top .date { flex: none } #top .date b { font-size: var(--fs-2) } #top button.go { padding: 0 14px } #top button.connect { flex: none }
 }

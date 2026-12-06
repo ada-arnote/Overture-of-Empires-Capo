@@ -89,6 +89,11 @@ import { POSTURES, answerLine, canTake, peaceTable, rules13From, warSheet as war
 import { cardOf as eventCardOf, fillCard } from "../src/story/events.js";
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } from "../src/story/branches.js";
+// growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): works, forts and Build on the province card, the country card, the rank and
+// the age on the band, the reckoning at the age's end, and the age's length and the fall switch (site/capogrow.js, site/court.js)
+import { AGE_CHOICES, ageNow, ageOf, ageReckoning, buildOrder, fallOn, provinceGrowth, r14, rankChip, setAge, setFall, WORDS as GROW } from "./capogrow.js";
+import { countryPart } from "./court.js";
+import { reckoning } from "../src/story/ambitions.js";
 
 const KEEP = "capo-game-1";
 // look hook: painted before anything is drawn; on the website it does nothing. The map is a board and keeps its own style, so
@@ -102,6 +107,10 @@ const ALLIES = { callAnswer: (g, G, me, partner, enemy) => rulesCall(g, G, me, p
 // the rules through RULES13, whose shape is written at the top of site/caposheets.js. The forced peace is the rules' own
 // (forcedPeace), within the cap of a third; terms are worded in the game's era (warwords.js termPhrase).
 const RULES13 = rules13From({ frontsOf, placeWeight, heldList, warScore, termList, termWords, termsText, peaceAnswer, weariness, ruleTerms, forcedPeace, capTerms, CAP_WORDS, termLabel: (g, geo, t) => termPhrase(g, geo, t) });
+// story rules 14 (lanes A and B; docs/plans/rules14-handoff.md): where the rules keep growth, tempers and the year's standing. At merge,
+// pass lane A's own names, e.g. r14({ table: (g) => g.standing14?.table }); until then capogrow.js FIELDS guesses g.dev, g.ledgers,
+// g.tempers, g.ranked and g.years, and a game without them shows nothing new.
+const R14 = r14();
 /** One of a set of tellings, the same each time for a game and a key (warwords.js asks for it). */
 const pickOne = (list, key) => { let h = 2166136261; for (const ch of `${state?.seed ?? ""}:${key}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return list[(h >>> 0) % list.length]; };
 // map motion (lane E): made with the map in start(); a closed turn is told in moments, and "Show the turn again" tells it once more
@@ -412,6 +421,9 @@ const holderNow = (id) => (state ? holderOf(state, { owner: ownerOf }, id) : own
 const X = { order: (o) => order(o), ask: (p, take, where, rules) => askAI(p, take, where, rules), ai: () => connected(route), asking: () => asking, askBox: () => askBox(), colour: (c) => colourOf(c) || ownerColour(c), refresh: () => map.refresh(), bar: () => topBar(), g: () => state, geo, name, near: () => [...landNeighbours(state.player), ...seaNeighbours(state.player)], el, button, fmtDate, save: () => save(), toast, sure, open, act: (t) => { state.actions = [...(state.actions || []), t]; save(); toast("Ordered: it is in your actions."); if (sheet === "actions") open("actions"); } };
 // keyless hook: what site/keyless.js borrows beyond that: take a turn back, begin again, a turn's mission reports
 Object.assign(X, { back: () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open(null); map.refresh(); }, fresh: () => { open(null); $("top").hidden = true; $("dock").hidden = true; motion?.stop(); state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); }, reports: (t) => missionReports(t, X) });
+// growth hook: what site/court.js's country card borrows: where the rules keep rules 14, strength and its words, and a country's facts for Build
+const growOf = (c) => { const G = geo(); return { coastal: G.hasCoast(c), might: mightOf(G, c), mine: held(c).map((id) => ({ id, border: world.neighbours.get(id).some((n) => ownerOf(n) !== c), capital: homes.get(c)?.id === id })) }; };
+Object.assign(X, { r14: () => R14, strength: (c) => strength(state, geo(), c), strengthLine, grow: growOf });
 aiHost({ g: () => state, geo, route: () => route, most: () => turnAttacks(), order, toast });
 airunHost({ game: () => (state ? { id: state.seed, turn: state.turn, player: state.player } : null) }); // airun hook: the game in hand, for its AI log // mcp hook: an order an AI app proposes is weighed by the rules and given only when the player accepts it
 // plugins hook: a scenario pack is several scenarios in one file; each is checked exactly as a single scenario file is
@@ -734,7 +746,7 @@ function stepBegin(box) {
     draft.mode === "citizen" ? "Your goal: an ambition you choose once in play, such as becoming a national figure or a house in order. The rules count it and say when it is met." : "Your goal: an ambition you choose once in play, such as a greater country, a ring of friends or five years of peace. The rules count it and say when it is met."]) { const li = el("li"); li.append(el("span", t)); list.append(li); }
   const r = el("div", undefined, "row");
   r.append(button("Begin", begin, "go"));
-  box.append(el("h3", "Ready"), list, el("p", s.opening, "note"), r);
+  box.append(el("h3", "Ready"), list, el("p", s.opening, "note"), ...ageFields(draft), r);
 }
 
 function begin() {
@@ -753,6 +765,7 @@ function beginNow() {
     custom: own ? { code, name: o.name.trim(), colour: o.colour, history: o.history.trim() } : null,
     character,
   });
+  setAge(state, draft.age === undefined ? ageOf(state).years : draft.age); state.age.from = state.date; setFall(state, draft.fall ?? fallOn(state)); // growth hook: the age's length and the fall switch, chosen at the start
   markTurn(state); // branches hook: the first restore point
   past = []; draft = null; claim(); note("country"); // session log hook
   $("start").classList.remove("open"); map.refresh(); play(); guideOnce();
@@ -764,6 +777,7 @@ function play() {
   stage();
   $("top").hidden = false; $("dock").hidden = false;
   if (state.told) setTimeout(() => state?.told && toast(noteOf(state)), 3600); // features hook: a converted game says so
+  if (!state.age) setAge(state, ageOf(state).years); // growth hook: a game kept before the age began counts it from its first turn, fixed now
   dealColours(); // sheets hook: the deal round the scenario's, the player's and founded countries' own colours
   map.redraw(); showCountry(state.player);
   topBar(); dock(); legend();
@@ -796,7 +810,10 @@ function topBar() {
   if (war) { war.setAttribute("aria-expanded", String(sheet === "war")); war.title = "The war sheet: fronts, held land, the war score and the peace table"; }
   const rec = recordingOn(route) ? el("span", "Recording", "mode recording") : null;
   if (rec) rec.title = recordingWords(route);
-  top.replaceChildren(who, amb, asks, ...(war ? [war] : []), ...(rec ? [rec] : []),el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
+  // growth hook (capo-improve.md 1.4): the rank among nations, counted at the year's end, and the age's years left; past its end it opens the reckoning
+  const rc = rankChip(state, R14), rank = rc ? button("", () => (rc.over ? ageSheet() : open(sheet === "realm" ? null : "realm")), "plain rank") : null;
+  if (rank) { rank.append(el("span", rc.text, "long"), el("span", rc.short, "short")); rank.title = rc.title; rank.setAttribute("aria-label", rc.text); }
+  top.replaceChildren(who, amb, ...(rank ? [rank] : []), asks, ...(war ? [war] : []), ...(rec ? [rec] : []),el("span", MODES[state.mode][0], "mode"), ...(state.sandbox ? [el("span", "Sandbox", "mode sandbox")] : []), date, jumpPick, ...length, ...connectLink(), go, menu);
   markNeeds();
 }
 
@@ -1096,6 +1113,7 @@ function settleTurn(r, note = "") {
   remember(`turn ${state.turn}`);
   let was = null;
   try { was = motion?.before(state) || null; } catch { /* looks only: a turn never waits on the map */ } // lane E: who stood where, before the turn closes
+  const first = state.date; // growth hook: the day this turn began, so the turn that crosses the age's end reckons it
   const { receipt } = closeTurn(state, r, geo(), pending.actions);
   if (pending.falls?.length) state.log[state.log.length - 1].falls = pending.falls.slice(0, 4); // the receipt names each backup route used
   markTurn(state); // branches hook: a restore point at the start of the turn now beginning
@@ -1104,6 +1122,7 @@ function settleTurn(r, note = "") {
   open("ledger");
   const how = endings(X, state.log[state.log.length - 1]); // keyless hook: an ambition met, or the end of a country
   if (how) recordPlay(capoEnd(state, how, { rules: !!r.rules, began: opened }), { b: bridge }); // play record hook: kept on this computer, never sent
+  else if (ageNow(state, first).reckon) ageSheet(); // growth hook: the end of the age, once, on the turn that crosses it; the game plays on
   if (picked && $("card").style.display === "block") card(world.provinces.get(picked)); // the card as the world now stands: no stale order
   const changed = receipt.filter((x) => x.ok && / takes it from | hands /.test(x.text)).length;
   toast(`Now ${fmtDate(state.date)}.${changed ? ` ${changed} province${changed > 1 ? "s" : ""} changed hands.` : ""}${note}`);
@@ -1496,6 +1515,7 @@ function gameSheet(box) {
     el("h3", "Save the world as a scenario"), el("p", `A starting point others can play: today's date, who holds what, wars, treaties, story facts and might${state.custom ? `, and ${state.custom.name}` : ""}. Not your actions, chats or council.`, "note"), ...(state.credit ? [el("p", `It keeps the credit of the work this game began from. ${creditLine(state.credit)}`, "note")] : []), sTitle, sBlurb, sOpen, sRow,
     ...gameMore(X), // features hook: the scale of play, and the scenario's own beats
     aiPanel(route, toast), // how Capo reaches an AI: site/ai.js (p5-ai)
+    el("h3", "The age"), ...ageFields(state, true), // growth hook: the age's length and the fall switch, and the reckoning once it has ended
     deskPart(), // sheets hook: the estimate and the recording switch
     coloursPart(), // sheets hook: deal the map's colours again (capo-improve.md 3.3)
     el("p", AI_RULES, "note"), // phase 4 hook
@@ -1601,6 +1621,44 @@ function guide(i) {
 }
 const guideOnce = () => { let seen = false; try { seen = localStorage.getItem(GUIDED) === "1"; } catch { /* treat as unseen */ } if (!seen) setTimeout(() => guide(0), 400); };
 
+// ---- growth hook (capo-improve.md 1.4): the age's length, the fall of governments, and the reckoning at the age's end ----
+/** The two settings, for the Begin step (on the draft) or the Game menu (on the game in hand). */
+function ageFields(on, inGame = false) {
+  const pick = el("select", undefined, "plain"), id = `age-${inGame ? "game" : "begin"}`, years = on.age === undefined && !inGame ? ageOf(null).years : inGame ? ageOf(on).years : on.age;
+  pick.id = id; pick.append(...AGE_CHOICES.map(([y, w]) => new Option(w, y === null ? "none" : String(y))));
+  pick.value = years === null ? "none" : String(years);
+  pick.onchange = () => { const y = pick.value === "none" ? null : Number(pick.value); if (inGame) { setAge(on, y); save(); topBar(); } else on.age = y; };
+  const fall = Object.assign(el("input"), { type: "checkbox", id: `${id}-fall`, checked: inGame ? fallOn(on) : on.fall ?? fallOn(null) });
+  fall.onchange = () => { if (inGame) { setFall(on, fall.checked); save(); } else on.fall = fall.checked; };
+  const a = el("label", "The age lasts "), f = el("label", " Governments can fall");
+  a.htmlFor = id; f.htmlFor = fall.id; f.prepend(fall);
+  const out = [el("div", undefined, "row age"), el("div", undefined, "row"), el("p", "At the age's end comes a reckoning: the standing among nations and your ambition's grade. You may play on. With the fall on, a mandate rejected at two year-ends running ends the government.", "note")];
+  out[0].append(a, pick); out[1].append(f);
+  if (inGame) { const st = ageNow(on); out.push(el("p", `${st.words}.`, "note")); if (st.over) out.push(button("The reckoning of the age", ageSheet)); }
+  return out;
+}
+/** The reckoning at the end of an age (mock-up: the standing table, the ambition's grade, and play on). Opened once by the turn that crosses it. */
+function ageSheet() {
+  const e = ageReckoning(state, R14), me = name(state.player), d = el("dialog", undefined, "panel ending age"), back = document.activeElement, row = el("div", undefined, "row");
+  document.querySelector("dialog.ending")?.remove();
+  d.onclose = () => { d.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); };
+  const table = el("table", undefined, "standing"), head = el("tr");
+  head.append(el("th", "Rank", "n"), el("th", "Nation"), el("th", "Score", "n")); table.append(head);
+  for (const r of e.rows) { const tr = el("tr", undefined, r.me ? "me" : ""); tr.append(el("td", String(r.rank), "n"), el("td", name(r.code)), el("td", String(r.total), "n")); table.append(tr); }
+  const amb = el("ul", undefined, "list");
+  for (const m of e.ambition.met) { const li = el("li"); li.append(el("span", `${m.title}: met on ${fmtDate(m.date)}. ${GROW.grade(m.grade)}.`)); amb.append(li); }
+  if (e.ambition.now) { const li = el("li"); li.append(el("span", `${e.ambition.now.title}: ${e.ambition.now.words}. ${GROW.grade(e.ambition.now.grade)}.`)); amb.append(li); }
+  const tale = el("ul"); tale.append(...reckoning(state, geo(), fmtDate).map((t) => el("li", t)));
+  row.append(button("Play on", () => d.close(), "go"), button("Save to a file", () => saveTo("story", SAVE_NAMES.story(state), state, toast)));
+  // words swap (lane C): the reckoning's heading and lines are placeholders until lane C's words land
+  d.append(el("p", "The end of the age", "eyebrow"), el("h2", `${me}, ${e.from.slice(0, 4)} to ${e.to.slice(0, 4)}`),
+    el("p", e.rows.length ? `The age of ${e.years} years is over. ${e.rows.some((r) => r.me) ? `${me} is ranked ${e.rows.find((r) => r.me).rank} of ${e.of} among nations.` : `${me} is not in the standing.`} The game plays on for as long as you like.` : `The age of ${e.years} years is over. The game plays on for as long as you like.`),
+    ...(e.rows.length ? [el("h3", "The standing among nations"), table] : []), ...(e.parts.length ? [el("p", `Your score: ${e.parts.map(([w, n]) => `${w} ${n > 0 ? "+" : ""}${n}`).join(", ")}.`, "note")] : []),
+    el("h3", "Your ambition"), amb.children.length ? amb : el("p", "No ambition was held in this age.", "note"), el("h3", "The reckoning"), tale, row);
+  document.body.append(d); d.showModal();
+  const h = d.querySelector("h2"); h.tabIndex = -1; h.focus({ preventScroll: true });
+}
+
 // ---- the province card ----
 function card(p) {
   const box = $("card");
@@ -1621,6 +1679,7 @@ function card(p) {
   // story rules 13: land taken in war is held, not owned; an attack goes at whoever stands there, the holder
   const holder = holderNow(p.id), hold = state && holder !== owner ? state.held?.[p.id] : null;
   if (hold) rows.splice(2, 0, el("p", `Held in war by ${name(holder)}${hold.since ? ` since ${fmtDate(hold.since)}` : ""}; ${name(owner)} still owns it, and the peace decides whose it is.`, "warn held"));
+  if (state) rows.push(...growthRows(p, owner, holder), ...(owner !== state.player ? countryPart(owner, X) : [])); // growth hook: works, forts and Build; the owner's country card
   if (state && state.mode !== "citizen" && holder !== state.player) { if (warsOf(state, state.player).includes(holder)) rows.push(attackBox(p, holder)); else if (owner !== state.player) rows.push(dimBox(owner, X) || treatyBox(owner)); } // features hook: dimBox
   if (state) rows.push(...cardExtras(p, X)); // features hook: terrain, what you know, a demand, pacts
   if (state) { const w = warCard(p, X); rows.push(...w); if (w.length && !warsOf(state, state.player).includes(owner)) rows.push(comeBox(owner)); } // keyless hook: declare a war or join one, with the cause, the sides and the odds; screen hook: who would come
@@ -1629,6 +1688,25 @@ function card(p) {
   box.replaceChildren(shut, ...rows);
   box.style.display = "block";
   picked = p.id;
+}
+// ---- growth hook (story rules 14, mock-up 3): what stands in a province, what is being built, and Build with cost and months ----
+function growthRows(p, owner, holder) {
+  const G = geo(), gr = provinceGrowth(state, G, p.id, R14, { holder, ...(owner === state.player ? growOf(owner) : {}) });
+  if (!gr) return [];
+  const box = el("div", undefined, "grow"), list = el("ul", undefined, "list tracks");
+  for (const k of ["works", "forts"]) {
+    const li = el("li"), n = gr[k];
+    li.append(el("b", GROW.track(k)), el("span", GROW.pips(n), "pips"), el("span", `${GROW.level(n)}${k === "forts" && gr.fort ? ` · ${GROW.fortNote(gr.fort)}` : ""}`));
+    li.setAttribute("aria-label", `${GROW.track(k)} ${GROW.level(n)}${k === "forts" && gr.fort ? `, ${GROW.fortNote(gr.fort)}` : ""}`);
+    list.append(li);
+  }
+  box.append(list, ...gr.building.map((b) => el("p", GROW.building(b), "note building")));
+  if (gr.mine) {
+    const row = el("div", undefined, "row build");
+    for (const c of gr.choices) { const b = button(GROW.choice(c), () => { order(buildOrder(state, c.kind, p.id, p.name)); card(p); }); b.disabled = !c.ok; b.dataset.build = c.kind; if (!c.ok && c.why) b.title = c.why; row.append(b); }
+    box.append(row, el("p", GROW.slots(gr.slots, gr.coin, gr.word), "note"));
+  }
+  return [box];
 }
 let picked = null;
 function shutCard() { card(null); picked = null; map.refresh(); }
