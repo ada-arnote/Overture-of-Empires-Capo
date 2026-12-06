@@ -74,8 +74,8 @@ test("Continue shows the newest saves over all kinds, newest first, at most six"
   const row = saveRow(got[0], () => "3 Dec 2026, 10:00");
   assert.equal(find(row, "a")[0][1].href, "../play/game.html#open=story/capo-a-turn-2.json");
   assert.doesNotMatch(text(row), /There, /, "the row does not say which button to press");
-  assert.match(text(row), /Turn 2\. Saved 3 Dec 2026, 10:00\./, "where it stands, in words");
-  assert.match(text(find(row, "a")[0]), /^Continue: Capo, the story game, Turn 2$/, "each link is told apart by where it stands");
+  assert.match(text(row), /a, turn 2\. Saved 3 Dec 2026, 10:00\./, "where it stands, in words: the save's country (here \"a\") and its turn");
+  assert.match(text(find(row, "a")[0]), /^Continue: Capo, the story game, a, turn 2$/, "each link is told apart by where it stands");
   assert.match(text(saveRow(got[3], () => "today")), /30 moves in\. Saved today\./);
   // a saved scenario is a start: its name in words, and Start (cold review M4)
   const sc = saveRow(where(e("scenario/capo-scenario-the-amber-coast.json", 9)), () => "3 Dec 2026, 10:00");

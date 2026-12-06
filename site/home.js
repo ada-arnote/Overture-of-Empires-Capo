@@ -10,7 +10,7 @@
 // keeps one under STORY_KEY and opens it on its own; each table game keeps one under capo-<key>-2 (site/table.js), and its
 // row links with "#continue", which resumes it as the page's own Continue does (site/savelist.js continueHanded).
 // Home only reads them: it never writes or removes one.
-import { makeBridge } from "./bridge.js";
+import { makeBridge, storySaveWords } from "./bridge.js";
 import { VERSION } from "./config.js";
 import { guard } from "./guard.js";
 import { CONTINUE, SAVE_ID, whenWords } from "./savelist.js";
@@ -157,7 +157,7 @@ export function going(store) {
 export function storyFacts(story) {
   if (!story || typeof story !== "object" || !Number.isInteger(story.turn) || typeof story.player !== "string" || !story.player) return null;
   // the country's own name: a custom country's, then one an alternate history or a scenario renamed, then the save's own
-  const own = story.custom?.code === story.player ? story.custom.name : story.alt?.lands?.[story.player]?.name || story.lands?.[story.player]?.name;
+  const own = story.custom?.code === story.player ? story.custom.name : story.alt?.lands?.[story.player]?.name || story.lands?.[story.player]?.name || story.playerName; // p117: the save keeps its country's name
   const owners = story.owners && typeof story.owners === "object" ? story.owners : {};
   return { who: story.player, name: typeof own === "string" && own ? own : "", turn: story.turn, date: typeof story.date === "string" ? story.date : "", made: !!story.world, world: story.world || null, map: { player: story.player, owners } };
 }
@@ -180,6 +180,7 @@ export function saveWords(s) {
   const t = /^[a-z]+-(\d+)$/.exec(n);
   if (s?.kind === "table" && t) return Number(t[1]) ? `${plural(Number(t[1]), "move")} in` : "Just begun";
   const turn = /-turn-(\d+)$/.exec(n);
+  if (turn && /^capo-/.test(n)) return storySaveWords(n); // p117: "Poland, turn 17", never "Turn 17" alone
   if (turn) return `Turn ${Number(turn[1])}`;
   if (s?.kind === "ledger") return "Your record of games";
   const c = /-(\d+)-of-(\d+)$/.exec(n);
