@@ -91,6 +91,6 @@ export function beatLines(g, geo) {
     ...(b ? [`- This turn's beat, ${b[1] ? "chosen by the rules" : "written into this scenario by its author"}: ${(b[1] ? beatWords(g, b) : b[2]).replace(/[.!?]+$/, "")}. Write it as one of your EVENT lines for ${g.player}, in your own words. It changes no fact.`] : []),
     voiceOf(g).tier !== "old"
       ? `- The press, fixed for this game. NEWS lines come from these ${voiceOf(g).tier === "early" ? "broadsheets" : "papers"}, each keeping its stance, and none may give a result the rules did not decide: ${papers(g, geo).map(([n, s]) => `${n} (${s})`).join("; ")}.`
-      : `- The news, fixed for this game. Nothing is printed in this age: NEWS lines come from ${voiceOf(g).news} and these voices, each keeping its stance, and none may give a result the rules did not decide: ${papers(g, geo).map(([n, s]) => `${n} (${s})`).join("; ")}.`,
+      : `- The news, fixed for this game. This age has no broadsheets: NEWS lines come from ${voiceOf(g).news} and these voices, each keeping its stance, and none may give a result the rules did not decide: ${papers(g, geo).map(([n, s]) => `${n} (${s})`).join("; ")}.`,
   ];
 }

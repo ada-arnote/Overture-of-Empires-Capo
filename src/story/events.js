@@ -17,7 +17,7 @@
 // (a scheme at court) is tried before the rest. Among the cards whose condition holds and whose slots can be filled
 // (a rival, a partner, an enemy, a province, a member of the council), one is drawn from the seed. A card rests
 // three years after it came (fifteen months before the beta-2 review), its kin (another sickness, another flood) a
-// year, and a card the player's other games have shown lately (g.seen) rests through this game's first three years.
+// year, and a card the player's other games have shown lately (g.lately) rests through this game's first three years.
 // Every card comes only in a world whose age can tell it (deckcards.js cardFits), a follow-up as much as a fresh draw.
 // The same game and turn always draw the same card.
 // The answer. The player picks a choice under Actions before the next turn ends; a card left unanswered takes its
@@ -51,7 +51,7 @@ import { monthsIn as monthsCrossed } from "./war.js";
 // rules version 9: each choice's full words, naming what it acts on, for receipts, papers, advisers and typed words
 import { FULL } from "./decklabels.js";
 
-export const EVENT = { chance: 50, rest: 36, kin: 12, seen: 40, kept: 60, floor: 1, most: 2 }; // chance: each month; rest, kin: months; seen: ids kept from other games; most: cards a turn earns
+export const EVENT = { chance: 50, rest: 36, kin: 12, lately: 40, kept: 60, floor: 1, most: 2 }; // chance: each month; rest, kin: months; lately: ids kept from other games; most: cards a turn earns
 // story rules 12: the calendar month a day falls in, counted from year 0, as a number to compare (rests and follow-ups)
 export const monthOf = (iso) => { const [y, m] = String(iso || "").split("-").map(Number); return Number.isInteger(y) && Number.isInteger(m) ? y * 12 + m - 1 : null; };
 /** How many calendar months a turn enters, from its first day (g.date) to its last (to): a week inside one month enters none. The rules' one month count (war.js monthsIn). */
@@ -414,7 +414,7 @@ export function drawCard(g, geo, to) {
   // player's other games showed lately, through this game's first three years
   const ago = (t, m, span) => (Number.isInteger(m) && now !== null ? now - m < span : g.turn - t < span);
   const begun = monthOf(g.opened || g.log?.[0]?.from || ""), early = now !== null && begun !== null && now - begun < EVENT.rest;
-  const rested = (c) => past.some(([id, t, m]) => (id === c.id ? ago(t, m, EVENT.rest) : KIN.get(id) !== undefined && KIN.get(id) === KIN.get(c.id) && ago(t, m, EVENT.kin))) || (early && (g.seen || []).includes(c.id));
+  const rested = (c) => past.some(([id, t, m]) => (id === c.id ? ago(t, m, EVENT.rest) : KIN.get(id) !== undefined && KIN.get(id) === KIN.get(c.id) && ago(t, m, EVENT.kin))) || (early && (g.lately || []).includes(c.id));
   // while a storyline waits for its next card, no card that would begin another is drawn
   const open = DECK.filter((c) => !c.only && !rested(c) && !(g.follow && LEADS.has(c.id)) && fits(c, x, g));
   if (months) for (const c of open.filter((k) => k.push)) if (draw100(g.seed, `${tk}:event:push:${c.id}`) <= c.push) return rest({ card: c, x });
@@ -580,7 +580,7 @@ export function settleEvents(g, to, geo) {
     if (got) {
       if (g.follow?.id === got.card.id) delete g.follow;
       const names = got.x.names || Object.fromEntries(["person", "person2"].filter((s) => got.x[s] && g.council?.seats?.[got.x[s]]).map((s) => [s, g.council.seats[got.x[s]].name]));
-      const x = { ...pick(got.x, USES.get(got.card.id)), me, names };
+      const x = { ...pick({ ...got.x, me }, USES.get(got.card.id)), names };
       g.event = { id: got.card.id, turn: g.turn, since: to, x, v: hash32(g.seed, `${turnKey(g)}:event:v:${got.card.id}`) % 840 };
       g.cards = [...(g.cards || []), [got.card.id, g.turn, ...(monthOf(to) !== null ? [monthOf(to)] : [])]].slice(-EVENT.kept);
       lines.push({ ok: true, country: me, text: `${name(me)}: faces "${fillCard(got.card.title, x, geo, g)}"; answer it under Actions before the next turn ends`, event: { how: "open", id: got.card.id, x, said: fillCard(textOf(got.card, g.event), x, geo, g) } });
@@ -588,8 +588,10 @@ export function settleEvents(g, to, geo) {
   }
   return lines;
 }
-// only the slots a card uses go into the save, with the heartland it names
-const pick = (x, keys) => Object.fromEntries([...keys, "home", "won"].filter((k) => x[k] !== undefined && x[k] !== "").map((k) => [k, x[k]]));
+// only the slots a card uses go into the save, with the heartland it names, in the order a save reads them back
+// (keepEvents), so a game read from its save says the same receipt to the letter
+const ORDER = ["me", "foe", "rival", "ally", "prov", "border", "home", "person", "person2", "fig", "won"];
+const pick = (x, keys) => Object.fromEntries(ORDER.filter((k) => (k === "me" || k === "home" || k === "won" || keys.includes(k)) && x[k] !== undefined && x[k] !== "").map((k) => [k, x[k]]));
 
 /** A line for the prompt while a card is open or was answered this turn. */
 export function eventLines(g, geo) {
@@ -600,14 +602,14 @@ export function eventLines(g, geo) {
 
 /** Cards from a save: a card that is in the deck, with slots that fit the map; what does not fit is dropped. */
 /**
- * The cards a player's other games have shown lately, newest first, for a new game's g.seen: so a second game does not
+ * The cards a player's other games have shown lately, newest first, for a new game's g.lately: so a second game does not
  * open on the first one's cards. games: the other saves (each with its cards list), newest first. A site hook
  * (site/game.js, when a game begins) sets it; the rules only read it.
  */
 export function seenIn(games) {
   const out = [];
   for (const s of games || []) for (const c of [...(Array.isArray(s?.cards) ? s.cards : [])].reverse()) if (Array.isArray(c) && cardOf(c[0]) && !out.includes(c[0])) out.push(c[0]);
-  return out.slice(0, EVENT.seen);
+  return out.slice(0, EVENT.lately);
 }
 
 export function keepEvents(s, known, isProvince) {
@@ -631,7 +633,7 @@ export function keepEvents(s, known, isProvince) {
     owed: s.owed === 1 ? 1 : undefined,
     queue: s.queue && typeof s.queue === "object" && s.queue.verb === "WAR" && known(s.queue.target) && typeof s.queue.text === "string" ? { text: s.queue.text.slice(0, 120), verb: "WAR", target: s.queue.target, detail: "" } : undefined,
     ...(s.deck === false ? { deck: false } : {}),
-    seen: Array.isArray(s.seen) ? [...new Set(s.seen.filter((id) => typeof id === "string" && cardOf(id)))].slice(0, EVENT.seen) : undefined,
+    lately: Array.isArray(s.lately) ? [...new Set(s.lately.filter((id) => typeof id === "string" && cardOf(id)))].slice(0, EVENT.lately) : undefined,
     cards: (Array.isArray(s.cards) ? s.cards : []).filter((c) => Array.isArray(c) && cardOf(c[0]) && Number.isInteger(c[1])).slice(-EVENT.kept).map((c) => (Number.isInteger(c[2]) ? [c[0], c[1], c[2]] : [c[0], c[1]])),
   };
 }

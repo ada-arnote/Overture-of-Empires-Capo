@@ -105,7 +105,7 @@ test("today's voice is today's words: the papers, the Interior and the editorial
   // 912 calls the same seats by its own words, and its press line says nothing is printed
   const old = newWorldGame("PER", "nation", "voice-old", { scenario: { id: "t", start: "0912-03-01", opening: "" } });
   assert.deepEqual(seatsFor(old).map(([, l]) => l), ["Marshal", "Treasurer", "Envoy", "Steward", "Outside voice"]);
-  assert.match(beatLines(old, geoOf(old)).at(-1), /Nothing is printed in this age: NEWS lines come from the criers/);
+  assert.match(beatLines(old, geoOf(old)).at(-1), /This age has no broadsheets: NEWS lines come from the criers/);
   assert.match(papers(old, geoOf(old))[0][1], /close to the court/);
 });
 

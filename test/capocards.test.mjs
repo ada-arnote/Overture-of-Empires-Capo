@@ -166,10 +166,10 @@ test("a card rests three years, its kin a year, and one another game showed late
   assert.deepEqual(seenIn([{ cards: [["harvest", 1, 1], ["flood", 2, 2]] }, { cards: [["flood", 1, 1], ["census", 2, 2]] }]), ["flood", "harvest", "census"]);
   const g = newWorldGame("PER", "nation", "p118-seen"), G = geoOf(g), open = DECK.filter((c) => !c.only).map((c) => c.id);
   g.council = { seats: rulesCouncil(g, seatsFor(g)), trusted: null, former: [] };
-  g.seen = open.filter((id) => !["harvest", "bumper", "flood", "fire", "quake"].includes(id)).slice(0, EVENT.seen);
-  assert.deepEqual(keepEvents({ seen: [...g.seen, "nonsense", 3] }, () => true, () => true).seen, g.seen);
+  g.lately = open.filter((id) => !["harvest", "bumper", "flood", "fire", "quake"].includes(id)).slice(0, EVENT.lately);
+  assert.deepEqual(keepEvents({ lately: [...g.lately, "nonsense", 3] }, () => true, () => true).lately, g.lately);
   for (let t = 0; t < 12; t++) { if (g.event) answerCard(g, ""); closeTurn(g, reply(g), G, []); }
   const drawn = g.cards.map((c) => c[0]).filter((id) => !cardOf(id).only);
   assert.ok(drawn.length >= 1);
-  for (const id of drawn) assert.ok(!g.seen.includes(id), `${id} came though another game showed it`);
+  for (const id of drawn) assert.ok(!g.lately.includes(id), `${id} came though another game showed it`);
 });

@@ -133,4 +133,13 @@ export const FULL = {
   "prj-3": ["Ride the first train to {prov}", "Let the railway workers ride first", "Open the railway without ceremony"],
   "siege-1": ["Break the siege near {border}", "Drop supplies on the besieged town from the air", "Tell the besieged town to hold on"],
   "siege-2": ["Accept {foe}'s offer to evacuate the town", "Tell the besieged town to fight on", "Let the besieged town decide"],
+  // the cards for the ages before the machine (deckcards.js OLD_CARDS, after the beta-2 review)
+  relic: ["Build a shrine for the relic of {prov}", "Bring the relic of {prov} to {home}", "Call the relic of {prov} a fraud", "Leave the relic to the monks of {prov}"],
+  tourney: ["Hold a great tourney at {home}", "Let the lords pay for the tourney", "Forbid the tourney at {home}"],
+  comet: ["Pay for masses of thanks for the comet", "Say the comet foretells the fall of {rival}", "Say nothing of the comet"],
+  wolves: ["Pay a bounty on the wolves of {prov}", "Send the royal hunt into {prov}", "Let the villages of {prov} fend off the wolves"],
+  preacher: ["Arrest the preacher of {prov}", "Hand the preacher of {prov} to the bishop", "Hear the preacher of {prov} at court", "Let the preacher of {prov} preach"],
+  robber: ["Besiege the robber knight's tower", "Buy the robber knight with a fief", "Let the merchants pay the robber knight's toll"],
+  pilgrims: ["Toll {rival}'s pilgrims at the border", "Feed {rival}'s pilgrims and let them pass", "Close the roads to {rival}'s pilgrims"],
+  charter: ["Sell {prov} its charter", "Grant {prov} its charter freely", "Refuse {prov} a charter"],
 };
