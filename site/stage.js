@@ -78,6 +78,9 @@ export function createStage(doc, o = {}) {
     stage.setAttribute("aria-hidden", String(m !== "stage"));
     for (const e of others()) e.inert = m === "stage";
     tell(m === "stage" ? "shown" : m === "menus" ? "hidden" : "");
+    // the window's title names what is in front: the game on the stage, else the launcher's room (beta-2 cold review, launcher 11)
+    const room = o.room?.()?.textContent?.trim();
+    if (m === "stage" && game) doc.title = `${name(game)} · Overture of Empires`; else if (room) doc.title = `${room} · Overture of Empires`;
     draw();
   }
   /** A message to the game's page, on this origin only. */
@@ -98,7 +101,7 @@ export function createStage(doc, o = {}) {
     $("now-pause").textContent = w.pause || "Pause";
     for (const b of ["now-back", "now-close"]) { let v = $(b).querySelector(".vh"); if (!v) { v = doc.createElement("span"); v.className = "vh"; $(b).append(v); } v.textContent = `: ${n}`; }
     const pic = o.shotOf?.(game), box = $("now-pic");
-    if (pic && box.dataset.key !== game) {
+    if (pic && (box.dataset.key !== game || box.firstElementChild?.getAttribute("src") !== pic.src)) { // a new map, a new picture
       const img = doc.createElement("img");
       for (const k of ["src", "width", "height"]) img.setAttribute(k, pic[k]);
       img.setAttribute("alt", ""); img.setAttribute("decoding", "async");

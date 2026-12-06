@@ -9,7 +9,7 @@ import { DEFAULT_LAYOUT, LAYOUTS, LISTS, PLACES, TOAST_MS, along, createShell, g
 import { mountDesk, mountPacks, mountSettings, mountSound } from "../site/places.js";
 import { EARLY, GAMES, atTable, gameName, monogram, seatWords, show, showGame, where, whatsNew } from "../site/home.js";
 import { ABOUT, recordWords } from "../site/gamepage.js";
-import { NEWS, playerLines } from "../site/news.js";
+import { CHANGELOG_URL, NEWS, summaryLines } from "../site/news.js";
 import { VERSION } from "../site/config.js";
 import { gainOf, soundOn } from "../site/launchsound.js";
 
@@ -550,7 +550,7 @@ test("a game's page: under the Library, its pictures, pitch, rules at a glance, 
   assert.equal(seatWords(["you", "you", "normal"]), "2 players and a bot");
 });
 
-test("Home: the hero, What is new from the changelog's player lines, quick ways in, and a move that fades in", () => {
+test("Home: the hero, What is new as a short note from the changelog's summary, quick ways in, and a move that fades in", () => {
   const { doc, s, $ } = launcher("split");
   assert.equal($("whatsnew").hidden, false);
   assert.equal($("new-lines").children.length, NEWS.lines.length);
@@ -561,9 +561,17 @@ test("Home: the hero, What is new from the changelog's player lines, quick ways 
   assert.equal(s.place, "shelf");
   assert.equal($("app").dataset.enter, "", "the room fades in (not with motion reduced: site/launcher.css)");
   assert.equal(NEWS.version, VERSION, "What is new is this version's");
-  const log = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8"), p = playerLines(log, VERSION);
-  assert.deepEqual(p.lines, NEWS.lines, "the player lines are the changelog's");
-  assert.equal(p.title, NEWS.title);
+  const log = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8"), p = summaryLines(log, VERSION);
+  assert.deepEqual(p.lines, NEWS.lines, "the note is the changelog's summary for this version");
+  assert.equal(new Date(`${p.date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }), NEWS.date);
+  // a short note for players (beta-2 cold review, launcher 1): at most three lines, no rulings, rules versions or code
+  assert.ok(NEWS.lines.length >= 1 && NEWS.lines.length <= 3);
+  for (const l of NEWS.lines) { assert.doesNotMatch(l, /ruling|rules \d|`|\(/i, l); assert.ok(l.length <= 200, l); }
+  assert.equal($("new-more").getAttribute("href"), CHANGELOG_URL, "the full changelog behind a link");
+  assert.match($("new-when").textContent, /^Version \d+\.\d+\.\d+, \d+ \w+ \d{4}\.$/);
+  assert.deepEqual(summaryLines(["## v1.0.0 (2026-01-02): t", "", "One thing; two things; and three; four.", "", "- **x**", ""].join("\n"), "1.0.0").lines, ["One thing.", "Two things.", "Three."]);
+  assert.equal(summaryLines(["## v1.0.0 (2026-01-02): t", "- **x**", ""].join("\n"), "1.0.0"), null, "no summary: nothing");
+  assert.equal(summaryLines(log, "0.0.1"), null);
   const css = readFileSync(new URL("../site/launcher.css", import.meta.url), "utf8");
   assert.match(css, /prefers-reduced-motion: no-preference\) \{\s*\[data-layout\] #app\[data-enter\]/, "the fade only where motion is welcome");
   assert.match(css, /:root\[data-motion=reduced\]\[data-layout\] \*/, "the look's Reduce motion stops it too");

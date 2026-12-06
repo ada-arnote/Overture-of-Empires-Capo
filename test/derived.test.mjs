@@ -57,15 +57,14 @@ test("applyDerived and paintedOn: the root's two words follow the painted colour
   assert.equal(root.dataset.wash, undefined, "forced colours: the words go");
 });
 
-test("launcher.css: the controls are words on the root, Compact is never drawn on a coarse pointer, and actions show on focus", () => {
+test("launcher.css: the controls are words on the root, Compact is never drawn on a coarse pointer, and row actions always show", () => {
   const css = readFileSync(new URL("../site/launcher.css", import.meta.url), "utf8");
   assert.match(css, /@media not all and \(any-pointer: coarse\) \{\s*:root\[data-layout\]\[data-density=compact\][^{]*\{[^}]*--l-row: 34px/, "Compact: 34 px rows, only off touch");
   assert.match(css, /--l-row: 44px/);
   assert.match(css, /--l-r: var\(--r, 6px\)/, "corners follow --r, which site/looks.js sets from data-radius");
   assert.doesNotMatch(css, /font-size: calc\(var\(--scale/, "the text size is the root's own font-size, set by site/looks.js");
   assert.match(css, /\[data-panel=hide\] \.l-side \{ display: none \}/);
-  assert.match(css, /\.h-save:is\(:hover, :focus-within\) \.l-acts \{ opacity: 1 \}/, "a row's actions show on keyboard focus, not hover alone");
-  assert.match(css, /@media \(hover: none\), \(any-pointer: coarse\) \{[^}]*\.l-acts \{ opacity: 1 \}/, "and always on touch");
+  assert.doesNotMatch(css, /\.l-acts \{ opacity: 0 \}/, "a row's actions always show, never on hover alone (beta-2 cold review, launcher 3)");
   const main = css.match(/\.btn \{[^}]*\}/)?.[0] || "";
   assert.doesNotMatch(main, /--l-row/, "main buttons keep 44 px");
 });

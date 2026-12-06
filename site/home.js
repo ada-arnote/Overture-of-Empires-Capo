@@ -17,7 +17,7 @@ import { CONTINUE, SAVE_ID, whenWords } from "./savelist.js";
 import { bringPart } from "./carryin.js";
 import { startLook } from "./looks.js";
 import { gamePage } from "./gamepage.js";
-import { NEWS } from "./news.js";
+import { CHANGELOG_URL, NEWS } from "./news.js";
 import { readPlays } from "./plays.js";
 import { EARLY_LINE, isEarly } from "./earlymark.js";
 
@@ -90,7 +90,8 @@ export function shotOf(key) {
   return e ? { src: `shots/${e[0]}`, width: String(e[1]), height: String(e[2]), alt: e[3] } : null;
 }
 /** A small picture for a row under Continue: the game's own, or nothing. Its words are the row's, so it is not read. */
-const thumb = (key) => { const p = shotOf(key); return p ? h("div", { class: "h-pic h-thumb" }, h("img", { src: p.src, width: p.width, height: p.height, alt: "", decoding: "async" })) : null; };
+/** A row's picture: the save's own map when one was drawn (site/mapthumb.js), else its game's. */
+const thumb = (key, own = null) => { const p = own || shotOf(key); return p ? h("div", { class: "h-pic h-thumb" }, h("img", { src: p.src, width: p.width, height: p.height, alt: "", decoding: "async" })) : null; };
 
 /** One early game: a smaller row, marked early, that opens its page. */
 export function early(g, now = null) {
@@ -130,16 +131,14 @@ export const dateWords = (iso) => { const d = new Date(`${iso}T00:00:00Z`); retu
 
 /**
  * The games in progress kept in this browser, the story game first, then the table games in Home's order.
- * Each is { key, game, line, page, who }: who is the story game's country code, for its name (see named()), else null.
+ * Each is { key, game, line, page, who }: who is the story game's country code, for its name (see storyLine()), else null.
+ * The story game's also carries world (the made world it is played on, or null) and map ({ player, owners }, for its picture).
  * Only what reads as a game is listed; a kept game a page would not offer is left out.
  */
 export function going(store) {
   const out = [], story = reading(store, STORY_KEY)?.state;
-  if (story && typeof story === "object" && Number.isInteger(story.turn) && typeof story.player === "string" && story.player) {
-    // the country's own name: a custom country's, then one an alternate history or a scenario renamed, then the save's own
-    const own = story.custom?.code === story.player ? story.custom.name : story.alt?.lands?.[story.player]?.name || story.lands?.[story.player]?.name;
-    out.push({ key: "game", game: "Capo, the story game", mark: "turn", who: story.player, name: typeof own === "string" && own ? own : "", turn: story.turn, date: typeof story.date === "string" ? story.date : "", made: !!story.world, page: pageOf("game") });
-  }
+  const facts = storyFacts(story);
+  if (facts) out.push({ key: "game", game: "Capo, the story game", mark: "turn", ...facts, page: pageOf("game") });
   for (const g of TABLE_GAMES) {
     const k = reading(store, tableKey(g.key));
     if (!k || typeof k.save !== "string" || !Array.isArray(k.kinds) || !k.kinds.length || k.kinds.includes("away")) continue;
@@ -154,6 +153,15 @@ export function going(store) {
   return out;
 }
 
+/** What Continue tells of a story game's state: { who, name, turn, date, made, world, map }, or null when it is not one. */
+export function storyFacts(story) {
+  if (!story || typeof story !== "object" || !Number.isInteger(story.turn) || typeof story.player !== "string" || !story.player) return null;
+  // the country's own name: a custom country's, then one an alternate history or a scenario renamed, then the save's own
+  const own = story.custom?.code === story.player ? story.custom.name : story.alt?.lands?.[story.player]?.name || story.lands?.[story.player]?.name;
+  const owners = story.owners && typeof story.owners === "object" ? story.owners : {};
+  return { who: story.player, name: typeof own === "string" && own ? own : "", turn: story.turn, date: typeof story.date === "string" ? story.date : "", made: !!story.world, world: story.world || null, map: { player: story.player, owners } };
+}
+
 /** Who is at a kept table, in words: "Against 3 bots", "2 players at this screen", "2 players and a bot", or "". */
 export function seatWords(kinds) {
   const k = Array.isArray(kinds) ? kinds : [], people = k.filter((x) => x === "you").length, bots = k.length - people;
@@ -166,6 +174,7 @@ export function seatWords(kinds) {
 
 /** Where a saved game stands, from its file name: "14 moves in", "Turn 12", or its name in words. */
 export function saveWords(s) {
+  if (typeof s?.say === "string" && s.say) return s.say; // a story save read for its country (gather)
   const n = String(s?.name || "");
   if (s?.kind === "scenario") return scenarioName(n);
   const t = /^[a-z]+-(\d+)$/.exec(n);
@@ -178,15 +187,17 @@ export function saveWords(s) {
   return n;
 }
 
-/** The story game's line, once its country has a name: "Poland, turn 12, 4 March 1937." */
+/** The story game's line, once its country has a name: "Poland, turn 12, 4 March 1937." A code is never shown when the
+ *  country has no name to hand: the line says "Your country" instead (beta-2 cold review, launcher 5). */
 export function storyLine(s, countries = {}) {
-  const who = s.name || (Object.hasOwn(countries, s.who) && typeof countries[s.who] === "string" ? countries[s.who] : s.who);
+  const named = countries && Object.hasOwn(countries, s.who) && typeof countries[s.who] === "string" ? countries[s.who] : "";
+  const who = s.name || named || "Your country";
   return `${who}, turn ${s.turn}${s.date && dateWords(s.date) ? `, ${dateWords(s.date)}` : ""}.`;
 }
 
 /** One game in progress under Continue. The story game opens it on its own; a table game's link (#continue) resumes it. */
 export function goingRow(g) {
-  return h("li", { class: "h-save h-going" }, thumb(g.key),
+  return h("li", { class: "h-save h-going" }, thumb(g.key, g.pic),
     h("h3", { "data-cell": "name" }, g.game),
     h("p", { "data-cell": "state" }, g.line),
     h("div", { class: "l-acts", "data-cell": "open" }, h("a", { class: "btn small", href: g.page }, "Continue", h("span", { class: "vh" }, `: ${g.game}`)),
@@ -201,7 +212,7 @@ export const scenarioName = (name) => { const w = String(name).replace(/^capo-sc
 /** One row under Continue. A saved scenario is a start, not a game in progress: it says Start (cold review M4). */
 export function saveRow(s, when = whenWords) {
   const start = s.kind === "scenario", name = saveWords(s), verb = start ? "Start" : "Continue";
-  return h("li", { class: "h-save" }, thumb(s.key),
+  return h("li", { class: "h-save" }, thumb(s.key, s.pic),
     h("h3", { "data-cell": "name" }, s.game),
     h("p", { "data-cell": "state" }, `${name}. Saved ${when(s.when)}.`),
     h("div", { class: "l-acts", "data-cell": "open" }, h("a", { class: "btn ghost small", href: s.page }, verb, h("span", { class: "vh" }, `: ${s.game}, ${name}`)),
@@ -213,7 +224,7 @@ export function saveRow(s, when = whenWords) {
  * Answers { head, tree }: head is the words over it (Last played, Last saved, Featured), tree its card.
  */
 export function hero(now = [], saves = [], when = whenWords) {
-  const g = now[0], s = !g && saves[0], key = g ? g.key : s ? s.key : "game", pic = shotOf(key), listed = GAMES.find((x) => x.key === key);
+  const g = now[0], s = !g && saves[0], key = g ? g.key : s ? s.key : "game", pic = (g || s)?.pic || shotOf(key), listed = GAMES.find((x) => x.key === key);
   const start = s && s.kind === "scenario";
   const name = g ? g.game : s ? s.game : listed.name;
   const line = g ? g.line : s ? `${saveWords(s)}. Saved ${when(s.when)}.` : listed.says;
@@ -231,8 +242,10 @@ export function hero(now = [], saves = [], when = whenWords) {
 /**
  * What the page shows, from the bridge. Each call is made only when can names it.
  * Answers { app: false } on the website, or { app: true, version, can, saves (null when not listable or it failed), update }.
+ * countries() answers the real map's names by code. maps, in the app: made(world) answers a made world's names by code,
+ * read(b, save) a story save's state (it may keep what it read), and thumb(map, world) its map's picture, or null.
  */
-export async function gather(b, store = null, countries = null) {
+export async function gather(b, store = null, countries = null, maps = null) {
   let info;
   try { info = await b.info(); } catch { info = null; }
   if (!info || info.kind !== "desktop") return { app: false };
@@ -245,11 +258,26 @@ export async function gather(b, store = null, countries = null) {
     try { update = updateWords(await b.update.status()); } catch { update = null; }
   }
   const now = going(store);
+  // the story games, by their country's name and with their own map: the one in progress, and story saves the app can read
+  const named = async (x) => {
+    if (x.name) return {};
+    try { return (x.made ? await maps?.made?.(x.world) : await countries?.()) || {}; } catch { return {}; }
+  };
+  const pic = async (x) => { try { return (await maps?.thumb?.(x.map, x.world)) || null; } catch { return null; } };
   const story = now.find((g) => g.key === "game");
   if (story) {
-    let names = {};
-    if (!story.name && !story.made && countries) { try { names = (await countries()) || {}; } catch { names = {}; } }
-    story.line = storyLine(story, names);
+    story.line = storyLine(story, await named(story));
+    story.pic = await pic(story);
+  }
+  if (saves && has("saves.read") && b.saves?.read && maps?.read) {
+    for (const s of saves.filter((x) => x.kind === "story")) {
+      let st = null;
+      try { st = await maps.read(b, s); } catch { st = null; }
+      const f = storyFacts(st && typeof st === "object" && st.state && typeof st.state === "object" ? st.state : st);
+      if (!f) continue;
+      s.say = storyLine(f, await named(f)).slice(0, -1);
+      s.pic = await pic(f);
+    }
   }
   let plays = [];
   try { plays = await readPlays({ b, store }); } catch { plays = []; }
@@ -263,11 +291,13 @@ export function updateWords(st) {
   return typeof st.why === "string" && /^Version \S+ is installed\./.test(st.why) ? st.why : null;
 }
 
-/** What is new, on Home: this version's player lines from the changelog (site/news.js). */
+/** What is new, on Home: a short note for players, this version's summary from the changelog (site/news.js), and the
+ *  full changelog behind a link. */
 export function whatsNew(doc, n) {
   const $ = (id) => doc.getElementById(id);
   if (!$("whatsnew") || !n?.lines?.length) return;
-  $("new-when").textContent = `Version ${n.version}, ${n.date}. ${n.title}.`;
+  $("new-when").textContent = `Version ${n.version}, ${n.date}.`;
+  $("new-more")?.setAttribute("href", CHANGELOG_URL);
   $("new-lines").replaceChildren(...n.lines.map((t) => build(doc, h("li", {}, t))));
   $("whatsnew").hidden = false;
 }
@@ -374,18 +404,43 @@ export function show(doc, d) {
   if (sub) sub.textContent = now[0]?.game || saves[0]?.game || "Nothing in progress";
 }
 
+/**
+ * gather()'s maps in the app: a made world's names (src/story/settings.js, made from its seed, only when a game is set on
+ * one), a story save read once for each time it was written, and each story game's own map (site/mapthumb.js), drawn once
+ * for each state. earthMap() answers the real map's data.
+ */
+export function storyMaps(doc, earthMap) {
+  const reads = new Map(), pics = new Map();
+  const made = async (ref) => (await import("../src/story/settings.js")).madeWorld(ref)?.data || null;
+  const keep = (m, k, v) => { m.set(k, v); if (m.size > 12) m.delete(m.keys().next().value); return v; };
+  return {
+    made: async (ref) => (await made(ref))?.countries || {},
+    read: async (b, s) => { const k = `${s.id}@${s.when}`; return reads.has(k) ? reads.get(k) : keep(reads, k, await b.saves.read(s.id)); },
+    thumb: async (map, ref) => {
+      const [mt, dv] = await Promise.all([import("./mapthumb.js"), import("./derived.js")]);
+      const colours = mt.thumbColours(dv.paintedOn(doc.documentElement) || {}), k = JSON.stringify([ref, map, colours]); // a new look draws it again
+      if (pics.has(k)) return pics.get(k);
+      const world = await (ref ? made(ref) : earthMap());
+      return keep(pics, k, world ? mt.drawThumb(doc, world, map, { whole: !!ref, colours }) : null);
+    },
+  };
+}
+
 if (globalThis.document?.getElementById("app")) {
   startLook(); // looks hook: the kept look, painted first; nothing on the website (site/looks.js)
   guard();
   let store = null;
   try { store = globalThis.localStorage; } catch { /* storage is off: nothing in progress can be read */ }
-  // the story game's country by name, from the map it is played on; only fetched when a story game is in progress
-  const countries = () => fetch("../maps/world.json").then((r) => (r.ok ? r.json() : null)).then((w) => w?.countries || {});
+  // the story game's country by name, from the map it is played on; only fetched when a story game is in progress or saved
+  let earth = null;
+  const earthMap = () => (earth ||= fetch("../maps/world.json").then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  const countries = () => earthMap().then((w) => w?.countries || {});
+  const maps = storyMaps(document, earthMap);
   const b = makeBridge(), $ = (id) => document.getElementById(id);
   let shell = null;
   let last = null; // the newest fill, for a game's page
   let stage = null; // Now playing (site/stage.js), in the app only
-  const fill = () => gather(b, store, countries).then((d) => { last = d; show(document, d); if (shell) shell.dress(); stage?.redraw(); return d; });
+  const fill = () => gather(b, store, countries, maps).then((d) => { last = d; show(document, d); if (shell) shell.dress(); stage?.redraw(); return d; });
   // carry hook: Bring in games from the website, under Continue (site/carryin.js); Help, About links here with #bring
   const part = bringPart($("bring"), { store, b, names: countries, done: fill });
   fill().then(async (d) => {
@@ -412,7 +467,9 @@ if (globalThis.document?.getElementById("app")) {
     // Every link to a game's page is the stage's; Alt+Home (Game, Home) switches between the game and the menus.
     let session = null;
     try { session = globalThis.sessionStorage; } catch { /* a reload starts at the launcher */ }
-    stage = createStage(document, { gameName, shotOf, look, store: session, room: () => $("room-h"), say: (w) => say(document, w), onMenus: fill, onClose: fill });
+    // the card's picture: the game's own map when it has one (site/mapthumb.js), else its picture
+    const picOf = (k) => (last?.going || []).find((x) => x.key === k)?.pic || shotOf(k);
+    stage = createStage(document, { gameName, shotOf: picOf, look, store: session, room: () => $("room-h"), say: (w) => say(document, w), onMenus: fill, onClose: fill });
     document.addEventListener("click", (e) => {
       const a = e.target.closest?.("a[href]");
       if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.hasAttribute("download")) return;

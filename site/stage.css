@@ -10,6 +10,9 @@
      hall                         heading the list column, the game's tile on the rail ringed
      grid                         heading the library list beside the wall */
 .now[hidden], .now-card[hidden] { display: none }
+/* a part the card does not need is hidden outright: the buttons' own display never draws it again (the shared Pause showed
+   on a turn game, where it did nothing: beta-2 cold review, launcher 8) */
+.now [hidden] { display: none !important }
 
 /* the stage: the whole window, the launcher's bar above the game */
 .now-stage { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--l-ground) }
