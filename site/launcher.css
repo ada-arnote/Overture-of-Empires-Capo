@@ -459,6 +459,17 @@
 .l-rail-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none }
 .l-rail a { position: relative; color: var(--l-ink); text-decoration: none }
 .l-mono { display: grid; place-items: center; flex: none; background: var(--l-raised); border: var(--l-edge); border-radius: var(--l-r); color: var(--l-ink); font: 700 .875rem/1 var(--l-fu); letter-spacing: .04em }
+/* a game's icon (site/gameicons.js, ruling 187) where its letters or picture stood: drawn only once icons are imported */
+.l-icon { overflow: hidden; padding: 0 }
+.l-icon .g-icon, .gp-icon { display: block; width: 100%; height: 100%; object-fit: contain }
+.h-pic.h-icon { display: grid; place-items: center; background: var(--l-raised) }
+.h-pic.h-icon img, .g-banners .h-pic.h-icon img { width: auto; height: 82%; max-width: 82%; aspect-ratio: 1; object-fit: contain; transform: none }
+.h-thumb img[src^="icons/games/"], .l-hero-pic img[src^="icons/games/"] { object-fit: contain; background: var(--l-raised) }
+:is(.h-early, #shelf-games) .g-icon { width: 32px; height: 32px; flex: none; border-radius: calc(var(--l-r) / 2) }
+.h-early a:has(> .g-icon) { display: inline-flex; align-items: center; gap: var(--l-s2) }
+#shelf-games a:has(> .g-icon) { display: grid; grid-template-columns: 32px 1fr; column-gap: var(--l-s3); align-items: center; align-content: center }
+#shelf-games a:has(> .g-icon) > .g-icon { grid-row: 1 / span 2 }
+.gp-icon { display: inline-block; width: 32px; height: 32px; margin-right: var(--l-s2); vertical-align: middle; border-radius: calc(var(--l-r) / 2) }
 
 /* 6. Hall and Rooms: the rail of games, the places as a list, the room, and At the table. The panel folds away under
    1000 px; under 720 px the rail goes and the places are Side Rail's bottom bar */

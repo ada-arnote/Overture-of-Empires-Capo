@@ -79,7 +79,8 @@ export function recordWords(plays, key) {
 
 /**
  * The page for one game. g: { key, name, kind?, shot?, alt?, shots?, early? }. o: { now (its game in progress, from home.js going),
- * save (its newest save, from home.js where), plays (the play record), pageOf(key) }.
+ * save (its newest save, from home.js where), plays (the play record), pageOf(key), icon (its icon, site/gameicons.js iconOf,
+ * shown beside its kind once imported) }.
  */
 export function gamePage(g, o = {}) {
   const a = ABOUT[g.key] || { pitch: g.says || "", how: [], players: "", rules: [], extras: [], lesson: false };
@@ -105,7 +106,7 @@ export function gamePage(g, o = {}) {
     strip,
     h("div", { class: "gp-main" },
       h("div", { class: "gp-text" },
-        h("p", { class: "kind" }, g.kind || a.kind || "A game", g.early ? h("span", { class: "gp-early" }, "Early") : null),
+        h("p", { class: "kind" }, o.icon ? h("img", { class: "g-icon gp-icon", ...o.icon, alt: "", decoding: "async" }) : null, g.kind || a.kind || "A game", g.early ? h("span", { class: "gp-early" }, "Early") : null),
         h("p", { class: "gp-pitch" }, a.pitch),
         g.early ? h("p", { class: "gp-note" }, "This game is early. You can play it to the end, but its rules and looks may still change.") : null,
         h("h3", {}, "How it plays"),
