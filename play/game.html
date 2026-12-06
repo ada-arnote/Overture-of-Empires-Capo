@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QRZH9dxYj5zaNVMYsDNpBY80Vsfk0qCy9+pxWLpTVbs='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4euE2oppyeZEoq8r9FKhDOADMsI4x7NL5ajpInqibG8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1022,7 +1022,7 @@ const AIM_COUNT = {
   restore: (v) => ({ have: v.back || 0, need: v.wanted || 0 }),
   friends: (v) => ({ have: v.pacts || 0, need: 3 }),
   trade: (v) => ({ have: Math.min(5, v.treaties || 0) + ((v.gauges?.t ?? 2) >= 3 ? 1 : 0), need: 6 }),
-  golden: (v) => ({ have: ["s", "t", "m"].filter((k) => (v.gauges?.[k] ?? 2) >= 3).length, need: 3 }),
+  golden: (v) => ({ have: v.grown || 0, need: 12 }), // story rules 14: works grown and might above the table (ambitions.js GOLDEN)
   peace: (v) => ({ have: v.years || 0, need: 5 }),
   sphere: (v) => ({ have: v.sphere || 0, need: 3 }),
 };
@@ -1329,12 +1329,13 @@ function leaning({ rank = 99, land = 0, landStart = 0 } = {}) {
   return top || grown ? { on: true, why: top ? `ranked ${rank} among nations` : "its land has grown by a third", pact: LEAN.pact, fear: LEAN.fear } : { on: false, why: "", pact: 1, fear: 0 };
 }
 
-// a government falls when its mandate stands rejected (step 0) at two year-ends running; a setting turns it off
-const FALL = { years: 2, rejected: 0 };
+// a government falls when its mandate stands rejected (step 0) at three year-ends running; a setting turns it off
+// (owner, "rarer, no lost goal": three years, not two, and a fall pauses the ambition rather than failing it)
+const FALL = { years: 3, rejected: 0 };
 /** Whether the government falls, from the mandate's step at each year's end, oldest first. */
 const falls = (yearEnds, on = true) => on && yearEnds.length >= FALL.years && yearEnds.slice(-FALL.years).every((m) => m <= FALL.rejected);
-/** What a fall means by mode: a leader loses office and plays on as a citizen; a nation's council is replaced, its ambition failed and a year's income lost. */
-const fallOf = (mode) => (mode === "leader" ? { citizen: true } : mode === "nation" ? { council: "replaced", ambition: "failed", income: -1 } : null);
+/** What a fall means by mode: a leader loses office and plays on as a citizen; a nation's council is replaced, the time its ambition has been held starts again, and a year's income is lost. */
+const fallOf = (mode) => (mode === "leader" ? { citizen: true } : mode === "nation" ? { council: "replaced", ambition: "paused", income: -1 } : null);
 
 // ---- the designs completed (phase 2): months, the year's table, the age, holding an ambition, the fall ----
 
@@ -1375,7 +1376,7 @@ const holdStep = (at, stands, now) => (stands ? (at === null || at === undefined
 
 // the fall: a setting turns it off (settings.js, in rules 14); on unless the player says otherwise
 const FALL_SETTING = { key: "fall", on: true };
-/** The mandate's record at the year's end: the last two steps, oldest first. */
+/** The mandate's record at the year's end: the last three steps, oldest first. */
 const mandateYear = (record, step) => [...(record || []), step].slice(-FALL.years);
 /**
  * Whether the government falls at this year's end, and what follows: {falls, why, then}. record: mandateYear's;
@@ -1387,7 +1388,7 @@ function fallCheck(record, on = FALL_SETTING.on, mode = "nation") {
   return { falls: true, why: `the mandate stood at rejected at the end of ${FALL.years} years running`, then };
 }
 /** The receipt's line for a fall. */
-const fallLine = (name, mode) => (mode === "leader" ? `${name}: the government falls; you leave office and go on as a citizen` : `${name}: the government falls; a new council takes its seats, the ambition is failed and a year's income is lost`);
+const fallLine = (name, mode) => (mode === "leader" ? `${name}: the government falls; you leave office and go on as a citizen` : `${name}: the government falls; a new council takes its seats, the time the ambition has been held starts again, and a year's income is lost`);
 
 $x.SCORE = SCORE; $x.standing = standing; $x.ranks = ranks; $x.AGE = AGE; $x.ageEnd = ageEnd; $x.ageOver = ageOver; $x.HOLD = HOLD; $x.GRADES = GRADES; $x.holdState = holdState; $x.holdWords = holdWords; $x.LEAN = LEAN; $x.leaning = leaning; $x.FALL = FALL; $x.falls = falls; $x.fallOf = fallOf; $x.monthOf = monthOf; $x.yearStanding = yearStanding; $x.rankOf = rankOf; $x.rankWords = rankWords; $x.ageState = ageState; $x.holdStep = holdStep; $x.FALL_SETTING = FALL_SETTING; $x.mandateYear = mandateYear; $x.fallCheck = fallCheck; $x.fallLine = fallLine;
 return $x; })({});
@@ -1926,7 +1927,7 @@ $m[4] = (($x) => {
 const { monthsApart } = $m[5];
 // story rules 14 (ruling 182): development, the treasury's coin, tempers, the standing, the age and the fall
 const { DEV, PROJECTS, begin, buildWords, coinOf, coinStep, doneWords, keepGrowth, newLedger, settleProjects, startWorld, worksOf, yearLine, yearOf } = $m[7];
-const { AGE, ageState, fallCheck, fallLine, leaning, mandateYear, monthOf, rankOf, yearStanding } = $m[9];
+const { AGE, FALL, ageState, fallCheck, fallLine, leaning, mandateYear, monthOf, rankOf, yearStanding } = $m[9];
 const { keepTempers, temperedOf } = $m[6];
 const { tempersFor } = $m[10];
 const { mightOf, monthsIn } = $m[11];
@@ -2208,7 +2209,7 @@ function yearEnd(g, geo, at) {
     g.ledgers = { ...g.ledgers, [me]: { ...ledgerOf(g, me), coin: Math.max(0, ledgerOf(g, me).coin - mine.sum.income) } };
     wordOnCoin(g, me, at, "a year's income lost as the government fell");
   }
-  if (f.then.ambition === "failed" && g.goal) { g.failed = [...(g.failed || []), { id: g.goal.id, date: at }].slice(-12); g.goal = null; }
+  if (f.then.ambition === "paused" && g.goal) delete g.goal.at; // the ambition stays; the time it has been held starts again
   g.falling = { mode: g.mode, at }; // scale.js settleSelf carries it out, later in the same turn
   g.fell = [...(g.fell || []), { date: at, mode: f.then.citizen ? "leader" : "nation" }].slice(-12);
   g.mandates = [];
@@ -2228,7 +2229,7 @@ function keepGrowthState(s, isProvince = () => true, isCountry = () => true) {
     ranked: s?.ranked && Array.isArray(s.ranked.table) ? { year: Number.isInteger(s.ranked.year) ? s.ranked.year : 0, table: s.ranked.table.filter((row) => Array.isArray(row) && isCountry(row[0]) && Number.isInteger(row[1]) && Number.isInteger(row[2])).slice(0, 400).map(([c, n, k]) => [c, n, k]), parts: Object.fromEntries(Object.entries(s.ranked.parts || {}).filter(([c, v]) => isCountry(c) && Array.isArray(v)).slice(0, 16).map(([c, v]) => [c, v.filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isInteger(x[1])).slice(0, 8).map(([w, n]) => [w.slice(0, 40), n])])) } : undefined,
     years: s?.years && typeof s.years === "object" ? Object.fromEntries(Object.entries(s.years).filter(([c, y]) => isCountry(c) && y && [y.income, y.upkeep, y.net].every(Number.isInteger)).map(([c, y]) => [c, { income: y.income, upkeep: y.upkeep, net: y.net, ...(Array.isArray(y.parts) ? { parts: y.parts.filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isInteger(x[1])).slice(0, 8) } : {}) }])) : undefined,
     fall: s?.fall === false ? false : undefined,
-    mandates: Array.isArray(s?.mandates) ? s.mandates.filter((n) => int(n, 0, 4)).slice(-2) : undefined,
+    mandates: Array.isArray(s?.mandates) ? s.mandates.filter((n) => int(n, 0, 4)).slice(-FALL.years) : undefined,
     rank: r && int(r.rank, 1, 999) && int(r.of, 1, 999) && Number.isInteger(r.total) ? { year: int(r.year, 0, 9999) ? r.year : 0, rank: r.rank, of: r.of, total: r.total, ...(int(r.was, 1, 999) ? { was: r.was } : {}), parts: (Array.isArray(r.parts) ? r.parts : []).filter((p) => Array.isArray(p) && typeof p[0] === "string" && Number.isInteger(p[1])).slice(0, 8).map(([w, n]) => [w.slice(0, 40), n]), lean: { ...leaning({}), ...(r.lean?.on ? { on: true, why: String(r.lean.why || "").slice(0, 80), pact: 2, fear: 1 } : {}) } } : undefined,
     reckoned: s?.reckoned && DATE.test(s.reckoned.date || "") ? { turn: int(s.reckoned.turn, 0, 1e6) ? s.reckoned.turn : 0, date: s.reckoned.date } : undefined,
     fell: Array.isArray(s?.fell) ? s.fell.filter((x) => x && DATE.test(x.date || "") && ["nation", "leader"].includes(x.mode)).slice(-12).map((x) => ({ date: x.date, mode: x.mode })) : undefined,
@@ -2368,15 +2369,18 @@ const whole = (n, what) => {
 
 /**
  * The chance, out of 100, with its labelled parts. approach is [name, value] or null; parts are [label, value]
- * pairs, at most four, none of them zero. skill and difficulty are whole numbers on the same scale.
+ * pairs, at most six, none of them zero. skill and difficulty are whole numbers on the same scale.
+ * A part marked [label, value, "after"] counts once the chance is held at 75 (story rules 14: forts, so a fort always
+ * lowers the chance shown; owner, "forts after the ceiling"); the chance never falls below 10.
  */
+const AFTER = "after";
 function chanceOf({ skill, difficulty, approach = null, parts = [] }) {
   whole(skill, "skill"); whole(difficulty, "difficulty");
   const kept = parts.filter(([, n]) => whole(n, "a modifier") !== 0);
   if (kept.length > MOST_PARTS) throw new Error(`a check takes at most ${MOST_PARTS} modifiers`);
-  const base = 50 + 10 * (skill - difficulty), lean = approach ? whole(approach[1], "the approach") : 0;
-  const raw = base + lean + kept.reduce((s, [, n]) => s + n, 0);
-  return { base, raw, chance: Math.min(HIGH, Math.max(LOW, raw)), approach, parts: kept };
+  const base = 50 + 10 * (skill - difficulty), lean = approach ? whole(approach[1], "the approach") : 0, sum = (late) => kept.filter((p) => (p[2] === AFTER) === late).reduce((s, [, n]) => s + n, 0);
+  const raw = base + lean + sum(false), last = sum(true);
+  return { base, raw: raw + last, chance: Math.max(LOW, Math.min(HIGH, Math.max(LOW, raw)) + last), approach, parts: kept };
 }
 
 /** Which of the three results a roll gives at a chance. */
@@ -2410,7 +2414,7 @@ const checkLine = (beat, scale = "skill") => {
   return `${scale} ${beat.skill} against ${beat.difficulty}${extra ? `, ${extra}` : ""}: chance ${beat.chance}; drew ${beat.roll}; ${beat.band}`;
 };
 
-$x.LOW = LOW; $x.HIGH = HIGH; $x.COSTLY = COSTLY; $x.MOST_PARTS = MOST_PARTS; $x.BANDS = BANDS; $x.RULES = RULES; $x.drawKey = drawKey; $x.chanceOf = chanceOf; $x.bandOf = bandOf; $x.odds = odds; $x.oddsLine = oddsLine; $x.check = check; $x.replays = replays; $x.partsLine = partsLine; $x.checkLine = checkLine;
+$x.LOW = LOW; $x.HIGH = HIGH; $x.COSTLY = COSTLY; $x.MOST_PARTS = MOST_PARTS; $x.BANDS = BANDS; $x.RULES = RULES; $x.drawKey = drawKey; $x.AFTER = AFTER; $x.chanceOf = chanceOf; $x.bandOf = bandOf; $x.odds = odds; $x.oddsLine = oddsLine; $x.check = check; $x.replays = replays; $x.partsLine = partsLine; $x.checkLine = checkLine;
 return $x; })({});
 $m[16] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -2529,11 +2533,12 @@ function placeWeight(g, geo, c, { main = "" } = {}) {
   const { weight } = armyWeight(g, geo, c), ways = contacts(g, geo, c);
   const temper = temperOf(g, c), list = [...ways].map(([foe, way]) => ({ foe, way, set: foe === main ? "main" : setOn(g, c, foe), lost: standsOn(g, geo, foe, c), lead: weight - armyWeight(g, geo, foe).weight }))
     .sort((a, b) => b.lost - a.lost || b.lead - a.lead || (a.foe < b.foe ? -1 : 1));
-  // story rules 14: a temper moves the generals' bar by one. Hold (Guardian, Merchant, Isolationist): press only on its
-  // own soil. Press or main (Opportunist, Expansionist, Revanchist): press with a lead of 2, main with 3 where the temper
-  // wants its main effort (a Revanchist only where its own land lies, an Opportunist only against the weaker).
+  // story rules 14: a temper moves the generals' bar. Hold (Guardian, Merchant, Isolationist): press only on its own
+  // soil. Where the temper wants its main effort (an Expansionist anywhere, a Revanchist only where its own lost land
+  // lies, an Opportunist only against the weaker): press with a lead of 2, main with 3. Elsewhere the rule as untempered
+  // (tuned: a Revanchist pressing at a lead of 2 off its own land put Russia into Poland in the review's game).
   const lean = (f) => (temper ? postureFor(temper, { own: f.lost, weaker: f.lead > 0 }) : "");
-  const presses = (f) => f.lost || (lean(f) ? lean(f) !== "hold" && f.lead >= FRONT.edge - 1 : f.lead >= FRONT.edge);
+  const presses = (f) => f.lost || (lean(f) === "hold" ? false : f.lead >= FRONT.edge - (lean(f) === "main" ? 1 : 0));
   const mains = (f) => (lean(f) ? lean(f) === "main" && (f.lead >= FRONT.main - 1 || (f.lost && f.lead >= FRONT.edge - 1)) : f.lead >= FRONT.main);
   let left = weight;
   const put = new Map();
@@ -2546,7 +2551,7 @@ function placeWeight(g, geo, c, { main = "" } = {}) {
   }
   const fronts = list.map((f) => {
     const posture = put.get(f.foe), why = f.set ? (posture === f.set ? "as you set it" : `set to ${postureWord(f.set)}, but only ${postureWord(posture)} fits in the weight left`)
-      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (presses(f) ? "held: no weight left to press" : lean(f) === "hold" ? `held: ${TEMPERS[temper].words}, it holds unless the enemy stands on its own land` : `held: ${f.lead < 0 ? `${-f.lead} less weight` : f.lead === 0 ? "no more weight" : `only ${f.lead} more weight`} than the enemy, and ${lean(f) ? FRONT.edge - 1 : FRONT.edge} more is needed to press`) : f.lost ? "pressed: the enemy stands on its own land" : posture === "main" ? `main effort: ${f.lead} more weight than the enemy` : `pressed: ${f.lead} more weight than the enemy`;
+      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (presses(f) ? "held: no weight left to press" : lean(f) === "hold" ? `held: ${TEMPERS[temper].words}, it holds unless the enemy stands on its own land` : `held: ${f.lead < 0 ? `${-f.lead} less weight` : f.lead === 0 ? "no more weight" : `only ${f.lead} more weight`} than the enemy, and ${lean(f) === "main" ? FRONT.edge - 1 : FRONT.edge} more is needed to press`) : f.lost ? "pressed: the enemy stands on its own land" : posture === "main" ? `main effort: ${f.lead} more weight than the enemy` : `pressed: ${f.lead} more weight than the enemy`;
     const tw = lean(f) && posture !== "thin" ? `; ${TEMPERS[temper].words}, ${TEMPERS[temper].why}` : "";
     return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", every: everyOf(posture, f.lost), home: f.lost && posture === "press", next: warOf(g, c, f.foe)?.next?.[c] || "", why: f.set ? why : `${why}${tw}`, ...(lean(f) && !f.set ? { temper } : {}) };
   });
@@ -2960,7 +2965,7 @@ const { draw100 } = $m[3];
 const { barred, beginProject, startGrowth } = $m[4];
 // missions hook: someone away, hurt or held leads no attack
 const { unfit } = $m[14];
-const { chanceOf, check, checkLine } = $m[15];
+const { AFTER, chanceOf, check, checkLine } = $m[15];
 const { relate, relationLines, treatyAnswer, treatyName } = $m[5];
 const { countTaken, mightOf, monthKey, peaceAnswer, plusMonths, stopOf, strengthOf, truceUntil, useGeo } = $m[11];
 // story rules 13 (ruling 180): fronts and postures, held land, war score and terms
@@ -3416,7 +3421,9 @@ function attackPlan(g, geo, c, id, order = {}, most = Infinity, weigh = null) {
     way === "sea" ? ["by open sea", -10] : way === "strait" ? ["across a narrow sea", -5] : ["", 0],
     counsel ? [`${counsel.member.name}'s counsel`, counsel.nudge] : ["", 0],
     weight,
-    fortPart(g.dev?.[id]?.forts), // story rules 14: -5 a level of forts, counted here only (never in fronts.js)
+    // story rules 14: -5 a level of forts, counted here only (never in fronts.js), and after the ceiling of 75, so a fort
+    // always lowers the chance shown (owner, "forts after the ceiling")
+    [...fortPart(g.dev?.[id]?.forts), AFTER],
   ];
   const plan = { mission: `attack:${id}:${c}`, checkpoint: "battle", person: boss.name, who: boss.name, role: "commander", skill: strengthOf(g, geo, c), difficulty: strengthOf(g, geo, o), approach: [approach, APPROACHES[approach][0]], parts };
   return { ok: true, plan, chance: chanceOf(plan).chance, owner: o, place, way, boss, counsel, approach, note, cost: approach === "patient" ? 2 : 1 };
@@ -5633,12 +5640,12 @@ function staged(s, seed) {
 const FANTASY = SETTINGS.map((s) => settingScenario(s, s.seed, true));
 
 // ---- story rules 14 (rulings 182 (5) and (6), 184): the game's own settings, the age and the fall of governments ----
-// Both on by default (ruling 184): an age of 25 years, and a government that falls after two years rejected. The
+// Both on by default (ruling 184): an age of 25 years, and a government that falls after three years rejected (owner, "rarer, no lost goal"). The
 // age may be 10, 25 or 50 years or have no end; past it the game plays on. Either may be changed in a running game.
 /** The lengths an age may have, with their words: [[years, words]], null for no end. */
 const AGES = AGE.choices.map((n) => [n, n ? `${n} years` : "No end"]);
 /** The fall of governments: its words for the settings, and its default (on). */
-const FALL_WORDS = { on: "A government whose mandate stays rejected for two years falls", off: "Governments do not fall" };
+const FALL_WORDS = { on: "A government whose mandate stays rejected for three years falls; the ambition waits, and its time held starts again", off: "Governments do not fall" };
 /** A new game's settings from the start screen, checked: {age, fall}. */
 const growthOptions = (o = {}) => ({ age: AGE.choices.includes(o?.age) ? o.age : AGE.years, fall: o?.fall !== false });
 /** Set the age's length in a running game, counted from the day it began; returns the words to say, or "". */
@@ -5899,13 +5906,13 @@ const { hash32 } = $m[3];
 const { treatyAnswer } = $m[5];
 const { gaugeOf } = $m[4];
 const { mayDun, pactAnswer, pactOf } = $m[17];
-const { monthKey, plusMonths, strengthOf, truceUntil } = $m[11];
+const { monthKey, plusMonths, strength, strengthOf, truceUntil } = $m[11];
 const { atWar, attackPlan, nextPush, treatyOf, turnKey, warsOf } = $m[2];
 const { callAnswer, joined, mayCall, startOwner } = $m[18];
 const { FRONT, holderOf, placeWeight, pushBonus, standsOn } = $m[16];
 // story rules 14 (ruling 182.4): tempers and aims (tempers.js) and projects (develop.js), read here by the same rules
 const { aimCount, intentOf, pressing, rivalBuild, warGate } = $m[6];
-const { aimOf, ownedIds, temperOf } = $m[8];
+const { aimOf, ownedIds, temperOf, worksNow } = $m[8];
 
 // odds and attacks: story rules 12's threshold and monthly cap, kept for older callers; rules 13 pushes by posture (fronts.js)
 const RIVALS = { odds: 45, attacks: 3, grudge: -2, edge: 2, war: 25, treaties: 2 }; // treaties: two asks a month (story rules 12, tuned)
@@ -6021,7 +6028,8 @@ function aimView(g, geo, c, aim = aimOf(g, c)) {
   const treaties = g.treaties.filter((t) => t.pair.split("|").includes(c)), lost = (geo.all || []).filter((id) => (g.start?.[id] || g.base?.[id] || geo.place(id)?.country) === c && geo.owner(id) !== c).length;
   const base = (geo.all || []).filter((id) => (g.start?.[id] || g.base?.[id] || geo.place(id)?.country) === c).length;
   const peaceSince = warsOf(g, c).length ? null : Object.entries(g.truce || {}).filter(([k]) => k.split("|").includes(c)).map(([, d]) => d).sort().pop() || g.opened || g.date;
-  const v = { holds: geo.holds(c), base, wanted: lost, back: 0, pacts: treaties.filter((t) => t.kind !== "trade").length, treaties: treaties.length, gauges: { s: gaugeOf(g, c, "s"), t: gaugeOf(g, c, "t"), m: gaugeOf(g, c, "m") }, years: peaceSince ? Math.floor(monthsBetween(peaceSince, g.date) / 12) : 0, sphere: 0 };
+  const v = { holds: geo.holds(c), base, wanted: lost, back: 0, pacts: treaties.filter((t) => t.kind !== "trade").length, treaties: treaties.length, gauges: { s: gaugeOf(g, c, "s"), t: gaugeOf(g, c, "t"), m: gaugeOf(g, c, "m") }, years: peaceSince ? Math.floor(monthsBetween(peaceSince, g.date) / 12) : 0, sphere: 0,
+    grown: Math.max(0, worksNow(g, geo, c) - (g.ledgers?.[c]?.worksStart || 0)) + strength(g, geo, c).parts.filter(([l, n]) => n > 0 && (l === "army raised" || l === "its works")).reduce((n, [, v]) => n + v, 0) };
   return aimCount(aim, v);
 }
 const monthsBetween = (a, b) => { const [y1, m1] = a.split("-").map(Number), [y2, m2] = b.split("-").map(Number); return (y2 - y1) * 12 + m2 - m1; };
@@ -9649,6 +9657,9 @@ const { monthsApart } = $m[5];
 const { gaugeOf, gaugeWords } = $m[4];
 const { spheres } = $m[17];
 const { meansOf } = $m[44];
+// story rules 14 (owner, "a golden age"): the golden age counts works grown and might above the table
+const { strength } = $m[11];
+const { worksNow } = $m[8];
 // story rules 14 (ruling 182 (5)): an ambition must be held for its time, and is never met inside three years
 const { holdState, holdStep, holdWords, monthOf } = $m[9];
 
@@ -9664,13 +9675,23 @@ const AMBITIONS = {
   restore: { title: "What was ours", modes: "nl", begin: (g, geo) => { const ids = wanted(g, geo); return { ids, need: ids.length }; }, said: (o) => `Hold the ${o.need} province${o.need > 1 ? "s" : ""} you claim or have lost`, have: (g, geo, o) => o.ids.filter((id) => geo.owner(id) === g.player).length },
   friends: { title: "A ring of friends", modes: "nl", begin: () => ({ need: 3 }), said: () => "Hold three defence or alliance treaties at once", have: (g) => pacts(g, false) },
   trade: { title: "A trading power", modes: "nl", begin: () => ({ need: 6 }), said: () => "Hold five treaties of any kind, with a full treasury", have: (g) => Math.min(5, pacts(g, true)) + (gaugeOf(g, g.player, "t") >= 3 ? 1 : 0) },
-  golden: { title: "A golden age", modes: "nl", begin: () => ({ need: 3 }), said: () => "Stability calm, treasury full and mandate trusted, all at once", have: (g) => ["s", "t", "m"].filter((k) => gaugeOf(g, g.player, k) >= 3).length },
+  // story rules 14 (owner, "a golden age"): works grown since it was chosen, and each step of might above the table
+  golden: { title: "A golden age", modes: "nl", begin: (g, geo) => ({ need: GOLDEN.need, works: worksNow(g, geo, g.player) }), said: (o) => `Grow your works and your might above the table by ${o.need} levels together`, have: (g, geo, o) => goldenParts(g, geo, o).reduce((n, [, v]) => n + v, 0), parts: (g, geo, o) => goldenParts(g, geo, o) },
   peace: { title: "The long peace", modes: "nlc", begin: () => ({ need: 5 }), said: () => "Five years without a war", have: (g, geo, o, now) => years(o, now), broken: (g) => atWar(g) },
   whole: { title: "Unbroken", modes: "nl", begin: () => ({ need: 10 }), said: () => "Ten years without holding less land than today", have: (g, geo, o, now) => years(o, now), broken: (g, geo, o) => geo.holds(g.player) < o.base },
   sphere: { title: "A sphere of your own", modes: "nl", begin: () => ({ need: 3 }), said: () => "Hold three countries in your sphere of influence", have: (g, geo) => (spheres(g, geo).get(g.player) || []).length },
   comfort: { title: "A house in order", modes: "lc", begin: () => ({ need: 4 }), said: () => "Bring your own means to comfortable (4 of 5)", have: (g) => meansOf(g) + 1 },
   rise: { title: "A name in the land", modes: "c", begin: () => ({ need: 4 }), said: () => "Become a national figure (standing 4 of 5)", have: (g) => g.standing || 2 },
 };
+
+// a steady builder (a project at a time, works first) meets it in about 10 to 25 years: about a level of works a year
+const GOLDEN = { need: 12 };
+/** A golden age's parts: [["works grown", n], ["might above the table", m]]. A goal chosen before rules 14 counts from today. */
+function goldenParts(g, geo, o) {
+  if (!Number.isInteger(o.works)) { o.works = worksNow(g, geo, g.player); o.need = GOLDEN.need; }
+  const above = strength(g, geo, g.player).parts.filter(([l, n]) => n > 0 && (l === "army raised" || l === "its works")).reduce((n, [, v]) => n + v, 0);
+  return [["works grown", Math.max(0, worksNow(g, geo, g.player) - o.works)], ["might above the table", above]];
+}
 
 /** The ambitions open to this game today: [{id, title, said}]. One already met in this game is not offered again. */
 function ambitionsFor(g, geo) {
@@ -9687,7 +9708,8 @@ function chooseAmbition(g, geo, id) {
 /** Where the ambition stands on the day `now`: {title, said, have, need}, or null when none is chosen. */
 function progress(g, geo, now = g.date) {
   const o = g.goal, a = o && AMBITIONS[o.id];
-  return a ? { title: a.title, said: a.said(o), have: Math.max(0, Math.min(o.need, a.have(g, geo, o, now))), need: o.need, hold: holdState(o.id, monthOf(o.since), o.at ?? null, monthOf(now)) } : null;
+  const have = a ? a.have(g, geo, o, now) : 0; // read first: an older golden age takes its need and its start here
+  return a ? { title: a.title, said: a.said(o), have: Math.max(0, Math.min(o.need, have)), need: o.need, hold: holdState(o.id, monthOf(o.since), o.at ?? null, monthOf(now)), ...(a.parts ? { parts: a.parts(g, geo, o) } : {}) } : null;
 }
 
 /** The end of a turn: count what the turn did for the reckoning, and say so when the ambition is met. */
@@ -9725,7 +9747,7 @@ function settleAmbition(g, receipt, to, geo) {
 /** A line for the prompt: the ambition and how far along it is. */
 function ambitionLines(g, geo) {
   const p = progress(g, geo);
-  return p ? [`- The player's ambition, counted by the rules: ${p.said} (now ${p.have} of ${p.need}; ${holdWords(p.hold)}). The story may lean toward it. Only the rules say when it is met.`] : [];
+  return p ? [`- The player's ambition, counted by the rules: ${p.said} (now ${p.have} of ${p.need}${p.parts ? `: ${p.parts.map(([l, n]) => `${l} ${n}`).join(", ")}` : ""}; ${holdWords(p.hold)}). The story may lean toward it. Only the rules say when it is met.`] : [];
 }
 
 /** The game so far in a few lines, counted by code. */
@@ -9746,7 +9768,7 @@ function reckoning(g, geo, fmt = (d) => d) {
 function keepAmbition(s, isProvince) {
   const DATE = /^\d{4}-\d{2}-\d{2}$/, o = s.goal, int = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
   const ok = o && typeof o === "object" && AMBITIONS[o.id] && DATE.test(o.since || "") && DATE.test(o.mark || "") && Number.isInteger(o.need) && o.need > 0;
-  const goal = ok ? { id: o.id, since: o.since, mark: o.mark, base: int(o.base), need: o.need, ...(o.id === "restore" ? { ids: (Array.isArray(o.ids) ? o.ids : []).filter(isProvince).slice(0, 12) } : {}), ...(Number.isInteger(o.at) && o.at >= 0 ? { at: o.at } : {}) } : null;
+  const goal = ok ? { id: o.id, since: o.since, mark: o.mark, base: int(o.base), need: o.need, ...(o.id === "restore" ? { ids: (Array.isArray(o.ids) ? o.ids : []).filter(isProvince).slice(0, 12) } : {}), ...(Number.isInteger(o.at) && o.at >= 0 ? { at: o.at } : {}), ...(o.id === "golden" && Number.isInteger(o.works) && o.works >= 0 ? { works: o.works } : {}) } : null;
   const done = (Array.isArray(s.done) ? s.done : []).filter((d) => d && AMBITIONS[d.id] && typeof d.said === "string" && DATE.test(d.date || "")).map((d) => ({ id: d.id, said: d.said.slice(0, 120), turn: int(d.turn), date: d.date, ...(["gold", "silver", "bronze"].includes(d.grade) ? { grade: d.grade } : {}) })).slice(-12);
   const failed = (Array.isArray(s.failed) ? s.failed : []).filter((d) => d && AMBITIONS[d.id] && DATE.test(d.date || "")).map((d) => ({ id: d.id, date: d.date })).slice(-12);
   const t = s.tally, tally = t && typeof t === "object" && DATE.test(t.from || "") ? { from: t.from, base: int(t.base), wars: int(t.wars), won: int(t.won), lost: int(t.lost), pacts: int(t.pacts), peaces: int(t.peaces) } : undefined;
@@ -9754,7 +9776,7 @@ function keepAmbition(s, isProvince) {
   return { goal: goal && (goal.id !== "restore" || goal.ids.length === goal.need) ? goal : null, done, ...(failed.length ? { failed } : {}), ...(tally ? { tally } : {}), over };
 }
 
-$x.AMBITIONS = AMBITIONS; $x.ambitionsFor = ambitionsFor; $x.chooseAmbition = chooseAmbition; $x.progress = progress; $x.settleAmbition = settleAmbition; $x.ambitionLines = ambitionLines; $x.reckoning = reckoning; $x.keepAmbition = keepAmbition;
+$x.AMBITIONS = AMBITIONS; $x.GOLDEN = GOLDEN; $x.goldenParts = goldenParts; $x.ambitionsFor = ambitionsFor; $x.chooseAmbition = chooseAmbition; $x.progress = progress; $x.settleAmbition = settleAmbition; $x.ambitionLines = ambitionLines; $x.reckoning = reckoning; $x.keepAmbition = keepAmbition;
 return $x; })({});
 $m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -12128,7 +12150,7 @@ const MORE12 = "From now on a partner called to a war answers by a sum you can r
 const NOTE12 = `This game was saved under story rules 11. It has been brought up to date: its past turns keep the results they had. ${MORE12}`;
 const MORE13 = "From now on a war is fought on fronts: your army's weight stands on each, on hold, press or main effort, and your generals place it until you set it yourself; a front that presses pushes once a month. A province taken is held, not owned, until a peace; each war keeps a score you can read; peace is asked with terms from a fixed list, each priced in that score, and held land the terms do not name goes home. Wars already under way are fought on fronts the generals place, and land taken before today stays as it was.";
 const NOTE13 = `This game was saved under story rules 12. It has been brought up to date: its past turns keep the results they had. ${MORE13}`;
-const MORE14 = "From now on each province has works and forts, and your treasury keeps coin behind its word: you may build works, a fort, a larger army or a fleet, each costing coin and taking months, and each year's income and upkeep are shown as a sum. An army raised and works grown lift your strength, by two at most; forts make a province harder to take. The leading countries have a temper and an aim, named on what they do. An ambition must be held for a time, the nations are ranked each year, the game has an age, and a government whose mandate stays rejected for two years falls. Every province starts from the map as it stands today, and every treasury from its word.";
+const MORE14 = "From now on each province has works and forts, and your treasury keeps coin behind its word: you may build works, a fort, a larger army or a fleet, each costing coin and taking months, and each year's income and upkeep are shown as a sum. An army raised and works grown lift your strength, by two at most; forts make a province harder to take. The leading countries have a temper and an aim, named on what they do. An ambition must be held for a time, the nations are ranked each year, the game has an age, and a government whose mandate stays rejected for three years falls, though its ambition only waits. Every province starts from the map as it stands today, and every treasury from its word.";
 const NOTE14 = `This game was saved under story rules 13. It has been brought up to date: its past turns keep the results they had. ${MORE14}`;
 const NOTE11 = "This game was saved under rules version 10. It has been brought up to date: its past turns keep the results they had. From now on the story keeps a record the AI must obey: the dead and retired stay so, even past forty people, and no AI line can bring them back; promises made by pacts, tribute and some answers on cards are kept and settled by the rules; and a line of the AI's that names the dead as acting, or tells of war between countries bound by a pact when no move proposes it, is left out and listed under Left out.";
 const NOTE10 = "This game was saved under rules version 9. It has been brought up to date: its past turns keep the results they had. From now on the papers wait two or three turns before they say whether an answer worked or backfired, and judge it against how things were going before it, not by its own effect alone.";
@@ -15299,7 +15321,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "377aa5f1";
+const BUILD = "21f2c807";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
