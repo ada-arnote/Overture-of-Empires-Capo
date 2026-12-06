@@ -104,7 +104,7 @@ const childUrls = async (a) => ((await a.page.call("Page.getFrameTree")).result?
 const CLICK = (href) => `(() => { const a = document.createElement("a"); a.href = ${JSON.stringify(href)}; a.textContent = "x"; document.getElementById("app").append(a); a.click(); a.remove(); return true; })()`;
 const until = async (f, n = 60) => { for (let i = 0; i < n; i++) { const v = await f().catch(() => null); if (v) return v; await sleep(100); } return null; };
 
-const TAP = `(() => { const c = document.querySelector("#map canvas") || document.querySelector("canvas"), r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+const TAP = `(() => { const c = document.getElementById("map"), r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
   for (const type of ["pointerdown", "pointerup"]) c.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, bubbles: true }));
   return !!document.querySelector("#card h2"); })()`;
 // from the card in hand, walk its land borders until a province of another country's is open
@@ -137,7 +137,7 @@ async function main() {
           tempers: Object.fromEntries(["RUS", "BLR", "UKR", "LTU", "DEU", "CZE", "SVK"].map((c) => [c, ["revanchist", "friends"]])),
           ranked: { table: [["RUS", 40, 1], ["POL", 31, 2], ["DEU", 30, 3]], parts: { POL: [["land", 48], ["works", 2]] } },
           years: { POL: { sum: { income: 3, upkeep: 1, net: 2, parts: [["works", 3], ["wars", -1]] }, coin: 9, step: 2 } },
-          goal: { id: "friends", since: "2023-01-01", at: 2024 * 12, need: 3 },
+          goal: { id: "friends", since: "2023-01-01", mark: "2023-01-01", base: 16, at: 2024 * 12, need: 3 }, // ambitions.js keepAmbition keeps no at until lane B's saves.js does: held 0 until then
         }, ${JSON.stringify(extra || {})});
         if (g.age.years === 10) g.age.from = "2016-12-01";
         localStorage.setItem("capo-accept-1", "1"); localStorage.setItem("capo-guide-1", "1");
