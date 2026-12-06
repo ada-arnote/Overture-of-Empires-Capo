@@ -7,6 +7,7 @@ main.a-main > section { display: grid; gap: 12px; min-width: 0; padding-block: 0
 .a-main h3 { font-size: 1.2rem; margin-top: 12px }
 .a-main p { color: var(--soft) }
 .a-main [hidden] { display: none }
+.a-mark { width: 64px; height: 64px; color: var(--brass) } /* the launcher's own icon (site/gameicons.js launcherMark) */
 .a-lead { font-size: 1.125rem; color: var(--ink) }
 .a-links { display: flex; flex-wrap: wrap; gap: 0 20px } .a-links a { display: inline-flex; align-items: center; min-height: 44px }
 .a-update { display: grid; gap: 10px; justify-items: start; padding: 14px 18px; border: 1px solid var(--line); border-left: 3px solid var(--brass); border-radius: 4px; background: var(--raised) }

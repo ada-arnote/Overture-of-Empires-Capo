@@ -28,6 +28,9 @@ export function stagePage(href, base) {
 }
 /** Where a game reopens after a reload: its own Continue (the story game resumes by itself). */
 export const resumeUrl = (key, base) => new URL(`../play/${key}.html${key === "game" ? "" : "#continue"}`, base).href;
+/** The launcher's address while a game is on the stage ("#play=banners"; plan 6.2), and the game an address names, or null. */
+export const playHash = (key) => `#play=${key}`;
+export const playOf = (hash) => { const m = /^#?play=([a-z]{1,20})$/.exec(String(hash || "")); return m ? m[1] : null; };
 
 /** A message from the stage's frame, if it is one the launcher takes. */
 export const fromStage = (d) => (d && typeof d === "object" && FROM.includes(d.stage) ? d : null);
@@ -58,12 +61,16 @@ export function newsOf(was = {}, st = {}, name = "The game") {
  * lands in the menus; o.say(words) speaks once; o.store keeps the game for a reload (sessionStorage); o.onMenus() and o.onClose()
  * hear the menus opening and a game closed (Home reads Continue again); o.look is the kept look record (site/looks.js), sent to
  * each page the frame loads and again whenever the look changes (site/tablelook.js paints the game in it); o.later stands in for
- * setTimeout.
+ * setTimeout; o.hist is history.
+ * The address: on the stage the launcher's hash is "#play=<key>"; in the menus it is the place's own again. A new game adds
+ * one entry to the history, so Back from the game shows the menus and Forward brings it back; every other change replaces the
+ * entry. A reload at "#play=<key>" opens that game again at its Continue.
  */
 export function createStage(doc, o = {}) {
   const $ = (id) => doc.getElementById(id), win = doc.defaultView, root = doc.documentElement, now = $("now"), stage = $("now-stage");
   const later = o.later || ((f, ms) => setTimeout(f, ms)), name = (k) => o.gameName?.(k) || "The game";
   let frame = null, game = null, mode = null, st = {}, closing = null, look = o.look ?? null;
+  let away = null, push = false; // the place's address to go back to in the menus; whether the next address is a new entry
   // Nothing is sent to the frame until its page says ready: a message to its first, empty document makes the engine give the
   // game's page a new window, which the shell's preload never reaches, and the game would have no bridge.
   let ready = false;
@@ -81,7 +88,18 @@ export function createStage(doc, o = {}) {
     // the window's title names what is in front: the game on the stage, else the launcher's room (beta-2 cold review, launcher 11)
     const room = o.room?.()?.textContent?.trim();
     if (m === "stage" && game) doc.title = `${name(game)} · Overture of Empires`; else if (room) doc.title = `${room} · Overture of Empires`;
+    address();
     draw();
+  }
+  /** The launcher's address for what is in front: "#play=<key>" on the stage, else the place's own. */
+  function address() {
+    const h = win.location?.hash || "";
+    let want = h;
+    if (mode === "stage" && game) { if (!playOf(h)) away = h; want = playHash(game); } else if (playOf(h)) want = away || "#home";
+    const add = push;
+    push = false;
+    if (want === h || !o.hist) return;
+    try { if (add) o.hist.pushState(null, "", want); else o.hist.replaceState(null, "", want); } catch { /* a page with no history to write */ }
   }
   /** A message to the game's page, on this origin only. */
   function tell(kind) { if (kind && ready && frame?.contentWindow) frame.contentWindow.postMessage({ stage: kind }, win.location.origin); }
@@ -118,9 +136,9 @@ export function createStage(doc, o = {}) {
     if (frame) frame.title = `Now playing: ${n}`;
   }
 
-  /** Puts a game on the stage: a new frame, once. */
-  function start(p) {
-    game = p.key; st = {}; ready = false;
+  /** Puts a game on the stage: a new frame, once. A game the player opens is a new entry in the history; one reopened is not. */
+  function start(p, again = false) {
+    game = p.key; st = {}; ready = false; push = !again;
     frame = doc.createElement("iframe");
     frame.className = "now-frame";
     frame.setAttribute("sandbox", FRAME_SANDBOX);
@@ -170,8 +188,8 @@ export function createStage(doc, o = {}) {
       o.onClose?.();
     });
   }
-  /** One game at a time: another asks first. Answers once the choice is made. */
-  function ask(p) {
+  /** One game at a time: another asks first. Answers once the choice is made. again: the address already names it. */
+  function ask(p, again = false) {
     const d = doc.createElement("dialog"), h = doc.createElement("h2"), say = doc.createElement("p"), row = doc.createElement("p");
     const keep = doc.createElement("button"), shut = doc.createElement("button"), n = name(game), m = name(p.key);
     d.className = "now-ask"; d.setAttribute("aria-labelledby", "now-ask-h"); h.id = "now-ask-h";
@@ -186,8 +204,8 @@ export function createStage(doc, o = {}) {
     return new Promise((done) => {
       const end = (choice) => { d.close(); d.remove(); done(choice); };
       keep.addEventListener("click", () => { end("keep"); back(); });
-      shut.addEventListener("click", () => { end("close"); close().then(() => start(p)); });
-      d.addEventListener("cancel", (e) => { e.preventDefault(); end("stay"); });
+      shut.addEventListener("click", () => { end("close"); close().then(() => start(p, again)); });
+      d.addEventListener("cancel", (e) => { e.preventDefault(); end("stay"); address(); });
       d.showModal();
       keep.focus();
     });
@@ -201,13 +219,14 @@ export function createStage(doc, o = {}) {
     else ask(p);
     return true;
   }
-  /** After a reload: the game that was on opens again at its Continue. */
-  function resume() {
+  /** After a reload: the game that was on opens again at its Continue. hash is the address the launcher loaded at; a game it
+   *  names ("#play=<key>") is the one, else the one this window kept. */
+  function resume(hash = "") {
     if (game) return false; // a game opened while the launcher was still starting stays the one game
-    let key = null;
-    try { key = o.store?.getItem(STAGE_KEY); } catch { key = null; }
+    let key = playOf(hash);
+    if (!key) { try { key = o.store?.getItem(STAGE_KEY); } catch { key = null; } }
     if (!key || !/^[a-z]{1,20}$/.test(key) || !o.gameName?.(key)) return false;
-    start({ key, url: resumeUrl(key, win.location.href) });
+    start({ key, url: resumeUrl(key, win.location.href) }, true);
     o.say?.(`${name(key)} opened again where it was kept.`);
     return true;
   }
@@ -222,7 +241,7 @@ export function createStage(doc, o = {}) {
       ready = true;
       // a page in the frame went to another game's page (Play again, a lesson): the card follows it
       const p = stagePage(frame.contentWindow.location.href, win.location.href);
-      if (p && p.key !== game && o.gameName?.(p.key)) { game = p.key; st = {}; try { o.store?.setItem(STAGE_KEY, game); } catch { /* kept for this visit */ } }
+      if (p && p.key !== game && o.gameName?.(p.key)) { game = p.key; st = {}; try { o.store?.setItem(STAGE_KEY, game); } catch { /* kept for this visit */ } address(); }
       tell(mode === "stage" ? "shown" : "hidden");
       paint();
       draw();
@@ -236,6 +255,15 @@ export function createStage(doc, o = {}) {
     else if (d.stage === "closed") closing?.end();
   });
   win.addEventListener("overture-menus", () => toggle());
+  // Back and Forward: an address without the game shows the menus, the game's own brings it back, another game's asks first
+  win.addEventListener("hashchange", () => {
+    const k = playOf(win.location.hash);
+    if (!k) { if (mode === "stage") menus(); return; }
+    if (k === game) { if (mode !== "stage") back(); return; }
+    if (!o.gameName?.(k)) return;
+    const p = { key: k, url: resumeUrl(k, win.location.href) };
+    if (!game) start(p, true); else ask(p, true);
+  });
   // tablelook hook: a look changed in Settings (or the welcome toast) repaints the game on the stage
   win.addEventListener("overture-look", (e) => { if (e.detail && typeof e.detail === "object") { look = e.detail; paint(); } });
   $("now-menus").addEventListener("click", menus);

@@ -7,6 +7,7 @@
 import { makeBridge } from "./bridge.js";
 import { SOURCE_URL, VERSION } from "./config.js";
 import { guard } from "./guard.js";
+import { launcherMark } from "./gameicons.js";
 
 export const NAME = "Overture of Empires";
 export const LICENCE_URL = `${SOURCE_URL}/blob/main/LICENSE`;
@@ -75,7 +76,8 @@ function keyList(doc, rows, mac) {
   return dl;
 }
 
-/** Fills the page. d: { app (the desktop app's version, or "" on the website), update (status or null), ua, mac, apply() }. */
+/** Fills the page. d: { app (the desktop app's version, or "" on the website), update (status or null), ua, mac, apply() };
+ *  d.icons and d.layers stand in for site/gameicons.js's lists. */
 export function show(doc, d) {
   const $ = (id) => doc.getElementById(id);
   $("version").textContent = `Version ${VERSION}.`;
@@ -86,6 +88,7 @@ export function show(doc, d) {
   games.replaceChildren(el(doc, "h3", "Every table game"), keyList(doc, TABLE_KEYS, d.mac), el(doc, "p", LETTERS_OFF, "a-note"));
   for (const g of GAME_KEYS) games.append(el(doc, "h3", g.name), keyList(doc, g.keys, d.mac));
   if (!d.app) return;
+  launcherMark(doc, $("a-mark"), "a-mark", d.icons, d.layers); // the launcher's own icon, once imported; until then nothing shows
   $("window-keys").replaceChildren(el(doc, "h3", "The window"), keyList(doc, WINDOW_KEYS, d.mac));
   $("window-keys").hidden = false;
   if ($("carry")) $("carry").hidden = false; // carry hook: in the app, the way to Home's Bring in games from the website

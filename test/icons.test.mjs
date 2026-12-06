@@ -6,7 +6,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { GAME_ICONS, ICON_LAYERS, iconOf, iconTree } from "../site/gameicons.js";
+import { GAME_ICONS, ICON_LAYERS, LAUNCHER, iconOf, iconTree, launcherMark } from "../site/gameicons.js";
+import { show as showAbout } from "../site/about.js";
 import { EARLY, GAMES, build, card, coverOf, early, hero, railItem, shotOf } from "../site/home.js";
 import { gamePage } from "../site/gamepage.js";
 import { imageIn, main as gemini, parseArgs, promptFor, readPrompts, request } from "../tools/icons-gemini.mjs";
@@ -54,6 +55,58 @@ test("an imported icon takes the letters' and the picture's place: a span of its
   assert.match(flat(gamePage(g, { icon: iconOf("banners", 64, ICONS) })), /\["span",\{"class":"g-icon gp-icon","data-g":"banners","aria-hidden":"true"\}/);
   assert.equal(hero([{ key: "banners", game: "Brass and Banners", line: "x", page: "p", pic: cover }]).tree[2][0], "div");
   assert.match(flat(hero([{ key: "banners", game: "Brass and Banners", line: "x", page: "p", pic: cover }]).tree), /h-pic l-hero-pic h-icon"\},\["span",\{"class":"g-icon"/);
+});
+
+// a small page: only what launcherMark and About's show() touch
+function el(tag) {
+  const e = { tagName: tag, attrs: {}, kids: [], parent: null, className: "", hidden: false, text: "",
+    setAttribute(k, v) { this.attrs[k] = String(v); }, append(...n) { for (const k of n) { if (typeof k === "object") { k.parent = this; this.kids.push(k); } } },
+    replaceChildren(...n) { this.kids = []; this.append(...n); }, replaceWith(x) { const i = this.parent.kids.indexOf(this); this.parent.kids[i] = x; x.parent = this.parent; this.parent = null; } };
+  Object.defineProperty(e, "textContent", { get() { return this.text; }, set(v) { this.text = String(v); } });
+  return e;
+}
+function aboutPage() {
+  const root = el("main"), ids = {};
+  for (const id of ["a-mark", "version", "links", "game-keys", "window-keys", "carry", "details", "close", "update"]) { const e = el(id === "a-mark" ? "span" : "p"); e.hidden = id === "a-mark"; root.append(e); ids[id] = e; }
+  return { root, ids, doc: { createElement: el, getElementById: (id) => root.kids.find((k) => k === ids[id]) || null } };
+}
+
+test("the launcher's own icon slot, overture: the import takes it, and it replaces the mark only once imported", () => {
+  assert.equal(LAUNCHER, "overture");
+  assert.ok(KEYS.includes("overture"), "the import accepts --pick overture=<file>");
+  assert.equal(importArgs(["--pick", "overture=x.png"]).pick.overture, "x.png");
+  assert.match(credited("file\n", [{ key: "overture", set: "emblem", layer: 1, model: "m", by: "gemini", file: "site/icons/games/overture-emblem-1.webp" }], "2026-12-06"), /"Icon of Overture of Empires, the launcher, emblem, layer 1 \(AI-made, temporary\)"/);
+  assert.equal(Object.hasOwn(GAME_ICONS, "overture"), false, "none is imported yet: the owner's picks come later");
+  assert.ok(!GAMES.concat(EARLY).some((g) => g.key === LAUNCHER), "it is not a game: no card, no rail tile");
+  // the brand: today's mark stays until an icon is imported
+  const top = el("p"), mk = el("span");
+  top.append(mk);
+  assert.equal(launcherMark({ createElement: el }, mk, "brand-icon", {}), mk);
+  assert.equal(top.kids[0], mk);
+  assert.equal(launcherMark({ createElement: el }, null, "brand-icon", { overture: ["emblem"] }), null, "no mark on the page, nothing to do");
+  const got = launcherMark({ createElement: el }, mk, "brand-icon", { overture: ["emblem", "line"] }, { overture: [1, 3] });
+  assert.equal(top.kids[0], got);
+  assert.deepEqual(got.attrs, { class: "g-icon brand-icon", "data-g": "overture", "aria-hidden": "true" }, "beside the words, never read twice, and no style attribute");
+  assert.deepEqual(got.kids.map((k) => k.className), ["g-l1", "g-l3"]);
+  // About, in the app: the icon over the name once imported; on the website, or with none, the page as before
+  const a = aboutPage();
+  showAbout(a.doc, { app: "0.14.0", update: null, ua: "", mac: false, icons: {} });
+  assert.equal(a.root.kids[0], a.ids["a-mark"]);
+  assert.equal(a.ids["a-mark"].hidden, true);
+  const b = aboutPage();
+  showAbout(b.doc, { app: "", update: null, ua: "", mac: false, icons: { overture: ["emblem"] } });
+  assert.equal(b.root.kids[0], b.ids["a-mark"], "the website's About is unchanged");
+  const c = aboutPage();
+  showAbout(c.doc, { app: "0.14.0", update: null, ua: "", mac: false, icons: { overture: ["emblem"] }, layers: { overture: [1, 2] } });
+  assert.equal(c.root.kids[0].attrs["data-g"], "overture");
+  assert.equal(c.root.kids[0].attrs.class, "g-icon a-mark");
+  // the sheets size it, and the pages link the icons' sheet
+  assert.match(readFileSync(new URL("../site/launcher.css", import.meta.url), "utf8"), /\.brand \.brand-icon \{ width: 28px; height: 28px/);
+  assert.match(readFileSync(new URL("../site/about.css", import.meta.url), "utf8"), /^\.a-mark \{ width: 64px; height: 64px/m);
+  const about = readFileSync(new URL("../site/about.html", import.meta.url), "utf8");
+  assert.match(about, /<link rel="stylesheet" href="gameicons.css">/);
+  assert.match(about, /<span id="a-mark" hidden><\/span>/);
+  assert.match(readFileSync(new URL("../site/home.html", import.meta.url), "utf8"), /<p class="brand"><span class="mk rose" aria-hidden="true"><\/span>/, "the brand's mark as it is today, the fallback");
 });
 
 test("one prompt per game, by genre and generic pieces only: no game's name, nor our own", () => {
