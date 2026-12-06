@@ -13,7 +13,7 @@ import { createMatch } from "../src/core/index.js";
 import { $, el, radio, sheet, toast } from "./table.js";
 import { settings } from "./shell.js";
 // stage hook (ruling 166.5): on the app's stage, a game alone stops its clock while the menus are open; a game with a friend runs on
-import { onStage, stageHidden } from "./stagelink.js";
+import { menusHold, onStage } from "./stagelink.js";
 import { hexBoard } from "./hexboard.js";
 import { groundOf } from "../src/map/style.js";
 import { areaPicture } from "../src/map/areas.js";
@@ -239,7 +239,7 @@ export function start(T) {
   clearInterval(clock);
   clock = setInterval(() => {
     const p = T.match?.position;
-    if (!p?.live || T.demo || paused || stageHidden() || p.phase !== "play" || document.querySelector("#sheet").open || !T.ready() || waiting(T) || (p.people && !net?.alone)) return; // inchlive hook // stage hook
+    if (!p?.live || T.demo || paused || menusHold() || p.phase !== "play" || document.querySelector("#sheet").open || !T.ready() || waiting(T) || (p.people && !net?.alone)) return; // inchlive hook // stage hook
     const rush = lesson?.pace(T);
     if (rush === "hold") return;
     if (typeof rush === "number") { for (let n = rush; n > 0 && T.match?.position.phase === "play" && !T.match.position.over; n -= 4) T.flow({ do: "tick", n: Math.min(4, n) }); return; }
@@ -826,10 +826,18 @@ function strengths(p, st) {
   c.setAttribute("aria-label", `Strength over the game. Your most was ${st.top}. At the end: ${who.map((n) => `${p.names[n]} ${s[s.length - 1][4][n]}`).join(", ")}.`);
   return c;
 }
+/** The chart's inks: the look's text, accent and ground in the desktop app (site/tablelook.js marks the root), else the
+ *  website's own. A seat's line keeps its colour (ruling 166 point 2). */
+function chartInks() {
+  const r = document.documentElement, v = (k) => (r.dataset.tablelook ? getComputedStyle(r).getPropertyValue(k).trim() : "");
+  const under = v("--ground");
+  return { ink: v("--text") || "#e8e0cc", goal: v("--accent") || "#d8ae3c", under: /^#[0-9a-f]{6}$/i.test(under) ? `rgba(${[1, 3, 5].map((i) => parseInt(under.slice(i, i + 2), 16)).join(", ")}, .7)` : "rgba(13, 22, 35, .7)" };
+}
 /** One chart over the game's samples: a line for each nation in `who` (yours bold and on top), each named at its end with its last
  *  value, the ages marked where they began, and the goal as a broken line when asked. */
 function lineChart(p, s, who, { id, top, value, grid, label, goal }) {
-  const c = el("canvas"), W = 880, H = 300, L = 50, Rm = 150, T0 = 14, B = 30, x = c.getContext("2d"), cs = colours(p), h = p.human, ink = "#e8e0cc", end = s[s.length - 1][0] || 1;
+  const { ink, goal: gold, under } = chartInks();
+  const c = el("canvas"), W = 880, H = 300, L = 50, Rm = 150, T0 = 14, B = 30, x = c.getContext("2d"), cs = colours(p), h = p.human, end = s[s.length - 1][0] || 1;
   c.id = id; c.className = "live-chart"; c.width = W; c.height = H;
   const px = (t) => L + ((W - L - Rm) * t) / end, py = (v) => H - B - ((H - B - T0) * v) / top;
   x.font = "16px system-ui, sans-serif"; x.textBaseline = "middle"; x.lineJoin = "round";
@@ -846,14 +854,14 @@ function lineChart(p, s, who, { id, top, value, grid, label, goal }) {
     x.font = "16px system-ui, sans-serif";
   }
   if (goal) { // the goal, as a broken line that follows its easing and the drying page
-    x.globalAlpha = 0.9; x.setLineDash([6, 5]); x.strokeStyle = "#d8ae3c"; x.lineWidth = 2; x.beginPath();
+    x.globalAlpha = 0.9; x.setLineDash([6, 5]); x.strokeStyle = gold; x.lineWidth = 2; x.beginPath();
     s.forEach(([t, wet, , g], k) => (k ? x.lineTo(px(t), py(g / wet)) : x.moveTo(px(t), py(g / wet)))); x.stroke(); x.setLineDash([]);
   }
   x.globalAlpha = 1;
   const ends = [];
   for (const n of [...who].reverse()) { // yours last, so it lies on top
     // a dark line under each, so pale inks show on the panel
-    for (const [colour, more] of [["rgba(13, 22, 35, .7)", 2], [`rgb(${cs[n]})`, 0]]) { x.beginPath(); x.strokeStyle = colour; x.lineWidth = (n === h ? 5 : 2.5) + more; s.forEach((r, k) => (k ? x.lineTo(px(r[0]), py(value(r, n))) : x.moveTo(px(r[0]), py(value(r, n))))); x.stroke(); }
+    for (const [colour, more] of [[under, 2], [`rgb(${cs[n]})`, 0]]) { x.beginPath(); x.strokeStyle = colour; x.lineWidth = (n === h ? 5 : 2.5) + more; s.forEach((r, k) => (k ? x.lineTo(px(r[0]), py(value(r, n))) : x.moveTo(px(r[0]), py(value(r, n))))); x.stroke(); }
     const v = value(s[s.length - 1], n);
     ends.push({ n, y: py(v), v: label(v) });
   }
@@ -863,7 +871,7 @@ function lineChart(p, s, who, { id, top, value, grid, label, goal }) {
   for (let k = ends.length - 2; k >= 0; k--) ends[k].y = Math.min(ends[k].y, ends[k + 1].y - 18); // and the lowest stays on the chart
   x.textAlign = "left";
   for (const e of ends) { x.fillStyle = `rgb(${cs[e.n]})`; x.beginPath(); x.arc(W - Rm + 12, e.y, 5, 0, 7); x.fill(); x.strokeStyle = ink; x.lineWidth = 1; x.stroke(); x.fillStyle = ink; x.font = `${e.n === h ? "700 " : ""}16px system-ui, sans-serif`; x.fillText(`${p.names[e.n]} ${e.v}`, W - Rm + 22, e.y); }
-  if (goal) { x.fillStyle = "#d8ae3c"; x.font = "14px system-ui, sans-serif"; x.fillText("goal", L + 6, py(s[0][3] / s[0][1]) + 12); }
+  if (goal) { x.fillStyle = gold; x.font = "14px system-ui, sans-serif"; x.fillText("goal", L + 6, py(s[0][3] / s[0][1]) + 12); }
   c.setAttribute("role", "img");
   return c;
 }
@@ -897,8 +905,9 @@ export function seen(T, events) {
   sheet("You are out", box, "Watch");
 }
 /** Out of real time (a new game, or the duel): the turn game's controls back, and this game's choices forgotten. */
-/** stage hook: is the clock held? With a friend, the pause you both see; alone, the player's own pause. */
-export const clockHeld = (T) => { const p = T.match?.position; return p?.people && net && !net.alone ? !!net.paused() : paused; };
+/** stage hook: is the clock held? With a friend, the pause you both see; alone, the player's own pause, or the menus while they
+ *  are open (unless the player lets the clock run on). */
+export const clockHeld = (T) => { const p = T.match?.position; return p?.people && net && !net.alone ? !!net.paused() : paused || menusHold(); };
 /** stage hook: the Now playing card's Pause is the shared pause of a game with a friend, as this page's own Pause button is. */
 onStage((kind) => { if (kind === "pause" && net?.joined?.()) net.pause(); });
 /** A real-time game brought back (Continue, or a saved file) opens paused: a new game's list of moves is empty. */

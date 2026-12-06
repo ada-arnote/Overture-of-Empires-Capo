@@ -8,6 +8,7 @@
 // is pushed on, pulses. Land you take flashes and counts up where it falls ("+6"); land you lose flashes red ("-3").
 // Looks only: it reads the position and never changes it. With motion reduced, or the clock paused, the chevrons stand still.
 import { NONE, dryRank, driedOf } from "../src/games/inch/live.js";
+import { boardsHushed, whenAwake } from "../src/map/hush.js";
 
 const MOST = 140, ALL = 900; // the most chevrons drawn for one front, and in all
 const EDGE_MOST = 400, EDGE_ALL = 2400, PLATES = 6, NEAR = 7; // border pieces drawn per neighbour and in all; plates at most; a cell this many pixels apart or more shows plates
@@ -124,8 +125,10 @@ export function clearFronts() {
 }
 
 const dark = "rgba(20,15,12,.9)";
+const wake = () => requestAnimationFrame(draw);
 function draw(t) {
   queued = false;
+  if (boardsHushed()) { queued = true; whenAwake(wake); return; } // stage hook: hidden in the menus, no frames (risk R3)
   const now = performance.now();
   gains = gains.filter((g) => now - g.born < COUNT);
   if (!cv || !board || !cv.isConnected || (!fronts.length && !edges.length && !gains.length)) { if (cv) cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); return; }

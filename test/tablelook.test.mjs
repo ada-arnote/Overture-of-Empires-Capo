@@ -6,9 +6,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LOOKS, TONES, check, presetRecord, warTent } from "../site/looks.js";
-import { CLOTH_KEY, checkPanels, guardPanels, paintTable, startTableLook, tableLook, tableProperties, unpaintTable } from "../site/tablelook.js";
-import { STYLES, wear } from "../src/map/style.js";
+import { LOOKS, TONES, check, presetRecord, ratio, warTent } from "../site/looks.js";
+import { CLOTH_KEY, SEAT_NEED, checkPanels, guardPanels, paintTable, seatRing, startTableLook, tableLook, tableProperties, unpaintTable } from "../site/tablelook.js";
+import { SEATS, STYLES, wear } from "../src/map/style.js";
 
 const fakeRoot = () => { const props = new Map(); return { props, dataset: {}, style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) } }; };
 const HEXC = /^#[0-9a-f]{6}$/;
@@ -151,4 +151,60 @@ test("table.js starts the look once, the Light setting gives way to it, and tabl
   const rules = css.split("\n").filter((l) => /var\(--(paper-scheme|paper-danger|bw|bs|row)\)/.test(l));
   assert.ok(rules.length >= 3);
   for (const l of rules) assert.match(l, /:root\[data-tablelook\]|^\s+--/, `scoped to the app: ${l.slice(0, 80)}`);
+});
+
+test("guard 3: every seat colour of every set reads at 3 to 1 on the chrome, or gets a ring in ink that does", () => {
+  const js = readFileSync(new URL("../site/table.js", import.meta.url), "utf8");
+  const standard = [...js.match(/export const COLOURS = \[(.*?)\];/)[1].matchAll(/\[(\d+), (\d+), (\d+)\]/g)].map((m) => m.slice(1, 4).map(Number));
+  assert.ok(standard.length >= 6);
+  const seats = [...standard, ...Object.values(SEATS).flatMap((v) => [...(v.light || []), ...(v.dark || [])].map(([, rgb]) => rgb))];
+  const hex = (rgb) => "#" + rgb.map((v) => v.toString(16).padStart(2, "0")).join("");
+  let rings = 0;
+  for (const L of LOOKS) for (const tone of TONES) {
+    const s = tableLook(presetRecord(L.key, tone), {});
+    for (const rgb of seats) {
+      const reads = ratio(hex(rgb), s.tokens.surface) >= SEAT_NEED && ratio(hex(rgb), s.tokens.raised) >= SEAT_NEED;
+      assert.equal(seatRing(rgb, s), !reads, `${L.key} ${tone} ${rgb}`);
+      if (!reads) rings++;
+    }
+    assert.ok(ratio(s.tokens.ink, s.tokens.surface) >= SEAT_NEED && ratio(s.tokens.ink, s.tokens.raised) >= SEAT_NEED, `${L.key} ${tone}: the ring itself reads`);
+  }
+  assert.ok(rings > 0, "some seat somewhere needs its ring");
+  assert.equal(seatRing([0, 0, 0], { ...tableLook(presetRecord(LOOKS[0].key, "dark"), {}), forced: true }), false, "forced colours: the system's colours hold");
+  assert.equal(seatRing([0, 0, 0], null), false, "the website: no look, no ring");
+  const css = readFileSync(new URL("../site/table.css", import.meta.url), "utf8");
+  for (const sel of [".dot.ring", "#fills i.ring", ".seat.ring"]) assert.ok(css.includes(`:root[data-tablelook] ${sel} {`), sel);
+  assert.equal(js.match(/ringed\(/g).length, 3, "the ring is weighed where a seat's colour is put on the chrome: a choice's dot, the fill, the seat");
+});
+
+test("the audit: every colour written out in table.css below its roles is the look's under a look, or a board's, a seat's or a shadow", () => {
+  const css = readFileSync(new URL("../site/table.css", import.meta.url), "utf8"), lines = css.split("\n");
+  const roles = lines.findIndex((l) => l.includes("---- 2. materials"));
+  assert.ok(roles > 0);
+  // chrome whose colour is written out: each has a rule of the look's that takes it over
+  const LOOKED = [".main, button.go", ".paper :is(.field, .paste, select)", "#fills", ".bar-tag", ".bar-tag.down", "#act #live-go", ".broken", "#coach-ring", ".coached", "@keyframes coach"];
+  // not chrome, or only a shadow: they stay in every look
+  const KEPT = {
+    ".main:hover, button.go:hover": "a pressed button's shadow", ".dot": "the seat chip's edge (guard 3 rings it)", "#fills i + i": "the dividers between seat colours",
+    "#act #choice > .go, #act > #after": "a shadow", ".goods": "ink on a good's own tile colour (the style's)", h1: "a shadow", "@keyframes edge-mark": "the seat's own glow",
+  };
+  const found = [];
+  for (const l of lines.slice(roles)) {
+    if (l.trimStart().startsWith(":root[data-tablelook]") || !/#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z_-])|rgba?\(\d/.test(l)) continue;
+    const sel = l.trim().split("{")[0].trim();
+    if (sel.startsWith("--") || l.includes("(var(--shade)")) continue; // a role rebound inside paper; the shade is a role
+    found.push(sel);
+    assert.ok(LOOKED.includes(sel) || sel in KEPT, `a colour written out in table.css that no look takes over: ${sel}`);
+  }
+  for (const sel of LOOKED) assert.ok(found.includes(sel), `${sel} is still in the list`);
+  for (const sel of LOOKED.filter((x) => !x.startsWith("@") && x !== ".main, button.go")) assert.ok(css.includes(`:root[data-tablelook] ${sel} {`), `the look's rule for ${sel}`);
+  assert.match(css, /@keyframes coach-look/);
+});
+
+test("the audit: An Inch of Ink's end charts draw in the look's text, accent and ground, and the website's inks otherwise", () => {
+  const js = readFileSync(new URL("../site/inchlive.js", import.meta.url), "utf8");
+  const chart = js.slice(js.indexOf("function chartInks"), js.indexOf("/** \"Holm attacks you"));
+  assert.match(chart, /dataset\.tablelook/);
+  for (const k of ["--text", "--accent", "--ground"]) assert.ok(chart.includes(`"${k}"`), k);
+  assert.ok(!/"#d8ae3c"|"#e8e0cc"/.test(chart.slice(chart.indexOf("function lineChart"))), "no written-out ink in the chart itself");
 });

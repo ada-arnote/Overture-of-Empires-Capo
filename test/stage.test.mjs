@@ -317,3 +317,41 @@ test("the card's Pause shows only where it does something, and the window's titl
   s.back();
   assert.equal(doc.title, "Capo, the story game · Overture of Empires", "Go back to the game: its name again");
 });
+
+test("hidden in the menus, no board on the page draws; shown, each draws what it was asked to, once (risk R3)", async () => {
+  const { boardsHushed, hushBoards, whenAwake } = await import("../src/map/hush.js");
+  const ran = [], a = () => ran.push("a"), b = () => ran.push("b");
+  whenAwake(a);
+  assert.deepEqual(ran, ["a"], "awake: at once");
+  hushBoards(true);
+  assert.equal(boardsHushed(), true);
+  whenAwake(a); whenAwake(a); whenAwake(b);
+  assert.deepEqual(ran, ["a"], "hushed: nothing draws");
+  hushBoards(false);
+  assert.deepEqual(ran, ["a", "a", "b"], "woken: each loop once");
+  hushBoards(false);
+  assert.equal(ran.length, 3);
+  // every drawing loop of the table games hands itself in while hushed, and the shared screen hushes them on hidden
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  for (const f of ["src/map/board.js", "src/map/motion.js", "site/inchfronts.js", "site/tiletable.js", "site/squareboard.js"]) assert.match(read(f), /boardsHushed\(\)\) \{[^}]*whenAwake\(/, f);
+  const table = read("site/table.js");
+  assert.match(table, /onStage\(\(kind\) => \{\s*if \(kind === "hidden" \|\| kind === "shown"\) \{ hushBoards\(kind === "hidden"\); toStage\(\); \}/);
+  assert.match(table, /kind === "close" && T\.match && !T\.demo[^\n]*keep\(\)/, "Save and close keeps the game before the page says closed");
+});
+
+test("a solo clock pauses in the menus unless the player lets it run on; the setting is kept where the launcher can read it", async () => {
+  const { MENUS_CLOCK_KEY, menusClock, menusHold, setMenusClock } = await import("../site/stagelink.js");
+  const m = new Map(), host = { localStorage: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } };
+  assert.equal(MENUS_CLOCK_KEY, "capo-menus-clock");
+  assert.equal(menusClock(host), "pause", "the default");
+  setMenusClock("run", host);
+  assert.equal(m.get(MENUS_CLOCK_KEY), "run");
+  assert.equal(menusClock(host), "run");
+  setMenusClock("pause", host);
+  assert.equal(m.has(MENUS_CLOCK_KEY), false);
+  assert.equal(menusClock({ get localStorage() { throw new Error("blocked"); } }), "pause");
+  assert.equal(menusHold(), false, "a page not on the stage never holds its clock for the menus");
+  const inch = readFileSync(new URL("../site/inchlive.js", import.meta.url), "utf8");
+  assert.match(inch, /paused \|\| menusHold\(\) \|\| p\.phase !== "play"/, "the clock's tick");
+  assert.match(inch, /!!net\.paused\(\) : paused \|\| menusHold\(\)/, "the card hears it as paused; a live game with a friend keeps the shared pause");
+});

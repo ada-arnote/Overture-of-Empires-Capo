@@ -7,11 +7,11 @@ import { OLDER } from "../src/core/line.js";
 // restore hook: go back to a round against bots, and the branches kept; its openSave wraps the core one (shelf versions
 // included) and also reads the branches a save kept (site/restore.js)
 import { MOST as BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin as pinBranch, rename as renameBranch, restoreView, saveWith, switchTo } from "./restore.js";
-import { EMBLEMS, emblem } from "../src/map/board.js";
+import { EMBLEMS, emblem, hushBoards } from "../src/map/board.js";
 import { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } from "../src/map/style.js";
 import { footer } from "./footer.js";
 // stage hook (ruling 166.5): on the desktop app's stage, how the game stands goes to the launcher's Now playing card
-import { onTheStage, tellStage } from "./stagelink.js";
+import { MENUS_CLOCK, menusClock, onStage, onTheStage, setMenusClock, tellStage } from "./stagelink.js";
 import { canLock, linkGames, makeLink, newId, readLink } from "./link.js";
 import { BUILD, SOURCE_URL, VERSION } from "./config.js";
 import { SAVE_NAMES, bridge, saveTo } from "./bridge.js";
@@ -42,7 +42,7 @@ import { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } fro
 // skins hook: Make my own words, with the test skins
 import { skinEditor, syncSkins } from "./skinedit.js";
 // look hook (ruling 166): in the desktop app the launcher's look draws this screen's chrome, never the board (site/tablelook.js)
-import { CLOTHS, startTableLook } from "./tablelook.js";
+import { CLOTHS, seatRing, startTableLook } from "./tablelook.js";
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -69,6 +69,8 @@ const THEME = "capo-tent-theme";
 const tableLook = startTableLook({ bridge, skin: () => currentSkin().id === "ours" });
 /** The chrome's zoom: the game's Text size, times the look's text size in the app (1 on the website). The board does not scale. */
 const chromeZoom = () => SCALE[settings.text] * tableLook.scale;
+/** look hook (guard 3): a seat colour too faint on the look's chrome gets a ring in ink (table.css .ring); its colour never changes. */
+const ringed = (node, rgb) => { node.classList.toggle("ring", tableLook.active && seatRing(rgb, tableLook.state)); return node; };
 const KINDS = [["you", "A person"], ["normal", "Bot"], ["easy", "Easy bot"], ["hard", "Hard bot"], ["master", "Strongest bot"], ["away", "A friend, by link"]]; // stacking hook: master, only where G.master
 // gentle is the lessons' bot, not offered in the setup
 const WORDS = { you: "A person", normal: "Bot", easy: "Easy bot", hard: "Hard bot", master: "Strongest bot", gentle: "Gentle bot", away: "By link" }, STYLES = { classic: "Traditional", custom: "Custom", ours: "Capo", coda: "Campaigns" }; // names hook (ruling 159): the "coda" key stays for saves and links; players read Campaigns
@@ -126,7 +128,7 @@ export function radio(host, items, chosen, pick, tabs = false) {
     b.tabIndex = value === chosen || (chosen === null && value === items[0].value) ? 0 : -1;
     b.disabled = !!off;
     if (soon) b.setAttribute("aria-disabled", "true");
-    if (rgb) { const d = el("i", undefined, "dot"); d.style.background = `rgb(${rgb})`; b.append(d); }
+    if (rgb) { const d = el("i", undefined, "dot"); d.style.background = `rgb(${rgb})`; b.append(ringed(d, rgb)); }
     b.append(own ? label : skinned(label)); // skins hook: `own` keeps a name as written (the rule sets)
     if (note) b.append(el("small", note));
     b.onclick = () => pick(value);
@@ -498,7 +500,7 @@ export function createTable(G) {
   function score() {
     const p = T.match.position, goal = G.goalOf(p), n = G.landOf(p), seats = T.kinds.length, over = T.match.turn === null;
     $("round").textContent = over ? "The end" : G.roundText?.(p) || (p.classic ? `Round ${p.round}` : `Round ${p.round} of ${p.rounds}`);
-    $("fills").replaceChildren(...Array.from({ length: seats }, (_, s) => { const i = el("i"); i.style.width = `${(100 * G.cellsOf(p, s)) / n}%`; i.style.background = `rgb(${RGB[s]})`; if (inkOf(RGB[s]) !== "#1a1411") i.style.setProperty("--pattern", "rgba(250, 244, 228, .5)"); return i; })); // styles hook: light lines on a dark seat colour
+    $("fills").replaceChildren(...Array.from({ length: seats }, (_, s) => { const i = el("i"); i.style.width = `${(100 * G.cellsOf(p, s)) / n}%`; i.style.background = `rgb(${RGB[s]})`; if (inkOf(RGB[s]) !== "#1a1411") i.style.setProperty("--pattern", "rgba(250, 244, 228, .5)"); return ringed(i, RGB[s]); })); // styles hook: light lines on a dark seat colour
     $("goal").style.left = `${(100 * goal) / n}%`;
     // a map you start on with no land yet (real time) goes to your land once you have some
     if (!homed && !T.demo && board?.centre && document.body.classList.contains("atlas")) { const f = focus(); if (f >= 0) { homed = true; board.centre(f); } }
@@ -511,6 +513,7 @@ export function createTable(G) {
       li.append(sign(s), el("b", NAMES[s]), ...(mark ? [mark.node] : []), el("small", kind), dl);
       li.title = [`${NAMES[s]}${kind ? `, ${kind}` : ""}${mark ? `, ${mark.say}` : ""}`, ...figures.map(([k, v]) => `${k}: ${v}`)].join("\n"); // every figure, for a card too narrow to show them all (p63)
       li.style.setProperty("--seat", `rgb(${RGB[s]})`);
+      ringed(li, RGB[s]);
       if (s === T.match.turn) li.setAttribute("aria-current", "true");
       return li;
     }));
@@ -1081,6 +1084,8 @@ export function createTable(G) {
       row("Table cloth", () => tableLook.cloth, (v) => tableLook.setCloth(v), CLOTHS);
       box.append(el("p", "Follows the look gives the cloth and the rule round the board the look's ground and line. Nothing else on the board changes.", "about"));
     }
+    // stage hook: a game alone on a clock pauses while the launcher's menus are open, unless the player lets it run on
+    if (onTheStage() && realtime()) row("Clock in the menus", () => menusClock(), (v) => { setMenusClock(v); toStage(); }, MENUS_CLOCK);
     if (!tableLook.active) row("Light", () => read(THEME) || "system", (v) => { store(THEME, v === "system" ? null : v); if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v; }, [["system", "Follow the system"], ["light", "Daylight"], ["dark", "Lamplight"]]);
     box.append(el("hr"), ...exportPart(document, toast)); // carry hook
     // skins hook: a small Testing switch at the very bottom, only in a browser that was once given ?test=1 (site/words.js).
@@ -1352,6 +1357,12 @@ export function createTable(G) {
   // look hook: a new look repaints the chrome at once; the board is drawn again only when its cloth changed (the switch, off by default)
   let clothWas = tableLook.clothWorn;
   tableLook.on(() => { apply(); if (tableLook.clothWorn !== clothWas && board?.styles?.length) board.setStyle(board.style); clothWas = tableLook.clothWorn; });
+  // stage hook (site/stagelink.js): hidden in the launcher's menus, no board draws (risk R3) and the card hears that a solo clock
+  // is held; shown, the boards draw what they were asked to meanwhile; Save and close keeps the game before the page says closed
+  onStage((kind) => {
+    if (kind === "hidden" || kind === "shown") { hushBoards(kind === "hidden"); toStage(); }
+    else if (kind === "close" && T.match && !T.demo && !T.catching && !T.busy) keep();
+  });
   apply();
   titleCard();
   resumeButton();

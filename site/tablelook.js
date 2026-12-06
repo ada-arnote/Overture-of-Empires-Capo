@@ -17,6 +17,7 @@
 //   paintTable(record, root, sys)    - paints one record onto an element and answers what was drawn; nothing is kept.
 //   tableLook(record, sys)           - the record resolved and mended, with the guards run: no page needed.
 //   tableProperties(state)           - the custom properties for that state.
+//   seatRing(rgb, state)             - whether a seat's colour needs a ring in ink on the chrome (guard 3).
 import { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } from "./looks.js";
 import { clothOver } from "../src/map/style.js";
 
@@ -55,6 +56,16 @@ export function guardPanels(tokens, { hc = false } = {}) {
 export function checkPanels(tokens, { hc = false } = {}) {
   const [b, w] = panelOver(tokens);
   return ON_PANEL.flatMap(([a, bar]) => [["black", b], ["white", w]].map(([over, bg]) => { const r = ratio(tokens[a], bg), need = needOf(bar, hc); return { a, over, ratio: r, need, ok: r >= need }; }));
+}
+
+/** Guard 3 (unified-ui.md 3.6): a seat's colour on the chrome is a mark, read at 3 to 1 against the surface and the raised
+ *  ground. A seat that falls short gets a ring in ink (table.css .ring); the seat's own colour never changes. rgb: [r, g, b];
+ *  state: what tableLook() answered. Never under forced colours, where the system's colours hold. */
+export const SEAT_NEED = 3;
+export function seatRing(rgb, state) {
+  if (!state?.tokens || state.forced || !Array.isArray(rgb)) return false;
+  const h = hexOf(rgb);
+  return ratio(h, state.tokens.surface) < SEAT_NEED || ratio(h, state.tokens.raised) < SEAT_NEED;
 }
 
 /** A record as a game draws it (guards 1, 2, 4 and 5 of unified-ui.md 3.6): resolve() for the system's light, contrast and

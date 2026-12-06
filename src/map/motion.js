@@ -4,6 +4,7 @@
 // It never changes a game and never holds one up: the board already shows the new position, and motion only follows it.
 // Places are asked for every frame (where(i, dx, dy) gives a point and a piece's size there), so a board that pans keeps them.
 import { emblem } from "./board.js";
+import { boardsHushed, whenAwake } from "./hush.js";
 
 const out3 = (k) => 1 - (1 - k) ** 3, smooth = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k, shade = (rgb, f, add = 0) => `rgb(${rgb.map((v) => Math.round(clamp(v * f + add, 0, 255)))})`;
@@ -20,9 +21,10 @@ export function createMotion(parent = document.body, { z = 1 } = {}) {
   Object.assign(cv.style, { position: own ? "absolute" : "fixed", inset: "0", width: "100%", height: "100%", zIndex: String(z), pointerEvents: "none" }); // z: p12, the table's layer sits over the score cards (goods reach them) and under the move panel
   parent.append(cv);
   let list = [], queued = false, prev = 0, wiped = true;
-  const gaps = [], work = [];
+  const gaps = [], work = [], again = () => requestAnimationFrame(loop);
   const loop = (t) => {
     queued = false;
+    if (boardsHushed()) { queued = true; whenAwake(again); return; } // stage hook: hidden in the menus, no frames (risk R3)
     const t0 = performance.now(), d = Math.min(2, devicePixelRatio || 1), W = own ? parent.clientWidth : innerWidth, H = own ? parent.clientHeight : innerHeight;
     if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
     c.setTransform(d, 0, 0, d, 0, 0);

@@ -3,6 +3,7 @@
 // hand held over its place as a ghost, the places it fits outlined, stewards in their seats' colours. Drag to move,
 // the wheel or two fingers to zoom, a tap to choose a place. Nothing here is drawn from a picture file.
 import { KINDS } from "../src/games/tile/tiles.js";
+import { boardsHushed, whenAwake } from "../src/map/hush.js";
 import { STYLE_KEY, groundOf, wear } from "../src/map/style.js";
 
 const C = { meadow: "#93ad62", meadow2: "#86a157", lane: "#efe4c6", laneEdge: "#9c8763", town: "#d2b48a", wall: "#6c5235", roof: "#a9543a", roof2: "#8a4330", well: "#4f7690", stone: "#a19e96", grid: "rgba(40, 30, 18, .45)", flag: "#2f5f9e", spot: "rgba(255, 236, 170, .85)" };
@@ -164,6 +165,7 @@ export function squareBoard(T, stage, o) {
   }
   function draw(now = performance.now()) {
     raf = 0;
+    if (boardsHushed()) { whenAwake(() => redraw()); return; } // stage hook: hidden in the menus, no frames (risk R3)
     const { laid, men, last } = o.state(), s = view.s;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
