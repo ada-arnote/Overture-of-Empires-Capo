@@ -71,17 +71,24 @@
 :root[data-icons="line"] .g-icon[data-g="tile"] > .g-l2 { -webkit-mask-image: url(icons/games/tile-line-2.webp); mask-image: url(icons/games/tile-line-2.webp) }
 :root[data-icons="line"] .g-icon[data-g="tile"] > .g-l3 { -webkit-mask-image: url(icons/games/tile-line-3.webp); mask-image: url(icons/games/tile-line-3.webp) }
 .g-icon[data-g="garden"] > .g-l1 { -webkit-mask-image: url(icons/games/garden-emblem-1.webp); mask-image: url(icons/games/garden-emblem-1.webp) }
+.g-icon[data-g="garden"] > .g-l2 { -webkit-mask-image: url(icons/games/garden-emblem-2.webp); mask-image: url(icons/games/garden-emblem-2.webp) }
 .g-icon[data-g="garden"] > .g-l3 { -webkit-mask-image: url(icons/games/garden-emblem-3.webp); mask-image: url(icons/games/garden-emblem-3.webp) }
-.g-icon[data-g="garden"] > .g-l4 { -webkit-mask-image: url(icons/games/garden-emblem-4.webp); mask-image: url(icons/games/garden-emblem-4.webp) }
 :root[data-icons="line"] .g-icon[data-g="garden"] > .g-l1 { -webkit-mask-image: url(icons/games/garden-line-1.webp); mask-image: url(icons/games/garden-line-1.webp) }
+:root[data-icons="line"] .g-icon[data-g="garden"] > .g-l2 { -webkit-mask-image: linear-gradient(#0000, #0000); mask-image: linear-gradient(#0000, #0000) }
 :root[data-icons="line"] .g-icon[data-g="garden"] > .g-l3 { -webkit-mask-image: url(icons/games/garden-line-3.webp); mask-image: url(icons/games/garden-line-3.webp) }
 :root[data-icons="line"] .g-icon[data-g="garden"] > .g-l4 { -webkit-mask-image: url(icons/games/garden-line-4.webp); mask-image: url(icons/games/garden-line-4.webp) }
 .g-icon[data-g="world"] > .g-l1 { -webkit-mask-image: url(icons/games/world-emblem-1.webp); mask-image: url(icons/games/world-emblem-1.webp) }
 .g-icon[data-g="world"] > .g-l2 { -webkit-mask-image: url(icons/games/world-emblem-2.webp); mask-image: url(icons/games/world-emblem-2.webp) }
-.g-icon[data-g="world"] > .g-l3 { -webkit-mask-image: url(icons/games/world-emblem-3.webp); mask-image: url(icons/games/world-emblem-3.webp) }
 .g-icon[data-g="world"] > .g-l4 { -webkit-mask-image: url(icons/games/world-emblem-4.webp); mask-image: url(icons/games/world-emblem-4.webp) }
 :root[data-icons="line"] .g-icon[data-g="world"] > .g-l1 { -webkit-mask-image: url(icons/games/world-line-1.webp); mask-image: url(icons/games/world-line-1.webp) }
 :root[data-icons="line"] .g-icon[data-g="world"] > .g-l2 { -webkit-mask-image: linear-gradient(#0000, #0000); mask-image: linear-gradient(#0000, #0000) }
 :root[data-icons="line"] .g-icon[data-g="world"] > .g-l3 { -webkit-mask-image: url(icons/games/world-line-3.webp); mask-image: url(icons/games/world-line-3.webp) }
 :root[data-icons="line"] .g-icon[data-g="world"] > .g-l4 { -webkit-mask-image: url(icons/games/world-line-4.webp); mask-image: url(icons/games/world-line-4.webp) }
+.g-icon[data-g="overture"] > .g-l1 { -webkit-mask-image: url(icons/games/overture-emblem-1.webp); mask-image: url(icons/games/overture-emblem-1.webp) }
+.g-icon[data-g="overture"] > .g-l2 { -webkit-mask-image: url(icons/games/overture-emblem-2.webp); mask-image: url(icons/games/overture-emblem-2.webp) }
+.g-icon[data-g="overture"] > .g-l3 { -webkit-mask-image: url(icons/games/overture-emblem-3.webp); mask-image: url(icons/games/overture-emblem-3.webp) }
+:root[data-icons="line"] .g-icon[data-g="overture"] > .g-l1 { -webkit-mask-image: url(icons/games/overture-line-1.webp); mask-image: url(icons/games/overture-line-1.webp) }
+:root[data-icons="line"] .g-icon[data-g="overture"] > .g-l2 { -webkit-mask-image: url(icons/games/overture-line-2.webp); mask-image: url(icons/games/overture-line-2.webp) }
+:root[data-icons="line"] .g-icon[data-g="overture"] > .g-l3 { -webkit-mask-image: url(icons/games/overture-line-3.webp); mask-image: url(icons/games/overture-line-3.webp) }
+:root[data-icons="line"] .g-icon[data-g="overture"] > .g-l4 { -webkit-mask-image: url(icons/games/overture-line-4.webp); mask-image: url(icons/games/overture-line-4.webp) }
 /* icons: end */

@@ -76,7 +76,7 @@ test("the launcher's own icon slot, overture: the import takes it, and it replac
   assert.ok(KEYS.includes("overture"), "the import accepts --pick overture=<file>");
   assert.equal(importArgs(["--pick", "overture=x.png"]).pick.overture, "x.png");
   assert.match(credited("file\n", [{ key: "overture", set: "emblem", layer: 1, model: "m", by: "gemini", file: "site/icons/games/overture-emblem-1.webp" }], "2026-12-06"), /"Icon of Overture of Empires, the launcher, emblem, layer 1 \(AI-made, temporary\)"/);
-  assert.equal(Object.hasOwn(GAME_ICONS, "overture"), false, "none is imported yet: the owner's picks come later");
+  assert.deepEqual(GAME_ICONS.overture, ["emblem", "line"], "the owner's picks are imported (6 December 2026), both sets");
   assert.ok(!GAMES.concat(EARLY).some((g) => g.key === LAUNCHER), "it is not a game: no card, no rail tile");
   // the brand: today's mark stays until an icon is imported
   const top = el("p"), mk = el("span");

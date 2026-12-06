@@ -24,6 +24,7 @@ export const GAME_ICONS = Object.freeze({
   tile: ["emblem", "line"],
   garden: ["emblem", "line"],
   world: ["emblem", "line"],
+  overture: ["emblem", "line"],
 });
 export const ICON_LAYERS = Object.freeze({
   banners: [1, 2, 3, 4],
@@ -34,8 +35,9 @@ export const ICON_LAYERS = Object.freeze({
   margins: [1, 2, 3],
   stacking: [1, 3],
   tile: [1, 2, 3],
-  garden: [1, 3, 4],
+  garden: [1, 2, 3, 4],
   world: [1, 2, 3, 4],
+  overture: [1, 2, 3, 4],
 });
 // icons: end
 
