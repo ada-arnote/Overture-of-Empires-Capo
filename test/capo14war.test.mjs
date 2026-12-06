@@ -14,7 +14,8 @@ import { strength } from "../src/story/war.js";
 import { intentFor, rivalMoves, aimView } from "../src/story/rivals.js";
 import { callAnswer } from "../src/story/allies.js";
 import { treatyAnswer } from "../src/story/relations.js";
-import { seedGrowth, temperOf, worksNow } from "../src/story/growth.js";
+import { temperOf, worksNow } from "../src/story/growth.js";
+import { startGrowth } from "../src/story/state.js";
 import { monthOf } from "../src/story/score.js";
 
 // Peru, Chile, Bolivia, Brazil and Argentina (as capo13.test.mjs); Argentina touches only Chile
@@ -27,7 +28,7 @@ const geoOf = (g, might = MIGHT, coast = false) => {
     holds: (c) => Object.keys(P).filter((id) => owner(id) === c).length, known: (c) => !!NAMES[c], hasCoast: () => coast, might: (c) => might[c], home: (c) => Object.keys(P).find((id) => P[id] === c) };
 };
 const game = (seed, extra = {}, me = "PER") => ({ ...newWorldGame(me, "nation", seed), ...structuredClone(extra) });
-const grown = (g, geo, tempers = {}) => { g.tempers = tempers; seedGrowth(g, geo, (c) => MIGHT[c]); return g; };
+const grown = (g, geo, tempers = {}) => { startGrowth(g, geo); g.tempers = tempers; return g; };
 const war = (a, b, by = a) => ({ pair: [a, b].sort().join("|"), since: "2026-12-01", by });
 
 test("story rules 14: the version, a sixth part in a check, and a game saved under 13 is told what changed", () => {
@@ -39,13 +40,13 @@ test("story rules 14: the version, a sixth part in a check, and a game saved und
 
 test("growth is made where missing: every province's works, a ledger a country, tempers never for the player", () => {
   const g = game("s1"), geo = geoOf(g);
-  assert.ok(seedGrowth(g, geo, (c) => MIGHT[c]));
+  assert.ok(startGrowth(g, geo));
   assert.deepEqual(g.dev["PER-1"], { works: 2, forts: 0 }, "a capital (the home province) starts at works 2");
   assert.equal(g.ledgers.PER.coin, 10, "a sound treasury: coin 10");
   assert.equal(g.ledgers.PER.worksStart, 2);
   assert.equal(temperOf(g, "PER"), "", "the player has no temper");
   assert.ok(Object.keys(g.tempers).length >= 4, "the player's neighbours are tempered");
-  assert.equal(seedGrowth(g, geo), false, "never made twice");
+  assert.equal(startGrowth(g, geo), false, "never made twice");
   g.owners["BOL-1"] = "PER";
   assert.equal(worksNow(g, geo, "PER"), 2 + g.dev["BOL-1"].works);
 });
@@ -97,7 +98,7 @@ test("BUILD: the player's order begins a project and pays for it; one past the t
   const r = applyMoves(g, ownMoves(g, [], actions, geo), geo, actions);
   const [fort, army] = r.filter((x) => x.verb === "BUILD");
   assert.ok(fort.ok, fort.text);
-  assert.match(fort.text, /^Peru: begins a fort in PER-1: 2 coin, 9 months$/);
+  assert.match(fort.text, /^Peru: begins a fort in PER-1: 2 coin, 9 months; its treasury falls to empty$/);
   assert.deepEqual(fort.build, { how: "begin", kind: "fort", id: "PER-1", level: 1, by: "PER", due: monthOf(g.date) + 9 });
   assert.equal(g.ledgers.PER.coin, 3);
   assert.equal(army.ok, false);
@@ -176,11 +177,11 @@ test("saves keep growth, tempers, BUILD orders and the year's record, and drop w
   assert.deepEqual(s.ledgers.PER, g.ledgers.PER);
   assert.deepEqual(s.orders.map((o) => o.detail), ["fort", "fleet"]);
   assert.deepEqual(s.mandates, [0, 1]);
-  assert.equal(s.rank.year, "2027");
+  assert.equal(s.rank.year, 2027);
   assert.equal(s.rank.lean.on, true);
-  assert.equal(s.fall, true, "on");
-  const f = checkSave(JSON.parse(JSON.stringify({ ...g, age: { from: "2026-12-01", years: 10 }, fall: false, ranked: { table: [["PER", 9, 1], ["ZZZ", 3, 2]], parts: { PER: [["land", 6]] } }, years: { PER: { sum: { income: 2, upkeep: 1, net: 1, parts: [["works", 2]] }, coin: 11, step: 2 } } })), isProvince, isCountry);
-  assert.deepEqual([f.age, f.fall, f.ranked.table, f.years.PER.coin], [{ from: "2026-12-01", years: 10 }, false, [["PER", 9, 1]], 11], "the screen's names are kept too");
+  assert.equal(s.fall, undefined, "on");
+  const f = checkSave(JSON.parse(JSON.stringify({ ...g, age: { from: "2026-12-01", years: 10 }, fall: false, ranked: { table: [["PER", 9, 1], ["ZZZ", 3, 2]], parts: { PER: [["land", 6]] } }, years: { PER: { income: 2, upkeep: 1, net: 1, parts: [["works", 2]] } }, build: { kind: "fort", id: "PER-1", text: "a fort" } })), isProvince, isCountry);
+  assert.deepEqual([f.age, f.fall, f.ranked.table, f.years.PER.net, f.build], [{ start: "2026-12-01", years: 10 }, false, [["PER", 9, 1]], 1, { kind: "fort", id: "PER-1", text: "a fort" }], "the screen's age.from is read as its start");
   const old = checkSave(JSON.parse(JSON.stringify(game("s13", { rules: 13 }))), isProvince, isCountry);
   assert.equal(old.dev, undefined, "a rules-13 save gets its growth on its first turn");
 });

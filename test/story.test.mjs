@@ -1114,16 +1114,23 @@ test("ambitions: chosen from a fixed list, counted by the rules, met only when t
   assert.equal(ambitionsFor(g, geo5(g)).some((x) => x.id === "restore"), false, "nothing to restore when nothing is claimed or lost");
   assert.equal(chooseAmbition(g, G, "nonsense"), false);
   assert.ok(chooseAmbition(g, G, "restore"));
-  assert.deepEqual(progress(g, G), { title: "What was ours", said: "Hold the 1 province you claim or have lost", have: 0, need: 1 });
-  assert.match(moreFacts(g, G).join("\n"), /The player's ambition, counted by the rules: Hold the 1 province you claim or have lost \(now 0 of 1\)/);
-  // the turn in which Arica is held meets the ambition
+  assert.deepEqual(progress(g, G), { title: "What was ours", said: "Hold the 1 province you claim or have lost", have: 0, need: 1, hold: { held: 0, need: 12, met: false, grade: null } });
+  assert.match(moreFacts(g, G).join("\n"), /The player's ambition, counted by the rules: Hold the 1 province you claim or have lost \(now 0 of 1; held 0 of 1 year\)/);
+  // Arica held: story rules 14 counts it held from that month, and meets it once held a year and three years after choosing
   g.wars = [{ pair: "CHL|PER", since: g.date, by: "PER" }];
   g.owners["CHL-1"] = "PER";
   const e = closeTurn(g, reply(g), G, []);
-  assert.ok(e.receipt.some((x) => x.text === 'Peru: its ambition is met, "What was ours" (hold the 1 province you claim or have lost)'));
-  assert.deepEqual([g.goal, g.done.length, g.done[0].id, g.done[0].date], [null, 1, "restore", "2027-01-01"]);
+  assert.ok(!e.receipt.some((x) => x.met));
+  assert.match(moreFacts(g, G).join("\n"), /\(now 1 of 1; held 0 of 1 year\)/);
+  g.wars = [];
+  for (let i = 0; i < 2; i++) closeTurn(g, reply(g, [], 12), G, []);
+  assert.equal(g.goal.id, "restore", "held two years, but not yet three since it was chosen");
+  const e2 = closeTurn(g, reply(g, [], 12), G, []);
+  assert.ok(e2.receipt.some((x) => x.text === 'Peru: its ambition is met, "What was ours" (hold the 1 province you claim or have lost), graded gold'));
+  assert.deepEqual([g.goal, g.done.length, g.done[0].id, g.done[0].date, g.done[0].grade], [null, 1, "restore", "2030-01-01", "gold"]);
   assert.equal(ambitionsFor(g, G).some((x) => x.id === "restore"), false, "one met is not offered again");
   // years count from the day chosen, and start again while the condition is broken
+  g.wars = [{ pair: "CHL|PER", since: g.date, by: "PER" }];
   assert.ok(chooseAmbition(g, G, "peace"));
   closeTurn(g, reply(g, [], 12), G, []);
   assert.equal(progress(g, G).have, 0, "still at war: the count starts again");
@@ -1134,8 +1141,8 @@ test("ambitions: chosen from a fixed list, counted by the rules, met only when t
   assert.deepEqual([g.goal, g.done.map((d) => d.id)], [null, ["restore", "peace"]]);
   // the reckoning is counted by code
   const lines = reckoning(g, G);
-  assert.equal(lines[0], "Peru, 2026-12-01 to 2033-01-01: 7 turns.");
-  assert.match(lines[4], /^Ambitions met: Hold the 1 province you claim or have lost \(2027\); Five years without a war \(2033\)\.$/);
+  assert.equal(lines[0], "Peru, 2026-12-01 to 2036-01-01: 10 turns.");
+  assert.match(lines[4], /^Ambitions met: Hold the 1 province you claim or have lost \(2030, gold\); Five years without a war \(2036, gold\)\.$/);
   for (const a of Object.values(AMBITIONS)) assert.ok(a.title && a.modes && a.said(a.begin(g, G)));
 });
 

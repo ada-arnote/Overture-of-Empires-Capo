@@ -8,6 +8,8 @@ import { monthsApart } from "./relations.js";
 import { gaugeOf, gaugeWords } from "./state.js";
 import { spheres } from "./pacts.js";
 import { meansOf } from "./scale.js";
+// story rules 14 (ruling 182 (5)): an ambition must be held for its time, and is never met inside three years
+import { holdState, holdStep, holdWords, monthOf } from "./score.js";
 
 const pacts = (g, trade) => g.treaties.filter((t) => t.pair.split("|").includes(g.player) && (trade || t.kind !== "trade")).length;
 const atWar = (g) => g.wars.some((w) => w.pair.split("|").includes(g.player));
@@ -44,7 +46,7 @@ export function chooseAmbition(g, geo, id) {
 /** Where the ambition stands on the day `now`: {title, said, have, need}, or null when none is chosen. */
 export function progress(g, geo, now = g.date) {
   const o = g.goal, a = o && AMBITIONS[o.id];
-  return a ? { title: a.title, said: a.said(o), have: Math.max(0, Math.min(o.need, a.have(g, geo, o, now))), need: o.need } : null;
+  return a ? { title: a.title, said: a.said(o), have: Math.max(0, Math.min(o.need, a.have(g, geo, o, now))), need: o.need, hold: holdState(o.id, monthOf(o.since), o.at ?? null, monthOf(now)) } : null;
 }
 
 /** The end of a turn: count what the turn did for the reckoning, and say so when the ambition is met. */
@@ -67,17 +69,22 @@ export function settleAmbition(g, receipt, to, geo) {
   if (g.mode !== "citizen" && !g.over && geo.holds(me) === 0) { g.over = { turn: g.turn, date: to }; g.goal = null; return [{ ok: true, country: me, text: `${geo.name(me)}: holds no land; its story as a country ends here`, over: 1 }]; }
   if (!a) return [];
   if (a.broken?.(g, geo, o)) o.mark = to;
-  const p = progress(g, geo, to);
-  if (p.have < p.need) return [];
-  g.done = [...(g.done || []), { id: o.id, said: p.said, turn: g.turn, date: to }].slice(-12);
+  const p = progress(g, geo, to), now = monthOf(to);
+  // story rules 14: the month its need was first reached is kept while it stands; met once held long enough
+  const at = holdStep(o.at ?? null, p.have >= p.need, now), h = holdState(o.id, monthOf(o.since), at, now);
+  const slipped = at === null && Number.isInteger(o.at);
+  if (at === null) delete o.at; else o.at = at; // kept only while it stands
+  if (slipped) return [{ ok: false, country: me, text: `${geo.name(me)}: its ambition "${p.title}" slips below its need; the time held starts again`, hold: { how: "slip", title: p.title, grade: null } }];
+  if (!h.met) return [];
+  g.done = [...(g.done || []), { id: o.id, said: p.said, turn: g.turn, date: to, grade: h.grade }].slice(-12);
   g.goal = null;
-  return [{ ok: true, country: me, text: `${geo.name(me)}: its ambition is met, "${p.title}" (${p.said.toLowerCase()})`, met: o.id }];
+  return [{ ok: true, country: me, text: `${geo.name(me)}: its ambition is met, "${p.title}" (${p.said.toLowerCase()}), graded ${h.grade}`, met: o.id, hold: { how: "met", title: p.title, grade: h.grade } }];
 }
 
 /** A line for the prompt: the ambition and how far along it is. */
 export function ambitionLines(g, geo) {
   const p = progress(g, geo);
-  return p ? [`- The player's ambition, counted by the rules: ${p.said} (now ${p.have} of ${p.need}). The story may lean toward it. Only the rules say when it is met.`] : [];
+  return p ? [`- The player's ambition, counted by the rules: ${p.said} (now ${p.have} of ${p.need}; ${holdWords(p.hold)}). The story may lean toward it. Only the rules say when it is met.`] : [];
 }
 
 /** The game so far in a few lines, counted by code. */
@@ -88,7 +95,9 @@ export function reckoning(g, geo, fmt = (d) => d) {
     `Land: ${t.base} provinces then, ${geo.holds(me)} now (${t.won} gained, ${t.lost} lost).`,
     `Wars begun or joined: ${t.wars}. Wars ended in peace: ${t.peaces}. Treaties signed: ${t.pacts}.`,
     `The country today: ${gaugeWords(g, me)} (stability, treasury, mandate).`,
-    `Ambitions met: ${(g.done || []).map((d) => `${d.said} (${d.date.slice(0, 4)})`).join("; ") || "none yet"}.`,
+    `Ambitions met: ${(g.done || []).map((d) => `${d.said} (${d.date.slice(0, 4)}${d.grade ? `, ${d.grade}` : ""})`).join("; ") || "none yet"}.`,
+    ...(g.rank ? [`Standing among nations at the end of ${g.rank.year}: ranked ${g.rank.rank} of ${g.rank.of}.`] : []), // story rules 14
+    ...((g.fell || []).length ? [`Governments fallen: ${g.fell.map((f) => f.date.slice(0, 4)).join(", ")}.`] : []),
   ];
 }
 
@@ -96,9 +105,10 @@ export function reckoning(g, geo, fmt = (d) => d) {
 export function keepAmbition(s, isProvince) {
   const DATE = /^\d{4}-\d{2}-\d{2}$/, o = s.goal, int = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
   const ok = o && typeof o === "object" && AMBITIONS[o.id] && DATE.test(o.since || "") && DATE.test(o.mark || "") && Number.isInteger(o.need) && o.need > 0;
-  const goal = ok ? { id: o.id, since: o.since, mark: o.mark, base: int(o.base), need: o.need, ...(o.id === "restore" ? { ids: (Array.isArray(o.ids) ? o.ids : []).filter(isProvince).slice(0, 12) } : {}) } : null;
-  const done = (Array.isArray(s.done) ? s.done : []).filter((d) => d && AMBITIONS[d.id] && typeof d.said === "string" && DATE.test(d.date || "")).map((d) => ({ id: d.id, said: d.said.slice(0, 120), turn: int(d.turn), date: d.date })).slice(-12);
+  const goal = ok ? { id: o.id, since: o.since, mark: o.mark, base: int(o.base), need: o.need, ...(o.id === "restore" ? { ids: (Array.isArray(o.ids) ? o.ids : []).filter(isProvince).slice(0, 12) } : {}), ...(Number.isInteger(o.at) && o.at >= 0 ? { at: o.at } : {}) } : null;
+  const done = (Array.isArray(s.done) ? s.done : []).filter((d) => d && AMBITIONS[d.id] && typeof d.said === "string" && DATE.test(d.date || "")).map((d) => ({ id: d.id, said: d.said.slice(0, 120), turn: int(d.turn), date: d.date, ...(["gold", "silver", "bronze"].includes(d.grade) ? { grade: d.grade } : {}) })).slice(-12);
+  const failed = (Array.isArray(s.failed) ? s.failed : []).filter((d) => d && AMBITIONS[d.id] && DATE.test(d.date || "")).map((d) => ({ id: d.id, date: d.date })).slice(-12);
   const t = s.tally, tally = t && typeof t === "object" && DATE.test(t.from || "") ? { from: t.from, base: int(t.base), wars: int(t.wars), won: int(t.won), lost: int(t.lost), pacts: int(t.pacts), peaces: int(t.peaces) } : undefined;
   const over = s.over && typeof s.over === "object" && DATE.test(s.over.date || "") ? { turn: int(s.over.turn), date: s.over.date } : undefined;
-  return { goal: goal && (goal.id !== "restore" || goal.ids.length === goal.need) ? goal : null, done, ...(tally ? { tally } : {}), over };
+  return { goal: goal && (goal.id !== "restore" || goal.ids.length === goal.need) ? goal : null, done, ...(failed.length ? { failed } : {}), ...(tally ? { tally } : {}), over };
 }

@@ -10,7 +10,7 @@ import { odds, replays } from "../src/story/check.js";
 import { askPrompt, chatPrompt } from "../src/story/talk.js";
 import { checkScenario, scenarioFrom, scenarioText } from "../src/story/scenarios.js";
 import { gaugeOf, settleState } from "../src/story/state.js";
-import { ambitionsFor, chooseAmbition, progress } from "../src/story/ambitions.js";
+import { ambitionsFor, chooseAmbition, progress, settleAmbition } from "../src/story/ambitions.js";
 import { WHEN, beatFor, beatLines, keepScript, noteBeat } from "../src/story/beats.js";
 import { CARES, LEADERS, caresOf, moodOf, quellPlan, settleHome, settleUnrest, termsFor } from "../src/story/home.js";
 import { TIERS, fogLines, keepFog, knowledge, learn, seenGauge, seenWords, setFog, settleFog } from "../src/story/fog.js";
@@ -34,7 +34,8 @@ const geoOf = (g, claimed = []) => {
     holds: (c) => Object.keys(P).filter((id) => owner(id) === c).length, known: (c) => !!NAMES[c], might: (c) => MIGHT[c], home: (c) => ({ PER: "PER-2", CHL: "CHL-2", BOL: "BOL-2", BRA: "BRA-2" })[c],
     claimed: () => claimed.filter(([id, who]) => owner(id) !== who) };
 };
-const game = (seed, extra = {}, mode = "nation") => ({ ...newWorldGame("PER", mode, seed), ...extra });
+// story rules 14: no tempers here (these sums are story rules 12 and 13's; capo14war.test.mjs tests the tempers)
+const game = (seed, extra = {}, mode = "nation") => ({ ...newWorldGame("PER", mode, seed), tempers: {}, ...extra });
 const reply = (g, moves = [], months = 1) => { const d = new Date(`${g.date}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + months); return { moves, events: [], news: [], summary: "A quiet month.", dropped: [], advice: null, standing: null, stop: d.toISOString().slice(0, 10) }; };
 const mv = (country, verb, target, detail = "", action = 0) => ({ action, country, verb, target, detail });
 const member = (nm, favour = 0) => ({ name: nm, traits: "blunt, loyal", wants: "a quiet life", likes: [], hates: [], favour, since: "2026-12-01" });
@@ -432,7 +433,7 @@ test("tribute: a weaker country asked adds up a score; paying lowers its treasur
   g.wars = [];
   for (let i = 0; i < 13; i++) closeTurn(g, reply(g), G, []);
   assert.equal(gaugeOf(g, "PER", "t"), 3);
-  assert.equal(g.gauge.PER.t[2], "a year of tribute received");
+  assert.equal(g.gauge.PER.t[2], "the year's sum", "story rules 14: tribute in is a coin in the year's sum");
   // the payer stops by rule once it is no longer the weaker, and the receiver holds a cause
   const s = game("trib-2", { pacts: [{ kind: "tribute", a: "PER", b: "BOL", since: "2026-12-01" }], might: {} }), S = { ...geoOf(s), might: (c) => (c === "BOL" ? 3 : MIGHT[c]) };
   assert.deepEqual(settlePacts(s, [], "2027-01-01", S).map((l) => l.text), ["Bolivia: stops paying tribute to Peru (might 3 against 3: no longer the weaker)"]);
@@ -456,7 +457,9 @@ test("spheres: read from the treaties, shown to the story, and an ambition", () 
   assert.deepEqual([progress(g, G).have, progress(g, G).need], [2, 3]);
   g.pacts = [{ kind: "tribute", a: "BRA", b: "CHL", since: "2026-12-01" }];
   const t = closeTurn(g, reply(g), G, []);
-  assert.ok(t.receipt.some((x) => x.text === 'Brazil: its ambition is met, "A sphere of your own" (hold three countries in your sphere of influence)'));
+  assert.ok(!t.receipt.some((x) => x.met), "story rules 14: held two years, and never inside three");
+  assert.deepEqual([progress(g, G).have, g.goal.at], [3, 2027 * 12]);
+  assert.ok(settleAmbition(g, [], "2030-01-01", G).some((x) => x.text === 'Brazil: its ambition is met, "A sphere of your own" (hold three countries in your sphere of influence), graded gold'));
 });
 
 test("round two in a whole game: it replays, the prompt stays small, saves keep it, older saves are converted, take-back redraws", () => {

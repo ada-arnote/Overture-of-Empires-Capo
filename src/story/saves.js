@@ -19,8 +19,8 @@ import { keepTree } from "./branches.js";
 // story rules 13: held land and the terms of an offered peace
 import { keepTerms } from "./terms.js";
 // story rules 14: province development, ledgers, tempers and the year's record (develop.js, tempers.js; state.js writes them)
-import { PROJECTS, keepGrowth } from "./develop.js";
-import { keepTempers } from "./tempers.js";
+import { PROJECTS } from "./develop.js";
+import { keepGrowthState } from "./state.js";
 
 // Older games are converted, never refused: nothing they hold needs the old rule, their turns keep the receipts
 // they had, and every attack from the next turn on is made under these rules.
@@ -67,30 +67,14 @@ const pairOk = (p, known) => typeof p === "string" && p.split("|").length === 2 
 const keepRel = (v, known) => Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).filter(([p, r]) => pairOk(p, known) && Array.isArray(r) && Number.isInteger(r[0]) && r[0] >= -3 && r[0] <= 3 && r[0] !== 0 && DATE.test(r[1] || "")).map(([p, r]) => [p, [r[0], r[1]]]));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /**
- * Story rules 14: the growth blocks and the year's record, each checked; a part a save does not have stays absent (lane B's
- * startGrowth makes the blocks on the first turn). Names as docs/plans/rules14-api.md gives them.
+ * Story rules 14: the growth blocks and the year's record (state.js keepGrowthState checks dev, ledgers, tempers, grown,
+ * age, fall, mandates, rank, ranked, years, reckoned and fell), and a typed build waiting for the turn's end. A part a
+ * save does not have stays absent: startGrowth makes the blocks on the first turn.
  */
 export function keepYear(s, isProvince, known) {
-  const obj = (v) => v && typeof v === "object" && !Array.isArray(v), int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi, out = {};
-  if (obj(s.dev) || obj(s.ledgers)) Object.assign(out, keepGrowth(s, isProvince, known));
-  if (s.tempers !== undefined) out.tempers = keepTempers(s.tempers, known);
-  if (s.grown !== undefined) out.grown = /^\d{4}-\d{2}$/.test(s.grown || "") ? s.grown : undefined;
-  // the age's first day is `start` (state.js) or `from` (the screen's Begin); either is kept
-  if (s.age !== undefined) { const at = s.age?.start ?? s.age?.from; out.age = obj(s.age) && DATE.test(at || "") && [10, 25, 50, null].includes(s.age.years) ? { ...(s.age.start ? { start: at } : { from: at }), years: s.age.years } : undefined; }
-  // the year's standing table (score.js yearStanding) and each country's last year (develop.js yearOf), as the screen reads them
-  const parts = (v) => (Array.isArray(v) ? v : []).filter((p) => Array.isArray(p) && typeof p[0] === "string" && Number.isInteger(p[1])).slice(0, 12).map(([l, n]) => [l.slice(0, 40), n]);
-  if (s.ranked !== undefined) out.ranked = obj(s.ranked) && Array.isArray(s.ranked.table) ? { table: s.ranked.table.filter((r) => Array.isArray(r) && known(r[0]) && Number.isInteger(r[1]) && Number.isInteger(r[2])).map(([c, n, k]) => [c, n, k]), parts: Object.fromEntries(Object.entries(obj(s.ranked.parts) ? s.ranked.parts : {}).filter(([c]) => known(c)).map(([c, p]) => [c, parts(p)])) } : undefined;
-  if (s.years !== undefined) out.years = obj(s.years) ? Object.fromEntries(Object.entries(s.years).filter(([c, y]) => known(c) && obj(y) && obj(y.sum) && Number.isInteger(y.coin) && int(y.step, 0, 4)).map(([c, y]) => [c, { sum: { income: y.sum.income | 0, upkeep: y.sum.upkeep | 0, net: y.sum.net | 0, parts: parts(y.sum.parts) }, coin: Math.max(0, Math.min(20, y.coin)), step: y.step }])) : undefined;
-  if (s.fall !== undefined) out.fall = s.fall === false ? false : s.fall === true ? true : undefined; // absent or true: on
-  if (s.mandates !== undefined) out.mandates = (Array.isArray(s.mandates) ? s.mandates : []).filter((n) => int(n, 0, 4)).slice(-2);
-  if (s.rank !== undefined) {
-    const r = s.rank, lean = obj(r?.lean) ? { on: !!r.lean.on, why: String(r.lean.why || "").slice(0, 80), pact: int(r.lean.pact, 1, 4) ? r.lean.pact : 1, fear: int(r.lean.fear, 0, 3) ? r.lean.fear : 0 } : undefined;
-    out.rank = obj(r) && /^\d{4}$/.test(String(r.year || "")) && int(r.rank, 1, 999) && int(r.of, 1, 999) && Number.isInteger(r.total) ? { year: String(r.year), rank: r.rank, of: r.of, total: r.total, parts: (Array.isArray(r.parts) ? r.parts : []).filter((p) => Array.isArray(p) && typeof p[0] === "string" && Number.isInteger(p[1])).slice(0, 12).map(([l, n]) => [l.slice(0, 40), n]), ...(lean ? { lean } : {}) } : undefined;
-  }
-  if (s.reckoned !== undefined) out.reckoned = obj(s.reckoned) && Number.isInteger(s.reckoned.turn) && DATE.test(s.reckoned.date || "") ? { turn: s.reckoned.turn, date: s.reckoned.date } : undefined;
-  if (s.fell !== undefined) out.fell = (Array.isArray(s.fell) ? s.fell : []).filter((f) => f && DATE.test(f.date || "") && typeof f.mode === "string").slice(-12).map((f) => ({ date: f.date, mode: f.mode.slice(0, 12) }));
-  if (s.build !== undefined) out.build = obj(s.build) && Object.hasOwn(PROJECTS, s.build.kind) && (!s.build.id || isProvince(s.build.id)) ? { kind: s.build.kind, ...(s.build.id ? { id: s.build.id } : {}), text: String(s.build.text || "").slice(0, 200) } : undefined;
-  return out;
+  const b = s.build, build = s.build === undefined ? {} : { build: b && typeof b === "object" && Object.hasOwn(PROJECTS, b.kind) && (!b.id || isProvince(b.id)) ? { kind: b.kind, ...(b.id ? { id: b.id } : {}), text: String(b.text || "").slice(0, 200) } : undefined };
+  // a part the save did not have is left out, not written as undefined
+  return Object.fromEntries(Object.entries({ ...keepGrowthState(s, isProvince, known), ...build }).filter(([k, v]) => v !== undefined || Object.hasOwn(s, k)));
 }
 const keepChron = (c) => (c && typeof c === "object" && Array.isArray(c.eras) && Array.isArray(c.turns) && [...c.eras, ...c.turns].every((x) => x && typeof x === "object" && Array.isArray(x.f)) ? { eras: c.eras.slice(-12), turns: c.turns.slice(-12) } : null);
 

@@ -12,6 +12,9 @@ import { keepScript } from "./beats.js";
 import { keepLands } from "./polity.js";
 // import hook: the credit's two web addresses follow the shelf's rule for them
 import { CREDIT_LINK, CREDIT_LINK_MOST, refused } from "./shelf.js";
+// story rules 14 (ruling 182): a scenario may name its countries' tempers and aims, and how developed its provinces are
+import { keepTempers } from "./tempers.js";
+import { keepGrowth } from "./develop.js";
 
 export const SCENARIOS = [
   {
@@ -100,6 +103,7 @@ export function scenarioFrom(g, meta) {
     ...(Object.keys(g.lands || {}).length ? { lands: structuredClone(g.lands) } : {}), // round 3 hook
     ...(meta.beats?.length ? { beats: keepScript(meta.beats).map(({ text, when, from }) => ({ text, when, from })) } : {}), // features hook
     ...(checkCredit(g.credit) ? { credit: checkCredit(g.credit) } : {}), // import hook: the work it came from stays credited
+    ...(Object.keys(g.tempers || {}).length ? { tempers: structuredClone(g.tempers) } : {}), ...(Object.keys(g.dev || {}).length ? { dev: structuredClone(g.dev) } : {}), // story rules 14
   };
 }
 
@@ -131,7 +135,9 @@ export function checkScenario(s, isCountry, isProvince) {
   // where pairs of countries stand as the story opens, -3 to 3 (authored starts): a war or a treaty speaks for itself
   const rel = Object.fromEntries(Object.entries(s.rel && typeof s.rel === "object" ? s.rel : {}).filter(([p, n]) => pairOk(p) && Number.isInteger(n) && n >= -3 && n <= 3 && n !== 0).slice(0, 200).map(([p, n]) => [p.split("|").sort().join("|"), n]));
   if (custom && !Object.values(owners).includes(custom.code)) return { ok: false, why: "The scenario's own country holds no land." };
-  return { ok: true, scenario: { kind: "capo-scenario", v: 1, id: text(s.id, 80) || `file-${title}`, title, blurb: text(s.blurb, LIMIT.blurb), opening: text(s.opening, LIMIT.opening), start: s.start, owners, wars, treaties, facts, might, rel, custom, ...(world ? { world } : {}), ...(alt ? { alt, balance: text(s.balance, 500) } : {}), ...(keepScript(s.beats).length ? { beats: keepScript(s.beats) } : {}), ...(Object.keys(made).length ? { lands: made } : {}), ...(checkCredit(s.credit) ? { credit: checkCredit(s.credit) } : {}) } }; // features hook: beats; round 3 hook: lands; import hook: credit
+  // story rules 14: readers first (as ruling 161 did for needs); a block that does not fit is left out, never refused
+  const tempers = keepTempers(s.tempers, known), dev = Object.fromEntries(Object.entries(keepGrowth({ dev: s.dev }, isProvince).dev).filter(([, d]) => d.works || d.forts).slice(0, LIMIT.owners));
+  return { ok: true, scenario: { kind: "capo-scenario", v: 1, id: text(s.id, 80) || `file-${title}`, title, blurb: text(s.blurb, LIMIT.blurb), opening: text(s.opening, LIMIT.opening), start: s.start, owners, wars, treaties, facts, might, rel, custom, ...(world ? { world } : {}), ...(alt ? { alt, balance: text(s.balance, 500) } : {}), ...(keepScript(s.beats).length ? { beats: keepScript(s.beats) } : {}), ...(Object.keys(made).length ? { lands: made } : {}), ...(checkCredit(s.credit) ? { credit: checkCredit(s.credit) } : {}), ...(Object.keys(tempers).length ? { tempers } : {}), ...(Object.keys(dev).length ? { dev } : {}) } }; // features hook: beats; round 3 hook: lands; import hook: credit; story rules 14: tempers, dev
 }
 
 /** Every piece of text in a scenario, for the hard-line check. */

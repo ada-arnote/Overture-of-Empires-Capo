@@ -6,6 +6,7 @@
 import { GEN, makeWorld } from "../map/worldgen.js";
 import { SETTINGS } from "../map/worlds.js";
 import { crosses } from "./line.js";
+import { AGE, ageState } from "./score.js";
 
 const text = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const whole = (v, lo, hi, d) => (Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : d);
@@ -80,3 +81,25 @@ export function staged(s, seed) {
   return m ? { ...s, world, might: { ...m.might, ...s.might }, facts: s.facts?.length ? s.facts : m.facts } : s;
 }
 export const FANTASY = SETTINGS.map((s) => settingScenario(s, s.seed, true));
+
+// ---- story rules 14 (rulings 182 (5) and (6), 184): the game's own settings, the age and the fall of governments ----
+// Both on by default (ruling 184): an age of 25 years, and a government that falls after two years rejected. The
+// age may be 10, 25 or 50 years or have no end; past it the game plays on. Either may be changed in a running game.
+/** The lengths an age may have, with their words: [[years, words]], null for no end. */
+export const AGES = AGE.choices.map((n) => [n, n ? `${n} years` : "No end"]);
+/** The fall of governments: its words for the settings, and its default (on). */
+export const FALL_WORDS = { on: "A government whose mandate stays rejected for two years falls", off: "Governments do not fall" };
+/** A new game's settings from the start screen, checked: {age, fall}. */
+export const growthOptions = (o = {}) => ({ age: AGE.choices.includes(o?.age) ? o.age : AGE.years, fall: o?.fall !== false });
+/** Set the age's length in a running game, counted from the day it began; returns the words to say, or "". */
+export function setAge(g, years) {
+  if (!AGE.choices.includes(years)) return "";
+  g.age = { start: g.age?.start || g.age?.from || g.date, years };
+  if (g.reckoned && !ageState(g.age.start, years, g.date).over) delete g.reckoned; // a longer age: the reckoning comes again at its new end
+  return ageState(g.age.start, years, g.date).words + ".";
+}
+/** Turn the fall of governments on or off; returns the words to say. */
+export function setFall(g, on) {
+  if (on) delete g.fall; else { g.fall = false; g.mandates = []; }
+  return `${on ? FALL_WORDS.on : FALL_WORDS.off}.`;
+}

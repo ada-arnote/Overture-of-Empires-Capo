@@ -22,8 +22,7 @@
 // Story rules 14 (plan 1.3 to 1.5): the "build" script also begins a project whenever a slot is free, by the council's
 // order (works at peace, forts and the army at war). Measured besides: might above the table; forts in attacks; the
 // treasury's words; each temper's wars and land; lines a year about the player's neighbours; the player's yearly rank
-// and the falls of government (when state.js keeps them). The game's growth is made by state.js startGrowth where it
-// exists (lane B), else by growth.js seedGrowth.
+// and the falls of government. The game's growth is made by state.js startGrowth.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,8 +41,7 @@ import { chooseAmbition } from "../src/story/ambitions.js";
 import { takeTyped } from "../src/story/typed.js";
 import { RULES } from "../src/story/check.js";
 // story rules 14: growth, tempers and projects
-import * as STATE from "../src/story/state.js";
-import { seedGrowth } from "../src/story/growth.js";
+import { startGrowth } from "../src/story/state.js";
 import { chooseBuild, coinStep, councilOrder, worksOf } from "../src/story/develop.js";
 import { TEMPER_IDS, warGate } from "../src/story/tempers.js";
 import { strength } from "../src/story/war.js";
@@ -136,7 +134,7 @@ export function geoFor(sh, g) {
     claims: (id, c) => (sh.claims.get(id) || []).includes(c) && owner(id) !== c,
     claimed: () => [...sh.claims].flatMap(([id, who]) => who.filter((c) => owner(id) !== c).map((c) => [id, c])),
     find: (s) => (sh.byId.has(s) ? s : null),
-    ...(sh.ranked ? { ranked: (id) => sh.ranked.has(id) } : {}),
+    ...(sh.ranked ? { town: (id) => sh.ranked.has(id) } : {}), // state.js startGrowth: a ranked city's province starts at works 1
   };
 }
 
@@ -203,7 +201,7 @@ export function playGame(sc, sh, { pace, kind, turns, jump, seed, player }) {
   const probe = newWorldGame("AAA", "nation", seed, { scenario: sc });
   const me = player || playerFor(sc.id, sh, probe), g = newWorldGame(me, "nation", seed, { scenario: sc });
   if (pace !== "lively") g.pace = pace;
-  if (RULES >= 14) { const geo = geoFor(sh, g); if (typeof STATE.startGrowth === "function") STATE.startGrowth(g, geo, { scenario: sc }); else seedGrowth(g, geo, (c) => mightOf(geo, c), sc); }
+  if (RULES >= 14) startGrowth(g, geoFor(sh, g), { scenario: sc });
   const began = g.date, rec = { joined: 0, declared: "", built: 0 }, out = { wars: 0, ended: [], moved: 0, warsAll: 0, treaties: 0, lost: 0, met: null, defended: [0, 0], defended2: [0, 0], quiet: 0, loss12: 0, calls: [0, 0], kept: 0, peace: { terms: 0, white: 0, forced: 0, capitulation: 0, agreed: 0 }, owned: 0, gone: 0,
     // story rules 14
     forts: [0, 0, 0, 0, 0, 0], words: new Set(), near: 0, rash: [0, 0], temperWars: {}, ranks: [], fell: 0, done: 0 };

@@ -11,6 +11,8 @@
 //      police, public works, a cut in spending, a speech to the nation, an amnesty. Each moves two gauges a step (a
 //      speech one) when the turn ends, through state.js as every gauge moves. One policy a turn; the same one
 //      rests four turns.
+//   4. Story rules 14: a build order ("build a fort in Lublin", "raise the army", "let the council choose what to
+//      build"), read before the policies; "strengthen the army" and public works begin their project when one may.
 // When nothing fits, the answer says so plainly and nothing is done.
 // Rules version 9: a choice is read by its full words too ("Lend Brazil engineers and money for its port", not only
 // "Lend them"), and one line may hold up to three orders, split at "and", "then" or a full stop where each part reads
@@ -22,6 +24,10 @@ import { treatyName } from "./relations.js";
 import { seatsFor } from "./talk.js";
 import { placeName, theName } from "./names.js";
 import { quellPlan, termsFor } from "./home.js";
+// story rules 14 (ruling 182 (1)): build orders in the player's words, and the two policies that now begin a project
+import { PROJECTS, POLICY_PROJECT, buildWords, canBuild, chooseBuild, councilOrder, readBuild } from "./develop.js";
+import { beginProject, buildCtx, mineOf } from "./state.js";
+import { monthOf } from "./score.js";
 
 // letters read without their accents, and curly quotes as straight ones: "Lodz" is Łódź, "can’t" is "can't"
 const ACCENT = /[^\u0000-\u007f]/g, plain = (c) => ({ "ł": "l", "ø": "o", "ß": "ss", "æ": "ae", "œ": "oe", "’": "'", "‘": "'" })[c] || c.normalize("NFD")[0];
@@ -293,14 +299,45 @@ export function readTyped(g, geo, text) {
   if (o?.why) return { kind: "none", said: `Understood as an order, but the rules cannot give it: ${o.why}.` };
   if (o?.demand) return { kind: "demand", id: o.demand, said: `Understood as a demand: ${placeName(geo.place(o.demand).name)}, of ${geo.name(geo.owner(o.demand))}.` };
   if (o?.order) return { kind: "order", order: { ...o.order, text: o.order.text }, said: `Understood as the order: ${o.order.text}${o.note ? ` (${o.note})` : ""}` };
+  const b = buildMatch(g, geo, t);
+  if (b) return b;
   const p = policyMatch(t);
   if (p) {
     const last = g.policies?.[p[0]];
     if (Number.isInteger(last) && g.turn - last < POLICY.rest) return { kind: "none", said: `Understood as a policy (${p[1]}), but it was set ${g.turn - last === 0 ? "this turn" : `${g.turn - last} turn${g.turn - last > 1 ? "s" : ""} ago`}: the same policy rests ${POLICY.rest} turns.` };
     if (g.policy && g.policy.id !== p[0]) return { kind: "none", said: `Understood as a policy (${p[1]}), but one is already set this turn (${POL.get(g.policy.id)[1]}). Remove it first.` };
+    const pr = policyProject(g, geo, p[0]);
+    if (pr) return { kind: "policy", id: p[0], project: pr, said: `Understood as a policy: ${p[1]}. When the turn ends it begins ${buildWords(pr.kind, pr.id ? placeName(geo.place(pr.id).name) : "")} (${PROJECTS[pr.kind].coin} coin, ${PROJECTS[pr.kind].months} months)${fxBut(p[3]) ? `, and ${words2(fxBut(p[3]))}` : ""}.` };
     return { kind: "policy", id: p[0], said: `Understood as a policy: ${p[1]}. When the turn ends: ${words2(p[3])}.` };
   }
-  return { kind: "none", said: "Nothing in the rules matches that, so nothing is done. With no AI, the rules read answers to the open card, orders the province cards give (war, attack, peace, treaties, pacts, demands) and a few policies at home (taxes, schools and hospitals, the army, the police, public works, spending, a speech, an amnesty)." };
+  return { kind: "none", said: "Nothing in the rules matches that, so nothing is done. With no AI, the rules read answers to the open card, orders the province cards give (war, attack, peace, treaties, pacts, demands) and a few policies at home (taxes, schools and hospitals, the army, the police, public works, spending, a speech, an amnesty), and building (works or a fort in a named province, raising the army, a fleet, or \"let the council choose what to build\")." };
+}
+// story rules 14: a policy that begins a project pays in coin, so its own treasury step is dropped
+const fxBut = (fx) => { const out = Object.fromEntries(Object.entries(fx).filter(([k]) => k !== "t")); return Object.keys(out).length ? out : null; };
+/** The project a policy begins ("strengthen the army", "public works"), when one may begin: {kind, id?} or null. */
+function policyProject(g, geo, id) {
+  const kind = POLICY_PROJECT[id];
+  return kind ? chooseBuild([kind], buildCtx(g, geo, g.player), mineOf(g, geo, g.player), g.dev || {}) : null;
+}
+const COUNCIL_BUILD = /\b(let|have|ask)\b.{0,20}\b(council|advis[eo]rs?|ministers?)\b.{0,20}\b(choose|decide|pick)\b|\b(council|advis[eo]rs?)\b.{0,12}\b(choose|decide|pick)\b.{0,30}\bbuild\b/;
+/**
+ * A build order in the player's words (story rules 14): "build a fort in Lublin", "raise the army", "let the council
+ * choose what to build". Read before the policies, whose army words include "fortify". {kind: "build" | "none", ...} or null.
+ */
+function buildMatch(g, geo, t) {
+  const me = g.player, low = t.toLowerCase().replace(ACCENT, plain), ctx = buildCtx(g, geo, me), mine = mineOf(g, geo, me);
+  const find = (name) => { const id = geo.find?.(name.trim()); return id && geo.owner(id) === me ? { id, name: placeName(geo.place(id).name) } : null; };
+  let b = null;
+  if (COUNCIL_BUILD.test(low) && /\bbuild/.test(low)) {
+    const c = chooseBuild(councilOrder(warsOf(g, me).length > 0), ctx, mine, g.dev || {});
+    if (!c) return { kind: "none", said: "Understood as: let the council choose what to build, but nothing can begin now (no coin, no room, or every project already under way)." };
+    b = { kind: c.kind, ...(c.id ? { id: c.id } : {}), said: `Understood as: let the council choose what to build; it chooses ${buildWords(c.kind, c.id ? placeName(geo.place(c.id).name) : "")}` };
+  } else b = readBuild(t, find);
+  if (!b) return null;
+  const local = b.kind === "works" || b.kind === "fort", ok = canBuild(b.kind, { ...ctx, ...(local ? { id: b.id } : {}) }, local ? { works: g.dev?.[b.id]?.works || 0, forts: g.dev?.[b.id]?.forts || 0 } : null);
+  if (!ok.ok) return { kind: "none", said: `${b.said}, but it cannot begin: ${ok.why}.` };
+  const p = PROJECTS[b.kind];
+  return { kind: "build", build: { kind: b.kind, ...(b.id ? { id: b.id } : {}) }, said: `${b.said}. It begins when the turn ends: ${p.coin} coin, ${p.months} months.` };
 }
 const GAUGE = { s: "stability", t: "treasury", m: "mandate" };
 const words2 = (fx) => Object.entries(fx).map(([k, v]) => `${GAUGE[k]} ${v > 0 ? "+1" : "-1"}`).join(", ");
@@ -386,18 +423,30 @@ function takeOne(g, geo, text) {
     g.policy = { id: r.id, text: t };
     g.actions = [...(g.actions || []), t];
   }
+  if (r.kind === "build") { // story rules 14: one build order a turn, begun at the turn's end if its action still stands
+    if (g.build) g.actions = (g.actions || []).filter((a) => a !== g.build.text);
+    g.build = { ...r.build, text: t };
+    g.actions = [...(g.actions || []), t];
+  }
   return r;
 }
 
 /** The end of a turn: the policy set this turn is carried out, if its action still stands. Returns receipt lines with gauge pushes. */
 export function settlePolicy(g, to, geo, actions = []) {
-  const p = g.policy && POL.get(g.policy.id), me = g.player, lines = [];
-  if (p && actions.includes(g.policy.text) && g.mode !== "citizen" && geo.holds(me)) {
-    const why = `the policy: ${p[1]}`;
+  const p = g.policy && POL.get(g.policy.id), me = g.player, lines = [], rules = g.mode !== "citizen" && geo.holds(me);
+  if (p && actions.includes(g.policy.text) && rules) {
+    const why = `the policy: ${p[1]}`, pr = policyProject(g, geo, p[0]), begun = pr ? beginProject(g, geo, me, pr.kind, pr.id || "", monthOf(to)) : null;
+    // story rules 14: "strengthen the army" and "public works" begin their project, paid in coin, when one may begin
+    const fx = begun?.ok ? fxBut(p[3]) || {} : p[3];
     g.policies = { ...(g.policies || {}), [p[0]]: g.turn };
-    lines.push({ ok: true, country: me, text: `${geo.name(me)}: ${p[4]}; ${words2(p[3])}`, gauge: Object.entries(p[3]).map(([k, v]) => [me, k, Math.sign(v), why]), fact: ["policy", me, p[1]] });
+    lines.push({ ok: true, country: me, text: `${geo.name(me)}: ${p[4]}${Object.keys(fx).length ? `; ${words2(fx)}` : ""}`, gauge: Object.entries(fx).map(([k, v]) => [me, k, Math.sign(v), why]), fact: ["policy", me, p[1]] });
+    if (begun?.ok) lines.push(begun.line);
   }
-  delete g.policy;
+  if (g.build && actions.includes(g.build.text) && rules) {
+    const r = beginProject(g, geo, me, g.build.kind, g.build.id || "", monthOf(to));
+    lines.push(r.ok ? r.line : { ok: false, country: me, text: `${geo.name(me)}: ${buildWords(g.build.kind, g.build.id ? placeName(geo.place(g.build.id)?.name || g.build.id) : "")} cannot begin: ${r.why}` });
+  }
+  delete g.policy; delete g.build;
   return lines;
 }
 
@@ -407,5 +456,6 @@ export function keepTyped(s) {
   return {
     policy: p && typeof p === "object" && POL.has(p.id) && typeof p.text === "string" ? { id: p.id, text: p.text.slice(0, 600) } : undefined,
     policies: Object.fromEntries(Object.entries(list).filter(([k, v]) => POL.has(k) && Number.isInteger(v))),
+    build: s.build && typeof s.build === "object" && PROJECTS[s.build.kind] && typeof s.build.text === "string" && (s.build.id === undefined || typeof s.build.id === "string") ? { kind: s.build.kind, ...(s.build.id ? { id: s.build.id.slice(0, 40) } : {}), text: s.build.text.slice(0, 600) } : undefined,
   };
 }
