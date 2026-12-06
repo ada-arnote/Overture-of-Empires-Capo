@@ -30,13 +30,13 @@ const mv = (country, verb, target, detail = "", action = 0) => ({ action, countr
 const quiet = (g, months = 1) => ({ rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: plusMonths(g.date, months) });
 
 test("story rules 12: the version, and a game saved under 11 is told what changed", () => {
-  assert.equal(RULES, 13);
+  assert.equal(RULES, 14);
   assert.match(convertNote({ rules: 11 }), /^This game was saved under story rules 11\. It has been brought up to date: its past turns keep the results they had\. From now on a partner called to a war answers by a sum/);
-  assert.equal(convertNote({ rules: 13 }), "");
+  assert.equal(convertNote({ rules: 14 }), "");
   const old = { ...game("old-11"), rules: 11, log: [{ turn: 1, from: "2026-12-01", to: "2027-01-01", receipt: [] }], turn: 2, date: "2027-01-01", calls: { "PER>BRA>CHL": "2027-01-01", "PER>ZZZ>CHL": "2027-01-01", junk: 1 } };
   delete old.opened;
   const s = checkSave(JSON.parse(JSON.stringify(old)), (id) => !!P[id], (c) => !!NAMES[c]);
-  assert.deepEqual([s.rules, s.opened], [13, "2026-12-01"], "the day it began is read from its first turn");
+  assert.deepEqual([s.rules, s.opened], [14, "2026-12-01"], "the day it began is read from its first turn");
   assert.deepEqual(keepPressure(old, (c) => !!NAMES[c], (id) => !!P[id]).calls, { "PER>BRA>CHL": "2027-01-01" }, "calls off the map are dropped");
 });
 

@@ -29,15 +29,15 @@ const quiet = (g, months = 1) => ({ rules: true, moves: [], events: [], news: []
 const war = (a, b, by = a) => ({ pair: [a, b].sort().join("|"), since: "2026-12-01", by });
 
 test("story rules 13: the version, a fifth part in a check, and a game saved under 12 is told what changed", () => {
-  assert.equal(RULES, 13);
-  assert.equal(MOST_PARTS, 5);
-  assert.match(convertNote({ rules: 12 }), /^This game was saved under story rules 12\. .*From now on a war is fought on fronts: .*Wars already under way are fought on fronts the generals place, and land taken before today stays as it was\.$/);
+  assert.equal(RULES, 14);
+  assert.equal(MOST_PARTS, 6);
+  assert.match(convertNote({ rules: 12 }), /^This game was saved under story rules 12\. .*From now on a war is fought on fronts: .*Wars already under way are fought on fronts the generals place, and land taken before today stays as it was\. From now on each province has works and forts, .*every treasury from its word\.$/);
   assert.match(convertNote({ rules: 11 }), /saved under story rules 11\. .* From now on a war is fought on fronts/);
-  assert.equal(convertNote({ rules: 13 }), "");
+  assert.equal(convertNote({ rules: 14 }), "");
   // a rules-12 game at war opens with the generals placing its fronts and no held land; its annexed land stays
   const old = { ...game("old-12", { wars: [war("CHL", "PER")], owners: { "PER-2": "CHL" } }), rules: 12 };
   const s = checkSave(JSON.parse(JSON.stringify(old)), (id) => !!P[id], (c) => !!NAMES[c]);
-  assert.deepEqual([s.rules, s.held, s.owners], [13, undefined, { "PER-2": "CHL" }], "no held land: a war in an older save holds nothing");
+  assert.deepEqual([s.rules, s.held, s.owners], [14, undefined, { "PER-2": "CHL" }], "no held land: a war in an older save holds nothing");
   assert.deepEqual(frontsOf(s, geoOf(s), "PER").map((f) => [f.foe, f.set]), [["CHL", "generals"]]);
 });
 

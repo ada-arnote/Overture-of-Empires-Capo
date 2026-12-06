@@ -96,7 +96,7 @@ test("the check: 50 + 10 x (skill - difficulty) + approach + parts, held between
   assert.equal(chanceOf({ skill: 10, difficulty: 2 }).chance, 75, "never above 75: no plan is certain");
   assert.equal(chanceOf({ skill: 2, difficulty: 10 }).chance, 10, "never below 10");
   assert.equal(chanceOf({ skill: 10, difficulty: 2 }).raw, 130, "the unclamped sum is kept");
-  assert.throws(() => chanceOf({ skill: 3, difficulty: 3, parts: [["a", 1], ["b", 1], ["c", 1], ["d", 1], ["e", 1], ["f", 1]] }), /at most 5/); // story rules 13: a fifth, the weight on a front
+  assert.throws(() => chanceOf({ skill: 3, difficulty: 3, parts: [["a", 1], ["b", 1], ["c", 1], ["d", 1], ["e", 1], ["f", 1], ["h", 1]] }), /at most 6/); // story rules 13: a fifth, the weight on a front; 14: a sixth, forts
   assert.throws(() => chanceOf({ skill: 3, difficulty: 3, parts: [["luck", 0.5]] }), /whole number/);
   assert.equal(chanceOf({ skill: 3, difficulty: 3, parts: [["", 0], ["a", 5]] }).parts.length, 1, "zero parts are left out");
 });

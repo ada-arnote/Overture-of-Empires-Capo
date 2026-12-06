@@ -21,6 +21,9 @@
 import { relOf, relWord } from "./relations.js";
 import { gaugeOf, setCause } from "./state.js";
 import { mightOf, strengthOf, truceUntil } from "./war.js";
+// story rules 14 (ruling 182.4): a temper answers a call +1 (Guardian) or -1 (Merchant, Opportunist, Isolationist)
+import { temperPart } from "./tempers.js";
+import { temperOf } from "./growth.js";
 
 export const CALL = { alliance: 3, defence: 4, rel: 2, home: 3, struck: 2, struck2: -2, busy: -1, pact: -2, poor: -1, edge: 2, strong: 1, weak: -2, far: -3, again: 24 };
 const DOWN = { alliance: "defence", defence: "trade" };
@@ -80,6 +83,8 @@ export function callAnswer(g, geo, caller, partner, enemy, { by } = {}) {
   if (gap >= CALL.edge) parts.push([`at least ${CALL.edge} stronger than ${name(enemy)}`, CALL.strong]);
   if (gap < 0 && CALL.weak) parts.push([`${name(enemy)} is the stronger`, CALL.weak]);
   if (!canReach(g, geo, partner, enemy)) parts.push([`no way to reach ${name(enemy)}`, CALL.far]);
+  const mood = temperPart(temperOf(g, partner), "call");
+  if (mood) parts.push(mood);
   const score = parts.reduce((s, [, n]) => s + n, 0), need = CALL[t.kind], ok = score >= need;
   // the one reason a card can show, for a no: the treaty that does not cover the war first, then the worst part
   const worst = parts.filter(([, n]) => n < 0).sort((x, y) => x[1] - y[1])[0];

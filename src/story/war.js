@@ -16,12 +16,16 @@
 // amended by 180.5). A truce of two years follows every peace: war between the two is refused.
 // Strength: a country's might in a check is its might from the table, less one while its weariness is 3 or more,
 // less one once it has lost a third of the land it began the game with, plus one once it has gained a third. Still
-// 1 to 10, and shown with its parts.
+// 1 to 10, and shown with its parts. Story rules 14 (ruling 182.3): plus one a level of army raised, and one once its
+// works have grown by half since the start, the parts above the table together never more than 2 (develop.js).
 import { monthsApart, relate } from "./relations.js";
 // the war's clock lives in weary.js, so terms.js can read it without a loop of imports (tools/bundle.mjs needs none)
 import { WAR, endWar, weariness } from "./weary.js";
 export { WAR, endWar, weariness } from "./weary.js";
-import { forcedPeace, makePeace, priceOf, ruleTerms, termsWords, warScore } from "./terms.js";
+import { forcedPeace, makePeace, priceOf, termsWords, temperTerms, warScore } from "./terms.js";
+// story rules 14 (ruling 182.3): an army raised and works grown lift strength above the table, by 2 at most
+import { mightParts, mightRoom } from "./develop.js";
+import { worksNow } from "./growth.js";
 
 // Invented numbers for a fiction, from 1 to 10. Countries not listed get 2, or 3 if they hold twelve provinces or more.
 export const MIGHT = {
@@ -65,6 +69,8 @@ export function strength(g, geo, c) {
   if (was > 0 && now * 3 <= was * 2) parts.push(["a third of its land lost", -1]);
   if (was > 0 && now * 3 >= was * 4) parts.push(["a third more land than it began with", 1]);
   if (g.sabot?.[c] > g.date) parts.push(["sabotaged", -1]); // missions hook: a year, from missions.js
+  const l = g.ledgers?.[c]; // story rules 14: the army raised and the works grown, within what the parts above leave
+  if (l) parts.push(...mightParts({ army: l.army, works: worksNow(g, geo, c), worksStart: l.worksStart }, mightRoom(parts)));
   return { base, parts, might: Math.max(1, Math.min(10, base + parts.reduce((s, [, n]) => s + n, 0))) };
 }
 export const strengthOf = (g, geo, c) => strength(g, geo, c).might;
@@ -147,13 +153,13 @@ export function settleWars(g, to, name, geo = GEO.get(g)) {
     }
     if (a === me || b === me) {
       // the foe offers its own terms when it would take them itself (its answer if the player asked them)
-      const foe = a === me ? b : a, terms = foe === ahead ? ruleTerms(g, G, foe, me) : [], ans = peaceAnswer(g, me, foe, { date: to, terms });
+      const foe = a === me ? b : a, terms = foe === ahead ? temperTerms(g, G, foe, me) : [], ans = peaceAnswer(g, me, foe, { date: to, terms });
       if (ans.ok && !g.offers.some((o) => o.from === foe && o.kind === "peace")) { g.offers.push({ from: foe, kind: "peace", date: to, terms }); lines.push({ ok: true, country: foe, text: `${name(foe)}: offers you peace by rule, ${termsWords(terms, G)} (${ans.why}); accept it from your actions`, offer: "peace", terms }); }
       continue;
     }
     // the side ahead asks its own terms; refused, the side behind asks a white peace; with the score even, either may
     if (ahead) {
-      const terms = ruleTerms(g, G, ahead, behind), x = peaceAnswer(g, ahead, behind, { date: to, terms }), mine = peaceAnswer(g, behind, ahead, { date: to, terms });
+      const terms = temperTerms(g, G, ahead, behind), x = peaceAnswer(g, ahead, behind, { date: to, terms }), mine = peaceAnswer(g, behind, ahead, { date: to, terms });
       if (x.ok && mine.ok) { peace(a, b, { terms, how: terms.length ? "terms" : "white", text: `${name(ahead)} and ${name(behind)}: make peace by rule, ${termsWords(terms, G)} (${name(behind)}: ${x.why}); held land not named goes home` }); continue; }
     }
     const [p, q] = ahead ? [behind, ahead] : [a, b], y = peaceAnswer(g, p, q, to), z = ahead ? { ok: false } : peaceAnswer(g, q, p, to);

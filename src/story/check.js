@@ -7,7 +7,7 @@
 // changing one step leaves every other roll alone. The AI never rolls: it tells what the check decided.
 import { draw100 } from "./line.js";
 
-export const LOW = 10, HIGH = 75, COSTLY = 20, MOST_PARTS = 5; // story rules 13: a fifth, the weight on a front
+export const LOW = 10, HIGH = 75, COSTLY = 20, MOST_PARTS = 6; // story rules 13: a fifth, the weight on a front; 14: a sixth, forts
 export const BANDS = ["clean", "costly", "failed"];
 // Which rules a game is played under. 2: attacks on the check, with odds out of 100 and a commander (ruling 124).
 // 3: relations and treaty answers by rule, a chronicle, one skill a person dealt by rule, take-backs on numbered lines.
@@ -47,7 +47,14 @@ export const BANDS = ["clean", "costly", "failed"];
 // a fixed list priced in war score and answered by a sum, and held land not named goes home; the forced peace leaves
 // the side ahead its held land up to its score; a country with all its land held gives in (fronts.js, terms.js,
 // worldrules.js, war.js, rivals.js).
-export const RULES = 13;
+// 14: something to build, and rivals with aims (ruling 182): each province has works and forts, 0 to 3; a country keeps
+// coin behind its treasury word and runs one to three projects (works, a fort, the army, a fleet), each with a cost and
+// months; strength rises above the table by an army raised and works grown, 2 at most; forts take 5 a level from an
+// attacker's chance, a fleet crosses open sea, a costly win sacks a level of works; the leading countries have a temper
+// and an aim that move their wars, fronts, terms, treaties, calls and projects, each named on the receipt; an ambition is
+// held for a time; a yearly standing, an age, and a government that falls (develop.js, tempers.js, score.js, growth.js,
+// state.js, worldrules.js, war.js, rivals.js, fronts.js, terms.js, allies.js, relations.js, pressure.js).
+export const RULES = 14;
 
 /** A roll's name: the same name always draws the same number in the same game. */
 export const drawKey = ({ turn, mission, checkpoint = "main", person = "-" }) => `${turn}:${mission}:${checkpoint}:${person}`;
