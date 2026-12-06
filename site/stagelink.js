@@ -8,6 +8,7 @@
 //                     shared pause). The look goes as its own message, { type: "look", record }, which site/tablelook.js takes.
 //   game to launcher: ready, state ({ line, turn, live, clock, paused, over }), menus (All games or Home in the game), closed
 // A game listens with onStage(fn) and tells how it stands with tellStage(state); stageHidden() is true while the menus are open.
+// The whole protocol, field by field, is in docs/plans/unified-ui-protocol.md.
 
 const IN = ["shown", "hidden", "close", "pause"];
 let joined = false, hidden = false, last = "";
@@ -25,6 +26,18 @@ export const onTheStage = () => joined;
 export const stageHidden = () => joined && hidden;
 /** fn(kind) hears each message from the launcher: shown, hidden, close or pause. */
 export const onStage = (fn) => { hear.add(fn); return () => hear.delete(fn); };
+
+/** A game alone on a clock pauses while the menus are open, unless the player sets it to run on (unified-ui.md 4.5). Kept in
+ *  this app's storage, which the launcher shares: "run" runs on; anything else, or nothing, pauses. A live game with a friend
+ *  never pauses by itself, whatever this says. */
+export const MENUS_CLOCK_KEY = "capo-menus-clock";
+export const MENUS_CLOCK = Object.freeze([["pause", "Pauses"], ["run", "Runs on"]]);
+export const menusClock = (host = globalThis) => { try { return host.localStorage?.getItem(MENUS_CLOCK_KEY) === "run" ? "run" : "pause"; } catch { return "pause"; } };
+export function setMenusClock(word, host = globalThis) {
+  try { if (word === "run") host.localStorage?.setItem(MENUS_CLOCK_KEY, "run"); else host.localStorage?.removeItem(MENUS_CLOCK_KEY); } catch { /* kept for this page only */ }
+}
+/** Is a solo clock held by the menus now? */
+export const menusHold = () => stageHidden() && menusClock() !== "run";
 
 const post = (data) => { try { parent.postMessage(data, location.origin); } catch { /* the launcher has gone */ } };
 

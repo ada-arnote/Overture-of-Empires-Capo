@@ -8,6 +8,7 @@ import { models, unpack } from "./models.js";
 // figures hook
 import { figures } from "./figures.js";
 import { Painter } from "./paint.js";
+import { boardsHushed, whenAwake } from "./hush.js";
 import { STYLES, styleOf, wear } from "./style.js";
 // reading hook (p10-reading): the goods, pips, ports, links and flags; names and plates that keep clear of each other
 import { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } from "./glyphs.js";
@@ -93,6 +94,9 @@ export function seatPattern(ctx, seat, rgb) {
   return ctx.createPattern(TILES.get(key), "repeat");
 }
 const tower = (c) => { c.beginPath(); [[-0.3, 0], [-0.22, -0.62], [-0.31, -0.7], [-0.31, -1.04], [-0.17, -1.04], [-0.17, -0.92], [-0.07, -0.92], [-0.07, -1.04], [0.07, -1.04], [0.07, -0.92], [0.17, -0.92], [0.17, -1.04], [0.31, -1.04], [0.31, -0.7], [0.22, -0.62], [0.3, 0]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
+
+// stage hook (unified-ui.md 9.2, risk R3): while the game is hidden in the launcher's menus no board draws a frame (src/map/hush.js)
+export { hushBoards } from "./hush.js";
 
 /** Can this device draw the moving board at all? */
 export function canDraw() {
@@ -233,11 +237,12 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
   /** Reduced motion is the player's choice, or the system's when they follow it. Changes then fade quickly in place instead of moving. */
   const calm = () => motion === "reduced" || (motion === "system" && system.matches);
   const unit = () => 9 * L.rise * cam.s, most = () => unit() * 2.2, dpr = () => Math.min(2, Math.max(1.5, devicePixelRatio || 1)); // thin lines need the extra samples on a plain screen
-  function redraw() { if (!queued && alive) { queued = true; requestAnimationFrame(frame); } }
+  function redraw() { if (!alive) return; if (boardsHushed()) { whenAwake(redraw); return; } if (!queued) { queued = true; requestAnimationFrame(frame); } }
 
   function frame(t) {
     queued = false;
     if (!alive) return;
+    if (boardsHushed()) { whenAwake(redraw); return; } // a frame already asked for when the game was hidden
     let moving = t < until;
     if (holds.length) { for (const h of holds.filter((x) => t >= x.until)) { holds.splice(holds.indexOf(h), 1); spots = spots.concat(h.list.filter((x) => !spots.some((y) => y.at === x.at && y.kind === x.kind))); staged = false; } } // motion hook; p12: a timer brings a held piece back (hold), so the board is not drawn every frame meanwhile
     if (timed && L.rise) { // the first frames, timed: a device that drags is told so, and the page can open flat instead

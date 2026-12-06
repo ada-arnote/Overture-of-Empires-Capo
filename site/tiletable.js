@@ -4,6 +4,7 @@
 // enamel pawns and the tile in hand held above its place. The flat painted board (squareboard.js) is the other look, and
 // the one a device that cannot draw in 3D always gets. Drag to move, the wheel or two fingers to zoom, a tap to choose.
 import { Camera } from "../src/map/camera.js";
+import { boardsHushed, whenAwake } from "../src/map/hush.js";
 import { Meshes } from "../src/map/mesh.js";
 import { STYLES, STYLE_KEY, groundOf, wear } from "../src/map/style.js";
 import { TILE_PAL, TILE_SLOT, TOP, shapesOf, spotOf, tileModels } from "../src/map/tilemodels.js";
@@ -104,6 +105,7 @@ function tabletop(T, stage, o) {
   function draw(now = performance.now()) {
     raf = 0;
     if (!alive) return;
+    if (boardsHushed()) { whenAwake(() => redraw()); return; } // stage hook: hidden in the menus, no frames (risk R3)
     const name = get(STYLE_KEY) || "war", worn = wear(name, lamp(), null, "tile"), st = worn.table, wood = WALNUT.map((v, i) => Math.round((v + (st.tone[i] - v) * st.wood[1]) * st.wood[0]));
     const own = groundOf(name, "tile", "pal", {}), mine = TILE_PAL.map((x) => x); // styles hook: the style's own colours for the tiles, by slot
     for (const [k, rgb] of Object.entries(own)) if (TILE_SLOT[k] >= 0) mine[TILE_SLOT[k]] = rgb;
