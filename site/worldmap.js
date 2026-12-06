@@ -233,7 +233,7 @@ export function worldMap(canvas, world, o) {
     if (world.relief) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { if (lit.fine < 2) lit.ground.relief(img); lit.heights = img; redraw(); } }; img.src = world.relief; }
     if (world.relief && !world.made && world.width === 4000) { // capo-relief: the real world only; the dressing keeps reading the small picture
       const w = world, load = ([src, x]) => new Promise((ok, no) => { const img = new Image(); img.onload = () => ok([img, x]); img.onerror = no; img.src = src; });
-      packRelief(bridge).then((k) => k && Promise.all(k.parts.map(load)).then((p) => { if (lit && world === w && lit.ground.reliefParts(p, k.w, k.h)) { lit.fine = 2; redraw(); } })).catch(() => { /* the map's own relief stays */ });
+      packRelief(bridge, world.relief).then((k) => k && Promise.all(k.parts.map(load)).then((p) => { if (lit && world === w && lit.ground.reliefParts(p, k.w, k.h)) { lit.fine = 2; redraw(); } })).catch(() => { /* the map's own relief stays */ });
     }
     lit.ground.cover(null); lit.covers = null; // mapdata hook: what grows, on the real world
     if (world.made) { lit.ground.relief(pictureOf(world.made.relief)); lit.ground.cover(pictureOf(world.made.cover)); } // capomap3: an invented world's heights and cover, made from its own grid

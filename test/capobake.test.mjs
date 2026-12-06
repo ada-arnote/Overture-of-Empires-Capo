@@ -3,6 +3,7 @@
 // GeoNames' towns in maps/towns.json, and the provinces' label points and date-line boxes in maps/world.json, with every
 // province id, border and line as it was, so saves and scenarios open as before. And the relief-high pack: ETOPO's heights
 // at 4096 by 3000 for the desktop app.
+import { existsSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -100,6 +101,13 @@ test("the relief-high pack: two WebP halves making 4096 by 3000, each under the 
   assert.equal(await packRelief({ packs: { status: async () => ({ packs: [] }), url: () => "x" } }), null, "not installed");
   assert.equal(await packRelief({ packs: { status: async () => { throw new Error("no"); }, url: () => "x" } }), null, "a shell that fails");
   assert.equal(await packRelief({ packs: { status: async () => ({ packs: [{ id: "relief-high", version: "1.0.0", why: "Pack relief-high is not used: broken." }] }), url: () => "x" } }), null, "refused");
+  // the app ships the large relief beside the map's own (owner, 6 December 2026: the pack is 388 kB, so it rides in the app until packs are signed)
+  const base = "../maps/relief.webp", none = { packs: { status: async () => ({ packs: [] }), url: () => "x" } };
+  const got = await packRelief(none, base);
+  assert.deepEqual(got, { w: 4096, h: 3000, parts: [["../maps/relief-high-west.webp", 0], ["../maps/relief-high-east.webp", 2048]] }, "the app with no signed pack: its own copy");
+  assert.equal(await packRelief(undefined, base), null, "the website keeps the map's own relief");
+  assert.deepEqual((await packRelief({ packs: { status: async () => ({ packs: [{ id: "relief-high", version: "1.0.0" }] }), url: (id, f) => `/packs/${id}/${f}` } }, base)).parts[0], ["/packs/relief-high/relief-west.webp", 0], "a signed pack wins");
+  for (const side of ["west", "east"]) assert.ok(existsSync(new URL(`../maps/relief-high-${side}.webp`, import.meta.url)), `maps/relief-high-${side}.webp ships`);
   const k = await packRelief({ packs: { status: async () => ({ packs: [{ id: "relief-high", version: "1.0.0", why: "" }] }), url: (id, f) => `overture://app/packs/${id}/${f}` } });
   assert.deepEqual(k, { w: 4096, h: 3000, parts: [["overture://app/packs/relief-high/relief-west.webp", 0], ["overture://app/packs/relief-high/relief-east.webp", 2048]] });
 });

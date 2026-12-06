@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ilq+KKMTiAc3PLbss/DxJJUIJeXbHkQPnkZslCX8Um4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-liQj411F0hcLDVN1n/tIPFnrAttGdHMI9OOSS+/dfbI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -17029,11 +17029,19 @@ function fetchTowns(world, done) {
  * there is no app (the website). b: the page's bridge. Never throws.
  */
 const RELIEF_PACK = Object.freeze({ id: "relief-high", w: 4096, h: 3000, parts: [["relief-west.webp", 0], ["relief-east.webp", 2048]] });
-function packRelief(b) {
-  if (!b?.packs?.status || !b.packs.url) return Promise.resolve(null);
+/** The large relief that ships with the desktop app (maps/relief-high-*.webp, the relief-high pack's files): beside the map's
+ *  own maps/relief.webp. base: that relief's address. Only in the app (b.packs); the website keeps the map's own relief. */
+function bundledRelief(b, base) {
+  if (!b?.packs || typeof base !== "string" || !base) return null;
+  const k = RELIEF_PACK, at = (f) => base.replace(/[^/]+$/, `relief-high-${f.replace(/^relief-/, "")}`);
+  return { w: k.w, h: k.h, parts: k.parts.map(([f, x]) => [at(f), x]) };
+}
+/** The large relief: the signed relief-high pack when one is installed, else the copy the app ships (bundledRelief), else null. */
+function packRelief(b, base = "") {
+  if (!b?.packs?.status || !b.packs.url) return Promise.resolve(bundledRelief(b, base));
   const k = RELIEF_PACK;
   return Promise.resolve().then(() => b.packs.status()).then((st) => ((st?.packs || []).some((p) => p.id === k.id && p.version && !p.why)
-    ? { w: k.w, h: k.h, parts: k.parts.map(([f, x]) => [b.packs.url(k.id, f), x]) } : null), () => null);
+    ? { w: k.w, h: k.h, parts: k.parts.map(([f, x]) => [b.packs.url(k.id, f), x]) } : bundledRelief(b, base)), () => bundledRelief(b, base));
 }
 
 /** Every town on a world: its cities and, once fetched, its smaller towns. */
@@ -17081,7 +17089,7 @@ function writeAlong(ctx, text, pts, px, weight, taken, { fill = "#f3ead2", ink =
   return true;
 }
 
-$x.layDetail = layDetail; $x.layWaters = layWaters; $x.boxOf = boxOf; $x.pictureOf = pictureOf; $x.fetchTowns = fetchTowns; $x.RELIEF_PACK = RELIEF_PACK; $x.packRelief = packRelief; $x.townsOn = townsOn; $x.roadsPath = roadsPath; $x.facts = facts; $x.writeAlong = writeAlong;
+$x.layDetail = layDetail; $x.layWaters = layWaters; $x.boxOf = boxOf; $x.pictureOf = pictureOf; $x.fetchTowns = fetchTowns; $x.RELIEF_PACK = RELIEF_PACK; $x.bundledRelief = bundledRelief; $x.packRelief = packRelief; $x.townsOn = townsOn; $x.roadsPath = roadsPath; $x.facts = facts; $x.writeAlong = writeAlong;
 return $x; })({});
 $m[92] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -17092,7 +17100,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "eff70c05";
+const BUILD = "627429b0";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -17545,7 +17553,7 @@ function worldMap(canvas, world, o) {
     if (world.relief) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { if (lit.fine < 2) lit.ground.relief(img); lit.heights = img; redraw(); } }; img.src = world.relief; }
     if (world.relief && !world.made && world.width === 4000) { // capo-relief: the real world only; the dressing keeps reading the small picture
       const w = world, load = ([src, x]) => new Promise((ok, no) => { const img = new Image(); img.onload = () => ok([img, x]); img.onerror = no; img.src = src; });
-      packRelief(bridge).then((k) => k && Promise.all(k.parts.map(load)).then((p) => { if (lit && world === w && lit.ground.reliefParts(p, k.w, k.h)) { lit.fine = 2; redraw(); } })).catch(() => { /* the map's own relief stays */ });
+      packRelief(bridge, world.relief).then((k) => k && Promise.all(k.parts.map(load)).then((p) => { if (lit && world === w && lit.ground.reliefParts(p, k.w, k.h)) { lit.fine = 2; redraw(); } })).catch(() => { /* the map's own relief stays */ });
     }
     lit.ground.cover(null); lit.covers = null; // mapdata hook: what grows, on the real world
     if (world.made) { lit.ground.relief(pictureOf(world.made.relief)); lit.ground.cover(pictureOf(world.made.cover)); } // capomap3: an invented world's heights and cover, made from its own grid

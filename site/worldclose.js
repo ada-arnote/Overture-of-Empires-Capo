@@ -80,11 +80,19 @@ export function fetchTowns(world, done) {
  * there is no app (the website). b: the page's bridge. Never throws.
  */
 export const RELIEF_PACK = Object.freeze({ id: "relief-high", w: 4096, h: 3000, parts: [["relief-west.webp", 0], ["relief-east.webp", 2048]] });
-export function packRelief(b) {
-  if (!b?.packs?.status || !b.packs.url) return Promise.resolve(null);
+/** The large relief that ships with the desktop app (maps/relief-high-*.webp, the relief-high pack's files): beside the map's
+ *  own maps/relief.webp. base: that relief's address. Only in the app (b.packs); the website keeps the map's own relief. */
+export function bundledRelief(b, base) {
+  if (!b?.packs || typeof base !== "string" || !base) return null;
+  const k = RELIEF_PACK, at = (f) => base.replace(/[^/]+$/, `relief-high-${f.replace(/^relief-/, "")}`);
+  return { w: k.w, h: k.h, parts: k.parts.map(([f, x]) => [at(f), x]) };
+}
+/** The large relief: the signed relief-high pack when one is installed, else the copy the app ships (bundledRelief), else null. */
+export function packRelief(b, base = "") {
+  if (!b?.packs?.status || !b.packs.url) return Promise.resolve(bundledRelief(b, base));
   const k = RELIEF_PACK;
   return Promise.resolve().then(() => b.packs.status()).then((st) => ((st?.packs || []).some((p) => p.id === k.id && p.version && !p.why)
-    ? { w: k.w, h: k.h, parts: k.parts.map(([f, x]) => [b.packs.url(k.id, f), x]) } : null), () => null);
+    ? { w: k.w, h: k.h, parts: k.parts.map(([f, x]) => [b.packs.url(k.id, f), x]) } : bundledRelief(b, base)), () => bundledRelief(b, base));
 }
 
 /** Every town on a world: its cities and, once fetched, its smaller towns. */
