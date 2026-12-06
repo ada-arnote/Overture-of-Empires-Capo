@@ -18,6 +18,8 @@ import { seatsFor } from "./talk.js";
 import { nameFor, soundsOf } from "./names.js";
 import { inEra, voiceOf as eraVoice } from "./voice.js";
 import { cardOf, choicesOf, leave, remember } from "./events.js";
+// story rules 14: the council on what to build, and a question about building answered in building words (buildwords.js)
+import { buildKindOf, buildQuotes, buildView } from "./buildwords.js";
 
 export const LIFE = { young: 34, span: 34, year: 12, retire: 70 };
 // [age from, die in 100, retire in 100]: once a year
@@ -264,6 +266,16 @@ export function cardDebate(g, geo) {
   return out;
 }
 
+/**
+ * What each seated adviser would build, by rule (story rules 14): [{seat, name, kind, id, word, voice, text}], for the
+ * Build sheet's "the council's view". open: the projects on offer, [{kind, id}]; atWar: the country fights.
+ */
+export function buildCounsel(g, geo, open = [], { atWar = false } = {}) {
+  if (!g.council || g.mode === "citizen") return [];
+  const used = new Set();
+  return Object.entries(g.council.seats).filter(([, m]) => m).map(([seat, m]) => buildView(g, geo, { seat, m, cares: caresOf(g, seat, m), voice: voiceOf(m), label: seatWord(g, seat) }, open, atWar, used));
+}
+
 // topics a question in the player's own words may be about, what they would do to the things advisers care for, and
 // the kind of choice it is (kindOf): an adviser for it speaks to that kind, one against it to the other side
 const TOPICS = [
@@ -291,7 +303,9 @@ export function rulesAsk(g, geo, members, question) {
     const fx = topic ? topic[1] : { s: 0 }, cares = caresOf(g, seat, m), parts = cares.map((k) => [k, WEIGH[k](fx)]), score = parts.reduce((n, [, v]) => n + v, 0) + (topic?.[2] === "war" ? (BOLD.test(m.traits) ? 1 : CAREFUL.test(m.traits) ? -1 : 0) : 0);
     const lead = parts.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0], word = WORD(score);
     const why = lead && lead[1] ? pickOf(g, `ask:${g.turn}:${seat}:${question}`, REASON[lead[0]][lead[1] > 0 ? 0 : 1]) : `they care for ${CARES[cares[0]][0]}, and ${topic ? `${topic[2]} touches it little` : "the question does not touch it"}`;
-    const kind = topic && (word === "against" ? OPPOSITE[topic[3]] : topic[3]), more = kind ? pickOf(g, `sayv:${g.turn}:${seat}:${question}`, quotesFor(voiceOf(m), kind, word === "unclear")) : GENERAL[voiceOf(m)];
+    const kind = topic && (word === "against" ? OPPOSITE[topic[3]] : topic[3]), bk = buildKindOf(question);
+    // a question about building is answered in building words: for it, the project's line; against it, keeping the coin
+    const more = bk ? pickOf(g, `sayv:${g.turn}:${seat}:${question}`, buildQuotes(voiceOf(m), word === "against" ? "none" : bk, word === "unclear")) : kind ? pickOf(g, `sayv:${g.turn}:${seat}:${question}`, quotesFor(voiceOf(m), kind, word === "unclear")) : GENERAL[voiceOf(m)];
     return { seat, name: m.name, word, text: inEra(eraVoice(g), `${pickOf(g, `say:${g.turn}:${seat}:${question}`, SAYS[word]).replace("{name}", m.name).replace("{why}", why)} In their words: "${more}"`) };
   });
 }

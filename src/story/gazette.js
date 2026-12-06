@@ -14,6 +14,8 @@ import { byTier, inEra, voiceOf } from "./voice.js";
 // story rules 13 (lane A, docs/plans/rules13-api.md): pushes, held land, terms and peace in words (warwords.js)
 import { cededSentence, offerSentence, peaceSentence, postureSentence, pushSentence } from "./warwords.js";
 import { fillProse, placeName, theName } from "./names.js";
+// story rules 14 (lane A, docs/plans/rules14-api.md): building, the year's sum, rank, ambitions held, the age and a fall (buildwords.js)
+import { motiveSentence, tagSentence } from "./buildwords.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** A date in words, the same in every browser: "1 October 2027". A year and month alone gives "October 2027". */
@@ -88,7 +90,7 @@ function plain(raw, rest) {
   if (/^(?:the |unrest |an? )/.test(t)) return `In ${theName(raw)}, ${t}.`;
   return `${name} ${t}.`;
 }
-const ORDER = ["over", "met", "fell", "formed", "war", "clean", "costly", "failed", "peace", "white", "ceded", "asks", "yield", "refuse", "bloc", "treaty", "broke", "pact", "tribute", "gave", "no", "plain"];
+const ORDER = ["over", "reckon", "fall", "met", "fell", "formed", "war", "clean", "costly", "failed", "peace", "white", "ceded", "asks", "yield", "refuse", "bloc", "treaty", "broke", "pact", "tribute", "gave", "built", "no", "plain"];
 
 /**
  * A turn as prose. g: the game (its seed and player); entry: the turn's log entry; geo: name(code), place(id).
@@ -104,6 +106,8 @@ export function gazette(g, entry, geo) {
   const items = [], span = spanWord(entry.from, entry.to);
   let war = null;
   const said = new Set(); // what a treaty means is said once a gazette
+  // a rival's temper (story rules 14) says why it moved, after the line: "It wants back land that was once its own."
+  const motive = (x, c) => { const m = x.temper && c !== me ? motiveSentence(g, x.temper) : ""; if (m) items[items.length - 1].text += ` ${m}`; return null; };
   rec.forEach((x, i) => {
     const [kind, a, b, n] = x.fact || [], who = x.country, mine = who === me || a === me || b === me || x.asks?.[1] === me;
     const add = (key, v, home = mine) => items.push({ key, home, v: { me: name(me), ...v }, text: fill(key, { me: name(me), ...v }, i) });
@@ -114,6 +118,8 @@ export function gazette(g, entry, geo) {
     if (x.court) return items.push({ key: "court", home: true, v: { me: name(me), who: x.court[1], seat: x.court[2], age: x.court[3], how: x.court[0] }, text: fill(x.court[0], { who: x.court[1], seat: x.court[2], age: x.court[3] }, i) });
     // lives beyond the council (people.js livesBeyond, story rules 13): a death or a leaving with no court tag, told plainly
     if ((kind === "died" || kind === "retired") && !x.court) { const age = (String(x.text || "").match(/aged (\d+)/) || [])[1], how = kind === "died" ? "has died" : / leaves office/.test(x.text || "") ? "leaves office" : "retires"; return items.push({ key: "plain", home: mine, text: `${a}${b ? `, ${b},` : ""} ${how}${age ? `, aged ${age}` : ""}.` }); }
+    // story rules 14: a project begun, finished or stopped, the year's sum and rank, an ambition held, the age, a fall
+    { const t = tagSentence(g, geo, x, me); if (t) return t.text ? items.push({ key: t.key, home: t.home, v: { me: name(me), a: name(who || me), p: x.build?.id ? place(x.build.id) : "" }, text: t.text }) : null; }
     if (x.met) return add("met", { k: (x.text.match(/"([^"]+)"/) || [])[1] || "its goal" }, true);
     if (x.press === "incident") return add("incident", { a: name(who), p: place(x.at) }, true);
     if (x.press === "unrest") { const why = x.gauge?.[0]?.[3] || "a hard season"; return add("unrest", { why, cwhy: cap(why) }, true); }
@@ -133,10 +139,10 @@ export function gazette(g, entry, geo) {
     if (!x.ok && kind === "no") return add("no", { a: name(a), b: name(b), k: treatyName(n) });
     if (!x.ok && x.verb === "PEACE" && /, which refuses/.test(x.text)) return add("nopeace", { a: name(who), b: (x.text.match(/^[^:]+: asks (.+?) for peace/) || [])[1] || "its enemy" });
     if (!x.ok) { const t = bare(x.text.replace(/^[^:]+: /, "")); return mine && who === me && x.verb ? items.push({ key: "plain", home: true, text: `An order was not carried out: ${/^(already|is|has|cannot|may not|must) /.test(t) ? `${theName(name(me))} ${t}` : t}.` }) : null; }
-    if (x.asks) return add("asks", { a: name(x.asks[0]), b: name(x.asks[1]), p: place(x.asks[2]), d: wordDate(x.asks[3]) });
+    if (x.asks) { add("asks", { a: name(x.asks[0]), b: name(x.asks[1]), p: place(x.asks[2]), d: wordDate(x.asks[3]) }); return motive(x, x.asks[0]); }
     if (x.crisis) return add(x.crisis[0], { a: name(x.crisis[1]), b: name(x.crisis[2]), p: place(x.land) });
     if (x.check && x.verb === "ATTACK") return add(x.check.band, { a: name(who), b: name(b), p: place(x.at) });
-    if (kind === "war" && x.verb === "WAR") { const text = fill("war", { a: name(a), b: name(b) }, i); war = { by: a, on: name(b), who: [], base: text, item: { key: "war", home: mine, v: { me: name(me), a: name(a), b: name(b) }, text } }; return items.push(war.item); }
+    if (kind === "war" && x.verb === "WAR") { const text = fill("war", { a: name(a), b: name(b) }, i) + (x.temper && a !== me && motiveSentence(g, x.temper) ? ` ${motiveSentence(g, x.temper)}` : ""); war = { by: a, on: name(b), who: [], base: text, item: { key: "war", home: mine, v: { me: name(me), a: name(a), b: name(b) }, text } }; return items.push(war.item); }
     if (kind === "war") {
       // those who join a war just declared read as one sentence with it
       if (war?.by !== b) { war = { by: b, on: "", who: [], base: "", item: { key: "war", home: false, v: { me: name(me), a: name(a), b: name(b) }, text: "" } }; items.push(war.item); }

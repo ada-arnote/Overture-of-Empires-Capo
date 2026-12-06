@@ -15,6 +15,7 @@ import { monthsApart, relOf } from "./relations.js";
 import { warsOf } from "./worldrules.js";
 import { treatyName } from "./relations.js";
 import { byTier, inEra, voiceOf } from "./voice.js";
+import { fallHead, projectPhrase, rankSentence, yearSentence } from "./buildwords.js";
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
@@ -22,12 +23,14 @@ const fillIn = (t, v) => cap(fillProse(t, v, ["me", "a", "b"]));
 
 // a headline for the gravest thing told, by its kind; the first kind found in this order leads
 const HEAD = [
-  ["over", ["The end of {me}"]], ["met", ["{me} reaches its goal", "Done: {me} has what it wanted"]], ["fell", ["{a} is gone from the map"]],
+  ["over", ["The end of {me}"]], ["reckon", ["The age ends", "The reckoning of the age"]], ["fall", ["{fall}"]], ["met", ["{me} reaches its goal", "Done: {me} has what it wanted"]], ["fell", ["{a} is gone from the map"]],
   ["war", ["War: {a} against {b}", "{a} goes to war with {b}"]], ["clean", ["{p} falls to {a}", "{a} takes {p}"]], ["costly", ["{p} taken, at a price"]], ["failed", ["{a} thrown back at {p}", "{p} holds"]],
   ["peace", ["Peace between {a} and {b}"]], ["white", ["The guns fall silent"]], ["ceded", ["{b} gives up land to {a}", "By the peace, {a} gains"]], ["formed", ["A new country: {a}"]],
   ["asks", ["{a} demands {p}"]], ["yield", ["{b} gives up {p}"]], ["refuse", ["{b} will not yield {p}"]], ["incident", ["Shots on the border at {p}"]],
   ["call", ["{a} calls {me} to arms"]], ["bloc", ["Neighbours band together"]], ["answer", ["{title}: the answer"]], ["court", ["Changes at court", "News from the court"]],
   ["card", ["{title}"]], ["unrest", ["Trouble at home"]], ["treaty", ["{a} and {b} sign"]], ["broke", ["{a} breaks with {b}"]], ["offer", ["An offer from {a}"]], ["due", ["{a} wants tribute"]],
+  // story rules 14: building at home, and the year's place among nations
+  ["built", ["Built in {me}", "{me} builds"]], ["lean", ["The world watches {me}"]], ["rank", ["Where {me} stands"]],
 ];
 const QUIET = ["A quiet {span} in {me}", "All quiet in {home}", "{me} at rest"];
 const STATE = ["For now {me} is {s}, its treasury {t}, its mandate {m}.", "The country stands {s}, with a treasury {t} and a mandate {m}.", "By the latest count {me} is {s}; the treasury is {t}, and the mandate {m}."];
@@ -40,7 +43,7 @@ const BRIEF = {
 const MARKET = [["Merchants in {home} complain that nobody is buying.", "Shops in {home} are short of goods and long on excuses.", "Pawnshops in {home} do a steady trade."], ["Prices hold steady in {home}.", "Trade in {home} is neither good nor bad.", "The shops of {home} report an ordinary month."], ["The markets of {home} are busy, and the shopkeepers cheerful.", "Money is easy in {home}, and the cafés are full.", "New shopfronts open along the main street of {home}."]];
 // the same in a world's own age (voice.js): "old" is a world of criers and taverns (ancient, medieval, invented and
 // undated), "early" one of broadsheets and coffee houses before the railway; a set with no early telling reads "new"
-const HEAD_OLD = { white: ["The fighting stops", "Swords are sheathed"] };
+const HEAD_OLD = { white: ["The fighting stops", "Swords are sheathed"], reckon: ["The age is ended", "The reckoning of the age"], lean: ["The courts watch {me}"] };
 const BRIEF_EARLY = {
   spring: BRIEF.spring, autumn: ["The markets fill with the last of the fruit.", "The first frosts come early to the hills.", "The colleges of {home} open their doors for the new year.", "Fog lies on the river at {home} until noon."],
   summer: ["The heat empties the counting houses of {home} by noon.", "The harvest is being brought in.", "The squares of {home} are full late into the evening.", "Coaches leave {home} for the coast every morning."],
@@ -92,7 +95,12 @@ const ED_OLD = {
   },
   idle: [["The crown waits and watches, cry the heralds: patience is a virtue.", "No rash moves this {span}, and the criers call it wise."], ["Another {span} of drift, they say in the taverns. Does the crown do anything at all?", "Questions went unanswered this {span}, the songs go, and the crown hopes nobody noticed."], ["A {span} without surprises suits the market.", "Merchants like a quiet crown, and this {span} they had one."], ["{me} keeps its head down, the envoys write, and its neighbours wonder what it plans.", "{me} is quiet this {span}. Too quiet, some say abroad."]],
 };
-const TOPIC = ["war", "won", "lost", "peace", "treaty", "after", "card", "idle"];
+const TOPIC = ["fall", "war", "won", "lost", "peace", "treaty", "after", "card", "build", "idle"];
+// story rules 14: the four papers on a government's fall, and on a project begun ({w} the project)
+ED.fall = [["The government has fallen. This paper served it, and will serve the next as loyally.", "A sad day: the government falls. The country goes on."], ["At last: the government has fallen. It was rejected long before it went.", "The government is gone, and few will miss it."], ["The government falls. The markets want only to know who pays the bills now.", "A fall, a new council and a year's income lost. Merchants count the cost."], ["The government of {me} has fallen. Its neighbours wonder what comes next.", "Abroad, the fall of the government of {me} is read as a sign of weakness."]];
+ED.build = [["Work begins on {w}. The government builds for the years ahead.", "This paper welcomes {w}: money spent where it lasts."], ["{w}, they say. Who will pay, and who will profit?", "The government spends on {w} while the price of bread climbs."], ["{w} will pay for itself in time, if it is finished. Merchants are watching.", "Contractors are cheered by {w}. The treasury less so."], ["{me} begins {w}. Its neighbours take note.", "Abroad, the news of {w} in {me} is read with interest."]];
+ED_OLD.fall = [["The council is cast down, the criers call, and the realm goes on.", "The heralds cry that a new council sits, and bid all keep the peace."], ["The council is gone at last, they say in the taverns, and few will weep for it.", "In the taverns they drink to the fall of the council."], ["A fall, a new council and a year's rents lost, the merchants grumble.", "The guild asks who will pay the realm's debts now."], ["Abroad they say the council of {me} has fallen, and wonder what comes next.", "The envoys write home that the fall of the council shows {me} divided."]];
+ED_OLD.build = [["Work begins on {w}, cry the heralds: the crown builds for the years ahead.", "The criers call {w} a gift to the realm."], ["{w}, they say in the taverns. Who will pay, and who will profit?", "The crown spends on {w} while bread grows dear, the songs go."], ["{w} will pay in time, if it is finished, the merchants say.", "The guild is glad of {w}; the purse less so."], ["{me} begins {w}, travellers say, and its neighbours take note.", "The envoys write home of {w} in {me}."]];
 
 /** What the player did this turn that a paper would write about: [topic, values], the gravest first. */
 function doneBy(g, entry, geo) {
@@ -104,6 +112,8 @@ function doneBy(g, entry, geo) {
     if (t === "treaty") { const x = rec.find((r) => r.fact?.[0] === "treaty" && r.fact.slice(1, 3).includes(me)); if (x) return [t, { b: name(x.fact[1] === me ? x.fact[2] : x.fact[1]) }]; }
     if (t === "after" && entry.after && cardOf(entry.after.id)) { const a = entry.after, c = cardOf(a.id); if (c.choices[a.k] && ED.after[a.v]) return [t, { title: c.short, choice: fillCard(fullOf(c, a.k, a.x), a.x, geo, g), v: a.v }]; }
     if (t === "card") { const x = rec.find((r) => r.event?.how === "done"); const c = x && cardOf(x.event.id); if (c) return [t, { title: c.short, choice: fillCard(fullOf(c, x.event.k, x.event.x), x.event.x, geo, g) }]; }
+    if (t === "fall" && rec.some((r) => r.fall && (r.country || me) === me)) return [t, {}];
+    if (t === "build") { const x = rec.find((r) => r.build?.how === "begin" && (r.country || me) === me); if (x) return [t, { w: projectPhrase(g, geo, x.build) }]; }
   }
   return ["idle", {}];
 }
@@ -117,8 +127,8 @@ export function frontPage(g, entry, geo) {
   const z = gazette(g, entry, geo), me = g.player, nm = geo.name(me), draw = (set, label) => set[hash32(g.seed, `front:${entry.turn}:${entry.branch || 0}:${label}`) % set.length], voice = voiceOf(g), old = voice.tier === "old";
   const home = townName(geo, geo.home?.(me), me) || nm, v0 = { me: nm, home, span: z.span };
   const items = z.items || [], mine = items.filter((x) => x.home), far = items.filter((x) => !x.home);
-  const top = HEAD.map(([k, set]) => [k, set, items.find((x) => x.key === k && (x.home || !["treaty", "broke", "offer"].includes(k)))]).find(([, , x]) => x);
-  const vals = (x) => ({ ...v0, ...(x?.v || {}), ...(x?.v?.id && cardOf(x.v.id) ? { title: titleOf(g, entry, geo, x) } : {}) });
+  const top = HEAD.map(([k, set]) => [k, set, items.find((x) => x.key === k && (x.home || !["treaty", "broke", "offer", "built", "lean", "rank", "fall"].includes(k)))]).find(([, , x]) => x);
+  const fallen = (entry.receipt || []).find((r) => r.fall), vals = (x) => ({ ...v0, ...(fallen ? { fall: fallHead(g, fallen.fall.mode) } : {}), ...(x?.v || {}), ...(x?.v?.id && cardOf(x.v.id) ? { title: titleOf(g, entry, geo, x) } : {}) });
   const headline = top ? fillIn(draw((old && HEAD_OLD[top[0]]) || top[1], `head:${top[0]}`), vals(top[2])) : fillIn(draw(QUIET, "quiet"), v0);
   const s = gaugeOf(g, me, "s"), t = gaugeOf(g, me, "t"), m = gaugeOf(g, me, "m");
   const stories = [], lead = top?.[2], aside = ["card", "answer", "court"];
@@ -211,6 +221,9 @@ const YEAR = {
   ink: ["It signed {deals}.", "Its envoys came home with {deals}."],
   cards: ["It faced {n}{among} {titles}.", "The year brought {n}{among} {titles}."],
   court: ["At court, {court}.", "In the council, {court}."],
+  // story rules 14: what it built, and its government's fall
+  built: ["It finished {built}.", "Its builders finished {built}."],
+  fall: ["Its government fell.", "Its government did not survive the year."],
   end: ["It ends the year {s}, its treasury {t}, its mandate {m}.", "As the year closed it stood {s}, with a treasury {t} and a mandate {m}."],
 };
 const count = (n, one) => (n ? `${["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] || n} ${one}${n > 1 ? "s" : ""}` : "none");
@@ -238,8 +251,13 @@ export function noteYear(g, entry, geo) {
   const cards = rec.filter((r) => r.event?.how === "done").map((r) => cardOf(r.event.id)?.short).filter(Boolean);
   const court = rec.filter((r) => r.court).map((r) => `${r.court[1]} ${r.court[0] === "died" ? "died" : "retired"}`);
   const v = { y: String(y), me: nm, foes: list(foes), won: count(won, "province"), lost: count(lost, "province"), held: count(held, "province"), deals: list(deals), n: count(cards.length, "hard choice"), among: cards.length > 3 ? ", among them" : ":", titles: list(cards.slice(0, 3)), court: list(court), s: gaugeWord("s", gaugeOf(g, me, "s")), t: gaugeWord("t", gaugeOf(g, me, "t")), m: gaugeWord("m", gaugeOf(g, me, "m")) };
-  const parts = [draw("open"), foes.length ? draw("war") : draw("peace"), ...(won || lost ? [draw("land")] : []), ...(held ? [draw("held")] : []), ...(deals.length ? [draw("ink")] : []), ...(cards.length ? [draw("cards")] : []), ...(court.length ? [draw("court")] : []), draw("end")];
-  const text = inEra(voiceOf(g), parts.map((p) => fillIn(p, v)).join(" "));
+  // story rules 14 (buildwords.js): projects finished, the year's sum, its rank among nations and a fall
+  const mineX = (r) => (r.country || me) === me, built = rec.filter((r) => r.build?.how === "done" && mineX(r)).map((r) => projectPhrase(g, geo, r.build));
+  const sum = rec.filter((r) => r.year && mineX(r)).at(-1), stand = rec.filter((r) => r.standing).at(-1), fell = rec.some((r) => r.fall && mineX(r));
+  v.built = list([...new Set(built)]);
+  const after = [sum ? yearSentence(g, geo, me, sum.year) : "", stand ? rankSentence(g, geo, me, stand.standing, stand.standing.was ?? null) : ""].filter(Boolean);
+  const parts = [draw("open"), foes.length ? draw("war") : draw("peace"), ...(won || lost ? [draw("land")] : []), ...(held ? [draw("held")] : []), ...(deals.length ? [draw("ink")] : []), ...(built.length ? [draw("built")] : []), ...(cards.length ? [draw("cards")] : []), ...(court.length ? [draw("court")] : []), ...(fell ? [draw("fall")] : []), draw("end")];
+  const text = inEra(voiceOf(g), [...parts.map((p) => fillIn(p, v)), ...after].join(" "));
   entry.annal = text;
   g.annals = [...(g.annals || []).filter((a) => a.y !== y), { y, text }].slice(-40);
   return text;
