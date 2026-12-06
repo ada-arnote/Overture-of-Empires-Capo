@@ -3,6 +3,7 @@
 // its rule sets and expansions at a glance, your record in it, and Continue, New game and Lesson. Early games say so.
 // Only the project's own screenshots are shown (site/shots/, made by tools/shots.mjs); a game with none gets a plain plate with its name.
 // Each page is a tree of [tag, attributes, ...children] that home.js builds into elements, so text is never markup.
+import { iconTree } from "./gameicons.js";
 
 /** What each page says, by page key. rules and extras are the names the game's own setup uses. */
 export const ABOUT = {
@@ -79,7 +80,8 @@ export function recordWords(plays, key) {
 
 /**
  * The page for one game. g: { key, name, kind?, shot?, alt?, shots?, early? }. o: { now (its game in progress, from home.js going),
- * save (its newest save, from home.js where), plays (the play record), pageOf(key) }.
+ * save (its newest save, from home.js where), plays (the play record), pageOf(key), icon (its icon, site/gameicons.js iconOf,
+ * shown beside its kind once imported) }.
  */
 export function gamePage(g, o = {}) {
   const a = ABOUT[g.key] || { pitch: g.says || "", how: [], players: "", rules: [], extras: [], lesson: false };
@@ -105,7 +107,7 @@ export function gamePage(g, o = {}) {
     strip,
     h("div", { class: "gp-main" },
       h("div", { class: "gp-text" },
-        h("p", { class: "kind" }, g.kind || a.kind || "A game", g.early ? h("span", { class: "gp-early" }, "Early") : null),
+        h("p", { class: "kind" }, o.icon ? iconTree(o.icon, "", "gp-icon") : null, g.kind || a.kind || "A game", g.early ? h("span", { class: "gp-early" }, "Early") : null),
         h("p", { class: "gp-pitch" }, a.pitch),
         g.early ? h("p", { class: "gp-note" }, "This game is early. You can play it to the end, but its rules and looks may still change.") : null,
         h("h3", {}, "How it plays"),

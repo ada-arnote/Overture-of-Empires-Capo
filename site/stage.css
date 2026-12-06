@@ -33,6 +33,7 @@
 .now-body:has(> .now-pic:empty) { grid-template-columns: minmax(0, 1fr) }
 .now-pic:empty { display: none }
 .now-pic img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: calc(var(--l-r) / 2) }
+.now-pic .g-icon { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; background: var(--l-raised); border-radius: calc(var(--l-r) / 2) } /* a game's icon (ruling 187) is shown whole */
 .now-words { display: grid; gap: var(--l-s1); min-width: 0 }
 .now-words p, .now-acts { margin: 0 }
 .now-game { font: 700 var(--l-t4)/1.2 var(--l-fd); overflow-wrap: anywhere }

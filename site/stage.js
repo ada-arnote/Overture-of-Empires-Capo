@@ -100,14 +100,21 @@ export function createStage(doc, o = {}) {
     $("now-pause").hidden = !w.pause;
     $("now-pause").textContent = w.pause || "Pause";
     for (const b of ["now-back", "now-close"]) { let v = $(b).querySelector(".vh"); if (!v) { v = doc.createElement("span"); v.className = "vh"; $(b).append(v); } v.textContent = `: ${n}`; }
-    const pic = o.shotOf?.(game), box = $("now-pic");
-    if (pic && (box.dataset.key !== game || box.firstElementChild?.getAttribute("src") !== pic.src)) { // a new map, a new picture
-      const img = doc.createElement("img");
-      for (const k of ["src", "width", "height"]) img.setAttribute(k, pic[k]);
-      img.setAttribute("alt", ""); img.setAttribute("decoding", "async");
+    const pic = o.shotOf?.(game), box = $("now-pic"), src = pic?.icon ? `icon:${pic.icon.g}` : pic?.src;
+    if (pic && (box.dataset.key !== game || box.dataset.src !== src)) { // a new map, a new picture
+      let img;
+      if (pic.icon) { // a game's icon (site/gameicons.js): its layers, painted by site/gameicons.css
+        img = doc.createElement("span");
+        img.className = "g-icon"; img.dataset.g = pic.icon.g; img.setAttribute("aria-hidden", "true");
+        for (const n of pic.icon.layers) { const i = doc.createElement("i"); i.className = `g-l${n}`; img.append(i); }
+      } else {
+        img = doc.createElement("img");
+        for (const k of ["src", "width", "height"]) img.setAttribute(k, pic[k]);
+        img.setAttribute("alt", ""); img.setAttribute("decoding", "async");
+      }
       box.replaceChildren(img);
-      box.dataset.key = game;
-    } else if (!pic) { box.replaceChildren(); delete box.dataset.key; }
+      box.dataset.key = game; box.dataset.src = src;
+    } else if (!pic) { box.replaceChildren(); delete box.dataset.key; delete box.dataset.src; }
     if (frame) frame.title = `Now playing: ${n}`;
   }
 

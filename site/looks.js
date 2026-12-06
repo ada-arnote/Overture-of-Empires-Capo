@@ -2,7 +2,7 @@
 // The launcher's looks (docs/plans/launcher-ui.md sections 3 to 5, ruling 164; docs/plans/launcher-themes.md, ruling 167):
 // five themes and the sixteen Classic looks, each with a light and a dark set and a Dim tone worked out from the dark,
 // eleven named colours, a row of ready accents per look and tone, presets, the contrast check and its fix, the theme file,
-// the record (version 2: density, corners, text size, side panel) and its mend, three "My theme" slots, and the settings
+// the record (version 2: density, corners, text size, side panel, game icons) and its mend, three "My theme" slots, and the settings
 // records kept through the bridge (prefs.get and prefs.set). A look changes the launcher only, never a
 // game's pages, a save, a link or a replay. The website keeps its one look: startLook does nothing where there is no prefs.
 // Nothing here touches the page when imported, so the gate (tools/check.mjs) and the tests read it as plain data.
@@ -282,9 +282,11 @@ export const RADII = Object.freeze(["look", "square", "slight", "soft", "round"]
 export const RADIUS_PX = Object.freeze({ square: 0, slight: 4, soft: 8, round: 14 });
 export const SCALES = Object.freeze([100, 110, 125, 150]);
 export const PANELS = Object.freeze(["show", "hide"]);
+/** The two drawings of each game's icon (site/gameicons.js SETS): emblems by default, or line art. */
+export const ICON_SETS = Object.freeze(["emblem", "line"]);
 const LAYOUT_KEYS = LAYOUTS.map((l) => l[0]);
 /** The fields a version 1 record is read with (plan 5.4). */
-const V2 = Object.freeze({ density: "cozy", radius: "look", scale: 100, panel: "show" });
+const V2 = Object.freeze({ density: "cozy", radius: "look", scale: 100, panel: "show", icons: "emblem" });
 /** The default (ruling 167.3): Muster Hall dark, Hall and Rooms, cozy, the theme's corners, 100 per cent. */
 export function defaultRecord() {
   const L = lookOf(DEFAULT_LOOK);
@@ -329,6 +331,7 @@ export function normalise(d) {
     layout: pick("layout", LAYOUT_KEYS, "hall"), ground: pick("ground", GROUNDS, "dark"),
     highContrast: own(d, "highContrast") === true, motion: pick("motion", MOTIONS, "system"),
     density: pick("density", DENSITIES, V2.density), radius: pick("radius", RADII, V2.radius), scale: pick("scale", SCALES, V2.scale), panel: pick("panel", PANELS, V2.panel),
+    icons: pick("icons", ICON_SETS, V2.icons),
     tokens: Object.fromEntries(TOKENS.map((k) => [k, own(tk, k).toLowerCase()])),
   } };
 }
@@ -343,7 +346,7 @@ export function mend(raw, prev = null) {
   if (b.ok) return { record: b.record, how: "prev" };
   const base = own(raw, "base"), L = lookOf(typeof base === "string" ? base : DEFAULT_LOOK);
   const words = normalise({ ...(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}), format: "overture-look", version: VERSION, tokens: L[L.home] });
-  const r = presetRecord(L.key, null, words.ok ? { layout: words.record.layout, motion: words.record.motion, highContrast: words.record.highContrast, density: words.record.density, radius: words.record.radius, scale: words.record.scale, panel: words.record.panel } : {});
+  const r = presetRecord(L.key, null, words.ok ? { layout: words.record.layout, motion: words.record.motion, highContrast: words.record.highContrast, density: words.record.density, radius: words.record.radius, scale: words.record.scale, panel: words.record.panel, icons: words.record.icons } : {});
   return { record: r, how: "own" };
 }
 /** The cap on a theme file. */
@@ -388,12 +391,25 @@ export function resolve(record, sys = {}) {
   if (hc) tokens = fixAll(tokens, { hc: true });
   // compact never applies on a touch screen (ruling 167.7)
   return { record: r, look: L, ground, tokens, hc, reduced: r.motion === "reduced" || !!sys.less, forced: !!sys.forced,
-    density: sys.coarse ? "cozy" : r.density, radius: r.radius, scale: r.scale, panel: r.panel };
+    density: sys.coarse ? "cozy" : r.density, radius: r.radius, scale: r.scale, panel: r.panel, icons: r.icons };
+}
+/**
+ * The colours the four key layers of a game's icon are painted in (ruling 187; site/gameicons.css), from a theme's tokens:
+ * { ic1, ic2, ic3, ic4 }. Each icon is drawn in four key colours, black for layer 1, blue for layer 2, red for layer 3 and
+ * green for layer 4, and each layer takes the token here: ink, accent, focus and success, so every icon follows the theme
+ * and stays readable on it wherever its ink and accent are. properties() sets them as --ic1 to --ic4; forced colours draw
+ * every layer in CanvasText instead.
+ */
+export function iconTones(t) {
+  // The focal layer takes focus, not danger: every look designs its focus as the accent's counter-colour (teal against
+  // gold in Muster Hall, coral against blue in Plate) and checks it at 3 to 1 on all three grounds, while danger would
+  // paint each icon's focal shape in the theme's error tone. The small accent keeps success, a soft green in every look.
+  return { ic1: t.ink, ic2: t.accent, ic3: t.focus, ic4: t.success };
 }
 const VAR = (k) => "--" + k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
 /** The custom properties a look sets: the eleven, the front page's names they map to (site/front.css), the type, the shape,
  *  and the player's corners (--r) and text size (--scale, a number, and the root's font-size, a percentage, which the
- *  launcher's rem type scale follows). Density and the side panel are words on the root (applyLook). */
+ *  launcher's rem type scale follows). Density, the side panel and the icon set are words on the root (applyLook). The four icon layers take iconTones. */
 export function properties(r) {
   const t = r.tokens, L = r.look, out = {};
   if (!r.forced) {
@@ -402,6 +418,8 @@ export function properties(r) {
     Object.assign(out, { "--bg": t.surface, "--deep": t.ground, "--soft": t.muted, "--brass": t.accent, "--brass-ink": t.accentInk, "--halo": t.ground,
       "--brass-2": `color-mix(in srgb, ${t.accent} 72%, ${t.ink})`, "--raised-2": `color-mix(in srgb, ${t.raised} 85%, ${t.ink})`,
       "--line-2": `color-mix(in srgb, ${t.muted} 55%, ${t.line})`, "--glow": `color-mix(in srgb, ${t.accent} 12%, transparent)`, "--chart": `color-mix(in srgb, ${t.ink} 5%, transparent)` });
+    // the game icons' four layers (site/gameicons.css)
+    for (const [k, v] of Object.entries(iconTones(t))) out[`--${k}`] = v;
   }
   const hc = r.hc;
   Object.assign(out, { "--display": L.fd, "--text": L.ft, "--ui": L.fu, "--fd": L.fd, "--ft": L.ft, "--fu": L.fu,
@@ -423,7 +441,7 @@ export function applyLook(record, root = globalThis.document?.documentElement, s
   SET.set(root, new Set(Object.keys(props)));
   root.style.setProperty("color-scheme", r.ground === "light" ? "light" : "dark");
   Object.assign(root.dataset, { look: r.look.key, layout: r.record.layout, ground: r.ground, contrast: r.hc ? "more" : "normal", motion: r.reduced ? "reduced" : "full",
-    density: r.density, radius: r.radius, panel: r.panel });
+    density: r.density, radius: r.radius, panel: r.panel, icons: r.icons });
   return r;
 }
 

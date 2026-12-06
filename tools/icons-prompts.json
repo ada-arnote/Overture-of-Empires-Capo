@@ -1,0 +1,51 @@
+{
+  "about": "One prompt per game for tools/icons-gemini.mjs (ruling 187). Each prompt is the house style followed by the game's own picture. Games are described by their genre and by the recognisable pieces of the kind of game that inspired them, never by any game's name, logo, art or trade dress, and never by our own working names. Keys are the launcher's game keys (site/home.js).",
+  "style": "A simple flat game icon in one consistent house style: bold, clean vector shapes with a thick dark-brown outline, a small palette of warm muted colours (parchment cream, walnut brown, brass gold, brick red, sea teal, leaf green), soft flat shading at most, no gradients or photo texture. One clear subject, centred, filling about 80 percent of a square canvas, on a plain flat solid off-white background with no border or frame. It must read at a glance at 32 pixels and still look crafted at 256 pixels: few large shapes, no fine detail. Absolutely no text, letters, numbers, words, logos, signatures or watermarks anywhere in the image.",
+  "games": {
+    "banners": {
+      "inspired": "Risk (generic world-conquest board game)",
+      "prompt": "A world-conquest board game icon: a rounded flat world map of a few chunky continents in different player colours, with two or three small toy soldier pieces standing on the land and a single six-sided die with pips beside them."
+    },
+    "glass": {
+      "inspired": "Catan (generic settle-and-trade hex game)",
+      "prompt": "A settle-and-trade board game icon: a cluster of seven flat hexagon land tiles (golden wheat field, red clay, green pasture, grey stone, dark forest) with a small wooden house on a corner where hexes meet and a short wooden road along one edge. No numbers on the tiles."
+    },
+    "fable": {
+      "inspired": "Slay (generic hex island strategy game)",
+      "prompt": "A hex island strategy game icon: a small island made of flat green hexagon tiles surrounded by teal sea, split into two coloured territories, with one little peasant figure holding a spear standing on a hex and a single round tree on another."
+    },
+    "inch": {
+      "inspired": "Territorial.io and OpenFront.io (generic real-time pixel land-grab games)",
+      "prompt": "A real-time land-grab game icon: a square patch of map made of small square pixels, where three bright ink-coloured territories (red, blue, yellow) spread outward from their centres with jagged pixel borders pressing into each other, a few empty pale pixels still between them."
+    },
+    "margins": {
+      "inspired": "Diplomacy (generic negotiation and simultaneous-orders game)",
+      "prompt": "A negotiation strategy game icon: two hands shaking above a small flat map of a few provinces, with a couple of small arrow-shaped order tokens on the map pointing from one province to another."
+    },
+    "tile": {
+      "inspired": "Carcassonne (generic tile-laying landscape game)",
+      "prompt": "A tile-laying landscape game icon: one square land tile seen from above, with a sandy road curving across green meadow and a small walled town with brown roofs in one corner, and a single small round-headed wooden pawn figure standing on the road."
+    },
+    "stacking": {
+      "inspired": "the family of stacking chess-like games (no franchise named)",
+      "prompt": "An abstract stacking strategy game icon: a few squares of a plain checkered board seen at a slight angle, with a tower of three round flat stones stacked on one square, alternating two colours (deep blue and brass gold), and one single stone on a neighbouring square."
+    },
+    "garden": {
+      "inspired": "the family of garden-harmony tile games (no franchise named)",
+      "prompt": "A calm garden tile game icon: a ring of round flat tiles, each painted with a simple flower (a daisy, a rose, a clover, a bluebell), arranged around a small round pond in the middle, linked by thin curved green stems."
+    },
+    "game": {
+      "inspired": "the studio's own Ancient Kingdom round shield (reference image)",
+      "reference": "A:/Projects/Ancient Kingdom/AK Logos/2d4ded10-2278-4a6f-ae20-451c2cdb7199.png",
+      "prompt": "Redraw the round shield in the reference image as a flat emblem in the house style: the same round shape, the same hammered bronze rim, the same crimson leather face, the same large central boss and the same eight studs in a ring. Keep its colours and proportions; simplify the texture to flat shapes. Ignore any caption or lettering in the reference image."
+    },
+    "coda": {
+      "inspired": "the studio's own Ancient Kingdom round shield (the same logo as Capo for now)",
+      "same": "game"
+    },
+    "world": {
+      "inspired": "a world province map (the map Capo is played on)",
+      "prompt": "A world map game icon: a globe seen from the side with chunky continents divided into many small coloured provinces by thin dark borders, oceans in teal, with one small round location pin on a province."
+    }
+  }
+}

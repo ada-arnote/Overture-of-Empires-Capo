@@ -201,7 +201,7 @@ test("building from one accent always passes, keeps the accent's hue, and puts b
 });
 
 test("the default record is Muster Hall dark, Hall and Rooms, cozy, the theme's corners, 100 per cent (ruling 167.3)", () => {
-  assert.deepEqual(defaultRecord(), { format: "overture-look", version: 2, name: "Muster Hall", base: "muster", layout: "hall", ground: "dark", highContrast: false, motion: "system", density: "cozy", radius: "look", scale: 100, panel: "show", tokens: { ...L.lookOf("muster").dark } });
+  assert.deepEqual(defaultRecord(), { format: "overture-look", version: 2, name: "Muster Hall", base: "muster", layout: "hall", ground: "dark", highContrast: false, motion: "system", density: "cozy", radius: "look", scale: 100, panel: "show", icons: "emblem", tokens: { ...L.lookOf("muster").dark } });
   assert.notEqual(defaultRecord().tokens, defaultRecord().tokens, "a fresh copy each time");
   assert.deepEqual(L.warTent(), { ...defaultRecord(), name: "War Tent", base: "tent", layout: "split", tokens: { ...LOOKS[0].dark } }, "Go back to War Tent: War Tent with Split Desk");
   assert.deepEqual(L.LAYOUTS.slice(5).map((l) => l[0]), ["hall", "grid", "pins"]);
@@ -211,7 +211,7 @@ test("record version 2: version 1 reads with the defaults, wrong words take thei
   const v1 = { format: "overture-look", version: 1, name: "Mine", base: "seal", layout: "rail", ground: "light", highContrast: true, motion: "reduced", tokens: { ...L.lookOf("seal").light } };
   const n = L.normalise(v1);
   assert.equal(n.ok, true);
-  assert.deepEqual(n.record, { ...v1, version: 2, density: "cozy", radius: "look", scale: 100, panel: "show", tokens: v1.tokens }, "a kept look is exactly what it was, read as version 2");
+  assert.deepEqual(n.record, { ...v1, version: 2, density: "cozy", radius: "look", scale: 100, panel: "show", icons: "emblem", tokens: v1.tokens }, "a kept look is exactly what it was, read as version 2");
   const v2 = { ...n.record, ground: "dim", density: "compact", radius: "soft", scale: 125, panel: "hide" };
   assert.deepEqual(L.normalise(v2).record, v2);
   const odd = L.normalise({ ...v2, density: "tight", radius: 3, scale: "150", panel: "left", ground: "dusk", layout: "orbit" }).record;
@@ -263,7 +263,7 @@ test("a theme file is data only: eleven hex colours and fixed words, 2 KB at mos
   assert.match(readTheme(big).why, /2 KB/);
   const odd = readTheme(JSON.stringify({ ...defaultRecord(), layout: "map", ground: "dusk", motion: "spin", base: "elsewhere", highContrast: "yes", css: "body{}", font: "x.woff2", tokens: { ...LOOKS[0].dark, ACCENT: "#000000", extra: "#ffffff" } }));
   assert.equal(odd.ok, true);
-  assert.deepEqual(Object.keys(odd.record), ["format", "version", "name", "base", "layout", "ground", "highContrast", "motion", "density", "radius", "scale", "panel", "tokens"]);
+  assert.deepEqual(Object.keys(odd.record), ["format", "version", "name", "base", "layout", "ground", "highContrast", "motion", "density", "radius", "scale", "panel", "icons", "tokens"]);
   assert.deepEqual(Object.keys(odd.record.tokens), [...TOKENS]);
   assert.equal(odd.record.layout, "hall", "an unknown layout is kept as Hall and Rooms");
   assert.equal(odd.record.ground, "dark");
@@ -298,7 +298,7 @@ test("applyLook sets the eleven, the front page's names, the type and the shape,
   assert.equal(p["--r"], "6px");
   assert.match(p["--display"], /Tent Roman/);
   assert.equal(p["--dur"], ".15s");
-  assert.deepEqual(root.dataset, { look: "tent", layout: "split", ground: "dark", contrast: "normal", motion: "full", density: "cozy", radius: "look", panel: "show" });
+  assert.deepEqual(root.dataset, { look: "tent", layout: "split", ground: "dark", contrast: "normal", motion: "full", density: "cozy", radius: "look", panel: "show", icons: "emblem" });
   assert.equal(p["--scale"], "1");
   assert.equal(p["font-size"], "100%");
   assert.equal(r.hc, false);
@@ -738,4 +738,53 @@ test("Settings, Layout: every group shows its name but the one the part's headin
   const hide = css.match(/^:is\(([^)]*)\) > legend \{ position: absolute/m)?.[1] || "";
   assert.ok(hide.includes("#lk-part-layout .lk-layouts"), "the layout list's legend repeats the part's heading");
   assert.doesNotMatch(hide, /#lk-part-layout \.lk-row\b/, "Density, Corners, Text size and Side panel keep their names");
+});
+
+test("game icons (ruling 187): emblems by default, line art kept, a version 1 record reads as emblems, and the four layers take the theme", async () => {
+  assert.deepEqual(L.ICON_SETS, ["emblem", "line"]);
+  const { SETS } = await import("../site/gameicons.js");
+  assert.deepEqual([...SETS], [...L.ICON_SETS], "the icons' sets are the record's words");
+  assert.equal(defaultRecord().icons, "emblem");
+  const v1 = { format: "overture-look", version: 1, name: "Mine", base: "seal", tokens: { ...L.lookOf("seal").light } };
+  assert.equal(L.normalise(v1).record.icons, "emblem", "a record from before reads as emblems");
+  const line = { ...defaultRecord(), icons: "line" };
+  assert.equal(L.normalise(line).record.icons, "line");
+  assert.equal(L.normalise({ ...line, icons: "photo" }).record.icons, "emblem", "a wrong word takes the default");
+  assert.equal(readTheme(writeTheme(line)).record.icons, "line", "kept in a theme file");
+  assert.equal(L.mend(line).record.icons, "line");
+  assert.equal(L.mend({ ...line, tokens: { ...line.tokens, ink: "red" } }).record.icons, "line", "kept by the mend's own step");
+  assert.equal(L.resolve(line).icons, "line");
+  assert.equal(L.resolve({ junk: 1 }).icons, "emblem");
+  // the tones: ink, accent, focus and success, as --ic1 to --ic4; none under forced colours
+  const t = L.lookOf("tent").dark;
+  assert.deepEqual(L.iconTones(t), { ic1: t.ink, ic2: t.accent, ic3: t.focus, ic4: t.success });
+  const p = L.properties(L.resolve(L.warTent()));
+  assert.deepEqual([p["--ic1"], p["--ic2"], p["--ic3"], p["--ic4"]], [t.ink, t.accent, t.focus, t.success]);
+  const forced = L.properties(L.resolve(L.warTent(), { forced: true }));
+  assert.equal(Object.keys(forced).some((k) => k.startsWith("--ic")), false);
+  const root = fakeRoot();
+  applyLook(line, root, {});
+  assert.equal(root.dataset.icons, "line");
+  assert.equal(root.props.get("--ic2"), line.tokens.accent);
+});
+
+test("Settings, Layout: Game icons picks emblems or line art, and a new theme or preset keeps it", async () => {
+  const doc = fakeDoc(), host = doc.createElement("div");
+  const view = settingsView(host, { record: defaultRecord(), shell: null, sys: {}, delay: 0 });
+  await new Promise((ok) => setTimeout(ok, 0));
+  const radios = (name) => all(host).filter((e) => e.tag === "input" && e.attrs.name === name);
+  const pick = async (name, v) => { const r = radios(name).find((x) => String(x.attrs.value) === String(v)); r.checked = true; await fire(r, "change"); };
+  const set = all(host).find((e) => e.tag === "fieldset" && e.kids.some((k) => k.tag === "legend" && k.textContent === "Game icons"));
+  assert.ok(set, "a Game icons fieldset");
+  assert.ok(all(byId(host, "lk-part-layout")).includes(set), "in the Layout part");
+  assert.deepEqual(all(set).filter((e) => e.tag === "label").map((l) => l.textContent), ["Emblems", "Line art"]);
+  assert.ok(all(set).some((e) => e.textContent === "Two drawings of each game's icon. Both take the theme's colours."));
+  assert.equal(radios("lk-icons").find((r) => r.checked).attrs.value, "emblem");
+  await pick("lk-icons", "line");
+  assert.equal(view.state().icons, "line");
+  await pick("lk-look", "gallery");
+  assert.equal(view.state().icons, "line", "a new theme keeps it");
+  await fire(buttons(host, all(host).filter((e) => e.attrs.class === "lk-btn lk-preset")[1].textContent)[0], "click");
+  assert.equal(view.state().icons, "line", "and a preset");
+  assert.equal(radios("lk-icons").find((r) => r.checked).attrs.value, "line");
 });

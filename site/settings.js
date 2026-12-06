@@ -2,7 +2,7 @@
 // Look and layout: the launcher's settings place (docs/plans/launcher-ui.md section 3.2, ruling 164; the themes plan,
 // docs/plans/launcher-themes.md sections 5 and 6, ruling 167). The player picks a theme (the five, then Classic, then three
 // My theme slots), a preset, a surface tone, an accent (the theme's own, a ready one, or any colour, with its contrast read
-// out and the nearest readable colour offered first), density, corners, text size, the side panel, or any of the eleven
+// out and the nearest readable colour offered first), density, corners, text size, the side panel, the game icons (emblems or line art), or any of the eleven
 // colours, sees every pair's contrast as they go, mends a failing pair
 // with one press, raises contrast, stills motion, picks a layout, and exports or imports a theme file. A failing theme may be
 // kept, with a standing warning (ruling 164.4). This place always draws in the Clear look, on the chosen ground, so the way
@@ -57,6 +57,7 @@ const DENSITY_CHOICES = [["cozy", "Cozy"], ["compact", "Compact"]];
 const RADIUS_CHOICES = [["look", "The theme's own"], ["square", "Square"], ["slight", "Slight"], ["soft", "Soft"], ["round", "Round"]];
 const SCALE_CHOICES = [[100, "100%"], [110, "110%"], [125, "125%"], [150, "150%"]];
 const PANEL_CHOICES = [["show", "Show"], ["hide", "Hide"]];
+const ICON_CHOICES = [["emblem", "Emblems"], ["line", "Line art"]];
 /** A slot's name: what the shell takes (desktop/prefs.js): letters, digits, spaces and simple punctuation, 40 at most. */
 const slotName = (s, i) => (String(s || "").replace(/[^\p{L}\p{M}\p{N} '’.,!?&()_-]/gu, "").trim().slice(0, 40) || `My theme ${i + 1}`);
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "look";
@@ -150,6 +151,10 @@ export function settingsView(host, opts = {}) {
   const scaleRadios = choiceRow(scaleSet, "lk-scale", SCALE_CHOICES, (k, n) => change({ ...rec, scale: k }, `Text size ${n}.`));
   const panelSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Side panel, At the table"));
   const panelRadios = choiceRow(panelSet, "lk-panel", PANEL_CHOICES, (k) => change({ ...rec, panel: k }, k === "show" ? "The side panel shows where the layout has one." : "The side panel is hidden."));
+  // the games' icons (ruling 187, site/gameicons.css): emblems or line art, both painted in the theme's colours
+  const iconSet = el(doc, "fieldset", { class: "lk-row" }, el(doc, "legend", {}, "Game icons"));
+  const iconRadios = choiceRow(iconSet, "lk-icons", ICON_CHOICES, (k, n) => change({ ...rec, icons: k }, `Game icons: ${n.toLowerCase()}.`));
+  iconSet.append(el(doc, "p", { class: "lk-note" }, "Two drawings of each game's icon. Both take the theme's colours."));
 
   // the ready accents, each a whole set already checked
   const accentSet = el(doc, "fieldset", { class: "lk-accents" }, el(doc, "legend", {}, "Accent"), el(doc, "p", { class: "lk-note" }, "The theme's own, a ready accent (each checked: every pair passes), or any colour. Picking one starts again from the theme's own colours."));
@@ -275,7 +280,7 @@ export function settingsView(host, opts = {}) {
   }
   const sections = [
     part("look", "Look", lookSet, slotSet, presetSet, groundSet),
-    part("layout", "Layout", layoutSet, densitySet, radiusSet, scaleSet, panelSet),
+    part("layout", "Layout", layoutSet, densitySet, radiusSet, scaleSet, panelSet, iconSet),
     part("colours", "Colours", accentSet, colourSet, el(doc, "section", { class: "lk-check", "aria-label": "Contrast" }, table, sum, fixAllBtn), files, el(doc, "p", {}, resetBtn)),
     part("words", "Words and look", skinSet),
     part("motion", "Sound and motion", access, ...(opts.sound ? [opts.sound] : [])),
@@ -316,7 +321,7 @@ export function settingsView(host, opts = {}) {
   }
   const lifted = (t) => (rec.highContrast ? fixAll(t, { hc: true }) : t);
   /** What a new theme or preset keeps from the record now: the layout and the player's own settings. */
-  const kept = () => ({ layout: rec.layout, motion: rec.motion, highContrast: rec.highContrast, density: rec.density, radius: rec.radius, scale: rec.scale, panel: rec.panel });
+  const kept = () => ({ layout: rec.layout, motion: rec.motion, highContrast: rec.highContrast, density: rec.density, radius: rec.radius, scale: rec.scale, panel: rec.panel, icons: rec.icons });
   function pickLook(key) {
     const g = groundNow(rec, sys), next = presetRecord(key, g, kept());
     next.ground = rec.ground;
@@ -332,7 +337,7 @@ export function settingsView(host, opts = {}) {
     change({ ...rec, ground: k, name: L.name, tokens: lifted({ ...tonesOf(L, g) }) }, `${TONE_CHOICES.find(([x]) => x === k)[1]}.`);
   }
   function pickPreset(i) {
-    const L = lookOf(rec.base), p = L.presets[i], next = presetOf(L.key, i, { layout: rec.layout, motion: rec.motion, highContrast: rec.highContrast, panel: rec.panel });
+    const L = lookOf(rec.base), p = L.presets[i], next = presetOf(L.key, i, { layout: rec.layout, motion: rec.motion, highContrast: rec.highContrast, panel: rec.panel, icons: rec.icons });
     next.tokens = lifted(next.tokens);
     asked = null;
     change(next, `${p.name}: ${TONE_CHOICES.find(([x]) => x === p.tone)[1].toLowerCase()}, ${p.density}${p.radius !== "look" ? `, ${p.radius} corners` : ""}${p.scale !== 100 ? `, text ${p.scale}%` : ""}.`);
@@ -425,7 +430,7 @@ export function settingsView(host, opts = {}) {
     tick(groundRadios, rec.ground);
     orderLayouts();
     tick(layoutRadios, rec.layout);
-    tick(densityRadios, rec.density); tick(radiusRadios, rec.radius); tick(scaleRadios, rec.scale); tick(panelRadios, rec.panel);
+    tick(densityRadios, rec.density); tick(radiusRadios, rec.radius); tick(scaleRadios, rec.scale); tick(panelRadios, rec.panel); tick(iconRadios, rec.icons);
     presetRow.replaceChildren(...L.presets.map((p, i) => {
       const btn = el(doc, "button", { type: "button", class: "lk-btn lk-preset" }, p.name);
       btn.addEventListener("click", () => pickPreset(i));

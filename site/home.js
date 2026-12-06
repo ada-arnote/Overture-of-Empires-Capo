@@ -20,6 +20,7 @@ import { gamePage } from "./gamepage.js";
 import { CHANGELOG_URL, NEWS } from "./news.js";
 import { readPlays } from "./plays.js";
 import { EARLY_LINE, isEarly } from "./earlymark.js";
+import { GAME_ICONS, iconOf, iconTree } from "./gameicons.js";
 
 const PLAY = "../play/";
 
@@ -67,11 +68,15 @@ const h = (tag, attrs, ...kids) => [tag, attrs || {}, ...kids.filter((k) => k !=
 
 /** A game's page in the launcher (site/gamepage.js), by its key: the card's way in. */
 export const gameLink = (key) => `#game=${key}`;
-/** One listed game's card: its picture, name, kind, a line, where a game in progress stands, and Open, to its page. */
-export function card(g, now = null) {
-  const [file, w, hh] = g.shot;
+/** A tree of a game's icon (site/gameicons.js): a span of its layers, each painted in a theme colour by site/gameicons.css.
+ *  Read as one picture with alt; hidden from reading without. Null when it has none. */
+const iconImg = (key, px, icons = GAME_ICONS, alt = "") => { const i = iconOf(key, px, icons); return i ? iconTree(i, alt) : null; };
+/** One listed game's card: its picture (its icon once imported, ruling 187), name, kind, a line, where a game in progress
+ *  stands, and Open, to its page. */
+export function card(g, now = null, icons = GAME_ICONS) {
+  const [file, w, hh] = g.shot, icon = iconImg(g.key, 128, icons, g.alt);
   return h("li", { class: `h-card g-${g.key}`, "data-key": g.key, "data-play": now?.page || pageOf(g.key), "data-verb": now ? "Continue" : "Play" }, h("article", { class: "h-game", "data-wrap": "" },
-    h("div", { class: "h-pic" }, h("img", { src: `shots/${file}`, width: String(w), height: String(hh), alt: g.alt, decoding: "async" })), // not lazy: five pictures, drawn with the card (P2)
+    icon ? h("div", { class: "h-pic h-icon" }, icon) : h("div", { class: "h-pic" }, h("img", { src: `shots/${file}`, width: String(w), height: String(hh), alt: g.alt, decoding: "async" })), // not lazy: five pictures, drawn with the card (P2)
     h("div", { class: "h-body", "data-wrap": "" },
       h("h3", { "data-cell": "name" }, g.name),
       // marked early (the slip rule, site/earlymark.js): a game under its bar in the app says so on its card; off until release
@@ -89,14 +94,22 @@ export function shotOf(key) {
   const e = EARLY.find((x) => x.key === key)?.shots?.[0];
   return e ? { src: `shots/${e[0]}`, width: String(e[1]), height: String(e[2]), alt: e[3] } : null;
 }
-/** A small picture for a row under Continue: the game's own, or nothing. Its words are the row's, so it is not read. */
-/** A row's picture: the save's own map when one was drawn (site/mapthumb.js), else its game's. */
-const thumb = (key, own = null) => { const p = own || shotOf(key); return p ? h("div", { class: "h-pic h-thumb" }, h("img", { src: p.src, width: p.width, height: p.height, alt: "", decoding: "async" })) : null; };
+/** A game's cover by its page key: its icon once imported (ruling 187), else its picture (shotOf), or null. An icon has
+ *  no src: icon holds iconOf's answer, drawn with coverTree. */
+export function coverOf(key, icons = GAME_ICONS) {
+  const i = iconOf(key, 256, icons);
+  return i ? { icon: i, width: "256", height: "256", alt: `${gameName(key) || "The game"}'s icon.` } : shotOf(key);
+}
+/** A cover's tree inside its box: the icon's layers, or the picture (extra: more of the img's attributes). Never read. */
+const coverTree = (p, extra = {}) => (p.icon ? iconTree(p.icon) : h("img", { src: p.src, width: p.width, height: p.height, alt: "", decoding: "async", ...extra }));
+/** A row's picture under Continue: the save's own map when one was drawn (site/mapthumb.js), else its game's cover. Its
+ *  words are the row's, so it is not read. */
+const thumb = (key, own = null) => { const p = own || coverOf(key); return p ? h("div", { class: p.icon ? "h-pic h-thumb h-icon" : "h-pic h-thumb" }, coverTree(p)) : null; };
 
-/** One early game: a smaller row, marked early, that opens its page. */
-export function early(g, now = null) {
+/** One early game: a smaller row, marked early, that opens its page; its icon beside its name once imported. */
+export function early(g, now = null, icons = GAME_ICONS) {
   return h("li", { class: "h-early", "data-key": g.key, "data-play": now?.page || pageOf(g.key), "data-verb": now ? "Continue" : "Play" },
-    h("div", { "data-cell": "name" }, h("a", { href: gameLink(g.key) }, g.name, h("span", { class: "h-tag" }, " (early)"))),
+    h("div", { "data-cell": "name" }, h("a", { href: gameLink(g.key) }, iconImg(g.key, 32, icons), g.name, h("span", { class: "h-tag" }, " (early)"))),
     h("p", { "data-cell": "about" }, g.says));
 }
 
@@ -225,14 +238,14 @@ export function saveRow(s, when = whenWords) {
  * Answers { head, tree }: head is the words over it (Last played, Last saved, Featured), tree its card.
  */
 export function hero(now = [], saves = [], when = whenWords) {
-  const g = now[0], s = !g && saves[0], key = g ? g.key : s ? s.key : "game", pic = (g || s)?.pic || shotOf(key), listed = GAMES.find((x) => x.key === key);
+  const g = now[0], s = !g && saves[0], key = g ? g.key : s ? s.key : "game", pic = (g || s)?.pic || coverOf(key), listed = GAMES.find((x) => x.key === key);
   const start = s && s.kind === "scenario";
   const name = g ? g.game : s ? s.game : listed.name;
   const line = g ? g.line : s ? `${saveWords(s)}. Saved ${when(s.when)}.` : listed.says;
   const verb = g || (s && !start) ? "Continue" : start ? "Start" : "Play", href = g ? g.page : s ? s.page : pageOf("game");
   const head = g ? "Last played" : s ? "Last saved" : "Featured";
   return { head, tree: h("article", { class: `l-hero-card g-${key}` },
-    pic ? h("div", { class: "h-pic l-hero-pic" }, h("img", { src: pic.src, width: pic.width, height: pic.height, alt: "", decoding: "async", fetchpriority: "high" })) : null,
+    pic ? h("div", { class: pic.icon ? "h-pic l-hero-pic h-icon" : "h-pic l-hero-pic" }, coverTree(pic, { fetchpriority: "high" })) : null,
     h("div", { class: "l-hero-body" },
       h("h3", {}, name),
       listed ? h("p", { class: "kind" }, listed.kind) : null,
@@ -309,7 +322,7 @@ export function showGame(doc, d, key) {
   if (!g) return null;
   const now = (d.going || []).find((x) => x.key === key), save = (d.saves || []).find((x) => x.key === key);
   const s = save && { ...save, words: `${saveWords(save)}. Saved ${whenWords(save.when)}.` };
-  doc.getElementById("game-page").replaceChildren(build(doc, gamePage(g, { now, save: s, plays: d.plays, pageOf })));
+  doc.getElementById("game-page").replaceChildren(build(doc, gamePage(g, { now, save: s, plays: d.plays, pageOf, icon: iconOf(g.key, 64) })));
   doc.getElementById("game-h").textContent = g.name;
   return g.name;
 }
@@ -324,10 +337,12 @@ export function monogram(name) {
   const w = String(name).split(",")[0].split(/\s+/).filter((x) => x && !/^(the|of|and|an|a)$/i.test(x));
   return w.length > 1 ? (w[0][0] + w[1][0]).toUpperCase() : (w[0] || "?").slice(0, 2).replace(/^./, (c) => c.toUpperCase());
 }
-/** One game on the rail: its monogram, its name in full, and its mark when a game of it is kept. */
-export function railItem(g, now = null) {
+/** One game on the rail: its icon (ruling 187) or, until one is imported, its monogram; its name in full, and its mark when
+ *  a game of it is kept. */
+export function railItem(g, now = null, icons = GAME_ICONS) {
+  const icon = iconImg(g.key, 64, icons);
   return h("li", {}, h("a", { href: gameLink(g.key), "data-game": g.key, title: now?.mark ? `${g.name}: ${MARK_WORDS[now.mark]}` : g.name },
-    h("span", { class: `l-mono g-${g.key}`, "aria-hidden": "true" }, monogram(g.name)),
+    icon ? h("span", { class: `l-mono l-icon g-${g.key}`, "aria-hidden": "true" }, icon) : h("span", { class: `l-mono g-${g.key}`, "aria-hidden": "true" }, monogram(g.name)),
     h("span", { class: "l-rail-name" }, g.name),
     now?.mark ? mark(now.mark, false) : null));
 }
@@ -375,7 +390,7 @@ export function show(doc, d) {
   }
   if ($("packs-mark")) $("packs-mark").hidden = !(d.update && /is ready/.test(d.update));
   // the shelf opens inside each game: a table game's page opens it at #shelf, and Capo shows it on its first screen
-  fill("shelf-games", [...GAMES, ...EARLY].map((g) => h("li", { class: "l-shelf-game" }, h("a", { href: g.key === "game" ? pageOf(g.key) : `${pageOf(g.key)}#shelf` }, h("span", { class: "l-q-name" }, g.name), h("span", { class: "l-q-sub" }, g.key === "game" ? "On Capo's first screen" : "Open its shelf")))));
+  fill("shelf-games", [...GAMES, ...EARLY].map((g) => h("li", { class: "l-shelf-game" }, h("a", { href: g.key === "game" ? pageOf(g.key) : `${pageOf(g.key)}#shelf` }, iconImg(g.key, 32), h("span", { class: "l-q-name" }, g.name), h("span", { class: "l-q-sub" }, g.key === "game" ? "On Capo's first screen" : "Open its shelf")))));
   fill("going", now.map(goingRow));
   fill("saves", saves.map((s) => saveRow(s)));
   if ($("hero")) { // Home's hero: what to go back to, or a featured game (cold review P1)
@@ -468,8 +483,8 @@ if (globalThis.document?.getElementById("app")) {
     // Every link to a game's page is the stage's; Alt+Home (Game, Home) switches between the game and the menus.
     let session = null;
     try { session = globalThis.sessionStorage; } catch { /* a reload starts at the launcher */ }
-    // the card's picture: the game's own map when it has one (site/mapthumb.js), else its picture
-    const picOf = (k) => (last?.going || []).find((x) => x.key === k)?.pic || shotOf(k);
+    // the card's picture: the game's own map when it has one (site/mapthumb.js), else its cover (its icon, or its picture)
+    const picOf = (k) => (last?.going || []).find((x) => x.key === k)?.pic || coverOf(k);
     stage = createStage(document, { gameName, shotOf: picOf, look, store: session, room: () => $("room-h"), say: (w) => say(document, w), onMenus: fill, onClose: fill });
     document.addEventListener("click", (e) => {
       const a = e.target.closest?.("a[href]");
