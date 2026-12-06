@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The stacking game (early), as its rules stand: the openings (Traditional, the small Capo set, free placement), each stone's
+// The stacking game (early), as its rules stand: the openings (Traditional's free placement, the set layouts, the small Capo set), each stone's
 // moves, the height rule, strikes, topples, drops, the swap, the Lodestone's safety, the ends, replays from seed and moves; the
 // search's own position against the rules, the bots' steps, hints, reviews and the puzzles.
 import { test } from "node:test";
@@ -14,7 +14,7 @@ import { botGame, inList } from "./fixtures/bots.js";
 const start = (seed = "s", options = {}) => createMatch(stacking, { seed, options });
 /** An empty board with only the given stones, seat 0 to move, south playing up; for building cases by hand. */
 function bare(stones, more = {}) {
-  const p = structuredClone(start("bare", { layout: 0 }).position);
+  const p = structuredClone(start("bare", { style: "custom", layout: 0 }).position); // Custom: topple and the swap on, no count
   p.cells = p.cells.map(() => []);
   for (const [seat, kind, q, r] of stones) p.cells[cellAt(q, r)].push(stoneOf(seat, kind));
   return Object.assign(p, { ply: 4, round: 3 }, more);
@@ -26,7 +26,7 @@ const LODES = [[0, LODE, -4, 4], [1, LODE, 4, -4]];
 
 test("each set opening has twelve stones a side, in the three home rows, mirrored", () => {
   for (let layout = 0; layout < LAYOUTS.length; layout++) {
-    const p = start("o", { layout }).position;
+    const p = start("o", { style: "custom", layout }).position;
     for (const s of [0, 1]) {
       const kinds = [0, 0, 0, 0, 0];
       p.cells.forEach((c, i) => { assert.ok(c.length <= 1); for (const st of c) if (Math.floor(st / 5) === s) { kinds[st % 5]++; const r = boardOf().cells[i][1]; assert.ok(s === 0 ? r >= 2 : r <= -2, `home rows: ${nameOf(p, i)}`); } });
@@ -40,7 +40,7 @@ test("each set opening has twelve stones a side, in the three home rows, mirrore
 
 test("the opening is drawn from the seed: the same seed gives the same board", () => {
   const seen = new Set();
-  for (let i = 0; i < 30; i++) { const a = start(`d${i}`).position, b = start(`d${i}`).position; assert.equal(canon(a), canon(b)); seen.add(a.layout); }
+  for (let i = 0; i < 30; i++) { const a = start(`d${i}`, { style: "custom" }).position, b = start(`d${i}`, { style: "custom" }).position; assert.equal(canon(a), canon(b)); seen.add(a.layout); }
   assert.equal(seen.size, LAYOUTS.length, "every layout comes up");
 });
 
@@ -158,7 +158,7 @@ test("a player with no legal move loses even when the Lodestone is not open", ()
 });
 
 test("the swap: after the first move the second player may take the side that moved", () => {
-  const m = start("sw", { layout: 0 });
+  const m = start("sw", { style: "custom", layout: 0 });
   assert.ok(!m.legal().some((x) => x.do === "swap"));
   m.play(m.legal().find((x) => x.do === "move"));
   assert.ok(m.isLegal({ do: "swap" }));
@@ -196,7 +196,7 @@ test("positions are whole numbers and plain data; a seed and the moves replay th
 test("bots play whole legal games to an end at every step", () => {
   assert.deepEqual(TIERS, ["easy", "normal", "hard", "master"]);
   for (const [seed, tiers, style] of [["b1", ["easy"], "classic"], ["b2", ["easy", "normal"], "ours"], ["b3", ["normal", "easy"], "classic"], ["b4", ["hard", "gentle"], "ours"]]) {
-    const m = botGame(stacking, choose, { seed, tiers, options: { style }, each: (x) => { for (const s of [0, 1]) assert.ok(stonesOf(x.position, s) >= 1 && lodeOf(x.position, s) >= 0); } });
+    const m = botGame(stacking, choose, { seed, tiers, options: { style }, each: (x) => { for (const s of [0, 1]) assert.ok(stonesOf(x.position, s) >= 1 && (x.position.phase === "place" || lodeOf(x.position, s) >= 0)); } }); // Traditional places freely first
     assert.ok(m.result, `${seed} ended`);
     assert.ok(m.list.length <= LONGEST);
   }
@@ -235,14 +235,46 @@ test("the Capo set: 37 cells, nine stones a side in three home rows, mirrored, d
   assert.equal(new Set(boardOf(3).cells.map((_, i) => nameOf({ size: 3 }, i))).size, 37);
 });
 
-test("Traditional keeps the settled game: the same twelve stones in the same set layouts", () => {
-  for (let layout = 0; layout < 3; layout++) {
-    const p = start("t", { layout }).position;
+test("Traditional, version 5: free placement, no swap, no topple; the set layouts stay in Capo and Custom", () => {
+  for (const opening of ["set", "free"]) {
+    const p = start("t", { opening, layout: 0 }).position;
     assert.equal(p.cells.length, 61);
-    for (const [kind, q, r] of LAYOUTS[layout].stones) assert.deepEqual(p.cells[at(q, r)], [stoneOf(0, kind)]);
-    assert.equal(stonesOf(p, 1), COUNT.reduce((a, b) => a + b, 0));
+    assert.equal(p.phase, "place", "every Traditional game opens with free placement, whatever the opening option says");
+    assert.ok(p.cells.every((c) => !c.length));
+    assert.deepEqual(p.hand, [COUNT, COUNT]);
+    assert.deepEqual(p.rule, { size: 4, opening: "free", swap: false, limit: 40, drops: true, topple: false, extra: false });
     assert.equal(p.rule.limit, 40, "version 3: a count after 40 turns each");
   }
+  for (let layout = 0; layout < 3; layout++) {
+    const p = start("t", { style: "custom", layout }).position;
+    for (const [kind, q, r] of LAYOUTS[layout].stones) assert.deepEqual(p.cells[at(q, r)], [stoneOf(0, kind)]);
+    assert.equal(stonesOf(p, 1), COUNT.reduce((a, b) => a + b, 0));
+  }
+  // no topple: the same stones that topple under Custom do not under Traditional, in the rules and in the search
+  const stones = [...LODES, [0, PEBBLE, 0, 0], [0, COURIER, 0, 0], [1, PEBBLE, 1, 0], [1, SLINGER, 1, 0]];
+  assert.ok(has(bare(stones), { do: "topple", from: at(0, 0), to: at(1, 0) }));
+  const t = bare(stones, { rule: start("t").position.rule });
+  assert.ok(!legalOf(t).some((m) => m.do === "topple"));
+  assert.ok(!legal(flat(t)).some((c) => moveOf(flat(t), c).do === "topple"));
+  // no swap: after placement and the first move of play, the second player only moves
+  const m = start("tw"), d = chance(seedState("tw"));
+  while (m.position.phase === "place") m.play(choose(m.position, d, "easy"));
+  m.play(m.legal().find((x) => x.do === "move"));
+  assert.ok(!m.legal().some((x) => x.do === "swap"));
+});
+
+test("version 5 keeps version 4's options and their normal values, so a Traditional table set up under 4 but not begun moves up", async () => {
+  const { readOptions, shelved } = await import("../src/core/match.js");
+  await import("../src/shelf/index.js");
+  const old = shelved("stacking", "4");
+  assert.ok(old, "rules 4 is on the shelf");
+  assert.deepEqual(Object.keys(stacking.options), Object.keys(old.options));
+  for (const [k, o] of Object.entries(old.options)) if (!o.check) assert.deepEqual([o.values, o.normal], [stacking.options[k].values, stacking.options[k].normal], k);
+  for (const style of ["classic", "ours", "custom"]) { const o = readOptions(old, { style }); assert.deepEqual(readOptions(stacking, o), o); }
+  const o = readOptions(old, { style: "classic" });
+  assert.equal(createMatch(old, { seed: "v4", options: o }).position.phase, "play", "a game begun under 4 keeps its set layout");
+  assert.ok(createMatch(old, { seed: "v4", options: o }).position.rule.swap);
+  assert.equal(createMatch(stacking, { seed: "v4", options: o }).position.phase, "place", "moved up, it places freely");
 });
 
 test("the count at a turn limit: each stack a side tops counts its height", () => {
@@ -270,7 +302,7 @@ test("Capo's count comes after the first player's extra turn, the last move", ()
 });
 
 test("free placement: the Lodestone first, home rows only, a stop after eight, the rest to the pouch", () => {
-  const m = start("free", { opening: "free" });
+  const m = start("free", { style: "custom", opening: "free" });
   let p = m.position;
   assert.equal(p.phase, "place");
   assert.ok(m.legal().every((x) => x.do === "place" && x.kind === LODE && p.cells[x.to].length === 0 && boardOf().cells[x.to][1] >= 2));
@@ -308,6 +340,7 @@ test("the search's flat position makes the same moves as the rules, and make and
   for (const style of ["ours", "classic"]) for (let g = 0; g < 4; g++) {
     const m = createMatch(stacking, { seed: `eq${g}`, options: { style } }), d = chance(seedState(`e${g}`));
     while (m.turn !== null && m.list.length < 120) {
+      if (m.position.phase === "place") { m.play(choose(m.position, d, "easy")); continue; } // Traditional places freely first; the search plays only after
       const p = m.position, f = flat(p), want = legalOf(p).map(canon).sort(), got = legal(f).map((c) => canon(moveOf(f, c))).sort();
       assert.deepEqual(got, want);
       const before = canon([[...f.st], [...f.h], [...f.pouch], f.hash, f.lode, f.seat, f.south]);

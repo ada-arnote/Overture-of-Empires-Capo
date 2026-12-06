@@ -236,11 +236,11 @@ createTable({
   unit: "Stones", cellsOf: stonesOf, goalOf: setOf, landOf: (p) => setOf(p) * 2, landText: (c) => String(c), nameOf, choose, thinking, lesson: LESSON,
   roundText: (p) => (p.over ? null : p.phase === "place" ? "Placing stones" : p.goal ? `Puzzle, turn ${p.round} of ${p.goal.turns}` : `Turn ${p.round}${p.rule.limit ? ` of ${turnsOf(p)[0]}` : ""}${p.quiet >= QUIET / 2 ? `, ${(QUIET - p.quiet + 1) >> 1} quiet turns to a draw` : ""}`),
   about: {
-    classic: `Traditional: the settled game.\nA hex board of 61 cells and twelve stones a side in five kinds: a set opening drawn from three (${LAYOUTS.map((l) => l.name.toLowerCase()).join(", ")}), mirrored, or free placement. Stones climb up to three high; only the top stone acts. Strike, topple and drop; trap the rival Lodestone to win, or after 40 turns each the higher count of tiers topped wins (the first player adds 1). After the first move the second player may swap sides.`,
+    classic: "Traditional: the settled game.\nA hex board of 61 cells and twelve stones a side in five kinds, each side placing its own in its home rows. Stones climb up to three high; only the top stone acts. Strike and drop; trap the rival Lodestone to win, or after 40 turns each the higher count of tiers topped wins (the first player adds 1).",
     ours: "Capo: the quick set.\nA small board of 37 cells and nine stones a side (four Pebbles, one Slinger), a set opening drawn from three. Trap the rival Lodestone, or the higher count of tiers topped wins: each stack you top counts its height. The first player has 31 turns to the second's 30, so moves last too, and adds 1. About ten minutes.",
-    custom: "Custom: your own rules.\nThe board's size, the opening, the swap, a count at a turn limit, drops, and an extra Pebble for the second player.",
+    custom: `Custom: your own rules.\nThe board's size, the opening (a set layout drawn from three: ${LAYOUTS.map((l) => l.name.toLowerCase()).join(", ")}; or free placement), the swap, a count at a turn limit, drops, and an extra Pebble for the second player. Topple is always on.`,
   },
-  choices: [{ key: "opening", label: "Opening", normal: "set", only: ["classic", "custom"], values: [["set", "A set layout, drawn from three"], ["free", "Free placement in your home rows"]] }],
+  choices: [{ key: "opening", label: "Opening", normal: "set", only: ["custom"], values: [["set", "A set layout, drawn from three"], ["free", "Free placement in your home rows"]] }],
   switches: [
     { key: "size", label: "Board", normal: 4, values: [[4, "61 cells, twelve stones"], [3, "37 cells, nine stones"]] },
     { key: "swap", label: "Swap after the first move", normal: true, values: [[true, "On"], [false, "Off"]] },
@@ -287,8 +287,8 @@ createTable({
     else if (k === "h" && !$("hint").hidden && !$("hint").disabled) hint(T);
   },
   rules: () => [
-    "Two players. Traditional: a board of 61 hexes and twelve stones each (a Lodestone, a Warden, two Couriers, two Slingers and six Pebbles). Capo, the quick set: 37 hexes and nine stones each (one Slinger and four Pebbles). Each side starts in its three nearest rows, in one of three set layouts.",
-    "Free placement (Traditional and Custom): in turn, each places a stone on an empty cell in their home rows, the Lodestone first. After eight a player may stop; the rest wait in the pouch. A stone may not be put down where it would strike a Lodestone.",
+    "Two players. Traditional: a board of 61 hexes and twelve stones each (a Lodestone, a Warden, two Couriers, two Slingers and six Pebbles), each side placing its own. Capo, the quick set: 37 hexes and nine stones each (one Slinger and four Pebbles), in one of three set layouts. Each side starts in its three nearest rows.",
+    "Free placement (Traditional, and a choice in Custom): in turn, each places a stone on an empty cell in their home rows, the Lodestone first. After eight a player may stop; the rest wait in the pouch. A stone may not be put down where it would strike a Lodestone.",
     "Stones stack up to three high. Only the top stone of a stack acts. A stone climbs one tier at a time: it may move onto a stack no taller than the tier it stands on.",
     "Lodestone (a ring and a dot; a low dome on the table): one step any way. It may stand no higher than tier 2, and nothing may stand on it.",
     "Warden (a square; a broad block): one step. It never climbs, nothing climbs it, and it cannot be toppled.",
@@ -296,10 +296,10 @@ createTable({
     "Slinger (an arrow; a forked top): steps one, or stays where it is and strikes the first stone in a line within 2 cells, one more for each tier above the first.",
     "Pebble (a chevron; a small round): one step to either forward cell, and strikes the same way.",
     "Strike: take a rival top stone no more than one tier above your stone. It goes to your pouch as yours. A stepping stone takes its place; a Slinger stays put.",
-    "Topple: a stone beside a rival stack no taller than its own tier knocks that stack's top stone to the cell straight behind it.",
+    "Topple (Capo and Custom, never in Traditional): a stone beside a rival stack no taller than its own tier knocks that stack's top stone to the cell straight behind it.",
     "Drop: instead of moving, put a stone from your pouch on an empty cell beside one of your own stacks, never beside the rival Lodestone.",
     "You may never leave your own Lodestone open to a strike. A player with no legal move loses: trap the rival Lodestone to win.",
-    `After 40 turns each in Traditional, the higher count of tiers topped wins: each stack whose top stone is yours counts its height. The first player adds 1, since the second player has the last move. In Capo, and on the small board in Custom, the count comes after 31 turns for the first player and 30 for the second, and the first player adds 1. A tie goes to the side holding more stones (on the board and in the pouch). After the first move, the second player may swap sides and play the stones that moved. ${QUIET / 2} turns each without a strike or a topple, or 200 turns each, is a draw.`,
+    `After 40 turns each in Traditional, the higher count of tiers topped wins: each stack whose top stone is yours counts its height. The first player adds 1, since the second player has the last move. In Capo, and on the small board in Custom, the count comes after 31 turns for the first player and 30 for the second, and the first player adds 1. A tie goes to the side holding more stones (on the board and in the pouch). In Capo and Custom, after the first move the second player may swap sides and play the stones that moved (Traditional has no swap). ${QUIET / 2} turns each without a strike or a topple, or 200 turns each, is a draw.`,
     "Reading the board: on the lit table each stone carries one, two or three notches for its tier, and only the top stone shows its kind; on the flat board the top stone shows its mark and pips count the height. The tower chip in the board's corner and the tower strip in the move panel list the stack you last touched, top first.",
     "Help: Hint (or the H key) shows the normal bot's choice and why. At the end, Review the game marks your three costliest moves and any missed trap. Puzzles are in the menu.",
     "Keys: Tab and arrows choose, Enter acts, Escape lets go, H asks for a hint, U takes back.",
