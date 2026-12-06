@@ -6,10 +6,12 @@
 #                      1 to 14 the biomes of Ecoregions 2017 by their own numbers, 15 rock and ice
 #   maps/cities.json   the larger real cities: name, x and y in tenths of a map unit, rank (0 capital, 1 major, 2 other),
 #                      and the province of maps/world.json each falls in, snapped onto its land
-#   maps/towns.json    the smaller towns (rank 3, for the close band), in the same shape: --towns bakes only these
-# From: RESOLVE Ecoregions 2017 (CC BY 4.0, https://ecoregions.appspot.com/), and Natural Earth 1:10m populated places,
-#       simple, version 5.1.2 (public domain).
+#   maps/towns.json    the smaller towns (rank 3, for the close band), in the same shape: --towns bakes only these, from
+#                      Natural Earth and, with --geonames, GeoNames' places of 15,000 people or more as well
+# From: RESOLVE Ecoregions 2017 (CC BY 4.0, https://ecoregions.appspot.com/), Natural Earth 1:10m populated places,
+#       simple, version 5.1.2 (public domain), and GeoNames cities15000 (CC BY 4.0, https://www.geonames.org/).
 # python -I tools/mapdata.py <folder with Ecoregions2017.shp and .dbf> <folder with ne_10m_populated_places_simple.shp and .dbf>
+#    or: python -I tools/mapdata.py --towns <Natural Earth populated places folder> [--geonames <cities15000.txt>]
 # Needs NumPy and Pillow, as tools/relief.py, for this offline bake only. -I keeps Python from loading anything out of the
 # download folders. Reads maps/relief.webp (the land) and maps/world.json (the provinces), so bake those first.
 import json, math, pathlib, site, struct, sys
@@ -219,9 +221,31 @@ def cities(folder):
     print("cities.json", len(text.encode("utf8")), "bytes;", len(out), "cities", [sum(1 for c in out if c[3] == r) for r in range(3)], "by rank;", moved, "moved onto land; not placed:", lost)
 
 
-def towns(folder, least=10_000):
-    """The third rank (capo-improve 3.1): the smaller towns of the same file, for the close band. maps/towns.json, beside
-    maps/cities.json and in its shape, every town rank 3; only places not already a city, and none on top of another."""
+# GeoNames' kinds of place kept: towns and seats of government; not parts of a city (PPLX), nor places gone or abandoned
+PLACES = {"PPL", "PPLA", "PPLA2", "PPLA3", "PPLA4", "PPLA5", "PPLC", "PPLG", "PPLL", "PPLS", "PPLF", "PPLR"}
+
+
+def geonames(path, least=15_000):
+    """GeoNames' cities file (tab-separated, UTF-8): (-people, name, (lon, lat), None) for each town of `least` people or more."""
+    out = []
+    with open(path, encoding="utf8", newline="") as f:
+        for line in f:
+            c = line.rstrip("\r\n").split("\t")
+            if len(c) < 15 or c[7] not in PLACES: continue
+            try: lat, lon, pop = float(c[4]), float(c[5]), int(c[14] or 0)
+            except ValueError: continue
+            name = " ".join(c[1].split())
+            if pop < least or not name or not (-90 <= lat <= 90 and -180 <= lon <= 180): continue
+            out.append((-pop, name, (lon, lat), None))
+    return out
+
+
+def towns(folder, least=10_000, extra=None, gap=None):
+    """The third rank (capo-improve 3.1): the smaller towns, for the close band. maps/towns.json, beside maps/cities.json and
+    in its shape, every town rank 3; only places not already a city, and none on top of another (within `gap` map units).
+    From Natural Earth's file and, with `extra` (GeoNames' cities15000.txt), GeoNames' larger towns as well: the two are
+    taken together by people, so where both name one town it is kept once."""
+    gap = gap or (2.0 if extra else 1.2)  # with GeoNames, two map units apart (about 13 km over Poland), so the file stays under the 300 kB map guide compressed
     rows = table(pathlib.Path(folder) / "ne_10m_populated_places_simple.dbf")
     pts = list(shapes(pathlib.Path(folder) / "ne_10m_populated_places_simple.shp"))
     provs = provinces()
@@ -234,8 +258,19 @@ def towns(folder, least=10_000):
         pop = int(float(row.get("pop_max") or 0))
         if pop < least: continue
         pick.append((-pop, " ".join((row.get("name") or row.get("nameascii")).split()), pt, {row.get("adm0_a3"), row.get("sov_a3")}))
+    ne = len(pick)
+    if extra: pick += geonames(extra)
     pick.sort(key=lambda c: c[:2])  # the most people first, so a town beats its suburb
-    out, lost = [], 0
+    # the provinces by where they lie, so finding the one under a point looks at a few (the three across the 180 degree line at its own end)
+    cells = {}
+    for p in provs:
+        x0, y0, x1, y1 = p["box"]
+        if x1 - x0 > WIDTH / 2: continue
+        for gx in range(int(x0 // 40), int(x1 // 40) + 1):
+            for gy in range(int(y0 // 40), int(y1 // 40) + 1): cells.setdefault((gx, gy), []).append(p)
+    wide = [p for p in provs if p["box"][2] - p["box"][0] > WIDTH / 2]
+    under = lambda x, y, among=None: holder(x, y, [p for p in cells.get((int(x // 40), int(y // 40)), []) if among is None or p in among] + [p for p in wide if among is None or p in among])
+    out, lost, came = [], 0, {"ne": 0, "gn": 0}
     grid = {}
     def close(x, y, r):
         gx, gy = int(x // 4), int(y // 4)
@@ -243,26 +278,29 @@ def towns(folder, least=10_000):
     for x, y in kept: grid.setdefault((int(x // 4), int(y // 4)), []).append((x, y))
     for pop, name, (lon, lat), codes in pick:
         x, y = (float(v) for v in miller(np.array(lon), np.array(lat)))
-        if close(x, y, 1.2): continue  # on top of a city or a larger town
-        own = [p for p in provs if p["country"] in codes]
-        p = holder(x, y, own) or holder(x, y, provs)
+        if close(x, y, gap): continue  # on top of a city or a larger town
+        own = [p for p in provs if p["country"] in codes] if codes else []
+        p = (under(x, y, own) if own else None) or under(x, y)
         if p is None:
             got = snap(x, y, provs)
             if got is None: lost += 1; continue
             x, y, p = got
+            if extra and close(x, y, gap): continue  # moved onto land on top of a town already there
         if (name, p["id"]) in names: continue
         names.add((name, p["id"]))
         grid.setdefault((int(x // 4), int(y // 4)), []).append((x, y))
         out.append([name, round(x * 10), round(y * 10), 3, p["id"]])
-    text = json.dumps({"source": "Natural Earth 1:10m populated places, simple, version 5.1.2, public domain. The smaller towns, projected, snapped onto the provinces' land by tools/mapdata.py.", "cities": out}, separators=(",", ":"), ensure_ascii=False)
+        came["gn" if codes is None else "ne"] += 1
+    source = "Natural Earth 1:10m populated places, simple, version 5.1.2, public domain" + ("; and GeoNames cities15000 (www.geonames.org), CC BY 4.0" if extra else "") + ". The smaller towns, projected, snapped onto the provinces' land by tools/mapdata.py."
+    text = json.dumps({"source": source, "cities": out}, separators=(",", ":"), ensure_ascii=False)
     (ROOT / "maps" / "towns.json").write_text(text + "\n", encoding="utf8", newline="")
-    print("towns.json", len(text.encode("utf8")), "bytes;", len(out), "towns;", lost, "not placed")
+    print("towns.json", len(text.encode("utf8")), "bytes;", len(out), "towns (", came["ne"], "from Natural Earth's", ne, ",", came["gn"], "from GeoNames );", lost, "not placed")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "--towns":
-        towns(sys.argv[2])
+    if len(sys.argv) in (3, 5) and sys.argv[1] == "--towns":
+        towns(sys.argv[2], extra=sys.argv[4] if len(sys.argv) == 5 and sys.argv[3] == "--geonames" else None)
         sys.exit()
-    if len(sys.argv) != 3: sys.exit("python -I tools/mapdata.py <Ecoregions 2017 folder> <Natural Earth populated places folder>\n   or: python -I tools/mapdata.py --towns <Natural Earth populated places folder>")
+    if len(sys.argv) != 3: sys.exit("python -I tools/mapdata.py <Ecoregions 2017 folder> <Natural Earth populated places folder>\n   or: python -I tools/mapdata.py --towns <Natural Earth populated places folder> [--geonames <cities15000.txt>]")
     cover(sys.argv[1])
     cities(sys.argv[2])
