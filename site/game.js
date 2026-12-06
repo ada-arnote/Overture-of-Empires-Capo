@@ -260,7 +260,7 @@ async function enter(ref) {
   on = key; stagedKey = null; if (!made) rebase(world, null); index(); claimsOf.clear(); claims(); map?.world(world);
   if (first) earthOnce(); // alternate histories: the real map's countries and disputes, and the presets laid over it, once
   stage();
-  document.querySelector(".credit").textContent = made ? "A world of our own, made from a seed" : "Made with Natural Earth. Ecoregions 2017 © RESOLVE, CC BY 4.0"; // mapdata hook: the land cover's credit line
+  document.querySelector(".credit").textContent = made ? "A world of our own, made from a seed" : "Made with Natural Earth. Ecoregions 2017 © RESOLVE, CC BY 4.0. Towns from GeoNames, CC BY 4.0"; // mapdata hook: the land cover's credit line
   return true;
 }
 /** Choose where the story starts, and move to that world. A world of our own may be made again from another seed. */
@@ -303,7 +303,7 @@ function stage() {
   rebase(world, s?.alt ? (state ? state.base : s.owners) : null, s?.alt?.lands);
   const d = s?.alt?.disputes, area = (a) => {
     const path = new Path2D(), box = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const p of a.provinces.map((id) => world.provinces.get(id))) { path.addPath(p.path); p.box.forEach((v, i) => { box[i] = i < 2 ? Math.min(box[i], v) : Math.max(box[i], v); }); }
+    for (const p of a.provinces.map((id) => world.provinces.get(id))) { path.addPath(p.path); (p.span || p.box).forEach((v, i) => { box[i] = i < 2 ? Math.min(box[i], v) : Math.max(box[i], v); }); }
     return { name: a.name, kind: /^Governs itself/.test(a.note) ? "breakaway" : "disputed", note: a.note, ids: a.provinces, path, box };
   };
   world.disputes = [...realAreas.filter((a) => !(d && (d.drop === "all" || d.drop.includes(a.name)))), ...(d?.add || []).map(area)];
@@ -365,7 +365,7 @@ function claims() {
     if (!claimants.length) continue;
     const [x0, y0, x1, y1] = d.box, mid = [(x0 + x1) / 2, (y0 + y1) / 2];
     for (const p of world.provinces.values()) {
-      const b = p.box;
+      const b = p.span || p.box;
       if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
       if (d.ids ? d.ids.includes(p.id) : probe.isPointInPath(d.path, p.label[0], p.label[1], "evenodd") || probe.isPointInPath(p.path, mid[0], mid[1], "evenodd")) {
         claimsOf.set(p.id, [...(claimsOf.get(p.id) || []), { name: d.name, note: d.note, claimants }]);
@@ -1616,7 +1616,7 @@ function card(p) {
   const over = el("div", undefined, "near");
   for (const id of world.across.get(p.id)) { const n = world.provinces.get(id); over.append(button(`${n.name} (${name(ownerOf(n.id))})`, () => { card(n); map.show(n.id); })); }
   const wars = state ? warsOf(state, owner) : [], pacts = state ? treatiesOf(state, owner) : [];
-  const rows = [el("h2", p.name), ...(p.disputes || []).map((a) => el("p", `${{ disputed: "Disputed", breakaway: "Breakaway", unsettled: "Unsettled" }[a.kind]}: ${a.name}. ${a.note}`, "warn")), el("p", `${name(owner)}${owner !== p.country ? `, taken from ${name(p.country)}` : ""}.${wars.length ? ` At war with ${wars.map(name).join(", ")}.` : ""}${pacts.length ? ` Treaties: ${pacts.map((x) => `${name(x.with)} (${x.kind})`).join(", ")}.` : ""}${state ? ` Its ${strengthLine(strength(state, geo(), owner))}.` : ""}`, "note"), el("p", near.children.length ? "Borders by land:" : "No land borders.", "note"), near, ...(over.children.length ? [el("p", "Across a narrow sea:", "note"), over] : [])];
+  const rows = [el("h2", p.name), ...(p.disputes || []).map((a) => el("p", `${{ disputed: "Disputed", breakaway: "Breakaway", unsettled: "Unsettled" }[a.kind]}: ${a.name}. ${a.note}`, "warn")), el("p", `${name(owner)}${owner !== p.country ? `, taken from ${name(p.country)}` : ""}.${wars.length ? ` At war with ${wars.map(name).join(", ")}.` : ""}${pacts.length ? ` Treaties: ${pacts.map((x) => `${name(x.with)} (${x.kind})`).join(", ")}.` : ""}${state ? ` Its ${strengthLine(strength(state, geo(), owner))}.` : ""}`, "note"), ...placeLine(p.id), el("p", near.children.length ? "Borders by land:" : "No land borders.", "note"), near, ...(over.children.length ? [el("p", "Across a narrow sea:", "note"), over] : [])];
   if (state && owner !== state.player) rows.push(el("div", undefined, "row")), rows[rows.length - 1].append(button(`Talk to ${name(owner)}`, () => open("chats")));
   // story rules 13: land taken in war is held, not owned; an attack goes at whoever stands there, the holder
   const holder = holderNow(p.id), hold = state && holder !== owner ? state.held?.[p.id] : null;
@@ -1629,6 +1629,13 @@ function card(p) {
   box.replaceChildren(shut, ...rows);
   box.style.display = "block";
   picked = p.id;
+}
+/** capobake: what the close band shows of a province, in words on its card (capo-improve 3.1): "Towns: Kraków, Tarnów. River: Vistula." */
+function placeLine(id) {
+  const f = map?.facts?.(id), parts = [];
+  if (f?.towns?.length) parts.push(`${f.towns.length > 1 ? "Towns" : "Town"}: ${f.towns.join(", ")}.`);
+  if (f?.rivers?.length) parts.push(`${f.rivers.length > 1 ? "Rivers" : "River"}: ${f.rivers.join(", ")}.`);
+  return parts.length ? [el("p", parts.join(" "), "note")] : [];
 }
 let picked = null;
 function shutCard() { card(null); picked = null; map.refresh(); }

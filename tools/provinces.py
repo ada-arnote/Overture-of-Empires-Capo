@@ -5,7 +5,8 @@
 # How: the source's neighbours share exact points, so a merged province is its members with the
 # lines between them dropped. The lines left are cut into arcs where the pair of provinces on
 # either side changes, each arc is simplified once (so neighbours stay flush), and every province
-# is a list of arcs. Ids are the source's own adm1 codes, so they stay the same at any count.
+# is a list of arcs. Ids are the source's own adm1 codes, so they stay the same at any count. A province's label is the
+# point furthest inside its largest piece; the three split by the 180 degree line carry a box of their larger side.
 import heapq, json, math, pathlib, struct, sys
 from collections import defaultdict
 
@@ -150,6 +151,66 @@ def simplify(points, tol):
     return [points[i] for i in sorted(keep)]
 
 
+def on_land(x, y, rings):
+    """Whether a point is inside a province's outline (even-odd over its rings)."""
+    n = False
+    for r in rings:
+        for (ax, ay), (bx, by) in zip(r, r[1:] + r[:1]):
+            if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax: n = not n
+    return n
+
+
+def furthest_inside(rings, precision=0.5):
+    """The point inside a province furthest from its outline (Mapbox's polylabel, on the largest piece): a cell search that
+    splits only the cells that could still hold a better point. rings: lists of (x, y) in map units, holes included."""
+    rings = [r for r in rings if len(r) > 2]
+    if not rings: return None, None
+    def area(r): return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(r, r[1:] + r[:1])) / 2
+    big = max(rings, key=lambda r: abs(area(r)))
+    x0, y0 = min(q[0] for q in big), min(q[1] for q in big)
+    x1, y1 = max(q[0] for q in big), max(q[1] for q in big)
+    near = [r for r in rings if max(q[0] for q in r) >= x0 and min(q[0] for q in r) <= x1 and max(q[1] for q in r) >= y0 and min(q[1] for q in r) <= y1]
+    edges = [(a, b) for r in near for a, b in zip(r, r[1:] + r[:1])]
+    def dist(x, y):
+        """Signed distance to the outline: positive inside (even-odd over every ring near the piece)."""
+        inside, best = False, float("inf")
+        for (ax, ay), (bx, by) in edges:
+            if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax: inside = not inside
+            dx, dy = bx - ax, by - ay
+            t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))) if dx or dy else 0.0
+            d = (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2
+            if d < best: best = d
+        return math.sqrt(best) * (1 if inside else -1)
+    size = min(x1 - x0, y1 - y0)
+    if size <= 0: return (x0 + x1) / 2, (y0 + y1) / 2
+    h = size / 2
+    heap, n = [], 0
+    def push(x, y, h):
+        nonlocal n
+        d = dist(x, y); n += 1
+        heapq.heappush(heap, (-(d + h * math.sqrt(2)), n, x, y, h, d))
+    x = x0
+    while x < x1:
+        y = y0
+        while y < y1: push(x + h, y + h, h); y += size
+        x += size
+    # the start: the middle of the piece's own area, which a round piece keeps
+    a = area(big) or 1e-9
+    cx = sum((p[0] + q[0]) * (p[0] * q[1] - q[0] * p[1]) for p, q in zip(big, big[1:] + big[:1])) / (6 * a)
+    cy = sum((p[1] + q[1]) * (p[0] * q[1] - q[0] * p[1]) for p, q in zip(big, big[1:] + big[:1])) / (6 * a)
+    best = (dist(cx, cy), cx, cy)
+    box = dist((x0 + x1) / 2, (y0 + y1) / 2)
+    if box > best[0]: best = (box, (x0 + x1) / 2, (y0 + y1) / 2)
+    while heap:
+        top, _, x, y, h, d = heapq.heappop(heap)
+        if d > best[0]: best = (d, x, y)
+        if -top - best[0] <= precision: continue
+        h /= 2
+        for sx in (-1, 1):
+            for sy in (-1, 1): push(x + sx * h, y + sy * h, h)
+    return best[1], best[2]
+
+
 def main(folder, count):
     folder = pathlib.Path(folder)
     rows, rings = table(folder / "ne_10m_admin_1_states_provinces.dbf"), list(shapes(folder / "ne_10m_admin_1_states_provinces.shp"))
@@ -254,6 +315,18 @@ def main(folder, count):
     live = sorted({k if k >= 0 else ~k for p in out_provinces for r in p["rings"] for k in r})
     number = {k: n for n, k in enumerate(live)}
     for p in out_provinces: p["rings"] = [[number[k] if k >= 0 else ~number[~k] for k in r] for r in p["rings"]]
+    # each province's label: the point furthest inside its largest piece (capo-improve 3.0), not the source's own point, which
+    # may lie in the sea or in a neighbour; and a province split by the 180 degree line gets a box of its larger side
+    for p in out_provinces:
+        outline = [[q for k in r for q in (flat[live[k]] if k >= 0 else flat[live[~k]][::-1])] for r in p["rings"]]
+        x, y = furthest_inside(outline)
+        if x is not None and (on_land(round(x), round(y), outline) or not on_land(*p["label"], outline)): p["label"] = [round(x), round(y)]  # a speck of an island keeps the source's point when whole units fall off it
+        xs = [q[0] for r in outline for q in r]
+        if max(xs) - min(xs) > WIDTH / 2:
+            big = max(outline, key=lambda r: abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(r, r[1:] + r[:1]))))
+            east = sum(q[0] for q in big) / len(big) > WIDTH / 2
+            side = [q for r in outline if (sum(q[0] for q in r) / len(r) > WIDTH / 2) == east for q in r]
+            p["box"] = [math.floor(min(q[0] for q in side)), math.floor(min(q[1] for q in side)), math.ceil(max(q[0] for q in side)), math.ceil(max(q[1] for q in side))]
     packed = []
     for k in live:
         pts = [(round(x), round(y)) for x, y in flat[k]]
@@ -273,7 +346,7 @@ def main(folder, count):
     print(f"{len(sea)} sea links of up to {SEA_KM} km")
     out = pathlib.Path(__file__).resolve().parent.parent / "maps" / "world.json"
     out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps(world, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
+    out.write_text(json.dumps(world, ensure_ascii=False, separators=(",", ":")), encoding="utf8", newline="")
     print(f"{len(out_provinces)} provinces in {len(countries)} countries, {len(packed)} arcs, {len(pairs)} land neighbours, {dropped} small islands left out, {out.stat().st_size // 1000} kB")
 
 

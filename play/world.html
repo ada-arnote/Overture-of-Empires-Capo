@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fJJv5YI8KAfNA3WSCqRyEyq5YQs09Kj3InvHzIfUems='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-K1564O0iObodw+5DUuQbKOi6QV8V8sN8nWRG2gGb5sU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The world map · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -507,7 +507,7 @@ html, body { height: 100%; margin: 0; overflow: hidden }
 <div class="zoom"><button type="button" class="plain" id="in" aria-label="Zoom in">+</button><button type="button" class="plain" id="out" aria-label="Zoom out">&minus;</button><button type="button" class="plain" id="home" aria-label="Whole world">&#8962;</button><button type="button" class="plain" id="relief" aria-label="Relief map with pieces. Press for the flat map." aria-pressed="true" hidden>&#9651;</button></div>
 <section id="card" class="glass" aria-live="polite"></section>
 <p id="note">Loading the map...</p>
-<span class="credit">Made with Natural Earth. Ecoregions 2017 © RESOLVE, CC BY 4.0</span>
+<span class="credit">Made with Natural Earth. Ecoregions 2017 © RESOLVE, CC BY 4.0. Towns from GeoNames, CC BY 4.0</span>
 </main>
 <script>
 (() => {
@@ -4093,6 +4093,29 @@ function layDetail(w, world) {
   return d;
 }
 
+/**
+ * The real world's river names (maps/waters.json from tools/relief.py --waters): names, the greater first; of, each river
+ * line's name (an index, or -1); by, each province's named rivers. Gives the card's facts their rivers, and the close band
+ * its names along a river's course: a line is named once the map draws its rank (band), from the region band on.
+ */
+function layWaters(world, waters) {
+  if (!Array.isArray(waters?.names) || !Array.isArray(waters.of)) return;
+  const names = waters.names;
+  world.riverNames = Object.fromEntries(Object.entries(waters.by || {}).map(([id, ks]) => [id, ks.map((k) => names[k]).filter(Boolean)]));
+  world.riverLines = [];
+  waters.rivers.forEach(([rank, ...d], i) => {
+    const name = names[waters.of[i]];
+    if (!name || d.length < 12) return;
+    const pts = [];
+    let x = 0, y = 0;
+    for (let k = 0; k < d.length; k += 2) { x += d[k]; y += d[k + 1]; pts.push([x / 10, y / 10]); }
+    world.riverLines.push({ name, rank, band: Math.max(2, rank), pts, box: boxOf(pts) });
+  });
+}
+
+/** The box round a line's points: [x0, y0, x1, y1]. */
+const boxOf = (pts) => pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
+
 /** A line through points, rounded at its corners (through the middle of each step), so a river made on cells does not zigzag. */
 function smooth(path, pts) {
   path.moveTo(pts[0][0], pts[0][1]);
@@ -4167,7 +4190,7 @@ function writeAlong(ctx, text, pts, px, weight, taken, { fill = "#f3ead2", ink =
   return true;
 }
 
-$x.layDetail = layDetail; $x.pictureOf = pictureOf; $x.fetchTowns = fetchTowns; $x.townsOn = townsOn; $x.roadsPath = roadsPath; $x.facts = facts; $x.writeAlong = writeAlong;
+$x.layDetail = layDetail; $x.layWaters = layWaters; $x.boxOf = boxOf; $x.pictureOf = pictureOf; $x.fetchTowns = fetchTowns; $x.townsOn = townsOn; $x.roadsPath = roadsPath; $x.facts = facts; $x.writeAlong = writeAlong;
 return $x; })({});
 $m[24] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -4178,7 +4201,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "2b4dba3a";
+const BUILD = "ed83bdba";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4297,7 +4320,7 @@ const { WorldGround } = $m[18];
 const { dealCountries, hex, lateMarks, parseColour } = $m[19];
 const { frontArcs, frontsOf, leftOf, pressed, teeth } = $m[20];
 const { areaOf, nameCurve, nameSpot } = $m[21];
-const { facts, fetchTowns, layDetail, pictureOf, roadsPath, writeAlong } = $m[22];
+const { boxOf, facts, fetchTowns, layDetail, layWaters, pictureOf, roadsPath, writeAlong } = $m[22];
 const { VERSION } = $m[24];
 // figures hook
 const { eraOf, figures } = $m[10];
@@ -4321,6 +4344,7 @@ async function loadWorld(url, disputesUrl = "") {
     world.rivers = [0, 1, 2, 3].map(() => new Path2D()); world.lakes = new Path2D(); world.lakeRings = [];
     for (const [rank, ...d] of waters.rivers) line(d, world.rivers[rank]);
     for (const d of waters.lakes) { line(d, world.lakes, true); const ring = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; ring.push([x / 10, y / 10]); } world.lakeRings.push(ring); } // capomap: lakes as outlines too, for the lit ground
+    layWaters(world, waters); // capobake: the rivers' names, for the card and the close band
   }
   return world;
 }
@@ -4349,7 +4373,7 @@ function unpackWorld(w, disputes = { areas: [] }) {
       path.closePath();
       if (line.length > 1 && line[0][0] === line[line.length - 1][0] && line[0][1] === line[line.length - 1][1]) line.pop();
     }
-    byId.set(p.id, { ...p, n, path, poly, box: [x0, y0, x1, y1], area: areaOf(poly) }); // n: its number, for the lit map's colours. poly: its outline as points, for its triangles. area: for where a name goes
+    byId.set(p.id, { ...p, n, path, poly, box: p.box || [x0, y0, x1, y1], span: [x0, y0, x1, y1], area: areaOf(poly) }); // n: its number, for the lit map's colours. poly: its outline as points, for its triangles. area: for where a name goes. capobake: box, its larger side where the 180 degree line splits it (tools/provinces.py); span, all of it, for finding and drawing
   });
   const lines = arcs.map((pts) => { const l = new Path2D(); pts.forEach(([x, y], i) => (i ? l.lineTo(x, y) : l.moveTo(x, y))); return l; });
   const neighbours = new Map([...byId.keys()].map((id) => [id, []]));
@@ -4542,7 +4566,7 @@ function worldMap(canvas, world, o) {
     const grow = (m, who, p) => {
       if (!m.has(who)) m.set(who, { path: new Path2D(), box: [Infinity, Infinity, -Infinity, -Infinity] });
       const f = m.get(who); f.path.addPath(p.path);
-      f.box = [Math.min(f.box[0], p.box[0]), Math.min(f.box[1], p.box[1]), Math.max(f.box[2], p.box[2]), Math.max(f.box[3], p.box[3])];
+      const b = p.span || p.box; f.box = [Math.min(f.box[0], b[0]), Math.min(f.box[1], b[1]), Math.max(f.box[2], b[2]), Math.max(f.box[3], b[3])];
     };
     for (const p of world.provinces.values()) {
       const who = ownerNow(p.id), on = holderNow(p.id); owners.set(p.id, who); holders.set(p.id, on);
@@ -4654,7 +4678,7 @@ function worldMap(canvas, world, o) {
       c.fillStyle = o.colour?.(who) || ownerColour(who); c.fill(f.path, "evenodd");
     }
     if (layers.dots) { const pat = c.createPattern(dotted(), "repeat"), k = 1 / (d * s); pat.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0])); c.fillStyle = pat; c.fill(layers.dots, "evenodd"); } // the second mark (capo-improve 3.3)
-    if (o.tint) for (const p of world.provinces.values()) { const t = !(p.box[2] < vx0 || p.box[0] > vx1 || p.box[3] < vy0 || p.box[1] > vy1) && o.tint(p.id); if (t) { c.fillStyle = t; c.fill(p.path, "evenodd"); } } // features hook: a map view may tint single provinces
+    if (o.tint) for (const p of world.provinces.values()) { const b = p.span || p.box, t = !(b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) && o.tint(p.id); if (t) { c.fillStyle = t; c.fill(p.path, "evenodd"); } } // features hook: a map view may tint single provinces
     // lakes, and rivers by rank: the great ones always, the lesser as the map comes close
     if (world.lakes) {
       if (lit) { c.strokeStyle = "rgba(30,52,64,.55)"; c.lineWidth = 0.7 / s; c.stroke(world.lakes); } else { c.fillStyle = "#16242b"; c.fill(world.lakes); } // capomap: the lit ground draws its own lakes; a fine shore line here
@@ -4807,12 +4831,21 @@ function worldMap(canvas, world, o) {
       for (const p of world.provinces.values()) { const [x0, y0, x1, y1] = p.box; if ((x1 - x0) * s > least && (y1 - y0) * s > 14) once(p.name, p.label[0], p.label[1], 11, 500, false, lit ? 13 : 0); } // capomap: above the town that stands there
     }
     for (const p of towns) if (p.rank > 1) town(p); // mapdata hook
-    // capomap3: a made world's great rivers named along their course, from the country band
-    if (near > 1 && world.riverLines) for (const r of world.riverLines) {
-      const pts = r.pts.map(([x, y]) => spot(x, y)), len = pts.reduce((n, q, i) => (i ? n + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0), 0);
-      if (len < 90 || pts.every(([x, y]) => x < 0 || y < 0 || x > cw || y > ch)) continue;
-      const mid = pts.length >> 1, part = pts.slice(Math.max(0, mid - 4), mid + 5);
-      writeAlong(ctx, r.name, part, 11, 500, taken, { fill: "#cfe6f2", ink: "rgba(12,30,40,.8)", italic: true, spacing: 0.3 });
+    // capomap3: rivers named along their course, from the country band; capobake: the real world's too, once their rank is drawn, each name once in a stretch of screen
+    if (near > 1 && world.riverLines) {
+      const writ = new Map();
+      for (const r of world.riverLines) {
+        if (near < (r.band || 2)) continue;
+        const b = (r.box ||= boxOf(r.pts)), [bx0, by0] = spot(b[0], b[1]), [bx1, by1] = spot(b[2], b[3]);
+        if (bx1 < 0 || by1 < 0 || bx0 > cw || by0 > ch) continue;
+        const pts = r.pts.map(([x, y]) => spot(x, y)), len = pts.reduce((n, q, i) => (i ? n + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0), 0);
+        if (len < 90 || pts.every(([x, y]) => x < 0 || y < 0 || x > cw || y > ch)) continue;
+        const seen = pts.map(([x, y], i) => (x > 40 && y > 40 && x < cw - 40 && y < ch - 40 ? i : -1)).filter((i) => i >= 0);
+        if (!seen.length) continue;
+        const mid = seen[seen.length >> 1], part = pts.slice(Math.max(0, mid - 4), mid + 5), was = writ.get(r.name) || []; // the middle of what is on the screen, not of the whole line
+        if (was.some(([u, v]) => Math.hypot(u - pts[mid][0], v - pts[mid][1]) < 280)) continue;
+        if (writeAlong(ctx, r.name, part, 11, 500, taken, { fill: "#cfe6f2", ink: "rgba(12,30,40,.8)", italic: true, spacing: 0.3 })) writ.set(r.name, [...was, pts[mid]]);
+      }
     }
   }
   /** capomap3: a country's name along its curve, its size by the length of its land on the screen; false where it will not fit. */
@@ -4830,7 +4863,7 @@ function worldMap(canvas, world, o) {
   function pickAt(cx, cy) {
     const [mx, my] = at(cx, cy), inside = (b) => mx >= b[0] && mx <= b[2] && my >= b[1] && my <= b[3];
     const areas = (world.disputes || []).filter((a) => inside(a.box) && probe.isPointInPath(a.path, mx, my, "evenodd"));
-    for (const p of world.provinces.values()) if (inside(p.box) && probe.isPointInPath(p.path, mx, my, "evenodd")) return { ...p, disputes: areas };
+    for (const p of world.provinces.values()) if (inside(p.span || p.box) && probe.isPointInPath(p.path, mx, my, "evenodd")) return { ...p, disputes: areas };
     return null;
   }
   const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };

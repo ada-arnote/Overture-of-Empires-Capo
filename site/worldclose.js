@@ -22,6 +22,29 @@ export function layDetail(w, world) {
   return d;
 }
 
+/**
+ * The real world's river names (maps/waters.json from tools/relief.py --waters): names, the greater first; of, each river
+ * line's name (an index, or -1); by, each province's named rivers. Gives the card's facts their rivers, and the close band
+ * its names along a river's course: a line is named once the map draws its rank (band), from the region band on.
+ */
+export function layWaters(world, waters) {
+  if (!Array.isArray(waters?.names) || !Array.isArray(waters.of)) return;
+  const names = waters.names;
+  world.riverNames = Object.fromEntries(Object.entries(waters.by || {}).map(([id, ks]) => [id, ks.map((k) => names[k]).filter(Boolean)]));
+  world.riverLines = [];
+  waters.rivers.forEach(([rank, ...d], i) => {
+    const name = names[waters.of[i]];
+    if (!name || d.length < 12) return;
+    const pts = [];
+    let x = 0, y = 0;
+    for (let k = 0; k < d.length; k += 2) { x += d[k]; y += d[k + 1]; pts.push([x / 10, y / 10]); }
+    world.riverLines.push({ name, rank, band: Math.max(2, rank), pts, box: boxOf(pts) });
+  });
+}
+
+/** The box round a line's points: [x0, y0, x1, y1]. */
+export const boxOf = (pts) => pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
+
 /** A line through points, rounded at its corners (through the middle of each step), so a river made on cells does not zigzag. */
 function smooth(path, pts) {
   path.moveTo(pts[0][0], pts[0][1]);

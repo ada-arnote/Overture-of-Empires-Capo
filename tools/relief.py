@@ -2,10 +2,14 @@
 # Bakes Capo's relief from open data, offline. Nothing here ships; only its two small outputs do:
 #   maps/relief.webp   the world's heights on the map's own projection (Miller, as tools/provinces.py), one byte a point:
 #                      96 is the sea's surface, below it the sea floor, above it the land; alpha marks ice (255 none, 128 ice)
-#   maps/waters.json   the larger rivers and lakes as lines and outlines, in the map's own units
+#   maps/waters.json   the larger rivers and lakes as lines and outlines, in the map's own units, with the rivers' names: names
+#                      (the greater first), of (each line's name, an index into names, or -1) and by (each province of
+#                      maps/world.json: the names of the rivers that run through it, the greater first)
 # From: ETOPO 2022, 60 arc-second ice-surface elevation, NOAA NCEI (CC0-1.0, doi:10.25921/fd45-gt74), and
 #       Natural Earth 1:10m glaciated areas, lakes, and rivers with lake centre lines (public domain).
 # python -I tools/relief.py <ETOPO_2022_v1_60s_N90W180_surface.tif> <folder with the three Natural Earth zips>
+#    or: python -I tools/relief.py --waters <folder with ne_10m_rivers_lake_centerlines.zip>
+#        the rivers alone, with their names, keeping the lakes already in maps/waters.json (no heights or lakes needed)
 # Needs NumPy and Pillow. -I keeps Python from loading anything out of the download folders.
 import json, math, pathlib, site, struct, sys, zipfile
 sys.path.append(site.getusersitepackages())
@@ -126,13 +130,7 @@ def main(tif, folder):
     out.save(ROOT / "maps" / "relief.webp", "WEBP", quality=80, method=6, exact=True)
     print("relief.webp", (ROOT / "maps" / "relief.webp").stat().st_size, "bytes")
     # waters: the larger rivers as lines with a rank (0 the greatest), the larger lakes as outlines
-    rivers, lakes = [], []
-    for parts, row in shapes(folder, "ne_10m_rivers_lake_centerlines"):
-        rank = int(float(row.get("scalerank") or 9))
-        if rank > 6: continue
-        for line in parts:
-            flat = thin([miller(*p) for p in line], 0.45)
-            if len(flat) > 1 and sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(flat, flat[1:])) > 3: rivers.append([min(3, rank // 2)] + packed(flat))
+    lakes = []
     for parts, row in shapes(folder, "ne_10m_lakes"):
         if int(float(row.get("scalerank") or 9)) > 3: continue
         ring = max(parts, key=len)
@@ -140,12 +138,56 @@ def main(tif, folder):
         far = max(range(len(pts)), key=lambda i: math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]))  # a closed line is thinned as two halves
         flat = thin(pts[:far + 1], 0.4)[:-1] + thin(pts[far:], 0.4)[:-1]
         if len(flat) > 3: lakes.append(packed(flat))
-    rivers.sort(); lakes.sort()
-    text = json.dumps({"source": "Natural Earth 1:10m rivers with lake centre lines, and lakes, version 5, public domain. Thinned and repacked by tools/relief.py.", "rivers": rivers, "lakes": lakes}, separators=(",", ":"))
-    (ROOT / "maps" / "waters.json").write_text(text + "\n", encoding="utf8")
-    print("waters.json", len(text), "bytes;", len(rivers), "river lines,", len(lakes), "lakes")
+    waters(folder, sorted(lakes))
+
+
+def waters(folder, lakes):
+    """The rivers of scale rank 8 and above, ranked 0 to 3 for the map (rank 7 and 8 join 6 in the close band's rank 3), each
+    line with its river's name where the file gives one, and the named rivers of each province, by where their lines run."""
+    sys.path.insert(0, str(ROOT / "tools"))  # our own mapdata.py, beside this file: the provinces and the test for which holds a point
+    from mapdata import provinces, holder
+    provs = provinces()
+    grid = {}
+    for p in provs:
+        x0, y0, x1, y1 = p["box"]
+        if x1 - x0 > WIDTH / 2: continue  # the three across the 180 degree line hold no named river
+        for gx in range(int(x0 // 40), int(x1 // 40) + 1):
+            for gy in range(int(y0 // 40), int(y1 // 40) + 1): grid.setdefault((gx, gy), []).append(p)
+    lines, great = [], {}
+    for parts, row in shapes(folder, "ne_10m_rivers_lake_centerlines"):
+        rank = int(float(row.get("scalerank") or 9))
+        if rank > 8: continue
+        name = " ".join((row.get("name_en") or row.get("name") or "").replace("\x00", "").split())
+        if "\ufffd" in name: name = ""
+        for line in parts:
+            flat = thin([miller(*p) for p in line], 0.45)
+            long = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(flat, flat[1:]))
+            if len(flat) < 2 or long <= 3: continue
+            lines.append((min(3, rank // 2), packed(flat), name, flat))
+            if name: great[name] = min(great.get(name, (99, 0)), (rank, -long))
+    names = sorted(great, key=lambda n: (great[n], n))  # the greater first: by scale rank, then the longest line
+    index = {n: i for i, n in enumerate(names)}
+    lines.sort(key=lambda t: (t[0], t[1]))
+    by = {}
+    for rank, _, name, flat in lines:
+        if not name: continue
+        for (ax, ay), (bx, by_) in zip(flat, flat[1:]):  # a point every map unit or so along the line
+            steps = max(1, int(math.hypot(bx - ax, by_ - ay)))
+            for k in range(steps):
+                x, y = ax + (bx - ax) * k / steps, ay + (by_ - ay) * k / steps
+                p = holder(x, y, grid.get((int(x // 40), int(y // 40)), []))
+                if p: by.setdefault(p["id"], set()).add(index[name])
+    by = {pid: sorted(v) for pid, v in sorted(by.items())}
+    rivers = [[rank] + d for rank, d, _, _ in lines]
+    of = [index[name] if name else -1 for _, _, name, _ in lines]
+    text = json.dumps({"source": "Natural Earth 1:10m rivers with lake centre lines, and lakes, version 5, public domain. Thinned, repacked and named by tools/relief.py.", "rivers": rivers, "lakes": lakes, "names": names, "of": of, "by": by}, separators=(",", ":"), ensure_ascii=False)
+    (ROOT / "maps" / "waters.json").write_text(text + "\n", encoding="utf8", newline="")
+    print("waters.json", len(text.encode("utf8")), "bytes;", len(rivers), "river lines,", sum(1 for k in of if k >= 0), "named,", len(names), "names,", len(by), "provinces with a named river,", len(lakes), "lakes")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3: sys.exit(__doc__ or "python -I tools/relief.py <ETOPO tif> <folder with the Natural Earth zips>")
+    if len(sys.argv) == 3 and sys.argv[1] == "--waters":
+        waters(sys.argv[2], json.loads((ROOT / "maps" / "waters.json").read_text(encoding="utf8"))["lakes"])
+        sys.exit()
+    if len(sys.argv) != 3: sys.exit("python -I tools/relief.py <ETOPO tif> <folder with the Natural Earth zips>\n   or: python -I tools/relief.py --waters <folder with the rivers zip>")
     main(sys.argv[1], sys.argv[2])
