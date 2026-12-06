@@ -2,20 +2,23 @@
 // The games' icons (ruling 187): the prompts, the Gemini script's requests, the import's lists, and the launcher's fallback.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { GAME_ICONS, iconOf } from "../site/gameicons.js";
-import { EARLY, GAMES, build, card, coverOf, early, railItem, shotOf } from "../site/home.js";
+import { GAME_ICONS, ICON_LAYERS, iconOf, iconTree } from "../site/gameicons.js";
+import { EARLY, GAMES, build, card, coverOf, early, hero, railItem, shotOf } from "../site/home.js";
+import { gamePage } from "../site/gamepage.js";
 import { imageIn, main as gemini, parseArgs, promptFor, readPrompts, request } from "../tools/icons-gemini.mjs";
-import { KEYS, credited, listed, parseArgs as importArgs, sources } from "../tools/icons-import.mjs";
+import { KEYS, credited, found, listed, main as importIcons, parseArgs as importArgs, sources, styled } from "../tools/icons-import.mjs";
 
 const ALL = [...GAMES, ...EARLY];
-const ICONS = { banners: [[64, 128, 256], "webp"], tile: [[64], "png"] };
+const ICONS = { banners: ["emblem", "line"], tile: ["line"] };
 const flat = (t) => JSON.stringify(t);
 
 test("until icons are imported, the rail keeps its letters and the cards their pictures", () => {
   assert.deepEqual(Object.keys(GAME_ICONS).filter((k) => !KEYS.includes(k)), [], "only known games are listed");
+  assert.deepEqual(Object.keys(ICON_LAYERS), Object.keys(GAME_ICONS), "each listed game's layers are listed");
   const none = {};
   for (const g of ALL) {
     assert.equal(iconOf(g.key, 64, none), null);
@@ -27,18 +30,30 @@ test("until icons are imported, the rail keeps its letters and the cards their p
   for (const g of GAMES) assert.match(flat(card(g, null, none)), /shots\//);
 });
 
-test("an imported icon takes the letters' and the picture's place, at the size drawn, with a 2x source", () => {
+test("an imported icon takes the letters' and the picture's place: a span of its layers, never an img or a style", () => {
   const g = GAMES.find((x) => x.key === "banners"), rail = flat(railItem(g, null, ICONS));
   assert.match(rail, /l-mono l-icon g-banners/);
-  assert.match(rail, /"src":"icons\/games\/banners-64\.webp","srcset":"icons\/games\/banners-64\.webp 1x, icons\/games\/banners-128\.webp 2x"/);
+  assert.match(rail, /\["span",\{"class":"g-icon","data-g":"banners","aria-hidden":"true"\},\["i",\{"class":"g-l1"\}\],\["i",\{"class":"g-l2"\}\],\["i",\{"class":"g-l3"\}\],\["i",\{"class":"g-l4"\}\]\]/);
   assert.doesNotMatch(rail, /"BB"/);
-  assert.match(flat(card(g, null, ICONS)), /h-pic h-icon.*banners-128\.webp.*banners-256\.webp 2x/);
-  assert.doesNotMatch(flat(card(g, null, ICONS)), /shots\//);
-  assert.equal(coverOf("banners", ICONS).src, "icons/games/banners-256.webp");
-  assert.deepEqual(iconOf("tile", 128, ICONS), { src: "icons/games/tile-64.png", srcset: "icons/games/tile-64.png 1x", width: "128", height: "128" }, "the largest there is");
+  const c = flat(card(g, null, ICONS));
+  assert.match(c, /h-pic h-icon.*"role":"img","aria-label":"The world board of Brass and Banners/, "the card's icon is read with the card picture's words");
+  assert.doesNotMatch(c, /shots\//);
+  for (const t of [rail, c, flat(early(g, null, ICONS))]) { assert.doesNotMatch(t, /"style"/); assert.doesNotMatch(t, /\["img",/); }
+  const cover = coverOf("banners", ICONS);
+  assert.equal(cover.icon.g, "banners");
+  assert.equal(cover.src, undefined, "an icon has no single picture");
+  assert.deepEqual(iconOf("banners", 128, ICONS, { banners: [1, 3] }), { g: "banners", sets: ["emblem", "line"], layers: [1, 3], width: "128", height: "128" });
+  assert.deepEqual(iconOf("tile", 64, ICONS, {}).layers, [1, 2, 3, 4], "all four when the list does not say");
+  assert.deepEqual(iconOf("tile", 64, ICONS).sets, ["line"]);
   assert.equal(iconOf("fable", 64, ICONS), null);
-  assert.equal(iconOf("banners", 64, { banners: [[64], "gif"] }), null, "only webp and png");
+  assert.equal(iconOf("banners", 64, { banners: ["photo"] }), null, "only emblem and line");
+  assert.equal(iconOf("banners", 64, { banners: [[64], "webp"] }), null, "the old rows are not read");
   assert.equal(iconOf("toString", 64, ICONS), null);
+  assert.deepEqual(iconTree(iconOf("tile", 32, ICONS, { tile: [2] }), "Hedge", "gp-icon"), ["span", { class: "g-icon gp-icon", "data-g": "tile", role: "img", "aria-label": "Hedge" }, ["i", { class: "g-l2" }]]);
+  // the hero, the game's page and a save's row draw it too
+  assert.match(flat(gamePage(g, { icon: iconOf("banners", 64, ICONS) })), /\["span",\{"class":"g-icon gp-icon","data-g":"banners","aria-hidden":"true"\}/);
+  assert.equal(hero([{ key: "banners", game: "Brass and Banners", line: "x", page: "p", pic: cover }]).tree[2][0], "div");
+  assert.match(flat(hero([{ key: "banners", game: "Brass and Banners", line: "x", page: "p", pic: cover }]).tree), /h-pic l-hero-pic h-icon"\},\["span",\{"class":"g-icon"/);
 });
 
 test("one prompt per game, by genre and generic pieces only: no game's name, nor our own", () => {
@@ -106,14 +121,120 @@ test("the import finds <game>.png in the folder, or the browser's own file names
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("the import lists the games in site/gameicons.js and credits each file as AI-made and temporary", () => {
-  const js = readFileSync(new URL("../site/gameicons.js", import.meta.url), "utf8");
-  const one = listed(js, { glass: [[64, 128, 256], "webp"] }), two = listed(one, { banners: [[64, 128, 256], "webp"], glass: [[64], "png"] });
-  assert.match(two, /GAME_ICONS = Object\.freeze\(\{\n {2}banners: \[\[64, 128, 256\], "webp"\],\n {2}glass: \[\[64\], "png"\],\n\}\);/);
+test("the import's flags: --set emblem or line, --made-by local only for Capo's own picks", () => {
+  assert.equal(importArgs([]).set, "emblem");
+  assert.equal(importArgs([]).by, "gemini");
+  assert.equal(importArgs(["--set", "line"]).set, "line");
+  assert.throws(() => importArgs(["--set", "outline"]), /--set is emblem or line/);
+  assert.equal(importArgs(["--made-by", "local", "--pick", "game=capo-emblem.png"]).by, "local");
+  assert.throws(() => importArgs(["--made-by", "local"]), /--pick game=/);
+  assert.throws(() => importArgs(["--made-by", "local", "--pick", "banners=x.png"]), /Capo's icons/);
+  assert.throws(() => importArgs(["--made-by", "me"]), /--made-by is gemini or local/);
+  assert.throws(() => importArgs(["--sizes", "64"]), /unknown flag/, "the masks are one size");
+});
+
+test("with no --pick the import takes <game>-<set>.png first, then <game>.png", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "icons-"));
+  try {
+    for (const f of ["banners.png", "banners-line.png", "glass-line.jpg", "fable-emblem.png"]) writeFileSync(path.join(dir, f), "");
+    const base = (o) => Object.fromEntries(Object.entries(sources(importArgs(["--from", dir, ...o])).files).map(([k, f]) => [k, path.basename(f)]));
+    assert.deepEqual(base([]), { banners: "banners.png", fable: "fable-emblem.png" });
+    assert.deepEqual(base(["--set", "line"]), { banners: "banners-line.png", glass: "glass-line.jpg" });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the import lists each game's sets and layers in site/gameicons.js, merged by game, and drops one with none", () => {
+  const shipped = readFileSync(new URL("../site/gameicons.js", import.meta.url), "utf8"), onDisk = found(readdirSync(new URL("../site/icons/games/", import.meta.url)));
+  assert.equal(listed(shipped, onDisk), shipped, "the file as it ships is what the import writes for the masks on disk");
+  const js = listed(shipped, Object.fromEntries(Object.keys(GAME_ICONS).map((k) => [k, {}]))); // no icons
+  const one = listed(js, { glass: { emblem: [1, 2] } }), two = listed(one, { banners: { emblem: [1, 2, 3], line: [1, 4] }, glass: { line: [2] } });
+  assert.match(two, /GAME_ICONS = Object\.freeze\(\{\n {2}banners: \["emblem", "line"\],\n {2}glass: \["line"\],\n\}\);\nexport const ICON_LAYERS = Object\.freeze\(\{\n {2}banners: \[1, 2, 3, 4\],\n {2}glass: \[2\],\n\}\);\n\/\/ icons: end/);
   assert.equal(listed(two, {}), two, "listing again changes nothing");
-  const head = "file,title,maker,licence,source,date,changes\r\nsite/icons/games/glass-64.webp,old,x,own work,y,2026-01-01,none\r\n";
-  const made = [64, 128].map((size) => ({ key: "glass", size, type: "webp", model: "gemini-2.5-flash-image", file: `site/icons/games/glass-${size}.webp` }));
+  assert.doesNotMatch(listed(two, { glass: {} }), /glass/);
+  assert.equal(listed(js, {}), js, "with no icons, listing nothing changes nothing");
+  assert.deepEqual(found(["banners-emblem-3.webp", "banners-emblem-1.webp", "banners-line-2.webp", "risk-emblem-1.webp", "banners-64.webp", "tile-line-5.webp"]), { banners: { emblem: [1, 3], line: [2] } });
+});
+
+test("the import writes site/gameicons.css: one masked layer per rule, line art under data-icons, and no rule for a missing file", () => {
+  const css = readFileSync(new URL("../site/gameicons.css", import.meta.url), "utf8");
+  assert.equal(styled(css, found(readdirSync(new URL("../site/icons/games/", import.meta.url)))), css, "the file as it ships is what the import writes for the masks on disk");
+  assert.match(css, /^\.g-icon \{ position: relative; display: inline-block/m);
+  assert.match(css, /^\.g-icon > i \{ position: absolute; inset: 0;[^}]*mask-size: contain; [^}]*mask-repeat: no-repeat; [^}]*mask-position: center \}/m);
+  for (const n of [1, 2, 3, 4]) assert.match(css, new RegExp(`^\\.g-l${n} \\{ background: var\\(--ic${n}, currentColor\\) \\}`, "m"));
+  assert.match(css, /@media \(forced-colors: active\) \{ \.g-icon > i \{ forced-color-adjust: none; background: CanvasText \} \}/);
+  const out = styled(css, { tile: { line: [1] }, banners: { emblem: [1, 2], line: [1, 3] } }), rules = out.slice(out.indexOf("/* icons: begin")).split("\n").slice(1, -2);
+  assert.deepEqual(rules, [
+    '.g-icon[data-g="banners"] > .g-l1 { -webkit-mask-image: url(icons/games/banners-emblem-1.webp); mask-image: url(icons/games/banners-emblem-1.webp) }',
+    '.g-icon[data-g="banners"] > .g-l2 { -webkit-mask-image: url(icons/games/banners-emblem-2.webp); mask-image: url(icons/games/banners-emblem-2.webp) }',
+    ':root[data-icons="line"] .g-icon[data-g="banners"] > .g-l1 { -webkit-mask-image: url(icons/games/banners-line-1.webp); mask-image: url(icons/games/banners-line-1.webp) }',
+    ':root[data-icons="line"] .g-icon[data-g="banners"] > .g-l2 { -webkit-mask-image: linear-gradient(#0000, #0000); mask-image: linear-gradient(#0000, #0000) }',
+    ':root[data-icons="line"] .g-icon[data-g="banners"] > .g-l3 { -webkit-mask-image: url(icons/games/banners-line-3.webp); mask-image: url(icons/games/banners-line-3.webp) }',
+    '.g-icon[data-g="tile"] > .g-l1 { -webkit-mask-image: url(icons/games/tile-line-1.webp); mask-image: url(icons/games/tile-line-1.webp) }',
+  ], "a game with only line art draws it always");
+  assert.equal(styled(out, { glass: { emblem: [4] } }).match(/data-g="/g).length, 1, "made again whole from the files");
+  // the page links it, before the launcher's own sizes
+  const html = readFileSync(new URL("../site/home.html", import.meta.url), "utf8");
+  assert.ok(html.indexOf('href="gameicons.css"') > 0 && html.indexOf('href="gameicons.css"') < html.indexOf('href="launcher.css"'));
+});
+
+test("the import credits each mask as AI-made and temporary, or Capo's shield as our own drawing", () => {
+  const head = "file,title,maker,licence,source,date,changes\r\nsite/icons/games/glass-64.webp,old,x,own work,y,2026-01-01,none\r\nsite/icons/games/glass-line-1.webp,old,x,own work,y,2026-01-01,none\r\nsite/icons/games/glass-emblem-4.webp,old,x,own work,y,2026-01-01,none\r\n";
+  const made = [1, 2].map((layer) => ({ key: "glass", set: "emblem", layer, model: "gemini-2.5-flash-image", by: "gemini", file: `site/icons/games/glass-emblem-${layer}.webp` }));
   const c = credited(head, made, "2026-12-05"), rows = c.trim().split("\r\n");
-  assert.equal(rows.length, 3, "the old row is replaced");
-  assert.equal(rows[1], 'site/icons/games/glass-64.webp,"Icon of Grain and Glass (AI-made, temporary)",Arnote Studios with Google Gemini (gemini-2.5-flash-image),"AI-made, temporary","AI-made, temporary (Gemini), ruling 187: prompt in tools/icons-prompts.json, chosen and reviewed by the owner",2026-12-05,cropped square and resized to 64 px WEBP');
+  assert.deepEqual(rows.map((r) => r.split(",")[0]), ["file", "site/icons/games/glass-line-1.webp", "site/icons/games/glass-emblem-1.webp", "site/icons/games/glass-emblem-2.webp"], "the set's old rows and the old single picture go; the other set stays");
+  assert.equal(rows[2], 'site/icons/games/glass-emblem-1.webp,"Icon of Grain and Glass, emblem, layer 1 (AI-made, temporary)",Arnote Studios with Google Gemini (gemini-2.5-flash-image),"AI-made, temporary","AI-made, temporary (Gemini), ruling 187: prompt in tools/icons-prompts.json, chosen and reviewed by the owner",2026-12-05,snapped to the four key colours; layer 1 as a 256 px WEBP mask');
+  const own = credited("file,title,maker,licence,source,date,changes\n", [{ key: "game", set: "line", layer: 3, model: null, by: "local", file: "site/icons/games/game-line-3.webp" }], "2026-12-06");
+  assert.equal(own.trim().split("\n")[1], 'site/icons/games/game-line-3.webp,"Icon of Capo, the story game (also Coda\'s for now), line, layer 3",Arnote Studios,own work,Drawn from the Ancient Kingdom shield by tools/icons-shield.py,2026-12-06,snapped to the four key colours; layer 3 as a 256 px WEBP mask');
+  assert.doesNotMatch(own, /AI-made|Gemini/);
+});
+
+const PY = ["python", "py", "python3"].find((p) => spawnSync(p, ["-c", "import PIL"], { encoding: "utf8" }).status === 0);
+test("the import snaps a four-colour picture to masks: light grey is white, specks go, a colour not drawn writes no file", { skip: !PY && "needs Python with Pillow" }, () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "icons-")), repo = path.join(dir, "repo"), from = path.join(dir, "review");
+  try {
+    for (const d of ["site", from]) mkdirSync(path.join(d === "site" ? repo : "", d), { recursive: true });
+    for (const f of ["gameicons.js", "gameicons.css"]) writeFileSync(path.join(repo, "site", f), readFileSync(new URL(`../site/${f}`, import.meta.url), "utf8"));
+    writeFileSync(path.join(repo, "CREDITS.csv"), "file,title,maker,licence,source,date,changes\n");
+    // 512 px: a black ring, a blue square, a red disc, a light grey wash, near-white noise, and a 3 px green speck
+    const pic = path.join(from, "capo-line.png");
+    const draw = spawnSync(PY, ["-c", `
+import sys
+from PIL import Image, ImageDraw
+im = Image.new("RGB", (512, 512), (255, 255, 255)); d = ImageDraw.Draw(im)
+d.rectangle((0, 0, 511, 100), fill=(215, 215, 215))
+d.point([(300, 50), (310, 60)], fill=(240, 244, 236))
+d.ellipse((40, 140, 470, 500), outline=(10, 10, 10), width=24)
+d.rectangle((150, 220, 260, 330), fill=(20, 20, 235))
+d.ellipse((290, 260, 400, 370), fill=(235, 15, 10))
+d.rectangle((420, 120, 422, 122), fill=(0, 200, 0))
+im.save(sys.argv[1])`, pic], { encoding: "utf8" });
+    assert.equal(draw.status, 0, draw.stderr);
+    const say = [];
+    assert.equal(importIcons(["--repo", repo, "--from", from, "--set", "line", "--made-by", "local", "--pick", "game=capo-line.png", "--date", "2026-12-06"], (l) => say.push(l)), 0);
+    const games = path.join(repo, "site/icons/games");
+    assert.deepEqual(readdirSync(games).sort(), ["game-line-1.webp", "game-line-2.webp", "game-line-3.webp"], "no green file: the speck is gone");
+    const read = spawnSync(PY, ["-c", `
+import sys, json
+from PIL import Image
+out = {}
+for f in sys.argv[1:]:
+    im = Image.open(f); a = im.getchannel("A"); h = a.histogram()
+    out[f[-6]] = [im.size, im.mode, im.getpixel((128, 128))[:3], sum(h[1:255]), h[255], a.getpixel((128, 10))]
+print(json.dumps(out))`, ...[1, 2, 3].map((n) => path.join(games, `game-line-${n}.webp`))], { encoding: "utf8" });
+    assert.equal(read.status, 0, read.stderr);
+    const m = JSON.parse(read.stdout);
+    for (const n of ["1", "2", "3"]) {
+      assert.deepEqual(m[n].slice(0, 2), [[256, 256], "RGBA"]);
+      assert.ok(m[n][3] > 0, `layer ${n} is antialiased: some partial alpha`);
+      assert.ok(m[n][4] > 0, `layer ${n} has solid pixels`);
+      assert.equal(m[n][5], 0, `the light grey wash is white, not layer ${n}`);
+    }
+    assert.deepEqual(m["2"][2], [255, 255, 255], "white under the alpha");
+    assert.match(readFileSync(path.join(repo, "site/gameicons.js"), "utf8"), /game: \["line"\],[\s\S]*game: \[1, 2, 3\],/);
+    assert.match(readFileSync(path.join(repo, "site/gameicons.css"), "utf8"), /^\.g-icon\[data-g="game"\] > \.g-l3 \{ -webkit-mask-image: url\(icons\/games\/game-line-3\.webp\)/m);
+    const credits = readFileSync(path.join(repo, "CREDITS.csv"), "utf8");
+    assert.equal(credits.trim().split("\n").length, 4);
+    assert.match(credits, /game-line-2\.webp,[^\n]*,Arnote Studios,own work,Drawn from the Ancient Kingdom shield by tools\/icons-shield\.py,2026-12-06,/);
+    assert.ok(!existsSync(path.join(games, "game-line-4.webp")));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

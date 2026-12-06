@@ -1,0 +1,87 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The games' icons (ruling 187; site/gameicons.js). An icon is a span of up to four <i> layers; each layer is an alpha mask
+   (site/icons/games/<key>-<set>-<n>.webp) painted in a theme colour, --ic1 to --ic4 (site/looks.js iconTones), or the text
+   colour where no theme sets them. The emblems draw by default and the line art under :root[data-icons="line"] (Settings,
+   Game icons). Sizes are the launcher's (site/launcher.css); 32 px stands in elsewhere. No style attribute is used, as the
+   page rule (style-src 'self') asks. */
+.g-icon { position: relative; display: inline-block; width: 32px; height: 32px; flex: none; vertical-align: middle }
+/* a layer with no rule below is masked out, so a layer missing from a set never shows as a block of colour */
+.g-icon > i { position: absolute; inset: 0; -webkit-mask-image: linear-gradient(#0000, #0000); mask-image: linear-gradient(#0000, #0000);
+  -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center }
+.g-l1 { background: var(--ic1, currentColor) }
+.g-l2 { background: var(--ic2, currentColor) }
+.g-l3 { background: var(--ic3, currentColor) }
+.g-l4 { background: var(--ic4, currentColor) }
+@media (forced-colors: active) { .g-icon > i { forced-color-adjust: none; background: CanvasText } }
+
+/* tools/icons-import.mjs writes the rules below, one per game, set and layer; nothing else edits them */
+/* icons: begin (tools/icons-import.mjs) */
+.g-icon[data-g="banners"] > .g-l1 { -webkit-mask-image: url(icons/games/banners-emblem-1.webp); mask-image: url(icons/games/banners-emblem-1.webp) }
+.g-icon[data-g="banners"] > .g-l2 { -webkit-mask-image: url(icons/games/banners-emblem-2.webp); mask-image: url(icons/games/banners-emblem-2.webp) }
+.g-icon[data-g="banners"] > .g-l3 { -webkit-mask-image: url(icons/games/banners-emblem-3.webp); mask-image: url(icons/games/banners-emblem-3.webp) }
+.g-icon[data-g="banners"] > .g-l4 { -webkit-mask-image: url(icons/games/banners-emblem-4.webp); mask-image: url(icons/games/banners-emblem-4.webp) }
+:root[data-icons="line"] .g-icon[data-g="banners"] > .g-l1 { -webkit-mask-image: url(icons/games/banners-line-1.webp); mask-image: url(icons/games/banners-line-1.webp) }
+:root[data-icons="line"] .g-icon[data-g="banners"] > .g-l2 { -webkit-mask-image: linear-gradient(#0000, #0000); mask-image: linear-gradient(#0000, #0000) }
+:root[data-icons="line"] .g-icon[data-g="banners"] > .g-l3 { -webkit-mask-image: url(icons/games/banners-line-3.webp); mask-image: url(icons/games/banners-line-3.webp) }
+:root[data-icons="line"] .g-icon[data-g="banners"] > .g-l4 { -webkit-mask-image: url(icons/games/banners-line-4.webp); mask-image: url(icons/games/banners-line-4.webp) }
+.g-icon[data-g="fable"] > .g-l1 { -webkit-mask-image: url(icons/games/fable-emblem-1.webp); mask-image: url(icons/games/fable-emblem-1.webp) }
+.g-icon[data-g="fable"] > .g-l2 { -webkit-mask-image: url(icons/games/fable-emblem-2.webp); mask-image: url(icons/games/fable-emblem-2.webp) }
+.g-icon[data-g="fable"] > .g-l3 { -webkit-mask-image: url(icons/games/fable-emblem-3.webp); mask-image: url(icons/games/fable-emblem-3.webp) }
+.g-icon[data-g="fable"] > .g-l4 { -webkit-mask-image: url(icons/games/fable-emblem-4.webp); mask-image: url(icons/games/fable-emblem-4.webp) }
+:root[data-icons="line"] .g-icon[data-g="fable"] > .g-l1 { -webkit-mask-image: url(icons/games/fable-line-1.webp); mask-image: url(icons/games/fable-line-1.webp) }
+:root[data-icons="line"] .g-icon[data-g="fable"] > .g-l2 { -webkit-mask-image: url(icons/games/fable-line-2.webp); mask-image: url(icons/games/fable-line-2.webp) }
+:root[data-icons="line"] .g-icon[data-g="fable"] > .g-l3 { -webkit-mask-image: linear-gradient(#0000, #0000); mask-image: linear-gradient(#0000, #0000) }
+:root[data-icons="line"] .g-icon[data-g="fable"] > .g-l4 { -webkit-mask-image: linear-gradient(#0000, #0000); mask-image: linear-gradient(#0000, #0000) }
+.g-icon[data-g="glass"] > .g-l1 { -webkit-mask-image: url(icons/games/glass-emblem-1.webp); mask-image: url(icons/games/glass-emblem-1.webp) }
+.g-icon[data-g="glass"] > .g-l2 { -webkit-mask-image: url(icons/games/glass-emblem-2.webp); mask-image: url(icons/games/glass-emblem-2.webp) }
+.g-icon[data-g="glass"] > .g-l3 { -webkit-mask-image: url(icons/games/glass-emblem-3.webp); mask-image: url(icons/games/glass-emblem-3.webp) }
+.g-icon[data-g="glass"] > .g-l4 { -webkit-mask-image: url(icons/games/glass-emblem-4.webp); mask-image: url(icons/games/glass-emblem-4.webp) }
+:root[data-icons="line"] .g-icon[data-g="glass"] > .g-l1 { -webkit-mask-image: url(icons/games/glass-line-1.webp); mask-image: url(icons/games/glass-line-1.webp) }
+:root[data-icons="line"] .g-icon[data-g="glass"] > .g-l2 { -webkit-mask-image: url(icons/games/glass-line-2.webp); mask-image: url(icons/games/glass-line-2.webp) }
+:root[data-icons="line"] .g-icon[data-g="glass"] > .g-l3 { -webkit-mask-image: linear-gradient(#0000, #0000); mask-image: linear-gradient(#0000, #0000) }
+:root[data-icons="line"] .g-icon[data-g="glass"] > .g-l4 { -webkit-mask-image: linear-gradient(#0000, #0000); mask-image: linear-gradient(#0000, #0000) }
+.g-icon[data-g="inch"] > .g-l1 { -webkit-mask-image: url(icons/games/inch-emblem-1.webp); mask-image: url(icons/games/inch-emblem-1.webp) }
+.g-icon[data-g="inch"] > .g-l3 { -webkit-mask-image: url(icons/games/inch-emblem-3.webp); mask-image: url(icons/games/inch-emblem-3.webp) }
+.g-icon[data-g="inch"] > .g-l4 { -webkit-mask-image: url(icons/games/inch-emblem-4.webp); mask-image: url(icons/games/inch-emblem-4.webp) }
+:root[data-icons="line"] .g-icon[data-g="inch"] > .g-l1 { -webkit-mask-image: url(icons/games/inch-line-1.webp); mask-image: url(icons/games/inch-line-1.webp) }
+:root[data-icons="line"] .g-icon[data-g="inch"] > .g-l2 { -webkit-mask-image: url(icons/games/inch-line-2.webp); mask-image: url(icons/games/inch-line-2.webp) }
+:root[data-icons="line"] .g-icon[data-g="inch"] > .g-l3 { -webkit-mask-image: linear-gradient(#0000, #0000); mask-image: linear-gradient(#0000, #0000) }
+:root[data-icons="line"] .g-icon[data-g="inch"] > .g-l4 { -webkit-mask-image: linear-gradient(#0000, #0000); mask-image: linear-gradient(#0000, #0000) }
+.g-icon[data-g="game"] > .g-l1 { -webkit-mask-image: url(icons/games/game-emblem-1.webp); mask-image: url(icons/games/game-emblem-1.webp) }
+.g-icon[data-g="game"] > .g-l2 { -webkit-mask-image: url(icons/games/game-emblem-2.webp); mask-image: url(icons/games/game-emblem-2.webp) }
+.g-icon[data-g="game"] > .g-l3 { -webkit-mask-image: url(icons/games/game-emblem-3.webp); mask-image: url(icons/games/game-emblem-3.webp) }
+.g-icon[data-g="game"] > .g-l4 { -webkit-mask-image: url(icons/games/game-emblem-4.webp); mask-image: url(icons/games/game-emblem-4.webp) }
+:root[data-icons="line"] .g-icon[data-g="game"] > .g-l1 { -webkit-mask-image: url(icons/games/game-line-1.webp); mask-image: url(icons/games/game-line-1.webp) }
+:root[data-icons="line"] .g-icon[data-g="game"] > .g-l2 { -webkit-mask-image: url(icons/games/game-line-2.webp); mask-image: url(icons/games/game-line-2.webp) }
+:root[data-icons="line"] .g-icon[data-g="game"] > .g-l3 { -webkit-mask-image: url(icons/games/game-line-3.webp); mask-image: url(icons/games/game-line-3.webp) }
+:root[data-icons="line"] .g-icon[data-g="game"] > .g-l4 { -webkit-mask-image: url(icons/games/game-line-4.webp); mask-image: url(icons/games/game-line-4.webp) }
+.g-icon[data-g="margins"] > .g-l1 { -webkit-mask-image: url(icons/games/margins-emblem-1.webp); mask-image: url(icons/games/margins-emblem-1.webp) }
+.g-icon[data-g="margins"] > .g-l2 { -webkit-mask-image: url(icons/games/margins-emblem-2.webp); mask-image: url(icons/games/margins-emblem-2.webp) }
+.g-icon[data-g="margins"] > .g-l3 { -webkit-mask-image: url(icons/games/margins-emblem-3.webp); mask-image: url(icons/games/margins-emblem-3.webp) }
+:root[data-icons="line"] .g-icon[data-g="margins"] > .g-l1 { -webkit-mask-image: url(icons/games/margins-line-1.webp); mask-image: url(icons/games/margins-line-1.webp) }
+:root[data-icons="line"] .g-icon[data-g="margins"] > .g-l2 { -webkit-mask-image: url(icons/games/margins-line-2.webp); mask-image: url(icons/games/margins-line-2.webp) }
+:root[data-icons="line"] .g-icon[data-g="margins"] > .g-l3 { -webkit-mask-image: url(icons/games/margins-line-3.webp); mask-image: url(icons/games/margins-line-3.webp) }
+.g-icon[data-g="stacking"] > .g-l1 { -webkit-mask-image: url(icons/games/stacking-emblem-1.webp); mask-image: url(icons/games/stacking-emblem-1.webp) }
+.g-icon[data-g="stacking"] > .g-l3 { -webkit-mask-image: url(icons/games/stacking-emblem-3.webp); mask-image: url(icons/games/stacking-emblem-3.webp) }
+:root[data-icons="line"] .g-icon[data-g="stacking"] > .g-l1 { -webkit-mask-image: url(icons/games/stacking-line-1.webp); mask-image: url(icons/games/stacking-line-1.webp) }
+:root[data-icons="line"] .g-icon[data-g="stacking"] > .g-l3 { -webkit-mask-image: url(icons/games/stacking-line-3.webp); mask-image: url(icons/games/stacking-line-3.webp) }
+.g-icon[data-g="tile"] > .g-l1 { -webkit-mask-image: url(icons/games/tile-emblem-1.webp); mask-image: url(icons/games/tile-emblem-1.webp) }
+.g-icon[data-g="tile"] > .g-l2 { -webkit-mask-image: url(icons/games/tile-emblem-2.webp); mask-image: url(icons/games/tile-emblem-2.webp) }
+:root[data-icons="line"] .g-icon[data-g="tile"] > .g-l1 { -webkit-mask-image: url(icons/games/tile-line-1.webp); mask-image: url(icons/games/tile-line-1.webp) }
+:root[data-icons="line"] .g-icon[data-g="tile"] > .g-l2 { -webkit-mask-image: url(icons/games/tile-line-2.webp); mask-image: url(icons/games/tile-line-2.webp) }
+:root[data-icons="line"] .g-icon[data-g="tile"] > .g-l3 { -webkit-mask-image: url(icons/games/tile-line-3.webp); mask-image: url(icons/games/tile-line-3.webp) }
+.g-icon[data-g="garden"] > .g-l1 { -webkit-mask-image: url(icons/games/garden-emblem-1.webp); mask-image: url(icons/games/garden-emblem-1.webp) }
+.g-icon[data-g="garden"] > .g-l3 { -webkit-mask-image: url(icons/games/garden-emblem-3.webp); mask-image: url(icons/games/garden-emblem-3.webp) }
+.g-icon[data-g="garden"] > .g-l4 { -webkit-mask-image: url(icons/games/garden-emblem-4.webp); mask-image: url(icons/games/garden-emblem-4.webp) }
+:root[data-icons="line"] .g-icon[data-g="garden"] > .g-l1 { -webkit-mask-image: url(icons/games/garden-line-1.webp); mask-image: url(icons/games/garden-line-1.webp) }
+:root[data-icons="line"] .g-icon[data-g="garden"] > .g-l3 { -webkit-mask-image: url(icons/games/garden-line-3.webp); mask-image: url(icons/games/garden-line-3.webp) }
+:root[data-icons="line"] .g-icon[data-g="garden"] > .g-l4 { -webkit-mask-image: url(icons/games/garden-line-4.webp); mask-image: url(icons/games/garden-line-4.webp) }
+.g-icon[data-g="world"] > .g-l1 { -webkit-mask-image: url(icons/games/world-emblem-1.webp); mask-image: url(icons/games/world-emblem-1.webp) }
+.g-icon[data-g="world"] > .g-l2 { -webkit-mask-image: url(icons/games/world-emblem-2.webp); mask-image: url(icons/games/world-emblem-2.webp) }
+.g-icon[data-g="world"] > .g-l3 { -webkit-mask-image: url(icons/games/world-emblem-3.webp); mask-image: url(icons/games/world-emblem-3.webp) }
+.g-icon[data-g="world"] > .g-l4 { -webkit-mask-image: url(icons/games/world-emblem-4.webp); mask-image: url(icons/games/world-emblem-4.webp) }
+:root[data-icons="line"] .g-icon[data-g="world"] > .g-l1 { -webkit-mask-image: url(icons/games/world-line-1.webp); mask-image: url(icons/games/world-line-1.webp) }
+:root[data-icons="line"] .g-icon[data-g="world"] > .g-l2 { -webkit-mask-image: linear-gradient(#0000, #0000); mask-image: linear-gradient(#0000, #0000) }
+:root[data-icons="line"] .g-icon[data-g="world"] > .g-l3 { -webkit-mask-image: url(icons/games/world-line-3.webp); mask-image: url(icons/games/world-line-3.webp) }
+:root[data-icons="line"] .g-icon[data-g="world"] > .g-l4 { -webkit-mask-image: url(icons/games/world-line-4.webp); mask-image: url(icons/games/world-line-4.webp) }
+/* icons: end */

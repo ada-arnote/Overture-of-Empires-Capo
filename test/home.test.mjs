@@ -14,7 +14,7 @@ const find = (t, tag) => (typeof t === "string" ? [] : [...(t[0] === tag ? [t] :
 test("the listed games are cards built from data, each with its picture and its page", () => {
   assert.deepEqual(GAMES.map((g) => g.name), ["Brass and Banners", "The Island Fable", "Grain and Glass", "An Inch of Ink", "Capo, the story game"]);
   for (const g of GAMES) {
-    const c = card(g), [img] = find(c, "img"), [a] = find(c, "a"), [h3] = find(c, "h3");
+    const c = card(g, null, {}), [img] = find(c, "img"), [a] = find(c, "a"), [h3] = find(c, "h3");
     assert.equal(c[0], "li");
     assert.equal(text(h3), g.name);
     assert.ok(existsSync(at(`site/${img[1].src}`)), `${img[1].src} is one of the site's pictures`);
@@ -82,8 +82,10 @@ test("Continue shows the newest saves over all kinds, newest first, at most six"
   assert.match(text(sc), /The amber coast. Saved 3 Dec 2026, 10:00./);
   assert.equal(text(find(sc, "a")[0]), "Start: Capo, a scenario, The amber coast");
   // each row shows its game's picture, unread: its words are the row's
-  assert.equal(find(row, "img")[0][1].src, "shots/capo.webp");
-  assert.equal(find(row, "img")[0][1].alt, "");
+  // with Capo's icon imported, the row shows it (a span of mask layers), decorative: its words are the row's
+  const [icon] = find(row, "span").filter((x) => x[1].class === "g-icon");
+  assert.equal(icon[1]["data-g"], "game");
+  assert.equal(icon[1]["aria-hidden"], "true");
 });
 
 /** A fake bridge that records each call. */
@@ -166,7 +168,7 @@ test("Home's hero: the game in progress, else the newest save, else Capo, each w
   assert.equal(one.head, "Last played");
   assert.equal(find(one.tree, "a")[0][1].href, "../play/banners.html#continue");
   assert.equal(text(find(one.tree, "a")[0]), "Continue: Brass and Banners");
-  assert.equal(find(one.tree, "img")[0][1].src, "shots/banners.webp");
+  assert.equal(find(one.tree, "span").find((x) => x[1].class === "g-icon")[1]["data-g"], "banners", "its icon, now that one is imported");
   const saved = hero([], [where({ id: "table/glass-14.json", name: "glass-14", when: 5 })], () => "today");
   assert.equal(saved.head, "Last saved");
   assert.equal(find(saved.tree, "a")[0][1].href, "../play/glass.html#open=table/glass-14.json");

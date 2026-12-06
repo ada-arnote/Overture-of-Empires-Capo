@@ -3,6 +3,7 @@
 // its rule sets and expansions at a glance, your record in it, and Continue, New game and Lesson. Early games say so.
 // Only the project's own screenshots are shown (site/shots/, made by tools/shots.mjs); a game with none gets a plain plate with its name.
 // Each page is a tree of [tag, attributes, ...children] that home.js builds into elements, so text is never markup.
+import { iconTree } from "./gameicons.js";
 
 /** What each page says, by page key. rules and extras are the names the game's own setup uses. */
 export const ABOUT = {
@@ -106,7 +107,7 @@ export function gamePage(g, o = {}) {
     strip,
     h("div", { class: "gp-main" },
       h("div", { class: "gp-text" },
-        h("p", { class: "kind" }, o.icon ? h("img", { class: "g-icon gp-icon", ...o.icon, alt: "", decoding: "async" }) : null, g.kind || a.kind || "A game", g.early ? h("span", { class: "gp-early" }, "Early") : null),
+        h("p", { class: "kind" }, o.icon ? iconTree(o.icon, "", "gp-icon") : null, g.kind || a.kind || "A game", g.early ? h("span", { class: "gp-early" }, "Early") : null),
         h("p", { class: "gp-pitch" }, a.pitch),
         g.early ? h("p", { class: "gp-note" }, "This game is early. You can play it to the end, but its rules and looks may still change.") : null,
         h("h3", {}, "How it plays"),

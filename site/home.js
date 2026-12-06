@@ -20,7 +20,7 @@ import { gamePage } from "./gamepage.js";
 import { CHANGELOG_URL, NEWS } from "./news.js";
 import { readPlays } from "./plays.js";
 import { EARLY_LINE, isEarly } from "./earlymark.js";
-import { GAME_ICONS, iconOf } from "./gameicons.js";
+import { GAME_ICONS, iconOf, iconTree } from "./gameicons.js";
 
 const PLAY = "../play/";
 
@@ -68,8 +68,9 @@ const h = (tag, attrs, ...kids) => [tag, attrs || {}, ...kids.filter((k) => k !=
 
 /** A game's page in the launcher (site/gamepage.js), by its key: the card's way in. */
 export const gameLink = (key) => `#game=${key}`;
-/** An <img> tree of a game's icon (site/gameicons.js), or null when it has none. */
-const iconImg = (key, px, icons = GAME_ICONS, alt = "") => { const i = iconOf(key, px, icons); return i ? h("img", { class: "g-icon", ...i, alt, decoding: "async" }) : null; };
+/** A tree of a game's icon (site/gameicons.js): a span of its layers, each painted in a theme colour by site/gameicons.css.
+ *  Read as one picture with alt; hidden from reading without. Null when it has none. */
+const iconImg = (key, px, icons = GAME_ICONS, alt = "") => { const i = iconOf(key, px, icons); return i ? iconTree(i, alt) : null; };
 /** One listed game's card: its picture (its icon once imported, ruling 187), name, kind, a line, where a game in progress
  *  stands, and Open, to its page. */
 export function card(g, now = null, icons = GAME_ICONS) {
@@ -93,14 +94,17 @@ export function shotOf(key) {
   const e = EARLY.find((x) => x.key === key)?.shots?.[0];
   return e ? { src: `shots/${e[0]}`, width: String(e[1]), height: String(e[2]), alt: e[3] } : null;
 }
-/** A game's cover by its page key: its icon once imported (ruling 187), else its picture (shotOf), or null. */
+/** A game's cover by its page key: its icon once imported (ruling 187), else its picture (shotOf), or null. An icon has
+ *  no src: icon holds iconOf's answer, drawn with coverTree. */
 export function coverOf(key, icons = GAME_ICONS) {
   const i = iconOf(key, 256, icons);
-  return i ? { src: i.src, width: "256", height: "256", alt: `${gameName(key) || "The game"}'s icon.`, icon: true } : shotOf(key);
+  return i ? { icon: i, width: "256", height: "256", alt: `${gameName(key) || "The game"}'s icon.` } : shotOf(key);
 }
+/** A cover's tree inside its box: the icon's layers, or the picture (extra: more of the img's attributes). Never read. */
+const coverTree = (p, extra = {}) => (p.icon ? iconTree(p.icon) : h("img", { src: p.src, width: p.width, height: p.height, alt: "", decoding: "async", ...extra }));
 /** A row's picture under Continue: the save's own map when one was drawn (site/mapthumb.js), else its game's cover. Its
  *  words are the row's, so it is not read. */
-const thumb = (key, own = null) => { const p = own || coverOf(key); return p ? h("div", { class: "h-pic h-thumb" }, h("img", { src: p.src, width: p.width, height: p.height, alt: "", decoding: "async" })) : null; };
+const thumb = (key, own = null) => { const p = own || coverOf(key); return p ? h("div", { class: p.icon ? "h-pic h-thumb h-icon" : "h-pic h-thumb" }, coverTree(p)) : null; };
 
 /** One early game: a smaller row, marked early, that opens its page; its icon beside its name once imported. */
 export function early(g, now = null, icons = GAME_ICONS) {
@@ -241,7 +245,7 @@ export function hero(now = [], saves = [], when = whenWords) {
   const verb = g || (s && !start) ? "Continue" : start ? "Start" : "Play", href = g ? g.page : s ? s.page : pageOf("game");
   const head = g ? "Last played" : s ? "Last saved" : "Featured";
   return { head, tree: h("article", { class: `l-hero-card g-${key}` },
-    pic ? h("div", { class: "h-pic l-hero-pic" }, h("img", { src: pic.src, width: pic.width, height: pic.height, alt: "", decoding: "async", fetchpriority: "high" })) : null,
+    pic ? h("div", { class: pic.icon ? "h-pic l-hero-pic h-icon" : "h-pic l-hero-pic" }, coverTree(pic, { fetchpriority: "high" })) : null,
     h("div", { class: "l-hero-body" },
       h("h3", {}, name),
       listed ? h("p", { class: "kind" }, listed.kind) : null,
