@@ -10,13 +10,15 @@
 // prefs, a streamed answer that reaches the frame and only the frame); Menus hides it at its size and docks the card, and the game
 // hears "hidden"; the card shows the game's state; Return and Alt+Home's event bring it back with the focus in it; the frame cannot
 // move the launcher; another game asks first; the frame rule stops the launcher inside itself and a frame inside a game; a frame
-// that navigates or is closed mid-answer has its ask dropped; a reload opens the game again.
+// that navigates or is closed mid-answer has its ask dropped; a reload opens the game again; a link from a second launch goes to
+// the stage, which asks first; Help's places open in the launcher with the game kept (the shell's script, desktop/frames.js).
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer as netServer } from "node:net";
 import { createServer as httpServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { stageScript } from "../../frames.js";
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args[i + 1]; };
@@ -225,7 +227,24 @@ async function main() {
     const src = await P("document.querySelector('.now-frame')?.getAttribute('src')");
     check("a reload opens the game again at its Continue", !!re.ctx && /\/play\/garden\.html#continue$/.test(src) && (await P("document.documentElement.dataset.now")) === "stage", { re, src });
 
-    // 10. Save and close mid-answer: the game is asked to keep, the frame goes and its ask is dropped
+    // 10. The shell's trips (desktop/frames.js goTo): a link from a second launch goes to the stage, which asks before it replaces
+    // the game; Help's For testers opens in the launcher, the game kept and hidden
+    const second = spawn(EXE, [`--user-data-dir=${a.profile}`, "overture-of-empires://play/inch"], { stdio: "ignore" });
+    await new Promise((ok) => { second.once("exit", ok); setTimeout(ok, 10000); });
+    let linkAsk = null;
+    for (let i = 0; i < 50 && !linkAsk; i++) { await sleep(100); linkAsk = await P("(() => { const d = document.querySelector('dialog.now-ask'); return d && d.open ? d.textContent : null; })()"); }
+    check("a link from a second launch goes to the stage, which asks first", /The Garden is still on/.test(linkAsk || "") && /An Inch of Ink/.test(linkAsk || "") && (await P("location.pathname")) === "/site/home.html" && (await childUrls(a)).length === 1, { linkAsk, tree: await childUrls(a) });
+    await P("document.querySelector('dialog.now-ask button').click()"); // Go back to The Garden
+    await sleep(300);
+    await P(stageScript("hash", `${START}#testers`));
+    await sleep(500);
+    const testers = await P("({ now: document.documentElement.dataset.now, hash: location.hash, focus: document.activeElement?.id, frame: !!document.querySelector('.now-frame'), path: location.pathname })");
+    check("Help's For testers opens in the launcher with the game kept", testers.now === "menus" && testers.hash === "#testers" && testers.focus === "kit-testers-h" && testers.frame && testers.path === "/site/home.html", testers);
+    await P(stageScript("hash", START)); await sleep(200);
+    check("a link to Home with the menus open leaves the game where it is", (await P("document.documentElement.dataset.now")) === "menus", await P("document.documentElement.dataset.now"));
+    await P("document.getElementById('now-back').click()"); await sleep(300);
+
+    // 11. Save and close mid-answer: the game is asked to keep, the frame goes and its ask is dropped
     await a.page.evaluate(ASK("GONE", 60, 150), re.ctx); await sleep(1000);
     await P("dispatchEvent(new Event('overture-menus'))"); await sleep(150);
     await P("document.getElementById('now-close').click()");

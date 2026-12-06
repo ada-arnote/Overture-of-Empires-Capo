@@ -46,3 +46,48 @@ export function asker(e, drop) {
     done: () => { if (!wc.isDestroyed()) { wc.off("destroyed", stop); wc.off("did-navigate", stop); wc.off("did-frame-navigate", nav); } },
   };
 }
+
+// The shell's own trips to a page (an "Open in the desktop app" link, Help's Tell us what happened and For testers, About's
+// Credits, a link out of the Help window) and Now playing (plan 6.5 and 6.7). Loaded over the launcher, any of them would end the
+// game on its stage. So on the launcher the shell asks the page instead:
+//   - "hash": the launcher itself, at a place (#feedback, #testers) or at Home: the stage goes to its menus, and the hash is set,
+//     so home.js's own hashchange opens the place. Nothing reloads.
+//   - "stage": a game's page: handed to the launcher as a link, so the stage opens it, or asks first when another game is on.
+//   - "ask": any other page, with a game on the stage: the shell asks before it leaves the launcher.
+//   - "load": as before: not on the launcher, or no game on.
+
+const PLAY = /^\/play\/[a-z]{1,20}\.html$/;
+
+/** The game page on the launcher's stage, or null. top is the window's main frame ({ url, frames }). */
+export function stageOn(top, start, fromApp) {
+  if (!top || bare(top.url) !== start) return null;
+  const f = (top.frames || []).find((x) => fromApp(x?.url) && bare(x.url) !== start);
+  return f ? f.url : null;
+}
+
+/** How the shell takes a trip to target (an app address) from the page at current: "hash", "stage", "ask" or "load". */
+export function goTo(current, target, start, on) {
+  if (bare(current) !== start) return "load";
+  if (bare(target) === start) return "hash";
+  let path = "";
+  try { path = new URL(target).pathname; } catch { return "load"; }
+  if (PLAY.test(path)) return "stage";
+  return on ? "ask" : "load";
+}
+
+/** The script the shell runs in the launcher's page for a "hash" or "stage" trip. The address goes in as a JSON string. */
+export function stageScript(kind, target) {
+  if (kind === "hash") {
+    const h = new URL(target).hash;
+    // Game, Home's own event: with a game on the stage it shows the menus; with no game it opens Home (home.js); in the menus it
+    // would bring the game back, so it is not sent then. With a place to open, it is sent only to leave the stage.
+    if (!h) return `(() => { if (document.documentElement.dataset.now !== "menus") dispatchEvent(new Event("overture-menus")); })()`;
+    return `(() => { if (document.documentElement.dataset.now === "stage") dispatchEvent(new Event("overture-menus")); const h = ${JSON.stringify(h)};`
+      + ` if (location.hash === h) dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = h; })()`;
+  }
+  if (kind === "stage") {
+    // a plain click on a link, which home.js hands to the stage (stage.open); a page that is not the stage's then loads as a link
+    return `(() => { const a = document.createElement("a"); a.href = ${JSON.stringify(target)}; a.hidden = true; document.body.append(a); a.click(); a.remove(); })()`;
+  }
+  throw new Error(`no script for ${kind}`);
+}

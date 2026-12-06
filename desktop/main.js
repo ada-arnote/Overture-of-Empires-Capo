@@ -17,7 +17,7 @@ import { CHANNEL, createUpdates } from "./updates.js";
 import { BRIDGE_SCRIPT, chooseGame, createServe, NO_UPDATE, servedVersion } from "./game.js";
 import { UPDATE_KEYS } from "./keys/update-keys.js";
 import { createPacks } from "./packs.js";
-import { asker, frameAllowed, pageHeaders } from "./frames.js";
+import { asker, frameAllowed, goTo, pageHeaders, stageOn, stageScript } from "./frames.js";
 import { createQuit } from "./quit.js";
 import { SCHEME as LINK_SCHEME, targetFromArgs } from "./openlink.js";
 import { SOURCE_URL, VERSION } from "../site/config.js";
@@ -54,12 +54,13 @@ let win = null;
 // quit.js's DEADLINE, then exits without the quit events again.
 const quit = createQuit({ go: () => app.exit(0) });
 // "Open in the desktop app" links (openlink.js): the app opens only the address openlink.js builds from one, never the
-// link itself. On a cold start it waits for the first page (a good start, below); a second launch hands its link over.
+// link itself. On a cold start it waits for the first page (a good start, below); a second launch hands its link over, and a
+// game's link then goes to the launcher's stage, which asks before it replaces a game that is on (go, below; plan 6.7).
 let linked = first ? targetFromArgs(process.argv, ORIGIN) : null;
 app.on("second-instance", (_e, argv) => {
   const to = targetFromArgs(argv, ORIGIN);
   if (!win || win.isDestroyed()) { if (to) linked = to; return; }
-  if (to) win.loadURL(to);
+  if (to) go(to);
   front(win);
 });
 
@@ -87,6 +88,25 @@ const DEV = process.env.OVERTURE_DEV === "1" && !app.isPackaged;
 // user lands where the eye does.
 const CREDITS = 'const d = document.querySelector("details.credits"); if (d) { d.open = true; d.scrollIntoView(); '
   + 'const s = d.querySelector("summary"); if (s) s.focus({ preventScroll: true }); }';
+const credits = () => { if (win && !win.isDestroyed()) win.webContents.executeJavaScript(CREDITS).catch(() => {}); };
+
+// The shell's own trips to a page: a link from outside, Help's places, About's Credits, a link out of the Help window. On the
+// launcher they never load over the game on its stage (frames.js goTo): a place of the launcher opens in it with the game kept,
+// a game's page goes to the stage (which asks first when another game is on), and any other page asks before the game is left.
+// then() runs once the page has loaded, when one is loaded.
+async function go(to, then) {
+  if (!win || win.isDestroyed()) return;
+  const wc = win.webContents, how = goTo(wc.getURL(), to, START, stageOn(wc.mainFrame, START, fromApp));
+  if (how === "hash" || how === "stage") { wc.executeJavaScript(stageScript(how, to)).catch(() => {}); return; }
+  if (how === "ask") {
+    const { response } = await dialog.showMessageBox(win, { type: "question", title: "Leave the game?", message: "Leave the game in Now playing?",
+      detail: "This page opens in place of the launcher, and the game on the stage is closed. It keeps itself as it goes, so Continue opens it again. A live game with a friend is left.",
+      buttons: ["Leave the game", "Stay"], defaultId: 1, cancelId: 1, noLink: true });
+    if (response !== 0 || win.isDestroyed()) return;
+  }
+  if (then) win.webContents.once("did-finish-load", then);
+  win.loadURL(to);
+}
 
 // The update check (updates.js): off until the owner sets a channel and a key. Its words show in the About box.
 let updates = null;
@@ -113,10 +133,7 @@ async function showAbout() {
   if (v !== VERSION) a.detail = a.detail.replace(`Version ${VERSION}.`, `Version ${v}, from an update. The app came with ${VERSION}.`);
   const { response } = await dialog.showMessageBox(win, { type: "info", ...a, defaultId: 0, cancelId: 0, noLink: true });
   if (response === 1) shell.openExternal(SOURCE_URL);
-  if (response === 2 && !win.isDestroyed()) {
-    win.webContents.once("did-finish-load", () => win.webContents.executeJavaScript(CREDITS).catch(() => {}));
-    win.loadURL(HOME);
-  }
+  if (response === 2 && !win.isDestroyed()) go(HOME, credits);
   if (response === 3) applyUpdate();
 }
 
@@ -150,8 +167,7 @@ async function showHelp(part, template) {
     if (external(to)) { shell.openExternal(to); return; }
     if (!fromApp(to) || !win || win.isDestroyed()) return;
     w.close();
-    if (to.startsWith(`${HOME}#credits`)) win.webContents.once("did-finish-load", () => win.webContents.executeJavaScript(CREDITS).catch(() => {}));
-    win.loadURL(to.startsWith(`${HOME}#credits`) ? HOME : to);
+    if (to.startsWith(`${HOME}#credits`)) go(HOME, credits); else go(to);
   });
   w.webContents.setWindowOpenHandler(({ url: to }) => { if (external(to)) shell.openExternal(to); return { action: "deny" }; });
   w.loadURL(url);
@@ -341,8 +357,9 @@ app.whenReady().then(async () => {
       if (win.webContents.getURL().split("#")[0] === START) win.webContents.executeJavaScript('dispatchEvent(new Event("overture-menus"))').catch(() => {});
       else win.loadURL(START);
     },
-    feedback: () => { if (win && !win.isDestroyed()) win.loadURL(`${START}#feedback`); }, // site/kit.js: Tell us what happened, in For testers
-    testers: () => { if (win && !win.isDestroyed()) win.loadURL(`${START}#testers`); },
+    // site/kit.js: Tell us what happened and For testers; on the launcher they open there with the game on the stage kept (go)
+    feedback: () => { go(`${START}#feedback`); },
+    testers: () => { go(`${START}#testers`); },
     about: () => { showHelp("about", template); },
     shortcuts: () => { showHelp("keys", template); },
     source: () => { shell.openExternal(SOURCE_URL); },
