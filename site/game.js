@@ -312,19 +312,22 @@ const allScenarios = () => [...startOrder(SCENARIOS, PRESETS.filter((p) => !p.br
 const firstId = () => allScenarios()[0].id;
 const baseScen = () => allScenarios().find((x) => x.id === draft.scenario) || allScenarios()[0];
 const scen = () => (draft ? staged(baseScen(), draft.seeds[draft.scenario]) : null);
-let earth = null, on = null; // the real map, fetched when first needed; which world is shown now ("" is the real one)
+let earth = null, on = null, fans = new Map(); // the real map, fetched when first needed; which world is shown now ("" is the real one)
 /** Show the world a game or scenario is set on: one made from its seed, or the real one. False when it cannot be made. */
 async function enter(ref) {
-  const made = ref ? madeWorld(ref) : null, key = made ? made.key : "";
-  if (ref && !made) return false;
+  // a fan world (ruling 188): a start set on { map: "<id>" } is played on maps/worlds/<id>/ (tools/fanworld.mjs)
+  const fan = typeof ref?.map === "string" && /^[a-z0-9-]{2,24}$/.test(ref.map) ? ref.map : "";
+  const made = ref && !fan ? madeWorld(ref) : null, key = fan ? `fan:${fan}` : made ? made.key : "";
+  if (ref && !made && !fan) return false;
   if (key === on) return true;
-  const first = !made && !earth;
-  world = made ? unpackWorld(made.data) : earth || (earth = await loadWorld("../maps/world.json", "../maps/disputes.json"));
+  const first = !made && !fan && !earth;
+  if (fan) { try { world = fans.get(fan) || fans.set(fan, await loadWorld(`../maps/worlds/${fan}/world.json`)).get(fan); } catch { return false; } }
+  else world = made ? unpackWorld(made.data) : earth || (earth = await loadWorld("../maps/world.json", "../maps/disputes.json"));
   if (made?.terrain) for (const [id, t] of Object.entries(made.terrain)) world.provinces.get(id).terrain = t; // features hook: a flavour word a province (ruling 143)
   on = key; stagedKey = null; if (!made) rebase(world, null); index(); claimsOf.clear(); claims(); map?.world(world);
   if (first) earthOnce(); // alternate histories: the real map's countries and disputes, and the presets laid over it, once
   stage();
-  document.querySelector(".credit").textContent = made ? "A world of our own, made from a seed" : "Made with Natural Earth. Ecoregions 2017 © RESOLVE, CC BY 4.0. Towns from GeoNames, CC BY 4.0"; // mapdata hook: the land cover's credit line
+  document.querySelector(".credit").textContent = fan ? world.source : made ? "A world of our own, made from a seed" : "Made with Natural Earth. Ecoregions 2017 © RESOLVE, CC BY 4.0. Towns from GeoNames, CC BY 4.0"; // mapdata hook: the land cover's credit line
   return true;
 }
 /** Choose where the story starts, and move to that world. A world of our own may be made again from another seed. */
@@ -1993,7 +1996,7 @@ async function start() {
     allies: () => pledged(state), // keyless hook: the player's pledged partners, edged in green
     holder: (id) => holderNow(id), fronts: () => frontWeights(), // lane E: held land striped in the holder's colour, front lines between holders with weight pips
     pieces: () => { const G = geo(); return mapPieces({ world, homes, owner: ownerOf, might: (c) => mightOf(G, c), wars: state ? state.wars.map((w) => w.pair.split("|")) : [], player: state?.player, staff: state ? commanders(state).filter((x) => !x.off && x.seat !== "generals").length : 0,
-      strength: state ? (c) => strengthOf(state, G, c) : null, g: state, cities: on === "" && !(state || scen())?.alt ? world.cities : null }); } }), hiddenNow); // capomap hook: strength pips, and missions read off the game for pins; mapdata hook: real cities on the real map only
+      strength: state ? (c) => strengthOf(state, G, c) : null, g: state, cities: (on === "" || String(on).startsWith("fan:")) && !(state || scen())?.alt ? world.cities : null }); } }), hiddenNow); // capomap hook: strength pips, and missions read off the game for pins; mapdata hook: real cities on the real map only
   // stage hook (risk R3): hidden, the map draws nothing; shown, it draws once. Close keeps the game before the frame goes.
   onStage((kind) => { if (kind === "shown") map.wake(); else if (kind === "close" && state && state.seed === holding) save(); });
   document.addEventListener("visibilitychange", () => { if (!hiddenNow()) map.wake(); });

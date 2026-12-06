@@ -7,6 +7,8 @@
 // grown from spread-out homes, each by its share; names made from the recipe's own sounds.
 
 const CELL = 10, W = 192, H = 120, N = W * H;
+// the grid a world is worked out on; a fan world (src/map/fanworld.js) brings a finer one of its own
+const BASE = { W, H, N, CELL };
 /** The generator's version. A change that would make a seed give another world raises it, so an old game is never read onto the wrong map. */
 export const GEN = 2; // version 2 (ruling 184): names that never stutter a syllable; worlds made by version 1 are made again by it
 // codes the story's reader spells another way, and the one a country in the making goes by
@@ -20,18 +22,20 @@ export function dice(seed) {
 }
 const mix = (x, y, k) => { let h = Math.imul(x + 7, 374761393) ^ Math.imul(y + 3, 668265263) ^ Math.imul(k + 1, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return (h ^ (h >>> 16)) >>> 0; };
 // smooth noise from 0 to 255: numbers on a grid of step s, blended between its corners
-function soft(x, y, s, k) {
+export function soft(x, y, s, k) {
   const ix = Math.floor(x / s), iy = Math.floor(y / s), fx = x - ix * s, fy = y - iy * s, g = (a, b) => mix(a, b, k) & 255;
   return Math.floor(((g(ix, iy) * (s - fx) + g(ix + 1, iy) * fx) * (s - fy) + (g(ix, iy + 1) * (s - fx) + g(ix + 1, iy + 1) * fx) * fy) / (s * s));
 }
-const around = (i) => { const x = i % W, out = []; if (x > 0) out.push(i - 1); if (x < W - 1) out.push(i + 1); if (i >= W) out.push(i - W); if (i < N - W) out.push(i + W); return out; };
+/** The four cells beside cell i of a grid g ({W, H, N}). */
+export const around = (i, g = BASE) => { const W = g.W, x = i % W, out = []; if (x > 0) out.push(i - 1); if (x < W - 1) out.push(i + 1); if (i >= W) out.push(i - W); if (i < g.N - W) out.push(i + W); return out; };
+const aroundIn = around;
 /** Groups of joined cells for which is(i) holds: [group of each cell or -1, sizes]. */
-function groups(is) {
-  const of = new Int32Array(N).fill(-1), sizes = [];
+export function groups(is, g = BASE) {
+  const N = g.N, of = new Int32Array(N).fill(-1), sizes = [];
   for (let i = 0; i < N; i++) {
     if (of[i] >= 0 || !is(i)) continue;
     const list = [i]; of[i] = sizes.length;
-    for (let j = 0; j < list.length; j++) for (const m of around(list[j])) if (of[m] < 0 && is(m)) { of[m] = sizes.length; list.push(m); }
+    for (let j = 0; j < list.length; j++) for (const m of around(list[j], g)) if (of[m] < 0 && is(m)) { of[m] = sizes.length; list.push(m); }
     sizes.push(list.length);
   }
   return [of, sizes];
@@ -89,8 +93,9 @@ function provincesOf(land, want, roll, salt) {
 }
 
 // ---- lines: every edge between two provinces, or a province and the sea, joined into arcs that end where three meet ----
-function linesOf(of, count, salt) {
-  const VW = W + 1, NV = VW * (H + 1), at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : of[y * W + x]);
+/** Every border of a grid of provinces (of: a province a cell, -1 the sea) as arcs, each province's rings of arcs, the pairs that touch and the coasts. */
+export function linesOf(of, count, salt, g = BASE) {
+  const { W, H, CELL } = g, VW = W + 1, NV = VW * (H + 1), at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : of[y * W + x]);
   const east = new Uint8Array(NV), south = new Uint8Array(NV), deg = new Uint8Array(NV);
   for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) {
     const v = y * VW + x;
@@ -136,8 +141,9 @@ function linesOf(of, count, salt) {
 }
 
 // ---- narrow seas: coasts that face each other over a little water, and enough longer crossings that no land is cut off ----
-function seasOf(of, count, pairs, reach) {
-  const from = new Int16Array(N).fill(-1), far = new Int16Array(N), queue = [];
+/** Narrow seas between the provinces of a grid: [[a, b, cells of water between]]. */
+export function seasOf(of, count, pairs, reach, g = BASE) {
+  const N = g.N, around = (i) => aroundIn(i, g), from = new Int16Array(N).fill(-1), far = new Int16Array(N), queue = [];
   for (let i = 0; i < N; i++) if (of[i] >= 0) for (const m of around(i)) if (of[m] < 0 && from[m] < 0) { from[m] = of[i]; far[m] = 1; queue.push(m); }
   for (let j = 0; j < queue.length; j++) for (const m of around(queue[j])) if (of[m] < 0 && from[m] < 0) { from[m] = from[queue[j]]; far[m] = far[queue[j]] + 1; queue.push(m); }
   const best = new Map(), see = (a, b, d) => { if (a === b) return; const k = Math.min(a, b) * count + Math.max(a, b); if (!pairs.has(k) && !(best.get(k) <= d)) best.set(k, d); };
@@ -187,7 +193,7 @@ export function personName(c, roll) {
   }
   return `${cap(pick(c.a, roll) + pick(c.b, roll) + pick(c.c, roll))} ${cap(pick(c.a, roll) + pick(c.b, roll) + pick(c.z, roll))}`;
 }
-function coder() {
+export function coder() {
   const used = new Set(TAKEN);
   return (name) => {
     const s = name.toUpperCase().replace(/[^A-Z]/g, ""), hard = s[0] + s.slice(1).replace(/[AEIOU]/g, ""), tries = [hard.slice(0, 3), s.slice(0, 3)];

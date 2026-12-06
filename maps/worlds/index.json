@@ -1,0 +1,32 @@
+{
+ "about": "Fan worlds for the beta (ruling 33 as amended, ruling 188): made by tools/fanworld.mjs from fan maps, credited in CREDITS.csv",
+ "worlds": [
+  {
+   "id": "hxh",
+   "title": "Hunter x Hunter",
+   "preset": "Hunter x Hunter",
+   "author": "licensed fan map (author not named, by the licence)",
+   "provinces": 145,
+   "countries": 74,
+   "url": "maps/worlds/hxh/world.json"
+  },
+  {
+   "id": "naruto",
+   "title": "Naruto World",
+   "preset": "Naruto World",
+   "author": "licensed fan map (author not named, by the licence)",
+   "provinces": 455,
+   "countries": 453,
+   "url": "maps/worlds/naruto/world.json"
+  },
+  {
+   "id": "one-piece",
+   "title": "One Piece",
+   "preset": "One Piece But You're a Citizen",
+   "author": "licensed fan map (author not named, by the licence)",
+   "provinces": 267,
+   "countries": 259,
+   "url": "maps/worlds/one-piece/world.json"
+  }
+ ]
+}
