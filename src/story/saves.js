@@ -75,8 +75,13 @@ export function keepYear(s, isProvince, known) {
   if (obj(s.dev) || obj(s.ledgers)) Object.assign(out, keepGrowth(s, isProvince, known));
   if (s.tempers !== undefined) out.tempers = keepTempers(s.tempers, known);
   if (s.grown !== undefined) out.grown = /^\d{4}-\d{2}$/.test(s.grown || "") ? s.grown : undefined;
-  if (s.age !== undefined) out.age = obj(s.age) && DATE.test(s.age.start || "") && [10, 25, 50, null].includes(s.age.years) ? { start: s.age.start, years: s.age.years } : undefined;
-  if (s.fall !== undefined) out.fall = s.fall === false ? false : undefined;
+  // the age's first day is `start` (state.js) or `from` (the screen's Begin); either is kept
+  if (s.age !== undefined) { const at = s.age?.start ?? s.age?.from; out.age = obj(s.age) && DATE.test(at || "") && [10, 25, 50, null].includes(s.age.years) ? { ...(s.age.start ? { start: at } : { from: at }), years: s.age.years } : undefined; }
+  // the year's standing table (score.js yearStanding) and each country's last year (develop.js yearOf), as the screen reads them
+  const parts = (v) => (Array.isArray(v) ? v : []).filter((p) => Array.isArray(p) && typeof p[0] === "string" && Number.isInteger(p[1])).slice(0, 12).map(([l, n]) => [l.slice(0, 40), n]);
+  if (s.ranked !== undefined) out.ranked = obj(s.ranked) && Array.isArray(s.ranked.table) ? { table: s.ranked.table.filter((r) => Array.isArray(r) && known(r[0]) && Number.isInteger(r[1]) && Number.isInteger(r[2])).map(([c, n, k]) => [c, n, k]), parts: Object.fromEntries(Object.entries(obj(s.ranked.parts) ? s.ranked.parts : {}).filter(([c]) => known(c)).map(([c, p]) => [c, parts(p)])) } : undefined;
+  if (s.years !== undefined) out.years = obj(s.years) ? Object.fromEntries(Object.entries(s.years).filter(([c, y]) => known(c) && obj(y) && obj(y.sum) && Number.isInteger(y.coin) && int(y.step, 0, 4)).map(([c, y]) => [c, { sum: { income: y.sum.income | 0, upkeep: y.sum.upkeep | 0, net: y.sum.net | 0, parts: parts(y.sum.parts) }, coin: Math.max(0, Math.min(20, y.coin)), step: y.step }])) : undefined;
+  if (s.fall !== undefined) out.fall = s.fall === false ? false : s.fall === true ? true : undefined; // absent or true: on
   if (s.mandates !== undefined) out.mandates = (Array.isArray(s.mandates) ? s.mandates : []).filter((n) => int(n, 0, 4)).slice(-2);
   if (s.rank !== undefined) {
     const r = s.rank, lean = obj(r?.lean) ? { on: !!r.lean.on, why: String(r.lean.why || "").slice(0, 80), pact: int(r.lean.pact, 1, 4) ? r.lean.pact : 1, fear: int(r.lean.fear, 0, 3) ? r.lean.fear : 0 } : undefined;

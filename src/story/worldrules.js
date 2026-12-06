@@ -94,6 +94,7 @@ export function applyMoves(g, moves, geo, actions, months = 1) {
     if (r.press) receipt[receipt.length - 1].press = r.press;
     for (const k of ["peace", "held", "freed", "front", "terms", "build", "sacked", "temper"]) if (r[k]) receipt[receipt.length - 1][k] = r[k]; // story rules 13 (docs/plans/rules13-api.md 6)
     if (m.push) receipt[receipt.length - 1].push = m.push;
+    if (m.temper && !receipt[receipt.length - 1].temper) receipt[receipt.length - 1].temper = m.temper; // story rules 14: a rival's move its temper chose
     for (const extra of r.also || []) receipt.push(typeof extra === "string" ? { ok: true, text: extra } : { ok: true, ...extra, text: extra.text, ...note(extra.fact) });
   };
   for (const m of moves) if (!m.rule) one(m, { from: g.date, to });
@@ -126,7 +127,7 @@ function war(g, m, geo, { from = g.date } = {}) {
   // The player's country is not bound here: a partner at war calls it to arms instead (pressure.js)
   const also = [], player = g.mode === "citizen" ? "" : g.player;
   for (const ally of callable(g, geo, t, c, { skip: player })) { const r = answerCall(g, geo, t, ally, c, { now: from }); if (r.ok) also.push(r.line); }
-  return { ok: true, why: `declares war on ${geo.name(t)}${tempered}`, also, fact: ["war", c, t], ...(gate.length ? { temper: [c, temperOf(g, c)] } : {}) };
+  return { ok: true, why: `declares war on ${geo.name(t)}${tempered}`, also, fact: ["war", c, t], ...(gate.length ? { temper: temperOf(g, c) } : {}) };
 }
 
 /**
@@ -257,7 +258,7 @@ function build(g, m, geo, { from = g.date } = {}) {
   if (!r.ok) return { ok: false, why: `${buildWords(kind, place)} refused: ${r.why}` };
   g.ledgers = { ...g.ledgers, [c]: r.ledger };
   const t = temperOf(g, c), why = t ? ` (${TEMPERS[t].words}: ${TEMPERS[t].why})` : "";
-  return { ok: true, why: `${r.line}${why}`, build: { country: c, kind, ...(id ? { id } : {}), due: r.project.due }, ...(t ? { temper: [c, t] } : {}) };
+  return { ok: true, why: `${r.line}${why}`, build: { how: "begin", kind, ...(id ? { id } : {}), level: r.project.to, by: c, due: r.project.due }, ...(t ? { temper: t } : {}) };
 }
 
 /**

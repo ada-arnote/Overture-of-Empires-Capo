@@ -98,7 +98,7 @@ test("BUILD: the player's order begins a project and pays for it; one past the t
   const [fort, army] = r.filter((x) => x.verb === "BUILD");
   assert.ok(fort.ok, fort.text);
   assert.match(fort.text, /^Peru: begins a fort in PER-1: 2 coin, 9 months$/);
-  assert.deepEqual(fort.build, { country: "PER", kind: "fort", id: "PER-1", due: monthOf(g.date) + 9 });
+  assert.deepEqual(fort.build, { how: "begin", kind: "fort", id: "PER-1", level: 1, by: "PER", due: monthOf(g.date) + 9 });
   assert.equal(g.ledgers.PER.coin, 3);
   assert.equal(army.ok, false);
   assert.match(army.text, /raising the army refused: 1 project already under way|costs 4 coin/);
@@ -114,7 +114,7 @@ test("tempers in the rivals: a build by temper, named; a war intent carries its 
   const r = applyMoves(g, [{ ...b, rule: 0 }], geo, []);
   assert.ok(r[0].ok, r[0].text);
   assert.match(r[0].text, /^Brazil: begins (raising the army|works in BRA-\d|a fort in BRA-\d).*\(Expansionist: wants more land\)$/);
-  assert.deepEqual(r[0].temper, ["BRA", "expansionist"]);
+  assert.equal(r[0].temper, "expansionist");
   const h = grown(game("s7", { rel: { "BOL|BRA": [-2, "2026-12-01"] } }), geoOf(game("s7")), { BRA: ["expansionist", "grow"] });
   const x = intentFor(h, geoOf(h), "BRA");
   assert.equal(x.kind, "war");
@@ -178,7 +178,9 @@ test("saves keep growth, tempers, BUILD orders and the year's record, and drop w
   assert.deepEqual(s.mandates, [0, 1]);
   assert.equal(s.rank.year, "2027");
   assert.equal(s.rank.lean.on, true);
-  assert.equal(s.fall, undefined, "on is the default");
+  assert.equal(s.fall, true, "on");
+  const f = checkSave(JSON.parse(JSON.stringify({ ...g, age: { from: "2026-12-01", years: 10 }, fall: false, ranked: { table: [["PER", 9, 1], ["ZZZ", 3, 2]], parts: { PER: [["land", 6]] } }, years: { PER: { sum: { income: 2, upkeep: 1, net: 1, parts: [["works", 2]] }, coin: 11, step: 2 } } })), isProvince, isCountry);
+  assert.deepEqual([f.age, f.fall, f.ranked.table, f.years.PER.coin], [{ from: "2026-12-01", years: 10 }, false, [["PER", 9, 1]], 11], "the screen's names are kept too");
   const old = checkSave(JSON.parse(JSON.stringify(game("s13", { rules: 13 }))), isProvince, isCountry);
   assert.equal(old.dev, undefined, "a rules-13 save gets its growth on its first turn");
 });

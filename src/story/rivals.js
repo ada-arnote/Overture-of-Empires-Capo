@@ -102,7 +102,7 @@ export const MONTHS = { action: 0, country: "", verb: "", target: "", detail: ""
 export function rivalMoves(g, geo, at) {
   const key = at ? monthKey(g, at) : turnKey(g), end = plusMonths(at || g.date, 1);
   const me = g.mode === "citizen" ? "" : g.player, near = borders(geo), moves = [], pick = (label, n) => hash32(g.seed, `${key}:rival:${label}`) % n;
-  const move = (country, verb, target, detail = "", more = {}) => moves.push({ action: 0, country, verb, target, detail, rule: 1, ...more });
+  const add = (country, verb, target, detail = "", more = {}) => moves.push({ action: 0, country, verb, target, detail, rule: 1, ...more }), move = add;
   const ready = (c, foe) => !(nextPush(g, c, foe) >= end);
   // story rules 13: each front on press or main effort pushes once a month, on both sides; the player's too, by its
   // generals' posture or its own (a citizen's country moves as any other)
@@ -123,7 +123,7 @@ export function rivalMoves(g, geo, at) {
   const base = { grudge: rate(g, "grudge"), edge: rate(g, "edge") }, intents = pressing([...near.keys()].filter((c) => c !== me && temperOf(g, c) && geo.holds(c)).map((c) => intentFor(g, geo, c, near, base)));
   let warred = false;
   for (const x of intents) {
-    const c = x.country, t = x.on;
+    const c = x.country, t = x.on, move = (country, verb, target, detail = "", more = {}) => add(country, verb, target, detail, { temper: temperOf(g, c), ...more });
     if (x.kind === "war") { if (warred || pick(`war:${c}`, 100) >= rate(g, "war")) continue; warred = true; move(c, "WAR", t, "", { gate: x.gate }); }
     else if (x.kind === "demand") { if (pick(`tribute:${c}`, 100) < rate(g, "tribute") && (t !== me || mayDun(g, c)) && pactAnswer(g, geo, c, t, "tribute").ok) move(c, "TRIBUTE", t); }
     else if (x.kind === "treaty") { const kind = NEXT[treatyOf(g, c, t)?.kind || ""]; if (kind && t !== me && (kind === "trade" || warsOf(g, c).length || warsOf(g, t).length) && treatyAnswer(g, c, t, kind, (y) => strengthOf(g, geo, y)).ok) move(c, "TREATY", t, kind); }

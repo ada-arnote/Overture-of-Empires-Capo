@@ -102,7 +102,7 @@ const MAKE = {
     relate(g, ["treaty", c, t], new Set());
     for (const x of [c, t]) turnRel(g, me, x, -1, to);
     const up = rising(g), lean = up ? `, fear of a rising power (${g.rank.lean.why}) ${signed(up)}` : "";
-    return { ok: true, country: c, text: `${name(c)} and ${name(t)}: sign a defence treaty, each wary of ${name(me)} (${a.why.replace(/: -?\d+, needing \d+$/, "")}, a neighbour both fear ${signed(PRESS.fear)}${lean}: ${a.score + PRESS.fear + up}, needing ${a.need})`, fact: ["treaty", c, t, "defence"], press: "bloc", wary: me, ...(up ? { lean: g.rank.lean.why } : {}) };
+    return { ok: true, country: c, text: `${name(c)} and ${name(t)}: sign a defence treaty, each wary of ${name(me)} (${a.why.replace(/: -?\d+, needing \d+$/, "")}, a neighbour both fear ${signed(PRESS.fear)}${lean}: ${a.score + PRESS.fear + up}, needing ${a.need})`, fact: ["treaty", c, t, "defence"], press: "bloc", wary: me, ...(up ? { lean: g.rank.lean } : {}) };
   },
   unrest(g, to, geo, near, pick) {
     const me = g.player;
