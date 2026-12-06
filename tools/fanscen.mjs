@@ -52,6 +52,12 @@ const PLAN = {
       ["steam", 3, [[700, 1180, "Land of Hot Water"]]],
     ],
   },
+  // Hunter x Hunter keeps the names the map has: the plan only cuts the territories the eras move (the Ants' lands, the Zoldyck estate,
+  // the mafia's Yorknew, and the Dark Continent's eight regions, which the last era opens to claims)
+  hxh: {
+    style: "naruto", rename: {}, countries: {},
+    blocs: [["ants", 2, ["NGR-12", "RPB-5"]], ["zoldyck", 1, ["REL-27"]], ["yorknew", 1, ["UNI-21"]], ["darkN", 2, ["DRK-143", "DAK-145"]], ["darkW", 2, ["DAR-144", "DAC-146"]], ["darkS", 1, ["DAI-150"]], ["darkGates", 3, ["DAT-149", "DAO-147", "DAN-148"]]],
+  },
   "one-piece": {
     style: "op",
     // the map's seas, read from the named islands: the New World in the west half, Paradise east of the Red Line (which also closes the
