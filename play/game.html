@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GVwmUhQYMe4C7425IQClnZ7lhop9amjtTAnbxvJrkIs='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-T62pDsreZ9OdOBGWUnfM3FE5mzV8l2/tmNMYmoby7v4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1567,7 +1567,9 @@ const { termsFor } = $m[6];
 const { temperOf } = $m[8];
 const startOwner = (g, geo, id) => g.start?.[id] || g.base?.[id] || geo?.place?.(id)?.country;
 
-const TERMS = { white: 0, tribute: 10, cut: 10, free: 15, base: 2, capital: 10, most: 100, step: 10 };
+// years: how long a tribute set at a peace runs. Story rules 15: the pact itself carries it (pacts.js reads p.years), so the
+// peace, the papers and the Promises ledger say the same five years; before, the pact ran pacts.js's ten.
+const TERMS = { white: 0, tribute: 10, cut: 10, free: 15, base: 2, capital: 10, most: 100, step: 10, years: 5 };
 const KINDS = ["white", "keep", "back", "tribute", "cut", "free"];
 const pair = (a, b) => [a, b].sort().join("|");
 const warOf = (g, a, b) => g.wars.find((w) => w.pair === pair(a, b));
@@ -1691,7 +1693,7 @@ const keepTerms = (v, isProvince, known) => (Array.isArray(v) ? v : []).filter((
 /** One term in words: "keeps Lublin (2)". */
 function termWords(t, geo) {
   const name = nameOf(geo), place = placeOf(geo);
-  const say = { white: () => "a white peace", keep: () => `${name(t.by)} keeps ${place(t.id)}`, back: () => `${name(t.by)} takes back ${place(t.id)}, once its own`, tribute: () => `${name(t.of)} pays ${name(t.by)} tribute for five years`, cut: () => `${name(t.of)} ends its treaty with ${name(t.with)}`, free: () => `${name(t.of)} sets ${name(t.with)} free` }[t.k]();
+  const say = { white: () => "a white peace", keep: () => `${name(t.by)} keeps ${place(t.id)}`, back: () => `${name(t.by)} takes back ${place(t.id)}, once its own`, tribute: () => `${name(t.of)} pays ${name(t.by)} tribute for ${TERMS.years === 5 ? "five" : TERMS.years} years`, cut: () => `${name(t.of)} ends its treaty with ${name(t.with)}`, free: () => `${name(t.of)} sets ${name(t.with)} free` }[t.k]();
   return `${say} (${t.price})`;
 }
 /** A list of terms in words: "a white peace" when it is empty. */
@@ -1714,7 +1716,7 @@ function makePeace(g, geo, a, b, { terms = [], how = "terms", date = g.date, tex
       const h = g.held[t.id];
       if (h.map === t.by) delete g.owners[t.id]; else g.owners[t.id] = t.by;
       delete g.held[t.id]; kept.push(t.id);
-    } else if (t.k === "tribute") g.pacts = [...(g.pacts || []).filter((p) => !(p.kind === "tribute" && p.a === t.by && p.b === t.of)), { kind: "tribute", a: t.by, b: t.of, since: date }];
+    } else if (t.k === "tribute") g.pacts = [...(g.pacts || []).filter((p) => !(p.kind === "tribute" && p.a === t.by && p.b === t.of)), { kind: "tribute", a: t.by, b: t.of, since: date, years: TERMS.years }];
     else if (t.k === "cut") g.treaties = g.treaties.filter((x) => x.pair !== pair(t.of, t.with));
     else if (t.k === "free") for (const id of geo?.all || []) if (geo.owner(id) === t.of && geo.place(id)?.country === t.with) delete g.owners[id];
   }
@@ -2363,7 +2365,12 @@ const BANDS = ["clean", "costly", "failed"];
 // and an aim that move their wars, fronts, terms, treaties, calls and projects, each named on the receipt; an ambition is
 // held for a time; a yearly standing, an age, and a government that falls (develop.js, tempers.js, score.js, growth.js,
 // state.js, worldrules.js, war.js, rivals.js, fronts.js, terms.js, allies.js, relations.js, pressure.js).
-const RULES = 14;
+// 15: rivals with a reason act (ruling 185): a rival at war with a clear reason (a claim, a cause the rules keep, a war
+// declared on it, or the aim A greater country) presses that front every third month without the weight lead of 3, the
+// reason on the receipt and the war sheet; a country given a cause for war sometimes declares, the cause on the receipt;
+// and a tribute set at a peace runs the five years the peace says, in the pact itself (fronts.js, rivals.js,
+// worldrules.js, terms.js, pacts.js, promises.js).
+const RULES = 15;
 
 /** A roll's name: the same name always draws the same number in the same game. */
 const drawKey = ({ turn, mission, checkpoint = "main", person = "-" }) => `${turn}:${mission}:${checkpoint}:${person}`;
@@ -2444,7 +2451,8 @@ $m[16] = (($x) => {
 const { strengthOf, mightOf } = $m[11];
 // story rules 14 (ruling 182.4): a tempered country's generals lean to its temper's posture (tempers.js postureFor)
 const { TEMPERS, postureFor } = $m[6];
-const { temperOf } = $m[8];
+const { aimOf, temperOf } = $m[8];
+const { monthsApart } = $m[5];
 
 const POSTURES = { hold: 1, press: 2, main: 3 };
 // bonus: +5 a point of weight over the defender's. Slower fronts (owner, "Slower fronts", amending ruling 180): press
@@ -2452,10 +2460,28 @@ const POSTURES = { hold: 1, press: 2, main: 3 };
 // Owner, "All three": the generals press only with a weight lead of 3 or more (edge), or the enemy on their own land,
 // and make it their main effort only with a lead of 4 or more (main, kept one above); and a front on press where the
 // enemy stands on its own country's land pushes every month, on its own soil.
-const FRONT = { bonus: 5, edge: 3, main: 4, rest: 1 };
+// Story rules 15 (ruling 185, "Rivals with a reason act"): reason, the months apart a rival's front with a clear reason
+// pushes when its weight alone would only hold.
+const FRONT = { bonus: 5, edge: 3, main: 4, rest: 1, reason: 3 };
 const EVERY = { press: 2, main: 1 };
 /** How many months apart a front pushes on its posture: 2 on press, 1 on main effort or on press on its own soil, 0 when it does not push. */
 const everyOf = (k, home = false) => (k === "press" && home ? 1 : EVERY[k] || 0);
+const CAUSE_MONTHS = 60; // a cause kept by the rules lasts five years (state.js)
+/**
+ * Story rules 15 (ruling 185): the clear reason `c` has to press its front against `foe`, in a few words, or "". In
+ * order: a claim (the foe holds land `c` claims), a cause the rules keep (a demand refused, land taken, a treaty ended:
+ * state.js g.cause, five years), a grudge (the foe declared this war on it), or its aim (A greater country). Land that
+ * was its own already presses by the generals' rule. Never for the player's country: its generals keep rules 13's bar.
+ */
+function reasonFor(g, geo, c, foe) {
+  if (!c || (c === g.player && g.mode !== "citizen")) return "";
+  const claim = (geo.claimed?.() || []).filter(([id, who]) => who === c && holderOf(g, geo, id) === foe).map(([id]) => id).sort()[0];
+  if (claim) return `it claims ${geo.place(claim)?.name || claim}`;
+  const kept = g.cause?.[`${c}>${foe}`];
+  if (kept && monthsApart(kept[1], g.date) < CAUSE_MONTHS) return kept[0];
+  if (warOf(g, c, foe)?.by === foe) return `${geo.name(foe)} declared war on it`;
+  return aimOf(g, c) === "grow" ? "its aim, a greater country" : "";
+}
 const SAY = { hold: "hold", press: "press", main: "main effort", thin: "thin" };
 const postureWord = (k) => SAY[k] || "the generals' choice";
 const pair = (a, b) => [a, b].sort().join("|");
@@ -2555,11 +2581,20 @@ function placeWeight(g, geo, c, { main = "" } = {}) {
     if (put.get(f.foe) !== "hold" || !presses(f)) continue;
     if (mains(f) && left >= 2) { put.set(f.foe, "main"); left -= 2; } else if (left >= 1) { put.set(f.foe, "press"); left -= 1; }
   }
+  // story rules 15 (ruling 185): a rival with a clear reason presses a front its weight alone would only hold, pushing
+  // every third month (FRONT.reason), while weight lasts, whatever its temper: the reason, not the temper, moves it
+  const reasons = new Map();
+  for (const f of gen) {
+    if (put.get(f.foe) !== "hold" || presses(f) || left < 1) continue;
+    const why = reasonFor(g, geo, c, f.foe);
+    if (!why) continue;
+    reasons.set(f.foe, why); put.set(f.foe, "press"); left -= 1;
+  }
   const fronts = list.map((f) => {
-    const posture = put.get(f.foe), why = f.set ? (posture === f.set ? "as you set it" : `set to ${postureWord(f.set)}, but only ${postureWord(posture)} fits in the weight left`)
-      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (presses(f) ? "held: no weight left to press" : lean(f) === "hold" ? `held: ${TEMPERS[temper].words}, it holds unless the enemy stands on its own land` : `held: ${f.lead < 0 ? `${-f.lead} less weight` : f.lead === 0 ? "no more weight" : `only ${f.lead} more weight`} than the enemy, and ${lean(f) === "main" ? FRONT.edge - 1 : FRONT.edge} more is needed to press`) : f.lost ? "pressed: the enemy stands on its own land" : posture === "main" ? `main effort: ${f.lead} more weight than the enemy` : `pressed: ${f.lead} more weight than the enemy`;
+    const posture = put.get(f.foe), reason = reasons.get(f.foe) || "", why = f.set ? (posture === f.set ? "as you set it" : `set to ${postureWord(f.set)}, but only ${postureWord(posture)} fits in the weight left`)
+      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (presses(f) ? "held: no weight left to press" : lean(f) === "hold" ? `held: ${TEMPERS[temper].words}, it holds unless the enemy stands on its own land` : `held: ${f.lead < 0 ? `${-f.lead} less weight` : f.lead === 0 ? "no more weight" : `only ${f.lead} more weight`} than the enemy, and ${lean(f) === "main" ? FRONT.edge - 1 : FRONT.edge} more is needed to press`) : reason ? `pressed every third month with a reason, ${reason}, though ${f.lead >= FRONT.edge ? "its weight alone would hold" : f.lead > 0 ? `only ${f.lead} more weight than the enemy` : f.lead === 0 ? "no more weight than the enemy" : `${-f.lead} less weight than the enemy`}` : f.lost ? "pressed: the enemy stands on its own land" : posture === "main" ? `main effort: ${f.lead} more weight than the enemy` : `pressed: ${f.lead} more weight than the enemy`;
     const tw = lean(f) && posture !== "thin" ? `; ${TEMPERS[temper].words}, ${TEMPERS[temper].why}` : "";
-    return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", every: everyOf(posture, f.lost), home: f.lost && posture === "press", next: warOf(g, c, f.foe)?.next?.[c] || "", why: f.set ? why : `${why}${tw}`, ...(lean(f) && !f.set ? { temper } : {}) };
+    return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", every: reason ? FRONT.reason : everyOf(posture, f.lost), ...(reason ? { reason } : {}), home: f.lost && posture === "press", next: warOf(g, c, f.foe)?.next?.[c] || "", why: f.set ? why : `${why}${tw}`, ...(lean(f) && !f.set ? { temper } : {}) };
   });
   return { weight, used: weight - left, fronts };
 }
@@ -2575,9 +2610,9 @@ function pushBonus(g, geo, c, foe, opts = {}) {
 }
 
 /** One line on a front, for the prompt and the war sheet: "against Russia, main effort (weight 3 of 4), pushes every month, next 2027-04-01". */
-const frontLine = (f, total, name) => `against ${name(f.foe)}, ${postureWord(f.posture)} (weight ${f.weight} of ${total}${f.set === "you" ? ", as set" : ", by the generals"})${f.pushes ? `, ${f.home ? "on its own soil, it pushes every month" : `pushes ${f.every === 2 ? "every second month" : "every month"}`}${f.next ? `, next ${f.next}` : ""}` : ""}${f.way === "land" ? "" : f.way === "strait" ? ", across a narrow sea" : ", by open sea"}`;
+const frontLine = (f, total, name) => `against ${name(f.foe)}, ${postureWord(f.posture)} (weight ${f.weight} of ${total}${f.set === "you" ? ", as set" : ", by the generals"})${f.pushes ? `, ${f.home ? "on its own soil, it pushes every month" : f.reason ? `pushes every third month, with a reason: ${f.reason}` : `pushes ${f.every === 2 ? "every second month" : "every month"}`}${f.next ? `, next ${f.next}` : ""}` : ""}${f.way === "land" ? "" : f.way === "strait" ? ", across a narrow sea" : ", by open sea"}`;
 
-$x.POSTURES = POSTURES; $x.FRONT = FRONT; $x.EVERY = EVERY; $x.everyOf = everyOf; $x.postureWord = postureWord; $x.holderOf = holderOf; $x.heldList = heldList; $x.freeLand = freeLand; $x.standsOn = standsOn; $x.tidyHeld = tidyHeld; $x.armyWeight = armyWeight; $x.contacts = contacts; $x.setOn = setOn; $x.setPosture = setPosture; $x.placeWeight = placeWeight; $x.frontsOf = frontsOf; $x.weightOn = weightOn; $x.pushBonus = pushBonus; $x.frontLine = frontLine;
+$x.POSTURES = POSTURES; $x.FRONT = FRONT; $x.EVERY = EVERY; $x.everyOf = everyOf; $x.reasonFor = reasonFor; $x.postureWord = postureWord; $x.holderOf = holderOf; $x.heldList = heldList; $x.freeLand = freeLand; $x.standsOn = standsOn; $x.tidyHeld = tidyHeld; $x.armyWeight = armyWeight; $x.contacts = contacts; $x.setOn = setOn; $x.setPosture = setPosture; $x.placeWeight = placeWeight; $x.frontsOf = frontsOf; $x.weightOn = weightOn; $x.pushBonus = pushBonus; $x.frontLine = frontLine;
 return $x; })({});
 $m[17] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -2594,7 +2629,8 @@ $m[17] = (($x) => {
 // treaty partner at least as strong as the asker stands behind it, -2 when its treasury is strained or empty. At 4
 // it pays; otherwise it refuses, which costs the asker a step of mandate and of relations. While it pays, the
 // payer's treasury settles one step lower and the receiver's one step higher (state.js), and signing it leaves the
-// pair cool. A country pays one other at a time. It stops when the payer is no longer the weaker, when the two go to war, or after ten years;
+// pair cool. A country pays one other at a time. It stops when the payer is no longer the weaker, when the two go to war, or after ten years
+// (story rules 15: or after the years the pact itself carries, p.years: five for a tribute set at a peace, terms.js);
 // a payer that stops while still bound gives the receiver a cause.
 // Round three (ruling 149): every country is bound by the same rules. A PACT or TRIBUTE move, from the AI or from
 // the rules-only turn (rivals.js), is answered by the sums above and written in the receipt and the chronicle.
@@ -2623,6 +2659,8 @@ const treatyOf = (g, a, b) => g.treaties.find((t) => t.pair === pairOf(a, b));
 const warsOf = (g, c) => g.wars.filter((w) => w.pair.split("|").includes(c)).map((w) => other(w.pair, c));
 const treatiesOf = (g, c) => g.treaties.filter((t) => t.pair.split("|").includes(c)).map((t) => ({ with: other(t.pair, c), kind: t.kind }));
 const pactOf = (g, a, b) => (g.pacts || []).find((p) => p.kind === "peace" && pairOf(p.a, p.b) === pairOf(a, b));
+/** How many years a tribute runs: the years its pact carries (a peace's five, story rules 15), else ten. */
+const yearsOf = (p) => (Number.isInteger(p?.years) && p.years >= 1 && p.years <= PACT.most ? p.years : PACT.most);
 const tributeOf = (g, to, from) => (g.pacts || []).find((p) => p.kind === "tribute" && p.a === to && p.b === from);
 
 /** Whose sphere a country stands in, or "": the strongest much stronger partner, or the country it pays. */
@@ -2756,7 +2794,7 @@ function settlePacts(g, receipt, to, geo, plans = []) {
     if (stops || pb >= pa) {
       drop(g, p); setCause(g, p.a, p.b, `tribute refused in ${year}`, to); sour(g, p.a, p.b, -2, to);
       lines.push({ ok: true, country: p.b, text: `${name(p.b)}: stops paying tribute to ${name(p.a)}${stops ? "" : ` (might ${pb} against ${pa}: no longer the weaker)`}` });
-    } else if (months >= PACT.most * 12) { drop(g, p); if (mine) lines.push({ ok: true, text: `The tribute ${name(p.b)} paid ${name(p.a)} ends after ${PACT.most} years` }); }
+    } else if (months >= yearsOf(p) * 12) { drop(g, p); if (mine) lines.push({ ok: true, text: `The tribute ${name(p.b)} paid ${name(p.a)} ends after ${yearsOf(p)} years` }); }
   }
   // a demand for tribute on the player, made in an earlier turn, is answered now: by the player, never by the sum
   const d = g.due;
@@ -2801,9 +2839,9 @@ function keepDue(s, known) {
 }
 
 /** Clauses from a save: two countries on the map, a kind the rules know, a date. */
-const keepPacts = (s, known) => ({ ...keepDue(s, known), pacts: (Array.isArray(s.pacts) ? s.pacts : []).filter((p) => p && ["peace", "tribute"].includes(p.kind) && known(p.a) && known(p.b) && p.a !== p.b && /^\d{4}-\d{2}-\d{2}$/.test(p.since || "")).slice(0, 80).map((p) => ({ kind: p.kind, a: p.a, b: p.b, since: p.since })) });
+const keepPacts = (s, known) => ({ ...keepDue(s, known), pacts: (Array.isArray(s.pacts) ? s.pacts : []).filter((p) => p && ["peace", "tribute"].includes(p.kind) && known(p.a) && known(p.b) && p.a !== p.b && /^\d{4}-\d{2}-\d{2}$/.test(p.since || "")).slice(0, 80).map((p) => ({ kind: p.kind, a: p.a, b: p.b, since: p.since, ...(p.kind === "tribute" && Number.isInteger(p.years) && p.years >= 1 && p.years <= PACT.most ? { years: p.years } : {}) })) });
 
-$x.PACT = PACT; $x.mayDun = mayDun; $x.pactOf = pactOf; $x.tributeOf = tributeOf; $x.sphereOf = sphereOf; $x.spheres = spheres; $x.fearOf = fearOf; $x.pactAnswer = pactAnswer; $x.askClause = askClause; $x.clauseMove = clauseMove; $x.settlePacts = settlePacts; $x.pactLines = pactLines; $x.keepPacts = keepPacts;
+$x.PACT = PACT; $x.mayDun = mayDun; $x.pactOf = pactOf; $x.yearsOf = yearsOf; $x.tributeOf = tributeOf; $x.sphereOf = sphereOf; $x.spheres = spheres; $x.fearOf = fearOf; $x.pactAnswer = pactAnswer; $x.askClause = askClause; $x.clauseMove = clauseMove; $x.settlePacts = settlePacts; $x.pactLines = pactLines; $x.keepPacts = keepPacts;
 return $x; })({});
 $m[18] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -3060,6 +3098,8 @@ function applyMoves(g, moves, geo, actions, months = 1) {
     if (r.press) receipt[receipt.length - 1].press = r.press;
     for (const k of ["peace", "held", "freed", "front", "terms", "build", "sacked", "temper"]) if (r[k]) receipt[receipt.length - 1][k] = r[k]; // story rules 13 (docs/plans/rules13-api.md 6)
     if (m.push) receipt[receipt.length - 1].push = m.push;
+    if (m.push && m.reason && verb === "ATTACK") receipt[receipt.length - 1].reason = m.reason; // story rules 15: the reason a rival pressed
+    if (m.cause && verb === "WAR" && r.ok) receipt[receipt.length - 1].cause = m.cause; // story rules 15: the cause a rival declared on
     if (m.temper && !receipt[receipt.length - 1].temper) receipt[receipt.length - 1].temper = m.temper; // story rules 14: a rival's move its temper chose
     for (const extra of r.also || []) receipt.push(typeof extra === "string" ? { ok: true, text: extra } : { ok: true, ...extra, text: extra.text, ...note(extra.fact) });
   };
@@ -3093,7 +3133,7 @@ function war(g, m, geo, { from = g.date } = {}) {
   // The player's country is not bound here: a partner at war calls it to arms instead (pressure.js)
   const also = [], player = g.mode === "citizen" ? "" : g.player;
   for (const ally of callable(g, geo, t, c, { skip: player })) { const r = answerCall(g, geo, t, ally, c, { now: from }); if (r.ok) also.push(r.line); }
-  return { ok: true, why: `declares war on ${geo.name(t)}${tempered}`, also, fact: ["war", c, t], ...(gate.length ? { temper: temperOf(g, c) } : {}) };
+  return { ok: true, why: `declares war on ${geo.name(t)}${m.cause ? `, with a cause: ${m.cause}` : ""}${tempered}`, also, fact: ["war", c, t], ...(gate.length ? { temper: temperOf(g, c) } : {}) };
 }
 
 /**
@@ -3467,20 +3507,22 @@ function attack(g, m, geo, { attacks, spent, from = g.date, to = stopOf(g.date, 
   const beat = check(g.seed, { ...a.plan, turn: monthKey(g, slot) }), won = beat.band !== "failed", mine = c === g.player && g.mode !== "citizen";
   if (a.counsel) record(a.counsel, won);
   const from_ = a.way === "sea" ? " from the sea" : a.way === "strait" ? " across the strait" : "", how = `(${checkLine(beat, "might")})${a.note}`;
+  // story rules 15 (ruling 185): a push its weight alone would not make says its reason first: "presses with a reason (it claims Brest): attacks ..."
+  const lead = m.reason && m.push ? `presses with a reason (${m.reason}): ` : "";
   const also = [];
   // the front's next push: a month on (two for a patient attack); a country other than the player's rests or regroups
   const run = won ? (w.run?.[c] || 0) + 1 : 0, rests = !mine && won && (beat.band === "costly" || run >= TEMPO.run);
   // slower fronts (owner, amending ruling 180): main effort (an order, or the posture) every month, press every second
   // month, and a push thrown back rests a month more
-  const stance = m.push?.[2] || (mine && !m.push ? "main" : placeWeight(g, geo, c).fronts.find((f) => f.foe === o)?.posture), soil = standsOn(g, geo, o, c), every = Math.max(a.cost, everyOf(stance, soil) || 1); // on its own soil, press pushes monthly
+  const stance = m.push?.[2] || (mine && !m.push ? "main" : placeWeight(g, geo, c).fronts.find((f) => f.foe === o)?.posture), soil = standsOn(g, geo, o, c), every = Math.max(a.cost, m.reason && m.push ? FRONT.reason : everyOf(stance, soil) || 1); // on its own soil, press pushes monthly; story rules 15: a front pressed with a reason, every third month
   const gap = Math.max(rests ? TEMPO.rest : 0, every) + (won ? 0 : FRONT.rest);
   w.next = { ...(w.next || {}), [c]: plusMonths(slot, gap) };
   w.run = { ...(w.run || {}), [c]: rests ? 0 : run };
-  const pause = !won ? `; it rests a month, and pushes again from ${w.next[c]}` : rests ? (beat.band === "costly" ? "; its army rests a month after the cost" : "; after two victories running it regroups for a month") : every === 2 ? `; pressing, it pushes again from ${w.next[c]}` : stance === "press" && soil ? `; on its own soil, it pushes again from ${w.next[c]}` : "";
+  const pause = !won ? `; it rests a month, and pushes again from ${w.next[c]}` : rests ? (beat.band === "costly" ? "; its army rests a month after the cost" : "; after two victories running it regroups for a month") : m.reason && m.push ? `; with a reason, it pushes again from ${w.next[c]}` : every === 2 ? `; pressing, it pushes again from ${w.next[c]}` : stance === "press" && soil ? `; on its own soil, it pushes again from ${w.next[c]}` : "";
   if (beat.band === "failed" && a.approach === "bold" && a.boss.seat !== "generals") also.push(...blame(g, a.boss.seat));
   // story rules 13: the war score counts clean wins and attacks thrown back
   const tally = (k) => { w[k] = { ...(w[k] || {}), [c]: (w[k]?.[c] || 0) + 1 }; };
-  if (!won) { tally("lost"); return { ok: true, why: `attacks ${a.place}${from_} and is thrown back ${how}${pause}`, check: beat, also, at: id }; }
+  if (!won) { tally("lost"); return { ok: true, why: `${lead}attacks ${a.place}${from_} and is thrown back ${how}${pause}`, check: beat, also, at: id }; }
   if (beat.band === "clean") tally("won");
   if (beat.band === "costly" && mine) spent[c] = true;
   countTaken(g, c, o);
@@ -3502,7 +3544,7 @@ function attack(g, m, geo, { attacks, spent, from = g.date, to = stopOf(g.date, 
   if (sack) g.dev = { ...g.dev, [id]: sacked(g.dev[id]) };
   const price = beat.band === "costly" ? (mine ? ", but its army is spent for the turn" : ", at a cost") : " cleanly", sackWords = sack ? `; its works are sacked (works ${g.dev[id].works})` : "";
   const what = freed ? `and takes it back, its own land, from ${geo.name(o)}${price}` : `and takes it from ${geo.name(o)}${price}, to hold until a peace`;
-  return { ok: true, why: `attacks ${a.place}${from_} ${what} ${how}${pause}${sackWords}`, also, at: id, check: beat, fact: ["took", c, o, 1], ...(freed ? { freed: id } : { held: { id, by: c, of: legal } }), ...(sack ? { sacked: id } : {}) };
+  return { ok: true, why: `${lead}attacks ${a.place}${from_} ${what} ${how}${pause}${sackWords}`, also, at: id, check: beat, fact: ["took", c, o, 1], ...(freed ? { freed: id } : { held: { id, by: c, of: legal } }), ...(sack ? { sacked: id } : {}) };
 }
 /** A country with no free land gives in: peace with each country standing on its land, which keeps held land up to 100. */
 function capitulate(g, geo, c, date) {
@@ -5956,6 +5998,10 @@ $m[36] = (($x) => {
 // the six most pressing become moves, each named by its temper on the receipt. A war still waits for the pace's draw,
 // and passes the temper's own bar (warGate: how bitter, how much stronger; a Revanchist counts land that was its own);
 // a demand for tribute waits for the pace's draw too. A country with no temper moves by the draws above, as before.
+// Story rules 15 (ruling 185, "Rivals with a reason act"): a rival at war with a clear reason (a claim, a cause the rules
+// keep, a war declared on it, or the aim A greater country) presses that front every third month even without the
+// weight lead of 3 (fronts.js reasonFor), the reason on the receipt; and a country given a cause for war sometimes
+// declares, the cause on the receipt (below, `cause` in PACE).
 const { hash32 } = $m[3];
 const { treatyAnswer } = $m[5];
 const { gaugeOf } = $m[4];
@@ -5969,15 +6015,17 @@ const { aimCount, intentOf, pressing, rivalBuild, warGate } = $m[6];
 const { aimOf, ownedIds, temperOf, worksNow } = $m[8];
 
 // odds and attacks: story rules 12's threshold and monthly cap, kept for older callers; rules 13 pushes by posture (fronts.js)
-const RIVALS = { odds: 45, attacks: 3, grudge: -2, edge: 2, war: 25, treaties: 2 }; // treaties: two asks a month (story rules 12, tuned)
+const RIVALS = { odds: 45, attacks: 3, grudge: -2, edge: 2, war: 25, treaties: 2, cause: 4 }; // treaties: two asks a month (story rules 12, tuned)
 // How restless the world is. war, pact, tribute, crisis: the chance out of 100, each turn, of a war by rule, a
 // pact, a demand for tribute, and a crisis opened by the rules (crisis.js). grudge and edge: how bitter a pair must
 // be, and how much stronger the one that declares, before a war by rule.
 const PACE = {
-  calm: { title: "Calm", says: "wars, pacts and crises come rarely", war: 10, grudge: -2, edge: 2, pact: 15, tribute: 15, crisis: 25 },
-  lively: { title: "Lively", says: "the world as the rules were tuned", war: RIVALS.war, grudge: RIVALS.grudge, edge: RIVALS.edge, pact: 30, tribute: 30, crisis: 50 },
-  stormy: { title: "Stormy", says: "old grudges come to war sooner, and crises come often", war: 50, grudge: -1, edge: 1, pact: 45, tribute: 50, crisis: 75 },
+  calm: { title: "Calm", says: "wars, pacts and crises come rarely", war: 10, grudge: -2, edge: 2, pact: 15, tribute: 15, crisis: 25, cause: 2 },
+  lively: { title: "Lively", says: "the world as the rules were tuned", war: RIVALS.war, grudge: RIVALS.grudge, edge: RIVALS.edge, pact: 30, tribute: 30, crisis: 50, cause: RIVALS.cause },
+  stormy: { title: "Stormy", says: "old grudges come to war sooner, and crises come often", war: 50, grudge: -1, edge: 1, pact: 45, tribute: 50, crisis: 75, cause: 8 },
 };
+// story rules 15: a cause kept by the rules counts for five years (state.js)
+const CAUSE = { months: 60 };
 const paceOf = (g) => (PACE[g?.pace] ? g.pace : "lively");
 const rate = (g, k) => PACE[paceOf(g)][k];
 /** The chance a crisis opens by rule in a turn, for crisis.js. */
@@ -6032,7 +6080,7 @@ function rivalMoves(g, geo, at) {
     if (!f?.pushes || !ready(c, foe)) continue;
     const theirs = place(foe).fronts.find((x) => x.foe === c)?.weight || 0, weigh = f.weight > theirs ? [`weight ${f.weight} against ${theirs}`, FRONT.bonus * (f.weight - theirs)] : ["", 0];
     const best = bestAttack(g, geo, c, foe, {}, key, weigh);
-    if (best) move(c, "ATTACK", best.id, "", { push: [c, foe, f.posture] });
+    if (best) move(c, "ATTACK", best.id, "", { push: [c, foe, f.posture], ...(f.reason ? { reason: f.reason } : {}) });
   }
   // story rules 12: one call a month, by a country at war, to a partner that would answer yes
   const calls = g.wars.filter((w) => !w.join).flatMap((w) => w.pair.split("|").map((c) => [c, w.pair.split("|").find((x) => x !== c)])).filter(([c]) => c !== me)
@@ -6051,7 +6099,17 @@ function rivalMoves(g, geo, at) {
   }
   const grudges = Object.entries(g.rel || {}).filter(([, [rel]]) => rel <= rate(g, "grudge")).map(([k]) => k).sort().flatMap((k) => { const [a, b] = k.split("|"); return [[a, b], [b, a]]; })
     .filter(([c, t]) => c !== me && !temperOf(g, c) && near.get(c)?.includes(t) && !warsOf(g, c).length && !atWar(g, c, t) && !treatyOf(g, c, t) && !pactOf(g, c, t) && !truceUntil(g, c, t) && strengthOf(g, geo, c) - strengthOf(g, geo, t) >= rate(g, "edge"));
-  if (!warred && grudges.length && pick("war", 100) < rate(g, "war")) { const [c, t] = grudges[pick("whom", grudges.length)]; move(c, "WAR", t); }
+  if (!warred && grudges.length && pick("war", 100) < rate(g, "war")) { const [c, t] = grudges[pick("whom", grudges.length)]; move(c, "WAR", t); warred = true; }
+  // story rules 15 (ruling 185): a country given a cause for war (a demand refused, land taken, a treaty ended: a cause
+  // the rules keep, state.js) sometimes declares on it, the player's country too, with the cause on the receipt: once a
+  // month at most, a chance of `cause` in 100 (PACE), only at peace, beside it by land, with no treaty, pact or truce
+  // between them, and ahead by its own war bar's edge (tempers.js warGate), so none declares a war it would lose at once
+  if (!warred && pick("cause", 100) < rate(g, "cause")) {
+    const kept = Object.entries(g.cause || {}).filter(([, v]) => Array.isArray(v) && monthsBetween(v[1], at || g.date) < CAUSE.months).map(([k, v]) => [...k.split(">"), v[0]]).sort((x, y) => (x.join() < y.join() ? -1 : 1))
+      .filter(([c, t]) => c !== me && geo.known(c) && geo.holds(c) && geo.holds(t) && near.get(c)?.includes(t) && !warsOf(g, c).length && !atWar(g, c, t) && !treatyOf(g, c, t) && !pactOf(g, c, t) && !truceUntil(g, c, t)
+        && strengthOf(g, geo, c) - strengthOf(g, geo, t) >= (temperOf(g, c) ? warGate(temperOf(g, c), base, { own: standsOn(g, geo, t, c) }).edge : rate(g, "edge")));
+    if (kept.length) { const [c, t, why] = kept[pick("cause:whom", kept.length)]; move(c, "WAR", t, "", { cause: why, ...(temperOf(g, c) ? { temper: temperOf(g, c) } : {}) }); }
+  }
   const all = [...near.keys()].filter((c) => c !== me);
   for (let k = 0; k < RIVALS.treaties && all.length; k++) {
     // story rules 12 (tuned): the country drawn asks a neighbour that would say yes, if it has one, not one drawn blind,
@@ -6249,7 +6307,8 @@ $m[30] = (($x) => {
 // fixed test for each kind, so every promise can be judged:
 //   not-attack  a pact of non-aggression (pacts.js), between the two, for its five years. Kept when it runs out;
 //               broken when the two go to war; lapsed when one of them no longer holds land.
-//   pay         a yearly tribute (pacts.js), from the payer to the receiver, for its ten years. Kept when it runs
+//   pay         a yearly tribute (pacts.js), from the payer to the receiver, for its years (ten for a demand, five
+//               when set at a peace: story rules 15 reads the pact's own years, pacts.js yearsOf). Kept when it runs
 //               out; broken when the payer stops (or war ends it); lapsed when one of them no longer holds land.
 //   end-war     the player's answer "Promise an end within the year" on the war-weariness card. On the due day,
 //               kept when no war stands between the player and that foe, broken when one does.
@@ -6263,7 +6322,7 @@ $m[30] = (($x) => {
 const { clausesOf } = $m[29];
 const { monthsApart } = $m[5];
 const { addMonths } = $m[31];
-const { pactOf } = $m[17];
+const { pactOf, yearsOf } = $m[17];
 
 const PROMISE = { kept: 60, pact: 60, tribute: 120, card: 12 };
 const KINDS = ["not-attack", "pay", "end-war", "hold-review"];
@@ -6308,14 +6367,14 @@ function settlePromises(g, receipt, to, geo) {
   const pacts = new Set((g.pacts || []).map((p) => keyOf(p)));
   for (const p of list.filter((x) => x.status === "open" && x.key)) {
     if (pacts.has(p.key)) continue;
-    const months = monthsApart(p.since, to), full = p.kind === "not-attack" ? PROMISE.pact : PROMISE.tribute;
+    const months = monthsApart(p.since, to), full = p.kind === "not-attack" ? PROMISE.pact : monthsApart(p.since, p.due) || PROMISE.tribute; // story rules 15: to its own due day
     settle(p, months >= full ? "kept" : gone(p.from) || gone(p.to) ? "lapsed" : p.kind === "not-attack" && !atWar(g, p.from, p.to) ? "lapsed" : "broken");
   }
   for (const c of g.pacts || []) {
     const key = keyOf(c);
     if (list.some((x) => x.key === key)) continue;
     if (c.kind === "peace") mint(g, { kind: "not-attack", from: c.a, to: c.b, since: c.since, due: addMonths(c.since, PROMISE.pact), source: "pact", key });
-    else mint(g, { kind: "pay", from: c.b, to: c.a, since: c.since, due: addMonths(c.since, PROMISE.tribute), source: "tribute", key });
+    else mint(g, { kind: "pay", from: c.b, to: c.a, since: c.since, due: addMonths(c.since, yearsOf(c) * 12), source: "tribute", key });
   }
   // answers on cards this turn: one may carry out a promise, one may make one
   for (const r of receipt) {
@@ -12872,7 +12931,8 @@ const { checkCredit } = $m[63];
 // branches hook: restore points and branches live in the game (src/story/branches.js)
 const { keepTree } = $m[65];
 // story rules 13: held land and the terms of an offered peace
-const { keepTerms } = $m[13];
+const { TERMS, keepTerms } = $m[13];
+const TRIBUTE_YEARS = TERMS.years;
 // story rules 14: province development, ledgers, tempers and the year's record (develop.js, tempers.js; state.js writes them)
 const { PROJECTS } = $m[7];
 const { keepGrowthState } = $m[4];
@@ -12888,6 +12948,8 @@ const MORE13 = "From now on a war is fought on fronts: your army's weight stands
 const NOTE13 = `This game was saved under story rules 12. It has been brought up to date: its past turns keep the results they had. ${MORE13}`;
 const MORE14 = "From now on each province has works and forts, and your treasury keeps coin behind its word: you may build works, a fort, a larger army or a fleet, each costing coin and taking months, and each year's income and upkeep are shown as a sum. An army raised and works grown lift your strength, by two at most; forts make a province harder to take. The leading countries have a temper and an aim, named on what they do. An ambition must be held for a time, the nations are ranked each year, the game has an age, and a government whose mandate stays rejected for three years falls, though its ambition only waits. Every province starts from the map as it stands today, and every treasury from its word.";
 const NOTE14 = `This game was saved under story rules 13. It has been brought up to date: its past turns keep the results they had. ${MORE14}`;
+const MORE15 = "From now on a country at war with a clear reason (a claim, a cause such as a demand refused, a war declared on it, or an aim to grow) presses its front every third month even when it is not much stronger, and says why; a country given a cause for war sometimes declares, and says which; and a tribute set at a peace runs the five years the peace said, in the ledger's Promises too. The cards drawn change as well: each card belongs to the ages that could tell it, a card's follow-up too, so an old world no longer hears of tanks or printing presses and draws eight cards of its own; a card rests three years before it comes again and one of its kind a year; a card your other games showed lately waits through this game's first three years; and fifty more choices say what they cost.";
+const NOTE15 = `This game was saved under story rules 14. It has been brought up to date: its past turns keep the results they had. ${MORE15}`;
 const NOTE11 = "This game was saved under rules version 10. It has been brought up to date: its past turns keep the results they had. From now on the story keeps a record the AI must obey: the dead and retired stay so, even past forty people, and no AI line can bring them back; promises made by pacts, tribute and some answers on cards are kept and settled by the rules; and a line of the AI's that names the dead as acting, or tells of war between countries bound by a pact when no move proposes it, is left out and listed under Left out.";
 const NOTE10 = "This game was saved under rules version 9. It has been brought up to date: its past turns keep the results they had. From now on the papers wait two or three turns before they say whether an answer worked or backfired, and judge it against how things were going before it, not by its own effect alone.";
 const NOTE9 = `This game was saved under rules version 8. It has been brought up to date: its past turns keep the results they had. ${MORE9}`;
@@ -12897,7 +12959,22 @@ const NOTE6 = "This game was saved under rules version 5. It has been brought up
 const NOTE5 = "This game was saved under rules version 4. It has been brought up to date: its past turns keep the results they had. From now on other countries bind each other by pacts of non-aggression and tribute and answer their own unrest by rule, two small neighbours of a great power agree to a pact more readily, and a rising left a year unanswered may found a new country.";
 const olderNote = (s) => (s && typeof s === "object" && s.rules !== RULES ? s.rules === 10 ? NOTE11 : s.rules === 9 ? NOTE10 : s.rules === 8 ? NOTE9 : s.rules === 7 ? `${NOTE8} ${MORE9}` : s.rules === 6 ? `${NOTE7} ${MORE8} ${MORE9}` : s.rules === 5 ? NOTE6 : s.rules === 4 ? NOTE5 : "This game was saved under older rules. It has been brought up to date: its past turns keep the results they had. From now on countries keep relations and answer treaties and peace by rule, wars end by rule when both sides are worn out, a country's might changes with its land and its wars, and the story keeps a chronicle, people and open threads." : "");
 /** The plain words for a game converted from older rules, or "" when it needs none. Each note tells what its next version changed, as before. */
-const convertNote = (s) => (s && typeof s === "object" && s.rules !== RULES ? (s.rules === 13 ? NOTE14 : s.rules === 12 ? `${NOTE13} ${MORE14}` : s.rules === 11 ? `${NOTE12} ${MORE13} ${MORE14}` : olderNote(s)) : "");
+const convertNote = (s) => (s && typeof s === "object" && s.rules !== RULES ? (s.rules === 14 ? NOTE15 : s.rules === 13 ? `${NOTE14} ${MORE15}` : s.rules === 12 ? `${NOTE13} ${MORE14} ${MORE15}` : s.rules === 11 ? `${NOTE12} ${MORE13} ${MORE14} ${MORE15}` : olderNote(s)) : "");
+/**
+ * Story rules 15: a tribute set at a peace runs five years (terms.js TERMS.years), carried by its pact. A pact made at a
+ * peace under older rules has no years: it is known by its day, the day the pair's truce began, and given the five years
+ * the peace said, with its open promise's due day to match. One whose truce has run out keeps the ten it ran under.
+ */
+function tributeYears(s) {
+  if (!(Number(s.rules) < 15) || !Array.isArray(s.pacts)) return {};
+  const truce = s.truce && typeof s.truce === "object" ? s.truce : {}, at = (p) => truce[[p.a, p.b].sort().join("|")];
+  const peace = (p) => p && p.kind === "tribute" && !p.years && typeof p.since === "string" && at(p) === p.since;
+  const fixed = new Set(s.pacts.filter(peace).map((p) => `tribute|${p.a}|${p.b}|${p.since}`));
+  if (!fixed.size) return {};
+  const due = (since) => { const [y, m, d] = since.split("-").map(Number); return `${String(y + TRIBUTE_YEARS).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`; };
+  return { pacts: s.pacts.map((p) => (peace(p) ? { ...p, years: TRIBUTE_YEARS } : p)),
+    ...(Array.isArray(s.promises) ? { promises: s.promises.map((p) => (p && p.status === "open" && fixed.has(p.key) ? { ...p, due: due(p.since) } : p)) } : {}) };
+}
 
 /** A game saved before some part existed gets that part empty. */
 // story rules 12: a game saved before it knew the day it began takes its first turn's day, or its date today
@@ -12954,7 +13031,7 @@ function checkSave(s, isProvince, isCountry) {
   // story rules 13: land held in war, each entry checked against the map
   const held = Object.fromEntries(Object.entries(s.held && typeof s.held === "object" ? s.held : {}).filter(([id, h]) => isProvince(id) && h && known(h.by) && known(h.of) && h.by !== h.of && DATE.test(h.since || "") && Number.isInteger(h.worth) && h.worth >= 1 && h.worth <= 20 && typeof h.map === "string")
     .map(([id, h]) => [id, { by: h.by, of: h.of, since: h.since, worth: h.worth, map: h.map }]));
-  return mendGame({ ...s, ...(s.credit !== undefined ? { credit: checkCredit(s.credit) || undefined } : {}), ...(s.world ? { world: worldRef(s.world) } : {}), ...(alt ? { alt, base: Object.fromEntries(Object.entries(s.base && typeof s.base === "object" ? s.base : {}).filter(fits)) } : { alt: undefined, base: undefined }), ...(Object.keys(lands).length ? { lands } : s.lands !== undefined ? { lands: undefined } : {}), owners, ...(s.voice !== undefined ? { voice: s.voice && typeof s.voice === "object" && !Array.isArray(s.voice) ? s.voice : undefined } : {}), ...(s.held && typeof s.held === "object" ? { held } : s.held !== undefined ? { held: undefined } : {}), log, wars: list(s.wars), treaties: list(s.treaties), offers, chats: list(s.chats), counsel: list(s.counsel), facts: list(s.facts), edits: list(s.edits), council, actions: list(s.actions).filter((a) => typeof a === "string"), orders: keepOrders(s.orders, isProvince, known),
+  return mendGame({ ...s, ...tributeYears(s), ...(s.credit !== undefined ? { credit: checkCredit(s.credit) || undefined } : {}), ...(s.world ? { world: worldRef(s.world) } : {}), ...(alt ? { alt, base: Object.fromEntries(Object.entries(s.base && typeof s.base === "object" ? s.base : {}).filter(fits)) } : { alt: undefined, base: undefined }), ...(Object.keys(lands).length ? { lands } : s.lands !== undefined ? { lands: undefined } : {}), owners, ...(s.voice !== undefined ? { voice: s.voice && typeof s.voice === "object" && !Array.isArray(s.voice) ? s.voice : undefined } : {}), ...(s.held && typeof s.held === "object" ? { held } : s.held !== undefined ? { held: undefined } : {}), log, wars: list(s.wars), treaties: list(s.treaties), offers, chats: list(s.chats), counsel: list(s.counsel), facts: list(s.facts), edits: list(s.edits), council, actions: list(s.actions).filter((a) => typeof a === "string"), orders: keepOrders(s.orders, isProvince, known),
     rel: keepRel(s.rel, known), word, truce: dated(s.truce), ...(s.warmed !== undefined ? { warmed: dated(s.warmed) } : {}), opened: DATE.test(s.opened || "") ? s.opened : undefined, clock: DATE.test(s.clock || "") ? s.clock : undefined, ...keepMemory(s, known), start: land(s.start) || startOf({ ...s, owners: { ...(alt && s.base && typeof s.base === "object" ? Object.fromEntries(Object.entries(s.base).filter(fits)) : {}), ...owners } }), branch: Number.isInteger(s.branch) && s.branch > 0 ? s.branch : 0, ...(s.tree !== undefined ? { tree: keepTree(s.tree) } : {}), chron: keepChron(s.chron) || chronicleFrom(log, s.turn), ...keepYear(s, isProvince, known) });
 }
 
@@ -16466,7 +16543,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "f48abc83";
+const BUILD = "30ec2c42";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
