@@ -69,15 +69,16 @@ export function fromGeoJson(gj, o) {
 export function fromPainted(seg, hints) {
   const { W, H } = seg, of = Int32Array.from(seg.of), names = seg.regions.map(() => ""), [x0, y0, x1, y1] = seg.crop, sx = W / (x1 - x0), sy = H / (y1 - y0);
   const cell = ([x, y]) => [Math.floor((x - x0) * sx), Math.floor((y - y0) * sy)];
-  for (const [x, y, name] of hints.names || []) {
+  const tags = seg.regions.map(() => []);
+  for (const [x, y, name, more] of hints.names || []) {
     const [cx, cy] = cell([x, y]); let k = cx >= 0 && cy >= 0 && cx < W && cy < H ? of[cy * W + cx] : -1;
     for (let r = 1; k < 0 && r <= 3; r++) for (let dy = -r; dy <= r && k < 0; dy++) for (let dx = -r; dx <= r && k < 0; dx++) { const u = cx + dx, v = cy + dy; if (u >= 0 && v >= 0 && u < W && v < H) k = of[v * W + u]; } // a label just off its land
-    if (k >= 0 && !names[k]) names[k] = name.trim();
+    if (k >= 0 && !names[k]) { names[k] = name.trim(); tags[k] = [].concat(more || []); }
   }
   const country = new Map();
   for (const [c, list] of Object.entries(hints.countries || {})) for (const n of list) country.set(n, c);
   let unnamed = 0;
-  const regions = seg.regions.map((r, k) => ({ key: String(k), name: names[k] || `Unnamed land ${++unnamed}`, country: country.get(names[k]) || "", water: false, tags: r.tags || [], polys: [] }));
+  const regions = seg.regions.map((r, k) => ({ key: String(k), name: names[k] || `Unnamed land ${++unnamed}`, country: country.get(names[k]) || "", water: false, tags: [...(r.tags || []), ...tags[k]], polys: [] }));
   return {
     title: hints.title, preset: hints.preset || hints.title, author: LICENSED, geo: false, regions, colours: {},
     places: (hints.places || []).map(([x, y, name]) => ({ name, at: cell([x, y]).map((v) => v + 0.5) })),

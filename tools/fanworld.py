@@ -74,13 +74,19 @@ def segment(image, hints, raw, cells):
     hints = json.loads(pathlib.Path(hints).read_text(encoding="utf8"))
     im = Image.open(image).convert("RGB")
     x0, y0, x1, y1 = hints.get("crop") or [0, 0, im.width, im.height]
-    a = np.asarray(im.crop((x0, y0, x1, y1)), dtype=np.int32)
+    k = hints.get("scale", 1)  # a small picture is enlarged first, so thin coasts and small isles survive the reading
+    c = im.crop((x0, y0, x1, y1))
+    a = np.asarray(c.resize((c.width * k, c.height * k), Image.LANCZOS) if k > 1 else c, dtype=np.int32)
     a = np.dstack([ndimage.median_filter(a[..., c], 3) for c in range(3)])
     h, w = a.shape[:2]
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    sea = (b > 140) & (b - r > 70) & (b - g > 25) & (r < 110)
+    if hints.get("sea_rgb"):  # the sea's own colours, where it is not plain blue
+        d = np.min([np.abs(a - np.array(c)).sum(axis=2) for c in hints["sea_rgb"]], axis=0)
+        sea = d < hints.get("sea_tol", 40)
+    else:
+        sea = (b > 140) & (b - r > 70) & (b - g > 25) & (r < 110)
     for mx0, my0, mx1, my1 in hints.get("mask", []):
-        sea[max(0, my0 - y0):max(0, my1 - y0), max(0, mx0 - x0):max(0, mx1 - x0)] = True
+        sea[max(0, my0 - y0) * k:max(0, my1 - y0) * k, max(0, mx0 - x0) * k:max(0, mx1 - x0) * k] = True
     sea = ndimage.binary_opening(sea, iterations=1)
     # small bits of "sea" closed in by land are lakes or lettering: lettering is filled, lakes over 400 points kept
     sl, sn = ndimage.label(sea)
@@ -97,80 +103,106 @@ def segment(image, hints, raw, cells):
     gfrac = ndimage.mean(grey, ll, range(1, ln + 1))
     drop = (lsize < hints.get("islet", 60)) | ((lsize < hints.get("lettering", 3000)) & (gfrac > 0.45))
     sea = sea | np.isin(ll, np.flatnonzero(drop) + 1)
-    lum = a.sum(axis=2) / 3
-    dark = (lum < hints.get("dark", 70)) & ~sea  # border lines and lettering's outlines
-    # flat colours: each pixel's colour rounded, then joined where neighbours are close
-    q = (a // 20).astype(np.int32)
-    key = (q[..., 0] * 64 + q[..., 1]) * 64 + q[..., 2]
-    key = np.where(sea | dark, -1, key)
-    labels = np.zeros((h, w), np.int32)
-    n = 0
-    for k in np.unique(key):
-        if k < 0:
-            continue
-        l, m = ndimage.label(key == k)
-        labels[l > 0] = l[l > 0] + n
-        n += m
-    # pieces smaller than a land: given to the neighbour they share most border with, again and again
-    mean = np.zeros((n + 1, 3))
-    for c in range(3):
-        mean[:, c] = ndimage.mean(a[..., c], labels, range(n + 1))
-    size = np.bincount(labels.ravel(), minlength=n + 1).astype(np.int64)
-    small = hints.get("small", 160)
-    hatch = np.zeros(n + 1)
-    joined_shade = np.zeros(n + 1, bool)
-    parent = np.arange(n + 1)
+    if hints.get("islands"):
+        # a painted terrain map, not a colour a region: each island is a region, and a large land is cut into pieces of
+        # about the given size (points of the enlarged picture), by seeds spread far apart over it
+        from scipy.spatial import cKDTree
+        lab, m = ndimage.label(~sea)
+        target, nxt = hints["islands"], m + 1
+        out_lab = lab.copy()
+        for comp in range(1, m + 1):
+            ys, xs = np.nonzero(lab == comp)
+            want = int(round(len(xs) / target))
+            if want < 2:
+                continue
+            pts = np.column_stack([xs, ys])[:: max(1, len(xs) // 4000)]
+            seeds = [pts[0]]
+            dist = np.hypot(*(pts - pts[0]).T)
+            for _ in range(want - 1):
+                q = pts[int(dist.argmax())]; seeds.append(q); dist = np.minimum(dist, np.hypot(*(pts - q).T))
+            _, near = cKDTree(np.array(seeds)).query(np.column_stack([xs, ys]))
+            out_lab[ys, xs] = np.where(near == 0, comp, nxt + near - 1)
+            nxt += want - 1
+        lab, n = out_lab, nxt
+        hatched = np.zeros((h, w), bool)
+        mean = np.zeros((n + 1, 3))
+        for c in range(3):
+            mean[:, c] = ndimage.mean(a[..., c], lab, range(n + 1))
+    else:
+        lum = a.sum(axis=2) / 3
+        dark = (lum < hints.get("dark", 70)) & ~sea  # border lines and lettering's outlines
+        # flat colours: each pixel's colour rounded, then joined where neighbours are close
+        q = (a // 20).astype(np.int32)
+        key = (q[..., 0] * 64 + q[..., 1]) * 64 + q[..., 2]
+        key = np.where(sea | dark, -1, key)
+        labels = np.zeros((h, w), np.int32)
+        n = 0
+        for k in np.unique(key):
+            if k < 0:
+                continue
+            l, m = ndimage.label(key == k)
+            labels[l > 0] = l[l > 0] + n
+            n += m
+        # pieces smaller than a land: given to the neighbour they share most border with, again and again
+        mean = np.zeros((n + 1, 3))
+        for c in range(3):
+            mean[:, c] = ndimage.mean(a[..., c], labels, range(n + 1))
+        size = np.bincount(labels.ravel(), minlength=n + 1).astype(np.int64)
+        small = hints.get("small", 160)
+        hatch = np.zeros(n + 1)
+        joined_shade = np.zeros(n + 1, bool)
+        parent = np.arange(n + 1)
 
-    def root(i):
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-    for _round in range(6):
+        def root(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+        for _round in range(6):
+            lab = np.array([root(i) for i in range(n + 1)], np.int32)[labels]
+            us, vs = [], []
+            for A, B in ((lab[:, :-1], lab[:, 1:]), (lab[:-1, :], lab[1:, :])):
+                m = (A != B) & (A > 0) & (B > 0)
+                us += [A[m], B[m]]; vs += [B[m], A[m]]
+            us, vs = np.concatenate(us).astype(np.int64), np.concatenate(vs).astype(np.int64)
+            pk, pc = np.unique(us * (n + 1) + vs, return_counts=True)
+            total = np.bincount(us, minlength=n + 1)
+            best = {}
+            for k, c in zip(pk.tolist(), pc.tolist()):
+                u, v = divmod(k, n + 1)
+                if c > best.get(u, (0, 0))[0]:
+                    best[u] = (c, v)
+            changed = 0
+            for u in sorted(best, key=lambda u: size[u]):
+                ru = root(u)
+                if ru != u:
+                    continue
+                c, v = best[u]
+                rv = root(v)
+                if rv == ru:
+                    continue
+                border = total[u]
+                cu, cv = mean[u], mean[rv]
+                # a darker shade of the same colour, mostly inside one neighbour: hatching on that land
+                chroma = np.abs(cu / max(1, cu.sum()) - cv / max(1, cv.sum())).sum()
+                shade = chroma < 0.09 and cu.sum() < cv.sum() and c > 0.6 * border
+                if size[u] < small or shade:
+                    parent[u] = rv
+                    size[rv] += size[u]
+                    if shade:
+                        hatch[rv] += size[u]
+                        joined_shade[u] = True
+                    changed += 1
+            if not changed:
+                break
         lab = np.array([root(i) for i in range(n + 1)], np.int32)[labels]
-        us, vs = [], []
-        for A, B in ((lab[:, :-1], lab[:, 1:]), (lab[:-1, :], lab[1:, :])):
-            m = (A != B) & (A > 0) & (B > 0)
-            us += [A[m], B[m]]; vs += [B[m], A[m]]
-        us, vs = np.concatenate(us).astype(np.int64), np.concatenate(vs).astype(np.int64)
-        pk, pc = np.unique(us * (n + 1) + vs, return_counts=True)
-        total = np.bincount(us, minlength=n + 1)
-        best = {}
-        for k, c in zip(pk.tolist(), pc.tolist()):
-            u, v = divmod(k, n + 1)
-            if c > best.get(u, (0, 0))[0]:
-                best[u] = (c, v)
-        changed = 0
-        for u in sorted(best, key=lambda u: size[u]):
-            ru = root(u)
-            if ru != u:
-                continue
-            c, v = best[u]
-            rv = root(v)
-            if rv == ru:
-                continue
-            border = total[u]
-            cu, cv = mean[u], mean[rv]
-            # a darker shade of the same colour, mostly inside one neighbour: hatching on that land
-            chroma = np.abs(cu / max(1, cu.sum()) - cv / max(1, cv.sum())).sum()
-            shade = chroma < 0.09 and cu.sum() < cv.sum() and c > 0.6 * border
-            if size[u] < small or shade:
-                parent[u] = rv
-                size[rv] += size[u]
-                if shade:
-                    hatch[rv] += size[u]
-                    joined_shade[u] = True
-                changed += 1
-        if not changed:
-            break
-    lab = np.array([root(i) for i in range(n + 1)], np.int32)[labels]
-    # dark lines and lettering, and whatever was left unjoined, go to the nearest land
-    holes = (lab == 0) & ~sea
-    idx = ndimage.distance_transform_edt(holes | sea, return_distances=False, return_indices=True)
-    filled = lab[idx[0], idx[1]]
-    lab = np.where(sea, 0, np.where(holes, filled, lab))
-    # the hatching: pixels joined to a land as a darker shade of it
-    hatched = np.isin(labels, np.flatnonzero(joined_shade)) & ~sea
+        # dark lines and lettering, and whatever was left unjoined, go to the nearest land
+        holes = (lab == 0) & ~sea
+        idx = ndimage.distance_transform_edt(holes | sea, return_distances=False, return_indices=True)
+        filled = lab[idx[0], idx[1]]
+        lab = np.where(sea, 0, np.where(holes, filled, lab))
+    if not hints.get("islands"):  # the hatching: pixels joined to a land as a darker shade of it
+        hatched = np.isin(labels, np.flatnonzero(joined_shade)) & ~sea
     # to cells: the most common label in each cell's square, the sea where it holds half
     H = round(cells * h / w)
     ys = (np.arange(H) + 0.5) * h / H

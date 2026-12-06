@@ -18,6 +18,15 @@
    "provinces": 455,
    "countries": 453,
    "url": "maps/worlds/naruto/world.json"
+  },
+  {
+   "id": "one-piece",
+   "title": "One Piece",
+   "preset": "One Piece But You're a Citizen",
+   "author": "licensed fan map (author not named, by the licence)",
+   "provinces": 267,
+   "countries": 259,
+   "url": "maps/worlds/one-piece/world.json"
   }
  ]
 }
