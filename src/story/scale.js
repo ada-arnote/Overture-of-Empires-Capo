@@ -11,8 +11,10 @@
 // treasury is full, a step less when it is strained), and by a scene lived in person. Nothing is bought with it:
 // it feeds scenes, the circle's moods and the story.
 import { monthsApart } from "./relations.js";
-import { SEATS, STANDING } from "./talk.js";
+import { SEATS, STANDING, seatsFor } from "./talk.js";
 import { gaugeOf } from "./state.js";
+// story rules 14 (ruling 182 (6)): a fallen government's council is replaced by members the rules make
+import { rulesCouncil } from "./lives.js";
 
 export const MEANS = ["destitute", "poor", "getting by", "comfortable", "wealthy"];
 export const SCALES = ["nation", "leader", "citizen"];
@@ -54,10 +56,24 @@ export function switchScale(g, mode, character = null) {
 }
 
 /**
+ * A government falls (story rules 14, score.js fallCheck). A leader loses office and plays on as a citizen, as a
+ * change of scale the next receipt tells; a nation's council leaves office together and the rules seat a new one.
+ */
+export function fallFrom(g, mode, at = g.date) {
+  if (mode === "leader") { const was = g.scaled; g.scaled = null; if (!switchScale(g, "citizen").ok) g.scaled = was; return; }
+  if (mode !== "nation" || !g.council) return;
+  const seated = Object.entries(g.council.seats || {}).filter(([, m]) => m);
+  const former = [...(g.council.former || []), ...seated.map(([seat, m]) => ({ ...m, seat, left: at, why: "left office as the government fell" }))].slice(-20);
+  g.council = { ...g.council, former, trusted: null, seats: {} };
+  g.council.seats = rulesCouncil(g, seatsFor(g));
+}
+
+/**
  * The end of a turn: the change of scale is written into the receipt, and the person's means move one step at
  * most. pushes: [[delta, why]] from what the turn held (a scene). Returns receipt lines.
  */
 export function settleSelf(g, to, pushes = []) {
+  if (g.falling) { fallFrom(g, g.falling.mode, g.falling.at); delete g.falling; } // story rules 14: set by state.js at a year's end
   const lines = (g.shift || []).map((text) => ({ ok: true, text }));
   delete g.shift;
   if (g.mode === "nation") return lines;

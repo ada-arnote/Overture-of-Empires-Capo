@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Goals with real pressure, for story rules 14 (ruling 182 (5) and (6); plan capo-improve.md 1.4). Data and pure
-// functions, read by nothing yet. A standing among nations counted each year from what the rules
+// functions, read by state.js (the year's end) and ambitions.js (held ambitions) in rules 14. A standing among nations counted each year from what the rules
 // already keep; an age with a reckoning at its end; ambitions that must be held, never met inside three years, with
 // three grades; a world that leans on a leader; and a government that falls after two years rejected.
 
@@ -40,7 +40,7 @@ export function holdState(id, since, at, now) {
   return { held, need, met, grade: met ? GRADES.find(([, m]) => now - since <= m)[0] : null };
 }
 /** The words for a held ambition: "held 1 of 3 years". */
-export const holdWords = (s) => `held ${Math.floor(s.held / 12)} of ${Math.ceil(s.need / 12)} year${Math.ceil(s.need / 12) === 1 ? "" : "s"}`;
+export const holdWords = (s) => `held ${Math.floor(Math.min(s.held, s.need) / 12)} of ${Math.ceil(s.need / 12)} year${Math.ceil(s.need / 12) === 1 ? "" : "s"}`;
 
 // the world leans on a leader: a top-three rank, or land grown by a third, doubles the chance of a pact against it
 export const LEAN = { rank: 3, grown: 4 / 3, pact: 2, fear: 1 };

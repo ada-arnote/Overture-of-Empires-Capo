@@ -201,7 +201,8 @@ test("an ambition met is marked on its line, and a country with no land is over,
   const g = game("end-1"), G = geoOf(g);
   g.goal = { id: "friends", since: g.date, mark: g.date, base: 2, need: 3 };
   g.treaties = ["BOL", "BRA", "CHL"].map((c) => ({ pair: [c, "PER"].sort().join("|"), kind: "defence", since: "2020-01-01" }));
-  const met = settleAmbition(g, [], "2027-01-01", G);
+  assert.deepEqual(settleAmbition(g, [], "2027-01-01", G), [], "story rules 14: held first, and never inside three years");
+  const met = settleAmbition(g, [], "2030-01-01", G);
   assert.equal(met[0].met, "friends");
   assert.equal(g.goal, null);
   assert.equal(g.done.length, 1);

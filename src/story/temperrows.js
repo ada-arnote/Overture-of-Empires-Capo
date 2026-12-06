@@ -1,9 +1,48 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The tempers and aims of each start's leading countries, for story rules 14 (ruling 182 (4); plan capo-improve.md
-// 1.5). Data only, read by nothing yet. A row is [temper, aim] from tempers.js. Every country a start does not name
+// 1.5). Data only, read by state.js startGrowth (story rules 14). A row is [temper, aim] from tempers.js. Every country a start does not name
 // here is dealt one from the game's seed (dealTempers), so a clean slate and an invented world need no rows at all.
 // Fiction, every one: a temper is a plain word for how a country plays in this game, read from the start's own text
 // and balance note, not a claim about the real country. Each row is reviewed with its scenario's text (ruling 149).
+// For the owner's review (ruling 149), every real country given a temper, with its start, temper and (aim):
+//   ARE: nile-horn-2027 merchant (trade)
+//   ARG: althist-cusco revanchist (restore)
+//   BOL: althist-cusco isolationist (peace)
+//   BRA: late-2026 merchant (trade); althist-cusco merchant (sphere)
+//   CHL: althist-cusco revanchist (restore)
+//   CHN: late-2026 revanchist (restore); cold-peace-2029 expansionist (sphere); althist-kaiser isolationist (golden); althist-federation expansionist (sphere); althist-yangtze revanchist (restore); althist-union merchant (trade); althist-europe expansionist (sphere)
+//   DEU: late-2026 merchant (golden); cold-peace-2029 guardian (friends); althist-kaiser guardian (sphere); althist-federation merchant (golden); althist-union merchant (golden)
+//   DJI: nile-horn-2027 merchant (trade)
+//   EGY: nile-horn-2027 guardian (friends)
+//   ERI: nile-horn-2027 isolationist (peace)
+//   ETH: nile-horn-2027 expansionist (grow)
+//   FRA: late-2026 guardian (sphere); cold-peace-2029 guardian (sphere); althist-kaiser revanchist (restore); althist-federation merchant (golden); althist-union guardian (sphere)
+//   GBR: late-2026 guardian (friends); cold-peace-2029 guardian (friends); althist-kaiser merchant (trade); althist-federation guardian (friends); althist-union guardian (friends); althist-europe merchant (trade)
+//   IDN: cold-peace-2029 merchant (golden)
+//   IND: late-2026 merchant (trade); cold-peace-2029 merchant (trade); althist-federation merchant (trade); althist-yangtze merchant (trade); althist-union merchant (trade); althist-europe merchant (trade)
+//   IRN: late-2026 isolationist (golden); cold-peace-2029 isolationist (golden)
+//   ISR: late-2026 guardian (friends)
+//   ITA: late-2026 merchant (golden); althist-kaiser revanchist (restore)
+//   JPN: late-2026 guardian (friends); cold-peace-2029 guardian (friends); althist-kaiser expansionist (grow); althist-federation guardian (peace); althist-yangtze guardian (peace); althist-union merchant (trade); althist-europe guardian (peace)
+//   KEN: nile-horn-2027 merchant (trade)
+//   KOR: late-2026 guardian (peace); cold-peace-2029 guardian (peace); althist-yangtze guardian (peace); althist-union guardian (peace)
+//   PAK: late-2026 guardian (friends); cold-peace-2029 guardian (friends)
+//   POL: cold-peace-2029 guardian (friends); althist-kaiser revanchist (restore); althist-union guardian (friends)
+//   PRK: late-2026 isolationist (golden)
+//   ROU: althist-kaiser revanchist (restore)
+//   RUS: late-2026 revanchist (restore); cold-peace-2029 revanchist (restore); althist-kaiser revanchist (restore); althist-federation revanchist (restore); althist-yangtze opportunist (sphere); althist-europe revanchist (restore)
+//   SAU: nile-horn-2027 merchant (sphere); cold-peace-2029 merchant (trade); althist-kaiser revanchist (restore)
+//   SDN: nile-horn-2027 isolationist (golden)
+//   SDS: nile-horn-2027 isolationist (peace)
+//   SOL: nile-horn-2027 guardian (friends)
+//   SOM: nile-horn-2027 revanchist (restore)
+//   SRB: althist-kaiser revanchist (restore); althist-union guardian (peace)
+//   TUR: late-2026 opportunist (sphere); nile-horn-2027 opportunist (sphere); cold-peace-2029 opportunist (trade); althist-kaiser guardian (golden); althist-europe opportunist (sphere)
+//   TWN: althist-yangtze revanchist (restore)
+//   UGA: nile-horn-2027 guardian (golden)
+//   UKR: late-2026 guardian (restore); cold-peace-2029 guardian (restore); althist-europe guardian (friends)
+//   USA: late-2026 guardian (friends); cold-peace-2029 guardian (friends); althist-kaiser isolationist (golden); althist-federation guardian (friends); althist-yangtze guardian (friends); althist-union guardian (friends); althist-cusco guardian (friends); althist-europe guardian (friends)
+// The alternate histories' own states (AHE, EUF, RAJ, SOV, TAW) are left out of this list: they exist in no real world.
 import { dealTempers, keepTempers } from "./tempers.js";
 
 export const TEMPER_ROWS = {
