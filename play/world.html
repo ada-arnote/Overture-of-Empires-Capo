@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-K1564O0iObodw+5DUuQbKOi6QV8V8sN8nWRG2gGb5sU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sbCX/ko+/kBzL34PZFv92ho+LKKgBwGKS9hb84fLcH0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The world map · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3417,6 +3417,8 @@ class WorldGround {
   paint(bytes) { const g = this.g, all = new Uint8Array(64 * this.rows * 4); all.set(bytes.subarray(0, all.length)); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.tab); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 64, this.rows, g.RGBA, g.UNSIGNED_BYTE, all); }
   /** A picture of the world's heights (96 of 255 is the sea's surface; alpha under 255 marks ice), or nothing for heights made from noise. */
   relief(img) { const g = this.g; this.real = img ? 1 : 0; if (!img) return; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.heights); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, img); }
+  /** capo-relief: a larger picture of the heights in pieces side by side ([picture, x] each) making one of w by h, as relief() takes. False, and nothing changed, where the device cannot hold it. */
+  reliefParts(parts, w, h) { const g = this.g; if (w > g.getParameter(g.MAX_TEXTURE_SIZE) || h > g.getParameter(g.MAX_TEXTURE_SIZE)) return false; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.heights); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); for (const [img, x] of parts) g.texSubImage2D(g.TEXTURE_2D, 0, x, 0, g.RGBA, g.UNSIGNED_BYTE, img); this.real = 1; return true; }
   /** mapdata hook: what grows on the land (maps/cover.webp), or nothing: the ground then goes by height alone. */
   cover(img) { const g = this.g; this.covered = img ? 1 : 0; if (!img) return; g.activeTexture(g.TEXTURE5); g.bindTexture(g.TEXTURE_2D, this.cov); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, img); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.BROWSER_DEFAULT_WEBGL); }
   wood(img) { const g = this.g; g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, this.timber); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, img); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); }
@@ -4145,6 +4147,19 @@ function fetchTowns(world, done) {
   }).catch(() => { /* the band shows the larger cities only */ });
 }
 
+/**
+ * capo-relief: the real world's relief at twice the size, from the desktop app's relief-high pack (tools/relief.py
+ * --large), as two halves side by side: { w, h, parts: [[url, x], ...] }, or null where the pack is not installed or
+ * there is no app (the website). b: the page's bridge. Never throws.
+ */
+const RELIEF_PACK = Object.freeze({ id: "relief-high", w: 4096, h: 3000, parts: [["relief-west.webp", 0], ["relief-east.webp", 2048]] });
+function packRelief(b) {
+  if (!b?.packs?.status || !b.packs.url) return Promise.resolve(null);
+  const k = RELIEF_PACK;
+  return Promise.resolve().then(() => b.packs.status()).then((st) => ((st?.packs || []).some((p) => p.id === k.id && p.version && !p.why)
+    ? { w: k.w, h: k.h, parts: k.parts.map(([f, x]) => [b.packs.url(k.id, f), x]) } : null), () => null);
+}
+
 /** Every town on a world: its cities and, once fetched, its smaller towns. */
 const townsOn = (world) => (world.towns3?.length ? [...(world.cities || []), ...world.towns3] : world.cities || []);
 
@@ -4190,9 +4205,9 @@ function writeAlong(ctx, text, pts, px, weight, taken, { fill = "#f3ead2", ink =
   return true;
 }
 
-$x.layDetail = layDetail; $x.layWaters = layWaters; $x.boxOf = boxOf; $x.pictureOf = pictureOf; $x.fetchTowns = fetchTowns; $x.townsOn = townsOn; $x.roadsPath = roadsPath; $x.facts = facts; $x.writeAlong = writeAlong;
+$x.layDetail = layDetail; $x.layWaters = layWaters; $x.boxOf = boxOf; $x.pictureOf = pictureOf; $x.fetchTowns = fetchTowns; $x.RELIEF_PACK = RELIEF_PACK; $x.packRelief = packRelief; $x.townsOn = townsOn; $x.roadsPath = roadsPath; $x.facts = facts; $x.writeAlong = writeAlong;
 return $x; })({});
-$m[24] = (($x) => {
+$m[25] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -4201,7 +4216,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "ed83bdba";
+const BUILD = "e3973857";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4274,7 +4289,107 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.MARK_EARLY = MARK_EARLY; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.PUBLIC_TEST_SKINS = PUBLIC_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[25] = (($x) => {
+$m[24] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
+// and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
+// a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
+// it asks info().can. In the app it also passes through keys, ai, aibridge and update: a key goes in and never comes
+// back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
+// page never sees, update tells of a newer version and installs it, packs gets asset packs, and prefs keeps the launcher's look. The web has none of these and its can does not
+// name them: site/ai.js and site/aimore.js do as before.
+const { VERSION } = $m[25];
+
+/** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
+function webBridge(env = globalThis) {
+  // the download, as the pages wrote it before: same file name, same JSON, the address let go after two seconds
+  function write(kind, name, data) {
+    const text = typeof data === "string" ? data : JSON.stringify(data), file = `${name}.json`;
+    const a = env.document.createElement("a");
+    a.href = env.URL.createObjectURL(new env.Blob([text], { type: "application/json" }));
+    a.download = file;
+    a.click();
+    env.setTimeout(() => env.URL.revokeObjectURL(a.href), 2000);
+    return Promise.resolve({ id: file });
+  }
+  // a file picker; the chosen file's JSON, or null if the player chose nothing. The id is not used on the web.
+  function read() {
+    return new Promise((done, fail) => {
+      const input = env.document.createElement("input");
+      Object.assign(input, { type: "file", accept: ".json,application/json", hidden: true });
+      input.onchange = async () => {
+        const f = input.files?.[0];
+        if (!f) return done(null);
+        try { done(JSON.parse(await f.text())); } catch { fail(new Error("not a JSON file")); }
+      };
+      input.addEventListener?.("cancel", () => done(null));
+      input.click();
+    });
+  }
+  return Object.freeze({
+    info: async () => ({ kind: "web", version: VERSION, can: ["info", "saves.write", "saves.read"] }),
+    saves: Object.freeze({ write, read }),
+  });
+}
+
+/** The bridge a page uses: the shell's when there is one, else the web's.
+ *  saves.write takes data, or JSON text already written (as some saves are); the web writes that text as it is,
+ *  and the app is given it parsed, since the shell takes plain JSON values. */
+function makeBridge(host = globalThis) {
+  const shell = host.bridge;
+  if (!shell) return webBridge(host);
+  const k = shell.keys, a = shell.ai, m = shell.aibridge, u = shell.update, p = shell.packs, f = shell.prefs;
+  return Object.freeze({
+    info: () => shell.info(),
+    saves: Object.freeze({
+      write: (kind, name, data) => shell.saves.write(kind, name, typeof data === "string" ? JSON.parse(data) : data),
+      list: (kind) => shell.saves.list(kind),
+      read: (id) => shell.saves.read(id),
+      remove: (id) => shell.saves.remove(id),
+    }),
+    // settings records kept by the app (today only "look", the launcher's colours): get(name) answers the record or null,
+    // set(name, data) checks and writes it whole. The web has none: its pages keep their one look.
+    ...(f && { prefs: Object.freeze({ get: (name) => f.get(name), set: (name, data) => f.set(name, data) }) }),
+    ...(k && { keys: Object.freeze({ set: (preset, key) => k.set(preset, key), has: (preset) => k.has(preset), forget: (preset) => k.forget(preset) }) }),
+    // ask's opts.onText(progress) hears a streamed reply; the shell passes on only the text, never the key.
+    // models(preset) lists a service's models for Check connection; the shell adds the key.
+    // usage() gives the cost panel's counts: calls, tokens, times and results, never a key, a prompt or a reply.
+    ...(a && { ai: Object.freeze({ ask: (route, prompt, opts) => a.ask(route, prompt, opts), cancel: (askId) => a.cancel(askId), setAddress: (preset, base) => a.setAddress(preset, base), ...(a.models && { models: (preset) => a.models(preset) }), ...(a.usage && { usage: () => a.usage() }) }) }),
+    // call(at, body, { id, onLine }): one of the page's /capo/ calls; a streamed answer's lines go to onLine (true stops)
+    // the app's update check: status() is what it found, apply() installs a ready version (the shell asks first)
+    ...(u && { update: Object.freeze({ status: () => u.status(), apply: () => u.apply() }) }),
+    // asset packs: status() lists them, get(id, { onProgress }) installs one, remove(id), url(id, path) to load a file
+    ...(p && { packs: Object.freeze({ status: () => p.status(), get: (id, o) => p.get(id, o), remove: (id) => p.remove(id), url: (id, f) => p.url(id, f) }) }),
+    ...(m && { aibridge: Object.freeze({ start: () => m.start(), stop: () => m.stop(), status: () => m.status(), call: (at, body, o) => m.call(at, body, o), cancel: (id) => m.cancel(id) }) }),
+  });
+}
+
+const bridge = makeBridge();
+
+/** The names each page gives its saves, without ".json". The web adds it; the app keeps letters, digits and dashes. */
+const SAVE_NAMES = {
+  story: (state) => `capo-${state.player}-turn-${state.turn}`,
+  scenario: (s) => `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}`,
+  campaign: (record) => `banners-campaign-${record.id}-${record.games.length}-of-${record.length}`,
+  ledger: () => "inch-ledger",
+  table: (key, moves) => `${key}-${moves}`,
+  shelf: (entry) => entry.id,
+};
+
+/** Saves through the bridge. When the save went into the app's own list (the bridge can list saves), say() is told so;
+ *  a download says nothing more than the page did before. A refusal from the app is said too. */
+function saveTo(kind, name, data, say, b = bridge) {
+  return b.saves.write(kind, name, data).then(async (r) => {
+    let listed = false;
+    try { listed = (await b.info()).can.includes("saves.list"); } catch { /* no answer: say nothing */ }
+    if (listed) say("Saved in the app.");
+    return r;
+  }, () => { say("Not saved: the app refused it."); return null; });
+}
+
+$x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
+return $x; })({});
+$m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
@@ -4320,11 +4435,12 @@ const { WorldGround } = $m[18];
 const { dealCountries, hex, lateMarks, parseColour } = $m[19];
 const { frontArcs, frontsOf, leftOf, pressed, teeth } = $m[20];
 const { areaOf, nameCurve, nameSpot } = $m[21];
-const { boxOf, facts, fetchTowns, layDetail, layWaters, pictureOf, roadsPath, writeAlong } = $m[22];
-const { VERSION } = $m[24];
+const { boxOf, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } = $m[22];
+const { bridge } = $m[24];
+const { VERSION } = $m[25];
 // figures hook
 const { eraOf, figures } = $m[10];
-const { shelf } = $m[25];
+const { shelf } = $m[26];
 
 /** Fetch and unpack a world: absolute points for every arc, a path, box and middle for every province. */
 async function loadWorld(url, disputesUrl = "") {
@@ -4523,7 +4639,12 @@ function worldMap(canvas, world, o) {
     const coast = world.sides.flatMap((ids, k) => (ids.length === 1 ? [[num.get(ids[0]), world.arcs[k]]] : []));
     lit.ground.load([world.width, world.height], list.map((p) => ({ rings: p.poly })), coast, (world.arcs.length % 97) / 7);
     lit.ground.relief(null); lit.key = ""; lit.ground.lakes(world.lakeRings); lit.dress = null; lit.heights = null; // capomap: lakes; the dressing is made when first needed
-    if (world.relief) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { lit.ground.relief(img); lit.heights = img; redraw(); } }; img.src = world.relief; }
+    lit.fine = 1; // capo-relief: 2 once the desktop pack's relief, twice the size, is on the ground
+    if (world.relief) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { if (lit.fine < 2) lit.ground.relief(img); lit.heights = img; redraw(); } }; img.src = world.relief; }
+    if (world.relief && !world.made && world.width === 4000) { // capo-relief: the real world only; the dressing keeps reading the small picture
+      const w = world, load = ([src, x]) => new Promise((ok, no) => { const img = new Image(); img.onload = () => ok([img, x]); img.onerror = no; img.src = src; });
+      packRelief(bridge).then((k) => k && Promise.all(k.parts.map(load)).then((p) => { if (lit && world === w && lit.ground.reliefParts(p, k.w, k.h)) { lit.fine = 2; redraw(); } })).catch(() => { /* the map's own relief stays */ });
+    }
     lit.ground.cover(null); lit.covers = null; // mapdata hook: what grows, on the real world
     if (world.made) { lit.ground.relief(pictureOf(world.made.relief)); lit.ground.cover(pictureOf(world.made.cover)); } // capomap3: an invented world's heights and cover, made from its own grid
     if (world.cover) { const img = new Image(), w = world; img.onload = () => { if (lit && world === w) { lit.ground.cover(img); lit.covers = img; redraw(); } }; img.src = world.cover; }
@@ -4657,7 +4778,7 @@ function worldMap(canvas, world, o) {
     lit.meshes.cast([x0 - pad, y0 - pad, x1 - x0 + pad * 2, y1 - y0 + pad * 2], rise(), style.sun, k * 1.4);
     // capomap: close in, fine relief takes over where the picture runs out, so the heights stay lit more strongly than before
     const detail = Math.max(0, Math.min(1, (view.s / wide - 3.5) / 5));
-    lit.ground.draw(cam, d, { style, relief: Math.max(0.2 + 0.25 * detail, Math.min(1, (wide * 2.4) / view.s)), detail, octaves: cw < 600 ? 3 : 4, rise: rise(), tint: o.landTint?.(style.map.tint) ?? style.map.tint, lamp: (u) => lit.meshes.lamp(u, true, style.sun) });
+    lit.ground.draw(cam, d, { style, relief: Math.max(0.2 + 0.25 * detail, Math.min(1, (wide * 2.4 * (lit.fine || 1)) / view.s)), detail, octaves: cw < 600 ? 3 : 4, rise: rise(), tint: o.landTint?.(style.map.tint) ?? style.map.tint, lamp: (u) => lit.meshes.lamp(u, true, style.sun) });
     lit.meshes.draw(cam, rise(), style);
   }
 
@@ -4970,7 +5091,7 @@ function worldMap(canvas, world, o) {
 
 $x.loadWorld = loadWorld; $x.unpackWorld = unpackWorld; $x.dealWorld = dealWorld; $x.ownerColour = ownerColour; $x.worldMap = worldMap;
 return $x; })({});
-$m[27] = (($x) => {
+$m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Written by tools/early.mjs from release/standing.json: do not edit by hand. The pages under their bar, or with no score
 // yet (the slip rule), by surface, as page keys. Scores: beta-1, before the fix round.
@@ -4979,13 +5100,13 @@ const EARLY = { desktop: ["game", "home", "glass", "inch", "banners", "fable"], 
 
 $x.EARLY = EARLY;
 return $x; })({});
-$m[26] = (($x) => {
+$m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Marked early" (the slip rule, RELEASING.md): a small badge and one plain line on a page under its bar. Which pages are
 // early is in site/early.js (written by tools/early.mjs from release/standing.json). Nothing is shown until MARK_EARLY in
 // site/config.js is on: off in the repository, on in the release's copy (tools/release.mjs).
-const { MARK_EARLY } = $m[24];
-const { EARLY } = $m[27];
+const { MARK_EARLY } = $m[25];
+const { EARLY } = $m[28];
 
 /** The one plain line the mark reads as. */
 const EARLY_LINE = "Early: still being polished";
@@ -5042,7 +5163,7 @@ function markPage(doc, key = pageKey(), surface = surfaceOf(), on = MARK_EARLY, 
 
 $x.EARLY_LINE = EARLY_LINE; $x.isEarly = isEarly; $x.surfaceOf = surfaceOf; $x.pageKey = pageKey; $x.earlyMark = earlyMark; $x.markCards = markCards; $x.markPage = markPage;
 return $x; })({});
-$m[29] = (($x) => {
+$m[30] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A game's page on the launcher's stage (ruling 166.5; docs/plans/unified-ui.md, B1): its side of the messages. The launcher's
 // side is site/stage.js. A page joins only when the desktop app's launcher (overture://app/site/home.html) is its parent and
@@ -5110,13 +5231,13 @@ function joinStage() {
 
 $x.staged = staged; $x.onTheStage = onTheStage; $x.stageHidden = stageHidden; $x.onStage = onStage; $x.tellStage = tellStage; $x.joinStage = joinStage;
 return $x; })({});
-$m[28] = (($x) => {
+$m[29] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // The one frame it stands aside for is the desktop app's own stage: an app page framed by the app's launcher, which is the top
 // page (site/stagelink.js, ruling 166.6). The shell keeps everything else out (desktop/frames.js); on the website the protocol is
 // https, so nothing changes there.
-const { joinStage, staged } = $m[29];
+const { joinStage, staged } = $m[30];
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
 try { const t = localStorage.getItem("capo-tent-theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch { /* no page, or storage is off: the system's choice stands */ }
 
@@ -5134,106 +5255,6 @@ function guard() {
 }
 
 $x.guard = guard;
-return $x; })({});
-$m[31] = (($x) => {
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
-// and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
-// a save is a download through <a download>, and opening a save is a file picker. A page never asks which one it has;
-// it asks info().can. In the app it also passes through keys, ai, aibridge and update: a key goes in and never comes
-// back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
-// page never sees, update tells of a newer version and installs it, packs gets asset packs, and prefs keeps the launcher's look. The web has none of these and its can does not
-// name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[24];
-
-/** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
-function webBridge(env = globalThis) {
-  // the download, as the pages wrote it before: same file name, same JSON, the address let go after two seconds
-  function write(kind, name, data) {
-    const text = typeof data === "string" ? data : JSON.stringify(data), file = `${name}.json`;
-    const a = env.document.createElement("a");
-    a.href = env.URL.createObjectURL(new env.Blob([text], { type: "application/json" }));
-    a.download = file;
-    a.click();
-    env.setTimeout(() => env.URL.revokeObjectURL(a.href), 2000);
-    return Promise.resolve({ id: file });
-  }
-  // a file picker; the chosen file's JSON, or null if the player chose nothing. The id is not used on the web.
-  function read() {
-    return new Promise((done, fail) => {
-      const input = env.document.createElement("input");
-      Object.assign(input, { type: "file", accept: ".json,application/json", hidden: true });
-      input.onchange = async () => {
-        const f = input.files?.[0];
-        if (!f) return done(null);
-        try { done(JSON.parse(await f.text())); } catch { fail(new Error("not a JSON file")); }
-      };
-      input.addEventListener?.("cancel", () => done(null));
-      input.click();
-    });
-  }
-  return Object.freeze({
-    info: async () => ({ kind: "web", version: VERSION, can: ["info", "saves.write", "saves.read"] }),
-    saves: Object.freeze({ write, read }),
-  });
-}
-
-/** The bridge a page uses: the shell's when there is one, else the web's.
- *  saves.write takes data, or JSON text already written (as some saves are); the web writes that text as it is,
- *  and the app is given it parsed, since the shell takes plain JSON values. */
-function makeBridge(host = globalThis) {
-  const shell = host.bridge;
-  if (!shell) return webBridge(host);
-  const k = shell.keys, a = shell.ai, m = shell.aibridge, u = shell.update, p = shell.packs, f = shell.prefs;
-  return Object.freeze({
-    info: () => shell.info(),
-    saves: Object.freeze({
-      write: (kind, name, data) => shell.saves.write(kind, name, typeof data === "string" ? JSON.parse(data) : data),
-      list: (kind) => shell.saves.list(kind),
-      read: (id) => shell.saves.read(id),
-      remove: (id) => shell.saves.remove(id),
-    }),
-    // settings records kept by the app (today only "look", the launcher's colours): get(name) answers the record or null,
-    // set(name, data) checks and writes it whole. The web has none: its pages keep their one look.
-    ...(f && { prefs: Object.freeze({ get: (name) => f.get(name), set: (name, data) => f.set(name, data) }) }),
-    ...(k && { keys: Object.freeze({ set: (preset, key) => k.set(preset, key), has: (preset) => k.has(preset), forget: (preset) => k.forget(preset) }) }),
-    // ask's opts.onText(progress) hears a streamed reply; the shell passes on only the text, never the key.
-    // models(preset) lists a service's models for Check connection; the shell adds the key.
-    // usage() gives the cost panel's counts: calls, tokens, times and results, never a key, a prompt or a reply.
-    ...(a && { ai: Object.freeze({ ask: (route, prompt, opts) => a.ask(route, prompt, opts), cancel: (askId) => a.cancel(askId), setAddress: (preset, base) => a.setAddress(preset, base), ...(a.models && { models: (preset) => a.models(preset) }), ...(a.usage && { usage: () => a.usage() }) }) }),
-    // call(at, body, { id, onLine }): one of the page's /capo/ calls; a streamed answer's lines go to onLine (true stops)
-    // the app's update check: status() is what it found, apply() installs a ready version (the shell asks first)
-    ...(u && { update: Object.freeze({ status: () => u.status(), apply: () => u.apply() }) }),
-    // asset packs: status() lists them, get(id, { onProgress }) installs one, remove(id), url(id, path) to load a file
-    ...(p && { packs: Object.freeze({ status: () => p.status(), get: (id, o) => p.get(id, o), remove: (id) => p.remove(id), url: (id, f) => p.url(id, f) }) }),
-    ...(m && { aibridge: Object.freeze({ start: () => m.start(), stop: () => m.stop(), status: () => m.status(), call: (at, body, o) => m.call(at, body, o), cancel: (id) => m.cancel(id) }) }),
-  });
-}
-
-const bridge = makeBridge();
-
-/** The names each page gives its saves, without ".json". The web adds it; the app keeps letters, digits and dashes. */
-const SAVE_NAMES = {
-  story: (state) => `capo-${state.player}-turn-${state.turn}`,
-  scenario: (s) => `capo-scenario-${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled"}`,
-  campaign: (record) => `banners-campaign-${record.id}-${record.games.length}-of-${record.length}`,
-  ledger: () => "inch-ledger",
-  table: (key, moves) => `${key}-${moves}`,
-  shelf: (entry) => entry.id,
-};
-
-/** Saves through the bridge. When the save went into the app's own list (the bridge can list saves), say() is told so;
- *  a download says nothing more than the page did before. A refusal from the app is said too. */
-function saveTo(kind, name, data, say, b = bridge) {
-  return b.saves.write(kind, name, data).then(async (r) => {
-    let listed = false;
-    try { listed = (await b.info()).can.includes("saves.list"); } catch { /* no answer: say nothing */ }
-    if (listed) say("Saved in the app.");
-    return r;
-  }, () => { say("Not saved: the app refused it."); return null; });
-}
-
-$x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
 $m[32] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -5564,15 +5585,15 @@ const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.p
 
 $x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.aOrAn = aOrAn; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
-$m[30] = (($x) => {
+$m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[31];
+const { bridge } = $m[24];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
 const { setTestSkins, skinSay, term: skinTerm } = $m[32];
-const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[24];
+const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[25];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -5672,10 +5693,10 @@ $m[0] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A first look at the world province map that Capo's story worlds will be played on.
 const { loadWorld, worldMap } = $m[1];
-const { BUILD, SOURCE_URL, VERSION } = $m[24];
-const { markPage } = $m[26];
-const { guard } = $m[28];
-const { known, say } = $m[30];
+const { BUILD, SOURCE_URL, VERSION } = $m[25];
+const { markPage } = $m[27];
+const { guard } = $m[29];
+const { known, say } = $m[31];
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
