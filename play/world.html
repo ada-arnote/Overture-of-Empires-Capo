@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oinGZALygLG8HWNmrArhv3mYV5xug8ZZpgvbS76/SqA='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MXfbrQ/A20VsCOr/41bDMJvXFgmQevnwxZ27tzfgiRU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The world map · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -2279,6 +2279,90 @@ function drawnShare(poly, room, w, h) {
 
 $x.DISC = DISC; $x.HOUSE = HOUSE; $x.deskSizes = deskSizes; $x.tileFrame = tileFrame; $x.fillZoom = fillZoom; $x.holdSpan = holdSpan; $x.canMove = canMove; $x.edgeSpot = edgeSpot; $x.miniSize = miniSize; $x.clippedArea = clippedArea; $x.drawnShare = drawnShare;
 return $x; })({});
+$m[17] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// p122: models that move for a moment, looks only: a ship over a sea crossing or a landing, and dice tumbling onto the table on the
+// faces the rules threw. Pure: the poses at a moment and which moves go by sea, so they are tested alone (test/shipsdice.test.mjs).
+// The board draws them (src/map/board.js, sail and toss); nothing here reads a seed or changes a game.
+
+const clamp01 = (k) => Math.max(0, Math.min(1, k));
+const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+
+/**
+ * A ship k of the way (0 to 1) from a to b, each [x, y, z] in board units with z in cell tops: { x, y, z, turn, grow }. It puts
+ * out from one shore, rides low on the water with a little rock, and comes in at the other; grow takes it in and out of sight at
+ * the ends, so it never stands inside the land. sea: the water's height in cell tops.
+ */
+function sailPose(k, a, b, sea = 0.2) {
+  k = clamp01(k);
+  const e = ease(k), out = Math.sin(Math.PI * k), base = a[2] + (b[2] - a[2]) * e;
+  return {
+    x: a[0] + (b[0] - a[0]) * e,
+    y: a[1] + (b[1] - a[1]) * e,
+    z: base * (1 - out) + sea * out + 0.03 * Math.sin(k * Math.PI * 6) * out,
+    turn: Math.atan2(b[1] - a[1], b[0] - a[0]) + 0.05 * Math.sin(k * Math.PI * 5), // the bow is +x (src/map/models.js hull)
+    grow: Math.min(1, 0.35 + k / 0.12 * 0.65, 0.35 + (1 - k) / 0.12 * 0.65),
+  };
+}
+
+/**
+ * A die k of the way through its tumble (0 to 1): { lift, spin }, lift in cell tops above where it lands, spin added to its turn.
+ * It falls, bounces once and settles; at k = 1 both are 0, so it lies exactly as the board stands it, its face the one thrown.
+ * i: which die, so that a pair does not spin as one. Before k = 0 it is not on the table at all (null).
+ */
+function tossPose(k, i = 0) {
+  if (k < 0) return null;
+  k = clamp01(k);
+  const fall = 0.5, lift = k < fall ? 2.6 * (1 - (k / fall) ** 2) : k < 0.8 ? 0.4 * Math.sin((Math.PI * (k - fall)) / (0.8 - fall)) : 0;
+  return { lift, spin: (1 - k) ** 2 * (5 + (i % 3)) * (i % 2 ? -1 : 1) || 0 }; // || 0: never -0 at rest
+}
+
+/**
+ * Brass and Banners: does a move or attack from one province to another go by sea? Only over a crossing, a link that is not a
+ * shared border. Returns the crossing's index in b.links, or -1. b: the board (src/games/areas.js finish).
+ */
+function crossingOf(b, from, to) {
+  if (from === to || !b?.links || b.dry?.[from]?.includes(to)) return -1;
+  return b.links.findIndex(([x, y]) => (x === from && y === to) || (x === to && y === from));
+}
+
+/**
+ * The water a crossing spans on the picture, from the shore of `from` to the shore of `to`: [[x, y], [x, y]], or null when the move
+ * is by land. at(fine): a small cell's point on the picture. Over the back of a flat world the ship sails off its own edge.
+ */
+function crossingPath(b, at, from, to, width = 0) {
+  const k = crossingOf(b, from, to), ends = k >= 0 ? b.ends?.[k] : null;
+  if (!ends) return null;
+  const [i, j] = b.of?.[ends[0]] === from ? ends : b.of?.[ends[1]] === from ? [ends[1], ends[0]] : ends, a = at(i), c = at(j);
+  if (b.flat && width && Math.abs(c[0] - a[0]) > width / 2) return [a, [c[0] > a[0] ? 2 : width - 2, (a[1] + c[1]) / 2]];
+  return [a, c];
+}
+
+/**
+ * Land that changed hands with no foothold beside it: a landing from the sea. was, now: owners by cell (none < 0); near: each cell's
+ * neighbours. A group of cells newly taken by one seat, none of them beside land that seat held before, counts once, at its
+ * first cell; and only for a seat that held land before (a first spawn is not a landing). [{ seat, at }]
+ */
+function landingsOf(was, now, near) {
+  const held = new Set(was.filter((o) => o >= 0)), fresh = new Set(), out = [];
+  now.forEach((o, i) => { if (o >= 0 && o !== was[i] && held.has(o)) fresh.add(i); });
+  const done = new Set();
+  for (const i of fresh) {
+    if (done.has(i)) continue;
+    const s = now[i], group = [i];
+    let foothold = false;
+    done.add(i);
+    for (let g = 0; g < group.length; g++) for (const m of near[group[g]]) {
+      if (was[m] === s) foothold = true;
+      else if (fresh.has(m) && now[m] === s && !done.has(m)) { done.add(m); group.push(m); }
+    }
+    if (!foothold) out.push({ seat: s, at: i });
+  }
+  return out;
+}
+
+$x.sailPose = sailPose; $x.tossPose = tossPose; $x.crossingOf = crossingOf; $x.crossingPath = crossingPath; $x.landingsOf = landingsOf;
+return $x; })({});
 $m[2] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A hex board on a page: the painted surface, standing pieces and emblems, picking, looks and animation.
@@ -2300,6 +2384,8 @@ const { LEVELS, TOP, stepDown } = $m[15];
 const { canMove, fillZoom, holdSpan } = $m[16];
 // p76: the desktop board pass: one hover and selection language, preview pieces, number discs clear of buildings
 const { GHOST, ringAt, ringRound } = $m[6];
+// p122: a ship over a crossing and dice tumbling onto the table, for a moment (looks only)
+const { sailPose, tossPose } = $m[17];
 const { DISC, HOUSE, deskSizes } = $m[16];
 
 const DEG = Math.PI / 180;
@@ -2445,6 +2531,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   const grown = () => Math.max(1, Math.min(picture ? 3.2 : 1.25, 24 / (m.R * base))); // on a board of hexes a piece must still fit its own hex
   /** What stands on the board, as models: scenery from what the land is, then the pieces the game lists. Sizes are in cell radii. */
   function stage() {
+    tossers = [];
     const out = [], R = m.R, big = grown(), rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
     const put = (name, at, dx = 0, dy = 0, s = 1, rgb = null, t = 0, dim = 1) => (look3.models[name] ?? name) && out.push({ m: fig.pick(look3.models[name] ?? name, show[at].kind, look3, solid()), x: m.mid[at][0] + dx * R * big, y: m.mid[at][1] + dy * R * big, z: show[at].top, s: s * R * big * look3.scale, rgb, t, dim });
     show.forEach((c, i) => {
@@ -2472,8 +2559,9 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       else if (s.kind === "port" && s.toward) put("port", at, (s.toward[0] * 0.6) / big, (s.toward[1] * 0.6) / big, 0.7, null, Math.atan2(s.toward[0], -s.toward[1])); // reading hook (p10-reading): the jetty runs out to the sea it serves
       else if (s.kind === "port") put("port", at, -0.55, -0.3, 0.7, null, 2.4);
       else if (s.kind === "ship") put("ship", at, 0, 0, 0.9, rgb, s.turn || 0);
-      else if (s.kind === "model") put(s.name, at, s.dx || 0, s.dy || 0, s.size || 1, rgb, s.turn || 0, s.dim ?? 1); // any model by name: dice on the table, a ship at sea
+      else if (s.kind === "model") { const n = out.length; put(s.name, at, s.dx || 0, s.dy || 0, s.size || 1, rgb, s.turn || 0, s.dim ?? 1); if (s.toss && tossed.has(s.toss) && out.length > n) tossers.push({ i: out.pop(), key: s.toss, n: tossers.filter((x) => x.key === s.toss).length }); } // any model by name: dice on the table, a ship at sea; p122: dice being tossed are drawn a frame at a time (afloat)
     }
+    stood = out;
     meshes.set(out);
     // p76: a preview piece, see-through, where the pointer is (a game that names a model for it)
     meshes.ghosts(mark >= 0 && ghost?.model && look3.models ? (() => { const n = out.length; put(ghost.model, mark, ghost.dx || 0, ghost.dy || 0, ghost.size || 1, ghost.rgb || null, ghost.turn || 0); return out.splice(n); })() : []);
@@ -2490,6 +2578,22 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   /** Where a hex's number sits: [dx, dy] in cell radii and its size, aside when a building stands on the hex (desktop only). */
   const discOf = (at) => (built.has(at) ? DISC : null);
   let holds = []; // motion hook (src/map/motion.js): standing pieces held off the board while a travelling one is on its way to them
+  // p122: ships on their way over the water ({ m, a, b, t0, ms, s, rgb }), dice keys being tossed (key -> { t0, ms }), the dice
+  // that wear a tossed key as staged, and what stands still as staged; while any of these move, only they are placed again each frame
+  let sails = [], tossed = new Map(), tossers = [], stood = [];
+  /** p122: the moving models at a moment, laid over what stands still; true while any still move. */
+  function afloat(t) {
+    const out = [];
+    sails = sails.filter((x) => t < x.t0 + x.ms);
+    const ship = look3.models.ship ?? "ship";
+    for (const x of sails) { if (t < x.t0 || !ship) continue; const q = sailPose((t - x.t0) / x.ms, x.a, x.b); out.push({ m: fig.pick(ship, 0, look3, true), x: q.x, y: q.y, z: q.z, s: x.s * q.grow, rgb: x.rgb, t: q.turn, dim: 1 }); }
+    let ended = false;
+    for (const [key, v] of tossed) if (t >= v.t0 + v.ms) { tossed.delete(key); ended = true; }
+    for (const d of tossers) { const v = tossed.get(d.key), q = v ? tossPose((t - v.t0) / v.ms, d.n) : null; if (q) out.push({ ...d.i, z: d.i.z + q.lift, t: d.i.t + q.spin }); }
+    if (ended) staged = false; // a die that has landed stands with the rest again
+    else meshes.set(out.length ? stood.concat(out) : stood);
+    return sails.length > 0 || tossed.size > 0;
+  }
   if (level) setLevel(level); // tier hook
 
   /** Reduced motion is the player's choice, or the system's when they follow it. Changes then fade quickly in place instead of moving. */
@@ -2548,7 +2652,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     if (beat > 0) moving = true;
     if (dirty) { if (seatMarks || pipAt) show.forEach((c, i) => { c.mark = seatMarks && c.owner >= 0 ? seatMarks[c.owner] || 0 : 0; c.pip = pipAt?.get(i) || 0; }); painter.send(show); if (deskOn) painter.shore(show); dirty = false; } // p76: the sea's distance from land, made once // p90: marks and the live pip
     const on = solid();
-    if (on) { if (!staged) stage(); meshes.cast([-72, -72, m.w + 144, m.h + 144], lift(), look3.sun); }
+    if (on) { if (!staged) stage(); if (sails.length || tossed.size) { const go = afloat(t); if (!staged) { stage(); afloat(t); } if (go) moving = true; } meshes.cast([-72, -72, m.w + 144, m.h + 144], lift(), look3.sun); }
     painter.draw(cam, dpr(), { style: look3, lamp: on ? (u) => meshes.lamp(u, true, look3.sun) : null, unit: unit(), most: L.rise ? most() : 0, relief: L.relief, time: beat, pat, bevel: L.rise ? Math.max(1.5, Math.min(5, m.R * 0.1)) : 0, table: L.rise > 0, ink: [24, 20, 18], pale: [250, 244, 228], wall: [34, 27, 24], glow: [226, 233, 241], land: [255, 226, 150], rim: rimmed() ? seats : null, water: deskOn, rims, hills }); // p76: water: the sea as one body with a shore, desktop only // reading hook (p10-reading): rim // silver marks what can be chosen; the lands keep their own line
     if (on) meshes.draw(cam, lift(), look3);
     painter.resolve(); // tier hook: High's many samples onto the canvas
@@ -3099,6 +3203,27 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     screenOf(i) { if (!swing) hold(); cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit()); return { x: cam.px, y: cam.py }; },
     destroy() { alive = false; painter.destroy(); under.remove(); over.remove(); },
     get solid() { return solid(); },
+    /**
+     * p122: a ship sails over the water for a moment, from a to b: each [x, y] on the picture, or a cell's index. ta, tb: the cells
+     * whose height it puts out from and comes in at. Not with motion reduced, nor in Flat or without the mesh layer. Returns its ms.
+     */
+    sail({ a, b, ta = -1, tb = -1, rgb = null, ms = 1100, delay = 0, size = 1.15 }) {
+      if (calm() || !solid()) return 0;
+      const pt = (v, c) => { const i = typeof v === "number" ? v : c, xy = typeof v === "number" ? m.mid[v] : v; return xy ? [xy[0], xy[1], i >= 0 && show[i] ? show[i].top : 0.2] : null; };
+      const from = pt(a, ta), to = pt(b, tb);
+      if (!from || !to || sails.length > 5) return 0;
+      if (look3.models.ship ?? "ship") fig.pick(look3.models.ship ?? "ship", 0, look3, true); // the era's sculpted ship is asked for now, so it is likely here by the next crossing
+      sails.push({ a: from, b: to, t0: performance.now() + delay, ms, s: size * m.R * grown() * look3.scale, rgb });
+      redraw();
+      return delay + ms;
+    },
+    /** p122: the model pieces that wear this toss key tumble onto the table, unseen until delay ms, landing in ms on the faces they show. Not with motion reduced. */
+    toss(key, { ms = 700, delay = 0 } = {}) {
+      if (calm() || !solid()) return 0;
+      tossed.set(key, { t0: performance.now() + delay, ms });
+      staged = false; redraw();
+      return delay + ms;
+    },
     /** A style's pack of sculpted models, once fetched: they take the place of the code-made ones of the same names. */
     pack(buffer) { if (meshes) { pack = buffer; meshes.add(unpack(buffer, fine())); staged = false; redraw(); } },
     /** stacking hook: models of a game's own, made in code (src/map/stones.js); false when this board draws no models. */
@@ -3131,7 +3256,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
 
 $x.LOOKS = LOOKS; $x.EMBLEMS = EMBLEMS; $x.emblem = emblem; $x.seatPattern = seatPattern; $x.canDraw = canDraw; $x.canHigh = canHigh; $x.createBoard = createBoard;
 return $x; })({});
-$m[17] = (($x) => {
+$m[18] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Capo's map, close in: the models only Capo stands (strength pips, an agent, dunes, reeds, grass, ice, a hamlet), and the
 // land's dressing. Looks only: no rule reads any of it. Dressing is cheap by design: spots lie on a grid of cells that halve
@@ -3262,7 +3387,7 @@ class Dressing {
 
 $x.capoModels = capoModels; $x.Dressing = Dressing;
 return $x; })({});
-$m[18] = (($x) => {
+$m[19] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The second ground: a world of provinces as a lit relief map on the table. Capo's map, real or invented.
 // The table games' ground is a picture of cell numbers; that cannot hold thousands of provinces sharply, so here the
@@ -3460,7 +3585,7 @@ class WorldGround {
 
 $x.WorldGround = WorldGround;
 return $x; })({});
-$m[19] = (($x) => {
+$m[20] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Dealt colours on any graph of who borders whom: the deal An Inch of Ink made for its starts (src/map/inkmap.js), lifted out so
 // Capo's countries can take it too (capo-improve 3.3). Looks only: nothing here is a rule, and nothing here is read by the rules.
@@ -3581,7 +3706,7 @@ function lateMarks(touching, dealtOf, start = []) {
 
 $x.LIKE = LIKE; $x.hsl = hsl; $x.apartRGB = apartRGB; $x.hex = hex; $x.parseColour = parseColour; $x.dealGraph = dealGraph; $x.COUNTRY_HUES = COUNTRY_HUES; $x.COUNTRY_STEPS = COUNTRY_STEPS; $x.COUNTRY_PALETTE = COUNTRY_PALETTE; $x.alike = alike; $x.dealCountries = dealCountries; $x.lateMarks = lateMarks;
 return $x; })({});
-$m[20] = (($x) => {
+$m[21] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // War on Capo's map, the parts that need no page (capo-improve 3.2, ruling 180): who stands where, the front lines between
 // countries at war, the teeth that point at the side under pressure, and a turn's receipt told as a short list of moments.
@@ -3747,7 +3872,7 @@ function moments(receipt, { before = new Map(), stands = () => null, most = MOST
 
 $x.POSTURE = POSTURE; $x.MOST = MOST; $x.heldOf = heldOf; $x.frontsOf = frontsOf; $x.pressed = pressed; $x.frontArcs = frontArcs; $x.inside = inside; $x.leftOf = leftOf; $x.teeth = teeth; $x.moments = moments;
 return $x; })({});
-$m[21] = (($x) => {
+$m[22] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where a country's name goes (capo-improve 3.1, option A): straight, in the middle of its largest body joined by land, so
 // "Russia" is printed over Siberia, not in Chukotka, and the United States over the lower 48, not in Alaska.
@@ -3861,7 +3986,7 @@ function lettersAlong(pts, widths, spacing = 0) {
 
 $x.areaOf = areaOf; $x.inside = inside; $x.bodiesOf = bodiesOf; $x.nameSpot = nameSpot; $x.nameCurve = nameCurve; $x.lettersAlong = lettersAlong;
 return $x; })({});
-$m[23] = (($x) => {
+$m[24] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The detail of an invented world (capo-improve 3.4): relief, cover, rivers and towns, made from the grid the generator
 // worked the world out on (makeWorld(...).grid), not from noise picked by a number. Whole-number maths and fixed orders, so
@@ -4070,14 +4195,14 @@ function roadsOf(towns, touch, most = 64) {
 
 $x.DETAIL = DETAIL; $x.STREAM = STREAM; $x.worldDetail = worldDetail; $x.closeFacts = closeFacts; $x.riversBy = riversBy; $x.roadsOf = roadsOf;
 return $x; })({});
-$m[22] = (($x) => {
+$m[23] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The close band of Capo's map (capo-improve 3.1 and 3.4), split from site/worldmap.js: what an invented world's own detail
 // gives the map (relief, cover, rivers and towns from src/map/worlddetail.js), the smaller towns of the real world fetched
 // when first needed, roads between towns, and names written along a curve: a country's along its land, a river's along
 // its course. Looks only: no rule reads any of it.
-const { closeFacts, riversBy, roadsOf, worldDetail } = $m[23];
-const { lettersAlong } = $m[21];
+const { closeFacts, riversBy, roadsOf, worldDetail } = $m[24];
+const { lettersAlong } = $m[22];
 
 /**
  * An invented world's detail, laid on its unpacked map: rivers by rank as paths (as maps/waters.json gives the real one),
@@ -4207,7 +4332,7 @@ function writeAlong(ctx, text, pts, px, weight, taken, { fill = "#f3ead2", ink =
 
 $x.layDetail = layDetail; $x.layWaters = layWaters; $x.boxOf = boxOf; $x.pictureOf = pictureOf; $x.fetchTowns = fetchTowns; $x.RELIEF_PACK = RELIEF_PACK; $x.packRelief = packRelief; $x.townsOn = townsOn; $x.roadsPath = roadsPath; $x.facts = facts; $x.writeAlong = writeAlong;
 return $x; })({});
-$m[25] = (($x) => {
+$m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -4216,7 +4341,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "052bc50f";
+const BUILD = "bd4ffc86";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4289,7 +4414,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.MARK_EARLY = MARK_EARLY; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.PUBLIC_TEST_SKINS = PUBLIC_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[24] = (($x) => {
+$m[25] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -4298,7 +4423,7 @@ $m[24] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, update tells of a newer version and installs it, packs gets asset packs, and prefs keeps the launcher's look. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[25];
+const { VERSION } = $m[26];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -4403,7 +4528,7 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.storySaveWords = storySaveWords; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[26] = (($x) => {
+$m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
@@ -4441,20 +4566,20 @@ $m[1] = (($x) => {
 // province. Where it cannot, or the player chooses Flat, the whole map is drawn here in 2D as before.
 const { canDraw } = $m[2];
 const { Camera } = $m[3];
-const { Dressing, capoModels } = $m[17];
+const { Dressing, capoModels } = $m[18];
 const { Meshes } = $m[5];
 const { models } = $m[7];
 const { STYLE_KEY, wear } = $m[9];
-const { WorldGround } = $m[18];
-const { dealCountries, hex, lateMarks, parseColour } = $m[19];
-const { frontArcs, frontsOf, leftOf, pressed, teeth } = $m[20];
-const { areaOf, nameCurve, nameSpot } = $m[21];
-const { boxOf, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } = $m[22];
-const { bridge } = $m[24];
-const { VERSION } = $m[25];
+const { WorldGround } = $m[19];
+const { dealCountries, hex, lateMarks, parseColour } = $m[20];
+const { frontArcs, frontsOf, leftOf, pressed, teeth } = $m[21];
+const { areaOf, nameCurve, nameSpot } = $m[22];
+const { boxOf, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } = $m[23];
+const { bridge } = $m[25];
+const { VERSION } = $m[26];
 // figures hook
 const { eraOf, figures } = $m[10];
-const { shelf } = $m[26];
+const { shelf } = $m[27];
 
 /** Fetch and unpack a world: absolute points for every arc, a path, box and middle for every province. */
 async function loadWorld(url, disputesUrl = "") {
@@ -5151,7 +5276,7 @@ function worldMap(canvas, world, o) {
 
 $x.loadWorld = loadWorld; $x.unpackWorld = unpackWorld; $x.dealWorld = dealWorld; $x.ownerColour = ownerColour; $x.onLand = onLand; $x.worldMap = worldMap;
 return $x; })({});
-$m[28] = (($x) => {
+$m[29] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Written by tools/early.mjs from release/standing.json: do not edit by hand. The pages under their bar, or with no score
 // yet (the slip rule), by surface, as page keys. Scores: beta-1, with beta-2's desktop Capo and launcher (2026-12-06).
@@ -5160,13 +5285,13 @@ const EARLY = { desktop: ["game", "home", "glass", "inch", "banners", "fable"], 
 
 $x.EARLY = EARLY;
 return $x; })({});
-$m[27] = (($x) => {
+$m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Marked early" (the slip rule, RELEASING.md): a small badge and one plain line on a page under its bar. Which pages are
 // early is in site/early.js (written by tools/early.mjs from release/standing.json). Nothing is shown until MARK_EARLY in
 // site/config.js is on: off in the repository, on in the release's copy (tools/release.mjs).
-const { MARK_EARLY } = $m[25];
-const { EARLY } = $m[28];
+const { MARK_EARLY } = $m[26];
+const { EARLY } = $m[29];
 
 /** The one plain line the mark reads as. */
 const EARLY_LINE = "Early: still being polished";
@@ -5223,7 +5348,7 @@ function markPage(doc, key = pageKey(), surface = surfaceOf(), on = MARK_EARLY, 
 
 $x.EARLY_LINE = EARLY_LINE; $x.isEarly = isEarly; $x.surfaceOf = surfaceOf; $x.pageKey = pageKey; $x.earlyMark = earlyMark; $x.markCards = markCards; $x.markPage = markPage;
 return $x; })({});
-$m[30] = (($x) => {
+$m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A game's page on the launcher's stage (ruling 166.5; docs/plans/unified-ui.md, B1): its side of the messages. The launcher's
 // side is site/stage.js. A page joins only when the desktop app's launcher (overture://app/site/home.html) is its parent and
@@ -5291,13 +5416,13 @@ function joinStage() {
 
 $x.staged = staged; $x.onTheStage = onTheStage; $x.stageHidden = stageHidden; $x.onStage = onStage; $x.tellStage = tellStage; $x.joinStage = joinStage;
 return $x; })({});
-$m[29] = (($x) => {
+$m[30] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // The one frame it stands aside for is the desktop app's own stage: an app page framed by the app's launcher, which is the top
 // page (site/stagelink.js, ruling 166.6). The shell keeps everything else out (desktop/frames.js); on the website the protocol is
 // https, so nothing changes there.
-const { joinStage, staged } = $m[30];
+const { joinStage, staged } = $m[31];
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
 try { const t = localStorage.getItem("capo-tent-theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch { /* no page, or storage is off: the system's choice stands */ }
 
@@ -5316,7 +5441,7 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[32] = (($x) => {
+$m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Game skins: the words a table game shows and the look it wears, never its rules. A skin changes no rule, rule key, save,
 // link, replay, match record or hash: it only renames what is shown, and may name a style pack (src/map/style.js) to wear.
@@ -5645,15 +5770,15 @@ const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.p
 
 $x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.aOrAn = aOrAn; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
-$m[31] = (($x) => {
+$m[32] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[24];
+const { bridge } = $m[25];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
-const { setTestSkins, skinSay, term: skinTerm } = $m[32];
-const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[25];
+const { setTestSkins, skinSay, term: skinTerm } = $m[33];
+const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[26];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -5753,10 +5878,10 @@ $m[0] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A first look at the world province map that Capo's story worlds will be played on.
 const { loadWorld, worldMap } = $m[1];
-const { BUILD, SOURCE_URL, VERSION } = $m[25];
-const { markPage } = $m[27];
-const { guard } = $m[29];
-const { known, say } = $m[31];
+const { BUILD, SOURCE_URL, VERSION } = $m[26];
+const { markPage } = $m[28];
+const { guard } = $m[30];
+const { known, say } = $m[32];
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };

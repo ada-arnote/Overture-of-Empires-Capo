@@ -17,6 +17,9 @@ import { onStage, stageHidden } from "./stagelink.js";
 import { hexBoard } from "./hexboard.js";
 import { groundOf } from "../src/map/style.js";
 import { areaPicture } from "../src/map/areas.js";
+// p122: a boat over the water when a nation lands on a far coast (src/map/drift.js, site/motion.js)
+import { landingsOf } from "../src/map/drift.js";
+import { sail } from "./motion.js";
 import { ledger, note, title } from "./ledger.js";
 // inch arc hook: the fronts as moving edges
 import { bordersAlong, clearFronts, flashLand, frontsOf, landMoved, showFronts } from "./inchfronts.js";
@@ -282,6 +285,7 @@ export function tap(T, i) {
 export function board(T, stage) {
   const p = pos(T), b = liveBoardFor(p), cs = colours(p), slot = slotOf(b), of = b.cells.map((_, i) => (slot.has(i) ? slot.get(i) : -1));
   const picture = areaPicture(b.cells, of, b.dry, 9, true);
+  seaAt = picture.at;
   document.body.classList.add("atlas");
   drawn = "";
   // dried land is drawn as one more seat, the colour of bare paper; a capital is a tower showing its nation's strength
@@ -364,7 +368,16 @@ function mark(T) {
 /** inch arc hook: every front on the map, in the attacker's colour, worked out once a position (site/inchfronts.js); your own borders
  *  with your strength against each neighbour's and what the share would send at the one you aim at; and land taken or lost, flashed. */
 const frontMemo = new WeakMap(), edgeMemo = new WeakMap();
-let lastSeen = null, lastGame = null;
+let lastSeen = null, lastGame = null, seaAt = null; // p122: seaAt, each cell's point on the picture drawn, for the boats
+/** p122: land taken from the sea since the last position drawn, each a boat from the lander's nearest coast; at most three at once. 3D only. */
+function boats(T, was, p, b, slot) {
+  if (!seaAt || !T.board?.moving?.solid) return;
+  for (const { seat, at } of landingsOf(was.owner, p.owner, b.near).slice(0, 3)) {
+    let from = -1, d = Infinity;
+    was.owner.forEach((o, i) => { if (o === seat && b.near[i].some((m) => !b.land[m])) { const k = apart(b, i, at); if (k < d) { d = k; from = i; } } });
+    if (from >= 0 && seaAt[from] && seaAt[at]) sail(T, seaAt[from], seaAt[at], { ta: slot.get(from) ?? -1, tb: slot.get(at) ?? -1, rgb: colours(p)[seat], person: seat === p.human });
+  }
+}
 function lines(T, p, b, slot) {
   if (p.phase !== "play" || p.over || !T.board?.moving) { clearFronts(); lastSeen = null; return; }
   if (!frontMemo.has(p)) frontMemo.set(p, frontsOf(p, b, p.human));
@@ -372,6 +385,7 @@ function lines(T, p, b, slot) {
     if (lastSeen && lastGame === T.match && !T.demo) {
       const { took, lost } = landMoved(lastSeen, p, p.human), put = (cells) => cells.map((c) => slot.get(c) ?? -1);
       for (const [from, cells] of took) flashLand(put(cells), 1, `t${from}`);
+      if (p.boats) boats(T, lastSeen, p, b, slot);
       for (const [to, cells] of lost) { flashLand(put(cells), -1, `l${to}`); if (to >= 0 && to !== NONE) T.offView?.(put(cells), colours(p)[to], p.names[to]); } // world fill (p59): land lost out of sight is marked at the edge
     }
     lastSeen = p; lastGame = T.match;

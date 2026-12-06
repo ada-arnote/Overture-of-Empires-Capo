@@ -19,14 +19,17 @@ import { wording, skinned, term } from "./words.js";
 const SUIT_KEYS = ["drum suit", "horn suit", "banner suit", "crown"];
 const suitName = (k, many = false) => term(many ? (k === 3 ? "crowns" : `${SUIT_KEYS[k]}s`) : SUIT_KEYS[k], many ? `${SUITS[k]}s` : SUITS[k]);
 // motion hook
-import { bannersDice } from "./motion.js";
+import { bannersDice, sail } from "./motion.js";
+// p122: a ship over the water when a move or an attack crosses the sea (src/map/drift.js)
+import { crossingPath } from "../src/map/drift.js";
 // legacy hook: campaigns (early), behind "Campaign (early)" in the setup
 import { campaign } from "./legacy.js";
 // p65: the feel of the game: a battle throw by throw, strength and why, lands won whole or broken, the hand, a bot's turn, the story (site/bannersview.js)
-import { SUITS, battleOf, battleText, handView, landShift, musterLine, musterParts, percent, shiftLine, storyFor, tellTurn, turnOf } from "./bannersview.js";
+import { SUITS, battleOf, battleText, fightDice, handView, landShift, musterLine, musterParts, percent, shiftLine, storyFor, tellTurn, turnOf } from "./bannersview.js";
 
 const SEA = [68, 108, 122], LAND = [[222, 190, 150], [206, 206, 150], [228, 200, 180], [190, 206, 178], [214, 190, 200], [226, 214, 158], [196, 200, 214], [210, 180, 150], [178, 204, 200], [224, 206, 190]];
 let source = null, target = null, much = -1, shown = null, shownTie = false, shownBattle = null; // what is chosen, and the last dice thrown (p65: and that battle, throw by throw)
+let drawn = null; // p122: the board and picture last drawn, where the crossings lie
 // era hook (ruling 154): which sculpted pieces stand in 3D (src/map/figures.js). Looks only: kept in this browser, never in the rules.
 const ERA_KEY = "capo-banners-era", ERA_NAMES = [["ancient", "Ancient"], ["medieval", "Medieval"], ["early", "Gunpowder"], ["industrial", "Industrial"], ["modern", "Modern"]];
 const isEra = (v) => ERA_NAMES.some(([k]) => k === v);
@@ -363,6 +366,7 @@ const T = createTable({
   seen(T, events) {
     const n = T.match.list.length, before = n && !T.demo ? T.match.at(n - 1) : null;
     for (const e of events) {
+      if ((e.kind === "fight" || e.kind === "move") && drawn && !T.demo) { const path = crossingPath(drawn.b, (i) => drawn.picture.at[i], e.from, e.to, drawn.picture.w); if (path) sail(T, path[0], path[1], { ta: e.from, tb: e.to, rgb: RGB[e.seat] }); } // p122: by sea, a ship crosses
       if (e.kind === "fight") { shown = e; shownBattle = before ? battleOf(before, e) : null; shownTie = terms(T.match.position, e.from, e.to).tie === "both"; showDice(T); onMap(T, e); } else if (e.kind === "muster") { shown = shownBattle = null; if (!T.demo) showDice(T); }
       // p65: a bot's fight that took nothing, and its move, are marked at the edge when out of sight (a take is marked by the table)
       if (!T.demo && !T.human() && ((e.kind === "fight" && !e.won) || e.kind === "move")) T.offView?.([e.to], RGB[e.seat], NAMES[e.seat]);
@@ -383,6 +387,7 @@ const T = createTable({
       return [[x, [2, (x[1] + y[1]) / 2]], [y, [picture.w - 2, (x[1] + y[1]) / 2]]]; // round the back of the world
     });
     document.body.classList.toggle("atlas", b.flat);
+    drawn = { b, picture };
     T.motionHints = { say: skinned, battle: battleOf, percent, shift: landShift, parts: musterParts, board: boardOf, bonus: bonusOf, get suits() { return SUITS.map((_, k) => suitName(k)); }, suitOf }; // p65: the battle, lands and strength, for the motion (site/motion.js)
     return hexBoard(T, stage, {
       reading: { places: b.mid.map((_, i) => ({ at: i, text: nameOf(p, i) })) }, // reading hook (p10-reading): each province's name, where there is room, and under the pointer
@@ -391,8 +396,8 @@ const T = createTable({
       ground: (i, st) => { const land = groundOf(st, "banners", "continents", LAND); return i >= b.n ? groundOf(st, "banners", "sea", SEA) : land[b.region[i] % land.length]; }, // styles hook: Traditional gives each continent its own flat colour
       owner: () => [...T.match.position.owner, NONE],
       pieces: () => [...T.match.position.owner.map((seat, at) => ({ kind: "army", at, seat, rgb: RGB[seat], count: T.match.position.str[at], now: seat === T.match.turn, fort: !!T.match.position.forts?.[at], cap: !!T.match.position.caps?.includes(at), leader: !!T.match.position.leaders?.includes(at) })),
-        // the last dice thrown lie on the table beside the fight, as models (the tilted looks show them; the panel's dice stay for every look)
-        ...(shown ? shown.rolls[shown.rolls.length - 1].flatMap((list, k) => list.map((n, i) => ({ kind: "model", name: `die${n}`, at: shown.to, dx: (i - 1) * 0.5 + k * 0.2, dy: 0.95 + k * 0.5, size: 0.8, turn: (i * 5 + k * 3 + n) % 7 * 0.2 - 0.6, rgb: k ? (shown.was === NONE ? [206, 196, 170] : RGB[shown.was]) : RGB[shown.seat] }))) : [])],
+        // the last dice thrown lie on the table beside the fight, as models on the rules' own faces (the tilted looks show them; the panel's dice stay for every look); p122: they tumble in as the throw is told
+        ...fightDice(shown, RGB)],
       tap: (i) => tap(T, i),
       can: (i) => { const o = offers(T); return o.sources.includes(i) || o.targets.includes(i); },
     });

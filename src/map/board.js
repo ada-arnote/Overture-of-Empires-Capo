@@ -18,6 +18,8 @@ import { LEVELS, TOP, stepDown } from "./tier.js";
 import { canMove, fillZoom, holdSpan } from "./view.js";
 // p76: the desktop board pass: one hover and selection language, preview pieces, number discs clear of buildings
 import { GHOST, ringAt, ringRound } from "./marks.js";
+// p122: a ship over a crossing and dice tumbling onto the table, for a moment (looks only)
+import { sailPose, tossPose } from "./drift.js";
 import { DISC, HOUSE, deskSizes } from "./view.js";
 
 const DEG = Math.PI / 180;
@@ -163,6 +165,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
   const grown = () => Math.max(1, Math.min(picture ? 3.2 : 1.25, 24 / (m.R * base))); // on a board of hexes a piece must still fit its own hex
   /** What stands on the board, as models: scenery from what the land is, then the pieces the game lists. Sizes are in cell radii. */
   function stage() {
+    tossers = [];
     const out = [], R = m.R, big = grown(), rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
     const put = (name, at, dx = 0, dy = 0, s = 1, rgb = null, t = 0, dim = 1) => (look3.models[name] ?? name) && out.push({ m: fig.pick(look3.models[name] ?? name, show[at].kind, look3, solid()), x: m.mid[at][0] + dx * R * big, y: m.mid[at][1] + dy * R * big, z: show[at].top, s: s * R * big * look3.scale, rgb, t, dim });
     show.forEach((c, i) => {
@@ -190,8 +193,9 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       else if (s.kind === "port" && s.toward) put("port", at, (s.toward[0] * 0.6) / big, (s.toward[1] * 0.6) / big, 0.7, null, Math.atan2(s.toward[0], -s.toward[1])); // reading hook (p10-reading): the jetty runs out to the sea it serves
       else if (s.kind === "port") put("port", at, -0.55, -0.3, 0.7, null, 2.4);
       else if (s.kind === "ship") put("ship", at, 0, 0, 0.9, rgb, s.turn || 0);
-      else if (s.kind === "model") put(s.name, at, s.dx || 0, s.dy || 0, s.size || 1, rgb, s.turn || 0, s.dim ?? 1); // any model by name: dice on the table, a ship at sea
+      else if (s.kind === "model") { const n = out.length; put(s.name, at, s.dx || 0, s.dy || 0, s.size || 1, rgb, s.turn || 0, s.dim ?? 1); if (s.toss && tossed.has(s.toss) && out.length > n) tossers.push({ i: out.pop(), key: s.toss, n: tossers.filter((x) => x.key === s.toss).length }); } // any model by name: dice on the table, a ship at sea; p122: dice being tossed are drawn a frame at a time (afloat)
     }
+    stood = out;
     meshes.set(out);
     // p76: a preview piece, see-through, where the pointer is (a game that names a model for it)
     meshes.ghosts(mark >= 0 && ghost?.model && look3.models ? (() => { const n = out.length; put(ghost.model, mark, ghost.dx || 0, ghost.dy || 0, ghost.size || 1, ghost.rgb || null, ghost.turn || 0); return out.splice(n); })() : []);
@@ -208,6 +212,22 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
   /** Where a hex's number sits: [dx, dy] in cell radii and its size, aside when a building stands on the hex (desktop only). */
   const discOf = (at) => (built.has(at) ? DISC : null);
   let holds = []; // motion hook (src/map/motion.js): standing pieces held off the board while a travelling one is on its way to them
+  // p122: ships on their way over the water ({ m, a, b, t0, ms, s, rgb }), dice keys being tossed (key -> { t0, ms }), the dice
+  // that wear a tossed key as staged, and what stands still as staged; while any of these move, only they are placed again each frame
+  let sails = [], tossed = new Map(), tossers = [], stood = [];
+  /** p122: the moving models at a moment, laid over what stands still; true while any still move. */
+  function afloat(t) {
+    const out = [];
+    sails = sails.filter((x) => t < x.t0 + x.ms);
+    const ship = look3.models.ship ?? "ship";
+    for (const x of sails) { if (t < x.t0 || !ship) continue; const q = sailPose((t - x.t0) / x.ms, x.a, x.b); out.push({ m: fig.pick(ship, 0, look3, true), x: q.x, y: q.y, z: q.z, s: x.s * q.grow, rgb: x.rgb, t: q.turn, dim: 1 }); }
+    let ended = false;
+    for (const [key, v] of tossed) if (t >= v.t0 + v.ms) { tossed.delete(key); ended = true; }
+    for (const d of tossers) { const v = tossed.get(d.key), q = v ? tossPose((t - v.t0) / v.ms, d.n) : null; if (q) out.push({ ...d.i, z: d.i.z + q.lift, t: d.i.t + q.spin }); }
+    if (ended) staged = false; // a die that has landed stands with the rest again
+    else meshes.set(out.length ? stood.concat(out) : stood);
+    return sails.length > 0 || tossed.size > 0;
+  }
   if (level) setLevel(level); // tier hook
 
   /** Reduced motion is the player's choice, or the system's when they follow it. Changes then fade quickly in place instead of moving. */
@@ -266,7 +286,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     if (beat > 0) moving = true;
     if (dirty) { if (seatMarks || pipAt) show.forEach((c, i) => { c.mark = seatMarks && c.owner >= 0 ? seatMarks[c.owner] || 0 : 0; c.pip = pipAt?.get(i) || 0; }); painter.send(show); if (deskOn) painter.shore(show); dirty = false; } // p76: the sea's distance from land, made once // p90: marks and the live pip
     const on = solid();
-    if (on) { if (!staged) stage(); meshes.cast([-72, -72, m.w + 144, m.h + 144], lift(), look3.sun); }
+    if (on) { if (!staged) stage(); if (sails.length || tossed.size) { const go = afloat(t); if (!staged) { stage(); afloat(t); } if (go) moving = true; } meshes.cast([-72, -72, m.w + 144, m.h + 144], lift(), look3.sun); }
     painter.draw(cam, dpr(), { style: look3, lamp: on ? (u) => meshes.lamp(u, true, look3.sun) : null, unit: unit(), most: L.rise ? most() : 0, relief: L.relief, time: beat, pat, bevel: L.rise ? Math.max(1.5, Math.min(5, m.R * 0.1)) : 0, table: L.rise > 0, ink: [24, 20, 18], pale: [250, 244, 228], wall: [34, 27, 24], glow: [226, 233, 241], land: [255, 226, 150], rim: rimmed() ? seats : null, water: deskOn, rims, hills }); // p76: water: the sea as one body with a shore, desktop only // reading hook (p10-reading): rim // silver marks what can be chosen; the lands keep their own line
     if (on) meshes.draw(cam, lift(), look3);
     painter.resolve(); // tier hook: High's many samples onto the canvas
@@ -817,6 +837,27 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     screenOf(i) { if (!swing) hold(); cam.projectTo(m.mid[i][0], m.mid[i][1], show[i].top * unit()); return { x: cam.px, y: cam.py }; },
     destroy() { alive = false; painter.destroy(); under.remove(); over.remove(); },
     get solid() { return solid(); },
+    /**
+     * p122: a ship sails over the water for a moment, from a to b: each [x, y] on the picture, or a cell's index. ta, tb: the cells
+     * whose height it puts out from and comes in at. Not with motion reduced, nor in Flat or without the mesh layer. Returns its ms.
+     */
+    sail({ a, b, ta = -1, tb = -1, rgb = null, ms = 1100, delay = 0, size = 1.15 }) {
+      if (calm() || !solid()) return 0;
+      const pt = (v, c) => { const i = typeof v === "number" ? v : c, xy = typeof v === "number" ? m.mid[v] : v; return xy ? [xy[0], xy[1], i >= 0 && show[i] ? show[i].top : 0.2] : null; };
+      const from = pt(a, ta), to = pt(b, tb);
+      if (!from || !to || sails.length > 5) return 0;
+      if (look3.models.ship ?? "ship") fig.pick(look3.models.ship ?? "ship", 0, look3, true); // the era's sculpted ship is asked for now, so it is likely here by the next crossing
+      sails.push({ a: from, b: to, t0: performance.now() + delay, ms, s: size * m.R * grown() * look3.scale, rgb });
+      redraw();
+      return delay + ms;
+    },
+    /** p122: the model pieces that wear this toss key tumble onto the table, unseen until delay ms, landing in ms on the faces they show. Not with motion reduced. */
+    toss(key, { ms = 700, delay = 0 } = {}) {
+      if (calm() || !solid()) return 0;
+      tossed.set(key, { t0: performance.now() + delay, ms });
+      staged = false; redraw();
+      return delay + ms;
+    },
     /** A style's pack of sculpted models, once fetched: they take the place of the code-made ones of the same names. */
     pack(buffer) { if (meshes) { pack = buffer; meshes.add(unpack(buffer, fine())); staged = false; redraw(); } },
     /** stacking hook: models of a game's own, made in code (src/map/stones.js); false when this board draws no models. */

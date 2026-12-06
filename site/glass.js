@@ -14,7 +14,7 @@ import { settings } from "./shell.js";
 // p81 (ruling 168): every roll by player against fair dice, every roll in order, and what lets anyone check them
 import { countsOf as rollCounts, recordOf as rollRecord } from "../src/games/glass/rolls.js";
 import { SPREAD_NOTE, checkOf, chiText } from "../src/games/rolls.js";
-import { hush, hushed, noteOffers, offerBook, offerCard, quietOffer, seenGood, viewerOf, yieldFlights } from "./glassview.js";
+import { diceShore, hush, hushed, noteOffers, offerBook, offerCard, quietOffer, rollDice, seenGood, viewerOf, yieldFlights } from "./glassview.js";
 // p84 (ruling 175): Traditional on corners and edges, rules version 8, drawn and played by its own half of the table
 import { WARES } from "../src/games/glass/corner.js";
 import { cornerFlights, cornerTable, seenPoints } from "./glasscorner.js";
@@ -374,7 +374,7 @@ createTable({
       return C.board(T, stage);
     }
     const p = T.match.position, b = boardOf(p), sea = b.cells.map((_, i) => !p.land[i]), none = b.cells.map(() => false), picture = hexPicture(b.cells, none, sea);
-    const sides = seaward(p, picture);
+    const sides = seaward(p, picture), shore = diceShore(b.cells, sea, b.near); // p122: where the roll's dice lie, by the near shore
     document.body.classList.remove("atlas");
     card(T);
     viewer = T.demo ? -1 : viewerOf(T.kinds, T.solo());
@@ -393,6 +393,7 @@ createTable({
           if (q.depot[at] !== NONE) out.push({ kind: q.town[at] ? "town" : "depot", at, seat: q.depot[at], rgb: RGB[q.depot[at]], harbour: !!q.harbour[at] });
         });
         if (q.gate !== NONE) out.push({ kind: "gate", at: q.gate });
+        out.push(...rollDice(q.roll, shore, RGB[q.seat])); // p122: the roll as 3D dice on its own faces (the tilted looks; Flat and the still picture keep the 2D roll)
         return out;
       },
       tap: (i) => tap(T, i),

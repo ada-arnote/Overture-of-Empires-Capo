@@ -95,3 +95,22 @@ export function offerCard(book, ask, round, me, goods) {
     earlier: said.map((x) => `Your ${x.k} ${goods[x.get]} for ${x.n} ${goods[x.give]}: ${x.said}.`),
   };
 }
+
+// ---- p122: the roll as dice on the table ----
+/**
+ * Where the roll's dice lie: the sea beside the island nearest the board's near edge (the bottom of the picture, then its right),
+ * or -1 when the board has no sea. cells: [q, r] each; sea[i]; near[i].
+ */
+export function diceShore(cells, sea, near) {
+  let best = -1;
+  cells.forEach(([q, r], i) => {
+    if (!sea[i] || !near[i].some((m) => !sea[m])) return;
+    if (best < 0 || r > cells[best][1] || (r === cells[best][1] && q + r / 2 > cells[best][0] + cells[best][1] / 2)) best = i;
+  });
+  return best;
+}
+/**
+ * The roll as two small dice, side by side on the table at `at`: model pieces named for the faces the rules threw (die1 to die6),
+ * never thrown again here. roll: the position's own [a, b], or null (then none). They tumble in under the toss key "roll".
+ */
+export const rollDice = (roll, at, rgb = null) => (roll && at >= 0 ? roll.map((n, i) => ({ kind: "model", name: `die${n}`, at, dx: i ? 0.3 : -0.3, dy: i ? 0.06 : -0.06, size: 1, turn: i ? 0.5 : -0.35, rgb, toss: "roll" })) : []);
