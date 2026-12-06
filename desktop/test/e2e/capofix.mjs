@@ -28,6 +28,7 @@ const EXE = opt("exe") || (() => {
 const START = "overture://app/site/home.html";
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let failed = 0;
+const thrown = []; // every uncaught error in the app's pages while the checks run
 const check = (name, ok, got) => { if (!ok) failed++; console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : `: ${JSON.stringify(got)}`}`); };
 
 const isFree = (port) => new Promise((ok) => { const s = netServer().once("error", () => ok(false)).listen(port, "127.0.0.1", () => s.close(() => ok(true))); });
@@ -44,6 +45,7 @@ async function connect(url) {
       if (d.method === "Runtime.executionContextCreated") { const c = d.params.context; if (c.auxData?.isDefault) contexts.set(c.auxData.frameId, c.id); }
       if (d.method === "Runtime.executionContextDestroyed") for (const [f, id] of contexts) if (id === d.params.executionContextId) contexts.delete(f);
       if (d.method === "Runtime.executionContextsCleared") contexts.clear();
+      if (d.method === "Runtime.exceptionThrown") { const x = d.params.exceptionDetails; thrown.push(`${x.exception?.description || x.text} at ${x.url || ""}:${x.lineNumber}`); }
       return;
     }
     waiting.get(d.id)?.(d); waiting.delete(d.id);
@@ -239,6 +241,7 @@ async function main() {
     const left = await E("[...document.querySelectorAll('dialog[open]')].map((d) => d.querySelector('h2')?.textContent || d.textContent.slice(0, 60))");
     await shot(a, "capo-replace-after");
     check("no question is left open once the new game has begun", left.length === 0, left);
+    check("no page threw an uncaught error", thrown.length === 0, thrown);
   } finally {
     await stop(a);
   }

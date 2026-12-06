@@ -101,7 +101,7 @@ test("the band: one row from 641px up, with Advance and Menu never shrunk, and t
 
 test("the cards lane's hooks are read guarded: examples in the era, and the cards seen in other games", () => {
   const js = readFileSync(new URL("../site/game.js", import.meta.url), "utf8");
-  assert.match(js, /typeof VOICE\.examplesFor === "function"/);
+  assert.match(js, /typeof examplesFor === "function"/);
   for (const f of ["ask", "act", "fact", "person", "title"]) assert.ok(js.includes(`example("${f}", `), f);
-  assert.match(js, /typeof DECK\.seenIn === "function"\) \{ try \{ .*state\.lately = DECK\.seenIn\(others\)/);
+  assert.match(js, /typeof seenIn === "function"\) \{ try \{ .*state\.lately = seenIn\(others\)/);
 });

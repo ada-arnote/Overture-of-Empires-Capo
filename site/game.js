@@ -87,10 +87,11 @@ import { callAnswer as rulesCall } from "../src/story/allies.js";
 // sheets hook (capo-improve.md 1.2 and 2.6, rulings 180 and 183 (2)): the war sheet, the peace table, the AI desk's estimate and recording switch
 import { POSTURES, answerLine, canTake, peaceTable, rules13From, warSheet as warSheetOf, weightLine } from "./caposheets.js";
 import { cardOf as eventCardOf, fillCard } from "../src/story/events.js";
-// cards lane hooks (p118-capocards): examplesFor (voice.js) and seenIn (events.js) arrive with that branch; read through the
-// modules' namespaces and guarded, so this page runs the same before and after it is merged
-import * as VOICE from "../src/story/voice.js";
-import * as DECK from "../src/story/events.js";
+import { voiceOf } from "../src/story/voice.js";
+// cards lane hooks (p118-capocards): examplesFor (voice.js) and seenIn (events.js) arrive with that branch. Until it is merged
+// they are left undefined here and every call is guarded; AT MERGE delete this line and add examplesFor to the voice.js import
+// above and seenIn to the events.js import (tools/bundle.mjs takes no namespace import, and a missing named one would not load)
+const examplesFor = undefined, seenIn = undefined;
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } from "../src/story/branches.js";
 // growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): works, forts and Build on the province card, the country card, the rank and
@@ -293,8 +294,8 @@ function savesDialog(title, view, back = document.activeElement) {
 /** An example in the game's era, naming a neighbour (cards lane: voice.js examplesFor): field is ask, act, fact, person or title. */
 function example(field, fallback) {
   try {
-    if (state && typeof VOICE.examplesFor === "function") {
-      const n = landNeighbours(state.player)[0] || seaNeighbours(state.player)[0], v = VOICE.examplesFor(VOICE.voiceOf(state), name(n || state.player))?.[field];
+    if (state && typeof examplesFor === "function") {
+      const n = landNeighbours(state.player)[0] || seaNeighbours(state.player)[0], v = examplesFor(voiceOf(state), name(n || state.player))?.[field];
       if (typeof v === "string" && v.trim()) return v.trim();
     }
   } catch { /* the plain example */ }
@@ -838,7 +839,7 @@ function beginNow() {
   startGrowth(state, geo(), { scenario: s, ...growthOptions({ age: draft.age, fall: draft.fall }) }); // story rules 14: works, ledgers, tempers, and the age and the fall chosen at the start, before the first restore point
   markTurn(state); // branches hook: the first restore point
   // cards lane hook (events.js seenIn): the cards seen in the other games here, newest first, so a new game does not deal them again at once
-  if (typeof DECK.seenIn === "function") { try { const store = browser(), others = [keptNow()?.state, ...listSaves(store).map((x) => readSave(store, x.id))].filter((x) => x && x.seed !== state.seed); state.lately = DECK.seenIn(others); } catch { /* none kept */ } }
+  if (typeof seenIn === "function") { try { const store = browser(), others = [keptNow()?.state, ...listSaves(store).map((x) => readSave(store, x.id))].filter((x) => x && x.seed !== state.seed); state.lately = seenIn(others); } catch { /* none kept */ } }
   past = []; draft = null; claim(); note("country"); // session log hook
   $("start").classList.remove("open"); map.refresh(); play(); guideOnce();
 }
