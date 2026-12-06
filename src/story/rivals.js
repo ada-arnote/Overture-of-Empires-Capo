@@ -36,6 +36,10 @@
 // the six most pressing become moves, each named by its temper on the receipt. A war still waits for the pace's draw,
 // and passes the temper's own bar (warGate: how bitter, how much stronger; a Revanchist counts land that was its own);
 // a demand for tribute waits for the pace's draw too. A country with no temper moves by the draws above, as before.
+// Story rules 15 (ruling 185, "Rivals with a reason act"): a rival at war with a clear reason (a claim, a cause the rules
+// keep, a war declared on it, or the aim A greater country) presses that front every third month even without the
+// weight lead of 3 (fronts.js reasonFor), the reason on the receipt; and a country given a cause for war sometimes
+// declares, the cause on the receipt (below, `cause` in PACE).
 import { hash32 } from "./line.js";
 import { treatyAnswer } from "./relations.js";
 import { gaugeOf } from "./state.js";
@@ -49,15 +53,17 @@ import { aimCount, intentOf, pressing, rivalBuild, warGate } from "./tempers.js"
 import { aimOf, ownedIds, temperOf, worksNow } from "./growth.js";
 
 // odds and attacks: story rules 12's threshold and monthly cap, kept for older callers; rules 13 pushes by posture (fronts.js)
-export const RIVALS = { odds: 45, attacks: 3, grudge: -2, edge: 2, war: 25, treaties: 2 }; // treaties: two asks a month (story rules 12, tuned)
+export const RIVALS = { odds: 45, attacks: 3, grudge: -2, edge: 2, war: 25, treaties: 2, cause: 4 }; // treaties: two asks a month (story rules 12, tuned)
 // How restless the world is. war, pact, tribute, crisis: the chance out of 100, each turn, of a war by rule, a
 // pact, a demand for tribute, and a crisis opened by the rules (crisis.js). grudge and edge: how bitter a pair must
 // be, and how much stronger the one that declares, before a war by rule.
 export const PACE = {
-  calm: { title: "Calm", says: "wars, pacts and crises come rarely", war: 10, grudge: -2, edge: 2, pact: 15, tribute: 15, crisis: 25 },
-  lively: { title: "Lively", says: "the world as the rules were tuned", war: RIVALS.war, grudge: RIVALS.grudge, edge: RIVALS.edge, pact: 30, tribute: 30, crisis: 50 },
-  stormy: { title: "Stormy", says: "old grudges come to war sooner, and crises come often", war: 50, grudge: -1, edge: 1, pact: 45, tribute: 50, crisis: 75 },
+  calm: { title: "Calm", says: "wars, pacts and crises come rarely", war: 10, grudge: -2, edge: 2, pact: 15, tribute: 15, crisis: 25, cause: 2 },
+  lively: { title: "Lively", says: "the world as the rules were tuned", war: RIVALS.war, grudge: RIVALS.grudge, edge: RIVALS.edge, pact: 30, tribute: 30, crisis: 50, cause: RIVALS.cause },
+  stormy: { title: "Stormy", says: "old grudges come to war sooner, and crises come often", war: 50, grudge: -1, edge: 1, pact: 45, tribute: 50, crisis: 75, cause: 8 },
 };
+// story rules 15: a cause kept by the rules counts for five years (state.js)
+const CAUSE = { months: 60 };
 export const paceOf = (g) => (PACE[g?.pace] ? g.pace : "lively");
 const rate = (g, k) => PACE[paceOf(g)][k];
 /** The chance a crisis opens by rule in a turn, for crisis.js. */
@@ -112,7 +118,7 @@ export function rivalMoves(g, geo, at) {
     if (!f?.pushes || !ready(c, foe)) continue;
     const theirs = place(foe).fronts.find((x) => x.foe === c)?.weight || 0, weigh = f.weight > theirs ? [`weight ${f.weight} against ${theirs}`, FRONT.bonus * (f.weight - theirs)] : ["", 0];
     const best = bestAttack(g, geo, c, foe, {}, key, weigh);
-    if (best) move(c, "ATTACK", best.id, "", { push: [c, foe, f.posture] });
+    if (best) move(c, "ATTACK", best.id, "", { push: [c, foe, f.posture], ...(f.reason ? { reason: f.reason } : {}) });
   }
   // story rules 12: one call a month, by a country at war, to a partner that would answer yes
   const calls = g.wars.filter((w) => !w.join).flatMap((w) => w.pair.split("|").map((c) => [c, w.pair.split("|").find((x) => x !== c)])).filter(([c]) => c !== me)
@@ -131,7 +137,17 @@ export function rivalMoves(g, geo, at) {
   }
   const grudges = Object.entries(g.rel || {}).filter(([, [rel]]) => rel <= rate(g, "grudge")).map(([k]) => k).sort().flatMap((k) => { const [a, b] = k.split("|"); return [[a, b], [b, a]]; })
     .filter(([c, t]) => c !== me && !temperOf(g, c) && near.get(c)?.includes(t) && !warsOf(g, c).length && !atWar(g, c, t) && !treatyOf(g, c, t) && !pactOf(g, c, t) && !truceUntil(g, c, t) && strengthOf(g, geo, c) - strengthOf(g, geo, t) >= rate(g, "edge"));
-  if (!warred && grudges.length && pick("war", 100) < rate(g, "war")) { const [c, t] = grudges[pick("whom", grudges.length)]; move(c, "WAR", t); }
+  if (!warred && grudges.length && pick("war", 100) < rate(g, "war")) { const [c, t] = grudges[pick("whom", grudges.length)]; move(c, "WAR", t); warred = true; }
+  // story rules 15 (ruling 185): a country given a cause for war (a demand refused, land taken, a treaty ended: a cause
+  // the rules keep, state.js) sometimes declares on it, the player's country too, with the cause on the receipt: once a
+  // month at most, a chance of `cause` in 100 (PACE), only at peace, beside it by land, with no treaty, pact or truce
+  // between them, and ahead by its own war bar's edge (tempers.js warGate), so none declares a war it would lose at once
+  if (!warred && pick("cause", 100) < rate(g, "cause")) {
+    const kept = Object.entries(g.cause || {}).filter(([, v]) => Array.isArray(v) && monthsBetween(v[1], at || g.date) < CAUSE.months).map(([k, v]) => [...k.split(">"), v[0]]).sort((x, y) => (x.join() < y.join() ? -1 : 1))
+      .filter(([c, t]) => c !== me && geo.known(c) && geo.holds(c) && geo.holds(t) && near.get(c)?.includes(t) && !warsOf(g, c).length && !atWar(g, c, t) && !treatyOf(g, c, t) && !pactOf(g, c, t) && !truceUntil(g, c, t)
+        && strengthOf(g, geo, c) - strengthOf(g, geo, t) >= (temperOf(g, c) ? warGate(temperOf(g, c), base, { own: standsOn(g, geo, t, c) }).edge : rate(g, "edge")));
+    if (kept.length) { const [c, t, why] = kept[pick("cause:whom", kept.length)]; move(c, "WAR", t, "", { cause: why, ...(temperOf(g, c) ? { temper: temperOf(g, c) } : {}) }); }
+  }
   const all = [...near.keys()].filter((c) => c !== me);
   for (let k = 0; k < RIVALS.treaties && all.length; k++) {
     // story rules 12 (tuned): the country drawn asks a neighbour that would say yes, if it has one, not one drawn blind,

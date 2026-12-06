@@ -24,6 +24,8 @@ import { frontPage } from "../src/story/front.js";
 import { theName } from "../src/story/names.js";
 import { answerCard, cardOf, choicesOf, fillCard, textOf } from "../src/story/events.js";
 import { cardDebate, cardViews } from "../src/story/lives.js";
+// the era voice: every line this page writes itself, read into the world's age (the beta-2 review's "student movement" in 912)
+import { inEra, voiceOf } from "../src/story/voice.js";
 
 const words = (t) => String(t).replace(/\b(\d{4}-\d{2}(?:-\d{2})?)\b/g, (d) => wordDate(d)); // dates in words, wherever the receipt wrote them as numbers
 const facing = (g) => g.mode !== "citizen";
@@ -37,7 +39,7 @@ function waiting(x) {
   if (g.due) out.push([`${The(g.due.from)} demands a yearly tribute. Pay or refuse before this turn ends.`, "actions"]);
   if (g.incident) out.push([`A border incident with ${the(g.incident.from)} waits for your answer.`, "actions"]);
   if (g.call) out.push([`${The(g.call.from)} has called you to its war against ${the(g.call.on)}.`, "actions"]);
-  if (g.unrest?.[me]) out.push([`${g.unrest[me].rising ? "A rising" : "Unrest"} at home, around ${g.unrest[me].who}.`, "realm"]);
+  if (g.unrest?.[me]) out.push([`${g.unrest[me].rising ? "A rising" : "Unrest"} at home, around ${inEra(voiceOf(g), g.unrest[me].who)}.`, "realm"]);
   if (g.event && cardOf(g.event.id)) out.push([`${fillCard(cardOf(g.event.id).title, g.event.x, x.geo(), g)}: ${Number.isInteger(g.event.pick) ? "answered; you can still change it" : "your answer is waited for"}.`, "actions"]);
   if (g.offers.length) out.push([`${g.offers.length === 1 ? "An offer waits" : `${g.offers.length} offers wait`} for your answer.`, "actions"]);
   return out;
@@ -45,9 +47,9 @@ function waiting(x) {
 
 /** The receipt as a list: a tick for what went your way, a cross for a refusal or a failed check, a dot for news. */
 function receiptList(entry, x) {
-  const g = x.g(), list = x.el("ul", undefined, "list");
+  const g = x.g(), list = x.el("ul", undefined, "list"), voice = voiceOf(g);
   const kind = (r) => (r.offer || r.press || r.call || r.incident ? "news" : !r.ok ? "no" : r.check?.band === "failed" ? "lost" : r.country === g.player && (r.check || r.fact) ? "yes" : "news");
-  list.append(...(entry.receipt || []).map((r) => { const k = kind(r), li = x.el("li", undefined, k); li.append(x.el("span", { yes: "✓", no: "✗", lost: "✗", news: "•" }[k], "mark"), x.el("span", `${words(r.text).replace(/[.!?]$/, "")}.`)); return li; }));
+  list.append(...(entry.receipt || []).map((r) => { const k = kind(r), li = x.el("li", undefined, k); li.append(x.el("span", { yes: "✓", no: "✗", lost: "✗", news: "•" }[k], "mark"), x.el("span", `${inEra(voice, words(r.text)).replace(/[.!?]$/, "")}.`)); return li; }));
   return list;
 }
 
@@ -65,8 +67,8 @@ export function gazetteView(box, entry, x) {
     if (f.year) { const yr = el("aside", undefined, "annal"); yr.append(el("h4", "The year in the chronicle"), el("p", f.year)); sheet.append(yr); }
   } else {
     const z = gazette(g, entry, x.geo());
-    sheet.append(head, el("h3", x.name(g.player)), el("p", z.home.join(" ")));
-    if (z.abroad.length) sheet.append(el("h3", "Abroad"), el("p", `${z.abroad.join(" ")}${z.more ? ` And ${z.more} lesser matter${z.more > 1 ? "s" : ""}, listed under Why.` : ""}`));
+    sheet.append(head, el("h3", x.name(g.player)), el("p", inEra(voiceOf(g), z.home.join(" "))));
+    if (z.abroad.length) sheet.append(el("h3", "Abroad"), el("p", `${inEra(voiceOf(g), z.abroad.join(" "))}${z.more ? ` And ${z.more} lesser matter${z.more > 1 ? "s" : ""}, listed under Why.` : ""}`));
   }
   box.append(sheet);
   if (latest) for (const [text, where] of waiting(x)) { const r = el("div", undefined, "press"); r.append(el("span", text), button(where === "realm" ? "Answer it" : "Answer", () => x.open(where))); box.append(r); }

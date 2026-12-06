@@ -78,15 +78,15 @@ test("cadence: the owed card, a follow-up's month and a card's month survive a s
   assert.equal(kept.follow.due, 24290);
   assert.deepEqual(kept.cards, [["harvest", 3, 24288], ["flood", 2]]);
   assert.equal(keepEvents({ owed: 7 }, known, isProvince).owed, undefined, "only one card may be owed");
-  // a card kept with no month rests fifteen turns, as it did: every card drawn at turn 1 still rests at turn 5
+  // a card kept with no month rests as many turns as a card with one rests months: every card drawn at turn 1 still rests at turn 5
   const g = game("cadence-old"), G = geoOf(g);
   g.turn = 5; g.date = "2027-01-15"; g.cards = DECK.filter((c) => !c.only).map((c) => [c.id, 1]);
   assert.equal(drawCard(g, G, "2027-02-15"), null);
-  // with months, the same cards drawn sixteen months ago have rested
-  g.cards = DECK.filter((c) => !c.only).map((c) => [c.id, 1, monthOf("2025-10-01")]);
+  // with months, the same cards drawn three years and four months ago have rested (fifteen months before the beta-2 review)
+  g.cards = DECK.filter((c) => !c.only).map((c) => [c.id, 1, monthOf("2023-10-01")]);
   let any = false;
   for (let i = 0; i < 10 && !any; i++) { g.seed = `cadence-old-${i}`; any = !!drawCard(g, G, "2027-02-15"); }
-  assert.ok(any, "a card rested fifteen months may come again");
+  assert.ok(any, "a card rested three years may come again");
 });
 
 test("cadence: a follow-up's delay reads in months", () => {

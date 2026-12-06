@@ -34,13 +34,13 @@ const setCard = (g, id, x = {}) => { g.turn = Math.max(g.turn, 2); const names =
 const BARE = /^(lend|refuse|decline|grant|host|forbid|negotiate|build|pass|abolish|halve|keep|store|sell|shelve|ignore|stand firm|make do|move on|strike first|do nothing)\b(?: (it|them|him|her|one|politely|firmly))?$/i;
 
 test("rules version 9, and a game saved under 8 opens, is told what changed, and plays on", () => {
-  assert.equal(RULES, 14);
+  assert.equal(RULES, 15);
   assert.match(convertNote({ rules: 8 }), /^This game was saved under rules version 8\. It has been brought up to date: its past turns keep the results they had\. .*quoted in full words.*worked or backfired.*three orders.*treasurer.*sent abroad\.$/);
   const g = council(game("gap-old8")); for (let i = 0; i < 4; i++) { if (g.event) answerCard(g, choicesOf(g, geoOf(g))[0].k); turn(g); }
   const old = JSON.parse(JSON.stringify(g)); old.rules = 8;
   for (const t of old.log) for (const r of t.receipt) if (r.event) { delete r.event.was; delete r.event.fx; } // version 8 kept neither
   const back = save(old);
-  assert.equal(back.rules, 14);
+  assert.equal(back.rules, 15);
   for (let i = 0; i < 4; i++) { const e = turn(back); frontPage(back, e, geoOf(back)); } // an old answer is never judged, and nothing breaks
   assert.ok(back.log.slice(-4).every((t) => !t.after || t.after.turn > 4));
 });

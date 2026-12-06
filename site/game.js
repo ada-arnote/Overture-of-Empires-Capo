@@ -86,12 +86,8 @@ import { comeNote, comeRow, countWords, holdWhileHidden, needsAnswer, openCount,
 import { callAnswer as rulesCall } from "../src/story/allies.js";
 // sheets hook (capo-improve.md 1.2 and 2.6, rulings 180 and 183 (2)): the war sheet, the peace table, the AI desk's estimate and recording switch
 import { POSTURES, answerLine, canTake, peaceTable, rules13From, warSheet as warSheetOf, weightLine } from "./caposheets.js";
-import { cardOf as eventCardOf, fillCard } from "../src/story/events.js";
-import { voiceOf } from "../src/story/voice.js";
-// cards lane hooks (p118-capocards): examplesFor (voice.js) and seenIn (events.js) arrive with that branch. Until it is merged
-// they are left undefined here and every call is guarded; AT MERGE delete this line and add examplesFor to the voice.js import
-// above and seenIn to the events.js import (tools/bundle.mjs takes no namespace import, and a missing named one would not load)
-const examplesFor = undefined, seenIn = undefined;
+import { cardOf as eventCardOf, fillCard, seenIn } from "../src/story/events.js";
+import { examplesFor, voiceOf } from "../src/story/voice.js";
 // branches hook: a restore point each turn, go back, and the branches kept (src/story/branches.js); no AI is called
 import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, rename, switchTo } from "../src/story/branches.js";
 // growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): works, forts and Build on the province card, the country card, the rank and

@@ -25,14 +25,14 @@ const read = (g, lines, to = "2027-03-01") => readWorldReply([`TURN: ${turnCode(
 const pact = (g) => { g.pacts = [{ kind: "peace", a: "CHL", b: "PER", since: "2026-12-01" }]; settlePromises(g, [], g.date, geoOf(g)); return g; };
 
 test("story rules 11, and a game saved under 10 opens, is told what changed, and keeps its dead as dead", () => {
-  assert.equal(RULES, 14);
+  assert.equal(RULES, 15);
   assert.match(convertNote({ rules: 10 }), /^This game was saved under rules version 10\. .*dead and retired stay so.*promises.*Left out\.$/);
-  assert.equal(convertNote({ rules: 14 }), "");
+  assert.equal(convertNote({ rules: 15 }), "");
   const g = newWorldGame("PER", "nation", "old-ten");
   g.rules = 10; g.people = [{ name: "Ana Ruiz", role: "the late treasurer", country: "PER", line: "died in 2027, aged 71", first: 1, seen: 1 }, { name: "Luis Paz", role: "former marshal", country: "PER", line: "", first: 1, seen: 1 }, { name: "Eva Lima", role: "envoy", country: "PER", line: "", first: 1, seen: 1 }];
   const s = save(g);
   assert.deepEqual(s.people.map((p) => p.status), ["dead", "retired", undefined], "a death told only in the role is read once into a status");
-  assert.equal(s.rules, 14);
+  assert.equal(s.rules, 15);
 });
 
 test("gap 1 and 3: a death is a status, and a later PERSON line cannot change the role back", () => {

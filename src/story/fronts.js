@@ -19,7 +19,8 @@
 import { strengthOf, mightOf } from "./war.js";
 // story rules 14 (ruling 182.4): a tempered country's generals lean to its temper's posture (tempers.js postureFor)
 import { TEMPERS, postureFor } from "./tempers.js";
-import { temperOf } from "./growth.js";
+import { aimOf, temperOf } from "./growth.js";
+import { monthsApart } from "./relations.js";
 
 export const POSTURES = { hold: 1, press: 2, main: 3 };
 // bonus: +5 a point of weight over the defender's. Slower fronts (owner, "Slower fronts", amending ruling 180): press
@@ -27,10 +28,28 @@ export const POSTURES = { hold: 1, press: 2, main: 3 };
 // Owner, "All three": the generals press only with a weight lead of 3 or more (edge), or the enemy on their own land,
 // and make it their main effort only with a lead of 4 or more (main, kept one above); and a front on press where the
 // enemy stands on its own country's land pushes every month, on its own soil.
-export const FRONT = { bonus: 5, edge: 3, main: 4, rest: 1 };
+// Story rules 15 (ruling 185, "Rivals with a reason act"): reason, the months apart a rival's front with a clear reason
+// pushes when its weight alone would only hold.
+export const FRONT = { bonus: 5, edge: 3, main: 4, rest: 1, reason: 3 };
 export const EVERY = { press: 2, main: 1 };
 /** How many months apart a front pushes on its posture: 2 on press, 1 on main effort or on press on its own soil, 0 when it does not push. */
 export const everyOf = (k, home = false) => (k === "press" && home ? 1 : EVERY[k] || 0);
+const CAUSE_MONTHS = 60; // a cause kept by the rules lasts five years (state.js)
+/**
+ * Story rules 15 (ruling 185): the clear reason `c` has to press its front against `foe`, in a few words, or "". In
+ * order: a claim (the foe holds land `c` claims), a cause the rules keep (a demand refused, land taken, a treaty ended:
+ * state.js g.cause, five years), a grudge (the foe declared this war on it), or its aim (A greater country). Land that
+ * was its own already presses by the generals' rule. Never for the player's country: its generals keep rules 13's bar.
+ */
+export function reasonFor(g, geo, c, foe) {
+  if (!c || (c === g.player && g.mode !== "citizen")) return "";
+  const claim = (geo.claimed?.() || []).filter(([id, who]) => who === c && holderOf(g, geo, id) === foe).map(([id]) => id).sort()[0];
+  if (claim) return `it claims ${geo.place(claim)?.name || claim}`;
+  const kept = g.cause?.[`${c}>${foe}`];
+  if (kept && monthsApart(kept[1], g.date) < CAUSE_MONTHS) return kept[0];
+  if (warOf(g, c, foe)?.by === foe) return `${geo.name(foe)} declared war on it`;
+  return aimOf(g, c) === "grow" ? "its aim, a greater country" : "";
+}
 const SAY = { hold: "hold", press: "press", main: "main effort", thin: "thin" };
 export const postureWord = (k) => SAY[k] || "the generals' choice";
 const pair = (a, b) => [a, b].sort().join("|");
@@ -130,11 +149,20 @@ export function placeWeight(g, geo, c, { main = "" } = {}) {
     if (put.get(f.foe) !== "hold" || !presses(f)) continue;
     if (mains(f) && left >= 2) { put.set(f.foe, "main"); left -= 2; } else if (left >= 1) { put.set(f.foe, "press"); left -= 1; }
   }
+  // story rules 15 (ruling 185): a rival with a clear reason presses a front its weight alone would only hold, pushing
+  // every third month (FRONT.reason), while weight lasts, whatever its temper: the reason, not the temper, moves it
+  const reasons = new Map();
+  for (const f of gen) {
+    if (put.get(f.foe) !== "hold" || presses(f) || left < 1) continue;
+    const why = reasonFor(g, geo, c, f.foe);
+    if (!why) continue;
+    reasons.set(f.foe, why); put.set(f.foe, "press"); left -= 1;
+  }
   const fronts = list.map((f) => {
-    const posture = put.get(f.foe), why = f.set ? (posture === f.set ? "as you set it" : `set to ${postureWord(f.set)}, but only ${postureWord(posture)} fits in the weight left`)
-      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (presses(f) ? "held: no weight left to press" : lean(f) === "hold" ? `held: ${TEMPERS[temper].words}, it holds unless the enemy stands on its own land` : `held: ${f.lead < 0 ? `${-f.lead} less weight` : f.lead === 0 ? "no more weight" : `only ${f.lead} more weight`} than the enemy, and ${lean(f) === "main" ? FRONT.edge - 1 : FRONT.edge} more is needed to press`) : f.lost ? "pressed: the enemy stands on its own land" : posture === "main" ? `main effort: ${f.lead} more weight than the enemy` : `pressed: ${f.lead} more weight than the enemy`;
+    const posture = put.get(f.foe), reason = reasons.get(f.foe) || "", why = f.set ? (posture === f.set ? "as you set it" : `set to ${postureWord(f.set)}, but only ${postureWord(posture)} fits in the weight left`)
+      : posture === "thin" ? "no weight left to hold it" : posture === "hold" ? (presses(f) ? "held: no weight left to press" : lean(f) === "hold" ? `held: ${TEMPERS[temper].words}, it holds unless the enemy stands on its own land` : `held: ${f.lead < 0 ? `${-f.lead} less weight` : f.lead === 0 ? "no more weight" : `only ${f.lead} more weight`} than the enemy, and ${lean(f) === "main" ? FRONT.edge - 1 : FRONT.edge} more is needed to press`) : reason ? `pressed every third month with a reason, ${reason}, though ${f.lead >= FRONT.edge ? "its weight alone would hold" : f.lead > 0 ? `only ${f.lead} more weight than the enemy` : f.lead === 0 ? "no more weight than the enemy" : `${-f.lead} less weight than the enemy`}` : f.lost ? "pressed: the enemy stands on its own land" : posture === "main" ? `main effort: ${f.lead} more weight than the enemy` : `pressed: ${f.lead} more weight than the enemy`;
     const tw = lean(f) && posture !== "thin" ? `; ${TEMPERS[temper].words}, ${TEMPERS[temper].why}` : "";
-    return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", every: everyOf(posture, f.lost), home: f.lost && posture === "press", next: warOf(g, c, f.foe)?.next?.[c] || "", why: f.set ? why : `${why}${tw}`, ...(lean(f) && !f.set ? { temper } : {}) };
+    return { foe: f.foe, way: f.way, posture, weight: POSTURES[posture] || 0, set: f.set ? "you" : "generals", pushes: posture === "press" || posture === "main", every: reason ? FRONT.reason : everyOf(posture, f.lost), ...(reason ? { reason } : {}), home: f.lost && posture === "press", next: warOf(g, c, f.foe)?.next?.[c] || "", why: f.set ? why : `${why}${tw}`, ...(lean(f) && !f.set ? { temper } : {}) };
   });
   return { weight, used: weight - left, fronts };
 }
@@ -150,4 +178,4 @@ export function pushBonus(g, geo, c, foe, opts = {}) {
 }
 
 /** One line on a front, for the prompt and the war sheet: "against Russia, main effort (weight 3 of 4), pushes every month, next 2027-04-01". */
-export const frontLine = (f, total, name) => `against ${name(f.foe)}, ${postureWord(f.posture)} (weight ${f.weight} of ${total}${f.set === "you" ? ", as set" : ", by the generals"})${f.pushes ? `, ${f.home ? "on its own soil, it pushes every month" : `pushes ${f.every === 2 ? "every second month" : "every month"}`}${f.next ? `, next ${f.next}` : ""}` : ""}${f.way === "land" ? "" : f.way === "strait" ? ", across a narrow sea" : ", by open sea"}`;
+export const frontLine = (f, total, name) => `against ${name(f.foe)}, ${postureWord(f.posture)} (weight ${f.weight} of ${total}${f.set === "you" ? ", as set" : ", by the generals"})${f.pushes ? `, ${f.home ? "on its own soil, it pushes every month" : f.reason ? `pushes every third month, with a reason: ${f.reason}` : `pushes ${f.every === 2 ? "every second month" : "every month"}`}${f.next ? `, next ${f.next}` : ""}` : ""}${f.way === "land" ? "" : f.way === "strait" ? ", across a narrow sea" : ", by open sea"}`;

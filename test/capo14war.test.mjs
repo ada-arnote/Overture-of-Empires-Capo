@@ -32,10 +32,10 @@ const grown = (g, geo, tempers = {}) => { startGrowth(g, geo); g.tempers = tempe
 const war = (a, b, by = a) => ({ pair: [a, b].sort().join("|"), since: "2026-12-01", by });
 
 test("story rules 14: the version, a sixth part in a check, and a game saved under 13 is told what changed", () => {
-  assert.equal(RULES, 14);
+  assert.equal(RULES, 15);
   assert.equal(MOST_PARTS, 6);
-  assert.match(convertNote({ rules: 13 }), /^This game was saved under story rules 13\. .*works and forts.*a temper and an aim.*every treasury from its word\.$/);
-  assert.equal(convertNote({ rules: 14 }), "");
+  assert.match(convertNote({ rules: 13 }), /^This game was saved under story rules 13\. .*works and forts.*a temper and an aim.*every treasury from its word\. From now on a country at war with a clear reason/);
+  assert.equal(convertNote({ rules: 15 }), "");
 });
 
 test("growth is made where missing: every province's works, a ledger a country, tempers never for the player", () => {
@@ -173,7 +173,7 @@ test("saves keep growth, tempers, BUILD orders and the year's record, and drop w
   g.dev["XXX-1"] = { works: 1, forts: 0 };
   const isProvince = (id) => !!P[id], isCountry = (c) => !!NAMES[c];
   const s = checkSave(JSON.parse(JSON.stringify(g)), isProvince, isCountry);
-  assert.equal(s.rules, 14);
+  assert.equal(s.rules, 15);
   assert.deepEqual(s.tempers, { BRA: ["revanchist", "restore"] });
   assert.equal(s.dev["XXX-1"], undefined);
   assert.deepEqual(s.ledgers.PER, g.ledgers.PER);

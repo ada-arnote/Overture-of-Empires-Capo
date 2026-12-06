@@ -31,13 +31,13 @@ const mv = (country, verb, target, detail = "", action = 0) => ({ action, countr
 const quiet = (g, months = 1) => ({ rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: plusMonths(g.date, months) });
 
 test("story rules 12: the version, and a game saved under 11 is told what changed", () => {
-  assert.equal(RULES, 14);
+  assert.equal(RULES, 15);
   assert.match(convertNote({ rules: 11 }), /^This game was saved under story rules 11\. It has been brought up to date: its past turns keep the results they had\. From now on a partner called to a war answers by a sum/);
-  assert.equal(convertNote({ rules: 14 }), "");
+  assert.equal(convertNote({ rules: 15 }), "");
   const old = { ...game("old-11"), rules: 11, log: [{ turn: 1, from: "2026-12-01", to: "2027-01-01", receipt: [] }], turn: 2, date: "2027-01-01", calls: { "PER>BRA>CHL": "2027-01-01", "PER>ZZZ>CHL": "2027-01-01", junk: 1 } };
   delete old.opened;
   const s = checkSave(JSON.parse(JSON.stringify(old)), (id) => !!P[id], (c) => !!NAMES[c]);
-  assert.deepEqual([s.rules, s.opened], [14, "2026-12-01"], "the day it began is read from its first turn");
+  assert.deepEqual([s.rules, s.opened], [15, "2026-12-01"], "the day it began is read from its first turn");
   assert.deepEqual(keepPressure(old, (c) => !!NAMES[c], (id) => !!P[id]).calls, { "PER>BRA>CHL": "2027-01-01" }, "calls off the map are dropped");
 });
 
@@ -164,7 +164,7 @@ test("the rivals draw once a calendar month: a week's turn rarely, six months' s
   // weekly: four weeks, at most one month's moves
   const w = game("months-3", { wars: [{ pair: "BOL|CHL", since: "2026-12-01", by: "CHL" }] });
   let weekly = 0; for (let i = 0; i < 4; i++) weekly += closeTurn(w, { ...quiet(w), stop: stopOf(w.date, 7 / 30.44) }, geoOf(w, { ...MIGHT, CHL: 9, BOL: 3 }), []).receipt.filter((x) => x.verb === "ATTACK").length;
-  assert.ok(weekly <= 1, `${weekly} pushes in four weekly turns`);
+  assert.ok(weekly <= 2, `${weekly} pushes in four weekly turns`); // one month's: a push on each side at most (Bolivia, declared on, presses with a reason: story rules 15)
   // the tie-break: its own lost land first, then a draw from the seed, never the first on the map
   const t = game("tie-1", { wars: [{ pair: "CHL|PER", since: "2026-12-01", by: "CHL" }], owners: { "CHL-1": "PER" } }), T = geoOf(t, { ...MIGHT, CHL: 9 });
   assert.equal(bestAttack(t, T, "CHL", "PER").id, "CHL-1", "Chile wins back its own first");

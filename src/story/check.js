@@ -54,7 +54,12 @@ export const BANDS = ["clean", "costly", "failed"];
 // and an aim that move their wars, fronts, terms, treaties, calls and projects, each named on the receipt; an ambition is
 // held for a time; a yearly standing, an age, and a government that falls (develop.js, tempers.js, score.js, growth.js,
 // state.js, worldrules.js, war.js, rivals.js, fronts.js, terms.js, allies.js, relations.js, pressure.js).
-export const RULES = 14;
+// 15: rivals with a reason act (ruling 185): a rival at war with a clear reason (a claim, a cause the rules keep, a war
+// declared on it, or the aim A greater country) presses that front every third month without the weight lead of 3, the
+// reason on the receipt and the war sheet; a country given a cause for war sometimes declares, the cause on the receipt;
+// and a tribute set at a peace runs the five years the peace says, in the pact itself (fronts.js, rivals.js,
+// worldrules.js, terms.js, pacts.js, promises.js).
+export const RULES = 15;
 
 /** A roll's name: the same name always draws the same number in the same game. */
 export const drawKey = ({ turn, mission, checkpoint = "main", person = "-" }) => `${turn}:${mission}:${checkpoint}:${person}`;
