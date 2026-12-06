@@ -4,8 +4,8 @@
   {
    "id": "hxh",
    "title": "Hunter x Hunter",
-   "preset": "lLhGFMwirDTLfkotnOhP",
-   "author": "dFLeB4lQwiTO6gYXpy66j2358fm1",
+   "preset": "Hunter x Hunter",
+   "author": "licensed fan map (author not named, by the licence)",
    "provinces": 145,
    "countries": 74,
    "url": "maps/worlds/hxh/world.json"
@@ -13,9 +13,10 @@
   {
    "id": "naruto",
    "title": "Naruto World",
-   "preset": "Licensed fan map",
+   "preset": "Naruto World",
+   "author": "licensed fan map (author not named, by the licence)",
    "provinces": 455,
-   "countries": 455,
+   "countries": 453,
    "url": "maps/worlds/naruto/world.json"
   }
  ]

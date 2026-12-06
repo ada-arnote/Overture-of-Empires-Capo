@@ -10,11 +10,11 @@
 // It lists the world in maps/worlds/index.json and gives each file its row in CREDITS.csv. The sources, and what is read
 // out of them, are kept outside the repository, in --raw (by default ../3d-sources/fanworlds/<id>/).
 //   node tools/fanworld.mjs <id> --pax <capture.json> [--seed s]
-//   node tools/fanworld.mjs <id> --geojson <file> [--lonlat] --title "<preset title>" --author "<author>"
+//   node tools/fanworld.mjs <id> --geojson <file> [--lonlat] --title "<preset title>"
 //   node tools/fanworld.mjs <id> --painted <image> --hints <hints.json>
 // Options: --names <file> (the world's own names over the source's: tools/fanworld-names/), --redraw <cells> (move every
 // line by smooth noise, so no outline of the source ships: ruling 188 (5)), --seed <text>, --raw <folder>.
-// A painted map's hints: { title, author, preset, crop: [x0, y0, x1, y1], mask: [[x0, y0, x1, y1], ...] (legends, titles),
+// A painted map's hints: { title, preset, crop: [x0, y0, x1, y1], mask: [[x0, y0, x1, y1], ...] (legends, titles),
 // names: [[x, y, "name"], ...] (a point inside each named region, in the image's pixels), countries: { "name": ["region", ...] },
 // places: [[x, y, "name"], ...] }. Needs Python with NumPy, SciPy and Pillow for the pictures.
 import { execFileSync } from "node:child_process";
@@ -26,6 +26,8 @@ import { fanWorld } from "../src/map/fanworld.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DATE = new Date().toISOString().slice(0, 10);
+/** How every fan map's maker is named: the owner's licences forbid naming the authors, so no name, user id or link is kept. */
+export const LICENSED = "licensed fan map (author not named, by the licence)";
 
 /** The command line: { id, flags }. */
 function args(argv) {
@@ -39,9 +41,7 @@ export function fromPax(cap) {
   const docs = cap.documents || {}, key = (re) => Object.keys(docs).find((k) => re.test(k));
   const base = docs[key(/^simplePresets\/[^/]+$/)] || {}, ver = docs[key(/^simplePresets\/[^/]+\/versions\/[^/]+$/)] || {}, round = docs[key(/\/rounds\/0$/)] || {}, geo = docs[key(/^map-geometry\//)];
   if (!geo?.geometry) throw new Error("This capture has no map-geometry document: the regions' shapes are not in it.");
-  const title = (base.title || ver.title || "").replace(/^Copy of /, ""), from = base.copiedFrom?.presetUID || cap.presetUID || "";
-  // the original preset's author: the owner of its map files, where the capture is a copy
-  const author = (cap.geometrySource || "").match(/map-geometry\/([A-Za-z0-9]+)\//)?.[1] || round.authorUID || base.authorUID || "unknown";
+  const title = (base.title || ver.title || "").replace(/^Copy of /, "");
   const owner = new Map(), colours = {};
   for (const [name, c] of Object.entries(round.countryDescriptions || {})) { for (const r of c.regionsOwned || []) owner.set(String(r), name.trim()); if (c.color) colours[name.trim()] = c.color; }
   const regions = Object.keys(geo.geometry).sort((a, b) => Number(a) - Number(b) || (a < b ? -1 : 1)).map((k) => {
@@ -51,7 +51,7 @@ export function fromPax(cap) {
     return { key: k, name: (info.name || `Region ${k}`).trim(), country: water ? "" : owner.get(k) || "", water, polys, tags: [...(info.tags || []), g.type === "Mountain" ? "mountain" : ""].filter(Boolean), mid: mid?.coordinates };
   });
   const places = Object.values(round.mapFeatures || {}).filter((f) => f.type === "coordinate" && f.location && f.name && !(f.tags || []).includes("battalion")).map((f) => ({ name: f.name.trim(), at: [f.location.longitude, f.location.latitude] }));
-  return { title, preset: from, author, geo: true, regions, colours, places, credit: `Fan map from the Pax Historia preset ${title} (${from}), author UID ${author}. Fair-use fan content for the beta (ruling 33 as amended).` };
+  return { title, preset: title, author: LICENSED, geo: true, regions, colours, places, credit: `Fan map from the Pax Historia preset ${title}: ${LICENSED}. Fair-use fan content for the beta (ruling 33 as amended).` };
 }
 
 /** GeoJSON: each feature a region, properties.name and properties.country (or nation, owner); water: properties.water. */
@@ -62,7 +62,7 @@ export function fromGeoJson(gj, o) {
   });
   // a flat map's y runs down the page; GeoJSON's runs up
   if (!o.lonlat) for (const r of regions) r.polys = r.polys.map((poly) => poly.map((ring) => ring.map(([x, y]) => [x, -y])));
-  return { title: o.title || "Fan map", preset: o.preset || "", author: o.author || "unknown", geo: !!o.lonlat, regions, colours: {}, credit: `Fan map from the Pax Historia preset ${o.title}, author ${o.author || "unknown"}. Fair-use fan content for the beta (ruling 33 as amended).` };
+  return { title: o.title || "Fan map", preset: o.preset || "", author: LICENSED, geo: !!o.lonlat, regions, colours: {}, credit: `Fan map from the Pax Historia preset ${o.title}: ${LICENSED}. Fair-use fan content for the beta (ruling 33 as amended).` };
 }
 
 /** A painted map, read into cells by tools/fanworld.py segment: its regions named from the hints. */
@@ -79,10 +79,10 @@ export function fromPainted(seg, hints) {
   let unnamed = 0;
   const regions = seg.regions.map((r, k) => ({ key: String(k), name: names[k] || `Unnamed land ${++unnamed}`, country: country.get(names[k]) || "", water: false, tags: r.tags || [], polys: [] }));
   return {
-    title: hints.title, preset: hints.preset || "", author: hints.author || "unknown", geo: false, regions, colours: {},
+    title: hints.title, preset: hints.preset || hints.title, author: LICENSED, geo: false, regions, colours: {},
     places: (hints.places || []).map(([x, y, name]) => ({ name, at: cell([x, y]).map((v) => v + 0.5) })),
     grid: { W, H, of, rough: Uint8Array.from(seg.rough) },
-    credit: hints.credit || `Fan map: ${hints.title}, by ${hints.author}. Fair-use fan content for the beta (ruling 33 as amended).`,
+    credit: `Fan map: ${hints.title}, ${LICENSED}. Fair-use fan content for the beta (ruling 33 as amended).`,
   };
 }
 
@@ -106,8 +106,7 @@ export function rename(src, names) {
 function credit(id, src, files) {
   const at = path.join(ROOT, "CREDITS.csv"), text = readFileSync(at, "utf8"), nl = text.includes("\r\n") ? "\r\n" : "\n";
   const q = (s) => (/[",]/.test(s) ? `"${String(s).replace(/"/g, '""')}"` : String(s));
-  const maker = `${src.author === "unknown" ? "author unknown" : /^[A-Za-z0-9]{20,}$/.test(src.author) ? `Pax Historia author UID ${src.author}` : src.author} (fan map)`;
-  const from = `fan map from the Pax Historia preset ${src.title}${src.preset ? ` (${src.preset})` : ""}, author as recorded: ${maker.replace(/ \(fan map\)$/, "")}`;
+  const maker = LICENSED, from = `fan map from the Pax Historia preset ${src.title}, ${LICENSED}`;
   const what = {
     "world.json": [`The provinces of the ${src.title} fan world`, "regions laid on a grid of cells and traced into provinces, countries, neighbours and narrow seas by tools/fanworld.mjs"],
     "cities.json": [`Towns of the ${src.title} fan world`, "each province's chief town at its best site, named after it, and the map's own named places, by tools/fanworld.mjs"],
@@ -125,7 +124,7 @@ function credit(id, src, files) {
 /** maps/worlds/index.json: every fan world, by id, with its title and size. */
 function list(id, src, world) {
   const at = path.join(ROOT, "maps", "worlds", "index.json"), old = existsSync(at) ? JSON.parse(readFileSync(at, "utf8")) : { worlds: [] };
-  const entry = { id, title: src.title, preset: src.preset, author: src.author, provinces: world.provinces.length, countries: Object.keys(world.countries).length, url: `maps/worlds/${id}/world.json` };
+  const entry = { id, title: src.title, preset: src.preset, author: LICENSED, provinces: world.provinces.length, countries: Object.keys(world.countries).length, url: `maps/worlds/${id}/world.json` };
   const worlds = [...old.worlds.filter((w) => w.id !== id), entry].sort((a, b) => (a.id < b.id ? -1 : 1));
   writeFileSync(at, JSON.stringify({ about: "Fan worlds for the beta (ruling 33 as amended, ruling 188): made by tools/fanworld.mjs from fan maps, credited in CREDITS.csv", worlds }, null, 1) + "\n");
 }
@@ -140,14 +139,14 @@ function python(...a) {
 async function main() {
   const { id, flags } = args(process.argv.slice(2));
   if (!id || !/^[a-z0-9-]{2,24}$/.test(id) || !(flags.pax || flags.geojson || flags.painted)) {
-    console.log("node tools/fanworld.mjs <id> --pax <capture.json> | --geojson <file> [--lonlat] --title T --author A | --painted <image> --hints <hints.json>  [--seed s] [--raw dir]");
+    console.log("node tools/fanworld.mjs <id> --pax <capture.json> | --geojson <file> [--lonlat] --title T | --painted <image> --hints <hints.json>  [--seed s] [--raw dir]");
     process.exit(1);
   }
   const raw = path.resolve(flags.raw || path.join(ROOT, "..", "..", "3d-sources", "fanworlds", id)), out = path.join(ROOT, "maps", "worlds", id);
   mkdirSync(raw, { recursive: true }); mkdirSync(out, { recursive: true });
   let src;
   if (flags.pax) src = fromPax(JSON.parse(readFileSync(flags.pax, "utf8")));
-  else if (flags.geojson) src = fromGeoJson(JSON.parse(readFileSync(flags.geojson, "utf8")), { lonlat: !!flags.lonlat, title: flags.title, author: flags.author, preset: flags.preset });
+  else if (flags.geojson) src = fromGeoJson(JSON.parse(readFileSync(flags.geojson, "utf8")), { lonlat: !!flags.lonlat, title: flags.title, preset: flags.preset });
   else {
     const hints = JSON.parse(readFileSync(flags.hints, "utf8"));
     python("segment", path.resolve(flags.painted), path.resolve(flags.hints), raw, String(flags.cells || 1024));
