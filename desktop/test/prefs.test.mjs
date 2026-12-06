@@ -7,8 +7,8 @@ import { mkdtemp, readdir, readFile, rm, utimes, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { LOOKS, LAYOUTS as PAGE_LAYOUTS } from "../../site/looks.js";
-import { checkLook, checkMyLooks, checkPlays, createPrefs, MAX, DEFAULT_GROUND, LAYOUTS, LOOK_GROUNDS, MAX_BYTES, NAMES, TOKENS, readLook, windowGround } from "../prefs.js";
+import { ICON_SETS, LOOKS, LAYOUTS as PAGE_LAYOUTS } from "../../site/looks.js";
+import { checkLook, checkMyLooks, checkPlays, createPrefs, ICONS, MAX, DEFAULT_GROUND, LAYOUTS, LOOK_GROUNDS, MAX_BYTES, NAMES, TOKENS, readLook, windowGround } from "../prefs.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -25,7 +25,7 @@ const look = (o = {}) => ({
   ...o,
 });
 // The same record as the shell keeps it: always version 2, a version 1 record read with the new fields' defaults.
-const up = (r) => { const { tokens, ...rest } = r; return { ...rest, version: 2, density: "cozy", radius: "look", scale: 100, panel: "show", tokens }; };
+const up = (r) => { const { tokens, ...rest } = r; return { ...rest, version: 2, density: "cozy", radius: "look", scale: 100, panel: "show", icons: "emblem", tokens }; };
 const v2 = (o = {}) => ({ ...up(look()), ...o });
 
 test("the allow-list holds look, mylooks, plays and session only; anything else is refused", async (t) => {
@@ -237,7 +237,7 @@ test("a version 1 record reads as version 2 with the defaults; version 2 keeps i
   assert.deepEqual(checkLook(mine), mine);
   for (const scale of [100, 110, 125, 150]) assert.equal(checkLook(v2({ scale })).scale, scale);
   for (const radius of ["look", "square", "slight", "soft", "round"]) assert.equal(checkLook(v2({ radius })).radius, radius);
-  assert.deepEqual(Object.keys(checkLook(look())), ["format", "version", "name", "base", "layout", "ground", "highContrast", "motion", "density", "radius", "scale", "panel", "tokens"]);
+  assert.deepEqual(Object.keys(checkLook(look())), ["format", "version", "name", "base", "layout", "ground", "highContrast", "motion", "density", "radius", "scale", "panel", "icons", "tokens"]);
   const { prefs } = await fresh(t);
   await writeFile(path.join(await (async () => { await prefs.set("plays", { format: "overture-plays", version: 1, plays: [] }); return prefs.dir; })(), "look.json"), JSON.stringify(look()));
   assert.deepEqual(await prefs.get("look"), up(look()), "an older app's record is read, not lost");
@@ -292,4 +292,16 @@ test("My themes: three slots at most, each a whole look checked alone; a bad slo
   await assert.rejects(prefs.set("mylooks", mine([look({ padding: "x".repeat(17 * 1024) })])), /16 KB/);
   assert.equal(MAX.mylooks, 16 * 1024);
   assert.deepEqual(checkMyLooks(mine([v2({ layout: "orbit" })]), { mendWords: true }).slots[0].layout, "hall");
+});
+
+test("the game icons choice is kept across a restart; a record without it reads as emblems (beta-3 review, launcher 1)", async (t) => {
+  assert.deepEqual(ICONS, ICON_SETS, "the shell takes every icon set the page ships");
+  const { root, prefs } = await fresh(t);
+  const r = await prefs.set("look", v2({ icons: "line" }));
+  assert.equal(r.data.icons, "line");
+  assert.equal((await createPrefs(root).get("look")).icons, "line", "read again by a new shell, as after a restart");
+  assert.equal(checkLook(v2()).icons, "emblem", "a version 2 record from before the icons were kept reads with the default");
+  assert.equal(checkLook(look()).icons, "emblem");
+  assert.throws(() => checkLook(v2({ icons: "sketch" })), /icons must be one of emblem, line/);
+  assert.equal(readLook(v2({ icons: "sketch" })).icons, "emblem", "on reading, a wrong word takes its default");
 });

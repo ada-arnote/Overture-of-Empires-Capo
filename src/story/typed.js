@@ -196,6 +196,9 @@ function orderMatch(g, geo, text) {
     const c = country || (foes.length === 1 ? foes[0] : "");
     if (!c) return { why: foes.length ? "name the country to make peace with" : "you are at war with no one" };
     if (!atWar(g, me, c)) return { why: `you are not at war with ${name(c)}` };
+    // beta-3 review (Capo 1): with their offer open, words for peace are a white peace of the player's own, answered by its
+    // sum; taking the offer is its own answer ("accept the offer", or Accept under Actions)
+    if ((g.offers || []).some((o) => o.from === c && o.kind === "peace")) return { order: { text: `Propose a white peace to ${name(c)} (${c}).`, verb: "PEACE", target: c, detail: "white" }, note: `a white peace of your own, answered by its sum in place of ${name(c)}'s offer; to take the offer, accept it under Actions` };
     return { order: { text: `Propose peace to ${name(c)} (${c}).`, verb: "PEACE", target: c, detail: "" } };
   }
   if (/\b(non-?aggression|pact|promise not to (attack|fight)|never to (attack|fight))\b/.test(low) && !/\b(trade|defen[cs]\w*|security|military|mutual)\b/.test(low)) {
@@ -430,6 +433,13 @@ function takeOne(g, geo, text) {
   }
   return r;
 }
+
+/**
+ * The actions the rules carry with no AI: orders by card or by typed words, missions, plans, an open crisis, the
+ * policy and a typed build order. Any other action in the player's words waits for a turn told by an AI (site/game.js
+ * rulesOnly). Beta-3 review (Capo 2): the build was missing, so "Build works in Masovia" was understood and then kept.
+ */
+export const byRules = (g) => new Set([...(g.orders || []), ...(g.sends || []), ...(g.plans || []), g.crisis, g.policy, g.build].filter(Boolean).map((x) => x.text));
 
 /** The end of a turn: the policy set this turn is carried out, if its action still stands. Returns receipt lines with gauge pushes. */
 export function settlePolicy(g, to, geo, actions = []) {

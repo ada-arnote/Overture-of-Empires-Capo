@@ -22,7 +22,7 @@ import { monthsApart, relate } from "./relations.js";
 // the war's clock lives in weary.js, so terms.js can read it without a loop of imports (tools/bundle.mjs needs none)
 import { WAR, endWar, weariness } from "./weary.js";
 export { WAR, endWar, weariness } from "./weary.js";
-import { forcedPeace, makePeace, priceOf, termsWords, temperTerms, warScore } from "./terms.js";
+import { forcedPeace, leaveJoined, makePeace, priceOf, termsWords, temperTerms, warScore } from "./terms.js";
 // story rules 14 (ruling 182.3): an army raised and works grown lift strength above the table, by 2 at most
 import { mightParts, mightRoom } from "./develop.js";
 import { worksNow } from "./growth.js";
@@ -140,8 +140,11 @@ export function truceUntil(g, a, b) {
  */
 export function settleWars(g, to, name, geo = GEO.get(g)) {
   const lines = [], rose = new Set(), me = g.mode === "citizen" ? "" : g.player, G = geo ? { ...geo, name } : { name, owner: (id) => g.owners?.[id] || "", place: () => null };
-  const peace = (a, b, opts) => { const p = makePeace(g, G, a, b, { date: to, ...opts }); relate(g, ["peace", a, b], rose); lines.push(...p.lines); return p; };
+  const told = (list) => { for (const l of list) if (l.fact?.[0] === "peace") relate(g, l.fact, rose); lines.push(...list); };
+  const peace = (a, b, opts) => { const p = makePeace(g, G, a, b, { date: to, ...opts }); told(p.lines); return p; };
+  told(leaveJoined(g, G, to)); // beta-3 review (Capo 3): a war joined at a call whose caller is at peace ends
   for (const w of g.wars.slice()) {
+    if (!g.wars.includes(w)) continue; // ended by another war's peace this turn (a partner that joined at a call leaves)
     const [a, b] = w.pair.split("|"), wa = weariness(g, a, b, to), wb = weariness(g, b, a, to), s = warScore(g, a, b).score;
     const [ahead, behind] = s > 0 ? [a, b] : s < 0 ? [b, a] : ["", ""];
     const forced = forcedPeace(g, G, a, b, to);

@@ -74,7 +74,7 @@ const startOf = (s) => Object.fromEntries(Object.entries(s.owners || {}).filter(
 const ORDERS = ["ATTACK", "TREATY", "PEACE", "PACT", "WAR", "BREAK", "CALL", "POSTURE", "BUILD"], KINDS = ["trade", "defence", "alliance"], POSTURE = ["hold", "press", "main", "generals"];
 // story rules 13: a peace order's own terms, as terms.js termsText writes them
 const TERMS_TEXT = /^(?:(?:keep|back|cut|free):[A-Za-z0-9_-]{1,40}|tribute)(?:,(?:(?:keep|back|cut|free):[A-Za-z0-9_-]{1,40}|tribute)){0,19}$/;
-const detailOf = (o, known) => (KINDS.includes(o.detail) || (o.verb === "CALL" && known(o.detail)) || (o.verb === "POSTURE" && POSTURE.includes(o.detail)) || (o.verb === "PEACE" && TERMS_TEXT.test(o.detail || "")) || (o.verb === "BUILD" && Object.hasOwn(PROJECTS, o.detail || "")) ? o.detail : "");
+const detailOf = (o, known) => (KINDS.includes(o.detail) || (o.verb === "CALL" && known(o.detail)) || (o.verb === "POSTURE" && POSTURE.includes(o.detail)) || (o.verb === "PEACE" && (TERMS_TEXT.test(o.detail || "") || o.detail === "white")) || (o.verb === "BUILD" && Object.hasOwn(PROJECTS, o.detail || "")) ? o.detail : "");
 // story rules 14: a project ordered: works or a fort in a province, the army or a fleet for the country
 const buildOk = (o, isProvince, known) => Object.hasOwn(PROJECTS, o.detail || "") && (o.detail === "works" || o.detail === "fort" ? isProvince(o.target) : known(o.target));
 const keepOrders = (v, isProvince, known) => (Array.isArray(v) ? v : []).map((o) => ({ ...o, verb: ORDERS.includes(o?.verb) ? o.verb : "ATTACK" }))

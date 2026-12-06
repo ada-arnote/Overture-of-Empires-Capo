@@ -7,9 +7,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DEFAULT_LAYOUT, LAYOUTS, LISTS, PLACES, TOAST_MS, along, createShell, gameOf, gridMove, layoutOf, matches, nextRegion, placeOf, say, shows, toast, typing } from "../site/launcher.js";
 import { mountDesk, mountPacks, mountSettings, mountSound } from "../site/places.js";
-import { EARLY, GAMES, atTable, gameName, monogram, seatWords, show, showGame, where, whatsNew } from "../site/home.js";
+import { EARLY, GAMES, atTable, gameName, monogram, newsWhen, seatWords, show, showGame, where, whatsNew } from "../site/home.js";
 import { ABOUT, recordWords } from "../site/gamepage.js";
 import { CHANGELOG_URL, NEWS, summaryLines } from "../site/news.js";
+import { patchShown } from "../tools/trim-preview.mjs";
 import { VERSION } from "../site/config.js";
 import { gainOf, soundOn } from "../site/launchsound.js";
 
@@ -569,6 +570,11 @@ test("Home: the hero, What is new as a short note from the changelog's summary, 
   for (const l of NEWS.lines) { assert.doesNotMatch(l, /ruling|rules \d|`|\(/i, l); assert.ok(l.length <= 200, l); }
   assert.equal($("new-more").getAttribute("href"), CHANGELOG_URL, "the full changelog behind a link");
   assert.match($("new-when").textContent, /^Version \d+\.\d+\.\d+, \d+ \w+ \d{4}\.$/);
+  // beta-3 cold review, launcher 2: a frozen beta shows its own version over the last release's note, stamped as the footers are
+  assert.equal(newsWhen(NEWS, NEWS.version), `Version ${NEWS.version}, ${NEWS.date}.`);
+  assert.equal(newsWhen({ version: "0.14.0", date: "4 December 2026" }, "0.15.0-beta.3"), "Version 0.15.0-beta.3. The last release, 0.14.0 of 4 December 2026, brought:");
+  const home = readFileSync(new URL("../site/home.js", import.meta.url), "utf8"), stamped = patchShown(home, "beta-3, frozen 2026-12-06").text;
+  assert.match(stamped, /`Version \$\{VERSION\} \(beta-3, frozen 2026-12-06\)`\s*:\s*`Version \$\{shown\}`\}\. The last release/, "the freeze stamps What is new's version too");
   assert.deepEqual(summaryLines(["## v1.0.0 (2026-01-02): t", "", "One thing; two things; and three; four.", "", "- **x**", ""].join("\n"), "1.0.0").lines, ["One thing.", "Two things.", "Three."]);
   assert.equal(summaryLines(["## v1.0.0 (2026-01-02): t", "- **x**", ""].join("\n"), "1.0.0"), null, "no summary: nothing");
   assert.equal(summaryLines(log, "0.0.1"), null);

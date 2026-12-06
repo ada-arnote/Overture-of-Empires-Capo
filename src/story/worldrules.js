@@ -163,7 +163,9 @@ function call(g, m, geo, { from = g.date } = {}) {
  * Peace (story rules 13, ruling 180.4): proposed with terms, answered by the side asked by its sum (war.js peaceAnswer).
  * The player's own terms come in the move's detail (terms.js termsText); any other country asks the rules' own terms
  * (held land, dearest first, up to its war score, when it is ahead; else a white peace), never terms the AI wrote.
- * An offer made to the player stands as made: a PEACE on that country with no terms of its own takes it.
+ * An offer made to the player stands as made: a PEACE on that country with no detail takes it. A PEACE whose detail is
+ * "white" (the peace table's white peace, beta-3 review Capo 1) is a proposal of its own, answered by its sum in place
+ * of the offer like any other terms: what the table showed is what is answered.
  */
 function peace(g, m, geo, { isMe }) {
   const c = m.country, t = m.target, name = geo.name;
@@ -177,13 +179,14 @@ function peace(g, m, geo, { isMe }) {
     return { ok: false, why: `offers you peace, ${termsWords(terms, geo)}; accept it from your actions`, offer: "peace", terms };
   }
   const offered = isMe ? g.offers.find((o) => o.from === t && o.kind === "peace") : null, asked = isMe ? readTerms(m.detail, g, geo, c, t) : own(c, t);
-  if (offered && !asked.length) {
+  const white = isMe && /^\s*white\s*$/i.test(m.detail || "");
+  if (offered && !asked.length && !white) {
     const p = makePeace(g, geo, c, t, { terms: offered.terms || [], how: (offered.terms || []).length ? "terms" : "white", text: `${name(c)}: makes peace with ${name(t)}, as offered: ${termsWords(offered.terms, geo)}` });
     return peaceResult(g, geo, p, t);
   }
   const a = peaceAnswer(g, c, t, { terms: asked });
   const on = asked.length ? ` on terms (${termsWords(asked, geo)})` : "";
-  if (!a.ok) return { ok: false, why: `asks ${name(t)} for peace${on}, which refuses (${a.why}); the war goes on` };
+  if (!a.ok) return { ok: false, why: `asks ${name(t)} for ${on || !white ? "peace" : "a white peace"}${on}, which refuses (${a.why}); the war goes on` };
   const p = makePeace(g, geo, c, t, { terms: asked, how: asked.length ? "terms" : "white", text: `${name(c)}: makes peace with ${name(t)}${on || ", a white peace"}, which agrees (${a.why}); held land not named goes home` });
   return peaceResult(g, geo, p, t);
 }
@@ -434,12 +437,20 @@ function commanderFor(g, c, seat) {
   const pick = list.find((x) => x.seat === seat) || named.find((x) => x.seat === "war") || list.find((x) => x.seat === "generals");
   return pick || { seat: "generals", name: "its generals", command: GENERALS, off: false };
 }
-/** How a country could reach a province: "land", "strait", "sea", or "" when it cannot. Story rules 13: from land it stands in. */
+/**
+ * How a country could reach a province: "land", "strait", "sea", or "" when it cannot. Story rules 13: from land it
+ * stands in. Story rules 15, after the beta-3 cold review (Capo 4): in a war it joined at a partner's call (the war's
+ * `join`), neither side crosses open sea: a partner fights where its land, or a narrow sea, meets the enemy's, so a
+ * great power called in from the far side of the world takes no land there.
+ */
 function reach(g, geo, c, id) {
   if (geo.neighbours(id).some((n) => holderOf(g, geo, n) === c)) return "land";
   if ((geo.across?.(id) || []).some((n) => holderOf(g, geo, n) === c)) return "strait";
+  if (joinedWith(g, geo, c, id)) return "";
   return geo.coastal(id) && (mightOf(geo, c) >= 6 || (g.ledgers?.[c]?.fleet || 0) >= 1) && geo.hasCoast(c) ? "sea" : ""; // story rules 14: or a fleet built
 }
+/** The war between `c` and whoever stands in `id`, when it was joined at a call (story rules 15, beta-3 review Capo 4). */
+const joinedWith = (g, geo, c, id) => { const w = g.wars.find((x) => x.pair === pair(c, holderOf(g, geo, id))); return w?.join ? w : null; };
 
 /**
  * Everything the attack check will use, before it is made: the same numbers the preview shows and the rules roll.
@@ -452,6 +463,8 @@ export function attackPlan(g, geo, c, id, order = {}, most = Infinity, weigh = n
   if (!atWar(g, c, o)) return { ok: false, why: `attack on ${place} refused: not at war with ${geo.name(o)}, which holds it` };
   if (most < 1) return { ok: false, why: `attack on ${place} refused: one push a month on each front, and this front's next push is due ${nextPush(g, c, o) || "next month"}` };
   const way = reach(g, geo, c, id);
+  const joinedW = !way && joinedWith(g, geo, c, id);
+  if (joinedW) return { ok: false, why: `attack on ${place} refused: it touches no land ${geo.name(c)} holds and no narrow sea joins them, and in a war joined at ${geo.name(joinedW.join)}'s call no side crosses open sea` };
   if (!way) return { ok: false, why: `attack on ${place} refused: it touches no land ${geo.name(c)} holds, no narrow sea joins them, and ${geo.name(c)} cannot cross open sea in strength` };
   let approach = APPROACHES[order.approach] && c === g.player && g.mode !== "citizen" ? order.approach : "steady", note = "";
   if (approach === "patient" && most < 2) { approach = "steady"; note = " (the turn is too short to be patient)"; }
