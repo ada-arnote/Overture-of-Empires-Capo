@@ -248,7 +248,7 @@ export function createStage(doc, o = {}) {
       draw();
     } else if (d.stage === "state") {
       const was = st;
-      st = { line: String(d.line || "").slice(0, 160), turn: !!d.turn, live: !!d.live, clock: !!d.clock, paused: !!d.paused, over: !!d.over };
+      st = { line: String(d.line || "").slice(0, 160), turn: !!d.turn, live: !!d.live, clock: !!d.clock, paused: d.paused === false ? false : d.paused === true ? true : undefined, over: !!d.over };
       const news = mode === "menus" ? newsOf(was, st, name(game)) : "";
       if (news) o.say?.(news);
       draw();
