@@ -6,7 +6,7 @@ export const ONEPIECE = {
   own: {
     title: "A One Piece start of your own", blend: "one-piece-4", start: "1522-10-01",
     blurb: "The Pirate Age Mosaic: Whitebeard, Kaido, Big Mom and Blackbeard all Emperors at once, with the Marines, the Revolution and every sea open to lead.",
-    opening: "Fiction: a One Piece world that blends its eras. The Marines hold their new base, the Government holds the Red Line, and four Emperors rule the New World at once, old and new together. Take any crew, kingdom or institution, or found your own. To change a leader, an Emperor or a date, open the scenario file: any canon holder may hold any post here, and the Warlord system, Cross Guild and the Revolution are each present or absent as you set them.",
+    opening: "Fiction: a One Piece world that blends its eras. The Marines hold their new base, the Government holds Mary Geoise atop an empty Red Line, Reverse Mountain belongs to no one, and four Emperors rule the New World at once, old and new together. Take any crew, kingdom or institution, or found your own. To change a leader, an Emperor or a date, open the scenario file: any canon holder may hold any post here, and the Warlord system, Cross Guild and the Revolution are each present or absent as you set them.",
     facts: ["Devil fruits are story, not rules. The One Piece itself is never named here: what it is stays open to the story."],
   },
   eras: [
