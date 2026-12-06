@@ -16,6 +16,10 @@ export const NAMES = Object.freeze({ ground: "Ground", surface: "Surface", raise
 export const PAIRS = Object.freeze([["ink", "ground", 4.5], ["ink", "surface", 4.5], ["ink", "raised", 4.5], ["muted", "ground", 4.5], ["muted", "surface", 4.5], ["muted", "raised", 4.5], ["accent", "ground", 4.5], ["accent", "surface", 4.5], ["accent", "raised", 4.5], ["accentInk", "accent", 4.5], ["focus", "ground", 3], ["focus", "surface", 3], ["focus", "raised", 3], ["danger", "ground", 4.5], ["danger", "surface", 4.5], ["success", "ground", 4.5], ["success", "surface", 4.5]].map((p) => Object.freeze(p)));
 /** The layouts a record may name, by key and name: the five shipped first (ruling 164.7) and the three of ruling 167.4. */
 export const LAYOUTS = Object.freeze([["rail", "Side Rail"], ["tabs", "Banner Row"], ["tiles", "Trunk of Tiles"], ["split", "Split Desk"], ["ledger", "Quartermaster's Ledger"], ["hall", "Hall and Rooms"], ["grid", "Gallery Wall"], ["pins", "Pin Board"]].map((l) => Object.freeze(l)));
+/** The layouts a record may name that the launcher does not draw yet, with the reason Settings gives beside them. Until it
+ *  is built the launcher draws its default in their place, so Settings greys them out rather than offer a choice that does
+ *  nothing (beta-2 cold review, launcher 4). */
+export const LATER_LAYOUTS = Object.freeze({ pins: "Comes in a later version. Until then the launcher draws Split Desk." });
 
 // Type: only fonts the project ships (Tent Roman, Spectral, Atkinson Hyperlegible) and the system's own faces.
 const TENT = '"Tent Roman", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
@@ -101,7 +105,7 @@ export const LOOKS = Object.freeze([
     fd: ATK, ft: ATK, fu: ATK, r: 14, bw: 2, bs: "solid", sh: "none", hcase: "none", hls: "0", dur: ".18s", size: 107, lay: ["shelf", "tiles", "stage"],
     presets: [P("By the fire"), P("Mint tea", { tone: "dim", hue: [150, 0.5] }), P("Sunday", { tone: "light", scale: 110 })],
     dark: T("#18131f #211a2a #2c2338 #f1ecf7 #c0b6cf #c5a3ff #1c0f38 #ffe08a #ffb0a6 #a3e0b8 #453a57"), light: T("#efecf4 #f8f6fb #ffffff #19141f #4e4660 #5b34b0 #ffffff #8a4b00 #a3221a #1c6440 #c8c1d6") }),
-  look({ key: "faircopy", name: "Fair Copy", group: "new", home: "light", spirit: "The clean written copy: a light theme first, hairlines, room to breathe, a serif headline and one rose-red.",
+  look({ key: "faircopy", name: "Fair Copy", group: "new", home: "light", spirit: "The clean written copy, made for the light tone: hairlines, room to breathe, a serif headline and one rose-red.",
     fd: SPEC, ft: ATK, fu: ATK, r: 6, bw: 1, bs: "solid", sh: "none", hcase: "none", hls: "0", dur: ".12s", lay: ["rail", "grid", "split"],
     presets: [P("First draft", { tone: "light" }), P("Blue pencil", { tone: "light", hue: [222, 0.7] }), P("Lamp copy", { tone: "dim", density: "compact" })],
     dark: T("#161514 #1f1d1c #2a2826 #f2efec #bdb7b0 #ff9fbd #33061a #9fd4ff #ffb38f #a6dcae #403c38"), light: T("#f3f1ee #fbfaf8 #ffffff #1a1817 #524d48 #b3214f #ffffff #0b55a8 #9a3a00 #1c6438 #cdc7c0") }),
@@ -499,20 +503,55 @@ export function toast(doc, words, { action = null, onAction = null, host = doc?.
   const later = (f, t) => host.setTimeout?.(f, t);
   return sharedToast(doc, words, action ? { label: action, act: () => onAction?.(), later } : { ms, later }).el;
 }
-/** Once only: the word "seen" in this app's storage. Losing it only shows the toast again (plan section 6). */
+/** Once only: the word "seen" in this app's storage. Losing it only shows the note again (plan section 6). */
 export const SEEN_KEY = "capo-looks-seen";
 const SEEN = "167";
-/** The word after an update (plan section 6): a kept look is never changed and is told the five themes are in; a player
- *  with no kept look has the new default, and one press goes back to War Tent with Split Desk. A look that could not be
- *  read says so. Answers the words shown, or null. */
-export function welcome(host, how, { onBack } = {}) {
+/** The keys of this app's storage that are not a sign of an earlier visit: the note's own word and the test flag. */
+const NOT_HISTORY = new Set([SEEN_KEY, "capo-test", "capo-test-seen"]);
+/** Whether this app was used before this visit: anything it keeps in this storage (a layout, a game, a record), read before
+ *  this visit writes any. A new profile has none. */
+export function usedBefore(store) {
+  try {
+    for (let i = 0; i < (store?.length || 0); i++) { const k = store.key(i); if (typeof k === "string" && k.startsWith("capo-") && !NOT_HISTORY.has(k)) return true; }
+  } catch { /* storage is off: as new */ }
+  return false;
+}
+/**
+ * A note at the head of the page (never over it: beta-2 cold review, launcher 2): its words, an action if any, and Put away.
+ * It sits first in the main column, in the page's flow, and goes when it is answered or put away. Answers its element.
+ */
+export function noteBar(doc, words, { action = null, onAction = null } = {}) {
+  const at = doc?.getElementById?.("main") || doc?.body;
+  if (!at) return null;
+  const box = doc.createElement("div"), p = doc.createElement("p"), away = doc.createElement("button");
+  box.className = "l-note-bar"; box.setAttribute("role", "status");
+  p.textContent = words;
+  box.append(p);
+  const close = () => box.remove();
+  if (action) {
+    const go = doc.createElement("button");
+    go.type = "button"; go.className = "btn ghost small"; go.textContent = action;
+    go.addEventListener("click", () => { close(); onAction?.(); });
+    box.append(go);
+  }
+  away.type = "button"; away.className = "btn ghost small"; away.textContent = "Put away";
+  away.addEventListener("click", close);
+  box.append(away);
+  if (typeof at.prepend === "function") at.prepend(box); else at.append(box);
+  return box;
+}
+/** The word after an update (plan section 6), for a player who used the app before: a kept look is never changed and is
+ *  told the five themes are in; a player who had the old default has the new one, and one press goes back to War Tent with
+ *  Split Desk. A new profile is told nothing: it has no old look to go back to. A look that could not be read says so.
+ *  before: whether the app was used before this visit (usedBefore). Answers the words shown, or null. */
+export function welcome(host, how, { onBack, before = false } = {}) {
   const doc = host.document;
-  if (how === "own") return toast(doc, "Your theme could not be read. Its own colours are back.", { host }) && "own";
+  if (how === "own") return noteBar(doc, "Your theme could not be read. Its own colours are back.") && "own";
   if (how !== "kept" && how !== "none") return null;
-  let store = null;
-  try { store = host.localStorage; if (store?.getItem(SEEN_KEY) === SEEN) return null; store?.setItem(SEEN_KEY, SEEN); } catch { /* shown again next time */ }
-  if (how === "kept") return toast(doc, "Five new themes are in Settings. Your look is kept.", { host }) && "kept";
-  return toast(doc, "The launcher has a new look. War Tent is in Settings, under Classic.", { action: "Go back to War Tent", onAction: onBack, host }) && "none";
+  try { const store = host.localStorage; if (store?.getItem(SEEN_KEY) === SEEN) return null; store?.setItem(SEEN_KEY, SEEN); } catch { /* shown again next time */ }
+  if (how === "none" && !before) return null; // a new profile: the new look is simply the look
+  if (how === "kept") return noteBar(doc, "Five new themes are in Settings. Your look is kept.") && "kept";
+  return noteBar(doc, "The launcher has a new look. The one you had, War Tent, is in Settings under Classic.", { action: "Go back to War Tent", onAction: onBack }) && "none";
 }
 
 /** Home's one call: in the app, the kept look is painted at once, and again when the system's light, contrast or motion
@@ -521,6 +560,10 @@ export function welcome(host, how, { onBack } = {}) {
 export async function startLook(host = globalThis) {
   if (!canKeep(host.bridge)) return null;
   const doc = host.document, root = doc.documentElement;
+  let store = null;
+  try { store = host.localStorage; } catch { store = null; }
+  const before = usedBefore(store); // read first, before this visit keeps anything
+
   // no fade from the default colours into the kept look at start: transitions are held until the first paint has settled
   if (root?.dataset) root.dataset.booting = "";
   sheet(doc, "looks.css");
@@ -543,7 +586,7 @@ export async function startLook(host = globalThis) {
     try { host.matchMedia?.(q).addEventListener("change", paint); } catch { /* an old engine: the look stands as painted */ }
   }
   host.addEventListener?.("overture-look", (e) => { const n = normalise(e.detail); if (n.ok) { current = n.record; paint(); } });
-  welcome(host, read.how, { onBack: () => {
+  welcome(host, read.how, { before, onBack: () => {
     const back = warTent();
     saveLook(back, host.bridge);
     // the page's shell follows (site/home.js listens for the layout), and so does this painter

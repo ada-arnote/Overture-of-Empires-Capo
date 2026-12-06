@@ -15,6 +15,8 @@
 .lk-row { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)) }
 .lk-row > legend, .lk-row > .lk-note, .lk-row > .lk-out { grid-column: 1 / -1 }
 .lk-choice, .lk-file { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer }
+.lk-later { color: var(--muted); cursor: default }
+.lk-later-why { display: block; font-size: .875rem }
 .lk-file { flex-wrap: wrap }
 .lk-file input { min-width: 0; max-width: 100% } /* the file field wraps under its words in a narrow window */
 .lk-set input[type=radio], .lk-set input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent) }
@@ -125,8 +127,9 @@
 .lk-part-h { margin: 0; font: 700 1.25rem/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink) }
 .lk-part-h:focus { outline: none }
 .lk-part-h:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
-/* a part named by its heading does not say its name twice: the group's legend is kept for a screen reader only */
-:is(#lk-part-look .lk-looks, #lk-part-layout .lk-row, #lk-part-words .lk-row) > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+/* a part named by its heading does not say its name twice: the group's legend is kept for a screen reader only. Every other
+   group in the part shows its legend: Density, Corners, Text size, Side panel (beta-2 cold review, launcher 6) */
+:is(#lk-part-look .lk-looks, #lk-part-layout .lk-layouts, #lk-part-words .lk-skins) > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 .lk-part > .l-box { margin: 0 }
 
 /* the themes plan (docs/plans/launcher-themes.md, ruling 167): the grouped picker, My themes, presets, the accent readout */

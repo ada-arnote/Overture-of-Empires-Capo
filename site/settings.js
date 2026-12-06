@@ -9,7 +9,7 @@
 // back stays readable; beside it a small launcher drawn in the chosen colours shows the look as it is picked (cold review
 // beta-1, S3).
 // It is shown only in the desktop app; the website keeps its one look and never shows it.
-import { ACCENTS, GROUPS, LAYOUTS, NAMES, SLOTS, THEME_MAX, TOKENS, accentReadout, applyLook, check, defaultRecord, ratio, fixAll, fixPair, fromAccent, loadLook, loadMyLooks, lookGroup, lookOf, normalise, pairWords, presetOf, presetRecord, readTheme, saveLook, saveMyLooks, sheet, system, tonesOf, withAccent, writeTheme } from "./looks.js";
+import { ACCENTS, GROUPS, LATER_LAYOUTS, LAYOUTS, NAMES, SLOTS, THEME_MAX, TOKENS, accentReadout, applyLook, check, defaultRecord, ratio, fixAll, fixPair, fromAccent, loadLook, loadMyLooks, lookGroup, lookOf, normalise, pairWords, presetOf, presetRecord, readTheme, saveLook, saveMyLooks, sheet, system, tonesOf, withAccent, writeTheme } from "./looks.js";
 import { makeBridge } from "./bridge.js";
 // skins hook: Words and look for every game at once (src/skins/skins.js, the one kept capo-skin choice). Shown only while test
 // skins are on (site/words.js: the app's test build, or the website's test flag), so a player never meets a test skin.
@@ -228,11 +228,12 @@ export function settingsView(host, opts = {}) {
   Promise.resolve().then(() => (opts.skinsReady || known)()).then(() => (testSkins() ? syncSkins(bridge()) : 0)).then(drawSkins, () => {});
 
   // the layout
-  const layoutLegend = el(doc, "legend", {}, "Layout"), layoutSet = el(doc, "fieldset", { class: "lk-row" }, layoutLegend);
+  const layoutLegend = el(doc, "legend", {}, "Layout"), layoutSet = el(doc, "fieldset", { class: "lk-row lk-layouts" }, layoutLegend);
   const layoutLabels = new Map();
   const layoutRadios = LAYOUTS.map(([k, n]) => {
-    const r = el(doc, "input", { type: "radio", name: "lk-layout", value: k, id: `lk-layout-${k}` });
-    layoutLabels.set(k, el(doc, "label", { for: `lk-layout-${k}`, class: "lk-choice" }, r, n));
+    const later = LATER_LAYOUTS[k], r = el(doc, "input", { type: "radio", name: "lk-layout", value: k, id: `lk-layout-${k}`, ...(later && { disabled: true, "aria-describedby": `lk-later-${k}` }) });
+    // a layout not built yet is shown greyed, with its reason, never as a choice that does nothing
+    layoutLabels.set(k, el(doc, "label", { for: `lk-layout-${k}`, class: later ? "lk-choice lk-later" : "lk-choice" }, r, later ? el(doc, "span", {}, n, el(doc, "span", { class: "lk-later-why", id: `lk-later-${k}` }, later)) : n));
     r.addEventListener("change", () => { if (r.checked) change({ ...rec, layout: k }, `${n}. The places and their order stay the same.`); });
     return r;
   });
@@ -321,7 +322,9 @@ export function settingsView(host, opts = {}) {
     next.ground = rec.ground;
     next.tokens = lifted(next.tokens);
     asked = null;
-    change(next, `${lookOf(key).name}.`);
+    // the tone is the player's and is kept; a theme made for another tone says so, and where to change it (beta-2 review, launcher 10)
+    const home = lookOf(key).home, toneName = (t) => TONE_CHOICES.find(([x]) => x === t)?.[1] || t;
+    change(next, `${lookOf(key).name}.${rec.ground !== "system" && home && (home === "light") !== (g === "light") ? ` It is made for the ${toneName(home).toLowerCase()} tone; Surface tone, ${toneName(home)}, shows it as made.` : ""}`);
   }
   function pickGround(k) {
     const g = k === "system" ? (sys.dark ? "dark" : "light") : k, L = lookOf(rec.base);

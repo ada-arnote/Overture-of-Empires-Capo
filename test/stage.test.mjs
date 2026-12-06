@@ -225,3 +225,21 @@ test("home.html: the one frame rule, Now playing first after the skip link, and 
   for (const l of ["split", "tabs", "tiles", "ledger", "rail", "hall", "grid"]) assert.match(css, new RegExp(`data-layout=${l}\\]`), `the card docks in ${l}`);
   assert.match(css, /:root\[data-now=menus\] \.now-stage \{ visibility: hidden/, "hidden at its size, never display: none");
 });
+
+test("the card's Pause shows only where it does something, and the window's title names what is in front (beta-2 cold review, launcher 8 and 11)", () => {
+  const css = readFileSync(new URL("../site/stage.css", import.meta.url), "utf8");
+  assert.match(css, /\.now \[hidden\] \{ display: none !important \}/, "a hidden Pause is never drawn by the buttons' own display");
+  const { doc, win, ids } = page();
+  ids["room-h"].textContent = "The Island Fable";
+  const s = createStage(doc, { gameName: (k) => NAMES[k] || null, shotOf: () => null, store: shelf(), room: () => ids["room-h"], later: () => {} });
+  s.open("../play/game.html");
+  assert.equal(doc.title, "Capo, the story game · Overture of Empires");
+  win.fire("message", { source: s.frame.contentWindow, origin: "overture://app", data: { stage: "ready" } });
+  win.fire("message", { source: s.frame.contentWindow, origin: "overture://app", data: { stage: "state", line: "Poland, turn 17.", turn: true } });
+  s.menus();
+  assert.equal(ids["now-pause"].hidden, true, "a turn game waits by itself: no Pause");
+  assert.equal(ids["now-flag"].textContent, "Your turn.");
+  assert.equal(doc.title, "The Island Fable · Overture of Empires", "the launcher's room, in the menus");
+  s.back();
+  assert.equal(doc.title, "Capo, the story game · Overture of Empires", "Go back to the game: its name again");
+});

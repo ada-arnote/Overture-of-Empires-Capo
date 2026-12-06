@@ -148,7 +148,7 @@ test("Continue finds the games in progress: the story game first, then the table
   assert.deepEqual(g.slice(1).map((x) => x.line), ["Against a bot, 42 moves in.", "Against a bot, 1 move in.", "Against a bot, just begun."]);
   assert.equal(g[0].who, "POL");
   assert.match(storyLine(g[0], { POL: "Poland" }), /^Poland, turn 12, .*1937\.$/);
-  assert.match(storyLine(g[0], {}), /^POL, turn 12/, "no name to hand: the code");
+  assert.match(storyLine(g[0], {}), /^Your country, turn 12/, "no name to hand: never the code (beta-2 cold review, launcher 5)");
   const own = going(storeOf({ [STORY_KEY]: JSON.stringify({ state: { player: "NEW", turn: 3, custom: { code: "NEW", name: "Free Isles" } } }) }));
   assert.equal(storyLine(own[0]), "Free Isles, turn 3.");
   // a country a scenario renamed goes by its new name (cold review M3)
@@ -197,7 +197,7 @@ test("gather names the story game's country, fetching the map's names only when 
   assert.deepEqual(d.going, []);
   assert.equal(asked, 1, "no story game: no map fetched");
   d = await gather(f.b, storeOf({ [STORY_KEY]: JSON.stringify(story) }), async () => { throw new Error("gone"); });
-  assert.match(d.going[0].line, /^POL, turn 2/);
+  assert.match(d.going[0].line, /^Your country, turn 2/);
 });
 
 /** A small fake page: elements with attributes, children and text; markup is never read. */
@@ -282,4 +282,49 @@ test("the page is not linked from the website, and its words follow the house ru
   assert.match(html, /<a class="btn" href="\.\.\/play\/game\.html#import">Import a scenario<\/a>/, "Import opens Capo's import screen");
   assert.ok(html.indexOf('id="go"') < html.indexOf('id="play"'), "Continue comes first in the page");
   assert.match(readFileSync(at("desktop/main.js"), "utf8"), /const START = `\$\{ORIGIN\}\/site\/home\.html`/);
+});
+
+test("Continue names every story game's country, never its code, and draws its own map (beta-2 cold review, launcher 5 and 12)", async () => {
+  const { thumbPlan, drawThumb, thumbColours } = await import("../site/mapthumb.js");
+  const { madeWorld } = await import("../src/story/settings.js");
+  // a world of our own: its names come from the world made from the save's seed, never from the real map
+  const throne = { setting: "throne", seed: "pretender", gen: 2 }, data = madeWorld(throne).data;
+  const story = { state: { player: "RHL", turn: 20, date: "0913-10-01", world: throne, owners: {} } };
+  const asked = [], maps = {
+    made: async (ref) => { asked.push(["made", ref.setting]); return madeWorld(ref).data.countries; },
+    read: async (b, s) => { asked.push(["read", s.id]); return { player: "POL", turn: 17, date: "2027-11-01", owners: {} }; },
+    thumb: async (map, ref) => ({ src: `data:image/webp;base64,${map.player}${ref ? "-made" : ""}`, width: "320", height: "200", alt: "" }),
+  };
+  const f = fake(["info", "saves.list", "saves.read"], { lists: { story: [{ id: "story/capo-POL-turn-17.json", name: "capo-POL-turn-17", when: 9 }] } });
+  f.b.saves.read = async () => ({});
+  let real = 0;
+  const d = await gather(f.b, storeOf({ [STORY_KEY]: JSON.stringify(story) }), async () => { real++; return { POL: "Poland" }; }, maps);
+  assert.match(d.going[0].line, /^Barony of Reihald, turn 20/);
+  assert.equal(d.going[0].pic.src, "data:image/webp;base64,RHL-made");
+  assert.equal(d.saves[0].say.startsWith("Poland, turn 17"), true, "a story save read for its country");
+  assert.equal(d.saves[0].pic.src, "data:image/webp;base64,POL");
+  assert.equal(real, 1, "the real map's names only for the real-world save");
+  const row = saveRow(d.saves[0], () => "today");
+  assert.match(text(row), /Poland, turn 17, .*2027\. Saved today\./);
+  assert.equal(find(row, "img")[0][1].src, "data:image/webp;base64,POL", "the save's own map, not the game's picture");
+  assert.equal(find(goingRow(d.going[0]), "img")[0][1].src, "data:image/webp;base64,RHL-made");
+  assert.equal(find(hero(d.going, d.saves).tree, "img")[0][1].src, "data:image/webp;base64,RHL-made");
+  assert.doesNotMatch(JSON.stringify([d.going, d.saves].map((x) => x.map((y) => y.line || y.say))), /RHL|POL/);
+  // without saves.read nothing is read, and the row says where it stands from its name
+  const g = fake(["info", "saves.list"], { lists: { story: [{ id: "story/capo-POL-turn-17.json", name: "capo-POL-turn-17", when: 9 }] } });
+  const e = await gather(g.b, null, null, maps);
+  assert.equal(e.saves[0].say, undefined);
+  assert.equal(asked.filter(([k]) => k === "read").length, 1);
+  // the picture's plan: the player's land, on its own map, cut to the country and its neighbours, inside the map
+  const plan = thumbPlan(data, story.state, { whole: true });
+  assert.ok(plan.box[0] >= 0 && plan.box[1] >= 0 && plan.box[2] <= data.width + 1e-6 && plan.box[3] <= data.height + 1e-6, `${plan.box}`);
+  assert.ok(plan.box[2] - plan.box[0] >= data.width / 2 - 1e-6, "a world of our own: at least half of it");
+  assert.ok(plan.shapes.some((s) => s.mine) && plan.shapes.some((s) => !s.mine));
+  assert.equal(thumbPlan(data, { player: "ZZZ", owners: {} }), null, "a country with no land: no picture");
+  const taken = Object.fromEntries(data.provinces.filter((p) => p.country === "RHL").map((p) => [p.id, "DMR"]));
+  assert.equal(thumbPlan(data, { player: "RHL", owners: taken }), null, "the owners are the save's, not the map's");
+  const cut = thumbPlan(data, story.state);
+  assert.ok(cut.box[2] - cut.box[0] < data.width, "cut to the country");
+  assert.equal(drawThumb({ createElement: () => ({}) }, data, story.state), null, "no canvas: the game's picture stands");
+  assert.equal(thumbColours({ accent: "#123456" }).mine, "#123456");
 });

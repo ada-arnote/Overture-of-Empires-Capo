@@ -320,6 +320,7 @@
 .l-new-lines { display: grid; gap: var(--l-s2); margin: 0; padding: 0; list-style: none }
 .l-new-lines li { position: relative; padding-left: var(--l-s4); color: var(--l-muted); font-size: .875rem; line-height: 1.4 }
 .l-new-lines li::before { content: ""; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--l-accent) }
+.l-new-more { margin: 0; font-size: .875rem }
 .l-quick { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 @media (max-width: 719.98px) { .l-quick { grid-template-columns: minmax(0, 1fr) } }
 .l-quick, #shelf-games { display: grid; gap: var(--l-s3); margin: 0; padding: 0; list-style: none }
@@ -421,7 +422,8 @@
 
 /* At the table: the side panel (Hall and Rooms). Its rows are links to where each thing is */
 .l-rail[hidden], .l-side[hidden] { display: none !important }
-.l-side { display: grid; align-content: start; gap: var(--l-s3); padding: var(--l-s4) var(--l-s3); background: var(--l-surface); border-left: var(--l-edge); min-width: 0 }
+.l-side { display: grid; align-content: start; padding: var(--l-s4) var(--l-s3); background: var(--l-surface); border-left: var(--l-edge); min-width: 0 }
+.l-side-in { display: grid; align-content: start; gap: var(--l-s3); min-width: 0 }
 [data-layout] .l-side h2 { padding: 0 var(--l-s2); font: 700 var(--l-t1)/1.2 var(--l-fu); letter-spacing: .08em; text-transform: uppercase; color: var(--l-muted) }
 .l-marks { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none }
 .l-mark-row { display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: var(--l-s2); padding-left: var(--l-s2); color: var(--l-muted) }
@@ -430,14 +432,16 @@
 .l-mark-row b { font: 700 var(--l-t2)/1.25 var(--l-fu) }
 .l-mark-line { color: var(--l-muted); font: 400 var(--l-t1)/1.3 var(--l-fu) }
 
-/* row actions: in the quiet layouts a row's actions show on hover and on keyboard focus, and always on touch. Never hover alone */
+/* row actions: always shown, in every layout, so a save card never looks inert (beta-2 cold review, launcher 3) */
 [data-layout] .l-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--l-s2) }
 [data-layout] .h-save .l-acts .btn { margin-top: 0 }
 [data-layout] .h-save .btn.small { min-height: var(--l-row) }
-:is([data-layout=hall], [data-layout=grid]) .h-save .l-acts { opacity: 0 }
-:is([data-layout=hall], [data-layout=grid]) .h-save:is(:hover, :focus-within) .l-acts { opacity: 1 }
-@media (hover: none), (any-pointer: coarse) { :is([data-layout=hall], [data-layout=grid]) .h-save .l-acts { opacity: 1 } }
-@media (prefers-reduced-motion: no-preference) { [data-layout] .l-acts { transition: opacity var(--l-dur) } }
+
+/* a note at the head of the room (site/looks.js noteBar): in the page's flow, so it never covers a button */
+.l-note-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--l-s2) var(--l-s3); padding: var(--l-s2) var(--l-s4); background: var(--l-raised); color: var(--l-ink); border: var(--l-edge); border-left: 4px solid var(--l-accent); border-radius: var(--l-r); font-family: var(--l-fu) }
+.l-note-bar p { flex: 1 1 16rem; margin: 0 }
+.l-note-bar .btn { margin: 0 }
+@media (forced-colors: active) { .l-note-bar { border: 2px solid CanvasText } }
 
 /* the toast: word from elsewhere, bottom right (bottom left where the side panel shows). It never takes the keyboard */
 .l-toasts { position: fixed; z-index: 40; right: var(--l-s4); bottom: var(--l-s4); display: grid; gap: var(--l-s2); width: min(24rem, calc(100vw - 2 * var(--l-s4))); pointer-events: none }
@@ -473,7 +477,8 @@
 @media (min-width: 1000px) {
   :root[data-layout=hall]:not([data-panel=hide]) body { grid-template-columns: 64px 232px minmax(0, 1fr) 272px }
   :root[data-layout=hall]:not([data-panel=hide]) .l-side { display: grid; grid-column: 4; grid-row: 2 / span 2 }
-  :root[data-layout=hall]:not([data-panel=hide]) .l-side > * { position: sticky; top: var(--l-s4) }
+  /* the panel stays in view as one piece: its heading never slides over its own rows (beta-2 cold review, launcher 7) */
+  :root[data-layout=hall]:not([data-panel=hide]) .l-side-in { position: sticky; top: var(--l-s4) }
   :root[data-layout=hall]:not([data-panel=hide]) .l-toasts { right: auto; left: var(--l-s4) }
 }
 @media (max-width: 719.98px) { [data-layout=hall] :is(.l-rail, .l-side) { display: none } }

@@ -420,7 +420,12 @@ test("Look and layout: twenty-one looks, four tones, an accent row, eleven colou
   assert.equal(radios("lk-look").length, 21);
   assert.deepEqual(radios("lk-ground").map((r) => r.attrs.value), ["dark", "dim", "light", "system"]);
   assert.deepEqual(radios("lk-layout").map((r) => r.attrs.value), ["split", "rail", "ledger", "tabs", "tiles", "hall", "grid", "pins"]);
-  assert.deepEqual(all(host).filter((e) => e.tag === "label" && e.attrs.for?.startsWith("lk-layout-")).map((l) => l.textContent), ["Split Desk", "Side Rail", "Quartermaster's Ledger", "Banner Row", "Trunk of Tiles", "Hall and Rooms", "Gallery Wall", "Pin Board"], "the theme's own three first");
+  assert.deepEqual(all(host).filter((e) => e.tag === "label" && e.attrs.for?.startsWith("lk-layout-")).map((l) => l.textContent), ["Split Desk", "Side Rail", "Quartermaster's Ledger", "Banner Row", "Trunk of Tiles", "Hall and Rooms", "Gallery Wall", `Pin Board${L.LATER_LAYOUTS.pins}`], "the theme's own three first");
+  // a layout the launcher does not draw yet is greyed, with its reason, never a choice that does nothing (beta-2 review, launcher 4)
+  const pins = radios("lk-layout").find((r) => r.attrs.value === "pins");
+  assert.equal(pins.attrs.disabled, "");
+  assert.equal(pins.attrs["aria-describedby"], "lk-later-pins");
+  assert.ok(radios("lk-layout").filter((r) => r.attrs.value !== "pins").every((r) => r.attrs.disabled === undefined));
   assert.equal(all(host).filter((e) => e.attrs.type === "color" && e.attrs.id !== "lk-any").length, 11);
   for (const k of TOKENS) assert.ok(all(host).some((e) => e.tag === "label" && e.attrs.for === `lk-x-${k}`), `${k} has a label`);
   assert.equal(host.props.get("--ground"), L.lookOf("clear").dark.ground, "this place draws in Clear, on the look's own ground (War Tent is dark)");
@@ -684,26 +689,53 @@ test("Look and layout, the themes plan: the five then Classic, presets, the new 
   assert.ok(sets.includes("look") && sets.includes("mylooks"));
 });
 
-test("the word after the update: a kept look is told it is kept; no kept look gets one press back to War Tent", async () => {
-  const shown = [];
+test("the word after the update: a kept look is told it is kept; the old default gets one press back to War Tent; a new profile hears nothing", async () => {
   const mkHost = (store = new Map()) => {
-    const body = { kids: [], append(x) { this.kids.push(x); } };
-    const document = { body, getElementById: () => null, createElement: (tag) => ({ tag, kids: [], attrs: {}, on: {}, setAttribute(k, v) { this.attrs[k] = v; }, append(...x) { this.kids.push(...x); }, addEventListener(t, f) { (this.on[t] ||= []).push(f); }, remove() { shown.push("removed"); } }) };
-    return { document, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, setTimeout: () => 0, store };
+    // the main column the note sits at the head of (beta-2 cold review, launcher 2: in the page's flow, never over it)
+    const main = { id: "main", kids: [], prepend(x) { this.kids.unshift(x); x.parent = this; }, append(x) { this.kids.push(x); x.parent = this; } };
+    const document = { body: { kids: [], append(x) { this.kids.push(x); } }, getElementById: (id) => (id === "main" ? main : null),
+      createElement: (tag) => ({ tag, kids: [], attrs: {}, on: {}, setAttribute(k, v) { this.attrs[k] = v; }, append(...x) { this.kids.push(...x); }, addEventListener(t, f) { (this.on[t] ||= []).push(f); }, remove() { this.parent.kids = this.parent.kids.filter((k) => k !== this); } }) };
+    return { document, main, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, setTimeout: () => 0, store };
   };
-  const toastOf = (h) => h.document.body.kids.filter((k) => k.id === "toasts").at(-1).kids.at(-1);
-  const words = (h) => toastOf(h).kids.map((k) => k.textContent);
+  const barOf = (h) => h.main.kids[0];
+  const words = (h) => barOf(h).kids.map((k) => k.textContent);
   const kept = mkHost();
-  assert.equal(L.welcome(kept, "kept"), "kept");
-  assert.deepEqual(words(kept), ["Five new themes are in Settings. Your look is kept."]);
-  assert.equal(L.welcome(kept, "kept"), null, "once");
+  assert.equal(L.welcome(kept, "kept", { before: true }), "kept");
+  assert.deepEqual(words(kept), ["Five new themes are in Settings. Your look is kept.", "Put away"]);
+  assert.equal(barOf(kept).className, "l-note-bar", "a bar in the page, not a toast over it");
+  assert.equal(kept.document.body.kids.length, 0, "nothing fixed over the page");
+  assert.equal(L.welcome(kept, "kept", { before: true }), null, "once");
   assert.equal(kept.store.get(L.SEEN_KEY), "167");
+  for (const f of barOf(kept).kids.at(-1).on.click) f();
+  assert.equal(kept.main.kids.length, 0, "Put away takes the note away");
   let back = 0;
-  const fresh = mkHost();
-  assert.equal(L.welcome(fresh, "none", { onBack: () => back++ }), "none");
-  assert.deepEqual(words(fresh), ["The launcher has a new look. War Tent is in Settings, under Classic.", "Go back to War Tent", "Put away"]);
-  for (const f of toastOf(fresh).kids[1].on.click) f();
+  const old = mkHost();
+  assert.equal(L.welcome(old, "none", { before: true, onBack: () => back++ }), "none");
+  assert.deepEqual(words(old), ["The launcher has a new look. The one you had, War Tent, is in Settings under Classic.", "Go back to War Tent", "Put away"]);
+  for (const f of barOf(old).kids[1].on.click) f();
   assert.equal(back, 1);
+  assert.equal(old.main.kids.length, 0, "answered, it goes");
+  // a new profile has no old look to go back to: nothing is said, and nothing is said next time either
+  const fresh = mkHost();
+  assert.equal(L.welcome(fresh, "none", { before: false }), null);
+  assert.equal(fresh.main.kids.length, 0);
+  assert.equal(fresh.store.get(L.SEEN_KEY), "167");
+  assert.equal(L.welcome(fresh, "none", { before: true }), null, "a second visit is not an earlier one");
   assert.equal(L.welcome(mkHost(), "app"), null, "nothing where nothing keeps a look");
   assert.equal(L.welcome(mkHost(), "own"), "own");
+  // an earlier visit is anything this app kept in its storage, but the note's own word and the test flag
+  const storeOf = (keys) => ({ length: keys.length, key: (i) => keys[i] });
+  assert.equal(L.usedBefore(storeOf([])), false);
+  assert.equal(L.usedBefore(storeOf([L.SEEN_KEY, "capo-test", "other-app"])), false);
+  assert.equal(L.usedBefore(storeOf(["capo-launcher-layout"])), true);
+  assert.equal(L.usedBefore(storeOf(["capo-game-1"])), true);
+  assert.equal(L.usedBefore(null), false);
+  assert.equal(L.usedBefore({ get length() { throw new Error("off"); } }), false);
+});
+
+test("Settings, Layout: every group shows its name but the one the part's heading already names (beta-2 cold review, launcher 6)", () => {
+  const css = readFileSync(new URL("../site/settings.css", import.meta.url), "utf8");
+  const hide = css.match(/^:is\(([^)]*)\) > legend \{ position: absolute/m)?.[1] || "";
+  assert.ok(hide.includes("#lk-part-layout .lk-layouts"), "the layout list's legend repeats the part's heading");
+  assert.doesNotMatch(hide, /#lk-part-layout \.lk-row\b/, "Density, Corners, Text size and Side panel keep their names");
 });
