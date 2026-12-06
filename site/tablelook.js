@@ -15,10 +15,11 @@
 //     and answers a controller. In a frame of the app's own launcher it also takes the launcher's { type: "look", record }
 //     message (the stage's "look", unified-ui.md 4, B1).
 //   paintTable(record, root, sys)    - paints one record onto an element and answers what was drawn; nothing is kept.
+//   paintClearSheet(el, state, sys) - a game's Settings sheet in Clear on the page's ground (guard 7); unpaintClearSheet(el).
 //   tableLook(record, sys)           - the record resolved and mended, with the guards run: no page needed.
 //   tableProperties(state)           - the custom properties for that state.
 //   seatRing(rgb, state)             - whether a seat's colour needs a ring in ink on the chrome (guard 3).
-import { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } from "./looks.js";
+import { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, presetRecord, ratio, readLook, resolve, system, unhsl } from "./looks.js";
 import { clothOver } from "../src/map/style.js";
 
 const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -144,6 +145,17 @@ export function unpaintTable(root = globalThis.document?.documentElement) {
   root.style.removeProperty("color-scheme");
   for (const k of ["tablelook", "ground", "density"]) delete root.dataset[k];
 }
+
+/* ---- Settings stays readable (unified-ui.md 3.6 guard 7) ---- */
+/** Paints an element (a game's Settings sheet) in Clear on the ground the page wears, through the CSS object model, so the
+ *  way back is never lost under a hard-to-read theme. Only that element takes the tokens; the page keeps the look. Under
+ *  forced colours the system's hold. state: what tableLook() answered for the page. Answers the Clear state, or null. */
+export function paintClearSheet(el, state, sys = {}) {
+  if (!el?.style || !state || state.forced) { unpaintTable(el); return null; }
+  return paintTable(presetRecord("clear", state.dark ? "dark" : "light", { highContrast: !!state.hc }), el, { ...sys, dark: !!state.dark, hc: !!state.hc, forced: false });
+}
+/** Takes the Clear tokens off a sheet again. */
+export const unpaintClearSheet = unpaintTable;
 
 /* ---- Table cloth follows the look (ruling 166 point 2), off by default ---- */
 /** Where the switch is kept: this app's storage, shared by the launcher and every game, as the board style is. */

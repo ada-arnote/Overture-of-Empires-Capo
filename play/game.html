@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Sw5im2VRlDpD6Yw7IMYo+OagtGf65GX7MzGt3nXe6dI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Z9SGNhR4Gwq1lyzsppqBTcYM4Yo8U7k6Db4ItMa9sGY='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1757,32 +1757,7 @@ function makePeace(g, geo, a, b, { terms = [], how = "terms", date = g.date, tex
   const capped = over.length ? `; ${CAP_WORDS}, so ${over.map((t) => place(t.id)).join(", ")} ${over.length === 1 ? "goes" : "go"} home` : "";
   const lines = [{ ok: true, text: `${text || `${name(a)} and ${name(b)}: make peace, ${words}${back}`}${capped}`, fact: ["peace", ...pair(a, b).split("|")], peace: { how, by, of, terms: done, price: priceOf(done), score, kept, home, ...(over.length ? { capped: over.map((t) => t.id) } : {}) } }];
   if (kept.length) lines.push({ ok: true, country: by, text: `${name(of)}: cedes ${kept.map(place).join(", ")} to ${name(by)} by the terms of the peace`, fact: ["ceded", of, by, kept.length], ceded: kept });
-  lines.push(...leaveJoined(g, geo, date, [a, b]));
   return { lines, kept, home, terms: done };
-}
-
-/**
- * Story rules 15, after the beta-3 cold review (Capo 3; rulings 180 and 181): a partner that joined a war at a call
- * (allies.js answerCall, the war's `join`) fought it for its partner, so when the war it was called into ends in a peace,
- * it leaves too. The peace follows the war score, as the forced peace does (ruling 180.5): the side ahead keeps held
- * land, dearest first, up to its score, within the cap of a third; the rest goes home, and a truce follows. One step
- * only: nobody is called into a joined war, so its own peace calls this again and ends nothing more.
- * ended: the pair whose peace was just made; without it, every joined war whose caller is no longer at war with the
- * enemy ends (war.js settleWars, for a war ended another way, or a game saved under rules 15 before this).
- */
-function leaveJoined(g, geo, date = g.date, ended = null) {
-  const name = nameOf(geo), out = [];
-  for (const w of g.wars.slice()) {
-    if (!w.join || !g.wars.includes(w)) continue;
-    const caller = w.join, foe = w.pair.split("|").find((c) => c !== w.by), ally = w.by;
-    if (!foe || foe === caller) continue;
-    if (ended ? !(ended.includes(caller) && ended.includes(foe)) : warOf(g, caller, foe)) continue;
-    const s = warScore(g, ally, foe, geo).score, [by, of] = s > 0 ? [ally, foe] : s < 0 ? [foe, ally] : ["", ""];
-    const terms = by ? ruleTerms(g, geo, by, of, undefined, { cap: false }) : [];
-    const p = makePeace(g, geo, ally, foe, { terms, how: "joined", date, text: `${name(ally)} and ${name(foe)}: ${name(ally)} joined the war at ${name(caller)}'s call, and with ${name(caller)} at peace it leaves it; the peace follows the war score: ${by ? `${termsWords(capTerms(g, geo, terms).terms, geo)}, as far as ${name(by)}'s score of ${Math.abs(s)} goes` : "a white peace, the score even"}; held land not named goes home` });
-    out.push(...p.lines);
-  }
-  return out;
 }
 
 /** A country that has lost the last of its land: its wars, treaties and offers end. Returns its receipt line. */
@@ -1794,7 +1769,7 @@ function fallen(g, geo, c) {
   return { ok: true, text: `${nameOf(geo)(c)}: has lost the last of its land`, fact: ["fell", c] };
 }
 
-$x.TERMS = TERMS; $x.worthOf = worthOf; $x.warScore = warScore; $x.termList = termList; $x.priceOf = priceOf; $x.ruleTerms = ruleTerms; $x.temperTerms = temperTerms; $x.CAP_WORDS = CAP_WORDS; $x.landCap = landCap; $x.capTerms = capTerms; $x.forcedPeace = forcedPeace; $x.termsText = termsText; $x.readTerms = readTerms; $x.keepTerms = keepTerms; $x.termWords = termWords; $x.termsWords = termsWords; $x.makePeace = makePeace; $x.leaveJoined = leaveJoined; $x.fallen = fallen;
+$x.TERMS = TERMS; $x.worthOf = worthOf; $x.warScore = warScore; $x.termList = termList; $x.priceOf = priceOf; $x.ruleTerms = ruleTerms; $x.temperTerms = temperTerms; $x.CAP_WORDS = CAP_WORDS; $x.landCap = landCap; $x.capTerms = capTerms; $x.forcedPeace = forcedPeace; $x.termsText = termsText; $x.readTerms = readTerms; $x.keepTerms = keepTerms; $x.termWords = termWords; $x.termsWords = termsWords; $x.makePeace = makePeace; $x.fallen = fallen;
 return $x; })({});
 $m[11] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -1821,7 +1796,7 @@ const { monthsApart, relate } = $m[5];
 // the war's clock lives in weary.js, so terms.js can read it without a loop of imports (tools/bundle.mjs needs none)
 const { WAR, endWar, weariness } = $m[12];
 $x.WAR = $m[12].WAR; $x.endWar = $m[12].endWar; $x.weariness = $m[12].weariness;
-const { forcedPeace, leaveJoined, makePeace, priceOf, termsWords, temperTerms, warScore } = $m[13];
+const { forcedPeace, makePeace, priceOf, termsWords, temperTerms, warScore } = $m[13];
 // story rules 14 (ruling 182.3): an army raised and works grown lift strength above the table, by 2 at most
 const { mightParts, mightRoom } = $m[7];
 const { worksNow } = $m[8];
@@ -1939,11 +1914,8 @@ function truceUntil(g, a, b) {
  */
 function settleWars(g, to, name, geo = GEO.get(g)) {
   const lines = [], rose = new Set(), me = g.mode === "citizen" ? "" : g.player, G = geo ? { ...geo, name } : { name, owner: (id) => g.owners?.[id] || "", place: () => null };
-  const told = (list) => { for (const l of list) if (l.fact?.[0] === "peace") relate(g, l.fact, rose); lines.push(...list); };
-  const peace = (a, b, opts) => { const p = makePeace(g, G, a, b, { date: to, ...opts }); told(p.lines); return p; };
-  told(leaveJoined(g, G, to)); // beta-3 review (Capo 3): a war joined at a call whose caller is at peace ends
+  const peace = (a, b, opts) => { const p = makePeace(g, G, a, b, { date: to, ...opts }); relate(g, ["peace", a, b], rose); lines.push(...p.lines); return p; };
   for (const w of g.wars.slice()) {
-    if (!g.wars.includes(w)) continue; // ended by another war's peace this turn (a partner that joined at a call leaves)
     const [a, b] = w.pair.split("|"), wa = weariness(g, a, b, to), wb = weariness(g, b, a, to), s = warScore(g, a, b).score;
     const [ahead, behind] = s > 0 ? [a, b] : s < 0 ? [b, a] : ["", ""];
     const forced = forcedPeace(g, G, a, b, to);
@@ -2595,8 +2567,7 @@ function contacts(g, geo, c) {
       for (const n of geo.across?.(id) || []) { const o = holderOf(g, geo, n); if (foes.has(o) && out.get(o) !== "land") out.set(o, "strait"); }
     } else if (foes.has(h) && geo.coastal?.(id)) coastal.add(h);
   }
-  // story rules 15, beta-3 review (Capo 4): no front by open sea in a war joined at a call (worldrules.js reach)
-  if (coast && (mightOf(geo, c) >= 6 || (g.ledgers?.[c]?.fleet || 0) >= 1)) for (const f of [...coastal].sort()) if (!out.has(f) && !warOf(g, c, f)?.join) out.set(f, "sea");
+  if (coast && (mightOf(geo, c) >= 6 || (g.ledgers?.[c]?.fleet || 0) >= 1)) for (const f of [...coastal].sort()) if (!out.has(f)) out.set(f, "sea");
   return out;
 }
 
@@ -2925,7 +2896,7 @@ $m[18] = (($x) => {
 // the player answers (pressure.js).
 const { relOf, relWord } = $m[5];
 const { gaugeOf, setCause } = $m[4];
-const { strengthOf, truceUntil } = $m[11];
+const { mightOf, strengthOf, truceUntil } = $m[11];
 // story rules 14 (ruling 182.4): a temper answers a call +1 (Guardian) or -1 (Merchant, Opportunist, Isolationist)
 const { temperPart } = $m[6];
 const { temperOf } = $m[8];
@@ -2943,17 +2914,15 @@ const monthsApart = (a, b) => { const [y1, m1, d1] = a.split("-").map(Number), [
 
 /** The country a province began the game with. */
 const startOwner = (g, geo, id) => g.start?.[id] || g.base?.[id] || geo.place(id)?.country;
-/**
- * Whether a partner `c` could reach `foe` in a war it joined at a call: land or a narrow sea between them. Story rules 15,
- * after the beta-3 cold review (Capo 4): a war joined at a call crosses no open sea (worldrules.js reach), so a fleet no
- * longer counts here.
- */
+/** Whether `c` can reach `foe` at all: land or a narrow sea between them, or a fleet (might 6 and a coast) and a coast to land on. */
 function canReach(g, geo, c, foe) {
+  let coast = false;
   for (const id of geo.all || []) {
     if (stands(g, geo, id) !== foe) continue;
     if ([...geo.neighbours(id), ...(geo.across?.(id) || [])].some((n) => stands(g, geo, n) === c)) return true;
+    coast ||= !!geo.coastal?.(id);
   }
-  return false;
+  return coast && mightOf(geo, c) >= 6 && !!geo.hasCoast?.(c);
 }
 /** Who stands in a province (story rules 13): its holder in war, or its owner. As fronts.js holderOf. */
 const stands = (g, geo, id) => g.held?.[id]?.by || geo.owner(id);
@@ -3226,9 +3195,7 @@ function call(g, m, geo, { from = g.date } = {}) {
  * Peace (story rules 13, ruling 180.4): proposed with terms, answered by the side asked by its sum (war.js peaceAnswer).
  * The player's own terms come in the move's detail (terms.js termsText); any other country asks the rules' own terms
  * (held land, dearest first, up to its war score, when it is ahead; else a white peace), never terms the AI wrote.
- * An offer made to the player stands as made: a PEACE on that country with no detail takes it. A PEACE whose detail is
- * "white" (the peace table's white peace, beta-3 review Capo 1) is a proposal of its own, answered by its sum in place
- * of the offer like any other terms: what the table showed is what is answered.
+ * An offer made to the player stands as made: a PEACE on that country with no terms of its own takes it.
  */
 function peace(g, m, geo, { isMe }) {
   const c = m.country, t = m.target, name = geo.name;
@@ -3242,14 +3209,13 @@ function peace(g, m, geo, { isMe }) {
     return { ok: false, why: `offers you peace, ${termsWords(terms, geo)}; accept it from your actions`, offer: "peace", terms };
   }
   const offered = isMe ? g.offers.find((o) => o.from === t && o.kind === "peace") : null, asked = isMe ? readTerms(m.detail, g, geo, c, t) : own(c, t);
-  const white = isMe && /^\s*white\s*$/i.test(m.detail || "");
-  if (offered && !asked.length && !white) {
+  if (offered && !asked.length) {
     const p = makePeace(g, geo, c, t, { terms: offered.terms || [], how: (offered.terms || []).length ? "terms" : "white", text: `${name(c)}: makes peace with ${name(t)}, as offered: ${termsWords(offered.terms, geo)}` });
     return peaceResult(g, geo, p, t);
   }
   const a = peaceAnswer(g, c, t, { terms: asked });
   const on = asked.length ? ` on terms (${termsWords(asked, geo)})` : "";
-  if (!a.ok) return { ok: false, why: `asks ${name(t)} for ${on || !white ? "peace" : "a white peace"}${on}, which refuses (${a.why}); the war goes on` };
+  if (!a.ok) return { ok: false, why: `asks ${name(t)} for peace${on}, which refuses (${a.why}); the war goes on` };
   const p = makePeace(g, geo, c, t, { terms: asked, how: asked.length ? "terms" : "white", text: `${name(c)}: makes peace with ${name(t)}${on || ", a white peace"}, which agrees (${a.why}); held land not named goes home` });
   return peaceResult(g, geo, p, t);
 }
@@ -3500,20 +3466,12 @@ function commanderFor(g, c, seat) {
   const pick = list.find((x) => x.seat === seat) || named.find((x) => x.seat === "war") || list.find((x) => x.seat === "generals");
   return pick || { seat: "generals", name: "its generals", command: GENERALS, off: false };
 }
-/**
- * How a country could reach a province: "land", "strait", "sea", or "" when it cannot. Story rules 13: from land it
- * stands in. Story rules 15, after the beta-3 cold review (Capo 4): in a war it joined at a partner's call (the war's
- * `join`), neither side crosses open sea: a partner fights where its land, or a narrow sea, meets the enemy's, so a
- * great power called in from the far side of the world takes no land there.
- */
+/** How a country could reach a province: "land", "strait", "sea", or "" when it cannot. Story rules 13: from land it stands in. */
 function reach(g, geo, c, id) {
   if (geo.neighbours(id).some((n) => holderOf(g, geo, n) === c)) return "land";
   if ((geo.across?.(id) || []).some((n) => holderOf(g, geo, n) === c)) return "strait";
-  if (joinedWith(g, geo, c, id)) return "";
   return geo.coastal(id) && (mightOf(geo, c) >= 6 || (g.ledgers?.[c]?.fleet || 0) >= 1) && geo.hasCoast(c) ? "sea" : ""; // story rules 14: or a fleet built
 }
-/** The war between `c` and whoever stands in `id`, when it was joined at a call (story rules 15, beta-3 review Capo 4). */
-const joinedWith = (g, geo, c, id) => { const w = g.wars.find((x) => x.pair === pair(c, holderOf(g, geo, id))); return w?.join ? w : null; };
 
 /**
  * Everything the attack check will use, before it is made: the same numbers the preview shows and the rules roll.
@@ -3526,8 +3484,6 @@ function attackPlan(g, geo, c, id, order = {}, most = Infinity, weigh = null) {
   if (!atWar(g, c, o)) return { ok: false, why: `attack on ${place} refused: not at war with ${geo.name(o)}, which holds it` };
   if (most < 1) return { ok: false, why: `attack on ${place} refused: one push a month on each front, and this front's next push is due ${nextPush(g, c, o) || "next month"}` };
   const way = reach(g, geo, c, id);
-  const joinedW = !way && joinedWith(g, geo, c, id);
-  if (joinedW) return { ok: false, why: `attack on ${place} refused: it touches no land ${geo.name(c)} holds and no narrow sea joins them, and in a war joined at ${geo.name(joinedW.join)}'s call no side crosses open sea` };
   if (!way) return { ok: false, why: `attack on ${place} refused: it touches no land ${geo.name(c)} holds, no narrow sea joins them, and ${geo.name(c)} cannot cross open sea in strength` };
   let approach = APPROACHES[order.approach] && c === g.player && g.mode !== "citizen" ? order.approach : "steady", note = "";
   if (approach === "patient" && most < 2) { approach = "steady"; note = " (the turn is too short to be patient)"; }
@@ -6828,14 +6784,12 @@ const PEACE = {
     white: ["{a} and {b} make a white peace: held land goes back to its owners.", "The war between {a} and {b} ends with nothing won: each takes back what it owned."],
     forced: ["Worn out, {a} and {b} stop fighting. {by} is ahead and keeps what its score allows: {terms}.", "Neither {a} nor {b} can fight on. The peace follows the war score: {terms}."],
     capitulation: ["{of} has no free land left and gives in to {by}: {terms}.", "{of} capitulates. {by} dictates the peace: {terms}."],
-    joined: ["Its partner at peace, {a} and {b} end the war it was called into. The peace follows the war score: {terms}.", "Called in by a partner now at peace, {a} and {b} stop fighting, and the war score sets the peace: {terms}."],
   },
   old: {
     terms: ["{a} and {b} make peace and set their seals to it: {terms}.", "Peace between {a} and {b}, sworn on terms: {terms}."],
     white: ["{a} and {b} make a white peace: held land goes back to its lords.", "The war between {a} and {b} ends with nothing won: each takes back what was its own."],
     forced: ["Worn out, {a} and {b} lay down their arms. {by} has the better of it and keeps what it can: {terms}.", "Neither {a} nor {b} can fight on, and the peace follows the fortunes of the war: {terms}."],
     capitulation: ["{of} has no land left free and yields to {by}: {terms}.", "{of} submits. {by} sets the peace: {terms}."],
-    joined: ["Their allies at peace, {a} and {b} lay down the war they were called into, and the fortunes of the war set the peace: {terms}.", "Called to a war their allies have ended, {a} and {b} make peace as the war stood: {terms}."],
   },
 };
 /**
@@ -11328,9 +11282,6 @@ function orderMatch(g, geo, text) {
     const c = country || (foes.length === 1 ? foes[0] : "");
     if (!c) return { why: foes.length ? "name the country to make peace with" : "you are at war with no one" };
     if (!atWar(g, me, c)) return { why: `you are not at war with ${name(c)}` };
-    // beta-3 review (Capo 1): with their offer open, words for peace are a white peace of the player's own, answered by its
-    // sum; taking the offer is its own answer ("accept the offer", or Accept under Actions)
-    if ((g.offers || []).some((o) => o.from === c && o.kind === "peace")) return { order: { text: `Propose a white peace to ${name(c)} (${c}).`, verb: "PEACE", target: c, detail: "white" }, note: `a white peace of your own, answered by its sum in place of ${name(c)}'s offer; to take the offer, accept it under Actions` };
     return { order: { text: `Propose peace to ${name(c)} (${c}).`, verb: "PEACE", target: c, detail: "" } };
   }
   if (/\b(non-?aggression|pact|promise not to (attack|fight)|never to (attack|fight))\b/.test(low) && !/\b(trade|defen[cs]\w*|security|military|mutual)\b/.test(low)) {
@@ -11566,13 +11517,6 @@ function takeOne(g, geo, text) {
   return r;
 }
 
-/**
- * The actions the rules carry with no AI: orders by card or by typed words, missions, plans, an open crisis, the
- * policy and a typed build order. Any other action in the player's words waits for a turn told by an AI (site/game.js
- * rulesOnly). Beta-3 review (Capo 2): the build was missing, so "Build works in Masovia" was understood and then kept.
- */
-const byRules = (g) => new Set([...(g.orders || []), ...(g.sends || []), ...(g.plans || []), g.crisis, g.policy, g.build].filter(Boolean).map((x) => x.text));
-
 /** The end of a turn: the policy set this turn is carried out, if its action still stands. Returns receipt lines with gauge pushes. */
 function settlePolicy(g, to, geo, actions = []) {
   const p = g.policy && POL.get(g.policy.id), me = g.player, lines = [], rules = g.mode !== "citizen" && geo.holds(me);
@@ -11602,7 +11546,7 @@ function keepTyped(s) {
   };
 }
 
-$x.POLICY = POLICY; $x.POLICIES = POLICIES; $x.readTyped = readTyped; $x.takeTyped = takeTyped; $x.TYPED = TYPED; $x.byRules = byRules; $x.settlePolicy = settlePolicy; $x.keepTyped = keepTyped;
+$x.POLICY = POLICY; $x.POLICIES = POLICIES; $x.readTyped = readTyped; $x.takeTyped = takeTyped; $x.TYPED = TYPED; $x.settlePolicy = settlePolicy; $x.keepTyped = keepTyped;
 return $x; })({});
 $m[43] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -13074,7 +13018,7 @@ const startOf = (s) => Object.fromEntries(Object.entries(s.owners || {}).filter(
 const ORDERS = ["ATTACK", "TREATY", "PEACE", "PACT", "WAR", "BREAK", "CALL", "POSTURE", "BUILD"], KINDS = ["trade", "defence", "alliance"], POSTURE = ["hold", "press", "main", "generals"];
 // story rules 13: a peace order's own terms, as terms.js termsText writes them
 const TERMS_TEXT = /^(?:(?:keep|back|cut|free):[A-Za-z0-9_-]{1,40}|tribute)(?:,(?:(?:keep|back|cut|free):[A-Za-z0-9_-]{1,40}|tribute)){0,19}$/;
-const detailOf = (o, known) => (KINDS.includes(o.detail) || (o.verb === "CALL" && known(o.detail)) || (o.verb === "POSTURE" && POSTURE.includes(o.detail)) || (o.verb === "PEACE" && (TERMS_TEXT.test(o.detail || "") || o.detail === "white")) || (o.verb === "BUILD" && Object.hasOwn(PROJECTS, o.detail || "")) ? o.detail : "");
+const detailOf = (o, known) => (KINDS.includes(o.detail) || (o.verb === "CALL" && known(o.detail)) || (o.verb === "POSTURE" && POSTURE.includes(o.detail)) || (o.verb === "PEACE" && TERMS_TEXT.test(o.detail || "")) || (o.verb === "BUILD" && Object.hasOwn(PROJECTS, o.detail || "")) ? o.detail : "");
 // story rules 14: a project ordered: works or a fort in a province, the army or a fleet for the country
 const buildOk = (o, isProvince, known) => Object.hasOwn(PROJECTS, o.detail || "") && (o.detail === "works" || o.detail === "fort" ? isProvince(o.target) : known(o.target));
 const keepOrders = (v, isProvince, known) => (Array.isArray(v) ? v : []).map((o) => ({ ...o, verb: ORDERS.includes(o?.verb) ? o.verb : "ATTACK" }))
@@ -16853,7 +16797,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "cb4461ee";
+const BUILD = "456cd5cd";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -20866,7 +20810,7 @@ return $x; })({});
 $m[109] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Written by tools/early.mjs from release/standing.json: do not edit by hand. The pages under their bar, or with no score
-// yet (the slip rule), by surface, as page keys. Scores: beta-1, with beta-3's desktop Capo and launcher (2026-12-06).
+// yet (the slip rule), by surface, as page keys. Scores: beta-1, with beta-2's desktop Capo and launcher (2026-12-06).
 // They are shown as early only when MARK_EARLY in site/config.js is on (site/earlymark.js).
 const EARLY = { desktop: ["game", "home", "glass", "inch", "banners", "fable"], website: ["glass", "game", "world"] };
 
@@ -26363,10 +26307,11 @@ $m[138] = (($x) => {
 //     and answers a controller. In a frame of the app's own launcher it also takes the launcher's { type: "look", record }
 //     message (the stage's "look", unified-ui.md 4, B1).
 //   paintTable(record, root, sys)    - paints one record onto an element and answers what was drawn; nothing is kept.
+//   paintClearSheet(el, state, sys) - a game's Settings sheet in Clear on the page's ground (guard 7); unpaintClearSheet(el).
 //   tableLook(record, sys)           - the record resolved and mended, with the guards run: no page needed.
 //   tableProperties(state)           - the custom properties for that state.
 //   seatRing(rgb, state)             - whether a seat's colour needs a ring in ink on the chrome (guard 3).
-const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, ratio, readLook, resolve, system, unhsl } = $m[139];
+const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, presetRecord, ratio, readLook, resolve, system, unhsl } = $m[139];
 const { clothOver } = $m[27];
 
 const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -26493,6 +26438,17 @@ function unpaintTable(root = globalThis.document?.documentElement) {
   for (const k of ["tablelook", "ground", "density"]) delete root.dataset[k];
 }
 
+/* ---- Settings stays readable (unified-ui.md 3.6 guard 7) ---- */
+/** Paints an element (a game's Settings sheet) in Clear on the ground the page wears, through the CSS object model, so the
+ *  way back is never lost under a hard-to-read theme. Only that element takes the tokens; the page keeps the look. Under
+ *  forced colours the system's hold. state: what tableLook() answered for the page. Answers the Clear state, or null. */
+function paintClearSheet(el, state, sys = {}) {
+  if (!el?.style || !state || state.forced) { unpaintTable(el); return null; }
+  return paintTable(presetRecord("clear", state.dark ? "dark" : "light", { highContrast: !!state.hc }), el, { ...sys, dark: !!state.dark, hc: !!state.hc, forced: false });
+}
+/** Takes the Clear tokens off a sheet again. */
+const unpaintClearSheet = unpaintTable;
+
 /* ---- Table cloth follows the look (ruling 166 point 2), off by default ---- */
 /** Where the switch is kept: this app's storage, shared by the launcher and every game, as the board style is. */
 const CLOTH_KEY = "capo-cloth";
@@ -26557,7 +26513,7 @@ function startTableLook({ host = globalThis, bridge = host.bridge, skin = () => 
   return c;
 }
 
-$x.LACQUER = LACQUER; $x.panelOver = panelOver; $x.guardPanels = guardPanels; $x.checkPanels = checkPanels; $x.SEAT_NEED = SEAT_NEED; $x.seatRing = seatRing; $x.tableLook = tableLook; $x.tableProperties = tableProperties; $x.paintTable = paintTable; $x.unpaintTable = unpaintTable; $x.CLOTH_KEY = CLOTH_KEY; $x.CLOTHS = CLOTHS; $x.clothChosen = clothChosen; $x.clothOf = clothOf; $x.startTableLook = startTableLook;
+$x.LACQUER = LACQUER; $x.panelOver = panelOver; $x.guardPanels = guardPanels; $x.checkPanels = checkPanels; $x.SEAT_NEED = SEAT_NEED; $x.seatRing = seatRing; $x.tableLook = tableLook; $x.tableProperties = tableProperties; $x.paintTable = paintTable; $x.unpaintTable = unpaintTable; $x.paintClearSheet = paintClearSheet; $x.unpaintClearSheet = unpaintClearSheet; $x.CLOTH_KEY = CLOTH_KEY; $x.CLOTHS = CLOTHS; $x.clothChosen = clothChosen; $x.clothOf = clothOf; $x.startTableLook = startTableLook;
 return $x; })({});
 $m[141] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -26865,7 +26821,7 @@ const { importView, cameFrom } = $m[130];
 // keyless hook: the gazette, pressure, war from the card, what treaties do, and the endings (site/keyless.js; cold review 3, fixes 6 to 8)
 const { ambitionChip, endings, eventNotice, gazetteView, pledged, pressNotices, treatyMeans, warCard } = $m[137];
 // typed hook: with no AI, actions in your own words are read by rule (src/story/typed.js; rules version 8)
-const { byRules, takeTyped } = $m[58];
+const { takeTyped } = $m[58];
 const { theName } = $m[32];
 // depth hook: with no AI, the council, counsel and chats by rule (src/story/lives.js, src/story/rulestalk.js; rules version 7)
 const { rulesAsk, rulesCouncil } = $m[46];
@@ -27895,7 +27851,7 @@ function rulesOnly() {
   try { localStorage.setItem(RULES_OK, "1"); } catch { /* said again next time */ }
   if (pending.tried) logRules(); // airun hook: the AI was asked this turn and gave nothing usable
   // orders by card are read; actions in the player's own words wait for a turn told by an AI
-  const cards = byRules(state); // typed hook: orders, a policy and a build read by rule are carried out (beta-3 review Capo 2)
+  const cards = new Set([...(state.orders || []), ...(state.sends || []), ...(state.plans || []), state.crisis, state.policy].filter(Boolean).map((x) => x.text)); // typed hook: a policy read by rule is carried out
   const own = pending.actions.filter((a) => !cards.has(a));
   pending.actions = pending.actions.filter((a) => cards.has(a));
   settleTurn({ rules: true, events: [], moves: [], news: [], summary: "", dropped: [], stop: pending.to }, // keyless hook: the turn's summary is the gazette's first sentence
@@ -28687,16 +28643,14 @@ function peacePart(foe) {
   const go = el("div", undefined, "row"), keys = t.picked.length ? t.picked : t.terms.filter((x) => x.kind === "white").map((x) => x.key);
   const asked = t.terms.filter((x) => keys.includes(x.key)).map((x) => x.term).filter(Boolean), countered = !!proposed?.detail;
   const propose = (label, cls) => button(label, () => {
-    order({ text: `Propose peace to ${name(foe)} (${foe}): ${termsClause(state, G, asked)}.`, verb: "PEACE", target: foe, detail: termsText(asked) || "white" }); // rules13-api 5: the detail is termsText(terms); "white" for a white peace (beta-3 review Capo 1)
+    order({ text: `Propose peace to ${name(foe)} (${foe}): ${termsClause(state, G, asked)}.`, verb: "PEACE", target: foe, detail: termsText(asked) }); // rules13-api 5: the detail is termsText(terms)
     open("war");
   }, cls);
   // beta-2 review (Capo 11): a counter-offer while theirs is open. The rules answer a PEACE with terms of its own on its own sum,
-  // offer or no (worldrules.js peace). Beta-3 review (Capo 1): a white peace from the table is a proposal too (detail
-  // "white"), answered by the sum shown above, never their offer in its place; Accept under Actions takes the offer.
+  // offer or no (worldrules.js peace); a PEACE with no terms takes their offer as made, so a white peace is answered there.
   if (offered) {
-    const white = asked.every((x) => x.k === "white");
-    go.append(el("p", `${name(foe)} has offered peace: accept or decline it under Actions, or ask terms of your own instead. ${countered ? `Your own ${proposed.detail === "white" ? "white peace is" : "terms are"} proposed: answered by the sum above, and the offer is set aside. If they refuse, the war goes on.` : `Proposed, ${white ? "a white peace is" : "your terms are"} answered by the sum above, in place of the offer: if they refuse, the war goes on.`}`, "note"));
-    if (asked.length) go.append(propose(countered ? "Counter-offer made: change it" : white ? "Propose a white peace instead" : "Propose these terms instead", countered ? "plain" : "go"));
+    go.append(el("p", `${name(foe)} has offered peace: accept or decline it under Actions, or ask terms of your own instead. ${countered ? "Your own terms are proposed: they are answered by their sum, and the offer is set aside." : asked.length ? "Proposed, your terms are answered by their sum, in place of the offer." : "Tick a term to ask for: a white peace from you takes their offer as made."}`, "note"));
+    if (asked.length) go.append(propose(countered ? "Counter-offer made: change it" : "Propose these terms instead", countered ? "plain" : "go"));
   } else go.append(propose(proposed ? "Terms proposed: change them" : "Propose these terms", proposed ? "plain" : "go"));
   box.append(el("h4", "Peace table"), el("p", `Each term has a price in war score. Tick the terms to ask for; the answer is worked out before you propose. ${t.cap ? `${t.cap[0].toUpperCase()}${t.cap.slice(1)}.` : ""}`.trim(), "note"), list, sums, go);
   return box;

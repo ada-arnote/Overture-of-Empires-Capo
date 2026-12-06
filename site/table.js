@@ -42,7 +42,7 @@ import { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } fro
 // skins hook: Make my own words, with the test skins
 import { skinEditor, syncSkins } from "./skinedit.js";
 // look hook (ruling 166): in the desktop app the launcher's look draws this screen's chrome, never the board (site/tablelook.js)
-import { CLOTHS, seatRing, startTableLook } from "./tablelook.js";
+import { CLOTHS, paintClearSheet, seatRing, startTableLook, unpaintClearSheet } from "./tablelook.js";
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -166,6 +166,7 @@ let hush = 0;
 export function toast(t, spoken = true) { const b = $("toast"); b.setAttribute("aria-live", spoken ? "polite" : "off"); b.textContent = skinned(t); b.classList.add("on"); clearTimeout(hush); hush = setTimeout(() => b.classList.remove("on"), Math.max(4000, 70 * t.length)); } // long enough to read
 /** One sheet at a time. `kind` widens it (the menu, the end); no `close` leaves the closing to the sheet's own buttons and Escape. */
 export function sheet(title, body, close = "Close", kind = "") {
+  unpaintClearSheet($("sheet")); // Settings alone is drawn in Clear (unified-ui.md 3.6 guard 7)
   $("sheet").className = kind === "paper" ? kind : `panel ${kind}`; // paper for what is read, lacquer for the rest
   const fresh = !$("sheet").open || $("sheet-body").firstChild !== body;
   $("sheet-title").textContent = skinned(title);
@@ -1000,6 +1001,11 @@ export function createTable(G) {
     sheet("How to play", withOldNote(kin ? (() => { const box = el("div"); box.append(u, el("p", kin, "about")); return box; })() : u, T.demo ? null : T.match.game, G.game), "Close", "paper"); // rules shelf: a note atop an older game's help
   }
   /** One menu, the same in every table game: Game, Settings, Link play, About. */
+  /** Guard 7 (unified-ui.md 3.6): the Settings tab draws in Clear on the page's ground, so the way back is never lost. */
+  function clearSettings() {
+    if (!$("sheet").open || !$("sheet-body").contains(menuBox)) return;
+    if (tab === "settings" && tableLook.active) paintClearSheet($("sheet"), tableLook.state); else unpaintClearSheet($("sheet"));
+  }
   function menu(at = tab) {
     tab = at;
     if (!$("sheet").open || !$("sheet-body").contains(menuBox)) sheet(G.title, menuBox, T.demo ? "Close" : "Resume", "wide tabbed");
@@ -1007,6 +1013,7 @@ export function createTable(G) {
     for (const b of tabs.children) b.setAttribute("aria-controls", pane.id);
     pane.setAttribute("aria-label", tabs.querySelector("[aria-selected=true]").textContent);
     pane.replaceChildren({ game: gameTab, settings: settingsTab, link: linkBox, about: aboutTab }[tab]());
+    clearSettings();
   }
   function gameTab() {
     const box = el("div", undefined, "stack"), add = (t, f, cls = "quiet") => { const b = el("button", t, cls); b.type = "button"; b.onclick = () => { closeSheet(); f(); }; box.append(b); return b; };
@@ -1356,7 +1363,7 @@ export function createTable(G) {
   wordingReady().then(() => (testSkins() ? syncSkins(bridge) : 0)).then(() => { brandWords(); const st = board && wearSkin(board.styles); if (currentSkin().id === "ours" && !st) { if (testSkins() && !(T.match && !T.demo)) titleCard(); return; } board?.setPieces?.(skinPieces()); if (st) { board.setStyle(st); dress(); board.recolour?.(); } if (T.match && !T.demo) panel(); else titleCard(); });
   // look hook: a new look repaints the chrome at once; the board is drawn again only when its cloth changed (the switch, off by default)
   let clothWas = tableLook.clothWorn;
-  tableLook.on(() => { apply(); if (tableLook.clothWorn !== clothWas && board?.styles?.length) board.setStyle(board.style); clothWas = tableLook.clothWorn; });
+  tableLook.on(() => { apply(); clearSettings(); if (tableLook.clothWorn !== clothWas && board?.styles?.length) board.setStyle(board.style); clothWas = tableLook.clothWorn; });
   // stage hook (site/stagelink.js): hidden in the launcher's menus, no board draws (risk R3) and the card hears that a solo clock
   // is held; shown, the boards draw what they were asked to meanwhile; Save and close keeps the game before the page says closed
   onStage((kind) => {
