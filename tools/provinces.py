@@ -321,7 +321,7 @@ def main(folder, count):
     # each province's label: the point furthest inside its largest piece (capo-improve 3.0), not the source's own point, which
     # may lie in the sea or in a neighbour; and a province split by the 180 degree line gets a box of its larger side
     for p in out_provinces:
-        outline = [[q for k in r for q in (flat[live[k]] if k >= 0 else flat[live[~k]][::-1])] for r in p["rings"]]
+        outline = [[q for k in r for q in (coarse[live[k]] if k >= 0 else coarse[live[~k]][::-1])] for r in p["rings"]]  # p132: on the old line, so labels (which the game reads) stay put
         x, y = furthest_inside(outline)
         if x is not None and (on_land(round(x), round(y), outline) or not on_land(*p["label"], outline)): p["label"] = [round(x), round(y)]  # a speck of an island keeps the source's point when whole units fall off it
         xs = [q[0] for r in outline for q in r]
