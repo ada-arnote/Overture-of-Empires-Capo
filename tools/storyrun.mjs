@@ -84,8 +84,8 @@ export function worlds(root = ROOT) {
   layPresets(presets, { countries: earth.countries, provinces: earth.provinces }, (s) => checkScenario(s, (c) => onMap.has(c), (id) => ids.has(id)));
   return { earth, disputes, presets, cities };
 }
-/** Every built-in start: the clean slate and the presets that lay without fault. */
-export const startIds = (w) => [...SCENARIOS.map((s) => s.id), ...w.presets.filter((p) => !p.broken).map((p) => p.id)];
+/** Every built-in Earth start: the clean slate and the presets that lay without fault (fan-world starts play on their own maps). */
+export const startIds = (w) => [...SCENARIOS.map((s) => s.id), ...w.presets.filter((p) => !p.broken && !p.world?.map).map((p) => p.id)];
 
 /** A map's fixed facts, read once: neighbours, narrow seas, coast, each country's home and the land in dispute. */
 export function shape(world, areas, cities = null) {
