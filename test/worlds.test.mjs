@@ -115,7 +115,7 @@ test("the registry: each preset is a scenario with a known kind, and each world 
   assert.equal(new Set(PRESETS.map((p) => p.id)).size, PRESETS.length);
   for (const p of PRESETS) {
     assert.ok(KINDS[p.kind] && p.title && p.blurb && p.opening && /^\d{4}-\d{2}-\d{2}$/.test(p.start), p.id);
-    if (!p.world) continue;
+    if (!p.world || p.world.map) continue; // a fan world's start plays on its own map file, not a made world (test/fanscen.test.mjs checks those)
     const s = staged(p), w = madeWorld(p.world).data;
     assert.deepEqual(Object.keys(s.might).sort(), Object.keys(w.countries).sort(), "every country has its might");
     assert.ok(Object.values(s.might).every((n) => Number.isInteger(n) && n >= 1 && n <= 10));
