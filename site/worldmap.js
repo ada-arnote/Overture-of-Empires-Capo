@@ -14,6 +14,7 @@ import { WorldGround } from "../src/map/world.js";
 import { dealCountries, hex, lateMarks, parseColour } from "../src/map/dealmap.js";
 import { frontArcs, frontsOf, leftOf, pressed, teeth } from "../src/map/warmap.js";
 import { areaOf, nameCurve, nameSpot } from "../src/map/countrylabel.js";
+import { chaikin } from "../src/map/smooth.js";
 import { boxOf, bundledRelief, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } from "./worldclose.js";
 import { bridge } from "./bridge.js";
 import { VERSION } from "./config.js";
@@ -36,8 +37,9 @@ export async function loadWorld(url, disputesUrl = "") {
   if (towns) world.cities = towns.cities.map(([name, x, y, rank, at]) => ({ name, x: x / 10, y: y / 10, rank, at })); // mapdata hook
   if (waters) {
     const line = (d, path, close) => { let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; if (i) path.lineTo(x / 10, y / 10); else path.moveTo(x / 10, y / 10); } if (close) path.closePath(); };
+    const river = (d, path) => { const pts = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; pts.push([x / 10, y / 10]); } chaikin(pts).forEach(([px, py], i) => (i ? path.lineTo(px, py) : path.moveTo(px, py))); }; // p132: rivers rounded, not pointy
     world.rivers = [0, 1, 2, 3].map(() => new Path2D()); world.lakes = new Path2D(); world.lakeRings = [];
-    for (const [rank, ...d] of waters.rivers) line(d, world.rivers[rank]);
+    for (const [rank, ...d] of waters.rivers) river(d, world.rivers[rank]);
     for (const d of waters.lakes) { line(d, world.lakes, true); const ring = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; ring.push([x / 10, y / 10]); } world.lakeRings.push(ring); } // capomap: lakes as outlines too, for the lit ground
     layWaters(world, waters); // capobake: the rivers' names, for the card and the close band
   }
@@ -45,7 +47,7 @@ export async function loadWorld(url, disputesUrl = "") {
 }
 /** A world as the page uses it, from the plain data of a map file or of a world made from a seed. */
 export function unpackWorld(w, disputes = { areas: [] }) {
-  const arcs = w.arcs.map((d) => { const pts = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; if (i === 0) { x = d[0]; y = d[1]; } pts.push([x, y]); } return pts; });
+  const arcs = w.arcs.map((d) => { const pts = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; if (i === 0) { x = d[0]; y = d[1]; } pts.push([x, y]); } return chaikin(pts); }); // p132: corners cut once here, so fills, borders, coasts and the lit ground all round alike
   const sides = arcs.map(() => []);
   const byId = new Map();
   w.provinces.forEach((p, n) => {
