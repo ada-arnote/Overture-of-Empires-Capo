@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-56+W98x/SLATb876VrdsQb0fTGPbA1WsjiQfUJJKwgo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Mt/jxQinu5J1FYRV3xas82u8LsX4K1l5236GXf6zkB4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The world map · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4101,7 +4101,36 @@ function lettersAlong(pts, widths, spacing = 0) {
 
 $x.areaOf = areaOf; $x.inside = inside; $x.bodiesOf = bodiesOf; $x.nameSpot = nameSpot; $x.nameCurve = nameCurve; $x.lettersAlong = lettersAlong;
 return $x; })({});
-$m[26] = (($x) => {
+$m[25] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Smoothing for the map's lines (p132): Chaikin's corner cutting, done once when a map is unpacked, so province fills,
+// borders, coasts and rivers come out rounded instead of pointy. Looks only: no rule reads any of it, and the map file
+// is untouched, so province ids, neighbours and saves are as before.
+
+/**
+ * A line with its corners cut, rounds times: each segment's quarter and three-quarter points take the place of its ends.
+ * An open line keeps its two ends exactly, so arcs that meet at a joint still meet there and shared borders stay shared.
+ * A closed line (first point equal to the last) is cut all the way round and closed again. pts: [[x, y], ...].
+ */
+function chaikin(pts, rounds = 2) {
+  let line = pts;
+  for (let n = 0; n < rounds && line.length > 2; n++) {
+    const closed = line[0][0] === line[line.length - 1][0] && line[0][1] === line[line.length - 1][1];
+    const out = closed ? [] : [line[0]], last = line.length - 2;
+    for (let i = 0; i <= last; i++) {
+      const [ax, ay] = line[i], [bx, by] = line[i + 1];
+      if (closed || i > 0) out.push([ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25]);
+      if (closed || i < last) out.push([ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75]);
+    }
+    out.push(closed ? out[0] : line[line.length - 1]);
+    line = out;
+  }
+  return line;
+}
+
+$x.chaikin = chaikin;
+return $x; })({});
+$m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The detail of an invented world (capo-improve 3.4): relief, cover, rivers and towns, made from the grid the generator
 // worked the world out on (makeWorld(...).grid), not from noise picked by a number. Whole-number maths and fixed orders, so
@@ -4311,13 +4340,13 @@ function roadsOf(towns, touch, most = 64) {
 
 $x.DETAIL = DETAIL; $x.STREAM = STREAM; $x.worldDetail = worldDetail; $x.closeFacts = closeFacts; $x.riversBy = riversBy; $x.roadsOf = roadsOf;
 return $x; })({});
-$m[25] = (($x) => {
+$m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The close band of Capo's map (capo-improve 3.1 and 3.4), split from site/worldmap.js: what an invented world's own detail
 // gives the map (relief, cover, rivers and towns from src/map/worlddetail.js), the smaller towns of the real world fetched
 // when first needed, roads between towns, and names written along a curve: a country's along its land, a river's along
 // its course. Looks only: no rule reads any of it.
-const { closeFacts, riversBy, roadsOf, worldDetail } = $m[26];
+const { closeFacts, riversBy, roadsOf, worldDetail } = $m[27];
 const { lettersAlong } = $m[24];
 
 /**
@@ -4457,7 +4486,7 @@ function writeAlong(ctx, text, pts, px, weight, taken, { fill = "#f3ead2", ink =
 
 $x.layDetail = layDetail; $x.layWaters = layWaters; $x.boxOf = boxOf; $x.pictureOf = pictureOf; $x.fetchTowns = fetchTowns; $x.RELIEF_PACK = RELIEF_PACK; $x.bundledRelief = bundledRelief; $x.packRelief = packRelief; $x.townsOn = townsOn; $x.roadsPath = roadsPath; $x.facts = facts; $x.writeAlong = writeAlong;
 return $x; })({});
-$m[28] = (($x) => {
+$m[29] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -4466,7 +4495,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "78c36f0d";
+const BUILD = "7dbc1837";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4539,7 +4568,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.MARK_EARLY = MARK_EARLY; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.PUBLIC_TEST_SKINS = PUBLIC_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[27] = (($x) => {
+$m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -4548,7 +4577,7 @@ $m[27] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, update tells of a newer version and installs it, packs gets asset packs, and prefs keeps the launcher's look. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[28];
+const { VERSION } = $m[29];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -4654,7 +4683,7 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.storySaveWords = storySaveWords; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[29] = (($x) => {
+$m[30] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
@@ -4700,12 +4729,13 @@ const { WorldGround } = $m[21];
 const { dealCountries, hex, lateMarks, parseColour } = $m[22];
 const { frontArcs, frontsOf, leftOf, pressed, teeth } = $m[23];
 const { areaOf, nameCurve, nameSpot } = $m[24];
-const { boxOf, bundledRelief, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } = $m[25];
-const { bridge } = $m[27];
-const { VERSION } = $m[28];
+const { chaikin } = $m[25];
+const { boxOf, bundledRelief, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } = $m[26];
+const { bridge } = $m[28];
+const { VERSION } = $m[29];
 // figures hook
 const { eraOf, figures } = $m[10];
-const { shelf } = $m[29];
+const { shelf } = $m[30];
 
 /** Fetch and unpack a world: absolute points for every arc, a path, box and middle for every province. */
 async function loadWorld(url, disputesUrl = "") {
@@ -4722,8 +4752,9 @@ async function loadWorld(url, disputesUrl = "") {
   if (towns) world.cities = towns.cities.map(([name, x, y, rank, at]) => ({ name, x: x / 10, y: y / 10, rank, at })); // mapdata hook
   if (waters) {
     const line = (d, path, close) => { let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; if (i) path.lineTo(x / 10, y / 10); else path.moveTo(x / 10, y / 10); } if (close) path.closePath(); };
+    const river = (d, path) => { const pts = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; pts.push([x / 10, y / 10]); } chaikin(pts).forEach(([px, py], i) => (i ? path.lineTo(px, py) : path.moveTo(px, py))); }; // p132: rivers rounded, not pointy
     world.rivers = [0, 1, 2, 3].map(() => new Path2D()); world.lakes = new Path2D(); world.lakeRings = [];
-    for (const [rank, ...d] of waters.rivers) line(d, world.rivers[rank]);
+    for (const [rank, ...d] of waters.rivers) river(d, world.rivers[rank]);
     for (const d of waters.lakes) { line(d, world.lakes, true); const ring = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; ring.push([x / 10, y / 10]); } world.lakeRings.push(ring); } // capomap: lakes as outlines too, for the lit ground
     layWaters(world, waters); // capobake: the rivers' names, for the card and the close band
   }
@@ -4731,7 +4762,7 @@ async function loadWorld(url, disputesUrl = "") {
 }
 /** A world as the page uses it, from the plain data of a map file or of a world made from a seed. */
 function unpackWorld(w, disputes = { areas: [] }) {
-  const arcs = w.arcs.map((d) => { const pts = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; if (i === 0) { x = d[0]; y = d[1]; } pts.push([x, y]); } return pts; });
+  const arcs = w.arcs.map((d) => { const pts = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; if (i === 0) { x = d[0]; y = d[1]; } pts.push([x, y]); } return chaikin(pts); }); // p132: corners cut once here, so fills, borders, coasts and the lit ground all round alike
   const sides = arcs.map(() => []);
   const byId = new Map();
   w.provinces.forEach((p, n) => {
@@ -5403,7 +5434,7 @@ function worldMap(canvas, world, o) {
 
 $x.loadWorld = loadWorld; $x.unpackWorld = unpackWorld; $x.dealWorld = dealWorld; $x.ownerColour = ownerColour; $x.onLand = onLand; $x.worldMap = worldMap;
 return $x; })({});
-$m[31] = (($x) => {
+$m[32] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Written by tools/early.mjs from release/standing.json: do not edit by hand. The pages under their bar, or with no score
 // yet (the slip rule), by surface, as page keys. Scores: beta-1, with beta-3's desktop Capo and launcher (2026-12-06).
@@ -5412,13 +5443,13 @@ const EARLY = { desktop: ["game", "home", "glass", "inch", "banners", "fable"], 
 
 $x.EARLY = EARLY;
 return $x; })({});
-$m[30] = (($x) => {
+$m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Marked early" (the slip rule, RELEASING.md): a small badge and one plain line on a page under its bar. Which pages are
 // early is in site/early.js (written by tools/early.mjs from release/standing.json). Nothing is shown until MARK_EARLY in
 // site/config.js is on: off in the repository, on in the release's copy (tools/release.mjs).
-const { MARK_EARLY } = $m[28];
-const { EARLY } = $m[31];
+const { MARK_EARLY } = $m[29];
+const { EARLY } = $m[32];
 
 /** The one plain line the mark reads as. */
 const EARLY_LINE = "Early: still being polished";
@@ -5475,7 +5506,7 @@ function markPage(doc, key = pageKey(), surface = surfaceOf(), on = MARK_EARLY, 
 
 $x.EARLY_LINE = EARLY_LINE; $x.isEarly = isEarly; $x.surfaceOf = surfaceOf; $x.pageKey = pageKey; $x.earlyMark = earlyMark; $x.markCards = markCards; $x.markPage = markPage;
 return $x; })({});
-$m[33] = (($x) => {
+$m[34] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A game's page on the launcher's stage (ruling 166.5; docs/plans/unified-ui.md, B1): its side of the messages. The launcher's
 // side is site/stage.js. A page joins only when the desktop app's launcher (overture://app/site/home.html) is its parent and
@@ -5556,13 +5587,13 @@ function joinStage() {
 
 $x.staged = staged; $x.onTheStage = onTheStage; $x.stageHidden = stageHidden; $x.onStage = onStage; $x.MENUS_CLOCK_KEY = MENUS_CLOCK_KEY; $x.MENUS_CLOCK = MENUS_CLOCK; $x.menusClock = menusClock; $x.setMenusClock = setMenusClock; $x.menusHold = menusHold; $x.tellStage = tellStage; $x.joinStage = joinStage;
 return $x; })({});
-$m[32] = (($x) => {
+$m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // The one frame it stands aside for is the desktop app's own stage: an app page framed by the app's launcher, which is the top
 // page (site/stagelink.js, ruling 166.6). The shell keeps everything else out (desktop/frames.js); on the website the protocol is
 // https, so nothing changes there.
-const { joinStage, staged } = $m[33];
+const { joinStage, staged } = $m[34];
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
 try { const t = localStorage.getItem("capo-tent-theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch { /* no page, or storage is off: the system's choice stands */ }
 
@@ -5581,7 +5612,7 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[35] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Game skins: the words a table game shows and the look it wears, never its rules. A skin changes no rule, rule key, save,
 // link, replay, match record or hash: it only renames what is shown, and may name a style pack (src/map/style.js) to wear.
@@ -5910,15 +5941,15 @@ const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.p
 
 $x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.aOrAn = aOrAn; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
-$m[34] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[27];
+const { bridge } = $m[28];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
-const { setTestSkins, skinSay, term: skinTerm } = $m[35];
-const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[28];
+const { setTestSkins, skinSay, term: skinTerm } = $m[36];
+const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[29];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -6018,10 +6049,10 @@ $m[0] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A first look at the world province map that Capo's story worlds will be played on.
 const { loadWorld, worldMap } = $m[1];
-const { BUILD, SOURCE_URL, VERSION } = $m[28];
-const { markPage } = $m[30];
-const { guard } = $m[32];
-const { known, say } = $m[34];
+const { BUILD, SOURCE_URL, VERSION } = $m[29];
+const { markPage } = $m[31];
+const { guard } = $m[33];
+const { known, say } = $m[35];
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };

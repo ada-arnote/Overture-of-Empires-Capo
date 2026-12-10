@@ -13,7 +13,8 @@ from collections import defaultdict
 COUNT = 3000        # provinces wanted, worldwide (12 a country at least puts the floor near 2,300)
 FLOOR = 12          # a country keeps at least this many it can fold (or all it has, if fewer)
 WIDTH = 4000        # map units from 180 west to 180 east
-TOLERANCE = 1.1     # map units a simplified line may stray
+TOLERANCE = 0.6     # map units a simplified line may stray (p132: 1.1 left borders pointy)
+KEEP_TOLERANCE = 1.1  # p132: which islands are specks is still judged on the old, coarser line, so the same land (and narrow seas) is kept
 SPECK = 3.0         # square map units: smaller islands are left out (never a province's largest piece)
 SEA_KM = 150        # coasts closer than this across water are linked: a narrow sea
 HOPS = 4            # ...if they are more than this many land borders apart
@@ -275,7 +276,9 @@ def main(folder, count):
             forward = start_of[(g, e)] == line[0]
             pieces[g][i] = forward
     flat = [[miller(*p) for p in line] for line in arcs]
-    flat = [simplify(line, TOLERANCE) if line[0] != line[-1] else (lambda m: simplify(line[:m + 1], TOLERANCE) + simplify(line[m:], TOLERANCE)[1:])(len(line) // 2) for line in flat]
+    raw = flat
+    def simplified(tol): return [simplify(line, tol) if line[0] != line[-1] else (lambda m: simplify(line[:m + 1], tol) + simplify(line[m:], tol)[1:])(len(line) // 2) for line in raw]
+    flat, coarse = simplified(TOLERANCE), simplified(KEEP_TOLERANCE)
     def ends(i, fwd): a, b = arcs[i][0], arcs[i][-1]; return (a, b) if fwd else (b, a)
     out_provinces, codes, dropped = [], {}, 0
     for g in sorted(members, key=lambda k: rows[k]["adm1_code"]):
@@ -290,7 +293,7 @@ def main(folder, count):
                 i = next((j for j in by_start[tail] if j in todo), None) if tail != first else None
             rings_out.append(ring)
         def ring_area(ring):
-            pts = [p for k in ring for p in (flat[k] if k >= 0 else flat[~k][::-1])]
+            pts = [p for k in ring for p in (coarse[k] if k >= 0 else coarse[~k][::-1])]
             return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
         sized = sorted(((ring_area(r), r) for r in rings_out), key=lambda t: -t[0])
         alone = lambda r: all(len(sides[(min(arcs[k if k >= 0 else ~k][0], arcs[k if k >= 0 else ~k][1]), max(arcs[k if k >= 0 else ~k][0], arcs[k if k >= 0 else ~k][1]))]) == 1 for k in r)
@@ -318,7 +321,7 @@ def main(folder, count):
     # each province's label: the point furthest inside its largest piece (capo-improve 3.0), not the source's own point, which
     # may lie in the sea or in a neighbour; and a province split by the 180 degree line gets a box of its larger side
     for p in out_provinces:
-        outline = [[q for k in r for q in (flat[live[k]] if k >= 0 else flat[live[~k]][::-1])] for r in p["rings"]]
+        outline = [[q for k in r for q in (coarse[live[k]] if k >= 0 else coarse[live[~k]][::-1])] for r in p["rings"]]  # p132: on the old line, so labels (which the game reads) stay put
         x, y = furthest_inside(outline)
         if x is not None and (on_land(round(x), round(y), outline) or not on_land(*p["label"], outline)): p["label"] = [round(x), round(y)]  # a speck of an island keeps the source's point when whole units fall off it
         xs = [q[0] for r in outline for q in r]
