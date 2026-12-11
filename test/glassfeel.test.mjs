@@ -6,7 +6,7 @@ import { hush, hushed, noteOffers, offerBook, offerCard, seenGood, viewerOf, yie
 import { createMatch } from "../src/core/match.js";
 import { glass, boardOf } from "../src/games/glass/rules.js";
 
-const GOODS = ["Grain", "Glass", "Clay", "Salt"];
+const GOODS = ["Grain", "Stone", "Clay", "Timber"];
 
 test("a stolen good is seen by the thief and the robbed, never by the other seats", () => {
   const e = { kind: "toll", seat: 1, from: 2, good: 3 };
@@ -52,7 +52,7 @@ test("a bot's offers in one turn are kept together, with what was said to the ea
   card = offerCard(book, { from: 2, to: 0, give: 0, get: 2, n: 2, k: 1, countered: false }, 4, 0, GOODS);
   assert.equal(card.nth, 1);
   assert.match(card.head, /second offer this turn/);
-  assert.deepEqual(card.earlier, ["Your 1 Salt for 1 Glass: turned down."]);
+  assert.deepEqual(card.earlier, ["Your 1 Timber for 1 Stone: turned down."]);
   // another seat's turn starts afresh
   noteOffers(book, [{ kind: "ask", seat: 1, to: 0, give: 0, get: 2, n: 1, k: 1 }], 4, 0);
   assert.equal(offerCard(book, { from: 1, to: 0, give: 0, get: 2, n: 1, k: 1, countered: false }, 4, 0, GOODS).earlier.length, 0);

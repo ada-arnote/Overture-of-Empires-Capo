@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pastorale of Plenty, Traditional (rules version 8, ruling 175): the settle-and-trade game as its original is played, on corners and
-// edges. Nineteen land hexes in a frame of sea (thirty at five and six seats), five goods, settlements and cities on the corners
-// where hexes meet and roads on the edges between them, the original's costs, piece counts, bank, card deck, awards and
-// thresholds, harbours on the coast and the robber starting on the desert. The island is dealt at random from the standard
-// counts, with the two busiest numbers never side by side; the printed beginner map is not used.
+// Pastorale of Plenty, Traditional (rules version 9; 8 was ruling 175): the settle-and-trade game as its original is played, on
+// corners and edges. Nineteen land hexes in a frame of sea (thirty at five and six seats), five goods, settlements and cities on
+// the corners where hexes meet and roads on the edges between them, the original's costs, piece counts, bank, card deck, awards
+// and thresholds, harbours on the coast and the robber starting on the desert. Version 9 adds free trading (any goods, any
+// amounts, to the player whose turn it is, drafted one good at a time so every step is a listed move), the building step between
+// turns at five and six seats, and three ways to lay the island: dealt at random (the two busiest numbers never side by side),
+// our own fixed beginner island, or tiles at random with the numbers laid in a spiral.
 // Capo and Custom keep the hex-centre game in rules.js; this file holds only Traditional, and rules.js hands it the work.
+import { chance, seedState } from "../../core/random.js";
 import { hexBoard } from "../hex.js";
 
 export const NONE = -1, DESERT = -1;
 /** Port kinds: a good's own 2:1 harbour (0 to 4), or ANY, the 3:1 harbour. */
 export const ANY = 5;
-/** Our five goods. The Traditional words (the test skin): grain, ore, brick, lumber, wool. */
-export const WARES = ["Grain", "Glass", "Clay", "Salt", "Fleece"];
+/** Our five goods, as the table names them (the test skin's words: grain, ore, brick, lumber, wool). */
+export const WARES = ["Grain", "Stone", "Clay", "Timber", "Wool"];
 /** What each build costs, good by good: grain, ore, brick, lumber, wool. */
 export const PRICE = { road: [0, 0, 1, 1, 0], settlement: [1, 0, 1, 1, 1], city: [2, 3, 0, 0, 0], card: [1, 1, 0, 0, 1] };
 /** Each player's pieces. */
@@ -20,8 +23,17 @@ export const PIECES = { road: 15, settlement: 5, city: 4 };
 export const CARDS = ["knight", "roads", "plenty", "monopoly", "point"];
 /** Thresholds: largest army at 3 knights, longest road at 5 roads, a hand of more than 7 halves on a 7, 10 points to win. */
 export const LIMITS = { army: 3, road: 5, hand: 7, goal: 10 };
-/** What a 1:1 offer between players may be (the hex game's terms, kept): n of one good for k of another. */
-export const TERMS = [[1, 1], [2, 1], [3, 1], [1, 2], [1, 3]];
+/** Trading between players: offers a turn (a guard against endless haggling; bots stop long before it), and the most of one good
+ *  either side of an offer may name. */
+export const TRADE = { offers: 10, most: 9 };
+/** How the island is laid: dealt at random, our own fixed beginner island, or tiles at random and numbers in a spiral. */
+export const DEALS = ["random", "beginner", "spiral"];
+/** The numbers in the order the spiral lays them, from a corner of the coast inward, the desert skipped. The base island's is the
+ *  usual one; the larger island's is ours: the base order, then one more of each number. */
+export const SPIRAL = {
+  base: [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11],
+  big: [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11, 2, 5, 4, 6, 3, 9, 8, 11, 10, 12],
+};
 /** The two boards: the base island for two to four seats, the larger one for five and six. Tiles are counted good by good. */
 export const LAYOUTS = {
   base: { radius: 3, tiles: [4, 3, 3, 4, 4], deserts: 1, tokens: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12], deck: { knight: 14, roads: 2, plenty: 2, monopoly: 2, point: 5 }, bank: 19, ports: [ANY, ANY, ANY, ANY, 0, 1, 2, 3, 4] },
@@ -91,9 +103,36 @@ const total = (h) => h.reduce((n, v) => n + v, 0);
 const canPay = (h, c) => h.every((v, i) => v >= c[i]);
 const zero = () => [0, 0, 0, 0, 0];
 
+/** The land cells in spiral order: ring by ring from the coast inward, each ring walked the same way round, starting at `start`
+ *  and each inner ring beside where the last one ended. Whole numbers only: the turn is the sign of a cross product. */
+export function spiralOf(sh, start) {
+  const left = new Set(sh.cells.flatMap((_, i) => (sh.land[i] ? [i] : []))), out = [], X = (i) => 2 * sh.cells[i][0] + sh.cells[i][1], Y = (i) => sh.cells[i][1];
+  let from = start;
+  while (left.size) {
+    const ring = [...left].filter((c) => sh.near[c].length < 6 || sh.near[c].some((m) => !left.has(m))), N = ring.length;
+    const gx = ring.reduce((t, c) => t + X(c), 0), gy = ring.reduce((t, c) => t + Y(c), 0);
+    const turn = (c, m) => (N * X(c) - gx) * (Y(m) - Y(c)) - (N * Y(c) - gy) * (X(m) - X(c));
+    let c = ring.includes(from) ? from : ring.find((x) => sh.near[x].includes(from)) ?? ring[0];
+    const order = [c];
+    for (;;) {
+      const next = sh.near[c].filter((m) => ring.includes(m) && !order.includes(m));
+      if (!next.length) break;
+      c = next.find((m) => turn(c, m) > 0) ?? next[0];
+      order.push(c);
+    }
+    for (const x of ring) if (!order.includes(x)) order.push(x); // never needed on these islands; kept so the walk always finishes
+    out.push(...order);
+    for (const x of order) left.delete(x);
+    from = order[order.length - 1];
+  }
+  return out;
+}
 /** The island, dealt from the standard counts: tiles shuffled onto the land, the 6s and 8s first on hexes none of which touch,
- *  the rest of the numbers shuffled onto the other producing hexes, the robber on a desert, the harbours spaced round the coast. */
-function deal(name, dice) {
+ *  the rest of the numbers shuffled onto the other producing hexes, the robber on a desert, the harbours spaced round the coast.
+ *  The beginner island is this deal from a fixed seed, the same every game; the spiral deals the tiles and harbours so, and lays
+ *  the numbers in SPIRAL order from a corner of the coast, skipping the desert (busy numbers may then touch, as they may there). */
+function deal(name, dice, how = "random") {
+  if (how === "beginner") return deal(name, chance(seedState(`pastorale beginner ${name}`)));
   const L = LAYOUTS[name], sh = shapeOf(name), cells = sh.cells.flatMap((_, i) => (sh.land[i] ? [i] : []));
   const tiles = dice.shuffle([...L.tiles.flatMap((n, g) => Array(n).fill(g)), ...Array(L.deserts).fill(DESERT)]), good = sh.cells.map(() => NONE), num = sh.cells.map(() => 0);
   cells.forEach((c, k) => { good[c] = tiles[k]; });
@@ -107,6 +146,10 @@ function deal(name, dice) {
   for (const c of work) if (apart.length < hot.length && !apart.includes(c)) apart.push(c); // never needed on these boards; kept so a deal always finishes
   apart.forEach((c, k) => { num[c] = hot[k]; });
   work.filter((c) => !apart.includes(c)).forEach((c, k) => { num[c] = cool[k]; });
+  if (how === "spiral") { // the corners of the coast are the hexes with the most sea beside them
+    const sea = (c) => sh.near[c].filter((m) => !sh.land[m]).length + 6 - sh.near[c].length, most = Math.max(...cells.map(sea));
+    spiralOf(sh, dice.pick(cells.filter((c) => sea(c) === most))).filter((c) => good[c] !== DESERT).forEach((c, k) => { num[c] = SPIRAL[name][k]; });
+  }
   const C = sh.coast.length, kinds = dice.shuffle(L.ports), from = dice.below(C), port = sh.corners.map(() => NONE), quays = [];
   kinds.forEach((kind, k) => {
     const { edge, sea } = sh.coast[(from + Math.floor((k * C) / kinds.length)) % C];
@@ -118,17 +161,17 @@ function deal(name, dice) {
 
 /** The first position of a Traditional game. */
 export function setupCorner(o, dice) {
-  const layout = layoutOf(o.seats), L = LAYOUTS[layout], sh = shapeOf(layout), isle = deal(layout, dice), first = dice.below(o.seats), seats = o.seats;
+  const layout = layoutOf(o.seats), L = LAYOUTS[layout], sh = shapeOf(layout), how = DEALS.includes(o.deal) ? o.deal : "random", isle = deal(layout, dice, how), first = dice.below(o.seats), seats = o.seats;
   const each = (f) => Array.from({ length: seats }, f);
   return {
     style: o.style, classic: true, corner: true, layout, seats,
-    rule: { goal: LIMITS.goal, hand: LIMITS.hand, offers: 3, limit: 40, roll: "sum", awards: true, plans: true, market: "fixed" },
+    rule: { goal: LIMITS.goal, hand: LIMITS.hand, offers: TRADE.offers, limit: 40, roll: "sum", awards: true, plans: true, market: "fixed", build: seats >= 5 },
     ...isle,
     hands: each(zero), bank: Array(5).fill(L.bank),
     built: sh.corners.map(() => NONE), city: sh.corners.map(() => 0), road: sh.edges.map(() => NONE),
     deck: dice.shuffle(CARDS.flatMap((k) => Array(L.deck[k]).fill(k))), held: each(() => []), fresh: each(() => []), vp: Array(seats).fill(0), knights: Array(seats).fill(0),
     army: NONE, longest: NONE, first, seat: first, active: first, step: 0, round: 1, rounds: 40,
-    phase: "open", opened: 0, last: NONE, then: "main", played: 0, free: 0, offers: 0, tried: [], ask: null, need: Array(seats).fill(0),
+    phase: "open", opened: 0, last: NONE, then: "main", played: 0, free: 0, offers: 0, tried: [], ask: null, draft: null, builder: NONE, deal: how, need: Array(seats).fill(0),
     roll: null, rolls: Array(13).fill(0), gained: each(zero), lit: [], over: null,
   };
 }
@@ -209,7 +252,33 @@ function cardMoves(p, s) {
   }
   return out;
 }
-const dealKey = (to, give, get, n, k) => [to, give, get, n, k].join(" ");
+/** An offer's key, to remember one turned down: who was asked, what was given, what was asked for. */
+export const dealKey = (to, give, get) => `${to} ${give.join("")} ${get.join("")}`;
+export const isEmpty = (v) => v.every((x) => x === 0);
+const same = (a, b) => a.every((v, g) => v === b[g]);
+const blank = () => ({ give: zero(), get: zero() });
+/** The steps that change a draft offer, from the drafter's side: one more or one fewer of a good, given or asked for, or start again.
+ *  A good is never on both sides; no more can be given than is held. h: the drafter's hand. */
+function draftMoves(d, h) {
+  const out = [];
+  for (let good = 0; good < 5; good++) {
+    if (!d.get[good] && d.give[good] < Math.min(h[good], TRADE.most)) out.push({ do: "put", side: "give", good });
+    if (!d.give[good] && d.get[good] < TRADE.most) out.push({ do: "put", side: "get", good });
+    if (d.give[good]) out.push({ do: "less", side: "give", good });
+    if (d.get[good]) out.push({ do: "less", side: "get", good });
+  }
+  if (!isEmpty(d.give) || !isEmpty(d.get)) out.push({ do: "clear" });
+  return out;
+}
+/** What a seat may build now: in its main step, or in the building step between turns at five and six seats. */
+function buildMoves(p, s, out) {
+  const h = p.hands[s], left = piecesLeft(p, s);
+  if (left.road > 0 && canPay(h, PRICE.road)) for (const at of roadSpots(p, s)) out.push({ do: "road", at });
+  if (left.settlement > 0 && canPay(h, PRICE.settlement)) for (const at of settleSpots(p, s)) out.push({ do: "settlement", at });
+  if (left.city > 0 && canPay(h, PRICE.city)) p.built.forEach((o, at) => { if (o === s && !p.city[at]) out.push({ do: "city", at }); });
+  if (p.deck.length && canPay(h, PRICE.card)) out.push({ do: "card" });
+  return out;
+}
 
 export function cornerMoves(p) {
   const s = p.seat, h = p.hands[s], sh = shapeFor(p);
@@ -225,25 +294,27 @@ export function cornerMoves(p) {
     return from.length ? from.map((f) => ({ do: "robber", at, from: f })) : [{ do: "robber", at }];
   });
   if (p.phase === "roads") return roadSpots(p, s).map((at) => ({ do: "road", at, free: true }));
-  if (p.phase === "answer") {
-    const a = p.ask;
-    if (a.countered) return [{ do: "accept" }, { do: "refuse" }];
-    const list = [{ do: "accept" }, { do: "refuse" }];
-    for (let g = 0; g < 5; g++) if (g !== a.give) for (const [n, k] of TERMS) if (p.hands[a.from][a.give] >= n && h[g] >= k && !(g === a.get && n === a.n && k === a.k)) list.push({ do: "counter", get: g, n, k });
+  if (p.phase === "answer") { // the one asked takes it, turns it down, or drafts other terms and sends them back once
+    const a = p.ask, list = canPay(h, a.countered ? a.give : a.get) ? [{ do: "accept" }, { do: "refuse" }] : [{ do: "refuse" }];
+    if (a.countered) return list;
+    const d = a.draft;
+    list.push(...draftMoves(d, h));
+    if (!isEmpty(d.give) && !isEmpty(d.get) && canPay(h, d.give) && !(same(d.give, a.get) && same(d.get, a.give))) list.push({ do: "counter" });
     return list;
   }
-  const out = [{ do: "end" }], left = piecesLeft(p, s);
-  if (left.road > 0 && canPay(h, PRICE.road)) for (const at of roadSpots(p, s)) out.push({ do: "road", at });
-  if (left.settlement > 0 && canPay(h, PRICE.settlement)) for (const at of settleSpots(p, s)) out.push({ do: "settlement", at });
-  if (left.city > 0 && canPay(h, PRICE.city)) p.built.forEach((o, at) => { if (o === s && !p.city[at]) out.push({ do: "city", at }); });
-  if (p.deck.length && canPay(h, PRICE.card)) out.push({ do: "card" });
+  if (p.phase === "build") return buildMoves(p, s, [{ do: "end" }]); // building only: no trading, no cards played
+  const out = buildMoves(p, s, [{ do: "end" }]);
   out.push(...cardMoves(p, s));
   for (let g = 0; g < 5; g++) {
     const r = cornerRate(p, s, g);
     if (h[g] >= r) for (let w = 0; w < 5; w++) if (w !== g && p.bank[w] > 0) out.push({ do: "swap", give: g, get: w });
-    // an offer to one player, who answers at once: they take it, turn it down, or name other terms once
-    if (p.offers > 0 && h[g] > 0) for (let o = 0; o < p.seats; o++) if (o !== s) for (let w = 0; w < 5; w++) if (w !== g) for (const [n, k] of TERMS)
-      if (h[g] >= n && p.hands[o][w] >= k && !p.tried.includes(dealKey(o, g, w, n, k))) out.push({ do: "offer", to: o, give: g, get: w, n, k });
+  }
+  // free trading: draft any goods for any goods, a step at a time, and offer it to a player, who answers at once (with no goods
+  // in hand there is nothing to offer, so no draft either)
+  if (p.offers > 0 && (h.some((v) => v > 0) || p.draft)) {
+    const d = p.draft || blank();
+    out.push(...draftMoves(d, h));
+    if (!isEmpty(d.give) && !isEmpty(d.get) && canPay(h, d.give)) for (let o = 0; o < p.seats; o++) if (o !== s && !p.tried.includes(dealKey(o, d.give, d.get))) out.push({ do: "offer", to: o });
   }
   return out;
 }
@@ -266,7 +337,7 @@ function settle(p, events) {
 }
 const pointsOfAll = cornerPoints;
 function start(p, events) {
-  p.phase = "roll"; p.played = 0; p.free = 0; p.offers = p.rule.offers; p.tried = []; p.roll = null; p.lit = [];
+  p.phase = "roll"; p.played = 0; p.free = 0; p.offers = p.rule.offers; p.tried = []; p.draft = null; p.roll = null; p.lit = [];
   settle(p, events); // ten points reached on another's turn win at the start of your own
 }
 /** The harvest: each hex with the number, unless the robber stands on it, gives one of its good to each settlement on its corners
@@ -389,31 +460,46 @@ export function cornerApply(before, m, dice) {
       events.push({ kind: "swap", seat: s, give: m.give, get: m.get, n: r });
       break;
     }
-    case "offer": { // an offer is a question: the turn goes to the one asked, who answers, and it comes back
-      p.offers--;
-      p.ask = { from: s, to: m.to, give: m.give, get: m.get, n: m.n, k: m.k, phase: p.phase, countered: false };
-      p.phase = "answer"; p.seat = m.to;
-      events.push({ kind: "ask", seat: s, to: m.to, give: m.give, get: m.get, n: m.n, k: m.k });
+    case "put": case "less": case "clear": { // a step in drafting an offer, or a counter: nothing changes hands yet
+      const d = p.phase === "answer" ? p.ask.draft : (p.draft ||= blank());
+      if (m.do === "clear") { d.give = zero(); d.get = zero(); } else d[m.side][m.good] += m.do === "put" ? 1 : -1;
       return { position: p, events };
     }
-    case "counter": {
+    case "offer": { // an offer is a question: the turn goes to the one asked, who answers, and it comes back
+      p.offers--;
+      const d = p.draft;
+      p.ask = { from: s, to: m.to, give: [...d.give], get: [...d.get], phase: p.phase, countered: false, draft: { give: [...d.get], get: [...d.give] } };
+      p.phase = "answer"; p.seat = m.to;
+      events.push({ kind: "ask", seat: s, to: m.to, give: [...d.give], get: [...d.get] });
+      return { position: p, events };
+    }
+    case "counter": { // the terms come back from the side of the one who offered: what they give, what they get
       const a = p.ask;
-      p.ask = { ...a, get: m.get, n: m.n, k: m.k, countered: true, was: dealKey(a.to, a.give, a.get, a.n, a.k) };
+      p.ask = { ...a, give: [...a.draft.get], get: [...a.draft.give], countered: true, was: dealKey(a.to, a.give, a.get), draft: null };
       p.seat = a.from;
-      events.push({ kind: "counter", seat: a.to, to: a.from, give: a.give, get: m.get, n: m.n, k: m.k });
+      events.push({ kind: "counter", seat: a.to, to: a.from, give: [...p.ask.give], get: [...p.ask.get] });
       return { position: p, events };
     }
     case "accept": case "refuse": {
-      const a = p.ask, yes = m.do === "accept" && p.hands[a.from][a.give] >= a.n && p.hands[a.to][a.get] >= a.k;
-      if (yes) { give(p, a.from, a.to, a.give, a.n); give(p, a.to, a.from, a.get, a.k); }
-      events.push({ kind: "offer", seat: a.from, to: a.to, give: a.give, get: a.get, n: a.n, k: a.k, yes, countered: a.countered });
-      if (m.do === "refuse") p.tried.push(dealKey(a.to, a.give, a.get, a.n, a.k), ...(a.was ? [a.was] : [])); // neither is asked again this turn
+      const a = p.ask, yes = m.do === "accept" && canPay(p.hands[a.from], a.give) && canPay(p.hands[a.to], a.get);
+      if (yes) for (let g = 0; g < 5; g++) { give(p, a.from, a.to, g, a.give[g]); give(p, a.to, a.from, g, a.get[g]); }
+      events.push({ kind: "offer", seat: a.from, to: a.to, give: a.give, get: a.get, yes, countered: a.countered });
+      if (m.do === "refuse") p.tried.push(dealKey(a.to, a.give, a.get), ...(a.was ? [a.was] : [])); // neither is asked again this turn
+      if (yes) p.draft = null;
       p.seat = a.from; p.phase = a.phase; p.ask = null;
       return { position: p, events };
     }
     case "end": {
-      events.push({ kind: "done", seat: s });
+      events.push({ kind: "done", seat: s, ...(p.phase === "build" ? { build: true } : {}) });
       p.held[s].push(...p.fresh[s]); p.fresh[s] = [];
+      // five and six seats: after each turn every other player in order may build (and buy cards), but not trade or play cards
+      if (p.rule.build && (p.phase === "main" || p.builder < p.seats - 1)) {
+        p.builder = p.phase === "main" ? 1 : p.builder + 1; p.phase = "build"; p.draft = null; p.roll = null; p.lit = [];
+        p.seat = (p.active + p.builder) % p.seats;
+        events.push({ kind: "building", seat: p.seat });
+        return { position: p, events };
+      }
+      p.builder = NONE;
       if (++p.step === p.seats) {
         p.step = 0; p.round++;
         if (p.round > p.rounds) {
