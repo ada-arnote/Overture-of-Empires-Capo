@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fghbe/1oYo43Ppx5o78R4aXn0IyGfveVLo3Wp+dazW8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hGO545Ev4D8Vl0MEehljO3Ntuj3gC2MDi2wtgLqJ284='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Envoy Ensemble · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5844,8 +5844,9 @@ $m[27] = (($x) => {
 // The land game (Traditional from rules 4) has its own planner, planUnits: hold the centres that are threatened, take
 // the centres within reach with enough support to beat what could hold them, back the holds and walk the rest to the
 // front; retreat towards centres; build in every free home city, and leave disbands to the rule (farthest first).
-// A draw (rules 5): a land-game bot writes one when no supply city has changed hands for STILL winters and it is not
-// within one city of a majority, or in any case from year TIRED, so a game of bots always ends.
+// A draw (rules 5): a land-game bot writes one when no supply city has changed hands for some winters (2 at three
+// seats, 2 more for each seat past that) and no nation is within three cities of a majority, or in any case from a
+// late year (15, 10 more for each seat past four), so a game of bots always ends but bigger tables are played out.
 const { chance, seedState } = $m[15];
 const { CAST } = $m[7];
 const { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, ordersAt, pending, portsOf, retreatsFor, strengthOf, toWin } = $m[24];
@@ -5853,8 +5854,13 @@ const { linksOf, stepsOf } = $m[26];
 
 const TIERS = ["easy", "normal", "hard"];
 const STILL = 2, TIRED = 15;
+/** The quiet winters before a bot asks for a draw, and the year it asks regardless: both grow with the table. */
+const stillFor = (seats) => STILL + 2 * Math.max(0, seats - 3);
+const tiredFor = (seats) => TIRED + 10 * Math.max(0, seats - 4);
+/** Is any nation still in, this one or a rival, within reach of a majority? Then the game may yet be won. */
+const near = (p) => Array.from({ length: p.seats }, (_, s) => portsOf(p, s)).some((n) => n >= toWin(p) - 3);
 /** Does a bot write a draw on its sheet this season? */
-const wantsDraw = (p, seat) => !!p.units && ((p.still >= STILL && portsOf(p, seat) < toWin(p) - 1) || p.year >= TIRED);
+const wantsDraw = (p, seat) => !!p.units && ((p.still >= stillFor(p.seats) && !near(p)) || p.year >= tiredFor(p.seats));
 const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 }; // halves of the threat kept back at home
 
 /** The character of the bot at a seat. */
@@ -6180,7 +6186,7 @@ function* thinking(p, dice, kind) {
   return choose(p, dice, kind);
 }
 
-$x.TIERS = TIERS; $x.STILL = STILL; $x.TIRED = TIRED; $x.wantsDraw = wantsDraw; $x.characterOf = characterOf; $x.record = record; $x.threats = threats; $x.victimOf = victimOf; $x.plan = plan; $x.planUnits = planUnits; $x.sheetOf = sheetOf; $x.talkOf = talkOf; $x.accepts = accepts; $x.choose = choose; $x.thinking = thinking;
+$x.TIERS = TIERS; $x.STILL = STILL; $x.TIRED = TIRED; $x.stillFor = stillFor; $x.tiredFor = tiredFor; $x.wantsDraw = wantsDraw; $x.characterOf = characterOf; $x.record = record; $x.threats = threats; $x.victimOf = victimOf; $x.plan = plan; $x.planUnits = planUnits; $x.sheetOf = sheetOf; $x.talkOf = talkOf; $x.accepts = accepts; $x.choose = choose; $x.thinking = thinking;
 return $x; })({});
 $m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -9295,7 +9301,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "879b1574";
+const BUILD = "6a708c14";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;

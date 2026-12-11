@@ -13,8 +13,9 @@
 // The land game (Traditional from rules 4) has its own planner, planUnits: hold the centres that are threatened, take
 // the centres within reach with enough support to beat what could hold them, back the holds and walk the rest to the
 // front; retreat towards centres; build in every free home city, and leave disbands to the rule (farthest first).
-// A draw (rules 5): a land-game bot writes one when no supply city has changed hands for STILL winters and it is not
-// within one city of a majority, or in any case from year TIRED, so a game of bots always ends.
+// A draw (rules 5): a land-game bot writes one when no supply city has changed hands for some winters (2 at three
+// seats, 2 more for each seat past that) and no nation is within three cities of a majority, or in any case from a
+// late year (15, 10 more for each seat past four), so a game of bots always ends but bigger tables are played out.
 import { chance, seedState } from "../../core/index.js";
 import { CAST } from "./forms.js";
 import { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, ordersAt, pending, portsOf, retreatsFor, strengthOf, toWin } from "./rules.js";
@@ -22,8 +23,13 @@ import { linksOf, stepsOf } from "./waters.js";
 
 export const TIERS = ["easy", "normal", "hard"];
 export const STILL = 2, TIRED = 15;
+/** The quiet winters before a bot asks for a draw, and the year it asks regardless: both grow with the table. */
+export const stillFor = (seats) => STILL + 2 * Math.max(0, seats - 3);
+export const tiredFor = (seats) => TIRED + 10 * Math.max(0, seats - 4);
+/** Is any nation still in, this one or a rival, within reach of a majority? Then the game may yet be won. */
+const near = (p) => Array.from({ length: p.seats }, (_, s) => portsOf(p, s)).some((n) => n >= toWin(p) - 3);
 /** Does a bot write a draw on its sheet this season? */
-export const wantsDraw = (p, seat) => !!p.units && ((p.still >= STILL && portsOf(p, seat) < toWin(p) - 1) || p.year >= TIRED);
+export const wantsDraw = (p, seat) => !!p.units && ((p.still >= stillFor(p.seats) && !near(p)) || p.year >= tiredFor(p.seats));
 const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 }; // halves of the threat kept back at home
 
 /** The character of the bot at a seat. */
