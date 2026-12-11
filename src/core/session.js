@@ -146,7 +146,8 @@ export function createSession({ side, owns, secret, moved, dealt, adopt, trouble
       try { options = carry(m.game, to, m.options); } catch { return stop("This table's options are not in the version of the rules you both hold, so live play stopped."); }
     }
     // their options as they stand, or read the same way when they change version too
-    const known = (o) => canon(Object.fromEntries(Object.entries(o || {}).filter(([k]) => Object.hasOwn(to.options, k))));
+    // (an option the newer version added stands at its normal value, as carry reads it)
+    const known = (o) => { const kept = Object.fromEntries(Object.entries(o || {}).filter(([k]) => Object.hasOwn(to.options, k))); try { return canon(readOptions(to, kept)); } catch { return canon(kept); } };
     if (h.version === pick.version ? canon(h.options) !== canon(options) : known(h.options) !== known(options)) return stop("The other browser has a different game open, so live play stopped.");
     if (to !== m.game) { m = createMatch(to, { options, seed: m.seed }); adopt(m); }
     let them;

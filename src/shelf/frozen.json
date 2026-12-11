@@ -39,6 +39,14 @@
   "from": "d5d1b62:src/games/banners/rules.js",
   "sha256": "07da479001771531f33257cc038ae9fad3a794c82015f166eafc66176ab39bae"
  },
+ "fable/v10/bot.js": {
+  "from": "ea56374:src/games/fable/bot.js",
+  "sha256": "913b92b2fe6efc3b83d0f0a3d402fabc23bd10789f52fe604cc6ace66dac580a"
+ },
+ "fable/v10/rules.js": {
+  "from": "ea56374:src/games/fable/rules.js",
+  "sha256": "23928ab901d5818988cca12b73c92df3d00ff54465677c5c04e31270b4aab685"
+ },
  "fable/v8/bot.js": {
   "from": "v0.10.13:src/games/fable/bot.js",
   "sha256": "883892b539d4a86e0d4ad4bc8b8ac205f1a11db233e4afc542e498e1bb5a0cab"

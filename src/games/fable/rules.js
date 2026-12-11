@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Shanty of the Shores (working name). Joined land is a territory with one hall and its own purse. Units cost
 // upkeep, guard their neighbours and take land. Cut a territory in two and the part without money starves.
-// Traditional is the genre as it is remembered: a dealt island, pines and palms that spread, forts, as many actions as you
-// like, free movement inside your own land, and play to the last one standing. Capo is our own small, quick game.
+// Traditional is the genre as it is remembered: an island dealt out at random, each territory with its own savings, pines and
+// palms that spread, forts, as many actions as you like, free movement inside your own land, the same order every round, and
+// play until one holds the island or the others surrender. Capo is our own small, quick game.
 // Custom is every switch by hand. Expansions are added to any of them.
 import { ISLES, SIZES, island, seaRoads } from "./islands.js";
 import { hexBoard, joined } from "../hex.js";
@@ -27,13 +28,18 @@ export const SWITCHES = {
   order: { values: ["rotate", "fixed"], normal: "rotate" }, // rotate: the first seat moves on each round (measured fairer here, with the truce)
   opening: { values: ["truce", "open"], normal: "truce" }, // truce: nobody takes land from a rival in the first round
   walk: { values: ["free", "once"], normal: "free" }, // free: moving inside your own land does not use the unit up
+  share: { values: ["even", "random"], normal: "even" }, // dealt: even gives each side the same number of hexes; random deals each hex to anyone
+  savings: { values: ["shared", "own"], normal: "shared" }, // dealt: shared gives every side the same coin (and the seat coin); own gives each territory its own
+  offer: { values: ["none", "surrender"], normal: "none" }, // surrender: played to the last, the others offer to give up to one far ahead
 };
 const normal = (over) => ({ ...Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal])), ...over });
 // Traditional takes the original's numbers (rules 10): a scout costs 10, wages 2/6/18/54, a fort 15, a marshal cannot take what a
 // marshal guards (top: "stronger"), pines and palms. The switches' normal values stay as they were (rules 9's Traditional), and
 // the top rank is not a switch, so Custom is as it was and a table not yet begun in version 9 still moves up with the same options.
 // Without top, the top rank (of four) takes anything: Capo, Custom and every position from before rules 10.
-export const SLAY = { price: 10, wages: "steep", fort: 15, top: "stronger", woods: TWO };
+// Rules 11 (ruling 194) closes the rest: land dealt at random, each territory's own savings, no truce, a fixed order, and the
+// others' offer to surrender. Each is a switch whose normal value is the old one, so Custom and old positions are unchanged.
+export const SLAY = { price: 10, wages: "steep", fort: 15, top: "stronger", woods: TWO, order: "fixed", opening: "open", share: "random", savings: "own", offer: "surrender" };
 const SETS = {
   classic: (o) => normal({ isle: o.isle, size: o.size, ...SLAY }),
   ours: (o) => ({ isle: "small", size: "tiny", start: "homes", actions: 3, ranks: 3, price: 5, wages: "mild", woods: "none", fort: 0, goal: { 2: 60, 3: 45 }[o.seats] || 45, limit: o.rounds, order: "rotate", opening: "truce", walk: "once" }),
@@ -49,6 +55,15 @@ export const landOf = (p) => p.water.reduce((n, w) => n + (w ? 0 : 1), 0);
 export const goalOf = (p) => (p.rule.goal === "last" ? landOf(p) : Math.ceil((landOf(p) * p.rule.goal) / 100));
 /** Whether a seat may concede: only where the game is played to the last one standing. */
 export const mayConcede = (p) => p.rule.goal === "last";
+/** Whether the others offer to surrender to this seat (offer "surrender", played to the last): it holds at least half the
+ * island and at least three times the land of every other side still in. The seat may accept and win, or play on. */
+export const offered = (p, seat) => {
+  if (p.rule.offer !== "surrender" || p.rule.goal !== "last" || p.over) return false;
+  const mine = cellsOf(p, seat);
+  if (2 * mine < landOf(p)) return false;
+  for (let s = 0; s < p.seats; s++) if (s !== seat && cellsOf(p, s) * 3 > mine) return false;
+  return true;
+};
 export const nameOf = (p, i) => { const [q, r] = boardOf(p).cells[i], R = radius(p); return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
 export const raiseOf = (p) => p.rule.price;
 export const upkeepOf = (p, rank) => WAGES[p.rule.wages][rank];
@@ -269,7 +284,12 @@ export const edgeOf = (seats, s) => (seats < 4 ? (s !== 1 ? EDGE : 0) : s !== 0 
  * so it no longer depends on how broken up a side's land happens to be. */
 function deal(p, b, dice) {
   const land = dice.shuffle(b.cells.map((_, i) => i).filter((i) => !p.water[i])), even = land.length - (land.length % p.seats);
-  land.slice(0, even).forEach((c, i) => { p.owner[c] = i % p.seats; });
+  if (p.rule.share === "random") land.forEach((c, i) => { p.owner[c] = i < p.seats ? i : dice.below(p.seats); }); // every hex to anyone, but each side at least one
+  else land.slice(0, even).forEach((c, i) => { p.owner[c] = i % p.seats; });
+  if (p.rule.savings === "own") { // each territory its own savings, by its size, as the deal gives it
+    for (let s = 0; s < p.seats; s++) { settle(p, s); for (const t of territories(p, s)) p.purse[t.hall] = Math.min(t.cells.length * 2, 10); }
+    return;
+  }
   const all = Array.from({ length: p.seats }, (_, s) => { settle(p, s); return territories(p, s); });
   const coin = Math.floor(all.reduce((n, ts) => n + ts.reduce((k, t) => k + Math.min(t.cells.length * 2, 10), 0), 0) / p.seats);
   all.forEach((ts, s) => {
@@ -295,7 +315,7 @@ export function upcoming(p, n = 2) {
 }
 
 export const fable = {
-  id: "fable", version: "10",
+  id: "fable", version: "11",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 3 }, rounds: { values: [10, 14, 18], normal: 14 },
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
@@ -322,7 +342,7 @@ export const fable = {
   },
   turn: (p) => (p.over ? null : p.seat),
 
-  /** Raise a unit, build, move a unit, end the turn, or concede. */
+  /** Raise a unit, build, move a unit, end the turn, concede, or accept the others' surrender. */
   moves(p) {
     const { near } = boardOf(p), s = p.seat, out = mayConcede(p) ? [{ do: "end" }, { do: "concede" }] : [{ do: "end" }], roads = p.boats && !p.gale ? seaRoads(boardOf(p), p.water, ROADS) : null;
     const guard = new Map(), guarded = (c) => { if (!guard.has(c)) guard.set(c, defence(p, c)); return guard.get(c); };
@@ -362,11 +382,13 @@ export const fable = {
       }
     }
     // the truce of the first round: land may be bought or walked into, but none taken from a rival yet
+    if (offered(p, s)) out.push({ do: "accept" });
     if (p.rule.opening === "truce" && p.round === 1) return out.filter((m) => m.to === undefined || p.owner[m.to] === s || p.owner[m.to] === NONE);
     return out;
   },
 
   apply(before, m, dice) {
+    if (m.do === "accept") { const p = copy(before), events = []; finish(p, [p.seat], "the others surrendered", events); return { position: p, events }; }
     const made = m.do === "end" ? { position: copy(before), events: [{ kind: "done", seat: before.seat }] } : m.do === "concede" ? concede(before) : act(before, m);
     after(made.position, m.do === "end" || m.do === "concede", dice, made.events);
     return made;

@@ -250,8 +250,9 @@ export function sweep({ seeds = 40 } = {}) {
     for (const seed of many(fableSeeds)) {
       const capo = open(fable, { style: "ours", seats }, seed), b = fableOf(capo);
       note("fable capo", `${seats} seats, ${seed}`, isleCard(b, capo.water, { seats, homes: capo.owner.flatMap((o, i) => (capo.hall[i] ? [i] : [])).sort((x, y) => capo.owner[x] - capo.owner[y]), name: (i) => fableName(capo, i) }));
+      // Custom deals evenly by default; Traditional deals at random (rules 11), so the even-deal card reads Custom
       for (const isle of fable.options.isle.values) for (const size of fable.options.size.values) {
-        const where = `${size}, ${seats} seats, ${seed}`, p = open(fable, { style: "classic", isle, size, seats }, seed), q = open(fable, { style: "custom", isle, size, seats, start: "homes" }, seed);
+        const where = `${size}, ${seats} seats, ${seed}`, p = open(fable, { style: "custom", isle, size, seats }, seed), q = open(fable, { style: "custom", isle, size, seats, start: "homes" }, seed);
         note(`fable ${isle}`, where, isleCard(fableOf(p), p.water, { want: FABLE_SIZES[p.rule.size].land, seats, owner: p.owner, name: (i) => fableName(p, i) }));
         note(`fable homes ${isle}`, where, isleCard(fableOf(q), q.water, { seats, homes: q.owner.flatMap((o, i) => (q.hall[i] ? [i] : [])).sort((x, y) => q.owner[x] - q.owner[y]) }));
       }
