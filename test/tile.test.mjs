@@ -724,3 +724,39 @@ test("reeves and carts (version 5): 12 tiles, a reeve as strong as its banners, 
   }
   for (const [x, n] of Object.entries(seen)) assert.ok(n > 0, `${x} is used`);
 });
+test("the crown and the bandit (version 5): 5 tiles; each goes to whoever finishes a bigger town or lane, and scores each finished one at the end", async () => {
+  const { CROWN_KINDS } = await import("../src/games/tile/tiles.js");
+  assert.equal(CROWN_KINDS.reduce((n, [k, c]) => (assert.ok(k >= 0), n + c), 0), 5);
+  const p0 = createMatch(tile, { seed: "cr", options: { style: "classic", seats: 3, crown: true } }).position;
+  assert.equal(p0.bag.length + p0.row.length, 72 + 5 - 1);
+  assert.deepEqual(p0.crown, [null, null]);
+  assert.equal(createMatch(tile, { seed: "cr", options: { style: "classic", seats: 3 } }).position.crown, undefined);
+  // the crossing towns stay two towns, each ringed by both fields
+  const X = KINDS[K("Two towns crossing")];
+  assert.deepEqual(X.feats.map((F) => F.kind), ["town", "town", "meadow", "meadow"]);
+  let taken = 0;
+  for (let g = 0; g < 4; g++) {
+    let p = createMatch(tile, { seed: "cr" + g, options: { style: "classic", seats: 2 + g, crown: true, reeve: g % 2 === 1 } }).position;
+    const best = [0, 0];
+    while (!p.over) {
+      const ms = tile.moves(p), r = tile.apply(p, ms[(g * 7 + p.laid.length * 13) % ms.length]);
+      for (const e of r.events.filter((x) => x.kind === "crown")) {
+        const w = e.what === "town" ? 0 : 1;
+        assert.ok(e.size > best[w], "only a bigger one takes it");
+        best[w] = e.size;
+        assert.equal(e.seat, p.seat);
+        taken++;
+      }
+      p = r.position;
+      if (p.over) {
+        const R = regions(p), n = (kind) => [...R.info.values()].filter((i) => i.kind === kind && i.open === 0).length;
+        for (const [w, what, kind] of [[0, "crown", "town"], [1, "bandit", "lane"]]) {
+          const ev = r.events.find((e) => e.what === what);
+          if (p.crown[w] && n(kind)) assert.deepEqual([ev.seats, ev.points], [[p.crown[w][0]], n(kind)]);
+          else assert.equal(ev, undefined);
+        }
+      }
+    }
+  }
+  assert.ok(taken > 0);
+});

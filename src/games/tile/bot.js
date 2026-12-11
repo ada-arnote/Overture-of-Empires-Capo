@@ -5,7 +5,8 @@
 // left that fit each gap a feature still needs, so it knows which features can be finished, leaves no steward in a
 // feature that cannot, and spoils rivals' features when it can. Whole numbers, so every device plays the same move.
 // explain() says in one sentence why a move was played. Reeves and carts: a granary counts its end score among the
-// hopes, and a reeve or a cart sent out costs a little, like a steward.
+// hopes, and a reeve or a cart sent out costs a little, like a steward. The crown and the bandit count what they would
+// score now among their holders' hopes.
 import { FOUNT, KINDS, edgeOf } from "./tiles.js";
 import { GRANARY, NONE, RANSOM, fits, regions, tile, tileAt, worth } from "./rules.js";
 import { leftOf, openCells, touching } from "./hints.js";
@@ -28,6 +29,8 @@ function hopes(p) {
 /** Each granary's end score, in tenths, added to its seat's hopes. */
 function granaryHopes(p, R, out) {
   for (const [t, f, s] of p.barns || []) out[s] += GRANARY * 10 * R.info.get(R.find(t * 16 + f)).towns.filter((tw) => R.info.get(tw).open === 0).length;
+  // the crown and the bandit: what each would score now for its holder
+  if (p.crown) p.crown.forEach((c, w) => { if (c) out[c[0]] += 10 * [...R.info.values()].filter((i) => i.kind === (w ? "lane" : "town") && i.open === 0).length; });
   return out;
 }
 

@@ -204,6 +204,16 @@ const REEVE_RAW = [
 ];
 for (const [name, , d] of REEVE_RAW) RAW.push([name, 0, d]);
 RAW.push(["Fountain square", 0, { fount: 1 }]);
+/** The crown and the bandit (rules version 5, an option): the original's five tiles, one of each, ours drawn. One of them
+ *  is a kind the reeves already brought (a town edge with a road to its gate). */
+const CROWN_RAW = [
+  ["Town edge and a chapel", 1, { town: [[0]], well: 1, meadow: [[2, 3, 4, 5, 6, 7]] }],
+  ["Town edge, a road to its gate", 1, null],
+  ["Town edge, a road to its gate, a road bending", 1, { town: [[0]], lane: [[3], [1, 2]], gate: [0], meadow: [[7], [2, 5, 6], [3, 4]] }],
+  ["Town corner, two roads to its gate", 1, { town: [[0, 3]], lane: [[2], [1]], gate: [0, 0], meadow: [[5], [4], [3], [2]], touch: [[1, 0], [2, 0]] }],
+  ["Two towns crossing", 1, { town: [[0, 2], [3, 1]], meadow: [[], []] }],
+];
+for (const [name, , d] of CROWN_RAW) if (d) RAW.push([name, 0, d]);
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -302,6 +312,9 @@ export const TOWER_KINDS = TOWER_RAW.map(([name, n]) => [KINDS.findIndex((K) => 
 export const REEVE_KINDS = REEVE_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 export const withReeves = (counts) => { const c = [...counts]; for (const [k, n] of REEVE_KINDS) c[k] += n; return c; };
 export const FOUNT = KINDS.findIndex((K) => K.fount);
+/** The crown and the bandit's tiles, and a mix's counts with them added. */
+export const CROWN_KINDS = CROWN_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+export const withCrown = (counts) => { const c = [...counts]; for (const [k, n] of CROWN_KINDS) c[k] += n; return c; };
 export const withTowers = (counts) => { const c = [...counts]; for (const [k, n] of TOWER_KINDS) c[k] += n; return c; };
 export const withWyrm = (counts) => { const c = [...counts]; for (const [k, n] of WYRM_KINDS) c[k] += n; return c; };
 export const withTraders = (counts) => { const c = [...counts]; for (const [k, n] of TRADER_KINDS) c[k] += n; return c; };

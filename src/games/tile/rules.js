@@ -47,7 +47,10 @@
 // it later score 1 a finished town and come home. At the end each granary scores 4 a finished town of its field. The
 // fountain square is laid instead of drawing, into a hole closed on all four sides, closing every edge round it; it is a
 // chapel. When the last tile is laid, each seat with its square still in hand may lay it, from the next seat round.
-import { KINDS, LENGTHS, MIXES, RIVER, RIVER2_KINDS, RIVER_KINDS, FOUNT, ROTS, edgeOf, evenOrder, featAt, withGardens, withReeves, withOrchards, withTaverns, withTowers, withTraders, withWyrm } from "./tiles.js";
+// The crown and the bandit (crown): 5 more tiles. Whoever lays the tile that finishes the first town takes the crown, and
+// keeps it until someone finishes a town of more tiles (a tie does not take it); the bandit goes the same way by lanes.
+// At the end the crown scores 1 for every finished town in the countryside, the bandit 1 for every finished lane.
+import { KINDS, LENGTHS, MIXES, RIVER, RIVER2_KINDS, RIVER_KINDS, FOUNT, ROTS, edgeOf, evenOrder, featAt, withGardens, withReeves, withCrown, withOrchards, withTaverns, withTowers, withTraders, withWyrm } from "./tiles.js";
 
 export const NONE = -1;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -74,13 +77,14 @@ export const SWITCHES = {
   wyrm: { values: [false, true], normal: false }, // the lady and the wyrm: 30 tiles, a wyrm, a sprite (version 5)
   tower: { values: [false, true], normal: false }, // towers: 18 tiles, tower pieces, prisoners and ransom (version 5)
   reeve: { values: [false, true], normal: false }, // reeves, carts, granaries and fountain squares: 12 tiles (version 5)
+  crown: { values: [false, true], normal: false }, // the crown for the biggest finished town, the bandit for the longest lane: 5 tiles (version 5)
 };
 /** The add-ons, all off unless chosen: in Traditional only those it leaves open. */
-const ADDONS = ["river", "abbey", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve"];
+const ADDONS = ["river", "abbey", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown"];
 /** Is there a keeper for each seat: with the gardens or with our orchards. */
 export const keeps = (rule) => !!(rule.abbey || rule.gardens);
 /** The switches a rule set leaves to the players: the expansions, in Traditional. */
-const OPEN = { classic: ["river", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve"], ours: [] };
+const OPEN = { classic: ["river", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown"], ours: [] };
 /** Is there an elder for each seat: one piece that counts as two stewards in a feature. */
 export const elders = (rule) => !!rule.taverns;
 /** Is there a mason and a hog for each seat, and goods to take. */
@@ -97,6 +101,8 @@ export const towers = (rule) => !!rule.tower;
 export const reeves = (rule) => !!rule.reeve;
 /** A reeve or a cart in a steward's entry (its seventh place). */
 export const MAYOR = 1, CART = 2;
+/** Are there the crown and the bandit. */
+export const crowns = (rule) => !!rule.crown;
 /** What one granary scores at the end for each finished town of its field. */
 export const GRANARY = 4;
 /** Tower pieces for each seat, by how many seats there are. */
@@ -390,6 +396,7 @@ function own(before) {
   const p = { ...before, men: before.men.map((x) => [...x]), score: [...before.score], home: [...before.home], row: [...before.row], bag: [...before.bag], spare: [...before.spare], gone: [...before.gone] };
   for (const k of ["keeper", "elder", "mason", "hog", "aside", "mayor", "cart", "barn", "fount", "coda"]) if (p[k]) p[k] = [...p[k]];
   if (p.barns) p.barns = p.barns.map((x) => [...x]);
+  if (p.crown) p.crown = p.crown.map((c) => c && [...c]);
   if (p.roll) p.roll = { ...p.roll, list: p.roll.list.map((x) => [...x]) };
   if (p.goods) p.goods = p.goods.map((g) => [...g]);
   if (p.hunt) p.hunt = { ...p.hunt, path: [...p.hunt.path] };
@@ -467,6 +474,11 @@ function close(p, t, events) {
       i.wares.forEach((n, w) => { p.goods[p.seat][w] += n; });
       events.push({ kind: "goods", seat: p.seat, wares: [...i.wares], cells: i.cells.map((c) => [p.laid[c][0], p.laid[c][1]]) });
     }
+    // the crown (a town) or the bandit (a lane) to whoever finished one of more tiles than the one that holds it
+    if (p.crown && i.open === 0) {
+      const w = i.kind === "town" ? 0 : 1, c = p.crown[w];
+      if (!c || i.tiles > c[1]) { p.crown[w] = [p.seat, i.tiles]; events.push({ kind: "crown", what: i.kind, seat: p.seat, size: i.tiles, cells: i.cells.map((x) => [p.laid[x][0], p.laid[x][1]]) }); }
+    }
     if (i.open === 0 && R.men.has(root)) {
       if (p.cart) for (const [ct, cf, cs, , , , role] of p.men) if (role === CART && R.find(ct * 16 + cf) === root) moved.push([cs, ct, cf]);
       award(p, R, root, worth(R, i, "done"), events, "now");
@@ -488,6 +500,17 @@ function reaped(p, events) {
     p.score[s] += points;
     events.push({ kind: "score", what: "granary", seats: [s], points, when: "end", done: false, cells: i.cells.map((x) => [p.laid[x][0], p.laid[x][1]]) });
   }
+}
+/** At the end: the crown scores 1 a finished town, the bandit 1 a finished lane. */
+function crowned(p, events) {
+  const R = regions(p);
+  p.crown.forEach((c, w) => {
+    if (!c) return;
+    const kind = w ? "lane" : "town", n = [...R.info.values()].filter((i) => i.kind === kind && i.open === 0).length;
+    if (!n) return;
+    p.score[c[0]] += n;
+    events.push({ kind: "score", what: w ? "bandit" : "crown", seats: [c[0]], points: n, when: "end", done: false, cells: [] });
+  });
 }
 /** At the end: the most of each good scores 10, every seat level for the most scoring it. */
 function market(p, events) {
@@ -567,9 +590,9 @@ export const tile = {
     // the gardens first, as the box has them; our orchards then turn what plain tiles are left
     // the taverns and great halls go in the box first, then the gardens, then our orchards
     // and the traders' tiles with them
-    const boxed = [rule.taverns && withTaverns, rule.traders && withTraders, rule.wyrm && withWyrm, rule.tower && withTowers, rule.reeve && withReeves].reduce((c, f) => (f ? f(c) : c), M.counts);
+    const boxed = [rule.taverns && withTaverns, rule.traders && withTraders, rule.wyrm && withWyrm, rule.tower && withTowers, rule.reeve && withReeves, rule.crown && withCrown].reduce((c, f) => (f ? f(c) : c), M.counts);
     const counts = planted ? [withGardens, withOrchards].reduce((c, f, i) => ([rule.gardens, rule.abbey][i] ? f(c) : c), boxed) : boxed;
-    const order = planted || rule.taverns || rule.traders || rule.wyrm || rule.tower || rule.reeve ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
+    const order = planted || rule.taverns || rule.traders || rule.wyrm || rule.tower || rule.reeve || rule.crown ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
     // the river: its source is the start tile (the usual start goes in the bag), its pond comes last, the rest first. The
     // second river: its fork first, its pond under the smoking hill last; with both, one spring and the first river's pond go back in the box
     const tiles = (list) => list.flatMap(([k, n]) => Array(n).fill(k)), wet = rule.river || rule.river2;
@@ -587,6 +610,7 @@ export const tile = {
       ...(wyrms(rule) ? { wyrm: null, sprite: null, aside: [], hunt: null } : {}),
       ...(towers(rule) ? { tall: {}, tops: [], stones: Array(o.seats).fill(STONES[o.seats]), jail: Array.from({ length: o.seats }, () => []), paid: false, grab: null } : {}),
       ...(reeves(rule) ? { mayor: Array(o.seats).fill(true), cart: Array(o.seats).fill(true), barn: Array(o.seats).fill(true), fount: Array(o.seats).fill(true), barns: [], roll: null, coda: null } : {}),
+      ...(crowns(rule) ? { crown: [null, null] } : {}),
       score: Array.from({ length: o.seats }, (_, s) => (rule.head && rule.seasons === 1 && s !== (first + o.seats - 1) % o.seats ? HEAD : 0)), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
     refill(p, []);
     return p;
@@ -711,6 +735,7 @@ export const tile = {
     if (p.elder) p.elder = [...p.elder];
     if (p.mason) { p.mason = [...p.mason]; p.hog = [...p.hog]; p.goods = p.goods.map((g) => [...g]); }
     if (p.aside) p.aside = [...p.aside];
+    if (p.crown) p.crown = p.crown.map((c) => c && [...c]);
     if (p.tall) { p.tall = { ...p.tall }; p.tops = p.tops.map((x) => [...x]); p.stones = [...p.stones]; p.jail = p.jail.map((j) => j.map((x) => [...x])); }
     if (p.mayor) { for (const x of ["mayor", "cart", "barn", "fount"]) p[x] = [...p[x]]; p.barns = p.barns.map((x) => [...x]); if (k === FOUNT) p.fount[s] = false; }
     const on = m.far >= 0 ? m.far : t; // through a stone ring, the steward goes to a tile laid before
@@ -839,6 +864,7 @@ function rest(p, s, again, events) {
       tally(p, p.rule.rest, events, "end");
       if (p.goods) market(p, events);
       if (p.barns?.length) reaped(p, events);
+      if (p.crown) crowned(p, events);
       const top = Math.max(...p.score), winners = p.score.flatMap((v, i) => (v === top ? [i] : []));
       p.over = { winners, why: `${winners.length > 1 ? "shared the lead" : "led"} with ${top} points when the last tile was laid` };
       events.push({ kind: "end", winners, points: top });

@@ -94,6 +94,7 @@ const TRADITIONAL = {
     "stone rings": "magic portals", "stone ring": "magic portal", "smoking hills": "volcanoes", "smoking hill": "volcano",
     "reeves and carts": "Abbey & Mayor", reeves: "mayors", reeve: "mayor", carts: "wagons", cart: "wagon",
     granaries: "barns", granary: "barn", "fountain squares": "abbeys", "fountain square": "abbey",
+    "the crown and the bandit": "Count, King & Robber", crown: "King", bandit: "Robber Baron",
   },
   // abstract stacking-tower games
   stacking: {
