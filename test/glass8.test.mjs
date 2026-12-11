@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Grain and Glass rules 8 (ruling 175): Traditional on corners and edges, as the original; Capo and Custom as they were.
+// Pastorale of Plenty rules 8 (ruling 175): Traditional on corners and edges, as the original; Capo and Custom as they were.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canon, createMatch, openSave } from "../src/core/index.js";

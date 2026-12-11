@@ -54,11 +54,11 @@ function readOne(key, text, c) {
   if (key === "capo-banners-campaign") {
     let r;
     try { r = readCampaign(text, LEGACY).record; } catch (e) { return `The campaign could not be read: ${String(e?.message || "it is damaged")}`; }
-    return { data: o, record: r, line: () => `Brass and Banners: a campaign, ${r.games.length} of ${r.length} games played` };
+    return { data: o, record: r, line: () => `Concerto of Conquest: a campaign, ${r.games.length} of ${r.length} games played` };
   }
   if (key === "capo-inch-ledger") {
-    if (!Array.isArray(o) || o.length > 1000 || !o.every((g) => plain(g) && typeof g.seed === "string")) return "The Inch of Ink ledger could not be read";
-    return { data: o, line: () => `An Inch of Ink: the ledger, ${plural(o.length, "game")}` };
+    if (!Array.isArray(o) || o.length > 1000 || !o.every((g) => plain(g) && typeof g.seed === "string")) return "The Rhapsody of Realms ledger could not be read";
+    return { data: o, line: () => `Rhapsody of Realms: the ledger, ${plural(o.length, "game")}` };
   }
   if (key === "capo-scenarios-1") {
     if (!Array.isArray(o) || o.length > 12 || !o.every((s) => checkScenario(s, yes, yes).ok)) return "Your opened scenarios could not be read";
@@ -105,7 +105,7 @@ export function readExport(raw) {
   return { ok: true, items, words: (names) => wordsOf(items, names) };
 }
 
-/** What an export holds, in one line: "Capo: Poland, turn 12; Brass and Banners: an unfinished game, 30 moves in; settings." */
+/** What an export holds, in one line: "Capo: Poland, turn 12; Concerto of Conquest: an unfinished game, 30 moves in; settings." */
 export function wordsOf(items, names = {}) {
   const parts = items.filter((x) => x.line).map((x) => x.line(names)), set = items.filter((x) => x.c.what === "setting").length;
   if (set) parts.push(plural(set, "setting"));

@@ -54,7 +54,7 @@ test("site/early.js is written from release/standing.json, and is current", () =
   const standing = JSON.parse(read("release/standing.json"));
   assert.equal(read("site/early.js"), earlyModule(standing), "run node tools/early.mjs (or node tools/bundle.mjs)");
   assert.deepEqual(EARLY, earlyPages(standing));
-  // beta-1's scores: every page in the app is under 8; on the website, Grain and Glass, Capo and the world map are under 7
+  // beta-1's scores: every page in the app is under 8; on the website, Pastorale of Plenty, Capo and the world map are under 7
   assert.deepEqual(EARLY.website, ["glass", "game", "world"]);
   assert.ok(EARLY.desktop.includes("game") && EARLY.desktop.includes("home"), "Capo and the launcher, by their page keys");
   assert.deepEqual(KEYS, { capo: "game", front: "index", launcher: "home" });

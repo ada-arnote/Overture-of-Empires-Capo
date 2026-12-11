@@ -16,8 +16,8 @@ import { ABOUT_APP } from "./openapp.js";
 export const KIND = "overture-export", V = 1;
 const MB = 1000000;
 /** The table games, in Home's order, by their keys: [key, name]. */
-export const TABLES = [["banners", "Brass and Banners"], ["fable", "The Island Fable"], ["glass", "Grain and Glass"], ["inch", "An Inch of Ink"],
-  ["margins", "Margins of Trust"], ["stacking", "The stacking game"], ["tile", "Hedge and Highway"], ["garden", "The Garden"]];
+export const TABLES = [["banners", "Concerto of Conquest"], ["fable", "Shanty of the Shores"], ["glass", "Pastorale of Plenty"], ["inch", "Rhapsody of Realms"],
+  ["margins", "Envoy Ensemble"], ["stacking", "Arpeggio Ascent"], ["tile", "Masonry Melody"], ["garden", "Floral Harmony"]];
 
 // what: "keep" is a game or record, asked about one by one before the app's own is replaced; "setting" is asked about once
 // for all. game: a kept game (story, or a table game's key). save: the save kind the record also goes in as, in the app.
@@ -29,8 +29,8 @@ const set = (label, o) => ({ what: "setting", label, most: 64000, ...o });
 export const CARRY = new Map([
   ["capo-game-1", keep("Capo, the story game", { game: "story", most: 5 * MB })], // site/game.js KEEP
   ...TABLES.map(([k, name]) => [`capo-${k}-2`, keep(name, { game: k })]), // site/table.js KEY
-  ["capo-banners-campaign", keep("the Brass and Banners campaign", { save: "campaign", most: 4 * MB })], // site/legacy.js
-  ["capo-inch-ledger", keep("the Inch of Ink ledger", { save: "ledger", most: MB })], // site/ledger.js
+  ["capo-banners-campaign", keep("the Concerto of Conquest campaign", { save: "campaign", most: 4 * MB })], // site/legacy.js
+  ["capo-inch-ledger", keep("the Rhapsody of Realms ledger", { save: "ledger", most: MB })], // site/ledger.js
   ["capo-scenarios-1", keep("your opened scenarios", { save: "scenario", most: 4 * MB })], // site/game.js SHELF
   ["capo-story-saves-1", keep("Capo's saved games", { most: 4 * MB })], // site/storysaves.js SAVES_KEY
   ["capo-own-draft-1", keep("your own scenario, half made", { most: MB })], // site/importer.js DRAFT_KEY
@@ -47,13 +47,13 @@ export const CARRY = new Map([
   ["capo-tent-theme", set("the light")], // site/table.js THEME
   ["capo-tray", set("the tray")],
   ["capo-log", set("the log")],
-  ["capo-banners-era", set("Brass and Banners' era")],
-  ["capo-fable-voyage", set("The Island Fable's voyage", { json: true })],
-  ["capo-fable-first", set("The Island Fable, won")],
-  ["capo-inch-tips", set("An Inch of Ink's tips")],
-  ["capo-inch-choice", set("An Inch of Ink's choice", { json: true })],
+  ["capo-banners-era", set("Concerto of Conquest' era")],
+  ["capo-fable-voyage", set("Shanty of the Shores's voyage", { json: true })],
+  ["capo-fable-first", set("Shanty of the Shores, won")],
+  ["capo-inch-tips", set("Rhapsody of Realms's tips")],
+  ["capo-inch-choice", set("Rhapsody of Realms's choice", { json: true })],
   ["capo-stacking-puzzles", set("the stacking puzzles solved")],
-  ["capo-tile-daily", set("Hedge and Highway's daily best", { json: true })],
+  ["capo-tile-daily", set("Masonry Melody's daily best", { json: true })],
   ...TABLES.flatMap(([k, name]) => [[`capo-${k}-look`, set(`${name}'s board look`)], [`capo-${k}-coach`, set(`${name}'s first game, done`)]]),
 ]);
 

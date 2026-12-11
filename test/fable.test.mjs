@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Island Fable, as its rules stand. These check what should survive coming tweaks to prices and turn order:
+// Shanty of the Shores, as its rules stand. These check what should survive coming tweaks to prices and turn order:
 // no win rates, wages, turn orders or whole-game fingerprints are written down here.
 import { test } from "node:test";
 import assert from "node:assert/strict";

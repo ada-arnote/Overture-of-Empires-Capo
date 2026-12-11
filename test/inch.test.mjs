@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink, as its rules stand: the turn duel (Custom on turns, with its normal switches and with the others) and the
+// Rhapsody of Realms, as its rules stand: the turn duel (Custom on turns, with its normal switches and with the others) and the
 // real-time games (Traditional, the plain game; Capo's Ages on a clock and The Ink Dries; and Custom with live on). These check what should survive coming tweaks to growth and turn order:
 // no win rates, prices, turn orders or whole-game fingerprints are written down here.
 import { test } from "node:test";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Dice you can check (ruling 168): print a saved game's Rolls sheet, counted again from its seed and moves, the same numbers the
-// page shows. Brass and Banners and Grain and Glass. The save opens through the rules shelf, so a game from an older version opens
+// page shows. Concerto of Conquest and Pastorale of Plenty. The save opens through the rules shelf, so a game from an older version opens
 // under its own rules.
 // node tools/rolls.mjs game.json            the counts against fair dice, the word on each spread, and the check block
 // node tools/rolls.mjs game.json --list     every roll as well, in the order thrown
@@ -21,7 +21,7 @@ const row = (cells, widths) => cells.map((c, i) => String(c).padStart(widths[i] 
 export function sheetOf(text) {
   let id;
   try { id = JSON.parse(text).game; } catch { id = null; }
-  if (id !== "banners" && id !== "glass") throw new Error("node tools/rolls.mjs reads saves of Brass and Banners (banners) and Grain and Glass (glass)");
+  if (id !== "banners" && id !== "glass") throw new Error("node tools/rolls.mjs reads saves of Concerto of Conquest (banners) and Pastorale of Plenty (glass)");
   const { match, warning } = openSave(text, versionsOf(id));
   if (id === "banners") { const r = bannersRolls.record(match); return { game: id, version: match.game.version, warning, check: checkOf(match), counts: r.rows.map((x) => bannersRolls.countsOf(x)), rows: r.rows, list: r.list }; }
   const r = glassRolls.record(match);
@@ -33,7 +33,7 @@ export function textOf(sheet, { list = false } = {}) {
   const out = [];
   if (sheet.warning) out.push(`Warning: ${sheet.warning}`, "");
   if (sheet.game === "banners") {
-    out.push("Brass and Banners: every die thrown, by face, against fair dice (each face one in six).", "");
+    out.push("Concerto of Conquest: every die thrown, by face, against fair dice (each face one in six).", "");
     out.push(row(["Player", "Dice", "Kind", "1", "2", "3", "4", "5", "6", "Fair each", "Spread", "Word"], [8, 6, 14, 5, 5, 5, 5, 5, 5, 10, 7, 0]));
     sheet.counts.forEach((c, s) => {
       for (const [k, name] of [["attack", "attacking"], ["defend", "defending"], ["against", "against them"], ["own", "all their own"]]) {
@@ -48,7 +48,7 @@ export function textOf(sheet, { list = false } = {}) {
     }
   } else {
     const t = sheet.counts.table;
-    out.push(`Grain and Glass: every harvest roll (${sheet.mode === "sum" ? "two dice added" : "the higher die"}), against fair dice.`, "");
+    out.push(`Pastorale of Plenty: every harvest roll (${sheet.mode === "sum" ? "two dice added" : "the higher die"}), against fair dice.`, "");
     out.push(row(["", ...t.nums], [14, ...t.nums.map(() => 6)]));
     out.push(row(["All rolls", ...t.counts], [14, ...t.nums.map(() => 6)]), row(["Fair dice", ...t.fair.map(fair)], [14, ...t.nums.map(() => 6)]));
     out.push(`${t.n} rolls. Spread ${chiText(t.spread)}: ${t.spread.text}`, "");

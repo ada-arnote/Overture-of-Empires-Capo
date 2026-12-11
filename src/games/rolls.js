@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Dice you can check (ruling 168): counts against fair dice, a plain word on the spread, and what proves the dice were fixed
-// before play began. Shared by Brass and Banners (banners/rolls.js) and Grain and Glass (glass/rolls.js). Display only: no
+// before play began. Shared by Concerto of Conquest (banners/rolls.js) and Pastorale of Plenty (glass/rolls.js). Display only: no
 // rules file imports this, so the rules hash does not change. Every number is a whole number; the spread is in thousandths.
 import { sha256 } from "../core/index.js";
 

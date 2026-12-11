@@ -62,7 +62,7 @@ function die(o, n) {
 }
 
 const RECIPES = {
-  // The Island Fable's four ranks: a scout, a guard with shield and spear, a knight, a marshal with a crown
+  // Shanty of the Shores's four ranks: a scout, a guard with shield and spear, a knight, a marshal with a crown
   unit1: (o) => pawn(o, 0.9),
   unit2(o) { pawn(o, 1); pole(o, 0.2, 0.02, 0.08, 0.95, 0.014, c("wood")); move(o, lathe([], [[0.025, 0], [0, 0.09]], 4, c("metal"), 2), 0.2, 0.02, 0.95); return move(o, prism([], [[-0.12, 0.17], [0.12, 0.17], [0.12, -0.02], [0, -0.17], [-0.12, -0.02]], -0.02, 0.02, ...(K.cast ? [c("cloth"), 1] : [c("metal"), 2]), 0.012), -0.02, 0.19, 0.34, 1, 0, UP * 0.92); },
   unit3: (o) => RECIPES.horse(o),
@@ -105,7 +105,7 @@ const RECIPES = {
   cairn(o) { stone(o, -0.12, 0.04, 0, 0.17); stone(o, 0.13, 0.07, 0, 0.15, 116); stone(o, 0, -0.1, 0, 0.14, 138); return stone(o, 0.01, 0.02, 0.12, 0.11, 146); },
   tree: (o) => tree(o, 0, 0, 1, false),
   oak: (o) => tree(o, 0, 0, 1, true),
-  // p76: a palm (The Island Fable's shore trees): a ringed trunk that leans, a crown of drooping fronds, a few nuts
+  // p76: a palm (Shanty of the Shores's shore trees): a ringed trunk that leans, a crown of drooping fronds, a few nuts
   palm(o) {
     for (let i = 0; i < 4; i++) move(o, lathe([], [[0.045 - i * 0.006, 0], [0.04 - i * 0.006, 0.15]], 6, c("wood", 116 + i * 8), 0, true), i * 0.03, 0, i * 0.14);
     ring(7, 0, (x, y, a) => move(o, prism([], [[-0.055, 0], [0, 0.36], [0.055, 0]], 0, 0.014, c("leaf", 112 + (Math.round(a * 3) % 3) * 12)), 0.1, 0, 0.6, 1, a + 0.2, -0.42));
@@ -125,7 +125,7 @@ const RECIPES = {
   bar: (o) => box(o, -0.2, -0.045, 0, 0.2, 0.045, 0.07, c("cloth"), 1, 0.012), // a route, laid along a hex's edge
   token: (o) => lathe(o, [[0.3, 0], [0.31, 0.02], [0.31, 0.05], [0.27, 0.075], [0, 0.075]], 18, c("bone")),
   plate: (o) => lathe(o, [[0.3, 0], [0.31, 0.02], [0.31, 0.05], [0.27, 0.075], [0, 0.075]], 18, c("metal"), 2),
-  // An Inch of Ink's four places
+  // Rhapsody of Realms's four places
   well(o) { lathe(o, [[0.2, 0], [0.2, 0.14], [0.14, 0.14], [0.14, 0.04], [0, 0.04]], 8, c("stone")); for (const x of [-0.16, 0.16]) pole(o, x, 0, 0.12, 0.42, 0.02); return gable(o, 0.22, 0.14, 0.4, 0.13, c("roof")); },
   quay: (o) => RECIPES.port(o),
   tower: (o) => turret(o, 0.16, 0.74, 0, 0, c("roof"), 0),

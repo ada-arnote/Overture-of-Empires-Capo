@@ -36,15 +36,15 @@ export const LETTERS_OFF = "Letter keys can be turned off in each game's Setting
 
 /** Each game's own keys, grouped by game, in Home's order. From each game's keys() and its own Keys line in the rules. */
 export const GAME_KEYS = [
-  { key: "banners", name: "Brass and Banners", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["R", "Roll once"], ["Plus and minus", "Change how many"], ["E, twice", "End the turn"], ["L", "Every roll of the game"], ["Escape", "Let go"], ["U", "Take back"]] },
-  { key: "fable", name: "The Island Fable", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["E, twice", "End the turn"], ["Escape", "Let go"], ["U", "Take back"]] },
-  { key: "glass", name: "Grain and Glass", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["T", "Trade"], ["L", "Show the rolls"], ["E, twice", "End the turn"], ["U", "Take back"]] },
-  { key: "inch", name: "An Inch of Ink", keys: [["Tab and arrows", "Choose where"], ["1, 2, 3 or 4", "Choose how much, in turns"], ["Enter", "Pour"], ["W", "Wait"], ["U", "Take back"], ["1 to 0", "Choose the share, in real time"], ["Space", "Pause, in real time"], ["S", "Say your strength, land and goal, in real time"], ["F", "Find your land, in real time"]] },
+  { key: "banners", name: "Concerto of Conquest", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["R", "Roll once"], ["Plus and minus", "Change how many"], ["E, twice", "End the turn"], ["L", "Every roll of the game"], ["Escape", "Let go"], ["U", "Take back"]] },
+  { key: "fable", name: "Shanty of the Shores", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["E, twice", "End the turn"], ["Escape", "Let go"], ["U", "Take back"]] },
+  { key: "glass", name: "Pastorale of Plenty", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["T", "Trade"], ["L", "Show the rolls"], ["E, twice", "End the turn"], ["U", "Take back"]] },
+  { key: "inch", name: "Rhapsody of Realms", keys: [["Tab and arrows", "Choose where"], ["1, 2, 3 or 4", "Choose how much, in turns"], ["Enter", "Pour"], ["W", "Wait"], ["U", "Take back"], ["1 to 0", "Choose the share, in real time"], ["Space", "Pause, in real time"], ["S", "Say your strength, land and goal, in real time"], ["F", "Find your land, in real time"]] },
   { key: "game", name: "Capo, the story game", keys: [["Escape", "Close the country card or the guide"], ["Enter", "Add an action you typed"], ["Shift+Enter", "A new line in an action"]] },
-  { key: "margins", name: "Margins of Trust", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["Escape", "Let go"], ["E, twice", "Finish your talk or seal your sheet"], ["N or Right arrow", "Step on, in the reveal"], ["Left arrow", "Step back, in the reveal"]] },
-  { key: "stacking", name: "The stacking game", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["Escape", "Let go"], ["H", "Ask for a hint"], ["U", "Take back"]] },
-  { key: "tile", name: "Hedge and Highway", keys: [["Tab and arrows", "Choose"], ["R", "Turn the tile"], ["Enter", "Lay it"], ["H", "Suggest a move"], ["M", "Show the meadows, when the rules count them"]] },
-  { key: "garden", name: "The Garden", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["E, twice", "Swap, or let a free sow go"], ["H", "Ask for a hint"], ["Escape", "Let go"], ["U", "Take back"]] },
+  { key: "margins", name: "Envoy Ensemble", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["Escape", "Let go"], ["E, twice", "Finish your talk or seal your sheet"], ["N or Right arrow", "Step on, in the reveal"], ["Left arrow", "Step back, in the reveal"]] },
+  { key: "stacking", name: "Arpeggio Ascent", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["Escape", "Let go"], ["H", "Ask for a hint"], ["U", "Take back"]] },
+  { key: "tile", name: "Masonry Melody", keys: [["Tab and arrows", "Choose"], ["R", "Turn the tile"], ["Enter", "Lay it"], ["H", "Suggest a move"], ["M", "Show the meadows, when the rules count them"]] },
+  { key: "garden", name: "Floral Harmony", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["E, twice", "Swap, or let a free sow go"], ["H", "Ask for a hint"], ["Escape", "Let go"], ["U", "Take back"]] },
 ];
 
 /** Ctrl as a Mac writes it. */

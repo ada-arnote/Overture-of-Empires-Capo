@@ -15,7 +15,7 @@ uniform float uSunK;
 float dep(vec2 p,float z){ vec2 d=(p-uC)*uS; float D=(d.x*uYaw.y+d.y*uYaw.x)*uTilt.y+z*uTilt.x; return .5-.5*uK*D/(1.-uQ*D); }
 uniform vec3 uInk,uPale,uWall,uGlow,uLand; out vec4 o;
 uniform float uOwnRim; uniform vec3 uSeat[16];
-uniform float uRimOne,uHillMark; // p90 (An Inch of Ink, ruling 174): one rim where owners differ and none inside; hills as a pen mark, not a lump // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
+uniform float uRimOne,uHillMark; // p90 (Rhapsody of Realms, ruling 174): one rim where owners differ and none inside; hills as a pen mark, not a lump // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
 vec3 seatOf(float aa){ return uSeat[min(((int(aa*255.+.5)-20)*154)%211,15)]; }
 int raw(ivec2 t){ if(t.x<0||t.y<0||t.x>=int(uSize.x)||t.y>=int(uSize.y)) return 0; vec4 v=texelFetch(uId,t,0); return int(v.r*255.+.5)+256*int(v.g*255.+.5); }
 int idAt(vec2 p){ return raw(ivec2(floor(p))); }
@@ -114,7 +114,7 @@ vec3 face(vec2 p,int id,float foot){
   if(owned&&(uRimOne>0.?mk>0:uPat>0.)){ vec2 d=(p-uC)*uS; int s=mk>0?mk-1:((int(a.a*255.+.5)-20)*154)%211; // 154 undoes the 37 the owner was stored with
     float l=dot(a.rgb,vec3(.2126,.7152,.0722)); c=mix(c,l>.45?uInk:uPale,pattern(vec2(d.x*uYaw.x-d.y*uYaw.y,(d.x*uYaw.y+d.y*uYaw.x)*uTilt.x),s%6)*(l>.45?.32:.27)); }
   bool edge=false;
-  if(uRimOne>0.){ // p90 (An Inch of Ink): one darker rim of a nation's own colour where owners differ, drawn half on each side, so two
+  if(uRimOne>0.){ // p90 (Rhapsody of Realms): one darker rim of a nation's own colour where owners differ, drawn half on each side, so two
     // nations meet in one line; none between cells of one nation; a faint line between empty cells, and the coast as it was
     float px=foot*uDpr,hw=px*clamp(uCell*.476/px/12.,1.,2.); bool rim=false,dry=false;
     if(owned){ for(int i=0;i<6;i++){ float t=float(i)*1.0471976+.5236; int n=idSoft(p+vec2(cos(t),sin(t))*hw); if(n>0&&n!=id&&abs(tab(n,0).a-a.a)>.002) rim=true; }

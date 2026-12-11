@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink in real time, on the table: a clock, a share to send, a click on where it goes, and a leaderboard.
+// Rhapsody of Realms in real time, on the table: a clock, a share to send, a click on where it goes, and a leaderboard.
 // Traditional adds an ink to choose at the start, places on the map, and a mark and a card that wait in gold.
 // Capo, The Ink Dries, adds a capital drawn as a tower and a page that dries from its edges.
 // Everything the map does can be done from the move panel too: a list of good places to start, a list of neighbours and coasts

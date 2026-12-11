@@ -54,7 +54,7 @@ export function stillMarks(make, list, mid, S) {
       continue;
     }
     const corner = p.dx !== undefined; // p84: a building on a corner of its hex
-    const [x, y] = corner ? [c[0] + p.dx * S, c[1] + p.dy * S] : c, h = S * (corner ? 0.5 : 0.62), kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[p.kind] || p.kind; // An Inch of Ink's places
+    const [x, y] = corner ? [c[0] + p.dx * S, c[1] + p.dy * S] : c, h = S * (corner ? 0.5 : 0.62), kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[p.kind] || p.kind; // Rhapsody of Realms's places
     if (kind === "route") {
       for (const j of p.joins || []) { // a link from hex to hex in the seat's colour, stopping short of a number
         const d = mid(j.to);
@@ -91,7 +91,7 @@ export function stillMarks(make, list, mid, S) {
  */
 export function hexBoard(T, stage, o) {
   let b = null, svg = null, pat = false, room = {}, given = {}; // layout hook: given, the free part as the shell gave it
-  let seatsNow = o.seats || null; // p90: a game's own seat colours (An Inch of Ink deals one for every nation), else the seats'
+  let seatsNow = o.seats || null; // p90: a game's own seat colours (Rhapsody of Realms deals one for every nation), else the seats'
   const seatRGB = (s) => (seatsNow ? seatsNow[s] : RGB[s]) || RGB[s % RGB.length] || [150, 150, 150];
   // reading hook (p10-reading): the key to the symbols on the board, at the foot of the free part of the screen
   const key = o.reading?.key ? legend(o.reading.key) : null;
@@ -160,7 +160,7 @@ export function hexBoard(T, stage, o) {
       svg.append(g);
       if (over) laid.push(over);
       const lines = !o.fine || o.fine.mid[i] === k ? stillLines(all.get(i)) : []; // reading hook (p10-reading); p60: a place of fine cells is written once, at its middle
-      // p60: on a wide map of small hexes (An Inch of Ink's world) the words grow with the map, with a pale edge, so they can be read
+      // p60: on a wide map of small hexes (Rhapsody of Realms's world) the words grow with the map, with a pale edge, so they can be read
       for (const [words2, rise, px] of lines) { const t = make("text", { x, y: y + rise * grow, "text-anchor": "middle", "font-size": px * grow, "font-weight": 700, fill: "#12171a", ...(grow > 1 ? { stroke: "rgba(253,246,228,.9)", "stroke-width": px * grow * 0.16, "paint-order": "stroke" } : {}), "pointer-events": "none" }); t.textContent = words2; words.push(t); }
       const text = lines.length ? "" : (p ? (p.kind === "army" ? String(p.count) : p.kind === "tower" ? `${p.count}⌂` : "▲".repeat(p.rank || 0)) : o.fine ? "" : s >= 0 && !rimmed ? String(s + 1) : o.rough[i] ? "∧" : ""); // reading hook (p10-reading)
       // p60: on a world of fine cells the counts are sized to the map, with a pale edge

@@ -163,7 +163,7 @@ async function main() {
     await P("document.getElementById('now-menus').click()");
     await sleep(300);
     const menus = await P("(() => { const f = document.querySelector('.now-frame'), r = f.getBoundingClientRect(), c = document.getElementById('now-card'); return { now: document.documentElement.dataset.now, vis: getComputedStyle(document.getElementById('now-stage')).visibility, size: [Math.round(r.width), Math.round(r.height)], card: !c.hidden && c.getBoundingClientRect().height > 0, title: document.getElementById('now-game').textContent, focus: document.activeElement.id, mainInert: document.getElementById('main').inert }; })()");
-    check("Menus hides the stage at its size and docks the card", menus.now === "menus" && menus.vis === "hidden" && Math.abs(menus.size[0] - size[0]) <= 20 && menus.size[1] === size[1] && menus.card && menus.title === "An Inch of Ink" && menus.focus === "room-h" && !menus.mainInert, { size, menus });
+    check("Menus hides the stage at its size and docks the card", menus.now === "menus" && menus.vis === "hidden" && Math.abs(menus.size[0] - size[0]) <= 20 && menus.size[1] === size[1] && menus.card && menus.title === "Rhapsody of Realms" && menus.focus === "room-h" && !menus.mainInert, { size, menus });
     check("the game is told it is hidden", (await E("window.__heard")).includes("hidden"), { heard: await E("window.__heard"), href: await E("location.href"), staged: await E("[parent === top, parent.location.pathname]"), src: await P("document.querySelector('.now-frame').getAttribute('src')") });
     // the card docks in every layout, the frame unmoved
     const docks = await P(`(async () => { const { setLayout } = await import("./launcher.js"); const out = {}; const f = document.querySelector(".now-frame"); for (const l of ["split", "rail", "tabs", "tiles", "ledger", "hall", "grid"]) { setLayout(l); await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); const r = document.getElementById("now-card").getBoundingClientRect(); out[l] = r.width > 100 && r.height > 40 && r.top >= 0 && document.querySelector(".now-frame") === f; } setLayout("split"); return out; })()`);
@@ -204,8 +204,8 @@ async function main() {
     await P(CLICK("../play/banners.html"));
     await sleep(300);
     const asked = await P("(() => { const d = document.querySelector('dialog.now-ask'); return d && d.open ? d.textContent : null; })()");
-    check("another game asks first", /An Inch of Ink is still on/.test(asked || "") && (await childUrls(a)).length === 1, asked);
-    await P("document.querySelector('dialog.now-ask button').click()"); // Go back to An Inch of Ink
+    check("another game asks first", /Rhapsody of Realms is still on/.test(asked || "") && (await childUrls(a)).length === 1, asked);
+    await P("document.querySelector('dialog.now-ask button').click()"); // Go back to Rhapsody of Realms
     await sleep(300);
     check("Go back keeps the first game", (await P("document.documentElement.dataset.now")) === "stage" && (await framed(a, "/play/inch.html")).ctx !== null, await childUrls(a));
 
@@ -217,7 +217,7 @@ async function main() {
     check("a frame that navigates mid-answer has its ask dropped", ai.seen.cut.includes("NAV"), ai.seen.cut);
     f = await framed(a, "/play/garden.html");
     await sleep(500);
-    check("the card follows the page the frame went to", (await P("document.getElementById('now-title').textContent")) === "The Garden", await P("document.getElementById('now-title').textContent"));
+    check("the card follows the page the frame went to", (await P("document.getElementById('now-title').textContent")) === "Floral Harmony", await P("document.getElementById('now-title').textContent"));
 
     // 9. A reload opens the game again at its Continue
     await a.page.call("Page.reload");
@@ -233,8 +233,8 @@ async function main() {
     await new Promise((ok) => { second.once("exit", ok); setTimeout(ok, 10000); });
     let linkAsk = null;
     for (let i = 0; i < 50 && !linkAsk; i++) { await sleep(100); linkAsk = await P("(() => { const d = document.querySelector('dialog.now-ask'); return d && d.open ? d.textContent : null; })()"); }
-    check("a link from a second launch goes to the stage, which asks first", /The Garden is still on/.test(linkAsk || "") && /An Inch of Ink/.test(linkAsk || "") && (await P("location.pathname")) === "/site/home.html" && (await childUrls(a)).length === 1, { linkAsk, tree: await childUrls(a) });
-    await P("document.querySelector('dialog.now-ask button').click()"); // Go back to The Garden
+    check("a link from a second launch goes to the stage, which asks first", /Floral Harmony is still on/.test(linkAsk || "") && /Rhapsody of Realms/.test(linkAsk || "") && (await P("location.pathname")) === "/site/home.html" && (await childUrls(a)).length === 1, { linkAsk, tree: await childUrls(a) });
+    await P("document.querySelector('dialog.now-ask button').click()"); // Go back to Floral Harmony
     await sleep(300);
     await P(stageScript("hash", `${START}#testers`));
     await sleep(500);

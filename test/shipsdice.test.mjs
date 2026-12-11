@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // p122: ships over the water and dice on the table, the pure parts. Which Banners moves go by sea, where a crossing's ship sails,
-// land taken from the sea in An Inch of Ink, and that the dice on the table show exactly the faces the rules threw. Looks only.
+// land taken from the sea in Rhapsody of Realms, and that the dice on the table show exactly the faces the rules threw. Looks only.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { crossingOf, crossingPath, landingsOf, sailPose, tossPose } from "../src/map/drift.js";
@@ -84,7 +84,7 @@ test("the dice beside a Banners fight are the faces of its last throw, the attac
   assert.deepEqual(fightDice({ rolls: [] }, RGB), []);
 });
 
-test("the Grain and Glass roll lies on the table as its own two faces, in the sea by the island's near shore", () => {
+test("the Pastorale of Plenty roll lies on the table as its own two faces, in the sea by the island's near shore", () => {
   for (const style of ["custom", "classic"]) {
     const m = createMatch(glass, { seed: `ships ${style}`, options: { style, seats: 3 } });
     const b0 = glassBoard(m.position), sea = b0.cells.map((_, i) => !m.position.land[i]), shore = diceShore(b0.cells, sea, b0.near);

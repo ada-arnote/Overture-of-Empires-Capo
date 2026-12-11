@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Grain and Glass, what the table shows: who may see a stolen good, where each harvested good travels, and the bots' offers
+// Pastorale of Plenty, what the table shows: who may see a stolen good, where each harvested good travels, and the bots' offers
 // to a person kept together, one card a turn. Looks only: nothing here changes a game. No page needed, so it is tested alone.
 
 /** The seat watching this screen: the one person at a table of bots (or the one here in a linked game); -1 when several share it. */

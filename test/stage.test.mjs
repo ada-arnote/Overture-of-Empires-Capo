@@ -30,7 +30,7 @@ test("the card says how a game stands: a solo clock pauses, a live game runs on 
   assert.match(cardWords({ live: true }).flag, /^Live with a friend/);
   assert.equal(cardWords({ live: true }).pause, "", "a turn game with a friend has no clock to pause");
   assert.equal(cardWords({ over: true, turn: true }).flag, "The game is over.");
-  assert.equal(newsOf({}, { turn: true }, "Brass and Banners"), "Brass and Banners: your turn.");
+  assert.equal(newsOf({}, { turn: true }, "Concerto of Conquest"), "Concerto of Conquest: your turn.");
   assert.equal(newsOf({ turn: true }, { turn: true }, "X"), "", "said once");
   assert.equal(newsOf({ line: "a", live: true, clock: true }, { line: "a", live: true, clock: true, paused: true }, "X"), "X: paused for you both.");
   assert.equal(fromStage({ stage: "state" })?.stage, "state");
@@ -86,7 +86,7 @@ function page() {
   return { doc, win, ids, sent };
 }
 const shelf = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
-const NAMES = { inch: "An Inch of Ink", banners: "Brass and Banners", game: "Capo, the story game" };
+const NAMES = { inch: "Rhapsody of Realms", banners: "Concerto of Conquest", game: "Capo, the story game" };
 
 test("one game on the stage: Menus hides it and docks the card, Return brings it back, and the frame is made once", () => {
   const { doc, win, ids, sent } = page(), store = shelf(), said = [];
@@ -97,7 +97,7 @@ test("one game on the stage: Menus hides it and docks the card, Return brings it
   assert.equal(frame.getAttribute("sandbox"), FRAME_SANDBOX);
   assert.ok(!FRAME_SANDBOX.includes("allow-top-navigation"), "the game cannot move the launcher");
   assert.equal(frame.src, "overture://app/play/inch.html");
-  assert.equal(frame.title, "Now playing: An Inch of Ink");
+  assert.equal(frame.title, "Now playing: Rhapsody of Realms");
   assert.equal(frame.parent, ids["now-stage"]);
   assert.equal(doc.documentElement.dataset.now, "stage");
   assert.equal(ids.now.hidden, false);
@@ -164,7 +164,7 @@ test("another game asks first; Save and close waits for the game to keep itself,
   s.open("../play/banners.html");
   const ask = doc.body.children.find((n) => n.tagName === "DIALOG");
   assert.ok(ask?.open, "the question is asked");
-  assert.match(ask.textContent, /An Inch of Ink is still on/);
+  assert.match(ask.textContent, /Rhapsody of Realms is still on/);
   assert.equal(s.frame, first, "nothing changes until it is answered");
   const [keep] = ask.kids.find((n) => n.className === "now-acts").kids;
   keep.click();
@@ -306,7 +306,7 @@ test("the card's Pause shows only where it does something, and the window's titl
   const css = readFileSync(new URL("../site/stage.css", import.meta.url), "utf8");
   assert.match(css, /\.now \[hidden\] \{ display: none !important \}/, "a hidden Pause is never drawn by the buttons' own display");
   const { doc, win, ids } = page();
-  ids["room-h"].textContent = "The Island Fable";
+  ids["room-h"].textContent = "Shanty of the Shores";
   const s = createStage(doc, { gameName: (k) => NAMES[k] || null, shotOf: () => null, store: shelf(), room: () => ids["room-h"], later: () => {} });
   s.open("../play/game.html");
   assert.equal(doc.title, "Capo, the story game · Overture of Empires");
@@ -315,7 +315,7 @@ test("the card's Pause shows only where it does something, and the window's titl
   s.menus();
   assert.equal(ids["now-pause"].hidden, true, "a turn game waits by itself: no Pause");
   assert.equal(ids["now-flag"].textContent, "Your turn.");
-  assert.equal(doc.title, "The Island Fable · Overture of Empires", "the launcher's room, in the menus");
+  assert.equal(doc.title, "Shanty of the Shores · Overture of Empires", "the launcher's room, in the menus");
   s.back();
   assert.equal(doc.title, "Capo, the story game · Overture of Empires", "Go back to the game: its name again");
 });

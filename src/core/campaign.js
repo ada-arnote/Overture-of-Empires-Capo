@@ -4,7 +4,7 @@
 // game's seed and moves, with the one choice made after it. Points, marks and opened seals are never stored: they are
 // folded again from the record, game by game, so a campaign replays the same on every machine and a file cannot lie.
 //
-// A game's legacy layer (for Brass and Banners: src/games/banners/legacy.js) gives:
+// A game's legacy layer (for Concerto of Conquest: src/games/banners/legacy.js) gives:
 //   game                 the game's id
 //   rules                { version: game }   every rules version a campaign may be pinned to
 //   story                { id, tale, title, lengths, seats, pool, rewards, seals, chapters }   plain data

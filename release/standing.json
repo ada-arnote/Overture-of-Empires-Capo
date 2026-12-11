@@ -8,15 +8,15 @@
   "pages": [
     { "surface": "desktop", "page": "capo", "name": "Capo, the story game", "score": 6, "from": "2026-12-06-beta3/raw-launcher-capo.md" },
     { "surface": "desktop", "page": "launcher", "name": "The launcher (the app's Home)", "score": 7, "from": "2026-12-06-beta3/raw-launcher-capo.md" },
-    { "surface": "desktop", "page": "glass", "name": "Grain and Glass", "score": 6, "from": "raw-glass-inch.md" },
-    { "surface": "desktop", "page": "inch", "name": "An Inch of Ink", "score": 5.5, "from": "raw-glass-inch.md" },
-    { "surface": "desktop", "page": "banners", "name": "Brass and Banners", "score": 6.5, "from": "raw-banners-fable.md" },
-    { "surface": "desktop", "page": "fable", "name": "The Island Fable", "score": 6, "from": "raw-banners-fable.md" },
+    { "surface": "desktop", "page": "glass", "name": "Pastorale of Plenty", "score": 6, "from": "raw-glass-inch.md" },
+    { "surface": "desktop", "page": "inch", "name": "Rhapsody of Realms", "score": 5.5, "from": "raw-glass-inch.md" },
+    { "surface": "desktop", "page": "banners", "name": "Concerto of Conquest", "score": 6.5, "from": "raw-banners-fable.md" },
+    { "surface": "desktop", "page": "fable", "name": "Shanty of the Shores", "score": 6, "from": "raw-banners-fable.md" },
     { "surface": "website", "page": "front", "name": "The front page", "score": 8, "from": "raw-website.md" },
-    { "surface": "website", "page": "banners", "name": "Brass and Banners", "score": 8, "from": "raw-website.md" },
-    { "surface": "website", "page": "fable", "name": "The Island Fable", "score": 7, "from": "raw-website.md" },
-    { "surface": "website", "page": "glass", "name": "Grain and Glass", "score": 6, "from": "raw-website.md" },
-    { "surface": "website", "page": "inch", "name": "An Inch of Ink", "score": 7, "from": "raw-website.md" },
+    { "surface": "website", "page": "banners", "name": "Concerto of Conquest", "score": 8, "from": "raw-website.md" },
+    { "surface": "website", "page": "fable", "name": "Shanty of the Shores", "score": 7, "from": "raw-website.md" },
+    { "surface": "website", "page": "glass", "name": "Pastorale of Plenty", "score": 6, "from": "raw-website.md" },
+    { "surface": "website", "page": "inch", "name": "Rhapsody of Realms", "score": 7, "from": "raw-website.md" },
     { "surface": "website", "page": "capo", "name": "Capo, the story game (no AI)", "score": 6, "from": "raw-website.md" },
     { "surface": "website", "page": "world", "name": "The world map", "score": 6, "from": "raw-website.md" }
   ]

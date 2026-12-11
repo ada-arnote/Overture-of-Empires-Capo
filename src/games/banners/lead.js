@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The leader of Brass and Banners (ruling 169): the one definition, read by the page (the mark) and by the bots (who cool toward a
+// The leader of Concerto of Conquest (ruling 169): the one definition, read by the page (the mark) and by the bots (who cool toward a
 // clear leader). Not imported by rules.js: the mark and the bots are outside the rules hash, so no rules version.
 import { NONE, cellsOf } from "./rules.js";
 

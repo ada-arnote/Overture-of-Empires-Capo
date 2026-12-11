@@ -9,7 +9,7 @@
 //   branch = { id, name, pinned, at (when made or last left), and, set aside: moves, salts, round, line }
 // The branch in hand has no moves of its own: they are the match's. In a save, a branch set aside keeps only the moves
 // after those it shares with the line in hand (keep: how many it shares, tail: the rest), so a branch costs only what
-// it played after it parted. A Brass and Banners game to the end is about 36 kB; eight whole lines would be under 300 kB.
+// it played after it parted. A Concerto of Conquest game to the end is about 36 kB; eight whole lines would be under 300 kB.
 // Not offered in live or link play (the other player has a say), nor in a game on the clock.
 import { canon, createMatch, openSave as openCore } from "../src/core/index.js";
 

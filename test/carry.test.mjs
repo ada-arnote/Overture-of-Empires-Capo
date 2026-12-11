@@ -101,8 +101,8 @@ test("every record kind goes there and back", async () => {
   assert.ok(r.ok, r.why);
   assert.equal(r.items.filter((x) => x.c.game).length, 1 + TABLES.length, "the story game and every table game");
   const words = r.words({ POL: "Poland" });
-  assert.match(words, /^Capo: Poland, turn 12; Brass and Banners: an unfinished game; /);
-  assert.match(words, /a campaign, 0 of 5 games played; An Inch of Ink: the ledger, 1 game; 1 scenario; your own scenario, half made; \d+ settings\.$/);
+  assert.match(words, /^Capo: Poland, turn 12; Concerto of Conquest: an unfinished game; /);
+  assert.match(words, /a campaign, 0 of 5 games played; Rhapsody of Realms: the ledger, 1 game; 1 scenario; your own scenario, half made; \d+ settings\.$/);
   const mine = storeOf(), b = app(), rows = compare(r.items, mine);
   assert.deepEqual(asks(rows), [], "an empty app is asked nothing");
   const done = await bringIn(rows, mine, new Set(), b);
@@ -110,7 +110,7 @@ test("every record kind goes there and back", async () => {
   assert.deepEqual(b.writes.sort(), ["campaign/banners-campaign-carry001-0-of-5.json", "ledger/inch-ledger-from-the-website.json", "scenario/capo-scenario-the-carry-war.json"]);
   assert.deepEqual(b.folder["scenario/capo-scenario-the-carry-war.json"], JSON.parse(JSON.stringify(SCEN)));
   assert.equal(done.failed.length, 0);
-  assert.match(doneWords(done), /^Brought in: Capo, the story game, Brass and Banners, .* and \d+ settings\. Saved in the app: 3 saves\.$/);
+  assert.match(doneWords(done), /^Brought in: Capo, the story game, Concerto of Conquest, .* and \d+ settings\. Saved in the app: 3 saves\.$/);
   // the same file again changes nothing and saves nothing twice
   const again = await bringIn(compare(r.items, mine), mine, new Set(), b);
   assert.equal(b.writes.length, 3);
@@ -134,8 +134,8 @@ test("a hostile or damaged file is refused whole, in plain words", () => {
     ["too large", { ...good, items: { ...items, "capo-tent-theme": "x".repeat(70000) } }, /too large/],
     ["a damaged story", { ...good, items: { ...items, [STORY_KEY]: JSON.stringify({ state: { v: 1 } }) } }, /Capo's game could not be read/],
     ["a story not JSON", { ...good, items: { ...items, [STORY_KEY]: "{{" } }, /damaged/],
-    ["another game's save", { ...good, items: { ...items, [tableKey("fable")]: items[tableKey("banners")] } }, /The Island Fable's game could not be read/],
-    ["a seat by link", { ...good, items: { ...items, [tableKey("glass")]: JSON.stringify({ ...JSON.parse(items[tableKey("glass")]), kinds: ["you", "away"] }) } }, /Grain and Glass's game/],
+    ["another game's save", { ...good, items: { ...items, [tableKey("fable")]: items[tableKey("banners")] } }, /Shanty of the Shores's game could not be read/],
+    ["a seat by link", { ...good, items: { ...items, [tableKey("glass")]: JSON.stringify({ ...JSON.parse(items[tableKey("glass")]), kinds: ["you", "away"] }) } }, /Pastorale of Plenty's game/],
     ["a changed campaign", { ...good, items: { ...items, "capo-banners-campaign": CAMPAIGN.replace('"length":5', '"length":10') } }, /campaign could not be read/],
     ["a strange scenario", { ...good, items: { ...items, "capo-scenarios-1": JSON.stringify([{ kind: "capo-scenario", v: 1 }]) } }, /scenarios could not be read/],
     ["a strange ledger", { ...good, items: { ...items, "capo-inch-ledger": "[1]" } }, /ledger could not be read/],
@@ -156,14 +156,14 @@ test("replacing the app's own asks first; what is not replaced is kept, and its 
   const theirs = tableOf("banners", "the-apps-own"), mine = storeOf({ [tableKey("banners")]: theirs, [STORY_KEY]: story(), [SETTINGS_KEY]: "{}" });
   const rows = compare(r.items, mine), qs = asks(rows);
   assert.deepEqual(qs.map((q) => q.id), [tableKey("banners"), "settings"], "the same story game is not asked about; the other game and the settings are");
-  assert.match(qs[0].words, /^Put the website's Brass and Banners game in place of the app's\.$/);
+  assert.match(qs[0].words, /^Put the website's Concerto of Conquest game in place of the app's\.$/);
   let b = app({ "table/banners-0.json": {} });
   let done = await bringIn(rows, mine, new Set(), b);
   assert.equal(mine.o[tableKey("banners")], theirs, "not replaced without a yes");
   assert.equal(mine.o[SETTINGS_KEY], "{}");
   assert.ok(b.writes.includes("table/banners-0-web.json"), "the website's game is saved in the app instead, beside the app's own");
   assert.equal(JSON.stringify(b.folder["table/banners-0-web.json"]), JSON.parse(r.items.find((x) => x.key === tableKey("banners")).text).save);
-  assert.match(doneWords(done), /Kept the app's own Brass and Banners and the app's settings\./);
+  assert.match(doneWords(done), /Kept the app's own Concerto of Conquest and the app's settings\./);
   b = app();
   done = await bringIn(compare(r.items, mine), mine, new Set([tableKey("banners"), "settings"]), b);
   assert.equal(mine.o[tableKey("banners")], web.o[tableKey("banners")], "replaced after a yes");

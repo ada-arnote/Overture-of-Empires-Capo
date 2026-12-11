@@ -201,7 +201,7 @@ test("the audit: every colour written out in table.css below its roles is the lo
   assert.match(css, /@keyframes coach-look/);
 });
 
-test("the audit: An Inch of Ink's end charts draw in the look's text, accent and ground, and the website's inks otherwise", () => {
+test("the audit: Rhapsody of Realms's end charts draw in the look's text, accent and ground, and the website's inks otherwise", () => {
   const js = readFileSync(new URL("../site/inchlive.js", import.meta.url), "utf8");
   const chart = js.slice(js.indexOf("function chartInks"), js.indexOf("/** \"Holm attacks you"));
   assert.match(chart, /dataset\.tablelook/);

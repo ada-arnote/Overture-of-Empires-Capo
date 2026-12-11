@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink, a page you can read (ruling 174, phase C; folio "Fill, rim, pip"). Display only: no rule, save or bot reads this.
+// Rhapsody of Realms, a page you can read (ruling 174, phase C; folio "Fill, rim, pip"). Display only: no rule, save or bot reads this.
 // The map's colours, dealt by who starts near whom (src/map/inkmap.js); its two modes, Nations and Blade, with one live pip; the
 // leaderboard and the map's chips kept at the top of the move panel on a wide screen, so they never fall off the foot at 1080p;
 // and on a phone, a strip with the whole page and your window on it, tapped to look elsewhere.

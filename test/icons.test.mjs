@@ -37,7 +37,7 @@ test("an imported icon takes the letters' and the picture's place: a span of its
   assert.match(rail, /\["span",\{"class":"g-icon","data-g":"banners","aria-hidden":"true"\},\["i",\{"class":"g-l1"\}\],\["i",\{"class":"g-l2"\}\],\["i",\{"class":"g-l3"\}\],\["i",\{"class":"g-l4"\}\]\]/);
   assert.doesNotMatch(rail, /"BB"/);
   const c = flat(card(g, null, ICONS));
-  assert.match(c, /h-pic h-icon.*"role":"img","aria-label":"The world board of Brass and Banners/, "the card's icon is read with the card picture's words");
+  assert.match(c, /h-pic h-icon.*"role":"img","aria-label":"The world board of Concerto of Conquest/, "the card's icon is read with the card picture's words");
   assert.doesNotMatch(c, /shots\//);
   for (const t of [rail, c, flat(early(g, null, ICONS))]) { assert.doesNotMatch(t, /"style"/); assert.doesNotMatch(t, /\["img",/); }
   const cover = coverOf("banners", ICONS);
@@ -53,8 +53,8 @@ test("an imported icon takes the letters' and the picture's place: a span of its
   assert.deepEqual(iconTree(iconOf("tile", 32, ICONS, { tile: [2] }), "Hedge", "gp-icon"), ["span", { class: "g-icon gp-icon", "data-g": "tile", role: "img", "aria-label": "Hedge" }, ["i", { class: "g-l2" }]]);
   // the hero, the game's page and a save's row draw it too
   assert.match(flat(gamePage(g, { icon: iconOf("banners", 64, ICONS) })), /\["span",\{"class":"g-icon gp-icon","data-g":"banners","aria-hidden":"true"\}/);
-  assert.equal(hero([{ key: "banners", game: "Brass and Banners", line: "x", page: "p", pic: cover }]).tree[2][0], "div");
-  assert.match(flat(hero([{ key: "banners", game: "Brass and Banners", line: "x", page: "p", pic: cover }]).tree), /h-pic l-hero-pic h-icon"\},\["span",\{"class":"g-icon"/);
+  assert.equal(hero([{ key: "banners", game: "Concerto of Conquest", line: "x", page: "p", pic: cover }]).tree[2][0], "div");
+  assert.match(flat(hero([{ key: "banners", game: "Concerto of Conquest", line: "x", page: "p", pic: cover }]).tree), /h-pic l-hero-pic h-icon"\},\["span",\{"class":"g-icon"/);
 });
 
 // a small page: only what launcherMark and About's show() touch
@@ -117,7 +117,7 @@ test("one prompt per game, by genre and generic pieces only: no game's name, nor
   assert.match(p.style, /no text, letters/i);
   assert.match(p.style, /square/);
   const theirs = /Risk|Catan|Settlers|Slay|Territorial|OpenFront|Diplomacy|Carcassonne|meeple|Gungi|Pai Sho|Avatar|Tak\b|Hive/i;
-  const ours = /Brass and Banners|Grain and Glass|Island Fable|Inch of Ink|Margins of Trust|Hedge and Highway|stacking game|The Garden|Capo|Coda|Overture|Ancient Kingdom|Arnote/i;
+  const ours = /Concerto of Conquest|Pastorale of Plenty|Shanty of the Shores|Rhapsody of Realms|Arpeggio Ascent|Island Fable|Inch of Ink|Envoy Ensemble|Masonry Melody|stacking game|Floral Harmony|Capo|Coda|Overture|Ancient Kingdom|Arnote/i;
   for (const k of Object.keys(p.games)) {
     const t = promptFor(p, k);
     if (t === null) continue;
@@ -235,7 +235,7 @@ test("the import credits each mask as AI-made and temporary, or Capo's shield as
   const made = [1, 2].map((layer) => ({ key: "glass", set: "emblem", layer, model: "gemini-2.5-flash-image", by: "gemini", file: `site/icons/games/glass-emblem-${layer}.webp` }));
   const c = credited(head, made, "2026-12-05"), rows = c.trim().split("\r\n");
   assert.deepEqual(rows.map((r) => r.split(",")[0]), ["file", "site/icons/games/glass-line-1.webp", "site/icons/games/glass-emblem-1.webp", "site/icons/games/glass-emblem-2.webp"], "the set's old rows and the old single picture go; the other set stays");
-  assert.equal(rows[2], 'site/icons/games/glass-emblem-1.webp,"Icon of Grain and Glass, emblem, layer 1 (AI-made, temporary)",Arnote Studios with Google Gemini (gemini-2.5-flash-image),"AI-made, temporary","AI-made, temporary (Gemini), ruling 187: prompt in tools/icons-prompts.json, chosen and reviewed by the owner",2026-12-05,snapped to the four key colours; layer 1 as a 256 px WEBP mask');
+  assert.equal(rows[2], 'site/icons/games/glass-emblem-1.webp,"Icon of Pastorale of Plenty, emblem, layer 1 (AI-made, temporary)",Arnote Studios with Google Gemini (gemini-2.5-flash-image),"AI-made, temporary","AI-made, temporary (Gemini), ruling 187: prompt in tools/icons-prompts.json, chosen and reviewed by the owner",2026-12-05,snapped to the four key colours; layer 1 as a 256 px WEBP mask');
   const own = credited("file,title,maker,licence,source,date,changes\n", [{ key: "game", set: "line", layer: 3, model: null, by: "local", file: "site/icons/games/game-line-3.webp" }], "2026-12-06");
   assert.equal(own.trim().split("\n")[1], 'site/icons/games/game-line-3.webp,"Icon of Capo, the story game (also Coda\'s for now), line, layer 3",Arnote Studios,own work,Drawn from the Ancient Kingdom shield by tools/icons-shield.py,2026-12-06,snapped to the four key colours; layer 3 as a 256 px WEBP mask');
   assert.doesNotMatch(own, /AI-made|Gemini/);

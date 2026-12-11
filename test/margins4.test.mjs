@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Margins of Trust, Traditional from rules 4 (ruling 177): the land game. One unit a province, simultaneous orders,
+// Envoy Ensemble, Traditional from rules 4 (ruling 177): the land game. One unit a province, simultaneous orders,
 // stand-offs, cut support, dislodgement, the retreats, supply centres after autumn, builds and disbands in winter, the
 // press switches, written notation, and bots that play it legally to the end. The adjudication cases follow the
 // usual cases the hobby's adjudicators test against, in our own words and on our own map.

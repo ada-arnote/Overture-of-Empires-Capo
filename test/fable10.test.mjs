@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Island Fable, rules 10: Traditional takes the numbers of the game it is inspired by (a scout costs 10, wages
+// Shanty of the Shores, rules 10: Traditional takes the numbers of the game it is inspired by (a scout costs 10, wages
 // 2/6/18/54, a fort 15), a marshal cannot take what a marshal guards, and woods are pines and palms with their growth rules.
 // Capo plays as before, and a version 9 save opens and plays on under version 9.
 import { test } from "node:test";

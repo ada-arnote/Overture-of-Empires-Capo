@@ -11,7 +11,7 @@ export const ERAS = {
   medieval: { unit3: "knight", foot: "knight", horse: "horse", ship: "longboat", fleet: "longboat", town: "townhouse", depot: "cottage" },
   early: { foot: "redcoat", gun: "cannon", horse: "horse", ship: "liner", fleet: "liner", town: "townhouse", depot: "cottage" },
   industrial: { foot: "fusilier", gun: "cannon", horse: "horse", ship: "torpedo", fleet: "torpedo", town: "block", depot: "townhouse" },
-  fable: { unit2: "legionary", unit3: "knight", unit4: "general", horse: "horse", town: "townhouse", depot: "cottage" }, // The Island Fable's guard, knight and marshal
+  fable: { unit2: "legionary", unit3: "knight", unit4: "general", horse: "horse", town: "townhouse", depot: "cottage" }, // Shanty of the Shores's guard, knight and marshal
   modern: { foot: "marine", ship: "destroyer", fleet: "destroyer", town: "block", depot: "block" },
 };
 /** Buildings by region: on sand (terrain 4) a town is a flat-roofed desert house, in any era but the modern. */

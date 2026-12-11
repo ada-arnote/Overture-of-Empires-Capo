@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink in real time between two browsers: the rules for two people (the open option `people`), and the lockstep exchange
+// Rhapsody of Realms in real time between two browsers: the rules for two people (the open option `people`), and the lockstep exchange
 // (src/core/lockstep.js) between two fake browsers joined by a channel this test can slow, cut and tamper with.
 import { test } from "node:test";
 import assert from "node:assert/strict";

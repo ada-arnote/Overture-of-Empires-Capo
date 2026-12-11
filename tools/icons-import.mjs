@@ -252,7 +252,7 @@ export function styled(text, rows) {
   return `${text.slice(0, a)}${CSS_BEGIN}\n${out.join("\n")}${out.length ? "\n" : ""}${text.slice(b)}`;
 }
 
-const NAMES = { banners: "Brass and Banners", fable: "The Island Fable", glass: "Grain and Glass", inch: "An Inch of Ink", game: "Capo, the story game (also Coda's for now)", margins: "Margins of Trust", stacking: "The stacking game", tile: "Hedge and Highway", garden: "The Garden", world: "The world map", overture: "Overture of Empires, the launcher" };
+const NAMES = { banners: "Concerto of Conquest", fable: "Shanty of the Shores", glass: "Pastorale of Plenty", inch: "Rhapsody of Realms", game: "Capo, the story game (also Coda's for now)", margins: "Envoy Ensemble", stacking: "Arpeggio Ascent", tile: "Masonry Melody", garden: "Floral Harmony", world: "The world map", overture: "Overture of Empires, the launcher" };
 const csv = (v) => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
 
 /** CREDITS.csv with the rows for these files, replacing every row of the same games' sets (and any older single-picture

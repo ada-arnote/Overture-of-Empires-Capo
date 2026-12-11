@@ -17,7 +17,7 @@
 //      kept there is identical to the file and to the first profile's.
 //   6  Reduced motion on: no animation or transition runs (document.getAnimations() stays empty) through tabbing, hovering
 //      and changing places. High contrast on: every drawn text pair is 7 to 1, in every look on its home ground.
-//   7  Two copies of the app, each with its own look and layout, play one live game of Brass and Banners to the end on the
+//   7  Two copies of the app, each with its own look and layout, play one live game of Concerto of Conquest to the end on the
 //      shared line, and reach the same state hash (crossplay.mjs's live game, app against app).
 //   ground  The window's colour at start is the kept look's ground: a look on its light ground, and "system" with colours
 //      for each side.

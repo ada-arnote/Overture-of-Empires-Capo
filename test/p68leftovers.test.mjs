@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// p68, loose ends: lines a game keeps in "Since your last turn", a bot's turn in Brass and Banners "from you", and The Island
+// p68, loose ends: lines a game keeps in "Since your last turn", a bot's turn in Concerto of Conquest "from you", and The Island
 // Fable's turn line when the last action passes the turn.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -26,7 +26,7 @@ test("past five lines, the summary keeps the lines naming the seat and those the
   assert.deepEqual(closingOf([[{ k: 1 }, "a"], [{ k: 2 }, "b"]], (e) => e.k === 2), ["b"]);
 });
 
-test("Brass and Banners tells a bot's turn to the one person playing as 'you', and marks it kept", () => {
+test("Concerto of Conquest tells a bot's turn to the one person playing as 'you', and marks it kept", () => {
   const m = createMatch(banners, { seed: "p68 b", options: { seats: 3 } });
   const start = m.position, after = { ...start, owner: start.owner.map((o, i) => (o === 0 && i === start.owner.indexOf(0) ? 1 : o)) };
   const line = tellTurn(start, after, 1, NAMES, 0);
@@ -37,7 +37,7 @@ test("Brass and Banners tells a bot's turn to the one person playing as 'you', a
   assert.match(src, /keeps: \(T, e\) =>/);
 });
 
-test("The Island Fable: a turn that passes on its last action is read back whole, and told in a line", () => {
+test("Shanty of the Shores: a turn that passes on its last action is read back whole, and told in a line", () => {
   let passed = 0, ended = 0;
   for (const seed of ["p68 f1", "p68 f2"]) {
     const m = createMatch(fable, { seed, options: { style: "ours", seats: 2 } });

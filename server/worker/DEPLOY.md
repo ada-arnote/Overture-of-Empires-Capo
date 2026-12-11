@@ -41,17 +41,17 @@ The worker behind room codes, the relay, play by turn with a "your turn" notice,
    npm test
    npm run check
    ```
-   The bundle writes the address into the rule of each live table page (Brass and Banners, Fable, Grain and Glass, An Inch of Ink). The check stops if a page and the address disagree. The desktop app reads the same address: it lets its pages reach that address and nothing else.
+   The bundle writes the address into the rule of each live table page (Concerto of Conquest, Fable, Pastorale of Plenty, Rhapsody of Realms). The check stops if a page and the address disagree. The desktop app reads the same address: it lets its pages reach that address and nothing else.
 9. **Publish.** Commit, then publish the website as usual. Build the desktop app as usual.
 10. **The two-networks test.** This is phase 5's exit test. You need two devices on two different networks. For example: a laptop on home internet, and a second laptop or a phone on a phone's hotspot. Turn the phone's Wi-Fi off, so it really uses mobile data.
-    1. On the first device, open the website, or the desktop app. Start a game of Grain and Glass for two: you and a friend.
+    1. On the first device, open the website, or the desktop app. Start a game of Pastorale of Plenty for two: you and a friend.
     2. Send the game's link to the second device, as usual. Open it there.
     3. On the first device, open Link play and choose **Play live by room code**. A six-letter code appears.
     4. On the second device, open Link play. Type the code under "Or join your friend's room" and choose **Join the room**.
     5. Both say "Live with ...: your browsers are joined through the room." Play the game to its end. Every move should show on the other device at once.
     6. At the end, both show the same result. Save the game on both, and compare: the two saves should be the same.
     7. Do it once more with the website on one device and the desktop app on the other.
-    8. For real time: open An Inch of Ink, start a live game, choose **Play live with a friend**, then **Use a room code instead**. On the other device, choose Play live with a friend and type the code. Play until the clock runs out.
+    8. For real time: open Rhapsody of Realms, start a live game, choose **Play live with a friend**, then **Use a room code instead**. On the other device, choose Play live with a friend and type the code. Play until the clock runs out.
     If a side shows "Different versions", one copy is older: update it, then try again. If a side shows "The games no longer match", both records were saved: send them in.
 
 ## Staying at $0

@@ -8,15 +8,15 @@ Before you start: build the frozen beta, unzip it on a clean profile, and keep *
 
 Play each to a win or a loss in the desktop app. Note any trouble in Tell us what happened as it comes.
 
-- [ ] Brass and Banners
-- [ ] The Island Fable
-- [ ] Grain and Glass
-- [ ] An Inch of Ink
+- [ ] Concerto of Conquest
+- [ ] Shanty of the Shores
+- [ ] Pastorale of Plenty
+- [ ] Rhapsody of Realms
 - [ ] Capo, the story game (an ambition met, or the country lost)
-- [ ] Margins of Trust (early)
-- [ ] The stacking game (early)
-- [ ] Hedge and Highway (early)
-- [ ] The Garden (early)
+- [ ] Envoy Ensemble (early)
+- [ ] Arpeggio Ascent (early)
+- [ ] Masonry Melody (early)
+- [ ] Floral Harmony (early)
 - [ ] Your play record says 9 of the 9 games.
 
 ## Fifty Capo turns on two AIs

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink in real time: the genre as it is played in a browser. Many nations, one pool of strength each,
+// Rhapsody of Realms in real time: the genre as it is played in a browser. Many nations, one pool of strength each,
 // borders that creep, and a share of your strength sent with every attack. Time passes in ticks of half a second,
 // so a game is still a list of moves and replays the same anywhere.
 // Traditional is the plain game (version 14): every nation the same, nothing dealt but the starts, 80% of the land wins at any

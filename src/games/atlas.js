@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The atlas: the world at the genre's size, 42 provinces in 6 lands of our own on the same real coast (ruling 176), which
-// Brass and Banners' Traditional plays from rules 11 on (src/games/banners/rules.js mapOf). Made the way areas.js makes the
+// Concerto of Conquest' Traditional plays from rules 11 on (src/games/banners/rules.js mapOf). Made the way areas.js makes the
 // world, in the same board shape, so the page draws it as it draws the world. It is kept apart from areas.js on purpose:
 // older rules versions on the shelf read areas.js, and their rules hashes stay as they were.
 import { chance, seedState } from "../core/index.js";

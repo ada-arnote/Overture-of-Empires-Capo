@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// p65: Brass and Banners' feel. A battle throw by throw, the strength a turn brings and why, lands won whole or broken, the hand
+// p65: Concerto of Conquest' feel. A battle throw by throw, the strength a turn brings and why, lands won whole or broken, the hand
 // at a glance, a bot's turn in one line, and how the game turned, all read from real bot games.
 import test from "node:test";
 import assert from "node:assert/strict";

@@ -116,7 +116,7 @@ function box(e) {
 }
 
 const STORY = { key: "game", game: "Capo, the story game", line: "Poland, turn 12.", page: "../play/game.html" };
-const BANNERS = { key: "banners", game: "Brass and Banners", line: "42 moves in.", page: "../play/banners.html#continue" };
+const BANNERS = { key: "banners", game: "Concerto of Conquest", line: "42 moves in.", page: "../play/banners.html#continue" };
 /** home.html in the app, filled by home.js, with the shell over it. */
 const PLAYS = [{ game: "banners", ruleSet: "classic", seats: 4, result: "won", moves: 200, minutes: 30, version: "1.0.0", date: "2026-12-02", id: "a" }, { game: "banners", ruleSet: "ours", seats: 3, result: "lost", moves: 90, minutes: 21, version: "1.0.0", date: "2026-12-03", id: "b" }, { game: "banners", ruleSet: "lesson", seats: 2, result: "won", moves: 9, minutes: 3, version: "1.0.0", date: "2026-12-03", id: "c", lesson: true }];
 function launcher(layout) {
@@ -161,7 +161,7 @@ test("the plain parts: places, layouts, and the moves of each keyboard model", (
   assert.equal(gridMove(boxes, 3, "End"), 5);
   assert.equal(gridMove(boxes, 5, "ArrowDown"), 5, "the edge holds");
   assert.equal(gridMove(boxes, 0, "Enter"), -1);
-  assert.ok(matches("An Inch of Ink Real time", "inch REAL") && !matches("The Garden", "ink") && matches("x", ""));
+  assert.ok(matches("Rhapsody of Realms Real time", "inch REAL") && !matches("Floral Harmony", "ink") && matches("x", ""));
   assert.ok(typing({ key: "g" }) && !typing({ key: "ArrowDown" }) && !typing({ key: "a", ctrlKey: true }) && !typing({ key: " " }));
   assert.equal(nextRegion(3, -1), 0);
   assert.equal(nextRegion(3, 2), 0);
@@ -372,11 +372,11 @@ test("Quartermaster's Ledger: real tables, Up and Down by row, typing filters, a
   const games = $("games").querySelectorAll("a");
   games[0].focus();
   assert.equal($("detail").hidden, false, "the detail pane shows the row in hand");
-  assert.equal($("detail-body").querySelector("h3").textContent, "Brass and Banners");
+  assert.equal($("detail-body").querySelector("h3").textContent, "Concerto of Conquest");
   assert.match($("detail-body").textContent, /In progress: 42 moves in\./);
   press(doc, "ArrowDown");
   assert.equal(focused(doc), games[1]);
-  assert.equal($("detail-body").querySelector("h3").textContent, "The Island Fable");
+  assert.equal($("detail-body").querySelector("h3").textContent, "Shanty of the Shores");
   press(doc, "ArrowUp"); press(doc, "ArrowUp");
   assert.equal(focused(doc), games[0], "the first row holds");
   press(doc, "i");
@@ -385,7 +385,7 @@ test("Quartermaster's Ledger: real tables, Up and Down by row, typing filters, a
   $("filter").value = "inch";
   fire($("filter"), "input");
   const left = Object.keys(LISTS).flatMap((id) => $(id).children.filter((li) => !li.hidden && !li.hasAttribute("data-head")));
-  assert.deepEqual(left.map((li) => li.querySelector("[data-cell=name]").textContent), ["An Inch of Ink"]);
+  assert.deepEqual(left.map((li) => li.querySelector("[data-cell=name]").textContent), ["Rhapsody of Realms"]);
   assert.match($("found").textContent, /^1 of \d+ shown\.$/);
   press(doc, "ArrowDown");
   assert.equal(focused(doc).getAttribute("href"), "#game=inch", "Down from the filter to the first row left");
@@ -395,7 +395,7 @@ test("Quartermaster's Ledger: real tables, Up and Down by row, typing filters, a
   $("filter").value = ""; fire($("filter"), "input");
   sortBy.click();
   assert.equal(th.getAttribute("aria-sort"), "ascending");
-  assert.deepEqual($("games").querySelectorAll("[data-cell=name]").map((c) => c.textContent), ["An Inch of Ink", "Brass and Banners", "Capo, the story game", "Grain and Glass", "The Island Fable"]);
+  assert.deepEqual($("games").querySelectorAll("[data-cell=name]").map((c) => c.textContent), ["Rhapsody of Realms", "Concerto of Conquest", "Capo, the story game", "Pastorale of Plenty", "Shanty of the Shores"]);
   sortBy.click();
   assert.equal(th.getAttribute("aria-sort"), "descending");
   sortBy.click();
@@ -501,8 +501,8 @@ test("a game's page: under the Library, its pictures, pitch, rules at a glance, 
     assert.equal(s.place, "game");
     assert.equal(s.game, "banners");
     assert.equal(moves.at(-1), "#game=banners", "the address names the game");
-    assert.equal($("room-h").textContent, "Brass and Banners");
-    assert.equal(doc.title, "Brass and Banners · Overture of Empires");
+    assert.equal($("room-h").textContent, "Concerto of Conquest");
+    assert.equal(doc.title, "Concerto of Conquest · Overture of Empires");
     assert.equal(focused(doc), $("room-h"));
     const mark = l === "tabs" ? "aria-selected" : "aria-current";
     assert.equal($("to-library").getAttribute(mark), l === "tabs" ? "true" : "page", `${l}: the Library stays marked`);
@@ -663,8 +663,8 @@ test("Gallery Wall: covers move four ways, the chosen one fills the pane and is 
   press(doc, "ArrowRight");
   assert.equal(focused(doc), covers[1], "Right along the row");
   assert.equal($("detail").dataset.game, "fable", "the keyboard chooses as it lands");
-  assert.match($("detail-body").textContent, /The Island Fable/);
-  assert.match($("l-status").textContent, /^The Island Fable, Hex island war\./, "said politely, once");
+  assert.match($("detail-body").textContent, /Shanty of the Shores/);
+  assert.match($("l-status").textContent, /^Shanty of the Shores, Hex island war\./, "said politely, once");
   press(doc, "ArrowDown");
   assert.equal(focused(doc), covers[4], "Down to the row below");
   let went = null;
@@ -687,9 +687,9 @@ test("the shared parts: a toast never takes the keyboard, says its words once, a
   const { doc, $ } = launcher("hall");
   $("main").focus();
   const timers = [];
-  const t = toast(doc, "Your turn in Brass and Banners.", { later: (f, ms) => timers.push([f, ms]) });
+  const t = toast(doc, "Your turn in Concerto of Conquest.", { later: (f, ms) => timers.push([f, ms]) });
   assert.equal(focused(doc), $("main"), "the keyboard stays where it was");
-  assert.equal($("l-status").textContent, "Your turn in Brass and Banners.");
+  assert.equal($("l-status").textContent, "Your turn in Concerto of Conquest.");
   assert.equal($("toasts").children.length, 1);
   assert.equal(timers[0][1], TOAST_MS);
   timers[0][0]();
@@ -706,12 +706,12 @@ test("the shared parts: a toast never takes the keyboard, says its words once, a
 
 test("the rail's monograms and At the table: only what this computer knows", () => {
   assert.deepEqual(GAMES.map((g) => monogram(g.name)), ["BB", "IF", "GG", "II", "Ca"]);
-  assert.equal(monogram("The Garden"), "Ga");
-  const d = { going: [{ key: "banners", game: "Brass and Banners", mark: "turn", line: "Against 3 bots, 9 moves in.", page: "../play/banners.html#continue" }, { key: "fable", game: "The Island Fable", mark: "wait", line: "2 players at this screen, just begun.", page: "../play/fable.html#continue" }],
+  assert.equal(monogram("Floral Harmony"), "Ga");
+  const d = { going: [{ key: "banners", game: "Concerto of Conquest", mark: "turn", line: "Against 3 bots, 9 moves in.", page: "../play/banners.html#continue" }, { key: "fable", game: "Shanty of the Shores", mark: "wait", line: "2 players at this screen, just begun.", page: "../play/fable.html#continue" }],
     update: "Version 9.9.9 is ready. Install it from Help, About.", plays: [{ game: "glass", result: "won", date: "2026-12-01" }, { game: "inch", result: "lost", date: "2026-12-03" }, { game: "banners", result: "won", date: "2026-12-04", lesson: true }] };
   const t = atTable(d);
   assert.deepEqual(t.map((x) => [x.mark, x.head.replace(/^Finished .*/, "Finished")]), [["turn", "Your turn"], ["wait", "Waiting"], ["need", "Update ready"], [null, "Finished"]]);
-  assert.match(t[3].line, /^An Inch of Ink, you lost\.$/, "the newest finished game; a lesson is not one");
+  assert.match(t[3].line, /^Rhapsody of Realms, you lost\.$/, "the newest finished game; a lesson is not one");
   assert.equal(t[2].go, "packs");
   assert.deepEqual(atTable({}), [], "nothing known, nothing said: no live table is made up");
 });

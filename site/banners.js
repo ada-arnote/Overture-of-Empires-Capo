@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Brass and Banners on the table: place strength, attack with dice, move in, move once.
+// Concerto of Conquest on the table: place strength, attack with dice, move in, move once.
 import { BAG, EXPANSIONS, FORT, HAND, NONE, SAFETY, SWITCHES, banners, bonusOf, bordersOf, boardOf, capsHeld, capsToWin, cellsOf, gain, goalOf, landOf, muster, nameOf, odds, setWorth, setsOf, stands, suitOf, terms, toll, wholeOf } from "../src/games/banners/rules.js";
 import { choose, thinking } from "../src/games/banners/bot.js";
 import { DICE } from "../src/games/banners/dice.js";
@@ -300,7 +300,7 @@ function turnLine(e, p, plain) {
   return `${e.kind === "move" ? `${plain} ` : ""}${tellTurn(start, p, e.seat, NAMES, viewer(T))}`; // p68: "from you" when one person plays; the summary since your last turn keeps it (keeps)
 }
 const T = createTable({
-  game: banners, key: "banners", title: "Brass and Banners", won: "The land is yours.", outOf: (p, s) => p.round > 1 && cellsOf(p, s) === 0, seats: [2, 3, 4, 5, 6], normal: 4, lengths: [], hard: true, nameOf,
+  game: banners, key: "banners", title: "Concerto of Conquest", won: "The land is yours.", outOf: (p, s) => p.round > 1 && cellsOf(p, s) === 0, seats: [2, 3, 4, 5, 6], normal: 4, lengths: [], hard: true, nameOf,
   // bots do not linger: moving in and placing are quick, a fight is given time to be read
   pace: (p) => (p.phase === "occupy" ? 110 : p.phase === "attack" ? (p.owner.length > 40 ? 300 : 380) : 220),
   placeOf: (p, s) => (p.points ? 1000 * p.points[s] + cellsOf(p, s) : cellsOf(p, s)),

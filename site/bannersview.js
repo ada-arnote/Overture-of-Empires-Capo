@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Brass and Banners, what the table shows (p65): a battle as a run of throws, the strength a turn brings and why, lands won
+// Concerto of Conquest, what the table shows (p65): a battle as a run of throws, the strength a turn brings and why, lands won
 // whole or broken, the hand at a glance, a bot's turn in one line, and how the game turned. Looks only: nothing here changes a
 // game. No page needed, so it is tested alone (test/brassfeel.test.mjs).
 import { NONE, banners, boardOf, bonusOf, cellsOf, nameOf, setWorth, setsOf, suitOf, terms, wholeOf } from "../src/games/banners/rules.js";

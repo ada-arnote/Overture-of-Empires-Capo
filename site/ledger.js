@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink's ledger: a record of your real-time games, kept in this browser only, and titles for what you have done.
+// Rhapsody of Realms's ledger: a record of your real-time games, kept in this browser only, and titles for what you have done.
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
 import { el, sheet } from "./table.js";
 import { SAVE_NAMES, saveTo } from "./bridge.js";

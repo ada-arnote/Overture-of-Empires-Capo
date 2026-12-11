@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The front page's desk: a real game of Brass and Banners, four easy bots on the world board, watched and never played here.
+// The front page's desk: a real game of Concerto of Conquest, four easy bots on the world board, watched and never played here.
 // The same rules, bot, board and War table as the game's own page; this file only deals the game, asks the bot, and shows each move.
 import { chance, createMatch, seedState } from "../src/core/index.js";
 import { NONE, banners, boardOf, bonusOf, cellsOf } from "../src/games/banners/rules.js";
@@ -58,7 +58,7 @@ export async function live(stage, say, lost) {
   };
   const tell = () => {
     const p = match.position, held = SEATS.map((_, s) => cellsOf(p, s)), best = Math.max(...held), who = SEATS[held.indexOf(best)][0];
-    say(match.turn === null ? `Live on this page: ${who} has won. A new game is being dealt.` : `Live on this page: four bots at Brass and Banners. Round ${p.round}, ${who} leads with ${best} of ${p.owner.length} provinces.`);
+    say(match.turn === null ? `Live on this page: ${who} has won. A new game is being dealt.` : `Live on this page: four bots at Concerto of Conquest. Round ${p.round}, ${who} leads with ${best} of ${p.owner.length} provinces.`);
   };
   async function step() {
     if (!running) return;

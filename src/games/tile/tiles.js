@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The tiles of Hedge and Highway (working name): our own kinds and our own mix, as plain data.
+// The tiles of Masonry Melody (working name): our own kinds and our own mix, as plain data.
 // A tile's edges go clockwise from the top: 0 north, 1 east, 2 south, 3 west. Each edge has three ports, clockwise:
 // 3e, 3e + 1 (the middle) and 3e + 2. A town takes all three ports of an edge; a lane takes the middle, with meadow
 // either side. Meadow halves, clockwise from the top left: 0 north-west, 1 north-east, 2 east-north, 3 east-south,

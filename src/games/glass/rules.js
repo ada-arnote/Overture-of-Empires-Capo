@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Grain and Glass (working name). Hexes yield goods when their number is rolled. Build routes from hex to hex,
+// Pastorale of Plenty (working name). Hexes yield goods when their number is rolled. Build routes from hex to hex,
 // depots and towns in the hexes they reach, trade, and race to a points total.
 // Traditional (rules version 8, ruling 175) is the original's own game on corners and edges, in corner.js: this file hands it
 // the work whenever a position says `corner`. Custom is every switch of the hex-centre game by hand; its normal switches are

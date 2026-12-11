@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uMwISa8UQYRrY4mU6ZAu8VtdmmdB5M3uDC6k5HAgt4U='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-q15uAbAHHSQjT39uZpg0zmx5PamcPgTWSqyckhjzmrg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.mistral.ai https://api.deepseek.com https://api.together.xyz https://api.cerebras.ai http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Capo, the story game · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -380,7 +380,7 @@ body.side .seat dl { flex: none; margin: 0 } body.side .seat dl div + div, body.
 body.side #act { --px: 12px; --pb: 12px; top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); left: auto; width: calc(var(--side-w) / var(--ui-scale)); max-height: none; padding: 10px var(--px) var(--pb); border-radius: var(--r-2); border-bottom: 1px solid var(--edge-soft) }
 body.side #act #coach { top: -10px }
 body.side .tray { display: none }
-/* An Inch of Ink (atlas) beside its map: a narrower panel, and its handle folds it to a thin column with only what sends, so the map has most of the screen */
+/* Rhapsody of Realms (atlas) beside its map: a narrower panel, and its handle folds it to a thin column with only what sends, so the map has most of the screen */
 body.side.atlas { --side-w: min(300px, 36vw) } body.side.atlas.shut { --side-w: min(250px, 32vw) } body.atlas.shut #act { overflow-x: hidden } body.atlas .live-row input { min-width: 0 }
 body.side.atlas .tray { display: block; width: calc(100% + 2 * var(--px)); height: 30px; margin: -10px calc(-1 * var(--px)) 4px; border: 0; background: none; cursor: pointer }
 @media (min-width: 821px) {
@@ -462,7 +462,7 @@ body.bf.fold:not(.side) #act .tray { position: static; flex: none; align-self: s
 body.bf.fold:not(.side) #act .tray::before { transform: rotate(-135deg) translate(-1px, -1px) }
 body.bf.fold:not(.side) #act > :not(.tray, #status, #choice, #after, #dice, #ahead), body.bf.fold:not(.side) #act #choice > :not(.go) { display: none !important }
 body.bf.fold:not(.side) #act > #choice:not([hidden]) { display: contents }
-/* An Inch of Ink's live panel sits in #choice: folded, only its Send stays, in the slim bar with the end row */
+/* Rhapsody of Realms's live panel sits in #choice: folded, only its Send stays, in the slim bar with the end row */
 body.bf.fold:not(.side) #act #choice > #live { display: contents !important }
 body.bf.fold:not(.side) #act #live > :not(#live-go) { display: none !important }
 body.bf.fold:not(.side) #act #live-go { width: auto; margin: 0; flex: none }
@@ -4512,7 +4512,7 @@ function die(o, n) {
 }
 
 const RECIPES = {
-  // The Island Fable's four ranks: a scout, a guard with shield and spear, a knight, a marshal with a crown
+  // Shanty of the Shores's four ranks: a scout, a guard with shield and spear, a knight, a marshal with a crown
   unit1: (o) => pawn(o, 0.9),
   unit2(o) { pawn(o, 1); pole(o, 0.2, 0.02, 0.08, 0.95, 0.014, c("wood")); move(o, lathe([], [[0.025, 0], [0, 0.09]], 4, c("metal"), 2), 0.2, 0.02, 0.95); return move(o, prism([], [[-0.12, 0.17], [0.12, 0.17], [0.12, -0.02], [0, -0.17], [-0.12, -0.02]], -0.02, 0.02, ...(K.cast ? [c("cloth"), 1] : [c("metal"), 2]), 0.012), -0.02, 0.19, 0.34, 1, 0, UP * 0.92); },
   unit3: (o) => RECIPES.horse(o),
@@ -4555,7 +4555,7 @@ const RECIPES = {
   cairn(o) { stone(o, -0.12, 0.04, 0, 0.17); stone(o, 0.13, 0.07, 0, 0.15, 116); stone(o, 0, -0.1, 0, 0.14, 138); return stone(o, 0.01, 0.02, 0.12, 0.11, 146); },
   tree: (o) => tree(o, 0, 0, 1, false),
   oak: (o) => tree(o, 0, 0, 1, true),
-  // p76: a palm (The Island Fable's shore trees): a ringed trunk that leans, a crown of drooping fronds, a few nuts
+  // p76: a palm (Shanty of the Shores's shore trees): a ringed trunk that leans, a crown of drooping fronds, a few nuts
   palm(o) {
     for (let i = 0; i < 4; i++) move(o, lathe([], [[0.045 - i * 0.006, 0], [0.04 - i * 0.006, 0.15]], 6, c("wood", 116 + i * 8), 0, true), i * 0.03, 0, i * 0.14);
     ring(7, 0, (x, y, a) => move(o, prism([], [[-0.055, 0], [0, 0.36], [0.055, 0]], 0, 0.014, c("leaf", 112 + (Math.round(a * 3) % 3) * 12)), 0.1, 0, 0.6, 1, a + 0.2, -0.42));
@@ -4575,7 +4575,7 @@ const RECIPES = {
   bar: (o) => box(o, -0.2, -0.045, 0, 0.2, 0.045, 0.07, c("cloth"), 1, 0.012), // a route, laid along a hex's edge
   token: (o) => lathe(o, [[0.3, 0], [0.31, 0.02], [0.31, 0.05], [0.27, 0.075], [0, 0.075]], 18, c("bone")),
   plate: (o) => lathe(o, [[0.3, 0], [0.31, 0.02], [0.31, 0.05], [0.27, 0.075], [0, 0.075]], 18, c("metal"), 2),
-  // An Inch of Ink's four places
+  // Rhapsody of Realms's four places
   well(o) { lathe(o, [[0.2, 0], [0.2, 0.14], [0.14, 0.14], [0.14, 0.04], [0, 0.04]], 8, c("stone")); for (const x of [-0.16, 0.16]) pole(o, x, 0, 0.12, 0.42, 0.02); return gable(o, 0.22, 0.14, 0.4, 0.13, c("roof")); },
   quay: (o) => RECIPES.port(o),
   tower: (o) => turret(o, 0.16, 0.74, 0, 0, c("roof"), 0),
@@ -4666,7 +4666,7 @@ const ERAS = {
   medieval: { unit3: "knight", foot: "knight", horse: "horse", ship: "longboat", fleet: "longboat", town: "townhouse", depot: "cottage" },
   early: { foot: "redcoat", gun: "cannon", horse: "horse", ship: "liner", fleet: "liner", town: "townhouse", depot: "cottage" },
   industrial: { foot: "fusilier", gun: "cannon", horse: "horse", ship: "torpedo", fleet: "torpedo", town: "block", depot: "townhouse" },
-  fable: { unit2: "legionary", unit3: "knight", unit4: "general", horse: "horse", town: "townhouse", depot: "cottage" }, // The Island Fable's guard, knight and marshal
+  fable: { unit2: "legionary", unit3: "knight", unit4: "general", horse: "horse", town: "townhouse", depot: "cottage" }, // Shanty of the Shores's guard, knight and marshal
   modern: { foot: "marine", ship: "destroyer", fleet: "destroyer", town: "block", depot: "block" },
 };
 /** Buildings by region: on sand (terrain 4) a town is a flat-roofed desert house, in any era but the modern. */
@@ -13735,7 +13735,7 @@ const { crosses } = $m[3];
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
 const TYPES = { scenario: "Scenario", story: "Story", replay: "Replay" };
-const GAMES = { capo: "Capo", inch: "An Inch of Ink", fable: "The Island Fable", banners: "Brass and Banners", glass: "Grain and Glass" };
+const GAMES = { capo: "Capo", inch: "Rhapsody of Realms", fable: "Shanty of the Shores", banners: "Concerto of Conquest", glass: "Pastorale of Plenty" };
 /** The two licences an entry may carry, chosen by the person who made it. */
 const LICENCES = { "CC-BY-4.0": "CC BY 4.0: anyone may use, change and share it, naming you", "CC0-1.0": "CC0: anyone may use, change and share it, no name needed" };
 /** Characters, as written in the file. A file over its size is refused before it is read. */
@@ -15688,7 +15688,7 @@ $m[89] = (($x) => {
 // p126: the table a 3D board lies on, looks only: a felt top the size of the board and a wooden edge round it, made in code (no
 // picture). Pure: the table's size from a board's bounds and the felt's two tones from its cloth, so they are tested alone
 // (test/table.test.mjs). The painter draws it (src/map/paint.js, the table branch) under every board made by createBoard:
-// Brass and Banners, The Island Fable, Grain and Glass, An Inch of Ink, the stacking game and The Garden. Flat draws no table.
+// Concerto of Conquest, Shanty of the Shores, Pastorale of Plenty, Rhapsody of Realms, the stacking game and Floral Harmony. Flat draws no table.
 // The cloth's colour is the style's (style.js table.baize and table.rule), or the look's when "Table cloth follows the look" is on
 // (style.js clothOver, set by site/tablelook.js): nothing here chooses a colour of its own.
 
@@ -15753,7 +15753,7 @@ uniform float uSunK;
 float dep(vec2 p,float z){ vec2 d=(p-uC)*uS; float D=(d.x*uYaw.y+d.y*uYaw.x)*uTilt.y+z*uTilt.x; return .5-.5*uK*D/(1.-uQ*D); }
 uniform vec3 uInk,uPale,uWall,uGlow,uLand; out vec4 o;
 uniform float uOwnRim; uniform vec3 uSeat[16];
-uniform float uRimOne,uHillMark; // p90 (An Inch of Ink, ruling 174): one rim where owners differ and none inside; hills as a pen mark, not a lump // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
+uniform float uRimOne,uHillMark; // p90 (Rhapsody of Realms, ruling 174): one rim where owners differ and none inside; hills as a pen mark, not a lump // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
 vec3 seatOf(float aa){ return uSeat[min(((int(aa*255.+.5)-20)*154)%211,15)]; }
 int raw(ivec2 t){ if(t.x<0||t.y<0||t.x>=int(uSize.x)||t.y>=int(uSize.y)) return 0; vec4 v=texelFetch(uId,t,0); return int(v.r*255.+.5)+256*int(v.g*255.+.5); }
 int idAt(vec2 p){ return raw(ivec2(floor(p))); }
@@ -15852,7 +15852,7 @@ vec3 face(vec2 p,int id,float foot){
   if(owned&&(uRimOne>0.?mk>0:uPat>0.)){ vec2 d=(p-uC)*uS; int s=mk>0?mk-1:((int(a.a*255.+.5)-20)*154)%211; // 154 undoes the 37 the owner was stored with
     float l=dot(a.rgb,vec3(.2126,.7152,.0722)); c=mix(c,l>.45?uInk:uPale,pattern(vec2(d.x*uYaw.x-d.y*uYaw.y,(d.x*uYaw.y+d.y*uYaw.x)*uTilt.x),s%6)*(l>.45?.32:.27)); }
   bool edge=false;
-  if(uRimOne>0.){ // p90 (An Inch of Ink): one darker rim of a nation's own colour where owners differ, drawn half on each side, so two
+  if(uRimOne>0.){ // p90 (Rhapsody of Realms): one darker rim of a nation's own colour where owners differ, drawn half on each side, so two
     // nations meet in one line; none between cells of one nation; a faint line between empty cells, and the coast as it was
     float px=foot*uDpr,hw=px*clamp(uCell*.476/px/12.,1.,2.); bool rim=false,dry=false;
     if(owned){ for(int i=0;i<6;i++){ float t=float(i)*1.0471976+.5236; int n=idSoft(p+vec2(cos(t),sin(t))*hw); if(n>0&&n!=id&&abs(tab(n,0).a-a.a)>.002) rim=true; }
@@ -16485,7 +16485,7 @@ $m[94] = (($x) => {
 // Node can test them; src/map/board.js and site/table.js use them.
 
 // p76: the desktop board pass (docs/plans/unified-ui.md 11). Looks only, and only in the desktop app.
-/** Where a hex's number sits when a building stands on it (Grain and Glass): toward the front left, a little smaller, as
+/** Where a hex's number sits when a building stands on it (Pastorale of Plenty): toward the front left, a little smaller, as
  *  [dx, dy, size] in cell radii; and where the building's foot is, toward the right, so neither covers the other. */
 const DISC = [-0.36, 0.2, 0.8], HOUSE = [0.4, 0.36];
 /** Text sizes on the map in pixels: the lands' names and the places' names at their smallest, and how much wider than its place a
@@ -16605,7 +16605,7 @@ function tossPose(k, i = 0) {
 }
 
 /**
- * Brass and Banners: does a move or attack from one province to another go by sea? Only over a crossing, a link that is not a
+ * Concerto of Conquest: does a move or attack from one province to another go by sea? Only over a crossing, a link that is not a
  * shared border. Returns the crossing's index in b.links, or -1. b: the board (src/games/areas.js finish).
  */
 function crossingOf(b, from, to) {
@@ -16715,7 +16715,7 @@ function emblem(ctx, icon, x, y, size, flat = 1) {
 /** The six seat patterns for things drawn on the page, the same as the painter's: /, dots, |, x, \, -. Light lines on dark colours. */
 const TILES = new Map();
 /**
- * bold (Grain and Glass): a depot or a town drawn large beside the hex's number, in the seat's colour with a dark edge and a pale
+ * bold (Pastorale of Plenty): a depot or a town drawn large beside the hex's number, in the seat's colour with a dark edge and a pale
  * halo, so it reads on any ground. A depot is one house; a town is a wider hall with a tall tower, a different shape at a glance.
  * p76: foot, where it stands when the desktop seats it beside its number (screen pixels); else beside the middle, as always.
  */
@@ -16785,7 +16785,7 @@ function canHigh() {
  * places [{ at, text }] names printed where there is room, rim: an owner's colour as each tile's rim and sides rather than a flood
  * (or rim(style), so a style may fill owned land instead); glyphs(style): the symbol each good shows in that style, if not its own.
  * ground(i, style): a cell's colour in the style worn. game: whose board this is, so a style's own table and surface for it are worn (style.js lands).
- * p90 (An Inch of Ink, ruling 174), looks only: rims, one darker rim of each owner's colour where owners differ and no line inside
+ * p90 (Rhapsody of Realms, ruling 174), looks only: rims, one darker rim of each owner's colour where owners differ and no line inside
  * an owner's land; hills "mark", hills drawn as a pen mark on the land, never as a lump in its owner's colour; marks, a second mark
  * by seat (0 none, 1 to 6 a seat pattern) drawn whatever the seat patterns setting, where a game deals one.
  */
@@ -16836,7 +16836,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     });
     for (const s of spots) {
       const at = s.at, rgb = s.rgb;
-      if (s.kind === "tree") [[-0.36, 0.14, 0.95], [0.32, 0.22, 0.9], [0.02, -0.24, 1.2]].forEach(([x, y, k], n) => put(s.palm ? "palm" : rnd(at, n) > 0.7 ? "oak" : "tree", at, x + (rnd(at, n + 3) - 0.5) * 0.14, y, k * (0.9 + rnd(at, n + 6) * 0.2), null, rnd(at, n) * 6)); // p76: palm, a shore tree (The Island Fable)
+      if (s.kind === "tree") [[-0.36, 0.14, 0.95], [0.32, 0.22, 0.9], [0.02, -0.24, 1.2]].forEach(([x, y, k], n) => put(s.palm ? "palm" : rnd(at, n) > 0.7 ? "oak" : "tree", at, x + (rnd(at, n + 3) - 0.5) * 0.14, y, k * (0.9 + rnd(at, n + 6) * 0.2), null, rnd(at, n) * 6)); // p76: palm, a shore tree (Shanty of the Shores)
       else if (["cairn", "farm", "fort", "gate", "well", "quay", "watch", "archive"].includes(s.kind)) put(s.kind === "watch" ? "tower" : s.kind, at, 0, 0, s.kind === "farm" ? 0.8 : 0.95);
       else if (s.kind === "tower") put("hall", at, 0, 0, 1.25, rgb);
       else if (s.kind === "unit") { if (!reading.figures) put(`unit${Math.min(4, s.rank)}`, at, 0, 0.08, 1.02 + s.rank * 0.05, rgb, s.rank === 3 ? -0.5 : 0, s.tired ? 0.66 : 1); }
@@ -16846,7 +16846,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
         if (s.leader) put("unit4", at, 0.62, -0.3, 0.74, rgb);
         if (s.seat >= 0) put(s.count >= 10 ? "gun" : s.count >= 5 ? "horse" : "foot", at, 0, 0, 0.92, rgb, s.count >= 5 ? -0.45 : 0);
       } else if (s.kind === "token") { const d = discOf(at); put("token", at, d ? d[0] / big : 0, d ? d[1] / big : 0, 1.18 * (d ? d[2] : 1)); } // p76: aside for a building
-      else if (s.kind === "edge" || (reading.bold && ["route", "depot", "town"].includes(s.kind))) continue; // p84: an edge piece (a road on a hex edge) is drawn over the board // bold (Grain and Glass): routes and buildings are drawn over the board, outlined, so they read at a glance in every look
+      else if (s.kind === "edge" || (reading.bold && ["route", "depot", "town"].includes(s.kind))) continue; // p84: an edge piece (a road on a hex edge) is drawn over the board // bold (Pastorale of Plenty): routes and buildings are drawn over the board, outlined, so they read at a glance in every look
       else if (s.kind === "route") { if (s.joins) stageLinks(out, s, m, show); s.seats.forEach((c, k) => { const a = -0.9 + k * 0.62; put("bar", at, Math.cos(a) * 0.62, Math.sin(a) * 0.62 - 0.1, 1, c, a + Math.PI / 2); }); } // reading hook (p10-reading): links, and a short bar for a seat whose route joins nothing yet
       else if (s.kind === "depot" || s.kind === "town") put(s.kind, at, R < 20 ? 0 : 0.5, R < 20 ? 0 : 0.36, R < 20 ? 0.8 : 0.72, rgb, 0.35);
       else if (s.kind === "port" && s.toward) put("port", at, (s.toward[0] * 0.6) / big, (s.toward[1] * 0.6) / big, 0.7, null, Math.atan2(s.toward[0], -s.toward[1])); // reading hook (p10-reading): the jetty runs out to the sea it serves
@@ -16864,7 +16864,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   let L = LOOKS[look], lookName = look, motion = "system", pat = false, queued = false, dirty = true, alive = true, spots = [], hovering = -1, swing = null, until = 0, lit = 0, marks = [], point = null;
   // p76 (desktop only): desk, the desktop app's board pass is on; mark, the place under the pointer that can be chosen, and ghost,
   // what would stand there ({ kind, rgb, seat } drawn as the Flat look draws it, or { model, rgb, size } in 3D); built, the places
-  // whose number sits aside for a building (Grain and Glass), a preview building's place too
+  // whose number sits aside for a building (Pastorale of Plenty), a preview building's place too
   let deskOn = !!desk, mark = -1, ghost = null, built = new Set();
   let pipAt = null; // p90: the live pip by cell (1 pale, 2 dark), or null
   const rebuild = () => { built = new Set(deskOn && reading.bold ? spots.flatMap((s) => ((s.kind === "depot" || s.kind === "town") && s.dx === undefined ? [s.at] : [])) : []); if (deskOn && reading.bold && mark >= 0 && (ghost?.kind === "depot" || ghost?.kind === "town") && ghost.dx === undefined) built.add(mark); }; // p84: a building on a corner (dx, dy) leaves the number where it is
@@ -17095,7 +17095,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       if (gs >= 7) stamp(ctx, markOf(g), cam.px, cam.py - gs * 0.1, Math.min(40, Math.max(9, gs)));
     });
     for (const s of spots) { // things that grow or are built on the ground
-      const kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[s.kind] || s.kind; // An Inch of Ink's places, as they are drawn flat
+      const kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[s.kind] || s.kind; // Rhapsody of Realms's places, as they are drawn flat
       if (kind === "edge") { edgeAt(s, s.at, size); continue; } // p84: roads on edges, under the buildings that follow them
       if (!["tree", "cairn", "farm", "fort", "token", "route", "depot", "town", "gate", "port"].includes(kind) || (on && kind !== "token" && !(bold && ["route", "depot", "town"].includes(kind)))) continue;
       const d = s.kind === "token" ? discOf(s.at) : null, dx = d ? d[0] * m.R : (s.dx ?? 0) * m.R, dy = d ? d[1] * m.R : (s.dy ?? 0) * m.R; // p76: a number aside for a building; p84: a building on a corner
@@ -17266,7 +17266,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   }
   /**
    * The tilt a look takes in the room it has: its own, or less, down to half, when the board is much wider than the room is tall,
-   * so that a wide map stands up into the height it would leave empty (Brass and Banners' world at 1280 by 800). Changes the camera.
+   * so that a wide map stands up into the height it would leave empty (Concerto of Conquest' world at 1280 by 800). Changes the camera.
    */
   function leanOf(look) {
     const room = cam.H - cam.top - cam.bottom - 28, tall = (t) => { cam.set({ tilt: t, yaw: look.yaw, q: look.near / Math.max(cam.H, cam.W * 0.8) }); cam.fit(ends, 14); const b = extent(); return b.bottom - b.top; };
@@ -17881,7 +17881,7 @@ $x.WorldGround = WorldGround;
 return $x; })({});
 $m[98] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Dealt colours on any graph of who borders whom: the deal An Inch of Ink made for its starts (src/map/inkmap.js), lifted out so
+// Dealt colours on any graph of who borders whom: the deal Rhapsody of Realms made for its starts (src/map/inkmap.js), lifted out so
 // Capo's countries can take it too (capo-improve 3.3). Looks only: nothing here is a rule, and nothing here is read by the rules.
 //
 // The most crowded are dealt first, while there is most choice; each takes the colour least like its neighbours already dealt.
@@ -18674,7 +18674,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "e2c26dc7";
+const BUILD = "259a35e2";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -20704,13 +20704,13 @@ $m[118] = (($x) => {
 // "Our own" is the game as written. "Traditional (for testing)" says each game in its inspiration's own words for pieces, cards,
 // phases and scores (ruling 175), so a player who knows the original can test ours and spot every difference. Words only: no
 // other game's title, logo, art or rulebook text, and the "inspired by" and not-affiliated lines stay as written (ruling 81). The
-// stacking game and The Garden keep their family's plain words (ruling 91). It is a test skin: shown only when a test flag is on.
+// stacking game and Floral Harmony keep their family's plain words (ruling 91). It is a test skin: shown only when a test flag is on.
 // A player may make a skin of their own: a skin file (format overture-skin, version 1), data only, read by readSkin below. Custom
 // skins are test skins too, and are kept in localStorage capo-skins-custom (the app also keeps each as a save of kind "skin").
 // Nothing here touches the page except those kept choices, so it is tested in Node.
 const { STYLES, STYLE_KEY } = $m[29];
 
-/** Each game's words, ours (lower case) to the inspiration's (the family's, for the stacking game and The Garden). A one-word singular also matches its simple plural, and a word given as
+/** Each game's words, ours (lower case) to the inspiration's (the family's, for the stacking game and Floral Harmony). A one-word singular also matches its simple plural, and a word given as
  *  itself keeps a phrase as it is (so "as well" is never a feature). Longer phrases are matched first. */
 const TRADITIONAL = {
   // world-conquest dice games
@@ -20808,7 +20808,7 @@ const SKINS = {
 const GAMES = Object.freeze(Object.keys(TRADITIONAL));
 const gameTerms = (game) => Object.keys(TRADITIONAL[game] || {}).filter((k) => TRADITIONAL[game][k] !== k);
 /** Names a skin never changes: the games' own titles and the project's. */
-const TITLES = ["Overture of Empires", "Capo", "Brass and Banners", "The Island Fable", "Grain and Glass", "An Inch of Ink", "Margins of Trust", "Hedge and Highway", "The stacking game", "The Garden", "Arnote Studios"];
+const TITLES = ["Overture of Empires", "Capo", "Concerto of Conquest", "Shanty of the Shores", "Pastorale of Plenty", "Rhapsody of Realms", "Envoy Ensemble", "Masonry Melody", "Arpeggio Ascent", "Floral Harmony", "Arnote Studios"];
 const SKIN_KEY = "capo-skin";
 
 let tests = false, memo = null;
@@ -22878,8 +22878,8 @@ $m[126] = (($x) => {
 const { VERSION } = $m[105];
 
 /** The nine games, in Home's order, by their page keys. Capo's page key is "game". */
-const NINE = [["banners", "Brass and Banners"], ["fable", "The Island Fable"], ["glass", "Grain and Glass"], ["inch", "An Inch of Ink"], ["game", "Capo, the story game"],
-  ["margins", "Margins of Trust"], ["stacking", "The stacking game"], ["tile", "Hedge and Highway"], ["garden", "The Garden"]];
+const NINE = [["banners", "Concerto of Conquest"], ["fable", "Shanty of the Shores"], ["glass", "Pastorale of Plenty"], ["inch", "Rhapsody of Realms"], ["game", "Capo, the story game"],
+  ["margins", "Envoy Ensemble"], ["stacking", "Arpeggio Ascent"], ["tile", "Masonry Melody"], ["garden", "Floral Harmony"]];
 const RESULTS = ["won", "lost", "tie"];
 const FORMAT = "overture-plays";
 /** Where the website keeps the record. */
@@ -24936,8 +24936,8 @@ const { ABOUT_APP } = $m[142];
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
 /** The table games, in Home's order, by their keys: [key, name]. */
-const TABLES = [["banners", "Brass and Banners"], ["fable", "The Island Fable"], ["glass", "Grain and Glass"], ["inch", "An Inch of Ink"],
-  ["margins", "Margins of Trust"], ["stacking", "The stacking game"], ["tile", "Hedge and Highway"], ["garden", "The Garden"]];
+const TABLES = [["banners", "Concerto of Conquest"], ["fable", "Shanty of the Shores"], ["glass", "Pastorale of Plenty"], ["inch", "Rhapsody of Realms"],
+  ["margins", "Envoy Ensemble"], ["stacking", "Arpeggio Ascent"], ["tile", "Masonry Melody"], ["garden", "Floral Harmony"]];
 
 // what: "keep" is a game or record, asked about one by one before the app's own is replaced; "setting" is asked about once
 // for all. game: a kept game (story, or a table game's key). save: the save kind the record also goes in as, in the app.
@@ -24949,8 +24949,8 @@ const set = (label, o) => ({ what: "setting", label, most: 64000, ...o });
 const CARRY = new Map([
   ["capo-game-1", keep("Capo, the story game", { game: "story", most: 5 * MB })], // site/game.js KEEP
   ...TABLES.map(([k, name]) => [`capo-${k}-2`, keep(name, { game: k })]), // site/table.js KEY
-  ["capo-banners-campaign", keep("the Brass and Banners campaign", { save: "campaign", most: 4 * MB })], // site/legacy.js
-  ["capo-inch-ledger", keep("the Inch of Ink ledger", { save: "ledger", most: MB })], // site/ledger.js
+  ["capo-banners-campaign", keep("the Concerto of Conquest campaign", { save: "campaign", most: 4 * MB })], // site/legacy.js
+  ["capo-inch-ledger", keep("the Rhapsody of Realms ledger", { save: "ledger", most: MB })], // site/ledger.js
   ["capo-scenarios-1", keep("your opened scenarios", { save: "scenario", most: 4 * MB })], // site/game.js SHELF
   ["capo-story-saves-1", keep("Capo's saved games", { most: 4 * MB })], // site/storysaves.js SAVES_KEY
   ["capo-own-draft-1", keep("your own scenario, half made", { most: MB })], // site/importer.js DRAFT_KEY
@@ -24967,13 +24967,13 @@ const CARRY = new Map([
   ["capo-tent-theme", set("the light")], // site/table.js THEME
   ["capo-tray", set("the tray")],
   ["capo-log", set("the log")],
-  ["capo-banners-era", set("Brass and Banners' era")],
-  ["capo-fable-voyage", set("The Island Fable's voyage", { json: true })],
-  ["capo-fable-first", set("The Island Fable, won")],
-  ["capo-inch-tips", set("An Inch of Ink's tips")],
-  ["capo-inch-choice", set("An Inch of Ink's choice", { json: true })],
+  ["capo-banners-era", set("Concerto of Conquest' era")],
+  ["capo-fable-voyage", set("Shanty of the Shores's voyage", { json: true })],
+  ["capo-fable-first", set("Shanty of the Shores, won")],
+  ["capo-inch-tips", set("Rhapsody of Realms's tips")],
+  ["capo-inch-choice", set("Rhapsody of Realms's choice", { json: true })],
   ["capo-stacking-puzzles", set("the stacking puzzles solved")],
-  ["capo-tile-daily", set("Hedge and Highway's daily best", { json: true })],
+  ["capo-tile-daily", set("Masonry Melody's daily best", { json: true })],
   ...TABLES.flatMap(([k, name]) => [[`capo-${k}-look`, set(`${name}'s board look`)], [`capo-${k}-coach`, set(`${name}'s first game, done`)]]),
 ]);
 

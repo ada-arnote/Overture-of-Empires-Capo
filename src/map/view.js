@@ -3,7 +3,7 @@
 // Node can test them; src/map/board.js and site/table.js use them.
 
 // p76: the desktop board pass (docs/plans/unified-ui.md 11). Looks only, and only in the desktop app.
-/** Where a hex's number sits when a building stands on it (Grain and Glass): toward the front left, a little smaller, as
+/** Where a hex's number sits when a building stands on it (Pastorale of Plenty): toward the front left, a little smaller, as
  *  [dx, dy, size] in cell radii; and where the building's foot is, toward the right, so neither covers the other. */
 export const DISC = [-0.36, 0.2, 0.8], HOUSE = [0.4, 0.36];
 /** Text sizes on the map in pixels: the lands' names and the places' names at their smallest, and how much wider than its place a

@@ -151,7 +151,7 @@ function feedbackPart(doc, host, o) {
   h.id = "kit-feedback-h"; h.tabIndex = -1;
   form.setAttribute("aria-labelledby", h.id);
   form.noValidate = true;
-  const [dl, dt] = box(doc, "kit-doing", "What were you doing?", "For example: playing The Island Fable against two bots, in the second round."), [wl, wt] = box(doc, "kit-wrong", "What went wrong, or felt off?", "Required. Plain words are best.");
+  const [dl, dt] = box(doc, "kit-doing", "What were you doing?", "For example: playing Shanty of the Shores against two bots, in the second round."), [wl, wt] = box(doc, "kit-wrong", "What went wrong, or felt off?", "Required. Plain words are best.");
   wt.setAttribute("aria-required", "true");
   const f = el(doc, "fieldset"), legend = el(doc, "legend", "How bad was it?");
   f.append(legend);

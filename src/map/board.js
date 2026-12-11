@@ -62,7 +62,7 @@ export function emblem(ctx, icon, x, y, size, flat = 1) {
 /** The six seat patterns for things drawn on the page, the same as the painter's: /, dots, |, x, \, -. Light lines on dark colours. */
 const TILES = new Map();
 /**
- * bold (Grain and Glass): a depot or a town drawn large beside the hex's number, in the seat's colour with a dark edge and a pale
+ * bold (Pastorale of Plenty): a depot or a town drawn large beside the hex's number, in the seat's colour with a dark edge and a pale
  * halo, so it reads on any ground. A depot is one house; a town is a wider hall with a tall tower, a different shape at a glance.
  * p76: foot, where it stands when the desktop seats it beside its number (screen pixels); else beside the middle, as always.
  */
@@ -132,7 +132,7 @@ export function canHigh() {
  * places [{ at, text }] names printed where there is room, rim: an owner's colour as each tile's rim and sides rather than a flood
  * (or rim(style), so a style may fill owned land instead); glyphs(style): the symbol each good shows in that style, if not its own.
  * ground(i, style): a cell's colour in the style worn. game: whose board this is, so a style's own table and surface for it are worn (style.js lands).
- * p90 (An Inch of Ink, ruling 174), looks only: rims, one darker rim of each owner's colour where owners differ and no line inside
+ * p90 (Rhapsody of Realms, ruling 174), looks only: rims, one darker rim of each owner's colour where owners differ and no line inside
  * an owner's land; hills "mark", hills drawn as a pen mark on the land, never as a lump in its owner's colour; marks, a second mark
  * by seat (0 none, 1 to 6 a seat pattern) drawn whatever the seat patterns setting, where a game deals one.
  */
@@ -183,7 +183,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
     });
     for (const s of spots) {
       const at = s.at, rgb = s.rgb;
-      if (s.kind === "tree") [[-0.36, 0.14, 0.95], [0.32, 0.22, 0.9], [0.02, -0.24, 1.2]].forEach(([x, y, k], n) => put(s.palm ? "palm" : rnd(at, n) > 0.7 ? "oak" : "tree", at, x + (rnd(at, n + 3) - 0.5) * 0.14, y, k * (0.9 + rnd(at, n + 6) * 0.2), null, rnd(at, n) * 6)); // p76: palm, a shore tree (The Island Fable)
+      if (s.kind === "tree") [[-0.36, 0.14, 0.95], [0.32, 0.22, 0.9], [0.02, -0.24, 1.2]].forEach(([x, y, k], n) => put(s.palm ? "palm" : rnd(at, n) > 0.7 ? "oak" : "tree", at, x + (rnd(at, n + 3) - 0.5) * 0.14, y, k * (0.9 + rnd(at, n + 6) * 0.2), null, rnd(at, n) * 6)); // p76: palm, a shore tree (Shanty of the Shores)
       else if (["cairn", "farm", "fort", "gate", "well", "quay", "watch", "archive"].includes(s.kind)) put(s.kind === "watch" ? "tower" : s.kind, at, 0, 0, s.kind === "farm" ? 0.8 : 0.95);
       else if (s.kind === "tower") put("hall", at, 0, 0, 1.25, rgb);
       else if (s.kind === "unit") { if (!reading.figures) put(`unit${Math.min(4, s.rank)}`, at, 0, 0.08, 1.02 + s.rank * 0.05, rgb, s.rank === 3 ? -0.5 : 0, s.tired ? 0.66 : 1); }
@@ -193,7 +193,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
         if (s.leader) put("unit4", at, 0.62, -0.3, 0.74, rgb);
         if (s.seat >= 0) put(s.count >= 10 ? "gun" : s.count >= 5 ? "horse" : "foot", at, 0, 0, 0.92, rgb, s.count >= 5 ? -0.45 : 0);
       } else if (s.kind === "token") { const d = discOf(at); put("token", at, d ? d[0] / big : 0, d ? d[1] / big : 0, 1.18 * (d ? d[2] : 1)); } // p76: aside for a building
-      else if (s.kind === "edge" || (reading.bold && ["route", "depot", "town"].includes(s.kind))) continue; // p84: an edge piece (a road on a hex edge) is drawn over the board // bold (Grain and Glass): routes and buildings are drawn over the board, outlined, so they read at a glance in every look
+      else if (s.kind === "edge" || (reading.bold && ["route", "depot", "town"].includes(s.kind))) continue; // p84: an edge piece (a road on a hex edge) is drawn over the board // bold (Pastorale of Plenty): routes and buildings are drawn over the board, outlined, so they read at a glance in every look
       else if (s.kind === "route") { if (s.joins) stageLinks(out, s, m, show); s.seats.forEach((c, k) => { const a = -0.9 + k * 0.62; put("bar", at, Math.cos(a) * 0.62, Math.sin(a) * 0.62 - 0.1, 1, c, a + Math.PI / 2); }); } // reading hook (p10-reading): links, and a short bar for a seat whose route joins nothing yet
       else if (s.kind === "depot" || s.kind === "town") put(s.kind, at, R < 20 ? 0 : 0.5, R < 20 ? 0 : 0.36, R < 20 ? 0.8 : 0.72, rgb, 0.35);
       else if (s.kind === "port" && s.toward) put("port", at, (s.toward[0] * 0.6) / big, (s.toward[1] * 0.6) / big, 0.7, null, Math.atan2(s.toward[0], -s.toward[1])); // reading hook (p10-reading): the jetty runs out to the sea it serves
@@ -211,7 +211,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
   let L = LOOKS[look], lookName = look, motion = "system", pat = false, queued = false, dirty = true, alive = true, spots = [], hovering = -1, swing = null, until = 0, lit = 0, marks = [], point = null;
   // p76 (desktop only): desk, the desktop app's board pass is on; mark, the place under the pointer that can be chosen, and ghost,
   // what would stand there ({ kind, rgb, seat } drawn as the Flat look draws it, or { model, rgb, size } in 3D); built, the places
-  // whose number sits aside for a building (Grain and Glass), a preview building's place too
+  // whose number sits aside for a building (Pastorale of Plenty), a preview building's place too
   let deskOn = !!desk, mark = -1, ghost = null, built = new Set();
   let pipAt = null; // p90: the live pip by cell (1 pale, 2 dark), or null
   const rebuild = () => { built = new Set(deskOn && reading.bold ? spots.flatMap((s) => ((s.kind === "depot" || s.kind === "town") && s.dx === undefined ? [s.at] : [])) : []); if (deskOn && reading.bold && mark >= 0 && (ghost?.kind === "depot" || ghost?.kind === "town") && ghost.dx === undefined) built.add(mark); }; // p84: a building on a corner (dx, dy) leaves the number where it is
@@ -442,7 +442,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
       if (gs >= 7) stamp(ctx, markOf(g), cam.px, cam.py - gs * 0.1, Math.min(40, Math.max(9, gs)));
     });
     for (const s of spots) { // things that grow or are built on the ground
-      const kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[s.kind] || s.kind; // An Inch of Ink's places, as they are drawn flat
+      const kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[s.kind] || s.kind; // Rhapsody of Realms's places, as they are drawn flat
       if (kind === "edge") { edgeAt(s, s.at, size); continue; } // p84: roads on edges, under the buildings that follow them
       if (!["tree", "cairn", "farm", "fort", "token", "route", "depot", "town", "gate", "port"].includes(kind) || (on && kind !== "token" && !(bold && ["route", "depot", "town"].includes(kind)))) continue;
       const d = s.kind === "token" ? discOf(s.at) : null, dx = d ? d[0] * m.R : (s.dx ?? 0) * m.R, dy = d ? d[1] * m.R : (s.dy ?? 0) * m.R; // p76: a number aside for a building; p84: a building on a corner
@@ -613,7 +613,7 @@ export function createBoard(host, { cells, rough = [], sea = [], seats, ground, 
   }
   /**
    * The tilt a look takes in the room it has: its own, or less, down to half, when the board is much wider than the room is tall,
-   * so that a wide map stands up into the height it would leave empty (Brass and Banners' world at 1280 by 800). Changes the camera.
+   * so that a wide map stands up into the height it would leave empty (Concerto of Conquest' world at 1280 by 800). Changes the camera.
    */
   function leanOf(look) {
     const room = cam.H - cam.top - cam.bottom - 28, tall = (t) => { cam.set({ tilt: t, yaw: look.yaw, q: look.near / Math.max(cam.H, cam.W * 0.8) }); cam.fit(ends, 14); const b = extent(); return b.bottom - b.top; };

@@ -12,7 +12,7 @@ const text = (t) => (typeof t === "string" ? t : t.slice(2).map(text).join(""));
 const find = (t, tag) => (typeof t === "string" ? [] : [...(t[0] === tag ? [t] : []), ...t.slice(2).flatMap((k) => find(k, tag))]);
 
 test("the listed games are cards built from data, each with its picture and its page", () => {
-  assert.deepEqual(GAMES.map((g) => g.name), ["Brass and Banners", "The Island Fable", "Grain and Glass", "An Inch of Ink", "Capo, the story game"]);
+  assert.deepEqual(GAMES.map((g) => g.name), ["Concerto of Conquest", "Shanty of the Shores", "Pastorale of Plenty", "Rhapsody of Realms", "Capo, the story game"]);
   for (const g of GAMES) {
     const c = card(g, null, {}), [img] = find(c, "img"), [a] = find(c, "a"), [h3] = find(c, "h3");
     assert.equal(c[0], "li");
@@ -43,7 +43,7 @@ test("the home page asks for every kind of save the shell keeps", () => {
 test("each save goes to the page that opens it, handed to it by id in the hash", () => {
   const e = (id, when = 1) => ({ id, name: id.split("/")[1].replace(/\.json$/, ""), when, size: 10 });
   assert.equal(where(e("table/fable-12.json")).page, "../play/fable.html#open=table/fable-12.json");
-  assert.equal(where(e("table/fable-12.json")).game, "The Island Fable");
+  assert.equal(where(e("table/fable-12.json")).game, "Shanty of the Shores");
   assert.equal(where(e("table/tile-3.json")).page, "../play/tile.html#open=table/tile-3.json");
   assert.equal(where(e("story/capo-poland-turn-4.json")).page, "../play/game.html#open=story/capo-poland-turn-4.json");
   assert.equal(where(e("scenario/capo-scenario-x.json")).page, "../play/game.html#open=scenario/capo-scenario-x.json");
@@ -164,10 +164,10 @@ test("Continue finds the games in progress: the story game first, then the table
 });
 
 test("Home's hero: the game in progress, else the newest save, else Capo, each with its picture and one way in", () => {
-  const one = hero([{ key: "banners", game: "Brass and Banners", line: "42 moves in.", page: "../play/banners.html#continue" }], []);
+  const one = hero([{ key: "banners", game: "Concerto of Conquest", line: "42 moves in.", page: "../play/banners.html#continue" }], []);
   assert.equal(one.head, "Last played");
   assert.equal(find(one.tree, "a")[0][1].href, "../play/banners.html#continue");
-  assert.equal(text(find(one.tree, "a")[0]), "Continue: Brass and Banners");
+  assert.equal(text(find(one.tree, "a")[0]), "Continue: Concerto of Conquest");
   assert.equal(find(one.tree, "span").find((x) => x[1].class === "g-icon")[1]["data-g"], "banners", "its icon, now that one is imported");
   const saved = hero([], [where({ id: "table/glass-14.json", name: "glass-14", when: 5 })], () => "today");
   assert.equal(saved.head, "Last saved");
@@ -182,9 +182,9 @@ test("a game in progress opens its page and continues: the story game on its own
   const s = goingRow({ key: "game", game: "Capo, the story game", line: "Poland, turn 12.", page: "../play/game.html" });
   assert.equal(find(s, "a")[0][1].href, "../play/game.html");
   assert.equal(text(find(s, "a")[0]), "Continue: Capo, the story game");
-  const t = goingRow({ key: "banners", game: "Brass and Banners", line: "42 moves in.", page: "../play/banners.html#continue" });
+  const t = goingRow({ key: "banners", game: "Concerto of Conquest", line: "42 moves in.", page: "../play/banners.html#continue" });
   assert.equal(find(t, "a")[0][1].href, "../play/banners.html#continue");
-  assert.equal(text(find(t, "a")[0]), "Continue: Brass and Banners");
+  assert.equal(text(find(t, "a")[0]), "Continue: Concerto of Conquest");
   assert.doesNotMatch(text(t), /Open it/);
 });
 

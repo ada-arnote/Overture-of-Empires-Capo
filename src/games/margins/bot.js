@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Bots for Margins of Trust. A bot plans from the open board, the talk and the ledger alone. It never reads anyone's
+// Bots for Envoy Ensemble. A bot plans from the open board, the talk and the ledger alone. It never reads anyone's
 // sheet, its own excepted, so sealed sheets cannot sway it; the same board and talk always give the same choices.
 //   easy: says nothing, accepts no bargain, takes empty land and pokes at the weakest neighbour, keeping nothing back.
 //   normal: picks one rival to press (whoever leads it in ports, else the weakest front), offers the others a pact of

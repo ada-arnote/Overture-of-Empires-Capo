@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The bots for Hedge and Highway. Each lays every tile it may in every place and way and scores the outcome: points
+// The bots for Masonry Melody. Each lays every tile it may in every place and way and scores the outcome: points
 // now, what its stewards stand to gain from the features they lead, and what the best rival gains against it. The easy
 // bot (and the lesson's gentle one) adds a little chance and looks only at itself. The hard bot also counts the tiles
 // left that fit each gap a feature still needs, so it knows which features can be finished, leaves no steward in a

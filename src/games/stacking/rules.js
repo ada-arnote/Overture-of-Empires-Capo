@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The stacking game (an early version; its name is not chosen yet). Two players on a hex board.
+// Arpeggio Ascent (an early version; its name is not chosen yet). Two players on a hex board.
 // Stones climb onto stones up to three high. Only the top stone of a stack acts, and each tier above the first adds 1 to
 // a Courier's slide and a Slinger's range. A turn is one of: move or climb, strike (the struck stone goes to your pouch
 // as yours), topple (knock a rival top stone to the cell behind), or drop a pouch stone beside one of your own.

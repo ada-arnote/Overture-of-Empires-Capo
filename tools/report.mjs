@@ -94,7 +94,7 @@ function ownRoom(ds, reach) {
   return room;
 }
 
-/** A province board (Brass and Banners): b as areaBoard makes it. seats: the seat counts offered. */
+/** A province board (Concerto of Conquest): b as areaBoard makes it. seats: the seat counts offered. */
 export function areaCard(b, { seats = [2, 3, 4, 5, 6], bonus = (k) => bonusOf(b, k), t = T } = {}) {
   const out = [], put = (id, ok, say) => out.push({ id, ok: !!ok, say: String(say) });
   const n = b.n, fine = hexNear(b.fine), cells = Array.from({ length: n }, () => []), name = (k) => b.names[k] || `#${k}`;
@@ -134,7 +134,7 @@ export function areaCard(b, { seats = [2, 3, 4, 5, 6], bonus = (k) => bonusOf(b,
   return out;
 }
 
-/** A hex island (The Island Fable): b a hex board, water 1 for sea. homes or owner say how it starts. */
+/** A hex island (Shanty of the Shores): b a hex board, water 1 for sea. homes or owner say how it starts. */
 export function isleCard(b, water, { want = 0, seats = 0, homes = null, owner = null, name = null, t = T } = {}) {
   const out = [], put = (id, ok, say) => out.push({ id, ok: !!ok, say: String(say) });
   const land = b.cells.map((_, i) => i).filter((i) => !water[i]), dry = (m) => !water[m];
@@ -165,7 +165,7 @@ export function isleCard(b, water, { want = 0, seats = 0, homes = null, owner = 
 
 /** Ways out of 36 that a number comes up: two dice added, or the higher of two. */
 const waysOf = (roll, x) => (roll === "sum" ? (x >= 2 && x <= 12 ? 6 - Math.abs(7 - x) : 0) : x >= 1 && x <= 6 ? 2 * x - 1 : 0);
-/** A Grain and Glass island: p is its opening position. */
+/** A Pastorale of Plenty island: p is its opening position. */
 export function glassCard(b, p, { t = T } = {}) {
   const out = [], put = (id, ok, say) => out.push({ id, ok: !!ok, say: String(say) });
   const land = p.land.flatMap((l, i) => (l ? [i] : [])), work = land.filter((i) => p.good[i] >= 0), roll = p.rule.roll, want = landFor(p.rule.size, p.seats);
@@ -197,7 +197,7 @@ export function glassCard(b, p, { t = T } = {}) {
   return out;
 }
 
-/** An Inch of Ink in turns: homes and the price of each cell. */
+/** Rhapsody of Realms in turns: homes and the price of each cell. */
 export function inchCard(b, homes, cost, { t = T } = {}) {
   const out = [], put = (id, ok, say) => out.push({ id, ok: !!ok, say: String(say) });
   const ds = homes.map((h) => steps(b.near, [h])), gaps = homes.flatMap((h, i) => homes.slice(i + 1).map((o) => ds[i][o]));
@@ -207,7 +207,7 @@ export function inchCard(b, homes, cost, { t = T } = {}) {
   return out;
 }
 
-/** An Inch of Ink in real time: b the live board, p the opening (bots placed, the player still to start). */
+/** Rhapsody of Realms in real time: b the live board, p the opening (bots placed, the player still to start). */
 export function liveCard(b, p, { t = T, free = 1 } = {}) {
   const out = [], put = (id, ok, say) => out.push({ id, ok: !!ok, say: String(say) });
   const seen = new Uint8Array(b.n), list = [b.dry[0]], sea = new Map();

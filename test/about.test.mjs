@@ -77,7 +77,7 @@ test("the page: the app first, the keys grouped by game, the shell's numbers las
   assert.deepEqual(doc.els.links.kids.map((a) => a.href), [SOURCE_URL, LICENCE_URL]);
   assert.equal(doc.els["window-keys"].hidden, true, "the website has no window keys");
   assert.equal(doc.els.details.textContent, "");
-  assert.match(doc.els["game-keys"].textContent, /Brass and Banners .*R Roll once\./);
+  assert.match(doc.els["game-keys"].textContent, /Concerto of Conquest .*R Roll once\./);
   doc = fakeDoc();
   show(doc, { app: "0.0.1", update: { available: true, why: "Version 2.0.0 is ready to install." }, ua: "Chrome/140.0 Electron/45.6.0", mac: false, apply: async () => ({ why: "Installed." }) });
   assert.equal(doc.els["window-keys"].hidden, false);

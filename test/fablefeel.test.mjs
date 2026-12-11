@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// p62: The Island Fable's feel. The pay at a turn's start, land cut off, a bot's turn in a line, and how the game turned.
+// p62: Shanty of the Shores's feel. The pay at a turn's start, land cut off, a bot's turn in a line, and how the game turned.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { aheadLine, aheadOf, began, cutOff, fallen, payLine, payday, storyLines, storyOf, tellTurn, turnOf } from "../site/fableview.js";

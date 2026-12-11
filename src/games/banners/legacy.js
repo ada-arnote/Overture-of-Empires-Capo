@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Brass and Banners as a legacy campaign (early: the basic structure). The campaign record and its fold are
+// Concerto of Conquest as a legacy campaign (early: the basic structure). The campaign record and its fold are
 // src/core/campaign.js; this is what Banners adds: its first story as data, the options each game is played with,
 // and what a finished game leaves behind. Marks reach the board through one open option (./marks.js).
 import { NONE, banners, cellsOf } from "./rules.js";
@@ -58,7 +58,7 @@ function factsOf(m, steps, n) {
   return { game: n, winners, order, out, strongest, happened: fallen >= 0 ? ["capital_falls"] : [], slots: fallen >= 0 ? { fallen_capital: fallen } : {} };
 }
 
-/** Brass and Banners' legacy layer, for src/core/campaign.js. */
+/** Concerto of Conquest' legacy layer, for src/core/campaign.js. */
 export const LEGACY = { game: banners.id, rules: RULES, story: LONG_MUSTER, optionsFor, factsOf };
 
 /** The chapter text before game n. */

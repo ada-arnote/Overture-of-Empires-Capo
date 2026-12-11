@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Bots for Brass and Banners. They see only what a player sees, and work out the same odds the player is shown.
+// Bots for Concerto of Conquest. They see only what a player sees, and work out the same odds the player is shown.
 import { FORT, HAND, NONE, banners, boardOf, bonusOf, cellsOf, goalOf, nearOf, odds, setsOf, setWorth, stands, toll } from "./rules.js";
 import { steps } from "../areas.js";
 import { besideOf, leaderOf } from "./lead.js";

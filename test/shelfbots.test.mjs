@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The rules shelf's bots (src/shelf/<game>/v<N>/bot.js): each older version carries the bot frozen beside its rules, from the
-// same tag, as game.frozen.bot, and the table plays an old game against bots with it. Real-time An Inch of Ink keeps the version
+// same tag, as game.frozen.bot, and the table plays an old game against bots with it. Real-time Rhapsody of Realms keeps the version
 // of an old save or invitation: its rules, its live engine (game.frozen.live) and the bots inside that engine.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -98,7 +98,7 @@ test("shelf bots: an edited frozen bot fails the check", () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-// ---- real-time An Inch of Ink at version 12 ----
+// ---- real-time Rhapsody of Realms at version 12 ----
 const V12 = OLD.inch.find((g) => g.version === "12"), INCH = CURRENT.inch;
 /** A real-time game: the person starts where the engine offers, then the clock runs and the bots in the live engine play. */
 function runLive(m, ticks) {

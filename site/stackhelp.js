@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The stacking game's helper in a worker (site/stackbot.js): the bots from step 3 up, hints and reviews think there, held to
+// Arpeggio Ascent's helper in a worker (site/stackbot.js): the bots from step 3 up, hints and reviews think there, held to
 // counts of positions, so the result is the same as on the page. A page that cannot start a worker (opened as a file, an
 // old browser) does the same work itself in short slices between frames.
 // stacking hook: the built page carries the worker's code in BOT_CODE (tools/bundle.mjs); the source page loads stackbot.js.

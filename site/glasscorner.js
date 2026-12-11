@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Grain and Glass on the table, Traditional (rules version 8, ruling 175): the board of corners and edges, its move panel, its
+// Pastorale of Plenty on the table, Traditional (rules version 8, ruling 175): the board of corners and edges, its move panel, its
 // log and its rules card. site/glass.js hands a position here whenever it says `corner`; Capo, Custom and every game made
 // under rules 7 or earlier stay with glass.js. Our words throughout (depot, town, route, plan, the toll gate, the Great Road and
 // the Toll Warden); the Traditional skin says them in the original's own words (settlement, city, road, development card,

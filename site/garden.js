@@ -114,12 +114,12 @@ const LESSON = {
 };
 
 const T = createTable({
-  game: garden, key: "garden", title: "The Garden", won: "The garden is yours.", outOf: () => false, seats: [2], normal: 2,
+  game: garden, key: "garden", title: "Floral Harmony", won: "The garden is yours.", outOf: () => false, seats: [2], normal: 2,
   lengths: [[16, "Short"], [24, "Normal"], [32, "Long"]], quick: { style: "ours", rounds: 24 }, pace: () => 520, hard: true,
   unit: "Pond", landText: (c) => `${c}/6`, cellsOf: (p, s) => meterOf(p, s).parts, goalOf: () => 6, landOf: () => 12, placeOf: scoreOf, nameOf, choose, thinking, lesson: LESSON,
   roundText: (p) => (p.over ? null : `Round ${p.round} of ${p.rounds}`),
   // our own game in its genre: its family is named in plain words only
-  family: "The Garden is our own abstract game for two: plants on a wheel of kinds, linked along lines, and a ring round a pond. Early: a first playable version, so its rules, looks and name will change. The rules text, names and pictures are our own.",
+  family: "Floral Harmony is our own abstract game for two: plants on a wheel of kinds, linked along lines, and a ring round a pond. Early: a first playable version, so its rules, looks and name will change. The rules text, names and pictures are our own.",
   about: {
     classic: "Traditional: the genre as remembered.\nA wide bed of 91 cells round the pond. Sow from your three home beds, starting with the first plant, and shift a plant as far as its kind allows (Reed and Thistle 2 cells, Fern and Clover 3, Sedge 4). Close a ring of links round the pond; after 40 turns each, the most links wins, the first gardener adding 1 as the second has the last move, and equal counts sharing the garden. Pieces, if you add them, give each gardener a Stone and a Stake.",
     ours: "Capo: our own quick game.\nA bed of 61 cells. Sow on any empty rim cell, shift up to two cells, and close a ring round the pond. Any new link earns a free sow, and a link is a hedge your rival cannot sow into or cross. At the turn limit, 1 point a link standing and 2 for each plant you overgrew. About ten to fifteen minutes.",

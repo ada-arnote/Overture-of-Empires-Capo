@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Dealt colours on any graph of who borders whom: the deal An Inch of Ink made for its starts (src/map/inkmap.js), lifted out so
+// Dealt colours on any graph of who borders whom: the deal Rhapsody of Realms made for its starts (src/map/inkmap.js), lifted out so
 // Capo's countries can take it too (capo-improve 3.3). Looks only: nothing here is a rule, and nothing here is read by the rules.
 //
 // The most crowded are dealt first, while there is most choice; each takes the colour least like its neighbours already dealt.

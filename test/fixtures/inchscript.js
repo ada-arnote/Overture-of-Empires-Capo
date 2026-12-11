@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A one-person real-time game of An Inch of Ink played by a fixed script of every kind of order, so that a change to the rules
+// A one-person real-time game of Rhapsody of Realms played by a fixed script of every kind of order, so that a change to the rules
 // for two people can be checked to leave the one-person game exactly as it was (test/inchlive.test.mjs keeps its fingerprints).
 import { chance, createMatch, seedState } from "../../src/core/index.js";
 import { inch } from "../../src/games/inch/rules.js";

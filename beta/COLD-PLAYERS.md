@@ -177,7 +177,7 @@ One entry per person. No names and no free text: the words they said stay in you
 Then run `node tools/release.mjs --version 1.0.0 --dry-run`. Two rows say what the people show:
 
 - `info  People: legibility gate  legibility: passes (3 of 4)`
-- `info  People: finished each game  Brass and Banners 1, The Island Fable 0, ...`
+- `info  People: finished each game  Concerto of Conquest 1, Shanty of the Shores 0, ...`
 
 Neither row decides the verdict. "Phase 5's people tests" stays an owner's item: tick it yourself when three people have finished each game.
 

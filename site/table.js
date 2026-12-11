@@ -90,7 +90,7 @@ const homeHref = () => { const w = wording(), a = document.querySelector("#title
 const OWN = "Play starts the game as chosen below.";
 const SAVED = () => `Your games are kept only ${wording().here} and are never sent anywhere. Save to a file to keep a copy or move it.`;
 // test hook (ruling 81): with test skins on (site/words.js), the rules description and How to play name the Traditional rule set's
-// inspiration once, as plain attribution: never in a title, button, share card, file name or picture. The stacking game and The
+// inspiration once, as plain attribution: never in a title, button, share card, file name or picture. Arpeggio Ascent and The
 // Garden name only the family (ruling 91).
 const INSPIRED_BY = {
   banners: "Risk", inch: "Territorial.io and OpenFront.io", glass: "Catan", fable: "Slay", margins: "Diplomacy", tile: "Carcassonne",
@@ -257,7 +257,7 @@ export function createTable(G) {
   $("choice").querySelector(".go")?.prepend(back);
   // the finished game, move by move: every game replays from its seed and moves, so any moment of it can be shown again
   const story = el("div", undefined, "story"), storyRange = el("input"), storyAt = el("output"), storyHead = el("label", "The game again, move by move", "cap"), storyRow = el("div", undefined, "story-row");
-  // G.dock (Grain and Glass): on a wide screen the move's lists scroll as one part, and the row that ends a move stands below it, never over it
+  // G.dock (Pastorale of Plenty): on a wide screen the move's lists scroll as one part, and the row that ends a move stands below it, never over it
   if (G.dock) { const c = $("choice"), body = el("div", undefined, "act-scroll"); body.append(...[...c.children].filter((e) => !e.classList.contains("go"))); c.prepend(body); document.body.classList.add("docked"); }
   const storyBack = el("button", "‹", "quiet"), storyOn = el("button", "›", "quiet");
   Object.assign(storyRange, { type: "range", min: "0", step: "1", id: "story" });
@@ -437,7 +437,7 @@ export function createTable(G) {
     dock.classList.toggle("short", short); document.body.classList.toggle("logmenu", short);
   }
   world = worldView({ T, board: () => board, on: () => first(), room: () => roomNow, zoom, el });
-  T.offView = (cells, rgb, name) => world.offView(cells, rgb, name); // a game's own moves out of sight (An Inch of Ink's live map)
+  T.offView = (cells, rgb, name) => world.offView(cells, rgb, name); // a game's own moves out of sight (Rhapsody of Realms's live map)
   function makeBoard() {
     board?.destroy();
     $("stage").replaceChildren();
@@ -468,9 +468,9 @@ export function createTable(G) {
     if ((at !== document.body && at.getClientRects().length && !at.disabled) || $("sheet").open || !T.ready()) return;
     const was = !held || held === "end" ? null : $(held), ok = (e) => e && !e.disabled && e.getClientRects().length;
     const to = ok(was) && was.matches("button") ? was : was?.querySelector("[aria-checked=true], [tabindex='0']");
-    // else the chosen row of the first list in sight, else the main button: a game may keep rows it is not showing (Grain and Glass's build tabs)
+    // else the chosen row of the first list in sight, else the main button: a game may keep rows it is not showing (Pastorale of Plenty's build tabs)
     const first = (q) => [...$("choice").querySelectorAll(q)].find(ok);
-    // p60: a game may name where the keyboard lands (Grain and Glass's offer card), so Enter never takes an offer by chance
+    // p60: a game may name where the keyboard lands (Pastorale of Plenty's offer card), so Enter never takes an offer by chance
     landing(ok, () => G.landing?.(T), to, () => first("[role=radio][tabindex='0']:not(:disabled)"), () => first("button.main:not(:disabled)"), () => first("button:not(:disabled):not(#back)"))?.focus({ preventScroll: true });
   }
   function panel() {
@@ -510,7 +510,7 @@ export function createTable(G) {
       const c = G.cellsOf(p, s), out = G.outOf ? G.outOf(p, s) : !c, li = el("li", undefined, `seat${s === T.match.turn ? " now" : ""}${out ? " out" : ""}`), dl = el("dl");
       const figures = [[G.unit || "Land", G.landText ? G.landText(c, goal) : innerWidth > 820 || seats < 3 ? `${c}/${goal}` : c], ...G.stats(p, s)], kind = T.kinds[s] === "you" && T.solo() ? "You" : WORDS[T.kinds[s]];
       for (const [k, v] of figures) { const d = el("div"); d.append(el("dt", k), el("dd", String(v))); dl.append(d); }
-      const mark = G.markOf?.(p, s); // p81: a mark beside the name, such as Brass and Banners' leader: { node, say }
+      const mark = G.markOf?.(p, s); // p81: a mark beside the name, such as Concerto of Conquest' leader: { node, say }
       li.append(sign(s), el("b", NAMES[s]), ...(mark ? [mark.node] : []), el("small", kind), dl);
       li.title = [`${NAMES[s]}${kind ? `, ${kind}` : ""}${mark ? `, ${mark.say}` : ""}`, ...figures.map(([k, v]) => `${k}: ${v}`)].join("\n"); // every figure, for a card too narrow to show them all (p63)
       li.style.setProperty("--seat", `rgb(${RGB[s]})`);

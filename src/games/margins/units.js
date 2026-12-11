@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The land game of Margins of Trust's Traditional rules (rules 4, ruling 177): one unit a province, every unit equal,
+// The land game of Envoy Ensemble's Traditional rules (rules 4, ruling 177): one unit a province, every unit equal,
 // strength only from support. Every order is read at once and resolved together:
 //   hold                    { at, kind: "hold" }
 //   move                    { at, kind: "move", to }            into a neighbour

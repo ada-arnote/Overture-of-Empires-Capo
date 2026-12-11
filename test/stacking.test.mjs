@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The stacking game (early), as its rules stand: the openings (Traditional's free placement, the set layouts, the small Capo set), each stone's
+// Arpeggio Ascent (early), as its rules stand: the openings (Traditional's free placement, the set layouts, the small Capo set), each stone's
 // moves, the height rule, strikes, topples, drops, the swap, the Lodestone's safety, the ends, replays from seed and moves; the
 // search's own position against the rules, the bots' steps, hints, reviews and the puzzles.
 import { test } from "node:test";

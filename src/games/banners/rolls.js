@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Rolls sheet of Brass and Banners (ruling 168): every fight of a game counted again from its seed and moves, so a game opened
+// The Rolls sheet of Concerto of Conquest (ruling 168): every fight of a game counted again from its seed and moves, so a game opened
 // from a save, a replay and node tools/rolls.mjs give the same numbers. The battle record (moved here from site/banners.js),
 // every throw in the order thrown, and each player's faces against fair dice. Display only: rules.js does not import this.
 import { createMatch } from "../../core/index.js";

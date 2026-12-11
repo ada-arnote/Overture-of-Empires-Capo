@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink, a page you can read (ruling 174, phase C): the sums behind the map's colours, its modes and its live glyph.
+// Rhapsody of Realms, a page you can read (ruling 174, phase C): the sums behind the map's colours, its modes and its live glyph.
 // Looks only: nothing here is a rule, and nothing here is read by the rules or the bots. Node can test it; site/inchmap.js uses it.
 //
 // Colours are dealt, not taken by seat number (folio PHA-06, PHA-07): eight hues, each in three lightnesses, dealt by a graph of

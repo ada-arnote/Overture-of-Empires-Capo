@@ -8,7 +8,7 @@ import { GAMES, PIECES, SKINS, SKIN_MAX, addCustomSkin, customSkins, gameTerms, 
 import { STYLES } from "../src/map/style.js";
 
 /** Each game's name, as written (a skin never changes a title). */
-export const GAME_NAMES = { banners: "Brass and Banners", fable: "The Island Fable", glass: "Grain and Glass", inch: "An Inch of Ink", margins: "Margins of Trust", tile: "Hedge and Highway", stacking: "The stacking game", garden: "The Garden" };
+export const GAME_NAMES = { banners: "Concerto of Conquest", fable: "Shanty of the Shores", glass: "Pastorale of Plenty", inch: "Rhapsody of Realms", margins: "Envoy Ensemble", tile: "Masonry Melody", stacking: "Arpeggio Ascent", garden: "Floral Harmony" };
 const BASE_NAMES = { ours: "Our own", traditional: "Traditional" };
 
 function el(doc, tag, attrs = {}, ...kids) {

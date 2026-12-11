@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The dice of Brass and Banners: how a throw is settled, and the exact chance of winning, in whole numbers.
+// The dice of Concerto of Conquest: how a throw is settled, and the exact chance of winning, in whole numbers.
 
 /** a and d: the most dice each side throws. tie: who loses when the dice are equal, "both" or "attacker". */
 export const DICE = {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink (working name). Each seat has one pool of strength. On your turn land cut off from
+// Rhapsody of Realms (working name). Each seat has one pool of strength. On your turn land cut off from
 // your home falls, your pool grows, and you pour part of it over a border, or wait.
 // That is the turn duel, played under Custom with the clock on turns. Traditional ("classic", the plain game) and Capo ("ours": The Ink
 // Dries, or the Ages on a Sprint, Standard or Long page clock, by the option `match`) are the real-time games in live.js.
