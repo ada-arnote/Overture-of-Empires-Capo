@@ -15,7 +15,7 @@
 .now [hidden] { display: none !important }
 
 /* the stage: the whole window, the launcher's bar above the game */
-.now-stage { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--l-ground) }
+.now-stage { position: fixed; inset: var(--tb, 0px) 0 0; z-index: 50; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--l-ground) }
 :root[data-now=menus] .now-stage { visibility: hidden; pointer-events: none }
 :root[data-now=stage], :root[data-now=stage] body { overflow: hidden }
 :root[data-now=stage] .l-toasts { z-index: 60 }
@@ -80,3 +80,16 @@
 [data-layout] .now-ask h2 { margin: 0 0 var(--l-s2); font-size: var(--l-t4) }
 .now-ask p { margin: 0 0 var(--l-s3) }
 @media (forced-colors: active) { .now-card { border-left-color: CanvasText } }
+
+/* the loading screen (site/stage.js loading): over the frame until the game says ready */
+.now-loading { position: absolute; inset: 40px 0 0; z-index: 2; display: grid; place-items: center; background: radial-gradient(120% 90% at 50% 40%, var(--l-raised, #2b4263), var(--l-ground, #0f1a2a) 72%); transition: opacity .35s ease; user-select: none }
+.now-loading.done { opacity: 0; pointer-events: none }
+.now-loading-in { display: grid; justify-items: center; gap: 10px; text-align: center }
+.now-loading-mark { width: 54px; height: 54px; border-radius: 50%; border: 2px solid var(--l-accent, #dfe5ec); box-shadow: inset 0 0 0 5px transparent, 0 0 0 6px rgb(255 255 255 / .06); background: conic-gradient(from 0deg, var(--l-accent, #dfe5ec) 0 12%, transparent 12% 100%); -webkit-mask: radial-gradient(circle, transparent 17px, #000 18px); mask: radial-gradient(circle, transparent 17px, #000 18px); animation: now-spin 1.4s linear infinite }
+.now-loading-name { margin: 0; font: 400 clamp(26px, 4vw, 42px)/1.1 var(--l-fd, serif); letter-spacing: .02em }
+.now-loading-line { margin: 0; color: var(--l-muted, #adb8c4); font: 700 12px/1 var(--l-fu, sans-serif); letter-spacing: .18em; text-transform: uppercase }
+.now-loading-bar { width: min(260px, 60vw); height: 3px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / .12) }
+.now-loading-bar i { display: block; width: 40%; height: 100%; background: var(--l-accent, #dfe5ec); animation: now-slide 1.5s ease-in-out infinite }
+@keyframes now-spin { to { transform: rotate(360deg) } }
+@keyframes now-slide { from { transform: translateX(-100%) } to { transform: translateX(260%) } }
+@media (prefers-reduced-motion: reduce) { .now-loading-mark, .now-loading-bar i { animation: none } .now-loading { transition: none } }

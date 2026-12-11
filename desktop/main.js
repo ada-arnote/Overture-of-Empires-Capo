@@ -182,6 +182,9 @@ async function open(winstate, prefs) {
   win = new BrowserWindow({
     width: at.width, height: at.height, ...(at.x !== undefined && { x: at.x, y: at.y }), minWidth: MIN.width, minHeight: MIN.height,
     show: false, backgroundColor: windowGround(look, nativeTheme.shouldUseDarkColors), title: "Overture of Empires",
+    // The window draws no frame of its own: the page's bar (site/titlescreen.js) is the place to drag, and the system keeps
+    // minimise, maximise and close in the overlay, so Windows snap layouts, Alt+Space and the keyboard all still work.
+    titleBarStyle: "hidden", titleBarOverlay: { color: windowGround(look, nativeTheme.shouldUseDarkColors), symbolColor: "#eef2f7", height: 36 },
     // The preload also runs in frames, for the launcher's stage (frames.js): each frame gets its own isolated world and its own
     // bridge. Every page stays sandboxed and isolated, and Node is off everywhere. backgroundThrottling is left alone: the
     // engine switches at the top keep a hidden page's timers running and still stop its drawing.

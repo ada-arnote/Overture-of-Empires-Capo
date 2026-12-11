@@ -329,7 +329,7 @@ async function capoShots(tab, look) {
   await tab.run(`(() => { const h = [...document.querySelectorAll("h3")].find((e) => /answered each other/.test(e.textContent)); (h || document.getElementById("council-question"))?.scrollIntoView({ block: "start" }); })()`);
   await sleep(1200);
   const council = await tab.png();
-  return [["capo-card", card], ["capo-council", council], ["capo-setup", setup], ["capo-front", front]].slice(0, look ? 1 : 4); // another look: the card only
+  return [["capo-card", card], ["capo-council", council], ["capo-setup", setup]].slice(0, look ? 1 : 3); // another look: the card only
 }
 /** Where Lublin lies in the first turn's view, in CSS pixels; and the question the council argues. */
 const CAPO_PROVINCE = [776, 478], CAPO_QUESTION = "Should we double the army along the eastern border?";

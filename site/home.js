@@ -36,7 +36,7 @@ export const GAMES = [
   { key: "inch", name: "Rhapsody of Realms", kind: "Real time", says: "Grab land in real time, among up to fifty nations.", shot: ["inch.webp", 720, 450], alt: "Rhapsody of Realms: Europe and Africa in small hexes, nations in bright inks.",
     shots: [["inch-mid.webp", 960, 600, "Rhapsody of Realms halfway through: Europe, Africa and Asia in small hexes, each nation in its own ink."], ["inch-fall.webp", 960, 600, "Rhapsody of Realms, close in: nations press on each other's borders, and plates show your strength against a neighbour's."], ["inch-open.webp", 960, 600, "Rhapsody of Realms early on: twenty nations spread over the map, with empty land still between them."], ["inch-end.webp", 960, 600, "The end of a game of Rhapsody of Realms: Yarrow holds most of the map. A table lists each nation's land, strength and ink."]] },
   { key: "game", name: "Capo, the story game", kind: "Story game", says: "Lead a country. An AI you bring tells the story, or play by the rules alone.", shot: ["capo.webp", 960, 600], alt: "Capo's relief map of Europe, with armies and fleets as counters.",
-    shots: [["capo-card.webp", 960, 600, "Capo's first turn as Poland: the relief map of Poland and its neighbours, with Lublin's card open."], ["capo-council.webp", 960, 600, "Capo's council: each adviser says what they care for, and two of them answer each other on a question."], ["capo-setup.webp", 960, 600, "Starting a game of Capo: the last setup step, Late 2026 as Poland, beside the map."], ["capo-front.webp", 960, 600, "The front page of Overture of Empires: Capo, with a live game of Concerto of Conquest on the table below the title."]] },
+    shots: [["capo-card.webp", 960, 600, "Capo's first turn as Poland: the relief map of Poland and its neighbours, with Lublin's card open."], ["capo-council.webp", 960, 600, "Capo's council: each adviser says what they care for, and two of them answer each other on a question."], ["capo-setup.webp", 960, 600, "Starting a game of Capo: the last setup step, Late 2026 as Poland, beside the map."]] },
 ];
 
 /** The early games: playable, not finished. Their names are the ones their own pages use; shots as in GAMES. */
@@ -520,7 +520,11 @@ if (globalThis.document?.getElementById("app")) {
     const kit = await import("./kit.js").catch(() => null), part = () => kit?.kitTarget(location.hash);
     try { await kit?.mountKit(document, $("kit"), { b, can: d.can, store }); } catch { /* the place keeps its words */ }
     const at = location.hash === "#bring" ? "continue" : part() ? "testers" : gameOf(location.hash) ? "game" : placeOf(location.hash) || "home", to = part();
+    // the window's own bar and the title screen (site/titlescreen.js): the app only, the title once per launch
+    const ts = await import("./titlescreen.js").catch(() => null);
+    ts?.mountBar(document);
     s.go(at, { focus: null, game: gameOf(location.hash) });
+    if (ts?.wantsTitle(session, loaded)) ts.showTitle(document, { store: session, play: () => s.arrive() });
     if (to && $(to)) $(to).focus(); else s.arrive();
     stage.resume(loaded); // after a reload, the game that was on opens again at its Continue
     addEventListener("hashchange", () => { const t = part(), g = gameOf(location.hash); if (t && $(t)) { s.go("testers", { focus: null }); $(t).focus(); } else if (g && g !== s.game) s.go("game", { game: g }); });
