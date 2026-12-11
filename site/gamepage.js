@@ -43,20 +43,20 @@ export const ABOUT = {
   },
   stacking: {
     kind: "Stacking stones, for two",
-    pitch: "Stack stones up to three high. Only the top stone acts, and taller stacks strike further.",
-    how: ["Move a stone, or climb onto another.", "Only the top stone of a stack acts.", "Trap the rival Lodestone to win."],
+    pitch: "Stack stones up to three high. Only the top stone acts, and taller towers strike further.",
+    how: ["Move a stone, or climb onto another.", "Only the top stone of a tower acts.", "Trap the rival Commander to win."],
     players: "2, you and a bot or a friend", rules: ["Traditional", "Capo, the quick set", "Custom"], extras: ["Puzzles"], lesson: true,
   },
   tile: {
     kind: "Lay tiles, grow the land",
-    pitch: "Lay tiles to grow lanes, towns and meadows, and see what a tile scores before you place it.",
-    how: ["Draw a tile and lay it so every edge matches.", "Send a steward to a lane, a town, a meadow or a well.", "Finished lanes and towns score at once. The most points wins."],
+    pitch: "Lay tiles to grow roads, towns and fields, and see what a tile scores before you place it.",
+    how: ["Draw a tile and lay it so every edge matches.", "Send a steward to a road, a town, a field or a chapel.", "Finished roads and towns score at once. The most points wins."],
     players: "2 to 5, bots or friends", rules: ["Traditional", "Capo, our own", "Custom"], extras: [], lesson: true,
   },
   garden: {
-    kind: "Links round a pond, for two",
-    pitch: "Two gardeners share a bed around a pond. Link plants that grow well together and close a ring to win.",
-    how: ["Sow a plant, or shift one a few cells.", "Plants side by side make links.", "Close a ring round the pond to win, or have the most links at the end."],
+    kind: "Harmonies round a pond, for two",
+    pitch: "Two gardeners share a bed around a pond. Set blooms that grow well together in harmony and close a ring to win.",
+    how: ["Sow a bloom, or shift one a few cells.", "Blooms side by side on the wheel make a harmony.", "Close a ring round the pond to win, or have the most harmonies at the end."],
     players: "2, you and a bot or a friend", rules: ["Traditional", "Capo, our own", "Custom"], extras: [], lesson: true,
   },
 };

@@ -43,7 +43,7 @@ export const GAME_KEYS = [
   { key: "game", name: "Capo, the story game", keys: [["Escape", "Close the country card or the guide"], ["Enter", "Add an action you typed"], ["Shift+Enter", "A new line in an action"]] },
   { key: "margins", name: "Envoy Ensemble", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["Escape", "Let go"], ["E, twice", "Finish your talk or seal your sheet"], ["N or Right arrow", "Step on, in the reveal"], ["Left arrow", "Step back, in the reveal"]] },
   { key: "stacking", name: "Arpeggio Ascent", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["Escape", "Let go"], ["H", "Ask for a hint"], ["U", "Take back"]] },
-  { key: "tile", name: "Masonry Melody", keys: [["Tab and arrows", "Choose"], ["R", "Turn the tile"], ["Enter", "Lay it"], ["H", "Suggest a move"], ["M", "Show the meadows, when the rules count them"]] },
+  { key: "tile", name: "Masonry Melody", keys: [["Tab and arrows", "Choose"], ["R", "Turn the tile"], ["Enter", "Lay it"], ["H", "Suggest a move"], ["M", "Show the fields, when the rules count them"]] },
   { key: "garden", name: "Floral Harmony", keys: [["Tab and arrows", "Choose"], ["Enter", "Act"], ["E, twice", "Swap, or let a free sow go"], ["H", "Ask for a hint"], ["Escape", "Let go"], ["U", "Take back"]] },
 ];
 

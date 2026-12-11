@@ -94,11 +94,13 @@ export function choose(p, dice, tier) {
   for (;;) { const s = t.next(); if (s.done) return s.value; }
 }
 
+/** Each feature kind in the words a player reads (ruling 194). */
+const WORD = { lane: "road", town: "town", meadow: "field", well: "chapel", orchard: "orchard", river: "river" };
 const A = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /**
  * Why a move was played, in one plain sentence about its outcome: what it scored, the feature its steward joined, a
  * feature it shared or took by joining, or that it only found the tile a place. names: the seats' names; you: said to
- * the player whose move it is ("This finishes your lane") rather than about a bot ("It finishes its lane").
+ * the player whose move it is ("This finishes your road") rather than about a bot ("It finishes its road").
  */
 export function explain(p, m, names, you = false) {
   const text = reason(p, m, names);
@@ -110,7 +112,7 @@ function reason(p, m, names) {
   const t = q.laid.length - 1, R = regions(q), before = regions(p);
   if (mine.length) {
     const best = mine.reduce((a, e) => (e.points > a.points ? e : a)), shared = best.seats.length > 1 ? `, shared with ${best.seats.filter((x) => x !== s).map((x) => names[x]).join(" and ")}` : "";
-    return `It finishes a ${best.what} for ${A(best.points, "point")}${shared}, and its steward comes home.`;
+    return `It finishes a ${WORD[best.what]} for ${A(best.points, "point")}${shared}, and its steward comes home.`;
   }
   // a feature this tile joined with stewards of more than one seat in it, the mover's among them
   for (const [root, counts] of R.men) {
@@ -118,16 +120,16 @@ function reason(p, m, names) {
     const parts = new Set(q.men.filter(([tt, f]) => tt < t && R.find(tt * 8 + f) === root).map(([tt, f]) => before.find(tt * 8 + f)));
     if (parts.size < 2 && !(m.put >= 0 && R.find(t * 8 + m.put) === root)) continue;
     const top = Math.max(...counts), i = R.info.get(root), rivals = counts.flatMap((c, o) => (o !== s && c ? [names[o]] : [])).join(" and ");
-    return counts[s] === top && counts.filter((c) => c === top).length === 1 ? `It joins its ${i.kind} to ${rivals}'s and takes the lead in it.` : `It joins its ${i.kind} to ${rivals}'s to share it.`;
+    return counts[s] === top && counts.filter((c) => c === top).length === 1 ? `It joins its ${WORD[i.kind]} to ${rivals}'s and takes the lead in it.` : `It joins its ${WORD[i.kind]} to ${rivals}'s to share it.`;
   }
   if (m.put >= 0) {
     const i = R.info.get(R.find(t * 8 + m.put));
-    if (i.kind === "meadow") return `It sends a steward to a meadow worth ${A(worth(R, i), "point")} now, to hold it to the end.`;
-    if (i.kind === "well") return `It sends a steward to a well with ${i.tiles} of 9 tiles round it.`;
-    return `It claims a ${i.kind} of ${A(i.tiles, "tile")} with ${A(i.open, "open edge")}, worth ${A(worth(R, i, "done"), "point")} when finished.`;
+    if (i.kind === "meadow") return `It sends a steward to a field worth ${A(worth(R, i), "point")} now, to hold it to the end.`;
+    if (i.kind === "well") return `It sends a steward to a chapel with ${i.tiles} of 9 tiles round it.`;
+    return `It claims a ${WORD[i.kind]} of ${A(i.tiles, "tile")} with ${A(i.open, "open edge")}, worth ${A(worth(R, i, "done"), "point")} when finished.`;
   }
-  if (others.length) return `It finishes ${others.map((e) => `${e.seats.map((x) => names[x]).join(" and ")}'s ${e.what}`).join(" and ")}, because nothing better fitted.`;
+  if (others.length) return `It finishes ${others.map((e) => `${e.seats.map((x) => names[x]).join(" and ")}'s ${WORD[e.what]}`).join(" and ")}, because nothing better fitted.`;
   // grew one of its own features?
-  for (const [root, counts] of R.men) if (counts[s] && R.info.get(root).cells.includes(t)) return `It grows its ${R.info.get(root).kind} to ${A(R.info.get(root).tiles, "tile")}.`;
+  for (const [root, counts] of R.men) if (counts[s] && R.info.get(root).cells.includes(t)) return `It grows its ${WORD[R.info.get(root).kind]} to ${A(R.info.get(root).tiles, "tile")}.`;
   return "It keeps its stewards for a better tile and lays this one where it spoils least.";
 }

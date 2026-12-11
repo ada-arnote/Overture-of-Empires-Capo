@@ -208,20 +208,20 @@ export function explain(p, m) {
   if (p.done === 0 && p.rule.swap && m.do === "sow") return `Sow ${PLANTS[m.kind]}: by the bots' book an opening here is near even, so your rival gains little by swapping.`;
   const before = closers(p, them, true).length > 0, after = !q.over && closers(settle(q, me), them, true).length > 0;
   if (before && !after) return "This stops the ring your rival could close next.";
-  if (m.do === "stake") return `Stake your ${name(m.to)} at ${nameOf(p, m.to)}: ${exposed(p, me) > exposed(q, me) ? "a rival plant could overgrow it, and now it never can be" : "it can never be overgrown now"}.`;
+  if (m.do === "stake") return `Stake your ${name(m.to)} at ${nameOf(p, m.to)}: ${exposed(p, me) > exposed(q, me) ? "a rival bloom could capture it, and now it never can be" : "it can never be captured now"}.`;
   if (m.do === "stone") {
     const cut = linksOf(p, them).length - linksOf(q, them).length, gap = gapOf(q, them) - gapOf(p, them);
-    return `Set the Stone at ${nameOf(p, m.to)}: ${cut > 0 ? "it cuts your rival's link" : gap > 0 && p.rule.ring ? "it blocks your rival's way round the pond" : "no plant may be sown there or cross it now"}.`;
+    return `Set the Stone at ${nameOf(p, m.to)}: ${cut > 0 ? "it cuts your rival's harmony" : gap > 0 && p.rule.ring ? "it blocks your rival's way round the pond" : "no bloom may be sown there or cross it now"}.`;
   }
-  const what = m.do === "sow" ? `Sow ${PLANTS[m.kind]}` : p.owner[m.to] !== NONE ? `${name(m.from)} overgrows ${PLANTS[p.kind[m.to]]}` : `Shift ${name(m.from)}`;
+  const what = m.do === "sow" ? `Sow ${PLANTS[m.kind]}` : p.owner[m.to] !== NONE ? `${name(m.from)} captures ${PLANTS[p.kind[m.to]]}` : `Shift ${name(m.from)}`;
   const a = meterOf(p, me).parts, b = meterOf(q, me).parts, links = linksOf(q, me).length - linksOf(p, me).length;
-  if (!q.over && q.seat === me && q.free) return `${what}: it makes a new link and earns a free sow.`;
+  if (!q.over && q.seat === me && q.free) return `${what}: it makes a new harmony and earns a free sow.`;
   if (!q.over && closers(q, me, true).length) return `${what}: it leaves you one move from closing the ring.`;
-  if (p.owner[m.to] !== NONE && m.do === "shift") return `${what}: the rival loses a plant${p.rule.score === "points" ? " and you score 2" : ""}.`;
+  if (p.owner[m.to] !== NONE && m.do === "shift") return `${what}: the rival loses a bloom${p.rule.score === "points" ? " and you score 2" : ""}.`;
   if (b > a) return `${what}: your best chain then reaches ${b} of the 6 parts round the pond.`;
-  if (links > 0) return `${what}: it makes ${links === 1 ? "a new link" : `${links} new links`}.`;
+  if (links > 0) return `${what}: it makes ${links === 1 ? "a new harmony" : `${links} new harmonies`}.`;
   if (meterOf(q, them).parts < meterOf(p, them).parts || linksOf(q, them).length < linksOf(p, them).length) return `${what}: it cuts into your rival's chain.`;
-  return `${what}: it keeps your plants safe and your options open.`;
+  return `${what}: it keeps your blooms safe and your options open.`;
 }
 /** The hard bot's move for the gardener to move, and why. */
 export function hint(p, dice) {

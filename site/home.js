@@ -44,11 +44,11 @@ export const EARLY = [
   { key: "margins", name: "Envoy Ensemble", says: "Make promises, then everyone writes orders at once.",
     shots: [["margins-mid.webp", 960, 600, "Envoy Ensemble: a round board around a still water, its provinces in four colours, each with its strength."], ["margins-reveal.webp", 960, 600, "Envoy Ensemble at a reveal: everyone's orders are shown at once as arrows on the round board."]] },
   { key: "stacking", name: "Arpeggio Ascent", says: "Stack stones. Only the top stone acts.",
-    shots: [["stacking-mid.webp", 960, 600, "Arpeggio Ascent mid-game: blue and gold stones on a hex board, some stacked two high."], ["stacking-topple.webp", 960, 600, "Arpeggio Ascent: a stone moves, and the panel reads the stack it stands on from the top."]] },
-  { key: "tile", name: "Masonry Melody", says: "Lay tiles to grow lanes, towns and meadows.",
-    shots: [["tile-mid.webp", 960, 600, "Masonry Melody: square tiles laid edge to edge make lanes, towns and meadows, with outlines where the next can go."], ["tile-score.webp", 960, 600, "Masonry Melody: Azure lays a tile and its lane grows to four tiles. The score shows at the top."]] },
-  { key: "garden", name: "Floral Harmony", says: "Link plants around a pond. Close a ring to win.",
-    shots: [["garden-mid.webp", 960, 600, "Floral Harmony: plants on a hex bed around a pond, with long links between the plants of each gardener."], ["garden-link.webp", 960, 600, "Floral Harmony: Saffron shifts a clover and makes a new link. The panel shows links and pond cells."]] },
+    shots: [["stacking-mid.webp", 960, 600, "Arpeggio Ascent mid-game: blue and gold stones on a hex board, some stacked two high."], ["stacking-topple.webp", 960, 600, "Arpeggio Ascent: a stone moves, and the panel reads the tower it stands on from the top."]] },
+  { key: "tile", name: "Masonry Melody", says: "Lay tiles to grow roads, towns and fields.",
+    shots: [["tile-mid.webp", 960, 600, "Masonry Melody: square tiles laid edge to edge make roads, towns and fields, with outlines where the next can go."], ["tile-score.webp", 960, 600, "Masonry Melody: Azure lays a tile and its road grows to four tiles. The score shows at the top."]] },
+  { key: "garden", name: "Floral Harmony", says: "Set blooms in harmony around a pond. Close a ring to win.",
+    shots: [["garden-mid.webp", 960, 600, "Floral Harmony: blooms on a hex bed around a pond, with long harmonies between the blooms of each gardener."], ["garden-link.webp", 960, 600, "Floral Harmony: Saffron shifts a clover and makes a new harmony. The panel shows harmonies and pond cells."]] },
 ];
 
 export const pageOf = (key) => `${PLAY}${key}.html`;
