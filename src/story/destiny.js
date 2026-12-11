@@ -21,8 +21,12 @@ import { draw100, hash32 } from "./line.js";
 import { monthsApart } from "./relations.js";
 import { nameFor } from "./names.js";
 import { remember } from "./events.js";
+import { REACH, genreOf, keepGenre, keepReach } from "./genres.js";
+import { ROLES, castLine, keepCast, openCast } from "./destinycast.js";
 
 export const DESTINY = { armour: 2, least: 6, most: 9, step: 2 };
+// the plain thresholds of the act windows; a genre's `shape` overrides them (genres.js)
+export const BASE = { least: 6, riseFeud: 2, rivalFeud: 4, rivalShame: 2, ordealShame: 4, ordealBlows: 2, lowResolve: 2, backResolve: 3, lowMax: 24 };
 export const ACTS = [
   ["call", "The call"], ["rise", "The rise"], ["rival", "The rival"], ["ordeal", "The ordeal"], ["low", "The low point"], ["comeback", "The comeback"], ["legacy", "The legacy"],
 ];
@@ -40,11 +44,11 @@ const FALLS_FROM = new Set(["rise", "rival", "ordeal", "comeback"]);
  */
 const WINDOWS = {
   call: (c, got) => (got.resolve + got.bond >= 1 ? "a first step taken (bond or resolve gained)" : ""),
-  rise: (c) => (c.feud >= 2 ? `a rival shows itself (feud ${c.feud} of 2)` : ""),
-  rival: (c) => (c.feud >= 4 ? `the feud deepens (feud ${c.feud} of 4)` : c.shame >= 2 ? `the cost begins to tell (shame ${c.shame} of 2)` : ""),
-  ordeal: (c, got) => (c.shame >= 4 ? `the losses mount (shame ${c.shame} of 4)` : got.shame >= 2 ? `two blows in this act (shame +${got.shame})` : ""),
-  low: (c, got) => (got.resolve >= 2 ? `resolve found again (+${got.resolve} of 2 since the low point)` : ""),
-  comeback: (c, got, lines) => (got.resolve >= 3 ? `the comeback holds (+${got.resolve} of 3 resolve)` : lines.some((x) => x.met) ? "an ambition met" : lines.some((x) => x.reckon) ? "the age's reckoning" : ""),
+  rise: (c, got, l, K) => (c.feud >= K.riseFeud ? `a rival shows itself (feud ${c.feud} of ${K.riseFeud})` : ""),
+  rival: (c, got, l, K) => (c.feud >= K.rivalFeud ? `the feud deepens (feud ${c.feud} of ${K.rivalFeud})` : c.shame >= K.rivalShame ? `the cost begins to tell (shame ${c.shame} of ${K.rivalShame})` : ""),
+  ordeal: (c, got, l, K) => (c.shame >= K.ordealShame ? `the losses mount (shame ${c.shame} of ${K.ordealShame})` : got.shame >= K.ordealBlows ? `${K.ordealBlows === 1 ? "a blow" : "two blows"} in this act (shame +${got.shame})` : ""),
+  low: (c, got, l, K) => (got.resolve >= K.lowResolve ? `resolve found again (+${got.resolve} of ${K.lowResolve} since the low point)` : ""),
+  comeback: (c, got, lines, K) => (got.resolve >= K.backResolve ? `the comeback holds (+${got.resolve} of ${K.backResolve} resolve)` : lines.some((x) => x.met) ? "an ambition met" : lines.some((x) => x.reckon) ? "the age's reckoning" : ""),
   legacy: () => "",
 };
 
@@ -63,18 +67,33 @@ function firstHero(player, mode, seed, start, character) {
  * Only a new game makes one; a running game is never given one.
  */
 export function newDestiny(player, mode, seed, start, character = null, opts = {}) {
-  const armour = opts.armour ? DESTINY.armour : 0;
-  return { on: 1, armour, charges: armour, act: "call", since: start, year: year(start), c: zero(), got: zero(), hero: firstHero(player, mode, seed, start, character), heirs: 0, acts: [["call", start]] };
+  const armour = opts.armour ? DESTINY.armour : 0, genre = keepGenre(opts.genre), st = genreOf(genre).start, act = st.act || "call";
+  const c = { ...zero(), ...(st.counters || {}) };
+  return { on: 1, genre, reach: keepReach(opts.reach), armour, charges: armour, act, since: start, year: year(start), c, got: zero(), hero: firstHero(player, mode, seed, start, character), heirs: 0, acts: [[act, start]], cast: {}, lost: {} };
 }
 
-/** The words for the save's label and the setup line: "Destiny", "Destiny, with armour", or "" when off. */
-export const destinyTag = (g) => (g?.destiny?.on ? (g.destiny.armour ? "Destiny, with armour" : "Destiny") : "");
+/** The words for the save's label and the setup line: "Destiny: Epic", "Destiny: Epic, with armour", or "" when off. */
+export const destinyTag = (g) => (g?.destiny?.on ? `Destiny: ${genreOf(g.destiny.genre).name}${g.destiny.armour ? ", with armour" : ""}${g.destiny.reach && g.destiny.reach !== "story" ? `, ${g.destiny.reach} reach` : ""}` : "");
 
-/** One line for the game's sheet: the act, the protagonist and the counters. */
-export function destinyLine(g) {
+/** The mark a score or a share card carries, and the key a ranking is kept apart by (ruling 189.3): null for a plain game. */
+export const destinyMark = (g) => (g?.destiny?.on ? { destiny: true, genre: g.destiny.genre, armour: !!g.destiny.armour, reach: g.destiny.reach || "story", ended: g.destiny.ended || "", act: g.destiny.act, tag: destinyTag(g) } : null);
+export const rankKey = (g) => (g?.destiny?.on ? `destiny:${g.destiny.genre}` : "plain");
+
+/** One line for the game's sheet: the act, the protagonist, the cast and the counters. */
+export function destinyLine(g, geo = null) {
   const d = g?.destiny;
   if (!d?.on) return "";
-  return `${actName(d.act)}. ${d.hero.name}${d.hero.gen > 1 ? ` (heir ${d.hero.gen - 1})` : ""}, aged ${year(g.date) - d.hero.born}. Bond ${d.c.bond}, feud ${d.c.feud}, shame ${d.c.shame}, resolve ${d.c.resolve}.${d.armour ? ` Armour: ${d.charges} of ${d.armour} charges left.` : ""}`;
+  return `${genreOf(d.genre).name}. ${actName(d.act)}${d.ended ? " (the arc has ended in " + d.ended + ")" : ""}. ${d.hero.name}${d.hero.gen > 1 ? ` (heir ${d.hero.gen - 1})` : ""}, aged ${year(g.date) - d.hero.born}. Cast: ${castLine(d, geo)}. Bond ${d.c.bond}, feud ${d.c.feud}, shame ${d.c.shame}, resolve ${d.c.resolve}.${d.armour ? ` Armour: ${d.charges} of ${d.armour} charges left.` : ""} Reach: ${REACH[d.reach || "story"]}.`;
+}
+
+/**
+ * The arc as a plain record for Coda (ruling 172; ruling 189.7): only data the rules wrote. The cast also stands in
+ * g.people as named roles, so the record checks of recordcheck.js see them.
+ */
+export function storyRecord(g) {
+  const d = g?.destiny;
+  if (!d?.on) return null;
+  return { kind: "destiny", genre: d.genre, reach: d.reach || "story", act: d.act, since: d.since, ended: d.ended || "", hero: { ...d.hero }, counters: { ...d.c }, cast: Object.fromEntries(ROLES.filter((r) => d.cast[r]).map((r) => [r, { ...d.cast[r] }])), lost: { ...d.lost }, acts: d.acts.map((a) => [...a]), armour: { max: d.armour, left: d.charges } };
 }
 
 // ---- the counters: fixed tests on the turn's receipt ----
@@ -198,30 +217,109 @@ export function settleDestiny(g, lines, to, geo) {
   }
   if (said.length) out.push({ ok: true, country: me, text: `Destiny: ${said.join(", ")}; now bond ${d.c.bond}, feud ${d.c.feud}, shame ${d.c.shame}, resolve ${d.c.resolve}`, destiny: { counters: { ...d.c } }, parts });
   // the clock: a failure sends the arc to the low point; otherwise the act's window, after its least months
-  const all = [...lines, ...out], fail = failureOf(lines, me) || (d.blow ? "a fatal blow turned aside" : "");
+  const all = [...lines, ...out], fail = failureOf(lines, me) || (d.blow ? "a fatal blow turned aside" : ""), G = genreOf(d.genre), K = { ...BASE, ...G.shape };
   delete d.blow;
+  out.push(...keepCast(g, geo, to));
+  if (d.ended) return out;
   const months = monthsApart(d.since, to);
   let next = "", why = "";
   if (fail && FALLS_FROM.has(d.act)) { next = "low"; why = fail; }
-  else if (months >= DESTINY.least) { why = WINDOWS[d.act](d.c, d.got, all); if (why) next = ACT_IDS[ACT_IDS.indexOf(d.act) + 1]; }
+  else if (d.act === "low" && G.final) {
+    // the Tragedy: the fall is not undone. After a year in it, the arc is over; the game goes on, without a comeback
+    if (months >= 12) { d.ended = "downfall"; out.push({ ok: true, country: me, text: `Destiny: the arc of ${d.hero.name} ends in downfall; the story plays on, and no comeback comes`, destiny: { ended: "downfall" }, parts: [["months at the low point", Math.round(months)], ["a final fall (the Tragedy only)", 1]] }); return out; }
+  } else if (months >= K.least) {
+    why = G.alt[d.act]?.(d.c, d.got, all, K) || WINDOWS[d.act](d.c, d.got, all, K);
+    // every genre but the Tragedy keeps a comeback window: a low point cannot last past K.lowMax months
+    if (!why && d.act === "low" && K.lowMax && months >= K.lowMax) why = `the long road back opens (${Math.round(months)} months at the low point)`;
+    if (why) next = ACT_IDS[ACT_IDS.indexOf(d.act) + 1];
+  }
   if (next) {
     const was = d.act;
     Object.assign(d, { act: next, since: to, got: zero(), acts: [...d.acts, [next, to]].slice(-24) });
-    out.push({ ok: true, country: me, text: `Destiny: a new act opens for ${d.hero.name}, ${actName(next).toLowerCase()} (${why}), after ${actName(was).toLowerCase()}`, destiny: { act: next, from: was }, parts: [["months in the act before", Math.round(months)], ["least months", DESTINY.least], ...COUNTERS.map((k) => [k, d.c[k]])] });
+    out.push({ ok: true, country: me, text: `Destiny: a new act opens for ${d.hero.name}, ${actName(next).toLowerCase()} (${why}), after ${actName(was).toLowerCase()}`, destiny: { act: next, from: was }, parts: [["months in the act before", Math.round(months)], ["least months", K.least], ...COUNTERS.map((k) => [k, d.c[k]])] });
+    out.push(...openCast(g, geo, next, to));
   }
   return out;
+}
+
+/**
+ * A card's own counter moves (events.js apply, fx.dest): {bond: 1, shame: 1}, each a step, 0 to 9, on the receipt.
+ * Returns the words for the line. At most DESTINY.step a counter, as the turn's tests are.
+ */
+export function cardCounters(g, dest) {
+  const d = g.destiny;
+  if (!d?.on || !dest) return [];
+  const said = [];
+  for (const k of COUNTERS) {
+    const n = Math.max(-DESTINY.step, Math.min(DESTINY.step, dest[k] || 0)), to = Math.max(0, Math.min(DESTINY.most, d.c[k] + n));
+    if (!n || to === d.c[k]) continue;
+    if (n > 0) d.got[k] += to - d.c[k];
+    said.push(`${k} ${to > d.c[k] ? "+" : "-"}${Math.abs(to - d.c[k])}`);
+    d.c[k] = to;
+  }
+  return said.length ? [`Destiny: ${said.join(", ")}`] : [];
+}
+
+/** The chance in 100 that a month's draw is a Destiny card (events.js drawCard): the genre's, for the act; half after a hard card; none once the arc has ended. */
+export function destinyLean(g, afterHard = false) {
+  const d = g.destiny;
+  if (!d?.on || d.ended) return 0;
+  const n = genreOf(d.genre).lean[ACT_IDS.indexOf(d.act)] || 0;
+  return afterHard ? Math.floor(n / 2) : n;
+}
+
+/** The facts a Destiny card's condition reads (events.js factsFor): none for a plain game. */
+export function destinyFacts(g) {
+  const d = g.destiny;
+  if (!d?.on) return {};
+  return { dact: d.act, dgenre: d.genre, dbond: d.c.bond, dfeud: d.c.feud, dshame: d.c.shame, dresolve: d.c.resolve, dlostMentor: !!d.lost.mentor, dlostRival: !!d.lost.rival, dended: !!d.ended, dheirs: d.heirs, dcharges: d.charges };
+}
+
+// ---- table reach (ruling 189.6): how far Destiny goes into a battle, chosen at setup ----
+const ACT_PRESS = { rival: -5, ordeal: -5, comeback: 5 };
+/**
+ * "Full" reach: the act sets a condition on the player's attack (worldrules.js attackPlan), a part of the sum:
+ * the rival's act and the ordeal are harder (-5), the comeback is easier (+5). Shown in the attack's parts on the
+ * receipt, never hidden. Returns [label, n] or null.
+ */
+export function battlePart(g, c) {
+  const d = g.destiny;
+  if (!d?.on || d.reach !== "full" || c !== g.player || g.mode === "citizen" || d.ended) return null;
+  const n = ACT_PRESS[d.act];
+  return n ? [`Destiny: ${actName(d.act).toLowerCase()}`, n] : null;
+}
+/**
+ * "Light" or "full" reach: a thrown-back attack of the player's may spend an armour charge. The push is not thrown
+ * back: it takes the province as a costly win (the army is spent for the turn), shame +1, and the line says so.
+ * Returns the words for the receipt, or "" when nothing is spent.
+ */
+export function battleArmour(g, c, beat) {
+  const d = g.destiny;
+  if (!d?.on || d.reach === "story" || c !== g.player || g.mode === "citizen" || beat.band !== "failed" || d.charges <= 0) return "";
+  d.charges -= 1;
+  d.c.shame = Math.min(DESTINY.most, d.c.shame + 1); d.got.shame += 1;
+  beat.band = "costly"; beat.armoured = 1;
+  return `; Destiny's armour is spent in the battle, so the push holds as a costly win (shame +1; ${d.charges} of ${d.armour} charge${d.armour === 1 ? "" : "s"} left)`;
 }
 
 /** The block from a save, checked: a game that had none gets none (Destiny is never switched on in a running game). */
 export function keepDestiny(v, date = "") {
   if (!v || typeof v !== "object" || !v.on) return undefined;
-  const DATE = /^\d{4}-\d{2}-\d{2}$/, int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+  const DATE = /^\d{4}-\d{2}-\d{2}$/, int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi, str = (t, n) => String(t ?? "").slice(0, n);
   const counts = (o) => Object.fromEntries(COUNTERS.map((k) => [k, int(o?.[k], 0, 999) ? o[k] : 0]));
   const c = counts(v.c), h = v.hero || {}, armour = v.armour === DESTINY.armour ? DESTINY.armour : 0;
+  const cast = {};
+  for (const r of ROLES) {
+    const w = v.cast?.[r];
+    if (!w || typeof w !== "object") continue;
+    cast[r] = r === "rival" ? { code: str(w.code, 12), figure: str(w.figure, 80), since: DATE.test(w.since || "") ? w.since : date } : { seat: str(w.seat, 40), name: str(w.name, 80), since: DATE.test(w.since || "") ? w.since : date };
+  }
+  const lost = Object.fromEntries(ROLES.filter((r) => DATE.test(v.lost?.[r] || "")).map((r) => [r, v.lost[r]]));
   return {
-    on: 1, armour, charges: armour && int(v.charges, 0, armour) ? v.charges : 0, act: ACT_IDS.includes(v.act) ? v.act : "call", since: DATE.test(v.since || "") ? v.since : date, year: int(v.year, -9999, 99999) ? v.year : 0,
+    on: 1, genre: keepGenre(v.genre), reach: keepReach(v.reach), ...(v.ended === "downfall" ? { ended: "downfall" } : {}),
+    armour, charges: armour && int(v.charges, 0, armour) ? v.charges : 0, act: ACT_IDS.includes(v.act) ? v.act : "call", since: DATE.test(v.since || "") ? v.since : date, year: int(v.year, -9999, 99999) ? v.year : 0,
     c: Object.fromEntries(COUNTERS.map((k) => [k, Math.min(DESTINY.most, c[k])])), got: counts(v.got),
     hero: { name: String(h.name || "").slice(0, 80), born: int(h.born, -99999, 99999) ? h.born : 0, gen: int(h.gen, 1, 999) ? h.gen : 1 }, heirs: int(v.heirs, 0, 999) ? v.heirs : 0,
-    acts: (Array.isArray(v.acts) ? v.acts : []).filter((a) => Array.isArray(a) && ACT_IDS.includes(a[0]) && DATE.test(a[1] || "")).slice(-24).map(([k, d]) => [k, d]),
+    acts: (Array.isArray(v.acts) ? v.acts : []).filter((a) => Array.isArray(a) && ACT_IDS.includes(a[0]) && DATE.test(a[1] || "")).slice(-24).map(([k, d]) => [k, d]), cast, lost,
   };
 }

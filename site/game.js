@@ -93,7 +93,8 @@ import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, re
 // growth hook (capo-improve.md 1.3 to 1.5, phase 3, lane F): works, forts and Build on the province card, the country card, the rank and
 // the age on the band, the reckoning at the age's end, and the age's length and the fall switch (site/capogrow.js, site/court.js)
 // destiny hook (ruling 186, hero-mode.md H1): the setup switch, the save label and the arc on the Game sheet
-import { DESTINY, destinyLine, destinyTag } from "../src/story/destiny.js";
+import { DESTINY, destinyLine, destinyTag, rankKey } from "../src/story/destiny.js";
+import { GENRES, GENRE_IDS, REACH, REACHES } from "../src/story/genres.js"; // Destiny, stage H2: the genre and the table reach, chosen with it
 import { AGE_CHOICES, FIELDS as GROWN, ageNow, ageOf, ageReckoning, buildOrder, fallOn, provinceGrowth, r14, rankChip, setAge, setFall, yearFrom, WORDS as GROW } from "./capogrow.js";
 import { countryPart, pactBox, relationPart } from "./court.js";
 // story rules 14, wired (p115): growth set up at Begin and on opening (state.js startGrowth, with the age and the fall from
@@ -836,7 +837,7 @@ function beginNow() {
     owners: own ? Object.fromEntries([...o.provinces].map((id) => [id, code])) : {},
     custom: own ? { code, name: o.name.trim(), colour: o.colour, history: o.history.trim() } : null,
     character,
-    ...(draft.destiny ? { destiny: { armour: !!draft.armour } } : {}), // destiny hook: chosen here, once
+    ...(draft.destiny ? { destiny: { armour: !!draft.armour, genre: draft.genre || "epic", reach: draft.reach || "story" } } : {}), // destiny hook: chosen here, once
   });
   startGrowth(state, geo(), { scenario: s, ...growthOptions({ age: draft.age, fall: draft.fall }) }); // story rules 14: works, ledgers, tempers, and the age and the fall chosen at the start, before the first restore point
   markTurn(state); // branches hook: the first restore point
@@ -1568,7 +1569,7 @@ function gameSheet(box) {
   saves.append(button(past.length ? `Take back ${past[past.length - 1].why}` : "Take back the last turn", () => { if (!past.length) return toast("Nothing to take back."); state = restore(past.pop()); save(); topBar(); open("game"); map.refresh(); }),
     button("Save to a file", () => { note("saved"); return saveTo("story", SAVE_NAMES.story(state), state, toast); }), // session log hook
     opener = button("Open a file", () => pickSave({ kind: "story", label: (e) => storySaveWords(e.name, world.countries), show: (v) => savesDialog("Open a saved game", v, opener), open: (raw) => take(raw, "That save is not a Capo game."), elsewhere: () => file.click() })), // take() asks before it replaces this game
-    button("Share this story", () => { sharing = { type: "story", game: "capo", data: storyOf(state), title: `${state.custom?.name || name(state.player)}, ${fmtDate(state.date)}`, about: "", from: shelfFrom(), what: "this story, as far as it has gone (your chats with the AI and the counsel you asked for are left out)" }; open("shelf"); }), // shelf hook
+    button("Share this story", () => { sharing = { type: "story", game: "capo", data: storyOf(state), title: `${state.destiny ? `${destinyTag(state)}: ` : ""}${state.custom?.name || name(state.player)}, ${fmtDate(state.date)}`, about: state.destiny ? `A ${destinyTag(state)} game, ranked apart from plain games.` : "", from: shelfFrom(), what: "this story, as far as it has gone (your chats with the AI and the counsel you asked for are left out)" }; open("shelf"); }), // shelf hook
     button("New game", () => sure("Leave this game for the first screen? It stays kept until another game begins, and you are asked before that.", "Leave", () => { open(null); $("top").hidden = true; $("dock").hidden = true; motion?.stop(); state = null; draft = null; enter().then(() => { map.refresh(); startScreen(); }); })));
   const sTitle = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 60, placeholder: `Title, for example: ${example("title", "The Andean War of 2027")}` });
   const sBlurb = Object.assign(el("input", undefined, "plain"), { type: "text", maxLength: 200, placeholder: "One line on what it is" });
@@ -1722,13 +1723,25 @@ function ageFields(on, inGame = false) {
 function destinyFields(on) {
   const d = Object.assign(el("input"), { type: "checkbox", id: "destiny-begin", checked: !!on.destiny });
   const a = Object.assign(el("input"), { type: "checkbox", id: "destiny-armour", checked: !!on.armour, disabled: !on.destiny });
-  d.onchange = () => { on.destiny = d.checked; if (!d.checked) on.armour = false; a.disabled = !d.checked; a.checked = !!on.armour; };
+  // stage H2: the genre (ten presets) and the table reach (story only / light / full), each chosen once with Destiny
+  on.genre ||= "epic"; on.reach ||= "story";
+  const pick = (id, label, items, key, words) => {
+    const sel = Object.assign(el("select"), { id, disabled: !on.destiny }), l = el("label", ` ${label} `), tip = el("p", words(on[key]), "note");
+    for (const [k, w] of items) sel.append(Object.assign(el("option", w), { value: k, selected: k === on[key] }));
+    sel.onchange = () => { on[key] = sel.value; tip.textContent = words(on[key]); };
+    l.htmlFor = id; l.append(sel);
+    const row = el("div", undefined, "row"); row.append(l);
+    return [row, tip, sel];
+  };
+  const [gRow, gTip, gSel] = pick("destiny-genre", "Genre", GENRE_IDS.map((k) => [k, GENRES[k].name]), "genre", (k) => GENRES[k].blurb);
+  const [rRow, rTip, rSel] = pick("destiny-reach", "Table reach", REACHES.map((k) => [k, REACH[k].split(":")[0]]), "reach", (k) => REACH[k]);
+  d.onchange = () => { on.destiny = d.checked; if (!d.checked) on.armour = false; a.disabled = !d.checked; a.checked = !!on.armour; gSel.disabled = rSel.disabled = !d.checked; };
   a.onchange = () => { on.armour = a.checked; };
   const dl = el("label", " Destiny: the story keeps an arc for you"), al = el("label", ` Armour: ${DESTINY.armour} charges, each turning a fatal blow into a costly setback`);
   dl.htmlFor = d.id; al.htmlFor = a.id; dl.prepend(d); al.prepend(a);
   const r1 = el("div", undefined, "row"), r2 = el("div", undefined, "row");
   r1.append(dl); r2.append(al);
-  return [r1, r2, el("p", `A story style, not a difficulty. The rules keep an arc of seven acts (the call, the rise, the rival, the ordeal, the low point, the comeback, the legacy) and four counters (bond, feud, shame, resolve), all on the receipt. ${on.mode === "nation" || !on.mode ? "The protagonist is the leader seat; when the leader dies, the arc passes to the heir." : "The protagonist is you; when you die, the arc passes to your heir."} Chosen once, shown on the save, never changed mid-game.`, "note")];
+  return [r1, gRow, gTip, r2, rRow, rTip, el("p", `A story style, not a difficulty. The rules keep an arc of seven acts (the call, the rise, the rival, the ordeal, the low point, the comeback, the legacy) and four counters (bond, feud, shame, resolve), all on the receipt. ${on.mode === "nation" || !on.mode ? "The protagonist is the leader seat; when the leader dies, the arc passes to the heir." : "The protagonist is you; when you die, the arc passes to your heir."} Chosen once, shown on the save, never changed mid-game.`, "note")];
 }
 /** The reckoning at the end of an age (mock-up: the standing table, the ambition's grade, and play on). Opened once by the turn that crosses it. */
 function ageSheet() {
@@ -1745,6 +1758,7 @@ function ageSheet() {
   // lane C's words (buildwords.js reckoning and standingLine) in the game's era; the table keeps its numbers
   d.append(el("p", e.words.head, "eyebrow"), el("h2", `${me}, ${e.from.slice(0, 4)} to ${e.to.slice(0, 4)}`), el("p", e.words.text, "tale"),
     ...(e.rows.length ? [el("h3", "The standing among nations"), table] : []), ...(e.standing ? [el("p", e.standing, "note")] : []),
+    ...(state.destiny ? [el("p", `Ranked with ${destinyTag(state)} games (${rankKey(state)}), apart from plain games and other genres.`, "note")] : []), // Destiny: ranked apart (ruling 189.3)
     el("h3", "Your ambition"), amb.children.length ? amb : el("p", "No ambition was held in this age.", "note"), row);
   document.body.append(d); d.showModal();
   const h = d.querySelector("h2"); h.tabIndex = -1; h.focus({ preventScroll: true });

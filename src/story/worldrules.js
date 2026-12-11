@@ -25,6 +25,7 @@ export { MIGHT, mightOf, monthKey, monthsIn, plusMonths } from "./war.js";
 import { clauseMove } from "./pacts.js";
 // story rules 12 (ruling 181): allies who answer a call, and one clock for the rivals
 import { answerCall, callAnswer, callable, comeWords, joined, mayCall, startOwner, whoWouldCome } from "./allies.js";
+import { battleArmour, battlePart } from "./destiny.js"; // Destiny, table reach (ruling 189.6)
 
 export const VERBS = {
   WAR: "declare war on a country (target: its country code)",
@@ -478,6 +479,7 @@ export function attackPlan(g, geo, c, id, order = {}, most = Infinity, weigh = n
     way === "sea" ? ["by open sea", -10] : way === "strait" ? ["across a narrow sea", -5] : ["", 0],
     counsel ? [`${counsel.member.name}'s counsel`, counsel.nudge] : ["", 0],
     weight,
+    ...(battlePart(g, c) ? [battlePart(g, c)] : []), // Destiny, full reach (ruling 189.6): the act's pressure, shown among the parts
     // story rules 14: -5 a level of forts, counted here only (never in fronts.js), and after the ceiling of 75, so a fort
     // always lowers the chance shown (owner, "forts after the ceiling")
     [...fortPart(g.dev?.[id]?.forts), AFTER],
@@ -515,9 +517,10 @@ function attack(g, m, geo, { attacks, spent, from = g.date, to = stopOf(g.date, 
   // the push is made on the front's next free day, and counted by its calendar month
   const slot = nextPush(g, c, o) > from ? nextPush(g, c, o) : from;
   attacks[key] = (attacks[key] || 0) + a.cost;
-  const beat = check(g.seed, { ...a.plan, turn: monthKey(g, slot) }), won = beat.band !== "failed", mine = c === g.player && g.mode !== "citizen";
+  // Destiny, light or full reach: a thrown-back push of the player's may spend an armour charge, said on the receipt
+  const mine = c === g.player && g.mode !== "citizen", beat = { ...check(g.seed, { ...a.plan, turn: monthKey(g, slot) }) }, armoured = mine ? battleArmour(g, c, beat) : "", won = beat.band !== "failed";
   if (a.counsel) record(a.counsel, won);
-  const from_ = a.way === "sea" ? " from the sea" : a.way === "strait" ? " across the strait" : "", how = `(${checkLine(beat, "might")})${a.note}`;
+  const from_ = a.way === "sea" ? " from the sea" : a.way === "strait" ? " across the strait" : "", how = `(${checkLine(beat, "might")})${a.note}${armoured}`;
   // story rules 15 (ruling 185): a push its weight alone would not make says its reason first: "presses with a reason (it claims Brest): attacks ..."
   const lead = m.reason && m.push ? `presses with a reason (${m.reason}): ` : "";
   const also = [];
