@@ -18,6 +18,7 @@ const c = (slot, shade = 128) => [S[slot], shade, 0], UP = Math.PI / 2;
 /** The slab's top: everything on a tile stands on it. */
 export const TOP = 0.08;
 
+const HALF = [[0.25, 0.14], [0.75, 0.14], [0.86, 0.25], [0.86, 0.75], [0.75, 0.86], [0.25, 0.86], [0.14, 0.75], [0.14, 0.25]];
 const MID = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]], CORNER = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const bend = ([a, b]) => ((a - b + 4) % 2 === 0 ? [0.5, 0.5] : mix([0.5, 0.5], CORNER[(a + 1) % 4 === b ? b : a], 0.4));
@@ -41,10 +42,16 @@ function townOutline(edges) {
 /** Where a feature's piece stands on the tile, unturned, from 0 to 1 (the flat board's rule). */
 function anchor(K, f) {
   const F = K.feats[f];
-  if (F.kind === "well" || F.kind === "orchard") return [0.5, 0.5];
+  if (F.kind === "well") return [0.5, 0.5];
+  if (F.kind === "orchard") { const m = K.feats.find((M) => M.kind === "meadow"); return m ? meadowSpot(m, 0.1) : [0.5, 0.5]; } // in the tile's meadow, off the middle where a lane or town runs through it
   if (F.kind === "town") { const r = run(F.edges); if (!r || r[1] >= 3) return [0.5, 0.5]; return r[1] === 1 ? mix(MID[r[0]], [0.5, 0.5], 0.28) : mix(CORNER[(r[0] + 1) % 4], [0.5, 0.5], 0.42); }
   if (F.kind === "lane" || F.kind === "river") { if (F.edges.length === 1) return mix(MID[F.edges[0]], [0.5, 0.5], 0.42); const [a, b] = F.edges.map((e) => MID[e]), m = bend(F.edges); return [0.25 * a[0] + 0.5 * m[0] + 0.25 * b[0], 0.25 * a[1] + 0.5 * m[1] + 0.25 * b[1]]; }
   return null;
+}
+/** Where a meadow's piece lies: the middle of its halves, kept off the middle of the tile (nearer than `near` and it takes its first half's point). */
+function meadowSpot(F, near) {
+  const pts = F.halves.map((h) => HALF[h]), avg = [pts.reduce((n, q) => n + q[0], 0) / pts.length, pts.reduce((n, q) => n + q[1], 0) / pts.length], apart = pts.length === 2 && Math.abs(F.halves[0] - F.halves[1]) > 1 && Math.abs(F.halves[0] - F.halves[1]) < 7;
+  return Math.abs(avg[0] - 0.5) + Math.abs(avg[1] - 0.5) < near || apart ? pts[0] : avg;
 }
 /** A strip along a line of points, w wide, raised from z0 to z1. */
 function strip(o, line, w, z0, z1, col) {
@@ -63,6 +70,13 @@ function house(o, x, y, s = 1, turn = 0) {
   gable(p, 0.068, 0.058, 0.07, 0.06, c("roof"));
   return move(o, p, x, y, TOP + 0.04, s, turn);
 }
+/** A fruit tree for an orchard: a round crown on a short trunk, with a few red fruit. */
+function fruitTree(o, x, y, s = 1) {
+  const p = lathe([], [[0.02, 0], [0.018, 0.05]], 5, c("trunk"), 0, true);
+  lathe(p, [[0.03, 0.05], [0.07, 0.085], [0.08, 0.13], [0.06, 0.18], [0.02, 0.205], [0, 0.21]], 9, c("grass", 150), 0, true, 0.2);
+  for (const [fx, fy, fz] of [[0.06, 0.02, 0.12], [-0.05, 0.05, 0.15], [0.01, -0.07, 0.11]]) box(p, fx - 0.012, fy - 0.012, fz, fx + 0.012, fy + 0.012, fz + 0.024, c("roof"));
+  return move(o, p, x, y, TOP, s);
+}
 const tree = (o, x, y, s = 1) => { const p = lathe([], [[0.018, 0], [0.016, 0.05]], 5, c("trunk"), 0, true); lathe(p, [[0.07, 0.04], [0.05, 0.1], [0, 0.2]], 7, c("pine"), 0, true, 0.3); return move(o, p, x, y, TOP, s); };
 
 /** One tile kind's model. */
@@ -72,6 +86,13 @@ function tileModel(K, k) {
   box(o, -0.47, -0.47, -0.02, 0.47, 0.47, 0.002, c("earth")); // the underside, a little in from the edge
   // grass tufts, the same on every tile of a kind
   for (let i = 0; i < 6; i++) { const a = ((k * 7 + i * 13) % 17) / 17, b = ((k * 5 + i * 11) % 19) / 19; box(o, -0.4 + a * 0.8, -0.4 + b * 0.8, TOP - 0.002, -0.37 + a * 0.8, -0.39 + b * 0.8, TOP + 0.01, c("grass")); }
+  for (const F of K.feats) { // the river lies in a channel a little lower than the lanes, so a lane across it reads as a bridge
+    if (F.kind !== "river") continue;
+    const line = F.edges.length === 2 ? curve(MID[F.edges[0]], bend(F.edges), MID[F.edges[1]], 12) : [MID[F.edges[0]], [0.5, 0.5]], pts = line.map(at);
+    strip(o, pts, 0.24, TOP - 0.004, TOP + 0.004, c("stone"));
+    strip(o, pts, 0.19, TOP - 0.004, TOP + 0.008, c("water"));
+    if (F.edges.length === 1) { const pool = /pond/i.test(K.name) ? 0.22 : 0.13; lathe(o, [[pool + 0.025, TOP - 0.004], [pool + 0.025, TOP + 0.004], [0, TOP + 0.004]], 16, c("stone")); lathe(o, [[pool, TOP + 0.004], [pool, TOP + 0.009], [0, TOP + 0.009]], 16, c("water")); }
+  }
   for (const F of K.feats) {
     if (F.kind !== "lane") continue;
     const line = F.edges.length === 2 ? curve(MID[F.edges[0]], bend(F.edges), MID[F.edges[1]], 12) : [MID[F.edges[0]], F.gate >= 0 ? mix([0.5, 0.5], MID[K.feats[F.gate].edges[0]], 0.5) : [0.5, 0.5]];
@@ -100,6 +121,11 @@ function tileModel(K, k) {
     lathe(o, [[0.11, TOP], [0.11, TOP + 0.06], [0.08, TOP + 0.06], [0.08, TOP + 0.03], [0, TOP + 0.03]], 12, c("stone"));
     lathe(o, [[0.078, TOP + 0.031], [0, TOP + 0.031]], 12, c("water"));
   }
+  K.feats.forEach((F, f) => {
+    if (F.kind !== "orchard") return;
+    const [ax, ay] = at(anchor(K, f));
+    fruitTree(o, ax, ay - 0.07, 1.05); fruitTree(o, ax - 0.085, ay + 0.05, 1); fruitTree(o, ax + 0.085, ay + 0.05, 0.95);
+  });
   // trees in meadow corners: where both halves either side of a corner are meadow
   const meadowHalf = (h) => { const port = (h >> 1) * 3 + (h & 1 ? 2 : 0), f = K.port[port]; return f >= 0 && K.feats[f].kind === "meadow"; };
   [[7, 0, [0.14, 0.14]], [1, 2, [0.86, 0.14]], [3, 4, [0.86, 0.86]], [5, 6, [0.14, 0.86]]].forEach(([a, b, p], i) => {
@@ -114,6 +140,15 @@ function steward() {
   lathe(o, [[0.085, 0], [0.09, 0.012], [0.08, 0.024], [0, 0.024]], 12, c("stone"), 2);
   lathe(o, [[0.075, 0.024], [0.07, 0.04], [0.045, 0.07], [0.03, 0.16], [0.045, 0.18], [0.03, 0.19]], 12, c("plaster"), 1);
   lathe(o, [[0.03, 0.19], [0.05, 0.21], [0.055, 0.24], [0.045, 0.27], [0, 0.285]], 10, c("plaster"), 1);
+  return o;
+}
+/** A keeper: a pewter ring, a robed body in the owner's colour that flares to the ground, and a tall hat, so it is never taken for a steward. About 0.34 high. */
+function keeper() {
+  const o = [];
+  lathe(o, [[0.1, 0], [0.105, 0.012], [0.095, 0.024], [0, 0.024]], 12, c("stone"), 2);
+  lathe(o, [[0.085, 0.024], [0.07, 0.07], [0.045, 0.15], [0.032, 0.2]], 12, c("plaster"), 1);
+  lathe(o, [[0.032, 0.2], [0.05, 0.215], [0.045, 0.245], [0, 0.255]], 10, c("plaster"), 1);
+  lathe(o, [[0.06, 0.245], [0.04, 0.255], [0.02, 0.33], [0, 0.34]], 10, c("dark"));
   return o;
 }
 /** A thin frame round a cell, lying on the table: where a tile may go. */
@@ -132,6 +167,7 @@ export function tileModels(kinds) {
   kinds.forEach((K, k) => { out[`tile${k}`] = bake(tileModel(K, k)); });
   const man = steward();
   out.steward = bake(man);
+  out.keeper = bake(keeper());
   out.lying = bake(move([], man, 0, -0.14, 0.088, 1, 0, -UP));
   out.frame = bake(frame());
   out.mark = bake(frame(0.025));
@@ -147,7 +183,7 @@ export function tileModels(kinds) {
 /** The lanes (as lines) and towns (as outlines) of a kind, unturned, from 0 to 1: what the meadows overlay keeps clear of. */
 export function shapesOf(K) {
   return {
-    lanes: K.feats.filter((F) => F.kind === "lane").map((F) => (F.edges.length === 2 ? curve(MID[F.edges[0]], bend(F.edges), MID[F.edges[1]], 8) : [MID[F.edges[0]], F.gate >= 0 ? mix([0.5, 0.5], MID[K.feats[F.gate].edges[0]], 0.5) : [0.5, 0.5]])),
+    lanes: K.feats.filter((F) => F.kind === "lane" || F.kind === "river").map((F) => (F.edges.length === 2 ? curve(MID[F.edges[0]], bend(F.edges), MID[F.edges[1]], 8) : [MID[F.edges[0]], F.gate >= 0 ? mix([0.5, 0.5], MID[K.feats[F.gate].edges[0]], 0.5) : [0.5, 0.5]])),
     towns: K.feats.filter((F) => F.kind === "town").map((F) => townOutline(F.edges)),
   };
 }
@@ -156,9 +192,7 @@ export function spotOf(K, f, r) {
   const F = K.feats[f];
   let p = anchor(K, f);
   if (!p) { // a meadow: the middle of its halves, kept off the middle of the tile
-    const HALF = [[0.25, 0.14], [0.75, 0.14], [0.86, 0.25], [0.86, 0.75], [0.75, 0.86], [0.25, 0.86], [0.14, 0.75], [0.14, 0.25]], pts = F.halves.map((h) => HALF[h]);
-    const avg = [pts.reduce((n, q) => n + q[0], 0) / pts.length, pts.reduce((n, q) => n + q[1], 0) / pts.length], apart = pts.length === 2 && Math.abs(F.halves[0] - F.halves[1]) > 1 && Math.abs(F.halves[0] - F.halves[1]) < 7;
-    p = Math.abs(avg[0] - 0.5) + Math.abs(avg[1] - 0.5) < 0.2 || apart ? pts[0] : avg;
+    p = meadowSpot(F, 0.2);
   }
   let [x, y] = p;
   for (let i = 0; i < r; i++) [x, y] = [1 - y, x];
