@@ -458,7 +458,7 @@ test("nothing personal is kept: no address, no seat key, no password, and a noti
   assert.ok(!JSON.stringify([...w.env.ROOMS.holders.get(r.code).storage.map]).includes(k.sub.endpoint));
 });
 
-test("a real game: Brass and Banners by turn, the host moving for a bot, checked move by move, and a woken room replays it", async () => {
+test("a real game: Concerto of Conquest by turn, the host moving for a bot, checked move by move, and a woken room replays it", async () => {
   const w = world();
   const made = await w.ask("POST", "/rooms", { game: "banners", version: banners.version, options: { seats: 2 }, roles: ["host", "easy"], mode: "turns" });
   assert.equal(made.status, 201, JSON.stringify(made.body));
@@ -482,7 +482,7 @@ test("a real game: Brass and Banners by turn, the host moving for a bot, checked
   const quick = await wake();
   await store.delete("head");
   const slow = await wake();
-  console.log(`# woke with ${m.list.length} moves of Brass and Banners: ${quick.toFixed(1)} ms from the kept table, ${slow.toFixed(1)} ms replaying every move`);
+  console.log(`# woke with ${m.list.length} moves of Concerto of Conquest: ${quick.toFixed(1)} ms from the kept table, ${slow.toFixed(1)} ms replaying every move`);
 });
 
 test("the pages' side: no worker address, nothing at all; with one, rooms, sockets and saves through the worker", async () => {

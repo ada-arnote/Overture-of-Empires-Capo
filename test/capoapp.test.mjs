@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Capo and Grain and Glass in the app (p21): what the pages promise, checked where Node can check it. The pages
+// Capo and Pastorale of Plenty in the app (p21): what the pages promise, checked where Node can check it. The pages
 // themselves need a browser; these read the rules they rest on and the page code that keeps each promise.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -24,7 +24,7 @@ function atSpoilage() {
   throw new Error("no spoilage found");
 }
 
-test("Grain and Glass: every good to lose, chosen at once and played one move each in order, ends the seat's spoilage", () => {
+test("Pastorale of Plenty: every good to lose, chosen at once and played one move each in order, ends the seat's spoilage", () => {
   const m = atSpoilage(), p = m.position, need = p.spoil[0], hand = [...p.hands[0]];
   // the page's choice: as many as it can from each good in turn, up to the number owed
   let left = need;
@@ -40,7 +40,7 @@ test("Grain and Glass: every good to lose, chosen at once and played one move ea
   assert.ok(m.position.phase !== "spoil" || m.position.seat !== 0);
 });
 
-test("Grain and Glass: the title page's points to win come from the rules", () => {
+test("Pastorale of Plenty: the title page's points to win come from the rules", () => {
   const goal = (style) => createMatch(glass, { options: { style } }).position.rule.goal;
   assert.equal(goal("classic"), 10);
   assert.equal(goal("ours"), 14);

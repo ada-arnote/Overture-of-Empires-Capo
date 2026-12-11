@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The stacking game's stones for the lit table, made in code with the kit (our own work). Every stone sits on a pewter base
+// Arpeggio Ascent's stones for the lit table, made in code with the kit (our own work). Every stone sits on a pewter base
 // ring with one, two or three dark notches for its tier, repeated round the ring so its height reads from any side; above it,
 // enamel in the owner's colour. Only the top stone of a stack shows its kind, by outline and by its move mark inlaid on top,
 // as on the flat board: Lodestone a taller drum with a pewter band, a ring and a dot; Warden a hexagonal block with a square;

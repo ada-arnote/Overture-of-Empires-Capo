@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Brass and Banners (working name). Place strength, attack with dice as often as you like, move once.
+// Concerto of Conquest (working name). Place strength, attack with dice as often as you like, move once.
 // Three sets of rules: Traditional is the genre as it is remembered, Capo is our own quicker game, Coda is every switch by hand.
 // Expansions are added to any of them.
 import { MAPS, areaBoard, bonusOf, bordersOf } from "../areas.js";

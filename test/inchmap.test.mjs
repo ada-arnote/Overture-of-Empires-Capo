@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink, a page you can read (ruling 174, phase C): the dealt colours, the second marks, the Blade's heat, the live pip and
+// Rhapsody of Realms, a page you can read (ruling 174, phase C): the dealt colours, the second marks, the Blade's heat, the live pip and
 // what the painter is sent for them. Looks only; nothing here is a rule.
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -118,7 +118,7 @@ test("Make my own words: change a word, add and remove rows, save, export, impor
   const status = all(ed).find((e) => e.attrs.role === "status");
   assert.equal(status.attrs["aria-live"], "polite");
   for (const k of ["which", "name", "base", "style", "pieces", "game"]) assert.ok(all(ed).some((e) => e.tag === "label" && e.attrs.for === `sk-${k}`), `${k} has a label`);
-  // Brass and Banners first: our words beside the shown ones, each shown word labelled
+  // Concerto of Conquest first: our words beside the shown ones, each shown word labelled
   const first = inputs(ed);
   assert.ok(first.length >= 10);
   assert.equal(first[0].value, "province");
@@ -126,7 +126,7 @@ test("Make my own words: change a word, add and remove rows, save, export, impor
   first[0].value = "county"; await fire(first[0], "input");
   // another game, a new row, and one removed
   const game = byId(ed, "sk-game"); game.value = "glass"; await fire(game, "change");
-  assert.match(status.textContent, /Grain and Glass/);
+  assert.match(status.textContent, /Pastorale of Plenty/);
   await fire(button(ed, "Add a word"), "click");
   const fresh = inputs(ed).filter((e) => /^sk-o-/.test(e.attrs.id)), n = inputs(ed).filter((e) => /^sk-w-/.test(e.attrs.id)).length;
   assert.equal(fresh.length, 1);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Bots for Grain and Glass: pick the next thing worth building, then trade towards it. They keep their hands under the
+// Bots for Pastorale of Plenty: pick the next thing worth building, then trade towards it. They keep their hands under the
 // spoilage line, send the toll gate where it hurts the leader most, chase the awards when they are close, and leave an
 // offer standing when nobody takes one now. A bot trades only when the swap brings its next build closer (or is plain
 // profit), never with a seat about to win, counters once when it wants the good but not the terms, draws a plan when

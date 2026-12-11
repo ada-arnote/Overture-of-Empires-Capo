@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The stacking game's search: its own flat position (three tiers a cell in one typed array) with make and unmake, the
+// Arpeggio Ascent's search: its own flat position (three tiers a cell in one typed array) with make and unmake, the
 // same moves as rules.js (the tests compare them on many positions), and an alpha-beta search held to a count of
 // positions looked at, never to time, so the same position and seed give the same move on any device, in a worker or not.
 // Whole numbers only. A move here is a number: kind of move (3 bits), from, to, and a stone kind or a direction.

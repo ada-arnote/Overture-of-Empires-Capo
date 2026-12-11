@@ -9,7 +9,7 @@ import { crosses } from "./line.js";
 export const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
 export const TYPES = { scenario: "Scenario", story: "Story", replay: "Replay" };
-export const GAMES = { capo: "Capo", inch: "An Inch of Ink", fable: "The Island Fable", banners: "Brass and Banners", glass: "Grain and Glass" };
+export const GAMES = { capo: "Capo", inch: "Rhapsody of Realms", fable: "Shanty of the Shores", banners: "Concerto of Conquest", glass: "Pastorale of Plenty" };
 /** The two licences an entry may carry, chosen by the person who made it. */
 export const LICENCES = { "CC-BY-4.0": "CC BY 4.0: anyone may use, change and share it, naming you", "CC0-1.0": "CC0: anyone may use, change and share it, no name needed" };
 /** Characters, as written in the file. A file over its size is refused before it is read. */

@@ -370,7 +370,7 @@ body.side .seat dl { flex: none; margin: 0 } body.side .seat dl div + div, body.
 body.side #act { --px: 12px; --pb: 12px; top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); left: auto; width: calc(var(--side-w) / var(--ui-scale)); max-height: none; padding: 10px var(--px) var(--pb); border-radius: var(--r-2); border-bottom: 1px solid var(--edge-soft) }
 body.side #act #coach { top: -10px }
 body.side .tray { display: none }
-/* An Inch of Ink (atlas) beside its map: a narrower panel, and its handle folds it to a thin column with only what sends, so the map has most of the screen */
+/* Rhapsody of Realms (atlas) beside its map: a narrower panel, and its handle folds it to a thin column with only what sends, so the map has most of the screen */
 body.side.atlas { --side-w: min(300px, 36vw) } body.side.atlas.shut { --side-w: min(250px, 32vw) } body.atlas.shut #act { overflow-x: hidden } body.atlas .live-row input { min-width: 0 }
 body.side.atlas .tray { display: block; width: calc(100% + 2 * var(--px)); height: 30px; margin: -10px calc(-1 * var(--px)) 4px; border: 0; background: none; cursor: pointer }
 @media (min-width: 821px) {
@@ -452,7 +452,7 @@ body.bf.fold:not(.side) #act .tray { position: static; flex: none; align-self: s
 body.bf.fold:not(.side) #act .tray::before { transform: rotate(-135deg) translate(-1px, -1px) }
 body.bf.fold:not(.side) #act > :not(.tray, #status, #choice, #after, #dice, #ahead), body.bf.fold:not(.side) #act #choice > :not(.go) { display: none !important }
 body.bf.fold:not(.side) #act > #choice:not([hidden]) { display: contents }
-/* An Inch of Ink's live panel sits in #choice: folded, only its Send stays, in the slim bar with the end row */
+/* Rhapsody of Realms's live panel sits in #choice: folded, only its Send stays, in the slim bar with the end row */
 body.bf.fold:not(.side) #act #choice > #live { display: contents !important }
 body.bf.fold:not(.side) #act #live > :not(#live-go) { display: none !important }
 body.bf.fold:not(.side) #act #live-go { width: auto; margin: 0; flex: none }

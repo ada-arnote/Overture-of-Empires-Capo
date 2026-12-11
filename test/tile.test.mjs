@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Hedge and Highway (working name), the tile game: its tiles, features, scores, end, replay and first bot.
+// Masonry Melody (working name), the tile game: its tiles, features, scores, end, replay and first bot.
 // Scores are checked on boards built by hand; no win rates or whole-game fingerprints are written down here.
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -2,7 +2,7 @@
 // p126: the table a 3D board lies on, looks only: a felt top the size of the board and a wooden edge round it, made in code (no
 // picture). Pure: the table's size from a board's bounds and the felt's two tones from its cloth, so they are tested alone
 // (test/table.test.mjs). The painter draws it (src/map/paint.js, the table branch) under every board made by createBoard:
-// Brass and Banners, The Island Fable, Grain and Glass, An Inch of Ink, the stacking game and The Garden. Flat draws no table.
+// Concerto of Conquest, Shanty of the Shores, Pastorale of Plenty, Rhapsody of Realms, the stacking game and Floral Harmony. Flat draws no table.
 // The cloth's colour is the style's (style.js table.baize and table.rule), or the look's when "Table cloth follows the look" is on
 // (style.js clothOver, set by site/tablelook.js): nothing here chooses a colour of its own.
 

@@ -208,7 +208,7 @@ test("the report on the website is a download through the same save call; a fail
   await button(host, "Save a report as a download").fire("click");
   assert.equal(wrote.length, 1);
   assert.match(host.textContent, /could not be saved\. Its text is below to copy\./);
-  assert.match(host.byId("kit-report-text").value, /The Island Fable, classic, 3 seats: won/);
+  assert.match(host.byId("kit-report-text").value, /Shanty of the Shores, classic, 3 seats: won/);
 });
 
 test("reportOf and reportText: the record as it is, and a note cut to 2,000 characters", () => {
@@ -240,14 +240,14 @@ test("the feedback form: labelled, asks for what went wrong and how bad, says so
   assert.equal(said.textContent, "Choose how bad it was first.");
   assert.equal(doc.activeElement, radios[0]);
   assert.equal(b.wrote.length, 0);
-  doing.value = "Playing Brass and Banners against three bots.";
+  doing.value = "Playing Concerto of Conquest against three bots.";
   radios[0].checked = true;
   await form.fire("submit");
   assert.equal(wrong.getAttribute("aria-invalid"), null);
   assert.equal(b.wrote.length, 1);
   const [kind, name, data] = b.wrote[0];
   assert.deepEqual([kind, name], ["report", "feedback-2026-12-04-0930"]);
-  assert.deepEqual(data, { format: "overture-feedback", version: 1, app: VERSION, on: "desktop app", made: "2026-12-04", doing: "Playing Brass and Banners against three bots.", wrong: "The board froze after a battle.", how: "blocking" });
+  assert.deepEqual(data, { format: "overture-feedback", version: 1, app: VERSION, on: "desktop app", made: "2026-12-04", doing: "Playing Concerto of Conquest against three bots.", wrong: "The board froze after a battle.", how: "blocking" });
   assert.match(said.textContent, /^Thank you\. Saved as feedback-2026-12-04-0930\.json/);
   assert.match(host.byId("kit-feedback-text").value, /How bad: Blocking\./);
 });

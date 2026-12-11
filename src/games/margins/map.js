@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The land of Margins of Trust: rings of provinces round an inner sea, one equal share (a march) for each seat.
+// The land of Envoy Ensemble: rings of provinces round an inner sea, one equal share (a march) for each seat.
 // Every march has the same shape, turned about the sea, so each seat has two neighbours and nobody sits in a corner.
 // A province is a ring and a span of the circle, counted in whole steps: U steps make the circle, 6 a march.
 //   ring 0, the shore: three ports a march.   ring 1, the midlands: three.   ring 2, the uplands: two.

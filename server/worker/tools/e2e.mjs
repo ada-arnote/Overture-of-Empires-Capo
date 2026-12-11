@@ -3,7 +3,7 @@
 //   node tools/e2e.mjs http://localhost:8787
 //   node tools/e2e.mjs https://capo-rooms.<subdomain>.workers.dev
 // Two pages in one process, one with the website's origin and one with the desktop app's (overture://app), make and join a live
-// room, deal together and play a whole game of Grain and Glass through the room's relay, checked by both at every move. Then a
+// room, deal together and play a whole game of Pastorale of Plenty through the room's relay, checked by both at every move. Then a
 // copy with rules the room cannot share is refused with the live link's words. It needs Node 22 or newer (fetch and WebSocket).
 // test/room.test.mjs runs the same against a stand-in for Cloudflare; this script is for the real thing, once the owner has it.
 import { Refusal, chance, createMatch, createSession, openSave, seedState } from "../../../src/core/index.js";

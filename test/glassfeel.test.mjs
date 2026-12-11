@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// p58: Grain and Glass's feel. Who sees a stolen good, where each harvested good flies from, and the bots' offers kept together.
+// p58: Pastorale of Plenty's feel. Who sees a stolen good, where each harvested good flies from, and the bots' offers kept together.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { hush, hushed, noteOffers, offerBook, offerCard, seenGood, viewerOf, yieldFlights } from "../site/glassview.js";

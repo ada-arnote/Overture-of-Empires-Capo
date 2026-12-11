@@ -29,7 +29,7 @@ import { inch } from "../src/games/inch/rules.js";
 import { choose as inchBot } from "../src/games/inch/bot.js";
 import { margins } from "../src/games/margins/rules.js"; // margins hook: early and unlisted, but measured like the others
 import { choose as marginsBot } from "../src/games/margins/bot.js";
-// tile hook: Hedge and Highway in the seat table
+// tile hook: Masonry Melody in the seat table
 import { tile } from "../src/games/tile/rules.js";
 import { choose as tileBot } from "../src/games/tile/bot.js";
 // stacking hook: the stacking game, played only when named (node tools/fair.mjs stacking): its Traditional games run long

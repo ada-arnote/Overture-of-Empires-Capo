@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The islands of The Island Fable. Each is grown from the game's own dice, so a seed always gives the same one.
+// The islands of Shanty of the Shores. Each is grown from the game's own dice, so a seed always gives the same one.
 import { hexBoard, joined } from "../hex.js";
 
 export const SIZES = { tiny: { radius: 3, land: 32 }, small: { radius: 5, land: 48 }, medium: { radius: 7, land: 92 }, large: { radius: 8, land: 132 }, huge: { radius: 10, land: 180 } };

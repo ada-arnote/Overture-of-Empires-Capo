@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Island Fable on the table: choose a hall or a unit, then what to build or where it goes.
+// Shanty of the Shores on the table: choose a hall or a unit, then what to build or where it goes.
 import { EDGE, EXPANSIONS, FORT_GUARD, NONE, SAFETY, SLAY, SWITCHES, TWO, WOOD, act, beats, boardOf, cellsOf, defence, edgeOf as startEdge, fable, farmPrice, goalOf, landOf, nameOf, raiseOf, palmAt, territories, topOf, upcoming, upkeepOf } from "../src/games/fable/rules.js";
 import { choose, thinking } from "../src/games/fable/bot.js";
 import { villageName } from "../src/games/fable/names.js";
@@ -317,7 +317,7 @@ const SHAPES = [["round", "Round"], ["lakes", "With lakes"], ["crescent", "A cre
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 const T = createTable({
-  game: fable, key: "fable", title: "The Island Fable", won: "The island is yours.", outOf: (p, s) => p.round > 1 && cellsOf(p, s) === 0, seats: [2, 3, 4, 5, 6], normal: 3, lengths: [[10, "Short"], [14, "Normal"], [18, "Long"]], pace: (p) => (p.classic ? 240 : 480),
+  game: fable, key: "fable", title: "Shanty of the Shores", won: "The island is yours.", outOf: (p, s) => p.round > 1 && cellsOf(p, s) === 0, seats: [2, 3, 4, 5, 6], normal: 3, lengths: [[10, "Short"], [14, "Normal"], [18, "Long"]], pace: (p) => (p.classic ? 240 : 480),
   cellsOf, goalOf, landOf, nameOf, choose, thinking, lesson: LESSON, hard: true,
   quickKinds: () => ["you", beaten() ? "normal" : "easy"],
   quickText: () => (beaten() ? "Traditional rules, you against the bot." : "Traditional rules, you against an easy bot. Win a game and Play brings the full-strength one."),

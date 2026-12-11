@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Margins of Trust (early), Capo's strength rules (Traditional's land game from rules 4 is in margins4.test.mjs): the map, the one-pass reveal with a reason for every order, the talk and its bargains, the
+// Envoy Ensemble (early), Capo's strength rules (Traditional's land game from rules 4 is in margins4.test.mjs): the map, the one-pass reveal with a reason for every order, the talk and its bargains, the
 // season and winter, the ledger, the end, replay from seed and moves, and bots that bargain by their stated characters
 // and play legal, complete games without reading anyone's sheet.
 import { test } from "node:test";

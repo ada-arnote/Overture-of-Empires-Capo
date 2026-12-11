@@ -32,10 +32,10 @@ function series(t, name, play, styles = STYLES) {
 }
 const byMatch = (game, choose, tier = "normal") => (style, seats, seed) => ended(botGame(game, choose, { seed, options: { seats, style }, tiers: [tier] }), seats);
 
-test(`Brass and Banners: ${GAMES} bot games at 2 and 3 seats all end`, (t) => series(t, "banners", byMatch(banners, bannersBot)));
-test(`The Island Fable: ${GAMES} bot games at 2 and 3 seats all end`, (t) => series(t, "fable", byMatch(fable, fableBot)));
-test(`Grain and Glass: ${GAMES} bot games at 2 and 3 seats all end`, (t) => series(t, "glass", byMatch(glass, glassBot)));
-test(`An Inch of Ink, real time: ${LIVE} bot games all end`, (t) => {
+test(`Concerto of Conquest: ${GAMES} bot games at 2 and 3 seats all end`, (t) => series(t, "banners", byMatch(banners, bannersBot)));
+test(`Shanty of the Shores: ${GAMES} bot games at 2 and 3 seats all end`, (t) => series(t, "fable", byMatch(fable, fableBot)));
+test(`Pastorale of Plenty: ${GAMES} bot games at 2 and 3 seats all end`, (t) => series(t, "glass", byMatch(glass, glassBot)));
+test(`Rhapsody of Realms, real time: ${LIVE} bot games all end`, (t) => {
   const wins = new Map();
   for (let i = 0; i < LIVE; i++) {
     const r = ended(botGame(inch, inchBot, { seed: "fair live " + i, options: { style: "classic" } }), 50);
@@ -45,7 +45,7 @@ test(`An Inch of Ink, real time: ${LIVE} bot games all end`, (t) => {
 });
 // The turn duel is played under Custom on turns, with its normal switches (the duel Capo used to be); Capo is now real time
 const DUELS = ["custom"], duelTier = () => (SLOW ? "normal" : "easy");
-test(`An Inch of Ink, turn duel on the rules alone: ${GAMES} bot games at 2 and 3 seats all end`, (t) => {
+test(`Rhapsody of Realms, turn duel on the rules alone: ${GAMES} bot games at 2 and 3 seats all end`, (t) => {
   // Played without a match, because a match refuses the duel's pours (see the skipped tests in inch.test.mjs).
   series(t, "inch duel", (style, seats, seed) => {
     const r = direct(inch, inchBot, { seed, options: { seats, style }, tiers: [duelTier(style)] });
@@ -53,6 +53,6 @@ test(`An Inch of Ink, turn duel on the rules alone: ${GAMES} bot games at 2 and 
     return r.over;
   }, DUELS);
 });
-test(`An Inch of Ink, turn duel through a match: ${GAMES} bot games at 2 and 3 seats all end`, { skip: refusedListed(inch, { style: "custom", seats: 2 }) && "BUG in src/games/inch/rules.js: inch.allows depends on key order, so a match refuses every pour of the turn duel (see inch.test.mjs)" }, (t) => {
+test(`Rhapsody of Realms, turn duel through a match: ${GAMES} bot games at 2 and 3 seats all end`, { skip: refusedListed(inch, { style: "custom", seats: 2 }) && "BUG in src/games/inch/rules.js: inch.allows depends on key order, so a match refuses every pour of the turn duel (see inch.test.mjs)" }, (t) => {
   series(t, "inch duel", (style, seats, seed) => byMatch(inch, inchBot, duelTier(style))(style, seats, seed), DUELS);
 });

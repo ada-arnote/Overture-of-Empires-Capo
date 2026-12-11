@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Grain and Glass on the table: roll, build in the hexes your routes reach, trade, and race to the points.
+// Pastorale of Plenty on the table: roll, build in the hexes your routes reach, trade, and race to the points.
 import { AWARD, BUSY, COST, EXPANSIONS, GOODS, NONE, SWITCHES, TERMS, WASTE, boardOf, glass, goalOf, pointsOf, rateOf, roadOf, sellPrice, total } from "../src/games/glass/rules.js";
 import { choose, thinking } from "../src/games/glass/bot.js";
 import { $, NAMES, RGB, createTable, el, radio, sheet, toast } from "./table.js";
@@ -52,7 +52,7 @@ const draft = { who: "bank", give: 0, get: 1, terms: 0, back: 0, counter: 0 };
 
 const legal = (T) => (T.ready() ? T.match.legal() : []);
 const nameOf = (p, i) => { const [q, r] = boardOf(p).cells[i], R = boardOf(p).radius; return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
-// where the Traditional rules come from: the last line of How to play under them (as The Island Fable says it)
+// where the Traditional rules come from: the last line of How to play under them (as Shanty of the Shores says it)
 const INSPIRED = "Traditional rules are inspired by Catan. Not affiliated with or endorsed by its makers. Our own island, names and art.";
 /** The goods key at the foot of the board (src/map/glyphs.js legend) in the skin's words, as the panel says them: the skin may change after the board is made. */
 const keyWords = (names = GOODS) => document.querySelectorAll(".board-key > span").forEach((row, k) => { const n = row.lastElementChild; if (n && names[k] && n.textContent !== skinned(names[k])) n.textContent = skinned(names[k]); });
@@ -303,7 +303,7 @@ const tag = document.querySelector("#title .tag");
 if (tag) tag.textContent = skinned(`A settle-and-trade game. Roll for goods, build, trade, and race to the points: ${GOALS.classic} in Traditional, ${GOALS.ours} in Capo's own rules. The short first lesson plays to ${LESSON.options.goal}.`);
 
 createTable({
-  game: glass, key: "glass", title: "Grain and Glass", won: "The island's trade is yours.", outOf: () => false /* nobody is knocked out of a trading game */, seats: [2, 3, 4, 5, 6], normal: 3, lengths: [], pace: () => 420,
+  game: glass, key: "glass", title: "Pastorale of Plenty", won: "The island's trade is yours.", outOf: () => false /* nobody is knocked out of a trading game */, seats: [2, 3, 4, 5, 6], normal: 3, lengths: [], pace: () => 420,
   // p84: Traditional's seals stay hidden until the end
   unit: "Points", cellsOf: (p, s) => (p.corner ? seenPoints(p, s) : pointsOf(p, s)), goalOf, nameOf, landOf: (p) => goalOf(p) + 3, choose, thinking, lesson: LESSON,
   dock: true, // the move panel: one scrolling part, its end row below it (table.js)

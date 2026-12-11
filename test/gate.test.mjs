@@ -95,7 +95,7 @@ test("the catalogue covers every game's every set, expansion and open option", (
     for (const x of RULES[g.id].EXPANSIONS || []) assert.ok(c.expansions.includes(x), `${g.id}: expansion ${x}`);
     for (const x of c.expansions) assert.deepEqual(o[x]?.values, [false, true], `${g.id}: ${x} is an on or off option`);
   }
-  assert.deepEqual([...CATALOGUE.inch.expansions].sort(), ["boats", "cities"]); // An Inch of Ink names its expansions in its page, not in EXPANSIONS
+  assert.deepEqual([...CATALOGUE.inch.expansions].sort(), ["boats", "cities"]); // Rhapsody of Realms names its expansions in its page, not in EXPANSIONS
 });
 
 test("the desktop target lists every set of every game; the web target is a part of it", () => {

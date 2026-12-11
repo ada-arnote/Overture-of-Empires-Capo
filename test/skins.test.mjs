@@ -40,11 +40,11 @@ test("words: whole words, case and simple plurals kept, titles never changed", (
   assert.equal(skinSay("banners", "Province 3, PROVINCE", t), "Territory 3, TERRITORY");
   assert.equal(skinSay("glass", "Build a depot, then two towns and a route.", t), "Build a settlement, then two cities and a road.");
   assert.equal(skinSay("glass", "The toll gate moves.", t), "The robber moves.");
-  assert.equal(skinSay("glass", "Grain and Glass: trade glass.", t), "Grain and Glass: trade ore.");
+  assert.equal(skinSay("glass", "Pastorale of Plenty: trade glass.", t), "Pastorale of Plenty: trade ore.");
   assert.equal(skinSay("glass", "townsfolk", t), "townsfolk");
   assert.equal(skinSay("tile", "A well, and a lane as well.", t), "A monastery, and a road as well.");
   assert.equal(skinSay("tile", "Saffron lays a tile with a steward on the town.", t), "Saffron places a tile with a knight on the city.");
-  assert.equal(skinSay("inch", "An Inch of Ink: your ink.", t), "An Inch of Ink: your trait.");
+  assert.equal(skinSay("inch", "Rhapsody of Realms: your ink.", t), "Rhapsody of Realms: your trait.");
   assert.equal(skinSay("nogame", "A depot.", t), "A depot.");
   assert.equal(skinSay("glass", 7, t), 7);
   assert.equal(term("glass", "depot", "Depot", t), "Settlement");
@@ -166,7 +166,7 @@ test("the inspiration, named only in test builds, in the rules description and H
   assert.match(readFileSync(new URL("site/glass.js", ROOT), "utf8"), /Traditional rules are inspired by Catan\. Not affiliated with or endorsed by its makers\. Our own island, names and art\./);
 });
 
-test("ruling 175: Traditional says each game in its inspiration's own words; the stacking game and The Garden keep the family's", () => {
+test("ruling 175: Traditional says each game in its inspiration's own words; the stacking game and Floral Harmony keep the family's", () => {
   const t = SKINS.traditional;
   assert.equal(skinSay("banners", "Each turn: hand in cards if you like, place new strength, attack as often as you like, then move once or end your turn.", t), "Each turn: trade in cards if you like, place new armies, attack as often as you like, then fortify once or end your turn.");
   assert.equal(skinSay("banners", "Then a neighbour that is not yours. Strength is low; Full strength. Three alike. Your secret goal. Knockouts. Lose your last province and you are out.", t), "Then an adjacent territory that is not yours. Armies are low; Full strength. Three of a kind. Your secret mission. Eliminations. Lose your last territory and you are eliminated.");
@@ -175,5 +175,5 @@ test("ruling 175: Traditional says each game in its inspiration's own words; the
   assert.equal(skinSay("margins", "Two seats meet head on: the weaker bounces. Winter, after autumn: each port grows 1; strength past supply is lost. Back a move into. On to the talk.", t), "Two powers meet head-to-head: the weaker stands off. Winter, after fall: each supply centre builds 1; units past supply are disbanded. Support a move into. On to the diplomatic phase.");
   assert.equal(skinSay("inch", "Choose a share. If your tower is taken, it moves. You are out.", t), "Choose a percentage. If your capital is taken, it moves. You are eliminated.");
   assert.equal(skinSay("stacking", "A pebble strikes.", t), "A pawn captures.", "the stacking game: family words, unchanged by this ruling");
-  assert.equal(skinSay("garden", "Sow a plant.", t), "Place a stone.", "The Garden: family words, unchanged by this ruling");
+  assert.equal(skinSay("garden", "Sow a plant.", t), "Place a stone.", "Floral Harmony: family words, unchanged by this ruling");
 });

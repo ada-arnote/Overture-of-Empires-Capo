@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Bots for Grain and Glass, Traditional (corner.js). They settle where the numbers are good and the goods are varied, lay
+// Bots for Pastorale of Plenty, Traditional (corner.js). They settle where the numbers are good and the goods are varied, lay
 // roads toward the next good corner, raise cities where grain and ore come in, buy development cards when the hand has
 // nothing better to make, play a knight when the robber sits on them or the largest army is in reach, and play the other
 // cards when they finish a build. They trade with the bank at their best rate and offer one for one, or two for one, to a

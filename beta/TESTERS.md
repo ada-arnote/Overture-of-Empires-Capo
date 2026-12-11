@@ -17,15 +17,15 @@ The app sends no reports and keeps no watch on you. Your play record and your no
 ## What to try
 
 - Play each of the nine games to its end. A win and a loss both count, and the early games count too.
-  - [ ] Brass and Banners
-  - [ ] The Island Fable
-  - [ ] Grain and Glass
-  - [ ] An Inch of Ink
+  - [ ] Concerto of Conquest
+  - [ ] Shanty of the Shores
+  - [ ] Pastorale of Plenty
+  - [ ] Rhapsody of Realms
   - [ ] Capo, the story game
-  - [ ] Margins of Trust (early)
-  - [ ] The stacking game (early)
-  - [ ] Hedge and Highway (early)
-  - [ ] The Garden (early)
+  - [ ] Envoy Ensemble (early)
+  - [ ] Arpeggio Ascent (early)
+  - [ ] Masonry Melody (early)
+  - [ ] Floral Harmony (early)
 - In Capo, the story game, play until you meet an ambition or lose your country. You may play by the rules alone, or with an AI if you have one.
 - **For testers, Your play record** shows which games you have finished.
 

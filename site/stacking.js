@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The stacking game on the table, an early version: a lit table of turned stones (or the flat board), a tower strip that lists
+// Arpeggio Ascent on the table, an early version: a lit table of turned stones (or the flat board), a tower strip that lists
 // the stack you last touched stone by stone (top first), and a move panel: choose a stone (or a pouch stone to drop, or a stone
 // to place), then what it does. Bots from step 3 up, hints and reviews think in a worker (site/stackhelp.js). A guided
 // first game (site/coach.js) and puzzles (src/games/stacking/puzzles.js) teach it.
@@ -231,7 +231,7 @@ const LESSON = {
 };
 
 createTable({
-  game: stacking, key: "stacking", title: "The stacking game", won: "You trapped the rival Lodestone.", outOf: () => false, seats: [2], normal: 2, lengths: [], pace: () => 520,
+  game: stacking, key: "stacking", title: "Arpeggio Ascent", won: "You trapped the rival Lodestone.", outOf: () => false, seats: [2], normal: 2, lengths: [], pace: () => 520,
   quick: { style: "ours" }, hard: true, master: true,
   unit: "Stones", cellsOf: stonesOf, goalOf: setOf, landOf: (p) => setOf(p) * 2, landText: (c) => String(c), nameOf, choose, thinking, lesson: LESSON,
   roundText: (p) => (p.over ? null : p.phase === "place" ? "Placing stones" : p.goal ? `Puzzle, turn ${p.round} of ${p.goal.turns}` : `Turn ${p.round}${p.rule.limit ? ` of ${turnsOf(p)[0]}` : ""}${p.quiet >= QUIET / 2 ? `, ${(QUIET - p.quiet + 1) >> 1} quiet turns to a draw` : ""}`),

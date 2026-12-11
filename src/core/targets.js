@@ -27,7 +27,7 @@ export const CATALOGUE = {
   margins: { sets: ["classic", "ours"], normal: "classic", expansions: [], open: [] },
 };
 
-// Traditional only, with no expansion on, as Play starts it. people stays: two people live in An Inch of Ink is played on the site today.
+// Traditional only, with no expansion on, as Play starts it. people stays: two people live in Rhapsody of Realms is played on the site today.
 const traditional = (open = []) => ({ sets: ["classic"], expansions: [], open });
 
 /** Each target: games (by id, each with what it offers), modes, and needs it can meet (null: any). */

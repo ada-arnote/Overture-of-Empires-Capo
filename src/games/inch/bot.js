@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Bots for An Inch of Ink. They see only what a player sees and choose from the legal moves.
+// Bots for Rhapsody of Realms. They see only what a player sees and choose from the legal moves.
 import { NONE, cellsOf, inch } from "./rules.js";
 
 export const TIERS = ["random", "easy", "normal"];

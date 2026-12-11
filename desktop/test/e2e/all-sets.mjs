@@ -2,7 +2,7 @@
 // End to end, before a release: every game and rule set the desktop app offers, started for real in a real build.
 // Not part of npm test. Run from the repository, with Electron's own files (nothing is downloaded):
 //   node desktop/test/e2e/all-sets.mjs --electron <Electron's dist folder> [--work <empty scratch folder>] [--only banners,glass,capo,...]
-// --only takes game keys from src/core/targets.js's CATALOGUE, and "campaign" (Brass and Banners' legacy campaign) and
+// --only takes game keys from src/core/targets.js's CATALOGUE, and "campaign" (Concerto of Conquest' legacy campaign) and
 // "capo" (the story game). Left out, all of them run. Split a long run with --only.
 // It builds the app into the work folder (a temp folder if left out), starts it once with its own profile
 // (--user-data-dir) and a free --remote-debugging-port, and drives the window with Node's WebSocket (DevTools).
@@ -14,7 +14,7 @@
 //   the board draws (a canvas, WebGL or flat, or the flat SVG board); no console errors.
 //   For one combination a game: Save to a file, Leave to the title, then Open a saved game from the app's list.
 // Mode: bots only. Link and live need a second person and are skipped.
-// Brass and Banners' legacy campaign: begun from its own sheet, a few moves played.
+// Concerto of Conquest' legacy campaign: begun from its own sheet, a few moves played.
 // The Capo story game: each built-in start, and one world rolled from a new seed, begun through the wizard, one turn
 // advanced by the rules alone (no AI); one of them saved and opened again from the app's list.
 // Prints a table: game, set, expansion, seats, result. Exits 1 on any failure; the work folder is then kept.
@@ -149,7 +149,7 @@ const offered = `
   const seats = vis($("count")) ? [...$("count").querySelectorAll("button")].map((b) => Number(own(b))) : [];
   return { sets, exps, seats };`;
 
-/** Choose a set (and An Inch of Ink's clock) on the title card. */
+/** Choose a set (and Rhapsody of Realms's clock) on the title card. */
 const chooseSet = (set, live) => `
   if (!$("own").open) $("own").querySelector("summary").click();
   const b = [...$("style").querySelectorAll("button")].find((x) => own(x) === ${JSON.stringify(STYLES[set])});
@@ -168,7 +168,7 @@ async function tableGame(app, key, work) {
   const href = await app.until(`const a = [...document.querySelectorAll("#games a, #early a")].find((x) => x.getAttribute("href").endsWith("/${key}.html")); return a && a.href;`, 15000, `Home's link to ${key}`);
   await app.go(href);
   await app.until(`return $("style") && $("style").children.length > 0 && !!$("stage").firstChild`, 20000, "the title card");
-  // what the setup offers, set by set (and, in An Inch of Ink's Custom, clock by clock)
+  // what the setup offers, set by set (and, in Rhapsody of Realms's Custom, clock by clock)
   const variants = [];
   const first = await app.ev(offered);
   const sets = first.sets.map((l) => Object.keys(STYLES).find((k) => STYLES[k] === l) ?? l);
@@ -287,7 +287,7 @@ async function saveAndOpen(app, key, work) {
   if (app.errors.length) throw new Error(`console after opening: ${app.errors.join(" | ")}`);
 }
 
-/** Brass and Banners' legacy campaign: begun from its sheet with bots in every seat, a few moves played. */
+/** Concerto of Conquest' legacy campaign: begun from its sheet with bots in every seat, a few moves played. */
 async function campaign(app) {
   say("campaign:");
   let result;

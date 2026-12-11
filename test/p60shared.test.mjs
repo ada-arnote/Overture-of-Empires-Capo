@@ -37,7 +37,7 @@ test("the keyboard lands on the first place that can take it, the game's own fir
   assert.equal(landing(ok, () => null), null);
 });
 
-test("Grain and Glass: trades between others and repeated offers are log only", () => {
+test("Pastorale of Plenty: trades between others and repeated offers are log only", () => {
   const me = 0, book = offerBook();
   // between two bots: log only; an open offer to everyone may be yours to take: said
   assert.equal(quietOffer({ kind: "ask", seat: 1, to: 2 }, me, book, 2), true);

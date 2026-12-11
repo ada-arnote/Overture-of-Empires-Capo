@@ -9,8 +9,8 @@
 import { VERSION } from "./config.js";
 
 /** The nine games, in Home's order, by their page keys. Capo's page key is "game". */
-export const NINE = [["banners", "Brass and Banners"], ["fable", "The Island Fable"], ["glass", "Grain and Glass"], ["inch", "An Inch of Ink"], ["game", "Capo, the story game"],
-  ["margins", "Margins of Trust"], ["stacking", "The stacking game"], ["tile", "Hedge and Highway"], ["garden", "The Garden"]];
+export const NINE = [["banners", "Concerto of Conquest"], ["fable", "Shanty of the Shores"], ["glass", "Pastorale of Plenty"], ["inch", "Rhapsody of Realms"], ["game", "Capo, the story game"],
+  ["margins", "Envoy Ensemble"], ["stacking", "Arpeggio Ascent"], ["tile", "Masonry Melody"], ["garden", "Floral Harmony"]];
 export const RESULTS = ["won", "lost", "tie"];
 export const FORMAT = "overture-plays";
 /** Where the website keeps the record. */

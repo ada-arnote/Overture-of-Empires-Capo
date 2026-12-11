@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Brass and Banners' campaign screens (early): start a campaign of 5 or 10 games, play each with the campaign's rules,
+// Concerto of Conquest' campaign screens (early): start a campaign of 5 or 10 games, play each with the campaign's rules,
 // save and open the campaign file, and break the seals a finished game opens. Reached only from "Campaign (early)" in
 // Banners' own setup. The record and its fold: src/core/campaign.js; the story and the marks: src/games/banners/legacy.js.
 import { Refusal, createMatch } from "../src/core/index.js";
@@ -113,7 +113,7 @@ function fresh(box) {
     }));
   };
   draw();
-  box.append(el("h3", S.title), el("p", `${chapterOf(1)} A campaign of Brass and Banners on the world map: the war is dealt out and won at 65% of the land or on the most land after 20 rounds. A win is worth ${S.rewards.win} points and holding on to the end ${S.rewards.live}. The winner names a province, the seat that placed last starts the next game with ${S.rewards.bonus} more, and sealed changes open when their moment comes.`),
+  box.append(el("h3", S.title), el("p", `${chapterOf(1)} A campaign of Concerto of Conquest on the world map: the war is dealt out and won at 65% of the land or on the most land after 20 rounds. A win is worth ${S.rewards.win} points and holding on to the end ${S.rewards.live}. The winner names a province, the seat that placed last starts the next game with ${S.rewards.bonus} more, and sealed changes open when their moment comes.`),
     line("Length", length), line("Players", count), who,
     button("Begin the campaign", () => {
       const id = [...crypto.getRandomValues(new Uint32Array(2))].map((v) => v.toString(36)).join("").slice(0, 12);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A campaign's marks as Brass and Banners' setup reads them (the campaign itself: ./legacy.js and src/core/campaign.js).
+// A campaign's marks as Concerto of Conquest' setup reads them (the campaign itself: ./legacy.js and src/core/campaign.js).
 // Marks are one open option, `marks`, given only to a campaign's games, so they travel in saves and links like any option
 // and are part of the game's own fingerprint. They change the start only: names, forts and a seat's extra strength.
 

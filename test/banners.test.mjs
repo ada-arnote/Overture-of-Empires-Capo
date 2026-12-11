@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Brass and Banners, as its rules stand. These check what should survive coming tweaks to dice and turn order:
+// Concerto of Conquest, as its rules stand. These check what should survive coming tweaks to dice and turn order:
 // no win rates, dice sequences, turn orders or whole-game fingerprints are written down here. The genre rules that
 // ruling 119 fixed for Traditional (3 dice against 2, a muster floor of 3, land bonuses by size and borders, trading
 // at once after a knockout) are checked as rules, not as outcomes.

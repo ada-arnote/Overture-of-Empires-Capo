@@ -110,7 +110,7 @@ function losses(e, tieBoth) {
   return per;
 }
 
-// ---- Brass and Banners' own moments (p65): two sides facing over a fight, strength arriving, a land won whole or broken, a set handed in ----
+// ---- Concerto of Conquest' own moments (p65): two sides facing over a fight, strength arriving, a land won whole or broken, a set handed in ----
 const NONE_SEAT = -1, OUTCOME = { taken: "Taken", held: "Held", off: "Broken off" };
 /**
  * Two sides facing over a fight: each side's name and strength in its colour, the chance between them. steps [[ms, a, d, middle]]
@@ -229,7 +229,7 @@ function glow(s) {
   document.querySelectorAll("#seats > li")[s]?.animate?.([{ boxShadow: "0 0 0 0 rgba(255,226,150,0)" }, { boxShadow: "0 0 0 5px rgba(255,226,150,.9)", offset: 0.3 }, { boxShadow: "0 0 0 0 rgba(255,226,150,0)" }], { duration: 650, easing: "ease-out" });
 }
 
-// ---- Grain and Glass's own moments (p58): a number called out, a hex that pays, a count going up, a piece set down ----
+// ---- Pastorale of Plenty's own moments (p58): a number called out, a hex that pays, a count going up, a piece set down ----
 const INK = "#1a1411", CREAM = "#fdf6e4", out3 = (k) => 1 - (1 - k) ** 3, tint = (rgb, m, add = 0) => `rgb(${rgb.map((v) => Math.round(clamp(v * m + add, 0, 255)))})`;
 let scored = { m: null, at: [] }; // the points each seat had when last told, to show what a move changed
 /** A rounded label with its text, centred on x, y. */
@@ -333,7 +333,7 @@ function fillGlow(s) {
   document.querySelectorAll("#fills > i")[s]?.animate?.([{ filter: "brightness(1)" }, { filter: "brightness(1.7)", offset: 0.3 }, { filter: "brightness(1)" }], { duration: 900, easing: "ease-out" });
 }
 
-// ---- The Island Fable's own moments (p62): a hex changing hands, a piece falling, land cut off, a rank growing, a move out of sight ----
+// ---- Shanty of the Shores's own moments (p62): a hex changing hands, a piece falling, land cut off, a rank growing, a move out of sight ----
 /** A point just above a cell, for a chip; lift moves it further up. */
 const above = (where, at, lift = 0) => () => { const q = where(at); return { x: q.x, y: q.y - clamp(q.r * 0.6, 14, 34) - lift }; };
 /** A pawn standing at x, y (its foot), r its size; rank bands on its chest. */

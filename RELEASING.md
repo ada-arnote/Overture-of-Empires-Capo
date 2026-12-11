@@ -2,7 +2,7 @@
 
 How a version of Overture of Empires: Capo goes out. A version is a commit on `main` with a tag (`v0.5.0`), an entry in `CHANGELOG.md`, and the same number in `package.json` and `site/config.js`. The web address serves `site/` and `play/` from `main`, so a push to `main` is a release: nothing goes there that has not passed this list.
 
-**Which number.** The last number for fixes and balance changes (`v0.4.4`); the middle one for a finished phase or new things to play (`v0.5.0`). A tag, once pushed, never moves: if a release is broken, fix it in a new version, as v0.4.4 fixed Grain and Glass.
+**Which number.** The last number for fixes and balance changes (`v0.4.4`); the middle one for a finished phase or new things to play (`v0.5.0`). A tag, once pushed, never moves: if a release is broken, fix it in a new version, as v0.4.4 fixed Pastorale of Plenty.
 
 ## The checklist
 
@@ -23,10 +23,10 @@ Copy this into the pull request or your notes and tick it as you go.
 **In a browser**
 - [ ] `node tools/smoke.mjs` passes: every built page and the front page open in a headless Chrome or Edge, Play is pressed where there is one, and there are no console errors, uncaught exceptions, page-rule refusals or failed requests. It needs Chrome or Edge installed; give another with `--browser path`.
 - [ ] By hand, with `node tools/serve.mjs` (`--lan` to reach it from a phone), start every game and play a few turns, at desktop width and at phone width (about 375 px, or a real phone):
-  - [ ] Brass and Banners
-  - [ ] The Island Fable
-  - [ ] Grain and Glass
-  - [ ] An Inch of Ink
+  - [ ] Concerto of Conquest
+  - [ ] Shanty of the Shores
+  - [ ] Pastorale of Plenty
+  - [ ] Rhapsody of Realms
   - [ ] Capo, through the setup wizard to Begin and the first turn
   - [ ] the world map (`play/world.html`)
   - [ ] the front page: every link opens its game, and the footer shows the new version

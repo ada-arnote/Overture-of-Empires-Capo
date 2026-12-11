@@ -6,7 +6,7 @@
 // Replays: test/replays in Node; in headless Edge, test/replays.html from tools/serve.mjs's server; in the built app, the
 // same test/replays/replay.js handed to the page over DevTools, its imports read from the app's own src/ (the build ships
 // no test files, and OVERTURE_DEV is ignored in a packaged build). The three combined fingerprints must be equal.
-// Live: the website (play/banners.html from the same server) in headless Edge makes a game of Brass and Banners, Traditional,
+// Live: the website (play/banners.html from the same server) in headless Edge makes a game of Concerto of Conquest, Traditional,
 // 2 seats, a friend by link, and asks to play live. Its invitation is pasted into the app's Link games box; the app takes the
 // friend's seat and answers; its reply is pasted into the website's box, as players copy them. Both then play by the panel's
 // own buttons, to the end or --moves moves, and both pages must say the browsers joined, deal live, and keep the same game (each
@@ -212,10 +212,10 @@ async function stun(web, app) {
 
 export async function live(web, app, serverAt, cap, { names = ["website", "app"], makerPage = `${serverAt}/play/banners.html`, joinerPage = "overture://app/play/banners.html", checkStun = true } = {}) {
   const [mk, jn] = names, MK = mk[0].toUpperCase() + mk.slice(1);
-  say(`live: Brass and Banners, Traditional, 2 seats, the ${mk} against the ${jn}, to the end or ${cap} moves`);
+  say(`live: Concerto of Conquest, Traditional, 2 seats, the ${mk} against the ${jn}, to the end or ${cap} moves`);
   // The website makes the game: you, and a friend by link.
   await web.send("Page.navigate", { url: makerPage });
-  await until(() => web.run(`(() => { ${H} return !!$("start") && $("count").querySelectorAll("[role=radio]").length > 0 && !!$("who").querySelector("select"); })()`), `the ${mk}'s Brass and Banners opens`);
+  await until(() => web.run(`(() => { ${H} return !!$("start") && $("count").querySelectorAll("[role=radio]").length > 0 && !!$("who").querySelector("select"); })()`), `the ${mk}'s Concerto of Conquest opens`);
   await until(() => web.run(LISTEN), `the ${mk}'s page is listened to`);
   await until(() => web.run(`(() => { ${H} const b = [...$("style").children].find((x) => x.textContent.startsWith("Traditional")); b?.click(); return b?.getAttribute("aria-checked") === "true"; })()`), "Traditional is chosen");
   await until(() => web.run(`(() => { ${H} const b = [...$("count").children].find((x) => x.textContent.trim() === "2"); b?.click(); return b?.getAttribute("aria-checked") === "true"; })()`), "2 players are chosen");
@@ -229,7 +229,7 @@ export async function live(web, app, serverAt, cap, { names = ["website", "app"]
 
   // The app's player pastes it into Link games, takes the friend's seat and answers.
   await app.run(`location.href = ${JSON.stringify(joinerPage)}`);
-  await until(() => app.run(`(() => { ${H} return location.href.startsWith(${JSON.stringify(joinerPage)}) && !!btn("Link games"); })()`), `the ${jn}'s Brass and Banners opens`);
+  await until(() => app.run(`(() => { ${H} return location.href.startsWith(${JSON.stringify(joinerPage)}) && !!btn("Link games"); })()`), `the ${jn}'s Concerto of Conquest opens`);
   await until(() => app.run(LISTEN), `the ${jn}'s page is listened to`);
   if (checkStun) await stun(web, app);
   await app.run(`(() => { ${H} press("Link games"); })()`);

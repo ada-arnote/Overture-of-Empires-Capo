@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Margins of Trust on the table (early): talk in the fixed promise forms, answer the bargains offered you, write your
+// Envoy Ensemble on the table (early): talk in the fixed promise forms, answer the bargains offered you, write your
 // orders in secret and seal them, then step through the reveal, where every order says what happened to it and why,
 // and the ledger marks every promise kept, broken or void. A flat board of three rings round an inner sea, drawn here in SVG.
 // Traditional from rules 4 is the land game (src/games/margins/units.js): a square token for each unit, a mark on each
@@ -568,7 +568,7 @@ function unitRules(p, years) {
 }
 
 const table = createTable({
-  game: margins, key: "margins", title: "Margins of Trust", seats: [3, 4, 5], normal: 4, lengths: [], hard: true, nameOf,
+  game: margins, key: "margins", title: "Envoy Ensemble", seats: [3, 4, 5], normal: 4, lengths: [], hard: true, nameOf,
   get won() { return shell?.match?.position.units ? "The supply centres are yours." : "The ports are yours."; },
   get unit() { return shell?.match?.position.units ? "Centres" : "Ports"; }, // the land game counts supply centres
   links: false, // play by link waits for sealed sheets (the plan's stage 2): until then no friend by link here
@@ -672,7 +672,7 @@ const table = createTable({
     const style = p?.style || "classic", years = p?.years || YEARS[style];
     if (p ? p.units : style === "classic") return unitRules(p, years);
     return [
-      "Early: Margins of Trust is new. The rules, the map, the promises, the ledger and the bots are in. A sandbox, the 3D table and play by link come next.",
+      "Early: Envoy Ensemble is new. The rules, the map, the promises, the ledger and the bots are in. A sandbox, the 3D table and play by link come next.",
       `Three to five seats share a land of three rings round ${SEA}: ports on the shore, midlands, then uplands. Each seat starts in its own march with three provinces: a home with 3, a port and an upland with 1 each.`,
       "A year has a spring and an autumn. Each season has three parts: talk, answers, orders.",
       `Talk: each seat in turn may say up to ${WORDS} things, in fixed forms: I will not enter a province; I will support your move into a province; I will support your hold of one; I will hold one; I will not move into any province of yours; I will carry your move across the sea. A promise goes to one seat, or to everyone as a public pledge. You may also ask a seat for a promise in return.`,

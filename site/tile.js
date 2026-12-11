@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Hedge and Highway (working name) on the table, in an early version: choose a place for the tile in hand, turn it,
+// Masonry Melody (working name) on the table, in an early version: choose a place for the tile in hand, turn it,
 // send a steward if you like, see what it would score, then lay it. Nothing is played until it is laid.
 // Reached only at play/tile.html for now: it is not on the front page or in the list of games.
 import { KINDS, ROTS } from "../src/games/tile/tiles.js";
@@ -180,7 +180,7 @@ function setHints(v) {
   if (TABLE.match && !TABLE.demo) { tinted = null; TABLE.board?.redraw?.(); TABLE.refresh(); }
 }
 const TABLE = createTable({
-  game: tile, ending: dailyEnd, key: "tile", title: "Hedge and Highway", won: "The countryside is yours.", outOf: () => false, seats: [2, 3, 4, 5], normal: 2, lengths: [], pace: () => 520,
+  game: tile, ending: dailyEnd, key: "tile", title: "Masonry Melody", won: "The countryside is yours.", outOf: () => false, seats: [2, 3, 4, 5], normal: 2, lengths: [], pace: () => 520,
   unit: "Points", cellsOf: pointsOf, goalOf: (p) => Math.max(1, ...p.score), landOf: (p) => Math.max(20, p.score.reduce((a, v) => a + v, 0)), landText: (c) => String(c),
   choose, thinking: thinkingWhy, hard: true, lesson: LESSON,
   family: "Early: a first playable version. Inspired by the family of tile-laying games, where players lay a landscape one square tile at a time and claim what grows on it. Not affiliated with or endorsed by the makers of any of them: the rules text, names and art are our own.",

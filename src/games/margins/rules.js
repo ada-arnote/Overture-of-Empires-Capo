@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Margins of Trust: three to five seats round an inner sea. Each season has three stages. Talk: each seat in turn may
+// Envoy Ensemble: three to five seats round an inner sea. Each season has three stages. Talk: each seat in turn may
 // make promises, in the fixed forms of forms.js, to one seat or to everyone, and ask promises of a seat in return.
 // Answers: a seat asked for something accepts or declines each bargain (accepted, both sides' promises stand;
 // declined, neither does). Orders: every seat writes one order for each province it holds, in secret; when the last

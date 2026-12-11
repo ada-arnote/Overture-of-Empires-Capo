@@ -36,7 +36,7 @@ export function tossPose(k, i = 0) {
 }
 
 /**
- * Brass and Banners: does a move or attack from one province to another go by sea? Only over a crossing, a link that is not a
+ * Concerto of Conquest: does a move or attack from one province to another go by sea? Only over a crossing, a link that is not a
  * shared border. Returns the crossing's index in b.links, or -1. b: the board (src/games/areas.js finish).
  */
 export function crossingOf(b, from, to) {

@@ -4,13 +4,13 @@
 // "Our own" is the game as written. "Traditional (for testing)" says each game in its inspiration's own words for pieces, cards,
 // phases and scores (ruling 175), so a player who knows the original can test ours and spot every difference. Words only: no
 // other game's title, logo, art or rulebook text, and the "inspired by" and not-affiliated lines stay as written (ruling 81). The
-// stacking game and The Garden keep their family's plain words (ruling 91). It is a test skin: shown only when a test flag is on.
+// stacking game and Floral Harmony keep their family's plain words (ruling 91). It is a test skin: shown only when a test flag is on.
 // A player may make a skin of their own: a skin file (format overture-skin, version 1), data only, read by readSkin below. Custom
 // skins are test skins too, and are kept in localStorage capo-skins-custom (the app also keeps each as a save of kind "skin").
 // Nothing here touches the page except those kept choices, so it is tested in Node.
 import { STYLES, STYLE_KEY } from "../map/style.js";
 
-/** Each game's words, ours (lower case) to the inspiration's (the family's, for the stacking game and The Garden). A one-word singular also matches its simple plural, and a word given as
+/** Each game's words, ours (lower case) to the inspiration's (the family's, for the stacking game and Floral Harmony). A one-word singular also matches its simple plural, and a word given as
  *  itself keeps a phrase as it is (so "as well" is never a feature). Longer phrases are matched first. */
 const TRADITIONAL = {
   // world-conquest dice games
@@ -108,7 +108,7 @@ export const SKINS = {
 export const GAMES = Object.freeze(Object.keys(TRADITIONAL));
 export const gameTerms = (game) => Object.keys(TRADITIONAL[game] || {}).filter((k) => TRADITIONAL[game][k] !== k);
 /** Names a skin never changes: the games' own titles and the project's. */
-export const TITLES = ["Overture of Empires", "Capo", "Brass and Banners", "The Island Fable", "Grain and Glass", "An Inch of Ink", "Margins of Trust", "Hedge and Highway", "The stacking game", "The Garden", "Arnote Studios"];
+export const TITLES = ["Overture of Empires", "Capo", "Concerto of Conquest", "Shanty of the Shores", "Pastorale of Plenty", "Rhapsody of Realms", "Envoy Ensemble", "Masonry Melody", "Arpeggio Ascent", "Floral Harmony", "Arnote Studios"];
 export const SKIN_KEY = "capo-skin";
 
 let tests = false, memo = null;

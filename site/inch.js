@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink on the table: where to pour and how much.
+// Rhapsody of Realms on the table: where to pour and how much.
 import { NONE, boardOf, cellsOf, goalOf, growth, inch, liveBoardFor, poolLimit, sharesOf } from "../src/games/inch/rules.js";
 import { choose, thinking } from "../src/games/inch/bot.js";
 import { LOW } from "../src/games/inch/live.js";
@@ -37,7 +37,7 @@ function aim(T, i) {
 }
 
 const table = createTable({
-  game: inch, key: "inch", title: "An Inch of Ink", won: "The map is yours.", lengths: [], pace: () => 650, lesson: LESSON,
+  game: inch, key: "inch", title: "Rhapsody of Realms", won: "The map is yours.", lengths: [], pace: () => 650, lesson: LESSON,
   // your land and the land that wins, in words: "1525/1844" read as owned of the whole map
   landText: (c, goal) => `${c}, goal ${goal}`,
   cellsOf: (p, s) => (p.live ? p.land[s] : cellsOf(p, s)), goalOf: (p) => (p.live ? liveGoal(p) : goalOf(p)), landOf: (p) => (p.live ? liveLand(p) : p.owner.length), choose, thinking,

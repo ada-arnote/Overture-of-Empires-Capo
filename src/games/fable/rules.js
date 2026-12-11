@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Island Fable (working name). Joined land is a territory with one hall and its own purse. Units cost
+// Shanty of the Shores (working name). Joined land is a territory with one hall and its own purse. Units cost
 // upkeep, guard their neighbours and take land. Cut a territory in two and the part without money starves.
 // Traditional is the genre as it is remembered: a dealt island, pines and palms that spread, forts, as many actions as you
 // like, free movement inside your own land, and play to the last one standing. Capo is our own small, quick game.

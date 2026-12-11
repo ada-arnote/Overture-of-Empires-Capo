@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The stacking game's boards. A lit table on the shared 3D layer (src/map/board.js) with turned stones (src/map/stones.js),
+// Arpeggio Ascent's boards. A lit table on the shared 3D layer (src/map/board.js) with turned stones (src/map/stones.js),
 // where every stone carries notches for its tier and only the top stone shows its kind; and a flat board drawn as a picture,
 // which is the fallback (no graphics, a slow device, a lost context) and one tap away as the Flat look. Both show the tower
 // chip: the stack last touched, side on, stone by stone, in the corner of the board, so height reads on a phone without hover.

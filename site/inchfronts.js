@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink: the fronts, drawn on the map as moving edges. Wherever one nation is attacking another, small chevrons in the
+// Rhapsody of Realms: the fronts, drawn on the map as moving edges. Wherever one nation is attacking another, small chevrons in the
 // attacker's colour lie along the border they are fighting over and march into the defender's land; the more strength behind the
 // attack, the bolder they are. An attack on you also gets an arrow across its front and a plate with the attacker's name and the
 // strength still in it, so where the pressure is and who is pushing can be read off the map, the panel folded or not.

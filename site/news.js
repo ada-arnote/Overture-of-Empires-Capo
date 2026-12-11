@@ -14,8 +14,8 @@ export const NEWS = {
   version: "0.14.0",
   date: "4 December 2026",
   lines: [
-    "Play Grain and Glass on corners and edges, Brass and Banners on a world of 42 provinces, the Margins of Trust land game and An Inch of Ink's plain game in Traditional.",
-    "Race the Ages on a clock in An Inch of Ink and read its map at a glance.",
+    "Play Pastorale of Plenty on corners and edges, Concerto of Conquest on a world of 42 provinces, the Envoy Ensemble land game and Rhapsody of Realms's plain game in Traditional.",
+    "Race the Ages on a clock in Rhapsody of Realms and read its map at a glance.",
     "Meet the originals' own words under the Traditional skin.",
   ],
 };

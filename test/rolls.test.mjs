@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Dice you can check (ruling 168): the Rolls sheets of Brass and Banners and Grain and Glass, counted again from the seed and
+// Dice you can check (ruling 168): the Rolls sheets of Concerto of Conquest and Pastorale of Plenty, counted again from the seed and
 // moves, the plain word on a spread, the check block, and node tools/rolls.mjs printing the same totals from a save.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -37,7 +37,7 @@ test("the spread: an even count is 0, a hand-made skew is over the line, and too
   for (const words of ["usual", "unusual", "few"]) assert.ok(!/(for|against) (you|them|anyone)/i.test(spread(words === "few" ? [1, 1, 1, 1, 1, 1] : words === "usual" ? [10, 10, 10, 10, 10, 10] : [30, 0, 0, 0, 0, 30], FACE).text), "the word never says for or against whom");
 });
 
-test("Brass and Banners: the roll list and counts agree, count every die once, and replay the same from a save", () => {
+test("Concerto of Conquest: the roll list and counts agree, count every die once, and replay the same from a save", () => {
   const m = bannersGame(), r = B.record(m), fights = [];
   const again = createMatch(banners, { seed: m.seed, options: m.options });
   for (const move of m.list) for (const e of again.play(move)) if (e.kind === "fight") fights.push(e);
@@ -59,7 +59,7 @@ test("Brass and Banners: the roll list and counts agree, count every die once, a
   assert.equal(B.recordOf(m), B.recordOf(m), "counted once for a position");
 });
 
-test("Grain and Glass: one entry for each roll event, by player, from the events, and the same from a save", () => {
+test("Pastorale of Plenty: one entry for each roll event, by player, from the events, and the same from a save", () => {
   const m = glassGame(), r = G.record(m), events = [];
   const again = createMatch(glass, { seed: m.seed, options: m.options });
   for (const move of m.list) for (const e of again.play(move)) if (e.kind === "roll") events.push(e);

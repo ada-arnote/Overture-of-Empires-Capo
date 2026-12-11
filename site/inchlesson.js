@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink's lesson: "New here? Learn by playing", a short guided game in real time, taught by the coach (site/coach.js)
+// Rhapsody of Realms's lesson: "New here? Learn by playing", a short guided game in real time, taught by the coach (site/coach.js)
 // as the other table games are. Ten steps, each done on the board or in the move panel: start, spread, meet a rival, attack,
 // the front, Age II and its mark, the seal, Age III and its card, how you win. The clock stops while a step is read and runs fast
 // through the waits (src/games/inch/lesson.js says which); the move panel's own tips step aside meanwhile.

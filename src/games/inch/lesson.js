@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink's lesson: a short guided game in real time, and the words a newcomer meets, each with a short plain meaning.
+// Rhapsody of Realms's lesson: a short guided game in real time, and the words a newcomer meets, each with a short plain meaning.
 // Only reads positions: the lesson's game is an ordinary Custom real-time game on the same rules. The page (site/inchlesson.js)
 // adds where each step points and what it says; this file says when each step is done, and how fast the clock runs meanwhile:
 // "hold" stops it while a step is read, a number runs that many ticks a beat to skip a wait.

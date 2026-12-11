@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-au4/EigjYO/oWy3sJF7/u5VLmvXbQufiZhKlnEvfhWA='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
-<title>Brass and Banners · Overture of Empires: Capo</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fMtRMdNc/KIv1smA++tm3TQOzo6u3qI1x230AUnxtI0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<title>Concerto of Conquest · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* Every game screen takes its look from this file: the four table games, Capo and the world map.
@@ -380,7 +380,7 @@ body.side .seat dl { flex: none; margin: 0 } body.side .seat dl div + div, body.
 body.side #act { --px: 12px; --pb: 12px; top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); left: auto; width: calc(var(--side-w) / var(--ui-scale)); max-height: none; padding: 10px var(--px) var(--pb); border-radius: var(--r-2); border-bottom: 1px solid var(--edge-soft) }
 body.side #act #coach { top: -10px }
 body.side .tray { display: none }
-/* An Inch of Ink (atlas) beside its map: a narrower panel, and its handle folds it to a thin column with only what sends, so the map has most of the screen */
+/* Rhapsody of Realms (atlas) beside its map: a narrower panel, and its handle folds it to a thin column with only what sends, so the map has most of the screen */
 body.side.atlas { --side-w: min(300px, 36vw) } body.side.atlas.shut { --side-w: min(250px, 32vw) } body.atlas.shut #act { overflow-x: hidden } body.atlas .live-row input { min-width: 0 }
 body.side.atlas .tray { display: block; width: calc(100% + 2 * var(--px)); height: 30px; margin: -10px calc(-1 * var(--px)) 4px; border: 0; background: none; cursor: pointer }
 @media (min-width: 821px) {
@@ -462,7 +462,7 @@ body.bf.fold:not(.side) #act .tray { position: static; flex: none; align-self: s
 body.bf.fold:not(.side) #act .tray::before { transform: rotate(-135deg) translate(-1px, -1px) }
 body.bf.fold:not(.side) #act > :not(.tray, #status, #choice, #after, #dice, #ahead), body.bf.fold:not(.side) #act #choice > :not(.go) { display: none !important }
 body.bf.fold:not(.side) #act > #choice:not([hidden]) { display: contents }
-/* An Inch of Ink's live panel sits in #choice: folded, only its Send stays, in the slim bar with the end row */
+/* Rhapsody of Realms's live panel sits in #choice: folded, only its Send stays, in the slim bar with the end row */
 body.bf.fold:not(.side) #act #choice > #live { display: contents !important }
 body.bf.fold:not(.side) #act #live > :not(#live-go) { display: none !important }
 body.bf.fold:not(.side) #act #live-go { width: auto; margin: 0; flex: none }
@@ -513,7 +513,7 @@ dialog .turned { margin: 4px 0 14px } dialog .turned h3 { margin: 0 0 6px; font-
 </header>
 
 <main>
-<h1 class="sr play-h">Brass and Banners</h1>
+<h1 class="sr play-h">Concerto of Conquest</h1>
 <div id="stage" aria-hidden="true"></div>
 <div class="shade" aria-hidden="true"></div>
 
@@ -1066,24 +1066,24 @@ return $x; })({});
 $m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "a1de15b6d1c39fa4912c3bb1212cd5bc8042eb2920c20180b9f9d70db4e82c0b";
+const LINE = "917c057c6b417b904699cea688bde351e7b0b3fac24d57be52cc3e204e1154a8";
 const RULES = {
-  banners: { version: "12", hash: "8a239fd88a694da26be05457c7c229ffa59ff3bdc5e90df195f74f0db3c16f69" },
-  fable: { version: "10", hash: "2e24d84ad6b40f30004668a0917dbe423ca7759811f90db2e21469279be61803" },
+  banners: { version: "12", hash: "c49739f7683a437c140261e4ddbe38104394e7bb66ecc7ca737190fd4f231f4b" },
+  fable: { version: "10", hash: "e85890b04f91e6d8a4890b77df3eee75a67a8d44e3040205118cce95b0e83b86" },
   garden: { version: "3", hash: "2046aa8ddbed38a37a7a49276010c84b6c6f53a9e25da24bfe3adfabc992c63a" },
-  glass: { version: "8", hash: "017bd1bd5f2e07ab5e6c3ab57cc7bbb60299f23a1b3c112fd6c7b2f77a1392d9" },
-  inch: { version: "14", hash: "d20b9ef5dcac4abad4184de7d1b0b9817bb07515923957271e1352c96d4d16ea" },
-  margins: { version: "4", hash: "1e875ee675c9ebc5d8ec6f40c6761bcd1d8f8d0e0789579baafefd34c57ec4b3" },
-  stacking: { version: "5", hash: "99546ccdb695fa91459b7262ec8d765a26078211e93f9b198228b55678a110cb" },
-  tile: { version: "4", hash: "9a9effaa712253a1202ca30db8d716d4723cfd7c40cf367c672a62ba9f02de89" },
+  glass: { version: "8", hash: "6e74365609e66202d1880cd352eff0909a2e033da83af01c6c5f9e453d5d4777" },
+  inch: { version: "14", hash: "684e95b1ff9ffb1ae8cc98bfb1f441152aa6f979bf58e06d46b472b1d268f3ea" },
+  margins: { version: "4", hash: "a1ca913ecc9ef686564478b4d825de7b70eb3f6d70f9faac7022ab0f48684fd8" },
+  stacking: { version: "5", hash: "0dde4f012f4179a54bfa88477b0ef96e26318d7309421188fba216e472fad5a0" },
+  tile: { version: "4", hash: "75d4a57b40c3a3276e74743f2aeba5ecec136a6bd0e32e4b9bc125e067c42733" },
 };
 const SHELF = {
-  banners: [{ version: "11", hash: "a2dd5346f3bfce39ed867322f4c42300c220204abdbf42ba848b795cf77d6ef8" }, { version: "10", hash: "1c437634f360ddf9f0ac073925bbdb64cc845d72d0ba59e61b37c487c2e6f908" }, { version: "9", hash: "002d55ec72b923e7bf7976dfdbd632b2bc12fed82aa1f560208c3c0d99baf6d4" }, { version: "8", hash: "3515bfb88d98ef59e442c5468d986a65cf7831b742e76f655326881471a50f2d" }],
-  fable: [{ version: "9", hash: "d2c3e5625050c4b6b1e5eb298b750b7b1bea3113addea55e87c8162f2230f39d" }, { version: "8", hash: "d0a166982dcba3836aaa9ee316d57ef92484f189df72c7cb18f510b1ae92a2ce" }],
+  banners: [{ version: "11", hash: "cb616e109090ec7656319a0aba731305a55b4519b81fa93114953dc73a375553" }, { version: "10", hash: "2d1e502386476c2d303f32d428f2932f377c9d1faaafc444b18069465943ea07" }, { version: "9", hash: "af4022c95eb59808f1d844e91d36af2f3794f3b60f84f54a7737d9e4c7b38144" }, { version: "8", hash: "9c7c09e73dbc342484567a9e1ccc6441d671e05fabc9c2961c26311296293fc6" }],
+  fable: [{ version: "9", hash: "42275184c0c79c5b9ec3eaa1c0f71055cea77d1fca3c2006cfd170347e28348a" }, { version: "8", hash: "fd6c819c82d7430fe3cdc390f2c93bfe143e4e862afef6afe2bf4143695ed475" }],
   garden: [{ version: "2", hash: "9d739ccf5969ed07b463b3d0d6e7a4c00e38b1a4caf380218f8d6bc60ccedee1" }, { version: "1", hash: "09e4b0bd5fd17cc4fa7876b59e54879289b5541e25ed131f2c51bd728226385c" }],
   glass: [{ version: "7", hash: "97e0ce0b387ca529bf6ecc0b481ad4ca738ddfa2c320902ac362c370f2574cfa" }, { version: "6", hash: "8ae778a5863e3a2f995d1f815dca260fd1c19069687e167249e799e4c16757a4" }],
   inch: [{ version: "13", hash: "ff7bc0570c9b6022c4fa4990c0f12672b47973f35d1b5a3799775ec92f1e21e7" }, { version: "12", hash: "c9c40c4e7924f19fc3c824d23a5906e20d202af9b96ae3b000cea3deaa58c769" }],
-  margins: [{ version: "3", hash: "0c2b7a4327ab5db46a6b59bf0bc94fc73b9b16a3bb6cecbabeab68283adf9615" }, { version: "2", hash: "fb03cd603f0fb7b30390ebf86e946b034ba521507e4df0b2acf7ceed66c378c1" }],
+  margins: [{ version: "3", hash: "413f81a49bd0b5843cdf9ace019c063f5f49a1818b93cdefd2f55e9095c314e4" }, { version: "2", hash: "3d50e0807da4a16899501a4d9ad5a826555acbfeb4535b7e623ca350da6408e7" }],
   stacking: [{ version: "4", hash: "89b5d356a35873a6d63e2ba92ba9ca88c9203921304b0a7a8057b7d43da443a9" }, { version: "3", hash: "ab64cd7f51d118a10b4017874edca46c4c63c67ead9df18129ebb40d68f0182f" }],
   tile: [{ version: "3", hash: "16d436cdf2727586e4022ee29455c81b32d62e2d4f891750409a5928a73a8204" }, { version: "1", hash: "040174b8fac17649c4a156ffef12dad9944628711ce61c0d104d18f46bb6758c" }],
 };
@@ -1922,7 +1922,7 @@ return $x; })({});
 $m[15] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The atlas: the world at the genre's size, 42 provinces in 6 lands of our own on the same real coast (ruling 176), which
-// Brass and Banners' Traditional plays from rules 11 on (src/games/banners/rules.js mapOf). Made the way areas.js makes the
+// Concerto of Conquest' Traditional plays from rules 11 on (src/games/banners/rules.js mapOf). Made the way areas.js makes the
 // world, in the same board shape, so the page draws it as it draws the world. It is kept apart from areas.js on purpose:
 // older rules versions on the shelf read areas.js, and their rules hashes stay as they were.
 const { chance, seedState } = $m[8];
@@ -1986,7 +1986,7 @@ $x.atlasBoard = atlasBoard;
 return $x; })({});
 $m[17] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The dice of Brass and Banners: how a throw is settled, and the exact chance of winning, in whole numbers.
+// The dice of Concerto of Conquest: how a throw is settled, and the exact chance of winning, in whole numbers.
 
 /** a and d: the most dice each side throws. tie: who loses when the dice are equal, "both" or "attacker". */
 const DICE = {
@@ -2081,7 +2081,7 @@ $x.DICE = DICE; $x.meet = meet; $x.odds = odds; $x.toll = toll; $x.fair = fair;
 return $x; })({});
 $m[18] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A campaign's marks as Brass and Banners' setup reads them (the campaign itself: ./legacy.js and src/core/campaign.js).
+// A campaign's marks as Concerto of Conquest' setup reads them (the campaign itself: ./legacy.js and src/core/campaign.js).
 // Marks are one open option, `marks`, given only to a campaign's games, so they travel in saves and links like any option
 // and are part of the game's own fingerprint. They change the start only: names, forts and a seat's extra strength.
 
@@ -4768,7 +4768,7 @@ $x.VERSIONS = VERSIONS;
 return $x; })({});
 $m[29] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Brass and Banners (working name). Place strength, attack with dice as often as you like, move once.
+// Concerto of Conquest (working name). Place strength, attack with dice as often as you like, move once.
 // Three sets of rules: Traditional is the genre as it is remembered, Capo is our own quicker game, Coda is every switch by hand.
 // Expansions are added to any of them.
 const { MAPS, areaBoard, bonusOf, bordersOf } = $m[7];
@@ -5203,7 +5203,7 @@ $x.NONE = NONE; $x.HAND = HAND; $x.FORT = FORT; $x.SWITCHES = SWITCHES; $x.BAG =
 return $x; })({});
 $m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The leader of Brass and Banners (ruling 169): the one definition, read by the page (the mark) and by the bots (who cool toward a
+// The leader of Concerto of Conquest (ruling 169): the one definition, read by the page (the mark) and by the bots (who cool toward a
 // clear leader). Not imported by rules.js: the mark and the bots are outside the rules hash, so no rules version.
 const { NONE, cellsOf } = $m[29];
 
@@ -5233,7 +5233,7 @@ $x.LEAD = LEAD; $x.leaderOf = leaderOf; $x.besideOf = besideOf;
 return $x; })({});
 $m[30] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Bots for Brass and Banners. They see only what a player sees, and work out the same odds the player is shown.
+// Bots for Concerto of Conquest. They see only what a player sees, and work out the same odds the player is shown.
 const { FORT, HAND, NONE, banners, boardOf, bonusOf, cellsOf, goalOf, nearOf, odds, setsOf, setWorth, stands, toll } = $m[29];
 const { steps } = $m[7];
 const { besideOf, leaderOf } = $m[31];
@@ -5471,7 +5471,7 @@ return $x; })({});
 $m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Dice you can check (ruling 168): counts against fair dice, a plain word on the spread, and what proves the dice were fixed
-// before play began. Shared by Brass and Banners (banners/rolls.js) and Grain and Glass (glass/rolls.js). Display only: no
+// before play began. Shared by Concerto of Conquest (banners/rolls.js) and Pastorale of Plenty (glass/rolls.js). Display only: no
 // rules file imports this, so the rules hash does not change. Every number is a whole number; the spread is in thousandths.
 const { sha256 } = $m[8];
 
@@ -5540,7 +5540,7 @@ $x.FACE = FACE; $x.LINE = LINE; $x.LEAST = LEAST; $x.expected = expected; $x.chi
 return $x; })({});
 $m[32] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Rolls sheet of Brass and Banners (ruling 168): every fight of a game counted again from its seed and moves, so a game opened
+// The Rolls sheet of Concerto of Conquest (ruling 168): every fight of a game counted again from its seed and moves, so a game opened
 // from a save, a replay and node tools/rolls.mjs give the same numbers. The battle record (moved here from site/banners.js),
 // every throw in the order thrown, and each player's faces against fair dice. Display only: rules.js does not import this.
 const { createMatch } = $m[8];
@@ -5864,7 +5864,7 @@ $m[38] = (($x) => {
 //   branch = { id, name, pinned, at (when made or last left), and, set aside: moves, salts, round, line }
 // The branch in hand has no moves of its own: they are the match's. In a save, a branch set aside keeps only the moves
 // after those it shares with the line in hand (keep: how many it shares, tail: the rest), so a branch costs only what
-// it played after it parted. A Brass and Banners game to the end is about 36 kB; eight whole lines would be under 300 kB.
+// it played after it parted. A Concerto of Conquest game to the end is about 36 kB; eight whole lines would be under 300 kB.
 // Not offered in live or link play (the other player has a say), nor in a game on the clock.
 const { canon, createMatch, openSave: openCore } = $m[8];
 
@@ -6768,7 +6768,7 @@ function die(o, n) {
 }
 
 const RECIPES = {
-  // The Island Fable's four ranks: a scout, a guard with shield and spear, a knight, a marshal with a crown
+  // Shanty of the Shores's four ranks: a scout, a guard with shield and spear, a knight, a marshal with a crown
   unit1: (o) => pawn(o, 0.9),
   unit2(o) { pawn(o, 1); pole(o, 0.2, 0.02, 0.08, 0.95, 0.014, c("wood")); move(o, lathe([], [[0.025, 0], [0, 0.09]], 4, c("metal"), 2), 0.2, 0.02, 0.95); return move(o, prism([], [[-0.12, 0.17], [0.12, 0.17], [0.12, -0.02], [0, -0.17], [-0.12, -0.02]], -0.02, 0.02, ...(K.cast ? [c("cloth"), 1] : [c("metal"), 2]), 0.012), -0.02, 0.19, 0.34, 1, 0, UP * 0.92); },
   unit3: (o) => RECIPES.horse(o),
@@ -6811,7 +6811,7 @@ const RECIPES = {
   cairn(o) { stone(o, -0.12, 0.04, 0, 0.17); stone(o, 0.13, 0.07, 0, 0.15, 116); stone(o, 0, -0.1, 0, 0.14, 138); return stone(o, 0.01, 0.02, 0.12, 0.11, 146); },
   tree: (o) => tree(o, 0, 0, 1, false),
   oak: (o) => tree(o, 0, 0, 1, true),
-  // p76: a palm (The Island Fable's shore trees): a ringed trunk that leans, a crown of drooping fronds, a few nuts
+  // p76: a palm (Shanty of the Shores's shore trees): a ringed trunk that leans, a crown of drooping fronds, a few nuts
   palm(o) {
     for (let i = 0; i < 4; i++) move(o, lathe([], [[0.045 - i * 0.006, 0], [0.04 - i * 0.006, 0.15]], 6, c("wood", 116 + i * 8), 0, true), i * 0.03, 0, i * 0.14);
     ring(7, 0, (x, y, a) => move(o, prism([], [[-0.055, 0], [0, 0.36], [0.055, 0]], 0, 0.014, c("leaf", 112 + (Math.round(a * 3) % 3) * 12)), 0.1, 0, 0.6, 1, a + 0.2, -0.42));
@@ -6831,7 +6831,7 @@ const RECIPES = {
   bar: (o) => box(o, -0.2, -0.045, 0, 0.2, 0.045, 0.07, c("cloth"), 1, 0.012), // a route, laid along a hex's edge
   token: (o) => lathe(o, [[0.3, 0], [0.31, 0.02], [0.31, 0.05], [0.27, 0.075], [0, 0.075]], 18, c("bone")),
   plate: (o) => lathe(o, [[0.3, 0], [0.31, 0.02], [0.31, 0.05], [0.27, 0.075], [0, 0.075]], 18, c("metal"), 2),
-  // An Inch of Ink's four places
+  // Rhapsody of Realms's four places
   well(o) { lathe(o, [[0.2, 0], [0.2, 0.14], [0.14, 0.14], [0.14, 0.04], [0, 0.04]], 8, c("stone")); for (const x of [-0.16, 0.16]) pole(o, x, 0, 0.12, 0.42, 0.02); return gable(o, 0.22, 0.14, 0.4, 0.13, c("roof")); },
   quay: (o) => RECIPES.port(o),
   tower: (o) => turret(o, 0.16, 0.74, 0, 0, c("roof"), 0),
@@ -6947,7 +6947,7 @@ const ERAS = {
   medieval: { unit3: "knight", foot: "knight", horse: "horse", ship: "longboat", fleet: "longboat", town: "townhouse", depot: "cottage" },
   early: { foot: "redcoat", gun: "cannon", horse: "horse", ship: "liner", fleet: "liner", town: "townhouse", depot: "cottage" },
   industrial: { foot: "fusilier", gun: "cannon", horse: "horse", ship: "torpedo", fleet: "torpedo", town: "block", depot: "townhouse" },
-  fable: { unit2: "legionary", unit3: "knight", unit4: "general", horse: "horse", town: "townhouse", depot: "cottage" }, // The Island Fable's guard, knight and marshal
+  fable: { unit2: "legionary", unit3: "knight", unit4: "general", horse: "horse", town: "townhouse", depot: "cottage" }, // Shanty of the Shores's guard, knight and marshal
   modern: { foot: "marine", ship: "destroyer", fleet: "destroyer", town: "block", depot: "block" },
 };
 /** Buildings by region: on sand (terrain 4) a town is a flat-roofed desert house, in any era but the modern. */
@@ -7002,7 +7002,7 @@ $m[49] = (($x) => {
 // p126: the table a 3D board lies on, looks only: a felt top the size of the board and a wooden edge round it, made in code (no
 // picture). Pure: the table's size from a board's bounds and the felt's two tones from its cloth, so they are tested alone
 // (test/table.test.mjs). The painter draws it (src/map/paint.js, the table branch) under every board made by createBoard:
-// Brass and Banners, The Island Fable, Grain and Glass, An Inch of Ink, the stacking game and The Garden. Flat draws no table.
+// Concerto of Conquest, Shanty of the Shores, Pastorale of Plenty, Rhapsody of Realms, the stacking game and Floral Harmony. Flat draws no table.
 // The cloth's colour is the style's (style.js table.baize and table.rule), or the look's when "Table cloth follows the look" is on
 // (style.js clothOver, set by site/tablelook.js): nothing here chooses a colour of its own.
 
@@ -7067,7 +7067,7 @@ uniform float uSunK;
 float dep(vec2 p,float z){ vec2 d=(p-uC)*uS; float D=(d.x*uYaw.y+d.y*uYaw.x)*uTilt.y+z*uTilt.x; return .5-.5*uK*D/(1.-uQ*D); }
 uniform vec3 uInk,uPale,uWall,uGlow,uLand; out vec4 o;
 uniform float uOwnRim; uniform vec3 uSeat[16];
-uniform float uRimOne,uHillMark; // p90 (An Inch of Ink, ruling 174): one rim where owners differ and none inside; hills as a pen mark, not a lump // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
+uniform float uRimOne,uHillMark; // p90 (Rhapsody of Realms, ruling 174): one rim where owners differ and none inside; hills as a pen mark, not a lump // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
 vec3 seatOf(float aa){ return uSeat[min(((int(aa*255.+.5)-20)*154)%211,15)]; }
 int raw(ivec2 t){ if(t.x<0||t.y<0||t.x>=int(uSize.x)||t.y>=int(uSize.y)) return 0; vec4 v=texelFetch(uId,t,0); return int(v.r*255.+.5)+256*int(v.g*255.+.5); }
 int idAt(vec2 p){ return raw(ivec2(floor(p))); }
@@ -7166,7 +7166,7 @@ vec3 face(vec2 p,int id,float foot){
   if(owned&&(uRimOne>0.?mk>0:uPat>0.)){ vec2 d=(p-uC)*uS; int s=mk>0?mk-1:((int(a.a*255.+.5)-20)*154)%211; // 154 undoes the 37 the owner was stored with
     float l=dot(a.rgb,vec3(.2126,.7152,.0722)); c=mix(c,l>.45?uInk:uPale,pattern(vec2(d.x*uYaw.x-d.y*uYaw.y,(d.x*uYaw.y+d.y*uYaw.x)*uTilt.x),s%6)*(l>.45?.32:.27)); }
   bool edge=false;
-  if(uRimOne>0.){ // p90 (An Inch of Ink): one darker rim of a nation's own colour where owners differ, drawn half on each side, so two
+  if(uRimOne>0.){ // p90 (Rhapsody of Realms): one darker rim of a nation's own colour where owners differ, drawn half on each side, so two
     // nations meet in one line; none between cells of one nation; a faint line between empty cells, and the coast as it was
     float px=foot*uDpr,hw=px*clamp(uCell*.476/px/12.,1.,2.); bool rim=false,dry=false;
     if(owned){ for(int i=0;i<6;i++){ float t=float(i)*1.0471976+.5236; int n=idSoft(p+vec2(cos(t),sin(t))*hw); if(n>0&&n!=id&&abs(tab(n,0).a-a.a)>.002) rim=true; }
@@ -7799,7 +7799,7 @@ $m[54] = (($x) => {
 // Node can test them; src/map/board.js and site/table.js use them.
 
 // p76: the desktop board pass (docs/plans/unified-ui.md 11). Looks only, and only in the desktop app.
-/** Where a hex's number sits when a building stands on it (Grain and Glass): toward the front left, a little smaller, as
+/** Where a hex's number sits when a building stands on it (Pastorale of Plenty): toward the front left, a little smaller, as
  *  [dx, dy, size] in cell radii; and where the building's foot is, toward the right, so neither covers the other. */
 const DISC = [-0.36, 0.2, 0.8], HOUSE = [0.4, 0.36];
 /** Text sizes on the map in pixels: the lands' names and the places' names at their smallest, and how much wider than its place a
@@ -7919,7 +7919,7 @@ function tossPose(k, i = 0) {
 }
 
 /**
- * Brass and Banners: does a move or attack from one province to another go by sea? Only over a crossing, a link that is not a
+ * Concerto of Conquest: does a move or attack from one province to another go by sea? Only over a crossing, a link that is not a
  * shared border. Returns the crossing's index in b.links, or -1. b: the board (src/games/areas.js finish).
  */
 function crossingOf(b, from, to) {
@@ -8029,7 +8029,7 @@ function emblem(ctx, icon, x, y, size, flat = 1) {
 /** The six seat patterns for things drawn on the page, the same as the painter's: /, dots, |, x, \, -. Light lines on dark colours. */
 const TILES = new Map();
 /**
- * bold (Grain and Glass): a depot or a town drawn large beside the hex's number, in the seat's colour with a dark edge and a pale
+ * bold (Pastorale of Plenty): a depot or a town drawn large beside the hex's number, in the seat's colour with a dark edge and a pale
  * halo, so it reads on any ground. A depot is one house; a town is a wider hall with a tall tower, a different shape at a glance.
  * p76: foot, where it stands when the desktop seats it beside its number (screen pixels); else beside the middle, as always.
  */
@@ -8099,7 +8099,7 @@ function canHigh() {
  * places [{ at, text }] names printed where there is room, rim: an owner's colour as each tile's rim and sides rather than a flood
  * (or rim(style), so a style may fill owned land instead); glyphs(style): the symbol each good shows in that style, if not its own.
  * ground(i, style): a cell's colour in the style worn. game: whose board this is, so a style's own table and surface for it are worn (style.js lands).
- * p90 (An Inch of Ink, ruling 174), looks only: rims, one darker rim of each owner's colour where owners differ and no line inside
+ * p90 (Rhapsody of Realms, ruling 174), looks only: rims, one darker rim of each owner's colour where owners differ and no line inside
  * an owner's land; hills "mark", hills drawn as a pen mark on the land, never as a lump in its owner's colour; marks, a second mark
  * by seat (0 none, 1 to 6 a seat pattern) drawn whatever the seat patterns setting, where a game deals one.
  */
@@ -8150,7 +8150,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
     });
     for (const s of spots) {
       const at = s.at, rgb = s.rgb;
-      if (s.kind === "tree") [[-0.36, 0.14, 0.95], [0.32, 0.22, 0.9], [0.02, -0.24, 1.2]].forEach(([x, y, k], n) => put(s.palm ? "palm" : rnd(at, n) > 0.7 ? "oak" : "tree", at, x + (rnd(at, n + 3) - 0.5) * 0.14, y, k * (0.9 + rnd(at, n + 6) * 0.2), null, rnd(at, n) * 6)); // p76: palm, a shore tree (The Island Fable)
+      if (s.kind === "tree") [[-0.36, 0.14, 0.95], [0.32, 0.22, 0.9], [0.02, -0.24, 1.2]].forEach(([x, y, k], n) => put(s.palm ? "palm" : rnd(at, n) > 0.7 ? "oak" : "tree", at, x + (rnd(at, n + 3) - 0.5) * 0.14, y, k * (0.9 + rnd(at, n + 6) * 0.2), null, rnd(at, n) * 6)); // p76: palm, a shore tree (Shanty of the Shores)
       else if (["cairn", "farm", "fort", "gate", "well", "quay", "watch", "archive"].includes(s.kind)) put(s.kind === "watch" ? "tower" : s.kind, at, 0, 0, s.kind === "farm" ? 0.8 : 0.95);
       else if (s.kind === "tower") put("hall", at, 0, 0, 1.25, rgb);
       else if (s.kind === "unit") { if (!reading.figures) put(`unit${Math.min(4, s.rank)}`, at, 0, 0.08, 1.02 + s.rank * 0.05, rgb, s.rank === 3 ? -0.5 : 0, s.tired ? 0.66 : 1); }
@@ -8160,7 +8160,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
         if (s.leader) put("unit4", at, 0.62, -0.3, 0.74, rgb);
         if (s.seat >= 0) put(s.count >= 10 ? "gun" : s.count >= 5 ? "horse" : "foot", at, 0, 0, 0.92, rgb, s.count >= 5 ? -0.45 : 0);
       } else if (s.kind === "token") { const d = discOf(at); put("token", at, d ? d[0] / big : 0, d ? d[1] / big : 0, 1.18 * (d ? d[2] : 1)); } // p76: aside for a building
-      else if (s.kind === "edge" || (reading.bold && ["route", "depot", "town"].includes(s.kind))) continue; // p84: an edge piece (a road on a hex edge) is drawn over the board // bold (Grain and Glass): routes and buildings are drawn over the board, outlined, so they read at a glance in every look
+      else if (s.kind === "edge" || (reading.bold && ["route", "depot", "town"].includes(s.kind))) continue; // p84: an edge piece (a road on a hex edge) is drawn over the board // bold (Pastorale of Plenty): routes and buildings are drawn over the board, outlined, so they read at a glance in every look
       else if (s.kind === "route") { if (s.joins) stageLinks(out, s, m, show); s.seats.forEach((c, k) => { const a = -0.9 + k * 0.62; put("bar", at, Math.cos(a) * 0.62, Math.sin(a) * 0.62 - 0.1, 1, c, a + Math.PI / 2); }); } // reading hook (p10-reading): links, and a short bar for a seat whose route joins nothing yet
       else if (s.kind === "depot" || s.kind === "town") put(s.kind, at, R < 20 ? 0 : 0.5, R < 20 ? 0 : 0.36, R < 20 ? 0.8 : 0.72, rgb, 0.35);
       else if (s.kind === "port" && s.toward) put("port", at, (s.toward[0] * 0.6) / big, (s.toward[1] * 0.6) / big, 0.7, null, Math.atan2(s.toward[0], -s.toward[1])); // reading hook (p10-reading): the jetty runs out to the sea it serves
@@ -8178,7 +8178,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   let L = LOOKS[look], lookName = look, motion = "system", pat = false, queued = false, dirty = true, alive = true, spots = [], hovering = -1, swing = null, until = 0, lit = 0, marks = [], point = null;
   // p76 (desktop only): desk, the desktop app's board pass is on; mark, the place under the pointer that can be chosen, and ghost,
   // what would stand there ({ kind, rgb, seat } drawn as the Flat look draws it, or { model, rgb, size } in 3D); built, the places
-  // whose number sits aside for a building (Grain and Glass), a preview building's place too
+  // whose number sits aside for a building (Pastorale of Plenty), a preview building's place too
   let deskOn = !!desk, mark = -1, ghost = null, built = new Set();
   let pipAt = null; // p90: the live pip by cell (1 pale, 2 dark), or null
   const rebuild = () => { built = new Set(deskOn && reading.bold ? spots.flatMap((s) => ((s.kind === "depot" || s.kind === "town") && s.dx === undefined ? [s.at] : [])) : []); if (deskOn && reading.bold && mark >= 0 && (ghost?.kind === "depot" || ghost?.kind === "town") && ghost.dx === undefined) built.add(mark); }; // p84: a building on a corner (dx, dy) leaves the number where it is
@@ -8409,7 +8409,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
       if (gs >= 7) stamp(ctx, markOf(g), cam.px, cam.py - gs * 0.1, Math.min(40, Math.max(9, gs)));
     });
     for (const s of spots) { // things that grow or are built on the ground
-      const kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[s.kind] || s.kind; // An Inch of Ink's places, as they are drawn flat
+      const kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[s.kind] || s.kind; // Rhapsody of Realms's places, as they are drawn flat
       if (kind === "edge") { edgeAt(s, s.at, size); continue; } // p84: roads on edges, under the buildings that follow them
       if (!["tree", "cairn", "farm", "fort", "token", "route", "depot", "town", "gate", "port"].includes(kind) || (on && kind !== "token" && !(bold && ["route", "depot", "town"].includes(kind)))) continue;
       const d = s.kind === "token" ? discOf(s.at) : null, dx = d ? d[0] * m.R : (s.dx ?? 0) * m.R, dy = d ? d[1] * m.R : (s.dy ?? 0) * m.R; // p76: a number aside for a building; p84: a building on a corner
@@ -8580,7 +8580,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
   }
   /**
    * The tilt a look takes in the room it has: its own, or less, down to half, when the board is much wider than the room is tall,
-   * so that a wide map stands up into the height it would leave empty (Brass and Banners' world at 1280 by 800). Changes the camera.
+   * so that a wide map stands up into the height it would leave empty (Concerto of Conquest' world at 1280 by 800). Changes the camera.
    */
   function leanOf(look) {
     const room = cam.H - cam.top - cam.bottom - 28, tall = (t) => { cam.set({ tilt: t, yaw: look.yaw, q: look.near / Math.max(cam.H, cam.W * 0.8) }); cam.fit(ends, 14); const b = extent(); return b.bottom - b.top; };
@@ -8873,7 +8873,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "28ac1df3";
+const BUILD = "a1917dc1";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -9268,13 +9268,13 @@ $m[65] = (($x) => {
 // "Our own" is the game as written. "Traditional (for testing)" says each game in its inspiration's own words for pieces, cards,
 // phases and scores (ruling 175), so a player who knows the original can test ours and spot every difference. Words only: no
 // other game's title, logo, art or rulebook text, and the "inspired by" and not-affiliated lines stay as written (ruling 81). The
-// stacking game and The Garden keep their family's plain words (ruling 91). It is a test skin: shown only when a test flag is on.
+// stacking game and Floral Harmony keep their family's plain words (ruling 91). It is a test skin: shown only when a test flag is on.
 // A player may make a skin of their own: a skin file (format overture-skin, version 1), data only, read by readSkin below. Custom
 // skins are test skins too, and are kept in localStorage capo-skins-custom (the app also keeps each as a save of kind "skin").
 // Nothing here touches the page except those kept choices, so it is tested in Node.
 const { STYLES, STYLE_KEY } = $m[45];
 
-/** Each game's words, ours (lower case) to the inspiration's (the family's, for the stacking game and The Garden). A one-word singular also matches its simple plural, and a word given as
+/** Each game's words, ours (lower case) to the inspiration's (the family's, for the stacking game and Floral Harmony). A one-word singular also matches its simple plural, and a word given as
  *  itself keeps a phrase as it is (so "as well" is never a feature). Longer phrases are matched first. */
 const TRADITIONAL = {
   // world-conquest dice games
@@ -9372,7 +9372,7 @@ const SKINS = {
 const GAMES = Object.freeze(Object.keys(TRADITIONAL));
 const gameTerms = (game) => Object.keys(TRADITIONAL[game] || {}).filter((k) => TRADITIONAL[game][k] !== k);
 /** Names a skin never changes: the games' own titles and the project's. */
-const TITLES = ["Overture of Empires", "Capo", "Brass and Banners", "The Island Fable", "Grain and Glass", "An Inch of Ink", "Margins of Trust", "Hedge and Highway", "The stacking game", "The Garden", "Arnote Studios"];
+const TITLES = ["Overture of Empires", "Capo", "Concerto of Conquest", "Shanty of the Shores", "Pastorale of Plenty", "Rhapsody of Realms", "Envoy Ensemble", "Masonry Melody", "Arpeggio Ascent", "Floral Harmony", "Arnote Studios"];
 const SKIN_KEY = "capo-skin";
 
 let tests = false, memo = null;
@@ -9772,8 +9772,8 @@ $m[66] = (($x) => {
 const { VERSION } = $m[57];
 
 /** The nine games, in Home's order, by their page keys. Capo's page key is "game". */
-const NINE = [["banners", "Brass and Banners"], ["fable", "The Island Fable"], ["glass", "Grain and Glass"], ["inch", "An Inch of Ink"], ["game", "Capo, the story game"],
-  ["margins", "Margins of Trust"], ["stacking", "The stacking game"], ["tile", "Hedge and Highway"], ["garden", "The Garden"]];
+const NINE = [["banners", "Concerto of Conquest"], ["fable", "Shanty of the Shores"], ["glass", "Pastorale of Plenty"], ["inch", "Rhapsody of Realms"], ["game", "Capo, the story game"],
+  ["margins", "Envoy Ensemble"], ["stacking", "Arpeggio Ascent"], ["tile", "Masonry Melody"], ["garden", "Floral Harmony"]];
 const RESULTS = ["won", "lost", "tie"];
 const FORMAT = "overture-plays";
 /** Where the website keeps the record. */
@@ -10755,7 +10755,7 @@ function losses(e, tieBoth) {
   return per;
 }
 
-// ---- Brass and Banners' own moments (p65): two sides facing over a fight, strength arriving, a land won whole or broken, a set handed in ----
+// ---- Concerto of Conquest' own moments (p65): two sides facing over a fight, strength arriving, a land won whole or broken, a set handed in ----
 const NONE_SEAT = -1, OUTCOME = { taken: "Taken", held: "Held", off: "Broken off" };
 /**
  * Two sides facing over a fight: each side's name and strength in its colour, the chance between them. steps [[ms, a, d, middle]]
@@ -10874,7 +10874,7 @@ function glow(s) {
   document.querySelectorAll("#seats > li")[s]?.animate?.([{ boxShadow: "0 0 0 0 rgba(255,226,150,0)" }, { boxShadow: "0 0 0 5px rgba(255,226,150,.9)", offset: 0.3 }, { boxShadow: "0 0 0 0 rgba(255,226,150,0)" }], { duration: 650, easing: "ease-out" });
 }
 
-// ---- Grain and Glass's own moments (p58): a number called out, a hex that pays, a count going up, a piece set down ----
+// ---- Pastorale of Plenty's own moments (p58): a number called out, a hex that pays, a count going up, a piece set down ----
 const INK = "#1a1411", CREAM = "#fdf6e4", out3 = (k) => 1 - (1 - k) ** 3, tint = (rgb, m, add = 0) => `rgb(${rgb.map((v) => Math.round(clamp(v * m + add, 0, 255)))})`;
 let scored = { m: null, at: [] }; // the points each seat had when last told, to show what a move changed
 /** A rounded label with its text, centred on x, y. */
@@ -10978,7 +10978,7 @@ function fillGlow(s) {
   document.querySelectorAll("#fills > i")[s]?.animate?.([{ filter: "brightness(1)" }, { filter: "brightness(1.7)", offset: 0.3 }, { filter: "brightness(1)" }], { duration: 900, easing: "ease-out" });
 }
 
-// ---- The Island Fable's own moments (p62): a hex changing hands, a piece falling, land cut off, a rank growing, a move out of sight ----
+// ---- Shanty of the Shores's own moments (p62): a hex changing hands, a piece falling, land cut off, a rank growing, a move out of sight ----
 /** A point just above a cell, for a chip; lift moves it further up. */
 const above = (where, at, lift = 0) => () => { const q = where(at); return { x: q.x, y: q.y - clamp(q.r * 0.6, 14, 34) - lift }; };
 /** A pawn standing at x, y (its foot), r its size; rank bands on its chest. */
@@ -12127,7 +12127,7 @@ const { crosses } = $m[80];
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
 const TYPES = { scenario: "Scenario", story: "Story", replay: "Replay" };
-const GAMES = { capo: "Capo", inch: "An Inch of Ink", fable: "The Island Fable", banners: "Brass and Banners", glass: "Grain and Glass" };
+const GAMES = { capo: "Capo", inch: "Rhapsody of Realms", fable: "Shanty of the Shores", banners: "Concerto of Conquest", glass: "Pastorale of Plenty" };
 /** The two licences an entry may carry, chosen by the person who made it. */
 const LICENCES = { "CC-BY-4.0": "CC BY 4.0: anyone may use, change and share it, naming you", "CC0-1.0": "CC0: anyone may use, change and share it, no name needed" };
 /** Characters, as written in the file. A file over its size is refused before it is read. */
@@ -12480,8 +12480,8 @@ const { ABOUT_APP } = $m[83];
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
 /** The table games, in Home's order, by their keys: [key, name]. */
-const TABLES = [["banners", "Brass and Banners"], ["fable", "The Island Fable"], ["glass", "Grain and Glass"], ["inch", "An Inch of Ink"],
-  ["margins", "Margins of Trust"], ["stacking", "The stacking game"], ["tile", "Hedge and Highway"], ["garden", "The Garden"]];
+const TABLES = [["banners", "Concerto of Conquest"], ["fable", "Shanty of the Shores"], ["glass", "Pastorale of Plenty"], ["inch", "Rhapsody of Realms"],
+  ["margins", "Envoy Ensemble"], ["stacking", "Arpeggio Ascent"], ["tile", "Masonry Melody"], ["garden", "Floral Harmony"]];
 
 // what: "keep" is a game or record, asked about one by one before the app's own is replaced; "setting" is asked about once
 // for all. game: a kept game (story, or a table game's key). save: the save kind the record also goes in as, in the app.
@@ -12493,8 +12493,8 @@ const set = (label, o) => ({ what: "setting", label, most: 64000, ...o });
 const CARRY = new Map([
   ["capo-game-1", keep("Capo, the story game", { game: "story", most: 5 * MB })], // site/game.js KEEP
   ...TABLES.map(([k, name]) => [`capo-${k}-2`, keep(name, { game: k })]), // site/table.js KEY
-  ["capo-banners-campaign", keep("the Brass and Banners campaign", { save: "campaign", most: 4 * MB })], // site/legacy.js
-  ["capo-inch-ledger", keep("the Inch of Ink ledger", { save: "ledger", most: MB })], // site/ledger.js
+  ["capo-banners-campaign", keep("the Concerto of Conquest campaign", { save: "campaign", most: 4 * MB })], // site/legacy.js
+  ["capo-inch-ledger", keep("the Rhapsody of Realms ledger", { save: "ledger", most: MB })], // site/ledger.js
   ["capo-scenarios-1", keep("your opened scenarios", { save: "scenario", most: 4 * MB })], // site/game.js SHELF
   ["capo-story-saves-1", keep("Capo's saved games", { most: 4 * MB })], // site/storysaves.js SAVES_KEY
   ["capo-own-draft-1", keep("your own scenario, half made", { most: MB })], // site/importer.js DRAFT_KEY
@@ -12511,13 +12511,13 @@ const CARRY = new Map([
   ["capo-tent-theme", set("the light")], // site/table.js THEME
   ["capo-tray", set("the tray")],
   ["capo-log", set("the log")],
-  ["capo-banners-era", set("Brass and Banners' era")],
-  ["capo-fable-voyage", set("The Island Fable's voyage", { json: true })],
-  ["capo-fable-first", set("The Island Fable, won")],
-  ["capo-inch-tips", set("An Inch of Ink's tips")],
-  ["capo-inch-choice", set("An Inch of Ink's choice", { json: true })],
+  ["capo-banners-era", set("Concerto of Conquest' era")],
+  ["capo-fable-voyage", set("Shanty of the Shores's voyage", { json: true })],
+  ["capo-fable-first", set("Shanty of the Shores, won")],
+  ["capo-inch-tips", set("Rhapsody of Realms's tips")],
+  ["capo-inch-choice", set("Rhapsody of Realms's choice", { json: true })],
   ["capo-stacking-puzzles", set("the stacking puzzles solved")],
-  ["capo-tile-daily", set("Hedge and Highway's daily best", { json: true })],
+  ["capo-tile-daily", set("Masonry Melody's daily best", { json: true })],
   ...TABLES.flatMap(([k, name]) => [[`capo-${k}-look`, set(`${name}'s board look`)], [`capo-${k}-coach`, set(`${name}'s first game, done`)]]),
 ]);
 
@@ -12614,7 +12614,7 @@ const CATALOGUE = {
   margins: { sets: ["classic", "ours"], normal: "classic", expansions: [], open: [] },
 };
 
-// Traditional only, with no expansion on, as Play starts it. people stays: two people live in An Inch of Ink is played on the site today.
+// Traditional only, with no expansion on, as Play starts it. people stays: two people live in Rhapsody of Realms is played on the site today.
 const traditional = (open = []) => ({ sets: ["classic"], expansions: [], open });
 
 /** Each target: games (by id, each with what it offers), modes, and needs it can meet (null: any). */
@@ -12773,7 +12773,7 @@ const { GAMES, PIECES, SKINS, SKIN_MAX, addCustomSkin, customSkins, gameTerms, p
 const { STYLES } = $m[45];
 
 /** Each game's name, as written (a skin never changes a title). */
-const GAME_NAMES = { banners: "Brass and Banners", fable: "The Island Fable", glass: "Grain and Glass", inch: "An Inch of Ink", margins: "Margins of Trust", tile: "Hedge and Highway", stacking: "The stacking game", garden: "The Garden" };
+const GAME_NAMES = { banners: "Concerto of Conquest", fable: "Shanty of the Shores", glass: "Pastorale of Plenty", inch: "Rhapsody of Realms", margins: "Envoy Ensemble", tile: "Masonry Melody", stacking: "Arpeggio Ascent", garden: "Floral Harmony" };
 const BASE_NAMES = { ours: "Our own", traditional: "Traditional" };
 
 function el(doc, tag, attrs = {}, ...kids) {
@@ -14414,7 +14414,7 @@ const homeHref = () => { const w = wording(), a = document.querySelector("#title
 const OWN = "Play starts the game as chosen below.";
 const SAVED = () => `Your games are kept only ${wording().here} and are never sent anywhere. Save to a file to keep a copy or move it.`;
 // test hook (ruling 81): with test skins on (site/words.js), the rules description and How to play name the Traditional rule set's
-// inspiration once, as plain attribution: never in a title, button, share card, file name or picture. The stacking game and The
+// inspiration once, as plain attribution: never in a title, button, share card, file name or picture. Arpeggio Ascent and The
 // Garden name only the family (ruling 91).
 const INSPIRED_BY = {
   banners: "Risk", inch: "Territorial.io and OpenFront.io", glass: "Catan", fable: "Slay", margins: "Diplomacy", tile: "Carcassonne",
@@ -14581,7 +14581,7 @@ function createTable(G) {
   $("choice").querySelector(".go")?.prepend(back);
   // the finished game, move by move: every game replays from its seed and moves, so any moment of it can be shown again
   const story = el("div", undefined, "story"), storyRange = el("input"), storyAt = el("output"), storyHead = el("label", "The game again, move by move", "cap"), storyRow = el("div", undefined, "story-row");
-  // G.dock (Grain and Glass): on a wide screen the move's lists scroll as one part, and the row that ends a move stands below it, never over it
+  // G.dock (Pastorale of Plenty): on a wide screen the move's lists scroll as one part, and the row that ends a move stands below it, never over it
   if (G.dock) { const c = $("choice"), body = el("div", undefined, "act-scroll"); body.append(...[...c.children].filter((e) => !e.classList.contains("go"))); c.prepend(body); document.body.classList.add("docked"); }
   const storyBack = el("button", "‹", "quiet"), storyOn = el("button", "›", "quiet");
   Object.assign(storyRange, { type: "range", min: "0", step: "1", id: "story" });
@@ -14761,7 +14761,7 @@ function createTable(G) {
     dock.classList.toggle("short", short); document.body.classList.toggle("logmenu", short);
   }
   world = worldView({ T, board: () => board, on: () => first(), room: () => roomNow, zoom, el });
-  T.offView = (cells, rgb, name) => world.offView(cells, rgb, name); // a game's own moves out of sight (An Inch of Ink's live map)
+  T.offView = (cells, rgb, name) => world.offView(cells, rgb, name); // a game's own moves out of sight (Rhapsody of Realms's live map)
   function makeBoard() {
     board?.destroy();
     $("stage").replaceChildren();
@@ -14792,9 +14792,9 @@ function createTable(G) {
     if ((at !== document.body && at.getClientRects().length && !at.disabled) || $("sheet").open || !T.ready()) return;
     const was = !held || held === "end" ? null : $(held), ok = (e) => e && !e.disabled && e.getClientRects().length;
     const to = ok(was) && was.matches("button") ? was : was?.querySelector("[aria-checked=true], [tabindex='0']");
-    // else the chosen row of the first list in sight, else the main button: a game may keep rows it is not showing (Grain and Glass's build tabs)
+    // else the chosen row of the first list in sight, else the main button: a game may keep rows it is not showing (Pastorale of Plenty's build tabs)
     const first = (q) => [...$("choice").querySelectorAll(q)].find(ok);
-    // p60: a game may name where the keyboard lands (Grain and Glass's offer card), so Enter never takes an offer by chance
+    // p60: a game may name where the keyboard lands (Pastorale of Plenty's offer card), so Enter never takes an offer by chance
     landing(ok, () => G.landing?.(T), to, () => first("[role=radio][tabindex='0']:not(:disabled)"), () => first("button.main:not(:disabled)"), () => first("button:not(:disabled):not(#back)"))?.focus({ preventScroll: true });
   }
   function panel() {
@@ -14834,7 +14834,7 @@ function createTable(G) {
       const c = G.cellsOf(p, s), out = G.outOf ? G.outOf(p, s) : !c, li = el("li", undefined, `seat${s === T.match.turn ? " now" : ""}${out ? " out" : ""}`), dl = el("dl");
       const figures = [[G.unit || "Land", G.landText ? G.landText(c, goal) : innerWidth > 820 || seats < 3 ? `${c}/${goal}` : c], ...G.stats(p, s)], kind = T.kinds[s] === "you" && T.solo() ? "You" : WORDS[T.kinds[s]];
       for (const [k, v] of figures) { const d = el("div"); d.append(el("dt", k), el("dd", String(v))); dl.append(d); }
-      const mark = G.markOf?.(p, s); // p81: a mark beside the name, such as Brass and Banners' leader: { node, say }
+      const mark = G.markOf?.(p, s); // p81: a mark beside the name, such as Concerto of Conquest' leader: { node, say }
       li.append(sign(s), el("b", NAMES[s]), ...(mark ? [mark.node] : []), el("small", kind), dl);
       li.title = [`${NAMES[s]}${kind ? `, ${kind}` : ""}${mark ? `, ${mark.say}` : ""}`, ...figures.map(([k, v]) => `${k}: ${v}`)].join("\n"); // every figure, for a card too narrow to show them all (p63)
       li.style.setProperty("--seat", `rgb(${RGB[s]})`);
@@ -15817,7 +15817,7 @@ function stillMarks(make, list, mid, S) {
       continue;
     }
     const corner = p.dx !== undefined; // p84: a building on a corner of its hex
-    const [x, y] = corner ? [c[0] + p.dx * S, c[1] + p.dy * S] : c, h = S * (corner ? 0.5 : 0.62), kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[p.kind] || p.kind; // An Inch of Ink's places
+    const [x, y] = corner ? [c[0] + p.dx * S, c[1] + p.dy * S] : c, h = S * (corner ? 0.5 : 0.62), kind = { well: "cairn", quay: "port", watch: "fort", archive: "depot" }[p.kind] || p.kind; // Rhapsody of Realms's places
     if (kind === "route") {
       for (const j of p.joins || []) { // a link from hex to hex in the seat's colour, stopping short of a number
         const d = mid(j.to);
@@ -15854,7 +15854,7 @@ function stillMarks(make, list, mid, S) {
  */
 function hexBoard(T, stage, o) {
   let b = null, svg = null, pat = false, room = {}, given = {}; // layout hook: given, the free part as the shell gave it
-  let seatsNow = o.seats || null; // p90: a game's own seat colours (An Inch of Ink deals one for every nation), else the seats'
+  let seatsNow = o.seats || null; // p90: a game's own seat colours (Rhapsody of Realms deals one for every nation), else the seats'
   const seatRGB = (s) => (seatsNow ? seatsNow[s] : RGB[s]) || RGB[s % RGB.length] || [150, 150, 150];
   // reading hook (p10-reading): the key to the symbols on the board, at the foot of the free part of the screen
   const key = o.reading?.key ? legend(o.reading.key) : null;
@@ -15923,7 +15923,7 @@ function hexBoard(T, stage, o) {
       svg.append(g);
       if (over) laid.push(over);
       const lines = !o.fine || o.fine.mid[i] === k ? stillLines(all.get(i)) : []; // reading hook (p10-reading); p60: a place of fine cells is written once, at its middle
-      // p60: on a wide map of small hexes (An Inch of Ink's world) the words grow with the map, with a pale edge, so they can be read
+      // p60: on a wide map of small hexes (Rhapsody of Realms's world) the words grow with the map, with a pale edge, so they can be read
       for (const [words2, rise, px] of lines) { const t = make("text", { x, y: y + rise * grow, "text-anchor": "middle", "font-size": px * grow, "font-weight": 700, fill: "#12171a", ...(grow > 1 ? { stroke: "rgba(253,246,228,.9)", "stroke-width": px * grow * 0.16, "paint-order": "stroke" } : {}), "pointer-events": "none" }); t.textContent = words2; words.push(t); }
       const text = lines.length ? "" : (p ? (p.kind === "army" ? String(p.count) : p.kind === "tower" ? `${p.count}⌂` : "▲".repeat(p.rank || 0)) : o.fine ? "" : s >= 0 && !rimmed ? String(s + 1) : o.rough[i] ? "∧" : ""); // reading hook (p10-reading)
       // p60: on a world of fine cells the counts are sized to the map, with a pale edge
@@ -16012,7 +16012,7 @@ $m[95] = (($x) => {
 // game's seed and moves, with the one choice made after it. Points, marks and opened seals are never stored: they are
 // folded again from the record, game by game, so a campaign replays the same on every machine and a file cannot lie.
 //
-// A game's legacy layer (for Brass and Banners: src/games/banners/legacy.js) gives:
+// A game's legacy layer (for Concerto of Conquest: src/games/banners/legacy.js) gives:
 //   game                 the game's id
 //   rules                { version: game }   every rules version a campaign may be pinned to
 //   story                { id, tale, title, lengths, seats, pool, rewards, seals, chapters }   plain data
@@ -16189,7 +16189,7 @@ $x.CAMPAIGN = CAMPAIGN; $x.TESTS = TESTS; $x.beginCampaign = beginCampaign; $x.o
 return $x; })({});
 $m[96] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Brass and Banners as a legacy campaign (early: the basic structure). The campaign record and its fold are
+// Concerto of Conquest as a legacy campaign (early: the basic structure). The campaign record and its fold are
 // src/core/campaign.js; this is what Banners adds: its first story as data, the options each game is played with,
 // and what a finished game leaves behind. Marks reach the board through one open option (./marks.js).
 const { NONE, banners, cellsOf } = $m[29];
@@ -16248,7 +16248,7 @@ function factsOf(m, steps, n) {
   return { game: n, winners, order, out, strongest, happened: fallen >= 0 ? ["capital_falls"] : [], slots: fallen >= 0 ? { fallen_capital: fallen } : {} };
 }
 
-/** Brass and Banners' legacy layer, for src/core/campaign.js. */
+/** Concerto of Conquest' legacy layer, for src/core/campaign.js. */
 const LEGACY = { game: banners.id, rules: RULES, story: LONG_MUSTER, optionsFor, factsOf };
 
 /** The chapter text before game n. */
@@ -16258,7 +16258,7 @@ $x.LONG_MUSTER = LONG_MUSTER; $x.RULES = RULES; $x.LEGACY = LEGACY; $x.chapterOf
 return $x; })({});
 $m[94] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Brass and Banners' campaign screens (early): start a campaign of 5 or 10 games, play each with the campaign's rules,
+// Concerto of Conquest' campaign screens (early): start a campaign of 5 or 10 games, play each with the campaign's rules,
 // save and open the campaign file, and break the seals a finished game opens. Reached only from "Campaign (early)" in
 // Banners' own setup. The record and its fold: src/core/campaign.js; the story and the marks: src/games/banners/legacy.js.
 const { Refusal, createMatch } = $m[8];
@@ -16372,7 +16372,7 @@ function fresh(box) {
     }));
   };
   draw();
-  box.append(el("h3", S.title), el("p", `${chapterOf(1)} A campaign of Brass and Banners on the world map: the war is dealt out and won at 65% of the land or on the most land after 20 rounds. A win is worth ${S.rewards.win} points and holding on to the end ${S.rewards.live}. The winner names a province, the seat that placed last starts the next game with ${S.rewards.bonus} more, and sealed changes open when their moment comes.`),
+  box.append(el("h3", S.title), el("p", `${chapterOf(1)} A campaign of Concerto of Conquest on the world map: the war is dealt out and won at 65% of the land or on the most land after 20 rounds. A win is worth ${S.rewards.win} points and holding on to the end ${S.rewards.live}. The winner names a province, the seat that placed last starts the next game with ${S.rewards.bonus} more, and sealed changes open when their moment comes.`),
     line("Length", length), line("Players", count), who,
     button("Begin the campaign", () => {
       const id = [...crypto.getRandomValues(new Uint32Array(2))].map((v) => v.toString(36)).join("").slice(0, 12);
@@ -16486,7 +16486,7 @@ $x.campaign = campaign;
 return $x; })({});
 $m[97] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Brass and Banners, what the table shows (p65): a battle as a run of throws, the strength a turn brings and why, lands won
+// Concerto of Conquest, what the table shows (p65): a battle as a run of throws, the strength a turn brings and why, lands won
 // whole or broken, the hand at a glance, a bot's turn in one line, and how the game turned. Looks only: nothing here changes a
 // game. No page needed, so it is tested alone (test/brassfeel.test.mjs).
 const { NONE, banners, boardOf, bonusOf, cellsOf, nameOf, setWorth, setsOf, suitOf, terms, wholeOf } = $m[29];
@@ -16681,7 +16681,7 @@ $x.SUITS = SUITS; $x.percent = percent; $x.battleOf = battleOf; $x.OUTCOME = OUT
 return $x; })({});
 $m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Brass and Banners on the table: place strength, attack with dice, move in, move once.
+// Concerto of Conquest on the table: place strength, attack with dice, move in, move once.
 const { BAG, EXPANSIONS, FORT, HAND, NONE, SAFETY, SWITCHES, banners, bonusOf, bordersOf, boardOf, capsHeld, capsToWin, cellsOf, gain, goalOf, landOf, muster, nameOf, odds, setWorth, setsOf, stands, suitOf, terms, toll, wholeOf } = $m[29];
 const { choose, thinking } = $m[30];
 const { DICE } = $m[17];
@@ -16982,7 +16982,7 @@ function turnLine(e, p, plain) {
   return `${e.kind === "move" ? `${plain} ` : ""}${tellTurn(start, p, e.seat, NAMES, viewer(T))}`; // p68: "from you" when one person plays; the summary since your last turn keeps it (keeps)
 }
 const T = createTable({
-  game: banners, key: "banners", title: "Brass and Banners", won: "The land is yours.", outOf: (p, s) => p.round > 1 && cellsOf(p, s) === 0, seats: [2, 3, 4, 5, 6], normal: 4, lengths: [], hard: true, nameOf,
+  game: banners, key: "banners", title: "Concerto of Conquest", won: "The land is yours.", outOf: (p, s) => p.round > 1 && cellsOf(p, s) === 0, seats: [2, 3, 4, 5, 6], normal: 4, lengths: [], hard: true, nameOf,
   // bots do not linger: moving in and placing are quick, a fight is given time to be read
   pace: (p) => (p.phase === "occupy" ? 110 : p.phase === "attack" ? (p.owner.length > 40 ? 300 : 380) : 220),
   placeOf: (p, s) => (p.points ? 1000 * p.points[s] + cellsOf(p, s) : cellsOf(p, s)),

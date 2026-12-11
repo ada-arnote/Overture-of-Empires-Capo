@@ -6,7 +6,7 @@ import { canMove, clippedArea, drawnShare, edgeSpot, fillZoom, holdSpan, miniSiz
 import { boardRoom } from "../site/shell.js";
 
 test("a wide map fills the room's height; a board near the room's shape stays whole", () => {
-  assert.equal(fillZoom(700, 333), 700 / 333); // Brass and Banners' world at 1280 by 800, drawer open
+  assert.equal(fillZoom(700, 333), 700 / 333); // Concerto of Conquest' world at 1280 by 800, drawer open
   assert.equal(fillZoom(700, 600), 1); // gains too little to hide the rest of the board
   assert.equal(fillZoom(700, 700), 1);
   assert.equal(fillZoom(900, 200), 3); // never past three times

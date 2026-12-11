@@ -35,9 +35,9 @@ const STANDING = (capo) => JSON.stringify({
   as_of: "a test review", review: "nowhere", bars: { desktop: 8, website: 7 }, must_launch: { surface: "desktop", page: "capo" },
   pages: [
     { surface: "desktop", page: "capo", name: "Capo, the story game", score: capo, from: "t" },
-    { surface: "desktop", page: "glass", name: "Grain and Glass", score: 6, from: "t" },
+    { surface: "desktop", page: "glass", name: "Pastorale of Plenty", score: 6, from: "t" },
     { surface: "website", page: "front", name: "The front page", score: 8, from: "t" },
-    { surface: "desktop", page: "fable", name: "The Island Fable", score: null, from: "not reviewed" },
+    { surface: "desktop", page: "fable", name: "Shanty of the Shores", score: null, from: "not reviewed" },
   ],
 }, null, 2);
 
@@ -129,8 +129,8 @@ test("the release notes: players first, in plain words; contributors after; the 
   assert.ok(notes.indexOf("## What is new for players") < notes.indexOf("## For contributors"));
   assert.match(notes, /^# Overture of Empires 1\.0$/m);
   assert.match(notes, /unknown publisher\. Choose \*\*More info\*\*, then \*\*Run anyway\*\*/);
-  assert.match(notes, /- Grain and Glass \(the app\)/);
-  assert.match(notes, /- The Island Fable \(the app\)/, "a page with no score yet is marked early too");
+  assert.match(notes, /- Pastorale of Plenty \(the app\)/);
+  assert.match(notes, /- Shanty of the Shores \(the app\)/, "a page with no score yet is marked early too");
   assert.doesNotMatch(notes, /Claude|Anthropic|Co-Authored-By/i);
 });
 
@@ -261,7 +261,7 @@ test("the people's results: the legibility gate and each game's finishes, as inf
   const p = people(PEOPLE);
   assert.equal(p.legibility, "passes (3 of 4)", "P3 has one wrong: two right is not enough");
   assert.deepEqual(p.finished.filter(([, , n]) => n).map(([k, , n]) => [k, n]), [["fable", 1], ["game", 3]]);
-  assert.match(p.finishedSay, /^Brass and Banners 0, The Island Fable 1, .*Capo 3, .*\(3 each for the bar\)$/);
+  assert.match(p.finishedSay, /^Concerto of Conquest 0, Shanty of the Shores 1, .*Capo 3, .*\(3 each for the bar\)$/);
   assert.ok(p.lines.includes("  legibility: passes (3 of 4)"));
   assert.ok(p.lines.some((l) => /"passed" as written disagrees with the grades for P3/.test(l)));
   assert.ok(p.lines.some((l) => /1 to 10: 7, 5, 4, 9 \(not a score/.test(l)));
@@ -284,7 +284,7 @@ test("the dry run says GO for the owner only when every automatic check passes a
   assert.match(r.verdict, /^GO for the owner/);
   // the people's rows: information beside the slip rule; the owner's item about people stays theirs to tick
   assert.match(r.text, /^info +People: legibility gate +legibility: passes \(3 of 4\)$/m);
-  assert.match(r.text, /^info +People: finished each game +Brass and Banners 0, /m);
+  assert.match(r.text, /^info +People: finished each game +Concerto of Conquest 0, /m);
   assert.match(r.text, /^\[ \] owner +Phase 5's people tests +three people finish each game/m);
   assert.match(r.text, /^People: 4 sessions, 2026-12-12 \(0\.12\.0-beta\.2\)\. Information only\.$/m);
   assert.match(r.rows.find((x) => x.what === '"Late 2026" rolled forward').say, /already current/);

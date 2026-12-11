@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// How a first game of The Island Fable goes for a newcomer, measured with scripted players on the game Play starts (Traditional,
+// How a first game of Shanty of the Shores goes for a newcomer, measured with scripted players on the game Play starts (Traditional,
 // two seats, a medium round island), and how fair the seats are with bots on both. Played on the rules alone, seeded, so the
 // same command always gives the same numbers.
 //   node tools/fabletiers.mjs players [--games 200] [--tiers gentle,easy,normal] [--who newcomer,taught] [--first 0,1] [--workers 8]

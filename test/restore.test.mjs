@@ -160,7 +160,7 @@ test("a damaged branch is let go, not the game; a damaged tree is one branch", (
   assert.equal(switchTo(p, 1).why, "That branch could not be read.");
 });
 
-test("another game: Grain and Glass goes back and on the same way", () => {
+test("another game: Pastorale of Plenty goes back and on the same way", () => {
   const m = createMatch(glass, { seed: "g1", options: { seats: 3 } });
   playTo(m, 5, glassChoose);
   const pt = pointsOf(m, KINDS).find((p) => p.round === 3), b = goBack(m, pt.n).match;

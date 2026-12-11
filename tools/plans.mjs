@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Are plans worth buying in Grain and Glass? Bots that aim for a plan whenever their next build is two goods or more
+// Are plans worth buying in Pastorale of Plenty? Bots that aim for a plan whenever their next build is two goods or more
 // away play bots that do not, on Traditional. Each seed is played both ways round (the seekers on the even seats, then
 // on the odd ones), so every seat is tried both ways. Plans are worth their price when the seekers win about their share.
 // node tools/plans.mjs                 2 to 6 seats, 300 seeds each, so 600 games a seat count

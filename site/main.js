@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The front page, in one dark blue (ruling 151): its footer, the folding menu,
-// and the desk, where a real game of Brass and Banners is played by bots when the device can draw it (live.js).
+// and the desk, where a real game of Concerto of Conquest is played by bots when the device can draw it (live.js).
 // The board on the desk is a link into that game; its Pause button sits outside the link, in the caption.
 import { footer } from "./footer.js";
 import { VERSION } from "./config.js";

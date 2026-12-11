@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Grain and Glass, Traditional (rules version 8, ruling 175): the settle-and-trade game as its original is played, on corners and
+// Pastorale of Plenty, Traditional (rules version 8, ruling 175): the settle-and-trade game as its original is played, on corners and
 // edges. Nineteen land hexes in a frame of sea (thirty at five and six seats), five goods, settlements and cities on the corners
 // where hexes meet and roads on the edges between them, the original's costs, piece counts, bank, card deck, awards and
 // thresholds, harbours on the coast and the robber starting on the desert. The island is dealt at random from the standard

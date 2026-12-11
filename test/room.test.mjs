@@ -259,7 +259,7 @@ test("a forced split through the room stops both sides at once, and both keep bo
   a.close(); b.close();
 });
 
-test("real time: An Inch of Ink in lockstep through the room, sums and fingerprints checked, to the end of its clock", async () => {
+test("real time: Rhapsody of Realms in lockstep through the room, sums and fingerprints checked, to the end of its clock", async () => {
   const w = world(), inchGame = CURRENT.find((g) => g.id === "inch");
   const options = { style: "custom", live: true, nations: 8, map: "continents", rivals: "even", people: 2, time: 600 };
   const sides = {};

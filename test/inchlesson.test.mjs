@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink's lesson (src/games/inch/lesson.js, site/inchlesson.js): a scripted newcomer completes every step in order on the
+// Rhapsody of Realms's lesson (src/games/inch/lesson.js, site/inchlesson.js): a scripted newcomer completes every step in order on the
 // lesson's own game, at the clock the lesson runs; and every word a newcomer meets on the screen has a meaning in How to play.
 import { test } from "node:test";
 import assert from "node:assert/strict";

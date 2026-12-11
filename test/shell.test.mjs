@@ -80,7 +80,7 @@ test("take back stops at chance and at other seats' moves, and the game still re
   assert.equal(again.fingerprint(), m.fingerprint());
 });
 
-test("take back stops at a drawn plan in Grain and Glass: the deck was shuffled at setup, so no dice change, but the card was seen", () => {
+test("take back stops at a drawn plan in Pastorale of Plenty: the deck was shuffled at setup, so no dice change, but the card was seen", () => {
   const m = createMatch(glass, { seed: "peek", options: { seats: 3, style: "custom" } }), dice = chance(seedState("bots/peek")), kinds = ["you", "you", "you"];
   while (m.turn !== null && !m.legal().some((x) => x.do === "plan")) m.play(choose(m.position, dice, "normal"));
   assert.ok(m.turn !== null, "a plan could be drawn at some point");

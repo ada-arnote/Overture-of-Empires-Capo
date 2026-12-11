@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The stacking game's first puzzles, on the small board: positions met in games between bots, each with exactly one first
+// Arpeggio Ascent's first puzzles, on the small board: positions met in games between bots, each with exactly one first
 // move that traps the rival Lodestone in time, whatever they answer (the tests check it by trying every line). Each is the
 // open option `puzzle` of the rules: cells as [cell, stones from the bottom], pouches, the seat to move, which seat plays
 // up the board, and the turns allowed. `answer` is for the tests and the page's "Show the answer"; it is not in the option.

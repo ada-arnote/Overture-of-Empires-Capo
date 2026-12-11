@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Bots for The Island Fable. One action at a time: try each on a copy and keep the best, or stop.
+// Bots for Shanty of the Shores. One action at a time: try each on a copy and keep the best, or stop.
 // It also looks a few steps ahead for one strike: raise scouts onto a unit, or join two where steps at home are free, then take.
 // Tiers: random, easy (noisy), normal, and hard, which reads its rivals too (keen). Gentle is the lesson's and the voyage's first rival.
 import { NONE, WOOD, act, beats, boardOf, cellsOf, defence, fable, goalOf, groupsOf, landOf, raiseOf, territories, topOf, upkeepOf } from "./rules.js";

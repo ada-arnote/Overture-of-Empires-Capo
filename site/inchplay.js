@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An Inch of Ink in real time, live between two browsers (ruling 155; the servers paper's real-time lockstep). Two people share one
+// Rhapsody of Realms in real time, live between two browsers (ruling 155; the servers paper's real-time lockstep). Two people share one
 // map and the bots fill the other nations, played the same on both sides. The invitation and the reply are the live link's
 // (site/livelink.js): a link with a WebRTC offer, a reply link, then a data channel straight between the two browsers; the one outside
 // address is the STUN service in config.js, reached only after a player asks for live play. The exchange is src/core/lockstep.js:
@@ -23,7 +23,7 @@ import { $, el, sheet, toast } from "./table.js";
 import { rivalsSetup, useInviter, useNet } from "./inchlive.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { say as spoken, skinned, wording } from "./words.js";
-// skins hook: live-play lines that are set straight on the page are said in the current skin's words for An Inch of Ink
+// skins hook: live-play lines that are set straight on the page are said in the current skin's words for Rhapsody of Realms
 const inked = (t) => skinned(t, "inch");
 
 const { GATHER, HAND, OPEN, blobOf, gathered, secret, squeeze, unsqueeze } = PARTS;
@@ -45,7 +45,7 @@ const sideOf = (seed) => { try { const k = JSON.parse(localStorage.getItem(SIDE_
 // rules shelf: each live game keeps the version of the rules it is played in (g.rules): today's, or an older one from the shelf for a
 // game brought back from an old save or opened from an old invitation. Its live engine and its bots are that version's (the rules
 // read their own live.js), and the greeting offers that version only, so both browsers play it or live play stops before any move.
-/** The game object for a version of An Inch of Ink this copy holds (the engine's shelf), or null. */
+/** The game object for a version of Rhapsody of Realms this copy holds (the engine's shelf), or null. */
 const rulesAt = (version) => (version === undefined || version === inch.version ? inch : shelved(inch.id, String(version)));
 /** The live table for one game: made once, kept across dropped connections, so promised secrets stay promised. */
 function lockFor(g) {
@@ -268,7 +268,7 @@ async function roomInvite(g) {
   try { room = await rooms.create({ game: inch.id, line: lineFor(inch.id, rules.version), options: g.options, roles: g.seat === 0 ? ["host", "friend"] : ["friend", "host"], mode: "live" }); } catch (e) { say.textContent = inked(e instanceof Refusal ? `${cap(e.message)}.` : "The room could not be made."); return; }
   const code = el("p", room.code, "code");
   code.setAttribute("aria-label", `Room code ${room.code.split("").join(" ")}`);
-  box.append(el("p", g.seed ? "Tell your friend this room code. They type it under Play live with a friend, in this game." : `Tell your friend this room code: ${about(g.options)} They open An Inch of Ink, choose Play live with a friend, and type it.`), code, ...copyRow(room.code, "room code"), el("small", ROOM_PRIVACY), el("small", FAIR_RT));
+  box.append(el("p", g.seed ? "Tell your friend this room code. They type it under Play live with a friend, in this game." : `Tell your friend this room code: ${about(g.options)} They open Rhapsody of Realms, choose Play live with a friend, and type it.`), code, ...copyRow(room.code, "room code"), el("small", ROOM_PRIVACY), el("small", FAIR_RT));
   seatRoom(g, room.code, 1 - g.seat, say);
 }
 /** Where a friend types the room code they were given. */
@@ -330,7 +330,7 @@ async function readInvite(i, o) {
   try { t = JSON.parse(new TextDecoder().decode(await l.open(""))); } catch (e) { if (e instanceof Refusal) throw e; throw new Refusal("live", "that invitation is broken"); }
   if (t?.v !== V || !["host", "guest"].includes(t.side) || (t.seed !== null && (typeof t.seed !== "string" || !t.seed.startsWith(DEALT)))) throw new Refusal("live", "that invitation is from another version of this game");
   const rules = typeof t.version === "string" || t.version === undefined ? rulesAt(t.version) : null;
-  if (!rules) throw new Refusal("version", `that invitation needs version ${String(t.version).slice(0, 20)} of An Inch of Ink; this copy has ${inch.version}`);
+  if (!rules) throw new Refusal("version", `that invitation needs version ${String(t.version).slice(0, 20)} of Rhapsody of Realms; this copy has ${inch.version}`);
   const options = readOptions(rules, t.options);
   if (options.people !== 2 || canon(options) !== canon(t.options)) throw new Refusal("live", "that invitation is not for a live game");
   return { id: l.id, options, seed: t.seed, side: t.side, o, rules };
@@ -355,7 +355,7 @@ async function arrive(hash) {
 function ask(inv) {
   if (!canLive()) { sheet("Play live", el("p", `${wording().keeper} cannot play live.`)); return; }
   const back = !!inv.seed, box = el("div", undefined, "stack");
-  box.append(el("p", back ? "Your friend asks you back into your live game of An Inch of Ink." : `Your friend asks you to play An Inch of Ink live with them, in real time: ${about(inv.options)} You each play a nation; the bots play the rest.`), el("small", spoken(PRIVACY)), el("small", FAIR_RT));
+  box.append(el("p", back ? "Your friend asks you back into your live game of Rhapsody of Realms." : `Your friend asks you to play Rhapsody of Realms live with them, in real time: ${about(inv.options)} You each play a nation; the bots play the rest.`), el("small", spoken(PRIVACY)), el("small", FAIR_RT));
   const row = el("div", undefined, "go"), go = button(back ? "Join again" : "Play live", "main", () => reply(inv, box));
   row.append(button("Not now", "quiet", () => closeSheet()), go);
   box.append(row);

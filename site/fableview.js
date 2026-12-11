@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Island Fable, what the table shows (p62): a turn's pay, land cut off, a bot's turn in one line, and how the game turned.
+// Shanty of the Shores, what the table shows (p62): a turn's pay, land cut off, a bot's turn in one line, and how the game turned.
 // Looks only: nothing here changes a game. No page needed, so it is tested alone (test/fablefeel.test.mjs).
 import { FARM_PAYS, NONE, act, cellsOf, fable, groupsOf, nameOf, territories, upkeepOf } from "../src/games/fable/rules.js";
 import { villageName } from "../src/games/fable/names.js";

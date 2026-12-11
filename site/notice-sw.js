@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The "your turn" notice (ruling 155). Registered by site/rooms.js only when a player turns notices on for a game by turn.
 // It shows the notice the worker sends and opens that game's page on a tap. It keeps nothing and fetches nothing.
-const NAMES = { banners: "Brass and Banners", fable: "The Island Fable", glass: "Grain and Glass", inch: "An Inch of Ink" };
+const NAMES = { banners: "Concerto of Conquest", fable: "Shanty of the Shores", glass: "Pastorale of Plenty", inch: "Rhapsody of Realms" };
 const ROOM = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{6}$/;
 
 self.addEventListener("push", (e) => {

@@ -11,7 +11,7 @@ export const KEEP = { live: DAY, turns: 90 * DAY, ended: 7 * DAY, save: 365 * DA
 export const MOST = { body: 70000, socket: 16000, signal: 12000, move: 4000, save: 64000, endpoint: 800, sockets: 3, fails: 10, relay: 900000, held: 16 };
 export const RATES = { any: [240, MINUTE], room: [12, HOUR], join: [40, HOUR], save: [60, HOUR], ice: [30, HOUR] }; // per address, per window
 // messages a socket may send in that many ms. Over the relay each move is several messages (a promise, the move, the answer, a state
-// hash), and a real-time table sends about ten a second (src/core/lockstep.js); two bots playing Grain and Glass as fast as they can
+// hash), and a real-time table sends about ten a second (src/core/lockstep.js); two bots playing Pastorale of Plenty as fast as they can
 // through wrangler dev send about 115 a second for 3 s. 400 in 10 s closed such a game for good after about 130 moves (a closed
 // socket is not reopened), so the fence is set well above any table and still far below a flood.
 export const SOCKET_RATE = [3000, 10000];

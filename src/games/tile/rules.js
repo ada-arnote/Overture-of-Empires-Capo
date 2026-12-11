@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Hedge and Highway (working name): lay the countryside one square tile at a time, send stewards to its lanes,
+// Masonry Melody (working name): lay the countryside one square tile at a time, send stewards to its lanes,
 // towns, meadows and wells, and score what they hold. A finished lane or town scores at once and its stewards come
 // home; what is left scores at the end. Our own tiles, mix, scores and names.
 // Traditional: draw one tile, meadows on, six stewards, one bag. Capo: three tiles face up, no meadows, four stewards,

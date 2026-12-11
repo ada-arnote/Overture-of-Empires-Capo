@@ -17,7 +17,7 @@ export const ABOUT = {
     pitch: "Villages, purses and upkeep on a hex island. Cut a rival's land in two and watch the far half starve.",
     how: ["Each village keeps a purse. Spend it on units and forts.", "Step onto a rival's hex to take it. Land cut off from its village is lost.", "Units cost wages each turn. A village that cannot pay loses them."],
     players: "2 to 6, bots or friends", rules: ["Traditional", "Capo, our own", "Custom"], extras: ["Farms", "Boats", "Gales"], lesson: true,
-    pics: [["table.webp", 800, 500, "Close in on The Island Fable's table: knights, village halls with flags, and pawns on raised hexes in six colours."]],
+    pics: [["table.webp", 800, 500, "Close in on Shanty of the Shores's table: knights, village halls with flags, and pawns on raised hexes in six colours."]],
   },
   glass: {
     pitch: "Roll for goods, build, strike a bargain, and race to the points before the raider comes.",

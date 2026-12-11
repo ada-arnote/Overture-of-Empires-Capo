@@ -46,7 +46,7 @@ function previewOf(doc, picture) {
     el(doc, "div", { class: "lk-pv-top" }, el(doc, "span", { class: "lk-pv-mark" }), "Overture of Empires"),
     el(doc, "div", { class: "lk-pv-body" },
       el(doc, "div", { class: "lk-pv-nav" }, el(doc, "span", { class: "lk-pv-here" }, "Home"), el(doc, "span", {}, "Continue"), el(doc, "span", {}, "Library")),
-      el(doc, "div", { class: "lk-pv-room" }, hero, el(doc, "div", { class: "lk-pv-cards" }, card("Brass and Banners", "Take the world map."), card("The Island Fable", "A hex island war.")),
+      el(doc, "div", { class: "lk-pv-room" }, hero, el(doc, "div", { class: "lk-pv-cards" }, card("Concerto of Conquest", "Take the world map."), card("Shanty of the Shores", "A hex island war.")),
         el(doc, "span", { class: "lk-pv-focus" }, "Focus"))));
   return box;
 }
