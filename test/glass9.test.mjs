@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pastorale of Plenty rules 9: Traditional's free trading with the player whose turn it is, the building step at five and six
+// Pastorale of Plenty rules 9 and 10: Traditional's free trading (10: no limit on offers or amounts, counters back and forth) with the player whose turn it is, the building step at five and six
 // players, and the three ways to lay the island (at random, our fixed beginner island, numbers in a spiral).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createMatch } from "../src/core/index.js";
 import { glass } from "../src/games/glass/rules.js";
 import { choose } from "../src/games/glass/bot.js";
-import { DESERT, LAYOUTS, NONE, SPIRAL, TRADE, cornerMoves, shapeOf, spiralOf } from "../src/games/glass/corner.js";
+import { DESERT, LAYOUTS, NONE, SPIRAL, cornerMoves, shapeOf, spiralOf } from "../src/games/glass/corner.js";
 import { direct, inList } from "./fixtures/bots.js";
 
 const start = (seats = 4, seed = "c", deal) => createMatch(glass, { seed, options: { style: "classic", seats, ...(deal ? { deal } : {}) } });
@@ -17,7 +17,7 @@ function main(seats = 4, hands) {
   const m = start(seats, "trade");
   while (m.position.phase === "open") m.play(m.legal()[0]);
   const p = structuredClone(m.position);
-  Object.assign(p, { phase: "main", offers: TRADE.offers, tried: [], draft: null, ask: null });
+  Object.assign(p, { phase: "main", offers: 0, tried: [], draft: null, ask: null });
   hands.forEach((h, s) => { p.hands[s] = [...h]; });
   return p;
 }
@@ -38,13 +38,13 @@ test("free trading: any goods, any amounts, offered to one player, who takes it"
   const r = play(p, { do: "offer", to: o });
   assert.deepEqual(r.events.at(-1), { kind: "ask", seat: s, to: o, give: [2, 0, 1, 0, 0], get: [0, 3, 0, 0, 0] });
   assert.equal(r.position.seat, o, "the one asked answers at once");
-  assert.equal(r.position.offers, TRADE.offers - 1);
+  assert.equal(r.position.offers, 1, "offers made this turn are counted, for the bots' own limit");
   const q = play(r.position, { do: "accept" }).position;
   assert.deepEqual([q.hands[s], q.hands[o]], [[1, 3, 1, 0, 1], [2, 1, 1, 0, 0]]);
   assert.equal(q.seat, s); assert.equal(q.phase, "main"); assert.equal(q.draft, null, "a done deal clears the draft");
 });
 
-test("a counter-offer once; turned down, the same offer is not made to that player again this turn", () => {
+test("counters go back and forth; turned down, the same offer may be made again", () => {
   let p = main(3, [[2, 0, 0, 0, 0], [0, 2, 0, 0, 2], [0, 2, 0, 0, 0]]);
   const s = p.seat, o = (s + 1) % 3;
   p.hands[s] = [2, 0, 0, 0, 0]; p.hands[o] = [0, 2, 0, 0, 2];
@@ -54,15 +54,35 @@ test("a counter-offer once; turned down, the same offer is not made to that play
   assert.ok(!inList(glass.moves(p), { do: "counter" }), "a counter must change the terms");
   for (const m of [{ do: "less", side: "give", good: 1 }, { do: "put", side: "give", good: 4 }, { do: "put", side: "get", good: 0 }]) p = play(p, m).position;
   const r = play(p, { do: "counter" });
-  assert.deepEqual(r.events.at(-1), { kind: "counter", seat: o, to: s, give: [2, 0, 0, 0, 0], get: [0, 0, 0, 0, 1] });
+  assert.deepEqual(r.events.at(-1), { kind: "counter", seat: o, to: s, give: [2, 0, 0, 0, 0], get: [0, 0, 0, 0, 1], from: s });
   assert.equal(r.position.seat, s, "the counter goes back to the one who offered");
-  assert.ok(!glass.moves(r.position).some((m) => m.do === "counter"), "only one counter");
+  assert.deepEqual(r.position.ask.draft, { give: [2, 0, 0, 0, 0], get: [0, 0, 0, 0, 1] }, "the next counter starts from these terms, from the offerer's side");
+  assert.ok(inList(glass.moves(r.position), { do: "accept" }), "the one who offered may take the counter");
+  const b = play(r.position, { do: "less", side: "give", good: 0 }).position;
+  const back = play(b, { do: "counter" });
+  assert.deepEqual(back.events.at(-1), { kind: "counter", seat: s, to: o, give: [1, 0, 0, 0, 0], get: [0, 0, 0, 0, 1], from: s });
+  assert.equal(back.position.seat, o, "and back again to the one asked");
+  assert.equal(back.position.ask.counters, 2);
+  const yes = play(back.position, { do: "accept" });
+  assert.deepEqual(yes.events.at(-1), { kind: "offer", seat: s, to: o, give: [1, 0, 0, 0, 0], get: [0, 0, 0, 0, 1], yes: true, countered: true, by: o });
+  assert.deepEqual([yes.position.hands[s], yes.position.hands[o]], [[1, 0, 0, 0, 1], [1, 2, 0, 0, 1]]);
   const q = play(r.position, { do: "refuse" }).position;
   assert.equal(q.seat, s);
   q.draft = null;
   const again = drafted(q, [1, 0, 0, 0, 0], [0, 1, 0, 0, 0]);
-  assert.ok(!inList(glass.moves(again), { do: "offer", to: o }), "turned down: not offered to them again this turn");
-  assert.ok(inList(glass.moves(again), { do: "offer", to: (s + 2) % 3 }), "but another player may be asked");
+  assert.ok(inList(glass.moves(again), { do: "offer", to: o }), "turned down, it may be asked again: the original has no such limit");
+});
+
+test("no limit on how many offers, nor on amounts beyond what is held and what the game has", () => {
+  let p = main(3, [[12, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]);
+  const s = p.seat, o = (s + 1) % 3;
+  p.hands[s] = [12, 0, 0, 0, 0];
+  p = drafted(p, [12, 0, 0, 0, 0], [0, 0, 0, 0, LAYOUTS.base.bank]);
+  assert.ok(!inList(glass.moves(p), { do: "put", side: "give", good: 0 }), "no more than is held");
+  assert.ok(!inList(glass.moves(p), { do: "put", side: "get", good: 4 }), "no more than the game has of a good");
+  for (let n = 0; n < 15; n++) { p = play(p, { do: "offer", to: o }).position; p = play(p, { do: "refuse" }).position; }
+  assert.equal(p.offers, 15);
+  assert.ok(inList(glass.moves(p), { do: "offer", to: o }), "still free to offer");
 });
 
 test("the building step: at five and six players each other player builds after a turn, in order; not at four", () => {
@@ -104,10 +124,12 @@ test("the beginner island is the same every game; the spiral lays the usual numb
 
 test("bots trade and build in the building step, and every game ends", () => {
   const seen = new Set();
+  let most = 0;
   for (const [seats, deal, tiers] of [[5, "spiral", ["normal"]], [6, "beginner", ["easy", "normal"]], [3, "random", ["normal", "easy"]]]) for (let g = 0; g < 4; g++) {
-    const r = direct(glass, choose, { seed: `bots${g}`, options: { style: "classic", seats, deal }, tiers, each: (p, ev, m, before) => { seen.add(m.do); if (before.phase === "build" && m.do !== "end") seen.add("built in the step"); } });
+    const r = direct(glass, choose, { seed: `bots${g}`, options: { style: "classic", seats, deal }, tiers, each: (p, ev, m, before) => { seen.add(m.do); if (before.phase === "build" && m.do !== "end") seen.add("built in the step"); most = Math.max(most, p.offers ?? 0); } });
     assert.ok(r.over, `${seats} seats, ${deal}: the game ends`);
     assert.ok(r.position.ask === null && r.position.builder === NONE);
   }
   for (const k of ["put", "offer", "accept", "refuse", "built in the step"]) assert.ok(seen.has(k), k);
+  assert.ok(most <= 10, `bots keep their own limit of 10 offers a turn (saw ${most})`);
 });

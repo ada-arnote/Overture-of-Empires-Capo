@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pastorale of Plenty, Traditional (rules version 9; 8 was ruling 175): the settle-and-trade game as its original is played, on
+// Pastorale of Plenty, Traditional (rules version 10, ruling 198; 9 added free trading, 8 was ruling 175): the settle-and-trade game as its original is played, on
 // corners and edges. Nineteen land hexes in a frame of sea (thirty at five and six seats), five goods, settlements and cities on
 // the corners where hexes meet and roads on the edges between them, the original's costs, piece counts, bank, card deck, awards
 // and thresholds, harbours on the coast and the robber starting on the desert. Version 9 adds free trading (any goods, any
-// amounts, to the player whose turn it is, drafted one good at a time so every step is a listed move), the building step between
-// turns at five and six seats, and three ways to lay the island: dealt at random (the two busiest numbers never side by side),
-// our own fixed beginner island, or tiles at random with the numbers laid in a spiral.
+// amounts, with the player whose turn it is), the building step between turns at five and six seats, and three ways to lay the
+// island: dealt at random (the two busiest numbers never side by side), our own fixed beginner island, or tiles at random with the
+// numbers laid in a spiral. Version 10 drops the trade limits the original has not: offers are as many as wanted, of any size,
+// and the two sides may counter back and forth. A link keeps each move as its place in the list of legal moves, so an offer is
+// still recorded as steps (one good more or less on a side, then the offer); the table makes it as one offer and plays the steps.
 // Capo and Custom keep the hex-centre game in rules.js; this file holds only Traditional, and rules.js hands it the work.
 import { chance, seedState } from "../../core/random.js";
 import { hexBoard } from "../hex.js";
@@ -23,9 +25,6 @@ export const PIECES = { road: 15, settlement: 5, city: 4 };
 export const CARDS = ["knight", "roads", "plenty", "monopoly", "point"];
 /** Thresholds: largest army at 3 knights, longest road at 5 roads, a hand of more than 7 halves on a 7, 10 points to win. */
 export const LIMITS = { army: 3, road: 5, hand: 7, goal: 10 };
-/** Trading between players: offers a turn (a guard against endless haggling; bots stop long before it), and the most of one good
- *  either side of an offer may name. */
-export const TRADE = { offers: 10, most: 9 };
 /** How the island is laid: dealt at random, our own fixed beginner island, or tiles at random and numbers in a spiral. */
 export const DEALS = ["random", "beginner", "spiral"];
 /** The numbers in the order the spiral lays them, from a corner of the coast inward, the desert skipped. The base island's is the
@@ -165,7 +164,7 @@ export function setupCorner(o, dice) {
   const each = (f) => Array.from({ length: seats }, f);
   return {
     style: o.style, classic: true, corner: true, layout, seats,
-    rule: { goal: LIMITS.goal, hand: LIMITS.hand, offers: TRADE.offers, limit: 40, roll: "sum", awards: true, plans: true, market: "fixed", build: seats >= 5 },
+    rule: { goal: LIMITS.goal, hand: LIMITS.hand, limit: 40, roll: "sum", awards: true, plans: true, market: "fixed", build: seats >= 5 },
     ...isle,
     hands: each(zero), bank: Array(5).fill(L.bank),
     built: sh.corners.map(() => NONE), city: sh.corners.map(() => 0), road: sh.edges.map(() => NONE),
@@ -257,13 +256,15 @@ export const dealKey = (to, give, get) => `${to} ${give.join("")} ${get.join("")
 export const isEmpty = (v) => v.every((x) => x === 0);
 const same = (a, b) => a.every((v, g) => v === b[g]);
 const blank = () => ({ give: zero(), get: zero() });
+/** An offer's terms from one side of it: what that seat gives and gets. The offer keeps them from the side of the one who made it. */
+export const sideOf = (a, s) => (s === a.from ? { give: a.give, get: a.get } : { give: a.get, get: a.give });
 /** The steps that change a draft offer, from the drafter's side: one more or one fewer of a good, given or asked for, or start again.
- *  A good is never on both sides; no more can be given than is held. h: the drafter's hand. */
-function draftMoves(d, h) {
-  const out = [];
+ *  A good is never on both sides; no more can be given than is held, nor asked for than the game has of it. h: the drafter's hand. */
+function draftMoves(p, d, h) {
+  const out = [], most = LAYOUTS[p.layout].bank;
   for (let good = 0; good < 5; good++) {
-    if (!d.get[good] && d.give[good] < Math.min(h[good], TRADE.most)) out.push({ do: "put", side: "give", good });
-    if (!d.give[good] && d.get[good] < TRADE.most) out.push({ do: "put", side: "get", good });
+    if (!d.get[good] && d.give[good] < h[good]) out.push({ do: "put", side: "give", good });
+    if (!d.give[good] && d.get[good] < most) out.push({ do: "put", side: "get", good });
     if (d.give[good]) out.push({ do: "less", side: "give", good });
     if (d.get[good]) out.push({ do: "less", side: "get", good });
   }
@@ -294,12 +295,11 @@ export function cornerMoves(p) {
     return from.length ? from.map((f) => ({ do: "robber", at, from: f })) : [{ do: "robber", at }];
   });
   if (p.phase === "roads") return roadSpots(p, s).map((at) => ({ do: "road", at, free: true }));
-  if (p.phase === "answer") { // the one asked takes it, turns it down, or drafts other terms and sends them back once
-    const a = p.ask, list = canPay(h, a.countered ? a.give : a.get) ? [{ do: "accept" }, { do: "refuse" }] : [{ do: "refuse" }];
-    if (a.countered) return list;
+  if (p.phase === "answer") { // the one asked takes it, turns it down, or drafts other terms and sends them back, as often as the two like
+    const a = p.ask, mine = sideOf(a, s), list = canPay(h, mine.give) ? [{ do: "accept" }, { do: "refuse" }] : [{ do: "refuse" }];
     const d = a.draft;
-    list.push(...draftMoves(d, h));
-    if (!isEmpty(d.give) && !isEmpty(d.get) && canPay(h, d.give) && !(same(d.give, a.get) && same(d.get, a.give))) list.push({ do: "counter" });
+    list.push(...draftMoves(p, d, h));
+    if (!isEmpty(d.give) && !isEmpty(d.get) && canPay(h, d.give) && !(same(d.give, mine.give) && same(d.get, mine.get))) list.push({ do: "counter" });
     return list;
   }
   if (p.phase === "build") return buildMoves(p, s, [{ do: "end" }]); // building only: no trading, no cards played
@@ -309,12 +309,12 @@ export function cornerMoves(p) {
     const r = cornerRate(p, s, g);
     if (h[g] >= r) for (let w = 0; w < 5; w++) if (w !== g && p.bank[w] > 0) out.push({ do: "swap", give: g, get: w });
   }
-  // free trading: draft any goods for any goods, a step at a time, and offer it to a player, who answers at once (with no goods
-  // in hand there is nothing to offer, so no draft either)
-  if (p.offers > 0 && (h.some((v) => v > 0) || p.draft)) {
+  // free trading: any goods for any goods, offered to a player, who answers at once; as many offers as wanted (with no goods in
+  // hand there is nothing to offer, so no draft either)
+  if (h.some((v) => v > 0) || p.draft) {
     const d = p.draft || blank();
-    out.push(...draftMoves(d, h));
-    if (!isEmpty(d.give) && !isEmpty(d.get) && canPay(h, d.give)) for (let o = 0; o < p.seats; o++) if (o !== s && !p.tried.includes(dealKey(o, d.give, d.get))) out.push({ do: "offer", to: o });
+    out.push(...draftMoves(p, d, h));
+    if (!isEmpty(d.give) && !isEmpty(d.get) && canPay(h, d.give)) for (let o = 0; o < p.seats; o++) if (o !== s) out.push({ do: "offer", to: o });
   }
   return out;
 }
@@ -337,7 +337,7 @@ function settle(p, events) {
 }
 const pointsOfAll = cornerPoints;
 function start(p, events) {
-  p.phase = "roll"; p.played = 0; p.free = 0; p.offers = p.rule.offers; p.tried = []; p.draft = null; p.roll = null; p.lit = [];
+  p.phase = "roll"; p.played = 0; p.free = 0; p.offers = 0; p.tried = []; p.draft = null; p.roll = null; p.lit = [];
   settle(p, events); // ten points reached on another's turn win at the start of your own
 }
 /** The harvest: each hex with the number, unless the robber stands on it, gives one of its good to each settlement on its corners
@@ -466,25 +466,27 @@ export function cornerApply(before, m, dice) {
       return { position: p, events };
     }
     case "offer": { // an offer is a question: the turn goes to the one asked, who answers, and it comes back
-      p.offers--;
+      p.offers++; // offers made this turn, for the bots' own limit
       const d = p.draft;
-      p.ask = { from: s, to: m.to, give: [...d.give], get: [...d.get], phase: p.phase, countered: false, draft: { give: [...d.get], get: [...d.give] } };
+      p.ask = { from: s, to: m.to, give: [...d.give], get: [...d.get], phase: p.phase, countered: false, counters: 0, was: [], draft: { give: [...d.get], get: [...d.give] } };
       p.phase = "answer"; p.seat = m.to;
       events.push({ kind: "ask", seat: s, to: m.to, give: [...d.give], get: [...d.get] });
       return { position: p, events };
     }
-    case "counter": { // the terms come back from the side of the one who offered: what they give, what they get
-      const a = p.ask;
-      p.ask = { ...a, give: [...a.draft.get], get: [...a.draft.give], countered: true, was: dealKey(a.to, a.give, a.get), draft: null };
-      p.seat = a.from;
-      events.push({ kind: "counter", seat: a.to, to: a.from, give: [...p.ask.give], get: [...p.ask.get] });
+    case "counter": { // other terms, sent back to the other side; the offer keeps them from the side of the one who made it
+      const a = p.ask, d = a.draft, back = s === a.from ? a.to : a.from, terms = s === a.from ? { give: d.give, get: d.get } : { give: d.get, get: d.give };
+      p.ask = { ...a, give: [...terms.give], get: [...terms.get], countered: true, counters: (a.counters ?? 0) + 1, was: [...(a.was ?? []), dealKey(a.to, a.give, a.get)] };
+      const next = sideOf(p.ask, back);
+      p.ask.draft = { give: [...next.give], get: [...next.get] };
+      p.seat = back;
+      events.push({ kind: "counter", seat: s, to: back, give: [...p.ask.give], get: [...p.ask.get], from: a.from });
       return { position: p, events };
     }
     case "accept": case "refuse": {
       const a = p.ask, yes = m.do === "accept" && canPay(p.hands[a.from], a.give) && canPay(p.hands[a.to], a.get);
       if (yes) for (let g = 0; g < 5; g++) { give(p, a.from, a.to, g, a.give[g]); give(p, a.to, a.from, g, a.get[g]); }
-      events.push({ kind: "offer", seat: a.from, to: a.to, give: a.give, get: a.get, yes, countered: a.countered });
-      if (m.do === "refuse") p.tried.push(dealKey(a.to, a.give, a.get), ...(a.was ? [a.was] : [])); // neither is asked again this turn
+      events.push({ kind: "offer", seat: a.from, to: a.to, give: a.give, get: a.get, yes, countered: a.countered, by: s });
+      if (m.do === "refuse") p.tried.push(dealKey(a.to, a.give, a.get), ...(a.was ?? [])); // remembered for the bots, which do not ask again this turn
       if (yes) p.draft = null;
       p.seat = a.from; p.phase = a.phase; p.ask = null;
       return { position: p, events };
