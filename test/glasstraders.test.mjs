@@ -123,15 +123,53 @@ test("bots play the variants legally to the end, alone and with the cities add-o
 test("the table has words for every move and event of the variants", async () => {
   const { tradeLabel, tradeLine, tradeInfo, tradeRules, eventText } = await import("../site/glasstraders.js");
   const n = { hexName: (p, i) => `h${i}`, cornerName: (p, c) => `c${c}`, edgeName: (p, e) => `e${e}` }, seen = new Set();
-  for (const seats of [3, 4]) {
-    const r = direct(glass, choose, { seed: `words ${seats}`, options: { style: "classic", seats, ...ALL }, tiers: ["random", "easy", "normal"], each: (p, ev, m) => {
-      if (["tpick", "tgive", "trob", "quake", "repair"].includes(m.do)) { assert.match(tradeLabel(p, m, n), /\w/, m.do); seen.add(m.do); }
-      for (const e of ev) if (["event", "newyear", "flee", "tpick", "tgive", "trob", "quake", "repair"].includes(e.kind) || e.what === "harbour") { assert.match(tradeLine(e, p, 0, n), /\w/, e.kind); seen.add(e.kind); }
+  for (const seats of [3, 4, 2]) {
+    const r = direct(glass, choose, { seed: `words ${seats}`, options: { style: "classic", seats, ...ALL, ...(seats === 2 ? { duo: "on" } : {}) }, tiers: ["random", "easy", "normal"], each: (p, ev, m) => {
+      if (["tpick", "tgive", "trob", "quake", "repair", "nbuild", "force", "tdesert", "retire"].includes(m.do)) { assert.match(tradeLabel(p, m, n), /\w/, m.do); seen.add(m.do); }
+      for (const e of ev) if (["event", "newyear", "flee", "tpick", "tgive", "trob", "quake", "repair", "again", "nbuild", "tokens", "force", "tdesert", "retire"].includes(e.kind) || e.what === "harbour") { assert.match(tradeLine(e, p, 0, n), /\w/, e.kind); seen.add(e.kind); }
       if (p.phase === "event") assert.match(eventText(p), /\w/);
       for (const t of tradeInfo(p, 0, n)) assert.match(t, /\w/);
     } });
     assert.ok(r.over, `${seats} seats end`);
   }
-  assert.ok(seen.has("event") && seen.has("tpick"), [...seen].join(","));
+  assert.ok(seen.has("event") && seen.has("tpick") && seen.has("nbuild") && seen.has("again"), [...seen].join(","));
   assert.ok(tradeRules(start(4, ALL).position).length >= 4);
+});
+
+test("the game for two: only at two seats and without cities; neutral villages and tokens to start", () => {
+  assert.equal(start(3, { duo: "on" }).position.duo, undefined);
+  assert.equal(start(2, { duo: "on", cities: "on" }).position.duo, undefined);
+  const p = start(2, { duo: "on" }).position;
+  assert.equal(p.duo, 1);
+  assert.deepEqual(p.tok, [5, 5]);
+  assert.equal(p.built.filter((o) => o === 2).length, 1);
+  assert.equal(p.built.filter((o) => o === 3).length, 1);
+});
+
+test("the game for two: two rolls a turn with different sums, a neutral piece for each road or village, tokens kept", () => {
+  for (const more of [{}, { events: "on" }]) {
+    const m = start(2, { duo: "on", ...more }, `duo ${more.events}`);
+    let r = 5, owedSeen = 0, again = 0;
+    for (let n = 0; n < 4000 && !m.position.over; n++) {
+      const before = m.position, all = m.legal(), some = all.filter((x) => !["put", "less", "clear", "offer", "counter"].includes(x.do)), pick = some.length ? some : all;
+      r = (r * 1103515245 + 12345) % 2147483648;
+      const mv = pick[r % pick.length], ev = m.play(mv), p = m.position;
+      const sums = ev.filter((e) => e.kind === (more.events ? "event" : "roll")).map((e) => e.n);
+      again += ev.filter((e) => e.kind === "again").length;
+      if (sums.length === 2 && !more.events) assert.notEqual(sums[0], sums[1]);
+      if (mv.do === "end") { assert.equal(again, 1, "one second roll a turn"); again = 0; }
+      if (before.phase === "main" && (mv.do === "road" || mv.do === "settlement") && p.phase === "event") { owedSeen++; assert.ok(m.legal().every((x) => x.do === "nbuild")); }
+      assert.equal(p.tok[0] + p.tok[1] + p.tbank, 20, "tokens are neither made nor lost");
+      for (let g = 0; g < 5; g++) assert.equal(p.bank[g] + p.hands[0][g] + p.hands[1][g], 19);
+    }
+    assert.ok(m.position.over, "the game ends");
+    assert.ok(owedSeen > 0, "a neutral piece was owed");
+  }
+});
+
+test("the game for two: bots play to the end, with the other variants and seafaring", () => {
+  for (const more of [{}, ALL, { sea: "four" }]) {
+    const r = direct(glass, choose, { seed: `duo bots ${JSON.stringify(more)}`, options: { style: "classic", seats: 2, duo: "on", ...more }, tiers: ["normal", "easy"] });
+    assert.ok(r.over, JSON.stringify(more));
+  }
 });

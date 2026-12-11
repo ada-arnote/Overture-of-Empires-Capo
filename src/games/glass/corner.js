@@ -355,7 +355,7 @@ function freeLeft(p, s) {
 /** Rivals the robber can rob at a hex: a building on one of its corners, and a card in hand. */
 export function robbable(p, s, at) {
   const out = new Set();
-  for (const c of shapeFor(p).hexCorners[at]) { const o = p.built[c]; if (o !== NONE && o !== s && total(p.hands[o]) > 0) out.add(o); }
+  for (const c of shapeFor(p).hexCorners[at]) { const o = p.built[c]; if (o !== NONE && o !== s && o < p.seats && total(p.hands[o]) > 0) out.add(o); }
   return [...out].sort((a, b) => a - b);
 }
 
@@ -452,8 +452,8 @@ export function cornerMoves(p) {
   return out;
 }
 
-function award(p, events) {
-  const len = Array.from({ length: p.seats }, (_, s) => longestOf(p, s)), was = p.longest, top = Math.max(...len), at = len.flatMap((v, s) => (v === top ? [s] : []));
+function award(p, events) { // the traders' game for two: a neutral may hold it too
+  const len = Array.from({ length: p.seats + (p.duo ? 2 : 0) }, (_, s) => longestOf(p, s)), was = p.longest, top = Math.max(...len), at = len.flatMap((v, s) => (v === top ? [s] : []));
   // the holder keeps it while still among the longest; otherwise one seat alone at the top with 5 or more takes it, and a tie sets it aside
   const now = was !== NONE && len[was] === top && top >= LIMITS.road ? was : top >= LIMITS.road && at.length === 1 ? at[0] : NONE;
   if (now === was) return;
@@ -482,8 +482,8 @@ function harvest(p, n, events) {
   p.land.forEach((l, i) => {
     if (!l || p.num[i] !== n || p.good[i] === DESERT || p.robber === i) return;
     hexes.push(i);
-    if (p.good[i] === GOLD) { for (const c of sh.hexCorners[i]) if (p.built[c] !== NONE) p.owed[p.built[c]] += p.city[c] && !p.plague ? 2 : 1; return; } // chosen after
-    for (const c of sh.hexCorners[i]) if (p.built[c] !== NONE) {
+    if (p.good[i] === GOLD) { for (const c of sh.hexCorners[i]) if (p.built[c] !== NONE && p.built[c] < p.seats) p.owed[p.built[c]] += p.city[c] && !p.plague ? 2 : 1; return; } // chosen after
+    for (const c of sh.hexCorners[i]) if (p.built[c] !== NONE && p.built[c] < p.seats) { // the traders' game for two: neutral builders take nothing
       const o = p.built[c], g = p.good[i], ware = p.cities && p.city[c] && !p.plague ? MAKES[g] : NONE;
       if (ware !== NONE) { want[o][g]++; want[o][ware]++; } else want[o][g] += p.city[c] && !p.plague ? 2 : 1; // cities: a town makes a ware where it can; traders: a town gives one in a plague
     }

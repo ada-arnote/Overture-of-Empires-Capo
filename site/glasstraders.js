@@ -3,7 +3,7 @@
 // moves and events, and its part of the rules card. site/glasscorner.js asks here only when a position says `traders`; it hands
 // over its own namers (hexes, corners, edges) so nothing here imports it back.
 import { NONE } from "../src/games/glass/corner.js";
-import { CARDS, MASTER, MASTER_AT, NEWYEAR, REPAIR } from "../src/games/glass/traders.js";
+import { BY_COAST, BY_DESERT, CARDS, MASTER, MASTER_AT, NEWYEAR, REPAIR, RETIRE, TOKENS, TOKEN_SUPPLY, tokenCost } from "../src/games/glass/traders.js";
 import { GOODS } from "./glasscities.js";
 import { NAMES } from "./table.js";
 
@@ -23,7 +23,10 @@ export const EVENT_WORDS = {
   none: ["A quiet year", "nothing happens"],
 };
 /** The move kinds the table groups the add-on's moves in. */
-export const TRADE_KINDS = { repair: "Mend the road", tpick: "Take a good", tgive: "Give a good", trob: "Take from", quake: "Break a road" };
+export const TRADE_KINDS = { repair: "Mend the road", tpick: "Take a good", tgive: "Give a good", trob: "Take from", quake: "Break a road", nbuild: "Neutral piece", force: "Forced swap", tdesert: "Bandit home", retire: "Knight for tokens" };
+/** The neutral builders of the game for two, by seat number. */
+const NEUTRAL = { 2: "the first neutral", 3: "the second neutral" };
+const tokens = (n) => `${n} ${n === 1 ? "token" : "tokens"}`;
 
 /** The table's label for a traders move, or undefined when it belongs to the game below. n: { hexName, cornerName, edgeName }. */
 export function tradeLabel(p, m, n) {
@@ -34,12 +37,19 @@ export function tradeLabel(p, m, n) {
     case "tgive": return `Give 1 ${GOODS[m.good]} to ${NAMES[m.to]}`;
     case "trob": return `Take a good, drawn blind, from ${NAMES[m.from]}`;
     case "quake": return `Break the road at ${n.edgeName(p, m.at)}`;
+    case "nbuild": return m.what === "road" ? `A road for ${NEUTRAL[m.who]} at ${n.edgeName(p, m.at)}` : `A village for ${NEUTRAL[m.who]} at ${n.cornerName(p, m.at)}`;
+    case "force": return `Forced swap with ${NAMES[1 - p.seat]}: take 2 goods drawn blind, give 2 back, for ${tokens(tokenCost(p, p.seat))}`;
+    case "tdesert": return `Send the bandit home to ${n.hexName(p, m.at)} for ${tokens(tokenCost(p, p.seat))}`;
+    case "retire": return `Put back a Knight played for ${tokens(RETIRE)}`;
     default: return undefined;
   }
 }
 /** The status line while an event asks its choices. */
 export function eventText(p) {
-  const t = p.tq[0], ev = EVENT_WORDS[CARDS[p.card]?.event]?.[0] ?? "The event", who = NAMES[t?.seat];
+  const t = p.tq[0], who0 = NAMES[t?.seat];
+  if (t?.kind === "nroad" || t?.kind === "nset") return `${who0} builds a ${t.kind === "nroad" ? "road" : "village (or a road, if none fits)"} for a neutral.`;
+  if (t?.why === "force") return `The forced swap: ${who0} gives ${NAMES[t.to]} a good.`;
+  const ev = EVENT_WORDS[CARDS[p.card]?.event]?.[0] ?? "The event", who = NAMES[t?.seat];
   if (!t) return "";
   return `${ev}: ${{ pick: `${who} takes a good of their choice.`, rob: `${who} takes a good, drawn blind, from a player of their choice.`, give: t.to === NONE ? `${who} gives a good to a player with fewer points.` : `${who} gives ${NAMES[t.to]} a good.`, quake: `${who} breaks one of their roads.` }[t.kind] ?? `${who} chooses.`}`;
 }
@@ -56,6 +66,12 @@ export function tradeLine(e, p, viewer, n) {
     case "trob": return `${who} takes ${blind(e.good)} from ${NAMES[e.from]}.`;
     case "quake": return `${who}'s road at ${n.edgeName(p, e.at)} breaks.`;
     case "repair": return `${who} mends their road.`;
+    case "again": return `${who} ${p.edeck ? "draws" : "rolls"} again.`;
+    case "nbuild": return `${who} builds a ${e.what === "road" ? "road" : "village"} for ${NEUTRAL[e.who]} at ${e.what === "road" ? n.edgeName(p, e.at) : n.cornerName(p, e.at)}.`;
+    case "tokens": return `${who} takes ${tokens(e.n)}.`;
+    case "force": return `${who} pays ${tokens(e.cost)} and takes ${viewer === e.seat || viewer === e.from ? e.got.map((g) => `1 ${GOODS[g]}`).join(" and ") || "nothing" : `${e.got.length} goods`} from ${NAMES[e.from]}.`;
+    case "tdesert": return `${who} pays ${tokens(e.cost)} and sends the bandit home to ${n.hexName(p, e.at)}.`;
+    case "retire": return `${who} puts back a Knight played and takes ${tokens(e.n)}.`;
     case "award": return e.what === "harbour" ? (e.seat === NONE ? `The harbourmaster is set aside: ${NAMES[e.from]} has fewer than ${MASTER_AT} harbour points.` : `${who} becomes the harbourmaster (${e.n} harbour points)${e.from === NONE ? "" : `, from ${NAMES[e.from]}`}.`) : undefined;
     default: return undefined;
   }
@@ -65,6 +81,7 @@ export function tradeInfo(p, s, n) {
   const out = [];
   if (p.master !== undefined) out.push(p.master === NONE ? `Harbourmaster: nobody yet (${MASTER_AT} harbour points take it)` : p.master === s ? "Harbourmaster: yours" : `Harbourmaster: ${NAMES[p.master]}`);
   if (p.edeck) out.push(`${p.edeck.length - 1 - p.edeck.indexOf(NEWYEAR)} event cards before the New Year`);
+  if (p.duo && s < 2) out.push(`${tokens(p.tok[s])} (${NAMES[1 - s]} ${p.tok[1 - s]}); an action costs you ${tokenCost(p, s)}`);
   if (p.edeck && p.quake[s] !== NONE) out.push(`Your road at ${n.edgeName(p, p.quake[s])} is broken`);
   return out;
 }
@@ -78,6 +95,11 @@ export function tradeRules(p) {
       `The events: ${Object.entries(EVENT_WORDS).filter(([k]) => k !== "none").map(([k, [name, says]]) => `${name} (${CARDS.filter((c) => c.event === k).map((c) => c.n).join(", ")}): ${says}`).join("; ")}. The other cards carry nothing (${[2, 3, 4, 5, 6, 8, 9, 10, 11, 12].filter((x) => quiet(x)).map((x) => `${quiet(x)} of ${x}`).join(", ")}), and the six 7s move the bandit.`,
     ] : []),
     ...(p?.master !== undefined ? [`The harbourmaster (a traders variant): a village at a harbour is 1 harbour point, a town 2. The first with ${MASTER_AT} takes the harbourmaster, worth ${MASTER} points; a player with more takes it from them. The goal is ${p.rule.goal} points.`] : []),
-    ...(p?.traders ? ["Unsure rules, read the commonest way: only the points everyone can see count for the friendly bandit, and it spares its own player too; which card of a number carries the event; a broken road stops roads bought (not a card's free roads) and villages at its ends; the advantage and the quarrel take a good drawn blind; ties for an event's lead each take; good neighbours give in turn from the player drawing; with no desert the bandit stays; a harbourmaster below 3 harbour points gives the card back."] : []),
+    ...(p?.duo ? [
+      `For two (a traders variant): two neutral builders, with no goods and no points, start with a village each, on corners we chose ourselves (the furthest west and east among three land hexes). Each road you build brings a road for a neutral of your choice, each village a village (or a road, if none fits); a neutral may hold Longest Road.`,
+      `Each turn rolls twice, and the second sum must differ from the first; each roll yields (or moves the bandit) at once. Each player starts with ${tokens(TOKENS)} from a supply of ${TOKEN_SUPPLY}. A village by the desert brings ${tokens(BY_DESERT)}, on the coast ${tokens(BY_COAST)}, both ${tokens(BY_DESERT + BY_COAST)}. Once a turn you may put back a Knight played for ${tokens(RETIRE)}.`,
+      "Token actions cost 1 when your points are no more than your rival's, else 2: a forced swap (take 2 goods drawn blind from your rival, then give 2 of your choice back) or sending the bandit home to the desert.",
+    ] : []),
+    ...(p?.traders ? ["Unsure rules, read the commonest way: only the points everyone can see count for the friendly bandit, and it spares its own player too; which card of a number carries the event; a broken road stops roads bought (not a card's free roads) and villages at its ends; the advantage and the quarrel take a good drawn blind; ties for an event's lead each take; good neighbours give in turn from the player drawing; with no desert the bandit stays; a harbourmaster below 3 harbour points gives the card back; for two: the neutral piece matches the one you built and free roads bring them too, token actions count the points everyone can see and may be taken as often as you can pay, a forced swap gives back what you hold when you hold fewer than two, with event cards the second card stands even on the same number, and neutral roads do not lift the mist."] : []),
   ];
 }

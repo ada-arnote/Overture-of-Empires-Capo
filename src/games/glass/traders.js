@@ -9,7 +9,10 @@
 //             under a New Year card: when it comes up, all 36 are shuffled again.
 //   master:   the harbourmaster: a village at a harbour is one harbour point, a town two. The first seat with three takes the
 //             card (2 points); a seat with more takes it from them. The goal is one higher.
-import { DESERT, NONE, cornerApply, cornerMoves, inner, robbable, shapeFor, shownPoints } from "./corner.js";
+//   duo:      the game for two: two neutral builders (seats 2 and 3, with no hands) start with a village each; building a road
+//             or village builds one for a neutral too. Each turn rolls twice, the second sum differing from the first. Trade
+//             tokens buy a forced swap of two goods or the bandit's return to the desert. Not with the cities add-on.
+import { DESERT, LIMITS, NONE, cornerApply, cornerMoves, inner, piecesLeft, roadSpots, robbable, settleSpots, shapeFor, shownPoints } from "./corner.js";
 import { citiesApply, citiesMoves } from "./cities.js";
 
 const { canPay, settle, give } = inner;
@@ -34,17 +37,33 @@ export const NEWYEAR = 36;
 /** The deck, drawn from the end: five cards, the New Year card on them, the other thirty-one on top. */
 const stack = (dice) => { const d = dice.shuffle(CARDS.map((_, k) => k)); return [...d.slice(0, 5), NEWYEAR, ...d.slice(5)]; };
 
-export const tradersOn = (o) => o.friendly === "on" || o.events === "on" || o.master === "on";
+/** The game for two: the tokens each starts with, the supply, and what a village by the desert or the coast brings. */
+export const TOKENS = 5, TOKEN_SUPPLY = 20, BY_DESERT = 2, BY_COAST = 1, RETIRE = 2;
+export const NEUTRALS = [2, 3];
+const duoOn = (o) => o.duo === "on" && o.seats === 2 && o.cities !== "on";
+export const tradersOn = (o) => o.friendly === "on" || o.events === "on" || o.master === "on" || duoOn(o);
+/** Our own spots for the neutral villages: the corners among three land hexes furthest west and furthest east. */
+export function neutralSpots(sh) {
+  const xy = (c) => { const [i, k] = sh.corners[c].at, [q, r] = sh.cells[i]; return [2 * q + r + [0, 1, 1, 0, -1, -1][k], 3 * r + [-2, -1, 1, 2, 1, -1][k]]; };
+  const inner3 = sh.corners.flatMap((c, n) => (c.hexes.filter((i) => sh.land[i]).length === 3 ? [n] : []));
+  const by = (f) => inner3.reduce((a, b) => (f(b) < f(a) ? b : a));
+  return [by((c) => xy(c)[0] * 100 + xy(c)[1]), by((c) => -xy(c)[0] * 100 + xy(c)[1])];
+}
 export function setupTraders(p, o, dice) {
   const t = { traders: 1, tvp: Array(p.seats).fill(0), tq: [] };
   if (o.friendly === "on") t.friendly = 1;
   if (o.master === "on") { t.master = NONE; t.rule = { ...p.rule, goal: p.rule.goal + 1 }; }
   if (o.events === "on") { t.edeck = stack(dice); t.card = NONE; t.quake = Array(p.seats).fill(NONE); }
+  if (duoOn(o)) {
+    Object.assign(t, { duo: 1, tok: [TOKENS, TOKENS], tbank: TOKEN_SUPPLY - 2 * TOKENS, rolled: 0, firstN: 0, retired: 0 });
+    t.built = [...p.built];
+    for (const [k, c] of neutralSpots(shapeFor(p)).entries()) t.built[c] = NEUTRALS[k];
+  }
   return { ...p, ...t };
 }
 
 // unsure rule: "only two points" counts the points everyone can see, and protects the bandit's own player too
-const shy = (p, o) => shownPoints(p, o) <= 2;
+const shy = (p, o) => o < p.seats && shownPoints(p, o) <= 2; // the game for two's neutral builders are no players
 const deserts = (p) => p.land.flatMap((l, i) => (l && p.good[i] === DESERT ? [i] : []));
 function friendly(p, s, all) {
   const sh = shapeFor(p);
@@ -68,14 +87,30 @@ function queueMoves(p, t) {
       return RES.flatMap((good) => (h[good] > 0 ? to.map((o) => ({ do: "tgive", good, to: o })) : []));
     }
     case "quake": return p.road.flatMap((o, at) => (o === s ? [{ do: "quake", at }] : []));
+    case "nroad": case "nset": return neutralMoves(p, t.kind);
     default: return [];
   }
 }
+/** The game for two: the piece a seat builds for a neutral, a road for a road and a village for a village (a road when no
+ *  village fits). unsure rule: the piece matches the one just built; free roads from a card bring neutral roads too. */
+function neutralMoves(p, kind) {
+  const roads = () => NEUTRALS.flatMap((who) => (piecesLeft(p, who).road > 0 ? roadSpots(p, who).map((at) => ({ do: "nbuild", who, what: "road", at })) : []));
+  if (kind === "nroad") return roads();
+  const sets = NEUTRALS.flatMap((who) => (piecesLeft(p, who).settlement > 0 ? settleSpots(p, who).map((at) => ({ do: "nbuild", who, what: "settlement", at })) : []));
+  return sets.length ? sets : roads();
+}
 function nextAsk(p) {
   while (p.tq.length && !queueMoves(p, p.tq[0]).length) p.tq.shift();
-  if (!p.tq.length) return false;
+  if (!p.tq.length) { if (p.tback) { p.phase = p.tback.phase; p.seat = p.tback.seat; delete p.tback; } return false; }
   p.phase = "event"; p.seat = p.tq[0].seat;
   return true;
+}
+/** Asks out of the event phase (the game for two's neutral pieces, a forced swap's goods back): play goes back where it was. */
+function askThen(p, items) {
+  if (!items.length) return;
+  p.tq.push(...items);
+  if (!p.tback && p.phase !== "event") p.tback = { phase: p.phase, seat: p.seat };
+  nextAsk(p);
 }
 
 export function tradersMoves(p) {
@@ -89,6 +124,19 @@ export function tradersMoves(p) {
     out = out.filter((m) => m.do !== "road" && !(m.do === "settlement" && ends.includes(m.at)));
     if (canPay(p.hands[s], REPAIR)) out.push({ do: "repair" });
   }
+  if (p.duo && p.phase === "main") out.push(...duoMoves(p, s));
+  return out;
+}
+/** The game for two: a token action costs 1 when your points are no more than your rival's, else 2. unsure rule: the points
+ *  everyone can see, and as many actions a turn as you can pay for. */
+export const tokenCost = (p, s) => (shownPoints(p, s) <= shownPoints(p, 1 - s) ? 1 : 2);
+function duoMoves(p, s) {
+  const out = [], o = 1 - s, cost = tokenCost(p, s);
+  if (p.tok[s] >= cost) {
+    if (resources(p.hands[o]) > 0) out.push({ do: "force" });
+    for (const at of deserts(p)) if (p.robber !== at) out.push({ do: "tdesert", at });
+  }
+  if (!p.retired && p.knights[s] > 0 && p.tbank > 0) out.push({ do: "retire" });
   return out;
 }
 
@@ -154,9 +202,41 @@ function answer(before, m, dice) {
     const good = RES.find((g) => (r -= p.hands[m.from][g]) < 0);
     give(p, m.from, s, good, 1);
     events.push({ kind: "trob", seat: s, from: m.from, good });
+  } else if (m.do === "nbuild") {
+    (m.what === "road" ? p.road : p.built)[m.at] = m.who;
+    events.push({ kind: "nbuild", seat: s, who: m.who, what: m.what, at: m.at });
+    inner.award(p, events);
   } else { p.quake[s] = m.at; events.push({ kind: "quake", seat: s, at: m.at }); }
-  if (nextAsk(p)) return { position: p, events };
+  if (nextAsk(p) || p.phase !== "event") return { position: p, events };
   return produce(p, events, dice);
+}
+
+/** The game for two's token actions. */
+function tokenAct(before, m, dice) {
+  const p = structuredClone(before), s = p.seat, o = 1 - s, events = [];
+  if (m.do === "retire") { // a Knight played goes back for two tokens, once a turn; Largest Army is checked again
+    p.knights[s]--; p.retired = 1;
+    const k = Math.min(RETIRE, p.tbank); p.tok[s] += k; p.tbank -= k;
+    events.push({ kind: "retire", seat: s, n: k });
+    if (p.army === s && (p.knights[s] < LIMITS.army || p.knights[s] <= p.knights[o])) {
+      const now = p.knights[o] >= LIMITS.army && p.knights[o] > p.knights[s] ? o : NONE;
+      p.army = now; events.push({ kind: "award", what: "army", seat: now, from: s, n: now === NONE ? p.knights[s] : p.knights[o] });
+    }
+    return { position: p, events };
+  }
+  const cost = tokenCost(p, s);
+  p.tok[s] -= cost; p.tbank += cost;
+  if (m.do === "tdesert") { p.robber = m.at; events.push({ kind: "tdesert", seat: s, at: m.at, cost }); return { position: p, events }; }
+  const got = [];
+  for (let k = 0; k < 2 && resources(p.hands[o]) > 0; k++) {
+    let r = dice.below(resources(p.hands[o]));
+    const good = RES.find((g) => (r -= p.hands[o][g]) < 0);
+    give(p, o, s, good, 1); got.push(good);
+  }
+  events.push({ kind: "force", seat: s, from: o, got, cost });
+  // unsure rule: with fewer than two goods in hand after the draw, you give back what you have
+  askThen(p, [{ seat: s, kind: "give", to: o, why: "force" }, { seat: s, kind: "give", to: o, why: "force" }]);
+  return { position: p, events };
 }
 
 const harbourPoints = (p, s) => p.built.reduce((n, o, c) => n + (o === s && p.port[c] !== NONE ? (p.city[c] ? 2 : 1) : 0), 0);
@@ -170,7 +250,42 @@ function harbourmaster(p, events) {
   else if (top > hp[was]) now = pick();
   if (now !== was) { p.master = now; events.push({ kind: "award", what: "harbour", seat: now, from: was, n: now === NONE ? 0 : hp[now] }); }
 }
-function after(r) {
+/** The game for two, after each move: tokens for new villages, the neutral piece owed, and the second roll. */
+function duoAfter(r, before, m, dice, from = 0) {
+  const p = r.position;
+  const gain = (s, n) => { const k = Math.min(n, p.tbank); if (k > 0) { p.tok[s] += k; p.tbank -= k; r.events.push({ kind: "tokens", seat: s, n: k }); } };
+  const sh = shapeFor(p), owed = [];
+  for (const e of r.events.slice(from)) {
+    if (e.kind === "settlement" && e.seat < p.seats) {
+      const hx = sh.corners[e.at].hexes, coast = hx.filter((i) => p.land[i]).length < 3, desert = hx.some((i) => p.land[i] && p.good[i] === DESERT);
+      gain(e.seat, (desert ? BY_DESERT : 0) + (coast ? BY_COAST : 0));
+      if (before.phase !== "open") owed.push({ seat: e.seat, kind: "nset" });
+    }
+    if (e.kind === "road" && e.seat < p.seats && before.phase !== "open") owed.push({ seat: e.seat, kind: "nroad" });
+  }
+  askThen(p, owed);
+  if (m.do === "roll" && before.phase === "roll") p.rolled = 1;
+  if (p.rolled === 1 && p.phase === "main") { // the second roll, its sum not the first's
+    p.firstN = p.edeck ? CARDS[p.card].n : p.roll[0] + p.roll[1];
+    p.rolled = 2; p.phase = "roll"; p.seat = p.active;
+    r.events.push({ kind: "again", seat: p.active });
+    let next;
+    if (p.edeck) next = draw(p, dice); // unsure rule: with event cards the second card stands even on the same number
+    else {
+      let a, b;
+      do { a = dice.die(); b = dice.die(); } while (a + b === p.firstN);
+      const pre = [a, b];
+      next = baseApply(p, { do: "roll" }, { below: dice.below, pick: dice.pick, shuffle: dice.shuffle, die: (n) => (pre.length ? pre.shift() : dice.die(n)) });
+    }
+    const at = r.events.length;
+    r.position = next.position; r.events.push(...next.events);
+    return duoAfter(r, { phase: "second" }, { do: "again" }, dice, at);
+  }
+  if (p.phase === "roll" && p.rolled === 2) { p.rolled = 0; p.firstN = 0; p.retired = 0; }
+  return r;
+}
+function after(r, before, m, dice) {
+  if (before?.duo) r = duoAfter(r, before, m, dice);
   const p = r.position;
   if (p.master !== undefined) {
     harbourmaster(p, r.events);
@@ -181,12 +296,13 @@ function after(r) {
 }
 
 export function tradersApply(before, m, dice) {
-  if (m.do === "roll" && before.edeck) return after(draw(before, dice));
-  if (["tpick", "tgive", "trob", "quake"].includes(m.do)) return after(answer(before, m, dice));
+  if (m.do === "roll" && before.edeck) return after(draw(before, dice), before, m, dice);
+  if (["tpick", "tgive", "trob", "quake", "nbuild"].includes(m.do)) return after(answer(before, m, dice), before, m, dice);
   if (m.do === "repair") {
     const p = structuredClone(before), s = p.seat;
     inner.take(p, s, REPAIR); p.quake[s] = NONE;
-    return after({ position: p, events: [{ kind: "repair", seat: s }] });
+    return after({ position: p, events: [{ kind: "repair", seat: s }] }, before, m, dice);
   }
-  return after(baseApply(before, m, dice));
+  if (["force", "tdesert", "retire"].includes(m.do)) return after(tokenAct(before, m, dice), before, m, dice);
+  return after(baseApply(before, m, dice), before, m, dice);
 }

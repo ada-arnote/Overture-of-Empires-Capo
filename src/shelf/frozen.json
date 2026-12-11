@@ -155,6 +155,38 @@
   "from": "cdd3286:src/games/glass/rules.js",
   "sha256": "cd5e15fbcd8779acc260da97af2757ea0eb30dc304e1714a02f0025791c16fdc"
  },
+ "glass/v13/bot.js": {
+  "from": "1082a0b:src/games/glass/bot.js",
+  "sha256": "0d1c92781ef56a94deb1988826d5e6ad44c0fd23ada26db12e572841c42e6ffc"
+ },
+ "glass/v13/cities.js": {
+  "from": "1082a0b:src/games/glass/cities.js",
+  "sha256": "a0e6372e4ad8232257d411269c20927f8c962290e34df1f4ec499eed0ba01069"
+ },
+ "glass/v13/citiesbot.js": {
+  "from": "1082a0b:src/games/glass/citiesbot.js",
+  "sha256": "fd22f4ceeaefda2d944c9132d46de2b11f863c212fec797f096247cb65f466cc"
+ },
+ "glass/v13/corner.js": {
+  "from": "1082a0b:src/games/glass/corner.js",
+  "sha256": "da19551f82a1e5536032b3fc9e16fe005e7b75b8d13e883f5ad69bb6a15a5ee1"
+ },
+ "glass/v13/cornerbot.js": {
+  "from": "1082a0b:src/games/glass/cornerbot.js",
+  "sha256": "7ac1b21d0f3bf50d548e5aee54830cc35a306518c4469a235b1706ebb43f524c"
+ },
+ "glass/v13/rules.js": {
+  "from": "1082a0b:src/games/glass/rules.js",
+  "sha256": "4b9f701944db00c764220b0b11b608bd952432cb439e54764098e955d2fb714b"
+ },
+ "glass/v13/traders.js": {
+  "from": "1082a0b:src/games/glass/traders.js",
+  "sha256": "280343a72eeed454c7e8243febf94a688b681cda5a0c3f759312b0d000f6c596"
+ },
+ "glass/v13/tradersbot.js": {
+  "from": "1082a0b:src/games/glass/tradersbot.js",
+  "sha256": "0eec2d3dc20f748cdb8c06cf5398000b3a1279b66f0e942b4acce85336604fc1"
+ },
  "glass/v6/bot.js": {
   "from": "d5d1b62:src/games/glass/bot.js",
   "sha256": "628246ad0ca73adac37a49f2511c111734e3e750fb01623cdfe7639ab159281a"
