@@ -225,7 +225,7 @@ const COUNT_RAW = [
 ];
 COUNT_RAW.forEach(([, , d], i) => RAW.push([`Walled city, part ${i + 1}`, 0, { ...d, ...(d.meadow ? { city: 1 } : {}), block: 1 }]));
 /** Causeways, manors and fairs (rules version 5, an option): the original's twelve tiles (its first printing), ours drawn.
- *  Six carry a fair; one town edge with a road to its gate may never become a manor. */
+ *  Eight carry a fair, two of them one kind; one town edge with a road to its gate may never become a manor. */
 const FAIR_RAW = [
   ["Walled town with a fair", 2, { town: [[0, 1, 2, 3]], fair: 1 }],
   ["Three towns, a road to the east one's gate", 1, { town: [[3], [0], [1]], lane: [[2]], gate: [2], meadow: [[4], [5]], touch: [[1, 1], [1, 2]] }],
@@ -246,6 +246,19 @@ for (const [name, , d] of FAIR_RAW) RAW.push([name, 0, d]);
 const SPAN_FROM = RAW.length;
 RAW.slice(0, SPAN_FROM).forEach(([name, , d]) => {
   if (d.fount || d.block || d.river) return;
+  const e = [0, 1, 2, 3].map((i) => (d.town || []).some((t) => t.includes(i)) || (d.lane || []).some((l) => l.includes(i)));
+  for (const a of [0, 1]) if (!e[a] && !e[a + 2]) RAW.push([`${name}, ${a ? "bridged east to west" : "bridged north to south"}`, 0, { ...d, span: a + 1 }]);
+});
+/** Besieged towns (rules version 5, an option): the original's four siege tiles, one each, plain town kinds with a siege
+ *  on the town. A town with a siege in it scores less when finished, nothing when not, and twice in fields. */
+const SIEGE_RAW = [
+  ["Town edge under siege", 1, { town: [[0]], meadow: [[2, 3, 4, 5, 6, 7]], siege: 1 }],
+  ["Town edge and road, under siege", 1, { town: [[0]], lane: [[1, 3]], meadow: [[2, 7], [3, 4, 5, 6]], siege: 1 }],
+  ["Town corner under siege", 1, { town: [[0, 3]], meadow: [[2, 3, 4, 5]], siege: 1 }],
+  ["Town corner and road, under siege", 1, { town: [[0, 3]], lane: [[1, 2]], meadow: [[3, 4], [2, 5]], siege: 1 }],
+];
+for (const [name, , d] of SIEGE_RAW) RAW.push([name, 0, d]);
+SIEGE_RAW.forEach(([name, , d]) => { // their causeway versions, after them
   const e = [0, 1, 2, 3].map((i) => (d.town || []).some((t) => t.includes(i)) || (d.lane || []).some((l) => l.includes(i)));
   for (const a of [0, 1]) if (!e[a] && !e[a + 2]) RAW.push([`${name}, ${a ? "bridged east to west" : "bridged north to south"}`, 0, { ...d, span: a + 1 }]);
 });
@@ -308,7 +321,7 @@ function compile([name, count, d]) {
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
-  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}), ...(d.fair ? { fair: 1 } : {}), ...(d.nocastle ? { nocastle: 1 } : {}), ...(d.span ? { span: d.span } : {}) };
+  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}), ...(d.fair ? { fair: 1 } : {}), ...(d.nocastle ? { nocastle: 1 } : {}), ...(d.siege ? { siege: 1 } : {}), ...(d.span ? { span: d.span } : {}) };
 }
 
 export const KINDS = RAW.map(compile);
@@ -360,6 +373,9 @@ export const withWyrm = (counts) => { const c = [...counts]; for (const [k, n] o
 export const withTraders = (counts) => { const c = [...counts]; for (const [k, n] of TRADER_KINDS) c[k] += n; return c; };
 export const FAIR_KINDS = FAIR_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 export const withFairs = (counts) => { const c = [...counts]; for (const [k, n] of FAIR_KINDS) c[k] += n; return c; };
+/** The besieged towns' four tiles, and a mix's counts with them added. */
+export const SIEGE_KINDS = SIEGE_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+export const withSieges = (counts) => { const c = [...counts]; for (const [k, n] of SIEGE_KINDS) c[k] += n; return c; };
 /** Each kind's causeway versions, [north to south, east to west] (-1 where it can take none), and each version's plain kind. */
 export const SPANS = KINDS.map(() => [-1, -1]);
 export const BASE = KINDS.map((_, k) => k);

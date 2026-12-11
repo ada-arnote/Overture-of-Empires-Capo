@@ -832,3 +832,35 @@ test("causeways, manors and fairs (version 5): 12 tiles, 3 causeways and 3 manor
   }
   assert.ok(Object.values(seen).every((v) => v > 0), JSON.stringify(seen));
 });
+
+test("besieged towns (version 5): 4 tiles, a town under siege scores 1 a tile finished and nothing unfinished, twice in fields, and a piece may get out by a chapel", async () => {
+  const { SIEGE_KINDS, SPANS } = await import("../src/games/tile/tiles.js");
+  const { ripe } = await import("../src/games/tile/rules.js");
+  assert.deepEqual(SIEGE_KINDS.map(([k, n]) => [KINDS[k].siege, n]), [[1, 1], [1, 1], [1, 1], [1, 1]]);
+  assert.ok(SIEGE_KINDS.some(([k]) => SPANS[k].some((v) => v >= 0 && KINDS[v].siege))); // a causeway keeps the siege
+  // scoring by hand: a town of three tiles and a banner
+  const town = (sieges, open, halls = 0) => ({ kind: "town", tiles: 3, markets: 1, sieges, open, gates: [], halls, inns: 0, wares: [0, 0, 0] });
+  const on = { rule: { siege: true } }, off = { rule: { siege: false } };
+  assert.deepEqual([worth(on, town(1, 0), "done"), worth(on, town(1, 2), "tile"), worth(off, town(1, 0), "done"), worth({ rule: { siege: true, taverns: true } }, town(1, 0, 1), "done")], [4, 0, 8, 8]);
+  const R = { rule: { siege: true }, info: new Map([[1, town(1, 0)], [2, town(0, 0)], [3, town(1, 1)]]) };
+  assert.equal(ripe(R, [1, 2, 3]), 3);
+  assert.equal(worth(R, { kind: "meadow", towns: [1, 2, 3], wells: 0, herds: 0 }), 6); // our fields: 2 a finished town, 4 for the besieged one
+  assert.equal(worth({ ...R, rule: { siege: true, fields: "original" } }, { kind: "meadow", towns: [1], wells: 0, herds: 0 }), 6); // the original's: 6
+  const a = createMatch(tile, { seed: "sg", options: { style: "classic", seats: 3, siege: true } }).position, b = createMatch(tile, { seed: "sg", options: { style: "classic", seats: 3 } }).position;
+  assert.equal(a.bag.length + a.row.length, b.bag.length + b.row.length + 4);
+  assert.equal(b.flee, undefined);
+  // whole games with the others' pieces in too: every piece is home or on the board, and some get out
+  const seen = { flee: 0, stay: 0 };
+  for (let g = 0; g < 4; g++) {
+    let p = createMatch(tile, { seed: "sg" + g, options: { style: "classic", seats: 2 + g, siege: true, length: "full", ...(g === 3 ? { reeve: true, taverns: true } : {}) } }).position, n = 0;
+    while (!p.over && n++ < 4000) {
+      const all = tile.moves(p), m = g ? (p.flee ? all[n % all.length] : all[(n * 7 + g) % all.length]) : choose(p, { below: () => 0, pick: (x) => x[0], shuffle: (x) => x }, "normal");
+      const r = lay(p, m);
+      for (const e of r.events) if (seen[e.kind] !== undefined) seen[e.kind]++;
+      p = r.position;
+      if (!p.over) for (let s = 0; s < p.seats; s++) assert.equal(p.home[s] + p.men.filter(([, , o, k, e, aide, role]) => o === s && !k && !e && !aide && !role).length, p.rule.stewards);
+    }
+    assert.ok(p.over, `game ${g} ended`);
+  }
+  assert.ok(seen.flee > 0 && seen.stay > 0, JSON.stringify(seen));
+});

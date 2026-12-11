@@ -236,6 +236,15 @@ function holdPanel(T, all) {
     [{ value: 0, label: "Make it a manor", note: "nothing now; later, the best feature finished beside it" }, { value: 1, label: "Let it score", note: `${worth({ ...R, men: new Map(), rule: p.rule }, i, "done")} now` }],
     "The small town", [["Manors left", String(p.manor[s])], ["Points", String(pointsOf(p, s))]], (m) => (m.manor ? "Make the manor" : "Let it score"), cells);
 }
+/** The end of a turn by a town under siege: take one piece out of it, or none. */
+function fleePanel(T, all) {
+  const p = T.match.position, s = p.seat, R = shape(p.laid), turn = T.solo() ? "Your turn" : `${NAMES[s]}'s turn`;
+  const town = (n) => { const [t, f] = p.men[n]; return R.info.get(R.find(t * 16 + f)).cells.map((c) => p.laid[c].slice(0, 2)); };
+  const what = (n) => { const [t, , , keeper, elder, , role] = p.men[n]; return `The ${role === 1 ? "reeve" : role === 2 ? "cart" : elder ? "elder" : keeper ? "keeper" : "steward"} at ${placeName(p.laid[t].slice(0, 2))}`; };
+  listPanel(T, all, `${turn} ends by a town under siege with a chapel near it: one piece may get out. Take one home?`,
+    all.map((m, i) => ({ value: i, label: m.flee < 0 ? "Leave them all" : what(m.flee), note: m.flee < 0 ? "" : "home, to use again" })),
+    "Under siege", [["Stewards at home", String(p.home[s])], ["Points", String(pointsOf(p, s))]], (m) => (m.flee < 0 ? "Leave them" : "Take it home"), p.flee.list.flatMap(town));
+}
 /** The fair: choose a tile and bid, raise or pass, then buy or sell. */
 function salePanel(T, all) {
   const p = T.match.position, a = p.sale, s = p.seat, turn = T.solo() ? "Your turn" : `${NAMES[s]}'s turn`, info = [["Points", String(pointsOf(p, s))], ["On offer", a.tiles.filter((k) => k >= 0).map((k) => kindName(k)).join("; ")]];
@@ -412,6 +421,7 @@ const TABLE = createTable({
     { key: "crown", label: "The crown and the bandit", normal: SWITCHES.crown.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "count", label: "The walled city", normal: SWITCHES.count.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "fair", label: "Causeways, manors and fairs", normal: SWITCHES.fair.normal, values: [[false, "Off"], [true, "On"]] },
+    { key: "siege", label: "Besieged towns", normal: SWITCHES.siege.normal, values: [[false, "Off"], [true, "On"]] },
   ],
   // Traditional's extras, under Expansions on its card: the original's own add-ons (ruling 200); our orchards are Custom's
   expansions: [
@@ -427,6 +437,7 @@ const TABLE = createTable({
     { key: "count", label: "The walled city", note: "Twelve tiles of a walled city are laid first, in place of the start tile, with four quarters and the provost. When someone else scores with your tile and you do not, one of your stewards may go into a quarter and you may move the provost. Before a finished town, road or chapel scores, stewards in its quarter may join it; at the end, they go out to any feature of their kind, the market's to fields.",
       warn: (s) => (s.on?.river2 ? "Not advised with the forked river: the rulebook warns a river tile may find no place beside the city." : "") },
     { key: "fair", label: "Causeways, manors and fairs", note: "Twelve more tiles, and for each player three causeways and three manors (two each with five players). Once a turn a causeway may carry a road across a field on the tile you lay or one beside it. A finished town of two tiles may become a manor instead of scoring; later it scores the best feature finished beside it. A tile with a fair sends as many tiles as players to market, bought and sold for points, before the next turn." },
+    { key: "siege", label: "Besieged towns", note: "Four more town tiles, each with a siege. A town with a siege in it scores 1 a tile and banner when finished (2 with a great hall) and nothing if not, but counts twice for a field. At the end of your turn, if a chapel stands on one of the eight cells round a siege tile, you may take one of your pieces home from that town while it is unfinished." },
   ],
   expansionsFor: (style) => style === "classic",
   choices: [
@@ -472,6 +483,8 @@ const TABLE = createTable({
     if (e.kind === "score") return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} for ${e.what === "meadow" ? "a" : e.done ? "a finished" : "an unfinished"} ${FEATURE[e.what]}${e.when === "season" ? " at the season's end" : e.when === "end" ? " at the end" : ""}.`;
     if (e.kind === "causeway") return `${NAMES[e.seat]} builds a causeway on the tile at ${placeName(e.at)}.`;
     if (e.kind === "manor") return `${NAMES[e.seat]} makes the small town at ${e.cells.map(placeName).join(" and ")} a manor: it scores nothing now.`;
+    if (e.kind === "flee") return `${NAMES[e.seat]} takes ${["a steward", "the elder", "the keeper", "the reeve", "the cart"][e.piece]} out of the town under siege at ${placeName(e.cells[0])}.`;
+    if (e.kind === "stay") return `${NAMES[e.seat]} leaves its pieces in the town under siege.`;
     if (e.kind === "nomanor") return `${NAMES[e.seat]} lets the small town score.`;
     if (e.kind === "score" && e.what === "manor") return `${who(e.seats)} scores ${e.points} for the manor at ${e.cells.map(placeName).join(" and ")}: the best feature finished beside it.`;
     if (e.kind === "sale") return `${NAMES[e.seat]} laid a fair: ${e.tiles.length} tiles go to market before the next turn.`;
@@ -492,6 +505,7 @@ const TABLE = createTable({
     if (T.match.position.ward) return wardPanel(T, legal(T));
     if (T.match.position.roll) return rollPanel(T, legal(T));
     if (T.match.position.hold) return holdPanel(T, legal(T));
+    if (T.match.position.flee) return fleePanel(T, legal(T));
     if (T.match.position.sale && T.match.position.sale.step !== "lay") return salePanel(T, legal(T));
     const p = T.match.position, all = legal(T), s = p.seat, square = all.some((m) => m.pick === NONE);
     if (pick === NONE ? !square : !p.row[pick] || p.row.indexOf(p.row[pick]) !== pick) pick = p.row.length ? 0 : NONE;
@@ -596,6 +610,8 @@ const TABLE = createTable({
       "A causeway carries a road straight across a tile from field edge to field edge, over whatever lies between. Once a turn, as you lay your tile, you may build one on it or on a tile beside it, as long as the new tile then fits; it makes a tile fit that would not. A tile that fits nowhere even with a causeway is set aside.",
       "A manor: when your tile finishes a town of just two tiles, one town edge on each, held only by your stewards, you may make it a manor instead of scoring it. One steward stays in it and the rest come home. From your next turn on, whenever a road, town or chapel is finished on the manor's two tiles or the two beside each along its length, the manor scores what the most valuable of them scored, once, and its steward comes home; a manor in reach of one that scores this way scores the same. A manor not scored by the end scores nothing; in a field it counts as a finished town and one more.",
       "A fair: when you lay a tile with a fair, after your turn as many tiles as players are drawn for the market. From your left, each player still without a tile chooses one of them and bids, maybe nothing; each other player without one may raise once, or pass. Then the chooser buys it, paying the highest bidder, or sells it to them for that bid. With no raise, the chooser pays its bid to no one. The last player takes the last tile free. Points may fall below nothing. Then, from your left, each lays the tile they have, as a turn of its own, and play goes on from your left. A fair laid at the market starts no new one."] : []),
+    ...(r.siege ? ["Besieged towns: four more town tiles, each with a siege on its town. A town with a siege anywhere in it scores 1 a tile and banner when finished, 2 with a great hall, and nothing if unfinished at the end. A field counts each finished town under siege twice.",
+      "Getting out: at the end of your turn, if a chapel, a hermitage or a fountain square is on one of the eight cells round a siege tile, you may take one of your pieces home from that town, so long as it is unfinished. One piece a turn at most, whoever laid the tiles."] : []),
     ...(r.count ? ["The walled city: twelve tiles laid first in place of the start tile, closed all round but for two towns and two roads leading out" + (r.river || r.river2 ? ", with the river's spring below it" : "") + ". It is one town of its own, finished from the start, which feeds the fields round it; no one stands in it, and the wyrm never enters it. It has four quarters: the citadel sends stewards to towns, the forge to roads, the chapter house to chapels, the market to fields. When a tile you lay lets others score and you score nothing, you may put one steward from your supply into any quarter, then move the provost to any quarter. Before a finished town, road or chapel scores, each player with stewards in its quarter, from the layer's left and the layer last, may send any of them to it. The quarter the provost is in sends no one. After the last tile, players take turns sending one steward at a time from a quarter to any unfinished feature of its kind (the market's to any field) until all stop; then the final scoring."] : []),
     ...(r.crown ? ["The crown and the bandit: five more tiles. Whoever lays the tile that finishes the first town takes the crown, stewards there or not, and keeps it until someone finishes a town of more tiles; a town of the same size does not take it. The bandit goes the same way for the longest finished road. At the end the crown scores 1 for every finished town on the table, the bandit 1 for every finished road."] : []),
     ...(r.traders ? ["Traders and masons: twenty of the tiles carry goods in a town, wine, wheat or wool. Whoever lays the tile that finishes a town takes its goods, stewards there or not. At the end, whoever has most of each good scores 10 for it; tied players each score it. Two tiles carry a road over a bridge: the two roads pass and do not meet. A field ringed by town edges touches every town round it.", "Each player also has a mason and a hog. Instead of a steward, send the mason to a road or town on the tile you lay where you already have a steward. Whenever you later lay a tile that adds to that road or town, you lay one more tile at once, with its own steward and scores (never a third). Instead of a steward, send the hog to a field on the tile you lay where you already have a steward: if you score that field, it scores 1 more for each finished town. Neither counts toward who has most; both come home with the stewards."] : []),

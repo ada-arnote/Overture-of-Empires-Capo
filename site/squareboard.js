@@ -150,6 +150,10 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
     g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineCap = "butt";
     g.strokeStyle = P.wall; g.lineWidth = 0.2; g.stroke(); g.strokeStyle = P.stone; g.lineWidth = 0.17; g.stroke(); g.strokeStyle = P.lane; g.lineWidth = 0.11; g.stroke();
   }
+  if (K.siege) { // a town under siege: two crossed spears by its wall, dark against the roofs
+    g.strokeStyle = P.wall; g.lineWidth = 3 * w; g.lineCap = "round"; g.beginPath(); g.moveTo(0.24, 0.06); g.lineTo(0.38, 0.2); g.moveTo(0.38, 0.06); g.lineTo(0.24, 0.2); g.stroke();
+    g.fillStyle = P.stone; for (const [sx, sy] of [[0.24, 0.06], [0.38, 0.06]]) { g.beginPath(); g.arc(sx, sy, 0.018, 0, 7); g.fill(); }
+  }
   if (K.fair) { // a fair: a striped stall in the middle of the tile
     g.fillStyle = P.lane; g.fillRect(0.4, 0.48, 0.2, 0.12); g.strokeStyle = P.wall; g.lineWidth = 1.5 * w; g.strokeRect(0.4, 0.48, 0.2, 0.12);
     g.beginPath(); g.moveTo(0.36, 0.49); g.lineTo(0.5, 0.36); g.lineTo(0.64, 0.49); g.closePath(); g.fillStyle = P.roof; g.fill(); g.stroke();

@@ -127,6 +127,12 @@ function bazaar(p, all) {
   if (a.step === "raise") return a.bid + 1 <= h ? all.find((m) => m.raise === a.bid + 1) ?? all[0] : all[0];
   return a.bid <= h ? all[0] : all[1];
 }
+/** Out of a town under siege: the piece in the town furthest from finished, once it has two open edges or the bag runs low. */
+function fleeing(p, all) {
+  const R = regions(p), open = (n) => { const [t, f] = p.men[n]; return R.info.get(R.find(t * 16 + f)).open; };
+  const best = p.flee.list.reduce((a, n) => (a < 0 || open(n) > open(a) ? n : a), -1);
+  return open(best) >= 2 || p.bag.length < p.seats * 2 ? all.find((m) => m.flee === best) : all[0];
+}
 export function* thinking(p, dice, tier = "normal") {
   if (tier === "gentle") tier = "easy";
   const s = p.seat, hard = tier === "hard";
@@ -135,6 +141,7 @@ export function* thinking(p, dice, tier = "normal") {
   if (p.ward) return city(p, all);
   if (p.hold) return all[p.bag.length >= p.seats * 3 ? 0 : 1]; // a manor while there is time for things to finish round it
   if (p.sale && p.sale.step !== "lay") return bazaar(p, all);
+  if (p.flee) return fleeing(p, all);
   // the sprite: weigh it only by the seat's steward in the biggest unfinished feature (a field counts its tiles too)
   if (all.some((m) => m.sprite)) {
     const R0 = regions(p), size = ([t, f]) => { const i = R0.info.get(R0.find(t * 16 + f)); return i.tiles * 4 + i.markets * 4 + (i.open > 0 || i.kind === "meadow" ? 1 : 0); };
@@ -203,6 +210,7 @@ export function explain(p, m, names, you = false) {
 const PIECE = ["steward", "elder", "keeper"];
 function reason(p, m, names) {
   if (m.ransom !== undefined) return `It pays ${names[m.ransom]} ${A(RANSOM, "point")} to have its ${PIECE[m.piece]} back.`;
+  if (m.flee !== undefined) return m.flee >= 0 ? "It takes a piece out of a town under siege: finished it would score little, and unfinished nothing." : "It leaves its pieces where they are.";
   if (m.manor !== undefined) return m.manor ? "It makes the small town a manor: nothing now, but later it scores the best feature finished beside it." : "It scores the small town rather than make it a manor.";
   if (m.buy !== undefined) return `It chooses a tile at the fair and bids ${A(m.bid, "point")}.`;
   if (m.raise !== undefined) return m.raise ? `It raises the bid to ${A(m.raise, "point")}.` : "It lets the bid stand.";
