@@ -15,8 +15,8 @@
 // rule of it is gated on p.sea, so a game without it plays exactly as version 10 did. Its boards and tiles are in sea.js.
 // Capo and Custom keep the hex-centre game in rules.js; this file holds only Traditional, and rules.js hands it the work.
 import { chance, seedState } from "../../../core/random.js";
-import { hexBoard } from "../../../games/hex.js";
-import { SEAWAYS, SEA_MAPS, numbersOf, seaBoard, seaName } from "../../../games/glass/sea.js";
+import { hexBoard } from "./src/games/hex.js";
+import { SEAWAYS, SEA_MAPS, numbersOf, seaBoard, seaName } from "./sea.js";
 
 export const NONE = -1, DESERT = -1;
 /** Port kinds: a good's own 2:1 harbour (0 to 4), or ANY, the 3:1 harbour. */

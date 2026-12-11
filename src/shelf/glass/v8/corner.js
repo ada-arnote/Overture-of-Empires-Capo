@@ -6,7 +6,7 @@
 // thresholds, harbours on the coast and the robber starting on the desert. The island is dealt at random from the standard
 // counts, with the two busiest numbers never side by side; the printed beginner map is not used.
 // Capo and Custom keep the hex-centre game in rules.js; this file holds only Traditional, and rules.js hands it the work.
-import { hexBoard } from "../../../games/hex.js";
+import { hexBoard } from "./src/games/hex.js";
 
 export const NONE = -1, DESERT = -1;
 /** Port kinds: a good's own 2:1 harbour (0 to 4), or ANY, the 3:1 harbour. */

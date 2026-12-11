@@ -117,11 +117,11 @@
  },
  "glass/v10/bot.js": {
   "from": "262ca81:src/games/glass/bot.js",
-  "sha256": "9b052489df06961b3f61ca350036bf15e11e9f7a8ae27f70353a5b2d2dd600e7"
+  "sha256": "2f682128686f0a54b11a3f5cebdce021063dae52b2f5a694ec819f7b24bb7772"
  },
  "glass/v10/corner.js": {
   "from": "262ca81:src/games/glass/corner.js",
-  "sha256": "b85aea7dc5eb7974c0a35767f584e7b59bebfd8bd009b08923786dcf1ea54706"
+  "sha256": "a00d34f22264dcdf740116f7e759d5b95e870277ef82bb8928948f7759f38bdb"
  },
  "glass/v10/cornerbot.js": {
   "from": "262ca81:src/games/glass/cornerbot.js",
@@ -129,15 +129,27 @@
  },
  "glass/v10/rules.js": {
   "from": "262ca81:src/games/glass/rules.js",
-  "sha256": "4dd70e9973653881be84a0e980b62e1d6660e43ab10d8f8c2cbe34f84a6a91e0"
+  "sha256": "9c575f57f2dbf47f9d629a685c23f6b75b5e6a747730b55b5e1961889c1f7712"
+ },
+ "glass/v10/src/games/areas.js": {
+  "from": "262ca81:src/games/areas.js",
+  "sha256": "ea9c182e62176f58d376c1cfedf93981c1bb9dd7edb88736309d22f25f090176"
+ },
+ "glass/v10/src/games/hex.js": {
+  "from": "262ca81:src/games/hex.js",
+  "sha256": "8f5c5671529eb86ee84cb35e1db29a2735e92c6c33c1f0accd5093741d39a8af"
+ },
+ "glass/v10/src/games/maps/world.js": {
+  "from": "262ca81:src/games/maps/world.js",
+  "sha256": "1247936dd40fa8fb2a494a78ea92af1d89a5a22c072fa21c20e58ce07f394b22"
  },
  "glass/v11/bot.js": {
   "from": "f01d8a1:src/games/glass/bot.js",
-  "sha256": "81a6112b91b864f44fb482ee515587761c775c8bd4e776109103756c23c185ef"
+  "sha256": "005419fa83a7d6c8ba60dd5b264c107cec5e457a34fb04b16ca74d37d24c5187"
  },
  "glass/v11/corner.js": {
   "from": "f01d8a1:src/games/glass/corner.js",
-  "sha256": "b0393eedca35241de9ba5c02e2a4b50156110e1c69c751eda8026a269449a70c"
+  "sha256": "4f52163e6d01d8e5272f2eacca151d4a9a98d90bb05d318dc12c22c1808d546a"
  },
  "glass/v11/cornerbot.js": {
   "from": "f01d8a1:src/games/glass/cornerbot.js",
@@ -145,19 +157,67 @@
  },
  "glass/v11/rules.js": {
   "from": "f01d8a1:src/games/glass/rules.js",
-  "sha256": "ede34f970a9205b9deb70f59e99d78d164623ef1a1145b61288ebea60ec54eee"
+  "sha256": "d6f354e9fc7064367321d599946494b3d9f19c02d5bfbf60f2a2cee07cdb66eb"
+ },
+ "glass/v11/sea.js": {
+  "from": "f01d8a1:src/games/glass/sea.js",
+  "sha256": "9704a21cee47087373ff17df934684d0cea62c3f218e6a0dbd47ef73c751bee2"
+ },
+ "glass/v11/src/games/areas.js": {
+  "from": "f01d8a1:src/games/areas.js",
+  "sha256": "b54b83beae9c4de916d459a5ffc3ca3d1985e877471a6aa804e85f3c801be139"
+ },
+ "glass/v11/src/games/hex.js": {
+  "from": "f01d8a1:src/games/hex.js",
+  "sha256": "a5011c63d5badf154c2af282409574a2d9dbeb428d54f6a79b7d4428386ba597"
+ },
+ "glass/v11/src/games/maps/world.js": {
+  "from": "f01d8a1:src/games/maps/world.js",
+  "sha256": "c4d6fa481f5dc0b03ca4c67823742c0f78b8327a94b4eabfd373fb4d92ba15d0"
  },
  "glass/v12/bot.js": {
   "from": "cdd3286:src/games/glass/bot.js",
-  "sha256": "b16be5e73460488d23f3c6f95d46ad3e8fe96ecb6aa7b5a1940ab951973cfcc1"
+  "sha256": "eb756606e6e5c646d4700aee4d6961d2d0b3f349182181a8e2e41b50b3a5e986"
+ },
+ "glass/v12/cities.js": {
+  "from": "cdd3286:src/games/glass/cities.js",
+  "sha256": "f51cb6d7bb5674252a404576f4ce41edd72baf00ac4fb7ac2f1b20a31935cf7e"
+ },
+ "glass/v12/citiesbot.js": {
+  "from": "cdd3286:src/games/glass/citiesbot.js",
+  "sha256": "c9454dcd0ce987ca2b09f4a108a57b850d1ca7dba53697f92b68670d61f544df"
+ },
+ "glass/v12/corner.js": {
+  "from": "cdd3286:src/games/glass/corner.js",
+  "sha256": "3f910306a1a4badb68c7b7116159b5f9ad7555911c260210473f1edb221349b7"
+ },
+ "glass/v12/cornerbot.js": {
+  "from": "cdd3286:src/games/glass/cornerbot.js",
+  "sha256": "3e72cbbb18d88a108f9f5f33c3d61142e13f5a7476eba4af37a2ce8f1703ee59"
  },
  "glass/v12/rules.js": {
   "from": "cdd3286:src/games/glass/rules.js",
-  "sha256": "cd5e15fbcd8779acc260da97af2757ea0eb30dc304e1714a02f0025791c16fdc"
+  "sha256": "5874238626ed58794b37183ccb19c3d20d3b318e092760aeeb1ddf3e3b28888e"
+ },
+ "glass/v12/sea.js": {
+  "from": "cdd3286:src/games/glass/sea.js",
+  "sha256": "2ee24467d15caf64f087506176f3959af06a356601c3901908cc78683407891f"
+ },
+ "glass/v12/src/games/areas.js": {
+  "from": "cdd3286:src/games/areas.js",
+  "sha256": "de02c310637d45afc388443715095ec1df62a819a9d3ff4c830f18183e10615b"
+ },
+ "glass/v12/src/games/hex.js": {
+  "from": "cdd3286:src/games/hex.js",
+  "sha256": "b360cfcc73c20c3c3f7827d0c33d4b7622e4da6ef38bf5c34f854b62d85df274"
+ },
+ "glass/v12/src/games/maps/world.js": {
+  "from": "cdd3286:src/games/maps/world.js",
+  "sha256": "fd5f2da7191309c9f9fcf8b75c9c732d2ec0f07470160733d7964c48b2826cd4"
  },
  "glass/v13/bot.js": {
   "from": "1082a0b:src/games/glass/bot.js",
-  "sha256": "0d1c92781ef56a94deb1988826d5e6ad44c0fd23ada26db12e572841c42e6ffc"
+  "sha256": "3a4579a44ce7530e94e1f008cafeb583cd86bed873c2032cf632a9a84d6cbf52"
  },
  "glass/v13/cities.js": {
   "from": "1082a0b:src/games/glass/cities.js",
@@ -169,7 +229,7 @@
  },
  "glass/v13/corner.js": {
   "from": "1082a0b:src/games/glass/corner.js",
-  "sha256": "da19551f82a1e5536032b3fc9e16fe005e7b75b8d13e883f5ad69bb6a15a5ee1"
+  "sha256": "cb20c3d1977e6f2e65306ea4d5ea39370371972be22be4dfd8197d63e57e1dd1"
  },
  "glass/v13/cornerbot.js": {
   "from": "1082a0b:src/games/glass/cornerbot.js",
@@ -177,7 +237,23 @@
  },
  "glass/v13/rules.js": {
   "from": "1082a0b:src/games/glass/rules.js",
-  "sha256": "4b9f701944db00c764220b0b11b608bd952432cb439e54764098e955d2fb714b"
+  "sha256": "0b91388af4dc6d7d965e81d0e2df83aa633b7e11677b5e6831405cc7a9db5323"
+ },
+ "glass/v13/sea.js": {
+  "from": "1082a0b:src/games/glass/sea.js",
+  "sha256": "f8d2d2f98fcb2306fdbdf8ecf50038482b177f3ed85846b64a0a88316ea32d05"
+ },
+ "glass/v13/src/games/areas.js": {
+  "from": "1082a0b:src/games/areas.js",
+  "sha256": "4edcc095c1048e839c1ecd0bbb384962f01376d1c1f7a9e4c9d364183f55856c"
+ },
+ "glass/v13/src/games/hex.js": {
+  "from": "1082a0b:src/games/hex.js",
+  "sha256": "10e381e262b8b32501f4af01486fd48b602c71aa0a960321983fb91fa99fef67"
+ },
+ "glass/v13/src/games/maps/world.js": {
+  "from": "1082a0b:src/games/maps/world.js",
+  "sha256": "b252d885e7bd1bd411b7cd5d6bf49dd2de6a604374ab39cd9799664071f965ab"
  },
  "glass/v13/traders.js": {
   "from": "1082a0b:src/games/glass/traders.js",
@@ -189,27 +265,51 @@
  },
  "glass/v6/bot.js": {
   "from": "d5d1b62:src/games/glass/bot.js",
-  "sha256": "628246ad0ca73adac37a49f2511c111734e3e750fb01623cdfe7639ab159281a"
+  "sha256": "0a94a10c62ac55b875ee1a9e2a34830306c33af6e1e655ed68bdb3b2b4a8bfc0"
  },
  "glass/v6/rules.js": {
   "from": "d5d1b62:src/games/glass/rules.js",
-  "sha256": "a4e8773b0d33d6c2cb76dcbefd94a9083071dd0e5feb573d4a559cee9287bd30"
+  "sha256": "aba568a3737d98de2ab06399fd4270b7346f4c4896961877ea354fc9ddcf2e67"
+ },
+ "glass/v6/src/games/areas.js": {
+  "from": "d5d1b62:src/games/areas.js",
+  "sha256": "85aeaffe2553c6ef8a377f8e9bfb8996b8db3a30765bfbc2266c90ad37b78c65"
+ },
+ "glass/v6/src/games/hex.js": {
+  "from": "d5d1b62:src/games/hex.js",
+  "sha256": "31d7104867e62ad9f96f48a2a39cd55d09b56d14c6b2feb4a883f36548fd0038"
+ },
+ "glass/v6/src/games/maps/world.js": {
+  "from": "d5d1b62:src/games/maps/world.js",
+  "sha256": "691b731a08264369a0a79b768e53a9f75c9b3b8530c0afd3bea4ddbe4bd1c5d1"
  },
  "glass/v7/bot.js": {
   "from": "03fd0df:src/games/glass/bot.js",
-  "sha256": "e1922d914137f53f4a06e402704912ad25a8c3bd5da2be8c66530a330817637d"
+  "sha256": "22034deabdecb10f20964c1d67ebd63a60c21c90cf8d1f0f52391d70fb714b91"
  },
  "glass/v7/rules.js": {
   "from": "03fd0df:src/games/glass/rules.js",
-  "sha256": "da3274adf28ba1b33fed898c77363dfc677fc78872f4639913432f925510495c"
+  "sha256": "3606544fcaee39901869aa450606c7fe74ec1009d1210a927fdc07f7fb59317e"
+ },
+ "glass/v7/src/games/areas.js": {
+  "from": "03fd0df:src/games/areas.js",
+  "sha256": "45047d2f5a5ae3290821e6ea010fd8dc8e7beb47e2a9b3e8d5e2191a31a23eba"
+ },
+ "glass/v7/src/games/hex.js": {
+  "from": "03fd0df:src/games/hex.js",
+  "sha256": "3882d03e498d9e31b8d4af1b65179215f6c82008353e8f91f66376b24d1243b9"
+ },
+ "glass/v7/src/games/maps/world.js": {
+  "from": "03fd0df:src/games/maps/world.js",
+  "sha256": "f2cd349e96b3a2d6325e3e1da9ac1d9fd829c90c4c7d27f9647f7073e6a6c43c"
  },
  "glass/v8/bot.js": {
   "from": "ea56374:src/games/glass/bot.js",
-  "sha256": "39a74312eee4425c67ac0206bc8e353aef7696ab8d8ed3553a31f735f19500ec"
+  "sha256": "169b1f74ff3e164cb82413b835a7518a8e5d42fce19a56cdb77d69ceb8cea259"
  },
  "glass/v8/corner.js": {
   "from": "ea56374:src/games/glass/corner.js",
-  "sha256": "ac00bb06d6f9bc7e2b1b747fd0ca6dffdb1bec93dc18d27b5ffd236b8b32613f"
+  "sha256": "79ca3fc99c66feaa9f9dfa9b2e8d0efefc3ba03a797eeaf536285199a8f6fea1"
  },
  "glass/v8/cornerbot.js": {
   "from": "ea56374:src/games/glass/cornerbot.js",
@@ -217,15 +317,27 @@
  },
  "glass/v8/rules.js": {
   "from": "ea56374:src/games/glass/rules.js",
-  "sha256": "7c3b36bd1bf49fd110010536bb099d4baaaae7e95a7f0d80297d295c224a3f30"
+  "sha256": "aba6f41d95215df6aaff0fc5e03d4a7668d8d3d1e3a62a365da456af6e7b47ad"
+ },
+ "glass/v8/src/games/areas.js": {
+  "from": "ea56374:src/games/areas.js",
+  "sha256": "41085cb246797cc76d82f4207fb8d0b9092cd5905f055ba16dbe7221c6fb71b9"
+ },
+ "glass/v8/src/games/hex.js": {
+  "from": "ea56374:src/games/hex.js",
+  "sha256": "fbf82f5e3b2c6bcebc8b30c27a2ccecf9af57a97df519278c82d4fdcc9bcf7aa"
+ },
+ "glass/v8/src/games/maps/world.js": {
+  "from": "ea56374:src/games/maps/world.js",
+  "sha256": "3a1969d77780d52d96d803a24b154189e52d48713ce5533fdc23c42b1406698e"
  },
  "glass/v9/bot.js": {
   "from": "119380d:src/games/glass/bot.js",
-  "sha256": "43c45ab39738029e2fa7dcf2314818c7c99aaa42451519cf3cc938a24e8089e7"
+  "sha256": "d20325ec71e0cb24adf82f2d9aab58cc508d5867aa687217cc94296694708eb0"
  },
  "glass/v9/corner.js": {
   "from": "119380d:src/games/glass/corner.js",
-  "sha256": "cf718e4d9fce8e3a77de5129c2182a688d8ef901b3fbaf208d24dd6bc3c994ef"
+  "sha256": "5731cca752871b48179bc48012ebaade8be2e630cff860b6441128dc2fd62097"
  },
  "glass/v9/cornerbot.js": {
   "from": "119380d:src/games/glass/cornerbot.js",
@@ -233,7 +345,19 @@
  },
  "glass/v9/rules.js": {
   "from": "119380d:src/games/glass/rules.js",
-  "sha256": "b250103a7597113f2902c09a9f682e38b3bed78e60c4b35a0c7af2e206e4414d"
+  "sha256": "256e675d974202147ee8c8d2febb9060c6103dd56417266826b2e427d2070d33"
+ },
+ "glass/v9/src/games/areas.js": {
+  "from": "119380d:src/games/areas.js",
+  "sha256": "76a53e4902db76cbfae1d972e45ce29eb50e35828ac107b08fb0dcac390c10bf"
+ },
+ "glass/v9/src/games/hex.js": {
+  "from": "119380d:src/games/hex.js",
+  "sha256": "f9b3c445e959e600a442b55f14184e416055022004818e0080e373a84f3c2d05"
+ },
+ "glass/v9/src/games/maps/world.js": {
+  "from": "119380d:src/games/maps/world.js",
+  "sha256": "18fcc48d995212fcda629c31ff173a9e15bb1fa388e78a4f44e238bc0789dee5"
  },
  "inch/v12/bot.js": {
   "from": "v0.10.13:src/games/inch/bot.js",

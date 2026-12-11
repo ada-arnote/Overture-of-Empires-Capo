@@ -9,7 +9,7 @@
 // our own fixed beginner island, or tiles at random with the numbers laid in a spiral.
 // Capo and Custom keep the hex-centre game in rules.js; this file holds only Traditional, and rules.js hands it the work.
 import { chance, seedState } from "../../../core/random.js";
-import { hexBoard } from "../../../games/hex.js";
+import { hexBoard } from "./src/games/hex.js";
 
 export const NONE = -1, DESERT = -1;
 /** Port kinds: a good's own 2:1 harbour (0 to 4), or ANY, the 3:1 harbour. */

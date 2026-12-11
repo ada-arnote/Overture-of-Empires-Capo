@@ -5,7 +5,7 @@
 // offer standing when nobody takes one now. A bot trades only when the swap brings its next build closer (or is plain
 // profit), never with a seat about to win, counters once when it wants the good but not the terms, draws a plan when
 // the price is goods it can spare, and keeps a harvest plan until it finishes a build. Traditional's bots are in cornerbot.js.
-import { steps } from "../../../games/areas.js";
+import { steps } from "./src/games/areas.js";
 import { citiesThinking } from "./citiesbot.js";
 import { tradersThinking } from "./tradersbot.js";
 import { cornerThinking } from "./cornerbot.js";
