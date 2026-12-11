@@ -77,6 +77,29 @@ const RIVER2_RAW = [
   ["Pond under a smoking hill", 1, { river: [[2]], hill: 1, meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
 ];
 for (const [name, , d] of RIVER2_RAW) if (d) RAW.push([name, 0, d]);
+/** Taverns and great halls (an option, Traditional only): the original's eighteen tiles, as our own drawings. A tavern on a
+ *  road doubles it when finished and leaves it worth nothing if not; a great hall does the same, a little more, for a town.
+ *  Two of the eighteen are kinds of the box already. A field with no edge (the first) touches every town on its tile. */
+const TAVERNS_RAW = [
+  ["Four town edges around a field", 1, { town: [[0], [1], [2], [3]], meadow: [[]] }],
+  ["Walled town with a great hall", 2, { town: [[0, 1, 2, 3]], hall: 1 }],
+  ["Three town edges", 1, { town: [[0], [1], [2]], meadow: [[6, 7]] }],
+  ["Town edge and a town corner with a banner", 1, { town: [[0], [1, 2]], market: [1], meadow: [[6, 7]] }],
+  ["Town corner, road to its gate, with a tavern", 1, { town: [[0, 1]], lane: [[3]], gate: [0], inn: [0], meadow: [[7], [4, 5, 6]] }],
+  ["Town corner, road to its gate", 1, { town: [[0, 1]], lane: [[2]], gate: [0], meadow: [[4], [5, 6, 7]] }],
+  ["Town corner with a banner, road bending, with a tavern", 1, { town: [[0, 1]], market: 1, lane: [[2, 3]], inn: [0], meadow: [[5, 6], [4, 7]] }],
+  ["Town across", 1, null],
+  ["Town gate", 1, null],
+  ["Town edge, road bending, with a tavern", 1, { town: [[0]], lane: [[2, 3]], inn: [0], meadow: [[5, 6], [2, 3, 4, 7]] }],
+  ["Town across with a banner, roads to its gates", 1, { town: [[0, 2]], market: 1, lane: [[3], [1]], gate: [0, 0], meadow: [[7], [6], [2], [3]] }],
+  ["Bending road with a tavern", 1, { lane: [[2, 3]], inn: [0], meadow: [[5, 6], [7, 0, 1, 2, 3, 4]] }],
+  ["Roads to a chapel", 1, { well: 1, lane: [[3], [1]], meadow: [[7, 0, 1, 2], [3, 4, 5, 6]] }],
+  ["Straight road with a tavern", 1, { lane: [[1, 3]], inn: [0], meadow: [[7, 0, 1, 2], [3, 4, 5, 6]] }],
+  ["Three roads meet, with a tavern", 1, { lane: [[3], [1], [2]], inn: [1], meadow: [[7, 0, 1, 2], [3, 4], [5, 6]] }],
+  ["Two road bends", 1, { lane: [[0, 3], [1, 2]], meadow: [[7, 0], [3, 4], [1, 2, 5, 6]] }],
+  ["Two town edges, roads meeting between them", 1, { town: [[0], [2]], lane: [[3], [1]], meadow: [[7], [2], [6], [3]] }],
+];
+for (const [name, , d] of TAVERNS_RAW) if (d) RAW.push([name, 0, d]);
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -100,7 +123,7 @@ function compile([name, count, d]) {
   const feats = [], port = Array(12).fill(-1), edge = [MEADOW, MEADOW, MEADOW, MEADOW];
   for (const edges of d.town || []) {
     const f = feats.length;
-    feats.push({ kind: "town", edges, market: d.market && f === 0 ? 1 : 0 });
+    feats.push({ kind: "town", edges, market: (Array.isArray(d.market) ? d.market.includes(f) : d.market && f === 0) ? 1 : 0, ...(d.hall && f === 0 ? { hall: 1 } : {}) });
     for (const e of edges) { edge[e] = TOWN; for (let q = 0; q < 3; q++) port[e * 3 + q] = f; }
   }
   (d.lane || []).forEach((edges, i) => {
@@ -125,6 +148,7 @@ function compile([name, count, d]) {
   feats.forEach((F, f) => {
     if (F.kind !== "meadow") return;
     for (let i = 0; i < 12; i++) if (port[i] === f) for (const j of [(i + 1) % 12, (i + 11) % 12]) { const g = port[j]; if (g >= 0 && feats[g].kind === "town" && !F.towns.includes(g)) F.towns.push(g); }
+    if (!F.halves.length) feats.forEach((G, g) => { if (G.kind === "town") F.towns.push(g); }); // a field with no edge: ringed by the tile's towns
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
@@ -158,6 +182,10 @@ export const featAt = (k, r, i) => KINDS[k].port[(i - 3 * r + 12) % 12];
 export const RIVER_KINDS = RIVER_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 /** The second river's tiles: its spring, its fork, the rest, its two ponds (the one under the smoking hill last). */
 export const RIVER2_KINDS = RIVER2_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+/** Taverns and great halls: how many of each kind the add-on puts in the box. */
+export const TAVERN_KINDS = TAVERNS_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+/** A mix's counts with the taverns and great halls added. */
+export const withTaverns = (counts) => { const c = [...counts]; for (const [k, n] of TAVERN_KINDS) c[k] += n; return c; };
 const variants = (list) => Object.fromEntries(Object.entries(list).map(([name, n]) => [KINDS.findIndex((K) => K.name === name), [KINDS.findIndex((K) => K.name === `${name}, with an orchard`), n]]));
 export const ORCHARD_OF = variants(ORCHARDS);
 export const GARDEN_OF = variants(GARDENS);

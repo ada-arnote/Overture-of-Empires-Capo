@@ -84,6 +84,9 @@ const TRADITIONAL = {
     "market flag": "pennant", market: "pennant", finished: "completed", unfinished: "incomplete", finish: "complete", finishes: "completes",
     "come home": "return", "comes home": "returns", "at home": "in supply", "the first tile": "the starting tile",
     junction: "crossing", lay: "place", lays: "places", laid: "placed", laying: "placing", "final scores": "final scoring",
+    // ruling 200: the original expansions' own titles and pieces, here only
+    "Forked river": "The River II", "Taverns and great halls": "Inns & Cathedrals", "great halls": "cathedrals", "great hall": "cathedral",
+    taverns: "inns", tavern: "inn", elders: "large followers", elder: "large follower", Elder: "Large follower",
   },
   // abstract stacking-tower games
   stacking: {

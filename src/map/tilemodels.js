@@ -50,6 +50,7 @@ function anchor(K, f) {
 }
 /** Where a meadow's piece lies: the middle of its halves, kept off the middle of the tile (nearer than `near` and it takes its first half's point). */
 function meadowSpot(F, near) {
+  if (!F.halves.length) return [0.5, 0.5]; // a field with no edge: the middle of the tile
   const pts = F.halves.map((h) => HALF[h]), avg = [pts.reduce((n, q) => n + q[0], 0) / pts.length, pts.reduce((n, q) => n + q[1], 0) / pts.length], apart = pts.length === 2 && Math.abs(F.halves[0] - F.halves[1]) > 1 && Math.abs(F.halves[0] - F.halves[1]) < 7;
   return Math.abs(avg[0] - 0.5) + Math.abs(avg[1] - 0.5) < near || apart ? pts[0] : avg;
 }
@@ -102,6 +103,13 @@ function tileModel(K, k) {
   }
   const ends = K.feats.filter((F) => F.kind === "lane" && F.edges.length === 1 && F.gate < 0).length, well = K.feats.some((F) => F.kind === "well");
   if (ends >= 2 && !well) house(o, 0, 0, 1.1, 0.4);
+  K.feats.forEach((F, f) => { // a tavern: a small house by a round pond, in the field nearest its lane
+    if (!F.inn) return;
+    const a = anchor(K, f), near = K.feats.filter((M) => M.kind === "meadow" && M.halves.length).map((M) => meadowSpot(M, 0.2)).sort((p, q) => Math.hypot(p[0] - a[0], p[1] - a[1]) - Math.hypot(q[0] - a[0], q[1] - a[1]))[0];
+    const [ix, iy] = at(near ? mix(a, near, 0.6) : a);
+    move(o, lathe([], [[0.06, 0], [0.06, 0.006], [0, 0.006]], 12, c("water")), ix + 0.04, iy + 0.03, TOP);
+    house(o, ix - 0.04, iy - 0.04, 0.8, 0);
+  });
   K.feats.forEach((F, f) => {
     if (F.kind !== "town") return;
     const outline = townOutline(F.edges).map(at);
@@ -112,6 +120,7 @@ function tileModel(K, k) {
     house(o, ax + 0.1, ay - 0.04, 0.9, -0.3);
     if (many >= 2) house(o, ax, ay + 0.1, 1, 1.4);
     if (many >= 3) { house(o, ax - 0.16, ay + 0.16, 0.9, 0.9); house(o, ax + 0.18, ay + 0.14, 1, -1.1); }
+    if (F.hall) { house(o, ax, ay - 0.12, 1.5, 0); house(o, ax, ay - 0.12, 1.1, Math.PI / 2); } // the great hall: a big hall crossed by another
     if (F.market) {
       move(o, lathe([], [[0.008, 0], [0.008, 0.2], [0, 0.21]], 5, c("dark")), ax + 0.02, ay + 0.02, TOP + 0.05);
       move(o, prism([], [[0, 0], [0.11, -0.01], [0.09, -0.04], [0.11, -0.07], [0, -0.075]], -0.005, 0.005, c("flag")), ax + 0.02, ay + 0.02, TOP + 0.25, 1, 0, UP);

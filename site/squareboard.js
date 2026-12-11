@@ -59,9 +59,15 @@ export function anchorOf(k, f) {
 }
 /** Where a meadow's piece lies: the middle of its halves, kept off the middle of the tile (nearer than `near` and it takes its first half's point). */
 function meadowSpot(F, near) {
+  if (!F.halves.length) return [0.5, 0.5]; // a field with no edge: the middle of the tile
   const pts = F.halves.map((h) => HALF[h]), avg = [pts.reduce((n, q) => n + q[0], 0) / pts.length, pts.reduce((n, q) => n + q[1], 0) / pts.length];
   const apart = pts.length === 2 && Math.abs(F.halves[0] - F.halves[1]) > 1 && Math.abs(F.halves[0] - F.halves[1]) < 7;
   return Math.abs(avg[0] - 0.5) + Math.abs(avg[1] - 0.5) < near || apart ? pts[0] : avg;
+}
+/** Where a lane's tavern stands: in the field nearest the lane, a little off it. */
+function tavernSpot(K, k, f) {
+  const a = anchorOf(k, f), near = K.feats.filter((M) => M.kind === "meadow" && M.halves.length).map((M) => meadowSpot(M, 0.2)).sort((p, q) => Math.hypot(p[0] - a[0], p[1] - a[1]) - Math.hypot(q[0] - a[0], q[1] - a[1]))[0];
+  return near ? mix(a, near, 0.6) : a;
 }
 /** A point on a tile turned r times. */
 export const turned = ([x, y], r) => { for (let i = 0; i < r; i++) [x, y] = [1 - y, x]; return [x, y]; };
@@ -103,6 +109,12 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
     g.lineCap = "butt"; g.strokeStyle = P.laneEdge; g.lineWidth = 0.17; g.stroke();
     g.strokeStyle = P.lane; g.lineWidth = 0.12; g.stroke();
   }
+  K.feats.forEach((F, f) => { // a tavern: a small house by a round pond, beside its lane
+    if (!F.inn) return;
+    const [ix, iy] = tavernSpot(K, k, f);
+    g.beginPath(); g.arc(ix + 0.04, iy + 0.03, 0.06, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.lineWidth = 2 * w; g.stroke();
+    g.fillStyle = P.roof; g.fillRect(ix - 0.08, iy - 0.07, 0.08, 0.07); g.strokeStyle = P.wall; g.lineWidth = 1.5 * w; g.strokeRect(ix - 0.08, iy - 0.07, 0.08, 0.07);
+  });
   if (ends >= 2 && !well) { g.fillStyle = P.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
   for (const F of K.feats) {
     if (F.kind !== "town") continue;
@@ -111,6 +123,7 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
     g.strokeStyle = P.wall; g.lineWidth = 3 * w; g.stroke();
     const [ax, ay] = anchorOf(k, K.feats.indexOf(F));
     g.fillStyle = P.roof2; g.fillRect(ax - 0.17, ay - 0.04, 0.09, 0.07); g.fillRect(ax + 0.08, ay - 0.06, 0.08, 0.06);
+    if (F.hall) { g.fillStyle = P.stone; g.fillRect(ax - 0.07, ay - 0.1, 0.14, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(ax - 0.07, ay - 0.1, 0.14, 0.2); g.beginPath(); g.moveTo(ax - 0.09, ay - 0.1); g.lineTo(ax, ay - 0.2); g.lineTo(ax + 0.09, ay - 0.1); g.closePath(); g.fillStyle = P.roof; g.fill(); g.stroke(); } // the great hall: a tall stone hall with a steep roof
     if (F.market) { g.fillStyle = P.flag; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.17); g.lineTo(ax + 0.13, ay + 0.06); g.closePath(); g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.22); g.stroke(); }
   }
   if (well) { g.beginPath(); g.arc(0.5, 0.5, 0.12, 0, 7); g.fillStyle = P.stone; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.arc(0.5, 0.5, 0.065, 0, 7); g.fillStyle = P.well; g.fill(); }
@@ -133,9 +146,10 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
   g.strokeStyle = P.grid; g.lineWidth = w; g.strokeRect(0, 0, 1, 1);
 }
 /** A steward in a seat's colour: standing on a lane, town or well, lying down in a meadow. */
-function paintSteward(g, [x, y], rgb, lying, size, keeper = false) {
+function paintSteward(g, [x, y], rgb, lying, size, keeper = false, elder = false) {
   g.save();
   g.translate(x, y);
+  if (elder) size *= 1.4; // the elder: a steward half again as big
   g.fillStyle = `rgb(${rgb})`; g.strokeStyle = "#1b140e"; g.lineWidth = Math.max(1, size / 40);
   if (keeper) { // the keeper: a robed figure in a pale ring, so it is never taken for a steward
     g.beginPath(); g.arc(0, size * 0.02, size * 0.2, 0, 7); g.strokeStyle = "#fff4d6"; g.lineWidth = Math.max(1.5, size / 28); g.stroke();
@@ -216,7 +230,7 @@ export function squareBoard(T, stage, o) {
     if (drop) { t = Math.min(1, (now - drop) / 240); if (t < 1) raf = requestAnimationFrame(draw); else drop = null; }
     laid.forEach(([x, y, k, r], i) => tileAt(x, y, k, r, i === laid.length - 1 && t < 1 ? 0.4 + 0.6 * t : 1, i === laid.length - 1 && t < 1 ? 1.25 - 0.25 * t : 1, M && ((f) => TINTS[M.by.get(i * 8 + f) % TINTS.length])));
     if (last) { const [sx, sy] = toScreen(last[0], last[1]); g.strokeStyle = "rgba(255, 244, 214, .9)"; g.lineWidth = 2; g.strokeRect(sx + 1, sy + 1, s - 2, s - 2); }
-    for (const [t2, f, seat, kp] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s, !!kp); }
+    for (const [t2, f, seat, kp, eld] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s, !!kp, !!eld); }
     g.setLineDash([Math.max(3, s / 10), Math.max(3, s / 12)]);
     for (const [x, y] of places) { const [sx, sy] = toScreen(x, y); g.fillStyle = "rgba(255, 236, 170, .12)"; g.fillRect(sx + 3, sy + 3, s - 6, s - 6); g.strokeStyle = C.spot; g.lineWidth = 2; g.strokeRect(sx + 3, sy + 3, s - 6, s - 6); }
     g.setLineDash([]);
@@ -224,7 +238,7 @@ export function squareBoard(T, stage, o) {
       tileAt(ghost.x, ghost.y, ghost.k, ghost.r, 0.88);
       const [sx, sy] = toScreen(ghost.x, ghost.y);
       g.strokeStyle = "#fff4d6"; g.lineWidth = 3; g.strokeRect(sx, sy, s, s);
-      if (ghost.put >= 0) { const a = turned(anchorOf(ghost.k, ghost.put), ghost.r); paintSteward(g, toScreen(ghost.x + a[0], ghost.y + a[1]), T.RGB[ghost.seat], KINDS[ghost.k].feats[ghost.put].kind === "meadow", s, !!ghost.keeper); }
+      if (ghost.put >= 0) { const a = turned(anchorOf(ghost.k, ghost.put), ghost.r); paintSteward(g, toScreen(ghost.x + a[0], ghost.y + a[1]), T.RGB[ghost.seat], KINDS[ghost.k].feats[ghost.put].kind === "meadow", s, !!ghost.keeper, !!ghost.elder); }
     }
     if (M && s >= 26) for (const m of M.list) { // each meadow's plate, on its first tile, where something is worth reading
       if (!m.worth && !m.leaders.length) continue;

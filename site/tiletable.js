@@ -84,9 +84,9 @@ function tabletop(T, stage, o) {
     for (const [p, q, turn] of [[[a, b], [c, b], 0], [[a, d], [c, d], 0], [[a, b], [a, d], Math.PI / 2], [[c, b], [c, d], Math.PI / 2]])
       for (const [x, y] of along(p, q)) out.push({ m: "rule", x: x * U, y: y * U, z: 0, s: U, t: turn, rgb: table.rule });
     laid.forEach(([x, y, k, r], i) => out.push({ m: `tile${k}`, x: (x + 0.5) * U, y: (y + 0.5) * U, z: i === laid.length - 1 ? fall : 0, s: U, t: (r * Math.PI) / 2 }));
-    for (const [tt, f, seat, kp] of men) {
+    for (const [tt, f, seat, kp, eld] of men) {
       const [x, y, k, r] = laid[tt], [dx, dy] = spotOf(KINDS[k], f, r), lying = KINDS[k].feats[f].kind === "meadow";
-      out.push({ m: kp ? "keeper" : lying ? "lying" : "steward", x: (x + 0.5 + dx) * U, y: (y + 0.5 + dy) * U, z: TOP * U + (tt === laid.length - 1 ? fall : 0), s: U, rgb: T.RGB[seat] });
+      out.push({ m: kp ? "keeper" : lying ? "lying" : "steward", x: (x + 0.5 + dx) * U, y: (y + 0.5 + dy) * U, z: TOP * U + (tt === laid.length - 1 ? fall : 0), s: eld ? U * 1.4 : U, rgb: T.RGB[seat] });
     }
     for (const [x, y] of places) out.push({ m: "frame", x: (x + 0.5) * U, y: (y + 0.5) * U, z: 0.2, s: U });
     if (last && t >= 1) out.push({ m: "mark", x: (last[0] + 0.5) * U, y: (last[1] + 0.5) * U, z: TOP * U + 0.6, s: U * 1.02 });
@@ -96,7 +96,7 @@ function tabletop(T, stage, o) {
     if (ghost) {
       const lift = 0.3 * U, gx = (ghost.x + 0.5) * U, gy = (ghost.y + 0.5) * U;
       out.push({ m: `tile${ghost.k}`, x: gx, y: gy, z: lift, s: U, t: (ghost.r * Math.PI) / 2 });
-      if (ghost.put >= 0) { const [dx, dy] = spotOf(KINDS[ghost.k], ghost.put, ghost.r); out.push({ m: ghost.keeper ? "keeper" : KINDS[ghost.k].feats[ghost.put].kind === "meadow" ? "lying" : "steward", x: gx + dx * U, y: gy + dy * U, z: lift + TOP * U, s: U, rgb: T.RGB[ghost.seat] }); }
+      if (ghost.put >= 0) { const [dx, dy] = spotOf(KINDS[ghost.k], ghost.put, ghost.r); out.push({ m: ghost.keeper ? "keeper" : KINDS[ghost.k].feats[ghost.put].kind === "meadow" ? "lying" : "steward", x: gx + dx * U, y: gy + dy * U, z: lift + TOP * U, s: ghost.elder ? U * 1.4 : U, rgb: T.RGB[ghost.seat] }); }
     }
     meshes.set(out);
     const x0 = Math.min(...xs) - 2, y0 = Math.min(...ys) - 2;

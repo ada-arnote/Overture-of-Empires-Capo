@@ -36,7 +36,7 @@ test("every tile is whole: each port belongs to one feature, and a field edge is
       else if (Kd.edge[e] === RIVER) assert.deepEqual(kinds, ["meadow", "river", "meadow"], `${Kd.name} edge ${e}`);
       else assert.ok(kinds.every((x) => x === "meadow") && p3[0] === p3[1] && p3[1] === p3[2], `${Kd.name} edge ${e}`);
     }
-    Kd.feats.forEach((F, f) => { if (F.kind !== "well" && F.kind !== "orchard") assert.ok(Kd.ports[f].length, `${Kd.name}: feature ${f} reaches an edge`); });
+    Kd.feats.forEach((F, f) => { if (F.kind !== "well" && F.kind !== "orchard" && !(F.kind === "meadow" && !F.halves.length)) assert.ok(Kd.ports[f].length, `${Kd.name}: feature ${f} reaches an edge`); }); // but a field ringed by towns (taverns and great halls)
     assert.equal(ORDER.filter((x) => x === k).length, Kd.count, `${Kd.name}: the mix order holds the whole mix`);
     assert.ok(ROTS[k].length >= 1 && ROTS[k][0] === 0);
   });
@@ -493,6 +493,36 @@ test("the forked river (version 5): a spring, the fork next, two branches that n
   assert.ok(herd > 0 && KINDS[herd].feats.find((F) => F.herd).kind === "meadow");
 });
 
+test("taverns and great halls (version 5): 18 more tiles, a tavern or great hall worth more finished and nothing unfinished, an elder that counts as two", async () => {
+  const { TAVERN_KINDS } = await import("../src/games/tile/tiles.js");
+  assert.equal(TAVERN_KINDS.reduce((n, [k, c]) => (assert.ok(k >= 0), n + c), 0), 18);
+  const ring = KINDS[K("Four town edges around a field")].feats.find((F) => F.kind === "meadow");
+  assert.deepEqual([ring.halves, ring.towns], [[], [0, 1, 2, 3]], "the field with no edge touches all four towns");
+  assert.deepEqual(KINDS[K("Town edge and a town corner with a banner")].feats.map((F) => F.market ?? -1), [0, 1, -1], "the banner on the second town");
+  const R = { rule: { taverns: true } }, lane = { kind: "lane", tiles: 3, inns: 1, gates: [] }, town = { kind: "town", tiles: 4, markets: 1, halls: 1 };
+  assert.deepEqual(["done", "half", "tile"].map((h) => worth(R, lane, h)), [6, 0, 0]);
+  assert.deepEqual(["done", "half", "tile"].map((h) => worth(R, town, h)), [15, 0, 0]);
+  assert.deepEqual(["done", "tile"].map((h) => worth({ rule: {} }, lane, h)), [3, 3], "without the add-on a tavern is only a drawing");
+  const p0 = createMatch(tile, { seed: "t", options: { style: "classic", seats: 3, taverns: true } }).position;
+  assert.equal(p0.bag.length + p0.row.length, 72 + 18 - 1);
+  assert.deepEqual(p0.elder, [true, true, true]);
+  const lf = feat("Town edge and road", "lane"), q = structuredClone(p0);
+  q.men = [[0, lf, 0, 0, 1], [0, lf, 1]];
+  assert.deepEqual(regions(q).men.get(rootOf(q, 0, lf)), [2, 1, 0], "the elder counts as two stewards");
+  const m = tile.moves(p0).find((x) => x.elder && KINDS[p0.row[x.pick]].feats[x.put].kind === "meadow"); // a meadow: it stays out till the end
+  assert.ok(m && !tile.allows(p0, { ...m, elder: true, keeper: true }));
+  const after = tile.apply(p0, m).position;
+  assert.deepEqual([after.elder[p0.seat], after.home[p0.seat]], [false, p0.home[p0.seat]], "the elder goes out, the stewards stay home");
+  assert.ok(!tile.moves(after).some((x) => x.elder) || after.seat !== p0.seat);
+  for (const seed of ["t1", "t2"]) {
+    const g = botGame(tile, choose, { seed, options: { style: "classic", seats: 3, taverns: true, gardens: true }, tiers: TIERS.slice(1), each(match) {
+      const w = match.position;
+      for (let s = 0; s < 3; s++) assert.equal(w.men.filter((x) => x[2] === s && x[4]).length, w.elder[s] ? 0 : 1, "one elder each, home or out");
+    } });
+    ended(g, 3);
+    replays(g, [tile]);
+  }
+});
 test("the original mix is the base game's 72 tiles, kind by kind (ruling 198)", async () => {
   const { MIXES } = await import("../src/games/tile/tiles.js");
   const want = [4, 2, 8, 9, 4, 1, 5, 4, 3, 3, 0, 3, 2, 3, 2, 3, 2, 1, 2, 3, 1, 1, 2, 1, 3];
