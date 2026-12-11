@@ -121,6 +121,12 @@ function tileModel(K, k) {
     if (many >= 2) house(o, ax, ay + 0.1, 1, 1.4);
     if (many >= 3) { house(o, ax - 0.16, ay + 0.16, 0.9, 0.9); house(o, ax + 0.18, ay + 0.14, 1, -1.1); }
     if (F.hall) { house(o, ax, ay - 0.12, 1.5, 0); house(o, ax, ay - 0.12, 1.1, Math.PI / 2); } // the great hall: a big hall crossed by another
+    if (F.ware !== undefined) { // the traders' goods: a jar of wine, a sheaf of wheat, a bale of wool
+      const gx = ax - 0.08, gy = ay + 0.13;
+      if (F.ware === 0) move(o, lathe([], [[0.03, 0], [0.045, 0.04], [0.03, 0.08], [0.018, 0.1], [0, 0.1]], 10, c("roof")), gx, gy, TOP);
+      else if (F.ware === 1) move(o, lathe([], [[0.035, 0], [0.015, 0.05], [0.04, 0.11], [0, 0.12]], 8, c("light")), gx, gy, TOP);
+      else box(o, gx - 0.05, gy - 0.035, TOP, gx + 0.05, gy + 0.035, TOP + 0.06, c("lane"));
+    }
     if (F.market) {
       move(o, lathe([], [[0.008, 0], [0.008, 0.2], [0, 0.21]], 5, c("dark")), ax + 0.02, ay + 0.02, TOP + 0.05);
       move(o, prism([], [[0, 0], [0.11, -0.01], [0.09, -0.04], [0.11, -0.07], [0, -0.075]], -0.005, 0.005, c("flag")), ax + 0.02, ay + 0.02, TOP + 0.25, 1, 0, UP);
@@ -160,6 +166,22 @@ function keeper() {
   lathe(o, [[0.06, 0.245], [0.04, 0.255], [0.02, 0.33], [0, 0.34]], 10, c("dark"));
   return o;
 }
+/** A mason: a pewter ring and a squared block of stone in the owner's colour, stepped at the top. About 0.17 high. */
+function mason() {
+  const o = [];
+  lathe(o, [[0.075, 0], [0.08, 0.012], [0.07, 0.024], [0, 0.024]], 12, c("stone"), 2);
+  box(o, -0.055, -0.045, 0.024, 0.055, 0.045, 0.12, c("plaster"));
+  box(o, -0.035, -0.03, 0.12, 0.035, 0.03, 0.17, c("plaster"));
+  return o;
+}
+/** A hog: a long body in the owner's colour on four short legs, with a snout. About 0.12 high. */
+function hog() {
+  const o = [];
+  box(o, -0.085, -0.045, 0.04, 0.075, 0.045, 0.12, c("plaster"));
+  box(o, 0.075, -0.022, 0.06, 0.1, 0.022, 0.1, c("plaster"));
+  for (const [x, y] of [[-0.07, -0.04], [-0.07, 0.025], [0.045, -0.04], [0.045, 0.025]]) box(o, x, y, 0, x + 0.02, y + 0.015, 0.04, c("plaster"));
+  return o;
+}
 /** A thin frame round a cell, lying on the table: where a tile may go. */
 function frame(w = 0.04) {
   const o = [], a = 0.46;
@@ -177,6 +199,8 @@ export function tileModels(kinds) {
   const man = steward();
   out.steward = bake(man);
   out.keeper = bake(keeper());
+  out.mason = bake(mason());
+  out.hog = bake(hog());
   out.lying = bake(move([], man, 0, -0.14, 0.088, 1, 0, -UP));
   out.frame = bake(frame());
   out.mark = bake(frame(0.025));

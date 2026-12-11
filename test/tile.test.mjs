@@ -523,6 +523,40 @@ test("taverns and great halls (version 5): 18 more tiles, a tavern or great hall
     replays(g, [tile]);
   }
 });
+test("traders (version 5): 24 more tiles with 9 wine, 6 wheat and 5 wool, goods to whoever finishes the town, a mason for a second tile, a hog for 1 more a town", async () => {
+  const { TRADER_KINDS } = await import("../src/games/tile/tiles.js");
+  assert.equal(TRADER_KINDS.reduce((n, [k, c]) => (assert.ok(k >= 0), n + c), 0), 24);
+  const wares = [0, 0, 0];
+  for (const [k, c] of TRADER_KINDS) for (const F of KINDS[k].feats) if (F.ware !== undefined) { assert.equal(F.kind, "town"); wares[F.ware] += c; }
+  assert.deepEqual(wares, [9, 6, 5]);
+  const p0 = createMatch(tile, { seed: "tr", options: { style: "classic", seats: 3, traders: true } }).position;
+  assert.equal(p0.bag.length + p0.row.length, 72 + 24 - 1);
+  assert.deepEqual([p0.mason, p0.hog, p0.goods, p0.part], [[true, true, true], [true, true, true], [[0, 0, 0], [0, 0, 0], [0, 0, 0]], 0]);
+  assert.ok(!tile.moves(p0).some((m) => m.mason || m.hog), "nobody has a steward out yet, so no mason or hog may go");
+  const lf = feat("Town edge and road", "lane"), q = structuredClone(p0);
+  q.men = [[0, lf, 0], [0, lf, 0, 0, 0, 1], [0, lf, 1]];
+  assert.deepEqual(regions(q).men.get(rootOf(q, 0, lf)), [1, 1, 0], "a mason counts for nobody");
+  // play on until a seat's mason brings a second tile: the same seat lays it, and it never brings a third
+  let p = p0, seen = 0;
+  const pick = (w, ms, i) => (w.part ? null : ms.find((m) => m.put === NONE && tile.apply(w, m).events.some((e) => e.kind === "again"))) ?? ms.find((m) => m.mason) ?? ms.find((m) => m.put >= 0 && !m.hog) ?? ms[i % ms.length];
+  for (let i = 0; !p.over && seen < 3; i++) {
+    const s = p.seat, part = p.part, r = tile.apply(p, pick(p, tile.moves(p), i));
+    for (const m of tile.moves(p)) assert.ok(tile.allows(p, m));
+    if (r.events.some((e) => e.kind === "again")) { seen++; assert.deepEqual([r.position.seat, r.position.part, part], [s, 1, 0]); }
+    if (part === 1) assert.ok(r.position.over || r.position.seat !== s, "the second tile ends the turn");
+    for (const e of r.events) if (e.kind === "goods") assert.equal(e.seat, s, "the goods go to whoever laid the tile");
+    p = r.position;
+  }
+  assert.ok(seen > 0, "a mason brought a second tile");
+  for (const seed of ["tr1", "tr2"]) {
+    const g = botGame(tile, choose, { seed, options: { style: "classic", seats: 3, traders: true, taverns: true }, tiers: TIERS.slice(1), each(match) {
+      const w = match.position;
+      for (let s = 0; s < 3; s++) for (const [aide, home] of [[1, w.mason], [2, w.hog]]) assert.equal(w.men.filter((x) => x[2] === s && x[5] === aide).length, home[s] ? 0 : 1, "one mason and one hog each, home or out");
+    } });
+    ended(g, 3);
+    replays(g, [tile]);
+  }
+});
 test("the original mix is the base game's 72 tiles, kind by kind (ruling 198)", async () => {
   const { MIXES } = await import("../src/games/tile/tiles.js");
   const want = [4, 2, 8, 9, 4, 1, 5, 4, 3, 3, 0, 3, 2, 3, 2, 3, 2, 1, 2, 3, 1, 1, 2, 1, 3];

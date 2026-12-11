@@ -124,6 +124,14 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
     const [ax, ay] = anchorOf(k, K.feats.indexOf(F));
     g.fillStyle = P.roof2; g.fillRect(ax - 0.17, ay - 0.04, 0.09, 0.07); g.fillRect(ax + 0.08, ay - 0.06, 0.08, 0.06);
     if (F.hall) { g.fillStyle = P.stone; g.fillRect(ax - 0.07, ay - 0.1, 0.14, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(ax - 0.07, ay - 0.1, 0.14, 0.2); g.beginPath(); g.moveTo(ax - 0.09, ay - 0.1); g.lineTo(ax, ay - 0.2); g.lineTo(ax + 0.09, ay - 0.1); g.closePath(); g.fillStyle = P.roof; g.fill(); g.stroke(); } // the great hall: a tall stone hall with a steep roof
+    if (F.ware !== undefined) { // goods: a jar of wine, a sheaf of wheat, a bale of wool
+      const [gx, gy] = [ax - 0.06, ay + 0.1];
+      g.fillStyle = WARE[F.ware]; g.strokeStyle = P.wall; g.lineWidth = 1.5 * w; g.beginPath();
+      if (F.ware === 0) { g.arc(gx, gy + 0.01, 0.045, 0, 7); g.rect(gx - 0.02, gy - 0.065, 0.04, 0.035); }
+      else if (F.ware === 1) { g.moveTo(gx - 0.045, gy - 0.06); g.lineTo(gx + 0.045, gy - 0.06); g.lineTo(gx + 0.015, gy); g.lineTo(gx + 0.045, gy + 0.06); g.lineTo(gx - 0.045, gy + 0.06); g.lineTo(gx - 0.015, gy); g.closePath(); }
+      else g.rect(gx - 0.05, gy - 0.04, 0.1, 0.08);
+      g.fill(); g.stroke();
+    }
     if (F.market) { g.fillStyle = P.flag; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.17); g.lineTo(ax + 0.13, ay + 0.06); g.closePath(); g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.22); g.stroke(); }
   }
   if (well) { g.beginPath(); g.arc(0.5, 0.5, 0.12, 0, 7); g.fillStyle = P.stone; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.arc(0.5, 0.5, 0.065, 0, 7); g.fillStyle = P.well; g.fill(); }
@@ -146,11 +154,22 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
   g.strokeStyle = P.grid; g.lineWidth = w; g.strokeRect(0, 0, 1, 1);
 }
 /** A steward in a seat's colour: standing on a lane, town or well, lying down in a meadow. */
-function paintSteward(g, [x, y], rgb, lying, size, keeper = false, elder = false) {
+/** The traders' goods, in the order the rules number them: wine, wheat, wool. */
+const WARE = ["#7a2b55", "#d9b445", "#f1ece0"];
+function paintSteward(g, [x, y], rgb, lying, size, keeper = false, elder = false, aide = 0) {
   g.save();
   g.translate(x, y);
   if (elder) size *= 1.4; // the elder: a steward half again as big
   g.fillStyle = `rgb(${rgb})`; g.strokeStyle = "#1b140e"; g.lineWidth = Math.max(1, size / 40);
+  if (aide) { // the mason (a squared block of stone with a peak) or the hog (a round body, a snout, short legs), beside the steward it came with
+    g.translate(size * 0.15, size * 0.1);
+    g.beginPath();
+    if (aide === 1) { g.rect(-size * 0.07, -size * 0.04, size * 0.14, size * 0.12); g.moveTo(-size * 0.09, -size * 0.04); g.lineTo(0, -size * 0.12); g.lineTo(size * 0.09, -size * 0.04); g.closePath(); }
+    else { g.ellipse(0, 0, size * 0.1, size * 0.065, 0, 0, 7); g.moveTo(size * 0.135, 0); g.arc(size * 0.11, 0, size * 0.025, 0, 7); for (const dx of [-0.06, 0.05]) g.rect(size * dx, size * 0.05, size * 0.025, size * 0.04); }
+    g.fill(); g.stroke();
+    g.restore();
+    return;
+  }
   if (keeper) { // the keeper: a robed figure in a pale ring, so it is never taken for a steward
     g.beginPath(); g.arc(0, size * 0.02, size * 0.2, 0, 7); g.strokeStyle = "#fff4d6"; g.lineWidth = Math.max(1.5, size / 28); g.stroke();
     g.strokeStyle = "#1b140e"; g.lineWidth = Math.max(1, size / 40);
@@ -230,7 +249,7 @@ export function squareBoard(T, stage, o) {
     if (drop) { t = Math.min(1, (now - drop) / 240); if (t < 1) raf = requestAnimationFrame(draw); else drop = null; }
     laid.forEach(([x, y, k, r], i) => tileAt(x, y, k, r, i === laid.length - 1 && t < 1 ? 0.4 + 0.6 * t : 1, i === laid.length - 1 && t < 1 ? 1.25 - 0.25 * t : 1, M && ((f) => TINTS[M.by.get(i * 8 + f) % TINTS.length])));
     if (last) { const [sx, sy] = toScreen(last[0], last[1]); g.strokeStyle = "rgba(255, 244, 214, .9)"; g.lineWidth = 2; g.strokeRect(sx + 1, sy + 1, s - 2, s - 2); }
-    for (const [t2, f, seat, kp, eld] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s, !!kp, !!eld); }
+    for (const [t2, f, seat, kp, eld, aide] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s, !!kp, !!eld, aide || 0); }
     g.setLineDash([Math.max(3, s / 10), Math.max(3, s / 12)]);
     for (const [x, y] of places) { const [sx, sy] = toScreen(x, y); g.fillStyle = "rgba(255, 236, 170, .12)"; g.fillRect(sx + 3, sy + 3, s - 6, s - 6); g.strokeStyle = C.spot; g.lineWidth = 2; g.strokeRect(sx + 3, sy + 3, s - 6, s - 6); }
     g.setLineDash([]);
@@ -238,7 +257,7 @@ export function squareBoard(T, stage, o) {
       tileAt(ghost.x, ghost.y, ghost.k, ghost.r, 0.88);
       const [sx, sy] = toScreen(ghost.x, ghost.y);
       g.strokeStyle = "#fff4d6"; g.lineWidth = 3; g.strokeRect(sx, sy, s, s);
-      if (ghost.put >= 0) { const a = turned(anchorOf(ghost.k, ghost.put), ghost.r); paintSteward(g, toScreen(ghost.x + a[0], ghost.y + a[1]), T.RGB[ghost.seat], KINDS[ghost.k].feats[ghost.put].kind === "meadow", s, !!ghost.keeper, !!ghost.elder); }
+      if (ghost.put >= 0) { const a = turned(anchorOf(ghost.k, ghost.put), ghost.r); paintSteward(g, toScreen(ghost.x + a[0], ghost.y + a[1]), T.RGB[ghost.seat], KINDS[ghost.k].feats[ghost.put].kind === "meadow", s, !!ghost.keeper, !!ghost.elder, ghost.mason ? 1 : ghost.hog ? 2 : 0); }
     }
     if (M && s >= 26) for (const m of M.list) { // each meadow's plate, on its first tile, where something is worth reading
       if (!m.worth && !m.leaders.length) continue;

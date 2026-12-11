@@ -122,6 +122,8 @@ function reason(p, m, names) {
     const top = Math.max(...counts), i = R.info.get(root), rivals = counts.flatMap((c, o) => (o !== s && c ? [names[o]] : [])).join(" and ");
     return counts[s] === top && counts.filter((c) => c === top).length === 1 ? `It joins its ${WORD[i.kind]} to ${rivals}'s and takes the lead in it.` : `It joins its ${WORD[i.kind]} to ${rivals}'s to share it.`;
   }
+  if (m.mason) return `It sends its mason to the ${WORD[KINDS[q.laid[t][2]].feats[m.put].kind]} it holds: each tile that grows it brings a second tile.`;
+  if (m.hog) return "It sends its hog to the field it holds: 1 more for each finished town, if it scores the field.";
   if (m.put >= 0) {
     const i = R.info.get(R.find(t * 8 + m.put));
     if (i.kind === "meadow") return `It sends a steward to a field worth ${A(worth(R, i), "point")} now, to hold it to the end.`;

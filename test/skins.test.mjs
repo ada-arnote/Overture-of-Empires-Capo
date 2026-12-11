@@ -148,7 +148,7 @@ test("the leaks the fidelity review found: Banners suits, fortify and armies; In
   assert.match(src("site/inchlive.js"), /skinned\(`\$\{i\.name\} ink`\)/, "the leaderboard");
   assert.match(src("site/inchlive.js"), /say: \(t\) => skinned\(t, "inch"\)/, "the border plates");
   assert.match(src("site/fable.js"), /\$\("do"\)\.replaceChildren\(skinned\(/);
-  assert.match(src("site/tile.js"), /\$\("men-cap"\)\.textContent = skinned\("Steward"\)/);
+  assert.match(src("site/tile.js"), /\$\("men-cap"\)\.textContent = skinned\(/, "the pieces' heading (it names whichever pieces are on)");
   assert.match(src("site/glass.js"), /name: skinned\(name\)/, "the goods key");
 });
 

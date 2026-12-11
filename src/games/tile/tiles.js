@@ -100,6 +100,35 @@ const TAVERNS_RAW = [
   ["Two town edges, roads meeting between them", 1, { town: [[0], [2]], lane: [[3], [1]], meadow: [[7], [2], [6], [3]] }],
 ];
 for (const [name, , d] of TAVERNS_RAW) if (d) RAW.push([name, 0, d]);
+/** Traders and masons (rules version 5, off by default): the original's second expansion, 24 tiles, one to one in
+ *  their edges, roads and fields, drawn our way. Twenty towns carry goods (ware: [which, the town feature]): 9 wine,
+ *  6 wheat and 5 wool. Two fields lie inside rings of town edges and touch no edge; two tiles carry a road over a
+ *  bridge (the roads pass, they do not meet), and one a pigsty, which is only a drawing. */
+export const WARES = ["wine", "wheat", "wool"];
+const TRADERS_RAW = [
+  ["Town corner and two town edges around a field, with wool", 1, { town: [[0, 3], [1], [2]], ware: [2, 0], meadow: [[]] }],
+  ["Two town corners around a field, with wine", 1, { town: [[0, 3], [1, 2]], ware: [0, 0], meadow: [[]] }],
+  ["Town across, with wine", 2, { town: [[1, 3]], ware: [0, 0], meadow: [[0, 1], [4, 5]] }],
+  ["Town across, with wool", 1, { town: [[1, 3]], ware: [2, 0], meadow: [[0, 1], [4, 5]] }],
+  ["Town on three sides, with wheat", 1, { town: [[0, 1, 3]], ware: [1, 0], meadow: [[4, 5]] }],
+  ["Town edge and a town corner, road to the corner, with wheat", 1, { town: [[0], [1, 2]], lane: [[3]], gate: [1], ware: [1, 1], meadow: [[7], [6]] }],
+  ["Town edge and a town corner, road to the corner, with wool", 1, { town: [[0], [1, 2]], lane: [[3]], gate: [1], ware: [2, 1], meadow: [[7], [6]] }],
+  ["Town on three sides, road to its gate, with wine", 1, { town: [[0, 1, 3]], lane: [[2]], gate: [0], ware: [0, 0], meadow: [[4], [5]] }],
+  ["Town corner, with wine", 1, { town: [[0, 3]], ware: [0, 0], meadow: [[2, 3, 4, 5]] }],
+  ["Town corner, with wheat", 1, { town: [[0, 3]], ware: [1, 0], meadow: [[2, 3, 4, 5]] }],
+  ["Town corner, road to its gate, with wheat", 2, { town: [[0, 1]], lane: [[3]], gate: [0], ware: [1, 0], meadow: [[7], [4, 5, 6]] }],
+  ["Town corner, road to its far gate, with wool", 1, { town: [[0, 1]], lane: [[2]], gate: [0], ware: [2, 0], meadow: [[4], [5, 6, 7]] }],
+  ["Town corner, two roads to its gates, with wine", 2, { town: [[0, 1]], lane: [[3], [2]], gate: [0, 0], ware: [0, 0], meadow: [[7], [5, 6], [4]] }],
+  ["Town corner, two roads to its gates, with wool", 1, { town: [[0, 1]], lane: [[3], [2]], gate: [0, 0], ware: [2, 0], meadow: [[7], [5, 6], [4]] }],
+  ["Town across, road to its gate, with wheat", 1, { town: [[0, 2]], lane: [[3]], gate: [0], ware: [1, 0], meadow: [[7], [6], [2, 3]] }],
+  ["Town across, road to its gate, with wine", 1, { town: [[0, 2]], lane: [[3]], gate: [0], ware: [0, 0], meadow: [[7], [6], [2, 3]] }],
+  ["Town edge, its road under a bridge, a road over it to a house", 1, { town: [[0]], lane: [[2], [3]], gate: [0], bridge: 1, meadow: [[7], [5, 6], [2, 3, 4]] }],
+  ["Town across, roads to both gates, with wine", 1, { town: [[0, 2]], lane: [[3], [1]], gate: [0, 0], ware: [0, 0], meadow: [[7], [6], [2], [3]] }],
+  ["Town edge, road bending to its gate, by a pigsty", 1, { town: [[0]], lane: [[1]], gate: [0], sty: 1, meadow: [[2], [3, 4, 5, 6, 7]] }],
+  ["Three roads to a chapel", 1, { well: 1, lane: [[3], [1], [2]], meadow: [[7, 0, 1, 2], [3, 4], [5, 6]] }],
+  ["Two roads crossing on a bridge", 1, { lane: [[0, 2], [3, 1]], bridge: 1, meadow: [[7, 0], [1, 2], [3, 4], [5, 6]] }],
+];
+for (const [name, , d] of TRADERS_RAW) RAW.push([name, 0, d]);
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -123,7 +152,7 @@ function compile([name, count, d]) {
   const feats = [], port = Array(12).fill(-1), edge = [MEADOW, MEADOW, MEADOW, MEADOW];
   for (const edges of d.town || []) {
     const f = feats.length;
-    feats.push({ kind: "town", edges, market: (Array.isArray(d.market) ? d.market.includes(f) : d.market && f === 0) ? 1 : 0, ...(d.hall && f === 0 ? { hall: 1 } : {}) });
+    feats.push({ kind: "town", edges, market: (Array.isArray(d.market) ? d.market.includes(f) : d.market && f === 0) ? 1 : 0, ...(d.hall && f === 0 ? { hall: 1 } : {}), ...(d.ware && d.ware[1] === f ? { ware: d.ware[0] } : {}) });
     for (const e of edges) { edge[e] = TOWN; for (let q = 0; q < 3; q++) port[e * 3 + q] = f; }
   }
   (d.lane || []).forEach((edges, i) => {
@@ -152,7 +181,7 @@ function compile([name, count, d]) {
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
-  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}) };
+  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}) };
 }
 
 export const KINDS = RAW.map(compile);
@@ -184,6 +213,10 @@ export const RIVER_KINDS = RIVER_RAW.map(([name, n]) => [KINDS.findIndex((K) => 
 export const RIVER2_KINDS = RIVER2_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 /** Taverns and great halls: how many of each kind the add-on puts in the box. */
 export const TAVERN_KINDS = TAVERNS_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+/** Traders and masons: how many of each kind the add-on puts in the box. */
+export const TRADER_KINDS = TRADERS_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+/** A mix's counts with the traders' tiles added. */
+export const withTraders = (counts) => { const c = [...counts]; for (const [k, n] of TRADER_KINDS) c[k] += n; return c; };
 /** A mix's counts with the taverns and great halls added. */
 export const withTaverns = (counts) => { const c = [...counts]; for (const [k, n] of TAVERN_KINDS) c[k] += n; return c; };
 const variants = (list) => Object.fromEntries(Object.entries(list).map(([name, n]) => [KINDS.findIndex((K) => K.name === name), [KINDS.findIndex((K) => K.name === `${name}, with an orchard`), n]]));
