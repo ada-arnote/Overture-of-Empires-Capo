@@ -84,7 +84,8 @@ vec3 face(vec2 p,int id,float foot){
   if(kd==1&&uWater>0.){ float sd=texture(uShore,p/uSize).r,shelf=1.-smoothstep(0.,.85,sd);
     c=mix(c,dot(c,vec3(.3,.59,.11))*vec3(.62,.9,1.12),.35); c=mix(c*vec3(.66,.78,.88),mix(c,vec3(.52,.76,.8),.22),shelf); // water's own blue whatever the style's sea; deep away from the land, a paler shelf along the coast
     c*=1.+.07*(nz(p*vec2(.03,.05))-.5)+.04*(nz(p*.11+3.)-.5); // slow swells across the cells, so it reads as water, not tiles
-    c=mix(c,vec3(.93,.96,.94),.6*(1.-smoothstep(.015,.06,sd))); } // a pale line of foam where it meets the land
+    float rip=sin((sd*16.-.6*nz(p*.05))*6.2832); c*=1.+.045*rip*smoothstep(.04,.14,sd)*(1.-smoothstep(.3,.8,sd)); // p148: swell lines that follow the coast, fading out to sea
+    c=mix(c,vec3(.93,.96,.94),.6*(1.-smoothstep(.012,.05+.04*nz(p*.22),sd))); } // a pale line of foam where it meets the land, broken up
   if(kd>1){ float sd=t2.g,rim=kd>5?1.:smoothstep(.93,.78,max(abs(q.x),abs(q.x)*.5+abs(q.y)*.866)/.866); fm=form(kd,p,q,sd);
     g+=vec2(form(kd,p+vec2(1.,0.),q+vec2(1.,0.)/uCell,sd)-fm,form(kd,p+vec2(0.,1.),q+vec2(0.,1.)/uCell,sd)-fm)*rim*(kd==3?.5:kd>5?.2:.16);
     c*=mix(1.,kd==2?.88+.16*fm:kd==3?.74+.3*fm:kd==5?1.03-.12*fm:.9+.15*fm,rim); // p148: calmer, the ground's pattern a shade less loud
