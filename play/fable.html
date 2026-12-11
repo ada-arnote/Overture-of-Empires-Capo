@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GTrGG/o35YsqPnr1FD8tV2D2gUyUMKbgIQS3WTPMuKU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Vnaj5mkZEGTkozP55TUsDQF0K2zdF+dbf2dNlmP2viI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Shanty of the Shores · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -5057,7 +5057,7 @@ const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D uId,uHt,uTab,uShore; uniform float uWater; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
+uniform sampler2D uId,uHt,uTab,uShore,uEdge; uniform float uWater; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
 #ifdef MARCH
 uniform float uSunK;
 #endif
@@ -5077,6 +5077,7 @@ float top(int id){ return id<=0?0.:tab(id,1).r*255./32.*uUnit; }
 vec2 plane(vec2 uv,float Z){ float Y=(uv.y*(1.-uQ*Z*uTilt.x)+Z*uTilt.y)/max(.02,uTilt.x+uQ*uv.y*uTilt.y), X=uv.x*(1.-uQ*(Y*uTilt.y+Z*uTilt.x));
   return uC+vec2(X*uYaw.x+Y*uYaw.y,-X*uYaw.y+Y*uYaw.x)/uS; }
 float ht(vec2 p){ return texture(uHt,p/uSize).r*255.; }
+float edgeD(vec2 p){ return texture(uEdge,p/uSize).r*255./255.*uCell*.5; } // p148: map pixels to the nearest cell edge, from a picture made once (edgeField), so a line can be soft
 float grain(vec2 p){ p=floor(p); return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 float nz(vec2 p){ vec2 f=fract(p); f=f*f*(3.-2.*f); return mix(mix(grain(p),grain(p+vec2(1.,0.)),f.x),mix(grain(p+vec2(0.,1.)),grain(p+1.),f.x),f.y); }
 #ifdef FINE
@@ -5178,9 +5179,11 @@ vec3 face(vec2 p,int id,float foot){
   for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r2); if(n!=id){ edge=true; if(n<=0||int(tab(n,2).r*255.+.5)!=1) dry=true; float o2=tab(max(n,0),0).a; if(n<=0||abs(o2-a.a)>.002){ own=true; if(n>0&&o2<.99) them=true; if(n>0&&o2>.99&&dot(tab(n,0).rgb,vec3(.3,.6,.1))<.42) dark=true; } if(n>0){ float m=tab(n,1).a; if((m>.99)!=(b.a>.99)) own=true; else if(abs(m-b.a)>.002) land=true; } } }
   if(kd==1&&uWater>0.&&!dry) edge=false; // p76: no line between two cells of sea
   if(own){ bool near=false; float r1=owned?max(w*1.5,min(px*1.8,uCell*.11)):w*1.5; for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r1); if(n!=id) near=true; }
-    if(owned) c=near!=dark?uInk*.5:mix(c,uPale,dark?.9:.6);
+    // p148: the lines are soft, from the distance to the edge, not from six probes: one pixel of ramp at either side of each band
+    float ed=edgeD(p),aa=max(foot*.9,.35),nr=1.-smoothstep(r1-aa,r1+aa,ed),wo=1.-smoothstep(r2-aa,r2+aa,ed);
+    if(owned){ vec3 A=uInk*.5,B=mix(c,uPale,dark?.9:.6); c=mix(c,dark?mix(A,B,nr):mix(B,A,nr),wo); }
     // beside owned land only the owned side draws the edge, so the ink meets the ground as it is
-    else if(!them){ float l=dot(a.rgb,vec3(.3,.6,.1)); vec3 line=l>.36?uInk:uPale; c=mix(c,near?line:mix(line,a.rgb,.55),near?.42:.15); } }
+    else if(!them){ float l=dot(a.rgb,vec3(.3,.6,.1)); vec3 line=l>.36?uInk:uPale; c=mix(c,mix(mix(line,a.rgb,.55),line,nr),mix(.15,.42,nr)*wo); } }
   else if(edge) c=uRim.a>0.?mix(c,uRim.rgb,uRim.a):mix(c,uInk,b.a<.99?.476:.16); // a style may draw the line between cells as wire or light
   if(land) c=mix(c,uLand,own?.6:.92);
   }
@@ -5300,6 +5303,35 @@ function shoreField(m, cells, reach = 1.8) {
   return out;
 }
 
+/**
+ * p148: for every point of a cell picture m ({ w, h, ids, R }), how far it is from the nearest edge between two cells (or a cell and
+ * the table), as bytes: 0 on an edge, 255 half a cell radius away or more. A two-pass chamfer walk (3 and 4) from the edge pixels, made
+ * once; the painter draws soft lines from it. Pure, so it is tested without a screen.
+ */
+function edgeField(m) {
+  const { w, h, ids } = m, n = w * h, BIG = 1e9, d = new Float32Array(n).fill(BIG);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x, id = ids[k];
+    if (x < w - 1 && ids[k + 1] !== id) d[k] = d[k + 1] = 0;
+    if (y < h - 1 && ids[k + w] !== id) d[k] = d[k + w] = 0;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x; let v = d[k];
+    if (x > 0) v = Math.min(v, d[k - 1] + 3);
+    if (y > 0) { v = Math.min(v, d[k - w] + 3); if (x > 0) v = Math.min(v, d[k - w - 1] + 4); if (x < w - 1) v = Math.min(v, d[k - w + 1] + 4); }
+    d[k] = v;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const k = y * w + x; let v = d[k];
+    if (x < w - 1) v = Math.min(v, d[k + 1] + 3);
+    if (y < h - 1) { v = Math.min(v, d[k + w] + 3); if (x < w - 1) v = Math.min(v, d[k + w + 1] + 4); if (x > 0) v = Math.min(v, d[k + w - 1] + 4); }
+    d[k] = v;
+  }
+  const out = new Uint8Array(n), far = Math.max(1, m.R * 0.5 * 3);
+  for (let k = 0; k < n; k++) out[k] = Math.min(255, Math.round((d[k] / far) * 255));
+  return out;
+}
+
 class Painter {
   constructor(canvas) {
     this.canvas = canvas;
@@ -5378,6 +5410,7 @@ class Painter {
     this.rows = Math.ceil((m.n + 1) / 64);
     this.table = new Uint8Array(256 * this.rows * 4);
     this.textures = [make(0, g.RG8, m.w, m.h, g.RG, new Uint8Array(m.ids.buffer), g.NEAREST), make(1, g.R8, m.hw, m.hh, g.RED, m.height, g.LINEAR), make(2, g.RGBA8, 256, this.rows, g.RGBA, this.table, g.NEAREST)];
+    this.textures.push(make(6, g.R8, m.w, m.h, g.RED, edgeField(m), g.LINEAR)); // p148: the distance to the nearest cell edge
   }
   /**
    * p76 (desktop): how far each point of the board is from land, in one picture made once (0 on the coast, 255 a little over two
@@ -5425,7 +5458,7 @@ class Painter {
     f4("uRim", sf.rim); f4("uCont", sf.contour); f4("uSea", sf.sea); g.uniform4f(u.uMore, sf.own, sf.wood, sf.spacing, st.grid); g.uniform4f(u.uGrade, ...o.style.grade); g.uniform3f(u.uTone, st.tone[0] / 255, st.tone[1] / 255, st.tone[2] / 255);
     g.uniform3f(u.uRule, st.rule[0] / 255, st.rule[1] / 255, st.rule[2] / 255); g.uniform2f(u.uWoodK, st.wood[0], st.wood[1]);
     if (o.table) { const T = o.table, f = feltOf(st.baize); g.uniform4f(u.uFelt, ...T.felt); g.uniform4f(u.uRail, T.rail, T.round, T.rise, T.rule); f3("uFeltLo", f.lo); f3("uFeltHi", f.hi); } // p126: the table, its cloth the style's (or the look's)
-    g.uniform1i(u.uId, 0); g.uniform1i(u.uHt, 1); g.uniform1i(u.uTab, 2);
+    g.uniform1i(u.uId, 0); g.uniform1i(u.uHt, 1); g.uniform1i(u.uTab, 2); g.uniform1i(u.uEdge, 6);
     if (u.uWater) { g.uniform1f(u.uWater, o.water && this.shoreTex ? 1 : 0); g.uniform1i(u.uShore, 5); if (this.shoreTex) { g.activeTexture(g.TEXTURE5); g.bindTexture(g.TEXTURE_2D, this.shoreTex); } } // p76
     g.uniform2f(u.uSize, m.w, m.h); g.uniform2f(u.uView, cam.W, cam.H); g.uniform2f(u.uMid, cam.mx, cam.my); g.uniform2f(u.uC, cam.cx, cam.cy);
     g.uniform2f(u.uYaw, cam.cw, cam.sw); g.uniform2f(u.uTilt, cam.ct, cam.st); g.uniform2f(u.uLight, o.style.sun[0], o.style.sun[1]);
@@ -5440,7 +5473,7 @@ class Painter {
   destroy() { this.g.getExtension("WEBGL_lose_context")?.loseContext(); }
 }
 
-$x.joinSea = joinSea; $x.shoreField = shoreField; $x.Painter = Painter;
+$x.joinSea = joinSea; $x.shoreField = shoreField; $x.edgeField = edgeField; $x.Painter = Painter;
 return $x; })({});
 $m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -6870,7 +6903,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "7b6ee534";
+const BUILD = "e0909006";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
