@@ -13,11 +13,16 @@
 // The land game (Traditional from rules 4) has its own planner, planUnits: hold the centres that are threatened, take
 // the centres within reach with enough support to beat what could hold them, back the holds and walk the rest to the
 // front; retreat towards centres; build in every free home centre, and leave disbands to the rule (farthest first).
+// A draw (rules 5): a land-game bot writes one when no supply city has changed hands for STILL winters and it is not
+// within one city of a majority, or in any case from year TIRED, so a game of bots always ends.
 import { chance, seedState } from "../../core/index.js";
 import { CAST } from "./forms.js";
-import { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, pending, portsOf, retreatsFor, strengthOf } from "./rules.js";
+import { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, pending, portsOf, retreatsFor, strengthOf, toWin } from "./rules.js";
 
 export const TIERS = ["easy", "normal", "hard"];
+export const STILL = 2, TIRED = 15;
+/** Does a bot write a draw on its sheet this season? */
+export const wantsDraw = (p, seat) => !!p.units && ((p.still >= STILL && portsOf(p, seat) < toWin(p) - 1) || p.year >= TIRED);
 const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 }; // halves of the threat kept back at home
 
 /** The character of the bot at a seat. */
@@ -325,6 +330,7 @@ export function choose(p, dice, tier = "normal") {
     const at = p.need[seat] > p.orders[seat].length ? freeHomes(p, seat).find((i) => !done.has(i)) : undefined;
     return at !== undefined ? { do: "order", at, kind: "build" } : { do: "done" };
   }
+  if (p.stage === "write" && p.vote && !p.vote[seat] && wantsDraw(p, seat)) return { do: "draw" };
   const o = sheetOf(p, seat, tier).find((x) => !done.has(x.at));
   return o ? { do: "order", ...o } : { do: "done" };
 }

@@ -8,8 +8,8 @@ import assert from "node:assert/strict";
 import { canon, chance, createMatch, seedState } from "../src/core/index.js";
 import { mapOf } from "../src/games/margins/map.js";
 import { adjudicate, retreatsOf } from "../src/games/margins/units.js";
-import { CENTRES, LEADS, NONE, VERSION, alive, centresIn, farthest, freeHomes, homeOf, isCentre, margins, mineOf, ordersAt, portsOf, retreatsFor, toWin, unitReason } from "../src/games/margins/rules.js";
-import { choose, planUnits } from "../src/games/margins/bot.js";
+import { CENTRES, NONE, VERSION, YEARS, alive, centresIn, farthest, freeHomes, homeOf, isCentre, margins, mineOf, ordersAt, portsOf, retreatsFor, toWin, unitReason } from "../src/games/margins/rules.js";
+import { TIRED, choose, planUnits, wantsDraw } from "../src/games/margins/bot.js";
 import { judge } from "../src/games/margins/forms.js";
 import { ABBR, notation } from "../src/games/margins/notation.js";
 import { gameAt } from "../src/shelf/index.js";
@@ -27,7 +27,7 @@ const quiet = (m) => { while (m.turn !== null && m.position.stage === "talk") m.
 const season = (m, sheets = {}) => { quiet(m); while (m.turn !== null && m.position.stage === "write") { const s = m.turn; for (const o of sheets[s] || []) m.play({ do: "order", ...o }); m.play({ do: "done" }); } };
 
 test("the map's centres: four a march, three of them home, one neutral; a unit on each home centre", () => {
-  assert.equal(VERSION, "4");
+  assert.equal(VERSION, "5");
   const m = start(4), p = m.position;
   assert.equal(p.units, true);
   assert.equal(centresIn(p), 16);
@@ -254,13 +254,15 @@ test("winter: a power short of centres disbands; any disband not chosen is made 
   assert.deepEqual(r.events.filter((e) => e.kind === "disband"), [{ kind: "disband", seat: 0, at: 13, why: "owed" }]);
 });
 
-test("the end: more than half the supply centres at a winter; from the third winter, the most alone; else when the years run out", () => {
+test("the end: more than half the supply cities at a winter, the only win; no limit of years unless a table sets one", () => {
+  assert.equal(YEARS.classic, 0);
+  assert.equal(start(3).position.years, 0);
   const short = start(3, "end", { years: 2 });
   while (short.turn !== null) short.play({ do: "done" });
-  assert.deepEqual(short.result, { winners: [0, 1, 2], why: "held the most supply centres when the years ran out" });
+  assert.deepEqual(short.result, { winners: [0, 1, 2], why: "held the most supply cities when the years ran out" });
   const lead = (year) => { const x = structuredClone(start(3).position); x.owner[1] = NONE; x.owner[2] = 0; x.centre[2] = 0; Object.assign(x, { half: 1, year, stage: "write", seat: 0, done: [false, false, false] }); let y = x; for (let s = 0; s < 3; s++) y = margins.apply(y, { do: "done" }).position; return y; };
-  assert.equal(lead(LEADS - 1).over, null);
-  assert.deepEqual(lead(LEADS).over, { winners: [0], why: "held the most supply centres, 4, at a winter" });
+  assert.equal(lead(3).over, null, "the most alone no longer wins");
+  assert.equal(lead(20).over, null, "nor does any year");
   const big = structuredClone(start(3).position);
   for (const at of [2, 10, 18]) { big.centre[at] = 0; }
   big.centre[8] = 0; big.centre[9] = 0; big.owner[8] = NONE; big.owner[9] = NONE;
@@ -269,6 +271,24 @@ test("the end: more than half the supply centres at a winter; from the third win
   for (let s = 0; s < 3; s++) y = margins.apply(y, { do: "done" }).position;
   assert.ok(portsOf(y, 0) >= toWin(y));
   assert.deepEqual(y.over.winners, [0]);
+});
+
+test("a draw: written in secret; when every nation still in asks in one season the game ends, shared, before the orders are read", () => {
+  const m = start(3, "draw", { press: "none" });
+  assert.ok(margins.moves(m.position).some((x) => x.do === "draw"));
+  m.play({ do: "draw" });
+  assert.ok(!m.isLegal({ do: "draw" }), "once a sheet");
+  m.play({ do: "done" }); m.play({ do: "done" }); m.play({ do: "done" });
+  assert.equal(m.result, null);
+  assert.equal(m.position.vote.filter(Boolean).length, 0, "the asks are wiped each season");
+  for (let s = 0; s < 3; s++) { m.play({ do: "order", at: 8 * s + 1, kind: "move", to: 8 * s + 2 }); m.play({ do: "draw" }); m.play({ do: "done" }); }
+  assert.deepEqual(m.result, { winners: [0, 1, 2], why: "agreed a draw", draw: true });
+  assert.equal(m.position.owner[2], NONE, "the orders were never read");
+  const x = structuredClone(start(3).position);
+  assert.equal(wantsDraw(x, 0), false);
+  x.still = 2; assert.equal(wantsDraw(x, 0), true, "two winters with no city changing hands");
+  x.centre = x.centre.map((o, i) => (isCentre(B, i) || o >= 0 ? 0 : o)); assert.equal(wantsDraw(x, 0), false, "not when it is a city from winning");
+  x.year = TIRED; assert.equal(wantsDraw(x, 0), true);
 });
 
 test("press: No talk skips straight to the orders; Public only allows pledges to everyone and nothing else", () => {
@@ -350,7 +370,7 @@ test("bots play the land game legally to the end at 3, 4 and 5 seats, with every
 });
 
 test("bots treat every power alike: the same sheet turned to each march keeps the board turned alike", () => {
-  const seats = 4, m = start(seats, "fair", { press: "none" }), b = mapOf(seats), rot = (i, k) => (i + 8 * k) % b.n;
+  const seats = 4, m = start(seats, "fair", { press: "none", years: 8 }), b = mapOf(seats), rot = (i, k) => (i + 8 * k) % b.n;
   while (m.turn !== null) {
     const p = m.position;
     if (p.stage === "write") {

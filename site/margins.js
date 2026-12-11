@@ -4,7 +4,7 @@
 // and the ledger marks every promise kept, broken or void. A flat board of three rings round an inner sea, drawn here in SVG.
 // Traditional from rules 4 is the land game (src/games/margins/units.js): a square token for each unit, a mark on each
 // supply centre, two clicks for a move and three for a support, then the retreats and winter's adjustments.
-import { HALVES, LEADS, NONE, WORDS, YEARS, alive, boardOf, centresIn, formsOf, freeHomes, homeOf, isCentre, ledgerFor, margins, mineOf, nameOf, offerOf, orderText, ordersAt, pending, portsOf, reason, retreatsFor, seasonText, strengthOf, toWin, unitReason } from "../src/games/margins/rules.js";
+import { HALVES, NONE, WORDS, YEARS, alive, boardOf, centresIn, formsOf, freeHomes, homeOf, isCentre, ledgerFor, margins, mineOf, nameOf, offerOf, orderText, ordersAt, pending, portsOf, reason, retreatsFor, seasonText, strengthOf, toWin, unitReason } from "../src/games/margins/rules.js";
 import { characterOf, choose, thinking, threats } from "../src/games/margins/bot.js";
 import { formText } from "../src/games/margins/forms.js";
 import { SEA } from "../src/games/margins/map.js";
@@ -233,6 +233,9 @@ function tap(T, i) {
 function seal(T) {
   if (!writing(T)) return;
   for (const [at, o] of [...draft].sort((x, y) => x[0] - y[0])) if (o.kind !== "hold") T.match.play({ do: "order", at, ...o });
+  const p = T.match.position;
+  if ($("draw").checked && p.units && p.stage === "write" && !p.vote[p.seat]) T.match.play({ do: "draw" });
+  $("draw").checked = false;
   draft = new Map(); chosen = null; backing = null;
   T.play({ do: "done" });
 }
@@ -247,6 +250,7 @@ function unitPanel(T) {
   $("clear").disabled = !draft.size;
   $("clear").onclick = () => { draft = new Map(); chosen = null; backing = null; T.refresh(); };
   $("do").onclick = () => seal(T);
+  $("draw-row").hidden = p.stage !== "write";
   if (p.stage === "retreat") {
     const list = retreatsFor(p, s).filter((d) => d.to.length);
     if (chosen !== null && !list.some((d) => d.at === chosen)) chosen = null;
@@ -496,6 +500,8 @@ function line(e, p) {
   if (e.kind === "retreats") return `${e.n} unit${e.n === 1 ? " was" : "s were"} dislodged: the retreats come next.`;
   if (e.kind === "retreat") return `${NAMES[e.seat]}'s unit retreats from ${name(e.at)} to ${name(e.to)}.`;
   if (e.kind === "disband") return `${NAMES[e.seat]}'s unit in ${name(e.at)} disbands${{ clash: ": two units retreated to one place", nowhere: ": it had nowhere to retreat", unordered: ": no retreat was ordered", owed: ", the farthest from home, as owed", ordered: "" }[e.why] ?? ""}.`;
+  if (e.kind === "draw-votes") return `${e.n} nation${e.n === 1 ? " asked" : "s asked"} for a draw; not everyone did, so the game goes on.`;
+  if (e.kind === "draw") return `Every nation still in asked for a draw: the game ends, shared by ${e.seats.map((s) => NAMES[s]).join(", ")}.`;
   if (e.kind === "centre") return `${NAMES[e.seat]} takes the supply centre ${name(e.at)}${e.was >= 0 ? ` from ${NAMES[e.was]}` : ""}.`;
   if (e.kind === "build") return `${NAMES[e.seat]} builds a unit in ${name(e.at)}.`;
   if (e.kind === "winter" && e.need !== undefined) return `${NAMES[e.seat]} holds ${e.supply} supply centre${e.supply === 1 ? "" : "s"}: ${e.need > 0 ? `${e.need} to build${e.free < e.need ? `, ${e.free} home centre${e.free === 1 ? "" : "s"} free` : ""}` : `${-e.need} to disband`}.`;
@@ -560,7 +566,8 @@ function unitRules(p, years) {
     "A unit beaten where it stands is dislodged. In the retreats, its power sends it to an empty neighbour (not the province the attack came from, nor one where moves stood off) or disbands it. Two retreating to one province both disband; a unit given no retreat disbands.",
     "Supply centres change hands only after autumn: each goes to the power with a unit standing in it, and stays that power's while it is empty.",
     "Winter, the adjustments: each power's units are made equal to its supply centres. Short of units, it builds in its own home centres that it still owns and that stand empty; with too many, it disbands, and any disband not chosen is made for it, the unit farthest from home first.",
-    `To win: hold more than half the supply centres at a winter; or, from the ${["", "first", "second", "third", "fourth"][LEADS]} winter, hold more than every other power. After ${years} years, the most supply centres wins, ties shared. A power with no units and no centres is out.`,
+    `To win: hold more than half the supply cities at a winter. That is the only win. ${years ? `This table also stops after ${years} years: then the most supply cities wins, ties shared.` : "There is no limit of years."} A nation with no units and no supply cities is out.`,
+    "A draw: on your sheet you may ask for a draw, in secret. If every nation still in asks in the same season, the game ends there, shared by all of them; if not, everyone is told only how many asked. Bots ask when no supply city has changed hands for two winters, unless they are one city from winning.",
     "Away from the table? On the screen that asks to pass the device, a bot can stand in for a person this season or for the rest of the game. A talk clock can be set before the game.",
     "Several people on one device: before each turn the panel asks for the device to be passed, and opens only when its owner says so. A save holds what was said and sealed this season, so keep it to yourself until the adjudication.",
     "Keys: Tab and arrows choose, Enter acts, Escape lets go, E twice finishes your talk or seals your sheet; in the adjudication, N or the right arrow steps on.",
@@ -579,19 +586,19 @@ const table = createTable({
   cellsOf: portsOf, landOf: centresIn, goalOf: toWin,
   placeOf: (p, s) => (p.points ? 1000 * p.points[s] : 0) + 100 * portsOf(p, s) + mineOf(p, s).length,
   // phase names: the season and its step; in the land game winter's step is the adjustments
-  roundText: (p) => (p.units && p.stage === "adjust" && !p.over ? `Winter, year ${p.year} of ${p.years}: adjustments` : `${seasonText(p)}${p.over ? "" : `: ${{ talk: "talk", answer: "answers", write: "orders", retreat: "retreats" }[p.stage]}`}`),
+  roundText: (p) => (p.units && p.stage === "adjust" && !p.over ? `Winter, year ${p.year}${p.years ? ` of ${p.years}` : ""}: adjustments` : `${seasonText(p)}${p.over ? "" : `: ${{ talk: "talk", answer: "answers", write: "orders", retreat: "retreats" }[p.stage]}`}`),
   pace: (p) => (p.stage === "talk" || p.stage === "answer" ? 25 : 40), // a bot talks and writes quickly; the reveal is what is read
   choose, thinking,
   summary: (T) => { const r = T.match.result; return `${r.winners.map((s) => NAMES[s]).join(" and ")} ${r.why}.`; },
   report(T) { const box = el("div", undefined, "paper-note"); box.append(el("h3", "The ledger"), ledgerBody(T, true, false), el("h3", "At this table"), castBody(T)); return box; },
   about: {
-    classic: `Traditional: the classic land game.\nThree to five powers round an inner sea, one unit to a province, every unit equal: strength comes only from support. Before each season everyone may make promises in fixed forms, and bargain; then every power writes an order for every unit, in secret, and all are revealed at once. Equal strengths stand off; a dislodged unit retreats or disbands; supply centres change hands after autumn, and each winter units are built or disbanded to match them. Every order says what happened to it and why, and a ledger marks every promise kept or broken. No dice. Hold more than half the supply centres at a winter, or from the ${["", "first", "second", "third", "fourth"][LEADS]} winter more than anyone else, to win.\nOurs: the map, names, promise forms and ledger. Fleets, the sea and a seven-power map come later.`,
+    classic: `Traditional: the classic land game.\nThree to five powers round an inner sea, one unit to a province, every unit equal: strength comes only from support. Before each season everyone may make promises in fixed forms, and bargain; then every power writes an order for every unit, in secret, and all are revealed at once. Equal strengths stand off; a dislodged unit retreats or disbands; supply centres change hands after autumn, and each winter units are built or disbanded to match them. Every order says what happened to it and why, and a ledger marks every promise kept or broken. No dice. Hold more than half the supply cities at a winter to win, with no limit of years; or agree a draw with every nation still in.\nOurs: the map, names, promise forms and ledger. Fleets, the sea and a seven-power map come later.`,
     ours: "Capo: our own evening game.\nFour scored years. At each winter you score 1 for each port you hold, and in each land 3 for holding the most provinces there and 1 for the next most. The most points after the last winter wins; more ports, then fewer promises broken, then more provinces and strength, break a tie.\nEarly: coin, depots and standing come later.",
   },
   choices: [
     { key: "press", label: "Talk", normal: "full", values: [["full", "Promises and bargains"], ["public", "Public only"], ["none", "No talk"]] },
     { key: "clock", label: "Talk clock", normal: 0, local: true, get: () => clock, set: (v) => { clock = Number(v) || 0; try { localStorage.setItem(CLOCK_KEY, String(clock)); } catch { /* this visit only */ } }, values: [[0, "None"], [2, "2 minutes for each person"], [5, "5 minutes for each person"]] },
-    { key: "years", label: "Length", normal: 0, values: [[0, `The rules' own (${YEARS.classic} years, Capo ${YEARS.ours})`], [2, "2 years"], [3, "3 years"], [4, "4 years"], [6, "6 years"], [8, "8 years"]] }],
+    { key: "years", label: "Length", normal: 0, values: [[0, `The rules' own (Traditional: no limit; Capo ${YEARS.ours} years)`], [2, "2 years"], [3, "3 years"], [4, "4 years"], [6, "6 years"], [8, "8 years"]] }],
   stats: (p, s) => [...(p.units ? [["Units", mineOf(p, s).length]] : [["Provinces", mineOf(p, s).length], ["Strength", strengthOf(p, s)]]), ...(p.points ? [["Points", p.points[s]]] : []), ...(shell && isBot(shell, s) && shell.kinds[s] !== "easy" ? [["Bot", characterOf(p, s).name.replace(/^the /, "")]] : [])],
   line,
   seen(T, events) {
@@ -686,7 +693,7 @@ const table = createTable({
       "Who takes a province: what stays there, with its own seat's arrivals and supports, defends. The strongest arrival (the strength moved, plus supports) takes it only if it is stronger than the defence and than every other arrival. The defenders are lost, and the taker loses half of what stood there. Everyone else bounces home one weaker, or is lost if home was taken meanwhile.",
       "Two seats moving into each other's provinces by land meet head on: the weaker bounces, both when equal.",
       "Winter, after autumn: each port you hold grows 1. Your supply is 1 for each province and 2 more for each port; strength past it is lost from your strongest provinces.",
-      style === "classic" ? `To win: hold more than half the ports at a winter; or, from the ${["", "first", "second", "third", "fourth"][LEADS]} winter, hold more ports than every other seat. After ${years} years, the most ports wins, ties shared. A seat with no land is out.` : `To win: points at each winter, 1 for each port, and in each land 3 for the most provinces there and 1 for the next most. After ${years} years the most points wins; a tie goes to more ports, then fewer promises broken, then more provinces, then more strength.`,
+      `To win: points at each winter, 1 for each port, and in each land 3 for the most provinces there and 1 for the next most. After ${years} years the most points wins; a tie goes to more ports, then fewer promises broken, then more provinces, then more strength.`,
       "Several people on one device: before each turn the panel asks for the device to be passed, and opens only when its owner says so. A save holds what was said and sealed this season, so keep it to yourself until the reveal.",
       "Keys: Tab and arrows choose, Enter acts, Escape lets go, E twice finishes your talk or seals your sheet; in the reveal, N or the right arrow steps on.",
     ];

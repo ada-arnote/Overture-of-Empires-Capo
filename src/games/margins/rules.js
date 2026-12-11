@@ -15,8 +15,6 @@
 //   move n to a neighbour     { kind: "move", to, n }      leaving at least 1; port to port across the sea needs a transport
 //   support a seat            { kind: "support", to, seat } its move into `to`, or its hold of `to` if it holds it
 //   transport (ports only)    { kind: "transport", a, b }  carries a move between two ports, a < b
-// Traditional: more than half the ports at a winter wins; from the third winter, so does holding more ports than
-// every other seat; when the years run out, the most ports (ties shared).
 // Traditional, from rules 4 (ruling 177), is the land game of the classic shape, played on the same ring (units.js):
 // one unit a province, every unit equal, strength only from support. Each march has four supply centres: its three
 // ports and its home; the home, the middle port and the port before it are home centres, where its three units
@@ -28,6 +26,8 @@
 // the adjustments: each power builds (in its own free home centres) or disbands until its units match its centres:
 //   build    { do: "order", at, kind: "build" }    disband { do: "order", at, kind: "disband" }
 // Builds may be left unused; disbands not ordered are made for you, the units farthest from home first.
+// A draw: { do: "draw" } on the sheet, in secret. When every nation still in has written one, the game ends before the
+// orders are read, shared by all of them; otherwise only how many asked is told. No limit of years unless one is set.
 // The press option: "full" (talk and bargains), "public" (pledges to everyone only, no asks), "none" (no talk at all).
 // Capo: points at each winter (1 a port; in each land, 3 for the most provinces and 1 for the next); the most after
 // the last winter wins; ties go to more ports, then fewer promises broken, then more provinces, then more strength.
@@ -37,9 +37,9 @@ import { resolve } from "./resolve.js";
 import { adjudicate, retreatsOf } from "./units.js";
 
 export { mapOf, bySea } from "./map.js";
-export const VERSION = "4";
+export const VERSION = "5";
 export const NONE = -1;
-export const YEARS = { classic: 8, ours: 4 };
+export const YEARS = { classic: 0, ours: 4 }; // 0: no limit (Traditional plays until a majority or an agreed draw)
 export const HALVES = ["Spring", "Autumn"];
 export const KINDS = ["hold", "move", "support", "transport"];
 export const STAGES = ["talk", "answer", "write", "retreat", "adjust"];
@@ -70,16 +70,16 @@ export const homeOf = (i) => (HOMES.includes(i % 8) ? Math.floor(i / 8) : NONE);
 export const freeHomes = (p, s) => p.centre.flatMap((o, i) => (o === s && homeOf(i) === s && p.owner[i] < 0 ? [i] : []));
 /** The units a seat lost this season that may retreat, and where each may go. */
 export const retreatsFor = (p, s) => p.dislodged.filter((d) => d.seat === s).map((d) => ({ ...d, to: retreatsOf(boardOf(p), p.owner, d, p.standoff) }));
-/** Traditional: from this winter on, holding more ports than every other seat wins. */
-export const LEADS = 3;
-export const seasonText = (p) => `${HALVES[p.half]}, year ${p.year} of ${p.years}`;
+export const seasonText = (p) => `${HALVES[p.half]}, year ${p.year}${p.years ? ` of ${p.years}` : ""}`;
+/** Has every nation still in written a draw on its sheet this season? */
+export const drawAgreed = (p) => !!p.vote && Array.from({ length: p.seats }, (_, s) => s).every((s) => !alive(p, s) || p.vote[s]);
 /** The ledger as one seat may see it: public pledges, and private promises it made or was made. */
 export const ledgerFor = (p, s) => p.ledger.filter((e) => e.to < 0 || e.by === s || e.to === s);
 /** A seat's word: the promises it broke, counted against it (0 or less); a promise kept adds nothing, so pledging what one does anyway buys no tie-break. */
 export const wordOf = (p, s) => p.ledger.reduce((n, e) => n - (e.by === s && e.mark === "broken" ? 1 : 0), 0);
 
 // the ledger only grows, by a new list each season, so it is shared between copies and never changed in place
-const copy = (p) => ({ ...p, owner: [...p.owner], str: [...p.str], orders: p.orders.map((l) => l.map((o) => ({ ...o }))), done: [...p.done], points: p.points && [...p.points], talk: p.talk.map((l) => l.map((w) => ({ ...w }))), replies: p.replies.map((r) => ({ ...r })), pledges: p.pledges.map((f) => ({ ...f })), ...(p.units ? { centre: [...p.centre], dislodged: p.dislodged.map((d) => ({ ...d })), standoff: [...p.standoff], need: p.need && [...p.need], gone: [...p.gone] } : {}) });
+const copy = (p) => ({ ...p, owner: [...p.owner], str: [...p.str], orders: p.orders.map((l) => l.map((o) => ({ ...o }))), done: [...p.done], points: p.points && [...p.points], talk: p.talk.map((l) => l.map((w) => ({ ...w }))), replies: p.replies.map((r) => ({ ...r })), pledges: p.pledges.map((f) => ({ ...f })), ...(p.units ? { centre: [...p.centre], dislodged: p.dislodged.map((d) => ({ ...d })), standoff: [...p.standoff], need: p.need && [...p.need], gone: [...p.gone], vote: [...p.vote] } : {}) });
 const next = (p) => { for (let s = 0; s < p.seats; s++) if (!p.done[s]) return s; return NONE; };
 const isInt = (v) => Number.isSafeInteger(v);
 
@@ -229,7 +229,8 @@ function settle(p, events) {
 /** The orders: every seat still in writes, but a power with no units has nothing to write. */
 function toWrite(p, events) {
   p.stage = "write";
-  p.done = Array.from({ length: p.seats }, (_, s) => !alive(p, s) || (!!p.units && !p.owner.includes(s)));
+  p.done = Array.from({ length: p.seats }, (_, s) => !alive(p, s)); // a nation with centres but no units still writes: it may agree a draw
+  if (p.units) p.vote = p.vote.map(() => false);
   p.seat = next(p);
   if (p.seat === NONE) season(p, events);
 }
@@ -293,12 +294,10 @@ function ending(p, winterNow) {
   const left = Array.from({ length: p.seats }, (_, s) => s).filter((s) => alive(p, s));
   if (left.length === 1) return { winners: left, why: p.units ? "is the last power standing" : "is the last one holding land" };
   if (!winterNow) return null;
-  if (p.style === "classic") {
-    const what = p.units ? "supply centres" : "ports", big = left.find((s) => portsOf(p, s) >= toWin(p));
-    if (big !== undefined) return { winners: [big], why: `held ${portsOf(p, big)} of the ${centresIn(p)} ${what} at a winter` };
-    const top = most(p, (s) => portsOf(p, s));
-    if (top.length === 1 && p.year >= LEADS) return { winners: top, why: `held the most ${what}, ${portsOf(p, top[0])}, at a winter` };
-    if (p.year >= p.years) return { winners: top, why: `held the most ${what} when the years ran out` };
+  if (p.style === "classic") { // a majority of the supply cities, the only way to win; or a house limit of years, if one was set
+    const big = left.find((s) => portsOf(p, s) >= toWin(p));
+    if (big !== undefined) return { winners: [big], why: `held ${portsOf(p, big)} of the ${centresIn(p)} supply cities at a winter` };
+    if (p.years && p.year >= p.years) return { winners: most(p, (s) => portsOf(p, s)), why: "held the most supply cities when the years ran out" };
     return null;
   }
   if (p.year < p.years) return null;
@@ -339,6 +338,15 @@ function season(p, events) {
 const finish = (p) => Object.assign(p, { seat: NONE, orders: p.orders.map(() => []), talk: p.talk.map(() => []), replies: [], pledges: [], dislodged: [], standoff: [], need: null });
 
 function unitSeason(p, events) {
+  if (drawAgreed(p)) { // every nation still in wrote a draw: the game ends before the orders are read
+    const left = Array.from({ length: p.seats }, (_, s) => s).filter((s) => alive(p, s));
+    events.push({ kind: "draw", seats: left });
+    p.over = { winners: left, why: "agreed a draw", draw: true };
+    finish(p);
+    return;
+  }
+  const votes = p.vote.filter(Boolean).length;
+  if (votes) events.push({ kind: "draw-votes", n: votes }); // how many asked for a draw, never who
   const b = boardOf(p), r = adjudicate(b, p.owner, p.orders);
   events.push({ kind: "reveal", year: p.year, half: p.half });
   for (const x of r.results) events.push({ kind: "order", seat: x.of, r: x });
@@ -384,7 +392,11 @@ function retreated(p, events) {
 /** After the moves (and any retreats): after autumn, the centres change hands and winter's adjustments follow. */
 function afterMoves(p, events) {
   const b = boardOf(p), winterNow = p.half === 1;
-  if (winterNow) for (let i = 0; i < b.n; i++) if (isCentre(b, i) && p.owner[i] >= 0 && p.centre[i] !== p.owner[i]) { events.push({ kind: "centre", at: i, seat: p.owner[i], was: p.centre[i] }); p.centre[i] = p.owner[i]; }
+  if (winterNow) {
+    let moved = 0;
+    for (let i = 0; i < b.n; i++) if (isCentre(b, i) && p.owner[i] >= 0 && p.centre[i] !== p.owner[i]) { events.push({ kind: "centre", at: i, seat: p.owner[i], was: p.centre[i] }); p.centre[i] = p.owner[i]; moved++; }
+    p.still = moved ? 0 : (p.still || 0) + 1; // winters in a row with no supply city changing hands
+  }
   for (let s = 0; s < p.seats; s++) if (!alive(p, s) && !p.gone.includes(s)) { p.gone = [...p.gone, s]; events.push({ kind: "out", seat: s }); }
   p.over = ending(p, winterNow);
   if (p.over) { finish(p); return; }
@@ -437,7 +449,7 @@ export const margins = {
     p.press = o.press;
     if (o.style === "classic") {
       // the land game: a unit on each home centre; every port and every home a supply centre, the homes' owned from the start
-      Object.assign(p, { units: true, centre: Array(b.n).fill(NONE), dislodged: [], standoff: [], need: null, gone: [] });
+      Object.assign(p, { units: true, centre: Array(b.n).fill(NONE), dislodged: [], standoff: [], need: null, gone: [], vote: Array(o.seats).fill(false), still: 0 });
       for (let i = 0; i < b.n; i++) if (homeOf(i) >= 0) { p.centre[i] = homeOf(i); p.owner[i] = homeOf(i); p.str[i] = 1; }
     } else b.starts.forEach((list, s) => { for (const [at, n] of list) { p.owner[at] = s; p.str[at] = n; } });
     if (p.press === "none") toWrite(p, []);
@@ -448,7 +460,7 @@ export const margins = {
     if (p.over) return [];
     if (p.stage === "talk") return [{ do: "done" }, ...wordsOf(p, p.seat)];
     if (p.stage === "answer") return pending(p, p.seat).flatMap((from) => [{ do: "answer", from, yes: true }, { do: "answer", from, yes: false }]);
-    if (p.units) return [{ do: "done" }, ...unitMoves(p, p.seat).map((o) => ({ do: "order", ...o }))];
+    if (p.units) return [{ do: "done" }, ...(p.stage === "write" && !p.vote[p.seat] ? [{ do: "draw" }] : []), ...unitMoves(p, p.seat).map((o) => ({ do: "order", ...o }))];
     const s = p.seat, written = new Set(p.orders[s].map((o) => o.at));
     return [{ do: "done" }, ...mineOf(p, s).filter((at) => !written.has(at)).flatMap((at) => ordersAt(p, at).map((o) => ({ do: "order", ...o })))];
   },
@@ -456,12 +468,14 @@ export const margins = {
     if (p.over || !m || typeof m !== "object") return false;
     if (m.do === "done") return Object.keys(m).length === 1 && p.stage !== "answer";
     if (m.do === "promise" || m.do === "ask") return wordOk(p, m);
+    if (m.do === "draw") return Object.keys(m).length === 1 && !!p.units && p.stage === "write" && !p.vote[p.seat];
     if (m.do === "answer") return p.stage === "answer" && Object.keys(m).sort().join() === "do,from,yes" && typeof m.yes === "boolean" && pending(p, p.seat).includes(m.from);
     return m.do === "order" && orderOk(p, m);
   },
   apply(before, m) {
     const p = copy(before), events = [], s = p.seat;
     if (m.do === "promise" || m.do === "ask") { const { do: say, ...w } = m; p.talk[s].push({ say, ...w }); return { position: p, events }; } // said in private until the answers
+    if (m.do === "draw") { p.vote[s] = true; return { position: p, events }; } // sealed with the sheet, like an order
     if (m.do === "answer") {
       p.replies.push({ from: m.from, to: s, yes: m.yes });
       if (!pending(p, s).length) { p.done[s] = true; p.seat = next(p); if (p.seat === NONE) settle(p, events); }
