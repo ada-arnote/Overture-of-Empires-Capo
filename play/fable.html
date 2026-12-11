@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hw1tOxx647oW/y8cAFJ7P5EmdbLz+8spZCxzRlmm01I='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nN4QWhrxE1Hs/fUSau+6ta255Mw98mV0wp9SA3xoqjA='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Shanty of the Shores · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1157,41 +1157,41 @@ $x.SIZES = SIZES; $x.ISLES = ISLES; $x.island = island; $x.seaRoads = seaRoads;
 return $x; })({});
 $m[6] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of fable rules version 10 from ea56374 (src/games/fable/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Shanty of the Shores (working name). Joined land is a territory with one hall and its own purse. Units cost
-// upkeep, guard their neighbours and take land. Cut a territory in two and the part without money starves.
-// Traditional is the genre as it is remembered: a dealt island, pines and palms that spread, forts, as many actions as you
-// like, free movement inside your own land, and play to the last one standing. Capo is our own small, quick game.
-// Custom is every switch by hand. Expansions are added to any of them.
+
+
+
+
+
+
 const { ISLES, SIZES, island, seaRoads } = $m[7];
 const { hexBoard, joined } = $m[8];
 
 const NONE = -1, WOOD = 1, CAIRN = 2, FORT_GUARD = 2, FARM_PAYS = 3;
-/** Woods "two" (rules 10): a wood is a pine or a palm, as p.palm says (1: a palm). Pines fill any empty hex with two or more
- * pines beside it; palms spread along the coast, to an empty coastal hex beside a palm; a cairn grows into a palm on the coast
- * and a pine inland. No dice: every hex that qualifies grows, once a round. */
+
+
+
 const TWO = "two";
-/** With no round limit a game still ends: after this many rounds, the most land wins. */
+
 const SAFETY = 100;
 const PURSE = 6, MANY = 99, ROADS = 3;
 const WAGES = { mild: [0, 1, 3, 6, 10], fair: [0, 2, 5, 11, 22], harsh: [0, 2, 6, 15, 34], steep: [0, 2, 6, 18, 54] };
-/** What the rule sets set. Custom takes each of these as it is given. */
+
 const SWITCHES = {
   isle: { values: ISLES, normal: "round" }, size: { values: Object.keys(SIZES), normal: "medium" },
   start: { values: ["dealt", "homes"], normal: "dealt" }, actions: { values: [3, 6, MANY], normal: MANY }, ranks: { values: [3, 4], normal: 4 },
   price: { values: [5, 8, 10], normal: 8 }, wages: { values: Object.keys(WAGES), normal: "harsh" }, woods: { values: ["none", "slow", "fast", TWO], normal: "slow" },
   fort: { values: [0, 12, 15, 18], normal: 12 },
-  goal: { values: ["last", 60, 75, 90, 100], normal: "last" }, // last: play until one is left; the others may concede
-  limit: { values: [0, 15, 30, 50], normal: 0 }, // 0: no round limit, only the safety end
-  order: { values: ["rotate", "fixed"], normal: "rotate" }, // rotate: the first seat moves on each round (measured fairer here, with the truce)
-  opening: { values: ["truce", "open"], normal: "truce" }, // truce: nobody takes land from a rival in the first round
-  walk: { values: ["free", "once"], normal: "free" }, // free: moving inside your own land does not use the unit up
+  goal: { values: ["last", 60, 75, 90, 100], normal: "last" },
+  limit: { values: [0, 15, 30, 50], normal: 0 },
+  order: { values: ["rotate", "fixed"], normal: "rotate" },
+  opening: { values: ["truce", "open"], normal: "truce" },
+  walk: { values: ["free", "once"], normal: "free" },
 };
 const normal = (over) => ({ ...Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal])), ...over });
-// Traditional takes the original's numbers (rules 10): a scout costs 10, wages 2/6/18/54, a fort 15, a marshal cannot take what a
-// marshal guards (top: "stronger"), pines and palms. The switches' normal values stay as they were (rules 9's Traditional), and
-// the top rank is not a switch, so Custom is as it was and a table not yet begun in version 9 still moves up with the same options.
-// Without top, the top rank (of four) takes anything: Capo, Custom and every position from before rules 10.
+
+
+
+
 const SLAY = { price: 10, wages: "steep", fort: 15, top: "stronger", woods: TWO };
 const SETS = {
   classic: (o) => normal({ isle: o.isle, size: o.size, ...SLAY }),
@@ -1204,9 +1204,9 @@ const radius = (p) => SIZES[p.rule.size].radius;
 const boardOf = (p) => hexBoard(radius(p));
 const cellsOf = (p, seat) => p.owner.reduce((n, o) => n + (o === seat ? 1 : 0), 0);
 const landOf = (p) => p.water.reduce((n, w) => n + (w ? 0 : 1), 0);
-/** The land that wins at once. Played to the last one standing, that is the whole island (the bar's end). */
+
 const goalOf = (p) => (p.rule.goal === "last" ? landOf(p) : Math.ceil((landOf(p) * p.rule.goal) / 100));
-/** Whether a seat may concede: only where the game is played to the last one standing. */
+
 const mayConcede = (p) => p.rule.goal === "last";
 const nameOf = (p, i) => { const [q, r] = boardOf(p).cells[i], R = radius(p); return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
 const raiseOf = (p) => p.rule.price;
@@ -1214,7 +1214,7 @@ const upkeepOf = (p, rank) => WAGES[p.rule.wages][rank];
 const topOf = (p) => p.rule.ranks;
 const farmPrice = (p, cells) => 10 + 3 * cells.reduce((n, c) => n + p.farm[c], 0);
 
-/** A seat's joined groups of land, each a list of cells. */
+
 function groupsOf(p, seat) {
   const { near } = boardOf(p), seen = new Set(), out = [];
   for (let i = 0; i < p.owner.length; i++) {
@@ -1225,14 +1225,14 @@ function groupsOf(p, seat) {
   }
   return out;
 }
-/** A seat's territories: groups of two or more, with their money. A hex with a wood on it earns nothing. */
+
 function territories(p, seat) {
   return groupsOf(p, seat).filter((g) => g.length > 1).map((cells) => {
     const hall = cells.find((c) => p.hall[c]), upkeep = cells.reduce((n, c) => n + upkeepOf(p, p.unit[c]), 0), income = cells.reduce((n, c) => n + (p.tree[c] ? 0 : 1) + (p.farm[c] ? FARM_PAYS : 0), 0);
     return { cells, hall, purse: p.purse[hall], income, upkeep, net: income - upkeep };
   });
 }
-/** How well a cell is guarded: the best unit or fort on it or beside it, or 1 for a hall. */
+
 function defence(p, c) {
   const o = p.owner[c];
   if (o === NONE) return 0;
@@ -1241,21 +1241,21 @@ function defence(p, c) {
   for (const m of boardOf(p).near[c]) if (p.owner[m] === o) d = Math.max(d, on(m));
   return d;
 }
-/** Can a unit of this rank take a place guarded like this? Only a stronger one, unless the rules let the top rank (of four)
- * take anything, as before rules 10 (a position without the switch is one of those). */
+
+
 const beats = (p, rank, guard) => rank > guard || (p.rule.top !== "stronger" && rank === topOf(p) && rank === 4);
-/** A coastal hex: land with sea or the board's edge beside it. */
+
 const coastal = (p, c) => { const n = boardOf(p).near[c]; return n.length < 6 || n.some((m) => p.water[m]); };
-/** Whether the wood on a hex is a palm (woods "two" only). For the board and the words; growth reads p.palm itself. */
+
 const palmAt = (p, c) => !!p.palm && p.tree[c] === WOOD && p.palm[c] === 1;
 
 const copy = (p) => ({ ...p, owner: [...p.owner], unit: [...p.unit], moved: [...p.moved], hall: [...p.hall], purse: [...p.purse], tree: [...p.tree], fort: [...p.fort], farm: [...p.farm], landed: [...p.landed], ...(p.palm ? { palm: [...p.palm] } : {}) });
-/** Clear the wood or cairn on a hex. Changes p. */
+
 const fell = (p, c) => { p.tree[c] = 0; if (p.palm) p.palm[c] = 0; };
 const bare = (p, c) => { p.unit[c] = 0; p.moved[c] = 0; fell(p, c); p.fort[c] = 0; p.farm[c] = 0; p.landed[c] = 0; };
 
-/** Give every territory of a seat exactly one hall. Changes p. A new hall goes on an empty hex if there is one;
- * if every hex holds something, the weakest unit makes room, and the log says so. */
+
+
 function settle(p, seat, events = []) {
   if (seat === NONE) return;
   for (const g of groupsOf(p, seat)) {
@@ -1277,17 +1277,17 @@ function settle(p, seat, events = []) {
   }
 }
 
-/** How much of a taken hall's money the taker gets. All of it is lost: winning half tipped the two-seat game past its line. */
+
 const plunder = () => 0;
 
-/** Put a unit on a cell of another owner. Changes p. */
+
 function take(p, seat, c, rank, events) {
   const was = p.owner[c], before = was === NONE ? 0 : groupsOf(p, was).length, pot = p.hall[c] ? p.purse[c] : 0, farm = p.farm[c];
   p.owner[c] = seat;
   bare(p, c);
   p.unit[c] = rank;
   p.moved[c] = 1;
-  p.farm[c] = farm; // fields are worth having
+  p.farm[c] = farm;
   p.hall[c] = 0;
   p.purse[c] = 0;
   const later = [];
@@ -1300,7 +1300,7 @@ function take(p, seat, c, rank, events) {
   events.push(...later);
 }
 
-/** One action, without passing the turn. Returns the new position and what happened. */
+
 function act(before, m) {
   const p = copy(before), events = [], s = p.seat;
   p.left -= 1;
@@ -1318,19 +1318,19 @@ function act(before, m) {
     else if (p.unit[m.to]) { p.unit[m.to] += 1; events.push({ kind: "merge", seat: s, at: m.to, rank: p.unit[m.to], raised: true }); }
     else { p.unit[m.to] = 1; p.moved[m.to] = p.tree[m.to] ? 1 : 0; events.push({ kind: p.tree[m.to] ? "clear" : "raise", seat: s, at: m.to }); fell(p, m.to); }
   } else {
-    const rank = p.unit[m.from], rest = p.rule.walk === "free" && !m.sea; // free: a step inside your own land leaves the unit ready
+    const rank = p.unit[m.from], rest = p.rule.walk === "free" && !m.sea;
     p.unit[m.from] = 0;
     p.moved[m.from] = 0;
     p.landed[m.from] = 0;
     if (p.owner[m.to] !== s) take(p, s, m.to, rank, events);
-    else if (p.unit[m.to]) { p.unit[m.to] += rank; p.moved[m.to] = rest ? p.moved[m.to] : 1; events.push({ kind: "merge", seat: s, at: m.to, rank: p.unit[m.to] }); } // ready if both parts were
+    else if (p.unit[m.to]) { p.unit[m.to] += rank; p.moved[m.to] = rest ? p.moved[m.to] : 1; events.push({ kind: "merge", seat: s, at: m.to, rank: p.unit[m.to] }); }
     else { p.unit[m.to] = rank; p.moved[m.to] = rest && !p.tree[m.to] ? 0 : 1; events.push({ kind: p.tree[m.to] ? "clear" : "move", seat: s, from: m.from, at: m.to, to: m.to }); fell(p, m.to); }
-    if (m.sea) { p.landed[m.to] = 1; settle(p, s, events); } // fed once, at the next turn of its seat
+    if (m.sea) { p.landed[m.to] = 1; settle(p, s, events); }
   }
   return { position: p, events };
 }
 
-/** A seat gives up: its units go home, its villages and forts are abandoned, and its land is anyone's to claim. */
+
 function concede(before) {
   const p = copy(before), s = p.seat, cells = [];
   for (let c = 0; c < p.owner.length; c++) {
@@ -1343,12 +1343,12 @@ function concede(before) {
   return { position: p, events: [{ kind: "concede", seat: s, cells }] };
 }
 
-/** The start of a seat's turn: units rest, territories earn and pay. Changes p. */
+
 function begin(p, events) {
   const s = p.seat;
   p.left = p.rule.actions;
   for (let i = 0; i < p.owner.length; i++) if (p.owner[i] === s) p.moved[i] = 0;
-  const alone = groupsOf(p, s).filter((g) => g.length === 1 && p.unit[g[0]] && !p.landed[g[0]]).map((g) => g[0]); // a landing party feeds itself once
+  const alone = groupsOf(p, s).filter((g) => g.length === 1 && p.unit[g[0]] && !p.landed[g[0]]).map((g) => g[0]);
   for (let i = 0; i < p.owner.length; i++) if (p.owner[i] === s) p.landed[i] = 0;
   for (const c of alone) { p.unit[c] = 0; if (p.rule.woods !== "none") p.tree[c] = CAIRN; }
   if (alone.length) events.push({ kind: "stranded", seat: s, cells: alone });
@@ -1362,7 +1362,7 @@ function begin(p, events) {
   }
 }
 
-/** A new round: cairns grow over and woods spread. Changes p. */
+
 function nature(p, dice, events) {
   const { near } = boardOf(p), grown = [];
   if (p.rule.woods === TWO) {
@@ -1383,7 +1383,7 @@ function nature(p, dice, events) {
       if (n && dice.below(slow * (n > 1 ? 7 : 26)) === 0) { p.tree[i] = WOOD; grown.push(i); }
     }
   }
-  if (p.gale !== undefined) { // a gale keeps boats in and fells some woods
+  if (p.gale !== undefined) {
     p.gale = dice.below(4) === 0;
     if (p.gale) { const list = p.tree.flatMap((t, i) => (t === WOOD && dice.below(3) === 0 ? [i] : [])); for (const i of list) fell(p, i); events.push({ kind: "gale", cells: list }); }
   }
@@ -1395,7 +1395,7 @@ function finish(p, winners, why, events) {
   events.push({ kind: "end", winners, why });
 }
 
-/** Win at once, or pass the turn when the actions are used or the seat stops. Changes p. */
+
 function after(p, stop, dice, events) {
   const live = Array.from({ length: p.seats }, (_, s) => s).filter((s) => cellsOf(p, s) > 0);
   if (live.length === 1) return finish(p, live, "the only one left", events);
@@ -1417,15 +1417,15 @@ function after(p, stop, dice, events) {
   return undefined;
 }
 
-/** The coin every side but the second starts with on top, of two or three seats: the second seat strikes first after the
- * truce (of two, it moves last in round 1 and first in round 2, twice in a row). Measured: see the changelog for rules 9. */
+
+
 const EDGE = 6;
-/** What a seat starts with on top of the even coin. Of two or three, all but the second have EDGE. Of four or five, the first
- * seat moves last in round 2, after every rival has struck: of four it has EDGE, of five half of it. Of six, nobody. */
+
+
 const edgeOf = (seats, s) => (seats < 4 ? (s !== 1 ? EDGE : 0) : s !== 0 ? 0 : seats === 4 ? EDGE : seats === 5 ? EDGE / 2 : 0);
-/** Every land hex belongs to someone, the same number each, and every side starts with the same coin, shared out among its
- * territories by their land. The coin is what the deal used to give on average (2 a hex of a territory, up to 10 a territory),
- * so it no longer depends on how broken up a side's land happens to be. */
+
+
+
 function deal(p, b, dice) {
   const land = dice.shuffle(b.cells.map((_, i) => i).filter((i) => !p.water[i])), even = land.length - (land.length % p.seats);
   land.slice(0, even).forEach((c, i) => { p.owner[c] = i % p.seats; });
@@ -1436,12 +1436,12 @@ function deal(p, b, dice) {
     if (!held) return;
     let left = total;
     for (const t of ts) { const n = Math.floor((total * t.cells.length) / held); p.purse[t.hall] = n; left -= n; }
-    p.purse[ts.reduce((a, t) => (t.cells.length > a.cells.length ? t : a)).hall] += left; // the rest to the largest, the first of equals
+    p.purse[ts.reduce((a, t) => (t.cells.length > a.cells.length ? t : a)).hall] += left;
   });
 }
 
-/** fable first hook: the seats that play the next `n` turns after this one, as `after` will pass them (live seats only), with
- * the round of each. A rival that has both of the next two moves twice in a row; the page warns of it. Changes nothing. */
+
+
 function upcoming(p, n = 2) {
   const live = Array.from({ length: p.seats }, (_, s) => s).filter((s) => cellsOf(p, s) > 0), out = [];
   if (p.over || live.length < 2) return out;
@@ -1481,7 +1481,7 @@ const fable = {
   },
   turn: (p) => (p.over ? null : p.seat),
 
-  /** Raise a unit, build, move a unit, end the turn, or concede. */
+
   moves(p) {
     const { near } = boardOf(p), s = p.seat, out = mayConcede(p) ? [{ do: "end" }, { do: "concede" }] : [{ do: "end" }], roads = p.boats && !p.gale ? seaRoads(boardOf(p), p.water, ROADS) : null;
     const guard = new Map(), guarded = (c) => { if (!guard.has(c)) guard.set(c, defence(p, c)); return guard.get(c); };
@@ -1508,19 +1508,19 @@ const fable = {
         if (p.owner[from] !== s || !rank || p.moved[from]) continue;
         const home = new Set(joined(near, from, (m) => p.owner[m] === s));
         for (const c of roads[from]) {
-          if (home.has(c) || (p.owner[c] !== s && [...home].some((h) => near[h].includes(c)))) continue; // reached on foot
+          if (home.has(c) || (p.owner[c] !== s && [...home].some((h) => near[h].includes(c)))) continue;
           if (p.owner[c] !== s ? beats(p, rank, guarded(c)) : !p.hall[c] && !p.fort[c] && !p.farm[c] && (!p.unit[c] || p.unit[c] + rank <= topOf(p))) out.push({ do: "move", from, to: c, sea: true });
         }
       }
     }
-    if (p.boats) { // a landing party on one hex may still step inland
+    if (p.boats) {
       for (let from = 0; from < p.owner.length; from++) {
         const rank = p.unit[from];
         if (p.owner[from] !== s || !rank || p.moved[from] || near[from].some((m) => p.owner[m] === s)) continue;
         for (const c of near[from]) if (!p.water[c] && p.owner[c] !== s && beats(p, rank, guarded(c))) out.push({ do: "move", from, to: c });
       }
     }
-    // the truce of the first round: land may be bought or walked into, but none taken from a rival yet
+
     if (p.rule.opening === "truce" && p.round === 1) return out.filter((m) => m.to === undefined || p.owner[m.to] === s || p.owner[m.to] === NONE);
     return out;
   },
@@ -1537,31 +1537,31 @@ $x.NONE = NONE; $x.WOOD = WOOD; $x.CAIRN = CAIRN; $x.FORT_GUARD = FORT_GUARD; $x
 return $x; })({});
 $m[9] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of fable rules version 9 from 42e7ea0 (src/games/fable/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// The Island Fable (working name). Joined land is a territory with one hall and its own purse. Units cost
-// upkeep, guard their neighbours and take land. Cut a territory in two and the part without money starves.
-// Traditional is the genre as it is remembered: a dealt island, woods that spread, forts, as many actions as you like,
-// free movement inside your own land, and play to the last one standing. Capo is our own small, quick game.
-// Custom is every switch by hand. Expansions are added to any of them.
+
+
+
+
+
+
 const { ISLES, SIZES, island, seaRoads } = $m[7];
 const { hexBoard, joined } = $m[8];
 
 const NONE = -1, WOOD = 1, CAIRN = 2, FORT_GUARD = 2, FARM_PAYS = 3;
-/** With no round limit a game still ends: after this many rounds, the most land wins. */
+
 const SAFETY = 100;
 const PURSE = 6, MANY = 99, ROADS = 3;
 const WAGES = { mild: [0, 1, 3, 6, 10], fair: [0, 2, 5, 11, 22], harsh: [0, 2, 6, 15, 34], steep: [0, 2, 6, 18, 54] };
-/** What the rule sets set. Custom takes each of these as it is given. */
+
 const SWITCHES = {
   isle: { values: ISLES, normal: "round" }, size: { values: Object.keys(SIZES), normal: "medium" },
   start: { values: ["dealt", "homes"], normal: "dealt" }, actions: { values: [3, 6, MANY], normal: MANY }, ranks: { values: [3, 4], normal: 4 },
   price: { values: [5, 8, 10], normal: 8 }, wages: { values: Object.keys(WAGES), normal: "harsh" }, woods: { values: ["none", "slow", "fast"], normal: "slow" },
   fort: { values: [0, 12, 18], normal: 12 },
-  goal: { values: ["last", 60, 75, 90, 100], normal: "last" }, // last: play until one is left; the others may concede
-  limit: { values: [0, 15, 30, 50], normal: 0 }, // 0: no round limit, only the safety end
-  order: { values: ["rotate", "fixed"], normal: "rotate" }, // rotate: the first seat moves on each round (measured fairer here, with the truce)
-  opening: { values: ["truce", "open"], normal: "truce" }, // truce: nobody takes land from a rival in the first round
-  walk: { values: ["free", "once"], normal: "free" }, // free: moving inside your own land does not use the unit up
+  goal: { values: ["last", 60, 75, 90, 100], normal: "last" },
+  limit: { values: [0, 15, 30, 50], normal: 0 },
+  order: { values: ["rotate", "fixed"], normal: "rotate" },
+  opening: { values: ["truce", "open"], normal: "truce" },
+  walk: { values: ["free", "once"], normal: "free" },
 };
 const normal = (over) => ({ ...Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal])), ...over });
 const SETS = {
@@ -1575,9 +1575,9 @@ const radius = (p) => SIZES[p.rule.size].radius;
 const boardOf = (p) => hexBoard(radius(p));
 const cellsOf = (p, seat) => p.owner.reduce((n, o) => n + (o === seat ? 1 : 0), 0);
 const landOf = (p) => p.water.reduce((n, w) => n + (w ? 0 : 1), 0);
-/** The land that wins at once. Played to the last one standing, that is the whole island (the bar's end). */
+
 const goalOf = (p) => (p.rule.goal === "last" ? landOf(p) : Math.ceil((landOf(p) * p.rule.goal) / 100));
-/** Whether a seat may concede: only where the game is played to the last one standing. */
+
 const mayConcede = (p) => p.rule.goal === "last";
 const nameOf = (p, i) => { const [q, r] = boardOf(p).cells[i], R = radius(p); return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
 const raiseOf = (p) => p.rule.price;
@@ -1585,7 +1585,7 @@ const upkeepOf = (p, rank) => WAGES[p.rule.wages][rank];
 const topOf = (p) => p.rule.ranks;
 const farmPrice = (p, cells) => 10 + 3 * cells.reduce((n, c) => n + p.farm[c], 0);
 
-/** A seat's joined groups of land, each a list of cells. */
+
 function groupsOf(p, seat) {
   const { near } = boardOf(p), seen = new Set(), out = [];
   for (let i = 0; i < p.owner.length; i++) {
@@ -1596,14 +1596,14 @@ function groupsOf(p, seat) {
   }
   return out;
 }
-/** A seat's territories: groups of two or more, with their money. A hex with a wood on it earns nothing. */
+
 function territories(p, seat) {
   return groupsOf(p, seat).filter((g) => g.length > 1).map((cells) => {
     const hall = cells.find((c) => p.hall[c]), upkeep = cells.reduce((n, c) => n + upkeepOf(p, p.unit[c]), 0), income = cells.reduce((n, c) => n + (p.tree[c] ? 0 : 1) + (p.farm[c] ? FARM_PAYS : 0), 0);
     return { cells, hall, purse: p.purse[hall], income, upkeep, net: income - upkeep };
   });
 }
-/** How well a cell is guarded: the best unit or fort on it or beside it, or 1 for a hall. */
+
 function defence(p, c) {
   const o = p.owner[c];
   if (o === NONE) return 0;
@@ -1612,14 +1612,14 @@ function defence(p, c) {
   for (const m of boardOf(p).near[c]) if (p.owner[m] === o) d = Math.max(d, on(m));
   return d;
 }
-/** Can a unit of this rank take a place guarded like this? The highest rank takes anything. */
+
 const beats = (p, rank, guard) => rank > guard || rank === topOf(p) && rank === 4;
 
 const copy = (p) => ({ ...p, owner: [...p.owner], unit: [...p.unit], moved: [...p.moved], hall: [...p.hall], purse: [...p.purse], tree: [...p.tree], fort: [...p.fort], farm: [...p.farm], landed: [...p.landed] });
 const bare = (p, c) => { p.unit[c] = 0; p.moved[c] = 0; p.tree[c] = 0; p.fort[c] = 0; p.farm[c] = 0; p.landed[c] = 0; };
 
-/** Give every territory of a seat exactly one hall. Changes p. A new hall goes on an empty hex if there is one;
- * if every hex holds something, the weakest unit makes room, and the log says so. */
+
+
 function settle(p, seat, events = []) {
   if (seat === NONE) return;
   for (const g of groupsOf(p, seat)) {
@@ -1641,17 +1641,17 @@ function settle(p, seat, events = []) {
   }
 }
 
-/** How much of a taken hall's money the taker gets. All of it is lost: winning half tipped the two-seat game past its line. */
+
 const plunder = () => 0;
 
-/** Put a unit on a cell of another owner. Changes p. */
+
 function take(p, seat, c, rank, events) {
   const was = p.owner[c], before = was === NONE ? 0 : groupsOf(p, was).length, pot = p.hall[c] ? p.purse[c] : 0, farm = p.farm[c];
   p.owner[c] = seat;
   bare(p, c);
   p.unit[c] = rank;
   p.moved[c] = 1;
-  p.farm[c] = farm; // fields are worth having
+  p.farm[c] = farm;
   p.hall[c] = 0;
   p.purse[c] = 0;
   const later = [];
@@ -1664,7 +1664,7 @@ function take(p, seat, c, rank, events) {
   events.push(...later);
 }
 
-/** One action, without passing the turn. Returns the new position and what happened. */
+
 function act(before, m) {
   const p = copy(before), events = [], s = p.seat;
   p.left -= 1;
@@ -1682,19 +1682,19 @@ function act(before, m) {
     else if (p.unit[m.to]) { p.unit[m.to] += 1; events.push({ kind: "merge", seat: s, at: m.to, rank: p.unit[m.to], raised: true }); }
     else { p.unit[m.to] = 1; p.moved[m.to] = p.tree[m.to] ? 1 : 0; events.push({ kind: p.tree[m.to] ? "clear" : "raise", seat: s, at: m.to }); p.tree[m.to] = 0; }
   } else {
-    const rank = p.unit[m.from], rest = p.rule.walk === "free" && !m.sea; // free: a step inside your own land leaves the unit ready
+    const rank = p.unit[m.from], rest = p.rule.walk === "free" && !m.sea;
     p.unit[m.from] = 0;
     p.moved[m.from] = 0;
     p.landed[m.from] = 0;
     if (p.owner[m.to] !== s) take(p, s, m.to, rank, events);
-    else if (p.unit[m.to]) { p.unit[m.to] += rank; p.moved[m.to] = rest ? p.moved[m.to] : 1; events.push({ kind: "merge", seat: s, at: m.to, rank: p.unit[m.to] }); } // ready if both parts were
+    else if (p.unit[m.to]) { p.unit[m.to] += rank; p.moved[m.to] = rest ? p.moved[m.to] : 1; events.push({ kind: "merge", seat: s, at: m.to, rank: p.unit[m.to] }); }
     else { p.unit[m.to] = rank; p.moved[m.to] = rest && !p.tree[m.to] ? 0 : 1; events.push({ kind: p.tree[m.to] ? "clear" : "move", seat: s, from: m.from, at: m.to, to: m.to }); p.tree[m.to] = 0; }
-    if (m.sea) { p.landed[m.to] = 1; settle(p, s, events); } // fed once, at the next turn of its seat
+    if (m.sea) { p.landed[m.to] = 1; settle(p, s, events); }
   }
   return { position: p, events };
 }
 
-/** A seat gives up: its units go home, its villages and forts are abandoned, and its land is anyone's to claim. */
+
 function concede(before) {
   const p = copy(before), s = p.seat, cells = [];
   for (let c = 0; c < p.owner.length; c++) {
@@ -1707,12 +1707,12 @@ function concede(before) {
   return { position: p, events: [{ kind: "concede", seat: s, cells }] };
 }
 
-/** The start of a seat's turn: units rest, territories earn and pay. Changes p. */
+
 function begin(p, events) {
   const s = p.seat;
   p.left = p.rule.actions;
   for (let i = 0; i < p.owner.length; i++) if (p.owner[i] === s) p.moved[i] = 0;
-  const alone = groupsOf(p, s).filter((g) => g.length === 1 && p.unit[g[0]] && !p.landed[g[0]]).map((g) => g[0]); // a landing party feeds itself once
+  const alone = groupsOf(p, s).filter((g) => g.length === 1 && p.unit[g[0]] && !p.landed[g[0]]).map((g) => g[0]);
   for (let i = 0; i < p.owner.length; i++) if (p.owner[i] === s) p.landed[i] = 0;
   for (const c of alone) { p.unit[c] = 0; if (p.rule.woods !== "none") p.tree[c] = CAIRN; }
   if (alone.length) events.push({ kind: "stranded", seat: s, cells: alone });
@@ -1726,7 +1726,7 @@ function begin(p, events) {
   }
 }
 
-/** A new round: cairns grow over and woods spread. Changes p. */
+
 function nature(p, dice, events) {
   const { near } = boardOf(p), grown = [];
   if (p.rule.woods !== "none") {
@@ -1738,7 +1738,7 @@ function nature(p, dice, events) {
       if (n && dice.below(slow * (n > 1 ? 7 : 26)) === 0) { p.tree[i] = WOOD; grown.push(i); }
     }
   }
-  if (p.gale !== undefined) { // a gale keeps boats in and fells some woods
+  if (p.gale !== undefined) {
     p.gale = dice.below(4) === 0;
     if (p.gale) { const list = p.tree.flatMap((t, i) => (t === WOOD && dice.below(3) === 0 ? [i] : [])); for (const i of list) p.tree[i] = 0; events.push({ kind: "gale", cells: list }); }
   }
@@ -1750,7 +1750,7 @@ function finish(p, winners, why, events) {
   events.push({ kind: "end", winners, why });
 }
 
-/** Win at once, or pass the turn when the actions are used or the seat stops. Changes p. */
+
 function after(p, stop, dice, events) {
   const live = Array.from({ length: p.seats }, (_, s) => s).filter((s) => cellsOf(p, s) > 0);
   if (live.length === 1) return finish(p, live, "the only one left", events);
@@ -1772,15 +1772,15 @@ function after(p, stop, dice, events) {
   return undefined;
 }
 
-/** The coin every side but the second starts with on top, of two or three seats: the second seat strikes first after the
- * truce (of two, it moves last in round 1 and first in round 2, twice in a row). Measured: see the changelog for rules 9. */
+
+
 const EDGE = 6;
-/** What a seat starts with on top of the even coin. Of two or three, all but the second have EDGE. Of four or five, the first
- * seat moves last in round 2, after every rival has struck: of four it has EDGE, of five half of it. Of six, nobody. */
+
+
 const edgeOf = (seats, s) => (seats < 4 ? (s !== 1 ? EDGE : 0) : s !== 0 ? 0 : seats === 4 ? EDGE : seats === 5 ? EDGE / 2 : 0);
-/** Every land hex belongs to someone, the same number each, and every side starts with the same coin, shared out among its
- * territories by their land. The coin is what the deal used to give on average (2 a hex of a territory, up to 10 a territory),
- * so it no longer depends on how broken up a side's land happens to be. */
+
+
+
 function deal(p, b, dice) {
   const land = dice.shuffle(b.cells.map((_, i) => i).filter((i) => !p.water[i])), even = land.length - (land.length % p.seats);
   land.slice(0, even).forEach((c, i) => { p.owner[c] = i % p.seats; });
@@ -1791,12 +1791,12 @@ function deal(p, b, dice) {
     if (!held) return;
     let left = total;
     for (const t of ts) { const n = Math.floor((total * t.cells.length) / held); p.purse[t.hall] = n; left -= n; }
-    p.purse[ts.reduce((a, t) => (t.cells.length > a.cells.length ? t : a)).hall] += left; // the rest to the largest, the first of equals
+    p.purse[ts.reduce((a, t) => (t.cells.length > a.cells.length ? t : a)).hall] += left;
   });
 }
 
-/** fable first hook: the seats that play the next `n` turns after this one, as `after` will pass them (live seats only), with
- * the round of each. A rival that has both of the next two moves twice in a row; the page warns of it. Changes nothing. */
+
+
 function upcoming(p, n = 2) {
   const live = Array.from({ length: p.seats }, (_, s) => s).filter((s) => cellsOf(p, s) > 0), out = [];
   if (p.over || live.length < 2) return out;
@@ -1835,7 +1835,7 @@ const fable = {
   },
   turn: (p) => (p.over ? null : p.seat),
 
-  /** Raise a unit, build, move a unit, end the turn, or concede. */
+
   moves(p) {
     const { near } = boardOf(p), s = p.seat, out = mayConcede(p) ? [{ do: "end" }, { do: "concede" }] : [{ do: "end" }], roads = p.boats && !p.gale ? seaRoads(boardOf(p), p.water, ROADS) : null;
     const guard = new Map(), guarded = (c) => { if (!guard.has(c)) guard.set(c, defence(p, c)); return guard.get(c); };
@@ -1862,19 +1862,19 @@ const fable = {
         if (p.owner[from] !== s || !rank || p.moved[from]) continue;
         const home = new Set(joined(near, from, (m) => p.owner[m] === s));
         for (const c of roads[from]) {
-          if (home.has(c) || (p.owner[c] !== s && [...home].some((h) => near[h].includes(c)))) continue; // reached on foot
+          if (home.has(c) || (p.owner[c] !== s && [...home].some((h) => near[h].includes(c)))) continue;
           if (p.owner[c] !== s ? beats(p, rank, guarded(c)) : !p.hall[c] && !p.fort[c] && !p.farm[c] && (!p.unit[c] || p.unit[c] + rank <= topOf(p))) out.push({ do: "move", from, to: c, sea: true });
         }
       }
     }
-    if (p.boats) { // a landing party on one hex may still step inland
+    if (p.boats) {
       for (let from = 0; from < p.owner.length; from++) {
         const rank = p.unit[from];
         if (p.owner[from] !== s || !rank || p.moved[from] || near[from].some((m) => p.owner[m] === s)) continue;
         for (const c of near[from]) if (!p.water[c] && p.owner[c] !== s && beats(p, rank, guarded(c))) out.push({ do: "move", from, to: c });
       }
     }
-    // the truce of the first round: land may be bought or walked into, but none taken from a rival yet
+
     if (p.rule.opening === "truce" && p.round === 1) return out.filter((m) => m.to === undefined || p.owner[m.to] === s || p.owner[m.to] === NONE);
     return out;
   },
@@ -1891,31 +1891,31 @@ $x.NONE = NONE; $x.WOOD = WOOD; $x.CAIRN = CAIRN; $x.FORT_GUARD = FORT_GUARD; $x
 return $x; })({});
 $m[10] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of fable rules version 8 from v0.10.13 (src/games/fable/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// The Island Fable (working name). Joined land is a territory with one hall and its own purse. Units cost
-// upkeep, guard their neighbours and take land. Cut a territory in two and the part without money starves.
-// Traditional is the genre as it is remembered: a dealt island, woods that spread, forts, as many actions as you like,
-// free movement inside your own land, and play to the last one standing. Capo is our own small, quick game.
-// Custom is every switch by hand. Expansions are added to any of them.
+
+
+
+
+
+
 const { ISLES, SIZES, island, seaRoads } = $m[7];
 const { hexBoard, joined } = $m[8];
 
 const NONE = -1, WOOD = 1, CAIRN = 2, FORT_GUARD = 2, FARM_PAYS = 3;
-/** With no round limit a game still ends: after this many rounds, the most land wins. */
+
 const SAFETY = 100;
 const PURSE = 6, MANY = 99, ROADS = 3;
 const WAGES = { mild: [0, 1, 3, 6, 10], fair: [0, 2, 5, 11, 22], harsh: [0, 2, 6, 15, 34], steep: [0, 2, 6, 18, 54] };
-/** What the rule sets set. Custom takes each of these as it is given. */
+
 const SWITCHES = {
   isle: { values: ISLES, normal: "round" }, size: { values: Object.keys(SIZES), normal: "medium" },
   start: { values: ["dealt", "homes"], normal: "dealt" }, actions: { values: [3, 6, MANY], normal: MANY }, ranks: { values: [3, 4], normal: 4 },
   price: { values: [5, 8, 10], normal: 8 }, wages: { values: Object.keys(WAGES), normal: "harsh" }, woods: { values: ["none", "slow", "fast"], normal: "slow" },
   fort: { values: [0, 12, 18], normal: 12 },
-  goal: { values: ["last", 60, 75, 90, 100], normal: "last" }, // last: play until one is left; the others may concede
-  limit: { values: [0, 15, 30, 50], normal: 0 }, // 0: no round limit, only the safety end
-  order: { values: ["rotate", "fixed"], normal: "rotate" }, // rotate: the first seat moves on each round (measured fairer here, with the truce)
-  opening: { values: ["truce", "open"], normal: "truce" }, // truce: nobody takes land from a rival in the first round
-  walk: { values: ["free", "once"], normal: "free" }, // free: moving inside your own land does not use the unit up
+  goal: { values: ["last", 60, 75, 90, 100], normal: "last" },
+  limit: { values: [0, 15, 30, 50], normal: 0 },
+  order: { values: ["rotate", "fixed"], normal: "rotate" },
+  opening: { values: ["truce", "open"], normal: "truce" },
+  walk: { values: ["free", "once"], normal: "free" },
 };
 const normal = (over) => ({ ...Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal])), ...over });
 const SETS = {
@@ -1929,9 +1929,9 @@ const radius = (p) => SIZES[p.rule.size].radius;
 const boardOf = (p) => hexBoard(radius(p));
 const cellsOf = (p, seat) => p.owner.reduce((n, o) => n + (o === seat ? 1 : 0), 0);
 const landOf = (p) => p.water.reduce((n, w) => n + (w ? 0 : 1), 0);
-/** The land that wins at once. Played to the last one standing, that is the whole island (the bar's end). */
+
 const goalOf = (p) => (p.rule.goal === "last" ? landOf(p) : Math.ceil((landOf(p) * p.rule.goal) / 100));
-/** Whether a seat may concede: only where the game is played to the last one standing. */
+
 const mayConcede = (p) => p.rule.goal === "last";
 const nameOf = (p, i) => { const [q, r] = boardOf(p).cells[i], R = radius(p); return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
 const raiseOf = (p) => p.rule.price;
@@ -1939,7 +1939,7 @@ const upkeepOf = (p, rank) => WAGES[p.rule.wages][rank];
 const topOf = (p) => p.rule.ranks;
 const farmPrice = (p, cells) => 10 + 3 * cells.reduce((n, c) => n + p.farm[c], 0);
 
-/** A seat's joined groups of land, each a list of cells. */
+
 function groupsOf(p, seat) {
   const { near } = boardOf(p), seen = new Set(), out = [];
   for (let i = 0; i < p.owner.length; i++) {
@@ -1950,14 +1950,14 @@ function groupsOf(p, seat) {
   }
   return out;
 }
-/** A seat's territories: groups of two or more, with their money. A hex with a wood on it earns nothing. */
+
 function territories(p, seat) {
   return groupsOf(p, seat).filter((g) => g.length > 1).map((cells) => {
     const hall = cells.find((c) => p.hall[c]), upkeep = cells.reduce((n, c) => n + upkeepOf(p, p.unit[c]), 0), income = cells.reduce((n, c) => n + (p.tree[c] ? 0 : 1) + (p.farm[c] ? FARM_PAYS : 0), 0);
     return { cells, hall, purse: p.purse[hall], income, upkeep, net: income - upkeep };
   });
 }
-/** How well a cell is guarded: the best unit or fort on it or beside it, or 1 for a hall. */
+
 function defence(p, c) {
   const o = p.owner[c];
   if (o === NONE) return 0;
@@ -1966,14 +1966,14 @@ function defence(p, c) {
   for (const m of boardOf(p).near[c]) if (p.owner[m] === o) d = Math.max(d, on(m));
   return d;
 }
-/** Can a unit of this rank take a place guarded like this? The highest rank takes anything. */
+
 const beats = (p, rank, guard) => rank > guard || rank === topOf(p) && rank === 4;
 
 const copy = (p) => ({ ...p, owner: [...p.owner], unit: [...p.unit], moved: [...p.moved], hall: [...p.hall], purse: [...p.purse], tree: [...p.tree], fort: [...p.fort], farm: [...p.farm], landed: [...p.landed] });
 const bare = (p, c) => { p.unit[c] = 0; p.moved[c] = 0; p.tree[c] = 0; p.fort[c] = 0; p.farm[c] = 0; p.landed[c] = 0; };
 
-/** Give every territory of a seat exactly one hall. Changes p. A new hall goes on an empty hex if there is one;
- * if every hex holds something, the weakest unit makes room, and the log says so. */
+
+
 function settle(p, seat, events = []) {
   if (seat === NONE) return;
   for (const g of groupsOf(p, seat)) {
@@ -1995,17 +1995,17 @@ function settle(p, seat, events = []) {
   }
 }
 
-/** How much of a taken hall's money the taker gets. All of it is lost: winning half tipped the two-seat game past its line. */
+
 const plunder = () => 0;
 
-/** Put a unit on a cell of another owner. Changes p. */
+
 function take(p, seat, c, rank, events) {
   const was = p.owner[c], before = was === NONE ? 0 : groupsOf(p, was).length, pot = p.hall[c] ? p.purse[c] : 0, farm = p.farm[c];
   p.owner[c] = seat;
   bare(p, c);
   p.unit[c] = rank;
   p.moved[c] = 1;
-  p.farm[c] = farm; // fields are worth having
+  p.farm[c] = farm;
   p.hall[c] = 0;
   p.purse[c] = 0;
   const later = [];
@@ -2018,7 +2018,7 @@ function take(p, seat, c, rank, events) {
   events.push(...later);
 }
 
-/** One action, without passing the turn. Returns the new position and what happened. */
+
 function act(before, m) {
   const p = copy(before), events = [], s = p.seat;
   p.left -= 1;
@@ -2036,19 +2036,19 @@ function act(before, m) {
     else if (p.unit[m.to]) { p.unit[m.to] += 1; events.push({ kind: "merge", seat: s, at: m.to, rank: p.unit[m.to], raised: true }); }
     else { p.unit[m.to] = 1; p.moved[m.to] = p.tree[m.to] ? 1 : 0; events.push({ kind: p.tree[m.to] ? "clear" : "raise", seat: s, at: m.to }); p.tree[m.to] = 0; }
   } else {
-    const rank = p.unit[m.from], rest = p.rule.walk === "free" && !m.sea; // free: a step inside your own land leaves the unit ready
+    const rank = p.unit[m.from], rest = p.rule.walk === "free" && !m.sea;
     p.unit[m.from] = 0;
     p.moved[m.from] = 0;
     p.landed[m.from] = 0;
     if (p.owner[m.to] !== s) take(p, s, m.to, rank, events);
-    else if (p.unit[m.to]) { p.unit[m.to] += rank; p.moved[m.to] = rest ? p.moved[m.to] : 1; events.push({ kind: "merge", seat: s, at: m.to, rank: p.unit[m.to] }); } // ready if both parts were
+    else if (p.unit[m.to]) { p.unit[m.to] += rank; p.moved[m.to] = rest ? p.moved[m.to] : 1; events.push({ kind: "merge", seat: s, at: m.to, rank: p.unit[m.to] }); }
     else { p.unit[m.to] = rank; p.moved[m.to] = rest && !p.tree[m.to] ? 0 : 1; events.push({ kind: p.tree[m.to] ? "clear" : "move", seat: s, from: m.from, at: m.to, to: m.to }); p.tree[m.to] = 0; }
-    if (m.sea) { p.landed[m.to] = 1; settle(p, s, events); } // fed once, at the next turn of its seat
+    if (m.sea) { p.landed[m.to] = 1; settle(p, s, events); }
   }
   return { position: p, events };
 }
 
-/** A seat gives up: its units go home, its villages and forts are abandoned, and its land is anyone's to claim. */
+
 function concede(before) {
   const p = copy(before), s = p.seat, cells = [];
   for (let c = 0; c < p.owner.length; c++) {
@@ -2061,12 +2061,12 @@ function concede(before) {
   return { position: p, events: [{ kind: "concede", seat: s, cells }] };
 }
 
-/** The start of a seat's turn: units rest, territories earn and pay. Changes p. */
+
 function begin(p, events) {
   const s = p.seat;
   p.left = p.rule.actions;
   for (let i = 0; i < p.owner.length; i++) if (p.owner[i] === s) p.moved[i] = 0;
-  const alone = groupsOf(p, s).filter((g) => g.length === 1 && p.unit[g[0]] && !p.landed[g[0]]).map((g) => g[0]); // a landing party feeds itself once
+  const alone = groupsOf(p, s).filter((g) => g.length === 1 && p.unit[g[0]] && !p.landed[g[0]]).map((g) => g[0]);
   for (let i = 0; i < p.owner.length; i++) if (p.owner[i] === s) p.landed[i] = 0;
   for (const c of alone) { p.unit[c] = 0; if (p.rule.woods !== "none") p.tree[c] = CAIRN; }
   if (alone.length) events.push({ kind: "stranded", seat: s, cells: alone });
@@ -2080,7 +2080,7 @@ function begin(p, events) {
   }
 }
 
-/** A new round: cairns grow over and woods spread. Changes p. */
+
 function nature(p, dice, events) {
   const { near } = boardOf(p), grown = [];
   if (p.rule.woods !== "none") {
@@ -2092,7 +2092,7 @@ function nature(p, dice, events) {
       if (n && dice.below(slow * (n > 1 ? 7 : 26)) === 0) { p.tree[i] = WOOD; grown.push(i); }
     }
   }
-  if (p.gale !== undefined) { // a gale keeps boats in and fells some woods
+  if (p.gale !== undefined) {
     p.gale = dice.below(4) === 0;
     if (p.gale) { const list = p.tree.flatMap((t, i) => (t === WOOD && dice.below(3) === 0 ? [i] : [])); for (const i of list) p.tree[i] = 0; events.push({ kind: "gale", cells: list }); }
   }
@@ -2104,7 +2104,7 @@ function finish(p, winners, why, events) {
   events.push({ kind: "end", winners, why });
 }
 
-/** Win at once, or pass the turn when the actions are used or the seat stops. Changes p. */
+
 function after(p, stop, dice, events) {
   const live = Array.from({ length: p.seats }, (_, s) => s).filter((s) => cellsOf(p, s) > 0);
   if (live.length === 1) return finish(p, live, "the only one left", events);
@@ -2126,13 +2126,13 @@ function after(p, stop, dice, events) {
   return undefined;
 }
 
-/** Every land hex belongs to someone, the same number each, and every territory starts with a little money. */
+
 function deal(p, b, dice) {
   const land = dice.shuffle(b.cells.map((_, i) => i).filter((i) => !p.water[i])), even = land.length - (land.length % p.seats);
   land.slice(0, even).forEach((c, i) => { p.owner[c] = i % p.seats; });
   for (let s = 0; s < p.seats; s++) {
     settle(p, s);
-    for (const t of territories(p, s)) p.purse[t.hall] = Math.min(t.cells.length * 2, 10) + (p.seats < 4 && s !== 1 ? 2 : 0); // the second seat strikes first after the truce: of two or three, the others start 2 coins richer a village (rules 7, 1,000 games: 46.8/53.2 and 30.7/35.6/33.7)
+    for (const t of territories(p, s)) p.purse[t.hall] = Math.min(t.cells.length * 2, 10) + (p.seats < 4 && s !== 1 ? 2 : 0);
   }
 }
 
@@ -2163,7 +2163,7 @@ const fable = {
   },
   turn: (p) => (p.over ? null : p.seat),
 
-  /** Raise a unit, build, move a unit, end the turn, or concede. */
+
   moves(p) {
     const { near } = boardOf(p), s = p.seat, out = mayConcede(p) ? [{ do: "end" }, { do: "concede" }] : [{ do: "end" }], roads = p.boats && !p.gale ? seaRoads(boardOf(p), p.water, ROADS) : null;
     const guard = new Map(), guarded = (c) => { if (!guard.has(c)) guard.set(c, defence(p, c)); return guard.get(c); };
@@ -2190,19 +2190,19 @@ const fable = {
         if (p.owner[from] !== s || !rank || p.moved[from]) continue;
         const home = new Set(joined(near, from, (m) => p.owner[m] === s));
         for (const c of roads[from]) {
-          if (home.has(c) || (p.owner[c] !== s && [...home].some((h) => near[h].includes(c)))) continue; // reached on foot
+          if (home.has(c) || (p.owner[c] !== s && [...home].some((h) => near[h].includes(c)))) continue;
           if (p.owner[c] !== s ? beats(p, rank, guarded(c)) : !p.hall[c] && !p.fort[c] && !p.farm[c] && (!p.unit[c] || p.unit[c] + rank <= topOf(p))) out.push({ do: "move", from, to: c, sea: true });
         }
       }
     }
-    if (p.boats) { // a landing party on one hex may still step inland
+    if (p.boats) {
       for (let from = 0; from < p.owner.length; from++) {
         const rank = p.unit[from];
         if (p.owner[from] !== s || !rank || p.moved[from] || near[from].some((m) => p.owner[m] === s)) continue;
         for (const c of near[from]) if (!p.water[c] && p.owner[c] !== s && beats(p, rank, guarded(c))) out.push({ do: "move", from, to: c });
       }
     }
-    // the truce of the first round: land may be bought or walked into, but none taken from a rival yet
+
     if (p.rule.opening === "truce" && p.round === 1) return out.filter((m) => m.to === undefined || p.owner[m.to] === s || p.owner[m.to] === NONE);
     return out;
   },
@@ -2219,33 +2219,33 @@ $x.NONE = NONE; $x.WOOD = WOOD; $x.CAIRN = CAIRN; $x.FORT_GUARD = FORT_GUARD; $x
 return $x; })({});
 $m[11] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of fable rules version 10 from ea56374 (src/games/fable/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for Shanty of the Shores. One action at a time: try each on a copy and keep the best, or stop.
-// It also looks a few steps ahead for one strike: raise scouts onto a unit, or join two where steps at home are free, then take.
-// Tiers: random, easy (noisy), normal, and hard, which reads its rivals too (keen). Gentle is the lesson's and the voyage's first rival.
+
+
+
+
 const { NONE, WOOD, act, beats, boardOf, cellsOf, defence, fable, goalOf, groupsOf, landOf, raiseOf, territories, topOf, upkeepOf } = $m[6];
 
 const TIERS = ["random", "easy", "normal", "hard"];
 
-/** The bots' plain rule for giving up: one rival holds at least half the island and at least three times their land. */
+
 function hopeless(p, seat) {
   const mine = cellsOf(p, seat), land = landOf(p);
   for (let s = 0; s < p.seats; s++) if (s !== seat && 2 * cellsOf(p, s) >= land && cellsOf(p, s) >= 3 * mine) return true;
   return false;
 }
 
-/** How good a position is for one seat, in whole numbers. */
+
 function value(p, seat) {
   const { near } = boardOf(p), mine = cellsOf(p, seat), last = p.rule.goal === "last";
   let best = 0, least = 0, v = 0;
   for (let s = 0; s < p.seats; s++) if (s !== seat) { const c = cellsOf(p, s); best = Math.max(best, c); if (c && (!least || c < least)) least = c; }
   if (mine >= goalOf(p)) v += 50000;
-  v += 100 * (mine - (last ? least : best)) + 50 * mine; // racing to a goal, watch the leader; playing to the last, finish off the weakest
+  v += 100 * (mine - (last ? least : best)) + 50 * mine;
   for (const g of groupsOf(p, seat)) if (g.length < 2) v -= 60;
   for (const t of territories(p, seat)) {
     const ranks = t.cells.reduce((n, c) => n + p.unit[c], 0), deep = t.purse + 2 * t.net;
     v += 2 * (p.classic ? Math.min(t.purse, 60) : t.purse) + 25 * ranks + (p.classic ? 14 * Math.min(6, t.net) : 0);
-    if (t.net < 0 && deep < 0) v -= 200 + 100 * ranks; // it would starve within two turns
+    if (t.net < 0 && deep < 0) v -= 200 + 100 * ranks;
     if (t.net < 0 && p.classic) v += 10 * t.net;
     for (const c of t.cells) {
       if (p.tree[c] === WOOD) v -= 45;
@@ -2257,12 +2257,12 @@ function value(p, seat) {
   return v;
 }
 
-/**
- * The hard bot's reading: the same count, and it also weighs its rivals. Their units, their purses and what they earn
- * count against it, except in a territory that cannot pay next turn: cut one off from its village and its units are as
- * good as gone, which is how this bot comes to look for the cut. (Weighing its own open borders as well made it timid
- * and weaker on larger islands, so it does not: measured over 150 to 420 games an island.)
- */
+
+
+
+
+
+
 function keen(p, seat) {
   let v = value(p, seat);
   for (let s = 0; s < p.seats; s++) {
@@ -2275,10 +2275,10 @@ function keen(p, seat) {
   return v;
 }
 
-/** A step inside your own land that leaves the unit ready: free where the rules say so. */
+
 const free = (p, m) => m.do === "move" && !m.sea && p.rule.walk === "free" && p.owner[m.to] === p.seat && !p.tree[m.to];
 
-/** The moves worth a look: takes, clearing, joining, guarding a border, building beside one. */
+
 function sensible(p, all) {
   const { near } = boardOf(p), me = p.seat, border = (c) => near[c].some((m) => p.owner[m] !== me && !p.water[m]), rich = new Map();
   for (const t of territories(p, me)) for (const c of t.cells) rich.set(c, t);
@@ -2288,20 +2288,20 @@ function sensible(p, all) {
     if (p.owner[m.to] !== me) return true;
     if (m.do === "farm") return !border(m.to);
     if (m.do === "fort") return border(m.to) && defence(p, m.to) < 2;
-    if (p.unit[m.to]) { // joining: only when it can be paid for and there is something it would then beat
+    if (p.unit[m.to]) {
       const t = rich.get(m.to), now = p.unit[m.to] + (m.do === "raise" ? 1 : p.unit[m.from]), more = upkeepOf(p, now) - upkeepOf(p, p.unit[m.to]) - (m.do === "raise" ? 0 : upkeepOf(p, p.unit[m.from]));
       return now <= topOf(p) && t && t.net - more >= -4 && t.cells.some((c) => near[c].some((x) => p.owner[x] !== me && !p.water[x] && defence(p, x) === now - 1));
     }
     if (p.tree[m.to]) return true;
-    if (m.do === "move" && strong.has(m.from)) return false; // it has better to do
+    if (m.do === "move" && strong.has(m.from)) return false;
     return border(m.to) && defence(p, m.to) < 1;
   });
 }
 
-/**
- * Strikes a single action cannot make: build a unit up (raise scouts onto it, or, where steps at home are free, join two),
- * then take a hex nothing ready could. One cheapest way for each target and territory; each is a list of moves.
- */
+
+
+
+
 function plans(p) {
   const { near } = boardOf(p), me = p.seat, price = raiseOf(p), top = topOf(p), out = [], walk = p.rule.walk === "free";
   for (const t of territories(p, me)) {
@@ -2312,7 +2312,7 @@ function plans(p) {
       const g = defence(p, c);
       let need = 1;
       while (need <= top && !beats(p, need, g)) need++;
-      if (need > top || need === 1 || best >= need) continue; // out of reach, or a single move does it
+      if (need > top || need === 1 || best >= need) continue;
       let way = null;
       const consider = (steps, at, raises) => {
         const list = [...steps, ...Array.from({ length: raises }, () => ({ do: "raise", hall: t.hall, to: at })), { do: "move", from: at, to: c }];
@@ -2329,26 +2329,26 @@ function plans(p) {
   return out;
 }
 
-/**
- * The lesson's bot ("gentle", not offered at the table): it plays as easy, but takes no rival land before round 3 and then
- * at most one hex a turn (a unit that took or cleared this turn is marked as moved), so a newcomer has time to learn.
- */
+
+
+
+
 const calm = (p) => p.round < 3 || p.unit.some((r, c) => r && p.moved[c] && p.owner[c] === p.seat);
 const mild = (p, all) => (calm(p) ? all.filter((m) => m.to === undefined || p.owner[m.to] === p.seat || p.owner[m.to] === NONE) : all);
 
-/** Choose one action a little at a time. `dice` breaks ties and drives random. */
+
 function* thinking(p, dice, tier = "normal") {
   if (tier === "random") return dice.pick(fable.moves(p).filter((m) => m.do !== "concede"));
   const me = p.seat, gentle = tier === "gentle", noise = tier === "easy" || gentle ? 420 : tier === "hard" ? 6 : 20, all = gentle ? mild(p, fable.moves(p)) : fable.moves(p), read = tier === "hard" ? keen : value, base = read(p, me) + 5;
   if (all.some((m) => m.do === "concede") && hopeless(p, me)) return { do: "concede" };
   let best = { do: "end" }, score = base, n = 0;
-  for (const m of p.classic ? sensible(p, all) : all.filter((x) => x.to !== undefined)) { // a small island can be read in full
-    const raw = read(act(p, m).position, me), v = free(p, m) ? (raw > base ? raw : -Infinity) : raw + dice.below(noise); // a free step must gain, or a bot could walk all day
+  for (const m of p.classic ? sensible(p, all) : all.filter((x) => x.to !== undefined)) {
+    const raw = read(act(p, m).position, me), v = free(p, m) ? (raw > base ? raw : -Infinity) : raw + dice.below(noise);
     if (v > score) { score = v; best = m; }
     if (++n % 4 === 0) yield;
   }
   if (p.classic && !(gentle && calm(p))) {
-    for (const list of plans(p)) { // the first step now; the rest come on the next looks
+    for (const list of plans(p)) {
       const v = read(list.reduce((q, m) => act(q, m).position, p), me) + dice.below(noise);
       if (v > score) { score = v; best = list[0]; }
       if (++n % 4 === 0) yield;
@@ -2366,33 +2366,33 @@ $x.TIERS = TIERS; $x.hopeless = hopeless; $x.value = value; $x.keen = keen; $x.t
 return $x; })({});
 $m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of fable rules version 9 from 42e7ea0 (src/games/fable/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for The Island Fable. One action at a time: try each on a copy and keep the best, or stop.
-// It also looks a few steps ahead for one strike: raise scouts onto a unit, or join two where steps at home are free, then take.
-// Tiers: random, easy (noisy), normal, and hard, which reads its rivals too (keen). Gentle is the lesson's and the voyage's first rival.
+
+
+
+
 const { NONE, WOOD, act, beats, boardOf, cellsOf, defence, fable, goalOf, groupsOf, landOf, raiseOf, territories, topOf, upkeepOf } = $m[9];
 
 const TIERS = ["random", "easy", "normal", "hard"];
 
-/** The bots' plain rule for giving up: one rival holds at least half the island and at least three times their land. */
+
 function hopeless(p, seat) {
   const mine = cellsOf(p, seat), land = landOf(p);
   for (let s = 0; s < p.seats; s++) if (s !== seat && 2 * cellsOf(p, s) >= land && cellsOf(p, s) >= 3 * mine) return true;
   return false;
 }
 
-/** How good a position is for one seat, in whole numbers. */
+
 function value(p, seat) {
   const { near } = boardOf(p), mine = cellsOf(p, seat), last = p.rule.goal === "last";
   let best = 0, least = 0, v = 0;
   for (let s = 0; s < p.seats; s++) if (s !== seat) { const c = cellsOf(p, s); best = Math.max(best, c); if (c && (!least || c < least)) least = c; }
   if (mine >= goalOf(p)) v += 50000;
-  v += 100 * (mine - (last ? least : best)) + 50 * mine; // racing to a goal, watch the leader; playing to the last, finish off the weakest
+  v += 100 * (mine - (last ? least : best)) + 50 * mine;
   for (const g of groupsOf(p, seat)) if (g.length < 2) v -= 60;
   for (const t of territories(p, seat)) {
     const ranks = t.cells.reduce((n, c) => n + p.unit[c], 0), deep = t.purse + 2 * t.net;
     v += 2 * (p.classic ? Math.min(t.purse, 60) : t.purse) + 25 * ranks + (p.classic ? 14 * Math.min(6, t.net) : 0);
-    if (t.net < 0 && deep < 0) v -= 200 + 100 * ranks; // it would starve within two turns
+    if (t.net < 0 && deep < 0) v -= 200 + 100 * ranks;
     if (t.net < 0 && p.classic) v += 10 * t.net;
     for (const c of t.cells) {
       if (p.tree[c] === WOOD) v -= 45;
@@ -2404,12 +2404,12 @@ function value(p, seat) {
   return v;
 }
 
-/**
- * The hard bot's reading: the same count, and it also weighs its rivals. Their units, their purses and what they earn
- * count against it, except in a territory that cannot pay next turn: cut one off from its village and its units are as
- * good as gone, which is how this bot comes to look for the cut. (Weighing its own open borders as well made it timid
- * and weaker on larger islands, so it does not: measured over 150 to 420 games an island.)
- */
+
+
+
+
+
+
 function keen(p, seat) {
   let v = value(p, seat);
   for (let s = 0; s < p.seats; s++) {
@@ -2422,10 +2422,10 @@ function keen(p, seat) {
   return v;
 }
 
-/** A step inside your own land that leaves the unit ready: free where the rules say so. */
+
 const free = (p, m) => m.do === "move" && !m.sea && p.rule.walk === "free" && p.owner[m.to] === p.seat && !p.tree[m.to];
 
-/** The moves worth a look: takes, clearing, joining, guarding a border, building beside one. */
+
 function sensible(p, all) {
   const { near } = boardOf(p), me = p.seat, border = (c) => near[c].some((m) => p.owner[m] !== me && !p.water[m]), rich = new Map();
   for (const t of territories(p, me)) for (const c of t.cells) rich.set(c, t);
@@ -2435,20 +2435,20 @@ function sensible(p, all) {
     if (p.owner[m.to] !== me) return true;
     if (m.do === "farm") return !border(m.to);
     if (m.do === "fort") return border(m.to) && defence(p, m.to) < 2;
-    if (p.unit[m.to]) { // joining: only when it can be paid for and there is something it would then beat
+    if (p.unit[m.to]) {
       const t = rich.get(m.to), now = p.unit[m.to] + (m.do === "raise" ? 1 : p.unit[m.from]), more = upkeepOf(p, now) - upkeepOf(p, p.unit[m.to]) - (m.do === "raise" ? 0 : upkeepOf(p, p.unit[m.from]));
       return now <= topOf(p) && t && t.net - more >= -4 && t.cells.some((c) => near[c].some((x) => p.owner[x] !== me && !p.water[x] && defence(p, x) === now - 1));
     }
     if (p.tree[m.to]) return true;
-    if (m.do === "move" && strong.has(m.from)) return false; // it has better to do
+    if (m.do === "move" && strong.has(m.from)) return false;
     return border(m.to) && defence(p, m.to) < 1;
   });
 }
 
-/**
- * Strikes a single action cannot make: build a unit up (raise scouts onto it, or, where steps at home are free, join two),
- * then take a hex nothing ready could. One cheapest way for each target and territory; each is a list of moves.
- */
+
+
+
+
 function plans(p) {
   const { near } = boardOf(p), me = p.seat, price = raiseOf(p), top = topOf(p), out = [], walk = p.rule.walk === "free";
   for (const t of territories(p, me)) {
@@ -2459,7 +2459,7 @@ function plans(p) {
       const g = defence(p, c);
       let need = 1;
       while (need <= top && !beats(p, need, g)) need++;
-      if (need > top || need === 1 || best >= need) continue; // out of reach, or a single move does it
+      if (need > top || need === 1 || best >= need) continue;
       let way = null;
       const consider = (steps, at, raises) => {
         const list = [...steps, ...Array.from({ length: raises }, () => ({ do: "raise", hall: t.hall, to: at })), { do: "move", from: at, to: c }];
@@ -2476,26 +2476,26 @@ function plans(p) {
   return out;
 }
 
-/**
- * The lesson's bot ("gentle", not offered at the table): it plays as easy, but takes no rival land before round 3 and then
- * at most one hex a turn (a unit that took or cleared this turn is marked as moved), so a newcomer has time to learn.
- */
+
+
+
+
 const calm = (p) => p.round < 3 || p.unit.some((r, c) => r && p.moved[c] && p.owner[c] === p.seat);
 const mild = (p, all) => (calm(p) ? all.filter((m) => m.to === undefined || p.owner[m.to] === p.seat || p.owner[m.to] === NONE) : all);
 
-/** Choose one action a little at a time. `dice` breaks ties and drives random. */
+
 function* thinking(p, dice, tier = "normal") {
   if (tier === "random") return dice.pick(fable.moves(p).filter((m) => m.do !== "concede"));
   const me = p.seat, gentle = tier === "gentle", noise = tier === "easy" || gentle ? 420 : tier === "hard" ? 6 : 20, all = gentle ? mild(p, fable.moves(p)) : fable.moves(p), read = tier === "hard" ? keen : value, base = read(p, me) + 5;
   if (all.some((m) => m.do === "concede") && hopeless(p, me)) return { do: "concede" };
   let best = { do: "end" }, score = base, n = 0;
-  for (const m of p.classic ? sensible(p, all) : all.filter((x) => x.to !== undefined)) { // a small island can be read in full
-    const raw = read(act(p, m).position, me), v = free(p, m) ? (raw > base ? raw : -Infinity) : raw + dice.below(noise); // a free step must gain, or a bot could walk all day
+  for (const m of p.classic ? sensible(p, all) : all.filter((x) => x.to !== undefined)) {
+    const raw = read(act(p, m).position, me), v = free(p, m) ? (raw > base ? raw : -Infinity) : raw + dice.below(noise);
     if (v > score) { score = v; best = m; }
     if (++n % 4 === 0) yield;
   }
   if (p.classic && !(gentle && calm(p))) {
-    for (const list of plans(p)) { // the first step now; the rest come on the next looks
+    for (const list of plans(p)) {
       const v = read(list.reduce((q, m) => act(q, m).position, p), me) + dice.below(noise);
       if (v > score) { score = v; best = list[0]; }
       if (++n % 4 === 0) yield;
@@ -2513,33 +2513,33 @@ $x.TIERS = TIERS; $x.hopeless = hopeless; $x.value = value; $x.keen = keen; $x.t
 return $x; })({});
 $m[13] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of fable rules version 8 from v0.10.13 (src/games/fable/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for The Island Fable. One action at a time: try each on a copy and keep the best, or stop.
-// It also looks a few steps ahead for one strike: raise scouts onto a unit, or join two where steps at home are free, then take.
-// Tiers: random, easy (noisy), normal, and hard, which reads its rivals too (keen). Gentle is the lesson's and the voyage's first rival.
+
+
+
+
 const { NONE, WOOD, act, beats, boardOf, cellsOf, defence, fable, goalOf, groupsOf, landOf, raiseOf, territories, topOf, upkeepOf } = $m[10];
 
 const TIERS = ["random", "easy", "normal", "hard"];
 
-/** The bots' plain rule for giving up: one rival holds at least half the island and at least three times their land. */
+
 function hopeless(p, seat) {
   const mine = cellsOf(p, seat), land = landOf(p);
   for (let s = 0; s < p.seats; s++) if (s !== seat && 2 * cellsOf(p, s) >= land && cellsOf(p, s) >= 3 * mine) return true;
   return false;
 }
 
-/** How good a position is for one seat, in whole numbers. */
+
 function value(p, seat) {
   const { near } = boardOf(p), mine = cellsOf(p, seat), last = p.rule.goal === "last";
   let best = 0, least = 0, v = 0;
   for (let s = 0; s < p.seats; s++) if (s !== seat) { const c = cellsOf(p, s); best = Math.max(best, c); if (c && (!least || c < least)) least = c; }
   if (mine >= goalOf(p)) v += 50000;
-  v += 100 * (mine - (last ? least : best)) + 50 * mine; // racing to a goal, watch the leader; playing to the last, finish off the weakest
+  v += 100 * (mine - (last ? least : best)) + 50 * mine;
   for (const g of groupsOf(p, seat)) if (g.length < 2) v -= 60;
   for (const t of territories(p, seat)) {
     const ranks = t.cells.reduce((n, c) => n + p.unit[c], 0), deep = t.purse + 2 * t.net;
     v += 2 * (p.classic ? Math.min(t.purse, 60) : t.purse) + 25 * ranks + (p.classic ? 14 * Math.min(6, t.net) : 0);
-    if (t.net < 0 && deep < 0) v -= 200 + 100 * ranks; // it would starve within two turns
+    if (t.net < 0 && deep < 0) v -= 200 + 100 * ranks;
     if (t.net < 0 && p.classic) v += 10 * t.net;
     for (const c of t.cells) {
       if (p.tree[c] === WOOD) v -= 45;
@@ -2551,12 +2551,12 @@ function value(p, seat) {
   return v;
 }
 
-/**
- * The hard bot's reading: the same count, and it also weighs its rivals. Their units, their purses and what they earn
- * count against it, except in a territory that cannot pay next turn: cut one off from its village and its units are as
- * good as gone, which is how this bot comes to look for the cut. (Weighing its own open borders as well made it timid
- * and weaker on larger islands, so it does not: measured over 150 to 420 games an island.)
- */
+
+
+
+
+
+
 function keen(p, seat) {
   let v = value(p, seat);
   for (let s = 0; s < p.seats; s++) {
@@ -2569,10 +2569,10 @@ function keen(p, seat) {
   return v;
 }
 
-/** A step inside your own land that leaves the unit ready: free where the rules say so. */
+
 const free = (p, m) => m.do === "move" && !m.sea && p.rule.walk === "free" && p.owner[m.to] === p.seat && !p.tree[m.to];
 
-/** The moves worth a look: takes, clearing, joining, guarding a border, building beside one. */
+
 function sensible(p, all) {
   const { near } = boardOf(p), me = p.seat, border = (c) => near[c].some((m) => p.owner[m] !== me && !p.water[m]), rich = new Map();
   for (const t of territories(p, me)) for (const c of t.cells) rich.set(c, t);
@@ -2582,20 +2582,20 @@ function sensible(p, all) {
     if (p.owner[m.to] !== me) return true;
     if (m.do === "farm") return !border(m.to);
     if (m.do === "fort") return border(m.to) && defence(p, m.to) < 2;
-    if (p.unit[m.to]) { // joining: only when it can be paid for and there is something it would then beat
+    if (p.unit[m.to]) {
       const t = rich.get(m.to), now = p.unit[m.to] + (m.do === "raise" ? 1 : p.unit[m.from]), more = upkeepOf(p, now) - upkeepOf(p, p.unit[m.to]) - (m.do === "raise" ? 0 : upkeepOf(p, p.unit[m.from]));
       return now <= topOf(p) && t && t.net - more >= -4 && t.cells.some((c) => near[c].some((x) => p.owner[x] !== me && !p.water[x] && defence(p, x) === now - 1));
     }
     if (p.tree[m.to]) return true;
-    if (m.do === "move" && strong.has(m.from)) return false; // it has better to do
+    if (m.do === "move" && strong.has(m.from)) return false;
     return border(m.to) && defence(p, m.to) < 1;
   });
 }
 
-/**
- * Strikes a single action cannot make: build a unit up (raise scouts onto it, or, where steps at home are free, join two),
- * then take a hex nothing ready could. One cheapest way for each target and territory; each is a list of moves.
- */
+
+
+
+
 function plans(p) {
   const { near } = boardOf(p), me = p.seat, price = raiseOf(p), top = topOf(p), out = [], walk = p.rule.walk === "free";
   for (const t of territories(p, me)) {
@@ -2606,7 +2606,7 @@ function plans(p) {
       const g = defence(p, c);
       let need = 1;
       while (need <= top && !beats(p, need, g)) need++;
-      if (need > top || need === 1 || best >= need) continue; // out of reach, or a single move does it
+      if (need > top || need === 1 || best >= need) continue;
       let way = null;
       const consider = (steps, at, raises) => {
         const list = [...steps, ...Array.from({ length: raises }, () => ({ do: "raise", hall: t.hall, to: at })), { do: "move", from: at, to: c }];
@@ -2623,26 +2623,26 @@ function plans(p) {
   return out;
 }
 
-/**
- * The lesson's bot ("gentle", not offered at the table): it plays as easy, but takes no rival land before round 3 and then
- * at most one hex a turn (a unit that took or cleared this turn is marked as moved), so a newcomer has time to learn.
- */
+
+
+
+
 const calm = (p) => p.round < 3 || p.unit.some((r, c) => r && p.moved[c] && p.owner[c] === p.seat);
 const mild = (p, all) => (calm(p) ? all.filter((m) => m.to === undefined || p.owner[m.to] === p.seat || p.owner[m.to] === NONE) : all);
 
-/** Choose one action a little at a time. `dice` breaks ties and drives random. */
+
 function* thinking(p, dice, tier = "normal") {
   if (tier === "random") return dice.pick(fable.moves(p).filter((m) => m.do !== "concede"));
   const me = p.seat, gentle = tier === "gentle", noise = tier === "easy" || gentle ? 420 : tier === "hard" ? 6 : 20, all = gentle ? mild(p, fable.moves(p)) : fable.moves(p), read = tier === "hard" ? keen : value, base = read(p, me) + 5;
   if (all.some((m) => m.do === "concede") && hopeless(p, me)) return { do: "concede" };
   let best = { do: "end" }, score = base, n = 0;
-  for (const m of p.classic ? sensible(p, all) : all.filter((x) => x.to !== undefined)) { // a small island can be read in full
-    const raw = read(act(p, m).position, me), v = free(p, m) ? (raw > base ? raw : -Infinity) : raw + dice.below(noise); // a free step must gain, or a bot could walk all day
+  for (const m of p.classic ? sensible(p, all) : all.filter((x) => x.to !== undefined)) {
+    const raw = read(act(p, m).position, me), v = free(p, m) ? (raw > base ? raw : -Infinity) : raw + dice.below(noise);
     if (v > score) { score = v; best = m; }
     if (++n % 4 === 0) yield;
   }
   if (p.classic && !(gentle && calm(p))) {
-    for (const list of plans(p)) { // the first step now; the rest come on the next looks
+    for (const list of plans(p)) {
       const v = read(list.reduce((q, m) => act(q, m).position, p), me) + dice.below(noise);
       if (v > score) { score = v; best = list[0]; }
       if (++n % 4 === 0) yield;
@@ -6868,7 +6868,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "4df6f5b0";
+const BUILD = "3c692309";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
