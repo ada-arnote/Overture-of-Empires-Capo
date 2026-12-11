@@ -443,3 +443,12 @@ test("orchards and keepers: a keeper only for a chapel or orchard, called home t
   assert.ok(!tile.allows(p0, { ...tile.moves(p0)[0], back: true }), "no keeper out to call home");
   replays(m, [tile]);
 });
+
+test("the original mix is the base game's 72 tiles, kind by kind (ruling 198)", async () => {
+  const { MIXES } = await import("../src/games/tile/tiles.js");
+  const want = [4, 2, 8, 9, 4, 1, 5, 4, 3, 3, 0, 3, 2, 3, 2, 3, 2, 1, 2, 3, 1, 1, 2, 1, 3];
+  assert.deepEqual(MIXES.original.counts.slice(0, want.length), want);
+  assert.ok(MIXES.original.counts.slice(want.length).every((n) => n === 0), "no river or orchard tiles in the base box");
+  assert.equal(MIXES.original.size, 72);
+  assert.equal(KINDS[MIXES.original.start].name, "Town edge and road");
+});

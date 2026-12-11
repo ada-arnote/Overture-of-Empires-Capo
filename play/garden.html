@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eOh/TUKd7xiOQrzqtb5oCihvOqKuic3E5loO+zoOfT8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YpLYmC4GRWEE9X7dCHpqULoyLtIUZuAV6309u67LWEY='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Floral Harmony (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1089,6 +1089,427 @@ $m[6] = (($x) => {
 
 
 
+
+
+
+const { hexBoard } = $m[7];
+
+const NONE = -1, STONE = 2, KINDS = 5, EACH = 3, POND = 1, WIN = 1000000;
+
+const REACH = [2, 3, 4, 2, 3];
+
+const PLANTS = ["Reed", "Fern", "Sedge", "Thistle", "Clover"];
+
+const linking = (a, b) => (a - b + KINDS) % KINDS === 1 || (b - a + KINDS) % KINDS === 1;
+
+const overgrows = (a, b) => (b - a + KINDS) % KINDS === 2;
+
+const SWITCHES = {
+  size: { values: [4, 5], normal: 5 },
+  sowing: { values: ["beds", "rim"], normal: "beds" },
+  reach: { values: [2, 3, 4, "kind"], normal: 3 },
+  span: { values: [3, 4, 5, 10], normal: 10 },
+  bonus: { values: [true, "any", false], normal: true },
+  overgrow: { values: ["pouch", "removed", "off"], normal: "pouch" },
+  limit: { values: [16, 24, 32, 40, 60], normal: 40 },
+  score: { values: ["links", "points"], normal: "links" },
+  swap: { values: [true, false], normal: true },
+  called: { values: [true, false], normal: true },
+  first: { values: [0, 1, 2], normal: 1 },
+  tie: { values: ["shared", "second"], normal: "second" },
+  hedge: { values: [false, true], normal: false },
+  opening: { values: ["any", "home"], normal: "any" },
+  pieces: { values: [false, true], normal: false },
+  entry: { values: ["beds", "gates"], normal: "beds" },
+  facing: { values: [false, true], normal: false },
+  end: { values: ["limit", "reserve"], normal: "limit" },
+  ring: { values: [true, false], normal: true },
+};
+const normal = () => Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal]));
+const SETS = {
+  classic: (o) => ({ ...normal(), swap: false, opening: "home", reach: "kind", pieces: !!o.pieces, tie: "shared" }),
+  ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points", bonus: "any", hedge: true, first: 0, tie: "shared" }),
+};
+
+
+const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+const beds = new Map();
+
+function bedOf(radius) {
+  if (beds.has(radius)) return beds.get(radius);
+  const b = hexBoard(radius), at = new Map(b.cells.map(([q, r], i) => [`${q},${r}`, i]));
+  const ring = b.cells.map(([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)));
+  const step = b.cells.map(([q, r]) => DIRS.map(([a, c]) => at.get(`${q + a},${r + c}`) ?? NONE));
+  const pond = ring.map((d) => d <= POND), rim = ring.map((d) => d === radius);
+  const turn = b.cells.map(([q, r]) => at.get(`${-r},${q + r}`));
+
+  const home = [0, 1].map((s) => {
+    const mine = b.cells.map(() => false);
+    b.corners.forEach((c, k) => { if (k % 2 === s) for (const x of [c, ...b.near[c].filter((m) => rim[m])]) mine[x] = true; });
+    return mine;
+  });
+
+  const sector = b.cells.map(([q, r]) => {
+    for (let k = 0; k < 6; k++) {
+      const [x1, y1] = DIRS[k], [x2, y2] = DIRS[(k + 1) % 6], a = q * y2 - r * x2, c = x1 * r - y1 * q;
+      if (a >= 1 && c >= 0) return k;
+    }
+    return NONE;
+  });
+
+  const segs = [], segOf = [0, 1, 2].map(() => b.cells.map(() => NONE));
+  for (let d = 0; d < 3; d++) for (let c = 0; c < b.size; c++) {
+    if (pond[c] || segOf[d][c] !== NONE) continue;
+    let s = c;
+    for (let x = step[s][d + 3]; x !== NONE && !pond[x]; x = step[s][d + 3]) s = x;
+    const line = [];
+    for (let x = s; x !== NONE && !pond[x]; x = step[x][d]) { segOf[d][x] = segs.length; line.push(x); }
+    segs.push({ d, cells: line });
+  }
+
+  const gate = [0, 1].map((s) => { const mine = b.cells.map(() => false); b.corners.forEach((c, k) => { if (k % 2 === s) mine[c] = true; }); return mine; });
+  const made = Object.freeze({ radius, size: b.size, cells: b.cells, near: b.near, corners: b.corners, ring, step, pond, rim, turn, home, gate, sector, segs, segOf });
+  beds.set(radius, made);
+  return made;
+}
+const boardOf = (p) => bedOf(p.rule.size);
+
+const entryOf = (p, seat) => { const g = boardOf(p); return p.rule.entry === "gates" ? g.gate[seat] : p.rule.sowing === "rim" ? g.rim : g.home[seat]; };
+const nameOf = (p, i) => { const [q, r] = boardOf(p).cells[i], R = p.rule.size; return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
+
+
+
+function linksOn(p, seat, seg, out) {
+  const cells = seg.cells, span = p.rule.span;
+  let last = NONE, at = 0;
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i];
+    if (p.owner[c] === NONE) continue;
+    if (last !== NONE && p.owner[c] === seat && p.owner[last] === seat && i - at <= span && linking(p.kind[c], p.kind[last])) out.push([last, c, seg.d]);
+    last = c; at = i;
+  }
+  return out;
+}
+
+function linksOf(p, seat) {
+  const out = [];
+  for (const seg of boardOf(p).segs) linksOn(p, seat, seg, out);
+  return out;
+}
+
+
+
+
+function crosses(g, a, b) {
+  const [qa, ra] = g.cells[a], [qb, rb] = g.cells[b];
+  if ((ra <= 0) === (rb <= 0)) return 0;
+  const x1 = 4 * qa, y1 = 4 * ra, x2 = 4 * qb, y2 = 4 * rb, d = y2 - y1, n = x1 * d + (x2 - x1) * (1 - y1) - 2 * d;
+  return n * d > 0 ? 1 : 0;
+}
+
+function ringOf(p, seat, links = linksOf(p, seat)) {
+  const g = boardOf(p), near = new Map();
+  for (const [a, b] of links) {
+    const w = crosses(g, a, b);
+    if (!near.has(a)) near.set(a, []);
+    if (!near.has(b)) near.set(b, []);
+    near.get(a).push([b, w]);
+    near.get(b).push([a, w]);
+  }
+  const side = new Map(), up = new Map();
+  const path = (c) => { const out = []; for (let x = c; x !== undefined; x = up.get(x)) out.push(x); return out; };
+  for (const start of [...near.keys()].sort((x, y) => x - y)) {
+    if (side.has(start)) continue;
+    side.set(start, 0);
+    const list = [start];
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      for (const [x, w] of near.get(c)) {
+        if (!side.has(x)) { side.set(x, side.get(c) ^ w); up.set(x, c); list.push(x); continue; }
+        if ((side.get(c) ^ side.get(x) ^ w) === 0) continue;
+
+        const pc = path(c), px = path(x), seen = new Set(pc);
+        const meet = px.find((y) => seen.has(y));
+        return [...pc.slice(0, pc.indexOf(meet) + 1), ...px.slice(0, px.indexOf(meet)).reverse()];
+      }
+    }
+  }
+  return null;
+}
+
+function meterOf(p, seat, links = linksOf(p, seat)) {
+  const g = boardOf(p), root = new Map(), find = (c) => { while (root.get(c) !== c) c = root.get(c); return c; };
+  for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === seat) root.set(c, c);
+  for (const [a, b] of links) root.set(find(a), find(b));
+  const parts = new Map(), add = (c, k) => { const r = find(c); parts.set(r, (parts.get(r) || 0) | (1 << k)); };
+  for (const [a, b, d] of links) for (let x = a; ; x = g.step[x][d]) { add(a, g.sector[x]); if (x === b) break; }
+  for (const c of root.keys()) add(c, g.sector[c]);
+  let best = 0, mask = 0;
+  for (const m of parts.values()) { let n = 0; for (let k = 0; k < 6; k++) if (m & (1 << k)) n++; if (n > best) { best = n; mask = m; } }
+  return { links: links.length, parts: best, mask };
+}
+const plantsOf = (p, seat) => p.owner.reduce((n, o) => n + (o === seat ? 1 : 0), 0);
+const pouchOf = (p, seat) => p.pouch[seat].reduce((n, k) => n + k, 0);
+
+const scoreOf = (p, seat) => linksOf(p, seat).length + (p.rule.score === "points" ? 2 * p.took[seat] : 0) + (seat === 0 ? p.rule.first ?? 0 : 0);
+
+
+
+function sowable(p, seat, hedged = hedgesOf(p, 1 - seat)) {
+  const g = boardOf(p), out = [], open = p.rule.opening === "any" && p.done === 0, ok = entryOf(p, seat);
+  for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === NONE && !g.pond[c] && !hedged[c] && (open || ok[c])) out.push(c);
+  return out;
+}
+
+function stoneCells(p, seat, hedged = hedgesOf(p, 1 - seat)) {
+  const g = boardOf(p), out = [];
+  for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === NONE && !g.pond[c] && !hedged[c]) out.push(c);
+  return out;
+}
+
+function hedgesOf(p, seat) {
+  const g = boardOf(p), out = new Uint8Array(p.owner.length);
+  if (!p.rule.hedge) return out;
+  for (const [a, b, d] of linksOf(p, seat)) for (let x = g.step[a][d]; x !== b; x = g.step[x][d]) out[x] = 1;
+  return out;
+}
+
+function shiftsFrom(p, c, hedged = hedgesOf(p, 1 - p.owner[c])) {
+  const g = boardOf(p), out = [], seat = p.owner[c], reach = p.rule.reach === "kind" ? REACH[p.kind[c]] : p.rule.reach;
+  for (let d = 0; d < 6; d++) {
+    let x = c;
+    for (let n = 0; n < reach; n++) {
+      x = g.step[x][d];
+      if (x === NONE || g.pond[x] || hedged[x]) break;
+      if (p.owner[x] === NONE) { out.push(x); continue; }
+
+      if (p.owner[x] !== seat && p.owner[x] !== STONE && p.stake[p.owner[x]] !== x && p.rule.overgrow !== "off" && overgrows(p.kind[c], p.kind[x])) out.push(x);
+      break;
+    }
+  }
+  return out;
+}
+
+
+
+
+
+function faces(p, m) {
+  if (m.do === "shift" && p.owner[m.to] !== NONE) return false;
+  const g = boardOf(p), mine = m.do === "sow" ? m.kind : p.kind[m.from];
+  const look = (c) => (c === m.to ? mine : c === m.from ? -1 : p.owner[c] === NONE ? -1 : p.owner[c] === STONE ? -2 : p.kind[c]);
+  const first = (c, d) => { for (let x = g.step[c][d]; x !== NONE && !g.pond[x]; x = g.step[x][d]) { const k = look(x); if (k !== -1) return k; } return -2; };
+  const opposed = (a, b) => a >= 0 && b >= 0 && (overgrows(a, b) || overgrows(b, a));
+  for (let d = 0; d < 6; d++) if (opposed(mine, first(m.to, d))) return true;
+  if (m.do === "shift") for (let d = 0; d < 3; d++) if (opposed(first(m.from, d), first(m.from, d + 3))) return true;
+  return false;
+}
+
+function movesFor(p, seat, { sow = true, shift = true, piece = false } = {}) {
+  const out = [], hedged = hedgesOf(p, 1 - seat), bar = p.rule.facing;
+  if (sow) {
+    const cells = sowable(p, seat, hedged);
+    for (let k = 0; k < KINDS; k++) if (p.pouch[seat][k] > 0) for (const to of cells) { const m = { do: "sow", kind: k, to }; if (!bar || !faces(p, m)) out.push(m); }
+  }
+  if (shift) for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === seat) for (const to of shiftsFrom(p, c, hedged)) { const m = { do: "shift", from: c, to }; if (!bar || !faces(p, m)) out.push(m); }
+  if (piece && p.rule.pieces) {
+    if (p.held[seat][0]) for (const to of stoneCells(p, seat, hedged)) out.push({ do: "stone", to });
+    if (p.held[seat][1]) for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === seat) out.push({ do: "stake", to: c });
+  }
+  return out;
+}
+
+
+
+
+function ringsAfter(p, seat, m, base) {
+  const g = boardOf(p), cells = m.do === "sow" ? [m.to] : [m.from, m.to], was = cells.map((c) => [p.owner[c], p.kind[c]]);
+  if (m.do === "sow") { p.owner[m.to] = seat; p.kind[m.to] = m.kind; } else { p.owner[m.to] = seat; p.kind[m.to] = p.kind[m.from]; p.owner[m.from] = NONE; p.kind[m.from] = NONE; }
+  const hit = new Set();
+  for (const c of cells) for (let d = 0; d < 3; d++) if (g.segOf[d][c] !== NONE) hit.add(g.segOf[d][c]);
+  const links = base.filter(([a, , d]) => !hit.has(g.segOf[d][a]));
+  for (const k of hit) linksOn(p, seat, g.segs[k], links);
+  const ring = ringOf(p, seat, links);
+  cells.forEach((c, i) => { [p.owner[c], p.kind[c]] = was[i]; });
+  return !!ring;
+}
+
+function closers(p, seat, one = false) {
+  const out = [];
+  if (!p.rule.ring || plantsOf(p, seat) + (pouchOf(p, seat) ? 1 : 0) < 4) return out;
+  const q = { ...p, owner: [...p.owner], kind: [...p.kind], seat }, base = linksOf(q, seat), g = boardOf(p), span = p.rule.span, ends = new Map();
+
+  const near = (c) => {
+    if (ends.has(c)) return ends.get(c);
+    const kinds = [];
+    for (let d = 0; d < 6; d++) {
+      let x = g.step[c][d], n = 1;
+      while (x !== NONE && !g.pond[x] && q.owner[x] === NONE) { x = g.step[x][d]; n++; }
+      if (x !== NONE && q.owner[x] === seat && n <= span) kinds.push(q.kind[x]);
+    }
+    ends.set(c, kinds);
+    return kinds;
+  };
+  for (const m of movesFor(q, seat)) {
+
+    if (m.do === "sow" && near(m.to).filter((k) => linking(k, m.kind)).length < 2) continue;
+    if (ringsAfter(q, seat, m, base)) { out.push(m); if (one) break; }
+  }
+  return out;
+}
+
+const copy = (p) => ({ ...p, owner: [...p.owner], kind: [...p.kind], pouch: p.pouch.map((x) => [...x]), took: [...p.took], made: [...p.made], warned: [...p.warned], held: p.held.map((x) => [...x]), stake: [...p.stake] });
+const key = (a, b) => (a < b ? `${a}.${b}` : `${b}.${a}`);
+
+
+function place(before, m) {
+  const p = copy(before), s = p.seat, events = [];
+  if (m.do === "stone") {
+    p.owner[m.to] = STONE; p.held[s][0] = 0;
+    events.push({ kind: "stone", seat: s, at: m.to });
+    return { position: p, events, fresh: 0 };
+  }
+  if (m.do === "stake") {
+    p.stake[s] = m.to; p.held[s][1] = 0;
+    events.push({ kind: "stake", seat: s, at: m.to, plant: p.kind[m.to] });
+    return { position: p, events, fresh: 0 };
+  }
+  if (m.do === "sow") {
+    p.owner[m.to] = s; p.kind[m.to] = m.kind; p.pouch[s][m.kind] -= 1;
+    events.push({ kind: "sow", seat: s, plant: m.kind, at: m.to });
+    const fresh = linksOf(p, s).filter(([a, b]) => a === m.to || b === m.to).length;
+    if (fresh) { p.made[s] += fresh; events.push({ kind: "link", seat: s, n: fresh }); }
+    return { position: p, events, fresh };
+  }
+  const had = new Set(linksOf(before, s).map(([a, b]) => key(a === m.from ? m.to : a, b === m.from ? m.to : b))), plant = p.kind[m.from];
+  if (p.owner[m.to] !== NONE) {
+    const was = p.owner[m.to], lost = p.kind[m.to];
+    if (p.rule.overgrow === "pouch") p.pouch[was][lost] += 1;
+    p.took[s] += 1;
+    events.push({ kind: "overgrow", seat: s, plant, was, lost, at: m.to, back: p.rule.overgrow === "pouch" });
+  }
+  p.owner[m.to] = s; p.kind[m.to] = plant; p.owner[m.from] = NONE; p.kind[m.from] = NONE;
+  if (p.stake[s] === m.from) p.stake[s] = m.to;
+  events.unshift({ kind: "shift", seat: s, plant, from: m.from, at: m.to });
+  const fresh = linksOf(p, s).filter(([a, b]) => !had.has(key(a, b))).length;
+  if (fresh) { p.made[s] += fresh; events.push({ kind: "link", seat: s, n: fresh }); }
+  return { position: p, events, fresh };
+}
+
+function finish(p, winners, why, events) {
+  p.over = { winners, why };
+  events.push({ kind: "end", winners, why });
+}
+
+
+
+
+
+function step(before, m, call = false) {
+  let made;
+  if (m.do === "swap") {
+
+    const g = boardOf(before), p = copy(before);
+    p.owner = p.owner.map(() => NONE); p.kind = p.kind.map(() => NONE);
+    before.owner.forEach((o, c) => { if (o !== NONE) { p.owner[g.turn[c]] = o === STONE ? STONE : 1 - o; p.kind[g.turn[c]] = before.kind[c]; } });
+    p.pouch = [before.pouch[1], before.pouch[0]].map((x) => [...x]);
+    p.held = [before.held[1], before.held[0]].map((x) => [...x]);
+    p.stake = [before.stake[1], before.stake[0]].map((c) => (c === NONE ? NONE : g.turn[c]));
+    made = { position: p, events: [{ kind: "swap", seat: p.seat }], fresh: 0 };
+  } else if (m.do === "skip" || m.do === "pass") made = { position: copy(before), events: [{ kind: m.do, seat: before.seat }], fresh: 0 };
+  else made = place(before, m);
+  const { position: p, events, fresh } = made, s = p.seat;
+  p.offer = false;
+  const mine = p.rule.ring ? ringOf(p, s) : null, theirs = mine || !p.rule.ring ? null : ringOf(p, 1 - s);
+  if (mine || theirs) {
+    const w = mine ? s : 1 - s;
+    events.push({ kind: "ring", seat: w, cells: mine || theirs });
+    finish(p, [w], "closed a ring round the pond", events);
+    return { position: p, events };
+  }
+  if (fresh && (m.do === "shift" ? p.rule.bonus : p.rule.bonus === "any" && !before.free) && (p.rule.pieces ? movesFor(p, s, { shift: false, piece: true }).length : pouchOf(p, s) && sowable(p, s).length)) {
+    p.free = true;
+    events.push({ kind: "free", seat: s });
+    return { position: p, events };
+  }
+  p.free = false;
+  if (m.do !== "swap") p.done += 1;
+  const spent = p.rule.end === "reserve" && m.do !== "swap" && pouchOf(p, s) === 0;
+  if (p.done >= 2 * p.rounds || spent) {
+    const a = scoreOf(p, 0), b = scoreOf(p, 1), what = p.rule.score === "points" ? "points" : "links", when = p.done >= 2 * p.rounds ? "at the end" : "once a pouch ran empty";
+    const shared = a === b && p.rule.tie !== "second";
+    finish(p, shared ? [0, 1] : [a > b ? 0 : 1], shared ? `had as many ${what} ${when}` : a === b ? `had as many ${what} ${when}, and equal counts go to the second gardener` : `had the most ${what} ${when}`, events);
+    return { position: p, events };
+  }
+  p.seat = 1 - s;
+  p.round = Math.floor(p.done / 2) + 1;
+  p.offer = p.rule.swap && p.done === 1 && m.do !== "swap";
+  if (call && p.rule.called) {
+    for (const x of [p.seat, 1 - p.seat]) {
+      const now = closers(p, x, true).length > 0;
+      if (now && !p.warned[x]) events.push({ kind: "threat", seat: x });
+      p.warned[x] = now ? 1 : 0;
+    }
+  }
+  return { position: p, events };
+}
+
+const garden = {
+  id: "garden", version: "3",
+  options: {
+    style: { values: ["classic", "ours", "custom"], normal: "ours" }, seats: { values: [2], normal: 2 }, rounds: { values: [16, 24, 32], normal: 24 },
+    ...SWITCHES,
+  },
+
+  setup(o) {
+    const rule = SETS[o.style] ? SETS[o.style](o) : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]]));
+    const g = bedOf(rule.size), none = () => g.cells.map(() => NONE);
+    return {
+      style: o.style, classic: o.style !== "ours", rule, seats: 2, owner: none(), kind: none(), pouch: [0, 1].map(() => Array(KINDS).fill(EACH)),
+      took: [0, 0], made: [0, 0], warned: [0, 0], held: [0, 1].map(() => (rule.pieces ? [1, 1] : [0, 0])), stake: [NONE, NONE], seat: 0, done: 0, round: 1, rounds: rule.limit, free: false, offer: false, over: null,
+    };
+  },
+  turn: (p) => (p.over ? null : p.seat),
+
+
+  moves(p) {
+    if (p.over) return [];
+    if (p.free) return [...movesFor(p, p.seat, { shift: false, piece: true }), { do: "skip" }];
+    const out = movesFor(p, p.seat);
+    if (p.offer) out.push({ do: "swap" });
+    return out.length ? out : [{ do: "pass" }];
+  },
+
+
+  allows(p, m) {
+    if (p.over || !m || typeof m !== "object" || Array.isArray(m)) return false;
+    const s = p.seat, keys = Object.keys(m).sort().join(), n = p.owner.length, cell = (c) => Number.isInteger(c) && c >= 0 && c < n;
+    if (m.do === "swap") return keys === "do" && !p.free && !!p.offer;
+    if (m.do === "skip") return keys === "do" && !!p.free;
+    if (m.do === "pass") return keys === "do" && !p.free && !p.offer && movesFor(p, s).length === 0;
+    if (m.do === "sow") return keys === "do,kind,to" && Number.isInteger(m.kind) && m.kind >= 0 && m.kind < KINDS && cell(m.to) && p.pouch[s][m.kind] > 0 && sowable(p, s).includes(m.to) && !(p.rule.facing && faces(p, m));
+    if (m.do === "shift") return keys === "do,from,to" && !p.free && cell(m.from) && cell(m.to) && p.owner[m.from] === s && shiftsFrom(p, m.from, hedgesOf(p, 1 - s)).includes(m.to) && !(p.rule.facing && faces(p, m));
+    if (m.do === "stone") return keys === "do,to" && !!p.free && p.rule.pieces && !!p.held[s][0] && cell(m.to) && stoneCells(p, s).includes(m.to);
+    if (m.do === "stake") return keys === "do,to" && !!p.free && p.rule.pieces && !!p.held[s][1] && cell(m.to) && p.owner[m.to] === s;
+    return false;
+  },
+  apply: (before, m) => step(before, m, true),
+  result: (p) => p.over,
+};
+
+$x.NONE = NONE; $x.STONE = STONE; $x.KINDS = KINDS; $x.EACH = EACH; $x.POND = POND; $x.WIN = WIN; $x.REACH = REACH; $x.PLANTS = PLANTS; $x.linking = linking; $x.overgrows = overgrows; $x.SWITCHES = SWITCHES; $x.bedOf = bedOf; $x.boardOf = boardOf; $x.entryOf = entryOf; $x.nameOf = nameOf; $x.linksOf = linksOf; $x.crosses = crosses; $x.ringOf = ringOf; $x.meterOf = meterOf; $x.plantsOf = plantsOf; $x.pouchOf = pouchOf; $x.scoreOf = scoreOf; $x.sowable = sowable; $x.stoneCells = stoneCells; $x.hedgesOf = hedgesOf; $x.shiftsFrom = shiftsFrom; $x.faces = faces; $x.movesFor = movesFor; $x.closers = closers; $x.step = step; $x.garden = garden;
+return $x; })({});
+$m[8] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+
+
+
+
+
+
+
+
 const { hexBoard } = $m[7];
 
 const NONE = -1, KINDS = 5, EACH = 3, POND = 1, WIN = 1000000;
@@ -1432,7 +1853,7 @@ const garden = {
 
 $x.NONE = NONE; $x.KINDS = KINDS; $x.EACH = EACH; $x.POND = POND; $x.WIN = WIN; $x.PLANTS = PLANTS; $x.linking = linking; $x.overgrows = overgrows; $x.SWITCHES = SWITCHES; $x.bedOf = bedOf; $x.boardOf = boardOf; $x.nameOf = nameOf; $x.linksOf = linksOf; $x.crosses = crosses; $x.ringOf = ringOf; $x.meterOf = meterOf; $x.plantsOf = plantsOf; $x.pouchOf = pouchOf; $x.scoreOf = scoreOf; $x.sowable = sowable; $x.hedgesOf = hedgesOf; $x.shiftsFrom = shiftsFrom; $x.movesFor = movesFor; $x.closers = closers; $x.step = step; $x.garden = garden;
 return $x; })({});
-$m[8] = (($x) => {
+$m[9] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 
@@ -1726,7 +2147,7 @@ const garden = {
 
 $x.NONE = NONE; $x.KINDS = KINDS; $x.EACH = EACH; $x.POND = POND; $x.WIN = WIN; $x.PLANTS = PLANTS; $x.linking = linking; $x.overgrows = overgrows; $x.SWITCHES = SWITCHES; $x.bedOf = bedOf; $x.boardOf = boardOf; $x.nameOf = nameOf; $x.linksOf = linksOf; $x.ringOf = ringOf; $x.meterOf = meterOf; $x.plantsOf = plantsOf; $x.pouchOf = pouchOf; $x.scoreOf = scoreOf; $x.sowable = sowable; $x.shiftsFrom = shiftsFrom; $x.movesFor = movesFor; $x.closers = closers; $x.step = step; $x.garden = garden;
 return $x; })({});
-$m[9] = (($x) => {
+$m[10] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 
@@ -1736,7 +2157,242 @@ $m[9] = (($x) => {
 
 
 
-const { NONE, PLANTS, WIN, boardOf, closers, crosses, garden, hedgesOf, linksOf, meterOf, plantsOf, scoreOf, shiftsFrom, step } = $m[6];
+const { NONE, PLANTS, STONE, WIN, boardOf, closers, crosses, entryOf, garden, hedgesOf, linksOf, meterOf, nameOf, plantsOf, scoreOf, shiftsFrom, step } = $m[6];
+
+const TIERS = ["easy", "normal", "hard"];
+
+
+function exposed(p, seat) {
+  if (p.rule.overgrow === "off") return 0;
+  const hit = new Set();
+  for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === 1 - seat) for (const x of shiftsFrom(p, c)) if (p.owner[x] === seat) hit.add(x);
+  return hit.size;
+}
+
+
+
+
+
+
+function gapOf(p, seat) {
+  const g = boardOf(p), n = g.size, hedged = hedgesOf(p, 1 - seat), span = p.rule.span, rival = 1 - seat;
+  const cost = new Int8Array(n);
+  const entry = entryOf(p, seat);
+  for (let c = 0; c < n; c++) cost[c] = g.pond[c] || p.owner[c] === rival || p.owner[c] === STONE || hedged[c] ? -1 : p.owner[c] === seat ? 0 : entry[c] ? 1 : 2;
+
+  const ways = [];
+  for (let c = 0; c < n; c++) {
+    const out = [];
+    if (cost[c] >= 0) for (let d = 0; d < 6; d++) {
+      let x = g.step[c][d];
+      for (let len = 1; x !== NONE && !g.pond[x] && len <= span; len++, x = g.step[x][d]) {
+        if (p.owner[x] === rival || p.owner[x] === STONE) break;
+        if (cost[x] >= 0) out.push(2 * x + crosses(g, c, x));
+        if (p.owner[x] === seat) break;
+      }
+    }
+    ways.push(out);
+  }
+  const dist = new Int8Array(2 * n), buckets = [[], [], [], [], [], [], []];
+  let best = 6;
+  for (let s = 0; s < n && best > 0; s++) {
+    if (p.owner[s] !== seat) continue;
+    dist.fill(7);
+    for (const b of buckets) b.length = 0;
+    dist[2 * s] = 0; buckets[0].push(2 * s);
+    for (let k = 0; k < best; k++) {
+      const list = buckets[k];
+      for (let i = 0; i < list.length; i++) {
+        const node = list[i], c = node >> 1, w = node & 1;
+        if (dist[node] !== k) continue;
+        if (c === s && w === 1) { best = k; break; }
+        for (const e of ways[c]) {
+          const x = e >> 1, to = (e & ~1) + (w ^ (e & 1)), nd = k + (x === s ? 0 : cost[x]);
+          if (nd < dist[to] && nd < best) { dist[to] = nd; buckets[nd].push(to); }
+        }
+      }
+    }
+  }
+  return best;
+}
+
+const NEAR = [WIN, 520, 230, 95, 35, 10, 0];
+const wins = (q, seat) => !!q.over && q.over.winners.length === 1 && q.over.winners[0] === seat;
+
+
+
+
+
+function value(p, seat, deep = false) {
+  if (p.over) return p.over.winners.length > 1 ? 0 : p.over.winners[0] === seat ? WIN : -WIN;
+  const them = 1 - seat, a = meterOf(p, seat), b = meterOf(p, them), ring = p.rule.ring;
+  if (deep && ring) {
+    const mover = p.seat, m = mover === seat ? a : b;
+    if (m.parts >= 4 && closers(p, mover, true).length) return mover === seat ? WIN / 2 : -WIN / 2;
+  }
+  let v = 0;
+  if (ring) {
+    v += 12 * a.parts * a.parts - 14 * b.parts * b.parts;
+    v += NEAR[gapOf(p, seat)] - Math.floor((NEAR[gapOf(p, them)] * 23) / 20);
+  }
+  v += 30 * a.links - 30 * b.links;
+  v += 6 * plantsOf(p, seat) - 6 * plantsOf(p, them);
+  v -= 14 * exposed(p, seat) - 10 * exposed(p, them);
+  if (p.rule.score === "points") v += 40 * (p.took[seat] - p.took[them]);
+
+  v += Math.floor((60 * p.done * (scoreOf(p, seat) - scoreOf(p, them))) / (2 * p.rounds));
+  if (p.free && p.seat === seat) v += 20;
+  v += 5 * (p.held[seat][0] + p.held[seat][1] - p.held[them][0] - p.held[them][1]);
+  return v;
+}
+
+
+
+function openingOf(p, c) {
+  const g = boardOf(p), [q, r] = g.cells[c];
+  return 10 * (g.radius - g.ring[c]) + Math.min(Math.abs(q), Math.abs(r), Math.abs(q + r));
+}
+
+const BOOK = { ours: { 0: 42, 1: 31, 2: 57, 10: 33, 11: 75, 20: 57, 21: 54 } };
+const bookOf = (p) => (p.style === "custom" ? null : BOOK[p.style]);
+
+
+function opening(p, dice, tier) {
+  const all = garden.moves(p), book = bookOf(p);
+  if (!book || tier === "easy" || tier === "gentle") return null;
+  let near = Infinity;
+  for (const m of all) near = Math.min(near, Math.abs((book[openingOf(p, m.to)] ?? 50) - 50));
+  return dice.pick(all.filter((m) => Math.abs((book[openingOf(p, m.to)] ?? 50) - 50) <= near + 1));
+}
+
+function swaps(p, dice, tier) {
+  const book = bookOf(p), c = p.owner.findIndex((o) => o !== NONE), share = book?.[openingOf(p, c)];
+  if (tier === "gentle") return false;
+  if (share === undefined) return dice.below(2) === 1;
+  const v = share + (tier === "easy" ? dice.below(21) - 10 : 0);
+  return Math.abs(v - 50) <= 4 ? dice.below(2) === 1 : v > 50;
+}
+
+
+
+function settle(q, me) {
+  if (q.over || q.seat !== me || !q.free) return q;
+  let best = null, score = -Infinity;
+  for (const m of garden.moves(q)) {
+    const z = step(q, m).position;
+    if (wins(z, me)) return z;
+    const v = value(z, me);
+    if (v > score) { score = v; best = z; }
+  }
+  return best;
+}
+
+function worst(q, me, few = 3) {
+  const them = 1 - me, list = [];
+  for (const r of garden.moves(q)) {
+    const z = step(q, r).position;
+    if (wins(z, them)) return -WIN;
+    list.push({ z, v: value(z, me) });
+  }
+  list.sort((a, b) => a.v - b.v);
+  let low = Infinity;
+  for (const { z } of list.slice(0, few)) low = Math.min(low, value(settle(z, them), me, true));
+  return low;
+}
+
+
+function* thinking(p, dice, tier = "normal") {
+  const all = garden.moves(p), me = p.seat, them = 1 - me;
+  if (all.length === 1) return all[0];
+  if (tier === "random") return dice.pick(all.filter((m) => m.do !== "skip" && m.do !== "pass")) || all[0];
+  if (p.offer) { if (swaps(p, dice, tier)) return { do: "swap" }; }
+  else if (p.done === 0) { const o = opening(p, dice, tier); if (o) return o; }
+  const gentle = tier === "gentle", noise = tier === "easy" || gentle ? 90 : tier === "hard" ? 3 : 12, list = [];
+  let n = 0;
+  for (const m of all) {
+    if (m.do === "swap") continue;
+    const q = step(p, m).position;
+    if (gentle && q.took[me] > p.took[me]) continue;
+    if (wins(q, me) && !(gentle && p.round < 12)) return m;
+    list.push({ m, q, v: value(q, me) + dice.below(noise) });
+    if (++n % 12 === 0) yield;
+  }
+  if (!list.length) return all.find((m) => m.do !== "swap") || all[0];
+  list.sort((x, y) => y.v - x.v);
+  if (tier === "easy" || gentle) return list[0].m;
+  const threat = (q) => !q.over && closers(q, them, true).length > 0;
+
+  let pool = list;
+  if (closers(p, them, true).length) {
+    const safe = [];
+    for (const c of list) { if (!threat(settle(c.q, me))) safe.push(c); if (++n % 6 === 0) yield; }
+    if (safe.length) pool = safe;
+  }
+  if (tier === "normal") {
+    for (const c of pool.slice(0, 6)) { if (!threat(settle(c.q, me))) return c.m; yield; }
+    for (const c of pool.slice(6)) { if (!threat(settle(c.q, me))) return c.m; if (++n % 6 === 0) yield; }
+    return pool[0].m;
+  }
+
+  let best = pool[0], score = -Infinity;
+  for (const c of pool.slice(0, 10)) {
+    const q = settle(c.q, me), v = q.over ? value(q, me) : worst(q, me) + dice.below(noise);
+    if (v > score) { score = v; best = c; }
+    yield;
+  }
+  return best.m;
+}
+
+function choose(p, dice, tier) {
+  const t = thinking(p, dice, tier);
+  for (;;) { const s = t.next(); if (s.done) return s.value; }
+}
+
+
+
+function explain(p, m) {
+  const me = p.seat, them = 1 - me, q = step(p, m).position, name = (c) => PLANTS[p.kind[c]];
+  if (m.do === "swap") return "Swap: by the bots' book this opening favours whoever made it, so take it as your own.";
+  if (m.do === "skip") return "Let the free sow go: no sow helps just now.";
+  if (m.do === "pass") return "There is no move: pass.";
+  if (wins(q, me)) return "This closes the ring round the pond and wins.";
+  if (p.done === 0 && p.rule.swap && m.do === "sow") return `Sow ${PLANTS[m.kind]}: by the bots' book an opening here is near even, so your rival gains little by swapping.`;
+  const before = closers(p, them, true).length > 0, after = !q.over && closers(settle(q, me), them, true).length > 0;
+  if (before && !after) return "This stops the ring your rival could close next.";
+  if (m.do === "stake") return `Stake your ${name(m.to)} at ${nameOf(p, m.to)}: ${exposed(p, me) > exposed(q, me) ? "a rival bloom could capture it, and now it never can be" : "it can never be captured now"}.`;
+  if (m.do === "stone") {
+    const cut = linksOf(p, them).length - linksOf(q, them).length, gap = gapOf(q, them) - gapOf(p, them);
+    return `Set the Stone at ${nameOf(p, m.to)}: ${cut > 0 ? "it cuts your rival's harmony" : gap > 0 && p.rule.ring ? "it blocks your rival's way round the pond" : "no bloom may be sown there or cross it now"}.`;
+  }
+  const what = m.do === "sow" ? `Sow ${PLANTS[m.kind]}` : p.owner[m.to] !== NONE ? `${name(m.from)} captures ${PLANTS[p.kind[m.to]]}` : `Shift ${name(m.from)}`;
+  const a = meterOf(p, me).parts, b = meterOf(q, me).parts, links = linksOf(q, me).length - linksOf(p, me).length;
+  if (!q.over && q.seat === me && q.free) return `${what}: it makes a new harmony and earns a free sow.`;
+  if (!q.over && closers(q, me, true).length) return `${what}: it leaves you one move from closing the ring.`;
+  if (p.owner[m.to] !== NONE && m.do === "shift") return `${what}: the rival loses a bloom${p.rule.score === "points" ? " and you score 2" : ""}.`;
+  if (b > a) return `${what}: your best chain then reaches ${b} of the 6 parts round the pond.`;
+  if (links > 0) return `${what}: it makes ${links === 1 ? "a new harmony" : `${links} new harmonies`}.`;
+  if (meterOf(q, them).parts < meterOf(p, them).parts || linksOf(q, them).length < linksOf(p, them).length) return `${what}: it cuts into your rival's chain.`;
+  return `${what}: it keeps your blooms safe and your options open.`;
+}
+
+function hint(p, dice) {
+  const m = choose(p, dice, "hard");
+  return { move: m, why: explain(p, m) };
+}
+
+$x.TIERS = TIERS; $x.gapOf = gapOf; $x.value = value; $x.openingOf = openingOf; $x.BOOK = BOOK; $x.thinking = thinking; $x.choose = choose; $x.explain = explain; $x.hint = hint;
+return $x; })({});
+$m[11] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+
+
+
+
+
+
+
+const { NONE, PLANTS, WIN, boardOf, closers, crosses, garden, hedgesOf, linksOf, meterOf, plantsOf, scoreOf, shiftsFrom, step } = $m[8];
 
 const TIERS = ["easy", "normal", "hard"];
 
@@ -1952,13 +2608,13 @@ function hint(p, dice) {
 
 $x.TIERS = TIERS; $x.gapOf = gapOf; $x.value = value; $x.openingOf = openingOf; $x.BOOK = BOOK; $x.thinking = thinking; $x.choose = choose; $x.explain = explain; $x.hint = hint;
 return $x; })({});
-$m[10] = (($x) => {
+$m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 
 
 
-const { WIN, garden, meterOf, plantsOf, shiftsFrom, step } = $m[8];
+const { WIN, garden, meterOf, plantsOf, shiftsFrom, step } = $m[9];
 
 const TIERS = ["easy", "normal", "hard"];
 
@@ -2046,18 +2702,21 @@ $m[0] = (($x) => {
 // Each version also carries what was frozen beside its rules, as game.frozen: its bot, which plays an old game against
 // bots (site/table.js), and any other module of the game's own, such as inch's live engine (site/inchlive.js).
 const { shelve } = $m[1];
-const { garden: v2 } = $m[6];
-const { garden: v1 } = $m[8];
-const { BOOK: v2_bot_BOOK, TIERS: v2_bot_TIERS, choose: v2_bot_choose, explain: v2_bot_explain, gapOf: v2_bot_gapOf, hint: v2_bot_hint, openingOf: v2_bot_openingOf, thinking: v2_bot_thinking, value: v2_bot_value } = $m[9];
-const { TIERS: v1_bot_TIERS, choose: v1_bot_choose, thinking: v1_bot_thinking, value: v1_bot_value } = $m[10];
+const { garden: v3 } = $m[6];
+const { garden: v2 } = $m[8];
+const { garden: v1 } = $m[9];
+const { BOOK: v3_bot_BOOK, TIERS: v3_bot_TIERS, choose: v3_bot_choose, explain: v3_bot_explain, gapOf: v3_bot_gapOf, hint: v3_bot_hint, openingOf: v3_bot_openingOf, thinking: v3_bot_thinking, value: v3_bot_value } = $m[10];
+const { BOOK: v2_bot_BOOK, TIERS: v2_bot_TIERS, choose: v2_bot_choose, explain: v2_bot_explain, gapOf: v2_bot_gapOf, hint: v2_bot_hint, openingOf: v2_bot_openingOf, thinking: v2_bot_thinking, value: v2_bot_value } = $m[11];
+const { TIERS: v1_bot_TIERS, choose: v1_bot_choose, thinking: v1_bot_thinking, value: v1_bot_value } = $m[12];
 
-const VERSIONS = shelve(v2, v1);
+const VERSIONS = shelve(v3, v2, v1);
+Object.defineProperty(v3, "frozen", { value: Object.freeze({ bot: Object.freeze({ BOOK: v3_bot_BOOK, TIERS: v3_bot_TIERS, choose: v3_bot_choose, explain: v3_bot_explain, gapOf: v3_bot_gapOf, hint: v3_bot_hint, openingOf: v3_bot_openingOf, thinking: v3_bot_thinking, value: v3_bot_value }) }) });
 Object.defineProperty(v2, "frozen", { value: Object.freeze({ bot: Object.freeze({ BOOK: v2_bot_BOOK, TIERS: v2_bot_TIERS, choose: v2_bot_choose, explain: v2_bot_explain, gapOf: v2_bot_gapOf, hint: v2_bot_hint, openingOf: v2_bot_openingOf, thinking: v2_bot_thinking, value: v2_bot_value }) }) });
 Object.defineProperty(v1, "frozen", { value: Object.freeze({ bot: Object.freeze({ TIERS: v1_bot_TIERS, choose: v1_bot_choose, thinking: v1_bot_thinking, value: v1_bot_value }) }) });
 
 $x.VERSIONS = VERSIONS;
 return $x; })({});
-$m[13] = (($x) => {
+$m[15] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A whole game as a few hundred bytes, small enough for one chat message. Each move is stored as its place in the
 // list of legal moves, so a link cannot hold a move that is not allowed.
@@ -2169,24 +2828,24 @@ function compareGames(ours, theirs) {
 
 $x.packGame = packGame; $x.unpackGame = unpackGame; $x.compareGames = compareGames;
 return $x; })({});
-$m[16] = (($x) => {
+$m[18] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "0651abc0426f9093a529fab224fb116cd002f608baf725afd823c70d67dead42";
+const LINE = "5c9607ae2f2d68d7c592310cc12a9e9f4455fb2aceba9417616d59237a343275";
 const RULES = {
   banners: { version: "14", hash: "6b72eef41e793dab0d774adef5b5c75669f4129ce4847b38c8e6e7323aed8cc1" },
   fable: { version: "11", hash: "d84847c77ef1246a3009e4c61ac5dfbbd3f12b81abd9a8150b39a8ce64b699cb" },
-  garden: { version: "3", hash: "2046aa8ddbed38a37a7a49276010c84b6c6f53a9e25da24bfe3adfabc992c63a" },
+  garden: { version: "4", hash: "44c0bcfcb4d0b130be273beed4f50196de1db85fc5c83b7e03081c21a5ecacea" },
   glass: { version: "10", hash: "5f50070065a2daa6b6a176ea5498266def3b612aa2c0b51412539e8cf18ae5d1" },
   inch: { version: "14", hash: "7518ca84cbf93a208de024438078e15992d4970511aef450c1edfcd2f83f613f" },
   margins: { version: "7", hash: "437e306c78df2b7fac83493cfeb6a032c79c75a09ccc183d3d8d73dda4db6e3d" },
   stacking: { version: "6", hash: "8846d2342a379d18faf7f70010efd3612faf08c590165309d314f5b51093bd9d" },
-  tile: { version: "4", hash: "9f191467aba491790e9bf7794d984a90f0a33ba8e71db6431feb4697a81b21c2" },
+  tile: { version: "4", hash: "27c88bc210322dffbb99bbdd8bf6b66cadabe45489f1f3300eeb147c98be417f" },
 };
 const SHELF = {
   banners: [{ version: "13", hash: "34f430d9518b40953eb33cb6f6726d79bda41bc7b2e7149c98551e19d3bd2257" }, { version: "12", hash: "2c7d6a3cff44c0e5b3529605b9a28eebf4d48a7ca2df6c673d1a2c07768dc975" }, { version: "11", hash: "de0796a099990a45420388d5584abb578d64c1a6d96a31b9fae8491b7516c766" }, { version: "10", hash: "8d33b19a975c0a7293f31d26eb389cf55846723e9ed7f9a144ad74cd82f87cb6" }, { version: "9", hash: "fef9a93a1754aa9c88f630caa991ac98d761592d339c768e16ca8059f0520d12" }, { version: "8", hash: "267de8b5bd5683c19f8eb30d1fedbe0a1e59589467fad859642addca4e29ee6e" }],
   fable: [{ version: "10", hash: "a8b741e0fd74269882593bcaae6b2f34ffc0ed87a3b4b7b7036f5ee746981ebe" }, { version: "9", hash: "42275184c0c79c5b9ec3eaa1c0f71055cea77d1fca3c2006cfd170347e28348a" }, { version: "8", hash: "fd6c819c82d7430fe3cdc390f2c93bfe143e4e862afef6afe2bf4143695ed475" }],
-  garden: [{ version: "2", hash: "2d6aa7a3331ebe3c7a087118680597a38ce71aa7bfe1f49db7d032c9683edf6b" }, { version: "1", hash: "09e4b0bd5fd17cc4fa7876b59e54879289b5541e25ed131f2c51bd728226385c" }],
+  garden: [{ version: "3", hash: "4a0f48cf4f920b01b7a73a3b3101ba211e2423a6a77322f40c983dcb6bf0d3c5" }, { version: "2", hash: "2d6aa7a3331ebe3c7a087118680597a38ce71aa7bfe1f49db7d032c9683edf6b" }, { version: "1", hash: "09e4b0bd5fd17cc4fa7876b59e54879289b5541e25ed131f2c51bd728226385c" }],
   glass: [{ version: "9", hash: "29456df0d777e81d8cb43f318c3f22f2323672ed3aae41ca3e795c6897c5d52d" }, { version: "8", hash: "d98090e5cb24550f3132f3cb6ca7049bbb7118748f89a3458bcca663414b3c97" }, { version: "7", hash: "97e0ce0b387ca529bf6ecc0b481ad4ca738ddfa2c320902ac362c370f2574cfa" }, { version: "6", hash: "8ae778a5863e3a2f995d1f815dca260fd1c19069687e167249e799e4c16757a4" }],
   inch: [{ version: "13", hash: "d1c79b6e83b345403cf134be4839f76ff2610a4d7852906546f8052db72a4cfe" }, { version: "12", hash: "86aa79eb275846030bdbe82bd3d37c5f271f1a546b697ce413dc78458e595be9" }],
   margins: [{ version: "6", hash: "ebde290fd9f119d69c1152d65c9e446090e430d3ad6646d5da783023a9f94709" }, { version: "5", hash: "b6b9a63d08cc0108e438cba4d439b115c2e5fc4e76141bd3bf36b4f01e2a6af5" }, { version: "4", hash: "7d63971a6c89e1c7071520c41926b81a95e94b7fbc2dc61bcee5098ef8d75df1" }, { version: "3", hash: "413f81a49bd0b5843cdf9ace019c063f5f49a1818b93cdefd2f55e9095c314e4" }, { version: "2", hash: "3d50e0807da4a16899501a4d9ad5a826555acbfeb4535b7e623ca350da6408e7" }],
@@ -2196,14 +2855,14 @@ const SHELF = {
 
 $x.LINE = LINE; $x.RULES = RULES; $x.SHELF = SHELF;
 return $x; })({});
-$m[15] = (($x) => {
+$m[17] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The line this copy runs: one hash over the core and every game's rules, and for each game its version and rules hash.
 // Worked out at build time by node tools/manifest.mjs --gen, never in the browser, and read here from line.gen.js.
 // Live play compares the hash of the one game being played: two copies may differ in other games and still play this one.
 // A copy may also hold older versions of a game on its rules shelf (src/shelf, in line.gen.js's SHELF): each side sends every
 // version it holds, and a table not yet begun runs the newest both hold with the same hash (newestShared).
-const { LINE, RULES, SHELF } = $m[16];
+const { LINE, RULES, SHELF } = $m[18];
 const { shelved } = $m[1];
 
 const DIFFERENT = "You and your friend have different versions of this game. Update, then try again.";
@@ -2247,7 +2906,7 @@ function newestShared(ours, theirs) {
 
 $x.DIFFERENT = DIFFERENT; $x.OLDER = OLDER; $x.line = line; $x.rulesOf = rulesOf; $x.rulesDiffer = rulesDiffer; $x.heldOf = heldOf; $x.listOf = listOf; $x.newestShared = newestShared;
 return $x; })({});
-$m[14] = (($x) => {
+$m[16] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A table played live between two browsers, over any channel that carries plain messages in order (site/livelink.js uses WebRTC).
 // Both sides keep the whole game and check every move by the rules, so neither can send a move that is not allowed.
@@ -2263,7 +2922,7 @@ $m[14] = (($x) => {
 // game, and the page saves both for study (splitFile). An older copy sends no fingerprints, so nothing more is checked: it plays on.
 const { canon } = $m[3];
 const { sha256 } = $m[4];
-const { heldOf, listOf, newestShared, rulesDiffer, rulesOf } = $m[15];
+const { heldOf, listOf, newestShared, rulesDiffer, rulesOf } = $m[17];
 const { Refusal, createMatch, readOptions, shelved } = $m[1];
 
 const V = 1, SECRET = /^[0-9a-f]{32}$/, HASH = /^[0-9a-f]{64}$/, MOST = 20000, KEEP = 64, BIG = 4000000;
@@ -2548,18 +3207,341 @@ function createSession({ side, owns, secret, moved, dealt, adopt, trouble, split
 
 $x.commitOf = commitOf; $x.saltOf = saltOf; $x.DEALT = DEALT; $x.seedOf = seedOf; $x.SPLIT = SPLIT; $x.splitFile = splitFile; $x.createSession = createSession;
 return $x; })({});
-$m[12] = (($x) => {
+$m[14] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 $x.canon = $m[3].canon; $x.deepFreeze = $m[3].deepFreeze;
-$x.compareGames = $m[13].compareGames; $x.packGame = $m[13].packGame; $x.unpackGame = $m[13].unpackGame;
+$x.compareGames = $m[15].compareGames; $x.packGame = $m[15].packGame; $x.unpackGame = $m[15].unpackGame;
 $x.fingerprint = $m[4].fingerprint; $x.sha256 = $m[4].sha256;
 $x.chance = $m[5].chance; $x.next = $m[5].next; $x.seedState = $m[5].seedState;
 $x.FORMAT = $m[1].FORMAT; $x.Refusal = $m[1].Refusal; $x.checkGame = $m[1].checkGame; $x.readOptions = $m[1].readOptions; $x.createMatch = $m[1].createMatch; $x.openSave = $m[1].openSave; $x.whenReplayFails = $m[1].whenReplayFails;
-$x.DEALT = $m[14].DEALT; $x.SPLIT = $m[14].SPLIT; $x.commitOf = $m[14].commitOf; $x.createSession = $m[14].createSession; $x.saltOf = $m[14].saltOf; $x.seedOf = $m[14].seedOf; $x.splitFile = $m[14].splitFile;
+$x.DEALT = $m[16].DEALT; $x.SPLIT = $m[16].SPLIT; $x.commitOf = $m[16].commitOf; $x.createSession = $m[16].createSession; $x.saltOf = $m[16].saltOf; $x.seedOf = $m[16].seedOf; $x.splitFile = $m[16].splitFile;
 
 
 return $x; })({});
-$m[17] = (($x) => {
+$m[20] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Floral Harmony, Traditional (rules version 4, ruling 199): the garden game as its family's most widely played fan rule set
+// plays it, one to one, under our own names. Two gardeners on a round board of line crossings, 17 points across, with four
+// gates at the ends of the midlines and a ring of central gardens, two warm and two pale, round a centre point.
+// Each gardener has six blooms of three each on a circle of harmony (three warm, three pale; each reaches its own distance),
+// two rare blooms (one of each), and four garden tools chosen before play from two of each kind.
+// A turn plants a bloom from the reserve in an open gate, or arranges a bloom on the board: up, down, left and right along
+// the lines, turning as it likes, never over another piece, never onto a gate, and never to rest wholly inside a garden of
+// the other colour. Two of a gardener's blooming pieces of neighbouring places on the circle, on one line with nothing
+// between, are in harmony; blooms opposite on the circle clash, and no move may leave any two clashing on an open line. A
+// bloom may capture a rival bloom it clashes with by landing on it; captured pieces leave the game. An arrangement that
+// makes a new harmony earns one bonus: a tool, a rare bloom in an open gate, or (with nothing growing in a gate) a bloom.
+// The first to close a chain of harmonies right round the centre point, without touching it, wins; when a gardener plays
+// their last bloom, the gardener with more harmonies across the midlines wins. Names, outlines and look are ours.
+// Readings where the fan rules are silent or unsure (see docs/decisions.md, ruling 199): the gardens are the diamond of
+// points no more than 7 steps from the centre, split by the midlines, its edge and the midlines open to every bloom; a rare
+// bloom traps and harmonises whether or not it is in a gate (only blooming pieces form harmony); a gardener who cannot move
+// passes; a game still going after 150 turns each is decided as if a last bloom had been played.
+
+const NONE = -1;
+/** The pieces: 0 to 5 the six blooms in order round the circle of harmony (0 to 2 warm, 3 to 5 pale; reach 3, 4, 5 in each
+ *  colour), 6 and 7 the two rare blooms, 8 to 11 the four tools. Our own names. */
+const NAMES = ["Poppy", "Peony", "Dahlia", "Daisy", "Yarrow", "Snowdrop", "Moonflower", "Foxglove", "Stone", "Pinwheel", "Bramble", "Raft"];
+const BLOOMS = 6, MOON = 6, FOX = 7, ROCK = 8, WHEEL = 9, KNOT = 10, RAFT = 11, PIECES = 12, TOOLS = [ROCK, WHEEL, KNOT, RAFT];
+const REACH = [3, 4, 5, 3, 4, 5, 2, 6];
+const EACH = 3, TOOLS_EACH = 2, TOOLS_CHOSEN = 4, LIMIT = 150;
+const warm = (k) => k >= 0 && k < 3, pale = (k) => k >= 3 && k < 6, basic = (k) => k >= 0 && k < BLOOMS, flower = (k) => k >= 0 && k < ROCK;
+/** Neighbours on the circle of harmony are in harmony; opposites clash. Rare blooms and tools never clash. */
+const harmonious = (a, b) => basic(a) && basic(b) && ((a - b + 6) % 6 === 1 || (b - a + 6) % 6 === 1);
+const clashing = (a, b) => basic(a) && basic(b) && (a - b + 6) % 6 === 3;
+
+// ---- the board: 249 points in rows of 9, 11, 13, 15 and then 17, top to bottom; the first gardener sits at the bottom ----
+const HALF = [4, 5, 6, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 6, 5, 4]; // half the width of each row, from y = 8 down to y = -8
+const ROUND = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]]; // the eight points round one, clockwise from the top
+let board = null;
+/** The board, worked out once. Zones: "gate", "warm", "pale" (wholly inside a central garden), "open" (the neutral garden, the gardens' edge and the midlines). */
+function gridOf() {
+  if (board) return board;
+  const cells = [], at = new Map();
+  HALF.forEach((h, r) => { const y = 8 - r; for (let x = -h; x <= h; x++) { at.set(`${x},${y}`, cells.length); cells.push([x, y]); } });
+  const id = (x, y) => at.get(`${x},${y}`) ?? NONE;
+  const gate = cells.map(([x, y]) => (x === 0 && Math.abs(y) === 8) || (y === 0 && Math.abs(x) === 8));
+  const zone = cells.map(([x, y], i) => (gate[i] ? "gate" : Math.abs(x) + Math.abs(y) >= 7 || x === 0 || y === 0 ? "open" : x * y > 0 ? "warm" : "pale"));
+  const step = cells.map(([x, y]) => [id(x, y + 1), id(x + 1, y), id(x, y - 1), id(x - 1, y)]);
+  const round = cells.map(([x, y]) => ROUND.map(([a, b]) => id(x + a, y + b)));
+  const lines = [];
+  for (let y = 8; y >= -8; y--) lines.push(cells.map((_, i) => i).filter((i) => cells[i][1] === y)); // rows, left to right
+  for (let x = -8; x <= 8; x++) lines.push(cells.map((_, i) => i).filter((i) => cells[i][0] === x).sort((a, b) => cells[b][1] - cells[a][1])); // columns, top to bottom
+  const row = cells.map(([, y]) => 8 - y), col = cells.map(([x]) => 17 + x + 8);
+  const gates = cells.map((_, i) => i).filter((i) => gate[i]), centre = id(0, 0);
+  const home = [id(0, -8), id(0, 8)]; // the gate nearest each gardener
+  board = Object.freeze({ grid: true, size: cells.length, cells, id, gate, zone, step, round, lines, row, col, gates, centre, home });
+  return board;
+}
+/** May this piece rest on this point, by the gardens? Only the six blooms are kept out of the other colour's gardens. */
+const fits = (g, k, c) => !(warm(k) && g.zone[c] === "pale") && !(pale(k) && g.zone[c] === "warm");
+/** A point's name: a letter for the row from the top, a number for the column from the left. */
+const pointName = (c) => { const [x, y] = gridOf().cells[c]; return String.fromCharCode(65 + 8 - y) + (x + 9); };
+
+// ---- what stands where ----
+const blooming = (p, c) => p.owner[c] !== NONE && flower(p.kind[c]) && !gridOf().gate[c];
+const growing = (p, seat) => gridOf().gates.some((c) => p.owner[c] === seat && flower(p.kind[c]));
+const wild = (p, seat) => p.owner.some((o, c) => o === seat && p.kind[c] === MOON && blooming(p, c)); // a gardener's Foxglove runs wild while their Moonflower blooms
+/** Rival blooms on the eight points round a gardener's Foxglove are trapped: they may not be arranged. */
+function trapped(p, c) {
+  const g = gridOf(), seat = p.owner[c];
+  return flower(p.kind[c]) && g.round[c].some((x) => x !== NONE && p.kind[x] === FOX && p.owner[x] === 1 - seat);
+}
+/** May the piece on `a` capture the piece on `b` by landing on it? */
+function captures(p, a, b) {
+  const ka = p.kind[a], kb = p.kind[b], sa = p.owner[a];
+  if (p.owner[b] !== 1 - sa || !flower(kb) || !blooming(p, b)) return false;
+  if (ka === FOX && wild(p, sa)) return true; // a wild Foxglove captures any rival bloom
+  if (kb === FOX && wild(p, 1 - sa)) return flower(ka); // and any rival bloom may capture it
+  return clashing(ka, kb);
+}
+
+/** Walk each line, calling back with each two pieces on it with nothing between (an empty gate counts as something between). */
+function pairs(p, each) {
+  const g = gridOf();
+  for (let l = 0; l < g.lines.length; l++) {
+    let last = NONE;
+    for (const c of g.lines[l]) {
+      if (p.owner[c] !== NONE) { if (last !== NONE) each(last, c, l); last = c; } else if (g.gate[c]) last = NONE;
+    }
+  }
+}
+/** Is any pair of blooming blooms clashing on an open line, whoever owns them? */
+function clash(p) {
+  let found = false;
+  pairs(p, (a, b) => { if (!found && clashing(p.kind[a], p.kind[b]) && blooming(p, a) && blooming(p, b)) found = true; });
+  return found;
+}
+/** The harmonies standing for a gardener, as [a, b, line]: blooming, on a line with no Stone, neither beside a Bramble. A
+ *  Moonflower is in harmony with every bloom on its line, whoever's, and the harmony is the bloom's owner's. */
+function harmoniesOf(p, seat) {
+  const g = gridOf(), stoned = new Set(), knotted = new Uint8Array(g.size), out = [];
+  p.kind.forEach((k, c) => {
+    if (k === ROCK) { stoned.add(g.row[c]); stoned.add(g.col[c]); }
+    if (k === KNOT) for (const x of g.round[c]) if (x !== NONE) knotted[x] = 1;
+  });
+  pairs(p, (a, b, l) => {
+    if (stoned.has(l) || knotted[a] || knotted[b] || !blooming(p, a) || !blooming(p, b)) return;
+    const ka = p.kind[a], kb = p.kind[b];
+    const both = p.owner[a] === seat && p.owner[b] === seat && harmonious(ka, kb);
+    const moon = (ka === MOON && basic(kb) && p.owner[b] === seat) || (kb === MOON && basic(ka) && p.owner[a] === seat);
+    if (both || moon) out.push([a, b, l]);
+  });
+  return out;
+}
+/** Does a harmony cross the ray from the centre going right (and a hair up)? Only an up-and-down harmony right of the centre can. */
+const crossing = (g, a, b) => { const [xa, ya] = g.cells[a], [xb, yb] = g.cells[b]; return xa === xb && xa > 0 && Math.min(ya, yb) <= 0 && Math.max(ya, yb) > 0 ? 1 : 0; };
+const touches = (g, a, b) => { const [xa, ya] = g.cells[a], [xb, yb] = g.cells[b]; return (ya === 0 && yb === 0 && xa * xb <= 0) || (xa === 0 && xb === 0 && ya * yb <= 0); };
+/** A chain of a gardener's harmonies right round the centre point, not touching it, as its points in order; or null. */
+function ringOf(p, seat, list = harmoniesOf(p, seat)) {
+  const g = gridOf(), near = new Map(), add = (a, b, w) => { if (!near.has(a)) near.set(a, []); near.get(a).push([b, w]); };
+  for (const [a, b] of list) if (!touches(g, a, b)) { const w = crossing(g, a, b); add(a, b, w); add(b, a, w); }
+  const side = new Map(), up = new Map(), path = (c) => { const out = []; for (let x = c; x !== undefined; x = up.get(x)) out.push(x); return out; };
+  for (const start of [...near.keys()].sort((x, y) => x - y)) {
+    if (side.has(start)) continue;
+    side.set(start, 0);
+    const queue = [start];
+    for (let i = 0; i < queue.length; i++) {
+      const c = queue[i];
+      for (const [x, w] of near.get(c)) {
+        if (!side.has(x)) { side.set(x, side.get(c) ^ w); up.set(x, c); queue.push(x); continue; }
+        if ((side.get(c) ^ side.get(x) ^ w) === 0) continue;
+        const pc = path(c), px = path(x), seen = new Set(pc), meet = px.find((y) => seen.has(y));
+        return [...pc.slice(0, pc.indexOf(meet) + 1), ...px.slice(0, px.indexOf(meet)).reverse()];
+      }
+    }
+  }
+  return null;
+}
+/** Harmonies across the midlines: the two pieces in neighbouring quarters of the board, neither on a midline. */
+function acrossOf(p, seat, list = harmoniesOf(p, seat)) {
+  const g = gridOf();
+  return list.filter(([a, b]) => { const [xa, ya] = g.cells[a], [xb, yb] = g.cells[b]; return xa && ya && xb && yb && (Math.sign(xa) !== Math.sign(xb) || Math.sign(ya) !== Math.sign(yb)); }).length;
+}
+/** Which quarter a point is in (0 to 3), or -1 on a midline. */
+const quarter = (g, c) => { const [x, y] = g.cells[c]; return x && y ? (x > 0 ? (y > 0 ? 0 : 1) : y > 0 ? 3 : 2) : -1; };
+/** The most quarters of the board any one chain of a gardener's harmonies reaches: four is a ring's worth. */
+function quartersOf(p, seat, list = harmoniesOf(p, seat)) {
+  const g = gridOf(), up = new Map(), root = (c) => { while (up.get(c) !== c) c = up.get(c); return c; };
+  for (const [a, b] of list) { if (!up.has(a)) up.set(a, a); if (!up.has(b)) up.set(b, b); up.set(root(a), root(b)); }
+  const seen = new Map();
+  for (const c of up.keys()) { const q = quarter(g, c); if (q < 0) continue; const r = root(c); seen.set(r, (seen.get(r) || 0) | (1 << q)); }
+  let best = 0;
+  for (const m of seen.values()) best = Math.max(best, [0, 1, 2, 3].filter((k) => m & (1 << k)).length);
+  return best;
+}
+const bloomsLeft = (p, seat) => p.reserve[seat].slice(0, BLOOMS).reduce((n, k) => n + k, 0);
+
+// ---- moves ----
+/** Where a piece on `c` may be arranged to: along the lines through empty points (an empty gate may be passed but not rested
+ *  on), turning as it likes, up to its reach; the last step may land on a rival piece it captures. */
+function arrangesFrom(p, c) {
+  const g = gridOf(), k = p.kind[c], reach = REACH[k], out = [];
+  if (!flower(k) || trapped(p, c)) return out;
+  const dist = new Map([[c, 0]]), queue = [c], hit = new Set();
+  for (let i = 0; i < queue.length; i++) {
+    const x = queue[i], d = dist.get(x);
+    if (d >= reach) continue;
+    for (const y of g.step[x]) {
+      if (y === NONE || dist.has(y)) continue;
+      if (p.owner[y] !== NONE) { if (!hit.has(y) && captures(p, c, y) && fits(g, k, y)) { hit.add(y); out.push(y); } continue; }
+      dist.set(y, d + 1); queue.push(y);
+      if (!g.gate[y] && fits(g, k, y)) out.push(y);
+    }
+  }
+  return out;
+}
+const copy = (p) => ({ ...p, owner: [...p.owner], kind: [...p.kind], reserve: p.reserve.map((x) => [...x]), took: [...p.took], made: [...p.made] });
+
+/** Put one move on a copy of the board, nothing more. Returns the copy, its events, and what was captured or swept away. */
+function put(before, m) {
+  const g = gridOf(), p = copy(before), s = p.seat, events = [];
+  if (m.do === "plant") {
+    p.owner[m.to] = s; p.kind[m.to] = m.kind; p.reserve[s][m.kind] -= 1;
+    events.push({ kind: "plant", seat: s, piece: m.kind, at: m.to });
+  } else if (m.do === "arrange") {
+    const piece = p.kind[m.from];
+    events.push({ kind: "arrange", seat: s, piece, from: m.from, at: m.to });
+    if (p.owner[m.to] !== NONE) { events.push({ kind: "capture", seat: s, piece, was: p.owner[m.to], lost: p.kind[m.to], at: m.to }); p.took[s] += 1; }
+    p.owner[m.to] = s; p.kind[m.to] = piece; p.owner[m.from] = NONE; p.kind[m.from] = NONE;
+  } else if (m.do === "tool") {
+    p.reserve[s][m.kind] -= 1;
+    events.push({ kind: "tool", seat: s, piece: m.kind, at: m.to, ...(m.dest !== undefined ? { dest: m.dest } : {}) });
+    if (m.kind === WHEEL) {
+      const ring = g.round[m.to], was = ring.map((x) => [p.owner[x], p.kind[x]]);
+      ring.forEach((x) => { p.owner[x] = NONE; p.kind[x] = NONE; });
+      ring.forEach((x, i) => { if (was[i][0] !== NONE) { const y = ring[(i + 1) % 8]; p.owner[y] = was[i][0]; p.kind[y] = was[i][1]; } });
+      p.owner[m.to] = s; p.kind[m.to] = WHEEL;
+    } else if (m.kind === RAFT) {
+      if (m.dest === undefined) { events.push({ kind: "swept", lost: p.kind[m.to], was: p.owner[m.to], at: m.to }); p.owner[m.to] = NONE; p.kind[m.to] = NONE; } // a Raft on a tool takes both away
+      else { p.owner[m.dest] = p.owner[m.to]; p.kind[m.dest] = p.kind[m.to]; p.owner[m.to] = s; p.kind[m.to] = RAFT; }
+    } else { p.owner[m.to] = s; p.kind[m.to] = m.kind; }
+  }
+  return { position: p, events };
+}
+/** Can a gardener make any move at all, here? An open gate and a bloom to plant is enough; otherwise any arrangement. */
+function canMove(p, seat) {
+  const g = gridOf();
+  if (bloomsLeft(p, seat) > 0 && g.gates.some((c) => p.owner[c] === NONE)) return true;
+  const q = { ...p, seat };
+  for (let c = 0; c < g.size; c++) if (p.owner[c] === seat) for (const to of arrangesFrom(p, c)) if (!clash(put(q, { do: "arrange", from: c, to }).position)) return true;
+  return false;
+}
+/** A move is legal when it leaves no clash and leaves the rival a move to make. */
+const fair = (p, m) => { const q = put(p, m).position; return !clash(q) && canMove(q, 1 - p.seat); };
+/** Is this point free for a tool? Empty and not a gate. */
+const open = (p, c) => p.owner[c] === NONE && !gridOf().gate[c];
+/** Would a Pinwheel on `c` turn the eight points round it legally: no Stone among them, nothing turned off the board, onto
+ *  or out of a gate, or a bloom into the other colour's garden (the clash is checked after). */
+function turns(p, c) {
+  const g = gridOf(), ring = g.round[c];
+  for (let i = 0; i < 8; i++) {
+    const x = ring[i];
+    if (x === NONE || p.owner[x] === NONE) continue;
+    const y = ring[(i + 1) % 8];
+    if (p.kind[x] === ROCK || y === NONE || g.gate[x] || g.gate[y] || !fits(g, p.kind[x], y)) return false;
+  }
+  return !ring.some((x) => x !== NONE && p.kind[x] === ROCK);
+}
+/** The bonus choices open to the gardener to move, before the clash and the rival's move are checked. */
+function bonusMoves(p) {
+  const g = gridOf(), s = p.seat, out = [], gates = g.gates.filter((c) => p.owner[c] === NONE);
+  for (const k of [0, 1, 2, 3, 4, 5, MOON, FOX]) if (p.reserve[s][k] > 0 && (k >= BLOOMS || !growing(p, s))) for (const to of gates) out.push({ do: "plant", kind: k, to });
+  for (const k of TOOLS) {
+    if (!p.reserve[s][k]) continue;
+    if (k === RAFT) {
+      for (let c = 0; c < g.size; c++) {
+        if (p.owner[c] === NONE) continue;
+        if (p.kind[c] >= ROCK) out.push({ do: "tool", kind: RAFT, to: c });
+        else if (blooming(p, c)) for (const d of g.round[c]) if (d !== NONE && open(p, d) && fits(g, p.kind[c], d)) out.push({ do: "tool", kind: RAFT, to: c, dest: d });
+      }
+    } else for (let c = 0; c < g.size; c++) if (open(p, c) && (k !== WHEEL || turns(p, c))) out.push({ do: "tool", kind: k, to: c });
+  }
+  return out;
+}
+/** Every legal move for the gardener to move. */
+function movesOf(p) {
+  if (p.over) return [];
+  const s = p.seat, g = gridOf();
+  if (p.phase === "tools") {
+    const out = [];
+    for (let a = 0; a <= 2; a++) for (let b = 0; b <= 2; b++) for (let c = 0; c <= 2; c++) { const d = TOOLS_CHOSEN - a - b - c; if (d >= 0 && d <= 2) out.push({ do: "tools", pick: [a, b, c, d] }); }
+    return out;
+  }
+  if (p.phase === "opening") return [0, 1, 2, 3, 4, 5].map((k) => ({ do: "open", kind: k }));
+  if (p.bonus) return [...bonusMoves(p).filter((m) => fair(p, m)), { do: "skip" }];
+  const out = [];
+  if (bloomsLeft(p, s) > 0) for (const to of g.gates) if (p.owner[to] === NONE) for (let k = 0; k < BLOOMS; k++) if (p.reserve[s][k] > 0) { const m = { do: "plant", kind: k, to }; if (fair(p, m)) out.push(m); }
+  for (let c = 0; c < g.size; c++) if (p.owner[c] === s) for (const to of arrangesFrom(p, c)) { const m = { do: "arrange", from: c, to }; if (fair(p, m)) out.push(m); }
+  return out.length ? out : [{ do: "pass" }];
+}
+const same = (a, b) => a.do === b.do && a.kind === b.kind && a.to === b.to && a.from === b.from && a.dest === b.dest && (a.pick || []).join() === (b.pick || []).join();
+/** The quick test of one move: the same answer as finding it in the list. */
+function allowsOf(p, m) {
+  if (!m || typeof m !== "object" || Array.isArray(m)) return false;
+  return movesOf(p).some((x) => same(x, m) && Object.keys(x).length === Object.keys(m).length);
+}
+
+const key = (a, b) => (a < b ? `${a}.${b}` : `${b}.${a}`);
+function finish(p, winners, why, events) { p.over = { winners, why }; events.push({ kind: "end", winners, why }); }
+/** The count when a last bloom is played (or the turns run out): more harmonies across the midlines wins; equal is a tie. */
+function count(p, why, events) {
+  const a = acrossOf(p, 0), b = acrossOf(p, 1);
+  events.push({ kind: "count", across: [a, b] });
+  finish(p, a === b ? [0, 1] : [a > b ? 0 : 1], a === b ? `had as many harmonies across the midlines ${why}` : `had more harmonies across the midlines ${why}`, events);
+}
+/** One move and what follows it: the rings, the bonus, the last bloom, the turn passing. */
+function stepOf(before, m) {
+  const g = gridOf(), s = before.seat;
+  if (m.do === "tools") {
+    const p = copy(before);
+    m.pick.forEach((n, i) => { p.reserve[s][TOOLS[i]] = n; });
+    const events = [{ kind: "tools", seat: s, pick: [...m.pick] }];
+    if (s === 1) p.seat = 0; else p.phase = "opening";
+    return { position: p, events };
+  }
+  if (m.do === "open") {
+    const p = copy(before);
+    for (const x of [0, 1]) { p.owner[g.home[x]] = x; p.kind[g.home[x]] = m.kind; p.reserve[x][m.kind] -= 1; }
+    p.phase = "play";
+    return { position: p, events: [{ kind: "open", seat: s, piece: m.kind, at: [...g.home] }] };
+  }
+  const bonus = before.bonus;
+  const had = m.do === "arrange" ? new Set(harmoniesOf(before, s).map(([a, b]) => key(a === m.from ? m.to : a, b === m.from ? m.to : b))) : null;
+  const { position: p, events } = m.do === "skip" || m.do === "pass" ? { position: copy(before), events: [{ kind: m.do, seat: s }] } : put(before, m);
+  p.bonus = false;
+  const rings = [0, 1].map((x) => ringOf(p, x));
+  if (rings[0] || rings[1]) {
+    const w = rings[s] && rings[1 - s] ? [0, 1] : rings[s] ? [s] : [1 - s];
+    for (const x of w) events.push({ kind: "ring", seat: x, cells: rings[x] });
+    finish(p, w, w.length === 2 ? "both closed a ring round the centre" : "closed a ring round the centre", events);
+    return { position: p, events };
+  }
+  if (had) {
+    const fresh = harmoniesOf(p, s).filter(([a, b]) => !had.has(key(a, b))).length;
+    if (fresh) {
+      p.made[s] += fresh;
+      events.push({ kind: "harmony", seat: s, n: fresh });
+      if (bonusMoves(p).some((x) => fair(p, x))) { p.bonus = true; events.push({ kind: "bonus", seat: s }); return { position: p, events }; }
+    }
+  }
+  if (m.do === "plant" && m.kind < BLOOMS && bloomsLeft(p, s) === 0) { count(p, "once a last bloom was played", events); return { position: p, events }; }
+  p.done += 1;
+  if (p.done >= 2 * LIMIT) { count(p, `after ${LIMIT} turns each`, events); return { position: p, events }; }
+  p.seat = 1 - s;
+  p.round = Math.floor(p.done / 2) + 1;
+  if (bonus && m.do !== "skip" && m.do !== "pass") { /* the bonus was the end of the turn */ }
+  return { position: p, events };
+}
+/** A new game: the second gardener chooses their tools first, then the first; the first chooses the opening bloom and moves first. */
+function setupOf(o, rule) {
+  const g = gridOf(), none = () => g.cells.map(() => NONE), reserve = () => [...Array(BLOOMS).fill(EACH), 1, 1, 0, 0, 0, 0];
+  return { grid: true, style: o.style, classic: true, rule, seats: 2, owner: none(), kind: none(), reserve: [reserve(), reserve()], took: [0, 0], made: [0, 0], phase: "tools", seat: 1, done: 0, round: 1, rounds: LIMIT, bonus: false, over: null };
+}
+
+$x.NONE = NONE; $x.NAMES = NAMES; $x.BLOOMS = BLOOMS; $x.MOON = MOON; $x.FOX = FOX; $x.ROCK = ROCK; $x.WHEEL = WHEEL; $x.KNOT = KNOT; $x.RAFT = RAFT; $x.PIECES = PIECES; $x.TOOLS = TOOLS; $x.REACH = REACH; $x.EACH = EACH; $x.TOOLS_EACH = TOOLS_EACH; $x.TOOLS_CHOSEN = TOOLS_CHOSEN; $x.LIMIT = LIMIT; $x.warm = warm; $x.pale = pale; $x.basic = basic; $x.flower = flower; $x.harmonious = harmonious; $x.clashing = clashing; $x.gridOf = gridOf; $x.fits = fits; $x.pointName = pointName; $x.blooming = blooming; $x.growing = growing; $x.trapped = trapped; $x.captures = captures; $x.clash = clash; $x.harmoniesOf = harmoniesOf; $x.ringOf = ringOf; $x.acrossOf = acrossOf; $x.quartersOf = quartersOf; $x.bloomsLeft = bloomsLeft; $x.arrangesFrom = arrangesFrom; $x.movesOf = movesOf; $x.allowsOf = allowsOf; $x.stepOf = stepOf; $x.setupOf = setupOf;
+return $x; })({});
+$m[19] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game (working name; early). Two gardeners share a hex bed round a pond. Five kinds of plant stand on one wheel:
 // each links with the kinds either side of it, overgrows the kind two steps on, and is overgrown by the kind two steps back.
@@ -2573,6 +3555,7 @@ $m[17] = (($x) => {
 // Stone and a Stake for each gardener, set in place of a free sow (pieces); and Custom switches: the opening, entry by gates,
 // facing kinds barred, the count when a pouch is empty, and a ring that need not win.
 const { hexBoard } = $m[7];
+const { allowsOf, movesOf, setupOf, stepOf } = $m[20];
 
 const NONE = -1, STONE = 2, KINDS = 5, EACH = 3, POND = 1, WIN = 1000000; // a Stone stands in the bed's owner list as 2, with no kind
 /** How far a shift goes, for each kind, when the reach switch says "kind". */
@@ -2607,7 +3590,8 @@ const SWITCHES = {
 };
 const normal = () => Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal]));
 const SETS = {
-  classic: (o) => ({ ...normal(), swap: false, opening: "home", reach: "kind", pieces: !!o.pieces, tie: "shared" }), // Traditional plays as the original; equal counts share the garden (tuned by bot series: see tools/garden.mjs)
+  // Traditional (classic) plays its fan rule set on its own board (grid.js, ruling 199). The old Traditional on this bed is Custom with
+  // swap off, opening "home", reach "kind" and ties shared, and stays playable as it was from the shelf (src/shelf/garden/v3).
   ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points", bonus: "any", hedge: true, first: 0, tie: "shared" }), // tuned by bot series: see tools/garden.mjs
 };
 
@@ -2935,13 +3919,14 @@ function step(before, m, call = false) {
 }
 
 const garden = {
-  id: "garden", version: "3",
+  id: "garden", version: "4", // 4: Traditional plays its fan rule set one to one, on its own board (grid.js, ruling 199)
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "ours" }, seats: { values: [2], normal: 2 }, rounds: { values: [16, 24, 32], normal: 24 },
     ...SWITCHES,
   },
 
   setup(o) {
+    if (o.style === "classic") return setupOf(o, { board: "grid" }); // Traditional: the fan rule set's board and pieces
     const rule = SETS[o.style] ? SETS[o.style](o) : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]]));
     const g = bedOf(rule.size), none = () => g.cells.map(() => NONE);
     return {
@@ -2954,6 +3939,7 @@ const garden = {
   /** A sow or a shift; after a move that made a link, a free sow (with pieces, or a Stone or a Stake) or a skip; for the second gardener's first turn, a swap too. */
   moves(p) {
     if (p.over) return [];
+    if (p.grid) return movesOf(p);
     if (p.free) return [...movesFor(p, p.seat, { shift: false, piece: true }), { do: "skip" }];
     const out = movesFor(p, p.seat);
     if (p.offer) out.push({ do: "swap" });
@@ -2963,6 +3949,7 @@ const garden = {
   /** The quick test of one move, the same answer as finding it in the list. */
   allows(p, m) {
     if (p.over || !m || typeof m !== "object" || Array.isArray(m)) return false;
+    if (p.grid) return allowsOf(p, m);
     const s = p.seat, keys = Object.keys(m).sort().join(), n = p.owner.length, cell = (c) => Number.isInteger(c) && c >= 0 && c < n;
     if (m.do === "swap") return keys === "do" && !p.free && !!p.offer;
     if (m.do === "skip") return keys === "do" && !!p.free;
@@ -2973,13 +3960,111 @@ const garden = {
     if (m.do === "stake") return keys === "do,to" && !!p.free && p.rule.pieces && !!p.held[s][1] && cell(m.to) && p.owner[m.to] === s;
     return false;
   },
-  apply: (before, m) => step(before, m, true),
+  apply: (before, m) => (before.grid ? stepOf(before, m) : step(before, m, true)),
   result: (p) => p.over,
 };
 
 $x.NONE = NONE; $x.STONE = STONE; $x.KINDS = KINDS; $x.EACH = EACH; $x.POND = POND; $x.WIN = WIN; $x.REACH = REACH; $x.PLANTS = PLANTS; $x.linking = linking; $x.overgrows = overgrows; $x.SWITCHES = SWITCHES; $x.bedOf = bedOf; $x.boardOf = boardOf; $x.entryOf = entryOf; $x.nameOf = nameOf; $x.linksOf = linksOf; $x.crosses = crosses; $x.ringOf = ringOf; $x.meterOf = meterOf; $x.plantsOf = plantsOf; $x.pouchOf = pouchOf; $x.scoreOf = scoreOf; $x.sowable = sowable; $x.stoneCells = stoneCells; $x.hedgesOf = hedgesOf; $x.shiftsFrom = shiftsFrom; $x.faces = faces; $x.movesFor = movesFor; $x.closers = closers; $x.step = step; $x.garden = garden;
 return $x; })({});
-$m[18] = (($x) => {
+$m[22] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Bots for Traditional's board (grid.js). Each move is tried on a copy and the board is read in whole numbers; no clock, so a
+// seed replays. Easy reads one move with a lot of noise. Normal reads one move and, among its best, takes the first that
+// leaves the rival no ring to close at once. Hard reads its best few against every reply the rival has.
+// The board read: harmonies and harmonies across the midlines, chains reaching round the centre (by the quarters they
+// touch), blooms kept and blooms lost, and blooms a rival could capture next.
+const { BLOOMS, MOON, quartersOf, NAMES, NONE, acrossOf, arrangesFrom, bloomsLeft, blooming, gridOf, harmoniesOf, movesOf, pointName, stepOf } = $m[20];
+
+const WIN = 100000;
+const wins = (q, s) => !!q.over && q.over.winners.length === 1 && q.over.winners[0] === s;
+/** Blooms of `seat` that a rival piece could capture with its next arrangement. */
+function exposed(p, seat) {
+  const g = gridOf(), hit = new Set(), q = { ...p, seat: 1 - seat };
+  for (let c = 0; c < g.size; c++) if (p.owner[c] === 1 - seat && p.kind[c] < 8) for (const to of arrangesFrom(q, c)) if (p.owner[to] === seat) hit.add(to);
+  return hit.size;
+}
+const held = (p, s) => 0.6 * bloomsLeft(p, s) + p.owner.reduce((n, o, c) => n + (o === s && p.kind[c] < BLOOMS ? 1 : 0), 0);
+const out = (p, s) => p.owner.reduce((n, o, c) => n + (o === s && blooming(p, c) ? 1 : 0), 0);
+/** How good the board is for `me`, in whole numbers. */
+function value(p, me) {
+  const them = 1 - me;
+  if (p.over) return p.over.winners.length === 2 ? 0 : p.over.winners[0] === me ? WIN : -WIN;
+  const h = [harmoniesOf(p, me), harmoniesOf(p, them)];
+  const side = (s, l) => 18 * l.length + 30 * acrossOf(p, s, l) + [0, 0, 20, 70, 160][quartersOf(p, s, l)] + Math.round(45 * held(p, s)) + 4 * out(p, s);
+  return side(me, h[0]) - side(them, h[1]) - 25 * exposed(p, me) + 12 * exposed(p, them);
+}
+/** Can the gardener to move close a ring now? */
+const ringNext = (q) => !q.over && movesOf(q).some((m) => m.do !== "pass" && m.do !== "skip" && wins(stepOf(q, m).position, q.seat));
+/** Play out a pending bonus the plain way (the best by the board read), so the rival's turn is what is read next. */
+function settle(q, me) {
+  while (!q.over && q.seat === me && q.bonus) {
+    let best = null, v = -Infinity;
+    for (const m of movesOf(q)) { const r = stepOf(q, m).position, w = value(r, me); if (w > v) { v = w; best = r; } }
+    q = best;
+  }
+  return q;
+}
+
+function* thinking(p, dice, tier = "normal") {
+  const all = movesOf(p), me = p.seat;
+  if (all.length === 1) return all[0];
+  if (p.phase === "tools") return tier === "easy" || tier === "random" ? dice.pick(all) : all.find((m) => m.pick.join() === "1,1,1,1");
+  if (p.phase === "opening") return dice.pick(all);
+  if (tier === "random") return dice.pick(all.filter((m) => m.do !== "skip")) || all[0];
+  const noise = tier === "easy" ? 120 : tier === "hard" ? 3 : 10, list = [];
+  let n = 0;
+  for (const m of all) {
+    const q = stepOf(p, m).position;
+    if (wins(q, me)) return m;
+    list.push({ m, q, v: value(q, me) + dice.below(noise) });
+    if (++n % 16 === 0) yield;
+  }
+  list.sort((x, y) => y.v - x.v);
+  if (tier === "easy") return list[0].m;
+  if (tier === "normal") {
+    for (const c of list.slice(0, 5)) { if (!ringNext(settle(c.q, me))) return c.m; yield; }
+    return list[0].m;
+  }
+  let best = list[0], score = -Infinity;
+  for (const c of list.slice(0, 6)) {
+    const q = settle(c.q, me);
+    let v = value(q, me);
+    if (!q.over) { v = Infinity; for (const r of movesOf(q)) { v = Math.min(v, value(settle(stepOf(q, r).position, q.seat), me)); } }
+    v += dice.below(noise);
+    if (v > score) { score = v; best = c; }
+    yield;
+  }
+  return best.m;
+}
+function choose(p, dice, tier) {
+  const t = thinking(p, dice, tier);
+  for (;;) { const s = t.next(); if (s.done) return s.value; }
+}
+
+/** One plain sentence on why a move is good. */
+function explain(p, m) {
+  const me = p.seat, them = 1 - me;
+  if (m.do === "tools") return `Take ${m.pick.map((k, i) => `${k} ${NAMES[8 + i]}${k === 1 ? "" : "s"}`).join(", ")}: one of each keeps every answer to hand.`;
+  if (m.do === "open") return `Open with ${NAMES[m.kind]}: any bloom is a fair start.`;
+  if (m.do === "skip") return "Let the bonus go: no bonus helps just now.";
+  if (m.do === "pass") return "There is no move: pass.";
+  const q = stepOf(p, m).position;
+  if (wins(q, me)) return q.over.why.includes("ring") ? "This closes a ring of harmonies round the centre and wins." : "This plays your last bloom while you lead the count across the midlines, and wins.";
+  const what = m.do === "plant" ? `Plant ${NAMES[m.kind]} at ${pointName(m.to)}` : m.do === "tool" ? `Set the ${NAMES[m.kind]} at ${pointName(m.to)}` : p.owner[m.to] !== NONE ? `${NAMES[p.kind[m.from]]} captures ${NAMES[p.kind[m.to]]}` : `Move ${NAMES[p.kind[m.from]]} to ${pointName(m.to)}`;
+  if (ringNext(settle(p, me)) && !ringNext(settle(q, me))) return `${what}: it stops the ring your rival could close next.`;
+  if (q.seat === me && q.bonus) return `${what}: it makes a new harmony and earns a bonus.`;
+  if (p.owner[m.to] !== NONE && m.do === "arrange") return `${what}: the rival loses a bloom for good.`;
+  const a = quartersOf(p, me), b = quartersOf(q, me);
+  if (b > a) return `${what}: your harmonies then reach ${b} of the 4 quarters round the centre.`;
+  if (harmoniesOf(q, them).length < harmoniesOf(p, them).length) return `${what}: it breaks a rival harmony.`;
+  if (exposed(q, me) < exposed(p, me)) return `${what}: it takes a bloom out of reach of capture.`;
+  if (m.do === "plant" && m.kind === MOON) return `${what}: the ${NAMES[MOON]} is in harmony with every bloom on its lines.`;
+  return `${what}: it keeps your blooms safe and your options open.`;
+}
+
+$x.value = value; $x.thinking = thinking; $x.choose = choose; $x.explain = explain;
+return $x; })({});
+$m[21] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Bots for the garden game. Each move is tried on a copy and the bed is read in whole numbers; no clock, so a seed replays.
 // Easy reads one move with a lot of noise and never looks at the rival's reply. Normal reads one move, stops a ring the
@@ -2988,7 +4073,9 @@ $m[18] = (($x) => {
 // The gentle bot is the lesson's: it plays as easy, but overgrows nothing and lets rings be.
 // The swap: the first gardener opens where its book says the game is nearest even, and the second swaps only when the
 // opening it was given wins more often than not for the one who made it (the book is from bot games with the swap off).
-const { NONE, PLANTS, STONE, WIN, boardOf, closers, crosses, entryOf, garden, hedgesOf, linksOf, meterOf, nameOf, plantsOf, scoreOf, shiftsFrom, step } = $m[17];
+const { NONE, PLANTS, STONE, WIN, boardOf, closers, crosses, entryOf, garden, hedgesOf, linksOf, meterOf, nameOf, plantsOf, scoreOf, shiftsFrom, step } = $m[19];
+
+const { explain: gridExplain, thinking: gridThinking } = $m[22];
 
 const TIERS = ["easy", "normal", "hard"];
 
@@ -3133,6 +4220,7 @@ function worst(q, me, few = 3) {
 
 /** Choose a move a little at a time. `dice` breaks ties and adds the easy bot's noise. */
 function* thinking(p, dice, tier = "normal") {
+  if (p.grid) return yield* gridThinking(p, dice, tier === "gentle" ? "easy" : tier); // Traditional's own board
   const all = garden.moves(p), me = p.seat, them = 1 - me;
   if (all.length === 1) return all[0];
   if (tier === "random") return dice.pick(all.filter((m) => m.do !== "skip" && m.do !== "pass")) || all[0];
@@ -3182,6 +4270,7 @@ function choose(p, dice, tier) {
 // ---- the hint ----
 /** One plain sentence on why a move is good, from what it does to the bed. */
 function explain(p, m) {
+  if (p.grid) return gridExplain(p, m);
   const me = p.seat, them = 1 - me, q = step(p, m).position, name = (c) => PLANTS[p.kind[c]];
   if (m.do === "swap") return "Swap: by the bots' book this opening favours whoever made it, so take it as your own.";
   if (m.do === "skip") return "Let the free sow go: no sow helps just now.";
@@ -3213,7 +4302,7 @@ function hint(p, dice) {
 
 $x.TIERS = TIERS; $x.gapOf = gapOf; $x.value = value; $x.openingOf = openingOf; $x.BOOK = BOOK; $x.thinking = thinking; $x.choose = choose; $x.explain = explain; $x.hint = hint;
 return $x; })({});
-$m[19] = (($x) => {
+$m[23] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A table game open at an older version of its rules (the rules shelf, src/shelf): its hints come from the bot frozen beside
 // that version (game.frozen.bot), or there are none when that version had none; and How to play says it may describe the newer version.
@@ -3245,7 +4334,7 @@ function withOldNote(body, game, today) {
 
 $x.olderThan = olderThan; $x.hintBot = hintBot; $x.oldNote = oldNote; $x.withOldNote = withOldNote;
 return $x; })({});
-$m[21] = (($x) => {
+$m[25] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Go back to a round, in a table game against bots (plan phase 2: restore points for table games).
 // A match is a seed and a list of moves, so any earlier point is rebuilt exactly by playing the first n moves again:
@@ -3259,7 +4348,7 @@ $m[21] = (($x) => {
 // after those it shares with the line in hand (keep: how many it shares, tail: the rest), so a branch costs only what
 // it played after it parted. A Concerto of Conquest game to the end is about 36 kB; eight whole lines would be under 300 kB.
 // Not offered in live or link play (the other player has a say), nor in a game on the clock.
-const { canon, createMatch, openSave: openCore } = $m[12];
+const { canon, createMatch, openSave: openCore } = $m[14];
 
 const MOST = 8;
 const MAX_MOVES = 20000, SALT = /^[0-9a-f]{8}$/;
@@ -3467,7 +4556,7 @@ function restoreView(x) {
 
 $x.MOST = MOST; $x.treeFor = treeFor; $x.rebuild = rebuild; $x.pointsOf = pointsOf; $x.offered = offered; $x.costOf = costOf; $x.goBack = goBack; $x.switchTo = switchTo; $x.branchName = branchName; $x.rename = rename; $x.pin = pin; $x.rows = rows; $x.packTree = packTree; $x.readTree = readTree; $x.adopt = adopt; $x.saveWith = saveWith; $x.openSave = openSave; $x.restoreView = restoreView;
 return $x; })({});
-$m[23] = (($x) => {
+$m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One camera for every look. Board point (x, y) in board pixels, height Z in screen pixels.
 // The *To methods write into fields and make no objects, so picking makes no garbage.
@@ -3536,7 +4625,7 @@ function pick(cam, m, sx, sy, top, unit, most) {
 
 $x.Camera = Camera; $x.pick = pick;
 return $x; })({});
-$m[24] = (($x) => {
+$m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns a list of hexes into what the painter needs: a picture of cell numbers and a picture of heights.
 const ROOT3 = Math.sqrt(3);
@@ -3588,7 +4677,7 @@ function hexPicture(cells, rough, sea = [], size = 44) {
 
 $x.noise = noise; $x.hexPicture = hexPicture;
 return $x; })({});
-$m[26] = (($x) => {
+$m[30] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // p76: one hover and selection language for the boards in the desktop app (docs/plans/unified-ui.md 11.3). A mark is drawn in
 // the style's two fixed inks together, a dark line inside a pale one, so it reads on any land and any seat colour; the chosen
@@ -3617,13 +4706,13 @@ const ringRound = (ctx, pts, heavy = false) => ring(ctx, () => { ctx.beginPath()
 
 $x.MARK_DARK = MARK_DARK; $x.MARK_PALE = MARK_PALE; $x.GHOST = GHOST; $x.ringWidths = ringWidths; $x.ring = ring; $x.ringAt = ringAt; $x.ringRound = ringRound;
 return $x; })({});
-$m[25] = (($x) => {
+$m[29] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The mesh layer: real shapes standing on the ground, shared by every game. Each model is sent to the graphics card once and
 // drawn many times (instanced), lit by the same lamp as the ground, hidden by raised cells through the depth the ground writes,
 // and casting soft shadows by way of one height picture seen from the lamp, redrawn only when a piece moves.
 // A style is data (style.js): its palette, finishes and lamp go in as numbers; no code here knows one style from another.
-const { GHOST } = $m[26];
+const { GHOST } = $m[30];
 const HEAD = `#version 300 es
 precision highp float;
 uniform vec2 uView,uMid,uC,uYaw,uTilt; uniform vec3 uSun; uniform vec4 uWin; uniform float uS,uQ,uK,uLift,uTall,uOut;
@@ -3833,7 +4922,7 @@ class Meshes {
 
 $x.HEAD = HEAD; $x.SHADE = SHADE; $x.withParts = withParts; $x.program = program; $x.DEPTH = DEPTH; $x.aim = aim; $x.Meshes = Meshes;
 return $x; })({});
-$m[28] = (($x) => {
+$m[32] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The geometry kit: models made in code, our own work. A shape is a flat list of corners, three to a triangle,
 // ten numbers a corner: place (x, y, z with z up), which way it faces, colour (a slot in the style's palette, a shade about 128, and a spare), and finish
@@ -3940,7 +5029,7 @@ function bake(v) {
 
 $x.ears = ears; $x.sides = sides; $x.lathe = lathe; $x.prism = prism; $x.box = box; $x.move = move; $x.bake = bake;
 return $x; })({});
-$m[29] = (($x) => {
+$m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Styles, as data. A style is a palette, a set of finishes, a lamp, a surface, a table to lie on and a named set of models:
 // nothing in the grounds, the mesh layer or the recipes knows one style from another, so a new style is a new entry here
@@ -4150,13 +5239,13 @@ function seatsOf(chosen, style) { const s = styleOf(style), set = SEATS[seatSet(
 
 $x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.groundOf = groundOf; $x.stylesFor = stylesFor; $x.wear = wear; $x.clothOver = clothOver; $x.withPieces = withPieces; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
 return $x; })({});
-$m[27] = (($x) => {
+$m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The recipes: every model the boards stand on the table, made in code with the kit (our own work, in the manner of painted
 // war-game miniatures: metal bases, matte paint, the owner's colour as enamel). One cell's radius is 1; z is up; +y is toward the player.
 // A recipe paints with the style's palette slots, so another style recolours all of them at once.
-const { bake, box, lathe, move, prism, sides } = $m[28];
-const { SLOT } = $m[29];
+const { bake, box, lathe, move, prism, sides } = $m[32];
+const { SLOT } = $m[33];
 
 const c = (slot, shade = 128) => [SLOT[slot], shade, 0], TAU = Math.PI * 2, UP = Math.PI / 2;
 const ring = (n, r, f) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; f(Math.cos(a) * r, Math.sin(a) * r, a, i); } };
@@ -4355,7 +5444,7 @@ function models(kit = {}, fine = false) {
 
 $x.unpack = unpack; $x.models = models;
 return $x; })({});
-$m[31] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by tools/models.mjs from tools/figures.json; do not edit by hand. The sculpted models on the shelf (site/models/), each
 // fetched only when a board in 3D shows it, with its licence and the credit line the credits panel shows players.
@@ -4380,13 +5469,13 @@ const SHELF = {
 
 $x.SHELF = SHELF;
 return $x; })({});
-$m[30] = (($x) => {
+$m[34] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Sculpted pieces in place of the recipes made in code, where they are better: which model stands for a piece in each era and
 // region, and fetching each one only when a board in 3D first shows it. Looks only: no rule ever reads a model. The recipes stay
 // as the fallback (Flat, a page with no shelf, a style that keeps to its own set, a model not yet arrived) and nothing waits on one.
-const { SHELF } = $m[31];
-const { unpack } = $m[27];
+const { SHELF } = $m[35];
+const { unpack } = $m[31];
 
 /** Which shelf model takes a recipe's place, by era. A name missing here, or from the shelf, keeps its recipe. */
 const ERAS = {
@@ -4444,7 +5533,7 @@ function figures(era, fetch, got) {
 
 $x.ERAS = ERAS; $x.REGIONS = REGIONS; $x.SORT = SORT; $x.eraOf = eraOf; $x.figures = figures;
 return $x; })({});
-$m[33] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // p126: the table a 3D board lies on, looks only: a felt top the size of the board and a wooden edge round it, made in code (no
 // picture). Pure: the table's size from a board's bounds and the felt's two tones from its cloth, so they are tested alone
@@ -4496,13 +5585,13 @@ function feltOf(baize) {
 
 $x.boundsOf = boundsOf; $x.tableOf = tableOf; $x.feltOf = feltOf;
 return $x; })({});
-$m[32] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The painter: WebGL2 by hand. One full-screen triangle; the shader undoes the camera and walks down to the first cell top.
 // It writes the depth of what it found, so that the mesh layer's real shapes are hidden by raised cells, and it takes their shadows.
-const { DEPTH, SHADE, withParts } = $m[25];
-const { noise } = $m[24];
-const { feltOf } = $m[33];
+const { DEPTH, SHADE, withParts } = $m[29];
+const { noise } = $m[28];
+const { feltOf } = $m[37];
 const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
@@ -4933,7 +6022,7 @@ class Painter {
 
 $x.joinSea = joinSea; $x.shoreField = shoreField; $x.edgeField = edgeField; $x.Painter = Painter;
 return $x; })({});
-$m[34] = (($x) => {
+$m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Boards at rest while the game is hidden (docs/plans/unified-ui.md 9.2, risk R3): on the desktop app's stage a game hidden in
 // the launcher's menus is told so (site/stagelink.js), and nothing on the page that draws the board asks for a frame until it
@@ -4955,13 +6044,13 @@ function whenAwake(fn) { if (hushed) owed.add(fn); else fn(); }
 
 $x.hushBoards = hushBoards; $x.boardsHushed = boardsHushed; $x.whenAwake = whenAwake;
 return $x; })({});
-$m[35] = (($x) => {
+$m[39] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a board at a glance: the goods' own symbols and their key, pips under a number, a port's rate on a plate by its flag,
 // a seat's routes as links between hexes, and flags on what can still act. Our own simple shapes, drawn in code.
 // Looks only: no rule ever reads them.
-const { bake, box } = $m[28];
-const { SLOT } = $m[29];
+const { bake, box } = $m[32];
+const { SLOT } = $m[33];
 
 const TAU = Math.PI * 2, INK = "#1a1411", PALE = "#fdf6e4";
 const oval = (c, x, y, rx, ry, a = 0) => { c.moveTo(x + rx * Math.cos(a), y + rx * Math.sin(a)); c.ellipse(x, y, rx, ry, a, 0, TAU); c.closePath(); };
@@ -5133,7 +6222,7 @@ function legend(items, title = "Goods") {
 
 $x.GLYPHS = GLYPHS; $x.GOODS = GOODS; $x.glyph = glyph; $x.stamp = stamp; $x.pips = pips; $x.portPlate = portPlate; $x.flag = flag; $x.linkModels = linkModels; $x.linkEnds = linkEnds; $x.stageLinks = stageLinks; $x.drawLinks = drawLinks; $x.legend = legend;
 return $x; })({});
-$m[36] = (($x) => {
+$m[40] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Names on the map and number plates that keep out of each other's way. A plate that would cover another is moved to the
 // nearest free place and tied back to its piece by a thin line; a name that has no room, or no room in its province, is left out.
@@ -5225,7 +6314,7 @@ function drawNames(ctx, cam, m, show, unit, places, taken, hover, plates, tall, 
 
 $x.spread = spread; $x.tie = tie; $x.reach = reach; $x.nameFont = nameFont; $x.word = word; $x.drawNames = drawNames;
 return $x; })({});
-$m[37] = (($x) => {
+$m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Render quality: Flat, Standard (the board as it always was) and High (the desktop app's finer board).
 // Looks only: no rule, seed or saved game ever reads it. A page says where it runs (bridge.info().kind) and what the
@@ -5281,7 +6370,7 @@ function stepDown(level, frames, budget = 18.5) {
 
 $x.TIERS = TIERS; $x.TIER_KEY = TIER_KEY; $x.HIGH_SLOW = HIGH_SLOW; $x.tiersFor = tiersFor; $x.chooseTier = chooseTier; $x.LEVELS = LEVELS; $x.TOP = TOP; $x.stepDown = stepDown;
 return $x; })({});
-$m[38] = (($x) => {
+$m[42] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // World fill (p59): a map much wider than its room opens as tall as the room, on your own land, and pans. The sums are here, so
 // Node can test them; src/map/board.js and site/table.js use them.
@@ -5368,7 +6457,7 @@ function drawnShare(poly, room, w, h) {
 
 $x.DISC = DISC; $x.HOUSE = HOUSE; $x.deskSizes = deskSizes; $x.tileFrame = tileFrame; $x.fillZoom = fillZoom; $x.holdSpan = holdSpan; $x.canMove = canMove; $x.edgeSpot = edgeSpot; $x.miniSize = miniSize; $x.clippedArea = clippedArea; $x.drawnShare = drawnShare;
 return $x; })({});
-$m[39] = (($x) => {
+$m[43] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // p122: models that move for a moment, looks only: a ship over a sea crossing or a landing, and dice tumbling onto the table on the
 // faces the rules threw. Pure: the poses at a moment and which moves go by sea, so they are tested alone (test/shipsdice.test.mjs).
@@ -5452,33 +6541,33 @@ function landingsOf(was, now, near) {
 
 $x.sailPose = sailPose; $x.tossPose = tossPose; $x.crossingOf = crossingOf; $x.crossingPath = crossingPath; $x.landingsOf = landingsOf;
 return $x; })({});
-$m[22] = (($x) => {
+$m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A hex board on a page: the painted surface, standing pieces and emblems, picking, looks and animation.
 // It never changes a game. It is told what to show and says which cell was pointed at.
-const { Camera, pick } = $m[23];
-const { hexPicture } = $m[24];
-const { Meshes } = $m[25];
-const { models, unpack } = $m[27];
+const { Camera, pick } = $m[27];
+const { hexPicture } = $m[28];
+const { Meshes } = $m[29];
+const { models, unpack } = $m[31];
 // figures hook
-const { figures } = $m[30];
-const { Painter } = $m[32];
-const { boardsHushed, whenAwake } = $m[34];
-const { STYLES, styleOf, wear } = $m[29];
+const { figures } = $m[34];
+const { Painter } = $m[36];
+const { boardsHushed, whenAwake } = $m[38];
+const { STYLES, styleOf, wear } = $m[33];
 // reading hook (p10-reading): the goods, pips, ports, links and flags; names and plates that keep clear of each other
-const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[35];
-const { drawNames, spread, tie } = $m[36];
+const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[39];
+const { drawNames, spread, tie } = $m[40];
 // tier hook: High, the desktop app's finer board (src/map/tier.js)
-const { LEVELS, TOP, stepDown } = $m[37];
+const { LEVELS, TOP, stepDown } = $m[41];
 // world fill (p59): a wide map opens as tall as its room and pans, kept on the map
-const { canMove, fillZoom, holdSpan } = $m[38];
+const { canMove, fillZoom, holdSpan } = $m[42];
 // p76: the desktop board pass: one hover and selection language, preview pieces, number discs clear of buildings
-const { GHOST, ringAt, ringRound } = $m[26];
+const { GHOST, ringAt, ringRound } = $m[30];
 // p122: a ship over a crossing and dice tumbling onto the table, for a moment (looks only)
-const { sailPose, tossPose } = $m[39];
-const { DISC, HOUSE, deskSizes } = $m[38];
+const { sailPose, tossPose } = $m[43];
+const { DISC, HOUSE, deskSizes } = $m[42];
 // p126: the table under the board, felt and a wooden edge, sized from the board (looks only)
-const { boundsOf, tableOf } = $m[33];
+const { boundsOf, tableOf } = $m[37];
 
 const DEG = Math.PI / 180;
 const LOOKS = {
@@ -5553,7 +6642,7 @@ function seatPattern(ctx, seat, rgb) {
 const tower = (c) => { c.beginPath(); [[-0.3, 0], [-0.22, -0.62], [-0.31, -0.7], [-0.31, -1.04], [-0.17, -1.04], [-0.17, -0.92], [-0.07, -0.92], [-0.07, -1.04], [0.07, -1.04], [0.07, -0.92], [0.17, -0.92], [0.17, -1.04], [0.31, -1.04], [0.31, -0.7], [0.22, -0.62], [0.3, 0]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
 
 // stage hook (unified-ui.md 9.2, risk R3): while the game is hidden in the launcher's menus no board draws a frame (src/map/hush.js)
-$x.hushBoards = $m[34].hushBoards;
+$x.hushBoards = $m[38].hushBoards;
 
 /** Can this device draw the moving board at all? */
 function canDraw() {
@@ -6352,7 +7441,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
 
 $x.LOOKS = LOOKS; $x.EMBLEMS = EMBLEMS; $x.emblem = emblem; $x.seatPattern = seatPattern; $x.canDraw = canDraw; $x.canHigh = canHigh; $x.createBoard = createBoard;
 return $x; })({});
-$m[41] = (($x) => {
+$m[45] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -6361,7 +7450,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "9cacb5c1";
+const BUILD = "5fc5d9ef";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -6434,7 +7523,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.MARK_EARLY = MARK_EARLY; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.PUBLIC_TEST_SKINS = PUBLIC_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[43] = (($x) => {
+$m[47] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A game's page on the launcher's stage (ruling 166.5; docs/plans/unified-ui.md, B1): its side of the messages. The launcher's
 // side is site/stage.js. A page joins only when the desktop app's launcher (overture://app/site/home.html) is its parent and
@@ -6515,13 +7604,13 @@ function joinStage() {
 
 $x.staged = staged; $x.onTheStage = onTheStage; $x.stageHidden = stageHidden; $x.onStage = onStage; $x.MENUS_CLOCK_KEY = MENUS_CLOCK_KEY; $x.MENUS_CLOCK = MENUS_CLOCK; $x.menusClock = menusClock; $x.setMenusClock = setMenusClock; $x.menusHold = menusHold; $x.tellStage = tellStage; $x.joinStage = joinStage;
 return $x; })({});
-$m[42] = (($x) => {
+$m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // The one frame it stands aside for is the desktop app's own stage: an app page framed by the app's launcher, which is the top
 // page (site/stagelink.js, ruling 166.6). The shell keeps everything else out (desktop/frames.js); on the website the protocol is
 // https, so nothing changes there.
-const { joinStage, staged } = $m[43];
+const { joinStage, staged } = $m[47];
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
 try { const t = localStorage.getItem("capo-tent-theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch { /* no page, or storage is off: the system's choice stands */ }
 
@@ -6540,7 +7629,7 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[45] = (($x) => {
+$m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Written by tools/early.mjs from release/standing.json: do not edit by hand. The pages under their bar, or with no score
 // yet (the slip rule), by surface, as page keys. Scores: beta-1, with beta-3's desktop Capo and launcher (2026-12-06).
@@ -6549,13 +7638,13 @@ const EARLY = { desktop: ["game", "home", "glass", "inch", "banners", "fable"], 
 
 $x.EARLY = EARLY;
 return $x; })({});
-$m[44] = (($x) => {
+$m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Marked early" (the slip rule, RELEASING.md): a small badge and one plain line on a page under its bar. Which pages are
 // early is in site/early.js (written by tools/early.mjs from release/standing.json). Nothing is shown until MARK_EARLY in
 // site/config.js is on: off in the repository, on in the release's copy (tools/release.mjs).
-const { MARK_EARLY } = $m[41];
-const { EARLY } = $m[45];
+const { MARK_EARLY } = $m[45];
+const { EARLY } = $m[49];
 
 /** The one plain line the mark reads as. */
 const EARLY_LINE = "Early: still being polished";
@@ -6612,11 +7701,11 @@ function markPage(doc, key = pageKey(), surface = surfaceOf(), on = MARK_EARLY, 
 
 $x.EARLY_LINE = EARLY_LINE; $x.isEarly = isEarly; $x.surfaceOf = surfaceOf; $x.pageKey = pageKey; $x.earlyMark = earlyMark; $x.markCards = markCards; $x.markPage = markPage;
 return $x; })({});
-$m[40] = (($x) => {
+$m[44] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-const { BUILD, SOURCE_URL, VERSION } = $m[41];
-const { guard } = $m[42];
-const { markPage } = $m[44];
+const { BUILD, SOURCE_URL, VERSION } = $m[45];
+const { guard } = $m[46];
+const { markPage } = $m[48];
 
 /** Every page shows its version and where its source can be read. */
 function footer() {
@@ -6634,7 +7723,7 @@ function footer() {
 
 $x.footer = footer;
 return $x; })({});
-$m[48] = (($x) => {
+$m[52] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -6643,7 +7732,7 @@ $m[48] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, update tells of a newer version and installs it, packs gets asset packs, and prefs keeps the launcher's look. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[41];
+const { VERSION } = $m[45];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -6749,7 +7838,7 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.storySaveWords = storySaveWords; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[49] = (($x) => {
+$m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Game skins: the words a table game shows and the look it wears, never its rules. A skin changes no rule, rule key, save,
 // link, replay, match record or hash: it only renames what is shown, and may name a style pack (src/map/style.js) to wear.
@@ -6760,7 +7849,7 @@ $m[49] = (($x) => {
 // A player may make a skin of their own: a skin file (format overture-skin, version 1), data only, read by readSkin below. Custom
 // skins are test skins too, and are kept in localStorage capo-skins-custom (the app also keeps each as a save of kind "skin").
 // Nothing here touches the page except those kept choices, so it is tested in Node.
-const { STYLES, STYLE_KEY } = $m[29];
+const { STYLES, STYLE_KEY } = $m[33];
 
 /** Each game's words, ours (lower case) to the inspiration's (the family's, for the stacking game and Floral Harmony). A one-word singular also matches its simple plural, and a word given as
  *  itself keeps a phrase as it is (so "as well" is never a feature). Longer phrases are matched first. */
@@ -7083,15 +8172,15 @@ const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.p
 
 $x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.aOrAn = aOrAn; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
-$m[47] = (($x) => {
+$m[51] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[48];
+const { bridge } = $m[52];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
-const { setTestSkins, skinSay, term: skinTerm } = $m[49];
-const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[41];
+const { setTestSkins, skinSay, term: skinTerm } = $m[53];
+const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[45];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -7187,13 +8276,13 @@ const known = () => (asked ??= wordingReady());
 
 $x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.testFlag = testFlag; $x.testSeen = testSeen; $x.setTestFlag = setTestFlag; $x.useGame = useGame; $x.skinned = skinned; $x.term = term; $x.swap = swap; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
 return $x; })({});
-$m[46] = (($x) => {
+$m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Games played by pasting a link. The whole game is in the part after #, which browsers do not send to the host.
 // With a password the game is locked (AES-GCM, the key made from the password by PBKDF2) before it goes in the link.
-const { Refusal } = $m[12];
-const { SITE_URL } = $m[41];
-const { say } = $m[47];
+const { Refusal } = $m[14];
+const { SITE_URL } = $m[45];
+const { say } = $m[51];
 
 const ID = 6, SALT = 16, IV = 12, ROUNDS = 250000, PLACE = "capo-link-";
 const broken = () => new Refusal("link", "that link is broken or not complete");
@@ -7253,7 +8342,7 @@ const linkGames = {
 
 $x.canLock = canLock; $x.newId = newId; $x.makeLink = makeLink; $x.readLink = readLink; $x.linkGames = linkGames;
 return $x; })({});
-$m[50] = (($x) => {
+$m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The play record: one line for each game finished on this computer, kept here and never sent anywhere (phase 5,
 // "play and review"). A line is { game, ruleSet, seats, result, moves, minutes, version, date, id, lesson? }: which of the
@@ -7262,7 +8351,7 @@ $m[50] = (($x) => {
 // counts once. No names, no machine details, nothing the player typed.
 // The app keeps it through the bridge (prefs "plays", written whole or not at all: desktop/prefs.js); the website keeps it
 // in this browser's storage. The hooks: each table game's end (site/table.js finish) and Capo's endings (site/game.js).
-const { VERSION } = $m[41];
+const { VERSION } = $m[45];
 
 /** The nine games, in Home's order, by their page keys. Capo's page key is "game". */
 const NINE = [["banners", "Concerto of Conquest"], ["fable", "Shanty of the Shores"], ["glass", "Pastorale of Plenty"], ["inch", "Rhapsody of Realms"], ["game", "Capo, the story game"],
@@ -7373,12 +8462,12 @@ function finishedOf(plays) {
 
 $x.NINE = NINE; $x.RESULTS = RESULTS; $x.FORMAT = FORMAT; $x.STORE_KEY = STORE_KEY; $x.MOST = MOST; $x.VERSION_RE = VERSION_RE; $x.VERSIONS = VERSIONS; $x.dayOf = dayOf; $x.shortId = shortId; $x.minutesOf = minutesOf; $x.checkPlay = checkPlay; $x.recordOf = recordOf; $x.addPlay = addPlay; $x.readPlays = readPlays; $x.recordPlay = recordPlay; $x.tableEnd = tableEnd; $x.capoEnd = capoEnd; $x.finishedOf = finishedOf;
 return $x; })({});
-$m[51] = (($x) => {
+$m[55] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
 // is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
-const { bridge } = $m[48];
+const { bridge } = $m[52];
 
 const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
 
@@ -7545,13 +8634,13 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[52] = (($x) => {
+$m[56] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
 // that only tells). It can be ended at any time; once finished or ended it is not offered again, and the menu teaches again.
 // skins hook: every line the coach shows or speaks is said in the current skin's words for the page's game (site/words.js).
-const { skinned } = $m[47];
+const { skinned } = $m[51];
 
 const make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = skinned(text); if (cls) e.className = cls; return e; };
 const press = (text, cls) => { const b = make("button", text, cls); b.type = "button"; return b; };
@@ -7691,11 +8780,11 @@ function coach(T, L, key, go) {
 
 $x.coach = coach;
 return $x; })({});
-$m[53] = (($x) => {
+$m[57] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
-const { SHELF } = $m[31];
+const { SHELF } = $m[35];
 
 // the built pages point this at the site's own shelf when served, and at nothing when a page is opened by double-click (no fetching there)
 const SHELF_URL = "../site/models/";
@@ -7720,7 +8809,7 @@ function shelfCredits() {
 
 $x.shelf = shelf; $x.shelfCredits = shelfCredits;
 return $x; })({});
-$m[54] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -7868,14 +8957,14 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.BOARD_FIRST = BOARD_FIRST; $x.boardFirst = boardFirst; $x.drawerWidth = drawerWidth; $x.boardRoom = boardRoom; $x.roomShare = roomShare; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.heraldKey = heraldKey; $x.linesOf = linesOf; $x.shownOf = shownOf; $x.briefOf = briefOf; $x.closingOf = closingOf; $x.landing = landing; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[56] = (($x) => {
+$m[60] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
 // It never changes a game and never holds one up: the board already shows the new position, and motion only follows it.
 // Places are asked for every frame (where(i, dx, dy) gives a point and a piece's size there), so a board that pans keeps them.
-const { emblem } = $m[22];
-const { boardsHushed, whenAwake } = $m[34];
+const { emblem } = $m[26];
+const { boardsHushed, whenAwake } = $m[38];
 
 const out3 = (k) => 1 - (1 - k) ** 3, smooth = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k, shade = (rgb, f, add = 0) => `rgb(${rgb.map((v) => Math.round(clamp(v * f + add, 0, 255)))})`;
@@ -8180,13 +9269,13 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
 
 $x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[58] = (($x) => {
+$m[62] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The free music and sounds pack (packs/audio-free, the desktop app's optional download): its index, the sounds decoded from it, and
 // the music beds that play under a page. Nothing here is needed: with no app, no pack or a bad file, every question answers "none"
 // and the games keep the cues they make themselves (site/sound.js). The pack is read through the app's own bridge (bridge.packs).
-const { bridge: appBridge } = $m[48];
-const { audio: appAudio, settings: appSettings } = $m[54];
+const { bridge: appBridge } = $m[52];
+const { audio: appAudio, settings: appSettings } = $m[58];
 
 const PACK_ID = "audio-free";
 const NAME = /^[\w-]{1,40}$/, FILE = /^[\w-]{1,60}\.ogg$/;
@@ -8290,15 +9379,15 @@ function makeBeds(pack, { audio = appAudio, settings = appSettings, every = 400,
 
 $x.PACK_ID = PACK_ID; $x.parseIndex = parseIndex; $x.makePack = makePack; $x.takeOf = takeOf; $x.makeBeds = makeBeds;
 return $x; })({});
-$m[57] = (($x) => {
+$m[61] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
 // player's sound switch and volume (site/shell.js), and silent until a press has woken them. Where the desktop app has the free
 // music and sounds pack installed (site/soundpack.js), a cue plays its recording instead, one by one as each is ready, and
 // Concerto of Conquest has music under it; with no pack, or for a cue the pack lacks, the cue is made here as before.
-const { audio, settings } = $m[54];
-const { bridge } = $m[48];
-const { makeBeds, makePack, takeOf } = $m[58];
+const { audio, settings } = $m[58];
+const { bridge } = $m[52];
+const { makeBeds, makePack, takeOf } = $m[62];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -8420,7 +9509,7 @@ function voice(key, events, move, p, moving, at = {}) {
 
 $x.CUES = CUES; $x.beds = beds; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
-$m[55] = (($x) => {
+$m[59] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion and sound for the table games: what each game's events look like as they happen, played over the board.
 // The rules have already moved when this is called, and the panel already shows where things stand: nothing here holds up a
@@ -8428,9 +9517,9 @@ $m[55] = (($x) => {
 // person can act meanwhile), and a bot waits for the moment to be told (stageLeft) before its next move. With motion reduced
 // (the setting, or the system's wish) nothing moves; with the sound off nothing sounds. The camera follows a rival's move only
 // while the player has not moved the map lately.
-const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[56];
-const { settings } = $m[54];
-const { voice } = $m[57];
+const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[60];
+const { settings } = $m[58];
+const { voice } = $m[61];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
 let spree = { turn: "", n: 0 }; // the fights of the bot turn being told, to tell the later ones briefly
@@ -9097,12 +10186,12 @@ function hail(box, colours) {
 
 $x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.sail = sail; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.barTag = barTag; $x.stir = stir; $x.settle = settle; $x.hail = hail;
 return $x; })({});
-$m[59] = (($x) => {
+$m[63] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // World fill (p59): board first, a map much wider than its room opens as tall as the room, on your own land (src/map/board.js fill).
 // This is what the page adds round it: a Whole map button in the zoom row, an overview in a corner (the whole world, your view as a
 // box: click to go there), buttons at the room's edges to move the view, and a marker at the edge for a move made out of sight.
-const { edgeSpot, miniSize } = $m[38];
+const { edgeSpot, miniSize } = $m[42];
 
 const NS = "http://www.w3.org/2000/svg";
 /** A small line icon, drawn in the button's own colour. */
@@ -9236,14 +10325,14 @@ function worldView({ T, board, on, room, zoom, el }) {
 
 $x.worldView = worldView;
 return $x; })({});
-$m[62] = (($x) => {
+$m[66] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The room server's address (ruling 155; server/worker/), read from the one place it is set: the entry named "worker" in
 // PLAY_ADDRESSES (site/config.js). Empty there, everything here says "none" and nothing is ever contacted.
 // Plain code with no page and no network, so the website (site/rooms.js), the desktop shell (desktop/main.js lets the pages
 // reach this address and nothing else) and the tools (tools/roompolicy.mjs writes it into the table pages' rule; npm run check
 // holds them equal) all read it the same way.
-const { PLAY_ADDRESSES } = $m[41];
+const { PLAY_ADDRESSES } = $m[45];
 
 /** The worker's address from the named list, or null. Only a secure address, or this computer while trying it out. */
 function workerAddress(list = PLAY_ADDRESSES) {
@@ -9267,7 +10356,7 @@ function toWorker(url, base = workerAddress()) {
 
 $x.workerAddress = workerAddress; $x.workerSources = workerSources; $x.toWorker = toWorker;
 return $x; })({});
-$m[61] = (($x) => {
+$m[65] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rooms on the small worker (ruling 155; server/worker/): a short room code in place of pasted links, who is at the
 // table, signals for a direct connection and the room as relay when none opens, play by turn with a "your turn" notice,
@@ -9277,17 +10366,17 @@ $m[61] = (($x) => {
 // The worker checks every move by the same rules; a refusal comes back as a Refusal with the worker's code and words.
 // A room carries the shared line (src/core/line.js): making or joining one sends every version of the game this copy holds, with
 // their rules hashes, as a live greeting does, and the room runs the newest all hold or refuses with the live link's words.
-const { Refusal } = $m[12];
-const { heldOf, rulesOf } = $m[15];
-const { workerAddress } = $m[62];
-const { say } = $m[47];
+const { Refusal } = $m[14];
+const { heldOf, rulesOf } = $m[17];
+const { workerAddress } = $m[66];
+const { say } = $m[51];
 
 const WIRE = 1; // as server/worker/wire.js
 const ROOM = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{6}$/;
 const SAVE = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{5}(?:-[2-9BCDFGHJKLMNPQRSTVWXZ]{5}){3}$/;
 const PLACE = "capo-room-", offline = () => new Refusal("offline", "the rooms cannot be reached just now: play by link instead");
 
-$x.workerAddress = $m[62].workerAddress;
+$x.workerAddress = $m[66].workerAddress;
 /** What a page sends of the line for one game: its version and rules hash, and every version it holds. Given a version, only that
  *  one is offered (a table begun in it, or a page that plays one version only). */
 function lineFor(game, version) {
@@ -9417,14 +10506,14 @@ function roomsAt(base = workerAddress(), { fetcher = globalThis.fetch?.bind(glob
 
 $x.WIRE = WIRE; $x.ROOM = ROOM; $x.SAVE = SAVE; $x.lineFor = lineFor; $x.localSeats = localSeats; $x.passDigest = passDigest; $x.roomsAt = roomsAt;
 return $x; })({});
-$m[63] = (($x) => {
+$m[67] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play through a room (ruling 155; server/worker/): the same live exchange as a direct connection, carried by the room's
 // relay instead of a WebRTC data channel. Tables by turns run src/core/session.js, real time runs src/core/lockstep.js; either
 // way the greeting picks the newest rules version both copies hold, the state-hash checkpoints compare both games, and a split
 // stops both sides and saves both records, exactly as over a direct connection. The room passes each message on whole, unread.
 // Used by site/livelink.js and site/inchplay.js; the same in the desktop app, which lets its pages reach the room server only.
-const { DEALT, Refusal } = $m[12];
+const { DEALT, Refusal } = $m[14];
 
 /** The largest relayed message read: a split carries both whole games. */
 const MOST = 900000;
@@ -9479,7 +10568,7 @@ function relayLive(rooms, code, { peer, live, on = {} }) {
 
 $x.MOST = MOST; $x.ready = ready; $x.relayLive = relayLive;
 return $x; })({});
-$m[60] = (($x) => {
+$m[64] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
@@ -9489,14 +10578,14 @@ $m[60] = (($x) => {
 // When the two games part (their fingerprints differ), the table stops for good and both records are saved for the maker.
 // Once the owner has set a room server (PLAY_ADDRESSES in site/config.js; server/worker/), a room code can stand in for the two
 // links: the same session runs through the room's relay (site/roomlive.js), with the same greeting, checks and words.
-const { Refusal, SPLIT, createMatch, createSession, openSave, packGame, splitFile } = $m[12];
-const { DIFFERENT } = $m[15];
-const { saveTo } = $m[48];
-const { LIVE_ADDRESSES } = $m[41];
-const { makeLink, readLink } = $m[46];
-const { lineFor, roomsAt } = $m[61];
-const { ready, relayLive } = $m[63];
-const { say: spoken } = $m[47];
+const { Refusal, SPLIT, createMatch, createSession, openSave, packGame, splitFile } = $m[14];
+const { DIFFERENT } = $m[17];
+const { saveTo } = $m[52];
+const { LIVE_ADDRESSES } = $m[45];
+const { makeLink, readLink } = $m[50];
+const { lineFor, roomsAt } = $m[65];
+const { ready, relayLive } = $m[67];
+const { say: spoken } = $m[51];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, PART = 3000, HAND = "capo-live-reply", MOST = 2000000;
 const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
@@ -9860,7 +10949,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.splitName = splitName; $x.ROOM_PRIVACY = ROOM_PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[66] = (($x) => {
+$m[70] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -9893,14 +10982,14 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[65] = (($x) => {
+$m[69] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address
 // (one exception, behind CREDIT_LINKS_ON_SHELF: the two addresses in a scenario's credit).
-const { crosses } = $m[66];
+const { crosses } = $m[70];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -10041,15 +11130,15 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.OPEN_CREDIT = OPEN_CREDIT; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[64] = (($x) => {
+$m[68] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[65];
-const { SOURCE_URL } = $m[41];
-const { SAVE_NAMES, webBridge } = $m[48];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[69];
+const { SOURCE_URL } = $m[45];
+const { SAVE_NAMES, webBridge } = $m[52];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -10183,7 +11272,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[68] = (($x) => {
+$m[72] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Anything shaped like an AI key, taken out of a text. Its own small module so a page that only needs this
 // (site/carry.js, on every table game) does not carry the whole AI desk; site/ai.js gives it on as its own scrub().
@@ -10193,7 +11282,7 @@ const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join
 
 $x.scrub = scrub;
 return $x; })({});
-$m[69] = (($x) => {
+$m[73] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -10239,7 +11328,7 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.ABOUT_APP = ABOUT_APP; $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[67] = (($x) => {
+$m[71] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -10250,10 +11339,10 @@ $m[67] = (($x) => {
 // The file: { kind: "overture-export", v: 1, made, version, items: { <storage key>: <the text stored under it> } }.
 // Left out on purpose: games by link and rooms (capo-link-*, capo-room-*, capo-inch-live*, capo-live-reply), which belong
 // to the browser that holds the seat, and this device's speed notes (capo-3d-slow, capo-map-flat).
-const { scrub } = $m[68];
-const { webBridge } = $m[48];
-const { VERSION } = $m[41];
-const { ABOUT_APP } = $m[69];
+const { scrub } = $m[72];
+const { webBridge } = $m[52];
+const { VERSION } = $m[45];
+const { ABOUT_APP } = $m[73];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -10362,7 +11451,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[72] = (($x) => {
+$m[76] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -10409,7 +11498,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[71] = (($x) => {
+$m[75] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -10420,7 +11509,7 @@ $m[71] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[72];
+const { CATALOGUE, TARGETS } = $m[76];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -10456,16 +11545,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[70] = (($x) => {
+$m[74] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
-const { WEB_TRIM } = $m[41];
-const { bridge } = $m[48];
-const { WHY, gate } = $m[71];
-const { CATALOGUE, TARGETS } = $m[72];
+const { WEB_TRIM } = $m[45];
+const { bridge } = $m[52];
+const { WHY, gate } = $m[75];
+const { CATALOGUE, TARGETS } = $m[76];
 
-$x.WHY = $m[71].WHY;
+$x.WHY = $m[75].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -10508,15 +11597,15 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
-$m[73] = (($x) => {
+$m[77] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Make my own words: a small editor for a skin file (src/skins/skins.js, format overture-skin). Pick a game, see its terms as
 // two columns (our word, shown word), change the shown word, add or remove a row, name the skin, then Save, Export or Import.
 // Only words, a board style and a piece set: the rules, saves, links and replays never see a skin. A custom skin is a test
 // skin, so the pages show this editor only while test skins are on. Text is always text: no markup is written.
 // On the desktop a saved skin is also kept as a save of kind "skin"; syncSkins reads those back into this page's skins.
-const { GAMES, PIECES, SKINS, SKIN_MAX, addCustomSkin, customSkins, gameTerms, plainWord, readSkin, removeCustomSkin, setSkin, writeSkin } = $m[49];
-const { STYLES } = $m[29];
+const { GAMES, PIECES, SKINS, SKIN_MAX, addCustomSkin, customSkins, gameTerms, plainWord, readSkin, removeCustomSkin, setSkin, writeSkin } = $m[53];
+const { STYLES } = $m[33];
 
 /** Each game's name, as written (a skin never changes a title). */
 const GAME_NAMES = { banners: "Concerto of Conquest", fable: "Shanty of the Shores", glass: "Pastorale of Plenty", inch: "Rhapsody of Realms", margins: "Envoy Ensemble", tile: "Masonry Melody", stacking: "Arpeggio Ascent", garden: "Floral Harmony" };
@@ -10729,7 +11818,7 @@ function skinEditor(doc, opts = {}) {
 
 $x.GAME_NAMES = GAME_NAMES; $x.syncSkins = syncSkins; $x.recordOf = recordOf; $x.skinEditor = skinEditor;
 return $x; })({});
-$m[76] = (($x) => {
+$m[80] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher shell: the desktop app's Home (site/home.html) as places, in five layouts (docs/plans/launcher-ui.md,
 // sections 2 and 6; ruling 164). The places are one document in one order in every layout: Home, Continue, Library,
@@ -11223,7 +12312,7 @@ function createShell(doc, o = {}) {
 
 $x.PLACES = PLACES; $x.LAYOUTS = LAYOUTS; $x.DEFAULT_LAYOUT = DEFAULT_LAYOUT; $x.LAYOUT_KEY = LAYOUT_KEY; $x.LISTS = LISTS; $x.layoutOf = layoutOf; $x.GAME = GAME; $x.gameOf = gameOf; $x.placeOf = placeOf; $x.nameOf = nameOf; $x.shows = shows; $x.along = along; $x.gridMove = gridMove; $x.matches = matches; $x.typing = typing; $x.nextRegion = nextRegion; $x.statusBox = statusBox; $x.say = say; $x.TOAST_MS = TOAST_MS; $x.toast = toast; $x.setLayout = setLayout; $x.createShell = createShell;
 return $x; })({});
-$m[75] = (($x) => {
+$m[79] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher's looks (docs/plans/launcher-ui.md sections 3 to 5, ruling 164; docs/plans/launcher-themes.md, ruling 167):
 // five themes and the sixteen Classic looks, each with a light and a dark set and a Dim tone worked out from the dark,
@@ -11233,7 +12322,7 @@ $m[75] = (($x) => {
 // game's pages, a save, a link or a replay. The website keeps its one look: startLook does nothing where there is no prefs.
 // Nothing here touches the page when imported, so the gate (tools/check.mjs) and the tests read it as plain data.
 
-const { toast: sharedToast } = $m[76];
+const { toast: sharedToast } = $m[80];
 /** The eleven colours, in the theme file's order. */
 const TOKENS = Object.freeze(["ground", "surface", "raised", "ink", "muted", "accent", "accentInk", "focus", "danger", "success", "line"]);
 /** Each colour's name in words. */
@@ -11841,7 +12930,7 @@ async function startLook(host = globalThis) {
 
 $x.TOKENS = TOKENS; $x.NAMES = NAMES; $x.PAIRS = PAIRS; $x.LAYOUTS = LAYOUTS; $x.LATER_LAYOUTS = LATER_LAYOUTS; $x.FONTS = FONTS; $x.LOOKS = LOOKS; $x.DEFAULT_LOOK = DEFAULT_LOOK; $x.lookOf = lookOf; $x.GROUPS = GROUPS; $x.lookGroup = lookGroup; $x.ratio = ratio; $x.hsl = hsl; $x.unhsl = unhsl; $x.push = push; $x.needOf = needOf; $x.check = check; $x.pairWords = pairWords; $x.fixPair = fixPair; $x.fixAll = fixAll; $x.fromAccent = fromAccent; $x.dimOf = dimOf; $x.TONES = TONES; $x.tonesOf = tonesOf; $x.PIGMENTS = PIGMENTS; $x.SIGNALS = SIGNALS; $x.inkOn = inkOn; $x.nearest = nearest; $x.hueOn = hueOn; $x.accentReadout = accentReadout; $x.withAccent = withAccent; $x.ACCENTS = ACCENTS; $x.VERSION = VERSION; $x.GROUNDS = GROUNDS; $x.MOTIONS = MOTIONS; $x.DENSITIES = DENSITIES; $x.RADII = RADII; $x.RADIUS_PX = RADIUS_PX; $x.SCALES = SCALES; $x.PANELS = PANELS; $x.ICON_SETS = ICON_SETS; $x.defaultRecord = defaultRecord; $x.presetRecord = presetRecord; $x.warTent = warTent; $x.presetOf = presetOf; $x.normalise = normalise; $x.mend = mend; $x.THEME_MAX = THEME_MAX; $x.readTheme = readTheme; $x.writeTheme = writeTheme; $x.MYLOOKS_FORMAT = MYLOOKS_FORMAT; $x.SLOTS = SLOTS; $x.normaliseSlots = normaliseSlots; $x.slotsRecord = slotsRecord; $x.system = system; $x.resolve = resolve; $x.iconTones = iconTones; $x.properties = properties; $x.applyLook = applyLook; $x.canKeep = canKeep; $x.readLook = readLook; $x.loadLook = loadLook; $x.saveLook = saveLook; $x.loadMyLooks = loadMyLooks; $x.saveMyLooks = saveMyLooks; $x.sheet = sheet; $x.standingBox = standingBox; $x.standingWarning = standingWarning; $x.toast = toast; $x.SEEN_KEY = SEEN_KEY; $x.usedBefore = usedBefore; $x.noteBar = noteBar; $x.welcome = welcome; $x.startLook = startLook;
 return $x; })({});
-$m[74] = (($x) => {
+$m[78] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The look in every game (ruling 166, docs/plans/unified-ui.md 3.1, option A1): the token map. In the desktop app a game's
 // page takes the launcher's kept look: its eleven colours, its type and its shape, and the player's density, corners and
@@ -11863,8 +12952,8 @@ $m[74] = (($x) => {
 //   tableLook(record, sys)           - the record resolved and mended, with the guards run: no page needed.
 //   tableProperties(state)           - the custom properties for that state.
 //   seatRing(rgb, state)             - whether a seat's colour needs a ring in ink on the chrome (guard 3).
-const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, presetRecord, ratio, readLook, resolve, system, unhsl } = $m[75];
-const { clothOver } = $m[29];
+const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, presetRecord, ratio, readLook, resolve, system, unhsl } = $m[79];
+const { clothOver } = $m[33];
 
 const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const hexOf = (a) => "#" + a.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
@@ -12067,52 +13156,52 @@ function startTableLook({ host = globalThis, bridge = host.bridge, skin = () => 
 
 $x.LACQUER = LACQUER; $x.panelOver = panelOver; $x.guardPanels = guardPanels; $x.checkPanels = checkPanels; $x.SEAT_NEED = SEAT_NEED; $x.seatRing = seatRing; $x.tableLook = tableLook; $x.tableProperties = tableProperties; $x.paintTable = paintTable; $x.unpaintTable = unpaintTable; $x.paintClearSheet = paintClearSheet; $x.unpaintClearSheet = unpaintClearSheet; $x.CLOTH_KEY = CLOTH_KEY; $x.CLOTHS = CLOTHS; $x.clothChosen = clothChosen; $x.clothOf = clothOf; $x.startTableLook = startTableLook;
 return $x; })({});
-$m[20] = (($x) => {
+$m[24] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
 // A game gives its rules, its board and its own move panel.
-const { Refusal, chance, compareGames, createMatch, packGame, seedState, unpackGame } = $m[12];
+const { Refusal, chance, compareGames, createMatch, packGame, seedState, unpackGame } = $m[14];
 const { shelve } = $m[1];
-const { OLDER } = $m[15];
+const { OLDER } = $m[17];
 // restore hook: go back to a round against bots, and the branches kept; its openSave wraps the core one (shelf versions
 // included) and also reads the branches a save kept (site/restore.js)
-const { MOST: BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin: pinBranch, rename: renameBranch, restoreView, saveWith, switchTo } = $m[21];
-const { EMBLEMS, emblem, hushBoards } = $m[22];
-const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[29];
-const { footer } = $m[40];
+const { MOST: BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin: pinBranch, rename: renameBranch, restoreView, saveWith, switchTo } = $m[25];
+const { EMBLEMS, emblem, hushBoards } = $m[26];
+const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[33];
+const { footer } = $m[44];
 // stage hook (ruling 166.5): on the desktop app's stage, how the game stands goes to the launcher's Now playing card
-const { MENUS_CLOCK, menusClock, onStage, onTheStage, setMenusClock, tellStage } = $m[43];
-const { canLock, linkGames, makeLink, newId, readLink } = $m[46];
-const { BUILD, SOURCE_URL, VERSION } = $m[41];
-const { SAVE_NAMES, bridge, saveTo } = $m[48];
-const { recordPlay, tableEnd } = $m[50];
-const { continueHanded, openHanded, pickSave, wayIn } = $m[51];
-const { coach } = $m[52];
+const { MENUS_CLOCK, menusClock, onStage, onTheStage, setMenusClock, tellStage } = $m[47];
+const { canLock, linkGames, makeLink, newId, readLink } = $m[50];
+const { BUILD, SOURCE_URL, VERSION } = $m[45];
+const { SAVE_NAMES, bridge, saveTo } = $m[52];
+const { recordPlay, tableEnd } = $m[54];
+const { continueHanded, openHanded, pickSave, wayIn } = $m[55];
+const { coach } = $m[56];
 // figures hook
-const { shelfCredits } = $m[53];
-const { CHOICES, PACE, SCALE, boardFirst, boardRoom, briefOf, closingOf, cue, heraldKey, landing, linesOf, ranked, resultText, saveSettings, settings, sfx, shownOf, takeBack, wake } = $m[54];
+const { shelfCredits } = $m[57];
+const { CHOICES, PACE, SCALE, boardFirst, boardRoom, briefOf, closingOf, cue, heraldKey, landing, linesOf, ranked, resultText, saveSettings, settings, sfx, shownOf, takeBack, wake } = $m[58];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, settle, stageLeft, stir } = $m[55];
+const { hail, settle, stageLeft, stir } = $m[59];
 // world fill hook (p59): a wide map board first: Whole map, the overview, the edge buttons and markers (site/worldview.js)
-const { worldView } = $m[59];
+const { worldView } = $m[63];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[60];
+const { liveLink } = $m[64];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[64];
+const { shareView, shelfView } = $m[68];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[67];
+const { exportPart } = $m[71];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[70];
-const { offerApp } = $m[69];
-const { withOldNote } = $m[19];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[74];
+const { offerApp } = $m[73];
+const { withOldNote } = $m[23];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
-const { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } = $m[47];
+const { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } = $m[51];
 // skins hook: words and look without changing the rules (src/skins/skins.js); shown text goes through skinned(), the rules never do
-const { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } = $m[49];
+const { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } = $m[53];
 // skins hook: Make my own words, with the test skins
-const { skinEditor, syncSkins } = $m[73];
+const { skinEditor, syncSkins } = $m[77];
 // look hook (ruling 166): in the desktop app the launcher's look draws this screen's chrome, never the board (site/tablelook.js)
-const { CLOTHS, paintClearSheet, seatRing, startTableLook, unpaintClearSheet } = $m[74];
+const { CLOTHS, paintClearSheet, seatRing, startTableLook, unpaintClearSheet } = $m[78];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -13464,13 +14553,98 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.plain = plain; $x.sleep = sleep; $x.inspiredCaption = inspiredCaption; $x.attribution = attribution; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[77] = (($x) => {
+$m[82] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Traditional's board, flat (src/games/garden/grid.js): a round board of line crossings, four gates at the ends of the
+// midlines, four central gardens (two warm, two pale) round the centre point, pieces drawn in code, harmonies as lines.
+// Each gardener has their own base (round for the first, square for the second) and each piece its own outline, so colour
+// is never the only sign: a warm bloom has a dark heart, a pale bloom a light one, and the petals count its reach.
+const { FOX, KNOT, MOON, NONE, RAFT, REACH, ROCK, WHEEL, gridOf, harmoniesOf, warm } = $m[20];
+const { RGB } = $m[24];
+
+const NS = "http://www.w3.org/2000/svg", S = 26, EDGE = "#3a2b1e", SOIL = "#8a6a48", WARM = "#b5654f", PALE = "#d9d2bd", GATE = "#a5845a";
+const make = (t, at = {}) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(at)) e.setAttribute(k, String(v)); return e; };
+const rgb = (c) => `rgb(${c.join(",")})`;
+const inkOf = (c) => (c.reduce((s, v, i) => s + [0.21, 0.72, 0.07][i] * (v / 255) ** 2.2, 0) > 0.19 ? "#1a1411" : "#fdf6e4");
+/** Where a point is drawn: x to the right, y up the board (the first gardener sits at the bottom). */
+const spot = (c) => { const [x, y] = gridOf().cells[c]; return [x * S, -y * S]; };
+
+/** A piece's outline about a point, in one ink. Blooms: petals by reach round a heart (dark for warm, light for pale).
+ *  The Moonflower a crescent, the Foxglove a stem of bells; the tools a boulder, a pinwheel, a thorny knot, a raft. */
+function pieceGlyph(kind, ink) {
+  const g = make("g", { fill: "none", stroke: ink, "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" });
+  const path = (d, fill = false) => g.append(make("path", fill ? { d, fill: ink, stroke: "none" } : { d }));
+  if (kind < 6) {
+    const n = REACH[kind];
+    for (let k = 0; k < n; k++) { const a = (2 * Math.PI * k) / n - Math.PI / 2; g.append(make("ellipse", { cx: (6 * Math.cos(a)).toFixed(1), cy: (6 * Math.sin(a)).toFixed(1), rx: 3.4, ry: 3.4 })); }
+    g.append(make("circle", { r: 3, fill: warm(kind) ? ink : "none" }));
+  } else if (kind === MOON) path("M3-8A8 8 0 1 0 3 8A6 6 0 1 1 3-8Z", true);
+  else if (kind === FOX) { path("M0 9V-9"); for (const y of [-6, -1, 4]) path(`M-1 ${y}c-4 0-5 3-5 4h5z`, true); }
+  else if (kind === ROCK) path("M-8 4l3-8 7-3 7 4 0 6-7 4z", true);
+  else if (kind === WHEEL) { for (let k = 0; k < 4; k++) g.append(make("path", { d: "M0 0L0-9 5-5Z", fill: ink, stroke: "none", transform: `rotate(${90 * k})` })); }
+  else if (kind === KNOT) path("M-8 0Q-4-7 0 0T8 0M-6-5l2 2M6 5l-2-2M-2 5l1-2M2-5l-1 2");
+  else if (kind === RAFT) { path("M-9 2h18l-4 5h-10z", true); path("M0 2V-8l6 6H0"); }
+  return g;
+}
+/** A piece on its gardener's base. Tools stand on a smaller base: they belong to whoever set them but act on both. */
+function pieceMark(kind, seat, x = 0, y = 0, size = 1) {
+  const g = make("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${size})` }), c = RGB[seat] || [200, 190, 170], ink = inkOf(c), r = kind >= ROCK ? 10 : 11.5;
+  const base = seat === 1 ? make("rect", { x: -r, y: -r, width: 2 * r, height: 2 * r, rx: 4 }) : make("circle", { r: r + 0.5 });
+  base.setAttribute("fill", rgb(c)); base.setAttribute("stroke", EDGE); base.setAttribute("stroke-width", 2);
+  g.append(base, pieceGlyph(kind, ink));
+  return g;
+}
+
+/** The whole board as an SVG. lit: { cells (rings), dots, ring (the chosen piece), aim }; ring: the winning ring's points. */
+function gridSvg(p, lit, tap, ring = []) {
+  const g = gridOf(), R = 8.9 * S, svg = make("svg", { viewBox: `${-R - 4} ${-R - 4} ${2 * R + 8} ${2 * R + 8}`, role: "img" });
+  svg.setAttribute("aria-label", "The garden. The lists in the move panel choose places.");
+  const ground = make("g"), lines = make("g"), plants = make("g"), marks = make("g", { "pointer-events": "none" });
+  ground.append(make("circle", { r: R, fill: SOIL, stroke: EDGE, "stroke-width": 3 }));
+  // the four central gardens: triangles between the midlines and the diamond's edge, warm where x and y share a sign
+  for (const [sx, sy] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) {
+    const pts = [[0, 0], [7 * sx, 0], [0, 7 * sy]].map(([x, y]) => `${x * S},${-y * S}`).join(" ");
+    ground.append(make("polygon", { points: pts, fill: sx * sy > 0 ? WARM : PALE, opacity: 0.75 }));
+  }
+  for (const line of g.lines) {
+    const [a, b] = [spot(line[0]), spot(line[line.length - 1])], mid = g.cells[line[0]][0] === g.cells[line[line.length - 1]][0] ? g.cells[line[0]][0] === 0 : g.cells[line[0]][1] === 0;
+    ground.append(make("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: EDGE, "stroke-width": mid ? 2.2 : 1, opacity: mid ? 0.9 : 0.55 }));
+  }
+  for (const c of g.gates) { const [x, y] = spot(c); ground.append(make("rect", { x: x - 12, y: y - 12, width: 24, height: 24, rx: 3, fill: GATE, stroke: EDGE, "stroke-width": 2, transform: `rotate(45 ${x} ${y})` })); }
+  g.cells.forEach((_, c) => {
+    const [x, y] = spot(c), hit = make("circle", { cx: x, cy: y, r: S / 2, fill: "transparent" });
+    hit.addEventListener("click", () => tap(c));
+    ground.append(hit);
+  });
+  const gold = new Set(ring.map((c, k) => `${c}.${ring[(k + 1) % ring.length]}`));
+  for (const s of [0, 1]) for (const [a, b] of harmoniesOf(p, s)) {
+    const [x1, y1] = spot(a), [x2, y2] = spot(b), won = gold.has(`${a}.${b}`) || gold.has(`${b}.${a}`);
+    lines.append(make("line", { x1, y1, x2, y2, stroke: EDGE, "stroke-width": won ? 10 : 7, "stroke-linecap": "round" }), make("line", { x1, y1, x2, y2, stroke: won ? "#f2cf63" : rgb(RGB[s]), "stroke-width": won ? 6 : 4, "stroke-linecap": "round", "stroke-dasharray": s ? "8 4" : "none" }));
+  }
+  p.owner.forEach((s, c) => {
+    if (s === NONE) return;
+    const [x, y] = spot(c), m = pieceMark(p.kind[c], s, x, y, g.gate[c] ? 0.85 : 1);
+    m.addEventListener("click", () => tap(c));
+    plants.append(m);
+  });
+  for (const c of lit.dots || []) { const [x, y] = spot(c); marks.append(make("circle", { cx: x, cy: y, r: 4.5, fill: "#f6efd8", stroke: EDGE, "stroke-width": 1.4 })); }
+  for (const c of lit.cells || []) { const [x, y] = spot(c); marks.append(make("circle", { cx: x, cy: y, r: 15, fill: "none", stroke: "#f2cf63", "stroke-width": 3, "stroke-dasharray": "4 3" })); }
+  if (lit.ring >= 0) { const [x, y] = spot(lit.ring); marks.append(make("circle", { cx: x, cy: y, r: 15, fill: "none", stroke: "#f6efd8", "stroke-width": 3.5 })); }
+  if (lit.aim >= 0) { const [x, y] = spot(lit.aim); marks.append(make("circle", { cx: x, cy: y, r: 14, fill: "rgba(246,239,216,.3)", stroke: "#f2cf63", "stroke-width": 3.5 })); }
+  svg.append(ground, lines, plants, marks);
+  return { svg, cells: g.cells.map((_, c) => spot(c)) };
+}
+
+$x.spot = spot; $x.pieceGlyph = pieceGlyph; $x.pieceMark = pieceMark; $x.gridSvg = gridSvg;
+return $x; })({});
+$m[81] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game's flat board: soil tiles round a pond, plants drawn in code, links as lines, and the pond meter.
 // Each kind has its own outline and each gardener their own base (a round one, a square one), so colour is never the only sign.
 // It answers the table as a board does (site/table.js): show, light, clear, layout, at, destroy; it has no looks to choose.
-const { NONE, STONE, boardOf, entryOf, linksOf, meterOf } = $m[17];
-const { RGB } = $m[20];
+const { NONE, STONE, boardOf, entryOf, linksOf, meterOf } = $m[19];
+const { RGB } = $m[24];
+const { gridSvg } = $m[82];
 
 const NS = "http://www.w3.org/2000/svg", S = 30, W = Math.sqrt(3) * S;
 const SOIL = ["#8a6a48", "#836444", "#8f6f4c"], BED = "#a5845a", WATER = "#4f7f95", WATER2 = "#6f9db0", EDGE = "#3a2b1e";
@@ -13506,6 +14680,12 @@ function gardenBoard(T, stage, o) {
   let room = {}, lit = { cells: [], ring: -1, aim: -1, dots: [] }, svg = null, cells = [], shownOver = false;
   const fit = () => { if (svg) Object.assign(svg.style, { left: `${room.left || 0}px`, top: `${room.top || 0}px`, width: `calc(100% - ${(room.left || 0) + (room.right || 0)}px)`, height: `calc(100% - ${(room.top || 0) + (room.bottom || 0)}px)` }); };
   function draw() {
+    if (T.match.position.grid) { // Traditional's own board (site/gardengrid.js)
+      const p = T.match.position, ring = p.over ? (T.match.events.find((e) => e.kind === "ring")?.cells || []) : [];
+      ({ svg, cells } = gridSvg(p, lit, o.tap, ring));
+      stage.replaceChildren(svg); fit(); shownOver = !!p.over;
+      return;
+    }
     const p = T.match.position, g = boardOf(p), R = g.radius, ext = W * (R + 1);
     cells = g.cells.map(centre);
     svg = make("svg", { viewBox: `${-ext} ${-S * 1.5 * R - S * 1.4} ${2 * ext} ${S * 3 * R + S * 2.8}`, role: "img" });
@@ -13578,14 +14758,14 @@ function gardenBoard(T, stage, o) {
 
 $x.glyph = glyph; $x.plantMark = plantMark; $x.gardenBoard = gardenBoard;
 return $x; })({});
-$m[79] = (($x) => {
+$m[84] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game's models (early): five plants made in code with the geometry kit, each on a base in its gardener's enamel,
 // and the pond meter's stone. Our own shapes. Each kind has its own outline, so colour is never the only sign:
 // Reed tall spikes with seed heads, Fern a fan of fronds, Sedge a low tuft, Thistle a ball on a stem, Clover three round leaves.
 // One cell's radius is 1; z is up. Looks only: no rule ever reads a model. Named "garden-" so they never take another game's place.
-const { bake, lathe, move, prism } = $m[28];
-const { SLOT } = $m[29];
+const { bake, lathe, move, prism } = $m[32];
+const { SLOT } = $m[33];
 
 const c = (slot, shade = 128) => [SLOT[slot], shade, 0], TAU = Math.PI * 2, UP = Math.PI / 2;
 /** The base every plant stands on: a low disc in the gardener's enamel (round for the first, eight-sided for the second, as on the flat board's round and square). */
@@ -13634,19 +14814,19 @@ function gardenModels() {
 
 $x.gardenModels = gardenModels;
 return $x; })({});
-$m[78] = (($x) => {
+$m[83] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game's board on the shared 3D layer (src/map/board.js), early: the bed as tilted tiles round a sunk pond, the plants
 // as models on their gardeners' bases, links as low bars in the gardener's colour (a closed ring in gold), and the pond meter as
 // stones in the pond. Where the device cannot draw it, or the player chooses Flat, the flat board (site/gardenboard.js) stands
 // instead; it answers the table the same way, so the page never knows which it has. The plants join the board's models by its
 // `add` (the stacking hook in src/map/board.js), so the shared layer needs nothing of its own for this game.
-const { LOOKS, canDraw, createBoard } = $m[22];
-const { STYLES, STYLE_KEY, groundOf } = $m[29];
-const { gardenModels } = $m[79];
-const { NONE, STONE, boardOf, entryOf, linksOf, meterOf } = $m[17];
-const { ICONS, RGB } = $m[20];
-const { gardenBoard } = $m[77];
+const { LOOKS, canDraw, createBoard } = $m[26];
+const { STYLES, STYLE_KEY, groundOf } = $m[33];
+const { gardenModels } = $m[84];
+const { NONE, STONE, boardOf, entryOf, linksOf, meterOf } = $m[19];
+const { ICONS, RGB } = $m[24];
+const { gardenBoard } = $m[81];
 
 const SOIL = [[138, 106, 72], [131, 100, 68], [143, 111, 76]], BED = [165, 132, 90], WATER = [79, 127, 149], GOLD = [242, 207, 99], NOBODY = [96, 120, 128];
 const SLOW = "capo-3d-slow", get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -13709,16 +14889,16 @@ function gardenTable(T, stage, o) {
   }
   const bedOf = (p) => (p ? boardOf(p) : null);
   const bedCell = (p, g, i) => entryOf(p, 0)[i] || entryOf(p, 1)[i];
-  const start = () => { if (T.match && canDraw() && !weak && kept !== "flat") to3d(LOOKS[kept] ? kept : "relief"); else toFlat(); };
+  const start = () => { if (T.match && !T.match.position.grid && canDraw() && !weak && kept !== "flat") to3d(LOOKS[kept] ? kept : "relief"); else toFlat(); };
   let bed = "";
-  const sameBed = () => { const p = T.match?.position, k = p ? `${p.rule.size}/${p.rule.sowing}` : ""; const same = k === bed; bed = k; return same; };
+  const sameBed = () => { const p = T.match?.position, k = p ? (p.grid ? "grid" : `${p.rule.size}/${p.rule.sowing}`) : ""; const same = k === bed; bed = k; return same; };
   start();
   sameBed();
 
   return {
-    get looks() { return canDraw() ? Object.entries(LOOKS).map(([k, v]) => [k, v.name]) : []; },
+    get looks() { return canDraw() && !T.match?.position.grid ? Object.entries(LOOKS).map(([k, v]) => [k, v.name]) : []; },
     get look() { return b ? b.look : "flat"; },
-    setLook(k) { if (k === "flat") { if (b) toFlat(); } else if (LOOKS[k]) { if (b) b.setLook(k); else to3d(k); } },
+    setLook(k) { if (k === "flat") { if (b) toFlat(); } else if (LOOKS[k] && !T.match?.position.grid) { if (b) b.setLook(k); else to3d(k); } },
     get styles() { return b ? Object.entries(STYLES).map(([k, v]) => [k, v.name]) : []; },
     get style() { return b?.styleName; },
     setStyle(k) { try { localStorage.setItem(STYLE_KEY, k); } catch { /* this visit only */ } b?.setStyle(k); },
@@ -13728,7 +14908,8 @@ function gardenTable(T, stage, o) {
     zoom: (f) => b?.zoom(f), pan: (x, y) => b?.pan(x, y), centre: (i) => b?.centre?.(i),
     /** A new bed (another rule set) is a new board; otherwise the plants are set again. */
     show(order, quick) {
-      if (!sameBed() && b) to3d(b.look);
+      const was = bed;
+      if (!sameBed()) { if (T.match.position.grid) { if (b) toFlat(); } else if (b) to3d(b.look); else if (was === "grid") start(); } // Traditional's board is drawn flat only
       if (flat) return flat.show(order, quick);
       return b.show(T.match.position.owner.map(() => -1), { pieces: pieces(T), order, quick });
     },
@@ -13741,27 +14922,28 @@ function gardenTable(T, stage, o) {
 
 $x.gardenTable = gardenTable;
 return $x; })({});
-$m[11] = (($x) => {
+$m[13] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The garden game on the table (early): choose a plant from your pouch or one on the bed, then where it goes.
 // Not on the front page or the list of games yet: reached only by its own address, play/garden.html.
 // The board stands on the shared 3D layer where the device can draw it (site/garden3d.js), flat otherwise (site/gardenboard.js).
 // A first game is taught by the coach (site/coach.js); Hint shows the hard bot's move for you and says why.
-const { chance, seedState } = $m[12];
-const { KINDS, NONE, PLANTS, REACH, STONE, SWITCHES, boardOf, garden, hedgesOf, linksOf, meterOf, nameOf, pouchOf, scoreOf, shiftsFrom } = $m[17];
-const { choose, explain, thinking } = $m[18];
-const { hintBot } = $m[19];
-const { $, NAMES, createTable, el, radio, toast } = $m[20];
+const { chance, seedState } = $m[14];
+const { KINDS, NONE, PLANTS, REACH, STONE, SWITCHES, boardOf, garden, hedgesOf, linksOf, meterOf, nameOf, pouchOf, scoreOf, shiftsFrom } = $m[19];
+const { choose, explain, thinking } = $m[21];
+const { BLOOMS, FOX, KNOT, MOON, NAMES: PIECES, RAFT, REACH: GREACH, ROCK, TOOLS, WHEEL, acrossOf, bloomsLeft, gridOf, harmoniesOf, pointName, quartersOf, trapped } = $m[20];
+const { hintBot } = $m[23];
+const { $, NAMES, createTable, el, radio, toast } = $m[24];
 // skins hook: shown words in the current skin
-const { skinned } = $m[47];
-const { plantMark } = $m[77];
-const { gardenTable } = $m[78];
+const { skinned } = $m[51];
+const { plantMark } = $m[81];
+const { gardenTable } = $m[83];
 
 let source = null, where = null; // source: "k2" a kind from the pouch, "c17" a plant on the bed; where: the aimed cell
 let hints = { match: null, n: 0, at: -1, busy: false }; // hints taken in this game, counted and shown, never held against you
 const legal = (T) => (T.ready() ? T.match.legal() : []);
-const from = (m) => (m.do === "sow" ? `k${m.kind}` : m.do === "shift" ? `c${m.from}` : m.do); // "stone" and "stake" are sources too: the pieces a free sow may be traded for
-const over = (p, m) => m.do === "shift" && p.owner[m.to] !== NONE; // a shift that ends on a rival plant
+const from = (m) => (m.do === "sow" || m.do === "plant" ? `k${m.kind}` : m.do === "shift" || m.do === "arrange" ? `c${m.from}` : m.do === "tool" ? `t${m.kind}` : m.do === "tools" ? `p${m.pick.join("")}` : m.do === "open" ? `o${m.kind}` : m.do); // Traditional's board: plant, arrange, a tool, the tools chosen, the opening // "stone" and "stake" are sources too: the pieces a free sow may be traded for
+const over = (p, m) => (m.do === "shift" || m.do === "arrange") && p.owner[m.to] !== NONE; // a shift that ends on a rival plant
 const options = (T) => legal(T).filter((m) => from(m) === source);
 const verb = (p, m) => (m.do === "sow" ? `Sow ${PLANTS[m.kind]} at` : m.do === "stone" ? "Set the Stone at" : m.do === "stake" ? `Stake ${PLANTS[p.kind[m.to]]} at` : p.owner[m.to] !== NONE ? `${PLANTS[p.kind[m.from]]} captures` : `Shift ${PLANTS[p.kind[m.from]]} to`);
 const next = (k, n) => PLANTS[(k + n + KINDS) % KINDS];
@@ -13772,6 +14954,7 @@ const whatAt = (p, i) => (p.owner[i] === NONE ? (boardOf(p).pond[i] ? "Pond" : "
 
 function tap(T, i) {
   if (!T.ready()) return;
+  if (T.match.position.grid) return gridTap(T, i);
   const p = T.match.position, all = legal(T), go = source && options(T).find((m) => m.to === i);
   if (go) return T.play(go);
   if (p.owner[i] === p.seat && all.some((m) => from(m) === `c${i}`)) { source = source === `c${i}` ? null : `c${i}`; where = null; return T.refresh(); }
@@ -13822,7 +15005,7 @@ function hint(T) {
       const m = s.value;
       stop();
       hints.n += 1; hints.at = len;
-      if (m.do === "sow") { source = `k${m.kind}`; where = m.to; } else if (m.do === "shift") { source = `c${m.from}`; where = m.to; } else if (m.do === "stone" || m.do === "stake") { source = m.do; where = m.to; }
+      if (!["swap", "skip", "pass"].includes(m.do)) { source = from(m); where = m.to === undefined ? null : keyOf(m); }
       T.refresh();
       toast(`Hint ${hints.n}: ${B.explain(p, m)}${m.do === "swap" ? " Press Swap sides." : m.do === "skip" ? " Press Let the free sow go." : m.do === "pass" ? "" : " Chosen: press the button to play it."}`);
       return;
@@ -13831,6 +15014,105 @@ function hint(T) {
   };
   setTimeout(run, 30);
 }
+
+// ---- Traditional's board (src/games/garden/grid.js, ruling 199): its own tap, panel, log and rules ----
+const keyOf = (m) => (m.dest !== undefined ? `${m.to}>${m.dest}` : m.to); // a Raft on a bloom also says where the bloom goes
+const toolsText = (pick) => pick.map((n, i) => (n ? `${n} ${PIECES[TOOLS[i]]}` : "")).filter(Boolean).join(", ");
+const KNOWN = {
+  [MOON]: `${PIECES[MOON]} (rare, moves 2): in harmony with every bloom on its lines, yours or your rival's (the harmony is the bloom's owner's). Only a rival ${PIECES[FOX]} running wild may capture it.`,
+  [FOX]: `${PIECES[FOX]} (rare, moves 6): rival blooms on the eight points round it are trapped and may not move. While your ${PIECES[MOON]} blooms, it runs wild: it may capture any rival bloom, and any rival bloom may capture it.`,
+  [ROCK]: `${PIECES[ROCK]}: no harmony stands on either of its two lines, and nothing passes it.`,
+  [WHEEL]: `${PIECES[WHEEL]}: set on an empty point not beside a ${PIECES[ROCK]}, it turns the pieces on the eight points round it one point clockwise.`,
+  [KNOT]: `${PIECES[KNOT]}: no piece on the eight points round it forms a harmony.`,
+  [RAFT]: `${PIECES[RAFT]}: set on a blooming bloom, it takes that point and the bloom moves to a point beside it; set on a tool, both are taken away.`,
+};
+const known = (k) => (k < BLOOMS ? `${PIECES[k]} (${k < 3 ? "warm" : "pale"}, moves ${GREACH[k]}) is in harmony with ${PIECES[(k + 1) % 6]} and ${PIECES[(k + 5) % 6]}, and clashes with ${PIECES[(k + 3) % 6]}: it may capture a rival ${PIECES[(k + 3) % 6]}.` : KNOWN[k]);
+function gridVerb(p, m) {
+  const at = m.to !== undefined ? pointName(m.to) : "";
+  if (m.do === "tools") return `Take ${toolsText(m.pick)}`;
+  if (m.do === "open") return `Open with ${PIECES[m.kind]}`;
+  if (m.do === "plant") return `Plant ${PIECES[m.kind]} at ${at}`;
+  if (m.do === "arrange") return p.owner[m.to] !== NONE ? `${PIECES[p.kind[m.from]]} captures ${PIECES[p.kind[m.to]]} at ${at}` : `Move ${PIECES[p.kind[m.from]]} to ${at}`;
+  if (m.kind === RAFT) return m.dest === undefined ? `Raft away the ${PIECES[p.kind[m.to]]} at ${at}` : `Raft the ${PIECES[p.kind[m.to]]} at ${at} to ${pointName(m.dest)}`;
+  return `Set the ${PIECES[m.kind]} at ${at}`;
+}
+function gridTap(T, i) {
+  const p = T.match.position, all = legal(T), here = source ? options(T).filter((m) => m.to === i) : [];
+  if (here.length === 1) return T.play(here[0]);
+  if (here.length) { where = keyOf(here[0]); return T.refresh(); }
+  if (p.owner[i] === p.seat && all.some((m) => from(m) === `c${i}`)) { source = source === `c${i}` ? null : `c${i}`; where = null; return T.refresh(); }
+  if (p.owner[i] !== NONE) return toast(`${NAMES[p.owner[i]]}'s ${PIECES[p.kind[i]]}${gridOf().gate[i] ? ", growing in a gate" : ""}${trapped(p, i) ? ", trapped" : ""}. ${known(p.kind[i])}`);
+  return toast(gridOf().gate[i] ? "A gate: blooms are planted here. A bloom may pass through a gate but never stop on one." : "An empty point.");
+}
+function gridPanel(T) {
+  const p = T.match.position, all = legal(T), s = p.seat, sources = [...new Set(all.filter((m) => m.do !== "skip" && m.do !== "pass").map(from))];
+  if (source && !sources.includes(source)) source = null;
+  if (!source && p.phase !== "play") source = sources[0] ?? null;
+  const list = source ? options(T).sort((a, b) => over(p, b) - over(p, a) || (a.to ?? 0) - (b.to ?? 0) || (a.dest ?? 0) - (b.dest ?? 0)) : [], placed = list.filter((m) => m.to !== undefined);
+  if (!placed.some((m) => keyOf(m) === where)) where = null;
+  const say = p.phase === "tools" ? `Choose your four tools from two of each (the second gardener chooses first).` : p.phase === "opening" ? "Choose the opening bloom: each gardener's goes in the gate nearest them, and the first gardener moves first." : p.bonus ? "A new harmony earns a bonus: set a tool, plant a rare bloom in an open gate (or a bloom, if none of yours is in a gate), or let it go." : "Plant a bloom in an open gate, or move one of yours along the lines.";
+  $("status").textContent = skinned(`${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}. ${say}`);
+  $("sources").hidden = !sources.length;
+  radio($("sources"), sources.map((v) => {
+    if (v[0] === "p") return { value: v, label: toolsText([...v.slice(1)].map(Number)), note: "tools" };
+    const n = Number(v.slice(1));
+    if (v[0] === "o") return { value: v, label: PIECES[n], note: "opening bloom" };
+    if (v[0] === "k") return { value: v, label: PIECES[n], note: `${p.reserve[s][n]} left` };
+    if (v[0] === "t") return { value: v, label: PIECES[n], note: `${p.reserve[s][n]} in hand` };
+    return { value: v, label: `${PIECES[p.kind[n]]} ${pointName(n)}`, note: `${all.filter((m) => from(m) === v).length} places` };
+  }), source, (v) => { source = source === v ? null : v; where = null; T.refresh(); });
+  $("wheres").hidden = !placed.length;
+  radio($("wheres"), placed.map((m) => ({ value: keyOf(m), label: m.dest !== undefined ? `${pointName(m.to)} to ${pointName(m.dest)}` : pointName(m.to), note: over(p, m) ? `capture ${PIECES[p.kind[m.to]]}` : m.do === "tool" ? (m.kind === RAFT && m.dest === undefined ? `away with the ${PIECES[p.kind[m.to]]}` : "tool") : m.do })), where, (v) => { where = where === v ? null : v; T.refresh(); });
+  const k = source?.[0] === "k" || source?.[0] === "t" || source?.[0] === "o" ? Number(source.slice(1)) : source?.[0] === "c" ? p.kind[Number(source.slice(1))] : -1;
+  $("wheel").replaceChildren(el("span", k >= 0 ? known(k) : "Choose a piece to see what it is in harmony with and what it may capture."));
+  const m = placed.length ? placed.find((x) => keyOf(x) === where) : list[0], only = all.length === 1 && all[0].do === "pass";
+  $("do").disabled = !m && !only;
+  $("do").textContent = skinned(only ? "Pass" : m ? gridVerb(p, m) : placed.length ? "Choose where, on the board or in the list" : "Choose a piece");
+  $("do").onclick = () => { if (only) return T.play({ do: "pass" }); if (m && T.ready()) T.play(m); };
+  $("end").hidden = !p.bonus;
+  $("end").textContent = skinned("Let the bonus go");
+  $("end").onclick = () => { if (T.ready() && p.bonus) T.play({ do: "skip" }); };
+  if (hints.match !== T.match) hints = { match: T.match, n: 0, at: -1, busy: false };
+  $("hint").hidden = !!T.link || only || !hinter(T);
+  $("hint").textContent = skinned(hints.busy ? "Thinking" : hints.n ? `Hint (${hints.n})` : "Hint");
+  $("hint").onclick = () => hint(T);
+  T.board.light(placed.filter((x) => over(p, x)).map((x) => x.to), { ring: source?.[0] === "c" ? Number(source.slice(1)) : -1, aim: placed.find((x) => keyOf(x) === where)?.to ?? -1, dots: placed.filter((x) => !over(p, x)).map((x) => x.to) });
+}
+function gridLine(e, p) {
+  const who = NAMES[e.seat], at = (i) => pointName(i);
+  if (e.kind === "tools") return `${who} takes ${toolsText(e.pick)}.`;
+  if (e.kind === "open") return `The game opens with ${PIECES[e.piece]} in both home gates.`;
+  if (e.kind === "plant") return `${who} plants ${PIECES[e.piece]} at ${at(e.at)}.`;
+  if (e.kind === "arrange") return `${who} moves ${PIECES[e.piece]} from ${at(e.from)} to ${at(e.at)}.`;
+  if (e.kind === "capture") return `${who}'s ${PIECES[e.piece]} captures ${NAMES[e.was]}'s ${PIECES[e.lost]}.`;
+  if (e.kind === "tool") return e.piece === RAFT && e.dest === undefined ? `${who} rafts away the piece at ${at(e.at)}.` : `${who} sets the ${PIECES[e.piece]} at ${at(e.at)}${e.dest !== undefined ? `, and the bloom there goes to ${at(e.dest)}` : ""}.`;
+  if (e.kind === "harmony") return `${who} makes ${e.n === 1 ? "a new harmony" : `${e.n} new harmonies`}.`;
+  if (e.kind === "bonus") return `${who} earns a bonus.`;
+  if (e.kind === "skip") return `${who} lets the bonus go.`;
+  if (e.kind === "pass") return `${who} cannot move and passes.`;
+  if (e.kind === "ring") return `${who} closes a ring of harmonies round the centre.`;
+  if (e.kind === "count") return `Harmonies across the midlines: ${e.across[0]} to ${e.across[1]}.`;
+  return "";
+}
+const GRID_RULES = [
+  "Traditional plays the most widely played fan rule set of this family one to one, under our own names and looks.",
+  "The board is round, of 249 line crossings (points), 17 across. Pieces stand on points. The four points at the ends of the two midlines are gates. Round the centre point lie four gardens, two warm and two pale, each a triangle between the midlines and a diamond 7 steps from the centre. A point on a midline or on the diamond's edge belongs to every garden it touches.",
+  `Each gardener has three each of six blooms on a circle of harmony: ${PIECES.slice(0, 3).join(", ")} (warm) and ${PIECES.slice(3, 6).join(", ")} (pale). Each moves the number of its petals: 3, 4 or 5. They also have one ${PIECES[MOON]} and one ${PIECES[FOX]}, and before play each chooses four tools from two each of ${TOOLS.map((k) => PIECES[k]).join(", ")}, the second gardener first.`,
+  "The opening: the first gardener chooses a bloom; each gardener starts with that bloom in the gate nearest them. The first gardener moves first.",
+  "A turn is one of two things. Plant: put a bloom from your reserve in an open gate. Or move one of your blooms up, down, left or right along the lines, turning as you like, through empty points only, up to its reach. A bloom may pass through an open gate but never stop on one, and a warm bloom may not stop wholly inside a pale garden, nor a pale one inside a warm garden. Tools never move.",
+  "A bloom in a gate is growing; anywhere else it is blooming. Only blooming pieces form harmony, clash, or may be captured.",
+  "Harmony: two of your blooming blooms side by side on the circle, on one line with nothing between them (an open gate counts as something between). Kinds three apart on the circle clash: no move may leave two clashing blooms, whoever's, on one line with nothing between.",
+  "Capture: move a bloom onto a rival blooming bloom it clashes with. A captured piece leaves the game.",
+  `The ${PIECES[MOON]} is in harmony with every bloom on its lines, whoever owns the bloom. The ${PIECES[FOX]} traps rival blooms on the eight points round it. While your ${PIECES[MOON]} blooms your ${PIECES[FOX]} runs wild: it may capture any rival bloom and any rival bloom may capture it. Otherwise, only a wild rival ${PIECES[FOX]} may capture a ${PIECES[MOON]} or a ${PIECES[FOX]}.`,
+  `Bonus: a move that forms a new harmony earns one bonus: set a tool on an empty point (never a gate), plant the ${PIECES[MOON]} or ${PIECES[FOX]} in an open gate, or, with none of your blooms growing in a gate, plant a bloom. You may let it go.`,
+  `Tools: the ${PIECES[ROCK]} cancels harmony along both its lines. The ${PIECES[WHEEL]} turns the eight points round it one point clockwise (not beside a ${PIECES[ROCK]}). The ${PIECES[KNOT]} cancels harmony for the pieces round it. The ${PIECES[RAFT]} moves a blooming bloom one point aside and takes its place, or takes a tool away with it. No tool may leave a clash or move a bloom into or out of a gate, off the board, or into the wrong garden.`,
+  "Win by closing a chain of your harmonies right round the centre point, without touching it: a ring. If a move closes rings for both gardeners, they share the garden.",
+  "The game also ends when a gardener plants their last bloom: whoever has more harmonies crossing a midline (between pieces in neighbouring quarters, neither on a midline) wins; equal counts share the garden.",
+  "A move may not leave your rival with no move at all. A gardener who cannot move passes. Our addition: a game still going after 150 turns each is counted as if a last bloom had been planted.",
+  "The first gardener stands on round bases, the second on square ones, and each piece has its own outline, so colour is never the only sign.",
+  "Hint shows the hard bot's move for you and says why; hints are counted, never held against you. Against a bot, a move can always be taken back.",
+  "Keys: Tab and arrows choose, Enter acts, E lets a bonus go, H asks for a hint, Escape lets go, U takes back.",
+];
 
 // ---- the lesson: a short guided game against the gentle bot (it overgrows nothing and lets rings be) ----
 const pos = (T) => T.match.position, has = (ev, ...k) => ev.some((e) => k.includes(e.kind)), mid = (T) => boardOf(pos(T)).cells.findIndex(([q, r]) => q === 0 && r === 0);
@@ -13860,12 +15142,13 @@ const LESSON = {
 const T = createTable({
   game: garden, key: "garden", title: "Floral Harmony", won: "The garden is yours.", outOf: () => false, seats: [2], normal: 2,
   lengths: [[16, "Short"], [24, "Normal"], [32, "Long"]], quick: { style: "ours", rounds: 24 }, pace: () => 520, hard: true,
-  unit: "Pond", landText: (c) => `${c}/6`, cellsOf: (p, s) => meterOf(p, s).parts, goalOf: () => 6, landOf: () => 12, placeOf: scoreOf, nameOf, choose, thinking, lesson: LESSON,
-  roundText: (p) => (p.over ? null : `Round ${p.round} of ${p.rounds}`),
+  unit: "Ring", landText: (c, goal) => `${c}/${goal}`, cellsOf: (p, s) => (p.grid ? quartersOf(p, s) : meterOf(p, s).parts), goalOf: (p) => (p.grid ? 4 : 6), landOf: (p) => (p.grid ? 8 : 12), // the ring: parts round the pond, or quarters round the centre on Traditional's board
+  placeOf: (p, s) => (p.grid ? acrossOf(p, s) : scoreOf(p, s)), nameOf: (p, i) => (p.grid ? pointName(i) : nameOf(p, i)), choose, thinking, lesson: LESSON,
+  roundText: (p) => (p.over ? null : p.grid ? (p.phase === "play" ? `Round ${p.round}` : "Setting up") : `Round ${p.round} of ${p.rounds}`),
   // our own game in its genre: its family is named in plain words only
   family: "Floral Harmony is our own abstract game for two: blooms on a wheel of kinds, linked along lines, and a ring round a pond. Early: a first playable version, so its rules, looks and name will change. The rules text, names and pictures are our own.",
   about: {
-    classic: "Traditional: the genre as remembered.\nA wide bed of 91 cells round the pond. Sow from your three gates, starting with the first bloom, and shift a bloom as far as its kind allows (Reed and Thistle 2 cells, Fern and Clover 3, Sedge 4). Close a ring of harmonies round the pond; after 40 turns each, the most harmonies wins, the first gardener adding 1 as the second has the last move, and equal counts sharing the garden. Pieces, if you add them, give each gardener a Stone and a Stake.",
+    classic: "Traditional: the fan rule set, one to one.\nA round board of 249 points with four gates and four gardens, warm and pale, round the centre. Six blooms on a circle of harmony, two rare blooms and four tools each. Plant in a gate or move along the lines; clashing blooms capture; a new harmony earns a bonus. Close a ring of harmonies round the centre, or lead the harmonies across the midlines when a last bloom is planted.",
     ours: "Capo: our own quick game.\nA bed of 61 cells. Sow on any empty rim cell, shift up to two cells, and close a ring round the pond. Any new harmony earns a free sow, and a harmony is a hedge your rival cannot sow into or cross. At the turn limit, 1 point a harmony standing and 2 for each bloom you captured. About ten to fifteen minutes.",
     custom: "Custom: your own rules.\nSet every rule yourself: the bed's size, where you sow and how the first bloom goes, how far a bloom shifts, how far a harmony reaches, the free sow, hedges, kinds facing each other, capture, a Stone and a Stake each, the turn limit, the count at the end (or when a pouch is empty), whether a ring wins, the swap, and whether a ring in one move is called out. The Capture game button sets a game of points and capture with no ring.",
   },
@@ -13892,15 +15175,17 @@ const T = createTable({
   ],
   // a first game is as Traditional goes: pieces are an expansion of it, and a switch of Custom
   expansions: [{ key: "pieces", label: "Pieces", note: "Each gardener holds one Stone and one Stake, each used once. When a move earns a free sow, you may set a Stone on an empty cell instead (nothing may be sown on it or shift across it, and it cuts any line), or a Stake on one of your blooms (it can never be captured)." }],
-  expansionsFor: (style) => style === "classic",
+  expansionsFor: () => false, // Traditional plays the fan rule set whole (ruling 199): its tools are part of it, not an expansion
   presets: [{ label: "Capture game", note: "No ring wins: points for harmonies and captured blooms, a captured bloom is gone.", set: { ring: false, score: "points", overgrow: "removed" } }],
-  stats: (p, s) => [["Harmonies", linksOf(p, s).length], ["Pouch", pouchOf(p, s)], ...(p.rule.score === "points" ? [["Points", scoreOf(p, s)]] : [])],
+  stats: (p, s) => p.grid ? [["Harmonies", harmoniesOf(p, s).length], ["Across", acrossOf(p, s)], ["Blooms left", bloomsLeft(p, s)]] : [["Harmonies", linksOf(p, s).length], ["Pouch", pouchOf(p, s)], ...(p.rule.score === "points" ? [["Points", scoreOf(p, s)]] : [])],
   summary(T) {
     const r = T.match.result, p = T.match.position, why = String(r.why);
+    if (p.grid) return `${r.winners.length > 1 ? `They ${why}` : `${why[0].toUpperCase()}${why.slice(1)}`}, in round ${p.round}. Harmonies across the midlines ${acrossOf(p, 0)} to ${acrossOf(p, 1)}.`;
     const count = `${p.rule.score === "points" ? "Points" : "Harmonies"} ${scoreOf(p, 0)} to ${scoreOf(p, 1)}${p.rule.first ? `, the first gardener's ${p.rule.first} added` : ""}`;
     return `${r.winners.length > 1 ? `They ${why}` : `${why[0].toUpperCase()}${why.slice(1)}`}, in round ${Math.min(p.round, p.rounds)}. ${count}.`;
   },
   line(e, p) {
+    if (p.grid) return gridLine(e, p);
     const who = NAMES[e.seat], at = (i) => nameOf(p, i);
     if (e.kind === "sow") return `${who} sows ${PLANTS[e.plant]} at ${at(e.at)}.`;
     if (e.kind === "shift") return `${who} shifts ${PLANTS[e.plant]} from ${at(e.from)} to ${at(e.at)}.`;
@@ -13916,9 +15201,10 @@ const T = createTable({
     if (e.kind === "ring") return `${who} closes a ring round the pond.`;
     return "";
   },
-  order: (events) => events.flatMap((e) => (e.kind === "sow" || e.kind === "shift" ? [e.at] : [])),
+  order: (events) => events.flatMap((e) => (["sow", "shift", "plant", "arrange", "tool"].includes(e.kind) ? [e.at] : [])),
   board: (T, stage) => gardenTable(T, stage, { tap: (i) => tap(T, i), can: (i) => T.match.position.owner[i] === T.match.turn || (!!source && options(T).some((m) => m.to === i)) }),
   panel(T) {
+    if (T.match.position.grid) return gridPanel(T);
     const p = T.match.position, all = legal(T), s = p.seat, kinds = [...new Set(all.filter((m) => m.do === "sow").map((m) => m.kind))].sort((a, b) => a - b);
     const plants = [...new Set(all.filter((m) => m.do === "shift").map((m) => m.from))], bits = ["stone", "stake"].filter((x) => all.some((m) => m.do === x));
     const sources = [...kinds.map((k) => `k${k}`), ...bits, ...plants.map((c) => `c${c}`)];
@@ -13955,7 +15241,7 @@ const T = createTable({
     $("hint").onclick = () => hint(T);
     T.board.light(list.filter((x) => over(p, x) || x.do === "stake").map((x) => x.to), { ring: source?.[0] === "c" ? Number(source.slice(1)) : -1, aim: where ?? -1, dots: list.filter((x) => !over(p, x) && x.do !== "stake").map((x) => x.to) });
   },
-  listing: (T) => { const p = T.match.position; return { head: ["Cell", "What grows there"], rows: boardOf(p).cells.map((_, i) => i).filter((i) => p.owner[i] !== NONE).map((i) => [nameOf(p, i), whatAt(p, i)]) }; },
+  listing: (T) => { const p = T.match.position; if (p.grid) return { head: ["Point", "What stands there"], rows: p.owner.map((o, i) => i).filter((i) => p.owner[i] !== NONE).map((i) => [pointName(i), `${NAMES[p.owner[i]]} ${PIECES[p.kind[i]]}${gridOf().gate[i] ? " (in a gate)" : ""}`]) }; return { head: ["Cell", "What grows there"], rows: boardOf(p).cells.map((_, i) => i).filter((i) => p.owner[i] !== NONE).map((i) => [nameOf(p, i), whatAt(p, i)]) }; },
   changed: () => { where = null; source = null; },
   keys(T, k, e) {
     if (k === "e" && !$("end").hidden) $("end").click();
@@ -13963,6 +15249,7 @@ const T = createTable({
     else if (k === "escape") { source = null; where = null; T.refresh(); } else if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.id !== "do")) { e.preventDefault(); $("do").click(); }
   },
   rules: (classic, p) => {
+    if (p ? p.grid : classic) return GRID_RULES; // Custom games are "classic" to the table too: only Traditional's board has these rules
     const r = p?.rule ?? garden.setup({ style: classic ? "classic" : "ours", rounds: 24 }).rule; // the rule set's own switches when no game is open
     return [
       "Two gardeners share a bed of hex cells round a pond. Nothing grows in the pond, and no line crosses it.",

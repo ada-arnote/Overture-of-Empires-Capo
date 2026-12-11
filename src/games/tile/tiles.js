@@ -56,9 +56,21 @@ const RIVER_RAW = [
 const ORCHARDS = { "Straight road": 2, "Bending road": 2, "Town edge": 2, "Two town edges, facing": 1, "Town corner": 1 };
 for (const [name, n] of Object.entries(ORCHARDS)) { const [, , d] = RAW.find((x) => x[0] === name); RAW.push([`${name}, with an orchard`, 0, { ...d, orchard: 1 }]); }
 for (const [name, , d] of RIVER_RAW) RAW.push([name, 0, d]);
-/** The original mix (rules version 4, Traditional): ours with one fewer of five plain kinds, no town gates, and three
- *  town edges where three lanes meet. 72 tiles, the start tile among them. */
-const ORIGINAL = { "Chapel in a field": 4, "Straight road": 8, "Bending road": 9, "Three roads meet": 4, "Town edge": 5, "Town gate": 0, "Town edge, three roads meet": 3 };
+/** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
+ *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
+ *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
+ *  with a road (the start tile is one), 5 town edges, 3 each with a road bending either way, 3 with three roads meeting,
+ *  3 facing pairs and 2 corner pairs of town edges, town corners 3 plain, 2 with a banner, 3 with a road and 2 with a road
+ *  and a banner, towns across 1 plain and 2 with a banner, towns on three sides 3 plain, 1 with a banner, 1 with a road
+ *  and 2 with a road and a banner. No town gates. */
+const ORIGINAL = {
+  "Chapel in a field": 4, "Road to a chapel": 2, "Straight road": 8, "Bending road": 9, "Three roads meet": 4, "Four roads meet": 1,
+  "Town edge": 5, "Town edge and road": 4, "Town edge, road bending east": 3, "Town edge, road bending west": 3, "Town gate": 0,
+  "Two town edges, facing": 3, "Two town edges, at a corner": 2, "Town corner": 3, "Town corner with a banner": 2,
+  "Town corner and road": 3, "Town corner and road, with a banner": 2, "Town across": 1, "Town across, with a banner": 2,
+  "Town on three sides": 3, "Town on three sides, with a banner": 1, "Town on three sides, with a gate": 1,
+  "Town on three sides, with a gate and a banner": 2, "Walled town with a banner": 1, "Town edge, three roads meet": 3,
+};
 
 /** A half of a meadow edge, as a port. */
 const portOf = (h) => (h >> 1) * 3 + (h & 1 ? 2 : 0);
@@ -104,7 +116,7 @@ export const START = KINDS.findIndex((K) => K.name === "Straight road");
 /** The two mixes: how many of each kind, and the tile each starts from. The original starts from a town edge and lane. */
 export const MIXES = {
   ours: { counts: KINDS.map((K) => K.count), start: START },
-  original: { counts: KINDS.map((K) => ORIGINAL[K.name] ?? K.count), start: KINDS.findIndex((K) => K.name === "Town edge and road") },
+  original: { counts: KINDS.map((K) => ORIGINAL[K.name] ?? 0), start: KINDS.findIndex((K) => K.name === "Town edge and road") },
 };
 /** Each kind's turns that differ: a straight lane turned twice is the same tile, so it is offered once. */
 export const ROTS = KINDS.map((K) => {

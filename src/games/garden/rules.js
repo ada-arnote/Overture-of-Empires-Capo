@@ -11,6 +11,7 @@
 // Stone and a Stake for each gardener, set in place of a free sow (pieces); and Custom switches: the opening, entry by gates,
 // facing kinds barred, the count when a pouch is empty, and a ring that need not win.
 import { hexBoard } from "../hex.js";
+import { allowsOf, movesOf, setupOf, stepOf } from "./grid.js";
 
 export const NONE = -1, STONE = 2, KINDS = 5, EACH = 3, POND = 1, WIN = 1000000; // a Stone stands in the bed's owner list as 2, with no kind
 /** How far a shift goes, for each kind, when the reach switch says "kind". */
@@ -45,7 +46,8 @@ export const SWITCHES = {
 };
 const normal = () => Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal]));
 const SETS = {
-  classic: (o) => ({ ...normal(), swap: false, opening: "home", reach: "kind", pieces: !!o.pieces, tie: "shared" }), // Traditional plays as the original; equal counts share the garden (tuned by bot series: see tools/garden.mjs)
+  // Traditional (classic) plays its fan rule set on its own board (grid.js, ruling 199). The old Traditional on this bed is Custom with
+  // swap off, opening "home", reach "kind" and ties shared, and stays playable as it was from the shelf (src/shelf/garden/v3).
   ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points", bonus: "any", hedge: true, first: 0, tie: "shared" }), // tuned by bot series: see tools/garden.mjs
 };
 
@@ -373,13 +375,14 @@ export function step(before, m, call = false) {
 }
 
 export const garden = {
-  id: "garden", version: "3",
+  id: "garden", version: "4", // 4: Traditional plays its fan rule set one to one, on its own board (grid.js, ruling 199)
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "ours" }, seats: { values: [2], normal: 2 }, rounds: { values: [16, 24, 32], normal: 24 },
     ...SWITCHES,
   },
 
   setup(o) {
+    if (o.style === "classic") return setupOf(o, { board: "grid" }); // Traditional: the fan rule set's board and pieces
     const rule = SETS[o.style] ? SETS[o.style](o) : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]]));
     const g = bedOf(rule.size), none = () => g.cells.map(() => NONE);
     return {
@@ -392,6 +395,7 @@ export const garden = {
   /** A sow or a shift; after a move that made a link, a free sow (with pieces, or a Stone or a Stake) or a skip; for the second gardener's first turn, a swap too. */
   moves(p) {
     if (p.over) return [];
+    if (p.grid) return movesOf(p);
     if (p.free) return [...movesFor(p, p.seat, { shift: false, piece: true }), { do: "skip" }];
     const out = movesFor(p, p.seat);
     if (p.offer) out.push({ do: "swap" });
@@ -401,6 +405,7 @@ export const garden = {
   /** The quick test of one move, the same answer as finding it in the list. */
   allows(p, m) {
     if (p.over || !m || typeof m !== "object" || Array.isArray(m)) return false;
+    if (p.grid) return allowsOf(p, m);
     const s = p.seat, keys = Object.keys(m).sort().join(), n = p.owner.length, cell = (c) => Number.isInteger(c) && c >= 0 && c < n;
     if (m.do === "swap") return keys === "do" && !p.free && !!p.offer;
     if (m.do === "skip") return keys === "do" && !!p.free;
@@ -411,6 +416,6 @@ export const garden = {
     if (m.do === "stake") return keys === "do,to" && !!p.free && p.rule.pieces && !!p.held[s][1] && cell(m.to) && p.owner[m.to] === s;
     return false;
   },
-  apply: (before, m) => step(before, m, true),
+  apply: (before, m) => (before.grid ? stepOf(before, m) : step(before, m, true)),
   result: (p) => p.over,
 };

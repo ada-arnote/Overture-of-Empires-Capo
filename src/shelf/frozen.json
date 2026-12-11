@@ -107,6 +107,14 @@
   "from": "cb554f3:src/games/garden/rules.js",
   "sha256": "5a36534d26794e39c9719f7399b637d169e4c436e8d31a6c23774e319a1ecb87"
  },
+ "garden/v3/bot.js": {
+  "from": "stage-0:src/games/garden/bot.js",
+  "sha256": "6fee8ec3c9a466c11f6066e897503513b4d4f5a83319be51ab160537fac65490"
+ },
+ "garden/v3/rules.js": {
+  "from": "stage-0:src/games/garden/rules.js",
+  "sha256": "8a64ef31d9f120535cde4009a0804e41b6845b012005e095056ea221fc91121a"
+ },
  "glass/v6/bot.js": {
   "from": "d5d1b62:src/games/glass/bot.js",
   "sha256": "628246ad0ca73adac37a49f2511c111734e3e750fb01623cdfe7639ab159281a"

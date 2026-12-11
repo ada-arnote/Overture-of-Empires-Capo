@@ -72,16 +72,16 @@ export function gardenTable(T, stage, o) {
   }
   const bedOf = (p) => (p ? boardOf(p) : null);
   const bedCell = (p, g, i) => entryOf(p, 0)[i] || entryOf(p, 1)[i];
-  const start = () => { if (T.match && canDraw() && !weak && kept !== "flat") to3d(LOOKS[kept] ? kept : "relief"); else toFlat(); };
+  const start = () => { if (T.match && !T.match.position.grid && canDraw() && !weak && kept !== "flat") to3d(LOOKS[kept] ? kept : "relief"); else toFlat(); };
   let bed = "";
-  const sameBed = () => { const p = T.match?.position, k = p ? `${p.rule.size}/${p.rule.sowing}` : ""; const same = k === bed; bed = k; return same; };
+  const sameBed = () => { const p = T.match?.position, k = p ? (p.grid ? "grid" : `${p.rule.size}/${p.rule.sowing}`) : ""; const same = k === bed; bed = k; return same; };
   start();
   sameBed();
 
   return {
-    get looks() { return canDraw() ? Object.entries(LOOKS).map(([k, v]) => [k, v.name]) : []; },
+    get looks() { return canDraw() && !T.match?.position.grid ? Object.entries(LOOKS).map(([k, v]) => [k, v.name]) : []; },
     get look() { return b ? b.look : "flat"; },
-    setLook(k) { if (k === "flat") { if (b) toFlat(); } else if (LOOKS[k]) { if (b) b.setLook(k); else to3d(k); } },
+    setLook(k) { if (k === "flat") { if (b) toFlat(); } else if (LOOKS[k] && !T.match?.position.grid) { if (b) b.setLook(k); else to3d(k); } },
     get styles() { return b ? Object.entries(STYLES).map(([k, v]) => [k, v.name]) : []; },
     get style() { return b?.styleName; },
     setStyle(k) { try { localStorage.setItem(STYLE_KEY, k); } catch { /* this visit only */ } b?.setStyle(k); },
@@ -91,7 +91,8 @@ export function gardenTable(T, stage, o) {
     zoom: (f) => b?.zoom(f), pan: (x, y) => b?.pan(x, y), centre: (i) => b?.centre?.(i),
     /** A new bed (another rule set) is a new board; otherwise the plants are set again. */
     show(order, quick) {
-      if (!sameBed() && b) to3d(b.look);
+      const was = bed;
+      if (!sameBed()) { if (T.match.position.grid) { if (b) toFlat(); } else if (b) to3d(b.look); else if (was === "grid") start(); } // Traditional's board is drawn flat only
       if (flat) return flat.show(order, quick);
       return b.show(T.match.position.owner.map(() => -1), { pieces: pieces(T), order, quick });
     },
