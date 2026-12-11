@@ -175,6 +175,14 @@
   "from": "ea56374:src/games/margins/rules.js",
   "sha256": "c075f72f03650a019fb6276af234e42c04e1077470c8714a344e282ea46a71f2"
  },
+ "margins/v5/bot.js": {
+  "from": "dc843cc:src/games/margins/bot.js",
+  "sha256": "53305f60bede0b0dc27014eabae570ae2de111a07bc82b5231340414a85a6baa"
+ },
+ "margins/v5/rules.js": {
+  "from": "dc843cc:src/games/margins/rules.js",
+  "sha256": "217bb8e29df6e95b5b1d067f11db848d5fdb6f99243d6889cd60d2ab2f3122d3"
+ },
  "stacking/v3/bot.js": {
   "from": "v0.10.13:src/games/stacking/bot.js",
   "sha256": "13631ae5306d3a77f676cdf933b9f7ca8aa7fc48a86d83250a0129cc62962488"

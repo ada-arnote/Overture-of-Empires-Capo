@@ -27,7 +27,7 @@ const quiet = (m) => { while (m.turn !== null && m.position.stage === "talk") m.
 const season = (m, sheets = {}) => { quiet(m); while (m.turn !== null && m.position.stage === "write") { const s = m.turn; for (const o of sheets[s] || []) m.play({ do: "order", ...o }); m.play({ do: "done" }); } };
 
 test("the map's centres: four a march, three of them home, one neutral; a unit on each home centre", () => {
-  assert.equal(VERSION, "5");
+  assert.equal(VERSION, "6");
   const m = start(4), p = m.position;
   assert.equal(p.units, true);
   assert.equal(centresIn(p), 16);
@@ -206,17 +206,17 @@ test("retreats: to an empty neighbour, not whence the attack came nor a stand-of
   const m = start(3), p0 = structuredClone(m.position);
   // Blue's home port (8) attacks Amber's port 2 province? Set the board by hand: Amber holds 5, attacked by Blue from 6 with support
   p0.owner.fill(NONE); p0.str.fill(0);
-  for (const [at, s] of [[5, 0], [6, 1], [7, 1], [3, 2], [12, 1]]) { p0.owner[at] = s; p0.str[at] = 1; }
+  for (const [at, s] of [[5, 0], [7, 1], [4, 1], [3, 2], [12, 1]]) { p0.owner[at] = s; p0.str[at] = 1; }
   Object.assign(p0, { stage: "write", done: [false, false, false], seat: 0 });
   let q = p0;
   const play = (mm) => { q = margins.apply(q, mm).position; return q; };
   play({ do: "done" });
-  play({ do: "order", at: 6, kind: "move", to: 5 }); play({ do: "order", at: 7, kind: "support", from: 6, to: 5 }); play({ do: "done" });
+  play({ do: "order", at: 7, kind: "move", to: 5 }); play({ do: "order", at: 4, kind: "support", from: 7, to: 5 }); play({ do: "done" });
   play({ do: "done" });
   assert.equal(q.stage, "retreat");
-  assert.deepEqual(q.dislodged, [{ at: 5, seat: 0, from: 6 }]);
+  assert.deepEqual(q.dislodged, [{ at: 5, seat: 0, from: 7, fleet: 0, coast: NONE }]);
   const opts = retreatsFor(q, 0)[0].to;
-  assert.ok(!opts.includes(6) && opts.every((t) => q.owner[t] < 0));
+  assert.ok(!opts.includes(7) && opts.every((t) => q.owner[t] < 0));
   assert.equal(q.seat, 0);
   const moves = margins.moves(q);
   assert.deepEqual(moves.filter((x) => x.do === "order").map((x) => x.kind).sort()[0], "disband");
@@ -227,7 +227,7 @@ test("retreats: to an empty neighbour, not whence the attack came nor a stand-of
   // a unit given no retreat disbands
   const r = structuredClone(p0);
   q = r;
-  play({ do: "done" }); play({ do: "order", at: 6, kind: "move", to: 5 }); play({ do: "order", at: 7, kind: "support", from: 6, to: 5 }); play({ do: "done" }); play({ do: "done" });
+  play({ do: "done" }); play({ do: "order", at: 7, kind: "move", to: 5 }); play({ do: "order", at: 4, kind: "support", from: 7, to: 5 }); play({ do: "done" }); play({ do: "done" });
   const out = margins.apply(q, { do: "done" });
   assert.deepEqual(out.events.filter((e) => e.kind === "disband"), [{ kind: "disband", seat: 0, at: 5, why: "unordered" }]);
 });
@@ -370,7 +370,7 @@ test("bots play the land game legally to the end at 3, 4 and 5 seats, with every
 });
 
 test("bots treat every power alike: the same sheet turned to each march keeps the board turned alike", () => {
-  const seats = 4, m = start(seats, "fair", { press: "none", years: 8 }), b = mapOf(seats), rot = (i, k) => (i + 8 * k) % b.n;
+  const seats = 4, m = start(seats, "fair", { press: "none", years: 8 }), b = mapOf(seats), L = b.n, rot = (i, k) => (i < L ? (i + 8 * k) % L : i < L + seats ? L + ((i - L + k) % seats) : i); // the bays turn with their marches; the Deep stays
   while (m.turn !== null) {
     const p = m.position;
     if (p.stage === "write") {
@@ -378,7 +378,7 @@ test("bots treat every power alike: the same sheet turned to each march keeps th
       for (let s = 0; s < seats; s++) { for (const o of mine) m.play({ do: "order", ...o, at: rot(o.at, s), ...(o.to !== undefined ? { to: rot(o.to, s) } : {}), ...(o.from !== undefined ? { from: rot(o.from, s) } : {}) }); m.play({ do: "done" }); }
     } else m.play(choose(p, null, "normal")); // retreats and adjustments by the bot: the same for every power, turned
     const q = m.position;
-    for (let i = 0; i < b.n; i++) for (let s = 1; s < seats; s++) {
+    for (let i = 0; i < q.owner.length; i++) for (let s = 1; s < seats; s++) {
       assert.equal(q.owner[rot(i, s)], q.owner[i] < 0 ? NONE : (q.owner[i] + s) % seats);
       assert.equal(q.centre[rot(i, s)], q.centre[i] < 0 ? NONE : (q.centre[i] + s) % seats);
     }
@@ -394,4 +394,28 @@ test("old games keep their own rules: version 3 is on the shelf, Traditional the
   assert.equal(m.position.units, undefined);
   assert.equal(m.position.str[4], 3);
   assert.equal(v3.frozen.bot.choose(m.position, null, "normal").do !== undefined, true);
+});
+
+test("the sea (rules 6): a convoy carries an army across; breaking a convoying fleet leaves the army home; seven nations play only the Traditional rules", async () => {
+  const { watersOf } = await import("../src/games/margins/waters.js");
+  const { adjudicate: atSea } = await import("../src/games/margins/fleets.js");
+  const W = watersOf(4), L = 32, at = (held) => { const u = Array(W.n).fill(NONE), f = Array(W.n).fill(0); for (const [i, s, fl] of held) { u[i] = s; f[i] = fl ? 1 : 0; } return [u, f, Array(W.n).fill(NONE)]; };
+  // Amber's army in port 1 crosses to port 17 (two marches on) through its bay, the Deep and that march's bay
+  const chain = [[1, 0], [L, 0, 1], [L + 4, 0, 1], [L + 2, 0, 1]], cv = (i) => ({ at: i, kind: "convoy", from: 1, to: 17 });
+  let r = atSea(W, ...at(chain), { 0: [mv(1, 17), cv(L), cv(L + 4), cv(L + 2)] });
+  assert.equal(res(r, 1).code, "moved");
+  assert.equal(r.unit[17], 0);
+  // Blue breaks the fleet in the Deep from its bay, with support: the army stays, the Deep is dislodged
+  r = atSea(W, ...at([...chain, [L + 1, 1, 1], [L + 3, 1, 1]]), { 0: [mv(1, 17), cv(L), cv(L + 4), cv(L + 2)], 1: [mv(L + 1, L + 4), sup(L + 3, L + 1, L + 4)] });
+  assert.equal(res(r, 1).code, "no-convoy");
+  assert.equal(r.unit[1], 0);
+  assert.deepEqual(r.dislodged.map((d) => d.at), [L + 4]);
+  // a start: two armies and a fleet a nation; seven seats only for Traditional
+  const p = start(7).position;
+  assert.equal(p.sea, true);
+  for (let s = 0; s < 7; s++) assert.deepEqual([p.fleet[8 * s + 1], p.fleet[8 * s + 4], p.fleet[8 * s]], [1, 0, 0]);
+  assert.throws(() => createMatch(margins, { seed: "x", options: { seats: 7, style: "ours" } }), RangeError);
+  const m = botGame(7, ["normal", "hard", "easy"], "sea/7", {});
+  assert.equal(m.turn, null);
+  replays(m, [margins]);
 });

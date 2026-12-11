@@ -17,7 +17,8 @@
 // within one city of a majority, or in any case from year TIRED, so a game of bots always ends.
 import { chance, seedState } from "../../core/index.js";
 import { CAST } from "./forms.js";
-import { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, pending, portsOf, retreatsFor, strengthOf, toWin } from "./rules.js";
+import { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, ordersAt, pending, portsOf, retreatsFor, strengthOf, toWin } from "./rules.js";
+import { linksOf, stepsOf } from "./waters.js";
 
 export const TIERS = ["easy", "normal", "hard"];
 export const STILL = 2, TIRED = 15;
@@ -181,13 +182,18 @@ export function planUnits(p, seat, tier = "normal", mind = {}) {
   const dice = chance(seedState(`margins-bot/${p.key}/${p.seats}/${p.year}/${p.half}/${seat}/${tier}/${p.owner.join()}/${p.centre.join()}`));
   const rank = dice.shuffle(b.names.map((_, i) => i)), tie = (x, y) => rank.indexOf(x) - rank.indexOf(y), mine = mineOf(p, seat).sort(tie);
   const lead = leaders(p, seat), used = new Set(), bound = new Set(), sheet = [];
+  // with the sea (rules 6) each unit reaches by its own kind, a fleet by water; the bot never convoys
+  const steps = p.sea ? (i) => stepsOf(b, i, !!p.fleet[i], p.coast[i]).map((x) => x.to) : (i) => b.near[i];
+  const into = p.sea ? new Map() : null;
+  if (p.sea) p.owner.forEach((o, j) => { if (o >= 0) for (const t of steps(j)) (into.get(t) || into.set(t, []).get(t)).push(j); });
+  const around = p.sea ? (t) => into.get(t) || [] : (t) => b.near[t], link = (j) => linksOf(b, j);
   const foe = (j, t) => p.owner[j] >= 0 && p.owner[j] !== seat && !allies.has(p.owner[j]) && !mind.safe?.get(t)?.has(p.owner[j]);
-  const danger = (t) => b.near[t].filter((j) => foe(j, t)).length;
+  const danger = (t) => around(t).filter((j) => foe(j, t)).length;
   const mineCentre = (i) => isCentre(b, i) && p.centre[i] === seat;
   // promised first: a support, from the unit with least else to do
   for (const k of mind.backs || []) {
-    const from = p.owner[k.to] === k.seat ? k.to : b.near[k.to].filter((j) => p.owner[j] === k.seat).sort(tie)[0];
-    const by = mine.filter((i) => !used.has(i) && b.near[i].includes(k.to) && i !== from).sort((x, y) => danger(x) - danger(y) || tie(x, y))[0];
+    const from = p.owner[k.to] === k.seat ? k.to : around(k.to).filter((j) => p.owner[j] === k.seat).sort(tie)[0];
+    const by = mine.filter((i) => !used.has(i) && steps(i).includes(k.to) && i !== from).sort((x, y) => danger(x) - danger(y) || tie(x, y))[0];
     if (from !== undefined && by !== undefined) { used.add(by); sheet.push({ at: by, kind: "support", from, to: k.to }); }
   }
   for (const i of mine) if (stay.has(i)) { used.add(i); bound.add(i); }
@@ -197,14 +203,14 @@ export function planUnits(p, seat, tier = "normal", mind = {}) {
   for (const i of holders) bound.add(i);
   // targets: centres not its own first, the pressed rival's and the leader's above the rest
   const worth = (t) => (isCentre(b, t) && p.centre[t] !== seat ? 30 + (p.centre[t] === NONE ? 6 : 0) + (lead.includes(p.centre[t]) ? 12 : 0) + (victim >= 0 && p.centre[t] === victim ? 18 : 0) : 0) + (victim >= 0 && p.owner[t] === victim ? 8 : 0) + (p.half === 0 && !isCentre(b, t) && p.owner[t] < 0 && danger(t) === 0 ? 4 : 0) + dice.below(easy ? 20 : 8);
-  const guard = (t) => { const d = p.owner[t]; if (d < 0 || easy) return 0; const k = b.near[t].filter((j) => p.owner[j] === d).length; return tier === "hard" ? k : Math.min(1, k); };
-  const rivals = (t) => (!easy && p.owner[t] < 0 && b.near[t].some((j) => foe(j, t)) ? 1 : 0); // someone else may walk in too: bring a support
-  const targets = [...new Set(mine.flatMap((i) => b.near[i]))].filter((t) => p.owner[t] !== seat && !avoid.has(t)).sort(tie);
+  const guard = (t) => { const d = p.owner[t]; if (d < 0 || easy) return 0; const k = around(t).filter((j) => p.owner[j] === d).length; return tier === "hard" ? k : Math.min(1, k); };
+  const rivals = (t) => (!easy && p.owner[t] < 0 && around(t).some((j) => foe(j, t)) ? 1 : 0); // someone else may walk in too: bring a support
+  const targets = [...new Set(mine.flatMap(steps))].filter((t) => p.owner[t] !== seat && !avoid.has(t)).sort(tie);
   const ranked = targets.map((t) => ({ t, v: worth(t), need: (p.owner[t] >= 0 ? 1 + (tier === "hard" ? guard(t) : 0) : 0) + 1 + rivals(t) })).filter((x) => (x.v > 8 || easy) && (easy || !rivals(x.t) || dice.below(2) === 0)) // an empty centre a rival can reach too: one time in two, so two nations do not stand off there season after season.sort((x, y) => y.v * x.need - x.v * y.need || tie(x.t, y.t));
   const taken = new Set();
   for (const { t, need } of ranked) {
     if (taken.has(t)) continue;
-    const near = mine.filter((i) => !used.has(i) && b.near[i].includes(t)), help = mind.help?.get(t) || 0, go = near.find((i) => !bound.has(i));
+    const near = mine.filter((i) => !used.has(i) && steps(i).includes(t)), help = mind.help?.get(t) || 0, go = near.find((i) => !bound.has(i));
     if (go === undefined) continue;
     const backers = easy ? [] : near.filter((i) => i !== go).slice(0, Math.max(0, need - 1 - help));
     if (1 + backers.length + help < need) continue;
@@ -216,13 +222,13 @@ export function planUnits(p, seat, tier = "normal", mind = {}) {
   const front = Array(b.n).fill(-1), list = [], open = (i) => isCentre(b, i) && p.centre[i] !== seat && !allies.has(p.centre[i]);
   for (let i = 0; i < b.n; i++) if (open(i) && (victim < 0 || p.centre[i] === victim)) { front[i] = 0; list.push(i); }
   if (!list.length) for (let i = 0; i < b.n; i++) if (open(i)) { front[i] = 0; list.push(i); }
-  for (let k = 0; k < list.length; k++) for (const j of b.near[list[k]]) if (front[j] < 0) { front[j] = front[list[k]] + 1; list.push(j); }
+  for (let k = 0; k < list.length; k++) for (const j of link(list[k])) if (front[j] < 0) { front[j] = front[list[k]] + 1; list.push(j); }
   for (const i of mine) {
     if (used.has(i)) continue;
-    const held = easy ? undefined : [...b.near[i]].sort(tie).find((j) => bound.has(j) && danger(j) > 0 && !sheet.some((o) => o.kind === "support" && o.from === j));
+    const held = easy ? undefined : [...steps(i)].sort(tie).find((j) => bound.has(j) && danger(j) > 0 && !sheet.some((o) => o.kind === "support" && o.from === j));
     if (held !== undefined && danger(i) === 0) { used.add(i); sheet.push({ at: i, kind: "support", from: held, to: held }); continue; }
     if (front[i] > 0 && !bound.has(i)) {
-      const to = b.near[i].filter((j) => p.owner[j] < 0 && !taken.has(j) && !avoid.has(j) && (easy || danger(j) === 0 || dice.below(3) === 0)).sort((x, y) => front[x] - front[y] || tie(x, y))[0]; // rarely into land a rival could also walk into: that only stands off
+      const to = steps(i).filter((j) => p.owner[j] < 0 && !taken.has(j) && !avoid.has(j) && (easy || danger(j) === 0 || dice.below(3) === 0)).sort((x, y) => front[x] - front[y] || tie(x, y))[0]; // rarely into land a rival could also walk into: that only stands off
       if (to !== undefined && front[to] < front[i]) { used.add(i); taken.add(to); sheet.push({ at: i, kind: "move", to }); }
     }
   }
@@ -244,7 +250,7 @@ function fits(p, seat, f, sheet) {
   if (f.form === "no-strike") return !moves.some((o) => p.owner[o.to] >= 0 && p.owner[o.to] !== seat && (f.to < 0 || p.owner[o.to] === f.to));
   if (f.form === "stand") return !moves.some((o) => o.at === f.at);
   if (f.form === "carry") return idle.some((i) => b.port[i]);
-  return idle.some((i) => b.near[i].includes(f.at)); // back-move, back-hold
+  return idle.some((i) => linksOf(b, i).includes(f.at)); // back-move, back-hold
 }
 
 /** What this seat believes from the promises made to it this season, as far as it trusts each seat. */
@@ -291,12 +297,12 @@ export function talkOf(p, seat, tier = "normal") {
       return quiet === undefined ? [] : [{ do: "promise", form: "stand", to: -1, at: quiet }];
     }
     const aim = free.find((o) => o.kind === "move" && v >= 0 && p.owner[o.to] === v)?.to;
-    const mine = mineOf(p, seat), touching = (o) => mine.some((i) => b.near[i].some((j) => p.owner[j] === o));
+    const mine = mineOf(p, seat), touching = (o) => mine.some((i) => linksOf(b, i).some((j) => p.owner[j] === o));
     const others = Array.from({ length: p.seats }, (_, o) => o).filter((o) => o !== seat && o !== v && alive(p, o) && bargains(p, seat, o)).sort((x, y) => touching(y) - touching(x) || record(p, y, seat).kept - record(p, x, seat).kept || ((x - seat + p.seats) % p.seats) - ((y - seat + p.seats) % p.seats));
     for (const o of others) {
       if (out.length + 2 > WORDS) break;
       out.push({ do: "promise", form: "no-strike", to: o }, { do: "ask", form: "no-strike", to: o });
-      if (aim !== undefined && out.length < WORDS && b.near[aim].some((j) => p.owner[j] === o) && !out.some((w) => w.form === "back-move")) out.push({ do: "ask", form: "back-move", to: o, at: aim });
+      if (aim !== undefined && out.length < WORDS && linksOf(b, aim).some((j) => p.owner[j] === o) && !out.some((w) => w.form === "back-move")) out.push({ do: "ask", form: "back-move", to: o, at: aim });
     }
     // the herald pledges in public to hold a province it means to hold anyway
     if (characterOf(p, seat).id === "herald" && out.length < WORDS) {
@@ -328,10 +334,14 @@ export function choose(p, dice, tier = "normal") {
   if (p.stage === "retreat") { const d = retreatsFor(p, seat).find((x) => !done.has(x.at)); return d ? retreatOf(p, seat, d) : { do: "done" }; }
   if (p.stage === "adjust") { // build in every free home city while owed; disbands are left to the rule, farthest from home first
     const at = p.need[seat] > p.orders[seat].length ? freeHomes(p, seat).find((i) => !done.has(i)) : undefined;
-    return at !== undefined ? { do: "order", at, kind: "build" } : { do: "done" };
+    if (at === undefined) return { do: "done" };
+    // with the sea: a fleet in the middle port while it has fewer than one fleet in three units
+    const fleets = mineOf(p, seat).filter((i) => p.fleet?.[i]).length, units = mineOf(p, seat).length + p.orders[seat].length;
+    return p.sea && at % 8 === 1 && 3 * fleets < units + 1 ? { do: "order", at, kind: "build", fleet: true } : { do: "order", at, kind: "build" };
   }
   if (p.stage === "write" && p.vote && !p.vote[seat] && wantsDraw(p, seat)) return { do: "draw" };
   const o = sheetOf(p, seat, tier).find((x) => !done.has(x.at));
+  if (o && p.sea && !ordersAt(p, o.at).some((x) => x.kind === o.kind && x.to === o.to && x.from === o.from)) return { do: "order", at: o.at, kind: "hold" }; // a plan the sea does not allow: hold
   return o ? { do: "order", ...o } : { do: "done" };
 }
 
