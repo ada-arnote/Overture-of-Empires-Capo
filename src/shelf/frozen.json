@@ -295,6 +295,18 @@
   "from": "119380d:src/games/stacking/search.js",
   "sha256": "3f17f55b4046d82777b925decc0c57f8e3e966e4420e3ffaeba063e76211309e"
  },
+ "stacking/v7/bot.js": {
+  "from": "e9ef300:src/games/stacking/bot.js",
+  "sha256": "edc99f795d9b86a24a8e1652f730bbc58823671e9bd44d980f0aab3faffc08f9"
+ },
+ "stacking/v7/rules.js": {
+  "from": "e9ef300:src/games/stacking/rules.js",
+  "sha256": "ed27b361e6285f3b7823a5914de7f2d201edbd9143b78e4b370a4d73f40c1df2"
+ },
+ "stacking/v7/search.js": {
+  "from": "e9ef300:src/games/stacking/search.js",
+  "sha256": "ffed6c03f8f0616c495bc642f4718573e5de72f7132b07ccb8842e311bdbb479"
+ },
  "tile/v1/bot.js": {
   "from": "v0.10.13:src/games/tile/bot.js",
   "sha256": "638fe76b1bba039640b4970690142ca10b6a1b5f5194bea44b0fa66c7ae7ee46"

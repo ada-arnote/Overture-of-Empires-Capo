@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canon, chance, createMatch, openSave, seedState } from "../src/core/index.js";
+import { COUNT9 } from "../src/games/stacking/gungi.js";
 import { COUNT, COURIER, LAYOUTS, LAYOUTS_SMALL, LODE, LONGEST, PEBBLE, PLACE_LEAST, QUIET, SLINGER, SMALL, WARDEN, boardOf, cellAt, countOf, firstOf, hasMove, legalOf, lodeOf, make as makeRule, nameOf, stacking, stoneOf, stonesOf, threatened, turnsOf } from "../src/games/stacking/rules.js";
 import { STEPS, TIERS, choose, deciding, drain, hinting, reviewing, why } from "../src/games/stacking/bot.js";
 import { evaluate, flat, legal, make, moveOf, think, unmake } from "../src/games/stacking/search.js";
@@ -12,6 +13,8 @@ import { PUZZLES, optionOf } from "../src/games/stacking/puzzles.js";
 import { botGame, inList } from "./fixtures/bots.js";
 
 const start = (seed = "s", options = {}) => createMatch(stacking, { seed, options });
+/** Version 7's Traditional rule (the hex board with free placement), kept here to test the hex engine's inner strike and repetition, now in Custom and on the shelf. */
+const V7 = { size: 4, opening: "free", swap: false, limit: 0, drops: true, topple: false, extra: false, inner: true, repeat: 3 };
 /** An empty board with only the given stones, seat 0 to move, south playing up; for building cases by hand. */
 function bare(stones, more = {}) {
   const p = structuredClone(start("bare", { style: "custom", layout: 0 }).position); // Custom: topple and the swap on, no count
@@ -124,7 +127,7 @@ test("topple knocks a rival top stone to the cell behind; never a Warden, never 
 test("version 6, Traditional only: a top stone strikes the rival stone just beneath it, in the rules and in the search", () => {
   const stones = [...LODES, [1, PEBBLE, 0, 0], [0, COURIER, 0, 0], [0, PEBBLE, 2, 0], [0, PEBBLE, 2, 0]], m = { do: "inner", from: at(0, 0), to: at(0, 0) };
   assert.ok(!has(bare(stones), m), "not in Custom");
-  const t = bare(stones, { rule: start("t").position.rule });
+  const t = bare(stones, { rule: V7 });
   assert.ok(has(t, m));
   assert.ok(!legalOf(t).some((x) => x.do === "inner" && x.from === at(2, 0)), "never your own stone");
   assert.ok(legal(flat(t)).some((c) => canon(moveOf(flat(t), c)) === canon(m)));
@@ -208,7 +211,7 @@ test("positions are whole numbers and plain data; a seed and the moves replay th
 
 test("bots play whole legal games to an end at every step", () => {
   assert.deepEqual(TIERS, ["easy", "normal", "hard", "master"]);
-  for (const [seed, tiers, style] of [["b1", ["easy"], "classic"], ["b2", ["easy", "normal"], "ours"], ["b3", ["normal", "easy"], "classic"], ["b4", ["hard", "gentle"], "ours"]]) {
+  for (const [seed, tiers, style] of [["b1", ["easy"], "custom"], ["b2", ["easy", "normal"], "ours"], ["b3", ["normal", "easy"], "custom"], ["b4", ["hard", "gentle"], "ours"]]) {
     const m = botGame(stacking, choose, { seed, tiers, options: { style }, each: (x) => { for (const s of [0, 1]) assert.ok(stonesOf(x.position, s) >= 1 && (x.position.phase === "place" || lodeOf(x.position, s) >= 0)); } }); // Traditional places freely first
     assert.ok(m.result, `${seed} ended`);
     assert.ok(m.list.length <= LONGEST);
@@ -251,12 +254,12 @@ test("the Capo set: 37 cells, nine stones a side in three home rows, mirrored, d
 test("Traditional, version 5: free placement, no swap, no topple; the set layouts stay in Capo and Custom", () => {
   for (const opening of ["set", "free"]) {
     const p = start("t", { opening, layout: 0 }).position;
-    assert.equal(p.cells.length, 61);
+    assert.equal(p.kind, "nine", "version 8: Traditional is the nine-by-nine board");
+    assert.equal(p.cells.length, 81);
     assert.equal(p.phase, "place", "every Traditional game opens with free placement, whatever the opening option says");
     assert.ok(p.cells.every((c) => !c.length));
-    assert.deepEqual(p.hand, [COUNT, COUNT]);
-    assert.deepEqual(p.rule, { size: 4, opening: "free", swap: false, limit: 0, drops: true, topple: false, extra: false, inner: true, repeat: 3 });
-    assert.equal(p.rule.limit, 0, "version 7: no count at a turn limit; a threefold repetition draws");
+    assert.deepEqual(p.hand, [COUNT9, COUNT9]);
+    assert.equal(p.rule.repeat, 4);
   }
   for (let layout = 0; layout < 3; layout++) {
     const p = start("t", { style: "custom", layout }).position;
@@ -266,10 +269,10 @@ test("Traditional, version 5: free placement, no swap, no topple; the set layout
   // no topple: the same stones that topple under Custom do not under Traditional, in the rules and in the search
   const stones = [...LODES, [0, PEBBLE, 0, 0], [0, COURIER, 0, 0], [1, PEBBLE, 1, 0], [1, SLINGER, 1, 0]];
   assert.ok(has(bare(stones), { do: "topple", from: at(0, 0), to: at(1, 0) }));
-  const t = bare(stones, { rule: start("t").position.rule });
+  const t = bare(stones, { rule: V7 });
   assert.ok(!legalOf(t).some((m) => m.do === "topple"));
   assert.ok(!legal(flat(t)).some((c) => moveOf(flat(t), c).do === "topple"));
-  // no swap: after placement and the first move of play, the second player only moves
+  // no swap in Traditional: nine-by-nine play has none
   const m = start("tw"), d = chance(seedState("tw"));
   while (m.position.phase === "place") m.play(choose(m.position, d, "easy"));
   m.play(m.legal().find((x) => x.do === "move"));
@@ -350,7 +353,7 @@ test("Custom switches: no drops, an extra Pebble for the second player, the smal
 
 test("the search's flat position makes the same moves as the rules, and make and unmake leave it as it was", () => {
   let checked = 0;
-  for (const style of ["ours", "classic"]) for (let g = 0; g < 4; g++) {
+  for (const style of ["ours", "custom"]) for (let g = 0; g < 4; g++) {
     const m = createMatch(stacking, { seed: `eq${g}`, options: { style } }), d = chance(seedState(`e${g}`));
     while (m.turn !== null && m.list.length < 120) {
       if (m.position.phase === "place") { m.play(choose(m.position, d, "easy")); continue; } // Traditional places freely first; the search plays only after
@@ -435,8 +438,8 @@ test("the review marks a missed trap", () => {
   assert.ok(makeRule && hasMove && QUIET && SLINGER && WARDEN); // the rules' exports the cases above lean on
 });
 
-test("version 7, Traditional only: the third time a position comes up is a draw, and there is no count", () => {
-  const rule = { ...start("x", { style: "classic" }).position.rule };
+test("version 7 (the hex board, now the shelf's copy; run here on the hex engine), a repeat rule: the third time a position comes up is a draw, and there is no count", () => {
+  const rule = { ...V7 };
   assert.equal(rule.repeat, 3);
   assert.equal(rule.limit, 0);
   const p = bare([...LODES, [0, WARDEN, -2, 2], [1, WARDEN, 2, -2]], { rule });

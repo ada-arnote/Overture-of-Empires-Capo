@@ -5,6 +5,9 @@
 // as yours), topple (knock a rival top stone to the cell behind), or drop a pouch stone beside one of your own.
 // You may never leave your own Lodestone open to a strike; a player with no legal move loses, so trapping the rival
 // Lodestone wins. Thirty quiet turns each, or two hundred turns each, end in a draw.
+// Version 8, Traditional: the nine-by-nine board of the fan rulebook, 25 stones of 14 kinds a side, stacks of three, drops from the
+// hand, free setup and a trapped or taken Commander ends it (src/games/stacking/gungi.js; the hex rules below stay for Capo and
+// Custom, and version 7's Traditional is frozen on the shelf).
 // Traditional: 61 cells, twelve stones a side, free placement, no swap and no topple (version 5: as the family plays, each
 // side arranges its own stones and nothing is knocked down), the strike within a tower (version 6: a top stone may strike
 // the rival stone just beneath it, as the fan rules have it), and (version 7) no count at a turn limit: the game ends by a
@@ -16,6 +19,7 @@
 // Custom: size, opening, swap, the count, drops and an extra Pebble for the second player. In Capo and Custom, after the
 // first move of play the second player may swap sides.
 import { hexBoard } from "../hex.js";
+import { RULE9, apply9, isNine, legal9, setup9 } from "./gungi.js";
 
 export const KINDS = ["Commander", "Warden", "Courier", "Slinger", "Pebble"];
 export const LODE = 0, WARDEN = 1, COURIER = 2, SLINGER = 3, PEBBLE = 4;
@@ -275,7 +279,7 @@ function finish(p, winners, why, events) {
  */
 export function ruleOf(o) {
   if (o.style === "ours") return { size: 3, opening: "set", swap: true, limit: 30, drops: true, topple: true, extra: false };
-  if (o.style === "classic") return { size: 4, opening: "free", swap: false, limit: 0, drops: true, topple: false, extra: false, inner: true, repeat: 3 };
+  if (o.style === "classic") return RULE9; // version 8: the nine-by-nine board of the fan rulebook (gungi.js)
   return { size: o.size, opening: o.opening, swap: o.swap, limit: o.limit, drops: o.drops, topple: true, extra: o.extra };
 }
 const small = (rule) => rule.size === 3;
@@ -289,7 +293,7 @@ function puzzleOk(v, size = 3) {
 
 export const stacking = {
   id: "stacking",
-  version: "7",
+  version: "8",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, // Traditional, Capo (the quick small set), Custom
     seats: { values: [2], normal: 2 },
@@ -303,6 +307,7 @@ export const stacking = {
     puzzle: { check: (v) => v === null || puzzleOk(v), normal: null }, // a puzzle's start on the small board: the solver must trap within `turns`
   },
   setup(o, dice) {
+    if (!o.puzzle && o.style === "classic") return setup9(dice);
     const rule = o.puzzle ? { size: 3, opening: "set", swap: false, limit: 0, drops: true, topple: true, extra: false } : ruleOf(o);
     const b = boardOf(rule.size), cells = b.cells.map(() => []), sets = small(rule) ? LAYOUTS_SMALL : LAYOUTS, count = small(rule) ? SMALL : COUNT;
     const p = { seats: 2, seat: 0, south: 0, size: rule.size, cells, pouch: [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]], ply: 0, round: 1, quiet: 0, began: 0, layout: -1, phase: "play", swapped: false, rule, last: null, over: null };
@@ -320,8 +325,9 @@ export const stacking = {
     return p;
   },
   turn: (p) => (p.over ? null : p.seat),
-  moves: (p) => legalOf(p),
+  moves: (p) => (isNine(p) ? legal9(p) : legalOf(p)),
   apply(before, m) {
+    if (isNine(before)) return apply9(before, m);
     const { position: p, events } = make(before, m);
     if (p.phase === "place") return { position: p, events };
     if (threatened(p, p.seat)) events.push({ kind: "threat", seat: p.seat });

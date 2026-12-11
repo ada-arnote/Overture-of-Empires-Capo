@@ -4,6 +4,8 @@
 // to place), then what it does. Bots from step 3 up, hints and reviews think in a worker (site/stackhelp.js). A guided
 // first game (site/coach.js) and puzzles (src/games/stacking/puzzles.js) teach it.
 import { KINDS, LAYOUTS, PLACE_LEAST, QUIET, countOf, turnsOf, kindOf, lodeOf, nameOf, ownerOf, setOf, stacking, stonesOf, threatened, topOf, towersOf } from "../src/games/stacking/rules.js";
+import { COUNT9, commanderAt, inCheck } from "../src/games/stacking/gungi.js";
+import { inHand, isNine, kd, kname, knames, nm, own } from "./stacklook.js";
 import { askOf, choose, deciding, hinting, reviewing, thinking as plan } from "../src/games/stacking/bot.js";
 import { PUZZLES, optionOf } from "../src/games/stacking/puzzles.js";
 import { createMatch } from "../src/core/index.js";
@@ -16,35 +18,50 @@ import { say as spoken, skinned } from "./words.js";
 let from = null, pick = null, seen = -1, told = null; // from: a cell, "d1".."d4" a pouch kind to drop, "p0".."p4" a kind to place, "swap" or "stop"; pick: the chosen move's key; seen: the stack in the strip; told: a hint
 const SOLVED = "capo-stacking-puzzles";
 const legal = (T) => (T.ready() ? T.match.legal() : []);
-const keyOf = (m) => `${m.do}:${m.to ?? ""}`;
-const sourceOf = (m) => (m.do === "drop" ? `d${m.kind}` : m.do === "place" ? `p${m.kind}` : m.do === "swap" || m.do === "stop" ? m.do : String(m.from));
-const say = (st) => `${NAMES[ownerOf(st)]} ${KINDS[kindOf(st)]}`;
+const keyOf = (m) => `${m.do}:${m.to ?? ""}${m.how ? `:${m.how}` : ""}${m.turn ? `:t${m.turn}` : ""}`;
+const sourceOf = (m) => (m.do === "drop" ? `d${m.kind}` : m.do === "place" ? `p${m.kind}` : m.do === "swap" || m.do === "stop" || m.do === "done" ? m.do : String(m.from));
+const say = (p, st) => `${NAMES[own(p, st)]} ${kname(p, st)}`;
 const kept = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* this visit only */ } };
 const solved = () => new Set((kept(SOLVED) || "").split(",").filter(Boolean));
 
 /** What a move does, in a few words. */
 function verb(p, m) {
+  if (isNine(p)) {
+    if (m.do === "done") return "Done placing";
+    if (m.do === "drop") return `Drop on ${nm(p, m.to)}`;
+    if (m.do === "place") return `Place on ${nm(p, m.to)}`;
+    if (m.how === "take") return `Take on ${nm(p, m.to)}`;
+    if (m.turn) return `Climb onto ${nm(p, m.to)} and turn the ${kname(p, p.cells[m.to].at(-m.turn))}`;
+    return m.how === "stack" ? `Climb onto ${nm(p, m.to)}` : `Move to ${nm(p, m.to)}`;
+  }
   const h = p.cells[m.to]?.length ?? 0;
-  if (m.do === "move") return h ? `Climb onto ${nameOf(p, m.to)}` : `Move to ${nameOf(p, m.to)}`;
-  if (m.do === "strike") return `Strike ${nameOf(p, m.to)}`;
-  if (m.do === "sling") return `Sling at ${nameOf(p, m.to)}`;
-  if (m.do === "topple") return `Topple ${nameOf(p, m.to)}`;
-  if (m.do === "inner") return `Strike within ${nameOf(p, m.to)}`;
-  if (m.do === "drop") return `Drop on ${nameOf(p, m.to)}`;
-  if (m.do === "place") return `Place on ${nameOf(p, m.to)}`;
+  if (m.do === "move") return h ? `Climb onto ${nm(p, m.to)}` : `Move to ${nm(p, m.to)}`;
+  if (m.do === "strike") return `Strike ${nm(p, m.to)}`;
+  if (m.do === "sling") return `Sling at ${nm(p, m.to)}`;
+  if (m.do === "topple") return `Topple ${nm(p, m.to)}`;
+  if (m.do === "inner") return `Strike within ${nm(p, m.to)}`;
+  if (m.do === "drop") return `Drop on ${nm(p, m.to)}`;
+  if (m.do === "place") return `Place on ${nm(p, m.to)}`;
   if (m.do === "stop") return "Stop placing";
   return "Swap sides";
 }
 /** A move in full, for the review: whose stone, and what it does. */
-const told1 = (p, m) => { const v = verb(p, m); return m.do === "drop" || m.do === "place" || m.do === "swap" || m.do === "stop" ? v : `${KINDS[kindOf(topOf(p, m.from))]} ${nameOf(p, m.from)}: ${v[0].toLowerCase()}${v.slice(1)}`; };
+const told1 = (p, m) => { const v = verb(p, m); return m.do === "drop" || m.do === "place" || m.do === "swap" || m.do === "stop" || m.do === "done" ? v : `${kname(p, topOf(p, m.from))} ${nm(p, m.from)}: ${v[0].toLowerCase()}${v.slice(1)}`; };
 /** What is on a cell now, and what the move leaves there. */
 function note(p, m) {
-  const h = p.cells[m.to]?.length ?? 0, top = h ? say(topOf(p, m.to)) : "";
+  const h = p.cells[m.to]?.length ?? 0, top = h ? say(p, p.cells[m.to].at(-1)) : "";
+  if (isNine(p)) {
+    if (m.do === "done") return `${inHand(p, p.seat)} wait in your hand`;
+    if (m.do === "drop" || m.do === "place") return `a ${knames(p)[m.kind]}`;
+    if (m.how === "take") return `${top} leaves the game`;
+    if (m.turn) return `the stone beneath becomes yours, from your hand`;
+    return m.how === "stack" ? `onto ${top}: tier ${h + 1}` : "tier 1";
+  }
   if (m.do === "move") return h ? `onto ${top}: tier ${h + 1}` : "tier 1";
   if (m.do === "strike" || m.do === "sling") return `${top} to your hand`;
   if (m.do === "topple") return `${top} falls behind`;
-  if (m.do === "inner") return `${say(p.cells[m.to][h - 2])} beneath to your hand`;
+  if (m.do === "inner") return `${say(p, p.cells[m.to][h - 2])} beneath to your hand`;
   if (m.do === "drop" || m.do === "place") return `a ${KINDS[m.kind]}`;
   if (m.do === "stop") { const n = p.hand[p.seat].reduce((a, b) => a + b, 0); return `${n} wait in your hand`; }
   return "play the side that has moved";
@@ -70,12 +87,12 @@ function tower(T) {
   const p = T.match.position, box = $("tower"), at = looked(T), parts = [];
   if (at >= 0) {
     const c = p.cells[at];
-    parts.push(el("p", c.length ? `Tower at ${nameOf(p, at)}, ${c.length} high, top first` : `${nameOf(p, at)} is empty`, "cap"));
+    parts.push(el("p", c.length ? `Tower at ${nm(p, at)}, ${c.length} high, top first` : `${nm(p, at)} is empty`, "cap"));
     const ol = el("ol");
     for (let k = c.length - 1; k >= 0; k--) {
       const li = el("li"), dot = el("i", undefined, "dot");
-      dot.style.background = `rgb(${RGB[ownerOf(c[k])]})`;
-      li.append(el("span", `Tier ${k + 1}`, "tier"), dot, el("span", say(c[k])), ...(k === c.length - 1 ? [el("span", "acts", "acts")] : []));
+      dot.style.background = `rgb(${RGB[own(p, c[k])]})`;
+      li.append(el("span", `Tier ${k + 1}`, "tier"), dot, el("span", say(p, c[k])), ...(k === c.length - 1 ? [el("span", "acts", "acts")] : []));
       ol.append(li);
     }
     if (c.length) parts.push(ol);
@@ -86,7 +103,7 @@ function tower(T) {
     d.open = innerWidth > 820;
     d.append(el("summary", `Towers on the board (${towers.length})`), u);
     for (const i of towers) {
-      const btn = el("button", `${nameOf(p, i)}: ${[...p.cells[i]].reverse().map(say).join(", ")}`, "quiet");
+      const btn = el("button", `${nm(p, i)}: ${[...p.cells[i]].reverse().map((x) => say(p, x)).join(", ")}`, "quiet");
       btn.type = "button"; btn.onclick = () => { seen = i; if (T.ready()) T.refresh(); else { tower(T); T.board?.clear?.(); } };
       u.append(el("li")); u.lastChild.append(btn);
     }
@@ -95,7 +112,7 @@ function tower(T) {
   parts.push(el("p", `Hands: ${[0, 1].map((s) => `${NAMES[s]} ${pouchText(p, s)}`).join("; ")}.`, "pouch"));
   box.replaceChildren(...parts);
 }
-const pouchText = (p, s) => p.pouch[s].flatMap((n, k) => (n ? [`${n} ${KINDS[k]}${n > 1 ? "s" : ""}`] : [])).join(", ") || "empty";
+const pouchText = (p, s) => (isNine(p) ? p.hand[s] : p.pouch[s]).flatMap((n, k) => (n ? [`${n} ${knames(p)[k]}${n > 1 ? "s" : ""}`] : [])).join(", ") || "empty";
 
 /** Hints are for a game against bots on this device. In a game at an older version, its frozen bot hints, here on the page
  *  (the worker holds today's bot), or nothing does when that version had no hints (rules shelf). */
@@ -123,16 +140,19 @@ function panel(T) {
   if (from === null && sources.length === 1 && !/^\d+$/.test(sources[0])) from = sources[0]; // the one kind to place, or the swap
   const list = from === null ? [] : all.filter((m) => sourceOf(m) === from);
   if (!list.some((m) => keyOf(m) === pick)) pick = list.length === 1 ? keyOf(list[0]) : null;
-  const danger = threatened(p, p.seat), who = T.solo() ? "Your turn" : `${NAMES[p.seat]}'s turn`;
-  $("status").textContent = skinned(placing ? `${who}: place a stone in your home rows${p.placed[p.seat] ? "" : ", your Commander first"}.${p.placed[p.seat] >= PLACE_LEAST ? " You may stop; the rest wait in your hand." : ""}`
+  const danger = isNine(p) ? inCheck(p, p.seat) : threatened(p, p.seat), who = T.solo() ? "Your turn" : `${NAMES[p.seat]}'s turn`;
+  const nineHome = isNine(p) && placing;
+  $("status").textContent = skinned(nineHome ? `${who}: place a stone in your first three ranks${commanderAt(p.cells, p.seat) >= 0 ? "" : ", your Commander first"}. Stones may stand up to three high. Press Done when your array is set; the stones left wait in your hand.`
+    : placing ? `${who}: place a stone in your home rows${p.placed[p.seat] ? "" : ", your Commander first"}.${p.placed[p.seat] >= PLACE_LEAST ? " You may stop; the rest wait in your hand." : ""}`
     : `${who}${danger ? ": your Commander is open to a strike. Make it safe." : ". Choose a stone, then what it does."}`);
   radio($("sources"), sources.map((s) => {
     if (s === "swap") return { value: s, label: "Swap sides", note: "take the side that has moved" };
     if (s === "stop") return { value: s, label: "Stop placing", note: "keep the rest in your hand" };
-    if (s[0] === "d") { const k = Number(s.slice(1)); return { value: s, label: `Drop a ${KINDS[k]}`, note: `${p.pouch[p.seat][k]} in your hand` }; }
-    if (s[0] === "p") { const k = Number(s.slice(1)); return { value: s, label: `Place a ${KINDS[k]}`, note: `${p.hand[p.seat][k]} in hand`, rgb: RGB[p.seat] }; }
+    if (s === "done") return { value: s, label: "Done placing", note: `${inHand(p, p.seat)} stay in your hand` };
+    if (s[0] === "d") { const k = Number(s.slice(1)); return { value: s, label: `Drop a ${knames(p)[k]}`, note: `${(isNine(p) ? p.hand : p.pouch)[p.seat][k]} in your hand` }; }
+    if (s[0] === "p") { const k = Number(s.slice(1)); return { value: s, label: `Place a ${knames(p)[k]}`, note: `${p.hand[p.seat][k]} in hand`, rgb: RGB[p.seat] }; }
     const i = Number(s), st = topOf(p, i);
-    return { value: s, label: `${KINDS[kindOf(st)]} ${nameOf(p, i)}`, note: `tier ${p.cells[i].length}`, rgb: RGB[p.seat] };
+    return { value: s, label: `${kname(p, st)} ${nm(p, i)}`, note: `tier ${p.cells[i].length}`, rgb: RGB[p.seat] };
   }), from, (v) => { from = from === v ? null : v; pick = null; if (/^\d+$/.test(v)) seen = Number(v); T.refresh(); });
   $("wheres").hidden = !list.length;
   radio($("wheres"), list.map((m) => ({ value: keyOf(m), label: verb(p, m), note: note(p, m) })), pick, (v) => { pick = v; const m = list.find((x) => keyOf(x) === v); if (m?.to >= 0) seen = m.to; T.refresh(); });
@@ -235,10 +255,10 @@ const LESSON = {
 createTable({
   game: stacking, key: "stacking", title: "Arpeggio Ascent", won: "You trapped the rival Commander.", outOf: () => false, seats: [2], normal: 2, lengths: [], pace: () => 520,
   quick: { style: "ours" }, hard: true, master: true,
-  unit: "Stones", cellsOf: stonesOf, goalOf: setOf, landOf: (p) => setOf(p) * 2, landText: (c) => String(c), nameOf, choose, thinking, lesson: LESSON,
-  roundText: (p) => (p.over ? null : p.phase === "place" ? "Placing stones" : p.goal ? `Puzzle, turn ${p.round} of ${p.goal.turns}` : `Turn ${p.round}${p.rule.limit ? ` of ${turnsOf(p)[0]}` : ""}${p.quiet >= QUIET / 2 ? `, ${(QUIET - p.quiet + 1) >> 1} quiet turns to a draw` : ""}`),
+  unit: "Stones", cellsOf: (p, s) => (isNine(p) ? p.cells.reduce((n, c) => n + c.filter((st) => own(p, st) === s).length, 0) + inHand(p, s) : stonesOf(p, s)), goalOf: (p) => (isNine(p) ? COUNT9.reduce((a, b) => a + b, 0) : setOf(p)), landOf: (p) => (isNine(p) ? COUNT9.reduce((a, b) => a + b, 0) * 2 : setOf(p) * 2), landText: (c) => String(c), nameOf: nm, choose, thinking, lesson: LESSON,
+  roundText: (p) => (p.over ? null : isNine(p) ? (p.phase === "place" ? "Setting up" : `Turn ${p.round}`) : p.phase === "place" ? "Placing stones" : p.goal ? `Puzzle, turn ${p.round} of ${p.goal.turns}` : `Turn ${p.round}${p.rule.limit ? ` of ${turnsOf(p)[0]}` : ""}${p.quiet >= QUIET / 2 ? `, ${(QUIET - p.quiet + 1) >> 1} quiet turns to a draw` : ""}`),
   about: {
-    classic: "Traditional: the settled game.\nA hex board of 61 cells and twelve stones a side in five kinds, each side placing its own in its home rows. Stones climb up to three high; only the top stone acts. Strike and drop; trap the rival Commander to win; the same position coming up three times is a draw.",
+    classic: "Traditional: the settled game.\nA nine-by-nine board and twenty-five stones a side in fourteen kinds, each side setting its own in its first three ranks, then Done. Stones stack up to three high and only the top stone acts, with more reach the higher it stands. Take, climb, drop from the hand; win by trapping the rival Commander; the same position four times is a draw.",
     ours: "Capo: the quick set.\nA small board of 37 cells and nine stones a side (four Pebbles, one Slinger), a set opening drawn from three. Trap the rival Commander, or the higher count of tiers topped wins: each tower you top counts its height. The first player has 31 turns to the second's 30, so moves last too, and adds 1. About ten minutes.",
     custom: `Custom: your own rules.\nThe board's size, the opening (a set layout drawn from three: ${LAYOUTS.map((l) => l.name.toLowerCase()).join(", ")}; or free placement), the swap, a count at a turn limit, drops, and an extra Pebble for the second player. Topple is always on.`,
   },
@@ -250,9 +270,21 @@ createTable({
     { key: "drops", label: "Drops", normal: true, values: [[true, "Beside your own towers"], [false, "None"]] },
     { key: "extra", label: "Second player's hand", normal: false, values: [[false, "Empty"], [true, "One Pebble"]] },
   ],
-  stats: (p, s) => [["Hand", p.pouch[s].reduce((a, b) => a + b, 0)], ["Commander", lodeOf(p, s) < 0 ? "To place" : threatened(p, s) ? "Open" : "Safe"], ...(p.rule.limit ? [["Tiers topped", countOf(p, s)]] : [])],
+  stats: (p, s) => isNine(p) ? [["Hand", inHand(p, s)], ["Commander", commanderAt(p.cells, s) < 0 ? "To place" : inCheck(p, s) ? "Open" : "Safe"]] : [["Hand", p.pouch[s].reduce((a, b) => a + b, 0)], ["Commander", lodeOf(p, s) < 0 ? "To place" : threatened(p, s) ? "Open" : "Safe"], ...(p.rule.limit ? [["Tiers topped", countOf(p, s)]] : [])],
   line(e, p) {
-    const who = NAMES[e.seat], at = (i) => nameOf(p, i), kind = (st) => KINDS[kindOf(st)];
+    const who = NAMES[e.seat], at = (i) => nm(p, i), kind = (st) => kname(p, st);
+    if (isNine(p)) {
+      if (e.kind === "move") return `${who}'s ${kind(e.stone)} moves to ${at(e.to)}.`;
+      if (e.kind === "stack") return `${who}'s ${kind(e.stone)} climbs onto ${at(e.to)}.`;
+      if (e.kind === "take") return `${who}'s ${kind(e.stone)} takes ${NAMES[own(p, e.taken)]}'s ${kind(e.taken)} at ${at(e.to)}.`;
+      if (e.kind === "turn") return `${who}'s Envoy turns the ${kind(e.stone)} on ${at(e.to)} to ${who}'s side.`;
+      if (e.kind === "drop") return `${who} drops a ${kind(e.stone)} on ${at(e.to)}.`;
+      if (e.kind === "place") return `${who} places a ${kind(e.stone)} on ${at(e.to)}.`;
+      if (e.kind === "done") return `${who} is done placing.`;
+      if (e.kind === "begin") return "Both sides are set: play begins.";
+      if (e.kind === "threat") return `${NAMES[e.seat]}'s Commander is open to a take.`;
+      return "";
+    }
     if (e.kind === "move") return `${who}'s ${kind(e.stone)} ${e.tier > 1 ? `climbs onto ${at(e.to)}, tier ${e.tier}` : `moves to ${at(e.to)}`}.`;
     if (e.kind === "strike") return `${who}'s ${kind(e.stone)} strikes ${NAMES[ownerOf(e.struck)]}'s ${kind(e.struck)} at ${at(e.to)}.`;
     if (e.kind === "inner") return `${who}'s ${kind(e.stone)} strikes ${NAMES[ownerOf(e.struck)]}'s ${kind(e.struck)} beneath it at ${at(e.to)}.`;
@@ -284,12 +316,14 @@ createTable({
   panel,
   changed: (T) => { from = null; pick = null; seen = -1; if (!T.demo && T.match) tower(T); },
   fresh: () => { from = null; pick = null; seen = -1; told = null; },
-  listing: (T) => { const p = T.match.position; return { head: ["Cell", "Top first"], rows: p.cells.flatMap((c, i) => (c.length ? [[nameOf(p, i), [...c].reverse().map(say).join(", ")]] : [])) }; },
+  listing: (T) => { const p = T.match.position; return { head: ["Cell", "Top first"], rows: p.cells.flatMap((c, i) => (c.length ? [[nm(p, i), [...c].reverse().map((x) => say(p, x)).join(", ")]] : [])) }; },
   keys(T, k, e) {
     if (k === "escape") { from = null; pick = null; T.refresh(); } else if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.id !== "do")) { e.preventDefault(); $("do").click(); }
     else if (k === "h" && !$("hint").hidden && !$("hint").disabled) hint(T);
   },
   rules: () => [
+    "Traditional (version 8) is the nine-by-nine game: 81 squares, 25 stones a side in 14 kinds (Commander 1, Bulwark 1, Glider 1, Marcher 2, Guard 2, Lancer 3, Rider 2, Scout 2, Gate 2, Pebble 4, Mortar 1, Bowman 2, Fusilier 1, Envoy 1). Setup: a die decides who sets first; each in turn puts one stone in their first three ranks, stacks allowed, Commander included, and presses Done once the Commander is down; the rest wait in the hand. The first to set plays first.",
+    "Traditional play: a move takes the top stone of a stack. A stone climbs onto a stack no taller than its own stack (up to three high, never onto a Commander) or takes the top rival stone. Only the top stone acts, and a higher stack gives its stone longer slides and jumps. A drop from the hand goes onto an empty square or your own stack, no further forward than your most advanced stone. An Envoy climbing a rival stack may turn a rival stone one or two tiers beneath for the same kind from your hand. You may never leave your Commander open to a take; no legal move loses; the same position four times is a draw. The paragraphs below describe Capo and Custom's hex board.",
     "Two players. Traditional: a board of 61 hexes and twelve stones each (a Commander, a Warden, two Couriers, two Slingers and six Pebbles), each side placing its own. Capo, the quick set: 37 hexes and nine stones each (one Slinger and four Pebbles), in one of three set layouts. Each side starts in its three nearest rows.",
     "Free placement (Traditional, and a choice in Custom): in turn, each places a stone on an empty cell in their home rows, the Commander first. After eight a player may stop; the rest wait in the hand. A stone may not be put down where it would strike a Commander.",
     "Stones stack up to three high. Only the top stone of a tower acts. A stone climbs one tier at a time: it may move onto a tower no taller than the tier it stands on.",
