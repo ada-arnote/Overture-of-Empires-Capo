@@ -2,7 +2,7 @@
 // Masonry Melody (working name) on the table, in an early version: choose a place for the tile in hand, turn it,
 // send a steward if you like, see what it would score, then lay it. Nothing is played until it is laid.
 // Reached only at play/tile.html for now: it is not on the front page or in the list of games.
-import { FOUNT, KINDS, ROTS, SPANS, WARES } from "../src/games/tile/tiles.js";
+import { FOUNT, KINDS, PAIRS, ROTS, SPANS, WARES } from "../src/games/tile/tiles.js";
 import { GOODS, GRANARY, HEAD, NONE, QUARTERS, RANSOM, STONES, SWITCHES, elders, inQuarter, keeps, pointsOf, reeves, shape, tile, tilesLeft, traders, worth, wyrms } from "../src/games/tile/rules.js";
 import { choose, explain, thinking } from "../src/games/tile/bot.js";
 import { meadows, traps } from "../src/games/tile/hints.js";
@@ -236,6 +236,14 @@ function holdPanel(T, all) {
     [{ value: 0, label: "Make it a manor", note: "nothing now; later, the best feature finished beside it" }, { value: 1, label: "Let it score", note: `${worth({ ...R, men: new Map(), rule: p.rule }, i, "done")} now` }],
     "The small town", [["Manors left", String(p.manor[s])], ["Points", String(pointsOf(p, s))]], (m) => (m.manor ? "Make the manor" : "Let it score"), cells);
 }
+/** A lake's boat: which two of its roads it joins, on a lake just laid or one a road was laid on to. */
+function boatPanel(T, all) {
+  const p = T.match.position, s = p.seat, turn = T.solo() ? "Your turn" : `${NAMES[s]}'s turn`, o = p.raft.list[0], [x, y, k, r, b] = p.laid[o], fresh = !(b >= 0);
+  const SIDE = ["north", "east", "south", "west"], side = (f) => SIDE[(KINDS[k].feats[f].edges[0] + r) % 4];
+  const row = (m, i) => ({ value: i, label: `Join the ${PAIRS[k][m.raft].map(side).join(" and ")} roads`, note: m.raft === b ? "where it is now" : "" });
+  listPanel(T, all, fresh ? `${turn}: put the boat on the lake at ${placeName([x, y])}. Which two roads does it join?` : `${turn}: your road reaches the boat at ${placeName([x, y])}. Move it?`, all.map(row),
+    "The boat", [["Points", String(pointsOf(p, s))]], () => (fresh ? "Put the boat" : "Set the boat"), [[x, y]]);
+}
 /** The shade: a second steward on another free feature of the tile just laid (or through its stone ring), or none. */
 function shadePanel(T, all) {
   const p = T.match.position, s = p.seat, turn = T.solo() ? "Your turn" : `${NAMES[s]}'s turn`, at = p.laid[p.wisp.t].slice(0, 2);
@@ -432,6 +440,7 @@ const TABLE = createTable({
     { key: "siege", label: "Besieged towns", normal: SWITCHES.siege.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "hermit", label: "Hermitages", normal: SWITCHES.hermit.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "shade", label: "Shades", normal: SWITCHES.shade.normal, values: [[false, "Off"], [true, "On"]] },
+    { key: "boat", label: "Lake boats", normal: SWITCHES.boat.normal, values: [[false, "Off"], [true, "On"]] },
   ],
   // Traditional's extras, under Expansions on its card: the original's own add-ons (ruling 200); our orchards are Custom's
   expansions: [
@@ -449,6 +458,7 @@ const TABLE = createTable({
     { key: "fair", label: "Causeways, manors and fairs", note: "Twelve more tiles, and for each player three causeways and three manors (two each with five players). Once a turn a causeway may carry a road across a field on the tile you lay or one beside it. A finished town of two tiles may become a manor instead of scoring; later it scores the best feature finished beside it. A tile with a fair sends as many tiles as players to market, bought and sold for points, before the next turn." },
     { key: "hermit", label: "Hermitages", note: "Five more tiles, each with a hermitage, which scores as a chapel does. A hermitage may not stand beside two chapels, nor a chapel beside two hermitages. A steward on a hermitage beside a chapel with a steward (or the other way round) challenges it: the first finished scores 9, and the other's steward goes home with nothing. Both finished at once: both score." },
     { key: "shade", label: "Shades", note: "Each player has a shade, a see-through steward that counts as one. After your tile and its piece, the shade may go to another free feature of the same tile; it is always the last piece of a turn." },
+    { key: "boat", label: "Lake boats", note: "Eight more tiles, each with a lake its roads end at. A boat joins two of a lake's roads into one; whoever lays a road on to a boat may move that boat." },
     { key: "siege", label: "Besieged towns", note: "Four more town tiles, each with a siege. A town with a siege in it scores 1 a tile and banner when finished (2 with a great hall) and nothing if not, but counts twice for a field. At the end of your turn, if a chapel stands on one of the eight cells round a siege tile, you may take one of your pieces home from that town while it is unfinished." },
   ],
   expansionsFor: (style) => style === "classic",
@@ -499,6 +509,8 @@ const TABLE = createTable({
     if (e.kind === "duel") return `${e.seats.map((s) => NAMES[s]).join(" and ")} lose${e.seats.length > 1 ? "" : "s"} the challenge at ${placeName(e.cells[0])}: the steward goes home with nothing.`;
     if (e.kind === "shade") return `${NAMES[e.seat]} sends its shade to the ${FEATURE[e.what]} at ${placeName(e.at)}.`;
     if (e.kind === "noshade") return `${NAMES[e.seat]} keeps its shade at home.`;
+    if (e.kind === "boat") return `${NAMES[e.seat]} puts a boat on the lake at ${placeName(e.at)}.`;
+    if (e.kind === "row") return `${NAMES[e.seat]} moves the boat on the lake at ${placeName(e.at)}.`;
     if (e.kind === "stay") return `${NAMES[e.seat]} leaves its pieces in the town under siege.`;
     if (e.kind === "nomanor") return `${NAMES[e.seat]} lets the small town score.`;
     if (e.kind === "score" && e.what === "manor") return `${who(e.seats)} scores ${e.points} for the manor at ${e.cells.map(placeName).join(" and ")}: the best feature finished beside it.`;
@@ -520,6 +532,7 @@ const TABLE = createTable({
     if (T.match.position.ward) return wardPanel(T, legal(T));
     if (T.match.position.roll) return rollPanel(T, legal(T));
     if (T.match.position.hold) return holdPanel(T, legal(T));
+    if (T.match.position.raft) return boatPanel(T, legal(T));
     if (T.match.position.wisp) return shadePanel(T, legal(T));
     if (T.match.position.flee) return fleePanel(T, legal(T));
     if (T.match.position.sale && T.match.position.sale.step !== "lay") return salePanel(T, legal(T));
@@ -628,6 +641,8 @@ const TABLE = createTable({
       "A fair: when you lay a tile with a fair, after your turn as many tiles as players are drawn for the market. From your left, each player still without a tile chooses one of them and bids, maybe nothing; each other player without one may raise once, or pass. Then the chooser buys it, paying the highest bidder, or sells it to them for that bid. With no raise, the chooser pays its bid to no one. The last player takes the last tile free. Points may fall below nothing. Then, from your left, each lays the tile they have, as a turn of its own, and play goes on from your left. A fair laid at the market starts no new one."] : []),
     ...(r.hermit ? ["Hermitages: five more tiles, each with a hermitage. It is laid and scored as a chapel is: 9 when the eight cells round it are full, and at the end 1 for it and 1 for each tile round it. No hermitage may stand beside two chapels (fountain squares count as chapels here), nor a chapel beside two hermitages, diagonals included.",
       "Challenges: a steward on a hermitage beside a chapel that has a steward, or on a chapel beside such a hermitage, whoever's they are, challenges it. Whichever is finished first scores as usual, and the steward on the other goes home with nothing. If one tile finishes both, both score; at the end of the game an unfinished pair both score as unfinished chapels do."] : []),
+    ...(r.boat ? ["Lake boats: eight more tiles, each with a small lake in the middle that three or four roads end at. When you lay one, after your piece (a steward may go on any one of its roads), you put a boat on the lake joining two of its roads into one road; any other road there ends at the lake.",
+      "Moving boats: when the tile you lay carries on a road that runs to a boat (one of the two roads it joins), you may move that boat to join any two roads of its lake. Only the first boat along each road out of your tile may move, each boat once a turn, and a lake laid this turn gets its boat first. Then whatever is finished scores."] : []),
     ...(r.shade ? ["Shades: each player also has a shade, a see-through steward. It counts as a steward in every way. After you lay your tile and place your piece (or none), you may send your shade to another free feature of the same tile, or through that tile's stone ring if your first piece did not go through it. The shade is always the last piece of your turn, so no mason or hog may follow it on that turn. If the lady sent a steward home, the shade stays home that turn. It comes home as a steward does."] : []),
     ...(r.siege ? ["Besieged towns: four more town tiles, each with a siege on its town. A town with a siege anywhere in it scores 1 a tile and banner when finished, 2 with a great hall, and nothing if unfinished at the end. A field counts each finished town under siege twice.",
       "Getting out: at the end of your turn, if a chapel, a hermitage or a fountain square is on one of the eight cells round a siege tile, you may take one of your pieces home from that town, so long as it is unfinished. One piece a turn at most, whoever laid the tiles."] : []),

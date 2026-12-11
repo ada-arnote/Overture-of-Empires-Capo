@@ -276,6 +276,15 @@ HERMIT_RAW.forEach(([name, , d]) => { // their causeway versions, after them
   const e = [0, 1, 2, 3].map((i) => (d.town || []).some((t) => t.includes(i)) || (d.lane || []).some((l) => l.includes(i)));
   for (const a of [0, 1]) if (!e[a] && !e[a + 2]) RAW.push([`${name}, ${a ? "bridged east to west" : "bridged north to south"}`, 0, { ...d, span: a + 1 }]);
 });
+/** Lake boats (rules version 5, an option): the original's eight lake tiles, three with a town edge. Every road on one
+ *  ends at the lake in the middle; a boat joins two of those roads into one, chosen when the tile is laid and movable
+ *  later (lake: 1). No causeway versions: none has two facing field edges. */
+const LAKE_RAW = [
+  ["Town edge, three roads to a lake", 3, { town: [[0]], lane: [[1], [2], [3]], meadow: [[2, 7], [3, 4], [5, 6]], lake: 1 }],
+  ["Three roads to a lake", 4, { lane: [[1], [2], [3]], meadow: [[7, 0, 1, 2], [3, 4], [5, 6]], lake: 1 }],
+  ["Four roads to a lake", 1, { lane: [[0], [1], [2], [3]], meadow: [[1, 2], [3, 4], [5, 6], [7, 0]], lake: 1 }],
+];
+for (const [name, , d] of LAKE_RAW) RAW.push([name, 0, d]);
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -335,7 +344,7 @@ function compile([name, count, d]) {
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
-  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}), ...(d.fair ? { fair: 1 } : {}), ...(d.nocastle ? { nocastle: 1 } : {}), ...(d.siege ? { siege: 1 } : {}), ...(d.hermit ? { hermit: 1 } : {}), ...(d.span ? { span: d.span } : {}) };
+  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}), ...(d.fair ? { fair: 1 } : {}), ...(d.nocastle ? { nocastle: 1 } : {}), ...(d.siege ? { siege: 1 } : {}), ...(d.hermit ? { hermit: 1 } : {}), ...(d.lake ? { lake: 1 } : {}), ...(d.span ? { span: d.span } : {}) };
 }
 
 export const KINDS = RAW.map(compile);
@@ -392,6 +401,15 @@ export const SIEGE_KINDS = SIEGE_RAW.map(([name, n]) => [KINDS.findIndex((K) => 
 export const withSieges = (counts) => { const c = [...counts]; for (const [k, n] of SIEGE_KINDS) c[k] += n; return c; };
 /** The hermitages' five tiles, and a mix's counts with them added. */
 export const HERMIT_KINDS = HERMIT_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+export const LAKE_KINDS = LAKE_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+export const withLakes = (counts) => { const c = [...counts]; for (const [k, n] of LAKE_KINDS) c[k] += n; return c; };
+/** Lake boats: for a lake kind, each pair of its roads a boat may join, as [feature, feature]; null for any other kind. */
+export const PAIRS = KINDS.map((K) => {
+  if (!K.lake) return null;
+  const lanes = K.feats.flatMap((F, f) => (F.kind === "lane" ? [f] : [])), out = [];
+  for (let i = 0; i < lanes.length; i++) for (let j = i + 1; j < lanes.length; j++) out.push([lanes[i], lanes[j]]);
+  return out;
+});
 export const withHermits = (counts) => { const c = [...counts]; for (const [k, n] of HERMIT_KINDS) c[k] += n; return c; };
 /** Each kind's causeway versions, [north to south, east to west] (-1 where it can take none), and each version's plain kind. */
 export const SPANS = KINDS.map(() => [-1, -1]);

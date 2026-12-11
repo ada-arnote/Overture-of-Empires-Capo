@@ -50,7 +50,7 @@
 // The crown and the bandit (crown): 5 more tiles. Whoever lays the tile that finishes the first town takes the crown, and
 // keeps it until someone finishes a town of more tiles (a tie does not take it); the bandit goes the same way by lanes.
 // At the end the crown scores 1 for every finished town in the countryside, the bandit 1 for every finished lane.
-import { KINDS, LENGTHS, MIXES, RIVER, RIVER2_KINDS, RIVER_KINDS, FOUNT, ROTS, COUNT_KINDS, edgeOf, evenOrder, featAt, withGardens, withReeves, withCrown, withOrchards, withTaverns, withTowers, withTraders, withWyrm, withFairs, withSieges, withHermits, SPANS, BASE } from "./tiles.js";
+import { KINDS, LENGTHS, MIXES, RIVER, RIVER2_KINDS, RIVER_KINDS, FOUNT, ROTS, COUNT_KINDS, edgeOf, evenOrder, featAt, withGardens, withReeves, withCrown, withOrchards, withTaverns, withTowers, withTraders, withWyrm, withFairs, withSieges, withHermits, withLakes, PAIRS, SPANS, BASE } from "./tiles.js";
 
 export const NONE = -1;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -83,13 +83,14 @@ export const SWITCHES = {
   siege: { values: [false, true], normal: false }, // besieged towns: 4 tiles; a town under siege scores less, and twice in fields (version 5)
   hermit: { values: [false, true], normal: false }, // hermitages: 5 tiles; a steward on one challenges one on a chapel beside it (version 5)
   shade: { values: [false, true], normal: false }, // shades: a second steward for each seat, laid after the first on a turn (version 5)
+  boat: { values: [false, true], normal: false }, // lake boats: 8 lake tiles; a boat on each joins two of its roads, and may be moved (version 5)
 };
 /** The add-ons, all off unless chosen: in Traditional only those it leaves open. */
-const ADDONS = ["river", "abbey", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown", "count", "fair", "siege", "hermit", "shade"];
+const ADDONS = ["river", "abbey", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown", "count", "fair", "siege", "hermit", "shade", "boat"];
 /** Is there a keeper for each seat: with the gardens or with our orchards. */
 export const keeps = (rule) => !!(rule.abbey || rule.gardens);
 /** The switches a rule set leaves to the players: the expansions, in Traditional. */
-const OPEN = { classic: ["river", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown", "count", "fair", "siege", "hermit", "shade"], ours: [] };
+const OPEN = { classic: ["river", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown", "count", "fair", "siege", "hermit", "shade", "boat"], ours: [] };
 /** Is there an elder for each seat: one piece that counts as two stewards in a feature. */
 export const elders = (rule) => !!rule.taverns;
 /** Is there a mason and a hog for each seat, and goods to take. */
@@ -218,6 +219,7 @@ export function shape(laid) {
       for (let q = 0; q < 3; q++) { const a = featAt(k, r, e * 3 + q), b = featAt(ok, or, ((e + 2) % 4) * 3 + 2 - q); if (a >= 0 && b >= 0) join(t * 16 + a, o * 16 + b); } // the walls inside the city join nothing
     }
   });
+  laid.forEach(([, , k, , b], t) => { if (b >= 0 && PAIRS[k]) join(t * 16 + PAIRS[k][b][0], t * 16 + PAIRS[k][b][1]); }); // a lake's boat joins two of its roads
   let city = -1; // every tile of the walled city holds a part of the one city
   laid.forEach(([, , k], t) => KINDS[k].feats.forEach((F, f) => { if (F.city) { if (city < 0) city = t * 16 + f; else join(city, t * 16 + f); } }));
   const info = new Map();
@@ -522,6 +524,8 @@ function award(p, R, root, points, events, when) {
 function close(p, t, events) {
   const R = regions(p), [x, y, k] = p.laid[t], roots = [], moved = [];
   KINDS[k].feats.forEach((F, f) => { if (F.kind === "lane" || F.kind === "town") { const r = R.find(t * 16 + f); if (!roots.includes(r)) roots.push(r); } });
+  for (const o of p.rowed || []) KINDS[p.laid[o][2]].feats.forEach((F, f) => { if (F.kind === "lane") { const r = R.find(o * 16 + f); if (!roots.includes(r)) roots.push(r); } }); // a boat moved: the roads at its lake
+  if (p.rowed) p.rowed = null;
   for (const [dx, dy] of [[0, 0], ...RING]) {
     const o = tileAt(p, x + dx, y + dy);
     if (o >= 0) KINDS[p.laid[o][2]].feats.forEach((F, w) => { if (F.kind === "well" || F.kind === "orchard") roots.push(R.find(o * 16 + w)); });
@@ -695,9 +699,9 @@ export const tile = {
     // the gardens first, as the box has them; our orchards then turn what plain tiles are left
     // the taverns and great halls go in the box first, then the gardens, then our orchards
     // and the traders' tiles with them
-    const boxed = [rule.taverns && withTaverns, rule.traders && withTraders, rule.wyrm && withWyrm, rule.tower && withTowers, rule.reeve && withReeves, rule.crown && withCrown, rule.fair && withFairs, rule.siege && withSieges, rule.hermit && withHermits].reduce((c, f) => (f ? f(c) : c), M.counts);
+    const boxed = [rule.taverns && withTaverns, rule.traders && withTraders, rule.wyrm && withWyrm, rule.tower && withTowers, rule.reeve && withReeves, rule.crown && withCrown, rule.fair && withFairs, rule.siege && withSieges, rule.hermit && withHermits, rule.boat && withLakes].reduce((c, f) => (f ? f(c) : c), M.counts);
     const counts = planted ? [withGardens, withOrchards].reduce((c, f, i) => ([rule.gardens, rule.abbey][i] ? f(c) : c), boxed) : boxed;
-    const order = planted || rule.taverns || rule.traders || rule.wyrm || rule.tower || rule.reeve || rule.crown || rule.fair || rule.siege || rule.hermit ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
+    const order = planted || rule.taverns || rule.traders || rule.wyrm || rule.tower || rule.reeve || rule.crown || rule.fair || rule.siege || rule.hermit || rule.boat ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
     // the river: its source is the start tile (the usual start goes in the bag), its pond comes last, the rest first. The
     // second river: its fork first, its pond under the smoking hill last; with both, one spring and the first river's pond go back in the box
     const tiles = (list) => list.flatMap(([k, n]) => Array(n).fill(k)), wet = rule.river || rule.river2;
@@ -721,6 +725,7 @@ export const tile = {
       ...(cities(rule) ? { city: { at: 0, men: [] }, ward: null } : {}), // the provost starts in the citadel
       ...(sieges(rule) ? { flee: null, fled: false } : {}),
       ...(rule.shade ? { shade: Array(o.seats).fill(true), wisp: null } : {}),
+      ...(rule.boat ? { raft: null, rowed: null } : {}),
       ...(fairs(rule) ? { spans: Array(o.seats).fill(SPAN_STOCK(o.seats)), spanned: false, manor: Array(o.seats).fill(SPAN_STOCK(o.seats)), manors: [], hold: null, sale: null, bz: false, tick: 0 } : {}),
       score: Array.from({ length: o.seats }, (_, s) => (rule.head && rule.seasons === 1 && s !== (first + o.seats - 1) % o.seats ? HEAD : 0)), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
     refill(p, []);
@@ -731,6 +736,7 @@ export const tile = {
   moves(p) {
     if (p.hunt) return steps(p).map((step) => ({ step })); // the wyrm's hunt: one step, by the seat whose step it is
     if (p.grab) return [{ capture: null }, ...prey(p, p.grab.tw).map((capture) => ({ capture }))]; // a tower just raised: whom it takes
+    if (p.raft) return PAIRS[p.laid[p.raft.list[0]][2]].map((_, raft) => ({ raft })); // a lake's boat: which two roads it joins
     if (p.wisp) return [{ shade: null }, ...wisps(p).map((shade) => ({ shade }))]; // the shade: a second steward, or none
     if (p.ward) return wardMoves(p);
     if (p.hold) return [{ manor: true }, { manor: false }]; // a small town finished: a manor, or score it
@@ -797,6 +803,7 @@ export const tile = {
   /** The quick test of one move, the same answer as finding it in the list. */
   allows(p, m) {
     if (p.sale && p.sale.step !== "lay") return saleOk(p, m);
+    if (p.raft) return !!m && typeof m === "object" && Object.keys(m).join() === "raft" && Number.isInteger(m.raft) && m.raft >= 0 && m.raft < PAIRS[p.laid[p.raft.list[0]][2]].length;
     if (p.wisp) return !!m && typeof m === "object" && Object.keys(m).join() === "shade" && (m.shade === null || (Array.isArray(m.shade) && wisps(p).some(([t, f]) => m.shade[0] === t && m.shade[1] === f)));
     if (p.flee) return !!m && typeof m === "object" && Object.keys(m).join() === "flee" && (m.flee === -1 || p.flee.list.includes(m.flee));
     if (wyrms(p.rule) || towers(p.rule) || reeves(p.rule) || cities(p.rule) || fairs(p.rule)) { if (!m || typeof m !== "object") return false; const c = canon(m); return tile.moves(p).some((x) => canon(x) === c); }
@@ -823,6 +830,7 @@ export const tile = {
   },
   apply(before, m) {
     if (m.step !== undefined) return hunt(before, m.step);
+    if (m.raft !== undefined) return rowOut(before, m);
     if (m.shade !== undefined) return shadeOut(before, m);
     if (m.join !== undefined || m.enter !== undefined || m.land !== undefined) return ward(before, m);
     if (m.capture !== undefined) { // the tower's capture, then the rest of the turn
@@ -924,7 +932,7 @@ function haunt(p, s, t, again, events, rung = false, ousted = false) {
     if (wisps(p).length) return { position: p, events };
     p.wisp = null;
   }
-  return after(p, s, t, again, events);
+  return rowing(p, s, t, again, events);
 }
 /** Where the shade may go: [tile, feature] for each. */
 function wisps(p) {
@@ -944,6 +952,51 @@ function shadeOut(before, m) {
     p.shade[by] = false;
     events.push({ kind: "shade", seat: by, at: [p.laid[st][0], p.laid[st][1]], what: KINDS[p.laid[st][2]].feats[sf].kind });
   } else events.push({ kind: "noshade", seat: by });
+  return rowing(p, by, t, again, events);
+}
+/** Lake boats: once the pieces are down and before anything scores, the boat goes on a lake tile just laid, and then
+ *  the first boat along each road out of the tile may be moved, each once. */
+function rowing(p, s, t, again, events) {
+  if (p.rule.boat) {
+    const list = [...(PAIRS[p.laid[t][2]] ? [t] : []), ...boatsBy(p, t)];
+    if (list.length) { p.raft = { by: s, t, again, list }; return { position: p, events }; }
+  }
+  return after(p, s, t, again, events);
+}
+/** The lake tiles whose boat is the first on a road out of tile t: the road runs on, tile by tile, until it ends, leaves
+ *  the laid tiles, or reaches a lake, where it counts only if it is one of the two roads that lake's boat joins. */
+function boatsBy(p, t) {
+  const out = [], [x0, y0, k0, r0] = p.laid[t];
+  for (const F of KINDS[k0].feats) {
+    if (F.kind !== "lane") continue;
+    for (const b of F.edges) {
+      let x = x0, y = y0, e = (b + r0) % 4;
+      for (let n = 0; n < p.laid.length; n++) {
+        const o = tileAt(p, x + DX[e], y + DY[e]);
+        if (o < 0 || o === t) break;
+        const [ox, oy, ok, or, boat] = p.laid[o];
+        if (KINDS[ok].fount) break;
+        const f = featAt(ok, or, ((e + 2) % 4) * 3 + 1);
+        if (f < 0 || KINDS[ok].feats[f].kind !== "lane") break;
+        if (PAIRS[ok]) { if (boat >= 0 && PAIRS[ok][boat].includes(f) && !out.includes(o)) out.push(o); break; }
+        const next = KINDS[ok].feats[f].edges.map((c) => (c + or) % 4).find((c) => c !== (e + 2) % 4);
+        if (next === undefined) break;
+        x = ox; y = oy; e = next;
+      }
+    }
+  }
+  return out;
+}
+/** A boat set or moved (or left where it is): the next, then the rest of the turn. */
+function rowOut(before, m) {
+  const p = own(before), { by, t, again, list } = p.raft, o = list[0], was = p.laid[o][4], events = [];
+  if (was !== m.raft) {
+    p.laid = p.laid.map((c, i) => (i === o ? [c[0], c[1], c[2], c[3], m.raft] : c));
+    if (was >= 0) p.rowed = [...(p.rowed || []), o];
+    events.push({ kind: was >= 0 ? "row" : "boat", seat: by, at: [p.laid[o][0], p.laid[o][1]] });
+  }
+  if (list.length > 1) { p.raft = { by, t, again, list: list.slice(1) }; return { position: p, events }; }
+  p.raft = null;
   return after(p, by, t, again, events);
 }
 /** The rest of a turn once the tile is laid and its piece (and any capture) done: the wyrm flies to a smoking hill or

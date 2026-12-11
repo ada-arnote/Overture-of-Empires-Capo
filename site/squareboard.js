@@ -70,6 +70,18 @@ function tavernSpot(K, k, f) {
   const a = anchorOf(k, f), near = K.feats.filter((M) => M.kind === "meadow" && M.halves.length).map((M) => meadowSpot(M, 0.2)).sort((p, q) => Math.hypot(p[0] - a[0], p[1] - a[1]) - Math.hypot(q[0] - a[0], q[1] - a[1]))[0];
   return near ? mix(a, near, 0.6) : a;
 }
+/** A lake's boat: a hull across the lake from one joined road's end to the other's. */
+function paintBoat(g, x, y, k, r, b, s, toScreen, P) {
+  const K = KINDS[k], lanes = K.feats.flatMap((F, f) => (F.kind === "lane" ? [f] : [])), pairs = [];
+  for (let i = 0; i < lanes.length; i++) for (let j = i + 1; j < lanes.length; j++) pairs.push([lanes[i], lanes[j]]);
+  const [a, c] = pairs[b].map((f) => { const [mx, my] = MID[K.feats[f].edges[0]]; return turned([0.5 + (mx - 0.5) * 0.3, 0.5 + (my - 0.5) * 0.3], r); });
+  const [ax, ay] = toScreen(x + a[0], y + a[1]), [cx, cy] = toScreen(x + c[0], y + c[1]);
+  g.save(); g.lineCap = "round";
+  g.beginPath(); g.moveTo(ax, ay); g.quadraticCurveTo((toScreen(x + 0.5, y + 0.5)[0] + (ax + cx) / 2) / 2, (toScreen(x + 0.5, y + 0.5)[1] + (ay + cy) / 2) / 2, cx, cy);
+  g.strokeStyle = P.wall; g.lineWidth = Math.max(2, s * 0.09); g.stroke();
+  g.strokeStyle = P.lane; g.lineWidth = Math.max(1, s * 0.05); g.stroke();
+  g.restore();
+}
 /** A point on a tile turned r times. */
 export const turned = ([x, y], r) => { for (let i = 0; i < r; i++) [x, y] = [1 - y, x]; return [x, y]; };
 
@@ -126,7 +138,8 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
     g.beginPath(); g.arc(ix + 0.04, iy + 0.03, 0.06, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.lineWidth = 2 * w; g.stroke();
     g.fillStyle = P.roof; g.fillRect(ix - 0.08, iy - 0.07, 0.08, 0.07); g.strokeStyle = P.wall; g.lineWidth = 1.5 * w; g.strokeRect(ix - 0.08, iy - 0.07, 0.08, 0.07);
   });
-  if (ends >= 2 && !well && !K.fair) { g.fillStyle = P.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
+  if (K.lake) { g.beginPath(); g.arc(0.5, 0.5, 0.16, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.lineWidth = 3 * w; g.stroke(); } // a lake the roads end at
+  if (ends >= 2 && !well && !K.fair && !K.lake) { g.fillStyle = P.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
   for (const F of K.feats) {
     if (F.kind !== "town" || F.city) continue; // the walled city is drawn above
     townPath(g, F.edges);
@@ -329,6 +342,7 @@ export function squareBoard(T, stage, o) {
     let t = 1;
     if (drop) { t = Math.min(1, (now - drop) / 240); if (t < 1) raf = requestAnimationFrame(draw); else drop = null; }
     laid.forEach(([x, y, k, r], i) => tileAt(x, y, k, r, i === laid.length - 1 && t < 1 ? 0.4 + 0.6 * t : 1, i === laid.length - 1 && t < 1 ? 1.25 - 0.25 * t : 1, M && ((f) => TINTS[M.by.get(i * 16 + f) % TINTS.length])));
+    for (const [x, y, k, r, b] of laid) if (b >= 0 && KINDS[k].lake) paintBoat(g, x, y, k, r, b, s, toScreen, P); // lake boats, on their lakes
     if (last) { const [sx, sy] = toScreen(last[0], last[1]); g.strokeStyle = "rgba(255, 244, 214, .9)"; g.lineWidth = 2; g.strokeRect(sx + 1, sy + 1, s - 2, s - 2); }
     for (const [t2, f, seat, kp, eld, aide, role] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s, !!kp, !!eld, aide || 0, role || 0); }
     const P0 = o.state();

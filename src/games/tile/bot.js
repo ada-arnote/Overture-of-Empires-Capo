@@ -174,7 +174,7 @@ export function* thinking(p, dice, tier = "normal") {
   const memo = new Map(), hope = hard ? (q) => hopesHard(q, memo) : hopes, now = hope(p);
   /** The worth of where a move leads; a tower raised in reach of someone is worth its best capture. */
   const judge = (after) => {
-    if (after.grab && after.seat === s) return Math.max(...tile.moves(after).map((c) => judge(tile.apply(after, c).position)));
+    if ((after.grab || after.raft) && after.seat === s) return Math.max(...tile.moves(after).map((c) => judge(tile.apply(after, c).position)));
     return value(p, now, hope(after), after, s, tier) + held(p, after, s);
   };
   let best = null, top = -Infinity, n = 0, bare = null, low = -Infinity;

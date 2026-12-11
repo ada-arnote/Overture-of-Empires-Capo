@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canon, createMatch } from "../src/core/index.js";
-import { KINDS, LENGTHS, MIX, ORDER, RIVER, RIVER_KINDS, ROTS, START, edgeOf, featAt } from "../src/games/tile/tiles.js";
+import { KINDS, LENGTHS, MIX, ORDER, PAIRS, RIVER, RIVER_KINDS, ROTS, START, edgeOf, featAt } from "../src/games/tile/tiles.js";
 import { HEAD, NONE, SPARE, fits, freeOf, regions, shape, spots, tile, worth } from "../src/games/tile/rules.js";
 import { TIERS, choose } from "../src/games/tile/bot.js";
 import { SLOW, botGame, ended, inList, replays, sameEachStep } from "./fixtures/bots.js";
@@ -921,4 +921,28 @@ test("shades (version 5): each seat's second steward, sent after the first to an
   // the shade counts as a steward: two of a seat's pieces in one town outweigh one of another's
   const R = regions({ seats: 2, laid: [[0, 0, K("Chapel in a field"), 0]], men: [[0, feat("Chapel in a field", "well"), 0, 0, 0, 0, 3]] });
   assert.deepEqual([...R.men.values()][0], [1, 0]);
+});
+test("lake boats (version 5): eight lake tiles, a boat on each joining two of its roads, moved by roads laid on to it", () => {
+  const a = createMatch(tile, { seed: "lb", options: { style: "classic", seats: 3, boat: true } }).position, b = createMatch(tile, { seed: "lb", options: { style: "classic", seats: 3 } }).position;
+  assert.equal(a.bag.length + a.row.length, b.bag.length + b.row.length + 8);
+  const seen = { boat: 0, row: 0 };
+  for (let g = 0; g < 6; g++) {
+    let p = createMatch(tile, { seed: "lb" + g, options: { style: "classic", seats: 2 + (g % 4), boat: true, length: "full", ...(g === 2 ? { shade: true, wyrm: true } : g === 4 ? { siege: true, traders: true } : {}) } }).position, n = 0;
+    while (!p.over && n++ < 5000) {
+      const all = tile.moves(p);
+      if (p.raft) { const o = p.raft.list[0]; assert.ok(PAIRS[p.laid[o][2]]); assert.equal(all.length, PAIRS[p.laid[o][2]].length); }
+      const m = p.raft ? all[(n * 5 + g) % all.length] : all[(n * 7 + g) % all.length];
+      const r = tile.apply(p, m);
+      for (const e of r.events) if (seen[e.kind] !== undefined) seen[e.kind]++;
+      p = r.position;
+      if (p.over || "pick" in tile.moves(p)[0]) p.laid.forEach(([, , k, , boat]) => { if (PAIRS[k]) assert.ok(boat >= 0 && boat < PAIRS[k].length, "every lake laid has its boat"); });
+      if (!p.over) for (let s = 0; s < p.seats; s++) assert.equal(p.home[s] + p.men.filter(([, , o, k, e, aide, role]) => o === s && !k && !e && !aide && !role).length, p.rule.stewards);
+    }
+    assert.ok(p.over, `game ${g} ended`);
+  }
+  assert.ok(seen.boat > 0 && seen.row > 0, JSON.stringify(seen));
+  // a boat joins the two roads it is set across into one; the others end at the lake
+  const L = KINDS.findIndex((K) => K.name === "Four roads to a lake"), R = shape([[0, 0, L, 0, 0]]), [f0, f1, f2] = PAIRS[L][0].concat(PAIRS[L][5][0]);
+  assert.equal(R.find(f0), R.find(f1));
+  assert.notEqual(R.find(f0), R.find(f2));
 });
