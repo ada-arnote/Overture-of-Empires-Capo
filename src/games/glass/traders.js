@@ -14,9 +14,12 @@
 //             tokens buy a forced swap of two goods or the bandit's return to the desert. Not with the cities add-on.
 //   fish:     the fishermen scenario (fish.js): a lake, fishing grounds and fish tokens that buy small actions. With the game
 //             for two, fish replace its tokens. Not with the seafaring or cities add-ons.
+//   rivers:   the rivers scenario (rivers.js): rivers with bridges, coins for building beside them, the richest and poorest
+//             players. Not with the fishermen, seafaring or cities.
 import { DESERT, LIMITS, NONE, cornerApply, cornerMoves, inner, piecesLeft, roadSpots, robbable, settleSpots, shapeFor, shownPoints } from "./corner.js";
 import { citiesApply, citiesMoves } from "./cities.js";
 import { fishAfter, fishApply, fishMoves, fishOn, setupFish } from "./fish.js";
+import { riverPoints, riversAfter, riversApply, riversMoves, riversOn, setupRivers } from "./rivers.js";
 
 const { canPay, settle, give } = inner;
 const baseMoves = (p) => (p.cities ? citiesMoves(p) : cornerMoves(p));
@@ -44,7 +47,7 @@ const stack = (dice) => { const d = dice.shuffle(CARDS.map((_, k) => k)); return
 export const TOKENS = 5, TOKEN_SUPPLY = 20, BY_DESERT = 2, BY_COAST = 1, RETIRE = 2;
 export const NEUTRALS = [2, 3];
 const duoOn = (o) => o.duo === "on" && o.seats === 2 && o.cities !== "on";
-export const tradersOn = (o) => o.friendly === "on" || o.events === "on" || o.master === "on" || duoOn(o) || fishOn(o);
+export const tradersOn = (o) => o.friendly === "on" || o.events === "on" || o.master === "on" || duoOn(o) || fishOn(o) || riversOn(o);
 /** Our own spots for the neutral villages: the corners among three land hexes furthest west and furthest east. */
 export function neutralSpots(sh) {
   const xy = (c) => { const [i, k] = sh.corners[c].at, [q, r] = sh.cells[i]; return [2 * q + r + [0, 1, 1, 0, -1, -1][k], 3 * r + [-2, -1, 1, 2, 1, -1][k]]; };
@@ -62,7 +65,7 @@ export function setupTraders(p, o, dice) {
     t.built = [...p.built];
     for (const [k, c] of neutralSpots(shapeFor(p)).entries()) t.built[c] = NEUTRALS[k];
   }
-  return fishOn(o) ? setupFish({ ...p, ...t }, o, dice) : { ...p, ...t };
+  return fishOn(o) ? setupFish({ ...p, ...t }, o, dice) : riversOn(o) ? setupRivers({ ...p, ...t }, o, dice) : { ...p, ...t };
 }
 
 // unsure rule: "only two points" counts the points everyone can see, and protects the bandit's own player too
@@ -129,6 +132,7 @@ export function tradersMoves(p) {
   }
   if (p.duo && p.phase === "main" && !p.fish) out.push(...duoMoves(p, s)); // the game for two with fish: fish replace its tokens
   if (p.fish && p.phase === "main") out.push(...fishMoves(p, s));
+  if (p.rv && p.phase !== "event") out = riversMoves(p, out);
   return out;
 }
 /** The game for two: a token action costs 1 when your points are no more than your rival's, else 2. unsure rule: the points
@@ -293,10 +297,9 @@ function after(r, before, m, dice) {
   if (before?.duo) r = duoAfter(r, before, m, dice);
   const p = r.position;
   if (p.fish) fishAfter(p, before, r.events, 0, dice);
-  if (p.master !== undefined) {
-    harbourmaster(p, r.events);
-    p.tvp = each(p).map((o) => (p.master === o ? MASTER : 0));
-  }
+  if (p.rv) riversAfter(p, r.events);
+  if (p.master !== undefined) harbourmaster(p, r.events);
+  if (p.master !== undefined || p.rv) p.tvp = each(p).map((o) => (p.master === o ? MASTER : 0) + (p.rv ? riverPoints(p, o) : 0));
   if (p.phase !== "open") settle(p, r.events);
   return r;
 }
@@ -308,6 +311,11 @@ export function tradersApply(before, m, dice) {
     const p = structuredClone(before), s = p.seat;
     inner.take(p, s, REPAIR); p.quake[s] = NONE;
     return after({ position: p, events: [{ kind: "repair", seat: s }] }, before, m, dice);
+  }
+  if (["bridge", "buygood", "buycoin"].includes(m.do)) {
+    const p = structuredClone(before), events = [];
+    riversApply(p, m, events);
+    return after({ position: p, events }, before, m, dice);
   }
   if (m.do === "fish" || m.do === "boot") {
     const p = structuredClone(before), events = [];

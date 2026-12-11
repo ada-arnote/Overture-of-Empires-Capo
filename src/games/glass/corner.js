@@ -242,7 +242,7 @@ export function setupCorner(o, dice) {
 export function piecesLeft(p, s) {
   let settlement = PIECES.settlement, city = PIECES.city, road = PIECES.road;
   p.built.forEach((o, c) => { if (o === s) { if (p.city[c]) city--; else settlement--; } });
-  for (const o of p.road) if (o === s) road--;
+  p.road.forEach((o, e) => { if (o === s && !p.rv?.sites.includes(e)) road--; }); // the rivers' bridges are pieces of their own
   if (!p.sea) return { settlement, city, road };
   let ship = SHIPS;
   for (const o of p.ship) if (o === s) ship--;

@@ -5,6 +5,7 @@
 import { NONE } from "../src/games/glass/corner.js";
 import { BY_COAST, BY_DESERT, CARDS, MASTER, MASTER_AT, NEWYEAR, REPAIR, RETIRE, TOKENS, TOKEN_SUPPLY, tokenCost } from "../src/games/glass/traders.js";
 import { ACTS, FISH_TOKENS, GROUND_NUMS, HOLD, MORE_GROUNDS, MORE_TOKENS, actCost, fishTotal, tokenCount } from "../src/games/glass/fish.js";
+import { BRIDGE, BRIDGES, BRIDGE_COINS, BUY, BUYS, POOR, RICH, bridgesOf, coinRate } from "../src/games/glass/rivers.js";
 import { GOODS } from "./glasscities.js";
 import { NAMES } from "./table.js";
 
@@ -24,7 +25,7 @@ export const EVENT_WORDS = {
   none: ["A quiet year", "nothing happens"],
 };
 /** The move kinds the table groups the add-on's moves in. */
-export const TRADE_KINDS = { repair: "Mend the road", tpick: "Take a good", tgive: "Give a good", trob: "Take from", quake: "Break a road", nbuild: "Neutral piece", force: "Forced swap", tdesert: "Bandit home", retire: "Knight for tokens", fish: "Spend fish", boot: "Pass the boot" };
+export const TRADE_KINDS = { repair: "Mend the road", tpick: "Take a good", tgive: "Give a good", trob: "Take from", quake: "Break a road", nbuild: "Neutral piece", force: "Forced swap", tdesert: "Bandit home", retire: "Knight for tokens", fish: "Spend fish", boot: "Pass the boot", bridge: "Bridge", buygood: "Coins for a good", buycoin: "Goods for a coin" };
 /** The neutral builders of the game for two, by seat number. */
 const NEUTRAL = { 2: "the first neutral", 3: "the second neutral" };
 const tokens = (n) => `${n} ${n === 1 ? "token" : "tokens"}`;
@@ -37,6 +38,9 @@ const paidWith = (m) => [[m.p1, 1], [m.p2, 2], [m.p3, 3]].flatMap(([k, v]) => (k
 export function tradeLabel(p, m, n) {
   switch (m.do) {
     case "roll": return p.edeck ? "Draw the event card" : undefined;
+    case "bridge": return `Bridge at ${n.edgeName(p, m.at)} for ${costOf(BRIDGE)} (${BRIDGE_COINS} coins)`;
+    case "buygood": return `Take 1 ${GOODS[m.good]} for ${BUY} coins`;
+    case "buycoin": return `Pay ${coinRate(p, p.seat)} ${GOODS[m.give]} for 1 coin`;
     case "repair": return `Mend the road at ${n.edgeName(p, p.quake[p.seat])} for ${costOf(REPAIR)}`;
     case "tpick": return `Take 1 ${GOODS[m.good]}`;
     case "tgive": return `Give 1 ${GOODS[m.good]} to ${NAMES[m.to]}`;
@@ -65,6 +69,12 @@ export function tradeLine(e, p, viewer, n) {
   const who = NAMES[e.seat], blind = (g) => (viewer === e.seat || viewer === e.from ? `1 ${GOODS[g]}` : "a good");
   switch (e.kind) {
     case "newyear": return "The New Year card: all the event cards are shuffled again.";
+    case "bridge": return `${who} builds a bridge at ${n.edgeName(p, e.at)} and takes ${e.coins} coins.`;
+    case "coin": return `${who} takes a coin for building by a river.`;
+    case "buygood": return `${who} pays ${BUY} coins for 1 ${GOODS[e.good]}.`;
+    case "buycoin": return `${who} pays ${e.n} ${GOODS[e.give]} for 1 coin.`;
+    case "rich": return e.seat === NONE ? `Nobody alone has the most coins now${e.from !== NONE ? `: ${NAMES[e.from]} loses the richest player's point` : ""}.` : `${who} alone has the most coins: the richest player's point.`;
+    case "poor": return `Fewest coins (${POOR} points off): ${e.seats.map((o) => NAMES[o]).join(", ")}.`;
     case "event": { const head = `${who} draws the event card for ${e.n}${e.n === 7 ? ": the bandit moves" : ""}.`; if (e.event === "none") return head; const [name, says] = EVENT_WORDS[e.event]; return `${head} ${name}: ${says}.`; }
     case "roll": return p.edeck && !p.cities ? `${e.n} is the number.` : undefined;
     case "flee": return e.at === NONE ? "The bandit leaves the island." : `The bandit goes back to ${n.hexName(p, e.at)}.`;
@@ -92,6 +102,7 @@ export function tradeLine(e, p, viewer, n) {
 export function tradeInfo(p, s, n) {
   const out = [];
   if (p.master !== undefined) out.push(p.master === NONE ? `Harbourmaster: nobody yet (${MASTER_AT} harbour points take it)` : p.master === s ? "Harbourmaster: yours" : `Harbourmaster: ${NAMES[p.master]}`);
+  if (p.rv && s >= 0 && s < p.seats) out.push(`Coins: ${p.rv.coins[s]} (${p.rv.coins.map((c, o) => (o === s ? null : `${NAMES[o]} ${c}`)).filter(Boolean).join(", ")}); bridges left ${BRIDGES - bridgesOf(p, s)}${p.rv.rich === s ? "; richest (+1)" : ""}${p.rv.poor[s] ? `; poorest (−${POOR})` : ""}`);
   if (p.edeck) out.push(`${p.edeck.length - 1 - p.edeck.indexOf(NEWYEAR)} event cards before the New Year`);
   if (p.duo && !p.fish && s < 2) out.push(`${tokens(p.tok[s])} (${NAMES[1 - s]} ${p.tok[1 - s]}); an action costs you ${tokenCost(p, s)}`);
   if (p.fish && s >= 0 && s < p.seats) out.push(`Fish: ${fishTotal(p, s)} on ${tokens(tokenCount(p, s))}${p.fish.boot === s ? ", and the old boot (you need a point more)" : ""}`);
@@ -119,6 +130,13 @@ export function tradeRules(p) {
       `The supply holds ${[1, 2, 3].map((v) => `${FISH_TOKENS[v] + (p.seats > 4 ? MORE_TOKENS[v] : 0)} tokens of ${v}`).join(", ")} fish, and an old boot. Drawn, the boot is shown at once: its holder needs one point more to win, and after rolling may pass it to a player with as many points or more. You hold at most ${HOLD} tokens; spent tokens go back once the supply runs out, and when there are not enough for everyone, nobody draws. Fish are no goods: never taken by the bandit, lost on a 7 or traded.`,
       `Spend fish in your turn, with no change given: ${Object.entries(ACTS).map(([k, v]) => `${v} to ${FISH_ACTS[k]}`).join("; ")}.${p.duo ? " For two: fish replace the trade tokens; each player starts with two 1s, two 2s and a 3, and the player with fewer points pays one fish less." : ""}`,
       "Unsure rules, read the commonest way: a player at seven tokens keeps the better of a new token and their smallest; \"not enough tokens\" counts the spent ones too; the bandit on the lake stops its fish; fish are spent in the main part of a turn only; the 5-6 board's second lake yields on 4 and 10; with the friendly bandit and nowhere left, it goes to the lake.",
+    ] : []),
+    ...(p?.rv ? [
+      `The rivers (a traders scenario): ${p.rv.rivers.length} rivers cross the island to the sea, each drawn by us; ${p.rv.marsh.length} of them rise in a marsh, which yields nothing and is where the bandit starts. A crossing is an edge where a river passes from hex to hex or out to sea: no road may stand there, only a bridge.`,
+      `A village on a corner touching a river hex takes 1 coin (a town built on it takes none), a road on an edge touching one 1 coin. A bridge costs ${costOf(BRIDGE)}, counts as a road, takes ${BRIDGE_COINS} coins, and never comes free from a Progress card; ${BRIDGES} each.`,
+      `In the main part of your turn, ${BUY} coins buy 1 good of your choice, up to ${BUYS} times a turn; 4 alike from your hand (3 at a 3:1 harbour) buy 1 coin. Coins are no goods: never taken by the bandit or a Monopoly, and not counted on a 7. Coins are not traded between players here.`,
+      `The player alone with the most coins scores ${RICH} point, lost as soon as another has as many; every player with the fewest coins, even all of you at 0, loses ${POOR} points.${p.rv.both !== NONE ? " The hex showing 12 also yields on 2, and no other hex shows 2." : ""}`,
+      "Unsure rules, read the commonest way: the base board's five river hexes are 2 Stone, 1 Clay and 2 Wool; the marshes count as river hexes for coins; the limit of two coin buys a turn holds here too.",
     ] : []),
     ...(p?.traders ? ["Unsure rules, read the commonest way: only the points everyone can see count for the friendly bandit, and it spares its own player too; which card of a number carries the event; a broken road stops roads bought (not a card's free roads) and villages at its ends; the advantage and the quarrel take a good drawn blind; ties for an event's lead each take; good neighbours give in turn from the player drawing; with no desert the bandit stays; a harbourmaster below 3 harbour points gives the card back; for two: the neutral piece matches the one you built and free roads bring them too, token actions count the points everyone can see and may be taken as often as you can pay, a forced swap gives back what you hold when you hold fewer than two, with event cards the second card stands even on the same number, and neutral roads do not lift the mist."] : []),
   ];

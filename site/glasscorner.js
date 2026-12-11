@@ -54,6 +54,7 @@ const cornerWorth = (p, c) => shapeFor(p).corners[c].hexes.reduce((n, i) => n + 
 const cornerGoods = (p, c) => shapeFor(p).corners[c].hexes.filter((i) => p.land[i]).map((i) => (p.good[i] === DESERT ? "desert" : p.good[i] === GOLD ? `gold ${p.num[i]}` : `${GOODS[p.good[i]]} ${p.num[i]}`)).join(", ");
 const portWords = (k) => (k === ANY ? "port 3:1" : `port 2:1 ${GOODS[k]}`);
 /** Where a place sits in hex i, in hex radii from its middle: a corner, or an edge's two ends and its middle. */
+const RIVER = [70, 130, 190]; // the rivers' water
 const angle = (k) => (Math.PI / 3) * k - Math.PI / 2, at = (k) => [Math.cos(angle(k)), Math.sin(angle(k))];
 function placeIn(p, i, m) {
   const sh = shapeFor(p);
@@ -150,6 +151,13 @@ export function cornerTable(ctx) {
       const [i, j] = sh.edges[e].at, a = at(j), b = at(j + 1), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, l = Math.hypot(mx, my);
       out.push({ kind: "port", at: i, toward: [mx / l, my / l], good: k === ANY ? -1 : k, own: k !== ANY, rate: k === ANY ? "3:1" : `2:1 ${GOODS[k].slice(0, 2)}` });
     }
+    if (q.rv) for (const r of q.rv.rivers) r.hexes.forEach((h, k) => { // the rivers: water from each river hex's middle to its crossings, under the roads and bridges
+      for (const e of [r.sites[k - 1], r.sites[k]]) {
+        if (e === undefined) continue;
+        const side = sh.hexEdges[h].indexOf(e), a = at(side), b = at(side + 1), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        out.push({ kind: "edge", at: h, a: [-0.2 * m[0], -0.2 * m[1]], b: [1.2 * m[0], 1.2 * m[1]], rgb: RIVER, seat: NONE });
+      }
+    });
     q.road.forEach((s, e) => { if (s === NONE) return; const [i, j] = sh.edges[e].at; out.push({ kind: "edge", at: i, a: at(j), b: at(j + 1), rgb: RGB[s], seat: s }); });
     if (q.sea) q.ship.forEach((s, e) => { if (s === NONE) return; const [i, j] = sh.edges[e].at; out.push({ kind: "edge", ship: true, at: i, a: at(j), b: at(j + 1), rgb: RGB[s], seat: s }); }); // seafaring
     if (q.sea && q.pirate !== NONE) out.push({ kind: "pirate", at: q.pirate });

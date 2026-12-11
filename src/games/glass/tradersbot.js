@@ -5,6 +5,7 @@
 // it builds the neutral pieces where they block its rival, sends the bandit home from its own hexes and forces a swap with a
 // rival who holds many goods. With the fishermen it passes the old boot to the leader and spends fish on a Progress card,
 // on sending the bandit away from its own hexes, and on a road or a good when it holds plenty.
+// With the rivers it builds a bridge when it can, and buys the good it has least of while it keeps 4 coins or more.
 import { citiesThinking } from "./citiesbot.js";
 import { WAYS, settleSpots, shapeFor, shownPoints } from "./corner.js";
 import { fishTotal } from "./fish.js";
@@ -44,6 +45,10 @@ export function* tradersThinking(p, dice, tier = "normal") {
     const fish = all.filter((m) => m.do === "fish"), mine = (i) => i !== -1 && shapeFor(p).hexCorners[i].some((c) => p.built[c] === s);
     const pick = (act) => best(fish.filter((m) => m.act === act), (m) => -(m.p1 + 2 * m.p2 + 3 * m.p3) * 10 - (m.good !== undefined ? h[m.good] : 0) + (m.from !== undefined ? handOf(p.hands[m.from]) / 100 : 0));
     const go = pick("card") ?? (mine(p.robber) ? pick("off") : undefined) ?? (fishTotal(p, s) >= 6 ? pick("road") ?? pick("pick") : undefined);
+    if (go) { yield; return go; }
+  }
+  if (p.rv && (p.phase === "main" || p.phase === "build")) { // the rivers: a bridge first, then a good for spare coins
+    const go = all.find((m) => m.do === "bridge") ?? (p.rv.coins[s] >= 4 ? best(all.filter((m) => m.do === "buygood"), (m) => -h[m.good]) : undefined);
     if (go) { yield; return go; }
   }
   const theirs = p.cities ? yield* citiesThinking(p, dice, tier) : yield* cornerThinking(p, dice, tier);

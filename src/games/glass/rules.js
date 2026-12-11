@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Pastorale of Plenty (working name). Hexes yield goods when their number is rolled. Build routes from hex to hex,
 // depots and towns in the hexes they reach, trade, and race to a points total.
-// Traditional (rules version 15, ruling 200 adds the traders add-on's fishermen, 14 its game for two, 13 its variants, 12 the cities add-on, 11 the seafaring add-on; 10 was ruling 198, 9 added free trading, 8 was ruling 175) is the original's own game on corners and edges, in corner.js: this file hands
+// Traditional (rules version 15, ruling 200 adds the traders add-on's fishermen and its later scenarios, off by default, 14 its game for two, 13 its variants, 12 the cities add-on, 11 the seafaring add-on; 10 was ruling 198, 9 added free trading, 8 was ruling 175) is the original's own game on corners and edges, in corner.js: this file hands
 // it the work whenever a position says `corner`. The expansions (ships, harbours, seasons) belong to the hex-centre game only;
 // Traditional has its own options: `deal`, how its island is laid, `sea`, the seafaring add-on and its scenario, `cities`, the cities add-on in cities.js, and `friendly`, `events` and `master` and `duo`, the traders add-on's variants in traders.js (all off by default). Custom is every switch of the hex-centre game by hand; its normal switches are
 // what Traditional was until version 7 (a raid roll that spoils big hands and moves the toll gate, which takes a good; two
@@ -279,7 +279,7 @@ export const glass = {
     deal: { values: DEALS, normal: "random" }, // Traditional's island: at random, our fixed beginner island, or numbers in a spiral
     sea: { values: ["off", ...SEAWAYS], normal: "off" }, // Traditional's seafaring add-on (ruling 200): off, or one of its scenarios
     cities: { values: ["off", "on"], normal: "off" }, // Traditional's cities add-on (ruling 200)
-    friendly: { values: ["off", "on"], normal: "off" }, events: { values: ["off", "on"], normal: "off" }, master: { values: ["off", "on"], normal: "off" }, duo: { values: ["off", "on"], normal: "off" }, fish: { values: ["off", "on"], normal: "off" }, // the traders add-on's variants (duo: two seats only, not with cities)
+    friendly: { values: ["off", "on"], normal: "off" }, events: { values: ["off", "on"], normal: "off" }, master: { values: ["off", "on"], normal: "off" }, duo: { values: ["off", "on"], normal: "off" }, fish: { values: ["off", "on"], normal: "off" }, rivers: { values: ["off", "on"], normal: "off" }, // the traders add-on's variants (duo: two seats only, not with cities)
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
   },
   setup(o, dice) {
