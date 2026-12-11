@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9Lr1mQ0WuGR9k9aROTx9ee4YqNaoolcB7ivjbXVNpmk='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zh8t/u7JD9qlbR2z68Mos4ApH8Fg8JFpAH/eOZ7aRqA='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Pastorale of Plenty · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -12163,7 +12163,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "ce6c3e25";
+const BUILD = "60ffc9dd";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -20554,7 +20554,7 @@ createTable({
   stands: "That move stands: a roll, a draw or a steal, once seen, is not taken back.", // take back stops here (table.js)
   roundText: (p, wide = innerWidth > 820) => (p.over ? null : `Round ${p.round}${p.classic ? "" : `${wide ? " of " : "/"}${p.rounds}`}, ${goalOf(p)}${wide ? " points" : ""} to win`), // the goal in view all game
   about: {
-    classic: "Traditional: inspired by Catan.\nThe settle-and-trade rules as players know them, on corners and edges: 19 hexes in a frame of sea, five goods (Timber, Clay, Wool, Grain, Stone), villages and towns on the corners where hexes meet and roads on the edges, the original's costs, pieces, bank and 25 Progress cards, harbours on the coast, a 7 that halves hands over 7 and moves the bandit, Longest Road at 5 and Largest Army at 3 Knights, free trading with the player whose turn it is, a building step between turns at 5 and 6 players, and 10 points to win. The island is dealt at random, as our fixed beginner island, or with its numbers laid in a spiral. Ours: names and art, and at most 10 trade offers a turn.\nNot affiliated with or endorsed by its makers. Our own island, names and art.",
+    classic: "Traditional: inspired by Catan.\nThe settle-and-trade rules as players know them, on corners and edges: 19 hexes in a frame of sea, five goods (Timber, Clay, Wool, Grain, Stone), villages and towns on the corners where hexes meet and roads on the edges, the original's costs, pieces, bank and 25 Progress cards, harbours on the coast, a 7 that halves hands over 7 and moves the bandit, Longest Road at 5 and Largest Army at 3 Knights, free trading with the player whose turn it is, a building step between turns at 5 and 6 players, and 10 points to win. The island is dealt at random, as our fixed beginner island, or with its numbers laid in a spiral. Ours: names and art, and only the player whose turn it is starts a trade offer. Optional add-ons: seafaring.\nNot affiliated with or endorsed by its makers. Our own island, names and art.",
     custom: "Custom: your own rules.\nSet every rule yourself: the island, the harvest roll, the points to win, the market, charters, the toll gate, plans, spoilage, awards, the opening, trade offers, actions a turn and the number of rounds. Add any expansions on top.",
     ours: "Capo: our own variation.\nA smaller island where the higher of two dice is the number and doubles pay double. A market with coin and prices that fall as you sell, public charters worth points, joining two ports scores, three actions a turn, and 14 points to win.",
     coda: "Coda: legacy campaigns, coming soon.\nPlay a run of games where each one changes the next: the map, the rules and the pieces carry the marks of what happened. Start from a premade legacy story, one shared by other players, or design your own with an AI assistant. Campaigns can always be played on without AI.",
