@@ -4,7 +4,7 @@
 // your home falls, your pool grows, and you pour part of it over a border, or wait.
 // That is the turn duel, played under Custom with the clock on turns. Traditional ("classic", the plain game) and Capo ("ours": The Ink
 // Dries, or the Ages on a Sprint, Standard or Long page clock, by the option `match`) are the real-time games in live.js.
-import { hexBoard, joined } from "../../../games/hex.js";
+import { hexBoard, joined } from "./src/games/hex.js";
 import { canon, chance, seedState } from "../../../core/index.js";
 import { LIVE_MAPS, MATCHES, PLACE_RATE, liveAllows, liveApply, liveBoardOf, liveMoves, liveSetup } from "./live.js";
 

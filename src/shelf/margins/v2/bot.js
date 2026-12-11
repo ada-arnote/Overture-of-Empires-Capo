@@ -12,7 +12,7 @@
 // bargains it offers and accepts. Promises made to a bot count as far as it trusts the seat that made them: a seat
 // trusted not to strike is not guarded against, and a support promised to a bot's attack is counted.
 import { chance, seedState } from "../../../core/index.js";
-import { CAST } from "../../../games/margins/forms.js";
+import { CAST } from "./forms.js";
 import { NONE, WORDS, alive, boardOf, bySea, mineOf, offerOf, pending, portsOf, strengthOf } from "./rules.js";
 
 export const TIERS = ["easy", "normal", "hard"];

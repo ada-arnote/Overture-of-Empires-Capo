@@ -10,7 +10,7 @@
 // age, and a tally of land at the clock (Sprint 9:00, Standard 18:00, Long page 27:00). "The Ink Dries" is the short plain game:
 // wells only, no inks or marks; a capital whose cut-off land fades, and a page that dries from its edges inward until someone holds
 // most of what is still wet. Encircled land soaks through ring by ring in all of them.
-import { CELLS, COLS, ROWS } from "../../../games/maps/world.js";
+import { CELLS, COLS, ROWS } from "./src/games/maps/world.js";
 
 export const NONE = -1, PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], TICK_MS = 500;
 export const LIVE_MAPS = ["world", "continents", "islands"];

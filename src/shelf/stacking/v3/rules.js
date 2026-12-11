@@ -12,7 +12,7 @@
 // (the first player adds 2, as the second player has the last move; a tie goes to the side holding more stones).
 // Custom: size, opening, swap, the count, drops and an extra Pebble for the second player. After the first move of play
 // the second player may swap sides.
-import { hexBoard } from "../../../games/hex.js";
+import { hexBoard } from "./src/games/hex.js";
 
 export const KINDS = ["Lodestone", "Warden", "Courier", "Slinger", "Pebble"];
 export const LODE = 0, WARDEN = 1, COURIER = 2, SLINGER = 3, PEBBLE = 4;

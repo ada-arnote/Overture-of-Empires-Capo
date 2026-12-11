@@ -9,13 +9,15 @@
 // node tools/manifest.mjs --gen            write src/core/line.gen.js (npm run check stops while it is not current)
 // node tools/manifest.mjs --out file       write it to a file
 // node tools/manifest.mjs --check file     exit 1, naming each file, when this tree differs from a saved manifest
-// node tools/manifest.mjs --freeze v0.10.13 put each game's rules from that tag on the rules shelf (src/shelf), where its version differs
+// node tools/manifest.mjs --freeze <ref>  put each game's rules from that commit on the rules shelf (src/shelf), where its version differs
 //
 // The rules shelf (src/shelf): a frozen copy of each older rules version, so an old save or link plays on under its own rules
-// and a shared table can run the newest version both sides hold. Each frozen file is the tag's bytes with one line added at
-// the top and its import paths changed (to its own frozen neighbours, or to today's file where that is byte for byte the
-// tag's). src/shelf/frozen.json keeps each file's hash; npm run check stops when one differs (shelfStale). Each game's bot from
-// the same tag is frozen the same way beside its rules, and the shelf index hands it to the page as game.frozen.bot (shelfIndex).
+// and a shared table can run the newest version both sides hold. Each frozen file is the commit's bytes with one line added
+// at the top and its import paths changed: every file under src/games it reads is frozen beside it, and only src/core, the
+// engine, stays shared. The ref given is turned into its commit id first, so a branch that moves on later changes nothing.
+// src/shelf/frozen.json keeps each file's source ("<commit>:<path>") and hash; npm run check stops when one differs
+// (shelfStale). Each game's bot (and its search, where it has one) from the same commit is frozen the same way beside its
+// rules, and the shelf index hands it to the page as game.frozen.bot (shelfIndex).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -134,24 +136,18 @@ export const frozenMark = (id, version, tag, from) => `// Frozen copy of ${id} r
 export const rewrite = (text, to) => text.replace(IMPORT, (all, spec) => { const n = to(spec), i = all.lastIndexOf(spec); return all.slice(0, i) + n + all.slice(i + spec.length); });
 
 /**
- * Put on the rules shelf each game's rules as a tag shipped them, where that version is not today's. Writes
- * src/shelf/<id>/v<N>/... (one frozen copy of every file the rules read that is not, with all it reads, byte for byte the
- * same today), src/shelf/<id>/index.js (which shelves every version there) and the hashes in src/shelf/frozen.json.
- * src/core is never frozen: the engine plays every version, and a core file the rules read must be the tag's still.
+ * Put on the rules shelf each game's rules as a commit had them, where that version is not today's. The ref is turned into
+ * its commit id first (a branch name moves; a commit does not). Writes src/shelf/<id>/v<N>/... (a frozen copy of the rules,
+ * the bot and the search, and of every file under src/games they read, directly or not), src/shelf/<id>/index.js (which
+ * shelves every version there) and each copy's source and hash in src/shelf/frozen.json. src/core is never frozen: the
+ * engine plays every version, and a core file the rules read must be the commit's still.
  */
-export async function freeze(root, tag) {
+export async function freeze(root, ref) {
+  const tag = execFileSync("git", ["rev-parse", "--short", `${ref}^{commit}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   const at = (p) => { try { return execFileSync("git", ["show", `${tag}:${p}`], { cwd: root, stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1 << 26 }); } catch { return null; } };
   const now = (p) => (existsSync(path.join(root, p)) ? readFileSync(path.join(root, p)) : null);
-  const deps = (p, bytes) => [...bytes.toString("utf8").matchAll(IMPORT)].map(([, s]) => posix.normalize(posix.join(posix.dirname(p), s)));
-  const same = new Map(), done = [];
-  const shareable = (p) => { // today's file may stand in for the tag's: the same bytes, and so is everything it reads (outside src/core)
-    if (same.has(p)) return same.get(p);
-    same.set(p, true);
-    const old = at(p), cur = now(p);
-    const ok = !!old && !!cur && old.equals(cur) && (p.startsWith("src/core/") || deps(p, old).every(shareable));
-    same.set(p, ok);
-    return ok;
-  };
+  const coreSame = (p) => { const old = at(p), cur = now(p); return !!old && !!cur && old.equals(cur); }; // a core file the rules read, unchanged since
+  const done = [];
   const kept = existsSync(path.join(root, FROZEN)) ? JSON.parse(readFileSync(path.join(root, FROZEN), "utf8")) : {};
   const ids = execFileSync("git", ["ls-tree", "--name-only", `${tag}:src/games`], { cwd: root, encoding: "utf8" }).split("\n").filter((d) => d && at(`src/games/${d}/rules.js`));
   for (const id of ids) {
@@ -160,17 +156,18 @@ export async function freeze(root, tag) {
     const today = (await import(pathToFileURL(path.join(root, rules)).href))[id];
     if (today?.version === v) continue;
     const base = `src/shelf/${id}/v${v}`, place = (p) => (p.startsWith(`src/games/${id}/`) ? `${base}/${p.slice(`src/games/${id}/`.length)}` : `${base}/src/${p.slice(4)}`);
-    // the bot beside the rules, from the same tag, so an old game against bots is played by the bot made for its rules
-    // (after the rules, and outside their hash: a bot may read today's src/core, the engine that plays every version)
-    const bot = `src/games/${id}/bot.js`, seen = new Set(), todo = [];
-    for (const [start, strict] of [[rules, true], ...(at(bot) && !shareable(bot) ? [[bot, false]] : [])]) for (todo.push(start); todo.length; ) {
+    // the bot (and its search) beside the rules, from the same commit, so an old game against bots is played by the bot made
+    // for its rules (after the rules, and outside their hash: a bot may read today's src/core, the engine that plays every version)
+    const seen = new Set(), todo = [], starts = [[rules, true], ...["bot.js", "search.js"].map((f) => `src/games/${id}/${f}`).filter(at).map((p) => [p, false])];
+    for (const [start, strict] of starts) for (todo.push(start); todo.length; ) {
       const p = todo.pop();
       if (seen.has(p)) continue;
       seen.add(p);
       const out = place(p), body = rewrite(at(p).toString("utf8"), (spec) => {
         const t = posix.normalize(posix.join(posix.dirname(p), spec));
-        if (strict && t.startsWith("src/core/") && !shareable(t)) throw new Error(`${p} reads ${t}, which changed since ${tag}: freeze it by hand`);
-        const dest = t.startsWith("src/core/") || shareable(t) ? t : (todo.push(t), place(t)), r = posix.relative(posix.dirname(out), dest);
+        if (!t.startsWith("src/")) throw new Error(`${p} reads ${t}, which is outside src/`);
+        if (strict && t.startsWith("src/core/") && !coreSame(t)) throw new Error(`${p} reads ${t}, which changed since ${tag}: freeze it by hand`);
+        const dest = t.startsWith("src/core/") ? t : (todo.push(t), place(t)), r = posix.relative(posix.dirname(out), dest);
         return r.startsWith(".") ? r : `./${r}`;
       });
       const lines = body.split("\n"), marked = [lines[0], frozenMark(id, v, tag, p), ...lines.slice(1)].join("\n"), key = out.slice("src/shelf/".length);

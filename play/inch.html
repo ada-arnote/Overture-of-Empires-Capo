@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qC/g93n0Msm82JQOWlS7QHG2/AHN14hmCGfygyOCK2w='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gUOiLk4llEz45sbzhk/d+h8HLjvVvZtp4MOuarJoHMc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Rhapsody of Realms · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1085,7 +1085,8 @@ $x.FORMAT = FORMAT; $x.Refusal = Refusal; $x.checkGame = checkGame; $x.readOptio
 return $x; })({});
 $m[7] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A hexagon of hexes. Cells are numbered row by row; neighbours are worked out once for each size.
+
+
 const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
 const made = new Map();
 
@@ -1100,13 +1101,13 @@ function hexBoard(radius) {
   }
   const id = (q, r) => at.get(`${q},${r}`);
   const near = cells.map(([q, r]) => STEPS.map(([a, b]) => id(q + a, r + b)).filter((x) => x !== undefined));
-  const corners = [[R, 0], [0, R], [-R, R], [-R, 0], [0, -R], [R, -R]].map(([q, r]) => id(q, r)); // in order round the edge
+  const corners = [[R, 0], [0, R], [-R, R], [-R, 0], [0, -R], [R, -R]].map(([q, r]) => id(q, r));
   const board = Object.freeze({ radius, size: cells.length, cells, near, corners });
   made.set(radius, board);
   return board;
 }
 
-/** Every cell joined to `start` through cells that pass the test. */
+
 function joined(near, start, ok) {
   if (!ok(start)) return [];
   const seen = new Set([start]), list = [start];
@@ -1231,7 +1232,7 @@ return $x; })({});
 $m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "50ee8975efce24a0e94c6003abfce7d49659387fe12cb293eeab0d3abc937bc9";
+const LINE = "76bfaa65b60243ea1eb8ad5949eb04cfec09bc716baf88bc6bd21af279c0dd0c";
 const RULES = {
   banners: { version: "15", hash: "aa749c1b4a8a6a79b0dd50e18a3928bd0edd1c65b0298508b14f03237270ab0f" },
   fable: { version: "11", hash: "d84847c77ef1246a3009e4c61ac5dfbbd3f12b81abd9a8150b39a8ce64b699cb" },
@@ -1243,13 +1244,13 @@ const RULES = {
   tile: { version: "4", hash: "27c88bc210322dffbb99bbdd8bf6b66cadabe45489f1f3300eeb147c98be417f" },
 };
 const SHELF = {
-  banners: [{ version: "14", hash: "ab3c16f71bcfb834d9107bdad46d8e4e2023cad6111fc13dd61a415c8bded892" }, { version: "13", hash: "34f430d9518b40953eb33cb6f6726d79bda41bc7b2e7149c98551e19d3bd2257" }, { version: "12", hash: "2c7d6a3cff44c0e5b3529605b9a28eebf4d48a7ca2df6c673d1a2c07768dc975" }, { version: "11", hash: "de0796a099990a45420388d5584abb578d64c1a6d96a31b9fae8491b7516c766" }, { version: "10", hash: "8d33b19a975c0a7293f31d26eb389cf55846723e9ed7f9a144ad74cd82f87cb6" }, { version: "9", hash: "fef9a93a1754aa9c88f630caa991ac98d761592d339c768e16ca8059f0520d12" }, { version: "8", hash: "267de8b5bd5683c19f8eb30d1fedbe0a1e59589467fad859642addca4e29ee6e" }],
-  fable: [{ version: "10", hash: "a8b741e0fd74269882593bcaae6b2f34ffc0ed87a3b4b7b7036f5ee746981ebe" }, { version: "9", hash: "42275184c0c79c5b9ec3eaa1c0f71055cea77d1fca3c2006cfd170347e28348a" }, { version: "8", hash: "fd6c819c82d7430fe3cdc390f2c93bfe143e4e862afef6afe2bf4143695ed475" }],
-  garden: [{ version: "3", hash: "eaebd61643cb2c8927c45195c320e7fa185ecfe4b3cc7c6fe727276e158dde50" }, { version: "2", hash: "2d6aa7a3331ebe3c7a087118680597a38ce71aa7bfe1f49db7d032c9683edf6b" }, { version: "1", hash: "09e4b0bd5fd17cc4fa7876b59e54879289b5541e25ed131f2c51bd728226385c" }],
+  banners: [{ version: "14", hash: "339355468100d709421a3ab08efb370b720b864c2bd75011f57f569eeaaae333" }, { version: "13", hash: "a831fe3511c5cf0984c4fc74672c1e47628b954241d7462ad2db5b73e343e798" }, { version: "12", hash: "b71ce7160130e3f762c57227c591b01e14d906a44908cdf1d329acfa6b6a8d80" }, { version: "11", hash: "0a97bd48cb178659cff7b1dbdebe87762ef6e48a6354a1bf130398b890f6cb69" }, { version: "10", hash: "8e7d50525f2659ded7014704a42b2f9164c835e28fbaddb6ee269102c05df0ea" }, { version: "9", hash: "b0982745a6bd9edf928305888cdccf12d0a42ef56d33532b661336622029136e" }, { version: "8", hash: "8e29be61e739ac5eacb764345f5df9f1583449776ce8f574ad255ae6d0b074fb" }],
+  fable: [{ version: "10", hash: "efa9492e79b595e8edfe792d883ed62a99fbd06caec6c9484d44263bfdc87f34" }, { version: "9", hash: "87cc99c6c87610a4eed27d51283564aca97c324265441e8342088325a56e1fc7" }, { version: "8", hash: "d8e0fb3879aad2c147b9552c5f252c5706bf4ea9d3c18886996d947503e0be0b" }],
+  garden: [{ version: "3", hash: "e79244ed10080b7bd6837c2f2962364a9d035dbecf95f159393884ce986a64fd" }, { version: "2", hash: "b1df6672466af59a4c49a4615e4ac797a695b6972b0ce94154f2df1a50370867" }, { version: "1", hash: "4a6324ca9577cadd8481871ef7d5d2c9bcc674cba7c459cea31e90427ac0d572" }],
   glass: [{ version: "9", hash: "29456df0d777e81d8cb43f318c3f22f2323672ed3aae41ca3e795c6897c5d52d" }, { version: "8", hash: "d98090e5cb24550f3132f3cb6ca7049bbb7118748f89a3458bcca663414b3c97" }, { version: "7", hash: "97e0ce0b387ca529bf6ecc0b481ad4ca738ddfa2c320902ac362c370f2574cfa" }, { version: "6", hash: "8ae778a5863e3a2f995d1f815dca260fd1c19069687e167249e799e4c16757a4" }],
-  inch: [{ version: "14", hash: "e5739e62f61caee3b033206089c91e1a8aee0009470546150a08f1cddda86318" }, { version: "13", hash: "d1c79b6e83b345403cf134be4839f76ff2610a4d7852906546f8052db72a4cfe" }, { version: "12", hash: "86aa79eb275846030bdbe82bd3d37c5f271f1a546b697ce413dc78458e595be9" }],
-  margins: [{ version: "6", hash: "ebde290fd9f119d69c1152d65c9e446090e430d3ad6646d5da783023a9f94709" }, { version: "5", hash: "b6b9a63d08cc0108e438cba4d439b115c2e5fc4e76141bd3bf36b4f01e2a6af5" }, { version: "4", hash: "7d63971a6c89e1c7071520c41926b81a95e94b7fbc2dc61bcee5098ef8d75df1" }, { version: "3", hash: "413f81a49bd0b5843cdf9ace019c063f5f49a1818b93cdefd2f55e9095c314e4" }, { version: "2", hash: "3d50e0807da4a16899501a4d9ad5a826555acbfeb4535b7e623ca350da6408e7" }],
-  stacking: [{ version: "7", hash: "a0d846858dbdc0ce3437245aace016338e017bf8898baef8bd9b3da0ffbff609" }, { version: "6", hash: "08890bc3fb4e235044054cc66694fd35a8985bbe83677ba53d04e3fe6c18bb13" }, { version: "5", hash: "410750f6165acffb95b46603918428bd1efa684a1da6b3daa4e7447326c235bd" }, { version: "4", hash: "89b5d356a35873a6d63e2ba92ba9ca88c9203921304b0a7a8057b7d43da443a9" }, { version: "3", hash: "ab64cd7f51d118a10b4017874edca46c4c63c67ead9df18129ebb40d68f0182f" }],
+  inch: [{ version: "14", hash: "892f08c2d90a1b13cff254c3502a73d717425aa5e4969afe57781cea9c4fb864" }, { version: "13", hash: "af16b6def44c303ff63c290afa0f4779bf4c9b184e1d8dbf8945d69e20447710" }, { version: "12", hash: "81321c268e2a92c984ad484bc5462dc3cd8efa076c3f9ece71cd8ae4227071c9" }],
+  margins: [{ version: "6", hash: "4277b766ae181013c74d6f101a6332417f5fff4b3d27cf25edff91024f00d84b" }, { version: "5", hash: "dd9af018b2ba469f01123148e16cd4c880744921d881d8d7d1c6f7975e7e4be4" }, { version: "4", hash: "ef98dbcf37e89cbd1db3f093963d298c6031d2ea823e0bfa3e34154487643998" }, { version: "3", hash: "fbff2be7a54e4962b9d23f2aaad5ab73f4284e86392c8f56dffa62666af40e33" }, { version: "2", hash: "0eac1894e7329687c4f1ced6ffc56e2697f860163a5403c70322afe441ddd588" }],
+  stacking: [{ version: "7", hash: "a015ba0aefe8ad60b8947e99babf3a802cb3c56b9a3da30b128da616eb5f439f" }, { version: "6", hash: "b8da56ed50e4b5351bcdd793729b584c630f0310a5aa01e3c6b00ea5a2ef21e2" }, { version: "5", hash: "ca0c5088e446a2711a460fba7c5fb88d1a9fff46da646d1b1e8a34dd40de99f6" }, { version: "4", hash: "9430d39f7b9e823bb14fa78083f1df066fb31d38adf183cc64f40bbe0de8e62d" }, { version: "3", hash: "8070436b668c85ba137dee5bb26d0b7a687bbde7f38a51ed6561ca76bbc14bae" }],
   tile: [{ version: "3", hash: "fed592c9ab717ce12b11e9b414248db6c0d4c69f0caa4921d0b58e814d41c2b6" }, { version: "1", hash: "040174b8fac17649c4a156ffef12dad9944628711ce61c0d104d18f46bb6758c" }],
 };
 
@@ -1620,14 +1621,15 @@ $x.DEALT = $m[10].DEALT; $x.SPLIT = $m[10].SPLIT; $x.commitOf = $m[10].commitOf;
 return $x; })({});
 $m[14] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Made by tools/world.py: our own provinces on a public-domain coast (Natural Earth). Do not edit by hand.
+
+
 const COLS = 124, ROWS = 56;
 const LANDS = ["the Northern Shield", "the Great Rivers", "the Middle Seas", "the Southern Cone", "the Western Shores", "the Old Rivers", "the Savanna", "the Steppe", "the Monsoon Coasts", "the Southern Isles"];
 const NAMES = ["Yukon", "Mackenzie", "Hudson", "Labrador", "Ice Cap", "Cascades", "Prairies", "Lakelands", "Gulf Plain", "Sonora", "Anahuac", "Isthmus", "Antilles", "Orinoco", "Amazonia", "Andes", "Sertao", "Pampas", "Patagonia", "Fjords", "Albion", "Iberia", "Rhine", "Danube", "Vistula", "Volga", "Maghreb", "Nile", "Anatolia", "Hejaz", "Zagros", "Sahel", "Congo", "Rift", "Zambezi", "Karoo", "Spice Isle", "Ob", "Turan", "Altai", "Taymyr", "Lena", "Amur", "Kolyma", "Indus", "Deccan", "High Plateau", "Mekong", "Yellow River", "Yangtze", "Sunrise Isles", "Sunda", "Borneo", "Papua", "Red Centre", "Murray", "Long Cloud"];
 const MARKS = [1746, 2642, 3612, 5357, 2034, 3272, 4891, 320, 3337, 5298];
 const REGION = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9];
 const CROSSINGS = [[0, 43], [4, 3], [4, 20], [12, 13], [16, 31], [20, 22], [20, 19], [27, 23], [36, 34], [36, 33], [47, 51], [51, 52], [52, 53], [51, 54], [53, 55], [55, 56], [50, 42], [50, 49], [4, 2], [18, 35]];
-// One line a row. A number before a sign repeats it. A dot is sea; ~ marks a sign that is itself a number.
+
 const CELLS = [
   "27.5C3.17E42.o29",
   "23.8C6.15E38.7o9.2r16",
@@ -2619,13 +2621,119 @@ $m[16] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 
+const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+const made = new Map();
+
+function hexBoard(radius) {
+  if (made.has(radius)) return made.get(radius);
+  const cells = [], at = new Map(), R = radius;
+  for (let q = -R; q <= R; q++) {
+    for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) {
+      at.set(`${q},${r}`, cells.length);
+      cells.push([q, r]);
+    }
+  }
+  const id = (q, r) => at.get(`${q},${r}`);
+  const near = cells.map(([q, r]) => STEPS.map(([a, b]) => id(q + a, r + b)).filter((x) => x !== undefined));
+  const corners = [[R, 0], [0, R], [-R, R], [-R, 0], [0, -R], [R, -R]].map(([q, r]) => id(q, r));
+  const board = Object.freeze({ radius, size: cells.length, cells, near, corners });
+  made.set(radius, board);
+  return board;
+}
+
+
+function joined(near, start, ok) {
+  if (!ok(start)) return [];
+  const seen = new Set([start]), list = [start];
+  for (let i = 0; i < list.length; i++) for (const m of near[list[i]]) if (!seen.has(m) && ok(m)) { seen.add(m); list.push(m); }
+  return list;
+}
+
+$x.hexBoard = hexBoard; $x.joined = joined;
+return $x; })({});
+$m[18] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+
+const COLS = 124, ROWS = 56;
+const LANDS = ["the Northern Shield", "the Great Rivers", "the Middle Seas", "the Southern Cone", "the Western Shores", "the Old Rivers", "the Savanna", "the Steppe", "the Monsoon Coasts", "the Southern Isles"];
+const NAMES = ["Yukon", "Mackenzie", "Hudson", "Labrador", "Ice Cap", "Cascades", "Prairies", "Lakelands", "Gulf Plain", "Sonora", "Anahuac", "Isthmus", "Antilles", "Orinoco", "Amazonia", "Andes", "Sertao", "Pampas", "Patagonia", "Fjords", "Albion", "Iberia", "Rhine", "Danube", "Vistula", "Volga", "Maghreb", "Nile", "Anatolia", "Hejaz", "Zagros", "Sahel", "Congo", "Rift", "Zambezi", "Karoo", "Spice Isle", "Ob", "Turan", "Altai", "Taymyr", "Lena", "Amur", "Kolyma", "Indus", "Deccan", "High Plateau", "Mekong", "Yellow River", "Yangtze", "Sunrise Isles", "Sunda", "Borneo", "Papua", "Red Centre", "Murray", "Long Cloud"];
+const MARKS = [1746, 2642, 3612, 5357, 2034, 3272, 4891, 320, 3337, 5298];
+const REGION = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9];
+const CROSSINGS = [[0, 43], [4, 3], [4, 20], [12, 13], [16, 31], [20, 22], [20, 19], [27, 23], [36, 34], [36, 33], [47, 51], [51, 52], [52, 53], [51, 54], [53, 55], [55, 56], [50, 42], [50, 49], [4, 2], [18, 35]];
+
+const CELLS = [
+  "27.5C3.17E42.o29",
+  "23.8C6.15E38.7o9.2r16",
+  "16.B7.C.2C.C9.13E37.8o10.r16",
+  "15.7B.4C.3CD7.12E35.l11o5p4.r16",
+  "16.B.5B3.C.3C3D6.11E31.5l11o10p3r13",
+  "2.8A3.4B2.4B.B2C2.2C4D5.10E15.4T12.6l11o9p7r2.3r5",
+  "2.12A7B.B.B6C.4D5.8E15.6TY2Z3.Z10l5ow5o10p14r2",
+  ".12A11B6C3.4D3.6E17.6TY7Z10l5ow5o9p17r",
+  "2.12A10B7C.5D4.4E18.3T.T2YZ.5Z11l5ow4o10p13r3",
+  "2.11A10B4C4.D2.2D5.3E16.5T.4Y7Z11l5ow3o11p12r4",
+  "2.12A9B3C6.3D7.2E17.4T.4Y7Z11l2n4ow2o12p4r.4r6",
+  "3.2A6.2A9B4C5.6D19.3U.4T2.4Y7Z9l5n3ow2o11p2.r2.2r9",
+  "4.A7.2A8B6C4.6D18.4U3.2T.4Y8Z8l7n2owo7p3q6.2r9",
+  "13.7FB2G7C.7D17.4U2.2W2.5Y8Z7l9nowo3p5q7.2r10",
+  "14.7F4G6C9D15.4U.4WX5Y8Z2m5l11nw11q5.r10",
+  "14.7F4G5CH7D17.2U2.5W3X3Y7Z6ml11nw12q16",
+  "16.5F6G2C4H4D21.6W6X7Z8m9n4w9q17",
+  "16.5F7G5H5D20.V4W6X.5Z.9m8n5w8q18",
+  "16.5F7G6HD21.V.2VW.W.5X3.2cZ.10m7n6w6q19",
+  "15.6F5GI6H22.4V2.W.X.3X.2c.2ce2.e7m2n5u7w4q2.2y17",
+  "16.4F2J4G3I4H23.3V7.X.7ce.2e5m2s7u7w2.q.4y16",
+  "16.3F5J5I3H24.V.V3a6.6c6e2m4s6u8w2.q.4y16",
+  "18.6J6I2H24.2V5a8.3c7e5s7u5w2x4.4y16",
+  "18.6J6I25.V8a.6bc3d5e6s7u3w4x4.3y17",
+  "20.5JI4.3M22.V8a8b4d4e7s6uvw6x23",
+  "21.2J2K4.4M20.2V7a2f6b.5d2.2e6st4u4v5x24",
+  "22.J4K3.4M19.2V6a4f6b.7d3.3s4t2u5v3x25",
+  "22.4K.2L.4M19.V5a6f6b.7d4.5t2.5v29",
+  "23.4K3L2.2M19.V4a8f6b.5d6.3t4.5v28",
+  "23.3K.4L21.V3a10f5b4d9.2t6.4v28",
+  "28.4L2.N18.3a10f3b5h11.t8.2v28",
+  "28.4L6N16.a10f3g8h9.t6.z31",
+  "32.8N15.4f.4f5g7h16.3z2.3~024",
+  "31.7N3O21.f5g6h17.4z.4~024",
+  "31.P5N5O20.7g5h18.3z.5~05.2~116",
+  "31.2P3N5O4Q17.7g3h20.3z.4~04.5~115",
+  "31.4P7O5Q16.6gi2h21.3z2.~06.5~114",
+  "31.4P6O5Q17.4g3i2h33.5~114",
+  "32.4P5O5Q17.3g6ih51",
+  "32.4P5O4Q17.2g8i.3k26.3~22.~316",
+  "34.2P5O4Q18.g8i.4k24.6~22~315",
+  "34.2P4RO4Q18.j6i2.5k22.7~24~314",
+  "35.P5R3Q20.2j5i2.4k21.9~24~313",
+  "34.8R21.5j2i4.k22.9~25~313",
+  "34.8R22.6j28.8~26~312",
+  "34.7R23.5j29.7~26~313",
+  "34.7R24.3j30.3~24.6~313",
+  "33.S5R67.4~37.2~45",
+  "33.3S2R78.4~44",
+  "33.3S80.4~44",
+  "34.3S79.4~44",
+  "32.3S81.3~45",
+  "33.3S88",
+  "33.2S89",
+  "33.2S89",
+  "124",
+];
+
+$x.COLS = COLS; $x.ROWS = ROWS; $x.LANDS = LANDS; $x.NAMES = NAMES; $x.MARKS = MARKS; $x.REGION = REGION; $x.CROSSINGS = CROSSINGS; $x.CELLS = CELLS;
+return $x; })({});
+$m[17] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 
 
 
 
 
-const { CELLS, COLS, ROWS } = $m[14];
+
+
+const { CELLS, COLS, ROWS } = $m[18];
 
 const NONE = -1, PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], TICK_MS = 500;
 const LIVE_MAPS = ["world", "continents", "islands"];
@@ -3309,9 +3417,9 @@ $m[15] = (($x) => {
 
 
 
-const { hexBoard, joined } = $m[7];
+const { hexBoard, joined } = $m[16];
 const { canon, chance, seedState } = $m[8];
-const { LIVE_MAPS, PLACE_RATE, liveAllows, liveApply, liveBoardOf, liveMoves, liveSetup } = $m[16];
+const { LIVE_MAPS, PLACE_RATE, liveAllows, liveApply, liveBoardOf, liveMoves, liveSetup } = $m[17];
 
 const roller = (text) => chance(seedState(text));
 const liveBoardFor = (p) => liveBoardOf(p, roller);
@@ -3487,7 +3595,113 @@ const inch = {
 
 $x.liveBoardFor = liveBoardFor; $x.NONE = NONE; $x.SWITCHES = SWITCHES; $x.LIVE_SWITCHES = LIVE_SWITCHES; $x.sharesOf = sharesOf; $x.boardOf = boardOf; $x.cellsOf = cellsOf; $x.goalOf = goalOf; $x.growth = growth; $x.poolLimit = poolLimit; $x.density = density; $x.inch = inch;
 return $x; })({});
-$m[18] = (($x) => {
+$m[20] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+
+const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+const made = new Map();
+
+function hexBoard(radius) {
+  if (made.has(radius)) return made.get(radius);
+  const cells = [], at = new Map(), R = radius;
+  for (let q = -R; q <= R; q++) {
+    for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) {
+      at.set(`${q},${r}`, cells.length);
+      cells.push([q, r]);
+    }
+  }
+  const id = (q, r) => at.get(`${q},${r}`);
+  const near = cells.map(([q, r]) => STEPS.map(([a, b]) => id(q + a, r + b)).filter((x) => x !== undefined));
+  const corners = [[R, 0], [0, R], [-R, R], [-R, 0], [0, -R], [R, -R]].map(([q, r]) => id(q, r));
+  const board = Object.freeze({ radius, size: cells.length, cells, near, corners });
+  made.set(radius, board);
+  return board;
+}
+
+
+function joined(near, start, ok) {
+  if (!ok(start)) return [];
+  const seen = new Set([start]), list = [start];
+  for (let i = 0; i < list.length; i++) for (const m of near[list[i]]) if (!seen.has(m) && ok(m)) { seen.add(m); list.push(m); }
+  return list;
+}
+
+$x.hexBoard = hexBoard; $x.joined = joined;
+return $x; })({});
+$m[22] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+
+const COLS = 124, ROWS = 56;
+const LANDS = ["the Northern Shield", "the Great Rivers", "the Middle Seas", "the Southern Cone", "the Western Shores", "the Old Rivers", "the Savanna", "the Steppe", "the Monsoon Coasts", "the Southern Isles"];
+const NAMES = ["Yukon", "Mackenzie", "Hudson", "Labrador", "Ice Cap", "Cascades", "Prairies", "Lakelands", "Gulf Plain", "Sonora", "Anahuac", "Isthmus", "Antilles", "Orinoco", "Amazonia", "Andes", "Sertao", "Pampas", "Patagonia", "Fjords", "Albion", "Iberia", "Rhine", "Danube", "Vistula", "Volga", "Maghreb", "Nile", "Anatolia", "Hejaz", "Zagros", "Sahel", "Congo", "Rift", "Zambezi", "Karoo", "Spice Isle", "Ob", "Turan", "Altai", "Taymyr", "Lena", "Amur", "Kolyma", "Indus", "Deccan", "High Plateau", "Mekong", "Yellow River", "Yangtze", "Sunrise Isles", "Sunda", "Borneo", "Papua", "Red Centre", "Murray", "Long Cloud"];
+const MARKS = [1746, 2642, 3612, 5357, 2034, 3272, 4891, 320, 3337, 5298];
+const REGION = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9];
+const CROSSINGS = [[0, 43], [4, 3], [4, 20], [12, 13], [16, 31], [20, 22], [20, 19], [27, 23], [36, 34], [36, 33], [47, 51], [51, 52], [52, 53], [51, 54], [53, 55], [55, 56], [50, 42], [50, 49], [4, 2], [18, 35]];
+
+const CELLS = [
+  "27.5C3.17E42.o29",
+  "23.8C6.15E38.7o9.2r16",
+  "16.B7.C.2C.C9.13E37.8o10.r16",
+  "15.7B.4C.3CD7.12E35.l11o5p4.r16",
+  "16.B.5B3.C.3C3D6.11E31.5l11o10p3r13",
+  "2.8A3.4B2.4B.B2C2.2C4D5.10E15.4T12.6l11o9p7r2.3r5",
+  "2.12A7B.B.B6C.4D5.8E15.6TY2Z3.Z10l5ow5o10p14r2",
+  ".12A11B6C3.4D3.6E17.6TY7Z10l5ow5o9p17r",
+  "2.12A10B7C.5D4.4E18.3T.T2YZ.5Z11l5ow4o10p13r3",
+  "2.11A10B4C4.D2.2D5.3E16.5T.4Y7Z11l5ow3o11p12r4",
+  "2.12A9B3C6.3D7.2E17.4T.4Y7Z11l2n4ow2o12p4r.4r6",
+  "3.2A6.2A9B4C5.6D19.3U.4T2.4Y7Z9l5n3ow2o11p2.r2.2r9",
+  "4.A7.2A8B6C4.6D18.4U3.2T.4Y8Z8l7n2owo7p3q6.2r9",
+  "13.7FB2G7C.7D17.4U2.2W2.5Y8Z7l9nowo3p5q7.2r10",
+  "14.7F4G6C9D15.4U.4WX5Y8Z2m5l11nw11q5.r10",
+  "14.7F4G5CH7D17.2U2.5W3X3Y7Z6ml11nw12q16",
+  "16.5F6G2C4H4D21.6W6X7Z8m9n4w9q17",
+  "16.5F7G5H5D20.V4W6X.5Z.9m8n5w8q18",
+  "16.5F7G6HD21.V.2VW.W.5X3.2cZ.10m7n6w6q19",
+  "15.6F5GI6H22.4V2.W.X.3X.2c.2ce2.e7m2n5u7w4q2.2y17",
+  "16.4F2J4G3I4H23.3V7.X.7ce.2e5m2s7u7w2.q.4y16",
+  "16.3F5J5I3H24.V.V3a6.6c6e2m4s6u8w2.q.4y16",
+  "18.6J6I2H24.2V5a8.3c7e5s7u5w2x4.4y16",
+  "18.6J6I25.V8a.6bc3d5e6s7u3w4x4.3y17",
+  "20.5JI4.3M22.V8a8b4d4e7s6uvw6x23",
+  "21.2J2K4.4M20.2V7a2f6b.5d2.2e6st4u4v5x24",
+  "22.J4K3.4M19.2V6a4f6b.7d3.3s4t2u5v3x25",
+  "22.4K.2L.4M19.V5a6f6b.7d4.5t2.5v29",
+  "23.4K3L2.2M19.V4a8f6b.5d6.3t4.5v28",
+  "23.3K.4L21.V3a10f5b4d9.2t6.4v28",
+  "28.4L2.N18.3a10f3b5h11.t8.2v28",
+  "28.4L6N16.a10f3g8h9.t6.z31",
+  "32.8N15.4f.4f5g7h16.3z2.3~024",
+  "31.7N3O21.f5g6h17.4z.4~024",
+  "31.P5N5O20.7g5h18.3z.5~05.2~116",
+  "31.2P3N5O4Q17.7g3h20.3z.4~04.5~115",
+  "31.4P7O5Q16.6gi2h21.3z2.~06.5~114",
+  "31.4P6O5Q17.4g3i2h33.5~114",
+  "32.4P5O5Q17.3g6ih51",
+  "32.4P5O4Q17.2g8i.3k26.3~22.~316",
+  "34.2P5O4Q18.g8i.4k24.6~22~315",
+  "34.2P4RO4Q18.j6i2.5k22.7~24~314",
+  "35.P5R3Q20.2j5i2.4k21.9~24~313",
+  "34.8R21.5j2i4.k22.9~25~313",
+  "34.8R22.6j28.8~26~312",
+  "34.7R23.5j29.7~26~313",
+  "34.7R24.3j30.3~24.6~313",
+  "33.S5R67.4~37.2~45",
+  "33.3S2R78.4~44",
+  "33.3S80.4~44",
+  "34.3S79.4~44",
+  "32.3S81.3~45",
+  "33.3S88",
+  "33.2S89",
+  "33.2S89",
+  "124",
+];
+
+$x.COLS = COLS; $x.ROWS = ROWS; $x.LANDS = LANDS; $x.NAMES = NAMES; $x.MARKS = MARKS; $x.REGION = REGION; $x.CROSSINGS = CROSSINGS; $x.CELLS = CELLS;
+return $x; })({});
+$m[21] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 
@@ -3497,7 +3711,7 @@ $m[18] = (($x) => {
 
 
 
-const { CELLS, COLS, ROWS } = $m[14];
+const { CELLS, COLS, ROWS } = $m[22];
 
 const NONE = -1, PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], TICK_MS = 500;
 const LIVE_MAPS = ["world", "continents", "islands"];
@@ -4149,16 +4363,16 @@ function ownApply(before, b, m, dice) {
 
 $x.NONE = NONE; $x.PCTS = PCTS; $x.TICK_MS = TICK_MS; $x.LIVE_MAPS = LIVE_MAPS; $x.AGE_AT = AGE_AT; $x.EASE = EASE; $x.LOW = LOW; $x.SAFE = SAFE; $x.WIND = WIND; $x.agesOf = agesOf; $x.DRIES = DRIES; $x.RIVALS = RIVALS; $x.PACT = PACT; $x.person = person; $x.peopleOf = peopleOf; $x.pactIn = pactIn; $x.pactOn = pactOn; $x.pactWhy = pactWhy; $x.INKS = INKS; $x.PLACES = PLACES; $x.PLACE_RATE = PLACE_RATE; $x.MARKS = MARKS; $x.CARDS = CARDS; $x.inkOf = inkOf; $x.markOf = markOf; $x.held = held; $x.ageOf = ageOf; $x.apart = apart; $x.liveBoard = liveBoard; $x.dryRank = dryRank; $x.driedOf = driedOf; $x.wetOf = wetOf; $x.wetAt = wetAt; $x.landOf = landOf; $x.maxOf = maxOf; $x.gainOf = gainOf; $x.costOf = costOf; $x.goalPercent = goalPercent; $x.goalOf = goalOf; $x.bordersOf = bordersOf; $x.recallLoss = recallLoss; $x.recallable = recallable; $x.tier = tier; $x.rangeOf = rangeOf; $x.shores = shores; $x.landings = landings; $x.landingPrice = landingPrice; $x.liveBoardOf = liveBoardOf; $x.liveSetup = liveSetup; $x.deal = deal; $x.liveMoves = liveMoves; $x.liveMovesOf = liveMovesOf; $x.cityPrice = cityPrice; $x.markDue = markDue; $x.cardDue = cardDue; $x.liveAllows = liveAllows; $x.liveApply = liveApply;
 return $x; })({});
-$m[17] = (($x) => {
+$m[19] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 
 
 
 
-const { hexBoard, joined } = $m[7];
+const { hexBoard, joined } = $m[20];
 const { canon, chance, seedState } = $m[8];
-const { LIVE_MAPS, PLACE_RATE, liveAllows, liveApply, liveBoardOf, liveMoves, liveSetup } = $m[18];
+const { LIVE_MAPS, PLACE_RATE, liveAllows, liveApply, liveBoardOf, liveMoves, liveSetup } = $m[21];
 
 const roller = (text) => chance(seedState(text));
 const liveBoardFor = (p) => liveBoardOf(p, roller);
@@ -4334,7 +4548,7 @@ const inch = {
 
 $x.liveBoardFor = liveBoardFor; $x.NONE = NONE; $x.SWITCHES = SWITCHES; $x.LIVE_SWITCHES = LIVE_SWITCHES; $x.sharesOf = sharesOf; $x.boardOf = boardOf; $x.cellsOf = cellsOf; $x.goalOf = goalOf; $x.growth = growth; $x.poolLimit = poolLimit; $x.density = density; $x.inch = inch;
 return $x; })({});
-$m[19] = (($x) => {
+$m[23] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 
@@ -4398,7 +4612,7 @@ function choose(p, dice, tier) {
 
 $x.TIERS = TIERS; $x.value = value; $x.thinking = thinking; $x.choose = choose;
 return $x; })({});
-$m[20] = (($x) => {
+$m[24] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 
@@ -4462,11 +4676,11 @@ function choose(p, dice, tier) {
 
 $x.TIERS = TIERS; $x.value = value; $x.thinking = thinking; $x.choose = choose;
 return $x; })({});
-$m[21] = (($x) => {
+$m[25] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 
-const { NONE, cellsOf, inch } = $m[17];
+const { NONE, cellsOf, inch } = $m[19];
 
 const TIERS = ["random", "easy", "normal"];
 const FUTURES = 24, DEPTH = 6;
@@ -4534,13 +4748,13 @@ $m[0] = (($x) => {
 const { shelve } = $m[1];
 const { inch: v14 } = $m[6];
 const { inch: v13 } = $m[15];
-const { inch: v12 } = $m[17];
-const { TIERS: v14_bot_TIERS, choose: v14_bot_choose, thinking: v14_bot_thinking, value: v14_bot_value } = $m[19];
+const { inch: v12 } = $m[19];
+const { TIERS: v14_bot_TIERS, choose: v14_bot_choose, thinking: v14_bot_thinking, value: v14_bot_value } = $m[23];
 const { AGE_AT: v14_live_AGE_AT, ARC: v14_live_ARC, CARDS: v14_live_CARDS, CLIMB: v14_live_CLIMB, CURVE: v14_live_CURVE, DRIES: v14_live_DRIES, EASE: v14_live_EASE, GEARS: v14_live_GEARS, INKS: v14_live_INKS, LIVE_MAPS: v14_live_LIVE_MAPS, LOW: v14_live_LOW, MARKS: v14_live_MARKS, MATCHES: v14_live_MATCHES, NONE: v14_live_NONE, PACT: v14_live_PACT, PCTS: v14_live_PCTS, PLACES: v14_live_PLACES, PLACE_RATE: v14_live_PLACE_RATE, RIVALS: v14_live_RIVALS, SAFE: v14_live_SAFE, TICK_MS: v14_live_TICK_MS, WIND: v14_live_WIND, ageOf: v14_live_ageOf, agesOf: v14_live_agesOf, apart: v14_live_apart, bordersOf: v14_live_bordersOf, cardDue: v14_live_cardDue, cityPrice: v14_live_cityPrice, costOf: v14_live_costOf, deal: v14_live_deal, driedOf: v14_live_driedOf, dryRank: v14_live_dryRank, gainOf: v14_live_gainOf, gearOf: v14_live_gearOf, goalOf: v14_live_goalOf, goalPercent: v14_live_goalPercent, held: v14_live_held, humpOf: v14_live_humpOf, inkOf: v14_live_inkOf, landOf: v14_live_landOf, landingPrice: v14_live_landingPrice, landings: v14_live_landings, leaderOf: v14_live_leaderOf, liveAllows: v14_live_liveAllows, liveApply: v14_live_liveApply, liveBoard: v14_live_liveBoard, liveBoardOf: v14_live_liveBoardOf, liveMoves: v14_live_liveMoves, liveMovesOf: v14_live_liveMovesOf, liveSetup: v14_live_liveSetup, markDue: v14_live_markDue, markOf: v14_live_markOf, matchOf: v14_live_matchOf, maxOf: v14_live_maxOf, pactIn: v14_live_pactIn, pactOn: v14_live_pactOn, pactWhy: v14_live_pactWhy, peopleOf: v14_live_peopleOf, person: v14_live_person, poolGainOf: v14_live_poolGainOf, rangeOf: v14_live_rangeOf, recallLoss: v14_live_recallLoss, recallable: v14_live_recallable, sealed: v14_live_sealed, setOf: v14_live_setOf, shores: v14_live_shores, tier: v14_live_tier, wetAt: v14_live_wetAt, wetOf: v14_live_wetOf } = $m[13];
-const { TIERS: v13_bot_TIERS, choose: v13_bot_choose, thinking: v13_bot_thinking, value: v13_bot_value } = $m[20];
-const { AGE_AT: v13_live_AGE_AT, ARC: v13_live_ARC, CARDS: v13_live_CARDS, DRIES: v13_live_DRIES, EASE: v13_live_EASE, INKS: v13_live_INKS, LIVE_MAPS: v13_live_LIVE_MAPS, LOW: v13_live_LOW, MARKS: v13_live_MARKS, NONE: v13_live_NONE, PACT: v13_live_PACT, PCTS: v13_live_PCTS, PLACES: v13_live_PLACES, PLACE_RATE: v13_live_PLACE_RATE, RIVALS: v13_live_RIVALS, SAFE: v13_live_SAFE, TICK_MS: v13_live_TICK_MS, WIND: v13_live_WIND, ageOf: v13_live_ageOf, agesOf: v13_live_agesOf, apart: v13_live_apart, bordersOf: v13_live_bordersOf, cardDue: v13_live_cardDue, cityPrice: v13_live_cityPrice, costOf: v13_live_costOf, deal: v13_live_deal, driedOf: v13_live_driedOf, dryRank: v13_live_dryRank, gainOf: v13_live_gainOf, goalOf: v13_live_goalOf, goalPercent: v13_live_goalPercent, held: v13_live_held, inkOf: v13_live_inkOf, landOf: v13_live_landOf, landingPrice: v13_live_landingPrice, landings: v13_live_landings, leaderOf: v13_live_leaderOf, liveAllows: v13_live_liveAllows, liveApply: v13_live_liveApply, liveBoard: v13_live_liveBoard, liveBoardOf: v13_live_liveBoardOf, liveMoves: v13_live_liveMoves, liveMovesOf: v13_live_liveMovesOf, liveSetup: v13_live_liveSetup, markDue: v13_live_markDue, markOf: v13_live_markOf, maxOf: v13_live_maxOf, pactIn: v13_live_pactIn, pactOn: v13_live_pactOn, pactWhy: v13_live_pactWhy, peopleOf: v13_live_peopleOf, person: v13_live_person, rangeOf: v13_live_rangeOf, recallLoss: v13_live_recallLoss, recallable: v13_live_recallable, sealed: v13_live_sealed, shores: v13_live_shores, tier: v13_live_tier, wetAt: v13_live_wetAt, wetOf: v13_live_wetOf } = $m[16];
-const { TIERS: v12_bot_TIERS, choose: v12_bot_choose, thinking: v12_bot_thinking, value: v12_bot_value } = $m[21];
-const { AGE_AT: v12_live_AGE_AT, CARDS: v12_live_CARDS, DRIES: v12_live_DRIES, EASE: v12_live_EASE, INKS: v12_live_INKS, LIVE_MAPS: v12_live_LIVE_MAPS, LOW: v12_live_LOW, MARKS: v12_live_MARKS, NONE: v12_live_NONE, PACT: v12_live_PACT, PCTS: v12_live_PCTS, PLACES: v12_live_PLACES, PLACE_RATE: v12_live_PLACE_RATE, RIVALS: v12_live_RIVALS, SAFE: v12_live_SAFE, TICK_MS: v12_live_TICK_MS, WIND: v12_live_WIND, ageOf: v12_live_ageOf, agesOf: v12_live_agesOf, apart: v12_live_apart, bordersOf: v12_live_bordersOf, cardDue: v12_live_cardDue, cityPrice: v12_live_cityPrice, costOf: v12_live_costOf, deal: v12_live_deal, driedOf: v12_live_driedOf, dryRank: v12_live_dryRank, gainOf: v12_live_gainOf, goalOf: v12_live_goalOf, goalPercent: v12_live_goalPercent, held: v12_live_held, inkOf: v12_live_inkOf, landOf: v12_live_landOf, landingPrice: v12_live_landingPrice, landings: v12_live_landings, liveAllows: v12_live_liveAllows, liveApply: v12_live_liveApply, liveBoard: v12_live_liveBoard, liveBoardOf: v12_live_liveBoardOf, liveMoves: v12_live_liveMoves, liveMovesOf: v12_live_liveMovesOf, liveSetup: v12_live_liveSetup, markDue: v12_live_markDue, markOf: v12_live_markOf, maxOf: v12_live_maxOf, pactIn: v12_live_pactIn, pactOn: v12_live_pactOn, pactWhy: v12_live_pactWhy, peopleOf: v12_live_peopleOf, person: v12_live_person, rangeOf: v12_live_rangeOf, recallLoss: v12_live_recallLoss, recallable: v12_live_recallable, shores: v12_live_shores, tier: v12_live_tier, wetAt: v12_live_wetAt, wetOf: v12_live_wetOf } = $m[18];
+const { TIERS: v13_bot_TIERS, choose: v13_bot_choose, thinking: v13_bot_thinking, value: v13_bot_value } = $m[24];
+const { AGE_AT: v13_live_AGE_AT, ARC: v13_live_ARC, CARDS: v13_live_CARDS, DRIES: v13_live_DRIES, EASE: v13_live_EASE, INKS: v13_live_INKS, LIVE_MAPS: v13_live_LIVE_MAPS, LOW: v13_live_LOW, MARKS: v13_live_MARKS, NONE: v13_live_NONE, PACT: v13_live_PACT, PCTS: v13_live_PCTS, PLACES: v13_live_PLACES, PLACE_RATE: v13_live_PLACE_RATE, RIVALS: v13_live_RIVALS, SAFE: v13_live_SAFE, TICK_MS: v13_live_TICK_MS, WIND: v13_live_WIND, ageOf: v13_live_ageOf, agesOf: v13_live_agesOf, apart: v13_live_apart, bordersOf: v13_live_bordersOf, cardDue: v13_live_cardDue, cityPrice: v13_live_cityPrice, costOf: v13_live_costOf, deal: v13_live_deal, driedOf: v13_live_driedOf, dryRank: v13_live_dryRank, gainOf: v13_live_gainOf, goalOf: v13_live_goalOf, goalPercent: v13_live_goalPercent, held: v13_live_held, inkOf: v13_live_inkOf, landOf: v13_live_landOf, landingPrice: v13_live_landingPrice, landings: v13_live_landings, leaderOf: v13_live_leaderOf, liveAllows: v13_live_liveAllows, liveApply: v13_live_liveApply, liveBoard: v13_live_liveBoard, liveBoardOf: v13_live_liveBoardOf, liveMoves: v13_live_liveMoves, liveMovesOf: v13_live_liveMovesOf, liveSetup: v13_live_liveSetup, markDue: v13_live_markDue, markOf: v13_live_markOf, maxOf: v13_live_maxOf, pactIn: v13_live_pactIn, pactOn: v13_live_pactOn, pactWhy: v13_live_pactWhy, peopleOf: v13_live_peopleOf, person: v13_live_person, rangeOf: v13_live_rangeOf, recallLoss: v13_live_recallLoss, recallable: v13_live_recallable, sealed: v13_live_sealed, shores: v13_live_shores, tier: v13_live_tier, wetAt: v13_live_wetAt, wetOf: v13_live_wetOf } = $m[17];
+const { TIERS: v12_bot_TIERS, choose: v12_bot_choose, thinking: v12_bot_thinking, value: v12_bot_value } = $m[25];
+const { AGE_AT: v12_live_AGE_AT, CARDS: v12_live_CARDS, DRIES: v12_live_DRIES, EASE: v12_live_EASE, INKS: v12_live_INKS, LIVE_MAPS: v12_live_LIVE_MAPS, LOW: v12_live_LOW, MARKS: v12_live_MARKS, NONE: v12_live_NONE, PACT: v12_live_PACT, PCTS: v12_live_PCTS, PLACES: v12_live_PLACES, PLACE_RATE: v12_live_PLACE_RATE, RIVALS: v12_live_RIVALS, SAFE: v12_live_SAFE, TICK_MS: v12_live_TICK_MS, WIND: v12_live_WIND, ageOf: v12_live_ageOf, agesOf: v12_live_agesOf, apart: v12_live_apart, bordersOf: v12_live_bordersOf, cardDue: v12_live_cardDue, cityPrice: v12_live_cityPrice, costOf: v12_live_costOf, deal: v12_live_deal, driedOf: v12_live_driedOf, dryRank: v12_live_dryRank, gainOf: v12_live_gainOf, goalOf: v12_live_goalOf, goalPercent: v12_live_goalPercent, held: v12_live_held, inkOf: v12_live_inkOf, landOf: v12_live_landOf, landingPrice: v12_live_landingPrice, landings: v12_live_landings, liveAllows: v12_live_liveAllows, liveApply: v12_live_liveApply, liveBoard: v12_live_liveBoard, liveBoardOf: v12_live_liveBoardOf, liveMoves: v12_live_liveMoves, liveMovesOf: v12_live_liveMovesOf, liveSetup: v12_live_liveSetup, markDue: v12_live_markDue, markOf: v12_live_markOf, maxOf: v12_live_maxOf, pactIn: v12_live_pactIn, pactOn: v12_live_pactOn, pactWhy: v12_live_pactWhy, peopleOf: v12_live_peopleOf, person: v12_live_person, rangeOf: v12_live_rangeOf, recallLoss: v12_live_recallLoss, recallable: v12_live_recallable, shores: v12_live_shores, tier: v12_live_tier, wetAt: v12_live_wetAt, wetOf: v12_live_wetOf } = $m[21];
 
 const VERSIONS = shelve(v14, v13, v12);
 Object.defineProperty(v14, "frozen", { value: Object.freeze({ bot: Object.freeze({ TIERS: v14_bot_TIERS, choose: v14_bot_choose, thinking: v14_bot_thinking, value: v14_bot_value }), live: Object.freeze({ AGE_AT: v14_live_AGE_AT, ARC: v14_live_ARC, CARDS: v14_live_CARDS, CLIMB: v14_live_CLIMB, CURVE: v14_live_CURVE, DRIES: v14_live_DRIES, EASE: v14_live_EASE, GEARS: v14_live_GEARS, INKS: v14_live_INKS, LIVE_MAPS: v14_live_LIVE_MAPS, LOW: v14_live_LOW, MARKS: v14_live_MARKS, MATCHES: v14_live_MATCHES, NONE: v14_live_NONE, PACT: v14_live_PACT, PCTS: v14_live_PCTS, PLACES: v14_live_PLACES, PLACE_RATE: v14_live_PLACE_RATE, RIVALS: v14_live_RIVALS, SAFE: v14_live_SAFE, TICK_MS: v14_live_TICK_MS, WIND: v14_live_WIND, ageOf: v14_live_ageOf, agesOf: v14_live_agesOf, apart: v14_live_apart, bordersOf: v14_live_bordersOf, cardDue: v14_live_cardDue, cityPrice: v14_live_cityPrice, costOf: v14_live_costOf, deal: v14_live_deal, driedOf: v14_live_driedOf, dryRank: v14_live_dryRank, gainOf: v14_live_gainOf, gearOf: v14_live_gearOf, goalOf: v14_live_goalOf, goalPercent: v14_live_goalPercent, held: v14_live_held, humpOf: v14_live_humpOf, inkOf: v14_live_inkOf, landOf: v14_live_landOf, landingPrice: v14_live_landingPrice, landings: v14_live_landings, leaderOf: v14_live_leaderOf, liveAllows: v14_live_liveAllows, liveApply: v14_live_liveApply, liveBoard: v14_live_liveBoard, liveBoardOf: v14_live_liveBoardOf, liveMoves: v14_live_liveMoves, liveMovesOf: v14_live_liveMovesOf, liveSetup: v14_live_liveSetup, markDue: v14_live_markDue, markOf: v14_live_markOf, matchOf: v14_live_matchOf, maxOf: v14_live_maxOf, pactIn: v14_live_pactIn, pactOn: v14_live_pactOn, pactWhy: v14_live_pactWhy, peopleOf: v14_live_peopleOf, person: v14_live_person, poolGainOf: v14_live_poolGainOf, rangeOf: v14_live_rangeOf, recallLoss: v14_live_recallLoss, recallable: v14_live_recallable, sealed: v14_live_sealed, setOf: v14_live_setOf, shores: v14_live_shores, tier: v14_live_tier, wetAt: v14_live_wetAt, wetOf: v14_live_wetOf }) }) });
@@ -4549,7 +4763,111 @@ Object.defineProperty(v12, "frozen", { value: Object.freeze({ bot: Object.freeze
 
 $x.VERSIONS = VERSIONS;
 return $x; })({});
-$m[24] = (($x) => {
+$m[28] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A hexagon of hexes. Cells are numbered row by row; neighbours are worked out once for each size.
+const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+const made = new Map();
+
+function hexBoard(radius) {
+  if (made.has(radius)) return made.get(radius);
+  const cells = [], at = new Map(), R = radius;
+  for (let q = -R; q <= R; q++) {
+    for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) {
+      at.set(`${q},${r}`, cells.length);
+      cells.push([q, r]);
+    }
+  }
+  const id = (q, r) => at.get(`${q},${r}`);
+  const near = cells.map(([q, r]) => STEPS.map(([a, b]) => id(q + a, r + b)).filter((x) => x !== undefined));
+  const corners = [[R, 0], [0, R], [-R, R], [-R, 0], [0, -R], [R, -R]].map(([q, r]) => id(q, r)); // in order round the edge
+  const board = Object.freeze({ radius, size: cells.length, cells, near, corners });
+  made.set(radius, board);
+  return board;
+}
+
+/** Every cell joined to `start` through cells that pass the test. */
+function joined(near, start, ok) {
+  if (!ok(start)) return [];
+  const seen = new Set([start]), list = [start];
+  for (let i = 0; i < list.length; i++) for (const m of near[list[i]]) if (!seen.has(m) && ok(m)) { seen.add(m); list.push(m); }
+  return list;
+}
+
+$x.hexBoard = hexBoard; $x.joined = joined;
+return $x; })({});
+$m[30] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Made by tools/world.py: our own provinces on a public-domain coast (Natural Earth). Do not edit by hand.
+const COLS = 124, ROWS = 56;
+const LANDS = ["the Northern Shield", "the Great Rivers", "the Middle Seas", "the Southern Cone", "the Western Shores", "the Old Rivers", "the Savanna", "the Steppe", "the Monsoon Coasts", "the Southern Isles"];
+const NAMES = ["Yukon", "Mackenzie", "Hudson", "Labrador", "Ice Cap", "Cascades", "Prairies", "Lakelands", "Gulf Plain", "Sonora", "Anahuac", "Isthmus", "Antilles", "Orinoco", "Amazonia", "Andes", "Sertao", "Pampas", "Patagonia", "Fjords", "Albion", "Iberia", "Rhine", "Danube", "Vistula", "Volga", "Maghreb", "Nile", "Anatolia", "Hejaz", "Zagros", "Sahel", "Congo", "Rift", "Zambezi", "Karoo", "Spice Isle", "Ob", "Turan", "Altai", "Taymyr", "Lena", "Amur", "Kolyma", "Indus", "Deccan", "High Plateau", "Mekong", "Yellow River", "Yangtze", "Sunrise Isles", "Sunda", "Borneo", "Papua", "Red Centre", "Murray", "Long Cloud"];
+const MARKS = [1746, 2642, 3612, 5357, 2034, 3272, 4891, 320, 3337, 5298];
+const REGION = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9];
+const CROSSINGS = [[0, 43], [4, 3], [4, 20], [12, 13], [16, 31], [20, 22], [20, 19], [27, 23], [36, 34], [36, 33], [47, 51], [51, 52], [52, 53], [51, 54], [53, 55], [55, 56], [50, 42], [50, 49], [4, 2], [18, 35]];
+// One line a row. A number before a sign repeats it. A dot is sea; ~ marks a sign that is itself a number.
+const CELLS = [
+  "27.5C3.17E42.o29",
+  "23.8C6.15E38.7o9.2r16",
+  "16.B7.C.2C.C9.13E37.8o10.r16",
+  "15.7B.4C.3CD7.12E35.l11o5p4.r16",
+  "16.B.5B3.C.3C3D6.11E31.5l11o10p3r13",
+  "2.8A3.4B2.4B.B2C2.2C4D5.10E15.4T12.6l11o9p7r2.3r5",
+  "2.12A7B.B.B6C.4D5.8E15.6TY2Z3.Z10l5ow5o10p14r2",
+  ".12A11B6C3.4D3.6E17.6TY7Z10l5ow5o9p17r",
+  "2.12A10B7C.5D4.4E18.3T.T2YZ.5Z11l5ow4o10p13r3",
+  "2.11A10B4C4.D2.2D5.3E16.5T.4Y7Z11l5ow3o11p12r4",
+  "2.12A9B3C6.3D7.2E17.4T.4Y7Z11l2n4ow2o12p4r.4r6",
+  "3.2A6.2A9B4C5.6D19.3U.4T2.4Y7Z9l5n3ow2o11p2.r2.2r9",
+  "4.A7.2A8B6C4.6D18.4U3.2T.4Y8Z8l7n2owo7p3q6.2r9",
+  "13.7FB2G7C.7D17.4U2.2W2.5Y8Z7l9nowo3p5q7.2r10",
+  "14.7F4G6C9D15.4U.4WX5Y8Z2m5l11nw11q5.r10",
+  "14.7F4G5CH7D17.2U2.5W3X3Y7Z6ml11nw12q16",
+  "16.5F6G2C4H4D21.6W6X7Z8m9n4w9q17",
+  "16.5F7G5H5D20.V4W6X.5Z.9m8n5w8q18",
+  "16.5F7G6HD21.V.2VW.W.5X3.2cZ.10m7n6w6q19",
+  "15.6F5GI6H22.4V2.W.X.3X.2c.2ce2.e7m2n5u7w4q2.2y17",
+  "16.4F2J4G3I4H23.3V7.X.7ce.2e5m2s7u7w2.q.4y16",
+  "16.3F5J5I3H24.V.V3a6.6c6e2m4s6u8w2.q.4y16",
+  "18.6J6I2H24.2V5a8.3c7e5s7u5w2x4.4y16",
+  "18.6J6I25.V8a.6bc3d5e6s7u3w4x4.3y17",
+  "20.5JI4.3M22.V8a8b4d4e7s6uvw6x23",
+  "21.2J2K4.4M20.2V7a2f6b.5d2.2e6st4u4v5x24",
+  "22.J4K3.4M19.2V6a4f6b.7d3.3s4t2u5v3x25",
+  "22.4K.2L.4M19.V5a6f6b.7d4.5t2.5v29",
+  "23.4K3L2.2M19.V4a8f6b.5d6.3t4.5v28",
+  "23.3K.4L21.V3a10f5b4d9.2t6.4v28",
+  "28.4L2.N18.3a10f3b5h11.t8.2v28",
+  "28.4L6N16.a10f3g8h9.t6.z31",
+  "32.8N15.4f.4f5g7h16.3z2.3~024",
+  "31.7N3O21.f5g6h17.4z.4~024",
+  "31.P5N5O20.7g5h18.3z.5~05.2~116",
+  "31.2P3N5O4Q17.7g3h20.3z.4~04.5~115",
+  "31.4P7O5Q16.6gi2h21.3z2.~06.5~114",
+  "31.4P6O5Q17.4g3i2h33.5~114",
+  "32.4P5O5Q17.3g6ih51",
+  "32.4P5O4Q17.2g8i.3k26.3~22.~316",
+  "34.2P5O4Q18.g8i.4k24.6~22~315",
+  "34.2P4RO4Q18.j6i2.5k22.7~24~314",
+  "35.P5R3Q20.2j5i2.4k21.9~24~313",
+  "34.8R21.5j2i4.k22.9~25~313",
+  "34.8R22.6j28.8~26~312",
+  "34.7R23.5j29.7~26~313",
+  "34.7R24.3j30.3~24.6~313",
+  "33.S5R67.4~37.2~45",
+  "33.3S2R78.4~44",
+  "33.3S80.4~44",
+  "34.3S79.4~44",
+  "32.3S81.3~45",
+  "33.3S88",
+  "33.2S89",
+  "33.2S89",
+  "124",
+];
+
+$x.COLS = COLS; $x.ROWS = ROWS; $x.LANDS = LANDS; $x.NAMES = NAMES; $x.MARKS = MARKS; $x.REGION = REGION; $x.CROSSINGS = CROSSINGS; $x.CELLS = CELLS;
+return $x; })({});
+$m[29] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rhapsody of Realms in real time: the genre as it is played in a browser. Many nations, one pool of strength each,
 // borders that creep, and a share of your strength sent with every attack. Time passes in ticks of half a second,
@@ -4561,7 +4879,7 @@ $m[24] = (($x) => {
 // age, and a tally of land at the clock (Sprint 9:00, Standard 18:00, Long page 27:00). "The Ink Dries" is the short plain game:
 // wells only, no inks or marks; a capital whose cut-off land fades, and a page that dries from its edges inward until someone holds
 // most of what is still wet. Encircled land soaks through ring by ring in all of them.
-const { CELLS, COLS, ROWS } = $m[14];
+const { CELLS, COLS, ROWS } = $m[30];
 
 const NONE = -1, PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], TICK_MS = 500;
 const LIVE_MAPS = ["world", "continents", "islands"];
@@ -5323,15 +5641,15 @@ function ownApply(before, b, m, dice) {
 
 $x.NONE = NONE; $x.PCTS = PCTS; $x.TICK_MS = TICK_MS; $x.LIVE_MAPS = LIVE_MAPS; $x.AGE_AT = AGE_AT; $x.EASE = EASE; $x.LOW = LOW; $x.SAFE = SAFE; $x.WIND = WIND; $x.agesOf = agesOf; $x.matchOf = matchOf; $x.gearOf = gearOf; $x.ARC = ARC; $x.CURVE = CURVE; $x.INTEREST = INTEREST; $x.MATCHES = MATCHES; $x.GEARS = GEARS; $x.CLIMB = CLIMB; $x.DRIES = DRIES; $x.RIVALS = RIVALS; $x.PACT = PACT; $x.person = person; $x.peopleOf = peopleOf; $x.pactIn = pactIn; $x.pactOn = pactOn; $x.pactWhy = pactWhy; $x.INKS = INKS; $x.PLACES = PLACES; $x.PLACE_RATE = PLACE_RATE; $x.MARKS = MARKS; $x.CARDS = CARDS; $x.inkOf = inkOf; $x.markOf = markOf; $x.held = held; $x.ageOf = ageOf; $x.apart = apart; $x.liveBoard = liveBoard; $x.dryRank = dryRank; $x.driedOf = driedOf; $x.wetOf = wetOf; $x.wetAt = wetAt; $x.landOf = landOf; $x.maxOf = maxOf; $x.humpOf = humpOf; $x.poolGainOf = poolGainOf; $x.gainOf = gainOf; $x.costOf = costOf; $x.goalPercent = goalPercent; $x.sealed = sealed; $x.goalOf = goalOf; $x.bordersOf = bordersOf; $x.recallLoss = recallLoss; $x.recallable = recallable; $x.tier = tier; $x.leaderOf = leaderOf; $x.rangeOf = rangeOf; $x.shores = shores; $x.landings = landings; $x.landingPrice = landingPrice; $x.liveBoardOf = liveBoardOf; $x.setOf = setOf; $x.liveSetup = liveSetup; $x.deal = deal; $x.liveMoves = liveMoves; $x.liveMovesOf = liveMovesOf; $x.cityPrice = cityPrice; $x.markDue = markDue; $x.cardDue = cardDue; $x.liveAllows = liveAllows; $x.liveApply = liveApply;
 return $x; })({});
-$m[23] = (($x) => {
+$m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rhapsody of Realms (working name). Each seat has one pool of strength. On your turn land cut off from
 // your home falls, your pool grows, and you pour part of it over a border, or wait.
 // That is the turn duel, played under Custom with the clock on turns. Traditional ("classic", the plain game) and Capo ("ours": The Ink
 // Dries, or the Ages on a Sprint, Standard or Long page clock, by the option `match`) are the real-time games in live.js.
-const { hexBoard, joined } = $m[7];
+const { hexBoard, joined } = $m[28];
 const { canon, chance, seedState } = $m[8];
-const { LIVE_MAPS, MATCHES, PLACE_RATE, liveAllows, liveApply, liveBoardOf, liveMoves, liveSetup } = $m[24];
+const { LIVE_MAPS, MATCHES, PLACE_RATE, liveAllows, liveApply, liveBoardOf, liveMoves, liveSetup } = $m[29];
 
 const roller = (text) => chance(seedState(text));
 const liveBoardFor = (p) => liveBoardOf(p, roller);
@@ -5509,10 +5827,10 @@ const inch = {
 
 $x.liveBoardFor = liveBoardFor; $x.NONE = NONE; $x.SWITCHES = SWITCHES; $x.LIVE_SWITCHES = LIVE_SWITCHES; $x.sharesOf = sharesOf; $x.boardOf = boardOf; $x.cellsOf = cellsOf; $x.goalOf = goalOf; $x.growth = growth; $x.poolLimit = poolLimit; $x.density = density; $x.inch = inch;
 return $x; })({});
-$m[25] = (($x) => {
+$m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Bots for Rhapsody of Realms. They see only what a player sees and choose from the legal moves.
-const { NONE, cellsOf, inch } = $m[23];
+const { NONE, cellsOf, inch } = $m[27];
 
 const TIERS = ["random", "easy", "normal"];
 const FUTURES = 24, DEPTH = 6; // how many possible futures normal looks at, and how many moves deep
@@ -5572,7 +5890,7 @@ function choose(p, dice, tier) {
 
 $x.TIERS = TIERS; $x.value = value; $x.thinking = thinking; $x.choose = choose;
 return $x; })({});
-$m[27] = (($x) => {
+$m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Go back to a round, in a table game against bots (plan phase 2: restore points for table games).
 // A match is a seed and a list of moves, so any earlier point is rebuilt exactly by playing the first n moves again:
@@ -5794,7 +6112,7 @@ function restoreView(x) {
 
 $x.MOST = MOST; $x.treeFor = treeFor; $x.rebuild = rebuild; $x.pointsOf = pointsOf; $x.offered = offered; $x.costOf = costOf; $x.goBack = goBack; $x.switchTo = switchTo; $x.branchName = branchName; $x.rename = rename; $x.pin = pin; $x.rows = rows; $x.packTree = packTree; $x.readTree = readTree; $x.adopt = adopt; $x.saveWith = saveWith; $x.openSave = openSave; $x.restoreView = restoreView;
 return $x; })({});
-$m[29] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One camera for every look. Board point (x, y) in board pixels, height Z in screen pixels.
 // The *To methods write into fields and make no objects, so picking makes no garbage.
@@ -5863,7 +6181,7 @@ function pick(cam, m, sx, sy, top, unit, most) {
 
 $x.Camera = Camera; $x.pick = pick;
 return $x; })({});
-$m[30] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns a list of hexes into what the painter needs: a picture of cell numbers and a picture of heights.
 const ROOT3 = Math.sqrt(3);
@@ -5915,7 +6233,7 @@ function hexPicture(cells, rough, sea = [], size = 44) {
 
 $x.noise = noise; $x.hexPicture = hexPicture;
 return $x; })({});
-$m[32] = (($x) => {
+$m[38] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // p76: one hover and selection language for the boards in the desktop app (docs/plans/unified-ui.md 11.3). A mark is drawn in
 // the style's two fixed inks together, a dark line inside a pale one, so it reads on any land and any seat colour; the chosen
@@ -5944,13 +6262,13 @@ const ringRound = (ctx, pts, heavy = false) => ring(ctx, () => { ctx.beginPath()
 
 $x.MARK_DARK = MARK_DARK; $x.MARK_PALE = MARK_PALE; $x.GHOST = GHOST; $x.ringWidths = ringWidths; $x.ring = ring; $x.ringAt = ringAt; $x.ringRound = ringRound;
 return $x; })({});
-$m[31] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The mesh layer: real shapes standing on the ground, shared by every game. Each model is sent to the graphics card once and
 // drawn many times (instanced), lit by the same lamp as the ground, hidden by raised cells through the depth the ground writes,
 // and casting soft shadows by way of one height picture seen from the lamp, redrawn only when a piece moves.
 // A style is data (style.js): its palette, finishes and lamp go in as numbers; no code here knows one style from another.
-const { GHOST } = $m[32];
+const { GHOST } = $m[38];
 const HEAD = `#version 300 es
 precision highp float;
 uniform vec2 uView,uMid,uC,uYaw,uTilt; uniform vec3 uSun; uniform vec4 uWin; uniform float uS,uQ,uK,uLift,uTall,uOut;
@@ -6160,7 +6478,7 @@ class Meshes {
 
 $x.HEAD = HEAD; $x.SHADE = SHADE; $x.withParts = withParts; $x.program = program; $x.DEPTH = DEPTH; $x.aim = aim; $x.Meshes = Meshes;
 return $x; })({});
-$m[34] = (($x) => {
+$m[40] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The geometry kit: models made in code, our own work. A shape is a flat list of corners, three to a triangle,
 // ten numbers a corner: place (x, y, z with z up), which way it faces, colour (a slot in the style's palette, a shade about 128, and a spare), and finish
@@ -6267,7 +6585,7 @@ function bake(v) {
 
 $x.ears = ears; $x.sides = sides; $x.lathe = lathe; $x.prism = prism; $x.box = box; $x.move = move; $x.bake = bake;
 return $x; })({});
-$m[35] = (($x) => {
+$m[41] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Styles, as data. A style is a palette, a set of finishes, a lamp, a surface, a table to lie on and a named set of models:
 // nothing in the grounds, the mesh layer or the recipes knows one style from another, so a new style is a new entry here
@@ -6477,13 +6795,13 @@ function seatsOf(chosen, style) { const s = styleOf(style), set = SEATS[seatSet(
 
 $x.SLOT = SLOT; $x.STYLES = STYLES; $x.STYLE_KEY = STYLE_KEY; $x.styleOf = styleOf; $x.groundOf = groundOf; $x.stylesFor = stylesFor; $x.wear = wear; $x.clothOver = clothOver; $x.withPieces = withPieces; $x.SEATS = SEATS; $x.SEATS_KEY = SEATS_KEY; $x.LANDS = LANDS; $x.washed = washed; $x.darkBoard = darkBoard; $x.seatSet = seatSet; $x.seatsOf = seatsOf;
 return $x; })({});
-$m[33] = (($x) => {
+$m[39] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The recipes: every model the boards stand on the table, made in code with the kit (our own work, in the manner of painted
 // war-game miniatures: metal bases, matte paint, the owner's colour as enamel). One cell's radius is 1; z is up; +y is toward the player.
 // A recipe paints with the style's palette slots, so another style recolours all of them at once.
-const { bake, box, lathe, move, prism, sides } = $m[34];
-const { SLOT } = $m[35];
+const { bake, box, lathe, move, prism, sides } = $m[40];
+const { SLOT } = $m[41];
 
 const c = (slot, shade = 128) => [SLOT[slot], shade, 0], TAU = Math.PI * 2, UP = Math.PI / 2;
 const ring = (n, r, f) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; f(Math.cos(a) * r, Math.sin(a) * r, a, i); } };
@@ -6682,7 +7000,7 @@ function models(kit = {}, fine = false) {
 
 $x.unpack = unpack; $x.models = models;
 return $x; })({});
-$m[37] = (($x) => {
+$m[43] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by tools/models.mjs from tools/figures.json; do not edit by hand. The sculpted models on the shelf (site/models/), each
 // fetched only when a board in 3D shows it, with its licence and the credit line the credits panel shows players.
@@ -6707,13 +7025,13 @@ const SHELF = {
 
 $x.SHELF = SHELF;
 return $x; })({});
-$m[36] = (($x) => {
+$m[42] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Sculpted pieces in place of the recipes made in code, where they are better: which model stands for a piece in each era and
 // region, and fetching each one only when a board in 3D first shows it. Looks only: no rule ever reads a model. The recipes stay
 // as the fallback (Flat, a page with no shelf, a style that keeps to its own set, a model not yet arrived) and nothing waits on one.
-const { SHELF } = $m[37];
-const { unpack } = $m[33];
+const { SHELF } = $m[43];
+const { unpack } = $m[39];
 
 /** Which shelf model takes a recipe's place, by era. A name missing here, or from the shelf, keeps its recipe. */
 const ERAS = {
@@ -6771,7 +7089,7 @@ function figures(era, fetch, got) {
 
 $x.ERAS = ERAS; $x.REGIONS = REGIONS; $x.SORT = SORT; $x.eraOf = eraOf; $x.figures = figures;
 return $x; })({});
-$m[39] = (($x) => {
+$m[45] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // p126: the table a 3D board lies on, looks only: a felt top the size of the board and a wooden edge round it, made in code (no
 // picture). Pure: the table's size from a board's bounds and the felt's two tones from its cloth, so they are tested alone
@@ -6823,13 +7141,13 @@ function feltOf(baize) {
 
 $x.boundsOf = boundsOf; $x.tableOf = tableOf; $x.feltOf = feltOf;
 return $x; })({});
-$m[38] = (($x) => {
+$m[44] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The painter: WebGL2 by hand. One full-screen triangle; the shader undoes the camera and walks down to the first cell top.
 // It writes the depth of what it found, so that the mesh layer's real shapes are hidden by raised cells, and it takes their shadows.
-const { DEPTH, SHADE, withParts } = $m[31];
-const { noise } = $m[30];
-const { feltOf } = $m[39];
+const { DEPTH, SHADE, withParts } = $m[37];
+const { noise } = $m[36];
+const { feltOf } = $m[45];
 const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
@@ -7260,7 +7578,7 @@ class Painter {
 
 $x.joinSea = joinSea; $x.shoreField = shoreField; $x.edgeField = edgeField; $x.Painter = Painter;
 return $x; })({});
-$m[40] = (($x) => {
+$m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Boards at rest while the game is hidden (docs/plans/unified-ui.md 9.2, risk R3): on the desktop app's stage a game hidden in
 // the launcher's menus is told so (site/stagelink.js), and nothing on the page that draws the board asks for a frame until it
@@ -7282,13 +7600,13 @@ function whenAwake(fn) { if (hushed) owed.add(fn); else fn(); }
 
 $x.hushBoards = hushBoards; $x.boardsHushed = boardsHushed; $x.whenAwake = whenAwake;
 return $x; })({});
-$m[41] = (($x) => {
+$m[47] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Reading a board at a glance: the goods' own symbols and their key, pips under a number, a port's rate on a plate by its flag,
 // a seat's routes as links between hexes, and flags on what can still act. Our own simple shapes, drawn in code.
 // Looks only: no rule ever reads them.
-const { bake, box } = $m[34];
-const { SLOT } = $m[35];
+const { bake, box } = $m[40];
+const { SLOT } = $m[41];
 
 const TAU = Math.PI * 2, INK = "#1a1411", PALE = "#fdf6e4";
 const oval = (c, x, y, rx, ry, a = 0) => { c.moveTo(x + rx * Math.cos(a), y + rx * Math.sin(a)); c.ellipse(x, y, rx, ry, a, 0, TAU); c.closePath(); };
@@ -7460,7 +7778,7 @@ function legend(items, title = "Goods") {
 
 $x.GLYPHS = GLYPHS; $x.GOODS = GOODS; $x.glyph = glyph; $x.stamp = stamp; $x.pips = pips; $x.portPlate = portPlate; $x.flag = flag; $x.linkModels = linkModels; $x.linkEnds = linkEnds; $x.stageLinks = stageLinks; $x.drawLinks = drawLinks; $x.legend = legend;
 return $x; })({});
-$m[42] = (($x) => {
+$m[48] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Names on the map and number plates that keep out of each other's way. A plate that would cover another is moved to the
 // nearest free place and tied back to its piece by a thin line; a name that has no room, or no room in its province, is left out.
@@ -7552,7 +7870,7 @@ function drawNames(ctx, cam, m, show, unit, places, taken, hover, plates, tall, 
 
 $x.spread = spread; $x.tie = tie; $x.reach = reach; $x.nameFont = nameFont; $x.word = word; $x.drawNames = drawNames;
 return $x; })({});
-$m[43] = (($x) => {
+$m[49] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Render quality: Flat, Standard (the board as it always was) and High (the desktop app's finer board).
 // Looks only: no rule, seed or saved game ever reads it. A page says where it runs (bridge.info().kind) and what the
@@ -7608,7 +7926,7 @@ function stepDown(level, frames, budget = 18.5) {
 
 $x.TIERS = TIERS; $x.TIER_KEY = TIER_KEY; $x.HIGH_SLOW = HIGH_SLOW; $x.tiersFor = tiersFor; $x.chooseTier = chooseTier; $x.LEVELS = LEVELS; $x.TOP = TOP; $x.stepDown = stepDown;
 return $x; })({});
-$m[44] = (($x) => {
+$m[50] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // World fill (p59): a map much wider than its room opens as tall as the room, on your own land, and pans. The sums are here, so
 // Node can test them; src/map/board.js and site/table.js use them.
@@ -7695,7 +8013,7 @@ function drawnShare(poly, room, w, h) {
 
 $x.DISC = DISC; $x.HOUSE = HOUSE; $x.deskSizes = deskSizes; $x.tileFrame = tileFrame; $x.fillZoom = fillZoom; $x.holdSpan = holdSpan; $x.canMove = canMove; $x.edgeSpot = edgeSpot; $x.miniSize = miniSize; $x.clippedArea = clippedArea; $x.drawnShare = drawnShare;
 return $x; })({});
-$m[45] = (($x) => {
+$m[51] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // p122: models that move for a moment, looks only: a ship over a sea crossing or a landing, and dice tumbling onto the table on the
 // faces the rules threw. Pure: the poses at a moment and which moves go by sea, so they are tested alone (test/shipsdice.test.mjs).
@@ -7779,33 +8097,33 @@ function landingsOf(was, now, near) {
 
 $x.sailPose = sailPose; $x.tossPose = tossPose; $x.crossingOf = crossingOf; $x.crossingPath = crossingPath; $x.landingsOf = landingsOf;
 return $x; })({});
-$m[28] = (($x) => {
+$m[34] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A hex board on a page: the painted surface, standing pieces and emblems, picking, looks and animation.
 // It never changes a game. It is told what to show and says which cell was pointed at.
-const { Camera, pick } = $m[29];
-const { hexPicture } = $m[30];
-const { Meshes } = $m[31];
-const { models, unpack } = $m[33];
+const { Camera, pick } = $m[35];
+const { hexPicture } = $m[36];
+const { Meshes } = $m[37];
+const { models, unpack } = $m[39];
 // figures hook
-const { figures } = $m[36];
-const { Painter } = $m[38];
-const { boardsHushed, whenAwake } = $m[40];
-const { STYLES, styleOf, wear } = $m[35];
+const { figures } = $m[42];
+const { Painter } = $m[44];
+const { boardsHushed, whenAwake } = $m[46];
+const { STYLES, styleOf, wear } = $m[41];
 // reading hook (p10-reading): the goods, pips, ports, links and flags; names and plates that keep clear of each other
-const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[41];
-const { drawNames, spread, tie } = $m[42];
+const { drawLinks, flag, linkModels, pips, portPlate, stageLinks, stamp } = $m[47];
+const { drawNames, spread, tie } = $m[48];
 // tier hook: High, the desktop app's finer board (src/map/tier.js)
-const { LEVELS, TOP, stepDown } = $m[43];
+const { LEVELS, TOP, stepDown } = $m[49];
 // world fill (p59): a wide map opens as tall as its room and pans, kept on the map
-const { canMove, fillZoom, holdSpan } = $m[44];
+const { canMove, fillZoom, holdSpan } = $m[50];
 // p76: the desktop board pass: one hover and selection language, preview pieces, number discs clear of buildings
-const { GHOST, ringAt, ringRound } = $m[32];
+const { GHOST, ringAt, ringRound } = $m[38];
 // p122: a ship over a crossing and dice tumbling onto the table, for a moment (looks only)
-const { sailPose, tossPose } = $m[45];
-const { DISC, HOUSE, deskSizes } = $m[44];
+const { sailPose, tossPose } = $m[51];
+const { DISC, HOUSE, deskSizes } = $m[50];
 // p126: the table under the board, felt and a wooden edge, sized from the board (looks only)
-const { boundsOf, tableOf } = $m[39];
+const { boundsOf, tableOf } = $m[45];
 
 const DEG = Math.PI / 180;
 const LOOKS = {
@@ -7880,7 +8198,7 @@ function seatPattern(ctx, seat, rgb) {
 const tower = (c) => { c.beginPath(); [[-0.3, 0], [-0.22, -0.62], [-0.31, -0.7], [-0.31, -1.04], [-0.17, -1.04], [-0.17, -0.92], [-0.07, -0.92], [-0.07, -1.04], [0.07, -1.04], [0.07, -0.92], [0.17, -0.92], [0.17, -1.04], [0.31, -1.04], [0.31, -0.7], [0.22, -0.62], [0.3, 0]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
 
 // stage hook (unified-ui.md 9.2, risk R3): while the game is hidden in the launcher's menus no board draws a frame (src/map/hush.js)
-$x.hushBoards = $m[40].hushBoards;
+$x.hushBoards = $m[46].hushBoards;
 
 /** Can this device draw the moving board at all? */
 function canDraw() {
@@ -8679,7 +8997,7 @@ function createBoard(host, { cells, rough = [], sea = [], seats, ground, look = 
 
 $x.LOOKS = LOOKS; $x.EMBLEMS = EMBLEMS; $x.emblem = emblem; $x.seatPattern = seatPattern; $x.canDraw = canDraw; $x.canHigh = canHigh; $x.createBoard = createBoard;
 return $x; })({});
-$m[47] = (($x) => {
+$m[53] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -8688,7 +9006,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "36cfe14e";
+const BUILD = "8a083e2c";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -8761,7 +9079,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.MARK_EARLY = MARK_EARLY; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.PUBLIC_TEST_SKINS = PUBLIC_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[49] = (($x) => {
+$m[55] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A game's page on the launcher's stage (ruling 166.5; docs/plans/unified-ui.md, B1): its side of the messages. The launcher's
 // side is site/stage.js. A page joins only when the desktop app's launcher (overture://app/site/home.html) is its parent and
@@ -8842,13 +9160,13 @@ function joinStage() {
 
 $x.staged = staged; $x.onTheStage = onTheStage; $x.stageHidden = stageHidden; $x.onStage = onStage; $x.MENUS_CLOCK_KEY = MENUS_CLOCK_KEY; $x.MENUS_CLOCK = MENUS_CLOCK; $x.menusClock = menusClock; $x.setMenusClock = setMenusClock; $x.menusHold = menusHold; $x.tellStage = tellStage; $x.joinStage = joinStage;
 return $x; })({});
-$m[48] = (($x) => {
+$m[54] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // The one frame it stands aside for is the desktop app's own stage: an app page framed by the app's launcher, which is the top
 // page (site/stagelink.js, ruling 166.6). The shell keeps everything else out (desktop/frames.js); on the website the protocol is
 // https, so nothing changes there.
-const { joinStage, staged } = $m[49];
+const { joinStage, staged } = $m[55];
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
 try { const t = localStorage.getItem("capo-tent-theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch { /* no page, or storage is off: the system's choice stands */ }
 
@@ -8867,7 +9185,7 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[51] = (($x) => {
+$m[57] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Written by tools/early.mjs from release/standing.json: do not edit by hand. The pages under their bar, or with no score
 // yet (the slip rule), by surface, as page keys. Scores: beta-1, with beta-3's desktop Capo and launcher (2026-12-06).
@@ -8876,13 +9194,13 @@ const EARLY = { desktop: ["game", "home", "glass", "inch", "banners", "fable"], 
 
 $x.EARLY = EARLY;
 return $x; })({});
-$m[50] = (($x) => {
+$m[56] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Marked early" (the slip rule, RELEASING.md): a small badge and one plain line on a page under its bar. Which pages are
 // early is in site/early.js (written by tools/early.mjs from release/standing.json). Nothing is shown until MARK_EARLY in
 // site/config.js is on: off in the repository, on in the release's copy (tools/release.mjs).
-const { MARK_EARLY } = $m[47];
-const { EARLY } = $m[51];
+const { MARK_EARLY } = $m[53];
+const { EARLY } = $m[57];
 
 /** The one plain line the mark reads as. */
 const EARLY_LINE = "Early: still being polished";
@@ -8939,11 +9257,11 @@ function markPage(doc, key = pageKey(), surface = surfaceOf(), on = MARK_EARLY, 
 
 $x.EARLY_LINE = EARLY_LINE; $x.isEarly = isEarly; $x.surfaceOf = surfaceOf; $x.pageKey = pageKey; $x.earlyMark = earlyMark; $x.markCards = markCards; $x.markPage = markPage;
 return $x; })({});
-$m[46] = (($x) => {
+$m[52] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-const { BUILD, SOURCE_URL, VERSION } = $m[47];
-const { guard } = $m[48];
-const { markPage } = $m[50];
+const { BUILD, SOURCE_URL, VERSION } = $m[53];
+const { guard } = $m[54];
+const { markPage } = $m[56];
 
 /** Every page shows its version and where its source can be read. */
 function footer() {
@@ -8961,7 +9279,7 @@ function footer() {
 
 $x.footer = footer;
 return $x; })({});
-$m[54] = (($x) => {
+$m[60] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -8970,7 +9288,7 @@ $m[54] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, update tells of a newer version and installs it, packs gets asset packs, and prefs keeps the launcher's look. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[47];
+const { VERSION } = $m[53];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -9076,7 +9394,7 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.storySaveWords = storySaveWords; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[55] = (($x) => {
+$m[61] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Game skins: the words a table game shows and the look it wears, never its rules. A skin changes no rule, rule key, save,
 // link, replay, match record or hash: it only renames what is shown, and may name a style pack (src/map/style.js) to wear.
@@ -9087,7 +9405,7 @@ $m[55] = (($x) => {
 // A player may make a skin of their own: a skin file (format overture-skin, version 1), data only, read by readSkin below. Custom
 // skins are test skins too, and are kept in localStorage capo-skins-custom (the app also keeps each as a save of kind "skin").
 // Nothing here touches the page except those kept choices, so it is tested in Node.
-const { STYLES, STYLE_KEY } = $m[35];
+const { STYLES, STYLE_KEY } = $m[41];
 
 /** Each game's words, ours (lower case) to the inspiration's (the family's, for the stacking game and Floral Harmony). A one-word singular also matches its simple plural, and a word given as
  *  itself keeps a phrase as it is (so "as well" is never a feature). Longer phrases are matched first. */
@@ -9410,15 +9728,15 @@ const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.p
 
 $x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.aOrAn = aOrAn; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
-$m[53] = (($x) => {
+$m[59] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[54];
+const { bridge } = $m[60];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
-const { setTestSkins, skinSay, term: skinTerm } = $m[55];
-const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[47];
+const { setTestSkins, skinSay, term: skinTerm } = $m[61];
+const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[53];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -9514,13 +9832,13 @@ const known = () => (asked ??= wordingReady());
 
 $x.wordsFor = wordsFor; $x.touchOf = touchOf; $x.wording = wording; $x.wordingReady = wordingReady; $x.testFlag = testFlag; $x.testSeen = testSeen; $x.setTestFlag = setTestFlag; $x.useGame = useGame; $x.skinned = skinned; $x.term = term; $x.swap = swap; $x.sayIn = sayIn; $x.say = say; $x.pick = pick; $x.known = known;
 return $x; })({});
-$m[52] = (($x) => {
+$m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Games played by pasting a link. The whole game is in the part after #, which browsers do not send to the host.
 // With a password the game is locked (AES-GCM, the key made from the password by PBKDF2) before it goes in the link.
 const { Refusal } = $m[8];
-const { SITE_URL } = $m[47];
-const { say } = $m[53];
+const { SITE_URL } = $m[53];
+const { say } = $m[59];
 
 const ID = 6, SALT = 16, IV = 12, ROUNDS = 250000, PLACE = "capo-link-";
 const broken = () => new Refusal("link", "that link is broken or not complete");
@@ -9580,7 +9898,7 @@ const linkGames = {
 
 $x.canLock = canLock; $x.newId = newId; $x.makeLink = makeLink; $x.readLink = readLink; $x.linkGames = linkGames;
 return $x; })({});
-$m[56] = (($x) => {
+$m[62] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The play record: one line for each game finished on this computer, kept here and never sent anywhere (phase 5,
 // "play and review"). A line is { game, ruleSet, seats, result, moves, minutes, version, date, id, lesson? }: which of the
@@ -9589,7 +9907,7 @@ $m[56] = (($x) => {
 // counts once. No names, no machine details, nothing the player typed.
 // The app keeps it through the bridge (prefs "plays", written whole or not at all: desktop/prefs.js); the website keeps it
 // in this browser's storage. The hooks: each table game's end (site/table.js finish) and Capo's endings (site/game.js).
-const { VERSION } = $m[47];
+const { VERSION } = $m[53];
 
 /** The nine games, in Home's order, by their page keys. Capo's page key is "game". */
 const NINE = [["banners", "Concerto of Conquest"], ["fable", "Shanty of the Shores"], ["glass", "Pastorale of Plenty"], ["inch", "Rhapsody of Realms"], ["game", "Capo, the story game"],
@@ -9700,12 +10018,12 @@ function finishedOf(plays) {
 
 $x.NINE = NINE; $x.RESULTS = RESULTS; $x.FORMAT = FORMAT; $x.STORE_KEY = STORE_KEY; $x.MOST = MOST; $x.VERSION_RE = VERSION_RE; $x.VERSIONS = VERSIONS; $x.dayOf = dayOf; $x.shortId = shortId; $x.minutesOf = minutesOf; $x.checkPlay = checkPlay; $x.recordOf = recordOf; $x.addPlay = addPlay; $x.readPlays = readPlays; $x.recordPlay = recordPlay; $x.tableEnd = tableEnd; $x.capoEnd = capoEnd; $x.finishedOf = finishedOf;
 return $x; })({});
-$m[57] = (($x) => {
+$m[63] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The app's own saves, listed where a page opens a saved file. In the desktop app (the bridge can list saves) a page's
 // "open" first shows that kind's saves, newest first, each with Open and Remove, and "Open a file from elsewhere", which
 // is the file picker as before. On the website the bridge cannot list, so "open" is the file picker at once, as before.
-const { bridge } = $m[54];
+const { bridge } = $m[60];
 
 const known = new WeakMap(); // bridge -> true, false, or the promise of the answer
 
@@ -9872,13 +10190,13 @@ async function openHanded(o) {
 
 $x.listable = listable; $x.sizeWords = sizeWords; $x.whenWords = whenWords; $x.savesList = savesList; $x.pickSave = pickSave; $x.CONTINUE = CONTINUE; $x.continueHanded = continueHanded; $x.SAVE_ID = SAVE_ID; $x.ways = ways; $x.wayIn = wayIn; $x.handed = handed; $x.openHanded = openHanded;
 return $x; })({});
-$m[58] = (($x) => {
+$m[64] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The coach: a guided first game. A game gives a fixed seed, a short preset and a few steps. Each step points at a place
 // on the board or a control, says one plain sentence, and goes on when the player does the thing (or presses Next, for a step
 // that only tells). It can be ended at any time; once finished or ended it is not offered again, and the menu teaches again.
 // skins hook: every line the coach shows or speaks is said in the current skin's words for the page's game (site/words.js).
-const { skinned } = $m[53];
+const { skinned } = $m[59];
 
 const make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = skinned(text); if (cls) e.className = cls; return e; };
 const press = (text, cls) => { const b = make("button", text, cls); b.type = "button"; return b; };
@@ -10018,11 +10336,11 @@ function coach(T, L, key, go) {
 
 $x.coach = coach;
 return $x; })({});
-$m[59] = (($x) => {
+$m[65] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
-const { SHELF } = $m[37];
+const { SHELF } = $m[43];
 
 // the built pages point this at the site's own shelf when served, and at nothing when a page is opened by double-click (no fetching there)
 const SHELF_URL = "../site/models/";
@@ -10047,7 +10365,7 @@ function shelfCredits() {
 
 $x.shelf = shelf; $x.shelfCredits = shelfCredits;
 return $x; })({});
-$m[60] = (($x) => {
+$m[66] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the table games' screen keeps for the player: settings, sounds made in code, and the order of places at the end.
 // No page is touched when this is loaded, so its plain parts are tested in Node (test/shell.test.mjs).
@@ -10195,14 +10513,14 @@ function cue(events) {
 
 $x.SETTINGS_KEY = SETTINGS_KEY; $x.CHOICES = CHOICES; $x.DEFAULTS = DEFAULTS; $x.SETTINGS_V = SETTINGS_V; $x.BOARD_FIRST = BOARD_FIRST; $x.boardFirst = boardFirst; $x.drawerWidth = drawerWidth; $x.boardRoom = boardRoom; $x.roomShare = roomShare; $x.PACE = PACE; $x.SCALE = SCALE; $x.parseSettings = parseSettings; $x.settings = settings; $x.saveSettings = saveSettings; $x.takeBack = takeBack; $x.turnKey = turnKey; $x.heraldKey = heraldKey; $x.linesOf = linesOf; $x.shownOf = shownOf; $x.briefOf = briefOf; $x.closingOf = closingOf; $x.landing = landing; $x.ranked = ranked; $x.resultText = resultText; $x.wake = wake; $x.audio = audio; $x.sfx = sfx; $x.cue = cue;
 return $x; })({});
-$m[62] = (($x) => {
+$m[68] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion over a board: dice that tumble and settle, pieces that travel, a ring where land changes hands, a flourish where
 // something is built, pennants for a win. Drawn on one canvas above the board, and only while something moves.
 // It never changes a game and never holds one up: the board already shows the new position, and motion only follows it.
 // Places are asked for every frame (where(i, dx, dy) gives a point and a piece's size there), so a board that pans keeps them.
-const { emblem } = $m[28];
-const { boardsHushed, whenAwake } = $m[40];
+const { emblem } = $m[34];
+const { boardsHushed, whenAwake } = $m[46];
 
 const out3 = (k) => 1 - (1 - k) ** 3, smooth = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k, shade = (rgb, f, add = 0) => `rgb(${rgb.map((v) => Math.round(clamp(v * f + add, 0, 255)))})`;
@@ -10507,13 +10825,13 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
 
 $x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
-$m[64] = (($x) => {
+$m[70] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The free music and sounds pack (packs/audio-free, the desktop app's optional download): its index, the sounds decoded from it, and
 // the music beds that play under a page. Nothing here is needed: with no app, no pack or a bad file, every question answers "none"
 // and the games keep the cues they make themselves (site/sound.js). The pack is read through the app's own bridge (bridge.packs).
-const { bridge: appBridge } = $m[54];
-const { audio: appAudio, settings: appSettings } = $m[60];
+const { bridge: appBridge } = $m[60];
+const { audio: appAudio, settings: appSettings } = $m[66];
 
 const PACK_ID = "audio-free";
 const NAME = /^[\w-]{1,40}$/, FILE = /^[\w-]{1,60}\.ogg$/;
@@ -10617,15 +10935,15 @@ function makeBeds(pack, { audio = appAudio, settings = appSettings, every = 400,
 
 $x.PACK_ID = PACK_ID; $x.parseIndex = parseIndex; $x.makePack = makePack; $x.takeOf = takeOf; $x.makeBeds = makeBeds;
 return $x; })({});
-$m[63] = (($x) => {
+$m[69] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
 // player's sound switch and volume (site/shell.js), and silent until a press has woken them. Where the desktop app has the free
 // music and sounds pack installed (site/soundpack.js), a cue plays its recording instead, one by one as each is ready, and
 // Concerto of Conquest has music under it; with no pack, or for a cue the pack lacks, the cue is made here as before.
-const { audio, settings } = $m[60];
-const { bridge } = $m[54];
-const { makeBeds, makePack, takeOf } = $m[64];
+const { audio, settings } = $m[66];
+const { bridge } = $m[60];
+const { makeBeds, makePack, takeOf } = $m[70];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -10747,7 +11065,7 @@ function voice(key, events, move, p, moving, at = {}) {
 
 $x.CUES = CUES; $x.beds = beds; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
-$m[61] = (($x) => {
+$m[67] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion and sound for the table games: what each game's events look like as they happen, played over the board.
 // The rules have already moved when this is called, and the panel already shows where things stand: nothing here holds up a
@@ -10755,9 +11073,9 @@ $m[61] = (($x) => {
 // person can act meanwhile), and a bot waits for the moment to be told (stageLeft) before its next move. With motion reduced
 // (the setting, or the system's wish) nothing moves; with the sound off nothing sounds. The camera follows a rival's move only
 // while the player has not moved the map lately.
-const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[62];
-const { settings } = $m[60];
-const { voice } = $m[63];
+const { build, capture, chip, createMotion, dice, fly, pennants, pulse, raid, sweep, tally, travel } = $m[68];
+const { settings } = $m[66];
+const { voice } = $m[69];
 
 let layer = null, touched = -1e9, fight = null, glide = null, RGB = [], ICONS = []; // the seats' colours and emblems, as the table dressed them
 let spree = { turn: "", n: 0 }; // the fights of the bot turn being told, to tell the later ones briefly
@@ -11424,12 +11742,12 @@ function hail(box, colours) {
 
 $x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.sail = sail; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.barTag = barTag; $x.stir = stir; $x.settle = settle; $x.hail = hail;
 return $x; })({});
-$m[65] = (($x) => {
+$m[71] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // World fill (p59): board first, a map much wider than its room opens as tall as the room, on your own land (src/map/board.js fill).
 // This is what the page adds round it: a Whole map button in the zoom row, an overview in a corner (the whole world, your view as a
 // box: click to go there), buttons at the room's edges to move the view, and a marker at the edge for a move made out of sight.
-const { edgeSpot, miniSize } = $m[44];
+const { edgeSpot, miniSize } = $m[50];
 
 const NS = "http://www.w3.org/2000/svg";
 /** A small line icon, drawn in the button's own colour. */
@@ -11563,14 +11881,14 @@ function worldView({ T, board, on, room, zoom, el }) {
 
 $x.worldView = worldView;
 return $x; })({});
-$m[68] = (($x) => {
+$m[74] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The room server's address (ruling 155; server/worker/), read from the one place it is set: the entry named "worker" in
 // PLAY_ADDRESSES (site/config.js). Empty there, everything here says "none" and nothing is ever contacted.
 // Plain code with no page and no network, so the website (site/rooms.js), the desktop shell (desktop/main.js lets the pages
 // reach this address and nothing else) and the tools (tools/roompolicy.mjs writes it into the table pages' rule; npm run check
 // holds them equal) all read it the same way.
-const { PLAY_ADDRESSES } = $m[47];
+const { PLAY_ADDRESSES } = $m[53];
 
 /** The worker's address from the named list, or null. Only a secure address, or this computer while trying it out. */
 function workerAddress(list = PLAY_ADDRESSES) {
@@ -11594,7 +11912,7 @@ function toWorker(url, base = workerAddress()) {
 
 $x.workerAddress = workerAddress; $x.workerSources = workerSources; $x.toWorker = toWorker;
 return $x; })({});
-$m[67] = (($x) => {
+$m[73] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rooms on the small worker (ruling 155; server/worker/): a short room code in place of pasted links, who is at the
 // table, signals for a direct connection and the room as relay when none opens, play by turn with a "your turn" notice,
@@ -11606,15 +11924,15 @@ $m[67] = (($x) => {
 // their rules hashes, as a live greeting does, and the room runs the newest all hold or refuses with the live link's words.
 const { Refusal } = $m[8];
 const { heldOf, rulesOf } = $m[11];
-const { workerAddress } = $m[68];
-const { say } = $m[53];
+const { workerAddress } = $m[74];
+const { say } = $m[59];
 
 const WIRE = 1; // as server/worker/wire.js
 const ROOM = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{6}$/;
 const SAVE = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{5}(?:-[2-9BCDFGHJKLMNPQRSTVWXZ]{5}){3}$/;
 const PLACE = "capo-room-", offline = () => new Refusal("offline", "the rooms cannot be reached just now: play by link instead");
 
-$x.workerAddress = $m[68].workerAddress;
+$x.workerAddress = $m[74].workerAddress;
 /** What a page sends of the line for one game: its version and rules hash, and every version it holds. Given a version, only that
  *  one is offered (a table begun in it, or a page that plays one version only). */
 function lineFor(game, version) {
@@ -11744,7 +12062,7 @@ function roomsAt(base = workerAddress(), { fetcher = globalThis.fetch?.bind(glob
 
 $x.WIRE = WIRE; $x.ROOM = ROOM; $x.SAVE = SAVE; $x.lineFor = lineFor; $x.localSeats = localSeats; $x.passDigest = passDigest; $x.roomsAt = roomsAt;
 return $x; })({});
-$m[69] = (($x) => {
+$m[75] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play through a room (ruling 155; server/worker/): the same live exchange as a direct connection, carried by the room's
 // relay instead of a WebRTC data channel. Tables by turns run src/core/session.js, real time runs src/core/lockstep.js; either
@@ -11806,7 +12124,7 @@ function relayLive(rooms, code, { peer, live, on = {} }) {
 
 $x.MOST = MOST; $x.ready = ready; $x.relayLive = relayLive;
 return $x; })({});
-$m[66] = (($x) => {
+$m[72] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
@@ -11818,12 +12136,12 @@ $m[66] = (($x) => {
 // links: the same session runs through the room's relay (site/roomlive.js), with the same greeting, checks and words.
 const { Refusal, SPLIT, createMatch, createSession, openSave, packGame, splitFile } = $m[8];
 const { DIFFERENT } = $m[11];
-const { saveTo } = $m[54];
-const { LIVE_ADDRESSES } = $m[47];
-const { makeLink, readLink } = $m[52];
-const { lineFor, roomsAt } = $m[67];
-const { ready, relayLive } = $m[69];
-const { say: spoken } = $m[53];
+const { saveTo } = $m[60];
+const { LIVE_ADDRESSES } = $m[53];
+const { makeLink, readLink } = $m[58];
+const { lineFor, roomsAt } = $m[73];
+const { ready, relayLive } = $m[75];
+const { say: spoken } = $m[59];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, PART = 3000, HAND = "capo-live-reply", MOST = 2000000;
 const canLive = () => typeof RTCPeerConnection === "function" && !!globalThis.crypto?.getRandomValues;
@@ -12187,7 +12505,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.splitName = splitName; $x.ROOM_PRIVACY = ROOM_PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[72] = (($x) => {
+$m[78] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -12220,14 +12538,14 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[71] = (($x) => {
+$m[77] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address
 // (one exception, behind CREDIT_LINKS_ON_SHELF: the two addresses in a scenario's credit).
-const { crosses } = $m[72];
+const { crosses } = $m[78];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -12368,15 +12686,15 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.OPEN_CREDIT = OPEN_CREDIT; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[70] = (($x) => {
+$m[76] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[71];
-const { SOURCE_URL } = $m[47];
-const { SAVE_NAMES, webBridge } = $m[54];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[77];
+const { SOURCE_URL } = $m[53];
+const { SAVE_NAMES, webBridge } = $m[60];
 
 const HOME = "../shelf/", BRANCH = "main"; // the folder beside site/ and play/; the branch offers are made against
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -12510,7 +12828,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[74] = (($x) => {
+$m[80] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Anything shaped like an AI key, taken out of a text. Its own small module so a page that only needs this
 // (site/carry.js, on every table game) does not carry the whole AI desk; site/ai.js gives it on as its own scrub().
@@ -12520,7 +12838,7 @@ const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join
 
 $x.scrub = scrub;
 return $x; })({});
-$m[75] = (($x) => {
+$m[81] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -12566,7 +12884,7 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.ABOUT_APP = ABOUT_APP; $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[73] = (($x) => {
+$m[79] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -12577,10 +12895,10 @@ $m[73] = (($x) => {
 // The file: { kind: "overture-export", v: 1, made, version, items: { <storage key>: <the text stored under it> } }.
 // Left out on purpose: games by link and rooms (capo-link-*, capo-room-*, capo-inch-live*, capo-live-reply), which belong
 // to the browser that holds the seat, and this device's speed notes (capo-3d-slow, capo-map-flat).
-const { scrub } = $m[74];
-const { webBridge } = $m[54];
-const { VERSION } = $m[47];
-const { ABOUT_APP } = $m[75];
+const { scrub } = $m[80];
+const { webBridge } = $m[60];
+const { VERSION } = $m[53];
+const { ABOUT_APP } = $m[81];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -12689,7 +13007,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[78] = (($x) => {
+$m[84] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -12736,7 +13054,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[77] = (($x) => {
+$m[83] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -12747,7 +13065,7 @@ $m[77] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[78];
+const { CATALOGUE, TARGETS } = $m[84];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -12783,16 +13101,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[76] = (($x) => {
+$m[82] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
-const { WEB_TRIM } = $m[47];
-const { bridge } = $m[54];
-const { WHY, gate } = $m[77];
-const { CATALOGUE, TARGETS } = $m[78];
+const { WEB_TRIM } = $m[53];
+const { bridge } = $m[60];
+const { WHY, gate } = $m[83];
+const { CATALOGUE, TARGETS } = $m[84];
 
-$x.WHY = $m[77].WHY;
+$x.WHY = $m[83].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -12835,7 +13153,7 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
-$m[79] = (($x) => {
+$m[85] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A table game open at an older version of its rules (the rules shelf, src/shelf): its hints come from the bot frozen beside
 // that version (game.frozen.bot), or there are none when that version had none; and How to play says it may describe the newer version.
@@ -12867,15 +13185,15 @@ function withOldNote(body, game, today) {
 
 $x.olderThan = olderThan; $x.hintBot = hintBot; $x.oldNote = oldNote; $x.withOldNote = withOldNote;
 return $x; })({});
-$m[80] = (($x) => {
+$m[86] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Make my own words: a small editor for a skin file (src/skins/skins.js, format overture-skin). Pick a game, see its terms as
 // two columns (our word, shown word), change the shown word, add or remove a row, name the skin, then Save, Export or Import.
 // Only words, a board style and a piece set: the rules, saves, links and replays never see a skin. A custom skin is a test
 // skin, so the pages show this editor only while test skins are on. Text is always text: no markup is written.
 // On the desktop a saved skin is also kept as a save of kind "skin"; syncSkins reads those back into this page's skins.
-const { GAMES, PIECES, SKINS, SKIN_MAX, addCustomSkin, customSkins, gameTerms, plainWord, readSkin, removeCustomSkin, setSkin, writeSkin } = $m[55];
-const { STYLES } = $m[35];
+const { GAMES, PIECES, SKINS, SKIN_MAX, addCustomSkin, customSkins, gameTerms, plainWord, readSkin, removeCustomSkin, setSkin, writeSkin } = $m[61];
+const { STYLES } = $m[41];
 
 /** Each game's name, as written (a skin never changes a title). */
 const GAME_NAMES = { banners: "Concerto of Conquest", fable: "Shanty of the Shores", glass: "Pastorale of Plenty", inch: "Rhapsody of Realms", margins: "Envoy Ensemble", tile: "Masonry Melody", stacking: "Arpeggio Ascent", garden: "Floral Harmony" };
@@ -13088,7 +13406,7 @@ function skinEditor(doc, opts = {}) {
 
 $x.GAME_NAMES = GAME_NAMES; $x.syncSkins = syncSkins; $x.recordOf = recordOf; $x.skinEditor = skinEditor;
 return $x; })({});
-$m[83] = (($x) => {
+$m[89] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher shell: the desktop app's Home (site/home.html) as places, in five layouts (docs/plans/launcher-ui.md,
 // sections 2 and 6; ruling 164). The places are one document in one order in every layout: Home, Continue, Library,
@@ -13582,7 +13900,7 @@ function createShell(doc, o = {}) {
 
 $x.PLACES = PLACES; $x.LAYOUTS = LAYOUTS; $x.DEFAULT_LAYOUT = DEFAULT_LAYOUT; $x.LAYOUT_KEY = LAYOUT_KEY; $x.LISTS = LISTS; $x.layoutOf = layoutOf; $x.GAME = GAME; $x.gameOf = gameOf; $x.placeOf = placeOf; $x.nameOf = nameOf; $x.shows = shows; $x.along = along; $x.gridMove = gridMove; $x.matches = matches; $x.typing = typing; $x.nextRegion = nextRegion; $x.statusBox = statusBox; $x.say = say; $x.TOAST_MS = TOAST_MS; $x.toast = toast; $x.setLayout = setLayout; $x.createShell = createShell;
 return $x; })({});
-$m[82] = (($x) => {
+$m[88] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher's looks (docs/plans/launcher-ui.md sections 3 to 5, ruling 164; docs/plans/launcher-themes.md, ruling 167):
 // five themes and the sixteen Classic looks, each with a light and a dark set and a Dim tone worked out from the dark,
@@ -13592,7 +13910,7 @@ $m[82] = (($x) => {
 // game's pages, a save, a link or a replay. The website keeps its one look: startLook does nothing where there is no prefs.
 // Nothing here touches the page when imported, so the gate (tools/check.mjs) and the tests read it as plain data.
 
-const { toast: sharedToast } = $m[83];
+const { toast: sharedToast } = $m[89];
 /** The eleven colours, in the theme file's order. */
 const TOKENS = Object.freeze(["ground", "surface", "raised", "ink", "muted", "accent", "accentInk", "focus", "danger", "success", "line"]);
 /** Each colour's name in words. */
@@ -14200,7 +14518,7 @@ async function startLook(host = globalThis) {
 
 $x.TOKENS = TOKENS; $x.NAMES = NAMES; $x.PAIRS = PAIRS; $x.LAYOUTS = LAYOUTS; $x.LATER_LAYOUTS = LATER_LAYOUTS; $x.FONTS = FONTS; $x.LOOKS = LOOKS; $x.DEFAULT_LOOK = DEFAULT_LOOK; $x.lookOf = lookOf; $x.GROUPS = GROUPS; $x.lookGroup = lookGroup; $x.ratio = ratio; $x.hsl = hsl; $x.unhsl = unhsl; $x.push = push; $x.needOf = needOf; $x.check = check; $x.pairWords = pairWords; $x.fixPair = fixPair; $x.fixAll = fixAll; $x.fromAccent = fromAccent; $x.dimOf = dimOf; $x.TONES = TONES; $x.tonesOf = tonesOf; $x.PIGMENTS = PIGMENTS; $x.SIGNALS = SIGNALS; $x.inkOn = inkOn; $x.nearest = nearest; $x.hueOn = hueOn; $x.accentReadout = accentReadout; $x.withAccent = withAccent; $x.ACCENTS = ACCENTS; $x.VERSION = VERSION; $x.GROUNDS = GROUNDS; $x.MOTIONS = MOTIONS; $x.DENSITIES = DENSITIES; $x.RADII = RADII; $x.RADIUS_PX = RADIUS_PX; $x.SCALES = SCALES; $x.PANELS = PANELS; $x.ICON_SETS = ICON_SETS; $x.defaultRecord = defaultRecord; $x.presetRecord = presetRecord; $x.warTent = warTent; $x.presetOf = presetOf; $x.normalise = normalise; $x.mend = mend; $x.THEME_MAX = THEME_MAX; $x.readTheme = readTheme; $x.writeTheme = writeTheme; $x.MYLOOKS_FORMAT = MYLOOKS_FORMAT; $x.SLOTS = SLOTS; $x.normaliseSlots = normaliseSlots; $x.slotsRecord = slotsRecord; $x.system = system; $x.resolve = resolve; $x.iconTones = iconTones; $x.properties = properties; $x.applyLook = applyLook; $x.canKeep = canKeep; $x.readLook = readLook; $x.loadLook = loadLook; $x.saveLook = saveLook; $x.loadMyLooks = loadMyLooks; $x.saveMyLooks = saveMyLooks; $x.sheet = sheet; $x.standingBox = standingBox; $x.standingWarning = standingWarning; $x.toast = toast; $x.SEEN_KEY = SEEN_KEY; $x.usedBefore = usedBefore; $x.noteBar = noteBar; $x.welcome = welcome; $x.startLook = startLook;
 return $x; })({});
-$m[81] = (($x) => {
+$m[87] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The look in every game (ruling 166, docs/plans/unified-ui.md 3.1, option A1): the token map. In the desktop app a game's
 // page takes the launcher's kept look: its eleven colours, its type and its shape, and the player's density, corners and
@@ -14222,8 +14540,8 @@ $m[81] = (($x) => {
 //   tableLook(record, sys)           - the record resolved and mended, with the guards run: no page needed.
 //   tableProperties(state)           - the custom properties for that state.
 //   seatRing(rgb, state)             - whether a seat's colour needs a ring in ink on the chrome (guard 3).
-const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, presetRecord, ratio, readLook, resolve, system, unhsl } = $m[82];
-const { clothOver } = $m[35];
+const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, presetRecord, ratio, readLook, resolve, system, unhsl } = $m[88];
+const { clothOver } = $m[41];
 
 const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const hexOf = (a) => "#" + a.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
@@ -14426,7 +14744,7 @@ function startTableLook({ host = globalThis, bridge = host.bridge, skin = () => 
 
 $x.LACQUER = LACQUER; $x.panelOver = panelOver; $x.guardPanels = guardPanels; $x.checkPanels = checkPanels; $x.SEAT_NEED = SEAT_NEED; $x.seatRing = seatRing; $x.tableLook = tableLook; $x.tableProperties = tableProperties; $x.paintTable = paintTable; $x.unpaintTable = unpaintTable; $x.paintClearSheet = paintClearSheet; $x.unpaintClearSheet = unpaintClearSheet; $x.CLOTH_KEY = CLOTH_KEY; $x.CLOTHS = CLOTHS; $x.clothChosen = clothChosen; $x.clothOf = clothOf; $x.startTableLook = startTableLook;
 return $x; })({});
-$m[26] = (($x) => {
+$m[32] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What every table game's screen shares: title, seats, score bar, words, taking back, saving, bots' turns and the end.
 // A game gives its rules, its board and its own move panel.
@@ -14435,43 +14753,43 @@ const { shelve } = $m[1];
 const { OLDER } = $m[11];
 // restore hook: go back to a round against bots, and the branches kept; its openSave wraps the core one (shelf versions
 // included) and also reads the branches a save kept (site/restore.js)
-const { MOST: BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin: pinBranch, rename: renameBranch, restoreView, saveWith, switchTo } = $m[27];
-const { EMBLEMS, emblem, hushBoards } = $m[28];
-const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[35];
-const { footer } = $m[46];
+const { MOST: BRANCHES, adopt, costOf, goBack, branchName, offered, openSave, packTree, pin: pinBranch, rename: renameBranch, restoreView, saveWith, switchTo } = $m[33];
+const { EMBLEMS, emblem, hushBoards } = $m[34];
+const { SEATS, SEATS_KEY, STYLE_KEY, seatSet, seatsOf } = $m[41];
+const { footer } = $m[52];
 // stage hook (ruling 166.5): on the desktop app's stage, how the game stands goes to the launcher's Now playing card
-const { MENUS_CLOCK, menusClock, onStage, onTheStage, setMenusClock, tellStage } = $m[49];
-const { canLock, linkGames, makeLink, newId, readLink } = $m[52];
-const { BUILD, SOURCE_URL, VERSION } = $m[47];
-const { SAVE_NAMES, bridge, saveTo } = $m[54];
-const { recordPlay, tableEnd } = $m[56];
-const { continueHanded, openHanded, pickSave, wayIn } = $m[57];
-const { coach } = $m[58];
+const { MENUS_CLOCK, menusClock, onStage, onTheStage, setMenusClock, tellStage } = $m[55];
+const { canLock, linkGames, makeLink, newId, readLink } = $m[58];
+const { BUILD, SOURCE_URL, VERSION } = $m[53];
+const { SAVE_NAMES, bridge, saveTo } = $m[60];
+const { recordPlay, tableEnd } = $m[62];
+const { continueHanded, openHanded, pickSave, wayIn } = $m[63];
+const { coach } = $m[64];
 // figures hook
-const { shelfCredits } = $m[59];
-const { CHOICES, PACE, SCALE, boardFirst, boardRoom, briefOf, closingOf, cue, heraldKey, landing, linesOf, ranked, resultText, saveSettings, settings, sfx, shownOf, takeBack, wake } = $m[60];
+const { shelfCredits } = $m[65];
+const { CHOICES, PACE, SCALE, boardFirst, boardRoom, briefOf, closingOf, cue, heraldKey, landing, linesOf, ranked, resultText, saveSettings, settings, sfx, shownOf, takeBack, wake } = $m[66];
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
-const { hail, settle, stageLeft, stir } = $m[61];
+const { hail, settle, stageLeft, stir } = $m[67];
 // world fill hook (p59): a wide map board first: Whole map, the overview, the edge buttons and markers (site/worldview.js)
-const { worldView } = $m[65];
+const { worldView } = $m[71];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[66];
+const { liveLink } = $m[72];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[70];
+const { shareView, shelfView } = $m[76];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[73];
+const { exportPart } = $m[79];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[76];
-const { offerApp } = $m[75];
-const { withOldNote } = $m[79];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[82];
+const { offerApp } = $m[81];
+const { withOldNote } = $m[85];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
-const { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } = $m[53];
+const { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } = $m[59];
 // skins hook: words and look without changing the rules (src/skins/skins.js); shown text goes through skinned(), the rules never do
-const { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } = $m[55];
+const { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } = $m[61];
 // skins hook: Make my own words, with the test skins
-const { skinEditor, syncSkins } = $m[80];
+const { skinEditor, syncSkins } = $m[86];
 // look hook (ruling 166): in the desktop app the launcher's look draws this screen's chrome, never the board (site/tablelook.js)
-const { CLOTHS, paintClearSheet, seatRing, startTableLook, unpaintClearSheet } = $m[81];
+const { CLOTHS, paintClearSheet, seatRing, startTableLook, unpaintClearSheet } = $m[87];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -15823,13 +16141,13 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.plain = plain; $x.sleep = sleep; $x.inspiredCaption = inspiredCaption; $x.attribution = attribution; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[85] = (($x) => {
+$m[91] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Render quality for a page's board (src/map/tier.js): which tier opens, and the player's choice kept.
 // Where the page runs comes from the bridge (info().kind); the first guess, before it answers, is whether a shell is there,
 // as site/target.js guesses. The website offers Flat and Standard; the app adds High. Nothing here draws.
-const { bridge } = $m[54];
-const { HIGH_SLOW, TIERS, TIER_KEY, chooseTier, tiersFor } = $m[43];
+const { bridge } = $m[60];
+const { HIGH_SLOW, TIERS, TIER_KEY, chooseTier, tiersFor } = $m[49];
 
 /** The guess before the bridge answers: the app's shell puts globalThis.bridge in place before any page code runs. */
 const firstKind = (host = globalThis) => (host.bridge ? "desktop" : "web");
@@ -15867,18 +16185,18 @@ const tierItems = (kind) => tiersFor(kind).map((k) => [k, TIERS[k]]);
 
 $x.firstKind = firstKind; $x.kindReady = kindReady; $x.onDesk = onDesk; $x.kept = kept; $x.openTier = openTier; $x.keepTier = keepTier; $x.markSlow = markSlow; $x.tierItems = tierItems;
 return $x; })({});
-$m[84] = (($x) => {
+$m[90] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hex board for a game's screen: the moving one when the device can draw it, else a still picture that can be tapped.
-const { LOOKS, canDraw, canHigh, createBoard } = $m[28];
+const { LOOKS, canDraw, canHigh, createBoard } = $m[34];
 // tier hook: render quality, Flat, Standard or High (src/map/tier.js)
-const { firstKind, keepTier, kept: keeper, kindReady, markSlow, onDesk, openTier, tierItems } = $m[85];
-const { STYLES, STYLE_KEY, stylesFor } = $m[35];
-const { ICONS, RGB } = $m[26];
+const { firstKind, keepTier, kept: keeper, kindReady, markSlow, onDesk, openTier, tierItems } = $m[91];
+const { STYLES, STYLE_KEY, stylesFor } = $m[41];
+const { ICONS, RGB } = $m[32];
 // reading hook (p10-reading)
-const { legend } = $m[41];
+const { legend } = $m[47];
 // figures hook
-const { shelf } = $m[59];
+const { shelf } = $m[65];
 
 /** The seats' patterns for the still board, the same six as on the moving board and the score bar: /, dots, |, x, \, -. */
 function patterns(make, f) {
@@ -16112,13 +16430,13 @@ function hexBoard(T, stage, o) {
 
 $x.stillMarks = stillMarks; $x.hexBoard = hexBoard;
 return $x; })({});
-$m[87] = (($x) => {
+$m[93] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rhapsody of Realms's lesson: a short guided game in real time, and the words a newcomer meets, each with a short plain meaning.
 // Only reads positions: the lesson's game is an ordinary Custom real-time game on the same rules. The page (site/inchlesson.js)
 // adds where each step points and what it says; this file says when each step is done, and how fast the clock runs meanwhile:
 // "hold" stops it while a step is read, a number runs that many ticks a beat to skip a wait.
-const { ARC, CARDS, EASE, INKS, LOW, MARKS, NONE, PACT, PLACES, agesOf, bordersOf, cardDue, markDue } = $m[24];
+const { ARC, CARDS, EASE, INKS, LOW, MARKS, NONE, PACT, PLACES, agesOf, bordersOf, cardDue, markDue } = $m[29];
 
 /** The lesson's game: a small map of continents, 8 nations, gentle rivals, inks drawn for everyone, few places, the ages on. */
 const LESSON = { seed: "inch lesson 1", options: { style: "custom", live: true, map: "continents", nations: 8, rivals: "gentle", inks: "drawn", places: "few", ages: true, ease: true, time: 1800 }, kinds: ["you"] };
@@ -16177,11 +16495,11 @@ function terms(p, full = true) {
 
 $x.LESSON = LESSON; $x.rivalsBeside = rivalsBeside; $x.takeable = takeable; $x.STEPS = STEPS; $x.terms = terms;
 return $x; })({});
-$m[88] = (($x) => {
+$m[94] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Turns provinces made of small hexes into what the painter needs. Borders are bent a little so they look drawn,
 // never enough to make two provinces touch that did not, or part two that did.
-const { noise } = $m[30];
+const { noise } = $m[36];
 
 const ROOT3 = Math.sqrt(3);
 
@@ -16229,15 +16547,15 @@ function areaPicture(cells, of, mids, size = 26, flat = false) {
 
 $x.areaPicture = areaPicture;
 return $x; })({});
-$m[89] = (($x) => {
+$m[95] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rhapsody of Realms's ledger: a record of your real-time games, kept in this browser only, and titles for what you have done.
 // Words only: nothing here changes a later game. Export, import and wipe are yours.
-const { el, sheet } = $m[26];
-const { SAVE_NAMES, saveTo } = $m[54];
-const { say } = $m[53];
-const { pickSave, wayIn } = $m[57];
-const { INKS, MARKS } = $m[24];
+const { el, sheet } = $m[32];
+const { SAVE_NAMES, saveTo } = $m[60];
+const { say } = $m[59];
+const { pickSave, wayIn } = $m[63];
+const { INKS, MARKS } = $m[29];
 
 const KEY = "capo-inch-ledger", MAPS = { world: "The world", continents: "Continents", islands: "Islands" }, TIERS = ["gentle", "even", "hard"];
 const clean = (g) => g && typeof g === "object" && typeof g.seed === "string" && Object.hasOwn(MAPS, g.map) && TIERS.includes(g.rivals) && Number.isInteger(g.ticks) && Number.isInteger(g.ink) && Number.isInteger(g.mark) && Number.isInteger(g.nations) ? { seed: g.seed.slice(0, 40), map: g.map, rivals: g.rivals, ticks: g.ticks, ink: g.ink, mark: g.mark, nations: g.nations, won: !!g.won } : null;
@@ -16331,7 +16649,7 @@ function ledger(again) {
 
 $x.title = title; $x.note = note; $x.ledger = ledger;
 return $x; })({});
-$m[90] = (($x) => {
+$m[96] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rhapsody of Realms: the fronts, drawn on the map as moving edges. Wherever one nation is attacking another, small chevrons in the
 // attacker's colour lie along the border they are fighting over and march into the defender's land; the more strength behind the
@@ -16341,8 +16659,8 @@ $m[90] = (($x) => {
 // that shows the balance. The front you aim at is gold and says what the share on the slider would send; a front you push on, or that
 // is pushed on, pulses. Land you take flashes and counts up where it falls ("+6"); land you lose flashes red ("-3").
 // Looks only: it reads the position and never changes it. With motion reduced, or the clock paused, the chevrons stand still.
-const { NONE, dryRank, driedOf } = $m[24];
-const { boardsHushed, whenAwake } = $m[40];
+const { NONE, dryRank, driedOf } = $m[29];
+const { boardsHushed, whenAwake } = $m[46];
 
 const MOST = 140, ALL = 900; // the most chevrons drawn for one front, and in all
 const EDGE_MOST = 400, EDGE_ALL = 2400, PLATES = 6, NEAR = 7; // border pieces drawn per neighbour and in all; plates at most; a cell this many pixels apart or more shows plates
@@ -16629,7 +16947,7 @@ function landFlashes(now, moving) {
 
 $x.bordersAlong = bordersAlong; $x.landMoved = landMoved; $x.flashLand = flashLand; $x.frontsOf = frontsOf; $x.showFronts = showFronts; $x.clearFronts = clearFronts;
 return $x; })({});
-$m[93] = (($x) => {
+$m[99] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Dealt colours on any graph of who borders whom: the deal Rhapsody of Realms made for its starts (src/map/inkmap.js), lifted out so
 // Capo's countries can take it too (capo-improve 3.3). Looks only: nothing here is a rule, and nothing here is read by the rules.
@@ -16750,7 +17068,7 @@ function lateMarks(touching, dealtOf, start = []) {
 
 $x.LIKE = LIKE; $x.hsl = hsl; $x.apartRGB = apartRGB; $x.hex = hex; $x.parseColour = parseColour; $x.dealGraph = dealGraph; $x.COUNTRY_HUES = COUNTRY_HUES; $x.COUNTRY_STEPS = COUNTRY_STEPS; $x.COUNTRY_PALETTE = COUNTRY_PALETTE; $x.alike = alike; $x.dealCountries = dealCountries; $x.lateMarks = lateMarks;
 return $x; })({});
-$m[92] = (($x) => {
+$m[98] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rhapsody of Realms, a page you can read (ruling 174, phase C): the sums behind the map's colours, its modes and its live glyph.
 // Looks only: nothing here is a rule, and nothing here is read by the rules or the bots. Node can test it; site/inchmap.js uses it.
@@ -16759,14 +17077,14 @@ $m[92] = (($x) => {
 // who starts near whom, so that neighbours never wear the same hue when it can be helped. A nation that still shares its hue with
 // a near neighbour also wears a second mark (one of the six seat patterns), so colour is never the only sign between them.
 // The deal itself is src/map/dealmap.js, shared with Capo's countries.
-const { LIKE, apartRGB, dealGraph, hsl } = $m[93];
+const { LIKE, apartRGB, dealGraph, hsl } = $m[99];
 
 /** The eight hues, as degrees round the wheel, picked to stay apart on paper and on the sea, and the three lightnesses. */
 const HUES = [4, 28, 48, 92, 150, 196, 232, 290], STEPS = [0.56, 0.42, 0.7], SAT = 0.58;
 /** How many near starts count as neighbours of a nation's start, at most, and how far apart (in cells) still counts. */
 const NEAR = 6, REACH = 30;
 /** Two colours nearer than this (apartRGB) are told apart by a mark as well, as are two lightnesses of one hue (src/map/dealmap.js). */
-$x.LIKE = $m[93].LIKE; $x.apartRGB = $m[93].apartRGB; $x.hsl = $m[93].hsl;
+$x.LIKE = $m[99].LIKE; $x.apartRGB = $m[99].apartRGB; $x.hsl = $m[99].hsl;
 
 /** The 24 colours of the deal: hue by hue, each in its three lightnesses (the middle one first). */
 const PALETTE = HUES.flatMap((h) => STEPS.map((l) => hsl(h, SAT, l)));
@@ -16835,15 +17153,15 @@ function pipsOf(attacks, owner, near, h, none = -1) {
 
 $x.HUES = HUES; $x.STEPS = STEPS; $x.SAT = SAT; $x.NEAR = NEAR; $x.REACH = REACH; $x.PALETTE = PALETTE; $x.hueOf = hueOf; $x.neighbours = neighbours; $x.dealColours = dealColours; $x.MODES = MODES; $x.BLADE = BLADE; $x.bladeAt = bladeAt; $x.bladeOf = bladeOf; $x.pipsOf = pipsOf;
 return $x; })({});
-$m[91] = (($x) => {
+$m[97] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rhapsody of Realms, a page you can read (ruling 174, phase C; folio "Fill, rim, pip"). Display only: no rule, save or bot reads this.
 // The map's colours, dealt by who starts near whom (src/map/inkmap.js); its two modes, Nations and Blade, with one live pip; the
 // leaderboard and the map's chips kept at the top of the move panel on a wide screen, so they never fall off the foot at 1080p;
 // and on a phone, a strip with the whole page and your window on it, tapped to look elsewhere.
 // Room is left at the foot of the screen for the share bar (lane p89): nothing here sits along the bottom edge.
-const { MODES, bladeAt, bladeOf, dealColours, hueOf, pipsOf } = $m[92];
-const { $, RGB, el, radio, toast } = $m[26];
+const { MODES, bladeAt, bladeOf, dealColours, hueOf, pipsOf } = $m[98];
+const { $, RGB, el, radio, toast } = $m[32];
 
 const MODE_KEY = "capo-inch-mode";
 let mode = (() => { try { const v = localStorage.getItem(MODE_KEY); return MODES.some((m) => m.id === v) ? v : "owners"; } catch { return "owners"; } })();
@@ -16999,7 +17317,7 @@ function mapLeave() { if (strip0) strip0.b.hidden = true; shown = { board: null,
 
 $x.modeNow = modeNow; $x.dealt = dealt; $x.paintOf = paintOf; $x.mapNow = mapNow; $x.setMode = setMode; $x.mapKey = mapKey; $x.mapLeave = mapLeave;
 return $x; })({});
-$m[86] = (($x) => {
+$m[92] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rhapsody of Realms in real time, on the table: a clock, a share to send, a click on where it goes, and a leaderboard.
 // Traditional adds an ink to choose at the start, places on the map, and a mark and a card that wait in gold.
@@ -17008,27 +17326,27 @@ $m[86] = (($x) => {
 // to send to, and a button, so the game is played the same with a keyboard or a screen reader.
 // Beside them: the attacks under way, yours to call back and a rival's to answer; Find me, which shows and says where your land is;
 // five tips that follow your first minute; and, at the end, your figures and every leading nation's share over the game, read back from the moves.
-const { ARC: ARC0, CARDS: CARDS0, CLIMB: CLIMB0, CURVE: CURVE0, GEARS: GEARS0, MATCHES: MATCHES0, gearOf: gearOf0, matchOf: matchOf0, setOf, DRIES: DRIES0, EASE: EASE0, INKS: INKS0, LOW: LOW0, MARKS: MARKS0, NONE: NONE0, PACT: PACT0, PCTS: PCTS0, PLACES: PLACES0, RIVALS: RIVALS0, SAFE: SAFE0, TICK_MS: TICK_MS0, ageOf: ageOf0, agesOf: agesOf0, apart: apart0, bordersOf: bordersOf0, cardDue: cardDue0, cityPrice: cityPrice0, costOf: costOf0, dryRank: dryRank0, driedOf: driedOf0, gainOf: gainOf0, goalOf: goalOf0, inkOf: inkOf0, landingPrice: landingPrice0, landings: landings0, leaderOf: leaderOf0, liveMovesOf: liveMovesOf0, markDue: markDue0, markOf: markOf0, maxOf: maxOf0, pactIn: pactIn0, pactOn: pactOn0, pactWhy: pactWhy0, person: person0, rangeOf: rangeOf0, recallLoss: recallLoss0, recallable: recallable0, shores: shores0, wetAt: wetAt0, wetOf: wetOf0 } = $m[24];
-const { inch, liveBoardFor } = $m[23];
-const { terms } = $m[87];
+const { ARC: ARC0, CARDS: CARDS0, CLIMB: CLIMB0, CURVE: CURVE0, GEARS: GEARS0, MATCHES: MATCHES0, gearOf: gearOf0, matchOf: matchOf0, setOf, DRIES: DRIES0, EASE: EASE0, INKS: INKS0, LOW: LOW0, MARKS: MARKS0, NONE: NONE0, PACT: PACT0, PCTS: PCTS0, PLACES: PLACES0, RIVALS: RIVALS0, SAFE: SAFE0, TICK_MS: TICK_MS0, ageOf: ageOf0, agesOf: agesOf0, apart: apart0, bordersOf: bordersOf0, cardDue: cardDue0, cityPrice: cityPrice0, costOf: costOf0, dryRank: dryRank0, driedOf: driedOf0, gainOf: gainOf0, goalOf: goalOf0, inkOf: inkOf0, landingPrice: landingPrice0, landings: landings0, leaderOf: leaderOf0, liveMovesOf: liveMovesOf0, markDue: markDue0, markOf: markOf0, maxOf: maxOf0, pactIn: pactIn0, pactOn: pactOn0, pactWhy: pactWhy0, person: person0, rangeOf: rangeOf0, recallLoss: recallLoss0, recallable: recallable0, shores: shores0, wetAt: wetAt0, wetOf: wetOf0 } = $m[29];
+const { inch, liveBoardFor } = $m[27];
+const { terms } = $m[93];
 const { createMatch } = $m[8];
-const { $, el, radio, sheet, toast } = $m[26];
-const { settings } = $m[60];
+const { $, el, radio, sheet, toast } = $m[32];
+const { settings } = $m[66];
 // stage hook (ruling 166.5): on the app's stage, a game alone stops its clock while the menus are open; a game with a friend runs on
-const { menusHold, onStage } = $m[49];
-const { hexBoard } = $m[84];
-const { groundOf } = $m[35];
-const { areaPicture } = $m[88];
+const { menusHold, onStage } = $m[55];
+const { hexBoard } = $m[90];
+const { groundOf } = $m[41];
+const { areaPicture } = $m[94];
 // p122: a boat over the water when a nation lands on a far coast (src/map/drift.js, site/motion.js)
-const { landingsOf } = $m[45];
-const { sail } = $m[61];
-const { ledger, note, title } = $m[89];
+const { landingsOf } = $m[51];
+const { sail } = $m[67];
+const { ledger, note, title } = $m[95];
 // inch arc hook: the fronts as moving edges
-const { bordersAlong, clearFronts, flashLand, frontsOf, landMoved, showFronts } = $m[90];
+const { bordersAlong, clearFronts, flashLand, frontsOf, landMoved, showFronts } = $m[96];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-const { wording, skinned } = $m[53];
+const { wording, skinned } = $m[59];
 // inch map hook (p90, ruling 174): dealt colours, map modes and the live pip, the leaderboard on top, the phone's strip (site/inchmap.js)
-const { dealt, mapLeave, mapNow, paintOf } = $m[91];
+const { dealt, mapLeave, mapNow, paintOf } = $m[97];
 
 // rules shelf: the live engine's figures and helpers for the version the game on the table plays: today's, or the one frozen
 // beside an older version's rules (src/shelf/inch, game.frozen.live), so an old real-time game is shown by its own rules.
@@ -18048,7 +18366,7 @@ function rules(p, want = "plain") {
 
 $x.engineOf = engineOf; $x.useNet = useNet; $x.useInviter = useInviter; $x.useLesson = useLesson; $x.view = view; $x.colours = colours; $x.start = start; $x.tap = tap; $x.board = board; $x.slotIn = slotIn; $x.startOf = startOf; $x.frontTo = frontTo; $x.cardLines = cardLines; $x.plays = plays; $x.panel = panel; $x.ending = ending; $x.summary = summary; $x.nudge = nudge; $x.stats = stats; $x.lineOf = lineOf; $x.seen = seen; $x.clockHeld = clockHeld; $x.hold = hold; $x.continueText = continueText; $x.leave = leave; $x.liveGoal = liveGoal; $x.liveLand = liveLand; $x.time = time; $x.record = record; $x.key = key; $x.handicaps = handicaps; $x.leadRule = leadRule; $x.rivalsSetup = rivalsSetup; $x.rules = rules;
 return $x; })({});
-$m[95] = (($x) => {
+$m[101] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A real-time game played live between two browsers, in lockstep, over any channel that carries plain messages in order
 // (site/inchplay.js uses the live link's WebRTC). Turn games use session.js; a game on a clock needs a different exchange.
@@ -18347,7 +18665,7 @@ function createLockstep({ side, secret, game, options, match, play, clock, tick 
 
 $x.FRAME_MS = FRAME_MS; $x.DELAY = DELAY; $x.TICK = TICK; $x.SUM = SUM; $x.PRINT = PRINT; $x.PART_WAIT = PART_WAIT; $x.quickSum = quickSum; $x.createLockstep = createLockstep;
 return $x; })({});
-$m[94] = (($x) => {
+$m[100] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rhapsody of Realms in real time, live between two browsers (ruling 155; the servers paper's real-time lockstep). Two people share one
 // map and the bots fill the other nations, played the same on both sides. The invitation and the reply are the live link's
@@ -18358,21 +18676,21 @@ $m[94] = (($x) => {
 // Once the owner has set a room server (PLAY_ADDRESSES in site/config.js; server/worker/), a room code can stand in for the
 // invitation and the reply: the same lockstep runs through the room's relay (site/roomlive.js), with the same checks and words.
 const { Refusal, canon, createMatch, openSave, readOptions, splitFile } = $m[8];
-const { DELAY, FRAME_MS, createLockstep } = $m[95];
+const { DELAY, FRAME_MS, createLockstep } = $m[101];
 const { DEALT } = $m[10];
 const { DIFFERENT, heldOf } = $m[11];
 const { shelved } = $m[1];
-const { inch } = $m[23];
-const { LIVE_ADDRESSES } = $m[47];
-const { makeLink, newId, readLink } = $m[52];
-const { PARTS, PRIVACY, ROOM_PRIVACY, canLive, splitName } = $m[66];
-const { lineFor, roomsAt } = $m[67];
-const { relayLive } = $m[69];
-const { saveTo } = $m[54];
-const { $, el, sheet, toast } = $m[26];
-const { rivalsSetup, useInviter, useNet } = $m[86];
+const { inch } = $m[27];
+const { LIVE_ADDRESSES } = $m[53];
+const { makeLink, newId, readLink } = $m[58];
+const { PARTS, PRIVACY, ROOM_PRIVACY, canLive, splitName } = $m[72];
+const { lineFor, roomsAt } = $m[73];
+const { relayLive } = $m[75];
+const { saveTo } = $m[60];
+const { $, el, sheet, toast } = $m[32];
+const { rivalsSetup, useInviter, useNet } = $m[92];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-const { say: spoken, skinned, wording } = $m[53];
+const { say: spoken, skinned, wording } = $m[59];
 // skins hook: live-play lines that are set straight on the page are said in the current skin's words for Rhapsody of Realms
 const inked = (t) => skinned(t, "inch");
 
@@ -18766,19 +19084,19 @@ function begun(table) {
 
 $x.FAIR_RT = FAIR_RT; $x.inchPlay = inchPlay; $x.begun = begun;
 return $x; })({});
-$m[96] = (($x) => {
+$m[102] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rhapsody of Realms's lesson: "New here? Learn by playing", a short guided game in real time, taught by the coach (site/coach.js)
 // as the other table games are. Ten steps, each done on the board or in the move panel: start, spread, meet a rival, attack,
 // the front, Age II and its mark, the seal, Age III and its card, how you win. The clock stops while a step is read and runs fast
 // through the waits (src/games/inch/lesson.js says which); the move panel's own tips step aside meanwhile.
-const { CARDS, EASE, MARKS, NONE, agesOf, inkOf } = $m[24];
-const { liveBoardFor } = $m[23];
-const { LESSON: GAME, STEPS, rivalsBeside, takeable } = $m[87];
-const { $ } = $m[26];
-const { frontTo, slotIn, startOf, useLesson, view } = $m[86];
+const { CARDS, EASE, MARKS, NONE, agesOf, inkOf } = $m[29];
+const { liveBoardFor } = $m[27];
+const { LESSON: GAME, STEPS, rivalsBeside, takeable } = $m[93];
+const { $ } = $m[32];
+const { frontTo, slotIn, startOf, useLesson, view } = $m[92];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-const { wording } = $m[53];
+const { wording } = $m[59];
 
 const pos = (T) => view(T.match.position);
 const clock = (tick) => `${Math.floor(tick / 120)}:${String(Math.floor((tick / 2) % 60)).padStart(2, "0")}`;
@@ -18841,23 +19159,23 @@ useLesson({
 
 $x.LESSON = LESSON;
 return $x; })({});
-$m[22] = (($x) => {
+$m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rhapsody of Realms on the table: where to pour and how much.
-const { NONE, boardOf, cellsOf, goalOf, growth, inch, liveBoardFor, poolLimit, sharesOf } = $m[23];
-const { choose, thinking } = $m[25];
-const { LOW } = $m[24];
-const { $, NAMES, PAPER, RGB, createTable, radio, toast } = $m[26];
-const { hexBoard } = $m[84];
-const { groundOf } = $m[35];
+const { NONE, boardOf, cellsOf, goalOf, growth, inch, liveBoardFor, poolLimit, sharesOf } = $m[27];
+const { choose, thinking } = $m[31];
+const { LOW } = $m[29];
+const { $, NAMES, PAPER, RGB, createTable, radio, toast } = $m[32];
+const { hexBoard } = $m[90];
+const { groundOf } = $m[41];
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
-const { wording, skinned } = $m[53];
-const { board: liveBoard, continueText, ending: liveEnding, engineOf: liveEngine, clockHeld: liveHeld, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, rivalsSetup, time: liveTime, view } = $m[86];
-const { begun: liveBegun, inchPlay } = $m[94];
+const { wording, skinned } = $m[59];
+const { board: liveBoard, continueText, ending: liveEnding, engineOf: liveEngine, clockHeld: liveHeld, hold: liveHold, key: liveKey, leave: liveLeave, lineOf: liveLine, liveGoal, liveLand, nudge, panel: livePanel, record, rules: liveRules, seen: liveSeen, stats: liveStats, summary: liveSummary, rivalsSetup, time: liveTime, view } = $m[92];
+const { begun: liveBegun, inchPlay } = $m[100];
 // inch lesson hook: "New here? Learn by playing", a guided first game in real time (site/inchlesson.js)
-const { LESSON } = $m[96];
+const { LESSON } = $m[102];
 // inch map hook (p90, ruling 174): M switches the map between Nations and Blade (site/inchmap.js)
-const { mapKey } = $m[91];
+const { mapKey } = $m[97];
 
 const SHARE = { quarter: "Quarter", third: "A third", half: "Half", most: "Most", all: "All" }, HILL = [201, 178, 140];
 const cells = (n) => `${n} ${n === 1 ? "cell" : "cells"}`, place = (to) => (to === NONE ? "empty land" : NAMES[to]);

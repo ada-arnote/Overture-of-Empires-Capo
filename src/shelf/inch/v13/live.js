@@ -7,7 +7,7 @@
 // and a card, a goal that eases late, and encircled land that soaks through ring by ring.
 // Capo is "The Ink Dries": the short plain game. Wells only, no inks or marks; a capital whose cut-off land fades, and a page
 // that dries from its edges inward until someone holds most of what is still wet.
-import { CELLS, COLS, ROWS } from "../../../games/maps/world.js";
+import { CELLS, COLS, ROWS } from "./src/games/maps/world.js";
 
 export const NONE = -1, PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], TICK_MS = 500;
 export const LIVE_MAPS = ["world", "continents", "islands"];

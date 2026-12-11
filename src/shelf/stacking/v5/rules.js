@@ -14,7 +14,7 @@
 // count after 30 turns each, and the second player won 57% of normal-bot games). A tie goes to the side holding more stones.
 // Custom: size, opening, swap, the count, drops and an extra Pebble for the second player. In Capo and Custom, after the
 // first move of play the second player may swap sides.
-import { hexBoard } from "../../../games/hex.js";
+import { hexBoard } from "./src/games/hex.js";
 
 export const KINDS = ["Lodestone", "Warden", "Courier", "Slinger", "Pebble"];
 export const LODE = 0, WARDEN = 1, COURIER = 2, SLINGER = 3, PEBBLE = 4;

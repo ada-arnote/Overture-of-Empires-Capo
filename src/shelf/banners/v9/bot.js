@@ -2,7 +2,7 @@
 // Frozen copy of banners rules version 9 from d5d1b62 (src/games/banners/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
 // Bots for Brass and Banners. They see only what a player sees, and work out the same odds the player is shown.
 import { FORT, HAND, NONE, banners, boardOf, bonusOf, cellsOf, goalOf, nearOf, odds, setsOf, setWorth, stands, toll } from "./rules.js";
-import { steps } from "../../../games/areas.js";
+import { steps } from "./src/games/areas.js";
 
 export const TIERS = ["random", "easy", "normal", "hard"];
 const MILLION = 1000000;

@@ -15,7 +15,7 @@
 // the centres within reach with enough support to beat what could hold them, back the holds and walk the rest to the
 // front; retreat towards centres; build in every free home centre, and leave disbands to the rule (farthest first).
 import { chance, seedState } from "../../../core/index.js";
-import { CAST } from "../../../games/margins/forms.js";
+import { CAST } from "./forms.js";
 import { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, pending, portsOf, retreatsFor, strengthOf } from "./rules.js";
 
 export const TIERS = ["easy", "normal", "hard"];

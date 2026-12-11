@@ -5,8 +5,8 @@
 // Traditional is the genre as it is remembered: a dealt island, pines and palms that spread, forts, as many actions as you
 // like, free movement inside your own land, and play to the last one standing. Capo is our own small, quick game.
 // Custom is every switch by hand. Expansions are added to any of them.
-import { ISLES, SIZES, island, seaRoads } from "../../../games/fable/islands.js";
-import { hexBoard, joined } from "../../../games/hex.js";
+import { ISLES, SIZES, island, seaRoads } from "./islands.js";
+import { hexBoard, joined } from "./src/games/hex.js";
 
 export const NONE = -1, WOOD = 1, CAIRN = 2, FORT_GUARD = 2, FARM_PAYS = 3;
 /** Woods "two" (rules 10): a wood is a pine or a palm, as p.palm says (1: a palm). Pines fill any empty hex with two or more

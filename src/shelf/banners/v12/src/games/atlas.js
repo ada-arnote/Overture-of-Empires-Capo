@@ -5,8 +5,8 @@
 // world, in the same board shape, so the page draws it as it draws the world. It is kept apart from areas.js on purpose:
 // older rules versions on the shelf read areas.js, and their rules hashes stay as they were.
 import { chance, seedState } from "../../../../../core/index.js";
-import { starts, steps } from "../../../../../games/areas.js";
-import { CELLS, COLS, CROSSINGS, LANDS, MARKS, NAMES, REGION } from "../../../../../games/maps/atlas.js";
+import { starts, steps } from "./areas.js";
+import { CELLS, COLS, CROSSINGS, LANDS, MARKS, NAMES, REGION } from "./maps/atlas.js";
 
 const SIGNS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const far = ([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));

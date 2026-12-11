@@ -1,107 +1,299 @@
 {
  "banners/v10/bot.js": {
   "from": "b44b069:src/games/banners/bot.js",
-  "sha256": "69b1e2b4906944565a1c631c949f3a006cc554ffcb8ec3115dd0dc15daae33df"
+  "sha256": "6fcbde14024d6c7c28bbc2a924ed1f507ff3080bea56cfe7c61460ddb87610fc"
+ },
+ "banners/v10/dice.js": {
+  "from": "b44b069:src/games/banners/dice.js",
+  "sha256": "64e6a228f48b60cba10c54601a72142fe5623fbc591627742525cb9e834eaa98"
  },
  "banners/v10/lead.js": {
   "from": "b44b069:src/games/banners/lead.js",
   "sha256": "64a9742640a22582977f91947cdce4799b0c1a82e76bda532b3f46333ef574b7"
  },
+ "banners/v10/marks.js": {
+  "from": "b44b069:src/games/banners/marks.js",
+  "sha256": "df40ac5c39f709226ab593f231d08ca0050153b98a580f27cb0aef472573563f"
+ },
  "banners/v10/rules.js": {
   "from": "b44b069:src/games/banners/rules.js",
-  "sha256": "4030f72890a53f9b6fb87d476bb3d2b97a3948b1b9938c129697002164699091"
+  "sha256": "74aaf813d657a3ac834941d2ca7f250613aeceea2c2b2b8e10d35796e89fae21"
+ },
+ "banners/v10/src/games/areas.js": {
+  "from": "b44b069:src/games/areas.js",
+  "sha256": "f847d7b88eae18969dd538eabb9df63620b3c02fc6fca122c77d7614ec4f655b"
+ },
+ "banners/v10/src/games/hex.js": {
+  "from": "b44b069:src/games/hex.js",
+  "sha256": "31dfda7f310d65d178ea13c4a9edab514a797d6c243ea0fdc4d9a92a843c4f30"
+ },
+ "banners/v10/src/games/maps/world.js": {
+  "from": "b44b069:src/games/maps/world.js",
+  "sha256": "7a40d8e3807e7faa94c60c257d37fd56cfa45267bca0786870c2616bfa1a9ac6"
  },
  "banners/v11/bot.js": {
   "from": "a3d7bcb:src/games/banners/bot.js",
-  "sha256": "ce717cb7dc6cfcea1877f84e1dd3611d9105dfd6afb33f1bc1d9a334db1635ae"
+  "sha256": "8aa4d5f67b93f3b921c1c3c874d33411f7de169a54e742c90e57e2849c901b3f"
+ },
+ "banners/v11/dice.js": {
+  "from": "a3d7bcb:src/games/banners/dice.js",
+  "sha256": "d34101a0dbe650f1dfd336f5fbb330f4429c65b5378fb0c5c19c3aa63c2d6834"
  },
  "banners/v11/lead.js": {
   "from": "a3d7bcb:src/games/banners/lead.js",
   "sha256": "1e63e89e18154d1b12b4aab8dafbb5297e4db957031f5bc31774b19b41908149"
  },
+ "banners/v11/marks.js": {
+  "from": "a3d7bcb:src/games/banners/marks.js",
+  "sha256": "ddc92cadf7330582eadafd1e2a94f54f1e7f5d060e351316727ded9c4aee6b83"
+ },
  "banners/v11/rules.js": {
   "from": "a3d7bcb:src/games/banners/rules.js",
-  "sha256": "61f20a7532677abab226f985b109f744f9c525524e035764af1269469dede208"
+  "sha256": "f7715a81ac0399364e87166279367a38911ff6b0f1836066f57fc3e1b374e1ce"
+ },
+ "banners/v11/src/games/areas.js": {
+  "from": "a3d7bcb:src/games/areas.js",
+  "sha256": "687fffb3ff9e8236480f8714e430ee657c2da0408ef67d97eea20cba607a12a1"
+ },
+ "banners/v11/src/games/atlas.js": {
+  "from": "a3d7bcb:src/games/atlas.js",
+  "sha256": "5404652a4ad7c7e26c8729f5d758a6a905fb6c0e1924b2091188d63679aa0046"
+ },
+ "banners/v11/src/games/hex.js": {
+  "from": "a3d7bcb:src/games/hex.js",
+  "sha256": "29e9544e6a45b95bd0b0c32b9dfeb31f2ee36dff8cdba452b5ee417dcd89c99e"
+ },
+ "banners/v11/src/games/maps/atlas.js": {
+  "from": "a3d7bcb:src/games/maps/atlas.js",
+  "sha256": "c52c33ad39b7e53df0f43921cf0f6ec9b9d47df5a1adc68f5094e1f5455bd050"
+ },
+ "banners/v11/src/games/maps/world.js": {
+  "from": "a3d7bcb:src/games/maps/world.js",
+  "sha256": "1a74aa9a8cf27bead4205ead2eeb1c63f4b6d65f2a8ea7ae38521a44afae0be7"
  },
  "banners/v12/bot.js": {
   "from": "ea56374:src/games/banners/bot.js",
-  "sha256": "075fcc04449cf68db1fb27757aff81f80672a8fac7e7586f057491b033e3f60a"
+  "sha256": "89f3e1f8b0d94a2a2508ff644839e3e4866d20cc85b21514c6e03b2f5e80f1d3"
+ },
+ "banners/v12/dice.js": {
+  "from": "ea56374:src/games/banners/dice.js",
+  "sha256": "71e6bc785c983037565ce8a9f89322cf3fcddb9438a2c8961aebd59e9700eb9a"
  },
  "banners/v12/lead.js": {
   "from": "ea56374:src/games/banners/lead.js",
   "sha256": "458ca52a6c1d0c3b792abb78093ef3a48507f0b961e634ab87dea429bc477029"
  },
+ "banners/v12/marks.js": {
+  "from": "ea56374:src/games/banners/marks.js",
+  "sha256": "5c518e0e7ab18813b4c313ca1fc6700df6c790e9c9eb6110ae65ab0887376327"
+ },
  "banners/v12/rules.js": {
   "from": "ea56374:src/games/banners/rules.js",
-  "sha256": "6125e5ca6695e65a9c7d253b523fda190e8e710011b11176fcac707b42de56aa"
+  "sha256": "1b4af45152c6bf7fd614e5840117682603bfc4e72bb131934a2bdd55e2d3ceeb"
+ },
+ "banners/v12/src/games/areas.js": {
+  "from": "ea56374:src/games/areas.js",
+  "sha256": "67b9a31c498a76e3719abba2e49f6868d8a287efda7044dfadd947baa05c6633"
  },
  "banners/v12/src/games/atlas.js": {
   "from": "ea56374:src/games/atlas.js",
-  "sha256": "bea377027676b9301a80e04c49034b06373415777bacd14d4ee98ae96ce780de"
+  "sha256": "7655b7ee278af9ec3e235e6b051efde818792e01e24201e29b4db9d4183d39b7"
+ },
+ "banners/v12/src/games/hex.js": {
+  "from": "ea56374:src/games/hex.js",
+  "sha256": "34df3bb71f316dab97bdd7039123c6aea44ebfbafdac6076ccce8451b91e123d"
+ },
+ "banners/v12/src/games/maps/atlas.js": {
+  "from": "ea56374:src/games/maps/atlas.js",
+  "sha256": "4ef4bf781381b9d83103a5a5f10bf8abdc1656bdde1663e2e3b8439a5e5784fb"
+ },
+ "banners/v12/src/games/maps/world.js": {
+  "from": "ea56374:src/games/maps/world.js",
+  "sha256": "3cb8d7c795ae561495f52a091cb0d05cbef010495146cfd4660e250963e180bf"
  },
  "banners/v13/bot.js": {
   "from": "119380d:src/games/banners/bot.js",
-  "sha256": "18aa922fe712c74f7fd76c3c86feaff17928f31285d08873c3da6de4ec728a68"
+  "sha256": "aea2327a369bd5fcdb18983457981b86ee0fe6bad3973fbf84418c56b248d1a4"
+ },
+ "banners/v13/dice.js": {
+  "from": "119380d:src/games/banners/dice.js",
+  "sha256": "84762bdf17102317c0b4ff678e0de3ea33847858856b28dfa831ccc653e84c3f"
  },
  "banners/v13/lead.js": {
   "from": "119380d:src/games/banners/lead.js",
   "sha256": "55625a4dff3f128277fcaa69fe15a4386fb1863a61b2fda4b7f74dc16d915885"
  },
+ "banners/v13/marks.js": {
+  "from": "119380d:src/games/banners/marks.js",
+  "sha256": "24e70b16d84ff3145b260efb4792a0b416e15d43b1a579adb7ea510258560d60"
+ },
  "banners/v13/rules.js": {
   "from": "119380d:src/games/banners/rules.js",
-  "sha256": "859c4098965dfed2ebeffee288730ff317b364c634765465d81e3c02906d5917"
+  "sha256": "a488609238888632dea91e0ae465e3bbb9800fef4e674ddf61296ae787f81179"
+ },
+ "banners/v13/src/games/areas.js": {
+  "from": "119380d:src/games/areas.js",
+  "sha256": "33262a8bf7c4bc02bdb81c5ab7804dee734a2f177c199ed3514a6c486187d302"
+ },
+ "banners/v13/src/games/atlas.js": {
+  "from": "119380d:src/games/atlas.js",
+  "sha256": "19b062c69fe98d3acee06c3c040fb5534c66dffa4363065c9310c6cd89819d54"
+ },
+ "banners/v13/src/games/hex.js": {
+  "from": "119380d:src/games/hex.js",
+  "sha256": "29f941b718fa3ef6b848cd2e864b692af0c2bb8f066fe6f18758a09d8a4dc501"
+ },
+ "banners/v13/src/games/maps/atlas.js": {
+  "from": "119380d:src/games/maps/atlas.js",
+  "sha256": "286ad2424e8016f81632a4d92fbbee2ce9e39fbecf07d1f6721001b31d19bc76"
+ },
+ "banners/v13/src/games/maps/world.js": {
+  "from": "119380d:src/games/maps/world.js",
+  "sha256": "b9f76f36bf044d21e6eefbf5e236a15a48813c6ecd810ab3d48e83b2645e0eec"
  },
  "banners/v14/bot.js": {
   "from": "262ca81:src/games/banners/bot.js",
-  "sha256": "06f959786da275ac23ee2050164f3c816a103b0754baef453aff1fa842ea3b2b"
+  "sha256": "73292cecad73573185c2c4727f5138e5ce688aee5e1729c71bd60124b6921ca2"
+ },
+ "banners/v14/dice.js": {
+  "from": "262ca81:src/games/banners/dice.js",
+  "sha256": "4d42b5131e1c654db3f47461fad6a5622d0c31fbfcfa44bb66fbf79ba5b41c8c"
  },
  "banners/v14/lead.js": {
   "from": "262ca81:src/games/banners/lead.js",
   "sha256": "db46f136fa28f2cc62a0a93616cab2ef21b32a7f969262a6db52d8a4fcc24a29"
  },
+ "banners/v14/marks.js": {
+  "from": "262ca81:src/games/banners/marks.js",
+  "sha256": "0adaa018b93cf4013f2fb4e5f83ab6fee222e22f83d0a988f549dc5cc4c7545b"
+ },
  "banners/v14/rules.js": {
   "from": "262ca81:src/games/banners/rules.js",
-  "sha256": "e911b846ea9fa588364af6ad3a3a7ae2fdc5406ef4f7423df2c38c82d9b16cb2"
+  "sha256": "5f9bb03602b5479c9281a2a31ded409c1ceb6cc9961fb4576ebec43b8d988762"
+ },
+ "banners/v14/src/games/areas.js": {
+  "from": "262ca81:src/games/areas.js",
+  "sha256": "5699e6324cc15db6400e972cd494e5f97173a828266086d461371d0a17a27aa4"
+ },
+ "banners/v14/src/games/atlas.js": {
+  "from": "262ca81:src/games/atlas.js",
+  "sha256": "6f4705f33af68656cb02d0990bf51b85fb0b184c61d85a7f4dcc5f74b839c99d"
+ },
+ "banners/v14/src/games/hex.js": {
+  "from": "262ca81:src/games/hex.js",
+  "sha256": "bb85a39f33bda673c63be694437402713209831db37a8afdd14cc5a6517f6e2f"
+ },
+ "banners/v14/src/games/maps/atlas.js": {
+  "from": "262ca81:src/games/maps/atlas.js",
+  "sha256": "cef4c1dd8e1f553f5925a8db3a8e9d4910fae621140bee61a161420cf3124b62"
+ },
+ "banners/v14/src/games/maps/world.js": {
+  "from": "262ca81:src/games/maps/world.js",
+  "sha256": "ffda9d2ccd3fcf53a884ad58052b526e63b35b4e9d8a5df3e2470d8cf84f0a57"
  },
  "banners/v8/bot.js": {
   "from": "v0.10.13:src/games/banners/bot.js",
-  "sha256": "8da60623ed5829f067a5c359df216061dbb52aa60c8500556df89127d460dd2f"
+  "sha256": "b1e83b8236e5d2bd4324435d80337e20b956d497cf3e3e81882121552f24475d"
+ },
+ "banners/v8/dice.js": {
+  "from": "a329c8a:src/games/banners/dice.js",
+  "sha256": "04ab39a54962880f89125dd9da82bfe927a63e5eeb7608c1f6d031ecffafe628"
+ },
+ "banners/v8/marks.js": {
+  "from": "a329c8a:src/games/banners/marks.js",
+  "sha256": "a6bafa9a842999932aa6ead2d4513f4e5e2285fcf6c743a0184f9b60b5aa9eb2"
  },
  "banners/v8/rules.js": {
   "from": "v0.10.13:src/games/banners/rules.js",
-  "sha256": "f650cdeb587040e607b9ffe15935b80d5919916531b23b4d90c57232f6cc0f9a"
+  "sha256": "7955a9211142c0b9365eaa9ab48c08012b017a68c05c940d4b515be69056cc22"
+ },
+ "banners/v8/src/games/areas.js": {
+  "from": "a329c8a:src/games/areas.js",
+  "sha256": "25ce48a374ce13b2bb5fabd3066da456176c65993a72116b34c430bea2704d5a"
+ },
+ "banners/v8/src/games/hex.js": {
+  "from": "a329c8a:src/games/hex.js",
+  "sha256": "442beea0109332f8f597fc26bfb53fcd145c9562e69624367838d40baabc90d3"
+ },
+ "banners/v8/src/games/maps/world.js": {
+  "from": "a329c8a:src/games/maps/world.js",
+  "sha256": "fb22e205e9b3ec6e08aabba77120e52ed3f677c7a90cbef0660cc1992eed9ed8"
  },
  "banners/v9/bot.js": {
   "from": "d5d1b62:src/games/banners/bot.js",
-  "sha256": "89e8b4759615705615a49bdc57ce40e88d628a73e84db3f57819039ccabbd4b4"
+  "sha256": "becd6b35e12b733056558ec1ff44274b980a78a1f3ec70e270eee58879b496d9"
+ },
+ "banners/v9/dice.js": {
+  "from": "d5d1b62:src/games/banners/dice.js",
+  "sha256": "fcb2cf4ff7f946f472d53a0121962f472706ec427333994e39386d4320b07b2a"
+ },
+ "banners/v9/marks.js": {
+  "from": "d5d1b62:src/games/banners/marks.js",
+  "sha256": "cb0327dc36d29db9710204026f84f7be4245f530ed423dde1141084110879da2"
  },
  "banners/v9/rules.js": {
   "from": "d5d1b62:src/games/banners/rules.js",
-  "sha256": "07da479001771531f33257cc038ae9fad3a794c82015f166eafc66176ab39bae"
+  "sha256": "072bc1dd8f2bdfd9ab5294d8d1b855073c30ede8ad96aa92d1567313223889ef"
+ },
+ "banners/v9/src/games/areas.js": {
+  "from": "d5d1b62:src/games/areas.js",
+  "sha256": "e80bcc7db09427f1832b957ed4a3bbd6b4ccf9a90fb330840a10983b8cef569b"
+ },
+ "banners/v9/src/games/hex.js": {
+  "from": "d5d1b62:src/games/hex.js",
+  "sha256": "3243e04fd54c9c39981e9b194f629cc930037587da976de5be10e28410707899"
+ },
+ "banners/v9/src/games/maps/world.js": {
+  "from": "d5d1b62:src/games/maps/world.js",
+  "sha256": "906817453e940f31314a74c769a54cdc2d9d0a8efad10ef699ed7fecff23edb4"
  },
  "fable/v10/bot.js": {
   "from": "ea56374:src/games/fable/bot.js",
   "sha256": "913b92b2fe6efc3b83d0f0a3d402fabc23bd10789f52fe604cc6ace66dac580a"
  },
+ "fable/v10/islands.js": {
+  "from": "ea56374:src/games/fable/islands.js",
+  "sha256": "4cc8ebfdd9e3c40b6bfe8f7a75ae150420d4ff8cbc465c4b0a077d0cc0417e12"
+ },
  "fable/v10/rules.js": {
   "from": "ea56374:src/games/fable/rules.js",
-  "sha256": "23928ab901d5818988cca12b73c92df3d00ff54465677c5c04e31270b4aab685"
+  "sha256": "c4779fe8e08b1eff7b6d3c702c24c90e4b500b6b0fb20c85c5504b932bb9ae92"
+ },
+ "fable/v10/src/games/hex.js": {
+  "from": "ea56374:src/games/hex.js",
+  "sha256": "6e813f6c50e592f9ebc41b9de1768e764eef32b6e966aba1db51a52ed9e5d429"
  },
  "fable/v8/bot.js": {
   "from": "v0.10.13:src/games/fable/bot.js",
   "sha256": "883892b539d4a86e0d4ad4bc8b8ac205f1a11db233e4afc542e498e1bb5a0cab"
  },
+ "fable/v8/islands.js": {
+  "from": "a329c8a:src/games/fable/islands.js",
+  "sha256": "3cb0cf288da3d042c44f5e0ea19b016a3cd9fdaef709a6e0d4ed1181eb533aee"
+ },
  "fable/v8/rules.js": {
   "from": "v0.10.13:src/games/fable/rules.js",
-  "sha256": "e51fd391541d8cb51b630a2045ad0cef5487614fdb412f78485d9965cd489910"
+  "sha256": "fd0db769ce651ea2cd5862f77b213e59c9c97c5401f758ae74d05f5f9c8a49ae"
+ },
+ "fable/v8/src/games/hex.js": {
+  "from": "a329c8a:src/games/hex.js",
+  "sha256": "7015ac700d38655c8bda494b89f9c9d1cd0cae248a63be6eb62dbc37002399a0"
  },
  "fable/v9/bot.js": {
   "from": "42e7ea0:src/games/fable/bot.js",
   "sha256": "046341800e0568e812a84bf84510f040b71c27e1dea1a5f5bcf68b9a370e92ed"
  },
+ "fable/v9/islands.js": {
+  "from": "42e7ea0:src/games/fable/islands.js",
+  "sha256": "1061b51f71a389300c6f4ac40c0ae212ab120513f27b7c094f50b689a21fb7cc"
+ },
  "fable/v9/rules.js": {
   "from": "42e7ea0:src/games/fable/rules.js",
-  "sha256": "1408bf52a63afa3a9cf22b35604b65b65d092b942061df2e65af28bff4249370"
+  "sha256": "09b83b2984cf9ebc777501486ff41b1595731093a46523198c4a1b91104d3feb"
+ },
+ "fable/v9/src/games/hex.js": {
+  "from": "42e7ea0:src/games/hex.js",
+  "sha256": "860b9e24c9d3d73404a1ef01272be80949e3eded251e3b967929ab98bc3f2ed2"
  },
  "garden/v1/bot.js": {
   "from": "v0.10.13:src/games/garden/bot.js",
@@ -109,7 +301,11 @@
  },
  "garden/v1/rules.js": {
   "from": "v0.10.13:src/games/garden/rules.js",
-  "sha256": "0c8841bd43037df00c7c3341293236e6d5c3b27078955090da20d7d084f00c3d"
+  "sha256": "3b1a0ce73b5e159a566db4e9bd6c96e1c05bac8be554ec2c48504e3d6b63e8a6"
+ },
+ "garden/v1/src/games/hex.js": {
+  "from": "a329c8a:src/games/hex.js",
+  "sha256": "d7dd6a7635b1b2f3f2f1c4b5ca23644f66957e915c81a98568489c2458b11f68"
  },
  "garden/v2/bot.js": {
   "from": "cb554f3:src/games/garden/bot.js",
@@ -117,7 +313,11 @@
  },
  "garden/v2/rules.js": {
   "from": "cb554f3:src/games/garden/rules.js",
-  "sha256": "5a36534d26794e39c9719f7399b637d169e4c436e8d31a6c23774e319a1ecb87"
+  "sha256": "ee888011cfed80331676de7f616711a79615aaf3ed785a7019300cb85c4baa8c"
+ },
+ "garden/v2/src/games/hex.js": {
+  "from": "cb554f3:src/games/hex.js",
+  "sha256": "b3129d3b92b7517ad050832daf7f086a2df0cbbb95b483b68010ec941f148986"
  },
  "garden/v3/bot.js": {
   "from": "119380d:src/games/garden/bot.js",
@@ -125,7 +325,11 @@
  },
  "garden/v3/rules.js": {
   "from": "119380d:src/games/garden/rules.js",
-  "sha256": "232eb24e47b9e1f50f3e475e63ce015def74ef2e80ca0b4e4678a69dad6f3421"
+  "sha256": "d73fe61703d7fa1804b23e033298fbcac09923446474fbfffac22234b7ecdcb2"
+ },
+ "garden/v3/src/games/hex.js": {
+  "from": "119380d:src/games/hex.js",
+  "sha256": "33be301956017d5aef0de0b72e9b889b83956dd70876b0c1e400c93065198ecd"
  },
  "glass/v6/bot.js": {
   "from": "d5d1b62:src/games/glass/bot.js",
@@ -181,11 +385,19 @@
  },
  "inch/v12/live.js": {
   "from": "v0.10.13:src/games/inch/live.js",
-  "sha256": "88eae5612c7954f8d9bc1716f2ca2cfb7b2c34b55eeb26714b1ff7b6fc9c1bda"
+  "sha256": "3492397b64bc6364d17961690ceedd024d7accae6e240260b520be60e42d82fe"
  },
  "inch/v12/rules.js": {
   "from": "v0.10.13:src/games/inch/rules.js",
-  "sha256": "e5f7a9242a6364547db51fde3ddc93015ce31b60bc4b357b35eb88336adff288"
+  "sha256": "67345fc8cb0df683c7eacc621644cedf99aa4842f0d45a4eb93d6767782728a0"
+ },
+ "inch/v12/src/games/hex.js": {
+  "from": "a329c8a:src/games/hex.js",
+  "sha256": "9c6ecb8095bd6f972b13d7e6df2febbc86d0ef544325dd5d2a5e6f4341249fbe"
+ },
+ "inch/v12/src/games/maps/world.js": {
+  "from": "a329c8a:src/games/maps/world.js",
+  "sha256": "dd4e7bd8d7d6c9e81d16c36007103a9595a1d383da62b56b94b1576690df0506"
  },
  "inch/v13/bot.js": {
   "from": "b44b069:src/games/inch/bot.js",
@@ -193,11 +405,19 @@
  },
  "inch/v13/live.js": {
   "from": "b44b069:src/games/inch/live.js",
-  "sha256": "737f5cdf8b83c5f27305f606d7861793ae87083a96c0d31cc5c74b5fcd2e0c2a"
+  "sha256": "df4697da04742213983e5db9b091bacaf1a92fb9df90e7fd62ddec03da6e8f9d"
  },
  "inch/v13/rules.js": {
   "from": "b44b069:src/games/inch/rules.js",
-  "sha256": "cb2078b40cecc97c0d11bbc4853a5262df56cf4d201d082bf461d680721260ae"
+  "sha256": "f6c88c8219b1ef9be1de51eafe17d22414db68d0a6ee4e5126da15dd1c13edb6"
+ },
+ "inch/v13/src/games/hex.js": {
+  "from": "b44b069:src/games/hex.js",
+  "sha256": "f1e8b4af104b81189bc13850cb5c6efa0675e725a016187e1d53e5fea6a13f63"
+ },
+ "inch/v13/src/games/maps/world.js": {
+  "from": "b44b069:src/games/maps/world.js",
+  "sha256": "5d99fdb8403bb5c467f4c9482bf9548c061c27585793b100b4c35e54ea2d0ce7"
  },
  "inch/v14/bot.js": {
   "from": "119380d:src/games/inch/bot.js",
@@ -205,59 +425,139 @@
  },
  "inch/v14/live.js": {
   "from": "119380d:src/games/inch/live.js",
-  "sha256": "5ebc364fba94fc02d3374bad0b7de64d034c1dd2edb97a7a60fbf905ce6ad64a"
+  "sha256": "f90be63ac26ade150de4a77ba8f44767caf22ef5a4772ca0e4d53bdf65126be9"
  },
  "inch/v14/rules.js": {
   "from": "119380d:src/games/inch/rules.js",
-  "sha256": "1c783de304458dae06b61cf3aba9a9e89dbce9659822d5f940bf9ca6d1977cb3"
+  "sha256": "96e33222332f69fcceffde8c3bc91c4579d0279d5a69139155432b883a3abb6b"
+ },
+ "inch/v14/src/games/hex.js": {
+  "from": "119380d:src/games/hex.js",
+  "sha256": "d39c2cb1aaeb5d1b70b8776cf45ff8a718bf4abaa1ce2de3cff0c5da3c5b0ac8"
+ },
+ "inch/v14/src/games/maps/world.js": {
+  "from": "119380d:src/games/maps/world.js",
+  "sha256": "e12647f0547167e0d83623d40e8c4540c83fff0e5d59f3847ee07a53bf18408b"
  },
  "margins/v2/bot.js": {
   "from": "v0.10.13:src/games/margins/bot.js",
-  "sha256": "72fe29980bae416fe238b0434c1ae1981d533d97b401fda36a61ac993856e36b"
+  "sha256": "57c4f0c184fe692b1fb6da90d033ab9441c80aa1e85103fcdab0e223c666ade5"
+ },
+ "margins/v2/forms.js": {
+  "from": "a329c8a:src/games/margins/forms.js",
+  "sha256": "79728c8b36f795c49a29964a195945e64a167fa6ba760a79fb964352f01d63b0"
+ },
+ "margins/v2/map.js": {
+  "from": "a329c8a:src/games/margins/map.js",
+  "sha256": "2a56d6d7b6d7df04d793033c47a2496c01f1c650ab6f4b314dd8b082987f008e"
+ },
+ "margins/v2/resolve.js": {
+  "from": "a329c8a:src/games/margins/resolve.js",
+  "sha256": "7cb9ba5d6735e2d0103449300c35df3358661dd87fd3cc9b1c5001164dee7b18"
  },
  "margins/v2/rules.js": {
   "from": "v0.10.13:src/games/margins/rules.js",
-  "sha256": "82a2b443317139cff688010fdf1b043f7fbd7eb20ae65de29c31c2978282f78f"
+  "sha256": "afe1af3c0c10a5c66859ea33b5521d8003da9cf66b5f56ef240cb2c670e4dc7e"
  },
  "margins/v3/bot.js": {
   "from": "b44b069:src/games/margins/bot.js",
-  "sha256": "8c656e3cac8fab424b4e7f23e0e6193cd8a31aca60fb6d22ca710429ce2a1d40"
+  "sha256": "7059eb1bad7d70a8bc100b414120d971b3101db42adf3fb2d3d1fefe53326e34"
+ },
+ "margins/v3/forms.js": {
+  "from": "b44b069:src/games/margins/forms.js",
+  "sha256": "2ee4b29ee42883dae06d2864ae7a180bc12b5676da16047205f98f8169aac6f3"
+ },
+ "margins/v3/map.js": {
+  "from": "b44b069:src/games/margins/map.js",
+  "sha256": "daf9a913dcbf7a4d66d78dfe3d5c700d433aa5252fdae0c6fec8bea5ff66248a"
+ },
+ "margins/v3/resolve.js": {
+  "from": "b44b069:src/games/margins/resolve.js",
+  "sha256": "f86a156fb1c0a03c9302049f90dfd0fd7cd92206d6146d1b9748d7c162705af0"
  },
  "margins/v3/rules.js": {
   "from": "b44b069:src/games/margins/rules.js",
-  "sha256": "f14a1dbb29d23f5a913bfa5721c99efd32576e461006b9ef09426e7f5aebf7c3"
+  "sha256": "c330aed9ec1fc45c939b2736462d3edb89e3a1866371f8207e7539e6713c84e6"
  },
  "margins/v4/bot.js": {
   "from": "ea56374:src/games/margins/bot.js",
-  "sha256": "8b641c08024bd278ca4aab9de771e627a0752c7667695e47fa5c90330177601c"
+  "sha256": "41a5a5c260d689bd01a05740fc60c8cd26b788ade7332fa64f5f05aa8ae9cc21"
+ },
+ "margins/v4/forms.js": {
+  "from": "ea56374:src/games/margins/forms.js",
+  "sha256": "a6536ac2e1a4de37404b12df4e1ef5e658715768e2a73f77c268476a0850bd9f"
+ },
+ "margins/v4/map.js": {
+  "from": "ea56374:src/games/margins/map.js",
+  "sha256": "be3e0c40a6483d5149658ea97aa1cb865471bb894358d12dfb45912519481a83"
+ },
+ "margins/v4/resolve.js": {
+  "from": "ea56374:src/games/margins/resolve.js",
+  "sha256": "08ac0150d47292803c49dbaa75d7831c21052124b27fa3066bca6a0346fbfe57"
  },
  "margins/v4/rules.js": {
   "from": "ea56374:src/games/margins/rules.js",
-  "sha256": "c075f72f03650a019fb6276af234e42c04e1077470c8714a344e282ea46a71f2"
+  "sha256": "5f0f1d948209223f41e47ae991989ceb3410f81816dd5701f57523b420e8a864"
+ },
+ "margins/v4/units.js": {
+  "from": "ea56374:src/games/margins/units.js",
+  "sha256": "0e670ecda7b1c5feab0fed4accbc525b581cba90452d0c751006c96300578437"
  },
  "margins/v5/bot.js": {
   "from": "dc843cc:src/games/margins/bot.js",
-  "sha256": "53305f60bede0b0dc27014eabae570ae2de111a07bc82b5231340414a85a6baa"
+  "sha256": "abbf115550b6534cb007491496d7e5c290d718312c56e80fcb71f9b3eabf9911"
+ },
+ "margins/v5/forms.js": {
+  "from": "dc843cc:src/games/margins/forms.js",
+  "sha256": "719f856e50ea4ba02a43ed62cdca62b85e6a42d5ef9791a6d6ad94186555cb0b"
+ },
+ "margins/v5/map.js": {
+  "from": "dc843cc:src/games/margins/map.js",
+  "sha256": "7c6556374ac359c8f2381bf633fc869cdaeca318e6e2dc5096c3d62e848fe277"
+ },
+ "margins/v5/resolve.js": {
+  "from": "dc843cc:src/games/margins/resolve.js",
+  "sha256": "edd55228911fcc8fc8260137017e42082c58efb1883c7289d86373caaace480a"
  },
  "margins/v5/rules.js": {
   "from": "dc843cc:src/games/margins/rules.js",
-  "sha256": "217bb8e29df6e95b5b1d067f11db848d5fdb6f99243d6889cd60d2ab2f3122d3"
+  "sha256": "056967e6d05173960665eb355d9b0f9c7cd2f3eebfad42702c38560cd0f6d06a"
+ },
+ "margins/v5/units.js": {
+  "from": "dc843cc:src/games/margins/units.js",
+  "sha256": "e33a93fdb282eb254dedce44118dcd0e0825d28ed5e9a63d0cfa0e54dda4b705"
  },
  "margins/v6/bot.js": {
   "from": "119380d:src/games/margins/bot.js",
-  "sha256": "330feaa724d98c65f4d466754111e83413a447ad5048ecf017cc71288d2a05cb"
+  "sha256": "898e3ae2bc5d6bc7bf5cb3f692c7d258cccf253eabc3bfdae19f348ed4aabf2f"
  },
  "margins/v6/fleets.js": {
   "from": "119380d:src/games/margins/fleets.js",
   "sha256": "b1e90ce707c8c60ec51f236c2f492c626fcde28bb2ff28d210320d193ec1ff09"
  },
+ "margins/v6/forms.js": {
+  "from": "119380d:src/games/margins/forms.js",
+  "sha256": "8f6fac1948ad3fb16ef7ce3bf8b23c0cd71522319344690c6308783be91dc0b2"
+ },
+ "margins/v6/map.js": {
+  "from": "119380d:src/games/margins/map.js",
+  "sha256": "8cd1472e99918c604a633d0184ce76d4fd3073c8bd85c436050b665fcb12130d"
+ },
+ "margins/v6/resolve.js": {
+  "from": "119380d:src/games/margins/resolve.js",
+  "sha256": "30fb8ff4b7f2113ec267be677a6672f697ae3a40f2157ea31b139e6ccc5a90f0"
+ },
  "margins/v6/rules.js": {
   "from": "119380d:src/games/margins/rules.js",
-  "sha256": "1a3c30fa8fe0960ad17d971ebad708f48df52f32950e26936607681e8d7c88f4"
+  "sha256": "358436c40044d171a25b49c8145fe62c3390c936b36d401dc6e0906685d995fe"
+ },
+ "margins/v6/units.js": {
+  "from": "119380d:src/games/margins/units.js",
+  "sha256": "afe71c9c728961ea77c724e74501bce0e8139e3e0fe6150d003421bae93388df"
  },
  "margins/v6/waters.js": {
   "from": "119380d:src/games/margins/waters.js",
-  "sha256": "a32916116e2daad0fdbb4dc6bff0908a80fcbf33b162177626863f9d76e7a455"
+  "sha256": "c4c15ff3dc41cf9e10281b95b9abed7f23e686a0e186bd2bd11d5b4e6a5a05ae"
  },
  "stacking/v3/bot.js": {
   "from": "v0.10.13:src/games/stacking/bot.js",
@@ -265,11 +565,15 @@
  },
  "stacking/v3/rules.js": {
   "from": "v0.10.13:src/games/stacking/rules.js",
-  "sha256": "902f641265ad911de4e8ab706ca4962dfbe3cb9a12f0e4199c915d827eccd81d"
+  "sha256": "83db2c2a728d55c01baa1f8eac8b23fcdb4a8eba5bf7dcb2010c0bb9d8eb3ea1"
  },
  "stacking/v3/search.js": {
   "from": "v0.10.13:src/games/stacking/search.js",
   "sha256": "e3eac3624ea33294d4d990da0a87a2e37c320a131cd56ee8004c35260a5b4220"
+ },
+ "stacking/v3/src/games/hex.js": {
+  "from": "a329c8a:src/games/hex.js",
+  "sha256": "1490596bdfa9f597bc8df60644b18c087df329d7b6e25596e729523fac16bb5f"
  },
  "stacking/v4/bot.js": {
   "from": "b8347d3:src/games/stacking/bot.js",
@@ -277,11 +581,15 @@
  },
  "stacking/v4/rules.js": {
   "from": "b8347d3:src/games/stacking/rules.js",
-  "sha256": "8264ae9d3313fc54e0774dedf93839d730bd021e640d242f7e256ec3ea1454a8"
+  "sha256": "2ac2c022cdcfef4988e21c59832e9047284010d61267b77b265b1f0154f71310"
  },
  "stacking/v4/search.js": {
   "from": "b8347d3:src/games/stacking/search.js",
   "sha256": "0ff14a7307d7003c2b71b3dcc10258e19d3ee4638ebb9effdf075a01fcabecf1"
+ },
+ "stacking/v4/src/games/hex.js": {
+  "from": "b8347d3:src/games/hex.js",
+  "sha256": "a182745acaae13d147aaccd733ef27d83a43d955bb8bafe1d56f4ac459235ca7"
  },
  "stacking/v5/bot.js": {
   "from": "ea56374:src/games/stacking/bot.js",
@@ -289,11 +597,15 @@
  },
  "stacking/v5/rules.js": {
   "from": "ea56374:src/games/stacking/rules.js",
-  "sha256": "57cfbee03944433c9b20921419dd98182821ff007ad5ef9f031eedb3d0964de7"
+  "sha256": "a203cdfff3437ba3da6dd1f5b96e73818ead292a2959a61c51dd7950b8a424ab"
  },
  "stacking/v5/search.js": {
   "from": "ea56374:src/games/stacking/search.js",
   "sha256": "f5ed49958b8e1d7f3a4353f9a3cc4697c25a24631a9bf928154c4fbbc18b9764"
+ },
+ "stacking/v5/src/games/hex.js": {
+  "from": "ea56374:src/games/hex.js",
+  "sha256": "c01d45e6fcf281986d0b4d5f799335e0aaeae460e14129784cdfb425ff9bb172"
  },
  "stacking/v6/bot.js": {
   "from": "119380d:src/games/stacking/bot.js",
@@ -301,11 +613,15 @@
  },
  "stacking/v6/rules.js": {
   "from": "119380d:src/games/stacking/rules.js",
-  "sha256": "9832514e0c0a8b2aec8ae37e0958adf4694ecdc20a71f759330d4045def32307"
+  "sha256": "a9137f80efbd00e3544df0143d5e7c4ca6b2622f3b2d48e3b68336153d531e54"
  },
  "stacking/v6/search.js": {
   "from": "119380d:src/games/stacking/search.js",
   "sha256": "3f17f55b4046d82777b925decc0c57f8e3e966e4420e3ffaeba063e76211309e"
+ },
+ "stacking/v6/src/games/hex.js": {
+  "from": "119380d:src/games/hex.js",
+  "sha256": "31f772024b9ac7251fdc2ba2ebefd3a96293f48803983f12f39f8a0ac64a7c30"
  },
  "stacking/v7/bot.js": {
   "from": "e9ef300:src/games/stacking/bot.js",
@@ -313,11 +629,15 @@
  },
  "stacking/v7/rules.js": {
   "from": "e9ef300:src/games/stacking/rules.js",
-  "sha256": "ed27b361e6285f3b7823a5914de7f2d201edbd9143b78e4b370a4d73f40c1df2"
+  "sha256": "0481921df72cd5218f0f22fd4c2d3017fa57b396e853ed4c24a73d09e4a1ee91"
  },
  "stacking/v7/search.js": {
   "from": "e9ef300:src/games/stacking/search.js",
   "sha256": "ffed6c03f8f0616c495bc642f4718573e5de72f7132b07ccb8842e311bdbb479"
+ },
+ "stacking/v7/src/games/hex.js": {
+  "from": "e9ef300:src/games/hex.js",
+  "sha256": "490d7dc5dda4d6497b733a24d818d6324a7bdac006e1dc21d65e7ec9898ed7d0"
  },
  "tile/v1/bot.js": {
   "from": "v0.10.13:src/games/tile/bot.js",

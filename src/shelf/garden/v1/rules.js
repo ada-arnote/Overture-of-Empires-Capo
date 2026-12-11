@@ -8,7 +8,7 @@
 // otherwise, at the turn limit, the count decides. The second gardener may swap sides after the first sow.
 // Traditional is the genre as it is remembered: a wide bed, home beds to sow from, long shifts, most links at the end.
 // Capo is our own quick game: a smaller bed, sow on any rim cell, short shifts, points at the end. Custom is every switch.
-import { hexBoard } from "../../../games/hex.js";
+import { hexBoard } from "./src/games/hex.js";
 
 export const NONE = -1, KINDS = 5, EACH = 3, POND = 1, WIN = 1000000;
 /** The kinds, in order round the wheel. Working names. */

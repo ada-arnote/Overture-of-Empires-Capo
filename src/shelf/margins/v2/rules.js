@@ -20,11 +20,11 @@
 // every other seat; when the years run out, the most ports (ties shared).
 // Capo: points at each winter (1 a port; in each land, 3 for the most provinces and 1 for the next); the most after
 // the last winter wins; ties go to more ports, then the better word (promises kept less broken), then more provinces.
-import { CAST, FORMS, judge } from "../../../games/margins/forms.js";
-import { bySea, mapOf } from "../../../games/margins/map.js";
-import { resolve } from "../../../games/margins/resolve.js";
+import { CAST, FORMS, judge } from "./forms.js";
+import { bySea, mapOf } from "./map.js";
+import { resolve } from "./resolve.js";
 
-export { mapOf, bySea } from "../../../games/margins/map.js";
+export { mapOf, bySea } from "./map.js";
 export const VERSION = "2";
 export const NONE = -1;
 export const YEARS = { classic: 8, ours: 4 };

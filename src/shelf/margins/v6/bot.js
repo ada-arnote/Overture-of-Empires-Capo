@@ -18,7 +18,7 @@
 // seats, 2 more for each seat past that) and no nation is within three cities of a majority, or in any case from a
 // late year (15, 10 more for each seat past four), so a game of bots always ends but bigger tables are played out.
 import { chance, seedState } from "../../../core/index.js";
-import { CAST } from "../../../games/margins/forms.js";
+import { CAST } from "./forms.js";
 import { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, ordersAt, pending, portsOf, retreatsFor, strengthOf, toWin } from "./rules.js";
 import { linksOf, stepsOf } from "./waters.js";
 

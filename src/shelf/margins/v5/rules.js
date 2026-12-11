@@ -36,12 +36,12 @@
 // The press option: "full" (talk and bargains), "public" (pledges to everyone only, no asks), "none" (no talk at all).
 // Capo: points at each winter (1 a port; in each land, 3 for the most provinces and 1 for the next); the most after
 // the last winter wins; ties go to more ports, then fewer promises broken, then more provinces, then more strength.
-import { CAST, FORMS, judge } from "../../../games/margins/forms.js";
-import { bySea, mapOf } from "../../../games/margins/map.js";
-import { resolve } from "../../../games/margins/resolve.js";
-import { adjudicate, retreatsOf } from "../../../games/margins/units.js";
+import { CAST, FORMS, judge } from "./forms.js";
+import { bySea, mapOf } from "./map.js";
+import { resolve } from "./resolve.js";
+import { adjudicate, retreatsOf } from "./units.js";
 
-export { mapOf, bySea } from "../../../games/margins/map.js";
+export { mapOf, bySea } from "./map.js";
 export const VERSION = "5";
 export const NONE = -1;
 export const YEARS = { classic: 0, ours: 4 }; // 0: no limit (Traditional plays until a majority or an agreed draw)

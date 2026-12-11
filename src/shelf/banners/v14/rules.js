@@ -3,14 +3,14 @@
 // Concerto of Conquest. Place strength, attack with dice as often as you like, move once.
 // Three sets of rules: Traditional is the genre as it is remembered, Capo is our own quicker game, Coda is every switch by hand.
 // Expansions are added to any of them.
-import { MAPS, areaBoard, bonusOf as ruleOf, bordersOf } from "../../../games/areas.js";
-import { atlasBoard } from "../../../games/atlas.js";
+import { MAPS, areaBoard, bonusOf as ruleOf, bordersOf } from "./src/games/areas.js";
+import { atlasBoard } from "./src/games/atlas.js";
 // what a land pays is kept with the board maker, which reads the same rule to keep lands even; the atlas's lands pay fixed amounts
-export { bordersOf } from "../../../games/areas.js";
+export { bordersOf } from "./src/games/areas.js";
 export const bonusOf = (b, land) => (b.pay ? b.pay[land] : ruleOf(b, land));
-import { DICE, odds as chanceOf, meet, toll as tollOf } from "../../../games/banners/dice.js";
+import { DICE, odds as chanceOf, meet, toll as tollOf } from "./dice.js";
 // legacy hook: a campaign's marks, read at the start only
-import { applyMarks, checkMarks } from "../../../games/banners/marks.js";
+import { applyMarks, checkMarks } from "./marks.js";
 
 export const NONE = -1, HAND = 5, FORT = 4;
 const BASE = 3, PER = 3, WILD = 3;

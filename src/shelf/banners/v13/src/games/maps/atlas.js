@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Frozen copy of banners rules version 13 from 119380d (src/games/maps/atlas.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// Made by python tools/world.py --atlas: the classic size (ruling 176), our own provinces on world.js's coast. Do not edit by hand.
+export const COLS = 124, ROWS = 56;
+export const LANDS = ["the Frost March", "the Sun Coasts", "the Old Kingdoms", "the Middle Sands", "the Silk Lands", "the Far Isles"];
+export const NAMES = ["Beringia", "Barrens", "Hudson", "Laurentia", "Ice Cap", "Cordillera", "Heartland", "Tidewater", "Anahuac", "Llanos", "Amazonia", "Altiplano", "Pampas", "Fjordland", "Albion", "Iberia", "Rhineland", "Balkans", "Sarmatia", "Atlas", "Nile", "Arabia", "Sahel", "Rift", "Cape", "Red Isle", "Turan", "Ob", "Taiga", "Lena", "Amur", "Indus", "Deccan", "High Plateau", "Yellow River", "Mekong", "Sunrise Isles", "Sunda", "Borneo", "Papua", "Outback", "Tasman"];
+export const MARKS = [2239, 5231, 1537, 3893, 338, 5545];
+export const REGION = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5];
+export const CROSSINGS = [[0, 29], [4, 3], [4, 14], [14, 16], [14, 13], [10, 22], [25, 23], [25, 24], [35, 37], [37, 38], [38, 39], [39, 40], [37, 40], [40, 41], [36, 30], [36, 34]];
+// One line a row. A number before a sign repeats it. A dot is sea; ~ marks a sign that is itself a number.
+export const CELLS = [
+  "27.5B3.17E42.c29",
+  "23.8B6.15E38.7c9.2d16",
+  "16.B7.B.2B.B9.13E37.8c10.d16",
+  "15.7B.4B.3CD7.12E35.3b11c3d4.d16",
+  "16.B.5B3.B.3C3D6.11E31.7b11c11d13",
+  "2.8A3.4B2.4B.3B2.2C4D5.10E15.4N12.8b11c14d2.3d5",
+  "2.12A7B.B.3B4C.4D5.8E15.7N2S3.2S11b11c2e20d2",
+  ".12A13B4C3.4D3.6E17.7N7S12b11c2e22d",
+  "2.12A12B5C.5D4.4E18.3N.2N2S.6S11b11c3e18d3",
+  "2.11A11B3C4.D2.2D5.3E16.5N.2N10S11b11c3e17d4",
+  "2.12A10B2C6.3D7.2E13.2O2.4N.N11S12b10c5e8d.4d6",
+  "3.2A6.2A10B3C5.6D18.4O.4N2.12S12b9c9e2.d2.2d9",
+  "4.A7.A3F7B5C4.6D17.5O3.2N.12Sa12b7c9e6.2d9",
+  "13.4F6B7C.7D17.4O2.2Q2.Q12Sa11b7c8e7.2d10",
+  "14.8FB8C9D15.4O.6QR11S3a10b5c12e5.d10",
+  "14.8F2G6C8D17.2O2.6Q3R8S6a7b4hci13e16",
+  "16.7F5G3C6D19.O.8Q4R6S7a4b7h2i11e17",
+  "16.6F7GC8D15.2P3.P6Q4R.5S.8ab8h3i10e18",
+  "16.7F7G2H3D19.6PQ.Q.Q4R3.3S.9af8h4i7e19",
+  "15.7F7G4H20.6P2.Q.Q.3R.2R.3S2.7af8h6i4e2.3k16",
+  "16.6F7G4H21.5P7.R.6RSa.7a2f8h6i2.e.5k15",
+  "16.6F6G4H22.P.P.4T6.4R3V7a3f8h7i2.e.5k15",
+  "18.4F6G4H24.7T8.U5V4a5f8h6i4.5k15",
+  "18.3F2I4G3H25.9T.7U5V3a6f7h7i4.4k16",
+  "20.6I4.3H22.9T8U6Va8f7h7i23",
+  "21.4I4.4H20.10T7U.5V2.7f2g5h2j6i24",
+  "22.5I3.4H19.7T3W8U.7V3.2f5g3h4j3i25",
+  "22.4I.2I.4H19.3T7W8U.7V4.5g2.5j29",
+  "23.7I2.2H19.11W8U.5V6.4g3.5j28",
+  "23.3I.3IJ21.12W8U3V9.3g5.4j28",
+  "28.2I2J2.J18.12W7U2V11.2g7.2j28",
+  "28.I9J16.10W3U6X3V9.g6.l4.2m25",
+  "32.8J15.4W.5W11X16.4l.4m23",
+  "31.8J2K21.2W10X17.4l.4m6.2n16",
+  "31.8J3K20.2W10X18.3l.5m4.4n15",
+  "31.7J7K17.Y9X20.3l.4m4.5n15",
+  "31.2L5J9K16.2Y7X20.4l.3m5.5n14",
+  "31.5L10K17.3Y6X21.3l9.5n14",
+  "32.5L9K17.5Y5X.2Z30.n17",
+  "32.5L8K17.7Y3X.4Z25.3o2.o16",
+  "34.4L7K18.8YX.4Z24.8o15",
+  "34.4L7K18.7Y2.5Z22.11o14",
+  "35.3L6K20.7Y2.4Z21.13o13",
+  "34.3L3M2K21.7Y3.3Z21.14o13",
+  "34.L7M22.6Y28.14o12",
+  "34.7M23.5Y29.13o13",
+  "34.7M24.3Y30.3o4.6o6.2p5",
+  "33.6M67.4o5.4p5",
+  "33.5M78.4p4",
+  "33.3M79.5p4",
+  "34.3M79.4p4",
+  "32.3M81.3p5",
+  "33.3M88",
+  "33.2M89",
+  "33.2M89",
+  "124",
+];

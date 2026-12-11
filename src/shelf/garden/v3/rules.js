@@ -11,7 +11,7 @@
 // Version 3: Traditional plays as the original (no swap, the first plant on your own home bed, each kind its own reach); a
 // Stone and a Stake for each gardener, set in place of a free sow (pieces); and Custom switches: the opening, entry by gates,
 // facing kinds barred, the count when a pouch is empty, and a ring that need not win.
-import { hexBoard } from "../../../games/hex.js";
+import { hexBoard } from "./src/games/hex.js";
 
 export const NONE = -1, STONE = 2, KINDS = 5, EACH = 3, POND = 1, WIN = 1000000; // a Stone stands in the bed's owner list as 2, with no kind
 /** How far a shift goes, for each kind, when the reach switch says "kind". */

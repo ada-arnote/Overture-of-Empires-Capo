@@ -17,7 +17,7 @@
 // A draw (rules 5): a land-game bot writes one when no supply city has changed hands for STILL winters and it is not
 // within one city of a majority, or in any case from year TIRED, so a game of bots always ends.
 import { chance, seedState } from "../../../core/index.js";
-import { CAST } from "../../../games/margins/forms.js";
+import { CAST } from "./forms.js";
 import { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, pending, portsOf, retreatsFor, strengthOf, toWin } from "./rules.js";
 
 export const TIERS = ["easy", "normal", "hard"];
