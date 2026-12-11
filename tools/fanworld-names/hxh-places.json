@@ -1,5 +1,5 @@
 {
- "about": "Hunter x Hunter canon places from the wiki's Category:Locations (CC BY-SA), logged on the map by tools/hxhplaces.mjs. Row: [name, kind, parent, basis]. kind: town, site, region. parent: a name on the map or an earlier row. basis: stated (the wiki's 'located in'), implied (the series puts it there but the wiki does not), unplaced (no stated place: kept in the list, left off the map until the owner picks a home), covered (already on the map under another name or as a bigger region).",
+ "about": "Hunter x Hunter canon places from the wiki's Category:Locations (CC BY-SA), logged on the map by tools/hxhplaces.mjs. Row: [name, kind, parent, basis]. kind: town, site, region. parent: a name on the map or an earlier row. basis: stated (the wiki's 'located in'), implied (the series puts it there but the wiki does not), fan (no stated place in the wiki: a fan-land home chosen by us, tagged origin fan like the Naruto filler), unplaced (no stated place: kept in the list, left off the map until the owner picks a home), covered (already on the map under another name or as a bigger region).",
  "rows": [
   ["Antokiba", "town", "Greed Island", "stated"], ["Masadora", "town", "Greed Island", "stated"], ["Aiai", "town", "Greed Island", "stated"],
   ["Bunzen", "town", "Greed Island", "stated"], ["Limeiro", "town", "Greed Island", "stated"], ["Rubicuta", "town", "Greed Island", "stated"],
@@ -29,13 +29,13 @@
   ["Congo Gold Vein", "site", "Central Afrika", "implied"],
   ["Begerossé Union", "region", "Begerosse Union", "covered"], ["Dark Continent", "region", "", "covered"], ["Azian Continent", "region", "", "covered"],
   ["Yorbian Continent", "region", "", "covered"], ["New Continent", "region", "", "covered"], ["Lake Mobius", "region", "", "covered"], ["World of Hunter × Hunter", "region", "", "covered"],
-  ["Whale Island", "region", "", "unplaced"], ["Snakebeech Forest", "site", "", "unplaced"], ["Battera's Castle", "site", "", "unplaced"],
-  ["Beeskafmarro", "region", "", "unplaced"], ["Diksakura", "site", "", "unplaced"], ["D² Manufacturing Plant", "site", "", "unplaced"],
-  ["Egypersia", "region", "", "unplaced"], ["Fānlīn Medical College", "site", "", "unplaced"], ["Kotoritana Republic", "region", "", "unplaced"],
-  ["Lapet Republic", "region", "", "unplaced"], ["Lubo", "region", "", "unplaced"], ["Lukso Province", "region", "", "unplaced"],
-  ["Nancha City", "town", "", "unplaced"], ["Lurka Ruins", "site", "", "unplaced"], ["Miwal University", "site", "", "unplaced"],
-  ["Nebaska", "town", "", "unplaced"], ["Nostrade's Mansion", "site", "", "unplaced"], ["Parasta", "town", "", "unplaced"],
-  ["Parasta Airport", "site", "", "unplaced"], ["Sengi Guild", "site", "", "unplaced"], ["Shanha City", "town", "", "unplaced"],
-  ["Totoria District", "town", "", "unplaced"], ["Varvard", "site", "", "unplaced"], ["Yul", "region", "", "unplaced"], ["Yul National Treasury", "site", "", "unplaced"]
+  ["Whale Island", "region", "Zaban City", "implied"], ["Snakebeech Forest", "site", "Whale Island", "implied"], ["Battera's Castle", "site", "", "unplaced"],
+  ["Beeskafmarro", "region", "Dark continent South West", "fan"], ["Diksakura", "site", "Beeskafmarro", "fan"], ["D² Manufacturing Plant", "site", "", "unplaced"],
+  ["Egypersia", "region", "Dark continent East", "fan"], ["Fānlīn Medical College", "site", "", "unplaced"], ["Kotoritana Republic", "region", "Dark continent South East", "fan"],
+  ["Lapet Republic", "region", "Dark continent South", "fan"], ["Lubo", "region", "Dark continent West", "fan"], ["Lukso Province", "region", "Eastern Kakin", "implied"],
+  ["Nancha City", "town", "Lukso Province", "implied"], ["Lurka Ruins", "site", "", "unplaced"], ["Miwal University", "site", "", "unplaced"],
+  ["Nebaska", "town", "Padokea", "fan"], ["Nostrade's Mansion", "site", "Region of Yorknew", "implied"], ["Parasta", "town", "Rokario", "implied"],
+  ["Parasta Airport", "site", "Parasta", "implied"], ["Sengi Guild", "site", "", "unplaced"], ["Shanha City", "town", "Kakin Baikal Coast", "implied"],
+  ["Totoria District", "town", "Shanha City", "fan"], ["Varvard", "site", "", "unplaced"], ["Yul", "region", "Dark Continent North East", "fan"], ["Yul National Treasury", "site", "Yul", "fan"]
  ]
 }
