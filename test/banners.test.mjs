@@ -357,9 +357,9 @@ test("first turns: under grade each seat in round 1 musters more the later it mo
     got.forEach(([left, all], i) => { assert.ok(2 * left + 1 >= all, "nobody starts with less than half, rounded down"); if (i) assert.ok(left >= got[i - 1][0]); });
     assert.equal(got.at(-1)[0], got.at(-1)[1]);
   }
-  const lean = firsts({ seats: 2, style: "classic" });
+  const lean = firsts({ seats: 2, style: "custom", start: "far", opening: "lean" });
   assert.equal(lean[0][0], Math.floor(lean[0][1] / 3)); assert.equal(lean[1][0], lean[1][1]);
-  for (const [left, all] of firsts({ seats: 3, style: "classic" })) assert.equal(left, all, "lean is for two seats only");
+  for (const [left, all] of firsts({ seats: 3, style: "custom", start: "far", opening: "lean" })) assert.equal(left, all, "lean is for two seats only");
 });
 
 test("scored rounds: Capo is ten of them; from round 2 each seat scores what it holds as its turn starts, everyone once more at the end, and the most points wins", () => {
@@ -478,11 +478,11 @@ test("the atlas: 42 provinces in 6 lands of our own, joined, with crossings only
   // the map option is the same in both versions, so a table set up under 10 reads alike under 11 and moves up onto the atlas
   const old = shelved("banners", "10");
   assert.ok(old, "rules 10 is on the shelf");
-  const o = readOptions(old, { style: "classic", seats: 3 });
-  assert.deepEqual(readOptions(banners, o), o);
+  const o = readOptions(old, { style: "classic", seats: 3 }), same = (x) => Object.fromEntries(Object.keys(o).map((k) => [k, x[k]])); // rules 13 adds switches
+  assert.deepEqual(same(readOptions(banners, o)), o);
   assert.equal(createMatch(old, { seed: "v10", options: o }).position.owner.length, 57, "a game begun under 10 keeps its world");
   assert.equal(createMatch(banners, { seed: "v10", options: o }).position.owner.length, 42);
-  for (const seats of [2, 3, 4, 5, 6]) { const p = start(seats, "classic").position; assert.equal(p.owner.filter((x) => x === NONE).length, 42 % seats, `${seats} seats: the rest stays neutral`); }
+  for (const seats of [2, 3, 4, 5, 6]) { const p = start(seats, "classic").position; assert.equal(p.owner.filter((x) => x === NONE).length, seats === 2 ? 14 : 42 % seats, `${seats} seats: the rest stays neutral`); }
 });
 
 // ruling 170: the trailing hand, in Capo and Custom from rules 12. Traditional is unchanged.
@@ -510,7 +510,37 @@ test("the trailing hand: the fewest provinces, under two thirds of an equal shar
   // not a switch: the options are those of rules 11, so a table set up under 11 but not begun moves up, and a game begun keeps 11
   const old = shelved("banners", "11");
   assert.ok(old, "rules 11 is on the shelf");
-  assert.deepEqual(Object.keys(banners.options), Object.keys(old.options));
-  for (const style of STYLES) { const o = readOptions(old, { style, seats: 3 }); assert.deepEqual(readOptions(banners, o), o); }
+  assert.deepEqual(Object.keys(old.options), Object.keys(shelved("banners", "12").options));
+  for (const style of STYLES) { const o = readOptions(old, { style, seats: 3 }); assert.deepEqual(readOptions(shelved("banners", "12"), o), o); }
   assert.equal(createMatch(old, { seed: "v11", options: { style: "ours", seats: 3 } }).position.rule.trail, undefined, "a game begun under 11 has no trailing hand");
+});
+
+// ruling 194: from rules 13 Traditional closes its gaps to the genre. Capo is unchanged.
+test("Traditional 13: the standard set scale with 2 on a held province, 40 to 20 armies, dice-many move in, all the land, a still third army at two, the genre's lands", async () => {
+  const { BOX, heldOf } = await import("../src/games/banners/rules.js");
+  const scale = (p, n) => setWorth({ ...p, traded: n }, 0, [0, 1, 2]);
+  const c = made([], { style: "classic" });
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((n) => scale(c, n)), [4, 6, 8, 10, 12, 15, 20, 25]);
+  assert.deepEqual([0, 1, 6].map((n) => scale(made([], { style: "ours" }), n)), [8, 8, 8], "Capo's flat cards are as they were");
+  const t = made([[A, 0, 3], [B, 0, 2]], { style: "classic", phase: "place", hands: [[A, B, 7], []] }), set = [A, B, 7];
+  assert.equal(heldOf(t, 0, set), Math.min(A, B));
+  const q = banners.apply(t, { do: "trade", cards: set }).position;
+  assert.equal(q.left, scale(t, 0)); assert.equal(q.str[Math.min(A, B)], t.str[Math.min(A, B)] + 2); assert.equal(q.str[Math.max(A, B)], t.str[Math.max(A, B)], "once a set");
+  // starting armies: all of BOX by seats, dealt provinces among them; at two seats a third, still army holds a third of the land
+  for (const seats of [2, 3, 4, 5, 6]) {
+    const p = start(seats, "classic", `box ${seats}`).position, all = (s) => p.str.reduce((n, v, i) => n + (p.owner[i] === s ? v : 0), 0) + p.reserve[s];
+    assert.equal(BOX[seats], [0, 0, 40, 35, 30, 25, 20][seats]);
+    for (let s = 0; s < seats; s++) assert.equal(all(s), BOX[seats], `${seats} seats, seat ${s}`);
+    if (seats === 2) { const still = p.owner.flatMap((o, i) => (o === NONE ? [p.str[i]] : [])); assert.equal(still.length, 14); assert.equal(still.reduce((x, y) => x + y, 0), BOX[2]); assert.ok(Math.max(...still) - Math.min(...still) <= 1); }
+  }
+  assert.equal(start(2, "ours").position.owner.filter((o) => o !== NONE).length, 2, "Capo still starts alone");
+  // dice-many move in: after a three-dice win, at least 3 move in (1 and 2 more)
+  const w = win(made([[A, 0, 40], [B, 1, 1], [far, 1, 3]], { style: "classic" }), A, B).position;
+  assert.equal(w.pend.least, 2); assert.equal(Math.min(...banners.moves(w).map((x) => x.n)), 2);
+  assert.equal(win(made([[A, 0, 40], [B, 1, 1], [far, 1, 3]], { style: "ours" }), A, B).position.pend.least, undefined);
+  // all of it to win, and the lands
+  const g = start(4, "classic").position, a = boardOf(g);
+  assert.equal(goalOf(g), 42);
+  assert.deepEqual(a.sizes, [9, 4, 7, 6, 12, 4]);
+  assert.deepEqual(a.lands.map((_, k) => bonusOf(a, k)), [5, 2, 5, 3, 7, 2]);
 });

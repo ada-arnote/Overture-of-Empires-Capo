@@ -6,7 +6,7 @@ import { NONE, banners, boardOf, bonusOf, cellsOf, nameOf, setWorth, setsOf, sui
 import { meet, odds as chanceOf } from "../src/games/banners/dice.js";
 import { createMatch } from "../src/core/index.js";
 
-export const SUITS = ["Drum", "Horn", "Banner", "Crown"];
+export const SUITS = ["Foot", "Horse", "Cannon", "Crown"], SUIT_PLURALS = ["Foot", "Horses", "Cannons", "Crowns"];
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** A chance in millionths, as said: "62", "over 99", "under 1". */
 export const percent = (n) => (n >= 995000 && n < 1000000 ? "over 99" : n > 0 && n < 5000 ? "under 1" : String(Math.round(n / 10000)));
@@ -88,16 +88,16 @@ export function shiftLine(s, p, names, by) {
 
 // ---- the hand ----
 /**
- * The hand at a glance: how many of each kind, and the best set to hand in. { count: [drums, horns, banners, crowns], line, best }
+ * The hand at a glance: how many of each kind, and the best set to hand in. { count: [foot, horse, cannon, crowns], line, best }
  * suit(k, many): a suit's name, one or many (the page gives the skin's words).
  * best: { cards, worth } or null.
  */
-export function handView(p, seat, suit = (k, many) => (many ? `${SUITS[k]}s` : SUITS[k])) {
+export function handView(p, seat, suit = (k, many) => (many ? SUIT_PLURALS[k] : SUITS[k])) {
   const hand = p.hands[seat], count = [0, 0, 0, 0];
   for (const c of hand) count[suitOf(p, c)]++;
   const sets = setsOf(p, seat).map((cards) => ({ cards, worth: setWorth(p, seat, cards) })).sort((x, y) => y.worth - x.worth);
   const best = sets[0] ?? null, kinds = count.flatMap((n, k) => (n ? [plural(n, suit(k), suit(k, true))] : []));
-  const line = !hand.length ? "No cards. Take a province in your turn to draw one." : `${plural(hand.length, "card")}: ${listed(kinds)}. ${best ? `A set is ready, worth ${best.worth}.` : "No set yet: three alike, or one of each."}`;
+  const line = !hand.length ? "No territory cards. Take a province in your turn to draw one." : `${plural(hand.length, "territory card")}: ${listed(kinds)}. ${best ? `A set is ready, worth ${best.worth}.` : "No set yet: three alike, or one of each."}`;
   return { count, line, best };
 }
 
@@ -176,7 +176,7 @@ export function storyLines(st, names) {
   if (st.peak.seat >= 0) out.push(`The most land anyone held at once: ${names[st.peak.seat]}, ${plural(st.peak.n, "province")} in round ${st.peak.round}.`);
   const t = st.turning;
   if (t) {
-    const gains = [t.whole.length ? `made ${t.whole.map((k) => st.lands?.[k] ?? "a land").join(" and ")} whole` : "", t.broke.length ? `broke ${names[t.was]}'s hold on ${t.broke.map((k) => st.lands?.[k] ?? "a land").join(" and ")}` : "", t.out ? `put ${names[t.was]} out` : ""].filter(Boolean);
+    const gains = [t.whole.length ? `made ${t.whole.map((k) => st.lands?.[k] ?? "a region").join(" and ")} whole` : "", t.broke.length ? `broke ${names[t.was]}'s hold on ${t.broke.map((k) => st.lands?.[k] ?? "a region").join(" and ")}` : "", t.out ? `put ${names[t.was]} out` : ""].filter(Boolean);
     out.push(`The turning point: in round ${t.round}, ${names[t.seat]} took ${t.place}${t.was === NONE ? "" : ` from ${names[t.was]}`}, ${t.a} against ${t.d}, at ${percent(t.chance)} in 100${gains.length ? `, and ${listed(gains)}` : ""}.`);
   }
   const h = st.longest;

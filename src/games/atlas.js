@@ -9,7 +9,14 @@ import { CELLS, COLS, CROSSINGS, LANDS, MARKS, NAMES, REGION } from "./maps/atla
 
 const SIGNS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const far = ([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
-let made = null;
+const made = {};
+/**
+ * The lands as they are grouped. "first" is rules 11 and 12: lands of 8, 5, 6, 7, 11 and 5 paying what areas.js's rule on
+ * size and borders gives. "genre" is rules 13 on (ruling 194): three border provinces change lands (Anahuac to the Frost March,
+ * Atlas to the Old Kingdoms, Sunda to the Silk Lands), so the lands hold the genre's 9, 4, 7, 6, 12 and 4, and each pays the
+ * genre's fixed 5, 2, 5, 3, 7 and 2. The coast, the provinces and their borders are our own and stay as they are.
+ */
+const GROUPS = { first: { moves: [], pay: null }, genre: { moves: [[8, 0], [19, 2], [37, 4]], pay: [5, 2, 5, 3, 7, 2] } };
 
 /** The closest two cells of two groups of cells. */
 function closest(cells, A, B) {
@@ -18,9 +25,11 @@ function closest(cells, A, B) {
   return best;
 }
 
-/** The atlas board, in the shape areaBoard gives (src/games/areas.js), made once. */
-export function atlasBoard() {
-  if (made) return made;
+/** The atlas board, in the shape areaBoard gives (src/games/areas.js), made once for each grouping of its lands. */
+export function atlasBoard(group = "first") {
+  if (made[group]) return made[group];
+  const { moves, pay } = GROUPS[group], region = [...REGION];
+  for (const [i, k] of moves) region[i] = k;
   const cells = [], of = [], at = new Map();
   CELLS.forEach((line, r) => {
     let c = 0, many = "";
@@ -39,7 +48,7 @@ export function atlasBoard() {
   const links = CROSSINGS, ends = links.map(([x, y]) => closest(cells, mine[x], mine[y]).slice(1));
   const dry = touch.map((s) => [...s].sort((x, y) => x - y));
   const near = dry.map((list, i) => [...new Set([...list, ...links.flatMap(([x, y]) => (x === i ? [y] : y === i ? [x] : []))])].sort((x, y) => x - y));
-  const sizes = LANDS.map((_, k) => REGION.filter((x) => x === k).length), apart = (i, j) => far([cells[i][0] - cells[j][0], cells[i][1] - cells[j][1]]);
+  const sizes = LANDS.map((_, k) => region.filter((x) => x === k).length), apart = (i, j) => far([cells[i][0] - cells[j][0], cells[i][1] - cells[j][1]]);
   // the middle of a province: the cell farthest from its border, then nearest its other cells; then away from its neighbours' middles
   const deep = [], mid = mine.map((list, k) => {
     const edge = list.filter((i) => fine[i].length < 6 || fine[i].some((m) => of[m] !== k)), d = steps(fine, edge, (m) => of[m] === k);
@@ -53,9 +62,10 @@ export function atlasBoard() {
       for (const i of mine[k]) if (v(i) > v(mid[k])) mid[k] = i;
     }
   }
-  const b = { n, near, dry, links, ends, region: REGION, sizes, fine: cells, of, mid, names: NAMES, lands: LANDS, flat: true, marks: MARKS }, dice = chance(seedState("areas/atlas/0"));
+  const b = { n, near, dry, links, ends, region, sizes, fine: cells, of, mid, names: NAMES, lands: LANDS, flat: true, marks: MARKS }, dice = chance(seedState("areas/atlas/0"));
   b.starts = {};
   for (const s of [2, 3, 4, 5, 6]) b.starts[s] = starts(b, s, dice).at;
-  made = Object.freeze({ ...b, tries: 1 });
-  return made;
+  if (pay) b.pay = pay;
+  made[group] = Object.freeze({ ...b, tries: 1 });
+  return made[group];
 }

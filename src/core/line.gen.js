@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-export const LINE = "917c057c6b417b904699cea688bde351e7b0b3fac24d57be52cc3e204e1154a8";
+export const LINE = "3629197d5dfde655b05139b219ddadd0fb3932ae50b858b6a6212b13c238b4d3";
 export const RULES = {
-  banners: { version: "12", hash: "c49739f7683a437c140261e4ddbe38104394e7bb66ecc7ca737190fd4f231f4b" },
+  banners: { version: "13", hash: "b821f2b8e49d936786966c60a023a63c89930f7ef0dd9fec9359090469b71ada" },
   fable: { version: "10", hash: "e85890b04f91e6d8a4890b77df3eee75a67a8d44e3040205118cce95b0e83b86" },
   garden: { version: "3", hash: "2046aa8ddbed38a37a7a49276010c84b6c6f53a9e25da24bfe3adfabc992c63a" },
   glass: { version: "8", hash: "6e74365609e66202d1880cd352eff0909a2e033da83af01c6c5f9e453d5d4777" },
@@ -12,7 +12,7 @@ export const RULES = {
   tile: { version: "4", hash: "75d4a57b40c3a3276e74743f2aeba5ecec136a6bd0e32e4b9bc125e067c42733" },
 };
 export const SHELF = {
-  banners: [{ version: "11", hash: "cb616e109090ec7656319a0aba731305a55b4519b81fa93114953dc73a375553" }, { version: "10", hash: "2d1e502386476c2d303f32d428f2932f377c9d1faaafc444b18069465943ea07" }, { version: "9", hash: "af4022c95eb59808f1d844e91d36af2f3794f3b60f84f54a7737d9e4c7b38144" }, { version: "8", hash: "9c7c09e73dbc342484567a9e1ccc6441d671e05fabc9c2961c26311296293fc6" }],
+  banners: [{ version: "12", hash: "38fe0de2027d6407543b92b7d2ceb90d20a93b208b42b67c0c05a64311c3e54a" }, { version: "11", hash: "a040cf2eb46c5282588c09c84cd6610c85f29f8cd27d82b235c49b988c879ccb" }, { version: "10", hash: "2d1e502386476c2d303f32d428f2932f377c9d1faaafc444b18069465943ea07" }, { version: "9", hash: "af4022c95eb59808f1d844e91d36af2f3794f3b60f84f54a7737d9e4c7b38144" }, { version: "8", hash: "9c7c09e73dbc342484567a9e1ccc6441d671e05fabc9c2961c26311296293fc6" }],
   fable: [{ version: "9", hash: "42275184c0c79c5b9ec3eaa1c0f71055cea77d1fca3c2006cfd170347e28348a" }, { version: "8", hash: "fd6c819c82d7430fe3cdc390f2c93bfe143e4e862afef6afe2bf4143695ed475" }],
   garden: [{ version: "2", hash: "9d739ccf5969ed07b463b3d0d6e7a4c00e38b1a4caf380218f8d6bc60ccedee1" }, { version: "1", hash: "09e4b0bd5fd17cc4fa7876b59e54879289b5541e25ed131f2c51bd728226385c" }],
   glass: [{ version: "7", hash: "97e0ce0b387ca529bf6ecc0b481ad4ca738ddfa2c320902ac362c370f2574cfa" }, { version: "6", hash: "8ae778a5863e3a2f995d1f815dca260fd1c19069687e167249e799e4c16757a4" }],
