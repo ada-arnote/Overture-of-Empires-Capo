@@ -50,6 +50,11 @@ import { ARCS } from "./arcs.js";
 import { monthsIn as monthsCrossed } from "./war.js";
 // rules version 9: each choice's full words, naming what it acts on, for receipts, papers, advisers and typed words
 import { FULL } from "./decklabels.js";
+// Destiny, stage H2: cards for the arc's acts and genres (destinycards.js), drawn only in a Destiny game (destiny.js)
+import { DESTINY_CARDS } from "./destinycards.js";
+import { cardCounters, destinyFacts, destinyLean } from "./destiny.js";
+import { castSlots } from "./destinycast.js";
+import { genreOf } from "./genres.js";
 
 export const EVENT = { chance: 50, rest: 36, kin: 12, lately: 40, kept: 60, floor: 1, most: 2 }; // chance: each month; rest, kin: months; lately: ids kept from other games; most: cards a turn earns
 // story rules 12: the calendar month a day falls in, counted from year 0, as a number to compare (rests and follow-ups)
@@ -294,7 +299,7 @@ export const DECK = [
     ch("Refuse the offer", { m: 1, s: -1 }, "{me} refuses the offer of General {fig}, who returns to barracks smiling.", true),
   ]),
 ];
-DECK.push(...MORE_CARDS(C, ch, risk, any), ...ARCS(C, ch, risk, any), ...OLD_CARDS(C, ch, risk, any));
+DECK.push(...MORE_CARDS(C, ch, risk, any), ...ARCS(C, ch, risk, any), ...OLD_CARDS(C, ch, risk, any), ...DESTINY_CARDS(C, ch, risk, any));
 // more ways to tell the first deck's cards and their results (deckmore.js): a card's text becomes a list
 for (const c of DECK) {
   if (TEXTS[c.id]) c.text = [...[].concat(c.text), ...TEXTS[c.id]];
@@ -347,7 +352,7 @@ export function factsFor(g, geo, tk = turnKey(g)) {
   return {
     me, foe, rival, ally, prov: u && geo.owner(u.id) === me ? u.id : prov, border, home: home && geo.owner(home) === me ? home : mine[0] || "", person: schemer || person, person2: person2 && person2 !== schemer ? person2 : seats.find((k) => k !== (schemer || person)) || "",
     schemer, happy: seated(g).some(([k, m]) => k === (schemer || person) && m.favour >= 1),
-    fig: nameFor(g.seed, me, `${tk}:fig`, [], soundsOf(g)), s: gaugeOf(g, me, "s"), t: gaugeOf(g, me, "t"), m: gaugeOf(g, me, "m"), mode: g.mode, unrest: !!u, turn: g.turn,
+    fig: nameFor(g.seed, me, `${tk}:fig`, [], soundsOf(g)), s: gaugeOf(g, me, "s"), t: gaugeOf(g, me, "t"), m: gaugeOf(g, me, "m"), mode: g.mode, unrest: !!u, turn: g.turn, ...destinyFacts(g),
   };
 }
 
@@ -416,9 +421,27 @@ export function drawCard(g, geo, to) {
   const begun = monthOf(g.opened || g.log?.[0]?.from || ""), early = now !== null && begun !== null && now - begun < EVENT.rest;
   const rested = (c) => past.some(([id, t, m]) => (id === c.id ? ago(t, m, EVENT.rest) : KIN.get(id) !== undefined && KIN.get(id) === KIN.get(c.id) && ago(t, m, EVENT.kin))) || (early && (g.lately || []).includes(c.id));
   // while a storyline waits for its next card, no card that would begin another is drawn
-  const open = DECK.filter((c) => !c.only && !rested(c) && !(g.follow && LEADS.has(c.id)) && fits(c, x, g));
+  const open = DECK.filter((c) => !c.only && !c.dest && !rested(c) && !(g.follow && LEADS.has(c.id)) && fits(c, x, g));
   if (months) for (const c of open.filter((k) => k.push)) if (draw100(g.seed, `${tk}:event:push:${c.id}`) <= c.push) return rest({ card: c, x });
   if (past.length && !earned) return null;
+  // Destiny (ruling 189): in a Destiny game a month's draw is, by the genre's lean for the act, a card of the arc: weighted
+  // by the genre's tone, with the cast in its slots. The receipt names it. Else the plain draw, as in any game.
+  if (g.destiny?.on) {
+    const G = genreOf(g.destiny.genre), lean = destinyLean(g, !!cardOf(past.at(-1)?.[0])?.hard);
+    if (lean && draw100(g.seed, `${tk}:destiny:lean`) <= lean) {
+      const pool = [];
+      for (const c of DECK) {
+        if (!c.dest || c.only || rested(c) || (g.follow && LEADS.has(c.id))) continue;
+        const y = castSlots(g, c, x);
+        if (y && fits(c, y, g)) pool.push([c, y, Math.max(1, Math.round((c.dw || 10) * (G.tone[c.tone] ?? 10) / 10))]);
+      }
+      const sum = pool.reduce((n, [, , w]) => n + w, 0);
+      if (sum) {
+        let at = hash32(g.seed, `${tk}:destiny:pick`) % sum;
+        for (const [c, y, w] of pool) { if (at < w) return rest({ card: c, x: y }); at -= w; }
+      }
+    }
+  }
   const plain = open.filter((c) => !c.push), card = plain.length ? plain[hash32(g.seed, `${tk}:event:pick`) % plain.length] : null;
   // a card about an office goes to the one who holds it, when that seat is filled (the Treasurer for a tax plan)
   // rules version 9: even when someone at court is scheming, so the rumours on the exchange reach the Treasurer
@@ -440,6 +463,7 @@ export function fxWords(fx, ev, geo, g) {
   if (fx.incident && ev.x[fx.incident]) out.push(`a border incident with ${geo.name(ev.x[fx.incident])}`);
   if (fx.war && ev.x[fx.war]) out.push(`an order of war on ${geo.name(ev.x[fx.war])} for next turn`);
   if (fx.dismiss) out.push(`${fillCard(`{${fx.dismiss}}`, ev.x, geo, g)} leaves your council`);
+  if (fx.dest) out.push(Object.entries(fx.dest).filter(([, n]) => n).map(([k, n]) => `Destiny ${k} ${SIGNED(n)}`).join(", "));
   if (fx.then) out.push(fx.after > 1 ? "more to come, in a few months" : "more to come");
   return out.join(", ") || "nothing changes";
 }
@@ -524,6 +548,7 @@ function apply(g, ev, fx, geo, to, why, idle = false) {
   if (fx.cause && ev.x[fx.cause] && geo.holds(ev.x[fx.cause])) { setCause(g, me, ev.x[fx.cause], `${cardOf(ev.id).short} in ${to.slice(0, 4)}`, to); did.push(`${name(me)} holds a cause against ${name(ev.x[fx.cause])}`); }
   if (fx.dismiss) { const hit = member(fx.dismiss); if (hit) { leave(g, hit[0], hit[1], "dismissed", to); did.push(`${hit[1].name} leaves your council`); } }
   if (fx.fig) { remember(g, { name: ev.x.fig, role: fillCard(fx.fig, ev.x, geo, g).slice(0, 40), country: me, line: cardOf(ev.id).title ? fillCard(cardOf(ev.id).title, ev.x, geo, g) : "", made: true }); } // invented by the rules (people.js markMade): under rules 13 they may die by rule
+  if (fx.dest) did.push(...cardCounters(g, fx.dest));
   if (fx.mark) Object.assign(ev.x, fx.mark);
   // story rules 12: due in a month, after months; at (a turn) is kept for an older copy reading the save
   if (fx.then && cardOf(fx.then)) g.follow = { id: fx.then, x: ev.x, at: g.turn + (fx.after || 0), ...(monthOf(to) !== null ? { due: monthOf(to) + (fx.after || 0) } : {}) };
@@ -583,7 +608,7 @@ export function settleEvents(g, to, geo) {
       const x = { ...pick({ ...got.x, me }, USES.get(got.card.id)), names };
       g.event = { id: got.card.id, turn: g.turn, since: to, x, v: hash32(g.seed, `${turnKey(g)}:event:v:${got.card.id}`) % 840 };
       g.cards = [...(g.cards || []), [got.card.id, g.turn, ...(monthOf(to) !== null ? [monthOf(to)] : [])]].slice(-EVENT.kept);
-      lines.push({ ok: true, country: me, text: `${name(me)}: faces "${fillCard(got.card.title, x, geo, g)}"; answer it under Actions before the next turn ends`, event: { how: "open", id: got.card.id, x, said: fillCard(textOf(got.card, g.event), x, geo, g) } });
+      lines.push({ ok: true, country: me, text: `${name(me)}: faces "${fillCard(got.card.title, x, geo, g)}"${got.card.dest ? ` (a card of your Destiny: ${genreOf(g.destiny.genre).name}, ${g.destiny.act} act; more of your story, not an easier game)` : ""}; answer it under Actions before the next turn ends`, event: { how: "open", id: got.card.id, x, said: fillCard(textOf(got.card, g.event), x, geo, g) } });
     }
   }
   return lines;
