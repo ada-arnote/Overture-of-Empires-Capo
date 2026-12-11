@@ -10,7 +10,10 @@ import { EACH, KINDS, NONE, PLANTS, REACH, STONE, bedOf, closers, garden, hedges
 import { BOOK, TIERS, choose, explain, gapOf, hint, openingOf, value } from "../src/games/garden/bot.js";
 import { botGame, ended, inList, replays, sameEachStep } from "./fixtures/bots.js";
 
-const start = (style = "ours", seed = "g", over = {}) => createMatch(garden, { seed, options: { style, ...over } });
+// The old Traditional on the hex bed (rules 3) lives on as these Custom switches; Traditional itself now plays its fan rule set (grid.js, ruling 199,
+// tested in gardengrid.test.mjs). "hex" below is that Custom set.
+const HEX = { style: "custom", swap: false, opening: "home", reach: "kind", tie: "shared" };
+const start = (style = "ours", seed = "g", over = {}) => createMatch(garden, { seed, options: style === "hex" ? { ...HEX, ...over } : { style, ...over } });
 /** A bare bed from a rule set: plants given as [q, r, seat, kind], the turn after the opening. */
 function made(plants, { style = "ours", seat = 0, ...over } = {}) {
   const p = structuredClone(start(style).position), g = bedOf(p.rule.size), at = (q, r) => g.cells.findIndex(([a, b]) => a === q && b === r);
@@ -44,7 +47,7 @@ test("the bed: a pond of seven cells in the middle, the rim, three home beds eac
 });
 
 test("both rule sets start empty with full pouches, and the first move is a sow", () => {
-  for (const style of ["ours", "classic", "custom"]) {
+  for (const style of ["ours", "hex", "custom"]) {
     const m = start(style), p = m.position;
     assert.ok(p.owner.every((o) => o === NONE));
     assert.deepEqual(p.pouch, [Array(KINDS).fill(EACH), Array(KINDS).fill(EACH)]);
@@ -52,15 +55,15 @@ test("both rule sets start empty with full pouches, and the first move is a sow"
     assert.equal(m.turn, 0);
   }
   assert.equal(start("ours").position.rule.size, 4);
-  assert.equal(start("classic").position.rule.size, 5);
+  assert.equal(start("hex").position.rule.size, 5);
   assert.equal(start("ours", "g", { rounds: 16 }).position.rounds, 16);
   // with the swap on, the first sow may go on any cell of the bed; after it, Capo sows on any empty rim cell and Traditional only on your own home beds
   const capo = start("ours"), g = bedOf(4);
   assert.equal(new Set(capo.legal().map((x) => x.to)).size, g.size - 7);
   capo.play({ do: "sow", kind: 0, to: g.cells.findIndex(([q, r]) => q === 2 && r === 0) });
   assert.ok(capo.legal().every((x) => x.do === "swap" || g.rim[x.to]));
-  // Traditional plays as the original: no swap, and the first plant on one of your own home beds
-  const trad = start("classic"), h = bedOf(5);
+  // the old Traditional: no swap, and the first plant on one of your own home beds
+  const trad = start("hex"), h = bedOf(5);
   assert.ok(trad.legal().every((x) => h.home[0][x.to]));
   trad.play(trad.legal()[0]);
   assert.ok(!inList(trad.legal(), { do: "swap" }));
@@ -72,7 +75,7 @@ test("both rule sets start empty with full pouches, and the first move is a sow"
 
 test("a shift goes in a straight line through empty cells, never into the pond, and may end on a plant it overgrows", () => {
   // Reed at (3,0); Sedge (overgrown by Reed) of the rival at (4,0) on the rim; Thistle (which overgrows Reed) of the rival at (3,-1)
-  const { p, at } = made([[3, 0, 0, 0], [4, -1, 1, 2], [2, 1, 1, 3]], { style: "classic" });
+  const { p, at } = made([[3, 0, 0, 0], [4, -1, 1, 2], [2, 1, 1, 3]], { style: "hex" });
   const to = movesFor(p, 0, { sow: false }).filter((m) => m.from === at(3, 0)).map((m) => m.to);
   assert.ok(to.includes(at(4, -1)), "it may overgrow the Sedge");
   assert.ok(!to.includes(at(2, 1)), "it may not take the Thistle");
@@ -181,8 +184,8 @@ test("at the limit the count decides: links in Traditional, points in Capo, and 
   assert.match(step(links, { do: "pass" }).position.over.why, /links/);
   // Traditional: the first gardener adds 1 at the count, as the second has the last move, and equal counts are shared (tuned by the bot series,
   // not the second gardener's as before)
-  assert.equal(start("classic").position.rule.first, 1);
-  assert.equal(start("classic").position.rule.tie, "shared");
+  assert.equal(start("hex").position.rule.first, 1);
+  assert.equal(start("hex").position.rule.tie, "shared");
   assert.equal(start("ours").position.rule.first, 0);
   assert.equal(start("ours").position.rule.tie, "shared");
   links.rule.first = 1;
@@ -209,7 +212,7 @@ test("the rules are whole numbers and the same every time: a seed and the move l
 });
 
 test("bots of every tier play legal, complete games at both rule sets and in Custom", () => {
-  const games = [["ours", {}, ["easy", "easy"]], ["ours", { rounds: 16 }, ["normal", "hard"]], ["ours", {}, ["normal", "normal"]], ["classic", {}, ["normal", "easy"]], ["custom", { size: 4, sowing: "beds", reach: 4, overgrow: "removed", limit: 16, score: "points", bonus: false }, ["hard", "normal"]], ["custom", { size: 5, overgrow: "off", limit: 16 }, ["easy", "normal"]]];
+  const games = [["ours", {}, ["easy", "easy"]], ["ours", { rounds: 16 }, ["normal", "hard"]], ["ours", {}, ["normal", "normal"]], ["custom", { ...HEX }, ["normal", "easy"]], ["custom", { size: 4, sowing: "beds", reach: 4, overgrow: "removed", limit: 16, score: "points", bonus: false }, ["hard", "normal"]], ["custom", { size: 5, overgrow: "off", limit: 16 }, ["easy", "normal"]]];
   for (const [style, over, tiers] of games) {
     for (const seed of ["a"]) {
       const m = botGame(garden, choose, { seed: `${style}-${seed}`, options: { style, ...over }, tiers, each: (x, move) => { assert.ok(x.position.pouch.every((k) => k.every((n) => n >= 0 && n <= EACH))); assert.ok(move); } });
@@ -363,11 +366,11 @@ const sowAt = (p, at) => movesFor(p, p.seat).filter((m) => m.do === "sow" && m.t
 test("rules 3: Traditional shifts by kind, REACH cells, and Capo and the other switches keep their old number", () => {
   assert.deepEqual(REACH, [2, 3, 4, 2, 3]);
   for (let k = 0; k < KINDS; k++) {
-    const { p, at } = made([[-1, -3, 0, k]], { style: "classic" }), c = at(-1, -3), along = shiftsFrom(p, c).filter((x) => at(-1 + 1, -3) === x || [1, 2, 3, 4, 5].some((n) => at(-1 + n, -3) === x));
+    const { p, at } = made([[-1, -3, 0, k]], { style: "hex" }), c = at(-1, -3), along = shiftsFrom(p, c).filter((x) => at(-1 + 1, -3) === x || [1, 2, 3, 4, 5].some((n) => at(-1 + n, -3) === x));
     assert.equal(along.length, REACH[k], `${PLANTS[k]} goes ${REACH[k]}`);
   }
   assert.equal(typeof ruleOf("ours").reach, "number");
-  assert.equal(ruleOf("classic").reach, "kind");
+  assert.equal(ruleOf("hex").reach, "kind");
 });
 
 test("rules 3: a Stone is no one's, stops a sow, a shift and a link, and is set in place of a free sow", () => {
@@ -480,6 +483,6 @@ test("rules 3: bots play the new moves and say why; the gentle bot does not cras
     assert.ok(garden.allows(p, m), `${tier}: ${JSON.stringify(m)}`);
   }
   for (const m of [{ do: "stone", to: at(1, -5) }, { do: "stake", to: at(0, -5) }]) assert.equal(typeof explain({ ...p, seat: 0 }, m), "string");
-  const g = botGame(garden, choose, { seed: "pieces", options: { style: "classic", pieces: true }, tiers: ["easy", "normal"] });
+  const g = botGame(garden, choose, { seed: "pieces", options: { ...HEX, pieces: true }, tiers: ["easy", "normal"] });
   assert.ok(g.position.over, "a game with pieces finishes");
 });

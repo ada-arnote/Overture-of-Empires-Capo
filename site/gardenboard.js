@@ -4,6 +4,7 @@
 // It answers the table as a board does (site/table.js): show, light, clear, layout, at, destroy; it has no looks to choose.
 import { NONE, STONE, boardOf, entryOf, linksOf, meterOf } from "../src/games/garden/rules.js";
 import { RGB } from "./table.js";
+import { gridSvg } from "./gardengrid.js";
 
 const NS = "http://www.w3.org/2000/svg", S = 30, W = Math.sqrt(3) * S;
 const SOIL = ["#8a6a48", "#836444", "#8f6f4c"], BED = "#a5845a", WATER = "#4f7f95", WATER2 = "#6f9db0", EDGE = "#3a2b1e";
@@ -39,6 +40,12 @@ export function gardenBoard(T, stage, o) {
   let room = {}, lit = { cells: [], ring: -1, aim: -1, dots: [] }, svg = null, cells = [], shownOver = false;
   const fit = () => { if (svg) Object.assign(svg.style, { left: `${room.left || 0}px`, top: `${room.top || 0}px`, width: `calc(100% - ${(room.left || 0) + (room.right || 0)}px)`, height: `calc(100% - ${(room.top || 0) + (room.bottom || 0)}px)` }); };
   function draw() {
+    if (T.match.position.grid) { // Traditional's own board (site/gardengrid.js)
+      const p = T.match.position, ring = p.over ? (T.match.events.find((e) => e.kind === "ring")?.cells || []) : [];
+      ({ svg, cells } = gridSvg(p, lit, o.tap, ring));
+      stage.replaceChildren(svg); fit(); shownOver = !!p.over;
+      return;
+    }
     const p = T.match.position, g = boardOf(p), R = g.radius, ext = W * (R + 1);
     cells = g.cells.map(centre);
     svg = make("svg", { viewBox: `${-ext} ${-S * 1.5 * R - S * 1.4} ${2 * ext} ${S * 3 * R + S * 2.8}`, role: "img" });

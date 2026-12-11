@@ -6,7 +6,7 @@
 // node tools/garden.mjs --style classic --games 400 --tiers hard,hard
 // node tools/garden.mjs --style custom --set size=4,sowing=rim,reach=2,limit=24,score=points,span=4
 // node tools/garden.mjs --ladder hard,normal --games 200   the first tier against the second, half the games each way round
-// node tools/garden.mjs --style classic --set pieces=true  Traditional with the Stone and the Stake
+// node tools/garden.mjs --style classic --games 200      Traditional: the fan rule set on its own board (grid.js)
 // node tools/garden.mjs --set swap=false --open 1          the first sow on one kind of opening (0 a corner of the rim, 1 and 2 along an edge): the book's rows
 // Games are seeded "garden <rules> <n>", so the same command always gives the same numbers.
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
@@ -38,10 +38,11 @@ export function playOne({ style, set, tiers, i, tag, open = null }) {
     // --open k: the first sow is made on an opening of that kind (the book's rows), the rest as the bot likes
     const m = p.done === 0 && open !== null ? bots.pick(garden.moves({ ...p, rule: { ...p.rule, opening: "any" } }).filter((x) => openingOf(p, x.to) === open)) : choose(p, bots, tiers[p.seat]);
     if (m.do === "swap") swapped = true;
-    if (p.done === 0) first = m.to;
-    p = step(p, m).position;
+    if (p.grid) { if (m.do === "open") first = m.kind; } // Traditional's board: the opening is the bloom chosen
+    else if (p.done === 0) first = m.to;
+    p = p.grid ? garden.apply(p, m).position : step(p, m).position;
   }
-  return { winners: p.over.winners, ring: /ring/.test(p.over.why), turns: Math.min(p.round, p.rounds), swapped, open: open ?? openingOf(createMatch(garden, { seed, options }).position, first) };
+  return { winners: p.over.winners, ring: /ring/.test(p.over.why), turns: Math.min(p.round, p.rounds), swapped, open: open ?? (p.grid ? first : openingOf(createMatch(garden, { seed, options }).position, first)) };
 }
 
 export function run(job) {

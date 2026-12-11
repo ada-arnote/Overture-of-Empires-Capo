@@ -8,6 +8,8 @@
 // opening it was given wins more often than not for the one who made it (the book is from bot games with the swap off).
 import { NONE, PLANTS, STONE, WIN, boardOf, closers, crosses, entryOf, garden, hedgesOf, linksOf, meterOf, nameOf, plantsOf, scoreOf, shiftsFrom, step } from "./rules.js";
 
+import { explain as gridExplain, thinking as gridThinking } from "./gridbot.js";
+
 export const TIERS = ["easy", "normal", "hard"];
 
 /** Plants of a gardener that a rival plant could overgrow with its next shift. */
@@ -151,6 +153,7 @@ function worst(q, me, few = 3) {
 
 /** Choose a move a little at a time. `dice` breaks ties and adds the easy bot's noise. */
 export function* thinking(p, dice, tier = "normal") {
+  if (p.grid) return yield* gridThinking(p, dice, tier === "gentle" ? "easy" : tier); // Traditional's own board
   const all = garden.moves(p), me = p.seat, them = 1 - me;
   if (all.length === 1) return all[0];
   if (tier === "random") return dice.pick(all.filter((m) => m.do !== "skip" && m.do !== "pass")) || all[0];
@@ -200,6 +203,7 @@ export function choose(p, dice, tier) {
 // ---- the hint ----
 /** One plain sentence on why a move is good, from what it does to the bed. */
 export function explain(p, m) {
+  if (p.grid) return gridExplain(p, m);
   const me = p.seat, them = 1 - me, q = step(p, m).position, name = (c) => PLANTS[p.kind[c]];
   if (m.do === "swap") return "Swap: by the bots' book this opening favours whoever made it, so take it as your own.";
   if (m.do === "skip") return "Let the free sow go: no sow helps just now.";
