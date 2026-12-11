@@ -136,6 +136,9 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
   }
   if (well) { g.beginPath(); g.arc(0.5, 0.5, 0.12, 0, 7); g.fillStyle = P.stone; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.arc(0.5, 0.5, 0.065, 0, 7); g.fillStyle = P.well; g.fill(); }
   if (K.hill) { g.beginPath(); g.moveTo(0.62, 0.3); g.lineTo(0.76, 0.08); g.lineTo(0.92, 0.3); g.closePath(); g.fillStyle = P.wall; g.fill(); g.fillStyle = P.stone; g.beginPath(); g.arc(0.76, 0.05, 0.035, 0, 7); g.fill(); } // a smoking hill by the pond
+  if (K.ring) { g.beginPath(); g.arc(0.8, 0.8, 0.075, 0, 7); g.strokeStyle = P.stone; g.lineWidth = 2.5 * w; g.stroke(); g.beginPath(); g.arc(0.8, 0.8, 0.045, 0, 7); g.fillStyle = "rgba(160, 130, 225, .8)"; g.fill(); } // a stone ring, glowing
+  if (K.wyrm) { g.beginPath(); g.moveTo(0.1, 0.84); g.bezierCurveTo(0.15, 0.72, 0.21, 0.94, 0.27, 0.8); g.lineTo(0.31, 0.77); g.strokeStyle = P.fruit; g.lineWidth = 2.5 * w; g.stroke(); } // a wyrm's mark: a red coil
+  if (K.lady !== undefined) { const [lx, ly] = anchorOf(k, K.lady), cx = lx - 0.1, cy = ly + 0.08; g.beginPath(); g.moveTo(cx - 0.05, cy + 0.03); g.lineTo(cx - 0.05, cy - 0.03); g.lineTo(cx - 0.025, cy); g.lineTo(cx, cy - 0.045); g.lineTo(cx + 0.025, cy); g.lineTo(cx + 0.05, cy - 0.03); g.lineTo(cx + 0.05, cy + 0.03); g.closePath(); g.fillStyle = "#e2b43c"; g.fill(); g.strokeStyle = P.wall; g.lineWidth = w; g.stroke(); } // the lady's crown, in her town
   const herd = K.feats.find((F) => F.herd);
   if (herd) { const [hx, hy] = meadowSpot(herd, 0.2); g.fillStyle = P.fruit; for (const [dx, dy] of [[0, 0], [0.07, 0.04], [-0.06, 0.05], [0.02, 0.09]]) { g.beginPath(); g.ellipse(hx + dx, hy + dy, 0.03, 0.02, 0, 0, 7); g.fill(); } } // a herd of pigs in its field
   const orchard = K.feats.findIndex((F) => F.kind === "orchard");
@@ -181,6 +184,24 @@ function paintSteward(g, [x, y], rgb, lying, size, keeper = false, elder = false
   g.beginPath();
   if (lying) g.ellipse(0, 0, size * 0.15, size * 0.08, 0, 0, 7); else { g.arc(0, -size * 0.04, size * 0.07, 0, 7); g.moveTo(size * 0.1, size * 0.1); g.arc(0, size * 0.1, size * 0.1, 0, Math.PI, true); g.closePath(); }
   g.fill(); g.stroke();
+  g.restore();
+}
+
+/** The wyrm: a coiled red body with a head and a wing, in the middle of its tile. */
+function paintWyrm(g, x, y, size) {
+  g.save(); g.translate(x, y); g.scale(size, size);
+  g.lineWidth = 0.025; g.strokeStyle = "#1b140e"; g.fillStyle = "#b0302a";
+  g.beginPath(); g.moveTo(-0.02, -0.02); g.lineTo(0.16, -0.2); g.lineTo(0.12, -0.02); g.closePath(); g.fillStyle = "#7d1f1b"; g.fill(); g.stroke(); // the wing
+  g.beginPath(); g.ellipse(0, 0.04, 0.17, 0.09, -0.2, 0, 7); g.fillStyle = "#b0302a"; g.fill(); g.stroke(); // the body
+  g.beginPath(); g.arc(-0.17, -0.06, 0.06, 0, 7); g.fill(); g.stroke(); // the head
+  g.beginPath(); g.arc(-0.185, -0.075, 0.012, 0, 7); g.fillStyle = "#ffd46a"; g.fill(); // an eye
+  g.restore();
+}
+/** The sprite: a small bright star, beside the steward it stands by. */
+function paintSprite(g, x, y, size) {
+  g.save(); g.translate(x, y); g.scale(size, size);
+  g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2, d = i % 2 ? 0.025 : 0.06; g.lineTo(Math.cos(a) * d, Math.sin(a) * d); } g.closePath();
+  g.fillStyle = "#fff1a8"; g.fill(); g.strokeStyle = "#a07a1a"; g.lineWidth = 0.012; g.stroke();
   g.restore();
 }
 
@@ -250,6 +271,9 @@ export function squareBoard(T, stage, o) {
     laid.forEach(([x, y, k, r], i) => tileAt(x, y, k, r, i === laid.length - 1 && t < 1 ? 0.4 + 0.6 * t : 1, i === laid.length - 1 && t < 1 ? 1.25 - 0.25 * t : 1, M && ((f) => TINTS[M.by.get(i * 8 + f) % TINTS.length])));
     if (last) { const [sx, sy] = toScreen(last[0], last[1]); g.strokeStyle = "rgba(255, 244, 214, .9)"; g.lineWidth = 2; g.strokeRect(sx + 1, sy + 1, s - 2, s - 2); }
     for (const [t2, f, seat, kp, eld, aide] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s, !!kp, !!eld, aide || 0); }
+    const P0 = o.state();
+    if (P0.sprite && P0.sprite[1] >= 0) { const [t2, f] = P0.sprite, [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r), [sx, sy] = toScreen(x + a[0], y + a[1]); paintSprite(g, sx - s * 0.13, sy - s * 0.16, s); }
+    if (P0.wyrm !== null && P0.wyrm !== undefined && laid[P0.wyrm]) { const [x, y] = laid[P0.wyrm], [sx, sy] = toScreen(x + 0.5, y + 0.5); paintWyrm(g, sx, sy, s); }
     g.setLineDash([Math.max(3, s / 10), Math.max(3, s / 12)]);
     for (const [x, y] of places) { const [sx, sy] = toScreen(x, y); g.fillStyle = "rgba(255, 236, 170, .12)"; g.fillRect(sx + 3, sy + 3, s - 6, s - 6); g.strokeStyle = C.spot; g.lineWidth = 2; g.strokeRect(sx + 3, sy + 3, s - 6, s - 6); }
     g.setLineDash([]);

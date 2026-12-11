@@ -557,6 +557,68 @@ test("traders (version 5): 24 more tiles with 9 wine, 6 wheat and 5 wool, goods 
     replays(g, [tile]);
   }
 });
+test("the lady and the wyrm (version 5): 30 tiles, the wyrm set aside till a smoking hill, its hunt, the sprite, the lady and the stone ring", async () => {
+  const { WYRM_KINDS } = await import("../src/games/tile/tiles.js");
+  const count = (flag) => WYRM_KINDS.reduce((n, [k, c]) => n + (KINDS[k][flag] !== undefined ? c : 0), 0);
+  assert.equal(WYRM_KINDS.reduce((n, [k, c]) => (assert.ok(k >= 0), n + c), 0), 30);
+  assert.deepEqual([count("wyrm"), count("hill"), count("ring"), count("lady")], [12, 6, 6, 6]);
+  const p0 = createMatch(tile, { seed: "wy", options: { style: "classic", seats: 3, wyrm: true } }).position;
+  assert.equal(p0.bag.length + p0.row.length + p0.aside.length, 72 + 30 - 1);
+  assert.deepEqual([p0.wyrm, p0.sprite, p0.hunt], [null, null, null]);
+  assert.ok(!p0.row.some((k) => KINDS[k].wyrm), "no wyrm tile is drawn before a smoking hill");
+  // a board by hand: the start tile, two straight roads east of it, the wyrm on the last; a wyrm tile to lay west
+  const road = K("Straight road"), wy = K("Straight road, a wyrm"), q = structuredClone(p0), s = q.seat, o = (s + 1) % 3;
+  const meadow = feat("Straight road", "meadow"), lane = feat("Straight road", "lane");
+  q.laid = [q.laid[0], [1, 0, road, 1], [2, 0, road, 1]];
+  q.wyrm = 2;
+  q.row = [wy];
+  q.men = [[1, meadow, o]];
+  q.home[o]--;
+  const lay = tile.moves(q).find((m) => m.at[0] === -1 && m.at[1] === 0 && m.put === lane && m.far === NONE);
+  let r = tile.apply(q, lay);
+  assert.ok(r.events.some((e) => e.kind === "hunt"));
+  assert.deepEqual([r.position.seat, r.position.hunt.left], [s, 6]);
+  assert.ok(!r.events.some((e) => e.kind === "score"), "nothing scores before the hunt");
+  assert.deepEqual(tile.moves(r.position), [{ step: 3 }], "only west: the wyrm never goes back along its path");
+  r = tile.apply(r.position, { step: 3 });
+  assert.deepEqual(r.events.find((e) => e.kind === "step").eaten, [[o, 0]], "the steward on the tile it enters goes home");
+  assert.deepEqual([r.position.seat, r.position.home[o], r.position.men.length], [o, q.home[o] + 1, 1]);
+  r = tile.apply(r.position, { step: 3 }); // onto the start tile, then onto the tile just laid, eating its layer's steward
+  r = tile.apply(r.position, { step: 3 });
+  assert.ok(r.events.some((e) => e.kind === "rest"), "a dead end ends the hunt");
+  assert.deepEqual([r.position.hunt, r.position.men.length, r.position.wyrm, r.position.seat], [null, 0, 3, (s + 1) % 3]);
+  // the sprite: 1 at the start of each of its seat's turns, 3 when its steward's feature scores, most or not
+  const q2 = structuredClone(q);
+  q2.wyrm = null; q2.row = [road]; q2.men = [[1, lane, o], [2, lane, s]]; q2.sprite = [1, lane];
+  r = tile.apply(q2, tile.moves(q2).find((m) => m.at[0] === 3 && m.put === NONE && !m.sprite && !m.oust));
+  assert.ok(r.events.some((e) => e.kind === "score" && e.what === "sprite" && e.points === 1 && e.seats[0] === o));
+  assert.ok(tile.moves(q2).some((m) => m.sprite && m.sprite[0] === 2), "the seat may move the sprite to its own steward");
+  assert.ok(!tile.moves(q2).some((m) => m.sprite && m.put !== NONE), "and then places nothing");
+  // the stone ring: a steward to a feature on any tile laid that nobody holds
+  const ring = K("Three roads meet, a stone ring"), q3 = structuredClone(q2);
+  q3.row = [ring]; q3.men = []; q3.sprite = null;
+  const far = tile.moves(q3).filter((m) => m.far >= 0);
+  assert.ok(far.some((m) => m.far === 1 && m.put === lane), "the road far east, through the ring");
+  r = tile.apply(q3, far.find((m) => m.far === 1 && m.put === lane));
+  assert.deepEqual(r.position.men, [[1, lane, s]]);
+  // the lady: send home a steward of the town her tile joins, instead of placing
+  const lady = K("Town edge, three roads meet, a lady"), q4 = structuredClone(q3);
+  q4.men = [[0, feat(KINDS[q4.laid[0][2]].name, "town"), o]]; // in the start tile's town, open to the north
+  q4.row = [lady];
+  const oust = tile.moves(q4).filter((m) => m.oust);
+  assert.ok(oust.length > 0 && oust.every((m) => m.put === NONE && !m.sprite));
+  r = tile.apply(q4, oust[0]);
+  assert.deepEqual([r.position.men.length, r.events.find((e) => e.kind === "oust").of], [0, o]);
+  for (const seed of ["wy1", "wy2"]) {
+    const g = botGame(tile, choose, { seed, options: { style: "classic", seats: 3, wyrm: true, traders: true }, tiers: TIERS.slice(1), each(match) {
+      const w = match.position;
+      if (w.wyrm !== null) assert.ok(!w.men.some(([t]) => t === w.wyrm), "nobody shares the wyrm's tile");
+      if (w.wyrm === null) assert.ok(!w.row.some((k) => KINDS[k].wyrm));
+    } });
+    ended(g, 3);
+    replays(g, [tile]);
+  }
+});
 test("the original mix is the base game's 72 tiles, kind by kind (ruling 198)", async () => {
   const { MIXES } = await import("../src/games/tile/tiles.js");
   const want = [4, 2, 8, 9, 4, 1, 5, 4, 3, 3, 0, 3, 2, 3, 2, 3, 2, 1, 2, 3, 1, 1, 2, 1, 3];

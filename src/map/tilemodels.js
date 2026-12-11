@@ -132,6 +132,10 @@ function tileModel(K, k) {
       move(o, prism([], [[0, 0], [0.11, -0.01], [0.09, -0.04], [0.11, -0.07], [0, -0.075]], -0.005, 0.005, c("flag")), ax + 0.02, ay + 0.02, TOP + 0.25, 1, 0, UP);
     }
   });
+  if (K.hill) move(o, lathe([], [[0.17, 0], [0.11, 0.09], [0.05, 0.16], [0.03, 0.15], [0, 0.15]], 10, c("dark")), 0.27, -0.29, TOP); // a smoking hill
+  if (K.ring) move(o, lathe([], [[0.085, 0], [0.085, 0.03], [0.05, 0.03], [0.05, 0.004], [0, 0.004]], 12, c("stone")), 0.3, 0.3, TOP); // a stone ring
+  if (K.wyrm) box(o, -0.36, 0.28, TOP, -0.22, 0.32, TOP + 0.012, c("roof")); // a wyrm's mark: a red bar in the field
+  if (K.lady !== undefined) { const [lx, ly] = at(anchor(K, K.lady)); move(o, lathe([], [[0.04, 0], [0.04, 0.05], [0.025, 0.035], [0, 0.04]], 6, c("light")), lx - 0.1, ly + 0.08, TOP + 0.05); } // the lady's crown
   if (well) {
     lathe(o, [[0.11, TOP], [0.11, TOP + 0.06], [0.08, TOP + 0.06], [0.08, TOP + 0.03], [0, TOP + 0.03]], 12, c("stone"));
     lathe(o, [[0.078, TOP + 0.031], [0, TOP + 0.031]], 12, c("water"));
@@ -182,6 +186,20 @@ function hog() {
   for (const [x, y] of [[-0.07, -0.04], [-0.07, 0.025], [0.045, -0.04], [0.045, 0.025]]) box(o, x, y, 0, x + 0.02, y + 0.015, 0.04, c("plaster"));
   return o;
 }
+/** The wyrm: a long dark red body, a raised head and two wings. About 0.3 high. */
+function wyrm() {
+  const o = [];
+  box(o, -0.14, -0.05, 0, 0.12, 0.05, 0.09, c("roof"));
+  box(o, -0.2, -0.03, 0.06, -0.12, 0.03, 0.2, c("roof"));
+  box(o, -0.26, -0.035, 0.17, -0.17, 0.035, 0.23, c("roof"));
+  for (const s of [-1, 1]) box(o, -0.06, s > 0 ? 0.05 : -0.2, 0.09, 0.06, s > 0 ? 0.2 : -0.05, 0.11, c("dark"));
+  box(o, 0.12, -0.02, 0.02, 0.24, 0.02, 0.05, c("roof"));
+  return o;
+}
+/** The sprite: a small bright drop on a thin stem. About 0.2 high. */
+function sprite() {
+  return lathe([], [[0.006, 0], [0.006, 0.12], [0.035, 0.15], [0.03, 0.19], [0, 0.21]], 8, c("light"));
+}
 /** A thin frame round a cell, lying on the table: where a tile may go. */
 function frame(w = 0.04) {
   const o = [], a = 0.46;
@@ -201,6 +219,8 @@ export function tileModels(kinds) {
   out.keeper = bake(keeper());
   out.mason = bake(mason());
   out.hog = bake(hog());
+  out.wyrm = bake(wyrm());
+  out.sprite = bake(sprite());
   out.lying = bake(move([], man, 0, -0.14, 0.088, 1, 0, -UP));
   out.frame = bake(frame());
   out.mark = bake(frame(0.025));

@@ -89,6 +89,8 @@ const TRADITIONAL = {
     taverns: "inns", tavern: "inn", elders: "large followers", elder: "large follower",
     "traders and masons": "Traders & Builders", masons: "builders", mason: "builder", hogs: "pigs", hog: "pig",
     wheat: "grain", wool: "cloth",
+    "the lady and the wyrm": "Princess & Dragon", wyrm: "dragon", sprite: "fairy", lady: "princess",
+    "stone rings": "magic portals", "stone ring": "magic portal", "smoking hills": "volcanoes", "smoking hill": "volcano",
   },
   // abstract stacking-tower games
   stacking: {

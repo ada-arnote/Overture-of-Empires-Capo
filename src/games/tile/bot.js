@@ -71,16 +71,29 @@ function value(p, now, then, after, s, tier) {
 
 export function* thinking(p, dice, tier = "normal") {
   if (tier === "gentle") tier = "easy";
-  const all = tile.moves(p), s = p.seat, hard = tier === "hard";
+  const s = p.seat, hard = tier === "hard";
+  let all = tile.moves(p);
   if (tier === "random") return dice.pick(all);
+  // the sprite: weigh it only by the seat's steward in the biggest unfinished feature (a field counts its tiles too)
+  if (all.some((m) => m.sprite)) {
+    const R0 = regions(p), size = ([t, f]) => { const i = R0.info.get(R0.find(t * 8 + f)); return i.tiles * 4 + i.markets * 4 + (i.open > 0 || i.kind === "meadow" ? 1 : 0); };
+    const best = all.filter((m) => m.sprite).reduce((a, m) => (!a || size(m.sprite) > size(a) ? m.sprite : a), null);
+    all = all.filter((m) => !m.sprite || (m.sprite[0] === best[0] && m.sprite[1] === best[1]));
+  }
+  // through a stone ring: one tile of each far feature is enough to weigh (which tile only matters to the wyrm)
+  if (all.some((m) => m.far >= 0)) {
+    const R0 = regions(p), seen = new Set();
+    all = all.filter((m) => { if (!(m.far >= 0)) return true; const key = `${m.pick},${m.at},${m.rot},${m.elder},${m.keeper},${R0.find(m.far * 8 + m.put)}`; if (seen.has(key)) return false; seen.add(key); return true; });
+  }
   const memo = new Map(), hope = hard ? (q) => hopesHard(q, memo) : hopes, now = hope(p);
   let best = null, top = -Infinity, n = 0;
   for (const m of all) {
     const after = tile.apply(p, m).position;
     let v = value(p, now, hope(after), after, s, tier);
     // a steward is a piece that may not come back: worth sending only for a feature that pays for it
-    if (m.put !== NONE) {
-      const F = KINDS[p.row[m.pick]].feats[m.put], back = after.home[s] > p.home[s] - 1;
+    if (m.sprite && p.men.every(([t, f, o]) => o !== s || !p.sprite || t !== p.sprite[0] || f !== p.sprite[1])) v += 200; // the sprite by a steward of its own
+    if (m.put !== undefined && m.put !== NONE) {
+      const F = KINDS[m.far >= 0 ? p.laid[m.far][2] : p.row[m.pick]].feats[m.put], back = after.home[s] > p.home[s] - 1;
       if (!back) v -= (F.kind === "meadow" ? 120 : 60) + (p.home[s] <= 2 ? 150 : 0) + (F.kind === "meadow" && p.bag.length > p.total / (hard ? 3 : 2) ? 100 : 0);
     }
     if (tier === "easy") v += dice.below(60);
@@ -110,6 +123,12 @@ function reason(p, m, names) {
   const s = p.seat, { position: q, events } = tile.apply(p, m), mine = events.filter((e) => e.kind === "score" && e.seats.includes(s) && e.when === "now");
   const others = events.filter((e) => e.kind === "score" && e.when === "now" && !e.seats.includes(s));
   const t = q.laid.length - 1, R = regions(q), before = regions(p);
+  if (m.step !== undefined) {
+    const ev = events.find((e) => e.kind === "step"), lost = ev.eaten.filter(([o]) => o !== s).length, own = ev.eaten.length - lost;
+    return lost ? `It sends ${A(lost, "piece")} of the others home${own ? `, and ${own} of its own` : ""}.` : own ? `Every way costs it something; this way only ${A(own, "piece")}.` : "It eats nothing, and keeps the wyrm off its own pieces.";
+  }
+  if (m.oust) return `The lady sends ${names[p.men.find(([t, f]) => t === m.oust[0] && f === m.oust[1])[2]]}'s steward home.`;
+  if (m.sprite && !mine.length) return "It moves the sprite to its own steward: 1 a turn, 3 more when that feature scores, and safe from the wyrm.";
   if (mine.length) {
     const best = mine.reduce((a, e) => (e.points > a.points ? e : a)), shared = best.seats.length > 1 ? `, shared with ${best.seats.filter((x) => x !== s).map((x) => names[x]).join(" and ")}` : "";
     return `It finishes a ${WORD[best.what]} for ${A(best.points, "point")}${shared}, and its steward comes home.`;
