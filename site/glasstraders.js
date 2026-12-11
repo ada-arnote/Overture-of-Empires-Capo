@@ -7,6 +7,7 @@ import { BY_COAST, BY_DESERT, CARDS, MASTER, MASTER_AT, NEWYEAR, REPAIR, RETIRE,
 import { ACTS, FISH_TOKENS, GROUND_NUMS, HOLD, MORE_GROUNDS, MORE_TOKENS, actCost, fishTotal, tokenCount } from "../src/games/glass/fish.js";
 import { GOAL_UP, caravanPoints, caravansLive } from "../src/games/glass/caravans.js";
 import { BRIDGE, BRIDGES, BRIDGE_COINS, BUY, BUYS, POOR, RICH, bridgesOf, coinRate } from "../src/games/glass/rivers.js";
+import { GOLD_BUY, GOLD_BUYS, HOLD as RAID_HOLD, KNIGHTS, LONG_STEPS, PAY, PER_POINT, RAIDERS, RAID_DECK, RAID_GOAL, SHIFT_GOLD, STEPS, barbarianPoints, goldRate, knightsLeft } from "../src/games/glass/barbarians.js";
 import { GOODS } from "./glasscities.js";
 import { NAMES } from "./table.js";
 
@@ -26,7 +27,9 @@ export const EVENT_WORDS = {
   none: ["A quiet year", "nothing happens"],
 };
 /** The move kinds the table groups the add-on's moves in. */
-export const TRADE_KINDS = { repair: "Mend the road", tpick: "Take a good", tgive: "Give a good", trob: "Take from", quake: "Break a road", nbuild: "Neutral piece", force: "Forced swap", tdesert: "Bandit home", retire: "Knight for tokens", fish: "Spend fish", boot: "Pass the boot", bridge: "Bridge", buygood: "Coins for a good", buycoin: "Goods for a coin", bid: "Bid", camel: "Camel" };
+export const TRADE_KINDS = { repair: "Mend the road", tpick: "Take a good", tgive: "Give a good", trob: "Take from", quake: "Break a road", nbuild: "Neutral piece", force: "Forced swap", tdesert: "Bandit home", retire: "Knight for tokens", fish: "Spend fish", boot: "Pass the boot", bridge: "Bridge", buygood: "Coins for a good", buycoin: "Goods for a coin", bid: "Bid", camel: "Camel", muster: "Raid card", bknight: "Knight", bshift: "Move a raider", capture: "Take a prisoner", paygold: "Gold for a good", getgold: "Goods for gold", march: "March" };
+/** The raids' cards, in our words. */
+const RAID_CARDS = { dub: "a knight at the castle", swift: "a knight anywhere", shift: "move two raiders", capture: "take a prisoner" };
 /** The neutral builders of the game for two, by seat number. */
 const NEUTRAL = { 2: "the first neutral", 3: "the second neutral" };
 const tokens = (n) => `${n} ${n === 1 ? "token" : "tokens"}`;
@@ -41,6 +44,14 @@ export function tradeLabel(p, m, n) {
     case "roll": return p.edeck ? "Draw the event card" : undefined;
     case "bid": return m.wool + m.grain ? `Bid ${[m.wool ? `${m.wool} Wool` : "", m.grain ? `${m.grain} Grain` : ""].filter(Boolean).join(" and ")} (${m.wool + m.grain} votes)` : "Bid nothing";
     case "camel": return `Camel at ${n.edgeName(p, m.at)}${m.start !== undefined ? " (a new caravan)" : ""}`;
+    case "muster": return `Draw a raid card for ${costOf([1, 1, 0, 0, 1])}`;
+    case "bknight": return `Knight at ${n.edgeName(p, m.at)}`;
+    case "capture": return `Take a prisoner at ${n.hexName(p, m.at)}`;
+    case "bshift": return `A raider ${m.from === NONE ? "from the supply" : `from ${n.hexName(p, m.from)}`} to ${n.hexName(p, m.to)}`;
+    case "paygold": return `Take 1 ${GOODS[m.good]} for ${GOLD_BUY} gold`;
+    case "getgold": return `Pay ${goldRate(p, p.seat)} ${GOODS[m.give]} for 1 gold`;
+    case "march": return `March from ${n.edgeName(p, m.from)} to ${n.edgeName(p, m.to)}${m.grain ? " (1 Grain for the long march)" : ""}`;
+    case "halt": return "Stop marching";
     case "bridge": return `Bridge at ${n.edgeName(p, m.at)} for ${costOf(BRIDGE)} (${BRIDGE_COINS} coins)`;
     case "buygood": return `Take 1 ${GOODS[m.good]} for ${BUY} coins`;
     case "buycoin": return `Pay ${coinRate(p, p.seat)} ${GOODS[m.give]} for 1 coin`;
@@ -75,6 +86,16 @@ export function tradeLine(e, p, viewer, n) {
     case "vote": return `${who} built this turn: everyone bids Wool and Grain on the next camel.`;
     case "bid": return e.wool + e.grain ? `${who} bids ${e.wool + e.grain} (${e.wool} Wool, ${e.grain} Grain).` : `${who} bids nothing.`;
     case "votes": return e.alone ? `${who} has the most votes (${e.bids[e.seat]}) and places the camel.` : `No one alone has the most votes: ${who}, whose turn it was, places the camel.`;
+    case "muster": return e.again ? `${who} draws ${RAID_CARDS[e.card]}, but no raider stands on the coast: it is laid aside and another drawn.` : `${who} draws a raid card: ${RAID_CARDS[e.card]}${e.card === "shift" ? `, and takes ${SHIFT_GOLD} gold` : ""}.`;
+    case "bknight": return `${who} places a knight at ${n.edgeName(p, e.at)}.`;
+    case "capture": return `${who} takes a raider prisoner at ${n.hexName(p, e.at)}.`;
+    case "bshift": return `${who} moves a raider ${e.from === NONE ? "from the supply" : `from ${n.hexName(p, e.from)}`} to ${n.hexName(p, e.at)}.`;
+    case "paygold": return `${who} pays ${GOLD_BUY} gold for 1 ${GOODS[e.good]}.`;
+    case "getgold": return `${who} pays ${e.n} ${GOODS[e.give]} for 1 gold.`;
+    case "marching": return `${who} marches their knights.`;
+    case "march": return `${who} marches a knight from ${n.edgeName(p, e.from)} to ${n.edgeName(p, e.at)}${e.grain ? " (1 Grain)" : ""}.`;
+    case "landing": return `${who} built, and raiders land: rolls ${e.rolls.join(", ")}${e.at.length ? `, raiders on ${[...new Set(e.at)].map((i) => n.hexName(p, i)).join(", ")}` : ", no raider lands"}${e.fell.length ? `. Taken: ${e.fell.map((i) => n.hexName(p, i)).join(", ")}` : ""}.`;
+    case "victory": return `The knights win ${n.hexName(p, e.at)}: ${e.got.flatMap((v, o) => (v ? [`${NAMES[o]} takes ${v} ${v === 1 ? "prisoner" : "prisoners"}`] : [])).join(", ")}${e.paid.some(Boolean) ? `; ${e.paid.flatMap((v, o) => (v ? [`${NAMES[o]} ${v} gold`] : [])).join(", ")}` : ""}${e.fell ? `; ${e.fell} ${e.fell === 1 ? "knight falls" : "knights fall"}` : ""}.`;
     case "camel": return `${who} places a camel at ${n.edgeName(p, e.at)}${e.merged ? ": two caravans meet and go on as one" : ""}.`;
     case "bridge": return `${who} builds a bridge at ${n.edgeName(p, e.at)} and takes ${e.coins} coins.`;
     case "coin": return `${who} takes a coin for building by a river.`;
@@ -111,6 +132,8 @@ export function tradeInfo(p, s, n) {
   if (p.master !== undefined) out.push(p.master === NONE ? `Harbourmaster: nobody yet (${MASTER_AT} harbour points take it)` : p.master === s ? "Harbourmaster: yours" : `Harbourmaster: ${NAMES[p.master]}`);
   if (p.cv && s >= 0 && s < p.seats) out.push(`Camels left ${p.cv.left}; caravans that can grow ${caravansLive(p)}; your buildings between camels +${caravanPoints(p, s)}`);
   if (p.rv && s >= 0 && s < p.seats) out.push(`Coins: ${p.rv.coins[s]} (${p.rv.coins.map((c, o) => (o === s ? null : `${NAMES[o]} ${c}`)).filter(Boolean).join(", ")}); bridges left ${BRIDGES - bridgesOf(p, s)}${p.rv.rich === s ? "; richest (+1)" : ""}${p.rv.poor[s] ? `; poorest (−${POOR})` : ""}`);
+  if (p.ba && s >= 0 && s < p.seats) out.push(`Gold ${p.ba.gold[s]}; prisoners ${p.ba.prisoners[s]} (${barbarianPoints(p, s) >= 0 ? "+" : ""}${barbarianPoints(p, s)} points); knights left ${knightsLeft(p, s)}`);
+  if (p.ba) out.push(`Raiders: ${p.ba.coast.filter((i) => p.ba.bar[i] > 0).map((i) => `${p.ba.bar[i]} at ${n.hexName(p, i)}`).join(", ") || "none on the coast"}; ${p.ba.supply} in the supply`);
   if (p.edeck) out.push(`${p.edeck.length - 1 - p.edeck.indexOf(NEWYEAR)} event cards before the New Year`);
   if (p.duo && !p.fish && s < 2) out.push(`${tokens(p.tok[s])} (${NAMES[1 - s]} ${p.tok[1 - s]}); an action costs you ${tokenCost(p, s)}`);
   if (p.fish && s >= 0 && s < p.seats) out.push(`Fish: ${fishTotal(p, s)} on ${tokens(tokenCount(p, s))}${p.fish.boot === s ? ", and the old boot (you need a point more)" : ""}`);
@@ -152,6 +175,14 @@ export function tradeRules(p) {
       `In the main part of your turn, ${BUY} coins buy 1 good of your choice, up to ${BUYS} times a turn; 4 alike from your hand (3 at a 3:1 harbour) buy 1 coin. Coins are no goods: never taken by the bandit or a Monopoly, and not counted on a 7. Coins are not traded between players here.`,
       `The player alone with the most coins scores ${RICH} point, lost as soon as another has as many; every player with the fewest coins, even all of you at 0, loses ${POOR} points.${p.rv.both !== NONE ? " The hex showing 12 also yields on 2, and no other hex shows 2." : ""}`,
       "Unsure rules, read the commonest way: the base board's five river hexes are 2 Stone, 1 Clay and 2 Wool; the marshes count as river hexes for coins; the limit of two coin buys a turn holds here too.",
+    ] : []),
+    ...(p?.ba ? [
+      `The raids (a traders scenario): a castle (${p.ba.castle.length === 1 ? "one hex" : "two hexes"}) and ${p.ba.waste.length === 1 ? "the desert" : "a desert and an oasis"} lie on the coast, where on it is our choice; the other outer hexes are the coastal hexes. There is no bandit, no Largest Army and no Progress card. Raiders start on the coastal hexes showing 2 and 12. Your second opening building is a town, still giving one good a hex. The goal is ${RAID_GOAL} higher.`,
+      `Each village built or raised to a town after the opening brings a landing: three rolls, each not 7 and none the same; each puts a raider on the coastal hex with that number, unless it holds ${RAID_HOLD}. ${RAIDERS.base} raiders (${RAIDERS.big} at five and six); with none left, none land. A hex with ${RAID_HOLD} raiders is taken: no number, no goods, no road on its edges, no village on its corners. A building with no untaken land hex beside it is taken too: it scores nothing and its harbour is lost.`,
+      `A raid card costs the price of a Progress card and is played at once: ${Object.entries(RAID_DECK).map(([k, v]) => `${v} × ${RAID_CARDS[k]}`).join("; ")} (moving raiders also brings ${SHIFT_GOLD} gold). Each player has ${KNIGHTS} knights. A 7 halves big hands, then takes a good, drawn blind, from a player of your choice.`,
+      `At the end of your turn each knight may march up to ${STEPS} edges (${LONG_STEPS} for 1 Grain), ending on no knight and on no castle edge. Then each coastal hex, round from the castle, is won where its knights outnumber its raiders: they become prisoners (one player takes them all, else one each, rolls deciding), losers of a roll take ${PAY} gold, and a die picks a pair of parallel edges whose knights fall, each worth ${PAY} gold. Every ${PER_POINT} prisoners score 1.`,
+      `Gold: ${GOLD_BUY} buy a good, ${GOLD_BUYS} times a turn; 4 alike (3 at a 3:1 harbour) buy 1. A 7 never touches it. At five and six the march and the victories come before the building step, and a knight placed in it leaves the castle at the end of that turn.`,
+      "Unsure rules, read the commonest way: a knight may share an edge with a road; a knight card with no free edge or knight places nothing; moving raiders is used in full when it can, from the supply only when no other hex holds one; gold is not traded between players; the raids' own game for two is not played here.",
     ] : []),
     ...(p?.traders ? ["Unsure rules, read the commonest way: only the points everyone can see count for the friendly bandit, and it spares its own player too; which card of a number carries the event; a broken road stops roads bought (not a card's free roads) and villages at its ends; the advantage and the quarrel take a good drawn blind; ties for an event's lead each take; good neighbours give in turn from the player drawing; with no desert the bandit stays; a harbourmaster below 3 harbour points gives the card back; for two: the neutral piece matches the one you built and free roads bring them too, token actions count the points everyone can see and may be taken as often as you can pay, a forced swap gives back what you hold when you hold fewer than two, with event cards the second card stands even on the same number, and neutral roads do not lift the mist."] : []),
   ];

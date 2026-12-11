@@ -38,7 +38,7 @@ const bundle = (d) => (Array.isArray(d.give) ? [d.give, d.get] : [one(d.give, d.
 const deal = (d) => { const [give, get] = bundle(d); return `${costText(give)} for ${costText(get)}`; };
 /** An offer's terms from one seat's side, [gives, gets]: the offer counts them from the side of the one who made it. */
 const mineOf = (a, s) => { const [give, get] = bundle(a); return s === a.from ? [give, get] : [get, give]; };
-const kindOf = (m) => (m.do === "pass" ? "relay" : ["swap", "offer", "put", "less", "clear"].includes(m.do) ? "trade" : ["accept", "refuse", "counter"].includes(m.do) ? "answer" : m.do);
+const kindOf = (m) => (m.do === "halt" ? "march" : m.do === "pass" ? "relay" : ["swap", "offer", "put", "less", "clear"].includes(m.do) ? "trade" : ["accept", "refuse", "counter"].includes(m.do) ? "answer" : m.do);
 const legal = (T) => (T.ready() ? T.match.legal() : []);
 /** A hex's grid code, as glass.js names hexes. */
 const hexName = (p, i) => { if (i === NONE) return "the shore, off the island"; const [q, r] = boardOf(p).cells[i], R = boardOf(p).radius; return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
@@ -54,7 +54,7 @@ const cornerWorth = (p, c) => shapeFor(p).corners[c].hexes.reduce((n, i) => n + 
 const cornerGoods = (p, c) => shapeFor(p).corners[c].hexes.filter((i) => p.land[i]).map((i) => (p.good[i] === DESERT ? "desert" : p.good[i] === GOLD ? `gold ${p.num[i]}` : `${GOODS[p.good[i]]} ${p.num[i]}`)).join(", ");
 const portWords = (k) => (k === ANY ? "port 3:1" : `port 2:1 ${GOODS[k]}`);
 /** Where a place sits in hex i, in hex radii from its middle: a corner, or an edge's two ends and its middle. */
-const RIVER = [70, 130, 190], CAMEL = [204, 168, 104]; // the rivers' water, the caravans' camels
+const RIVER = [70, 130, 190], CAMEL = [204, 168, 104], WALL = [150, 146, 140], RAIDER = [60, 40, 40]; // the rivers' water, the caravans' camels
 const angle = (k) => (Math.PI / 3) * k - Math.PI / 2, at = (k) => [Math.cos(angle(k)), Math.sin(angle(k))];
 function placeIn(p, i, m) {
   const sh = shapeFor(p);
@@ -146,7 +146,7 @@ export function cornerTable(ctx) {
   let shore = -1; // p122: where the roll's dice lie, by the near shore
   function pieces(q) {
     const sh = shapeFor(q), out = [];
-    q.land.forEach((l, i) => { if (l && q.good[i] !== DESERT) out.push({ kind: "token", at: i, n: q.num[i], pips: pips(q, i), hot: HOT.includes(q.num[i]), lit: q.lit.includes(i) }); });
+    q.land.forEach((l, i) => { if (l && q.good[i] !== DESERT && !(q.ba && q.num[i] === 0)) out.push({ kind: "token", at: i, n: q.num[i], pips: pips(q, i), hot: HOT.includes(q.num[i]), lit: q.lit.includes(i) }); });
     for (const [e, k] of q.quays) { // a port flag at the middle of its coastal edge, its rate plate out at sea
       const [i, j] = sh.edges[e].at, a = at(j), b = at(j + 1), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, l = Math.hypot(mx, my);
       out.push({ kind: "port", at: i, toward: [mx / l, my / l], good: k === ANY ? -1 : k, own: k !== ANY, rate: k === ANY ? "3:1" : `2:1 ${GOODS[k].slice(0, 2)}` });
@@ -162,6 +162,12 @@ export function cornerTable(ctx) {
     if (q.cv) for (const e of q.cv.camels) { // the caravans: a camel, a short sand bar over the middle of its edge (beside any road)
       const [i, j] = sh.edges[e].at, a = at(j), b = at(j + 1), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k = 0.42;
       out.push({ kind: "edge", at: i, a: [m[0] + (a[0] - m[0]) * k, m[1] + (a[1] - m[1]) * k], b: [m[0] + (b[0] - m[0]) * k, m[1] + (b[1] - m[1]) * k], rgb: CAMEL, seat: NONE });
+    }
+    if (q.ba) { // the raids: the castle's inner wall, a spoke for each raider, a short bar in its colour for each knight
+      for (const h of q.ba.castle) for (let j = 0; j < 6; j++) { const a = at(j), b = at(j + 1); out.push({ kind: "edge", at: h, a: [a[0] * 0.7, a[1] * 0.7], b: [b[0] * 0.7, b[1] * 0.7], rgb: WALL, seat: NONE }); }
+      q.ba.coast.forEach((h) => { for (let k = 0; k < q.ba.bar[h]; k++) { const a = at(2 * k); out.push({ kind: "edge", at: h, a: [a[0] * 0.38, a[1] * 0.38], b: [a[0] * 0.75, a[1] * 0.75], rgb: RAIDER, seat: NONE }); } });
+      q.ba.knight.forEach((s, e) => { if (s === NONE) return; const [i, j] = sh.edges[e].at, a = at(j), b = at(j + 1), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k = 0.3;
+        out.push({ kind: "edge", at: i, a: [m[0] + (a[0] - m[0]) * k, m[1] + (a[1] - m[1]) * k], b: [m[0] + (b[0] - m[0]) * k, m[1] + (b[1] - m[1]) * k], rgb: RGB[s], seat: s }); });
     }
     if (q.sea) q.ship.forEach((s, e) => { if (s === NONE) return; const [i, j] = sh.edges[e].at; out.push({ kind: "edge", ship: true, at: i, a: at(j), b: at(j + 1), rgb: RGB[s], seat: s }); }); // seafaring
     if (q.sea && q.pirate !== NONE) out.push({ kind: "pirate", at: q.pirate });
@@ -233,7 +239,7 @@ export function cornerTable(ctx) {
     const roll = p.roll ? ` Rolled ${p.roll[0]} and ${p.roll[1]}, so ${p.roll[0] + p.roll[1]}: ${p.roll[0] + p.roll[1] === 7 ? "the raid roll" : p.lit.length ? `${p.lit.length} ${p.lit.length === 1 ? "hex yields" : "hexes yield"}, ringed on the board` : "nothing yields"}.` : "";
     const a = p.ask, who = T.solo() ? "Your turn" : `${NAMES[s]}'s turn`;
     const phase = { open: `Place your ${p.opened % 2 ? `road, on an edge of the ${townFirst(p) ? "town" : "village"} you just placed` : townFirst(p) ? "town, on a corner (the cities add-on: your second piece is a town)" : "village, on a corner"}`, roll: `${who}: roll the dice${p.held[s].length && !p.played ? ", or play a Progress card first" : ""}.`,
-      robber: `Move the bandit: block a hex and take a good from a rival beside it.${roll}`, roads: `Lay your free roads (${p.free} left).`,
+      robber: p.ba ? `A 7: take a good, drawn blind, from a player of your choice.${roll}` : `Move the bandit: block a hex and take a good from a rival beside it.${roll}`, march: `${NAMES[s]}: march your knights (up to 3 edges each, 5 for 1 Grain), then stop.`, roads: `Lay your free roads (${p.free} left).`,
       discard: `A 7. ${NAMES[s]} holds more than ${p.rule.hand} goods and loses ${p.need[s]} more.`,
       build: `${NAMES[s]}: the building step. Build or draw a Progress card, then pass.`,
       todo: p.cities ? todoText(p) : "", event: p.traders ? eventText(p) : "",

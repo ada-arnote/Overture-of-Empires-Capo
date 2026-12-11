@@ -338,7 +338,7 @@ export function cornerRate(p, s, good) {
     if ((good >= 5 && p.track[s][0] >= 3) || (p.trader.seat === s && p.good[p.trader.at] === good) || p.fleet.includes(good)) r = 2;
     return r;
   }
-  p.built.forEach((o, c) => { if (o === s && p.port[c] !== NONE) r = Math.min(r, p.port[c] === good ? 2 : p.port[c] === ANY ? 3 : r); });
+  p.built.forEach((o, c) => { if (o === s && p.port[c] !== NONE && !p.ba?.fallen[c]) r = Math.min(r, p.port[c] === good ? 2 : p.port[c] === ANY ? 3 : r); }); // the raids: no harbour for a taken building
   return r;
 }
 /** Seafaring: rivals the pirate can rob at a sea hex: a ship on one of its sides, and a card in hand. */

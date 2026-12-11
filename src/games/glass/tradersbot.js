@@ -7,6 +7,8 @@
 // on sending the bandit away from its own hexes, and on a road or a good when it holds plenty.
 // With the rivers it builds a bridge when it can, and buys the good it has least of while it keeps 4 coins or more.
 // With the caravans it bids 1 Wool when it holds 3 or more, and puts a camel where it brings its own buildings a point.
+// With the raids it buys the scenario's cards when it would otherwise end its turn, puts knights by the most raiders, takes
+// prisoners from the fullest hex, moves raiders away from its own buildings, and marches toward hexes it can win.
 import { citiesThinking } from "./citiesbot.js";
 import { WAYS, settleSpots, shapeFor, shownPoints } from "./corner.js";
 import { fishTotal } from "./fish.js";
@@ -35,9 +37,11 @@ export function* tradersThinking(p, dice, tier = "normal") {
         const sh = shapeFor(p), at = (c) => sh.corners[c].edges.filter((e) => p.cv.camels.includes(e)).length;
         return best(all, (m) => sh.edges[m.at].ends.reduce((n, c) => n + (at(c) === 1 && p.built[c] !== -1 ? (p.built[c] === s ? 10 : -10) : 0), 0) + (p.road[m.at] === s ? 2 : 0) - m.at / 1000);
       }
+      case "bknight": case "capture": case "bshift": return raidPick(p, all);
       default: return all[0];
     }
   }
+  if (p.ba && p.phase === "march") { yield; return marchPick(p, all); }
   if ((p.phase === "main" || p.phase === "build") && all.some((m) => m.do === "repair")) { yield; return all.find((m) => m.do === "repair"); }
   if (p.duo && p.phase === "main") {
     const sh = shapeFor(p), mine = (i) => sh.hexCorners[i].some((c) => p.built[c] === s);
@@ -57,10 +61,35 @@ export function* tradersThinking(p, dice, tier = "normal") {
     const go = all.find((m) => m.do === "bridge") ?? (p.rv.coins[s] >= 4 ? best(all.filter((m) => m.do === "buygood"), (m) => -h[m.good]) : undefined);
     if (go) { yield; return go; }
   }
+  if (p.ba && p.phase === "main") { // the raids: a good for spare gold first
+    const go = best(all.filter((m) => m.do === "paygold"), (m) => -h[m.good]);
+    if (go) { yield; return go; }
+  }
   const theirs = p.cities ? yield* citiesThinking(p, dice, tier) : yield* cornerThinking(p, dice, tier);
   const legal = all.find((m) => sameMove(m, theirs));
+  if (p.ba && (!legal || legal.do === "end") && all.some((m) => m.do === "muster")) return all.find((m) => m.do === "muster");
   if (legal) return legal;
   // the bot below chose a move the add-on takes away (a bandit's hex near a seat with two points, a road while one is broken)
   if (p.phase === "robber") return best(all, (m) => (m.from === undefined ? 0 : 1 + handOf(p.hands[m.from])));
   return all.find((m) => m.do === "end") ?? all.find((m) => m.do === "roll") ?? all[0];
+}
+
+/** The raids: how much a coastal hex matters to a seat (its buildings beside it) and how many knights stand round it. */
+const nearMine = (p, i, s) => shapeFor(p).hexCorners[i].filter((c) => p.built[c] === s).length;
+const guards = (p, i) => shapeFor(p).hexEdges[i].filter((e) => p.ba.knight[e] !== -1).length;
+const edgeWorth = (p, e, s) => shapeFor(p).edges[e].hexes.reduce((n, i) => n + (p.ba.coast.includes(i) && p.ba.bar[i] > 0 ? (guards(p, i) <= p.ba.bar[i] ? 10 : 1) * p.ba.bar[i] + nearMine(p, i, s) : 0), 0);
+function raidPick(p, all) {
+  const s = p.seat;
+  switch (all[0].do) {
+    case "bknight": return best(all, (m) => edgeWorth(p, m.at, s) - m.at / 1000);
+    case "capture": return best(all, (m) => p.ba.bar[m.at] * 10 + nearMine(p, m.at, s));
+    default: return best(all, (m) => (m.from === -1 ? 0 : nearMine(p, m.from, s) * 2) - nearMine(p, m.to, s) * 2 - p.ba.bar[m.to] - m.to / 1000);
+  }
+}
+/** A march toward the hex where a knight tips the balance; stop when no step helps (and no knight is held on the castle). */
+function marchPick(p, all) {
+  const s = p.seat, halt = all.find((m) => m.do === "halt"), go = all.filter((m) => m.do === "march");
+  const gain = (m) => edgeWorth(p, m.to, s) - edgeWorth(p, m.from, s) - (m.grain ? 3 : 0);
+  const top = best(go, (m) => gain(m) - m.to / 1000);
+  return top && (gain(top) > 0 || !halt) ? top : halt;
 }
