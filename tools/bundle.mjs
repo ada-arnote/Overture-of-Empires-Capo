@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { workerSources } from "../site/roomserver.js";
 import { write as roomPolicy } from "./roompolicy.mjs";
 import { writeEarly } from "./early.mjs";
+import { uncomment } from "./uncomment.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -44,6 +45,7 @@ export function bundle(entry, extras = []) {
     const id = done.size, names = gives[done.size] = [];
     done.set(file, id);
     let t = readFileSync(file, "utf8");
+    if (/[\\/]src[\\/]shelf[\\/][^\\/]+[\\/]v\d+[\\/]/.test(file)) t = uncomment(t); // a frozen rules version: its old comments stay in the shelf, not on the page
     const from = (spec) => { if (!spec.startsWith(".")) throw new Error(`${file}: cannot bundle ${spec}`); return add(path.resolve(path.dirname(file), spec)); };
     const pairs = (list, sep) => list.split(",").map((x) => x.trim()).filter(Boolean).map((x) => x.replace(/\s+as\s+/, sep)).join(", ");
     t = t.replace(/^import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["'];?$/gm, (_, list, spec) => { const n = from(spec); need(file, list, n); return `const { ${pairs(list, ": ")} } = $m[${n}];`; });

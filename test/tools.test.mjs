@@ -197,3 +197,11 @@ test("the double-click page holds everything: no imports, no outside files, and 
   assert.ok(html.includes(`sha256-${createHash("sha256").update(body).digest("base64")}`));
   }
 });
+
+test("frozen rules versions lose their comments on the page, and nothing else", async () => {
+  const { uncomment } = await import("../tools/uncomment.mjs");
+  const src = '// SPDX-License-Identifier: AGPL-3.0-or-later\n// old name\nconst a = "x // y", b = /\\/\\/[/*]/g; // why\nconst c = `${a /* half */}//${`${b}`}`, d = 4 / 2 / 1;\n/* two\n lines */ const e = a/**/;\n';
+  const out = uncomment(src);
+  assert.equal(out, '// SPDX-License-Identifier: AGPL-3.0-or-later\n\nconst a = "x // y", b = /\\/\\/[/*]/g;\nconst c = `${a}//${`${b}`}`, d = 4 / 2 / 1;\n\n const e = a;\n');
+  assert.equal(out.split("\n").length, src.split("\n").length, "line numbers still match");
+});

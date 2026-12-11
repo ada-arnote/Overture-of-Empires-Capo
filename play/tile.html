@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sNQpfMiXa4Eq7HHokora2oThpkib5wCYiaQhhI6gxbQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-41RPag86io5+WSB5WNkgfIdQ01POWxySzQPAZrq+5MM='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Masonry Melody (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -958,18 +958,18 @@ $x.FORMAT = FORMAT; $x.Refusal = Refusal; $x.checkGame = checkGame; $x.readOptio
 return $x; })({});
 $m[7] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of tile rules version 3 from c41d7c0 (src/games/tile/tiles.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// The tiles of Hedge and Highway (working name): our own kinds and our own mix, as plain data.
-// A tile's edges go clockwise from the top: 0 north, 1 east, 2 south, 3 west. Each edge has three ports, clockwise:
-// 3e, 3e + 1 (the middle) and 3e + 2. A town takes all three ports of an edge; a lane takes the middle, with meadow
-// either side. Meadow halves, clockwise from the top left: 0 north-west, 1 north-east, 2 east-north, 3 east-south,
-// 4 south-east, 5 south-west, 6 west-south, 7 west-north.
-// Towns come first on a tile, then lanes, then meadows, then a well: a feature is known by its place in that list.
+
+
+
+
+
+
+
 
 const MEADOW = 0, LANE = 1, TOWN = 2;
 
-/** [name, how many in the full mix of 76, what is on it]. A lane listed with one edge ends in the middle of the tile:
- *  at a well, at a town's gate (gate: the town it runs into), or where lanes meet. market: the town holds a market. */
+
+
 const RAW = [
   ["Well in a meadow", 5, { well: 1, meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
   ["Lane to a well", 2, { well: 1, lane: [[2]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
@@ -997,7 +997,7 @@ const RAW = [
   ["Walled town with a market", 1, { town: [[0, 1, 2, 3]], market: 1 }],
 ];
 
-/** A half of a meadow edge, as a port. */
+
 const portOf = (h) => (h >> 1) * 3 + (h & 1 ? 2 : 0);
 
 function compile([name, count, d]) {
@@ -1017,9 +1017,9 @@ function compile([name, count, d]) {
     feats.push({ kind: "meadow", halves, towns: [], well: 0 });
     for (const h of halves) port[portOf(h)] = f;
   }
-  for (let e = 0; e < 4; e++) if (edge[e] === MEADOW) port[e * 3 + 1] = port[e * 3]; // the middle of a meadow edge: the meadow either side of it
-  if (d.well) { feats.push({ kind: "well" }); feats.find((F) => F.kind === "meadow").well = 1; } // the well stands in the tile's meadow
-  // which towns each meadow touches: a town port next to one of its ports, going round the edge of the tile
+  for (let e = 0; e < 4; e++) if (edge[e] === MEADOW) port[e * 3 + 1] = port[e * 3];
+  if (d.well) { feats.push({ kind: "well" }); feats.find((F) => F.kind === "meadow").well = 1; }
+
   feats.forEach((F, f) => {
     if (F.kind !== "meadow") return;
     for (let i = 0; i < 12; i++) if (port[i] === f) for (const j of [(i + 1) % 12, (i + 11) % 12]) { const g = port[j]; if (g >= 0 && feats[g].kind === "town" && !F.towns.includes(g)) F.towns.push(g); }
@@ -1030,9 +1030,9 @@ function compile([name, count, d]) {
 }
 
 const KINDS = RAW.map(compile);
-/** The tile that starts every countryside, laid before the first turn: a town edge with a lane along it. */
+
 const START = KINDS.findIndex((K) => K.name === "Straight lane");
-/** Each kind's turns that differ: a straight lane turned twice is the same tile, so it is offered once. */
+
 const ROTS = KINDS.map((K) => {
   const seen = [], out = [];
   for (let r = 0; r < 4; r++) {
@@ -1042,12 +1042,12 @@ const ROTS = KINDS.map((K) => {
   return out;
 });
 
-/** What a kind turned r times has on edge e. */
+
 const edgeOf = (k, r, e) => KINDS[k].edge[(e - r + 4) % 4];
-/** The feature on port i of a kind turned r times. */
+
 const featAt = (k, r, i) => KINDS[k].port[(i - 3 * r + 12) % 12];
 
-/** The full mix in an order that keeps every share even along it, so a shorter bag has nearly the same mix. */
+
 const MIX = KINDS.reduce((n, K) => n + K.count, 0);
 const ORDER = (() => {
   const out = [], used = KINDS.map(() => 0);
@@ -1059,38 +1059,38 @@ const ORDER = (() => {
   }
   return out;
 })();
-/** How many tiles a bag holds, by length and by the number of seats (2 to 5): always whole rounds, so every seat lays as many. */
+
 const LENGTHS = { short: [36, 45, 52, 55], normal: [48, 60, 76, 75], long: [64, 75, 88, 90] };
 
 $x.MEADOW = MEADOW; $x.LANE = LANE; $x.TOWN = TOWN; $x.KINDS = KINDS; $x.START = START; $x.ROTS = ROTS; $x.edgeOf = edgeOf; $x.featAt = featAt; $x.MIX = MIX; $x.ORDER = ORDER; $x.LENGTHS = LENGTHS;
 return $x; })({});
 $m[6] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of tile rules version 3 from c41d7c0 (src/games/tile/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Hedge and Highway (working name): lay the countryside one square tile at a time, send stewards to its lanes,
-// towns, meadows and wells, and score what they hold. A finished lane or town scores at once and its stewards come
-// home; what is left scores at the end. Our own tiles, mix, scores and names.
-// Traditional: draw one tile, meadows on, six stewards, one bag. Capo: three tiles face up, no meadows, four stewards,
-// three seasons that each end with half scores and every steward home. Custom: every switch by hand.
-// Everything is in whole numbers and comes from the seed: the bag is shuffled once, at the start.
-// Version 2 (fairness): every seat lays as many tiles as every other. Bags hold a whole number of rounds; a tile set aside
-// is replaced from a few hidden spare tiles; a season ends at the end of a round, and the next is started by the seat
-// furthest behind (the last of them in turn order if several are level).
-// Version 3 (fairness): in a game of one season, everyone but the last player in turn order starts with 3 points. The last
-// player lays the last tile and scores the end knowing it: in bot games that was worth about 3 points to them.
+
+
+
+
+
+
+
+
+
+
+
+
 const { KINDS, LENGTHS, ORDER, ROTS, START, edgeOf, featAt } = $m[7];
 
 const NONE = -1;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 const RING = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
-/** What the rule sets set. Custom takes each of these as it is given. */
+
 const SWITCHES = {
-  choice: { values: [1, 2, 3], normal: 1 }, // tiles to choose from: one drawn, or two or three face up
-  meadows: { values: [false, true], normal: true }, // stewards in meadows, scored at the end
-  seasons: { values: [1, 3], normal: 1 }, // three: the bag is played in thirds, each ending with half scores and every steward home
+  choice: { values: [1, 2, 3], normal: 1 },
+  meadows: { values: [false, true], normal: true },
+  seasons: { values: [1, 3], normal: 1 },
   stewards: { values: [4, 5, 6, 7], normal: 6 },
   length: { values: ["short", "normal", "long"], normal: "normal" },
-  rest: { values: ["none", "half", "tile"], normal: "tile" }, // what an unfinished lane, town or well scores at the end
+  rest: { values: ["none", "half", "tile"], normal: "tile" },
 };
 const SETS = {
   classic: { choice: 1, meadows: true, seasons: 1, stewards: 6, length: "normal", rest: "tile" },
@@ -1099,14 +1099,14 @@ const SETS = {
 
 const key = (x, y) => (x + 4096) * 8192 + (y + 4096);
 const GRIDS = new WeakMap(), SHAPES = new WeakMap();
-/** Where each laid tile is: cell to its place in the list. Kept for each list, which is never changed once made. */
+
 function gridOf(laid) {
   let g = GRIDS.get(laid);
   if (!g) { g = new Map(laid.map(([x, y], t) => [key(x, y), t])); GRIDS.set(laid, g); }
   return g;
 }
 const tileAt = (p, x, y) => gridOf(p.laid).get(key(x, y)) ?? NONE;
-/** Does a kind, turned r times, fit at x, y: every edge the same as the one it meets? */
+
 function fits(laid, x, y, k, r) {
   const g = gridOf(laid);
   if (g.has(key(x, y))) return false;
@@ -1120,7 +1120,7 @@ function fits(laid, x, y, k, r) {
   }
   return touch;
 }
-/** The empty cells beside the countryside, top to bottom, left to right. */
+
 function spots(laid) {
   const g = gridOf(laid), out = [], seen = new Set();
   for (const [x, y] of laid) for (let e = 0; e < 4; e++) {
@@ -1129,15 +1129,15 @@ function spots(laid) {
   }
   return out.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 }
-/** Every place and turn a kind can be laid. */
+
 const placements = (laid, k) => spots(laid).flatMap(([x, y]) => ROTS[k].flatMap((r) => (fits(laid, x, y, k, r) ? [{ at: [x, y], rot: r }] : [])));
 const canPlace = (laid, k) => spots(laid).some(([x, y]) => ROTS[k].some((r) => fits(laid, x, y, k, r)));
 
-/**
- * The countryside's features: every lane, town, meadow and well, joined across tiles. A feature of tile t is the node
- * t * 8 + its place on the tile; find gives the node that stands for the whole feature. info: for each such root, its
- * kind, tiles, markets, open edges, the towns at its lane's gates, the towns its meadow touches and the wells in it.
- */
+
+
+
+
+
 function shape(laid) {
   let s = SHAPES.get(laid);
   if (s) return s;
@@ -1145,7 +1145,7 @@ function shape(laid) {
   const find = (a) => { while (up[a] !== a) { up[a] = up[up[a]]; a = up[a]; } return a; };
   const join = (a, b) => { a = find(a); b = find(b); if (a < b) up[b] = a; else if (b < a) up[a] = b; };
   laid.forEach(([x, y, k, r], t) => {
-    for (const e of [1, 2]) { // east and south: each pair of tiles once
+    for (const e of [1, 2]) {
       const o = g.get(key(x + DX[e], y + DY[e]));
       if (o === undefined) continue;
       const [, , ok, or] = laid[o];
@@ -1169,7 +1169,7 @@ function shape(laid) {
   SHAPES.set(laid, s);
   return s;
 }
-/** The features with the stewards in each: root to a count for each seat, in the order the stewards stand in the list. */
+
 function regions(p) {
   const s = shape(p.laid), men = new Map();
   for (const [t, f, seat] of p.men) {
@@ -1179,7 +1179,7 @@ function regions(p) {
   }
   return { ...s, men };
 }
-/** The feature a steward on feature f of a tile laid at x, y would join: is anyone in it already? */
+
 function claimed(p, R, x, y, k, r, f) {
   const g = gridOf(p.laid);
   for (const b of KINDS[k].ports[f]) {
@@ -1190,12 +1190,12 @@ function claimed(p, R, x, y, k, r, f) {
   }
   return false;
 }
-/** The features of a tile laid here that a steward may go to: unclaimed, and a meadow only when meadows are on. */
+
 function freeOf(p, R, x, y, k, r) {
   return KINDS[k].feats.flatMap((F, f) => ((F.kind === "meadow" && !p.rule.meadows) || claimed(p, R, x, y, k, r, f) ? [] : [f]));
 }
 
-/** What a feature is worth: finished ("done"), at half, at one a tile, or nothing. A meadow by the towns it feeds. */
+
 function worth(R, i, how) {
   if (i.kind === "meadow") return 2 * i.towns.filter((t) => R.info.get(t).open === 0).length + i.wells;
   const full = i.kind === "lane" ? i.tiles * (i.gates.length >= 2 ? 2 : 1) : i.kind === "town" ? 2 * (i.tiles + i.markets) : i.tiles;
@@ -1204,14 +1204,14 @@ function worth(R, i, how) {
   if (how === "tile") return i.kind === "town" ? i.tiles + i.markets : i.tiles;
   return 0;
 }
-/** The feature scores for whoever has most stewards in it, and its stewards come home. */
+
 function award(p, R, root, points, events, when) {
   const counts = R.men.get(root), top = Math.max(...counts), winners = counts.flatMap((n, s) => (n === top ? [s] : [])), i = R.info.get(root);
   for (const s of winners) p.score[s] += points;
   p.men = p.men.filter(([t, f, s]) => { if (R.find(t * 8 + f) !== root) return true; p.home[s]++; return false; });
   if (points > 0) events.push({ kind: "score", what: i.kind, seats: winners, points, when, done: i.kind !== "meadow" && i.open === 0, cells: i.cells.map((t) => [p.laid[t][0], p.laid[t][1]]) });
 }
-/** After a tile is laid: the lanes and towns on it that it finished, and the wells it surrounded, score now. */
+
 function close(p, t, events) {
   const R = regions(p), [x, y, k] = p.laid[t], roots = [];
   KINDS[k].feats.forEach((F, f) => { if (F.kind === "lane" || F.kind === "town") { const r = R.find(t * 8 + f); if (!roots.includes(r)) roots.push(r); } });
@@ -1221,15 +1221,15 @@ function close(p, t, events) {
   }
   for (const root of roots) { const i = R.info.get(root); if (i.open === 0 && R.men.has(root)) award(p, R, root, worth(R, i, "done"), events, "now"); }
 }
-/** Every claimed feature scores (unfinished ones as `how` says, meadows in full) and every steward comes home. */
+
 function tally(p, how, events, when) {
   const R = regions(p);
   for (const root of R.men.keys()) { const i = R.info.get(root); award(p, R, root, worth(R, i, i.open === 0 ? "done" : how), events, when); }
   p.men = [];
   p.home = Array(p.seats).fill(p.rule.stewards);
 }
-/** Fill the row of tiles to choose from; a tile that fits nowhere is set aside and a spare takes its place (or, with
- *  no spare left, the next from the bag), so that the bag still gives every seat the same number of turns. */
+
+
 function refill(p, events) {
   for (;;) {
     while (p.row.length < p.rule.choice && p.bag.length) p.row.push(p.bag.pop());
@@ -1241,9 +1241,9 @@ function refill(p, events) {
     if (p.spare.length) p.row.push(p.spare.pop());
   }
 }
-/** Points every seat but the last in turn order starts with, in a game of one season (seasons have their own fix). */
+
 const HEAD = 3;
-/** Hidden tiles that replace tiles set aside. */
+
 const SPARE = 6;
 const tilesLeft = (p) => p.bag.length + p.row.length;
 const pointsOf = (p, s) => p.score[s];
@@ -1261,11 +1261,11 @@ const tile = {
     return p;
   },
   turn: (p) => (p.over ? null : p.seat),
-  /** Lay one of the row's tiles (pick), at a cell, turned rot times, with a steward on one of its features (put) or none (-1). */
+
   moves(p) {
     const R = regions(p), out = [], room = p.home[p.seat] > 0;
     p.row.forEach((k, pick) => {
-      if (p.row.indexOf(k) !== pick) return; // the same kind twice in the row is one choice
+      if (p.row.indexOf(k) !== pick) return;
       for (const { at, rot } of placements(p.laid, k)) {
         out.push({ pick, at, rot, put: NONE });
         if (room) for (const put of freeOf(p, R, at[0], at[1], k, rot)) out.push({ pick, at, rot, put });
@@ -1273,7 +1273,7 @@ const tile = {
     });
     return out;
   },
-  /** The quick test of one move, the same answer as finding it in the list. */
+
   allows(p, m) {
     if (!m || typeof m !== "object" || Object.keys(m).sort().join() !== "at,pick,put,rot") return false;
     const { pick, at, rot, put } = m, k = p.row[pick];
@@ -1293,8 +1293,8 @@ const tile = {
     p.lead++;
     p.round = Math.floor(p.turns / p.seats) + 1;
     refill(p, events);
-    // a season ends at the end of the round in which its share of the bag is laid: what is claimed scores at half, every
-    // steward comes home, and the seat furthest behind starts the next season (the last of them in turn order on a tie)
+
+
     if (p.season < p.rule.seasons && (p.laid.length - 1) * p.rule.seasons >= p.total * p.season && p.lead % p.seats === 0) {
       tally(p, "half", events, "season");
       const low = Math.min(...p.score), order = Array.from({ length: p.seats }, (_, i) => (p.seat + i) % p.seats);
@@ -1318,18 +1318,18 @@ $x.NONE = NONE; $x.SWITCHES = SWITCHES; $x.gridOf = gridOf; $x.tileAt = tileAt; 
 return $x; })({});
 $m[9] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of tile rules version 1 from v0.10.13 (src/games/tile/tiles.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// The tiles of Hedge and Highway (working name): our own kinds and our own mix, as plain data.
-// A tile's edges go clockwise from the top: 0 north, 1 east, 2 south, 3 west. Each edge has three ports, clockwise:
-// 3e, 3e + 1 (the middle) and 3e + 2. A town takes all three ports of an edge; a lane takes the middle, with meadow
-// either side. Meadow halves, clockwise from the top left: 0 north-west, 1 north-east, 2 east-north, 3 east-south,
-// 4 south-east, 5 south-west, 6 west-south, 7 west-north.
-// Towns come first on a tile, then lanes, then meadows, then a well: a feature is known by its place in that list.
+
+
+
+
+
+
+
 
 const MEADOW = 0, LANE = 1, TOWN = 2;
 
-/** [name, how many in the full mix of 76, what is on it]. A lane listed with one edge ends in the middle of the tile:
- *  at a well, at a town's gate (gate: the town it runs into), or where lanes meet. market: the town holds a market. */
+
+
 const RAW = [
   ["Well in a meadow", 5, { well: 1, meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
   ["Lane to a well", 2, { well: 1, lane: [[2]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
@@ -1357,7 +1357,7 @@ const RAW = [
   ["Walled town with a market", 1, { town: [[0, 1, 2, 3]], market: 1 }],
 ];
 
-/** A half of a meadow edge, as a port. */
+
 const portOf = (h) => (h >> 1) * 3 + (h & 1 ? 2 : 0);
 
 function compile([name, count, d]) {
@@ -1377,9 +1377,9 @@ function compile([name, count, d]) {
     feats.push({ kind: "meadow", halves, towns: [], well: 0 });
     for (const h of halves) port[portOf(h)] = f;
   }
-  for (let e = 0; e < 4; e++) if (edge[e] === MEADOW) port[e * 3 + 1] = port[e * 3]; // the middle of a meadow edge: the meadow either side of it
-  if (d.well) { feats.push({ kind: "well" }); feats.find((F) => F.kind === "meadow").well = 1; } // the well stands in the tile's meadow
-  // which towns each meadow touches: a town port next to one of its ports, going round the edge of the tile
+  for (let e = 0; e < 4; e++) if (edge[e] === MEADOW) port[e * 3 + 1] = port[e * 3];
+  if (d.well) { feats.push({ kind: "well" }); feats.find((F) => F.kind === "meadow").well = 1; }
+
   feats.forEach((F, f) => {
     if (F.kind !== "meadow") return;
     for (let i = 0; i < 12; i++) if (port[i] === f) for (const j of [(i + 1) % 12, (i + 11) % 12]) { const g = port[j]; if (g >= 0 && feats[g].kind === "town" && !F.towns.includes(g)) F.towns.push(g); }
@@ -1390,9 +1390,9 @@ function compile([name, count, d]) {
 }
 
 const KINDS = RAW.map(compile);
-/** The tile that starts every countryside, laid before the first turn: a town edge with a lane along it. */
+
 const START = KINDS.findIndex((K) => K.name === "Town edge and lane");
-/** Each kind's turns that differ: a straight lane turned twice is the same tile, so it is offered once. */
+
 const ROTS = KINDS.map((K) => {
   const seen = [], out = [];
   for (let r = 0; r < 4; r++) {
@@ -1402,12 +1402,12 @@ const ROTS = KINDS.map((K) => {
   return out;
 });
 
-/** What a kind turned r times has on edge e. */
+
 const edgeOf = (k, r, e) => KINDS[k].edge[(e - r + 4) % 4];
-/** The feature on port i of a kind turned r times. */
+
 const featAt = (k, r, i) => KINDS[k].port[(i - 3 * r + 12) % 12];
 
-/** The full mix in an order that keeps every share even along it, so a shorter bag has nearly the same mix. */
+
 const MIX = KINDS.reduce((n, K) => n + K.count, 0);
 const ORDER = (() => {
   const out = [], used = KINDS.map(() => 0);
@@ -1419,33 +1419,33 @@ const ORDER = (() => {
   }
   return out;
 })();
-/** How many tiles a bag holds, by length and by the number of seats (2 to 5). */
+
 const LENGTHS = { short: [36, 45, 54, 54], normal: [48, 60, 76, 76], long: [64, 76, 90, 90] };
 
 $x.MEADOW = MEADOW; $x.LANE = LANE; $x.TOWN = TOWN; $x.KINDS = KINDS; $x.START = START; $x.ROTS = ROTS; $x.edgeOf = edgeOf; $x.featAt = featAt; $x.MIX = MIX; $x.ORDER = ORDER; $x.LENGTHS = LENGTHS;
 return $x; })({});
 $m[8] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of tile rules version 1 from v0.10.13 (src/games/tile/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Hedge and Highway (working name): lay the countryside one square tile at a time, send stewards to its lanes,
-// towns, meadows and wells, and score what they hold. A finished lane or town scores at once and its stewards come
-// home; what is left scores at the end. Our own tiles, mix, scores and names.
-// Traditional: draw one tile, meadows on, six stewards, one bag. Capo: three tiles face up, no meadows, four stewards,
-// three seasons that each end with half scores and every steward home. Custom: every switch by hand.
-// Everything is in whole numbers and comes from the seed: the bag is shuffled once, at the start.
+
+
+
+
+
+
+
 const { KINDS, LENGTHS, ORDER, ROTS, START, edgeOf, featAt } = $m[9];
 
 const NONE = -1;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 const RING = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
-/** What the rule sets set. Custom takes each of these as it is given. */
+
 const SWITCHES = {
-  choice: { values: [1, 2, 3], normal: 1 }, // tiles to choose from: one drawn, or two or three face up
-  meadows: { values: [false, true], normal: true }, // stewards in meadows, scored at the end
-  seasons: { values: [1, 3], normal: 1 }, // three: the bag is played in thirds, each ending with half scores and every steward home
+  choice: { values: [1, 2, 3], normal: 1 },
+  meadows: { values: [false, true], normal: true },
+  seasons: { values: [1, 3], normal: 1 },
   stewards: { values: [4, 5, 6, 7], normal: 6 },
   length: { values: ["short", "normal", "long"], normal: "normal" },
-  rest: { values: ["none", "half", "tile"], normal: "tile" }, // what an unfinished lane, town or well scores at the end
+  rest: { values: ["none", "half", "tile"], normal: "tile" },
 };
 const SETS = {
   classic: { choice: 1, meadows: true, seasons: 1, stewards: 6, length: "normal", rest: "tile" },
@@ -1454,14 +1454,14 @@ const SETS = {
 
 const key = (x, y) => (x + 4096) * 8192 + (y + 4096);
 const GRIDS = new WeakMap(), SHAPES = new WeakMap();
-/** Where each laid tile is: cell to its place in the list. Kept for each list, which is never changed once made. */
+
 function gridOf(laid) {
   let g = GRIDS.get(laid);
   if (!g) { g = new Map(laid.map(([x, y], t) => [key(x, y), t])); GRIDS.set(laid, g); }
   return g;
 }
 const tileAt = (p, x, y) => gridOf(p.laid).get(key(x, y)) ?? NONE;
-/** Does a kind, turned r times, fit at x, y: every edge the same as the one it meets? */
+
 function fits(laid, x, y, k, r) {
   const g = gridOf(laid);
   if (g.has(key(x, y))) return false;
@@ -1475,7 +1475,7 @@ function fits(laid, x, y, k, r) {
   }
   return touch;
 }
-/** The empty cells beside the countryside, top to bottom, left to right. */
+
 function spots(laid) {
   const g = gridOf(laid), out = [], seen = new Set();
   for (const [x, y] of laid) for (let e = 0; e < 4; e++) {
@@ -1484,15 +1484,15 @@ function spots(laid) {
   }
   return out.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 }
-/** Every place and turn a kind can be laid. */
+
 const placements = (laid, k) => spots(laid).flatMap(([x, y]) => ROTS[k].flatMap((r) => (fits(laid, x, y, k, r) ? [{ at: [x, y], rot: r }] : [])));
 const canPlace = (laid, k) => spots(laid).some(([x, y]) => ROTS[k].some((r) => fits(laid, x, y, k, r)));
 
-/**
- * The countryside's features: every lane, town, meadow and well, joined across tiles. A feature of tile t is the node
- * t * 8 + its place on the tile; find gives the node that stands for the whole feature. info: for each such root, its
- * kind, tiles, markets, open edges, the towns at its lane's gates, the towns its meadow touches and the wells in it.
- */
+
+
+
+
+
 function shape(laid) {
   let s = SHAPES.get(laid);
   if (s) return s;
@@ -1500,7 +1500,7 @@ function shape(laid) {
   const find = (a) => { while (up[a] !== a) { up[a] = up[up[a]]; a = up[a]; } return a; };
   const join = (a, b) => { a = find(a); b = find(b); if (a < b) up[b] = a; else if (b < a) up[a] = b; };
   laid.forEach(([x, y, k, r], t) => {
-    for (const e of [1, 2]) { // east and south: each pair of tiles once
+    for (const e of [1, 2]) {
       const o = g.get(key(x + DX[e], y + DY[e]));
       if (o === undefined) continue;
       const [, , ok, or] = laid[o];
@@ -1524,7 +1524,7 @@ function shape(laid) {
   SHAPES.set(laid, s);
   return s;
 }
-/** The features with the stewards in each: root to a count for each seat, in the order the stewards stand in the list. */
+
 function regions(p) {
   const s = shape(p.laid), men = new Map();
   for (const [t, f, seat] of p.men) {
@@ -1534,7 +1534,7 @@ function regions(p) {
   }
   return { ...s, men };
 }
-/** The feature a steward on feature f of a tile laid at x, y would join: is anyone in it already? */
+
 function claimed(p, R, x, y, k, r, f) {
   const g = gridOf(p.laid);
   for (const b of KINDS[k].ports[f]) {
@@ -1545,12 +1545,12 @@ function claimed(p, R, x, y, k, r, f) {
   }
   return false;
 }
-/** The features of a tile laid here that a steward may go to: unclaimed, and a meadow only when meadows are on. */
+
 function freeOf(p, R, x, y, k, r) {
   return KINDS[k].feats.flatMap((F, f) => ((F.kind === "meadow" && !p.rule.meadows) || claimed(p, R, x, y, k, r, f) ? [] : [f]));
 }
 
-/** What a feature is worth: finished ("done"), at half, at one a tile, or nothing. A meadow by the towns it feeds. */
+
 function worth(R, i, how) {
   if (i.kind === "meadow") return 2 * i.towns.filter((t) => R.info.get(t).open === 0).length + i.wells;
   const full = i.kind === "lane" ? i.tiles * (i.gates.length >= 2 ? 2 : 1) : i.kind === "town" ? 2 * (i.tiles + i.markets) : i.tiles;
@@ -1559,14 +1559,14 @@ function worth(R, i, how) {
   if (how === "tile") return i.kind === "town" ? i.tiles + i.markets : i.tiles;
   return 0;
 }
-/** The feature scores for whoever has most stewards in it, and its stewards come home. */
+
 function award(p, R, root, points, events, when) {
   const counts = R.men.get(root), top = Math.max(...counts), winners = counts.flatMap((n, s) => (n === top ? [s] : [])), i = R.info.get(root);
   for (const s of winners) p.score[s] += points;
   p.men = p.men.filter(([t, f, s]) => { if (R.find(t * 8 + f) !== root) return true; p.home[s]++; return false; });
   if (points > 0) events.push({ kind: "score", what: i.kind, seats: winners, points, when, done: i.kind !== "meadow" && i.open === 0, cells: i.cells.map((t) => [p.laid[t][0], p.laid[t][1]]) });
 }
-/** After a tile is laid: the lanes and towns on it that it finished, and the wells it surrounded, score now. */
+
 function close(p, t, events) {
   const R = regions(p), [x, y, k] = p.laid[t], roots = [];
   KINDS[k].feats.forEach((F, f) => { if (F.kind === "lane" || F.kind === "town") { const r = R.find(t * 8 + f); if (!roots.includes(r)) roots.push(r); } });
@@ -1576,14 +1576,14 @@ function close(p, t, events) {
   }
   for (const root of roots) { const i = R.info.get(root); if (i.open === 0 && R.men.has(root)) award(p, R, root, worth(R, i, "done"), events, "now"); }
 }
-/** Every claimed feature scores (unfinished ones as `how` says, meadows in full) and every steward comes home. */
+
 function tally(p, how, events, when) {
   const R = regions(p);
   for (const root of R.men.keys()) { const i = R.info.get(root); award(p, R, root, worth(R, i, i.open === 0 ? "done" : how), events, when); }
   p.men = [];
   p.home = Array(p.seats).fill(p.rule.stewards);
 }
-/** Fill the row of tiles to choose from; a tile that fits nowhere is set aside and another drawn. */
+
 function refill(p, events) {
   for (;;) {
     while (p.row.length < p.rule.choice && p.bag.length) p.row.push(p.bag.pop());
@@ -1610,11 +1610,11 @@ const tile = {
     return p;
   },
   turn: (p) => (p.over ? null : p.seat),
-  /** Lay one of the row's tiles (pick), at a cell, turned rot times, with a steward on one of its features (put) or none (-1). */
+
   moves(p) {
     const R = regions(p), out = [], room = p.home[p.seat] > 0;
     p.row.forEach((k, pick) => {
-      if (p.row.indexOf(k) !== pick) return; // the same kind twice in the row is one choice
+      if (p.row.indexOf(k) !== pick) return;
       for (const { at, rot } of placements(p.laid, k)) {
         out.push({ pick, at, rot, put: NONE });
         if (room) for (const put of freeOf(p, R, at[0], at[1], k, rot)) out.push({ pick, at, rot, put });
@@ -1622,7 +1622,7 @@ const tile = {
     });
     return out;
   },
-  /** The quick test of one move, the same answer as finding it in the list. */
+
   allows(p, m) {
     if (!m || typeof m !== "object" || Object.keys(m).sort().join() !== "at,pick,put,rot") return false;
     const { pick, at, rot, put } = m, k = p.row[pick];
@@ -1641,7 +1641,7 @@ const tile = {
     p.turns++;
     p.round = Math.floor(p.turns / p.seats) + 1;
     refill(p, events);
-    // a season ends when its share of the bag is used: what is claimed scores at half, and every steward comes home
+
     while (p.season < p.rule.seasons && used(p) * p.rule.seasons >= p.total * p.season) {
       events.push({ kind: "season", n: p.season });
       tally(p, "half", events, "season");
@@ -1662,10 +1662,10 @@ $x.NONE = NONE; $x.SWITCHES = SWITCHES; $x.gridOf = gridOf; $x.tileAt = tileAt; 
 return $x; })({});
 $m[11] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of tile rules version 3 from c41d7c0 (src/games/tile/hints.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Help for players that changes no rule: which features can no longer be finished by the tiles left (the trap warning),
-// and the meadows as a map (which tiles each meadow covers, what it is worth now, who leads it).
-// Whole numbers and plain counts; nothing here is random.
+
+
+
+
 const { KINDS } = $m[7];
 const { fits, gridOf, regions } = $m[6];
 
@@ -1673,14 +1673,14 @@ const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 const RING = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
 const key = (x, y) => (x + 4096) * 8192 + (y + 4096);
 
-/** The tiles that may still come into play, bag, row and the hidden spares together, as a count for each kind. */
+
 function leftOf(p) {
   const n = KINDS.map(() => 0);
   for (const k of [...p.bag, ...p.row, ...(p.spare || [])]) n[k]++;
   return n;
 }
 
-/** The empty cells a lane, town or well needs filled before it is finished: [[x, y], ...], each once. */
+
 function openCells(laid, R, root) {
   const g = gridOf(laid), out = [], seen = new Set(), add = (x, y) => { const c = key(x, y); if (!g.has(c) && !seen.has(c)) { seen.add(c); out.push([x, y]); } };
   const i = R.info.get(root);
@@ -1695,27 +1695,27 @@ function openCells(laid, R, root) {
   return out;
 }
 
-/** Does an empty cell touch the countryside on a side, so that what may be laid there is already held to something? */
+
 function touching(laid, x, y) { const g = gridOf(laid); return DX.some((dx, e) => g.has(key(x + dx, y + DY[e]))); }
 
-/**
- * Can a lane, town or well never be finished now? True only when it is sure: some cell it needs, beside the countryside,
- * fits none of the tiles left, or it needs more cells than there are tiles left. A cell only gets harder to fill as tiles are laid round it and
- * the tiles left only get fewer, so a feature found stuck stays stuck: the warning is never wrong when it is shown.
- */
+
+
+
+
+
 function stuck(p, R, root, left = leftOf(p)) {
   const i = R.info.get(root);
   if (!i || i.kind === "meadow" || i.open === 0) return false;
   const cells = openCells(p.laid, R, root), total = left.reduce((a, b) => a + b, 0);
   if (cells.length > total) return true;
-  // a cell that touches no tile yet (a corner round a well) is held to nothing so far, so it proves nothing
+
   return cells.some(([x, y]) => touching(p.laid, x, y) && !left.some((n, k) => n > 0 && [0, 1, 2, 3].some((r) => fits(p.laid, x, y, k, r))));
 }
 
-/**
- * What a move would trap: the features holding the mover's stewards after it that could be finished before it and
- * cannot after, including the one a new steward joins. [{ kind, tiles, fresh }], fresh when it holds the new steward.
- */
+
+
+
+
 function traps(game, p, m) {
   const s = p.seat, q = game.apply(p, m).position, before = regions(p), after = regions(q), leftBefore = leftOf(p), leftAfter = leftOf(q), out = [];
   const t = q.laid.length - 1;
@@ -1724,7 +1724,7 @@ function traps(game, p, m) {
     const i = after.info.get(root);
     if (i.kind === "meadow" || !stuck(q, after, root, leftAfter)) continue;
     const fresh = m.put >= 0 && after.find(t * 8 + m.put) === root;
-    // was it already stuck before this tile? then this move did not trap it (unless a new steward walks in)
+
     const olds = q.men.filter(([tt, f, ss]) => ss === s && tt < t && after.find(tt * 8 + f) === root).map(([tt, f]) => before.find(tt * 8 + f));
     if (!fresh && olds.length && olds.every((r) => stuck(p, before, r, leftBefore))) continue;
     out.push({ kind: i.kind, tiles: i.tiles, fresh });
@@ -1732,10 +1732,10 @@ function traps(game, p, m) {
   return out;
 }
 
-/**
- * The meadows as a map: for every meadow feature on every tile, which meadow it is (by), and for each meadow its
- * tiles, its worth now, the stewards in it and who leads it. Numbered in the order their first tile was laid.
- */
+
+
+
+
 function meadows(p, worth) {
   const R = regions(p), list = [], index = new Map(), by = new Map();
   p.laid.forEach(([, , k], t) => KINDS[k].feats.forEach((F, f) => {
@@ -1755,13 +1755,13 @@ $x.leftOf = leftOf; $x.openCells = openCells; $x.touching = touching; $x.stuck =
 return $x; })({});
 $m[10] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of tile rules version 3 from c41d7c0 (src/games/tile/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// The bots for Hedge and Highway. Each lays every tile it may in every place and way and scores the outcome: points
-// now, what its stewards stand to gain from the features they lead, and what the best rival gains against it. The easy
-// bot (and the lesson's gentle one) adds a little chance and looks only at itself. The hard bot also counts the tiles
-// left that fit each gap a feature still needs, so it knows which features can be finished, leaves no steward in a
-// feature that cannot, and spoils rivals' features when it can. Whole numbers, so every device plays the same move.
-// explain() says in one sentence why a move was played.
+
+
+
+
+
+
+
 const { KINDS, edgeOf } = $m[7];
 const { NONE, fits, regions, tile, tileAt, worth } = $m[6];
 const { leftOf, openCells, touching } = $m[11];
@@ -1770,7 +1770,7 @@ const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 
 const TIERS = ["random", "easy", "normal", "hard"];
 
-/** What each seat's stewards stand to gain from the features they lead, at one a tile, in tenths. */
+
 function hopes(p) {
   const R = regions(p), out = Array(p.seats).fill(0), late = p.bag.length < 3 * p.seats;
   for (const [root, counts] of R.men) {
@@ -1780,15 +1780,15 @@ function hopes(p) {
   return out;
 }
 
-/**
- * The hard bot's hopes: a feature's chance to be finished is read from the gaps it needs and how many tiles left fit
- * each (in hundredths), so a feature no tile can finish is worth only its end score, and one with easy gaps nearly its
- * full worth. Meadows grow with the towns beside them while tiles are left. In tenths, like hopes(). memo: how many
- * tiles left fit a gap, by the tiles left and the four edges round the gap, shared over one move's thinking.
- */
+
+
+
+
+
+
 function hopesHard(p, memo = new Map()) {
   const R = regions(p), out = Array(p.seats).fill(0), left = leftOf(p), total = left.reduce((a, b) => a + b, 0), lk = left.join();
-  /** How many tiles left fit an empty cell, or -1 when it touches nothing yet (a corner round a well). */
+
   const fitting = (x, y) => {
     if (!touching(p.laid, x, y)) return -1;
     const sig = `${lk}|${DX.map((dx, e) => { const o = tileAt(p, x + dx, y + DY[e]); return o < 0 ? 9 : edgeOf(p.laid[o][2], p.laid[o][3], (e + 2) % 4); }).join("")}`;
@@ -1802,14 +1802,14 @@ function hopesHard(p, memo = new Map()) {
     if (i.kind === "meadow") w = worth(R, i) * 10 + Math.min(30, (i.towns.length - i.towns.filter((t) => R.info.get(t).open === 0).length) * Math.min(10, total));
     else {
       const rest = worth(R, i, p.rule.rest) * 10, done = worth(R, i, "done") * 10, cells = openCells(p.laid, R, root);
-      // the same test as the trap warning (hints.js stuck): too many gaps, or a gap beside the countryside no tile left fits
+
       let chance = cells.length > total ? 0 : 100;
       for (const [x, y] of cells) {
         if (!chance) break;
         const n = fitting(x, y);
         chance = n < 0 ? Math.floor((chance * 85) / 100) : n === 0 ? 0 : Math.floor((chance * Math.min(100, Math.floor((300 * n) / Math.max(1, total)) + 25)) / 100);
       }
-      // the fewer turns left, the less time to fill the gaps
+
       chance = Math.floor((chance * Math.min(100, 40 + 15 * Math.ceil(total / p.seats))) / 100);
       w = rest + Math.floor(((done - rest) * chance) / 100);
     }
@@ -1818,7 +1818,7 @@ function hopesHard(p, memo = new Map()) {
   return out;
 }
 
-/** How much a seat likes a move's outcome: its own gain against the best rival's, in tenths of a point. */
+
 function value(p, now, then, after, s, tier) {
   const gain = (o) => (after.score[o] - p.score[o]) * 10 + ((then[o] - now[o]) * (tier === "hard" ? 8 : 5)) / 10;
   let rival = 0;
@@ -1835,7 +1835,7 @@ function* thinking(p, dice, tier = "normal") {
   for (const m of all) {
     const after = tile.apply(p, m).position;
     let v = value(p, now, hope(after), after, s, tier);
-    // a steward is a piece that may not come back: worth sending only for a feature that pays for it
+
     if (m.put !== NONE) {
       const F = KINDS[p.row[m.pick]].feats[m.put], back = after.home[s] > p.home[s] - 1;
       if (!back) v -= (F.kind === "meadow" ? 120 : 60) + (p.home[s] <= 2 ? 150 : 0) + (F.kind === "meadow" && p.bag.length > p.total / (hard ? 3 : 2) ? 100 : 0);
@@ -1852,11 +1852,11 @@ function choose(p, dice, tier) {
 }
 
 const A = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-/**
- * Why a move was played, in one plain sentence about its outcome: what it scored, the feature its steward joined, a
- * feature it shared or took by joining, or that it only found the tile a place. names: the seats' names; you: said to
- * the player whose move it is ("This finishes your lane") rather than about a bot ("It finishes its lane").
- */
+
+
+
+
+
 function explain(p, m, names, you = false) {
   const text = reason(p, m, names);
   return you ? text.replace(/^It /, "This ").replace(/\bits\b/g, "your") : text;
@@ -1869,7 +1869,7 @@ function reason(p, m, names) {
     const best = mine.reduce((a, e) => (e.points > a.points ? e : a)), shared = best.seats.length > 1 ? `, shared with ${best.seats.filter((x) => x !== s).map((x) => names[x]).join(" and ")}` : "";
     return `It finishes a ${best.what} for ${A(best.points, "point")}${shared}, and its steward comes home.`;
   }
-  // a feature this tile joined with stewards of more than one seat in it, the mover's among them
+
   for (const [root, counts] of R.men) {
     if (!counts[s] || counts.every((c, o) => o === s || !c)) continue;
     const parts = new Set(q.men.filter(([tt, f]) => tt < t && R.find(tt * 8 + f) === root).map(([tt, f]) => before.find(tt * 8 + f)));
@@ -1884,7 +1884,7 @@ function reason(p, m, names) {
     return `It claims a ${i.kind} of ${A(i.tiles, "tile")} with ${A(i.open, "open edge")}, worth ${A(worth(R, i, "done"), "point")} when finished.`;
   }
   if (others.length) return `It finishes ${others.map((e) => `${e.seats.map((x) => names[x]).join(" and ")}'s ${e.what}`).join(" and ")}, because nothing better fitted.`;
-  // grew one of its own features?
+
   for (const [root, counts] of R.men) if (counts[s] && R.info.get(root).cells.includes(t)) return `It grows its ${R.info.get(root).kind} to ${A(R.info.get(root).tiles, "tile")}.`;
   return "It keeps its stewards for a better tile and lays this one where it spoils least.";
 }
@@ -1893,16 +1893,16 @@ $x.TIERS = TIERS; $x.thinking = thinking; $x.choose = choose; $x.explain = expla
 return $x; })({});
 $m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of tile rules version 1 from v0.10.13 (src/games/tile/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// The first bot for Hedge and Highway: it lays each tile where it scores most now, counts what its stewards stand to
-// gain, sends a steward where the feature is worth the piece, and weighs what a rival gains against it. The easy bot
-// adds a little chance and looks only at itself. Whole numbers, so every device plays the same bot move.
+
+
+
+
 const { KINDS } = $m[9];
 const { NONE, regions, tile, worth } = $m[8];
 
 const TIERS = ["random", "easy", "normal"];
 
-/** What each seat's stewards stand to gain from the features they lead, at one a tile, in tenths. */
+
 function hopes(p) {
   const R = regions(p), out = Array(p.seats).fill(0), late = p.bag.length < 3 * p.seats;
   for (const [root, counts] of R.men) {
@@ -1912,7 +1912,7 @@ function hopes(p) {
   return out;
 }
 
-/** How much a seat likes a move's outcome: its own gain against the best rival's, in tenths of a point. */
+
 function value(p, now, after, s, tier) {
   const then = hopes(after), gain = (o) => (after.score[o] - p.score[o]) * 10 + ((then[o] - now[o]) * 5) / 10;
   let rival = 0;
@@ -1928,7 +1928,7 @@ function* thinking(p, dice, tier = "normal") {
   for (const m of all) {
     const after = tile.apply(p, m).position;
     let v = value(p, now, after, s, tier);
-    // a steward is a piece that may not come back: worth sending only for a feature that pays for it
+
     if (m.put !== NONE) {
       const F = KINDS[p.row[m.pick]].feats[m.put], back = after.home[s] > p.home[s] - 1;
       if (!back) v -= (F.kind === "meadow" ? 120 : 60) + (p.home[s] <= 2 ? 150 : 0) + (F.kind === "meadow" && p.bag.length > p.total / 2 ? 100 : 0);
@@ -6266,7 +6266,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "12cecc87";
+const BUILD = "7890ca8d";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;

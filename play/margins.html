@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hGO545Ev4D8Vl0MEehljO3Ntuj3gC2MDi2wtgLqJ284='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ibL4L93/j0Xcn7tSfZ/S33zAHuqbPtWdVvbH7L6eSgU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Envoy Ensemble · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1397,43 +1397,43 @@ $x.adjudicate = adjudicate; $x.retreatsOf = retreatsOf;
 return $x; })({});
 $m[6] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of margins rules version 5 from dc843cc (src/games/margins/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Envoy Ensemble: three to five seats round an inner sea. Each season has three stages. Talk: each seat in turn may
-// make promises, in the fixed forms of forms.js, to one seat or to everyone, and ask promises of a seat in return.
-// Answers: a seat asked for something accepts or declines each bargain (accepted, both sides' promises stand;
-// declined, neither does). Orders: every seat writes one order for each province it holds, in secret; when the last
-// sheet is sealed, all are revealed and resolved at once (resolve.js), each order with its reason, and every promise
-// in force is marked kept, broken or void in the ledger. Spring, autumn, then winter: ports grow, supply trims.
-// Whole numbers only, no dice, no clock. The game records promises; it never enforces one.
-//
-// Talk: { do: "promise", form, to, at | a, b } and { do: "ask", form, to, at | a, b }, at most WORDS a season, then
-// { do: "done" }. Answers: { do: "answer", from, yes }. Orders: one order a move ({ do: "order", at, kind, ... }), then
-// { do: "done" } seals the sheet. In each stage the seat to act is the lowest one still in that has not finished.
-// Unordered provinces hold.
-//   hold                      { kind: "hold" }
-//   move n to a neighbour     { kind: "move", to, n }      leaving at least 1; port to port across the sea needs a transport
-//   support a seat            { kind: "support", to, seat } its move into `to`, or its hold of `to` if it holds it
-//   transport (ports only)    { kind: "transport", a, b }  carries a move between two ports, a < b
-// Traditional, from rules 4 (ruling 177), is the land game of the classic shape, played on the same ring (units.js):
-// one unit a province, every unit equal, strength only from support. Each march has four supply cities: its three
-// ports and its home; the home, the middle port and the port before it are home cities, where its three units
-// start, and the port after it is neutral. Orders: hold, move, support (no transports: the sea waits for fleets).
-// Moves that stand off stay; a dislodged unit retreats or disbands in its own step, the retreats:
-//   retreat  { do: "order", at, kind: "retreat", to }   to an empty neighbour, not whence the attack came, nor a stand-off
-//   disband  { do: "order", at, kind: "disband" }       (and any unit with no retreat ordered, or two retreating to one place)
-// Supply cities change hands only after autumn (and its retreats): each goes to whoever has a unit in it. Then winter,
-// the adjustments: each nation builds (in its own free home cities) or disbands until its units match its centres:
-//   build    { do: "order", at, kind: "build" }    disband { do: "order", at, kind: "disband" }
-// Builds may be left unused; disbands not ordered are made for you, the units farthest from home first.
-// To win (rules 5, ruling 194): hold more than half the supply cities after a winter's count; the first to do so wins
-// alone, as does the last nation still in. There is no limit of years and no win for merely leading. A table may set
-// a house limit of years: when it runs
-// out, the most supply cities wins, ties shared. A nation with no units and no supply cities is out.
-// A draw: { do: "draw" } on the sheet, in secret. When every nation still in has written one, the game ends before the
-// orders are read, shared by all of them; otherwise only how many asked is told.
-// The press option: "full" (talk and bargains), "public" (pledges to everyone only, no asks), "none" (no talk at all).
-// Capo: points at each winter (1 a port; in each land, 3 for the most provinces and 1 for the next); the most after
-// the last winter wins; ties go to more ports, then fewer promises broken, then more provinces, then more strength.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const { CAST, FORMS, judge } = $m[7];
 const { bySea, mapOf } = $m[8];
 const { resolve } = $m[9];
@@ -1442,51 +1442,51 @@ const { adjudicate, retreatsOf } = $m[10];
 $x.mapOf = $m[8].mapOf; $x.bySea = $m[8].bySea;
 const VERSION = "5";
 const NONE = -1;
-const YEARS = { classic: 0, ours: 4 }; // 0: no limit (Traditional plays until a majority or an agreed draw)
+const YEARS = { classic: 0, ours: 4 };
 const HALVES = ["Spring", "Autumn"];
 const KINDS = ["hold", "move", "support", "transport"];
 const STAGES = ["talk", "answer", "write", "retreat", "adjust"];
 const PRESS = ["full", "public", "none"];
-const WORDS = 6; // promises and asks one seat may make in a season
+const WORDS = 6;
 
 const boardOf = (p) => mapOf(p.seats);
 const nameOf = (p, i) => boardOf(p).names[i];
-/** The provinces a seat holds: with the land game, where its units stand. */
+
 const mineOf = (p, s) => p.owner.flatMap((o, i) => (o === s ? [i] : []));
-/** Ports held; with the land game, supply cities held. */
+
 const portsOf = (p, s) => (p.units ? p.centre.reduce((n, o) => n + (o === s ? 1 : 0), 0) : p.owner.reduce((n, o, i) => n + (o === s && boardOf(p).port[i] ? 1 : 0), 0));
 const strengthOf = (p, s) => p.owner.reduce((n, o, i) => n + (o === s ? p.str[i] : 0), 0);
-/** Still in: holds land; with the land game, has a unit or a supply city. */
+
 const alive = (p, s) => p.owner.includes(s) || (!!p.units && p.centre.includes(s));
-/** Supply: what a seat may keep through winter. 1 for each province, 2 more for each port; with the land game, one unit a centre. */
+
 const supplyOf = (p, s) => (p.units ? portsOf(p, s) : mineOf(p, s).length + 2 * portsOf(p, s));
-/** What is counted to win: ports, or with the land game supply cities; and how many there are. */
+
 const centresIn = (p) => (p.units ? CENTRES * p.seats : boardOf(p).ports);
 const toWin = (p) => Math.floor(centresIn(p) / 2) + 1;
-// the land game's centres, by place in each march of 8 (map.js PLAN): ports 0, 1, 2 and the home, 4
+
 const CENTRES = 4, HOMES = [4, 1, 0], NEUTRAL = 2;
-/** Is a province a supply city in the land game? */
+
 const isCentre = (b, i) => b.port[i] || i % 8 === 4;
-/** Whose home city a province is, or -1. */
+
 const homeOf = (i) => (HOMES.includes(i % 8) ? Math.floor(i / 8) : NONE);
-/** A seat's home cities it still owns and that stand empty: where it may build. */
+
 const freeHomes = (p, s) => p.centre.flatMap((o, i) => (o === s && homeOf(i) === s && p.owner[i] < 0 ? [i] : []));
-/** The units a seat lost this season that may retreat, and where each may go. */
+
 const retreatsFor = (p, s) => p.dislodged.filter((d) => d.seat === s).map((d) => ({ ...d, to: retreatsOf(boardOf(p), p.owner, d, p.standoff) }));
 const seasonText = (p) => `${HALVES[p.half]}, year ${p.year}${p.years ? ` of ${p.years}` : ""}`;
-/** Has every nation still in written a draw on its sheet this season? */
+
 const drawAgreed = (p) => !!p.vote && Array.from({ length: p.seats }, (_, s) => s).every((s) => !alive(p, s) || p.vote[s]);
-/** The ledger as one seat may see it: public pledges, and private promises it made or was made. */
+
 const ledgerFor = (p, s) => p.ledger.filter((e) => e.to < 0 || e.by === s || e.to === s);
-/** A seat's word: the promises it broke, counted against it (0 or less); a promise kept adds nothing, so pledging what one does anyway buys no tie-break. */
+
 const wordOf = (p, s) => p.ledger.reduce((n, e) => n - (e.by === s && e.mark === "broken" ? 1 : 0), 0);
 
-// the ledger only grows, by a new list each season, so it is shared between copies and never changed in place
+
 const copy = (p) => ({ ...p, owner: [...p.owner], str: [...p.str], orders: p.orders.map((l) => l.map((o) => ({ ...o }))), done: [...p.done], points: p.points && [...p.points], talk: p.talk.map((l) => l.map((w) => ({ ...w }))), replies: p.replies.map((r) => ({ ...r })), pledges: p.pledges.map((f) => ({ ...f })), ...(p.units ? { centre: [...p.centre], dislodged: p.dislodged.map((d) => ({ ...d })), standoff: [...p.standoff], need: p.need && [...p.need], gone: [...p.gone], vote: [...p.vote] } : {}) });
 const next = (p) => { for (let s = 0; s < p.seats; s++) if (!p.done[s]) return s; return NONE; };
 const isInt = (v) => Number.isSafeInteger(v);
 
-/** Every order one province may be given now, by the seat that holds it. */
+
 function ordersAt(p, at) {
   const b = boardOf(p), s = p.owner[at], out = [{ at, kind: "hold" }], str = p.str[at];
   if (s < 0) return [];
@@ -1507,7 +1507,7 @@ function ordersAt(p, at) {
   return out;
 }
 
-/** A quick yes or no for one order, the same answer the full list gives. */
+
 function orderOk(p, o) {
   if (p.units) return unitOk(p, o);
   const b = boardOf(p), s = p.seat, keys = Object.keys(o).sort().join();
@@ -1519,7 +1519,7 @@ function orderOk(p, o) {
   return false;
 }
 
-/** The land game's orders, in every stage that has them: the season's, the retreats and the builds. */
+
 function unitOk(p, o) {
   const b = boardOf(p), s = p.seat, keys = Object.keys(o || {}).sort().join();
   if (!o || !isInt(o.at) || o.at < 0 || o.at >= b.n || p.orders[s].some((x) => x.at === o.at)) return false;
@@ -1544,7 +1544,7 @@ function unitOk(p, o) {
   }
   return false;
 }
-/** Every order seat s may still write in the land game's present stage. */
+
 function unitMoves(p, s) {
   const written = new Set(p.orders[s].map((o) => o.at)), out = [];
   if (p.stage === "write") for (const at of mineOf(p, s)) { if (!written.has(at)) out.push(...ordersAt(p, at)); }
@@ -1557,12 +1557,12 @@ function unitMoves(p, s) {
   return out;
 }
 
-// ---- talk ----
+
 const sorted = (set) => [...set].sort((x, y) => x - y);
 const wordKey = (w) => `${w.form}/${w.at ?? ""}/${w.a ?? ""}/${w.b ?? ""}`;
 const WORD_KEYS = { carry: "a,b,do,form,to", "no-strike": "do,form,to" };
 
-/** Every promise seat `by` may make to `to` (a seat, or -1 for everyone) on this board, as { form, to, at | a, b }. */
+
 function formsOf(p, by, to) {
   const b = boardOf(p), mine = mineOf(p, by), out = [];
   if (!alive(p, by) || to === by || to < -1 || to >= p.seats || (to >= 0 && !alive(p, to))) return out;
@@ -1579,7 +1579,7 @@ function formsOf(p, by, to) {
   return out;
 }
 
-/** What seat s may still say this season: promises to a seat or to everyone, and asks of a seat. */
+
 function wordsOf(p, s) {
   if (p.talk[s].length >= WORDS) return [];
   if (p.press === "public") return formsOf(p, s, -1).map((f) => ({ do: "promise", ...f })).filter((m) => !p.talk[s].some((w) => w.say === "promise" && w.to === -1 && wordKey(w) === wordKey(m)));
@@ -1602,43 +1602,43 @@ function wordOk(p, m) {
   return list.some((f) => wordKey(f) === wordKey(m));
 }
 
-/** The seats whose bargains seat t has still to answer: each asked t for something this season. */
+
 function pending(p, t) {
   const out = [];
   for (let s = 0; s < p.seats; s++) if (s !== t && p.talk[s].some((w) => w.say === "ask" && w.to === t) && !p.replies.some((r) => r.from === s && r.to === t)) out.push(s);
   return out;
 }
 
-/** A bargain s offered t: what s promises t and what s asks of t. */
+
 function offerOf(p, s, t) {
   const words = p.talk[s].filter((w) => w.to === t), strip = ({ say: _, ...w }) => w;
   return { give: words.filter((w) => w.say === "promise").map(strip), ask: words.filter((w) => w.say === "ask").map(strip) };
 }
 
-/** The talk is over: the bargains answered become the promises in force this season. */
+
 function settle(p, events) {
   const out = [];
   for (let s = 0; s < p.seats; s++) for (let t = -1; t < p.seats; t++) {
     if (t === s) continue;
     const { give, ask } = offerOf(p, s, t), yes = !ask.length || p.replies.some((r) => r.from === s && r.to === t && r.yes);
     if (!yes) continue;
-    for (const w of [...give.map((w) => ({ ...w, by: s, to: t })), ...ask.map((w) => ({ ...w, by: t, to: s }))]) if (!out.some((f) => f.by === w.by && f.to === w.to && wordKey(f) === wordKey(w))) out.push(w); // the same promise twice is one promise
+    for (const w of [...give.map((w) => ({ ...w, by: s, to: t })), ...ask.map((w) => ({ ...w, by: t, to: s }))]) if (!out.some((f) => f.by === w.by && f.to === w.to && wordKey(f) === wordKey(w))) out.push(w);
   }
   p.pledges = out;
   events.push({ kind: "talked", open: out.filter((f) => f.to < 0).length, closed: out.filter((f) => f.to >= 0).length });
   toWrite(p, events);
 }
 
-/** The orders: every seat still in writes, but a nation with no units has nothing to write. */
+
 function toWrite(p, events) {
   p.stage = "write";
-  p.done = Array.from({ length: p.seats }, (_, s) => !alive(p, s)); // a nation with centres but no units still writes: it may agree a draw
+  p.done = Array.from({ length: p.seats }, (_, s) => !alive(p, s));
   if (p.units) p.vote = p.vote.map(() => false);
   p.seat = next(p);
   if (p.seat === NONE) season(p, events);
 }
 
-/** A new season: the talk, or with no press straight to the orders. */
+
 function openSeason(p, events) {
   p.orders = p.orders.map(() => []);
   Object.assign(p, { talk: p.talk.map(() => []), replies: [], pledges: [] });
@@ -1655,8 +1655,8 @@ function toAnswers(p, events) {
   if (p.seat === NONE) settle(p, events);
 }
 
-/** Winter: each port held grows 1 there; then strength past supply is lost from the strongest provinces, never below 1
- * (of equal ones, the first counting round the sea from the seat's own march). */
+
+
 function winter(p, events) {
   const b = boardOf(p);
   for (let s = 0; s < p.seats; s++) {
@@ -1666,7 +1666,7 @@ function winter(p, events) {
     const cap = supplyOf(p, s);
     for (let over = strengthOf(p, s) - cap; over > 0; over--) {
       let top = -1;
-      for (let k = 0; k < b.n; k++) { const i = (k + 8 * s) % b.n; if (p.owner[i] === s && p.str[i] > 1 && (top < 0 || p.str[i] > p.str[top])) top = i; } // counted from the seat's own march, so ties fall alike for every seat
+      for (let k = 0; k < b.n; k++) { const i = (k + 8 * s) % b.n; if (p.owner[i] === s && p.str[i] > 1 && (top < 0 || p.str[i] > p.str[top])) top = i; }
       if (top < 0) break;
       p.str[top]--;
       lost++;
@@ -1684,27 +1684,27 @@ function winter(p, events) {
       if (first.length === 1) {
         got[first[0]] += 3;
         if (ranks[1]) { const second = held.flatMap((v, s) => (v === ranks[1] ? [s] : [])); if (second.length === 1) got[second[0]] += 1; }
-      } else for (const s of first) got[s] += 1; // a tie for the most: each scores as the next
+      } else for (const s of first) got[s] += 1;
     }
     for (let s = 0; s < p.seats; s++) if (alive(p, s)) { p.points[s] += got[s]; events.push({ kind: "score", seat: s, n: got[s], all: p.points[s] }); }
   }
 }
 
-/** The most of a figure, and who has it. */
+
 const most = (p, f) => { const v = Array.from({ length: p.seats }, (_, s) => (alive(p, s) ? f(s) : -1)), top = Math.max(...v); return v.flatMap((x, s) => (x === top ? [s] : [])); };
 
 function ending(p, winterNow) {
   const left = Array.from({ length: p.seats }, (_, s) => s).filter((s) => alive(p, s));
   if (left.length === 1) return { winners: left, why: p.units ? "is the last nation standing" : "is the last one holding land" };
   if (!winterNow) return null;
-  if (p.style === "classic") { // a majority of the supply cities, the only way to win; or a house limit of years, if one was set
+  if (p.style === "classic") {
     const big = left.find((s) => portsOf(p, s) >= toWin(p));
     if (big !== undefined) return { winners: [big], why: `held ${portsOf(p, big)} of the ${centresIn(p)} supply cities at a winter` };
     if (p.years && p.year >= p.years) return { winners: most(p, (s) => portsOf(p, s)), why: "held the most supply cities when the years ran out" };
     return null;
   }
   if (p.year < p.years) return null;
-  // ties: more ports, then fewer promises broken, then more provinces, then more strength
+
   let best = most(p, (s) => p.points[s]), why = "scored the most points";
   for (const [f, said] of [[(s) => portsOf(p, s), "scored the most points, and held more ports"], [(s) => wordOf(p, s), "scored the most points, and broke fewer promises"], [(s) => mineOf(p, s).length, "scored the most points, and held more provinces"], [(s) => strengthOf(p, s), "scored the most points, and had more strength"]]) {
     if (best.length < 2) break;
@@ -1714,7 +1714,7 @@ function ending(p, winterNow) {
   return { winners: best, why: best.length > 1 ? "share the most points, ports, word, provinces and strength" : why };
 }
 
-/** All sheets are in: reveal them, then winter after autumn, then the next season. */
+
 function season(p, events) {
   if (p.units) { unitSeason(p, events); return; }
   const b = boardOf(p), r = resolve(b, p.owner, p.str, p.orders);
@@ -1737,11 +1737,11 @@ function season(p, events) {
   openSeason(p, events);
 }
 
-// ---- the land game: the reveal, the retreats, the supply cities after autumn, the builds ----
+
 const finish = (p) => Object.assign(p, { seat: NONE, orders: p.orders.map(() => []), talk: p.talk.map(() => []), replies: [], pledges: [], dislodged: [], standoff: [], need: null });
 
 function unitSeason(p, events) {
-  if (drawAgreed(p)) { // every nation still in wrote a draw: the game ends before the orders are read
+  if (drawAgreed(p)) {
     const left = Array.from({ length: p.seats }, (_, s) => s).filter((s) => alive(p, s));
     events.push({ kind: "draw", seats: left });
     p.over = { winners: left, why: "agreed a draw", draw: true };
@@ -1749,7 +1749,7 @@ function unitSeason(p, events) {
     return;
   }
   const votes = p.vote.filter(Boolean).length;
-  if (votes) events.push({ kind: "draw-votes", n: votes }); // how many asked for a draw, never who
+  if (votes) events.push({ kind: "draw-votes", n: votes });
   const b = boardOf(p), r = adjudicate(b, p.owner, p.orders);
   events.push({ kind: "reveal", year: p.year, half: p.half });
   for (const x of r.results) events.push({ kind: "order", seat: x.of, r: x });
@@ -1777,7 +1777,7 @@ function unitSeason(p, events) {
   afterMoves(p, events);
 }
 
-/** The retreats are written: each goes where it was sent, unless two go to one place; the rest disband. */
+
 function retreated(p, events) {
   const b = boardOf(p), sent = p.dislodged.map((d) => { const o = p.orders[d.seat].find((x) => x.at === d.at); return o?.kind === "retreat" ? o.to : NONE; });
   p.dislodged.forEach((d, k) => {
@@ -1792,13 +1792,13 @@ function retreated(p, events) {
   afterMoves(p, events);
 }
 
-/** After the moves (and any retreats): after autumn, the supply cities change hands and winter's builds follow. */
+
 function afterMoves(p, events) {
   const b = boardOf(p), winterNow = p.half === 1;
   if (winterNow) {
     let moved = 0;
     for (let i = 0; i < b.n; i++) if (isCentre(b, i) && p.owner[i] >= 0 && p.centre[i] !== p.owner[i]) { events.push({ kind: "centre", at: i, seat: p.owner[i], was: p.centre[i] }); p.centre[i] = p.owner[i]; moved++; }
-    p.still = moved ? 0 : (p.still || 0) + 1; // winters in a row with no supply city changing hands
+    p.still = moved ? 0 : (p.still || 0) + 1;
   }
   for (let s = 0; s < p.seats; s++) if (!alive(p, s) && !p.gone.includes(s)) { p.gone = [...p.gone, s]; events.push({ kind: "out", seat: s }); }
   p.over = ending(p, winterNow);
@@ -1813,14 +1813,14 @@ function afterMoves(p, events) {
   if (p.seat === NONE) adjusted(p, events);
 }
 
-/** How far a province is from a seat's nearest home city, in steps over land. */
+
 function fromHome(b, s, i) {
   const d = Array(b.n).fill(-1), list = HOMES.map((k) => 8 * s + k);
   for (const h of list) d[h] = 0;
   for (let k = 0; k < list.length; k++) for (const j of b.near[list[k]]) if (d[j] < 0) { d[j] = d[list[k]] + 1; list.push(j); }
   return d[i];
 }
-/** The unit a nation disbands when it does not choose: the farthest from its home cities (of equal ones, the first counting from its own march). */
+
 function farthest(p, s) {
   const b = boardOf(p);
   let best = NONE;
@@ -1828,7 +1828,7 @@ function farthest(p, s) {
   return best;
 }
 
-/** The adjustments are written: builds and disbands made, any disbands still owed made for the nation; then spring. */
+
 function adjusted(p, events) {
   for (let s = 0; s < p.seats; s++) {
     for (const o of p.orders[s]) {
@@ -1846,12 +1846,12 @@ const margins = {
   options: { style: { values: ["classic", "ours"], normal: "classic" }, seats: { values: [3, 4, 5], normal: 4 }, years: { values: [0, 2, 3, 4, 6, 8], normal: 0 }, press: { values: PRESS, normal: "full" } },
 
   setup(o, dice) {
-    // key: drawn from the seed, for the bots' own choices; the land and the starts are the same in every game
-    // cast: each seat's character, for a bot that sits there (forms.js CAST), drawn without repeats
+
+
     const b = mapOf(o.seats), p = { key: dice.below(0x40000000), cast: dice.shuffle(CAST.map((_, i) => i)).slice(0, o.seats), style: o.style, classic: o.style === "classic", seats: o.seats, years: o.years || YEARS[o.style], year: 1, half: 0, round: 1, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(0), orders: Array.from({ length: o.seats }, () => []), done: Array(o.seats).fill(false), seat: 0, points: o.style === "ours" ? Array(o.seats).fill(0) : null, over: null, stage: "talk", talk: Array.from({ length: o.seats }, () => []), replies: [], pledges: [], ledger: [] };
     p.press = o.press;
     if (o.style === "classic") {
-      // the land game: a unit on each home city; every port and every home a supply city, the homes' owned from the start
+
       Object.assign(p, { units: true, centre: Array(b.n).fill(NONE), dislodged: [], standoff: [], need: null, gone: [], vote: Array(o.seats).fill(false), still: 0 });
       for (let i = 0; i < b.n; i++) if (homeOf(i) >= 0) { p.centre[i] = homeOf(i); p.owner[i] = homeOf(i); p.str[i] = 1; }
     } else b.starts.forEach((list, s) => { for (const [at, n] of list) { p.owner[at] = s; p.str[at] = n; } });
@@ -1877,8 +1877,8 @@ const margins = {
   },
   apply(before, m) {
     const p = copy(before), events = [], s = p.seat;
-    if (m.do === "promise" || m.do === "ask") { const { do: say, ...w } = m; p.talk[s].push({ say, ...w }); return { position: p, events }; } // said in private until the answers
-    if (m.do === "draw") { p.vote[s] = true; return { position: p, events }; } // sealed with the sheet, like an order
+    if (m.do === "promise" || m.do === "ask") { const { do: say, ...w } = m; p.talk[s].push({ say, ...w }); return { position: p, events }; }
+    if (m.do === "draw") { p.vote[s] = true; return { position: p, events }; }
     if (m.do === "answer") {
       p.replies.push({ from: m.from, to: s, yes: m.yes });
       if (!pending(p, s).length) { p.done[s] = true; p.seat = next(p); if (p.seat === NONE) settle(p, events); }
@@ -1893,7 +1893,7 @@ const margins = {
     if (m.do === "order") {
       const { do: _, ...o } = m;
       p.orders[s].push(o);
-      return { position: p, events }; // a sealed sheet says nothing until the reveal
+      return { position: p, events };
     }
     p.done[s] = true;
     events.push({ kind: "sealed", seat: s });
@@ -1904,7 +1904,7 @@ const margins = {
   result: (p) => p.over,
 };
 
-/** One plain sentence for an order's outcome. name(i): a place's name; who(s): a seat's name. */
+
 function reason(r, name, who) {
   const at = name(r.at), to = r.to !== undefined ? name(r.to) : "";
   const home = r.kind === "move" && r.code !== "took" && r.code !== "joined" && r.code !== "fell" ? (r.gone ? ` ${at} was taken meanwhile, so they were lost.` : r.back ? ` ${r.back} came home to ${at}.` : " None came home: a bounce costs 1.") : "";
@@ -1931,7 +1931,7 @@ function reason(r, name, who) {
   }
 }
 
-/** One plain sentence for a land-game order's outcome (units.js codes). name(i): a place's name; who(s): a nation's name. */
+
 function unitReason(r, name, who) {
   const at = name(r.at), to = r.to !== undefined ? name(r.to) : "";
   const lost = r.lost && r.kind !== "hold" ? ` Then the unit in ${at} was dislodged by ${who(r.with)} from ${name(r.by)}.` : "";
@@ -1952,7 +1952,7 @@ function unitReason(r, name, who) {
   }
 }
 
-/** An order as written, in a few words. */
+
 function orderText(o, name, who) {
   if (o.kind === "move" && o.n === undefined) return `Move to ${name(o.to)}`;
   if (o.kind === "support" && o.from !== undefined) return o.from === o.to ? `Support the hold of ${name(o.to)}` : `Support ${name(o.from)} to ${name(o.to)}`;
@@ -1969,39 +1969,39 @@ $x.VERSION = VERSION; $x.NONE = NONE; $x.YEARS = YEARS; $x.HALVES = HALVES; $x.K
 return $x; })({});
 $m[11] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of margins rules version 4 from ea56374 (src/games/margins/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Envoy Ensemble: three to five seats round an inner sea. Each season has three stages. Talk: each seat in turn may
-// make promises, in the fixed forms of forms.js, to one seat or to everyone, and ask promises of a seat in return.
-// Answers: a seat asked for something accepts or declines each bargain (accepted, both sides' promises stand;
-// declined, neither does). Orders: every seat writes one order for each province it holds, in secret; when the last
-// sheet is sealed, all are revealed and resolved at once (resolve.js), each order with its reason, and every promise
-// in force is marked kept, broken or void in the ledger. Spring, autumn, then winter: ports grow, supply trims.
-// Whole numbers only, no dice, no clock. The game records promises; it never enforces one.
-//
-// Talk: { do: "promise", form, to, at | a, b } and { do: "ask", form, to, at | a, b }, at most WORDS a season, then
-// { do: "done" }. Answers: { do: "answer", from, yes }. Orders: one order a move ({ do: "order", at, kind, ... }), then
-// { do: "done" } seals the sheet. In each stage the seat to act is the lowest one still in that has not finished.
-// Unordered provinces hold.
-//   hold                      { kind: "hold" }
-//   move n to a neighbour     { kind: "move", to, n }      leaving at least 1; port to port across the sea needs a transport
-//   support a seat            { kind: "support", to, seat } its move into `to`, or its hold of `to` if it holds it
-//   transport (ports only)    { kind: "transport", a, b }  carries a move between two ports, a < b
-// Traditional: more than half the ports at a winter wins; from the third winter, so does holding more ports than
-// every other seat; when the years run out, the most ports (ties shared).
-// Traditional, from rules 4 (ruling 177), is the land game of the classic shape, played on the same ring (units.js):
-// one unit a province, every unit equal, strength only from support. Each march has four supply centres: its three
-// ports and its home; the home, the middle port and the port before it are home centres, where its three units
-// start, and the port after it is neutral. Orders: hold, move, support (no transports: the sea waits for fleets).
-// Moves that stand off stay; a dislodged unit retreats or disbands in its own step, the retreats:
-//   retreat  { do: "order", at, kind: "retreat", to }   to an empty neighbour, not whence the attack came, nor a stand-off
-//   disband  { do: "order", at, kind: "disband" }       (and any unit with no retreat ordered, or two retreating to one place)
-// Supply centres change hands only after autumn (and its retreats): each goes to whoever has a unit in it. Then winter,
-// the adjustments: each power builds (in its own free home centres) or disbands until its units match its centres:
-//   build    { do: "order", at, kind: "build" }    disband { do: "order", at, kind: "disband" }
-// Builds may be left unused; disbands not ordered are made for you, the units farthest from home first.
-// The press option: "full" (talk and bargains), "public" (pledges to everyone only, no asks), "none" (no talk at all).
-// Capo: points at each winter (1 a port; in each land, 3 for the most provinces and 1 for the next); the most after
-// the last winter wins; ties go to more ports, then fewer promises broken, then more provinces, then more strength.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const { CAST, FORMS, judge } = $m[7];
 const { bySea, mapOf } = $m[8];
 const { resolve } = $m[9];
@@ -2015,46 +2015,46 @@ const HALVES = ["Spring", "Autumn"];
 const KINDS = ["hold", "move", "support", "transport"];
 const STAGES = ["talk", "answer", "write", "retreat", "adjust"];
 const PRESS = ["full", "public", "none"];
-const WORDS = 6; // promises and asks one seat may make in a season
+const WORDS = 6;
 
 const boardOf = (p) => mapOf(p.seats);
 const nameOf = (p, i) => boardOf(p).names[i];
-/** The provinces a seat holds: with the land game, where its units stand. */
+
 const mineOf = (p, s) => p.owner.flatMap((o, i) => (o === s ? [i] : []));
-/** Ports held; with the land game, supply centres held. */
+
 const portsOf = (p, s) => (p.units ? p.centre.reduce((n, o) => n + (o === s ? 1 : 0), 0) : p.owner.reduce((n, o, i) => n + (o === s && boardOf(p).port[i] ? 1 : 0), 0));
 const strengthOf = (p, s) => p.owner.reduce((n, o, i) => n + (o === s ? p.str[i] : 0), 0);
-/** Still in: holds land; with the land game, has a unit or a supply centre. */
+
 const alive = (p, s) => p.owner.includes(s) || (!!p.units && p.centre.includes(s));
-/** Supply: what a seat may keep through winter. 1 for each province, 2 more for each port; with the land game, one unit a centre. */
+
 const supplyOf = (p, s) => (p.units ? portsOf(p, s) : mineOf(p, s).length + 2 * portsOf(p, s));
-/** What is counted to win: ports, or with the land game supply centres; and how many there are. */
+
 const centresIn = (p) => (p.units ? CENTRES * p.seats : boardOf(p).ports);
 const toWin = (p) => Math.floor(centresIn(p) / 2) + 1;
-// the land game's centres, by place in each march of 8 (map.js PLAN): ports 0, 1, 2 and the home, 4
+
 const CENTRES = 4, HOMES = [4, 1, 0], NEUTRAL = 2;
-/** Is a province a supply centre in the land game? */
+
 const isCentre = (b, i) => b.port[i] || i % 8 === 4;
-/** Whose home centre a province is, or -1. */
+
 const homeOf = (i) => (HOMES.includes(i % 8) ? Math.floor(i / 8) : NONE);
-/** A seat's home centres it still owns and that stand empty: where it may build. */
+
 const freeHomes = (p, s) => p.centre.flatMap((o, i) => (o === s && homeOf(i) === s && p.owner[i] < 0 ? [i] : []));
-/** The units a seat lost this season that may retreat, and where each may go. */
+
 const retreatsFor = (p, s) => p.dislodged.filter((d) => d.seat === s).map((d) => ({ ...d, to: retreatsOf(boardOf(p), p.owner, d, p.standoff) }));
-/** Traditional: from this winter on, holding more ports than every other seat wins. */
+
 const LEADS = 3;
 const seasonText = (p) => `${HALVES[p.half]}, year ${p.year} of ${p.years}`;
-/** The ledger as one seat may see it: public pledges, and private promises it made or was made. */
+
 const ledgerFor = (p, s) => p.ledger.filter((e) => e.to < 0 || e.by === s || e.to === s);
-/** A seat's word: the promises it broke, counted against it (0 or less); a promise kept adds nothing, so pledging what one does anyway buys no tie-break. */
+
 const wordOf = (p, s) => p.ledger.reduce((n, e) => n - (e.by === s && e.mark === "broken" ? 1 : 0), 0);
 
-// the ledger only grows, by a new list each season, so it is shared between copies and never changed in place
+
 const copy = (p) => ({ ...p, owner: [...p.owner], str: [...p.str], orders: p.orders.map((l) => l.map((o) => ({ ...o }))), done: [...p.done], points: p.points && [...p.points], talk: p.talk.map((l) => l.map((w) => ({ ...w }))), replies: p.replies.map((r) => ({ ...r })), pledges: p.pledges.map((f) => ({ ...f })), ...(p.units ? { centre: [...p.centre], dislodged: p.dislodged.map((d) => ({ ...d })), standoff: [...p.standoff], need: p.need && [...p.need], gone: [...p.gone] } : {}) });
 const next = (p) => { for (let s = 0; s < p.seats; s++) if (!p.done[s]) return s; return NONE; };
 const isInt = (v) => Number.isSafeInteger(v);
 
-/** Every order one province may be given now, by the seat that holds it. */
+
 function ordersAt(p, at) {
   const b = boardOf(p), s = p.owner[at], out = [{ at, kind: "hold" }], str = p.str[at];
   if (s < 0) return [];
@@ -2075,7 +2075,7 @@ function ordersAt(p, at) {
   return out;
 }
 
-/** A quick yes or no for one order, the same answer the full list gives. */
+
 function orderOk(p, o) {
   if (p.units) return unitOk(p, o);
   const b = boardOf(p), s = p.seat, keys = Object.keys(o).sort().join();
@@ -2087,7 +2087,7 @@ function orderOk(p, o) {
   return false;
 }
 
-/** The land game's orders, in every stage that has them: the season's, the retreats and the adjustments. */
+
 function unitOk(p, o) {
   const b = boardOf(p), s = p.seat, keys = Object.keys(o || {}).sort().join();
   if (!o || !isInt(o.at) || o.at < 0 || o.at >= b.n || p.orders[s].some((x) => x.at === o.at)) return false;
@@ -2112,7 +2112,7 @@ function unitOk(p, o) {
   }
   return false;
 }
-/** Every order seat s may still write in the land game's present stage. */
+
 function unitMoves(p, s) {
   const written = new Set(p.orders[s].map((o) => o.at)), out = [];
   if (p.stage === "write") for (const at of mineOf(p, s)) { if (!written.has(at)) out.push(...ordersAt(p, at)); }
@@ -2125,12 +2125,12 @@ function unitMoves(p, s) {
   return out;
 }
 
-// ---- talk ----
+
 const sorted = (set) => [...set].sort((x, y) => x - y);
 const wordKey = (w) => `${w.form}/${w.at ?? ""}/${w.a ?? ""}/${w.b ?? ""}`;
 const WORD_KEYS = { carry: "a,b,do,form,to", "no-strike": "do,form,to" };
 
-/** Every promise seat `by` may make to `to` (a seat, or -1 for everyone) on this board, as { form, to, at | a, b }. */
+
 function formsOf(p, by, to) {
   const b = boardOf(p), mine = mineOf(p, by), out = [];
   if (!alive(p, by) || to === by || to < -1 || to >= p.seats || (to >= 0 && !alive(p, to))) return out;
@@ -2147,7 +2147,7 @@ function formsOf(p, by, to) {
   return out;
 }
 
-/** What seat s may still say this season: promises to a seat or to everyone, and asks of a seat. */
+
 function wordsOf(p, s) {
   if (p.talk[s].length >= WORDS) return [];
   if (p.press === "public") return formsOf(p, s, -1).map((f) => ({ do: "promise", ...f })).filter((m) => !p.talk[s].some((w) => w.say === "promise" && w.to === -1 && wordKey(w) === wordKey(m)));
@@ -2170,34 +2170,34 @@ function wordOk(p, m) {
   return list.some((f) => wordKey(f) === wordKey(m));
 }
 
-/** The seats whose bargains seat t has still to answer: each asked t for something this season. */
+
 function pending(p, t) {
   const out = [];
   for (let s = 0; s < p.seats; s++) if (s !== t && p.talk[s].some((w) => w.say === "ask" && w.to === t) && !p.replies.some((r) => r.from === s && r.to === t)) out.push(s);
   return out;
 }
 
-/** A bargain s offered t: what s promises t and what s asks of t. */
+
 function offerOf(p, s, t) {
   const words = p.talk[s].filter((w) => w.to === t), strip = ({ say: _, ...w }) => w;
   return { give: words.filter((w) => w.say === "promise").map(strip), ask: words.filter((w) => w.say === "ask").map(strip) };
 }
 
-/** The talk is over: the bargains answered become the promises in force this season. */
+
 function settle(p, events) {
   const out = [];
   for (let s = 0; s < p.seats; s++) for (let t = -1; t < p.seats; t++) {
     if (t === s) continue;
     const { give, ask } = offerOf(p, s, t), yes = !ask.length || p.replies.some((r) => r.from === s && r.to === t && r.yes);
     if (!yes) continue;
-    for (const w of [...give.map((w) => ({ ...w, by: s, to: t })), ...ask.map((w) => ({ ...w, by: t, to: s }))]) if (!out.some((f) => f.by === w.by && f.to === w.to && wordKey(f) === wordKey(w))) out.push(w); // the same promise twice is one promise
+    for (const w of [...give.map((w) => ({ ...w, by: s, to: t })), ...ask.map((w) => ({ ...w, by: t, to: s }))]) if (!out.some((f) => f.by === w.by && f.to === w.to && wordKey(f) === wordKey(w))) out.push(w);
   }
   p.pledges = out;
   events.push({ kind: "talked", open: out.filter((f) => f.to < 0).length, closed: out.filter((f) => f.to >= 0).length });
   toWrite(p, events);
 }
 
-/** The orders: every seat still in writes, but a power with no units has nothing to write. */
+
 function toWrite(p, events) {
   p.stage = "write";
   p.done = Array.from({ length: p.seats }, (_, s) => !alive(p, s) || (!!p.units && !p.owner.includes(s)));
@@ -2205,7 +2205,7 @@ function toWrite(p, events) {
   if (p.seat === NONE) season(p, events);
 }
 
-/** A new season: the talk, or with no press straight to the orders. */
+
 function openSeason(p, events) {
   p.orders = p.orders.map(() => []);
   Object.assign(p, { talk: p.talk.map(() => []), replies: [], pledges: [] });
@@ -2222,8 +2222,8 @@ function toAnswers(p, events) {
   if (p.seat === NONE) settle(p, events);
 }
 
-/** Winter: each port held grows 1 there; then strength past supply is lost from the strongest provinces, never below 1
- * (of equal ones, the first counting round the sea from the seat's own march). */
+
+
 function winter(p, events) {
   const b = boardOf(p);
   for (let s = 0; s < p.seats; s++) {
@@ -2233,7 +2233,7 @@ function winter(p, events) {
     const cap = supplyOf(p, s);
     for (let over = strengthOf(p, s) - cap; over > 0; over--) {
       let top = -1;
-      for (let k = 0; k < b.n; k++) { const i = (k + 8 * s) % b.n; if (p.owner[i] === s && p.str[i] > 1 && (top < 0 || p.str[i] > p.str[top])) top = i; } // counted from the seat's own march, so ties fall alike for every seat
+      for (let k = 0; k < b.n; k++) { const i = (k + 8 * s) % b.n; if (p.owner[i] === s && p.str[i] > 1 && (top < 0 || p.str[i] > p.str[top])) top = i; }
       if (top < 0) break;
       p.str[top]--;
       lost++;
@@ -2251,13 +2251,13 @@ function winter(p, events) {
       if (first.length === 1) {
         got[first[0]] += 3;
         if (ranks[1]) { const second = held.flatMap((v, s) => (v === ranks[1] ? [s] : [])); if (second.length === 1) got[second[0]] += 1; }
-      } else for (const s of first) got[s] += 1; // a tie for the most: each scores as the next
+      } else for (const s of first) got[s] += 1;
     }
     for (let s = 0; s < p.seats; s++) if (alive(p, s)) { p.points[s] += got[s]; events.push({ kind: "score", seat: s, n: got[s], all: p.points[s] }); }
   }
 }
 
-/** The most of a figure, and who has it. */
+
 const most = (p, f) => { const v = Array.from({ length: p.seats }, (_, s) => (alive(p, s) ? f(s) : -1)), top = Math.max(...v); return v.flatMap((x, s) => (x === top ? [s] : [])); };
 
 function ending(p, winterNow) {
@@ -2273,7 +2273,7 @@ function ending(p, winterNow) {
     return null;
   }
   if (p.year < p.years) return null;
-  // ties: more ports, then fewer promises broken, then more provinces, then more strength
+
   let best = most(p, (s) => p.points[s]), why = "scored the most points";
   for (const [f, said] of [[(s) => portsOf(p, s), "scored the most points, and held more ports"], [(s) => wordOf(p, s), "scored the most points, and broke fewer promises"], [(s) => mineOf(p, s).length, "scored the most points, and held more provinces"], [(s) => strengthOf(p, s), "scored the most points, and had more strength"]]) {
     if (best.length < 2) break;
@@ -2283,7 +2283,7 @@ function ending(p, winterNow) {
   return { winners: best, why: best.length > 1 ? "share the most points, ports, word, provinces and strength" : why };
 }
 
-/** All sheets are in: reveal them, then winter after autumn, then the next season. */
+
 function season(p, events) {
   if (p.units) { unitSeason(p, events); return; }
   const b = boardOf(p), r = resolve(b, p.owner, p.str, p.orders);
@@ -2306,7 +2306,7 @@ function season(p, events) {
   openSeason(p, events);
 }
 
-// ---- the land game: the reveal, the retreats, the centres after autumn, the adjustments ----
+
 const finish = (p) => Object.assign(p, { seat: NONE, orders: p.orders.map(() => []), talk: p.talk.map(() => []), replies: [], pledges: [], dislodged: [], standoff: [], need: null });
 
 function unitSeason(p, events) {
@@ -2337,7 +2337,7 @@ function unitSeason(p, events) {
   afterMoves(p, events);
 }
 
-/** The retreats are written: each goes where it was sent, unless two go to one place; the rest disband. */
+
 function retreated(p, events) {
   const b = boardOf(p), sent = p.dislodged.map((d) => { const o = p.orders[d.seat].find((x) => x.at === d.at); return o?.kind === "retreat" ? o.to : NONE; });
   p.dislodged.forEach((d, k) => {
@@ -2352,7 +2352,7 @@ function retreated(p, events) {
   afterMoves(p, events);
 }
 
-/** After the moves (and any retreats): after autumn, the centres change hands and winter's adjustments follow. */
+
 function afterMoves(p, events) {
   const b = boardOf(p), winterNow = p.half === 1;
   if (winterNow) for (let i = 0; i < b.n; i++) if (isCentre(b, i) && p.owner[i] >= 0 && p.centre[i] !== p.owner[i]) { events.push({ kind: "centre", at: i, seat: p.owner[i], was: p.centre[i] }); p.centre[i] = p.owner[i]; }
@@ -2369,14 +2369,14 @@ function afterMoves(p, events) {
   if (p.seat === NONE) adjusted(p, events);
 }
 
-/** How far a province is from a seat's nearest home centre, in steps over land. */
+
 function fromHome(b, s, i) {
   const d = Array(b.n).fill(-1), list = HOMES.map((k) => 8 * s + k);
   for (const h of list) d[h] = 0;
   for (let k = 0; k < list.length; k++) for (const j of b.near[list[k]]) if (d[j] < 0) { d[j] = d[list[k]] + 1; list.push(j); }
   return d[i];
 }
-/** The unit a power disbands when it does not choose: the farthest from its home centres (of equal ones, the first counting from its own march). */
+
 function farthest(p, s) {
   const b = boardOf(p);
   let best = NONE;
@@ -2384,7 +2384,7 @@ function farthest(p, s) {
   return best;
 }
 
-/** The adjustments are written: builds and disbands made, any disbands still owed made for the power; then spring. */
+
 function adjusted(p, events) {
   for (let s = 0; s < p.seats; s++) {
     for (const o of p.orders[s]) {
@@ -2402,12 +2402,12 @@ const margins = {
   options: { style: { values: ["classic", "ours"], normal: "classic" }, seats: { values: [3, 4, 5], normal: 4 }, years: { values: [0, 2, 3, 4, 6, 8], normal: 0 }, press: { values: PRESS, normal: "full" } },
 
   setup(o, dice) {
-    // key: drawn from the seed, for the bots' own choices; the land and the starts are the same in every game
-    // cast: each seat's character, for a bot that sits there (forms.js CAST), drawn without repeats
+
+
     const b = mapOf(o.seats), p = { key: dice.below(0x40000000), cast: dice.shuffle(CAST.map((_, i) => i)).slice(0, o.seats), style: o.style, classic: o.style === "classic", seats: o.seats, years: o.years || YEARS[o.style], year: 1, half: 0, round: 1, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(0), orders: Array.from({ length: o.seats }, () => []), done: Array(o.seats).fill(false), seat: 0, points: o.style === "ours" ? Array(o.seats).fill(0) : null, over: null, stage: "talk", talk: Array.from({ length: o.seats }, () => []), replies: [], pledges: [], ledger: [] };
     p.press = o.press;
     if (o.style === "classic") {
-      // the land game: a unit on each home centre; every port and every home a supply centre, the homes' owned from the start
+
       Object.assign(p, { units: true, centre: Array(b.n).fill(NONE), dislodged: [], standoff: [], need: null, gone: [] });
       for (let i = 0; i < b.n; i++) if (homeOf(i) >= 0) { p.centre[i] = homeOf(i); p.owner[i] = homeOf(i); p.str[i] = 1; }
     } else b.starts.forEach((list, s) => { for (const [at, n] of list) { p.owner[at] = s; p.str[at] = n; } });
@@ -2432,7 +2432,7 @@ const margins = {
   },
   apply(before, m) {
     const p = copy(before), events = [], s = p.seat;
-    if (m.do === "promise" || m.do === "ask") { const { do: say, ...w } = m; p.talk[s].push({ say, ...w }); return { position: p, events }; } // said in private until the answers
+    if (m.do === "promise" || m.do === "ask") { const { do: say, ...w } = m; p.talk[s].push({ say, ...w }); return { position: p, events }; }
     if (m.do === "answer") {
       p.replies.push({ from: m.from, to: s, yes: m.yes });
       if (!pending(p, s).length) { p.done[s] = true; p.seat = next(p); if (p.seat === NONE) settle(p, events); }
@@ -2447,7 +2447,7 @@ const margins = {
     if (m.do === "order") {
       const { do: _, ...o } = m;
       p.orders[s].push(o);
-      return { position: p, events }; // a sealed sheet says nothing until the reveal
+      return { position: p, events };
     }
     p.done[s] = true;
     events.push({ kind: "sealed", seat: s });
@@ -2458,7 +2458,7 @@ const margins = {
   result: (p) => p.over,
 };
 
-/** One plain sentence for an order's outcome. name(i): a place's name; who(s): a seat's name. */
+
 function reason(r, name, who) {
   const at = name(r.at), to = r.to !== undefined ? name(r.to) : "";
   const home = r.kind === "move" && r.code !== "took" && r.code !== "joined" && r.code !== "fell" ? (r.gone ? ` ${at} was taken meanwhile, so they were lost.` : r.back ? ` ${r.back} came home to ${at}.` : " None came home: a bounce costs 1.") : "";
@@ -2485,7 +2485,7 @@ function reason(r, name, who) {
   }
 }
 
-/** One plain sentence for a land-game order's outcome (units.js codes). name(i): a place's name; who(s): a power's name. */
+
 function unitReason(r, name, who) {
   const at = name(r.at), to = r.to !== undefined ? name(r.to) : "";
   const lost = r.lost && r.kind !== "hold" ? ` Then the unit in ${at} was dislodged by ${who(r.with)} from ${name(r.by)}.` : "";
@@ -2506,7 +2506,7 @@ function unitReason(r, name, who) {
   }
 }
 
-/** An order as written, in a few words. */
+
 function orderText(o, name, who) {
   if (o.kind === "move" && o.n === undefined) return `Move to ${name(o.to)}`;
   if (o.kind === "support" && o.from !== undefined) return o.from === o.to ? `Support the hold of ${name(o.to)}` : `Support ${name(o.from)} to ${name(o.to)}`;
@@ -2523,27 +2523,27 @@ $x.VERSION = VERSION; $x.NONE = NONE; $x.YEARS = YEARS; $x.HALVES = HALVES; $x.K
 return $x; })({});
 $m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of margins rules version 3 from b44b069 (src/games/margins/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Margins of Trust: three to five seats round an inner sea. Each season has three stages. Talk: each seat in turn may
-// make promises, in the fixed forms of forms.js, to one seat or to everyone, and ask promises of a seat in return.
-// Answers: a seat asked for something accepts or declines each bargain (accepted, both sides' promises stand;
-// declined, neither does). Orders: every seat writes one order for each province it holds, in secret; when the last
-// sheet is sealed, all are revealed and resolved at once (resolve.js), each order with its reason, and every promise
-// in force is marked kept, broken or void in the ledger. Spring, autumn, then winter: ports grow, supply trims.
-// Whole numbers only, no dice, no clock. The game records promises; it never enforces one.
-//
-// Talk: { do: "promise", form, to, at | a, b } and { do: "ask", form, to, at | a, b }, at most WORDS a season, then
-// { do: "done" }. Answers: { do: "answer", from, yes }. Orders: one order a move ({ do: "order", at, kind, ... }), then
-// { do: "done" } seals the sheet. In each stage the seat to act is the lowest one still in that has not finished.
-// Unordered provinces hold.
-//   hold                      { kind: "hold" }
-//   move n to a neighbour     { kind: "move", to, n }      leaving at least 1; port to port across the sea needs a transport
-//   support a seat            { kind: "support", to, seat } its move into `to`, or its hold of `to` if it holds it
-//   transport (ports only)    { kind: "transport", a, b }  carries a move between two ports, a < b
-// Traditional: more than half the ports at a winter wins; from the third winter, so does holding more ports than
-// every other seat; when the years run out, the most ports (ties shared).
-// Capo: points at each winter (1 a port; in each land, 3 for the most provinces and 1 for the next); the most after
-// the last winter wins; ties go to more ports, then fewer promises broken, then more provinces, then more strength.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const { CAST, FORMS, judge } = $m[7];
 const { bySea, mapOf } = $m[8];
 const { resolve } = $m[9];
@@ -2555,7 +2555,7 @@ const YEARS = { classic: 8, ours: 4 };
 const HALVES = ["Spring", "Autumn"];
 const KINDS = ["hold", "move", "support", "transport"];
 const STAGES = ["talk", "answer", "write"];
-const WORDS = 6; // promises and asks one seat may make in a season
+const WORDS = 6;
 
 const boardOf = (p) => mapOf(p.seats);
 const nameOf = (p, i) => boardOf(p).names[i];
@@ -2563,23 +2563,23 @@ const mineOf = (p, s) => p.owner.flatMap((o, i) => (o === s ? [i] : []));
 const portsOf = (p, s) => p.owner.reduce((n, o, i) => n + (o === s && boardOf(p).port[i] ? 1 : 0), 0);
 const strengthOf = (p, s) => p.owner.reduce((n, o, i) => n + (o === s ? p.str[i] : 0), 0);
 const alive = (p, s) => p.owner.includes(s);
-/** Supply: what a seat may keep through winter. 1 for each province, 2 more for each port. */
+
 const supplyOf = (p, s) => mineOf(p, s).length + 2 * portsOf(p, s);
 const toWin = (p) => Math.floor(boardOf(p).ports / 2) + 1;
-/** Traditional: from this winter on, holding more ports than every other seat wins. */
+
 const LEADS = 3;
 const seasonText = (p) => `${HALVES[p.half]}, year ${p.year} of ${p.years}`;
-/** The ledger as one seat may see it: public pledges, and private promises it made or was made. */
+
 const ledgerFor = (p, s) => p.ledger.filter((e) => e.to < 0 || e.by === s || e.to === s);
-/** A seat's word: the promises it broke, counted against it (0 or less); a promise kept adds nothing, so pledging what one does anyway buys no tie-break. */
+
 const wordOf = (p, s) => p.ledger.reduce((n, e) => n - (e.by === s && e.mark === "broken" ? 1 : 0), 0);
 
-// the ledger only grows, by a new list each season, so it is shared between copies and never changed in place
+
 const copy = (p) => ({ ...p, owner: [...p.owner], str: [...p.str], orders: p.orders.map((l) => l.map((o) => ({ ...o }))), done: [...p.done], points: p.points && [...p.points], talk: p.talk.map((l) => l.map((w) => ({ ...w }))), replies: p.replies.map((r) => ({ ...r })), pledges: p.pledges.map((f) => ({ ...f })) });
 const next = (p) => { for (let s = 0; s < p.seats; s++) if (!p.done[s]) return s; return NONE; };
 const isInt = (v) => Number.isSafeInteger(v);
 
-/** Every order one province may be given now, by the seat that holds it. */
+
 function ordersAt(p, at) {
   const b = boardOf(p), s = p.owner[at], out = [{ at, kind: "hold" }], str = p.str[at];
   if (s < 0) return [];
@@ -2592,7 +2592,7 @@ function ordersAt(p, at) {
   return out;
 }
 
-/** A quick yes or no for one order, the same answer the full list gives. */
+
 function orderOk(p, o) {
   const b = boardOf(p), s = p.seat, keys = Object.keys(o).sort().join();
   if (!o || p.stage !== "write" || !isInt(o.at) || o.at < 0 || o.at >= b.n || p.owner[o.at] !== s || p.orders[s].some((x) => x.at === o.at)) return false;
@@ -2603,12 +2603,12 @@ function orderOk(p, o) {
   return false;
 }
 
-// ---- talk ----
+
 const sorted = (set) => [...set].sort((x, y) => x - y);
 const wordKey = (w) => `${w.form}/${w.at ?? ""}/${w.a ?? ""}/${w.b ?? ""}`;
 const WORD_KEYS = { carry: "a,b,do,form,to", "no-strike": "do,form,to" };
 
-/** Every promise seat `by` may make to `to` (a seat, or -1 for everyone) on this board, as { form, to, at | a, b }. */
+
 function formsOf(p, by, to) {
   const b = boardOf(p), mine = mineOf(p, by), out = [];
   if (!alive(p, by) || to === by || to < -1 || to >= p.seats || (to >= 0 && !alive(p, to))) return out;
@@ -2625,7 +2625,7 @@ function formsOf(p, by, to) {
   return out;
 }
 
-/** What seat s may still say this season: promises to a seat or to everyone, and asks of a seat. */
+
 function wordsOf(p, s) {
   if (p.talk[s].length >= WORDS) return [];
   const said = new Set(p.talk[s].map((w) => `${w.say}|${w.to}|${wordKey(w)}`)), out = [];
@@ -2646,27 +2646,27 @@ function wordOk(p, m) {
   return list.some((f) => wordKey(f) === wordKey(m));
 }
 
-/** The seats whose bargains seat t has still to answer: each asked t for something this season. */
+
 function pending(p, t) {
   const out = [];
   for (let s = 0; s < p.seats; s++) if (s !== t && p.talk[s].some((w) => w.say === "ask" && w.to === t) && !p.replies.some((r) => r.from === s && r.to === t)) out.push(s);
   return out;
 }
 
-/** A bargain s offered t: what s promises t and what s asks of t. */
+
 function offerOf(p, s, t) {
   const words = p.talk[s].filter((w) => w.to === t), strip = ({ say: _, ...w }) => w;
   return { give: words.filter((w) => w.say === "promise").map(strip), ask: words.filter((w) => w.say === "ask").map(strip) };
 }
 
-/** The talk is over: the bargains answered become the promises in force this season. */
+
 function settle(p, events) {
   const out = [];
   for (let s = 0; s < p.seats; s++) for (let t = -1; t < p.seats; t++) {
     if (t === s) continue;
     const { give, ask } = offerOf(p, s, t), yes = !ask.length || p.replies.some((r) => r.from === s && r.to === t && r.yes);
     if (!yes) continue;
-    for (const w of [...give.map((w) => ({ ...w, by: s, to: t })), ...ask.map((w) => ({ ...w, by: t, to: s }))]) if (!out.some((f) => f.by === w.by && f.to === w.to && wordKey(f) === wordKey(w))) out.push(w); // the same promise twice is one promise
+    for (const w of [...give.map((w) => ({ ...w, by: s, to: t })), ...ask.map((w) => ({ ...w, by: t, to: s }))]) if (!out.some((f) => f.by === w.by && f.to === w.to && wordKey(f) === wordKey(w))) out.push(w);
   }
   p.pledges = out;
   p.stage = "write";
@@ -2682,8 +2682,8 @@ function toAnswers(p, events) {
   if (p.seat === NONE) settle(p, events);
 }
 
-/** Winter: each port held grows 1 there; then strength past supply is lost from the strongest provinces, never below 1
- * (of equal ones, the first counting round the sea from the seat's own march). */
+
+
 function winter(p, events) {
   const b = boardOf(p);
   for (let s = 0; s < p.seats; s++) {
@@ -2693,7 +2693,7 @@ function winter(p, events) {
     const cap = supplyOf(p, s);
     for (let over = strengthOf(p, s) - cap; over > 0; over--) {
       let top = -1;
-      for (let k = 0; k < b.n; k++) { const i = (k + 8 * s) % b.n; if (p.owner[i] === s && p.str[i] > 1 && (top < 0 || p.str[i] > p.str[top])) top = i; } // counted from the seat's own march, so ties fall alike for every seat
+      for (let k = 0; k < b.n; k++) { const i = (k + 8 * s) % b.n; if (p.owner[i] === s && p.str[i] > 1 && (top < 0 || p.str[i] > p.str[top])) top = i; }
       if (top < 0) break;
       p.str[top]--;
       lost++;
@@ -2711,13 +2711,13 @@ function winter(p, events) {
       if (first.length === 1) {
         got[first[0]] += 3;
         if (ranks[1]) { const second = held.flatMap((v, s) => (v === ranks[1] ? [s] : [])); if (second.length === 1) got[second[0]] += 1; }
-      } else for (const s of first) got[s] += 1; // a tie for the most: each scores as the next
+      } else for (const s of first) got[s] += 1;
     }
     for (let s = 0; s < p.seats; s++) if (alive(p, s)) { p.points[s] += got[s]; events.push({ kind: "score", seat: s, n: got[s], all: p.points[s] }); }
   }
 }
 
-/** The most of a figure, and who has it. */
+
 const most = (p, f) => { const v = Array.from({ length: p.seats }, (_, s) => (alive(p, s) ? f(s) : -1)), top = Math.max(...v); return v.flatMap((x, s) => (x === top ? [s] : [])); };
 
 function ending(p, winterNow) {
@@ -2733,7 +2733,7 @@ function ending(p, winterNow) {
     return null;
   }
   if (p.year < p.years) return null;
-  // ties: more ports, then fewer promises broken, then more provinces, then more strength
+
   let best = most(p, (s) => p.points[s]), why = "scored the most points";
   for (const [f, said] of [[(s) => portsOf(p, s), "scored the most points, and held more ports"], [(s) => wordOf(p, s), "scored the most points, and broke fewer promises"], [(s) => mineOf(p, s).length, "scored the most points, and held more provinces"], [(s) => strengthOf(p, s), "scored the most points, and had more strength"]]) {
     if (best.length < 2) break;
@@ -2743,7 +2743,7 @@ function ending(p, winterNow) {
   return { winners: best, why: best.length > 1 ? "share the most points, ports, word, provinces and strength" : why };
 }
 
-/** All sheets are in: reveal them, then winter after autumn, then the next season. */
+
 function season(p, events) {
   const b = boardOf(p), r = resolve(b, p.owner, p.str, p.orders);
   events.push({ kind: "reveal", year: p.year, half: p.half });
@@ -2773,8 +2773,8 @@ const margins = {
   options: { style: { values: ["classic", "ours"], normal: "classic" }, seats: { values: [3, 4, 5], normal: 4 }, years: { values: [0, 2, 3, 4, 6, 8], normal: 0 } },
 
   setup(o, dice) {
-    // key: drawn from the seed, for the bots' own choices; the land and the starts are the same in every game
-    // cast: each seat's character, for a bot that sits there (forms.js CAST), drawn without repeats
+
+
     const b = mapOf(o.seats), p = { key: dice.below(0x40000000), cast: dice.shuffle(CAST.map((_, i) => i)).slice(0, o.seats), style: o.style, classic: o.style === "classic", seats: o.seats, years: o.years || YEARS[o.style], year: 1, half: 0, round: 1, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(0), orders: Array.from({ length: o.seats }, () => []), done: Array(o.seats).fill(false), seat: 0, points: o.style === "ours" ? Array(o.seats).fill(0) : null, over: null, stage: "talk", talk: Array.from({ length: o.seats }, () => []), replies: [], pledges: [], ledger: [] };
     b.starts.forEach((list, s) => { for (const [at, n] of list) { p.owner[at] = s; p.str[at] = n; } });
     return p;
@@ -2796,7 +2796,7 @@ const margins = {
   },
   apply(before, m) {
     const p = copy(before), events = [], s = p.seat;
-    if (m.do === "promise" || m.do === "ask") { const { do: say, ...w } = m; p.talk[s].push({ say, ...w }); return { position: p, events }; } // said in private until the answers
+    if (m.do === "promise" || m.do === "ask") { const { do: say, ...w } = m; p.talk[s].push({ say, ...w }); return { position: p, events }; }
     if (m.do === "answer") {
       p.replies.push({ from: m.from, to: s, yes: m.yes });
       if (!pending(p, s).length) { p.done[s] = true; p.seat = next(p); if (p.seat === NONE) settle(p, events); }
@@ -2811,7 +2811,7 @@ const margins = {
     if (m.do === "order") {
       const { do: _, ...o } = m;
       p.orders[s].push(o);
-      return { position: p, events }; // a sealed sheet says nothing until the reveal
+      return { position: p, events };
     }
     p.done[s] = true;
     events.push({ kind: "sealed", seat: s });
@@ -2822,7 +2822,7 @@ const margins = {
   result: (p) => p.over,
 };
 
-/** One plain sentence for an order's outcome. name(i): a place's name; who(s): a seat's name. */
+
 function reason(r, name, who) {
   const at = name(r.at), to = r.to !== undefined ? name(r.to) : "";
   const home = r.kind === "move" && r.code !== "took" && r.code !== "joined" && r.code !== "fell" ? (r.gone ? ` ${at} was taken meanwhile, so they were lost.` : r.back ? ` ${r.back} came home to ${at}.` : " None came home: a bounce costs 1.") : "";
@@ -2849,7 +2849,7 @@ function reason(r, name, who) {
   }
 }
 
-/** An order as written, in a few words. */
+
 function orderText(o, name, who) {
   if (o.kind === "move") return `Move ${o.n} to ${name(o.to)}`;
   if (o.kind === "support") return `Support ${who(o.seat)} at ${name(o.to)}`;
@@ -2861,27 +2861,27 @@ $x.VERSION = VERSION; $x.NONE = NONE; $x.YEARS = YEARS; $x.HALVES = HALVES; $x.K
 return $x; })({});
 $m[13] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of margins rules version 2 from v0.10.13 (src/games/margins/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Margins of Trust: three to five seats round an inner sea. Each season has three stages. Talk: each seat in turn may
-// make promises, in the fixed forms of forms.js, to one seat or to everyone, and ask promises of a seat in return.
-// Answers: a seat asked for something accepts or declines each bargain (accepted, both sides' promises stand;
-// declined, neither does). Orders: every seat writes one order for each province it holds, in secret; when the last
-// sheet is sealed, all are revealed and resolved at once (resolve.js), each order with its reason, and every promise
-// in force is marked kept, broken or void in the ledger. Spring, autumn, then winter: ports grow, supply trims.
-// Whole numbers only, no dice, no clock. The game records promises; it never enforces one.
-//
-// Talk: { do: "promise", form, to, at | a, b } and { do: "ask", form, to, at | a, b }, at most WORDS a season, then
-// { do: "done" }. Answers: { do: "answer", from, yes }. Orders: one order a move ({ do: "order", at, kind, ... }), then
-// { do: "done" } seals the sheet. In each stage the seat to act is the lowest one still in that has not finished.
-// Unordered provinces hold.
-//   hold                      { kind: "hold" }
-//   move n to a neighbour     { kind: "move", to, n }      leaving at least 1; port to port across the sea needs a transport
-//   support a seat            { kind: "support", to, seat } its move into `to`, or its hold of `to` if it holds it
-//   transport (ports only)    { kind: "transport", a, b }  carries a move between two ports, a < b
-// Traditional: more than half the ports at a winter wins; from the third winter, so does holding more ports than
-// every other seat; when the years run out, the most ports (ties shared).
-// Capo: points at each winter (1 a port; in each land, 3 for the most provinces and 1 for the next); the most after
-// the last winter wins; ties go to more ports, then the better word (promises kept less broken), then more provinces.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const { CAST, FORMS, judge } = $m[7];
 const { bySea, mapOf } = $m[8];
 const { resolve } = $m[9];
@@ -2893,7 +2893,7 @@ const YEARS = { classic: 8, ours: 4 };
 const HALVES = ["Spring", "Autumn"];
 const KINDS = ["hold", "move", "support", "transport"];
 const STAGES = ["talk", "answer", "write"];
-const WORDS = 6; // promises and asks one seat may make in a season
+const WORDS = 6;
 
 const boardOf = (p) => mapOf(p.seats);
 const nameOf = (p, i) => boardOf(p).names[i];
@@ -2901,23 +2901,23 @@ const mineOf = (p, s) => p.owner.flatMap((o, i) => (o === s ? [i] : []));
 const portsOf = (p, s) => p.owner.reduce((n, o, i) => n + (o === s && boardOf(p).port[i] ? 1 : 0), 0);
 const strengthOf = (p, s) => p.owner.reduce((n, o, i) => n + (o === s ? p.str[i] : 0), 0);
 const alive = (p, s) => p.owner.includes(s);
-/** Supply: what a seat may keep through winter. 1 for each province, 2 more for each port. */
+
 const supplyOf = (p, s) => mineOf(p, s).length + 2 * portsOf(p, s);
 const toWin = (p) => Math.floor(boardOf(p).ports / 2) + 1;
-/** Traditional: from this winter on, holding more ports than every other seat wins. */
+
 const LEADS = 3;
 const seasonText = (p) => `${HALVES[p.half]}, year ${p.year} of ${p.years}`;
-/** A seat's word: promises it kept, less those it broke, over the game so far. */
-/** The ledger as one seat may see it: public pledges, and private promises it made or was made. */
+
+
 const ledgerFor = (p, s) => p.ledger.filter((e) => e.to < 0 || e.by === s || e.to === s);
 const wordOf = (p, s) => p.ledger.reduce((n, e) => n + (e.by === s ? (e.mark === "kept" ? 1 : e.mark === "broken" ? -1 : 0) : 0), 0);
 
-// the ledger only grows, by a new list each season, so it is shared between copies and never changed in place
+
 const copy = (p) => ({ ...p, owner: [...p.owner], str: [...p.str], orders: p.orders.map((l) => l.map((o) => ({ ...o }))), done: [...p.done], points: p.points && [...p.points], talk: p.talk.map((l) => l.map((w) => ({ ...w }))), replies: p.replies.map((r) => ({ ...r })), pledges: p.pledges.map((f) => ({ ...f })) });
 const next = (p) => { for (let s = 0; s < p.seats; s++) if (!p.done[s]) return s; return NONE; };
 const isInt = (v) => Number.isSafeInteger(v);
 
-/** Every order one province may be given now, by the seat that holds it. */
+
 function ordersAt(p, at) {
   const b = boardOf(p), s = p.owner[at], out = [{ at, kind: "hold" }], str = p.str[at];
   if (s < 0) return [];
@@ -2930,7 +2930,7 @@ function ordersAt(p, at) {
   return out;
 }
 
-/** A quick yes or no for one order, the same answer the full list gives. */
+
 function orderOk(p, o) {
   const b = boardOf(p), s = p.seat, keys = Object.keys(o).sort().join();
   if (!o || p.stage !== "write" || !isInt(o.at) || o.at < 0 || o.at >= b.n || p.owner[o.at] !== s || p.orders[s].some((x) => x.at === o.at)) return false;
@@ -2941,12 +2941,12 @@ function orderOk(p, o) {
   return false;
 }
 
-// ---- talk ----
+
 const sorted = (set) => [...set].sort((x, y) => x - y);
 const wordKey = (w) => `${w.form}/${w.at ?? ""}/${w.a ?? ""}/${w.b ?? ""}`;
 const WORD_KEYS = { carry: "a,b,do,form,to", "no-strike": "do,form,to" };
 
-/** Every promise seat `by` may make to `to` (a seat, or -1 for everyone) on this board, as { form, to, at | a, b }. */
+
 function formsOf(p, by, to) {
   const b = boardOf(p), mine = mineOf(p, by), out = [];
   if (!alive(p, by) || to === by || to < -1 || to >= p.seats || (to >= 0 && !alive(p, to))) return out;
@@ -2963,7 +2963,7 @@ function formsOf(p, by, to) {
   return out;
 }
 
-/** What seat s may still say this season: promises to a seat or to everyone, and asks of a seat. */
+
 function wordsOf(p, s) {
   if (p.talk[s].length >= WORDS) return [];
   const said = new Set(p.talk[s].map((w) => `${w.say}|${w.to}|${wordKey(w)}`)), out = [];
@@ -2984,27 +2984,27 @@ function wordOk(p, m) {
   return list.some((f) => wordKey(f) === wordKey(m));
 }
 
-/** The seats whose bargains seat t has still to answer: each asked t for something this season. */
+
 function pending(p, t) {
   const out = [];
   for (let s = 0; s < p.seats; s++) if (s !== t && p.talk[s].some((w) => w.say === "ask" && w.to === t) && !p.replies.some((r) => r.from === s && r.to === t)) out.push(s);
   return out;
 }
 
-/** A bargain s offered t: what s promises t and what s asks of t. */
+
 function offerOf(p, s, t) {
   const words = p.talk[s].filter((w) => w.to === t), strip = ({ say: _, ...w }) => w;
   return { give: words.filter((w) => w.say === "promise").map(strip), ask: words.filter((w) => w.say === "ask").map(strip) };
 }
 
-/** The talk is over: the bargains answered become the promises in force this season. */
+
 function settle(p, events) {
   const out = [];
   for (let s = 0; s < p.seats; s++) for (let t = -1; t < p.seats; t++) {
     if (t === s) continue;
     const { give, ask } = offerOf(p, s, t), yes = !ask.length || p.replies.some((r) => r.from === s && r.to === t && r.yes);
     if (!yes) continue;
-    for (const w of [...give.map((w) => ({ ...w, by: s, to: t })), ...ask.map((w) => ({ ...w, by: t, to: s }))]) if (!out.some((f) => f.by === w.by && f.to === w.to && wordKey(f) === wordKey(w))) out.push(w); // the same promise twice is one promise
+    for (const w of [...give.map((w) => ({ ...w, by: s, to: t })), ...ask.map((w) => ({ ...w, by: t, to: s }))]) if (!out.some((f) => f.by === w.by && f.to === w.to && wordKey(f) === wordKey(w))) out.push(w);
   }
   p.pledges = out;
   p.stage = "write";
@@ -3020,8 +3020,8 @@ function toAnswers(p, events) {
   if (p.seat === NONE) settle(p, events);
 }
 
-/** Winter: each port held grows 1 there; then strength past supply is lost from the strongest provinces, never below 1
- * (of equal ones, the first counting round the sea from the seat's own march). */
+
+
 function winter(p, events) {
   const b = boardOf(p);
   for (let s = 0; s < p.seats; s++) {
@@ -3031,7 +3031,7 @@ function winter(p, events) {
     const cap = supplyOf(p, s);
     for (let over = strengthOf(p, s) - cap; over > 0; over--) {
       let top = -1;
-      for (let k = 0; k < b.n; k++) { const i = (k + 8 * s) % b.n; if (p.owner[i] === s && p.str[i] > 1 && (top < 0 || p.str[i] > p.str[top])) top = i; } // counted from the seat's own march, so ties fall alike for every seat
+      for (let k = 0; k < b.n; k++) { const i = (k + 8 * s) % b.n; if (p.owner[i] === s && p.str[i] > 1 && (top < 0 || p.str[i] > p.str[top])) top = i; }
       if (top < 0) break;
       p.str[top]--;
       lost++;
@@ -3049,13 +3049,13 @@ function winter(p, events) {
       if (first.length === 1) {
         got[first[0]] += 3;
         if (ranks[1]) { const second = held.flatMap((v, s) => (v === ranks[1] ? [s] : [])); if (second.length === 1) got[second[0]] += 1; }
-      } else for (const s of first) got[s] += 1; // a tie for the most: each scores as the next
+      } else for (const s of first) got[s] += 1;
     }
     for (let s = 0; s < p.seats; s++) if (alive(p, s)) { p.points[s] += got[s]; events.push({ kind: "score", seat: s, n: got[s], all: p.points[s] }); }
   }
 }
 
-/** The most of a figure, and who has it. */
+
 const most = (p, f) => { const v = Array.from({ length: p.seats }, (_, s) => (alive(p, s) ? f(s) : -1)), top = Math.max(...v); return v.flatMap((x, s) => (x === top ? [s] : [])); };
 
 function ending(p, winterNow) {
@@ -3071,7 +3071,7 @@ function ending(p, winterNow) {
     return null;
   }
   if (p.year < p.years) return null;
-  // ties: more ports, then the better word, then more provinces
+
   let best = most(p, (s) => p.points[s]), why = "scored the most points";
   for (const [f, said] of [[(s) => portsOf(p, s), "scored the most points, and held more ports"], [(s) => wordOf(p, s), "scored the most points, and kept its word better"], [(s) => mineOf(p, s).length, "scored the most points, and held more provinces"]]) {
     if (best.length < 2) break;
@@ -3081,7 +3081,7 @@ function ending(p, winterNow) {
   return { winners: best, why: best.length > 1 ? "share the most points, ports, word and provinces" : why };
 }
 
-/** All sheets are in: reveal them, then winter after autumn, then the next season. */
+
 function season(p, events) {
   const b = boardOf(p), r = resolve(b, p.owner, p.str, p.orders);
   events.push({ kind: "reveal", year: p.year, half: p.half });
@@ -3111,8 +3111,8 @@ const margins = {
   options: { style: { values: ["classic", "ours"], normal: "classic" }, seats: { values: [3, 4, 5], normal: 4 }, years: { values: [0, 2, 3, 4, 6, 8], normal: 0 } },
 
   setup(o, dice) {
-    // key: drawn from the seed, for the bots' own choices; the land and the starts are the same in every game
-    // cast: each seat's character, for a bot that sits there (forms.js CAST), drawn without repeats
+
+
     const b = mapOf(o.seats), p = { key: dice.below(0x40000000), cast: dice.shuffle(CAST.map((_, i) => i)).slice(0, o.seats), style: o.style, classic: o.style === "classic", seats: o.seats, years: o.years || YEARS[o.style], year: 1, half: 0, round: 1, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(0), orders: Array.from({ length: o.seats }, () => []), done: Array(o.seats).fill(false), seat: 0, points: o.style === "ours" ? Array(o.seats).fill(0) : null, over: null, stage: "talk", talk: Array.from({ length: o.seats }, () => []), replies: [], pledges: [], ledger: [] };
     b.starts.forEach((list, s) => { for (const [at, n] of list) { p.owner[at] = s; p.str[at] = n; } });
     return p;
@@ -3134,7 +3134,7 @@ const margins = {
   },
   apply(before, m) {
     const p = copy(before), events = [], s = p.seat;
-    if (m.do === "promise" || m.do === "ask") { const { do: say, ...w } = m; p.talk[s].push({ say, ...w }); return { position: p, events }; } // said in private until the answers
+    if (m.do === "promise" || m.do === "ask") { const { do: say, ...w } = m; p.talk[s].push({ say, ...w }); return { position: p, events }; }
     if (m.do === "answer") {
       p.replies.push({ from: m.from, to: s, yes: m.yes });
       if (!pending(p, s).length) { p.done[s] = true; p.seat = next(p); if (p.seat === NONE) settle(p, events); }
@@ -3149,7 +3149,7 @@ const margins = {
     if (m.do === "order") {
       const { do: _, ...o } = m;
       p.orders[s].push(o);
-      return { position: p, events }; // a sealed sheet says nothing until the reveal
+      return { position: p, events };
     }
     p.done[s] = true;
     events.push({ kind: "sealed", seat: s });
@@ -3160,7 +3160,7 @@ const margins = {
   result: (p) => p.over,
 };
 
-/** One plain sentence for an order's outcome. name(i): a place's name; who(s): a seat's name. */
+
 function reason(r, name, who) {
   const at = name(r.at), to = r.to !== undefined ? name(r.to) : "";
   const home = r.kind === "move" && r.code !== "took" && r.code !== "joined" && r.code !== "fell" ? (r.gone ? ` ${at} was taken meanwhile, so they were lost.` : r.back ? ` ${r.back} came home to ${at}.` : " None came home: a bounce costs 1.") : "";
@@ -3187,7 +3187,7 @@ function reason(r, name, who) {
   }
 }
 
-/** An order as written, in a few words. */
+
 function orderText(o, name, who) {
   if (o.kind === "move") return `Move ${o.n} to ${name(o.to)}`;
   if (o.kind === "support") return `Support ${who(o.seat)} at ${name(o.to)}`;
@@ -3701,48 +3701,48 @@ $x.DEALT = $m[17].DEALT; $x.SPLIT = $m[17].SPLIT; $x.commitOf = $m[17].commitOf;
 return $x; })({});
 $m[14] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of margins rules version 5 from dc843cc (src/games/margins/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for Envoy Ensemble. A bot plans from the open board, the talk and the ledger alone. It never reads anyone's
-// sheet, its own excepted, so sealed sheets cannot sway it; the same board and talk always give the same choices.
-//   easy: says nothing, accepts no bargain, takes empty land and pokes at the weakest neighbour, keeping nothing back.
-//   normal: picks one rival to press (whoever leads it in ports, else the weakest front), offers the others a pact of
-//           no strikes and asks them to back its attack; keeps back half of what could strike each province, masses
-//           on the rival it presses, supports its own attacks and holds.
-//   hard: the same, keeping back all of it, counting the defender's supports, and crossing the sea with a transport.
-// Every bot seat has a character (forms.js CAST), drawn at the start and shown to all. The character decides, when a
-// promise stands in the bot's way, whether it keeps it or breaks it, exactly as its public line says; and which
-// bargains it offers and accepts. Promises made to a bot count as far as it trusts the seat that made them: a seat
-// trusted not to strike is not guarded against, and a support promised to a bot's attack is counted.
-// The land game (Traditional from rules 4) has its own planner, planUnits: hold the centres that are threatened, take
-// the centres within reach with enough support to beat what could hold them, back the holds and walk the rest to the
-// front; retreat towards centres; build in every free home city, and leave disbands to the rule (farthest first).
-// A draw (rules 5): a land-game bot writes one when no supply city has changed hands for STILL winters and it is not
-// within one city of a majority, or in any case from year TIRED, so a game of bots always ends.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const { chance, seedState } = $m[15];
 const { CAST } = $m[7];
 const { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, pending, portsOf, retreatsFor, strengthOf, toWin } = $m[6];
 
 const TIERS = ["easy", "normal", "hard"];
 const STILL = 2, TIRED = 15;
-/** Does a bot write a draw on its sheet this season? */
-const wantsDraw = (p, seat) => !!p.units && ((p.still >= STILL && portsOf(p, seat) < toWin(p) - 1) || p.year >= TIRED);
-const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 }; // halves of the threat kept back at home
 
-/** The character of the bot at a seat. */
+const wantsDraw = (p, seat) => !!p.units && ((p.still >= STILL && portsOf(p, seat) < toWin(p) - 1) || p.year >= TIRED);
+const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 };
+
+
 const characterOf = (p, seat) => CAST[p.cast[seat]];
 
-/** What seat `to` has seen of `by`'s word: promises `by` made to it, or to everyone, marked kept and broken. */
+
 function record(p, by, to) {
   let kept = 0, broken = 0;
   for (const e of p.ledger) if (e.by === by && (e.to === to || e.to < 0)) { if (e.mark === "kept") kept++; else if (e.mark === "broken") broken++; }
   return { kept, broken };
 }
-/** Does `seat` count on `other`'s promises? Yes, until `other` has broken more than a third of those it made to it. */
+
 const trusts = (p, seat, other) => { const r = record(p, other, seat); return 2 * r.broken <= r.kept; };
-/** Does `s` lead `than` in ports, with the most of anyone? */
+
 const leads = (p, s, than) => { const top = Math.max(...Array.from({ length: p.seats }, (_, k) => (alive(p, k) ? portsOf(p, k) : 0))); return portsOf(p, s) === top && top > portsOf(p, than); };
 
-/** Will this character keep a promise that stands in its way? Its public line, as a rule. */
+
 function keeps(p, seat, f, dice) {
   const who = characterOf(p, seat).id, r = f.to >= 0 ? record(p, f.to, seat) : { kept: 0, broken: 0 };
   if (who === "steward") return true;
@@ -3750,9 +3750,9 @@ function keeps(p, seat, f, dice) {
   if (who === "elder") return r.broken < 2;
   if (who === "climber") return f.to < 0 || !leads(p, f.to, seat);
   if (who === "gambler") return dice.below(2) === 1;
-  return f.to < 0; // the herald
+  return f.to < 0;
 }
-/** Will this character bargain with `other` at all? Not with a seat its line says it breaks its word to. */
+
 function bargains(p, seat, other) {
   const who = characterOf(p, seat).id, r = record(p, other, seat);
   if (who === "merchant") return r.broken === 0;
@@ -3761,7 +3761,7 @@ function bargains(p, seat, other) {
   return true;
 }
 
-/** For each province, the most one rival seat could bring against it by land next season. Seats in `allies` are not counted. */
+
 function threats(p, seat, allies = new Set(), safe = new Map()) {
   const b = boardOf(p), out = Array(b.n).fill(0);
   for (let t = 0; t < b.n; t++) {
@@ -3772,13 +3772,13 @@ function threats(p, seat, allies = new Set(), safe = new Map()) {
   return out;
 }
 
-/** The seats that lead in ports, ahead of this one: every seat tied at the top, so no number is singled out. */
+
 function leaders(p, seat) {
   const ports = Array.from({ length: p.seats }, (_, s) => (s !== seat && alive(p, s) ? portsOf(p, s) : -1)), most = Math.max(...ports);
   return most > portsOf(p, seat) ? ports.flatMap((v, s) => (v === most ? [s] : [])) : [];
 }
 
-/** Steps from each province to the nearest one worth pressing: the pressed rival's, else any not held by this seat or a trusted ally. */
+
 function toFront(p, seat, allies = new Set(), victim = NONE) {
   const b = boardOf(p), d = Array(b.n).fill(-1), list = [], open = (o) => o !== seat && !allies.has(o);
   const aim = victim >= 0 && p.owner.includes(victim) ? (o) => o === victim || o === NONE : open;
@@ -3790,10 +3790,10 @@ function toFront(p, seat, allies = new Set(), victim = NONE) {
 
 const diceFor = (p, seat, what) => chance(seedState(`margins-bot/${what}/${p.key}/${p.seats}/${p.year}/${p.half}/${seat}/${p.owner.join()}/${p.str.join()}`));
 
-/**
- * The rival to press this season: whoever leads this seat in ports, else the one whose front against it is weakest,
- * a seat that broke its word to it first. From the board and the ledger only, so talk and orders agree on it.
- */
+
+
+
+
 function victimOf(p, seat) {
   const b = boardOf(p), mine = mineOf(p, seat), lead = leaders(p, seat), dice = diceFor(p, seat, "victim");
   const near = [...new Set(mine.flatMap((i) => b.near[i]).map((j) => p.owner[j]).filter((o) => o >= 0 && o !== seat))];
@@ -3803,12 +3803,12 @@ function victimOf(p, seat) {
   return near.map((v) => [v, score(v)]).sort((x, y) => y[1] - x[1])[0][0];
 }
 
-/**
- * A whole sheet: a list of orders, holds left out (an unordered province holds). mind: what the bot believes and what
- * it has promised. { victim, allies: seats trusted not to strike, safe: province -> seats trusted to keep out, help:
- * province -> supports promised to its move there, avoid: provinces it will not enter, stay: provinces it will not move
- * out of, backs: [{ to, seat }] supports it gives, carries: [{ a, b }] crossings it carries }.
- */
+
+
+
+
+
+
 function plan(p, seat, tier = "normal", mind = {}) {
   if (p.units) return planUnits(p, seat, tier, mind);
   const b = boardOf(p), threat = threats(p, seat, mind.allies, mind.safe), lead = leaders(p, seat), care = CARE[tier] ?? 1;
@@ -3816,10 +3816,10 @@ function plan(p, seat, tier = "normal", mind = {}) {
   const avoid = mind.avoid || new Set(), stay = mind.stay || new Set(), victim = mind.victim ?? NONE, easy = tier === "easy";
   const spare = (i) => (stay.has(i) ? 0 : Math.max(0, p.str[i] - 1 - Math.floor((threat[i] * care) / 2)));
   const used = new Set(), sheet = [];
-  // every list is walked in a random order of the game's own, never by number: numbers run round the sea from seat 0,
-  // so walking by number would treat seat 0's march differently from the others
+
+
   const rank = dice.shuffle(b.names.map((_, i) => i)), tie = (x, y) => rank.indexOf(x) - rank.indexOf(y), mine = mineOf(p, seat).sort(tie);
-  // promises kept come first: a support or a transport from the province with least else to do
+
   for (const k of mind.backs || []) {
     const from = mine.filter((i) => !used.has(i) && b.near[i].includes(k.to)).sort((x, y) => spare(x) - spare(y) || tie(x, y))[0];
     if (from !== undefined) { used.add(from); sheet.push({ at: from, kind: "support", to: k.to, seat: k.seat }); }
@@ -3829,9 +3829,9 @@ function plan(p, seat, tier = "normal", mind = {}) {
     if (from !== undefined) { used.add(from); sheet.push({ at: from, kind: "transport", a: k.a, b: k.b }); }
   }
   const worth = (t) => (b.port[t] ? 30 : 10) + (lead.includes(p.owner[t]) ? 12 : 0) + (p.owner[t] === victim && victim >= 0 ? 18 : 0) + (p.owner[t] === NONE ? 6 : 0) + dice.below(easy ? 24 : 12);
-  // what a defender could add: its own neighbours of the target, each a support (the hard bot counts them all)
+
   const guard = (t) => { const d = p.owner[t]; if (d < 0 || easy) return 0; const k = b.near[t].filter((j) => p.owner[j] === d).length; return tier === "hard" ? k : Math.min(1, k); };
-  // attacks: the best targets first, from every neighbour with strength to spare, backed by the others beside it
+
   const targets = [...new Set(mine.flatMap((i) => b.near[i]).filter((t) => p.owner[t] !== seat && !avoid.has(t)))].sort(tie);
   const ranked = targets.map((t) => ({ t, need: (p.owner[t] === NONE ? 0 : p.str[t] + guard(t)) + 1, v: worth(t) })).sort((x, y) => y.v * x.need - x.v * y.need || tie(x.t, y.t));
   for (const { t, need } of ranked) {
@@ -3842,11 +3842,11 @@ function plan(p, seat, tier = "normal", mind = {}) {
     for (const i of easy ? from.slice(0, 1) : from) { if (n + help >= need + (easy ? 0 : 1)) break; goers.push(i); n += spare(i); }
     const backers = easy ? [] : near.filter((i) => !goers.includes(i)), backing = Math.min(backers.length, Math.max(0, need - n - help));
     if (n + help + backing < need) continue;
-    let left = need + (easy ? 0 : 1) - help - backing; // what to send: enough, and one more
+    let left = need + (easy ? 0 : 1) - help - backing;
     for (const i of goers) { const k = Math.max(1, Math.min(spare(i), left)); left -= k; used.add(i); sheet.push({ at: i, kind: "move", to: t, n: k }); }
     for (const h of backers.slice(0, backing)) { used.add(h); sheet.push({ at: h, kind: "support", to: t, seat }); }
   }
-  // the hard bot crosses the sea: a port with strength to spare, a weak port across the water, and its own transport
+
   if (tier === "hard") {
     const ports = mine.filter((i) => b.port[i] && !used.has(i));
     for (const go of ports) {
@@ -3858,7 +3858,7 @@ function plan(p, seat, tier = "normal", mind = {}) {
       sheet.push({ at: go, kind: "move", to: aim, n: spare(go) }, { at: carrier, kind: "transport", a: Math.min(go, aim), b: Math.max(go, aim) });
     }
   }
-  // what is left: back up a neighbour in danger, or send strength from safe land towards the front, the pressed rival's first
+
   const front = toFront(p, seat, mind.allies, victim), facing = (i) => (b.near[i].some((j) => p.owner[j] === victim) ? 0 : 1);
   for (const i of mine) {
     if (used.has(i)) continue;
@@ -3873,12 +3873,12 @@ function plan(p, seat, tier = "normal", mind = {}) {
   return sheet.sort((x, y) => x.at - y.at);
 }
 
-/**
- * The land game's sheet: one unit a province, strength only from support. Promised supports and holds first; then
- * every threatened centre of its own keeps its unit at home; then the best targets in reach, each with one mover and
- * as many supports as could be needed to beat its holder (and, for the hard bot, a rival coming in too); then the
- * idle units back a threatened hold beside them, or walk towards the front over empty land.
- */
+
+
+
+
+
+
 function planUnits(p, seat, tier = "normal", mind = {}) {
   const b = boardOf(p), easy = tier === "easy", avoid = mind.avoid || new Set(), stay = mind.stay || new Set(), victim = mind.victim ?? NONE, allies = mind.allies || new Set();
   const dice = chance(seedState(`margins-bot/${p.key}/${p.seats}/${p.year}/${p.half}/${seat}/${tier}/${p.owner.join()}/${p.centre.join()}`));
@@ -3887,23 +3887,23 @@ function planUnits(p, seat, tier = "normal", mind = {}) {
   const foe = (j, t) => p.owner[j] >= 0 && p.owner[j] !== seat && !allies.has(p.owner[j]) && !mind.safe?.get(t)?.has(p.owner[j]);
   const danger = (t) => b.near[t].filter((j) => foe(j, t)).length;
   const mineCentre = (i) => isCentre(b, i) && p.centre[i] === seat;
-  // promised first: a support, from the unit with least else to do
+
   for (const k of mind.backs || []) {
     const from = p.owner[k.to] === k.seat ? k.to : b.near[k.to].filter((j) => p.owner[j] === k.seat).sort(tie)[0];
     const by = mine.filter((i) => !used.has(i) && b.near[i].includes(k.to) && i !== from).sort((x, y) => danger(x) - danger(y) || tie(x, y))[0];
     if (from !== undefined && by !== undefined) { used.add(by); sheet.push({ at: by, kind: "support", from, to: k.to }); }
   }
   for (const i of mine) if (stay.has(i)) { used.add(i); bound.add(i); }
-  // stay on what is threatened: in autumn any centre it stands on, and the hard bot its own centres in spring too.
-  // A unit that stays may still support: it holds its province all the same
+
+
   const holders = easy ? [] : mine.filter((i) => !used.has(i) && danger(i) > 0 && ((p.half === 1 && isCentre(b, i)) || (tier === "hard" && mineCentre(i))));
   for (const i of holders) bound.add(i);
-  // targets: centres not its own first, the pressed rival's and the leader's above the rest
+
   const worth = (t) => (isCentre(b, t) && p.centre[t] !== seat ? 30 + (p.centre[t] === NONE ? 6 : 0) + (lead.includes(p.centre[t]) ? 12 : 0) + (victim >= 0 && p.centre[t] === victim ? 18 : 0) : 0) + (victim >= 0 && p.owner[t] === victim ? 8 : 0) + (p.half === 0 && !isCentre(b, t) && p.owner[t] < 0 && danger(t) === 0 ? 4 : 0) + dice.below(easy ? 20 : 8);
   const guard = (t) => { const d = p.owner[t]; if (d < 0 || easy) return 0; const k = b.near[t].filter((j) => p.owner[j] === d).length; return tier === "hard" ? k : Math.min(1, k); };
-  const rivals = (t) => (!easy && p.owner[t] < 0 && b.near[t].some((j) => foe(j, t)) ? 1 : 0); // someone else may walk in too: bring a support
+  const rivals = (t) => (!easy && p.owner[t] < 0 && b.near[t].some((j) => foe(j, t)) ? 1 : 0);
   const targets = [...new Set(mine.flatMap((i) => b.near[i]))].filter((t) => p.owner[t] !== seat && !avoid.has(t)).sort(tie);
-  const ranked = targets.map((t) => ({ t, v: worth(t), need: (p.owner[t] >= 0 ? 1 + (tier === "hard" ? guard(t) : 0) : 0) + 1 + rivals(t) })).filter((x) => (x.v > 8 || easy) && (easy || !rivals(x.t) || dice.below(2) === 0)) // an empty centre a rival can reach too: one time in two, so two nations do not stand off there season after season.sort((x, y) => y.v * x.need - x.v * y.need || tie(x.t, y.t));
+  const ranked = targets.map((t) => ({ t, v: worth(t), need: (p.owner[t] >= 0 ? 1 + (tier === "hard" ? guard(t) : 0) : 0) + 1 + rivals(t) })).filter((x) => (x.v > 8 || easy) && (easy || !rivals(x.t) || dice.below(2) === 0))
   const taken = new Set();
   for (const { t, need } of ranked) {
     if (taken.has(t)) continue;
@@ -3914,8 +3914,8 @@ function planUnits(p, seat, tier = "normal", mind = {}) {
     used.add(go); taken.add(t); sheet.push({ at: go, kind: "move", to: t });
     for (const h of backers) { used.add(h); sheet.push({ at: h, kind: "support", from: go, to: t }); }
   }
-  // the rest: back a threatened hold beside it, else walk towards the front over land nobody holds
-  // steps to the nearest centre not its own nor a trusted ally's: the pressed rival's, if it has any
+
+
   const front = Array(b.n).fill(-1), list = [], open = (i) => isCentre(b, i) && p.centre[i] !== seat && !allies.has(p.centre[i]);
   for (let i = 0; i < b.n; i++) if (open(i) && (victim < 0 || p.centre[i] === victim)) { front[i] = 0; list.push(i); }
   if (!list.length) for (let i = 0; i < b.n; i++) if (open(i)) { front[i] = 0; list.push(i); }
@@ -3925,14 +3925,14 @@ function planUnits(p, seat, tier = "normal", mind = {}) {
     const held = easy ? undefined : [...b.near[i]].sort(tie).find((j) => bound.has(j) && danger(j) > 0 && !sheet.some((o) => o.kind === "support" && o.from === j));
     if (held !== undefined && danger(i) === 0) { used.add(i); sheet.push({ at: i, kind: "support", from: held, to: held }); continue; }
     if (front[i] > 0 && !bound.has(i)) {
-      const to = b.near[i].filter((j) => p.owner[j] < 0 && !taken.has(j) && !avoid.has(j) && (easy || danger(j) === 0 || dice.below(3) === 0)).sort((x, y) => front[x] - front[y] || tie(x, y))[0]; // rarely into land a rival could also walk into: that only stands off
+      const to = b.near[i].filter((j) => p.owner[j] < 0 && !taken.has(j) && !avoid.has(j) && (easy || danger(j) === 0 || dice.below(3) === 0)).sort((x, y) => front[x] - front[y] || tie(x, y))[0];
       if (to !== undefined && front[to] < front[i]) { used.add(i); taken.add(to); sheet.push({ at: i, kind: "move", to }); }
     }
   }
   return sheet.sort((x, y) => x.at - y.at);
 }
 
-/** Where a bot sends a dislodged unit: a centre not its own, then an empty centre of its own, then nearest home; else it disbands. */
+
 function retreatOf(p, seat, d) {
   const b = boardOf(p), dice = diceFor(p, seat, "retreat"), rank = dice.shuffle(b.names.map((_, i) => i));
   const score = (t) => (isCentre(b, t) && p.centre[t] !== seat ? (p.half === 1 ? 40 : 10) : 0) + (isCentre(b, t) && p.centre[t] === seat ? 20 : 0) + (homeOf(t) === seat ? 5 : 0) - rank.indexOf(t) / 100;
@@ -3940,17 +3940,17 @@ function retreatOf(p, seat, d) {
   return to === undefined ? { do: "order", at: d.at, kind: "disband" } : { do: "order", at: d.at, kind: "retreat", to };
 }
 
-/** Does a sheet already keep a promise? For a support or a transport: is there a province with nothing to do that could give it. */
+
 function fits(p, seat, f, sheet) {
   const b = boardOf(p), moves = sheet.filter((o) => o.kind === "move"), idle = mineOf(p, seat).filter((i) => !sheet.some((o) => o.at === i));
   if (f.form === "keep-out") return !moves.some((o) => o.to === f.at);
   if (f.form === "no-strike") return !moves.some((o) => p.owner[o.to] >= 0 && p.owner[o.to] !== seat && (f.to < 0 || p.owner[o.to] === f.to));
   if (f.form === "stand") return !moves.some((o) => o.at === f.at);
   if (f.form === "carry") return idle.some((i) => b.port[i]);
-  return idle.some((i) => b.near[i].includes(f.at)); // back-move, back-hold
+  return idle.some((i) => b.near[i].includes(f.at));
 }
 
-/** What this seat believes from the promises made to it this season, as far as it trusts each seat. */
+
 function belief(p, seat) {
   const allies = new Set(), safe = new Map(), help = new Map();
   for (const f of p.pledges) {
@@ -3966,7 +3966,7 @@ const memo = new Map();
 const remember = (k, make) => { if (!memo.has(k)) { if (memo.size > 200) memo.clear(); memo.set(k, make()); } return memo.get(k); };
 const stamp = (p, seat, tier, what) => `${what}|${p.key}|${p.seats}|${p.round}|${seat}|${tier}|${p.owner.join()}|${p.str.join()}|${JSON.stringify(p.pledges)}|${p.ledger.length}`;
 
-/** The sheet this seat writes: planned freely, then held to the promises its character keeps. */
+
 function sheetOf(p, seat, tier = "normal") {
   return remember(stamp(p, seat, tier, "sheet"), () => {
     const mind = { victim: tier === "easy" ? NONE : victimOf(p, seat), ...(tier === "easy" ? {} : belief(p, seat)) }, free = plan(p, seat, tier, mind);
@@ -3984,12 +3984,12 @@ function sheetOf(p, seat, tier = "normal") {
   });
 }
 
-/** What a bot says in the talk: pacts of no strikes with the seats it is not pressing, and help asked for its attack. */
+
 function talkOf(p, seat, tier = "normal") {
   if (tier === "easy") return [];
   return remember(stamp(p, seat, tier, "talk"), () => {
     const b = boardOf(p), v = victimOf(p, seat), free = plan(p, seat, tier, { victim: v }), out = [];
-    if (p.press === "public") { // public only: a pledge to everyone to hold a province it means to hold anyway
+    if (p.press === "public") {
       const quiet = mineOf(p, seat).filter((i) => !free.some((o) => o.at === i && o.kind === "move")).sort((x, y) => p.str[y] - p.str[x] || x - y)[0];
       return quiet === undefined ? [] : [{ do: "promise", form: "stand", to: -1, at: quiet }];
     }
@@ -4001,7 +4001,7 @@ function talkOf(p, seat, tier = "normal") {
       out.push({ do: "promise", form: "no-strike", to: o }, { do: "ask", form: "no-strike", to: o });
       if (aim !== undefined && out.length < WORDS && b.near[aim].some((j) => p.owner[j] === o) && !out.some((w) => w.form === "back-move")) out.push({ do: "ask", form: "back-move", to: o, at: aim });
     }
-    // the herald pledges in public to hold a province it means to hold anyway
+
     if (characterOf(p, seat).id === "herald" && out.length < WORDS) {
       const quiet = mine.filter((i) => !free.some((o) => o.at === i && o.kind === "move")).sort((x, y) => p.str[y] - p.str[x] || x - y)[0];
       if (quiet !== undefined) out.push({ do: "promise", form: "stand", to: -1, at: quiet });
@@ -4010,7 +4010,7 @@ function talkOf(p, seat, tier = "normal") {
   });
 }
 
-/** Does a bot accept the bargain `from` offers it? Never from the rival it presses: it would only tie its own hands. */
+
 function accepts(p, seat, from, tier = "normal") {
   if (tier === "easy" || !bargains(p, seat, from)) return false;
   const { give, ask } = offerOf(p, from, seat);
@@ -4019,7 +4019,7 @@ function accepts(p, seat, from, tier = "normal") {
   return gain >= cost;
 }
 
-/** The next move: in the talk, its next word; then its answers; then the next planned order not yet written, else seal. */
+
 function choose(p, dice, tier = "normal") {
   const seat = p.seat;
   if (p.stage === "talk") {
@@ -4029,7 +4029,7 @@ function choose(p, dice, tier = "normal") {
   if (p.stage === "answer") { const from = pending(p, seat)[0]; return { do: "answer", from, yes: accepts(p, seat, from, tier) }; }
   const done = new Set(p.orders[seat].map((o) => o.at));
   if (p.stage === "retreat") { const d = retreatsFor(p, seat).find((x) => !done.has(x.at)); return d ? retreatOf(p, seat, d) : { do: "done" }; }
-  if (p.stage === "adjust") { // build in every free home city while owed; disbands are left to the rule, farthest from home first
+  if (p.stage === "adjust") {
     const at = p.need[seat] > p.orders[seat].length ? freeHomes(p, seat).find((i) => !done.has(i)) : undefined;
     return at !== undefined ? { do: "order", at, kind: "build" } : { do: "done" };
   }
@@ -4046,43 +4046,43 @@ $x.TIERS = TIERS; $x.STILL = STILL; $x.TIRED = TIRED; $x.wantsDraw = wantsDraw; 
 return $x; })({});
 $m[20] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of margins rules version 4 from ea56374 (src/games/margins/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for Envoy Ensemble. A bot plans from the open board, the talk and the ledger alone. It never reads anyone's
-// sheet, its own excepted, so sealed sheets cannot sway it; the same board and talk always give the same choices.
-//   easy: says nothing, accepts no bargain, takes empty land and pokes at the weakest neighbour, keeping nothing back.
-//   normal: picks one rival to press (whoever leads it in ports, else the weakest front), offers the others a pact of
-//           no strikes and asks them to back its attack; keeps back half of what could strike each province, masses
-//           on the rival it presses, supports its own attacks and holds.
-//   hard: the same, keeping back all of it, counting the defender's supports, and crossing the sea with a transport.
-// Every bot seat has a character (forms.js CAST), drawn at the start and shown to all. The character decides, when a
-// promise stands in the bot's way, whether it keeps it or breaks it, exactly as its public line says; and which
-// bargains it offers and accepts. Promises made to a bot count as far as it trusts the seat that made them: a seat
-// trusted not to strike is not guarded against, and a support promised to a bot's attack is counted.
-// The land game (Traditional from rules 4) has its own planner, planUnits: hold the centres that are threatened, take
-// the centres within reach with enough support to beat what could hold them, back the holds and walk the rest to the
-// front; retreat towards centres; build in every free home centre, and leave disbands to the rule (farthest first).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const { chance, seedState } = $m[15];
 const { CAST } = $m[7];
 const { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, pending, portsOf, retreatsFor, strengthOf } = $m[11];
 
 const TIERS = ["easy", "normal", "hard"];
-const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 }; // halves of the threat kept back at home
+const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 };
 
-/** The character of the bot at a seat. */
+
 const characterOf = (p, seat) => CAST[p.cast[seat]];
 
-/** What seat `to` has seen of `by`'s word: promises `by` made to it, or to everyone, marked kept and broken. */
+
 function record(p, by, to) {
   let kept = 0, broken = 0;
   for (const e of p.ledger) if (e.by === by && (e.to === to || e.to < 0)) { if (e.mark === "kept") kept++; else if (e.mark === "broken") broken++; }
   return { kept, broken };
 }
-/** Does `seat` count on `other`'s promises? Yes, until `other` has broken more than a third of those it made to it. */
+
 const trusts = (p, seat, other) => { const r = record(p, other, seat); return 2 * r.broken <= r.kept; };
-/** Does `s` lead `than` in ports, with the most of anyone? */
+
 const leads = (p, s, than) => { const top = Math.max(...Array.from({ length: p.seats }, (_, k) => (alive(p, k) ? portsOf(p, k) : 0))); return portsOf(p, s) === top && top > portsOf(p, than); };
 
-/** Will this character keep a promise that stands in its way? Its public line, as a rule. */
+
 function keeps(p, seat, f, dice) {
   const who = characterOf(p, seat).id, r = f.to >= 0 ? record(p, f.to, seat) : { kept: 0, broken: 0 };
   if (who === "steward") return true;
@@ -4090,9 +4090,9 @@ function keeps(p, seat, f, dice) {
   if (who === "elder") return r.broken < 2;
   if (who === "climber") return f.to < 0 || !leads(p, f.to, seat);
   if (who === "gambler") return dice.below(2) === 1;
-  return f.to < 0; // the herald
+  return f.to < 0;
 }
-/** Will this character bargain with `other` at all? Not with a seat its line says it breaks its word to. */
+
 function bargains(p, seat, other) {
   const who = characterOf(p, seat).id, r = record(p, other, seat);
   if (who === "merchant") return r.broken === 0;
@@ -4101,7 +4101,7 @@ function bargains(p, seat, other) {
   return true;
 }
 
-/** For each province, the most one rival seat could bring against it by land next season. Seats in `allies` are not counted. */
+
 function threats(p, seat, allies = new Set(), safe = new Map()) {
   const b = boardOf(p), out = Array(b.n).fill(0);
   for (let t = 0; t < b.n; t++) {
@@ -4112,13 +4112,13 @@ function threats(p, seat, allies = new Set(), safe = new Map()) {
   return out;
 }
 
-/** The seats that lead in ports, ahead of this one: every seat tied at the top, so no number is singled out. */
+
 function leaders(p, seat) {
   const ports = Array.from({ length: p.seats }, (_, s) => (s !== seat && alive(p, s) ? portsOf(p, s) : -1)), most = Math.max(...ports);
   return most > portsOf(p, seat) ? ports.flatMap((v, s) => (v === most ? [s] : [])) : [];
 }
 
-/** Steps from each province to the nearest one worth pressing: the pressed rival's, else any not held by this seat or a trusted ally. */
+
 function toFront(p, seat, allies = new Set(), victim = NONE) {
   const b = boardOf(p), d = Array(b.n).fill(-1), list = [], open = (o) => o !== seat && !allies.has(o);
   const aim = victim >= 0 && p.owner.includes(victim) ? (o) => o === victim || o === NONE : open;
@@ -4130,10 +4130,10 @@ function toFront(p, seat, allies = new Set(), victim = NONE) {
 
 const diceFor = (p, seat, what) => chance(seedState(`margins-bot/${what}/${p.key}/${p.seats}/${p.year}/${p.half}/${seat}/${p.owner.join()}/${p.str.join()}`));
 
-/**
- * The rival to press this season: whoever leads this seat in ports, else the one whose front against it is weakest,
- * a seat that broke its word to it first. From the board and the ledger only, so talk and orders agree on it.
- */
+
+
+
+
 function victimOf(p, seat) {
   const b = boardOf(p), mine = mineOf(p, seat), lead = leaders(p, seat), dice = diceFor(p, seat, "victim");
   const near = [...new Set(mine.flatMap((i) => b.near[i]).map((j) => p.owner[j]).filter((o) => o >= 0 && o !== seat))];
@@ -4143,12 +4143,12 @@ function victimOf(p, seat) {
   return near.map((v) => [v, score(v)]).sort((x, y) => y[1] - x[1])[0][0];
 }
 
-/**
- * A whole sheet: a list of orders, holds left out (an unordered province holds). mind: what the bot believes and what
- * it has promised. { victim, allies: seats trusted not to strike, safe: province -> seats trusted to keep out, help:
- * province -> supports promised to its move there, avoid: provinces it will not enter, stay: provinces it will not move
- * out of, backs: [{ to, seat }] supports it gives, carries: [{ a, b }] crossings it carries }.
- */
+
+
+
+
+
+
 function plan(p, seat, tier = "normal", mind = {}) {
   if (p.units) return planUnits(p, seat, tier, mind);
   const b = boardOf(p), threat = threats(p, seat, mind.allies, mind.safe), lead = leaders(p, seat), care = CARE[tier] ?? 1;
@@ -4156,10 +4156,10 @@ function plan(p, seat, tier = "normal", mind = {}) {
   const avoid = mind.avoid || new Set(), stay = mind.stay || new Set(), victim = mind.victim ?? NONE, easy = tier === "easy";
   const spare = (i) => (stay.has(i) ? 0 : Math.max(0, p.str[i] - 1 - Math.floor((threat[i] * care) / 2)));
   const used = new Set(), sheet = [];
-  // every list is walked in a random order of the game's own, never by number: numbers run round the sea from seat 0,
-  // so walking by number would treat seat 0's march differently from the others
+
+
   const rank = dice.shuffle(b.names.map((_, i) => i)), tie = (x, y) => rank.indexOf(x) - rank.indexOf(y), mine = mineOf(p, seat).sort(tie);
-  // promises kept come first: a support or a transport from the province with least else to do
+
   for (const k of mind.backs || []) {
     const from = mine.filter((i) => !used.has(i) && b.near[i].includes(k.to)).sort((x, y) => spare(x) - spare(y) || tie(x, y))[0];
     if (from !== undefined) { used.add(from); sheet.push({ at: from, kind: "support", to: k.to, seat: k.seat }); }
@@ -4169,9 +4169,9 @@ function plan(p, seat, tier = "normal", mind = {}) {
     if (from !== undefined) { used.add(from); sheet.push({ at: from, kind: "transport", a: k.a, b: k.b }); }
   }
   const worth = (t) => (b.port[t] ? 30 : 10) + (lead.includes(p.owner[t]) ? 12 : 0) + (p.owner[t] === victim && victim >= 0 ? 18 : 0) + (p.owner[t] === NONE ? 6 : 0) + dice.below(easy ? 24 : 12);
-  // what a defender could add: its own neighbours of the target, each a support (the hard bot counts them all)
+
   const guard = (t) => { const d = p.owner[t]; if (d < 0 || easy) return 0; const k = b.near[t].filter((j) => p.owner[j] === d).length; return tier === "hard" ? k : Math.min(1, k); };
-  // attacks: the best targets first, from every neighbour with strength to spare, backed by the others beside it
+
   const targets = [...new Set(mine.flatMap((i) => b.near[i]).filter((t) => p.owner[t] !== seat && !avoid.has(t)))].sort(tie);
   const ranked = targets.map((t) => ({ t, need: (p.owner[t] === NONE ? 0 : p.str[t] + guard(t)) + 1, v: worth(t) })).sort((x, y) => y.v * x.need - x.v * y.need || tie(x.t, y.t));
   for (const { t, need } of ranked) {
@@ -4182,11 +4182,11 @@ function plan(p, seat, tier = "normal", mind = {}) {
     for (const i of easy ? from.slice(0, 1) : from) { if (n + help >= need + (easy ? 0 : 1)) break; goers.push(i); n += spare(i); }
     const backers = easy ? [] : near.filter((i) => !goers.includes(i)), backing = Math.min(backers.length, Math.max(0, need - n - help));
     if (n + help + backing < need) continue;
-    let left = need + (easy ? 0 : 1) - help - backing; // what to send: enough, and one more
+    let left = need + (easy ? 0 : 1) - help - backing;
     for (const i of goers) { const k = Math.max(1, Math.min(spare(i), left)); left -= k; used.add(i); sheet.push({ at: i, kind: "move", to: t, n: k }); }
     for (const h of backers.slice(0, backing)) { used.add(h); sheet.push({ at: h, kind: "support", to: t, seat }); }
   }
-  // the hard bot crosses the sea: a port with strength to spare, a weak port across the water, and its own transport
+
   if (tier === "hard") {
     const ports = mine.filter((i) => b.port[i] && !used.has(i));
     for (const go of ports) {
@@ -4198,7 +4198,7 @@ function plan(p, seat, tier = "normal", mind = {}) {
       sheet.push({ at: go, kind: "move", to: aim, n: spare(go) }, { at: carrier, kind: "transport", a: Math.min(go, aim), b: Math.max(go, aim) });
     }
   }
-  // what is left: back up a neighbour in danger, or send strength from safe land towards the front, the pressed rival's first
+
   const front = toFront(p, seat, mind.allies, victim), facing = (i) => (b.near[i].some((j) => p.owner[j] === victim) ? 0 : 1);
   for (const i of mine) {
     if (used.has(i)) continue;
@@ -4213,12 +4213,12 @@ function plan(p, seat, tier = "normal", mind = {}) {
   return sheet.sort((x, y) => x.at - y.at);
 }
 
-/**
- * The land game's sheet: one unit a province, strength only from support. Promised supports and holds first; then
- * every threatened centre of its own keeps its unit at home; then the best targets in reach, each with one mover and
- * as many supports as could be needed to beat its holder (and, for the hard bot, a rival coming in too); then the
- * idle units back a threatened hold beside them, or walk towards the front over empty land.
- */
+
+
+
+
+
+
 function planUnits(p, seat, tier = "normal", mind = {}) {
   const b = boardOf(p), easy = tier === "easy", avoid = mind.avoid || new Set(), stay = mind.stay || new Set(), victim = mind.victim ?? NONE, allies = mind.allies || new Set();
   const dice = chance(seedState(`margins-bot/${p.key}/${p.seats}/${p.year}/${p.half}/${seat}/${tier}/${p.owner.join()}/${p.centre.join()}`));
@@ -4227,23 +4227,23 @@ function planUnits(p, seat, tier = "normal", mind = {}) {
   const foe = (j, t) => p.owner[j] >= 0 && p.owner[j] !== seat && !allies.has(p.owner[j]) && !mind.safe?.get(t)?.has(p.owner[j]);
   const danger = (t) => b.near[t].filter((j) => foe(j, t)).length;
   const mineCentre = (i) => isCentre(b, i) && p.centre[i] === seat;
-  // promised first: a support, from the unit with least else to do
+
   for (const k of mind.backs || []) {
     const from = p.owner[k.to] === k.seat ? k.to : b.near[k.to].filter((j) => p.owner[j] === k.seat).sort(tie)[0];
     const by = mine.filter((i) => !used.has(i) && b.near[i].includes(k.to) && i !== from).sort((x, y) => danger(x) - danger(y) || tie(x, y))[0];
     if (from !== undefined && by !== undefined) { used.add(by); sheet.push({ at: by, kind: "support", from, to: k.to }); }
   }
   for (const i of mine) if (stay.has(i)) { used.add(i); bound.add(i); }
-  // stay on what is threatened: in autumn any centre it stands on, and the hard bot its own centres in spring too.
-  // A unit that stays may still support: it holds its province all the same
+
+
   const holders = easy ? [] : mine.filter((i) => !used.has(i) && danger(i) > 0 && ((p.half === 1 && isCentre(b, i)) || (tier === "hard" && mineCentre(i))));
   for (const i of holders) bound.add(i);
-  // targets: centres not its own first, the pressed rival's and the leader's above the rest
+
   const worth = (t) => (isCentre(b, t) && p.centre[t] !== seat ? 30 + (p.centre[t] === NONE ? 6 : 0) + (lead.includes(p.centre[t]) ? 12 : 0) + (victim >= 0 && p.centre[t] === victim ? 18 : 0) : 0) + (victim >= 0 && p.owner[t] === victim ? 8 : 0) + (p.half === 0 && !isCentre(b, t) && p.owner[t] < 0 && danger(t) === 0 ? 4 : 0) + dice.below(easy ? 20 : 8);
   const guard = (t) => { const d = p.owner[t]; if (d < 0 || easy) return 0; const k = b.near[t].filter((j) => p.owner[j] === d).length; return tier === "hard" ? k : Math.min(1, k); };
-  const rivals = (t) => (!easy && p.owner[t] < 0 && b.near[t].some((j) => foe(j, t)) ? 1 : 0); // someone else may walk in too: bring a support
+  const rivals = (t) => (!easy && p.owner[t] < 0 && b.near[t].some((j) => foe(j, t)) ? 1 : 0);
   const targets = [...new Set(mine.flatMap((i) => b.near[i]))].filter((t) => p.owner[t] !== seat && !avoid.has(t)).sort(tie);
-  const ranked = targets.map((t) => ({ t, v: worth(t), need: (p.owner[t] >= 0 ? 1 + (tier === "hard" ? guard(t) : 0) : 0) + 1 + rivals(t) })).filter((x) => (x.v > 8 || easy) && (easy || !rivals(x.t) || dice.below(2) === 0)) // an empty centre a rival can reach too: one time in two, so two powers do not stand off there season after season.sort((x, y) => y.v * x.need - x.v * y.need || tie(x.t, y.t));
+  const ranked = targets.map((t) => ({ t, v: worth(t), need: (p.owner[t] >= 0 ? 1 + (tier === "hard" ? guard(t) : 0) : 0) + 1 + rivals(t) })).filter((x) => (x.v > 8 || easy) && (easy || !rivals(x.t) || dice.below(2) === 0))
   const taken = new Set();
   for (const { t, need } of ranked) {
     if (taken.has(t)) continue;
@@ -4254,8 +4254,8 @@ function planUnits(p, seat, tier = "normal", mind = {}) {
     used.add(go); taken.add(t); sheet.push({ at: go, kind: "move", to: t });
     for (const h of backers) { used.add(h); sheet.push({ at: h, kind: "support", from: go, to: t }); }
   }
-  // the rest: back a threatened hold beside it, else walk towards the front over land nobody holds
-  // steps to the nearest centre not its own nor a trusted ally's: the pressed rival's, if it has any
+
+
   const front = Array(b.n).fill(-1), list = [], open = (i) => isCentre(b, i) && p.centre[i] !== seat && !allies.has(p.centre[i]);
   for (let i = 0; i < b.n; i++) if (open(i) && (victim < 0 || p.centre[i] === victim)) { front[i] = 0; list.push(i); }
   if (!list.length) for (let i = 0; i < b.n; i++) if (open(i)) { front[i] = 0; list.push(i); }
@@ -4265,14 +4265,14 @@ function planUnits(p, seat, tier = "normal", mind = {}) {
     const held = easy ? undefined : [...b.near[i]].sort(tie).find((j) => bound.has(j) && danger(j) > 0 && !sheet.some((o) => o.kind === "support" && o.from === j));
     if (held !== undefined && danger(i) === 0) { used.add(i); sheet.push({ at: i, kind: "support", from: held, to: held }); continue; }
     if (front[i] > 0 && !bound.has(i)) {
-      const to = b.near[i].filter((j) => p.owner[j] < 0 && !taken.has(j) && !avoid.has(j) && (easy || danger(j) === 0 || dice.below(3) === 0)).sort((x, y) => front[x] - front[y] || tie(x, y))[0]; // rarely into land a rival could also walk into: that only stands off
+      const to = b.near[i].filter((j) => p.owner[j] < 0 && !taken.has(j) && !avoid.has(j) && (easy || danger(j) === 0 || dice.below(3) === 0)).sort((x, y) => front[x] - front[y] || tie(x, y))[0];
       if (to !== undefined && front[to] < front[i]) { used.add(i); taken.add(to); sheet.push({ at: i, kind: "move", to }); }
     }
   }
   return sheet.sort((x, y) => x.at - y.at);
 }
 
-/** Where a bot sends a dislodged unit: a centre not its own, then an empty centre of its own, then nearest home; else it disbands. */
+
 function retreatOf(p, seat, d) {
   const b = boardOf(p), dice = diceFor(p, seat, "retreat"), rank = dice.shuffle(b.names.map((_, i) => i));
   const score = (t) => (isCentre(b, t) && p.centre[t] !== seat ? (p.half === 1 ? 40 : 10) : 0) + (isCentre(b, t) && p.centre[t] === seat ? 20 : 0) + (homeOf(t) === seat ? 5 : 0) - rank.indexOf(t) / 100;
@@ -4280,17 +4280,17 @@ function retreatOf(p, seat, d) {
   return to === undefined ? { do: "order", at: d.at, kind: "disband" } : { do: "order", at: d.at, kind: "retreat", to };
 }
 
-/** Does a sheet already keep a promise? For a support or a transport: is there a province with nothing to do that could give it. */
+
 function fits(p, seat, f, sheet) {
   const b = boardOf(p), moves = sheet.filter((o) => o.kind === "move"), idle = mineOf(p, seat).filter((i) => !sheet.some((o) => o.at === i));
   if (f.form === "keep-out") return !moves.some((o) => o.to === f.at);
   if (f.form === "no-strike") return !moves.some((o) => p.owner[o.to] >= 0 && p.owner[o.to] !== seat && (f.to < 0 || p.owner[o.to] === f.to));
   if (f.form === "stand") return !moves.some((o) => o.at === f.at);
   if (f.form === "carry") return idle.some((i) => b.port[i]);
-  return idle.some((i) => b.near[i].includes(f.at)); // back-move, back-hold
+  return idle.some((i) => b.near[i].includes(f.at));
 }
 
-/** What this seat believes from the promises made to it this season, as far as it trusts each seat. */
+
 function belief(p, seat) {
   const allies = new Set(), safe = new Map(), help = new Map();
   for (const f of p.pledges) {
@@ -4306,7 +4306,7 @@ const memo = new Map();
 const remember = (k, make) => { if (!memo.has(k)) { if (memo.size > 200) memo.clear(); memo.set(k, make()); } return memo.get(k); };
 const stamp = (p, seat, tier, what) => `${what}|${p.key}|${p.seats}|${p.round}|${seat}|${tier}|${p.owner.join()}|${p.str.join()}|${JSON.stringify(p.pledges)}|${p.ledger.length}`;
 
-/** The sheet this seat writes: planned freely, then held to the promises its character keeps. */
+
 function sheetOf(p, seat, tier = "normal") {
   return remember(stamp(p, seat, tier, "sheet"), () => {
     const mind = { victim: tier === "easy" ? NONE : victimOf(p, seat), ...(tier === "easy" ? {} : belief(p, seat)) }, free = plan(p, seat, tier, mind);
@@ -4324,12 +4324,12 @@ function sheetOf(p, seat, tier = "normal") {
   });
 }
 
-/** What a bot says in the talk: pacts of no strikes with the seats it is not pressing, and help asked for its attack. */
+
 function talkOf(p, seat, tier = "normal") {
   if (tier === "easy") return [];
   return remember(stamp(p, seat, tier, "talk"), () => {
     const b = boardOf(p), v = victimOf(p, seat), free = plan(p, seat, tier, { victim: v }), out = [];
-    if (p.press === "public") { // public only: a pledge to everyone to hold a province it means to hold anyway
+    if (p.press === "public") {
       const quiet = mineOf(p, seat).filter((i) => !free.some((o) => o.at === i && o.kind === "move")).sort((x, y) => p.str[y] - p.str[x] || x - y)[0];
       return quiet === undefined ? [] : [{ do: "promise", form: "stand", to: -1, at: quiet }];
     }
@@ -4341,7 +4341,7 @@ function talkOf(p, seat, tier = "normal") {
       out.push({ do: "promise", form: "no-strike", to: o }, { do: "ask", form: "no-strike", to: o });
       if (aim !== undefined && out.length < WORDS && b.near[aim].some((j) => p.owner[j] === o) && !out.some((w) => w.form === "back-move")) out.push({ do: "ask", form: "back-move", to: o, at: aim });
     }
-    // the herald pledges in public to hold a province it means to hold anyway
+
     if (characterOf(p, seat).id === "herald" && out.length < WORDS) {
       const quiet = mine.filter((i) => !free.some((o) => o.at === i && o.kind === "move")).sort((x, y) => p.str[y] - p.str[x] || x - y)[0];
       if (quiet !== undefined) out.push({ do: "promise", form: "stand", to: -1, at: quiet });
@@ -4350,7 +4350,7 @@ function talkOf(p, seat, tier = "normal") {
   });
 }
 
-/** Does a bot accept the bargain `from` offers it? Never from the rival it presses: it would only tie its own hands. */
+
 function accepts(p, seat, from, tier = "normal") {
   if (tier === "easy" || !bargains(p, seat, from)) return false;
   const { give, ask } = offerOf(p, from, seat);
@@ -4359,7 +4359,7 @@ function accepts(p, seat, from, tier = "normal") {
   return gain >= cost;
 }
 
-/** The next move: in the talk, its next word; then its answers; then the next planned order not yet written, else seal. */
+
 function choose(p, dice, tier = "normal") {
   const seat = p.seat;
   if (p.stage === "talk") {
@@ -4369,7 +4369,7 @@ function choose(p, dice, tier = "normal") {
   if (p.stage === "answer") { const from = pending(p, seat)[0]; return { do: "answer", from, yes: accepts(p, seat, from, tier) }; }
   const done = new Set(p.orders[seat].map((o) => o.at));
   if (p.stage === "retreat") { const d = retreatsFor(p, seat).find((x) => !done.has(x.at)); return d ? retreatOf(p, seat, d) : { do: "done" }; }
-  if (p.stage === "adjust") { // build in every free home centre while owed; disbands are left to the rule, farthest from home first
+  if (p.stage === "adjust") {
     const at = p.need[seat] > p.orders[seat].length ? freeHomes(p, seat).find((i) => !done.has(i)) : undefined;
     return at !== undefined ? { do: "order", at, kind: "build" } : { do: "done" };
   }
@@ -4385,40 +4385,40 @@ $x.TIERS = TIERS; $x.characterOf = characterOf; $x.record = record; $x.threats =
 return $x; })({});
 $m[21] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of margins rules version 3 from b44b069 (src/games/margins/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for Margins of Trust. A bot plans from the open board, the talk and the ledger alone. It never reads anyone's
-// sheet, its own excepted, so sealed sheets cannot sway it; the same board and talk always give the same choices.
-//   easy: says nothing, accepts no bargain, takes empty land and pokes at the weakest neighbour, keeping nothing back.
-//   normal: picks one rival to press (whoever leads it in ports, else the weakest front), offers the others a pact of
-//           no strikes and asks them to back its attack; keeps back half of what could strike each province, masses
-//           on the rival it presses, supports its own attacks and holds.
-//   hard: the same, keeping back all of it, counting the defender's supports, and crossing the sea with a transport.
-// Every bot seat has a character (forms.js CAST), drawn at the start and shown to all. The character decides, when a
-// promise stands in the bot's way, whether it keeps it or breaks it, exactly as its public line says; and which
-// bargains it offers and accepts. Promises made to a bot count as far as it trusts the seat that made them: a seat
-// trusted not to strike is not guarded against, and a support promised to a bot's attack is counted.
+
+
+
+
+
+
+
+
+
+
+
+
 const { chance, seedState } = $m[15];
 const { CAST } = $m[7];
 const { NONE, WORDS, alive, boardOf, bySea, mineOf, offerOf, pending, portsOf, strengthOf } = $m[12];
 
 const TIERS = ["easy", "normal", "hard"];
-const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 }; // halves of the threat kept back at home
+const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 };
 
-/** The character of the bot at a seat. */
+
 const characterOf = (p, seat) => CAST[p.cast[seat]];
 
-/** What seat `to` has seen of `by`'s word: promises `by` made to it, or to everyone, marked kept and broken. */
+
 function record(p, by, to) {
   let kept = 0, broken = 0;
   for (const e of p.ledger) if (e.by === by && (e.to === to || e.to < 0)) { if (e.mark === "kept") kept++; else if (e.mark === "broken") broken++; }
   return { kept, broken };
 }
-/** Does `seat` count on `other`'s promises? Yes, until `other` has broken more than a third of those it made to it. */
+
 const trusts = (p, seat, other) => { const r = record(p, other, seat); return 2 * r.broken <= r.kept; };
-/** Does `s` lead `than` in ports, with the most of anyone? */
+
 const leads = (p, s, than) => { const top = Math.max(...Array.from({ length: p.seats }, (_, k) => (alive(p, k) ? portsOf(p, k) : 0))); return portsOf(p, s) === top && top > portsOf(p, than); };
 
-/** Will this character keep a promise that stands in its way? Its public line, as a rule. */
+
 function keeps(p, seat, f, dice) {
   const who = characterOf(p, seat).id, r = f.to >= 0 ? record(p, f.to, seat) : { kept: 0, broken: 0 };
   if (who === "steward") return true;
@@ -4426,9 +4426,9 @@ function keeps(p, seat, f, dice) {
   if (who === "elder") return r.broken < 2;
   if (who === "climber") return f.to < 0 || !leads(p, f.to, seat);
   if (who === "gambler") return dice.below(2) === 1;
-  return f.to < 0; // the herald
+  return f.to < 0;
 }
-/** Will this character bargain with `other` at all? Not with a seat its line says it breaks its word to. */
+
 function bargains(p, seat, other) {
   const who = characterOf(p, seat).id, r = record(p, other, seat);
   if (who === "merchant") return r.broken === 0;
@@ -4437,7 +4437,7 @@ function bargains(p, seat, other) {
   return true;
 }
 
-/** For each province, the most one rival seat could bring against it by land next season. Seats in `allies` are not counted. */
+
 function threats(p, seat, allies = new Set(), safe = new Map()) {
   const b = boardOf(p), out = Array(b.n).fill(0);
   for (let t = 0; t < b.n; t++) {
@@ -4448,13 +4448,13 @@ function threats(p, seat, allies = new Set(), safe = new Map()) {
   return out;
 }
 
-/** The seats that lead in ports, ahead of this one: every seat tied at the top, so no number is singled out. */
+
 function leaders(p, seat) {
   const ports = Array.from({ length: p.seats }, (_, s) => (s !== seat && alive(p, s) ? portsOf(p, s) : -1)), most = Math.max(...ports);
   return most > portsOf(p, seat) ? ports.flatMap((v, s) => (v === most ? [s] : [])) : [];
 }
 
-/** Steps from each province to the nearest one worth pressing: the pressed rival's, else any not held by this seat or a trusted ally. */
+
 function toFront(p, seat, allies = new Set(), victim = NONE) {
   const b = boardOf(p), d = Array(b.n).fill(-1), list = [], open = (o) => o !== seat && !allies.has(o);
   const aim = victim >= 0 && p.owner.includes(victim) ? (o) => o === victim || o === NONE : open;
@@ -4466,10 +4466,10 @@ function toFront(p, seat, allies = new Set(), victim = NONE) {
 
 const diceFor = (p, seat, what) => chance(seedState(`margins-bot/${what}/${p.key}/${p.seats}/${p.year}/${p.half}/${seat}/${p.owner.join()}/${p.str.join()}`));
 
-/**
- * The rival to press this season: whoever leads this seat in ports, else the one whose front against it is weakest,
- * a seat that broke its word to it first. From the board and the ledger only, so talk and orders agree on it.
- */
+
+
+
+
 function victimOf(p, seat) {
   const b = boardOf(p), mine = mineOf(p, seat), lead = leaders(p, seat), dice = diceFor(p, seat, "victim");
   const near = [...new Set(mine.flatMap((i) => b.near[i]).map((j) => p.owner[j]).filter((o) => o >= 0 && o !== seat))];
@@ -4479,22 +4479,22 @@ function victimOf(p, seat) {
   return near.map((v) => [v, score(v)]).sort((x, y) => y[1] - x[1])[0][0];
 }
 
-/**
- * A whole sheet: a list of orders, holds left out (an unordered province holds). mind: what the bot believes and what
- * it has promised. { victim, allies: seats trusted not to strike, safe: province -> seats trusted to keep out, help:
- * province -> supports promised to its move there, avoid: provinces it will not enter, stay: provinces it will not move
- * out of, backs: [{ to, seat }] supports it gives, carries: [{ a, b }] crossings it carries }.
- */
+
+
+
+
+
+
 function plan(p, seat, tier = "normal", mind = {}) {
   const b = boardOf(p), threat = threats(p, seat, mind.allies, mind.safe), lead = leaders(p, seat), care = CARE[tier] ?? 1;
   const dice = chance(seedState(`margins-bot/${p.key}/${p.seats}/${p.year}/${p.half}/${seat}/${tier}/${p.owner.join()}/${p.str.join()}`));
   const avoid = mind.avoid || new Set(), stay = mind.stay || new Set(), victim = mind.victim ?? NONE, easy = tier === "easy";
   const spare = (i) => (stay.has(i) ? 0 : Math.max(0, p.str[i] - 1 - Math.floor((threat[i] * care) / 2)));
   const used = new Set(), sheet = [];
-  // every list is walked in a random order of the game's own, never by number: numbers run round the sea from seat 0,
-  // so walking by number would treat seat 0's march differently from the others
+
+
   const rank = dice.shuffle(b.names.map((_, i) => i)), tie = (x, y) => rank.indexOf(x) - rank.indexOf(y), mine = mineOf(p, seat).sort(tie);
-  // promises kept come first: a support or a transport from the province with least else to do
+
   for (const k of mind.backs || []) {
     const from = mine.filter((i) => !used.has(i) && b.near[i].includes(k.to)).sort((x, y) => spare(x) - spare(y) || tie(x, y))[0];
     if (from !== undefined) { used.add(from); sheet.push({ at: from, kind: "support", to: k.to, seat: k.seat }); }
@@ -4504,9 +4504,9 @@ function plan(p, seat, tier = "normal", mind = {}) {
     if (from !== undefined) { used.add(from); sheet.push({ at: from, kind: "transport", a: k.a, b: k.b }); }
   }
   const worth = (t) => (b.port[t] ? 30 : 10) + (lead.includes(p.owner[t]) ? 12 : 0) + (p.owner[t] === victim && victim >= 0 ? 18 : 0) + (p.owner[t] === NONE ? 6 : 0) + dice.below(easy ? 24 : 12);
-  // what a defender could add: its own neighbours of the target, each a support (the hard bot counts them all)
+
   const guard = (t) => { const d = p.owner[t]; if (d < 0 || easy) return 0; const k = b.near[t].filter((j) => p.owner[j] === d).length; return tier === "hard" ? k : Math.min(1, k); };
-  // attacks: the best targets first, from every neighbour with strength to spare, backed by the others beside it
+
   const targets = [...new Set(mine.flatMap((i) => b.near[i]).filter((t) => p.owner[t] !== seat && !avoid.has(t)))].sort(tie);
   const ranked = targets.map((t) => ({ t, need: (p.owner[t] === NONE ? 0 : p.str[t] + guard(t)) + 1, v: worth(t) })).sort((x, y) => y.v * x.need - x.v * y.need || tie(x.t, y.t));
   for (const { t, need } of ranked) {
@@ -4517,11 +4517,11 @@ function plan(p, seat, tier = "normal", mind = {}) {
     for (const i of easy ? from.slice(0, 1) : from) { if (n + help >= need + (easy ? 0 : 1)) break; goers.push(i); n += spare(i); }
     const backers = easy ? [] : near.filter((i) => !goers.includes(i)), backing = Math.min(backers.length, Math.max(0, need - n - help));
     if (n + help + backing < need) continue;
-    let left = need + (easy ? 0 : 1) - help - backing; // what to send: enough, and one more
+    let left = need + (easy ? 0 : 1) - help - backing;
     for (const i of goers) { const k = Math.max(1, Math.min(spare(i), left)); left -= k; used.add(i); sheet.push({ at: i, kind: "move", to: t, n: k }); }
     for (const h of backers.slice(0, backing)) { used.add(h); sheet.push({ at: h, kind: "support", to: t, seat }); }
   }
-  // the hard bot crosses the sea: a port with strength to spare, a weak port across the water, and its own transport
+
   if (tier === "hard") {
     const ports = mine.filter((i) => b.port[i] && !used.has(i));
     for (const go of ports) {
@@ -4533,7 +4533,7 @@ function plan(p, seat, tier = "normal", mind = {}) {
       sheet.push({ at: go, kind: "move", to: aim, n: spare(go) }, { at: carrier, kind: "transport", a: Math.min(go, aim), b: Math.max(go, aim) });
     }
   }
-  // what is left: back up a neighbour in danger, or send strength from safe land towards the front, the pressed rival's first
+
   const front = toFront(p, seat, mind.allies, victim), facing = (i) => (b.near[i].some((j) => p.owner[j] === victim) ? 0 : 1);
   for (const i of mine) {
     if (used.has(i)) continue;
@@ -4548,17 +4548,17 @@ function plan(p, seat, tier = "normal", mind = {}) {
   return sheet.sort((x, y) => x.at - y.at);
 }
 
-/** Does a sheet already keep a promise? For a support or a transport: is there a province with nothing to do that could give it. */
+
 function fits(p, seat, f, sheet) {
   const b = boardOf(p), moves = sheet.filter((o) => o.kind === "move"), idle = mineOf(p, seat).filter((i) => !sheet.some((o) => o.at === i));
   if (f.form === "keep-out") return !moves.some((o) => o.to === f.at);
   if (f.form === "no-strike") return !moves.some((o) => p.owner[o.to] >= 0 && p.owner[o.to] !== seat && (f.to < 0 || p.owner[o.to] === f.to));
   if (f.form === "stand") return !moves.some((o) => o.at === f.at);
   if (f.form === "carry") return idle.some((i) => b.port[i]);
-  return idle.some((i) => b.near[i].includes(f.at)); // back-move, back-hold
+  return idle.some((i) => b.near[i].includes(f.at));
 }
 
-/** What this seat believes from the promises made to it this season, as far as it trusts each seat. */
+
 function belief(p, seat) {
   const allies = new Set(), safe = new Map(), help = new Map();
   for (const f of p.pledges) {
@@ -4574,7 +4574,7 @@ const memo = new Map();
 const remember = (k, make) => { if (!memo.has(k)) { if (memo.size > 200) memo.clear(); memo.set(k, make()); } return memo.get(k); };
 const stamp = (p, seat, tier, what) => `${what}|${p.key}|${p.seats}|${p.round}|${seat}|${tier}|${p.owner.join()}|${p.str.join()}|${JSON.stringify(p.pledges)}|${p.ledger.length}`;
 
-/** The sheet this seat writes: planned freely, then held to the promises its character keeps. */
+
 function sheetOf(p, seat, tier = "normal") {
   return remember(stamp(p, seat, tier, "sheet"), () => {
     const mind = { victim: tier === "easy" ? NONE : victimOf(p, seat), ...(tier === "easy" ? {} : belief(p, seat)) }, free = plan(p, seat, tier, mind);
@@ -4592,7 +4592,7 @@ function sheetOf(p, seat, tier = "normal") {
   });
 }
 
-/** What a bot says in the talk: pacts of no strikes with the seats it is not pressing, and help asked for its attack. */
+
 function talkOf(p, seat, tier = "normal") {
   if (tier === "easy") return [];
   return remember(stamp(p, seat, tier, "talk"), () => {
@@ -4605,7 +4605,7 @@ function talkOf(p, seat, tier = "normal") {
       out.push({ do: "promise", form: "no-strike", to: o }, { do: "ask", form: "no-strike", to: o });
       if (aim !== undefined && out.length < WORDS && b.near[aim].some((j) => p.owner[j] === o) && !out.some((w) => w.form === "back-move")) out.push({ do: "ask", form: "back-move", to: o, at: aim });
     }
-    // the herald pledges in public to hold a province it means to hold anyway
+
     if (characterOf(p, seat).id === "herald" && out.length < WORDS) {
       const quiet = mine.filter((i) => !free.some((o) => o.at === i && o.kind === "move")).sort((x, y) => p.str[y] - p.str[x] || x - y)[0];
       if (quiet !== undefined) out.push({ do: "promise", form: "stand", to: -1, at: quiet });
@@ -4614,7 +4614,7 @@ function talkOf(p, seat, tier = "normal") {
   });
 }
 
-/** Does a bot accept the bargain `from` offers it? Never from the rival it presses: it would only tie its own hands. */
+
 function accepts(p, seat, from, tier = "normal") {
   if (tier === "easy" || !bargains(p, seat, from)) return false;
   const { give, ask } = offerOf(p, from, seat);
@@ -4623,7 +4623,7 @@ function accepts(p, seat, from, tier = "normal") {
   return gain >= cost;
 }
 
-/** The next move: in the talk, its next word; then its answers; then the next planned order not yet written, else seal. */
+
 function choose(p, dice, tier = "normal") {
   const seat = p.seat;
   if (p.stage === "talk") {
@@ -4644,40 +4644,40 @@ $x.TIERS = TIERS; $x.characterOf = characterOf; $x.record = record; $x.threats =
 return $x; })({});
 $m[22] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of margins rules version 2 from v0.10.13 (src/games/margins/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for Margins of Trust. A bot plans from the open board, the talk and the ledger alone. It never reads anyone's
-// sheet, its own excepted, so sealed sheets cannot sway it; the same board and talk always give the same choices.
-//   easy: says nothing, accepts no bargain, takes empty land and pokes at the weakest neighbour, keeping nothing back.
-//   normal: picks one rival to press (whoever leads it in ports, else the weakest front), offers the others a pact of
-//           no strikes and asks them to back its attack; keeps back half of what could strike each province, masses
-//           on the rival it presses, supports its own attacks and holds.
-//   hard: the same, keeping back all of it, counting the defender's supports, and crossing the sea with a transport.
-// Every bot seat has a character (forms.js CAST), drawn at the start and shown to all. The character decides, when a
-// promise stands in the bot's way, whether it keeps it or breaks it, exactly as its public line says; and which
-// bargains it offers and accepts. Promises made to a bot count as far as it trusts the seat that made them: a seat
-// trusted not to strike is not guarded against, and a support promised to a bot's attack is counted.
+
+
+
+
+
+
+
+
+
+
+
+
 const { chance, seedState } = $m[15];
 const { CAST } = $m[7];
 const { NONE, WORDS, alive, boardOf, bySea, mineOf, offerOf, pending, portsOf, strengthOf } = $m[13];
 
 const TIERS = ["easy", "normal", "hard"];
-const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 }; // halves of the threat kept back at home
+const CARE = { easy: 0, normal: 1, hard: 2, gentle: 0 };
 
-/** The character of the bot at a seat. */
+
 const characterOf = (p, seat) => CAST[p.cast[seat]];
 
-/** What seat `to` has seen of `by`'s word: promises `by` made to it, or to everyone, marked kept and broken. */
+
 function record(p, by, to) {
   let kept = 0, broken = 0;
   for (const e of p.ledger) if (e.by === by && (e.to === to || e.to < 0)) { if (e.mark === "kept") kept++; else if (e.mark === "broken") broken++; }
   return { kept, broken };
 }
-/** Does `seat` count on `other`'s promises? Yes, until `other` has broken more than a third of those it made to it. */
+
 const trusts = (p, seat, other) => { const r = record(p, other, seat); return 2 * r.broken <= r.kept; };
-/** Does `s` lead `than` in ports, with the most of anyone? */
+
 const leads = (p, s, than) => { const top = Math.max(...Array.from({ length: p.seats }, (_, k) => (alive(p, k) ? portsOf(p, k) : 0))); return portsOf(p, s) === top && top > portsOf(p, than); };
 
-/** Will this character keep a promise that stands in its way? Its public line, as a rule. */
+
 function keeps(p, seat, f, dice) {
   const who = characterOf(p, seat).id, r = f.to >= 0 ? record(p, f.to, seat) : { kept: 0, broken: 0 };
   if (who === "steward") return true;
@@ -4685,9 +4685,9 @@ function keeps(p, seat, f, dice) {
   if (who === "elder") return r.broken < 2;
   if (who === "climber") return f.to < 0 || !leads(p, f.to, seat);
   if (who === "gambler") return dice.below(2) === 1;
-  return f.to < 0; // the herald
+  return f.to < 0;
 }
-/** Will this character bargain with `other` at all? Not with a seat its line says it breaks its word to. */
+
 function bargains(p, seat, other) {
   const who = characterOf(p, seat).id, r = record(p, other, seat);
   if (who === "merchant") return r.broken === 0;
@@ -4696,7 +4696,7 @@ function bargains(p, seat, other) {
   return true;
 }
 
-/** For each province, the most one rival seat could bring against it by land next season. Seats in `allies` are not counted. */
+
 function threats(p, seat, allies = new Set(), safe = new Map()) {
   const b = boardOf(p), out = Array(b.n).fill(0);
   for (let t = 0; t < b.n; t++) {
@@ -4707,13 +4707,13 @@ function threats(p, seat, allies = new Set(), safe = new Map()) {
   return out;
 }
 
-/** The seats that lead in ports, ahead of this one: every seat tied at the top, so no number is singled out. */
+
 function leaders(p, seat) {
   const ports = Array.from({ length: p.seats }, (_, s) => (s !== seat && alive(p, s) ? portsOf(p, s) : -1)), most = Math.max(...ports);
   return most > portsOf(p, seat) ? ports.flatMap((v, s) => (v === most ? [s] : [])) : [];
 }
 
-/** Steps from each province to the nearest one worth pressing: the pressed rival's, else any not held by this seat or a trusted ally. */
+
 function toFront(p, seat, allies = new Set(), victim = NONE) {
   const b = boardOf(p), d = Array(b.n).fill(-1), list = [], open = (o) => o !== seat && !allies.has(o);
   const aim = victim >= 0 && p.owner.includes(victim) ? (o) => o === victim || o === NONE : open;
@@ -4725,10 +4725,10 @@ function toFront(p, seat, allies = new Set(), victim = NONE) {
 
 const diceFor = (p, seat, what) => chance(seedState(`margins-bot/${what}/${p.key}/${p.seats}/${p.year}/${p.half}/${seat}/${p.owner.join()}/${p.str.join()}`));
 
-/**
- * The rival to press this season: whoever leads this seat in ports, else the one whose front against it is weakest,
- * a seat that broke its word to it first. From the board and the ledger only, so talk and orders agree on it.
- */
+
+
+
+
 function victimOf(p, seat) {
   const b = boardOf(p), mine = mineOf(p, seat), lead = leaders(p, seat), dice = diceFor(p, seat, "victim");
   const near = [...new Set(mine.flatMap((i) => b.near[i]).map((j) => p.owner[j]).filter((o) => o >= 0 && o !== seat))];
@@ -4738,22 +4738,22 @@ function victimOf(p, seat) {
   return near.map((v) => [v, score(v)]).sort((x, y) => y[1] - x[1])[0][0];
 }
 
-/**
- * A whole sheet: a list of orders, holds left out (an unordered province holds). mind: what the bot believes and what
- * it has promised. { victim, allies: seats trusted not to strike, safe: province -> seats trusted to keep out, help:
- * province -> supports promised to its move there, avoid: provinces it will not enter, stay: provinces it will not move
- * out of, backs: [{ to, seat }] supports it gives, carries: [{ a, b }] crossings it carries }.
- */
+
+
+
+
+
+
 function plan(p, seat, tier = "normal", mind = {}) {
   const b = boardOf(p), threat = threats(p, seat, mind.allies, mind.safe), lead = leaders(p, seat), care = CARE[tier] ?? 1;
   const dice = chance(seedState(`margins-bot/${p.key}/${p.seats}/${p.year}/${p.half}/${seat}/${tier}/${p.owner.join()}/${p.str.join()}`));
   const avoid = mind.avoid || new Set(), stay = mind.stay || new Set(), victim = mind.victim ?? NONE, easy = tier === "easy";
   const spare = (i) => (stay.has(i) ? 0 : Math.max(0, p.str[i] - 1 - Math.floor((threat[i] * care) / 2)));
   const used = new Set(), sheet = [];
-  // every list is walked in a random order of the game's own, never by number: numbers run round the sea from seat 0,
-  // so walking by number would treat seat 0's march differently from the others
+
+
   const rank = dice.shuffle(b.names.map((_, i) => i)), tie = (x, y) => rank.indexOf(x) - rank.indexOf(y), mine = mineOf(p, seat).sort(tie);
-  // promises kept come first: a support or a transport from the province with least else to do
+
   for (const k of mind.backs || []) {
     const from = mine.filter((i) => !used.has(i) && b.near[i].includes(k.to)).sort((x, y) => spare(x) - spare(y) || tie(x, y))[0];
     if (from !== undefined) { used.add(from); sheet.push({ at: from, kind: "support", to: k.to, seat: k.seat }); }
@@ -4763,9 +4763,9 @@ function plan(p, seat, tier = "normal", mind = {}) {
     if (from !== undefined) { used.add(from); sheet.push({ at: from, kind: "transport", a: k.a, b: k.b }); }
   }
   const worth = (t) => (b.port[t] ? 30 : 10) + (lead.includes(p.owner[t]) ? 12 : 0) + (p.owner[t] === victim && victim >= 0 ? 18 : 0) + (p.owner[t] === NONE ? 6 : 0) + dice.below(easy ? 24 : 12);
-  // what a defender could add: its own neighbours of the target, each a support (the hard bot counts them all)
+
   const guard = (t) => { const d = p.owner[t]; if (d < 0 || easy) return 0; const k = b.near[t].filter((j) => p.owner[j] === d).length; return tier === "hard" ? k : Math.min(1, k); };
-  // attacks: the best targets first, from every neighbour with strength to spare, backed by the others beside it
+
   const targets = [...new Set(mine.flatMap((i) => b.near[i]).filter((t) => p.owner[t] !== seat && !avoid.has(t)))].sort(tie);
   const ranked = targets.map((t) => ({ t, need: (p.owner[t] === NONE ? 0 : p.str[t] + guard(t)) + 1, v: worth(t) })).sort((x, y) => y.v * x.need - x.v * y.need || tie(x.t, y.t));
   for (const { t, need } of ranked) {
@@ -4776,11 +4776,11 @@ function plan(p, seat, tier = "normal", mind = {}) {
     for (const i of easy ? from.slice(0, 1) : from) { if (n + help >= need + (easy ? 0 : 1)) break; goers.push(i); n += spare(i); }
     const backers = easy ? [] : near.filter((i) => !goers.includes(i)), backing = Math.min(backers.length, Math.max(0, need - n - help));
     if (n + help + backing < need) continue;
-    let left = need + (easy ? 0 : 1) - help - backing; // what to send: enough, and one more
+    let left = need + (easy ? 0 : 1) - help - backing;
     for (const i of goers) { const k = Math.max(1, Math.min(spare(i), left)); left -= k; used.add(i); sheet.push({ at: i, kind: "move", to: t, n: k }); }
     for (const h of backers.slice(0, backing)) { used.add(h); sheet.push({ at: h, kind: "support", to: t, seat }); }
   }
-  // the hard bot crosses the sea: a port with strength to spare, a weak port across the water, and its own transport
+
   if (tier === "hard") {
     const ports = mine.filter((i) => b.port[i] && !used.has(i));
     for (const go of ports) {
@@ -4792,7 +4792,7 @@ function plan(p, seat, tier = "normal", mind = {}) {
       sheet.push({ at: go, kind: "move", to: aim, n: spare(go) }, { at: carrier, kind: "transport", a: Math.min(go, aim), b: Math.max(go, aim) });
     }
   }
-  // what is left: back up a neighbour in danger, or send strength from safe land towards the front, the pressed rival's first
+
   const front = toFront(p, seat, mind.allies, victim), facing = (i) => (b.near[i].some((j) => p.owner[j] === victim) ? 0 : 1);
   for (const i of mine) {
     if (used.has(i)) continue;
@@ -4807,17 +4807,17 @@ function plan(p, seat, tier = "normal", mind = {}) {
   return sheet.sort((x, y) => x.at - y.at);
 }
 
-/** Does a sheet already keep a promise? For a support or a transport: is there a province with nothing to do that could give it. */
+
 function fits(p, seat, f, sheet) {
   const b = boardOf(p), moves = sheet.filter((o) => o.kind === "move"), idle = mineOf(p, seat).filter((i) => !sheet.some((o) => o.at === i));
   if (f.form === "keep-out") return !moves.some((o) => o.to === f.at);
   if (f.form === "no-strike") return !moves.some((o) => p.owner[o.to] >= 0 && p.owner[o.to] !== seat && (f.to < 0 || p.owner[o.to] === f.to));
   if (f.form === "stand") return !moves.some((o) => o.at === f.at);
   if (f.form === "carry") return idle.some((i) => b.port[i]);
-  return idle.some((i) => b.near[i].includes(f.at)); // back-move, back-hold
+  return idle.some((i) => b.near[i].includes(f.at));
 }
 
-/** What this seat believes from the promises made to it this season, as far as it trusts each seat. */
+
 function belief(p, seat) {
   const allies = new Set(), safe = new Map(), help = new Map();
   for (const f of p.pledges) {
@@ -4833,7 +4833,7 @@ const memo = new Map();
 const remember = (k, make) => { if (!memo.has(k)) { if (memo.size > 200) memo.clear(); memo.set(k, make()); } return memo.get(k); };
 const stamp = (p, seat, tier, what) => `${what}|${p.key}|${p.seats}|${p.round}|${seat}|${tier}|${p.owner.join()}|${p.str.join()}|${JSON.stringify(p.pledges)}|${p.ledger.length}`;
 
-/** The sheet this seat writes: planned freely, then held to the promises its character keeps. */
+
 function sheetOf(p, seat, tier = "normal") {
   return remember(stamp(p, seat, tier, "sheet"), () => {
     const mind = { victim: tier === "easy" ? NONE : victimOf(p, seat), ...(tier === "easy" ? {} : belief(p, seat)) }, free = plan(p, seat, tier, mind);
@@ -4851,7 +4851,7 @@ function sheetOf(p, seat, tier = "normal") {
   });
 }
 
-/** What a bot says in the talk: pacts of no strikes with the seats it is not pressing, and help asked for its attack. */
+
 function talkOf(p, seat, tier = "normal") {
   if (tier === "easy") return [];
   return remember(stamp(p, seat, tier, "talk"), () => {
@@ -4864,7 +4864,7 @@ function talkOf(p, seat, tier = "normal") {
       out.push({ do: "promise", form: "no-strike", to: o }, { do: "ask", form: "no-strike", to: o });
       if (aim !== undefined && out.length < WORDS && b.near[aim].some((j) => p.owner[j] === o) && !out.some((w) => w.form === "back-move")) out.push({ do: "ask", form: "back-move", to: o, at: aim });
     }
-    // the herald pledges in public to hold a province it means to hold anyway
+
     if (characterOf(p, seat).id === "herald" && out.length < WORDS) {
       const quiet = mine.filter((i) => !free.some((o) => o.at === i && o.kind === "move")).sort((x, y) => p.str[y] - p.str[x] || x - y)[0];
       if (quiet !== undefined) out.push({ do: "promise", form: "stand", to: -1, at: quiet });
@@ -4873,7 +4873,7 @@ function talkOf(p, seat, tier = "normal") {
   });
 }
 
-/** Does a bot accept the bargain `from` offers it? Not from the rival it presses, unless its character breaks its word when it pays. */
+
 function accepts(p, seat, from, tier = "normal") {
   if (tier === "easy" || !bargains(p, seat, from)) return false;
   const who = characterOf(p, seat).id, { give, ask } = offerOf(p, from, seat);
@@ -4882,7 +4882,7 @@ function accepts(p, seat, from, tier = "normal") {
   return gain >= cost;
 }
 
-/** The next move: in the talk, its next word; then its answers; then the next planned order not yet written, else seal. */
+
 function choose(p, dice, tier = "normal") {
   const seat = p.seat;
   if (p.stage === "talk") {
@@ -9301,7 +9301,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "6a708c14";
+const BUILD = "74856031";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;

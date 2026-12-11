@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Jbhbzx4psFwEu4sCJh39vQDOqs94lafNGGcSxtLX32M='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kLzU4Hzv6KzSxpdtpixaRNV+Vk4g2+v8+wM3hlkwwSs='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Arpeggio Ascent (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -997,52 +997,52 @@ $x.hexBoard = hexBoard; $x.joined = joined;
 return $x; })({});
 $m[6] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of stacking rules version 5 from ea56374 (src/games/stacking/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Arpeggio Ascent (an early version; its name is not chosen yet). Two players on a hex board.
-// Stones climb onto stones up to three high. Only the top stone of a stack acts, and each tier above the first adds 1 to
-// a Courier's slide and a Slinger's range. A turn is one of: move or climb, strike (the struck stone goes to your pouch
-// as yours), topple (knock a rival top stone to the cell behind), or drop a pouch stone beside one of your own.
-// You may never leave your own Lodestone open to a strike; a player with no legal move loses, so trapping the rival
-// Lodestone wins. Thirty quiet turns each, or two hundred turns each, end in a draw.
-// Traditional: 61 cells, twelve stones a side, free placement, no swap and no topple (version 5: as the family plays, each
-// side arranges its own stones and nothing is knocked down), and a count after 40 turns
-// each, as in Capo, with 1 added for the first player (version 3: between strong players the trap alone drew nearly every game). Capo: the quick set,
-// 37 cells, nine stones a side, a set opening drawn from three, and the higher count of tiers topped wins after the first
-// player's 31st turn and the second's 30th (version 4: the first player has the last move too, and adds 1; it added 2 to a
-// count after 30 turns each, and the second player won 57% of normal-bot games). A tie goes to the side holding more stones.
-// Custom: size, opening, swap, the count, drops and an extra Pebble for the second player. In Capo and Custom, after the
-// first move of play the second player may swap sides.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const { hexBoard } = $m[7];
 
 const KINDS = ["Lodestone", "Warden", "Courier", "Slinger", "Pebble"];
 const LODE = 0, WARDEN = 1, COURIER = 2, SLINGER = 3, PEBBLE = 4;
-/** How many of each kind a side has: on the large board, and in the small Capo set. */
+
 const COUNT = [1, 1, 2, 2, 6], SMALL = [1, 1, 2, 1, 4];
 const RADIUS = 4, TALLEST = 3, LODE_TOP = 2;
-/** Plies with no strike and no topple before a draw, and the longest game in plies. */
+
 const QUIET = 60, LONGEST = 400;
-/** At the count, the first player adds this to their tiers topped: 1 on the large board, where the second player has the
- *  last move, and 1 on the small. A tie goes to the side holding more stones. */
+
+
 const FIRST = { 4: 1, 3: 1 };
 const firstOf = (p) => FIRST[sizeOf(p)];
-/** Extra turns for the first player before the count: none on the large board, one on the small, so it has the last move. */
+
 const LAST = { 4: 0, 3: 1 };
 const lastOf = (p) => LAST[sizeOf(p)];
-/** The turns each side has before the count, first player and second. */
+
 const turnsOf = (p) => [p.rule.limit + lastOf(p), p.rule.limit];
-/** In free placement a side places at least this many stones before it may stop; the rest wait in its pouch. */
+
 const PLACE_LEAST = 8;
-/** The six ways out of a cell, in turn round it: east, north-east, north-west, west, south-west, south-east. Opposite: +3. */
+
 const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-/** The two forward ways for each side: south moves up the board, north down it. */
+
 const FORWARD = { south: [1, 2], north: [4, 5] };
-/** The set openings, for the south side as [kind, q, r]; the north side is the same turned half round. */
+
 const LAYOUTS = [
   { name: "The wall", stones: [[LODE, -2, 4], [WARDEN, -1, 3], [COURIER, -4, 3], [COURIER, 1, 3], [SLINGER, -3, 3], [SLINGER, 0, 3], ...[-4, -3, -2, 0, 1, 2].map((q) => [PEBBLE, q, 2])] },
   { name: "The fan", stones: [[LODE, -2, 4], [WARDEN, -2, 3], [COURIER, -3, 4], [COURIER, -1, 4], [SLINGER, -4, 3], [SLINGER, 1, 3], ...[-4, -3, -2, 0, 1, 2].map((q) => [PEBBLE, q, 2])] },
   { name: "The vanguard", stones: [[LODE, -2, 3], [WARDEN, -1, 2], [COURIER, -4, 4], [COURIER, 0, 4], [SLINGER, -3, 3], [SLINGER, 0, 3], ...[-4, -3, -2, 0, 1, 2].map((q) => [PEBBLE, q, 2])] },
 ];
-/** The small board's set openings (Capo): nine stones in the three home rows. */
+
 const LAYOUTS_SMALL = [
   { name: "The wall", stones: [[LODE, -2, 3], [WARDEN, -1, 2], [COURIER, -3, 3], [COURIER, 0, 3], [SLINGER, -2, 2], ...[-2, -1, 0, 1].map((q) => [PEBBLE, q, 1])] },
   { name: "The fan", stones: [[LODE, -1, 3], [WARDEN, -2, 3], [COURIER, -3, 2], [COURIER, 1, 2], [SLINGER, -1, 2], ...[-3, -1, 0, 2].map((q) => [PEBBLE, q, 1])] },
@@ -1052,11 +1052,11 @@ const LAYOUTS_SMALL = [
 const stoneOf = (seat, kind) => seat * 5 + kind;
 const ownerOf = (st) => (st >= 5 ? 1 : 0);
 const kindOf = (st) => st % 5;
-/** A position's board radius: 4 (61 cells) or 3 (37). */
+
 const sizeOf = (p) => p?.size || RADIUS;
 const boardOf = (size = RADIUS) => hexBoard(size);
 const ways = new Map(), places = new Map();
-/** For each cell, the cell one step each way, or -1 off the board. */
+
 function stepsOf(size = RADIUS) {
   if (ways.has(size)) return ways.get(size);
   const b = boardOf(size), at = new Map(b.cells.map(([q, r], i) => [`${q},${r}`, i]));
@@ -1069,39 +1069,39 @@ function cellAt(q, r, size = RADIUS) {
   if (!places.has(size)) places.set(size, new Map(boardOf(size).cells.map(([a, b], i) => [`${a},${b}`, i])));
   return places.get(size).get(`${q},${r}`) ?? -1;
 }
-/** A cell's name: its row as a letter from the top (A to I, or A to G), then its place in the row from the left. */
+
 function nameOf(p, i) {
   const size = sizeOf(p), [q, r] = boardOf(size).cells[i];
   return String.fromCharCode(65 + r + size) + (q + size + 1 + Math.min(0, r));
 }
 const sideOf = (p, s) => (s === p.south ? "south" : "north");
-/** A seat's home rows: its three nearest rows. */
+
 const homeOf = (p, s, i) => { const r = rowOf(i, sizeOf(p)); return sideOf(p, s) === "south" ? r >= sizeOf(p) - 2 : r <= 2 - sizeOf(p); };
 const topOf = (p, i) => { const c = p.cells[i]; return c.length ? c[c.length - 1] : -1; };
-/** Where a seat's Lodestone stands, or -1 (it never leaves the board once placed). */
+
 const lodeOf = (p, s) => p.cells.findIndex((c) => c.length && c[c.length - 1] === stoneOf(s, LODE));
-/** A Courier's slide or a Slinger's range from a tier: 2 at the first tier, one more for each tier above it. */
+
 const reachOf = (tier) => tier + 1;
 
-/** A stone of `kind` at `tier` lands on cell j: may it move or climb there? */
+
 function canLand(p, j, tier, kind) {
   const h = p.cells[j].length;
   if (h === 0) return true;
   const k = kindOf(p.cells[j][h - 1]);
-  if (k === LODE || k === WARDEN) return false; // nothing stands on a Lodestone; nothing climbs a Warden
-  if (kind === WARDEN) return false; // a Warden never climbs
-  return h + 1 <= TALLEST && h <= tier && (kind !== LODE || h + 1 <= LODE_TOP); // one tier at a time
+  if (k === LODE || k === WARDEN) return false;
+  if (kind === WARDEN) return false;
+  return h + 1 <= TALLEST && h <= tier && (kind !== LODE || h + 1 <= LODE_TOP);
 }
-/** May a stone of `kind` at `tier` strike the top stone of cell j by stepping onto it? */
+
 function canStrike(p, j, tier, kind, seat) {
   const h = p.cells[j].length;
-  if (!h || ownerOf(p.cells[j][h - 1]) === seat || h > tier + 1) return false; // no more than one tier above itself
+  if (!h || ownerOf(p.cells[j][h - 1]) === seat || h > tier + 1) return false;
   if (kind === LODE) return h <= LODE_TOP;
   if (kind === WARDEN) return h === 1;
   return true;
 }
 
-/** Placements in free placement: the Lodestone first, then any stone in hand on an empty home cell; a stop once enough are down. */
+
 function placements(p, seat) {
   const out = [], hand = p.hand[seat], down = p.placed[seat];
   for (let j = 0; j < p.cells.length; j++) {
@@ -1112,10 +1112,10 @@ function placements(p, seat) {
 }
 const handLeft = (p, s) => p.hand[s].reduce((a, b) => a + b, 0);
 
-/**
- * Every move a seat could make, before the rule that its own Lodestone may not be left open to a strike.
- * With `strikes` only the strikes: what the seat threatens.
- */
+
+
+
+
 function rawMoves(p, seat, strikes = false) {
   if (p.phase === "place") return strikes ? [] : placements(p, seat);
   const out = [], step = stepsOf(sizeOf(p)), n = p.cells.length;
@@ -1134,15 +1134,15 @@ function rawMoves(p, seat, strikes = false) {
           j = step[j][d];
           if (j < 0) break;
           if (kind === COURIER) { at(j); if (p.cells[j].length) break; continue; }
-          if (k === 0 && !strikes && canLand(p, j, tier, kind)) out.push({ do: "move", from: i, to: j }); // a Slinger steps one
-          if (p.cells[j].length) { if (canStrike(p, j, tier, kind, seat)) out.push({ do: "sling", from: i, to: j }); break; } // and slings at the first stone in a line
+          if (k === 0 && !strikes && canLand(p, j, tier, kind)) out.push({ do: "move", from: i, to: j });
+          if (p.cells[j].length) { if (canStrike(p, j, tier, kind, seat)) out.push({ do: "sling", from: i, to: j }); break; }
         }
       }
     } else {
       for (const d of kind === PEBBLE ? FORWARD[sideOf(p, seat)] : [0, 1, 2, 3, 4, 5]) { const j = step[i][d]; if (j >= 0) at(j); }
     }
     if (strikes || p.rule.topple === false) continue;
-    // topple: beside a rival stack no taller than this stone, knock its top stone to the cell behind
+
     for (let d = 0; d < 6; d++) {
       const j = step[i][d];
       if (j < 0) continue;
@@ -1153,7 +1153,7 @@ function rawMoves(p, seat, strikes = false) {
     }
   }
   if (strikes) return out;
-  // drops: a pouch stone onto an empty cell beside one of your own stacks, never beside the rival Lodestone
+
   const pouch = p.pouch[seat];
   if (p.rule.drops !== false && pouch.some((v) => v > 0)) {
     const rival = lodeOf(p, 1 - seat);
@@ -1165,17 +1165,17 @@ function rawMoves(p, seat, strikes = false) {
   if (p.ply === (p.began || 0) + 1 && p.rule.swap && !p.swapped) out.push({ do: "swap" });
   return out;
 }
-/** Is a seat's Lodestone open to a strike by the other seat? */
+
 function threatened(p, seat) {
   const at = lodeOf(p, seat);
   return at >= 0 && p.phase !== "place" && rawMoves(p, 1 - seat, true).some((m) => m.to === at);
 }
-/** Would a stone on the board strike either Lodestone? In free placement a stone may not be put down where it would. */
+
 const reaches = (p) => [0, 1].some((s) => { const at = lodeOf(p, s); return at >= 0 && rawMoves({ ...p, phase: "play" }, 1 - s, true).some((m) => m.to === at); });
 const safe = (p, seat, m) => (p.phase === "place" ? m.do === "stop" || !reaches(make(p, m).position) : (m.do !== "strike" && m.do !== "sling") || kindOf(topOf(p, m.to)) !== LODE);
-/** Has a seat any legal move? Stops at the first. */
+
 const hasMove = (p, seat = p.seat) => legalOf(p, seat, true).length > 0;
-/** The legal moves of the seat to move: those that leave its own Lodestone safe, and never a strike on a Lodestone. */
+
 function legalOf(p, seat = p.seat, first = false) {
   const out = [];
   for (const m of rawMoves(p, seat)) {
@@ -1183,12 +1183,12 @@ function legalOf(p, seat = p.seat, first = false) {
     out.push(m);
     if (first) return out;
   }
-  if (p.phase === "place" && (p.placed[seat] >= PLACE_LEAST || !out.length)) out.push({ do: "stop" }); // enough are down, or nothing more fits
+  if (p.phase === "place" && (p.placed[seat] >= PLACE_LEAST || !out.length)) out.push({ do: "stop" });
   return out;
 }
 
 const copy = (p) => ({ ...p, cells: p.cells.map((c) => [...c]), pouch: p.pouch.map((x) => [...x]), ...(p.hand ? { hand: p.hand.map((x) => [...x]), placed: [...p.placed], stopped: [...p.stopped] } : {}) });
-/** A move made, with no test of the end: for the rules below and for bots that look ahead. */
+
 function make(before, m) {
   const p = copy(before), s = p.seat, events = [];
   let loud = false;
@@ -1219,7 +1219,7 @@ function make(before, m) {
   } else if (m.do === "stop") {
     p.stopped[s] = true;
     events.push({ kind: "stop", seat: s, kept: handLeft(p, s) });
-  } else if (m.do === "swap") { // the second player takes the side that has moved; the first plays on with the other
+  } else if (m.do === "swap") {
     p.cells = p.cells.map((c) => c.map((st) => (st + 5) % 10));
     p.pouch = [p.pouch[1], p.pouch[0]];
     p.south = 1 - p.south;
@@ -1230,37 +1230,37 @@ function make(before, m) {
   p.round = ((p.ply - (p.began || 0)) >> 1) + 1;
   p.seat = 1 - s;
   if (p.phase === "place") {
-    for (const t of [0, 1]) if (!p.stopped[t] && !handLeft(p, t)) p.stopped[t] = true; // all down: done
-    if (p.stopped[0] && p.stopped[1]) { // play begins, the first player to move; what was not placed waits in the pouch
+    for (const t of [0, 1]) if (!p.stopped[t] && !handLeft(p, t)) p.stopped[t] = true;
+    if (p.stopped[0] && p.stopped[1]) {
       for (const t of [0, 1]) for (let k = 0; k < 5; k++) p.pouch[t][k] += p.hand[t][k];
       p.phase = "play"; p.seat = 0; p.began = p.ply; p.round = 1; p.quiet = 0;
       delete p.hand; delete p.placed; delete p.stopped;
       events.push({ kind: "begin" });
-    } else if (p.stopped[p.seat]) p.seat = 1 - p.seat; // the other places on alone
+    } else if (p.stopped[p.seat]) p.seat = 1 - p.seat;
   } else p.quiet = loud ? 0 : p.quiet + 1;
   p.last = m.do === "swap" || m.do === "stop" ? null : { from: m.from ?? -1, to: m.to, behind: events[0].behind ?? -1 };
   return { position: p, events };
 }
 
-/** The count at a turn limit: for each stack a seat tops, its height. */
+
 const countOf = (p, s) => p.cells.reduce((n, c) => n + (c.length && ownerOf(c[c.length - 1]) === s ? c.length : 0), 0);
 
 function finish(p, winners, why, events) {
   p.over = { winners, why };
   events.push({ kind: "end", winners, why });
 }
-/**
- * The rules a style stands for: Traditional and Capo are fixed; Custom takes every switch. Version 5: Traditional is free
- * placement with no swap and no topple, whatever the opening option says, so the options and their normal values are those
- * of version 4 and a Traditional table set up under 4 but not begun moves up.
- */
+
+
+
+
+
 function ruleOf(o) {
   if (o.style === "ours") return { size: 3, opening: "set", swap: true, limit: 30, drops: true, topple: true, extra: false };
   if (o.style === "classic") return { size: 4, opening: "free", swap: false, limit: 40, drops: true, topple: false, extra: false };
   return { size: o.size, opening: o.opening, swap: o.swap, limit: o.limit, drops: o.drops, topple: true, extra: o.extra };
 }
 const small = (rule) => rule.size === 3;
-/** A puzzle's start, an open option: { cells: [[cell, ...stones]], pouch: [[5], [5]], seat, south, turns }. */
+
 function puzzleOk(v, size = 3) {
   const n = boardOf(size).size, stone = (x) => Number.isInteger(x) && x >= 0 && x < 10, five = (a) => Array.isArray(a) && a.length === 5 && a.every((x) => Number.isInteger(x) && x >= 0 && x <= 12);
   return !!v && typeof v === "object" && Array.isArray(v.cells) && v.cells.length <= n && v.cells.every((c) => Array.isArray(c) && c.length >= 2 && c.length <= 4 && Number.isInteger(c[0]) && c[0] >= 0 && c[0] < n && c.slice(1).every(stone))
@@ -1272,16 +1272,16 @@ const stacking = {
   id: "stacking",
   version: "5",
   options: {
-    style: { values: ["classic", "ours", "custom"], normal: "classic" }, // Traditional, Capo (the quick small set), Custom
+    style: { values: ["classic", "ours", "custom"], normal: "classic" },
     seats: { values: [2], normal: 2 },
-    size: { values: [4, 3], normal: 4 }, // Custom: the board's radius, 61 or 37 cells
-    opening: { values: ["set", "free"], normal: "set" }, // Custom: a set layout, or free placement (Traditional always places freely)
-    layout: { values: ["drawn", 0, 1, 2], normal: "drawn" }, // a set opening, drawn from the seed or chosen
-    swap: { values: [true, false], normal: true }, // Custom: after the first move the second player may take that side
-    limit: { values: [0, 20, 30, 40], normal: 0 }, // Custom: after this many turns each, the higher count of tiers topped wins
-    drops: { values: [true, false], normal: true }, // Custom: pouch stones may be dropped
-    extra: { values: [false, true], normal: false }, // Custom: the second player starts with a Pebble in the pouch
-    puzzle: { check: (v) => v === null || puzzleOk(v), normal: null }, // a puzzle's start on the small board: the solver must trap within `turns`
+    size: { values: [4, 3], normal: 4 },
+    opening: { values: ["set", "free"], normal: "set" },
+    layout: { values: ["drawn", 0, 1, 2], normal: "drawn" },
+    swap: { values: [true, false], normal: true },
+    limit: { values: [0, 20, 30, 40], normal: 0 },
+    drops: { values: [true, false], normal: true },
+    extra: { values: [false, true], normal: false },
+    puzzle: { check: (v) => v === null || puzzleOk(v), normal: null },
   },
   setup(o, dice) {
     const rule = o.puzzle ? { size: 3, opening: "set", swap: false, limit: 0, drops: true, topple: true, extra: false } : ruleOf(o);
@@ -1319,62 +1319,62 @@ const stacking = {
   result: (p) => p.over,
 };
 
-/** Stones a seat holds: on the board, in its pouch and still in hand. */
+
 const stonesOf = (p, s) => p.cells.reduce((n, c) => n + c.filter((st) => ownerOf(st) === s).length, 0) + p.pouch[s].reduce((a, b) => a + b, 0) + (p.hand ? handLeft(p, s) : 0);
-/** Stones a side starts with. */
+
 const setOf = (p) => (sizeOf(p) === 3 ? SMALL : COUNT).reduce((a, b) => a + b, 0);
-/** Stacks of two or more, as cell numbers. */
+
 const towersOf = (p) => p.cells.flatMap((c, i) => (c.length > 1 ? [i] : []));
 
 $x.KINDS = KINDS; $x.LODE = LODE; $x.WARDEN = WARDEN; $x.COURIER = COURIER; $x.SLINGER = SLINGER; $x.PEBBLE = PEBBLE; $x.COUNT = COUNT; $x.SMALL = SMALL; $x.RADIUS = RADIUS; $x.TALLEST = TALLEST; $x.LODE_TOP = LODE_TOP; $x.QUIET = QUIET; $x.LONGEST = LONGEST; $x.FIRST = FIRST; $x.firstOf = firstOf; $x.LAST = LAST; $x.lastOf = lastOf; $x.turnsOf = turnsOf; $x.PLACE_LEAST = PLACE_LEAST; $x.DIRS = DIRS; $x.FORWARD = FORWARD; $x.LAYOUTS = LAYOUTS; $x.LAYOUTS_SMALL = LAYOUTS_SMALL; $x.stoneOf = stoneOf; $x.ownerOf = ownerOf; $x.kindOf = kindOf; $x.sizeOf = sizeOf; $x.boardOf = boardOf; $x.stepsOf = stepsOf; $x.rowOf = rowOf; $x.cellAt = cellAt; $x.nameOf = nameOf; $x.sideOf = sideOf; $x.homeOf = homeOf; $x.topOf = topOf; $x.lodeOf = lodeOf; $x.reachOf = reachOf; $x.rawMoves = rawMoves; $x.threatened = threatened; $x.hasMove = hasMove; $x.legalOf = legalOf; $x.make = make; $x.countOf = countOf; $x.ruleOf = ruleOf; $x.stacking = stacking; $x.stonesOf = stonesOf; $x.setOf = setOf; $x.towersOf = towersOf;
 return $x; })({});
 $m[8] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of stacking rules version 4 from b8347d3 (src/games/stacking/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// The stacking game (an early version; its name is not chosen yet). Two players on a hex board.
-// Stones climb onto stones up to three high. Only the top stone of a stack acts, and each tier above the first adds 1 to
-// a Courier's slide and a Slinger's range. A turn is one of: move or climb, strike (the struck stone goes to your pouch
-// as yours), topple (knock a rival top stone to the cell behind), or drop a pouch stone beside one of your own.
-// You may never leave your own Lodestone open to a strike; a player with no legal move loses, so trapping the rival
-// Lodestone wins. Thirty quiet turns each, or two hundred turns each, end in a draw.
-// Traditional: 61 cells, twelve stones a side, a set opening drawn from three (or free placement), and a count after 40 turns
-// each, as in Capo, with 1 added for the first player (version 3: between strong players the trap alone drew nearly every game). Capo: the quick set,
-// 37 cells, nine stones a side, a set opening drawn from three, and the higher count of tiers topped wins after the first
-// player's 31st turn and the second's 30th (version 4: the first player has the last move too, and adds 1; it added 2 to a
-// count after 30 turns each, and the second player won 57% of normal-bot games). A tie goes to the side holding more stones.
-// Custom: size, opening, swap, the count, drops and an extra Pebble for the second player. After the first move of play
-// the second player may swap sides.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const { hexBoard } = $m[7];
 
 const KINDS = ["Lodestone", "Warden", "Courier", "Slinger", "Pebble"];
 const LODE = 0, WARDEN = 1, COURIER = 2, SLINGER = 3, PEBBLE = 4;
-/** How many of each kind a side has: on the large board, and in the small Capo set. */
+
 const COUNT = [1, 1, 2, 2, 6], SMALL = [1, 1, 2, 1, 4];
 const RADIUS = 4, TALLEST = 3, LODE_TOP = 2;
-/** Plies with no strike and no topple before a draw, and the longest game in plies. */
+
 const QUIET = 60, LONGEST = 400;
-/** At the count, the first player adds this to their tiers topped: 1 on the large board, where the second player has the
- *  last move, and 1 on the small. A tie goes to the side holding more stones. */
+
+
 const FIRST = { 4: 1, 3: 1 };
 const firstOf = (p) => FIRST[sizeOf(p)];
-/** Extra turns for the first player before the count: none on the large board, one on the small, so it has the last move. */
+
 const LAST = { 4: 0, 3: 1 };
 const lastOf = (p) => LAST[sizeOf(p)];
-/** The turns each side has before the count, first player and second. */
+
 const turnsOf = (p) => [p.rule.limit + lastOf(p), p.rule.limit];
-/** In free placement a side places at least this many stones before it may stop; the rest wait in its pouch. */
+
 const PLACE_LEAST = 8;
-/** The six ways out of a cell, in turn round it: east, north-east, north-west, west, south-west, south-east. Opposite: +3. */
+
 const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-/** The two forward ways for each side: south moves up the board, north down it. */
+
 const FORWARD = { south: [1, 2], north: [4, 5] };
-/** The set openings, for the south side as [kind, q, r]; the north side is the same turned half round. */
+
 const LAYOUTS = [
   { name: "The wall", stones: [[LODE, -2, 4], [WARDEN, -1, 3], [COURIER, -4, 3], [COURIER, 1, 3], [SLINGER, -3, 3], [SLINGER, 0, 3], ...[-4, -3, -2, 0, 1, 2].map((q) => [PEBBLE, q, 2])] },
   { name: "The fan", stones: [[LODE, -2, 4], [WARDEN, -2, 3], [COURIER, -3, 4], [COURIER, -1, 4], [SLINGER, -4, 3], [SLINGER, 1, 3], ...[-4, -3, -2, 0, 1, 2].map((q) => [PEBBLE, q, 2])] },
   { name: "The vanguard", stones: [[LODE, -2, 3], [WARDEN, -1, 2], [COURIER, -4, 4], [COURIER, 0, 4], [SLINGER, -3, 3], [SLINGER, 0, 3], ...[-4, -3, -2, 0, 1, 2].map((q) => [PEBBLE, q, 2])] },
 ];
-/** The small board's set openings (Capo): nine stones in the three home rows. */
+
 const LAYOUTS_SMALL = [
   { name: "The wall", stones: [[LODE, -2, 3], [WARDEN, -1, 2], [COURIER, -3, 3], [COURIER, 0, 3], [SLINGER, -2, 2], ...[-2, -1, 0, 1].map((q) => [PEBBLE, q, 1])] },
   { name: "The fan", stones: [[LODE, -1, 3], [WARDEN, -2, 3], [COURIER, -3, 2], [COURIER, 1, 2], [SLINGER, -1, 2], ...[-3, -1, 0, 2].map((q) => [PEBBLE, q, 1])] },
@@ -1384,11 +1384,11 @@ const LAYOUTS_SMALL = [
 const stoneOf = (seat, kind) => seat * 5 + kind;
 const ownerOf = (st) => (st >= 5 ? 1 : 0);
 const kindOf = (st) => st % 5;
-/** A position's board radius: 4 (61 cells) or 3 (37). */
+
 const sizeOf = (p) => p?.size || RADIUS;
 const boardOf = (size = RADIUS) => hexBoard(size);
 const ways = new Map(), places = new Map();
-/** For each cell, the cell one step each way, or -1 off the board. */
+
 function stepsOf(size = RADIUS) {
   if (ways.has(size)) return ways.get(size);
   const b = boardOf(size), at = new Map(b.cells.map(([q, r], i) => [`${q},${r}`, i]));
@@ -1401,39 +1401,39 @@ function cellAt(q, r, size = RADIUS) {
   if (!places.has(size)) places.set(size, new Map(boardOf(size).cells.map(([a, b], i) => [`${a},${b}`, i])));
   return places.get(size).get(`${q},${r}`) ?? -1;
 }
-/** A cell's name: its row as a letter from the top (A to I, or A to G), then its place in the row from the left. */
+
 function nameOf(p, i) {
   const size = sizeOf(p), [q, r] = boardOf(size).cells[i];
   return String.fromCharCode(65 + r + size) + (q + size + 1 + Math.min(0, r));
 }
 const sideOf = (p, s) => (s === p.south ? "south" : "north");
-/** A seat's home rows: its three nearest rows. */
+
 const homeOf = (p, s, i) => { const r = rowOf(i, sizeOf(p)); return sideOf(p, s) === "south" ? r >= sizeOf(p) - 2 : r <= 2 - sizeOf(p); };
 const topOf = (p, i) => { const c = p.cells[i]; return c.length ? c[c.length - 1] : -1; };
-/** Where a seat's Lodestone stands, or -1 (it never leaves the board once placed). */
+
 const lodeOf = (p, s) => p.cells.findIndex((c) => c.length && c[c.length - 1] === stoneOf(s, LODE));
-/** A Courier's slide or a Slinger's range from a tier: 2 at the first tier, one more for each tier above it. */
+
 const reachOf = (tier) => tier + 1;
 
-/** A stone of `kind` at `tier` lands on cell j: may it move or climb there? */
+
 function canLand(p, j, tier, kind) {
   const h = p.cells[j].length;
   if (h === 0) return true;
   const k = kindOf(p.cells[j][h - 1]);
-  if (k === LODE || k === WARDEN) return false; // nothing stands on a Lodestone; nothing climbs a Warden
-  if (kind === WARDEN) return false; // a Warden never climbs
-  return h + 1 <= TALLEST && h <= tier && (kind !== LODE || h + 1 <= LODE_TOP); // one tier at a time
+  if (k === LODE || k === WARDEN) return false;
+  if (kind === WARDEN) return false;
+  return h + 1 <= TALLEST && h <= tier && (kind !== LODE || h + 1 <= LODE_TOP);
 }
-/** May a stone of `kind` at `tier` strike the top stone of cell j by stepping onto it? */
+
 function canStrike(p, j, tier, kind, seat) {
   const h = p.cells[j].length;
-  if (!h || ownerOf(p.cells[j][h - 1]) === seat || h > tier + 1) return false; // no more than one tier above itself
+  if (!h || ownerOf(p.cells[j][h - 1]) === seat || h > tier + 1) return false;
   if (kind === LODE) return h <= LODE_TOP;
   if (kind === WARDEN) return h === 1;
   return true;
 }
 
-/** Placements in free placement: the Lodestone first, then any stone in hand on an empty home cell; a stop once enough are down. */
+
 function placements(p, seat) {
   const out = [], hand = p.hand[seat], down = p.placed[seat];
   for (let j = 0; j < p.cells.length; j++) {
@@ -1444,10 +1444,10 @@ function placements(p, seat) {
 }
 const handLeft = (p, s) => p.hand[s].reduce((a, b) => a + b, 0);
 
-/**
- * Every move a seat could make, before the rule that its own Lodestone may not be left open to a strike.
- * With `strikes` only the strikes: what the seat threatens.
- */
+
+
+
+
 function rawMoves(p, seat, strikes = false) {
   if (p.phase === "place") return strikes ? [] : placements(p, seat);
   const out = [], step = stepsOf(sizeOf(p)), n = p.cells.length;
@@ -1466,15 +1466,15 @@ function rawMoves(p, seat, strikes = false) {
           j = step[j][d];
           if (j < 0) break;
           if (kind === COURIER) { at(j); if (p.cells[j].length) break; continue; }
-          if (k === 0 && !strikes && canLand(p, j, tier, kind)) out.push({ do: "move", from: i, to: j }); // a Slinger steps one
-          if (p.cells[j].length) { if (canStrike(p, j, tier, kind, seat)) out.push({ do: "sling", from: i, to: j }); break; } // and slings at the first stone in a line
+          if (k === 0 && !strikes && canLand(p, j, tier, kind)) out.push({ do: "move", from: i, to: j });
+          if (p.cells[j].length) { if (canStrike(p, j, tier, kind, seat)) out.push({ do: "sling", from: i, to: j }); break; }
         }
       }
     } else {
       for (const d of kind === PEBBLE ? FORWARD[sideOf(p, seat)] : [0, 1, 2, 3, 4, 5]) { const j = step[i][d]; if (j >= 0) at(j); }
     }
     if (strikes || p.rule.topple === false) continue;
-    // topple: beside a rival stack no taller than this stone, knock its top stone to the cell behind
+
     for (let d = 0; d < 6; d++) {
       const j = step[i][d];
       if (j < 0) continue;
@@ -1485,7 +1485,7 @@ function rawMoves(p, seat, strikes = false) {
     }
   }
   if (strikes) return out;
-  // drops: a pouch stone onto an empty cell beside one of your own stacks, never beside the rival Lodestone
+
   const pouch = p.pouch[seat];
   if (p.rule.drops !== false && pouch.some((v) => v > 0)) {
     const rival = lodeOf(p, 1 - seat);
@@ -1497,17 +1497,17 @@ function rawMoves(p, seat, strikes = false) {
   if (p.ply === (p.began || 0) + 1 && p.rule.swap && !p.swapped) out.push({ do: "swap" });
   return out;
 }
-/** Is a seat's Lodestone open to a strike by the other seat? */
+
 function threatened(p, seat) {
   const at = lodeOf(p, seat);
   return at >= 0 && p.phase !== "place" && rawMoves(p, 1 - seat, true).some((m) => m.to === at);
 }
-/** Would a stone on the board strike either Lodestone? In free placement a stone may not be put down where it would. */
+
 const reaches = (p) => [0, 1].some((s) => { const at = lodeOf(p, s); return at >= 0 && rawMoves({ ...p, phase: "play" }, 1 - s, true).some((m) => m.to === at); });
 const safe = (p, seat, m) => (p.phase === "place" ? m.do === "stop" || !reaches(make(p, m).position) : (m.do !== "strike" && m.do !== "sling") || kindOf(topOf(p, m.to)) !== LODE);
-/** Has a seat any legal move? Stops at the first. */
+
 const hasMove = (p, seat = p.seat) => legalOf(p, seat, true).length > 0;
-/** The legal moves of the seat to move: those that leave its own Lodestone safe, and never a strike on a Lodestone. */
+
 function legalOf(p, seat = p.seat, first = false) {
   const out = [];
   for (const m of rawMoves(p, seat)) {
@@ -1515,12 +1515,12 @@ function legalOf(p, seat = p.seat, first = false) {
     out.push(m);
     if (first) return out;
   }
-  if (p.phase === "place" && (p.placed[seat] >= PLACE_LEAST || !out.length)) out.push({ do: "stop" }); // enough are down, or nothing more fits
+  if (p.phase === "place" && (p.placed[seat] >= PLACE_LEAST || !out.length)) out.push({ do: "stop" });
   return out;
 }
 
 const copy = (p) => ({ ...p, cells: p.cells.map((c) => [...c]), pouch: p.pouch.map((x) => [...x]), ...(p.hand ? { hand: p.hand.map((x) => [...x]), placed: [...p.placed], stopped: [...p.stopped] } : {}) });
-/** A move made, with no test of the end: for the rules below and for bots that look ahead. */
+
 function make(before, m) {
   const p = copy(before), s = p.seat, events = [];
   let loud = false;
@@ -1551,7 +1551,7 @@ function make(before, m) {
   } else if (m.do === "stop") {
     p.stopped[s] = true;
     events.push({ kind: "stop", seat: s, kept: handLeft(p, s) });
-  } else if (m.do === "swap") { // the second player takes the side that has moved; the first plays on with the other
+  } else if (m.do === "swap") {
     p.cells = p.cells.map((c) => c.map((st) => (st + 5) % 10));
     p.pouch = [p.pouch[1], p.pouch[0]];
     p.south = 1 - p.south;
@@ -1562,33 +1562,33 @@ function make(before, m) {
   p.round = ((p.ply - (p.began || 0)) >> 1) + 1;
   p.seat = 1 - s;
   if (p.phase === "place") {
-    for (const t of [0, 1]) if (!p.stopped[t] && !handLeft(p, t)) p.stopped[t] = true; // all down: done
-    if (p.stopped[0] && p.stopped[1]) { // play begins, the first player to move; what was not placed waits in the pouch
+    for (const t of [0, 1]) if (!p.stopped[t] && !handLeft(p, t)) p.stopped[t] = true;
+    if (p.stopped[0] && p.stopped[1]) {
       for (const t of [0, 1]) for (let k = 0; k < 5; k++) p.pouch[t][k] += p.hand[t][k];
       p.phase = "play"; p.seat = 0; p.began = p.ply; p.round = 1; p.quiet = 0;
       delete p.hand; delete p.placed; delete p.stopped;
       events.push({ kind: "begin" });
-    } else if (p.stopped[p.seat]) p.seat = 1 - p.seat; // the other places on alone
+    } else if (p.stopped[p.seat]) p.seat = 1 - p.seat;
   } else p.quiet = loud ? 0 : p.quiet + 1;
   p.last = m.do === "swap" || m.do === "stop" ? null : { from: m.from ?? -1, to: m.to, behind: events[0].behind ?? -1 };
   return { position: p, events };
 }
 
-/** The count at a turn limit: for each stack a seat tops, its height. */
+
 const countOf = (p, s) => p.cells.reduce((n, c) => n + (c.length && ownerOf(c[c.length - 1]) === s ? c.length : 0), 0);
 
 function finish(p, winners, why, events) {
   p.over = { winners, why };
   events.push({ kind: "end", winners, why });
 }
-/** The rules a style stands for: Traditional and Capo are fixed but for Traditional's opening; Custom takes every switch. */
+
 function ruleOf(o) {
   if (o.style === "ours") return { size: 3, opening: "set", swap: true, limit: 30, drops: true, topple: true, extra: false };
   if (o.style === "classic") return { size: 4, opening: o.opening, swap: true, limit: 40, drops: true, topple: true, extra: false };
   return { size: o.size, opening: o.opening, swap: o.swap, limit: o.limit, drops: o.drops, topple: true, extra: o.extra };
 }
 const small = (rule) => rule.size === 3;
-/** A puzzle's start, an open option: { cells: [[cell, ...stones]], pouch: [[5], [5]], seat, south, turns }. */
+
 function puzzleOk(v, size = 3) {
   const n = boardOf(size).size, stone = (x) => Number.isInteger(x) && x >= 0 && x < 10, five = (a) => Array.isArray(a) && a.length === 5 && a.every((x) => Number.isInteger(x) && x >= 0 && x <= 12);
   return !!v && typeof v === "object" && Array.isArray(v.cells) && v.cells.length <= n && v.cells.every((c) => Array.isArray(c) && c.length >= 2 && c.length <= 4 && Number.isInteger(c[0]) && c[0] >= 0 && c[0] < n && c.slice(1).every(stone))
@@ -1600,16 +1600,16 @@ const stacking = {
   id: "stacking",
   version: "4",
   options: {
-    style: { values: ["classic", "ours", "custom"], normal: "classic" }, // Traditional, Capo (the quick small set), Custom
+    style: { values: ["classic", "ours", "custom"], normal: "classic" },
     seats: { values: [2], normal: 2 },
-    size: { values: [4, 3], normal: 4 }, // Custom: the board's radius, 61 or 37 cells
-    opening: { values: ["set", "free"], normal: "set" }, // Traditional and Custom: a set layout, or free placement
-    layout: { values: ["drawn", 0, 1, 2], normal: "drawn" }, // a set opening, drawn from the seed or chosen
-    swap: { values: [true, false], normal: true }, // Custom: after the first move the second player may take that side
-    limit: { values: [0, 20, 30, 40], normal: 0 }, // Custom: after this many turns each, the higher count of tiers topped wins
-    drops: { values: [true, false], normal: true }, // Custom: pouch stones may be dropped
-    extra: { values: [false, true], normal: false }, // Custom: the second player starts with a Pebble in the pouch
-    puzzle: { check: (v) => v === null || puzzleOk(v), normal: null }, // a puzzle's start on the small board: the solver must trap within `turns`
+    size: { values: [4, 3], normal: 4 },
+    opening: { values: ["set", "free"], normal: "set" },
+    layout: { values: ["drawn", 0, 1, 2], normal: "drawn" },
+    swap: { values: [true, false], normal: true },
+    limit: { values: [0, 20, 30, 40], normal: 0 },
+    drops: { values: [true, false], normal: true },
+    extra: { values: [false, true], normal: false },
+    puzzle: { check: (v) => v === null || puzzleOk(v), normal: null },
   },
   setup(o, dice) {
     const rule = o.puzzle ? { size: 3, opening: "set", swap: false, limit: 0, drops: true, topple: true, extra: false } : ruleOf(o);
@@ -1647,56 +1647,56 @@ const stacking = {
   result: (p) => p.over,
 };
 
-/** Stones a seat holds: on the board, in its pouch and still in hand. */
+
 const stonesOf = (p, s) => p.cells.reduce((n, c) => n + c.filter((st) => ownerOf(st) === s).length, 0) + p.pouch[s].reduce((a, b) => a + b, 0) + (p.hand ? handLeft(p, s) : 0);
-/** Stones a side starts with. */
+
 const setOf = (p) => (sizeOf(p) === 3 ? SMALL : COUNT).reduce((a, b) => a + b, 0);
-/** Stacks of two or more, as cell numbers. */
+
 const towersOf = (p) => p.cells.flatMap((c, i) => (c.length > 1 ? [i] : []));
 
 $x.KINDS = KINDS; $x.LODE = LODE; $x.WARDEN = WARDEN; $x.COURIER = COURIER; $x.SLINGER = SLINGER; $x.PEBBLE = PEBBLE; $x.COUNT = COUNT; $x.SMALL = SMALL; $x.RADIUS = RADIUS; $x.TALLEST = TALLEST; $x.LODE_TOP = LODE_TOP; $x.QUIET = QUIET; $x.LONGEST = LONGEST; $x.FIRST = FIRST; $x.firstOf = firstOf; $x.LAST = LAST; $x.lastOf = lastOf; $x.turnsOf = turnsOf; $x.PLACE_LEAST = PLACE_LEAST; $x.DIRS = DIRS; $x.FORWARD = FORWARD; $x.LAYOUTS = LAYOUTS; $x.LAYOUTS_SMALL = LAYOUTS_SMALL; $x.stoneOf = stoneOf; $x.ownerOf = ownerOf; $x.kindOf = kindOf; $x.sizeOf = sizeOf; $x.boardOf = boardOf; $x.stepsOf = stepsOf; $x.rowOf = rowOf; $x.cellAt = cellAt; $x.nameOf = nameOf; $x.sideOf = sideOf; $x.homeOf = homeOf; $x.topOf = topOf; $x.lodeOf = lodeOf; $x.reachOf = reachOf; $x.rawMoves = rawMoves; $x.threatened = threatened; $x.hasMove = hasMove; $x.legalOf = legalOf; $x.make = make; $x.countOf = countOf; $x.ruleOf = ruleOf; $x.stacking = stacking; $x.stonesOf = stonesOf; $x.setOf = setOf; $x.towersOf = towersOf;
 return $x; })({});
 $m[9] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of stacking rules version 3 from v0.10.13 (src/games/stacking/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// The stacking game (an early version; its name is not chosen yet). Two players on a hex board.
-// Stones climb onto stones up to three high. Only the top stone of a stack acts, and each tier above the first adds 1 to
-// a Courier's slide and a Slinger's range. A turn is one of: move or climb, strike (the struck stone goes to your pouch
-// as yours), topple (knock a rival top stone to the cell behind), or drop a pouch stone beside one of your own.
-// You may never leave your own Lodestone open to a strike; a player with no legal move loses, so trapping the rival
-// Lodestone wins. Thirty quiet turns each, or two hundred turns each, end in a draw.
-// Traditional: 61 cells, twelve stones a side, a set opening drawn from three (or free placement), and a count after 40 turns
-// each, as in Capo, with 1 added for the first player (version 3: between strong players the trap alone drew nearly every game). Capo: the quick set,
-// 37 cells, nine stones a side, a set opening drawn from three, and after 30 turns each the higher count of tiers topped wins
-// (the first player adds 2, as the second player has the last move; a tie goes to the side holding more stones).
-// Custom: size, opening, swap, the count, drops and an extra Pebble for the second player. After the first move of play
-// the second player may swap sides.
+
+
+
+
+
+
+
+
+
+
+
+
+
 const { hexBoard } = $m[7];
 
 const KINDS = ["Lodestone", "Warden", "Courier", "Slinger", "Pebble"];
 const LODE = 0, WARDEN = 1, COURIER = 2, SLINGER = 3, PEBBLE = 4;
-/** How many of each kind a side has: on the large board, and in the small Capo set. */
+
 const COUNT = [1, 1, 2, 2, 6], SMALL = [1, 1, 2, 1, 4];
 const RADIUS = 4, TALLEST = 3, LODE_TOP = 2;
-/** Plies with no strike and no topple before a draw, and the longest game in plies. */
+
 const QUIET = 60, LONGEST = 400;
-/** At the count, the first player adds this to their tiers topped, as the second player has the last move: 1 on the large board, 2 on the small.
- *  A tie goes to the side holding more stones. */
+
+
 const FIRST = { 4: 1, 3: 2 };
 const firstOf = (p) => FIRST[sizeOf(p)];
-/** In free placement a side places at least this many stones before it may stop; the rest wait in its pouch. */
+
 const PLACE_LEAST = 8;
-/** The six ways out of a cell, in turn round it: east, north-east, north-west, west, south-west, south-east. Opposite: +3. */
+
 const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-/** The two forward ways for each side: south moves up the board, north down it. */
+
 const FORWARD = { south: [1, 2], north: [4, 5] };
-/** The set openings, for the south side as [kind, q, r]; the north side is the same turned half round. */
+
 const LAYOUTS = [
   { name: "The wall", stones: [[LODE, -2, 4], [WARDEN, -1, 3], [COURIER, -4, 3], [COURIER, 1, 3], [SLINGER, -3, 3], [SLINGER, 0, 3], ...[-4, -3, -2, 0, 1, 2].map((q) => [PEBBLE, q, 2])] },
   { name: "The fan", stones: [[LODE, -2, 4], [WARDEN, -2, 3], [COURIER, -3, 4], [COURIER, -1, 4], [SLINGER, -4, 3], [SLINGER, 1, 3], ...[-4, -3, -2, 0, 1, 2].map((q) => [PEBBLE, q, 2])] },
   { name: "The vanguard", stones: [[LODE, -2, 3], [WARDEN, -1, 2], [COURIER, -4, 4], [COURIER, 0, 4], [SLINGER, -3, 3], [SLINGER, 0, 3], ...[-4, -3, -2, 0, 1, 2].map((q) => [PEBBLE, q, 2])] },
 ];
-/** The small board's set openings (Capo): nine stones in the three home rows. */
+
 const LAYOUTS_SMALL = [
   { name: "The wall", stones: [[LODE, -2, 3], [WARDEN, -1, 2], [COURIER, -3, 3], [COURIER, 0, 3], [SLINGER, -2, 2], ...[-2, -1, 0, 1].map((q) => [PEBBLE, q, 1])] },
   { name: "The fan", stones: [[LODE, -1, 3], [WARDEN, -2, 3], [COURIER, -3, 2], [COURIER, 1, 2], [SLINGER, -1, 2], ...[-3, -1, 0, 2].map((q) => [PEBBLE, q, 1])] },
@@ -1706,11 +1706,11 @@ const LAYOUTS_SMALL = [
 const stoneOf = (seat, kind) => seat * 5 + kind;
 const ownerOf = (st) => (st >= 5 ? 1 : 0);
 const kindOf = (st) => st % 5;
-/** A position's board radius: 4 (61 cells) or 3 (37). */
+
 const sizeOf = (p) => p?.size || RADIUS;
 const boardOf = (size = RADIUS) => hexBoard(size);
 const ways = new Map(), places = new Map();
-/** For each cell, the cell one step each way, or -1 off the board. */
+
 function stepsOf(size = RADIUS) {
   if (ways.has(size)) return ways.get(size);
   const b = boardOf(size), at = new Map(b.cells.map(([q, r], i) => [`${q},${r}`, i]));
@@ -1723,39 +1723,39 @@ function cellAt(q, r, size = RADIUS) {
   if (!places.has(size)) places.set(size, new Map(boardOf(size).cells.map(([a, b], i) => [`${a},${b}`, i])));
   return places.get(size).get(`${q},${r}`) ?? -1;
 }
-/** A cell's name: its row as a letter from the top (A to I, or A to G), then its place in the row from the left. */
+
 function nameOf(p, i) {
   const size = sizeOf(p), [q, r] = boardOf(size).cells[i];
   return String.fromCharCode(65 + r + size) + (q + size + 1 + Math.min(0, r));
 }
 const sideOf = (p, s) => (s === p.south ? "south" : "north");
-/** A seat's home rows: its three nearest rows. */
+
 const homeOf = (p, s, i) => { const r = rowOf(i, sizeOf(p)); return sideOf(p, s) === "south" ? r >= sizeOf(p) - 2 : r <= 2 - sizeOf(p); };
 const topOf = (p, i) => { const c = p.cells[i]; return c.length ? c[c.length - 1] : -1; };
-/** Where a seat's Lodestone stands, or -1 (it never leaves the board once placed). */
+
 const lodeOf = (p, s) => p.cells.findIndex((c) => c.length && c[c.length - 1] === stoneOf(s, LODE));
-/** A Courier's slide or a Slinger's range from a tier: 2 at the first tier, one more for each tier above it. */
+
 const reachOf = (tier) => tier + 1;
 
-/** A stone of `kind` at `tier` lands on cell j: may it move or climb there? */
+
 function canLand(p, j, tier, kind) {
   const h = p.cells[j].length;
   if (h === 0) return true;
   const k = kindOf(p.cells[j][h - 1]);
-  if (k === LODE || k === WARDEN) return false; // nothing stands on a Lodestone; nothing climbs a Warden
-  if (kind === WARDEN) return false; // a Warden never climbs
-  return h + 1 <= TALLEST && h <= tier && (kind !== LODE || h + 1 <= LODE_TOP); // one tier at a time
+  if (k === LODE || k === WARDEN) return false;
+  if (kind === WARDEN) return false;
+  return h + 1 <= TALLEST && h <= tier && (kind !== LODE || h + 1 <= LODE_TOP);
 }
-/** May a stone of `kind` at `tier` strike the top stone of cell j by stepping onto it? */
+
 function canStrike(p, j, tier, kind, seat) {
   const h = p.cells[j].length;
-  if (!h || ownerOf(p.cells[j][h - 1]) === seat || h > tier + 1) return false; // no more than one tier above itself
+  if (!h || ownerOf(p.cells[j][h - 1]) === seat || h > tier + 1) return false;
   if (kind === LODE) return h <= LODE_TOP;
   if (kind === WARDEN) return h === 1;
   return true;
 }
 
-/** Placements in free placement: the Lodestone first, then any stone in hand on an empty home cell; a stop once enough are down. */
+
 function placements(p, seat) {
   const out = [], hand = p.hand[seat], down = p.placed[seat];
   for (let j = 0; j < p.cells.length; j++) {
@@ -1766,10 +1766,10 @@ function placements(p, seat) {
 }
 const handLeft = (p, s) => p.hand[s].reduce((a, b) => a + b, 0);
 
-/**
- * Every move a seat could make, before the rule that its own Lodestone may not be left open to a strike.
- * With `strikes` only the strikes: what the seat threatens.
- */
+
+
+
+
 function rawMoves(p, seat, strikes = false) {
   if (p.phase === "place") return strikes ? [] : placements(p, seat);
   const out = [], step = stepsOf(sizeOf(p)), n = p.cells.length;
@@ -1788,15 +1788,15 @@ function rawMoves(p, seat, strikes = false) {
           j = step[j][d];
           if (j < 0) break;
           if (kind === COURIER) { at(j); if (p.cells[j].length) break; continue; }
-          if (k === 0 && !strikes && canLand(p, j, tier, kind)) out.push({ do: "move", from: i, to: j }); // a Slinger steps one
-          if (p.cells[j].length) { if (canStrike(p, j, tier, kind, seat)) out.push({ do: "sling", from: i, to: j }); break; } // and slings at the first stone in a line
+          if (k === 0 && !strikes && canLand(p, j, tier, kind)) out.push({ do: "move", from: i, to: j });
+          if (p.cells[j].length) { if (canStrike(p, j, tier, kind, seat)) out.push({ do: "sling", from: i, to: j }); break; }
         }
       }
     } else {
       for (const d of kind === PEBBLE ? FORWARD[sideOf(p, seat)] : [0, 1, 2, 3, 4, 5]) { const j = step[i][d]; if (j >= 0) at(j); }
     }
     if (strikes || p.rule.topple === false) continue;
-    // topple: beside a rival stack no taller than this stone, knock its top stone to the cell behind
+
     for (let d = 0; d < 6; d++) {
       const j = step[i][d];
       if (j < 0) continue;
@@ -1807,7 +1807,7 @@ function rawMoves(p, seat, strikes = false) {
     }
   }
   if (strikes) return out;
-  // drops: a pouch stone onto an empty cell beside one of your own stacks, never beside the rival Lodestone
+
   const pouch = p.pouch[seat];
   if (p.rule.drops !== false && pouch.some((v) => v > 0)) {
     const rival = lodeOf(p, 1 - seat);
@@ -1819,17 +1819,17 @@ function rawMoves(p, seat, strikes = false) {
   if (p.ply === (p.began || 0) + 1 && p.rule.swap && !p.swapped) out.push({ do: "swap" });
   return out;
 }
-/** Is a seat's Lodestone open to a strike by the other seat? */
+
 function threatened(p, seat) {
   const at = lodeOf(p, seat);
   return at >= 0 && p.phase !== "place" && rawMoves(p, 1 - seat, true).some((m) => m.to === at);
 }
-/** Would a stone on the board strike either Lodestone? In free placement a stone may not be put down where it would. */
+
 const reaches = (p) => [0, 1].some((s) => { const at = lodeOf(p, s); return at >= 0 && rawMoves({ ...p, phase: "play" }, 1 - s, true).some((m) => m.to === at); });
 const safe = (p, seat, m) => (p.phase === "place" ? m.do === "stop" || !reaches(make(p, m).position) : (m.do !== "strike" && m.do !== "sling") || kindOf(topOf(p, m.to)) !== LODE);
-/** Has a seat any legal move? Stops at the first. */
+
 const hasMove = (p, seat = p.seat) => legalOf(p, seat, true).length > 0;
-/** The legal moves of the seat to move: those that leave its own Lodestone safe, and never a strike on a Lodestone. */
+
 function legalOf(p, seat = p.seat, first = false) {
   const out = [];
   for (const m of rawMoves(p, seat)) {
@@ -1837,12 +1837,12 @@ function legalOf(p, seat = p.seat, first = false) {
     out.push(m);
     if (first) return out;
   }
-  if (p.phase === "place" && (p.placed[seat] >= PLACE_LEAST || !out.length)) out.push({ do: "stop" }); // enough are down, or nothing more fits
+  if (p.phase === "place" && (p.placed[seat] >= PLACE_LEAST || !out.length)) out.push({ do: "stop" });
   return out;
 }
 
 const copy = (p) => ({ ...p, cells: p.cells.map((c) => [...c]), pouch: p.pouch.map((x) => [...x]), ...(p.hand ? { hand: p.hand.map((x) => [...x]), placed: [...p.placed], stopped: [...p.stopped] } : {}) });
-/** A move made, with no test of the end: for the rules below and for bots that look ahead. */
+
 function make(before, m) {
   const p = copy(before), s = p.seat, events = [];
   let loud = false;
@@ -1873,7 +1873,7 @@ function make(before, m) {
   } else if (m.do === "stop") {
     p.stopped[s] = true;
     events.push({ kind: "stop", seat: s, kept: handLeft(p, s) });
-  } else if (m.do === "swap") { // the second player takes the side that has moved; the first plays on with the other
+  } else if (m.do === "swap") {
     p.cells = p.cells.map((c) => c.map((st) => (st + 5) % 10));
     p.pouch = [p.pouch[1], p.pouch[0]];
     p.south = 1 - p.south;
@@ -1884,33 +1884,33 @@ function make(before, m) {
   p.round = ((p.ply - (p.began || 0)) >> 1) + 1;
   p.seat = 1 - s;
   if (p.phase === "place") {
-    for (const t of [0, 1]) if (!p.stopped[t] && !handLeft(p, t)) p.stopped[t] = true; // all down: done
-    if (p.stopped[0] && p.stopped[1]) { // play begins, the first player to move; what was not placed waits in the pouch
+    for (const t of [0, 1]) if (!p.stopped[t] && !handLeft(p, t)) p.stopped[t] = true;
+    if (p.stopped[0] && p.stopped[1]) {
       for (const t of [0, 1]) for (let k = 0; k < 5; k++) p.pouch[t][k] += p.hand[t][k];
       p.phase = "play"; p.seat = 0; p.began = p.ply; p.round = 1; p.quiet = 0;
       delete p.hand; delete p.placed; delete p.stopped;
       events.push({ kind: "begin" });
-    } else if (p.stopped[p.seat]) p.seat = 1 - p.seat; // the other places on alone
+    } else if (p.stopped[p.seat]) p.seat = 1 - p.seat;
   } else p.quiet = loud ? 0 : p.quiet + 1;
   p.last = m.do === "swap" || m.do === "stop" ? null : { from: m.from ?? -1, to: m.to, behind: events[0].behind ?? -1 };
   return { position: p, events };
 }
 
-/** The count at a turn limit: for each stack a seat tops, its height. */
+
 const countOf = (p, s) => p.cells.reduce((n, c) => n + (c.length && ownerOf(c[c.length - 1]) === s ? c.length : 0), 0);
 
 function finish(p, winners, why, events) {
   p.over = { winners, why };
   events.push({ kind: "end", winners, why });
 }
-/** The rules a style stands for: Traditional and Capo are fixed but for Traditional's opening; Custom takes every switch. */
+
 function ruleOf(o) {
   if (o.style === "ours") return { size: 3, opening: "set", swap: true, limit: 30, drops: true, topple: true, extra: false };
   if (o.style === "classic") return { size: 4, opening: o.opening, swap: true, limit: 40, drops: true, topple: true, extra: false };
   return { size: o.size, opening: o.opening, swap: o.swap, limit: o.limit, drops: o.drops, topple: true, extra: o.extra };
 }
 const small = (rule) => rule.size === 3;
-/** A puzzle's start, an open option: { cells: [[cell, ...stones]], pouch: [[5], [5]], seat, south, turns }. */
+
 function puzzleOk(v, size = 3) {
   const n = boardOf(size).size, stone = (x) => Number.isInteger(x) && x >= 0 && x < 10, five = (a) => Array.isArray(a) && a.length === 5 && a.every((x) => Number.isInteger(x) && x >= 0 && x <= 12);
   return !!v && typeof v === "object" && Array.isArray(v.cells) && v.cells.length <= n && v.cells.every((c) => Array.isArray(c) && c.length >= 2 && c.length <= 4 && Number.isInteger(c[0]) && c[0] >= 0 && c[0] < n && c.slice(1).every(stone))
@@ -1922,16 +1922,16 @@ const stacking = {
   id: "stacking",
   version: "3",
   options: {
-    style: { values: ["classic", "ours", "custom"], normal: "classic" }, // Traditional, Capo (the quick small set), Custom
+    style: { values: ["classic", "ours", "custom"], normal: "classic" },
     seats: { values: [2], normal: 2 },
-    size: { values: [4, 3], normal: 4 }, // Custom: the board's radius, 61 or 37 cells
-    opening: { values: ["set", "free"], normal: "set" }, // Traditional and Custom: a set layout, or free placement
-    layout: { values: ["drawn", 0, 1, 2], normal: "drawn" }, // a set opening, drawn from the seed or chosen
-    swap: { values: [true, false], normal: true }, // Custom: after the first move the second player may take that side
-    limit: { values: [0, 20, 30, 40], normal: 0 }, // Custom: after this many turns each, the higher count of tiers topped wins
-    drops: { values: [true, false], normal: true }, // Custom: pouch stones may be dropped
-    extra: { values: [false, true], normal: false }, // Custom: the second player starts with a Pebble in the pouch
-    puzzle: { check: (v) => v === null || puzzleOk(v), normal: null }, // a puzzle's start on the small board: the solver must trap within `turns`
+    size: { values: [4, 3], normal: 4 },
+    opening: { values: ["set", "free"], normal: "set" },
+    layout: { values: ["drawn", 0, 1, 2], normal: "drawn" },
+    swap: { values: [true, false], normal: true },
+    limit: { values: [0, 20, 30, 40], normal: 0 },
+    drops: { values: [true, false], normal: true },
+    extra: { values: [false, true], normal: false },
+    puzzle: { check: (v) => v === null || puzzleOk(v), normal: null },
   },
   setup(o, dice) {
     const rule = o.puzzle ? { size: 3, opening: "set", swap: false, limit: 0, drops: true, topple: true, extra: false } : ruleOf(o);
@@ -1969,33 +1969,33 @@ const stacking = {
   result: (p) => p.over,
 };
 
-/** Stones a seat holds: on the board, in its pouch and still in hand. */
+
 const stonesOf = (p, s) => p.cells.reduce((n, c) => n + c.filter((st) => ownerOf(st) === s).length, 0) + p.pouch[s].reduce((a, b) => a + b, 0) + (p.hand ? handLeft(p, s) : 0);
-/** Stones a side starts with. */
+
 const setOf = (p) => (sizeOf(p) === 3 ? SMALL : COUNT).reduce((a, b) => a + b, 0);
-/** Stacks of two or more, as cell numbers. */
+
 const towersOf = (p) => p.cells.flatMap((c, i) => (c.length > 1 ? [i] : []));
 
 $x.KINDS = KINDS; $x.LODE = LODE; $x.WARDEN = WARDEN; $x.COURIER = COURIER; $x.SLINGER = SLINGER; $x.PEBBLE = PEBBLE; $x.COUNT = COUNT; $x.SMALL = SMALL; $x.RADIUS = RADIUS; $x.TALLEST = TALLEST; $x.LODE_TOP = LODE_TOP; $x.QUIET = QUIET; $x.LONGEST = LONGEST; $x.FIRST = FIRST; $x.firstOf = firstOf; $x.PLACE_LEAST = PLACE_LEAST; $x.DIRS = DIRS; $x.FORWARD = FORWARD; $x.LAYOUTS = LAYOUTS; $x.LAYOUTS_SMALL = LAYOUTS_SMALL; $x.stoneOf = stoneOf; $x.ownerOf = ownerOf; $x.kindOf = kindOf; $x.sizeOf = sizeOf; $x.boardOf = boardOf; $x.stepsOf = stepsOf; $x.rowOf = rowOf; $x.cellAt = cellAt; $x.nameOf = nameOf; $x.sideOf = sideOf; $x.homeOf = homeOf; $x.topOf = topOf; $x.lodeOf = lodeOf; $x.reachOf = reachOf; $x.rawMoves = rawMoves; $x.threatened = threatened; $x.hasMove = hasMove; $x.legalOf = legalOf; $x.make = make; $x.countOf = countOf; $x.ruleOf = ruleOf; $x.stacking = stacking; $x.stonesOf = stonesOf; $x.setOf = setOf; $x.towersOf = towersOf;
 return $x; })({});
 $m[11] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of stacking rules version 5 from ea56374 (src/games/stacking/search.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Arpeggio Ascent's search: its own flat position (three tiers a cell in one typed array) with make and unmake, the
-// same moves as rules.js (the tests compare them on many positions), and an alpha-beta search held to a count of
-// positions looked at, never to time, so the same position and seed give the same move on any device, in a worker or not.
-// Whole numbers only. A move here is a number: kind of move (3 bits), from, to, and a stone kind or a direction.
+
+
+
+
+
 const { FIRST, LAST, FORWARD, LODE, LONGEST, QUIET, WARDEN, COURIER, SLINGER, PEBBLE, stepsOf } = $m[6];
 
 const MOVE = 0, STRIKE = 1, SLING = 2, TOPPLE = 3, DROP = 4, SWAP = 5;
 const code = (t, from, to, x = 0) => t | (from << 3) | (to << 10) | (x << 17);
 const typeOf = (m) => m & 7, fromOf = (m) => (m >> 3) & 127, toOf = (m) => (m >> 10) & 127, xOf = (m) => (m >> 17) & 7;
 const WIN = 1000000;
-/** A stone on the board is worth this much, by kind; height and place add to it. */
-const WORTH = [0, 30, 44, 40, 14];
-const BUSY = 2400; // more steps a search may go below its root than this, and it stops going deeper
 
-/** A small seeded stream, for the hash keys and for ties. */
+const WORTH = [0, 30, 44, 40, 14];
+const BUSY = 2400;
+
+
 function stream(seed) {
   let a = seed >>> 0 || 0x9e3779b9;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return (t ^ (t >>> 14)) >>> 0; };
@@ -2008,7 +2008,7 @@ function keysOf(n) {
   return k;
 }
 const near2 = new Map();
-/** For each cell, the cells one or two steps away. */
+
 function ringsOf(size) {
   if (near2.has(size)) return near2.get(size);
   const step = stepsOf(size), out = step.map((_, i) => { const s = new Set(); for (const a of step[i]) if (a >= 0) { s.add(a); for (const b of step[a]) if (b >= 0 && b !== i) s.add(b); } return Int16Array.from(s); });
@@ -2016,7 +2016,7 @@ function ringsOf(size) {
   return out;
 }
 
-/** The flat position, from a position of rules.js (in play, not in free placement). */
+
 function flat(p) {
   const size = p.size || 4, steps = stepsOf(size), n = steps.length, f = {
     n, size, step: Int16Array.from(steps.flat()), st: new Int8Array(n * 3).fill(-1), h: new Int8Array(n), pouch: new Int8Array(10), rows: Int8Array.from(steps.map((_, i) => rowAt(size, i))),
@@ -2067,7 +2067,7 @@ function canStrike(f, j, tier, kind, s) {
   if (kind === WARDEN) return H === 1;
   return true;
 }
-/** Can seat `by` strike the top stone of cell `at`? Looks outward from the cell: the first stone each way. */
+
 function attacked(f, at, by) {
   const H = f.h[at], step = f.step;
   if (!H) return false;
@@ -2085,7 +2085,7 @@ function attacked(f, at, by) {
         else if (k === 1) {
           if (kind === PEBBLE) { const back = (d + 3) % 6, w = fwd(f, by); if (w[0] === back || w[1] === back) return true; }
           else if (kind === LODE) { if (H <= 2) return true; }
-          else if (H === 1) return true; // a Warden
+          else if (H === 1) return true;
         }
       }
       break;
@@ -2095,7 +2095,7 @@ function attacked(f, at, by) {
 }
 const inDanger = (f, s) => f.lode[s] >= 0 && attacked(f, f.lode[s], 1 - s);
 
-/** Every move of the seat to move before the Lodestone rule, into `out` from `n`; returns the new length. `loud` only strikes and slings. */
+
 function moves(f, out, n = 0, loud = false) {
   const s = f.seat, step = f.step, N = f.n;
   for (let i = 0; i < N; i++) {
@@ -2156,7 +2156,7 @@ function moves(f, out, n = 0, loud = false) {
   return n;
 }
 
-/** Make a move; unmake takes the last one back. */
+
 function make(f, m) {
   const t = typeOf(m), from = fromOf(m), to = toOf(m), x = xOf(m), s = f.seat;
   const rec = [m, f.quiet, f.lode[0], f.lode[1], -1];
@@ -2193,13 +2193,13 @@ function unmake(f) {
   else swapSides(f);
   f.lode[0] = l0; f.lode[1] = l1;
 }
-/** The legal moves of the seat to move: its own Lodestone is safe after each. */
+
 function legal(f) {
   const buf = new Int32Array(512), n = moves(f, buf), out = [], s = f.seat;
   for (let k = 0; k < n; k++) { make(f, buf[k]); if (!inDanger(f, s)) out.push(buf[k]); unmake(f); }
   return out;
 }
-/** A move as rules.js writes it. */
+
 function moveOf(f, m) {
   const t = typeOf(m), from = fromOf(m), to = toOf(m), x = xOf(m);
   if (t === MOVE) return { do: "move", from, to };
@@ -2210,7 +2210,7 @@ function moveOf(f, m) {
   return { do: "swap" };
 }
 
-/** How the board stands for the seat to move. */
+
 function evaluate(f) {
   const s = f.seat, N = f.n, size = f.size;
   let v = 0;
@@ -2219,14 +2219,14 @@ function evaluate(f) {
     for (let k = 0; k < H; k++) {
       const st = f.st[i * 3 + k], kind = st % 5, mine = own(st) === s ? 1 : -1, last = k === H - 1;
       let w = WORTH[kind] - (last ? 0 : 7);
-      if (last && kind !== LODE) w += 5 * k; // height is reach
+      if (last && kind !== LODE) w += 5 * k;
       if (kind === PEBBLE) { const r = f.rows[i]; w += Math.max(0, own(st) === f.south ? size - 2 - r : r + size - 2) * 2; }
       v += mine * w;
     }
   }
   for (let k = 1; k < 5; k++) v += (f.pouch[s * 5 + k] - f.pouch[(1 - s) * 5 + k]) * ((WORTH[k] * 4) / 5 | 0);
   for (let t = 0; t < 2; t++) v += (t === s ? 1 : -1) * guard(f, t);
-  if (f.limit) { // the count at the limit: tiers topped, worth more as it nears
+  if (f.limit) {
     const left = f.limit * 2 + LAST[f.size] - (f.ply - f.began);
     let c = s === 0 ? FIRST[f.size] : -FIRST[f.size];
     for (let i = 0; i < N; i++) if (f.h[i]) c += (own(top(f, i)) === s ? 1 : -1) * f.h[i];
@@ -2234,9 +2234,9 @@ function evaluate(f) {
   }
   return v;
 }
-/** The weights of a Lodestone's safety: a rival stone beside it and close by (and per tier), room to step, no room, one way out, open now. */
+
 const TUNE = { beside: 6, close: 4, tall: 2, room: 6, shut: 30, one: 12, open: 40 };
-/** A Lodestone's safety, for its own seat: room to step to, friends beside it, rival stones close by, and whether it is open now. */
+
 function guard(f, t) {
   const at = f.lode[t];
   if (at < 0) return 0;
@@ -2244,22 +2244,22 @@ function guard(f, t) {
   let v = 0, room = 0;
   for (let d = 0; d < 6; d++) {
     const m = step[at * 6 + d];
-    if (m < 0) { v -= 3; continue; } // the edge hems it in
+    if (m < 0) { v -= 3; continue; }
     if (!f.h[m]) { v += 2; if (!attacked0(f, m, 1 - t, at)) room++; continue; }
     const x = top(f, m);
     v += own(x) === t ? 3 : -TUNE.beside;
-    if (own(x) !== t && f.h[m] <= tier + 1 && (f.h[m] <= 2) && x % 5 !== LODE) room++; // it could strike its way out
+    if (own(x) !== t && f.h[m] <= tier + 1 && (f.h[m] <= 2) && x % 5 !== LODE) room++;
   }
-  for (const m of f.rings[at]) if (f.h[m] && own(top(f, m)) !== t) v -= TUNE.close + TUNE.tall * f.h[m]; // rival stones close in
+  for (const m of f.rings[at]) if (f.h[m] && own(top(f, m)) !== t) v -= TUNE.close + TUNE.tall * f.h[m];
   v += room * TUNE.room - (room === 0 ? TUNE.shut : room === 1 ? TUNE.one : 0);
   if (attacked(f, at, 1 - t)) v -= TUNE.open;
   return v;
 }
-/** Would seat `by` strike an empty cell if the Lodestone of the other seat stood there (stepping from `from`)? */
+
 function attacked0(f, m, by, from) {
   const k = m * 3;
   f.st[k] = (1 - by) * 5; f.h[m] = 1;
-  const lift = f.h[from], hidden = f.st[from * 3 + lift - 1]; // the Lodestone leaves its cell, which may open a line
+  const lift = f.h[from], hidden = f.st[from * 3 + lift - 1];
   f.h[from] = lift - 1; f.st[from * 3 + lift - 1] = -1;
   const hit = attacked(f, m, by);
   f.h[from] = lift; f.st[from * 3 + lift - 1] = hidden;
@@ -2267,13 +2267,13 @@ function attacked0(f, m, by, from) {
   return hit;
 }
 
-/** Has the game ended here? Its score for the seat to move, or null. */
+
 function ended(f) {
   const played = f.ply - f.began;
   if (f.goal && f.seat === f.goal[0] && played >= f.goal[1] * 2) return -WIN + 500;
   if (f.quiet >= QUIET) return 0;
   if (f.limit && played >= f.limit * 2 + LAST[f.size]) {
-    let c = f.seat === 0 ? FIRST[f.size] : -FIRST[f.size], held = 0; // the first player's addition; a tie goes to the side holding more stones
+    let c = f.seat === 0 ? FIRST[f.size] : -FIRST[f.size], held = 0;
     for (let i = 0; i < f.n; i++) { if (f.h[i]) c += (own(top(f, i)) === f.seat ? 1 : -1) * f.h[i]; for (let k = 0; k < f.h[i]; k++) held += own(f.st[i * 3 + k]) === f.seat ? 1 : -1; }
     for (let k = 0; k < 5; k++) held += f.pouch[f.seat * 5 + k] - f.pouch[(1 - f.seat) * 5 + k];
     const lead = c || held;
@@ -2283,18 +2283,18 @@ function ended(f) {
   return null;
 }
 
-/**
- * Search the flat position. o: { budget (positions to look at), depth (deepest, plies), table (keep seen positions),
- * noise (added to each root move's score, for the easy steps), seed }. Returns { move, score, depth, nodes, rank }.
- * A generator: it pauses after each move at the root, so a page without a worker can draw between them.
- */
+
+
+
+
+
 function* thinking(f, o = {}) {
   const budget = o.budget ?? 4000, most = o.depth ?? 64, rnd = stream((o.seed ?? 1) >>> 0), size = 1 << 16;
   const tKey = o.table ? new Uint32Array(size) : null, tData = o.table ? new Int32Array(size * 3) : null;
   const bufs = Array.from({ length: 96 }, () => new Int32Array(512)), killers = new Int32Array(96 * 2).fill(-1);
   let nodes = 0, out = false;
   const kindAt = (i) => (f.h[i] ? top(f, i) % 5 : -1);
-  /** Strikes first, the best stone taken by the least; then topples, the remembered move, the killers, and the rest. */
+
   function order(buf, n, ply, hint) {
     const score = new Int32Array(n);
     for (let k = 0; k < n; k++) {
@@ -2305,7 +2305,7 @@ function* thinking(f, o = {}) {
       else if (t === TOPPLE) v = 9e4;
       else if (m === killers[ply * 2] || m === killers[ply * 2 + 1]) v = 8e4;
       else if (t === DROP) v = 100 + xOf(m);
-      else if (t === MOVE && f.h[toOf(m)]) v = 300; // a climb
+      else if (t === MOVE && f.h[toOf(m)]) v = 300;
       score[k] = v;
     }
     for (let a = 1; a < n; a++) { const m = buf[a], v = score[a]; let b = a - 1; while (b >= 0 && score[b] < v) { buf[b + 1] = buf[b]; score[b + 1] = score[b]; b--; } buf[b + 1] = m; score[b + 1] = v; }
@@ -2344,15 +2344,15 @@ function* thinking(f, o = {}) {
     const buf = bufs[ply], n = moves(f, buf), s = f.seat, a0 = alpha;
     order(buf, n, ply, hint);
     let best = -WIN * 2, bestMove = -1, count = 0;
-    const held = o.reduce && inDanger(f, s); // no shortcuts while our own Lodestone is open
+    const held = o.reduce && inDanger(f, s);
     for (let k = 0; k < n; k++) {
       const m = buf[k];
       make(f, m);
       if (inDanger(f, s)) { unmake(f); continue; }
       count++; nodes++;
-      const check = ext < 3 && inDanger(f, 1 - s) ? 1 : 0; // a move that opens the rival Lodestone is looked at one step deeper
+      const check = ext < 3 && inDanger(f, 1 - s) ? 1 : 0;
       let v;
-      if (o.reduce && count > 1) { // the strongest step: later moves first with a narrow window, quiet late ones a step or two shallower, again in full if they surprise
+      if (o.reduce && count > 1) {
         const t = typeOf(m), cut = !held && !check && depth >= 3 && count > 3 && (t === MOVE || t === DROP) && m !== killers[ply * 2] && m !== killers[ply * 2 + 1] ? (count > 10 ? 2 : 1) : 0;
         v = -search(depth - 1 + check - cut, -alpha - 1, -alpha, ply + 1, ext + check);
         if (!out && v > alpha && (cut || v < beta)) v = -search(depth - 1 + check, -beta, -alpha, ply + 1, ext + check);
@@ -2363,11 +2363,11 @@ function* thinking(f, o = {}) {
       if (v > alpha) alpha = v;
       if (alpha >= beta) { if (typeOf(m) === MOVE || typeOf(m) === DROP) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = m; } break; }
     }
-    if (!count) return -WIN + ply; // no legal move: lost, and sooner is worse
+    if (!count) return -WIN + ply;
     if (tKey) { tKey[slot] = (f.hash ^ (f.quiet << 20)) >>> 0; tData[slot * 3] = (depth << 2) | (best <= a0 ? 2 : best >= beta ? 1 : 0); tData[slot * 3 + 1] = best; tData[slot * 3 + 2] = bestMove; }
     return best;
   }
-  // the root: every legal move, in a seeded order so equal moves vary from game to game
+
   const all = legal(f);
   if (!all.length) return { move: -1, score: -WIN, depth: 0, nodes: 0, line: [] };
   for (let k = all.length - 1; k > 0; k--) { const j = rnd() % (k + 1); [all[k], all[j]] = [all[j], all[k]]; }
@@ -2385,12 +2385,12 @@ function* thinking(f, o = {}) {
       const v = -search(depth - 1 + check, -WIN * 2, o.noise ? WIN * 2 : -alpha, 1, check);
       unmake(f);
       if (out) break;
-      r.v = (done.length && !o.noise && v <= alpha ? Math.min(v, alpha - 1) : v) + noise[r.k]; // a move no better than the best so far is known only to be no better
+      r.v = (done.length && !o.noise && v <= alpha ? Math.min(v, alpha - 1) : v) + noise[r.k];
       done.push(r);
       if (r.v > alpha) alpha = r.v;
       yield;
     }
-    if (out) { // a part-searched depth: a move that beat the last best at this depth is taken
+    if (out) {
       const top1 = done.reduce((a, r) => (r.v > a.v ? r : a), done[0]);
       if (prev && top1 && top1 !== done[0]) best = top1;
       break;
@@ -2399,7 +2399,7 @@ function* thinking(f, o = {}) {
     best = rank[0];
     reached = depth;
     if (Math.abs(best.v) >= WIN - 2000 || nodes >= budget) break;
-    if (nodes * 4 > budget * 3) break; // the next depth would not finish
+    if (nodes * 4 > budget * 3) break;
   }
   return { move: best.m, score: best.v, depth: reached, nodes, rank: rank.map((r) => [r.m, r.v]) };
 }
@@ -2412,26 +2412,26 @@ $x.MOVE = MOVE; $x.STRIKE = STRIKE; $x.SLING = SLING; $x.TOPPLE = TOPPLE; $x.DRO
 return $x; })({});
 $m[10] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of stacking rules version 5 from ea56374 (src/games/stacking/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for the stacking game, in five steps, on the search in search.js. Each step is held to a count of positions it may
-// look at, never to time, so a bot's move is the same on any device and in a worker or not:
-//   1 easy: one move ahead, with noise. 2: two moves ahead. 3 normal: a search to 3,000 positions, strikes and threats first.
-//   4 hard: 20,000 positions and a table of positions seen. 5 strongest: 80,000 positions.
-// A move that opens the rival Lodestone is always looked at one step deeper, so a trap in two is not missed from step 3 up.
-// Also here: free placement (by a plain plan), a hint that says why, and a review of a finished game.
+
+
+
+
+
+
+
 const { createMatch } = $m[1];
 const { KINDS, LODE, PLACE_LEAST, WARDEN, boardOf, hasMove, kindOf, legalOf, lodeOf, make, nameOf, sizeOf, stacking, stepsOf, threatened, topOf } = $m[6];
 const { WIN, flat, legal, make: makeFlat, moveOf, thinking: searching } = $m[11];
 
 const TIERS = ["easy", "normal", "hard", "master"];
-/** What each step may look at. gentle is the lesson's bot: one move ahead, very loose. */
+
 const STEPS = {
   gentle: { depth: 1, noise: 240 }, easy: { depth: 1, noise: 30 }, two: { depth: 2, budget: 1e9 },
   normal: { budget: 8000 }, hard: { budget: 20000, table: true }, master: { budget: 80000, table: true, reduce: true },
 };
 const STEP_OF = { gentle: 1, easy: 1, two: 2, normal: 3, hard: 4, master: 5 };
 
-/** Free placement by a plain plan: the Lodestone at the back with the Warden beside it, Pebbles in front, the rest between. */
+
 function placing(p, dice) {
   const s = p.seat, all = legalOf(p), size = sizeOf(p), keep = size === 3 ? 1 : 2, left = p.hand[s].reduce((a, b) => a + b, 0);
   if (p.placed[s] >= PLACE_LEAST && left <= keep) return all.find((m) => m.do === "stop");
@@ -2439,25 +2439,25 @@ function placing(p, dice) {
   let best = -Infinity, pick = all[0];
   for (const m of all) {
     if (m.do !== "place") continue;
-    const [q, r] = cells[m.to], depth = size - Math.abs(r); // 0 on the back row
+    const [q, r] = cells[m.to], depth = size - Math.abs(r);
     const want = [0, 0, 1, 1, 2][m.kind], first = [50, 30, 8, 12, 16][m.kind];
     let v = first - 12 * Math.abs(depth - want) + dice.below(7);
     if (lode >= 0 && step[m.to].includes(lode)) v += m.kind === WARDEN ? 24 : 6;
-    if (m.kind === LODE) v -= Math.abs(2 * q + r) * 2; // near the middle
+    if (m.kind === LODE) v -= Math.abs(2 * q + r) * 2;
     if (v > best) { best = v; pick = m; }
   }
   return pick;
 }
 
-/** The search's settings for a step, and its seed, drawn from the dice before anything else so both ways of thinking draw alike. */
+
 const askOf = (tier, dice) => ({ ...(STEPS[tier] || STEPS.normal), seed: dice.below(0x40000000) });
 
-/** Thinks in parts, so a page can draw between them; returns the chosen move. */
+
 function* thinking(p, dice, tier = "normal") {
   if (p.phase === "place") return placing(p, dice);
   return yield* deciding(p, askOf(tier, dice));
 }
-/** The search's choice for settings already drawn: the same here and in a worker. */
+
 function* deciding(p, o) {
   const f = flat(p), r = yield* searching(f, o);
   return r.move < 0 ? legalOf(p)[0] : moveOf(f, r.move);
@@ -2467,15 +2467,15 @@ function choose(p, dice, tier) {
   for (;;) { const s = t.next(); if (s.done) return s.value; }
 }
 
-/** A move as the search writes it, found in the flat position's list. */
+
 function codeOf(f, m) {
   const want = JSON.stringify(m);
   return legal(f).find((c) => JSON.stringify(moveOf(f, c)) === want) ?? -1;
 }
-/** Plies to a trap, from a search's score, or 0. */
+
 const trapIn = (v) => (v >= WIN - 2000 ? WIN - v : 0);
 
-/** Why a move is good, in one sentence, for a hint. */
+
 function why(p, m, score = 0) {
   const s = p.seat, q = make(p, m).position, kind = (st) => KINDS[kindOf(st)], at = (i) => nameOf(p, i), plies = trapIn(score);
   if (m.do !== "swap" && !hasMove(q)) return "It traps the rival Lodestone: they have no legal move left.";
@@ -2494,7 +2494,7 @@ function why(p, m, score = 0) {
   return `${text[0].toUpperCase()}${text.slice(1)}.`;
 }
 
-/** A hint for the seat to move: the normal bot's choice and why, or null in free placement. */
+
 function* hinting(p, seed = 1) {
   if (p.phase === "place") return null;
   const f = flat(p), r = yield* searching(f, { ...STEPS.normal, seed });
@@ -2503,11 +2503,11 @@ function* hinting(p, seed = 1) {
   return { move: m, why: why(p, m, r.score) };
 }
 
-/**
- * A review of a finished game: { seed, options, moves } and the seats played by people. Each of their moves is weighed by
- * a short search; returns the three largest swings and every missed trap: [{ n (the move's number, from 1), seat, played,
- * best, lost (points), trap (turns to a trap that was missed, or 0) }].
- */
+
+
+
+
+
 function* reviewing(game, people = [0, 1], budget = 1500) {
   const m = createMatch(stacking, { seed: game.seed, options: game.options }), out = [];
   for (let n = 0; n < game.moves.length; n++) {
@@ -2535,22 +2535,22 @@ $x.TIERS = TIERS; $x.STEPS = STEPS; $x.STEP_OF = STEP_OF; $x.askOf = askOf; $x.t
 return $x; })({});
 $m[13] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of stacking rules version 4 from b8347d3 (src/games/stacking/search.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// The stacking game's search: its own flat position (three tiers a cell in one typed array) with make and unmake, the
-// same moves as rules.js (the tests compare them on many positions), and an alpha-beta search held to a count of
-// positions looked at, never to time, so the same position and seed give the same move on any device, in a worker or not.
-// Whole numbers only. A move here is a number: kind of move (3 bits), from, to, and a stone kind or a direction.
+
+
+
+
+
 const { FIRST, LAST, FORWARD, LODE, LONGEST, QUIET, WARDEN, COURIER, SLINGER, PEBBLE, stepsOf } = $m[8];
 
 const MOVE = 0, STRIKE = 1, SLING = 2, TOPPLE = 3, DROP = 4, SWAP = 5;
 const code = (t, from, to, x = 0) => t | (from << 3) | (to << 10) | (x << 17);
 const typeOf = (m) => m & 7, fromOf = (m) => (m >> 3) & 127, toOf = (m) => (m >> 10) & 127, xOf = (m) => (m >> 17) & 7;
 const WIN = 1000000;
-/** A stone on the board is worth this much, by kind; height and place add to it. */
-const WORTH = [0, 30, 44, 40, 14];
-const BUSY = 2400; // more steps a search may go below its root than this, and it stops going deeper
 
-/** A small seeded stream, for the hash keys and for ties. */
+const WORTH = [0, 30, 44, 40, 14];
+const BUSY = 2400;
+
+
 function stream(seed) {
   let a = seed >>> 0 || 0x9e3779b9;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return (t ^ (t >>> 14)) >>> 0; };
@@ -2563,7 +2563,7 @@ function keysOf(n) {
   return k;
 }
 const near2 = new Map();
-/** For each cell, the cells one or two steps away. */
+
 function ringsOf(size) {
   if (near2.has(size)) return near2.get(size);
   const step = stepsOf(size), out = step.map((_, i) => { const s = new Set(); for (const a of step[i]) if (a >= 0) { s.add(a); for (const b of step[a]) if (b >= 0 && b !== i) s.add(b); } return Int16Array.from(s); });
@@ -2571,7 +2571,7 @@ function ringsOf(size) {
   return out;
 }
 
-/** The flat position, from a position of rules.js (in play, not in free placement). */
+
 function flat(p) {
   const size = p.size || 4, steps = stepsOf(size), n = steps.length, f = {
     n, size, step: Int16Array.from(steps.flat()), st: new Int8Array(n * 3).fill(-1), h: new Int8Array(n), pouch: new Int8Array(10), rows: Int8Array.from(steps.map((_, i) => rowAt(size, i))),
@@ -2622,7 +2622,7 @@ function canStrike(f, j, tier, kind, s) {
   if (kind === WARDEN) return H === 1;
   return true;
 }
-/** Can seat `by` strike the top stone of cell `at`? Looks outward from the cell: the first stone each way. */
+
 function attacked(f, at, by) {
   const H = f.h[at], step = f.step;
   if (!H) return false;
@@ -2640,7 +2640,7 @@ function attacked(f, at, by) {
         else if (k === 1) {
           if (kind === PEBBLE) { const back = (d + 3) % 6, w = fwd(f, by); if (w[0] === back || w[1] === back) return true; }
           else if (kind === LODE) { if (H <= 2) return true; }
-          else if (H === 1) return true; // a Warden
+          else if (H === 1) return true;
         }
       }
       break;
@@ -2650,7 +2650,7 @@ function attacked(f, at, by) {
 }
 const inDanger = (f, s) => f.lode[s] >= 0 && attacked(f, f.lode[s], 1 - s);
 
-/** Every move of the seat to move before the Lodestone rule, into `out` from `n`; returns the new length. `loud` only strikes and slings. */
+
 function moves(f, out, n = 0, loud = false) {
   const s = f.seat, step = f.step, N = f.n;
   for (let i = 0; i < N; i++) {
@@ -2711,7 +2711,7 @@ function moves(f, out, n = 0, loud = false) {
   return n;
 }
 
-/** Make a move; unmake takes the last one back. */
+
 function make(f, m) {
   const t = typeOf(m), from = fromOf(m), to = toOf(m), x = xOf(m), s = f.seat;
   const rec = [m, f.quiet, f.lode[0], f.lode[1], -1];
@@ -2748,13 +2748,13 @@ function unmake(f) {
   else swapSides(f);
   f.lode[0] = l0; f.lode[1] = l1;
 }
-/** The legal moves of the seat to move: its own Lodestone is safe after each. */
+
 function legal(f) {
   const buf = new Int32Array(512), n = moves(f, buf), out = [], s = f.seat;
   for (let k = 0; k < n; k++) { make(f, buf[k]); if (!inDanger(f, s)) out.push(buf[k]); unmake(f); }
   return out;
 }
-/** A move as rules.js writes it. */
+
 function moveOf(f, m) {
   const t = typeOf(m), from = fromOf(m), to = toOf(m), x = xOf(m);
   if (t === MOVE) return { do: "move", from, to };
@@ -2765,7 +2765,7 @@ function moveOf(f, m) {
   return { do: "swap" };
 }
 
-/** How the board stands for the seat to move. */
+
 function evaluate(f) {
   const s = f.seat, N = f.n, size = f.size;
   let v = 0;
@@ -2774,14 +2774,14 @@ function evaluate(f) {
     for (let k = 0; k < H; k++) {
       const st = f.st[i * 3 + k], kind = st % 5, mine = own(st) === s ? 1 : -1, last = k === H - 1;
       let w = WORTH[kind] - (last ? 0 : 7);
-      if (last && kind !== LODE) w += 5 * k; // height is reach
+      if (last && kind !== LODE) w += 5 * k;
       if (kind === PEBBLE) { const r = f.rows[i]; w += Math.max(0, own(st) === f.south ? size - 2 - r : r + size - 2) * 2; }
       v += mine * w;
     }
   }
   for (let k = 1; k < 5; k++) v += (f.pouch[s * 5 + k] - f.pouch[(1 - s) * 5 + k]) * ((WORTH[k] * 4) / 5 | 0);
   for (let t = 0; t < 2; t++) v += (t === s ? 1 : -1) * guard(f, t);
-  if (f.limit) { // the count at the limit: tiers topped, worth more as it nears
+  if (f.limit) {
     const left = f.limit * 2 + LAST[f.size] - (f.ply - f.began);
     let c = s === 0 ? FIRST[f.size] : -FIRST[f.size];
     for (let i = 0; i < N; i++) if (f.h[i]) c += (own(top(f, i)) === s ? 1 : -1) * f.h[i];
@@ -2789,9 +2789,9 @@ function evaluate(f) {
   }
   return v;
 }
-/** The weights of a Lodestone's safety: a rival stone beside it and close by (and per tier), room to step, no room, one way out, open now. */
+
 const TUNE = { beside: 6, close: 4, tall: 2, room: 6, shut: 30, one: 12, open: 40 };
-/** A Lodestone's safety, for its own seat: room to step to, friends beside it, rival stones close by, and whether it is open now. */
+
 function guard(f, t) {
   const at = f.lode[t];
   if (at < 0) return 0;
@@ -2799,22 +2799,22 @@ function guard(f, t) {
   let v = 0, room = 0;
   for (let d = 0; d < 6; d++) {
     const m = step[at * 6 + d];
-    if (m < 0) { v -= 3; continue; } // the edge hems it in
+    if (m < 0) { v -= 3; continue; }
     if (!f.h[m]) { v += 2; if (!attacked0(f, m, 1 - t, at)) room++; continue; }
     const x = top(f, m);
     v += own(x) === t ? 3 : -TUNE.beside;
-    if (own(x) !== t && f.h[m] <= tier + 1 && (f.h[m] <= 2) && x % 5 !== LODE) room++; // it could strike its way out
+    if (own(x) !== t && f.h[m] <= tier + 1 && (f.h[m] <= 2) && x % 5 !== LODE) room++;
   }
-  for (const m of f.rings[at]) if (f.h[m] && own(top(f, m)) !== t) v -= TUNE.close + TUNE.tall * f.h[m]; // rival stones close in
+  for (const m of f.rings[at]) if (f.h[m] && own(top(f, m)) !== t) v -= TUNE.close + TUNE.tall * f.h[m];
   v += room * TUNE.room - (room === 0 ? TUNE.shut : room === 1 ? TUNE.one : 0);
   if (attacked(f, at, 1 - t)) v -= TUNE.open;
   return v;
 }
-/** Would seat `by` strike an empty cell if the Lodestone of the other seat stood there (stepping from `from`)? */
+
 function attacked0(f, m, by, from) {
   const k = m * 3;
   f.st[k] = (1 - by) * 5; f.h[m] = 1;
-  const lift = f.h[from], hidden = f.st[from * 3 + lift - 1]; // the Lodestone leaves its cell, which may open a line
+  const lift = f.h[from], hidden = f.st[from * 3 + lift - 1];
   f.h[from] = lift - 1; f.st[from * 3 + lift - 1] = -1;
   const hit = attacked(f, m, by);
   f.h[from] = lift; f.st[from * 3 + lift - 1] = hidden;
@@ -2822,13 +2822,13 @@ function attacked0(f, m, by, from) {
   return hit;
 }
 
-/** Has the game ended here? Its score for the seat to move, or null. */
+
 function ended(f) {
   const played = f.ply - f.began;
   if (f.goal && f.seat === f.goal[0] && played >= f.goal[1] * 2) return -WIN + 500;
   if (f.quiet >= QUIET) return 0;
   if (f.limit && played >= f.limit * 2 + LAST[f.size]) {
-    let c = f.seat === 0 ? FIRST[f.size] : -FIRST[f.size], held = 0; // the first player's addition; a tie goes to the side holding more stones
+    let c = f.seat === 0 ? FIRST[f.size] : -FIRST[f.size], held = 0;
     for (let i = 0; i < f.n; i++) { if (f.h[i]) c += (own(top(f, i)) === f.seat ? 1 : -1) * f.h[i]; for (let k = 0; k < f.h[i]; k++) held += own(f.st[i * 3 + k]) === f.seat ? 1 : -1; }
     for (let k = 0; k < 5; k++) held += f.pouch[f.seat * 5 + k] - f.pouch[(1 - f.seat) * 5 + k];
     const lead = c || held;
@@ -2838,18 +2838,18 @@ function ended(f) {
   return null;
 }
 
-/**
- * Search the flat position. o: { budget (positions to look at), depth (deepest, plies), table (keep seen positions),
- * noise (added to each root move's score, for the easy steps), seed }. Returns { move, score, depth, nodes, rank }.
- * A generator: it pauses after each move at the root, so a page without a worker can draw between them.
- */
+
+
+
+
+
 function* thinking(f, o = {}) {
   const budget = o.budget ?? 4000, most = o.depth ?? 64, rnd = stream((o.seed ?? 1) >>> 0), size = 1 << 16;
   const tKey = o.table ? new Uint32Array(size) : null, tData = o.table ? new Int32Array(size * 3) : null;
   const bufs = Array.from({ length: 96 }, () => new Int32Array(512)), killers = new Int32Array(96 * 2).fill(-1);
   let nodes = 0, out = false;
   const kindAt = (i) => (f.h[i] ? top(f, i) % 5 : -1);
-  /** Strikes first, the best stone taken by the least; then topples, the remembered move, the killers, and the rest. */
+
   function order(buf, n, ply, hint) {
     const score = new Int32Array(n);
     for (let k = 0; k < n; k++) {
@@ -2860,7 +2860,7 @@ function* thinking(f, o = {}) {
       else if (t === TOPPLE) v = 9e4;
       else if (m === killers[ply * 2] || m === killers[ply * 2 + 1]) v = 8e4;
       else if (t === DROP) v = 100 + xOf(m);
-      else if (t === MOVE && f.h[toOf(m)]) v = 300; // a climb
+      else if (t === MOVE && f.h[toOf(m)]) v = 300;
       score[k] = v;
     }
     for (let a = 1; a < n; a++) { const m = buf[a], v = score[a]; let b = a - 1; while (b >= 0 && score[b] < v) { buf[b + 1] = buf[b]; score[b + 1] = score[b]; b--; } buf[b + 1] = m; score[b + 1] = v; }
@@ -2899,15 +2899,15 @@ function* thinking(f, o = {}) {
     const buf = bufs[ply], n = moves(f, buf), s = f.seat, a0 = alpha;
     order(buf, n, ply, hint);
     let best = -WIN * 2, bestMove = -1, count = 0;
-    const held = o.reduce && inDanger(f, s); // no shortcuts while our own Lodestone is open
+    const held = o.reduce && inDanger(f, s);
     for (let k = 0; k < n; k++) {
       const m = buf[k];
       make(f, m);
       if (inDanger(f, s)) { unmake(f); continue; }
       count++; nodes++;
-      const check = ext < 3 && inDanger(f, 1 - s) ? 1 : 0; // a move that opens the rival Lodestone is looked at one step deeper
+      const check = ext < 3 && inDanger(f, 1 - s) ? 1 : 0;
       let v;
-      if (o.reduce && count > 1) { // the strongest step: later moves first with a narrow window, quiet late ones a step or two shallower, again in full if they surprise
+      if (o.reduce && count > 1) {
         const t = typeOf(m), cut = !held && !check && depth >= 3 && count > 3 && (t === MOVE || t === DROP) && m !== killers[ply * 2] && m !== killers[ply * 2 + 1] ? (count > 10 ? 2 : 1) : 0;
         v = -search(depth - 1 + check - cut, -alpha - 1, -alpha, ply + 1, ext + check);
         if (!out && v > alpha && (cut || v < beta)) v = -search(depth - 1 + check, -beta, -alpha, ply + 1, ext + check);
@@ -2918,11 +2918,11 @@ function* thinking(f, o = {}) {
       if (v > alpha) alpha = v;
       if (alpha >= beta) { if (typeOf(m) === MOVE || typeOf(m) === DROP) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = m; } break; }
     }
-    if (!count) return -WIN + ply; // no legal move: lost, and sooner is worse
+    if (!count) return -WIN + ply;
     if (tKey) { tKey[slot] = (f.hash ^ (f.quiet << 20)) >>> 0; tData[slot * 3] = (depth << 2) | (best <= a0 ? 2 : best >= beta ? 1 : 0); tData[slot * 3 + 1] = best; tData[slot * 3 + 2] = bestMove; }
     return best;
   }
-  // the root: every legal move, in a seeded order so equal moves vary from game to game
+
   const all = legal(f);
   if (!all.length) return { move: -1, score: -WIN, depth: 0, nodes: 0, line: [] };
   for (let k = all.length - 1; k > 0; k--) { const j = rnd() % (k + 1); [all[k], all[j]] = [all[j], all[k]]; }
@@ -2940,12 +2940,12 @@ function* thinking(f, o = {}) {
       const v = -search(depth - 1 + check, -WIN * 2, o.noise ? WIN * 2 : -alpha, 1, check);
       unmake(f);
       if (out) break;
-      r.v = (done.length && !o.noise && v <= alpha ? Math.min(v, alpha - 1) : v) + noise[r.k]; // a move no better than the best so far is known only to be no better
+      r.v = (done.length && !o.noise && v <= alpha ? Math.min(v, alpha - 1) : v) + noise[r.k];
       done.push(r);
       if (r.v > alpha) alpha = r.v;
       yield;
     }
-    if (out) { // a part-searched depth: a move that beat the last best at this depth is taken
+    if (out) {
       const top1 = done.reduce((a, r) => (r.v > a.v ? r : a), done[0]);
       if (prev && top1 && top1 !== done[0]) best = top1;
       break;
@@ -2954,7 +2954,7 @@ function* thinking(f, o = {}) {
     best = rank[0];
     reached = depth;
     if (Math.abs(best.v) >= WIN - 2000 || nodes >= budget) break;
-    if (nodes * 4 > budget * 3) break; // the next depth would not finish
+    if (nodes * 4 > budget * 3) break;
   }
   return { move: best.m, score: best.v, depth: reached, nodes, rank: rank.map((r) => [r.m, r.v]) };
 }
@@ -2967,26 +2967,26 @@ $x.MOVE = MOVE; $x.STRIKE = STRIKE; $x.SLING = SLING; $x.TOPPLE = TOPPLE; $x.DRO
 return $x; })({});
 $m[12] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of stacking rules version 4 from b8347d3 (src/games/stacking/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for the stacking game, in five steps, on the search in search.js. Each step is held to a count of positions it may
-// look at, never to time, so a bot's move is the same on any device and in a worker or not:
-//   1 easy: one move ahead, with noise. 2: two moves ahead. 3 normal: a search to 3,000 positions, strikes and threats first.
-//   4 hard: 20,000 positions and a table of positions seen. 5 strongest: 80,000 positions.
-// A move that opens the rival Lodestone is always looked at one step deeper, so a trap in two is not missed from step 3 up.
-// Also here: free placement (by a plain plan), a hint that says why, and a review of a finished game.
+
+
+
+
+
+
+
 const { createMatch } = $m[1];
 const { KINDS, LODE, PLACE_LEAST, WARDEN, boardOf, hasMove, kindOf, legalOf, lodeOf, make, nameOf, sizeOf, stacking, stepsOf, threatened, topOf } = $m[8];
 const { WIN, flat, legal, make: makeFlat, moveOf, thinking: searching } = $m[13];
 
 const TIERS = ["easy", "normal", "hard", "master"];
-/** What each step may look at. gentle is the lesson's bot: one move ahead, very loose. */
+
 const STEPS = {
   gentle: { depth: 1, noise: 240 }, easy: { depth: 1, noise: 30 }, two: { depth: 2, budget: 1e9 },
   normal: { budget: 8000 }, hard: { budget: 20000, table: true }, master: { budget: 80000, table: true, reduce: true },
 };
 const STEP_OF = { gentle: 1, easy: 1, two: 2, normal: 3, hard: 4, master: 5 };
 
-/** Free placement by a plain plan: the Lodestone at the back with the Warden beside it, Pebbles in front, the rest between. */
+
 function placing(p, dice) {
   const s = p.seat, all = legalOf(p), size = sizeOf(p), keep = size === 3 ? 1 : 2, left = p.hand[s].reduce((a, b) => a + b, 0);
   if (p.placed[s] >= PLACE_LEAST && left <= keep) return all.find((m) => m.do === "stop");
@@ -2994,25 +2994,25 @@ function placing(p, dice) {
   let best = -Infinity, pick = all[0];
   for (const m of all) {
     if (m.do !== "place") continue;
-    const [q, r] = cells[m.to], depth = size - Math.abs(r); // 0 on the back row
+    const [q, r] = cells[m.to], depth = size - Math.abs(r);
     const want = [0, 0, 1, 1, 2][m.kind], first = [50, 30, 8, 12, 16][m.kind];
     let v = first - 12 * Math.abs(depth - want) + dice.below(7);
     if (lode >= 0 && step[m.to].includes(lode)) v += m.kind === WARDEN ? 24 : 6;
-    if (m.kind === LODE) v -= Math.abs(2 * q + r) * 2; // near the middle
+    if (m.kind === LODE) v -= Math.abs(2 * q + r) * 2;
     if (v > best) { best = v; pick = m; }
   }
   return pick;
 }
 
-/** The search's settings for a step, and its seed, drawn from the dice before anything else so both ways of thinking draw alike. */
+
 const askOf = (tier, dice) => ({ ...(STEPS[tier] || STEPS.normal), seed: dice.below(0x40000000) });
 
-/** Thinks in parts, so a page can draw between them; returns the chosen move. */
+
 function* thinking(p, dice, tier = "normal") {
   if (p.phase === "place") return placing(p, dice);
   return yield* deciding(p, askOf(tier, dice));
 }
-/** The search's choice for settings already drawn: the same here and in a worker. */
+
 function* deciding(p, o) {
   const f = flat(p), r = yield* searching(f, o);
   return r.move < 0 ? legalOf(p)[0] : moveOf(f, r.move);
@@ -3022,15 +3022,15 @@ function choose(p, dice, tier) {
   for (;;) { const s = t.next(); if (s.done) return s.value; }
 }
 
-/** A move as the search writes it, found in the flat position's list. */
+
 function codeOf(f, m) {
   const want = JSON.stringify(m);
   return legal(f).find((c) => JSON.stringify(moveOf(f, c)) === want) ?? -1;
 }
-/** Plies to a trap, from a search's score, or 0. */
+
 const trapIn = (v) => (v >= WIN - 2000 ? WIN - v : 0);
 
-/** Why a move is good, in one sentence, for a hint. */
+
 function why(p, m, score = 0) {
   const s = p.seat, q = make(p, m).position, kind = (st) => KINDS[kindOf(st)], at = (i) => nameOf(p, i), plies = trapIn(score);
   if (m.do !== "swap" && !hasMove(q)) return "It traps the rival Lodestone: they have no legal move left.";
@@ -3049,7 +3049,7 @@ function why(p, m, score = 0) {
   return `${text[0].toUpperCase()}${text.slice(1)}.`;
 }
 
-/** A hint for the seat to move: the normal bot's choice and why, or null in free placement. */
+
 function* hinting(p, seed = 1) {
   if (p.phase === "place") return null;
   const f = flat(p), r = yield* searching(f, { ...STEPS.normal, seed });
@@ -3058,11 +3058,11 @@ function* hinting(p, seed = 1) {
   return { move: m, why: why(p, m, r.score) };
 }
 
-/**
- * A review of a finished game: { seed, options, moves } and the seats played by people. Each of their moves is weighed by
- * a short search; returns the three largest swings and every missed trap: [{ n (the move's number, from 1), seat, played,
- * best, lost (points), trap (turns to a trap that was missed, or 0) }].
- */
+
+
+
+
+
 function* reviewing(game, people = [0, 1], budget = 1500) {
   const m = createMatch(stacking, { seed: game.seed, options: game.options }), out = [];
   for (let n = 0; n < game.moves.length; n++) {
@@ -3090,22 +3090,22 @@ $x.TIERS = TIERS; $x.STEPS = STEPS; $x.STEP_OF = STEP_OF; $x.askOf = askOf; $x.t
 return $x; })({});
 $m[15] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of stacking rules version 3 from v0.10.13 (src/games/stacking/search.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// The stacking game's search: its own flat position (three tiers a cell in one typed array) with make and unmake, the
-// same moves as rules.js (the tests compare them on many positions), and an alpha-beta search held to a count of
-// positions looked at, never to time, so the same position and seed give the same move on any device, in a worker or not.
-// Whole numbers only. A move here is a number: kind of move (3 bits), from, to, and a stone kind or a direction.
+
+
+
+
+
 const { FIRST, FORWARD, LODE, LONGEST, QUIET, WARDEN, COURIER, SLINGER, PEBBLE, stepsOf } = $m[9];
 
 const MOVE = 0, STRIKE = 1, SLING = 2, TOPPLE = 3, DROP = 4, SWAP = 5;
 const code = (t, from, to, x = 0) => t | (from << 3) | (to << 10) | (x << 17);
 const typeOf = (m) => m & 7, fromOf = (m) => (m >> 3) & 127, toOf = (m) => (m >> 10) & 127, xOf = (m) => (m >> 17) & 7;
 const WIN = 1000000;
-/** A stone on the board is worth this much, by kind; height and place add to it. */
-const WORTH = [0, 30, 44, 40, 14];
-const BUSY = 2400; // more steps a search may go below its root than this, and it stops going deeper
 
-/** A small seeded stream, for the hash keys and for ties. */
+const WORTH = [0, 30, 44, 40, 14];
+const BUSY = 2400;
+
+
 function stream(seed) {
   let a = seed >>> 0 || 0x9e3779b9;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return (t ^ (t >>> 14)) >>> 0; };
@@ -3118,7 +3118,7 @@ function keysOf(n) {
   return k;
 }
 const near2 = new Map();
-/** For each cell, the cells one or two steps away. */
+
 function ringsOf(size) {
   if (near2.has(size)) return near2.get(size);
   const step = stepsOf(size), out = step.map((_, i) => { const s = new Set(); for (const a of step[i]) if (a >= 0) { s.add(a); for (const b of step[a]) if (b >= 0 && b !== i) s.add(b); } return Int16Array.from(s); });
@@ -3126,7 +3126,7 @@ function ringsOf(size) {
   return out;
 }
 
-/** The flat position, from a position of rules.js (in play, not in free placement). */
+
 function flat(p) {
   const size = p.size || 4, steps = stepsOf(size), n = steps.length, f = {
     n, size, step: Int16Array.from(steps.flat()), st: new Int8Array(n * 3).fill(-1), h: new Int8Array(n), pouch: new Int8Array(10), rows: Int8Array.from(steps.map((_, i) => rowAt(size, i))),
@@ -3177,7 +3177,7 @@ function canStrike(f, j, tier, kind, s) {
   if (kind === WARDEN) return H === 1;
   return true;
 }
-/** Can seat `by` strike the top stone of cell `at`? Looks outward from the cell: the first stone each way. */
+
 function attacked(f, at, by) {
   const H = f.h[at], step = f.step;
   if (!H) return false;
@@ -3195,7 +3195,7 @@ function attacked(f, at, by) {
         else if (k === 1) {
           if (kind === PEBBLE) { const back = (d + 3) % 6, w = fwd(f, by); if (w[0] === back || w[1] === back) return true; }
           else if (kind === LODE) { if (H <= 2) return true; }
-          else if (H === 1) return true; // a Warden
+          else if (H === 1) return true;
         }
       }
       break;
@@ -3205,7 +3205,7 @@ function attacked(f, at, by) {
 }
 const inDanger = (f, s) => f.lode[s] >= 0 && attacked(f, f.lode[s], 1 - s);
 
-/** Every move of the seat to move before the Lodestone rule, into `out` from `n`; returns the new length. `loud` only strikes and slings. */
+
 function moves(f, out, n = 0, loud = false) {
   const s = f.seat, step = f.step, N = f.n;
   for (let i = 0; i < N; i++) {
@@ -3266,7 +3266,7 @@ function moves(f, out, n = 0, loud = false) {
   return n;
 }
 
-/** Make a move; unmake takes the last one back. */
+
 function make(f, m) {
   const t = typeOf(m), from = fromOf(m), to = toOf(m), x = xOf(m), s = f.seat;
   const rec = [m, f.quiet, f.lode[0], f.lode[1], -1];
@@ -3303,13 +3303,13 @@ function unmake(f) {
   else swapSides(f);
   f.lode[0] = l0; f.lode[1] = l1;
 }
-/** The legal moves of the seat to move: its own Lodestone is safe after each. */
+
 function legal(f) {
   const buf = new Int32Array(512), n = moves(f, buf), out = [], s = f.seat;
   for (let k = 0; k < n; k++) { make(f, buf[k]); if (!inDanger(f, s)) out.push(buf[k]); unmake(f); }
   return out;
 }
-/** A move as rules.js writes it. */
+
 function moveOf(f, m) {
   const t = typeOf(m), from = fromOf(m), to = toOf(m), x = xOf(m);
   if (t === MOVE) return { do: "move", from, to };
@@ -3320,7 +3320,7 @@ function moveOf(f, m) {
   return { do: "swap" };
 }
 
-/** How the board stands for the seat to move. */
+
 function evaluate(f) {
   const s = f.seat, N = f.n, size = f.size;
   let v = 0;
@@ -3329,14 +3329,14 @@ function evaluate(f) {
     for (let k = 0; k < H; k++) {
       const st = f.st[i * 3 + k], kind = st % 5, mine = own(st) === s ? 1 : -1, last = k === H - 1;
       let w = WORTH[kind] - (last ? 0 : 7);
-      if (last && kind !== LODE) w += 5 * k; // height is reach
+      if (last && kind !== LODE) w += 5 * k;
       if (kind === PEBBLE) { const r = f.rows[i]; w += Math.max(0, own(st) === f.south ? size - 2 - r : r + size - 2) * 2; }
       v += mine * w;
     }
   }
   for (let k = 1; k < 5; k++) v += (f.pouch[s * 5 + k] - f.pouch[(1 - s) * 5 + k]) * ((WORTH[k] * 4) / 5 | 0);
   for (let t = 0; t < 2; t++) v += (t === s ? 1 : -1) * guard(f, t);
-  if (f.limit) { // the count at the limit: tiers topped, worth more as it nears
+  if (f.limit) {
     const left = f.limit * 2 - (f.ply - f.began);
     let c = s === 0 ? FIRST[f.size] : -FIRST[f.size];
     for (let i = 0; i < N; i++) if (f.h[i]) c += (own(top(f, i)) === s ? 1 : -1) * f.h[i];
@@ -3344,9 +3344,9 @@ function evaluate(f) {
   }
   return v;
 }
-/** The weights of a Lodestone's safety: a rival stone beside it and close by (and per tier), room to step, no room, one way out, open now. */
+
 const TUNE = { beside: 6, close: 4, tall: 2, room: 6, shut: 30, one: 12, open: 40 };
-/** A Lodestone's safety, for its own seat: room to step to, friends beside it, rival stones close by, and whether it is open now. */
+
 function guard(f, t) {
   const at = f.lode[t];
   if (at < 0) return 0;
@@ -3354,22 +3354,22 @@ function guard(f, t) {
   let v = 0, room = 0;
   for (let d = 0; d < 6; d++) {
     const m = step[at * 6 + d];
-    if (m < 0) { v -= 3; continue; } // the edge hems it in
+    if (m < 0) { v -= 3; continue; }
     if (!f.h[m]) { v += 2; if (!attacked0(f, m, 1 - t, at)) room++; continue; }
     const x = top(f, m);
     v += own(x) === t ? 3 : -TUNE.beside;
-    if (own(x) !== t && f.h[m] <= tier + 1 && (f.h[m] <= 2) && x % 5 !== LODE) room++; // it could strike its way out
+    if (own(x) !== t && f.h[m] <= tier + 1 && (f.h[m] <= 2) && x % 5 !== LODE) room++;
   }
-  for (const m of f.rings[at]) if (f.h[m] && own(top(f, m)) !== t) v -= TUNE.close + TUNE.tall * f.h[m]; // rival stones close in
+  for (const m of f.rings[at]) if (f.h[m] && own(top(f, m)) !== t) v -= TUNE.close + TUNE.tall * f.h[m];
   v += room * TUNE.room - (room === 0 ? TUNE.shut : room === 1 ? TUNE.one : 0);
   if (attacked(f, at, 1 - t)) v -= TUNE.open;
   return v;
 }
-/** Would seat `by` strike an empty cell if the Lodestone of the other seat stood there (stepping from `from`)? */
+
 function attacked0(f, m, by, from) {
   const k = m * 3;
   f.st[k] = (1 - by) * 5; f.h[m] = 1;
-  const lift = f.h[from], hidden = f.st[from * 3 + lift - 1]; // the Lodestone leaves its cell, which may open a line
+  const lift = f.h[from], hidden = f.st[from * 3 + lift - 1];
   f.h[from] = lift - 1; f.st[from * 3 + lift - 1] = -1;
   const hit = attacked(f, m, by);
   f.h[from] = lift; f.st[from * 3 + lift - 1] = hidden;
@@ -3377,13 +3377,13 @@ function attacked0(f, m, by, from) {
   return hit;
 }
 
-/** Has the game ended here? Its score for the seat to move, or null. */
+
 function ended(f) {
   const played = f.ply - f.began;
   if (f.goal && f.seat === f.goal[0] && played >= f.goal[1] * 2) return -WIN + 500;
   if (f.quiet >= QUIET) return 0;
   if (f.limit && played >= f.limit * 2) {
-    let c = f.seat === 0 ? FIRST[f.size] : -FIRST[f.size], held = 0; // the first player's addition; a tie goes to the side holding more stones
+    let c = f.seat === 0 ? FIRST[f.size] : -FIRST[f.size], held = 0;
     for (let i = 0; i < f.n; i++) { if (f.h[i]) c += (own(top(f, i)) === f.seat ? 1 : -1) * f.h[i]; for (let k = 0; k < f.h[i]; k++) held += own(f.st[i * 3 + k]) === f.seat ? 1 : -1; }
     for (let k = 0; k < 5; k++) held += f.pouch[f.seat * 5 + k] - f.pouch[(1 - f.seat) * 5 + k];
     const lead = c || held;
@@ -3393,18 +3393,18 @@ function ended(f) {
   return null;
 }
 
-/**
- * Search the flat position. o: { budget (positions to look at), depth (deepest, plies), table (keep seen positions),
- * noise (added to each root move's score, for the easy steps), seed }. Returns { move, score, depth, nodes, rank }.
- * A generator: it pauses after each move at the root, so a page without a worker can draw between them.
- */
+
+
+
+
+
 function* thinking(f, o = {}) {
   const budget = o.budget ?? 4000, most = o.depth ?? 64, rnd = stream((o.seed ?? 1) >>> 0), size = 1 << 16;
   const tKey = o.table ? new Uint32Array(size) : null, tData = o.table ? new Int32Array(size * 3) : null;
   const bufs = Array.from({ length: 96 }, () => new Int32Array(512)), killers = new Int32Array(96 * 2).fill(-1);
   let nodes = 0, out = false;
   const kindAt = (i) => (f.h[i] ? top(f, i) % 5 : -1);
-  /** Strikes first, the best stone taken by the least; then topples, the remembered move, the killers, and the rest. */
+
   function order(buf, n, ply, hint) {
     const score = new Int32Array(n);
     for (let k = 0; k < n; k++) {
@@ -3415,7 +3415,7 @@ function* thinking(f, o = {}) {
       else if (t === TOPPLE) v = 9e4;
       else if (m === killers[ply * 2] || m === killers[ply * 2 + 1]) v = 8e4;
       else if (t === DROP) v = 100 + xOf(m);
-      else if (t === MOVE && f.h[toOf(m)]) v = 300; // a climb
+      else if (t === MOVE && f.h[toOf(m)]) v = 300;
       score[k] = v;
     }
     for (let a = 1; a < n; a++) { const m = buf[a], v = score[a]; let b = a - 1; while (b >= 0 && score[b] < v) { buf[b + 1] = buf[b]; score[b + 1] = score[b]; b--; } buf[b + 1] = m; score[b + 1] = v; }
@@ -3454,15 +3454,15 @@ function* thinking(f, o = {}) {
     const buf = bufs[ply], n = moves(f, buf), s = f.seat, a0 = alpha;
     order(buf, n, ply, hint);
     let best = -WIN * 2, bestMove = -1, count = 0;
-    const held = o.reduce && inDanger(f, s); // no shortcuts while our own Lodestone is open
+    const held = o.reduce && inDanger(f, s);
     for (let k = 0; k < n; k++) {
       const m = buf[k];
       make(f, m);
       if (inDanger(f, s)) { unmake(f); continue; }
       count++; nodes++;
-      const check = ext < 3 && inDanger(f, 1 - s) ? 1 : 0; // a move that opens the rival Lodestone is looked at one step deeper
+      const check = ext < 3 && inDanger(f, 1 - s) ? 1 : 0;
       let v;
-      if (o.reduce && count > 1) { // the strongest step: later moves first with a narrow window, quiet late ones a step or two shallower, again in full if they surprise
+      if (o.reduce && count > 1) {
         const t = typeOf(m), cut = !held && !check && depth >= 3 && count > 3 && (t === MOVE || t === DROP) && m !== killers[ply * 2] && m !== killers[ply * 2 + 1] ? (count > 10 ? 2 : 1) : 0;
         v = -search(depth - 1 + check - cut, -alpha - 1, -alpha, ply + 1, ext + check);
         if (!out && v > alpha && (cut || v < beta)) v = -search(depth - 1 + check, -beta, -alpha, ply + 1, ext + check);
@@ -3473,11 +3473,11 @@ function* thinking(f, o = {}) {
       if (v > alpha) alpha = v;
       if (alpha >= beta) { if (typeOf(m) === MOVE || typeOf(m) === DROP) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = m; } break; }
     }
-    if (!count) return -WIN + ply; // no legal move: lost, and sooner is worse
+    if (!count) return -WIN + ply;
     if (tKey) { tKey[slot] = (f.hash ^ (f.quiet << 20)) >>> 0; tData[slot * 3] = (depth << 2) | (best <= a0 ? 2 : best >= beta ? 1 : 0); tData[slot * 3 + 1] = best; tData[slot * 3 + 2] = bestMove; }
     return best;
   }
-  // the root: every legal move, in a seeded order so equal moves vary from game to game
+
   const all = legal(f);
   if (!all.length) return { move: -1, score: -WIN, depth: 0, nodes: 0, line: [] };
   for (let k = all.length - 1; k > 0; k--) { const j = rnd() % (k + 1); [all[k], all[j]] = [all[j], all[k]]; }
@@ -3495,12 +3495,12 @@ function* thinking(f, o = {}) {
       const v = -search(depth - 1 + check, -WIN * 2, o.noise ? WIN * 2 : -alpha, 1, check);
       unmake(f);
       if (out) break;
-      r.v = (done.length && !o.noise && v <= alpha ? Math.min(v, alpha - 1) : v) + noise[r.k]; // a move no better than the best so far is known only to be no better
+      r.v = (done.length && !o.noise && v <= alpha ? Math.min(v, alpha - 1) : v) + noise[r.k];
       done.push(r);
       if (r.v > alpha) alpha = r.v;
       yield;
     }
-    if (out) { // a part-searched depth: a move that beat the last best at this depth is taken
+    if (out) {
       const top1 = done.reduce((a, r) => (r.v > a.v ? r : a), done[0]);
       if (prev && top1 && top1 !== done[0]) best = top1;
       break;
@@ -3509,7 +3509,7 @@ function* thinking(f, o = {}) {
     best = rank[0];
     reached = depth;
     if (Math.abs(best.v) >= WIN - 2000 || nodes >= budget) break;
-    if (nodes * 4 > budget * 3) break; // the next depth would not finish
+    if (nodes * 4 > budget * 3) break;
   }
   return { move: best.m, score: best.v, depth: reached, nodes, rank: rank.map((r) => [r.m, r.v]) };
 }
@@ -3522,26 +3522,26 @@ $x.MOVE = MOVE; $x.STRIKE = STRIKE; $x.SLING = SLING; $x.TOPPLE = TOPPLE; $x.DRO
 return $x; })({});
 $m[14] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of stacking rules version 3 from v0.10.13 (src/games/stacking/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for the stacking game, in five steps, on the search in search.js. Each step is held to a count of positions it may
-// look at, never to time, so a bot's move is the same on any device and in a worker or not:
-//   1 easy: one move ahead, with noise. 2: two moves ahead. 3 normal: a search to 3,000 positions, strikes and threats first.
-//   4 hard: 20,000 positions and a table of positions seen. 5 strongest: 80,000 positions.
-// A move that opens the rival Lodestone is always looked at one step deeper, so a trap in two is not missed from step 3 up.
-// Also here: free placement (by a plain plan), a hint that says why, and a review of a finished game.
+
+
+
+
+
+
+
 const { createMatch } = $m[1];
 const { KINDS, LODE, PLACE_LEAST, WARDEN, boardOf, hasMove, kindOf, legalOf, lodeOf, make, nameOf, sizeOf, stacking, stepsOf, threatened, topOf } = $m[9];
 const { WIN, flat, legal, make: makeFlat, moveOf, thinking: searching } = $m[15];
 
 const TIERS = ["easy", "normal", "hard", "master"];
-/** What each step may look at. gentle is the lesson's bot: one move ahead, very loose. */
+
 const STEPS = {
   gentle: { depth: 1, noise: 240 }, easy: { depth: 1, noise: 30 }, two: { depth: 2, budget: 1e9 },
   normal: { budget: 8000 }, hard: { budget: 20000, table: true }, master: { budget: 80000, table: true, reduce: true },
 };
 const STEP_OF = { gentle: 1, easy: 1, two: 2, normal: 3, hard: 4, master: 5 };
 
-/** Free placement by a plain plan: the Lodestone at the back with the Warden beside it, Pebbles in front, the rest between. */
+
 function placing(p, dice) {
   const s = p.seat, all = legalOf(p), size = sizeOf(p), keep = size === 3 ? 1 : 2, left = p.hand[s].reduce((a, b) => a + b, 0);
   if (p.placed[s] >= PLACE_LEAST && left <= keep) return all.find((m) => m.do === "stop");
@@ -3549,25 +3549,25 @@ function placing(p, dice) {
   let best = -Infinity, pick = all[0];
   for (const m of all) {
     if (m.do !== "place") continue;
-    const [q, r] = cells[m.to], depth = size - Math.abs(r); // 0 on the back row
+    const [q, r] = cells[m.to], depth = size - Math.abs(r);
     const want = [0, 0, 1, 1, 2][m.kind], first = [50, 30, 8, 12, 16][m.kind];
     let v = first - 12 * Math.abs(depth - want) + dice.below(7);
     if (lode >= 0 && step[m.to].includes(lode)) v += m.kind === WARDEN ? 24 : 6;
-    if (m.kind === LODE) v -= Math.abs(2 * q + r) * 2; // near the middle
+    if (m.kind === LODE) v -= Math.abs(2 * q + r) * 2;
     if (v > best) { best = v; pick = m; }
   }
   return pick;
 }
 
-/** The search's settings for a step, and its seed, drawn from the dice before anything else so both ways of thinking draw alike. */
+
 const askOf = (tier, dice) => ({ ...(STEPS[tier] || STEPS.normal), seed: dice.below(0x40000000) });
 
-/** Thinks in parts, so a page can draw between them; returns the chosen move. */
+
 function* thinking(p, dice, tier = "normal") {
   if (p.phase === "place") return placing(p, dice);
   return yield* deciding(p, askOf(tier, dice));
 }
-/** The search's choice for settings already drawn: the same here and in a worker. */
+
 function* deciding(p, o) {
   const f = flat(p), r = yield* searching(f, o);
   return r.move < 0 ? legalOf(p)[0] : moveOf(f, r.move);
@@ -3577,15 +3577,15 @@ function choose(p, dice, tier) {
   for (;;) { const s = t.next(); if (s.done) return s.value; }
 }
 
-/** A move as the search writes it, found in the flat position's list. */
+
 function codeOf(f, m) {
   const want = JSON.stringify(m);
   return legal(f).find((c) => JSON.stringify(moveOf(f, c)) === want) ?? -1;
 }
-/** Plies to a trap, from a search's score, or 0. */
+
 const trapIn = (v) => (v >= WIN - 2000 ? WIN - v : 0);
 
-/** Why a move is good, in one sentence, for a hint. */
+
 function why(p, m, score = 0) {
   const s = p.seat, q = make(p, m).position, kind = (st) => KINDS[kindOf(st)], at = (i) => nameOf(p, i), plies = trapIn(score);
   if (m.do !== "swap" && !hasMove(q)) return "It traps the rival Lodestone: they have no legal move left.";
@@ -3604,7 +3604,7 @@ function why(p, m, score = 0) {
   return `${text[0].toUpperCase()}${text.slice(1)}.`;
 }
 
-/** A hint for the seat to move: the normal bot's choice and why, or null in free placement. */
+
 function* hinting(p, seed = 1) {
   if (p.phase === "place") return null;
   const f = flat(p), r = yield* searching(f, { ...STEPS.normal, seed });
@@ -3613,11 +3613,11 @@ function* hinting(p, seed = 1) {
   return { move: m, why: why(p, m, r.score) };
 }
 
-/**
- * A review of a finished game: { seed, options, moves } and the seats played by people. Each of their moves is weighed by
- * a short search; returns the three largest swings and every missed trap: [{ n (the move's number, from 1), seat, played,
- * best, lost (points), trap (turns to a trap that was missed, or 0) }].
- */
+
+
+
+
+
 function* reviewing(game, people = [0, 1], budget = 1500) {
   const m = createMatch(stacking, { seed: game.seed, options: game.options }), out = [];
   for (let n = 0; n < game.moves.length; n++) {
@@ -8160,7 +8160,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "ff0acd64";
+const BUILD = "0c9ddac3";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;

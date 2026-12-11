@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-M2j1uPiQYqlJgW3cdKrWf6Al4ptd5oH0LgtW+dkpRCs='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oCnqmTBOYhITowhHOaaUpm7wdvVa1CrDpuVlCOVYURM='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Pastorale of Plenty · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1016,56 +1016,56 @@ $x.hexBoard = hexBoard; $x.joined = joined;
 return $x; })({});
 $m[8] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of glass rules version 8 from ea56374 (src/games/glass/corner.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Pastorale of Plenty, Traditional (rules version 8, ruling 175): the settle-and-trade game as its original is played, on corners and
-// edges. Nineteen land hexes in a frame of sea (thirty at five and six seats), five goods, settlements and cities on the corners
-// where hexes meet and roads on the edges between them, the original's costs, piece counts, bank, card deck, awards and
-// thresholds, harbours on the coast and the robber starting on the desert. The island is dealt at random from the standard
-// counts, with the two busiest numbers never side by side; the printed beginner map is not used.
-// Capo and Custom keep the hex-centre game in rules.js; this file holds only Traditional, and rules.js hands it the work.
+
+
+
+
+
+
+
 const { hexBoard } = $m[7];
 
 const NONE = -1, DESERT = -1;
-/** Port kinds: a good's own 2:1 harbour (0 to 4), or ANY, the 3:1 harbour. */
+
 const ANY = 5;
-/** Our five goods. The Traditional words (the test skin): grain, ore, brick, lumber, wool. */
+
 const WARES = ["Grain", "Glass", "Clay", "Salt", "Fleece"];
-/** What each build costs, good by good: grain, ore, brick, lumber, wool. */
+
 const PRICE = { road: [0, 0, 1, 1, 0], settlement: [1, 0, 1, 1, 1], city: [2, 3, 0, 0, 0], card: [1, 1, 0, 0, 1] };
-/** Each player's pieces. */
+
 const PIECES = { road: 15, settlement: 5, city: 4 };
-/** The development cards: a knight moves the robber, two free roads, two goods from the bank, every card of one good, a point. */
+
 const CARDS = ["knight", "roads", "plenty", "monopoly", "point"];
-/** Thresholds: largest army at 3 knights, longest road at 5 roads, a hand of more than 7 halves on a 7, 10 points to win. */
+
 const LIMITS = { army: 3, road: 5, hand: 7, goal: 10 };
-/** What a 1:1 offer between players may be (the hex game's terms, kept): n of one good for k of another. */
+
 const TERMS = [[1, 1], [2, 1], [3, 1], [1, 2], [1, 3]];
-/** The two boards: the base island for two to four seats, the larger one for five and six. Tiles are counted good by good. */
+
 const LAYOUTS = {
   base: { radius: 3, tiles: [4, 3, 3, 4, 4], deserts: 1, tokens: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12], deck: { knight: 14, roads: 2, plenty: 2, monopoly: 2, point: 5 }, bank: 19, ports: [ANY, ANY, ANY, ANY, 0, 1, 2, 3, 4] },
   big: { radius: 4, tiles: [6, 5, 5, 6, 6], deserts: 2, tokens: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12], deck: { knight: 20, roads: 3, plenty: 3, monopoly: 3, point: 5 }, bank: 24, ports: [ANY, ANY, ANY, ANY, ANY, 0, 1, 2, 3, 4, 4] },
 };
-/** Ways in 36 that two dice make each number. */
+
 const WAYS = [0, 0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1];
 const HOT = [6, 8];
 
-/** The six corners of a hex about its middle, k = 0 at the top and on clockwise, in whole steps: across, half a hex's width
- *  (its width is 2 of them); down, a quarter of its height (its height is 4). Whole numbers keep the rules the same on every machine. */
+
+
 const CORNER = [[0, -2], [1, -1], [1, 1], [0, 2], [-1, 1], [-1, -1]];
 const keyOf = (x, y) => `${x},${y}`;
 const shapes = new Map();
-/** Is a cell land on this board? The base island is the hexagon of 19; the larger one has rows of 3, 4, 5, 6, 5, 4 and 3. */
+
 function dryOf(name, [q, r]) {
   if (name === "base") return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= 2;
   const L = 6 - Math.abs(r), lo = -(L + r) / 2;
   return Math.abs(r) <= 3 && q >= lo && q < lo + L;
 }
-/**
- * The board's places, worked out once for each layout: its cells (hexBoard), which are land, the corners where land hexes meet
- * (each with the hexes it touches, the corners one edge away, its edges, and [cell, k] to draw it by: corner k of that cell, at
- * angle 60k - 90 degrees), the edges (two corners, the hexes beside it, [cell, side]: side j runs from corner j to corner j + 1),
- * each land cell's six corners and edges, and the coast in order round the island, each edge with the sea cell beyond it.
- */
+
+
+
+
+
+
 function shapeOf(name) {
   if (shapes.has(name)) return shapes.get(name);
   const b = hexBoard(LAYOUTS[name].radius), land = b.cells.map((c) => dryOf(name, c)), centre = b.cells.map(([q, r]) => [2 * q + r, 3 * r]);
@@ -1088,7 +1088,7 @@ function shapeOf(name) {
     }
   });
   edges.forEach((e, n) => { const [a, c] = e.ends; corners[a].near.push(c); corners[c].near.push(a); corners[a].edges.push(n); corners[c].edges.push(n); });
-  // the coast, walked round from its first edge: each coastal corner joins two coastal edges
+
   const wet = (n) => edges[n].hexes.length === 1, coast = [], first = edges.findIndex((_, n) => wet(n));
   for (let n = first, at = edges[first].ends[1]; n >= 0 && !coast.some((x) => x.edge === n); ) {
     const [i, j] = edges[n].at, [ax, ay] = CORNER[j], [bx, by] = CORNER[(j + 1) % 6];
@@ -1109,8 +1109,8 @@ const total = (h) => h.reduce((n, v) => n + v, 0);
 const canPay = (h, c) => h.every((v, i) => v >= c[i]);
 const zero = () => [0, 0, 0, 0, 0];
 
-/** The island, dealt from the standard counts: tiles shuffled onto the land, the 6s and 8s first on hexes none of which touch,
- *  the rest of the numbers shuffled onto the other producing hexes, the robber on a desert, the harbours spaced round the coast. */
+
+
 function deal(name, dice) {
   const L = LAYOUTS[name], sh = shapeOf(name), cells = sh.cells.flatMap((_, i) => (sh.land[i] ? [i] : []));
   const tiles = dice.shuffle([...L.tiles.flatMap((n, g) => Array(n).fill(g)), ...Array(L.deserts).fill(DESERT)]), good = sh.cells.map(() => NONE), num = sh.cells.map(() => 0);
@@ -1122,7 +1122,7 @@ function deal(name, dice) {
     for (const c of dice.shuffle(work)) if (got.length < hot.length && !sh.near[c].some((m) => got.includes(m))) got.push(c);
     if (got.length > apart.length) apart = got;
   }
-  for (const c of work) if (apart.length < hot.length && !apart.includes(c)) apart.push(c); // never needed on these boards; kept so a deal always finishes
+  for (const c of work) if (apart.length < hot.length && !apart.includes(c)) apart.push(c);
   apart.forEach((c, k) => { num[c] = hot[k]; });
   work.filter((c) => !apart.includes(c)).forEach((c, k) => { num[c] = cool[k]; });
   const C = sh.coast.length, kinds = dice.shuffle(L.ports), from = dice.below(C), port = sh.corners.map(() => NONE), quays = [];
@@ -1134,7 +1134,7 @@ function deal(name, dice) {
   return { land: sh.land.map((v) => (v ? 1 : 0)), good, num, port, quays, robber: cells.find((c) => good[c] === DESERT) };
 }
 
-/** The first position of a Traditional game. */
+
 function setupCorner(o, dice) {
   const layout = layoutOf(o.seats), L = LAYOUTS[layout], sh = shapeOf(layout), isle = deal(layout, dice), first = dice.below(o.seats), seats = o.seats;
   const each = (f) => Array.from({ length: seats }, f);
@@ -1151,40 +1151,40 @@ function setupCorner(o, dice) {
   };
 }
 
-/** Pieces a seat has left. */
+
 function piecesLeft(p, s) {
   let settlement = PIECES.settlement, city = PIECES.city, road = PIECES.road;
   p.built.forEach((o, c) => { if (o === s) { if (p.city[c]) city--; else settlement--; } });
   for (const o of p.road) if (o === s) road--;
   return { settlement, city, road };
 }
-/** Points anyone can see: settlements, cities and the two awards. */
+
 function shownPoints(p, s) {
   let n = (p.army === s ? 2 : 0) + (p.longest === s ? 2 : 0);
   p.built.forEach((o, c) => { if (o === s) n += p.city[c] ? 2 : 1; });
   return n;
 }
-/** All of a seat's points, with the point cards it holds hidden. */
+
 const cornerPoints = (p, s) => shownPoints(p, s) + p.vp[s];
 
-/** A corner is free to settle: nothing on it, nothing one edge away. */
+
 const roomAt = (p, c) => p.built[c] === NONE && shapeFor(p).corners[c].near.every((x) => p.built[x] === NONE);
-/** Does a seat's road reach this corner, and may it carry on from it (no rival's building stands there)? */
+
 const roadAt = (p, s, c) => shapeFor(p).corners[c].edges.some((e) => p.road[e] === s);
 const openAt = (p, s, c) => p.built[c] === NONE || p.built[c] === s;
-/** Where a seat may settle: free corners its roads reach (anywhere free in the opening). */
+
 function settleSpots(p, s, opening = false) {
   const out = [];
   for (let c = 0; c < p.built.length; c++) if (roomAt(p, c) && (opening || roadAt(p, s, c))) out.push(c);
   return out;
 }
-/** Where a seat may lay a road: a free edge with one end at its own building, or at its own road where no rival has built. */
+
 function roadSpots(p, s) {
   const sh = shapeFor(p), out = [];
   sh.edges.forEach((e, n) => { if (p.road[n] === NONE && e.ends.some((c) => p.built[c] === s || (openAt(p, s, c) && roadAt(p, s, c)))) out.push(n); });
   return out;
 }
-/** The longest unbroken path of a seat's roads, in roads; a rival's building on a corner breaks it there. */
+
 function longestOf(p, s) {
   const sh = shapeFor(p), used = new Set();
   let best = 0;
@@ -1202,20 +1202,20 @@ function longestOf(p, s) {
   p.road.forEach((o, e) => { if (o === s) for (const c of sh.edges[e].ends) walk(c, 0); });
   return best;
 }
-/** How many of a good a seat gives the bank for one: 4, 3 at a 3:1 harbour of theirs, 2 at that good's own harbour. */
+
 function cornerRate(p, s, good) {
   let r = 4;
   p.built.forEach((o, c) => { if (o === s && p.port[c] !== NONE) r = Math.min(r, p.port[c] === good ? 2 : p.port[c] === ANY ? 3 : r); });
   return r;
 }
-/** Rivals the robber can rob at a hex: a building on one of its corners, and a card in hand. */
+
 function robbable(p, s, at) {
   const out = new Set();
   for (const c of shapeFor(p).hexCorners[at]) { const o = p.built[c]; if (o !== NONE && o !== s && total(p.hands[o]) > 0) out.add(o); }
   return [...out].sort((a, b) => a - b);
 }
 
-/** The cards a seat may play now: one a turn, never one bought this turn, never a point card (it counts on its own). */
+
 function cardMoves(p, s) {
   if (p.played) return [];
   const out = [], left = piecesLeft(p, s);
@@ -1259,7 +1259,7 @@ function cornerMoves(p) {
   for (let g = 0; g < 5; g++) {
     const r = cornerRate(p, s, g);
     if (h[g] >= r) for (let w = 0; w < 5; w++) if (w !== g && p.bank[w] > 0) out.push({ do: "swap", give: g, get: w });
-    // an offer to one player, who answers at once: they take it, turn it down, or name other terms once
+
     if (p.offers > 0 && h[g] > 0) for (let o = 0; o < p.seats; o++) if (o !== s) for (let w = 0; w < 5; w++) if (w !== g) for (const [n, k] of TERMS)
       if (h[g] >= n && p.hands[o][w] >= k && !p.tried.includes(dealKey(o, g, w, n, k))) out.push({ do: "offer", to: o, give: g, get: w, n, k });
   }
@@ -1268,7 +1268,7 @@ function cornerMoves(p) {
 
 function award(p, events) {
   const len = Array.from({ length: p.seats }, (_, s) => longestOf(p, s)), was = p.longest, top = Math.max(...len), at = len.flatMap((v, s) => (v === top ? [s] : []));
-  // the holder keeps it while still among the longest; otherwise one seat alone at the top with 5 or more takes it, and a tie sets it aside
+
   const now = was !== NONE && len[was] === top && top >= LIMITS.road ? was : top >= LIMITS.road && at.length === 1 ? at[0] : NONE;
   if (now === was) return;
   p.longest = now;
@@ -1285,10 +1285,10 @@ function settle(p, events) {
 const pointsOfAll = cornerPoints;
 function start(p, events) {
   p.phase = "roll"; p.played = 0; p.free = 0; p.offers = p.rule.offers; p.tried = []; p.roll = null; p.lit = [];
-  settle(p, events); // ten points reached on another's turn win at the start of your own
+  settle(p, events);
 }
-/** The harvest: each hex with the number, unless the robber stands on it, gives one of its good to each settlement on its corners
- *  and two to each city. When the bank cannot pay everyone a good, nobody gets it, unless only one seat is owed it: they get what is left. */
+
+
 function harvest(p, n, events) {
   const sh = shapeFor(p), want = p.hands.map(zero), hexes = [];
   p.land.forEach((l, i) => {
@@ -1316,7 +1316,7 @@ function cornerApply(before, m, dice) {
     if (m.do === "settlement") {
       p.built[m.at] = s; p.last = m.at;
       events.push({ kind: "settlement", seat: s, at: m.at });
-      if (p.opened >= 2 * p.seats) { // the second settlement starts you off: one card for each hex it touches
+      if (p.opened >= 2 * p.seats) {
         const got = zero();
         for (const i of sh.corners[m.at].hexes) if (p.good[i] !== DESERT && p.bank[p.good[i]] > 0) { got[p.good[i]]++; p.bank[p.good[i]]--; }
         p.hands[s] = p.hands[s].map((v, g) => v + got[g]);
@@ -1329,7 +1329,7 @@ function cornerApply(before, m, dice) {
     p.opened++;
     const round = Math.floor(p.opened / 2), back = round >= p.seats;
     if (round >= 2 * p.seats) { award(p, events); p.seat = p.active = p.first; p.last = NONE; start(p, events); }
-    else if (p.opened % 2 === 0) p.seat = p.active = (p.first + (back ? 2 * p.seats - 1 - round : round)) % p.seats; // there and back
+    else if (p.opened % 2 === 0) p.seat = p.active = (p.first + (back ? 2 * p.seats - 1 - round : round)) % p.seats;
     return { position: p, events };
   }
   switch (m.do) {
@@ -1351,7 +1351,7 @@ function cornerApply(before, m, dice) {
       if (next === NONE) { p.seat = p.active; p.phase = "robber"; } else p.seat = next;
       return { position: p, events };
     }
-    case "robber": { // the robber moves, and takes one card, drawn blind, from a rival beside it
+    case "robber": {
       p.robber = m.at; p.phase = p.then;
       let good = NONE;
       if (m.from !== undefined) {
@@ -1407,7 +1407,7 @@ function cornerApply(before, m, dice) {
       events.push({ kind: "swap", seat: s, give: m.give, get: m.get, n: r });
       break;
     }
-    case "offer": { // an offer is a question: the turn goes to the one asked, who answers, and it comes back
+    case "offer": {
       p.offers--;
       p.ask = { from: s, to: m.to, give: m.give, get: m.get, n: m.n, k: m.k, phase: p.phase, countered: false };
       p.phase = "answer"; p.seat = m.to;
@@ -1425,7 +1425,7 @@ function cornerApply(before, m, dice) {
       const a = p.ask, yes = m.do === "accept" && p.hands[a.from][a.give] >= a.n && p.hands[a.to][a.get] >= a.k;
       if (yes) { give(p, a.from, a.to, a.give, a.n); give(p, a.to, a.from, a.get, a.k); }
       events.push({ kind: "offer", seat: a.from, to: a.to, give: a.give, get: a.get, n: a.n, k: a.k, yes, countered: a.countered });
-      if (m.do === "refuse") p.tried.push(dealKey(a.to, a.give, a.get, a.n, a.k), ...(a.was ? [a.was] : [])); // neither is asked again this turn
+      if (m.do === "refuse") p.tried.push(dealKey(a.to, a.give, a.get, a.n, a.k), ...(a.was ? [a.was] : []));
       p.seat = a.from; p.phase = a.phase; p.ask = null;
       return { position: p, events };
     }
@@ -1454,68 +1454,68 @@ $x.NONE = NONE; $x.DESERT = DESERT; $x.ANY = ANY; $x.WARES = WARES; $x.PRICE = P
 return $x; })({});
 $m[6] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of glass rules version 8 from ea56374 (src/games/glass/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Pastorale of Plenty (working name). Hexes yield goods when their number is rolled. Build routes from hex to hex,
-// depots and towns in the hexes they reach, trade, and race to a points total.
-// Traditional (rules version 8, ruling 175) is the original's own game on corners and edges, in corner.js: this file hands it
-// the work whenever a position says `corner`. Custom is every switch of the hex-centre game by hand; its normal switches are
-// what Traditional was until version 7 (a raid roll that spoils big hands and moves the toll gate, which takes a good; two
-// awards; a lean opening; offers that stand, at one for one or up to three for one, and one counter-offer to each).
-// Capo adds a market with falling prices and public charters.
+
+
+
+
+
+
+
+
 const { hexBoard, joined } = $m[7];
 const { LAYOUTS, cornerApply, cornerMoves, cornerPoints, setupCorner } = $m[8];
 
 const NONE = -1, GOODS = ["Grain", "Glass", "Clay", "Salt"], WASTE = -1;
-const COST = { route: [0, 0, 2, 2], depot: [2, 2, 2, 0], town: [0, 4, 0, 4], plan: [1, 2, 0, 2], ship: [0, 2, 0, 2], harbour: [2, 0, 4, 0] }; // a depot gathers from seven hexes, so things cost more
+const COST = { route: [0, 0, 2, 2], depot: [2, 2, 2, 0], town: [0, 4, 0, 4], plan: [1, 2, 0, 2], ship: [0, 2, 0, 2], harbour: [2, 0, 4, 0] };
 const PLANS = ["harvest", "works", "toll", "seal"];
-/** How many of each plan the deck holds. A plan costs five goods; the toll plans are left out when there is no toll gate. */
+
 const DECK = { harvest: 5, works: 5, toll: 5, seal: 6 };
-/** The least that wins each award: routes in one joined network (the Great Road), toll plans played (the Toll Warden). Each is worth 2. */
+
 const AWARD = { road: 5, warden: 2 };
-/** The numbers that come up most, kept apart on the island. */
+
 const BUSY = { sum: [6, 8], high: [5, 6] };
-/** What an offer may be: so many of one good for so many of another, one side always a single good. */
+
 const TERMS = [[1, 1], [2, 1], [3, 1], [1, 2], [1, 3]];
 const SIZES = { small: { radius: 5, land: 0 }, medium: { radius: 7, land: 0 }, large: { radius: 8, land: 24 } };
-/** What the rule sets set. Custom takes each of these as it is given. */
+
 const SWITCHES = {
   size: { values: Object.keys(SIZES), normal: "medium" }, roll: { values: ["sum", "high"], normal: "sum" }, goal: { values: [8, 9, 10, 11, 12, 14], normal: 10 },
   market: { values: ["fixed", "falling"], normal: "fixed" }, charters: { values: [false, true], normal: false }, gate: { values: [false, true], normal: true },
   plans: { values: [false, true], normal: true }, offers: { values: [0, 1, 2, 3], normal: 2 }, limit: { values: [12, 16, 24, 40], normal: 40 }, actions: { values: [3, 99], normal: 99 },
-  order: { values: ["fixed", "rotate"], normal: "fixed" }, // rotate: the first seat moves on each round
-  hand: { values: [0, 9, 12, 16], normal: 12 }, // on a raid roll, a hand of more goods than this spoils by half; 0: never
-  awards: { values: [false, true], normal: true }, // the Great Road and the Toll Warden
-  opening: { values: ["lean", "full"], normal: "lean" }, // the second depot starts you with one of each good beside it, or one for every hex
-  spare: { values: [0, 2, 3], normal: 0 }, // the gentle gate: it takes nothing from a seat with this many points or fewer; 0: it takes from anyone
+  order: { values: ["fixed", "rotate"], normal: "fixed" },
+  hand: { values: [0, 9, 12, 16], normal: 12 },
+  awards: { values: [false, true], normal: true },
+  opening: { values: ["lean", "full"], normal: "lean" },
+  spare: { values: [0, 2, 3], normal: 0 },
 };
-// Traditional is not a set of switches: it is the corner game (corner.js). Custom's normal switches are version 7's Traditional.
+
 const SETS = {
   ours: () => ({ size: "small", roll: "high", goal: 14, market: "falling", charters: true, gate: false, plans: false, offers: 1, limit: 16, actions: 3, order: "fixed", hand: 0, awards: false, opening: "full", spare: 0 }),
 };
 const EXPANSIONS = ["ships", "harbours", "seasons"];
 const off = { values: [false, true], normal: false };
 
-// a small island grows by one ring at six seats, or its land would not fit inside the rim
+
 const radiusOf = (size, seats) => SIZES[size].radius + (size === "small" && seats > 5 ? 1 : 0);
 const boardOf = (p) => hexBoard(p.corner ? LAYOUTS[p.layout].radius : radiusOf(p.rule.size, p.seats));
 const goalOf = (p) => p.rule.goal;
 const add = (a, b, k = 1) => a.map((v, i) => v + k * b[i]);
 const canPay = (hand, cost) => hand.every((v, i) => v >= cost[i]);
 const total = (hand) => hand.reduce((n, v) => n + v, 0);
-/** A hand after a harvest plan: two more of each of the two goods it holds least of. */
+
 const harvestOf = (h) => { const need = [0, 1, 2, 3].sort((a, b) => h[a] - h[b] || a - b).slice(0, 2); return h.map((v, g) => v + (need.includes(g) ? 2 : 0)); };
-/** The raid roll: a 7 when two dice are added, doubles when the higher die counts. */
+
 const raidRoll = (rule, [a, b]) => (rule.roll === "sum" ? a + b === 7 : a === b);
 
-/** Points: depots, towns, seals, charters, two for joining two ports, two for each award held. */
+
 function pointsOf(p, s) {
-  if (p.corner) return cornerPoints(p, s); // Traditional: settlements, cities, the two awards and the point cards held
+  if (p.corner) return cornerPoints(p, s);
   let n = p.seals[s] + 2 * p.charted[s] + (p.road === s ? 2 : 0) + (p.warden === s ? 2 : 0);
   p.depot.forEach((o, i) => { if (o === s) n += p.town[i] ? 2 : 1; });
   if (p.rule.charters && joinedPorts(p, s)) n += 2;
   return n;
 }
-/** Does a seat's network join two ports? */
+
 function joinedPorts(p, s) {
   const { near } = boardOf(p), mine = (i) => p.route[i].includes(s) || p.depot[i] === s;
   const seen = new Set();
@@ -1527,7 +1527,7 @@ function joinedPorts(p, s) {
   }
   return false;
 }
-/** The most routes a seat has in one joined network of its routes and depots: what the Great Road counts. */
+
 function roadOf(p, s) {
   const { near } = boardOf(p), mine = (i) => p.route[i].includes(s) || p.depot[i] === s, seen = new Set();
   let most = 0;
@@ -1539,39 +1539,39 @@ function roadOf(p, s) {
   }
   return most;
 }
-/** Hexes a seat's routes and depots reach. */
+
 function reachOf(p, s) {
   const out = new Set();
   p.land.forEach((l, i) => { if (p.route[i].includes(s) || p.depot[i] === s) out.add(i); });
   return out;
 }
-/** Where a seat may put a route: land (or sea with ships) beside what it reaches, without its own route already. */
+
 function routeSpots(p, s) {
   const { near } = boardOf(p), mine = reachOf(p, s), out = new Set();
   for (const i of mine) for (const m of near[i]) if (!p.route[m].includes(s) && p.depot[m] !== s && (p.land[m] || (p.ships && near[m].some((x) => p.land[x])))) out.add(m);
   return [...out].sort((a, b) => a - b);
 }
-/** Where a seat may put a depot: land it reaches (or anywhere in the opening), with no depot on it or beside it. */
+
 function depotSpots(p, s, opening = false) {
   const { near } = boardOf(p), mine = reachOf(p, s);
   return p.land.flatMap((l, i) => (l && p.depot[i] === NONE && near[i].every((m) => p.depot[m] === NONE) && (opening || mine.has(i)) ? [i] : []));
 }
-/** Rivals the toll gate can take from at a hex: a depot on it or beside it, a good in hand, and more points than the gentle gate spares. */
+
 function victims(p, s, at) {
   const { near } = boardOf(p), out = new Set();
   for (const c of [at, ...near[at]]) { const o = p.depot[c]; if (o !== NONE && o !== s && total(p.hands[o]) > 0 && pointsOf(p, o) > p.rule.spare) out.add(o); }
   return [...out].sort((a, b) => a - b);
 }
-/** How many of a good a seat gives at the market for one of any other. */
+
 function rateOf(p, s, good) {
   let r = p.rule.market === "fixed" ? (p.event === "fair trade" ? 3 : 4) : 99;
   p.depot.forEach((o, i) => { if (o === s && p.port[i] !== NONE) r = Math.min(r, p.port[i] === good ? 2 : 3); if (o === s && p.harbour[i]) r = Math.min(r, 2); });
   return r;
 }
-/** What one good sells for at a falling market, in coin. */
+
 const priceOf = (p, good) => Math.max(1, 3 - p.sold[good]);
-/** What a seat gets for selling one good: the market price, one more at a port or harbour it holds (two at a port for
- * that good), and one more in a season of fair trade. */
+
+
 function sellPrice(p, s, good) {
   let extra = 0;
   p.depot.forEach((o, i) => { if (o === s && p.port[i] !== NONE) extra = Math.max(extra, p.port[i] === good ? 2 : 1); if (o === s && p.harbour[i]) extra = Math.max(extra, 1); });
@@ -1579,12 +1579,12 @@ function sellPrice(p, s, good) {
 }
 
 const dealKey = (to, give, get, n, k) => [to, give, get, n, k].join(" ");
-/** Goods change hands: n of one good from the one who offered, k of the other back. */
+
 function trade(p, from, to, d) { p.hands[from][d.give] -= d.n; p.hands[from][d.get] += d.k; p.hands[to][d.give] += d.n; p.hands[to][d.get] -= d.k; }
 const copy = (p) => ({ ...p, hands: p.hands.map((h) => [...h]), coin: [...p.coin], route: p.route.map((r) => [...r]), depot: [...p.depot], town: [...p.town], harbour: [...p.harbour], deck: [...p.deck], held: p.held.map((h) => [...h]), seals: [...p.seals], charted: [...p.charted], sold: [...p.sold], charter: p.charter.map((c) => [...c]), offers: p.offers, roll: p.roll && [...p.roll], ask: p.ask ? { ...p.ask } : null, rolls: [...p.rolls], gained: p.gained.map((g) => [...g]), tried: [...p.tried], deals: p.deals.map((d) => ({ ...d })), spoil: [...p.spoil], back: p.back ? { ...p.back } : null, tolls: [...p.tolls], lit: [...p.lit] });
 
-/** The harvest. Every hex with the number gives one good to each depot on it or beside it; a town on that hex takes two.
- * (Version 6: a town took two from every hex beside it too, and a four-player game ran 11 rounds at the median.) */
+
+
 function harvest(p, n, double, events) {
   const { near } = boardOf(p), got = p.hands.map(() => [0, 0, 0, 0]), hexes = [];
   p.land.forEach((l, i) => {
@@ -1596,12 +1596,12 @@ function harvest(p, n, double, events) {
   p.lit = hexes;
   events.push({ kind: "harvest", n, got, hexes, gate: p.gate !== NONE && p.num[p.gate] === n ? p.gate : NONE });
 }
-/** The first seat, from `from` on in turn order, that still has goods to lose to spoilage; or NONE. */
+
 function spoiler(p, from) {
   for (let k = 0; k < p.seats; k++) { const s = (from + k) % p.seats; if (p.spoil[s] > 0) return s; }
   return NONE;
 }
-/** The start of a seat's turn: the roll, the harvest, and on a raid roll spoilage and the toll gate. Changes p. */
+
 function begin(p, dice, events) {
   p.left = p.rule.actions;
   p.offers = p.rule.offers;
@@ -1633,7 +1633,7 @@ function season(p, dice, events) {
   if (p.event === "drought") p.hands = p.hands.map((h) => h.map((v, k) => (k === p.round % 4 ? Math.max(0, v - 1) : v)));
   if (p.event !== "fair") events.push({ kind: "season", what: p.event, good: p.round % 4 });
 }
-/** The awards go to the seat whose turn it is when it reaches the least or beats the holder. Only its count can have grown. */
+
 function awards(p, events) {
   if (!p.rule.awards) return;
   for (const [key, count] of [["road", (s) => roadOf(p, s)], ["warden", (s) => p.tolls[s]]]) {
@@ -1652,7 +1652,7 @@ function finish(p, winners, why, events) {
 function settle(p, events) {
   if (pointsOf(p, p.seat) >= goalOf(p)) finish(p, [p.seat], "reached the points", events);
 }
-/** Pass the turn. Offers still standing lapse when the round ends. Changes p. */
+
 function pass(p, dice, events) {
   if (++p.step === p.seats) {
     p.step = 0;
@@ -1667,8 +1667,8 @@ function pass(p, dice, events) {
   return begin(p, dice, events);
 }
 
-/** The island: land grown from the middle, goods and numbers spread so that no two of the busiest numbers touch. */
-/** Land grows with the number of players, so that everyone has room. */
+
+
 const landFor = (size, seats) => (size === "small" ? 20 + 8 * seats : 24 + 12 * seats + SIZES[size].land);
 function island(rule, dice, seats) {
   const radius = radiusOf(rule.size, seats), land = landFor(rule.size, seats), b = hexBoard(radius), far = ([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
@@ -1680,14 +1680,14 @@ function island(rule, dice, seats) {
   }
   const cells = dice.shuffle([...dry]), wastes = Math.max(1, Math.round(land / 24)), good = b.cells.map(() => WASTE), num = b.cells.map(() => 0);
   cells.slice(wastes).forEach((c, k) => { good[c] = k % 4; });
-  // numbers: how often each comes up, spread over the producing hexes, the busiest kept apart. Two dice added never put
-  // a 7 on the island: a 7 is the raid roll.
+
+
   const faces = rule.roll === "sum" ? [2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 12] : [1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6];
   const busy = BUSY[rule.roll], work = cells.slice(wastes), list = [];
   while (list.length < work.length) list.push(...dice.shuffle(faces));
   const hot = list.slice(0, work.length).filter((x) => busy.includes(x)), cool = dice.shuffle(list.slice(0, work.length).filter((x) => !busy.includes(x)));
-  // the busiest go first, on hexes none of which touch: the best of a few tries at picking hexes apart, then the
-  // ones left over (only where too many of them come up to keep apart) where they touch the fewest
+
+
   let apart = [];
   for (let t = 0; t < 60 && apart.length < hot.length; t++) {
     const got = [], open = new Set(dice.shuffle(work));
@@ -1697,7 +1697,7 @@ function island(rule, dice, seats) {
   while (apart.length < hot.length) apart.push(work.filter((c) => !apart.includes(c)).reduce((x, y) => (b.near[y].filter((m) => apart.includes(m)).length < b.near[x].filter((m) => apart.includes(m)).length ? y : x)));
   apart.forEach((c, k) => { num[c] = hot[k]; });
   work.filter((c) => !apart.includes(c)).forEach((c, k) => { num[c] = cool[k]; });
-  // then each good about as much as another: swap goods between the most and least made until within 1.5 times
+
   const ways = (c) => (rule.roll === "sum" ? 6 - Math.abs(7 - num[c]) : 2 * num[c] - 1), made = [0, 1, 2, 3].map((g) => work.reduce((n, c) => n + (good[c] === g ? ways(c) : 0), 0));
   for (let t = 0; t < 40; t++) {
     const hi = made.indexOf(Math.max(...made)), lo = made.indexOf(Math.min(...made)), gap = made[hi] - made[lo];
@@ -1709,7 +1709,7 @@ function island(rule, dice, seats) {
     made[hi] -= best[2];
     made[lo] += best[2];
   }
-  // ports on the coast, none beside another: the most of the best of a few tries, topped up only if the coast is short
+
   const coast = [...dry].filter((i) => b.near[i].length < 6 || b.near[i].some((m) => !dry.has(m))), port = b.cells.map(() => NONE), many = Math.max(4, Math.round(land / 9));
   let ports = [];
   for (let t = 0; t < 20 && ports.length < many; t++) {
@@ -1724,7 +1724,7 @@ function island(rule, dice, seats) {
 
 const glass = {
   id: "glass", version: "8",
-  /** A plan (or, in Traditional, a development card) comes off a deck shuffled at setup, with no dice thrown: once seen, it is not taken back. */
+
   draws: (m) => m.do === "plan" || m.do === "card",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 3 },
@@ -1747,7 +1747,7 @@ const glass = {
   moves(p) {
     if (p.corner) return cornerMoves(p);
     const s = p.seat, h = p.hands[s], out = [];
-    if (p.phase === "answer") { // the asked player answers for themselves, or counters once: the same good, for another of theirs or on other terms
+    if (p.phase === "answer") {
       const a = p.ask;
       if (a.countered) return [{ do: "accept" }, { do: "refuse" }];
       const list = [{ do: "accept" }, { do: "refuse" }, { do: "hold" }];
@@ -1756,7 +1756,7 @@ const glass = {
     }
     if (p.phase === "spoil") return [0, 1, 2, 3].flatMap((good) => (h[good] > 0 ? [{ do: "spoil", good }] : []));
     if (p.phase === "open") {
-      const spots = p.opened % 2 ? routeSpots(p, s).filter((i) => p.land[i]) : depotSpots(p, s, true), any = p.land.flatMap((l, i) => (l && p.depot[i] === NONE && !p.route[i].includes(s) ? [i] : [])); // a crowded island: anywhere free
+      const spots = p.opened % 2 ? routeSpots(p, s).filter((i) => p.land[i]) : depotSpots(p, s, true), any = p.land.flatMap((l, i) => (l && p.depot[i] === NONE && !p.route[i].includes(s) ? [i] : []));
       return (spots.length ? spots : any).map((at) => ({ do: p.opened % 2 ? "route" : "depot", at }));
     }
     if (p.phase === "toll") return p.land.flatMap((l, at) => {
@@ -1784,8 +1784,8 @@ const glass = {
         if (h[g] > 0) out.push({ do: "sell", good: g });
         if (p.coin[s] >= 4) out.push({ do: "buy", good: g });
       }
-      // an offer to one player, who answers now; or to anyone, which stands until taken, withdrawn or the round ends.
-      // n of yours for k of theirs. One turned down is not made again the same turn.
+
+
       if (open && h[g] > 0) for (let o = NONE; o < p.seats; o++) if (o !== s) for (let w = 0; w < 4; w++) if (w !== g) for (const [n, k] of TERMS)
         if (h[g] >= n && (o === NONE || p.hands[o][w] >= k) && !mine.some((d) => d.to === o && d.give === g && d.get === w) && !p.tried.includes(dealKey(o, g, w, n, k))) out.push({ do: "offer", to: o, give: g, get: w, n, k });
     }
@@ -1800,7 +1800,7 @@ const glass = {
     if (m.do === "depot") {
       p.depot[m.at] = s;
       if (p.phase === "open") {
-        if (p.opened >= 2 * p.seats) { // the second depot starts you off: one of each good beside it, or one for each hex
+        if (p.opened >= 2 * p.seats) {
           const got = [0, 0, 0, 0];
           for (const c of [m.at, ...boardOf(p).near[m.at]]) if (p.land[c] && p.good[c] !== WASTE) got[p.good[c]]++;
           p.hands[s] = add(p.hands[s], p.rule.opening === "lean" ? got.map((v) => Math.min(1, v)) : got);
@@ -1816,7 +1816,7 @@ const glass = {
       awards(p, events);
     } else if (m.do === "town") { spend(COST.town); p.town[m.at] = 1; p.left--; events.push({ kind: "town", seat: s, at: m.at }); }
     else if (m.do === "harbour") { spend(COST.harbour); p.harbour[m.at] = 1; p.left--; events.push({ kind: "harbour", seat: s, at: m.at }); }
-    else if (m.do === "toll") { // the gate moves, and takes one good, drawn blind, from a rival beside it
+    else if (m.do === "toll") {
       p.gate = m.at; p.phase = "main";
       let good = NONE;
       if (m.from !== undefined) {
@@ -1847,13 +1847,13 @@ const glass = {
       p.offers--;
       if (m.to === NONE) { p.deals.push({ from: s, to: NONE, give: m.give, get: m.get, n: m.n, k: m.k }); events.push({ kind: "post", seat: s, to: NONE, give: m.give, get: m.get, n: m.n, k: m.k }); }
       else {
-        // an offer to one player is a question: the turn goes to them, they take it, turn it down or leave it open, and it comes back
+
         p.ask = { from: s, to: m.to, give: m.give, get: m.get, n: m.n, k: m.k, phase: p.phase, countered: false };
         p.phase = "answer"; p.seat = m.to;
         events.push({ kind: "ask", seat: s, to: m.to, give: m.give, get: m.get, n: m.n, k: m.k });
         return { position: p, events };
       }
-    } else if (m.do === "counter") { // the asked player names other terms; the one who offered says yes or no, and that is the end of it
+    } else if (m.do === "counter") {
       const a = p.ask;
       p.ask = { ...a, get: m.get, n: m.n, k: m.k, countered: true, was: dealKey(a.to, a.give, a.get, a.n, a.k) };
       p.seat = a.from;
@@ -1864,7 +1864,7 @@ const glass = {
       if (yes) trade(p, a.from, a.to, a);
       if (m.do === "hold") { p.deals.push({ from: a.from, to: a.to, give: a.give, get: a.get, n: a.n, k: a.k }); events.push({ kind: "post", seat: a.from, to: a.to, give: a.give, get: a.get, n: a.n, k: a.k }); }
       else events.push({ kind: "offer", seat: a.from, to: a.to, give: a.give, get: a.get, n: a.n, k: a.k, yes, countered: a.countered });
-      if (m.do === "refuse") p.tried.push(dealKey(a.to, a.give, a.get, a.n, a.k), ...(a.was ? [a.was] : [])); // neither is asked again this turn
+      if (m.do === "refuse") p.tried.push(dealKey(a.to, a.give, a.get, a.n, a.k), ...(a.was ? [a.was] : []));
       p.seat = a.from; p.phase = a.phase; p.ask = null;
       return { position: p, events };
     } else if (m.do === "take" || m.do === "withdraw") {
@@ -1883,8 +1883,8 @@ const glass = {
     if (p.phase === "open") {
       p.opened++;
       const round = Math.floor(p.opened / 2), back = round >= p.seats;
-      // the second of two starts with one of each
-      if (round >= 2 * p.seats) { if (p.seats === 2 && p.style !== "ours") p.hands[(p.first + 1) % 2] = p.hands[(p.first + 1) % 2].map((v) => v + 1); p.seat = p.first; begin(p, dice, events); } else if (p.opened % 2 === 0) p.seat = (p.first + (back ? 2 * p.seats - 1 - round : round)) % p.seats; // there and back, from a first player drawn by dice
+
+      if (round >= 2 * p.seats) { if (p.seats === 2 && p.style !== "ours") p.hands[(p.first + 1) % 2] = p.hands[(p.first + 1) % 2].map((v) => v + 1); p.seat = p.first; begin(p, dice, events); } else if (p.opened % 2 === 0) p.seat = (p.first + (back ? 2 * p.seats - 1 - round : round)) % p.seats;
       return { position: p, events };
     }
     if (m.do === "end") { events.push({ kind: "done", seat: s }); pass(p, dice, events); } else settle(p, events);
@@ -1893,7 +1893,7 @@ const glass = {
   result: (p) => p.over,
 };
 
-/** Does a seat take a swap, by the plain rule? It gives what it has more of for what it has less of, keeps one, and never gives more goods than it gets. The easy bot answers by this alone. */
+
 function answer(p, seat, give, get, n = 1, k = 1) {
   const h = p.hands[seat];
   return h[get] >= k + 1 && h[give] <= h[get] - k && k <= n;
@@ -1903,37 +1903,37 @@ $x.NONE = NONE; $x.GOODS = GOODS; $x.WASTE = WASTE; $x.COST = COST; $x.PLANS = P
 return $x; })({});
 $m[9] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of glass rules version 7 from 03fd0df (src/games/glass/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Grain and Glass (working name). Hexes yield goods when their number is rolled. Build routes from hex to hex,
-// depots and towns in the hexes they reach, trade, and race to a points total.
-// Traditional is the genre as it is played, on our own island, with our own goods, costs, cards and total: a raid roll
-// that spoils big hands and moves the toll gate, which takes a good; two awards; a lean opening; offers that stand,
-// at one for one or up to three for one, and one counter-offer to each.
-// Capo adds a market with falling prices and public charters. Custom is every switch by hand.
+
+
+
+
+
+
+
 const { hexBoard, joined } = $m[7];
 
 const NONE = -1, GOODS = ["Grain", "Glass", "Clay", "Salt"], WASTE = -1;
-const COST = { route: [0, 0, 2, 2], depot: [2, 2, 2, 0], town: [0, 4, 0, 4], plan: [1, 2, 0, 2], ship: [0, 2, 0, 2], harbour: [2, 0, 4, 0] }; // a depot gathers from seven hexes, so things cost more
+const COST = { route: [0, 0, 2, 2], depot: [2, 2, 2, 0], town: [0, 4, 0, 4], plan: [1, 2, 0, 2], ship: [0, 2, 0, 2], harbour: [2, 0, 4, 0] };
 const PLANS = ["harvest", "works", "toll", "seal"];
-/** How many of each plan the deck holds. A plan costs five goods; the toll plans are left out when there is no toll gate. */
+
 const DECK = { harvest: 5, works: 5, toll: 5, seal: 6 };
-/** The least that wins each award: routes in one joined network (the Great Road), toll plans played (the Toll Warden). Each is worth 2. */
+
 const AWARD = { road: 5, warden: 2 };
-/** The numbers that come up most, kept apart on the island. */
+
 const BUSY = { sum: [6, 8], high: [5, 6] };
-/** What an offer may be: so many of one good for so many of another, one side always a single good. */
+
 const TERMS = [[1, 1], [2, 1], [3, 1], [1, 2], [1, 3]];
 const SIZES = { small: { radius: 5, land: 0 }, medium: { radius: 7, land: 0 }, large: { radius: 8, land: 24 } };
-/** What the rule sets set. Custom takes each of these as it is given. */
+
 const SWITCHES = {
   size: { values: Object.keys(SIZES), normal: "medium" }, roll: { values: ["sum", "high"], normal: "sum" }, goal: { values: [8, 9, 10, 11, 12, 14], normal: 10 },
   market: { values: ["fixed", "falling"], normal: "fixed" }, charters: { values: [false, true], normal: false }, gate: { values: [false, true], normal: true },
   plans: { values: [false, true], normal: true }, offers: { values: [0, 1, 2, 3], normal: 2 }, limit: { values: [12, 16, 24, 40], normal: 40 }, actions: { values: [3, 99], normal: 99 },
-  order: { values: ["fixed", "rotate"], normal: "fixed" }, // rotate: the first seat moves on each round
-  hand: { values: [0, 9, 12, 16], normal: 12 }, // on a raid roll, a hand of more goods than this spoils by half; 0: never
-  awards: { values: [false, true], normal: true }, // the Great Road and the Toll Warden
-  opening: { values: ["lean", "full"], normal: "lean" }, // the second depot starts you with one of each good beside it, or one for every hex
-  spare: { values: [0, 2, 3], normal: 0 }, // the gentle gate: it takes nothing from a seat with this many points or fewer; 0: it takes from anyone
+  order: { values: ["fixed", "rotate"], normal: "fixed" },
+  hand: { values: [0, 9, 12, 16], normal: 12 },
+  awards: { values: [false, true], normal: true },
+  opening: { values: ["lean", "full"], normal: "lean" },
+  spare: { values: [0, 2, 3], normal: 0 },
 };
 const SETS = {
   classic: () => ({ size: "medium", roll: "sum", goal: 10, market: "fixed", charters: false, gate: true, plans: true, offers: 2, limit: 40, actions: 99, order: "fixed", hand: 12, awards: true, opening: "lean", spare: 0 }),
@@ -1942,26 +1942,26 @@ const SETS = {
 const EXPANSIONS = ["ships", "harbours", "seasons"];
 const off = { values: [false, true], normal: false };
 
-// a small island grows by one ring at six seats, or its land would not fit inside the rim
+
 const radiusOf = (size, seats) => SIZES[size].radius + (size === "small" && seats > 5 ? 1 : 0);
 const boardOf = (p) => hexBoard(radiusOf(p.rule.size, p.seats));
 const goalOf = (p) => p.rule.goal;
 const add = (a, b, k = 1) => a.map((v, i) => v + k * b[i]);
 const canPay = (hand, cost) => hand.every((v, i) => v >= cost[i]);
 const total = (hand) => hand.reduce((n, v) => n + v, 0);
-/** A hand after a harvest plan: two more of each of the two goods it holds least of. */
+
 const harvestOf = (h) => { const need = [0, 1, 2, 3].sort((a, b) => h[a] - h[b] || a - b).slice(0, 2); return h.map((v, g) => v + (need.includes(g) ? 2 : 0)); };
-/** The raid roll: a 7 when two dice are added, doubles when the higher die counts. */
+
 const raidRoll = (rule, [a, b]) => (rule.roll === "sum" ? a + b === 7 : a === b);
 
-/** Points: depots, towns, seals, charters, two for joining two ports, two for each award held. */
+
 function pointsOf(p, s) {
   let n = p.seals[s] + 2 * p.charted[s] + (p.road === s ? 2 : 0) + (p.warden === s ? 2 : 0);
   p.depot.forEach((o, i) => { if (o === s) n += p.town[i] ? 2 : 1; });
   if (p.rule.charters && joinedPorts(p, s)) n += 2;
   return n;
 }
-/** Does a seat's network join two ports? */
+
 function joinedPorts(p, s) {
   const { near } = boardOf(p), mine = (i) => p.route[i].includes(s) || p.depot[i] === s;
   const seen = new Set();
@@ -1973,7 +1973,7 @@ function joinedPorts(p, s) {
   }
   return false;
 }
-/** The most routes a seat has in one joined network of its routes and depots: what the Great Road counts. */
+
 function roadOf(p, s) {
   const { near } = boardOf(p), mine = (i) => p.route[i].includes(s) || p.depot[i] === s, seen = new Set();
   let most = 0;
@@ -1985,39 +1985,39 @@ function roadOf(p, s) {
   }
   return most;
 }
-/** Hexes a seat's routes and depots reach. */
+
 function reachOf(p, s) {
   const out = new Set();
   p.land.forEach((l, i) => { if (p.route[i].includes(s) || p.depot[i] === s) out.add(i); });
   return out;
 }
-/** Where a seat may put a route: land (or sea with ships) beside what it reaches, without its own route already. */
+
 function routeSpots(p, s) {
   const { near } = boardOf(p), mine = reachOf(p, s), out = new Set();
   for (const i of mine) for (const m of near[i]) if (!p.route[m].includes(s) && p.depot[m] !== s && (p.land[m] || (p.ships && near[m].some((x) => p.land[x])))) out.add(m);
   return [...out].sort((a, b) => a - b);
 }
-/** Where a seat may put a depot: land it reaches (or anywhere in the opening), with no depot on it or beside it. */
+
 function depotSpots(p, s, opening = false) {
   const { near } = boardOf(p), mine = reachOf(p, s);
   return p.land.flatMap((l, i) => (l && p.depot[i] === NONE && near[i].every((m) => p.depot[m] === NONE) && (opening || mine.has(i)) ? [i] : []));
 }
-/** Rivals the toll gate can take from at a hex: a depot on it or beside it, a good in hand, and more points than the gentle gate spares. */
+
 function victims(p, s, at) {
   const { near } = boardOf(p), out = new Set();
   for (const c of [at, ...near[at]]) { const o = p.depot[c]; if (o !== NONE && o !== s && total(p.hands[o]) > 0 && pointsOf(p, o) > p.rule.spare) out.add(o); }
   return [...out].sort((a, b) => a - b);
 }
-/** How many of a good a seat gives at the market for one of any other. */
+
 function rateOf(p, s, good) {
   let r = p.rule.market === "fixed" ? (p.event === "fair trade" ? 3 : 4) : 99;
   p.depot.forEach((o, i) => { if (o === s && p.port[i] !== NONE) r = Math.min(r, p.port[i] === good ? 2 : 3); if (o === s && p.harbour[i]) r = Math.min(r, 2); });
   return r;
 }
-/** What one good sells for at a falling market, in coin. */
+
 const priceOf = (p, good) => Math.max(1, 3 - p.sold[good]);
-/** What a seat gets for selling one good: the market price, one more at a port or harbour it holds (two at a port for
- * that good), and one more in a season of fair trade. */
+
+
 function sellPrice(p, s, good) {
   let extra = 0;
   p.depot.forEach((o, i) => { if (o === s && p.port[i] !== NONE) extra = Math.max(extra, p.port[i] === good ? 2 : 1); if (o === s && p.harbour[i]) extra = Math.max(extra, 1); });
@@ -2025,12 +2025,12 @@ function sellPrice(p, s, good) {
 }
 
 const dealKey = (to, give, get, n, k) => [to, give, get, n, k].join(" ");
-/** Goods change hands: n of one good from the one who offered, k of the other back. */
+
 function trade(p, from, to, d) { p.hands[from][d.give] -= d.n; p.hands[from][d.get] += d.k; p.hands[to][d.give] += d.n; p.hands[to][d.get] -= d.k; }
 const copy = (p) => ({ ...p, hands: p.hands.map((h) => [...h]), coin: [...p.coin], route: p.route.map((r) => [...r]), depot: [...p.depot], town: [...p.town], harbour: [...p.harbour], deck: [...p.deck], held: p.held.map((h) => [...h]), seals: [...p.seals], charted: [...p.charted], sold: [...p.sold], charter: p.charter.map((c) => [...c]), offers: p.offers, roll: p.roll && [...p.roll], ask: p.ask ? { ...p.ask } : null, rolls: [...p.rolls], gained: p.gained.map((g) => [...g]), tried: [...p.tried], deals: p.deals.map((d) => ({ ...d })), spoil: [...p.spoil], back: p.back ? { ...p.back } : null, tolls: [...p.tolls], lit: [...p.lit] });
 
-/** The harvest. Every hex with the number gives one good to each depot on it or beside it; a town on that hex takes two.
- * (Version 6: a town took two from every hex beside it too, and a four-player game ran 11 rounds at the median.) */
+
+
 function harvest(p, n, double, events) {
   const { near } = boardOf(p), got = p.hands.map(() => [0, 0, 0, 0]), hexes = [];
   p.land.forEach((l, i) => {
@@ -2042,12 +2042,12 @@ function harvest(p, n, double, events) {
   p.lit = hexes;
   events.push({ kind: "harvest", n, got, hexes, gate: p.gate !== NONE && p.num[p.gate] === n ? p.gate : NONE });
 }
-/** The first seat, from `from` on in turn order, that still has goods to lose to spoilage; or NONE. */
+
 function spoiler(p, from) {
   for (let k = 0; k < p.seats; k++) { const s = (from + k) % p.seats; if (p.spoil[s] > 0) return s; }
   return NONE;
 }
-/** The start of a seat's turn: the roll, the harvest, and on a raid roll spoilage and the toll gate. Changes p. */
+
 function begin(p, dice, events) {
   p.left = p.rule.actions;
   p.offers = p.rule.offers;
@@ -2079,7 +2079,7 @@ function season(p, dice, events) {
   if (p.event === "drought") p.hands = p.hands.map((h) => h.map((v, k) => (k === p.round % 4 ? Math.max(0, v - 1) : v)));
   if (p.event !== "fair") events.push({ kind: "season", what: p.event, good: p.round % 4 });
 }
-/** The awards go to the seat whose turn it is when it reaches the least or beats the holder. Only its count can have grown. */
+
 function awards(p, events) {
   if (!p.rule.awards) return;
   for (const [key, count] of [["road", (s) => roadOf(p, s)], ["warden", (s) => p.tolls[s]]]) {
@@ -2098,7 +2098,7 @@ function finish(p, winners, why, events) {
 function settle(p, events) {
   if (pointsOf(p, p.seat) >= goalOf(p)) finish(p, [p.seat], "reached the points", events);
 }
-/** Pass the turn. Offers still standing lapse when the round ends. Changes p. */
+
 function pass(p, dice, events) {
   if (++p.step === p.seats) {
     p.step = 0;
@@ -2113,8 +2113,8 @@ function pass(p, dice, events) {
   return begin(p, dice, events);
 }
 
-/** The island: land grown from the middle, goods and numbers spread so that no two of the busiest numbers touch. */
-/** Land grows with the number of players, so that everyone has room. */
+
+
 const landFor = (size, seats) => (size === "small" ? 20 + 8 * seats : 24 + 12 * seats + SIZES[size].land);
 function island(rule, dice, seats) {
   const radius = radiusOf(rule.size, seats), land = landFor(rule.size, seats), b = hexBoard(radius), far = ([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
@@ -2126,14 +2126,14 @@ function island(rule, dice, seats) {
   }
   const cells = dice.shuffle([...dry]), wastes = Math.max(1, Math.round(land / 24)), good = b.cells.map(() => WASTE), num = b.cells.map(() => 0);
   cells.slice(wastes).forEach((c, k) => { good[c] = k % 4; });
-  // numbers: how often each comes up, spread over the producing hexes, the busiest kept apart. Two dice added never put
-  // a 7 on the island: a 7 is the raid roll.
+
+
   const faces = rule.roll === "sum" ? [2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 12] : [1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6];
   const busy = BUSY[rule.roll], work = cells.slice(wastes), list = [];
   while (list.length < work.length) list.push(...dice.shuffle(faces));
   const hot = list.slice(0, work.length).filter((x) => busy.includes(x)), cool = dice.shuffle(list.slice(0, work.length).filter((x) => !busy.includes(x)));
-  // the busiest go first, on hexes none of which touch: the best of a few tries at picking hexes apart, then the
-  // ones left over (only where too many of them come up to keep apart) where they touch the fewest
+
+
   let apart = [];
   for (let t = 0; t < 60 && apart.length < hot.length; t++) {
     const got = [], open = new Set(dice.shuffle(work));
@@ -2143,7 +2143,7 @@ function island(rule, dice, seats) {
   while (apart.length < hot.length) apart.push(work.filter((c) => !apart.includes(c)).reduce((x, y) => (b.near[y].filter((m) => apart.includes(m)).length < b.near[x].filter((m) => apart.includes(m)).length ? y : x)));
   apart.forEach((c, k) => { num[c] = hot[k]; });
   work.filter((c) => !apart.includes(c)).forEach((c, k) => { num[c] = cool[k]; });
-  // then each good about as much as another: swap goods between the most and least made until within 1.5 times
+
   const ways = (c) => (rule.roll === "sum" ? 6 - Math.abs(7 - num[c]) : 2 * num[c] - 1), made = [0, 1, 2, 3].map((g) => work.reduce((n, c) => n + (good[c] === g ? ways(c) : 0), 0));
   for (let t = 0; t < 40; t++) {
     const hi = made.indexOf(Math.max(...made)), lo = made.indexOf(Math.min(...made)), gap = made[hi] - made[lo];
@@ -2155,7 +2155,7 @@ function island(rule, dice, seats) {
     made[hi] -= best[2];
     made[lo] += best[2];
   }
-  // ports on the coast, none beside another: the most of the best of a few tries, topped up only if the coast is short
+
   const coast = [...dry].filter((i) => b.near[i].length < 6 || b.near[i].some((m) => !dry.has(m))), port = b.cells.map(() => NONE), many = Math.max(4, Math.round(land / 9));
   let ports = [];
   for (let t = 0; t < 20 && ports.length < many; t++) {
@@ -2170,7 +2170,7 @@ function island(rule, dice, seats) {
 
 const glass = {
   id: "glass", version: "7",
-  /** A plan comes off a deck shuffled at setup, with no dice thrown: once seen, it is not taken back. */
+
   draws: (m) => m.do === "plan",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 3 },
@@ -2191,7 +2191,7 @@ const glass = {
 
   moves(p) {
     const s = p.seat, h = p.hands[s], out = [];
-    if (p.phase === "answer") { // the asked player answers for themselves, or counters once: the same good, for another of theirs or on other terms
+    if (p.phase === "answer") {
       const a = p.ask;
       if (a.countered) return [{ do: "accept" }, { do: "refuse" }];
       const list = [{ do: "accept" }, { do: "refuse" }, { do: "hold" }];
@@ -2200,7 +2200,7 @@ const glass = {
     }
     if (p.phase === "spoil") return [0, 1, 2, 3].flatMap((good) => (h[good] > 0 ? [{ do: "spoil", good }] : []));
     if (p.phase === "open") {
-      const spots = p.opened % 2 ? routeSpots(p, s).filter((i) => p.land[i]) : depotSpots(p, s, true), any = p.land.flatMap((l, i) => (l && p.depot[i] === NONE && !p.route[i].includes(s) ? [i] : [])); // a crowded island: anywhere free
+      const spots = p.opened % 2 ? routeSpots(p, s).filter((i) => p.land[i]) : depotSpots(p, s, true), any = p.land.flatMap((l, i) => (l && p.depot[i] === NONE && !p.route[i].includes(s) ? [i] : []));
       return (spots.length ? spots : any).map((at) => ({ do: p.opened % 2 ? "route" : "depot", at }));
     }
     if (p.phase === "toll") return p.land.flatMap((l, at) => {
@@ -2228,8 +2228,8 @@ const glass = {
         if (h[g] > 0) out.push({ do: "sell", good: g });
         if (p.coin[s] >= 4) out.push({ do: "buy", good: g });
       }
-      // an offer to one player, who answers now; or to anyone, which stands until taken, withdrawn or the round ends.
-      // n of yours for k of theirs. One turned down is not made again the same turn.
+
+
       if (open && h[g] > 0) for (let o = NONE; o < p.seats; o++) if (o !== s) for (let w = 0; w < 4; w++) if (w !== g) for (const [n, k] of TERMS)
         if (h[g] >= n && (o === NONE || p.hands[o][w] >= k) && !mine.some((d) => d.to === o && d.give === g && d.get === w) && !p.tried.includes(dealKey(o, g, w, n, k))) out.push({ do: "offer", to: o, give: g, get: w, n, k });
     }
@@ -2243,7 +2243,7 @@ const glass = {
     if (m.do === "depot") {
       p.depot[m.at] = s;
       if (p.phase === "open") {
-        if (p.opened >= 2 * p.seats) { // the second depot starts you off: one of each good beside it, or one for each hex
+        if (p.opened >= 2 * p.seats) {
           const got = [0, 0, 0, 0];
           for (const c of [m.at, ...boardOf(p).near[m.at]]) if (p.land[c] && p.good[c] !== WASTE) got[p.good[c]]++;
           p.hands[s] = add(p.hands[s], p.rule.opening === "lean" ? got.map((v) => Math.min(1, v)) : got);
@@ -2259,7 +2259,7 @@ const glass = {
       awards(p, events);
     } else if (m.do === "town") { spend(COST.town); p.town[m.at] = 1; p.left--; events.push({ kind: "town", seat: s, at: m.at }); }
     else if (m.do === "harbour") { spend(COST.harbour); p.harbour[m.at] = 1; p.left--; events.push({ kind: "harbour", seat: s, at: m.at }); }
-    else if (m.do === "toll") { // the gate moves, and takes one good, drawn blind, from a rival beside it
+    else if (m.do === "toll") {
       p.gate = m.at; p.phase = "main";
       let good = NONE;
       if (m.from !== undefined) {
@@ -2290,13 +2290,13 @@ const glass = {
       p.offers--;
       if (m.to === NONE) { p.deals.push({ from: s, to: NONE, give: m.give, get: m.get, n: m.n, k: m.k }); events.push({ kind: "post", seat: s, to: NONE, give: m.give, get: m.get, n: m.n, k: m.k }); }
       else {
-        // an offer to one player is a question: the turn goes to them, they take it, turn it down or leave it open, and it comes back
+
         p.ask = { from: s, to: m.to, give: m.give, get: m.get, n: m.n, k: m.k, phase: p.phase, countered: false };
         p.phase = "answer"; p.seat = m.to;
         events.push({ kind: "ask", seat: s, to: m.to, give: m.give, get: m.get, n: m.n, k: m.k });
         return { position: p, events };
       }
-    } else if (m.do === "counter") { // the asked player names other terms; the one who offered says yes or no, and that is the end of it
+    } else if (m.do === "counter") {
       const a = p.ask;
       p.ask = { ...a, get: m.get, n: m.n, k: m.k, countered: true, was: dealKey(a.to, a.give, a.get, a.n, a.k) };
       p.seat = a.from;
@@ -2307,7 +2307,7 @@ const glass = {
       if (yes) trade(p, a.from, a.to, a);
       if (m.do === "hold") { p.deals.push({ from: a.from, to: a.to, give: a.give, get: a.get, n: a.n, k: a.k }); events.push({ kind: "post", seat: a.from, to: a.to, give: a.give, get: a.get, n: a.n, k: a.k }); }
       else events.push({ kind: "offer", seat: a.from, to: a.to, give: a.give, get: a.get, n: a.n, k: a.k, yes, countered: a.countered });
-      if (m.do === "refuse") p.tried.push(dealKey(a.to, a.give, a.get, a.n, a.k), ...(a.was ? [a.was] : [])); // neither is asked again this turn
+      if (m.do === "refuse") p.tried.push(dealKey(a.to, a.give, a.get, a.n, a.k), ...(a.was ? [a.was] : []));
       p.seat = a.from; p.phase = a.phase; p.ask = null;
       return { position: p, events };
     } else if (m.do === "take" || m.do === "withdraw") {
@@ -2326,8 +2326,8 @@ const glass = {
     if (p.phase === "open") {
       p.opened++;
       const round = Math.floor(p.opened / 2), back = round >= p.seats;
-      // the second of two starts with one of each
-      if (round >= 2 * p.seats) { if (p.seats === 2 && p.style !== "ours") p.hands[(p.first + 1) % 2] = p.hands[(p.first + 1) % 2].map((v) => v + 1); p.seat = p.first; begin(p, dice, events); } else if (p.opened % 2 === 0) p.seat = (p.first + (back ? 2 * p.seats - 1 - round : round)) % p.seats; // there and back, from a first player drawn by dice
+
+      if (round >= 2 * p.seats) { if (p.seats === 2 && p.style !== "ours") p.hands[(p.first + 1) % 2] = p.hands[(p.first + 1) % 2].map((v) => v + 1); p.seat = p.first; begin(p, dice, events); } else if (p.opened % 2 === 0) p.seat = (p.first + (back ? 2 * p.seats - 1 - round : round)) % p.seats;
       return { position: p, events };
     }
     if (m.do === "end") { events.push({ kind: "done", seat: s }); pass(p, dice, events); } else settle(p, events);
@@ -2336,7 +2336,7 @@ const glass = {
   result: (p) => p.over,
 };
 
-/** Does a seat take a swap, by the plain rule? It gives what it has more of for what it has less of, keeps one, and never gives more goods than it gets. The easy bot answers by this alone. */
+
 function answer(p, seat, give, get, n = 1, k = 1) {
   const h = p.hands[seat];
   return h[get] >= k + 1 && h[give] <= h[get] - k && k <= n;
@@ -2346,37 +2346,37 @@ $x.NONE = NONE; $x.GOODS = GOODS; $x.WASTE = WASTE; $x.COST = COST; $x.PLANS = P
 return $x; })({});
 $m[10] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of glass rules version 6 from d5d1b62 (src/games/glass/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Grain and Glass (working name). Hexes yield goods when their number is rolled. Build routes from hex to hex,
-// depots and towns in the hexes they reach, trade, and race to a points total.
-// Traditional is the genre as it is played, on our own island, with our own goods, costs, cards and total: a raid roll
-// that spoils big hands and moves the toll gate, which takes a good; two awards; a lean opening; offers that stand,
-// at one for one or up to three for one, and one counter-offer to each.
-// Capo adds a market with falling prices and public charters. Custom is every switch by hand.
+
+
+
+
+
+
+
 const { hexBoard, joined } = $m[7];
 
 const NONE = -1, GOODS = ["Grain", "Glass", "Clay", "Salt"], WASTE = -1;
-const COST = { route: [0, 0, 2, 2], depot: [2, 2, 2, 0], town: [0, 4, 0, 4], plan: [1, 2, 0, 2], ship: [0, 2, 0, 2], harbour: [2, 0, 4, 0] }; // a depot gathers from seven hexes, so things cost more
+const COST = { route: [0, 0, 2, 2], depot: [2, 2, 2, 0], town: [0, 4, 0, 4], plan: [1, 2, 0, 2], ship: [0, 2, 0, 2], harbour: [2, 0, 4, 0] };
 const PLANS = ["harvest", "works", "toll", "seal"];
-/** How many of each plan the deck holds. A plan costs five goods; the toll plans are left out when there is no toll gate. */
+
 const DECK = { harvest: 5, works: 5, toll: 5, seal: 6 };
-/** The least that wins each award: routes in one joined network (the Great Road), toll plans played (the Toll Warden). Each is worth 2. */
+
 const AWARD = { road: 5, warden: 2 };
-/** The numbers that come up most, kept apart on the island. */
+
 const BUSY = { sum: [6, 8], high: [5, 6] };
-/** What an offer may be: so many of one good for so many of another, one side always a single good. */
+
 const TERMS = [[1, 1], [2, 1], [3, 1], [1, 2], [1, 3]];
 const SIZES = { small: { radius: 5, land: 0 }, medium: { radius: 7, land: 0 }, large: { radius: 8, land: 24 } };
-/** What the rule sets set. Custom takes each of these as it is given. */
+
 const SWITCHES = {
   size: { values: Object.keys(SIZES), normal: "medium" }, roll: { values: ["sum", "high"], normal: "sum" }, goal: { values: [8, 9, 10, 11, 12, 14], normal: 10 },
   market: { values: ["fixed", "falling"], normal: "fixed" }, charters: { values: [false, true], normal: false }, gate: { values: [false, true], normal: true },
   plans: { values: [false, true], normal: true }, offers: { values: [0, 1, 2, 3], normal: 2 }, limit: { values: [12, 16, 24, 40], normal: 40 }, actions: { values: [3, 99], normal: 99 },
-  order: { values: ["fixed", "rotate"], normal: "fixed" }, // rotate: the first seat moves on each round
-  hand: { values: [0, 9, 12, 16], normal: 12 }, // on a raid roll, a hand of more goods than this spoils by half; 0: never
-  awards: { values: [false, true], normal: true }, // the Great Road and the Toll Warden
-  opening: { values: ["lean", "full"], normal: "lean" }, // the second depot starts you with one of each good beside it, or one for every hex
-  spare: { values: [0, 2, 3], normal: 0 }, // the gentle gate: it takes nothing from a seat with this many points or fewer; 0: it takes from anyone
+  order: { values: ["fixed", "rotate"], normal: "fixed" },
+  hand: { values: [0, 9, 12, 16], normal: 12 },
+  awards: { values: [false, true], normal: true },
+  opening: { values: ["lean", "full"], normal: "lean" },
+  spare: { values: [0, 2, 3], normal: 0 },
 };
 const SETS = {
   classic: () => ({ size: "medium", roll: "sum", goal: 10, market: "fixed", charters: false, gate: true, plans: true, offers: 2, limit: 40, actions: 99, order: "fixed", hand: 12, awards: true, opening: "lean", spare: 0 }),
@@ -2385,26 +2385,26 @@ const SETS = {
 const EXPANSIONS = ["ships", "harbours", "seasons"];
 const off = { values: [false, true], normal: false };
 
-// a small island grows by one ring at six seats, or its land would not fit inside the rim
+
 const radiusOf = (size, seats) => SIZES[size].radius + (size === "small" && seats > 5 ? 1 : 0);
 const boardOf = (p) => hexBoard(radiusOf(p.rule.size, p.seats));
 const goalOf = (p) => p.rule.goal;
 const add = (a, b, k = 1) => a.map((v, i) => v + k * b[i]);
 const canPay = (hand, cost) => hand.every((v, i) => v >= cost[i]);
 const total = (hand) => hand.reduce((n, v) => n + v, 0);
-/** A hand after a harvest plan: two more of each of the two goods it holds least of. */
+
 const harvestOf = (h) => { const need = [0, 1, 2, 3].sort((a, b) => h[a] - h[b] || a - b).slice(0, 2); return h.map((v, g) => v + (need.includes(g) ? 2 : 0)); };
-/** The raid roll: a 7 when two dice are added, doubles when the higher die counts. */
+
 const raidRoll = (rule, [a, b]) => (rule.roll === "sum" ? a + b === 7 : a === b);
 
-/** Points: depots, towns, seals, charters, two for joining two ports, two for each award held. */
+
 function pointsOf(p, s) {
   let n = p.seals[s] + 2 * p.charted[s] + (p.road === s ? 2 : 0) + (p.warden === s ? 2 : 0);
   p.depot.forEach((o, i) => { if (o === s) n += p.town[i] ? 2 : 1; });
   if (p.rule.charters && joinedPorts(p, s)) n += 2;
   return n;
 }
-/** Does a seat's network join two ports? */
+
 function joinedPorts(p, s) {
   const { near } = boardOf(p), mine = (i) => p.route[i].includes(s) || p.depot[i] === s;
   const seen = new Set();
@@ -2416,7 +2416,7 @@ function joinedPorts(p, s) {
   }
   return false;
 }
-/** The most routes a seat has in one joined network of its routes and depots: what the Great Road counts. */
+
 function roadOf(p, s) {
   const { near } = boardOf(p), mine = (i) => p.route[i].includes(s) || p.depot[i] === s, seen = new Set();
   let most = 0;
@@ -2428,39 +2428,39 @@ function roadOf(p, s) {
   }
   return most;
 }
-/** Hexes a seat's routes and depots reach. */
+
 function reachOf(p, s) {
   const out = new Set();
   p.land.forEach((l, i) => { if (p.route[i].includes(s) || p.depot[i] === s) out.add(i); });
   return out;
 }
-/** Where a seat may put a route: land (or sea with ships) beside what it reaches, without its own route already. */
+
 function routeSpots(p, s) {
   const { near } = boardOf(p), mine = reachOf(p, s), out = new Set();
   for (const i of mine) for (const m of near[i]) if (!p.route[m].includes(s) && p.depot[m] !== s && (p.land[m] || (p.ships && near[m].some((x) => p.land[x])))) out.add(m);
   return [...out].sort((a, b) => a - b);
 }
-/** Where a seat may put a depot: land it reaches (or anywhere in the opening), with no depot on it or beside it. */
+
 function depotSpots(p, s, opening = false) {
   const { near } = boardOf(p), mine = reachOf(p, s);
   return p.land.flatMap((l, i) => (l && p.depot[i] === NONE && near[i].every((m) => p.depot[m] === NONE) && (opening || mine.has(i)) ? [i] : []));
 }
-/** Rivals the toll gate can take from at a hex: a depot on it or beside it, a good in hand, and more points than the gentle gate spares. */
+
 function victims(p, s, at) {
   const { near } = boardOf(p), out = new Set();
   for (const c of [at, ...near[at]]) { const o = p.depot[c]; if (o !== NONE && o !== s && total(p.hands[o]) > 0 && pointsOf(p, o) > p.rule.spare) out.add(o); }
   return [...out].sort((a, b) => a - b);
 }
-/** How many of a good a seat gives at the market for one of any other. */
+
 function rateOf(p, s, good) {
   let r = p.rule.market === "fixed" ? (p.event === "fair trade" ? 3 : 4) : 99;
   p.depot.forEach((o, i) => { if (o === s && p.port[i] !== NONE) r = Math.min(r, p.port[i] === good ? 2 : 3); if (o === s && p.harbour[i]) r = Math.min(r, 2); });
   return r;
 }
-/** What one good sells for at a falling market, in coin. */
+
 const priceOf = (p, good) => Math.max(1, 3 - p.sold[good]);
-/** What a seat gets for selling one good: the market price, one more at a port or harbour it holds (two at a port for
- * that good), and one more in a season of fair trade. */
+
+
 function sellPrice(p, s, good) {
   let extra = 0;
   p.depot.forEach((o, i) => { if (o === s && p.port[i] !== NONE) extra = Math.max(extra, p.port[i] === good ? 2 : 1); if (o === s && p.harbour[i]) extra = Math.max(extra, 1); });
@@ -2468,11 +2468,11 @@ function sellPrice(p, s, good) {
 }
 
 const dealKey = (to, give, get, n, k) => [to, give, get, n, k].join(" ");
-/** Goods change hands: n of one good from the one who offered, k of the other back. */
+
 function trade(p, from, to, d) { p.hands[from][d.give] -= d.n; p.hands[from][d.get] += d.k; p.hands[to][d.give] += d.n; p.hands[to][d.get] -= d.k; }
 const copy = (p) => ({ ...p, hands: p.hands.map((h) => [...h]), coin: [...p.coin], route: p.route.map((r) => [...r]), depot: [...p.depot], town: [...p.town], harbour: [...p.harbour], deck: [...p.deck], held: p.held.map((h) => [...h]), seals: [...p.seals], charted: [...p.charted], sold: [...p.sold], charter: p.charter.map((c) => [...c]), offers: p.offers, roll: p.roll && [...p.roll], ask: p.ask ? { ...p.ask } : null, rolls: [...p.rolls], gained: p.gained.map((g) => [...g]), tried: [...p.tried], deals: p.deals.map((d) => ({ ...d })), spoil: [...p.spoil], back: p.back ? { ...p.back } : null, tolls: [...p.tolls], lit: [...p.lit] });
 
-/** The harvest. Every hex with the number gives one good to each depot on it or beside it, two to a town. */
+
 function harvest(p, n, double, events) {
   const { near } = boardOf(p), got = p.hands.map(() => [0, 0, 0, 0]), hexes = [];
   p.land.forEach((l, i) => {
@@ -2484,12 +2484,12 @@ function harvest(p, n, double, events) {
   p.lit = hexes;
   events.push({ kind: "harvest", n, got, hexes, gate: p.gate !== NONE && p.num[p.gate] === n ? p.gate : NONE });
 }
-/** The first seat, from `from` on in turn order, that still has goods to lose to spoilage; or NONE. */
+
 function spoiler(p, from) {
   for (let k = 0; k < p.seats; k++) { const s = (from + k) % p.seats; if (p.spoil[s] > 0) return s; }
   return NONE;
 }
-/** The start of a seat's turn: the roll, the harvest, and on a raid roll spoilage and the toll gate. Changes p. */
+
 function begin(p, dice, events) {
   p.left = p.rule.actions;
   p.offers = p.rule.offers;
@@ -2521,7 +2521,7 @@ function season(p, dice, events) {
   if (p.event === "drought") p.hands = p.hands.map((h) => h.map((v, k) => (k === p.round % 4 ? Math.max(0, v - 1) : v)));
   if (p.event !== "fair") events.push({ kind: "season", what: p.event, good: p.round % 4 });
 }
-/** The awards go to the seat whose turn it is when it reaches the least or beats the holder. Only its count can have grown. */
+
 function awards(p, events) {
   if (!p.rule.awards) return;
   for (const [key, count] of [["road", (s) => roadOf(p, s)], ["warden", (s) => p.tolls[s]]]) {
@@ -2540,7 +2540,7 @@ function finish(p, winners, why, events) {
 function settle(p, events) {
   if (pointsOf(p, p.seat) >= goalOf(p)) finish(p, [p.seat], "reached the points", events);
 }
-/** Pass the turn. Offers still standing lapse when the round ends. Changes p. */
+
 function pass(p, dice, events) {
   if (++p.step === p.seats) {
     p.step = 0;
@@ -2555,8 +2555,8 @@ function pass(p, dice, events) {
   return begin(p, dice, events);
 }
 
-/** The island: land grown from the middle, goods and numbers spread so that no two of the busiest numbers touch. */
-/** Land grows with the number of players, so that everyone has room. */
+
+
 const landFor = (size, seats) => (size === "small" ? 20 + 8 * seats : 24 + 12 * seats + SIZES[size].land);
 function island(rule, dice, seats) {
   const radius = radiusOf(rule.size, seats), land = landFor(rule.size, seats), b = hexBoard(radius), far = ([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
@@ -2568,14 +2568,14 @@ function island(rule, dice, seats) {
   }
   const cells = dice.shuffle([...dry]), wastes = Math.max(1, Math.round(land / 24)), good = b.cells.map(() => WASTE), num = b.cells.map(() => 0);
   cells.slice(wastes).forEach((c, k) => { good[c] = k % 4; });
-  // numbers: how often each comes up, spread over the producing hexes, the busiest kept apart. Two dice added never put
-  // a 7 on the island: a 7 is the raid roll.
+
+
   const faces = rule.roll === "sum" ? [2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 12] : [1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6];
   const busy = BUSY[rule.roll], work = cells.slice(wastes), list = [];
   while (list.length < work.length) list.push(...dice.shuffle(faces));
   const hot = list.slice(0, work.length).filter((x) => busy.includes(x)), cool = dice.shuffle(list.slice(0, work.length).filter((x) => !busy.includes(x)));
-  // the busiest go first, on hexes none of which touch: the best of a few tries at picking hexes apart, then the
-  // ones left over (only where too many of them come up to keep apart) where they touch the fewest
+
+
   let apart = [];
   for (let t = 0; t < 60 && apart.length < hot.length; t++) {
     const got = [], open = new Set(dice.shuffle(work));
@@ -2585,7 +2585,7 @@ function island(rule, dice, seats) {
   while (apart.length < hot.length) apart.push(work.filter((c) => !apart.includes(c)).reduce((x, y) => (b.near[y].filter((m) => apart.includes(m)).length < b.near[x].filter((m) => apart.includes(m)).length ? y : x)));
   apart.forEach((c, k) => { num[c] = hot[k]; });
   work.filter((c) => !apart.includes(c)).forEach((c, k) => { num[c] = cool[k]; });
-  // then each good about as much as another: swap goods between the most and least made until within 1.5 times
+
   const ways = (c) => (rule.roll === "sum" ? 6 - Math.abs(7 - num[c]) : 2 * num[c] - 1), made = [0, 1, 2, 3].map((g) => work.reduce((n, c) => n + (good[c] === g ? ways(c) : 0), 0));
   for (let t = 0; t < 40; t++) {
     const hi = made.indexOf(Math.max(...made)), lo = made.indexOf(Math.min(...made)), gap = made[hi] - made[lo];
@@ -2597,7 +2597,7 @@ function island(rule, dice, seats) {
     made[hi] -= best[2];
     made[lo] += best[2];
   }
-  // ports on the coast, none beside another: the most of the best of a few tries, topped up only if the coast is short
+
   const coast = [...dry].filter((i) => b.near[i].length < 6 || b.near[i].some((m) => !dry.has(m))), port = b.cells.map(() => NONE), many = Math.max(4, Math.round(land / 9));
   let ports = [];
   for (let t = 0; t < 20 && ports.length < many; t++) {
@@ -2612,7 +2612,7 @@ function island(rule, dice, seats) {
 
 const glass = {
   id: "glass", version: "6",
-  /** A plan comes off a deck shuffled at setup, with no dice thrown: once seen, it is not taken back. */
+
   draws: (m) => m.do === "plan",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 3 },
@@ -2633,7 +2633,7 @@ const glass = {
 
   moves(p) {
     const s = p.seat, h = p.hands[s], out = [];
-    if (p.phase === "answer") { // the asked player answers for themselves, or counters once: the same good, for another of theirs or on other terms
+    if (p.phase === "answer") {
       const a = p.ask;
       if (a.countered) return [{ do: "accept" }, { do: "refuse" }];
       const list = [{ do: "accept" }, { do: "refuse" }, { do: "hold" }];
@@ -2642,7 +2642,7 @@ const glass = {
     }
     if (p.phase === "spoil") return [0, 1, 2, 3].flatMap((good) => (h[good] > 0 ? [{ do: "spoil", good }] : []));
     if (p.phase === "open") {
-      const spots = p.opened % 2 ? routeSpots(p, s).filter((i) => p.land[i]) : depotSpots(p, s, true), any = p.land.flatMap((l, i) => (l && p.depot[i] === NONE && !p.route[i].includes(s) ? [i] : [])); // a crowded island: anywhere free
+      const spots = p.opened % 2 ? routeSpots(p, s).filter((i) => p.land[i]) : depotSpots(p, s, true), any = p.land.flatMap((l, i) => (l && p.depot[i] === NONE && !p.route[i].includes(s) ? [i] : []));
       return (spots.length ? spots : any).map((at) => ({ do: p.opened % 2 ? "route" : "depot", at }));
     }
     if (p.phase === "toll") return p.land.flatMap((l, at) => {
@@ -2670,8 +2670,8 @@ const glass = {
         if (h[g] > 0) out.push({ do: "sell", good: g });
         if (p.coin[s] >= 4) out.push({ do: "buy", good: g });
       }
-      // an offer to one player, who answers now; or to anyone, which stands until taken, withdrawn or the round ends.
-      // n of yours for k of theirs. One turned down is not made again the same turn.
+
+
       if (open && h[g] > 0) for (let o = NONE; o < p.seats; o++) if (o !== s) for (let w = 0; w < 4; w++) if (w !== g) for (const [n, k] of TERMS)
         if (h[g] >= n && (o === NONE || p.hands[o][w] >= k) && !mine.some((d) => d.to === o && d.give === g && d.get === w) && !p.tried.includes(dealKey(o, g, w, n, k))) out.push({ do: "offer", to: o, give: g, get: w, n, k });
     }
@@ -2685,7 +2685,7 @@ const glass = {
     if (m.do === "depot") {
       p.depot[m.at] = s;
       if (p.phase === "open") {
-        if (p.opened >= 2 * p.seats) { // the second depot starts you off: one of each good beside it, or one for each hex
+        if (p.opened >= 2 * p.seats) {
           const got = [0, 0, 0, 0];
           for (const c of [m.at, ...boardOf(p).near[m.at]]) if (p.land[c] && p.good[c] !== WASTE) got[p.good[c]]++;
           p.hands[s] = add(p.hands[s], p.rule.opening === "lean" ? got.map((v) => Math.min(1, v)) : got);
@@ -2701,7 +2701,7 @@ const glass = {
       awards(p, events);
     } else if (m.do === "town") { spend(COST.town); p.town[m.at] = 1; p.left--; events.push({ kind: "town", seat: s, at: m.at }); }
     else if (m.do === "harbour") { spend(COST.harbour); p.harbour[m.at] = 1; p.left--; events.push({ kind: "harbour", seat: s, at: m.at }); }
-    else if (m.do === "toll") { // the gate moves, and takes one good, drawn blind, from a rival beside it
+    else if (m.do === "toll") {
       p.gate = m.at; p.phase = "main";
       let good = NONE;
       if (m.from !== undefined) {
@@ -2732,13 +2732,13 @@ const glass = {
       p.offers--;
       if (m.to === NONE) { p.deals.push({ from: s, to: NONE, give: m.give, get: m.get, n: m.n, k: m.k }); events.push({ kind: "post", seat: s, to: NONE, give: m.give, get: m.get, n: m.n, k: m.k }); }
       else {
-        // an offer to one player is a question: the turn goes to them, they take it, turn it down or leave it open, and it comes back
+
         p.ask = { from: s, to: m.to, give: m.give, get: m.get, n: m.n, k: m.k, phase: p.phase, countered: false };
         p.phase = "answer"; p.seat = m.to;
         events.push({ kind: "ask", seat: s, to: m.to, give: m.give, get: m.get, n: m.n, k: m.k });
         return { position: p, events };
       }
-    } else if (m.do === "counter") { // the asked player names other terms; the one who offered says yes or no, and that is the end of it
+    } else if (m.do === "counter") {
       const a = p.ask;
       p.ask = { ...a, get: m.get, n: m.n, k: m.k, countered: true, was: dealKey(a.to, a.give, a.get, a.n, a.k) };
       p.seat = a.from;
@@ -2749,7 +2749,7 @@ const glass = {
       if (yes) trade(p, a.from, a.to, a);
       if (m.do === "hold") { p.deals.push({ from: a.from, to: a.to, give: a.give, get: a.get, n: a.n, k: a.k }); events.push({ kind: "post", seat: a.from, to: a.to, give: a.give, get: a.get, n: a.n, k: a.k }); }
       else events.push({ kind: "offer", seat: a.from, to: a.to, give: a.give, get: a.get, n: a.n, k: a.k, yes, countered: a.countered });
-      if (m.do === "refuse") p.tried.push(dealKey(a.to, a.give, a.get, a.n, a.k), ...(a.was ? [a.was] : [])); // neither is asked again this turn
+      if (m.do === "refuse") p.tried.push(dealKey(a.to, a.give, a.get, a.n, a.k), ...(a.was ? [a.was] : []));
       p.seat = a.from; p.phase = a.phase; p.ask = null;
       return { position: p, events };
     } else if (m.do === "take" || m.do === "withdraw") {
@@ -2768,8 +2768,8 @@ const glass = {
     if (p.phase === "open") {
       p.opened++;
       const round = Math.floor(p.opened / 2), back = round >= p.seats;
-      // the second of two starts with one of each
-      if (round >= 2 * p.seats) { if (p.seats === 2 && p.style !== "ours") p.hands[(p.first + 1) % 2] = p.hands[(p.first + 1) % 2].map((v) => v + 1); p.seat = p.first; begin(p, dice, events); } else if (p.opened % 2 === 0) p.seat = (p.first + (back ? 2 * p.seats - 1 - round : round)) % p.seats; // there and back, from a first player drawn by dice
+
+      if (round >= 2 * p.seats) { if (p.seats === 2 && p.style !== "ours") p.hands[(p.first + 1) % 2] = p.hands[(p.first + 1) % 2].map((v) => v + 1); p.seat = p.first; begin(p, dice, events); } else if (p.opened % 2 === 0) p.seat = (p.first + (back ? 2 * p.seats - 1 - round : round)) % p.seats;
       return { position: p, events };
     }
     if (m.do === "end") { events.push({ kind: "done", seat: s }); pass(p, dice, events); } else settle(p, events);
@@ -2778,7 +2778,7 @@ const glass = {
   result: (p) => p.over,
 };
 
-/** Does a seat take a swap, by the plain rule? It gives what it has more of for what it has less of, keeps one, and never gives more goods than it gets. The easy bot answers by this alone. */
+
 function answer(p, seat, give, get, n = 1, k = 1) {
   const h = p.hands[seat];
   return h[get] >= k + 1 && h[give] <= h[get] - k && k <= n;
@@ -3653,19 +3653,19 @@ $x.steps = steps; $x.starts = starts; $x.bordersOf = bordersOf; $x.bonusOf = bon
 return $x; })({});
 $m[19] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of glass rules version 8 from ea56374 (src/games/glass/cornerbot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for Pastorale of Plenty, Traditional (corner.js). They settle where the numbers are good and the goods are varied, lay
-// roads toward the next good corner, raise cities where grain and ore come in, buy development cards when the hand has
-// nothing better to make, play a knight when the robber sits on them or the largest army is in reach, and play the other
-// cards when they finish a build. They trade with the bank at their best rate and offer one for one, or two for one, to a
-// player who will take it, never to a player two points from winning. The robber goes where it hurts the leader most.
+
+
+
+
+
+
 const { DESERT, LIMITS, NONE, PRICE, WAYS, cornerMoves, cornerRate, longestOf, piecesLeft, roomAt, settleSpots, shapeFor, shownPoints } = $m[8];
 
 const total = (h) => h.reduce((n, v) => n + v, 0);
 const lack = (h, cost) => cost.reduce((n, c, k) => n + Math.max(0, c - h[k]), 0);
 const best = (list, f) => (list.length ? list.reduce((a, b) => (f(b) > f(a) ? b : a)) : undefined);
 
-/** What a seat gathers in 36 rolls, good by good. */
+
 function incomeOf(p, s) {
   const sh = shapeFor(p), out = [0, 0, 0, 0, 0];
   p.built.forEach((o, c) => {
@@ -3674,7 +3674,7 @@ function incomeOf(p, s) {
   });
   return out;
 }
-/** How good a corner is to settle for a seat: the dice behind its hexes, more for goods it lacks, more for new kinds, a harbour. */
+
 function cornerWorth(p, s, c, have = incomeOf(p, s)) {
   const sh = shapeFor(p), early = total(have) < 12;
   let n = 0;
@@ -3682,7 +3682,7 @@ function cornerWorth(p, s, c, have = incomeOf(p, s)) {
   for (const i of sh.corners[c].hexes) {
     if (p.good[i] === DESERT) continue;
     const g = p.good[i], w = WAYS[p.num[i]] * (i === p.robber ? 0.6 : 1);
-    // early on brick and lumber build the next settlements; later grain and ore make cities
+
     const lean = early ? [1.1, 0.9, 1.15, 1.15, 1] : [1.15, 1.2, 0.9, 0.9, 0.95];
     n += w * lean[g] * (have[g] === 0 ? 1.6 : have[g] < 5 ? 1.2 : 1);
     if (!have[g]) kinds.add(g);
@@ -3691,7 +3691,7 @@ function cornerWorth(p, s, c, have = incomeOf(p, s)) {
   if (p.port[c] !== NONE) n += p.port[c] < 5 ? (have[p.port[c]] >= 5 ? 3 : 1) : 1.5;
   return n;
 }
-/** Free corners a seat's network can reach by laying roads, with how many roads each takes and the first road toward it. */
+
 function reach(p, s, most = 3) {
   const sh = shapeFor(p), dist = new Map(), first = new Map(), queue = [];
   const mine = new Set();
@@ -3713,7 +3713,7 @@ function reach(p, s, most = 3) {
   }
   return { dist, first };
 }
-/** The next thing worth building: { cost, move, why }. */
+
 function target(p, s) {
   const left = piecesLeft(p, s), have = incomeOf(p, s), h = p.hands[s];
   const spots = left.settlement > 0 ? settleSpots(p, s) : [], towns = left.city > 0 ? p.built.flatMap((o, c) => (o === s && !p.city[c] ? [c] : [])) : [];
@@ -3724,7 +3724,7 @@ function target(p, s) {
     return { cost: PRICE.settlement, move: { do: "settlement", at } };
   }
   if (cityMove && lack(h, PRICE.city) <= 2) return { cost: PRICE.city, move: cityMove };
-  if (left.settlement > 0 && left.road > 0) { // reach toward the best free corner within three roads
+  if (left.settlement > 0 && left.road > 0) {
     const { dist, first } = reach(p, s);
     const goals = [...dist.keys()].filter((c) => dist.get(c) > 0 && roomAt(p, c));
     const goal = best(goals, (c) => cornerWorth(p, s, c, have) - 4 * dist.get(c));
@@ -3733,23 +3733,23 @@ function target(p, s) {
   if (cityMove) return { cost: PRICE.city, move: cityMove };
   return { cost: PRICE.card, move: { do: "card" } };
 }
-/** The best road to lay when one is wanted with no corner in view: the one that makes the longest road longer, else toward open land. */
+
 function roadPick(p, s, list) {
   const now = longestOf(p, s), { dist, first } = reach(p, s), have = incomeOf(p, s);
   const toward = new Map();
   for (const [c, d] of dist) if (d > 0 && roomAt(p, c)) { const e = first.get(c), v = cornerWorth(p, s, c, have) - 4 * d; if (!toward.has(e) || toward.get(e) < v) toward.set(e, v); }
   return best(list, (m) => { const q = { ...p, road: p.road.map((o, e) => (e === m.at ? s : o)) }; return (longestOf(q, s) - now) * 3 + (toward.get(m.at) ?? -20); });
 }
-/** Would a seat give `out` of good `a` for `inn` of good `b` from `other`? When it brings its next build nearer and beats the bank. */
+
 function wants(p, s, a, out, b, inn, other, cost = target(p, s).cost) {
   const h = p.hands[s];
   if (h[a] < out || (other !== NONE && shownPoints(p, other) >= p.rule.goal - 2)) return false;
   const was = lack(h, cost), now = lack(h.map((v, g) => v - (g === a ? out : 0) + (g === b ? inn : 0)), cost);
   return now < was ? out < cornerRate(p, s, a) : now === was && inn > out && total(h) - out + inn <= p.rule.hand;
 }
-/** The plain rule the easy bot answers by: it gives what it has more of for what it has less of, and keeps one. */
+
 const plain = (p, s, give, get, n, k) => { const h = p.hands[s]; return h[get] >= k + 1 && h[give] <= h[get] - k && k <= n; };
-/** Where the robber hurts most: rivals' dice on the hex, more for the leader, never one of your own; then the card it takes. */
+
 function robberPick(p, s, all) {
   const sh = shapeFor(p), hurt = (at) => {
     if (p.good[at] === DESERT) return 0;
@@ -3766,7 +3766,7 @@ function plan(p, dice, tier) {
   const noise = () => (tier === "easy" ? dice.below(8) : 0);
   if (p.phase === "open") {
     if (all[0].do === "settlement") { const have = incomeOf(p, s); return best(all, (m) => cornerWorth(p, s, m.at, have) + noise()); }
-    // the opening road: toward the best corner two steps on
+
     const sh = shapeFor(p), have = incomeOf(p, s);
     return best(all, (m) => { const [a, b] = sh.edges[m.at].ends, far = a === p.last ? b : a; return Math.max(0, ...sh.corners[far].near.filter((c) => c !== p.last && roomAt(p, c)).map((c) => cornerWorth(p, s, c, have))) + noise(); });
   }
@@ -3780,7 +3780,7 @@ function plan(p, dice, tier) {
     if (knight && tier !== "easy" && (mineBlocked || (armyNear() && p.knights[s] + 1 >= LIMITS.army))) return knight;
     return { do: "roll" };
   }
-  // the main part of the turn
+
   const { cost, move } = target(p, s), go = has(move);
   const win = all.find((m) => (m.do === "settlement" && shownPoints(p, s) + p.vp[s] + 1 >= p.rule.goal) || (m.do === "city" && shownPoints(p, s) + p.vp[s] + 1 >= p.rule.goal));
   if (win) return win;
@@ -3797,13 +3797,13 @@ function plan(p, dice, tier) {
     if (roads && (move.do === "road" || piecesLeft(p, s).road >= 2) && !settleSpots(p, s).length) return roads;
   }
   if (go) return go;
-  // the longest road, when a road or two takes it
+
   const roads = all.filter((m) => m.do === "road");
   if (roads.length && tier !== "easy") {
     const mine = longestOf(p, s), need = p.longest === NONE ? LIMITS.road : p.longest === s ? 99 : longestOf(p, p.longest) + 1;
     if (need - mine <= 2 && need - mine > 0) return roadPick(p, s, roads);
   }
-  // trade toward the target: an offer to a player who will take it, else the bank at your best rate
+
   const short = [0, 1, 2, 3, 4].filter((g) => h[g] < cost[g]), spare = [0, 1, 2, 3, 4].filter((g) => h[g] > cost[g]).sort((a, b) => h[b] - h[a]);
   const aims = new Map(), costOf = (o) => { if (!aims.has(o)) aims.set(o, target(p, o).cost); return aims.get(o); };
   const takes = (m) => shownPoints(p, m.to) < p.rule.goal - 2 && (tier === "normal" ? wants(p, m.to, m.get, m.k, m.give, m.n, s, costOf(m.to)) : plain(p, m.to, m.give, m.get, m.n, m.k));
@@ -3817,7 +3817,7 @@ function plan(p, dice, tier) {
       if (swap && h[x] - cornerRate(p, s, x) >= cost[x]) return swap;
     }
   }
-  // a development card from goods the next build does not need, or a hand about to be halved
+
   const card = has({ do: "card" });
   if (card) {
     const after = lack(h.map((v, k) => v - PRICE.card[k]), cost) - lack(h, cost);
@@ -3827,7 +3827,7 @@ function plan(p, dice, tier) {
   if (town) return town;
   const settle = all.filter((m) => m.do === "settlement");
   if (settle.length) return best(settle, (m) => cornerWorth(p, s, m.at));
-  if (total(h) > p.rule.hand) { // over seven: build what can be built, or swap the biggest pile for the smallest
+  if (total(h) > p.rule.hand) {
     if (roads.length) return roadPick(p, s, roads);
     const most = [0, 1, 2, 3, 4].reduce((a, b) => (h[b] - cost[b] > h[a] - cost[a] ? b : a)), least = [0, 1, 2, 3, 4].reduce((a, b) => (h[b] - cost[b] < h[a] - cost[a] ? b : a));
     const swap = has({ do: "swap", give: most, get: least });
@@ -3859,34 +3859,34 @@ $x.incomeOf = incomeOf; $x.cornerWorth = cornerWorth; $x.wants = wants; $x.corne
 return $x; })({});
 $m[11] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of glass rules version 8 from ea56374 (src/games/glass/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for Pastorale of Plenty: pick the next thing worth building, then trade towards it. They keep their hands under the
-// spoilage line, send the toll gate where it hurts the leader most, chase the awards when they are close, and leave an
-// offer standing when nobody takes one now. A bot trades only when the swap brings its next build closer (or is plain
-// profit), never with a seat about to win, counters once when it wants the good but not the terms, draws a plan when
-// the price is goods it can spare, and keeps a harvest plan until it finishes a build. Traditional's bots are in cornerbot.js.
+
+
+
+
+
+
 const { steps } = $m[12];
 const { cornerThinking } = $m[19];
 const { AWARD, COST, NONE, WASTE, answer, boardOf, canPay, depotSpots, glass, harvestOf, pointsOf, rateOf, roadOf, routeSpots, total } = $m[6];
 
 const TIERS = ["random", "easy", "normal"];
-/** For measuring plans (tools/plans.mjs): seats listed in `seek` aim for a plan whenever their next build is `far` goods or more away and a plan is no further. Empty in play. */
+
 const trial = { seek: [], far: 2 };
 const WAYS = { sum: [0, 0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1], high: [0, 1, 3, 5, 7, 9, 11] };
 
-/** How much a hex yields in a round, in ways out of 36, for each good. */
+
 function yieldOf(p, at, town = 1) {
   const { near } = boardOf(p), out = [0, 0, 0, 0];
   for (const c of [at, ...near[at]]) if (p.land[c] && p.good[c] !== WASTE && c !== p.gate) out[p.good[c]] += WAYS[p.rule.roll][p.num[c]] * town;
   return out;
 }
-/** What a seat gathers already, for each good. */
+
 function haveOf(p, s) {
   const have = [0, 0, 0, 0];
   p.depot.forEach((o, i) => { if (o === s) yieldOf(p, i).forEach((v, k) => { have[k] += v; }); });
   return have;
 }
-/** How good a place is for a depot: what it yields, how many kinds, and a port. */
+
 function spotWorth(p, s, at, have = haveOf(p, s)) { return worthOf(p, s, at, have); }
 function worthOf(p, s, at, have) {
   const y = yieldOf(p, at);
@@ -3894,21 +3894,21 @@ function worthOf(p, s, at, have) {
 }
 const lack = (h, cost) => cost.reduce((n, c, k) => n + Math.max(0, c - h[k]), 0);
 
-/** What to aim for now: [cost, move]. A seat on trial (see `trial`) may aim for a plan instead. */
+
 function aim(p, s) {
   const [cost, move] = target(p, s), h = p.hands[s];
   if (trial.seek.includes(s) && p.rule.plans && p.deck.length && lack(h, cost) >= trial.far && lack(h, COST.plan) <= lack(h, cost)) return [COST.plan, { do: "plan" }];
   return [cost, move];
 }
-/** The next build worth aiming for: [cost, move]. */
+
 function target(p, s) {
   const towns = p.depot.flatMap((o, at) => (o === s && !p.town[at] ? [at] : [])), spots = depotSpots(p, s), have = haveOf(p, s), spotWorth = (q, seat, at) => worthOf(q, seat, at, have);
   const best = (list, f) => (list.length ? list.reduce((a, b) => (f(b) > f(a) ? b : a)) : undefined);
   if (spots.length) return [COST.depot, { do: "depot", at: best(spots, (i) => spotWorth(p, s, i)) }];
   if (towns.length && lack(p.hands[s], COST.town) <= 2) return [COST.town, { do: "town", at: best(towns, (i) => spotWorth(p, s, i)) }];
-  // reach towards the best free place within three steps
+
   const { near } = boardOf(p), open = depotSpots({ ...p, route: p.route.map(() => [s]) }, s), from = routeSpots(p, s).filter((i) => p.land[i]);
-  if (open.length && from.length) { // the nearest good free place, by land, and the first step towards it
+  if (open.length && from.length) {
     const d = steps(near, from, (i) => p.land[i]), goal = best(open.filter((i) => d[i] >= 0), (i) => spotWorth(p, s, i) * 3 - 14 * d[i]);
     if (goal !== undefined) {
       const back = steps(near, [goal], (i) => p.land[i]);
@@ -3918,17 +3918,17 @@ function target(p, s) {
   if (towns.length) return [COST.town, { do: "town", at: best(towns, (i) => spotWorth(p, s, i)) }];
   return [COST.plan, { do: "plan" }];
 }
-/**
- * Would a seat give `out` of good `a` for `inn` of good `b` from `other`? Yes when it leaves the seat nearer its next
- * build and costs less than the bank would, or when it is more goods for none it needs; never with a seat about to win.
- */
+
+
+
+
 function wants(p, s, a, out, b, inn, other, cost = aim(p, s)[0]) {
   const h = p.hands[s];
   if (h[a] < out || (other !== NONE && pointsOf(p, other) >= p.rule.goal - 2)) return false;
   const was = lack(h, cost), now = lack(h.map((v, g) => v - (g === a ? out : 0) + (g === b ? inn : 0)), cost);
-  return now < was ? out < rateOf(p, s, a) : now === was && inn > out && total(h) - out + inn <= (p.rule.hand || 99); // and no profit that would only spoil
+  return now < was ? out < rateOf(p, s, a) : now === was && inn > out && total(h) - out + inn <= (p.rule.hand || 99);
 }
-/** Routes still to lay to take the Great Road (0 when held or out of sight). */
+
 function roadGap(p, s) {
   if (!p.rule.awards || p.road === s) return 0;
   return (p.road === NONE ? AWARD.road : roadOf(p, p.road) + 1) - roadOf(p, s);
@@ -3938,11 +3938,11 @@ function* plan(p, dice, tier) {
   const all = glass.moves(p), s = p.seat, h = p.hands[s];
   if (tier === "random") return dice.pick(all);
   if (p.phase === "open") return all.reduce((a, b) => (spotWorth(p, s, b.at) + dice.below(tier === "easy" ? 30 : 2) > spotWorth(p, s, a.at) ? b : a));
-  if (p.phase === "spoil") { // lose what the next build needs least
+  if (p.phase === "spoil") {
     const [cost] = aim(p, s), keep = (m) => h[m.good] - cost[m.good];
     return all.reduce((a, b) => (keep(b) > keep(a) ? b : a));
   }
-  if (p.phase === "toll") { // block a rival's best hex, never your own, and take from the one ahead
+  if (p.phase === "toll") {
     const hurt = (at) => { let n = 0; for (const c of [at, ...boardOf(p).near[at]]) if (p.depot[c] !== NONE) n += (p.depot[c] === s ? -3 : 1 + pointsOf(p, p.depot[c])) * (p.town[c] ? 2 : 1); return n * WAYS[p.rule.roll][p.num[at]]; };
     const worth = (m) => hurt(m.at) * 4 + (m.from === undefined ? 0 : 8 + 2 * pointsOf(p, m.from) + Math.min(8, total(p.hands[m.from])));
     return all.reduce((a, b) => (worth(b) > worth(a) ? b : a));
@@ -3956,24 +3956,24 @@ function* plan(p, dice, tier) {
   for (const k of ["harvest", "works", "toll"]) {
     const u = has({ do: "use", plan: k });
     if (!u || (k === "works" && canPay(h, COST.route))) continue;
-    // a harvest waits until its two goods bring the next build closer, unless the hand is nearly bare or another is held
+
     if (k === "harvest" && tier === "normal" && total(h) > 3 && p.held[s].filter((x) => x === k).length < 2 && lack(harvestOf(h), cost) >= lack(h, cost)) continue;
     return u;
   }
-  // standing offers: take one the plain rule takes, from someone not about to win; withdraw one that no longer helps
+
   const take = all.find((m) => m.do === "take" && (tier === "normal" ? wants(p, s, m.get, m.k, m.give, m.n, m.from, cost) : answer(p, s, m.give, m.get, m.n, m.k) && pointsOf(p, m.from) < p.rule.goal - 2));
   if (take) return take;
   const stale = all.find((m) => m.do === "withdraw" && (h[m.give] <= cost[m.give] || h[m.get] >= cost[m.get]));
   if (stale) return stale;
-  // the Great Road: lay the last route or two when it is in reach
+
   const gap = roadGap(p, s), routes = all.filter((m) => m.do === "route");
   if (gap > 0 && gap <= (tier === "easy" ? 1 : 2) && routes.length && (!go || go.do === "route" || gap === 1)) return go?.do === "route" ? go : routes.reduce((a, b) => (spotWorth(p, s, b.at) > spotWorth(p, s, a.at) ? b : a));
   if (go && tier !== "easy") return go;
   const charter = all.find((m) => m.do === "charter");
   if (charter) return charter;
   if (go) return go;
-  // trade towards the target: give what is spare for what is short
-  // an offer goes only to a seat expected to take it: one for one first, then two of a deep pile for one, where the bank asks more
+
+
   const short = [0, 1, 2, 3].filter((k) => h[k] < cost[k]), spare = [0, 1, 2, 3].filter((k) => h[k] > cost[k]).sort((a, b) => h[b] - h[a]);
   const aims = new Map(), costOf = (o) => { if (!aims.has(o)) aims.set(o, aim(p, o)[0]); return aims.get(o); };
   const takes = (m) => pointsOf(p, m.to) < p.rule.goal - 2 && (tier === "normal" ? wants(p, m.to, m.get, m.k, m.give, m.n, s, costOf(m.to)) : answer(p, m.to, m.give, m.get, m.n, m.k));
@@ -3994,28 +3994,28 @@ function* plan(p, dice, tier) {
   const limit = p.rule.hand || 99, held = total(h);
   const extra = has({ do: "plan" });
   if (extra && (held > 8 || held > limit - 2)) return extra;
-  if (extra && tier === "normal") { // a plan paid for with goods the next build does not need, a toll short of the Toll Warden, or a draw that may be the winning seal
+  if (extra && tier === "normal") {
     const now = lack(h.map((v, k) => v - COST.plan[k]), cost) - lack(h, cost);
     const chase = p.rule.awards && p.rule.gate && p.warden !== s && p.tolls[s] + p.held[s].filter((k) => k === "toll").length + 1 >= (p.warden === NONE ? AWARD.warden : p.tolls[p.warden] + 1);
     if (now <= 1 || (now <= 2 && (chase || held >= 7)) || pointsOf(p, s) >= p.rule.goal - 1) return extra;
   }
   const town = all.find((m) => m.do === "town");
   if (town) return town;
-  if (held > limit) { // over the spoilage line: lay a route, or swap the biggest pile for the smallest
+  if (held > limit) {
     if (routes.length) return routes.reduce((a, b) => (spotWorth(p, s, b.at) > spotWorth(p, s, a.at) ? b : a));
     const most = [0, 1, 2, 3].reduce((a, b) => (h[b] - cost[b] > h[a] - cost[a] ? b : a)), least = [0, 1, 2, 3].reduce((a, b) => (h[b] - cost[b] < h[a] - cost[a] ? b : a));
     const swap = has({ do: "swap", give: most, get: least });
     if (swap) return swap;
   }
-  // nothing more this turn: leave one offer standing for anyone, the spare for the short
+
   if (tier !== "easy" && short.length && spare.length) { const post = has({ do: "offer", to: NONE, give: spare[0], get: short[0], n: 1, k: 1 }); if (post) return post; }
   return { do: "end" };
 }
 
 function* thinking(p, dice, tier = "normal") {
-  if (p.corner) return yield* cornerThinking(p, dice, tier); // Traditional, on corners and edges (cornerbot.js)
-  // a bot answers an offer now and never leaves one open. The easy bot answers by the plain rule; the full bot by what
-  // its next build needs, and names other terms once when it wants the good: another good of its own, or two for one from the leader.
+  if (p.corner) return yield* cornerThinking(p, dice, tier);
+
+
   if (p.phase === "answer") {
     const a = p.ask, s = p.seat, say = (yes) => ({ do: yes ? "accept" : "refuse" });
     if (a.countered) return say(tier === "normal" ? wants(p, s, a.give, a.n, a.get, a.k, a.to) : answer(p, s, a.get, a.give, a.k, a.n));
@@ -4042,33 +4042,33 @@ $x.TIERS = TIERS; $x.trial = trial; $x.spotWorth = spotWorth; $x.wants = wants; 
 return $x; })({});
 $m[20] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of glass rules version 7 from 03fd0df (src/games/glass/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for Grain and Glass: pick the next thing worth building, then trade towards it. They keep their hands under the
-// spoilage line, send the toll gate where it hurts the leader most, chase the awards when they are close, and leave an
-// offer standing when nobody takes one now. A bot trades only when the swap brings its next build closer (or is plain
-// profit), never with a seat about to win, counters once when it wants the good but not the terms, draws a plan when
-// the price is goods it can spare, and keeps a harvest plan until it finishes a build.
+
+
+
+
+
+
 const { steps } = $m[12];
 const { AWARD, COST, NONE, WASTE, answer, boardOf, canPay, depotSpots, glass, harvestOf, pointsOf, rateOf, roadOf, routeSpots, total } = $m[9];
 
 const TIERS = ["random", "easy", "normal"];
-/** For measuring plans (tools/plans.mjs): seats listed in `seek` aim for a plan whenever their next build is `far` goods or more away and a plan is no further. Empty in play. */
+
 const trial = { seek: [], far: 2 };
 const WAYS = { sum: [0, 0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1], high: [0, 1, 3, 5, 7, 9, 11] };
 
-/** How much a hex yields in a round, in ways out of 36, for each good. */
+
 function yieldOf(p, at, town = 1) {
   const { near } = boardOf(p), out = [0, 0, 0, 0];
   for (const c of [at, ...near[at]]) if (p.land[c] && p.good[c] !== WASTE && c !== p.gate) out[p.good[c]] += WAYS[p.rule.roll][p.num[c]] * town;
   return out;
 }
-/** What a seat gathers already, for each good. */
+
 function haveOf(p, s) {
   const have = [0, 0, 0, 0];
   p.depot.forEach((o, i) => { if (o === s) yieldOf(p, i).forEach((v, k) => { have[k] += v; }); });
   return have;
 }
-/** How good a place is for a depot: what it yields, how many kinds, and a port. */
+
 function spotWorth(p, s, at, have = haveOf(p, s)) { return worthOf(p, s, at, have); }
 function worthOf(p, s, at, have) {
   const y = yieldOf(p, at);
@@ -4076,21 +4076,21 @@ function worthOf(p, s, at, have) {
 }
 const lack = (h, cost) => cost.reduce((n, c, k) => n + Math.max(0, c - h[k]), 0);
 
-/** What to aim for now: [cost, move]. A seat on trial (see `trial`) may aim for a plan instead. */
+
 function aim(p, s) {
   const [cost, move] = target(p, s), h = p.hands[s];
   if (trial.seek.includes(s) && p.rule.plans && p.deck.length && lack(h, cost) >= trial.far && lack(h, COST.plan) <= lack(h, cost)) return [COST.plan, { do: "plan" }];
   return [cost, move];
 }
-/** The next build worth aiming for: [cost, move]. */
+
 function target(p, s) {
   const towns = p.depot.flatMap((o, at) => (o === s && !p.town[at] ? [at] : [])), spots = depotSpots(p, s), have = haveOf(p, s), spotWorth = (q, seat, at) => worthOf(q, seat, at, have);
   const best = (list, f) => (list.length ? list.reduce((a, b) => (f(b) > f(a) ? b : a)) : undefined);
   if (spots.length) return [COST.depot, { do: "depot", at: best(spots, (i) => spotWorth(p, s, i)) }];
   if (towns.length && lack(p.hands[s], COST.town) <= 2) return [COST.town, { do: "town", at: best(towns, (i) => spotWorth(p, s, i)) }];
-  // reach towards the best free place within three steps
+
   const { near } = boardOf(p), open = depotSpots({ ...p, route: p.route.map(() => [s]) }, s), from = routeSpots(p, s).filter((i) => p.land[i]);
-  if (open.length && from.length) { // the nearest good free place, by land, and the first step towards it
+  if (open.length && from.length) {
     const d = steps(near, from, (i) => p.land[i]), goal = best(open.filter((i) => d[i] >= 0), (i) => spotWorth(p, s, i) * 3 - 14 * d[i]);
     if (goal !== undefined) {
       const back = steps(near, [goal], (i) => p.land[i]);
@@ -4100,17 +4100,17 @@ function target(p, s) {
   if (towns.length) return [COST.town, { do: "town", at: best(towns, (i) => spotWorth(p, s, i)) }];
   return [COST.plan, { do: "plan" }];
 }
-/**
- * Would a seat give `out` of good `a` for `inn` of good `b` from `other`? Yes when it leaves the seat nearer its next
- * build and costs less than the bank would, or when it is more goods for none it needs; never with a seat about to win.
- */
+
+
+
+
 function wants(p, s, a, out, b, inn, other, cost = aim(p, s)[0]) {
   const h = p.hands[s];
   if (h[a] < out || (other !== NONE && pointsOf(p, other) >= p.rule.goal - 2)) return false;
   const was = lack(h, cost), now = lack(h.map((v, g) => v - (g === a ? out : 0) + (g === b ? inn : 0)), cost);
-  return now < was ? out < rateOf(p, s, a) : now === was && inn > out && total(h) - out + inn <= (p.rule.hand || 99); // and no profit that would only spoil
+  return now < was ? out < rateOf(p, s, a) : now === was && inn > out && total(h) - out + inn <= (p.rule.hand || 99);
 }
-/** Routes still to lay to take the Great Road (0 when held or out of sight). */
+
 function roadGap(p, s) {
   if (!p.rule.awards || p.road === s) return 0;
   return (p.road === NONE ? AWARD.road : roadOf(p, p.road) + 1) - roadOf(p, s);
@@ -4120,11 +4120,11 @@ function* plan(p, dice, tier) {
   const all = glass.moves(p), s = p.seat, h = p.hands[s];
   if (tier === "random") return dice.pick(all);
   if (p.phase === "open") return all.reduce((a, b) => (spotWorth(p, s, b.at) + dice.below(tier === "easy" ? 30 : 2) > spotWorth(p, s, a.at) ? b : a));
-  if (p.phase === "spoil") { // lose what the next build needs least
+  if (p.phase === "spoil") {
     const [cost] = aim(p, s), keep = (m) => h[m.good] - cost[m.good];
     return all.reduce((a, b) => (keep(b) > keep(a) ? b : a));
   }
-  if (p.phase === "toll") { // block a rival's best hex, never your own, and take from the one ahead
+  if (p.phase === "toll") {
     const hurt = (at) => { let n = 0; for (const c of [at, ...boardOf(p).near[at]]) if (p.depot[c] !== NONE) n += (p.depot[c] === s ? -3 : 1 + pointsOf(p, p.depot[c])) * (p.town[c] ? 2 : 1); return n * WAYS[p.rule.roll][p.num[at]]; };
     const worth = (m) => hurt(m.at) * 4 + (m.from === undefined ? 0 : 8 + 2 * pointsOf(p, m.from) + Math.min(8, total(p.hands[m.from])));
     return all.reduce((a, b) => (worth(b) > worth(a) ? b : a));
@@ -4138,24 +4138,24 @@ function* plan(p, dice, tier) {
   for (const k of ["harvest", "works", "toll"]) {
     const u = has({ do: "use", plan: k });
     if (!u || (k === "works" && canPay(h, COST.route))) continue;
-    // a harvest waits until its two goods bring the next build closer, unless the hand is nearly bare or another is held
+
     if (k === "harvest" && tier === "normal" && total(h) > 3 && p.held[s].filter((x) => x === k).length < 2 && lack(harvestOf(h), cost) >= lack(h, cost)) continue;
     return u;
   }
-  // standing offers: take one the plain rule takes, from someone not about to win; withdraw one that no longer helps
+
   const take = all.find((m) => m.do === "take" && (tier === "normal" ? wants(p, s, m.get, m.k, m.give, m.n, m.from, cost) : answer(p, s, m.give, m.get, m.n, m.k) && pointsOf(p, m.from) < p.rule.goal - 2));
   if (take) return take;
   const stale = all.find((m) => m.do === "withdraw" && (h[m.give] <= cost[m.give] || h[m.get] >= cost[m.get]));
   if (stale) return stale;
-  // the Great Road: lay the last route or two when it is in reach
+
   const gap = roadGap(p, s), routes = all.filter((m) => m.do === "route");
   if (gap > 0 && gap <= (tier === "easy" ? 1 : 2) && routes.length && (!go || go.do === "route" || gap === 1)) return go?.do === "route" ? go : routes.reduce((a, b) => (spotWorth(p, s, b.at) > spotWorth(p, s, a.at) ? b : a));
   if (go && tier !== "easy") return go;
   const charter = all.find((m) => m.do === "charter");
   if (charter) return charter;
   if (go) return go;
-  // trade towards the target: give what is spare for what is short
-  // an offer goes only to a seat expected to take it: one for one first, then two of a deep pile for one, where the bank asks more
+
+
   const short = [0, 1, 2, 3].filter((k) => h[k] < cost[k]), spare = [0, 1, 2, 3].filter((k) => h[k] > cost[k]).sort((a, b) => h[b] - h[a]);
   const aims = new Map(), costOf = (o) => { if (!aims.has(o)) aims.set(o, aim(p, o)[0]); return aims.get(o); };
   const takes = (m) => pointsOf(p, m.to) < p.rule.goal - 2 && (tier === "normal" ? wants(p, m.to, m.get, m.k, m.give, m.n, s, costOf(m.to)) : answer(p, m.to, m.give, m.get, m.n, m.k));
@@ -4176,27 +4176,27 @@ function* plan(p, dice, tier) {
   const limit = p.rule.hand || 99, held = total(h);
   const extra = has({ do: "plan" });
   if (extra && (held > 8 || held > limit - 2)) return extra;
-  if (extra && tier === "normal") { // a plan paid for with goods the next build does not need, a toll short of the Toll Warden, or a draw that may be the winning seal
+  if (extra && tier === "normal") {
     const now = lack(h.map((v, k) => v - COST.plan[k]), cost) - lack(h, cost);
     const chase = p.rule.awards && p.rule.gate && p.warden !== s && p.tolls[s] + p.held[s].filter((k) => k === "toll").length + 1 >= (p.warden === NONE ? AWARD.warden : p.tolls[p.warden] + 1);
     if (now <= 1 || (now <= 2 && (chase || held >= 7)) || pointsOf(p, s) >= p.rule.goal - 1) return extra;
   }
   const town = all.find((m) => m.do === "town");
   if (town) return town;
-  if (held > limit) { // over the spoilage line: lay a route, or swap the biggest pile for the smallest
+  if (held > limit) {
     if (routes.length) return routes.reduce((a, b) => (spotWorth(p, s, b.at) > spotWorth(p, s, a.at) ? b : a));
     const most = [0, 1, 2, 3].reduce((a, b) => (h[b] - cost[b] > h[a] - cost[a] ? b : a)), least = [0, 1, 2, 3].reduce((a, b) => (h[b] - cost[b] < h[a] - cost[a] ? b : a));
     const swap = has({ do: "swap", give: most, get: least });
     if (swap) return swap;
   }
-  // nothing more this turn: leave one offer standing for anyone, the spare for the short
+
   if (tier !== "easy" && short.length && spare.length) { const post = has({ do: "offer", to: NONE, give: spare[0], get: short[0], n: 1, k: 1 }); if (post) return post; }
   return { do: "end" };
 }
 
 function* thinking(p, dice, tier = "normal") {
-  // a bot answers an offer now and never leaves one open. The easy bot answers by the plain rule; the full bot by what
-  // its next build needs, and names other terms once when it wants the good: another good of its own, or two for one from the leader.
+
+
   if (p.phase === "answer") {
     const a = p.ask, s = p.seat, say = (yes) => ({ do: yes ? "accept" : "refuse" });
     if (a.countered) return say(tier === "normal" ? wants(p, s, a.give, a.n, a.get, a.k, a.to) : answer(p, s, a.get, a.give, a.k, a.n));
@@ -4223,33 +4223,33 @@ $x.TIERS = TIERS; $x.trial = trial; $x.spotWorth = spotWorth; $x.wants = wants; 
 return $x; })({});
 $m[21] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of glass rules version 6 from d5d1b62 (src/games/glass/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
-// Bots for Grain and Glass: pick the next thing worth building, then trade towards it. They keep their hands under the
-// spoilage line, send the toll gate where it hurts the leader most, chase the awards when they are close, and leave an
-// offer standing when nobody takes one now. A bot trades only when the swap brings its next build closer (or is plain
-// profit), never with a seat about to win, counters once when it wants the good but not the terms, draws a plan when
-// the price is goods it can spare, and keeps a harvest plan until it finishes a build.
+
+
+
+
+
+
 const { steps } = $m[12];
 const { AWARD, COST, NONE, WASTE, answer, boardOf, canPay, depotSpots, glass, harvestOf, pointsOf, rateOf, roadOf, routeSpots, total } = $m[10];
 
 const TIERS = ["random", "easy", "normal"];
-/** For measuring plans (tools/plans.mjs): seats listed in `seek` aim for a plan whenever their next build is `far` goods or more away and a plan is no further. Empty in play. */
+
 const trial = { seek: [], far: 2 };
 const WAYS = { sum: [0, 0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1], high: [0, 1, 3, 5, 7, 9, 11] };
 
-/** How much a hex yields in a round, in ways out of 36, for each good. */
+
 function yieldOf(p, at, town = 1) {
   const { near } = boardOf(p), out = [0, 0, 0, 0];
   for (const c of [at, ...near[at]]) if (p.land[c] && p.good[c] !== WASTE && c !== p.gate) out[p.good[c]] += WAYS[p.rule.roll][p.num[c]] * town;
   return out;
 }
-/** What a seat gathers already, for each good. */
+
 function haveOf(p, s) {
   const have = [0, 0, 0, 0];
   p.depot.forEach((o, i) => { if (o === s) yieldOf(p, i).forEach((v, k) => { have[k] += v; }); });
   return have;
 }
-/** How good a place is for a depot: what it yields, how many kinds, and a port. */
+
 function spotWorth(p, s, at, have = haveOf(p, s)) { return worthOf(p, s, at, have); }
 function worthOf(p, s, at, have) {
   const y = yieldOf(p, at);
@@ -4257,21 +4257,21 @@ function worthOf(p, s, at, have) {
 }
 const lack = (h, cost) => cost.reduce((n, c, k) => n + Math.max(0, c - h[k]), 0);
 
-/** What to aim for now: [cost, move]. A seat on trial (see `trial`) may aim for a plan instead. */
+
 function aim(p, s) {
   const [cost, move] = target(p, s), h = p.hands[s];
   if (trial.seek.includes(s) && p.rule.plans && p.deck.length && lack(h, cost) >= trial.far && lack(h, COST.plan) <= lack(h, cost)) return [COST.plan, { do: "plan" }];
   return [cost, move];
 }
-/** The next build worth aiming for: [cost, move]. */
+
 function target(p, s) {
   const towns = p.depot.flatMap((o, at) => (o === s && !p.town[at] ? [at] : [])), spots = depotSpots(p, s), have = haveOf(p, s), spotWorth = (q, seat, at) => worthOf(q, seat, at, have);
   const best = (list, f) => (list.length ? list.reduce((a, b) => (f(b) > f(a) ? b : a)) : undefined);
   if (spots.length) return [COST.depot, { do: "depot", at: best(spots, (i) => spotWorth(p, s, i)) }];
   if (towns.length && lack(p.hands[s], COST.town) <= 2) return [COST.town, { do: "town", at: best(towns, (i) => spotWorth(p, s, i)) }];
-  // reach towards the best free place within three steps
+
   const { near } = boardOf(p), open = depotSpots({ ...p, route: p.route.map(() => [s]) }, s), from = routeSpots(p, s).filter((i) => p.land[i]);
-  if (open.length && from.length) { // the nearest good free place, by land, and the first step towards it
+  if (open.length && from.length) {
     const d = steps(near, from, (i) => p.land[i]), goal = best(open.filter((i) => d[i] >= 0), (i) => spotWorth(p, s, i) * 3 - 14 * d[i]);
     if (goal !== undefined) {
       const back = steps(near, [goal], (i) => p.land[i]);
@@ -4281,17 +4281,17 @@ function target(p, s) {
   if (towns.length) return [COST.town, { do: "town", at: best(towns, (i) => spotWorth(p, s, i)) }];
   return [COST.plan, { do: "plan" }];
 }
-/**
- * Would a seat give `out` of good `a` for `inn` of good `b` from `other`? Yes when it leaves the seat nearer its next
- * build and costs less than the bank would, or when it is more goods for none it needs; never with a seat about to win.
- */
+
+
+
+
 function wants(p, s, a, out, b, inn, other, cost = aim(p, s)[0]) {
   const h = p.hands[s];
   if (h[a] < out || (other !== NONE && pointsOf(p, other) >= p.rule.goal - 2)) return false;
   const was = lack(h, cost), now = lack(h.map((v, g) => v - (g === a ? out : 0) + (g === b ? inn : 0)), cost);
-  return now < was ? out < rateOf(p, s, a) : now === was && inn > out && total(h) - out + inn <= (p.rule.hand || 99); // and no profit that would only spoil
+  return now < was ? out < rateOf(p, s, a) : now === was && inn > out && total(h) - out + inn <= (p.rule.hand || 99);
 }
-/** Routes still to lay to take the Great Road (0 when held or out of sight). */
+
 function roadGap(p, s) {
   if (!p.rule.awards || p.road === s) return 0;
   return (p.road === NONE ? AWARD.road : roadOf(p, p.road) + 1) - roadOf(p, s);
@@ -4301,11 +4301,11 @@ function* plan(p, dice, tier) {
   const all = glass.moves(p), s = p.seat, h = p.hands[s];
   if (tier === "random") return dice.pick(all);
   if (p.phase === "open") return all.reduce((a, b) => (spotWorth(p, s, b.at) + dice.below(tier === "easy" ? 30 : 2) > spotWorth(p, s, a.at) ? b : a));
-  if (p.phase === "spoil") { // lose what the next build needs least
+  if (p.phase === "spoil") {
     const [cost] = aim(p, s), keep = (m) => h[m.good] - cost[m.good];
     return all.reduce((a, b) => (keep(b) > keep(a) ? b : a));
   }
-  if (p.phase === "toll") { // block a rival's best hex, never your own, and take from the one ahead
+  if (p.phase === "toll") {
     const hurt = (at) => { let n = 0; for (const c of [at, ...boardOf(p).near[at]]) if (p.depot[c] !== NONE) n += (p.depot[c] === s ? -3 : 1 + pointsOf(p, p.depot[c])) * (p.town[c] ? 2 : 1); return n * WAYS[p.rule.roll][p.num[at]]; };
     const worth = (m) => hurt(m.at) * 4 + (m.from === undefined ? 0 : 8 + 2 * pointsOf(p, m.from) + Math.min(8, total(p.hands[m.from])));
     return all.reduce((a, b) => (worth(b) > worth(a) ? b : a));
@@ -4319,24 +4319,24 @@ function* plan(p, dice, tier) {
   for (const k of ["harvest", "works", "toll"]) {
     const u = has({ do: "use", plan: k });
     if (!u || (k === "works" && canPay(h, COST.route))) continue;
-    // a harvest waits until its two goods bring the next build closer, unless the hand is nearly bare or another is held
+
     if (k === "harvest" && tier === "normal" && total(h) > 3 && p.held[s].filter((x) => x === k).length < 2 && lack(harvestOf(h), cost) >= lack(h, cost)) continue;
     return u;
   }
-  // standing offers: take one the plain rule takes, from someone not about to win; withdraw one that no longer helps
+
   const take = all.find((m) => m.do === "take" && (tier === "normal" ? wants(p, s, m.get, m.k, m.give, m.n, m.from, cost) : answer(p, s, m.give, m.get, m.n, m.k) && pointsOf(p, m.from) < p.rule.goal - 2));
   if (take) return take;
   const stale = all.find((m) => m.do === "withdraw" && (h[m.give] <= cost[m.give] || h[m.get] >= cost[m.get]));
   if (stale) return stale;
-  // the Great Road: lay the last route or two when it is in reach
+
   const gap = roadGap(p, s), routes = all.filter((m) => m.do === "route");
   if (gap > 0 && gap <= (tier === "easy" ? 1 : 2) && routes.length && (!go || go.do === "route" || gap === 1)) return go?.do === "route" ? go : routes.reduce((a, b) => (spotWorth(p, s, b.at) > spotWorth(p, s, a.at) ? b : a));
   if (go && tier !== "easy") return go;
   const charter = all.find((m) => m.do === "charter");
   if (charter) return charter;
   if (go) return go;
-  // trade towards the target: give what is spare for what is short
-  // an offer goes only to a seat expected to take it: one for one first, then two of a deep pile for one, where the bank asks more
+
+
   const short = [0, 1, 2, 3].filter((k) => h[k] < cost[k]), spare = [0, 1, 2, 3].filter((k) => h[k] > cost[k]).sort((a, b) => h[b] - h[a]);
   const aims = new Map(), costOf = (o) => { if (!aims.has(o)) aims.set(o, aim(p, o)[0]); return aims.get(o); };
   const takes = (m) => pointsOf(p, m.to) < p.rule.goal - 2 && (tier === "normal" ? wants(p, m.to, m.get, m.k, m.give, m.n, s, costOf(m.to)) : answer(p, m.to, m.give, m.get, m.n, m.k));
@@ -4357,27 +4357,27 @@ function* plan(p, dice, tier) {
   const limit = p.rule.hand || 99, held = total(h);
   const extra = has({ do: "plan" });
   if (extra && (held > 8 || held > limit - 2)) return extra;
-  if (extra && tier === "normal") { // a plan paid for with goods the next build does not need, a toll short of the Toll Warden, or a draw that may be the winning seal
+  if (extra && tier === "normal") {
     const now = lack(h.map((v, k) => v - COST.plan[k]), cost) - lack(h, cost);
     const chase = p.rule.awards && p.rule.gate && p.warden !== s && p.tolls[s] + p.held[s].filter((k) => k === "toll").length + 1 >= (p.warden === NONE ? AWARD.warden : p.tolls[p.warden] + 1);
     if (now <= 1 || (now <= 2 && (chase || held >= 7)) || pointsOf(p, s) >= p.rule.goal - 1) return extra;
   }
   const town = all.find((m) => m.do === "town");
   if (town) return town;
-  if (held > limit) { // over the spoilage line: lay a route, or swap the biggest pile for the smallest
+  if (held > limit) {
     if (routes.length) return routes.reduce((a, b) => (spotWorth(p, s, b.at) > spotWorth(p, s, a.at) ? b : a));
     const most = [0, 1, 2, 3].reduce((a, b) => (h[b] - cost[b] > h[a] - cost[a] ? b : a)), least = [0, 1, 2, 3].reduce((a, b) => (h[b] - cost[b] < h[a] - cost[a] ? b : a));
     const swap = has({ do: "swap", give: most, get: least });
     if (swap) return swap;
   }
-  // nothing more this turn: leave one offer standing for anyone, the spare for the short
+
   if (tier !== "easy" && short.length && spare.length) { const post = has({ do: "offer", to: NONE, give: spare[0], get: short[0], n: 1, k: 1 }); if (post) return post; }
   return { do: "end" };
 }
 
 function* thinking(p, dice, tier = "normal") {
-  // a bot answers an offer now and never leaves one open. The easy bot answers by the plain rule; the full bot by what
-  // its next build needs, and names other terms once when it wants the good: another good of its own, or two for one from the leader.
+
+
   if (p.phase === "answer") {
     const a = p.ask, s = p.seat, say = (yes) => ({ do: yes ? "accept" : "refuse" });
     if (a.countered) return say(tier === "normal" ? wants(p, s, a.give, a.n, a.get, a.k, a.to) : answer(p, s, a.get, a.give, a.k, a.n));
@@ -8879,7 +8879,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "6c166a5c";
+const BUILD = "2547b65d";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
