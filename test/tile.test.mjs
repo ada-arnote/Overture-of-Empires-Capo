@@ -27,6 +27,7 @@ test("every tile is whole: each port belongs to one feature, and a field edge is
   assert.equal(MIX, 76);
   assert.equal(ORDER.length, MIX);
   KINDS.forEach((Kd, k) => {
+    if (Kd.block) return assert.equal(Kd.count, 0, Kd.name); // the walled city's tiles: never in the box, and their inner walls join nothing (its own test)
     assert.ok(Kd.port.every((f) => f >= 0 && f < Kd.feats.length), Kd.name);
     assert.ok(Kd.feats.length <= 16, `${Kd.name}: a node holds 16 features a tile`);
     for (let e = 0; e < 4 && !Kd.fount; e++) { // the fountain square has no edges of its own: it closes those round it
@@ -759,4 +760,42 @@ test("the crown and the bandit (version 5): 5 tiles; each goes to whoever finish
     }
   }
   assert.ok(taken > 0);
+});
+
+test("the walled city (version 5): twelve tiles laid first, one finished town; stewards go in, join what scores, and go out at the end", async () => {
+  const { COUNT_KINDS } = await import("../src/games/tile/tiles.js");
+  const { QUARTERS, inQuarter } = await import("../src/games/tile/rules.js");
+  const p0 = createMatch(tile, { seed: "ct", options: { style: "classic", seats: 3, count: true } }).position, plain = createMatch(tile, { seed: "ct", options: { style: "classic", seats: 3 } }).position;
+  assert.equal(p0.laid.length, 12);
+  assert.deepEqual(p0.city, { at: 0, men: [] });
+  assert.equal(plain.city, undefined);
+  assert.equal(p0.bag.length + p0.row.length, plain.bag.length + plain.row.length); // the start tile stays in the box
+  const R = shape(p0.laid), towns = new Set(p0.laid.flatMap(([, , k], t) => KINDS[k].feats.flatMap((F, f) => (F.city ? [R.find(t * 16 + f)] : []))));
+  assert.equal(towns.size, 1);
+  const city = R.info.get([...towns][0]);
+  assert.equal(city.open, 0);
+  assert.equal(city.tiles, 10); // the two middle tiles touch no field, so hold no part of it: no one scores the city itself
+  assert.deepEqual(QUARTERS, ["town", "lane", "well", "meadow"]);
+  // with the forked river its spring lies below the city, and the river is laid first from there
+  const wet = createMatch(tile, { seed: "ct", options: { style: "classic", seats: 2, count: true, river2: true } }).position;
+  assert.equal(wet.laid.length, 13);
+  assert.deepEqual(wet.laid[12].slice(0, 2), [-1, 2]);
+  assert.ok(COUNT_KINDS.every(([k, x, y], i) => wet.laid[i][2] === k && wet.laid[i][0] === x && wet.laid[i][1] === y));
+  // whole games: every steward is home, on the board or in the city; the city's choices all come up
+  const seen = { join: 0, enter: 0, land: 0 };
+  for (let g = 0; g < 10; g++) {
+    let p = createMatch(tile, { seed: "ct" + g, options: { style: "classic", seats: 2 + (g % 4), count: true, river2: g === 9 } }).position, n = 0;
+    const dice = { pick: (a) => a[(n * 7 + g) % a.length] };
+    while (!p.over && n++ < 4000) {
+      const all = tile.moves(p), m = g % 2 ? dice.pick(all) : choose(p, { below: () => 0, pick: (a) => a[0], shuffle: (a) => a }, "normal");
+      const r = lay(p, m);
+      for (const e of r.events) if (seen[e.kind] !== undefined) seen[e.kind]++;
+      p = r.position;
+      if (p.city && !p.over) for (let s = 0; s < p.seats; s++) assert.equal(p.home[s] + p.men.filter(([, , o]) => o === s).length + p.city.men.filter(([o]) => o === s).length, p.rule.stewards);
+      if (p.ward?.step === "join") assert.ok(inQuarter(p, p.ward.list[0][0], p.ward.list[0][3]) > 0);
+    }
+    assert.ok(p.over, `game ${g} ended`);
+    assert.equal(p.city.men.length, 0);
+  }
+  assert.ok(seen.enter > 0 && seen.join > 0 && seen.land > 0, JSON.stringify(seen));
 });

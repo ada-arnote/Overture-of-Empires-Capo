@@ -3,7 +3,7 @@
 // send a steward if you like, see what it would score, then lay it. Nothing is played until it is laid.
 // Reached only at play/tile.html for now: it is not on the front page or in the list of games.
 import { FOUNT, KINDS, ROTS, WARES } from "../src/games/tile/tiles.js";
-import { GOODS, GRANARY, HEAD, NONE, RANSOM, STONES, SWITCHES, elders, keeps, pointsOf, reeves, shape, tile, tilesLeft, traders, worth, wyrms } from "../src/games/tile/rules.js";
+import { GOODS, GRANARY, HEAD, NONE, QUARTERS, RANSOM, STONES, SWITCHES, elders, inQuarter, keeps, pointsOf, reeves, shape, tile, tilesLeft, traders, worth, wyrms } from "../src/games/tile/rules.js";
 import { choose, explain, thinking } from "../src/games/tile/bot.js";
 import { meadows, traps } from "../src/games/tile/hints.js";
 import { chance, createMatch, seedState } from "../src/core/index.js";
@@ -134,6 +134,48 @@ function grabPanel(T, all) {
   $("do").onclick = () => { if (put !== NONE && T.ready()) T.play(all[put]); };
   T.board.light(all.filter((m) => m.capture).map((m) => p.laid[m.capture[0]].slice(0, 2)), { ghost: null, hand: null });
 }
+/** The walled city's quarters, by what their stewards may join. */
+const QUARTER = ["citadel", "forge", "chapter house", "market"];
+/** The walled city: stewards join what a tile finished; one goes in, and the provost may move; at the end they go out. */
+function wardPanel(T, all) {
+  const p = T.match.position, s = p.seat, w = p.ward;
+  if (!(put >= 0 && put < all.length)) put = NONE;
+  const turn = T.solo() ? "Your turn" : `${NAMES[s]}'s turn`;
+  let ask, head, label, go;
+  if (w.step === "join") {
+    const [[, t, f, q]] = w.list;
+    ask = `${turn}: a ${FEATURE[KINDS[p.laid[t][2]].feats[f].kind]} at ${placeName(p.laid[t])} is finished. Send stewards from the ${QUARTER[q]} to it before it scores?`;
+    head = "Stewards from the city"; go = "Send them";
+    label = (m) => ({ label: m.join ? `${m.join} steward${m.join > 1 ? "s" : ""}` : "None", note: m.join ? `of ${inQuarter(p, s, q)} in the ${QUARTER[q]}` : "" });
+  } else if (w.step === "enter") {
+    ask = `${turn}: others scored with your tile and you did not. Send a steward into the walled city?`;
+    head = "Into the city"; go = "Go in";
+    label = (m) => (m.enter === null ? { label: "No one", note: "" } : { label: `To the ${QUARTER[m.enter]}`, note: m.count === p.city.at ? `the provost stays in the ${QUARTER[m.count]}` : `the provost goes to the ${QUARTER[m.count]}` });
+  } else {
+    ask = `${turn}: the last tile is laid. Send a steward out of the walled city before the final scoring?`;
+    head = "Out of the city"; go = "Send it";
+    label = (m) => { if (!m.land) return { label: "No more", note: "your other stewards there stay" }; const [q, t, f] = m.land; return { label: `From the ${QUARTER[q]} to the ${FEATURE[KINDS[p.laid[t][2]].feats[f].kind]} at ${placeName(p.laid[t])}`, note: sideOf(p.laid[t][2], p.laid[t][3], f) }; };
+  }
+  $("status").textContent = skinned(ask);
+  const dl = el("dl");
+  for (const [a, b] of [["Provost", `in the ${QUARTER[p.city.at]}`], ["Yours in the city", String(p.city.men.filter(([o]) => o === s).length)], ["Points", String(pointsOf(p, s))]]) dl.append(el("dt", a), el("dd", b));
+  $("info").replaceChildren(dl);
+  $("tiles").hidden = true;
+  radio($("wheres"), [], null, () => {});
+  $("wheres").hidden = $("where-cap").hidden = true;
+  $("men-cap").textContent = skinned(head);
+  $("men").hidden = $("men-cap").hidden = false;
+  radio($("men"), all.map((m, i) => ({ value: i, ...label(m) })), put, (v) => { put = v; T.refresh(); });
+  $("preview").replaceChildren();
+  $("trap").hidden = true;
+  $("hint").hidden = !hinter(T);
+  $("hint").onclick = () => hint(T);
+  $("spin").disabled = true;
+  $("do").disabled = put === NONE;
+  $("do").textContent = skinned(put === NONE ? "Choose" : go);
+  $("do").onclick = () => { if (put !== NONE && T.ready()) T.play(all[put]); };
+  T.board.light(all.filter((m) => m.land).map((m) => p.laid[m.land[1]].slice(0, 2)), { ghost: null, hand: null });
+}
 /** A cart whose feature scored: its seat moves it on to a feature joined to that one, or takes it home. */
 function rollPanel(T, all) {
   const p = T.match.position, s = p.seat, [, ct] = p.roll.list[0];
@@ -166,6 +208,7 @@ function tap(T, x, y) {
   if (!T.ready()) return;
   const p0 = T.match.position;
   if (p0.grab) { const i = legal(T).findIndex((m) => m.capture && same(p0.laid[m.capture[0]], [x, y])); if (i >= 0) { put = i; T.refresh(); } return; }
+  if (p0.ward) { const i = legal(T).findIndex((m) => m.land && same(p0.laid[m.land[1]], [x, y])); if (i >= 0) { put = i; T.refresh(); } return; }
   if (p0.roll) { const i = legal(T).findIndex((m) => m.roll && same(p0.laid[m.roll[0]], [x, y])); if (i >= 0) { put = i; T.refresh(); } return; }
   if (p0.hunt) { const [wx, wy] = p0.laid[p0.wyrm], d = DXY.findIndex(([dx, dy]) => wx + dx === x && wy + dy === y); if (legal(T).some((m) => m.step === d)) { put = d; T.refresh(); } return; }
   const mine = legal(T).filter((m) => m.pick === pick && bare(m) && same(m.at, [x, y]));
@@ -180,7 +223,7 @@ function spin(T) {
   put = NONE;
   T.refresh();
 }
-const STATS = (p, s) => [["Stewards", p.home[s]], ...(p.aside && p.sprite && p.sprite[1] >= 0 && p.men.some(([t, f, o]) => o === s && t === p.sprite[0] && f === p.sprite[1]) ? [["Sprite", "by yours"]] : []), ...(p.keeper ? [["Keeper", p.keeper[s] ? "home" : "out"]] : []), ...(p.elder ? [["Elder", p.elder[s] ? "home" : "out"]] : []), ...(p.mason ? [["Mason", p.mason[s] ? "home" : "out"], ["Hog", p.hog[s] ? "home" : "out"], ["Goods", waresSaid(p.goods[s]) || "none"]] : []), ...(p.tall ? [["Tower pieces", p.stones[s]], ["Prisoners", p.jail[s].length]] : []), ...(p.mayor ? [["Reeve", p.mayor[s] ? "home" : "out"], ["Cart", p.cart[s] ? "home" : "out"], ["Granary", p.barn[s] ? "home" : "built"], ["Fountain square", p.fount[s] ? "in hand" : "laid"]] : []), ...(p.crown ? [["Crown", p.crown[0]?.[0] === s ? `held, a town of ${p.crown[0][1]}` : "no"], ["Bandit", p.crown[1]?.[0] === s ? `held, a road of ${p.crown[1][1]}` : "no"]] : [])];
+const STATS = (p, s) => [["Stewards", p.home[s]], ...(p.aside && p.sprite && p.sprite[1] >= 0 && p.men.some(([t, f, o]) => o === s && t === p.sprite[0] && f === p.sprite[1]) ? [["Sprite", "by yours"]] : []), ...(p.keeper ? [["Keeper", p.keeper[s] ? "home" : "out"]] : []), ...(p.elder ? [["Elder", p.elder[s] ? "home" : "out"]] : []), ...(p.mason ? [["Mason", p.mason[s] ? "home" : "out"], ["Hog", p.hog[s] ? "home" : "out"], ["Goods", waresSaid(p.goods[s]) || "none"]] : []), ...(p.tall ? [["Tower pieces", p.stones[s]], ["Prisoners", p.jail[s].length]] : []), ...(p.mayor ? [["Reeve", p.mayor[s] ? "home" : "out"], ["Cart", p.cart[s] ? "home" : "out"], ["Granary", p.barn[s] ? "home" : "built"], ["Fountain square", p.fount[s] ? "in hand" : "laid"]] : []), ...(p.crown ? [["Crown", p.crown[0]?.[0] === s ? `held, a town of ${p.crown[0][1]}` : "no"], ["Bandit", p.crown[1]?.[0] === s ? `held, a road of ${p.crown[1][1]}` : "no"]] : []), ...(p.city ? [["In the city", p.city.men.filter(([o]) => o === s).length]] : [])];
 
 /** The meadows overlay: off until asked for, and only in a game with meadows. Worked out once a position. */
 let tint = false, tinted = null;
@@ -326,6 +369,7 @@ const TABLE = createTable({
     { key: "tower", label: "Towers and prisoners", normal: SWITCHES.tower.normal, values: [[false, "Off"], [true, "On, with tower pieces each"]] },
     { key: "reeve", label: "Reeves and carts", normal: SWITCHES.reeve.normal, values: [[false, "Off"], [true, "On, with a reeve, a cart, a granary and a fountain square each"]] },
     { key: "crown", label: "The crown and the bandit", normal: SWITCHES.crown.normal, values: [[false, "Off"], [true, "On"]] },
+    { key: "count", label: "The walled city", normal: SWITCHES.count.normal, values: [[false, "Off"], [true, "On"]] },
   ],
   // Traditional's extras, under Expansions on its card: the original's own add-ons (ruling 200); our orchards are Custom's
   expansions: [
@@ -338,6 +382,8 @@ const TABLE = createTable({
     { key: "tower", label: "Towers and prisoners", note: "Eighteen more tiles, each with a tower footing, and tower pieces for each player. Instead of placing a steward, raise any tower by one, then take one steward in its reach, as many tiles each way as it is tall: yours comes back, another's you hold until they pay you 3 for it or you swap. Or finish a tower with a steward on top." },
     { key: "reeve", label: "Reeves and carts", note: "Twelve more tiles, and for each player a reeve, a cart, a granary and a fountain square. The reeve counts as many stewards as its town has banners. When the cart's feature scores, it may roll on to the next. The granary, on a corner where four fields meet, scores 4 a finished town of its field at the end. The fountain square fills a hole closed on all four sides." },
     { key: "crown", label: "The crown and the bandit", note: "Five more tiles. Whoever finishes the first town takes the crown, and loses it to whoever finishes a town of more tiles; the bandit goes the same way for roads. At the end the crown scores 1 for every finished town on the table, the bandit 1 for every finished road." },
+    { key: "count", label: "The walled city", note: "Twelve tiles of a walled city are laid first, in place of the start tile, with four quarters and the provost. When someone else scores with your tile and you do not, one of your stewards may go into a quarter and you may move the provost. Before a finished town, road or chapel scores, stewards in its quarter may join it; at the end, they go out to any feature of their kind, the market's to fields.",
+      warn: (s) => (s.on?.river2 ? "Not advised with the forked river: the rulebook warns a river tile may find no place beside the city." : "") },
   ],
   expansionsFor: (style) => style === "classic",
   choices: [
@@ -366,6 +412,9 @@ const TABLE = createTable({
     if (e.kind === "roll") return e.to ? `${NAMES[e.seat]}'s cart rolls on to the ${FEATURE[e.what]} at ${placeName(e.to)}.` : `${NAMES[e.seat]}'s cart comes home.`;
     if (e.kind === "crown") return `${NAMES[e.seat]} finished ${e.what === "town" ? "a town" : "a road"} of ${e.size} tiles, the biggest yet, and takes the ${e.what === "town" ? "crown" : "bandit"}.`;
     if (e.kind === "score" && (e.what === "crown" || e.what === "bandit")) return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} for the ${e.what}: 1 for every finished ${e.what === "crown" ? "town" : "road"}.`;
+    if (e.kind === "join") return e.n ? `${NAMES[e.seat]} sends ${e.n} steward${e.n > 1 ? "s" : ""} from the city to the ${FEATURE[e.what]} at ${placeName(e.at)}.` : `${NAMES[e.seat]} sends no one from the city.`;
+    if (e.kind === "enter") return `${NAMES[e.seat]} sends a steward into the city's ${QUARTER[QUARTERS.indexOf(e.what)]}; the provost is in the ${QUARTER[QUARTERS.indexOf(e.count)]}.`;
+    if (e.kind === "land") return `${NAMES[e.seat]} sends a steward from the city to the ${FEATURE[e.what]} at ${placeName(e.at)}.`;
     if (e.kind === "keep") return `${NAMES[e.seat]} keeps the fountain square.`;
     if (e.kind === "score" && e.what === "granary") return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} for a granary at the end.`;
     if (e.kind === "spare") return `${NAMES[e.seat]}'s tower at ${placeName(e.at)} takes no one.`;
@@ -390,6 +439,7 @@ const TABLE = createTable({
   panel(T) {
     if (T.match.position.hunt) return huntPanel(T, legal(T));
     if (T.match.position.grab) return grabPanel(T, legal(T));
+    if (T.match.position.ward) return wardPanel(T, legal(T));
     if (T.match.position.roll) return rollPanel(T, legal(T));
     const p = T.match.position, all = legal(T), s = p.seat, square = all.some((m) => m.pick === NONE);
     if (pick === NONE ? !square : !p.row[pick] || p.row.indexOf(p.row[pick]) !== pick) pick = p.row.length ? 0 : NONE;
@@ -484,6 +534,7 @@ const TABLE = createTable({
       "When a cart's road, town or chapel scores during the game, its owner may move it to a feature joined to that one, unfinished and with no one in it, or take it home: whoever laid the tile first, then the others in turn. Joined means: a road and the town at its gate, a road and the chapel it ends at, the roads of one crossing, a chapel and its roads, and the fountain square and everything round it.",
       `The granary goes, instead of a steward, on a corner of the tile you laid where four tiles meet and all four corners are field, never in a field that already has one. The stewards in that field score at once, as at the end, and come home; no steward may enter it again, and any field later joined to it scores 1 a finished town for its stewards, who come home. At the end each granary scores ${GRANARY} for each finished town of its field.`,
       "The fountain square is laid instead of drawing a tile, only into a hole with a tile on all four sides; the edges round it count as closed, and it is a chapel. After the last tile, each player still holding theirs may lay it, starting with the next player."] : []),
+    ...(r.count ? ["The walled city: twelve tiles laid first in place of the start tile, closed all round but for two towns and two roads leading out" + (r.river || r.river2 ? ", with the river's spring below it" : "") + ". It is one town of its own, finished from the start, which feeds the fields round it; no one stands in it, and the wyrm never enters it. It has four quarters: the citadel sends stewards to towns, the forge to roads, the chapter house to chapels, the market to fields. When a tile you lay lets others score and you score nothing, you may put one steward from your supply into any quarter, then move the provost to any quarter. Before a finished town, road or chapel scores, each player with stewards in its quarter, from the layer's left and the layer last, may send any of them to it. The quarter the provost is in sends no one. After the last tile, players take turns sending one steward at a time from a quarter to any unfinished feature of its kind (the market's to any field) until all stop; then the final scoring."] : []),
     ...(r.crown ? ["The crown and the bandit: five more tiles. Whoever lays the tile that finishes the first town takes the crown, stewards there or not, and keeps it until someone finishes a town of more tiles; a town of the same size does not take it. The bandit goes the same way for the longest finished road. At the end the crown scores 1 for every finished town on the table, the bandit 1 for every finished road."] : []),
     ...(r.traders ? ["Traders and masons: twenty of the tiles carry goods in a town, wine, wheat or wool. Whoever lays the tile that finishes a town takes its goods, stewards there or not. At the end, whoever has most of each good scores 10 for it; tied players each score it. Two tiles carry a road over a bridge: the two roads pass and do not meet. A field ringed by town edges touches every town round it.", "Each player also has a mason and a hog. Instead of a steward, send the mason to a road or town on the tile you lay where you already have a steward. Whenever you later lay a tile that adds to that road or town, you lay one more tile at once, with its own steward and scores (never a third). Instead of a steward, send the hog to a field on the tile you lay where you already have a steward: if you score that field, it scores 1 more for each finished town. Neither counts toward who has most; both come home with the stewards."] : []),
     ...(keeps(r) ? [`An orchard, a ring of fruit trees in the field of ${r.gardens && !r.abbey ? "eight tiles of the box" : "some plain tiles"}, scores exactly as a chapel does. It touches no edge, so nothing joins to it, and only a keeper may stand in it.`] : []),

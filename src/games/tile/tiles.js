@@ -214,6 +214,16 @@ const CROWN_RAW = [
   ["Two towns crossing", 1, { town: [[0, 2], [3, 1]], meadow: [[], []] }],
 ];
 for (const [name, , d] of CROWN_RAW) if (d) RAW.push([name, 0, d]);
+/** The walled city (rules version 5, an option): the original's twelve tiles, laid together in place of the start tile,
+ *  four across and three down, each at its place in the block and never turned. Its outer edges carry three fields, two
+ *  road ends and two town edges; the walls inside are no feature at all (no port), and every field on it touches the city
+ *  itself, one finished town (city) that no steward can enter. Ours drawn. */
+const COUNT_RAW = [
+  [-2, -1, { lane: [[3]], meadow: [[7, 0, 1, 2], [6, 5]] }], [-1, -1, { meadow: [[7, 0, 1, 2]] }], [0, -1, { meadow: [[7, 0, 1, 2]] }], [1, -1, { lane: [[0]], meadow: [[7, 0], [1, 2, 3, 4]] }],
+  [-2, 0, { meadow: [[5, 6, 7, 0]] }], [-1, 0, {}], [0, 0, {}], [1, 0, { meadow: [[1, 2, 3, 4]] }],
+  [-2, 1, { town: [[2]], meadow: [[6, 7, 0, 3]] }], [-1, 1, { meadow: [[3, 4, 5, 6]] }], [0, 1, { lane: [[2]], meadow: [[3, 4], [5, 6]] }], [1, 1, { town: [[1]], meadow: [[1, 4, 5, 6]] }],
+];
+COUNT_RAW.forEach(([, , d], i) => RAW.push([`Walled city, part ${i + 1}`, 0, { ...d, ...(d.meadow ? { city: 1 } : {}), block: 1 }]));
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -242,6 +252,7 @@ function compile([name, count, d]) {
     feats.push({ kind: "town", edges, market: Array.isArray(d.market) ? (d.market.includes(f) ? 1 : 0) : f === 0 ? +d.market || 0 : 0, ...(d.hall && f === 0 ? { hall: 1 } : {}), ...(d.ware && d.ware[1] === f ? { ware: d.ware[0] } : {}) });
     for (const e of edges) { edge[e] = TOWN; for (let q = 0; q < 3; q++) port[e * 3 + q] = f; }
   }
+  const city = d.city ? feats.push({ kind: "town", edges: [], market: 0, city: 1 }) - 1 : -1; // the walled city: one finished town, no port
   (d.lane || []).forEach((edges, i) => {
     const f = feats.length;
     feats.push({ kind: "lane", edges, gate: d.gate?.[i] ?? -1, ...(d.inn?.includes(i) ? { inn: 1 } : {}) });
@@ -267,10 +278,11 @@ function compile([name, count, d]) {
     if (!F.halves.length) feats.forEach((G, g) => { if (G.kind === "town") F.towns.push(g); }); // a field with no edge: ringed by the tile's towns
     const m = feats.filter((G) => G.kind === "meadow").indexOf(F);
     for (const [a, t] of d.touch || []) if (a === m && !F.towns.includes(t)) F.towns.push(t);
+    if (city >= 0) F.towns.push(city);
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
-  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}) };
+  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}) };
 }
 
 export const KINDS = RAW.map(compile);
@@ -285,7 +297,7 @@ export const MIXES = {
 export const ROTS = KINDS.map((K) => {
   const seen = [], out = [];
   for (let r = 0; r < 4; r++) {
-    const names = new Map(), sig = Array.from({ length: 12 }, (_, i) => { const f = K.port[(i - 3 * r + 12) % 12]; if (!names.has(f)) names.set(f, names.size); return `${names.get(f)}${K.feats[f].kind[0]}`; }).join();
+    const names = new Map(), sig = Array.from({ length: 12 }, (_, i) => { const f = K.port[(i - 3 * r + 12) % 12]; if (!names.has(f)) names.set(f, names.size); return `${names.get(f)}${K.feats[f]?.kind[0] ?? "-"}`; }).join();
     if (!seen.includes(sig)) { seen.push(sig); out.push(r); }
   }
   return out;
@@ -313,6 +325,8 @@ export const REEVE_KINDS = REEVE_RAW.map(([name, n]) => [KINDS.findIndex((K) => 
 export const withReeves = (counts) => { const c = [...counts]; for (const [k, n] of REEVE_KINDS) c[k] += n; return c; };
 export const FOUNT = KINDS.findIndex((K) => K.fount);
 /** The crown and the bandit's tiles, and a mix's counts with them added. */
+/** The walled city's twelve kinds, each with its place in the block: [kind, x, y]. */
+export const COUNT_KINDS = COUNT_RAW.map(([x, y], i) => [KINDS.findIndex((K) => K.name === `Walled city, part ${i + 1}`), x, y]);
 export const CROWN_KINDS = CROWN_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 export const withCrown = (counts) => { const c = [...counts]; for (const [k, n] of CROWN_KINDS) c[k] += n; return c; };
 export const withTowers = (counts) => { const c = [...counts]; for (const [k, n] of TOWER_KINDS) c[k] += n; return c; };

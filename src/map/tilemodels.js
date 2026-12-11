@@ -112,6 +112,12 @@ function tileModel(K, k) {
   });
   K.feats.forEach((F, f) => {
     if (F.kind !== "town") return;
+    if (F.city) { // a tile of the walled city: walls and roofs everywhere but its fields
+      const mine = new Set(K.feats.flatMap((M) => (M.kind === "meadow" ? M.halves : []))), pt = (h) => mix(CORNER[h >> 1], CORNER[((h >> 1) + 1) % 4], (h & 1) * 0.5);
+      for (let h = 0; h < 8; h++) if (!mine.has(h)) { const tri = [pt(h), pt((h + 1) % 8), [0.5, 0.5]].map(at); prism(o, tri, TOP - 0.004, TOP + 0.05, c("wall"), 0, 0.012); prism(o, tri, TOP + 0.04, TOP + 0.052, c("plaster"), 0, 0.045); }
+      if (!mine.size) { house(o, ...at([0.35, 0.4]), 1, 0.2); house(o, ...at([0.62, 0.6]), 1.2, -0.4); }
+      return;
+    }
     const outline = townOutline(F.edges).map(at);
     prism(o, outline, TOP - 0.004, TOP + 0.05, c("wall"), 0, 0.012);
     prism(o, outline, TOP + 0.04, TOP + 0.052, c("plaster"), 0, 0.045);
@@ -280,7 +286,7 @@ export function tileModels(kinds) {
 export function shapesOf(K) {
   return {
     lanes: K.feats.filter((F) => F.kind === "lane" || F.kind === "river").map((F) => (F.edges.length === 2 ? curve(MID[F.edges[0]], bend(F.edges), MID[F.edges[1]], 8) : [MID[F.edges[0]], F.gate >= 0 ? mix([0.5, 0.5], MID[K.feats[F.gate].edges[0]], 0.5) : [0.5, 0.5]])),
-    towns: K.feats.filter((F) => F.kind === "town").map((F) => townOutline(F.edges)),
+    towns: K.feats.filter((F) => F.kind === "town" && !F.city).map((F) => townOutline(F.edges)),
   };
 }
 /** Where a tile's tower footing lies, on a tile of side 1 not turned: the middle, or a corner of the field by a chapel. */

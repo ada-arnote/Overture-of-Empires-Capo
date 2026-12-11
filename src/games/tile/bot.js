@@ -6,9 +6,10 @@
 // feature that cannot, and spoils rivals' features when it can. Whole numbers, so every device plays the same move.
 // explain() says in one sentence why a move was played. Reeves and carts: a granary counts its end score among the
 // hopes, and a reeve or a cart sent out costs a little, like a steward. The crown and the bandit count what they would
-// score now among their holders' hopes.
+// score now among their holders' hopes. The walled city's choices are rules of thumb (city()): a steward goes in
+// whenever it may, the provost goes where rivals have most, and stewards come out only to lead what they join.
 import { FOUNT, KINDS, edgeOf } from "./tiles.js";
-import { GRANARY, NONE, RANSOM, fits, regions, tile, tileAt, worth } from "./rules.js";
+import { GRANARY, NONE, QUARTERS, RANSOM, fits, inQuarter, regions, tile, tileAt, worth } from "./rules.js";
 import { leftOf, openCells, touching } from "./hints.js";
 
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -89,11 +90,39 @@ function held(p, after, s) {
   return (mine(after) - mine(p)) * 150 - (lost(after) - lost(p)) * 250 - (p.stones[s] - after.stones[s]) * 40 - (after.tops.length > p.tops.length && after.tops.at(-1)[1] === s ? 250 : 0);
 }
 
+/** The walled city's choices. Join a finished feature with just enough stewards to lead it (or share the lead) when
+ *  it pays 3 or more; go in with a steward to the citadel (or the forge, when the provost is in the citadel), sending the provost to
+ *  the quarter where rivals have most; at the end, send a steward out where it gains the most, or stop. */
+function city(p, all) {
+  const s = p.seat, w = p.ward, R = regions(p);
+  const lead = (t, f, n) => { const root = R.find(t * 16 + f), c = [...(R.men.get(root) || Array(p.seats).fill(0))], before = c[s], top = (x) => Math.max(...x.filter((_, o) => o !== s)); c[s] = before + n; return [c[s] >= top(c) && c[s] > 0, before >= top(c) && before > 0, R.info.get(root)]; };
+  if (w.step === "join") {
+    const [[, t, f]] = w.list;
+    for (const m of all) { const [leads, already, i] = lead(t, f, m.join); if (already) return all[0]; if (leads) return worth(R, i, "done") >= 3 ? m : all[0]; }
+    return all[0];
+  }
+  if (w.step === "enter") {
+    if (all.length === 1) return all[0];
+    const go = p.city.at === 0 ? 1 : 0, rivals = [0, 1, 2, 3].map((q) => (q === go ? -1 : p.city.men.filter(([o, x]) => o !== s && x === q).length));
+    const to = rivals.indexOf(Math.max(...rivals)), count = rivals[to] > 0 ? to : p.city.at === go ? (go + 1) % 4 : p.city.at;
+    return all.find((m) => m.enter === go && m.count === count) ?? all[0];
+  }
+  let best = all[0], top = 0;
+  for (const m of all) {
+    if (!m.land) continue;
+    const [q, t, f] = m.land, [leads, already, i] = lead(t, f, 1);
+    const v = leads && !already ? worth(R, i, i.kind === "meadow" ? "done" : p.rule.rest) : 0;
+    if (v > top) { top = v; best = m; }
+  }
+  return best;
+}
+
 export function* thinking(p, dice, tier = "normal") {
   if (tier === "gentle") tier = "easy";
   const s = p.seat, hard = tier === "hard";
   let all = tile.moves(p);
   if (tier === "random") return dice.pick(all);
+  if (p.ward) return city(p, all);
   // the sprite: weigh it only by the seat's steward in the biggest unfinished feature (a field counts its tiles too)
   if (all.some((m) => m.sprite)) {
     const R0 = regions(p), size = ([t, f]) => { const i = R0.info.get(R0.find(t * 16 + f)); return i.tiles * 4 + i.markets * 4 + (i.open > 0 || i.kind === "meadow" ? 1 : 0); };

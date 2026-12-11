@@ -95,6 +95,7 @@ const TRADITIONAL = {
     "reeves and carts": "Abbey & Mayor", reeves: "mayors", reeve: "mayor", carts: "wagons", cart: "wagon",
     granaries: "barns", granary: "barn", "fountain squares": "abbeys", "fountain square": "abbey",
     "the crown and the bandit": "Count, King & Robber", crown: "King", bandit: "Robber Baron",
+    "the walled city": "the City", provost: "Count", "chapter house": "cathedral", forge: "blacksmith", citadel: "castle",
   },
   // abstract stacking-tower games
   stacking: {

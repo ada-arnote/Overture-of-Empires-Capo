@@ -91,6 +91,16 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
   g.fillStyle = P.meadow; g.fillRect(0, 0, 1, 1);
   g.fillStyle = P.meadow2; // a few tufts, the same on every tile of a kind
   for (let i = 0; i < 5; i++) { const a = ((k * 7 + i * 13) % 17) / 17, b = ((k * 5 + i * 11) % 19) / 19; g.fillRect(0.1 + a * 0.8, 0.1 + b * 0.8, 0.05, 0.02); }
+  if (K.block) { // a tile of the walled city: town everywhere but its fields, walled where a field meets it
+    const mine = new Set(K.feats.flatMap((F) => (F.kind === "meadow" ? F.halves : []))), pt = (h) => mix(CORNER[h >> 1], CORNER[((h >> 1) + 1) % 4], (h & 1) * 0.5);
+    g.fillStyle = P.town; g.fillRect(0, 0, 1, 1);
+    g.fillStyle = P.meadow;
+    for (const h of mine) { g.beginPath(); g.moveTo(...pt(h)); g.lineTo(...pt((h + 1) % 8)); g.lineTo(0.5, 0.5); g.closePath(); g.fill(); }
+    g.strokeStyle = P.wall; g.lineWidth = 4 * w; g.lineCap = "round"; g.beginPath();
+    for (const h of mine) { if (!mine.has((h + 7) % 8)) { g.moveTo(...pt(h)); g.lineTo(0.5, 0.5); } if (!mine.has((h + 1) % 8)) { g.moveTo(...pt((h + 1) % 8)); g.lineTo(0.5, 0.5); } }
+    g.stroke();
+    g.fillStyle = P.roof2; for (let i = 0; i < 3; i++) { const a = ((k * 5 + i * 7) % 11) / 11, b = ((k * 3 + i * 5) % 13) / 13, [x, y] = [0.15 + a * 0.6, 0.15 + b * 0.6]; if (!mine.size || !K.feats.some((F) => F.kind === "meadow")) g.fillRect(x, y, 0.1, 0.07); }
+  }
   // tile hook: the meadows overlay, under the lanes and towns
   if (tint) K.feats.forEach((F, f) => { const rgb = F.kind === "meadow" && tint(f); if (!rgb) return; g.fillStyle = `rgba(${rgb}, .55)`; for (const [a, b, c] of wedges(k, f)) { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.closePath(); g.fill(); } });
   const ends = K.feats.filter((F) => F.kind === "lane" && F.edges.length === 1 && F.gate < 0).length, well = K.feats.some((F) => F.kind === "well");
@@ -118,7 +128,7 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
   });
   if (ends >= 2 && !well) { g.fillStyle = P.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
   for (const F of K.feats) {
-    if (F.kind !== "town") continue;
+    if (F.kind !== "town" || F.city) continue; // the walled city is drawn above
     townPath(g, F.edges);
     g.fillStyle = P.town; g.fill();
     g.strokeStyle = P.wall; g.lineWidth = 3 * w; g.stroke();
