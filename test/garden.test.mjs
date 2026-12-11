@@ -59,12 +59,15 @@ test("both rule sets start empty with full pouches, and the first move is a sow"
   assert.equal(new Set(capo.legal().map((x) => x.to)).size, g.size - 7);
   capo.play({ do: "sow", kind: 0, to: g.cells.findIndex(([q, r]) => q === 2 && r === 0) });
   assert.ok(capo.legal().every((x) => x.do === "swap" || g.rim[x.to]));
+  // Traditional plays as the original: no swap, and the first plant on one of your own home beds
   const trad = start("classic"), h = bedOf(5);
-  trad.play(trad.legal().find((x) => h.home[0][x.to]));
-  trad.play({ do: "swap" });
-  assert.ok(trad.legal().every((x) => x.do !== "sow" || h.home[0][x.to]));
-  const off = start("custom", "g", { swap: false });
-  assert.ok(off.legal().every((x) => h.home[0][x.to]), "with no swap there is no open opening");
+  assert.ok(trad.legal().every((x) => h.home[0][x.to]));
+  trad.play(trad.legal()[0]);
+  assert.ok(!inList(trad.legal(), { do: "swap" }));
+  assert.ok(trad.legal().every((x) => x.do !== "sow" || h.home[1][x.to]));
+  const off = start("custom", "g", { swap: false, opening: "home" });
+  assert.ok(off.legal().every((x) => h.home[0][x.to]), "opening home: the first plant on your own beds");
+  assert.equal(new Set(start("custom", "g", { swap: false }).legal().map((x) => x.to)).size, h.size - 7, "opening any: anywhere, swap or not");
 });
 
 test("a shift goes in a straight line through empty cells, never into the pond, and may end on a plant it overgrows", () => {
@@ -143,7 +146,7 @@ test("a ring in one move is called, and a shift that makes a new link earns a fr
 });
 
 test("the second gardener may swap after the first sow: the plant turns a sixth round and changes hands", () => {
-  const m = start("classic", "swap"), home = bedOf(5).home[0];
+  const m = start("custom", "swap", { swap: true, opening: "home" }), home = bedOf(5).home[0];
   m.play(m.legal().find((x) => home[x.to]));
   const before = m.position, sown = before.owner.findIndex((o) => o === 0);
   assert.ok(inList(m.legal(), { do: "swap" }));
@@ -158,7 +161,7 @@ test("the second gardener may swap after the first sow: the plant turns a sixth 
   assert.equal(p.done, 1, "the swap is not counted among the turns");
   assert.equal(p.round, 1);
   assert.ok(!inList(m.legal(), { do: "swap" }), "only once");
-  const off = start("classic", "noswap", { style: "custom", swap: false });
+  const off = start("custom", "noswap", { swap: false });
   off.play(off.legal()[0]);
   assert.ok(!inList(off.legal(), { do: "swap" }));
 });
