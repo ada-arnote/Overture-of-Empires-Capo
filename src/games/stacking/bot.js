@@ -7,6 +7,8 @@
 // Also here: free placement (by a plain plan), a hint that says why, and a review of a finished game.
 import { createMatch } from "../../core/match.js";
 import { KINDS, LODE, PLACE_LEAST, WARDEN, boardOf, hasMove, kindOf, legalOf, lodeOf, make, nameOf, sizeOf, stacking, stepsOf, threatened, topOf } from "./rules.js";
+import { isNine } from "./gungi.js";
+import { placing9, thinking9, why9 } from "./gungibot.js";
 import { WIN, flat, legal, make as makeFlat, moveOf, thinking as searching } from "./search.js";
 
 export const TIERS = ["easy", "normal", "hard", "master"];
@@ -40,11 +42,12 @@ export const askOf = (tier, dice) => ({ ...(STEPS[tier] || STEPS.normal), seed: 
 
 /** Thinks in parts, so a page can draw between them; returns the chosen move. */
 export function* thinking(p, dice, tier = "normal") {
-  if (p.phase === "place") return placing(p, dice);
+  if (p.phase === "place") return isNine(p) ? placing9(p, dice) : placing(p, dice);
   return yield* deciding(p, askOf(tier, dice));
 }
 /** The search's choice for settings already drawn: the same here and in a worker. */
 export function* deciding(p, o) {
+  if (isNine(p)) return (yield* thinking9(p, o)).move; // version 8, Traditional: the nine-by-nine search (gungibot.js)
   const f = flat(p), r = yield* searching(f, o);
   return r.move < 0 ? legalOf(p)[0] : moveOf(f, r.move);
 }
@@ -84,6 +87,7 @@ export function why(p, m, score = 0) {
 /** A hint for the seat to move: the normal bot's choice and why, or null in free placement. */
 export function* hinting(p, seed = 1) {
   if (p.phase === "place") return null;
+  if (isNine(p)) { const r = yield* thinking9(p, { ...STEPS.normal, seed }); return r.move ? { move: r.move, why: why9(p, r.move) } : null; }
   const f = flat(p), r = yield* searching(f, { ...STEPS.normal, seed });
   if (r.move < 0) return null;
   const m = moveOf(f, r.move);
@@ -97,6 +101,7 @@ export function* hinting(p, seed = 1) {
  */
 export function* reviewing(game, people = [0, 1], budget = 1500) {
   const m = createMatch(stacking, { seed: game.seed, options: game.options }), out = [];
+  if (isNine(m.position)) return out; // version 8 Traditional: no review yet (the game is listed as left out in the notes)
   for (let n = 0; n < game.moves.length; n++) {
     const p = m.position, mv = game.moves[n];
     if (p.phase !== "place" && people.includes(p.seat) && mv.do !== "swap") {
