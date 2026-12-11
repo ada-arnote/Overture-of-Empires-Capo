@@ -26,8 +26,12 @@
 // the adjustments: each power builds (in its own free home centres) or disbands until its units match its centres:
 //   build    { do: "order", at, kind: "build" }    disband { do: "order", at, kind: "disband" }
 // Builds may be left unused; disbands not ordered are made for you, the units farthest from home first.
+// To win (rules 5, ruling 194): hold more than half the supply cities after a winter's count; the first to do so wins
+// alone, as does the last nation still in. There is no limit of years and no win for merely leading. A table may set
+// a house limit of years: when it runs
+// out, the most supply cities wins, ties shared. A nation with no units and no supply cities is out.
 // A draw: { do: "draw" } on the sheet, in secret. When every nation still in has written one, the game ends before the
-// orders are read, shared by all of them; otherwise only how many asked is told. No limit of years unless one is set.
+// orders are read, shared by all of them; otherwise only how many asked is told.
 // The press option: "full" (talk and bargains), "public" (pledges to everyone only, no asks), "none" (no talk at all).
 // Capo: points at each winter (1 a port; in each land, 3 for the most provinces and 1 for the next); the most after
 // the last winter wins; ties go to more ports, then fewer promises broken, then more provinces, then more strength.
