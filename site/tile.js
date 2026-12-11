@@ -38,7 +38,7 @@ function previewOf(T, p, m) {
 }
 /** The feature a steward would join, in a few words: how big, and how near finished. */
 function featureNote(p, x, y, k, r, f) {
-  const laid = [...p.laid, [x, y, k, r]], S = shape(laid), i = S.info.get(S.find((laid.length - 1) * 8 + f)), R = { ...S, men: new Map() };
+  const laid = [...p.laid, [x, y, k, r]], S = shape(laid), i = S.info.get(S.find((laid.length - 1) * 8 + f)), R = { ...S, men: new Map(), rule: p.rule };
   if (i.kind === "meadow") return `worth ${worth(R, i)} now`;
   if (i.kind === "well") return `${i.tiles} of 9 round it`;
   return i.open ? `${i.tiles} ${i.tiles === 1 ? "tile" : "tiles"}, ${i.open} open` : "finishes now";

@@ -41,9 +41,9 @@ function townOutline(edges) {
 /** Where a feature's piece stands on the tile, unturned, from 0 to 1 (the flat board's rule). */
 function anchor(K, f) {
   const F = K.feats[f];
-  if (F.kind === "well") return [0.5, 0.5];
+  if (F.kind === "well" || F.kind === "orchard") return [0.5, 0.5];
   if (F.kind === "town") { const r = run(F.edges); if (!r || r[1] >= 3) return [0.5, 0.5]; return r[1] === 1 ? mix(MID[r[0]], [0.5, 0.5], 0.28) : mix(CORNER[(r[0] + 1) % 4], [0.5, 0.5], 0.42); }
-  if (F.kind === "lane") { if (F.edges.length === 1) return mix(MID[F.edges[0]], [0.5, 0.5], 0.42); const [a, b] = F.edges.map((e) => MID[e]), m = bend(F.edges); return [0.25 * a[0] + 0.5 * m[0] + 0.25 * b[0], 0.25 * a[1] + 0.5 * m[1] + 0.25 * b[1]]; }
+  if (F.kind === "lane" || F.kind === "river") { if (F.edges.length === 1) return mix(MID[F.edges[0]], [0.5, 0.5], 0.42); const [a, b] = F.edges.map((e) => MID[e]), m = bend(F.edges); return [0.25 * a[0] + 0.5 * m[0] + 0.25 * b[0], 0.25 * a[1] + 0.5 * m[1] + 0.25 * b[1]]; }
   return null;
 }
 /** A strip along a line of points, w wide, raised from z0 to z1. */

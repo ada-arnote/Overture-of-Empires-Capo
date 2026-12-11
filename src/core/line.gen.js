@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-export const LINE = "9b2989bfe575d7799cb10086767f9937df832f5b9f1eceabe94b054c80ee08a3";
+export const LINE = "7d9859475c8c33cd11a18598f24f839aff41ba592138e467bec42feca0dab74d";
 export const RULES = {
   banners: { version: "12", hash: "8a239fd88a694da26be05457c7c229ffa59ff3bdc5e90df195f74f0db3c16f69" },
   fable: { version: "10", hash: "2e24d84ad6b40f30004668a0917dbe423ca7759811f90db2e21469279be61803" },
@@ -9,7 +9,7 @@ export const RULES = {
   inch: { version: "14", hash: "d20b9ef5dcac4abad4184de7d1b0b9817bb07515923957271e1352c96d4d16ea" },
   margins: { version: "4", hash: "1e875ee675c9ebc5d8ec6f40c6761bcd1d8f8d0e0789579baafefd34c57ec4b3" },
   stacking: { version: "5", hash: "99546ccdb695fa91459b7262ec8d765a26078211e93f9b198228b55678a110cb" },
-  tile: { version: "3", hash: "b9c95f787a9c8db670d91442d8a6cabcfba4fbbd4c121dbfb7f8ee2a3f56226f" },
+  tile: { version: "4", hash: "9a9effaa712253a1202ca30db8d716d4723cfd7c40cf367c672a62ba9f02de89" },
 };
 export const SHELF = {
   banners: [{ version: "11", hash: "a2dd5346f3bfce39ed867322f4c42300c220204abdbf42ba848b795cf77d6ef8" }, { version: "10", hash: "1c437634f360ddf9f0ac073925bbdb64cc845d72d0ba59e61b37c487c2e6f908" }, { version: "9", hash: "002d55ec72b923e7bf7976dfdbd632b2bc12fed82aa1f560208c3c0d99baf6d4" }, { version: "8", hash: "3515bfb88d98ef59e442c5468d986a65cf7831b742e76f655326881471a50f2d" }],
