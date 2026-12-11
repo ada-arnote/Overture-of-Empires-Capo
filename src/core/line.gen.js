@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-export const LINE = "a7c074c507151f53b5667368746caaa80be21e1a75ab520fca2dc6563900c869";
+export const LINE = "533e143eb589bf8651c700753880adc80f4bf1722e8b47c81f9fd4e89aa3d4af";
 export const RULES = {
   banners: { version: "13", hash: "c75246e9755e054f5efbda05c8d733a634c394e4e27c32aadbd7ad160081ec13" },
   fable: { version: "11", hash: "d84847c77ef1246a3009e4c61ac5dfbbd3f12b81abd9a8150b39a8ce64b699cb" },
@@ -17,7 +17,7 @@ export const SHELF = {
   garden: [{ version: "2", hash: "2d6aa7a3331ebe3c7a087118680597a38ce71aa7bfe1f49db7d032c9683edf6b" }, { version: "1", hash: "09e4b0bd5fd17cc4fa7876b59e54879289b5541e25ed131f2c51bd728226385c" }],
   glass: [{ version: "8", hash: "d98090e5cb24550f3132f3cb6ca7049bbb7118748f89a3458bcca663414b3c97" }, { version: "7", hash: "97e0ce0b387ca529bf6ecc0b481ad4ca738ddfa2c320902ac362c370f2574cfa" }, { version: "6", hash: "8ae778a5863e3a2f995d1f815dca260fd1c19069687e167249e799e4c16757a4" }],
   inch: [{ version: "13", hash: "d1c79b6e83b345403cf134be4839f76ff2610a4d7852906546f8052db72a4cfe" }, { version: "12", hash: "86aa79eb275846030bdbe82bd3d37c5f271f1a546b697ce413dc78458e595be9" }],
-  margins: [{ version: "6", hash: "b650257be49221195a9d49b21689dd25dcb58e0707f3610ee325d499103ea3e7" }, { version: "5", hash: "b6b9a63d08cc0108e438cba4d439b115c2e5fc4e76141bd3bf36b4f01e2a6af5" }, { version: "4", hash: "7d63971a6c89e1c7071520c41926b81a95e94b7fbc2dc61bcee5098ef8d75df1" }, { version: "3", hash: "413f81a49bd0b5843cdf9ace019c063f5f49a1818b93cdefd2f55e9095c314e4" }, { version: "2", hash: "3d50e0807da4a16899501a4d9ad5a826555acbfeb4535b7e623ca350da6408e7" }],
+  margins: [{ version: "6", hash: "ebde290fd9f119d69c1152d65c9e446090e430d3ad6646d5da783023a9f94709" }, { version: "5", hash: "b6b9a63d08cc0108e438cba4d439b115c2e5fc4e76141bd3bf36b4f01e2a6af5" }, { version: "4", hash: "7d63971a6c89e1c7071520c41926b81a95e94b7fbc2dc61bcee5098ef8d75df1" }, { version: "3", hash: "413f81a49bd0b5843cdf9ace019c063f5f49a1818b93cdefd2f55e9095c314e4" }, { version: "2", hash: "3d50e0807da4a16899501a4d9ad5a826555acbfeb4535b7e623ca350da6408e7" }],
   stacking: [{ version: "5", hash: "410750f6165acffb95b46603918428bd1efa684a1da6b3daa4e7447326c235bd" }, { version: "4", hash: "89b5d356a35873a6d63e2ba92ba9ca88c9203921304b0a7a8057b7d43da443a9" }, { version: "3", hash: "ab64cd7f51d118a10b4017874edca46c4c63c67ead9df18129ebb40d68f0182f" }],
   tile: [{ version: "3", hash: "fed592c9ab717ce12b11e9b414248db6c0d4c69f0caa4921d0b58e814d41c2b6" }, { version: "1", hash: "040174b8fac17649c4a156ffef12dad9944628711ce61c0d104d18f46bb6758c" }],
 };

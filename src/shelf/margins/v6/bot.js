@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of margins rules version 6 from HEAD (src/games/margins/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// Frozen copy of margins rules version 6 from 119380d (src/games/margins/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
 // Bots for Envoy Ensemble. A bot plans from the open board, the talk and the ledger alone. It never reads anyone's
 // sheet, its own excepted, so sealed sheets cannot sway it; the same board and talk always give the same choices.
 //   easy: says nothing, accepts no bargain, takes empty land and pokes at the weakest neighbour, keeping nothing back.
@@ -20,7 +20,7 @@
 import { chance, seedState } from "../../../core/index.js";
 import { CAST } from "../../../games/margins/forms.js";
 import { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, ordersAt, pending, portsOf, retreatsFor, strengthOf, toWin } from "./rules.js";
-import { linksOf, stepsOf } from "../../../games/margins/waters.js";
+import { linksOf, stepsOf } from "./waters.js";
 
 export const TIERS = ["easy", "normal", "hard"];
 export const STILL = 2, TIRED = 15;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of margins rules version 6 from HEAD (src/games/margins/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// Frozen copy of margins rules version 6 from 119380d (src/games/margins/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
 // Envoy Ensemble: three to five seats round an inner sea (Traditional also seven). Each season has three stages. Talk: each seat in turn may
 // make promises, in the fixed forms of forms.js, to one seat or to everyone, and ask promises of a seat in return.
 // Answers: a seat asked for something accepts or declines each bargain (accepted, both sides' promises stand;
@@ -47,8 +47,8 @@ import { CAST, FORMS, judge } from "../../../games/margins/forms.js";
 import { bySea, mapOf } from "../../../games/margins/map.js";
 import { resolve } from "../../../games/margins/resolve.js";
 import { adjudicate, retreatsOf } from "../../../games/margins/units.js";
-import { adjudicate as adjudicateSea, retreatsOf as retreatsAtSea } from "../../../games/margins/fleets.js";
-import { linksOf, seaPath, stepsOf, watersOf } from "../../../games/margins/waters.js";
+import { adjudicate as adjudicateSea, retreatsOf as retreatsAtSea } from "./fleets.js";
+import { linksOf, seaPath, stepsOf, watersOf } from "./waters.js";
 
 export { mapOf, bySea } from "../../../games/margins/map.js";
 export const VERSION = "6";
