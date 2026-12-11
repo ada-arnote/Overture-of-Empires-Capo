@@ -92,6 +92,8 @@ const TRADITIONAL = {
     "the lady and the wyrm": "Princess & Dragon", wyrm: "dragon", sprite: "fairy", lady: "princess",
     "towers and prisoners": "The Tower", footings: "foundations", footing: "foundation",
     "stone rings": "magic portals", "stone ring": "magic portal", "smoking hills": "volcanoes", "smoking hill": "volcano",
+    "reeves and carts": "Abbey & Mayor", reeves: "mayors", reeve: "mayor", carts: "wagons", cart: "wagon",
+    granaries: "barns", granary: "barn", "fountain squares": "abbeys", "fountain square": "abbey",
   },
   // abstract stacking-tower games
   stacking: {

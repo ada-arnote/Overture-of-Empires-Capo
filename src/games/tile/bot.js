@@ -4,9 +4,10 @@
 // bot (and the lesson's gentle one) adds a little chance and looks only at itself. The hard bot also counts the tiles
 // left that fit each gap a feature still needs, so it knows which features can be finished, leaves no steward in a
 // feature that cannot, and spoils rivals' features when it can. Whole numbers, so every device plays the same move.
-// explain() says in one sentence why a move was played.
-import { KINDS, edgeOf } from "./tiles.js";
-import { NONE, RANSOM, fits, regions, tile, tileAt, worth } from "./rules.js";
+// explain() says in one sentence why a move was played. Reeves and carts: a granary counts its end score among the
+// hopes, and a reeve or a cart sent out costs a little, like a steward.
+import { FOUNT, KINDS, edgeOf } from "./tiles.js";
+import { GRANARY, NONE, RANSOM, fits, regions, tile, tileAt, worth } from "./rules.js";
 import { leftOf, openCells, touching } from "./hints.js";
 
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -17,9 +18,16 @@ export const TIERS = ["random", "easy", "normal", "hard"];
 function hopes(p) {
   const R = regions(p), out = Array(p.seats).fill(0), late = p.bag.length < 3 * p.seats;
   for (const [root, counts] of R.men) {
-    const i = R.info.get(root), top = Math.max(...counts), w = i.kind === "meadow" ? worth(R, i) * 10 : (late ? worth(R, i, p.rule.rest) : worth(R, i, "done")) * (i.open <= 1 ? 8 : i.open <= 3 ? 6 : 4);
+    const i = R.info.get(root), top = Math.max(...counts);
+    if (!top) continue;
+    const w = i.kind === "meadow" ? worth(R, i) * 10 : (late ? worth(R, i, p.rule.rest) : worth(R, i, "done")) * (i.open <= 1 ? 8 : i.open <= 3 ? 6 : 4);
     counts.forEach((n, s) => { if (n === top) out[s] += w; });
   }
+  return granaryHopes(p, R, out);
+}
+/** Each granary's end score, in tenths, added to its seat's hopes. */
+function granaryHopes(p, R, out) {
+  for (const [t, f, s] of p.barns || []) out[s] += GRANARY * 10 * R.info.get(R.find(t * 16 + f)).towns.filter((tw) => R.info.get(tw).open === 0).length;
   return out;
 }
 
@@ -41,6 +49,7 @@ function hopesHard(p, memo = new Map()) {
   };
   for (const [root, counts] of R.men) {
     const i = R.info.get(root), top = Math.max(...counts);
+    if (!top) continue;
     let w;
     if (i.kind === "meadow") w = worth(R, i) * 10 + Math.min(30, (i.towns.length - i.towns.filter((t) => R.info.get(t).open === 0).length) * Math.min(10, total));
     else {
@@ -58,7 +67,7 @@ function hopesHard(p, memo = new Map()) {
     }
     counts.forEach((n, s) => { if (n === top) out[s] += w; });
   }
-  return out;
+  return granaryHopes(p, R, out);
 }
 
 /** How much a seat likes a move's outcome: its own gain against the best rival's, in tenths of a point. */
@@ -84,14 +93,14 @@ export function* thinking(p, dice, tier = "normal") {
   if (tier === "random") return dice.pick(all);
   // the sprite: weigh it only by the seat's steward in the biggest unfinished feature (a field counts its tiles too)
   if (all.some((m) => m.sprite)) {
-    const R0 = regions(p), size = ([t, f]) => { const i = R0.info.get(R0.find(t * 8 + f)); return i.tiles * 4 + i.markets * 4 + (i.open > 0 || i.kind === "meadow" ? 1 : 0); };
+    const R0 = regions(p), size = ([t, f]) => { const i = R0.info.get(R0.find(t * 16 + f)); return i.tiles * 4 + i.markets * 4 + (i.open > 0 || i.kind === "meadow" ? 1 : 0); };
     const best = all.filter((m) => m.sprite).reduce((a, m) => (!a || size(m.sprite) > size(a) ? m.sprite : a), null);
     all = all.filter((m) => !m.sprite || (m.sprite[0] === best[0] && m.sprite[1] === best[1]));
   }
   // through a stone ring: one tile of each far feature is enough to weigh (which tile only matters to the wyrm)
   if (all.some((m) => m.far >= 0)) {
     const R0 = regions(p), seen = new Set();
-    all = all.filter((m) => { if (!(m.far >= 0)) return true; const key = `${m.pick},${m.at},${m.rot},${m.elder},${m.keeper},${R0.find(m.far * 8 + m.put)}`; if (seen.has(key)) return false; seen.add(key); return true; });
+    all = all.filter((m) => { if (!(m.far >= 0)) return true; const key = `${m.pick},${m.at},${m.rot},${m.elder},${m.keeper},${R0.find(m.far * 16 + m.put)}`; if (seen.has(key)) return false; seen.add(key); return true; });
   }
   // towers: buy a piece back only when short of stewards; weigh tower pieces and tops only at the best bare placement
   // (or on the new tile's own footing), after the rest
@@ -114,12 +123,15 @@ export function* thinking(p, dice, tier = "normal") {
   for (let pass = 0; pass < 2; pass++) for (const m of pass ? later.filter((x) => bare && (place(x) === place(bare) || x.tower === p.laid.length)) : all) {
     const after = tile.apply(p, m).position;
     let v = judge(after);
-    if (!pass && m.put === NONE && !m.sprite && !m.oust && !m.back && v > low) { low = v; bare = m; }
+    if (!pass && m.put === NONE && !m.sprite && !m.oust && !m.back && !(m.barn >= 0) && m.pick !== NONE && v > low) { low = v; bare = m; }
     // a steward is a piece that may not come back: worth sending only for a feature that pays for it
     if (m.sprite && p.men.every(([t, f, o]) => o !== s || !p.sprite || t !== p.sprite[0] || f !== p.sprite[1])) v += 200; // the sprite by a steward of its own
+    if (m.barn >= 0) v -= 80; // a granary is spent for good
+    if (m.pick === NONE && p.row.length) v -= 40; // the square is worth keeping for a hole that needs it
     if (m.put !== undefined && m.put !== NONE) {
-      const F = KINDS[m.far >= 0 ? p.laid[m.far][2] : p.row[m.pick]].feats[m.put], back = after.home[s] > p.home[s] - 1;
-      if (!back) v -= (F.kind === "meadow" ? 120 : 60) + (p.home[s] <= 2 ? 150 : 0) + (F.kind === "meadow" && p.bag.length > p.total / (hard ? 3 : 2) ? 100 : 0);
+      const F = KINDS[m.far >= 0 ? p.laid[m.far][2] : m.pick === NONE ? FOUNT : p.row[m.pick]].feats[m.put], back = after.home[s] > p.home[s] - 1;
+      if (m.mayor || m.cart) { if (!(m.mayor ? after.mayor : after.cart)[s]) v -= 50; } // the reeve or the cart: one of a kind, but not the last steward
+      else if (!back) v -= (F.kind === "meadow" ? 120 : 60) + (p.home[s] <= 2 ? 150 : 0) + (F.kind === "meadow" && p.bag.length > p.total / (hard ? 3 : 2) ? 100 : 0);
     }
     if (tier === "easy") v += dice.below(60);
     if (v > top) { top = v; best = m; }
@@ -154,6 +166,9 @@ function reason(p, m, names) {
     const ev = events.find((e) => e.kind === "step"), lost = ev.eaten.filter(([o]) => o !== s).length, own = ev.eaten.length - lost;
     return lost ? `It sends ${A(lost, "piece")} of the others home${own ? `, and ${own} of its own` : ""}.` : own ? `Every way costs it something; this way only ${A(own, "piece")}.` : "It eats nothing, and keeps the wyrm off its own pieces.";
   }
+  if (m.roll !== undefined) return m.roll ? `Its cart rolls on to a ${WORD[events[0].what]} with no one in it.` : "Its cart comes home: nothing joined to it is worth the ride.";
+  if (m.skip) return "It keeps its fountain square: no hole left is worth it.";
+  if (m.barn >= 0) return `It builds a granary: ${A(GRANARY, "point")} for each finished town of the field at the end${mine.length ? ", and the field's stewards score now" : ""}.`;
   if (m.capture !== undefined) {
     const ev = events.find((e) => e.kind === "capture");
     if (!ev) return "The tower takes no one: everyone in reach is better left where they are.";
@@ -170,15 +185,20 @@ function reason(p, m, names) {
   // a feature this tile joined with stewards of more than one seat in it, the mover's among them
   for (const [root, counts] of R.men) {
     if (!counts[s] || counts.every((c, o) => o === s || !c)) continue;
-    const parts = new Set(q.men.filter(([tt, f]) => tt < t && R.find(tt * 8 + f) === root).map(([tt, f]) => before.find(tt * 8 + f)));
-    if (parts.size < 2 && !(m.put >= 0 && R.find(t * 8 + m.put) === root)) continue;
+    const parts = new Set(q.men.filter(([tt, f]) => tt < t && R.find(tt * 16 + f) === root).map(([tt, f]) => before.find(tt * 16 + f)));
+    if (parts.size < 2 && !(m.put >= 0 && R.find(t * 16 + m.put) === root)) continue;
     const top = Math.max(...counts), i = R.info.get(root), rivals = counts.flatMap((c, o) => (o !== s && c ? [names[o]] : [])).join(" and ");
     return counts[s] === top && counts.filter((c) => c === top).length === 1 ? `It joins its ${WORD[i.kind]} to ${rivals}'s and takes the lead in it.` : `It joins its ${WORD[i.kind]} to ${rivals}'s to share it.`;
   }
+  if (m.mayor || m.cart) {
+    const i = R.info.get(R.find((m.far >= 0 ? m.far : t) * 16 + m.put));
+    return m.mayor ? `It sends its reeve to a town with ${A(i.markets, "banner")}: it counts as many stewards.` : `It sends its cart to a ${WORD[i.kind]}; when that scores, the cart may roll on to the next.`;
+  }
+  if (m.pick === NONE) return "It lays its fountain square in a hole closed on every side.";
   if (m.mason) return `It sends its mason to the ${WORD[KINDS[q.laid[t][2]].feats[m.put].kind]} it holds: each tile that grows it brings a second tile.`;
   if (m.hog) return "It sends its hog to the field it holds: 1 more for each finished town, if it scores the field.";
   if (m.put >= 0) {
-    const i = R.info.get(R.find(t * 8 + m.put));
+    const i = R.info.get(R.find(t * 16 + m.put));
     if (i.kind === "meadow") return `It sends a steward to a field worth ${A(worth(R, i), "point")} now, to hold it to the end.`;
     if (i.kind === "well") return `It sends a steward to a chapel with ${i.tiles} of 9 tiles round it.`;
     return `It claims a ${WORD[i.kind]} of ${A(i.tiles, "tile")} with ${A(i.open, "open edge")}, worth ${A(worth(R, i, "done"), "point")} when finished.`;

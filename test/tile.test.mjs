@@ -19,7 +19,7 @@ function board(laid, { men = [], row, bag = [], spare = [], seats = 2, style = "
 }
 /** The hand-built boards start from a town edge with a lane along it (the first tile until version 2). */
 const TL = K("Town edge and road");
-const rootOf = (p, t, f) => shape(p.laid).find(t * 8 + f);
+const rootOf = (p, t, f) => shape(p.laid).find(t * 16 + f);
 const infoOf = (p, t, f) => shape(p.laid).info.get(rootOf(p, t, f));
 const lay = (p, m) => { assert.ok(tile.allows(p, m), `not allowed: ${canon(m)}`); assert.ok(inList(tile.moves(p), m), `not listed: ${canon(m)}`); return tile.apply(p, m); };
 
@@ -28,8 +28,8 @@ test("every tile is whole: each port belongs to one feature, and a field edge is
   assert.equal(ORDER.length, MIX);
   KINDS.forEach((Kd, k) => {
     assert.ok(Kd.port.every((f) => f >= 0 && f < Kd.feats.length), Kd.name);
-    assert.ok(Kd.feats.length <= 8, `${Kd.name}: a node holds 8 features a tile`);
-    for (let e = 0; e < 4; e++) {
+    assert.ok(Kd.feats.length <= 16, `${Kd.name}: a node holds 16 features a tile`);
+    for (let e = 0; e < 4 && !Kd.fount; e++) { // the fountain square has no edges of its own: it closes those round it
       const p3 = [0, 1, 2].map((q) => Kd.port[e * 3 + q]), kinds = p3.map((f) => Kd.feats[f].kind);
       if (Kd.edge[e] === 2) assert.ok(kinds.every((x) => x === "town") && p3[0] === p3[2], `${Kd.name} edge ${e}`);
       else if (Kd.edge[e] === 1) assert.deepEqual(kinds, ["meadow", "lane", "meadow"], `${Kd.name} edge ${e}`);
@@ -177,7 +177,7 @@ test("the feature finder agrees with a plain flood fill over every port, on bot 
       }
     });
     // the same partition both ways: two ports share a flood group exactly when they share a found feature
-    const ports = laid.flatMap(([, , k, r], t) => Array.from({ length: 12 }, (_, i) => [t, i, S.find(t * 8 + featAt(k, r, i))]));
+    const ports = laid.flatMap(([, , k, r], t) => Array.from({ length: 12 }, (_, i) => [t, i, S.find(t * 16 + featAt(k, r, i))]));
     const byRoot = new Map(), byFlood = new Map();
     for (const [t, i, root] of ports) {
       const g = group.get(node(t, i));
@@ -278,7 +278,7 @@ test("the trap warning is never wrong: a feature found stuck is never finished",
     const marks = [];
     const m = botGame(tile, choose, { seed, options: { style, seats }, tiers: ["normal", "easy"], each(match) {
       const p = match.position, R = regions(p), left = leftOf(p);
-      for (const [root] of R.men) if (stuck(p, R, root, left)) { const [tt, f] = p.men.find(([a, b]) => R.find(a * 8 + b) === root); marks.push(tt * 8 + f); }
+      for (const [root] of R.men) if (stuck(p, R, root, left)) { const [tt, f] = p.men.find(([a, b]) => R.find(a * 16 + b) === root); marks.push(tt * 16 + f); }
     } });
     ended(m, seats);
     const S = shape(m.position.laid);
@@ -295,7 +295,7 @@ test("the fields overlay: every field on every tile is mapped, with its worth an
   const p = m.position, R = regions(p), M = meadows(p, worth);
   p.laid.forEach(([, , k], tt) => KINDS[k].feats.forEach((F, f) => {
     if (F.kind !== "meadow") return;
-    const n = M.by.get(tt * 8 + f), root = R.find(tt * 8 + f);
+    const n = M.by.get(tt * 16 + f), root = R.find(tt * 16 + f);
     assert.ok(Number.isInteger(n));
     assert.equal(M.list[n].root, root);
     assert.equal(M.list[n].worth, worth(R, R.info.get(root)));
@@ -414,7 +414,7 @@ test("the river: laid first from its source, every tile at its open end, never t
     if (style === "custom") assert.equal(m.list.length % seats, 0, "whole rounds still");
     // no feature of the river may hold a steward, and the river is one piece
     const S = shape(p.laid), roots = new Set();
-    p.laid.forEach(([, , k], t) => KINDS[k].feats.forEach((F, f) => { if (F.kind === "river") roots.add(S.find(t * 8 + f)); }));
+    p.laid.forEach(([, , k], t) => KINDS[k].feats.forEach((F, f) => { if (F.kind === "river") roots.add(S.find(t * 16 + f)); }));
     assert.equal(roots.size, 1);
     assert.ok(p.laid.every(([, , k]) => KINDS[k].edge.every((e) => e !== RIVER) || river.has(k)));
     replays(m, [tile]);
@@ -680,4 +680,47 @@ test("towers (version 5): 18 tiles, tower pieces, a capture in reach, prisoners,
   r = tile.apply(q4, tops[0]);
   assert.deepEqual([r.position.tops, r.position.home[s]], [[[1, s, 0]], q4.home[s] - 1]);
   assert.ok(!tile.moves({ ...r.position, seat: s }).some((m) => m.tower === 1), "a topped tower grows no more");
+});
+
+test("reeves and carts (version 5): 12 tiles, a reeve as strong as its banners, holes for the fountain square, and every piece in play", async () => {
+  const { REEVE_KINDS, FOUNT } = await import("../src/games/tile/tiles.js");
+  const { MAYOR, GRANARY, holes, corners } = await import("../src/games/tile/rules.js");
+  assert.equal(REEVE_KINDS.reduce((n, [k, c]) => (assert.ok(k >= 0), n + c), 0), 12);
+  assert.ok(KINDS[FOUNT].fount && KINDS[FOUNT].feats.length === 1 && KINDS[FOUNT].feats[0].kind === "well");
+  const p0 = createMatch(tile, { seed: "rv", options: { style: "classic", seats: 3, reeve: true } }).position;
+  assert.equal(p0.bag.length + p0.row.length, 72 + 12 - 1);
+  assert.deepEqual([p0.mayor, p0.cart, p0.barn, p0.fount, p0.barns, p0.roll, p0.coda], [[true, true, true], [true, true, true], [true, true, true], [true, true, true], [], null, null]);
+  assert.equal(GRANARY, 4);
+  // the reeve counts its town's banners: none on the start tile's town, two on the walled town, and it still holds the town
+  const q = structuredClone(p0), town = KINDS[q.laid[0][2]].feats.findIndex((F) => F.kind === "town"), walled = K("Walled town with two banners");
+  q.laid = [q.laid[0], [5, 5, walled, 0]];
+  q.men = [[0, town, 0, 0, 0, 0, MAYOR], [1, 0, 1, 0, 0, 0, MAYOR]];
+  const R = regions(q), a = R.find(town), b = R.find(16);
+  assert.deepEqual([R.men.get(a)[0], R.who.get(a), R.men.get(b)[1], R.who.get(b)], [0, 1, 2, 2]);
+  // a hole is an empty cell with a tile on all four sides; a lone tile has no corner four fields meet at
+  assert.deepEqual(holes([[0, 0, 0, 0], [1, 1, 0, 0], [-1, 1, 0, 0], [0, 2, 0, 0]]), [[0, 1]]);
+  assert.deepEqual(holes([[0, 0, 0, 0], [1, 1, 0, 0], [-1, 1, 0, 0]]), []);
+  assert.deepEqual(corners(p0, 0, 1, K("Road to a house"), 0), []);
+  // seeded play that leans on the new pieces: every move allowed, every game ends, and each piece is used
+  const seen = { fount: 0, mayor: 0, cart: 0, barn: 0, roll: 0, granary: 0 };
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let g = 0; g < 8; g++) {
+    let p = createMatch(tile, { seed: "rv" + g, options: { style: "classic", seats: 3, reeve: true } }).position;
+    for (let n = 0; !p.over; n++) {
+      assert.ok(n < 2000, "the game ends");
+      const ms = tile.moves(p), lean = ms.filter((m) => m.pick === NONE || m.mayor || m.cart || m.barn >= 0 || m.roll);
+      const m = lean.length && rnd() < 0.5 ? lean[(rnd() * lean.length) | 0] : ms[(rnd() * ms.length) | 0];
+      assert.ok(tile.allows(p, m));
+      if (m.pick === NONE) seen.fount++;
+      if (m.mayor) seen.mayor++;
+      if (m.cart) seen.cart++;
+      if (m.barn >= 0) seen.barn++;
+      if (m.roll) seen.roll++;
+      const r = tile.apply(p, m);
+      seen.granary += r.events.filter((e) => e.what === "granary").length;
+      p = r.position;
+    }
+  }
+  for (const [x, n] of Object.entries(seen)) assert.ok(n > 0, `${x} is used`);
 });

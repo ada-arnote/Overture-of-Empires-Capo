@@ -184,6 +184,26 @@ const TOWER_RAW = [
   ["Four roads to a tower", 1, { lane: [[0], [1], [2], [3]], tower: 1, meadow: [[1, 2], [3, 4], [5, 6], [7, 0]] }],
 ];
 for (const [name, , d] of TOWER_RAW) RAW.push([name, 0, d]);
+/** The reeves and carts (rules version 5, an option): the original's twelve tiles, one of each, ours drawn. A town may
+ *  hold two banners (market: 2); touch: a field that meets a town where our edge rule cannot see it ([field, town], each
+ *  counted among the tile's fields and towns). The fountain square is not drawn: each seat has one, laid instead of a
+ *  tile into a hole closed on all four sides. */
+const REEVE_RAW = [
+  ["Walled town with two banners", 1, { town: [[0, 1, 2, 3]], market: 2 }],
+  ["Two towns crossing, with a banner", 1, { town: [[0, 2], [3, 1]], market: [0], meadow: [[], []] }],
+  ["Town edge with a banner and a town across", 1, { town: [[0], [3, 1]], market: [0], meadow: [[], [4, 5]], touch: [[1, 0]] }],
+  ["Two town edges at a corner, a road to each", 1, { town: [[0], [3]], lane: [[1], [2]], gate: [0, 1], meadow: [[2], [5], [3, 4]], touch: [[2, 0], [2, 1]] }],
+  ["Town edge with a banner, three fields", 1, { town: [[3]], market: [0], meadow: [[0, 1], [2, 3], [4, 5]], touch: [[1, 0]] }],
+  ["Town edge, a road to its gate", 1, { town: [[0]], lane: [[3]], gate: [0], meadow: [[7], [2, 3, 4, 5, 6]] }],
+  ["Town edge, road bending east, meeting the town", 1, { town: [[0]], lane: [[1, 2]], meadow: [[3, 4], [2], [5, 6, 7]] }],
+  ["Town edge, road bending west, meeting the town", 1, { town: [[0]], lane: [[3, 2]], meadow: [[5, 6], [7], [2, 3, 4]] }],
+  ["Town across with a banner, a road under it", 1, { town: [[3, 1]], market: [0], lane: [[0, 2]], meadow: [[4, 5], [0], [1]] }],
+  ["Road to a house", 1, { lane: [[2]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
+  ["A road of three arms", 1, { lane: [[0, 3, 1]], meadow: [[7, 0], [1, 2], [3, 4, 5, 6]] }],
+  ["Four roads to a chapel", 1, { well: 1, lane: [[0], [3], [2], [1]], meadow: [[7, 0], [1, 2], [3, 4], [5, 6]] }],
+];
+for (const [name, , d] of REEVE_RAW) RAW.push([name, 0, d]);
+RAW.push(["Fountain square", 0, { fount: 1 }]);
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -204,10 +224,12 @@ const ORIGINAL = {
 const portOf = (h) => (h >> 1) * 3 + (h & 1 ? 2 : 0);
 
 function compile([name, count, d]) {
+  // the fountain square: one well, every port its own, joined to nothing (shape and touching skip it)
+  if (d.fount) return { name, count, edge: [MEADOW, MEADOW, MEADOW, MEADOW], port: Array(12).fill(0), feats: [{ kind: "well" }], ports: [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]], fount: 1 };
   const feats = [], port = Array(12).fill(-1), edge = [MEADOW, MEADOW, MEADOW, MEADOW];
   for (const edges of d.town || []) {
     const f = feats.length;
-    feats.push({ kind: "town", edges, market: (Array.isArray(d.market) ? d.market.includes(f) : d.market && f === 0) ? 1 : 0, ...(d.hall && f === 0 ? { hall: 1 } : {}), ...(d.ware && d.ware[1] === f ? { ware: d.ware[0] } : {}) });
+    feats.push({ kind: "town", edges, market: Array.isArray(d.market) ? (d.market.includes(f) ? 1 : 0) : f === 0 ? +d.market || 0 : 0, ...(d.hall && f === 0 ? { hall: 1 } : {}), ...(d.ware && d.ware[1] === f ? { ware: d.ware[0] } : {}) });
     for (const e of edges) { edge[e] = TOWN; for (let q = 0; q < 3; q++) port[e * 3 + q] = f; }
   }
   (d.lane || []).forEach((edges, i) => {
@@ -233,6 +255,8 @@ function compile([name, count, d]) {
     if (F.kind !== "meadow") return;
     for (let i = 0; i < 12; i++) if (port[i] === f) for (const j of [(i + 1) % 12, (i + 11) % 12]) { const g = port[j]; if (g >= 0 && feats[g].kind === "town" && !F.towns.includes(g)) F.towns.push(g); }
     if (!F.halves.length) feats.forEach((G, g) => { if (G.kind === "town") F.towns.push(g); }); // a field with no edge: ringed by the tile's towns
+    const m = feats.filter((G) => G.kind === "meadow").indexOf(F);
+    for (const [a, t] of d.touch || []) if (a === m && !F.towns.includes(t)) F.towns.push(t);
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
@@ -274,6 +298,10 @@ export const TRADER_KINDS = TRADERS_RAW.map(([name, n]) => [KINDS.findIndex((K) 
 export const WYRM_KINDS = WYRM_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 /** The towers' tiles, and a mix's counts with them added. */
 export const TOWER_KINDS = TOWER_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+/** The reeves' tiles, a mix's counts with them added, and the fountain square's kind. */
+export const REEVE_KINDS = REEVE_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+export const withReeves = (counts) => { const c = [...counts]; for (const [k, n] of REEVE_KINDS) c[k] += n; return c; };
+export const FOUNT = KINDS.findIndex((K) => K.fount);
 export const withTowers = (counts) => { const c = [...counts]; for (const [k, n] of TOWER_KINDS) c[k] += n; return c; };
 export const withWyrm = (counts) => { const c = [...counts]; for (const [k, n] of WYRM_KINDS) c[k] += n; return c; };
 export const withTraders = (counts) => { const c = [...counts]; for (const [k, n] of TRADER_KINDS) c[k] += n; return c; };

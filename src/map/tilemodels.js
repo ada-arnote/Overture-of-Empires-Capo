@@ -127,9 +127,10 @@ function tileModel(K, k) {
       else if (F.ware === 1) move(o, lathe([], [[0.035, 0], [0.015, 0.05], [0.04, 0.11], [0, 0.12]], 8, c("light")), gx, gy, TOP);
       else box(o, gx - 0.05, gy - 0.035, TOP, gx + 0.05, gy + 0.035, TOP + 0.06, c("lane"));
     }
-    if (F.market) {
-      move(o, lathe([], [[0.008, 0], [0.008, 0.2], [0, 0.21]], 5, c("dark")), ax + 0.02, ay + 0.02, TOP + 0.05);
-      move(o, prism([], [[0, 0], [0.11, -0.01], [0.09, -0.04], [0.11, -0.07], [0, -0.075]], -0.005, 0.005, c("flag")), ax + 0.02, ay + 0.02, TOP + 0.25, 1, 0, UP);
+    for (let b = 0; b < +(F.market || 0); b++) { // a banner, or two side by side
+      const bx = ax + 0.02 - b * 0.13;
+      move(o, lathe([], [[0.008, 0], [0.008, 0.2], [0, 0.21]], 5, c("dark")), bx, ay + 0.02, TOP + 0.05);
+      move(o, prism([], [[0, 0], [0.11, -0.01], [0.09, -0.04], [0.11, -0.07], [0, -0.075]], -0.005, 0.005, c("flag")), bx, ay + 0.02, TOP + 0.25, 1, 0, UP);
     }
   });
   if (K.hill) move(o, lathe([], [[0.17, 0], [0.11, 0.09], [0.05, 0.16], [0.03, 0.15], [0, 0.15]], 10, c("dark")), 0.27, -0.29, TOP); // a smoking hill
@@ -137,6 +138,12 @@ function tileModel(K, k) {
   if (K.tower) { const [fx, fy] = towerAt(K); box(o, fx - 0.58, fy - 0.58, TOP, fx - 0.42, fy - 0.42, TOP + 0.01, c("stone")); } // a tower footing: a square of stone
   if (K.wyrm) box(o, -0.36, 0.28, TOP, -0.22, 0.32, TOP + 0.012, c("roof")); // a wyrm's mark: a red bar in the field
   if (K.lady !== undefined) { const [lx, ly] = at(anchor(K, K.lady)); move(o, lathe([], [[0.04, 0], [0.04, 0.05], [0.025, 0.035], [0, 0.04]], 6, c("light")), lx - 0.1, ly + 0.08, TOP + 0.05); } // the lady's crown
+  if (K.fount) { // the fountain square: paving round a basin of water
+    box(o, -0.28, -0.28, TOP, 0.28, 0.28, TOP + 0.012, c("cobble"));
+    lathe(o, [[0.2, TOP], [0.2, TOP + 0.05], [0.17, TOP + 0.05], [0.17, TOP + 0.02], [0, TOP + 0.02]], 16, c("stone"));
+    lathe(o, [[0.168, TOP + 0.021], [0, TOP + 0.021]], 16, c("water"));
+    lathe(o, [[0.03, TOP + 0.02], [0.025, TOP + 0.12], [0.05, TOP + 0.13], [0, TOP + 0.14]], 8, c("stone"));
+  }
   if (well) {
     lathe(o, [[0.11, TOP], [0.11, TOP + 0.06], [0.08, TOP + 0.06], [0.08, TOP + 0.03], [0, TOP + 0.03]], 12, c("stone"));
     lathe(o, [[0.078, TOP + 0.031], [0, TOP + 0.031]], 12, c("water"));
@@ -187,6 +194,30 @@ function hog() {
   for (const [x, y] of [[-0.07, -0.04], [-0.07, 0.025], [0.045, -0.04], [0.045, 0.025]]) box(o, x, y, 0, x + 0.02, y + 0.015, 0.04, c("plaster"));
   return o;
 }
+/** A reeve: a pewter ring, a straight coat in the owner's colour and a broad-brimmed hat. About 0.33 high. */
+function reeve() {
+  const o = [];
+  lathe(o, [[0.09, 0], [0.095, 0.012], [0.085, 0.024], [0, 0.024]], 12, c("stone"), 2);
+  lathe(o, [[0.06, 0.024], [0.05, 0.18], [0.035, 0.2]], 12, c("plaster"), 1);
+  lathe(o, [[0.035, 0.2], [0.045, 0.22], [0.04, 0.25], [0, 0.26]], 10, c("plaster"), 1);
+  lathe(o, [[0.075, 0.25], [0.075, 0.262], [0.035, 0.262], [0.035, 0.33], [0, 0.33]], 12, c("dark"));
+  return o;
+}
+/** A cart: a box in the owner's colour on two dark wheels, with a shaft. About 0.13 high. */
+function cart() {
+  const o = [];
+  box(o, -0.08, -0.05, 0.045, 0.08, 0.05, 0.12, c("plaster"), 1);
+  for (const y of [-0.055, 0.055]) move(o, lathe([], [[0.045, -0.008], [0.045, 0.008], [0, 0.008]], 10, c("dark")), 0, y, 0.045, 1, 0, UP);
+  box(o, 0.08, -0.008, 0.06, 0.17, 0.008, 0.07, c("trunk"));
+  return o;
+}
+/** A granary: a little barn in the owner's colour under a dark pitched roof. About 0.16 high. */
+function granary() {
+  const o = [];
+  box(o, -0.07, -0.05, 0, 0.07, 0.05, 0.09, c("plaster"), 1);
+  gable(o, 0.08, 0.06, 0.09, 0.07, c("roof"));
+  return o;
+}
 /** The wyrm: a long dark red body, a raised head and two wings. About 0.3 high. */
 function wyrm() {
   const o = [];
@@ -227,6 +258,9 @@ export function tileModels(kinds) {
   out.keeper = bake(keeper());
   out.mason = bake(mason());
   out.hog = bake(hog());
+  out.reeve = bake(reeve());
+  out.cart = bake(cart());
+  out.granary = bake(granary());
   out.wyrm = bake(wyrm());
   out.sprite = bake(sprite());
   out.stone = bake(stone());

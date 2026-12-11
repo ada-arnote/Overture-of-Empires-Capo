@@ -133,8 +133,9 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
       else g.rect(gx - 0.05, gy - 0.04, 0.1, 0.08);
       g.fill(); g.stroke();
     }
-    if (F.market) { g.fillStyle = P.flag; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.17); g.lineTo(ax + 0.13, ay + 0.06); g.closePath(); g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.22); g.stroke(); }
+    for (let b = 0; b < +F.market; b++) { const bx = ax - b * 0.13; g.fillStyle = P.flag; g.beginPath(); g.moveTo(bx + 0.02, ay + 0.02); g.lineTo(bx + 0.02, ay + 0.17); g.lineTo(bx + 0.13, ay + 0.06); g.closePath(); g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.beginPath(); g.moveTo(bx + 0.02, ay + 0.02); g.lineTo(bx + 0.02, ay + 0.22); g.stroke(); } // a banner, or two side by side
   }
+  if (K.fount) { g.fillStyle = P.stone; g.fillRect(0.22, 0.22, 0.56, 0.56); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.22, 0.22, 0.56, 0.56); g.beginPath(); g.arc(0.5, 0.5, 0.2, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.stroke(); } // the fountain square: paving round a basin, the chapel in it
   if (well) { g.beginPath(); g.arc(0.5, 0.5, 0.12, 0, 7); g.fillStyle = P.stone; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.arc(0.5, 0.5, 0.065, 0, 7); g.fillStyle = P.well; g.fill(); }
   if (K.hill) { g.beginPath(); g.moveTo(0.62, 0.3); g.lineTo(0.76, 0.08); g.lineTo(0.92, 0.3); g.closePath(); g.fillStyle = P.wall; g.fill(); g.fillStyle = P.stone; g.beginPath(); g.arc(0.76, 0.05, 0.035, 0, 7); g.fill(); } // a smoking hill by the pond
   if (K.ring) { g.beginPath(); g.arc(0.8, 0.8, 0.075, 0, 7); g.strokeStyle = P.stone; g.lineWidth = 2.5 * w; g.stroke(); g.beginPath(); g.arc(0.8, 0.8, 0.045, 0, 7); g.fillStyle = "rgba(160, 130, 225, .8)"; g.fill(); } // a stone ring, glowing
@@ -161,11 +162,32 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
 /** A steward in a seat's colour: standing on a lane, town or well, lying down in a meadow. */
 /** The traders' goods, in the order the rules number them: wine, wheat, wool. */
 const WARE = ["#7a2b55", "#d9b445", "#f1ece0"];
-function paintSteward(g, [x, y], rgb, lying, size, keeper = false, elder = false, aide = 0) {
+/** A granary on a tile corner: a little barn with a pitched roof, in its owner's colour. */
+function paintGranary(g, x, y, size, rgb) {
+  g.save(); g.translate(x, y);
+  g.fillStyle = `rgb(${rgb})`; g.strokeStyle = "#1b140e"; g.lineWidth = Math.max(1, size / 40);
+  g.beginPath(); g.rect(-size * 0.09, -size * 0.04, size * 0.18, size * 0.12); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(-size * 0.12, -size * 0.04); g.lineTo(0, -size * 0.14); g.lineTo(size * 0.12, -size * 0.04); g.closePath(); g.fillStyle = "#7a3b22"; g.fill(); g.stroke();
+  g.restore();
+}
+function paintSteward(g, [x, y], rgb, lying, size, keeper = false, elder = false, aide = 0, role = 0) {
   g.save();
   g.translate(x, y);
   if (elder) size *= 1.4; // the elder: a steward half again as big
   g.fillStyle = `rgb(${rgb})`; g.strokeStyle = "#1b140e"; g.lineWidth = Math.max(1, size / 40);
+  if (role === 2) { // the cart: a box on two wheels
+    g.beginPath(); g.rect(-size * 0.11, -size * 0.07, size * 0.22, size * 0.09); g.fill(); g.stroke();
+    for (const dx of [-0.065, 0.065]) { g.beginPath(); g.arc(size * dx, size * 0.04, size * 0.035, 0, 7); g.fillStyle = "#3a2a1c"; g.fill(); g.stroke(); }
+    g.restore();
+    return;
+  }
+  if (role === 1) { // the reeve: a tall figure with a broad hat
+    g.beginPath(); g.moveTo(-size * 0.07, size * 0.1); g.lineTo(-size * 0.04, -size * 0.06); g.lineTo(size * 0.04, -size * 0.06); g.lineTo(size * 0.07, size * 0.1); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.arc(0, -size * 0.1, size * 0.04, 0, 7); g.fill(); g.stroke();
+    g.beginPath(); g.rect(-size * 0.075, -size * 0.15, size * 0.15, size * 0.025); g.rect(-size * 0.035, -size * 0.2, size * 0.07, size * 0.05); g.fill(); g.stroke();
+    g.restore();
+    return;
+  }
   if (aide) { // the mason (a squared block of stone with a peak) or the hog (a round body, a snout, short legs), beside the steward it came with
     g.translate(size * 0.15, size * 0.1);
     g.beginPath();
@@ -278,10 +300,11 @@ export function squareBoard(T, stage, o) {
     };
     let t = 1;
     if (drop) { t = Math.min(1, (now - drop) / 240); if (t < 1) raf = requestAnimationFrame(draw); else drop = null; }
-    laid.forEach(([x, y, k, r], i) => tileAt(x, y, k, r, i === laid.length - 1 && t < 1 ? 0.4 + 0.6 * t : 1, i === laid.length - 1 && t < 1 ? 1.25 - 0.25 * t : 1, M && ((f) => TINTS[M.by.get(i * 8 + f) % TINTS.length])));
+    laid.forEach(([x, y, k, r], i) => tileAt(x, y, k, r, i === laid.length - 1 && t < 1 ? 0.4 + 0.6 * t : 1, i === laid.length - 1 && t < 1 ? 1.25 - 0.25 * t : 1, M && ((f) => TINTS[M.by.get(i * 16 + f) % TINTS.length])));
     if (last) { const [sx, sy] = toScreen(last[0], last[1]); g.strokeStyle = "rgba(255, 244, 214, .9)"; g.lineWidth = 2; g.strokeRect(sx + 1, sy + 1, s - 2, s - 2); }
-    for (const [t2, f, seat, kp, eld, aide] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s, !!kp, !!eld, aide || 0); }
+    for (const [t2, f, seat, kp, eld, aide, role] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s, !!kp, !!eld, aide || 0, role || 0); }
     const P0 = o.state();
+    for (const [t2, , seat, c] of P0.barns || []) { const [x, y] = laid[t2], [sx, sy] = toScreen(x + (c === 1 || c === 2 ? 1 : 0), y + (c >= 2 ? 1 : 0)); paintGranary(g, sx, sy, s, T.RGB[seat]); } // granaries, on their corners
     if (P0.tall) for (const [o2, h] of Object.entries(P0.tall)) { // towers, and the steward on top of any that is finished
       if (!laid[o2]) continue;
       const [x, y, k, r] = laid[o2], a = turned(towerAt(KINDS[k]), r), [sx, sy] = toScreen(x + a[0], y + a[1]), top = P0.tops.find(([t2]) => t2 === +o2);
@@ -301,7 +324,7 @@ export function squareBoard(T, stage, o) {
     }
     if (M && s >= 26) for (const m of M.list) { // each meadow's plate, on its first tile, where something is worth reading
       if (!m.worth && !m.leaders.length) continue;
-      const t2 = m.cells[0], [x, y, k, r] = laid[t2], f = KINDS[k].feats.findIndex((F, ff) => F.kind === "meadow" && M.by.get(t2 * 8 + ff) === m.n), a = turned(anchorOf(k, f), r);
+      const t2 = m.cells[0], [x, y, k, r] = laid[t2], f = KINDS[k].feats.findIndex((F, ff) => F.kind === "meadow" && M.by.get(t2 * 16 + ff) === m.n), a = turned(anchorOf(k, f), r);
       plate(g, ...toScreen(x + a[0], y + a[1]), m, T.NAMES, T.RGB, s);
     }
   }

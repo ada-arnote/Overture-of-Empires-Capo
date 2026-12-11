@@ -84,11 +84,12 @@ function tabletop(T, stage, o) {
     for (const [p, q, turn] of [[[a, b], [c, b], 0], [[a, d], [c, d], 0], [[a, b], [a, d], Math.PI / 2], [[c, b], [c, d], Math.PI / 2]])
       for (const [x, y] of along(p, q)) out.push({ m: "rule", x: x * U, y: y * U, z: 0, s: U, t: turn, rgb: table.rule });
     laid.forEach(([x, y, k, r], i) => out.push({ m: `tile${k}`, x: (x + 0.5) * U, y: (y + 0.5) * U, z: i === laid.length - 1 ? fall : 0, s: U, t: (r * Math.PI) / 2 }));
-    for (const [tt, f, seat, kp, eld, aide] of men) {
+    for (const [tt, f, seat, kp, eld, aide, role] of men) {
       const [x, y, k, r] = laid[tt], [sx, sy] = spotOf(KINDS[k], f, r), lying = KINDS[k].feats[f].kind === "meadow", [dx, dy] = aide ? [sx + 0.15, sy + 0.1] : [sx, sy]; // a mason or hog stands beside the steward's spot
-      out.push({ m: aide === 1 ? "mason" : aide === 2 ? "hog" : kp ? "keeper" : lying ? "lying" : "steward", x: (x + 0.5 + dx) * U, y: (y + 0.5 + dy) * U, z: TOP * U + (tt === laid.length - 1 ? fall : 0), s: eld ? U * 1.4 : U, rgb: T.RGB[seat] });
+      out.push({ m: role === 1 ? "reeve" : role === 2 ? "cart" : aide === 1 ? "mason" : aide === 2 ? "hog" : kp ? "keeper" : lying ? "lying" : "steward", x: (x + 0.5 + dx) * U, y: (y + 0.5 + dy) * U, z: TOP * U + (tt === laid.length - 1 ? fall : 0), s: eld ? U * 1.4 : U, rgb: T.RGB[seat] });
     }
     const P0 = o.state();
+    for (const [tt, , seat, cr] of P0.barns || []) { const [x, y] = laid[tt]; out.push({ m: "granary", x: (x + (cr === 1 || cr === 2 ? 1 : 0)) * U, y: (y + (cr >= 2 ? 1 : 0)) * U, z: TOP * U, s: U, rgb: T.RGB[seat] }); } // granaries, on their corners
     if (P0.wyrm !== null && P0.wyrm !== undefined && laid[P0.wyrm]) out.push({ m: "wyrm", x: (laid[P0.wyrm][0] + 0.5) * U, y: (laid[P0.wyrm][1] + 0.5) * U, z: TOP * U, s: U * 1.2 });
     if (P0.tall) for (const [o2, h] of Object.entries(P0.tall)) { // towers, a course of stone a piece, and the steward on top of any that is finished
       if (!laid[o2]) continue;
@@ -138,7 +139,7 @@ function tabletop(T, stage, o) {
       laid.forEach(([x, y, k, r], t) => {
         KINDS[k].feats.forEach((F, f) => {
           if (F.kind !== "meadow") return;
-          ctx.fillStyle = `rgba(${TINTS[M.by.get(t * 8 + f) % TINTS.length]}, .5)`;
+          ctx.fillStyle = `rgba(${TINTS[M.by.get(t * 16 + f) % TINTS.length]}, .5)`;
           for (const tri of wedges(k, f)) { path(tri, x, y, r); ctx.closePath(); ctx.fill(); }
         });
         // the lanes and towns stand clear of the tint
@@ -150,7 +151,7 @@ function tabletop(T, stage, o) {
       });
       if (s >= 26) for (const m of M.list) {
         if (!m.worth && !m.leaders.length) continue;
-        const t = m.cells[0], [x, y, k, r] = laid[t], f = KINDS[k].feats.findIndex((F, ff) => F.kind === "meadow" && M.by.get(t * 8 + ff) === m.n), [dx, dy] = spotOf(KINDS[k], f, r);
+        const t = m.cells[0], [x, y, k, r] = laid[t], f = KINDS[k].feats.findIndex((F, ff) => F.kind === "meadow" && M.by.get(t * 16 + ff) === m.n), [dx, dy] = spotOf(KINDS[k], f, r);
         plate(ctx, ...project(x + 0.5 + dx, y + 0.5 + dy, TOP + 0.3), m, T.NAMES, T.RGB, s);
       }
     }
