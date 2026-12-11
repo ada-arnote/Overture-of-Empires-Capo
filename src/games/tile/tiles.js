@@ -12,53 +12,53 @@ export const MEADOW = 0, LANE = 1, TOWN = 2, RIVER = 3;
 /** [name, how many in the full mix of 76, what is on it]. A lane listed with one edge ends in the middle of the tile:
  *  at a well, at a town's gate (gate: the town it runs into), or where lanes meet. market: the town holds a market. */
 const RAW = [
-  ["Well in a meadow", 5, { well: 1, meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
-  ["Lane to a well", 2, { well: 1, lane: [[2]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
-  ["Straight lane", 9, { lane: [[0, 2]], meadow: [[1, 2, 3, 4], [5, 6, 7, 0]] }],
-  ["Bending lane", 10, { lane: [[2, 3]], meadow: [[5, 6], [7, 0, 1, 2, 3, 4]] }],
-  ["Three lanes meet", 5, { lane: [[1], [2], [3]], meadow: [[7, 0, 1, 2], [3, 4], [5, 6]] }],
-  ["Four lanes meet", 1, { lane: [[0], [1], [2], [3]], meadow: [[1, 2], [3, 4], [5, 6], [7, 0]] }],
+  ["Chapel in a field", 5, { well: 1, meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
+  ["Road to a chapel", 2, { well: 1, lane: [[2]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
+  ["Straight road", 9, { lane: [[0, 2]], meadow: [[1, 2, 3, 4], [5, 6, 7, 0]] }],
+  ["Bending road", 10, { lane: [[2, 3]], meadow: [[5, 6], [7, 0, 1, 2, 3, 4]] }],
+  ["Three roads meet", 5, { lane: [[1], [2], [3]], meadow: [[7, 0, 1, 2], [3, 4], [5, 6]] }],
+  ["Four roads meet", 1, { lane: [[0], [1], [2], [3]], meadow: [[1, 2], [3, 4], [5, 6], [7, 0]] }],
   ["Town edge", 6, { town: [[0]], meadow: [[2, 3, 4, 5, 6, 7]] }],
-  ["Town edge and lane", 4, { town: [[0]], lane: [[1, 3]], meadow: [[2, 7], [3, 4, 5, 6]] }],
-  ["Town edge, lane bending east", 3, { town: [[0]], lane: [[1, 2]], meadow: [[3, 4], [2, 5, 6, 7]] }],
-  ["Town edge, lane bending west", 3, { town: [[0]], lane: [[2, 3]], meadow: [[5, 6], [2, 3, 4, 7]] }],
+  ["Town edge and road", 4, { town: [[0]], lane: [[1, 3]], meadow: [[2, 7], [3, 4, 5, 6]] }],
+  ["Town edge, road bending east", 3, { town: [[0]], lane: [[1, 2]], meadow: [[3, 4], [2, 5, 6, 7]] }],
+  ["Town edge, road bending west", 3, { town: [[0]], lane: [[2, 3]], meadow: [[5, 6], [2, 3, 4, 7]] }],
   ["Town gate", 2, { town: [[0]], lane: [[2]], gate: [0], meadow: [[2, 3, 4], [5, 6, 7]] }],
   ["Two town edges, facing", 3, { town: [[0], [2]], meadow: [[2, 3, 6, 7]] }],
   ["Two town edges, at a corner", 2, { town: [[0], [1]], meadow: [[4, 5, 6, 7]] }],
   ["Town corner", 3, { town: [[0, 3]], meadow: [[2, 3, 4, 5]] }],
-  ["Town corner with a market", 2, { town: [[0, 3]], market: 1, meadow: [[2, 3, 4, 5]] }],
-  ["Town corner and lane", 3, { town: [[0, 3]], lane: [[1, 2]], meadow: [[3, 4], [2, 5]] }],
-  ["Town corner and lane, with a market", 2, { town: [[0, 3]], market: 1, lane: [[1, 2]], meadow: [[3, 4], [2, 5]] }],
+  ["Town corner with a banner", 2, { town: [[0, 3]], market: 1, meadow: [[2, 3, 4, 5]] }],
+  ["Town corner and road", 3, { town: [[0, 3]], lane: [[1, 2]], meadow: [[3, 4], [2, 5]] }],
+  ["Town corner and road, with a banner", 2, { town: [[0, 3]], market: 1, lane: [[1, 2]], meadow: [[3, 4], [2, 5]] }],
   ["Town across", 1, { town: [[1, 3]], meadow: [[0, 1], [4, 5]] }],
-  ["Town across, with a market", 2, { town: [[1, 3]], market: 1, meadow: [[0, 1], [4, 5]] }],
+  ["Town across, with a banner", 2, { town: [[1, 3]], market: 1, meadow: [[0, 1], [4, 5]] }],
   ["Town on three sides", 3, { town: [[0, 1, 3]], meadow: [[4, 5]] }],
-  ["Town on three sides, with a market", 1, { town: [[0, 1, 3]], market: 1, meadow: [[4, 5]] }],
+  ["Town on three sides, with a banner", 1, { town: [[0, 1, 3]], market: 1, meadow: [[4, 5]] }],
   ["Town on three sides, with a gate", 1, { town: [[0, 1, 3]], lane: [[2]], gate: [0], meadow: [[4], [5]] }],
-  ["Town on three sides, with a gate and a market", 2, { town: [[0, 1, 3]], market: 1, lane: [[2]], gate: [0], meadow: [[4], [5]] }],
-  ["Walled town with a market", 1, { town: [[0, 1, 2, 3]], market: 1 }],
+  ["Town on three sides, with a gate and a banner", 2, { town: [[0, 1, 3]], market: 1, lane: [[2]], gate: [0], meadow: [[4], [5]] }],
+  ["Walled town with a banner", 1, { town: [[0, 1, 2, 3]], market: 1 }],
   // added in rules version 4 for the original mix; none in ours. Kinds are only ever added at the end, so a kind's number stays put.
-  ["Town edge, three lanes meet", 0, { town: [[0]], lane: [[1], [2], [3]], meadow: [[2, 7], [3, 4], [5, 6]] }],
+  ["Town edge, three roads meet", 0, { town: [[0]], lane: [[1], [2], [3]], meadow: [[2, 7], [3, 4], [5, 6]] }],
 ];
 /** The river (rules version 4, an option): its source starts the countryside, the rest are laid first, the pond last. */
 const RIVER_RAW = [
   ["River's source", 1, { river: [[2]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
   ["Straight river", 2, { river: [[0, 2]], meadow: [[1, 2, 3, 4], [5, 6, 7, 0]] }],
   ["Bending river", 2, { river: [[2, 3]], meadow: [[5, 6], [7, 0, 1, 2, 3, 4]] }],
-  ["River under a lane", 1, { lane: [[1, 3]], river: [[0, 2]], meadow: [[1, 2], [3, 4], [5, 6], [7, 0]] }],
+  ["River under a road", 1, { lane: [[1, 3]], river: [[0, 2]], meadow: [[1, 2], [3, 4], [5, 6], [7, 0]] }],
   ["River by a town", 1, { town: [[1]], river: [[0, 2]], meadow: [[1, 4], [5, 6, 7, 0]] }],
   ["River between two towns", 1, { town: [[1], [3]], river: [[0, 2]], meadow: [[1, 4], [5, 0]] }],
   ["River bend by a town corner", 1, { town: [[0, 1]], river: [[2, 3]], meadow: [[5, 6], [4, 7]] }],
-  ["River by a lane to a well", 1, { well: 1, lane: [[1]], river: [[0, 2]], meadow: [[1, 2, 3, 4], [5, 6, 7, 0]] }],
-  ["River bend and lane bend", 1, { lane: [[0, 1]], river: [[2, 3]], meadow: [[1, 2], [3, 4], [5, 6], [7, 0]] }],
+  ["River by a road to a chapel", 1, { well: 1, lane: [[1]], river: [[0, 2]], meadow: [[1, 2, 3, 4], [5, 6, 7, 0]] }],
+  ["River bend and road bend", 1, { lane: [[0, 1]], river: [[2, 3]], meadow: [[1, 2], [3, 4], [5, 6], [7, 0]] }],
   ["Pond", 1, { river: [[0]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
 ];
 /** The orchards (rules version 4, an option): with it on, these many of each plain kind have an orchard in a meadow. */
-const ORCHARDS = { "Straight lane": 2, "Bending lane": 2, "Town edge": 2, "Two town edges, facing": 1, "Town corner": 1 };
+const ORCHARDS = { "Straight road": 2, "Bending road": 2, "Town edge": 2, "Two town edges, facing": 1, "Town corner": 1 };
 for (const [name, n] of Object.entries(ORCHARDS)) { const [, , d] = RAW.find((x) => x[0] === name); RAW.push([`${name}, with an orchard`, 0, { ...d, orchard: 1 }]); }
 for (const [name, , d] of RIVER_RAW) RAW.push([name, 0, d]);
 /** The original mix (rules version 4, Traditional): ours with one fewer of five plain kinds, no town gates, and three
  *  town edges where three lanes meet. 72 tiles, the start tile among them. */
-const ORIGINAL = { "Well in a meadow": 4, "Straight lane": 8, "Bending lane": 9, "Three lanes meet": 4, "Town edge": 5, "Town gate": 0, "Town edge, three lanes meet": 3 };
+const ORIGINAL = { "Chapel in a field": 4, "Straight road": 8, "Bending road": 9, "Three roads meet": 4, "Town edge": 5, "Town gate": 0, "Town edge, three roads meet": 3 };
 
 /** A half of a meadow edge, as a port. */
 const portOf = (h) => (h >> 1) * 3 + (h & 1 ? 2 : 0);
@@ -100,11 +100,11 @@ function compile([name, count, d]) {
 
 export const KINDS = RAW.map(compile);
 /** The tile that starts every countryside, laid before the first turn: a plain straight lane (rules version 2). */
-export const START = KINDS.findIndex((K) => K.name === "Straight lane");
+export const START = KINDS.findIndex((K) => K.name === "Straight road");
 /** The two mixes: how many of each kind, and the tile each starts from. The original starts from a town edge and lane. */
 export const MIXES = {
   ours: { counts: KINDS.map((K) => K.count), start: START },
-  original: { counts: KINDS.map((K) => ORIGINAL[K.name] ?? K.count), start: KINDS.findIndex((K) => K.name === "Town edge and lane") },
+  original: { counts: KINDS.map((K) => ORIGINAL[K.name] ?? K.count), start: KINDS.findIndex((K) => K.name === "Town edge and road") },
 };
 /** Each kind's turns that differ: a straight lane turned twice is the same tile, so it is offered once. */
 export const ROTS = KINDS.map((K) => {

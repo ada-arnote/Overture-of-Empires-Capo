@@ -5,7 +5,7 @@
 // Whole numbers only. A move here is a number: kind of move (3 bits), from, to, and a stone kind or a direction.
 import { FIRST, LAST, FORWARD, LODE, LONGEST, QUIET, WARDEN, COURIER, SLINGER, PEBBLE, stepsOf } from "./rules.js";
 
-export const MOVE = 0, STRIKE = 1, SLING = 2, TOPPLE = 3, DROP = 4, SWAP = 5;
+export const MOVE = 0, STRIKE = 1, SLING = 2, TOPPLE = 3, DROP = 4, SWAP = 5, INNER = 6;
 const code = (t, from, to, x = 0) => t | (from << 3) | (to << 10) | (x << 17);
 const typeOf = (m) => m & 7, fromOf = (m) => (m >> 3) & 127, toOf = (m) => (m >> 10) & 127, xOf = (m) => (m >> 17) & 7;
 export const WIN = 1000000;
@@ -39,7 +39,7 @@ export function flat(p) {
   const size = p.size || 4, steps = stepsOf(size), n = steps.length, f = {
     n, size, step: Int16Array.from(steps.flat()), st: new Int8Array(n * 3).fill(-1), h: new Int8Array(n), pouch: new Int8Array(10), rows: Int8Array.from(steps.map((_, i) => rowAt(size, i))),
     seat: p.seat, south: p.south, ply: p.ply, began: p.began || 0, quiet: p.quiet, swapped: p.swapped ? 1 : 0, lode: [-1, -1], hash: 0,
-    swap: !!p.rule.swap, drops: p.rule.drops !== false, topple: p.rule.topple !== false, limit: p.rule.limit || 0, goal: p.goal ? [p.goal.seat, p.goal.turns] : null,
+    swap: !!p.rule.swap, drops: p.rule.drops !== false, topple: p.rule.topple !== false, inner: !!p.rule.inner, limit: p.rule.limit || 0, goal: p.goal ? [p.goal.seat, p.goal.turns] : null,
     keys: keysOf(n), rings: ringsOf(size), undo: [], forward: 0,
   };
   p.cells.forEach((c, i) => c.forEach((st) => push(f, i, st)));
@@ -148,6 +148,7 @@ export function moves(f, out, n = 0, loud = false) {
         if (f.h[j] && top(f, j) % 5 !== LODE && canStrike(f, j, H, kind, s)) out[n++] = code(STRIKE, i, j);
       }
     }
+    if (f.inner && H > 1 && own(f.st[i * 3 + H - 2]) !== s) out[n++] = code(INNER, i, i); // the strike within a tower
     if (loud || !f.topple) continue;
     for (let d = 0; d < 6; d++) {
       const j = step[i * 6 + d];
@@ -183,6 +184,7 @@ export function make(f, m) {
   else if (t === STRIKE) { const v = pop(f, from), struck = pop(f, to); push(f, to, v); pouchAdd(f, s * 5 + (struck % 5), 1); rec[4] = struck; loud = true; }
   else if (t === SLING) { const struck = pop(f, to); pouchAdd(f, s * 5 + (struck % 5), 1); rec[4] = struck; loud = true; }
   else if (t === TOPPLE) { const v = pop(f, to); push(f, f.step[to * 6 + x], v); rec[4] = v; loud = true; }
+  else if (t === INNER) { const v = pop(f, to), struck = pop(f, to); push(f, to, v); pouchAdd(f, s * 5 + (struck % 5), 1); rec[4] = struck; loud = true; }
   else if (t === DROP) { pouchAdd(f, s * 5 + x, -1); push(f, to, s * 5 + x); }
   else swapSides(f);
   f.quiet = loud ? 0 : f.quiet + 1;
@@ -207,6 +209,7 @@ export function unmake(f) {
   else if (t === STRIKE) { const v = pop(f, to); push(f, to, extra); push(f, from, v); pouchAdd(f, s * 5 + (extra % 5), -1); }
   else if (t === SLING) { push(f, to, extra); pouchAdd(f, s * 5 + (extra % 5), -1); }
   else if (t === TOPPLE) push(f, to, pop(f, f.step[to * 6 + x]));
+  else if (t === INNER) { const v = pop(f, to); push(f, to, extra); push(f, to, v); pouchAdd(f, s * 5 + (extra % 5), -1); }
   else if (t === DROP) { pop(f, to); pouchAdd(f, s * 5 + x, 1); }
   else swapSides(f);
   f.lode[0] = l0; f.lode[1] = l1;
@@ -224,6 +227,7 @@ export function moveOf(f, m) {
   if (t === STRIKE) return { do: "strike", from, to };
   if (t === SLING) return { do: "sling", from, to };
   if (t === TOPPLE) return { do: "topple", from, to };
+  if (t === INNER) return { do: "inner", from, to };
   if (t === DROP) return { do: "drop", kind: x, to };
   return { do: "swap" };
 }
@@ -320,7 +324,7 @@ export function* thinking(f, o = {}) {
       let v = 0;
       if (m === hint) v = 1e6;
       else if (t === STRIKE || t === SLING) v = 1e5 + WORTH[kindAt(toOf(m))] * 16 - WORTH[kindAt(fromOf(m))];
-      else if (t === TOPPLE) v = 9e4;
+      else if (t === TOPPLE || t === INNER) v = 9e4;
       else if (m === killers[ply * 2] || m === killers[ply * 2 + 1]) v = 8e4;
       else if (t === DROP) v = 100 + xOf(m);
       else if (t === MOVE && f.h[toOf(m)]) v = 300; // a climb

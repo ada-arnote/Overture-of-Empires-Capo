@@ -30,6 +30,7 @@ function verb(p, m) {
   if (m.do === "strike") return `Strike ${nameOf(p, m.to)}`;
   if (m.do === "sling") return `Sling at ${nameOf(p, m.to)}`;
   if (m.do === "topple") return `Topple ${nameOf(p, m.to)}`;
+  if (m.do === "inner") return `Strike within ${nameOf(p, m.to)}`;
   if (m.do === "drop") return `Drop on ${nameOf(p, m.to)}`;
   if (m.do === "place") return `Place on ${nameOf(p, m.to)}`;
   if (m.do === "stop") return "Stop placing";
@@ -41,10 +42,11 @@ const told1 = (p, m) => { const v = verb(p, m); return m.do === "drop" || m.do =
 function note(p, m) {
   const h = p.cells[m.to]?.length ?? 0, top = h ? say(topOf(p, m.to)) : "";
   if (m.do === "move") return h ? `onto ${top}: tier ${h + 1}` : "tier 1";
-  if (m.do === "strike" || m.do === "sling") return `${top} to your pouch`;
+  if (m.do === "strike" || m.do === "sling") return `${top} to your hand`;
   if (m.do === "topple") return `${top} falls behind`;
+  if (m.do === "inner") return `${say(p.cells[m.to][h - 2])} beneath to your hand`;
   if (m.do === "drop" || m.do === "place") return `a ${KINDS[m.kind]}`;
-  if (m.do === "stop") { const n = p.hand[p.seat].reduce((a, b) => a + b, 0); return `${n} wait in your pouch`; }
+  if (m.do === "stop") { const n = p.hand[p.seat].reduce((a, b) => a + b, 0); return `${n} wait in your hand`; }
   return "play the side that has moved";
 }
 
@@ -68,7 +70,7 @@ function tower(T) {
   const p = T.match.position, box = $("tower"), at = looked(T), parts = [];
   if (at >= 0) {
     const c = p.cells[at];
-    parts.push(el("p", c.length ? `Stack at ${nameOf(p, at)}, ${c.length} high, top first` : `${nameOf(p, at)} is empty`, "cap"));
+    parts.push(el("p", c.length ? `Tower at ${nameOf(p, at)}, ${c.length} high, top first` : `${nameOf(p, at)} is empty`, "cap"));
     const ol = el("ol");
     for (let k = c.length - 1; k >= 0; k--) {
       const li = el("li"), dot = el("i", undefined, "dot");
@@ -77,7 +79,7 @@ function tower(T) {
       ol.append(li);
     }
     if (c.length) parts.push(ol);
-  } else parts.push(el("p", spoken("Tap a stack to read it here, top first."), "cap"));
+  } else parts.push(el("p", spoken("Tap a tower to read it here, top first."), "cap"));
   const towers = towersOf(p);
   if (towers.length) {
     const d = el("details"), u = el("ul");
@@ -90,7 +92,7 @@ function tower(T) {
     }
     parts.push(d);
   }
-  parts.push(el("p", `Pouches: ${[0, 1].map((s) => `${NAMES[s]} ${pouchText(p, s)}`).join("; ")}.`, "pouch"));
+  parts.push(el("p", `Hands: ${[0, 1].map((s) => `${NAMES[s]} ${pouchText(p, s)}`).join("; ")}.`, "pouch"));
   box.replaceChildren(...parts);
 }
 const pouchText = (p, s) => p.pouch[s].flatMap((n, k) => (n ? [`${n} ${KINDS[k]}${n > 1 ? "s" : ""}`] : [])).join(", ") || "empty";
@@ -122,12 +124,12 @@ function panel(T) {
   const list = from === null ? [] : all.filter((m) => sourceOf(m) === from);
   if (!list.some((m) => keyOf(m) === pick)) pick = list.length === 1 ? keyOf(list[0]) : null;
   const danger = threatened(p, p.seat), who = T.solo() ? "Your turn" : `${NAMES[p.seat]}'s turn`;
-  $("status").textContent = skinned(placing ? `${who}: place a stone in your home rows${p.placed[p.seat] ? "" : ", your Lodestone first"}.${p.placed[p.seat] >= PLACE_LEAST ? " You may stop; the rest wait in your pouch." : ""}`
-    : `${who}${danger ? ": your Lodestone is open to a strike. Make it safe." : ". Choose a stone, then what it does."}`);
+  $("status").textContent = skinned(placing ? `${who}: place a stone in your home rows${p.placed[p.seat] ? "" : ", your Commander first"}.${p.placed[p.seat] >= PLACE_LEAST ? " You may stop; the rest wait in your hand." : ""}`
+    : `${who}${danger ? ": your Commander is open to a strike. Make it safe." : ". Choose a stone, then what it does."}`);
   radio($("sources"), sources.map((s) => {
     if (s === "swap") return { value: s, label: "Swap sides", note: "take the side that has moved" };
-    if (s === "stop") return { value: s, label: "Stop placing", note: "keep the rest in your pouch" };
-    if (s[0] === "d") { const k = Number(s.slice(1)); return { value: s, label: `Drop a ${KINDS[k]}`, note: `${p.pouch[p.seat][k]} in your pouch` }; }
+    if (s === "stop") return { value: s, label: "Stop placing", note: "keep the rest in your hand" };
+    if (s[0] === "d") { const k = Number(s.slice(1)); return { value: s, label: `Drop a ${KINDS[k]}`, note: `${p.pouch[p.seat][k]} in your hand` }; }
     if (s[0] === "p") { const k = Number(s.slice(1)); return { value: s, label: `Place a ${KINDS[k]}`, note: `${p.hand[p.seat][k]} in hand`, rgb: RGB[p.seat] }; }
     const i = Number(s), st = topOf(p, i);
     return { value: s, label: `${KINDS[kindOf(st)]} ${nameOf(p, i)}`, note: `tier ${p.cells[i].length}`, rgb: RGB[p.seat] };
@@ -187,7 +189,7 @@ function review(T) {
 /** The puzzles: a list to choose from, each solved one marked. */
 function puzzles(T) {
   const box = el("div", undefined, "stack"), done = solved();
-  box.append(el("p", spoken("Trap the rival Lodestone within the turns given; the hard bot defends. A puzzle takes the place of the game in progress in this browser."), "about"));
+  box.append(el("p", spoken("Trap the rival Commander within the turns given; the hard bot defends. A puzzle takes the place of the game in progress in this browser."), "about"));
   PUZZLES.forEach((z, k) => {
     const b = el("button", `${z.name}${done.has(String(k)) ? " (solved)" : ""}`, "quiet");
     b.type = "button";
@@ -199,7 +201,7 @@ function puzzles(T) {
 function puzzle(T, k) {
   const z = PUZZLES[k], kinds = [0, 1].map((s) => (s === z.seat ? "you" : "hard"));
   T.begin(createMatch(stacking, { seed: `puzzle ${k}`, options: { style: "custom", size: 3, puzzle: optionOf(z) } }), kinds);
-  toast(`${z.name}. Trap the rival Lodestone within ${z.turns} turn${z.turns > 1 ? "s" : ""}.`);
+  toast(`${z.name}. Trap the rival Commander within ${z.turns} turn${z.turns > 1 ? "s" : ""}.`);
 }
 const puzzleOf = (T) => (T.match?.options.puzzle ? PUZZLES.findIndex((z) => JSON.stringify(optionOf(z)) === JSON.stringify(T.match.options.puzzle)) : -1);
 
@@ -212,32 +214,32 @@ const LESSON = {
   seed: "lesson 3", options: { style: "ours" }, kinds: ["you", "gentle"],
   steps: [
     { at: (T) => mineOf(T, 2), or: () => $("sources"), done: (T, ev) => /^\d+$/.test(from ?? "") || has(ev, "move", "strike", "sling", "topple", "drop"),
-      say: "This is the quick Capo set: 37 cells, nine stones a side, and only the top stone of a stack acts. Choose your Courier (two bars), on the board or in the list." },
+      say: "This is the quick Capo set: 37 cells, nine stones a side, and only the top stone of a tower acts. Choose your Courier (two bars), on the board or in the list." },
     { at: (T) => (from === null ? mineOf(T, 2) : pick ? $("do") : $("wheres")), or: () => $("sources"), done: (T, ev) => has(ev, "move", "strike", "sling", "topple", "drop"),
       say: "Lit cells show where it can go: a Courier slides up to 2 in a line, one more for each tier it stands on. Choose a cell, then press the button. Take back undoes a move." },
     { at: () => $("sources"), next: (T) => !can(T, (m) => m.do === "move" && pos(T).cells[m.to].length), done: (T, ev) => ev.some((e) => e.kind === "move" && e.tier > 1),
-      say: (T) => `Climb: a stone may move onto a stack no taller than the tier it stands on, up to three high. Height adds reach, and a stone strikes no more than one tier up. ${can(T, (m) => m.do === "move" && pos(T).cells[m.to].length) ? "Climb one of yours now." : "Nothing can climb just now: press Next."}` },
+      say: (T) => `Climb: a stone may move onto a tower no taller than the tier it stands on, up to three high. Height adds reach, and a stone strikes no more than one tier up. ${can(T, (m) => m.do === "move" && pos(T).cells[m.to].length) ? "Climb one of yours now." : "Nothing can climb just now: press Next."}` },
     { at: () => $("tower"), next: true,
-      say: () => spoken("The tower strip, here and in the corner of the board, shows the stack you last touched, top first, with each stone's owner and tier. Tap any stack to read it. Notches on a stone count its tier.") },
+      say: () => spoken("The tower strip, here and in the corner of the board, shows the tower you last touched, top first, with each stone's owner and tier. Tap any tower to read it. Notches on a stone count its tier.") },
     { at: () => $("sources"), next: (T) => !can(T, (m) => m.do === "strike" || m.do === "sling"), done: (T, ev) => has(ev, "strike", "sling"),
-      say: (T) => `Strike: step onto a rival top stone no more than one tier above yours, and it goes to your pouch as yours. A Slinger strikes the first stone in a line and stays put. ${can(T, (m) => m.do === "strike" || m.do === "sling") ? "Strike now." : "Nothing to strike yet: press Next, or come close first."}` },
+      say: (T) => `Strike: step onto a rival top stone no more than one tier above yours, and it goes to your hand as yours. A Slinger strikes the first stone in a line and stays put. ${can(T, (m) => m.do === "strike" || m.do === "sling") ? "Strike now." : "Nothing to strike yet: press Next, or come close first."}` },
     { at: () => $("sources"), next: (T) => !can(T, (m) => m.do === "drop"), done: (T, ev) => has(ev, "drop"),
-      say: (T) => `Drop: instead of moving, put a pouch stone on an empty cell beside one of your own stacks, never beside the rival Lodestone. ${can(T, (m) => m.do === "drop") ? "Drop one now." : "Your pouch is empty: press Next."}` },
+      say: (T) => `Drop: instead of moving, put a stone from your hand on an empty cell beside one of your own towers, never beside the rival Commander. ${can(T, (m) => m.do === "drop") ? "Drop one now." : "Your hand is empty: press Next."}` },
     { at: () => $("status"), next: true,
-      say: "You may never leave your own Lodestone open to a strike. Trap the rival Lodestone, so that they have no legal move, to win. In Capo, after 31 turns for the first player and 30 for the second, the higher count of tiers topped wins: each stack you top counts its height." },
+      say: "You may never leave your own Commander open to a strike. Trap the rival Commander, so that they have no legal move, to win. In Capo, after 31 turns for the first player and 30 for the second, the higher count of tiers topped wins: each tower you top counts its height." },
     { at: () => $("hint"), next: true,
       say: "Stuck? Hint shows the bot's choice and says why, and the end of a game offers a review. Puzzles in the menu train the trap. That is the lesson; play on." },
   ],
 };
 
 createTable({
-  game: stacking, key: "stacking", title: "Arpeggio Ascent", won: "You trapped the rival Lodestone.", outOf: () => false, seats: [2], normal: 2, lengths: [], pace: () => 520,
+  game: stacking, key: "stacking", title: "Arpeggio Ascent", won: "You trapped the rival Commander.", outOf: () => false, seats: [2], normal: 2, lengths: [], pace: () => 520,
   quick: { style: "ours" }, hard: true, master: true,
   unit: "Stones", cellsOf: stonesOf, goalOf: setOf, landOf: (p) => setOf(p) * 2, landText: (c) => String(c), nameOf, choose, thinking, lesson: LESSON,
   roundText: (p) => (p.over ? null : p.phase === "place" ? "Placing stones" : p.goal ? `Puzzle, turn ${p.round} of ${p.goal.turns}` : `Turn ${p.round}${p.rule.limit ? ` of ${turnsOf(p)[0]}` : ""}${p.quiet >= QUIET / 2 ? `, ${(QUIET - p.quiet + 1) >> 1} quiet turns to a draw` : ""}`),
   about: {
-    classic: "Traditional: the settled game.\nA hex board of 61 cells and twelve stones a side in five kinds, each side placing its own in its home rows. Stones climb up to three high; only the top stone acts. Strike and drop; trap the rival Lodestone to win, or after 40 turns each the higher count of tiers topped wins (the first player adds 1).",
-    ours: "Capo: the quick set.\nA small board of 37 cells and nine stones a side (four Pebbles, one Slinger), a set opening drawn from three. Trap the rival Lodestone, or the higher count of tiers topped wins: each stack you top counts its height. The first player has 31 turns to the second's 30, so moves last too, and adds 1. About ten minutes.",
+    classic: "Traditional: the settled game.\nA hex board of 61 cells and twelve stones a side in five kinds, each side placing its own in its home rows. Stones climb up to three high; only the top stone acts. Strike and drop; trap the rival Commander to win, or after 40 turns each the higher count of tiers topped wins (the first player adds 1).",
+    ours: "Capo: the quick set.\nA small board of 37 cells and nine stones a side (four Pebbles, one Slinger), a set opening drawn from three. Trap the rival Commander, or the higher count of tiers topped wins: each tower you top counts its height. The first player has 31 turns to the second's 30, so moves last too, and adds 1. About ten minutes.",
     custom: `Custom: your own rules.\nThe board's size, the opening (a set layout drawn from three: ${LAYOUTS.map((l) => l.name.toLowerCase()).join(", ")}; or free placement), the swap, a count at a turn limit, drops, and an extra Pebble for the second player. Topple is always on.`,
   },
   choices: [{ key: "opening", label: "Opening", normal: "set", only: ["custom"], values: [["set", "A set layout, drawn from three"], ["free", "Free placement in your home rows"]] }],
@@ -245,28 +247,29 @@ createTable({
     { key: "size", label: "Board", normal: 4, values: [[4, "61 cells, twelve stones"], [3, "37 cells, nine stones"]] },
     { key: "swap", label: "Swap after the first move", normal: true, values: [[true, "On"], [false, "Off"]] },
     { key: "limit", label: "Count at", normal: 0, values: [[0, "No limit: play to the trap"], [20, "20 turns each"], [30, "30 turns each"], [40, "40 turns each"]] },
-    { key: "drops", label: "Drops", normal: true, values: [[true, "Beside your own stacks"], [false, "None"]] },
-    { key: "extra", label: "Second player's pouch", normal: false, values: [[false, "Empty"], [true, "One Pebble"]] },
+    { key: "drops", label: "Drops", normal: true, values: [[true, "Beside your own towers"], [false, "None"]] },
+    { key: "extra", label: "Second player's hand", normal: false, values: [[false, "Empty"], [true, "One Pebble"]] },
   ],
-  stats: (p, s) => [["Pouch", p.pouch[s].reduce((a, b) => a + b, 0)], ["Lodestone", lodeOf(p, s) < 0 ? "To place" : threatened(p, s) ? "Open" : "Safe"], ...(p.rule.limit ? [["Tiers topped", countOf(p, s)]] : [])],
+  stats: (p, s) => [["Hand", p.pouch[s].reduce((a, b) => a + b, 0)], ["Commander", lodeOf(p, s) < 0 ? "To place" : threatened(p, s) ? "Open" : "Safe"], ...(p.rule.limit ? [["Tiers topped", countOf(p, s)]] : [])],
   line(e, p) {
     const who = NAMES[e.seat], at = (i) => nameOf(p, i), kind = (st) => KINDS[kindOf(st)];
     if (e.kind === "move") return `${who}'s ${kind(e.stone)} ${e.tier > 1 ? `climbs onto ${at(e.to)}, tier ${e.tier}` : `moves to ${at(e.to)}`}.`;
     if (e.kind === "strike") return `${who}'s ${kind(e.stone)} strikes ${NAMES[ownerOf(e.struck)]}'s ${kind(e.struck)} at ${at(e.to)}.`;
+    if (e.kind === "inner") return `${who}'s ${kind(e.stone)} strikes ${NAMES[ownerOf(e.struck)]}'s ${kind(e.struck)} beneath it at ${at(e.to)}.`;
     if (e.kind === "sling") return `${who}'s Slinger at ${at(e.from)} slings ${NAMES[ownerOf(e.struck)]}'s ${kind(e.struck)} off ${at(e.to)}.`;
     if (e.kind === "topple") return `${who} topples ${NAMES[ownerOf(e.knocked)]}'s ${kind(e.knocked)} from ${at(e.to)} to ${at(e.behind)}.`;
     if (e.kind === "drop") return `${who} drops a ${kind(e.stone)} on ${at(e.to)}.`;
     if (e.kind === "place") return `${who} places a ${kind(e.stone)} on ${at(e.to)}.`;
-    if (e.kind === "stop") return `${who} stops placing${e.kept ? `; ${e.kept} wait in the pouch` : ""}.`;
+    if (e.kind === "stop") return `${who} stops placing${e.kept ? `; ${e.kept} wait in the hand` : ""}.`;
     if (e.kind === "begin") return "Every stone is down: play begins.";
     if (e.kind === "swap") return `${who} swaps sides and takes the stones that moved first.`;
-    if (e.kind === "threat") return `${NAMES[e.seat]}'s Lodestone is open to a strike.`;
+    if (e.kind === "threat") return `${NAMES[e.seat]}'s Commander is open to a strike.`;
     return "";
   },
   order: (events) => events.flatMap((e) => (e.to >= 0 ? [e.to] : [])),
   ending(T) {
     const r = T.match.result, k = puzzleOf(T);
-    if (k >= 0) return r.winners.length === 1 && T.kinds[r.winners[0]] === "you" ? "Solved: the rival Lodestone is trapped." : `Not solved: ${r.why}.`;
+    if (k >= 0) return r.winners.length === 1 && T.kinds[r.winners[0]] === "you" ? "Solved: the rival Commander is trapped." : `Not solved: ${r.why}.`;
     if (r.winners.length > 1) return `A draw: ${r.why}.`;
     const w = r.winners[0];
     return `${T.solo() && T.kinds[w] === "you" ? "You win" : `${NAMES[w]} wins`}: ${r.why}.`;
@@ -287,20 +290,21 @@ createTable({
     else if (k === "h" && !$("hint").hidden && !$("hint").disabled) hint(T);
   },
   rules: () => [
-    "Two players. Traditional: a board of 61 hexes and twelve stones each (a Lodestone, a Warden, two Couriers, two Slingers and six Pebbles), each side placing its own. Capo, the quick set: 37 hexes and nine stones each (one Slinger and four Pebbles), in one of three set layouts. Each side starts in its three nearest rows.",
-    "Free placement (Traditional, and a choice in Custom): in turn, each places a stone on an empty cell in their home rows, the Lodestone first. After eight a player may stop; the rest wait in the pouch. A stone may not be put down where it would strike a Lodestone.",
-    "Stones stack up to three high. Only the top stone of a stack acts. A stone climbs one tier at a time: it may move onto a stack no taller than the tier it stands on.",
-    "Lodestone (a ring and a dot; a low dome on the table): one step any way. It may stand no higher than tier 2, and nothing may stand on it.",
+    "Two players. Traditional: a board of 61 hexes and twelve stones each (a Commander, a Warden, two Couriers, two Slingers and six Pebbles), each side placing its own. Capo, the quick set: 37 hexes and nine stones each (one Slinger and four Pebbles), in one of three set layouts. Each side starts in its three nearest rows.",
+    "Free placement (Traditional, and a choice in Custom): in turn, each places a stone on an empty cell in their home rows, the Commander first. After eight a player may stop; the rest wait in the hand. A stone may not be put down where it would strike a Commander.",
+    "Stones stack up to three high. Only the top stone of a tower acts. A stone climbs one tier at a time: it may move onto a tower no taller than the tier it stands on.",
+    "Commander (a ring and a dot; a low dome on the table): one step any way. It may stand no higher than tier 2, and nothing may stand on it.",
     "Warden (a square; a broad block): one step. It never climbs, nothing climbs it, and it cannot be toppled.",
     "Courier (two bars; a cone): slides up to 2 cells in a straight line, one more for each tier above the first. It stops at the first stone in its way, and may climb it or strike it.",
     "Slinger (an arrow; a forked top): steps one, or stays where it is and strikes the first stone in a line within 2 cells, one more for each tier above the first.",
     "Pebble (a chevron; a small round): one step to either forward cell, and strikes the same way.",
-    "Strike: take a rival top stone no more than one tier above your stone. It goes to your pouch as yours. A stepping stone takes its place; a Slinger stays put.",
-    "Topple (Capo and Custom, never in Traditional): a stone beside a rival stack no taller than its own tier knocks that stack's top stone to the cell straight behind it.",
-    "Drop: instead of moving, put a stone from your pouch on an empty cell beside one of your own stacks, never beside the rival Lodestone.",
-    "You may never leave your own Lodestone open to a strike. A player with no legal move loses: trap the rival Lodestone to win.",
-    `After 40 turns each in Traditional, the higher count of tiers topped wins: each stack whose top stone is yours counts its height. The first player adds 1, since the second player has the last move. In Capo, and on the small board in Custom, the count comes after 31 turns for the first player and 30 for the second, and the first player adds 1. A tie goes to the side holding more stones (on the board and in the pouch). In Capo and Custom, after the first move the second player may swap sides and play the stones that moved (Traditional has no swap). ${QUIET / 2} turns each without a strike or a topple, or 200 turns each, is a draw.`,
-    "Reading the board: on the lit table each stone carries one, two or three notches for its tier, and only the top stone shows its kind; on the flat board the top stone shows its mark and pips count the height. The tower chip in the board's corner and the tower strip in the move panel list the stack you last touched, top first.",
+    "Strike: take a rival top stone no more than one tier above your stone. It goes to your hand as yours. A stepping stone takes its place; a Slinger stays put.",
+    "Strike within (Traditional only): the top stone of a tower may strike the rival stone just beneath it instead of moving. It goes to your hand and the tower is one lower.",
+    "Topple (Capo and Custom, never in Traditional): a stone beside a rival tower no taller than its own tier knocks that tower's top stone to the cell straight behind it.",
+    "Drop: instead of moving, put a stone from your hand on an empty cell beside one of your own towers, never beside the rival Commander.",
+    "You may never leave your own Commander open to a strike. A player with no legal move loses: trap the rival Commander to win.",
+    `After 40 turns each in Traditional, the higher count of tiers topped wins: each tower whose top stone is yours counts its height. The first player adds 1, since the second player has the last move. In Capo, and on the small board in Custom, the count comes after 31 turns for the first player and 30 for the second, and the first player adds 1. A tie goes to the side holding more stones (on the board and in the hand). In Capo and Custom, after the first move the second player may swap sides and play the stones that moved (Traditional has no swap). ${QUIET / 2} turns each without a strike or a topple, or 200 turns each, is a draw.`,
+    "Reading the board: on the lit table each stone carries one, two or three notches for its tier, and only the top stone shows its kind; on the flat board the top stone shows its mark and pips count the height. The tower chip in the board's corner and the tower strip in the move panel list the tower you last touched, top first.",
     "Help: Hint (or the H key) shows the normal bot's choice and why. At the end, Review the game marks your three costliest moves and any missed trap. Puzzles are in the menu.",
     "Keys: Tab and arrows choose, Enter acts, Escape lets go, H asks for a hint, U takes back.",
     "This is an early version.",

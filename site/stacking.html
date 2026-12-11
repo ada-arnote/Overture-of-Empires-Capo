@@ -15,7 +15,7 @@
 #stage svg.flat { position: absolute; display: block; touch-action: manipulation; user-select: none }
 #stage svg.flat .cell { cursor: pointer }
 #stage svg.flat text { pointer-events: none; font: 700 11px var(--sans) }
-/* the tower strip: the stack you last touched, stone by stone, top first; then every tower on the board; then the pouches */
+/* the tower strip: the tower you last touched, stone by stone, top first; then every tower on the board; then the hands */
 #tower { margin: 0 0 var(--sp-2); padding: 8px 10px; border-radius: var(--r-1); background: var(--accent-wash, rgba(205, 216, 229, .08)); border-left: 3px solid var(--accent); font-size: var(--fs-2) }
 #tower .cap { margin: 0 0 4px } #tower[hidden] { display: none }
 #tower ol, #tower ul { list-style: none; padding: 0; margin: 0 }
@@ -27,7 +27,7 @@
 #tower details { margin-top: 6px } #tower summary { cursor: pointer; color: var(--text-2); min-height: 28px; line-height: 28px }
 #tower ul button { display: block; width: 100%; min-height: 34px; margin-top: 3px; padding: 3px 8px; text-align: left; font: inherit; font-size: var(--fs-1) }
 #tower .pouch { margin-top: 6px; color: var(--text-2); font-size: var(--fs-1) }
-/* the tower chip: the stack last touched, side on, in the corner of the board (site/stackboard.js) */
+/* the tower chip: the tower last touched, side on, in the corner of the board (site/stackboard.js) */
 #stage .chip { position: absolute; z-index: 1; padding: 6px 6px 2px; border-radius: var(--r-2); background: rgba(13, 22, 35, .82); color: #e8eef5; box-shadow: var(--lift-1); pointer-events: none }
 #stage .chip[hidden] { display: none } #stage .chip svg { position: static; display: block; width: 96px; height: auto }
 #told { margin: 0 0 var(--sp-2); color: var(--text-2); font-size: var(--fs-2) } #told:empty { display: none }
@@ -54,7 +54,7 @@
 
 <section id="act" class="panel" hidden aria-label="Your move">
   <p id="status" role="status"></p>
-  <div id="tower" aria-label="The stack you last touched"></div>
+  <div id="tower" aria-label="The tower you last touched"></div>
   <div id="choice">
     <div class="pick strip" id="sources" role="radiogroup" aria-label="Which stone"></div>
     <div class="pick strip" id="wheres" role="radiogroup" aria-label="What it does"></div>
@@ -69,7 +69,7 @@
 <section id="title" class="title" aria-labelledby="title-h">
   <p class="eyebrow">Overture of Empires: Capo</p>
   <h1 id="title-h">The stacking<br>game <span class="early">Early</span></h1>
-  <p class="tag">Stack stones up to three high. Only the top stone acts, and taller stacks strike further. Trap the rival Lodestone to win.</p>
+  <p class="tag">Stack stones into towers up to three high. Only the top stone acts, and taller towers strike further. Trap the rival Commander to win.</p>
   <div class="panel card">
     <div class="go"><button id="resume" type="button" class="quiet" hidden>Continue</button><button id="quick" type="button" class="main">Play</button></div>
     <p id="preset" class="about"></p>

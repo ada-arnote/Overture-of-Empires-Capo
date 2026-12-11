@@ -3,11 +3,14 @@
 // roads toward the next good corner, raise cities where grain and ore come in, buy development cards when the hand has
 // nothing better to make, play a knight when the robber sits on them or the largest army is in reach, and play the other
 // cards when they finish a build. They trade with the bank at their best rate and offer one for one, or two for one, to a
-// player who will take it, never to a player two points from winning. The robber goes where it hurts the leader most.
-import { DESERT, LIMITS, NONE, PRICE, WAYS, cornerMoves, cornerRate, longestOf, piecesLeft, roomAt, settleSpots, shapeFor, shownPoints } from "./corner.js";
+// player who will take it, never to a player two points from winning; an offer of any goods they weigh by how much nearer it
+// brings their next build. In the building step between turns (five and six seats) they build what they can. The robber goes
+// where it hurts the leader most.
+import { DESERT, LIMITS, NONE, PRICE, WAYS, cornerMoves, cornerRate, dealKey, longestOf, piecesLeft, roomAt, settleSpots, shapeFor, shownPoints } from "./corner.js";
 
 const total = (h) => h.reduce((n, v) => n + v, 0);
 const lack = (h, cost) => cost.reduce((n, c, k) => n + Math.max(0, c - h[k]), 0);
+const one = (g, n) => [0, 1, 2, 3, 4].map((k) => (k === g ? n : 0));
 const best = (list, f) => (list.length ? list.reduce((a, b) => (f(b) > f(a) ? b : a)) : undefined);
 
 /** What a seat gathers in 36 rolls, good by good. */
@@ -85,15 +88,27 @@ function roadPick(p, s, list) {
   for (const [c, d] of dist) if (d > 0 && roomAt(p, c)) { const e = first.get(c), v = cornerWorth(p, s, c, have) - 4 * d; if (!toward.has(e) || toward.get(e) < v) toward.set(e, v); }
   return best(list, (m) => { const q = { ...p, road: p.road.map((o, e) => (e === m.at ? s : o)) }; return (longestOf(q, s) - now) * 3 + (toward.get(m.at) ?? -20); });
 }
-/** Would a seat give `out` of good `a` for `inn` of good `b` from `other`? When it brings its next build nearer and beats the bank. */
-export function wants(p, s, a, out, b, inn, other, cost = target(p, s).cost) {
+/** Would a seat give the goods `out` for the goods `inn` from `other` (both counted good by good)? When it brings its next build
+ *  nearer for less than the bank would ask, or keeps it as near and grows the hand without passing the limit. */
+export function wants(p, s, out, inn, other, cost = target(p, s).cost) {
   const h = p.hands[s];
-  if (h[a] < out || (other !== NONE && shownPoints(p, other) >= p.rule.goal - 2)) return false;
-  const was = lack(h, cost), now = lack(h.map((v, g) => v - (g === a ? out : 0) + (g === b ? inn : 0)), cost);
-  return now < was ? out < cornerRate(p, s, a) : now === was && inn > out && total(h) - out + inn <= p.rule.hand;
+  if (out.some((v, g) => h[g] < v) || (other !== NONE && shownPoints(p, other) >= p.rule.goal - 2)) return false;
+  const was = lack(h, cost), now = lack(h.map((v, g) => v - out[g] + inn[g]), cost), o = total(out), i = total(inn);
+  if (now < was) return o < (was - now) * Math.min(...out.flatMap((v, g) => (v ? [cornerRate(p, s, g)] : [])));
+  return now === was && i > o && total(h) - o + i <= p.rule.hand;
 }
-/** The plain rule the easy bot answers by: it gives what it has more of for what it has less of, and keeps one. */
-const plain = (p, s, give, get, n, k) => { const h = p.hands[s]; return h[get] >= k + 1 && h[give] <= h[get] - k && k <= n; };
+/** The plain rule the easy bot answers by: it gives no more than it gets, keeps one of each good it gives, and gives only goods
+ *  it holds more of than each good it gets. */
+const plain = (p, s, out, inn) => {
+  const h = p.hands[s];
+  return total(out) <= total(inn) && out.every((v, g) => !v || (h[g] >= v + 1 && inn.every((w, k) => !w || h[g] - v >= h[k])));
+};
+/** The next step to make a draft (the seat's own, or its counter) say `give` for `get`: take away first, then add; null when it does. */
+function stepTo(d, give, get) {
+  for (const side of ["give", "get"]) { const want = side === "give" ? give : get; for (let good = 0; good < 5; good++) if (d[side][good] > want[good]) return { do: "less", side, good }; }
+  for (const side of ["give", "get"]) { const want = side === "give" ? give : get; for (let good = 0; good < 5; good++) if (d[side][good] < want[good]) return { do: "put", side, good }; }
+  return null;
+}
 /** Where the robber hurts most: rivals' dice on the hex, more for the leader, never one of your own; then the card it takes. */
 function robberPick(p, s, all) {
   const sh = shapeFor(p), hurt = (at) => {
@@ -142,6 +157,7 @@ function plan(p, dice, tier) {
     if (roads && (move.do === "road" || piecesLeft(p, s).road >= 2) && !settleSpots(p, s).length) return roads;
   }
   if (go) return go;
+  if (p.phase === "build") { const town = all.find((m) => m.do === "city"), settle = all.filter((m) => m.do === "settlement"); return town || (settle.length ? best(settle, (m) => cornerWorth(p, s, m.at)) : { do: "end" }); }
   // the longest road, when a road or two takes it
   const roads = all.filter((m) => m.do === "road");
   if (roads.length && tier !== "easy") {
@@ -151,12 +167,14 @@ function plan(p, dice, tier) {
   // trade toward the target: an offer to a player who will take it, else the bank at your best rate
   const short = [0, 1, 2, 3, 4].filter((g) => h[g] < cost[g]), spare = [0, 1, 2, 3, 4].filter((g) => h[g] > cost[g]).sort((a, b) => h[b] - h[a]);
   const aims = new Map(), costOf = (o) => { if (!aims.has(o)) aims.set(o, target(p, o).cost); return aims.get(o); };
-  const takes = (m) => shownPoints(p, m.to) < p.rule.goal - 2 && (tier === "normal" ? wants(p, m.to, m.get, m.k, m.give, m.n, s, costOf(m.to)) : plain(p, m.to, m.give, m.get, m.n, m.k));
+  const takes = (o, give, get) => shownPoints(p, o) < p.rule.goal - 2 && !p.tried.includes(dealKey(o, give, get)) && (tier === "normal" ? wants(p, o, get, give, s, costOf(o)) : plain(p, o, get, give));
   if (lack(h, cost) <= 2 + (tier === "normal" ? 1 : 0) || total(h) > p.rule.hand) for (const g of short) {
     for (const x of spare) {
-      for (const n of tier === "normal" && h[x] - 2 >= cost[x] && cornerRate(p, s, x) > 2 ? [1, 2] : [1]) {
-        const offer = all.find((m) => m.do === "offer" && m.give === x && m.get === g && m.n === n && m.k === 1 && takes(m));
-        if (offer) return offer;
+      if (p.offers > 0) for (const n of tier === "normal" && h[x] - 2 >= cost[x] && cornerRate(p, s, x) > 2 ? [1, 2] : [1]) {
+        const give = one(x, n), get = one(g, 1), to = [...Array(p.seats).keys()].find((o) => o !== s && takes(o, give, get));
+        if (to === undefined) continue;
+        const step = stepTo(p.draft || { give: one(0, 0), get: one(0, 0) }, give, get) || { do: "offer", to };
+        if (has(step)) return step;
       }
       const swap = has({ do: "swap", give: x, get: g });
       if (swap && h[x] - cornerRate(p, s, x) >= cost[x]) return swap;
@@ -182,17 +200,21 @@ function plan(p, dice, tier) {
 }
 
 export function* cornerThinking(p, dice, tier = "normal") {
-  if (p.phase === "answer") {
-    const a = p.ask, s = p.seat, say = (yes) => ({ do: yes ? "accept" : "refuse" });
-    if (a.countered) return say(tier === "normal" ? wants(p, s, a.give, a.n, a.get, a.k, a.to) : plain(p, s, a.get, a.give, a.k, a.n));
-    if (tier !== "normal") return say(plain(p, s, a.give, a.get, a.n, a.k));
+  if (p.phase === "answer") { // the offer's goods are counted from the side of the one who made it: give is theirs, get is ours
+    const a = p.ask, s = p.seat, say = (yes) => ({ do: yes ? "accept" : "refuse" }), h = p.hands[s];
+    if (a.countered) return say(tier === "normal" ? wants(p, s, a.give, a.get, a.to) : plain(p, s, a.give, a.get));
+    if (tier !== "normal") return say(plain(p, s, a.get, a.give));
     const cost = target(p, s).cost;
-    if (wants(p, s, a.get, a.k, a.give, a.n, a.from, cost)) return say(true);
-    if (p.hands[s][a.give] >= cost[a.give]) return say(false);
+    if (wants(p, s, a.get, a.give, a.from, cost)) return say(true);
+    if (a.give.every((v, g) => !v || h[g] >= cost[g])) return say(false); // nothing offered is wanted
+    // a counter: their goods, or those and one more of the good they give most, for one of ours
     const pts = Array.from({ length: p.seats }, (_, o) => shownPoints(p, o)), leads = pts[a.from] >= 5 && pts.every((v, o) => o === a.from || v < pts[a.from]);
-    for (const [n, k] of leads ? [[2, 1], [1, 1]] : [[1, 1], [2, 1]]) {
-      const c = cornerMoves(p).find((m) => m.do === "counter" && m.n === n && m.k === k && wants(p, s, m.get, k, a.give, n, a.from, cost));
-      if (c) return c;
+    const top = a.give.indexOf(Math.max(...a.give)), more = a.give.map((v, g) => v + (g === top && p.hands[a.from][g] > v ? 1 : 0)), all = cornerMoves(p);
+    for (const inn of leads ? [more, a.give] : [a.give, more]) for (let g = 0; g < 5; g++) {
+      const out = one(g, 1);
+      if (inn[g] || !h[g] || (inn === a.give && g === a.get.findIndex((v) => v > 0) && total(a.get) === 1) || !wants(p, s, out, inn, a.from, cost)) continue;
+      const step = stepTo(a.draft, out, inn) || { do: "counter" };
+      if (all.some((m) => Object.keys(step).every((k) => m[k] === step[k]) && Object.keys(m).length === Object.keys(step).length)) return step;
     }
     return say(false);
   }
