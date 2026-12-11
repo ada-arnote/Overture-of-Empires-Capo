@@ -50,7 +50,7 @@
 // The crown and the bandit (crown): 5 more tiles. Whoever lays the tile that finishes the first town takes the crown, and
 // keeps it until someone finishes a town of more tiles (a tie does not take it); the bandit goes the same way by lanes.
 // At the end the crown scores 1 for every finished town in the countryside, the bandit 1 for every finished lane.
-import { KINDS, LENGTHS, MIXES, RIVER, RIVER2_KINDS, RIVER_KINDS, FOUNT, ROTS, COUNT_KINDS, edgeOf, evenOrder, featAt, withGardens, withReeves, withCrown, withOrchards, withTaverns, withTowers, withTraders, withWyrm, withFairs, withSieges, SPANS, BASE } from "./tiles.js";
+import { KINDS, LENGTHS, MIXES, RIVER, RIVER2_KINDS, RIVER_KINDS, FOUNT, ROTS, COUNT_KINDS, edgeOf, evenOrder, featAt, withGardens, withReeves, withCrown, withOrchards, withTaverns, withTowers, withTraders, withWyrm, withFairs, withSieges, withHermits, SPANS, BASE } from "./tiles.js";
 
 export const NONE = -1;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -81,13 +81,14 @@ export const SWITCHES = {
   count: { values: [false, true], normal: false }, // the walled city in place of the start tile, its four quarters and the provost (version 5)
   fair: { values: [false, true], normal: false }, // causeways, manors and fairs: 12 tiles, causeways and manors for each seat (version 5)
   siege: { values: [false, true], normal: false }, // besieged towns: 4 tiles; a town under siege scores less, and twice in fields (version 5)
+  hermit: { values: [false, true], normal: false }, // hermitages: 5 tiles; a steward on one challenges one on a chapel beside it (version 5)
 };
 /** The add-ons, all off unless chosen: in Traditional only those it leaves open. */
-const ADDONS = ["river", "abbey", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown", "count", "fair", "siege"];
+const ADDONS = ["river", "abbey", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown", "count", "fair", "siege", "hermit"];
 /** Is there a keeper for each seat: with the gardens or with our orchards. */
 export const keeps = (rule) => !!(rule.abbey || rule.gardens);
 /** The switches a rule set leaves to the players: the expansions, in Traditional. */
-const OPEN = { classic: ["river", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown", "count", "fair", "siege"], ours: [] };
+const OPEN = { classic: ["river", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown", "count", "fair", "siege", "hermit"], ours: [] };
 /** Is there an elder for each seat: one piece that counts as two stewards in a feature. */
 export const elders = (rule) => !!rule.taverns;
 /** Is there a mason and a hog for each seat, and goods to take. */
@@ -151,7 +152,17 @@ export function fits(laid, x, y, k, r) {
     const [, , ok, or] = laid[o];
     if (edgeOf(k, r, e) !== edgeOf(ok, or, (e + 2) % 4)) return false;
   }
-  return touch;
+  return touch && pious(laid, x, y, k);
+}
+/** Each kind's holy ground: 0 none, 1 a chapel or fountain square, 2 a hermitage. */
+const HOLY = KINDS.map((K) => (K.feats.some((F) => F.kind === "well") ? (K.hermit ? 2 : 1) : 0));
+/** Hermitages: no hermitage may stand beside two chapels, nor a chapel beside two hermitages (true with none laid). */
+function pious(laid, x, y, k) {
+  const h = HOLY[k];
+  if (!h) return true;
+  const g = gridOf(laid), near = (cx, cy, want) => RING.filter(([dx, dy]) => { const o = g.get(key(cx + dx, cy + dy)); return o !== undefined && HOLY[laid[o][2]] === want; }).map(([dx, dy]) => [cx + dx, cy + dy]);
+  const foes = near(x, y, 3 - h);
+  return foes.length <= 1 && foes.every(([fx, fy]) => near(fx, fy, h).length === 0);
 }
 /** The empty cells beside the countryside, top to bottom, left to right. */
 export function spots(laid) {
@@ -352,7 +363,7 @@ export function corners(p, x, y, k, r) {
   return out;
 }
 /** The holes a fountain square may fill: empty cells with a tile on all four sides. */
-export const holes = (laid) => spots(laid).filter(([x, y]) => [0, 1, 2, 3].every((e) => gridOf(laid).has(key(x + DX[e], y + DY[e]))));
+export const holes = (laid) => spots(laid).filter(([x, y]) => [0, 1, 2, 3].every((e) => gridOf(laid).has(key(x + DX[e], y + DY[e]))) && pious(laid, x, y, FOUNT));
 /** May this seat lay its fountain square now: it has it, the river is laid, and there is a hole. */
 const fountOk = (p) => !!p.fount && p.fount[p.seat] && !(p.river > 0) && holes(p.laid).length > 0;
 /** On one tile, the features joined to feature g for a cart: a lane's gate town, the chapel a lane ends at, the other
@@ -514,7 +525,7 @@ function close(p, t, events) {
     const o = tileAt(p, x + dx, y + dy);
     if (o >= 0) KINDS[p.laid[o][2]].feats.forEach((F, w) => { if (F.kind === "well" || F.kind === "orchard") roots.push(R.find(o * 16 + w)); });
   }
-  const scored = [];
+  const scored = [], beaten = p.rule.hermit ? duels(p, R, roots) : [];
   for (const root of roots) {
     const i = R.info.get(root);
     if (R.forts.has(root)) continue; // a manor scores nothing itself
@@ -534,8 +545,31 @@ function close(p, t, events) {
       award(p, R, root, worth(R, i, "done"), events, "now");
     }
   }
+  for (const [root, cell] of beaten) { // hermitages: the challenged steward still out goes home with nothing
+    const seats = p.men.filter(([mt, mf]) => R.find(mt * 16 + mf) === root).map((m) => m[2]);
+    if (!seats.length) continue;
+    award(p, R, root, 0, events, "now");
+    events.push({ kind: "duel", seats: [...new Set(seats)], cells: [cell] });
+  }
   if (p.manors?.some((m) => !m.done)) lords(p, scored, events);
   return moved;
+}
+/** Hermitages: each chapel or hermitage with a steward finished now beats the one of the other sort beside it that has
+ *  a steward and is not finished: [its root, its cell] for each one beaten. Both finished at once: no one is beaten. */
+function duels(p, R, roots) {
+  const out = [];
+  for (const root of new Set(roots)) {
+    const i = R.info.get(root);
+    if (i.kind !== "well" || i.open !== 0 || !R.men.has(root)) continue;
+    const t = i.cells[0], [x, y, k] = p.laid[t], h = HOLY[k];
+    for (const [dx, dy] of RING) {
+      const o = tileAt(p, x + dx, y + dy);
+      if (o < 0 || HOLY[p.laid[o][2]] !== 3 - h) continue;
+      const w = KINDS[p.laid[o][2]].feats.findIndex((F) => F.kind === "well"), r = R.find(o * 16 + w), j = R.info.get(r);
+      if (j.open !== 0 && R.men.has(r) && !out.some(([b]) => b === r)) out.push([r, [x + dx, y + dy]]);
+    }
+  }
+  return out;
 }
 /** The six cells round a manor: its two tiles and the two beside each along its length. */
 function zone(p, m) {
@@ -660,9 +694,9 @@ export const tile = {
     // the gardens first, as the box has them; our orchards then turn what plain tiles are left
     // the taverns and great halls go in the box first, then the gardens, then our orchards
     // and the traders' tiles with them
-    const boxed = [rule.taverns && withTaverns, rule.traders && withTraders, rule.wyrm && withWyrm, rule.tower && withTowers, rule.reeve && withReeves, rule.crown && withCrown, rule.fair && withFairs, rule.siege && withSieges].reduce((c, f) => (f ? f(c) : c), M.counts);
+    const boxed = [rule.taverns && withTaverns, rule.traders && withTraders, rule.wyrm && withWyrm, rule.tower && withTowers, rule.reeve && withReeves, rule.crown && withCrown, rule.fair && withFairs, rule.siege && withSieges, rule.hermit && withHermits].reduce((c, f) => (f ? f(c) : c), M.counts);
     const counts = planted ? [withGardens, withOrchards].reduce((c, f, i) => ([rule.gardens, rule.abbey][i] ? f(c) : c), boxed) : boxed;
-    const order = planted || rule.taverns || rule.traders || rule.wyrm || rule.tower || rule.reeve || rule.crown || rule.fair || rule.siege ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
+    const order = planted || rule.taverns || rule.traders || rule.wyrm || rule.tower || rule.reeve || rule.crown || rule.fair || rule.siege || rule.hermit ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
     // the river: its source is the start tile (the usual start goes in the bag), its pond comes last, the rest first. The
     // second river: its fork first, its pond under the smoking hill last; with both, one spring and the first river's pond go back in the box
     const tiles = (list) => list.flatMap(([k, n]) => Array(n).fill(k)), wet = rule.river || rule.river2;

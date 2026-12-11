@@ -161,6 +161,9 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
   }
   if (K.fount) { g.fillStyle = P.stone; g.fillRect(0.22, 0.22, 0.56, 0.56); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.22, 0.22, 0.56, 0.56); g.beginPath(); g.arc(0.5, 0.5, 0.2, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.stroke(); } // the fountain square: paving round a basin, the chapel in it
   if (well) { g.beginPath(); g.arc(0.5, 0.5, 0.12, 0, 7); g.fillStyle = P.stone; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.arc(0.5, 0.5, 0.065, 0, 7); g.fillStyle = P.well; g.fill(); }
+  if (K.hermit) { // a hermitage: a pointed stone hood over its well
+    g.beginPath(); g.moveTo(0.39, 0.42); g.lineTo(0.5, 0.27); g.lineTo(0.61, 0.42); g.closePath(); g.fillStyle = P.stone; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke();
+  }
   if (K.hill) { g.beginPath(); g.moveTo(0.62, 0.3); g.lineTo(0.76, 0.08); g.lineTo(0.92, 0.3); g.closePath(); g.fillStyle = P.wall; g.fill(); g.fillStyle = P.stone; g.beginPath(); g.arc(0.76, 0.05, 0.035, 0, 7); g.fill(); } // a smoking hill by the pond
   if (K.ring) { g.beginPath(); g.arc(0.8, 0.8, 0.075, 0, 7); g.strokeStyle = P.stone; g.lineWidth = 2.5 * w; g.stroke(); g.beginPath(); g.arc(0.8, 0.8, 0.045, 0, 7); g.fillStyle = "rgba(160, 130, 225, .8)"; g.fill(); } // a stone ring, glowing
   if (K.tower) { const [fx, fy] = towerAt(K); g.fillStyle = P.stone; g.strokeStyle = P.wall; g.lineWidth = 1.5 * w; g.fillRect(fx - 0.08, fy - 0.08, 0.16, 0.16); g.strokeRect(fx - 0.08, fy - 0.08, 0.16, 0.16); } // a tower footing: a square of stone

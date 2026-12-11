@@ -864,3 +864,31 @@ test("besieged towns (version 5): 4 tiles, a town under siege scores 1 a tile fi
   }
   assert.ok(seen.flee > 0 && seen.stay > 0, JSON.stringify(seen));
 });
+test("hermitages (version 5): 5 tiles, never one beside two chapels nor a chapel beside two, and a steward on one finished first sends the other home with nothing", async () => {
+  const { HERMIT_KINDS, SPANS } = await import("../src/games/tile/tiles.js");
+  assert.deepEqual(HERMIT_KINDS.map(([k, n]) => [KINDS[k].hermit, n]), [[1, 1], [1, 1], [1, 1], [1, 1], [1, 1]]);
+  assert.ok(HERMIT_KINDS.some(([k]) => SPANS[k].some((v) => v >= 0 && KINDS[v].hermit)));
+  const C = K("Chapel in a field"), H = K("Hermitage in a field"), laid = [[0, 0, C, 0], [1, 0, H, 0]];
+  assert.equal(fits(laid, 2, 0, C, 0), false); // the hermitage would have two chapels beside it
+  assert.equal(fits(laid, -1, 0, H, 0), false); // the chapel would have two hermitages beside it
+  assert.equal(fits(laid, 1, 1, C, 0), false);
+  assert.equal(fits(laid, 2, 0, H, 0), true); // two hermitages side by side are fine
+  assert.equal(fits([[0, 0, C, 0]], 1, 0, C, 0), true);
+  const a = createMatch(tile, { seed: "hm", options: { style: "classic", seats: 3, hermit: true } }).position, b = createMatch(tile, { seed: "hm", options: { style: "classic", seats: 3 } }).position;
+  assert.equal(a.bag.length + a.row.length, b.bag.length + b.row.length + 5);
+  const seen = { duel: 0 };
+  for (let g = 0; g < 8; g++) {
+    let p = createMatch(tile, { seed: "hm" + g, options: { style: "classic", seats: 2 + (g % 4), hermit: true, length: "full", ...(g === 3 ? { siege: true, reeve: true } : {}) } }).position, n = 0;
+    while (!p.over && n++ < 4000) {
+      const all = tile.moves(p), holy = (x) => x.put >= 0 && KINDS[p.row[x.pick]]?.feats[x.put]?.kind === "well", near = (x) => p.laid.some(([lx, ly, o]) => Math.max(Math.abs(lx - x.at[0]), Math.abs(ly - x.at[1])) === 1 && KINDS[o].feats.some((F) => F.kind === "well") && !KINDS[o].hermit !== !KINDS[p.row[x.pick]].hermit);
+      const fill = (x) => p.men.some(([t, f]) => KINDS[p.laid[t][2]].feats[f].kind === "well" && Math.max(Math.abs(p.laid[t][0] - x.at[0]), Math.abs(p.laid[t][1] - x.at[1])) === 1);
+      const m = all.find((x) => holy(x) && near(x)) ?? all.find((x) => x.put < 0 && fill(x)) ?? all.find(holy) ?? all[(n * 7 + g) % all.length]; // stewards to chapels and hermitages beside others, then tiles round them
+      const r = lay(p, m);
+      for (const e of r.events) if (seen[e.kind] !== undefined) seen[e.kind]++;
+      p = r.position;
+      if (!p.over) for (let s = 0; s < p.seats; s++) assert.equal(p.home[s] + p.men.filter(([, , o, k, e, aide, role]) => o === s && !k && !e && !aide && !role).length, p.rule.stewards);
+    }
+    assert.ok(p.over, `game ${g} ended`);
+  }
+  assert.ok(seen.duel > 0, JSON.stringify(seen));
+});
