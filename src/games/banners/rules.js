@@ -21,8 +21,8 @@ export const SWITCHES = {
   cards: { values: ["rising", "flat", "none", "standard"], normal: "rising" }, // standard: 4, 6, 8, 10, 12, 15, then 5 more each set, and 2 placed on one province of the set you hold
   armies: { values: ["share", "box"], normal: "share" }, // share: one on each dealt province and as many again (at least 6); box: 40, 35, 30, 25 or 20 in all at 2 to 6 seats (BOX)
   advance: { values: ["one", "dice"], normal: "one" }, // one: a taken province gets 1, then more by choice; dice: at least as many as the dice of the last throw
-  third: { values: ["none", "army", "placed"], normal: "none" }, // placed: the official two-player setup, the still army starting with 1 a province and each player then placing 1 of its armies after their own 2
-  capital: { values: ["ours", "standard"], normal: "ours" }, // with the capitals expansion; standard: chosen by each player, hold every one to win, no other effect // army: at two seats, dealt, a third army that never moves holds a third of the land, with as many armies as a seat
+  third: { values: ["none", "army", "placed"], normal: "none" }, // army: at two seats, dealt, a third army that never moves holds a third of the land, with as many armies as a seat; placed: the official two-player setup, the still army starting with 1 a province and each player then placing 1 of its armies after their own 2
+  capital: { values: ["ours", "standard"], normal: "ours" }, // with the capitals expansion; standard: chosen by each player, hold every one to win, no other effect; refused at two seats (ruling 201)
   setup: { values: ["five", "one"], normal: "five" }, // five: claims go back and forth, armies go down five at a time; one: claims and armies go round the table in order, one at a time
   first: { values: ["seat", "drawn"], normal: "seat" }, // drawn: who goes first is drawn by lot, and play goes round from them
   missions: { values: ["ours", "standard"], normal: "ours" }, // with the secret goals expansion; standard: the genre's deck of missions (MISSIONS), won the moment it is done
@@ -54,6 +54,8 @@ export const TRAIL = 2;
 // Its first turn is now open at two seats too: lean, made for two bare seats, gave the second seat 66% beside the third army. Capo is unchanged. Custom gains the cards value "standard" and the armies, advance and third switches.
 /** All the armies a seat starts with under `armies: "box"`, by seats; the dealt provinces' one each among them. */
 export const BOX = [0, 0, 40, 35, 30, 25, 20];
+/** Ruling 201: the genre's capitals are refused at two seats ("no") and warned of at three ("warn"); Capo's go everywhere. */
+export const capitalsAt = (seats, capital) => (capital !== "standard" ? "yes" : seats === 2 ? "no" : seats === 3 ? "warn" : "yes");
 // From version 15, Traditional's add-ons follow the genre one to one (ruling 200). Two players: the still army starts with 1 on each
 // of its provinces, and each player places 1 of its armies, where they like on its land, after each 2 of their own. Capitals: each
 // player chooses one of their own, unseen until all have chosen; hold every capital, your own among them, to win; a lost capital
@@ -372,7 +374,7 @@ export const banners = {
     if (rule.cards !== "none") p.deck = dice.shuffle([...all, b.n, b.n + 1]);
     if (o.forts) p.forts = all.map(() => 0);
     if (o.leaders) p.leaders = Array(o.seats).fill(NONE);
-    if (o.capitals) p.caps = Array(o.seats).fill(0);
+    if (o.capitals && capitalsAt(o.seats, rule.capital) !== "no") p.caps = Array(o.seats).fill(0);
     if (o.events) p.event = "calm";
     if (o.secrets && rule.missions === "standard" && b.lands.length >= 6) {
       const big = b.lands.map((_, k) => k).sort((x, y) => b.sizes[y] - b.sizes[x] || x - y), share = Math.round(b.n * MISSIONS.share);

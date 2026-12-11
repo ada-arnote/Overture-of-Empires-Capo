@@ -345,7 +345,7 @@ export function createTable(G) {
   };
   // gate hook: the page's target ("desktop" in the app, and on the website until WEB_TRIM is on), and the line a replay shows
   let target = firstTarget();
-  const offer = () => offerOf(target, G.game.id), exps = () => (G.expansions || []).filter((c) => offer().expansion(c.key));
+  const offer = () => offerOf(target, G.game.id), exps = () => (G.expansions || []).filter((c) => offer().expansion(c.key) && (!c.when || c.when(setup))); // when: an expansion offered only at some tables (seats, style)
   const may = (o, how) => judge(target, G.game.id, o, how);
   const gateLine = el("p", "", "gate-why");
   gateLine.id = "gate-why"; gateLine.tabIndex = -1; gateLine.setAttribute("role", "status"); // said once to a screen reader when it is written
@@ -1163,7 +1163,7 @@ export function createTable(G) {
       box.setAttribute("role", "group");
       box.setAttribute("aria-label", "Expansions");
       box.append(...exps().map((c) => {
-        const row = el("div", undefined, "exp"), b = el("button", c.label, "plain"), says = el("p", c.note, "about");
+        const row = el("div", undefined, "exp"), b = el("button", c.label, "plain"), says = el("p", c.note + (c.warn?.(setup) ? ` ${c.warn(setup)}` : ""), "about");
         b.type = "button"; says.id = `exp-${c.key}`;
         b.setAttribute("aria-pressed", String(!!setup.on[c.key])); b.setAttribute("aria-describedby", says.id);
         b.onclick = () => { setup.on[c.key] = !setup.on[c.key]; titleCard(); more.querySelector(`#exp-${c.key}`)?.previousSibling?.focus(); };

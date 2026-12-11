@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Concerto of Conquest on the table: place strength, attack with dice, move in, move once.
-import { BAG, BOX, EXPANSIONS, FORT, HAND, NONE, SAFETY, SWITCHES, banners, bonusOf, bordersOf, boardOf, capsHeld, capsToWin, cellsOf, gain, goalOf, landOf, muster, nameOf, odds, setWorth, setsOf, stands, suitOf, terms, toll, wholeOf } from "../src/games/banners/rules.js";
+import { BAG, BOX, EXPANSIONS, FORT, HAND, NONE, SAFETY, SWITCHES, banners, bonusOf, bordersOf, boardOf, capitalsAt, capsHeld, capsToWin, cellsOf, gain, goalOf, landOf, muster, nameOf, odds, setWorth, setsOf, stands, suitOf, terms, toll, wholeOf } from "../src/games/banners/rules.js";
 import { choose, thinking } from "../src/games/banners/bot.js";
 import { DICE } from "../src/games/banners/dice.js";
 // p81 (rulings 168 and 169): the Rolls sheet, counted again from the seed and moves, and the leader the bots cool toward
@@ -286,6 +286,7 @@ const LESSON = {
       say: "The bar shows each side's share of the provinces, and the bright mark is the goal: 80% of them. That is the lesson; play on." },
   ],
 };
+const capRule = (s) => (s.style === "ours" ? "ours" : s.style === "custom" ? (s.extra?.capital ?? SWITCHES.capital.normal) : "standard");
 const NICE = { forts: ["Forts", "Spend 4 of your reinforcements to build one. It throws one more die in defence."], leaders: ["Leaders", "Each player has one. It adds 1 to your best die where it stands, and comes back two rounds after it is lost."], capitals: ["Capitals", "Hold more than half of them at the start of your turn and you win. They add 1 to the defender's best die."], secrets: ["Secret goals", "Each player is dealt one. It counts at the start of your turn."], events: ["Seasons", "Each turn may bring a harvest or a storm that closes the crossings, for the side moving only. Unrest comes at the start of a round."] };
 
 /**
@@ -348,7 +349,8 @@ const T = createTable({
     { key: "luck", label: "Dice luck", normal: SWITCHES.luck.normal, values: [["fair", "Fair dice, every throw random"], ["bag", "An open bag: each face as often as the others"]] },
     { key: "neutral", label: "Empty land held by", normal: SWITCHES.neutral.normal, values: [[1, "1"], [2, "2"], [3, "3"]] },
   ],
-  expansions: EXPANSIONS.map((key) => ({ key, label: NICE[key][0], note: NICE[key][1] })),
+  // ruling 201: the genre's capitals (Traditional, or Custom's "standard") are not offered at two seats, and warned of at three
+  expansions: EXPANSIONS.map((key) => ({ key, label: NICE[key][0], note: NICE[key][1], ...(key === "capitals" ? { when: (s) => capitalsAt(s.seats, capRule(s)) !== "no", warn: (s) => (capitalsAt(s.seats, capRule(s)) === "warn" ? "Short, uneven games at 3 seats." : "") } : {}) })),
   stats: (p, s) => [...(p.points ? [["Points", p.points[s]]] : []), ["Army", p.str.reduce((n, v, i) => n + (p.owner[i] === s ? v : 0), 0)], p.caps ? ["Capitals", `${capsHeld(p, s)}/${capsToWin(p)}`] : ["Territory cards", p.hands[s].length]],
   line(e, p) {
     const who = NAMES[e.seat], at = (i) => nameOf(p, i);

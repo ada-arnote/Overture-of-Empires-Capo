@@ -640,3 +640,15 @@ test("Traditional 15: two players place the still army's armies, 1 after each 2 
   const lost = made([[A, 1, 3], [B, 1, 1], [far, 0, 40], [far2, 2, 3]], { seats: 3, style: "classic", capitals: true, caps: [A, B, far2] });
   assert.equal(banners.apply(lost, { do: "end" }).position.over, null, "a lost capital does not put you out");
 });
+test("ruling 201: the genre's capitals are refused at two seats and warned of at three; Capo's stay everywhere", async () => {
+  const { capitalsAt } = await import("../src/games/banners/rules.js");
+  assert.equal(capitalsAt(2, "standard"), "no"); assert.equal(capitalsAt(3, "standard"), "warn");
+  for (const n of [4, 5, 6]) assert.equal(capitalsAt(n, "standard"), "yes");
+  for (const n of [2, 3]) assert.equal(capitalsAt(n, "ours"), "yes");
+  const two = createMatch(banners, { seed: "c2", options: { seats: 2, style: "classic", capitals: true } });
+  assert.ok(!two.position.caps, "Traditional at two seats: capitals fall back to off");
+  while (two.position.phase === "setup" || two.position.phase === "block") two.play(banners.moves(two.position)[0]);
+  assert.equal(two.position.phase, "place", "no capital to choose");
+  assert.ok(createMatch(banners, { seed: "c3", options: { seats: 3, style: "classic", capitals: true } }).position.caps, "offered at three");
+  assert.ok(createMatch(banners, { seed: "c2o", options: { seats: 2, style: "ours", capitals: true } }).position.caps, "Capo's at two");
+});
