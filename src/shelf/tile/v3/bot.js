@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of tile rules version 3 from stage-0 (src/games/tile/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// Frozen copy of tile rules version 3 from c41d7c0 (src/games/tile/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
 // The bots for Hedge and Highway. Each lays every tile it may in every place and way and scores the outcome: points
 // now, what its stewards stand to gain from the features they lead, and what the best rival gains against it. The easy
 // bot (and the lesson's gentle one) adds a little chance and looks only at itself. The hard bot also counts the tiles

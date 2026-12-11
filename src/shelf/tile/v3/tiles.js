@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of tile rules version 3 from stage-0 (src/games/tile/tiles.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// Frozen copy of tile rules version 3 from c41d7c0 (src/games/tile/tiles.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
 // The tiles of Hedge and Highway (working name): our own kinds and our own mix, as plain data.
 // A tile's edges go clockwise from the top: 0 north, 1 east, 2 south, 3 west. Each edge has three ports, clockwise:
 // 3e, 3e + 1 (the middle) and 3e + 2. A town takes all three ports of an edge; a lane takes the middle, with meadow

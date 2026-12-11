@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of garden rules version 2 from stage-0 (src/games/garden/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// Frozen copy of garden rules version 2 from cb554f3 (src/games/garden/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
 // Bots for the garden game. Each move is tried on a copy and the bed is read in whole numbers; no clock, so a seed replays.
 // Easy reads one move with a lot of noise and never looks at the rival's reply. Normal reads one move, stops a ring the
 // rival could close straight after, and blocks one already called. Hard reads its best moves against the rival's best replies,

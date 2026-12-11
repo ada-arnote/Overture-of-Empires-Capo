@@ -16,9 +16,10 @@ import { FROZEN, shelfStale } from "../tools/manifest.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const page = (f) => readFileSync(path.join(root, "site", f), "utf8");
-// each game's newest shelf version, and the commit it was frozen from: v0.10.13, d5d1b62 for the versions ruling 165 replaced, 42e7ea0 for fable 9, 03fd0df for glass 7, or b44b069 for margins 3 and inch 13, or a3d7bcb for banners 11, or b8347d3 for stacking 4
-const WANT = { banners: "11", fable: "9", garden: "1", glass: "7", inch: "13", margins: "3", stacking: "4", tile: "1" };
-const FROM = (id) => ({ banners: "a3d7bcb", glass: "03fd0df", fable: "42e7ea0", margins: "b44b069", inch: "b44b069", stacking: "b8347d3" })[id] || "v0.10.13", esc = (x) => x.replace(/[.]/g, "\\$&");
+// each game's newest shelf version, and the commit its bot was frozen from, read from the shelf itself so a new version needs no edit here
+const KEPT = JSON.parse(readFileSync(path.join(root, FROZEN), "utf8"));
+const WANT = Object.fromEntries(Object.entries(OLD).map(([id, l]) => [id, l[0].version]));
+const FROM = (id) => KEPT[`${id}/v${WANT[id]}/bot.js`].from.split(":")[0], esc = (x) => x.replace(/[.]/g, "\\$&");
 // an old game for bots only: inch on turns (its real-time games have their bots inside the live engine, below)
 const optionsOf = (g) => (g.id === "inch" ? { style: "custom", live: false, seats: 3 } : { style: "classic", seats: g.options.seats.values[0] });
 
@@ -68,9 +69,9 @@ test("shelf bots: an old save of each shelf game, against bots, plays on to its 
   }
 });
 
-test("shelf bots: today's garden and tile bots cannot play an old position, which is why the old bots are kept", async () => {
+test("shelf bots: today's garden and tile bots cannot play their oldest version's positions, which is why the old bots are kept", async () => {
   for (const id of ["garden", "tile"]) {
-    const old = OLD[id][0], today = await import(`../src/games/${id}/bot.js`), m = createMatch(old, { seed: `today ${id}`, options: optionsOf(old) });
+    const old = OLD[id].at(-1), today = await import(`../src/games/${id}/bot.js`), m = createMatch(old, { seed: `today ${id}`, options: optionsOf(old) });
     let bad = 0;
     for (let i = 0; i < 120 && m.turn !== null; i++) {
       try { if (!m.isLegal(today.choose(m.position, chance(seedState(`t${i}`)), "normal"))) bad++; } catch { bad++; }

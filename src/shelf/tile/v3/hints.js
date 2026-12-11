@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of tile rules version 3 from stage-0 (src/games/tile/hints.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// Frozen copy of tile rules version 3 from c41d7c0 (src/games/tile/hints.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
 // Help for players that changes no rule: which features can no longer be finished by the tiles left (the trap warning),
 // and the meadows as a map (which tiles each meadow covers, what it is worth now, who leads it).
 // Whole numbers and plain counts; nothing here is random.
