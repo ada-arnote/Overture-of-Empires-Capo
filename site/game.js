@@ -94,7 +94,8 @@ import { MOST, branchRows, goBack, goBackCost, markTurn, pinBranch, pointsOf, re
 // the age on the band, the reckoning at the age's end, and the age's length and the fall switch (site/capogrow.js, site/court.js)
 // destiny hook (ruling 186, hero-mode.md H1): the setup switch, the save label and the arc on the Game sheet
 import { DESTINY, destinyLine, destinyTag, rankKey } from "../src/story/destiny.js";
-import { GENRES, GENRE_IDS, REACH, REACHES } from "../src/story/genres.js"; // Destiny, stage H2: the genre and the table reach, chosen with it
+// Destiny, stage H2: the genre and the table reach, chosen with it
+import { GENRES, GENRE_IDS, REACH, REACHES } from "../src/story/genres.js";
 import { AGE_CHOICES, FIELDS as GROWN, ageNow, ageOf, ageReckoning, buildOrder, fallOn, provinceGrowth, r14, rankChip, setAge, setFall, yearFrom, WORDS as GROW } from "./capogrow.js";
 import { countryPart, pactBox, relationPart } from "./court.js";
 // story rules 14, wired (p115): growth set up at Begin and on opening (state.js startGrowth, with the age and the fall from

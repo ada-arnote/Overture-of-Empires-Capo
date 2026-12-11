@@ -52,8 +52,7 @@ import { monthsIn as monthsCrossed } from "./war.js";
 import { FULL } from "./decklabels.js";
 // Destiny, stage H2: cards for the arc's acts and genres (destinycards.js), drawn only in a Destiny game (destiny.js)
 import { DESTINY_CARDS } from "./destinycards.js";
-import { cardCounters, destinyFacts, destinyLean } from "./destiny.js";
-import { castSlots } from "./destinycast.js";
+import { cardCounters, castSlots, destinyFacts, destinyLean } from "./destinycore.js";
 import { genreOf } from "./genres.js";
 
 export const EVENT = { chance: 50, rest: 36, kin: 12, lately: 40, kept: 60, floor: 1, most: 2 }; // chance: each month; rest, kin: months; lately: ids kept from other games; most: cards a turn earns

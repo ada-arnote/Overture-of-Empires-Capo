@@ -25,7 +25,8 @@ export { MIGHT, mightOf, monthKey, monthsIn, plusMonths } from "./war.js";
 import { clauseMove } from "./pacts.js";
 // story rules 12 (ruling 181): allies who answer a call, and one clock for the rivals
 import { answerCall, callAnswer, callable, comeWords, joined, mayCall, startOwner, whoWouldCome } from "./allies.js";
-import { battleArmour, battlePart } from "./destiny.js"; // Destiny, table reach (ruling 189.6)
+// Destiny, table reach (ruling 189.6)
+import { battleArmour, battlePart } from "./destinycore.js";
 
 export const VERBS = {
   WAR: "declare war on a country (target: its country code)",

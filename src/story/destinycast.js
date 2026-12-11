@@ -11,6 +11,7 @@
 import { hash32 } from "./line.js";
 import { nameFor } from "./names.js";
 import { factsFor, remember } from "./events.js";
+export { castSlots } from "./destinycore.js";
 
 export const ROLES = ["mentor", "rival", "traitor"];
 // the act that opens each role
@@ -79,18 +80,6 @@ export function keepCast(g, geo, to) {
   return out;
 }
 
-/** The cast for a card: its slots point at the named people, so {person} is the mentor and {person2} the traitor. */
-export function castSlots(g, c, x) {
-  const d = g.destiny, y = { ...x };
-  for (const [slot, role] of Object.entries(c.cast || {})) {
-    const who = d?.cast?.[role];
-    if (!who) return null;
-    if (role === "rival") y[slot] = who.code;
-    else if (g.council?.seats?.[who.seat]?.name === who.name) y[slot] = who.seat;
-    else return null;
-  }
-  return y;
-}
 
 /** The words for a prompt or the Game sheet: "mentor Ana Ruiz (treasury), rival Chile (Pablo Rojas), traitor ...". */
 export const castLine = (d, geo) => ROLES.filter((r) => d.cast[r]).map((r) => (r === "rival" ? `rival ${geo?.name?.(d.cast[r].code) || d.cast[r].code} (${d.cast[r].figure})` : `${r} ${d.cast[r].name}`)).join(", ") || "none yet";

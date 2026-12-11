@@ -23,16 +23,11 @@ import { nameFor } from "./names.js";
 import { remember } from "./events.js";
 import { REACH, genreOf, keepGenre, keepReach } from "./genres.js";
 import { ROLES, castLine, keepCast, openCast } from "./destinycast.js";
+import { ACTS, ACT_IDS, COUNTERS, DESTINY, actName } from "./destinycore.js";
+export { ACTS, COUNTERS, DESTINY, actName, battleArmour, battlePart, cardCounters, destinyFacts, destinyLean } from "./destinycore.js";
 
-export const DESTINY = { armour: 2, least: 6, most: 9, step: 2 };
 // the plain thresholds of the act windows; a genre's `shape` overrides them (genres.js)
 export const BASE = { least: 6, riseFeud: 2, rivalFeud: 4, rivalShame: 2, ordealShame: 4, ordealBlows: 2, lowResolve: 2, backResolve: 3, lowMax: 24 };
-export const ACTS = [
-  ["call", "The call"], ["rise", "The rise"], ["rival", "The rival"], ["ordeal", "The ordeal"], ["low", "The low point"], ["comeback", "The comeback"], ["legacy", "The legacy"],
-];
-export const COUNTERS = ["bond", "feud", "shame", "resolve"];
-const ACT_IDS = ACTS.map(([k]) => k);
-export const actName = (k) => ACTS.find(([id]) => id === k)?.[1] || k;
 // [age from, death in 100]: once a year, as lives.js draws for the council
 const ODDS = [[80, 20], [72, 10], [65, 4], [55, 2], [0, 1]];
 // acts a failure sends to the low point
@@ -246,61 +241,9 @@ export function settleDestiny(g, lines, to, geo) {
  * A card's own counter moves (events.js apply, fx.dest): {bond: 1, shame: 1}, each a step, 0 to 9, on the receipt.
  * Returns the words for the line. At most DESTINY.step a counter, as the turn's tests are.
  */
-export function cardCounters(g, dest) {
-  const d = g.destiny;
-  if (!d?.on || !dest) return [];
-  const said = [];
-  for (const k of COUNTERS) {
-    const n = Math.max(-DESTINY.step, Math.min(DESTINY.step, dest[k] || 0)), to = Math.max(0, Math.min(DESTINY.most, d.c[k] + n));
-    if (!n || to === d.c[k]) continue;
-    if (n > 0) d.got[k] += to - d.c[k];
-    said.push(`${k} ${to > d.c[k] ? "+" : "-"}${Math.abs(to - d.c[k])}`);
-    d.c[k] = to;
-  }
-  return said.length ? [`Destiny: ${said.join(", ")}`] : [];
-}
 
-/** The chance in 100 that a month's draw is a Destiny card (events.js drawCard): the genre's, for the act; half after a hard card; none once the arc has ended. */
-export function destinyLean(g, afterHard = false) {
-  const d = g.destiny;
-  if (!d?.on || d.ended) return 0;
-  const n = genreOf(d.genre).lean[ACT_IDS.indexOf(d.act)] || 0;
-  return afterHard ? Math.floor(n / 2) : n;
-}
 
-/** The facts a Destiny card's condition reads (events.js factsFor): none for a plain game. */
-export function destinyFacts(g) {
-  const d = g.destiny;
-  if (!d?.on) return {};
-  return { dact: d.act, dgenre: d.genre, dbond: d.c.bond, dfeud: d.c.feud, dshame: d.c.shame, dresolve: d.c.resolve, dlostMentor: !!d.lost.mentor, dlostRival: !!d.lost.rival, dended: !!d.ended, dheirs: d.heirs, dcharges: d.charges };
-}
 
-// ---- table reach (ruling 189.6): how far Destiny goes into a battle, chosen at setup ----
-const ACT_PRESS = { rival: -5, ordeal: -5, comeback: 5 };
-/**
- * "Full" reach: the act sets a condition on the player's attack (worldrules.js attackPlan), a part of the sum:
- * the rival's act and the ordeal are harder (-5), the comeback is easier (+5). Shown in the attack's parts on the
- * receipt, never hidden. Returns [label, n] or null.
- */
-export function battlePart(g, c) {
-  const d = g.destiny;
-  if (!d?.on || d.reach !== "full" || c !== g.player || g.mode === "citizen" || d.ended) return null;
-  const n = ACT_PRESS[d.act];
-  return n ? [`Destiny: ${actName(d.act).toLowerCase()}`, n] : null;
-}
-/**
- * "Light" or "full" reach: a thrown-back attack of the player's may spend an armour charge. The push is not thrown
- * back: it takes the province as a costly win (the army is spent for the turn), shame +1, and the line says so.
- * Returns the words for the receipt, or "" when nothing is spent.
- */
-export function battleArmour(g, c, beat) {
-  const d = g.destiny;
-  if (!d?.on || d.reach === "story" || c !== g.player || g.mode === "citizen" || beat.band !== "failed" || d.charges <= 0) return "";
-  d.charges -= 1;
-  d.c.shame = Math.min(DESTINY.most, d.c.shame + 1); d.got.shame += 1;
-  beat.band = "costly"; beat.armoured = 1;
-  return `; Destiny's armour is spent in the battle, so the push holds as a costly win (shame +1; ${d.charges} of ${d.armour} charge${d.armour === 1 ? "" : "s"} left)`;
-}
 
 /** The block from a save, checked: a game that had none gets none (Destiny is never switched on in a running game). */
 export function keepDestiny(v, date = "") {
