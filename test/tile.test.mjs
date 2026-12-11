@@ -892,3 +892,33 @@ test("hermitages (version 5): 5 tiles, never one beside two chapels nor a chapel
   }
   assert.ok(seen.duel > 0, JSON.stringify(seen));
 });
+test("shades (version 5): each seat's second steward, sent after the first to another free feature of the same tile, last of the turn, and home as a steward", () => {
+  const seen = { shade: 0, noshade: 0, back: 0 };
+  for (let g = 0; g < 6; g++) {
+    let p = createMatch(tile, { seed: "sh" + g, options: { style: "classic", seats: 2 + (g % 4), shade: true, length: "full", ...(g === 2 ? { wyrm: true, reeve: true } : g === 4 ? { siege: true, traders: true } : {}) } }).position, n = 0;
+    assert.deepEqual(p.shade, Array(p.seats).fill(true));
+    while (!p.over && n++ < 4000) {
+      const all = tile.moves(p);
+      let m;
+      if (p.wisp) {
+        const t = p.wisp.t, firsts = p.men.filter(([mt, , o, , , aide, role]) => mt === t && o === p.wisp.by && !aide && role !== 3);
+        for (const x of all) if (x.shade && x.shade[0] === t) assert.ok(!firsts.some(([, f]) => f === x.shade[1]), "never the first piece's feature");
+        assert.ok(all.some((x) => x.shade === null));
+        m = all.length > 1 && (n + g) % 3 ? all[1 + ((n * 5) % (all.length - 1))] : all[0];
+      } else m = all[(n * 7 + g) % all.length];
+      const was = p.shade ? [...p.shade] : null, r = lay(p, m);
+      for (const e of r.events) if (seen[e.kind] !== undefined) seen[e.kind]++;
+      p = r.position;
+      if (was && p.shade) for (let s = 0; s < p.seats; s++) if (!was[s] && p.shade[s]) seen.back++;
+      if (!p.over) for (let s = 0; s < p.seats; s++) {
+        assert.equal((p.shade[s] ? 1 : 0) + p.men.filter(([, , o, , , , role]) => o === s && role === 3).length, 1, "one shade a seat");
+        assert.equal(p.home[s] + p.men.filter(([, , o, k, e, aide, role]) => o === s && !k && !e && !aide && !role).length, p.rule.stewards);
+      }
+    }
+    assert.ok(p.over, `game ${g} ended`);
+  }
+  assert.ok(seen.shade > 0 && seen.noshade > 0 && seen.back > 0, JSON.stringify(seen));
+  // the shade counts as a steward: two of a seat's pieces in one town outweigh one of another's
+  const R = regions({ seats: 2, laid: [[0, 0, K("Chapel in a field"), 0]], men: [[0, feat("Chapel in a field", "well"), 0, 0, 0, 0, 3]] });
+  assert.deepEqual([...R.men.values()][0], [1, 0]);
+});

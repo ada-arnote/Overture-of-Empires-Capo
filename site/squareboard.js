@@ -215,6 +215,7 @@ function paintSteward(g, [x, y], rgb, lying, size, keeper = false, elder = false
     g.restore();
     return;
   }
+  if (role === 3) g.globalAlpha *= 0.5; // the shade: a see-through steward
   if (aide) { // the mason (a squared block of stone with a peak) or the hog (a round body, a snout, short legs), beside the steward it came with
     g.translate(size * 0.15, size * 0.1);
     g.beginPath();

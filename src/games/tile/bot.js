@@ -133,6 +133,13 @@ function fleeing(p, all) {
   const best = p.flee.list.reduce((a, n) => (a < 0 || open(n) > open(a) ? n : a), -1);
   return open(best) >= 2 || p.bag.length < p.seats * 2 ? all.find((m) => m.flee === best) : all[0];
 }
+/** The shade: onto the free feature nearest finished (a chapel counts its empty cells), a field only near the end; else home. */
+function shading(p, all) {
+  const R = regions(p), left = (m) => { const [t, f] = m.shade, i = R.info.get(R.find(t * 16 + f));
+    return i.kind === "meadow" ? (p.bag.length < p.seats * 4 ? 3 : -1) : i.kind === "town" || i.kind === "lane" || i.kind === "well" ? 10 - i.open : -1; };
+  const best = all.filter((m) => m.shade).reduce((a, m) => (!a || left(m) > left(a) ? m : a), null);
+  return best && left(best) > 0 ? best : all[0];
+}
 export function* thinking(p, dice, tier = "normal") {
   if (tier === "gentle") tier = "easy";
   const s = p.seat, hard = tier === "hard";
@@ -141,6 +148,7 @@ export function* thinking(p, dice, tier = "normal") {
   if (p.ward) return city(p, all);
   if (p.hold) return all[p.bag.length >= p.seats * 3 ? 0 : 1]; // a manor while there is time for things to finish round it
   if (p.sale && p.sale.step !== "lay") return bazaar(p, all);
+  if (p.wisp) return shading(p, all);
   if (p.flee) return fleeing(p, all);
   // the sprite: weigh it only by the seat's steward in the biggest unfinished feature (a field counts its tiles too)
   if (all.some((m) => m.sprite)) {

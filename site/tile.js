@@ -36,7 +36,7 @@ const bare = (m) => m.put === NONE && !m.back && !m.sprite && !m.oust && !(m.tow
  *  those choices are listed by their place in the list (WYRM and up), since no feature number says them. */
 const WYRM = 1000, DIRS = ["north", "east", "south", "west"], DXY = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const odd = (m) => !!(m.sprite || m.oust || m.far >= 0 || m.tower >= 0 || m.top >= 0 || m.mayor || m.cart || m.barn >= 0);
-const PIECE = ["steward", "elder", "keeper", "reeve", "cart"];
+const PIECE = ["steward", "elder", "keeper", "reeve", "cart", "shade"];
 const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
 /** Hints off (Traditional only): no Suggest, no trap warning, no meadow plates. Kept in this browser. */
 const HINTS_KEY = "capo-tile-hints";
@@ -236,11 +236,19 @@ function holdPanel(T, all) {
     [{ value: 0, label: "Make it a manor", note: "nothing now; later, the best feature finished beside it" }, { value: 1, label: "Let it score", note: `${worth({ ...R, men: new Map(), rule: p.rule }, i, "done")} now` }],
     "The small town", [["Manors left", String(p.manor[s])], ["Points", String(pointsOf(p, s))]], (m) => (m.manor ? "Make the manor" : "Let it score"), cells);
 }
+/** The shade: a second steward on another free feature of the tile just laid (or through its stone ring), or none. */
+function shadePanel(T, all) {
+  const p = T.match.position, s = p.seat, turn = T.solo() ? "Your turn" : `${NAMES[s]}'s turn`, at = p.laid[p.wisp.t].slice(0, 2);
+  const row = (m, i) => { if (!m.shade) return { value: i, label: "Keep it home", note: "" }; const [t, f] = m.shade, [, , k, r] = p.laid[t];
+    return { value: i, label: `On the ${FEATURE[KINDS[k].feats[f].kind]} at ${placeName(p.laid[t].slice(0, 2))}`, note: t === p.wisp.t ? sideOf(k, r, f) : "through the stone ring" }; };
+  listPanel(T, all, `${turn}: your shade may go to another free feature of the tile at ${placeName(at)}. Send it?`, all.map(row),
+    "The shade", [["Stewards at home", String(p.home[s])], ["Points", String(pointsOf(p, s))]], (m) => (m.shade ? "Send the shade" : "Keep it home"), [at]);
+}
 /** The end of a turn by a town under siege: take one piece out of it, or none. */
 function fleePanel(T, all) {
   const p = T.match.position, s = p.seat, R = shape(p.laid), turn = T.solo() ? "Your turn" : `${NAMES[s]}'s turn`;
   const town = (n) => { const [t, f] = p.men[n]; return R.info.get(R.find(t * 16 + f)).cells.map((c) => p.laid[c].slice(0, 2)); };
-  const what = (n) => { const [t, , , keeper, elder, , role] = p.men[n]; return `The ${role === 1 ? "reeve" : role === 2 ? "cart" : elder ? "elder" : keeper ? "keeper" : "steward"} at ${placeName(p.laid[t].slice(0, 2))}`; };
+  const what = (n) => { const [t, , , keeper, elder, , role] = p.men[n]; return `The ${role === 1 ? "reeve" : role === 2 ? "cart" : role === 3 ? "shade" : elder ? "elder" : keeper ? "keeper" : "steward"} at ${placeName(p.laid[t].slice(0, 2))}`; };
   listPanel(T, all, `${turn} ends by a town under siege with a chapel near it: one piece may get out. Take one home?`,
     all.map((m, i) => ({ value: i, label: m.flee < 0 ? "Leave them all" : what(m.flee), note: m.flee < 0 ? "" : "home, to use again" })),
     "Under siege", [["Stewards at home", String(p.home[s])], ["Points", String(pointsOf(p, s))]], (m) => (m.flee < 0 ? "Leave them" : "Take it home"), p.flee.list.flatMap(town));
@@ -423,6 +431,7 @@ const TABLE = createTable({
     { key: "fair", label: "Causeways, manors and fairs", normal: SWITCHES.fair.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "siege", label: "Besieged towns", normal: SWITCHES.siege.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "hermit", label: "Hermitages", normal: SWITCHES.hermit.normal, values: [[false, "Off"], [true, "On"]] },
+    { key: "shade", label: "Shades", normal: SWITCHES.shade.normal, values: [[false, "Off"], [true, "On"]] },
   ],
   // Traditional's extras, under Expansions on its card: the original's own add-ons (ruling 200); our orchards are Custom's
   expansions: [
@@ -439,6 +448,7 @@ const TABLE = createTable({
       warn: (s) => (s.on?.river2 ? "Not advised with the forked river: the rulebook warns a river tile may find no place beside the city." : "") },
     { key: "fair", label: "Causeways, manors and fairs", note: "Twelve more tiles, and for each player three causeways and three manors (two each with five players). Once a turn a causeway may carry a road across a field on the tile you lay or one beside it. A finished town of two tiles may become a manor instead of scoring; later it scores the best feature finished beside it. A tile with a fair sends as many tiles as players to market, bought and sold for points, before the next turn." },
     { key: "hermit", label: "Hermitages", note: "Five more tiles, each with a hermitage, which scores as a chapel does. A hermitage may not stand beside two chapels, nor a chapel beside two hermitages. A steward on a hermitage beside a chapel with a steward (or the other way round) challenges it: the first finished scores 9, and the other's steward goes home with nothing. Both finished at once: both score." },
+    { key: "shade", label: "Shades", note: "Each player has a shade, a see-through steward that counts as one. After your tile and its piece, the shade may go to another free feature of the same tile; it is always the last piece of a turn." },
     { key: "siege", label: "Besieged towns", note: "Four more town tiles, each with a siege. A town with a siege in it scores 1 a tile and banner when finished (2 with a great hall) and nothing if not, but counts twice for a field. At the end of your turn, if a chapel stands on one of the eight cells round a siege tile, you may take one of your pieces home from that town while it is unfinished." },
   ],
   expansionsFor: (style) => style === "classic",
@@ -485,8 +495,10 @@ const TABLE = createTable({
     if (e.kind === "score") return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} for ${e.what === "meadow" ? "a" : e.done ? "a finished" : "an unfinished"} ${FEATURE[e.what]}${e.when === "season" ? " at the season's end" : e.when === "end" ? " at the end" : ""}.`;
     if (e.kind === "causeway") return `${NAMES[e.seat]} builds a causeway on the tile at ${placeName(e.at)}.`;
     if (e.kind === "manor") return `${NAMES[e.seat]} makes the small town at ${e.cells.map(placeName).join(" and ")} a manor: it scores nothing now.`;
-    if (e.kind === "flee") return `${NAMES[e.seat]} takes ${["a steward", "the elder", "the keeper", "the reeve", "the cart"][e.piece]} out of the town under siege at ${placeName(e.cells[0])}.`;
+    if (e.kind === "flee") return `${NAMES[e.seat]} takes ${["a steward", "the elder", "the keeper", "the reeve", "the cart", "the shade"][e.piece]} out of the town under siege at ${placeName(e.cells[0])}.`;
     if (e.kind === "duel") return `${e.seats.map((s) => NAMES[s]).join(" and ")} lose${e.seats.length > 1 ? "" : "s"} the challenge at ${placeName(e.cells[0])}: the steward goes home with nothing.`;
+    if (e.kind === "shade") return `${NAMES[e.seat]} sends its shade to the ${FEATURE[e.what]} at ${placeName(e.at)}.`;
+    if (e.kind === "noshade") return `${NAMES[e.seat]} keeps its shade at home.`;
     if (e.kind === "stay") return `${NAMES[e.seat]} leaves its pieces in the town under siege.`;
     if (e.kind === "nomanor") return `${NAMES[e.seat]} lets the small town score.`;
     if (e.kind === "score" && e.what === "manor") return `${who(e.seats)} scores ${e.points} for the manor at ${e.cells.map(placeName).join(" and ")}: the best feature finished beside it.`;
@@ -508,6 +520,7 @@ const TABLE = createTable({
     if (T.match.position.ward) return wardPanel(T, legal(T));
     if (T.match.position.roll) return rollPanel(T, legal(T));
     if (T.match.position.hold) return holdPanel(T, legal(T));
+    if (T.match.position.wisp) return shadePanel(T, legal(T));
     if (T.match.position.flee) return fleePanel(T, legal(T));
     if (T.match.position.sale && T.match.position.sale.step !== "lay") return salePanel(T, legal(T));
     const p = T.match.position, all = legal(T), s = p.seat, square = all.some((m) => m.pick === NONE);
@@ -615,6 +628,7 @@ const TABLE = createTable({
       "A fair: when you lay a tile with a fair, after your turn as many tiles as players are drawn for the market. From your left, each player still without a tile chooses one of them and bids, maybe nothing; each other player without one may raise once, or pass. Then the chooser buys it, paying the highest bidder, or sells it to them for that bid. With no raise, the chooser pays its bid to no one. The last player takes the last tile free. Points may fall below nothing. Then, from your left, each lays the tile they have, as a turn of its own, and play goes on from your left. A fair laid at the market starts no new one."] : []),
     ...(r.hermit ? ["Hermitages: five more tiles, each with a hermitage. It is laid and scored as a chapel is: 9 when the eight cells round it are full, and at the end 1 for it and 1 for each tile round it. No hermitage may stand beside two chapels (fountain squares count as chapels here), nor a chapel beside two hermitages, diagonals included.",
       "Challenges: a steward on a hermitage beside a chapel that has a steward, or on a chapel beside such a hermitage, whoever's they are, challenges it. Whichever is finished first scores as usual, and the steward on the other goes home with nothing. If one tile finishes both, both score; at the end of the game an unfinished pair both score as unfinished chapels do."] : []),
+    ...(r.shade ? ["Shades: each player also has a shade, a see-through steward. It counts as a steward in every way. After you lay your tile and place your piece (or none), you may send your shade to another free feature of the same tile, or through that tile's stone ring if your first piece did not go through it. The shade is always the last piece of your turn, so no mason or hog may follow it on that turn. If the lady sent a steward home, the shade stays home that turn. It comes home as a steward does."] : []),
     ...(r.siege ? ["Besieged towns: four more town tiles, each with a siege on its town. A town with a siege anywhere in it scores 1 a tile and banner when finished, 2 with a great hall, and nothing if unfinished at the end. A field counts each finished town under siege twice.",
       "Getting out: at the end of your turn, if a chapel, a hermitage or a fountain square is on one of the eight cells round a siege tile, you may take one of your pieces home from that town, so long as it is unfinished. One piece a turn at most, whoever laid the tiles."] : []),
     ...(r.count ? ["The walled city: twelve tiles laid first in place of the start tile, closed all round but for two towns and two roads leading out" + (r.river || r.river2 ? ", with the river's spring below it" : "") + ". It is one town of its own, finished from the start, which feeds the fields round it; no one stands in it, and the wyrm never enters it. It has four quarters: the citadel sends stewards to towns, the forge to roads, the chapter house to chapels, the market to fields. When a tile you lay lets others score and you score nothing, you may put one steward from your supply into any quarter, then move the provost to any quarter. Before a finished town, road or chapel scores, each player with stewards in its quarter, from the layer's left and the layer last, may send any of them to it. The quarter the provost is in sends no one. After the last tile, players take turns sending one steward at a time from a quarter to any unfinished feature of its kind (the market's to any field) until all stop; then the final scoring."] : []),
